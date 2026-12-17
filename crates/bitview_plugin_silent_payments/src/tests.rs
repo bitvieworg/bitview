@@ -5,18 +5,27 @@
 use std::str::FromStr;
 
 use bitcoin::{
-    Amount, Block, BlockHash, OutPoint, ScriptBuf, Transaction, TxIn, TxOut, Txid, Witness,
-    absolute::LockTime, consensus::deserialize, hashes::Hash, hex::FromHex,
-    opcodes::all::OP_RETURN, transaction::Version,
+    Amount, Block, BlockHash as BitcoinBlockHash, OutPoint, ScriptBuf, Transaction, TxIn, TxOut,
+    Txid, VarInt, Witness,
+    absolute::LockTime,
+    consensus::{deserialize, serialize},
+    hashes::{Hash, hash160},
+    hex::FromHex,
+    opcodes::all::OP_RETURN,
+    transaction::Version,
 };
-use brk_types::OutputType;
+use brk_types::{BlockHash, OutputType};
 
 use crate::{
     compute::batches,
-    filters::{filter, new_outputs, spent_outputs},
-    scan::is_candidate,
-    tweak::{Points, Prevout, Tweaker, input_key, is_on_curve, smallest_outpoint},
+    filters::{filter, spent_outputs},
+    scan::{BlockInputs, scan_block_bytes},
+    tweak::{Prevout, Tweaker, is_on_curve},
 };
+
+const GENERATOR_X: &str = "79be667ef9dcbbac55a06295ce870b07029bfcdb2dce28d959f2815b16f81798";
+const GENERATOR_COMPRESSED: &str =
+    "0279be667ef9dcbbac55a06295ce870b07029bfcdb2dce28d959f2815b16f81798";
 
 struct Input {
     txid: &'static str,
@@ -36,6 +45,73 @@ fn bytes(hex: &str) -> Vec<u8> {
     Vec::from_hex(hex).unwrap()
 }
 
+fn taproot_script(x: &[u8]) -> ScriptBuf {
+    ScriptBuf::from_bytes([&[0x51, 0x20][..], x].concat())
+}
+
+fn coinbase_tx(output: Vec<TxOut>) -> Transaction {
+    Transaction {
+        version: Version::TWO,
+        lock_time: LockTime::ZERO,
+        input: vec![TxIn::default()],
+        output,
+    }
+}
+
+fn encode_block(txs: &[Transaction]) -> (Vec<u8>, BlockHash) {
+    let header = [0u8; 80];
+    let hash = BlockHash::from(BitcoinBlockHash::hash(&header));
+    let mut raw = Vec::from(header);
+    raw.extend(serialize(&VarInt(txs.len() as u64)));
+    for tx in txs {
+        raw.extend(serialize(tx));
+    }
+    (raw, hash)
+}
+
+struct TestTx {
+    input_types: Vec<OutputType>,
+    prevouts: Vec<Option<Prevout>>,
+    future_segwit: Vec<bool>,
+}
+
+impl TestTx {
+    fn coinbase() -> Self {
+        Self {
+            input_types: vec![OutputType::UnknownScript],
+            prevouts: vec![None],
+            future_segwit: vec![false],
+        }
+    }
+}
+
+struct TestBlock {
+    first_tx: usize,
+    txs: Vec<TestTx>,
+}
+
+impl BlockInputs for TestBlock {
+    fn tx_count(&self) -> usize {
+        self.txs.len()
+    }
+
+    fn first_tx_index(&self) -> usize {
+        self.first_tx
+    }
+
+    fn input_types(&self, local_tx: usize) -> &[OutputType] {
+        &self.txs[local_tx].input_types
+    }
+
+    fn prevout(&self, local_tx: usize, input: usize) -> brk_error::Result<Option<Prevout>> {
+        Ok(self.txs[local_tx].prevouts[input])
+    }
+
+    fn spends_future_segwit(&self, local_tx: usize, input: usize) -> brk_error::Result<bool> {
+        Ok(self.txs[local_tx].future_segwit[input])
+    }
+}
+
 /// The prevout as the scan sees it: the indexer's output type and address payload.
 fn prevout(script: &ScriptBuf) -> Option<Prevout> {
     let bytes = script.as_bytes();
@@ -48,38 +124,109 @@ fn prevout(script: &ScriptBuf) -> Option<Prevout> {
     }
 }
 
+fn spend_input(ty: OutputType, vout: u32) -> (TxIn, Option<Prevout>) {
+    let pubkey = bytes(GENERATOR_COMPRESSED);
+    let outpoint = OutPoint::new(Txid::from_byte_array([1; 32]), vout);
+    match ty {
+        OutputType::P2PKH => (
+            TxIn {
+                previous_output: outpoint,
+                script_sig: ScriptBuf::from_bytes(pubkey.clone()),
+                ..TxIn::default()
+            },
+            Some(Prevout::P2PKH(*hash160::Hash::hash(&pubkey).as_byte_array())),
+        ),
+        OutputType::P2SH => {
+            let mut script_sig = vec![0x16, 0x00, 0x14];
+            script_sig.extend([0u8; 20]);
+            (
+                TxIn {
+                    previous_output: outpoint,
+                    script_sig: ScriptBuf::from_bytes(script_sig),
+                    witness: Witness::from_slice(&[pubkey.as_slice()]),
+                    ..TxIn::default()
+                },
+                Some(Prevout::P2SH),
+            )
+        }
+        OutputType::P2WPKH => (
+            TxIn {
+                previous_output: outpoint,
+                witness: Witness::from_slice(&[pubkey.as_slice()]),
+                ..TxIn::default()
+            },
+            Some(Prevout::P2WPKH),
+        ),
+        OutputType::P2TR => (
+            TxIn {
+                previous_output: outpoint,
+                witness: Witness::from_slice(&[[0u8; 64].as_slice()]),
+                ..TxIn::default()
+            },
+            Some(Prevout::P2TR(bytes(GENERATOR_X).try_into().unwrap())),
+        ),
+        _ => (
+            TxIn {
+                previous_output: outpoint,
+                ..TxIn::default()
+            },
+            None,
+        ),
+    }
+}
+
 #[test]
 fn bip352_tweaks() {
     let tweaker = Tweaker::default();
+    let payable_p2tr = TxOut {
+        value: Amount::from_sat(1_000),
+        script_pubkey: taproot_script(&bytes(GENERATOR_X)),
+    };
     for case in CASES {
-        let mut keys = Vec::new();
         let mut txins = Vec::new();
+        let mut input_types = Vec::new();
+        let mut prevouts = Vec::new();
         for input in case.inputs {
             let witness = if input.witness.is_empty() {
                 Witness::new()
             } else {
                 deserialize::<Witness>(&bytes(input.witness)).unwrap()
             };
-            let txin = TxIn {
+            txins.push(TxIn {
                 previous_output: OutPoint::new(Txid::from_str(input.txid).unwrap(), input.vout),
                 script_sig: ScriptBuf::from_bytes(bytes(input.script_sig)),
                 witness,
                 ..TxIn::default()
-            };
+            });
             let script = ScriptBuf::from_bytes(bytes(input.prevout));
-            keys.extend(prevout(&script).and_then(|prevout| input_key(&prevout, &txin)));
-            txins.push(txin);
+            input_types.push(OutputType::from(&script));
+            prevouts.push(prevout(&script));
         }
-        let smallest = smallest_outpoint(&txins).unwrap();
-        let points = Points::new(keys.clone());
-        let keys = keys.iter().filter_map(|key| points.get(key)).collect::<Vec<_>>();
-        let tweak = tweaker.tweak(&smallest, &keys);
-        assert_eq!(
-            tweak.map(|tweak| tweak.to_string()),
-            case.tweak.map(str::to_owned),
-            "{}",
-            case.comment
-        );
+        let tx = Transaction {
+            version: Version::TWO,
+            lock_time: LockTime::ZERO,
+            input: txins,
+            output: vec![payable_p2tr.clone()],
+        };
+        let (raw, hash) = encode_block(&[coinbase_tx(Vec::new()), tx]);
+        let block_inputs = TestBlock {
+            first_tx: 10,
+            txs: vec![
+                TestTx::coinbase(),
+                TestTx {
+                    future_segwit: vec![false; input_types.len()],
+                    input_types,
+                    prevouts,
+                },
+            ],
+        };
+        for bulk in [false, true] {
+            let scan = scan_block_bytes(&raw, &hash, &block_inputs, &tweaker, bulk).unwrap();
+            assert!(!scan.has_off_curve_key, "{}", case.comment);
+            let tweak = scan.eligible.first().map(|e| e.tweak.to_string());
+            assert_eq!(scan.eligible.len(), usize::from(case.tweak.is_some()), "{}", case.comment);
+            assert_eq!(tweak, case.tweak.map(str::to_owned), "{}", case.comment);
+        }
     }
 }
 
@@ -89,7 +236,7 @@ fn bip352_tweaks() {
 fn bip158_vectors() {
     for (hash, block, spent, expected) in BIP158_CASES {
         let block = deserialize::<Block>(&bytes(block)).unwrap();
-        let hash = BlockHash::from_str(hash).unwrap().to_byte_array();
+        let hash = BitcoinBlockHash::from_str(hash).unwrap().to_byte_array();
         let outputs = block
             .txdata
             .iter()
@@ -110,6 +257,8 @@ type Candidate = (&'static [(bool, u64)], &'static [OutputType], bool);
 #[test]
 fn candidates() {
     use OutputType::{P2PKH, P2SH, P2TR, P2WPKH, P2WSH};
+    let tweaker = Tweaker::default();
+    let generator_x = bytes(GENERATOR_X);
     let cases: [Candidate; 6] = [
         (&[(true, 600)], &[P2WPKH], true),
         (&[(true, 599)], &[P2WPKH], false),
@@ -119,23 +268,41 @@ fn candidates() {
         (&[(true, 5_000)], &[P2WSH, P2SH], true),
     ];
     for (outputs, inputs, expected) in cases {
-        let transaction = Transaction {
+        let (txins, prevouts): (Vec<_>, Vec<_>) = inputs
+            .iter()
+            .enumerate()
+            .map(|(j, &ty)| spend_input(ty, j as u32))
+            .unzip();
+        let tx = Transaction {
             version: Version::TWO,
             lock_time: LockTime::ZERO,
-            input: Vec::new(),
+            input: txins,
             output: outputs
                 .iter()
                 .map(|&(taproot, value)| TxOut {
                     value: Amount::from_sat(value),
-                    script_pubkey: ScriptBuf::from_bytes(if taproot {
-                        [&[0x51, 0x20][..], &[1; 32]].concat()
+                    script_pubkey: if taproot {
+                        taproot_script(&generator_x)
                     } else {
-                        [&[0x00, 0x14][..], &[2; 20]].concat()
-                    }),
+                        ScriptBuf::from_bytes([&[0x00, 0x14][..], &[2; 20]].concat())
+                    },
                 })
                 .collect(),
         };
-        assert_eq!(is_candidate(&transaction, inputs), expected, "{outputs:?} {inputs:?}");
+        let (raw, hash) = encode_block(&[coinbase_tx(Vec::new()), tx]);
+        let block_inputs = TestBlock {
+            first_tx: 0,
+            txs: vec![
+                TestTx::coinbase(),
+                TestTx {
+                    input_types: inputs.to_vec(),
+                    prevouts,
+                    future_segwit: vec![false; inputs.len()],
+                },
+            ],
+        };
+        let scan = scan_block_bytes(&raw, &hash, &block_inputs, &tweaker, true).unwrap();
+        assert_eq!(!scan.eligible.is_empty(), expected, "{outputs:?} {inputs:?}");
     }
 }
 
@@ -152,67 +319,94 @@ fn batch_boundaries() {
     assert_eq!(batches(5..5).count(), 0);
 }
 
-/// The new outputs' filter holds each Taproot output's x-only key across the block's transactions,
-/// and nothing else.
+/// The new outputs' filter holds each Taproot output's x-only key across the block's transactions
+/// (coinbase included), and nothing else.
 #[test]
 fn new_output_keys() {
-    let output = |script: Vec<u8>| TxOut {
+    let output = |script: ScriptBuf| TxOut {
         value: Amount::from_sat(1_000),
-        script_pubkey: ScriptBuf::from_bytes(script),
+        script_pubkey: script,
     };
-    let taproot = |key: u8| [&[0x51, 0x20][..], &[key; 32]].concat();
-    let transaction = |output| Transaction {
-        version: Version::TWO,
-        lock_time: LockTime::ZERO,
-        input: Vec::new(),
-        output,
-    };
-    let txdata = [
-        transaction(vec![output(taproot(1)), output([&[0x00, 0x14][..], &[2; 20]].concat())]),
-        transaction(vec![output(taproot(1)), output(taproot(3))]),
+    let p2wpkh = ScriptBuf::from_bytes([&[0x00, 0x14][..], &[2; 20]].concat());
+    let txs = [
+        coinbase_tx(vec![output(taproot_script(&[1; 32])), output(p2wpkh)]),
+        Transaction {
+            version: Version::TWO,
+            lock_time: LockTime::ZERO,
+            input: vec![TxIn::default()],
+            output: vec![output(taproot_script(&[1; 32])), output(taproot_script(&[3; 32]))],
+        },
     ];
-    let keys = new_outputs(&txdata).collect::<Vec<_>>();
-    assert_eq!(keys, [[1; 32].as_slice(), &[1; 32], &[3; 32]]);
-    let block_hash = [9; 32];
-    assert_eq!(filter(&block_hash, keys), filter(&block_hash, [[1; 32], [3; 32]]));
+    let (raw, hash) = encode_block(&txs);
+    let block_inputs = TestBlock {
+        first_tx: 0,
+        txs: vec![
+            TestTx::coinbase(),
+            TestTx {
+                input_types: vec![OutputType::P2WSH],
+                prevouts: vec![None],
+                future_segwit: vec![false],
+            },
+        ],
+    };
+    let scan = scan_block_bytes(&raw, &hash, &block_inputs, &Tweaker::default(), true).unwrap();
+    assert!(scan.eligible.is_empty());
+    assert_eq!(scan.new_outputs_filter, filter(&hash, [[1; 32], [3; 32]]));
 }
 
 /// A spend of a Taproot output hashes as BlindBit's clients test for it, its block's inputs aligned
 /// with the types of what they spend: block 800,000's first one, as Bitcoin Core lists the block
-/// and silentpayments.dev hashes it.
+/// and silentpayments.dev hashes it, matching the live wire parser byte for byte.
 #[test]
 fn spent_output_hashes() {
     let block_hash =
-        BlockHash::from_str("00000000000000000002a7c4c1e48d76c5a37902165a270156b7a8d72728a054")
+        BitcoinBlockHash::from_str("00000000000000000002a7c4c1e48d76c5a37902165a270156b7a8d72728a054")
             .unwrap()
             .to_byte_array();
     let spending = |txid: &str, vout| TxIn {
         previous_output: OutPoint::new(Txid::from_str(txid).unwrap(), vout),
         ..TxIn::default()
     };
-    let transaction = |input| Transaction {
-        version: Version::TWO,
-        lock_time: LockTime::ZERO,
-        input,
-        output: Vec::new(),
-    };
     let txdata = [
-        transaction(vec![TxIn::default()]),
-        transaction(vec![
-            spending("c3e417e84950e955b523d02be6805955db547d1da6b49094d8357cc236bc5a50", 1),
-            spending("c3e417e84950e955b523d02be6805955db547d1da6b49094d8357cc236bc5a50", 0),
-        ]),
+        coinbase_tx(Vec::new()),
+        Transaction {
+            version: Version::TWO,
+            lock_time: LockTime::ZERO,
+            input: vec![
+                spending("c3e417e84950e955b523d02be6805955db547d1da6b49094d8357cc236bc5a50", 1),
+                spending("c3e417e84950e955b523d02be6805955db547d1da6b49094d8357cc236bc5a50", 0),
+            ],
+            output: Vec::new(),
+        },
     ];
     let input_types = [OutputType::UnknownScript, OutputType::P2TR, OutputType::P2WPKH];
     let hashes = spent_outputs(&block_hash, &txdata, &input_types).collect::<Vec<_>>();
     assert_eq!(hashes, [bytes("6e5de5825186ae76").as_slice()]);
+
+    let (raw, hash) = encode_block(&txdata);
+    let block_inputs = TestBlock {
+        first_tx: 0,
+        txs: vec![
+            TestTx::coinbase(),
+            TestTx {
+                input_types: vec![OutputType::P2TR, OutputType::P2WPKH],
+                prevouts: vec![None, None],
+                future_segwit: vec![false, false],
+            },
+        ],
+    };
+    let scan = scan_block_bytes(&raw, &hash, &block_inputs, &Tweaker::default(), true).unwrap();
+    assert_eq!(
+        scan.spent_outputs_filter,
+        filter(&hash, spent_outputs(&hash, &txdata, &input_types)),
+    );
 }
 
 /// BIP340's invalid key vectors (one off the curve, one past the field) are refused, secp256k1's
 /// generator isn't.
 #[test]
 fn output_keys_on_the_curve() {
-    assert!(is_on_curve(&bytes("79be667ef9dcbbac55a06295ce870b07029bfcdb2dce28d959f2815b16f81798")));
+    assert!(is_on_curve(&bytes(GENERATOR_X)));
     assert!(!is_on_curve(&bytes("eefdea4cdb677750a420fee807eacf21eb9898ae79b9768766e4faa04a2d4a34")));
     assert!(!is_on_curve(&bytes("fffffffffffffffffffffffffffffffffffffffffffffffffffffffefffffc30")));
 }

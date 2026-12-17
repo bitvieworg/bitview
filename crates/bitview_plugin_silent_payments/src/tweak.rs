@@ -4,7 +4,6 @@
 //! spend the same keys over and over.
 
 use bitcoin::{
-    TxIn,
     hashes::{Hash, hash160},
     secp256k1::{PublicKey, Scalar, Secp256k1, VerifyOnly, XOnlyPublicKey},
 };
@@ -14,6 +13,7 @@ use sha2::{Digest, Sha256};
 
 /// What an input spends, as far as BIP352 tells input keys apart; every other output type
 /// contributes no key.
+#[derive(Clone, Copy)]
 pub enum Prevout {
     /// The public key hash the spent output locks to.
     P2PKH([u8; 20]),
@@ -40,30 +40,51 @@ const P2SH_P2WPKH_SCRIPT_SIG: [u8; 3] = [0x16, 0x00, 0x14];
 /// A compressed public key's bytes, parsed later by [`Points`].
 pub type Key = [u8; 33];
 
+/// The tail of a witness stack: only the item count and last two items are needed by BIP352.
+#[derive(Clone, Copy, Default)]
+pub(crate) struct WitnessTail<'a> {
+    pub len: usize,
+    pub prev: &'a [u8],
+    pub last: &'a [u8],
+}
+
 /// The input's public key, if BIP352 counts one: compressed keys only, a P2TR output key lifted to
 /// its even point. Bytes that aren't a point count nothing once parsed.
-pub fn input_key(prevout: &Prevout, input: &TxIn) -> Option<Key> {
+pub(crate) fn input_key(
+    prevout: &Prevout,
+    script_sig: &[u8],
+    witness: WitnessTail<'_>,
+) -> Option<Key> {
     match prevout {
-        Prevout::P2PKH(hash) => p2pkh_key(input.script_sig.as_bytes(), hash),
+        Prevout::P2PKH(hash) => p2pkh_key(script_sig, hash),
         Prevout::P2SH => {
-            let script_sig = input.script_sig.as_bytes();
             if script_sig.len() != 23 || script_sig[..3] != P2SH_P2WPKH_SCRIPT_SIG {
                 return None;
             }
-            compressed_key(input.witness.last()?)
-        }
-        Prevout::P2WPKH => compressed_key(input.witness.last()?),
-        Prevout::P2TR(output_key) => {
-            let witness = &input.witness;
-            let mut items = witness.len();
-            if items > 1 && witness.last()?.first() == Some(&ANNEX_TAG) {
-                items -= 1;
-            } else if items == 0 {
+            if witness.len == 0 {
                 return None;
             }
+            compressed_key(witness.last)
+        }
+        Prevout::P2WPKH => {
+            if witness.len == 0 {
+                return None;
+            }
+            compressed_key(witness.last)
+        }
+        Prevout::P2TR(output_key) => {
+            if witness.len == 0 {
+                return None;
+            }
+            let (items, control_block) =
+                if witness.len > 1 && witness.last.first() == Some(&ANNEX_TAG) {
+                    (witness.len - 1, witness.prev)
+                } else {
+                    (witness.len, witness.last)
+                };
             // A script path spend: its control block is the last item left, the internal key
             // after its first byte.
-            if items > 1 && witness.nth(items - 1)?.get(1..33) == Some(&NUMS_H[..]) {
+            if items > 1 && control_block.get(1..33) == Some(&NUMS_H[..]) {
                 return None;
             }
             Some(even(output_key))
@@ -118,16 +139,20 @@ pub struct Points {
 }
 
 impl Points {
-    pub fn new(mut keys: Vec<Key>) -> Self {
+    pub fn new(mut keys: Vec<Key>, parallel: bool) -> Self {
         keys.sort_unstable();
         keys.dedup();
-        let points = keys.par_iter().map(|key| PublicKey::from_slice(key).ok()).collect();
+        let points = if parallel {
+            keys.par_iter().map(|key| PublicKey::from_slice(key).ok()).collect()
+        } else {
+            keys.iter().map(|key| PublicKey::from_slice(key).ok()).collect()
+        };
         Self { keys, points }
     }
 
     /// The point of a key given to [`Points::new`], `None` when it isn't one.
-    pub fn get(&self, key: &Key) -> Option<PublicKey> {
-        self.points[self.keys.binary_search(key).expect("a key given to Points::new")]
+    pub fn get(&self, key: &Key) -> Option<&PublicKey> {
+        self.points[self.keys.binary_search(key).expect("a key given to Points::new")].as_ref()
     }
 }
 
@@ -135,20 +160,6 @@ impl Points {
 /// be a silent payment, and spdk refuses a whole block's outputs over it.
 pub fn is_on_curve(key: &[u8]) -> bool {
     XOnlyPublicKey::from_slice(key).is_ok()
-}
-
-/// The smallest outpoint the inputs spend, by its 36-byte serialization: txid, then vout
-/// little-endian.
-pub fn smallest_outpoint<'a>(inputs: impl IntoIterator<Item = &'a TxIn>) -> Option<[u8; 36]> {
-    inputs
-        .into_iter()
-        .map(|input| {
-            let mut outpoint = [0; 36];
-            outpoint[..32].copy_from_slice(input.previous_output.txid.as_ref());
-            outpoint[32..].copy_from_slice(&input.previous_output.vout.to_le_bytes());
-            outpoint
-        })
-        .min()
 }
 
 /// Computes tweaks, from any thread.
@@ -172,13 +183,14 @@ impl Default for Tweaker {
 }
 
 impl Tweaker {
-    /// `input_hash·A`, where `A` sums `keys` and `input_hash` hashes the [`smallest_outpoint`]
-    /// with `A`. `None` when `keys` is empty or sums to infinity: the transaction isn't eligible.
-    pub fn tweak(&self, smallest_outpoint: &[u8; 36], keys: &[PublicKey]) -> Option<Tweak> {
+    /// `input_hash·A`, where `A` sums `keys` and `input_hash` hashes `smallest_outpoint` with `A`.
+    /// `None` when `keys` is empty or sums to infinity: the transaction isn't eligible.
+    pub fn tweak(&self, smallest_outpoint: &[u8; 36], keys: &[&PublicKey]) -> Option<Tweak> {
         // One key is its own sum: combining it would still pay an inversion.
         let sum = match keys {
-            [key] => *key,
-            keys => PublicKey::combine_keys(&keys.iter().collect::<Vec<_>>()).ok()?,
+            [] => return None,
+            [key] => **key,
+            keys => PublicKey::combine_keys(keys).ok()?,
         };
         let mut hash = self.inputs_hash.clone();
         hash.update(smallest_outpoint);

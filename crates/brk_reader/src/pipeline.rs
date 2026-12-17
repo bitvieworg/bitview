@@ -329,7 +329,7 @@ fn read_block(
 /// while indexing. A block already cached (the tip's, just written by Core) is still served from
 /// there. Elsewhere the cache keeps what it reads: dropping each block after its read would
 /// also drop the tip's block, which its other readers want next.
-fn open_past_cache(path: &Path) -> io::Result<File> {
+pub(crate) fn open_past_cache(path: &Path) -> io::Result<File> {
     let file = File::open(path)?;
     rawdb::set_page_cache(&file, false);
     Ok(file)

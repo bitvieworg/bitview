@@ -31,6 +31,27 @@ pub use pipeline::BlockReceiver;
 
 pub use xor_bytes::*;
 
+/// Reads XOR-decoded bytes from `.blk` files without polluting the OS page cache (`F_NOCACHE` on
+/// macOS; cached elsewhere), keeping the last opened file handle across sequential reads in the
+/// same `.blk` file.
+#[derive(Debug)]
+pub struct UncachedReader<'a> {
+    reader: &'a Reader,
+    cached_file: Option<(u16, File)>,
+}
+
+impl UncachedReader<'_> {
+    pub fn read(&mut self, position: BlkPosition, size: usize) -> Result<Vec<u8>> {
+        let blk_index = position.blk_index();
+        let file = match self.cached_file.take() {
+            Some((index, file)) if index == blk_index => file,
+            _ => pipeline::open_past_cache(&self.reader.0.blk_path(blk_index))?,
+        };
+        let (_, file) = self.cached_file.insert((blk_index, file));
+        self.reader.read_raw_in(file, position, size)
+    }
+}
+
 /// Bitcoin Core blk-file reader. Cheap to clone (`Arc`-backed) and
 /// thread-safe.
 #[derive(Debug, Clone)]
@@ -115,6 +136,15 @@ impl Reader {
     pub fn read_raw_bytes(&self, position: BlkPosition, size: usize) -> Result<Vec<u8>> {
         let file = self.0.open_blk(position.blk_index())?;
         self.read_raw_in(&file, position, size)
+    }
+
+    /// A bulk reader that bypasses the OS page cache (`F_NOCACHE` on macOS) and reuses its last
+    /// opened `.blk` handle across reads in the same file.
+    pub fn uncached(&self) -> UncachedReader<'_> {
+        UncachedReader {
+            reader: self,
+            cached_file: None,
+        }
     }
 
     /// The bytes at each of `places`, in order. A single item reads directly; a single contiguous
