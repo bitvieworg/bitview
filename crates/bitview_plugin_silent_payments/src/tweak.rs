@@ -1,14 +1,16 @@
 //! BIP352 from the receiver's side: the public key each input contributes, then the tweak of the
 //! transaction, `input_hash·A`, which a wallet multiplies by its scan key. Keys are found as bytes
-//! and parsed once per block ([`Points`]): parsing takes a square root, and a block's transactions
-//! spend the same keys over and over.
+//! and parsed through a scan-owned direct-mapped [`PointsCache`]: parsing takes a square root, and
+//! transactions spend the same keys over and over within and across blocks.
+
+use std::sync::{Mutex, MutexGuard};
 
 use bitcoin::{
     hashes::{Hash, hash160},
     secp256k1::{PublicKey, Scalar, Secp256k1, VerifyOnly, XOnlyPublicKey},
 };
 use brk_types::Tweak;
-use rayon::prelude::*;
+use rayon::{current_num_threads, current_thread_index};
 use sha2::{Digest, Sha256};
 
 /// What an input spends, as far as BIP352 tells input keys apart; every other output type
@@ -37,7 +39,7 @@ const ANNEX_TAG: u8 = 0x50;
 /// which is `OP_0` and a 20-byte push.
 const P2SH_P2WPKH_SCRIPT_SIG: [u8; 3] = [0x16, 0x00, 0x14];
 
-/// A compressed public key's bytes, parsed later by [`Points`].
+/// A compressed public key's bytes, parsed through [`PointsCache`].
 pub type Key = [u8; 33];
 
 /// The tail of a witness stack: only the item count and last two items are needed by BIP352.
@@ -132,27 +134,87 @@ pub fn even(x: &[u8]) -> Key {
     key
 }
 
-/// A block's keys, each distinct one parsed once.
-pub struct Points {
-    keys: Vec<Key>,
-    points: Vec<Option<PublicKey>>,
+const MIN_CACHE_SLOTS: usize = 1_024;
+const MAX_CACHE_SLOTS: usize = 65_536;
+
+#[derive(Clone, Copy)]
+enum CacheSlot {
+    Empty,
+    Invalid(Key),
+    Valid(Key, PublicKey),
 }
 
-impl Points {
-    pub fn new(mut keys: Vec<Key>, parallel: bool) -> Self {
-        keys.sort_unstable();
-        keys.dedup();
-        let points = if parallel {
-            keys.par_iter().map(|key| PublicKey::from_slice(key).ok()).collect()
-        } else {
-            keys.iter().map(|key| PublicKey::from_slice(key).ok()).collect()
-        };
-        Self { keys, points }
+/// Direct-mapped cache of compressed public keys parsed through `libsecp256k1`.
+pub struct PointsCache {
+    slots: Vec<CacheSlot>,
+}
+
+impl PointsCache {
+    fn empty() -> Self {
+        Self { slots: Vec::new() }
     }
 
-    /// The point of a key given to [`Points::new`], `None` when it isn't one.
-    pub fn get(&self, key: &Key) -> Option<&PublicKey> {
-        self.points[self.keys.binary_search(key).expect("a key given to Points::new")].as_ref()
+    fn ensure_init(&mut self, capacity: usize) {
+        if self.slots.is_empty() {
+            debug_assert!(capacity.is_power_of_two());
+            self.slots = vec![CacheSlot::Empty; capacity];
+        }
+    }
+
+    /// The point of `key`, parsed on a cache miss and cached for reuse.
+    pub(crate) fn get_or_parse(&mut self, key: &Key) -> Option<PublicKey> {
+        let mask = self.slots.len() - 1;
+        let slot = &mut self.slots[slot_of(key) & mask];
+        match slot {
+            CacheSlot::Valid(cached, pk) if *cached == *key => return Some(*pk),
+            CacheSlot::Invalid(cached) if *cached == *key => return None,
+            _ => {}
+        }
+        let parsed = PublicKey::from_slice(key).ok();
+        *slot = match parsed {
+            Some(pk) => CacheSlot::Valid(*key, pk),
+            None => CacheSlot::Invalid(*key),
+        };
+        parsed
+    }
+}
+
+fn slot_of(key: &Key) -> usize {
+    let hi = u64::from_le_bytes(key[1..9].try_into().unwrap());
+    let lo = u64::from_le_bytes(key[25..33].try_into().unwrap());
+    (lo ^ hi.rotate_left(17) ^ u64::from(key[0])) as usize
+}
+
+/// Per-worker [`PointsCache`] slots owned by one compute run and dropped when it returns.
+///
+/// Indexed by `rayon::current_thread_index()` so each worker locks its own slot uncontended and
+/// allocates its backing table lazily on first use, avoiding leaking cache memory into
+/// process-lifetime global thread-local storage.
+pub struct PointsCaches {
+    slots: Vec<Mutex<PointsCache>>,
+    capacity: usize,
+}
+
+impl PointsCaches {
+    pub(crate) fn new(key_hint: usize) -> Self {
+        let workers = current_num_threads().max(1);
+        let capacity = key_hint
+            .checked_next_power_of_two()
+            .unwrap_or(MAX_CACHE_SLOTS)
+            .clamp(MIN_CACHE_SLOTS, MAX_CACHE_SLOTS);
+        Self {
+            slots: (0..workers)
+                .map(|_| Mutex::new(PointsCache::empty()))
+                .collect(),
+            capacity,
+        }
+    }
+
+    pub(crate) fn lock(&self) -> MutexGuard<'_, PointsCache> {
+        let idx = current_thread_index().unwrap_or(0) % self.slots.len();
+        let mut guard = self.slots[idx].lock().unwrap();
+        guard.ensure_init(self.capacity);
+        guard
     }
 }
 
@@ -185,12 +247,19 @@ impl Default for Tweaker {
 impl Tweaker {
     /// `input_hash·A`, where `A` sums `keys` and `input_hash` hashes `smallest_outpoint` with `A`.
     /// `None` when `keys` is empty or sums to infinity: the transaction isn't eligible.
-    pub fn tweak(&self, smallest_outpoint: &[u8; 36], keys: &[&PublicKey]) -> Option<Tweak> {
+    pub fn tweak(&self, smallest_outpoint: &[u8; 36], keys: &[PublicKey]) -> Option<Tweak> {
         // One key is its own sum: combining it would still pay an inversion.
         let sum = match keys {
             [] => return None,
-            [key] => **key,
-            keys => PublicKey::combine_keys(keys).ok()?,
+            [key] => *key,
+            keys if keys.len() <= 16 => {
+                let mut refs = [&keys[0]; 16];
+                for (dst, key) in refs.iter_mut().zip(keys.iter()) {
+                    *dst = key;
+                }
+                PublicKey::combine_keys(&refs[..keys.len()]).ok()?
+            }
+            keys => PublicKey::combine_keys(&keys.iter().collect::<Vec<_>>()).ok()?,
         };
         let mut hash = self.inputs_hash.clone();
         hash.update(smallest_outpoint);

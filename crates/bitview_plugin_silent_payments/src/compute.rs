@@ -10,7 +10,7 @@ use vecdb::{AnyVec, PcoVec, PcoVecValue, ReadableVec, VecIndex, WritableVec};
 use crate::{
     Dependencies, FilterByteIndex, TweakIndex, Vecs,
     scan::{TAPROOT_ACTIVATION, scan},
-    tweak::Tweaker,
+    tweak::{PointsCaches, Tweaker},
 };
 
 /// Blocks scanned between writes: a few hundred megabytes of rows at most.
@@ -41,9 +41,25 @@ impl ComputePlugin for Vecs {
             + addrs.p2tr.bytes.version();
 
         let start = self.prepare(version, indexer.compute_start().height.to_usize(), exit)?;
+        let end = txs.first_tx_index.len();
+        if start >= end {
+            return Ok(());
+        }
+        let scan_start = start.max(TAPROOT_ACTIVATION);
+        let key_hint = if scan_start < end {
+            let txin_start = inputs
+                .first_txin_index
+                .collect_one_at(scan_start)
+                .ok_or(Error::Internal("First txin index missing"))?
+                .to_usize();
+            inputs.output_type.len().saturating_sub(txin_start)
+        } else {
+            0
+        };
+        let caches = PointsCaches::new(key_hint);
         let tweaker = Tweaker::default();
-        for heights in batches(start..txs.first_tx_index.len()) {
-            for block in scan(indexer, &tweaker, heights)? {
+        for heights in batches(start..end) {
+            for block in scan(indexer, &tweaker, &caches, heights)? {
                 for eligible in block.eligible {
                     let [parity, x @ ..] = *eligible.tweak;
                     self.tx_index.push(eligible.tx_index);

@@ -20,7 +20,7 @@ use crate::{
     compute::batches,
     filters::{filter, spent_outputs},
     scan::{BlockInputs, scan_block_bytes},
-    tweak::{Prevout, Tweaker, is_on_curve},
+    tweak::{PointsCaches, Prevout, Tweaker, is_on_curve},
 };
 
 const GENERATOR_X: &str = "79be667ef9dcbbac55a06295ce870b07029bfcdb2dce28d959f2815b16f81798";
@@ -220,8 +220,9 @@ fn bip352_tweaks() {
                 },
             ],
         };
+        let caches = PointsCaches::new(64);
         for bulk in [false, true] {
-            let scan = scan_block_bytes(&raw, &hash, &block_inputs, &tweaker, bulk).unwrap();
+            let scan = scan_block_bytes(&raw, &hash, &block_inputs, &tweaker, &caches, bulk).unwrap();
             assert!(!scan.has_off_curve_key, "{}", case.comment);
             let tweak = scan.eligible.first().map(|e| e.tweak.to_string());
             assert_eq!(scan.eligible.len(), usize::from(case.tweak.is_some()), "{}", case.comment);
@@ -301,7 +302,8 @@ fn candidates() {
                 },
             ],
         };
-        let scan = scan_block_bytes(&raw, &hash, &block_inputs, &tweaker, true).unwrap();
+        let caches = PointsCaches::new(64);
+        let scan = scan_block_bytes(&raw, &hash, &block_inputs, &tweaker, &caches, true).unwrap();
         assert_eq!(!scan.eligible.is_empty(), expected, "{outputs:?} {inputs:?}");
     }
 }
@@ -349,7 +351,9 @@ fn new_output_keys() {
             },
         ],
     };
-    let scan = scan_block_bytes(&raw, &hash, &block_inputs, &Tweaker::default(), true).unwrap();
+    let caches = PointsCaches::new(64);
+    let scan =
+        scan_block_bytes(&raw, &hash, &block_inputs, &Tweaker::default(), &caches, true).unwrap();
     assert!(scan.eligible.is_empty());
     assert_eq!(scan.new_outputs_filter, filter(&hash, [[1; 32], [3; 32]]));
 }
@@ -395,7 +399,9 @@ fn spent_output_hashes() {
             },
         ],
     };
-    let scan = scan_block_bytes(&raw, &hash, &block_inputs, &Tweaker::default(), true).unwrap();
+    let caches = PointsCaches::new(64);
+    let scan =
+        scan_block_bytes(&raw, &hash, &block_inputs, &Tweaker::default(), &caches, true).unwrap();
     assert_eq!(
         scan.spent_outputs_filter,
         filter(&hash, spent_outputs(&hash, &txdata, &input_types)),

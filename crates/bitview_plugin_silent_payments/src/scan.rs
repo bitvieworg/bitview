@@ -4,7 +4,6 @@ use bitcoin::{
     BlockHash as BitcoinBlockHash, Transaction,
     consensus::deserialize,
     hashes::Hash,
-    secp256k1::PublicKey,
 };
 use bitview_plugin_indexer::Indexer;
 use bitview_primitives::{Bytes32, P2TRAddressIndex, TxInIndex, TypeIndex};
@@ -15,7 +14,7 @@ use vecdb::{AnyVec, BytesVecReader, ReadableVec, VecIndex};
 
 use crate::{
     filters::{filter, spent_hash_raw},
-    tweak::{Key, Points, Prevout, Tweaker, WitnessTail, even, input_key, std2_p2pkh_key},
+    tweak::{Key, PointsCaches, Prevout, Tweaker, WitnessTail, even, input_key, std2_p2pkh_key},
 };
 
 /// Taproot's activation height: wallets scan from it, and no transaction before it is eligible.
@@ -87,7 +86,12 @@ fn may_have_key(output_type: OutputType) -> bool {
 /// large range reads, then the blocks scanned in parallel on the scan's own workers. Bulk ranges
 /// scan raw `.blk` bytes uncached (`F_NOCACHE` on macOS) with flat block-level parallelism; 1–2
 /// block tip updates keep cached reads and inner transaction parallelism.
-pub fn scan(indexer: &Indexer, tweaker: &Tweaker, heights: Range<usize>) -> Result<Vec<BlockScan>> {
+pub fn scan(
+    indexer: &Indexer,
+    tweaker: &Tweaker,
+    caches: &PointsCaches,
+    heights: Range<usize>,
+) -> Result<Vec<BlockScan>> {
     let scanned = heights.start.max(TAPROOT_ACTIVATION)..heights.end;
     let mut blocks = Vec::from_fn(heights.len() - scanned.len(), |_| BlockScan::before_activation());
     if scanned.is_empty() {
@@ -96,7 +100,7 @@ pub fn scan(indexer: &Indexer, tweaker: &Tweaker, heights: Range<usize>) -> Resu
     let pool = POOL
         .as_ref()
         .ok_or(Error::Internal("Silent payments' scan workers didn't start"))?;
-    let scanner = Scanner::read(indexer, tweaker, scanned);
+    let scanner = Scanner::read(indexer, tweaker, caches, scanned);
     let bulk = scanner.blocks.len() > 2;
     blocks.extend(pool.install(|| {
         (0..scanner.blocks.len())
@@ -171,6 +175,7 @@ pub(crate) fn scan_block_bytes(
     expected_hash: &BlockHash,
     inputs: &impl BlockInputs,
     tweaker: &Tweaker,
+    caches: &PointsCaches,
     bulk: bool,
 ) -> Result<BlockScan> {
     let mut pos = 0usize;
@@ -260,51 +265,38 @@ pub(crate) fn scan_block_bytes(
         )));
     }
 
-    // The keys the candidates spend and their Taproot outputs' keys, lifted (on the curve
-    // exactly when they parse): most of those outputs pay a key the block spends too.
-    let mut all_keys = Vec::with_capacity(
-        cand_keys.len() + candidates.iter().map(|c| c.p2tr_outputs.len()).sum::<usize>(),
-    );
-    all_keys.extend_from_slice(&cand_keys);
-    for cand in &candidates {
-        all_keys.extend(
-            scratch.new_output_keys[cand.p2tr_outputs.clone()]
-                .iter()
-                .map(|x| even(x)),
-        );
-    }
-    let points = Points::new(all_keys, !bulk);
-
-    let eligible: Vec<Eligible> = if !bulk {
-        candidates
-            .par_iter()
-            .map_init(Vec::new, |pubkeys, cand| {
-                compute_eligible(
-                    cand,
-                    &cand_keys,
-                    &scratch.new_output_keys,
-                    &points,
-                    tweaker,
-                    pubkeys,
-                )
-            })
-            .flatten()
-            .collect()
-    } else {
+    let eval_slice = |slice: &[CandidateTx]| -> Vec<Eligible> {
+        let mut cache = caches.lock();
         let mut pubkeys = Vec::new();
-        candidates
-            .iter()
-            .filter_map(|cand| {
-                compute_eligible(
-                    cand,
-                    &cand_keys,
-                    &scratch.new_output_keys,
-                    &points,
-                    tweaker,
-                    &mut pubkeys,
-                )
-            })
-            .collect()
+        let mut out = Vec::with_capacity(slice.len());
+        for cand in slice {
+            pubkeys.clear();
+            for key in &cand_keys[cand.keys.clone()] {
+                if let Some(pk) = cache.get_or_parse(key) {
+                    pubkeys.push(pk);
+                }
+            }
+            let Some(tweak) = tweaker.tweak(&cand.smallest_outpoint, &pubkeys) else {
+                continue;
+            };
+            let has_off_curve_key = scratch.new_output_keys[cand.p2tr_outputs.clone()]
+                .iter()
+                .any(|x| cache.get_or_parse(&even(x)).is_none());
+            out.push(Eligible {
+                tx_index: cand.tx_index,
+                tweak,
+                has_off_curve_key,
+            });
+        }
+        out
+    };
+
+    let eligible: Vec<Eligible> = if candidates.is_empty() {
+        Vec::new()
+    } else if !bulk {
+        candidates.par_chunks(64).flat_map_iter(eval_slice).collect()
+    } else {
+        eval_slice(&candidates)
     };
 
     Ok(BlockScan {
@@ -441,36 +433,12 @@ fn parse_tx<'a>(
     })
 }
 
-fn compute_eligible<'p>(
-    cand: &CandidateTx,
-    cand_keys: &[Key],
-    new_output_keys: &[&[u8]],
-    points: &'p Points,
-    tweaker: &Tweaker,
-    pubkeys: &mut Vec<&'p PublicKey>,
-) -> Option<Eligible> {
-    pubkeys.clear();
-    for key in &cand_keys[cand.keys.clone()] {
-        if let Some(pk) = points.get(key) {
-            pubkeys.push(pk);
-        }
-    }
-    let tweak = tweaker.tweak(&cand.smallest_outpoint, pubkeys)?;
-    let has_off_curve_key = new_output_keys[cand.p2tr_outputs.clone()]
-        .iter()
-        .any(|x| points.get(&even(x)).is_none());
-    Some(Eligible {
-        tx_index: cand.tx_index,
-        tweak,
-        has_off_curve_key,
-    })
-}
-
 /// Scans a range of blocks, from the indexer columns it needs of them, each from its range's start
 /// (`*_base`).
 struct Scanner<'a> {
     indexer: &'a Indexer,
     tweaker: &'a Tweaker,
+    caches: &'a PointsCaches,
     p2tr_reader: BytesVecReader<P2TRAddressIndex, P2TRBytes>,
     height_base: usize,
     blocks: Vec<(BlkPosition, Bytes32)>,
@@ -521,7 +489,12 @@ impl BlockInputs for ScannerBlock<'_> {
 }
 
 impl<'a> Scanner<'a> {
-    fn read(indexer: &'a Indexer, tweaker: &'a Tweaker, heights: Range<usize>) -> Self {
+    fn read(
+        indexer: &'a Indexer,
+        tweaker: &'a Tweaker,
+        caches: &'a PointsCaches,
+        heights: Range<usize>,
+    ) -> Self {
         let vecs = indexer.vecs();
         let txs = &vecs.transactions;
         let tx_bounds = bounds(
@@ -548,6 +521,7 @@ impl<'a> Scanner<'a> {
         Self {
             indexer,
             tweaker,
+            caches,
             p2tr_reader: vecs.addrs.p2tr.bytes.reader(),
             height_base: heights.start,
             blocks: vecs
@@ -592,7 +566,7 @@ impl<'a> Scanner<'a> {
             scanner: self,
             txs: self.txs(block),
         };
-        scan_block_bytes(bytes, expected_hash, &inputs, self.tweaker, bulk)
+        scan_block_bytes(bytes, expected_hash, &inputs, self.tweaker, self.caches, bulk)
     }
 
     /// What the input spends, `None` for an output type that contributes no key. A key the indexer
