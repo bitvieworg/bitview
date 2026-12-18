@@ -24,14 +24,15 @@ const MAX_LEN: usize = 100_000_000;
 /// checkpoint, the page file generation of a tip.
 pub(crate) fn header(
     magic: &[u8; 8],
-    state: &State,
+    len: usize,
+    hash: [u8; 32],
     versions: (u64, u64),
     word: u64,
 ) -> [u8; HEADER] {
     let mut header = [0; HEADER];
     header[..8].copy_from_slice(magic);
-    header[8..16].copy_from_slice(&(state.len() as u64).to_le_bytes());
-    header[16..48].copy_from_slice(&state.hash());
+    header[8..16].copy_from_slice(&(len as u64).to_le_bytes());
+    header[16..48].copy_from_slice(&hash);
     header[48..56].copy_from_slice(&versions.0.to_le_bytes());
     header[56..64].copy_from_slice(&versions.1.to_le_bytes());
     header[64..72].copy_from_slice(&word.to_le_bytes());
@@ -60,28 +61,50 @@ pub(crate) fn versions(header: &[u8; HEADER]) -> (u64, u64) {
 /// pack 11% smaller than at the default level and decompress as fast.
 pub(crate) const PACKED_LEVEL: usize = 8;
 
-/// Appends a retained checkpoint at `offset`, returning its size.
-pub(crate) fn write_packed(
-    file: &File,
-    offset: u64,
-    state: &State,
-    versions: (u64, u64),
-) -> Result<u64> {
-    let config = config().with_compression_level(PACKED_LEVEL);
-    let sats =
-        simple_compress(state.sats(), &config).map_err(|_| invalid("sats compression failed"))?;
-    let column: Vec<u64> = state.counts().iter().map(|&c| u64::from(c)).collect();
-    let counts =
-        simple_compress(&column, &config).map_err(|_| invalid("counts compression failed"))?;
-    let bytes = (HEADER + sats.len() + counts.len()) as u64;
-    if bytes > MAX_RECORD {
-        return Err(invalid("snapshot exceeds page limit"));
+/// A retained checkpoint compressed in memory, ready to append to `data`.
+pub(crate) struct Packed {
+    pub(crate) len: usize,
+    header: [u8; HEADER],
+    sats: Vec<u8>,
+    counts: Vec<u8>,
+}
+impl Packed {
+    /// Compresses a retained checkpoint's columns at `PACKED_LEVEL`.
+    pub(crate) fn encode(
+        sats: &[u64],
+        counts: &[u64],
+        hash: [u8; 32],
+        versions: (u64, u64),
+    ) -> Result<Self> {
+        debug_assert_eq!(sats.len(), counts.len());
+        let config = config().with_compression_level(PACKED_LEVEL);
+        let pack = |col: &[u64], msg| simple_compress(col, &config).map_err(|_| invalid(msg));
+        let len = sats.len();
+        let sats = pack(sats, "sats compression failed")?;
+        let counts = pack(counts, "counts compression failed")?;
+        let bytes = (HEADER + sats.len() + counts.len()) as u64;
+        if bytes > MAX_RECORD {
+            return Err(invalid("snapshot exceeds page limit"));
+        }
+        let header = header(PACKED, len, hash, versions, sats.len() as u64);
+        Ok(Self {
+            len,
+            header,
+            sats,
+            counts,
+        })
     }
-    let header = header(PACKED, state, versions, sats.len() as u64);
-    file.write_all_at(&header, offset)?;
-    file.write_all_at(&sats, offset + HEADER as u64)?;
-    file.write_all_at(&counts, offset + HEADER as u64 + sats.len() as u64)?;
-    Ok(bytes)
+
+    /// Appends the compressed checkpoint at `offset`, returning its byte size.
+    pub(crate) fn write_at(&self, file: &File, offset: u64) -> Result<u64> {
+        file.write_all_at(&self.header, offset)?;
+        file.write_all_at(&self.sats, offset + HEADER as u64)?;
+        file.write_all_at(
+            &self.counts,
+            offset + HEADER as u64 + self.sats.len() as u64,
+        )?;
+        Ok((HEADER + self.sats.len() + self.counts.len()) as u64)
+    }
 }
 pub(crate) fn write_amounts(file: &File, offset: u64, amounts: &[Amount]) -> Result<()> {
     #[cfg(target_endian = "little")]
@@ -169,7 +192,7 @@ impl Snapshot {
     /// The producer's state, as the tip it equals.
     pub fn live(state: Arc<State>, versions: (u64, u64)) -> Self {
         Self {
-            header: header(PAGED, &state, versions, 0),
+            header: header(PAGED, state.len(), state.hash(), versions, 0),
             len: state.len(),
             body: Body::Live(state),
         }

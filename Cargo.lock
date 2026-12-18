@@ -2521,6 +2521,7 @@ version = "0.14.0"
 dependencies = [
  "brk_exit",
  "brk_pco",
+ "rayon",
  "zerocopy",
 ]
 
