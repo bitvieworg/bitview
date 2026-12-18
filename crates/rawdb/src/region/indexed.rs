@@ -7,8 +7,6 @@
 //! not in memory are read into the cache first, in parallel, then the values are stored through the
 //! mapping.
 
-#[cfg(target_os = "macos")]
-use std::slice;
 use std::{
     io, panic,
     sync::atomic::{AtomicBool, AtomicUsize, Ordering},
@@ -16,16 +14,10 @@ use std::{
 };
 
 use super::residency::is_fully_resident;
-use crate::database::data_file::DataFile;
-
-/// One OS page on Apple silicon, a multiple of the 4 KiB pages elsewhere.
-const IO_PAGE: usize = 16 * 1024;
-
-/// A page-aligned page, so uncached I/O can use the buffer directly instead of falling back to the cache.
 #[cfg(target_os = "macos")]
-#[derive(Clone, Copy)]
-#[repr(C, align(16384))]
-struct Page([u8; IO_PAGE]);
+use crate::database::data_file::Page;
+use crate::database::data_file::{DataFile, IO_PAGE};
+
 const MAX_CHUNK: usize = 1024 * 1024;
 /// Requests in flight: 8 measured best on both the internal and an external NVMe SSD.
 const IO_THREADS: usize = 8;
@@ -153,11 +145,9 @@ fn write_chunk<T>(
     let cached = is_fully_resident(mapping, first, len, &mut scratch.residency);
     let pages = len / IO_PAGE;
     if scratch.pages.len() < pages {
-        scratch.pages.resize(pages, Page([0; IO_PAGE]));
+        scratch.pages.resize(pages, Page::ZERO);
     }
-    // SAFETY: `Page` is a plain byte array, so the vector holds at least `len` contiguous
-    // initialized bytes.
-    let buf = unsafe { slice::from_raw_parts_mut(scratch.pages.as_mut_ptr().cast::<u8>(), len) };
+    let buf = Page::slice_as_bytes_mut(&mut scratch.pages[..pages]);
     if cached {
         // SAFETY: the chunk lies within the region's own pages, which no other thread writes; the
         // borrow ends with this copy, before the uncached write below.
@@ -171,10 +161,7 @@ fn write_chunk<T>(
         let at = base + index * value_len - first;
         write_fn(value, &mut buf[at..at + value_len]);
     }
-    let written = data.write_uncached(first, buf);
-    // Even after a failed write: a read racing it may have cached bytes the disk no longer holds.
-    data.invalidate(first, len)?;
-    written?;
+    data.write_uncached_and_invalidate(first, buf)?;
     if cached {
         #[cfg(debug_assertions)]
         let expected = buf.to_vec();

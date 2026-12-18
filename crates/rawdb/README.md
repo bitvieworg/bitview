@@ -43,13 +43,15 @@ Each database directory contains a `data` file and a `regions` metadata file.
 Metadata uses fixed 4 KiB slots containing each region's ID, offset, length,
 and capacity. These slots are not guaranteed atomic disk writes.
 
-Writes go to the shared file mapping, except indexed batch writes (`Region::write_indexed`), which run in
-page-aligned chunks on a few threads: on macOS, where dirtying a cached page costs far more than the I/O, each
-chunk is patched in a buffer and written through a second, uncached descriptor; elsewhere chunks not in memory
-are read into the page cache in parallel before the values are stored through the mapping. Every write is
-visible in process immediately and to the next process that opens the database, across soft quits and process
-crashes. rawdb never syncs to the device. `Database::flush()` excludes mutations and makes old
-allocations from moves and removals reusable.
+Writes go to the shared file mapping, with two exceptions on macOS, where dirtying a cached page costs far more
+than the I/O. Indexed batch writes (`Region::write_indexed`) are patched in page-aligned buffers on a few threads
+and written through a second, uncached descriptor (elsewhere, chunks not in memory are first read into the page
+cache in parallel, then stored through the mapping). Writes that reach a region's new end (`Region::write_at`,
+`Region::truncate_write`) send whole 16 KiB pages strictly inside the write through the uncached descriptor
+instead of through the mapping, and invalidate their cached pages; partial edge slices and interior writes use
+the mapping. Every write is visible in process immediately and to the next process that opens the database, across
+soft quits and process crashes. rawdb never syncs to the device. `Database::flush()` excludes mutations and makes
+old allocations from moves and removals reusable.
 
 This is not a transaction or crash-recovery protocol. Kernel panics, power loss and storage removal are out of
 scope: they can lose any write the OS had not yet written back and leave inconsistent data or torn metadata.
