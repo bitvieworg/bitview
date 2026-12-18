@@ -334,6 +334,5 @@ fn errors() -> Vec<(&'static str, ServerError)> {
             "broadcast queue full",
             ServerError::overloaded("too many pending transaction submissions"),
         ),
-        ("handler panic", ServerError::internal("Unknown panic")),
     ]
 }

@@ -44,5 +44,5 @@ serde_json = { workspace = true }
 sha2 = { workspace = true }
 tokio = { workspace = true, features = ["sync"] }
 tower = { workspace = true }
-tower-http = { workspace = true, features = ["catch-panic", "cors", "limit"] }
+tower-http = { workspace = true, features = ["cors", "limit"] }
 tracing = { workspace = true }

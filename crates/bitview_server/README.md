@@ -20,7 +20,7 @@ let server = Server::bind(
     },
 )
 .await?;
-server.serve().await?;
+server.serve().await;
 ```
 
 ## Endpoints
