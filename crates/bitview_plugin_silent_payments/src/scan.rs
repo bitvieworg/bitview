@@ -22,7 +22,10 @@ use vecdb::{AnyVec, BytesVecReader, ReadableVec, VecIndex};
 use crate::tweak::is_on_curve;
 use crate::{
     filters::{filter, spent_hash_raw},
-    tweak::{Key, PointsCaches, Prevout, Tweaker, WitnessTail, even, input_key, std2_p2pkh_key},
+    tweak::{
+        Key, PointsCaches, Prevout, Tweaker, WitnessTail, even, input_key, p2tr_witness_has_key,
+        std2_p2pkh_key,
+    },
 };
 
 /// Taproot's activation height: wallets scan from it, and no transaction before it is eligible.
@@ -261,7 +264,7 @@ struct CandidateTx {
 
 /// Wire-level candidate fields returned by [`parse_tx`] before key resolution.
 struct RawCandidate {
-    smallest_outpoint: [u8; 36],
+    inputs_pos: usize,
     p2tr_outputs: Range<usize>,
     is_segwit: bool,
 }
@@ -271,7 +274,6 @@ struct RawCandidate {
 struct BlockScratch<'a> {
     new_outputs: Vec<(&'a [u8], usize)>,
     spent_hashes: Vec<[u8; 8]>,
-    tx_script_sigs: Vec<&'a [u8]>,
     tx_witnesses: Vec<WitnessTail<'a>>,
 }
 
@@ -338,30 +340,57 @@ pub(crate) fn scan_block_bytes(
             continue;
         }
 
+        // Second cursor over the L1-hot input slice: compute `smallest_outpoint` and extract
+        // eligible input keys without buffering `script_sig` slices for non-candidate txs.
+        let mut in_pos = raw.inputs_pos;
+        let mut smallest_outpoint: Option<[u8; 36]> = None;
         let keys_start = cand_keys.len();
         for (j, &output_type) in tx_input_types.iter().enumerate() {
+            let op = *take_array::<36>(bytes, &mut in_pos)?;
+            smallest_outpoint = Some(match smallest_outpoint {
+                Some(cur) => cur.min(op),
+                None => op,
+            });
+            let script_len = read_varint(bytes, &mut in_pos)?;
+            let script_sig = take_slice(bytes, &mut in_pos, script_len)?;
+            skip(bytes, &mut in_pos, 4)?;
+
             if output_type == OutputType::P2PKH
-                && let Some(key) = std2_p2pkh_key(scratch.tx_script_sigs[j])
+                && let Some(key) = std2_p2pkh_key(script_sig)
             {
+                debug_assert_eq!(
+                    Some(key),
+                    inputs
+                        .prevout(local_tx, j)
+                        .expect("P2PKH prevout lookup failed")
+                        .and_then(|p| input_key(&p, script_sig, WitnessTail::default())),
+                    "std2_p2pkh_key mismatch on tx {} input {j}",
+                    first_tx_index + local_tx,
+                );
                 cand_keys.push(key);
                 continue;
             }
-            if let Some(prevout) = inputs.prevout(local_tx, j)? {
-                let witness = if raw.is_segwit {
-                    scratch.tx_witnesses[j]
-                } else {
-                    WitnessTail::default()
-                };
-                if let Some(key) = input_key(&prevout, scratch.tx_script_sigs[j], witness) {
-                    cand_keys.push(key);
-                }
+            let witness = if raw.is_segwit {
+                scratch.tx_witnesses[j]
+            } else {
+                WitnessTail::default()
+            };
+            if output_type == OutputType::P2TR && !p2tr_witness_has_key(witness) {
+                continue;
+            }
+            if let Some(prevout) = inputs.prevout(local_tx, j)?
+                && let Some(key) = input_key(&prevout, script_sig, witness)
+            {
+                cand_keys.push(key);
             }
         }
         let keys_end = cand_keys.len();
-        if keys_start < keys_end {
+        if keys_start < keys_end
+            && let Some(smallest_outpoint) = smallest_outpoint
+        {
             candidates.push(CandidateTx {
                 tx_index: TxIndex::from(first_tx_index + local_tx),
-                smallest_outpoint: raw.smallest_outpoint,
+                smallest_outpoint,
                 keys: keys_start..keys_end,
                 p2tr_outputs: raw.p2tr_outputs,
             });
@@ -446,7 +475,6 @@ fn parse_tx<'a>(
     scratch: &mut BlockScratch<'a>,
 ) -> Result<Option<RawCandidate>> {
     let is_coinbase = local_tx == 0;
-    let may_be_candidate = !is_coinbase && tx_input_types.iter().any(|&ty| may_have_key(ty));
 
     // version (4 bytes)
     skip(bytes, pos, 4)?;
@@ -474,28 +502,18 @@ fn parse_tx<'a>(
         )));
     }
 
-    scratch.tx_script_sigs.clear();
-    let mut smallest_outpoint: Option<[u8; 36]> = None;
+    // First cursor: hash P2TR spends and skip inputs without tracking `smallest_outpoint` or
+    // buffering `script_sig` slices. Candidate transactions (~17%) re-walk this L1-hot slice
+    // starting at `inputs_pos`.
+    let inputs_pos = *pos;
     for &input_type in tx_input_types {
         let op = take_array::<36>(bytes, pos)?;
-        if !is_coinbase {
-            if input_type == OutputType::P2TR {
-                scratch.spent_hashes.push(spent_hash_raw(op, block_hash));
-            }
-            if may_be_candidate {
-                smallest_outpoint = Some(match smallest_outpoint {
-                    Some(cur) => cur.min(*op),
-                    None => *op,
-                });
-            }
+        if !is_coinbase && input_type == OutputType::P2TR {
+            scratch.spent_hashes.push(spent_hash_raw(op, block_hash));
         }
         let script_len = read_varint(bytes, pos)?;
-        let script_sig = take_slice(bytes, pos, script_len)?;
-        if may_be_candidate {
-            scratch.tx_script_sigs.push(script_sig);
-        }
-        // sequence (4 bytes)
-        skip(bytes, pos, 4)?;
+        let skip_len = script_len.checked_add(4).ok_or_else(truncated)?;
+        skip(bytes, pos, skip_len)?;
     }
 
     let output_count = read_varint(bytes, pos)?;
@@ -515,7 +533,9 @@ fn parse_tx<'a>(
         *txout_index += 1;
     }
     let p2tr_end = scratch.new_outputs.len();
-    let is_cand = may_be_candidate && has_payable_p2tr;
+    let is_cand = !is_coinbase
+        && has_payable_p2tr
+        && tx_input_types.iter().any(|&ty| may_have_key(ty));
 
     scratch.tx_witnesses.clear();
     if is_segwit {
@@ -550,15 +570,11 @@ fn parse_tx<'a>(
     // lock_time (4 bytes)
     skip(bytes, pos, 4)?;
 
-    Ok(if is_cand {
-        smallest_outpoint.map(|smallest_outpoint| RawCandidate {
-            smallest_outpoint,
-            p2tr_outputs: p2tr_start..p2tr_end,
-            is_segwit,
-        })
-    } else {
-        None
-    })
+    Ok(is_cand.then_some(RawCandidate {
+        inputs_pos,
+        p2tr_outputs: p2tr_start..p2tr_end,
+        is_segwit,
+    }))
 }
 
 /// Scans a range of blocks, from the indexer columns it needs of them, each from its range's start

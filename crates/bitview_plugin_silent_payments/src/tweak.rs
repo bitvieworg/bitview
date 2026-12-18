@@ -50,6 +50,23 @@ pub(crate) struct WitnessTail<'a> {
     pub last: &'a [u8],
 }
 
+/// Whether a Taproot spend's witness contributes an input key under BIP352 (key-path or
+/// non-NUMS-H script-path; empty witness and NUMS-H script-path contribute none).
+pub(crate) fn p2tr_witness_has_key(witness: WitnessTail<'_>) -> bool {
+    if witness.len == 0 {
+        return false;
+    }
+    let (items, control_block) =
+        if witness.len > 1 && witness.last.first() == Some(&ANNEX_TAG) {
+            (witness.len - 1, witness.prev)
+        } else {
+            (witness.len, witness.last)
+        };
+    // A script path spend: its control block is the last item left, the internal key
+    // after its first byte.
+    !(items > 1 && control_block.get(1..33) == Some(&NUMS_H[..]))
+}
+
 /// The input's public key, if BIP352 counts one: compressed keys only, a P2TR output key lifted to
 /// its even point. Bytes that aren't a point count nothing once parsed.
 pub(crate) fn input_key(
@@ -74,23 +91,7 @@ pub(crate) fn input_key(
             }
             compressed_key(witness.last)
         }
-        Prevout::P2TR(output_key) => {
-            if witness.len == 0 {
-                return None;
-            }
-            let (items, control_block) =
-                if witness.len > 1 && witness.last.first() == Some(&ANNEX_TAG) {
-                    (witness.len - 1, witness.prev)
-                } else {
-                    (witness.len, witness.last)
-                };
-            // A script path spend: its control block is the last item left, the internal key
-            // after its first byte.
-            if items > 1 && control_block.get(1..33) == Some(&NUMS_H[..]) {
-                return None;
-            }
-            Some(even(output_key))
-        }
+        Prevout::P2TR(output_key) => p2tr_witness_has_key(witness).then(|| even(output_key)),
     }
 }
 
