@@ -1,11 +1,12 @@
 use std::{
+    collections::BTreeMap,
     fs::{self, File, OpenOptions},
     io::{self, BufWriter, Read, Seek, SeekFrom, Write},
     mem,
     path::{Path, PathBuf},
     sync::{
         Arc, Mutex,
-        atomic::{AtomicBool, AtomicUsize, Ordering},
+        atomic::{AtomicBool, AtomicU32, AtomicUsize, Ordering},
     },
     thread,
     time::Instant,
@@ -16,7 +17,7 @@ use brk_error::{Error, Result};
 use brk_exit::Exit;
 use brk_store::set_nocache;
 use brk_types::{AddressBytes, OutputType};
-use crossbeam_channel::bounded;
+use crossbeam_channel::{Sender, bounded};
 use rayon::prelude::*;
 #[cfg(debug_assertions)]
 use rustc_hash::FxHashMap;
@@ -37,15 +38,19 @@ const SPOOL_READ_CHUNK: usize = 1024 * 1024; // 1 MiB aligned F_NOCACHE read chu
 const MAX_SPOOL_REC: usize = 13 + 65;
 const MERGE_BUF_BYTES: usize = 64 * 1024; // 128 × 64 KiB = 8 MiB read + 8 MiB write in Pass 2-Merge
 const FIRST_TXOUT_BATCH_ROWS: usize = 1 << 19; // 524,288 × 8 B = 4 MiB async PCO flush batch
-const OUT_TI_BLOCK_BYTES: usize = 64 * 1024; // 4 KiB-aligned self-contained delta-varint blocks
-const OUT_TI_HDR_BYTES: usize = 12; // [block_bytes: u32][payload_len: u32][count: u32]
+const DELTA_BLOCK_BYTES: usize = 64 * 1024; // 4 KiB-aligned self-contained delta-varint blocks
+const DELTA_HDR_BYTES: usize = 12; // [block_bytes: u32][payload_len: u32][count: u32]
 const ADDR_BYTES_STAGE_BYTES: usize = 64 * 1024;
 const EXIT_CHECK_MASK: usize = (1 << 18) - 1;
-const TXOUT_CHUNK_SHIFT: u32 = 28; // 2^28 = 268,435,456 outputs -> 1.0 GiB per TypeIndex chunk
-const TXIN_CHUNK_SHIFT: u32 = 28;
+const TXOUT_CHUNK_SHIFT: u32 = 27; // 2^27 = 134,217,728 outputs -> 512 MiB per TypeIndex chunk
+const TXIN_CHUNK_SHIFT: u32 = 27; // 2^27 = 134,217,728 inputs -> 512 MiB per TypeIndex chunk
 const ADDR_BYTES_CHUNK_TARGET: usize = 1024 * 1024 * 1024; // <= 1.0 GiB RAM per addrs.*.bytes chunk
 const PASS2A_WORKERS: usize = 8; // 8 x ~146 MB = ~1.17 GB hash sets in Pass 2A
 const PASS2B_WORKERS: usize = 5; // wave width keeping Pass 2B peak RAM <= 6.0 GB
+const PASS2C2_WORKERS: usize = 7; // 7 parallel inputs.txout_index workers + 1 main-thread UTXO scan
+const PASS2C3_WORKERS: usize = 3; // 3 chunk workers + 1 ordered writer; 4 x 512 MiB = 2.0 GiB pool
+const PASS2C4_WORKERS: usize = 2; // 2 scatter workers + 1 ordered PCO encoder; 3 x 512 MiB = 1.5 GiB pool
+const PASS2C4_WRITE_BATCH: usize = 1 << 24; // 16,777,216 x 4 B = 64 MiB (512 PCO PageBlocks) per write
 const RECENT_MAINNET_BITS: u32 = 26; // 67.1M x 8 B = 512 MiB exact recent-addr cache
 const RECENT_SMALL_BITS: u32 = 16; // 64K x 8 B = 512 KiB for small/regtest syncs
 const RECENT_LARGE_BACKLOG: u32 = 100_000;
@@ -112,7 +117,7 @@ fn write_uvarint(mut v: u64, w: &mut impl Write) -> io::Result<()> {
 }
 
 #[cold]
-fn push_uvarint32_slow(mut v: u32, buf: &mut Vec<u8>) {
+fn push_uvarint64_slow(mut v: u64, buf: &mut Vec<u8>) {
     while v >= 0x80 {
         buf.push((v as u8) | 0x80);
         v >>= 7;
@@ -121,27 +126,33 @@ fn push_uvarint32_slow(mut v: u32, buf: &mut Vec<u8>) {
 }
 
 #[cold]
-fn decode_uvarint32_slow(data: &[u8], pos: &mut usize) -> io::Result<u32> {
-    let mut v = 0u32;
+fn decode_uvarint64_slow(data: &[u8], pos: &mut usize) -> io::Result<u64> {
+    let mut v = 0u64;
     let mut shift = 0u32;
     loop {
         if *pos >= data.len() {
             return Err(io::Error::new(
                 io::ErrorKind::UnexpectedEof,
-                "truncated uvarint32 in out_ti block",
+                "truncated uvarint64 in delta spool block",
             ));
         }
         let b = data[*pos];
         *pos += 1;
-        v |= u32::from(b & 0x7f) << shift;
+        if shift == 63 && b > 1 {
+            return Err(io::Error::new(
+                io::ErrorKind::InvalidData,
+                "uvarint64 overflow in delta spool block",
+            ));
+        }
+        v |= u64::from(b & 0x7f) << shift;
         if b < 0x80 {
             return Ok(v);
         }
         shift += 7;
-        if shift >= 32 {
+        if shift >= 64 {
             return Err(io::Error::new(
                 io::ErrorKind::InvalidData,
-                "uvarint32 overflow in out_ti block",
+                "uvarint64 overflow in delta spool block",
             ));
         }
     }
@@ -848,48 +859,48 @@ impl LoserTree {
     }
 }
 
-/// Self-contained 4 KiB-aligned delta-varint block buffer for `out_ti_{c:02}.spool`.
+/// Self-contained 4 KiB-aligned delta-varint block buffer for `(key: u64, val: u32)` chunk spools
+/// (`out_ti`, `in_by_out`, `utxo_by_out`, `in_by_in`).
 ///
-/// Within one partition, `out_off` values for chunk `c` are strictly ascending, so delta-varinting
-/// cuts `out_ti` from `8 B/rec` to `~5.38 B/rec` while allowing parallel workers to append whole
-/// blocks under a brief `Mutex<File>`.
-struct OutTiBlockBuf {
+/// Within each block `key` is non-decreasing (`delta = key - prev_key`), allowing parallel workers
+/// to append whole aligned blocks under a brief `Mutex<File>` while cutting spool volume ~40-45%.
+/// A non-monotonic key flushes the current block first so every block stays self-contained.
+struct DeltaBlockBuf {
     buf: Vec<u8>,
     count: u32,
-    prev_off: u32,
+    prev_key: u64,
 }
 
-impl OutTiBlockBuf {
+impl DeltaBlockBuf {
     fn new() -> Self {
-        let mut buf = Vec::with_capacity(OUT_TI_BLOCK_BYTES);
-        buf.resize(OUT_TI_HDR_BYTES, 0);
+        let mut buf = Vec::with_capacity(DELTA_BLOCK_BYTES);
+        buf.resize(DELTA_HDR_BYTES, 0);
         Self {
             buf,
             count: 0,
-            prev_off: 0,
+            prev_key: 0,
         }
     }
 
-    fn push(&mut self, out_off: u32, ti: u32, file: &Mutex<File>) -> io::Result<()> {
-        if self.buf.len() + 9 > OUT_TI_BLOCK_BYTES {
+    fn push(&mut self, key: u64, val: u32, file: &Mutex<File>) -> io::Result<()> {
+        if self.buf.len() + 14 > DELTA_BLOCK_BYTES || (self.count > 0 && key < self.prev_key) {
             self.flush(file)?;
         }
-        debug_assert!(self.count == 0 || out_off > self.prev_off);
         let delta = if self.count == 0 {
-            out_off
+            key
         } else {
-            out_off - self.prev_off
+            key - self.prev_key
         };
-        self.prev_off = out_off;
+        self.prev_key = key;
         if delta < 0x80 {
             self.buf.push(delta as u8);
         } else if delta < 0x4000 {
             self.buf.push((delta as u8) | 0x80);
             self.buf.push((delta >> 7) as u8);
         } else {
-            push_uvarint32_slow(delta, &mut self.buf);
+            push_uvarint64_slow(delta, &mut self.buf);
         }
-        self.buf.extend_from_slice(&ti.to_le_bytes());
+        self.buf.extend_from_slice(&val.to_le_bytes());
         self.count += 1;
         Ok(())
     }
@@ -899,7 +910,7 @@ impl OutTiBlockBuf {
         if self.count == 0 {
             return Ok(());
         }
-        let payload_len = (self.buf.len() - OUT_TI_HDR_BYTES) as u32;
+        let payload_len = (self.buf.len() - DELTA_HDR_BYTES) as u32;
         let block_bytes = self.buf.len().next_multiple_of(4096);
         self.buf.resize(block_bytes, 0);
         self.buf[0..4].copy_from_slice(&(block_bytes as u32).to_le_bytes());
@@ -907,9 +918,9 @@ impl OutTiBlockBuf {
         self.buf[8..12].copy_from_slice(&self.count.to_le_bytes());
         file.lock().unwrap().write_all(&self.buf)?;
         self.buf.clear();
-        self.buf.resize(OUT_TI_HDR_BYTES, 0);
+        self.buf.resize(DELTA_HDR_BYTES, 0);
         self.count = 0;
-        self.prev_off = 0;
+        self.prev_key = 0;
         Ok(())
     }
 }
@@ -997,7 +1008,7 @@ struct Pass2bWorker {
     ti_list: Vec<u32>,
     ti_chunk_buf: Vec<u8>,
     reader: SpoolReader,
-    out_bufs: Vec<OutTiBlockBuf>,
+    out_bufs: Vec<DeltaBlockBuf>,
     addr_bufs: [Vec<AddrBytesStageBuf>; 8],
 }
 
@@ -1016,7 +1027,7 @@ impl Pass2bWorker {
             ti_list: Vec::with_capacity(max_uniq),
             ti_chunk_buf: vec![0u8; 256 * 1024],
             reader: SpoolReader::new(),
-            out_bufs: (0..num_out_chunks).map(|_| OutTiBlockBuf::new()).collect(),
+            out_bufs: (0..num_out_chunks).map(|_| DeltaBlockBuf::new()).collect(),
             addr_bufs: std::array::from_fn(|at| {
                 let rec_size = 4 + payload_len(at as u8);
                 (0..addr_bytes_files[at].len())
@@ -1078,7 +1089,10 @@ impl Pass2bWorker {
                 }
             }
             let out_chunk = (txout_index >> TXOUT_CHUNK_SHIFT) as usize;
-            let out_off = (txout_index & ctx.out_mask) as u32;
+            let out_off = txout_index & ctx.out_mask;
+            debug_assert!(
+                self.out_bufs[out_chunk].count == 0 || out_off > self.out_bufs[out_chunk].prev_key
+            );
             self.out_bufs[out_chunk].push(out_off, ti, &ctx.out_ti_files[out_chunk])?;
         }
         debug_assert_eq!(uniq_idx, u_count);
@@ -1170,7 +1184,8 @@ pub(super) fn bulk_resolve_h2i(
     {
         let next_part = AtomicUsize::new(0);
         let abort = AtomicBool::new(false);
-        let worker_results: Result<Vec<Vec<(usize, [usize; 8])>>> = thread::scope(|s| {
+        type PartCounts = Vec<(usize, [usize; 8])>;
+        let worker_results: Result<Vec<PartCounts>> = thread::scope(|s| {
             let mut handles = Vec::with_capacity(PASS2A_WORKERS);
             for _ in 0..PASS2A_WORKERS {
                 let next_part = &next_part;
@@ -1658,250 +1673,53 @@ pub(super) fn bulk_resolve_h2i(
         t2c1.elapsed()
     );
 
-    // --- Pass 2C-2: Pre-bucket inputs.txout_index and live utxos by txout chunk ---
-    if exit.is_shutting_down() {
-        return Ok(None);
-    }
+    // --- Pass 2C-2: Parallel bucket inputs.txout_index & live utxos into delta-varint spools ---
     let t2c2 = Instant::now();
-    let mut in_by_out_writers: Vec<BufWriter<File>> = (0..num_out_chunks)
-        .map(|c| {
-            open_nocache_rw(&tmp_dir.join(format!("in_by_out_{c:02}.spool")))
-                .map(|f| BufWriter::with_capacity(256 * 1024, f))
-        })
-        .collect::<io::Result<_>>()?;
-
-    let mut txin_idx = 0u64;
-    let mut io_err: Option<io::Error> = None;
-    let mut aborted = false;
-    let mut rec9 = [0u8; 9];
-    vecs.inputs
-        .txout_index
-        .for_each_range_at(0, total_inputs, |txout| {
-            if io_err.is_some() || aborted {
-                return;
-            }
-            if (txin_idx as usize) & EXIT_CHECK_MASK == 0 && exit.is_shutting_down() {
-                aborted = true;
-                return;
-            }
-            if !txout.is_coinbase() {
-                debug_assert!(txin_idx < (1u64 << 40), "txin_idx above 2^40");
-                let txout_u = u64::from(txout);
-                let chunk = (txout_u >> TXOUT_CHUNK_SHIFT) as usize;
-                let off = (txout_u & out_mask) as u32;
-                let ti_bytes = txin_idx.to_le_bytes();
-                rec9[0..5].copy_from_slice(&ti_bytes[0..5]);
-                rec9[5..9].copy_from_slice(&off.to_le_bytes());
-                if let Err(e) = in_by_out_writers[chunk].write_all(&rec9) {
-                    io_err = Some(e);
-                }
-            }
-            txin_idx += 1;
-        });
-    if let Some(e) = io_err {
-        return Err(e.into());
-    }
-    if aborted {
+    let Some(live_addr_utxos) =
+        bucket_inputs_and_utxos(stores, vecs, total_inputs, num_out_chunks, &tmp_dir, exit)?
+    else {
+        let _ = park_if_shutdown(exit, &mut tmp);
+        return Ok(None);
+    };
+    if park_if_shutdown(exit, &mut tmp) {
         return Ok(None);
     }
-    for w in &mut in_by_out_writers {
-        w.flush()?;
-    }
-    drop(in_by_out_writers);
-
-    let mut utxo_by_out_writers: Vec<BufWriter<File>> = (0..num_out_chunks)
-        .map(|c| {
-            open_nocache_rw(&tmp_dir.join(format!("utxo_by_out_{c:02}.spool")))
-                .map(|f| BufWriter::with_capacity(128 * 1024, f))
-        })
-        .collect::<io::Result<_>>()?;
-    let mut live_addr_utxos = 0u32;
-    let mut rec8 = [0u8; 8];
-    for (scanned, item) in stores.utxos().entries.range::<UtxoKey>(..).enumerate() {
-        if (scanned & EXIT_CHECK_MASK) == 0 && exit.is_shutting_down() {
-            return Ok(None);
-        }
-        let (_, utxo) = item?;
-        if utxo.output_type().is_addr() {
-            let txout_u = u64::from(utxo.txout_index());
-            let chunk = (txout_u >> TXOUT_CHUNK_SHIFT) as usize;
-            let off = (txout_u & out_mask) as u32;
-            rec8[0..4].copy_from_slice(&live_addr_utxos.to_le_bytes());
-            rec8[4..8].copy_from_slice(&off.to_le_bytes());
-            utxo_by_out_writers[chunk].write_all(&rec8)?;
-            live_addr_utxos = live_addr_utxos
-                .checked_add(1)
-                .expect("live_addr_utxos fits in u32");
-        }
-    }
-    for w in &mut utxo_by_out_writers {
-        w.flush()?;
-    }
-    drop(utxo_by_out_writers);
     info!(
         "Deferred h2i Pass 2C-2: bucketed {total_inputs} inputs & {live_addr_utxos} addr UTXOs in {:.2?}",
         t2c2.elapsed()
     );
 
-    // --- Pass 2C-3: Assemble outputs.type_index + resolve inputs & live UTXOs ---
+    // --- Pass 2C-3: Parallel chunked outputs.type_index assembly + resolve inputs & live UTXOs ---
+    let t2c3 = Instant::now();
+    let num_in_chunks = total_inputs.div_ceil(1usize << TXIN_CHUNK_SHIFT);
+    let Some(utxo_ti) = assemble_outputs_and_resolve(
+        vecs,
+        lengths,
+        num_in_chunks,
+        live_addr_utxos,
+        &tmp_dir,
+        exit,
+    )?
+    else {
+        let _ = park_if_shutdown(exit, &mut tmp);
+        return Ok(None);
+    };
     if park_if_shutdown(exit, &mut tmp) {
         return Ok(None);
     }
-    let t2c3 = Instant::now();
-    {
-        let _lock = exit.lock();
-        vecs.outputs.type_index.truncate_if_needed_at(0)?;
-    }
-
-    let num_in_chunks = total_inputs.div_ceil(1usize << TXIN_CHUNK_SHIFT);
-    let mut in_by_in_writers: Vec<BufWriter<File>> = (0..num_in_chunks)
-        .map(|k| {
-            open_nocache_rw(&tmp_dir.join(format!("in_by_in_{k:02}.spool")))
-                .map(|f| BufWriter::with_capacity(256 * 1024, f))
-        })
-        .collect::<io::Result<_>>()?;
-
-    let mut utxo_ti = vec![0u32; live_addr_utxos as usize];
-    let mut op_return_n = 0u32;
-    let mut p2ms_n = 0u32;
-    let mut empty_n = 0u32;
-    let mut unknown_n = 0u32;
-    let in_mask = (1u64 << TXIN_CHUNK_SHIFT) - 1;
-    let mut read_buf = vec![0u8; 1024 * 1024];
-    let mut out_ti_read_buf = vec![0u8; OUT_TI_BLOCK_BYTES + 1024 * 1024];
-
-    for c in 0..num_out_chunks {
-        if park_if_shutdown(exit, &mut tmp) {
-            return Ok(None);
-        }
-        let chunk_start = c << TXOUT_CHUNK_SHIFT;
-        let chunk_end = ((c + 1) << TXOUT_CHUNK_SHIFT).min(total_outputs);
-        let chunk_len = chunk_end - chunk_start;
-        let mut slice = vec![TypeIndex::from(0u32); chunk_len];
-
-        // Fill non-address outputs sequentially from `outputs.output_type`.
-        let mut i = 0usize;
-        vecs.outputs
-            .output_type
-            .for_each_range_at(chunk_start, chunk_end, |ot| {
-                match ot {
-                    OutputType::OpReturn => {
-                        slice[i] = TypeIndex::from(op_return_n);
-                        op_return_n += 1;
-                    }
-                    OutputType::P2MS => {
-                        slice[i] = TypeIndex::from(p2ms_n);
-                        p2ms_n += 1;
-                    }
-                    OutputType::EmptyScript => {
-                        slice[i] = TypeIndex::from(empty_n);
-                        empty_n += 1;
-                    }
-                    OutputType::UnknownScript => {
-                        slice[i] = TypeIndex::from(unknown_n);
-                        unknown_n += 1;
-                    }
-                    _ => {}
-                }
-                i += 1;
-            });
-
-        // Scatter address outputs from delta-encoded `out_ti_{c:02}.spool`.
-        let out_path = tmp_dir.join(format!("out_ti_{c:02}.spool"));
-        stream_out_ti_blocks(&out_path, &mut out_ti_read_buf, |off, ti| {
-            slice[off as usize] = TypeIndex::from(ti);
-        })?;
-        remove_if_exists(&out_path)?;
-
-        // Append chunk to `outputs.type_index` and flush immediately under exit.lock().
-        for &ti in &slice {
-            vecs.outputs.type_index.push(ti);
-        }
-        if park_if_shutdown(exit, &mut tmp) {
-            return Ok(None);
-        }
-        {
-            let _lock = exit.lock();
-            vecs.outputs.type_index.write()?;
-        }
-
-        // Resolve inputs whose spent output lives in this chunk.
-        let in_path = tmp_dir.join(format!("in_by_out_{c:02}.spool"));
-        stream_fixed_records(&in_path, 9, &mut read_buf, |rec| {
-            let txin_u = u64::from_le_bytes([rec[0], rec[1], rec[2], rec[3], rec[4], 0, 0, 0]);
-            let out_off = u32::from_le_bytes(rec[5..9].try_into().unwrap()) as usize;
-            let ti = u32::from(slice[out_off]);
-            let in_chunk = (txin_u >> TXIN_CHUNK_SHIFT) as usize;
-            let in_off = (txin_u & in_mask) as u32;
-            rec8[0..4].copy_from_slice(&in_off.to_le_bytes());
-            rec8[4..8].copy_from_slice(&ti.to_le_bytes());
-            in_by_in_writers[in_chunk].write_all(&rec8)
-        })?;
-        remove_if_exists(&in_path)?;
-
-        // Resolve live address UTXOs whose output lives in this chunk.
-        let utxo_path = tmp_dir.join(format!("utxo_by_out_{c:02}.spool"));
-        stream_fixed_records(&utxo_path, 8, &mut read_buf, |rec| {
-            let seq = u32::from_le_bytes(rec[0..4].try_into().unwrap()) as usize;
-            let out_off = u32::from_le_bytes(rec[4..8].try_into().unwrap()) as usize;
-            utxo_ti[seq] = u32::from(slice[out_off]);
-            Ok(())
-        })?;
-        remove_if_exists(&utxo_path)?;
-    }
-
-    debug_assert_eq!(op_return_n as usize, lengths.op_return_output_index.to_usize());
-    debug_assert_eq!(p2ms_n as usize, lengths.p2ms_output_index.to_usize());
-    debug_assert_eq!(empty_n as usize, lengths.empty_script_output_index.to_usize());
-    debug_assert_eq!(unknown_n as usize, lengths.unknown_script_output_index.to_usize());
-
-    drop(out_ti_read_buf);
-    for w in &mut in_by_in_writers {
-        w.flush()?;
-    }
-    drop(in_by_in_writers);
     info!(
         "Deferred h2i Pass 2C-3: wrote outputs.type_index + resolved inputs/UTXOs in {:.2?}",
         t2c3.elapsed()
     );
 
-    // --- Pass 2C-4: Assemble inputs.type_index ---
-    if park_if_shutdown(exit, &mut tmp) {
+    // --- Pass 2C-4: Pipelined scatter + Classic+NoOp PCO inputs.type_index ---
+    let t2c4 = Instant::now();
+    if !assemble_inputs_type_index(vecs, total_inputs, num_in_chunks, &tmp_dir, exit)? {
+        let _ = park_if_shutdown(exit, &mut tmp);
         return Ok(None);
     }
-    let t2c4 = Instant::now();
-    {
-        let _lock = exit.lock();
-        vecs.inputs.type_index.truncate_if_needed_at(0)?;
-    }
-    for k in 0..num_in_chunks {
-        if park_if_shutdown(exit, &mut tmp) {
-            return Ok(None);
-        }
-        let chunk_start = k << TXIN_CHUNK_SHIFT;
-        let chunk_end = ((k + 1) << TXIN_CHUNK_SHIFT).min(total_inputs);
-        let chunk_len = chunk_end - chunk_start;
-        let mut buf = vec![TypeIndex::COINBASE; chunk_len];
-
-        let path = tmp_dir.join(format!("in_by_in_{k:02}.spool"));
-        stream_fixed_records(&path, 8, &mut read_buf, |rec| {
-            let off = u32::from_le_bytes(rec[0..4].try_into().unwrap()) as usize;
-            let ti = u32::from_le_bytes(rec[4..8].try_into().unwrap());
-            buf[off] = TypeIndex::from(ti);
-            Ok(())
-        })?;
-        remove_if_exists(&path)?;
-
-        for ti in buf {
-            vecs.inputs.type_index.push(ti);
-        }
-        if park_if_shutdown(exit, &mut tmp) {
-            return Ok(None);
-        }
-        {
-            let _lock = exit.lock();
-            vecs.inputs.type_index.write()?;
-        }
+    if park_if_shutdown(exit, &mut tmp) {
+        return Ok(None);
     }
     info!(
         "Deferred h2i Pass 2C-4: wrote inputs.type_index ({total_inputs} rows) in {:.2?}",
@@ -1909,15 +1727,12 @@ pub(super) fn bulk_resolve_h2i(
     );
 
     // --- Pass 2C-5: Patch live utxos in-place via bottom-level bulk ingestion ---
-    if park_if_shutdown(exit, &mut tmp) {
-        return Ok(None);
-    }
     let t2c5 = Instant::now();
     {
         let mut ing = stores.utxos().entries.start_bulk_ingestion()?;
         let mut seq = 0usize;
-        for (patched, item) in stores.utxos().entries.range::<UtxoKey>(..).enumerate() {
-            if (patched & EXIT_CHECK_MASK) == 0 && exit.is_shutting_down() {
+        for (seen, item) in stores.utxos().entries.range::<UtxoKey>(..).enumerate() {
+            if (seen & EXIT_CHECK_MASK) == 0 && exit.is_shutting_down() {
                 drop(ing);
                 tmp.take();
                 exit.park_if_shutting_down();
@@ -1925,7 +1740,7 @@ pub(super) fn bulk_resolve_h2i(
             }
             let (key, mut utxo) = item?;
             if utxo.output_type().is_addr() {
-                utxo.set_type_index(TypeIndex::from(utxo_ti[seq]));
+                utxo.set_type_index(TypeIndex::from(utxo_ti[seq].load(Ordering::Relaxed)));
                 seq += 1;
             }
             ing.write(key, utxo)?;
@@ -1950,12 +1765,606 @@ pub(super) fn bulk_resolve_h2i(
     Ok(Some(final_lengths))
 }
 
-fn stream_out_ti_blocks(
+fn bucket_inputs_and_utxos(
+    stores: &Stores,
+    vecs: &Vecs,
+    total_inputs: usize,
+    num_out_chunks: usize,
+    tmp_dir: &Path,
+    exit: &Exit,
+) -> Result<Option<u32>> {
+    if num_out_chunks == 0 {
+        return Ok(Some(0));
+    }
+    debug_assert_eq!(vecs.inputs.txout_index.stored_len(), total_inputs);
+
+    let in_by_out_files: Vec<Mutex<File>> = (0..num_out_chunks)
+        .map(|c| {
+            open_nocache_rw(&tmp_dir.join(format!("in_by_out_{c:02}.spool"))).map(Mutex::new)
+        })
+        .collect::<io::Result<_>>()?;
+    let utxo_by_out_files: Vec<Mutex<File>> = (0..num_out_chunks)
+        .map(|c| {
+            open_nocache_rw(&tmp_dir.join(format!("utxo_by_out_{c:02}.spool"))).map(Mutex::new)
+        })
+        .collect::<io::Result<_>>()?;
+
+    let out_mask = (1u64 << TXOUT_CHUNK_SHIFT) - 1;
+    let num_in_workers = if total_inputs == 0 {
+        0
+    } else {
+        PASS2C2_WORKERS.min(total_inputs.div_ceil(1 << 16))
+    };
+    let txout_index = &*vecs.inputs.txout_index;
+    let abort = AtomicBool::new(false);
+
+    let live_addr_utxos = thread::scope(|s| -> Result<u32> {
+        let mut handles = Vec::with_capacity(num_in_workers);
+        let stride = if num_in_workers > 0 {
+            total_inputs.div_ceil(num_in_workers)
+        } else {
+            0
+        };
+        for w in 0..num_in_workers {
+            let start = (w * stride).min(total_inputs);
+            let end = ((w + 1) * stride).min(total_inputs);
+            if start >= end {
+                continue;
+            }
+            let abort = &abort;
+            let in_by_out_files = &in_by_out_files;
+            handles.push(s.spawn(move || -> Result<()> {
+                let mut cursor = txout_index.range_cursor_at(start, end);
+                let mut bufs: Vec<DeltaBlockBuf> =
+                    (0..num_out_chunks).map(|_| DeltaBlockBuf::new()).collect();
+                let mut txin_idx = start as u64;
+                let mut remaining = end - start;
+                let mut io_err: Option<io::Error> = None;
+
+                while remaining > 0 {
+                    if abort.load(Ordering::Relaxed) || exit.is_shutting_down() {
+                        return Ok(());
+                    }
+                    let step = remaining.min(1 << 16);
+                    cursor.for_each(step, |txout| {
+                        if io_err.is_none() && !txout.is_coinbase() {
+                            let txout_u = u64::from(txout);
+                            let chunk = (txout_u >> TXOUT_CHUNK_SHIFT) as usize;
+                            let off = (txout_u & out_mask) as u32;
+                            if let Err(err) =
+                                bufs[chunk].push(txin_idx, off, &in_by_out_files[chunk])
+                            {
+                                io_err = Some(err);
+                            }
+                        }
+                        txin_idx += 1;
+                    });
+                    if let Some(err) = io_err {
+                        abort.store(true, Ordering::Relaxed);
+                        return Err(err.into());
+                    }
+                    remaining -= step;
+                }
+                debug_assert_eq!(txin_idx, end as u64);
+
+                for (c, buf) in bufs.iter_mut().enumerate() {
+                    if let Err(err) = buf.flush(&in_by_out_files[c]) {
+                        abort.store(true, Ordering::Relaxed);
+                        return Err(err.into());
+                    }
+                }
+                Ok(())
+            }));
+        }
+
+        // Overlap Fjall live UTXO scan on the main thread with the parallel inputs.txout_index scan.
+        let utxo_res: Result<u32> = (|| {
+            let mut utxo_bufs: Vec<DeltaBlockBuf> =
+                (0..num_out_chunks).map(|_| DeltaBlockBuf::new()).collect();
+            let mut live_addr_utxos = 0u32;
+            for (seen, item) in stores.utxos().entries.range::<UtxoKey>(..).enumerate() {
+                if (seen & EXIT_CHECK_MASK) == 0
+                    && (abort.load(Ordering::Relaxed) || exit.is_shutting_down())
+                {
+                    return Ok(live_addr_utxos);
+                }
+                let (_, utxo) = item?;
+                if utxo.output_type().is_addr() {
+                    let txout_u = u64::from(utxo.txout_index());
+                    let chunk = (txout_u >> TXOUT_CHUNK_SHIFT) as usize;
+                    let off = (txout_u & out_mask) as u32;
+                    utxo_bufs[chunk].push(
+                        u64::from(live_addr_utxos),
+                        off,
+                        &utxo_by_out_files[chunk],
+                    )?;
+                    live_addr_utxos = live_addr_utxos
+                        .checked_add(1)
+                        .expect("live_addr_utxos fits in u32");
+                }
+            }
+            for (c, buf) in utxo_bufs.iter_mut().enumerate() {
+                buf.flush(&utxo_by_out_files[c])?;
+            }
+            Ok(live_addr_utxos)
+        })();
+
+        if utxo_res.is_err() {
+            abort.store(true, Ordering::Relaxed);
+        }
+        let mut first_err = None;
+        for h in handles {
+            if let Err(err) = h.join().unwrap()
+                && first_err.is_none()
+            {
+                first_err = Some(err);
+            }
+        }
+        let count = utxo_res?;
+        if let Some(err) = first_err {
+            return Err(err);
+        }
+        Ok(count)
+    })?;
+
+    drop(in_by_out_files);
+    drop(utxo_by_out_files);
+    if exit.is_shutting_down() {
+        return Ok(None);
+    }
+    Ok(Some(live_addr_utxos))
+}
+
+/// Computes prefix base counters `[op_return, p2ms, empty, unknown]` at the start of every output
+/// chunk (plus grand totals at index `num_out_chunks`) so Pass 2C-3 chunks can assemble in parallel.
+fn count_non_addr_outputs(
+    output_type: &BytesVec<TxOutIndex, OutputType>,
+    total_outputs: usize,
+    num_out_chunks: usize,
+    exit: &Exit,
+) -> Option<Vec<[u32; 4]>> {
+    if num_out_chunks == 0 {
+        return Some(vec![[0u32; 4]]);
+    }
+    debug_assert_eq!(output_type.stored_len(), total_outputs);
+
+    let chunk_counts: Vec<[u32; 4]> = (0..num_out_chunks)
+        .into_par_iter()
+        .map(|c| {
+            let chunk_start = c << TXOUT_CHUNK_SHIFT;
+            let chunk_end = ((c + 1) << TXOUT_CHUNK_SHIFT).min(total_outputs);
+            let mut cursor = output_type.range_cursor_at(chunk_start, chunk_end);
+            let mut remaining = chunk_end - chunk_start;
+            let mut counts = [0u32; 4];
+            while remaining > 0 {
+                if exit.is_shutting_down() {
+                    return counts;
+                }
+                let step = remaining.min(1 << 18);
+                cursor.for_each(step, |ot| match ot {
+                    OutputType::OpReturn => counts[0] += 1,
+                    OutputType::P2MS => counts[1] += 1,
+                    OutputType::EmptyScript => counts[2] += 1,
+                    OutputType::UnknownScript => counts[3] += 1,
+                    _ => {}
+                });
+                remaining -= step;
+            }
+            counts
+        })
+        .collect();
+
+    if exit.is_shutting_down() {
+        return None;
+    }
+
+    let mut bases = Vec::with_capacity(num_out_chunks + 1);
+    let mut running = [0u32; 4];
+    bases.push(running);
+    for counts in chunk_counts {
+        for j in 0..4 {
+            running[j] += counts[j];
+        }
+        bases.push(running);
+    }
+    Some(bases)
+}
+
+/// Runs `max_workers` parallel chunk producers over a recycled `(n_workers + 1)` buffer pool while
+/// the caller consumes completed chunks in strict `0..num_chunks` order.
+#[allow(
+    clippy::too_many_arguments,
+    reason = "4 pipeline control args and 4 distinct stage callbacks (init, fill, finish, write)"
+)]
+fn run_ordered_chunk_pipeline<W>(
+    num_chunks: usize,
+    max_chunk_len: usize,
+    max_workers: usize,
+    exit: &Exit,
+    init_worker: impl Fn() -> W + Sync,
+    fill_chunk: impl Fn(&mut W, usize, &mut Vec<TypeIndex>, &AtomicBool) -> Result<bool> + Sync,
+    finish_worker: impl Fn(W) -> Result<()> + Sync,
+    mut write_chunk: impl FnMut(&[TypeIndex]) -> Result<()>,
+) -> Result<bool> {
+    if num_chunks == 0 {
+        return Ok(!exit.is_shutting_down());
+    }
+
+    struct DoneGuard<'a> {
+        abort: &'a AtomicBool,
+        done_tx: &'a Sender<Option<(usize, Vec<TypeIndex>)>>,
+        armed: bool,
+    }
+
+    impl Drop for DoneGuard<'_> {
+        fn drop(&mut self) {
+            if self.armed {
+                self.abort.store(true, Ordering::Release);
+                let _ = self.done_tx.try_send(None);
+            }
+        }
+    }
+
+    let n_workers = max_workers.min(num_chunks);
+    let pool_size = (n_workers + 1).min(num_chunks);
+    let next_chunk = AtomicUsize::new(0);
+    let abort = AtomicBool::new(false);
+    let (free_buf_tx, free_buf_rx) = bounded::<Vec<TypeIndex>>(pool_size);
+    for _ in 0..pool_size {
+        let _ = free_buf_tx.send(Vec::with_capacity(max_chunk_len));
+    }
+    let (done_tx, done_rx) = bounded::<Option<(usize, Vec<TypeIndex>)>>(pool_size);
+
+    let pass_res: Result<()> = thread::scope(|s| {
+        let mut handles = Vec::with_capacity(n_workers);
+        for _ in 0..n_workers {
+            let next_chunk = &next_chunk;
+            let abort = &abort;
+            let free_buf_rx = free_buf_rx.clone();
+            let done_tx = done_tx.clone();
+            let init_worker = &init_worker;
+            let fill_chunk = &fill_chunk;
+            let finish_worker = &finish_worker;
+            handles.push(s.spawn(move || -> Result<()> {
+                let mut state = init_worker();
+
+                loop {
+                    if abort.load(Ordering::Relaxed) || exit.is_shutting_down() {
+                        return Ok(());
+                    }
+                    let Ok(mut buf) = free_buf_rx.recv() else {
+                        break;
+                    };
+                    if abort.load(Ordering::Relaxed) || exit.is_shutting_down() {
+                        abort.store(true, Ordering::Release);
+                        let _ = done_tx.try_send(None);
+                        return Ok(());
+                    }
+                    let c = next_chunk.fetch_add(1, Ordering::Relaxed);
+                    if c >= num_chunks {
+                        break;
+                    }
+                    let mut guard = DoneGuard {
+                        abort,
+                        done_tx: &done_tx,
+                        armed: true,
+                    };
+
+                    match fill_chunk(&mut state, c, &mut buf, abort) {
+                        Ok(true) => {
+                            guard.armed = false;
+                            if done_tx.send(Some((c, buf))).is_err() {
+                                break;
+                            }
+                        }
+                        Ok(false) => {
+                            guard.armed = false;
+                            abort.store(true, Ordering::Release);
+                            let _ = done_tx.try_send(None);
+                            return Ok(());
+                        }
+                        Err(err) => {
+                            guard.armed = false;
+                            abort.store(true, Ordering::Release);
+                            let _ = done_tx.try_send(None);
+                            return Err(err);
+                        }
+                    }
+                }
+
+                if !abort.load(Ordering::Acquire)
+                    && !exit.is_shutting_down()
+                    && let Err(err) = finish_worker(state)
+                {
+                    abort.store(true, Ordering::Release);
+                    return Err(err);
+                }
+                Ok(())
+            }));
+        }
+
+        drop(done_tx);
+        drop(free_buf_rx);
+
+        let mut pending: BTreeMap<usize, Vec<TypeIndex>> = BTreeMap::new();
+        let mut next_write = 0usize;
+        let mut first_err: Option<Error> = None;
+
+        while next_write < num_chunks {
+            if abort.load(Ordering::Acquire) || exit.is_shutting_down() {
+                abort.store(true, Ordering::Release);
+                break;
+            }
+            let Some((c, buf)) = done_rx.recv().ok().flatten() else {
+                abort.store(true, Ordering::Release);
+                break;
+            };
+            pending.insert(c, buf);
+            while let Some(buf) = pending.remove(&next_write) {
+                if abort.load(Ordering::Acquire) || exit.is_shutting_down() {
+                    abort.store(true, Ordering::Release);
+                    break;
+                }
+                if let Err(err) = write_chunk(&buf) {
+                    abort.store(true, Ordering::Release);
+                    first_err = Some(err);
+                    break;
+                }
+                if abort.load(Ordering::Acquire) || exit.is_shutting_down() {
+                    abort.store(true, Ordering::Release);
+                    break;
+                }
+                next_write += 1;
+                let _ = free_buf_tx.send(buf);
+            }
+            if first_err.is_some() || abort.load(Ordering::Acquire) {
+                break;
+            }
+        }
+
+        drop(free_buf_tx);
+        drop(pending);
+        drop(done_rx);
+
+        for h in handles {
+            if let Err(err) = h.join().unwrap()
+                && first_err.is_none()
+            {
+                first_err = Some(err);
+            }
+        }
+        match first_err {
+            Some(err) => Err(err),
+            None => Ok(()),
+        }
+    });
+
+    pass_res?;
+    Ok(!exit.is_shutting_down())
+}
+
+fn assemble_outputs_and_resolve(
+    vecs: &mut Vecs,
+    lengths: &Lengths,
+    num_in_chunks: usize,
+    live_addr_utxos: u32,
+    tmp_dir: &Path,
+    exit: &Exit,
+) -> Result<Option<Vec<AtomicU32>>> {
+    let total_outputs = lengths.txout_index.to_usize();
+    let num_out_chunks = total_outputs.div_ceil(1usize << TXOUT_CHUNK_SHIFT);
+    let Some(non_addr_bases) =
+        count_non_addr_outputs(&vecs.outputs.output_type, total_outputs, num_out_chunks, exit)
+    else {
+        return Ok(None);
+    };
+    let totals = non_addr_bases[num_out_chunks];
+    debug_assert_eq!(totals[0] as usize, lengths.op_return_output_index.to_usize());
+    debug_assert_eq!(totals[1] as usize, lengths.p2ms_output_index.to_usize());
+    debug_assert_eq!(totals[2] as usize, lengths.empty_script_output_index.to_usize());
+    debug_assert_eq!(
+        totals[3] as usize,
+        lengths.unknown_script_output_index.to_usize()
+    );
+
+    {
+        let _lock = exit.lock();
+        vecs.outputs.type_index.truncate_if_needed_at(0)?;
+        vecs.outputs.type_index.reserve_capacity(total_outputs)?;
+    }
+
+    let in_by_in_files: Vec<Mutex<File>> = (0..num_in_chunks)
+        .map(|k| open_nocache_rw(&tmp_dir.join(format!("in_by_in_{k:02}.spool"))).map(Mutex::new))
+        .collect::<io::Result<_>>()?;
+    let utxo_ti: Vec<AtomicU32> = (0..live_addr_utxos as usize)
+        .map(|_| AtomicU32::new(0))
+        .collect();
+
+    let output_type = &vecs.outputs.output_type;
+    let outputs_type_index = &mut vecs.outputs.type_index;
+    let in_mask = (1u64 << TXIN_CHUNK_SHIFT) - 1;
+    let max_chunk_len = total_outputs.min(1usize << TXOUT_CHUNK_SHIFT);
+
+    let completed = run_ordered_chunk_pipeline(
+        num_out_chunks,
+        max_chunk_len,
+        PASS2C3_WORKERS,
+        exit,
+        || {
+            (
+                vec![0u8; DELTA_BLOCK_BYTES + SPOOL_READ_CHUNK],
+                (0..num_in_chunks)
+                    .map(|_| DeltaBlockBuf::new())
+                    .collect::<Vec<_>>(),
+            )
+        },
+        |(spool_read_buf, in_by_in_bufs), c, slice, abort| {
+            let chunk_start = c << TXOUT_CHUNK_SHIFT;
+            let chunk_end = ((c + 1) << TXOUT_CHUNK_SHIFT).min(total_outputs);
+            let chunk_len = chunk_end - chunk_start;
+            slice.clear();
+            slice.resize(chunk_len, TypeIndex::from(0u32));
+
+            // Fill non-address outputs from `outputs.output_type` using prefix bases.
+            let [mut op_return_n, mut p2ms_n, mut empty_n, mut unknown_n] = non_addr_bases[c];
+            let mut cursor = output_type.range_cursor_at(chunk_start, chunk_end);
+            let mut i = 0usize;
+            let mut remaining = chunk_len;
+            while remaining > 0 {
+                if abort.load(Ordering::Relaxed) || exit.is_shutting_down() {
+                    return Ok(false);
+                }
+                let step = remaining.min(1 << 18);
+                cursor.for_each(step, |ot| {
+                    match ot {
+                        OutputType::OpReturn => {
+                            slice[i] = TypeIndex::from(op_return_n);
+                            op_return_n += 1;
+                        }
+                        OutputType::P2MS => {
+                            slice[i] = TypeIndex::from(p2ms_n);
+                            p2ms_n += 1;
+                        }
+                        OutputType::EmptyScript => {
+                            slice[i] = TypeIndex::from(empty_n);
+                            empty_n += 1;
+                        }
+                        OutputType::UnknownScript => {
+                            slice[i] = TypeIndex::from(unknown_n);
+                            unknown_n += 1;
+                        }
+                        _ => {}
+                    }
+                    i += 1;
+                });
+                remaining -= step;
+            }
+
+            // Scatter address outputs from `out_ti_{c:02}.spool` and unlink temp spool immediately.
+            let out_path = tmp_dir.join(format!("out_ti_{c:02}.spool"));
+            if !stream_delta_blocks(&out_path, spool_read_buf, abort, exit, |off, ti| {
+                slice[off as usize] = TypeIndex::from(ti);
+                Ok(())
+            })? {
+                return Ok(false);
+            }
+            let _ = fs::remove_file(&out_path);
+
+            // Resolve inputs whose spent output lives in chunk `c`, then unlink temp spool.
+            let in_path = tmp_dir.join(format!("in_by_out_{c:02}.spool"));
+            if !stream_delta_blocks(&in_path, spool_read_buf, abort, exit, |txin_u, out_off| {
+                let ti = u32::from(slice[out_off as usize]);
+                let in_chunk = (txin_u >> TXIN_CHUNK_SHIFT) as usize;
+                let in_off = txin_u & in_mask;
+                in_by_in_bufs[in_chunk].push(in_off, ti, &in_by_in_files[in_chunk])
+            })? {
+                return Ok(false);
+            }
+            let _ = fs::remove_file(&in_path);
+
+            // Resolve live address UTXOs whose output lives in chunk `c`, then unlink temp spool.
+            let utxo_path = tmp_dir.join(format!("utxo_by_out_{c:02}.spool"));
+            if !stream_delta_blocks(&utxo_path, spool_read_buf, abort, exit, |seq, out_off| {
+                utxo_ti[seq as usize]
+                    .store(u32::from(slice[out_off as usize]), Ordering::Relaxed);
+                Ok(())
+            })? {
+                return Ok(false);
+            }
+            let _ = fs::remove_file(&utxo_path);
+
+            Ok(true)
+        },
+        |(_, mut in_by_in_bufs)| {
+            for (k, ib) in in_by_in_bufs.iter_mut().enumerate() {
+                ib.flush(&in_by_in_files[k])?;
+            }
+            Ok(())
+        },
+        |slice| {
+            if exit.is_shutting_down() {
+                return Ok(());
+            }
+            let _lock = exit.lock();
+            outputs_type_index.write_slice(slice)?;
+            Ok(())
+        },
+    )?;
+
+    drop(in_by_in_files);
+    if !completed {
+        return Ok(None);
+    }
+    Ok(Some(utxo_ti))
+}
+
+fn assemble_inputs_type_index(
+    vecs: &mut Vecs,
+    total_inputs: usize,
+    num_in_chunks: usize,
+    tmp_dir: &Path,
+    exit: &Exit,
+) -> Result<bool> {
+    {
+        let _lock = exit.lock();
+        vecs.inputs.type_index.truncate_if_needed_at(0)?;
+        if total_inputs > 0 {
+            // Mainnet inputs.type_index compresses to ~2.02 B/input (~7.28 GB); reserving
+            // 2.5 B/input (~9.0 GB virtual, sparse on APFS) eliminates mid-pass region copies.
+            let est_bytes = total_inputs
+                .saturating_mul(5)
+                .div_ceil(2)
+                .saturating_add(64);
+            vecs.inputs.type_index.region().reserve_capacity(est_bytes)?;
+        }
+    }
+
+    let max_chunk_len = total_inputs.min(1usize << TXIN_CHUNK_SHIFT);
+    run_ordered_chunk_pipeline(
+        num_in_chunks,
+        max_chunk_len,
+        PASS2C4_WORKERS,
+        exit,
+        || vec![0u8; DELTA_BLOCK_BYTES + SPOOL_READ_CHUNK],
+        |spool_read_buf, k, buf, abort| {
+            let chunk_start = k << TXIN_CHUNK_SHIFT;
+            let chunk_end = ((k + 1) << TXIN_CHUNK_SHIFT).min(total_inputs);
+            let chunk_len = chunk_end - chunk_start;
+            buf.clear();
+            buf.resize(chunk_len, TypeIndex::COINBASE);
+
+            let path = tmp_dir.join(format!("in_by_in_{k:02}.spool"));
+            if !stream_delta_blocks(&path, spool_read_buf, abort, exit, |off, ti| {
+                buf[off as usize] = TypeIndex::from(ti);
+                Ok(())
+            })? {
+                return Ok(false);
+            }
+            let _ = fs::remove_file(&path);
+            Ok(true)
+        },
+        |_| Ok(()),
+        |buf| {
+            for sub in buf.chunks(PASS2C4_WRITE_BATCH) {
+                if exit.is_shutting_down() {
+                    break;
+                }
+                let _lock = exit.lock();
+                vecs.inputs.type_index.write_slice_classic_noop(sub)?;
+            }
+            Ok(())
+        },
+    )
+}
+
+fn stream_delta_blocks(
     path: &Path,
     buf: &mut [u8],
-    mut on_rec: impl FnMut(u32, u32),
-) -> io::Result<()> {
-    debug_assert!(buf.len() >= OUT_TI_BLOCK_BYTES + SPOOL_READ_CHUNK);
+    abort: &AtomicBool,
+    exit: &Exit,
+    mut on_rec: impl FnMut(u64, u32) -> io::Result<()>,
+) -> io::Result<bool> {
+    debug_assert!(buf.len() >= DELTA_BLOCK_BYTES + SPOOL_READ_CHUNK);
     let mut file = File::open(path)?;
     set_nocache(&file);
     let mut pos = 0usize;
@@ -1963,79 +2372,98 @@ fn stream_out_ti_blocks(
     let mut eof = false;
 
     loop {
-        if filled - pos < OUT_TI_HDR_BYTES && !eof {
-            refill_aligned(&mut file, buf, &mut pos, &mut filled, SPOOL_READ_CHUNK, &mut eof)?;
+        if abort.load(Ordering::Relaxed) || exit.is_shutting_down() {
+            return Ok(false);
+        }
+        if filled - pos < DELTA_HDR_BYTES && !eof {
+            refill_aligned(
+                &mut file,
+                buf,
+                &mut pos,
+                &mut filled,
+                SPOOL_READ_CHUNK,
+                &mut eof,
+            )?;
         }
         let avail = filled - pos;
         if avail == 0 {
-            return Ok(());
+            return Ok(true);
         }
-        if avail < OUT_TI_HDR_BYTES {
+        if avail < DELTA_HDR_BYTES {
             return Err(io::Error::new(
                 io::ErrorKind::UnexpectedEof,
-                "truncated out_ti block header",
+                "truncated delta spool block header",
             ));
         }
 
         let block_bytes = u32::from_le_bytes(buf[pos..pos + 4].try_into().unwrap()) as usize;
         let payload_len = u32::from_le_bytes(buf[pos + 4..pos + 8].try_into().unwrap()) as usize;
         let count = u32::from_le_bytes(buf[pos + 8..pos + 12].try_into().unwrap());
-        if !(OUT_TI_HDR_BYTES..=OUT_TI_BLOCK_BYTES).contains(&block_bytes)
-            || OUT_TI_HDR_BYTES + payload_len > block_bytes
+        if !(DELTA_HDR_BYTES..=DELTA_BLOCK_BYTES).contains(&block_bytes)
+            || DELTA_HDR_BYTES + payload_len > block_bytes
         {
             return Err(io::Error::new(
                 io::ErrorKind::InvalidData,
-                "invalid out_ti block header",
+                "invalid delta spool block header",
             ));
         }
         if filled - pos < block_bytes {
             if !eof {
-                refill_aligned(&mut file, buf, &mut pos, &mut filled, SPOOL_READ_CHUNK, &mut eof)?;
+                refill_aligned(
+                    &mut file,
+                    buf,
+                    &mut pos,
+                    &mut filled,
+                    SPOOL_READ_CHUNK,
+                    &mut eof,
+                )?;
             }
             if filled - pos < block_bytes {
                 return Err(io::Error::new(
                     io::ErrorKind::UnexpectedEof,
-                    "truncated out_ti block body",
+                    "truncated delta spool block body",
                 ));
             }
         }
 
-        let data = &buf[pos + OUT_TI_HDR_BYTES..pos + OUT_TI_HDR_BYTES + payload_len];
+        let data = &buf[pos + DELTA_HDR_BYTES..pos + DELTA_HDR_BYTES + payload_len];
         let mut rpos = 0usize;
-        let mut off = 0u32;
+        let mut key = 0u64;
         for _ in 0..count {
             if rpos >= data.len() {
                 return Err(io::Error::new(
                     io::ErrorKind::UnexpectedEof,
-                    "truncated out_ti delta record",
+                    "truncated delta spool key",
                 ));
             }
             let b0 = data[rpos];
             let delta = if b0 < 0x80 {
                 rpos += 1;
-                u32::from(b0)
+                u64::from(b0)
             } else if rpos + 1 < data.len() && data[rpos + 1] < 0x80 {
                 let b1 = data[rpos + 1];
                 rpos += 2;
-                u32::from(b0 & 0x7f) | (u32::from(b1) << 7)
+                u64::from(b0 & 0x7f) | (u64::from(b1) << 7)
             } else {
-                decode_uvarint32_slow(data, &mut rpos)?
+                decode_uvarint64_slow(data, &mut rpos)?
             };
             if rpos + 4 > data.len() {
                 return Err(io::Error::new(
                     io::ErrorKind::UnexpectedEof,
-                    "truncated out_ti type_index",
+                    "truncated delta spool value",
                 ));
             }
-            off += delta;
-            let ti = u32::from_le_bytes(data[rpos..rpos + 4].try_into().unwrap());
+            key = key.checked_add(delta).ok_or_else(|| {
+                io::Error::new(io::ErrorKind::InvalidData, "delta spool key overflow")
+            })?;
+            let val = u32::from_le_bytes(data[rpos..rpos + 4].try_into().unwrap());
             rpos += 4;
-            on_rec(off, ti);
+            on_rec(key, val)?;
         }
         if rpos != payload_len {
             return Err(io::Error::new(
                 io::ErrorKind::InvalidData,
-                "out_ti block payload length mismatch",
+                "delta spool block payload length mismatch",
             ));
         }
         pos += block_bytes;
