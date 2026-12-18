@@ -1,9 +1,11 @@
 use std::{
     fs::{self, File, OpenOptions},
     io::{self, BufWriter, Read, Write},
-    os::unix::fs::FileExt,
     path::{Path, PathBuf},
-    sync::{Arc, Mutex},
+    sync::{
+        Arc, Mutex,
+        atomic::{AtomicU32, Ordering},
+    },
     thread,
     time::Instant,
 };
@@ -13,6 +15,7 @@ use brk_error::{Error, OptionData, Result};
 use brk_exit::Exit;
 use brk_store::set_nocache;
 use brk_types::{Height, OutPoint, OutputType, StoreValue, TxIndex, TxidPrefix, Unit, Vout};
+use crossbeam_channel::bounded;
 use rayon::prelude::*;
 use rustc_hash::FxHashMap;
 use tracing::info;
@@ -20,17 +23,26 @@ use vecdb::{ReadableVec, VecIndex};
 
 use super::{
     AddrIndexOutPoint, AddrIndexTxIndex, Stores, UtxoKey,
-    dense_a2t::{DenseA2t, DenseA2tWriter},
+    dense_a2t::{DenseA2t, DenseA2tWriter, EncodedStripe, Scatter, encode_stripe_from_scatter},
     radix_txid::{self, RadixTxid, RadixTxidWriter},
 };
 use crate::{Lengths, Vecs, constants::overwritten_tx_index};
 
 /// Radix bucket count for `txid_prefix_to_tx_index` (top 5 bits of BE key -> ~525 MB/bucket on mainnet).
 const TXID_BUCKETS: usize = 32;
-/// `a2t` stripe width: 2^23 = 8,388,608 addresses per stripe (~150-450 MB/stripe on mainnet).
+/// `a2t` stripe width: 2^23 = 8,388,608 addresses per stripe (~145 MB compact spool avg on mainnet).
 const A2T_STRIPE_SHIFT: u32 = 23;
-/// Entries buffered per `(addr_type, stripe)` before flushing one 64 KiB chunk to spool.
-const A2T_CHUNK_ENTRIES: usize = 8_192;
+const A2T_STRIPE_WIDTH: usize = 1 << A2T_STRIPE_SHIFT;
+const A2T_STRIPE_MASK: u32 = (A2T_STRIPE_WIDTH as u32) - 1;
+/// Bit 23 of the 3-byte local address flags a zero `tx_delta` (omits the varint byte).
+const _: () = assert!(A2T_STRIPE_SHIFT == 23);
+/// Per-worker encoded block flush threshold (~15k postings per self-contained block).
+const WORKER_BLOCK_FLUSH_BYTES: usize = 64 * 1024;
+/// Per-stripe staging flush threshold; writes align to 16 KiB (APFS 4 KiB & M-series page size).
+const SPOOL_WRITE_FLUSH_BYTES: usize = 256 * 1024;
+const SPOOL_ALIGN_BYTES: usize = 16 * 1024;
+const SPOOL_READ_BUF_BYTES: usize = 4 * 1024 * 1024;
+const SPOOL_BLOCK_HEADER_BYTES: usize = 12;
 /// Check `exit.is_shutting_down()` every N records during long scans.
 const EXIT_CHECK_MASK: usize = (1 << 18) - 1;
 
@@ -135,77 +147,185 @@ fn check_sorted_unique(entries: &[(u64, u32)]) -> Result<()> {
     Ok(())
 }
 
-struct SpoolMeta {
-    next_offset: u64,
-    stripes: Vec<Vec<(u64, u32)>>,
+fn push_varint(mut v: u32, out: &mut Vec<u8>) {
+    while v >= 0x80 {
+        out.push((v as u8) | 0x80);
+        v >>= 7;
+    }
+    out.push(v as u8);
 }
 
-struct AddrTxSpool {
+fn read_varint(bytes: &[u8], pos: &mut usize) -> u32 {
+    let b = bytes[*pos];
+    *pos += 1;
+    if b < 0x80 {
+        return u32::from(b);
+    }
+    let mut val = u32::from(b & 0x7f);
+    let mut shift = 7u32;
+    loop {
+        let b = bytes[*pos];
+        *pos += 1;
+        val |= u32::from(b & 0x7f) << shift;
+        if b < 0x80 {
+            return val;
+        }
+        shift += 7;
+    }
+}
+
+struct StripeSpoolInner {
+    file: Option<File>,
+    on_disk: bool,
+    buf: Vec<u8>,
+}
+
+/// One sequential delta-varint spool file per `(addr_type, stripe)` (~191 files total on mainnet,
+/// well under `RLIMIT_NOFILE = 15,000`). Flushes 16 KiB-aligned `F_NOCACHE` chunks during Phase 1,
+/// closes write FDs before Phase 2, and unlinks each stripe immediately after Stage 1 reads it.
+struct StripeSpool {
     path: PathBuf,
-    file: File,
-    meta: Mutex<SpoolMeta>,
+    inner: Mutex<StripeSpoolInner>,
 }
 
-impl AddrTxSpool {
-    fn create(path: PathBuf, num_stripes: usize) -> io::Result<Self> {
-        let file = open_nocache_rw(&path)?;
-        Ok(Self {
+impl StripeSpool {
+    fn new(path: PathBuf) -> Self {
+        Self {
             path,
-            file,
-            meta: Mutex::new(SpoolMeta {
-                next_offset: 0,
-                stripes: vec![Vec::new(); num_stripes],
+            inner: Mutex::new(StripeSpoolInner {
+                file: None,
+                on_disk: false,
+                buf: Vec::new(),
             }),
-        })
+        }
     }
 
-    fn append_chunk(&self, stripe: usize, entries: &[u64]) -> io::Result<()> {
-        if entries.is_empty() {
-            return Ok(());
+    fn append_block(&self, base_tx: u32, count: u32, payload: &[u8]) -> io::Result<()> {
+        let mut guard = self.inner.lock().unwrap();
+        let inner = &mut *guard;
+        let needed = SPOOL_BLOCK_HEADER_BYTES + payload.len();
+        if inner.buf.capacity() == 0 {
+            inner
+                .buf
+                .reserve(SPOOL_WRITE_FLUSH_BYTES.max(needed) + WORKER_BLOCK_FLUSH_BYTES);
         }
-        let byte_len = std::mem::size_of_val(entries);
-        let mut bytes = Vec::with_capacity(byte_len);
-        for &v in entries {
-            bytes.extend_from_slice(&v.to_le_bytes());
-        }
-        let offset = {
-            let mut meta = self.meta.lock().unwrap();
-            let offset = meta.next_offset;
-            meta.next_offset = offset + byte_len as u64;
-            meta.stripes[stripe].push((offset, byte_len as u32));
-            offset
-        };
-        self.file.write_all_at(&bytes, offset)
-    }
+        inner
+            .buf
+            .extend_from_slice(&(payload.len() as u32).to_le_bytes());
+        inner.buf.extend_from_slice(&base_tx.to_le_bytes());
+        inner.buf.extend_from_slice(&count.to_le_bytes());
+        inner.buf.extend_from_slice(payload);
 
-    fn read_stripe(&self, stripe: usize, out: &mut Vec<u64>, raw: &mut Vec<u8>) -> io::Result<()> {
-        out.clear();
-        let chunks = {
-            let meta = self.meta.lock().unwrap();
-            meta.stripes[stripe].clone()
-        };
-        let total_bytes: usize = chunks.iter().map(|&(_, len)| len as usize).sum();
-        out.reserve(total_bytes / size_of::<u64>());
-        for (offset, byte_len) in chunks {
-            let byte_len = byte_len as usize;
-            raw.resize(byte_len, 0);
-            self.file.read_exact_at(raw, offset)?;
-            for &chunk in raw.as_chunks::<8>().0 {
-                out.push(u64::from_le_bytes(chunk));
+        if inner.buf.len() >= SPOOL_WRITE_FLUSH_BYTES {
+            let aligned = inner.buf.len() & !(SPOOL_ALIGN_BYTES - 1);
+            if inner.file.is_none() {
+                inner.file = Some(open_nocache_rw(&self.path)?);
+                inner.on_disk = true;
             }
+            inner
+                .file
+                .as_mut()
+                .unwrap()
+                .write_all(&inner.buf[..aligned])?;
+            let rem = inner.buf.len() - aligned;
+            inner.buf.copy_within(aligned.., 0);
+            inner.buf.truncate(rem);
         }
         Ok(())
     }
 
-    fn remove_file(self) {
-        let path = self.path;
-        drop(self.file);
-        let _ = fs::remove_file(path);
+    fn finish_writes(&self) -> io::Result<()> {
+        let mut guard = self.inner.lock().unwrap();
+        let inner = &mut *guard;
+        if let Some(mut file) = inner.file.take() {
+            if !inner.buf.is_empty() {
+                file.write_all(&inner.buf)?;
+            }
+            inner.buf = Vec::new();
+        }
+        Ok(())
+    }
+
+    fn take_bytes(self) -> io::Result<Vec<u8>> {
+        let inner = self.inner.into_inner().unwrap();
+        if !inner.on_disk {
+            return Ok(inner.buf);
+        }
+        let mut file = File::open(&self.path)?;
+        set_nocache(&file);
+        let len = file.metadata()?.len() as usize;
+        let mut raw = vec![0u8; len];
+        for chunk in raw.chunks_mut(SPOOL_READ_BUF_BYTES) {
+            file.read_exact(chunk)?;
+        }
+        drop(file);
+        remove_if_exists(&self.path)?;
+        Ok(raw)
+    }
+}
+
+struct WorkerStripeBuf {
+    base_tx: u32,
+    last_tx: u32,
+    count: u32,
+    bytes: Vec<u8>,
+}
+
+impl WorkerStripeBuf {
+    fn new() -> Self {
+        Self {
+            base_tx: 0,
+            last_tx: 0,
+            count: 0,
+            bytes: Vec::new(),
+        }
+    }
+
+    fn push(&mut self, spool: &StripeSpool, addr_index: u32, tx_index: u32) -> io::Result<()> {
+        if self.count == 0 {
+            if self.bytes.capacity() == 0 {
+                self.bytes.reserve(WORKER_BLOCK_FLUSH_BYTES + 16);
+            }
+            self.base_tx = tx_index;
+            self.last_tx = tx_index;
+        }
+        debug_assert!(tx_index >= self.last_tx, "worker tx_index must be monotonic");
+        let local = addr_index & A2T_STRIPE_MASK;
+        let delta = tx_index - self.last_tx;
+        self.last_tx = tx_index;
+        if delta == 0 {
+            self.bytes.extend_from_slice(&[
+                local as u8,
+                (local >> 8) as u8,
+                ((local >> 16) as u8) | 0x80,
+            ]);
+        } else {
+            self.bytes.extend_from_slice(&[
+                local as u8,
+                (local >> 8) as u8,
+                (local >> 16) as u8,
+            ]);
+            push_varint(delta, &mut self.bytes);
+        }
+        self.count += 1;
+        if self.bytes.len() >= WORKER_BLOCK_FLUSH_BYTES {
+            self.flush(spool)?;
+        }
+        Ok(())
+    }
+
+    fn flush(&mut self, spool: &StripeSpool) -> io::Result<()> {
+        if self.count > 0 {
+            spool.append_block(self.base_tx, self.count, &self.bytes)?;
+            self.bytes.clear();
+            self.count = 0;
+        }
+        Ok(())
     }
 }
 
 struct ThreadBuffers {
-    stripes: ByAddrType<Vec<Vec<u64>>>,
+    stripes: ByAddrType<Vec<WorkerStripeBuf>>,
 }
 
 impl ThreadBuffers {
@@ -213,40 +333,157 @@ impl ThreadBuffers {
         Self {
             stripes: ByAddrType::from_fn(|id| {
                 let n = *id.select(stripe_counts);
-                (0..n).map(|_| Vec::new()).collect()
+                (0..n).map(|_| WorkerStripeBuf::new()).collect()
             }),
         }
     }
 
     fn push(
         &mut self,
-        spools: &ByAddrType<AddrTxSpool>,
+        spools: &ByAddrType<Vec<StripeSpool>>,
         addr_type: OutputType,
         addr_index: u32,
         tx_index: u32,
     ) -> io::Result<()> {
         let stripe = (addr_index >> A2T_STRIPE_SHIFT) as usize;
         let buf = &mut self.stripes.get_mut(addr_type).unwrap()[stripe];
-        buf.push((u64::from(addr_index) << 32) | u64::from(tx_index));
-        if buf.len() >= A2T_CHUNK_ENTRIES {
-            spools.get(addr_type).unwrap().append_chunk(stripe, buf)?;
-            buf.clear();
-        }
-        Ok(())
+        let spool = &spools.get(addr_type).unwrap()[stripe];
+        buf.push(spool, addr_index, tx_index)
     }
 
-    fn flush_all(mut self, spools: &ByAddrType<AddrTxSpool>) -> io::Result<()> {
+    fn flush_all(mut self, spools: &ByAddrType<Vec<StripeSpool>>) -> io::Result<()> {
         for &id in AddrTypeId::ALL {
-            let spool = id.select(spools);
+            let type_spools = id.select(spools);
             for (stripe, buf) in id.select_mut(&mut self.stripes).iter_mut().enumerate() {
-                if !buf.is_empty() {
-                    spool.append_chunk(stripe, buf)?;
-                    buf.clear();
-                }
+                buf.flush(&type_spools[stripe])?;
             }
         }
         Ok(())
     }
+}
+
+struct SpoolBlock {
+    start: usize,
+    end: usize,
+    base_tx: u32,
+    count: u32,
+}
+
+struct RawStripe {
+    stripe: usize,
+    raw: Vec<u8>,
+}
+
+fn for_each_posting(payload: &[u8], count: u32, base_tx: u32, mut f: impl FnMut(usize, u32)) {
+    let mut p = 0usize;
+    let mut cur_tx = base_tx;
+    for _ in 0..count {
+        let b0 = payload[p] as usize;
+        let b1 = payload[p + 1] as usize;
+        let b2 = payload[p + 2] as usize;
+        p += 3;
+        let local = b0 | (b1 << 8) | ((b2 & 0x7f) << 16);
+        if (b2 & 0x80) == 0 {
+            cur_tx += read_varint(payload, &mut p);
+        }
+        f(local, cur_tx);
+    }
+    debug_assert_eq!(p, payload.len());
+}
+
+/// Scans block headers in `raw`, counts per-address postings in parallel (Pass A),
+/// prefix-sums into exclusive offsets in-place, and scatters `tx_index` into `txs` in parallel
+/// (Pass B). On return, `cursors[local]` holds the exclusive end offset in `txs` for `local`.
+fn decode_and_scatter_stripe(
+    raw: &[u8],
+    stripe_addr_len: usize,
+    cursors: &mut Vec<AtomicU32>,
+    txs: &mut Vec<AtomicU32>,
+) -> Result<usize> {
+    debug_assert!(stripe_addr_len > 0);
+    if cursors.len() < stripe_addr_len {
+        cursors.resize_with(stripe_addr_len, || AtomicU32::new(0));
+    }
+    let stripe_cursors = &mut cursors[..stripe_addr_len];
+    stripe_cursors.par_iter_mut().for_each(|c| *c.get_mut() = 0);
+    if raw.is_empty() {
+        return Ok(0);
+    }
+
+    let mut blocks = Vec::new();
+    let mut total_postings = 0usize;
+    let mut pos = 0usize;
+    while pos < raw.len() {
+        debug_assert!(
+            pos + SPOOL_BLOCK_HEADER_BYTES <= raw.len(),
+            "a2t spool truncated block header"
+        );
+        let payload_len = u32::from_le_bytes(raw[pos..pos + 4].try_into().unwrap()) as usize;
+        let base_tx = u32::from_le_bytes(raw[pos + 4..pos + 8].try_into().unwrap());
+        let count = u32::from_le_bytes(raw[pos + 8..pos + 12].try_into().unwrap());
+        let start = pos + SPOOL_BLOCK_HEADER_BYTES;
+        let end = start + payload_len;
+        debug_assert!(end <= raw.len(), "a2t spool truncated block payload");
+        blocks.push(SpoolBlock {
+            start,
+            end,
+            base_tx,
+            count,
+        });
+        total_postings += count as usize;
+        pos = end;
+    }
+    if total_postings > u32::MAX as usize {
+        return Err(Error::Internal("a2t stripe posting count exceeds u32::MAX"));
+    }
+
+    {
+        let counts: &[AtomicU32] = &*stripe_cursors;
+        blocks.par_iter().for_each(|block| {
+            for_each_posting(
+                &raw[block.start..block.end],
+                block.count,
+                block.base_tx,
+                |local, _| {
+                    counts[local].fetch_add(1, Ordering::Relaxed);
+                },
+            );
+        });
+    }
+
+    let mut sum = 0u32;
+    for c in stripe_cursors.iter_mut() {
+        let slot = c.get_mut();
+        let count = *slot;
+        *slot = sum;
+        sum += count;
+    }
+    debug_assert_eq!(sum as usize, total_postings);
+
+    if txs.len() < total_postings {
+        txs.resize_with(total_postings, || AtomicU32::new(0));
+    }
+    {
+        let offsets: &[AtomicU32] = &*stripe_cursors;
+        let dst_txs: &[AtomicU32] = &txs[..total_postings];
+        blocks.par_iter().for_each(|block| {
+            for_each_posting(
+                &raw[block.start..block.end],
+                block.count,
+                block.base_tx,
+                |local, tx| {
+                    let dst = offsets[local].fetch_add(1, Ordering::Relaxed) as usize;
+                    dst_txs[dst].store(tx, Ordering::Relaxed);
+                },
+            );
+        });
+    }
+    debug_assert_eq!(
+        stripe_cursors[stripe_addr_len - 1].load(Ordering::Relaxed) as usize,
+        total_postings
+    );
+
+    Ok(total_postings)
 }
 
 impl Stores {
@@ -579,17 +816,24 @@ impl Stores {
 
         let stripe_counts = ByAddrType::from_fn(|id| {
             (u32::from(lengths.to_type_index(id.output_type())) as usize)
-                .div_ceil(1usize << A2T_STRIPE_SHIFT)
+                .div_ceil(A2T_STRIPE_WIDTH)
                 .max(1)
         });
-        let spools = ByAddrType::try_from_fn(|id| {
+        let mut spools = ByAddrType::from_fn(|id| {
             let n = *id.select(&stripe_counts);
-            AddrTxSpool::create(tmp_dir.join(format!("a2t_{}.spool", id as usize)), n)
-        })?;
+            (0..n)
+                .map(|s| {
+                    StripeSpool::new(tmp_dir.join(format!("a2t_{}_s{s:03}.spool", id as usize)))
+                })
+                .collect::<Vec<_>>()
+        });
 
         let completed = thread::scope(|s| -> Result<bool> {
-            const PHASE1_WORKERS: usize = 4;
-            let worker_count = if tx_count >= 100_000 { PHASE1_WORKERS } else { 1 };
+            let worker_count = if tx_count >= 100_000 {
+                thread::available_parallelism().map_or(4, |n| (n.get() / 2).clamp(2, 6))
+            } else {
+                1
+            };
             let tx_step = tx_count.div_ceil(worker_count).max(1);
 
             let mut out_handles = Vec::with_capacity(worker_count);
@@ -601,6 +845,11 @@ impl Stores {
                     break;
                 }
                 let tx_end = ((w + 1) * tx_step).min(tx_count);
+                let out_start = vecs
+                    .transactions
+                    .first_txout_index
+                    .collect_one_at(tx_start)
+                    .map_or(0, |v| v.to_usize());
                 let out_end = if tx_end < tx_count {
                     vecs.transactions
                         .first_txout_index
@@ -630,29 +879,29 @@ impl Stores {
                     let mut first_cur = vecs
                         .transactions
                         .first_txout_index
-                        .bounded_cursor_at(tx_start, tx_end);
-                    let otype_reader = vecs.outputs.output_type.reader();
-                    let tidx_reader = vecs.outputs.type_index.reader();
+                        .range_cursor_at(tx_start + 1, tx_end);
+                    let mut otype_cur = vecs.outputs.output_type.range_cursor_at(out_start, out_end);
+                    let mut tidx_cur = vecs.outputs.type_index.range_cursor_at(out_start, out_end);
                     let mut tx_addrs: Vec<(OutputType, u32)> = Vec::with_capacity(16);
 
-                    let mut next_start = first_cur.next().map_or(out_end, |v| v.to_usize());
+                    let mut cur_out = out_start;
                     for tx_i in tx_start..tx_end {
                         if (tx_i & EXIT_CHECK_MASK) == 0 && exit.is_shutting_down() {
                             return Ok(false);
                         }
-                        let start = next_start;
                         let end = if tx_i + 1 < tx_end {
-                            let e = first_cur.next().map_or(out_end, |v| v.to_usize());
-                            next_start = e;
-                            e
+                            first_cur.next().map_or(out_end, |v| v.to_usize())
                         } else {
                             out_end
                         };
+                        let count = end - cur_out;
+                        cur_out = end;
                         tx_addrs.clear();
-                        for o in start..end {
-                            let ot = otype_reader.get_at(o);
+                        for _ in 0..count {
+                            let ot = otype_cur.next().data()?;
+                            let ti = tidx_cur.next().data()?;
                             if ot.is_addr() {
-                                tx_addrs.push((ot, u32::from(tidx_reader.get_at(o))));
+                                tx_addrs.push((ot, u32::from(ti)));
                             }
                         }
                         if tx_addrs.len() > 1 {
@@ -673,9 +922,9 @@ impl Stores {
                         return Ok(true);
                     }
                     let mut bufs = ThreadBuffers::new(stripe_counts_ref);
-                    let mut tx_cur = vecs.inputs.tx_index.bounded_cursor_at(in_start, in_end);
-                    let mut ot_cur = vecs.inputs.output_type.bounded_cursor_at(in_start, in_end);
-                    let mut ti_cur = vecs.inputs.type_index.bounded_cursor_at(in_start, in_end);
+                    let mut tx_cur = vecs.inputs.tx_index.range_cursor_at(in_start, in_end);
+                    let mut ot_cur = vecs.inputs.output_type.range_cursor_at(in_start, in_end);
+                    let mut ti_cur = vecs.inputs.type_index.range_cursor_at(in_start, in_end);
                     let mut tx_addrs: Vec<(OutputType, u32)> = Vec::with_capacity(16);
                     let mut cur_tx: Option<u32> = None;
 
@@ -683,12 +932,14 @@ impl Stores {
                         if (i & EXIT_CHECK_MASK) == 0 && exit.is_shutting_down() {
                             return Ok(false);
                         }
-                        let ot = ot_cur.get(i).data()?;
+                        let ot = ot_cur.next().data()?;
                         if !ot.is_addr() {
+                            tx_cur.advance(1);
+                            ti_cur.advance(1);
                             continue;
                         }
-                        let tx = u32::from(tx_cur.get(i).data()?);
-                        let ai = u32::from(ti_cur.get(i).data()?);
+                        let tx = u32::from(tx_cur.next().data()?);
+                        let ai = u32::from(ti_cur.next().data()?);
                         if cur_tx != Some(tx) {
                             if let Some(prev) = cur_tx {
                                 if tx_addrs.len() > 1 {
@@ -732,35 +983,67 @@ impl Stores {
             return Ok(false);
         }
 
-        let mut entries: Vec<u64> = Vec::new();
-        let mut raw: Vec<u8> = Vec::new();
-        for (id, (_, spool)) in AddrTypeId::ALL.iter().copied().zip(spools.into_iter()) {
-            let num_stripes = *id.select(&stripe_counts);
+        for &id in AddrTypeId::ALL {
+            for spool in id.select(&spools) {
+                spool.finish_writes()?;
+            }
+        }
+
+        let mut cursors: Vec<AtomicU32> = Vec::new();
+        let mut txs: Vec<AtomicU32> = Vec::new();
+        for &id in AddrTypeId::ALL {
+            if exit.is_shutting_down() {
+                return Ok(false);
+            }
+            let type_spools = std::mem::take(id.select_mut(&mut spools));
             let total_addrs = u32::from(lengths.to_type_index(id.output_type())) as usize;
             let mut ing = id
                 .select(&self.addr_type_to_addr_index_and_tx_index)
                 .start_bulk_ingestion()?;
             if frozen_tx_end == 0 || total_addrs == 0 {
-                for stripe in 0..num_stripes {
-                    if exit.is_shutting_down() {
-                        spool.remove_file();
-                        return Ok(false);
-                    }
-                    spool.read_stripe(stripe, &mut entries, &mut raw)?;
-                    if entries.is_empty() {
-                        continue;
-                    }
-                    entries.par_sort_unstable();
-                    entries.dedup();
-                    for &v in &entries {
-                        ing.write(
-                            AddrIndexTxIndex::from((
-                                TypeIndex::from((v >> 32) as u32),
-                                TxIndex::from(v as u32),
-                            )),
-                            Unit,
+                if total_addrs > 0 {
+                    let mut slot_txs = Vec::new();
+                    for (stripe, spool) in type_spools.into_iter().enumerate() {
+                        if exit.is_shutting_down() {
+                            return Ok(false);
+                        }
+                        let raw = spool.take_bytes()?;
+                        if raw.is_empty() {
+                            continue;
+                        }
+                        let stripe_start = stripe * A2T_STRIPE_WIDTH;
+                        let stripe_end = ((stripe + 1) * A2T_STRIPE_WIDTH).min(total_addrs);
+                        let stripe_addr_len = stripe_end - stripe_start;
+                        let total_postings = decode_and_scatter_stripe(
+                            &raw,
+                            stripe_addr_len,
+                            &mut cursors,
+                            &mut txs,
                         )?;
+                        if total_postings == 0 {
+                            continue;
+                        }
+                        let scatter = Scatter {
+                            ends: &cursors[..stripe_addr_len],
+                            txs: &txs[..total_postings],
+                        };
+                        for local in 0..stripe_addr_len {
+                            scatter.sorted_slot(local, &mut slot_txs);
+                            if slot_txs.is_empty() {
+                                continue;
+                            }
+                            let addr_idx = TypeIndex::from((stripe_start + local) as u32);
+                            for &tx in &slot_txs {
+                                ing.write(
+                                    AddrIndexTxIndex::from((addr_idx, TxIndex::from(tx))),
+                                    Unit,
+                                )?;
+                            }
+                        }
                     }
+                }
+                if exit.is_shutting_down() {
+                    return Ok(false);
                 }
                 let _lock = exit.lock();
                 id.select(&self.frozen_a2t).store(None);
@@ -773,27 +1056,77 @@ impl Stores {
                     frozen_tx_end,
                     total_addrs as u32,
                 )?;
-                let stripe_width = 1usize << A2T_STRIPE_SHIFT;
-                for stripe in 0..num_stripes {
-                    if exit.is_shutting_down() {
-                        spool.remove_file();
-                        return Ok(false);
-                    }
-                    spool.read_stripe(stripe, &mut entries, &mut raw)?;
-                    if !entries.is_empty() {
-                        entries.par_sort_unstable();
-                        entries.dedup();
-                    }
-                    let stripe_start = stripe * stripe_width;
-                    let stripe_end = (stripe + 1) * stripe_width;
-                    writer.write_stripe(stripe_start, stripe_end, &entries, &mut ing)?;
+                let (tx_raw, rx_raw) = bounded::<RawStripe>(1);
+                let (tx_done, rx_done) = bounded::<EncodedStripe>(1);
+                let cursors_ref = &mut cursors;
+                let txs_ref = &mut txs;
+
+                let completed = thread::scope(|s| -> Result<bool> {
+                    let reader_handle = s.spawn(move || -> Result<bool> {
+                        for (stripe, spool) in type_spools.into_iter().enumerate() {
+                            if exit.is_shutting_down() {
+                                return Ok(false);
+                            }
+                            let raw = spool.take_bytes()?;
+                            if tx_raw.send(RawStripe { stripe, raw }).is_err() {
+                                return Ok(false);
+                            }
+                        }
+                        Ok(true)
+                    });
+
+                    let compute_handle = s.spawn(move || -> Result<bool> {
+                        for RawStripe { stripe, raw } in rx_raw {
+                            let stripe_start = stripe * A2T_STRIPE_WIDTH;
+                            let stripe_end = ((stripe + 1) * A2T_STRIPE_WIDTH).min(total_addrs);
+                            let stripe_addr_len = stripe_end - stripe_start;
+                            let total_postings = decode_and_scatter_stripe(
+                                &raw,
+                                stripe_addr_len,
+                                cursors_ref,
+                                txs_ref,
+                            )?;
+                            // Free raw spool bytes before allocating LZ4 compressed output chunks.
+                            drop(raw);
+                            let encoded = encode_stripe_from_scatter(
+                                stripe_start,
+                                stripe_end,
+                                Scatter {
+                                    ends: &cursors_ref[..stripe_addr_len],
+                                    txs: &txs_ref[..total_postings],
+                                },
+                                frozen_tx_end,
+                            );
+                            if tx_done.send(encoded).is_err() {
+                                return Ok(false);
+                            }
+                        }
+                        Ok(true)
+                    });
+
+                    let write_res: Result<()> = (|| {
+                        for encoded in rx_done.iter() {
+                            writer.write_encoded_stripe(encoded, &mut ing)?;
+                        }
+                        Ok(())
+                    })();
+                    drop(rx_done);
+                    let reader_res = reader_handle.join().unwrap();
+                    let compute_res = compute_handle.join().unwrap();
+                    write_res?;
+                    let reader_ok = reader_res?;
+                    let compute_ok = compute_res?;
+                    Ok(reader_ok && compute_ok)
+                })?;
+
+                if !completed || exit.is_shutting_down() {
+                    return Ok(false);
                 }
                 let _lock = exit.lock();
                 let dense = Arc::new(writer.finish()?);
                 id.select(&self.frozen_a2t).store(Some(dense));
                 ing.finish()?;
             }
-            spool.remove_file();
         }
 
         info!("Bulk-built a2t0..7 in {:.2?}", t.elapsed());

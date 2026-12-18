@@ -1,9 +1,12 @@
 use std::{
     fs::{self, File, OpenOptions},
-    io::{self, Seek, SeekFrom, Write},
+    io::{self, Write},
     os::unix::fs::FileExt,
     path::{Path, PathBuf},
-    sync::Arc,
+    sync::{
+        Arc,
+        atomic::{AtomicU32, Ordering},
+    },
 };
 
 use bitview_primitives::{AddrTypeId, TypeIndex};
@@ -20,6 +23,7 @@ const FORMAT_VERSION: u32 = 2;
 const HEADER_SIZE: u64 = 48;
 const BLOCK_SHIFT: u32 = 9;
 const BLOCK_ADDRS: usize = 1 << BLOCK_SHIFT; // 512 addresses per LZ4 block
+const BLOCKS_PER_CHUNK: usize = 64;
 const MAX_INLINE_TXS: usize = 254;
 const OVERFLOW_MARKER: u8 = 255;
 const OVERFLOW_CHUNK_TXS: usize = 4096;
@@ -33,7 +37,8 @@ const MAX_INLINE_BLOCK_COMPRESSED: usize = 1_100_000;
 /// Max valid 4096-tx overflow chunk is ~20 KiB uncompressed (2 + 4095*5).
 const MAX_OVERFLOW_CHUNK_UNCOMPRESSED: usize = 32 * 1024;
 const MAX_OVERFLOW_CHUNK_COMPRESSED: usize = 40 * 1024;
-const WHALE_ENCODE_BATCH: usize = 256;
+const WRITE_BUF_BYTES: usize = 4 * 1024 * 1024;
+const WRITE_ALIGN_BYTES: usize = 16 * 1024;
 
 #[derive(Clone, Copy)]
 struct OverflowEntry {
@@ -528,10 +533,121 @@ impl DoubleEndedIterator for LazyFrozenAddrTxIter {
     }
 }
 
-/// Streaming writer that produces one [`AddrTypeId`]'s `a2t_frozen_{id}.bin` stripe-by-stripe with
-/// parallel Rayon LZ4 compression (inline blocks + whale overflow records), while forwarding only
-/// live tail (`>= frozen_tx_end`) entries to the plain live `Store` ingestion.
-pub(crate) struct DenseA2tWriter {
+struct EncodedChunk {
+    bytes: Vec<u8>,
+    block_lens: Vec<u32>,
+    whales: Vec<(u32, Vec<u8>)>,
+    live_entries: Vec<(u32, u32)>,
+}
+
+/// Parallel-compressed LZ4 blocks, chunked whale overflow records, and live tail entries for one
+/// stripe, ready to stream sequentially into [`DenseA2tWriter`] and the live `Store` ingestion.
+pub(super) struct EncodedStripe {
+    chunks: Vec<EncodedChunk>,
+}
+
+/// Read-only view of a stripe's counting-scatter arrays (`ends` = exclusive end offsets per local
+/// address, `txs` = scattered `tx_index` postings).
+#[derive(Clone, Copy)]
+pub(super) struct Scatter<'a> {
+    pub(super) ends: &'a [AtomicU32],
+    pub(super) txs: &'a [AtomicU32],
+}
+
+impl Scatter<'_> {
+    /// Writes sorted, deduplicated postings of `local` into `out`.
+    pub(super) fn sorted_slot(&self, local: usize, out: &mut Vec<u32>) {
+        let start = local
+            .checked_sub(1)
+            .map_or(0, |l| self.ends[l].load(Ordering::Relaxed) as usize);
+        let end = self.ends[local].load(Ordering::Relaxed) as usize;
+        out.clear();
+        out.extend(self.txs[start..end].iter().map(|a| a.load(Ordering::Relaxed)));
+        if out.len() > 1 {
+            out.sort_unstable();
+            out.dedup();
+        }
+    }
+}
+
+struct BlockScratch {
+    raw: Vec<u8>,
+    extra: Vec<u8>,
+    slot_txs: Vec<u32>,
+    whale_chunk: Vec<u8>,
+}
+
+impl BlockScratch {
+    fn new() -> Self {
+        Self {
+            raw: Vec::with_capacity(4096),
+            extra: Vec::with_capacity(4096),
+            slot_txs: Vec::with_capacity(64),
+            whale_chunk: Vec::with_capacity(16 * 1024),
+        }
+    }
+}
+
+/// Encodes and LZ4-compresses all 512-address blocks (and any whale overflow records) of one
+/// stripe in parallel directly from `scatter`, returning compressed chunks and live tail entries
+/// in strict ascending `(addr_index, tx_index)` order.
+pub(super) fn encode_stripe_from_scatter(
+    stripe_start_addr: usize,
+    stripe_end_addr: usize,
+    scatter: Scatter<'_>,
+    frozen_end: u32,
+) -> EncodedStripe {
+    debug_assert_eq!(stripe_start_addr & (BLOCK_ADDRS - 1), 0);
+    debug_assert!(stripe_start_addr < stripe_end_addr);
+    let stripe_addr_len = stripe_end_addr - stripe_start_addr;
+    debug_assert!(scatter.ends.len() >= stripe_addr_len);
+
+    let block_count = stripe_addr_len.div_ceil(BLOCK_ADDRS);
+    let num_chunks = block_count.div_ceil(BLOCKS_PER_CHUNK);
+
+    let chunks: Vec<EncodedChunk> = (0..num_chunks)
+        .into_par_iter()
+        .map_init(BlockScratch::new, |scratch, chunk_idx| {
+            let first_b = chunk_idx * BLOCKS_PER_CHUNK;
+            let last_b = (first_b + BLOCKS_PER_CHUNK).min(block_count);
+            let n_blocks = last_b - first_b;
+            let mut chunk = EncodedChunk {
+                bytes: Vec::with_capacity(n_blocks * 1024),
+                block_lens: Vec::with_capacity(n_blocks),
+                whales: Vec::new(),
+                live_entries: Vec::new(),
+            };
+
+            for b in first_b..last_b {
+                let block_base_local = b << BLOCK_SHIFT;
+                let block_base_addr = (stripe_start_addr + block_base_local) as u32;
+                let block_len = (stripe_addr_len - block_base_local).min(BLOCK_ADDRS);
+                encode_block_from_scatter(
+                    block_base_local,
+                    block_base_addr,
+                    block_len,
+                    scatter,
+                    frozen_end,
+                    scratch,
+                    &mut chunk,
+                );
+                let comp = lz4_flex::block::compress_prepend_size(&scratch.raw);
+                let byte_len = u32::try_from(comp.len()).expect("block fits in u32");
+                chunk.bytes.extend_from_slice(&comp);
+                chunk.block_lens.push(byte_len);
+            }
+
+            chunk
+        })
+        .collect();
+
+    EncodedStripe { chunks }
+}
+
+/// Streaming writer that produces one [`AddrTypeId`]'s `a2t_frozen_{id}.bin` stripe-by-stripe in
+/// 16 KiB-aligned `F_NOCACHE` batches (inline LZ4 blocks + whale overflow records), while
+/// forwarding only live tail (`>= frozen_tx_end`) entries to the plain live `Store` ingestion.
+pub(super) struct DenseA2tWriter {
     tmp_path: PathBuf,
     final_path: PathBuf,
     file: File,
@@ -540,12 +656,13 @@ pub(crate) struct DenseA2tWriter {
     num_blocks: u32,
     block_spans: Vec<(u64, u32)>,
     overflow_entries: Vec<OverflowEntry>,
+    write_buf: Vec<u8>,
     write_pos: u64,
     finished: bool,
 }
 
 impl DenseA2tWriter {
-    pub(crate) fn create(
+    pub(super) fn create(
         stores_dir: &Path,
         id: AddrTypeId,
         frozen_tx_end: u32,
@@ -553,16 +670,20 @@ impl DenseA2tWriter {
     ) -> io::Result<Self> {
         let final_path = DenseA2t::path_in(stores_dir, id);
         let tmp_path = stores_dir.join(format!("a2t_frozen_{}.bin.tmp", id as usize));
-        let mut file = OpenOptions::new()
+        let file = OpenOptions::new()
             .read(true)
             .write(true)
             .create(true)
             .truncate(true)
             .open(&tmp_path)?;
         set_nocache(&file);
-        file.seek(SeekFrom::Start(HEADER_SIZE))?;
 
         let num_blocks = frozen_addr_count.div_ceil(BLOCK_ADDRS as u32);
+        // Buffer the 48-byte header placeholder at offset 0 so every streaming `F_NOCACHE` flush
+        // lands on a 16 KiB boundary without APFS read-modify-write.
+        let mut write_buf = Vec::with_capacity(WRITE_BUF_BYTES + WRITE_ALIGN_BYTES);
+        write_buf.resize(HEADER_SIZE as usize, 0);
+
         Ok(Self {
             tmp_path,
             final_path,
@@ -572,118 +693,42 @@ impl DenseA2tWriter {
             num_blocks,
             block_spans: Vec::with_capacity(num_blocks as usize),
             overflow_entries: Vec::new(),
+            write_buf,
             write_pos: HEADER_SIZE,
             finished: false,
         })
     }
 
-    /// Processes one sorted, deduplicated stripe of `(addr_index << 32) | tx_index` records
-    /// covering `[stripe_start_addr .. stripe_end_addr)`.
-    pub(crate) fn write_stripe(
+    /// Streams one pre-encoded stripe's compressed inline blocks and whale overflow records to
+    /// `a2t_frozen_{id}.bin.tmp` and emits live tail (`>= frozen_tx_end`) entries in strict
+    /// ascending `(addr_index, tx_index)` order to `live_ing`.
+    pub(super) fn write_encoded_stripe(
         &mut self,
-        stripe_start_addr: usize,
-        stripe_end_addr: usize,
-        entries: &[u64],
+        stripe: EncodedStripe,
         live_ing: &mut BulkIngestion<'_, AddrIndexTxIndex, Unit>,
     ) -> Result<()> {
-        debug_assert_eq!(stripe_start_addr & (BLOCK_ADDRS - 1), 0);
-        let end_addr = stripe_end_addr.min(self.frozen_addr_count as usize);
-        if stripe_start_addr >= end_addr {
-            return Ok(());
-        }
-
-        let first_block = stripe_start_addr >> BLOCK_SHIFT;
-        let last_block_excl = end_addr.div_ceil(BLOCK_ADDRS);
-        let block_count = last_block_excl - first_block;
-
-        // Partition `entries` into per-512-address-block slices in one linear scan.
-        let mut spans: Vec<(usize, usize)> = Vec::with_capacity(block_count);
-        let mut pos = 0usize;
-        for b in 0..block_count {
-            let block_end_addr = ((first_block + b + 1) << BLOCK_SHIFT).min(end_addr) as u64;
-            let start = pos;
-            while pos < entries.len() && (entries[pos] >> 32) < block_end_addr {
-                pos += 1;
+        for chunk in stripe.chunks {
+            for (addr, tx) in chunk.live_entries {
+                live_ing.write(
+                    AddrIndexTxIndex::from((TypeIndex::from(addr), TxIndex::from(tx))),
+                    Unit,
+                )?;
             }
-            spans.push((start, pos));
-        }
-        debug_assert_eq!(pos, entries.len());
 
-        // Emit live tail (>= frozen_tx_end) entries to the plain live Store in ascending order,
-        // and collect whale (> 254 frozen txs) ranges for overflow encoding below.
-        let frozen_end = self.frozen_tx_end;
-        let mut whale_spans: Vec<(u32, usize, usize)> = Vec::new();
-        let mut e_idx = 0usize;
-        while e_idx < entries.len() {
-            let addr = (entries[e_idx] >> 32) as u32;
-            let group_start = e_idx;
-            while e_idx < entries.len() && (entries[e_idx] >> 32) as u32 == addr {
-                e_idx += 1;
+            debug_assert_eq!(
+                chunk.bytes.len(),
+                chunk.block_lens.iter().map(|&l| l as usize).sum::<usize>()
+            );
+            for block_len in chunk.block_lens {
+                self.block_spans.push((self.write_pos, block_len));
+                self.write_pos += u64::from(block_len);
             }
-            let group = &entries[group_start..e_idx];
-            let split = group.partition_point(|&v| (v as u32) < frozen_end);
-            if split < group.len() {
-                let addr_type_idx = TypeIndex::from(addr);
-                for &v in &group[split..] {
-                    live_ing.write(
-                        AddrIndexTxIndex::from((addr_type_idx, TxIndex::from(v as u32))),
-                        Unit,
-                    )?;
-                }
+            self.write_buf.extend_from_slice(&chunk.bytes);
+            if self.write_buf.len() >= WRITE_BUF_BYTES {
+                flush_aligned_buf(&mut self.file, &mut self.write_buf)?;
             }
-            if split > MAX_INLINE_TXS {
-                whale_spans.push((addr, group_start, group_start + split));
-            }
-        }
 
-        // Encode & LZ4-compress all 512-addr blocks in this stripe in parallel.
-        let total_addrs = self.frozen_addr_count as usize;
-        let compressed_blocks: Vec<Vec<u8>> = (0..block_count)
-            .into_par_iter()
-            .map_init(
-                || Vec::with_capacity(4096),
-                |raw_buf, b| {
-                    let block_id = first_block + b;
-                    let block_base_addr = block_id << BLOCK_SHIFT;
-                    let block_len = (total_addrs - block_base_addr).min(BLOCK_ADDRS);
-                    let (s, e) = spans[b];
-                    encode_block(
-                        block_base_addr as u32,
-                        block_len,
-                        &entries[s..e],
-                        frozen_end,
-                        raw_buf,
-                    );
-                    lz4_flex::block::compress_prepend_size(raw_buf)
-                },
-            )
-            .collect();
-
-        // Stream compressed blocks sequentially (batched 4 MiB F_NOCACHE writes).
-        let mut write_buf = Vec::with_capacity(4 * 1024 * 1024);
-        for block_bytes in compressed_blocks {
-            let byte_len = u32::try_from(block_bytes.len()).expect("block fits in u32");
-            self.block_spans.push((self.write_pos, byte_len));
-            self.write_pos += u64::from(byte_len);
-            write_buf.extend_from_slice(&block_bytes);
-            if write_buf.len() >= 4 * 1024 * 1024 {
-                self.file.write_all(&write_buf)?;
-                write_buf.clear();
-            }
-        }
-
-        // Encode & stream whale overflow records in bounded-RAM batches.
-        for batch in whale_spans.chunks(WHALE_ENCODE_BATCH) {
-            let encoded: Vec<(u32, Vec<u8>)> = batch
-                .par_iter()
-                .map_init(
-                    || Vec::with_capacity(16 * 1024),
-                    |raw_chunk, &(addr, s, e)| {
-                        (addr, encode_whale_overflow(&entries[s..e], raw_chunk))
-                    },
-                )
-                .collect();
-            for (addr_index, record) in encoded {
+            for (addr_index, record) in chunk.whales {
                 let byte_len = u32::try_from(record.len()).expect("whale overflow fits in u32");
                 self.overflow_entries.push(OverflowEntry {
                     offset: self.write_pos,
@@ -691,21 +736,16 @@ impl DenseA2tWriter {
                     byte_len,
                 });
                 self.write_pos += u64::from(byte_len);
-                write_buf.extend_from_slice(&record);
-                if write_buf.len() >= 4 * 1024 * 1024 {
-                    self.file.write_all(&write_buf)?;
-                    write_buf.clear();
+                self.write_buf.extend_from_slice(&record);
+                if self.write_buf.len() >= WRITE_BUF_BYTES {
+                    flush_aligned_buf(&mut self.file, &mut self.write_buf)?;
                 }
             }
-        }
-
-        if !write_buf.is_empty() {
-            self.file.write_all(&write_buf)?;
         }
         Ok(())
     }
 
-    pub(crate) fn finish(mut self) -> Result<DenseA2t> {
+    pub(super) fn finish(mut self) -> Result<DenseA2t> {
         debug_assert!(
             Exit::is_locked(),
             "a2t_frozen published outside the exit lock"
@@ -713,33 +753,30 @@ impl DenseA2tWriter {
         debug_assert_eq!(self.block_spans.len(), self.num_blocks as usize);
 
         let table_offset = self.write_pos;
-        let mut tbl_buf = Vec::with_capacity(1024 * 1024);
         for &(off, len) in &self.block_spans {
-            tbl_buf.extend_from_slice(&off.to_le_bytes());
-            tbl_buf.extend_from_slice(&len.to_le_bytes());
-            if tbl_buf.len() >= 1024 * 1024 {
-                self.file.write_all(&tbl_buf)?;
-                tbl_buf.clear();
+            self.write_buf.extend_from_slice(&off.to_le_bytes());
+            self.write_buf.extend_from_slice(&len.to_le_bytes());
+            if self.write_buf.len() >= WRITE_BUF_BYTES {
+                flush_aligned_buf(&mut self.file, &mut self.write_buf)?;
             }
-        }
-        if !tbl_buf.is_empty() {
-            self.file.write_all(&tbl_buf)?;
-            tbl_buf.clear();
         }
 
         let overflow_dir_offset =
             table_offset + (self.block_spans.len() as u64) * BLOCK_SPAN_BYTES;
         for entry in &self.overflow_entries {
-            tbl_buf.extend_from_slice(&entry.addr_index.to_le_bytes());
-            tbl_buf.extend_from_slice(&entry.offset.to_le_bytes());
-            tbl_buf.extend_from_slice(&entry.byte_len.to_le_bytes());
-            if tbl_buf.len() >= 1024 * 1024 {
-                self.file.write_all(&tbl_buf)?;
-                tbl_buf.clear();
+            self.write_buf
+                .extend_from_slice(&entry.addr_index.to_le_bytes());
+            self.write_buf
+                .extend_from_slice(&entry.offset.to_le_bytes());
+            self.write_buf
+                .extend_from_slice(&entry.byte_len.to_le_bytes());
+            if self.write_buf.len() >= WRITE_BUF_BYTES {
+                flush_aligned_buf(&mut self.file, &mut self.write_buf)?;
             }
         }
-        if !tbl_buf.is_empty() {
-            self.file.write_all(&tbl_buf)?;
+        if !self.write_buf.is_empty() {
+            self.file.write_all(&self.write_buf)?;
+            self.write_buf.clear();
         }
 
         let overflow_count =
@@ -754,15 +791,24 @@ impl DenseA2tWriter {
         hdr[32..40].copy_from_slice(&table_offset.to_le_bytes());
         hdr[40..48].copy_from_slice(&overflow_dir_offset.to_le_bytes());
 
-        self.file.seek(SeekFrom::Start(0))?;
-        self.file.write_all(&hdr)?;
-        self.file.flush()?;
+        self.file.write_all_at(&hdr, 0)?;
         fs::rename(&self.tmp_path, &self.final_path)?;
         self.finished = true;
         // Open without F_NOCACHE so serving reads populate the OS page cache.
         let file = File::open(&self.final_path)?;
         DenseA2t::from_file(file)
     }
+}
+
+fn flush_aligned_buf(file: &mut File, buf: &mut Vec<u8>) -> io::Result<()> {
+    let aligned = buf.len() & !(WRITE_ALIGN_BYTES - 1);
+    if aligned > 0 {
+        file.write_all(&buf[..aligned])?;
+        let rem = buf.len() - aligned;
+        buf.copy_within(aligned.., 0);
+        buf.truncate(rem);
+    }
+    Ok(())
 }
 
 impl Drop for DenseA2tWriter {
@@ -831,78 +877,88 @@ fn skip_uvarints(bytes: &[u8], pos: &mut usize, count: usize) -> Result<()> {
     Ok(())
 }
 
-fn encode_block(
+fn encode_block_from_scatter(
+    block_base_local: usize,
     block_base_addr: u32,
     block_len: usize,
-    entries: &[u64],
+    scatter: Scatter<'_>,
     frozen_end: u32,
-    out: &mut Vec<u8>,
+    scratch: &mut BlockScratch,
+    out_chunk: &mut EncodedChunk,
 ) {
-    out.clear();
+    scratch.raw.clear();
+    scratch.extra.clear();
     let mut counts = [0u8; BLOCK_ADDRS];
-    let mut slot_ranges = [(0usize, 0usize); BLOCK_ADDRS];
+    let mut first_txs = [0u32; BLOCK_ADDRS];
 
-    let mut idx = 0usize;
-    while idx < entries.len() {
-        let addr = (entries[idx] >> 32) as u32;
-        let slot = (addr - block_base_addr) as usize;
-        let start = idx;
-        while idx < entries.len() && (entries[idx] >> 32) as u32 == addr {
-            idx += 1;
+    for slot in 0..block_len {
+        scatter.sorted_slot(block_base_local + slot, &mut scratch.slot_txs);
+        if scratch.slot_txs.is_empty() {
+            continue;
         }
-        let group = &entries[start..idx];
-        let split = group.partition_point(|&v| (v as u32) < frozen_end);
+
+        let addr = block_base_addr + slot as u32;
+        let split = scratch.slot_txs.partition_point(|&t| t < frozen_end);
         if split == 0 {
-            counts[slot] = 0;
+            for &tx in &scratch.slot_txs {
+                out_chunk.live_entries.push((addr, tx));
+            }
         } else if split > MAX_INLINE_TXS {
             counts[slot] = OVERFLOW_MARKER;
+            out_chunk.whales.push((
+                addr,
+                encode_whale_overflow(&scratch.slot_txs[..split], &mut scratch.whale_chunk),
+            ));
+            for &tx in &scratch.slot_txs[split..] {
+                out_chunk.live_entries.push((addr, tx));
+            }
         } else {
             counts[slot] = split as u8;
-            slot_ranges[slot] = (start, start + split);
+            first_txs[slot] = scratch.slot_txs[0];
+            if split >= 2 {
+                let mut prev = scratch.slot_txs[0];
+                for &tx in &scratch.slot_txs[1..split] {
+                    debug_assert!(tx > prev);
+                    put_uvarint(u64::from(tx - prev), &mut scratch.extra);
+                    prev = tx;
+                }
+            }
+            for &tx in &scratch.slot_txs[split..] {
+                out_chunk.live_entries.push((addr, tx));
+            }
         }
     }
 
     // 1. Counts array (`block_len` bytes).
-    out.extend_from_slice(&counts[..block_len]);
+    scratch.raw.extend_from_slice(&counts[..block_len]);
 
     // 2. Base `t_0` of the first inline slot.
     let mut base_tx = 0u32;
-    for (&c, &(s, _)) in counts[..block_len].iter().zip(&slot_ranges[..block_len]) {
+    for (&c, &t0) in counts[..block_len].iter().zip(&first_txs[..block_len]) {
         if (1..=MAX_INLINE_TXS as u8).contains(&c) {
-            base_tx = entries[s] as u32;
+            base_tx = t0;
             break;
         }
     }
-    out.extend_from_slice(&base_tx.to_le_bytes());
+    scratch.raw.extend_from_slice(&base_tx.to_le_bytes());
 
     // 3. First-tx zigzag deltas across inline slots after the first.
     let mut first_inline = true;
     let mut prev_t0 = base_tx;
-    for (&c, &(s, _)) in counts[..block_len].iter().zip(&slot_ranges[..block_len]) {
+    for (&c, &t0) in counts[..block_len].iter().zip(&first_txs[..block_len]) {
         if (1..=MAX_INLINE_TXS as u8).contains(&c) {
-            let t0 = entries[s] as u32;
             if first_inline {
                 first_inline = false;
             } else {
                 let delta = i64::from(t0) - i64::from(prev_t0);
-                put_svarint(delta, out);
+                put_svarint(delta, &mut scratch.raw);
             }
             prev_t0 = t0;
         }
     }
 
     // 4. Subsequent per-address tx deltas for inline slots with `count >= 2`.
-    for (&c, &(s, e)) in counts[..block_len].iter().zip(&slot_ranges[..block_len]) {
-        if (2..=MAX_INLINE_TXS as u8).contains(&c) {
-            let mut prev = entries[s] as u32;
-            for &v in &entries[s + 1..e] {
-                let tx = v as u32;
-                debug_assert!(tx > prev);
-                put_uvarint(u64::from(tx - prev), out);
-                prev = tx;
-            }
-        }
-    }
+    scratch.raw.extend_from_slice(&scratch.extra);
 }
 
 fn decode_slot(raw: &[u8], block_len: usize, target_slot: usize) -> Result<Vec<u32>> {
@@ -970,21 +1026,20 @@ fn decode_slot(raw: &[u8], block_len: usize, target_slot: usize) -> Result<Vec<u
     Ok(txs)
 }
 
-fn encode_whale_overflow(entries: &[u64], raw_chunk: &mut Vec<u8>) -> Vec<u8> {
-    debug_assert!(entries.len() > MAX_INLINE_TXS);
-    let num_chunks = entries.len().div_ceil(OVERFLOW_CHUNK_TXS);
+fn encode_whale_overflow(txs: &[u32], raw_chunk: &mut Vec<u8>) -> Vec<u8> {
+    debug_assert!(txs.len() > MAX_INLINE_TXS);
+    let num_chunks = txs.len().div_ceil(OVERFLOW_CHUNK_TXS);
     let mut first_txs = Vec::with_capacity(num_chunks);
     let mut compressed_chunks = Vec::with_capacity(num_chunks);
     let mut total_payload = 0usize;
 
-    for chunk in entries.chunks(OVERFLOW_CHUNK_TXS) {
-        let first = chunk[0] as u32;
+    for chunk in txs.chunks(OVERFLOW_CHUNK_TXS) {
+        let first = chunk[0];
         first_txs.push(first);
         raw_chunk.clear();
         raw_chunk.extend_from_slice(&(chunk.len() as u16).to_le_bytes());
         let mut prev = first;
-        for &v in &chunk[1..] {
-            let tx = v as u32;
+        for &tx in &chunk[1..] {
             debug_assert!(tx > prev);
             put_uvarint(u64::from(tx - prev), raw_chunk);
             prev = tx;
@@ -1036,4 +1091,101 @@ fn decode_overflow_chunk(first_tx: u32, compressed: &[u8]) -> Result<Vec<u32>> {
         txs.push(prev);
     }
     Ok(txs)
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn encode_decode_block_inline_empty_whale_and_nonmonotonic() {
+        let frozen_end = 1_000_000u32;
+        let block_len = 512usize;
+        let mut txs: Vec<AtomicU32> = Vec::new();
+        let mut cursors: Vec<AtomicU32> = Vec::with_capacity(block_len);
+        let mut expected: Vec<Vec<u32>> = vec![Vec::new(); block_len];
+        let mut expected_live: Vec<(u32, u32)> = Vec::new();
+        let mut expected_whale: Vec<u32> = Vec::new();
+
+        for (slot, exp) in expected.iter_mut().enumerate().take(block_len) {
+            let addr = slot as u32;
+            if slot % 17 == 0 {
+                // Empty in frozen (only live tx >= frozen_end, duplicated to verify dedup).
+                let live_tx = frozen_end + addr;
+                txs.push(AtomicU32::new(live_tx));
+                txs.push(AtomicU32::new(live_tx));
+                expected_live.push((addr, live_tx));
+            } else if slot == 42 {
+                // Whale (> 254 frozen txs) -> routed to chunked LZ4 overflow record.
+                for k in (0..300u32).rev() {
+                    let t = 1000 + k * 7;
+                    txs.push(AtomicU32::new(t));
+                    expected_whale.push(t);
+                }
+                expected_whale.sort_unstable();
+                txs.push(AtomicU32::new(frozen_end + 5));
+                expected_live.push((addr, frozen_end + 5));
+            } else if slot == 43 {
+                // High-count inline address (200 frozen txs, <= 254).
+                for k in (0..200u32).rev() {
+                    let t = 500 + k * 11;
+                    txs.push(AtomicU32::new(t));
+                    exp.push(t);
+                }
+                exp.sort_unstable();
+            } else if slot == 200 {
+                // Deliberate non-monotonic t_0 jump backwards to exercise signed zigzag delta.
+                let list = vec![50u32, 75, 500_000];
+                for &t in list.iter().rev() {
+                    txs.push(AtomicU32::new(t));
+                }
+                *exp = list;
+            } else {
+                let count = 1 + (slot % 7);
+                let mut t = addr * 3 + 10;
+                for k in 0..count {
+                    t += (k as u32) * 19 + 1;
+                    txs.push(AtomicU32::new(t));
+                    exp.push(t);
+                }
+                // Add a live tx too to confirm cutoff at frozen_end.
+                txs.push(AtomicU32::new(frozen_end + 10));
+                expected_live.push((addr, frozen_end + 10));
+            }
+            cursors.push(AtomicU32::new(txs.len() as u32));
+        }
+
+        let scatter = Scatter {
+            ends: &cursors,
+            txs: &txs,
+        };
+        let mut scratch = BlockScratch::new();
+        let mut chunk = EncodedChunk {
+            bytes: Vec::new(),
+            block_lens: Vec::new(),
+            whales: Vec::new(),
+            live_entries: Vec::new(),
+        };
+        encode_block_from_scatter(0, 0, block_len, scatter, frozen_end, &mut scratch, &mut chunk);
+
+        for (slot, exp) in expected.iter().enumerate().take(block_len) {
+            if slot == 42 {
+                assert_eq!(scratch.raw[slot], OVERFLOW_MARKER);
+            } else {
+                let got = decode_slot(&scratch.raw, block_len, slot).unwrap();
+                assert_eq!(&got, exp, "mismatch at slot {slot}");
+            }
+        }
+        assert_eq!(chunk.live_entries, expected_live);
+        assert_eq!(chunk.whales.len(), 1);
+        assert_eq!(chunk.whales[0].0, 42);
+        let record = &chunk.whales[0].1;
+        let num_chunks = u32::from_le_bytes(record[0..4].try_into().unwrap()) as usize;
+        assert_eq!(num_chunks, 1);
+        let first_tx = u32::from_le_bytes(record[4..8].try_into().unwrap());
+        let off0 = u32::from_le_bytes(record[8..12].try_into().unwrap()) as usize;
+        let off1 = u32::from_le_bytes(record[12..16].try_into().unwrap()) as usize;
+        let decoded_whale = decode_overflow_chunk(first_tx, &record[off0..off1]).unwrap();
+        assert_eq!(decoded_whale, expected_whale);
+    }
 }
