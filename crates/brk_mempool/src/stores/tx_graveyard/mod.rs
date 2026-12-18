@@ -62,7 +62,7 @@ use crate::{
 /// What only the writer needs lives in [`Upkeep`], which every change takes: when each tombstone is
 /// due, and which vanished ones may still turn out replaced.
 ///
-/// Invariants, checked by [`Self::consistent`] in debug builds and by a randomized test:
+/// Invariants, checked by [`Self::consistent`], which the applier debug-asserts after each change:
 ///
 /// - `predecessors_by_replacer[by]` lists exactly the `Replaced { by }` tombstones, in the order
 ///   they became so, oldest first.

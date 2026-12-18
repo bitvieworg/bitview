@@ -76,7 +76,7 @@ impl Linearized {
 impl Snapshot {
     /// The pool's transactions, indexed in its order. `modified_fees`: authoritative signed
     /// amounts, in txid byte order.
-    pub(crate) fn build_txs(
+    pub(super) fn build_txs(
         txs: &TxStore,
         modified_fees: &[(Txid, i64)],
         cache: &mut ChunkCache,
