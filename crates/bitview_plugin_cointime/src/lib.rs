@@ -18,7 +18,7 @@ pub use has::HasCointime;
 
 use bitview_plugin::{Plugin, PluginId, PluginStorage};
 use bitview_traversable::Traversable;
-use bitview_urpd::CostBasisWalk;
+use bitview_urpd::{CostBasisScratch, UrpdWalk};
 use brk_types::Version;
 use vecdb::{Database, Rw, StorageMode};
 
@@ -40,7 +40,8 @@ pub const ID: PluginId = STORAGE.id();
 pub struct Vecs<M: StorageMode = Rw> {
     #[traversable(skip)]
     db: Database,
-    urpd_walk: M::WriteOnly<CostBasisWalk>,
+    urpd_walk: M::WriteOnly<UrpdWalk>,
+    cost_basis_scratch: M::WriteOnly<CostBasisScratch>,
 
     /// Cointime measures how long bitcoin remains unspent. One coinblock is one
     /// BTC held for one block interval; spending destroys the coinblocks that

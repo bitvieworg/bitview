@@ -18,10 +18,9 @@ short-term and long-term holders into percentage profit/loss bands and computes 
 cost bases of the seven overlapping age filters. Holders derives those filters from
 Age’s completed disjoint accounting and Profitability's cost bases; Entry then
 classifies outputs by creation price against its all-chain capitalized price. Cointime and Coinflow
-compute their scalar and URPD metrics before Bedrock consumes their completed
-sources. These models walk the URPD history the UTXO Set stores after every block,
-each with its own resumable `UrpdWalk`, and share the metric algorithms in
-`bitview_urpd`.
+compute their scalar primary metrics before sharing one resumable `UrpdWalk`
+with Bedrock over the URPD history the UTXO Set stores after every block,
+sharing the metric algorithms in `bitview_urpd`.
 
 Age keeps disjoint age, creation-year and epoch cohorts; Holders owns the
 overlapping filters, including their basic profit/loss, cost-basis percentiles

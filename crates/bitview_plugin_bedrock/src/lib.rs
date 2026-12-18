@@ -19,7 +19,7 @@ mod percentiles;
 mod price_band_id;
 mod price_bands;
 
-pub use dependencies::Dependencies;
+pub use dependencies::{Dependencies, WalkDependencies};
 
 use bitview_plugin::{Plugin, PluginId, PluginStorage, SeriesAlias};
 use bitview_traversable::Traversable;
@@ -30,6 +30,7 @@ use vecdb::{Database, ReadableBoxedVec, Rw, StorageMode};
 
 use block_result::{BlockResult, Evaluated};
 use calibration::{Calibration, DayRank, LossShares, VERSION as CALIBRATION_VERSION};
+use compute::WalkCache;
 use cumulative_bucket::CumulativeBucket;
 use earlier::Earlier;
 use entry_layers::{EntryLayerId, EntryLayers};
@@ -70,7 +71,9 @@ pub struct Vecs<M: StorageMode = Rw> {
     #[traversable(skip)]
     timestamps: ReadableBoxedVec<Height, Timestamp>,
     calibration: M::WriteOnly<Option<Calibration>>,
-    walk: M::WriteOnly<UrpdWalk<Vec<CumulativeBucket>>>,
+    walk: M::WriteOnly<UrpdWalk>,
+    walk_scratch: M::WriteOnly<Vec<CumulativeBucket>>,
+    walk_cache: M::WriteOnly<Option<WalkCache>>,
     entry_supply: M::WriteOnly<EntrySupply>,
 
     #[traversable(flatten, priced)]

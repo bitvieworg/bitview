@@ -3,7 +3,7 @@ use bitview_primitives::{BoundedRatio, Float, PerDay, Ratio};
 use bitview_traversable::Traversable;
 use bitview_vecs::{CachedSeries, LazyPerBlock, PerBlock};
 use brk_types::Height;
-use vecdb::{ReadableVec, Rw, StorageMode};
+use vecdb::{ReadableBoxedVec, ReadableCloneableVec, ReadableVec, Rw, StorageMode};
 
 use super::SideVecs;
 
@@ -52,5 +52,16 @@ impl<M: StorageMode> Vecs<M> {
     /// Mobility by height for each age range: the coinflow URPD weight source.
     pub fn urpd_weight_sources(&self) -> AgeRange<&impl ReadableVec<Height, BoundedRatio>> {
         AgeRange::from_fn(|id| &id.select(&self.ranges).mobility_source)
+    }
+}
+
+impl Vecs {
+    /// Owned read-only weight readers for sharing across concurrent walk consumers.
+    pub fn urpd_weight_readers(&self) -> AgeRange<ReadableBoxedVec<Height, BoundedRatio>> {
+        AgeRange::from_fn(|id| {
+            id.select(&self.ranges)
+                .mobility_source
+                .read_only_boxed_clone()
+        })
     }
 }

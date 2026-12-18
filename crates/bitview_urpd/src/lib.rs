@@ -12,10 +12,10 @@ pub const COMPUTE_VERSION: Version = Version::TWO;
 
 pub use bitview_types::COST_BASIS_PRICE_DIGITS;
 pub use density_band::DensityBand;
-pub use metrics::{CostBasisVecs, CostBasisWalk, compute_cost_basis};
+pub use metrics::{CostBasisScratch, CostBasisVecs, cost_basis_consumer};
 pub use projected_bucket::ProjectedBucket;
 
 mod urpd_history;
 mod urpd_walk;
 pub use urpd_history::{SharedUrpd, UrpdCells, UrpdHistory};
-pub use urpd_walk::UrpdWalk;
+pub use urpd_walk::{UrpdWalk, UrpdWalkConsumer, urpd_consumer};
