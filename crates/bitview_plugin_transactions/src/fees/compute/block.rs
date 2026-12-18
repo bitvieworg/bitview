@@ -22,7 +22,7 @@ pub struct Block {
     first_tx: usize,
     /// Its height, and its first transaction's place in the batch, for the batch's flags.
     pub height: usize,
-    pub batch_offset: usize,
+    pub task_offset: usize,
     /// A bit for each kind each transaction is (see `kinds`): those derived from the reads at
     /// first, every other once computed.
     pub masks: Vec<u64>,
@@ -150,7 +150,7 @@ impl Block {
         self.ranges = BlockRanges::default();
         // Bitcoin Core 29 relays dust when it pays no fee (ephemeral dust).
         let free_dust_relayed = self.height >= FIRST_V29_POLICY_HEIGHT as usize;
-        Columns::or_into(bits, self.batch_offset, &mut self.masks);
+        Columns::or_into(bits, self.task_offset, &mut self.masks);
         for tx in 0..self.masks.len() {
             let fee = self.fees[tx];
             // Against its own feerate in the effective one's measure (not `fee_rates`' vsize).

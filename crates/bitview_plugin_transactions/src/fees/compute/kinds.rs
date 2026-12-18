@@ -6,7 +6,6 @@ use bitview_plugin_indexer::Indexer;
 use bitview_primitives::{Boolean, Count, Count16, ExpectedCount};
 use bitview_vecs::{CachedSeries, PerBlockCumulative, PerBlockCumulativeRolling};
 use brk_types::{Height, Sats, TxIndex, VSize, Version};
-use rayon::prelude::*;
 use vecdb::{AnyStoredVec, AnyVec, Cursor, PcoVec, ReadableVec};
 
 use crate::{
@@ -183,12 +182,14 @@ impl Valued<'_> {
 
 /// An indexer flag the pass reads, with its per-block count where it has one: a block without
 /// any is skipped undecoded.
+#[derive(Clone, Copy)]
 struct Column<'a> {
     flags: &'a PcoVec<TxIndex, Boolean>,
     counts: Option<&'a PcoVec<Height, Count16>>,
 }
 
-/// The indexer's flags, read a batch of blocks at a time, each into its own bits.
+/// The indexer's flags, read a task of blocks at a time, each into its own bits.
+#[derive(Clone, Copy)]
 pub struct Columns<'a>([Column<'a>; READ]);
 
 impl<'a> Columns<'a> {
@@ -262,10 +263,10 @@ struct ColumnReader<'a> {
 pub struct Readers<'a>([ColumnReader<'a>; READ]);
 
 impl Readers<'_> {
-    /// Reads each column in parallel, packing this batch's flags 64 transactions a word.
+    /// Reads each column into bit-packed 64-transaction words for one parallel task's blocks.
     pub fn read(&mut self, txs: &[usize], bits: &mut [Vec<u64>; READ]) {
         let words = txs.iter().sum::<usize>().div_ceil(64);
-        self.0.par_iter_mut().zip(bits.par_iter_mut()).for_each(|(column, bits)| {
+        for (column, bits) in self.0.iter_mut().zip(bits.iter_mut()) {
             bits.clear();
             bits.resize(words, 0);
             let mut at = 0;
@@ -281,6 +282,6 @@ impl Readers<'_> {
                 }
                 at += n;
             }
-        });
+        }
     }
 }

@@ -2,7 +2,11 @@ mod block;
 mod kinds;
 mod values;
 
-use std::time::{Duration, Instant};
+use std::{
+    mem,
+    ops::Range,
+    time::{Duration, Instant},
+};
 
 use bitview_compute::write_locked;
 use bitview_plugin_indexer::Indexer;
@@ -12,20 +16,29 @@ use bitview_traversable::Traversable;
 use bitview_vecs::CachedSeries;
 use brk_error::{OptionData, Result};
 use brk_exit::Exit;
-use brk_types::{Sats, SigOps, VSize};
+use brk_types::{FeeRate, Height, Sats, SigOps, VSize};
 use rayon::prelude::*;
 use tracing::info;
 use vecdb::{AnyStoredVec, AnyVec, ComputeVec, ReadableVec, VecIndex, WritableVec};
 
 use super::Vecs;
-use crate::{distribution::TxDistribution, resume::prepare_blocks};
+use crate::{
+    distribution::{Stats, TxDistribution},
+    fees::ranges::BlockRanges,
+    resume::prepare_blocks,
+};
 use block::{Block, Components, is};
 use kinds::{
-    CPFP_CHILD, CPFP_PARENT, Columns, NONSTANDARD, ONE_INPUT, ONE_OUTPUT, READ, SEGWIT, VERSIONS,
+    CPFP_CHILD, CPFP_PARENT, Columns, NONSTANDARD, ONE_INPUT, ONE_OUTPUT, READ, SEGWIT, Tally,
+    VERSIONS,
 };
 pub(crate) use kinds::{Tallied, Valued};
 
-const COMPUTE_BATCH_HEIGHTS: usize = 64;
+/// Heights one parallel task reads and computes independently.
+const TASK_HEIGHTS: usize = 64;
+/// Heights per wave of parallel tasks, bounding the five per-transaction vectors buffered before
+/// each flush (~3M transactions per wave at the tip).
+const WAVE_HEIGHTS: usize = 1_024;
 
 /// The chance that `inputs` and `outputs` in random order are sorted: one over each's factorial,
 /// the outputs taken as distinct. Past 20 of either it is below 1 in 21!, and counted as none:
@@ -59,32 +72,199 @@ fn bip69_chance(inputs: usize, outputs: usize) -> f64 {
         .unwrap_or(0.0)
 }
 
-/// Blocks between flushes, below the shared `WRITE_INTERVAL`: six per-transaction columns hold
-/// their pushed rows in memory until written (~3,000 transactions per block at the tip).
-const FLUSH_BLOCKS: usize = 1_000;
-
-/// A batch of blocks read: its blocks (as many as the largest batch; an update of a few blocks
-/// fills a few), each one's transactions, its first height, and its transactions' flags.
-#[derive(Default)]
-struct Batch {
-    blocks: Vec<Block>,
-    txs: Vec<usize>,
-    height: usize,
-    bits: [Vec<u64>; READ],
+/// One block's computed outputs, stripped of transient input/output/txout scratch before
+/// returning from a parallel task.
+struct ComputedBlock {
+    fees: Vec<Sats>,
+    effective_fee_rates: Vec<FeeRate>,
+    masks: Vec<u64>,
+    values: Vec<Sats>,
+    inscription_fees: Sats,
+    bip69_expected: f64,
+    tally: Tally,
+    ranges: BlockRanges,
+    vsize_total: VSize,
+    fee_stats: Stats<Sats>,
+    rate_stats: Stats<FeeRate>,
+    vsize_stats: Stats<VSize>,
+    coinbase_value: Sats,
+    total_fee: Sats,
+    transfer_volume: Sats,
 }
 
-impl Batch {
-    /// Computes the batch's blocks, in parallel.
-    fn compute(&mut self, indexer: &Indexer) -> Result<()> {
-        let bits = &self.bits;
-        self.blocks[..self.txs.len()]
-            .par_iter_mut()
-            // Component scratch per worker task, freed with the batch: a big
-            // component's buffers don't stay retained per block slot.
-            .try_for_each_init(Components::default, |components, block| {
-                block.compute(components, bits, indexer)
-            })
+/// Reads and computes `heights` independently on one worker thread, keeping one reused `Block` and
+/// `Components` scratch across the task and dropping transient buffers before returning.
+fn compute_task(
+    indexer: &Indexer,
+    tx_counts_vec: &impl ReadableVec<Height, Count>,
+    columns: Columns<'_>,
+    heights: Range<usize>,
+    max_height: usize,
+) -> Result<Vec<ComputedBlock>> {
+    let vecs = indexer.vecs();
+    let (txs, inputs, outputs, op_returns) = (
+        &vecs.transactions,
+        &vecs.inputs,
+        &vecs.outputs,
+        &vecs.op_return,
+    );
+    let task_start = heights.start;
+    let task_end = heights.end;
+    let task_len = heights.len();
+    let tx_counts: Vec<usize> = tx_counts_vec
+        .collect_range_at(task_start, task_end)
+        .into_iter()
+        .map(|n| u64::from(n) as usize)
+        .collect();
+    let task_first_tx = txs.first_tx_index.collect_one_at(task_start).data()?.to_usize();
+    let task_end_tx = task_first_tx + tx_counts.iter().sum::<usize>();
+
+    let input_len = inputs.txout_index.len();
+    let output_len = outputs.value.len();
+    let in_bounds = inputs
+        .first_txin_index
+        .collect_range_at(task_start, (task_end + 1).min(max_height));
+    let task_in_start = in_bounds[0].to_usize();
+    let task_in_end = in_bounds
+        .get(task_len)
+        .map_or(input_len, |index| index.to_usize());
+    let out_bounds = outputs
+        .first_txout_index
+        .collect_range_at(task_start, (task_end + 1).min(max_height));
+    let task_out_start = out_bounds[0].to_usize();
+    let task_out_end = out_bounds
+        .get(task_len)
+        .map_or(output_len, |index| index.to_usize());
+    let op_ret_start = op_returns.first_index.collect_one_at(task_start).data()?.to_usize();
+    let op_ret_end = if task_end < max_height {
+        op_returns.first_index.collect_one_at(task_end).data()?.to_usize()
+    } else {
+        op_returns.to_tx_index.len()
+    };
+
+    let mut bits: [Vec<u64>; READ] = Default::default();
+    columns
+        .reader(heights, task_first_tx..task_end_tx)
+        .read(&tx_counts, &mut bits);
+
+    let mut weights = txs.weight.range_cursor_at(task_first_tx, task_end_tx);
+    let mut sigops = txs.total_sigop_cost.range_cursor_at(task_first_tx, task_end_tx);
+    let mut sizes = txs.total_size.range_cursor_at(task_first_tx, task_end_tx);
+    let mut tx_versions = txs.tx_version.range_cursor_at(task_first_tx, task_end_tx);
+    let mut txin_starts = txs.first_txin_index.range_cursor_at(task_first_tx, task_end_tx);
+    let mut txout_starts = txs.first_txout_index.range_cursor_at(task_first_tx, task_end_tx);
+    // Ascending, so walked alongside the transactions.
+    let mut op_return_txs = op_returns.to_tx_index.range_cursor_at(op_ret_start, op_ret_end);
+    let mut next_op_return_tx = op_return_txs.next();
+    let mut spent_txouts = inputs.txout_index.range_cursor_at(task_in_start, task_in_end);
+    let mut input_value = inputs.value.range_cursor_at(task_in_start, task_in_end);
+    let mut output_value = outputs.value.bounded_cursor_at(task_out_start, task_out_end);
+
+    let mut block = Block::default();
+    let mut components = Components::default();
+    let mut scratch_sizes = Vec::new();
+    let mut scratch_sigops = Vec::new();
+    let mut computed = Vec::with_capacity(task_len);
+    let mut first_tx = task_first_tx;
+
+    for (offset, &n) in tx_counts.iter().enumerate() {
+        block.reset(first_tx);
+        block.height = task_start + offset;
+        block.task_offset = first_tx - task_first_tx;
+
+        // SegWit serialization weighs its witness bytes once, not four times.
+        block.vsizes.reserve(n);
+        block.weights.reserve(n);
+        block.masks.reserve(n);
+        sizes.collect_into(n, &mut scratch_sizes);
+        sigops.collect_into(n, &mut scratch_sigops);
+        let mut size = scratch_sizes.iter();
+        let mut sigop = scratch_sigops.iter();
+        weights.for_each(n, |weight| {
+            block.vsizes.push(weight.into());
+            block
+                .weights
+                .push(SigOps::from(*sigop.next().unwrap()).adjust_weight(weight.into()));
+            let size = u64::from(u32::from(*size.next().unwrap()));
+            block
+                .masks
+                .push(u64::from(u64::from(weight) != 4 * size) << SEGWIT);
+        });
+        let mut mask = block.masks.iter_mut();
+        tx_versions.for_each(n, |version| {
+            // 1, 2, 3, then any other (the indexer's 255).
+            let kind = (*version as usize).wrapping_sub(1).min(3);
+            *mask.next().unwrap() |= 1 << (VERSIONS + kind);
+        });
+        txin_starts.collect_into(n, &mut block.txin_starts);
+        block.input_begin = block.txin_starts[0].to_usize();
+        let input_end = in_bounds
+            .get(offset + 1)
+            .map_or(input_len, |index| index.to_usize());
+        let output_end = out_bounds
+            .get(offset + 1)
+            .map_or(output_len, |index| index.to_usize());
+        block.output_end = output_end;
+        txout_starts.collect_into(n, &mut block.output_starts);
+        for (tx, mask) in block.masks.iter_mut().enumerate() {
+            let first_input = block.txin_starts[tx].to_usize();
+            let inputs = block
+                .txin_starts
+                .get(tx + 1)
+                .map_or(input_end, |i| i.to_usize())
+                - first_input;
+            let tx_outputs = block
+                .output_starts
+                .get(tx + 1)
+                .map_or(output_end, |i| i.to_usize())
+                - block.output_starts[tx].to_usize();
+            *mask |= (u64::from(inputs == 1) << ONE_INPUT)
+                | (u64::from(tx_outputs == 1) << ONE_OUTPUT);
+            block.bip69_expected += bip69_chance(inputs, tx_outputs);
+            block.tally.one_input_one_output += u64::from(inputs == 1 && tx_outputs == 1);
+            block.tally.one_input_two_output += u64::from(inputs == 1 && tx_outputs == 2);
+            let mut paying = tx_outputs;
+            while next_op_return_tx.is_some_and(|op_tx| op_tx.to_usize() == first_tx + tx) {
+                paying -= 1;
+                next_op_return_tx = op_return_txs.next();
+            }
+            // All but one, its likely change, when there are several.
+            block.payments.push((paying - usize::from(paying > 1)) as u32);
+        }
+        input_value.for_each(
+            input_end - block.input_begin,
+            values::sum(&block.txin_starts, input_end, &mut block.input_values),
+        );
+        let output_begin = block.output_starts[0].to_usize();
+        output_value.for_each(
+            output_end - output_begin,
+            values::sum(&block.output_starts, output_end, &mut block.output_values),
+        );
+        spent_txouts.collect_into(input_end - block.input_begin, &mut block.spent_txouts);
+
+        block.compute(&mut components, &bits, indexer)?;
+        let vsize_total = block.vsizes.iter().copied().sum();
+        computed.push(ComputedBlock {
+            fees: mem::take(&mut block.fees),
+            effective_fee_rates: mem::take(&mut block.effective_fee_rates),
+            masks: mem::take(&mut block.masks),
+            values: mem::take(&mut block.values),
+            inscription_fees: block.inscription_fees,
+            bip69_expected: block.bip69_expected,
+            tally: mem::take(&mut block.tally),
+            ranges: mem::take(&mut block.ranges),
+            vsize_total,
+            fee_stats: block.fee_stats,
+            rate_stats: block.rate_stats,
+            vsize_stats: block.vsize_stats,
+            coinbase_value: block.output_values[0],
+            total_fee: block.total_fee,
+            transfer_volume: block.transfer_volume,
+        });
+        first_tx += n;
     }
+
+    Ok(computed)
 }
 
 impl Vecs {
@@ -202,276 +382,108 @@ impl Vecs {
             return Ok(());
         }
 
-        let mut columns = columns.reader(heights, start_tx..target);
         let mut cumulative = (
             transfer_volume.collect_last().unwrap_or_default(),
             valued.inscription_fees.collect_last().unwrap_or_default(),
         );
 
-        // Bounded: an update of a few blocks reads only their counts and boundaries.
-        let mut tx_count = tx_counts.bounded_cursor_at(start_height, max_height);
-        let mut next_block_input = inputs
-            .first_txin_index
-            .bounded_cursor_at(start_height, max_height + 1);
-        let start_input = next_block_input.next().unwrap().to_usize();
-        let mut next_block_output = outputs
-            .first_txout_index
-            .bounded_cursor_at(start_height + 1, max_height + 1);
-
-        // Dependencies have written their vectors before this pass. Retain the
-        // decoded pages across blocks instead of reopening each compressed range.
-        let mut weights = txs.weight.range_cursor_at(start_tx, target);
-        let mut sigops = txs.total_sigop_cost.range_cursor_at(start_tx, target);
-        let mut sizes = txs.total_size.range_cursor_at(start_tx, target);
-        let mut tx_versions = txs.tx_version.range_cursor_at(start_tx, target);
-        let mut txin_starts = txs.first_txin_index.range_cursor_at(start_tx, target);
-        let mut txout_starts = txs.first_txout_index.range_cursor_at(start_tx, target);
-        // Ascending, so walked alongside the transactions.
-        let op_returns = &vecs.op_return;
-        let mut op_return_txs = op_returns.to_tx_index.range_cursor_at(
-            op_returns
-                .first_index
-                .collect_one_at(start_height)
-                .data()?
-                .to_usize(),
-            op_returns.to_tx_index.len(),
-        );
-        let mut next_op_return_tx = op_return_txs.next();
-        let input_len = spent_txouts.len();
-        let mut spent_txouts = spent_txouts.range_cursor_at(start_input, input_len);
-        let mut input_value = input_values.range_cursor_at(start_input, input_values.len());
-
-        let mut scratch_sizes = Vec::new();
-        let mut scratch_sigops = Vec::new();
-        let mut first_tx = start_tx;
         let mut height = start_height;
+        let mut pushed_txs = 0usize;
         let mut last_progress = Instant::now();
-        // The batch being read, and the one read before it, computed and pushed meanwhile.
-        let mut reading = Batch::default();
-        let mut read: Option<Batch> = None;
-
-        loop {
-            let more = height < max_height;
-            if !more && read.is_none() {
-                break;
+        while height < max_height {
+            let wave_end = (height + WAVE_HEIGHTS).min(max_height);
+            let tasks: Vec<Vec<ComputedBlock>> = (height..wave_end)
+                .into_par_iter()
+                .step_by(TASK_HEIGHTS)
+                .map(|from| {
+                    compute_task(
+                        indexer,
+                        tx_counts,
+                        columns,
+                        from..(from + TASK_HEIGHTS).min(wave_end),
+                        max_height,
+                    )
+                })
+                .collect::<Result<Vec<_>>>()?;
+            for blocks in tasks {
+                for block in blocks {
+                    pushed_txs += block.fees.len();
+                    self.push_block(block, vsize, transfer_volume, valued, &mut cumulative);
+                }
             }
-            let mut pushed = Ok(());
-            rayon::in_place_scope(|scope| {
-                if let Some(batch) = &mut read {
-                    let (this, vsize, transfer_volume, valued, cumulative, pushed) = (
-                        &mut *self,
-                        &mut *vsize,
-                        &mut *transfer_volume,
-                        &mut *valued,
-                        &mut cumulative,
-                        &mut pushed,
-                    );
-                    scope.spawn(move |_| {
-                        *pushed = batch.compute(indexer).and_then(|()| {
-                            this.push_batch(batch, vsize, transfer_volume, valued, cumulative, exit)
-                        });
-                    });
-                }
-                if !more {
-                    return;
-                }
-                let Batch {
-                    blocks,
-                    txs: batch_txs,
-                    height: batch_height,
-                    bits,
-                } = &mut reading;
-                *batch_height = height;
-                batch_txs.clear();
-                batch_txs.extend(
-                    (height..(height + COMPUTE_BATCH_HEIGHTS).min(max_height))
-                        .map(|_| u64::from(tx_count.next().unwrap()) as usize),
+            self.write_fees(vsize, transfer_volume, valued, exit)?;
+            height = wave_end;
+            exit.park_if_shutting_down();
+            if height < max_height && last_progress.elapsed() >= Duration::from_secs(10) {
+                info!(
+                    "Computing transaction fees: block {}/{}, transactions {}/{}",
+                    height - 1,
+                    max_height - 1,
+                    pushed_txs,
+                    target - start_tx,
                 );
-                // Its flags decode on other threads while this one reads the rest.
-                let (columns, batch_txs, batch_first_tx) = (&mut columns, &*batch_txs, first_tx);
-                scope.spawn(move |_| {
-                    columns.read(batch_txs, bits)
-                });
-                for (offset, &n) in batch_txs.iter().enumerate() {
-                    if offset == blocks.len() {
-                        blocks.push(Block::default());
-                    }
-                    let block = &mut blocks[offset];
-                    block.reset(first_tx);
-                    block.height = height + offset;
-                    block.batch_offset = first_tx - batch_first_tx;
-
-                    // SegWit serialization weighs its witness bytes once, not four times.
-                    block.vsizes.reserve(n);
-                    block.weights.reserve(n);
-                    block.masks.reserve(n);
-                    sizes.collect_into(n, &mut scratch_sizes);
-                    sigops.collect_into(n, &mut scratch_sigops);
-                    let mut size = scratch_sizes.iter();
-                    let mut sigop = scratch_sigops.iter();
-                    weights.for_each(n, |weight| {
-                        block.vsizes.push(weight.into());
-                        block.weights.push(
-                            SigOps::from(*sigop.next().unwrap()).adjust_weight(weight.into()),
-                        );
-                        let size = u64::from(u32::from(*size.next().unwrap()));
-                        block
-                            .masks
-                            .push(u64::from(u64::from(weight) != 4 * size) << SEGWIT);
-                    });
-                    let mut mask = block.masks.iter_mut();
-                    tx_versions.for_each(n, |version| {
-                        // 1, 2, 3, then any other (the indexer's 255).
-                        let kind = (*version as usize).wrapping_sub(1).min(3);
-                        *mask.next().unwrap() |= 1 << (VERSIONS + kind);
-                    });
-                    txin_starts.collect_into(n, &mut block.txin_starts);
-                    block.input_begin = block.txin_starts[0].to_usize();
-                    let input_end = next_block_input
-                        .next()
-                        .map_or(input_len, |index| index.to_usize());
-                    let output_end = next_block_output
-                        .next()
-                        .map_or(output_values.len(), |index| index.to_usize());
-                    block.output_end = output_end;
-                    txout_starts.collect_into(n, &mut block.output_starts);
-                    for (tx, mask) in block.masks.iter_mut().enumerate() {
-                        let first_input = block.txin_starts[tx].to_usize();
-                        let inputs = block
-                            .txin_starts
-                            .get(tx + 1)
-                            .map_or(input_end, |i| i.to_usize())
-                            - first_input;
-                        let tx_outputs = block
-                            .output_starts
-                            .get(tx + 1)
-                            .map_or(output_end, |i| i.to_usize())
-                            - block.output_starts[tx].to_usize();
-                        *mask |= (u64::from(inputs == 1) << ONE_INPUT)
-                            | (u64::from(tx_outputs == 1) << ONE_OUTPUT);
-                        block.bip69_expected += bip69_chance(inputs, tx_outputs);
-                        block.tally.one_input_one_output +=
-                            u64::from(inputs == 1 && tx_outputs == 1);
-                        block.tally.one_input_two_output +=
-                            u64::from(inputs == 1 && tx_outputs == 2);
-                        let mut paying = tx_outputs;
-                        while next_op_return_tx
-                            .is_some_and(|op_tx| op_tx.to_usize() == first_tx + tx)
-                        {
-                            paying -= 1;
-                            next_op_return_tx = op_return_txs.next();
-                        }
-                        // All but one, its likely change, when there are several.
-                        block.payments.push((paying - usize::from(paying > 1)) as u32);
-                    }
-                    input_value.for_each(
-                        input_end - block.input_begin,
-                        values::sum(&block.txin_starts, input_end, &mut block.input_values),
-                    );
-                    output_values.for_each_range_at(
-                        block.output_starts[0].to_usize(),
-                        output_end,
-                        values::sum(&block.output_starts, output_end, &mut block.output_values),
-                    );
-                    spent_txouts.collect_into(input_end - block.input_begin, &mut block.spent_txouts);
-                    first_tx += n;
-                }
-            });
-            pushed?;
-
-            // The batch read is pushed next; the one pushed is read into.
-            let done = read.take();
-            if more {
-                height += reading.txs.len();
-                read = Some(std::mem::replace(&mut reading, done.unwrap_or_default()));
-                if last_progress.elapsed() >= Duration::from_secs(10) {
-                    info!(
-                        "Computing transaction fees: block {}/{}, transactions {}/{}",
-                        height - 1,
-                        max_height - 1,
-                        first_tx - start_tx,
-                        target - start_tx,
-                    );
-                    last_progress = Instant::now();
-                }
+                last_progress = Instant::now();
             }
         }
 
-        self.write_fees(vsize, transfer_volume, valued, exit)
+        Ok(())
     }
 
-    /// Pushes a batch computed, block by block: `cumulative` the transfer volume and inscriptions'
-    /// fees so far.
-    fn push_batch(
+    /// Pushes one computed block's per-transaction and per-block values.
+    fn push_block(
         &mut self,
-        batch: &mut Batch,
+        block: ComputedBlock,
         vsize: &mut TxDistribution<VSize>,
         transfer_volume: &mut CachedSeries<Sats>,
         valued: &mut Valued<'_>,
         cumulative: &mut (Sats, Sats),
-        exit: &Exit,
-    ) -> Result<()> {
-        let Batch {
-            blocks,
-            txs,
-            height,
-            ..
-        } = batch;
-        for (offset, block) in blocks[..txs.len()].iter().enumerate() {
-            let mut parent_count = 0;
-            let mut child_count = 0;
-            let mut nonstandard_count = 0;
-            for ((&fee, &effective), &mask) in block
-                .fees
-                .iter()
-                .zip(&block.effective_fee_rates)
-                .zip(&block.masks)
-            {
-                let is_parent = is(mask, CPFP_PARENT);
-                let is_child = is(mask, CPFP_CHILD);
-                let is_nonstandard = is(mask, NONSTANDARD);
-                parent_count += u64::from(is_parent);
-                child_count += u64::from(is_child);
-                nonstandard_count += u64::from(is_nonstandard);
-                self.fee.tx.push(fee);
-                self.effective_fee_rate.tx.push(effective);
-                self.cpfp_parent.flag.push(Boolean::from(is_parent));
-                self.cpfp_child.flag.push(Boolean::from(is_child));
-                valued.nonstandard_flag.push(Boolean::from(is_nonstandard));
-            }
-            self.cpfp_parent.count.push_block(Count::from(parent_count));
-            self.cpfp_child.count.push_block(Count::from(child_count));
-            self.cpfp_parent.count.value.push(block.values[CPFP_PARENT]);
-            self.cpfp_child.count.value.push(block.values[CPFP_CHILD]);
-            valued
-                .nonstandard_count
-                .push_block(Count::from(nonstandard_count));
-            for (bit, value) in valued.values_mut() {
-                value.push(block.values[bit]);
-            }
-            self.ranges.push_block(&block.ranges);
-            valued.tallied.push_block(&block.tally);
-            valued
-                .vsize_total
-                .push_block(block.vsizes.iter().copied().sum());
-            valued
-                .bip69_expected
-                .push_block(ExpectedCount::from(block.bip69_expected));
-            cumulative.1 += block.inscription_fees;
-            valued.inscription_fees.push(cumulative.1);
-            self.fee.distribution.push(block.fee_stats);
-            self.effective_fee_rate.distribution.push(block.rate_stats);
-            vsize.push(block.vsize_stats);
-            self.coinbase_value.push(block.output_values[0]);
-            self.total.push(block.total_fee);
-            cumulative.0 += block.transfer_volume;
-            transfer_volume.push(cumulative.0);
-
-            if (*height + offset + 1).is_multiple_of(FLUSH_BLOCKS) {
-                self.write_fees(vsize, transfer_volume, valued, exit)?;
-            }
+    ) {
+        let mut parent_count = 0;
+        let mut child_count = 0;
+        let mut nonstandard_count = 0;
+        for ((&fee, &effective), &mask) in block
+            .fees
+            .iter()
+            .zip(&block.effective_fee_rates)
+            .zip(&block.masks)
+        {
+            let is_parent = is(mask, CPFP_PARENT);
+            let is_child = is(mask, CPFP_CHILD);
+            let is_nonstandard = is(mask, NONSTANDARD);
+            parent_count += u64::from(is_parent);
+            child_count += u64::from(is_child);
+            nonstandard_count += u64::from(is_nonstandard);
+            self.fee.tx.push(fee);
+            self.effective_fee_rate.tx.push(effective);
+            self.cpfp_parent.flag.push(Boolean::from(is_parent));
+            self.cpfp_child.flag.push(Boolean::from(is_child));
+            valued.nonstandard_flag.push(Boolean::from(is_nonstandard));
         }
-        Ok(())
+        self.cpfp_parent.count.push_block(Count::from(parent_count));
+        self.cpfp_child.count.push_block(Count::from(child_count));
+        self.cpfp_parent.count.value.push(block.values[CPFP_PARENT]);
+        self.cpfp_child.count.value.push(block.values[CPFP_CHILD]);
+        valued
+            .nonstandard_count
+            .push_block(Count::from(nonstandard_count));
+        for (bit, value) in valued.values_mut() {
+            value.push(block.values[bit]);
+        }
+        self.ranges.push_block(&block.ranges);
+        valued.tallied.push_block(&block.tally);
+        valued.vsize_total.push_block(block.vsize_total);
+        valued
+            .bip69_expected
+            .push_block(ExpectedCount::from(block.bip69_expected));
+        cumulative.1 += block.inscription_fees;
+        valued.inscription_fees.push(cumulative.1);
+        self.fee.distribution.push(block.fee_stats);
+        self.effective_fee_rate.distribution.push(block.rate_stats);
+        vsize.push(block.vsize_stats);
+        self.coinbase_value.push(block.coinbase_value);
+        self.total.push(block.total_fee);
+        cumulative.0 += block.transfer_volume;
+        transfer_volume.push(cumulative.0);
     }
 
     fn write_fees(
