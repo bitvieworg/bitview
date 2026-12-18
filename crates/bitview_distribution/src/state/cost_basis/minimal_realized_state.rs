@@ -37,6 +37,21 @@ impl MinimalRealizedState {
         self.loss_raw += loss.inner();
     }
 
+    pub fn profit_raw(&self) -> CentsSats {
+        CentsSats::new(self.profit_raw)
+    }
+
+    pub fn loss_raw(&self) -> CentsSats {
+        CentsSats::new(self.loss_raw)
+    }
+
+    pub fn apply_delta(&mut self, cap_delta: i128, profit: CentsSats, loss: CentsSats) {
+        debug_assert!(cap_delta >= 0 || self.cap_raw >= cap_delta.unsigned_abs());
+        self.cap_raw = self.cap_raw.wrapping_add(cap_delta as u128);
+        self.profit_raw += profit.inner();
+        self.loss_raw += loss.inner();
+    }
+
     #[inline]
     pub(crate) fn realize_spend(&mut self, current: CentsSats, previous: CentsSats) {
         match current.cmp(&previous) {

@@ -125,7 +125,7 @@ impl Breakdown {
     }
 
     #[inline]
-    fn moved(&mut self, address_type: AddressTypeId, AddrMove { from, to }: AddrMove) {
+    pub(crate) fn moved(&mut self, address_type: AddressTypeId, AddrMove { from, to }: AddrMove) {
         if let Some(from) = from {
             let cell = Self::cell(address_type, from);
             self.count[cell] -= 1;
@@ -135,6 +135,16 @@ impl Breakdown {
             let cell = Self::cell(address_type, to);
             self.count[cell] += 1;
             self.sum[cell] += to.balance;
+        }
+    }
+
+    /// Merges another partition's breakdown into `self`.
+    pub(crate) fn add_assign(&mut self, other: &Self) {
+        for (dst, &src) in self.count.iter_mut().zip(other.count.iter()) {
+            *dst += src;
+        }
+        for (dst, &src) in self.sum.iter_mut().zip(other.sum.iter()) {
+            *dst += src;
         }
     }
 

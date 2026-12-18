@@ -37,6 +37,14 @@ const FUNDED_DATA_VERSION: Version = Version::new(3);
 /// catch-up's or a rollback's write holds it longer.
 const STABLE_READ_WAIT: Duration = Duration::from_millis(1_000);
 
+/// One completed partition's final address state in ascending `type_index` order, with
+/// partition-local funded and extended-empty sidecar indices ready to be rebased on write.
+pub(crate) struct BulkPartitionState {
+    pub primaries: Vec<AddressState>,
+    pub funded: Vec<FundedAddressData>,
+    pub extended_empty: Vec<EmptyAddressData>,
+}
+
 macro_rules! addr_state_vecs {
     ($(($variant:ident, $field:ident, $length:ident, $index:path, $bytes:path)),+ $(,)?) => {
         /// Persistent state for every address.
@@ -179,34 +187,17 @@ macro_rules! addr_state_vecs {
                 results.into_iter().try_for_each(|(_, result)| result)
             }
 
-            #[inline]
-            pub(crate) fn push_bulk_funded(&mut self, data: FundedAddressData) -> FundedAddressIndex {
-                let idx = FundedAddressIndex::from(self.funded.len());
-                self.funded.push(data);
-                idx
-            }
-
-            #[inline]
-            pub(crate) fn push_bulk_extended_empty(
-                &mut self,
-                data: EmptyAddressData,
-            ) -> ExtendedEmptyAddressIndex {
-                let idx = ExtendedEmptyAddressIndex::from(self.extended_empty.len());
-                self.extended_empty.push(data);
-                idx
-            }
-
             /// Reserves region capacity ahead of a from-zero sequential bulk fill.
             pub(crate) fn reserve_bulk(
                 &mut self,
                 totals: &ByAddrType<usize>,
-                total_funded: usize,
+                estimated_funded: usize,
             ) -> Result<()> {
                 debug_assert_eq!(self.funded.len(), 0);
                 debug_assert_eq!(self.extended_empty.len(), 0);
-                if total_funded > 0 {
+                if estimated_funded > 0 {
                     self.funded.region().reserve_capacity(
-                        total_funded * size_of::<FundedAddressDataCompact>() + 4096,
+                        estimated_funded * size_of::<FundedAddressDataCompact>() + 4096,
                     )?;
                 }
                 $(
@@ -220,23 +211,53 @@ macro_rules! addr_state_vecs {
                 Ok(())
             }
 
-            /// Appends one reduced stripe of primary records and flushes it alongside any new
-            /// funded/extended-empty payloads so memory stays bounded across stripes.
-            pub(crate) fn write_bulk_stripe(
+            /// Appends one wave of completed partitions in ascending `type_index` order, rebasing
+            /// their local funded/extended-empty indices onto the shared sidecars and flushing
+            /// each partition unstamped so dense tip waves never buffer multiple partitions in RAM.
+            pub(crate) fn write_bulk_partitions(
                 &mut self,
                 id: AddrTypeId,
-                primaries: &[AddressState],
+                parts: Vec<BulkPartitionState>,
             ) -> Result<()> {
-                match id {
-                    $(
-                        AddrTypeId::$variant => {
-                            self.$field.extend(primaries.iter().copied());
-                            self.$field.write()?;
+                for mut part in parts {
+                    let funded_base = self.funded.len();
+                    let ext_base = self.extended_empty.len();
+                    let had_funded = !part.funded.is_empty();
+                    let had_ext = !part.extended_empty.is_empty();
+                    for data in part.funded {
+                        self.funded.push(data);
+                    }
+                    for data in part.extended_empty {
+                        self.extended_empty.push(data);
+                    }
+                    for state in &mut part.primaries {
+                        match state.decode() {
+                            DecodedAddrState::Funded(local) => {
+                                *state = AddressState::from_funded(FundedAddressIndex::from(
+                                    funded_base + usize::from(local),
+                                ));
+                            }
+                            DecodedAddrState::ExtendedEmpty(local) => {
+                                *state = AddressState::from_extended_empty(
+                                    ExtendedEmptyAddressIndex::from(ext_base + usize::from(local)),
+                                );
+                            }
+                            DecodedAddrState::Empty(_) => {}
                         }
-                    )+
+                    }
+                    match id {
+                        $(AddrTypeId::$variant => {
+                            self.$field.extend(part.primaries);
+                            self.$field.write()?;
+                        })+
+                    }
+                    if had_funded {
+                        self.funded.write()?;
+                    }
+                    if had_ext {
+                        self.extended_empty.write()?;
+                    }
                 }
-                self.funded.write()?;
-                self.extended_empty.write()?;
                 Ok(())
             }
         }

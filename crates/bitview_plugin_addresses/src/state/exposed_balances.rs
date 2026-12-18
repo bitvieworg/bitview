@@ -2,7 +2,7 @@ use std::sync::LazyLock;
 
 use brk_types::Sats;
 
-use super::{AddrMove, AddrPlace};
+use super::AddrMove;
 
 /// Bins per decade of balance: edges 1/64 of a decade (3.7%) apart.
 const PER_DECADE: usize = 64;
@@ -71,18 +71,47 @@ pub(super) fn edges() -> &'static [u64; BINS + 1] {
 }
 
 impl ExposedBalances {
+    /// Emits signed `(bin, d_count, d_sum)` deltas for the sides of a move that are exposed and
+    /// hold more than zero.
+    pub(crate) fn bin_deltas(
+        AddrMove { from, to }: AddrMove,
+        mut on_delta: impl FnMut(u16, i32, i64),
+    ) {
+        let from = from.filter(|p| p.exposed && p.balance != 0);
+        let to = to.filter(|p| p.exposed && p.balance != 0);
+        match (from, to) {
+            (Some(f), Some(t)) if f.bin == t.bin => {
+                let diff = t.balance as i64 - f.balance as i64;
+                if diff != 0 {
+                    on_delta(f.bin, 0, diff);
+                }
+            }
+            _ => {
+                if let Some(f) = from {
+                    on_delta(f.bin, -1, -(f.balance as i64));
+                }
+                if let Some(t) = to {
+                    on_delta(t.bin, 1, t.balance as i64);
+                }
+            }
+        }
+    }
+
     /// Counts the sides of a move that are exposed and hold more than zero.
     #[inline]
-    pub fn moved(&mut self, AddrMove { from, to }: AddrMove) {
-        let held = |place: Option<AddrPlace>| place.filter(|p| p.exposed && p.balance != 0);
-        if let Some(from) = held(from) {
-            self.count[usize::from(from.bin)] -= 1;
-            self.sum[usize::from(from.bin)] -= from.balance;
-        }
-        if let Some(to) = held(to) {
-            self.count[usize::from(to.bin)] += 1;
-            self.sum[usize::from(to.bin)] += to.balance;
-        }
+    pub fn moved(&mut self, address_move: AddrMove) {
+        Self::bin_deltas(address_move, |bin, d_count, d_sum| {
+            self.apply_delta(bin, d_count, d_sum);
+        });
+    }
+
+    /// Apply a signed per-bin delta produced by partition-major bulk replay.
+    pub(crate) fn apply_delta(&mut self, bin: u16, d_count: i32, d_sum: i64) {
+        let idx = usize::from(bin);
+        debug_assert!(self.count[idx].checked_add_signed(i64::from(d_count)).is_some());
+        debug_assert!(self.sum[idx].checked_add_signed(d_sum).is_some());
+        self.count[idx] = self.count[idx].wrapping_add_signed(i64::from(d_count));
+        self.sum[idx] = self.sum[idx].wrapping_add_signed(d_sum);
     }
 
     /// Walks the bins from the top once. Within the bin a rank or the half falls in, each address

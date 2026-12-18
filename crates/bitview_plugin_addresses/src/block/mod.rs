@@ -1,19 +1,15 @@
 mod cache;
 mod cohort;
-mod inputs;
+mod group;
 mod outflow;
-mod outputs;
-mod received;
 mod tx_counts;
-mod tx_indexes;
 mod type_block;
-pub(crate) use cache::{BulkAddrCache, BulkShardLookup, ExposedLookup};
-pub use cache::{AddrCache, AddrStore, AddrTypeLookup};
-pub use cohort::{TransferAddressCache, process_lost, process_received, process_sent};
-pub use inputs::process_inputs;
+
+pub(crate) use cache::{ExposedLookup, NONE_YET};
+pub use cache::{AddrCache, AddrTypeLookup};
+pub(crate) use cohort::{apply_lost, apply_receive, apply_send};
+pub(crate) use group::for_each_addr_in_block;
+pub use group::ReceivedSummary;
 pub use outflow::Outflow;
-pub use outputs::process_outputs;
-pub use received::Received;
 pub use tx_counts::TxCounts;
-pub use tx_indexes::TxIndexes;
-pub use type_block::{ShardBlocks, TypeBlock};
+pub use type_block::{AddrBlockEntry, ShardBlocks, TypeBlock};

@@ -25,7 +25,7 @@ impl Outflow {
         height: usize,
         batch: &Batch<'_>,
         columns: &BatchColumns,
-        txs: &TxCounts,
+        txs: &TxCounts<'_>,
         addresses: &impl ExposedLookup,
     ) -> Self {
         let mut outflow = Self::default();
@@ -33,7 +33,7 @@ impl Outflow {
         // The coinbase spends nothing: past it, its outputs included.
         let mut input = batch.block_spends(height).start;
         let mut output = batch.block_outputs(height).start + len(txs.outputs[0]);
-        let counts = txs.inputs.iter().zip(&txs.outputs);
+        let counts = txs.inputs.iter().zip(txs.outputs);
         let counts = (txs.first.to_usize()..).zip(counts).skip(1);
         for (tx_index, (&input_count, &output_count)) in counts {
             let inputs = input..input + len(input_count);

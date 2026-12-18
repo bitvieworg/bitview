@@ -1,40 +1,28 @@
-use std::{iter, ops::Range};
+use std::iter;
 
 use bitview_primitives::Count;
 use brk_types::TxIndex;
-use vecdb::{ReadableVec, VecIndex};
+use vecdb::VecIndex;
 
 /// How many inputs and outputs each transaction of a block has.
-pub struct TxCounts {
+pub struct TxCounts<'a> {
     pub first: TxIndex,
-    pub inputs: Vec<Count>,
-    pub outputs: Vec<Count>,
+    pub inputs: &'a [Count],
+    pub outputs: &'a [Count],
 }
 
-impl TxCounts {
-    pub fn read(
-        transactions: Range<usize>,
-        input_counts: &impl ReadableVec<TxIndex, Count>,
-        output_counts: &impl ReadableVec<TxIndex, Count>,
-    ) -> Self {
-        Self {
-            first: TxIndex::from(transactions.start),
-            inputs: input_counts.collect_range_at(transactions.start, transactions.end),
-            outputs: output_counts.collect_range_at(transactions.start, transactions.end),
-        }
-    }
-
+impl<'a> TxCounts<'a> {
     /// Each input's transaction.
-    pub fn input_txs(&self) -> impl Iterator<Item = TxIndex> {
-        self.txs(&self.inputs)
+    pub fn input_txs(&self) -> impl Iterator<Item = TxIndex> + 'a {
+        self.txs(self.inputs)
     }
 
     /// Each output's transaction.
-    pub fn output_txs(&self) -> impl Iterator<Item = TxIndex> {
-        self.txs(&self.outputs)
+    pub fn output_txs(&self) -> impl Iterator<Item = TxIndex> + 'a {
+        self.txs(self.outputs)
     }
 
-    fn txs(&self, counts: &[Count]) -> impl Iterator<Item = TxIndex> {
+    fn txs(&self, counts: &'a [Count]) -> impl Iterator<Item = TxIndex> + 'a {
         (self.first.to_usize()..)
             .map(TxIndex::from)
             .zip(counts)

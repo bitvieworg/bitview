@@ -1,0 +1,378 @@
+mod deltas;
+mod pass1;
+mod pass2;
+mod spool;
+
+use std::time::Instant;
+
+use bitview_cohort::{AddressTypeId, AmountRange};
+use bitview_compute::WRITE_INTERVAL;
+use bitview_distribution::readers::ColumnReaders;
+use bitview_primitives::{AddrTypeId, ByAddrType};
+use bitview_traversable::Traversable;
+use brk_error::Result;
+use brk_exit::Exit;
+use brk_types::{Height, Sats};
+use parking_lot::Mutex;
+use rayon::prelude::*;
+use tracing::info;
+use vecdb::{AnyVec, ReadableVec, Stamp, VecIndex, unlikely};
+
+use crate::{
+    Vecs,
+    addr::{AddressVecs, MemberState, YearSats},
+    compute::{
+        ReplayEnv,
+        block_loop::{collect_lost, collect_years},
+        write::{UnpublishedState, write},
+    },
+    state::{AddrCohortState, AddrStates, BalanceTables, Breakdown, ExposedBalances},
+};
+
+use deltas::{
+    BandsBlockDelta, ExposedSliceAcc, MemberBlockDelta, SLICE_LEN, TimeSliceSpools,
+    encode_member_slice,
+};
+use pass1::{Pass1Output, run_pass1};
+use pass2::{Pass2Context, replay_partition};
+use spool::PART_LEN;
+
+/// Cap on partitions replayed concurrently in one Pass 2 wave, keeping transient `FundedTable`
+/// and `empty_primary` memory bounded (`<= ~1.4 GiB` on dense tip waves) independently of host
+/// core count.
+const MAX_PASS2_WAVE: usize = 6;
+
+/// Groups all storage `AddrTypeId`s by their analytics `AddressTypeId` (`None` for P2A) so one
+/// `slice_type_deltas` buffer (~277 MiB) is reused across all analytics types and `P2PK` merges
+/// `P2PK65` + `P2PK33`.
+fn pass2_groups() -> Vec<(Option<AddressTypeId>, Vec<AddrTypeId>)> {
+    let mut groups: Vec<_> = AddressTypeId::ALL
+        .iter()
+        .copied()
+        .map(Some)
+        .chain(std::iter::once(None))
+        .map(|group| {
+            let members = AddrTypeId::ALL
+                .iter()
+                .copied()
+                .filter(|id| AddressTypeId::from_output_type(id.output_type()) == group)
+                .collect::<Vec<_>>();
+            (group, members)
+        })
+        .collect();
+    groups.retain(|(_, members)| !members.is_empty());
+    groups
+}
+
+fn flush_type_vecs(type_vecs: &mut AddressVecs, exit: &Exit) -> Result<()> {
+    {
+        let _lock = exit.lock();
+        type_vecs
+            .iter_any_stored_mut()
+            .collect::<Vec<_>>()
+            .into_par_iter()
+            .try_for_each(|v| v.write().map(drop))?;
+    }
+    exit.park_if_shutting_down();
+    Ok(())
+}
+
+/// From-zero partition-major radix bulk engine over `0..end_usize`:
+///
+/// 1. **Pass 1 (Chronological stream):** computes `direct_reuse` and `outflows` via a 16-sharded
+///    `HashedSpentBits` bitset while radix-partitioning all address events into `PART_LEN`-sized
+///    `F_NOCACHE` unlinked tempfiles (~50–70 GB transient on mainnet).
+/// 2. **Pass 2 (Partition-major, parallel waves):** replays each contiguous partition in a
+///    partition-local `FundedTable` + `empty_primary`, writes completed partition waves directly
+///    to `vecs.state` in ascending `type_index` order (unstamped, under `exit.lock()`), flushes
+///    each `vecs.types[id]` immediately on group completion, and spools cross-type deltas into
+///    `SLICE_LEN`-block time-slice tempfiles.
+/// 3. **Pass 3 (Chronological series emission):** merges each time slice in order, pushing `all`,
+///    `exposure`, `balances`, and `direct_reuse` with periodic `WRITE_INTERVAL` flushes, then
+///    stamps and publishes `vecs.state`, `caps`, and `tables` atomically under `exit.lock()`.
+///
+/// Clean exit (Ctrl+C) mid-pass leaves `checkpoint_len() == 0` (restarting cleanly from 0 on next
+/// launch) and unlinks all tempfiles automatically.
+pub fn process_bulk_from_zero(
+    vecs: &mut Vecs,
+    addr_states: &mut AddrStates,
+    env: ReplayEnv<'_>,
+    columns: &mut ColumnReaders<'_>,
+    end_usize: usize,
+) -> Result<()> {
+    let ReplayEnv {
+        indexer,
+        mappings,
+        prices,
+        exit,
+    } = env;
+    debug_assert!(end_usize > 0);
+    let total_started = Instant::now();
+    info!("Addresses bulk from zero (partition-major radix): 0..{end_usize}");
+
+    let addrs = &indexer.vecs().addrs;
+    macro_rules! end_totals {
+        ($(($variant:ident, $field:ident, $length:ident, $index:path, $bytes:path)),+ $(,)?) => {
+            ByAddrType {
+                $($field: addrs
+                    .$field
+                    .first_index
+                    .collect_one_at(end_usize)
+                    .map_or_else(|| addrs.$field.bytes.len(), VecIndex::to_usize),)+
+            }
+        };
+    }
+    let totals = bitview_primitives::with_address_storage_types!(end_totals);
+    let lost = collect_lost(indexer, prices, 0..end_usize)?;
+    let (years, year_starts) = collect_years(mappings, 0..end_usize);
+
+    // Pass 1: chronological stream -> `direct_reuse`, `outflows`, and per-partition event spools.
+    let Pass1Output {
+        direct_reuse,
+        outflows,
+        mut spools,
+        part_bases,
+        part_counts,
+    } = run_pass1(vecs.db.path(), &totals, env, columns, end_usize)?;
+
+    // Pass 2: partition-major replay, wave writes to `vecs.state`, and `vecs.types`.
+    let pass2_started = Instant::now();
+    let total_addrs: usize = totals.values().copied().sum();
+    {
+        let _lock = exit.lock();
+        vecs.state.stable().write().unset();
+        // Roughly 1 in 25 mainnet addresses remains funded at tip; reserve 1/24 to avoid
+        // reallocating the funded sidecar during sequential bulk appends.
+        vecs.state.reserve_bulk(&totals, total_addrs / 24)?;
+    }
+    exit.park_if_shutting_down();
+
+    let num_slices = end_usize.div_ceil(SLICE_LEN);
+    let time_slices = TimeSliceSpools::new(vecs.db.path(), num_slices)?;
+    let mut slice_type_deltas: Vec<Mutex<Vec<MemberBlockDelta>>> = (0..num_slices)
+        .map(|s| {
+            let len = end_usize.min((s + 1) * SLICE_LEN) - s * SLICE_LEN;
+            Mutex::new(vec![MemberBlockDelta::ZERO; len])
+        })
+        .collect();
+    let mut global_breakdown = Breakdown::default();
+    let wave_size = rayon::current_num_threads().clamp(1, MAX_PASS2_WAVE);
+
+    for (addr_type_opt, storage_ids) in pass2_groups() {
+        if addr_type_opt.is_some() {
+            slice_type_deltas.par_iter_mut().for_each(|slice| {
+                slice.get_mut().fill(MemberBlockDelta::ZERO);
+            });
+        }
+
+        let ctx = Pass2Context {
+            prices,
+            years: &years,
+            year_starts: &year_starts,
+            slice_type_deltas: &slice_type_deltas,
+            time_slices: &time_slices,
+            lost: &lost,
+        };
+
+        for storage_id in storage_ids {
+            let total = *storage_id.select(&totals);
+            let num_parts = *storage_id.select(&part_counts);
+            let base = *storage_id.select(&part_bases);
+            if num_parts == 0 {
+                continue;
+            }
+
+            for wave_start in (0..num_parts).step_by(wave_size) {
+                exit.park_if_shutting_down();
+                let wave_end = num_parts.min(wave_start + wave_size);
+                let jobs: Vec<_> = (wave_start..wave_end)
+                    .map(|local_part| {
+                        let part_len = (total - local_part * PART_LEN).min(PART_LEN);
+                        let file = spools.take_file(base + local_part);
+                        (local_part, part_len, file)
+                    })
+                    .collect();
+
+                let results = jobs
+                    .into_par_iter()
+                    .map(|(local_part, part_len, file)| {
+                        replay_partition(storage_id, local_part, part_len, file, &ctx)
+                    })
+                    .collect::<std::io::Result<Vec<_>>>()?;
+
+                let mut states = Vec::with_capacity(results.len());
+                for (state, breakdown) in results {
+                    if let Some(bd) = breakdown {
+                        global_breakdown.add_assign(&bd);
+                    }
+                    states.push(state);
+                }
+                {
+                    let _lock = exit.lock();
+                    vecs.state.write_bulk_partitions(storage_id, states)?;
+                }
+                exit.park_if_shutting_down();
+            }
+        }
+
+        if let Some(addr_type_id) = addr_type_opt {
+            // Spool this type's non-zero per-block deltas to `time_slices` for Pass 3's `all`.
+            slice_type_deltas
+                .par_iter_mut()
+                .enumerate()
+                .try_for_each(|(slice_idx, slice_mutex)| -> std::io::Result<()> {
+                    let deltas = slice_mutex.get_mut();
+                    let mut encoded = Vec::new();
+                    encode_member_slice(deltas, &mut encoded);
+                    time_slices.append_member_chunk(slice_idx, &encoded)
+                })?;
+
+            // Prefix-sum and flush this type's series in chronological order.
+            let mut running = MemberState::default();
+            let mut blocks_since_flush = 0usize;
+            let type_vecs = addr_type_id.select_mut(&mut vecs.types);
+            for (slice_idx, slice_mutex) in slice_type_deltas.iter_mut().enumerate() {
+                let deltas = slice_mutex.get_mut();
+                let h_start = slice_idx * SLICE_LEN;
+                for (h_off, delta) in deltas.iter().enumerate() {
+                    delta.apply_to(&mut running, YearSats::default());
+                    type_vecs.push(&running);
+                    blocks_since_flush += 1;
+                    if blocks_since_flush >= WRITE_INTERVAL && h_start + h_off + 1 < end_usize {
+                        flush_type_vecs(type_vecs, exit)?;
+                        blocks_since_flush = 0;
+                    }
+                }
+            }
+            flush_type_vecs(type_vecs, exit)?;
+            *addr_type_id.select_mut(&mut addr_states.metrics.types) = running;
+        }
+    }
+
+    drop(slice_type_deltas);
+    drop(spools);
+    info!(
+        "Addresses bulk Pass 2 (partitions + state + types) finished in {:.2?}",
+        pass2_started.elapsed()
+    );
+
+    // Pass 3: merge time slices chronologically and emit `all`, `exposure`, `balances`,
+    // `direct_reuse`.
+    let pass3_started = Instant::now();
+    let mut all_member = MemberState::default();
+    let mut exposed_supply = Sats::ZERO;
+    let mut amount_range = AmountRange::<AddrCohortState>::default();
+    let mut exposed_balances = ExposedBalances::default();
+
+    let mut slice_members = vec![MemberBlockDelta::ZERO; SLICE_LEN];
+    let mut slice_never_spent = vec![YearSats::<i64>::default(); SLICE_LEN];
+    let mut slice_bands = vec![BandsBlockDelta::ZERO; SLICE_LEN];
+    let mut slice_exposed = ExposedSliceAcc::new();
+    let mut chunk_buf = Vec::<u8>::new();
+    let mut blocks_since_flush = 0usize;
+
+    for slice_idx in 0..num_slices {
+        exit.park_if_shutting_down();
+        let h_start = slice_idx * SLICE_LEN;
+        let h_end = end_usize.min(h_start + SLICE_LEN);
+        let len = h_end - h_start;
+
+        slice_members[..len].fill(MemberBlockDelta::ZERO);
+        slice_never_spent[..len].fill(YearSats::default());
+        slice_bands[..len].fill(BandsBlockDelta::ZERO);
+
+        time_slices.consume_slice(
+            slice_idx,
+            &mut slice_members[..len],
+            &mut slice_never_spent[..len],
+            &mut slice_bands[..len],
+            &mut slice_exposed,
+            &mut chunk_buf,
+        )?;
+
+        for h_off in 0..len {
+            let height = h_start + h_off;
+            if unlikely(height.is_multiple_of(100)) {
+                info!("Computing address metrics at block {height}...");
+            }
+            slice_members[h_off].apply_to(&mut all_member, slice_never_spent[h_off]);
+            slice_bands[h_off].apply_to(&mut amount_range);
+            slice_exposed.drain_block_into(h_off, &mut exposed_balances);
+
+            vecs.all.push(&all_member);
+            debug_assert_eq!(
+                exposed_balances.totals().1,
+                u64::from(all_member.exposed.supply),
+                "the exposed balances hold the exposed supply at {height}"
+            );
+            let ranking = exposed_balances.ranking(all_member.exposed.supply);
+            vecs.exposure.push(
+                &all_member,
+                exposed_supply,
+                outflows[height],
+                ranking,
+                prices[height],
+            );
+            exposed_supply = all_member.exposed.supply;
+            vecs.balances.push(&amount_range, prices[height]);
+            vecs.direct_reuse.push_block(direct_reuse[height]);
+            amount_range
+                .iter_mut()
+                .for_each(|state| state.inner.reset_block());
+
+            blocks_since_flush += 1;
+            if blocks_since_flush >= WRITE_INTERVAL && height + 1 < end_usize {
+                info!("Addresses bulk from zero: series flush at {}", height + 1);
+                {
+                    let _lock = exit.lock();
+                    vecs.loop_vecs_mut()
+                        .try_for_each(|v| v.write().map(drop))?;
+                }
+                blocks_since_flush = 0;
+                exit.park_if_shutting_down();
+            }
+        }
+    }
+
+    debug_assert_eq!(
+        global_breakdown.totals(),
+        (all_member.funded, u64::from(all_member.supply)),
+        "the breakdown holds every funded address and the address supply at {end_usize}"
+    );
+    debug_assert_eq!(all_member.funded, addr_states.metrics.all().funded);
+    debug_assert_eq!(all_member.empty, addr_states.metrics.all().empty);
+    debug_assert_eq!(all_member.supply, addr_states.metrics.all().supply);
+    debug_assert_eq!(
+        all_member.exposed.supply,
+        addr_states.metrics.all().exposed.supply
+    );
+
+    addr_states.amount_range = amount_range;
+    addr_states.tables = BalanceTables {
+        exposed: exposed_balances,
+        breakdown: global_breakdown,
+    };
+
+    info!(
+        "Addresses bulk Pass 3 (series emission) finished in {:.2?}",
+        pass3_started.elapsed()
+    );
+
+    exit.park_if_shutting_down();
+    let last_height = Height::from(end_usize - 1);
+    let _lock = exit.lock();
+    vecs.unpublished_state = Some(UnpublishedState {
+        stamp: Stamp::from(last_height),
+        with_changes: false,
+        changed: None,
+        published: false,
+        tables: Some(addr_states.tables.clone()),
+    });
+    write(vecs, addr_states, last_height, false, false)?;
+    vecs.db.flush();
+    info!(
+        "Addresses bulk from zero finished 0..{end_usize} in {:.2?}",
+        total_started.elapsed()
+    );
+    Ok(())
+}

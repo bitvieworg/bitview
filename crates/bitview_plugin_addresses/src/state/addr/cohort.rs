@@ -1,9 +1,8 @@
-use bitview_cohort::{AmountRange, AmountRangeId};
+use bitview_cohort::{AddressTypeId, AmountRange, AmountRangeId};
 use bitview_primitives::SupplyState;
-use crate::addr::FundedAddressData;
 use brk_types::{Cents, CentsSats, Sats};
 
-use bitview_cohort::AddressTypeId;
+use crate::addr::FundedAddressData;
 
 use super::super::{AddrMove, AddrPlace, BalanceTables, CohortState, MinimalRealizedState};
 
@@ -18,7 +17,7 @@ pub struct AddrCohortState {
 }
 
 impl AddrCohortState {
-    fn apply(&mut self, change: Change) {
+    pub(crate) fn apply(&mut self, change: Change) {
         match change {
             Change::Add {
                 supply,
@@ -90,9 +89,97 @@ impl AddrCohortState {
     }
 }
 
+/// Sink for per-address balance-band and balance-table transitions during block replay.
+/// Implemented by [`CohortLog`] (incremental replay), the partition-major bulk accumulator, and
+/// `Option<S>` (with `None` for P2A, which has no analytics cohort).
+pub(crate) trait CohortSink {
+    fn moved(&mut self, from: Option<AddrPlace>, to: Option<AddrPlace>);
+    fn change(&mut self, bucket: AmountRangeId, change: Change);
+
+    fn add(&mut self, bucket: AmountRangeId, addr_data: &FundedAddressData, exposed: bool) {
+        self.change(
+            bucket,
+            Change::Add {
+                supply: SupplyState::from(addr_data),
+                cap: addr_data.realized_cap_raw(),
+                exposed,
+            },
+        );
+    }
+
+    fn subtract(&mut self, bucket: AmountRangeId, addr_data: &FundedAddressData, exposed: bool) {
+        self.change(
+            bucket,
+            Change::Subtract {
+                supply: SupplyState::from(addr_data),
+                cap: addr_data.realized_cap_raw(),
+                exposed,
+            },
+        );
+    }
+
+    fn receive_outputs(
+        &mut self,
+        bucket: AmountRangeId,
+        value: Sats,
+        output_count: u32,
+        cap: CentsSats,
+        exposed: bool,
+    ) {
+        self.change(
+            bucket,
+            Change::Receive {
+                supply: SupplyState {
+                    utxo_count: u64::from(output_count),
+                    value,
+                },
+                cap,
+                exposed,
+            },
+        );
+    }
+
+    fn send(
+        &mut self,
+        bucket: AmountRangeId,
+        value: Sats,
+        current_price: Cents,
+        prev_ps: CentsSats,
+        exposed: bool,
+    ) {
+        self.change(
+            bucket,
+            Change::Send {
+                value,
+                current_price,
+                prev_ps,
+                exposed,
+            },
+        );
+    }
+
+    fn expose(&mut self, bucket: AmountRangeId, value: Sats) {
+        self.change(bucket, Change::Expose { value });
+    }
+}
+
+impl<S: CohortSink> CohortSink for Option<S> {
+    fn moved(&mut self, from: Option<AddrPlace>, to: Option<AddrPlace>) {
+        if let Some(sink) = self {
+            sink.moved(from, to);
+        }
+    }
+
+    fn change(&mut self, bucket: AmountRangeId, change: Change) {
+        if let Some(sink) = self {
+            sink.change(bucket, change);
+        }
+    }
+}
+
 /// `exposed`: whether the band counts the address among its exposed ones at the change.
 #[derive(Clone, Copy)]
-enum Change {
+pub(crate) enum Change {
     Add {
         supply: SupplyState,
         cap: CentsSats,
@@ -136,89 +223,6 @@ impl CohortLog {
         }
     }
 
-    /// A funded address's place before and after a change, none on a side where it isn't funded.
-    #[inline]
-    pub fn moved(&mut self, from: Option<AddrPlace>, to: Option<AddrPlace>) {
-        if from != to {
-            self.moves.push(AddrMove { from, to });
-        }
-    }
-
-    pub fn add(&mut self, bucket: AmountRangeId, addr_data: &FundedAddressData, exposed: bool) {
-        self.changes.push((
-            bucket,
-            Change::Add {
-                supply: SupplyState::from(addr_data),
-                cap: addr_data.realized_cap_raw(),
-                exposed,
-            },
-        ));
-    }
-
-    pub fn subtract(
-        &mut self,
-        bucket: AmountRangeId,
-        addr_data: &FundedAddressData,
-        exposed: bool,
-    ) {
-        self.changes.push((
-            bucket,
-            Change::Subtract {
-                supply: SupplyState::from(addr_data),
-                cap: addr_data.realized_cap_raw(),
-                exposed,
-            },
-        ));
-    }
-
-    pub fn receive_outputs(
-        &mut self,
-        bucket: AmountRangeId,
-        addr_data: &mut FundedAddressData,
-        value: Sats,
-        price: Cents,
-        output_count: u32,
-        exposed: bool,
-    ) {
-        let cap = addr_data.receive_outputs(value, price, output_count);
-        self.changes.push((
-            bucket,
-            Change::Receive {
-                supply: SupplyState {
-                    utxo_count: u64::from(output_count),
-                    value,
-                },
-                cap,
-                exposed,
-            },
-        ));
-    }
-
-    pub fn send(
-        &mut self,
-        bucket: AmountRangeId,
-        addr_data: &mut FundedAddressData,
-        value: Sats,
-        current_price: Cents,
-        prev_price: Cents,
-        exposed: bool,
-    ) {
-        let prev_ps = addr_data.send(value, prev_price);
-        self.changes.push((
-            bucket,
-            Change::Send {
-                value,
-                current_price,
-                prev_ps,
-                exposed,
-            },
-        ));
-    }
-
-    pub fn expose(&mut self, bucket: AmountRangeId, value: Sats) {
-        self.changes.push((bucket, Change::Expose { value }));
-    }
-
     pub fn apply_to(
         &self,
         cohorts: &mut AmountRange<AddrCohortState>,
@@ -231,5 +235,18 @@ impl CohortLog {
         for &address_move in &self.moves {
             tables.moved(address_type, address_move);
         }
+    }
+}
+
+impl CohortSink for CohortLog {
+    /// A funded address's place before and after a change, none on a side where it isn't funded.
+    fn moved(&mut self, from: Option<AddrPlace>, to: Option<AddrPlace>) {
+        if from != to {
+            self.moves.push(AddrMove { from, to });
+        }
+    }
+
+    fn change(&mut self, bucket: AmountRangeId, change: Change) {
+        self.changes.push((bucket, change));
     }
 }

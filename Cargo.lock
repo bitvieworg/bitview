@@ -452,7 +452,6 @@ dependencies = [
  "rustc-hash",
  "schemars",
  "serde",
- "smallvec",
  "tempfile",
  "tracing",
  "vecdb",
