@@ -19,7 +19,7 @@ use brk_types::{BlockHash, OutputType};
 use crate::{
     compute::batches,
     filters::{filter, spent_outputs},
-    scan::{BlockInputs, scan_block_bytes},
+    scan::{BlockInputs, SpentOutputs, scan_block_bytes},
     tweak::{PointsCaches, Prevout, Tweaker, is_on_curve},
 };
 
@@ -97,6 +97,14 @@ impl BlockInputs for TestBlock {
 
     fn first_tx_index(&self) -> usize {
         self.first_tx
+    }
+
+    fn first_txout_index(&self) -> usize {
+        0
+    }
+
+    fn expected_txout_end(&self) -> Option<usize> {
+        None
     }
 
     fn input_types(&self, local_tx: usize) -> &[OutputType] {
@@ -221,8 +229,18 @@ fn bip352_tweaks() {
             ],
         };
         let caches = PointsCaches::new(64);
+        let spent = SpentOutputs::empty();
         for bulk in [false, true] {
-            let scan = scan_block_bytes(&raw, &hash, &block_inputs, &tweaker, &caches, bulk).unwrap();
+            let scan = scan_block_bytes(
+                &raw,
+                &hash,
+                &block_inputs,
+                &tweaker,
+                &caches,
+                &spent,
+                bulk,
+            )
+            .unwrap();
             assert!(!scan.has_off_curve_key, "{}", case.comment);
             let tweak = scan.eligible.first().map(|e| e.tweak.to_string());
             assert_eq!(scan.eligible.len(), usize::from(case.tweak.is_some()), "{}", case.comment);
@@ -303,7 +321,9 @@ fn candidates() {
             ],
         };
         let caches = PointsCaches::new(64);
-        let scan = scan_block_bytes(&raw, &hash, &block_inputs, &tweaker, &caches, true).unwrap();
+        let spent = SpentOutputs::empty();
+        let scan = scan_block_bytes(&raw, &hash, &block_inputs, &tweaker, &caches, &spent, true)
+            .unwrap();
         assert_eq!(!scan.eligible.is_empty(), expected, "{outputs:?} {inputs:?}");
     }
 }
@@ -352,8 +372,17 @@ fn new_output_keys() {
         ],
     };
     let caches = PointsCaches::new(64);
-    let scan =
-        scan_block_bytes(&raw, &hash, &block_inputs, &Tweaker::default(), &caches, true).unwrap();
+    let spent = SpentOutputs::empty();
+    let scan = scan_block_bytes(
+        &raw,
+        &hash,
+        &block_inputs,
+        &Tweaker::default(),
+        &caches,
+        &spent,
+        true,
+    )
+    .unwrap();
     assert!(scan.eligible.is_empty());
     assert_eq!(scan.new_outputs_filter, filter(&hash, [[1; 32], [3; 32]]));
 }
@@ -400,8 +429,17 @@ fn spent_output_hashes() {
         ],
     };
     let caches = PointsCaches::new(64);
-    let scan =
-        scan_block_bytes(&raw, &hash, &block_inputs, &Tweaker::default(), &caches, true).unwrap();
+    let spent = SpentOutputs::empty();
+    let scan = scan_block_bytes(
+        &raw,
+        &hash,
+        &block_inputs,
+        &Tweaker::default(),
+        &caches,
+        &spent,
+        true,
+    )
+    .unwrap();
     assert_eq!(
         scan.spent_outputs_filter,
         filter(&hash, spent_outputs(&hash, &txdata, &input_types)),

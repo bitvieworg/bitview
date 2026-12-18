@@ -9,7 +9,7 @@ use vecdb::{AnyVec, PcoVec, PcoVecValue, ReadableVec, VecIndex, WritableVec};
 
 use crate::{
     Dependencies, FilterByteIndex, TweakIndex, Vecs,
-    scan::{TAPROOT_ACTIVATION, scan},
+    scan::{SpentOutputs, TAPROOT_ACTIVATION, scan},
     tweak::{PointsCaches, Tweaker},
 };
 
@@ -46,20 +46,21 @@ impl ComputePlugin for Vecs {
             return Ok(());
         }
         let scan_start = start.max(TAPROOT_ACTIVATION);
-        let key_hint = if scan_start < end {
+        let (txin_start, key_hint) = if scan_start < end {
             let txin_start = inputs
                 .first_txin_index
                 .collect_one_at(scan_start)
                 .ok_or(Error::Internal("First txin index missing"))?
                 .to_usize();
-            inputs.output_type.len().saturating_sub(txin_start)
+            (txin_start, inputs.output_type.len().saturating_sub(txin_start))
         } else {
-            0
+            (0, 0)
         };
+        let spent = SpentOutputs::build(indexer, scan_start, end, txin_start)?;
         let caches = PointsCaches::new(key_hint);
         let tweaker = Tweaker::default();
         for heights in batches(start..end) {
-            for block in scan(indexer, &tweaker, &caches, heights)? {
+            for block in scan(indexer, &tweaker, &caches, &spent, heights)? {
                 for eligible in block.eligible {
                     let [parity, x @ ..] = *eligible.tweak;
                     self.tx_index.push(eligible.tx_index);

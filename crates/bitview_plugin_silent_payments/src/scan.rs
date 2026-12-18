@@ -1,4 +1,10 @@
-use std::{ops::Range, sync::LazyLock};
+use std::{
+    ops::Range,
+    sync::{
+        LazyLock,
+        atomic::{AtomicU64, Ordering},
+    },
+};
 
 use bitcoin::{
     BlockHash as BitcoinBlockHash, Transaction,
@@ -6,12 +12,14 @@ use bitcoin::{
     hashes::Hash,
 };
 use bitview_plugin_indexer::Indexer;
-use bitview_primitives::{Bytes32, P2TRAddressIndex, TxInIndex, TypeIndex};
+use bitview_primitives::{Bytes32, P2TRAddressIndex, TxInIndex, TxOutIndex, TypeIndex};
 use brk_error::{Error, Result};
 use brk_types::{BlkPosition, BlockHash, OutputType, P2TRBytes, Sats, Tweak, TxIndex};
 use rayon::{ThreadPool, ThreadPoolBuilder, current_num_threads, prelude::*};
 use vecdb::{AnyVec, BytesVecReader, ReadableVec, VecIndex};
 
+#[cfg(debug_assertions)]
+use crate::tweak::is_on_curve;
 use crate::{
     filters::{filter, spent_hash_raw},
     tweak::{Key, PointsCaches, Prevout, Tweaker, WitnessTail, even, input_key, std2_p2pkh_key},
@@ -74,6 +82,105 @@ static POOL: LazyLock<Option<ThreadPool>> = LazyLock::new(|| {
         .ok()
 });
 
+fn run_in_pool<R: Send>(f: impl FnOnce() -> R + Send) -> Result<R> {
+    let pool = POOL
+        .as_ref()
+        .ok_or(Error::Internal("Silent payments' scan workers didn't start"))?;
+    Ok(pool.install(f))
+}
+
+/// 1-bit bitmap of post-Taproot outputs spent by any input in the current compute run.
+///
+/// Any consensus-accepted spend of a Taproot output proves its 32-byte x-only key lies on
+/// `secp256k1` (BIP-340 `lift_x(q)` on the key path; BIP-341 `x(lift_x(p) + t·G) == q` before
+/// leaf-version dispatch on the script path). Being on the curve is a fixed property of those 32
+/// bytes, so it holds even if the spending block is later reorged out. Below Core's `assumevalid`,
+/// this proof rests on the chain's validity, like every other stored value.
+pub struct SpentOutputs {
+    txout_base: usize,
+    bits: Vec<AtomicU64>,
+}
+
+impl SpentOutputs {
+    #[cfg(test)]
+    pub(crate) fn empty() -> Self {
+        Self {
+            txout_base: 0,
+            bits: Vec::new(),
+        }
+    }
+
+    /// Builds the bitmap once for a compute run covering `scan_start..end_height`, starting from
+    /// `txin_start` (the first input at `scan_start`).
+    pub(crate) fn build(
+        indexer: &Indexer,
+        scan_start: usize,
+        end_height: usize,
+        txin_start: usize,
+    ) -> Result<Self> {
+        if scan_start >= end_height {
+            return Ok(Self {
+                txout_base: 0,
+                bits: Vec::new(),
+            });
+        }
+        let vecs = indexer.vecs();
+        let txout_base = vecs
+            .outputs
+            .first_txout_index
+            .collect_one_at(scan_start)
+            .ok_or(Error::Internal("First txout index missing"))?
+            .to_usize();
+        let txout_end = vecs.outputs.value.len();
+        let txout_indexes = &*vecs.inputs.txout_index;
+        let txin_end = txout_indexes.len();
+        let txout_count = txout_end.saturating_sub(txout_base);
+        if txout_count == 0 || txin_start >= txin_end {
+            return Ok(Self {
+                txout_base,
+                bits: Vec::new(),
+            });
+        }
+        let words = txout_count.div_ceil(64);
+        let bits: Vec<AtomicU64> = (0..words).map(|_| AtomicU64::new(0)).collect();
+        const CHUNK_TXINS: usize = 1 << 20;
+        let chunk_count = (txin_end - txin_start).div_ceil(CHUNK_TXINS);
+        let fill = || {
+            (0..chunk_count).into_par_iter().for_each(|chunk| {
+                let from = txin_start + chunk * CHUNK_TXINS;
+                let to = (from + CHUNK_TXINS).min(txin_end);
+                txout_indexes.for_each_range_at(from, to, |txout_index| {
+                    if !txout_index.is_coinbase() {
+                        let idx = txout_index.to_usize();
+                        if let Some(rel) = idx.checked_sub(txout_base) {
+                            debug_assert!(
+                                rel < txout_count,
+                                "spent txout_index {idx} past outputs.value.len() ({txout_end})",
+                            );
+                            bits[rel >> 6].fetch_or(1u64 << (rel & 63), Ordering::Relaxed);
+                        }
+                    }
+                });
+            });
+        };
+        if chunk_count <= 1 {
+            fill();
+        } else {
+            run_in_pool(fill)?;
+        }
+        Ok(Self { txout_base, bits })
+    }
+
+    fn is_spent(&self, txout_index: usize) -> bool {
+        let Some(rel) = txout_index.checked_sub(self.txout_base) else {
+            return false;
+        };
+        self.bits
+            .get(rel >> 6)
+            .is_some_and(|word| word.load(Ordering::Relaxed) & (1u64 << (rel & 63)) != 0)
+    }
+}
+
 /// Whether BIP352 may count a key for an input spending this output type.
 fn may_have_key(output_type: OutputType) -> bool {
     matches!(
@@ -90,6 +197,7 @@ pub fn scan(
     indexer: &Indexer,
     tweaker: &Tweaker,
     caches: &PointsCaches,
+    spent: &SpentOutputs,
     heights: Range<usize>,
 ) -> Result<Vec<BlockScan>> {
     let scanned = heights.start.max(TAPROOT_ACTIVATION)..heights.end;
@@ -97,12 +205,9 @@ pub fn scan(
     if scanned.is_empty() {
         return Ok(blocks);
     }
-    let pool = POOL
-        .as_ref()
-        .ok_or(Error::Internal("Silent payments' scan workers didn't start"))?;
-    let scanner = Scanner::read(indexer, tweaker, caches, scanned);
+    let scanner = Scanner::read(indexer, tweaker, caches, spent, scanned);
     let bulk = scanner.blocks.len() > 2;
-    blocks.extend(pool.install(|| {
+    blocks.extend(run_in_pool(|| {
         (0..scanner.blocks.len())
             .into_par_iter()
             .map_init(
@@ -131,7 +236,7 @@ pub fn scan(
                 },
             )
             .collect::<Result<Vec<_>>>()
-    })?);
+    })??);
     Ok(blocks)
 }
 
@@ -139,6 +244,8 @@ pub fn scan(
 pub(crate) trait BlockInputs {
     fn tx_count(&self) -> usize;
     fn first_tx_index(&self) -> usize;
+    fn first_txout_index(&self) -> usize;
+    fn expected_txout_end(&self) -> Option<usize>;
     fn input_types(&self, local_tx: usize) -> &[OutputType];
     fn prevout(&self, local_tx: usize, input: usize) -> Result<Option<Prevout>>;
     fn spends_future_segwit(&self, local_tx: usize, input: usize) -> Result<bool>;
@@ -162,7 +269,7 @@ struct RawCandidate {
 /// Reusable per-block scratch buffers shared across transactions in [`scan_block_bytes`].
 #[derive(Default)]
 struct BlockScratch<'a> {
-    new_output_keys: Vec<&'a [u8]>,
+    new_outputs: Vec<(&'a [u8], usize)>,
     spent_hashes: Vec<[u8; 8]>,
     tx_script_sigs: Vec<&'a [u8]>,
     tx_witnesses: Vec<WitnessTail<'a>>,
@@ -176,6 +283,7 @@ pub(crate) fn scan_block_bytes(
     inputs: &impl BlockInputs,
     tweaker: &Tweaker,
     caches: &PointsCaches,
+    spent: &SpentOutputs,
     bulk: bool,
 ) -> Result<BlockScan> {
     let mut pos = 0usize;
@@ -197,6 +305,7 @@ pub(crate) fn scan_block_bytes(
     }
 
     let mut scratch = BlockScratch::default();
+    let mut txout_index = inputs.first_txout_index();
     let mut candidates: Vec<CandidateTx> = Vec::new();
     let mut cand_keys: Vec<Key> = Vec::new();
     let first_tx_index = inputs.first_tx_index();
@@ -209,6 +318,7 @@ pub(crate) fn scan_block_bytes(
             local_tx,
             &block_hash,
             tx_input_types,
+            &mut txout_index,
             &mut scratch,
         )?
         else {
@@ -264,6 +374,9 @@ pub(crate) fn scan_block_bytes(
             bytes.len()
         )));
     }
+    if let Some(expected_end) = inputs.expected_txout_end() {
+        debug_assert_eq!(txout_index, expected_end, "outputs of block");
+    }
 
     let eval_slice = |slice: &[CandidateTx]| -> Vec<Eligible> {
         let mut cache = caches.lock();
@@ -279,9 +392,19 @@ pub(crate) fn scan_block_bytes(
             let Some(tweak) = tweaker.tweak(&cand.smallest_outpoint, &pubkeys) else {
                 continue;
             };
-            let has_off_curve_key = scratch.new_output_keys[cand.p2tr_outputs.clone()]
+            let has_off_curve_key = scratch.new_outputs[cand.p2tr_outputs.clone()]
                 .iter()
-                .any(|x| cache.get_or_parse(&even(x)).is_none());
+                .any(|&(x, txout_index)| {
+                    if spent.is_spent(txout_index) {
+                        #[cfg(debug_assertions)]
+                        debug_assert!(
+                            is_on_curve(x),
+                            "BIP-341 consensus-spent P2TR output {txout_index} off curve",
+                        );
+                        return false;
+                    }
+                    cache.get_or_parse(&even(x)).is_none()
+                });
             out.push(Eligible {
                 tx_index: cand.tx_index,
                 tweak,
@@ -302,7 +425,10 @@ pub(crate) fn scan_block_bytes(
     Ok(BlockScan {
         has_off_curve_key: eligible.iter().any(|tx| tx.has_off_curve_key),
         eligible,
-        new_outputs_filter: filter(&block_hash, scratch.new_output_keys),
+        new_outputs_filter: filter(
+            &block_hash,
+            scratch.new_outputs.iter().map(|&(x, _)| x),
+        ),
         spent_outputs_filter: filter(&block_hash, scratch.spent_hashes),
     })
 }
@@ -316,6 +442,7 @@ fn parse_tx<'a>(
     local_tx: usize,
     block_hash: &[u8; 32],
     tx_input_types: &[OutputType],
+    txout_index: &mut usize,
     scratch: &mut BlockScratch<'a>,
 ) -> Result<Option<RawCandidate>> {
     let is_coinbase = local_tx == 0;
@@ -373,20 +500,21 @@ fn parse_tx<'a>(
 
     let output_count = read_varint(bytes, pos)?;
     let dust_floor = u64::from(DUST_FLOOR);
-    let p2tr_start = scratch.new_output_keys.len();
+    let p2tr_start = scratch.new_outputs.len();
     let mut has_payable_p2tr = false;
     for _ in 0..output_count {
         let value = u64::from_le_bytes(*take_array::<8>(bytes, pos)?);
         let script_len = read_varint(bytes, pos)?;
         let script = take_slice(bytes, pos, script_len)?;
         if script.len() == 34 && script[0] == 0x51 && script[1] == 0x20 {
-            scratch.new_output_keys.push(&script[2..34]);
+            scratch.new_outputs.push((&script[2..34], *txout_index));
             if value >= dust_floor {
                 has_payable_p2tr = true;
             }
         }
+        *txout_index += 1;
     }
-    let p2tr_end = scratch.new_output_keys.len();
+    let p2tr_end = scratch.new_outputs.len();
     let is_cand = may_be_candidate && has_payable_p2tr;
 
     scratch.tx_witnesses.clear();
@@ -439,6 +567,7 @@ struct Scanner<'a> {
     indexer: &'a Indexer,
     tweaker: &'a Tweaker,
     caches: &'a PointsCaches,
+    spent: &'a SpentOutputs,
     p2tr_reader: BytesVecReader<P2TRAddressIndex, P2TRBytes>,
     height_base: usize,
     blocks: Vec<(BlkPosition, Bytes32)>,
@@ -446,6 +575,8 @@ struct Scanner<'a> {
     /// Each block's first transaction, then the range's end.
     tx_bounds: Vec<usize>,
     tx_base: usize,
+    /// Each block's first output, then the range's end.
+    txout_bounds: Vec<usize>,
     /// Each transaction's first input, then the range's end.
     txin_bounds: Vec<usize>,
     txin_base: usize,
@@ -456,6 +587,7 @@ struct Scanner<'a> {
 
 struct ScannerBlock<'a> {
     scanner: &'a Scanner<'a>,
+    block: usize,
     txs: Range<usize>,
 }
 
@@ -466,6 +598,14 @@ impl BlockInputs for ScannerBlock<'_> {
 
     fn first_tx_index(&self) -> usize {
         self.txs.start
+    }
+
+    fn first_txout_index(&self) -> usize {
+        self.scanner.txout_bounds[self.block]
+    }
+
+    fn expected_txout_end(&self) -> Option<usize> {
+        Some(self.scanner.txout_bounds[self.block + 1])
     }
 
     fn input_types(&self, local_tx: usize) -> &[OutputType] {
@@ -493,6 +633,7 @@ impl<'a> Scanner<'a> {
         indexer: &'a Indexer,
         tweaker: &'a Tweaker,
         caches: &'a PointsCaches,
+        spent: &'a SpentOutputs,
         heights: Range<usize>,
     ) -> Self {
         let vecs = indexer.vecs();
@@ -505,6 +646,16 @@ impl<'a> Scanner<'a> {
                 .collect(),
             heights.len(),
             txs.txid.len(),
+        );
+        let txout_bounds = bounds(
+            vecs.outputs
+                .first_txout_index
+                .collect_range_at(heights.start, heights.end + 1)
+                .into_iter()
+                .map(TxOutIndex::to_usize)
+                .collect(),
+            heights.len(),
+            vecs.outputs.value.len(),
         );
         let (tx_base, tx_end) = (tx_bounds[0], tx_bounds[heights.len()]);
         let txin_bounds = bounds(
@@ -522,6 +673,7 @@ impl<'a> Scanner<'a> {
             indexer,
             tweaker,
             caches,
+            spent,
             p2tr_reader: vecs.addrs.p2tr.bytes.reader(),
             height_base: heights.start,
             blocks: vecs
@@ -537,6 +689,7 @@ impl<'a> Scanner<'a> {
                 .collect_range_at(heights.start, heights.end),
             tx_bounds,
             tx_base,
+            txout_bounds,
             txin_bounds,
             txin_base,
             input_types: vecs.inputs.output_type.collect_range_at(txin_base, txin_end),
@@ -564,9 +717,18 @@ impl<'a> Scanner<'a> {
             .ok_or(Error::Internal("Block hash not indexed"))?;
         let inputs = ScannerBlock {
             scanner: self,
+            block,
             txs: self.txs(block),
         };
-        scan_block_bytes(bytes, expected_hash, &inputs, self.tweaker, self.caches, bulk)
+        scan_block_bytes(
+            bytes,
+            expected_hash,
+            &inputs,
+            self.tweaker,
+            self.caches,
+            self.spent,
+            bulk,
+        )
     }
 
     /// What the input spends, `None` for an output type that contributes no key. A key the indexer
