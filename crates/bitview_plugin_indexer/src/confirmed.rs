@@ -124,7 +124,6 @@ impl Indexer<Ro> {
         let vecs = self.vecs();
         let txid_reader = vecs.transactions.txid.reader();
         let output_type_reader = vecs.outputs.output_type.reader();
-        let type_index_reader = vecs.outputs.type_index.reader();
         let value_reader = vecs.outputs.value.reader();
         let ranges = self.output_ranges(safe);
         let mut scripts = self.output_scripts();
@@ -186,7 +185,8 @@ impl Indexer<Ro> {
             resolved.extend(vouts.into_iter().filter_map(|vout| {
                 let txout = outputs.get(vout)?;
                 let output_type: OutputType = output_type_reader.try_get(txout)?;
-                let type_index: TypeIndex = type_index_reader.try_get(txout)?;
+                // A page decode: only a hole the UTXO store can't answer gets here.
+                let type_index: TypeIndex = vecs.outputs.type_index.collect_one(txout)?;
                 let value: Sats = value_reader.try_get(txout)?;
                 if type_index >= safe.to_type_index(output_type) {
                     return None;

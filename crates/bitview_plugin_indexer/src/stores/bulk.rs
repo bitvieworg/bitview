@@ -899,9 +899,11 @@ impl Stores {
                         tx_addrs.clear();
                         for _ in 0..count {
                             let ot = otype_cur.next().data()?;
-                            let ti = tidx_cur.next().data()?;
                             if ot.is_addr() {
+                                let ti = tidx_cur.next().data()?;
                                 tx_addrs.push((ot, u32::from(ti)));
+                            } else {
+                                tidx_cur.advance(1);
                             }
                         }
                         if tx_addrs.len() > 1 {

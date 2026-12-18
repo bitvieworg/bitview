@@ -50,7 +50,7 @@ const PASS2B_WORKERS: usize = 5; // wave width keeping Pass 2B peak RAM <= 6.0 G
 const PASS2C2_WORKERS: usize = 7; // 7 parallel inputs.txout_index workers + 1 main-thread UTXO scan
 const PASS2C3_WORKERS: usize = 3; // 3 chunk workers + 1 ordered writer; 4 x 512 MiB = 2.0 GiB pool
 const PASS2C4_WORKERS: usize = 2; // 2 scatter workers + 1 ordered PCO encoder; 3 x 512 MiB = 1.5 GiB pool
-const PASS2C4_WRITE_BATCH: usize = 1 << 24; // 16,777,216 x 4 B = 64 MiB (512 PCO PageBlocks) per write
+const PCO_WRITE_BATCH: usize = 1 << 24; // 16,777,216 x 4 B = 64 MiB (512 PCO PageBlocks) per write
 const RECENT_MAINNET_BITS: u32 = 26; // 67.1M x 8 B = 512 MiB exact recent-addr cache
 const RECENT_SMALL_BITS: u32 = 16; // 64K x 8 B = 512 KiB for small/regtest syncs
 const RECENT_LARGE_BACKLOG: u32 = 100_000;
@@ -2170,7 +2170,15 @@ fn assemble_outputs_and_resolve(
     {
         let _lock = exit.lock();
         vecs.outputs.type_index.truncate_if_needed_at(0)?;
-        vecs.outputs.type_index.reserve_capacity(total_outputs)?;
+        if total_outputs > 0 {
+            // Mainnet outputs.type_index compresses to ~1.7-2.2 B/output; reserving
+            // 2.5 B/output (sparse on APFS) eliminates mid-pass region copies.
+            let est_bytes = total_outputs
+                .saturating_mul(5)
+                .div_ceil(2)
+                .saturating_add(64);
+            vecs.outputs.type_index.region().reserve_capacity(est_bytes)?;
+        }
     }
 
     let in_by_in_files: Vec<Mutex<File>> = (0..num_in_chunks)
@@ -2282,11 +2290,13 @@ fn assemble_outputs_and_resolve(
             Ok(())
         },
         |slice| {
-            if exit.is_shutting_down() {
-                return Ok(());
+            for sub in slice.chunks(PCO_WRITE_BATCH) {
+                if exit.is_shutting_down() {
+                    break;
+                }
+                let _lock = exit.lock();
+                outputs_type_index.write_slice(sub)?;
             }
-            let _lock = exit.lock();
-            outputs_type_index.write_slice(slice)?;
             Ok(())
         },
     )?;
@@ -2345,7 +2355,7 @@ fn assemble_inputs_type_index(
         },
         |_| Ok(()),
         |buf| {
-            for sub in buf.chunks(PASS2C4_WRITE_BATCH) {
+            for sub in buf.chunks(PCO_WRITE_BATCH) {
                 if exit.is_shutting_down() {
                     break;
                 }

@@ -714,7 +714,6 @@ impl Stores {
         starting_lengths: &Lengths,
     ) -> Result<()> {
         let txout_index_to_output_type_reader = vecs.outputs.output_type.reader();
-        let txout_index_to_type_index_reader = vecs.outputs.type_index.reader();
         let txout_index_to_value_reader = vecs.outputs.value.reader();
 
         let mut addr_index_tx_index_to_remove: FxHashSet<(OutputType, TypeIndex, TxIndex)> =
@@ -722,6 +721,10 @@ impl Stores {
 
         let rollback_start = starting_lengths.txout_index.to_usize();
         let rollback_end = vecs.outputs.output_type.len();
+        let mut txout_type_indexes = vecs
+            .outputs
+            .type_index
+            .bounded_cursor_at(rollback_start, rollback_end);
         let mut unspendable = vecs
             .outputs
             .is_unspendable
@@ -770,7 +773,7 @@ impl Stores {
             };
             for (vout, txout_index) in txout_range.enumerate() {
                 let output_type = txout_index_to_output_type_reader.get_at(txout_index);
-                let type_index = txout_index_to_type_index_reader.get_at(txout_index);
+                let type_index = txout_type_indexes.next().expect("aligned type index");
                 if !unspendable.next().expect("aligned unspendable flag").is_true() {
                     let key = UtxoKey::new(txid_prefix, vout as u32);
                     let value = txout_index_to_value_reader.get_at(txout_index);

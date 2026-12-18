@@ -91,7 +91,11 @@ where
         result
     }
 
-    #[cfg(feature = "pco")]
+    /// Encodes and appends a slice directly, bypassing the staging `pushed` buffer.
+    pub fn write_slice(&mut self, values: &[T]) -> Result<bool> {
+        self.write_slice_with(values, S::compress_chunk)
+    }
+
     pub(crate) fn write_slice_with(
         &mut self,
         values: &[T],
