@@ -54,7 +54,7 @@ pub struct Stores {
     checkpoint: StoresCheckpoint,
     serving_deferred: bool,
     h2i_deferred: bool,
-    /// Active 32-way radix spool while `h2i_deferred`, writer-only (cloned as `None`).
+    /// Active 128-way radix spool while `h2i_deferred`, writer-only (cloned as `None`).
     h2i_spool: Option<Box<DeferredH2iSpool>>,
 
     addr_type_to_addr_hash_to_addr_index: ByAddrType<Store<AddrHash, TypeIndex>>,
@@ -416,6 +416,10 @@ impl Stores {
         exit: &Exit,
     ) -> Result<Option<Lengths>> {
         deferred_h2i::bulk_resolve_h2i(self, vecs, lengths, exit)
+    }
+
+    pub(crate) fn has_intact_h2i_spools(&self, committed: &Lengths) -> Result<bool> {
+        DeferredH2iSpool::has_intact_spools(&self.stores_dir, committed)
     }
 
     pub(crate) fn reset_deferred_h2i_state(&mut self) -> Result<()> {

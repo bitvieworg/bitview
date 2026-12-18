@@ -36,7 +36,7 @@ impl StoresCheckpoint {
     }
 
     /// Whether address deduplication (`h2i0..7`, `addrs.*`, `outputs/inputs.type_index`) is
-    /// deferred into 32-way partitioned spools during from-zero catch-up.
+    /// deferred into 128-way partitioned spools during from-zero catch-up.
     pub fn is_h2i_deferred(&self) -> bool {
         self.h2i_deferred_path.exists()
     }

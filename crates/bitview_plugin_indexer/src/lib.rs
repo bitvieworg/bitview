@@ -282,14 +282,17 @@ impl Indexer {
         if h2i_deferred {
             self.vecs.reset_deferred_h2i_vecs()?;
         }
-        if self.vecs.holds_for(&committed, h2i_deferred) {
+        if self.vecs.holds_for(&committed, h2i_deferred)
+            && (!h2i_deferred || self.stores.has_intact_h2i_spools(&committed)?)
+        {
             return Ok(committed);
         }
         if h2i_deferred {
-            // An interrupted Stage 1 write while `h2i` is deferred: reset cleanly to genesis so
-            // all 32 h2i spools and vectors restart in lockstep.
+            // An interrupted Stage 1 write (or incompatible/missing spools) while `h2i` is
+            // deferred: reset cleanly to genesis so all 128 h2i spools and vectors restart in
+            // lockstep.
             warn!(
-                "Indexer vectors out of step with checkpoint at {} while h2i_deferred: resetting to genesis",
+                "Indexer vectors or spools out of step with checkpoint at {} while h2i_deferred: resetting to genesis",
                 committed.height
             );
             let genesis = Lengths::default();
@@ -545,7 +548,7 @@ impl Indexer {
         let remaining = (*end).saturating_sub(*starting_lengths.height);
 
         // Defer the 18 write-only serving stores AND `h2i0..7` address resolution on from-zero
-        // catch-ups: Stage 1 spools `(addr_hash, txout_index, payload)` into 32 radix partitions
+        // catch-ups: Stage 1 spools `(addr_hash, txout_index, payload)` into 128 radix partitions
         // with zero `h2i` lookups/compactions, then Pass 2 resolves canonical TypeIndexes and
         // builds static `h2i_frozen_{0..7}.bin` in one sequential pass before Pass 3 builds serving.
         if (!self.stores.is_serving_deferred() || !self.stores.is_h2i_deferred())

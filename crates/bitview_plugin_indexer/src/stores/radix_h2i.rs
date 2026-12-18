@@ -481,11 +481,15 @@ impl RadixH2iWriter {
         })
     }
 
-    pub(crate) fn write_sorted_chunk(&mut self, entries: &[(u64, u32)]) -> io::Result<()> {
+    pub(crate) fn write_sorted_chunk(
+        &mut self,
+        entries: impl ExactSizeIterator<Item = (u64, u32)>,
+    ) -> io::Result<()> {
         const FLUSH_THRESHOLD: usize = 4 * 1024 * 1024 - 16;
+        let count = entries.len();
         let shift = 64 - self.bucket_bits;
         let suffix_start = (self.bucket_bits / 8) as usize;
-        for &(k, ti) in entries {
+        for (k, ti) in entries {
             let bucket = (k >> shift) as usize;
             self.counts[bucket + 1] += 1;
             let kbytes = k.to_be_bytes();
@@ -498,7 +502,7 @@ impl RadixH2iWriter {
         }
         self.entry_count = self
             .entry_count
-            .checked_add(entries.len() as u32)
+            .checked_add(count as u32)
             .expect("entry_count fits in u32");
         Ok(())
     }
@@ -559,5 +563,87 @@ impl Drop for RadixH2iWriter {
         if !self.finished {
             let _ = fs::remove_file(&self.tmp_path);
         }
+    }
+}
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    fn roundtrip_with_bits(bucket_bits: u32) {
+        let dir = std::env::temp_dir().join(format!(
+            "bv_radix_h2i_test_{}_{}",
+            bucket_bits,
+            std::process::id()
+        ));
+        let _ = fs::remove_dir_all(&dir);
+        fs::create_dir_all(&dir).unwrap();
+
+        let mut entries: Vec<(u64, u32)> = (0u32..40_000)
+            .map(|i| {
+                let k = if i < 500 {
+                    u64::from(i) * 131 + 7
+                } else {
+                    u64::from(i)
+                        .wrapping_mul(0x9E37_79B9_7F4A_7C15)
+                        .rotate_left(19)
+                };
+                (k, i)
+            })
+            .collect();
+        entries.sort_unstable_by_key(|&(k, _)| k);
+
+        let mut writer =
+            RadixH2iWriter::create(&dir, AddrTypeId::P2PKH, 40_000, bucket_bits).unwrap();
+        for chunk in entries.chunks(6_123) {
+            writer.write_sorted_chunk(chunk.iter().copied()).unwrap();
+        }
+        let exit = Exit::new();
+        let table = {
+            let _lock = exit.lock();
+            Arc::new(writer.finish().unwrap())
+        };
+        assert_eq!(table.frozen_addr_count(), 40_000);
+
+        for &(k, ti) in &entries {
+            assert_eq!(table.get(&AddrHash::new(k)).unwrap(), Some(TypeIndex::from(ti)));
+        }
+
+        // Prefix range scan matches sorted entries exactly.
+        let lo = entries[100].0;
+        let hi = entries[12_345].0;
+        let got: Vec<(u64, u32)> = table
+            .range(AddrHash::new(lo)..AddrHash::new(hi))
+            .map(|r| {
+                let (h, t) = r.unwrap();
+                (*h, u32::from(t))
+            })
+            .collect();
+        assert_eq!(got, entries[100..12_345]);
+
+        // Merged iterator interleaves live + frozen in strict ascending order.
+        let live: Vec<Result<(AddrHash, TypeIndex)>> = vec![
+            Ok((AddrHash::new(lo + 1), TypeIndex::from(40_001u32))),
+            Ok((AddrHash::new(hi - 1), TypeIndex::from(40_002u32))),
+        ];
+        let merged: Vec<(u64, u32)> = MergedAddrHashRange::new(
+            Some(table.range(AddrHash::new(lo)..=AddrHash::new(hi))),
+            live.into_iter(),
+        )
+        .map(|r| {
+            let (h, t) = r.unwrap();
+            (*h, u32::from(t))
+        })
+        .collect();
+        assert!(merged.windows(2).all(|w| w[0].0 < w[1].0));
+        assert!(merged.contains(&(lo + 1, 40_001)));
+        assert!(merged.contains(&(hi - 1, 40_002)));
+
+        let _ = fs::remove_dir_all(&dir);
+    }
+
+    #[test]
+    fn radix16_and_radix24_roundtrip_and_range() {
+        roundtrip_with_bits(16);
+        roundtrip_with_bits(24);
     }
 }
