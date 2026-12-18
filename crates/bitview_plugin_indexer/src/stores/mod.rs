@@ -328,6 +328,14 @@ impl Stores {
         Ok(genesis)
     }
 
+    /// The lengths every store holds rows for, safe to read below while a commit ingests beside it.
+    pub fn readable_lengths(&self) -> Result<Lengths> {
+        if self.serving_deferred || self.checkpoint.is_serving_deferred() {
+            return Ok(Lengths::default());
+        }
+        Ok(self.checkpoint.read()?.unwrap_or_default())
+    }
+
     /// Records that the stores hold `lengths`: after their ingestion in a commit, before it in a
     /// rollback.
     pub(crate) fn checkpoint(&mut self, lengths: &Lengths) -> Result<()> {

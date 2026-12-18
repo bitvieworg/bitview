@@ -390,6 +390,12 @@ impl Indexer {
         self.compute_start
     }
 
+    /// The lengths every store holds rows for, committed before any background ingestion in
+    /// flight: callers may read [`Self::stores`] below these lengths without racing it.
+    pub fn stores_lengths(&self) -> Result<Lengths> {
+        self.stores.readable_lengths()
+    }
+
     /// Waits for the last stores ingestion and its checkpoint, returning its outcome.
     fn finish_ingestion(&mut self) -> Result<()> {
         self.ingestion.take().map_or(Ok(()), |ingested| {

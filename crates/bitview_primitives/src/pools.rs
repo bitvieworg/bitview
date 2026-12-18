@@ -82,6 +82,11 @@ impl Pools {
         self.by_addr.get(addr).map(|&slug| self.get(slug))
     }
 
+    /// Known payout addresses and the first pool in the list that claims each.
+    pub fn addr_slugs(&self) -> impl Iterator<Item = (&AddressBytes, PoolSlug)> + '_ {
+        self.by_addr.iter().map(|(addr, &slug)| (addr, slug))
+    }
+
     pub fn unknown(&self) -> &Pool {
         &self.pools[0]
     }
