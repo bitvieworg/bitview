@@ -448,6 +448,12 @@ All notable changes to Bitview will be documented in this file.
     `age_{under,over}_{4m,6m}_{realized,capitalized}_price_*` and
     `age_{under,over}_{4m,6m}_{awake,mobile}_{realized,capitalized}_price_*`. The average prices themselves don't change.
   - The bands of flows: `realized_{profit,loss,peak_regret}_sum_24h_rarity_*`.
+- The price's moving averages (`price_sma_*`, `price_ema_*`, their ratios, `mayer_multiple`, and the Pi cycle top's
+  `pi_cycle_top` and `pi_cycle_top_line`) average daily closes, as a 200-day average is usually drawn: at a block, the
+  previous 199 days' closes and the block's own price, divided by 200, and likewise for every window; the exponential
+  ones step once a day, with `alpha = 2 / (days + 1)`. They averaged every block's price over the window, which weighs
+  each day by how many blocks it had: on 2021-11-17 `price_sma_200d` was $46,685.37, where the 200 daily closes average
+  $45,935.93 (1.6% apart, and every day of 2020 to 2022 was off by more than a cent).
 
 ## [v2026.12.2](https://github.com/bitvieworg/bitview/releases/tag/v2026.12.2) - 2026-12-21
 

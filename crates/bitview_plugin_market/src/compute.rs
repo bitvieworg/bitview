@@ -30,7 +30,7 @@ impl ComputePlugin for Vecs {
                     },
                     || {
                         self.moving_average
-                            .compute(indexer, &mappings.lookback, prices, exit)
+                            .compute(indexer, mappings, prices, exit)
                     },
                 )
             },

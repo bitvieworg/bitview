@@ -178,7 +178,6 @@ pub use reorg::*;
 pub use sats::*;
 pub use sats_fract::*;
 pub use sats_signed::*;
-pub use scalar::F64Backed;
 pub use series_name::*;
 pub use sigop_count::*;
 pub use sigops::*;

@@ -57,7 +57,6 @@ impl Vecs {
                 starting_height,
                 window,
                 hash_rate,
-                Height::ZERO,
                 retained,
                 exit,
             )?;
