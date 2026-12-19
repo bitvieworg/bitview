@@ -12,7 +12,6 @@ use axum::{
     http::HeaderMap,
     response::{IntoResponse, Response},
 };
-use bitview_http::CachePolicy;
 use bitview_query::{BlindbitBlock, BlindbitOutputs, DUST_FLOOR, Query, Result as QueryResult};
 use bitview_types::{
     BlindbitBlockHash, BlindbitBlockHeight, BlindbitFilter, BlindbitFilterKind, BlindbitInfo,
@@ -152,10 +151,7 @@ async fn forward_tx(
     RequestState(state): RequestState,
     Json(body): Json<ForwardTx>,
 ) -> Result<Response> {
-    let txid = broadcast::submit(&state, &body.data).await?;
-    let mut response = Json(txid).into_response();
-    CachePolicy::NoStore.apply(response.headers_mut());
-    Ok(response)
+    Ok(Json(broadcast::submit(&state, &body.data).await?).into_response())
 }
 
 pub(super) fn add_routes(router: ApiRouter<AppState>) -> ApiRouter<AppState> {
