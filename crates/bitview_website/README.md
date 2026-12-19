@@ -90,7 +90,9 @@ makes the cards serves the route (`bitview_server`).
 
 A folder can publish `page-info.json.gz`: a gzip-compressed UTF-8 JSON object keyed by addresses relative to that
 folder (`"/"`, `"/articles/example"`, etc.). Each entry has `title`, `description`, `canonical`, `json_ld` (a JSON value)
-and `markdown`. Only entries belonging to the `index.html` actually selected by the nearest-folder rule apply.
+and `markdown`. Studio's folder publishes `studio-facts.json.gz` instead: each page's title and description and the few
+facts its page differs by, which `page_info/studio.rs` writes the rest of its entry from at startup. Only entries belonging to
+the `index.html` actually selected by the nearest-folder rule apply.
 The entries list every address that index answers. Any other that is a listed one written with the slash the other
 way, or under a folder that moved (`MOVED`), or both, answers 308 to it; the rest answer 404 (`no-store`), with the
 folder's own `index.html` as the page for a browser, so its app can say what is missing there, and the plain message
