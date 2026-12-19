@@ -37,9 +37,8 @@ use pass1::{Pass1Output, run_pass1};
 use pass2::{Pass2Context, replay_partition};
 use spool::PART_LEN;
 
-/// Cap on partitions replayed concurrently in one Pass 2 wave, keeping transient `FundedTable`
-/// and `empty_primary` memory bounded (`<= ~1.4 GiB` on dense tip waves) independently of host
-/// core count.
+/// Cap on partitions replayed concurrently in one Pass 2 wave, keeping transient `PartitionStore`
+/// memory bounded (`<= ~1.4 GiB` on dense tip waves) independently of host core count.
 const MAX_PASS2_WAVE: usize = 6;
 
 /// Groups all storage `AddrTypeId`s by their analytics `AddressTypeId` (`None` for P2A) so one
@@ -87,7 +86,7 @@ fn slice_len(slice: usize, end_usize: usize) -> usize {
 ///    `HashedSpentBits` bitset while radix-partitioning all address events into `PART_LEN`-sized
 ///    `F_NOCACHE` unlinked tempfiles (~50–70 GB transient on mainnet).
 /// 2. **Pass 2 (Partition-major, parallel waves):** replays each contiguous partition in a
-///    partition-local `FundedTable` + `empty_primary`, writes completed partition waves directly
+///    direct-indexed `PartitionStore`, writes completed partition waves directly
 ///    to `vecs.state` in ascending `type_index` order (unstamped, under `exit.lock()`), flushes
 ///    each `vecs.types[id]` immediately on group completion, accumulates `all`, `never_spent`,
 ///    and balance `bands` per-block deltas directly in RAM per slice (~1.86 GB on mainnet), and

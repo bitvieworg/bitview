@@ -3,7 +3,7 @@ use brk_types::Sats;
 use crate::block::ReceivedSummary;
 
 /// Contiguous addresses per partition (`2,097,152` -> ~730 partitions on mainnet,
-/// average `FundedTable` ~3.6 MiB + 8 MiB `empty_primary`).
+/// 8 MiB direct-indexed `primary` + dense funded slab).
 pub(super) const PART_BITS: u32 = 21;
 pub(super) const PART_LEN: usize = 1 << PART_BITS;
 pub(super) const LOCAL_MASK: u32 = (1 << PART_BITS) - 1;

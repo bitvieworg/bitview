@@ -513,6 +513,7 @@ fn drain_dirty(
 pub(super) struct ExposedBlockAcc {
     bins: Box<[ExposedBinDelta]>,
     dirty: [u64; EXPOSED_DIRTY_WORDS],
+    any_dirty: bool,
 }
 
 impl ExposedBlockAcc {
@@ -520,6 +521,7 @@ impl ExposedBlockAcc {
         Self {
             bins: vec![ExposedBinDelta::default(); EXPOSED_BINS].into_boxed_slice(),
             dirty: [0; EXPOSED_DIRTY_WORDS],
+            any_dirty: false,
         }
     }
 
@@ -529,10 +531,15 @@ impl ExposedBlockAcc {
         slot.d_count += d_count;
         slot.d_sum = slot.d_sum.wrapping_add(d_sum);
         self.dirty[idx >> 6] |= 1u64 << (idx & 63);
+        self.any_dirty = true;
     }
 
     /// Encodes all non-zero bin deltas for `h_off` into `out` and leaves `self` zeroed.
     pub(super) fn drain_encoded(&mut self, h_off: u16, out: &mut Vec<u8>) {
+        if !self.any_dirty {
+            return;
+        }
+        self.any_dirty = false;
         drain_dirty(&mut self.dirty, &mut self.bins, |bin, delta| {
             encode_exposed_delta(h_off, bin, delta.d_count, delta.d_sum, out);
         });

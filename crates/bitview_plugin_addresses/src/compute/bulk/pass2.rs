@@ -31,94 +31,51 @@ use super::{
     spool::{self, LOCAL_MASK, PART_BITS, SpoolEvent},
 };
 
-const EMPTY_KEY: u32 = u32::MAX;
 const READ_CHUNK_BYTES: usize = 1024 * 1024;
+const _: () = assert!(
+    PART_BITS < 30,
+    "partition-local slab index fits in AddressState payload"
+);
 
-fn zero_compact() -> FundedAddressDataCompact {
-    FundedAddressDataCompact::new(0, 0, 0, 0, 0, 0, 0).expect("zero compact record fits")
+/// Complete live + emptied address state for one `PART_LEN` partition.
+///
+/// `primary[local]` holds `AddressState::from_raw(0)` while an address is unseen,
+/// `Funded(slab_idx)` into the dense `funded_slab` while live, or inline `Empty` /
+/// `ExtendedEmpty(w)` into `empty_wide` once emptied. At EOF, `primary` is compacted in place into
+/// the partition's final `primaries` vector in ascending local address order.
+struct PartitionStore {
+    primary: Vec<AddressState>,
+    funded_slab: Vec<FundedAddressDataCompact>,
+    funded_free: Vec<u32>,
+    funded_overflow: Vec<FundedAddressData>,
+    funded_overflow_free: Vec<u32>,
+    empty_wide: Vec<EmptyAddressData>,
+    empty_wide_free: Vec<u32>,
+    funded_len: usize,
 }
 
-/// Partition-local SoA open-addressed hash table holding currently funded addresses for one
-/// contiguous `PART_LEN` partition. Stores complete lifetime `FundedAddressData` (with an
-/// overflow sidecar for whale addresses), so no empty-cycle bias or reduction pass is needed.
-struct FundedTable {
-    keys: Vec<u32>,
-    vals: Vec<FundedAddressDataCompact>,
-    overflow: Vec<FundedAddressData>,
-    overflow_free: Vec<usize>,
-    len: usize,
-}
-
-impl FundedTable {
-    fn new() -> Self {
+impl PartitionStore {
+    fn new(part_len: usize) -> Self {
         Self {
-            keys: Vec::new(),
-            vals: Vec::new(),
-            overflow: Vec::new(),
-            overflow_free: Vec::new(),
-            len: 0,
+            primary: vec![AddressState::from_raw(0); part_len],
+            funded_slab: Vec::new(),
+            funded_free: Vec::new(),
+            funded_overflow: Vec::new(),
+            funded_overflow_free: Vec::new(),
+            empty_wide: Vec::new(),
+            empty_wide_free: Vec::new(),
+            funded_len: 0,
         }
-    }
-
-    fn slot_of(local_idx: u32, cap: usize) -> usize {
-        let h = local_idx.wrapping_mul(0x9E37_79B9);
-        ((u64::from(h) * cap as u64) >> 32) as usize
-    }
-
-    fn find_slot(&self, local_idx: u32) -> Option<usize> {
-        let cap = self.keys.len();
-        if cap == 0 {
-            return None;
-        }
-        let mut slot = Self::slot_of(local_idx, cap);
-        loop {
-            let key = self.keys[slot];
-            if key == EMPTY_KEY {
-                return None;
-            }
-            if key == local_idx {
-                return Some(slot);
-            }
-            slot += 1;
-            if slot == cap {
-                slot = 0;
-            }
-        }
-    }
-
-    fn ensure_capacity(&mut self) {
-        let cap = self.keys.len();
-        if cap != 0 && (self.len + 1) * 4 < cap * 3 {
-            return;
-        }
-        let new_cap = if cap == 0 { 64 } else { cap + (cap >> 1) };
-        let mut new_keys = vec![EMPTY_KEY; new_cap];
-        let mut new_vals = vec![zero_compact(); new_cap];
-        for (&key, &val) in self.keys.iter().zip(&self.vals) {
-            if key == EMPTY_KEY {
-                continue;
-            }
-            let mut slot = Self::slot_of(key, new_cap);
-            while new_keys[slot] != EMPTY_KEY {
-                slot += 1;
-                if slot == new_cap {
-                    slot = 0;
-                }
-            }
-            new_keys[slot] = key;
-            new_vals[slot] = val;
-        }
-        self.keys = new_keys;
-        self.vals = new_vals;
     }
 
     fn alloc_overflow(&mut self, data: FundedAddressData) -> usize {
-        if let Some(index) = self.overflow_free.pop() {
-            self.overflow[index] = data;
+        if let Some(index) = self.funded_overflow_free.pop() {
+            let index = index as usize;
+            self.funded_overflow[index] = data;
             index
         } else {
-            let index = self.overflow.len();
-            self.overflow.push(data);
+            let index = self.funded_overflow.len();
+            self.funded_overflow.push(data);
             index
         }
     }
@@ -139,11 +96,11 @@ impl FundedTable {
     ) -> FundedAddressDataCompact {
         match (old.overflow_index(), data.to_compact()) {
             (Some(ov), None) => {
-                self.overflow[ov] = *data;
+                self.funded_overflow[ov] = *data;
                 old
             }
             (Some(ov), Some(compact)) => {
-                self.overflow_free.push(ov);
+                self.funded_overflow_free.push(ov as u32);
                 compact
             }
             (None, Some(compact)) => compact,
@@ -154,152 +111,96 @@ impl FundedTable {
         }
     }
 
-    fn decode_slot(&self, slot: usize) -> FundedAddressData {
-        let compact = self.vals[slot];
+    fn decode_slot(
+        funded_slab: &[FundedAddressDataCompact],
+        funded_overflow: &[FundedAddressData],
+        slot: usize,
+    ) -> FundedAddressData {
+        let compact = funded_slab[slot];
         match compact.overflow_index() {
-            Some(ov) => self.overflow[ov],
+            Some(ov) => funded_overflow[ov],
             None => FundedAddressData::from_compact(compact),
         }
     }
 
-    fn insert(&mut self, local_idx: u32, data: &FundedAddressData) {
-        self.ensure_capacity();
-        let cap = self.keys.len();
-        let mut slot = Self::slot_of(local_idx, cap);
-        while self.keys[slot] != EMPTY_KEY {
-            debug_assert_ne!(self.keys[slot], local_idx);
-            slot += 1;
-            if slot == cap {
-                slot = 0;
-            }
-        }
-        let compact = self.encode_fresh(data);
-        self.keys[slot] = local_idx;
-        self.vals[slot] = compact;
-        self.len += 1;
-    }
-
-    fn update_slot(&mut self, slot: usize, data: &FundedAddressData) {
-        let old = self.vals[slot];
-        self.vals[slot] = self.encode_replace(old, data);
-    }
-
-    fn remove_slot(&mut self, slot: usize) {
-        if let Some(ov) = self.vals[slot].overflow_index() {
-            self.overflow_free.push(ov);
-        }
-        let cap = self.keys.len();
-        let mut hole = slot;
-        let mut cur = hole + 1;
-        if cur == cap {
-            cur = 0;
-        }
-        loop {
-            let key = self.keys[cur];
-            if key == EMPTY_KEY {
-                self.keys[hole] = EMPTY_KEY;
-                break;
-            }
-            let ideal = Self::slot_of(key, cap);
-            let dist_cur = if cur >= ideal {
-                cur - ideal
-            } else {
-                cap - ideal + cur
-            };
-            let dist_hole = if hole >= ideal {
-                hole - ideal
-            } else {
-                cap - ideal + hole
-            };
-            if dist_hole < dist_cur {
-                self.keys[hole] = key;
-                self.vals[hole] = self.vals[cur];
-                hole = cur;
-            }
-            cur += 1;
-            if cur == cap {
-                cur = 0;
-            }
-        }
-        self.len -= 1;
-    }
-}
-
-/// Complete live + emptied address state for one `PART_LEN` partition.
-///
-/// `empty_primary[local]` holds `AddressState::from_raw(0)` while an address is unseen or live in
-/// `funded`; once emptied, it holds either the final inline `AddressState` or a pointer into
-/// `empty_wide`. At EOF, `empty_primary` becomes the partition's final `primaries` vector in place.
-struct PartitionStore {
-    funded: FundedTable,
-    empty_primary: Vec<AddressState>,
-    empty_wide: Vec<EmptyAddressData>,
-    empty_wide_free: Vec<usize>,
-}
-
-impl PartitionStore {
-    fn new(part_len: usize) -> Self {
-        Self {
-            funded: FundedTable::new(),
-            empty_primary: vec![AddressState::from_raw(0); part_len],
-            empty_wide: Vec::new(),
-            empty_wide_free: Vec::new(),
-        }
-    }
-
     fn load_for_receive(&mut self, local_idx: u32) -> (Option<usize>, FundedAddressData) {
-        if let Some(slot) = self.funded.find_slot(local_idx) {
-            return (Some(slot), self.funded.decode_slot(slot));
-        }
-        let idx = local_idx as usize;
-        let prev = self.empty_primary[idx];
+        let prev = self.primary[local_idx as usize];
         if prev.raw() == 0 {
             return (None, FundedAddressData::default());
         }
-        self.empty_primary[idx] = AddressState::from_raw(0);
-        let data = match prev.decode() {
-            DecodedAddrState::Empty(empty) => FundedAddressData::from(&empty),
+        match prev.decode() {
+            DecodedAddrState::Funded(slot) => {
+                let slot = usize::from(slot);
+                (
+                    Some(slot),
+                    Self::decode_slot(&self.funded_slab, &self.funded_overflow, slot),
+                )
+            }
+            DecodedAddrState::Empty(empty) => (None, FundedAddressData::from(&empty)),
             DecodedAddrState::ExtendedEmpty(ext_idx) => {
                 let w = usize::from(ext_idx);
                 let empty = self.empty_wide[w].clone();
-                self.empty_wide_free.push(w);
-                FundedAddressData::from(&empty)
+                self.empty_wide_free.push(w as u32);
+                (None, FundedAddressData::from(&empty))
             }
-            DecodedAddrState::Funded(_) => unreachable!("funded tag only set during finalization"),
-        };
-        (None, data)
+        }
     }
 
     fn load_for_spend(&self, local_idx: u32) -> (usize, FundedAddressData) {
-        let slot = self
-            .funded
-            .find_slot(local_idx)
-            .expect("spent address must be funded");
-        (slot, self.funded.decode_slot(slot))
+        match self.primary[local_idx as usize].decode() {
+            DecodedAddrState::Funded(slot) => {
+                let slot = usize::from(slot);
+                (
+                    slot,
+                    Self::decode_slot(&self.funded_slab, &self.funded_overflow, slot),
+                )
+            }
+            _ => unreachable!("spent address must be funded"),
+        }
     }
 
     fn store_active(&mut self, local_idx: u32, slot: Option<usize>, data: &FundedAddressData) {
+        let idx = local_idx as usize;
         if data.is_funded() {
             if let Some(slot) = slot {
-                self.funded.update_slot(slot, data);
+                let old = self.funded_slab[slot];
+                let compact = self.encode_replace(old, data);
+                self.funded_slab[slot] = compact;
             } else {
-                self.funded.insert(local_idx, data);
+                let compact = self.encode_fresh(data);
+                let slot = if let Some(free) = self.funded_free.pop() {
+                    let free = free as usize;
+                    self.funded_slab[free] = compact;
+                    free
+                } else {
+                    let slot = self.funded_slab.len();
+                    self.funded_slab.push(compact);
+                    slot
+                };
+                self.funded_len += 1;
+                let encoded = AddressState::from_funded(FundedAddressIndex::from(slot));
+                debug_assert_ne!(encoded.raw(), 0);
+                self.primary[idx] = encoded;
             }
         } else {
             if let Some(slot) = slot {
-                self.funded.remove_slot(slot);
+                if let Some(ov) = self.funded_slab[slot].overflow_index() {
+                    self.funded_overflow_free.push(ov as u32);
+                }
+                self.funded_free.push(slot as u32);
+                self.funded_len -= 1;
             }
             let empty = EmptyAddressData::from(data);
-            let idx = local_idx as usize;
             if let Some(inline) = AddressState::from_empty(&empty) {
                 debug_assert_ne!(
                     inline.raw(),
                     0,
                     "non-empty tx_count encodes non-zero inline state"
                 );
-                self.empty_primary[idx] = inline;
+                self.primary[idx] = inline;
             } else {
                 let w = if let Some(free) = self.empty_wide_free.pop() {
+                    let free = free as usize;
                     self.empty_wide[free] = empty;
                     free
                 } else {
@@ -307,25 +208,16 @@ impl PartitionStore {
                     self.empty_wide.push(empty);
                     w
                 };
-                self.empty_primary[idx] =
+                self.primary[idx] =
                     AddressState::from_extended_empty(ExtendedEmptyAddressIndex::from(w));
             }
         }
     }
 
     fn into_final(mut self) -> BulkPartitionState {
-        for (slot, &key) in self.funded.keys.iter().enumerate() {
-            if key != EMPTY_KEY {
-                let idx = key as usize;
-                debug_assert_eq!(self.empty_primary[idx].raw(), 0);
-                self.empty_primary[idx] =
-                    AddressState::from_funded(FundedAddressIndex::from(slot));
-            }
-        }
-
-        let mut funded_out = Vec::with_capacity(self.funded.len);
+        let mut funded_out = Vec::with_capacity(self.funded_len);
         let mut ext_empty_out = Vec::new();
-        for state in &mut self.empty_primary {
+        for state in &mut self.primary {
             debug_assert_ne!(
                 state.raw(),
                 0,
@@ -333,7 +225,11 @@ impl PartitionStore {
             );
             match state.decode() {
                 DecodedAddrState::Funded(slot) => {
-                    let data = self.funded.decode_slot(usize::from(slot));
+                    let data = Self::decode_slot(
+                        &self.funded_slab,
+                        &self.funded_overflow,
+                        usize::from(slot),
+                    );
                     let local_funded = funded_out.len();
                     funded_out.push(data);
                     *state = AddressState::from_funded(FundedAddressIndex::from(local_funded));
@@ -349,9 +245,10 @@ impl PartitionStore {
                 DecodedAddrState::Empty(_) => {}
             }
         }
+        debug_assert_eq!(funded_out.len(), self.funded_len);
 
         BulkPartitionState {
-            primaries: self.empty_primary,
+            primaries: self.primary,
             funded: funded_out,
             extended_empty: ext_empty_out,
         }
@@ -747,7 +644,7 @@ impl<'a> PartitionReplay<'a> {
 }
 
 /// Replays one contiguous partition (`part_len` addresses) from its chronological spool file in a
-/// partition-local `FundedTable`, flushing per-slice deltas as time advances and returning the
+/// direct-indexed `PartitionStore`, flushing per-slice deltas as time advances and returning the
 /// partition's final `BulkPartitionState` (and `Breakdown`, when the type has analytics).
 pub(super) fn replay_partition(
     storage_id: AddrTypeId,
