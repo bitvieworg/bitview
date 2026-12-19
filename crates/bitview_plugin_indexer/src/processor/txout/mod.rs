@@ -19,7 +19,7 @@ use super::{BlockProcessor, post_quantum, transaction::ComputedTx};
 use crate::{
     AddrsVecs, Lengths, OpReturnVecs, OutputsVecs, ScriptsVecs,
     constants::overwritten_tx_index,
-    stores::{AddrIndexOutPoint, AddrIndexTxIndex, UtxoKey, Utxos},
+    stores::{AddrIndexOutPoint, AddrIndexTxIndex, DeferredH2iSpool, UtxoKey, Utxos},
 };
 
 /// Consensus's script size limit: Core treats a larger locking script as unspendable.
@@ -89,12 +89,14 @@ pub fn finalize_outputs(
     scripts: &mut ScriptsVecs,
     op_return_vecs: &mut OpReturnVecs,
     addr_hash_stores: &mut ByAddrType<Store<AddrHash, TypeIndex>>,
+    mut h2i_spool: Option<&mut DeferredH2iSpool>,
     mut addr_tx_index_stores: Option<&mut ByAddrType<Store<AddrIndexTxIndex, Unit>>>,
     mut addr_outpoint_stores: Option<&mut ByAddrType<Store<AddrIndexOutPoint, Unit>>>,
     utxos: &mut Utxos,
     txouts: &mut [ProcessedOutput],
     addresses: &mut BlockAddresses,
-) {
+) -> Result<()> {
+    let h2i_deferred = h2i_spool.is_some();
     let base_txout_index = lengths.txout_index;
     for ct in txs {
         let tx_index = ct.tx_index;
@@ -118,19 +120,24 @@ pub fn finalize_outputs(
 
             let type_index = match data {
                 ProcessedOutputData::Address(addr_hash) => {
-                    let addr_type = output_type;
-                    if let Some(ti) = addresses.index(addr_type, &addr_hash) {
-                        ti
+                    if let Some(spool) = h2i_spool.as_deref_mut() {
+                        spool.record(output_type, addr_hash, txout_index, &txout.script_pubkey)?;
+                        TypeIndex::from(0u32)
                     } else {
-                        let ti = lengths.increment_addr_index(addr_type);
+                        let addr_type = output_type;
+                        if let Some(ti) = addresses.index(addr_type, &addr_hash) {
+                            ti
+                        } else {
+                            let ti = lengths.increment_addr_index(addr_type);
 
-                        addresses.assign(addr_type, addr_hash, ti);
-                        addr_hash_stores
-                            .get_mut_unwrap(addr_type)
-                            .insert(addr_hash, ti);
-                        addrs.push_bytes(addr_type, ti, txout_index, &txout.script_pubkey);
+                            addresses.assign(addr_type, addr_hash, ti);
+                            addr_hash_stores
+                                .get_mut_unwrap(addr_type)
+                                .insert(addr_hash, ti);
+                            addrs.push_bytes(addr_type, ti, txout_index, &txout.script_pubkey);
 
-                        ti
+                            ti
+                        }
                     }
                 }
                 ProcessedOutputData::OpReturn(op_return) => {
@@ -189,9 +196,11 @@ pub fn finalize_outputs(
             outputs
                 .output_type
                 .debug_checked_push(txout_index, output_type);
-            outputs
-                .type_index
-                .debug_checked_push(txout_index, type_index);
+            if !h2i_deferred {
+                outputs
+                    .type_index
+                    .debug_checked_push(txout_index, type_index);
+            }
             outputs
                 .is_unspendable
                 .debug_checked_push(txout_index, Boolean::from(unspendable));
@@ -240,4 +249,5 @@ pub fn finalize_outputs(
             }
         }
     }
+    Ok(())
 }

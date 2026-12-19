@@ -1,4 +1,5 @@
 use std::{
+    fs,
     ops::{Range, RangeBounds},
     panic::resume_unwind,
     path::{Path, PathBuf},
@@ -16,6 +17,7 @@ use brk_exit::Exit;
 use brk_store::{AnyStore, Kind, PendingIngest, Ready, Store, StoreView, open_database};
 use brk_types::{Height, OutPoint, OutputType, TxIndex, TxidPrefix, Unit, Version, Vout};
 use fjall::Database;
+use rayon::prelude::*;
 use rustc_hash::FxHashSet;
 use tracing::debug;
 use vecdb::{AnyVec, ReadableVec, VecIndex};
@@ -27,13 +29,18 @@ use checkpoint::StoresCheckpoint;
 mod addr_keys;
 mod bulk;
 mod checkpoint;
+mod cuckoo_utxo;
+mod deferred_h2i;
 mod dense_a2t;
+mod radix_h2i;
 mod radix_txid;
 mod transaction;
 mod utxo;
 
 pub(crate) use addr_keys::{AddrIndexOutPoint, AddrIndexTxIndex};
+pub(crate) use deferred_h2i::DeferredH2iSpool;
 use dense_a2t::{DenseA2t, LazyFrozenAddrTxIter};
+use radix_h2i::{MergedAddrHashRange, RadixH2i};
 use radix_txid::RadixTxid;
 pub(crate) use transaction::TransactionStoresMut;
 pub use utxo::{UtxoKey, Utxos};
@@ -41,14 +48,17 @@ pub use utxo::{UtxoKey, Utxos};
 /// The eight address-unspent stores, pinned as ingested.
 pub(crate) type AddrUnspentViews = ByAddrType<StoreView<AddrIndexOutPoint, Unit>>;
 
-#[derive(Clone)]
 pub struct Stores {
     db: Database,
     stores_dir: PathBuf,
     checkpoint: StoresCheckpoint,
     serving_deferred: bool,
+    h2i_deferred: bool,
+    /// Active 32-way radix spool while `h2i_deferred`, writer-only (cloned as `None`).
+    h2i_spool: Option<Box<DeferredH2iSpool>>,
 
     addr_type_to_addr_hash_to_addr_index: ByAddrType<Store<AddrHash, TypeIndex>>,
+    frozen_h2i: ByAddrType<Arc<ArcSwapOption<RadixH2i>>>,
     addr_type_to_addr_index_and_tx_index: ByAddrType<Store<AddrIndexTxIndex, Unit>>,
     frozen_a2t: ByAddrType<Arc<ArcSwapOption<DenseA2t>>>,
     addr_type_to_addr_index_and_unspent_outpoint: ByAddrType<Store<AddrIndexOutPoint, Unit>>,
@@ -58,9 +68,40 @@ pub struct Stores {
     utxos: Utxos,
 }
 
+impl Clone for Stores {
+    fn clone(&self) -> Self {
+        Self {
+            db: self.db.clone(),
+            stores_dir: self.stores_dir.clone(),
+            checkpoint: self.checkpoint.clone(),
+            serving_deferred: self.serving_deferred,
+            h2i_deferred: self.h2i_deferred,
+            h2i_spool: None,
+            addr_type_to_addr_hash_to_addr_index: self.addr_type_to_addr_hash_to_addr_index.clone(),
+            frozen_h2i: self.frozen_h2i.clone(),
+            addr_type_to_addr_index_and_tx_index: self.addr_type_to_addr_index_and_tx_index.clone(),
+            frozen_a2t: self.frozen_a2t.clone(),
+            addr_type_to_addr_index_and_unspent_outpoint: self
+                .addr_type_to_addr_index_and_unspent_outpoint
+                .clone(),
+            blockhash_prefix_to_height: self.blockhash_prefix_to_height.clone(),
+            txid_prefix_to_tx_index: self.txid_prefix_to_tx_index.clone(),
+            frozen_txids: self.frozen_txids.clone(),
+            utxos: self.utxos.clone(),
+        }
+    }
+}
+
 impl Stores {
     #[inline]
     pub fn addr_index(&self, addr_type: OutputType, hash: &AddrHash) -> Result<Option<TypeIndex>> {
+        // Frozen (`ti < frozen_addr_count`) and live Fjall (`>=`) keys are strictly disjoint,
+        // and deep reorgs rebuild live Fjall before clearing `frozen_h2i`.
+        if let Some(frozen) = self.frozen_h2i.get(addr_type).data()?.load().as_deref()
+            && let Some(ti) = frozen.get(hash)?
+        {
+            return Ok(Some(ti));
+        }
         self.addr_type_to_addr_hash_to_addr_index
             .get(addr_type)
             .data()?
@@ -70,13 +111,20 @@ impl Stores {
     pub fn addr_hash_range(
         &self,
         addr_type: OutputType,
-        range: impl RangeBounds<AddrHash>,
-    ) -> Result<impl DoubleEndedIterator<Item = Result<(AddrHash, TypeIndex)>> + '_> {
-        Ok(self
+        range: impl RangeBounds<AddrHash> + Clone,
+    ) -> Result<impl Iterator<Item = Result<(AddrHash, TypeIndex)>> + '_> {
+        let live = self
             .addr_type_to_addr_hash_to_addr_index
             .get(addr_type)
             .data()?
-            .range(range))
+            .range(range.clone());
+        let frozen = self
+            .frozen_h2i
+            .get(addr_type)
+            .data()?
+            .load_full()
+            .map(|table| table.range(range));
+        Ok(MergedAddrHashRange::new(frozen, live))
     }
 
     pub fn addr_tx_indexes_before(
@@ -154,6 +202,11 @@ impl Stores {
             .load()
             .as_deref()
             .map_or(0, |f| f.file_len());
+        let frozen_h2i_bytes: u64 = self
+            .frozen_h2i
+            .values()
+            .map(|slot| slot.load().as_deref().map_or(0, |f| f.file_len()))
+            .sum();
         let frozen_a2t_bytes: u64 = self
             .frozen_a2t
             .values()
@@ -161,7 +214,7 @@ impl Stores {
             .sum();
         (
             self.db.path(),
-            self.db.disk_space() + frozen_txid_bytes + frozen_a2t_bytes,
+            self.db.disk_space() + frozen_txid_bytes + frozen_h2i_bytes + frozen_a2t_bytes,
         )
     }
 
@@ -174,6 +227,18 @@ impl Stores {
     #[inline]
     pub fn utxos(&self) -> &Utxos {
         &self.utxos
+    }
+
+    pub(crate) fn enable_cuckoo_utxos(&mut self) {
+        self.utxos.enable_cuckoo();
+    }
+
+    pub(crate) fn has_cuckoo_utxos(&self) -> bool {
+        self.utxos.has_cuckoo()
+    }
+
+    pub(crate) fn drain_cuckoo_utxos(&mut self, vecs: &Vecs, lengths: &Lengths) -> Result<()> {
+        self.utxos.drain_cuckoo(&self.stores_dir, vecs, lengths)
     }
 
     pub(crate) fn import(parent: &Path, version: Version) -> Result<Self> {
@@ -211,9 +276,15 @@ impl Stores {
 
         let checkpoint = StoresCheckpoint::new(path);
         let serving_deferred = checkpoint.is_serving_deferred();
+        let h2i_deferred = checkpoint.is_h2i_deferred();
         let frozen_txids = Arc::new(ArcSwapOption::new(
             RadixTxid::open_if_exists(path)?.map(Arc::new),
         ));
+        let frozen_h2i = ByAddrType::try_from_fn(|id: AddrTypeId| -> Result<_> {
+            Ok(Arc::new(ArcSwapOption::new(
+                RadixH2i::open_if_exists(path, id)?.map(Arc::new),
+            )))
+        })?;
         let frozen_a2t = ByAddrType::try_from_fn(|id: AddrTypeId| -> Result<_> {
             Ok(Arc::new(ArcSwapOption::new(
                 DenseA2t::open_if_exists(path, id)?.map(Arc::new),
@@ -225,7 +296,10 @@ impl Stores {
             stores_dir: pathbuf,
             checkpoint,
             serving_deferred,
+            h2i_deferred,
+            h2i_spool: None,
             addr_type_to_addr_hash_to_addr_index: addr_hashes,
+            frozen_h2i,
             addr_type_to_addr_index_and_tx_index: addr_tx_indexes,
             frozen_a2t,
             addr_type_to_addr_index_and_unspent_outpoint: addr_unspent_outpoints,
@@ -235,6 +309,7 @@ impl Stores {
             utxos: Utxos {
                 entries: utxos,
                 large_values: utxo_values,
+                cuckoo: None,
             },
         })
     }
@@ -255,8 +330,118 @@ impl Stores {
 
     /// Records that the stores hold `lengths`: after their ingestion in a commit, before it in a
     /// rollback.
-    pub(crate) fn checkpoint(&self, lengths: &Lengths) -> Result<()> {
+    pub(crate) fn checkpoint(&mut self, lengths: &Lengths) -> Result<()> {
+        if let Some(spool) = self.h2i_spool.as_deref_mut() {
+            spool.flush_and_save_lens()?;
+        }
         self.checkpoint.write(lengths)
+    }
+
+    pub(crate) fn stores_dir(&self) -> &Path {
+        &self.stores_dir
+    }
+
+    pub(crate) fn is_h2i_deferred(&self) -> bool {
+        self.h2i_deferred
+    }
+
+    pub(crate) fn set_h2i_deferred(&mut self, deferred: bool) -> Result<()> {
+        self.checkpoint.set_h2i_deferred(deferred)?;
+        self.h2i_deferred = deferred;
+        self.h2i_spool = None;
+        if !deferred {
+            DeferredH2iSpool::remove_all(&self.stores_dir)?;
+        }
+        Ok(())
+    }
+
+    pub(crate) fn open_h2i_spool(&mut self, remaining: u32) -> Result<()> {
+        if self.h2i_deferred && self.h2i_spool.is_none() {
+            self.h2i_spool = Some(Box::new(DeferredH2iSpool::open_resumed(
+                &self.stores_dir,
+                remaining,
+            )?));
+        }
+        Ok(())
+    }
+
+    /// Drops the open `h2i` spool handles and in-memory recent-address cache after `checkpoint()`
+    /// has already flushed and persisted `h2i_spool_lens.dat` atomically with `stores/lengths`.
+    pub(crate) fn close_h2i_spool(&mut self) {
+        if let Some(spool) = self.h2i_spool.take() {
+            debug_assert!(spool.is_flushed(), "h2i spool closed with unflushed records");
+        }
+    }
+
+    pub(crate) fn set_frozen_h2i(&self, id: AddrTypeId, table: Option<Arc<RadixH2i>>) {
+        id.select(&self.frozen_h2i).store(table);
+    }
+
+    pub(crate) fn bulk_ingest_live_h2i(
+        &self,
+        mut live: ByAddrType<Vec<(u64, u32)>>,
+        exit: &Exit,
+    ) -> Result<bool> {
+        let work: Vec<(AddrTypeId, Vec<(u64, u32)>)> = AddrTypeId::ALL
+            .iter()
+            .map(|&id| (id, std::mem::take(id.select_mut(&mut live))))
+            .collect();
+        let completed: Result<Vec<bool>> = work
+            .into_par_iter()
+            .map(|(id, mut entries)| -> Result<bool> {
+                if exit.is_shutting_down() {
+                    return Ok(false);
+                }
+                let store = id.select(&self.addr_type_to_addr_hash_to_addr_index);
+                entries.par_sort_unstable_by_key(|&(k, _)| k);
+                let mut ing = store.start_bulk_ingestion()?;
+                for (k, ti) in entries {
+                    ing.write(AddrHash::new(k), TypeIndex::from(ti))?;
+                }
+                if exit.is_shutting_down() {
+                    return Ok(false);
+                }
+                let _lock = exit.lock();
+                ing.finish()?;
+                Ok(true)
+            })
+            .collect();
+        Ok(completed?.into_iter().all(|ok| ok))
+    }
+
+    pub(crate) fn bulk_resolve_h2i(
+        &mut self,
+        vecs: &mut Vecs,
+        lengths: &Lengths,
+        exit: &Exit,
+    ) -> Result<Option<Lengths>> {
+        deferred_h2i::bulk_resolve_h2i(self, vecs, lengths, exit)
+    }
+
+    pub(crate) fn reset_deferred_h2i_state(&mut self) -> Result<()> {
+        debug_assert!(
+            Exit::is_locked(),
+            "deferred h2i state reset outside the exit lock"
+        );
+        self.h2i_spool = None;
+        DeferredH2iSpool::remove_all(&self.stores_dir)?;
+        for tmp_name in ["h2i_bulk_tmp", "cuckoo_drain_tmp", "bulk_tmp"] {
+            let tmp_path = self.stores_dir.join(tmp_name);
+            if tmp_path.exists() {
+                fs::remove_dir_all(&tmp_path)?;
+            }
+        }
+        self.utxos.discard_cuckoo();
+        self.utxos.entries.start_bulk_ingestion()?.finish()?;
+        self.utxos.large_values.start_bulk_ingestion()?.finish()?;
+        for &id in AddrTypeId::ALL {
+            id.select(&self.frozen_h2i).store(None);
+            bulk::remove_if_exists(&RadixH2i::path_in(&self.stores_dir, id))?;
+            id.select(&self.addr_type_to_addr_hash_to_addr_index)
+                .start_bulk_ingestion()?
+                .finish()?;
+        }
+        Ok(())
     }
 
     pub(crate) fn is_serving_deferred(&self) -> bool {
@@ -284,10 +469,27 @@ impl Stores {
         frozen_txid_end.max(frozen_a2t_end)
     }
 
-    /// Whether rolling back to `starting_lengths` crosses the frozen serving boundary and will
-    /// invalidate `txid_frozen.bin` / `a2t_frozen_*.bin` for a full serving rebuild.
-    pub(crate) fn will_invalidate_frozen_serving(&self, starting_lengths: &Lengths) -> bool {
+    fn will_invalidate_frozen_serving(&self, starting_lengths: &Lengths) -> bool {
         !self.serving_deferred && starting_lengths.tx_index.to_usize() < self.frozen_serving_end()
+    }
+
+    fn will_invalidate_frozen_h2i(&self, starting_lengths: &Lengths) -> bool {
+        AddrTypeId::ALL.iter().any(|&id| {
+            let target_len = u32::from(starting_lengths.to_type_index(id.output_type()));
+            let frozen_count = id
+                .select(&self.frozen_h2i)
+                .load()
+                .as_deref()
+                .map_or(0, |f| f.frozen_addr_count());
+            target_len < frozen_count
+        })
+    }
+
+    /// Whether rolling back to `starting_lengths` crosses any frozen serving or frozen `h2i`
+    /// boundary and will invalidate static frozen tables.
+    pub(crate) fn will_invalidate_frozen(&self, starting_lengths: &Lengths) -> bool {
+        self.will_invalidate_frozen_serving(starting_lengths)
+            || self.will_invalidate_frozen_h2i(starting_lengths)
     }
 
     /// Every store, once: commits and the emptiness check walk this one list.
@@ -360,6 +562,15 @@ impl Stores {
         vecs: &Vecs,
         starting_lengths: &Lengths,
     ) -> Result<()> {
+        self.utxos.discard_cuckoo();
+        if self.h2i_deferred {
+            if !starting_lengths.height.is_zero() {
+                return Err(Error::Internal(
+                    "rollback while h2i_deferred must target genesis",
+                ));
+            }
+            return self.reset_deferred_h2i_state();
+        }
         if self.will_invalidate_frozen_serving(starting_lengths) {
             self.invalidate_frozen_serving()?;
         }
@@ -374,6 +585,7 @@ impl Stores {
 
     fn is_empty(&mut self) -> Result<bool> {
         if self.frozen_txids.load().is_some()
+            || self.frozen_h2i.values().any(|slot| slot.load().is_some())
             || self.frozen_a2t.values().any(|slot| slot.load().is_some())
         {
             return Ok(false);
@@ -399,6 +611,27 @@ impl Stores {
         Ok(())
     }
 
+    fn rebuild_live_h2i(
+        &self,
+        id: AddrTypeId,
+        frozen: &Arc<RadixH2i>,
+        target_len: u32,
+    ) -> Result<()> {
+        let store = id.select(&self.addr_type_to_addr_hash_to_addr_index);
+        let mut ing = store.start_bulk_ingestion()?;
+        if target_len > 0 {
+            let target = TypeIndex::from(target_len);
+            for item in frozen.range(..) {
+                let (hash, ti) = item?;
+                if ti < target {
+                    ing.write(hash, ti)?;
+                }
+            }
+        }
+        ing.finish()?;
+        Ok(())
+    }
+
     fn rollback_block_metadata(&mut self, vecs: &Vecs, starting_lengths: &Lengths) -> Result<()> {
         if !self.serving_deferred {
             vecs.blocks.blockhash.for_each_range_at(
@@ -411,25 +644,37 @@ impl Stores {
             );
         }
 
-        for (addr_type, store) in self.addr_type_to_addr_hash_to_addr_index.iter_mut() {
-            let complete = vecs
-                .addrs
-                .for_each_hash_from(addr_type, starting_lengths.height, |hash| {
-                    store.remove(hash)
-                });
-            if !complete {
-                // Moved/unreadable `.blk` during rollback: drop live h2i entries at or above the
-                // rollback target directly from the store.
-                let target = starting_lengths.to_type_index(addr_type);
-                let mut stale = Vec::new();
-                for item in store.range::<AddrHash>(..) {
-                    let (hash, ti) = item?;
-                    if ti >= target {
-                        stale.push(hash);
+        for &id in AddrTypeId::ALL {
+            let addr_type = id.output_type();
+            let target_len = u32::from(starting_lengths.to_type_index(addr_type));
+            let frozen = id.select(&self.frozen_h2i).load_full();
+            if let Some(table) = frozen.filter(|f| target_len < f.frozen_addr_count()) {
+                // Deep reorg below frozen h2i boundary: stream the sorted static table directly
+                // into live h2i keeping `ti < target_len`, then drop the static table.
+                self.rebuild_live_h2i(id, &table, target_len)?;
+                id.select(&self.frozen_h2i).store(None);
+                bulk::remove_if_exists(&RadixH2i::path_in(&self.stores_dir, id))?;
+            } else {
+                let store = id.select_mut(&mut self.addr_type_to_addr_hash_to_addr_index);
+                let complete = vecs
+                    .addrs
+                    .for_each_hash_from(addr_type, starting_lengths.height, |hash| {
+                        store.remove(hash)
+                    });
+                if !complete {
+                    // Moved/unreadable `.blk` during rollback: drop live h2i entries at or above
+                    // the rollback target directly from the store.
+                    let target = starting_lengths.to_type_index(addr_type);
+                    let mut stale = Vec::new();
+                    for item in store.range::<AddrHash>(..) {
+                        let (hash, ti) = item?;
+                        if ti >= target {
+                            stale.push(hash);
+                        }
                     }
-                }
-                for hash in stale {
-                    store.remove(hash);
+                    for hash in stale {
+                        store.remove(hash);
+                    }
                 }
             }
         }
@@ -626,6 +871,7 @@ impl Stores {
         let deferred = self.serving_deferred;
         TransactionStoresMut {
             addr_hashes: &mut self.addr_type_to_addr_hash_to_addr_index,
+            h2i_spool: self.h2i_spool.as_deref_mut(),
             addr_tx_indexes: (!deferred).then_some(&mut self.addr_type_to_addr_index_and_tx_index),
             addr_unspent_outpoints: (!deferred)
                 .then_some(&mut self.addr_type_to_addr_index_and_unspent_outpoint),

@@ -7,13 +7,13 @@ use vecdb::{
 use crate::Vecs;
 
 pub trait IndexerLengths: Sized {
-    fn push(&self, vecs: &mut Vecs);
+    fn push(&self, vecs: &mut Vecs, h2i_deferred: bool);
     /// Local lengths before `height`; `None` when a boundary is missing.
     fn at(height: Height, vecs: &Vecs) -> Option<Self>;
 }
 
 impl IndexerLengths for Lengths {
-    fn push(&self, vecs: &mut Vecs) {
+    fn push(&self, vecs: &mut Vecs, h2i_deferred: bool) {
         let height = self.height;
         vecs.transactions
             .first_tx_index
@@ -39,7 +39,9 @@ impl IndexerLengths for Lengths {
             .unknown_script
             .first_index
             .debug_checked_push(height, self.unknown_script_output_index);
-        push_addr_first_indexes(self, vecs);
+        if !h2i_deferred {
+            push_addr_first_indexes(self, vecs);
+        }
     }
 
     fn at(height: Height, vecs: &Vecs) -> Option<Self> {

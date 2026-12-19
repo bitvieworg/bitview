@@ -1,6 +1,6 @@
 use std::{
     fs::{self, File, OpenOptions},
-    io::{self, BufReader, BufWriter, Read, Write},
+    io::{self, BufWriter, Read, Write},
     os::unix::fs::FileExt,
     path::{Path, PathBuf},
     sync::{Arc, Mutex},
@@ -34,11 +34,11 @@ const A2T_CHUNK_ENTRIES: usize = 8_192;
 /// Check `exit.is_shutting_down()` every N records during long scans.
 const EXIT_CHECK_MASK: usize = (1 << 18) - 1;
 
-struct TempDirGuard(PathBuf);
+pub(super) struct TempDirGuard(PathBuf);
 
 impl TempDirGuard {
-    fn create(parent: &Path) -> Result<Self> {
-        let dir = parent.join("bulk_tmp");
+    pub(super) fn create(parent: &Path, name: &str) -> Result<Self> {
+        let dir = parent.join(name);
         if dir.exists() {
             fs::remove_dir_all(&dir)?;
         }
@@ -46,7 +46,7 @@ impl TempDirGuard {
         Ok(Self(dir))
     }
 
-    fn path(&self) -> &Path {
+    pub(super) fn path(&self) -> &Path {
         &self.0
     }
 }
@@ -57,7 +57,7 @@ impl Drop for TempDirGuard {
     }
 }
 
-fn open_nocache_rw(path: &Path) -> io::Result<File> {
+pub(super) fn open_nocache_rw(path: &Path) -> io::Result<File> {
     let file = OpenOptions::new()
         .read(true)
         .write(true)
@@ -68,6 +68,34 @@ fn open_nocache_rw(path: &Path) -> io::Result<File> {
     Ok(file)
 }
 
+pub(super) fn open_nocache_read(path: &Path) -> io::Result<File> {
+    let file = File::open(path)?;
+    set_nocache(&file);
+    Ok(file)
+}
+
+pub(super) fn stream_fixed_records(
+    path: &Path,
+    rec_size: usize,
+    buf: &mut [u8],
+    mut on_rec: impl FnMut(&[u8]) -> io::Result<()>,
+) -> io::Result<()> {
+    let mut file = open_nocache_read(path)?;
+    let mut remaining = file.metadata()?.len() as usize;
+    debug_assert_eq!(remaining % rec_size, 0);
+    let step = (buf.len() / rec_size) * rec_size;
+    debug_assert!(step > 0);
+    while remaining > 0 {
+        let to_read = remaining.min(step);
+        file.read_exact(&mut buf[..to_read])?;
+        for rec in buf[..to_read].chunks_exact(rec_size) {
+            on_rec(rec)?;
+        }
+        remaining -= to_read;
+    }
+    Ok(())
+}
+
 pub(super) fn remove_if_exists(path: &Path) -> io::Result<()> {
     match fs::remove_file(path) {
         Ok(()) => Ok(()),
@@ -76,19 +104,20 @@ pub(super) fn remove_if_exists(path: &Path) -> io::Result<()> {
     }
 }
 
+pub(super) fn frozen_height(height: usize) -> usize {
+    height.saturating_sub(crate::constants::RECHECKED_BLOCKS)
+}
+
 fn frozen_tx_boundary(vecs: &Vecs, lengths: &Lengths) -> Result<u32> {
     let tx_count = lengths.tx_index.to_usize();
-    let frozen_height = lengths
-        .height
-        .to_usize()
-        .saturating_sub(crate::constants::RECHECKED_BLOCKS);
-    if frozen_height == 0 {
+    let frozen_h = frozen_height(lengths.height.to_usize());
+    if frozen_h == 0 {
         return Ok(0);
     }
     let tx_end = vecs
         .transactions
         .first_tx_index
-        .collect_one_at(frozen_height)
+        .collect_one_at(frozen_h)
         .data()?
         .to_usize()
         .min(tx_count);
@@ -232,7 +261,7 @@ impl Stores {
         exit: &Exit,
     ) -> Result<bool> {
         let total = Instant::now();
-        let tmp = TempDirGuard::create(&self.stores_dir)?;
+        let tmp = TempDirGuard::create(&self.stores_dir, "bulk_tmp")?;
         let frozen_tx_end = frozen_tx_boundary(vecs, lengths)?;
 
         if exit.is_shutting_down() {
@@ -377,26 +406,21 @@ impl Stores {
             };
             let mut writer = RadixTxidWriter::create(&self.stores_dir, frozen_tx_end, bucket_bits)?;
             let mut entries: Vec<(u64, u32)> = Vec::new();
-            let mut raw = Vec::new();
+            let mut read_buf = vec![0u8; 1024 * 1024];
             for path in &bucket_paths {
                 if exit.is_shutting_down() {
                     return Ok(false);
                 }
-                let file = File::open(path)?;
-                set_nocache(&file);
-                let len = file.metadata()?.len() as usize;
-                raw.clear();
-                raw.reserve(len);
-                BufReader::with_capacity(1024 * 1024, file).read_to_end(&mut raw)?;
-                let _ = fs::remove_file(path);
-
+                let len = fs::metadata(path)?.len() as usize;
                 entries.clear();
-                entries.reserve(raw.len() / 12);
-                for chunk in raw.as_chunks::<12>().0 {
+                entries.reserve(len / 12);
+                stream_fixed_records(path, 12, &mut read_buf, |chunk| {
                     let k = u64::from_le_bytes(chunk[..8].try_into().unwrap());
                     let ti = u32::from_le_bytes(chunk[8..12].try_into().unwrap());
                     entries.push((k, ti));
-                }
+                    Ok(())
+                })?;
+                remove_if_exists(path)?;
                 entries.par_sort_unstable_by_key(|&(k, _)| k);
                 check_sorted_unique(&entries)?;
                 writer.write_sorted_chunk(&entries)?;

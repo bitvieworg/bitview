@@ -108,28 +108,68 @@ impl Vecs {
     }
 
     /// Whether every stored vec holds exactly `lengths`: its index's rows, stamped as of the block
-    /// before them.
-    pub fn holds(&self, lengths: &Lengths) -> bool {
+    /// before them. While `h2i_deferred` is set, the deferred address-index vectors
+    /// (`outputs.type_index`, `inputs.type_index`, `addrs.*`) are expected to remain empty.
+    pub fn holds_for(&self, lengths: &Lengths, h2i_deferred: bool) -> bool {
         let stamp = stamp_of(lengths);
         self.iter_any_stored_vec().all(|vec| {
-            vec.stamp() == stamp && vec.len() == len_in(lengths, vec.index_type_name())
+            if h2i_deferred && is_deferred_h2i_vec(vec) {
+                vec.len() == 0
+            } else {
+                vec.stamp() == stamp && vec.len() == len_in(lengths, vec.index_type_name())
+            }
         })
     }
 
+    pub fn holds(&self, lengths: &Lengths) -> bool {
+        self.holds_for(lengths, false)
+    }
+
+    /// Truncates the deferred address-index vectors back to 0 (for clean recovery if Pass 2 was
+    /// interrupted before committing).
+    pub fn reset_deferred_h2i_vecs(&mut self) -> Result<()> {
+        let mut truncated = false;
+        for vec in self.iter_any_stored_mut() {
+            if is_deferred_h2i_vec(vec) && vec.len() > 0 {
+                vec.update_stamp(Stamp::default());
+                vec.any_truncate_if_needed_at(0)?;
+                vec.stamped_write(Stamp::default())?;
+                truncated = true;
+            }
+        }
+        if truncated {
+            self.db.flush();
+        }
+        Ok(())
+    }
+
     pub fn flush(&mut self, lengths: &Lengths) -> Result<()> {
-        self.write(lengths)?;
+        self.flush_for(lengths, false)
+    }
+
+    pub fn flush_for(&mut self, lengths: &Lengths, h2i_deferred: bool) -> Result<()> {
+        self.write_for(lengths, h2i_deferred)?;
         self.db.flush();
         Ok(())
     }
 
     /// Writes every stored vec, stamped as of the block before `lengths`.
     pub fn write(&mut self, lengths: &Lengths) -> Result<()> {
+        self.write_for(lengths, false)
+    }
+
+    pub fn write_for(&mut self, lengths: &Lengths, h2i_deferred: bool) -> Result<()> {
         self.blocks.compute_median_times();
         let stamp = stamp_of(lengths);
         let vecs = self.iter_any_stored_mut().collect::<Vec<_>>();
         let count = vecs.len();
-        vecs.into_par_iter()
-            .try_for_each(|vec| vec.stamped_write(stamp))?;
+        vecs.into_par_iter().try_for_each(|vec| {
+            if h2i_deferred && is_deferred_h2i_vec(vec) {
+                Ok(())
+            } else {
+                vec.stamped_write(stamp)
+            }
+        })?;
         self.addrs.clear_pending_lazy_bytes();
         debug_assert_eq!(
             self.iter_any_stored_vec().count(),
@@ -178,4 +218,27 @@ fn len_in(lengths: &Lengths, index_type_name: &str) -> usize {
         .ok()
         .and_then(|index| lengths.get(index))
         .expect("an index the indexer counts")
+}
+
+fn is_deferred_h2i_vec(vec: &dyn AnyStoredVec) -> bool {
+    matches!(
+        vec.name(),
+        "type_index"
+            | "first_p2pk65_address_index"
+            | "p2pk65_bytes"
+            | "first_p2pk33_address_index"
+            | "p2pk33_bytes"
+            | "first_p2pkh_address_index"
+            | "p2pkh_first_txout"
+            | "first_p2sh_address_index"
+            | "p2sh_first_txout"
+            | "first_p2wpkh_address_index"
+            | "p2wpkh_first_txout"
+            | "first_p2wsh_address_index"
+            | "p2wsh_first_txout"
+            | "first_p2tr_address_index"
+            | "p2tr_bytes"
+            | "first_p2a_address_index"
+            | "p2a_bytes"
+    )
 }

@@ -24,7 +24,7 @@ impl BlockProcessor<'_> {
             return Err(Error::Internal("BlockHash prefix collision"));
         }
 
-        self.lengths.push(self.vecs);
+        self.lengths.push(self.vecs, self.stores.is_h2i_deferred());
 
         self.stores.insert_block_height(blockhash_prefix, height);
 

@@ -17,6 +17,7 @@ use brk_exit::Exit;
 pub struct StoresCheckpoint {
     path: PathBuf,
     deferred_path: PathBuf,
+    h2i_deferred_path: PathBuf,
 }
 
 impl StoresCheckpoint {
@@ -24,6 +25,7 @@ impl StoresCheckpoint {
         Self {
             path: stores_path.join("lengths"),
             deferred_path: stores_path.join("serving_deferred"),
+            h2i_deferred_path: stores_path.join("h2i_deferred"),
         }
     }
 
@@ -31,6 +33,31 @@ impl StoresCheckpoint {
     /// deferred for single-pass bulk build at the end of catch-up.
     pub fn is_serving_deferred(&self) -> bool {
         self.deferred_path.exists()
+    }
+
+    /// Whether address deduplication (`h2i0..7`, `addrs.*`, `outputs/inputs.type_index`) is
+    /// deferred into 32-way partitioned spools during from-zero catch-up.
+    pub fn is_h2i_deferred(&self) -> bool {
+        self.h2i_deferred_path.exists()
+    }
+
+    pub fn set_h2i_deferred(&self, deferred: bool) -> Result<()> {
+        debug_assert!(
+            Exit::is_locked(),
+            "h2i_deferred marker updated outside the exit lock"
+        );
+        if deferred {
+            let pending = self.h2i_deferred_path.with_extension("pending");
+            fs::write(&pending, [1u8])?;
+            fs::rename(&pending, &self.h2i_deferred_path)?;
+        } else {
+            match fs::remove_file(&self.h2i_deferred_path) {
+                Ok(()) => {}
+                Err(err) if err.kind() == ErrorKind::NotFound => {}
+                Err(err) => return Err(err.into()),
+            }
+        }
+        Ok(())
     }
 
     pub fn set_serving_deferred(&self, deferred: bool) -> Result<()> {
