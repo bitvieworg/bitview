@@ -22,8 +22,8 @@ use crate::{
     addr::{AddrMetricsState, AddressVecs, Calendar, Changed, MemberState, SHARDS, shard_of},
     balance::Balances,
     block::{
-        AddrBlockEntry, AddrCache, AddrTypeLookup, Outflow, ShardBlocks, TxCounts, TypeBlock,
-        apply_lost, apply_receive, apply_send, for_each_addr_in_block,
+        AddrBlockEntry, AddrCache, AddrTypeLookup, GroupScratch, Outflow, ShardBlocks, TxCounts,
+        TypeBlock, apply_lost, apply_receive, apply_send, for_each_addr_in_block,
     },
     compute::write::{UnpublishedState, write},
     exposure::Exposure,
@@ -236,15 +236,13 @@ fn run_blocks(
         let offset = batch.blocks.start - start_usize;
         let end_offset = batch.blocks.end - start_usize;
         let BatchColumns {
-            output_values,
             output_types,
             output_indexes,
-            input_values,
-            input_heights,
             input_types,
             input_indexes,
             tx_in_counts,
             tx_out_counts,
+            ..
         } = columns;
 
         let first_addr_indexes = ByAddrType::from_fn(|id| id.select(&first_indexes)[offset]);
@@ -298,27 +296,20 @@ fn run_blocks(
                     .blocks
                     .clone()
                     .into_par_iter()
-                    .map(|height| {
+                    .map_init(GroupScratch::default, |scratch, height| {
                         let (first, tx_range) = batch.block_txs(height);
                         let txs = TxCounts {
                             first,
                             inputs: &tx_in_counts[tx_range.clone()],
                             outputs: &tx_out_counts[tx_range],
                         };
-                        let output_range = batch.block_outputs(height);
-                        // Omit this block's coinbase, including coinbase-only blocks.
-                        let input_range = batch.block_spends(height);
                         let mut blocks = ShardBlocks::default();
                         let direct_reuse = for_each_addr_in_block(
-                            txs.input_txs().skip(1),
-                            &input_values[input_range.clone()],
-                            &input_types[input_range.clone()],
-                            &input_indexes[input_range.clone()],
-                            &input_heights[input_range],
-                            txs.output_txs(),
-                            &output_values[output_range.clone()],
-                            &output_types[output_range.clone()],
-                            &output_indexes[output_range],
+                            height,
+                            batch,
+                            columns,
+                            &txs,
+                            scratch,
                             |ev| {
                                 let block =
                                     ev.addr_type.select_mut(&mut blocks[shard_of(ev.type_index)]);
