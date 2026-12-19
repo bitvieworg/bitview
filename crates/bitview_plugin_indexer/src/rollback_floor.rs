@@ -4,7 +4,7 @@ use std::{
     path::{Path, PathBuf},
 };
 
-use brk_error::Result;
+use brk_error::{IoAt, Result};
 use brk_exit::Exit;
 use brk_types::Height;
 
@@ -26,7 +26,7 @@ impl RollbackFloor {
                 Height::from(u32::from_le_bytes(bytes))
             })),
             Err(err) if err.kind() == ErrorKind::NotFound => None,
-            Err(err) => return Err(err.into()),
+            Err(err) => return Err(err).at(&path),
         };
         Ok(Self { path, height })
     }
@@ -42,8 +42,8 @@ impl RollbackFloor {
         }
         debug_assert!(Exit::is_locked(), "rollback floor lowered outside the exit lock");
         let pending = self.path.with_extension("pending");
-        fs::write(&pending, u32::from(height).to_le_bytes())?;
-        fs::rename(&pending, &self.path)?;
+        fs::write(&pending, u32::from(height).to_le_bytes()).at(&pending)?;
+        fs::rename(&pending, &self.path).at(&self.path)?;
         self.height = Some(height);
         Ok(())
     }
@@ -51,7 +51,7 @@ impl RollbackFloor {
     pub(crate) fn clear(&mut self) -> Result<()> {
         if self.height.take().is_some() {
             debug_assert!(Exit::is_locked(), "rollback floor cleared outside the exit lock");
-            fs::remove_file(&self.path)?;
+            fs::remove_file(&self.path).at(&self.path)?;
         }
         Ok(())
     }

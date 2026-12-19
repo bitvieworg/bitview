@@ -6,7 +6,7 @@ use std::{
     path::{Path, PathBuf},
 };
 
-use brk_error::{Error, Result};
+use brk_error::{Error, IoAt, Result};
 use brk_exit::Exit;
 use tracing::warn;
 use vecdb::{Database, PAGE_SIZE, Version};
@@ -63,8 +63,9 @@ impl PluginStorage {
         keep: impl Fn(&OsStr) -> bool,
         reason: &str,
     ) -> Result<()> {
-        for entry in fs::read_dir(Self::plugins_path(context))? {
-            let entry = entry?;
+        let plugins = Self::plugins_path(context);
+        for entry in fs::read_dir(&plugins).at(&plugins)? {
+            let entry = entry.at(&plugins)?;
             if keep(&entry.file_name()) {
                 continue;
             }

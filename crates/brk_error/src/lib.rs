@@ -31,16 +31,32 @@ use vecdb::RawDBError;
 
 pub type Result<T> = StdResult<T, Error>;
 
-/// In plugin code, a missing value fails the computation with an internal error instead of a
-/// panic, which aborts the process (`panic = "abort"`).
+/// In plugin code, a missing value fails the computation with an error naming the caller's file
+/// and line instead of a panic, which aborts the process (`panic = "abort"`).
 pub trait OptionData<T> {
     fn data(self) -> Result<T>;
 }
 
 impl<T> OptionData<T> for Option<T> {
+    #[track_caller]
     #[inline]
     fn data(self) -> Result<T> {
-        self.ok_or(Error::Internal("data unavailable"))
+        match self {
+            Some(value) => Ok(value),
+            None => Err(Error::DataUnavailable(Location::caller())),
+        }
+    }
+}
+
+/// Names the file an I/O failure was about: the system's text alone ("Permission denied (os
+/// error 13)") doesn't say which.
+pub trait IoAt<T> {
+    fn at(self, path: &Path) -> Result<T>;
+}
+
+impl<T> IoAt<T> for io::Result<T> {
+    fn at(self, path: &Path) -> Result<T> {
+        self.map_err(|error| Error::from(error).context(path.display().to_string()))
     }
 }
 
@@ -94,7 +110,8 @@ pub enum Error {
         source: Box<Error>,
     },
 
-    /// What was running when `source` stopped it (a plugin's compute, a commit).
+    /// What was running, or the file it was about, when `source` stopped it (a plugin's compute,
+    /// a commit, a path).
     #[error("{what}: {source}")]
     Context {
         what: Cow<'static, str>,
@@ -180,6 +197,10 @@ pub enum Error {
 
     #[error("Internal error: {0}")]
     Internal(&'static str),
+
+    /// A value the code needed was missing: [`OptionData::data`] at this site.
+    #[error("data unavailable at {0}")]
+    DataUnavailable(&'static Location<'static>),
 
     /// A request asking for more than one of the server's bounds serves.
     #[error("{0}")]

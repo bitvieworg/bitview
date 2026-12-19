@@ -3,7 +3,7 @@ use std::{collections::HashSet, fs};
 use bitview_plugin::{
     BootstrapAction, ComputePluginSet, ImportContext, PluginId, PluginStorage, UpdateContext,
 };
-use brk_error::{Error, Result};
+use brk_error::{Error, IoAt, Result};
 use tracing::info;
 
 use crate::update::bootstrap_update;
@@ -21,7 +21,8 @@ fn sync_plugin_dirs(
 
     let plugins_path = PluginStorage::plugins_path(context);
     for id in &active_ids {
-        fs::create_dir_all(plugins_path.join(id.as_str()))?;
+        let path = plugins_path.join(id.as_str());
+        fs::create_dir_all(&path).at(&path)?;
     }
     PluginStorage::remove_plugin_data(
         context,
