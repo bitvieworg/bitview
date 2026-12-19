@@ -3,7 +3,7 @@ mod pass1;
 mod pass2;
 mod spool;
 
-use std::{io, sync::mpsc, thread, time::Instant};
+use std::{collections::BTreeMap, io, sync::mpsc, thread, time::Instant};
 
 use bitview_cohort::{AddressTypeId, AmountRange};
 use bitview_compute::WRITE_INTERVAL;
@@ -37,9 +37,11 @@ use pass1::{Pass1Output, run_pass1};
 use pass2::{Pass2Context, replay_partition};
 use spool::PART_LEN;
 
-/// Cap on partitions replayed concurrently in one Pass 2 wave, keeping transient `PartitionStore`
-/// memory bounded (`<= ~1.4 GiB` on dense tip waves) independently of host core count.
-const MAX_PASS2_WAVE: usize = 6;
+/// Maximum partitions replayed concurrently in Pass 2 (`PartitionStore` working sets).
+const MAX_PASS2_WORKERS: usize = 12;
+/// Maximum in-flight + out-of-order compacted `BulkPartitionState`s awaiting sequential state
+/// writes (`<= 20` buffered compacted states beyond 12 active workers). Peak RSS is measured on m6-1.
+const MAX_PASS2_PENDING: usize = 32;
 
 /// Groups all storage `AddrTypeId`s by their analytics `AddressTypeId` (`None` for P2A) so one
 /// `slice_type_deltas` buffer (~277 MiB) is reused across all analytics types and `P2PK` merges
@@ -85,8 +87,8 @@ fn slice_len(slice: usize, end_usize: usize) -> usize {
 /// 1. **Pass 1 (Chronological stream):** computes `direct_reuse` and `outflows` via a 16-sharded
 ///    `HashedSpentBits` bitset while radix-partitioning all address events into `PART_LEN`-sized
 ///    `F_NOCACHE` unlinked tempfiles (~50–70 GB transient on mainnet).
-/// 2. **Pass 2 (Partition-major, parallel waves):** replays each contiguous partition in a
-///    direct-indexed `PartitionStore`, writes completed partition waves directly
+/// 2. **Pass 2 (Partition-major, sliding-window pipeline):** replays each contiguous partition in a
+///    direct-indexed `PartitionStore`, writes completed partitions sequentially
 ///    to `vecs.state` in ascending `type_index` order (unstamped, under `exit.lock()`), flushes
 ///    each `vecs.types[id]` immediately on group completion, accumulates `all`, `never_spent`,
 ///    and balance `bands` per-block deltas directly in RAM per slice (~1.86 GB on mainnet), and
@@ -142,7 +144,7 @@ pub fn process_bulk_from_zero(
         part_counts,
     } = run_pass1(vecs.db.path(), &totals, env, columns, end_usize)?;
 
-    // Pass 2: partition-major replay, wave writes to `vecs.state`, and `vecs.types`.
+    // Pass 2: partition-major replay, ordered writes to `vecs.state`, and `vecs.types`.
     let pass2_started = Instant::now();
     let total_addrs: usize = totals.values().copied().sum();
     {
@@ -166,7 +168,7 @@ pub fn process_bulk_from_zero(
         .map(|s| Mutex::new(SharedSliceDeltas::new(slice_len(s, end_usize))))
         .collect();
     let mut global_breakdown = Breakdown::default();
-    let wave_size = rayon::current_num_threads().clamp(1, MAX_PASS2_WAVE);
+    let max_workers = rayon::current_num_threads().clamp(1, MAX_PASS2_WORKERS);
 
     for (addr_type_opt, storage_ids) in pass2_groups() {
         if addr_type_opt.is_some() {
@@ -192,38 +194,91 @@ pub fn process_bulk_from_zero(
             if num_parts == 0 {
                 continue;
             }
-
-            for wave_start in (0..num_parts).step_by(wave_size) {
-                exit.park_if_shutting_down();
-                let wave_end = num_parts.min(wave_start + wave_size);
-                let jobs: Vec<_> = (wave_start..wave_end)
-                    .map(|local_part| {
-                        let part_len = (total - local_part * PART_LEN).min(PART_LEN);
-                        let file = spools.take_file(base + local_part);
-                        (local_part, part_len, file)
-                    })
-                    .collect();
-
-                let results = jobs
-                    .into_par_iter()
-                    .map(|(local_part, part_len, file)| {
-                        replay_partition(storage_id, local_part, part_len, file, &ctx)
-                    })
-                    .collect::<std::io::Result<Vec<_>>>()?;
-
-                let mut states = Vec::with_capacity(results.len());
-                for (state, breakdown) in results {
+            if num_parts == 1 || rayon::current_num_threads() <= 1 {
+                for local_part in 0..num_parts {
+                    let part_len = (total - local_part * PART_LEN).min(PART_LEN);
+                    let file = spools.take_file(base + local_part);
+                    let (state, breakdown) =
+                        replay_partition(storage_id, local_part, part_len, file, &ctx)?;
                     if let Some(bd) = breakdown {
                         global_breakdown.add_assign(&bd);
                     }
-                    states.push(state);
+                    {
+                        let _lock = exit.lock();
+                        vecs.state.write_bulk_partitions(storage_id, vec![state])?;
+                    }
+                    exit.park_if_shutting_down();
                 }
-                {
-                    let _lock = exit.lock();
-                    vecs.state.write_bulk_partitions(storage_id, states)?;
-                }
-                exit.park_if_shutting_down();
+                continue;
             }
+
+            struct PanicGuard<T>(Option<mpsc::Sender<Option<T>>>);
+            impl<T> Drop for PanicGuard<T> {
+                fn drop(&mut self) {
+                    if let Some(tx) = self.0.take() {
+                        let _ = tx.send(None);
+                    }
+                }
+            }
+
+            let (tx, rx) = mpsc::channel();
+            let mut tx = Some(tx);
+            let mut pending = BTreeMap::new();
+            let mut next_submit = 0usize;
+            let mut next_write = 0usize;
+            let mut active = 0usize;
+
+            rayon::in_place_scope(|scope| -> Result<()> {
+                while next_write < num_parts {
+                    while next_submit < num_parts
+                        && active < max_workers
+                        && pending.len() + active < MAX_PASS2_PENDING
+                    {
+                        let local_part = next_submit;
+                        next_submit += 1;
+                        active += 1;
+                        let part_len = (total - local_part * PART_LEN).min(PART_LEN);
+                        let file = spools.take_file(base + local_part);
+                        let mut guard =
+                            PanicGuard(Some(tx.as_ref().expect("pass2 sender live").clone()));
+                        let ctx = &ctx;
+                        scope.spawn(move |_| {
+                            let res = replay_partition(storage_id, local_part, part_len, file, ctx);
+                            if let Some(worker_tx) = guard.0.take() {
+                                let _ = worker_tx.send(Some((local_part, res)));
+                            }
+                        });
+                    }
+                    if next_submit == num_parts {
+                        tx = None;
+                    }
+
+                    let Some((done_part, res)) = rx.recv().expect("pass2 worker channel closed")
+                    else {
+                        // A worker panicked: exit the loop so `in_place_scope` propagates it.
+                        return Ok(());
+                    };
+                    active -= 1;
+                    pending.insert(done_part, res?);
+
+                    let mut ready_states = Vec::new();
+                    while let Some((state, breakdown)) = pending.remove(&next_write) {
+                        if let Some(bd) = breakdown {
+                            global_breakdown.add_assign(&bd);
+                        }
+                        ready_states.push(state);
+                        next_write += 1;
+                    }
+                    if !ready_states.is_empty() {
+                        {
+                            let _lock = exit.lock();
+                            vecs.state.write_bulk_partitions(storage_id, ready_states)?;
+                        }
+                        exit.park_if_shutting_down();
+                    }
+                }
+                Ok(())
+            })?;
         }
 
         if let Some(addr_type_id) = addr_type_opt {

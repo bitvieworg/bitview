@@ -37,10 +37,10 @@ impl ComputePlugin for Vecs {
                 let mut workspace = Workspace::new(indexer, mappings, &output_heights);
                 // The bulk, then the protected tail, written with its undo: an ordinary update is
                 // the tail alone. From genesis, the 3-pass partition-major bulk engine radix-spools
-                // events into partition-local slices (~50–70 GB transient), replays them in bounded
-                // parallel waves while flushing `vecs.state` and `vecs.types`, and emits the
-                // remaining series in chronological time slices; incremental catch-ups use the
-                // bounded cache and flush every `WRITE_INTERVAL` blocks.
+                // events into partition-local slices (~50–70 GB transient), replays them through a
+                // bounded sliding-window pipeline while flushing `vecs.state` and `vecs.types`, and
+                // emits the remaining series in chronological time slices; incremental catch-ups
+                // use the bounded cache and flush every `WRITE_INTERVAL` blocks.
                 let env = ReplayEnv {
                     indexer,
                     mappings,
