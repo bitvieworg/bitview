@@ -62,7 +62,7 @@ impl Query {
 impl Query {
     /// The genesis output's value, when it pays this address: the chain's first output, as the
     /// indexer stored it (its key differs by network, and on testnet4 it is no address).
-    fn genesis_output_of(
+    pub(super) fn genesis_output_of(
         &self,
         output_type: OutputType,
         type_index: TypeIndex,
