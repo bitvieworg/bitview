@@ -404,37 +404,45 @@ pub(crate) fn scan_block_bytes(
 
     let eval_slice = |slice: &[CandidateTx]| -> Vec<Eligible> {
         let mut cache = caches.lock();
-        let mut pubkeys = Vec::new();
-        let mut out = Vec::with_capacity(slice.len());
+        cache.begin_batch();
         for cand in slice {
-            pubkeys.clear();
             for key in &cand_keys[cand.keys.clone()] {
                 if let Some(pk) = cache.get_or_parse(key) {
-                    pubkeys.push(pk);
+                    cache.push_batch_key(pk);
                 }
             }
-            let Some(tweak) = tweaker.tweak(&cand.smallest_outpoint, &pubkeys) else {
-                continue;
-            };
-            let has_off_curve_key =
-                scratch.new_outputs[cand.p2tr_outputs.clone()]
-                    .iter()
-                    .any(|&(x, txout_index)| {
-                        if spent.is_spent(txout_index) {
-                            #[cfg(debug_assertions)]
-                            debug_assert!(
-                                is_on_curve(x),
-                                "BIP-341 consensus-spent P2TR output {txout_index} off curve",
-                            );
-                            return false;
-                        }
-                        cache.get_or_parse(&even(x)).is_none()
-                    });
-            out.push(Eligible {
-                tx_index: cand.tx_index,
-                tweak,
-                has_off_curve_key,
-            });
+            cache.end_batch_candidate();
+        }
+        let mut out = Vec::with_capacity(slice.len());
+        let mut cand_indices = Vec::with_capacity(slice.len());
+        tweaker.tweak_batch(
+            &mut cache,
+            slice.len(),
+            |i| slice[i].smallest_outpoint,
+            bulk,
+            |idx, tweak| {
+                out.push(Eligible {
+                    tx_index: slice[idx].tx_index,
+                    tweak,
+                    has_off_curve_key: false,
+                });
+                cand_indices.push(idx);
+            },
+        );
+        for (eligible, idx) in out.iter_mut().zip(cand_indices) {
+            eligible.has_off_curve_key = scratch.new_outputs[slice[idx].p2tr_outputs.clone()]
+                .iter()
+                .any(|&(x, txout_index)| {
+                    if spent.is_spent(txout_index) {
+                        #[cfg(debug_assertions)]
+                        debug_assert!(
+                            is_on_curve(x),
+                            "BIP-341 consensus-spent P2TR output {txout_index} off curve",
+                        );
+                        return false;
+                    }
+                    cache.get_or_parse(&even(x)).is_none()
+                });
         }
         out
     };
