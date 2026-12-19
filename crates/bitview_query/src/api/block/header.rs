@@ -3,7 +3,7 @@ use bitcoin::{
     hashes::Hash, hex::DisplayHex,
 };
 use bitview_types::BlockHeader;
-use brk_types::{BlkPosition, BlockHash, Height};
+use brk_types::{BlkPosition, BlockHash, Height, sha256d};
 use vecdb::ReadableVec;
 
 use crate::{Error, OptionData, Query, ReadPin, Result, check_bound};
@@ -67,7 +67,7 @@ impl Query {
         let position = self.block_position(height, guard)?;
         let bytes = self.reader().read_raw_bytes(position, HEADER_SIZE)?;
         Self::verify_header(&bytes, hash).map_err(|error| {
-            let found = BlockHash::from(BitcoinBlockHash::hash(&bytes));
+            let found = BlockHash::from(BitcoinBlockHash::from_byte_array(sha256d(&bytes)));
             std::io::Error::other(format!(
                 "{error} at height {height}: expected {hash}, found {found}, blk path {}",
                 self.reader().blk_path(position.blk_index()).display()
@@ -89,7 +89,7 @@ impl Query {
 
     pub(crate) fn verify_header(bytes: &[u8], expected_hash: &BlockHash) -> Result<()> {
         debug_assert_eq!(bytes.len(), HEADER_SIZE);
-        if BlockHash::from(BitcoinBlockHash::hash(bytes)) != *expected_hash {
+        if sha256d(bytes) != **expected_hash {
             return Err(Error::Internal("Block header differs from index"));
         }
         Ok(())
