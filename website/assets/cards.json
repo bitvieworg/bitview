@@ -24,6 +24,8 @@
     "ledger": { "url": "/ledger/", "own": true },
     "sponsors": { "url": "/sponsors/", "own": true },
     "support": { "url": "/support/", "own": true },
+    "about": { "url": "/about/", "own": true },
+    "self-host": { "url": "/self-host/", "own": true },
     "terms": { "url": "/terms/", "own": true },
     "privacy": { "url": "/privacy/", "own": true }
   }
