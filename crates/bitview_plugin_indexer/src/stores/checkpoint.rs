@@ -42,35 +42,24 @@ impl StoresCheckpoint {
     }
 
     pub fn set_h2i_deferred(&self, deferred: bool) -> Result<()> {
-        debug_assert!(
-            Exit::is_locked(),
-            "h2i_deferred marker updated outside the exit lock"
-        );
-        if deferred {
-            let pending = self.h2i_deferred_path.with_extension("pending");
-            fs::write(&pending, [1u8])?;
-            fs::rename(&pending, &self.h2i_deferred_path)?;
-        } else {
-            match fs::remove_file(&self.h2i_deferred_path) {
-                Ok(()) => {}
-                Err(err) if err.kind() == ErrorKind::NotFound => {}
-                Err(err) => return Err(err.into()),
-            }
-        }
-        Ok(())
+        Self::set_marker(&self.h2i_deferred_path, "h2i_deferred", deferred)
     }
 
     pub fn set_serving_deferred(&self, deferred: bool) -> Result<()> {
+        Self::set_marker(&self.deferred_path, "serving_deferred", deferred)
+    }
+
+    fn set_marker(path: &Path, name: &str, deferred: bool) -> Result<()> {
         debug_assert!(
             Exit::is_locked(),
-            "serving_deferred marker updated outside the exit lock"
+            "{name} marker updated outside the exit lock"
         );
         if deferred {
-            let pending = self.deferred_path.with_extension("pending");
+            let pending = path.with_extension("pending");
             fs::write(&pending, [1u8])?;
-            fs::rename(&pending, &self.deferred_path)?;
+            fs::rename(&pending, path)?;
         } else {
-            match fs::remove_file(&self.deferred_path) {
+            match fs::remove_file(path) {
                 Ok(()) => {}
                 Err(err) if err.kind() == ErrorKind::NotFound => {}
                 Err(err) => return Err(err.into()),
@@ -91,7 +80,10 @@ impl StoresCheckpoint {
     }
 
     pub fn write(&self, lengths: &Lengths) -> Result<()> {
-        debug_assert!(Exit::is_locked(), "stores checkpoint written outside the exit lock");
+        debug_assert!(
+            Exit::is_locked(),
+            "stores checkpoint written outside the exit lock"
+        );
         let pending = self.path.with_extension("pending");
         fs::write(&pending, encode(lengths))?;
         fs::rename(&pending, &self.path)?;

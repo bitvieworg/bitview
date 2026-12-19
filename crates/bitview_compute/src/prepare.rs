@@ -4,7 +4,7 @@ use brk_error::Result;
 use brk_exit::Exit;
 use brk_types::Version;
 use rayon::prelude::*;
-use vecdb::{AnyStoredVec, AnyVec};
+use vecdb::{AnyStoredVec, AnyVec, Database};
 
 /// Rows a long computation pushes between flushes, bounding the work a soft quit loses.
 pub const WRITE_INTERVAL: usize = 10_000;
@@ -150,4 +150,30 @@ pub fn par_waves<T: Send>(
         }
     }
     Ok(())
+}
+
+/// Runs `left` and `right` in parallel via [`rayon::join`] and propagates the first error.
+#[inline]
+pub fn try_join(
+    left: impl FnOnce() -> Result<()> + Send,
+    right: impl FnOnce() -> Result<()> + Send,
+) -> Result<()> {
+    let (a, b) = rayon::join(left, right);
+    a?;
+    b
+}
+
+/// Runs a deferred tail computation after parking on a pending shutdown, calling `compact`
+/// with `db` once `work` finishes without error.
+#[inline]
+pub fn run_tail<'a, T>(
+    db: &'a Database,
+    exit: &Exit,
+    work: impl FnOnce() -> Result<T>,
+    compact: impl FnOnce(&'a Database),
+) -> Result<T> {
+    exit.park_if_shutting_down();
+    let result = work()?;
+    compact(db);
+    Ok(result)
 }

@@ -1,10 +1,10 @@
+use bitview_compute::{run_tail, try_join};
 use bitview_plugin::{ComputePlugin, UpdateContext, compute_items};
 use bitview_plugin_mappings::HeightOfVec;
 use bitview_primitives::{Count32, TxInIndex, TxOutIndex};
 use bitview_vecs::{CachedSeries, PerBlockFullFromCumulative, ValuePerBlockCumulativeRolling};
 use brk_error::Result;
 use brk_types::Sats;
-use rayon::join;
 use statedb::Creations;
 use vecdb::{AnyVec, Database};
 
@@ -35,11 +35,16 @@ impl<'a> Tail<'a> {
         dependencies: Dependencies<'_>,
         context: UpdateContext<'_>,
     ) -> Result<&'a HeightOfVec<TxOutIndex, TxInIndex>> {
-        context.exit().park_if_shutting_down();
-        let db = self.db;
-        let spent = self.compute_inner(dependencies, context)?;
-        context.compact_database(db);
-        Ok(spent.spending_txin_height())
+        run_tail(
+            self.db,
+            context.exit(),
+            || {
+                Ok(self
+                    .compute_inner(dependencies, context)?
+                    .spending_txin_height())
+            },
+            |db| context.compact_database(db),
+        )
     }
 
     fn compute_inner(
@@ -52,33 +57,24 @@ impl<'a> Tail<'a> {
             mappings,
             price,
         } = dependencies;
-        let Self {
-            spent,
-            count,
-            types,
-            op_return_value,
-            pubkeys,
-            ..
-        } = self;
         let exit = context.exit();
         let start = indexer.compute_start().height;
+        let spot_cents = &price.spot.cents.height;
 
         // Each walk over every output in place (see `dispatch::spread`).
-        spent.compute(indexer, mappings, exit)?;
-        count.compute(start, &mappings.lookback.window_starts(), exit)?;
-        let (counts, fiat) = join(
-            || types.compute(indexer, exit),
-            || op_return_value.compute_cents(start, &price.spot.cents.height, exit),
-        );
-        counts?;
-        fiat?;
-        for output in types.values.iter_mut() {
-            output
-                .value
-                .compute_cents(start, &price.spot.cents.height, exit)?;
+        self.spent.compute(indexer, mappings, exit)?;
+        self.count
+            .compute(start, &mappings.lookback.window_starts(), exit)?;
+        try_join(
+            || self.types.compute(indexer, exit),
+            || self.op_return_value.compute_cents(start, spot_cents, exit),
+        )?;
+        for output in self.types.values.iter_mut() {
+            output.value.compute_cents(start, spot_cents, exit)?;
         }
-        pubkeys.compute(start, &indexer.vecs().transactions.counters, exit)?;
-        Ok(spent)
+        self.pubkeys
+            .compute(start, &indexer.vecs().transactions.counters, exit)?;
+        Ok(self.spent)
     }
 }
 
@@ -99,47 +95,34 @@ impl Vecs {
         dependencies: Dependencies<'_>,
         context: UpdateContext<'_>,
     ) -> Result<(&'a Creations, &'a CachedSeries<Sats>, Tail<'a>)> {
-        let Dependencies { indexer, .. } = dependencies;
-        let Vecs {
-            db,
-            creations,
-            spent,
-            count,
-            types,
-            op_return_value,
-            unspendable_value,
-            coinbase,
-            pubkeys,
-            ..
-        } = self;
-        let exit = context.exit();
+        let indexer = dependencies.indexer;
         let start = indexer.compute_start().height;
-        let outputs = &indexer.vecs().outputs;
+        let end = indexer.vecs().outputs.first_txout_index.len();
 
         // Price-independent output facts; require neither Inputs nor transaction analysis.
         value::compute_sats(
             value::Targets {
-                op_return: &mut op_return_value.cumulative.sats.height,
-                unspendable_value,
-                values: &mut types.values,
-                coinbase,
+                op_return: &mut self.op_return_value.cumulative.sats.height,
+                unspendable_value: &mut self.unspendable_value,
+                values: &mut self.types.values,
+                coinbase: &mut self.coinbase,
             },
-            creations,
-            usize::from(start)..outputs.first_txout_index.len(),
+            &mut self.creations,
+            usize::from(start)..end,
             indexer,
-            exit,
+            context.exit(),
         )?;
-        db.flush();
+        self.db.flush();
         Ok((
-            creations,
-            unspendable_value,
+            &self.creations,
+            &self.unspendable_value,
             Tail {
-                db,
-                spent,
-                count,
-                types,
-                op_return_value,
-                pubkeys,
+                db: &self.db,
+                spent: &mut self.spent,
+                count: &mut self.count,
+                types: &mut self.types,
+                op_return_value: &mut self.op_return_value,
+                pubkeys: &mut self.pubkeys,
             },
         ))
     }

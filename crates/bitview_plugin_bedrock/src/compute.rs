@@ -109,12 +109,8 @@ impl Vecs {
             + source_version
             + self.day_of_height.version()
             + self.first_height.version();
-        let ranked_days = prepare_computed(
-            day_vecs(&mut self.modes),
-            rank_version,
-            usize::MAX,
-            exit,
-        )?;
+        let ranked_days =
+            prepare_computed(day_vecs(&mut self.modes), rank_version, usize::MAX, exit)?;
         let range = inputs.prepare(
             self.modes
                 .iter_mut()
@@ -198,7 +194,7 @@ impl Vecs {
         let coinflow_mobility = &cache.coinflow;
         let calibrations = &cache.calibrations;
 
-        Ok(urpd_consumer(
+        Ok(urpd_consumer::<false, _, _, _, _>(
             range,
             walk_scratch,
             (modes, cal_slot, Some(calibration), Instant::now()),
@@ -217,7 +213,7 @@ impl Vecs {
                     }),
                 }
             },
-            move |worker, scratch, height, cells| {
+            move |worker, scratch, height, cells, _| {
                 let index = usize::from(height);
                 let calibrations = &calibrations[index - start];
                 let mut result = BlockResult::undefined();
@@ -245,10 +241,8 @@ impl Vecs {
             },
             move |(modes, _, _, last_progress), height, result| {
                 let calibrations = &calibrations[usize::from(height) - start];
-                for ((vecs, result), calibrations) in modes
-                    .iter_mut()
-                    .zip(result.iter())
-                    .zip(calibrations.iter())
+                for ((vecs, result), calibrations) in
+                    modes.iter_mut().zip(result.iter()).zip(calibrations.iter())
                 {
                     vecs.push(result, calibrations);
                 }
@@ -297,7 +291,12 @@ impl Vecs {
             self.modes
                 .iter()
                 .flat_map(|vecs| vecs.measures.iter())
-                .flat_map(|vecs| [&vecs.depth_stored as &dyn AnyVec, &vecs.marks_at_spot_stored])
+                .flat_map(|vecs| {
+                    [
+                        &vecs.depth_stored as &dyn AnyVec,
+                        &vecs.marks_at_spot_stored,
+                    ]
+                })
                 .chain([prices as &dyn AnyVec, &self.timestamps])
                 .chain(supplies.iter().map(|vec| *vec as &dyn AnyVec))
                 .chain(wakefulness.iter().map(|vec| *vec as &dyn AnyVec))
@@ -415,8 +414,7 @@ fn weights<V: ReadableVec<Height, BoundedRatio>>(
 ) -> AgeRange<f64> {
     AgeRange::from_fn(|age| {
         let weight = age.select_mut(cursors).get(height);
-        resolve_cohort_weight(weight, *age.select(supplies))
-            .map_or(0.0, f64::from)
+        resolve_cohort_weight(weight, *age.select(supplies)).map_or(0.0, f64::from)
     })
 }
 

@@ -13,7 +13,7 @@ use super::{
     CostBasisVecs,
     metric_buckets::{CohortBlock, MetricBuckets},
 };
-use crate::{COMPUTE_VERSION, UrpdHistory, UrpdWalkConsumer, urpd_walk::tiled_consumer};
+use crate::{COMPUTE_VERSION, UrpdHistory, UrpdWalkConsumer, urpd_consumer};
 
 const COHORTS: usize = AgeAggregateId::ALL.len();
 
@@ -50,7 +50,7 @@ pub fn cost_basis_consumer<'a>(
     let end = rows.end;
     let from = Height::from(recompute_from);
     let age_ranges: [_; COHORTS] = array::from_fn(|i| AgeAggregateId::ALL[i].age_range_ids());
-    Ok(tiled_consumer(
+    Ok(urpd_consumer::<true, _, _, _, _>(
         rows,
         scratch,
         cohorts,
@@ -64,6 +64,7 @@ pub fn cost_basis_consumer<'a>(
             }),
         },
         move |worker, buckets, height, cells, tiles| {
+            let tiles = tiles.expect("tiled consumer requires tiles");
             let close = worker
                 .spot
                 .get(usize::from(height))
@@ -80,13 +81,9 @@ pub fn cost_basis_consumer<'a>(
             else {
                 return Ok(None);
             };
-            Ok(Some(buckets.compute(
-                cells,
-                tiles,
-                &weights,
-                age_ranges,
-                close,
-            )))
+            Ok(Some(
+                buckets.compute(cells, tiles, &weights, age_ranges, close),
+            ))
         },
         move |cohorts, height, block| {
             push_block(cohorts, block.as_ref());

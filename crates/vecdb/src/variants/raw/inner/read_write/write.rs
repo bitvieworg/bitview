@@ -30,17 +30,7 @@ where
 
     /// Appends `values` directly without staging them through the `pushed` buffer.
     pub fn write_slice(&mut self, values: &[T]) -> Result<bool> {
-        let flushed = if !self.base.pushed().is_empty() {
-            self.write()?
-        } else {
-            false
-        };
-        let guard = self.header().begin_write()?;
-        let result = self.write_slice_inner(values);
-        if result.is_ok() {
-            self.base.unwritten_baseline = false;
-        }
-        guard.finish(result.map(|wrote| flushed || wrote))
+        self.write_direct(|this| this.write_slice_inner(values))
     }
 
     /// Appends the pushed values after the stored length, cutting a pending truncation.

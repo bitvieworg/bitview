@@ -317,7 +317,7 @@ impl Snapshots {
     }
     /// Appends `state` as a retained snapshot.
     #[cfg(test)]
-    pub fn retain(&mut self, state: &State, versions: (u64, u64)) -> Result<()> {
+    pub(crate) fn retain(&mut self, state: &State, versions: (u64, u64)) -> Result<()> {
         let counts: Vec<u64> = state.counts().iter().map(|&c| u64::from(c)).collect();
         self.retain_batch(&[(state.sats(), counts.as_slice(), state.hash())], versions)
     }

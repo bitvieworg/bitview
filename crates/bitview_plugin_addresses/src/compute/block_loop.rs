@@ -22,8 +22,8 @@ use crate::{
     addr::{AddrMetricsState, AddressVecs, Calendar, Changed, MemberState, SHARDS, shard_of},
     balance::Balances,
     block::{
-        AddrBlockEntry, AddrCache, AddrTypeLookup, GroupScratch, Outflow, ShardBlocks, TxCounts,
-        TypeBlock, apply_lost, apply_receive, apply_send, for_each_addr_in_block,
+        AddrBlockEntry, AddrCache, AddrTypeLookup, GroupScratch, Outflow, OutflowKind, ShardBlocks,
+        TxCounts, TypeBlock, apply_outflow, apply_receive, for_each_addr_in_block,
     },
     compute::write::{UnpublishedState, write},
     exposure::Exposure,
@@ -304,15 +304,11 @@ fn run_blocks(
                             outputs: &tx_out_counts[tx_range],
                         };
                         let mut blocks = ShardBlocks::default();
-                        let direct_reuse = for_each_addr_in_block(
-                            height,
-                            batch,
-                            columns,
-                            &txs,
-                            scratch,
-                            |ev| {
-                                let block =
-                                    ev.addr_type.select_mut(&mut blocks[shard_of(ev.type_index)]);
+                        let direct_reuse =
+                            for_each_addr_in_block(height, batch, columns, &txs, scratch, |ev| {
+                                let block = ev
+                                    .addr_type
+                                    .select_mut(&mut blocks[shard_of(ev.type_index)]);
                                 block.entries.push(AddrBlockEntry {
                                     type_index: ev.type_index,
                                     tx_count: ev.tx_count,
@@ -326,8 +322,7 @@ fn run_blocks(
                                         prices[s.creation_height as usize],
                                     )
                                 }));
-                            },
-                        );
+                            });
                         (blocks, direct_reuse)
                     })
                     .collect::<Vec<_>>();
@@ -518,8 +513,8 @@ fn process_shard(
     } else {
         &[]
     };
-    for (height, (((block, &price), &year), processed)) in (first_height..)
-        .zip(blocks.iter_mut().zip(prices).zip(years).zip(processed))
+    for (height, (((block, &price), &year), processed)) in
+        (first_height..).zip(blocks.iter_mut().zip(prices).zip(years).zip(processed))
     {
         let calendar = Calendar {
             height: Height::from(height),
@@ -563,17 +558,19 @@ fn process_shard(
                 let was_exposed = lookup.with_send(entry.type_index, |addr_data| {
                     let was_exposed = addr_data.is_pubkey_exposed(output_type);
                     for (i, &(_, value, prev_price)) in addr_spends.iter().enumerate() {
-                        apply_send(
+                        apply_outflow(
                             addr_data,
                             value,
-                            prev_price,
-                            i == 0,
-                            also_received,
                             &mut cohorts,
-                            price,
                             output_type,
                             member.as_mut(),
                             &calendar,
+                            OutflowKind::Send {
+                                prev_price,
+                                current_price: price,
+                                is_first_encounter: i == 0,
+                                also_received,
+                            },
                         );
                     }
                     was_exposed
@@ -591,14 +588,16 @@ fn process_shard(
                 continue;
             }
             lookup.with_send(lost.type_index, |addr_data| {
-                apply_lost(
+                apply_outflow(
                     addr_data,
                     lost.value,
-                    lost.creation_price,
                     &mut cohorts,
                     output_type,
                     member.as_mut(),
                     &calendar,
+                    OutflowKind::Lost {
+                        creation_price: lost.creation_price,
+                    },
                 );
             });
         }

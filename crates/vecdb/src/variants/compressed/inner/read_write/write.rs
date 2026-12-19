@@ -101,17 +101,7 @@ where
         values: &[T],
         compress: fn(&mut S::Encoder, &[T], usize) -> Result<EncodedChunk>,
     ) -> Result<bool> {
-        let flushed = if !self.base.pushed().is_empty() {
-            self.write()?
-        } else {
-            false
-        };
-        let guard = self.header().begin_write()?;
-        let result = self.write_slice_inner(values, compress);
-        if result.is_ok() {
-            self.base.unwritten_baseline = false;
-        }
-        guard.finish(result.map(|wrote| flushed || wrote))
+        self.write_direct(|this| this.write_slice_inner(values, compress))
     }
 
     fn write_slice_inner(

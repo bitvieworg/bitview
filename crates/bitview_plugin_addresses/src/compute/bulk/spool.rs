@@ -41,6 +41,26 @@ pub(super) fn encode_block(height: usize, out: &mut Vec<u8>) {
     out.extend_from_slice(&w0.to_le_bytes());
 }
 
+#[inline(always)]
+fn push_u32s<const N: usize>(out: &mut Vec<u8>, words: [u32; N]) {
+    const { assert!(N <= 3) };
+    let mut rec = [0u8; 12];
+    for (i, word) in words.into_iter().enumerate() {
+        rec[i * 4..(i + 1) * 4].copy_from_slice(&word.to_le_bytes());
+    }
+    out.extend_from_slice(&rec[..N * 4]);
+}
+
+#[inline(always)]
+fn push_wide(out: &mut Vec<u8>, w0: u32, value: u64, arg: u32, tx_count: u32) {
+    let mut rec = [0u8; 20];
+    rec[0..4].copy_from_slice(&w0.to_le_bytes());
+    rec[4..12].copy_from_slice(&value.to_le_bytes());
+    rec[12..16].copy_from_slice(&arg.to_le_bytes());
+    rec[16..20].copy_from_slice(&tx_count.to_le_bytes());
+    out.extend_from_slice(&rec);
+}
+
 pub(super) fn encode_recv(
     local_idx: u32,
     summary: &ReceivedSummary,
@@ -55,22 +75,18 @@ pub(super) fn encode_recv(
         && total_value <= u64::from(u32::MAX)
     {
         let w0 = (TAG_RECV_SMALL << TAG_SHIFT) | (tx_count << PART_BITS) | local_idx;
-        let mut rec = [0u8; 8];
-        rec[0..4].copy_from_slice(&w0.to_le_bytes());
-        rec[4..8].copy_from_slice(&(total_value as u32).to_le_bytes());
-        out.extend_from_slice(&rec);
+        push_u32s(out, [w0, total_value as u32]);
     } else {
         let has_after = summary.after_spend_count != 0;
         let w0 = (TAG_EXT << TAG_SHIFT)
             | (EXT_RECV_WIDE << EXT_SUBTAG_SHIFT)
-            | (if has_after { EXT_RECV_AFTER_SPEND_BIT } else { 0 })
+            | (if has_after {
+                EXT_RECV_AFTER_SPEND_BIT
+            } else {
+                0
+            })
             | local_idx;
-        let mut rec = [0u8; 20];
-        rec[0..4].copy_from_slice(&w0.to_le_bytes());
-        rec[4..12].copy_from_slice(&total_value.to_le_bytes());
-        rec[12..16].copy_from_slice(&summary.output_count.to_le_bytes());
-        rec[16..20].copy_from_slice(&tx_count.to_le_bytes());
-        out.extend_from_slice(&rec);
+        push_wide(out, w0, total_value, summary.output_count, tx_count);
         if has_after {
             let mut extra = [0u8; 12];
             extra[0..4].copy_from_slice(&summary.after_spend_count.to_le_bytes());
@@ -95,28 +111,16 @@ pub(super) fn encode_spend(
             | (tx_count << PART_BITS)
             | local_idx;
         let w1 = (val >> 8) | (creation_height << 12);
-        let mut rec = [0u8; 8];
-        rec[0..4].copy_from_slice(&w0.to_le_bytes());
-        rec[4..8].copy_from_slice(&w1.to_le_bytes());
-        out.extend_from_slice(&rec);
+        push_u32s(out, [w0, w1]);
     } else if tx_count < (1 << 7) && value <= u64::from(u32::MAX) {
         let w0 = (TAG_EXT << TAG_SHIFT)
             | (EXT_SPEND_MED << EXT_SUBTAG_SHIFT)
             | (tx_count << PART_BITS)
             | local_idx;
-        let mut rec = [0u8; 12];
-        rec[0..4].copy_from_slice(&w0.to_le_bytes());
-        rec[4..8].copy_from_slice(&(value as u32).to_le_bytes());
-        rec[8..12].copy_from_slice(&creation_height.to_le_bytes());
-        out.extend_from_slice(&rec);
+        push_u32s(out, [w0, value as u32, creation_height]);
     } else {
         let w0 = (TAG_EXT << TAG_SHIFT) | (EXT_SPEND_WIDE << EXT_SUBTAG_SHIFT) | local_idx;
-        let mut rec = [0u8; 20];
-        rec[0..4].copy_from_slice(&w0.to_le_bytes());
-        rec[4..12].copy_from_slice(&value.to_le_bytes());
-        rec[12..16].copy_from_slice(&creation_height.to_le_bytes());
-        rec[16..20].copy_from_slice(&tx_count.to_le_bytes());
-        out.extend_from_slice(&rec);
+        push_wide(out, w0, value, creation_height, tx_count);
     }
 }
 
@@ -179,8 +183,7 @@ pub(super) fn decode(bytes: &[u8]) -> Option<(SpoolEvent, usize)> {
                 let value = Sats::from(u64::from(u32::from_le_bytes(
                     bytes[4..8].try_into().unwrap(),
                 )));
-                let creation_height =
-                    u32::from_le_bytes(bytes[8..12].try_into().unwrap()) as usize;
+                let creation_height = u32::from_le_bytes(bytes[8..12].try_into().unwrap()) as usize;
                 Some((
                     SpoolEvent::Spend {
                         local_idx,
@@ -215,8 +218,7 @@ pub(super) fn decode(bytes: &[u8]) -> Option<(SpoolEvent, usize)> {
                 if bytes.len() < rec_len {
                     return None;
                 }
-                let total_value =
-                    Sats::from(u64::from_le_bytes(bytes[4..12].try_into().unwrap()));
+                let total_value = Sats::from(u64::from_le_bytes(bytes[4..12].try_into().unwrap()));
                 let output_count = u32::from_le_bytes(bytes[12..16].try_into().unwrap());
                 let tx_count = u32::from_le_bytes(bytes[16..20].try_into().unwrap());
                 let (after_spend_count, after_spend_value) = if has_after {

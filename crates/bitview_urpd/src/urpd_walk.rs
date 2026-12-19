@@ -52,87 +52,15 @@ impl UrpdWalkConsumer<'_> {
     }
 }
 
-/// Adapts `worker`, `compute`, `consume`, and `finish` closures into an untiled
-/// [`UrpdWalkConsumer`] with per-window output buffering and kept-scratch reuse across tip
-/// updates.
-pub fn urpd_consumer<'a, S, T, W, R>(
+/// Adapts `worker`, `compute`, `consume`, and `finish` closures into a [`UrpdWalkConsumer`]
+/// (tiled when `TILED` is true) with per-window output buffering and kept-scratch reuse across
+/// tip updates.
+pub fn urpd_consumer<'a, const TILED: bool, S, T, W, R>(
     range: Range<usize>,
     scratch: &'a mut S,
     state: T,
     worker: impl Fn(Range<usize>) -> W + Sync + 'a,
-    compute: impl Fn(&mut W, &mut S, Height, &UrpdCells) -> Result<R> + Sync + 'a,
-    consume: impl FnMut(&mut T, Height, R) -> Result<()> + 'a,
-    finish: impl FnMut(&mut T) -> Result<()> + 'a,
-) -> UrpdWalkConsumer<'a>
-where
-    S: Default + Send + 'a,
-    T: 'a,
-    W: Send + 'a,
-    R: Send + 'a,
-{
-    make_consumer::<false, _, _, _, _>(
-        range,
-        scratch,
-        state,
-        worker,
-        move |worker: &mut W,
-              scratch: &mut S,
-              height: Height,
-              cells: &UrpdCells,
-              _: Option<&UrpdTiles>| {
-            compute(worker, scratch, height, cells)
-        },
-        consume,
-        finish,
-    )
-}
-
-pub(crate) fn tiled_consumer<'a, S, T, W, R>(
-    range: Range<usize>,
-    scratch: &'a mut S,
-    state: T,
-    worker: impl Fn(Range<usize>) -> W + Sync + 'a,
-    compute: impl Fn(&mut W, &mut S, Height, &UrpdCells, &UrpdTiles) -> Result<R> + Sync + 'a,
-    consume: impl FnMut(&mut T, Height, R) -> Result<()> + 'a,
-    finish: impl FnMut(&mut T) -> Result<()> + 'a,
-) -> UrpdWalkConsumer<'a>
-where
-    S: Default + Send + 'a,
-    T: 'a,
-    W: Send + 'a,
-    R: Send + 'a,
-{
-    make_consumer::<true, _, _, _, _>(
-        range,
-        scratch,
-        state,
-        worker,
-        move |worker: &mut W,
-              scratch: &mut S,
-              height: Height,
-              cells: &UrpdCells,
-              tiles: Option<&UrpdTiles>| {
-            compute(
-                worker,
-                scratch,
-                height,
-                cells,
-                tiles.expect("tiled consumer requires tiles"),
-            )
-        },
-        consume,
-        finish,
-    )
-}
-
-fn make_consumer<'a, const TILED: bool, S, T, W, R>(
-    range: Range<usize>,
-    scratch: &'a mut S,
-    state: T,
-    worker: impl Fn(Range<usize>) -> W + Sync + 'a,
-    compute: impl Fn(&mut W, &mut S, Height, &UrpdCells, Option<&UrpdTiles>) -> Result<R>
-    + Sync
-    + 'a,
+    compute: impl Fn(&mut W, &mut S, Height, &UrpdCells, Option<&UrpdTiles>) -> Result<R> + Sync + 'a,
     consume: impl FnMut(&mut T, Height, R) -> Result<()> + 'a,
     finish: impl FnMut(&mut T) -> Result<()> + 'a,
 ) -> UrpdWalkConsumer<'a>

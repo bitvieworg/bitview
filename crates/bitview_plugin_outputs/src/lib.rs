@@ -36,7 +36,7 @@ pub struct Vecs<M: StorageMode = Rw> {
     #[traversable(skip)]
     db: Database,
 
-    pub creations: M::WriteOnly<Creations>,
+    creations: M::WriteOnly<Creations>,
     #[traversable(flatten)]
     pub spent: SpentVecs<M>,
     /// Number of transaction outputs, including coinbase outputs.
@@ -56,7 +56,7 @@ pub struct Vecs<M: StorageMode = Rw> {
     /// The value sent to provably unspendable outputs (a script opening with
     /// `OP_RETURN`, or one over 10,000 bytes) in each block: the burned value's share of outputs.
     #[traversable(hidden)]
-    pub unspendable_value: CachedSeries<Sats, M>,
+    unspendable_value: CachedSeries<Sats, M>,
     /// Transaction outputs by locking-script type, including coinbase outputs
     /// and coinbase transactions.
     types: TypesVecs<M>,

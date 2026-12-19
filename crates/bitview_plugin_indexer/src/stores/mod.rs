@@ -32,6 +32,7 @@ mod checkpoint;
 mod cuckoo_utxo;
 mod deferred_h2i;
 mod dense_a2t;
+mod radix_file;
 mod radix_h2i;
 mod radix_txid;
 mod transaction;
@@ -97,15 +98,16 @@ impl Stores {
     pub fn addr_index(&self, addr_type: OutputType, hash: &AddrHash) -> Result<Option<TypeIndex>> {
         // Frozen (`ti < frozen_addr_count`) and live Fjall (`>=`) keys are strictly disjoint,
         // and deep reorgs rebuild live Fjall before clearing `frozen_h2i`.
-        if let Some(frozen) = self.frozen_h2i.get(addr_type).data()?.load().as_deref()
-            && let Some(ti) = frozen.get(hash)?
-        {
-            return Ok(Some(ti));
-        }
-        self.addr_type_to_addr_hash_to_addr_index
-            .get(addr_type)
-            .data()?
-            .get(hash)
+        get_frozen_or_live(
+            self.frozen_h2i.get(addr_type).data()?,
+            |frozen| frozen.get(hash),
+            || {
+                self.addr_type_to_addr_hash_to_addr_index
+                    .get(addr_type)
+                    .data()?
+                    .get(hash)
+            },
+        )
     }
 
     pub fn addr_hash_range(
@@ -142,7 +144,8 @@ impl Stores {
             .range(min..cursor)
             .map(|record| record.map(|(key, _)| key.tx_index()));
         let frozen_arc = self.frozen_a2t.get(addr_type).data()?.load_full();
-        let frozen = LazyFrozenAddrTxIter::new(frozen_arc, u32::from(addr_index), u32::from(before));
+        let frozen =
+            LazyFrozenAddrTxIter::new(frozen_arc, u32::from(addr_index), u32::from(before));
         Ok(frozen.chain(live))
     }
 
@@ -187,12 +190,11 @@ impl Stores {
         // Probe the static frozen table before live Fjall: >99.9% of mainnet txs are frozen,
         // avoiding a live LSM miss on almost every lookup. A hypothetical cross-boundary
         // 8-byte prefix collision would return the earlier frozen tx (caught in debug builds).
-        if let Some(frozen) = self.frozen_txids.load().as_deref()
-            && let Some(ti) = frozen.get(prefix)?
-        {
-            return Ok(Some(ti));
-        }
-        self.txid_prefix_to_tx_index.get(prefix)
+        get_frozen_or_live(
+            &self.frozen_txids,
+            |frozen| frozen.get(prefix),
+            || self.txid_prefix_to_tx_index.get(prefix),
+        )
     }
 
     /// The stores' directory and the bytes of their tables (Fjall plus static frozen serving files).
@@ -321,7 +323,9 @@ impl Stores {
             return Ok(lengths);
         }
         if !self.is_empty()? {
-            return Err(Error::InvalidData("Indexer stores hold data without a checkpoint"));
+            return Err(Error::InvalidData(
+                "Indexer stores hold data without a checkpoint",
+            ));
         }
         let genesis = Lengths::default();
         self.checkpoint.write(&genesis)?;
@@ -345,7 +349,7 @@ impl Stores {
         self.checkpoint.write(lengths)
     }
 
-    pub(crate) fn stores_dir(&self) -> &Path {
+    fn stores_dir(&self) -> &Path {
         &self.stores_dir
     }
 
@@ -377,15 +381,18 @@ impl Stores {
     /// has already flushed and persisted `h2i_spool_lens.dat` atomically with `stores/lengths`.
     pub(crate) fn close_h2i_spool(&mut self) {
         if let Some(spool) = self.h2i_spool.take() {
-            debug_assert!(spool.is_flushed(), "h2i spool closed with unflushed records");
+            debug_assert!(
+                spool.is_flushed(),
+                "h2i spool closed with unflushed records"
+            );
         }
     }
 
-    pub(crate) fn set_frozen_h2i(&self, id: AddrTypeId, table: Option<Arc<RadixH2i>>) {
+    fn set_frozen_h2i(&self, id: AddrTypeId, table: Option<Arc<RadixH2i>>) {
         id.select(&self.frozen_h2i).store(table);
     }
 
-    pub(crate) fn bulk_ingest_live_h2i(
+    fn bulk_ingest_live_h2i(
         &self,
         mut live: ByAddrType<Vec<(u64, u32)>>,
         exit: &Exit,
@@ -668,11 +675,11 @@ impl Stores {
                 bulk::remove_if_exists(&RadixH2i::path_in(&self.stores_dir, id))?;
             } else {
                 let store = id.select_mut(&mut self.addr_type_to_addr_hash_to_addr_index);
-                let complete = vecs
-                    .addrs
-                    .for_each_hash_from(addr_type, starting_lengths.height, |hash| {
-                        store.remove(hash)
-                    });
+                let complete =
+                    vecs.addrs
+                        .for_each_hash_from(addr_type, starting_lengths.height, |hash| {
+                            store.remove(hash)
+                        });
                 if !complete {
                     // Moved/unreadable `.blk` during rollback: drop live h2i entries at or above
                     // the rollback target directly from the store.
@@ -774,7 +781,11 @@ impl Stores {
             for (vout, txout_index) in txout_range.enumerate() {
                 let output_type = txout_index_to_output_type_reader.get_at(txout_index);
                 let type_index = txout_type_indexes.next().expect("aligned type index");
-                if !unspendable.next().expect("aligned unspendable flag").is_true() {
+                if !unspendable
+                    .next()
+                    .expect("aligned unspendable flag")
+                    .is_true()
+                {
                     let key = UtxoKey::new(txid_prefix, vout as u32);
                     let value = txout_index_to_value_reader.get_at(txout_index);
                     if let Some((original, first_txout_index)) = restored {
@@ -894,6 +905,20 @@ impl Stores {
             utxos: &mut self.utxos,
         }
     }
+}
+
+#[inline]
+fn get_frozen_or_live<F, V>(
+    frozen: &Arc<ArcSwapOption<F>>,
+    probe_frozen: impl FnOnce(&F) -> Result<Option<V>>,
+    probe_live: impl FnOnce() -> Result<Option<V>>,
+) -> Result<Option<V>> {
+    if let Some(table) = frozen.load().as_deref()
+        && let Some(value) = probe_frozen(table)?
+    {
+        return Ok(Some(value));
+    }
+    probe_live()
 }
 
 /// Runs `run` on every ingestion, each on its own OS thread: they block on file writes and on

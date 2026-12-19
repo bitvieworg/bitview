@@ -132,7 +132,7 @@ impl Breakdown {
     }
 
     #[inline]
-    pub(crate) fn moved(
+    fn moved(
         &mut self,
         address_type: AddressTypeId,
         AddrMove { from, to }: AddrMove,

@@ -193,6 +193,26 @@ macro_rules! impl_read_write_storage {
                     Ok(())
                 })
             }
+
+            /// Flushes any staged `pushed` rows, then runs `write_inner` inside the header write
+            /// guard and clears `unwritten_baseline` on success.
+            #[inline]
+            pub(super) fn write_direct(
+                &mut self,
+                write_inner: impl FnOnce(&mut Self) -> $crate::Result<bool>,
+            ) -> $crate::Result<bool> {
+                let flushed = if !self.base.pushed().is_empty() {
+                    $crate::AnyStoredVec::write(self)?
+                } else {
+                    false
+                };
+                let guard = $crate::AnyStoredVec::header(self).begin_write()?;
+                let result = write_inner(self);
+                if result.is_ok() {
+                    self.base.unwritten_baseline = false;
+                }
+                guard.finish(result.map(|wrote| flushed || wrote))
+            }
         }
     };
 }
@@ -258,28 +278,11 @@ macro_rules! impl_stored_readable {
                 $crate::variants::stored_reads::read_sorted(self, indices, out)
             }
 
-            fn for_each_chunk_at(&self, from: usize, to: usize, f: &mut dyn FnMut(usize, &[T])) {
-                $crate::variants::stored_reads::for_each_chunk(self, from, to, f)
-            }
-
-            #[inline]
-            fn for_each_range_dyn_at(&self, from: usize, to: usize, f: &mut dyn FnMut(T)) {
-                self.fold_range_at(from, to, (), |(), v| f(v));
-            }
-
-            #[inline]
-            fn try_fold_range_at<B, E, F: FnMut(B, T) -> ::std::result::Result<B, E>>(
-                &self,
-                from: usize,
-                to: usize,
-                init: B,
-                f: F,
-            ) -> ::std::result::Result<B, E>
-            where
-                Self: Sized,
-            {
-                $crate::variants::stored_reads::try_fold(self, from, to, init, f)
-            }
+            $crate::chunk_read_methods!(
+                T,
+                $crate::variants::stored_reads::for_each_chunk,
+                $crate::variants::stored_reads::try_fold
+            );
         }
     };
 }

@@ -1,4 +1,5 @@
 use std::{
+    convert::Infallible,
     fs, io,
     iter::repeat_n,
     mem,
@@ -159,15 +160,14 @@ impl LateSpend {
         Self([a0, a1, a2, a3, a4, b0, b1, b2, b3, b4])
     }
 
-    pub(super) fn txout(&self) -> TxOutIndex {
+    fn txout(&self) -> TxOutIndex {
         Index40::<TxOutIndex>::from_bytes(&self.0[..5])
             .expect("LateSpend txout slice is 5 bytes")
             .get()
     }
 
-    pub(super) fn txin(&self) -> Index40<TxInIndex> {
-        Index40::<TxInIndex>::from_bytes(&self.0[5..])
-            .expect("LateSpend txin slice is 5 bytes")
+    fn txin(&self) -> Index40<TxInIndex> {
+        Index40::<TxInIndex>::from_bytes(&self.0[5..]).expect("LateSpend txin slice is 5 bytes")
     }
 }
 
@@ -181,6 +181,98 @@ struct SpendsSnapshot {
     // database handle for cache-miss reads and drop before `GenDir` removes a retired directory.
     _db: Database,
     _gen_dir: Arc<GenDir>,
+}
+
+impl SpendsSnapshot {
+    #[inline]
+    fn clamped_end(&self, to: usize) -> (usize, usize) {
+        let base_len = self.base.len();
+        (base_len, to.min(base_len + self.tail.len()))
+    }
+
+    #[inline]
+    fn try_for_each_raw_chunk_at<B, E>(
+        &self,
+        from: usize,
+        to: usize,
+        base_chunk_size: usize,
+        mut acc: B,
+        mut f: impl FnMut(B, usize, &[Index40<TxInIndex>]) -> std::result::Result<B, E>,
+    ) -> std::result::Result<B, E> {
+        let (base_len, end) = self.clamped_end(to);
+        if from >= end {
+            return Ok(acc);
+        }
+        let mut chunk = Vec::new();
+        if from < base_len {
+            let mid = end.min(base_len);
+            let mut raw = Vec::new();
+            for (at, chunk_end) in read_batches(from, mid, base_chunk_size) {
+                raw.clear();
+                self.base.read_into_at(at, chunk_end, &mut raw);
+                chunk.clear();
+                {
+                    let late = self.late_map.read();
+                    chunk.extend(
+                        raw.iter()
+                            .enumerate()
+                            .map(|(offset, &val)| resolve_base(at + offset, val, &late)),
+                    );
+                }
+                acc = f(acc, at, &chunk)?;
+            }
+        }
+        if end > base_len {
+            let tail_from = from.saturating_sub(base_len);
+            let tail_to = end - base_len;
+            for (at, chunk_end) in read_batches(tail_from, tail_to, READ_CHUNK_SIZE) {
+                chunk.clear();
+                self.tail.read_into_at(at, chunk_end, &mut chunk);
+                acc = f(acc, base_len + at, &chunk)?;
+            }
+        }
+        Ok(acc)
+    }
+
+    #[inline]
+    fn for_each_raw_chunk_at(
+        &self,
+        from: usize,
+        to: usize,
+        base_chunk_size: usize,
+        mut f: impl FnMut(usize, &[Index40<TxInIndex>]),
+    ) {
+        let Ok(()) = self.try_for_each_raw_chunk_at::<(), Infallible>(
+            from,
+            to,
+            base_chunk_size,
+            (),
+            |(), at, chunk| {
+                f(at, chunk);
+                Ok(())
+            },
+        );
+    }
+
+    fn collect_raw_range(&self, from: usize, to: usize) -> Vec<Index40<TxInIndex>> {
+        let (_, end) = self.clamped_end(to);
+        let mut out = Vec::with_capacity(end.saturating_sub(from));
+        let chunk_size = self.base.cursor_chunk_size().max(1);
+        self.for_each_raw_chunk_at(from, end, chunk_size, |_, chunk| {
+            out.extend_from_slice(chunk);
+        });
+        out
+    }
+
+    #[inline]
+    fn partition_sorted<'a>(&self, indices: &'a [usize]) -> (&'a [usize], Vec<usize>) {
+        let base_len = self.base.len();
+        let total_len = base_len + self.tail.len();
+        let indices = &indices[..indices.partition_point(|&i| i < total_len)];
+        let split = indices.partition_point(|&i| i < base_len);
+        let tail_indices = indices[split..].iter().map(|&i| i - base_len).collect();
+        (&indices[..split], tail_indices)
+    }
 }
 
 struct SpendingWriter {
@@ -342,7 +434,10 @@ impl SpendingIndex<Rw> {
         self.writer.base.stamp() == Stamp::default() && !self.writer.base.is_empty()
     }
 
-    pub(super) fn validate_computed_version_or_reset(&mut self, dep_version: Version) -> Result<()> {
+    pub(super) fn validate_computed_version_or_reset(
+        &mut self,
+        dep_version: Version,
+    ) -> Result<()> {
         self.writer
             .base
             .validate_computed_version_or_reset(dep_version)?;
@@ -461,19 +556,21 @@ impl SpendingIndex<Rw> {
         self.writer.tail.pushed_mut()
     }
 
-    pub(super) fn commit_chunk(
+    fn apply_chunk(
         &mut self,
         late_updates: &[LateSpend],
         stored_tail_updates: Vec<(TxOutIndex, Index40<TxInIndex>)>,
-        stamp: Stamp,
-        with_changes: bool,
+        persist: Option<(Stamp, bool)>,
     ) -> Result<()> {
         if !late_updates.is_empty() {
             for &entry in late_updates {
                 self.writer.late_spends.push(entry);
             }
-            self.writer.late_spends.flush()?;
+            if persist.is_some() {
+                self.writer.late_spends.flush()?;
+            }
         }
+        let with_changes = persist.is_none_or(|(_, with_changes)| with_changes);
         if with_changes {
             self.writer
                 .tail
@@ -481,10 +578,14 @@ impl SpendingIndex<Rw> {
         } else {
             self.writer.tail.update_many(stored_tail_updates)?;
         }
-        self.writer
-            .tail
-            .stamped_write_maybe_with_changes(stamp, with_changes)?;
-        self.writer.tail.flush()?;
+        if let Some((stamp, with_changes)) = persist {
+            self.writer
+                .tail
+                .stamped_write_maybe_with_changes(stamp, with_changes)?;
+            self.writer.tail.flush()?;
+        } else {
+            self.writer.tail.publish_pending()?;
+        }
         if !late_updates.is_empty() {
             let mut map = self.writer.late_map.write();
             for entry in late_updates {
@@ -492,6 +593,20 @@ impl SpendingIndex<Rw> {
             }
         }
         Ok(())
+    }
+
+    pub(super) fn commit_chunk(
+        &mut self,
+        late_updates: &[LateSpend],
+        stored_tail_updates: Vec<(TxOutIndex, Index40<TxInIndex>)>,
+        stamp: Stamp,
+        with_changes: bool,
+    ) -> Result<()> {
+        self.apply_chunk(
+            late_updates,
+            stored_tail_updates,
+            Some((stamp, with_changes)),
+        )
     }
 
     /// Stages tip spends into memory (`late_map` + `tail` pending overlay) so read-only clones
@@ -502,20 +617,7 @@ impl SpendingIndex<Rw> {
         late_updates: &[LateSpend],
         stored_tail_updates: Vec<(TxOutIndex, Index40<TxInIndex>)>,
     ) -> Result<()> {
-        if !late_updates.is_empty() {
-            for &entry in late_updates {
-                self.writer.late_spends.push(entry);
-            }
-            let mut map = self.writer.late_map.write();
-            for entry in late_updates {
-                map.insert(entry.txout().to_usize() as u64, entry.txin());
-            }
-        }
-        self.writer
-            .tail
-            .update_many_with_previous(stored_tail_updates, Index40::new(TxInIndex::UNSPENT))?;
-        self.writer.tail.publish_pending()?;
-        Ok(())
+        self.apply_chunk(late_updates, stored_tail_updates, None)
     }
 
     /// Persists the tip spends staged by [`Self::stage_tip_chunk`], after the update has published.
@@ -657,9 +759,11 @@ impl SpendingIndex<Rw> {
             exit.park_if_shutting_down();
             let chunk_end = (at + REFREEZE_CHUNK).min(freeze_txout);
             raw_tail.clear();
-            self.writer
-                .tail
-                .read_into_at(at - old_base_len, chunk_end - old_base_len, &mut raw_tail);
+            self.writer.tail.read_into_at(
+                at - old_base_len,
+                chunk_end - old_base_len,
+                &mut raw_tail,
+            );
             encoded.clear();
             for (offset, &stored) in raw_tail.iter().enumerate() {
                 let txout = at + offset;
@@ -713,24 +817,29 @@ impl SpendingIndex<Rw> {
             let tail_pushed = next.tail.pushed_mut();
             let mut stored_tail_updates = Vec::new();
             let mut j = block_txin_start;
-            inputs.for_each_range_at(block_txin_start, block_txin_end, |txout_index: TxOutIndex| {
-                if !txout_index.is_coinbase() {
-                    let txin_index = Index40::new(TxInIndex::from(j));
-                    let index = txout_index.to_usize();
-                    if index < freeze_txout {
-                        next.late_spends.push(LateSpend::new(txout_index, txin_index));
-                        next_late_map.insert(index as u64, txin_index);
-                    } else {
-                        let local = index - freeze_txout;
-                        if local < tail_stored_len {
-                            stored_tail_updates.push((TxOutIndex::from(local), txin_index));
+            inputs.for_each_range_at(
+                block_txin_start,
+                block_txin_end,
+                |txout_index: TxOutIndex| {
+                    if !txout_index.is_coinbase() {
+                        let txin_index = Index40::new(TxInIndex::from(j));
+                        let index = txout_index.to_usize();
+                        if index < freeze_txout {
+                            next.late_spends
+                                .push(LateSpend::new(txout_index, txin_index));
+                            next_late_map.insert(index as u64, txin_index);
                         } else {
-                            tail_pushed[local - tail_stored_len] = txin_index;
+                            let local = index - freeze_txout;
+                            if local < tail_stored_len {
+                                stored_tail_updates.push((TxOutIndex::from(local), txin_index));
+                            } else {
+                                tail_pushed[local - tail_stored_len] = txin_index;
+                            }
                         }
                     }
-                }
-                j += 1;
-            });
+                    j += 1;
+                },
+            );
             stored_tail_updates.sort_unstable_by_key(|(txout_index, _)| *txout_index);
             let with_changes = h + 1 > 1;
             {
@@ -811,28 +920,7 @@ impl<M: StorageMode> SpendingIndex<M> {
 
     /// Collects raw stored `Index40<TxInIndex>` values across `[from, to)`.
     pub fn collect_range_at(&self, from: usize, to: usize) -> Vec<Index40<TxInIndex>> {
-        let snap = self.shared.load();
-        let base_len = snap.base.len();
-        let end = to.min(base_len + snap.tail.len());
-        if from >= end {
-            return Vec::new();
-        }
-        let mut out = Vec::with_capacity(end - from);
-        if from < base_len {
-            let mid = end.min(base_len);
-            let mut raw = Vec::with_capacity(mid - from);
-            snap.base.read_into_at(from, mid, &mut raw);
-            let late = snap.late_map.read();
-            for (offset, &val) in raw.iter().enumerate() {
-                out.push(resolve_base(from + offset, val, &late));
-            }
-        }
-        if end > base_len {
-            let tail_from = from.saturating_sub(base_len);
-            let tail_to = end - base_len;
-            snap.tail.read_into_at(tail_from, tail_to, &mut out);
-        }
-        out
+        self.shared.load().collect_raw_range(from, to)
     }
 }
 
@@ -919,6 +1007,44 @@ impl TypedVec for SpendingIndexView {
     type T = Option<TxInIndex>;
 }
 
+impl SpendingIndexView {
+    fn for_each_published_chunk(
+        &self,
+        from: usize,
+        to: usize,
+        f: &mut dyn FnMut(usize, &[Option<TxInIndex>]),
+    ) {
+        let snap = self.shared.load();
+        let limit = visible_txin_limit();
+        let chunk_size = snap.base.cursor_chunk_size().clamp(1, READ_CHUNK_SIZE);
+        let mut out = Vec::new();
+        snap.for_each_raw_chunk_at(from, to, chunk_size, |at, chunk| {
+            out.clear();
+            out.extend(chunk.iter().map(|&val| publish_with_limit(val, limit)));
+            f(at, &out);
+        });
+    }
+
+    #[inline]
+    fn try_fold_published<B, E>(
+        &self,
+        from: usize,
+        to: usize,
+        init: B,
+        mut fold: impl FnMut(B, Option<TxInIndex>) -> std::result::Result<B, E>,
+    ) -> std::result::Result<B, E> {
+        let snap = self.shared.load();
+        let limit = visible_txin_limit();
+        let chunk_size = snap.base.cursor_chunk_size().max(1);
+        snap.try_for_each_raw_chunk_at(from, to, chunk_size, init, |mut acc, _, chunk| {
+            for &val in chunk {
+                acc = fold(acc, publish_with_limit(val, limit))?;
+            }
+            Ok(acc)
+        })
+    }
+}
+
 impl ReadableVec<TxOutIndex, Option<TxInIndex>> for SpendingIndexView {
     fn cursor_chunk_size(&self) -> usize {
         self.shared.load().base.cursor_chunk_size().max(1)
@@ -926,140 +1052,23 @@ impl ReadableVec<TxOutIndex, Option<TxInIndex>> for SpendingIndexView {
 
     fn read_into_at(&self, from: usize, to: usize, buf: &mut Vec<Option<TxInIndex>>) {
         let snap = self.shared.load();
-        let base_len = snap.base.len();
-        let end = to.min(base_len + snap.tail.len());
+        let (_, end) = snap.clamped_end(to);
         if from >= end {
             return;
         }
         let limit = visible_txin_limit();
         buf.reserve(end - from);
-        if from < base_len {
-            let mid = end.min(base_len);
-            let mut raw = Vec::new();
-            let chunk_size = snap.base.cursor_chunk_size().max(1);
-            for (at, chunk_end) in read_batches(from, mid, chunk_size) {
-                raw.clear();
-                snap.base.read_into_at(at, chunk_end, &mut raw);
-                let late = snap.late_map.read();
-                buf.extend(raw.iter().enumerate().map(|(offset, &val)| {
-                    publish_with_limit(resolve_base(at + offset, val, &late), limit)
-                }));
-            }
-        }
-        if end > base_len {
-            let tail_from = from.saturating_sub(base_len);
-            let tail_to = end - base_len;
-            let mut raw = Vec::new();
-            for (at, chunk_end) in read_batches(tail_from, tail_to, READ_CHUNK_SIZE) {
-                raw.clear();
-                snap.tail.read_into_at(at, chunk_end, &mut raw);
-                buf.extend(raw.iter().map(|&val| publish_with_limit(val, limit)));
-            }
-        }
-    }
-
-    fn for_each_chunk_at(
-        &self,
-        from: usize,
-        to: usize,
-        f: &mut dyn FnMut(usize, &[Option<TxInIndex>]),
-    ) {
-        let snap = self.shared.load();
-        let base_len = snap.base.len();
-        let end = to.min(base_len + snap.tail.len());
-        if from >= end {
-            return;
-        }
-        let limit = visible_txin_limit();
-        let chunk_size = snap.base.cursor_chunk_size().clamp(1, READ_CHUNK_SIZE);
-        let mut out = Vec::new();
-        if from < base_len {
-            let mid = end.min(base_len);
-            let mut raw = Vec::new();
-            for (at, chunk_end) in read_batches(from, mid, chunk_size) {
-                raw.clear();
-                snap.base.read_into_at(at, chunk_end, &mut raw);
-                out.clear();
-                {
-                    let late = snap.late_map.read();
-                    out.extend(raw.iter().enumerate().map(|(offset, &val)| {
-                        publish_with_limit(resolve_base(at + offset, val, &late), limit)
-                    }));
-                }
-                f(at, &out);
-            }
-        }
-        if end > base_len {
-            let tail_from = from.saturating_sub(base_len);
-            let tail_to = end - base_len;
-            let mut raw = Vec::new();
-            for (at, chunk_end) in read_batches(tail_from, tail_to, READ_CHUNK_SIZE) {
-                raw.clear();
-                snap.tail.read_into_at(at, chunk_end, &mut raw);
-                out.clear();
-                out.extend(raw.iter().map(|&val| publish_with_limit(val, limit)));
-                f(base_len + at, &out);
-            }
-        }
-    }
-
-    fn for_each_range_dyn_at(&self, from: usize, to: usize, f: &mut dyn FnMut(Option<TxInIndex>)) {
-        self.for_each_chunk_at(from, to, &mut |_, values| {
-            for &v in values {
-                f(v);
-            }
+        let chunk_size = snap.base.cursor_chunk_size().max(1);
+        snap.for_each_raw_chunk_at(from, end, chunk_size, |_, chunk| {
+            buf.extend(chunk.iter().map(|&val| publish_with_limit(val, limit)));
         });
     }
 
-    fn try_fold_range_at<B, E, G: FnMut(B, Option<TxInIndex>) -> std::result::Result<B, E>>(
-        &self,
-        from: usize,
-        to: usize,
-        init: B,
-        mut fold: G,
-    ) -> std::result::Result<B, E> {
-        let snap = self.shared.load();
-        let base_len = snap.base.len();
-        let end = to.min(base_len + snap.tail.len());
-        if from >= end {
-            return Ok(init);
-        }
-        let limit = visible_txin_limit();
-        let mut acc = init;
-        let mut out = Vec::new();
-        if from < base_len {
-            let mid = end.min(base_len);
-            let mut raw = Vec::new();
-            let chunk_size = snap.base.cursor_chunk_size().max(1);
-            for (at, chunk_end) in read_batches(from, mid, chunk_size) {
-                raw.clear();
-                snap.base.read_into_at(at, chunk_end, &mut raw);
-                out.clear();
-                {
-                    let late = snap.late_map.read();
-                    out.extend(raw.iter().enumerate().map(|(offset, &val)| {
-                        publish_with_limit(resolve_base(at + offset, val, &late), limit)
-                    }));
-                }
-                for published in out.drain(..) {
-                    acc = fold(acc, published)?;
-                }
-            }
-        }
-        if end > base_len {
-            let tail_from = from.saturating_sub(base_len);
-            let tail_to = end - base_len;
-            let mut raw = Vec::new();
-            for (at, chunk_end) in read_batches(tail_from, tail_to, READ_CHUNK_SIZE) {
-                raw.clear();
-                snap.tail.read_into_at(at, chunk_end, &mut raw);
-                for &val in &raw {
-                    acc = fold(acc, publish_with_limit(val, limit))?;
-                }
-            }
-        }
-        Ok(acc)
-    }
+    vecdb::chunk_read_methods!(
+        Option<TxInIndex>,
+        Self::for_each_published_chunk,
+        Self::try_fold_published
+    );
 
     fn collect_one_at(&self, index: usize) -> Option<Option<TxInIndex>> {
         let snap = self.shared.load();
@@ -1080,24 +1089,18 @@ impl ReadableVec<TxOutIndex, Option<TxInIndex>> for SpendingIndexView {
 
     fn read_sorted_into_at(&self, indices: &[usize], out: &mut Vec<Option<TxInIndex>>) {
         let snap = self.shared.load();
-        let base_len = snap.base.len();
-        let total_len = base_len + snap.tail.len();
-        let indices = &indices[..indices.partition_point(|&i| i < total_len)];
-        let split = indices.partition_point(|&i| i < base_len);
+        let (base_indices, tail_indices) = snap.partition_sorted(indices);
         let limit = visible_txin_limit();
-        out.reserve(indices.len());
-        if split > 0 {
-            let base_indices = &indices[..split];
+        out.reserve(base_indices.len() + tail_indices.len());
+        if !base_indices.is_empty() {
             let raw = snap.base.read_sorted_at(base_indices);
             let late = snap.late_map.read();
             for (&idx, &val) in base_indices.iter().zip(&raw) {
                 out.push(publish_with_limit(resolve_base(idx, val, &late), limit));
             }
         }
-        if split < indices.len() {
-            let tail_indices: Vec<usize> = indices[split..].iter().map(|&i| i - base_len).collect();
-            let raw = snap.tail.read_sorted_at(&tail_indices);
-            for val in raw {
+        if !tail_indices.is_empty() {
+            for val in snap.tail.read_sorted_at(&tail_indices) {
                 out.push(publish_with_limit(val, limit));
             }
         }
@@ -1105,15 +1108,11 @@ impl ReadableVec<TxOutIndex, Option<TxInIndex>> for SpendingIndexView {
 
     fn prefetch_all_at(&self, indices: &[usize]) {
         let snap = self.shared.load();
-        let base_len = snap.base.len();
-        let total_len = base_len + snap.tail.len();
-        let indices = &indices[..indices.partition_point(|&i| i < total_len)];
-        let split = indices.partition_point(|&i| i < base_len);
-        if split > 0 {
-            snap.base.prefetch_all_at(&indices[..split]);
+        let (base_indices, tail_indices) = snap.partition_sorted(indices);
+        if !base_indices.is_empty() {
+            snap.base.prefetch_all_at(base_indices);
         }
-        if split < indices.len() {
-            let tail_indices: Vec<usize> = indices[split..].iter().map(|&i| i - base_len).collect();
+        if !tail_indices.is_empty() {
             snap.tail.prefetch_all_at(&tail_indices);
         }
     }

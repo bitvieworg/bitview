@@ -91,7 +91,7 @@ pub(super) fn open_nocache_rw(path: &Path) -> io::Result<File> {
     Ok(file)
 }
 
-pub(super) fn open_nocache_read(path: &Path) -> io::Result<File> {
+fn open_nocache_read(path: &Path) -> io::Result<File> {
     let file = File::open(path)?;
     set_nocache(&file);
     Ok(file)

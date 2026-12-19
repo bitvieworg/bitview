@@ -1,4 +1,4 @@
-use std::{marker::PhantomData, sync::Arc};
+use std::{convert::Infallible, marker::PhantomData, sync::Arc};
 
 use brk_types::Version;
 use schemars::JsonSchema;
@@ -83,6 +83,74 @@ where
     pub(crate) fn mapper(&self) -> &M {
         &self.mapper
     }
+
+    #[inline]
+    fn try_walk_chunks<const CLEAR: bool, Acc, E>(
+        &self,
+        from: usize,
+        to: usize,
+        chunk_size: usize,
+        out: &mut Vec<T>,
+        mut acc: Acc,
+        mut on_chunk: impl FnMut(Acc, usize, &mut Vec<T>) -> Result<Acc, E>,
+    ) -> Result<Acc, E> {
+        let end = to.min(self.len());
+        let mut raw = Vec::new();
+        for (at, chunk_end) in read_batches(from, end, chunk_size) {
+            raw.clear();
+            self.source.read_into_at(at, chunk_end, &mut raw);
+            if CLEAR {
+                out.clear();
+            }
+            let complete = self.mapper.map_batch(&raw, out);
+            acc = on_chunk(acc, at, out)?;
+            if !complete {
+                break;
+            }
+        }
+        Ok(acc)
+    }
+
+    fn for_each_mapped_chunk(&self, from: usize, to: usize, f: &mut dyn FnMut(usize, &[T])) {
+        let mut out = Vec::new();
+        let Ok(()) = self.try_walk_chunks::<true, (), Infallible>(
+            from,
+            to,
+            self.cursor_chunk_size().clamp(1, READ_CHUNK_SIZE),
+            &mut out,
+            (),
+            |(), at, out| {
+                if !out.is_empty() {
+                    f(at, out);
+                }
+                Ok(())
+            },
+        );
+    }
+
+    #[inline]
+    fn try_fold_chunks<Acc, E>(
+        &self,
+        from: usize,
+        to: usize,
+        acc: Acc,
+        mut fold: impl FnMut(Acc, T) -> Result<Acc, E>,
+    ) -> Result<Acc, E> {
+        let mut out = Vec::new();
+        self.try_walk_chunks::<true, Acc, E>(
+            from,
+            to,
+            self.cursor_chunk_size(),
+            &mut out,
+            acc,
+            |mut acc, _, chunk| {
+                for value in chunk.drain(..) {
+                    acc = fold(acc, value)?;
+                }
+                Ok(acc)
+            },
+        )
+    }
 }
 
 impl<I, S, T, M> AnyVec for LazyMappedVec<I, S, T, M>
@@ -138,68 +206,17 @@ where
     fn read_into_at(&self, from: usize, to: usize, buf: &mut Vec<T>) {
         let end = to.min(self.len());
         buf.reserve(end.saturating_sub(from));
-        let mut raw = Vec::new();
-        for (at, chunk_end) in read_batches(from, end, self.cursor_chunk_size()) {
-            raw.clear();
-            self.source.read_into_at(at, chunk_end, &mut raw);
-            if !self.mapper.map_batch(&raw, buf) {
-                break;
-            }
-        }
+        let Ok(()) = self.try_walk_chunks::<false, (), Infallible>(
+            from,
+            end,
+            self.cursor_chunk_size(),
+            buf,
+            (),
+            |(), _, _| Ok(()),
+        );
     }
 
-    fn for_each_chunk_at(&self, from: usize, to: usize, f: &mut dyn FnMut(usize, &[T])) {
-        let end = to.min(self.len());
-        let chunk_size = self.cursor_chunk_size().clamp(1, READ_CHUNK_SIZE);
-        let mut raw = Vec::new();
-        let mut out = Vec::new();
-        for (at, chunk_end) in read_batches(from, end, chunk_size) {
-            raw.clear();
-            self.source.read_into_at(at, chunk_end, &mut raw);
-            out.clear();
-            let complete = self.mapper.map_batch(&raw, &mut out);
-            if !out.is_empty() {
-                f(at, &out);
-            }
-            if !complete {
-                break;
-            }
-        }
-    }
-
-    fn for_each_range_dyn_at(&self, from: usize, to: usize, f: &mut dyn FnMut(T)) {
-        self.for_each_chunk_at(from, to, &mut |_, values| {
-            for v in values {
-                f(v.clone());
-            }
-        });
-    }
-
-    fn try_fold_range_at<Acc, E, G: FnMut(Acc, T) -> Result<Acc, E>>(
-        &self,
-        from: usize,
-        to: usize,
-        init: Acc,
-        mut fold: G,
-    ) -> Result<Acc, E> {
-        let end = to.min(self.len());
-        let mut acc = init;
-        let mut raw = Vec::new();
-        let mut out = Vec::new();
-        for (at, chunk_end) in read_batches(from, end, self.cursor_chunk_size()) {
-            raw.clear();
-            self.source.read_into_at(at, chunk_end, &mut raw);
-            out.clear();
-            let complete = self.mapper.map_batch(&raw, &mut out);
-            for v in out.drain(..) {
-                acc = fold(acc, v)?;
-            }
-            if !complete {
-                break;
-            }
-        }
-        Ok(acc)
-    }
+    vecdb::chunk_read_methods!(T, Self::for_each_mapped_chunk, Self::try_fold_chunks);
 
     fn collect_one_at(&self, index: usize) -> Option<T> {
         let src = self.source.collect_one_at(index)?;

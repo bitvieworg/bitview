@@ -6,11 +6,7 @@ use std::{
     },
 };
 
-use bitcoin::{
-    BlockHash as BitcoinBlockHash, Transaction,
-    consensus::deserialize,
-    hashes::Hash,
-};
+use bitcoin::{BlockHash as BitcoinBlockHash, Transaction, consensus::deserialize, hashes::Hash};
 use bitview_plugin_indexer::Indexer;
 use bitview_primitives::{Bytes32, P2TRAddressIndex, TxInIndex, TxOutIndex, TypeIndex};
 use brk_error::{Error, Result};
@@ -83,9 +79,9 @@ static POOL: LazyLock<Option<ThreadPool>> = LazyLock::new(|| {
 });
 
 fn run_in_pool<R: Send>(f: impl FnOnce() -> R + Send) -> Result<R> {
-    let pool = POOL
-        .as_ref()
-        .ok_or(Error::Internal("Silent payments' scan workers didn't start"))?;
+    let pool = POOL.as_ref().ok_or(Error::Internal(
+        "Silent payments' scan workers didn't start",
+    ))?;
     Ok(pool.install(f))
 }
 
@@ -201,7 +197,9 @@ pub fn scan(
     heights: Range<usize>,
 ) -> Result<Vec<BlockScan>> {
     let scanned = heights.start.max(TAPROOT_ACTIVATION)..heights.end;
-    let mut blocks = Vec::from_fn(heights.len() - scanned.len(), |_| BlockScan::before_activation());
+    let mut blocks = Vec::from_fn(heights.len() - scanned.len(), |_| {
+        BlockScan::before_activation()
+    });
     if scanned.is_empty() {
         return Ok(blocks);
     }
@@ -418,19 +416,20 @@ pub(crate) fn scan_block_bytes(
             let Some(tweak) = tweaker.tweak(&cand.smallest_outpoint, &pubkeys) else {
                 continue;
             };
-            let has_off_curve_key = scratch.new_outputs[cand.p2tr_outputs.clone()]
-                .iter()
-                .any(|&(x, txout_index)| {
-                    if spent.is_spent(txout_index) {
-                        #[cfg(debug_assertions)]
-                        debug_assert!(
-                            is_on_curve(x),
-                            "BIP-341 consensus-spent P2TR output {txout_index} off curve",
-                        );
-                        return false;
-                    }
-                    cache.get_or_parse(&even(x)).is_none()
-                });
+            let has_off_curve_key =
+                scratch.new_outputs[cand.p2tr_outputs.clone()]
+                    .iter()
+                    .any(|&(x, txout_index)| {
+                        if spent.is_spent(txout_index) {
+                            #[cfg(debug_assertions)]
+                            debug_assert!(
+                                is_on_curve(x),
+                                "BIP-341 consensus-spent P2TR output {txout_index} off curve",
+                            );
+                            return false;
+                        }
+                        cache.get_or_parse(&even(x)).is_none()
+                    });
             out.push(Eligible {
                 tx_index: cand.tx_index,
                 tweak,
@@ -443,7 +442,10 @@ pub(crate) fn scan_block_bytes(
     let eligible: Vec<Eligible> = if candidates.is_empty() {
         Vec::new()
     } else if !bulk {
-        candidates.par_chunks(64).flat_map_iter(eval_slice).collect()
+        candidates
+            .par_chunks(64)
+            .flat_map_iter(eval_slice)
+            .collect()
     } else {
         eval_slice(&candidates)
     };
@@ -451,10 +453,7 @@ pub(crate) fn scan_block_bytes(
     Ok(BlockScan {
         has_off_curve_key: eligible.iter().any(|tx| tx.has_off_curve_key),
         eligible,
-        new_outputs_filter: filter(
-            &block_hash,
-            scratch.new_outputs.iter().map(|&(x, _)| x),
-        ),
+        new_outputs_filter: filter(&block_hash, scratch.new_outputs.iter().map(|&(x, _)| x)),
         spent_outputs_filter: filter(&block_hash, scratch.spent_hashes),
     })
 }
@@ -530,9 +529,8 @@ fn parse_tx<'a>(
         *txout_index += 1;
     }
     let p2tr_end = scratch.new_outputs.len();
-    let is_cand = !is_coinbase
-        && has_payable_p2tr
-        && tx_input_types.iter().any(|&ty| may_have_key(ty));
+    let is_cand =
+        !is_coinbase && has_payable_p2tr && tx_input_types.iter().any(|&ty| may_have_key(ty));
 
     scratch.tx_witnesses.clear();
     if is_segwit {
@@ -694,7 +692,11 @@ impl<'a> Scanner<'a> {
                 .position
                 .collect_range_at(heights.start, heights.end)
                 .into_iter()
-                .zip(vecs.blocks.size.collect_range_at(heights.start, heights.end))
+                .zip(
+                    vecs.blocks
+                        .size
+                        .collect_range_at(heights.start, heights.end),
+                )
                 .collect(),
             blockhashes: vecs
                 .blocks
@@ -705,7 +707,10 @@ impl<'a> Scanner<'a> {
             txout_bounds,
             txin_bounds,
             txin_base,
-            input_types: vecs.inputs.output_type.collect_range_at(txin_base, txin_end),
+            input_types: vecs
+                .inputs
+                .output_type
+                .collect_range_at(txin_base, txin_end),
             input_type_indexes: vecs.inputs.type_index.collect_range_at(txin_base, txin_end),
         }
     }
@@ -842,18 +847,19 @@ fn read_varint(bytes: &[u8], pos: &mut usize) -> Result<usize> {
     usize::try_from(val).map_err(|_| Error::Parse("varint overflows usize".into()))
 }
 
+#[inline]
 fn take_slice<'a>(bytes: &'a [u8], pos: &mut usize, len: usize) -> Result<&'a [u8]> {
-    let rest = bytes.get(*pos..).ok_or_else(truncated)?;
-    let (slice, _) = rest.split_at_checked(len).ok_or_else(truncated)?;
+    let slice = bytes
+        .get(*pos..)
+        .and_then(|rest| rest.get(..len))
+        .ok_or_else(truncated)?;
     *pos += len;
     Ok(slice)
 }
 
+#[inline]
 fn take_array<'a, const N: usize>(bytes: &'a [u8], pos: &mut usize) -> Result<&'a [u8; N]> {
-    let rest = bytes.get(*pos..).ok_or_else(truncated)?;
-    let (chunk, _) = rest.split_first_chunk::<N>().ok_or_else(truncated)?;
-    *pos += N;
-    Ok(chunk)
+    Ok(take_slice(bytes, pos, N)?.try_into().unwrap())
 }
 
 fn skip(bytes: &[u8], pos: &mut usize, len: usize) -> Result<()> {

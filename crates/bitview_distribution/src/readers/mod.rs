@@ -131,11 +131,6 @@ impl Batch<'_> {
         outputs.start - self.outputs.start..outputs.end - self.outputs.start
     }
 
-    /// An output's index in the chain, from its position in this batch's output columns.
-    pub fn output_index(&self, position: usize) -> TxOutIndex {
-        TxOutIndex::from(self.outputs.start + position)
-    }
-
     /// Block `height`'s inputs after its coinbase, as indexes into this batch's
     /// input columns.
     pub fn block_spends(&self, height: usize) -> Range<usize> {

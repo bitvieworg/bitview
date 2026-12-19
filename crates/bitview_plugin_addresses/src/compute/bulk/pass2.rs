@@ -15,7 +15,7 @@ use crate::{
         AddrReceiveStatus, AddressState, BulkPartitionState, Calendar, DecodedAddrState,
         EmptyAddressData, FundedAddressData, FundedAddressDataCompact, MemberState, YearSats,
     },
-    block::{ReceivedSummary, apply_lost, apply_receive, apply_send},
+    block::{OutflowKind, ReceivedSummary, apply_outflow, apply_receive},
     compute::block_loop::Lost,
     state::{
         AddrCohortState, AddrMove, AddrPlace, Breakdown, Change, CohortSink, ExposedBalances,
@@ -383,8 +383,7 @@ impl PartitionAnalytics {
                 utxo_count: diff_i32(state.inner.supply.utxo_count, prev.utxo_count),
                 exposed_count: diff_i32(state.exposed_count, prev.exposed_count),
                 value: u64::from(state.inner.supply.value) as i64 - prev.value as i64,
-                exposed_supply: u64::from(state.exposed_supply) as i64
-                    - prev.exposed_supply as i64,
+                exposed_supply: u64::from(state.exposed_supply) as i64 - prev.exposed_supply as i64,
                 sent: u64::from(state.inner.sent),
                 cap_delta: state.inner.realized.cap_raw().inner() as i128 - prev.cap_raw as i128,
                 profit_raw: state.inner.realized.profit_raw().inner(),
@@ -517,15 +516,21 @@ impl<'a> PartitionReplay<'a> {
             let lost = self.part_lost[self.lost_cursor];
             let local_idx = u32::from(lost.type_index) & LOCAL_MASK;
             let (slot, mut data) = self.store.load_for_spend(local_idx);
-            let (mut sink, member) = self.analytics.as_mut().map(PartitionAnalytics::sink).unzip();
-            apply_lost(
+            let (mut sink, member) = self
+                .analytics
+                .as_mut()
+                .map(PartitionAnalytics::sink)
+                .unzip();
+            apply_outflow(
                 &mut data,
                 lost.value,
-                lost.creation_price,
                 &mut sink,
                 self.output_type,
                 member,
                 &calendar,
+                OutflowKind::Lost {
+                    creation_price: lost.creation_price,
+                },
             );
             self.store.store_active(local_idx, Some(slot), &data);
             self.lost_cursor += 1;
@@ -577,7 +582,11 @@ impl<'a> PartitionReplay<'a> {
         let status = AddrReceiveStatus::of(&data);
         let calendar = self.calendar(height);
         let price = self.ctx.prices[height];
-        let (mut sink, member) = self.analytics.as_mut().map(PartitionAnalytics::sink).unzip();
+        let (mut sink, member) = self
+            .analytics
+            .as_mut()
+            .map(PartitionAnalytics::sink)
+            .unzip();
         apply_receive(
             &mut data,
             status,
@@ -627,18 +636,24 @@ impl<'a> PartitionReplay<'a> {
         };
         let prev_price = self.ctx.prices[creation_height];
         let current_price = self.ctx.prices[height];
-        let (mut sink, member) = self.analytics.as_mut().map(PartitionAnalytics::sink).unzip();
-        apply_send(
+        let (mut sink, member) = self
+            .analytics
+            .as_mut()
+            .map(PartitionAnalytics::sink)
+            .unzip();
+        apply_outflow(
             &mut a_addr.data,
             value,
-            prev_price,
-            is_first_encounter,
-            also_received,
             &mut sink,
-            current_price,
             self.output_type,
             member,
             &calendar,
+            OutflowKind::Send {
+                prev_price,
+                current_price,
+                is_first_encounter,
+                also_received,
+            },
         );
     }
 }

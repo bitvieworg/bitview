@@ -16,11 +16,19 @@ use brk_store::{BulkIngestion, set_nocache};
 use brk_types::{TxIndex, Unit};
 use rayon::prelude::*;
 
-use super::AddrIndexTxIndex;
+use super::{
+    AddrIndexTxIndex,
+    radix_file::{self, HeaderErrors},
+};
 
 const MAGIC: &[u8; 8] = b"BVA2T002";
 const FORMAT_VERSION: u32 = 2;
 const HEADER_SIZE: u64 = 48;
+const HEADER_ERRORS: HeaderErrors = HeaderErrors {
+    truncated: "a2t_frozen header truncated",
+    magic: "a2t_frozen magic mismatch",
+    version: "a2t_frozen version mismatch",
+};
 const BLOCK_SHIFT: u32 = 9;
 const BLOCK_ADDRS: usize = 1 << BLOCK_SHIFT; // 512 addresses per LZ4 block
 const BLOCKS_PER_CHUNK: usize = 64;
@@ -92,29 +100,16 @@ impl DenseA2t {
     }
 
     pub(crate) fn open_if_exists(stores_dir: &Path, id: AddrTypeId) -> Result<Option<Self>> {
-        let path = Self::path_in(stores_dir, id);
-        let file = match File::open(&path) {
-            Ok(f) => f,
-            Err(err) if err.kind() == io::ErrorKind::NotFound => return Ok(None),
-            Err(err) => return Err(err.into()),
-        };
-        Self::from_file(file).map(Some)
+        radix_file::open_if_exists(&Self::path_in(stores_dir, id), Self::from_file)
     }
 
     fn from_file(file: File) -> Result<Self> {
-        let file_len = file.metadata()?.len();
-        if file_len < HEADER_SIZE {
-            return Err(Error::InvalidData("a2t_frozen header truncated"));
-        }
-        let mut hdr = [0u8; HEADER_SIZE as usize];
-        file.read_exact_at(&mut hdr, 0)?;
-        if &hdr[..8] != MAGIC {
-            return Err(Error::InvalidData("a2t_frozen magic mismatch"));
-        }
-        let version = u32::from_le_bytes(hdr[8..12].try_into().unwrap());
-        if version != FORMAT_VERSION {
-            return Err(Error::InvalidData("a2t_frozen version mismatch"));
-        }
+        let (file_len, hdr) = radix_file::read_checked_header::<{ HEADER_SIZE as usize }>(
+            &file,
+            MAGIC,
+            FORMAT_VERSION,
+            &HEADER_ERRORS,
+        )?;
         let frozen_tx_end = u32::from_le_bytes(hdr[12..16].try_into().unwrap());
         let frozen_addr_count = u32::from_le_bytes(hdr[16..20].try_into().unwrap());
         let num_blocks = u32::from_le_bytes(hdr[20..24].try_into().unwrap());
@@ -253,7 +248,9 @@ impl DenseA2t {
         for &chunk in body[..first_txs_end].as_chunks::<4>().0 {
             let tx = u32::from_le_bytes(chunk);
             if prev_tx.is_some_and(|prev| tx <= prev) {
-                return Err(Error::InvalidData("a2t_frozen non-monotonic overflow index"));
+                return Err(Error::InvalidData(
+                    "a2t_frozen non-monotonic overflow index",
+                ));
             }
             prev_tx = Some(tx);
             first_txs.push(tx);
@@ -328,6 +325,32 @@ impl DenseA2t {
     }
 }
 
+#[derive(Default)]
+struct ChunkBuf {
+    txs: Vec<u32>,
+    start: usize,
+}
+
+impl ChunkBuf {
+    fn from_txs(txs: Vec<u32>) -> Self {
+        Self { txs, start: 0 }
+    }
+
+    #[inline]
+    fn take<const BACK: bool>(&mut self) -> Option<u32> {
+        if self.start >= self.txs.len() {
+            return None;
+        }
+        if BACK {
+            self.txs.pop()
+        } else {
+            let tx = self.txs[self.start];
+            self.start += 1;
+            Some(tx)
+        }
+    }
+}
+
 struct ActiveFrozenIter {
     frozen: Arc<DenseA2t>,
     before: u32,
@@ -335,11 +358,8 @@ struct ActiveFrozenIter {
     active_chunks: usize,
     next_front_chunk: usize,
     next_back_chunk: usize,
-    front_buf: Vec<u32>,
-    front_pos: usize,
-    back_buf: Vec<u32>,
-    back_start: usize,
-    back_pos: usize,
+    front: ChunkBuf,
+    back: ChunkBuf,
 }
 
 impl ActiveFrozenIter {
@@ -408,11 +428,8 @@ impl LazyFrozenAddrTxIter {
                     active_chunks,
                     next_front_chunk: 0,
                     next_back_chunk: active_chunks,
-                    front_buf: Vec::new(),
-                    front_pos: 0,
-                    back_buf: Vec::new(),
-                    back_start: 0,
-                    back_pos: 0,
+                    front: ChunkBuf::default(),
+                    back: ChunkBuf::default(),
                 }));
             } else {
                 let mut txs = frozen.get_inline_txs(addr_index)?;
@@ -430,11 +447,8 @@ impl LazyFrozenAddrTxIter {
                     active_chunks: 0,
                     next_front_chunk: 0,
                     next_back_chunk: 0,
-                    front_buf: txs,
-                    front_pos: 0,
-                    back_buf: Vec::new(),
-                    back_start: 0,
-                    back_pos: 0,
+                    front: ChunkBuf::from_txs(txs),
+                    back: ChunkBuf::default(),
                 }));
             }
         }
@@ -445,12 +459,9 @@ impl LazyFrozenAddrTxIter {
             LazyIterState::Uninit { .. } => unreachable!(),
         }
     }
-}
 
-impl Iterator for LazyFrozenAddrTxIter {
-    type Item = Result<TxIndex>;
-
-    fn next(&mut self) -> Option<Self::Item> {
+    #[inline]
+    fn step<const BACK: bool>(&mut self) -> Option<Result<TxIndex>> {
         loop {
             let active = match self.ensure_active() {
                 Ok(Some(active)) => active,
@@ -460,18 +471,31 @@ impl Iterator for LazyFrozenAddrTxIter {
                     return Some(Err(e));
                 }
             };
-            if active.front_pos < active.front_buf.len() {
-                let tx = active.front_buf[active.front_pos];
-                active.front_pos += 1;
+            let primary = if BACK {
+                &mut active.back
+            } else {
+                &mut active.front
+            };
+            if let Some(tx) = primary.take::<BACK>() {
                 return Some(Ok(TxIndex::from(tx)));
             }
             if active.next_front_chunk < active.next_back_chunk {
-                let chunk = active.next_front_chunk;
-                active.next_front_chunk += 1;
+                let chunk = if BACK {
+                    active.next_back_chunk -= 1;
+                    active.next_back_chunk
+                } else {
+                    let chunk = active.next_front_chunk;
+                    active.next_front_chunk += 1;
+                    chunk
+                };
                 match active.load_chunk(chunk) {
                     Ok(txs) => {
-                        active.front_buf = txs;
-                        active.front_pos = 0;
+                        let target = if BACK {
+                            &mut active.back
+                        } else {
+                            &mut active.front
+                        };
+                        *target = ChunkBuf::from_txs(txs);
                         continue;
                     }
                     Err(e) => {
@@ -480,9 +504,12 @@ impl Iterator for LazyFrozenAddrTxIter {
                     }
                 }
             }
-            if active.back_start < active.back_pos {
-                let tx = active.back_buf[active.back_start];
-                active.back_start += 1;
+            let secondary = if BACK {
+                &mut active.front
+            } else {
+                &mut active.back
+            };
+            if let Some(tx) = secondary.take::<BACK>() {
                 return Some(Ok(TxIndex::from(tx)));
             }
             self.state = LazyIterState::Done;
@@ -491,45 +518,19 @@ impl Iterator for LazyFrozenAddrTxIter {
     }
 }
 
+impl Iterator for LazyFrozenAddrTxIter {
+    type Item = Result<TxIndex>;
+
+    #[inline]
+    fn next(&mut self) -> Option<Self::Item> {
+        self.step::<false>()
+    }
+}
+
 impl DoubleEndedIterator for LazyFrozenAddrTxIter {
+    #[inline]
     fn next_back(&mut self) -> Option<Self::Item> {
-        loop {
-            let active = match self.ensure_active() {
-                Ok(Some(active)) => active,
-                Ok(None) => return None,
-                Err(e) => {
-                    self.state = LazyIterState::Done;
-                    return Some(Err(e));
-                }
-            };
-            if active.back_start < active.back_pos {
-                active.back_pos -= 1;
-                let tx = active.back_buf[active.back_pos];
-                return Some(Ok(TxIndex::from(tx)));
-            }
-            if active.next_front_chunk < active.next_back_chunk {
-                active.next_back_chunk -= 1;
-                let chunk = active.next_back_chunk;
-                match active.load_chunk(chunk) {
-                    Ok(txs) => {
-                        active.back_start = 0;
-                        active.back_pos = txs.len();
-                        active.back_buf = txs;
-                        continue;
-                    }
-                    Err(e) => {
-                        self.state = LazyIterState::Done;
-                        return Some(Err(e));
-                    }
-                }
-            }
-            if active.front_pos < active.front_buf.len() {
-                let tx = active.front_buf.pop().unwrap();
-                return Some(Ok(TxIndex::from(tx)));
-            }
-            self.state = LazyIterState::Done;
-            return None;
-        }
+        self.step::<true>()
     }
 }
 
@@ -562,7 +563,11 @@ impl Scatter<'_> {
             .map_or(0, |l| self.ends[l].load(Ordering::Relaxed) as usize);
         let end = self.ends[local].load(Ordering::Relaxed) as usize;
         out.clear();
-        out.extend(self.txs[start..end].iter().map(|a| a.load(Ordering::Relaxed)));
+        out.extend(
+            self.txs[start..end]
+                .iter()
+                .map(|a| a.load(Ordering::Relaxed)),
+        );
         if out.len() > 1 {
             out.sort_unstable();
             out.dedup();
@@ -761,8 +766,7 @@ impl DenseA2tWriter {
             }
         }
 
-        let overflow_dir_offset =
-            table_offset + (self.block_spans.len() as u64) * BLOCK_SPAN_BYTES;
+        let overflow_dir_offset = table_offset + (self.block_spans.len() as u64) * BLOCK_SPAN_BYTES;
         for entry in &self.overflow_entries {
             self.write_buf
                 .extend_from_slice(&entry.addr_index.to_le_bytes());
@@ -823,7 +827,9 @@ fn lz4_decompress_bounded(input: &[u8], max_uncompressed: usize) -> Result<Vec<u
     let (uncompressed_len, payload) = lz4_flex::block::uncompressed_size(input)
         .map_err(|_| Error::InvalidData("a2t_frozen truncated lz4 header"))?;
     if uncompressed_len > max_uncompressed {
-        return Err(Error::InvalidData("a2t_frozen uncompressed block exceeds limit"));
+        return Err(Error::InvalidData(
+            "a2t_frozen uncompressed block exceeds limit",
+        ));
     }
     let mut out = vec![0u8; uncompressed_len];
     let written = lz4_flex::block::decompress_into(payload, &mut out)
@@ -1076,7 +1082,9 @@ fn decode_overflow_chunk(first_tx: u32, compressed: &[u8]) -> Result<Vec<u32>> {
     }
     let count = u16::from_le_bytes(raw[0..2].try_into().unwrap()) as usize;
     if count == 0 || count > OVERFLOW_CHUNK_TXS {
-        return Err(Error::InvalidData("a2t_frozen invalid overflow chunk count"));
+        return Err(Error::InvalidData(
+            "a2t_frozen invalid overflow chunk count",
+        ));
     }
     let mut pos = 2usize;
     let mut txs = Vec::with_capacity(count);
@@ -1166,7 +1174,15 @@ mod tests {
             whales: Vec::new(),
             live_entries: Vec::new(),
         };
-        encode_block_from_scatter(0, 0, block_len, scatter, frozen_end, &mut scratch, &mut chunk);
+        encode_block_from_scatter(
+            0,
+            0,
+            block_len,
+            scatter,
+            frozen_end,
+            &mut scratch,
+            &mut chunk,
+        );
 
         for (slot, exp) in expected.iter().enumerate().take(block_len) {
             if slot == 42 {

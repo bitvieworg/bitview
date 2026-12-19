@@ -114,7 +114,10 @@ impl<'a, K: RecordBytes, V: RecordBytes> Ingestion<'a, K, V> {
         #[cfg(debug_assertions)]
         {
             if let Some(previous) = &self.last_key {
-                debug_assert!(key > *previous, "ingestion keys must be strictly increasing");
+                debug_assert!(
+                    key > *previous,
+                    "ingestion keys must be strictly increasing"
+                );
             }
             self.last_key = Some(key.clone());
         }
@@ -134,31 +137,15 @@ impl<'a, K: RecordBytes, V: RecordBytes> Ingestion<'a, K, V> {
     ///
     /// Returns an error when tables cannot be finalized, recovered, or published.
     pub fn finish(self) -> Result<()> {
-        // Finishing an empty writer removes its file.
-        let (folder, outputs) = self.writer.finish()?;
-        if outputs.is_empty() {
+        let Self { writer, tree, .. } = self;
+        let tables = Self::finish_tables(writer, tree, 0)?;
+        if tables.is_empty() {
             return Ok(());
         }
 
-        let global_seqno = self.tree.seqno.next();
-        let tables = outputs
-            .into_iter()
-            .map(|table_id| {
-                Table::recover(
-                    folder.join(table_id.to_string()),
-                    global_seqno,
-                    self.tree.id,
-                    0,
-                    &self.tree.config,
-                )
-            })
-            .collect::<Result<Vec<_>>>()?;
-
-        self.tree
-            .versions
-            .publish(&self.tree.config.path, |current| {
-                Ok(current.with_new_l0_run(&tables))
-            })
+        tree.versions.publish(&tree.config.path, |current| {
+            Ok(current.with_new_l0_run(&tables))
+        })
     }
 
     /// Persists and atomically publishes the ingested tables directly into the bottom level,
@@ -169,37 +156,22 @@ impl<'a, K: RecordBytes, V: RecordBytes> Ingestion<'a, K, V> {
     ///
     /// Returns an error when tables cannot be finalized, recovered, or published.
     pub fn finish_replace_bottom(self) -> Result<()> {
-        let (folder, outputs) = self.writer.finish()?;
-        let last_level = self.tree.versions.load().level_count() - 1;
+        let Self { writer, tree, .. } = self;
+        let last_level = tree.versions.load().level_count() - 1;
         // Only the bottom level holds tables after replace, so canonical L1 is last_level -> 1,
         // matching `Tree::recover_tables` on restart.
         let canonical = canonical_level(last_level, last_level);
-        let global_seqno = self.tree.seqno.next();
-        let tables = outputs
-            .into_iter()
-            .map(|table_id| {
-                Table::recover(
-                    folder.join(table_id.to_string()),
-                    global_seqno,
-                    self.tree.id,
-                    canonical,
-                    &self.tree.config,
-                )
-            })
-            .collect::<Result<Vec<_>>>()?;
+        let tables = Self::finish_tables(writer, tree, canonical)?;
 
         let mut replaced = Vec::new();
-        let published = self
-            .tree
-            .versions
-            .try_publish(&self.tree.config.path, |current| {
-                replaced.extend(current.iter_tables().cloned());
-                if replaced.is_empty() && tables.is_empty() {
-                    return Ok(None);
-                }
-                let old_ids = replaced.iter().map(Table::id).collect();
-                Ok(Some(current.with_merge(&old_ids, &tables, last_level)))
-            });
+        let published = tree.versions.try_publish(&tree.config.path, |current| {
+            replaced.extend(current.iter_tables().cloned());
+            if replaced.is_empty() && tables.is_empty() {
+                return Ok(None);
+            }
+            let old_ids = replaced.iter().map(Table::id).collect();
+            Ok(Some(current.with_merge(&old_ids, &tables, last_level)))
+        });
 
         if let Err(error) = published {
             for table in tables {
@@ -212,5 +184,30 @@ impl<'a, K: RecordBytes, V: RecordBytes> Ingestion<'a, K, V> {
             table.mark_as_deleted();
         }
         Ok(())
+    }
+
+    fn finish_tables(
+        writer: MultiWriter<K, V>,
+        tree: &Tree,
+        canonical: usize,
+    ) -> Result<Vec<Table>> {
+        // Finishing an empty writer removes its file.
+        let (folder, outputs) = writer.finish()?;
+        if outputs.is_empty() {
+            return Ok(Vec::new());
+        }
+        let global_seqno = tree.seqno.next();
+        outputs
+            .into_iter()
+            .map(|table_id| {
+                Table::recover(
+                    folder.join(table_id.to_string()),
+                    global_seqno,
+                    tree.id,
+                    canonical,
+                    &tree.config,
+                )
+            })
+            .collect()
     }
 }

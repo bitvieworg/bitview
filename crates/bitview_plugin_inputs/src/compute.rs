@@ -1,17 +1,14 @@
+use bitview_compute::{run_tail, try_join};
 use bitview_plugin::{ComputePlugin, UpdateContext, compute_items};
-use bitview_primitives::{Count, Count16};
-use bitview_vecs::{CumulativeRolling, PerBlockFullFromCumulative};
+use bitview_primitives::Count16;
+use bitview_vecs::PerBlockFullFromCumulative;
 use brk_error::Result;
 use brk_types::Height;
-use rayon::join;
 use statedb::Spends;
 use vecdb::{AnyVec, Database};
 
 use super::{TypesVecs, Vecs};
-use crate::{
-    Dependencies,
-    counts::{Counts, Revealed, compute_coinbase_witness},
-};
+use crate::{Dependencies, counts::CountsTail};
 
 /// The non-critical-path work of `inputs`, returned by [`Vecs::compute_spends`] so a composition
 /// can unblock `utxo_set` while input type counts and counters run in parallel.
@@ -19,8 +16,7 @@ pub struct Tail<'a> {
     db: &'a Database,
     count: &'a mut PerBlockFullFromCumulative<Count16>,
     types: &'a mut TypesVecs,
-    revealed: &'a mut Revealed,
-    coinbase_witness: &'a mut CumulativeRolling<Count>,
+    counts: CountsTail<'a>,
 }
 
 impl<'a> Tail<'a> {
@@ -29,11 +25,12 @@ impl<'a> Tail<'a> {
     }
 
     pub fn compute(self, dependencies: Dependencies<'_>, context: UpdateContext<'_>) -> Result<()> {
-        context.exit().park_if_shutting_down();
-        let db = self.db;
-        self.compute_inner(dependencies, context)?;
-        context.compact_database(db);
-        Ok(())
+        run_tail(
+            self.db,
+            context.exit(),
+            || self.compute_inner(dependencies, context),
+            |db| context.compact_database(db),
+        )
     }
 
     fn compute_inner(
@@ -41,28 +38,19 @@ impl<'a> Tail<'a> {
         dependencies: Dependencies<'_>,
         context: UpdateContext<'_>,
     ) -> Result<()> {
-        let Dependencies { indexer, mappings } = dependencies;
-        let Self {
-            count,
-            types,
-            revealed,
-            coinbase_witness,
-            ..
-        } = self;
+        let indexer = dependencies.indexer;
         let exit = context.exit();
         let start = indexer.compute_start().height;
         // The walk over every input in place (see `dispatch::spread`), the per-block counts
         // beside it.
-        let (types_result, rest_result) = join(
-            || types.compute(indexer, exit),
+        try_join(
+            || self.types.compute(indexer, exit),
             || {
-                count.compute(start, &mappings.lookback.window_starts(), exit)?;
-                revealed.compute(start, &indexer.vecs().transactions.counters, exit)?;
-                compute_coinbase_witness(coinbase_witness, indexer, start, exit)
+                self.count
+                    .compute(start, &dependencies.mappings.lookback.window_starts(), exit)?;
+                self.counts.compute(indexer, start, exit)
             },
-        );
-        types_result?;
-        rest_result
+        )
     }
 }
 
@@ -83,39 +71,24 @@ impl Vecs {
         dependencies: Dependencies<'_>,
         context: UpdateContext<'_>,
     ) -> Result<(&'a Spends, Tail<'a>)> {
-        let Dependencies { indexer, mappings } = dependencies;
-        let exit = context.exit();
-
-        let Vecs {
-            db,
-            spends,
-            count,
-            types,
-            counts,
-            ..
-        } = self;
-        let Counts {
-            ages,
-            revealed,
-            coinbase_witness,
-        } = counts;
+        let indexer = dependencies.indexer;
+        let (ages, counts) = self.counts.split();
         crate::spends::compute(
-            spends,
+            &mut self.spends,
             indexer,
-            mappings,
+            dependencies.mappings,
             indexer.compute_start().height,
             Height::from(indexer.vecs().blocks.blockhash.len()),
             ages,
-            exit,
+            context.exit(),
         )?;
         Ok((
-            spends,
+            &self.spends,
             Tail {
-                db,
-                count,
-                types,
-                revealed,
-                coinbase_witness,
+                db: &self.db,
+                count: &mut self.count,
+                types: &mut self.types,
+                counts,
             },
         ))
     }

@@ -33,7 +33,7 @@ pub struct Vecs<M: StorageMode = Rw> {
 
     /// Each block's spends grouped by the height of the output they spend, for compute
     /// consumers.
-    pub spends: M::WriteOnly<Spends>,
+    spends: M::WriteOnly<Spends>,
 
     /// Number of transaction inputs, excluding coinbase inputs.
     #[traversable(lead = "Inputs: how many coins were spent.")]

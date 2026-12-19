@@ -402,7 +402,7 @@ pub(super) struct BandBlockDelta {
 }
 
 impl BandBlockDelta {
-    pub(super) const ZERO: Self = Self {
+    const ZERO: Self = Self {
         addr_count: 0,
         utxo_count: 0,
         exposed_count: 0,
@@ -450,7 +450,7 @@ impl Default for BandsBlockDelta {
 }
 
 impl BandsBlockDelta {
-    pub(super) const ZERO: Self = Self([BandBlockDelta::ZERO; BANDS]);
+    const ZERO: Self = Self([BandBlockDelta::ZERO; BANDS]);
 
     pub(super) fn apply_to(&self, range: &mut AmountRange<AddrCohortState>) {
         for (state, delta) in range.iter_mut().zip(&self.0) {
