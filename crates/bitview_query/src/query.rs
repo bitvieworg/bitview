@@ -9,7 +9,6 @@ use std::{
 
 #[cfg(feature = "full-api")]
 use arc_swap::ArcSwap;
-#[cfg(feature = "series")]
 use arc_swap::ArcSwapOption;
 use bitview_plugin_indexer::Indexer;
 #[cfg(feature = "full-api")]
@@ -25,7 +24,7 @@ use rapidhash::RapidHashMap;
 use vecdb::{ReadOnlyClone, ReadableVec, Ro};
 
 use crate::{
-    Error, OptionData, QueryPluginSet, Result, disk,
+    Error, OptionData, QueryPluginSet, Result, SeriesRegistry, disk, pin::PublishedBounds,
     plugins::QueryPlugins,
 };
 #[cfg(feature = "full-api")]
@@ -33,15 +32,12 @@ use crate::{
     PublicationCache, ReadPin, RepresentationId,
     api::{P2pkKeys, StaleBlocks, oracle::OracleChunks},
 };
-#[cfg(feature = "series")]
-use crate::{SeriesRegistry, pin::PublishedBounds};
 
 /// Read-only queries whose resolved chain views pin the published prefix.
 /// Bare lengths and unguarded internal helpers cannot authorize chain reads.
 #[derive(Clone)]
 pub struct Query(pub(crate) Arc<QueryInner<'static>>, pub(crate) Option<Instant>);
 pub(crate) struct QueryInner<'a> {
-    #[cfg(feature = "series")]
     registry: &'a SeriesRegistry<'a>,
     plugins: QueryPlugins<'a>,
     /// The node's tip height as the daemon last recorded it; 0 until then.
@@ -72,7 +68,6 @@ pub(crate) struct QueryInner<'a> {
     /// Every committed audit summary, by height: replaced whole at each commit.
     pub(crate) audits: ArcSwap<Vec<brk_mempool::audit::Summary>>,
     /// Read bounds cached for the newest publication a pin asked for.
-    #[cfg(feature = "series")]
     pub(crate) bounds: ArcSwapOption<PublishedBounds>,
 }
 
@@ -104,13 +99,11 @@ impl Query {
         P::ReadOnly: QueryPluginSet + 'static,
     {
         let plugin_set = Box::leak(Box::new(plugins.read_only_clone()));
-        #[cfg(feature = "series")]
         let registry = Box::leak(Box::new(SeriesRegistry::build(plugin_set)));
         let plugins = QueryPlugins::new(plugin_set);
 
         Self(
             Arc::new(QueryInner {
-                #[cfg(feature = "series")]
                 registry,
                 plugins,
                 node_height: AtomicU32::new(0),
@@ -136,7 +129,6 @@ impl Query {
                 recent_blocks_v1: Default::default(),
                 #[cfg(feature = "full-api")]
                 audits: Default::default(),
-                #[cfg(feature = "series")]
                 bounds: ArcSwapOption::empty(),
             }),
             None,
@@ -256,7 +248,6 @@ impl Query {
         self.0.plugins.indexer
     }
 
-    #[cfg(feature = "series")]
     #[inline]
     pub(crate) fn plugins(&self) -> &QueryPlugins<'static> {
         &self.0.plugins
@@ -296,7 +287,6 @@ impl Query {
         })
     }
 
-    #[cfg(feature = "series")]
     #[inline]
     pub fn registry(&self) -> &'static SeriesRegistry<'static> {
         self.0.registry

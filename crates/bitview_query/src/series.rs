@@ -313,7 +313,11 @@ impl Query {
         let height = if index.is_date_based() {
             // A period's extent depends on the block after it: the next period's first block ends
             // it (by its monotonic timestamp), empty periods included.
-            match self.plugins().mappings.first_height_at(index, end) {
+            match self
+                .plugins()
+                .series_mappings
+                .and_then(|mappings| mappings.first_height_at(index, end))
+            {
                 Some(height) if height < cutoff => Some(height),
                 _ => return tip,
             }
@@ -349,7 +353,7 @@ impl Query {
             Index::HalvingEpoch => usize::from(HalvingEpoch::from(height)),
             _ if index.is_date_based() => index.timestamp_to_index(
                 self.plugins()
-                    .mappings
+                    .series_mappings?
                     .timestamp
                     .monotonic
                     .collect_one(height)?,
@@ -388,19 +392,20 @@ impl Query {
     /// than `row`, a row below `cutoff`'s first one; `None` when the rows through `row` hold no
     /// block.
     fn last_height_through(&self, index: Index, row: usize, cutoff: Height) -> Option<Height> {
-        let mappings = &self.plugins().mappings;
-        match index {
-            Index::Height => Some(Height::from(row)),
+        match (index, self.plugins().series_mappings) {
+            (Index::Height, _) => Some(Height::from(row)),
             // Periods: the block before the next one's first (a date's by monotonic timestamp).
-            _ if index.is_date_based() || matches!(index, Index::DifficultyEpoch | Index::HalvingEpoch) => {
+            (_, Some(mappings))
+                if index.is_date_based() || matches!(index, Index::DifficultyEpoch | Index::HalvingEpoch) =>
+            {
                 mappings.first_height_at(index, row + 1)?.decremented()
             }
             // Every block has transactions, inputs and outputs: the block holding `row`.
-            Index::TxIndex => mappings.tx_heights.get(TxIndex::from(row)),
-            Index::TxInIndex => mappings.input_heights.get(TxInIndex::from(row)),
-            Index::TxOutIndex => mappings.output_heights.get(TxOutIndex::from(row)),
-            // Other entities: the block before the first one below the cutoff starting past
-            // `row`.
+            (Index::TxIndex, Some(mappings)) => mappings.tx_heights.get(TxIndex::from(row)),
+            (Index::TxInIndex, Some(mappings)) => mappings.input_heights.get(TxInIndex::from(row)),
+            (Index::TxOutIndex, Some(mappings)) => mappings.output_heights.get(TxOutIndex::from(row)),
+            // Other entities, and epochs and transactions without the mappings plugin: the block
+            // before the first one below the cutoff starting past `row`.
             _ => {
                 let (mut low, mut high) = (0, usize::from(cutoff));
                 while low < high {
@@ -615,7 +620,13 @@ impl Query {
     /// The first block height at or after a given timestamp, `None` past the last block.
     /// Search the guarded published vector; no copied cross-query timestamp map.
     fn height_for_timestamp(&self, ts: Timestamp, read: &SeriesRead) -> Result<Option<usize>> {
-        let timestamps = &self.plugins().mappings.timestamp.monotonic;
+        // The indexer's own block timestamps aren't monotonic, so only mappings' can be searched.
+        let Some(mappings) = self.plugins().series_mappings else {
+            return Err(Error::InvalidParam(
+                "date and timestamp ranges need the mappings plugin, which this server leaves out".into(),
+            ));
+        };
+        let timestamps = &mappings.timestamp.monotonic;
         let len = read.bind(timestamps)?.visible_len();
         let mut position = 0;
         let mut end = len;

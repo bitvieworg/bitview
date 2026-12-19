@@ -1,24 +1,19 @@
-use std::ops::Deref;
 #[cfg(feature = "full-api")]
 use std::ops::Range;
-#[cfg(feature = "series")]
-use std::sync::Arc;
+use std::{ops::Deref, sync::Arc};
 
 use bitview_plugin_indexer::SafeLengths;
-#[cfg(feature = "series")]
 use bitview_primitives::{DifficultyEpoch, HalvingEpoch, Index, Lengths};
 #[cfg(feature = "full-api")]
 use brk_types::{BlockHash, Height};
 #[cfg(feature = "full-api")]
 use vecdb::VecIndex;
-#[cfg(feature = "series")]
 use vecdb::{ReadBounds, ReadScope, ReadableVec};
 
 use crate::{Error, Query, Result};
 #[cfg(feature = "full-api")]
 use crate::OptionData;
 
-#[cfg(feature = "series")]
 pub(crate) struct PublishedBounds {
     revision: u64,
     bounds: ReadBounds,
@@ -29,20 +24,16 @@ pub(crate) struct PublishedBounds {
 /// to another thread keeps [`ReadPin::into_inner`]'s plain pin.
 pub(crate) struct ReadPin {
     pin: SafeLengths,
-    #[cfg(feature = "series")]
     bounds: ReadBounds,
-    #[cfg(feature = "series")]
     _scope: ReadScope,
 }
 
 impl ReadPin {
-    #[cfg(feature = "series")]
     pub(crate) fn bounds(&self) -> &ReadBounds {
         &self.bounds
     }
 
     /// The pin alone, without bounding this thread's reads.
-    #[cfg(feature = "series")]
     pub(crate) fn into_inner(self) -> SafeLengths {
         self.pin
     }
@@ -81,7 +72,6 @@ impl TipPin {
 /// `pin`) while the pin is lowered: a rollback or rebuild is rewriting the canonical rows there,
 /// which are hidden, not missing. Otherwise `Ok`, and the caller treats it like any row past the
 /// tip (missing, or clamped); reads wholly inside the retained prefix proceed either way.
-#[cfg(feature = "series")]
 pub(crate) fn check_bound<T: PartialOrd>(pin: &SafeLengths, index: T, bound: T) -> Result<()> {
     if index >= bound && pin.is_lowered() {
         return Err(Error::updating());
@@ -151,12 +141,9 @@ impl Query {
     /// Bounds this thread's reads by `pin` while the returned pin lives: how a value carried from
     /// an earlier read resumes reading under its pin.
     pub(crate) fn read_pin(&self, pin: SafeLengths) -> ReadPin {
-        #[cfg(feature = "series")]
         let bounds = self.publication_bounds(&pin);
         ReadPin {
-            #[cfg(feature = "series")]
             _scope: bounds.enter(),
-            #[cfg(feature = "series")]
             bounds,
             pin,
         }
@@ -164,7 +151,6 @@ impl Query {
 
     /// The read bounds of `pin`'s publication, with what its plugins published beside their rows:
     /// cached for the newest one, built otherwise.
-    #[cfg(feature = "series")]
     fn publication_bounds(&self, pin: &SafeLengths) -> ReadBounds {
         let cached = self.0.bounds.load();
         if let Some(cached) = cached.as_deref()
@@ -202,7 +188,6 @@ impl Query {
         Ok(TipPin { pin, height })
     }
 
-    #[cfg(feature = "series")]
     fn index_read_bounds(safe: Lengths) -> ReadBounds {
         let mut bounds = ReadBounds::new();
         for index in Index::all() {
@@ -226,12 +211,11 @@ impl Query {
         bounds
     }
 
-    #[cfg(feature = "series")]
     fn read_bounds(&self, safe: Lengths) -> ReadBounds {
         let mut bounds = Self::index_read_bounds(safe);
         let timestamp = safe.last_height().and_then(|height| {
             self.plugins()
-                .mappings
+                .series_mappings?
                 .timestamp
                 .monotonic
                 .collect_one(height)

@@ -46,7 +46,6 @@ pub(crate) mod mining;
 mod openapi;
 #[cfg(feature = "full-api")]
 mod oracle;
-#[cfg(feature = "series")]
 mod series;
 pub(crate) mod server;
 #[cfg(feature = "full-api")]
@@ -76,7 +75,6 @@ impl ApiRoutes for ApiRouter<AppState> {
             }));
         });
         let router = server::add_routes(self);
-        #[cfg(feature = "series")]
         let router = series::add_routes(router);
         #[cfg(feature = "full-api")]
         let router = urpd::add_routes(router);

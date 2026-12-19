@@ -15,9 +15,7 @@ use axum::{
     middleware::{from_fn, map_response},
     response::{IntoResponse, Response},
 };
-#[cfg(feature = "series")]
-use bitview_query::SharedSeries;
-use bitview_query::{AsyncQuery, Result};
+use bitview_query::{AsyncQuery, Result, SharedSeries};
 use jiff::Timestamp;
 use tokio::{
     net::{TcpListener, TcpSocket},
@@ -51,7 +49,6 @@ mod request_state;
 mod response_time;
 #[cfg(feature = "full-api")]
 mod route_alias;
-#[cfg(feature = "series")]
 mod series_bodies;
 mod state;
 
@@ -67,7 +64,6 @@ pub use config::{DEFAULT_BIND, DEFAULT_MAX_UTXOS, DEFAULT_MAX_WEIGHT, PublicUrl,
 
 use raw_body::RawBodyPermit;
 
-#[cfg(feature = "series")]
 use series_bodies::SeriesBodies;
 
 static VERSION: OnceLock<&'static str> = OnceLock::new();
@@ -116,7 +112,6 @@ impl Server {
         socket.bind(address)?;
         let listener = socket.listen(ACCEPT_QUEUE)?;
 
-        #[cfg(feature = "series")]
         query.sync(|q| {
             log_shared_series(q.registry().shared_series(), q.registry().value_type_conflicts())
         });
@@ -142,7 +137,6 @@ pub async fn app(query: &AsyncQuery, config: ServerConfig) -> Result<Router> {
     #[cfg(feature = "full-api")]
     let site_url = config.site_url();
 
-    #[cfg(feature = "series")]
     let series_bodies = query
         .run(|query| Ok(Arc::new(SeriesBodies::new(query))))
         .await?;
@@ -180,7 +174,6 @@ pub async fn app(query: &AsyncQuery, config: ServerConfig) -> Result<Router> {
         node: query
             .run(|query| Ok(query.client().asynchronous()?))
             .await?,
-        #[cfg(feature = "series")]
         series_bodies,
         #[cfg(feature = "full-api")]
         utxo_set_query: Arc::new(Semaphore::new(2)),
@@ -262,7 +255,6 @@ pub fn finish_openapi<S: Clone + Send + Sync + 'static>(
 }
 
 /// A composition may publish one id from several plugins: say which plugin serves it.
-#[cfg(feature = "series")]
 fn log_shared_series(shared: &[SharedSeries], value_type_conflicts: &[&str]) {
     for series in shared {
         for (plugin, matches) in &series.also {

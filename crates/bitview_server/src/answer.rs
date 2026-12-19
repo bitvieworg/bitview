@@ -413,7 +413,6 @@ impl AppState {
     /// release changes the bytes and the answer is settled): a request holding the tag gets its
     /// `304` here, on its own thread, where it would otherwise queue for `gate` behind the bodies
     /// being built; any other is built on a worker once admitted.
-    #[cfg(feature = "series")]
     pub async fn respond_named(
         &self,
         headers: &HeaderMap,

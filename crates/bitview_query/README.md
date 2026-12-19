@@ -87,9 +87,10 @@ unbounded.
 
 ## Features
 
-`series` serves the generic series API: it discovers every series through `Traversable`, with no
-dependency on the plugin crates, so any composition with the mappings plugin can serve it.
-`full-api`, the default for standalone users, adds every other endpoint (chain, mempool, oracle,
-URPD), and each plugin they read adds its typed `HasX` requirement to `QueryPluginSet`. Composition
-and adapter crates should disable default features and select what they expose. Query construction keeps direct typed
-references, so hot paths perform no dynamic lookup.
+The generic series API is always built: it discovers every series through `Traversable`, so any
+composition can serve it, and it uses the mappings plugin for date and timestamp ranges when the
+composition has it. `full-api`, the default for standalone users, adds every other endpoint
+(chain, mempool, oracle, URPD), and each plugin they read adds its typed `HasX` requirement to
+`QueryPluginSet`. Composition and adapter crates that serve only the series API disable default
+features. Query construction keeps direct typed references, so hot paths perform no dynamic
+lookup.

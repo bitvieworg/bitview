@@ -103,7 +103,9 @@ fn derive_plugin_inner(mut input: DeriveInput) -> Result<ProcMacro2TokenStream> 
         .generics
         .make_where_clause()
         .predicates
-        .push(parse_quote!(Self: ::bitview_plugin::PluginData + ::std::marker::Send + ::std::marker::Sync));
+        .push(parse_quote!(
+            Self: ::bitview_plugin::PluginData + ::std::any::Any + ::std::marker::Send + ::std::marker::Sync
+        ));
     let (impl_generics, ty_generics, where_clause) = input.generics.split_for_impl();
 
     Ok(quote! {

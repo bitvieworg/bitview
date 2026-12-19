@@ -11,7 +11,6 @@ repository.workspace = true
 default = ["full-api"]
 # Every endpoint, and the plugins they read.
 full-api = [
-    "series",
     "dep:bitview_cohort",
     "dep:bitview_plugin_addresses",
     "dep:bitview_plugin_age",
@@ -33,11 +32,11 @@ full-api = [
     "dep:smallvec",
     "dep:statedb",
 ]
-# The generic series API: any composition with the mappings plugin can serve it.
-series = ["dep:arc-swap", "dep:bitview_catalog", "dep:bitview_plugin_mappings", "dep:bitview_vecs", "dep:itoa", "dep:memchr", "dep:quickmatch"]
+# Does nothing since v0.15.0: the series API is always built. Kept so builds that name it compile.
+series = []
 
 [dependencies]
-arc-swap = { workspace = true, optional = true }
+arc-swap = { workspace = true }
 bitcoin = { workspace = true }
 bitview_cohort = { workspace = true, features = ["storage"], optional = true }
 bitview_plugin = { workspace = true }
@@ -46,7 +45,7 @@ bitview_plugin_coinflow = { workspace = true, optional = true }
 bitview_plugin_cointime = { workspace = true, optional = true }
 bitview_plugin_age = { workspace = true, optional = true }
 bitview_plugin_addresses = { workspace = true, optional = true }
-bitview_plugin_mappings = { workspace = true, optional = true }
+bitview_plugin_mappings = { workspace = true }
 bitview_plugin_inputs = { workspace = true, optional = true }
 bitview_plugin_mining = { workspace = true, optional = true }
 bitview_plugin_outputs = { workspace = true, optional = true }
@@ -57,8 +56,8 @@ bitview_plugin_transactions = { workspace = true, optional = true }
 bitview_plugin_utxo_set = { workspace = true, optional = true }
 bitview_primitives = { workspace = true, features = ["storage"] }
 bitview_types = { workspace = true }
-bitview_vecs = { workspace = true, optional = true }
-bitview_catalog = { workspace = true, optional = true }
+bitview_vecs = { workspace = true }
+bitview_catalog = { workspace = true }
 brk_cpfp = { workspace = true, optional = true }
 brk_error = { workspace = true, features = ["jiff", "tokio", "vecdb"] }
 bitview_plugin_indexer = { workspace = true }
@@ -69,11 +68,11 @@ brk_rpc = { workspace = true }
 bitview_traversable = { workspace = true }
 brk_types = { workspace = true, features = ["storage"] }
 bytes = { version = "1", optional = true }
-itoa = { workspace = true, optional = true }
+itoa = { workspace = true }
 jiff = { workspace = true }
-memchr = { workspace = true, optional = true }
+memchr = { workspace = true }
 parking_lot = { workspace = true, optional = true }
-quickmatch = { workspace = true, optional = true }
+quickmatch = { workspace = true }
 rapidhash = { workspace = true }
 rustc-hash = { workspace = true }
 serde = { workspace = true }

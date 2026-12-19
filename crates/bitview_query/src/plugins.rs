@@ -3,32 +3,34 @@ use bitview_plugin_indexer::{HasIndexer, Indexer};
 use bitview_traversable::Traversable;
 use vecdb::Ro;
 
-/// The plugins the query layer reads beyond the indexer, each under the feature whose endpoints
-/// read it: its typed reference on [`QueryPlugins`] and its requirement on [`QueryPluginSet`]. A
-/// composition without the feature doesn't need the plugin.
+/// The plugins `full-api`'s endpoints read beyond the indexer: their typed references on
+/// [`QueryPlugins`] and their requirement on [`QueryPluginSet`]. Without the feature, a
+/// composition needs none of them.
 macro_rules! query_plugins {
-    ($($feature:tt $field:ident: $plugin:ident::$has:ident as $supports:ident,)*) => {
-        $(
-            #[cfg(feature = $feature)]
-            pub trait $supports: $plugin::$has<Ro> {}
+    ($($field:ident: $plugin:ident::$has:ident,)+) => {
+        #[cfg(feature = "full-api")]
+        pub trait FullApiPlugins: $($plugin::$has<Ro> +)+ {}
 
-            #[cfg(feature = $feature)]
-            impl<T> $supports for T where T: $plugin::$has<Ro> {}
+        #[cfg(feature = "full-api")]
+        impl<T> FullApiPlugins for T where T: $($plugin::$has<Ro> +)+ {}
 
-            #[cfg(not(feature = $feature))]
-            pub trait $supports {}
+        #[cfg(not(feature = "full-api"))]
+        pub trait FullApiPlugins {}
 
-            #[cfg(not(feature = $feature))]
-            impl<T> $supports for T {}
-        )*
+        #[cfg(not(feature = "full-api"))]
+        impl<T> FullApiPlugins for T {}
 
         /// Direct typed references, so hot paths perform no dynamic lookup.
         pub(crate) struct QueryPlugins<'a> {
             pub(crate) indexer: &'a Indexer<Ro>,
+            /// The mappings plugin, if the composition has it (`full-api` requires it): the series
+            /// API places calendar rows and dates by it, and does without it where it is absent
+            /// (see `Query::height_for_timestamp`).
+            pub(crate) series_mappings: Option<&'a bitview_plugin_mappings::Vecs<Ro>>,
             $(
-                #[cfg(feature = $feature)]
+                #[cfg(feature = "full-api")]
                 pub(crate) $field: &'a $plugin::Vecs<Ro>,
-            )*
+            )+
         }
 
         impl<'a> QueryPlugins<'a> {
@@ -36,13 +38,19 @@ macro_rules! query_plugins {
             where
                 P: QueryPluginSet,
             {
+                #[cfg(not(feature = "full-api"))]
+                let series_mappings = plugins.plugin();
                 let plugins = plugins.query_capabilities();
+                #[cfg(feature = "full-api")]
+                let series_mappings =
+                    Some(bitview_plugin_mappings::HasMappings::<Ro>::mappings(plugins));
                 Self {
                     indexer: plugins.indexer(),
+                    series_mappings,
                     $(
-                        #[cfg(feature = $feature)]
+                        #[cfg(feature = "full-api")]
                         $field: $plugin::$has::<Ro>::$field(plugins),
-                    )*
+                    )+
                 }
             }
         }
@@ -52,14 +60,14 @@ macro_rules! query_plugins {
         /// A composition whose query capabilities live on a nested plugin set can
         /// return that set from [`query_capabilities`](Self::query_capabilities).
         pub trait QueryPluginSet: PluginSet + Traversable {
-            type Capabilities: HasIndexer<Ro> $(+ $supports)* + ?Sized;
+            type Capabilities: HasIndexer<Ro> + FullApiPlugins + ?Sized;
 
             fn query_capabilities(&self) -> &Self::Capabilities;
         }
 
         impl<T> QueryPluginSet for T
         where
-            T: PluginSet + Traversable + HasIndexer<Ro> $(+ $supports)*,
+            T: PluginSet + Traversable + HasIndexer<Ro> + FullApiPlugins,
         {
             type Capabilities = Self;
 
@@ -71,18 +79,18 @@ macro_rules! query_plugins {
 }
 
 query_plugins! {
-    "series" mappings: bitview_plugin_mappings::HasMappings as SupportsMappings,
-    "full-api" addresses: bitview_plugin_addresses::HasAddresses as SupportsAddresses,
-    "full-api" age: bitview_plugin_age::HasAge as SupportsAge,
-    "full-api" blocks: bitview_plugin_blocks::HasBlocks as SupportsBlocks,
-    "full-api" coinflow: bitview_plugin_coinflow::HasCoinflow as SupportsCoinflow,
-    "full-api" cointime: bitview_plugin_cointime::HasCointime as SupportsCointime,
-    "full-api" inputs: bitview_plugin_inputs::HasInputs as SupportsInputs,
-    "full-api" mining: bitview_plugin_mining::HasMining as SupportsMining,
-    "full-api" outputs: bitview_plugin_outputs::HasOutputs as SupportsOutputs,
-    "full-api" pools: bitview_plugin_pools::HasPools as SupportsPools,
-    "full-api" price: bitview_plugin_price::HasPrice as SupportsPrice,
-    "full-api" silent_payments: bitview_plugin_silent_payments::HasSilentPayments as SupportsSilentPayments,
-    "full-api" transactions: bitview_plugin_transactions::HasTransactions as SupportsTransactions,
-    "full-api" utxo_set: bitview_plugin_utxo_set::HasUtxoSet as SupportsUtxoSet,
+    mappings: bitview_plugin_mappings::HasMappings,
+    addresses: bitview_plugin_addresses::HasAddresses,
+    age: bitview_plugin_age::HasAge,
+    blocks: bitview_plugin_blocks::HasBlocks,
+    coinflow: bitview_plugin_coinflow::HasCoinflow,
+    cointime: bitview_plugin_cointime::HasCointime,
+    inputs: bitview_plugin_inputs::HasInputs,
+    mining: bitview_plugin_mining::HasMining,
+    outputs: bitview_plugin_outputs::HasOutputs,
+    pools: bitview_plugin_pools::HasPools,
+    price: bitview_plugin_price::HasPrice,
+    silent_payments: bitview_plugin_silent_payments::HasSilentPayments,
+    transactions: bitview_plugin_transactions::HasTransactions,
+    utxo_set: bitview_plugin_utxo_set::HasUtxoSet,
 }

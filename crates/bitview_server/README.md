@@ -4,10 +4,10 @@ HTTP API server for Bitcoin on-chain analytics.
 
 Responses are sent uncompressed, for a CDN in front to compress. The server also serves the website, always, from the copy embedded in the build.
 
-`series` serves the generic series routes and `full-api`, the default, adds every other route.
-Custom compositions can disable default features and enable `series` alone, which needs only the
-mappings plugin; `full-api` needs every plugin its endpoints read. This crate does not
-depend on the official Bitview composition.
+The generic series routes are always served, by any composition (date and timestamp ranges need
+the mappings plugin). `full-api`, the default, adds every other route and needs every plugin its
+endpoints read; custom compositions can disable default features to serve the series routes alone.
+This crate does not depend on the official Bitview composition.
 
 ## Usage
 
