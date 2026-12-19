@@ -740,9 +740,14 @@ else {
   for (const [key, value] of Object.entries(want)) if (shown[/** @type {keyof typeof shown} */ (key)] !== value) problems.push(`The billboard's first title in the page: its ${key} is ${JSON.stringify(shown[/** @type {keyof typeof shown} */ (key)])}, not ${JSON.stringify(value)} (${first}'s)`);
 }
 
+// (Inter as the front page splits it, each file for its unicode-range there, every weight.)
+const interFaces = [...html.matchAll(/@font-face \{\s*font-family: Inter;\s*src: (url\("[^"]+"\) format\("woff2"\));\s*unicode-range: ([^;]+);/g)]
+  .map(([, src, range]) => `@font-face { font-family: Inter; src: ${src}; unicode-range: ${range}; font-weight: 100 900; }`);
+const interDeclared = html.match(/@font-face \{\s*font-family: Inter;/g)?.length ?? 0;
+if (!interFaces.length || interFaces.length !== interDeclared) problems.push(`The front page declares ${interDeclared} Inter faces, ${interFaces.length} as this script reads them (src, then unicode-range), for the share card`);
 /** The share card's page: the app's banner full bleed, darkened left, where Bitview's mark, name and line sit. */
 const SHARE_CARD = (/** @type {string} */ id) => `<!doctype html><meta charset="utf-8"><style>
-  @font-face { font-family: Inter; src: url("/assets/fonts/InterVariable.woff2") format("woff2"); font-weight: 100 900; }
+  ${interFaces.join("\n  ")}
   html, body { margin: 0; width: 1200px; height: 630px; overflow: hidden; background: #0d0c0b; }
   body { position: relative; font-family: Inter, sans-serif; color: #f6f3ee; -webkit-font-smoothing: antialiased; }
   img.art { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover; object-position: 70% 0; }
