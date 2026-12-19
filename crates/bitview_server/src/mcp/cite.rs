@@ -1,4 +1,4 @@
-//! The line every API tool's answer ends with: what to cite it by, and where a person sees it.
+//! The line every answer carries as `cite`: what to cite it by, and where a person sees it.
 
 use serde_json::{Map, Value, json};
 
@@ -77,7 +77,8 @@ fn series_ids(arguments: &Map<String, Value>) -> Option<Vec<String>> {
     Some(ids.into_iter().filter(|id| !id.is_empty()).collect())
 }
 
-fn scalar(value: &Value) -> String {
+/// A value as a sentence writes it: a string without its quotes.
+pub(super) fn scalar(value: &Value) -> String {
     match value {
         Value::String(text) => text.clone(),
         other => other.to_string(),

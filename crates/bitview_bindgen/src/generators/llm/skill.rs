@@ -1,6 +1,6 @@
 //! The Agent Skill: `SKILL.md`, the workflow and its traps in a few hundred words, and the
-//! references it points to, read only when needed. The site serves it over HTTPS, naming routes;
-//! the MCP server serves it as resources, naming its tools.
+//! references it points to, read only when needed. The site serves it over HTTPS, naming routes.
+//! (The MCP server writes its own from its tools.)
 
 use std::{collections::BTreeSet, fmt::Write, io};
 
@@ -8,15 +8,13 @@ use bitview_catalog::TreeNode;
 use bitview_primitives::{Calendar, Index};
 
 use super::{
-    ACCESS, BASE_URL, SCOPE, SERIES_FLOW, SERIES_RULE, SKILL, SKILLS_PATH, Surface, find,
-    render_series_flow, render_traps,
+    ACCESS, BASE_URL, SCOPE, SERIES_FLOW, SERIES_RULE, SKILL, SKILLS_PATH, find, render_series_flow,
+    render_traps, route,
 };
 use crate::{Endpoint, model::Model};
 
 /// The site's skill files, by path inside its folder: `SKILL.md` first.
 pub(super) type Files = [(&'static str, String); 3];
-/// The MCP server's: `SKILL.md` and the endpoints, without the series map.
-pub(super) type McpFiles = [(&'static str, String); 2];
 
 const ENDPOINTS: &str = "references/endpoints.md";
 const SERIES: &str = "references/series.md";
@@ -39,25 +37,10 @@ pub(super) fn render(
     series_count: usize,
     terms_and_help: &str,
 ) -> io::Result<Files> {
-    let surface = Surface::Https;
     Ok([
-        ("SKILL.md", render_skill(offered, tags, series_count, terms_and_help, surface)?),
-        (ENDPOINTS, render_endpoints(offered, surface)),
+        ("SKILL.md", render_skill(offered, tags, series_count, terms_and_help)?),
+        (ENDPOINTS, render_endpoints(offered)),
         (SERIES, render_series(catalog, model, series_count)),
-    ])
-}
-
-/// The MCP server's skill, over its tools.
-pub(super) fn render_mcp(
-    tools: &[&Endpoint],
-    tags: &[String],
-    series_count: usize,
-    terms_and_help: &str,
-) -> io::Result<McpFiles> {
-    let surface = Surface::Mcp;
-    Ok([
-        ("SKILL.md", render_skill(tools, tags, series_count, terms_and_help, surface)?),
-        (ENDPOINTS, render_endpoints(tools, surface)),
     ])
 }
 
@@ -66,10 +49,9 @@ fn render_skill(
     tags: &[String],
     series_count: usize,
     terms_and_help: &str,
-    surface: Surface,
 ) -> io::Result<String> {
     let traps = render_traps();
-    let flow = render_series_flow(endpoints, surface)?;
+    let flow = render_series_flow(endpoints)?;
     let data = find(endpoints, "get_series")?;
     let range = data
         .query_params
@@ -95,58 +77,35 @@ fn render_skill(
             endpoint.method == "GET" && !flow_ids.contains(endpoint.operation_id.as_str())
         })
         .collect::<Vec<_>>();
-    let others = render_others(&others, tags, surface);
+    let others = render_others(&others, tags);
     let indexes = render_indexes();
     let description = description();
-    // Python runs requests over HTTPS; the MCP server's tools make them.
-    let (intro, browse, script, script_trap, others_title, references) = match surface {
-        Surface::Https => (
-            format!("Bitcoin data API at {BASE_URL}, read from a full node. {ACCESS} Plain HTTPS GETs returning JSON."),
-            format!(" `{SERIES}` maps the series by topic, for browsing."),
-            format!(
-                "Fetch and compute in one command, Python reading the JSON:\n\n\
-```sh\n\
-python3 -c 'import json, urllib.request as r; q = r.Request(\"{BASE_URL}{bulk}?series=<a>,<b>&index=day1&start=2025-01-01&end=2025-01-03\", headers={{\"User-Agent\": \"bitview-skill\"}}); a, b = (s[\"data\"] for s in json.load(r.urlopen(q))); print(a, b, b[-1] / a[-1])'\n\
-```\n\n",
-                bulk = find(endpoints, "get_series_bulk")?.path,
-            ),
-            "- Answer in as few commands as you can: fetch and compute in one `python3 -c` as above, with `time.sleep(1)` between requests.\n",
-            "endpoints",
-            format!(
-                "What each returns and takes: `{ENDPOINTS}`. Files under `references/` are also at {BASE_URL}/{SKILLS_PATH}/{SKILL}/references/. The full reference with response schemas: {BASE_URL}/llms-full.txt."
-            ),
-        ),
-        Surface::Mcp => (
-            format!("Bitcoin data from Bitview ({BASE_URL}), read from a full node, through this MCP server's tools. {ACCESS}"),
-            String::new(),
-            String::new(),
-            "",
-            "tools",
-            format!("What each does and takes: `{ENDPOINTS}`."),
-        ),
-    };
+    let bulk = find(endpoints, "get_series_bulk")?.path.as_str();
     Ok(format!(
         "---\n\
 name: {SKILL}\n\
 description: \"{description}\"\n\
 ---\n\n\
 # Bitview\n\n\
-{intro} {terms_and_help}\n\n\
+Bitcoin data API at {BASE_URL}, read from a full node. {ACCESS} Plain HTTPS GETs returning JSON. {terms_and_help}\n\n\
 ## Series\n\n\
 {series_count} time series, each read at an index: `{data_name}` returns the values in `data` and their unit in `type`. {range}\n\n\
 Ids are snake_case metric names: request a likely one directly, as an unknown id returns 404 with the nearest ids and a wrong index 400 with the valid ones. Otherwise:\n\n\
 {flow}\n\
-{SERIES_RULE}{browse}\n\n\
-{script}\
+{SERIES_RULE} `{SERIES}` maps the series by topic, for browsing.\n\n\
+Fetch and compute in one command, Python reading the JSON:\n\n\
+```sh\n\
+python3 -c 'import json, urllib.request as r; q = r.Request(\"{BASE_URL}{bulk}?series=<a>,<b>&index=day1&start=2025-01-01&end=2025-01-03\", headers={{\"User-Agent\": \"bitview-skill\"}}); a, b = (s[\"data\"] for s in json.load(r.urlopen(q))); print(a, b, b[-1] / a[-1])'\n\
+```\n\n\
 Indexes:\n\n\
 {indexes}\n\
 Traps:\n\n\
 {traps}\
-{script_trap}\n\
-## Other {others_title}\n\n\
+- Answer in as few commands as you can: fetch and compute in one `python3 -c` as above, with `time.sleep(1)` between requests.\n\n\
+## Other endpoints\n\n\
 {others}\n\
-{references}\n",
-        data_name = surface.name(data),
+What each returns and takes: `{ENDPOINTS}`. Files under `references/` are also at {BASE_URL}/{SKILLS_PATH}/{SKILL}/references/. The full reference with response schemas: {BASE_URL}/llms-full.txt.\n",
+        data_name = route(data),
     ))
 }
 
@@ -180,9 +139,9 @@ fn size(calendar: Calendar) -> String {
     format!("{count} {unit}{}", if count == 1 { "" } else { "s" })
 }
 
-/// The operations outside the series flow, one line per tag in the document's order: tool names,
-/// or each path once under the shortest listed path it extends (`/api/tx/{txid}[/hex|/status]`).
-fn render_others(endpoints: &[&Endpoint], tags: &[String], surface: Surface) -> String {
+/// The operations outside the series flow, one line per tag in the document's order: each path
+/// once under the shortest listed path it extends (`/api/tx/{txid}[/hex|/status]`).
+fn render_others(endpoints: &[&Endpoint], tags: &[String]) -> String {
     let mut output = String::new();
     for tag in tags {
         let members = endpoints
@@ -193,15 +152,7 @@ fn render_others(endpoints: &[&Endpoint], tags: &[String], surface: Surface) -> 
         if members.is_empty() {
             continue;
         }
-        let line = match surface {
-            Surface::Https => path_tree(&members),
-            Surface::Mcp => members
-                .iter()
-                .map(|endpoint| format!("`{}`", endpoint.operation_id))
-                .collect::<Vec<_>>()
-                .join(", "),
-        };
-        writeln!(output, "- {tag}: {line}").unwrap();
+        writeln!(output, "- {tag}: {}", path_tree(&members)).unwrap();
     }
     output
 }
@@ -237,42 +188,23 @@ fn path_tree(endpoints: &[&Endpoint]) -> String {
         .join(", ")
 }
 
-/// Every operation in a line: its route or tool, its summary, and its query parameters or tool
-/// arguments.
-fn render_endpoints(endpoints: &[&Endpoint], surface: Surface) -> String {
-    let mut output = match surface {
-        Surface::Https => format!(
-            "# Bitview endpoints\n\nBase URL: {BASE_URL}. Every operation, with its query parameters (`*` required). Response schemas: {BASE_URL}/llms-full.txt.\n\n"
-        ),
-        Surface::Mcp => "# Bitview tools\n\nEvery tool, with its arguments (`*` required). Each tool's description says what it returns.\n\n".to_owned(),
-    };
+/// Every operation in a line: its route, its summary, and its query parameters.
+fn render_endpoints(endpoints: &[&Endpoint]) -> String {
+    let mut output = format!(
+        "# Bitview endpoints\n\nBase URL: {BASE_URL}. Every operation, with its query parameters (`*` required). Response schemas: {BASE_URL}/llms-full.txt.\n\n"
+    );
     for endpoint in endpoints {
-        let (label, parameters) = match surface {
-            Surface::Https => ("Query", endpoint.query_params.iter().map(|parameter| (parameter, &parameter.name)).collect::<Vec<_>>()),
-            Surface::Mcp => (
-                "Arguments",
-                endpoint
-                    .path_params
-                    .iter()
-                    .chain(&endpoint.query_params)
-                    .map(|parameter| (parameter, &parameter.arg))
-                    .collect(),
-            ),
-        };
-        match surface {
-            Surface::Https => write!(output, "- `{} {}`", endpoint.method, endpoint.path),
-            Surface::Mcp => write!(output, "- `{}`", endpoint.operation_id),
-        }
-        .unwrap();
+        write!(output, "- `{} {}`", endpoint.method, endpoint.path).unwrap();
         if let Some(summary) = endpoint.summary.as_deref().filter(|s| !s.trim().is_empty()) {
             write!(output, " {}", summary.trim()).unwrap();
         }
-        let parameters = parameters
+        let parameters = endpoint
+            .query_params
             .iter()
-            .map(|(parameter, name)| format!("`{name}`{}", if parameter.required { "*" } else { "" }))
+            .map(|parameter| format!("`{}`{}", parameter.name, if parameter.required { "*" } else { "" }))
             .collect::<Vec<_>>();
         if !parameters.is_empty() {
-            write!(output, ". {label}: {}", parameters.join(", ")).unwrap();
+            write!(output, ". Query: {}", parameters.join(", ")).unwrap();
         }
         output.push('\n');
     }

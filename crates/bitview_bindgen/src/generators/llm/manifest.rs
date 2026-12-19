@@ -7,46 +7,30 @@ use std::{
 use serde::Serialize;
 use serde_json::{Map, Value, to_string_pretty};
 
-use super::{SKILL, skill, skill_pointer};
-use crate::{
-    Endpoint, Parameter, TypeSchemas,
-    generators::{sha256_hex, write_if_changed},
-};
+use super::{SKILL, render_traps, skill};
+use crate::{Endpoint, Parameter, TypeSchemas, generators::write_if_changed};
 
-const MANIFEST_SCHEMA_VERSION: u32 = 3;
+const MANIFEST_SCHEMA_VERSION: u32 = 4;
 const COMPONENT_REF_PREFIX: &str = "#/components/schemas/";
 
 #[derive(Serialize)]
 #[serde(rename_all = "camelCase")]
 struct Manifest<'a> {
     schema_version: u32,
-    instructions: &'a str,
-    skill: ManifestSkill<'a>,
+    /// What Bitview covers, its terms and help: a paragraph of the server's instructions and skill.
+    about: &'a str,
+    /// The reading traps, a Markdown list.
+    traps: String,
+    /// The frontmatter of the skill the server writes.
+    skill: ManifestFrontmatter,
     operations: Vec<ManifestOperation>,
 }
 
-/// The skill the server serves as resources: the frontmatter its `SKILL.md` opens with, the sentence
-/// the instructions point at it with, and each file with the digest and size its listing carries.
-#[derive(Serialize)]
-struct ManifestSkill<'a> {
-    frontmatter: ManifestFrontmatter,
-    pointer: String,
-    files: Vec<ManifestSkillFile<'a>>,
-}
-
+/// As `SKILL.md` writes it: a plain quoted YAML string reads back as the same text.
 #[derive(Serialize)]
 struct ManifestFrontmatter {
     name: &'static str,
     description: String,
-}
-
-#[derive(Serialize)]
-struct ManifestSkillFile<'a> {
-    path: &'a str,
-    /// `sha256:<hex>` of the text's UTF-8 bytes.
-    digest: String,
-    size: usize,
-    text: &'a str,
 }
 
 #[derive(Serialize)]
@@ -97,23 +81,21 @@ enum ParameterLocation {
 }
 
 /// Generate an MCP tool catalog from the selected endpoints, each of which must be a `GET`
-/// ([`validate_http`]).
+/// ([`validate_http`]), with what the server says of Bitview around its own tools.
 pub fn generate_tool_manifest(
     endpoints: &[&Endpoint],
     schemas: &TypeSchemas,
-    instructions: &str,
-    skill: &skill::McpFiles,
+    about: &str,
     path: &Path,
 ) -> io::Result<()> {
-    let content = render_tool_manifest(endpoints, schemas, instructions, skill)?;
+    let content = render_tool_manifest(endpoints, schemas, about)?;
     write_if_changed(path, &content)
 }
 
 fn render_tool_manifest(
     endpoints: &[&Endpoint],
     schemas: &TypeSchemas,
-    instructions: &str,
-    skill: &skill::McpFiles,
+    about: &str,
 ) -> io::Result<String> {
     let routes = endpoints
         .iter()
@@ -129,8 +111,9 @@ fn render_tool_manifest(
 
     let manifest = Manifest {
         schema_version: MANIFEST_SCHEMA_VERSION,
-        instructions,
-        skill: manifest_skill(skill)?,
+        about,
+        traps: render_traps(),
+        skill: frontmatter()?,
         operations,
     };
     let mut content = to_string_pretty(&manifest)
@@ -139,9 +122,7 @@ fn render_tool_manifest(
     Ok(content)
 }
 
-/// The skill's entry: its frontmatter as `SKILL.md` writes it, a plain quoted YAML string that
-/// reads back as the same text, and each file's digest and size.
-fn manifest_skill(files: &skill::McpFiles) -> io::Result<ManifestSkill<'_>> {
+fn frontmatter() -> io::Result<ManifestFrontmatter> {
     let description = skill::description();
     if description.contains(['"', '\\']) {
         return Err(io::Error::new(
@@ -149,21 +130,9 @@ fn manifest_skill(files: &skill::McpFiles) -> io::Result<ManifestSkill<'_>> {
             "the skill's description would need YAML escapes, which its frontmatter entry doesn't carry",
         ));
     }
-    Ok(ManifestSkill {
-        frontmatter: ManifestFrontmatter {
-            name: SKILL,
-            description,
-        },
-        pointer: skill_pointer(),
-        files: files
-            .iter()
-            .map(|(path, text)| ManifestSkillFile {
-                path,
-                digest: format!("sha256:{}", sha256_hex(text.as_bytes())),
-                size: text.len(),
-                text,
-            })
-            .collect(),
+    Ok(ManifestFrontmatter {
+        name: SKILL,
+        description,
     })
 }
 

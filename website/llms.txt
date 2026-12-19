@@ -48,7 +48,7 @@ Never invent a series id: only ids the API returned exist.
 - Authentication: None
 - [Setup for each assistant](https://bitview.space/mcp)
 
-The MCP server is stateless and read-only, with a tool for most of these operations.
+The MCP server is stateless and read-only: `search` and `fetch`, `get_series` and `compute` for metrics, and one tool each for blocks, transactions, addresses, the mempool, mining and coin distributions.
 
 ## Clients
 

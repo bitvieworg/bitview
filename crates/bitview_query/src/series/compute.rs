@@ -97,6 +97,16 @@ impl Formula {
         )
     }
 
+    /// The series the formula reads, each once, in the order it names them.
+    pub fn series(&self) -> &[SeriesName] {
+        &self.series
+    }
+
+    /// Whether it answers row by row, rather than with one value over the range.
+    pub fn is_column(&self) -> bool {
+        self.root.is_column()
+    }
+
     /// The selection to resolve for `params`: none for a formula naming no series.
     pub fn selection(&self, params: ComputeSelection) -> Result<Option<SeriesSelection>> {
         if self.series.is_empty() {

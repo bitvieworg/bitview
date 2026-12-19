@@ -9,7 +9,7 @@ use axum::http::{HeaderMap, StatusCode};
 use base64::{Engine as _, prelude::BASE64_STANDARD};
 use serde_json::{Map, Value, json};
 
-use super::{AppState, catalog::Skill};
+use super::{AppState, guide::Skill};
 
 /// The newest revision, back to the oldest one a real client still opens with: Codex and Gemini CLI at 2025-06-18.
 pub const SUPPORTED_PROTOCOL_VERSIONS: [&str; 3] = ["2026-07-28", "2025-11-25", "2025-06-18"];
@@ -73,19 +73,18 @@ impl Results {
         let uri = |path: &str| format!("skill://{name}/{path}");
         let skill_uri = uri("SKILL.md");
         debug_assert_eq!(skill.files[0].path, "SKILL.md");
-        debug_assert!(skill.pointer.contains(&skill_uri), "the pointer names the skill's URI");
         let entry = json!({
             "uri": skill_uri,
             "frontmatter": skill.frontmatter,
             "resources": skill.files.iter().map(|file| json!({
-                "uri": uri(&file.path),
+                "uri": uri(file.path),
                 "digest": file.digest,
                 "size": file.size,
             })).collect::<Vec<_>>(),
         });
         // The skill's SKILL.md goes by its name and description, as the extension asks; a reference by its path.
         let resources = skill.files.iter().map(|file| {
-            let mut resource = json!({ "uri": uri(&file.path), "name": file.path, "mimeType": "text/markdown" });
+            let mut resource = json!({ "uri": uri(file.path), "name": file.path, "mimeType": "text/markdown" });
             if file.path == "SKILL.md" {
                 resource["name"] = skill.frontmatter["name"].clone();
                 resource["description"] = skill.frontmatter["description"].clone();
@@ -96,8 +95,8 @@ impl Results {
             .files
             .iter()
             .map(|file| {
-                let contents = json!([{ "uri": uri(&file.path), "mimeType": "text/markdown", "text": file.text }]);
-                (uri(&file.path), cacheable(COMPLETE, "contents", &contents.to_string()))
+                let contents = json!([{ "uri": uri(file.path), "mimeType": "text/markdown", "text": file.text }]);
+                (uri(file.path), cacheable(COMPLETE, "contents", &contents.to_string()))
             })
             .collect();
 
@@ -105,8 +104,8 @@ impl Results {
             "resultType": "complete",
             "supportedVersions": SUPPORTED_PROTOCOL_VERSIONS,
             "capabilities": { "tools": {}, "resources": {}, "extensions": { SKILLS_EXTENSION: {} } },
-            // Only this revision's instructions point at the skill: older ones can't read it.
-            "instructions": format!("{instructions}\n\n{}", skill.pointer),
+            // The skill repeats the instructions with each tool's arguments: nothing in them need point at it.
+            "instructions": instructions,
             "ttlMs": CATALOG_TTL_MS,
             "cacheScope": "public",
             "_meta": { SERVER_INFO_META: server_info },

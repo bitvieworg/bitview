@@ -25,6 +25,7 @@ macro_rules! pool_slugs {
             Serialize,
             JsonSchema,
         )]
+        #[schemars(example = &"foundryusa")]
         #[repr(u8)]
         pub enum PoolSlug {
             $($(#[$attr])* #[serde(rename = $slug)] $variant,)*

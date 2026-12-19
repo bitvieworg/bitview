@@ -224,7 +224,7 @@ pub async fn app(query: &AsyncQuery, config: ServerConfig) -> Result<Router> {
     let router = router.layer(Extension(Arc::new(OpenApiBodies::new(&openapi))));
     // Beside the API's layers, not under them: a tool call's API request is the one line it logs.
     #[cfg(feature = "full-api")]
-    let router = router.clone().merge(mcp::router(router, &openapi, &site_url));
+    let router = router.clone().merge(mcp::router(router, &site_url));
     #[cfg(feature = "full-api")]
     let router = route_alias::answer(router, mcp::ROUTE_ALIASES);
 

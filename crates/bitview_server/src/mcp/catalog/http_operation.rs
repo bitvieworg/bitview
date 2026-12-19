@@ -4,6 +4,7 @@ use super::Parameter;
 
 #[derive(Debug, Deserialize)]
 pub struct HttpOperation {
+    pub method: String,
     pub path: String,
     pub parameters: Vec<Parameter>,
 }
