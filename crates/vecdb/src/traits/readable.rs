@@ -50,8 +50,8 @@ pub trait ReadableVec<I: VecIndex, T: VecValue>: AnyVec {
     /// across chunks and ranges.
     fn read_into_at(&self, from: usize, to: usize, buf: &mut Vec<T>);
 
-    /// Like [`Self::read_into_at`], bypassing the shared cache for large streaming cursors.
-    #[doc(hidden)]
+    /// Like [`Self::read_into_at`], bypassing the shared cache for one-pass streaming or replay
+    /// scans that must not fill `CacheBudget`.
     fn read_uncached_into_at(&self, from: usize, to: usize, buf: &mut Vec<T>) {
         self.read_into_at(from, to, buf);
     }
@@ -351,6 +351,38 @@ macro_rules! visitor_read_methods {
                 Ok(())
             })?;
             Ok(acc.unwrap())
+        }
+    };
+}
+
+/// Implements chunk-based [`ReadableVec`] streaming and fallible-fold methods on top of
+/// `for_each_chunk` and `try_fold` functions (`fn(&Self, ...)`).
+#[macro_export]
+macro_rules! chunk_read_methods {
+    ($value:ty, $for_each_chunk:path, $try_fold:path) => {
+        #[inline]
+        fn for_each_chunk_at(&self, from: usize, to: usize, f: &mut dyn FnMut(usize, &[$value])) {
+            $for_each_chunk(self, from, to, f);
+        }
+
+        #[inline]
+        fn for_each_range_dyn_at(&self, from: usize, to: usize, f: &mut dyn FnMut($value)) {
+            $crate::ReadableVec::fold_range_at(self, from, to, (), |(), v| f(v));
+        }
+
+        #[inline]
+        fn try_fold_range_at<B, E, F>(
+            &self,
+            from: usize,
+            to: usize,
+            init: B,
+            fold: F,
+        ) -> ::std::result::Result<B, E>
+        where
+            Self: Sized,
+            F: FnMut(B, $value) -> ::std::result::Result<B, E>,
+        {
+            $try_fold(self, from, to, init, fold)
         }
     };
 }

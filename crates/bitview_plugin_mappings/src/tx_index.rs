@@ -1,5 +1,5 @@
 use bitview_plugin_indexer::Indexer;
-use bitview_primitives::{Index40, TxInIndex, TxOutIndex};
+use bitview_primitives::{TxInIndex, TxOutIndex};
 use bitview_traversable::Traversable;
 use brk_types::{TxIndex, Txid, Version};
 use vecdb::{IndexVec, ReadableBoxedVec, ReadableCloneableVec};
@@ -17,7 +17,7 @@ pub struct Vecs {
     pub input_count: LazyIndexCountVec<TxIndex, TxInIndex>,
     /// Number of outputs in the indexed transaction.
     #[traversable(accumulation = Flow)]
-    pub output_count: LazyIndexCountVec<TxIndex, Index40<TxOutIndex>>,
+    pub output_count: LazyIndexCountVec<TxIndex, TxOutIndex>,
 }
 
 impl Vecs {
@@ -33,12 +33,12 @@ impl Vecs {
                 "tx_input_count",
                 version,
                 &indexer.vecs().transactions.first_txin_index,
-                &*indexer.vecs().inputs.outpoint,
+                &*indexer.vecs().inputs.txout_index,
             ),
             output_count: LazyIndexCountVec::new(
                 "tx_output_count",
                 version,
-                &*indexer.vecs().transactions.first_txout_index,
+                &indexer.vecs().transactions.first_txout_index,
                 &indexer.vecs().outputs.value,
             ),
         }

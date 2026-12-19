@@ -314,6 +314,7 @@ impl DefaultPlugins {
             op_return,
             silent_payments,
             open_days,
+            urpd_walk: Default::default(),
         })
     }
 }

@@ -1,4 +1,4 @@
-use crate::{addr::FundedAddressData, block::Received};
+use crate::{addr::FundedAddressData, block::ReceivedSummary};
 use brk_types::{OutputType, Sats};
 use derive_more::AddAssign;
 
@@ -76,7 +76,7 @@ impl MemberState {
         status: AddrReceiveStatus,
         addr_data: &FundedAddressData,
         pre: &AddrReceivePreState,
-        received: &Received,
+        received: &ReceivedSummary,
         calendar: &Calendar,
     ) {
         let output_count = received.output_count;

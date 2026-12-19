@@ -6,7 +6,7 @@ use rustc_hash::{FxHashMap, FxHashSet};
 use smallvec::SmallVec;
 use vecdb::{ReadableVec, VecIndex};
 
-use bitview_plugin_indexer::SafeLengths;
+use bitview_plugin_indexer::{BlockHint, SafeLengths};
 use bitview_plugin_outputs::published_spend;
 
 use crate::{Error, OptionData, Query, ResolvedConfirmedTx, Result, block_span};
@@ -53,23 +53,27 @@ impl Query {
         let indexer = self.indexer();
         let plugins = self.plugins();
         let safe = pin.lengths();
-        let (first, count) = self.block_tx_range(height, pin)?;
-        let block_first = TxIndex::from(first);
-        let block_end = TxIndex::from(first + count);
         let block_inputs = block_span(
             &indexer.vecs().inputs.first_txin_index,
             height,
             safe,
             safe.txin_index.to_usize(),
         )?;
+        let block_outputs = block_span(
+            &indexer.vecs().outputs.first_txout_index,
+            height,
+            safe,
+            safe.txout_index.to_usize(),
+        )?;
 
         let mut first_txin = indexer.vecs().transactions.first_txin_index.cursor();
         let mut input_count = plugins.mappings.tx_index.input_count.cursor();
-        let mut outpoint = indexer.vecs().inputs.outpoint.cursor();
-        let first_txout = indexer.vecs().transactions.first_txout_index.reader();
+        let mut spent_txout = indexer.vecs().inputs.txout_index.cursor();
+        let mut first_txout = indexer.vecs().transactions.first_txout_index.cursor();
         let mut output_count = plugins.mappings.tx_index.output_count.cursor();
-        let spent = &plugins.outputs.spent.spending_txin_index;
+        let mut spent = plugins.outputs.spent.spending_txin_index.reader();
         let mut spending_tx = indexer.vecs().inputs.tx_index.cursor();
+        let mut block_hint = BlockHint::default();
 
         let mut parents_of = |tx: TxIndex| -> Result<SmallVec<[TxIndex; 2]>> {
             let position = tx.to_usize();
@@ -77,12 +81,16 @@ impl Query {
             let count = u64::from(input_count.get(position).data()?) as usize;
             let mut parents = SmallVec::new();
             for input in first..first + count {
-                let parent = outpoint.get(input).data()?;
-                if !parent.is_coinbase()
-                    && parent.tx_index() >= block_first
-                    && parent.tx_index() < block_end
-                {
-                    parents.push(parent.tx_index());
+                let spent = spent_txout.get(input).data()?;
+                if !spent.is_coinbase() && block_outputs.contains(&usize::from(spent)) {
+                    let parent = indexer
+                        .vecs()
+                        .inputs
+                        .outpoint
+                        .resolve_txout_with_hint(spent, &mut block_hint)
+                        .data()?
+                        .tx_index();
+                    parents.push(parent);
                 }
             }
             parents.sort_unstable();
@@ -92,11 +100,11 @@ impl Query {
 
         let mut children_of = |tx: TxIndex| -> Result<SmallVec<[TxIndex; 2]>> {
             let position = tx.to_usize();
-            let first = usize::from(first_txout.try_get_at(position).data()?.get());
+            let first = usize::from(first_txout.get(position).data()?);
             let count = u64::from(output_count.get(position).data()?) as usize;
             let mut children = SmallVec::new();
             for output in first..first + count {
-                let Some(input) = published_spend(spent.collect_one_at(output).data()?, safe) else {
+                let Some(input) = published_spend(spent.try_get_at(output).data()?, safe) else {
                     continue;
                 };
                 // The input already identifies its block, so only resolve a same-block spender.

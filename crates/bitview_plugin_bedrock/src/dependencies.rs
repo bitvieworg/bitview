@@ -18,3 +18,31 @@ pub struct Dependencies<'a> {
     pub cointime: &'a CointimeVecs,
     pub coinflow: &'a CoinflowVecs,
 }
+
+/// Inputs for Bedrock's shared URPD walk phase. `'a` lives through the walk; `'b` is borrowed
+/// only while preparing the consumer so `cointime` and `coinflow` stay free for their own
+/// consumers in the same walk.
+#[derive(Clone, Copy)]
+pub struct WalkDependencies<'a, 'b> {
+    pub urpd: &'b UrpdHistory,
+    pub price: &'a PriceVecs,
+    pub indexer: &'b Indexer,
+    pub age: &'a AgeVecs,
+    pub holders: &'b HoldersVecs,
+    pub cointime: &'b CointimeVecs,
+    pub coinflow: &'b CoinflowVecs,
+}
+
+impl<'a> Dependencies<'a> {
+    pub(crate) fn walk(self) -> WalkDependencies<'a, 'a> {
+        WalkDependencies {
+            urpd: self.urpd,
+            price: self.price,
+            indexer: self.indexer,
+            age: self.age,
+            holders: self.holders,
+            cointime: self.cointime,
+            coinflow: self.coinflow,
+        }
+    }
+}

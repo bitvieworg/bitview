@@ -13,27 +13,28 @@ use super::{
     CostBasisVecs,
     metric_buckets::{CohortBlock, MetricBuckets},
 };
-use crate::{COMPUTE_VERSION, UrpdHistory, UrpdWalk};
+use crate::{COMPUTE_VERSION, UrpdHistory, UrpdWalkConsumer, urpd_consumer};
 
 const COHORTS: usize = AgeAggregateId::ALL.len();
 
-/// The walk [`compute_cost_basis`] takes, with its bucket buffer.
-pub type CostBasisWalk = UrpdWalk<MetricBuckets>;
+/// Reusable scratch buffer kept across tip updates by a cost-basis [`UrpdWalkConsumer`].
+pub type CostBasisScratch = MetricBuckets;
 
-/// Walks the weighted URPD over `recompute_from..` and pushes every cohort's cost basis,
-/// `cohorts` in `AgeAggregateId::ALL` order, then stores `spot` divided by each mean price.
+/// Builds an [`UrpdWalkConsumer`] that walks the weighted URPD over `recompute_from..`, pushes
+/// every cohort's cost basis (`cohorts` in `AgeAggregateId::ALL` order), and finishes by storing
+/// `spot` divided by each mean price.
 #[allow(clippy::too_many_arguments)]
-pub fn compute_cost_basis(
-    walk: &mut CostBasisWalk,
-    mut cohorts: [&mut CostBasisVecs; COHORTS],
+pub fn cost_basis_consumer<'a>(
+    scratch: &'a mut CostBasisScratch,
+    mut cohorts: [&'a mut CostBasisVecs; COHORTS],
     version: Version,
     recompute_from: usize,
     urpd: &UrpdHistory,
-    weights: &AgeRange<&(impl ReadableVec<Height, BoundedRatio> + Sync)>,
-    supplies: &AgeRange<&(impl ReadableVec<Height, Sats> + Sync)>,
-    spot: &(impl ReadableVec<Height, Cents> + Sync),
-    exit: &Exit,
-) -> Result<()> {
+    weights: AgeRange<&'a (impl ReadableVec<Height, BoundedRatio> + Sync)>,
+    supplies: AgeRange<&'a (impl ReadableVec<Height, Sats> + Sync)>,
+    spot: &'a (impl ReadableVec<Height, Cents> + Sync),
+    exit: &'a Exit,
+) -> Result<UrpdWalkConsumer<'a>> {
     let mut inputs = Inputs::new(
         version + COMPUTE_VERSION + urpd.version(),
         iter::once(spot as &dyn AnyVec)
@@ -47,23 +48,27 @@ pub fn compute_cost_basis(
         exit,
     )?;
     let end = rows.end;
+    let from = Height::from(recompute_from);
     let age_ranges: [_; COHORTS] = array::from_fn(|i| AgeAggregateId::ALL[i].age_range_ids());
-    walk.map_tiled(
+    Ok(urpd_consumer::<true, _, _, _, _>(
         rows,
-        urpd,
-        |blocks| Worker {
+        scratch,
+        cohorts,
+        move |blocks| Worker {
             spot: spot.bounded_cursor_at(blocks.start, blocks.end),
             supplies: AgeRange::from_fn(|age| {
-                age.select(supplies)
-                    .bounded_cursor_at(blocks.start, blocks.end)
+                (*age.select(&supplies)).bounded_cursor_at(blocks.start, blocks.end)
             }),
             weights: AgeRange::from_fn(|age| {
-                age.select(weights)
-                    .bounded_cursor_at(blocks.start, blocks.end)
+                (*age.select(&weights)).bounded_cursor_at(blocks.start, blocks.end)
             }),
         },
-        |worker, buckets, height, cells, tiles| {
-            let close = worker.spot.get(usize::from(height)).expect("validated spot range");
+        move |worker, buckets, height, cells, tiles| {
+            let tiles = tiles.expect("tiled consumer requires tiles");
+            let close = worker
+                .spot
+                .get(usize::from(height))
+                .expect("validated spot range");
             let supplies = AgeRange::try_from_fn(|age| {
                 age.select_mut(&mut worker.supplies)
                     .get(usize::from(height))
@@ -76,21 +81,24 @@ pub fn compute_cost_basis(
             else {
                 return Ok(None);
             };
-            Ok(Some(buckets.compute(cells, tiles, &weights, age_ranges, close)))
+            Ok(Some(
+                buckets.compute(cells, tiles, &weights, age_ranges, close),
+            ))
         },
-        |height, block| {
-            push_block(&mut cohorts, block.as_ref());
+        move |cohorts, height, block| {
+            push_block(cohorts, block.as_ref());
             let next = usize::from(height) + 1;
             if next.is_multiple_of(WRITE_INTERVAL) || next == end {
-                write_locked(stored_vecs_mut(&mut cohorts), exit)?;
+                write_locked(stored_vecs_mut(cohorts), exit)?;
             }
             Ok(())
         },
-    )?;
-    let from = Height::from(recompute_from);
-    cohorts
-        .iter_mut()
-        .try_for_each(|cohort| cohort.compute_ratios(from, spot, exit))
+        move |cohorts| {
+            cohorts
+                .iter_mut()
+                .try_for_each(|cohort| cohort.compute_ratios(from, spot, exit))
+        },
+    ))
 }
 
 fn push_block(

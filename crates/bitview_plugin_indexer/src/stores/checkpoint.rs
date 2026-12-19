@@ -16,13 +16,56 @@ use brk_exit::Exit;
 #[derive(Debug, Clone)]
 pub struct StoresCheckpoint {
     path: PathBuf,
+    deferred_path: PathBuf,
+    h2i_deferred_path: PathBuf,
 }
 
 impl StoresCheckpoint {
     pub fn new(stores_path: &Path) -> Self {
         Self {
             path: stores_path.join("lengths"),
+            deferred_path: stores_path.join("serving_deferred"),
+            h2i_deferred_path: stores_path.join("h2i_deferred"),
         }
+    }
+
+    /// Whether the 18 write-only serving stores (`blockhash`, `txid`, `a2u0..7`, `a2t0..7`) are
+    /// deferred for single-pass bulk build at the end of catch-up.
+    pub fn is_serving_deferred(&self) -> bool {
+        self.deferred_path.exists()
+    }
+
+    /// Whether address deduplication (`h2i0..7`, `addrs.*`, `outputs/inputs.type_index`) is
+    /// deferred into 128-way partitioned spools during from-zero catch-up.
+    pub fn is_h2i_deferred(&self) -> bool {
+        self.h2i_deferred_path.exists()
+    }
+
+    pub fn set_h2i_deferred(&self, deferred: bool) -> Result<()> {
+        Self::set_marker(&self.h2i_deferred_path, "h2i_deferred", deferred)
+    }
+
+    pub fn set_serving_deferred(&self, deferred: bool) -> Result<()> {
+        Self::set_marker(&self.deferred_path, "serving_deferred", deferred)
+    }
+
+    fn set_marker(path: &Path, name: &str, deferred: bool) -> Result<()> {
+        debug_assert!(
+            Exit::is_locked(),
+            "{name} marker updated outside the exit lock"
+        );
+        if deferred {
+            let pending = path.with_extension("pending");
+            fs::write(&pending, [1u8])?;
+            fs::rename(&pending, path)?;
+        } else {
+            match fs::remove_file(path) {
+                Ok(()) => {}
+                Err(err) if err.kind() == ErrorKind::NotFound => {}
+                Err(err) => return Err(err.into()),
+            }
+        }
+        Ok(())
     }
 
     /// `None` before the first write.
@@ -37,7 +80,10 @@ impl StoresCheckpoint {
     }
 
     pub fn write(&self, lengths: &Lengths) -> Result<()> {
-        debug_assert!(Exit::is_locked(), "stores checkpoint written outside the exit lock");
+        debug_assert!(
+            Exit::is_locked(),
+            "stores checkpoint written outside the exit lock"
+        );
         let pending = self.path.with_extension("pending");
         fs::write(&pending, encode(lengths))?;
         fs::rename(&pending, &self.path)?;

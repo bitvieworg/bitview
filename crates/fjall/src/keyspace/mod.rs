@@ -107,6 +107,17 @@ impl Keyspace {
         Ingestion::new(self)
     }
 
+    /// Starts a direct-to-bottom-level bulk ingestion (`F_NOCACHE`). Finish with
+    /// [`Ingestion::finish_replace_bottom`].
+    ///
+    /// # Errors
+    /// Returns an error if an output table cannot be created.
+    pub fn start_bulk_ingestion_as<K: RecordBytes, V: RecordBytes>(
+        &self,
+    ) -> Result<Ingestion<'_, K, V>> {
+        Ingestion::new_bulk(self)
+    }
+
     /// Reads a value into the specified owned bytes.
     ///
     /// # Errors

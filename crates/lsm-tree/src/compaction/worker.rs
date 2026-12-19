@@ -14,7 +14,10 @@ use crate::{
     file::TABLES_FOLDER,
     merge::ForwardMerger,
     run_scanner::RunScanner,
-    table::{multi_writer::MultiWriter, writer::WriterOptions},
+    table::{
+        multi_writer::MultiWriter,
+        writer::{WriteMode, WriterOptions},
+    },
     version::{Level, Version},
 };
 
@@ -53,10 +56,13 @@ impl Tree {
         }
 
         // Moved tables keep the pinning they were opened with; a reopen pins them by their new
-        // canonical level.
-        self.versions.publish(&self.config.path, |current| {
-            Ok(current.with_moved(&input.table_ids, input.dest_level.into()))
-        })
+        // canonical level. Skip the move if a concurrent bulk replace already swapped them out.
+        self.versions.try_publish(&self.config.path, |current| {
+            Ok(current
+                .contains_all(&input.table_ids)
+                .then(|| current.with_moved(&input.table_ids, input.dest_level.into())))
+        })?;
+        Ok(())
     }
 
     fn merge_tables<K: RecordBytes, V: RecordBytes>(
@@ -118,15 +124,28 @@ impl Tree {
             })
             .collect::<Result<Vec<_>>>()?;
 
-        self.versions.publish(&self.config.path, |current| {
-            Ok(current.with_merge(&input.table_ids, &created, input.dest_level.into()))
-        })?;
+        let published = self.versions.try_publish(&self.config.path, |current| {
+            // A concurrent bulk replace may have swapped out this tree while compaction ran.
+            // Dropping stale outputs avoids resurrecting pre-replace data above Lmax.
+            Ok(current
+                .contains_all(&input.table_ids)
+                .then(|| current.with_merge(&input.table_ids, &created, input.dest_level.into())))
+        });
 
-        for table in merged {
-            table.mark_as_deleted();
+        match published {
+            Ok(true) => {
+                for table in merged {
+                    table.mark_as_deleted();
+                }
+                Ok(())
+            }
+            other => {
+                for table in created {
+                    table.mark_as_deleted();
+                }
+                other.map(|_| ())
+            }
         }
-
-        Ok(())
     }
 
     fn prepare_writer<K: RecordBytes, V: RecordBytes>(
@@ -146,7 +165,12 @@ impl Tree {
             self.config.path.join(TABLES_FOLDER),
             self.table_id_counter.clone(),
             input.target_size,
-            WriterOptions::new(&self.config, input.canonical_level.into(), bloom),
+            WriterOptions::new(
+                &self.config,
+                input.canonical_level.into(),
+                bloom,
+                WriteMode::Uncached,
+            ),
         )?;
 
         debug!(

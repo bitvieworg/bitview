@@ -25,7 +25,7 @@ use bitview_plugin_rarity_meter::Vecs as RarityMeter;
 use bitview_plugin_silent_payments::Vecs as SilentPayments;
 use bitview_plugin_supply::Vecs as Supply;
 use bitview_plugin_transactions::Vecs as Transactions;
-use bitview_plugin_utxo_set::Vecs as UtxoSet;
+use bitview_plugin_utxo_set::{UrpdWalk, Vecs as UtxoSet};
 use bitview_plugin_utxos::Vecs as Utxos;
 use bitview_traversable::Traversable;
 use bitview_vecs::OpenDayBook;
@@ -109,4 +109,7 @@ pub struct DefaultPlugins<M: StorageMode = Rw> {
     /// The day series' open days, published with each commit.
     #[plugin_set(skip)]
     open_days: M::WriteOnly<OpenDayBook>,
+    /// Shared URPD walk reused across every URPD-walking plugin in the default schedule.
+    #[plugin_set(skip)]
+    urpd_walk: M::WriteOnly<UrpdWalk>,
 }

@@ -1,9 +1,10 @@
 use crate::{
     State,
-    snapshot::{self, HEADER, MAX_RECORD, PAGE, PAGE_BYTES, PAGED, Snapshot},
+    snapshot::{self, HEADER, MAX_RECORD, PAGE, PAGE_BYTES, PAGED, Packed, Snapshot},
     util::{atomic_write, invalid},
 };
 use brk_exit::Exit;
+use rayon::prelude::*;
 use std::{
     fs::{self, File, OpenOptions},
     io::{Error, ErrorKind, Result, Write},
@@ -287,6 +288,9 @@ impl Snapshots {
             .count();
         if laid == len / interval { len } else { laid * interval }
     }
+    pub(crate) fn last_height(&self) -> Option<usize> {
+        self.entries.last().map(|&(h, _, _)| h)
+    }
     #[cfg(test)]
     pub(crate) fn heights(&self) -> Vec<usize> {
         self.entries.iter().map(|&(h, _, _)| h).collect()
@@ -311,16 +315,40 @@ impl Snapshots {
             Ok(())
         })
     }
-    /// Appends `state` as a retained snapshot, unless one at its height already is.
-    pub fn retain(&mut self, state: &State, versions: (u64, u64)) -> Result<()> {
+    /// Appends `state` as a retained snapshot.
+    #[cfg(test)]
+    pub(crate) fn retain(&mut self, state: &State, versions: (u64, u64)) -> Result<()> {
+        let counts: Vec<u64> = state.counts().iter().map(|&c| u64::from(c)).collect();
+        self.retain_batch(&[(state.sats(), counts.as_slice(), state.hash())], versions)
+    }
+    /// Compresses `batch` (strictly ascending heights past the last retained snapshot) in parallel
+    /// and appends them to `data` with one `pages` index update.
+    pub fn retain_batch(
+        &mut self,
+        batch: &[(&[u64], &[u64], [u8; 32])],
+        versions: (u64, u64),
+    ) -> Result<()> {
+        self.healthy()?;
+        if batch.is_empty() {
+            return Ok(());
+        }
+        debug_assert!(self.last_height().is_none_or(|h| h < batch[0].0.len()));
+        debug_assert!(batch.windows(2).all(|w| w[0].0.len() < w[1].0.len()));
+        let packed: Vec<Packed> = if batch.len() == 1 {
+            let (sats, counts, hash) = batch[0];
+            vec![Packed::encode(sats, counts, hash, versions)?]
+        } else {
+            batch
+                .par_iter()
+                .map(|&(sats, counts, hash)| Packed::encode(sats, counts, hash, versions))
+                .collect::<Result<Vec<_>>>()?
+        };
         self.write(|this| {
-            match this.entries.last() {
-                Some(&(h, _, _)) if h == state.len() => return Ok(()),
-                last => debug_assert!(last.is_none_or(|&(h, _, _)| h < state.len())),
+            for snapshot in &packed {
+                let n = snapshot.write_at(&this.data, this.end)?;
+                this.entries.push((snapshot.len, this.end, n));
+                this.end += n;
             }
-            let n = snapshot::write_packed(&this.data, this.end, state, versions)?;
-            this.entries.push((state.len(), this.end, n));
-            this.end += n;
             atomic_write(&this.path.join("pages"), &this.index())
         })
     }
@@ -377,7 +405,7 @@ impl Snapshots {
                 (this.generation, file, (0..count as u32).collect())
             };
             let fresh = base.is_none();
-            let header = snapshot::header(PAGED, state, versions, generation);
+            let header = snapshot::header(PAGED, state.len(), state.hash(), versions, generation);
             let mut bytes = Vec::with_capacity(HEADER + slots.len() * 4);
             bytes.extend_from_slice(&header);
             slots

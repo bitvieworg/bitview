@@ -1,5 +1,6 @@
 use std::{iter::repeat_n, time::Instant};
 
+use bitview_compute::{undo_chunks, undo_tail_start};
 use bitview_plugin_indexer::Indexer;
 use bitview_plugin_mappings::Vecs as MappingsVecs;
 use bitview_primitives::{Index40, TxInIndex, TxOutIndex};
@@ -7,10 +8,9 @@ use brk_error::Result;
 use brk_exit::Exit;
 use brk_types::Height;
 use tracing::{info, warn};
-use vecdb::{AnyStoredVec, AnyVec, ReadableVec, Stamp, VecIndex, WritableVec};
+use vecdb::{AnyVec, ReadableVec, Stamp, VecIndex};
 
-use super::{Vecs, bootstrap};
-use bitview_compute::{undo_chunks, undo_tail_start};
+use super::{Vecs, bootstrap, index::LateSpend};
 
 impl Vecs {
     pub(crate) fn compute(
@@ -29,7 +29,7 @@ impl Vecs {
             let _lock = exit.lock();
             if bootstrap::is_incomplete(self) {
                 let spends = &mut self.spending_txin_index;
-                indexer.rewrite_from(Height::ZERO, || Ok(spends.reset()?))?;
+                indexer.rewrite_from(Height::ZERO, || spends.reset())?;
             }
             self.spending_txin_index
                 .validate_computed_version_or_reset(dep_version)?;
@@ -46,18 +46,26 @@ impl Vecs {
             if self.spending_txin_index.stamp() >= starting_stamp {
                 // Spends are rewritten in place: readers first fall back to the prefix the
                 // rewrite keeps, where the rollback lands (a stamp counts completed blocks), or
-                // genesis when it cannot land and the index rebuilds.
+                // genesis when it cannot land in `tail` and the index rebuilds.
                 let spends = &mut self.spending_txin_index;
-                match spends.rollback_landing(starting_stamp)? {
-                    Some(landing) => indexer.rewrite_from(Height::from(landing), || {
-                        let landed = spends.rollback_before(starting_stamp)?;
+                if starting_stamp > spends.base_stamp()
+                    && let Some(landing) = spends.tail_rollback_landing(starting_stamp)?
+                {
+                    let landing_height = Height::from(landing);
+                    let landing_txin = indexer
+                        .vecs()
+                        .inputs
+                        .first_txin_index
+                        .collect_one(landing_height)
+                        .unwrap_or(starting_lengths.txin_index);
+                    indexer.rewrite_from(landing_height, || {
+                        let landed = spends.rollback_before(starting_stamp, landing_txin)?;
                         debug_assert_eq!(landed, landing, "rollback lands where it planned");
                         Ok(())
-                    })?,
-                    None => {
-                        warn!("Could not roll back spent outputs; rebuilding");
-                        indexer.rewrite_from(Height::ZERO, || Ok(spends.reset()?))?;
-                    }
+                    })?;
+                } else {
+                    warn!("Could not roll back spent outputs; rebuilding");
+                    indexer.rewrite_from(Height::ZERO, || spends.reset())?;
                 }
             }
             let min_txout_index = self
@@ -65,10 +73,18 @@ impl Vecs {
                 .len()
                 .min(starting_lengths.txout_index.to_usize());
 
-            self.spending_txin_index
-                .truncate_if_needed(TxOutIndex::from(min_txout_index))?;
-
-            min_txout_index
+            if min_txout_index < self.spending_txin_index.base_len() {
+                warn!("Truncating past frozen spent outputs base; rebuilding");
+                let spends = &mut self.spending_txin_index;
+                indexer.rewrite_from(Height::ZERO, || spends.reset())?;
+                0
+            } else {
+                self.spending_txin_index
+                    .truncate_tail_if_needed(min_txout_index)?;
+                self.spending_txin_index
+                    .truncate_late_at(starting_lengths.txin_index)?;
+                min_txout_index
+            }
         };
 
         // The block holding output `min_txout_index`. Below the starting lengths it lies under
@@ -89,6 +105,11 @@ impl Vecs {
             starting_lengths.height
         );
 
+        if self.spending_txin_index.late_spends_len() > bootstrap::MAX_LATE_SPENDS {
+            self.spending_txin_index
+                .refreeze(indexer, dep_version, min_height, exit)?;
+        }
+
         let first_txout_index_data = first_txout_index_vec.collect_range_at(min_height, end);
         let first_txin_index_data = indexer
             .vecs()
@@ -101,9 +122,12 @@ impl Vecs {
 
         let mut start = min_height;
         let tail = undo_tail_start(&(start..end));
-        if self.spending_txin_index.is_empty() && first_txout(tail) > bootstrap::RANGE_LEN {
-            // Everything below the protected tail at once, its baseline unprotected like the
-            // bulk's. An empty vector always starts at height zero.
+        if self.spending_txin_index.is_empty()
+            && first_txin(tail) > 0
+            && first_txout(tail) > bootstrap::MIN_OUTPUTS
+        {
+            // Freeze everything below the protected tail into the compressed PCO `base`.
+            // An empty vector always starts at height zero.
             bootstrap::build(
                 self,
                 txin_index_to_txout_index,
@@ -114,6 +138,7 @@ impl Vecs {
             )?;
             start = tail;
         }
+        let base_len = self.spending_txin_index.base_len();
         for (blocks, with_changes) in undo_chunks(start..end) {
             let txout_end = if blocks.end == end {
                 indexer.vecs().outputs.value.len()
@@ -124,7 +149,7 @@ impl Vecs {
             // (immediately for bulk chunks, or in `write_published_state` for the tip).
             let len = self.spending_txin_index.len();
             self.spending_txin_index
-                .extend(repeat_n(Index40::new(TxInIndex::UNSPENT), txout_end - len));
+                .extend_tail(repeat_n(Index40::new(TxInIndex::UNSPENT), txout_end - len));
 
             let txin_start = first_txin(blocks.start);
             let txin_end = if blocks.end == end {
@@ -133,10 +158,12 @@ impl Vecs {
                 first_txin(blocks.end)
             };
 
-            // Appended outputs are still in memory; only stored updates need sorting.
-            let mut stored_updates = Vec::new();
-            let stored_len = self.spending_txin_index.stored_len();
-            let pushed = self.spending_txin_index.pushed_mut();
+            // Appended tail outputs are still in memory; stored tail updates need sorting, and
+            // spends targeting frozen `base` outputs append to `late_spends`.
+            let mut stored_tail_updates = Vec::new();
+            let mut late_updates = Vec::new();
+            let tail_stored_len = self.spending_txin_index.tail_stored_len();
+            let tail_pushed = self.spending_txin_index.tail_pushed_mut();
             let mut j = txin_start;
             txin_index_to_txout_index.for_each_range_at(
                 txin_start,
@@ -145,44 +172,41 @@ impl Vecs {
                     if !txout_index.is_coinbase() {
                         let txin_index = Index40::new(TxInIndex::from(j));
                         let index = txout_index.to_usize();
-                        if index < stored_len {
-                            stored_updates.push((txout_index, txin_index));
+                        if index < base_len {
+                            late_updates.push(LateSpend::new(txout_index, txin_index));
                         } else {
-                            pushed[index - stored_len] = txin_index;
+                            let local = index - base_len;
+                            if local < tail_stored_len {
+                                stored_tail_updates.push((TxOutIndex::from(local), txin_index));
+                            } else {
+                                tail_pushed[local - tail_stored_len] = txin_index;
+                            }
                         }
                     }
                     j += 1;
                 },
             );
 
-            stored_updates.sort_unstable_by_key(|(txout_index, _)| *txout_index);
+            stored_tail_updates.sort_unstable_by_key(|(txout_index, _)| *txout_index);
             let stamp = Stamp::from(Height::from(blocks.end));
 
             // Tip writes (including post-reorg) defer the scattered in-place write until after
-            // publish; `publish_pending` exposes both restored rollback slots and new spends to
+            // publish; `stage_tip_chunk` exposes both restored rollback slots and new spends to
             // read-only clones from RAM while the post-publish checkpoint runs.
             if blocks.end == end && with_changes {
                 self.spending_txin_index
-                    .update_many_with_previous(stored_updates, Index40::new(TxInIndex::UNSPENT))?;
-                self.spending_txin_index.publish_pending()?;
+                    .stage_tip_chunk(&late_updates, stored_tail_updates)?;
                 self.unpublished = Some(stamp);
                 continue;
             }
 
             let _lock = exit.lock();
-            if with_changes {
-                // Each stored output an appended block spends was unspent: its undo record
-                // needs no read.
-                self.spending_txin_index
-                    .update_many_with_previous(stored_updates, Index40::new(TxInIndex::UNSPENT))?;
-            } else {
-                self.spending_txin_index.update_many(stored_updates)?;
-            }
-            // The bulk advances the baseline without undo; the protected tail saves its undo
-            // before changing stored outputs.
-            self.spending_txin_index
-                .stamped_write_maybe_with_changes(stamp, with_changes)?;
-            self.spending_txin_index.flush()?;
+            self.spending_txin_index.commit_chunk(
+                &late_updates,
+                stored_tail_updates,
+                stamp,
+                with_changes,
+            )?;
             if !with_changes {
                 info!(
                     "Indexing spent outputs: {:.0}%",
@@ -199,8 +223,7 @@ impl Vecs {
             return Ok(());
         };
         let start = Instant::now();
-        self.spending_txin_index.stamped_write_with_changes(stamp)?;
-        self.spending_txin_index.flush()?;
+        self.spending_txin_index.write_published(stamp)?;
         info!("Wrote spent outputs in {:.2?}", start.elapsed());
         Ok(())
     }

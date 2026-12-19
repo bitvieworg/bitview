@@ -77,7 +77,7 @@ impl<'a> BlockProcessor<'a> {
         txins: &[InputSource],
         addresses: &mut BlockAddresses,
         analyses: &mut Vec<TransactionAnalysis>,
-    ) {
+    ) -> Result<()> {
         analyzed_outputs.clear();
         analyzed_outputs.extend_from_slice(txouts);
         let analyzed_outputs = &*analyzed_outputs;
@@ -98,15 +98,17 @@ impl<'a> BlockProcessor<'a> {
 
         let TransactionStoresMut {
             addr_hashes,
-            addr_tx_indexes,
-            addr_unspent_outpoints,
+            h2i_spool,
+            mut addr_tx_indexes,
+            mut addr_unspent_outpoints,
             txid_prefixes,
             utxos,
         } = self.stores.transaction_stores_mut();
+        let h2i_deferred = h2i_spool.is_some();
         let txs = &txs;
 
-        let (_, counters) = join(
-            || {
+        let (finalize_res, counters) = join(
+            || -> Result<()> {
                 txout::finalize_outputs(
                     txs,
                     lengths,
@@ -116,23 +118,26 @@ impl<'a> BlockProcessor<'a> {
                     scripts,
                     op_return,
                     addr_hashes,
-                    addr_tx_indexes,
-                    addr_unspent_outpoints,
+                    h2i_spool,
+                    addr_tx_indexes.as_deref_mut(),
+                    addr_unspent_outpoints.as_deref_mut(),
                     utxos,
                     txouts,
                     addresses,
-                );
+                )?;
                 txin::finalize_inputs(
                     txs,
                     base_txin_index,
                     first_txin_index,
                     inputs,
+                    h2i_deferred,
                     addr_tx_indexes,
                     addr_unspent_outpoints,
                     utxos,
                     txins,
                     txouts,
                 );
+                Ok(())
             },
             || {
                 let counters = Self::analyze_transactions(
@@ -147,7 +152,9 @@ impl<'a> BlockProcessor<'a> {
                 counters
             },
         );
+        finalize_res?;
         self.vecs.transactions.counters.push(height, &counters);
+        Ok(())
     }
 }
 
@@ -155,14 +162,16 @@ pub fn store_tx_metadata(
     height: Height,
     txs: &[ComputedTx],
     analyses: &[TransactionAnalysis],
-    store: &mut Store<TxidPrefix, TxIndex>,
+    mut store: Option<&mut Store<TxidPrefix, TxIndex>>,
     md: &mut TxMetadataVecs<'_>,
 ) {
     debug_assert_eq!(txs.len(), analyses.len());
     let mut counts = TransactionCounts::default();
     for (ct, analysis) in txs.iter().zip(analyses) {
         // A BIP30 duplicate keeps the shared txid on its original, in every build.
-        if likely(overwritten_tx_index(ct.tx_index).is_none()) {
+        if let Some(store) = store.as_deref_mut()
+            && likely(overwritten_tx_index(ct.tx_index).is_none())
+        {
             store.insert(ct.txid_prefix(), ct.tx_index);
         }
         let tx_version = TxVersion::from(ct.tx.version);

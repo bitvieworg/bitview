@@ -11,31 +11,60 @@ const FORMAT: u64 = 1 << 32;
 /// Decoded spend rows: origins, counts, sats.
 pub(crate) type Rows = (Vec<u32>, Vec<u64>, Vec<u64>);
 
+/// Reusable scratch buffers for encoding spend records in parallel or in place.
+#[derive(Default)]
+pub struct SpendEncoder {
+    keys: Vec<u32>,
+    values: Vec<u64>,
+}
+impl SpendEncoder {
+    /// Appends one encoded spend record for `height` into `out` from rows strictly ascending by
+    /// origin.
+    pub fn encode(
+        &mut self,
+        height: usize,
+        hash: [u8; 32],
+        rows: &[(u32, Amount)],
+        out: &mut Vec<u8>,
+    ) -> Result<()> {
+        let mut total = Amount::default();
+        for &(origin, amount) in rows {
+            if origin as usize > height || amount.count == 0 {
+                return Err(invalid("invalid spent origin"));
+            }
+            total = total.checked_add(amount)?;
+        }
+        out.extend_from_slice(&hash);
+        out.extend_from_slice(&total.encode());
+        out.extend_from_slice(&(rows.len() as u32).to_le_bytes());
+        if !rows.is_empty() {
+            self.keys.clear();
+            self.keys.extend(rows.iter().map(|&(origin, _)| origin));
+            columns::put_keys(out, &mut self.keys)?;
+            let fields: [fn(&Amount) -> u64; 2] = [|a| a.count, |a| a.sats];
+            for field in fields {
+                self.values.clear();
+                self.values.extend(rows.iter().map(|(_, amount)| field(amount)));
+                columns::put(out, &self.values)?;
+            }
+        }
+        Ok(())
+    }
+}
+
 /// Per-block spent amounts grouped by the height of the outputs they spend.
 pub struct Spends {
     journal: Journal,
-    buffer: Vec<u8>,
-    rows: Vec<(u32, Amount)>,
-    keys: Vec<u32>,
-    values: Vec<u64>,
 }
 impl Spends {
     pub fn open(path: &Path) -> Result<Self> {
         Ok(Self {
             journal: Journal::open(&path.join("spends"))?,
-            buffer: Vec::new(),
-            rows: Vec::new(),
-            keys: Vec::new(),
-            values: Vec::new(),
         })
     }
     pub(crate) fn open_reader(path: &Path) -> Result<Self> {
         Ok(Self {
             journal: Journal::open_reader(&path.join("spends"))?,
-            buffer: Vec::new(),
-            rows: Vec::new(),
-            keys: Vec::new(),
-            values: Vec::new(),
         })
     }
     pub fn end(&self) -> usize {
@@ -58,41 +87,23 @@ impl Spends {
     pub fn commit(&mut self) -> Result<()> {
         self.journal.commit()
     }
-    /// Journals a block's spent rows, sorted by origin, as three PCO columns: origin gaps, counts
-    /// and sats. The order is the format's: readers see the rows by origin, whatever order they
-    /// came in.
-    pub fn push(
+    /// Journals a block's spent rows, sorting by origin first (tests only).
+    #[cfg(test)]
+    pub(crate) fn push(
         &mut self,
         hash: [u8; 32],
         rows: impl IntoIterator<Item = (u32, Amount)>,
     ) -> Result<()> {
-        let mut total = Amount::default();
-        self.rows.clear();
-        for (origin, amount) in rows {
-            if origin as usize > self.end() || amount.count == 0 {
-                return Err(invalid("invalid spent origin"));
-            }
-            total = total.checked_add(amount)?;
-            self.rows.push((origin, amount));
-        }
-        self.rows.sort_unstable_by_key(|&(origin, ..)| origin);
-        self.buffer.clear();
-        self.buffer.extend_from_slice(&hash);
-        self.buffer.extend_from_slice(&total.encode());
-        self.buffer.extend_from_slice(&(self.rows.len() as u32).to_le_bytes());
-        if !self.rows.is_empty() {
-            let rows = &self.rows;
-            self.keys.clear();
-            self.keys.extend(rows.iter().map(|&(origin, _)| origin));
-            columns::put_keys(&mut self.buffer, &mut self.keys)?;
-            let fields: [fn(&Amount) -> u64; 2] = [|a| a.count, |a| a.sats];
-            for field in fields {
-                self.values.clear();
-                self.values.extend(rows.iter().map(|(_, amount)| field(amount)));
-                columns::put(&mut self.buffer, &self.values)?;
-            }
-        }
-        self.journal.push(&self.buffer)
+        let mut rows: Vec<(u32, Amount)> = rows.into_iter().collect();
+        rows.sort_unstable_by_key(|&(origin, _)| origin);
+        let mut encoder = SpendEncoder::default();
+        let mut buffer = Vec::new();
+        encoder.encode(self.journal.len(), hash, &rows, &mut buffer)?;
+        self.journal.push(&buffer)
+    }
+    /// Appends a record previously encoded by [`SpendEncoder`] for height `self.end()`.
+    pub fn push_encoded(&mut self, record: &[u8]) -> Result<()> {
+        self.journal.push(record)
     }
     pub(crate) fn cursor(&self, end: usize) -> JournalReader<'_> {
         JournalReader::new(&self.journal, end)

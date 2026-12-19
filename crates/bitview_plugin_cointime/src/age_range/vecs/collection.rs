@@ -5,7 +5,7 @@ use bitview_vecs::{
     CachedSeries, LazyPerBlock, LazyPerBlockCumulativeRolling, PerBlockCumulativeRolling,
 };
 use brk_types::Height;
-use vecdb::{ReadableVec, Rw, StorageMode};
+use vecdb::{ReadableBoxedVec, ReadableCloneableVec, ReadableVec, Rw, StorageMode};
 
 use super::SideVecs;
 
@@ -60,5 +60,16 @@ impl<M: StorageMode> Vecs<M> {
 
     pub(crate) fn wakefulness_sources(&self) -> AgeRange<&CachedSeries<BoundedRatio, M>> {
         AgeRange::from_fn(|id| &id.select(&self.ranges).wakefulness_source)
+    }
+}
+
+impl Vecs {
+    /// Owned read-only weight readers for sharing across concurrent walk consumers.
+    pub fn urpd_weight_readers(&self) -> AgeRange<ReadableBoxedVec<Height, BoundedRatio>> {
+        AgeRange::from_fn(|id| {
+            id.select(&self.ranges)
+                .wakefulness_source
+                .read_only_boxed_clone()
+        })
     }
 }

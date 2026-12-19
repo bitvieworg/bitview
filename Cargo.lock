@@ -452,7 +452,6 @@ dependencies = [
  "rustc-hash",
  "schemars",
  "serde",
- "smallvec",
  "tempfile",
  "tracing",
  "vecdb",
@@ -653,6 +652,7 @@ dependencies = [
  "brk_store",
  "brk_types",
  "crossbeam-channel",
+ "lz4_flex",
  "memchr",
  "rapidhash",
  "rayon",
@@ -678,8 +678,6 @@ dependencies = [
  "brk_error",
  "brk_exit",
  "brk_types",
- "rayon",
- "rustc-hash",
  "statedb",
  "tracing",
  "vecdb",
@@ -769,6 +767,7 @@ dependencies = [
 name = "bitview_plugin_outputs"
 version = "0.14.0"
 dependencies = [
+ "arc-swap",
  "bitview_cohort",
  "bitview_compute",
  "bitview_plugin",
@@ -781,7 +780,8 @@ dependencies = [
  "brk_error",
  "brk_exit",
  "brk_types",
- "rayon",
+ "parking_lot",
+ "rustc-hash",
  "statedb",
  "tempfile",
  "tracing",
@@ -927,7 +927,6 @@ dependencies = [
  "bitview_plugin_indexer",
  "bitview_plugin_mappings",
  "bitview_plugin_mining",
- "bitview_plugin_outputs",
  "bitview_plugin_price",
  "bitview_plugin_transactions",
  "bitview_primitives",
@@ -999,7 +998,6 @@ dependencies = [
  "brk_error",
  "brk_exit",
  "brk_types",
- "derive_more",
  "rayon",
  "tracing",
  "vecdb",
@@ -1339,9 +1337,11 @@ dependencies = [
  "brk_byteview",
  "byteorder-lite",
  "interval-heap",
+ "libc",
  "log",
  "lz4_flex",
  "quick_cache",
+ "rayon",
  "rustc-hash",
  "rustix",
  "self_cell",
@@ -2515,6 +2515,7 @@ version = "0.14.0"
 dependencies = [
  "brk_exit",
  "brk_pco",
+ "rayon",
  "zerocopy",
 ]
 

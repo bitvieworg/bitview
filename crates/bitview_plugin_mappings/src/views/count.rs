@@ -155,6 +155,25 @@ where
         });
     }
 
+    fn read_uncached_into_at(&self, from: usize, to: usize, buf: &mut Vec<Count>) {
+        let len = self.visible_len();
+        let to = to.min(len);
+        if from >= to {
+            return;
+        }
+        let end = (to + 1).min(len);
+        let mut starts = Vec::with_capacity(end - from);
+        self.first_indexes
+            .read_uncached_into_at(from, end, &mut starts);
+        buf.reserve(to - from);
+        buf.extend(starts.windows(2).map(|pair| Self::count(pair[0], pair[1])));
+        if to == len
+            && let Some(&last) = starts.last()
+        {
+            buf.push(Self::count(last, self.terminal_len.get() as u64));
+        }
+    }
+
     fn for_each_range_dyn_at(&self, from: usize, to: usize, each: &mut dyn FnMut(Count)) {
         self.fold_range_at(from, to, (), |(), value| each(value));
     }

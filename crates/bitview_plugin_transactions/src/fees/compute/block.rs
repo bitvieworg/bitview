@@ -1,10 +1,10 @@
 use std::ops::Range;
 
 use bitview_plugin_indexer::{FIRST_V29_POLICY_HEIGHT, Indexer};
-use bitview_primitives::TxInIndex;
+use bitview_primitives::{TxInIndex, TxOutIndex};
 use brk_cpfp::Cluster;
 use brk_error::Result;
-use brk_types::{CpfpClusterTxIndex, FeeRate, OutPoint, OutputType, Sats, TxIndex, VSize, Weight};
+use brk_types::{CpfpClusterTxIndex, FeeRate, OutputType, Sats, TxIndex, VSize, Weight};
 use smallvec::SmallVec;
 use vecdb::{ReadableVec, VecIndex};
 
@@ -22,7 +22,7 @@ pub struct Block {
     first_tx: usize,
     /// Its height, and its first transaction's place in the batch, for the batch's flags.
     pub height: usize,
-    pub batch_offset: usize,
+    pub task_offset: usize,
     /// A bit for each kind each transaction is (see `kinds`): those derived from the reads at
     /// first, every other once computed.
     pub masks: Vec<u64>,
@@ -45,14 +45,13 @@ pub struct Block {
     pub transfer_volume: Sats,
     pub total_fee: Sats,
     pub fees: Vec<Sats>,
-    pub fee_rates: Vec<FeeRate>,
     pub effective_fee_rates: Vec<FeeRate>,
     pub vsizes: Vec<VSize>,
     /// What CPFP chunks are measured over: each transaction's policy-adjusted weight (Core's
     /// sigop floor), as the mempool's and the confirmed CPFP answer's.
     pub weights: Vec<Weight>,
-    pub txin_starts: Vec<TxInIndex>,
-    pub outpoints: Vec<OutPoint>,
+    pub output_end: usize,
+    input_types: Vec<OutputType>,
     /// Distribution statistics of the non-coinbase fees, the non-coinbase effective rates
     /// weighted by vsize, and every transaction's vsize.
     pub fee_stats: Stats<Sats>,
@@ -70,11 +69,9 @@ impl Block {
         self.transfer_volume = Sats::ZERO;
         self.total_fee = Sats::ZERO;
         self.fees.clear();
-        self.fee_rates.clear();
         self.vsizes.clear();
         self.weights.clear();
-        self.txin_starts.clear();
-        self.outpoints.clear();
+        self.input_types.clear();
         self.masks.clear();
         self.bip69_expected = 0.0;
         self.tally = Tally::default();
@@ -86,46 +83,47 @@ impl Block {
         &mut self,
         components: &mut Components,
         bits: &[Vec<u64>; READ],
+        txin_starts: &[TxInIndex],
+        output_starts: &[TxOutIndex],
+        spent_txouts: &[TxOutIndex],
         indexer: &Indexer,
     ) -> Result<()> {
         let n = self.input_values.len();
         debug_assert_eq!(n, self.output_values.len());
         debug_assert_eq!(n, self.vsizes.len());
         debug_assert_eq!(n, self.weights.len());
-        debug_assert_eq!(n, self.txin_starts.len());
+        debug_assert_eq!(n, txin_starts.len());
+        debug_assert_eq!(n, output_starts.len());
         debug_assert_eq!(n, self.masks.len());
         // The coinbase spends nothing: its single input carries the `Sats::MAX` sentinel.
         debug_assert!(self.input_values[0].is_max());
 
         self.fees.reserve(n);
-        self.fee_rates.reserve(n);
         self.fees.push(Sats::ZERO);
-        self.fee_rates
-            .push(FeeRate::from((Sats::ZERO, self.vsizes[0])));
-        for ((&input, &output), &vsize) in self.input_values[1..]
+        for (&input, &output) in self.input_values[1..]
             .iter()
             .zip(&self.output_values[1..])
-            .zip(&self.vsizes[1..])
         {
             let fee = input - output;
             self.transfer_volume += input;
             self.total_fee += fee;
             self.fees.push(fee);
-            self.fee_rates.push(FeeRate::from((fee, vsize)));
         }
         components.compute(
-            &self.txin_starts,
-            &self.outpoints,
+            txin_starts,
+            spent_txouts,
             self.input_begin,
-            self.first_tx,
+            output_starts,
+            TxOutIndex::from(self.output_end),
             &self.fees,
             &self.weights,
             &mut self.effective_fee_rates,
         );
         self.tally.same_block_spending = components.spending_in_block();
 
-        self.value_kinds(bits, indexer);
-        self.tally.ephemeral_dust = self.ephemeral_dust_spends(indexer)?;
+        self.value_kinds(bits, txin_starts, spent_txouts.len(), indexer);
+        self.tally.ephemeral_dust =
+            self.ephemeral_dust_spends(txin_starts, output_starts, spent_txouts, indexer)?;
 
         self.sorted_fees.clear();
         self.sorted_fees.extend_from_slice(&self.fees[1..]);
@@ -146,14 +144,20 @@ impl Block {
     /// Completes each transaction's mask (its flags, CPFP role and nonstandard) and sums the
     /// value of each kind's transactions, inscriptions' fees, the payments' tallies and the fee
     /// ranges.
-    fn value_kinds(&mut self, bits: &[Vec<u64>; READ], indexer: &Indexer) {
+    fn value_kinds(
+        &mut self,
+        bits: &[Vec<u64>; READ],
+        txin_starts: &[TxInIndex],
+        input_count: usize,
+        indexer: &Indexer,
+    ) {
         self.values.clear();
         self.values.resize(BITS, Sats::ZERO);
         self.inscription_fees = Sats::ZERO;
         self.ranges = BlockRanges::default();
         // Bitcoin Core 29 relays dust when it pays no fee (ephemeral dust).
         let free_dust_relayed = self.height >= FIRST_V29_POLICY_HEIGHT as usize;
-        Columns::or_into(bits, self.batch_offset, &mut self.masks);
+        Columns::or_into(bits, self.task_offset, &mut self.masks);
         for tx in 0..self.masks.len() {
             let fee = self.fees[tx];
             // Against its own feerate in the effective one's measure (not `fee_rates`' vsize).
@@ -174,7 +178,10 @@ impl Block {
             // By the indexer's rule for its spending split: every SegWit spend has a witness but
             // pay-to-anchor's, so only the few without one but with a P2A read their inputs. The
             // coinbase spends none.
-            if tx > 0 && (is(mask, SEGWIT) || is(mask, P2A) && self.spends_p2a(tx, indexer)) {
+            if tx > 0
+                && (is(mask, SEGWIT)
+                    || is(mask, P2A) && self.spends_p2a(tx, txin_starts, input_count, indexer))
+            {
                 self.tally.segwit_payment += count;
             }
             if is(mask, RBF_SIGNALING) {
@@ -198,19 +205,25 @@ impl Block {
     /// Transactions spending the dust output of a fee-less transaction earlier in this block,
     /// once Core relays ephemeral dust: one dust output in a fee-less transaction of any version,
     /// for its one child to spend. Almost every block has no such parent, and reads nothing.
-    fn ephemeral_dust_spends(&self, indexer: &Indexer) -> Result<u64> {
+    fn ephemeral_dust_spends(
+        &self,
+        txin_starts: &[TxInIndex],
+        output_starts: &[TxOutIndex],
+        spent_txouts: &[TxOutIndex],
+        indexer: &Indexer,
+    ) -> Result<u64> {
         if self.height < FIRST_V29_POLICY_HEIGHT as usize {
             return Ok(0);
         }
         // In block order, so sorted.
-        let mut dust: Vec<OutPoint> = Vec::new();
+        let mut dust: Vec<TxOutIndex> = Vec::new();
         let mut spends = 0;
         for tx in 1..self.masks.len() {
             if !dust.is_empty() {
                 spends += u64::from(
-                    self.outpoints[self.inputs(tx)]
+                    spent_txouts[self.inputs(tx, txin_starts, spent_txouts.len())]
                         .iter()
-                        .any(|outpoint| dust.binary_search(outpoint).is_ok()),
+                        .any(|spent| dust.binary_search(spent).is_ok()),
                 );
             }
             if self.fees[tx] == Sats::ZERO && is(self.masks[tx], DUST) {
@@ -218,7 +231,7 @@ impl Block {
                 // Its dust outputs by the rule its flag was set by, scripts read where their
                 // type alone doesn't decide.
                 if let [vout] = indexer.dust_outputs(tx_index)?[..] {
-                    dust.push(OutPoint::new(tx_index, vout));
+                    dust.push(output_starts[tx] + TxOutIndex::from(usize::from(vout)));
                 }
             }
         }
@@ -228,26 +241,32 @@ impl Block {
 
 impl Block {
     /// Transaction `tx`'s inputs, counted from the block's first.
-    fn inputs(&self, tx: usize) -> Range<usize> {
-        let start = self.txin_starts[tx].to_usize() - self.input_begin;
-        let end = self
-            .txin_starts
+    fn inputs(&self, tx: usize, txin_starts: &[TxInIndex], input_count: usize) -> Range<usize> {
+        let start = txin_starts[tx].to_usize() - self.input_begin;
+        let end = txin_starts
             .get(tx + 1)
-            .map_or(self.outpoints.len(), |index| {
-                index.to_usize() - self.input_begin
-            });
+            .map_or(input_count, |index| index.to_usize() - self.input_begin);
         start..end
     }
 
     /// Whether transaction `tx` spends a pay-to-anchor output, from its inputs' stored types.
-    fn spends_p2a(&self, tx: usize, indexer: &Indexer) -> bool {
-        let Range { start, end } = self.inputs(tx);
-        indexer
-            .vecs()
-            .inputs
-            .output_type
-            .collect_range_at(self.input_begin + start, self.input_begin + end)
-            .contains(&OutputType::P2A)
+    /// Reads the block's input types once lazily so a block with many P2A transactions decodes
+    /// each `NoCache` PCO page once instead of once per transaction.
+    fn spends_p2a(
+        &mut self,
+        tx: usize,
+        txin_starts: &[TxInIndex],
+        input_count: usize,
+        indexer: &Indexer,
+    ) -> bool {
+        if self.input_types.is_empty() {
+            indexer.vecs().inputs.output_type.read_uncached_into_at(
+                self.input_begin,
+                self.input_begin + input_count,
+                &mut self.input_types,
+            );
+        }
+        self.input_types[self.inputs(tx, txin_starts, input_count)].contains(&OutputType::P2A)
     }
 }
 
@@ -273,9 +292,10 @@ impl Components {
     fn compute(
         &mut self,
         txin_starts: &[TxInIndex],
-        outpoints: &[OutPoint],
-        outpoint_base: usize,
-        first_tx: usize,
+        spent_txouts: &[TxOutIndex],
+        input_base: usize,
+        output_starts: &[TxOutIndex],
+        output_end: TxOutIndex,
         fees: &[Sats],
         weights: &[Weight],
         effective_fee_rates: &mut Vec<FeeRate>,
@@ -283,6 +303,7 @@ impl Components {
         let n = fees.len();
         debug_assert_eq!(weights.len(), n);
         debug_assert_eq!(txin_starts.len(), n);
+        debug_assert_eq!(output_starts.len(), n);
 
         // Alone, a transaction's effective feerate is its own, over the same exact measure.
         effective_fee_rates.clear();
@@ -298,9 +319,15 @@ impl Components {
         self.members.clear();
 
         for child in 0..n {
-            let mut parents: SmallVec<[usize; 2]> =
-                Self::same_block_parents(child, txin_starts, outpoints, outpoint_base, first_tx, n)
-                    .collect();
+            let mut parents: SmallVec<[usize; 2]> = Self::same_block_parents(
+                child,
+                txin_starts,
+                spent_txouts,
+                input_base,
+                output_starts,
+                output_end,
+            )
+            .collect();
             parents.sort_unstable();
             parents.dedup();
             for &parent in &parents {
@@ -404,19 +431,22 @@ impl Components {
     fn same_block_parents<'a>(
         tx: usize,
         txin_starts: &'a [TxInIndex],
-        outpoints: &'a [OutPoint],
-        outpoint_base: usize,
-        first_tx: usize,
-        tx_count: usize,
+        spent_txouts: &'a [TxOutIndex],
+        input_base: usize,
+        output_starts: &'a [TxOutIndex],
+        output_end: TxOutIndex,
     ) -> impl Iterator<Item = usize> + 'a {
-        let start = txin_starts[tx].to_usize() - outpoint_base;
+        let start = txin_starts[tx].to_usize() - input_base;
         let end = txin_starts
             .get(tx + 1)
-            .map_or(outpoints.len(), |index| index.to_usize() - outpoint_base);
+            .map_or(spent_txouts.len(), |index| index.to_usize() - input_base);
+        let block_first_out = output_starts[0];
 
-        outpoints[start..end].iter().filter_map(move |outpoint| {
-            let parent = outpoint.tx_index().to_usize();
-            (parent >= first_tx && parent < first_tx + tx_count).then(|| parent - first_tx)
-        })
+        spent_txouts[start..end]
+            .iter()
+            .filter(move |&&spent| {
+                spent != TxOutIndex::COINBASE && spent >= block_first_out && spent < output_end
+            })
+            .map(move |&spent| output_starts.partition_point(|&s| s <= spent) - 1)
     }
 }

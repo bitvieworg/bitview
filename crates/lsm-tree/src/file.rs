@@ -25,6 +25,19 @@ pub const MAGIC_BYTES: [u8; 4] = [b'L', b'S', b'M', FORMAT_VERSION];
 pub const TABLES_FOLDER: &str = "tables";
 pub const CURRENT_VERSION_FILE: &str = "current";
 
+/// Marks `file` so sequential I/O bypasses the OS page cache on macOS without
+/// evicting hot lookup blocks. No-op on other platforms.
+pub fn set_nocache(file: &File) {
+    #[cfg(target_os = "macos")]
+    // SAFETY: `F_NOCACHE` is an advisory flag on an open file descriptor; failure only leaves
+    // OS caching enabled.
+    unsafe {
+        libc::fcntl(std::os::fd::AsRawFd::as_raw_fd(file), libc::F_NOCACHE, 1);
+    }
+    #[cfg(not(target_os = "macos"))]
+    let _ = file;
+}
+
 /// Reads bytes from a file using `pread`.
 pub fn read_exact(file: &File, offset: u64, size: usize) -> Result<Slice> {
     #[cfg(unix)]

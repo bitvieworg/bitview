@@ -54,6 +54,8 @@ const ANCESTOR_MAX: usize = 4_096;
 pub(crate) struct Scratch {
     /// The exact path's minimum-cut graph.
     flow: Flow,
+    /// Reused chunk bitsets for the exact path.
+    groups: Vec<exact::Set>,
     /// Row `i` (`ceil(n / 64)` words) is transaction `i`'s ancestor set, itself included.
     ancestors: Vec<u64>,
     /// Row `i`: transaction `i`'s descendants, itself included.
@@ -192,6 +194,17 @@ fn emit_chunks(
     }
 }
 
+/// Whether `nodes` forms a pure chain `0 -> 1 -> ... -> n - 1` (or is empty): there is only one
+/// valid topological order, so `topological` matches both `exact` and `ancestor_sets` identically.
+fn is_pure_chain(nodes: &[Node], parents: &[CpfpClusterTxIndex]) -> bool {
+    nodes
+        .first()
+        .is_none_or(|first| first.parents.is_empty())
+        && nodes.iter().enumerate().skip(1).all(|(i, node)| {
+            parents[node.parents.clone()] == [CpfpClusterTxIndex::from((i - 1) as u32)]
+        })
+}
+
 /// `nodes`' chunks, through the tier their count takes (see the module).
 pub(crate) fn linearize(
     nodes: &[Node],
@@ -199,7 +212,9 @@ pub(crate) fn linearize(
     scratch: &mut Scratch,
     emit: impl FnMut(&[CpfpClusterTxIndex], FeeRate),
 ) {
-    if nodes.len() <= EXACT_MAX {
+    if is_pure_chain(nodes, parents) {
+        topological(nodes, scratch, emit);
+    } else if nodes.len() <= EXACT_MAX {
         exact(nodes, parents, scratch, emit);
     } else if nodes.len() <= ANCESTOR_MAX {
         ancestor_sets(nodes, parents, scratch, emit);

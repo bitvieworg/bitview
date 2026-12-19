@@ -8,6 +8,7 @@ homepage.workspace = true
 repository.workspace = true
 
 [dependencies]
+arc-swap = { workspace = true }
 bitview_primitives = { workspace = true, features = ["storage"] }
 statedb = { workspace = true }
 bitview_vecs = { workspace = true }
@@ -21,7 +22,8 @@ brk_error = { workspace = true, features = ["vecdb"] }
 bitview_plugin_indexer = { workspace = true }
 bitview_traversable = { workspace = true }
 brk_types = { workspace = true, features = ["storage"] }
-rayon = { workspace = true }
+parking_lot = { workspace = true }
+rustc-hash = { workspace = true }
 tracing = { workspace = true }
 vecdb = { workspace = true }
 tempfile = { workspace = true }

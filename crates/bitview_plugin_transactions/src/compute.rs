@@ -48,31 +48,8 @@ impl ComputePlugin for Vecs {
         let (feature_counts, feature_values, shapes, bip69_expected) = features.split_mut();
         let (version_counts, version_values) = versions.split_mut();
 
-        // Patterns and then the fee pass, each a walk over every transaction, in place (see
-        // `dispatch::spread`); only the per-block counts are pushed.
-        let (patterns_done, counts_done) = join(
-            || {
-                patterns.compute(indexer, mappings, exit)?;
-                patterns
-                    .kinds_mut()
-                    .into_iter()
-                    .try_for_each(|kind| kind.value.compute_cents(start, price, exit))
-            },
-            || {
-                count.compute(start, &mappings.lookback.window_starts(), exit)?;
-                feature_counts.compute(indexer, exit)?;
-                version_counts.compute(indexer, exit)?;
-                inscription.count.count.compute_cumulative_transformed(
-                    start,
-                    &*indexer.vecs().transactions.features.inscription.block,
-                    Count::from,
-                    exit,
-                )
-            },
-        );
-        patterns_done.and(counts_done)?;
-
-        // The fee pass (with the vsize distribution and every kind's value), then dollars.
+        // The fee pass (with patterns, the vsize distribution and every kind's value), alongside
+        // the per-block counts derived from the indexer's; then dollars.
         let mut valued = Valued {
             features: feature_values,
             inscription: &mut inscription.count.value,
@@ -80,6 +57,7 @@ impl ComputePlugin for Vecs {
             nonstandard: &mut nonstandard.count.value,
             nonstandard_flag: &mut nonstandard.flag,
             nonstandard_count: &mut nonstandard.count.count,
+            patterns,
             inscription_fees: &mut inscription.fees.cumulative.sats.height,
             vsize_total: &mut vsize.total,
             bip69_expected,
@@ -93,14 +71,30 @@ impl ComputePlugin for Vecs {
                 same_block_spending,
             },
         };
-        fees.compute(
-            indexer,
-            mappings,
-            &mut vsize.distribution,
-            &mut transfer_volume.cumulative.sats.height,
-            &mut valued,
-            exit,
-        )?;
+        let (fees_done, counts_done) = join(
+            || {
+                fees.compute(
+                    indexer,
+                    mappings,
+                    &mut vsize.distribution,
+                    &mut transfer_volume.cumulative.sats.height,
+                    &mut valued,
+                    exit,
+                )
+            },
+            || {
+                count.compute(start, &mappings.lookback.window_starts(), exit)?;
+                feature_counts.compute(indexer, exit)?;
+                version_counts.compute(indexer, exit)?;
+                inscription.count.count.compute_cumulative_transformed(
+                    start,
+                    &*indexer.vecs().transactions.features.inscription.block,
+                    Count::from,
+                    exit,
+                )
+            },
+        );
+        fees_done.and(counts_done)?;
         // Each block's dollars, its sats at its price, every kind's at once.
         let mut values: Vec<&mut TxValue> = valued.values_mut().map(|(_, value)| value).collect();
         values.extend([

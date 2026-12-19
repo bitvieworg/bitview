@@ -1,23 +1,55 @@
-use std::sync::{Arc, Mutex};
+use std::{
+    sync::{Arc, Mutex},
+    thread,
+};
 
 use bitview_plugin::UpdateContext;
 use brk_error::{Error, Result};
 use rayon::Scope;
+use tracing::error;
 
-use crate::serial;
+use crate::{STACK_SIZE, serial};
 
 /// The first error of the roots, reported once the scope ends.
 pub type Failed = Mutex<Option<Error>>;
 
 fn record(failed: &Failed, result: Result<()>) {
-    if let Err(error) = result {
-        failed.lock().unwrap().get_or_insert(error);
+    if let Err(err) = result {
+        let mut slot = failed.lock().unwrap();
+        if slot.is_some() {
+            error!("Additional compute branch failed: {err}");
+        } else {
+            *slot = Some(err);
+        }
     }
+}
+
+/// Runs `work` on a dedicated OS thread with [`STACK_SIZE`] outside rayon's pool so no worker
+/// waiting in a join can steal it; errors go to `failed` (in serial CPU mode `work` runs inline).
+///
+/// Because `work` runs outside rayon's pool, any parallel call it makes is injected into the
+/// global pool: it waits behind local work, and the worker that takes it runs it whole. Prefer
+/// forking single-threaded branches and keeping parallel ones in place on the pool worker.
+pub fn fork_branch<'s, 'e>(
+    threads: &'s thread::Scope<'s, 'e>,
+    failed: &'s Failed,
+    name: &str,
+    work: impl FnOnce() -> Result<()> + Send + 's,
+) -> Result<()> {
+    if serial::enabled() {
+        return work();
+    }
+    thread::Builder::new()
+        .name(name.into())
+        .stack_size(STACK_SIZE)
+        .spawn_scoped(threads, move || record(failed, work()))
+        .map_err(|err| Error::from(err).context(format!("spawning {name} thread")))?;
+    Ok(())
 }
 
 /// A branch that holds its worker for long: a plugin's loop over the blocks, or a chain of them.
 /// Boxed, as the roots are different closures queued together.
-pub type Root<'s> = Box<dyn FnOnce() -> Result<()> + Send + 's>;
+pub type Root<'s> = Box<dyn FnOnce(&Scope<'s>) -> Result<()> + Send + 's>;
 
 /// Runs `own` on the caller and the roots on the other workers, each root taken by the first
 /// worker to come free, the caller too once `own` is done; errors from the roots go to `failed`.
@@ -29,10 +61,10 @@ pub type Root<'s> = Box<dyn FnOnce() -> Result<()> + Send + 's>;
 /// starts (the drainers park) and a running one parks at its next plugin: the process exits when the
 /// sections under way end.
 ///
-/// Inside a root, the same holds for every join: its pushed side can be taken by a worker waiting
-/// in any other join and is run to its end first. So a root never pushes a stage that walks every
-/// transaction, input or output, or a whole plugin: those run in place, one after another, and
-/// only per-block or per-batch work is pushed.
+/// Inside a root, the same holds for every rayon join: its pushed side can be taken by a worker
+/// waiting in any other join and is run to its end first. So a root never pushes a whole plugin
+/// onto rayon's pool: independent single-threaded branches fork onto dedicated OS threads via
+/// [`fork_branch`], while parallel plugins run in place on the pool worker.
 pub fn spread<'s>(
     scope: &Scope<'s>,
     failed: &'s Failed,
@@ -45,29 +77,64 @@ pub fn spread<'s>(
         let caller = rayon::current_thread_index();
         debug_assert!(caller.is_some(), "spread runs on a pool worker, or every copy drains");
         let shared = queue.clone();
-        scope.spawn_broadcast(move |_, broadcast| {
+        scope.spawn_broadcast(move |scope, broadcast| {
             if Some(broadcast.index()) != caller {
-                drain(&shared, failed, context);
+                drain(scope, &shared, failed, context);
             }
         });
     }
     let own = own();
-    drain(&queue, failed, context);
+    drain(scope, &queue, failed, context);
     own
 }
 
-fn drain(queue: &Mutex<Vec<Root<'_>>>, failed: &Failed, context: UpdateContext<'_>) {
+/// Launches one root on a pool worker other than the caller using the same broadcast dispatch as
+/// [`spread`]: skipping the caller's copy stops a subsequent join on the caller from picking up
+/// this root and nesting it. Another worker waiting in a join or `par_iter` (such as addresses,
+/// transactions, or the mining chain) may still pop its broadcast copy and run this root nested,
+/// so callers should only offload shorter non-critical roots here. Runs synchronously in place in
+/// serial CPU recompute mode or on a single-thread pool.
+pub fn spawn_root<'s>(
+    scope: &Scope<'s>,
+    failed: &'s Failed,
+    context: UpdateContext<'s>,
+    root: Root<'s>,
+) {
+    if serial::enabled() || rayon::current_num_threads() <= 1 {
+        context.exit().park_if_shutting_down();
+        record(failed, root(scope));
+        return;
+    }
+    let caller = rayon::current_thread_index();
+    let slot = Arc::new(Mutex::new(Some(root)));
+    scope.spawn_broadcast(move |scope, broadcast| {
+        if Some(broadcast.index()) != caller
+            && let Some(root) = slot.lock().unwrap().take()
+        {
+            context.exit().park_if_shutting_down();
+            record(failed, root(scope));
+        }
+    });
+}
+
+fn drain<'s>(
+    scope: &Scope<'s>,
+    queue: &Mutex<Vec<Root<'s>>>,
+    failed: &Failed,
+    context: UpdateContext<'s>,
+) {
     loop {
         context.exit().park_if_shutting_down();
         let Some(root) = queue.lock().unwrap().pop() else {
             return;
         };
-        record(failed, root());
+        record(failed, root(scope));
     }
 }
 
 /// Where two branches meet: each hands its value over, and the second to arrive runs `then` with
-/// both, in place. Neither waits for the other; one that fails never arrives, so `then` never runs.
+/// both, in place (or takes `(left, right, then)` to schedule it via [`spawn_root`]). Neither
+/// waits for the other; one that fails never arrives, so `then` never runs.
 pub struct Meet<A, B, F> {
     slots: Mutex<Slots<A, B, F>>,
 }
@@ -101,20 +168,25 @@ impl<A, B, F: FnOnce(A, B) -> Result<()>> Meet<A, B, F> {
         }
     }
 
+    pub fn take_left(&self, value: A) -> Option<(A, B, F)> {
+        let mut slots = self.slots.lock().unwrap();
+        slots.left = Some(value);
+        slots.met()
+    }
+
+    pub fn take_right(&self, value: B) -> Option<(A, B, F)> {
+        let mut slots = self.slots.lock().unwrap();
+        slots.right = Some(value);
+        slots.met()
+    }
+
     pub fn left(&self, value: A) -> Result<()> {
-        self.arrive(|slots| slots.left = Some(value))
+        self.take_left(value)
+            .map_or(Ok(()), |(left, right, then)| then(left, right))
     }
 
     pub fn right(&self, value: B) -> Result<()> {
-        self.arrive(|slots| slots.right = Some(value))
-    }
-
-    fn arrive(&self, hand_over: impl FnOnce(&mut Slots<A, B, F>)) -> Result<()> {
-        let met = {
-            let mut slots = self.slots.lock().unwrap();
-            hand_over(&mut slots);
-            slots.met()
-        };
-        met.map_or(Ok(()), |(left, right, then)| then(left, right))
+        self.take_right(value)
+            .map_or(Ok(()), |(left, right, then)| then(left, right))
     }
 }

@@ -4,8 +4,8 @@ mod has;
 mod import;
 mod urpd;
 
-/// What [`Vecs::urpd`] opens.
-pub use bitview_urpd::UrpdHistory;
+/// What [`Vecs::urpd`] opens and walks.
+pub use bitview_urpd::{UrpdHistory, UrpdWalk};
 pub use dependencies::Dependencies;
 pub use has::HasUtxoSet;
 pub use urpd::UrpdConsumer;

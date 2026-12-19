@@ -10,6 +10,54 @@ use std::{fs, io::Result, path::Path, sync::Arc};
 /// diffs. A history laid out at another interval lays its snapshots out again on its next advance.
 pub const SNAPSHOT_INTERVAL: usize = 500;
 
+/// Retained snapshots compressed in parallel per batch before one `pages` index write.
+/// Sized for 12-core parallelism while bounding transient column buffers (~188 MiB at 980k blocks).
+const SNAPSHOT_BATCH: usize = 12;
+
+struct PendingSlot {
+    sats: Vec<u64>,
+    counts: Vec<u64>,
+    hash: [u8; 32],
+}
+
+/// Reusable de-interleaved column buffers for snapshots awaiting a parallel compression batch.
+#[derive(Default)]
+struct PendingBatch {
+    slots: Vec<PendingSlot>,
+    len: usize,
+}
+impl PendingBatch {
+    fn push(&mut self, state: &State, max_len: usize) {
+        if self.len == self.slots.len() {
+            self.slots.push(PendingSlot {
+                sats: Vec::with_capacity(max_len),
+                counts: Vec::with_capacity(max_len),
+                hash: [0; 32],
+            });
+        }
+        let slot = &mut self.slots[self.len];
+        slot.sats.clear();
+        slot.sats.extend_from_slice(state.sats());
+        slot.counts.clear();
+        slot.counts
+            .extend(state.counts().iter().map(|&c| u64::from(c)));
+        slot.hash = state.hash();
+        self.len += 1;
+    }
+    fn flush(&mut self, snapshots: &mut Snapshots, versions: (u64, u64)) -> Result<()> {
+        if self.len == 0 {
+            return Ok(());
+        }
+        let batch: Vec<_> = self.slots[..self.len]
+            .iter()
+            .map(|slot| (slot.sats.as_slice(), slot.counts.as_slice(), slot.hash))
+            .collect();
+        let result = snapshots.retain_batch(&batch, versions);
+        self.len = 0;
+        result
+    }
+}
+
 /// The producer's state after its last advance and the producers' versions it was made from,
 /// shared with the views of its history: a read near the tip copies it instead of reading the
 /// tip snapshot.
@@ -142,7 +190,8 @@ impl History {
         }
         let mut state = below.map_or(Ok(State::default()), Snapshot::state)?;
         if state.len() < end {
-            Self::replay(&mut state, end, spends, created, |_| {}, |_, _| Ok(()))?;
+            let mut cursor = Cursor::new(&mut state, end, spends, created)?;
+            while cursor.advance()?.is_some() {}
         }
         Ok(state)
     }
@@ -188,30 +237,36 @@ impl History {
         }
         let base = (from, state.hash());
         self.snapshots.truncate(from)?;
+        debug_assert!(
+            from == 0
+                || !from.is_multiple_of(SNAPSHOT_INTERVAL)
+                || self.snapshots.last_height() == Some(from)
+        );
         // Pages of the tip that differ from the state at `from`: grown ones and spent ones.
         let mut changed = vec![false; end.div_ceil(PAGE)];
         changed[from / PAGE..].fill(true);
         let mut visit = |height, amount| {
             if height < start { Ok(()) } else { visit(height, amount) }
         };
-        let mut height = from;
-        loop {
-            if height > 0 && height.is_multiple_of(SNAPSHOT_INTERVAL) {
-                self.snapshots.retain(&state, versions)?;
+        let mut pending = PendingBatch::default();
+        let replayed = (|| -> Result<()> {
+            let mut cursor = Cursor::new(&mut state, end, spends, created)?;
+            while let Some((diff, state)) = cursor.advance()? {
+                diff.removed()
+                    .for_each(|(origin, _)| changed[origin as usize / PAGE] = true);
+                visit(state.len() - 1, state.total())?;
+                if state.len().is_multiple_of(SNAPSHOT_INTERVAL) {
+                    pending.push(state, end);
+                    if pending.len == SNAPSHOT_BATCH {
+                        pending.flush(&mut self.snapshots, versions)?;
+                    }
+                }
             }
-            if height == end {
-                break;
-            }
-            height = ((height / SNAPSHOT_INTERVAL + 1) * SNAPSHOT_INTERVAL).min(end);
-            Self::replay(
-                &mut state,
-                height,
-                spends,
-                created,
-                |origin| changed[origin as usize / PAGE] = true,
-                &mut visit,
-            )?;
-        }
+            Ok(())
+        })();
+        let flushed = pending.flush(&mut self.snapshots, versions);
+        replayed?;
+        flushed?;
         self.snapshots.publish(&state, versions, base, &changed)?;
         self.live.set(Arc::new(state), versions);
         Ok(())
@@ -274,22 +329,6 @@ impl History {
         }
         if diffs.hash() != Some(hash) {
             return Err(invalid("snapshot does not continue the producer chain"));
-        }
-        Ok(())
-    }
-    /// Replays `state`, which continues the producer chain, through `end`.
-    fn replay(
-        state: &mut State,
-        end: usize,
-        spends: &Spends,
-        created: &Creations,
-        mut removed: impl FnMut(u32),
-        mut visit: impl FnMut(usize, Amount) -> Result<()>,
-    ) -> Result<()> {
-        let mut cursor = Cursor::new(state, end, spends, created)?;
-        while let Some((diff, state)) = cursor.advance()? {
-            diff.removed().for_each(|(origin, _)| removed(origin));
-            visit(state.len() - 1, state.total())?;
         }
         Ok(())
     }

@@ -57,7 +57,8 @@ pub(super) fn exact(
         }
     }
     let mut remaining: Set = if n == EXACT_MAX { Set::MAX } else { bit(n) - 1 };
-    let mut groups: Vec<Set> = Vec::with_capacity(n);
+    let groups = &mut scratch.groups;
+    groups.clear();
     while remaining != 0 {
         // From the best remaining ancestor set (more members, then the earliest, on ties).
         let mut best = set_members(remaining)
@@ -68,26 +69,36 @@ pub(super) fn exact(
                     .then(b.trailing_zeros().cmp(&a.trailing_zeros()))
             })
             .expect("a remaining member");
-        // Dinkelbach: a closure paying more than `best` raises the bar, until none does. Then
-        // the smallest closure paying exactly as much is the group.
-        loop {
-            let (fee, weight) = totals(nodes, best);
-            let (p, q) = (fee, i128::from(u64::from(weight)));
-            let weight = |index: usize| {
-                i128::from(nodes[index].modified) * q
-                    - i128::from(u64::from(nodes[index].weight)) * p
-            };
-            let (closure, value) = scratch.flow.max_closure(remaining, &direct, weight);
-            if value > 0 {
-                best = closure;
-                continue;
+        // A lone remaining transaction whose feerate is at least every other remaining
+        // transaction's cannot be beaten by any closure and is already minimal: skip max-flow.
+        let singleton_max = best.count_ones() == 1 && {
+            let u = best.trailing_zeros() as usize;
+            let u_rate = (nodes[u].modified, nodes[u].weight);
+            set_members(remaining)
+                .all(|v| compare_rates((nodes[v].modified, nodes[v].weight), u_rate).is_le())
+        };
+        if !singleton_max {
+            // Dinkelbach: a closure paying more than `best` raises the bar, until none does. Then
+            // the smallest closure paying exactly as much is the group.
+            loop {
+                let (fee, weight) = totals(nodes, best);
+                let (p, q) = (fee, i128::from(u64::from(weight)));
+                let weight = |index: usize| {
+                    i128::from(nodes[index].modified) * q
+                        - i128::from(u64::from(nodes[index].weight)) * p
+                };
+                let (closure, value) = scratch.flow.max_closure(remaining, &direct, weight);
+                if value > 0 {
+                    best = closure;
+                    continue;
+                }
+                // At the best feerate every best closure weighs zero: the smallest nonempty one (a
+                // lone member is one), read off this last cut.
+                if best.count_ones() > 1 {
+                    best = scratch.flow.smallest_tight_closure(remaining, &ancestors, best);
+                }
+                break;
             }
-            // At the best feerate every best closure weighs zero: the smallest nonempty one (a
-            // lone member is one), read off this last cut.
-            if best.count_ones() > 1 {
-                best = scratch.flow.smallest_tight_closure(remaining, &ancestors, best);
-            }
-            break;
         }
         groups.push(best);
         remaining &= !best;
@@ -131,7 +142,7 @@ fn core_order(
     nodes: &[Node],
     direct: &[Set],
     ancestors: &[Set],
-    mut groups: Vec<Set>,
+    groups: &mut Vec<Set>,
     order: &mut Vec<CpfpClusterTxIndex>,
 ) {
     let weight = |set: Set| totals(nodes, set).1;

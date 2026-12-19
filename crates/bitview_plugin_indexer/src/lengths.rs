@@ -7,13 +7,13 @@ use vecdb::{
 use crate::Vecs;
 
 pub trait IndexerLengths: Sized {
-    fn push(&self, vecs: &mut Vecs);
+    fn push(&self, vecs: &mut Vecs, h2i_deferred: bool);
     /// Local lengths before `height`; `None` when a boundary is missing.
     fn at(height: Height, vecs: &Vecs) -> Option<Self>;
 }
 
 impl IndexerLengths for Lengths {
-    fn push(&self, vecs: &mut Vecs) {
+    fn push(&self, vecs: &mut Vecs, h2i_deferred: bool) {
         let height = self.height;
         vecs.transactions
             .first_tx_index
@@ -39,7 +39,9 @@ impl IndexerLengths for Lengths {
             .unknown_script
             .first_index
             .debug_checked_push(height, self.unknown_script_output_index);
-        push_addr_first_indexes(self, vecs);
+        if !h2i_deferred {
+            push_addr_first_indexes(self, vecs);
+        }
     }
 
     fn at(height: Height, vecs: &Vecs) -> Option<Self> {
@@ -72,7 +74,7 @@ fn collect_at(height: Height, vecs: &Vecs) -> Option<Lengths> {
         )?,
         txin_index: next_index(
             &vecs.inputs.first_txin_index,
-            &*vecs.inputs.outpoint,
+            &*vecs.inputs.txout_index,
             height,
         )?,
         txout_index: next_index(&vecs.outputs.first_txout_index, &vecs.outputs.value, height)?,
@@ -97,9 +99,9 @@ macro_rules! addr_lengths {
         }
 
         fn collect_addr_indexes(lengths: &mut Lengths, vecs: &Vecs) -> Option<()> {
-            $(lengths.$length = next_index(
+            $(lengths.$length = next_index_len(
                 &vecs.addrs.$field.first_index,
-                &vecs.addrs.$field.bytes,
+                vecs.addrs.$field.len(),
                 lengths.height,
             )?;)+
             Some(())
@@ -119,11 +121,22 @@ where
     I: VecIndex + PcoVecValue + From<usize>,
     T: VecValue,
 {
+    next_index_len(height_to_index, values.len(), next_height)
+}
+
+fn next_index_len<I>(
+    height_to_index: &PcoVec<Height, I, impl CachePolicy>,
+    values_len: usize,
+    next_height: Height,
+) -> Option<I>
+where
+    I: VecIndex + PcoVecValue + From<usize>,
+{
     let h = Height::from(height_to_index.stamp());
     if next_height.is_zero() {
         Some(I::from(0))
     } else if h.incremented() == next_height {
-        Some(I::from(values.len()))
+        Some(I::from(values_len))
     } else {
         height_to_index.collect_one(next_height)
     }

@@ -1,14 +1,14 @@
 use std::ops::Range;
 
 use bitview_cohort::{OutputTypeId, SpendableType};
-use bitview_compute::prepare_computed;
+use bitview_compute::{WRITE_INTERVAL, par_waves, prepare_computed};
 use bitview_plugin_indexer::{Indexer, overwritten_output};
-use bitview_primitives::SupplyState;
+use bitview_primitives::{SupplyState, TxOutIndex};
 use bitview_traversable::Traversable;
 use bitview_vecs::CachedSeries;
 use brk_error::{OptionData, Result};
 use brk_exit::Exit;
-use brk_types::{Height, Sats};
+use brk_types::{Height, Sats, TxIndex};
 use statedb::{Amount, Creations};
 use vecdb::{AnyStoredVec, AnyVec, Bytes, ReadableVec, VecIndex, WritableVec};
 
@@ -40,6 +40,63 @@ impl Targets<'_> {
     }
 }
 
+struct BlockOutputs {
+    by_type_sats: [Sats; OutputTypeId::COUNT],
+    unspendable: Sats,
+    supply: Amount,
+    coinbase_outputs: u64,
+    coinbase_types: [u64; OutputTypeId::COUNT],
+    hash: [u8; 32],
+}
+
+struct BlockAccum {
+    by_type: [(Sats, u64); OutputTypeId::COUNT],
+    coinbase_types: [u64; OutputTypeId::COUNT],
+    pruned: SupplyState,
+}
+
+impl BlockAccum {
+    fn new() -> Self {
+        Self {
+            by_type: [(Sats::ZERO, 0u64); OutputTypeId::COUNT],
+            coinbase_types: [0u64; OutputTypeId::COUNT],
+            pruned: SupplyState::default(),
+        }
+    }
+
+    fn finish_block(&mut self, h: usize, coinbase_outputs: usize, hash: [u8; 32]) -> BlockOutputs {
+        let mut by_type_sats = [Sats::ZERO; OutputTypeId::COUNT];
+        // Every output but the unspendable ones: the supply created.
+        let mut supply = SupplyState::default();
+        for (slot, &(value, count)) in self.by_type.iter().enumerate() {
+            by_type_sats[slot] = value;
+            supply.value += value;
+            supply.utxo_count += count;
+        }
+        supply -= &self.pruned;
+        let supply = if h == 0 {
+            SupplyState::default()
+        } else {
+            supply
+        };
+        let block = BlockOutputs {
+            by_type_sats,
+            unspendable: self.pruned.value,
+            supply: Amount {
+                sats: u64::from(supply.value),
+                count: supply.utxo_count,
+            },
+            coinbase_outputs: coinbase_outputs as u64,
+            coinbase_types: self.coinbase_types,
+            hash,
+        };
+        self.by_type = [(Sats::ZERO, 0u64); OutputTypeId::COUNT];
+        self.coinbase_types = [0u64; OutputTypeId::COUNT];
+        self.pruned = SupplyState::default();
+        block
+    }
+}
+
 pub(crate) fn compute_sats(
     mut targets: Targets<'_>,
     created: &mut Creations,
@@ -54,10 +111,9 @@ pub(crate) fn compute_sats(
         &vecs.outputs.value,
         &vecs.outputs.is_unspendable,
     );
-    let (first_tx, tx_first_txout, hashes) = (
+    let (first_tx, tx_first_txout) = (
         &vecs.transactions.first_tx_index,
         &vecs.transactions.first_txout_index,
-        &vecs.blocks.blockhash,
     );
     // The producer's own version and its inputs': a bump of either rebuilds the journal.
     let version = STORAGE.schema_version()
@@ -80,100 +136,209 @@ pub(crate) fn compute_sats(
         created.truncate(start)?;
         start
     };
-    if start < end {
-        // Bounded reads: an update of a few blocks reads only their boundaries and values.
-        let mut first_txout = first_txout.bounded_cursor_at(start, end + 1);
-        let mut coinbases = first_tx.bounded_cursor_at(start, end);
-        let mut output_index = first_txout.next().data()?.to_usize();
-        let value_len = values.len();
-        let mut values = values.bounded_cursor_at(output_index, value_len);
-        let mut output_types = output_types.range_cursor_at(output_index, value_len);
-        let mut unspendable = unspendable.range_cursor_at(output_index, value_len);
-        let mut cumulative = targets.op_return.collect_last().unwrap_or_default();
-        let op_return = OutputTypeId::OpReturn.index();
-        for h in start..end {
-            let next_output = first_txout.next().map_or(value_len, |i| i.to_usize());
-            // The coinbase's outputs end where the next transaction's begin.
-            let coinbase_outputs = tx_first_txout
-                .collect_one(coinbases.next().data()?.incremented())
-                .map_or(value_len, |index| index.get().to_usize())
-                - output_index;
-            let block_outputs = next_output - output_index;
-            debug_assert!(coinbase_outputs <= block_outputs);
-            // Each output's value and count in its type's slot, OP_RETURN's last: the coinbase's
-            // outputs, counted by type too, then the block's others. The unspendable ones (every
-            // OP_RETURN, and any script past the size limit) are also summed apart.
-            let mut by_type = [(Sats::ZERO, 0u64); OutputTypeId::COUNT];
-            let mut pruned = SupplyState::default();
-            let mut add = |slot: usize| {
-                let value = values.next().expect("aligned output value");
-                let (total, count) = &mut by_type[slot];
-                *total += value;
-                *count += 1;
-                if unspendable.next().expect("aligned unspendable flag").is_true() {
-                    pruned.value += value;
-                    pruned.utxo_count += 1;
-                }
-            };
-            let mut coinbase_types = [0u64; OutputTypeId::COUNT];
-            output_types.for_each(coinbase_outputs, |output_type| {
-                let slot = OutputTypeId::from_output_type(output_type).index();
-                coinbase_types[slot] += 1;
-                add(slot);
-            });
-            output_types.for_each(block_outputs - coinbase_outputs, |output_type| {
-                add(OutputTypeId::from_output_type(output_type).index())
-            });
-            output_index = next_output;
-            cumulative += by_type[op_return].0;
-            targets.op_return.push(cumulative);
-            targets.unspendable_value.push(pruned.value);
-            // Every output but the unspendable ones: the supply created.
-            let mut supply = by_type.iter().fold(
-                SupplyState::default(),
-                |mut supply, &(value, count)| {
-                    supply.value += value;
-                    supply.utxo_count += count;
-                    supply
-                },
-            );
-            supply -= &pruned;
-            for (output, (total, _)) in targets.values.iter_mut().zip(by_type) {
-                output.value.push_sats(total);
-            }
-            targets
-                .coinbase
-                .push_block(coinbase_outputs as u64, &coinbase_types);
-            let supply = if h == 0 {
-                SupplyState::default()
-            } else {
-                supply
-            };
-            let correction = overwritten_output(Height::from(h)).map(|(origin, v)| {
-                (
-                    u32::from(origin),
-                    Amount {
-                        sats: u64::from(v.value),
-                        count: v.utxo_count,
-                    },
-                )
-            });
-            // No lock: a push only buffers, and the journal drops what no commit covers when it
-            // opens.
-            created.push(
-                hashes.collect_one(Height::from(h)).data()?.to_bytes(),
-                Amount {
-                    sats: u64::from(supply.value),
-                    count: supply.utxo_count,
-                },
-                correction,
+    if start >= end {
+        return Ok(());
+    }
+
+    let total = end - start;
+    let value_len = values.len();
+    let mut txout_bounds = first_txout.collect_range_at(start, end);
+    debug_assert_eq!(txout_bounds.len(), total, "complete output boundaries");
+    txout_bounds.push(
+        first_txout
+            .collect_one_at(end)
+            .unwrap_or(TxOutIndex::from(value_len)),
+    );
+    let mut tx_bounds = first_tx.collect_range_at(start, end);
+    debug_assert_eq!(tx_bounds.len(), total, "complete transaction boundaries");
+    tx_bounds.push(
+        first_tx
+            .collect_one_at(end)
+            .unwrap_or(TxIndex::from(tx_first_txout.len())),
+    );
+
+    let mut cumulative = targets.op_return.collect_last().unwrap_or_default();
+
+    par_waves(
+        total,
+        |rel| {
+            let blocks = compute_chunk(
+                start + rel.start,
+                &txout_bounds[rel.start..=rel.end],
+                &tx_bounds[rel.start..=rel.end],
+                indexer,
             )?;
+            Ok((start + rel.start, blocks))
+        },
+        |(chunk_start, blocks)| {
+            push_chunk(
+                chunk_start,
+                blocks,
+                &mut targets,
+                created,
+                &mut cumulative,
+                end,
+                exit,
+            )
+        },
+    )
+}
+
+fn compute_chunk(
+    chunk_start: usize,
+    txout_bounds: &[TxOutIndex],
+    tx_bounds: &[TxIndex],
+    indexer: &Indexer,
+) -> Result<Vec<BlockOutputs>> {
+    let vecs = indexer.vecs();
+    let chunk_len = txout_bounds.len() - 1;
+    let chunk_end = chunk_start + chunk_len;
+
+    // Resolve coinbase output counts for multi-transaction blocks in one sorted batch read;
+    // single-transaction blocks have only the coinbase so every output is a coinbase output.
+    let mut next_tx_indices = Vec::new();
+    for pair in tx_bounds.windows(2) {
+        let next_tx = pair[0].to_usize() + 1;
+        if next_tx < pair[1].to_usize() {
+            next_tx_indices.push(next_tx);
         }
     }
-    let _lock = exit.lock();
-    for vec in targets.stored_mut() {
-        vec.write()?;
+    let coinbase_ends = if next_tx_indices.is_empty() {
+        Vec::new()
+    } else {
+        vecs.transactions.first_txout_index.read_sorted_at(&next_tx_indices)
+    };
+    debug_assert_eq!(coinbase_ends.len(), next_tx_indices.len());
+
+    let mut cb_pos = 0;
+    let mut block_lens = Vec::with_capacity(chunk_len);
+    for (out_pair, tx_pair) in txout_bounds.windows(2).zip(tx_bounds.windows(2)) {
+        let out_start = out_pair[0].to_usize();
+        let out_end = out_pair[1].to_usize();
+        let block_outputs = out_end - out_start;
+        let coinbase_outputs = if tx_pair[0].to_usize() + 1 < tx_pair[1].to_usize() {
+            let cb_end = coinbase_ends[cb_pos].to_usize();
+            cb_pos += 1;
+            cb_end - out_start
+        } else {
+            block_outputs
+        };
+        debug_assert!(coinbase_outputs <= block_outputs);
+        block_lens.push((block_outputs, coinbase_outputs));
     }
-    created.commit()?;
+
+    let (chunk_begin, chunk_finish) = (
+        txout_bounds[0].to_usize(),
+        txout_bounds[chunk_len].to_usize(),
+    );
+    let mut output_types = vecs
+        .outputs
+        .output_type
+        .range_cursor_at(chunk_begin, chunk_finish);
+    let mut unspendable = vecs
+        .outputs
+        .is_unspendable
+        .range_cursor_at(chunk_begin, chunk_finish);
+    let mut hashes = vecs
+        .blocks
+        .blockhash
+        .bounded_cursor_at(chunk_start, chunk_end);
+
+    let mut out = Vec::with_capacity(chunk_len);
+    let mut accum = BlockAccum::new();
+    let mut block_idx = 0;
+    let mut in_block = 0;
+
+    // Stream OverflowVec once per chunk (opens the overflow sidecar once instead of per refill).
+    vecs.outputs
+        .value
+        .try_for_each_range_at(chunk_begin, chunk_finish, |value| -> Result<()> {
+            while in_block == block_lens[block_idx].0 {
+                let hash = hashes.next().data()?.to_bytes();
+                out.push(accum.finish_block(
+                    chunk_start + block_idx,
+                    block_lens[block_idx].1,
+                    hash,
+                ));
+                block_idx += 1;
+                in_block = 0;
+            }
+            let slot = OutputTypeId::from_output_type(
+                output_types.next().expect("aligned output type"),
+            )
+            .index();
+            if in_block < block_lens[block_idx].1 {
+                accum.coinbase_types[slot] += 1;
+            }
+            let (total, count) = &mut accum.by_type[slot];
+            *total += value;
+            *count += 1;
+            if unspendable
+                .next()
+                .expect("aligned unspendable flag")
+                .is_true()
+            {
+                accum.pruned.value += value;
+                accum.pruned.utxo_count += 1;
+            }
+            in_block += 1;
+            Ok(())
+        })?;
+
+    while block_idx < chunk_len {
+        debug_assert_eq!(in_block, block_lens[block_idx].0);
+        let hash = hashes.next().data()?.to_bytes();
+        out.push(accum.finish_block(
+            chunk_start + block_idx,
+            block_lens[block_idx].1,
+            hash,
+        ));
+        block_idx += 1;
+        in_block = 0;
+    }
+    debug_assert_eq!(out.len(), chunk_len);
+    Ok(out)
+}
+
+fn push_chunk(
+    chunk_start: usize,
+    blocks: Vec<BlockOutputs>,
+    targets: &mut Targets<'_>,
+    created: &mut Creations,
+    cumulative: &mut Sats,
+    end: usize,
+    exit: &Exit,
+) -> Result<()> {
+    let op_return = OutputTypeId::OpReturn.index();
+    for (offset, block) in blocks.into_iter().enumerate() {
+        let h = chunk_start + offset;
+        *cumulative += block.by_type_sats[op_return];
+        targets.op_return.push(*cumulative);
+        targets.unspendable_value.push(block.unspendable);
+        for (output, total) in targets.values.iter_mut().zip(block.by_type_sats) {
+            output.value.push_sats(total);
+        }
+        targets
+            .coinbase
+            .push_block(block.coinbase_outputs, &block.coinbase_types);
+        let correction = overwritten_output(Height::from(h)).map(|(origin, v)| {
+            (
+                u32::from(origin),
+                Amount {
+                    sats: u64::from(v.value),
+                    count: v.utxo_count,
+                },
+            )
+        });
+        // No lock: a push only buffers, and the journal drops what no commit covers when it opens.
+        created.push(block.hash, block.supply, correction)?;
+        if (h + 1).is_multiple_of(WRITE_INTERVAL) || h + 1 == end {
+            let _lock = exit.lock();
+            for vec in targets.stored_mut() {
+                vec.write()?;
+            }
+            created.commit()?;
+        }
+    }
     Ok(())
 }

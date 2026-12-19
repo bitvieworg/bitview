@@ -167,6 +167,8 @@ impl Vecs {
             timestamps: mappings.timestamp.monotonic.read_only_boxed_clone(),
             calibration: None,
             walk: Default::default(),
+            walk_scratch: Default::default(),
+            walk_cache: None,
             entry_supply: Default::default(),
         };
         STORAGE.finalize_database(&this.db)?;

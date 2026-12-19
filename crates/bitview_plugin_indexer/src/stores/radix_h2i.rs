@@ -1,0 +1,455 @@
+use std::{
+    cmp::Ordering,
+    io,
+    ops::{Bound, RangeBounds},
+    os::unix::fs::FileExt,
+    path::{Path, PathBuf},
+    sync::Arc,
+};
+
+use bitview_primitives::{AddrHash, AddrTypeId, TypeIndex};
+use brk_error::{Error, Result};
+
+use super::radix_file::{HeaderErrors, RADIX_HEADER_SIZE, RadixSpec, RadixTable, RadixWriter};
+
+const SPEC: RadixSpec = RadixSpec {
+    magic: b"BVH2I001",
+    label: "h2i_frozen",
+    header_errors: HeaderErrors {
+        truncated: "h2i_frozen header truncated",
+        magic: "h2i_frozen magic mismatch",
+        version: "h2i_frozen version mismatch",
+    },
+    invalid_bucket_bits: "h2i_frozen invalid bucket_bits",
+    length_mismatch: "h2i_frozen length mismatch",
+    corrupt_bucket_offset: "h2i_frozen corrupt bucket offset",
+};
+/// Use 24-bit radix buckets (64 MiB offset table, 9 B/entry) at or above 4M addresses, and
+/// 16-bit radix buckets (256 KiB offset table, 10 B/entry) below.
+pub(crate) const RADIX24_THRESHOLD: usize = 4_000_000;
+/// Target entries per range-scan refill (covers the 100-entry `hash-prefix` limit in one batch).
+const RANGE_CHUNK_ENTRIES: usize = 256;
+/// Consecutive bucket offsets read in one `pread` during range scans (4 KiB + 4 B).
+const OFFSET_BATCH_BUCKETS: usize = 1024;
+
+/// Static radix-bucketed `AddrHash -> TypeIndex` table for frozen addresses of one [`AddrTypeId`].
+///
+/// Layout:
+/// - `[0..32)`: header (`magic`, `version`, `frozen_addr_count`, `bucket_bits`, `entry_count`, `reserved`).
+/// - `[32..data_offset)`: `((1 << bucket_bits) + 1)` little-endian `u32` cumulative entry offsets.
+/// - `[data_offset..)`: sorted `(suffix, type_index_le)` entries, where `suffix` is the remaining
+///   `8 - bucket_bits/8` big-endian bytes of `AddrHash` (`5 B` for 24-bit -> `9 B/entry`).
+///
+/// Entries are strictly ordered by big-endian `AddrHash` (`u64`), so both point lookups and
+/// prefix range scans (`addr_hash_range`) execute directly against the file.
+pub(crate) struct RadixH2i(RadixTable);
+
+impl RadixH2i {
+    pub(crate) fn path_in(stores_dir: &Path, id: AddrTypeId) -> PathBuf {
+        stores_dir.join(format!("h2i_frozen_{}.bin", id as usize))
+    }
+
+    pub(crate) fn open_if_exists(stores_dir: &Path, id: AddrTypeId) -> Result<Option<Self>> {
+        RadixTable::open_if_exists(&Self::path_in(stores_dir, id), &SPEC).map(|opt| opt.map(Self))
+    }
+
+    pub(crate) fn frozen_addr_count(&self) -> u32 {
+        self.0.frozen_count()
+    }
+
+    pub(crate) fn file_len(&self) -> u64 {
+        self.0.file_len()
+    }
+
+    #[inline]
+    pub(crate) fn get(&self, hash: &AddrHash) -> Result<Option<TypeIndex>> {
+        Ok(self.0.get((**hash).to_be_bytes())?.map(TypeIndex::from))
+    }
+
+    pub(crate) fn range(self: &Arc<Self>, range: impl RangeBounds<AddrHash>) -> RadixH2iRange {
+        let start = match range.start_bound() {
+            Bound::Included(h) => **h,
+            Bound::Excluded(h) => match (**h).checked_add(1) {
+                Some(v) => v,
+                None => return RadixH2iRange::empty(Arc::clone(self)),
+            },
+            Bound::Unbounded => 0,
+        };
+        let end = match range.end_bound() {
+            Bound::Included(h) => **h,
+            Bound::Excluded(h) => match (**h).checked_sub(1) {
+                Some(v) => v,
+                None => return RadixH2iRange::empty(Arc::clone(self)),
+            },
+            Bound::Unbounded => u64::MAX,
+        };
+        if start > end {
+            return RadixH2iRange::empty(Arc::clone(self));
+        }
+
+        let shift = 64 - self.0.bucket_bits();
+        let start_bucket = (start >> shift) as u32;
+        let end_bucket = (end >> shift) as u32;
+        RadixH2iRange {
+            table: Arc::clone(self),
+            start,
+            end,
+            next_bucket: start_bucket,
+            end_bucket,
+            done: false,
+            buf: Vec::new(),
+            pos: 0,
+        }
+    }
+
+    fn decode_entry(&self, bucket: u32, raw: &[u8]) -> (AddrHash, TypeIndex) {
+        let mut key_bytes = [0u8; 8];
+        let prefix_bytes = (self.0.bucket_bits() / 8) as usize;
+        if prefix_bytes == 3 {
+            key_bytes[0] = (bucket >> 16) as u8;
+            key_bytes[1] = (bucket >> 8) as u8;
+            key_bytes[2] = bucket as u8;
+        } else {
+            key_bytes[0] = (bucket >> 8) as u8;
+            key_bytes[1] = bucket as u8;
+        }
+        let suffix_bytes = self.0.suffix_bytes();
+        key_bytes[prefix_bytes..8].copy_from_slice(&raw[..suffix_bytes]);
+        let ti = u32::from_le_bytes(raw[suffix_bytes..self.0.entry_size()].try_into().unwrap());
+        (
+            AddrHash::new(u64::from_be_bytes(key_bytes)),
+            TypeIndex::from(ti),
+        )
+    }
+}
+
+/// Forward range iterator over a [`RadixH2i`] table in strict ascending `AddrHash` order.
+pub(crate) struct RadixH2iRange {
+    table: Arc<RadixH2i>,
+    start: u64,
+    end: u64,
+    next_bucket: u32,
+    end_bucket: u32,
+    done: bool,
+    buf: Vec<(AddrHash, TypeIndex)>,
+    pos: usize,
+}
+
+impl RadixH2iRange {
+    fn empty(table: Arc<RadixH2i>) -> Self {
+        Self {
+            table,
+            start: 1,
+            end: 0,
+            next_bucket: 0,
+            end_bucket: 0,
+            done: true,
+            buf: Vec::new(),
+            pos: 0,
+        }
+    }
+
+    fn refill(&mut self) -> Result<()> {
+        self.buf.clear();
+        self.pos = 0;
+        let table = &self.table.0;
+        let es = table.entry_size();
+        let mut off_raw = [0u8; (OFFSET_BATCH_BUCKETS + 1) * 4];
+        let mut offs = [0u32; OFFSET_BATCH_BUCKETS + 1];
+        let mut raw = Vec::new();
+
+        while !self.done && self.buf.len() < RANGE_CHUNK_ENTRIES {
+            let b0 = self.next_bucket;
+            let remaining = (self.end_bucket - b0) as usize + 1;
+            let batch_buckets = remaining.min(OFFSET_BATCH_BUCKETS);
+            let off_bytes = &mut off_raw[..(batch_buckets + 1) * 4];
+            table
+                .file()
+                .read_exact_at(off_bytes, RADIX_HEADER_SIZE + u64::from(b0) * 4)?;
+
+            let first_s = u32::from_le_bytes(off_bytes[0..4].try_into().unwrap());
+            if first_s > table.entry_count() {
+                return Err(Error::InvalidData(SPEC.corrupt_bucket_offset));
+            }
+            offs[0] = first_s;
+
+            let target = RANGE_CHUNK_ENTRIES - self.buf.len();
+            let mut take = 0usize;
+            let mut prev = first_s;
+            for (k, chunk) in off_bytes[4..].as_chunks::<4>().0.iter().enumerate() {
+                let e = u32::from_le_bytes(*chunk);
+                if prev > e || e > table.entry_count() {
+                    return Err(Error::InvalidData(SPEC.corrupt_bucket_offset));
+                }
+                offs[k + 1] = e;
+                prev = e;
+                take = k + 1;
+                if (e - first_s) as usize >= target {
+                    break;
+                }
+            }
+
+            let last_bucket = b0 + (take as u32) - 1;
+            if last_bucket == self.end_bucket {
+                self.done = true;
+            } else {
+                self.next_bucket = last_bucket + 1;
+            }
+
+            let last_e = offs[take];
+            if last_e == first_s {
+                continue;
+            }
+            let total_entries = (last_e - first_s) as usize;
+            raw.resize(total_entries * es, 0);
+            table.file().read_exact_at(
+                &mut raw,
+                table.data_offset() + u64::from(first_s) * (es as u64),
+            )?;
+
+            for (k, pair) in offs[..=take].windows(2).enumerate() {
+                let s = pair[0];
+                let e = pair[1];
+                if s == e {
+                    continue;
+                }
+                let bucket = b0 + k as u32;
+                let rel_start = (s - first_s) as usize;
+                let rel_end = (e - first_s) as usize;
+                for idx in rel_start..rel_end {
+                    let (hash, ti) = self
+                        .table
+                        .decode_entry(bucket, &raw[idx * es..(idx + 1) * es]);
+                    let hv = *hash;
+                    if hv < self.start {
+                        continue;
+                    }
+                    if hv > self.end {
+                        self.done = true;
+                        return Ok(());
+                    }
+                    self.buf.push((hash, ti));
+                }
+            }
+        }
+        Ok(())
+    }
+}
+
+impl Iterator for RadixH2iRange {
+    type Item = Result<(AddrHash, TypeIndex)>;
+
+    fn next(&mut self) -> Option<Self::Item> {
+        if self.pos >= self.buf.len() {
+            if self.done {
+                return None;
+            }
+            if let Err(err) = self.refill() {
+                self.done = true;
+                return Some(Err(err));
+            }
+            if self.pos >= self.buf.len() {
+                return None;
+            }
+        }
+        let item = self.buf[self.pos];
+        self.pos += 1;
+        Some(Ok(item))
+    }
+}
+
+/// Merges a frozen [`RadixH2iRange`] and a live Fjall `h2i` range in strict ascending `AddrHash` order.
+pub(crate) struct MergedAddrHashRange<L> {
+    frozen: Option<RadixH2iRange>,
+    live: L,
+    next_frozen: Option<Result<(AddrHash, TypeIndex)>>,
+    next_live: Option<Result<(AddrHash, TypeIndex)>>,
+}
+
+impl<L> MergedAddrHashRange<L>
+where
+    L: Iterator<Item = Result<(AddrHash, TypeIndex)>>,
+{
+    pub(crate) fn new(mut frozen: Option<RadixH2iRange>, mut live: L) -> Self {
+        let next_frozen = frozen.as_mut().and_then(Iterator::next);
+        let next_live = live.next();
+        Self {
+            frozen,
+            live,
+            next_frozen,
+            next_live,
+        }
+    }
+}
+
+impl<L> Iterator for MergedAddrHashRange<L>
+where
+    L: Iterator<Item = Result<(AddrHash, TypeIndex)>>,
+{
+    type Item = Result<(AddrHash, TypeIndex)>;
+
+    fn next(&mut self) -> Option<Self::Item> {
+        match (&self.next_frozen, &self.next_live) {
+            (Some(Err(_)), _) => {
+                let err = self.next_frozen.take();
+                self.frozen = None;
+                err
+            }
+            (_, Some(Err(_))) => self.next_live.take(),
+            (Some(Ok((fh, _))), Some(Ok((lh, _)))) => match fh.cmp(lh) {
+                Ordering::Less => {
+                    let out = self.next_frozen.take();
+                    self.next_frozen = self.frozen.as_mut().and_then(Iterator::next);
+                    out
+                }
+                Ordering::Greater => {
+                    let out = self.next_live.take();
+                    self.next_live = self.live.next();
+                    out
+                }
+                Ordering::Equal => {
+                    // Prefer live over frozen if an identical hash ever exists in both.
+                    let out = self.next_live.take();
+                    self.next_live = self.live.next();
+                    self.next_frozen = self.frozen.as_mut().and_then(Iterator::next);
+                    out
+                }
+            },
+            (Some(_), None) => {
+                let out = self.next_frozen.take();
+                self.next_frozen = self.frozen.as_mut().and_then(Iterator::next);
+                out
+            }
+            (None, Some(_)) => {
+                let out = self.next_live.take();
+                self.next_live = self.live.next();
+                out
+            }
+            (None, None) => None,
+        }
+    }
+}
+
+/// Streaming writer for `h2i_frozen_{id}.bin`. Receives sorted `(addr_hash, type_index)` chunks
+/// in strict ascending `addr_hash` order, then writes the header and cumulative bucket offset
+/// table and atomically renames into place.
+pub(crate) struct RadixH2iWriter(RadixWriter);
+
+impl RadixH2iWriter {
+    pub(crate) fn create(
+        stores_dir: &Path,
+        id: AddrTypeId,
+        frozen_addr_count: u32,
+        bucket_bits: u32,
+    ) -> io::Result<Self> {
+        RadixWriter::create(
+            RadixH2i::path_in(stores_dir, id),
+            frozen_addr_count,
+            bucket_bits,
+            &SPEC,
+        )
+        .map(Self)
+    }
+
+    #[inline]
+    pub(crate) fn write_sorted_chunk(
+        &mut self,
+        entries: impl ExactSizeIterator<Item = (u64, u32)>,
+    ) -> io::Result<()> {
+        self.0.write_sorted_chunk(entries)
+    }
+
+    pub(crate) fn finish(self) -> Result<RadixH2i> {
+        self.0.finish().map(RadixH2i)
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use std::fs;
+
+    use brk_exit::Exit;
+
+    use super::*;
+
+    fn roundtrip_with_bits(bucket_bits: u32) {
+        let dir = std::env::temp_dir().join(format!(
+            "bv_radix_h2i_test_{}_{}",
+            bucket_bits,
+            std::process::id()
+        ));
+        let _ = fs::remove_dir_all(&dir);
+        fs::create_dir_all(&dir).unwrap();
+
+        let mut entries: Vec<(u64, u32)> = (0u32..40_000)
+            .map(|i| {
+                let k = if i < 500 {
+                    u64::from(i) * 131 + 7
+                } else {
+                    u64::from(i)
+                        .wrapping_mul(0x9E37_79B9_7F4A_7C15)
+                        .rotate_left(19)
+                };
+                (k, i)
+            })
+            .collect();
+        entries.sort_unstable_by_key(|&(k, _)| k);
+
+        let mut writer =
+            RadixH2iWriter::create(&dir, AddrTypeId::P2PKH, 40_000, bucket_bits).unwrap();
+        for chunk in entries.chunks(6_123) {
+            writer.write_sorted_chunk(chunk.iter().copied()).unwrap();
+        }
+        let exit = Exit::new();
+        let table = {
+            let _lock = exit.lock();
+            Arc::new(writer.finish().unwrap())
+        };
+        assert_eq!(table.frozen_addr_count(), 40_000);
+
+        for &(k, ti) in &entries {
+            assert_eq!(
+                table.get(&AddrHash::new(k)).unwrap(),
+                Some(TypeIndex::from(ti))
+            );
+        }
+
+        // Prefix range scan matches sorted entries exactly.
+        let lo = entries[100].0;
+        let hi = entries[12_345].0;
+        let got: Vec<(u64, u32)> = table
+            .range(AddrHash::new(lo)..AddrHash::new(hi))
+            .map(|r| {
+                let (h, t) = r.unwrap();
+                (*h, u32::from(t))
+            })
+            .collect();
+        assert_eq!(got, entries[100..12_345]);
+
+        // Merged iterator interleaves live + frozen in strict ascending order.
+        let live: Vec<Result<(AddrHash, TypeIndex)>> = vec![
+            Ok((AddrHash::new(lo + 1), TypeIndex::from(40_001u32))),
+            Ok((AddrHash::new(hi - 1), TypeIndex::from(40_002u32))),
+        ];
+        let merged: Vec<(u64, u32)> = MergedAddrHashRange::new(
+            Some(table.range(AddrHash::new(lo)..=AddrHash::new(hi))),
+            live.into_iter(),
+        )
+        .map(|r| {
+            let (h, t) = r.unwrap();
+            (*h, u32::from(t))
+        })
+        .collect();
+        assert!(merged.windows(2).all(|w| w[0].0 < w[1].0));
+        assert!(merged.contains(&(lo + 1, 40_001)));
+        assert!(merged.contains(&(hi - 1, 40_002)));
+
+        let _ = fs::remove_dir_all(&dir);
+    }
+
+    #[test]
+    fn radix16_and_radix24_roundtrip_and_range() {
+        roundtrip_with_bits(16);
+        roundtrip_with_bits(24);
+    }
+}

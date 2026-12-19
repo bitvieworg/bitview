@@ -7,8 +7,10 @@ mod import;
 mod spends;
 
 pub use by_type::{InputTypeVecs, Vecs as TypesVecs};
+pub use compute::Tail;
 pub use dependencies::Dependencies;
 pub use has::HasInputs;
+pub use statedb::Spends;
 
 use bitview_plugin::{Plugin, PluginId, PluginStorage};
 use bitview_plugin_mappings::HeightOfVec;
@@ -16,7 +18,6 @@ use bitview_primitives::{Count16, TxInIndex, TxOutIndex};
 use bitview_traversable::Traversable;
 use bitview_vecs::{LazyPerSecondWindows, PerBlockFullFromCumulative};
 use brk_types::Version;
-use statedb::Spends;
 use vecdb::{Database, Rw, StorageMode};
 
 use counts::Counts;
@@ -32,7 +33,7 @@ pub struct Vecs<M: StorageMode = Rw> {
 
     /// Each block's spends grouped by the height of the output they spend, for compute
     /// consumers.
-    pub spends: M::WriteOnly<Spends>,
+    spends: M::WriteOnly<Spends>,
 
     /// Number of transaction inputs, excluding coinbase inputs.
     #[traversable(lead = "Inputs: how many coins were spent.")]

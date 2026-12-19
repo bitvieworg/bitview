@@ -1,6 +1,6 @@
 use bitview_traversable::Traversable;
-use bitview_vecs::CachedSeries;
-use brk_types::{FeeRate, Height, Sats, TxIndex};
+use bitview_vecs::{CachedSeries, LazyIndexedVec};
+use brk_types::{FeeRate, Height, Sats, TxIndex, Weight32};
 use vecdb::{PcoVec, Rw, StorageMode};
 
 use super::ranges::Ranges;
@@ -33,7 +33,13 @@ pub struct Vecs<M: StorageMode = Rw> {
     /// rounded upward to the nearest 0.001 sat/vB. Coinbase and zero-fee
     /// transactions are zero.
     #[traversable(lead = "Fee rate: what transactions paid per virtual byte.")]
-    pub(crate) fee_rate: M::Stored<PcoVec<TxIndex, FeeRate>>,
+    pub(crate) fee_rate: LazyIndexedVec<
+        TxIndex,
+        Sats,
+        Weight32,
+        FeeRate,
+        fn(TxIndex, Sats, Weight32) -> FeeRate,
+    >,
     /// Effective transaction fee rate in sat/vB after linearizing each same-block
     /// dependency component by ancestor set and chunking it so chunk feerates never
     /// increase. Every transaction in a chunk receives

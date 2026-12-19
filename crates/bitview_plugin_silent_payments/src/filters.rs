@@ -26,16 +26,6 @@ pub fn filter<E: AsRef<[u8]>>(
     bytes
 }
 
-/// The x-only keys of the transactions' Taproot outputs.
-pub fn new_outputs(txdata: &[Transaction]) -> impl Iterator<Item = &[u8]> {
-    txdata
-        .iter()
-        .flat_map(|tx| &tx.output)
-        .filter(|output| output.script_pubkey.is_p2tr())
-        // `OP_1`, a 32-byte push, then the key.
-        .map(|output| &output.script_pubkey.as_bytes()[2..])
-}
-
 /// The block's spends of Taproot outputs as BlindBit hashes them: the first 8 bytes of
 /// `sha256(txid ‖ vout ‖ block hash)`, the txid and block hash in internal byte order and the vout
 /// little-endian. `input_types` classifies what each of its inputs spends, in order.
@@ -53,9 +43,16 @@ pub fn spent_outputs<'a>(
 }
 
 fn spent_hash(outpoint: &OutPoint, block_hash: &[u8; 32]) -> [u8; 8] {
+    let mut raw = [0u8; 36];
+    raw[..32].copy_from_slice(outpoint.txid.as_ref());
+    raw[32..].copy_from_slice(&outpoint.vout.to_le_bytes());
+    spent_hash_raw(&raw, block_hash)
+}
+
+/// BlindBit's spent-output hash from the 36-byte raw wire outpoint (`txid || vout_le`).
+pub(crate) fn spent_hash_raw(outpoint: &[u8; 36], block_hash: &[u8; 32]) -> [u8; 8] {
     let mut hash = Sha256::new();
-    hash.update(outpoint.txid.as_ref() as &[u8]);
-    hash.update(outpoint.vout.to_le_bytes());
+    hash.update(outpoint);
     hash.update(block_hash);
-    hash.finalize()[..8].try_into().unwrap()
+    *hash.finalize().first_chunk::<8>().expect("sha256 is 32 bytes")
 }

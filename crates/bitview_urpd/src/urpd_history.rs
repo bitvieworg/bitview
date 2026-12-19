@@ -205,7 +205,9 @@ impl UrpdHistory {
         self.cells.truncate(start)?;
         let urpd = self.at(start, start)?;
         if urpd.hash != hash {
-            return Err(Error::Internal("URPD history does not match the UTXO set history"));
+            return Err(Error::Internal(
+                "URPD history does not match the UTXO set history",
+            ));
         }
         self.live = Some(Live {
             urpd: Arc::new(urpd),
@@ -236,9 +238,11 @@ impl UrpdHistory {
         }
         let cells = &mut self.changes;
         cells.clear();
-        cells.extend(changes.into_iter().map(|(age, origin, sats)| {
-            (cell_key(age.index(), places[origin]), sats)
-        }));
+        cells.extend(
+            changes
+                .into_iter()
+                .map(|(age, origin, sats)| (cell_key(age.index(), places[origin]), sats)),
+        );
         // One change per cell, by key, none zero.
         cells.sort_unstable_by_key(|&(key, _)| key);
         cells.dedup_by(|(key, sats), (kept, total)| {
@@ -268,7 +272,8 @@ impl UrpdHistory {
     /// Shares the live cells, which stand after every recorded block.
     fn share(&self) {
         if let Some(live) = &self.live {
-            self.shared.set(Arc::clone(&live.urpd), (self.len(), self.version()));
+            self.shared
+                .set(Arc::clone(&live.urpd), (self.len(), self.version()));
         }
     }
 }
@@ -380,7 +385,10 @@ impl UrpdCells {
         }
     }
 
-    pub(crate) fn raw_row_partition_point(&self, mut pred: impl FnMut(CentsCompact) -> bool) -> usize {
+    pub(crate) fn raw_row_partition_point(
+        &self,
+        mut pred: impl FnMut(CentsCompact) -> bool,
+    ) -> usize {
         let count = self.raw_row_count();
         GRID.rows(UrpdAggregation::Raw)[..count].partition_point(|row| pred(row.raw))
     }
@@ -433,7 +441,13 @@ impl UrpdCells {
         emit: impl FnMut(usize, CentsCompact, [u128; C]),
     ) {
         let r_start = tile << TILE_SHIFT;
-        self.project_rows_scaled(r_start..r_start + TILE_SIZE, weights, cohorts, active_ages, emit);
+        self.project_rows_scaled(
+            r_start..r_start + TILE_SIZE,
+            weights,
+            cohorts,
+            active_ages,
+            emit,
+        );
     }
 
     /// Every nonzero cell by ascending key.
@@ -476,7 +490,8 @@ impl UrpdCells {
             let start = if N == 0 { row.start } else { row.raw_start } as usize;
             let end = (row.end as usize).min(self.occupied.len());
             let occupied = self.row_occupied(start, end);
-            let mut bucket = projection.bucket(row, occupied, |age| self.row_sats(age, start, end))?;
+            let mut bucket =
+                projection.bucket(row, occupied, |age| self.row_sats(age, start, end))?;
             if N != 0
                 && aggregation != UrpdAggregation::Raw
                 && let Some(prior) = previous.replace(bucket)
@@ -498,14 +513,14 @@ impl UrpdCells {
 
 /// Incremental per-64-raw-row integer sums kept alongside [`UrpdCells`] only on tiled walks.
 #[derive(Default)]
-pub(crate) struct UrpdTiles {
-    pub sats: Vec<[u64; AGE_RANGE_COUNT]>,
-    pub value: Vec<[u128; AGE_RANGE_COUNT]>,
-    pub ages: Vec<u32>,
+pub struct UrpdTiles {
+    pub(crate) sats: Vec<[u64; AGE_RANGE_COUNT]>,
+    pub(crate) value: Vec<[u128; AGE_RANGE_COUNT]>,
+    pub(crate) ages: Vec<u32>,
 }
 
 impl UrpdTiles {
-    pub fn from_cells(cells: &UrpdCells) -> Self {
+    pub(crate) fn from_cells(cells: &UrpdCells) -> Self {
         let raw_count = cells.raw_row_count();
         let num_tiles = raw_count.div_ceil(TILE_SIZE);
         let mut tiles = Self {

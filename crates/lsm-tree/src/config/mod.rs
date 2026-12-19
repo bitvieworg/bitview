@@ -91,6 +91,9 @@ pub struct Config {
     /// Compression of data blocks
     pub(crate) data_block_compression: CompressionType,
 
+    /// Target uncompressed byte size of data blocks
+    pub(crate) data_block_size: usize,
+
     /// Whether to pin index blocks
     pub(crate) index_block_pinning_policy: PinningPolicy,
 
@@ -120,6 +123,7 @@ impl Config {
             cache: Arc::new(Cache::with_capacity_bytes(16 * 1_024 * 1_024)),
             data_block_restart_interval_policy: RestartIntervalPolicy::all(16),
             data_block_compression: CompressionType::Lz4,
+            data_block_size: 4_096,
             index_block_pinning_policy: PinningPolicy::new([true, true, false]),
             filter_block_pinning_policy: PinningPolicy::new([true, false]),
             index_block_partitioning_policy: PartitioningPolicy::new([false, false, false, true]),
@@ -209,6 +213,20 @@ impl Config {
     #[must_use]
     pub fn data_block_compression(mut self, compression: CompressionType) -> Self {
         self.data_block_compression = compression;
+        self
+    }
+
+    /// Sets the target uncompressed byte size of new tables' data blocks.
+    ///
+    /// Default = 4096
+    ///
+    /// # Panics
+    ///
+    /// Panics if `bytes` is smaller than 512.
+    #[must_use]
+    pub fn data_block_size(mut self, bytes: usize) -> Self {
+        assert!(bytes >= 512, "data block size must be at least 512 bytes");
+        self.data_block_size = bytes;
         self
     }
 

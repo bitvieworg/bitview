@@ -151,6 +151,52 @@ impl<C: Consumer> Consumer for Timed<C> {
     }
 }
 
+/// Runs one phase of `plugin`'s compute, attributing its serial counters and error context without
+/// logging yet (the caller logs the plugin once its phases complete).
+pub fn timed_phase<T>(
+    plugin: PluginId,
+    f: impl FnOnce() -> Result<T>,
+) -> Result<(Duration, T)> {
+    let _step = serial::step(plugin);
+    let start = Instant::now();
+    let value = f().map_err(|error| {
+        error.context(format!("{} {}", plugin_name(plugin), Phase::Compute.name()))
+    })?;
+    Ok((start.elapsed(), value))
+}
+
+/// Like [`timed_phase`], passing `target` through `f` so a returned value borrowing `target`
+/// keeps `target`'s lifetime rather than the closure's.
+pub fn timed_phase_mut<'a, T, R>(
+    plugin: PluginId,
+    target: &'a mut T,
+    f: impl FnOnce(&'a mut T) -> Result<R>,
+) -> Result<(Duration, R)> {
+    timed_phase(plugin, move || f(target))
+}
+
+/// Completes a plugin computed in explicit phases outside [`ComputePlugin::compute`]: schedules
+/// compaction, runs serial compaction when benchmarking CPU, and logs its total compute time.
+/// Only for always-available plugins (`ComputePlugin::compute` checks `storage().available()`).
+pub fn finish_phased(
+    plugin: &impl ComputePlugin,
+    elapsed: Duration,
+    context: UpdateContext<'_>,
+) -> Result<()> {
+    debug_assert!(
+        plugin.storage().available(),
+        "phased compute skips ComputePlugin::compute's availability check"
+    );
+    let id = plugin.id();
+    let db = plugin.database();
+    if let Some(db) = db {
+        context.compact_database(db);
+    }
+    serial::compact(id, db, context)?;
+    log(Phase::Compute, id, elapsed);
+    Ok(())
+}
+
 /// Logs a compute its caller timed.
 pub fn log_compute(plugin: PluginId, elapsed: Duration) {
     log(Phase::Compute, plugin, elapsed);

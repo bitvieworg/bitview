@@ -3,13 +3,16 @@
 // (found in the LICENSE-* files in the repository)
 
 use std::{
+    cell::RefCell,
     fs::{self, File},
     io::BufWriter,
+    mem,
     path::{self, PathBuf},
 };
 
 use index::BlockIndexWriter;
 use log::{debug, trace};
+use rayon::prelude::*;
 use sfa::Writer as SfaWriter;
 
 use super::{
@@ -36,14 +39,25 @@ mod meta;
 
 const FILE_BUFFER_CAPACITY: usize = 256 * 1_024;
 
-/// Uncompressed data block size at which a block is cut.
-const DATA_BLOCK_SIZE: usize = 4_096;
+/// Number of encoded data blocks batched for parallel LZ4 compression.
+const LZ4_BATCH_BLOCKS: usize = 32;
 
 /// Target size of index and filter partitions.
 const META_PARTITION_SIZE: u32 = 4_096;
 
-/// Data blocks are LZ4-compressed; index, filter and meta blocks are stored uncompressed.
+/// Data blocks use the configured compression; index, filter and meta blocks are stored uncompressed.
 const INDEX_BLOCK_COMPRESSION: CompressionType = CompressionType::None;
+
+thread_local! {
+    static LZ4_SCRATCH: RefCell<Lz4Scratch> = RefCell::new(Lz4Scratch::default());
+}
+
+struct PendingLz4Block {
+    raw: Vec<u8>,
+    compressed: Vec<u8>,
+    last_key: Slice,
+    last_seqno: u64,
+}
 
 #[derive(Default)]
 struct FixedLen {
@@ -69,6 +83,17 @@ impl FixedLen {
     }
 }
 
+/// How a table writer interacts with the OS page cache and LZ4 compression.
+#[derive(Clone, Copy, PartialEq, Eq)]
+pub enum WriteMode {
+    /// Regular L0 writes: populate the OS page cache, sequential compression.
+    Cached,
+    /// Compaction writes: bypass OS page cache (`F_NOCACHE`), sequential compression.
+    Uncached,
+    /// Bulk ingestion writes: bypass OS page cache (`F_NOCACHE`), batched Rayon LZ4 compression.
+    Bulk,
+}
+
 /// How a writer encodes its tables, resolved once per ingestion or compaction.
 #[derive(Clone, Copy)]
 pub struct WriterOptions {
@@ -78,17 +103,26 @@ pub struct WriterOptions {
     /// `None` builds no filter.
     bloom: Option<BloomConstructionPolicy>,
     compression: CompressionType,
+    data_block_size: usize,
+    mode: WriteMode,
 }
 
 impl WriterOptions {
     /// The block policies of `level`, with `bloom` filters.
-    pub fn new(config: &Config, level: usize, bloom: Option<BloomConstructionPolicy>) -> Self {
+    pub fn new(
+        config: &Config,
+        level: usize,
+        bloom: Option<BloomConstructionPolicy>,
+        mode: WriteMode,
+    ) -> Self {
         Self {
             restart_interval: config.data_block_restart_interval_policy.at_level(level),
             partition_index: config.index_block_partitioning_policy.at_level(level),
             partition_filter: config.filter_block_partitioning_policy.at_level(level),
             bloom,
             compression: config.data_block_compression,
+            data_block_size: config.data_block_size,
+            mode,
         }
     }
 }
@@ -104,14 +138,24 @@ pub struct Writer<K = Slice, V = Slice> {
 
     data_block_compression: CompressionType,
 
+    data_block_size: usize,
+
+    parallel_compress: bool,
+
     /// Buffer to serialize blocks into
     block_buffer: Vec<u8>,
 
     /// Restart offsets of the block being serialized
     restart_buffer: Vec<u32>,
 
-    /// Reused LZ4 compression state
+    /// Reused LZ4 compression state for single-block flushes
     lz4_scratch: Lz4Scratch,
+
+    /// Encoded data blocks queued for parallel LZ4 compression
+    pending_lz4: Vec<PendingLz4Block>,
+
+    /// Recycled `(raw, compressed)` buffers across LZ4 batch flushes
+    lz4_buffer_pool: Vec<(Vec<u8>, Vec<u8>)>,
 
     /// File writer
     #[expect(clippy::struct_field_names)]
@@ -136,7 +180,11 @@ pub struct Writer<K = Slice, V = Slice> {
 
 impl<K: RecordBytes, V: RecordBytes> Writer<K, V> {
     pub fn new(path: PathBuf, table_id: u32, options: WriterOptions) -> Result<Self> {
-        let writer = BufWriter::with_capacity(FILE_BUFFER_CAPACITY, File::create_new(&path)?);
+        let file = File::create_new(&path)?;
+        if matches!(options.mode, WriteMode::Uncached | WriteMode::Bulk) {
+            crate::file::set_nocache(&file);
+        }
+        let writer = BufWriter::with_capacity(FILE_BUFFER_CAPACITY, file);
         let mut writer = SfaWriter::from_writer(writer);
         writer.start("data")?;
 
@@ -147,6 +195,8 @@ impl<K: RecordBytes, V: RecordBytes> Writer<K, V> {
 
             data_block_restart_interval: options.restart_interval,
             data_block_compression: options.compression,
+            data_block_size: options.data_block_size,
+            parallel_compress: options.mode == WriteMode::Bulk,
 
             path: path::absolute(path)?,
 
@@ -166,6 +216,8 @@ impl<K: RecordBytes, V: RecordBytes> Writer<K, V> {
             block_buffer: Vec::new(),
             restart_buffer: Vec::new(),
             lz4_scratch: Lz4Scratch::default(),
+            pending_lz4: Vec::new(),
+            lz4_buffer_pool: Vec::new(),
             file_writer: writer,
             chunk: Vec::new(),
 
@@ -202,7 +254,7 @@ impl<K: RecordBytes, V: RecordBytes> Writer<K, V> {
             self.chunk_value_len.observe(value_len);
         }
         self.chunk.push(item);
-        if self.chunk_size >= DATA_BLOCK_SIZE {
+        if self.chunk_size >= self.data_block_size {
             self.spill_block()?;
         }
 
@@ -220,6 +272,8 @@ impl<K: RecordBytes, V: RecordBytes> Writer<K, V> {
         let Some(last) = self.chunk.last() else {
             return Ok(());
         };
+        let last_key = Slice::new(last.key.user_key.as_ref());
+        let last_seqno = last.key.seqno;
 
         if let Some(filter_writer) = &mut self.filter_writer {
             filter_writer.register_block(&self.chunk)?;
@@ -248,45 +302,102 @@ impl<K: RecordBytes, V: RecordBytes> Writer<K, V> {
             fixed_value_len,
         )?;
 
-        let header = match self.data_block_compression {
-            CompressionType::None => {
-                Block::write_into(&mut self.file_writer, &self.block_buffer, BlockType::Data)?
-            }
-            CompressionType::Lz4 => Block::write_lz4_into(
-                &mut self.file_writer,
-                &self.block_buffer,
-                BlockType::Data,
-                &mut self.lz4_scratch,
-            )?,
-        };
+        self.meta.item_count += self.chunk.len();
+        self.meta.last_key = Some(last_key.clone());
 
+        // IMPORTANT: Clear chunk before potentially flushing pending blocks.
+        self.chunk.clear();
+        self.chunk_size = 0;
+        self.chunk_key_len = FixedLen::default();
+        self.chunk_value_len = FixedLen::default();
+
+        match self.data_block_compression {
+            CompressionType::None => {
+                let header =
+                    Block::write_into(&mut self.file_writer, &self.block_buffer, BlockType::Data)?;
+                self.register_written_block(last_key, last_seqno, header)?;
+            }
+            CompressionType::Lz4 if self.parallel_compress => {
+                let (next_buf, compressed) = self.lz4_buffer_pool.pop().unwrap_or_default();
+                let raw = mem::replace(&mut self.block_buffer, next_buf);
+                self.pending_lz4.push(PendingLz4Block {
+                    raw,
+                    compressed,
+                    last_key,
+                    last_seqno,
+                });
+                if self.pending_lz4.len() >= LZ4_BATCH_BLOCKS {
+                    self.flush_pending_lz4()?;
+                }
+            }
+            CompressionType::Lz4 => {
+                let header = Block::write_lz4_into(
+                    &mut self.file_writer,
+                    &self.block_buffer,
+                    BlockType::Data,
+                    &mut self.lz4_scratch,
+                )?;
+                self.register_written_block(last_key, last_seqno, header)?;
+            }
+        }
+
+        Ok(())
+    }
+
+    fn register_written_block(
+        &mut self,
+        last_key: Slice,
+        last_seqno: u64,
+        header: BlockHeader,
+    ) -> Result<()> {
         #[expect(
             clippy::cast_possible_truncation,
             reason = "block header is a couple of bytes only, so cast is fine"
         )]
         let bytes_written = BlockHeader::serialized_len() as u32 + header.data_length;
 
-        let last_key = Slice::new(last.key.user_key.as_ref());
         self.index_writer
             .register_data_block(KeyedBlockHandle::new(
-                last_key.clone(),
-                last.key.seqno,
+                last_key,
+                last_seqno,
                 BlockHandle::new(self.meta.file_pos, bytes_written),
             ))?;
 
-        // Adjust metadata
         self.meta.file_pos += u64::from(bytes_written);
-        self.meta.item_count += self.chunk.len();
         self.meta.data_block_count += 1;
+        Ok(())
+    }
 
-        // Set last key
-        self.meta.last_key = Some(last_key);
+    fn flush_pending_lz4(&mut self) -> Result<()> {
+        if self.pending_lz4.is_empty() {
+            return Ok(());
+        }
 
-        // IMPORTANT: Clear chunk after everything else
-        self.chunk.clear();
-        self.chunk_size = 0;
-        self.chunk_key_len = FixedLen::default();
-        self.chunk_value_len = FixedLen::default();
+        let mut pending = mem::take(&mut self.pending_lz4);
+        if let [block] = pending.as_mut_slice() {
+            let compressed = self.lz4_scratch.compress(&block.raw);
+            block.compressed.clear();
+            block.compressed.extend_from_slice(compressed);
+        } else {
+            pending.par_iter_mut().for_each(|block| {
+                LZ4_SCRATCH.with_borrow_mut(|scratch| {
+                    let compressed = scratch.compress(&block.raw);
+                    block.compressed.clear();
+                    block.compressed.extend_from_slice(compressed);
+                });
+            });
+        }
+
+        for block in pending {
+            let header = Block::write_raw(
+                &mut self.file_writer,
+                &block.compressed,
+                block.raw.len(),
+                BlockType::Data,
+            )?;
+            self.register_written_block(block.last_key, block.last_seqno, header)?;
+            self.lz4_buffer_pool.push((block.raw, block.compressed));
+        }
 
         Ok(())
     }
@@ -295,6 +406,7 @@ impl<K: RecordBytes, V: RecordBytes> Writer<K, V> {
     /// Finishes the table and flushes all userspace buffers.
     pub fn finish(mut self) -> Result<Option<u32>> {
         self.spill_block()?;
+        self.flush_pending_lz4()?;
 
         // No items written! Just delete table file and return nothing
         if self.meta.item_count == 0 {

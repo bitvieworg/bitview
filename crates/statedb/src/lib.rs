@@ -32,7 +32,7 @@ pub use diffs::Diffs;
 pub use history::{History, SNAPSHOT_INTERVAL, SharedState};
 pub use reader::Reader;
 pub use shared::Shared;
-pub use spends::Spends;
+pub use spends::{SpendEncoder, Spends};
 pub use state::State;
 
 pub use view::View;
