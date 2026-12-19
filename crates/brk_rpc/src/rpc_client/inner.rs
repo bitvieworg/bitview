@@ -1,8 +1,9 @@
 use std::{
+    fmt,
     result::Result as StdResult,
     sync::atomic::{AtomicU64, Ordering},
     thread::sleep,
-    time::Duration,
+    time::{Duration, Instant},
 };
 
 use brk_error::{Error, Result, RpcError};
@@ -20,17 +21,14 @@ use super::{
 };
 use crate::Auth;
 
-/// Retries of a blocking single call before it gives up: about 11.6 days at one per second.
+/// Retries of a call or batch before it gives up: about 11.6 days at one per second.
 const MAX_RETRIES: usize = 1_000_000;
 const RETRY_DELAY: Duration = Duration::from_secs(1);
+/// Core's answer to every call while it loads.
+const RPC_IN_WARMUP: i32 = -28;
 
 #[derive(Debug)]
 pub struct ClientInner {
-    /// Kept for [`super::Client::asynchronous`].
-    #[cfg(feature = "async")]
-    pub url: String,
-    #[cfg(feature = "async")]
-    pub auth: Auth,
     http: Http,
     /// The next request's id.
     next_id: AtomicU64,
@@ -41,10 +39,6 @@ impl ClientInner {
         Ok(Self {
             http: Http::new(url, &auth)?,
             next_id: AtomicU64::new(1),
-            #[cfg(feature = "async")]
-            url: url.to_string(),
-            #[cfg(feature = "async")]
-            auth,
         })
     }
 
@@ -57,10 +51,20 @@ impl ClientInner {
         }
     }
 
-    /// One call, answered once.
-    fn call<T: DeserializeOwned>(&self, method: &str, params: &RawValue) -> StdResult<T, CallError> {
+    /// One call and its answer: on the pool, or, given `once_by`, on a socket of its own for a call
+    /// that changes the node (see `Http::post_once`).
+    fn call<T: DeserializeOwned>(
+        &self,
+        method: &str,
+        params: &RawValue,
+        once_by: Option<Instant>,
+    ) -> StdResult<T, CallError> {
         let request = self.request(method, params);
-        self.http.post::<Response>(&request)?.answering(&request)
+        let response = match once_by {
+            None => self.http.post::<Response>(&request)?,
+            Some(deadline) => self.http.post_once::<Response>(&request, deadline)?,
+        };
+        response.answering(&request)
     }
 
     pub fn call_with_retry<T, P>(&self, method: &str, args: &P) -> Result<T>
@@ -68,35 +72,17 @@ impl ClientInner {
         T: for<'de> Deserialize<'de>,
         P: Serialize + ?Sized,
     {
-        let raw = to_raw_value(args).map_err(Error::from)?;
+        let raw = to_raw_value(args)?;
+        retrying(method, || self.call(method, &raw, None))
+    }
 
-        for attempt in 0..=MAX_RETRIES {
-            if attempt > 0 {
-                debug!("Retrying Bitcoin Core RPC {method} (attempt {attempt}/{MAX_RETRIES})");
-                sleep(RETRY_DELAY);
-            }
-
-            match self.call(method, &raw) {
-                Ok(value) => {
-                    if attempt > 0 {
-                        info!("Bitcoin Core RPC {method} succeeded after {attempt} retries");
-                    }
-                    return Ok(value);
-                }
-                Err(e) if is_retriable(&e) => {
-                    if attempt == 0 {
-                        warn!("Bitcoin Core RPC {method} failed: {e}; retrying");
-                    }
-                }
-                Err(e) => return Err(e.into()),
-            }
-        }
-
-        warn!(
-            "Bitcoin Core RPC {method} failed after {} attempts",
-            MAX_RETRIES + 1
-        );
-        Err(retries_exhausted())
+    /// One call, never retried, given up at `deadline`.
+    pub fn call_once<T, P>(&self, method: &str, args: &P, deadline: Instant) -> Result<T>
+    where
+        T: for<'de> Deserialize<'de>,
+        P: Serialize + ?Sized,
+    {
+        Ok(self.call(method, &to_raw_value(args)?, Some(deadline))?)
     }
 
     /// One batch round-trip, responses in request order, retried as single calls are (lost
@@ -112,44 +98,9 @@ impl ClientInner {
             .map(|(method, params)| self.request(method, params))
             .collect();
         debug_assert!(!requests.is_empty(), "an empty batch asks the node nothing");
-        for attempt in 0..=MAX_RETRIES {
-            if attempt > 0 {
-                debug!("Retrying Bitcoin Core RPC batch {label} (attempt {attempt}/{MAX_RETRIES})");
-                sleep(RETRY_DELAY);
-            }
-            match self
-                .http
-                .post(&requests)
-                .and_then(|responses| in_request_order(&requests, responses))
-            {
-                // A warming-up node answers every item with its warm-up error. Preserve
-                // independently valid items when just one method is unavailable; the caller
-                // owns each item's retry/fallback policy (notably stale priority metadata).
-                Ok(responses) if !responses.is_empty()
-                    && responses.iter().all(|response| response.as_ref().is_some_and(in_warmup)) => {
-                    if attempt == 0 {
-                        warn!("Bitcoin Core RPC batch {label}: the node is warming up; retrying");
-                    }
-                }
-                Ok(responses) => {
-                    if attempt > 0 {
-                        info!("Bitcoin Core RPC batch {label} succeeded after {attempt} retries");
-                    }
-                    return Ok(responses);
-                }
-                Err(e) if is_retriable(&e) => {
-                    if attempt == 0 {
-                        warn!("Bitcoin Core RPC batch {label} failed: {e}; retrying");
-                    }
-                }
-                Err(e) => return Err(e.into()),
-            }
-        }
-        warn!(
-            "Bitcoin Core RPC batch {label} failed after {} attempts",
-            MAX_RETRIES + 1
-        );
-        Err(retries_exhausted())
+        retrying(format_args!("batch {label}"), || {
+            unless_warming_up(in_request_order(&requests, self.http.post(&requests)?)?)
+        })
     }
 
     fn serialize_args<P: Serialize>(
@@ -223,12 +174,56 @@ fn raw_result(response: Option<Response>) -> Result<Box<RawValue>> {
     }
 }
 
-/// RPC_IN_WARMUP: the node is still loading.
-fn in_warmup(response: &Response) -> bool {
-    response
-        .error
-        .as_ref()
-        .is_some_and(|error| error.code == -28)
+/// Runs `op` until it answers, one second apart while it fails in a way that can pass
+/// (`is_retriable`), and logs the first failure and a late success once each.
+fn retrying<T>(
+    label: impl fmt::Display,
+    mut op: impl FnMut() -> StdResult<T, CallError>,
+) -> Result<T> {
+    for attempt in 0..=MAX_RETRIES {
+        if attempt > 0 {
+            debug!("Retrying Bitcoin Core RPC {label} (attempt {attempt}/{MAX_RETRIES})");
+            sleep(RETRY_DELAY);
+        }
+        match op() {
+            Ok(value) => {
+                if attempt > 0 {
+                    info!("Bitcoin Core RPC {label} succeeded after {attempt} retries");
+                }
+                return Ok(value);
+            }
+            Err(e) if is_retriable(&e) => {
+                if attempt == 0 {
+                    warn!("Bitcoin Core RPC {label} failed: {e}; retrying");
+                }
+            }
+            Err(e) => return Err(e.into()),
+        }
+    }
+    warn!("Bitcoin Core RPC {label} failed after {} attempts", MAX_RETRIES + 1);
+    Err(retries_exhausted())
+}
+
+/// A warming-up node answers every item with `RPC_IN_WARMUP`, which then fails the batch, to be
+/// retried as a single call is. Items that fail on their own are the caller's to judge (notably
+/// stale priority metadata), so one unavailable method keeps the others' answers.
+fn unless_warming_up(
+    mut responses: Vec<Option<Response>>,
+) -> StdResult<Vec<Option<Response>>, CallError> {
+    let warming = |response: &Option<Response>| {
+        response
+            .as_ref()
+            .and_then(|response| response.error.as_ref())
+            .is_some_and(|error| error.code == RPC_IN_WARMUP)
+    };
+    if responses.iter().all(warming)
+        && let Some(error) = responses
+            .first_mut()
+            .and_then(|response| response.as_mut()?.error.take())
+    {
+        return Err(CallError::Node(error));
+    }
+    Ok(responses)
 }
 
 fn retries_exhausted() -> Error {
@@ -244,7 +239,7 @@ fn retries_exhausted() -> Error {
 /// proxy's timeout and rate limit (408, 429).
 fn is_retriable(error: &CallError) -> bool {
     match error {
-        CallError::Node(error) => error.code == -28,
+        CallError::Node(error) => error.code == RPC_IN_WARMUP,
         CallError::Http(HttpError::Status(408 | 429)) => true,
         CallError::Http(HttpError::Status(code)) => !(400..500).contains(code),
         CallError::Http(HttpError::Malformed(_) | HttpError::Io(_)) => true,

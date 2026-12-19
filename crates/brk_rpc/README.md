@@ -1,9 +1,9 @@
 # brk_rpc
 
-Bitcoin Core RPC clients: a thread-safe blocking `Client`, cheap to clone, and with the `async`
-feature an `AsyncClient` for transaction submission. The async client keeps no
-connection: each call opens its own, so a submission, which is never replayed, can't meet one the
-node closed while it sat idle (`-rpcservertimeout`, 30 s by default).
+A blocking Bitcoin Core RPC `Client`: thread-safe and cheap to clone. Reads share a pool of
+keep-alive connections; a transaction submission, which is never replayed, opens a connection of
+its own, so it can't meet one the node closed while it sat idle (`-rpcservertimeout`, 30 s by
+default).
 
 ## Usage
 
@@ -22,13 +22,16 @@ let observation = client.fetch_mempool_state(&[])?;
 
 ## Failures and retries
 
-Rejected credentials fail with `Error::RpcAuthFailed` from both the blocking and the async client.
-With cookie auth, both re-read the cookie first and replay a rejected request once, only when it
-changed (a restarting node writes a new one before serving RPC); in the blocking client this covers
-batches too. The blocking client also replays a request once on a fresh connection when a pooled
-keep-alive connection dies before answering. An unreadable cookie fails at once and names its path.
-A request refused by `rpcallowip` or `rpcwhitelist` fails at once with `Error::RpcForbidden`, and so
-do other HTTP client errors without a JSON-RPC answer (a wrong URL path). Blocking single calls
-retry lost connections, server errors, a proxy's timeout or rate limit (408, 429) and the node's
-warm-up answers, up to 1,000,000 times, one second apart; blocking batches too (all of them only
-read), a batch whose items answer the node's warm-up included.
+Rejected credentials fail with `Error::RpcAuthFailed`. With cookie auth, the client re-reads the
+cookie first and replays a rejected request once, only when it changed (a restarting node writes a
+new one before serving RPC): the rejection ran nothing, so this covers batches and submissions too.
+A read also replays once on a fresh connection when a pooled keep-alive connection dies before
+answering. An unreadable cookie fails at once and names its path. A request refused by
+`rpcallowip` or `rpcwhitelist` fails at once with `Error::RpcForbidden`, and so do other HTTP client
+errors without a JSON-RPC answer (a wrong URL path). Single calls and batches (all of them only
+read) retry lost connections, server errors, a proxy's timeout or rate limit (408, 429) and the
+node's warm-up answers, a batch whose every item answers the warm-up included, up to 1,000,000
+times, one second apart. A submission (`send_raw_transaction(hex, deadline)`) blocks until the node
+answers or `deadline` passes, and is sent once, on a connection of its own (a pooled one the node
+closed while idle can't fail it), never retried: Core's decode and policy refusals come back as
+`Error::TxRejected`, and any other failure after it left leaves the outcome unknown.

@@ -164,9 +164,7 @@ pub async fn app(query: &AsyncQuery, config: ServerConfig) -> Result<Router> {
         broadcast_requests: Arc::new(Semaphore::new(api::broadcast::CAPACITY)),
         chain_bodies: Arc::new(Semaphore::new(RawBodyPermit::CAPACITY)),
         #[cfg(feature = "full-api")]
-        node: query
-            .run(|query| Ok(query.client().asynchronous()?))
-            .await?,
+        node: query.sync(|query| query.client().clone()),
         series_bodies,
         #[cfg(feature = "full-api")]
         utxo_set_query: Arc::new(Semaphore::new(2)),
