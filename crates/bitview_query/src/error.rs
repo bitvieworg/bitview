@@ -100,10 +100,12 @@ impl From<brk_error::Error> for Error {
 }
 
 /// Turns a missing value into an internal error instead of a panic.
-pub trait OptionData<T> {
+#[cfg(feature = "full-api")]
+pub(crate) trait OptionData<T> {
     fn data(self) -> Result<T>;
 }
 
+#[cfg(feature = "full-api")]
 impl<T> OptionData<T> for Option<T> {
     #[inline]
     fn data(self) -> Result<T> {

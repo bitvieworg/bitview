@@ -19,10 +19,10 @@ use brk_reader::Reader;
 use brk_rpc::Client;
 use brk_types::{BlockHash, Height, TxOut, Txid, Vout};
 use rapidhash::RapidHashMap;
-use vecdb::{ReadOnlyClone, ReadableVec, Ro};
+use vecdb::{ReadOnlyClone, Ro};
 
 use crate::{
-    Error, OptionData, QueryPluginSet, Result, SeriesRegistry, disk, pin::PublishedBounds,
+    Error, QueryPluginSet, Result, SeriesRegistry, disk, pin::PublishedBounds,
     plugins::QueryPlugins,
 };
 #[cfg(feature = "full-api")]
@@ -186,19 +186,13 @@ impl Query {
     /// The published index, from one safely published snapshot, against the node's tip as last
     /// recorded.
     pub fn sync_status(&self) -> Result<SyncStatus> {
-        let guard = self.pin_safe_lengths()?;
+        let guard = self.pin_raw()?;
         let indexed_height = guard.lengths().last_height().ok_or_else(|| Error::updating())?;
         // An update can publish past the last record: the tip is never below what is indexed.
         let tip_height =
             Height::new(self.0.node_height.load(Ordering::Relaxed)).max(indexed_height);
         let blocks_behind = Height::from(tip_height.saturating_sub(*indexed_height));
-        let last_indexed_at_unix = self
-            .indexer()
-            .vecs()
-            .blocks
-            .timestamp
-            .collect_one(indexed_height)
-            .data()?;
+        let last_indexed_at_unix = guard.tip_timestamp();
         drop(guard);
 
         Ok(SyncStatus {

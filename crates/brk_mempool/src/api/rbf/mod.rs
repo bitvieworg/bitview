@@ -46,10 +46,18 @@ pub(crate) struct RecentReplacements {
 type ListingKey = (BlockHash, Vec<Option<(Sats, VSize, Timestamp, FeeRate)>>);
 
 impl ReadOnlyState {
+    /// Whether `txid` has any replacement history in the graveyard at `tip`.
+    pub fn has_rbf_for_tx(&self, txid: &Txid, tip: &BlockHash) -> Result<bool> {
+        Ok(has_rbf(self.pool()?.at(tip)?, txid))
+    }
+
     /// The newest replacement and its predecessors. Bounded to 4,096 nodes and 63 levels;
     /// the requested transaction's path is built first so truncation always keeps it.
     pub fn rbf_for_tx(&self, txid: &Txid, tip: &BlockHash) -> Result<RbfForTx> {
         let state = self.pool()?.at(tip)?;
+        if !has_rbf(state, txid) {
+            return Ok(RbfForTx::default());
+        }
         let mut budget = MAX_RBF_WORK;
         let (root, mut truncated) =
             match tree_root(state, *txid, &mut budget, &mut RapidHashMap::default()) {
@@ -138,6 +146,15 @@ impl ReadOnlyState {
         *built = Some((key, body.clone()));
         Ok(body)
     }
+}
+
+fn has_rbf(state: &Pool, txid: &Txid) -> bool {
+    state
+        .graveyard
+        .get(txid)
+        .and_then(|tomb| tomb.direct_replacer())
+        .is_some()
+        || state.graveyard.predecessors_of(txid).next().is_some()
 }
 
 /// Memoize roots so a listing walks a replacement chain only once. Missing terminal replacers

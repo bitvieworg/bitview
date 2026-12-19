@@ -7,7 +7,7 @@ use aide::axum::{ApiRouter, routing::get_with};
 use axum::{
     body::Bytes,
     extract::Path,
-    http::HeaderMap,
+    http::{HeaderMap, header},
     response::{IntoResponse, Response},
 };
 use bitview_primitives::PoolSlug;
@@ -19,7 +19,7 @@ use bitview_types::{
     BlockSizesWeights, DEPLOYMENTS, Deployment, DifficultyAdjustmentEntry, HashrateSummary,
     PoolDetail, PoolHashrateEntry, PoolInfo, PoolsSummary, RewardStats, TimePeriod,
 };
-use brk_types::Height;
+use brk_types::{BlockHash, Height};
 use schemars::JsonSchema;
 use serde::{Deserialize, Serialize};
 use serde_json::to_vec;
@@ -28,6 +28,7 @@ use crate::{
     AppState, Error,
     answer::{Answer, Content, JSON},
     api::tags,
+    etag::Etag,
     extended::TransformResponseExtended,
     gates::Gate,
     params::{Empty, TimePeriodParam},
@@ -128,7 +129,7 @@ impl AppState {
         self.respond_pinned(
             headers,
             self.history(),
-            |q, at| format!("h{}-a{}", at.hash(), q.audit_count()),
+            |q, hash| format!("h{hash}-a{}", q.audit_count()),
             move |q, at| Content::json(&value(q, at)?),
         )
         .await
@@ -170,26 +171,44 @@ impl AppState {
             .await
     }
 
-    /// An answer under the pinned tip: `tag` names it from the pin, and `build` makes its body
-    /// under that same pin.
+    /// An answer under the pinned tip: `tag` names it from the tip hash in memory, so a request
+    /// holding a matching tag gets `304` on the caller thread without queueing on a worker; any
+    /// other pins the tip on the worker and builds under that same pin.
     async fn respond_pinned(
         &self,
         headers: &HeaderMap,
         gate: Gate<'_>,
-        tag: impl FnOnce(&Query, &TipPin) -> String + Clone + Send + 'static,
+        tag: impl FnOnce(&Query, BlockHash) -> String + Clone + Send + 'static,
         build: impl FnOnce(&Query, &TipPin) -> QueryResult<Content> + Clone + Send + 'static,
     ) -> Response {
+        if headers.contains_key(header::IF_NONE_MATCH) {
+            let pre_tag = tag.clone();
+            let Some(etag) = self
+                .query
+                .sync(|q| q.tip_block().map(|(_, hash)| Etag::from(pre_tag(q, hash))))
+            else {
+                return Error::from(QueryError::updating()).into_response();
+            };
+            if etag.matches(headers) {
+                return self.respond_now(
+                    headers,
+                    Answer::new(etag, |_| {
+                        Err(QueryError::Internal("Pre-checked ETag did not match"))
+                    }),
+                );
+            }
+        }
         self.respond(headers, gate, move |q| {
             let at = q.pin_tip()?;
-            Ok(Answer::new(tag(q, &at), move |q| build(q, &at)))
+            Ok(Answer::new(tag(q, at.hash()), move |q| build(q, &at)))
         })
         .await
     }
 }
 
 /// The tag of an answer that is a function of the published chain and the build.
-fn tip_tag(_: &Query, at: &TipPin) -> String {
-    format!("h{}", at.hash())
+fn tip_tag(_: &Query, hash: BlockHash) -> String {
+    format!("h{hash}")
 }
 
 /// Fixed for a build, so prepared once.
