@@ -18,10 +18,28 @@ use brk_types::{BlockHash, OutputType};
 
 use crate::{
     compute::batches,
-    filters::{filter, spent_outputs},
+    filters::{filter, spent_hash_raw},
     scan::{BlockInputs, SpentOutputs, scan_block_bytes},
     tweak::{PointsCaches, Prevout, Tweaker, is_on_curve},
 };
+
+fn spent_outputs<'a>(
+    block_hash: &'a [u8; 32],
+    txdata: &'a [Transaction],
+    input_types: &'a [OutputType],
+) -> impl Iterator<Item = [u8; 8]> + 'a {
+    txdata
+        .iter()
+        .flat_map(|tx| &tx.input)
+        .zip(input_types)
+        .filter(|(_, output_type)| **output_type == OutputType::P2TR)
+        .map(move |(input, _)| {
+            let mut raw = [0u8; 36];
+            raw[..32].copy_from_slice(input.previous_output.txid.as_ref());
+            raw[32..].copy_from_slice(&input.previous_output.vout.to_le_bytes());
+            spent_hash_raw(&raw, block_hash)
+        })
+}
 
 const GENERATOR_X: &str = "79be667ef9dcbbac55a06295ce870b07029bfcdb2dce28d959f2815b16f81798";
 const GENERATOR_COMPRESSED: &str =
