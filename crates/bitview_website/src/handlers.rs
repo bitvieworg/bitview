@@ -150,7 +150,7 @@ const VERSION: HeaderName = HeaderName::from_static("bitview-version");
 fn not_found(page: Option<File>) -> Response<Body> {
     let mut response = match page {
         Some(page) => {
-            let mut response = file_response(page.contents, page.content_type, page.policy);
+            let mut response = file_response(page.contents(), page.content_type, page.policy);
             *response.status_mut() = StatusCode::NOT_FOUND;
             response
         }
@@ -364,7 +364,7 @@ fn answer(
     let response = if bitview_http::if_none_match(request_headers, Some(found.hash.as_bytes())) {
         bitview_http::not_modified()
     } else {
-        file_response(found.contents, found.content_type, found.policy)
+        file_response(found.contents(), found.content_type, found.policy)
     };
     tagged(response, found.hash, kept)
 }

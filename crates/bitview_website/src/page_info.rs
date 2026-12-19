@@ -8,7 +8,6 @@ use std::{
 
 use axum::{body::Bytes, http::HeaderValue};
 use flate2::read::GzDecoder;
-use include_dir::{Dir, File};
 use serde::Deserialize;
 use tracing::info;
 
@@ -150,29 +149,21 @@ pub(crate) struct Decoded(Vec<(&'static Path, HashMap<String, Source>)>);
 
 /// Every folder's page info decoded (`Decoded`), its file named in an error.
 pub(crate) fn decode() -> std::result::Result<Decoded, String> {
-    fn embedded(dir: &'static Dir<'static>, files: &mut Vec<&'static File<'static>>) {
-        files.extend(
-            dir.files()
-                .filter(|file| file.path().file_name().is_some_and(|name| name == NAME)),
-        );
-        for dir in dir.dirs() {
-            embedded(dir, files);
-        }
-    }
     let start = Instant::now();
-    let mut files = Vec::new();
-    embedded(&EMBEDDED, &mut files);
-    let decoded = files
-        .into_iter()
+    let decoded = EMBEDDED
+        .iter()
+        .filter(|file| Path::new(file.path).file_name().is_some_and(|name| name == NAME))
         .map(|file| {
+            let path = Path::new(file.path);
             let decode = || -> Result<HashMap<String, Source>> {
+                let bytes = file.read_bytes();
                 let mut decoded = Vec::new();
-                GzDecoder::new(file.contents()).read_to_end(&mut decoded)?;
+                GzDecoder::new(&bytes[..]).read_to_end(&mut decoded)?;
                 Ok(serde_json::from_slice(&decoded)?)
             };
             decode()
-                .map(|sources| (file.path(), sources))
-                .map_err(|error| format!("{}: {error}", file.path().display()))
+                .map(|sources| (path, sources))
+                .map_err(|error| format!("{}: {error}", path.display()))
         })
         .collect::<std::result::Result<_, _>>()?;
     info!(elapsed = ?start.elapsed(), "Website page info decoded");
@@ -191,7 +182,7 @@ impl Pages {
                 let index = path.with_file_name(INDEX);
                 let template = website::get_file(index.to_str().ok_or("Non-UTF-8 index path")?)
                     .map_err(|_| "Cannot read page-info index.html")?;
-                let mut html = String::from_utf8(template.contents.to_vec())?;
+                let mut html = String::from_utf8(template.contents().to_vec())?;
                 if cards {
                     html = without_image(&html)?;
                 }
@@ -241,34 +232,44 @@ impl Pages {
                     )
                     .into());
                 }
-                let moved = match website::get_file(
-                    path.with_file_name(MOVED).to_str().ok_or("Non-UTF-8 moved path")?,
-                ) {
-                    Ok(moved) => std::str::from_utf8(&moved.contents)?
-                        .lines()
-                        .map(|line| {
-                            let (from, to) = line
-                                .split_once('\t')
-                                .filter(|(from, to)| from.starts_with('/') && to.starts_with('/'))
-                                .ok_or_else(|| {
-                                    format!("{MOVED}: not an old and a new address: {line}")
-                                })?;
-                            let (from, to) = (format!("{prefix}{from}"), format!("{prefix}{to}"));
-                            // (A row for a live address would never be reached: the page answers first. The other
-                            // slash spelling may be a row: an old folder address beside a live preset of its name.)
-                            if pages.contains_key(&from) {
-                                return Err(format!("{MOVED}: {from} is still a page").into());
-                            }
-                            // (Each to a page of the folder: never a redirect to a 404, or to another.)
-                            let place = to.split_once('#').map_or(to.as_str(), |(place, _)| place);
-                            if !pages.contains_key(place) {
-                                return Err(format!("{MOVED}: {from} opens no page: {to}").into());
-                            }
-                            Ok((from, to))
-                        })
-                        .collect::<Result<_>>()?,
-                    Err(error) if error.is_not_found() => HashMap::new(),
-                    Err(error) => return Err(format!("Cannot read {MOVED}: {error:?}").into()),
+                let moved_path = path.with_file_name(MOVED);
+                let moved_path = moved_path.to_str().ok_or("Non-UTF-8 moved path")?;
+                let moved = match website::embedded_file(moved_path) {
+                    Some(moved) => {
+                        let bytes = moved.read_bytes();
+                        std::str::from_utf8(&bytes)?
+                            .lines()
+                            .map(|line| {
+                                let (from, to) = line
+                                    .split_once('\t')
+                                    .filter(|(from, to)| {
+                                        from.starts_with('/') && to.starts_with('/')
+                                    })
+                                    .ok_or_else(|| {
+                                        format!("{MOVED}: not an old and a new address: {line}")
+                                    })?;
+                                let from = format!("{prefix}{from}");
+                                let to = format!("{prefix}{to}");
+                                // (A row for a live address would never be reached: the page
+                                // answers first. The other slash spelling may be a row: an old
+                                // folder address beside a live preset of its name.)
+                                if pages.contains_key(&from) {
+                                    return Err(format!("{MOVED}: {from} is still a page").into());
+                                }
+                                // (Each to a page of the folder: never a redirect to a 404, or to
+                                // another.)
+                                let place =
+                                    to.split_once('#').map_or(to.as_str(), |(place, _)| place);
+                                if !pages.contains_key(place) {
+                                    return Err(
+                                        format!("{MOVED}: {from} opens no page: {to}").into(),
+                                    );
+                                }
+                                Ok((from, to))
+                            })
+                            .collect::<Result<_>>()?
+                    }
+                    None => HashMap::new(),
                 };
                 Ok(Folder {
                     template: Template {

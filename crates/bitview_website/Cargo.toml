@@ -6,19 +6,21 @@ edition.workspace = true
 license.workspace = true
 homepage.workspace = true
 repository.workspace = true
-include = ["src/**/*", "website/**/*", "Cargo.toml", "README.md"]
+include = ["build.rs", "src/**/*", "website/**/*", "Cargo.toml", "README.md"]
 
 [dependencies]
 axum = { workspace = true }
 base64 = "0.23.1"
 bitview_http = { workspace = true }
-include_dir = { workspace = true }
 flate2 = { workspace = true }
 rapidhash = { workspace = true }
 serde = { workspace = true, features = ["derive"] }
 serde_json = { workspace = true }
 sha2 = { workspace = true }
 tracing = { workspace = true }
+
+[build-dependencies]
+flate2 = { workspace = true }
 
 [dev-dependencies]
 brk_logger = { workspace = true }

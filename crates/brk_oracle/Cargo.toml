@@ -12,8 +12,12 @@ schemars = ["dep:schemars"]
 
 [dependencies]
 brk_types = { workspace = true }
+flate2 = { workspace = true }
 schemars = { workspace = true, optional = true }
 serde = { workspace = true }
+
+[build-dependencies]
+flate2 = { workspace = true }
 
 [package.metadata.bitview]
 standalone = true

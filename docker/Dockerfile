@@ -12,7 +12,7 @@ COPY examples examples
 COPY website website
 COPY modules modules
 # The changelog the Changes page reads (website/changes/CHANGELOG.md -> docs/CHANGELOG.md):
-# include_dir! fails on a link left dangling.
+# bitview_website/build.rs fails on a link left dangling.
 COPY docs/CHANGELOG.md docs/CHANGELOG.md
 
 RUN cargo build --release --locked -p bitviewd

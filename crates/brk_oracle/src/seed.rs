@@ -1,4 +1,7 @@
+use std::io::{BufRead, BufReader};
+
 use brk_types::{Cents, Dollars};
+use flate2::read::GzDecoder;
 
 use crate::config::START_HEIGHT_SLOW;
 
@@ -7,17 +10,17 @@ use crate::config::START_HEIGHT_SLOW;
 pub const FIRST_PRICE_HEIGHT: usize = 74_641;
 
 /// Pre-oracle dollar prices at each block's time, one per line, heights 0..START_HEIGHT_SLOW, made
-/// by `generate-prices.js` (its header says how). The oracle's seed, height 339,999, keeps the price
-/// its measured path starts from.
-const PRICES: &str = include_str!("prices.txt");
+/// by `generate-prices.js` (its header says how), gzip-compressed at build time. The oracle's seed,
+/// height 339,999, keeps the price its measured path starts from.
+static PRICES_GZ: &[u8] = include_bytes!(concat!(env!("OUT_DIR"), "/prices.txt.gz"));
 
 /// Baked pre-oracle prices starting at `start_height`, as a one-pass iterator.
 pub fn pre_oracle_prices_from(start_height: usize) -> impl Iterator<Item = Cents> {
-    PRICES
+    BufReader::new(GzDecoder::new(PRICES_GZ))
         .lines()
         .take(START_HEIGHT_SLOW)
         .skip(start_height)
-        .map(parse_price_cents)
+        .map(|line| parse_price_cents(&line.expect("invalid baked oracle prices stream")))
 }
 
 fn parse_price_cents(line: &str) -> Cents {
