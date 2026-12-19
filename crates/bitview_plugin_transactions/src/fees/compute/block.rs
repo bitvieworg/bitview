@@ -54,6 +54,7 @@ pub struct Block {
     pub output_starts: Vec<TxOutIndex>,
     pub output_end: usize,
     pub spent_txouts: Vec<TxOutIndex>,
+    input_types: Vec<OutputType>,
     /// Distribution statistics of the non-coinbase fees, the non-coinbase effective rates
     /// weighted by vsize, and every transaction's vsize.
     pub fee_stats: Stats<Sats>,
@@ -76,6 +77,7 @@ impl Block {
         self.txin_starts.clear();
         self.output_starts.clear();
         self.spent_txouts.clear();
+        self.input_types.clear();
         self.masks.clear();
         self.bip69_expected = 0.0;
         self.tally = Tally::default();
@@ -237,14 +239,17 @@ impl Block {
     }
 
     /// Whether transaction `tx` spends a pay-to-anchor output, from its inputs' stored types.
-    fn spends_p2a(&self, tx: usize, indexer: &Indexer) -> bool {
-        let Range { start, end } = self.inputs(tx);
-        indexer
-            .vecs()
-            .inputs
-            .output_type
-            .collect_range_at(self.input_begin + start, self.input_begin + end)
-            .contains(&OutputType::P2A)
+    /// Reads the block's input types once lazily so a block with many P2A transactions decodes
+    /// each `NoCache` PCO page once instead of once per transaction.
+    fn spends_p2a(&mut self, tx: usize, indexer: &Indexer) -> bool {
+        if self.input_types.is_empty() {
+            indexer.vecs().inputs.output_type.read_uncached_into_at(
+                self.input_begin,
+                self.input_begin + self.spent_txouts.len(),
+                &mut self.input_types,
+            );
+        }
+        self.input_types[self.inputs(tx)].contains(&OutputType::P2A)
     }
 }
 
