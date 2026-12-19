@@ -3,7 +3,6 @@
 use crate::request_state::RequestState;
 use axum::response::{IntoResponse, Response};
 use bitcoin::policy::MAX_STANDARD_TX_WEIGHT;
-use bitview_http::CachePolicy;
 use brk_types::Txid;
 use tokio::time::{Instant as TimeInstant, timeout_at};
 
@@ -53,8 +52,5 @@ pub async fn serve(
     RequestState(state): RequestState,
     body: String,
 ) -> Result<Response> {
-    // A submission's answer is never reused, like its errors.
-    let mut response = submit(&state, &body).await?.to_string().into_response();
-    CachePolicy::NoStore.apply(response.headers_mut());
-    Ok(response)
+    Ok(submit(&state, &body).await?.to_string().into_response())
 }

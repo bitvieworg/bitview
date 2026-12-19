@@ -2,7 +2,7 @@ use std::time::Instant;
 
 use axum::{
     body::Body,
-    http::{Method, Request, Response, header::ETAG},
+    http::{Method, Request, Response},
     middleware::Next,
 };
 use bitview_http::CachePolicy;
@@ -33,9 +33,11 @@ pub(crate) async fn respond(request: Request<Body>, next: Next) -> Response<Body
         "X-Response-Time",
         format!("{}us", latency.as_micros()).parse().unwrap(),
     );
+    // A POST's answer, its errors too, is an action's: never stored. Set here, the one layer that
+    // sees every API and website answer with its request's method. `/mcp`, outside it, sets no
+    // freshness, and no cache stores a POST's answer without it.
     if method == Method::POST {
         CachePolicy::NoStore.apply(response.headers_mut());
-        response.headers_mut().remove(ETAG);
     }
     response
 }
