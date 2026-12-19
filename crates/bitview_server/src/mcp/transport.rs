@@ -4,17 +4,18 @@
 use std::sync::Arc;
 
 use axum::{
-    Json,
-    body::Body,
+    BoxError, Json,
+    body::{Body, Bytes},
     extract::{Request, State},
     http::{
         HeaderMap, HeaderValue, Method, StatusCode,
-        header::{ACCEPT, ALLOW, CACHE_CONTROL, CONTENT_TYPE, VARY},
+        header::{ALLOW, CACHE_CONTROL, CONTENT_TYPE, VARY},
     },
     middleware::Next,
     response::{IntoResponse, Response},
 };
-use http_body_util::BodyExt;
+use bitview_http::{accepts, media_type};
+use http_body_util::{BodyExt, LengthLimitError, Limited};
 use serde_json::json;
 use tokio::time::timeout;
 
@@ -47,7 +48,7 @@ pub async fn post(State(state): State<Arc<AppState>>, request: Request) -> Respo
     let json_body = headers
         .get(CONTENT_TYPE)
         .and_then(|header| header.to_str().ok())
-        .is_some_and(|header| header.split(';').next().unwrap().trim().eq_ignore_ascii_case(JSON));
+        .is_some_and(|header| media_type(header).eq_ignore_ascii_case(JSON));
     if !json_body {
         return plain(StatusCode::UNSUPPORTED_MEDIA_TYPE, "Unsupported Media Type: Content-Type must be application/json");
     }
@@ -78,20 +79,17 @@ pub async fn post(State(state): State<Arc<AppState>>, request: Request) -> Respo
 
 pub enum BodyError {
     TooLarge,
-    Failed(axum::Error),
+    Failed(BoxError),
 }
 
-/// A whole body, counted as it arrives whatever its framing says, refused past `max` bytes.
-pub async fn read_capped(mut body: Body, max: usize) -> Result<Vec<u8>, BodyError> {
-    let mut bytes = Vec::new();
-    while let Some(frame) = body.frame().await {
-        let data = frame.map_err(BodyError::Failed)?.into_data().unwrap_or_default();
-        if data.len() > max - bytes.len() {
-            return Err(BodyError::TooLarge);
-        }
-        bytes.extend_from_slice(&data);
+/// A whole body, counted as it arrives whatever its framing says, refused past `max` bytes. A body
+/// of one frame (a prepared answer) comes back as it is, without a copy.
+pub async fn read_capped(body: Body, max: usize) -> Result<Bytes, BodyError> {
+    match Limited::new(body, max).collect().await {
+        Ok(collected) => Ok(collected.to_bytes()),
+        Err(error) if error.is::<LengthLimitError>() => Err(BodyError::TooLarge),
+        Err(error) => Err(BodyError::Failed(error)),
     }
-    Ok(bytes)
 }
 
 /// `GET /mcp` (and its `HEAD`) is the page. As an event stream it is MCP's GET stream, which this server has not.
@@ -143,50 +141,4 @@ fn varies_by_accept(headers: &HeaderMap) -> bool {
         .filter_map(|vary| vary.to_str().ok())
         .flat_map(|vary| vary.split(','))
         .any(|name| name.trim().eq_ignore_ascii_case("accept"))
-}
-
-/// Whether any `Accept` header names `media` (any case, its parameters aside), not refused with a zero weight.
-fn accepts(headers: &HeaderMap, media: &str) -> bool {
-    headers
-        .get_all(ACCEPT)
-        .iter()
-        .filter_map(|accept| accept.to_str().ok())
-        .flat_map(|accept| split_unquoted(accept, ','))
-        .any(|range| {
-            let mut parts = split_unquoted(range, ';');
-            parts.next().is_some_and(|essence| essence.trim().eq_ignore_ascii_case(media))
-                && parts.all(|parameter| {
-                    parameter.split_once('=').is_none_or(|(name, weight)| {
-                        !name.trim().eq_ignore_ascii_case("q") || weight_accepts(weight.trim())
-                    })
-                })
-        })
-}
-
-/// RFC 9110 §12.4.2 allows three decimals. A weight outside that grammar is ignored rather than refusing the range, so
-/// only an explicit zero refuses it.
-fn weight_accepts(weight: &str) -> bool {
-    let (whole, fraction) = weight.split_once('.').unwrap_or((weight, ""));
-    if fraction.len() > 3 || !fraction.bytes().all(|digit| digit.is_ascii_digit()) {
-        return true;
-    }
-    whole != "0" || fraction.bytes().any(|digit| digit != b'0')
-}
-
-/// A header's text split at `delimiter` outside its quoted strings (`\` escaping within them), as RFC 9110 reads a
-/// list and its parameters.
-fn split_unquoted(text: &str, delimiter: char) -> impl Iterator<Item = &str> {
-    let (mut quoted, mut escaped) = (false, false);
-    text.split(move |character| {
-        if escaped {
-            escaped = false;
-        } else if quoted && character == '\\' {
-            escaped = true;
-        } else if character == '"' {
-            quoted = !quoted;
-        } else if !quoted && character == delimiter {
-            return true;
-        }
-        false
-    })
 }

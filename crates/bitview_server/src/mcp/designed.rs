@@ -146,7 +146,7 @@ async fn on_chain(state: &AppState, query: &str) -> Result<Option<Value>, String
         let Some(got) = state.found(&format!("/api/block-height/{height}")).await? else {
             return Ok(None);
         };
-        let hash = String::from_utf8(got.body).map_err(|_| "Bitview API returned a block hash that isn't UTF-8")?;
+        let hash = String::from_utf8(got.body.into()).map_err(|_| "Bitview API returned a block hash that isn't UTF-8")?;
         return Ok(Some(block(hash.trim(), height)));
     }
     if query.len() == 64 && query.bytes().all(|byte| byte.is_ascii_hexdigit()) {
@@ -299,7 +299,7 @@ fn clipped(title: &str) -> String {
 
 impl AppState {
     async fn text(&self, path: &str) -> Result<String, String> {
-        String::from_utf8(self.get(path).await?.body).map_err(|_| "Bitview API returned invalid UTF-8 text".to_owned())
+        String::from_utf8(self.get(path).await?.body.into()).map_err(|_| "Bitview API returned invalid UTF-8 text".to_owned())
     }
 
     async fn json(&self, path: &str) -> Result<Value, String> {

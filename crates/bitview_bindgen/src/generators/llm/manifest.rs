@@ -495,8 +495,9 @@ fn localize_refs(value: &mut Value, pending: &mut VecDeque<String>) -> io::Resul
     Ok(())
 }
 
-/// The MCP bridge forwards tools as-is: each must be a read-only GET on a safe local path whose
-/// `{placeholders}` are exactly its path parameters, with unique parameter names.
+/// The server's MCP tools call their operations as they are: each must be a read-only GET on a
+/// safe local path whose `{placeholders}` are exactly its path parameters, with unique parameter
+/// names, answering text (a tool answers in text blocks).
 fn validate_http(endpoint: &Endpoint, name: &str) -> io::Result<()> {
     let invalid = |reason: &str| {
         Err(io::Error::new(
@@ -509,6 +510,9 @@ fn validate_http(endpoint: &Endpoint, name: &str) -> io::Result<()> {
     };
     if endpoint.method != "GET" {
         return invalid("is not a read-only GET operation; mark it x-mcp-ignore");
+    }
+    if endpoint.returns_binary() {
+        return invalid("answers binary, which no tool carries; mark it x-mcp-ignore");
     }
     let path = &endpoint.path;
     if !path.starts_with('/')
