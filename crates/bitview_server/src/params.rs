@@ -75,6 +75,7 @@ pub struct TxidsParam {
     /// Transaction IDs to look up (at most `txids_per_request` of `x-limits` in `/openapi.json`).
     #[serde(rename = "txId[]")]
     #[schemars(length(min = 1, max = MAX_TXIDS))]
+    #[schemars(example = &["4a5e1e4baab89f3a32518a88c31bc87f618f76673e2cc77ab2127b7afdeda33b"])]
     pub txids: Vec<Txid>,
 }
 

@@ -1093,6 +1093,7 @@ dependencies = [
  "brk_rpc",
  "brk_types",
  "derive_more",
+ "futures-util",
  "http-body-util",
  "hyper",
  "hyper-util",

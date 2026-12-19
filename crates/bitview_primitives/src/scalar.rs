@@ -278,7 +278,7 @@ macro_rules! scalar {
             }
         }
 
-        ::brk_types::impl_float_ord_format!($name);
+        ::brk_types::impl_float_ord_format!($name, $repr);
     };
 }
 

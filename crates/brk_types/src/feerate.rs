@@ -306,6 +306,12 @@ impl Display for FeeRate {
 #[cfg(feature = "storage")]
 impl Formattable for FeeRate {
     const UNDEFINED: bool = true;
+    const NUMBER: bool = true;
+
+    #[inline(always)]
+    fn to_f64(&self) -> f64 {
+        f64::from(*self)
+    }
 
     #[inline(always)]
     fn is_undefined(&self) -> bool {

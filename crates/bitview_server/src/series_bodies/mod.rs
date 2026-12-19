@@ -21,6 +21,9 @@ pub struct SeriesBodies {
     pub info: Etag,
     pub search_query: Arc<Semaphore>,
     pub data_query: Arc<Semaphore>,
+    /// Formulas apart from series reads: distinct formulas miss the CDN's cache, so a flood of
+    /// them slows only formulas. Two at once, each one core, like the share cards.
+    pub compute_query: Arc<Semaphore>,
 }
 
 impl SeriesBodies {
@@ -44,6 +47,7 @@ impl SeriesBodies {
             })),
             search_query: Arc::new(Semaphore::new(query_capacity)),
             data_query: Arc::new(Semaphore::new(query_capacity)),
+            compute_query: Arc::new(Semaphore::new(2)),
         }
     }
 }

@@ -27,6 +27,13 @@ macro_rules! impl_int_format {
             fn write_to(&self, buf: &mut Vec<u8>) {
                 vecdb::Formattable::write_to(&self.0, buf)
             }
+
+            const NUMBER: bool = true;
+
+            #[inline(always)]
+            fn to_f64(&self) -> f64 {
+                vecdb::Formattable::to_f64(&self.0)
+            }
         }
     };
     ($t:ty, nullable) => {
@@ -44,6 +51,13 @@ macro_rules! impl_int_format {
             #[inline(always)]
             fn write_to(&self, buf: &mut Vec<u8>) {
                 vecdb::Formattable::write_to(&self.0, buf)
+            }
+
+            const NUMBER: bool = true;
+
+            #[inline(always)]
+            fn to_f64(&self) -> f64 {
+                vecdb::Formattable::to_f64(&self.0)
             }
         }
     };
@@ -184,7 +198,7 @@ macro_rules! impl_integer_index {
     };
 }
 
-/// NaN-aware total order and formatting for a float newtype `$t(float)`: NaN equals itself and
+/// NaN-aware total order and formatting for a float newtype `$t($repr)`: NaN equals itself and
 /// orders first, and a non-finite value is written as JSON `null` / an empty CSV cell (an
 /// undefined value: `Formattable::UNDEFINED`).
 ///
@@ -192,7 +206,7 @@ macro_rules! impl_integer_index {
 /// calling crate gets `ryu` through `brk_types`.
 #[macro_export]
 macro_rules! impl_float_ord_format {
-    ($t:ty) => {
+    ($t:ty, $repr:ty) => {
         impl PartialEq for $t {
             #[inline]
             fn eq(&self, other: &Self) -> bool {
@@ -231,6 +245,14 @@ macro_rules! impl_float_ord_format {
             }
         }
 
+        // `$repr` must be the float inside, which DECIMAL_F64 reads: this fails to build otherwise.
+        const _: fn(&$t) -> &$repr = {
+            fn inner(value: &$t) -> &$repr {
+                &value.0
+            }
+            inner
+        };
+
         #[cfg(feature = "storage")]
         impl vecdb::Formattable for $t {
             const UNDEFINED: bool = true;
@@ -243,6 +265,14 @@ macro_rules! impl_float_ord_format {
             #[inline(always)]
             fn write_to(&self, buf: &mut Vec<u8>) {
                 vecdb::Formattable::write_to(&self.0, buf)
+            }
+
+            const NUMBER: bool = true;
+            const DECIMAL_F64: bool = <$repr as vecdb::Formattable>::DECIMAL_F64;
+
+            #[inline(always)]
+            fn to_f64(&self) -> f64 {
+                vecdb::Formattable::to_f64(&self.0)
             }
 
             /// The float's own: one finiteness check on the hot path.

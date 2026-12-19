@@ -1,10 +1,9 @@
-//! Bitview's MCP server at `/mcp`: stateless and read-only, one tool per MCP-visible API operation. A tool call is
-//! the API request it names, sent to this server's own router: the same handler, admission and answer as over HTTP,
-//! without a socket.
+//! Bitview's MCP server at `/mcp`: stateless and read-only. `tools/list` names the designed tools, one per kind of
+//! question, and `read_api`, which reaches every MCP-visible API operation by its id. Each call reads the API from
+//! this server's own router: the same handlers, admission and answers as over HTTP, without a socket.
 
 use std::{future::ready, sync::Arc, time::Duration};
 
-use aide::openapi::OpenApi;
 use axum::{
     Router,
     body::{Body, Bytes},
@@ -17,7 +16,10 @@ use axum::{
     routing::{any, get, post},
 };
 use bitview_http::BITVIEW_HEIGHT;
-use serde_json::{Map, Value, json};
+use serde_json::{
+    Map, Value, json,
+    value::{RawValue, to_raw_value},
+};
 use tower::ServiceExt;
 use tower_http::cors::CorsLayer;
 
@@ -29,6 +31,7 @@ mod catalog;
 mod cite;
 mod designed;
 mod discovery;
+mod guide;
 mod logo;
 mod page;
 mod protocol;
@@ -42,8 +45,8 @@ pub use protocol::SUPPORTED_PROTOCOL_VERSIONS;
 pub const PATH: &str = "/mcp";
 /// The name the server goes by on its page, its card and in its info.
 const DISPLAY_NAME: &str = "Bitview";
-/// The largest answer a call returns: every default answer fits (the largest, a raw URPD of all coins, is 1.3 MB),
-/// and more is past what an assistant reads.
+/// The most a call reads from the API, all its reads together: every default answer fits (the largest, a raw URPD of
+/// all coins, is 1.3 MB), and more is past what an assistant reads.
 const MAX_ANSWER_BYTES: usize = 2 * 1024 * 1024;
 const MAX_API_ERROR_BYTES: usize = 2_048;
 /// The longest answer a citation repeats as its value: a number, a hash, a date.
@@ -55,15 +58,15 @@ pub struct AppState {
     catalog: Catalog,
     /// The API, with every layer it answers through.
     api: Router,
-    /// The public origin, which names a binary answer's resource.
+    /// The public origin, which answers cite.
     site_url: String,
     server_meta: Map<String, Value>,
     results: Results,
 }
 
-/// The MCP routes, for `site_url` (the public origin, no trailing slash), calling `api`, which `openapi` documents.
-pub fn router(api: Router, openapi: &OpenApi, site_url: &str) -> Router {
-    let catalog = Catalog::embedded();
+/// The MCP routes, for `site_url` (the public origin, no trailing slash), calling `api`.
+pub fn router(api: Router, site_url: &str) -> Router {
+    let catalog = Catalog::embedded(site_url);
     let public_url = format!("{site_url}{PATH}");
     let logo_url = format!("{public_url}/{}", logo::PATH);
     let server_name = discovery::server_name(DISPLAY_NAME, site_url);
@@ -76,10 +79,7 @@ pub fn router(api: Router, openapi: &OpenApi, site_url: &str) -> Router {
     });
     let server_meta = server_meta(&server_name);
     let results = Results::new(server_info, &server_meta, catalog.instructions(), catalog.tools_json(), catalog.skill());
-    let home = page::route(
-        page::render(DISPLAY_NAME, &public_url, &logo_url, site_url, &catalog, openapi),
-        site_url,
-    );
+    let home = page::route(page::render(DISPLAY_NAME, &public_url, &logo_url, site_url), site_url);
     // One privacy policy, one set of terms and one support page cover every Bitview service: the site's.
     let site_pages = ["privacy", "terms", "support"]
         .into_iter()
@@ -107,72 +107,22 @@ pub fn router(api: Router, openapi: &OpenApi, site_url: &str) -> Router {
 }
 
 impl AppState {
-    /// Calls a tool; `None` for a name the catalog doesn't have.
+    /// Calls a tool; `None` for a name `tools/list` doesn't have.
     async fn call(&self, name: &str, arguments: &Map<String, Value>) -> Option<ToolResult> {
-        if let Some(tool) = designed::find(name) {
-            return Some(match tool.call(self, arguments).await {
-                Ok(text) => self.tool_text(text),
-                Err(error) => self.tool_error(error),
-            });
-        }
-        let operation = self.catalog.operation(name)?;
-        let path = match tools::api_path(operation, arguments) {
-            Ok(path) => path,
-            Err(error) => return Some(self.tool_error(error)),
-        };
-        let got = match self.get(&path).await {
-            Ok(got) => got,
-            Err(error) => return Some(self.tool_error(error)),
-        };
-        // A 204 has no content: the tool answers JSON `null`, as the clients' `OrNull` and
-        // `_or_none` methods do.
-        let (mut blocks, value) = if got.status == StatusCode::NO_CONTENT {
-            (vec![text_block("null".to_owned())], None)
-        } else {
-            // JSON, CSV or plain text (bindgen keeps binary answers out of the catalog), JSON
-            // passed through unparsed so every number stays exact.
-            match String::from_utf8(got.body.into()) {
-                Ok(text) => {
-                    // The citation repeats an answer that is one value (a latest value, a hash), never more.
-                    let value = (text.len() <= MAX_CITED_VALUE_BYTES && !text.contains(['{', '[', '\n']))
-                        .then(|| text.clone());
-                    (vec![text_block(text)], value)
-                }
-                Err(_) => return Some(self.tool_error("Bitview API returned invalid UTF-8 text")),
-            }
-        };
-        // A series asked by an earlier id answers as it did; the note names the current one.
-        if let Some(canonical) = &got.canonical {
-            blocks.push(text_block(format!(
-                "A series id in this call is an earlier id, answering as the series it names now, \
-                 with the same meaning and unit; by its current id this call is `GET {canonical}`"
-            )));
-        }
-        let line = cite::line(self, arguments, got.canonical.as_deref().unwrap_or(&path), got.as_of, value.as_deref()).await;
-        blocks.push(text_block(line));
-        Some(ToolResult {
-            content: Value::Array(blocks),
-            is_error: false,
-            meta: self.server_meta.clone(),
+        let tool = designed::find(name)?;
+        Some(match tool.call(self, arguments).await {
+            Ok(text) => self.tool_text(text),
+            Err(error) => self.tool_error(error),
         })
     }
 
     /// Reads `path` from this server's own API, as an HTTP client would.
     async fn get(&self, path: &str) -> Result<Got, String> {
-        self.answer(path).await?.success()
+        self.answer(path, MAX_ANSWER_BYTES).await?.success()
     }
 
-    /// Like [`Self::get`], with `None` for an answer naming nothing: 404, or 400 for an id of the wrong form.
-    async fn found(&self, path: &str) -> Result<Option<Got>, String> {
-        let got = self.answer(path).await?;
-        if matches!(got.status, StatusCode::NOT_FOUND | StatusCode::BAD_REQUEST) {
-            return Ok(None);
-        }
-        got.success().map(Some)
-    }
-
-    /// `path`'s answer whatever its status.
-    async fn answer(&self, path: &str) -> Result<Got, String> {
+    /// `path`'s answer whatever its status, refused past `max_bytes`.
+    async fn answer(&self, path: &str, max_bytes: usize) -> Result<Got, String> {
         let request = Request::get(path)
             .header(ACCEPT, "application/json, text/plain, text/csv")
             .body(Body::empty())
@@ -180,20 +130,25 @@ impl AppState {
         let response = self.api.clone().oneshot(request).await.unwrap_or_else(|never| match never {});
         let status = response.status();
         let headers = response.headers();
+        let content_type = headers
+            .get("content-type")
+            .and_then(|value| value.to_str().ok())
+            .unwrap_or_default()
+            .split(';')
+            .next()
+            .unwrap()
+            .trim()
+            .to_ascii_lowercase();
         let canonical = canonical_request(headers);
         let as_of = headers
             .get(BITVIEW_HEIGHT)
             .and_then(|value| value.to_str().ok()?.parse().ok());
-        let body = match read_capped(response.into_body(), MAX_ANSWER_BYTES).await {
+        let body = match read_capped(response.into_body(), max_bytes).await {
             Ok(body) => body,
-            Err(BodyError::TooLarge) => return Err(format!(
-                "This answer is over {} MiB, the most a call returns: ask for less, with a shorter range, a smaller \
-                 limit or a coarser resolution",
-                MAX_ANSWER_BYTES / (1024 * 1024)
-            )),
+            Err(BodyError::TooLarge) => return Err(too_large()),
             Err(BodyError::Failed(error)) => return Err(format!("Bitview API response read failed: {error}")),
         };
-        Ok(Got { status, canonical, as_of, body })
+        Ok(Got { status, content_type, canonical, as_of, body })
     }
 
     fn tool_text(&self, text: String) -> ToolResult {
@@ -216,6 +171,7 @@ impl AppState {
 /// An API answer.
 struct Got {
     status: StatusCode,
+    content_type: String,
     /// The same request by current series ids, when it named an earlier one.
     canonical: Option<String>,
     /// The last block a series answer holds data of.
@@ -246,6 +202,58 @@ impl Got {
             format!("Bitview API returned HTTP {status}: {detail}")
         })
     }
+
+    fn is_json(&self) -> bool {
+        self.content_type == "application/json" || self.content_type.ends_with("+json")
+    }
+
+    fn utf8(self) -> Result<String, String> {
+        String::from_utf8(self.body.into()).map_err(|_| "Bitview API returned invalid UTF-8 text".to_owned())
+    }
+
+    /// The answer as text, trimmed in place.
+    fn text(self) -> Result<String, String> {
+        let mut text = self.utf8()?;
+        text.truncate(text.trim_end().len());
+        text.drain(..text.len() - text.trim_start().len());
+        Ok(text)
+    }
+
+    /// The answer as JSON, its bytes as the API wrote them, so every number stays exact (an f64 holds fewer digits
+    /// than a BTC amount past 2^53 sats): `null` for no content, and text as a string.
+    fn json(self) -> Result<Box<RawValue>, String> {
+        if self.status == StatusCode::NO_CONTENT {
+            return Ok(RawValue::NULL.to_owned());
+        }
+        if self.is_json() {
+            return RawValue::from_string(self.utf8()?).map_err(invalid_json);
+        }
+        Ok(to_raw_value(&self.text()?).expect("a string serializes"))
+    }
+
+    /// The answer parsed, for a caller reading its fields: `null` for no content, and text as a string.
+    fn value(self) -> Result<Value, String> {
+        if self.status == StatusCode::NO_CONTENT {
+            return Ok(Value::Null);
+        }
+        if self.is_json() {
+            return serde_json::from_slice(&self.body).map_err(invalid_json);
+        }
+        self.text().map(Value::String)
+    }
+}
+
+/// Past [`MAX_ANSWER_BYTES`].
+fn too_large() -> String {
+    format!(
+        "This answer is over {} MiB, the most a call returns: ask for less, with fewer parts, a shorter range, a \
+         smaller limit or a coarser resolution",
+        MAX_ANSWER_BYTES / (1024 * 1024)
+    )
+}
+
+fn invalid_json(error: serde_json::Error) -> String {
+    format!("Bitview API returned invalid JSON: {error}")
 }
 
 /// The request a `Link: <…>; rel="canonical"` header names, if the response has one.

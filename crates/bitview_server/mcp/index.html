@@ -161,12 +161,9 @@
       .cmd code { flex: 1; padding-top: 0.3rem; color: var(--ink); }
       .note { margin-top: 1.25rem; color: var(--dim); font-size: 0.9375rem; max-width: 44rem; }
 
-      .tools { columns: 3 13rem; column-gap: 2rem; }
-      .group { break-inside: avoid; margin-bottom: 1.25rem; }
-      .group h3 { font: 600 0.9375rem/1.4 var(--sans); }
-      .group h3 span { color: var(--dim); font-weight: 400; }
-      .group ul { list-style: none; padding: 0; margin-top: 0.2rem; }
-      .group li { font-size: 0.875rem; line-height: 1.4; color: var(--dim); }
+      .tools { columns: 3 13rem; column-gap: 2rem; list-style: none; padding: 0; }
+      .tools li { break-inside: avoid; margin-bottom: 1.25rem; color: var(--dim); }
+      .tools b { display: block; margin-bottom: 0.2rem; font: 600 0.9375rem/1.4 var(--sans); color: var(--ink); }
       .facts p { max-width: 44rem; }
       .facts p + p { margin-top: 0.85rem; }
       .facts b { font-weight: 600; }
@@ -255,14 +252,14 @@
 
       <section class="part wrap" aria-labelledby="tools">
         <h2 id="tools">All {{TOOL_COUNT}} tools</h2>
-        <div class="tools">{{TOOL_INDEX}}</div>
+        <ul class="tools">{{TOOL_INDEX}}</ul>
       </section>
 
       <section class="part wrap" aria-labelledby="terms">
         <h2 id="terms">What it is, and isn't</h2>
         <div class="facts">
           <p><b>Read from a full node.</b> Every answer above came from this server's tools as the page loaded. Series update as each block is processed; the mempool about once a second.</p>
-          <p><b>Read-only.</b> No private keys: it cannot sign, broadcast, hold or move bitcoin. Each tool call is one GET to the <a href="{{API_URL}}/api">Bitview API</a>; the <a href="{{API_URL}}/privacy/">privacy policy</a> says what is logged.</p>
+          <p><b>Read-only.</b> No private keys: it cannot sign, broadcast, hold or move bitcoin. Each tool call reads the <a href="{{API_URL}}/api">Bitview API</a>; the <a href="{{API_URL}}/privacy/">privacy policy</a> says what is logged.</p>
           <p><b>Free and open.</b> MIT-licensed, no account, <a href="https://bitview.space/dev/">yours to run</a>. <a href="{{API_URL}}/health">Health</a> is public; there is no service-level commitment.</p>
         </div>
       </section>

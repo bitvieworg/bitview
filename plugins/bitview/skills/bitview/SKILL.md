@@ -45,7 +45,7 @@ Traps:
 ## Other endpoints
 
 - Server: `/health`, `/version`, `/api.json`, `/openapi.json`, `/api/server/disk`, `/api/server/logs`, `/api/server/sync`, `/api/server/audits`, `/api/server/audit/{hash}`
-- Series: `/api/series[/list|/count|/indexes|/{series}/{index}/len|/{series}/{index}/data|/{series}/{index}/version]`
+- Series: `/api/series[/list|/count|/compute|/indexes|/{series}/{index}/len|/{series}/{index}/data|/{series}/{index}/version]`
 - General: `/api/v1/prices`, `/api/v1/historical-price`, `/api/v1/difficulty-adjustment`
 - Addresses: `/api/address/breakdown`, `/api/address/{address}[/txs|/utxo|/exposed|/txs/chain|/txs/mempool|/txs/chain/{after_txid}]`, `/api/address/exposed-balances`, `/api/v1/validate-address/{address}`, `/api/address/hash-prefix/{address_type}/{prefix}`
 - Blocks: `/api/blocks[/tip/hash|/{height}|/tip/height]`, `/api/v1/blocks[/{height}]`, `/api/block/{hash}[/raw|/txs|/txids|/header|/status|/txid/{index}|/txs/{start_index}]`, `/api/v1/chain-tips`, `/api/v1/stale-tips[/{height}]`, `/api/v1/block/{hash}`, `/api/block-height/{height}`, `/api/v1/mining/blocks/timestamp/{timestamp}`

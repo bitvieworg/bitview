@@ -36,3 +36,27 @@ impl From<(Index, SeriesList, DataRangeFormat)> for SeriesSelection {
         }
     }
 }
+
+/// The longest formula `ComputeSelection` takes, in bytes.
+pub const MAX_FORMULA_BYTES: usize = 1000;
+
+with_range! {
+    #[derive(Clone, Debug, Deserialize, JsonSchema)]
+    #[serde(deny_unknown_fields)]
+    pub struct ComputeSelection {
+        /// The formula, over series ids: numbers, `+ - * / ^`, comparisons and functions. The first
+        /// example names no series, so it answers alone; the others need `index`.
+        #[schemars(
+            example = &"(5896.5 - 7037.9) / 7037.9 * 100",
+            example = &"count(price_close < realized_price)",
+            example = &"market_cap / realized_cap",
+            example = &"argmax(sma(tx_count, 7))",
+            extend("maxLength" = MAX_FORMULA_BYTES)
+        )]
+        pub formula: String,
+
+        /// The index the formula's series are read at: needed when it names one.
+        #[serde(default)]
+        pub index: Option<Index>,
+    }
+}

@@ -8,6 +8,13 @@ pub trait Formattable {
     /// Whether a value can be missing (`Option`), written as JSON `null`.
     const MISSING: bool = false;
 
+    /// Whether values are numbers, read by [`Self::to_f64`].
+    const NUMBER: bool = false;
+
+    /// Whether [`Self::to_f64`] writes the value's decimal and parses it (an f32's shortest, so a
+    /// value reads as its JSON prints it), several times the cost of a cast.
+    const DECIMAL_F64: bool = false;
+
     /// Whether this value is undefined (NaN, or the type's sentinel): JSON `null`, an empty CSV
     /// cell, and a value statistics leave out. A type that has one declares [`Self::UNDEFINED`].
     #[inline(always)]
@@ -18,6 +25,13 @@ pub trait Formattable {
     /// Write formatted UTF-8 bytes; the default `fmt_csv` and `fmt_json` delegate here for a
     /// defined value.
     fn write_to(&self, buf: &mut Vec<u8>);
+
+    /// The number this value's JSON writes, for arithmetic over a series. Read only where
+    /// [`Self::NUMBER`] and the value isn't undefined (a sentinel reads as its own number).
+    #[inline(always)]
+    fn to_f64(&self) -> f64 {
+        f64::NAN
+    }
 
     /// Write one CSV cell, empty for an undefined value. Override for types needing CSV escaping
     /// ([`escape_csv_cell`]).
@@ -325,6 +339,13 @@ macro_rules! impl_formattable_uint {
                 fn write_to(&self, buf: &mut Vec<u8>) {
                     write_u64(*self as u64, buf);
                 }
+
+                const NUMBER: bool = true;
+
+                #[inline(always)]
+                fn to_f64(&self) -> f64 {
+                    *self as f64
+                }
             }
         )*
     };
@@ -337,6 +358,13 @@ macro_rules! impl_formattable_sint {
                 #[inline(always)]
                 fn write_to(&self, buf: &mut Vec<u8>) {
                     write_i64(*self as i64, buf);
+                }
+
+                const NUMBER: bool = true;
+
+                #[inline(always)]
+                fn to_f64(&self) -> f64 {
+                    *self as f64
                 }
             }
         )*
@@ -352,6 +380,13 @@ macro_rules! impl_formattable_int128 {
                     let mut b = itoa::Buffer::new();
                     buf.extend_from_slice(b.format(*self).as_bytes());
                 }
+
+                const NUMBER: bool = true;
+
+                #[inline(always)]
+                fn to_f64(&self) -> f64 {
+                    *self as f64
+                }
             }
         )*
     };
@@ -363,9 +398,16 @@ impl_formattable_int128!(u128, i128);
 
 /// A non-finite float is undefined: JSON `null`, an empty CSV cell.
 macro_rules! impl_formattable_float {
-    ($t:ty, $writer:ident) => {
+    ($t:ty, $writer:ident, $decimal:literal, $to_f64:expr) => {
         impl Formattable for $t {
             const UNDEFINED: bool = true;
+            const NUMBER: bool = true;
+            const DECIMAL_F64: bool = $decimal;
+
+            #[inline(always)]
+            fn to_f64(&self) -> f64 {
+                $to_f64(*self)
+            }
 
             #[inline(always)]
             fn is_undefined(&self) -> bool {
@@ -392,8 +434,11 @@ macro_rules! impl_formattable_float {
     };
 }
 
-impl_formattable_float!(f32, write_finite_f32);
-impl_formattable_float!(f64, write_finite_f64);
+// An f32 as the shortest decimal its JSON writes (`0.3`, not its binary 0.30000001192092896).
+impl_formattable_float!(f32, write_finite_f32, true, |value: f32| {
+    ryu::Buffer::new().format_finite(value).parse::<f64>().expect("ryu writes a float")
+});
+impl_formattable_float!(f64, write_finite_f64, false, |value: f64| value);
 
 impl Formattable for bool {
     #[inline(always)]
@@ -424,6 +469,13 @@ impl<T: Formattable, const N: usize> Formattable for [T; N] {
 impl<T: Formattable> Formattable for Option<T> {
     const UNDEFINED: bool = T::UNDEFINED;
     const MISSING: bool = true;
+    const NUMBER: bool = T::NUMBER;
+    const DECIMAL_F64: bool = T::DECIMAL_F64;
+
+    #[inline]
+    fn to_f64(&self) -> f64 {
+        self.as_ref().map_or(f64::NAN, T::to_f64)
+    }
 
     /// A present value's own; a missing one is missing, not undefined.
     #[inline]

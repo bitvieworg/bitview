@@ -5,6 +5,23 @@ use crate::{command::Command, parameter::Parameter, request_body::RequestBody};
 #[rustfmt::skip]
 pub static COMMANDS: &[Command] = &[
     Command {
+        name: "compute-series",
+        method: "GET",
+        path: "/api/series/compute",
+        summary: "Compute a formula over series",
+        description: "Evaluates a formula over series ids from `search_series`, on the server, on one index and range (rows selected as `get_series` selects them). Row by row: numbers, `+ - * / ^`, comparisons `< > <= >= == !=` (true or false; arithmetic reads true as 1; they don't chain: `(a < x) * (x < b)` is true where both hold), `abs`, `log`, `log10`, `sqrt`, `exp`, `min(a, b)`, `max(a, b)`, `sma(x, n)`, `lag(x, n)`, `change(x, n)` (`n` rows back; earlier rows are read for them), `cumsum(x)` (from the range's start), `cummax(x)` and `cummin(x)` (the highest or lowest since the series began). Or one value over the range: `sum`, `mean`, `median`, `min`, `max`, `first`, `last`, `count` (rows present and not false, so `count(x > 3)` counts the rows where it holds), `argmax` or `argmin` (the highest or lowest value, its row, and on a calendar index its date). Nulls stay null and are left out of reductions. Answers `{\"value\": …}`, or row by row `{\"index\", \"start\", \"end\", \"data\"}`. Examples: `count(price_close < realized_price)` on `day1` over 2024; `argmax(fees)` over a year of `height`; `market_cap / realized_cap` at a date; `(5896.5 - 7037.9) / 7037.9 * 100` (numbers alone need no index). Bounds: 1000 bytes, 64 terms, 10 levels of nesting, 8 series, and 2000000 units of work: rows read (earlier rows windows need included) × the formula's cost per row, where each number, series and operation costs 1 except ^ 16, exp 8, log 6, log10 6, sma 4, median 4, and each distinct series read adds 6 (40 for a series read through its decimals: 32-bit floats, and exact BTC sums).",
+        path_parameters: &[
+        ],
+        query_parameters: &[
+            Parameter { api_name: "formula", name: "formula", required: true, value_name: "string", repeatable: false, description: Some("The formula, over series ids: numbers, `+ - * / ^`, comparisons and functions. The first\nexample names no series, so it answers alone; the others need `index`.") },
+            Parameter { api_name: "index", name: "index", required: false, value_name: "Index", repeatable: false, description: Some("The index the formula's series are read at: needed when it names one.") },
+            Parameter { api_name: "start", name: "start", required: false, value_name: "RangeIndex", repeatable: false, description: Some("Inclusive start: integer index, date (YYYY-MM-DD), or UTC timestamp (YYYY-MM-DDTHH:MM:SSZ, optionally with a fraction of 1 to 9 digits before the Z). Negative integers count from end. A date or timestamp selects the time bucket that holds it; on `height`, the first block at or after it (a date is midnight UTC) by the running maximum of block times, so a block in range can be stamped a little before it; on `difficulty_epoch` and `halving_epoch`, the epoch holding that block.") },
+            Parameter { api_name: "end", name: "end", required: false, value_name: "RangeIndex", repeatable: false, description: Some("Exclusive end: integer index, date (YYYY-MM-DD), or UTC timestamp (YYYY-MM-DDTHH:MM:SSZ, optionally with a fraction of 1 to 9 digits before the Z). Negative integers count from end. A date or timestamp selects a row as `start` does, and that row is left out: on `month1`, `end=2025-02-28` still falls in February, so with `start=2025-02-01` nothing returns; `end=2025-03-01` includes February.") },
+            Parameter { api_name: "limit", name: "limit", required: false, value_name: "Limit", repeatable: false, description: Some("Maximum number of values to return; with `end` too, the tighter of the two applies. Omitted, the rest of the range.") },
+        ],
+        request_body: None,
+    },
+    Command {
         name: "get-address",
         method: "GET",
         path: "/api/address/{address}",

@@ -173,6 +173,14 @@ where
         self.get().write_to(buf)
     }
 
+    const NUMBER: bool = T::NUMBER;
+    const DECIMAL_F64: bool = T::DECIMAL_F64;
+
+    #[inline(always)]
+    fn to_f64(&self) -> f64 {
+        self.get().to_f64()
+    }
+
     #[inline(always)]
     fn fmt_csv(&self, buf: &mut Vec<u8>) {
         self.get().fmt_csv(buf)

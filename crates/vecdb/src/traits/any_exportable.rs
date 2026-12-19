@@ -28,6 +28,14 @@ pub trait AnyExportableVec: AnyVec + Any {
     ) -> Result<()>;
 
     fn create_writer(&self, from: Option<i64>, to: Option<i64>) -> Box<dyn ValueWriter + '_>;
+
+    /// Appends rows `from..to` as numbers, `null` as NaN, to `out`; `false`, reading nothing,
+    /// when the values aren't numbers ([`Formattable::NUMBER`]).
+    fn read_f64(&self, from: usize, to: usize, out: &mut Vec<f64>) -> bool;
+
+    /// Whether [`Self::read_f64`] goes through each value's decimal
+    /// ([`Formattable::DECIMAL_F64`]).
+    fn decimal_f64(&self) -> bool;
 }
 
 impl<V> AnyExportableVec for V
@@ -111,6 +119,21 @@ where
             values: Vec::with_capacity(chunk_size.min(to.saturating_sub(at))),
             next: 0,
         })
+    }
+    fn read_f64(&self, from: usize, to: usize, out: &mut Vec<f64>) -> bool {
+        if !V::T::NUMBER {
+            return false;
+        }
+        let to = to.min(self.len());
+        out.reserve(to.saturating_sub(from));
+        self.for_each_range_at(from, to, |value: V::T| {
+            out.push(if value.is_undefined() { f64::NAN } else { value.to_f64() });
+        });
+        true
+    }
+
+    fn decimal_f64(&self) -> bool {
+        V::T::DECIMAL_F64
     }
 }
 

@@ -89,6 +89,7 @@ impl JsonSchema for HeightOrDate {
             "description": "A confirmed point of the chain: a block height (`840000`) or a UTC calendar day \
                 (`YYYY-MM-DD`).",
             "anyOf": [generator.subschema_for::<Height>(), generator.subschema_for::<Date>()],
+            "examples": [840000, "2024-04-20"],
         })
     }
 }

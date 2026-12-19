@@ -20,13 +20,12 @@ mod skill;
 const BASE_URL: &str = "https://bitview.space";
 const MCP_URL: &str = "https://bitview.space/mcp";
 const DEFINITION: &str = "Bitview is a free, open-source Bitcoin data server: on-chain metrics, blocks, mempool and mining data, with charts and an API, at bitview.space or beside your own Bitcoin Core node.";
-/// What an agent can ask Bitview: the skill's trigger and the MCP instructions' opening.
+/// What an agent can ask Bitview: the skill's trigger, and what the MCP server says it covers.
 const SCOPE: &str = "on-chain metrics (MVRV, realized price, SOPR, holder cohorts, supply by age), blocks, transactions, addresses, mempool and fees, mining and difficulty, and the BTC/USD price, computed from the chain since 2015";
 const ACCESS: &str = "Free and read-only, with no API key.";
 /// What anyone may do with the data and the code, in one line; the terms page says it in full.
 const LICENSES: &str = "Data and charts: CC BY 4.0; republishing charts or substantial data needs credit to \"Bitview (bitview.space)\", quoting a few numbers doesn't. Code: MIT.";
-/// The series flow, written once: each step and the operations it calls, named for each
-/// [`Surface`].
+/// The series flow, written once: each step and the operations it calls.
 const SERIES_FLOW: [(&str, &[&str]); 3] = [
     (
         "search by meaning with plain words; it returns series ids",
@@ -50,12 +49,6 @@ const AGENT_RULES: [&str; 4] = [
     "Compute derived numbers at full precision; round only the final answer, if at all.",
 ];
 const SKILL: &str = "bitview";
-/// What the MCP instructions say of the skill: one sentence, naming the URI the server serves it at.
-fn skill_pointer() -> String {
-    format!(
-        "The skill skill://{SKILL}/SKILL.md holds the whole workflow, every index and the tools by topic: load it before a series question."
-    )
-}
 /// Where a site serves its skills: the agent-skills discovery RFC's convention (v0.2.0).
 const SKILLS_PATH: &str = ".well-known/agent-skills";
 /// The workspace's `package.repository`, read from Cargo, not copied.
@@ -81,7 +74,7 @@ pub(crate) fn generate_llm_clients(
             // (What assistants read documents the read API only, as the MCP serves it: Bitview is read-only to them.)
             .filter(|endpoint| endpoint.should_generate() && endpoint.method == "GET")
             .collect::<Vec<_>>();
-        let flow = render_series_flow(&generated, Surface::Https)?;
+        let flow = render_series_flow(&generated)?;
         let metric_count = count_metrics(catalog);
         let skill = skill::render(
             catalog,
@@ -123,19 +116,14 @@ pub(crate) fn generate_llm_clients(
             .iter()
             .filter(|endpoint| !endpoint.deprecated && !endpoint.mcp_ignored)
             .collect::<Vec<_>>();
-        let skill = skill::render_mcp(&tools, &spec.tags, count_metrics(catalog), &terms_and_help)?;
-        manifest::generate_tool_manifest(
-            &tools,
-            schemas,
-            &render_mcp_instructions(&tools, &terms_and_help)?,
-            &skill,
-            path,
-        )?;
+        // The MCP server words its own instructions and skill around its tools; these are what it says of Bitview.
+        let about = format!("It covers live and historical data: {SCOPE}. {ACCESS} {terms_and_help}");
+        manifest::generate_tool_manifest(&tools, schemas, &about, path)?;
     }
     Ok(())
 }
 
-/// The traps for the skill and the MCP instructions: the reading rules, then the agents' own.
+/// The traps for the skill and the MCP server: the reading rules, then the agents' own.
 pub(super) fn render_traps() -> String {
     reading_rules::markdown()
         .chain(AGENT_RULES.iter().map(|rule| format!("- {rule}\n")))
@@ -172,31 +160,13 @@ fn find<'a>(endpoints: &[&'a Endpoint], id: &str) -> io::Result<&'a Endpoint> {
         })
 }
 
-/// Where an agent reads Bitview: over HTTPS (llms.txt and the site's skill), or through the MCP
-/// server's tools (its instructions and the skill it serves).
-#[derive(Clone, Copy)]
-pub(super) enum Surface {
-    Https,
-    Mcp,
-}
-
-impl Surface {
-    /// An operation as this surface names it: its route, or its tool.
-    fn name(self, endpoint: &Endpoint) -> String {
-        match self {
-            Self::Https => route(endpoint),
-            Self::Mcp => endpoint.operation_id.clone(),
-        }
-    }
-}
-
-/// The series flow as a numbered list, each step naming its operations as `surface` does.
-fn render_series_flow(endpoints: &[&Endpoint], surface: Surface) -> io::Result<String> {
+/// The series flow as a numbered list, each step naming its operations' routes.
+fn render_series_flow(endpoints: &[&Endpoint]) -> io::Result<String> {
     let mut output = String::new();
     for (step, (text, operations)) in SERIES_FLOW.iter().enumerate() {
         let names = operations
             .iter()
-            .map(|id| Ok(format!("`{}`", surface.name(find(endpoints, id)?))))
+            .map(|id| Ok(format!("`{}`", route(find(endpoints, id)?))))
             .collect::<io::Result<Vec<_>>>()?;
         writeln!(output, "{}. {}: {text}.", step + 1, names.join(", ")).unwrap();
     }
@@ -261,28 +231,6 @@ fn pretty(value: &Value) -> io::Result<String> {
     Ok(content)
 }
 
-/// The MCP instructions' opening, which clients keep when they cut the rest (OpenAI reads 512 characters): the two
-/// tools the server designs for any question (`search` and `fetch`, beside the generated ones), and how to cite.
-const MCP_START: &str = "Bitview: Bitcoin data read from a full node. `search` finds metrics by plain words, or a block, \
-transaction or address by its height, hash, txid or address; `fetch` reads a result by its id: a series' meaning, unit and \
-latest value, or the block, transaction or address. Every answer ends with a `Cite:` line: give each value with its unit, \
-series id and the block it is as of, and link the page the line names.";
-
-/// The MCP server's instructions: the skill's pointer, with tools in place of routes.
-fn render_mcp_instructions(tools: &[&Endpoint], terms_and_help: &str) -> io::Result<String> {
-    let traps = render_traps();
-    let flow = render_series_flow(tools, Surface::Mcp)?;
-    Ok(format!(
-        "{MCP_START}\n\n\
-It covers live and historical data: {SCOPE}. {ACCESS} {terms_and_help}\n\n\
-For a series' history:\n\n\
-{flow}\n\
-{SERIES_RULE}\n\n\
-{traps}\n\
-Source of this data: Bitview ({BASE_URL}). Binary responses are returned as embedded MCP resources."
-    ))
-}
-
 /// The caps and the stability promise, as the spec words them: `x-limits` and the Stability paragraph.
 fn render_limits(limits: &[(String, u64)], stability: &str) -> String {
     let mut output = format!(
@@ -337,7 +285,7 @@ Build tools from the full OpenAPI document; the compact summary is a smaller cus
 - Transport: Streamable HTTP\n\
 - Authentication: None\n\
 - [Setup for each assistant]({MCP_URL})\n\n\
-The MCP server is stateless and read-only, with a tool for most of these operations.\n\n\
+The MCP server is stateless and read-only: `search` and `fetch`, `get_series` and `compute` for metrics, and one tool each for blocks, transactions, addresses, the mempool, mining and coin distributions.\n\n\
 ## Clients\n\n\
 - [JavaScript](https://www.npmjs.com/package/bitview-client)\n\
 - [Python](https://pypi.org/project/bitview-client/)\n\

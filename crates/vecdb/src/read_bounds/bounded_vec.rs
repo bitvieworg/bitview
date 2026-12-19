@@ -110,6 +110,24 @@ impl<'a> BoundedVec<'a> {
             .scope(|| self.source.write_json(Some(from), Some(to), buf))
     }
 
+    /// Whether [`Self::read_f64`] goes through each value's decimal.
+    pub fn decimal_f64(&self) -> bool {
+        self.source.decimal_f64()
+    }
+
+    /// Rows `from..to` as numbers, `null` as NaN; `None` when the values aren't numbers.
+    pub fn read_f64(&self, from: usize, to: usize) -> Option<Vec<f64>> {
+        let (from, to) = self.range(Some(from), Some(to));
+        let mut out = Vec::with_capacity(to - from);
+        // Null values read no row, only whether the type is a number.
+        let read_to = if self.null_values { from } else { to };
+        if !self.bounds.scope(|| self.source.read_f64(from, read_to, &mut out)) {
+            return None;
+        }
+        out.resize(to - from, f64::NAN);
+        Some(out)
+    }
+
     pub fn write_json_value_at(&self, index: usize, buf: &mut Vec<u8>) -> Result<()> {
         if index >= self.visible_len() {
             return Ok(());
