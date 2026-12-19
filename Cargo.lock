@@ -770,6 +770,7 @@ dependencies = [
 name = "bitview_plugin_outputs"
 version = "0.14.0"
 dependencies = [
+ "arc-swap",
  "bitview_cohort",
  "bitview_compute",
  "bitview_plugin",
@@ -782,7 +783,9 @@ dependencies = [
  "brk_error",
  "brk_exit",
  "brk_types",
+ "parking_lot",
  "rayon",
+ "rustc-hash",
  "statedb",
  "tempfile",
  "tracing",

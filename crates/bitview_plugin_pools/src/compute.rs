@@ -4,11 +4,11 @@ use bitview_plugin_blocks::Vecs as BlocksVecs;
 use bitview_plugin_indexer::Indexer;
 use bitview_plugin_mining::Vecs as MiningVecs;
 use bitview_plugin_transactions::Vecs as TransactionsVecs;
-use bitview_primitives::{Count, Index40, TxOutIndex};
+use bitview_primitives::Count;
 use brk_error::Result;
 use brk_exit::Exit;
-use brk_types::{CoinbaseTag, Height};
-use rayon::prelude::{IndexedParallelIterator, IntoParallelIterator, ParallelIterator};
+use brk_types::{AddressBytes, CoinbaseTag, Height};
+use rayon::prelude::{IndexedParallelIterator, ParallelIterator, ParallelSlice};
 use vecdb::{AnyStoredVec, AnyVec, ReadableVec, TypedVec, VecIndex, Version, WritableVec};
 
 use crate::{
@@ -166,17 +166,8 @@ impl Vecs {
         let dep_version: Version = [
             indexer.vecs().blocks.coinbase_tag.version(),
             indexer.vecs().transactions.first_tx_index.version(),
-            indexer.vecs().transactions.first_txout_index.version(),
-            indexer.vecs().outputs.output_type.version(),
-            indexer.vecs().outputs.type_index.version(),
-            indexer.vecs().addrs.p2pk65.bytes.version(),
-            indexer.vecs().addrs.p2pk33.bytes.version(),
-            indexer.vecs().addrs.p2pkh.bytes.version(),
-            indexer.vecs().addrs.p2sh.bytes.version(),
-            indexer.vecs().addrs.p2wpkh.bytes.version(),
-            indexer.vecs().addrs.p2wsh.bytes.version(),
-            indexer.vecs().addrs.p2tr.bytes.version(),
-            indexer.vecs().addrs.p2a.bytes.version(),
+            indexer.vecs().transactions.position.version(),
+            indexer.vecs().transactions.total_size.version(),
         ]
         .into_iter()
         .sum();
@@ -187,11 +178,6 @@ impl Vecs {
             exit,
         )?;
 
-        let first_txout_index = indexer.vecs().transactions.first_txout_index.reader();
-        let output_type = indexer.vecs().outputs.output_type.reader();
-        let type_index = indexer.vecs().outputs.type_index.reader();
-        let addr_readers = indexer.vecs().addrs.addr_readers();
-
         let unknown = self.pools.unknown();
 
         let len = indexer.vecs().blocks.coinbase_tag.len();
@@ -201,35 +187,42 @@ impl Vecs {
             .transactions
             .first_tx_index
             .collect_range_at(min, len);
-        let output_len = indexer.vecs().outputs.output_type.len();
         let pool_slugs = first_tx_indexes
-            .into_par_iter()
+            .par_chunks(4096)
             .enumerate()
-            .map(|(offset, tx_index)| {
-                let out_start = first_txout_index.get(tx_index).get();
-                let out_end = first_txout_index
-                    .try_get(tx_index.incremented())
-                    .map_or_else(|| TxOutIndex::from(output_len), Index40::get);
-                let coinbase_tag = coinbase_tags.get_at(min + offset);
+            .map(|(chunk_idx, chunk)| -> Result<Vec<_>> {
+                let base_offset = chunk_idx * 4096;
+                chunk
+                    .iter()
+                    .enumerate()
+                    .map(|(local, &coinbase)| -> Result<_> {
+                        let tx = indexer.read_tx(coinbase)?;
+                        let coinbase_tag = coinbase_tags.get_at(min + base_offset + local);
 
-                // mempool.space's order: the first pool in the list that matches, by one of the
-                // coinbase's addresses or by its tag.
-                let by_addr = (*out_start..*out_end)
-                    .map(TxOutIndex::from)
-                    .filter_map(|txout_index| {
-                        addr_readers
-                            .get(output_type.get(txout_index), type_index.get(txout_index))
-                            .and_then(|addr| self.pools.find_from_addr(&addr))
+                        // mempool.space's order: the first pool in the list that matches, by one of the
+                        // coinbase's addresses or by its tag.
+                        let by_addr = tx
+                            .output
+                            .iter()
+                            .filter_map(|txout| {
+                                AddressBytes::try_from(&txout.script_pubkey)
+                                    .ok()
+                                    .and_then(|addr| self.pools.find_from_addr(&addr))
+                            })
+                            .min_by_key(|pool| pool.slug);
+                        let by_tag = self.pools.find_from_coinbase_tag(coinbase_tag.as_bytes());
+                        Ok(by_addr
+                            .into_iter()
+                            .chain(by_tag)
+                            .min_by_key(|pool| pool.slug)
+                            .unwrap_or(unknown)
+                            .slug)
                     })
-                    .min_by_key(|pool| pool.slug);
-                let by_tag = self.pools.find_from_coinbase_tag(coinbase_tag.as_bytes());
-                by_addr
-                    .into_iter()
-                    .chain(by_tag)
-                    .min_by_key(|pool| pool.slug)
-                    .unwrap_or(unknown)
-                    .slug
+                    .collect()
             })
+            .collect::<Result<Vec<_>>>()?
+            .into_iter()
+            .flatten()
             .collect::<Vec<_>>();
 
         for &slug in &pool_slugs {

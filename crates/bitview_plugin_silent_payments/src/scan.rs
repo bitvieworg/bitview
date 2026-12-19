@@ -10,7 +10,7 @@ use vecdb::{AnyVec, ReadableVec, VecIndex};
 
 use crate::{
     filters::{filter, new_outputs, spent_outputs},
-    tweak::{Key, Points, Prevout, Tweaker, even, input_key, smallest_outpoint},
+    tweak::{Key, Points, Prevout, Tweaker, even, input_key, smallest_outpoint, std2_p2pkh_key},
 };
 
 /// Taproot's activation height: wallets scan from it, and no transaction before it is eligible.
@@ -272,7 +272,14 @@ impl<'a> Scanner<'a> {
 
         let mut keys = Vec::with_capacity(transaction.input.len());
         for (input, index) in transaction.input.iter().zip(inputs) {
-            let prevout = self.prevout(self.input_types[index], self.input_type_indexes[index])?;
+            let output_type = self.input_types[index];
+            if output_type == OutputType::P2PKH
+                && let Some(key) = std2_p2pkh_key(input.script_sig.as_bytes())
+            {
+                keys.push(key);
+                continue;
+            }
+            let prevout = self.prevout(output_type, self.input_type_indexes[index])?;
             keys.extend(prevout.and_then(|prevout| input_key(&prevout, input)));
         }
         Ok(Some(keys))
@@ -307,7 +314,7 @@ impl<'a> Scanner<'a> {
         let outpoint = vecs
             .inputs
             .outpoint
-            .collect_one_at(txin)
+            .collect_one_raw_at(txin)
             .ok_or(Error::Internal("Input without its outpoint"))?;
         let funding = outpoint.tx_index().to_usize();
         let (Some(position), Some(size)) = (

@@ -8,14 +8,12 @@ pub use processed::{ProcessedOutput, ProcessedOutputData, is_single_sig};
 use bitcoin::constants::WITNESS_SCALE_FACTOR;
 use bitcoin::Script;
 use bitview_primitives::{
-    AddrHash, Boolean, ByAddrType, Index40, TxOutIndex, TypeIndex,
+    AddrHash, Boolean, ByAddrType, TxOutIndex, TypeIndex,
 };
 use brk_error::Result;
 use brk_store::Store;
-use brk_types::{
-    AddressBytes, OutPoint, OutputType, Sats, SigOpCount, SigOps32, TxIndex, Unit, Vout,
-};
-use vecdb::{BytesVec, WritableVec, likely};
+use brk_types::{OutPoint, OutputType, Sats, SigOpCount, SigOps32, TxIndex, Unit, Vout};
+use vecdb::{Budgeted, PcoVec, WritableVec, likely};
 
 use super::{BlockProcessor, post_quantum, transaction::ComputedTx};
 use crate::{
@@ -85,7 +83,7 @@ impl<'a> BlockProcessor<'a> {
 pub fn finalize_outputs(
     txs: &[ComputedTx],
     lengths: &mut Lengths,
-    first_txout_index: &mut BytesVec<TxIndex, Index40<TxOutIndex>>,
+    first_txout_index: &mut PcoVec<TxIndex, TxOutIndex, Budgeted>,
     outputs: &mut OutputsVecs,
     addrs: &mut AddrsVecs,
     scripts: &mut ScriptsVecs,
@@ -104,7 +102,7 @@ pub fn finalize_outputs(
         let overwritten = overwritten_tx_index(tx_index);
         let first_txout = base_txout_index + TxOutIndex::from(ct.output_offset);
         // Every transaction has an output.
-        first_txout_index.debug_checked_push(tx_index, Index40::new(first_txout));
+        first_txout_index.debug_checked_push(tx_index, first_txout);
 
         for (vout, (txout, processed)) in
             ct.tx.output.iter().zip(ct.outputs_mut(txouts)).enumerate()
@@ -130,9 +128,7 @@ pub fn finalize_outputs(
                         addr_hash_stores
                             .get_mut_unwrap(addr_type)
                             .insert(addr_hash, ti);
-                        let addr_bytes =
-                            AddressBytes::try_from((&txout.script_pubkey, addr_type)).unwrap();
-                        addrs.push_bytes(ti, addr_bytes);
+                        addrs.push_bytes(addr_type, ti, txout_index, &txout.script_pubkey);
 
                         ti
                     }

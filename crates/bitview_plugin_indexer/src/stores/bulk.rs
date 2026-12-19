@@ -472,7 +472,7 @@ impl Stores {
         vecs.transactions
             .first_txout_index
             .for_each_range_at(0, tx_count, |first| {
-                let cur = first.get().to_usize();
+                let cur = first.to_usize();
                 if let Some(p) = prev_first {
                     if cur - p > usize::from(u16::MAX) {
                         big_txs.insert(TxIndex::from(prev_tx), TxOutIndex::from(p));
@@ -581,7 +581,7 @@ impl Stores {
                     vecs.transactions
                         .first_txout_index
                         .collect_one_at(tx_end)
-                        .map_or(txout_end, |v| v.get().to_usize())
+                        .map_or(txout_end, |v| v.to_usize())
                 } else {
                     txout_end
                 };
@@ -611,14 +611,14 @@ impl Stores {
                     let tidx_reader = vecs.outputs.type_index.reader();
                     let mut tx_addrs: Vec<(OutputType, u32)> = Vec::with_capacity(16);
 
-                    let mut next_start = first_cur.next().map_or(out_end, |v| v.get().to_usize());
+                    let mut next_start = first_cur.next().map_or(out_end, |v| v.to_usize());
                     for tx_i in tx_start..tx_end {
                         if (tx_i & EXIT_CHECK_MASK) == 0 && exit.is_shutting_down() {
                             return Ok(false);
                         }
                         let start = next_start;
                         let end = if tx_i + 1 < tx_end {
-                            let e = first_cur.next().map_or(out_end, |v| v.get().to_usize());
+                            let e = first_cur.next().map_or(out_end, |v| v.to_usize());
                             next_start = e;
                             e
                         } else {

@@ -431,7 +431,7 @@ impl Query {
             .first_txout_index
             .collect_range_at(txs.start, txs.end)
             .into_iter()
-            .map(|first| first.get().to_usize() - txouts.start)
+            .map(|first| first.to_usize() - txouts.start)
             .collect::<Vec<_>>();
         bounds.push(txouts.len());
         let types = vecs

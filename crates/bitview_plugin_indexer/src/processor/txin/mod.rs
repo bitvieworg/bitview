@@ -81,7 +81,6 @@ pub fn finalize_inputs(
             }
 
             inputs.tx_index.debug_checked_push(txin_index, tx_index);
-            inputs.outpoint.debug_checked_push(txin_index, outpoint);
             inputs
                 .txout_index
                 .debug_checked_push(txin_index, txout_index);

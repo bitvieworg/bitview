@@ -58,14 +58,14 @@ mod stores;
 mod vecs;
 mod warm;
 
-pub use confirmed::{OutputRange, OutputRanges, OutputScripts, revealed_script};
+pub use confirmed::{OutputRange, OutputRanges, OutputScripts, revealed_script, script_in_parent};
 pub use constants::{genesis_output, overwritten_output};
 pub use has::HasIndexer;
 pub use processor::transaction::analysis::policy::FIRST_V29_POLICY_HEIGHT;
 
 pub use safe_lengths::SafeLengths;
 pub use stores::UtxoKey;
-pub use vecs::{BlockCount, BlockCounterVecs, FeatureVecs, FlagView};
+pub use vecs::{BlockCount, BlockCounterVecs, BlockHint, FeatureVecs, FlagView};
 
 const STORAGE: PluginStorage = PluginStorage::new(PluginId::new("indexer"), VERSION);
 const EXPORT_HEIGHT_INTERVAL: usize = 100;
@@ -209,7 +209,7 @@ impl Indexer {
         let plugin_path = STORAGE.path(context);
 
         let i = Instant::now();
-        let vecs = Vecs::import(&plugin_path, STORAGE.schema_version())?;
+        let vecs = Vecs::import(&plugin_path, STORAGE.schema_version(), reader)?;
         info!("Loaded indexer vectors in {:.2?}", i.elapsed());
         if let Some(genesis) = vecs.blocks.blockhash.collect_one(Height::ZERO)
             && *genesis != reader.chain().network.chain_hash().to_bytes()

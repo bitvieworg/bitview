@@ -129,7 +129,7 @@ fn classify(
             .iter()
             .map(|&n| u64::from(n) as usize)
             .sum::<usize>();
-    let input_len = vecs.inputs.outpoint.len();
+    let input_len = vecs.inputs.txout_index.len();
     let output_len = vecs.outputs.value.len();
     // One past the task's last transaction: the next one's first input and output, when it exists.
     let txin_starts = vecs
@@ -162,11 +162,11 @@ fn classify(
         let mut block_values = [Sats::ZERO; 3];
         for tx in block_start..block_end {
             let first_txin = txin_starts[tx].to_usize();
-            let first_txout = txout_starts[tx].get().to_usize();
+            let first_txout = txout_starts[tx].to_usize();
             let next_txin = txin_starts.get(tx + 1).map_or(input_len, |i| i.to_usize());
             let next_txout = txout_starts
                 .get(tx + 1)
-                .map_or(output_len, |i| i.get().to_usize());
+                .map_or(output_len, |i| i.to_usize());
             let inputs = next_txin - first_txin;
             let outputs = next_txout - first_txout;
             let consolidation = inputs >= outputs * 5;

@@ -36,7 +36,7 @@ impl ComputePlugin for Vecs {
             + vecs.blocks.size.version()
             + inputs.output_type.version()
             + inputs.type_index.version()
-            + inputs.outpoint.version()
+            + inputs.txout_index.version()
             + addrs.p2pkh.bytes.version()
             + addrs.p2tr.bytes.version();
 

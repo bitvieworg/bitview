@@ -3,6 +3,7 @@ use std::path::Path;
 use bitview_primitives::Index;
 use bitview_traversable::Traversable;
 use brk_error::Result;
+use brk_reader::Reader;
 use brk_types::{Height, Version};
 use rayon::prelude::*;
 use vecdb::{AnyStoredVec, AnyVec, Database, Rw, Stamp, StorageMode};
@@ -14,6 +15,7 @@ const PAGE_SIZE: usize = 4096;
 pub mod addrs;
 pub mod blocks;
 pub mod inputs;
+pub mod lazy_mapped;
 pub mod op_return;
 pub mod outputs;
 pub mod scripts;
@@ -42,23 +44,36 @@ pub struct Vecs<M: StorageMode = Rw> {
 }
 
 impl Vecs {
-    pub fn import(parent: &Path, version: Version) -> Result<Self> {
+    pub fn import(parent: &Path, version: Version, reader: &Reader) -> Result<Self> {
         let path = parent.join("vecs");
-        Self::open(&path, version).map_err(|error| error.opening_storage(&path))
+        Self::open(&path, version, reader).map_err(|error| error.opening_storage(&path))
     }
 
-    fn open(path: &Path, version: Version) -> Result<Self> {
+    fn open(path: &Path, version: Version, reader: &Reader) -> Result<Self> {
         let db = Database::open(path)?;
         db.set_min_len(PAGE_SIZE * 60_000_000)?;
 
-        let (blocks, transactions, inputs, outputs, addrs, scripts, op_return) = parallel_import! {
+        let (blocks, transactions, outputs, scripts, op_return) = parallel_import! {
             blocks = BlocksVecs::import(&db, version),
             transactions = TransactionsVecs::import(&db, version),
-            inputs = InputsVecs::import(&db, version),
             outputs = OutputsVecs::import(&db, version),
-            addrs = AddrsVecs::import(&db, version),
             scripts = ScriptsVecs::import(&db, version),
             op_return = OpReturnVecs::import(&db, version),
+        };
+        let resolver = TxOutResolver::new(
+            &outputs.first_txout_index,
+            &transactions.first_tx_index,
+            &transactions.first_txout_index,
+        );
+        let blk = BlkSource::new(
+            &transactions.position,
+            &*transactions.total_size,
+            &transactions.txid,
+            reader,
+        );
+        let (inputs, addrs) = parallel_import! {
+            inputs = InputsVecs::import(&db, version, resolver.clone()),
+            addrs = AddrsVecs::import(&db, version, resolver.clone(), blk.clone()),
         };
 
         let this = Self {
@@ -83,6 +98,7 @@ impl Vecs {
     pub fn rollback_if_needed(&mut self, starting_lengths: &Lengths) -> Result<()> {
         let stamp = stamp_of(starting_lengths);
         self.blocks.reset_median_window();
+        self.addrs.clear_pending_lazy_bytes();
         for vec in self.iter_any_stored_mut() {
             let len = len_in(starting_lengths, vec.index_type_name());
             vec.update_stamp(stamp);
@@ -114,6 +130,7 @@ impl Vecs {
         let count = vecs.len();
         vecs.into_par_iter()
             .try_for_each(|vec| vec.stamped_write(stamp))?;
+        self.addrs.clear_pending_lazy_bytes();
         debug_assert_eq!(
             self.iter_any_stored_vec().count(),
             count,

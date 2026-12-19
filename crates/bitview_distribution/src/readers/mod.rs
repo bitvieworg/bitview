@@ -43,7 +43,7 @@ impl BlockBounds {
                 .first_txin_index
                 .collect_range_at(blocks.start, end.min(inputs.first_txin_index.len())),
             output_len: outputs.value.len(),
-            input_len: inputs.outpoint.len(),
+            input_len: inputs.txout_index.len(),
             blocks,
         }
     }

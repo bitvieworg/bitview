@@ -1,4 +1,4 @@
-use bitview_primitives::{Bytes, Bytes32, Index40, TxInIndex, TxOutIndex, TxVersion};
+use bitview_primitives::{Bytes, Bytes32, TxInIndex, TxOutIndex, TxVersion};
 use bitview_traversable::{Compact, Traversable};
 use brk_error::Result;
 use brk_types::{
@@ -65,8 +65,7 @@ pub struct TransactionsVecs<M: StorageMode = Rw> {
     /// order. At `height`, this is where the block begins and equals the number
     /// of outputs in preceding blocks; at `tx_index`, it identifies the
     /// transaction's first output.
-    // Stored in 5 bytes per transaction.
-    pub first_txout_index: Compact<BytesVec<TxIndex, Index40<TxOutIndex>>, TxOutIndex, M>,
+    pub first_txout_index: M::Stored<PcoVec<TxIndex, TxOutIndex, Budgeted>>,
     pub features: TransactionFeaturesVecs<M>,
     /// Each block's counts of what it holds: sources of cumulative series other plugins own.
     #[traversable(hidden)]
@@ -82,12 +81,12 @@ impl TransactionsVecs {
     pub fn split_for_finalize(
         &mut self,
     ) -> (
-        &mut BytesVec<TxIndex, Index40<TxOutIndex>>,
+        &mut PcoVec<TxIndex, TxOutIndex, Budgeted>,
         &mut PcoVec<TxIndex, TxInIndex>,
         TxMetadataVecs<'_>,
     ) {
         (
-            &mut *self.first_txout_index,
+            &mut self.first_txout_index,
             &mut self.first_txin_index,
             TxMetadataVecs {
                 tx_version: &mut self.tx_version,
@@ -126,7 +125,7 @@ impl TransactionsVecs {
             total_size = PcoVec::import(db, "tx_size", version).map(Compact::new),
             total_sigop_cost = PcoVec::import(db, "tx_sigop_cost", version).map(Compact::new),
             first_txin_index = PcoVec::import(db, "first_txin_index", version),
-            first_txout_index = BytesVec::import(db, "first_txout_index", version).map(Compact::new),
+            first_txout_index = PcoVec::import(db, "first_txout_index", version),
             features = TransactionFeaturesVecs::import(db, version),
             counters = BlockCounterVecs::import(db, version),
             versions = VersionCountVecs::import(db, version),
@@ -159,7 +158,7 @@ impl TransactionsVecs {
             &*self.total_size,
             &*self.total_sigop_cost,
             &self.first_txin_index,
-            &*self.first_txout_index,
+            &self.first_txout_index,
             &self.position,
         ]
         .into_iter()

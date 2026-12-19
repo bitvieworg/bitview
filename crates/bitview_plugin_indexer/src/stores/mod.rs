@@ -9,7 +9,7 @@ use std::{
 
 use arc_swap::ArcSwapOption;
 use bitview_primitives::{
-    AddrHash, AddrTypeId, BlockHashPrefix, ByAddrType, Index40, TxOutIndex, TypeIndex,
+    AddrHash, AddrTypeId, BlockHashPrefix, ByAddrType, TxOutIndex, TypeIndex,
 };
 use brk_error::{Error, OptionData, Result};
 use brk_exit::Exit;
@@ -21,7 +21,7 @@ use tracing::debug;
 use vecdb::{AnyVec, ReadableVec, VecIndex};
 
 use super::Vecs;
-use crate::{Lengths, constants::overwritten_tx_index};
+use crate::{BlockHint, Lengths, constants::overwritten_tx_index};
 use checkpoint::StoresCheckpoint;
 
 mod addr_keys;
@@ -363,7 +363,7 @@ impl Stores {
         if self.will_invalidate_frozen_serving(starting_lengths) {
             self.invalidate_frozen_serving()?;
         }
-        self.rollback_block_metadata(vecs, starting_lengths);
+        self.rollback_block_metadata(vecs, starting_lengths)?;
         if !self.serving_deferred {
             self.rollback_txids(vecs, starting_lengths);
         }
@@ -399,7 +399,7 @@ impl Stores {
         Ok(())
     }
 
-    fn rollback_block_metadata(&mut self, vecs: &Vecs, starting_lengths: &Lengths) {
+    fn rollback_block_metadata(&mut self, vecs: &Vecs, starting_lengths: &Lengths) -> Result<()> {
         if !self.serving_deferred {
             vecs.blocks.blockhash.for_each_range_at(
                 starting_lengths.height.to_usize(),
@@ -412,11 +412,28 @@ impl Stores {
         }
 
         for (addr_type, store) in self.addr_type_to_addr_hash_to_addr_index.iter_mut() {
-            vecs.addrs
+            let complete = vecs
+                .addrs
                 .for_each_hash_from(addr_type, starting_lengths.height, |hash| {
                     store.remove(hash)
                 });
+            if !complete {
+                // Moved/unreadable `.blk` during rollback: drop live h2i entries at or above the
+                // rollback target directly from the store.
+                let target = starting_lengths.to_type_index(addr_type);
+                let mut stale = Vec::new();
+                for item in store.range::<AddrHash>(..) {
+                    let (hash, ti) = item?;
+                    if ti >= target {
+                        stale.push(hash);
+                    }
+                }
+                for hash in stale {
+                    store.remove(hash);
+                }
+            }
         }
+        Ok(())
     }
 
     fn rollback_txids(&mut self, vecs: &Vecs, starting_lengths: &Lengths) {
@@ -454,16 +471,10 @@ impl Stores {
             .bounded_cursor_at(rollback_start, rollback_end);
 
         let starting_tx_index = starting_lengths.tx_index;
-        let first_txout_indexes = vecs
-            .transactions
-            .first_txout_index
-            .collect_range_at(
-                starting_tx_index.to_usize(),
-                vecs.transactions.first_txout_index.len(),
-            )
-            .into_iter()
-            .map(Index40::get)
-            .collect::<Vec<_>>();
+        let first_txout_indexes = vecs.transactions.first_txout_index.collect_range_at(
+            starting_tx_index.to_usize(),
+            vecs.transactions.first_txout_index.len(),
+        );
 
         debug_assert!(
             valid_rollback_boundaries(&first_txout_indexes, rollback_start, rollback_end),
@@ -496,7 +507,7 @@ impl Stores {
                         .first_txout_index
                         .collect_one(original)
                         .data()?;
-                    Some((original, first_txout_index.get()))
+                    Some((original, first_txout_index))
                 }
                 _ => None,
             };
@@ -547,19 +558,24 @@ impl Stores {
         }
 
         let start = starting_lengths.txin_index.to_usize();
-        let end = vecs.inputs.outpoint.len();
-        let mut outpoints = vecs.inputs.outpoint.cursor();
+        let end = vecs.inputs.txout_index.len();
         let mut txout_indexes = vecs.inputs.txout_index.cursor();
         let mut output_types = vecs.inputs.output_type.cursor();
         let mut type_indexes = vecs.inputs.type_index.cursor();
         let mut spending_tx_indexes = vecs.inputs.tx_index.cursor();
         let mut values = vecs.inputs.value.cursor();
+        let mut block_hint = BlockHint::default();
 
         for index in start..end {
-            let outpoint = outpoints.get(index).data()?;
-            if outpoint.is_coinbase() {
+            let txout_index = txout_indexes.get(index).data()?;
+            if txout_index.is_coinbase() {
                 continue;
             }
+            let outpoint = vecs
+                .inputs
+                .outpoint
+                .resolve_txout_with_hint(txout_index, &mut block_hint)
+                .data()?;
             let output_type = output_types.get(index).data()?;
             let type_index = type_indexes.get(index).data()?;
             // Outputs created by removed transactions went with them; older ones are unspent again.
@@ -568,7 +584,7 @@ impl Stores {
                 self.utxos.insert(
                     UtxoKey::new(TxidPrefix::from(&txid), u32::from(outpoint.vout())),
                     outpoint.tx_index(),
-                    txout_indexes.get(index).data()?,
+                    txout_index,
                     output_type,
                     type_index,
                     values.get(index).data()?,

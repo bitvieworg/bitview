@@ -1,7 +1,7 @@
 use std::ops::Range;
 
 use bitview_plugin_indexer::Indexer;
-use bitview_primitives::{Index40, Lengths, TxOutIndex};
+use bitview_primitives::{Lengths, TxOutIndex};
 use brk_error::{Error, Result};
 use brk_oracle::{Config, HistogramRaw, Oracle, PaymentFilter, START_HEIGHT_SLOW, Tally};
 use brk_types::{OutputType, Sats};
@@ -198,7 +198,7 @@ fn read_blocks<IM: StorageMode, R: ReadBlock>(
     let read_batch = |batch: Range<usize>| {
         let (tx_base, tx_end) = (tx_at(batch.start), tx_at(batch.end));
         let (out_base, out_end) = (out_at(batch.start), out_at(batch.end));
-        let first_outputs: Vec<Index40<TxOutIndex>> =
+        let first_outputs: Vec<TxOutIndex> =
             first_txout_index.collect_range_at(tx_base, tx_end);
         let values: Vec<Sats> = output_values.collect_range_at(out_base, out_end);
         let output_types: Vec<OutputType> = output_types_vec.collect_range_at(out_base, out_end);
@@ -208,7 +208,7 @@ fn read_blocks<IM: StorageMode, R: ReadBlock>(
                 && output_types.len() == values.len(),
             "complete oracle output data"
         );
-        let first_output = |tx: usize| first_outputs[tx - tx_base].get().to_usize();
+        let first_output = |tx: usize| first_outputs[tx - tx_base].to_usize();
 
         batch
             .into_par_iter()

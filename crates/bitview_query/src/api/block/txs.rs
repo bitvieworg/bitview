@@ -1,10 +1,10 @@
 use crate::{ReadPin, block_span, check_bound};
-use bitview_plugin_indexer::{Indexer, SafeLengths, revealed_script};
+use bitview_plugin_indexer::{BlockHint, Indexer, SafeLengths, revealed_script, script_in_parent};
 use bitview_primitives::{Lengths, TypeIndex};
 use bitview_types::BlockTxIndex;
 use brk_types::{
-    Height, OutPoint, OutputType, RawPrevout, RawTx, Sats, SigOps, SigOps32, TxIndex, TxStatus,
-    Txid, VSize, Weight, tx_json_capacity, write_confirmed_tx_json,
+    Height, OutputType, RawPrevout, RawTx, Sats, SigOps, SigOps32, TxIndex, TxStatus, Txid, VSize,
+    Vout, Weight, tx_json_capacity, write_confirmed_tx_json,
 };
 use vecdb::{ReadableVec, VecIndex};
 
@@ -355,18 +355,38 @@ fn resolve_unrevealed_prevouts(
 ) -> Result<()> {
     let inputs = &indexer.vecs().inputs;
     let rows: Vec<usize> = unrevealed.iter().map(|&(_, row)| row).collect();
-    inputs.outpoint.prefetch_all_at(&rows);
+    let needs_parent = unrevealed
+        .iter()
+        .any(|&(slot, _)| script_in_parent(output_types[slot]));
+    if needs_parent {
+        inputs.txout_index.prefetch_all_at(&rows);
+    }
     inputs.type_index.prefetch_all_at(&rows);
-    let outpoints = read_sorted(&*inputs.outpoint, &rows)?;
     let type_indexes = read_sorted(&*inputs.type_index, &rows)?;
-    let mut reads: Vec<(usize, OutPoint, OutputType, TypeIndex, Sats)> = unrevealed
+    let parent_txouts = if needs_parent {
+        read_sorted(&*inputs.txout_index, &rows)?
+    } else {
+        Vec::new()
+    };
+    let mut block_hint = BlockHint::default();
+    let mut reads: Vec<(usize, Option<(TxIndex, Vout)>, OutputType, TypeIndex, Sats)> = unrevealed
         .iter()
         .copied()
-        .zip(outpoints.into_iter().zip(type_indexes))
-        .map(|((slot, _), (outpoint, type_index))| {
-            (slot, outpoint, output_types[slot], type_index, values[slot])
+        .enumerate()
+        .map(|(i, (slot, _))| -> Result<_> {
+            let ot = output_types[slot];
+            let parent = if script_in_parent(ot) {
+                let outpoint = inputs
+                    .outpoint
+                    .resolve_txout_with_hint(parent_txouts[i], &mut block_hint)
+                    .data()?;
+                Some((outpoint.tx_index(), outpoint.vout()))
+            } else {
+                None
+            };
+            Ok((slot, parent, ot, type_indexes[i], values[slot]))
         })
-        .collect();
+        .collect::<Result<Vec<_>>>()?;
     reads.sort_unstable_by_key(|&(_, _, output_type, type_index, _)| (output_type, type_index));
     let mut scripts = indexer.output_scripts();
     let script_lookups: Vec<(OutputType, TypeIndex)> = reads
@@ -374,14 +394,8 @@ fn resolve_unrevealed_prevouts(
         .map(|&(_, _, output_type, type_index, _)| (output_type, type_index))
         .collect();
     scripts.prefetch(&script_lookups);
-    for (slot, outpoint, output_type, type_index, value) in reads {
-        let script = scripts.get(
-            outpoint.tx_index(),
-            outpoint.vout(),
-            output_type,
-            type_index,
-            value,
-        )?;
+    for (slot, parent, output_type, type_index, value) in reads {
+        let script = scripts.get(parent, output_type, type_index, value)?;
         prevouts[slot] = Some(RawPrevout { script, value });
     }
     Ok(())

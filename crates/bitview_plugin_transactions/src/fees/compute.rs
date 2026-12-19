@@ -117,7 +117,7 @@ impl Vecs {
         vsize: &'a mut TxDistribution<VSize>,
         transfer_volume: &'a mut CachedSeries<Sats>,
         valued: &'a mut Valued<'_>,
-    ) -> ([&'a mut dyn AnyStoredVec; 6], Vec<&'a mut dyn AnyStoredVec>) {
+    ) -> ([&'a mut dyn AnyStoredVec; 5], Vec<&'a mut dyn AnyStoredVec>) {
         let (parent_flag, [parent_count, parent_value]) = self.cpfp_parent.stored_mut();
         let (child_flag, [child_count, child_value]) = self.cpfp_child.stored_mut();
         let (nonstandard_flag, valued_blocks) = valued.stored_mut();
@@ -138,7 +138,6 @@ impl Vecs {
         (
             [
                 &mut self.fee.tx,
-                &mut self.fee_rate,
                 &mut self.effective_fee_rate.tx,
                 parent_flag,
                 child_flag,
@@ -161,8 +160,8 @@ impl Vecs {
         let vecs = indexer.vecs();
         let columns = Columns::new(indexer);
         let (txs, inputs, outputs) = (&vecs.transactions, &vecs.inputs, &vecs.outputs);
-        let (input_values, output_values, outpoints) =
-            (&inputs.value, &outputs.value, &inputs.outpoint);
+        let (input_values, output_values, spent_txouts) =
+            (&inputs.value, &outputs.value, &inputs.txout_index);
         let tx_counts = &mappings.height.tx_index_count;
         let version = input_values.version()
             + output_values.version()
@@ -181,7 +180,7 @@ impl Vecs {
             + vecs.op_return.to_tx_index.version()
             + outputs.output_type.version()
             + inputs.output_type.version()
-            + outpoints.version();
+            + spent_txouts.version();
         let target = txs.first_txin_index.len();
         let max_height = txs.first_tx_index.len();
         let (heights, start_tx) = {
@@ -226,6 +225,7 @@ impl Vecs {
         let mut sizes = txs.total_size.range_cursor_at(start_tx, target);
         let mut tx_versions = txs.tx_version.range_cursor_at(start_tx, target);
         let mut txin_starts = txs.first_txin_index.range_cursor_at(start_tx, target);
+        let mut txout_starts = txs.first_txout_index.range_cursor_at(start_tx, target);
         // Ascending, so walked alongside the transactions.
         let op_returns = &vecs.op_return;
         let mut op_return_txs = op_returns.to_tx_index.range_cursor_at(
@@ -237,13 +237,12 @@ impl Vecs {
             op_returns.to_tx_index.len(),
         );
         let mut next_op_return_tx = op_return_txs.next();
-        let outpoint_len = outpoints.len();
-        let mut outpoints = outpoints.range_cursor_at(start_input, outpoint_len);
+        let input_len = spent_txouts.len();
+        let mut spent_txouts = spent_txouts.range_cursor_at(start_input, input_len);
         let mut input_value = input_values.range_cursor_at(start_input, input_values.len());
 
         let mut scratch_sizes = Vec::new();
         let mut scratch_sigops = Vec::new();
-        let mut output_starts = Vec::new();
         let mut first_tx = start_tx;
         let mut height = start_height;
         let mut last_progress = Instant::now();
@@ -330,15 +329,12 @@ impl Vecs {
                     block.input_begin = block.txin_starts[0].to_usize();
                     let input_end = next_block_input
                         .next()
-                        .map_or(outpoint_len, |index| index.to_usize());
+                        .map_or(input_len, |index| index.to_usize());
                     let output_end = next_block_output
                         .next()
                         .map_or(output_values.len(), |index| index.to_usize());
-                    txs.first_txout_index.collect_range_into_at(
-                        first_tx,
-                        first_tx + n,
-                        &mut output_starts,
-                    );
+                    block.output_end = output_end;
+                    txout_starts.collect_into(n, &mut block.output_starts);
                     for (tx, mask) in block.masks.iter_mut().enumerate() {
                         let first_input = block.txin_starts[tx].to_usize();
                         let inputs = block
@@ -346,10 +342,11 @@ impl Vecs {
                             .get(tx + 1)
                             .map_or(input_end, |i| i.to_usize())
                             - first_input;
-                        let tx_outputs = output_starts
+                        let tx_outputs = block
+                            .output_starts
                             .get(tx + 1)
-                            .map_or(output_end, |i| i.get().to_usize())
-                            - output_starts[tx].get().to_usize();
+                            .map_or(output_end, |i| i.to_usize())
+                            - block.output_starts[tx].to_usize();
                         *mask |= (u64::from(inputs == 1) << ONE_INPUT)
                             | (u64::from(tx_outputs == 1) << ONE_OUTPUT);
                         block.bip69_expected += bip69_chance(inputs, tx_outputs);
@@ -372,11 +369,11 @@ impl Vecs {
                         values::sum(&block.txin_starts, input_end, &mut block.input_values),
                     );
                     output_values.for_each_range_at(
-                        output_starts[0].get().to_usize(),
+                        block.output_starts[0].to_usize(),
                         output_end,
-                        values::sum(&output_starts, output_end, &mut block.output_values),
+                        values::sum(&block.output_starts, output_end, &mut block.output_values),
                     );
-                    outpoints.collect_into(input_end - block.input_begin, &mut block.outpoints);
+                    spent_txouts.collect_into(input_end - block.input_begin, &mut block.spent_txouts);
                     first_tx += n;
                 }
             });
@@ -424,10 +421,9 @@ impl Vecs {
             let mut parent_count = 0;
             let mut child_count = 0;
             let mut nonstandard_count = 0;
-            for (((&fee, &fee_rate), &effective), &mask) in block
+            for ((&fee, &effective), &mask) in block
                 .fees
                 .iter()
-                .zip(&block.fee_rates)
                 .zip(&block.effective_fee_rates)
                 .zip(&block.masks)
             {
@@ -438,7 +434,6 @@ impl Vecs {
                 child_count += u64::from(is_child);
                 nonstandard_count += u64::from(is_nonstandard);
                 self.fee.tx.push(fee);
-                self.fee_rate.push(fee_rate);
                 self.effective_fee_rate.tx.push(effective);
                 self.cpfp_parent.flag.push(Boolean::from(is_parent));
                 self.cpfp_child.flag.push(Boolean::from(is_child));

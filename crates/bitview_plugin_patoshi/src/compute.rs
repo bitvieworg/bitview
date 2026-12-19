@@ -130,8 +130,8 @@ impl Coinbases {
         let outputs = |height: usize| {
             let coinbase = coinbases[height].to_usize();
             let next = first_outputs.get(coinbase + 1);
-            first_outputs[coinbase].get().to_usize()
-                ..next.map_or_else(|| vecs.outputs.value.len(), |output| output.get().to_usize())
+            first_outputs[coinbase].to_usize()
+                ..next.map_or_else(|| vecs.outputs.value.len(), |output| output.to_usize())
         };
         let (heights, outputs): (Vec<_>, Vec<_>) = heights
             .iter()

@@ -1,12 +1,12 @@
 use bitcoin::{Script, ScriptBuf, Transaction, Weight, consensus::deserialize};
-use bitview_primitives::{Index40, Lengths, TxOutIndex, TypeIndex};
+use bitview_primitives::{Lengths, TxOutIndex, TypeIndex};
 use brk_error::{Error, Result};
 use brk_types::{
     AddressBytes, BlkPosition, OutputType, PrevoutScript, RawWitness, Sats, TxIndex, TxOut, Txid,
     TxidPrefix, Vout, hash160, sha256,
 };
 use rapidhash::RapidHashMap;
-use vecdb::{BytesVecReader, ReadableVec, Ro, StorageMode};
+use vecdb::{Budgeted, PcodecStrategy, ReadOnlyCompressedVec, ReadableVec, Ro, StorageMode, VecIndex};
 
 use crate::{
     Indexer, UtxoKey, processor::transaction::analysis::policy::is_dust, readers::AddrReaders,
@@ -97,7 +97,7 @@ impl Indexer<Ro> {
     /// Transaction output ranges as published at `safe`.
     pub fn output_ranges(&self, safe: Lengths) -> OutputRanges {
         OutputRanges {
-            first_txout: self.vecs().transactions.first_txout_index.reader(),
+            first_txout: self.vecs().transactions.first_txout_index.clone(),
             safe,
         }
     }
@@ -150,7 +150,7 @@ impl Indexer<Ro> {
             // A large value is a second lookup; spent in between, it misses like the entry.
             let value = self.stores().utxos().value(&key, &utxo).ok()?;
             let script_pubkey = scripts
-                .get_script_buf(tx_index, vout, output_type, type_index, value)
+                .get_script_buf(Some((tx_index, vout)), output_type, type_index, value)
                 .ok()?;
             Some(TxOut::from((script_pubkey, value)))
         };
@@ -192,7 +192,7 @@ impl Indexer<Ro> {
                     return None;
                 }
                 let script_pubkey = scripts
-                    .get_script_buf(prev_tx_index, vout, output_type, type_index, value)
+                    .get_script_buf(Some((prev_tx_index, vout)), output_type, type_index, value)
                     .ok()?;
                 Some(((prev_txid, vout), TxOut::from((script_pubkey, value))))
             }));
@@ -219,7 +219,7 @@ impl OutputRange {
 /// Transaction output ranges as published at a pin: a transaction's outputs run from its first
 /// output to the next transaction's, the published output length for the last one.
 pub struct OutputRanges {
-    first_txout: BytesVecReader<TxIndex, Index40<TxOutIndex>>,
+    first_txout: ReadOnlyCompressedVec<TxIndex, TxOutIndex, PcodecStrategy<TxOutIndex>, Budgeted>,
     safe: Lengths,
 }
 
@@ -227,13 +227,15 @@ impl OutputRanges {
     /// Starts reading both boundaries of each transaction in a sorted batch, including a lone
     /// page run for cross-column prefetching.
     pub fn prefetch_all(&self, transactions: impl IntoIterator<Item = TxIndex>) {
-        let limit = self.safe.tx_index;
-        self.first_txout.prefetch_all(
-            transactions
-                .into_iter()
-                .flat_map(|tx| [tx, tx.incremented()])
-                .filter(move |&tx| tx < limit),
-        );
+        let mut rows: Vec<usize> = transactions
+            .into_iter()
+            .flat_map(|tx| [tx, tx.incremented()])
+            .filter(|&tx| tx < self.safe.tx_index)
+            .map(VecIndex::to_usize)
+            .collect();
+        rows.sort_unstable();
+        rows.dedup();
+        self.first_txout.prefetch_all_at(&rows);
     }
 
     /// `None` for an unpublished transaction or boundaries outside the published outputs.
@@ -241,10 +243,10 @@ impl OutputRanges {
         if tx_index >= self.safe.tx_index {
             return None;
         }
-        let first = self.first_txout.try_get(tx_index)?.get();
+        let first = self.first_txout.collect_one(tx_index)?;
         let next_tx = tx_index.incremented();
         let next = if next_tx < self.safe.tx_index {
-            self.first_txout.try_get(next_tx)?.get()
+            self.first_txout.collect_one(next_tx)?
         } else {
             self.safe.txout_index
         };
@@ -284,7 +286,7 @@ pub fn revealed_script(
 }
 
 /// The output types whose scripts the indexer does not keep: read from their transaction.
-fn script_in_parent(output_type: OutputType) -> bool {
+pub fn script_in_parent(output_type: OutputType) -> bool {
     matches!(
         output_type,
         OutputType::P2MS | OutputType::UnknownScript | OutputType::OpReturn
@@ -292,8 +294,9 @@ fn script_in_parent(output_type: OutputType) -> bool {
 }
 
 /// Rebuilds indexed outputs' scripts: empty, from their address bytes, or from their transaction
-/// for the types whose scripts the indexer does not keep (P2MS, unknown, OP_RETURN), the last
-/// one decoded kept for its next outputs.
+/// for the types whose scripts the indexer does not keep (P2MS, unknown, OP_RETURN) and for lazy
+/// `.blk`-backed address types when the parent `(tx_index, vout)` is already known, the last
+/// parent decoded kept for its next outputs.
 pub struct OutputScripts<'a> {
     indexer: &'a Indexer<Ro>,
     addrs: AddrReaders,
@@ -312,21 +315,19 @@ impl OutputScripts<'_> {
 
     fn get_script_buf(
         &mut self,
-        tx_index: TxIndex,
-        vout: Vout,
+        parent: Option<(TxIndex, Vout)>,
         output_type: OutputType,
         type_index: TypeIndex,
         value: Sats,
     ) -> Result<ScriptBuf> {
-        self.get(tx_index, vout, output_type, type_index, value)
+        self.get(parent, output_type, type_index, value)
             .map(PrevoutScript::into_script_buf)
     }
 
     /// Zero-allocation script reconstruction for standard address and empty scripts.
     pub fn get(
         &mut self,
-        tx_index: TxIndex,
-        vout: Vout,
+        parent: Option<(TxIndex, Vout)>,
         output_type: OutputType,
         type_index: TypeIndex,
         value: Sats,
@@ -334,12 +335,20 @@ impl OutputScripts<'_> {
         if output_type == OutputType::EmptyScript {
             return Ok(PrevoutScript::EMPTY);
         }
-        if let Some(addr) = self.addrs.get(output_type, type_index) {
-            return Ok(PrevoutScript::from_addr_bytes(&addr));
+        // For lazy `.blk`-backed address types, read directly from the known parent tx (reusing
+        // `self.parent`) rather than resolving via the address's first funding transaction.
+        let read_parent =
+            script_in_parent(output_type) || (parent.is_some() && self.addrs.is_lazy(output_type));
+        if !read_parent {
+            return self
+                .addrs
+                .get(output_type, type_index)
+                .map(|addr| PrevoutScript::from_addr_bytes(&addr))
+                .ok_or(Error::Internal("Indexed output address missing"));
         }
-        if !script_in_parent(output_type) {
-            return Err(Error::Internal("Indexed output address missing"));
-        }
+        let Some((tx_index, vout)) = parent else {
+            return Err(Error::Internal("Indexed output parent missing"));
+        };
         let parent = match &mut self.parent {
             Some((index, parent)) if *index == tx_index => parent,
             slot => &mut slot.insert((tx_index, self.indexer.read_tx(tx_index)?)).1,

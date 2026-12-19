@@ -1,7 +1,8 @@
+use bitview_plugin_indexer::Indexer;
 use bitview_primitives::Count;
-use bitview_vecs::{IndexSources, LazyWindowStartVec, import_cached, shapes::Windows};
+use bitview_vecs::{IndexSources, LazyIndexedVec, LazyWindowStartVec, import_cached, shapes::Windows};
 use brk_error::Result;
-use brk_types::{Height, Sats, Version};
+use brk_types::{FeeRate, Height, Sats, VSize, Version};
 use vecdb::{Database, ImportableVec, PcoVec, ReadableCloneableVec};
 
 use super::{Vecs, ranges::Ranges};
@@ -20,6 +21,7 @@ impl Vecs {
     pub(crate) fn import(
         db: &Database,
         version: Version,
+        indexer: &Indexer,
         mappings: &IndexSources,
         window_starts: &Windows<&LazyWindowStartVec>,
         totals: Totals<
@@ -41,18 +43,27 @@ impl Vecs {
             )
         };
 
+        let fee = PerTxDistribution::import(
+            db,
+            "tx_fee",
+            fee_version,
+            mappings,
+            Ranking::Counted,
+        )?;
+        let fee_rate = LazyIndexedVec::new(
+            "tx_fee_rate",
+            fee_version,
+            &fee.tx,
+            &*indexer.vecs().transactions.weight,
+            (|_, fee, weight| FeeRate::from((fee, VSize::from(weight)))) as fn(_, _, _) -> _,
+        );
+
         Ok(Vecs {
             total: PcoVec::import(db, "fee_total", fee_version)?,
             total_cumulative: import_cached(db, "fee_total_cumulative", fee_version, mappings)?,
             coinbase_value: PcoVec::import(db, "coinbase_value", fee_version)?,
-            fee: PerTxDistribution::import(
-                db,
-                "tx_fee",
-                fee_version,
-                mappings,
-                Ranking::Counted,
-            )?,
-            fee_rate: PcoVec::import(db, "tx_fee_rate", fee_version)?,
+            fee,
+            fee_rate,
             effective_fee_rate: PerTxDistribution::import(
                 db,
                 "tx_effective_fee_rate",

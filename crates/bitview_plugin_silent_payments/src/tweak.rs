@@ -71,6 +71,24 @@ pub fn input_key(prevout: &Prevout, input: &TxIn) -> Option<Key> {
     }
 }
 
+/// Fast path for a confirmed standard 2-push P2PKH spend: `[sig_len 1..=73][sig][0x21][33B pk]`.
+/// Bitcoin consensus verifies `HASH160(pk) == spent_p2pkh_hash` for any confirmed spend of this
+/// exact shape. Any non-standard or malleated `script_sig` returns `None` so the caller falls back
+/// to reading the spent output's 20-byte hash and running [`p2pkh_key`].
+pub(crate) fn std2_p2pkh_key(script_sig: &[u8]) -> Option<Key> {
+    let sig_len = *script_sig.first()? as usize;
+    if (1..=73).contains(&sig_len)
+        && script_sig.len() == 1 + sig_len + 1 + 33
+        && script_sig[1 + sig_len] == 0x21
+    {
+        let pk = &script_sig[2 + sig_len..];
+        if matches!(pk[0], 0x02 | 0x03) {
+            return pk.try_into().ok();
+        }
+    }
+    None
+}
+
 /// The key of a P2PKH spend, malleated scriptSigs included: the last 33-byte window of the
 /// scriptSig that hashes to the spent output's key hash (another window matches only with the same
 /// bytes, the same key, or by a hash160 collision, so the first match is the key, valid or not).

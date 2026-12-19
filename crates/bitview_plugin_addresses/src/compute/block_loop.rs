@@ -298,8 +298,7 @@ fn run_blocks<S: BatchStore>(
                 .transactions
                 .first_txout_index
                 .collect_one(coinbase)
-                .data()?
-                .get();
+                .data()?;
             debug_assert_eq!(
                 vecs.outputs.output_type.collect_one(output),
                 Some(OutputType::P2PK65)

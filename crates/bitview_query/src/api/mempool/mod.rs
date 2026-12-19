@@ -1,5 +1,6 @@
 use std::sync::Arc;
 
+use bitview_plugin_indexer::BlockHint;
 use brk_mempool::{DatedTemplate, JsonBody, Mined, PendingView, Pooled, ReadOnlyState, TipFacts};
 pub use brk_mempool::{MempoolBlockSource, ResolvedMempoolBlockDiff};
 use brk_types::{BlockHash, Height, MempoolBlockHash, MempoolBlockIndex, OutPoint, Txid};
@@ -116,29 +117,35 @@ impl Query {
             let inputs =
                 first_at(&vecs.inputs.first_txin_index, next, lengths, txin_end)?..txin_end;
             let txids = vecs.transactions.txid.collect_range_at(txs.start, txs.end);
-            let outpoints = vecs
+            let spent_txouts = vecs
                 .inputs
-                .outpoint
+                .txout_index
                 .collect_range_at(inputs.start, inputs.end);
             let spenders = vecs
                 .inputs
                 .tx_index
                 .collect_range_at(inputs.start, inputs.end);
             if txids.len() != txs.len()
-                || outpoints.len() != inputs.len()
+                || spent_txouts.len() != inputs.len()
                 || spenders.len() != inputs.len()
             {
                 return Err(Error::Internal("Incomplete pending view transactions"));
             }
             let unpooled: Vec<bool> = txids.iter().map(|txid| !pooled.contains(txid)).collect();
-            let mut spent: Vec<OutPoint> = outpoints
+            let mut block_hint = BlockHint::default();
+            let mut spent: Vec<OutPoint> = spent_txouts
                 .into_iter()
                 .zip(spenders)
-                .filter(|&(outpoint, spender)| {
-                    outpoint.is_not_coinbase() && unpooled[usize::from(spender) - txs.start]
+                .filter(|&(txout, spender)| {
+                    !txout.is_coinbase() && unpooled[usize::from(spender) - txs.start]
                 })
-                .map(|(outpoint, _)| outpoint)
-                .collect();
+                .map(|(txout, _)| {
+                    vecs.inputs
+                        .outpoint
+                        .resolve_txout_with_hint(txout, &mut block_hint)
+                })
+                .collect::<Option<Vec<_>>>()
+                .ok_or(Error::Internal("Incomplete pending view inputs"))?;
             // Outpoints order by their transaction first.
             spent.sort_unstable();
             let mut parents: Vec<usize> = spent

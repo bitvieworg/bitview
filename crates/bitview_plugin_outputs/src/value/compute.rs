@@ -96,7 +96,7 @@ pub(crate) fn compute_sats(
             // The coinbase's outputs end where the next transaction's begin.
             let coinbase_outputs = tx_first_txout
                 .collect_one(coinbases.next().data()?.incremented())
-                .map_or(value_len, |index| index.get().to_usize())
+                .map_or(value_len, |index| index.to_usize())
                 - output_index;
             let block_outputs = next_output - output_index;
             debug_assert!(coinbase_outputs <= block_outputs);
