@@ -1,6 +1,7 @@
 use std::{ops::Deref, sync::Arc};
 
 use super::inner::DatabaseInner;
+use crate::Error;
 
 /// Foreground handles share one owner that joins workers before releasing storage.
 /// Workers share its background owner, which keeps storage alive without joining.
@@ -21,8 +22,17 @@ impl Deref for DatabaseOwner {
 
 impl Drop for DatabaseOwner {
     fn drop(&mut self) {
-        if self.background.is_some() {
-            let _ = self.tasks.join();
+        if self.background.is_none() {
+            return;
+        }
+        // A drop can't return the workers' failure, so it is logged.
+        match self.tasks.join() {
+            // The last owner dropped on a worker: its own task is still returning (see `join`).
+            Ok(()) | Err(Error::BackgroundTaskSelfJoin) => {}
+            Err(error) => log::error!(
+                "Database background task failed at {}: {error}",
+                self.path.display()
+            ),
         }
     }
 }

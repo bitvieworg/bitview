@@ -7,7 +7,7 @@ use bitview_server::{
     CdnCacheMode, DEFAULT_BIND, DEFAULT_MAX_UTXOS, DEFAULT_MAX_WEIGHT, Port, PublicUrl,
     ServerConfig, SiteUrl,
 };
-use brk_error::{Error, Result};
+use brk_error::{Error, IoAt, Result};
 use brk_reader::Reader;
 use brk_rpc::ConnectArgs;
 use lexopt::{
@@ -185,7 +185,7 @@ impl Config {
             exit(0);
         }
         let runner = config.runner()?;
-        fs::create_dir_all(&runner.server.data_path)?;
+        fs::create_dir_all(&runner.server.data_path).at(&runner.server.data_path)?;
 
         Ok((runner, given))
     }
