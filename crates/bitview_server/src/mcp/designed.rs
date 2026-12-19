@@ -200,7 +200,7 @@ const MEMPOOL: [Part; 5] = [
     Part { name: "replacements", operation: "get_replacements", read: Read::Asked },
 ];
 
-const MINING: [Part; 12] = [
+const MINING: [Part; 11] = [
     Part { name: "ranking", operation: "get_pool_ranking", read: Read::ByDefault },
     Part { name: "hashrate", operation: "get_hashrate_by_period", read: Read::Asked },
     Part { name: "pools_hashrate", operation: "get_pools_hashrate_by_period", read: Read::Asked },
@@ -211,7 +211,6 @@ const MINING: [Part; 12] = [
     Part { name: "fee_rates", operation: "get_block_fee_rates_precise", read: Read::Asked },
     Part { name: "sizes", operation: "get_block_sizes_weights", read: Read::Asked },
     Part { name: "audit", operation: "get_audit_predictions", read: Read::Asked },
-    Part { name: "deployments", operation: "get_deployments", read: Read::Asked },
     Part { name: "forks", operation: "get_stale_tips", read: Read::Asked },
 ];
 
@@ -361,9 +360,8 @@ pub static TOOLS: [Tool; 11] = [
         description: "Bitcoin: Mining over a lookback `period`: the pool ranking by blocks found by default; \
                       `include` picks among it, network hashrate and difficulty, each pool's hashrate, the next \
                       difficulty adjustment, past adjustments, block rewards, fees, fee rates, sizes and weights, \
-                      block audits, soft-fork deployments (signal bit, window, threshold, activation height) or the \
-                      stale blocks this node saw (`forks`). With `pool` (a slug from `search`), that pool: its stats by default, its hashrate \
-                      or its recent blocks.",
+                      block audits or the stale blocks this node saw (`forks`). With `pool` (a slug from `search`), \
+                      that pool: its stats by default, its hashrate or its recent blocks.",
         arguments: &[&[
             optional("pool", Shape::Text, "A pool slug (`foundryusa`)."),
             optional(
@@ -450,7 +448,7 @@ pub static TOOLS: [Tool; 11] = [
         name: "read_api",
         title: "Read any Bitview API operation",
         description: "Bitcoin: Any read of Bitview's API, by its operation id and the operation's own arguments, \
-                      for what the other tools don't cover: chain tips, stale blocks below a height, a series' \
+                      for what the other tools don't cover: chain tips, soft-fork deployments, stale blocks below a height, a series' \
                       version or length, the series count or a plain-text list of ids, BIP37 merkleblock proofs, \
                       address hash-prefix matches, sync status, a transaction's audit, and more. Use the other tools \
                       first: they answer most questions in fewer calls. A call missing an argument names the \
