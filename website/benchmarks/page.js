@@ -1,4 +1,5 @@
-import { Failure, index, indexedAt, isFull, open, order, poolOf, sampleFiles, thin } from "./runs.js";
+import DATA from "./data.js";
+import { indexedAt, isFull, order, poolOf, shown, thin } from "./runs.js";
 const REPO = "https://github.com/bitvieworg/bitview/commit/";
 const bytes = (v) => {
   if (v == null) return "–";
@@ -59,6 +60,7 @@ function comparisonRun(run, height) {
   let cache = comparisons.get(run);
   if (!cache) comparisons.set(run, cache = new Map());
   if (cache.has(height)) return cache.get(height);
+  // Cut on the baked curves (400 points), so a few seconds off the bests' indexing time, which the full recording gave.
   const end = indexedAt(run, height);
   if (end == null) return null;
   const curves = Object.fromEntries(Object.entries(run.samples).map(([key, series]) => [key, thin(series, end)]));
@@ -121,7 +123,7 @@ const signed = (percent) => `${percent < 0 ? "−" : percent > 0 ? "+" : ""}${pe
 
 /** A lap's splits: 2009–16 as one (eight years in four minutes), each year since, then computing every series. */
 const SPLITS = [["2009–16", 0, 8], ...Array.from({ length: 10 }, (_, k) => [`${2017 + k}`, 8 + k, 9 + k]), ["computing", null, null]];
-/** A run's split durations in seconds (null where it has none), from the index's year marks. */
+/** A run's split durations in seconds (null where it has none), from its year marks. */
 function splits(r) {
   if (!r.years) return SPLITS.map(() => null);
   const marks = [0, ...r.years], end = r.indexingEnd_s;
@@ -154,7 +156,7 @@ const gb = (b) => Math.round(b / 2 ** 30);
 const chip = (m) => machineWords(m.name).replace(/^Apple /, "").replace(/ · .*/, "");
 const drive = (h) => ((h?.storage ?? "").startsWith("external-tb") ? "external SSD" : (h?.storage ?? "").startsWith("internal") ? "internal SSD" : "unnamed disk");
 /** A machine's latest clean sync, else its latest, shown with why it isn't counted. */
-const latest = (m) => m.runs.findLast(isFull) ?? m.runs.at(-1);
+const latest = (m) => shown(m.runs);
 const nameOf = (m) => modelOf(m) ?? chip(m);
 /** The run's CPU as its recording names it, the part that predicts a visitor's own time: "M3 Pro", "AMD Ryzen 9 7950X". */
 const cpu = (r) => (r.host.cpu ?? "unnamed CPU").replace(/^Apple /, "");
@@ -169,11 +171,19 @@ const track = (share) => `<span class="track"><i style="width: ${Math.min(1, sha
 const lit = (busy, n) => `<span class="cells" style="--cores: ${n}" aria-hidden="true">${Array.from({ length: n }, (_, k) => `<i style="--f: ${Math.min(1, Math.max(0, busy - k)).toFixed(2)}"></i>`).join("")}</span>`;
 
 /** The card heading a machine's column: its glyph and latest time, the model the OS names, the chip and memory, the
- * disk, or why the run isn't counted; the bar is a counted time on the slowest counted machine's scale. */
-const tab = (m) => {
-  const r = latest(m), h = (r ?? m.runs.at(-1))?.host, out = r?.left_out, longest = Math.max(...machines.map((x) => (x.runs.some(isFull) ? latest(x).duration_s : 0)));
-  return `${glyph(modelOf(m))}<span class="t${out ? " out" : ""}">${r ? duration(r.duration_s) : "–"}</span><b>${escape(nameOf(m))}</b><small>${escape(chip(m))} · ${gb(h?.ram_bytes ?? 0)} GB</small><small${out ? ' class="tag"' : ""}>${out ? `Not counted: ${escape(out)}` : drive(h)}</small>${out || !r ? "" : track(r.duration_s / longest)}`;
+ * disk, or why the run isn't counted, its build (its release, else unreleased; * a dirty tree, as in the table) and
+ * date; a bar when `longest` holds it to other cards. */
+const tab = (m, longest) => {
+  const r = latest(m), h = r?.host, out = r?.left_out;
+  return `${glyph(modelOf(m))}<span class="t${out ? " out" : ""}">${r ? duration(r.duration_s) : "–"}</span><b>${escape(nameOf(m))}</b><small>${escape(chip(m))} · ${gb(h?.ram_bytes ?? 0)} GB</small><small${out ? ' class="tag"' : ""}>${out ? `Not counted: ${escape(out)}` : drive(h)}</small><small>${r ? `${r.version ?? "unreleased"}${r.dirty ? "*" : ""}<span class="dot">&nbsp;· </span><span class="day">${day(r.started_at)}</span>` : "–"}</small>${longest ? track(r.duration_s / longest) : ""}`;
 };
+/** The counted cards on the newest build (by commit time), when two or more share it: only these are held to each other,
+ * so only they draw bars, on the slowest one's scale. One bar alone would always be full and say nothing. */
+function barred() {
+  const counted = machines.filter((m) => m.runs.some(isFull)), newest = Math.max(...counted.map((m) => latest(m).committed_at));
+  const same = counted.filter((m) => latest(m).committed_at === newest);
+  return same.length > 1 ? same : [];
+}
 /** The machine the page opens on: the one holding the fastest counted sync, which the headline states. */
 const fastest = (list) => list.reduce((best, m, k) => (m.runs.some(isFull) && latest(m).duration_s < latest(list[best]).duration_s ? k : best), 0);
 
@@ -278,7 +288,8 @@ for (const id of ["history", "runs"])
   $(id).addEventListener("click", (e) => e.target.closest("[data-label]") && $("minute-title").scrollIntoView({ behavior: matchMedia("(prefers-reduced-motion: reduce)").matches ? "instant" : "smooth" }));
 
 function tabs() {
-  $("tabs").innerHTML = machines.map((m, k) => `<button type="button" aria-pressed="${k === machine}" data-k="${k}">${tab(m)}</button>`).join("");
+  const bars = barred(), longest = Math.max(...bars.map((m) => latest(m).duration_s));
+  $("tabs").innerHTML = machines.map((m, k) => `<button type="button" aria-pressed="${k === machine}" data-k="${k}">${tab(m, bars.includes(m) && longest)}</button>`).join("");
   const row = $("tabs"), on = row.querySelector("[aria-pressed=true]");
   if (on) row.scrollLeft = on.offsetLeft - row.offsetLeft - (row.clientWidth - on.offsetWidth) / 2;
 }
@@ -303,30 +314,30 @@ $("tabs").addEventListener("click", (e) => {
 });
 addEventListener("hashchange", () => named() >= 0 && named() !== machine && choose(named()));
 
-function status(el, words, again = null) {
-  el.ariaBusy = "false";
-  el.innerHTML = `<div class="status${again ? " failed" : ""}"><p>${escape(words)}</p>${again ? `<button type="button">Try again</button>` : ""}</div>`;
-  if (again) el.querySelector("button").addEventListener("click", again);
-}
-function notice(words, again = null) {
+const status = (words) => `<div class="status"><p>${escape(words)}</p></div>`;
+function notice(words) {
   $("more").hidden = true;
-  status($("hero"), words, again);
+  $("hero").ariaBusy = "false";
+  $("hero").innerHTML = status(words);
 }
-const meter = (words, share) => `<div class="meter" role="progressbar" aria-label="${escape(words)}" aria-valuenow="${Math.round(share * 100)}"><span style="width:${share * 100}%"></span></div>`;
-const failure = (error) => (error instanceof Failure ? error.message : `The runs couldn't be read: ${error.message}`);
+/** Adds up a baked column, each number the step from the one before. */
+const sum = (steps) => {
+  let total = 0;
+  return steps.map((step) => (total += step));
+};
 
-async function start() {
-  $("more").hidden = true;
-  $("hero").ariaBusy = "true";
-  $("hero").querySelector(".status")?.remove();
-  $("hero").insertAdjacentHTML("beforeend", meter("Reading the runs from GitHub", 0));
-  try {
-    ({ machines, capacity_only: capacityOnly } = await index());
-  } catch (error) {
-    return notice(failure(error), start);
-  }
+function start() {
+  ({ machines, capacity_only: capacityOnly } = DATA);
+  for (const m of machines)
+    for (const run of m.runs) {
+      run.machine = m.name;
+      if (!run.curves) continue;
+      // The baked curves are what a height-matched comparison cuts again (comparisonRun), and as pairs what the charts draw.
+      run.samples = Object.fromEntries(Object.entries(run.curves).map(([key, [times, values]]) => [key, { times: sum(times), values: sum(values) }]));
+      run.curves = Object.fromEntries(Object.entries(run.samples).map(([key, series]) => [key, thin(series)]));
+    }
   if (!machines.length) return notice("No runs recorded yet.");
-  // Machines with a counted run lead; the sort is stable, so each group keeps the index's order.
+  // Machines with a counted run lead; the sort is stable, so each group keeps data.js's order.
   machines.sort((a, b) => Number(b.runs.some(isFull)) - Number(a.runs.some(isFull)));
   choose(named() >= 0 ? named() : fastest(machines));
 }
@@ -353,49 +364,26 @@ const runName = (run) => `${selected.machine === compared?.machine ? "" : `${mac
 /** The picked run's title, and every other run to compare it with. */
 function titles() {
   $("run-title").innerHTML = `${escape(rev(selected))} <small>${dated(selected.started_at)} · ${escape(selected.status ?? "unknown")} in ${duration(selected.duration_s)}</small>`;
-  $("compare").innerHTML = `<option value="">nothing</option>` + machines.flatMap((m, k) => [...m.runs].sort((a, b) => b.started_at - a.started_at || order(a.label, b.label)).filter((x) => x !== selected).map((x) => `<option value="${escape(JSON.stringify([k, x.label]))}"${x === compared ? " selected" : ""}>${escape(machineWords(m.name))} · ${escape(rev(x))} · ${duration(x.duration_s)}</option>`)).join("");
+  $("compare").innerHTML = `<option value="">nothing</option>` + machines.flatMap((m, k) => [...m.runs].sort((a, b) => b.started_at - a.started_at || order(a.label, b.label)).filter((x) => x !== selected && x.curves).map((x) => `<option value="${escape(JSON.stringify([k, x.label]))}"${x === compared ? " selected" : ""}>${escape(machineWords(m.name))} · ${escape(rev(x))} · ${duration(x.duration_s)}</option>`)).join("");
 }
-/** The charts' frames, empty, at the height they draw at: the page below stays put while a run's files are read. */
-const frames = () => CHARTS.map((c) => `<div><h3>${c.title}</h3><div class="chart" style="height: 170px"></div><div class="legend">&nbsp;</div></div>`).join("");
-/** The picked run's curves and bars, drawn once its files and the compared run's are read: only shown runs' are. */
-let viewing = 0, near = false;
-new IntersectionObserver(([entry], observer) => {
-  if (!entry.isIntersecting) return;
-  observer.disconnect();
-  near = true;
-  if (selected) view();
-}).observe($("run-title"));
-/** The page is drawn once the shown run is: its charts if they're near, else their empty frames. A failed read never gets here, so data-drawing stays and a page shot fails. */
-const drawn = () => document.documentElement.removeAttribute("data-drawing");
-async function view() {
-  const ticket = ++viewing, wanted = [selected, compared].filter((run) => run && !run.samples);
+/** The picked run's title, curves and bars. (data-drawing tells home.mjs the page is drawn.) */
+function view() {
   titles();
-  if (!near) return void (($("charts").innerHTML = frames()), drawn());
-  if (wanted.length) {
-    const total = wanted.reduce((n, run) => n + sampleFiles(run).length, 0), said = "Reading the run's recordings from GitHub";
-    let done = 0, failed = false;
-    const reading = () => {
-      if (ticket !== viewing || failed) return;
-      $("charts").ariaBusy = "true";
-      $("charts").innerHTML = meter(said, done / total) + frames();
-    };
-    $("comparison-note").hidden = true;
-    for (const id of ["phases", "compute", "breakdown"]) $(id).innerHTML = "";
-    reading();
-    try {
-      await Promise.all(wanted.map((run) => open(run, () => (done++, reading()))));
-    } catch (error) {
-      failed = true;
-      if (ticket === viewing) status($("charts"), failure(error), view);
-      return;
-    }
-    if (ticket !== viewing) return;
-  }
   detail();
   bars();
-  drawn();
+  document.documentElement.removeAttribute("data-drawing");
 }
+/** Why a run has no curves or breakdown: the site keeps them for the run each machine opens on. */
+const ONLY_SHOWN = "kept only for each machine's latest counted run, the one it opens on.";
+const SHADES = { indexing: "var(--cycle-indexing)", compute: "var(--cycle-compute)", "catch-up": "var(--cycle-catch-up)" };
+const phases = (r) => ($("phases").innerHTML = [...new Set(r.cycles.map((c) => c.name))].map((n) => `<span><i style="--c: ${SHADES[n]}"></i>${n} ${duration(phase(r, n))}</span>`).join(""));
 function detail() {
+  if (!selected.curves) {
+    $("comparison-note").hidden = true;
+    phases(selected);
+    $("charts").innerHTML = status(`Minute-by-minute curves are ${ONLY_SHOWN}`);
+    return;
+  }
   const tips = [selected, compared].map((run) => run?.tip ?? NaN);
   const height = compared && tips.every(Number.isFinite) ? Math.min(...tips) : null;
   const mine = comparisonRun(selected, height), theirs = compared ? comparisonRun(compared, height) : null;
@@ -406,17 +394,15 @@ function detail() {
   $("comparison-note").textContent = valid
     ? `Charts cut through initial indexed height ${grouped(height)} (linear estimates between samples): ${runName(selected)} ${duration(r.duration_s)}, ${runName(compared)} ${duration(o.duration_s)} to index. ${runName(reached[0] >= reached[1] ? selected : compared)} went ${grouped(Math.abs(reached[0] - reached[1]))} more blocks (${grouped(reached[0])} vs ${grouped(reached[1])}). Memory and disk are sampled at that time; later compute work is excluded. These are indexing times; whole-run values are above. Select nothing for full curves.`
     : "No common recorded indexing range, or a run short of a whole sync: showing whole runs; time and resources are not height matched.";
-  const shades = { indexing: "var(--cycle-indexing)", compute: "var(--cycle-compute)", "catch-up": "var(--cycle-catch-up)" };
-  $("phases").innerHTML = [...new Set(r.cycles.map((c) => c.name))].map((n) => `<span><i style="--c: ${shades[n]}"></i>${n} ${duration(phase(r, n))}</span>`).join("");
+  phases(r);
   const tmax = Math.max(r.duration_s, o?.duration_s ?? 0);
-  $("charts").ariaBusy = "false";
   $("charts").innerHTML = CHARTS.map((c, k) => `<div><h3 id="chart-title-${k}">${c.title}</h3><div class="chart" data-k="${k}"></div><div class="legend" data-k="${k}"></div></div>`).join("");
   for (const el of $("charts").querySelectorAll(".chart")) {
     const c = CHARTS[Number(el.dataset.k)], w = el.clientWidth || 500, h = 170, pad = { l: 52, r: 8, t: 8, b: 22 };
     const mine = c.get(r), theirs = o ? c.get(o) : [];
     const vmax = Math.max(1e-9, ...[...mine, ...theirs].flatMap(([, p]) => p.map(([, v]) => v))) * 1.08;
     const x = (t) => pad.l + (t / tmax) * (w - pad.l - pad.r), y = (v) => h - pad.b - (v / vmax) * (h - pad.t - pad.b);
-    let svg = r.cycles.map((cy) => `<rect x="${x(cy.start)}" y="${pad.t}" width="${Math.max(0, x(cy.end) - x(cy.start))}" height="${h - pad.t - pad.b}" fill="${shades[cy.name]}"/>`).join("");
+    let svg = r.cycles.map((cy) => `<rect x="${x(cy.start)}" y="${pad.t}" width="${Math.max(0, x(cy.end) - x(cy.start))}" height="${h - pad.t - pad.b}" fill="${SHADES[cy.name]}"/>`).join("");
     for (let k = 0; k <= 3; k++) {
       const v = (vmax / 3) * k;
       svg += `<line class="gridline" x1="${pad.l}" x2="${w - pad.r}" y1="${y(v)}" y2="${y(v)}"/><text x="${pad.l - 6}" y="${y(v) + 4}" text-anchor="end">${c.axis(v)}</text>`;
@@ -483,7 +469,7 @@ function bars() {
   $("totals-note").hidden = !compared;
   $("totals-note").textContent = compared ? `Whole-run totals, not height matched: solid ${runName(selected)} (${grouped(selected.chain_height)} blocks); dashed ${runName(compared)} (${grouped(compared.chain_height)} blocks). Plugin instructions and the final component disk breakdown have no height samples; neither is scaled or cut.` : "";
   barList($("compute"), selected.from_zero.plugins, compared?.from_zero.plugins, INSTRUCTIONS.fmt, `Not recorded: ${noCounts(selected)}.`);
-  barList($("breakdown"), selected.breakdown, compared?.breakdown, bytes);
+  barList($("breakdown"), selected.breakdown ?? [], compared?.breakdown, bytes, `The breakdown by component is ${ONLY_SHOWN}`);
 }
 
 /** Thresholds are measured noise (bench-metric/work/compare.mjs); `wall` is held only to runs that held the mini's lock. */
@@ -580,13 +566,13 @@ function render() {
   $("more").hidden = false;
   hero();
   capacity();
-  selected ??= fullSyncs().at(-1) ?? runs().at(-1);
+  selected ??= shown(runs());
   pick(selected);
 }
 
 let resizing = 0;
 addEventListener("resize", () => {
   cancelAnimationFrame(resizing);
-  resizing = requestAnimationFrame(() => selected && (laps(), [selected, compared].every((run) => !run || run.samples) && detail()));
+  resizing = requestAnimationFrame(() => selected && (laps(), detail()));
 });
 start();

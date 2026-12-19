@@ -1,5 +1,5 @@
 <!doctype html>
-<!-- (data-drawing until the runs are read and the shown run is drawn: home.mjs waits on it before shooting the page.) -->
+<!-- (data-drawing until the shown run is drawn: home.mjs waits on it before shooting the page.) -->
 <html lang="en" data-drawing data-own-hash>
   <head>
     <meta charset="utf-8" />
@@ -28,10 +28,10 @@
     <meta property="og:image:alt" content="Benchmarks: bitviewd's full syncs from block 0, each run's time, memory, disk and CPU" />
     <meta name="twitter:card" content="summary_large_image" />
     <link rel="icon" href="/assets/logo/logo.svg" type="image/svg+xml" />
-    <link rel="preconnect" href="https://raw.githubusercontent.com" crossorigin />
     <link rel="preload" href="/assets/fonts/BigShouldersDisplay-800.benchmarks.woff2" as="font" type="font/woff2" crossorigin />
     <link rel="preload" href="/assets/fonts/InterVariable.core.woff2" as="font" type="font/woff2" crossorigin />
     <!-- modules -->
+    <link rel="modulepreload" fetchpriority="low" href="/benchmarks/data.js" />
     <link rel="modulepreload" fetchpriority="low" href="/benchmarks/runs.js" />
     <!-- /modules -->
     <style>
@@ -748,23 +748,6 @@
         visibility: hidden;
       }
 
-      .charts .meter {
-        grid-column: 1 / -1;
-      }
-
-      .meter {
-        height: 3px;
-        border-radius: 2px;
-        background: var(--raised);
-
-        span {
-          display: block;
-          height: 100%;
-          border-radius: inherit;
-          background: var(--accent);
-        }
-      }
-
       .status {
         grid-column: 1 / -1;
         padding: 40px 0;
@@ -774,23 +757,6 @@
         p {
           max-width: 64ch;
           margin: 0;
-        }
-
-        button {
-          margin-top: 12px;
-          border: 0;
-          border-radius: 999px;
-          padding: 6px 14px;
-          background: var(--ink);
-          color: var(--app);
-          font: inherit;
-          font-size: 13px;
-          font-weight: 600;
-          cursor: pointer;
-        }
-
-        &.failed p {
-          color: var(--ink);
         }
       }
 
@@ -919,19 +885,19 @@
       .standing { min-height: 2.9em; margin: 10px 0 0; color: var(--soft); font-size: 13.5px; line-height: 1.45; text-wrap: pretty; @media (min-width: 900px) { min-height: 1.45em; margin-top: 12px; font-size: 16px; } }
 
       /* The machines we run, a strip to pick one from: it scrolls sideways once they outgrow the screen, and a search
-         field leads it once they are many (SEARCH_FROM). Each chip keeps its machine's time as a plain bar on the slowest
-         one's scale, length alone, so the machines compare at a glance; the split is the headline's bar alone. */
+         field leads it once they are many (SEARCH_FROM). Each chip's date line names its build; the counted chips on the newest
+         build, when two or more share it, add their time as a plain bar on the slowest one's scale, length alone, so they
+         compare at a glance (page.js barred); the split is the headline's bar alone. */
+      .find:not([hidden]) + .tabs { margin-top: 10px; }
       .find { margin-top: 18px; @media (min-width: 900px) { margin-top: 32px; }
         input { width: 100%; max-width: 360px; padding: 10px 14px; border: 0; border-radius: 12px; background: var(--surface); color: var(--ink); font: 400 16px/1.25 var(--sans); }
         input::placeholder { color: var(--faint); }
         p { margin: 8px 0 0; color: var(--soft); font-size: 13.5px; }
       }
       /* Edge to edge of the screen, its chips lined up with the page's text. */
-      .scale { margin: 12px 0 0; color: var(--soft); font-size: 12.5px; @media (min-width: 900px) { margin-top: 32px; font-size: 13.5px; } }
-      .find:not([hidden]) + .scale { margin-top: 10px; }
-      .tabs { --bleed: calc(50vw - 50%); display: grid; grid-auto-flow: column; grid-auto-columns: minmax(112px, 1fr); gap: 6px; margin: 8px calc(-1 * var(--bleed)) 0; padding: 2px var(--bleed); overflow-x: auto; overscroll-behavior-x: contain; scrollbar-width: none;
-        @media (min-width: 900px) { grid-auto-columns: minmax(208px, 1fr); gap: 12px; }
-        button { display: grid; grid-template: "g t" auto "n n" auto "c c" auto "d d" 1fr "bar bar" auto / auto minmax(0, 1fr); align-content: start; min-width: 0; padding: 9px 10px 10px; border: 0; border-radius: 14px; background: var(--surface); color: var(--soft); text-align: left; font: 500 12px/1.35 var(--sans); cursor: pointer; }
+      .tabs { --bleed: calc(50vw - 50%); display: grid; grid-auto-flow: column; grid-auto-columns: minmax(112px, 1fr); gap: 6px; margin: 18px calc(-1 * var(--bleed)) 0; padding: 2px var(--bleed); overflow-x: auto; overscroll-behavior-x: contain; scrollbar-width: none;
+        @media (min-width: 900px) { grid-auto-columns: minmax(208px, 1fr); gap: 12px; margin-top: 32px; }
+        button { display: grid; grid-template: "g t" auto "n n" auto "c c" auto "d d" auto "w w" 1fr "bar bar" auto / auto minmax(0, 1fr); align-content: start; min-width: 0; padding: 9px 10px 10px; border: 0; border-radius: 14px; background: var(--surface); color: var(--soft); text-align: left; font: 500 12px/1.35 var(--sans); cursor: pointer; }
         button[hidden] { display: none; }
         button[aria-pressed="true"] { background: var(--raised); color: var(--text); box-shadow: inset 0 0 0 1.5px var(--accent); }
         .glyph { grid-area: g; width: 28px; height: 22px; margin-bottom: 4px; fill: none; stroke: currentColor; stroke-width: 1.4; stroke-linejoin: round; stroke-linecap: round; }
@@ -945,10 +911,15 @@
         [aria-pressed="true"] .t.out { color: var(--soft); }
         .tag { color: var(--text); font-weight: 500; }
         b { grid-area: n; overflow: hidden; color: var(--ink); font: 600 14px/1.25 var(--sans); text-overflow: ellipsis; white-space: nowrap; }
-        small { font-size: inherit; text-wrap: balance; }
+        small { font-size: inherit; font-variant-numeric: tabular-nums; text-wrap: balance; }
         .track { grid-area: bar; margin-top: 8px; }
         small:nth-of-type(1) { grid-area: c; }
         small:nth-of-type(2) { grid-area: d; }
+        small:nth-of-type(3) { grid-area: w; white-space: nowrap; }
+        /* The build and its date share a line where every card's fits ("v2026.12.10 · 30 Dec" is 10.7em), else every card
+           puts the date under the build: the cards are one width, so their lines stay level. */
+        button { container-type: inline-size; }
+        @container (width < 11em) { .dot { display: none; } .day { display: block; } }
         @media (min-width: 900px) { button { padding: 14px 16px 14px; font-size: 13.5px; } b { font-size: 17px; } .t { font-size: 40px; } .glyph { width: 34px; height: 26px; } }
       }
 
@@ -979,7 +950,6 @@
         .ticks { position: relative; height: calc(5px + 1lh); color: var(--soft); font-size: 12px; line-height: 1.3; @media (min-width: 900px) { height: calc(8px + 1lh); font-size: 13.5px; } }
         .ticks span { position: absolute; top: 0; padding: 5px 0 0 5px; border-left: 1px solid var(--edge); white-space: nowrap; @media (min-width: 900px) { padding: 8px 0 0 7px; } }
       }
-      #hero .meter { position: absolute; left: 0; right: 0; top: -1px; height: 2px; background: var(--line); span { display: block; height: 100%; background: var(--accent); } }
 
       section { margin-top: 56px; }
       h2 { margin: 0 0 4px; color: var(--ink); font: 800 30px/1 var(--display); letter-spacing: 0.004em; text-wrap: balance; }
@@ -1155,8 +1125,7 @@
       <div class="top" id="head"><h1>All of Bitview, synced in <span class="t" style="visibility: hidden">0h 00m</span><span style="visibility: hidden"> on an M3 Pro</span></h1><div class="sync"><div class="bar"></div><div class="ticks"></div></div><p class="standing">&nbsp;</p></div>
       <section aria-label="The machine picked, and what a sync takes on it" aria-live="polite" style="margin: 0">
         <div class="find" id="find" hidden><input type="search" id="find-input" placeholder="Find a machine: M4, 16 GB, MacBook…" aria-label="Find a machine" autocomplete="off" /><p id="find-none" hidden>No machine we run matches that.</p></div>
-        <p class="scale">Every machine's latest clean sync, on one scale.</p>
-        <div class="tabs" id="tabs" role="group" aria-label="Machine"><button type="button" aria-pressed="false" disabled><svg class="glyph" viewBox="0 0 28 22" aria-hidden="true"></svg><span class="t">–</span><b>&nbsp;</b><small>&nbsp;</small><small>&nbsp;</small><span class="track"><i></i></span></button><button type="button" aria-pressed="false" disabled><svg class="glyph" viewBox="0 0 28 22" aria-hidden="true"></svg><span class="t">–</span><b>&nbsp;</b><small>&nbsp;</small><small>&nbsp;</small><span class="track"><i></i></span></button><button type="button" aria-pressed="false" disabled><svg class="glyph" viewBox="0 0 28 22" aria-hidden="true"></svg><span class="t">–</span><b>&nbsp;</b><small>&nbsp;</small><small>&nbsp;</small><span class="track"><i></i></span></button></div>
+        <div class="tabs" id="tabs" role="group" aria-label="Machine"><button type="button" aria-pressed="false" disabled><svg class="glyph" viewBox="0 0 28 22" aria-hidden="true"></svg><span class="t">–</span><b>&nbsp;</b><small>&nbsp;</small><small>&nbsp;</small><small>&nbsp;<span class="day">&nbsp;</span></small></button><button type="button" aria-pressed="false" disabled><svg class="glyph" viewBox="0 0 28 22" aria-hidden="true"></svg><span class="t">–</span><b>&nbsp;</b><small>&nbsp;</small><small>&nbsp;</small><small>&nbsp;<span class="day">&nbsp;</span></small></button><button type="button" aria-pressed="false" disabled><svg class="glyph" viewBox="0 0 28 22" aria-hidden="true"></svg><span class="t">–</span><b>&nbsp;</b><small>&nbsp;</small><small>&nbsp;</small><small>&nbsp;<span class="day">&nbsp;</span></small></button></div>
         <div id="hero" aria-busy="true"><div class="row"><span class="label">Memory at peak</span><b class="v">–</b><span class="track"><i></i></span></div><div class="row"><span class="label">Cores busy, on average</span><b class="v">–</b><span class="cells"></span></div><div class="row"><span class="label">Disk</span><b class="v">–</b><small>&nbsp;</small></div></div>
         <p class="needs">It reads from <b>Bitcoin Core</b> with every block (not pruned) and server=1, on macOS or Linux. <a href="/dev/run-your-own/">How to run it</a></p>
       </section>
@@ -1198,7 +1167,7 @@
           <p id="capacity-fine"></p>
         </section>
       </div>
-      <footer>Read in your browser from each run's recordings in <a href="https://github.com/bitvieworg/bitview/tree/next/benches">benches/</a>.<span id="skipped"></span></footer>
+      <footer>Baked into this build of the site from each run's recordings in <a href="https://github.com/bitvieworg/bitview/tree/next/benches">benches/</a>.<span id="skipped"></span></footer>
     </main>
     <script type="module" src="/benchmarks/page.js"></script>
   </body>
