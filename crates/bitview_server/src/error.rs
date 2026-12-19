@@ -121,14 +121,6 @@ impl Error {
         Self::new(StatusCode::NOT_FOUND, ErrorCode::NotFound, msg)
     }
 
-    pub fn internal(msg: impl Into<String>) -> Self {
-        Self::new(
-            StatusCode::INTERNAL_SERVER_ERROR,
-            ErrorCode::InternalError,
-            msg,
-        )
-    }
-
     #[cfg(feature = "full-api")]
     pub fn overloaded(msg: impl Into<String>) -> Self {
         Self::new(StatusCode::SERVICE_UNAVAILABLE, ErrorCode::Overloaded, msg)
@@ -189,7 +181,7 @@ impl OperationOutput for Error {
     type Inner = ();
 }
 
-/// Internal failures are logged, and their details (paths, node advice, panic payloads) stay out
+/// Internal failures are logged, and their details (paths, node advice) stay out
 /// of the body.
 impl IntoResponse for Error {
     fn into_response(self) -> Response {

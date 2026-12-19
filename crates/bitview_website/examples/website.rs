@@ -10,7 +10,7 @@ use bitview_website::router;
 use brk_logger::init;
 use tokio::net::TcpListener;
 use tower_http::{
-    catch_panic::CatchPanicLayer, classify::ServerErrorsFailureClass,
+    classify::ServerErrorsFailureClass,
     cors::CorsLayer, timeout::TimeoutLayer, trace::TraceLayer,
 };
 use tracing::{Span, error, info};
@@ -51,7 +51,6 @@ async fn main() -> Result<()> {
         .on_eos(());
 
     let app = router(false, None)
-        .layer(CatchPanicLayer::new())
         .layer(response_uri_layer)
         .layer(trace_layer)
         .layer(TimeoutLayer::with_status_code(

@@ -16,10 +16,7 @@ use brk_logger::init;
 use brk_mempool::{Mempool, audit::AuditStore};
 use brk_reader::Reader;
 use brk_rpc::Client;
-use tokio::{
-    runtime::{Builder, Runtime},
-    task::JoinHandle,
-};
+use tokio::runtime::Builder;
 use tracing::{debug, error, info, warn};
 use vecdb::{Budgeted, ReadOnlyClone};
 
@@ -198,7 +195,7 @@ where
 
     let runtime = Builder::new_multi_thread().enable_all().build()?;
     let server = runtime.block_on(Server::bind(&query, server))?;
-    let server_handle = runtime.spawn(server.serve());
+    runtime.spawn(server.serve());
 
     #[cfg(feature = "full-api")]
     let pool = mempool.read_only_clone();
@@ -258,9 +255,6 @@ where
     #[cfg(feature = "full-api")]
     let mut capture = None;
     loop {
-        if server_handle.is_finished() {
-            return server_stopped(&runtime, server_handle);
-        }
         // Compare against published state, not a cached node observation: a
         // reorg can replace the tip without changing its height.
         let best = client.get_best_block_hash()?;
@@ -390,9 +384,4 @@ fn refresh_stale_blocks(query: &bitview_query::Query) {
     if let Err(error) = query.refresh_stale_blocks() {
         warn!("Stale blocks not refreshed: {error}");
     }
-}
-
-fn server_stopped(runtime: &Runtime, handle: JoinHandle<Result<()>>) -> Result<()> {
-    runtime.block_on(handle)??;
-    Err(Error::Internal("HTTP server stopped unexpectedly"))
 }

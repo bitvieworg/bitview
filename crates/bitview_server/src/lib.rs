@@ -1,7 +1,6 @@
 #![doc = include_str!("../README.md")]
 
 use std::{
-    any::Any,
     net::SocketAddr,
     num::NonZero,
     sync::{Arc, OnceLock},
@@ -13,7 +12,7 @@ use aide::{axum::ApiRouter, openapi::OpenApi};
 use axum::{
     Extension, Router,
     middleware::{from_fn, map_response},
-    response::{IntoResponse, Response},
+    response::Response,
 };
 use bitview_query::{AsyncQuery, Result, SharedSeries};
 use jiff::Timestamp;
@@ -21,7 +20,7 @@ use tokio::{
     net::{TcpListener, TcpSocket},
     sync::Semaphore,
 };
-use tower_http::{catch_panic::CatchPanicLayer, cors::CorsLayer};
+use tower_http::cors::CorsLayer;
 use tracing::{info, warn};
 
 use api::*;
@@ -116,17 +115,13 @@ impl Server {
             log_shared_series(q.registry().shared_series(), q.registry().value_type_conflicts())
         });
 
-        Ok(Self {
-            app: app(query, config).await?,
-            listener,
-        })
+        let app = app(query, config).await?;
+        info!("Server listening on http://{}", listener.local_addr()?);
+        Ok(Self { app, listener })
     }
 
-    pub async fn serve(self) -> Result<()> {
-        let Self { app, listener } = self;
-        info!("Server listening on http://{}", listener.local_addr()?);
-
-        connection::serve(listener, app).await
+    pub async fn serve(self) -> ! {
+        connection::serve(self.listener, self.app).await
     }
 }
 
@@ -211,15 +206,7 @@ pub async fn app(query: &AsyncQuery, config: ServerConfig) -> Result<Router> {
         .merge(cards.map_or_else(Router::new, |cards| cards.router(query.clone())))
         .layer(from_fn(request_deadline::apply))
         .layer(from_fn(json_error::respond))
-        .layer(CatchPanicLayer::custom(|panic: Box<dyn Any + Send>| {
-            let msg = panic
-                .downcast_ref::<String>()
-                .map(|s| s.as_str())
-                .or_else(|| panic.downcast_ref::<&str>().copied())
-                .unwrap_or("Unknown panic");
-            Error::internal(msg).into_response()
-        }))
-        // Outside the panic catcher, so its 500 reaches browsers too; preflights hold a day.
+        // Outside the error answers, so browsers read them too; preflights hold a day.
         .layer(CorsLayer::permissive().max_age(PREFLIGHT_MAX_AGE))
         .layer(from_fn(response_time::respond));
     // Outermost, past every policy: every answer no cache keeps names this server, errors too.

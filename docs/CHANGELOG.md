@@ -129,6 +129,9 @@ advisories. 1,877 series ids are new, 105 renamed ones answer as aliases and non
     places under `.supply` and `.capital`.
   - Each address type's `exposed` is `AddressesReuse`, not `Exposed` (now `Reuse`, `addresses.exposed`'s type, which
     has more fields); `Respent.events` is `RespentEvents`, not `ReuseEvents` (now `addresses.exposed.events`' type).
+- `bitview_server`: `Server::serve` returns `!`, never stopping (it returned a `Result` for the address in its
+  "listening on" line, now logged by `Server::bind`): `server.serve().await` without `?`. `Error::internal` is gone,
+  with the panic catcher it answered for: release builds abort on a panic, so it never answered there.
 
 ### Security
 
