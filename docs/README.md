@@ -23,7 +23,7 @@ Bitview is a free, open-source Bitcoin data server: on-chain metrics, blocks, me
 **Used by many projects, including**
 
 <a href="https://sparrowwallet.com/"><picture><source media="(prefers-color-scheme: dark)" srcset="used-by/sparrowwallet-dark.png" /><img src="../website/assets/used-by/sparrowwallet.png" width="24" height="24" align="absmiddle" alt="" /></picture> Sparrow Wallet</a>&emsp;
-<a href="https://www.lookintobitcoin.com/"><picture><source media="(prefers-color-scheme: dark)" srcset="used-by/lookintobitcoin-dark.png" /><img src="../website/assets/used-by/lookintobitcoin.png" width="157" height="19" align="absmiddle" alt="Look Into Bitcoin" /></picture></a>&emsp;
+<a href="https://www.lookintobitcoin.com/"><picture><source media="(prefers-color-scheme: dark)" srcset="used-by/lookintobitcoin-dark.png" /><img src="../website/assets/used-by/lookintobitcoin.png" width="156" height="19" align="absmiddle" alt="Look Into Bitcoin" /></picture></a>&emsp;
 <a href="https://www.checkonchain.com/"><picture><source media="(prefers-color-scheme: dark)" srcset="used-by/checkonchain-dark.svg" /><img src="../website/assets/used-by/checkonchain.svg" width="107" height="25" align="absmiddle" alt="Checkonchain" /></picture></a>&emsp;
 <a href="https://thebitcoinlayer.com/"><picture><source media="(prefers-color-scheme: dark)" srcset="used-by/thebitcoinlayer-dark.png" /><img src="../website/assets/used-by/thebitcoinlayer.png" width="69" height="29" align="absmiddle" alt="The Bitcoin Layer" /></picture></a>&emsp;
 <a href="https://www.criptonoticias.com/"><img src="../website/assets/used-by/criptonoticias.png" width="153" height="22" align="absmiddle" alt="CriptoNoticias" /></a>&emsp;
@@ -34,7 +34,7 @@ Bitview is a free, open-source Bitcoin data server: on-chain metrics, blocks, me
 <a href="https://blockunity.io/"><picture><source media="(prefers-color-scheme: dark)" srcset="used-by/blockunity-dark.png" /><img src="../website/assets/used-by/blockunity.png" width="150" height="13" align="absmiddle" alt="Blockunity" /></picture></a>&emsp;
 <a href="https://qfilabs.substack.com/"><img src="../website/assets/used-by/qfilabs.png" width="22" height="22" align="absmiddle" alt="" /> QFI Labs</a>&emsp;
 <a href="https://www.glimpse.trading/"><picture><source media="(prefers-color-scheme: dark)" srcset="used-by/glimpse-dark.svg" /><img src="../website/assets/used-by/glimpse.svg" width="92" height="25" align="absmiddle" alt="Glimpse" /></picture></a>&emsp;
-<a href="https://github.com/aeonBTC/IbisWallet"><picture><source media="(prefers-color-scheme: dark)" srcset="used-by/ibiswallet-dark.png" /><img src="../website/assets/used-by/ibiswallet.png" width="42" height="26" align="absmiddle" alt="" /></picture> Ibis Wallet</a>&emsp;
+<a href="https://github.com/aeonBTC/IbisWallet"><picture><source media="(prefers-color-scheme: dark)" srcset="used-by/ibiswallet-dark.png" /><img src="../website/assets/used-by/ibiswallet.png" width="41" height="26" align="absmiddle" alt="" /></picture> Ibis Wallet</a>&emsp;
 <a href="https://loopxxi.com/"><picture><source media="(prefers-color-scheme: dark)" srcset="used-by/loopxxi-dark.png" /><img src="../website/assets/used-by/loopxxi.png" width="73" height="29" align="absmiddle" alt="Loop XXI" /></picture></a>&emsp;
 <a href="https://papanglabs.com/"><picture><source media="(prefers-color-scheme: dark)" srcset="used-by/papanglabs-dark.svg" /><img src="../website/assets/used-by/papanglabs.svg" width="30" height="19" align="absmiddle" alt="" /></picture> Papang Labs</a>&emsp;
 <a href="https://paradigma.education/"><img src="../website/assets/used-by/paradigma.svg" width="20" height="26" align="absmiddle" alt="" /> Paradigma Education</a>&emsp;
@@ -55,7 +55,7 @@ Bitview is a free, open-source Bitcoin data server: on-chain metrics, blocks, me
 <a href="https://bitstatedaily.com/"><picture><source media="(prefers-color-scheme: dark)" srcset="used-by/bitstatedaily-dark.png" /><img src="../website/assets/used-by/bitstatedaily.png" width="24" height="24" align="absmiddle" alt="" /></picture> BitStateDaily</a>&emsp;
 <a href="https://indigodevlab.com/"><picture><source media="(prefers-color-scheme: dark)" srcset="used-by/indigodevlab-dark.png" /><img src="../website/assets/used-by/indigodevlab.png" width="24" height="24" align="absmiddle" alt="" /></picture> Indigo Dev Lab</a>&emsp;
 <a href="https://jptsantossilva.github.io/BEC/"><picture><source media="(prefers-color-scheme: dark)" srcset="used-by/bec-dark.svg" /><img src="../website/assets/used-by/bec.svg" width="35" height="13" align="absmiddle" alt="BEC" /></picture></a>&emsp;
-<a href="https://entekhab.net/"><img src="../website/assets/used-by/entekhab.png" width="50" height="31" align="absmiddle" alt="" /> Entekhab</a>&emsp;
+<a href="https://entekhab.net/"><img src="../website/assets/used-by/entekhab.png" width="49" height="31" align="absmiddle" alt="" /> Entekhab</a>&emsp;
 <a href="https://elektronics.dev/"><img src="../website/assets/used-by/elektron.svg" width="29" height="19" align="absmiddle" alt="" /> Elektron Energy</a>&emsp;
 <a href="https://bitcoinprahoje.com.br/"><picture><source media="(prefers-color-scheme: dark)" srcset="used-by/bitcoinhoje-dark.svg" /><img src="../website/assets/used-by/bitcoinhoje.svg" width="102" height="24" align="absmiddle" alt="Bitcoin Hoje" /></picture></a>&emsp;
 <a href="https://btceveryday.ai/">BTCEveryDay</a>&emsp;
@@ -63,7 +63,7 @@ Bitview is a free, open-source Bitcoin data server: on-chain metrics, blocks, me
 <a href="https://getmeridian.xyz/"><picture><source media="(prefers-color-scheme: dark)" srcset="used-by/meridian-dark.svg" /><img src="../website/assets/used-by/meridian.svg" width="22" height="22" align="absmiddle" alt="" /></picture> Meridian</a>&emsp;
 <a href="https://veltarq.com/"><picture><source media="(prefers-color-scheme: dark)" srcset="used-by/veltarq-dark.png" /><img src="../website/assets/used-by/veltarq.png" width="120" height="14" align="absmiddle" alt="VELTARQ" /></picture></a>&emsp;
 <a href="https://w-spot.app/">W-Spot</a>&emsp;
-<a href="https://4dan.app/"><img src="../website/assets/used-by/4dan.png" width="25" height="29" align="absmiddle" alt="" /> 4dan</a>&emsp;
+<a href="https://4dan.app/"><img src="../website/assets/used-by/4dan.png" width="24" height="29" align="absmiddle" alt="" /> 4dan</a>&emsp;
 <a href="https://charts.allofthesewords.com/">All Of These Words</a>
 <!-- /used by -->
 

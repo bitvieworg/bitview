@@ -327,6 +327,9 @@ const write = (marker, source, blocks) => {
     if (!wrong.length) {
       for (const path of listed) ratios.set(path, ratio(path));
       for (const [path, r] of ratios) if (!(r > 0)) wrong.push(`${name(path)} has no size to read (a PNG, or an SVG with a viewBox)`);
+      // (About twice the wall's tallest draw, 20 px × 1.35 = 27; the README draws two at 30-31 px, a little under twice.)
+      const tallest = 56;
+      for (const path of listed) if (path.endsWith(".png") && readFileSync(path).readUInt32BE(20) > tallest) wrong.push(`${name(path)} is taller than ${tallest} px: resample it to ${tallest} px tall`);
       for (const { logo, dark } of entries)
         if (logo && dark && Math.abs(Number(ratios.get(join(darkAt, dark))) / Number(ratios.get(join(at, logo))) - 1) > 0.01) wrong.push(`${dark} isn't ${logo}'s shape`);
     }
