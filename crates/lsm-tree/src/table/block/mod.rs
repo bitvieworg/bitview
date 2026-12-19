@@ -69,24 +69,35 @@ fn decompress_lz4(raw_data: &[u8], uncompressed_len: usize) -> Result<Slice> {
     Ok(builder.freeze())
 }
 
-/// Output buffer and hash table reused across LZ4 block compressions.
+/// Output buffer and hash tables reused across LZ4 block compressions.
+///
+/// Keeps a dedicated small table (< 64 KiB) separate from a lazily allocated large table
+/// (>= 64 KiB) so compressing one oversized block never permanently upgrades the small table
+/// and changes the compressed bytes of later blocks.
 #[derive(Default)]
 pub struct Lz4Scratch {
-    table: CompressTable,
+    small_table: CompressTable,
+    large_table: Option<CompressTable>,
     output: Vec<u8>,
 }
 
 impl Lz4Scratch {
-    fn compress(&mut self, data: &[u8]) -> &[u8] {
+    /// Compresses `data` into this scratch buffer and returns the compressed slice.
+    pub fn compress(&mut self, data: &[u8]) -> &[u8] {
         let max_len = get_maximum_output_size(data.len());
         if self.output.len() < max_len {
             self.output.resize(max_len, 0);
         }
+        let table = if data.len() >= usize::from(u16::MAX) {
+            self.large_table.get_or_insert_with(CompressTable::default)
+        } else {
+            &mut self.small_table
+        };
         #[expect(
             clippy::expect_used,
             reason = "the output holds the maximum compressed size"
         )]
-        let len = compress_into_with_table(data, &mut self.output, &mut self.table)
+        let len = compress_into_with_table(data, &mut self.output, table)
             .expect("output should hold the compressed block");
         #[expect(
             clippy::indexing_slicing,
@@ -125,7 +136,8 @@ impl Block {
         Self::write_raw(writer, scratch.compress(data), data.len(), block_type)
     }
 
-    fn write_raw<W: Write>(
+    /// Writes a pre-encoded (and optionally pre-compressed) block payload with its header.
+    pub fn write_raw<W: Write>(
         writer: &mut W,
         data: &[u8],
         uncompressed_length: usize,

@@ -9,9 +9,11 @@ use std::{
 };
 
 use brk_error::{Error, Result};
+use brk_exit::Exit;
 use brk_types::{StoreValue, Version};
 use fjall::{
-    Database, FORMAT_VERSION, Keyspace, KeyspaceCreateOptions, ReadView, RecordBytes, config::*,
+    Database, FORMAT_VERSION, Ingestion as FjallIngestion, Keyspace, KeyspaceCreateOptions,
+    ReadView, RecordBytes, config::*,
 };
 use rustc_hash::{FxHashMap, FxHashSet};
 
@@ -30,9 +32,10 @@ use meta::checked_open;
 use pending::Pending;
 
 pub use any::*;
+pub use bytes::ByteStore;
+pub use fjall::set_nocache;
 pub use kind::*;
 pub use pending_ingest::{PendingIngest, Ready};
-pub use bytes::ByteStore;
 
 const BLOCK_CACHE_BYTES: u64 = 2 * 1024 * 1024 * 1024;
 
@@ -40,7 +43,7 @@ pub fn open_database(path: &Path) -> Result<Database> {
     let path = path.join("fjall");
     Database::builder(&path)
         .cache_size(BLOCK_CACHE_BYTES)
-        .max_cached_files(512)
+        .max_cached_files(4096)
         .open()
         .map_err(|error| Error::from(error).opening_storage(&path))
 }
@@ -89,6 +92,9 @@ where
             Kind::Random => {
                 options = options
                     .data_block_compression(CompressionType::None)
+                    .filter_block_partitioning_policy(PartitioningPolicy::new([
+                        false, false, false, true,
+                    ]))
                     .filter_block_pinning_policy(PinningPolicy::new([true, true, true, false]))
                     .filter_policy(FilterPolicy::new([
                         FilterPolicyEntry::Bloom(BloomConstructionPolicy::FalsePositiveRate(
@@ -114,7 +120,8 @@ where
             }
             Kind::Vec => {
                 options = options
-                    .data_block_restart_interval_policy(RestartIntervalPolicy::all(8))
+                    .data_block_size(16_384)
+                    .data_block_restart_interval_policy(RestartIntervalPolicy::all(32))
                     .filter_policy(FilterPolicy::disabled())
                     .filter_block_pinning_policy(PinningPolicy::all(false))
                     .index_block_pinning_policy(PinningPolicy::all(false));
@@ -233,6 +240,22 @@ where
         Self::ingest(keyspace, changes, ready, changes_only)
     }
 
+    /// Starts a strictly-sorted direct-to-bottom-level bulk ingestion that atomically replaces all
+    /// existing tables in this store on [`BulkIngestion::finish`]. Call only when nothing is pending.
+    pub fn start_bulk_ingestion(&self) -> Result<BulkIngestion<'_, K, V>> {
+        debug_assert!(
+            self.pending.is_empty(),
+            "bulk ingestion cannot run with pending writes"
+        );
+        let inner = self
+            .keyspace
+            .start_bulk_ingestion_as::<K::Bytes, V::Bytes>()?;
+        Ok(BulkIngestion {
+            inner,
+            records: PhantomData,
+        })
+    }
+
     /// Writes `changes`, in strict key order, into one table published once `ready` returns
     /// `Ok`; with `changes_only`, only those that change what the keyspace holds.
     fn ingest(
@@ -258,6 +281,42 @@ where
         // no journaled Fjall write can race their completion.
         ready()?;
         ingestion.finish()?;
+        Ok(())
+    }
+}
+
+/// A strictly-sorted direct-to-bottom-level bulk ingestion that replaces all tables in a [`Store`].
+pub struct BulkIngestion<'a, K, V>
+where
+    K: StoreValue,
+    V: StoreValue,
+    K::Bytes: RecordBytes,
+    V::Bytes: RecordBytes,
+{
+    inner: FjallIngestion<'a, K::Bytes, V::Bytes>,
+    records: PhantomData<fn() -> (K, V)>,
+}
+
+impl<K, V> BulkIngestion<'_, K, V>
+where
+    K: StoreValue,
+    V: StoreValue,
+    K::Bytes: RecordBytes,
+    V::Bytes: RecordBytes,
+{
+    /// Appends a key-value pair to the bulk tables. Keys must be strictly increasing.
+    pub fn write(&mut self, key: K, value: V) -> Result<()> {
+        self.inner
+            .write(key.to_store_bytes(), value.to_store_bytes())?;
+        Ok(())
+    }
+
+    /// Publishes the bulk tables to the bottom level, replacing every existing table in the store.
+    ///
+    /// Must run under `exit.lock()`.
+    pub fn finish(self) -> Result<()> {
+        debug_assert!(Exit::is_locked(), "bulk ingestion outside the exit lock");
+        self.inner.finish_replace_bottom()?;
         Ok(())
     }
 }
