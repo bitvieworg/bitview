@@ -6,7 +6,7 @@ use std::{
 
 use arc_swap::ArcSwap;
 use bitview_primitives::Lengths;
-use brk_types::BlockHash;
+use brk_types::{BlockHash, Timestamp};
 use vecdb::ReadSnapshot;
 
 use crate::{SafeLengths, stores::AddrUnspentViews};
@@ -19,6 +19,7 @@ pub(crate) struct Published {
     pub(crate) lengths: Lengths,
     pub(crate) revision: u64,
     pub(crate) tip: BlockHash,
+    pub(crate) tip_timestamp: Timestamp,
     /// The address-unspent stores as of `lengths`: `None` exactly while the publication is
     /// lowered, the stores holding rows past it, which spends there may have deleted.
     pub(crate) unspent: Option<AddrUnspentViews>,
@@ -49,7 +50,7 @@ impl State {
     pub fn finish_update(
         &self,
         next: Lengths,
-        tip: BlockHash,
+        (tip, tip_timestamp): (BlockHash, Timestamp),
         unspent: Option<AddrUnspentViews>,
         snapshot: Option<ReadSnapshot>,
     ) {
@@ -66,6 +67,7 @@ impl State {
             lengths: next,
             revision: current.revision + 1,
             tip,
+            tip_timestamp,
             unspent,
             snapshot,
             era: Arc::clone(&current.era),
@@ -74,7 +76,7 @@ impl State {
 
     /// Publishes the prefix below `starting` (ending with block `tip`), then waits until no
     /// reader holds an earlier publication, so the caller may change rows past it.
-    pub fn lower_before(&self, starting: &Lengths, tip: BlockHash) {
+    pub fn lower_before(&self, starting: &Lengths, (tip, tip_timestamp): (BlockHash, Timestamp)) {
         let _lowering = self
             .lowering
             .lock()
@@ -92,6 +94,7 @@ impl State {
             lengths: lowered,
             revision,
             tip,
+            tip_timestamp,
             unspent: None,
             snapshot: None,
             era: Arc::default(),

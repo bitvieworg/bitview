@@ -2,7 +2,7 @@ use std::sync::Arc;
 
 use bitview_primitives::{Lengths, TypeIndex};
 use brk_error::Result;
-use brk_types::{BlockHash, OutputType, TxIndex, Vout};
+use brk_types::{BlockHash, OutputType, Timestamp, TxIndex, Vout};
 use vecdb::ReadSnapshot;
 
 use crate::state::Published;
@@ -44,6 +44,11 @@ impl SafeLengths {
     /// The last published block's hash (the default hash while nothing is published).
     pub fn tip(&self) -> BlockHash {
         self.0.tip
+    }
+
+    /// The last published block's timestamp (the default timestamp while nothing is published).
+    pub fn tip_timestamp(&self) -> Timestamp {
+        self.0.tip_timestamp
     }
 
     /// The unspent outputs of an address as of these lengths, ordered by transaction index then

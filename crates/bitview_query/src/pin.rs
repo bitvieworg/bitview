@@ -125,17 +125,23 @@ pub(crate) fn end_span<I: VecIndex>(
 }
 
 impl Query {
-    /// Pins the published state for one read: every plugin's rows below its lengths stay put
-    /// (only a rollback waits for the pin; pinning never waits), and this thread's reads stay
-    /// below them while the pin lives. Fails past the deadline, and while a rebuild lowered the
-    /// publication to genesis: the chain is updating, not empty.
-    pub(crate) fn pin_safe_lengths(&self) -> Result<ReadPin> {
+    /// Pins the published state without entering calendar read bounds: pure RAM, for reads that
+    /// touch no vecdb columns.
+    pub(crate) fn pin_raw(&self) -> Result<SafeLengths> {
         self.check_deadline()?;
         let pin = self.indexer().pin();
         if pin.is_lowered() && pin.lengths().height.is_zero() {
             return Err(Error::updating());
         }
-        Ok(self.read_pin(pin))
+        Ok(pin)
+    }
+
+    /// Pins the published state for one read: every plugin's rows below its lengths stay put
+    /// (only a rollback waits for the pin; pinning never waits), and this thread's reads stay
+    /// below them while the pin lives. Fails past the deadline, and while a rebuild lowered the
+    /// publication to genesis: the chain is updating, not empty.
+    pub(crate) fn pin_safe_lengths(&self) -> Result<ReadPin> {
+        Ok(self.read_pin(self.pin_raw()?))
     }
 
     /// Bounds this thread's reads by `pin` while the returned pin lives: how a value carried from

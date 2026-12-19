@@ -1,4 +1,4 @@
-use std::sync::Arc;
+use std::sync::{Arc, LazyLock};
 
 use bitview_plugin_indexer::SafeLengths;
 use bitview_types::{RbfResponse, RbfTx, ReplacementNode};
@@ -8,6 +8,9 @@ use vecdb::ReadableVec;
 
 use crate::{Error, OptionData, Query, RepresentationId, Result, api::tx::confirmed::IndexerRead};
 
+static EMPTY_RBF: LazyLock<(Arc<[u8]>, RepresentationId)> =
+    LazyLock::new(|| RepresentationId::json(&RbfResponse::EMPTY));
+
 /// An exact owned RBF tree resolved before an async response handoff.
 pub struct ResolvedRbf {
     source: RbfForTx,
@@ -15,6 +18,20 @@ pub struct ResolvedRbf {
 }
 
 impl Query {
+    /// Pure-RAM check for `/api/v1/tx/{txid}/rbf`: returns the shared empty response when
+    /// `txid` has no RBF history, `None` when it needs chain enrichment, or the same
+    /// `StateUpdating`/`MempoolNotAvailable` error as [`Self::resolve_rbf`].
+    pub fn empty_rbf_json(&self, txid: &Txid) -> Result<Option<(Arc<[u8]>, RepresentationId)>> {
+        let mempool = self.mempool();
+        self.pin_raw()?;
+        let (mempool, tip) = Self::lookup_mempool(mempool).ok_or(Error::MempoolNotAvailable)?;
+        if mempool.has_rbf_for_tx(txid, &tip)? {
+            return Ok(None);
+        }
+        let (bytes, identity) = &*EMPTY_RBF;
+        Ok(Some((Arc::clone(bytes), *identity)))
+    }
+
     /// Resolve the exact owned replacement tree from one mempool publication.
     pub fn resolve_rbf(&self, txid: &Txid) -> Result<ResolvedRbf> {
         let (mempool, pin) = self.mempool_then_pin()?;
@@ -27,9 +44,6 @@ impl Query {
 
     /// Enrich an already resolved tree without repeating its mempool lookup.
     fn tx_rbf_resolved(&self, rbf: ResolvedRbf) -> Result<RbfResponse> {
-        if rbf.source.is_empty() {
-            return Ok(RbfResponse::EMPTY);
-        }
         // Enrich at the publication the tree was resolved against.
         let read = self.read_indexer_at(self.read_pin(rbf.pin));
         let RbfForTx { root, replaces } = rbf.source;
@@ -46,6 +60,10 @@ impl Query {
 
     /// Serialize an already resolved tree with its exact content identity.
     pub fn tx_rbf_json_resolved(&self, rbf: ResolvedRbf) -> Result<(Arc<[u8]>, RepresentationId)> {
+        if rbf.source.is_empty() {
+            let (bytes, identity) = &*EMPTY_RBF;
+            return Ok((Arc::clone(bytes), *identity));
+        }
         let response = self.tx_rbf_resolved(rbf)?;
         Ok(RepresentationId::json(&response))
     }

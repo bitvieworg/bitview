@@ -20,7 +20,7 @@ use bitview_traversable::{AnyStoredVec, Traversable, TreeNode};
 use brk_error::{Error, Result};
 use brk_exit::Exit;
 use brk_reader::{Reader, XORBytes};
-use brk_types::{BlkPosition, BlockHash, Height};
+use brk_types::{BlkPosition, BlockHash, Height, Timestamp};
 use crossbeam_channel::{Receiver, SendError, bounded};
 use tracing::{debug, error, info, warn};
 use vecdb::{
@@ -138,11 +138,16 @@ impl<M: StorageMode> Indexer<M> {
         self.state.pin().tip()
     }
 
-    /// The hash of the last block `lengths` cover (the default hash pre-genesis).
-    fn tip_of(&self, lengths: &Lengths) -> BlockHash {
+    /// The hash and timestamp of the last block `lengths` cover (defaults pre-genesis).
+    fn tip_of(&self, lengths: &Lengths) -> (BlockHash, Timestamp) {
         lengths
             .last_height()
-            .and_then(|height| self.vecs.blocks.blockhash.collect_one(height))
+            .map(|height| {
+                (
+                    self.vecs.blocks.blockhash.collect_one(height).unwrap_or_default(),
+                    self.vecs.blocks.timestamp.collect_one(height).unwrap_or_default(),
+                )
+            })
             .unwrap_or_default()
     }
 
@@ -493,8 +498,10 @@ impl Indexer {
         if self.stores.will_invalidate_frozen(starting_lengths) {
             // Deep reorg below a frozen boundary: drop published state to empty before
             // invalidation so HTTP readers see 503 StateUpdating until rebuild finishes.
-            self.state
-                .lower_before(&Lengths::default(), BlockHash::default());
+            self.state.lower_before(
+                &Lengths::default(),
+                (BlockHash::default(), Timestamp::default()),
+            );
         } else {
             self.state
                 .lower_before(starting_lengths, self.tip_of(starting_lengths));

@@ -3,7 +3,7 @@ use axum::{
     body::Bytes,
     extract::Path,
     http::{HeaderMap, Method, header},
-    response::Response,
+    response::{IntoResponse, Response},
 };
 use bitview_query::{Error as QueryError, Query, ResolvedBlocks, Result as QueryResult};
 use bitview_types::{BlockInfo, BlockInfoV1, BlockStatus, BlockTimestamp, BlockTxIndex, ChainTip};
@@ -96,23 +96,24 @@ impl BlockTxSelection {
 }
 
 impl AppState {
-    async fn respond_block_tip(&self, headers: &HeaderMap, hash: bool) -> Response {
-        self.respond(headers, self.chain(), move |q| {
-            let snapshot = q.resolve_blocks(None, 1)?;
-            // An empty index has no tip yet.
-            let value = if hash {
-                snapshot.anchor().map(|hash| hash.to_string())
-            } else {
-                snapshot.last_height().map(|height| height.to_string())
-            }
-            .ok_or_else(|| QueryError::updating())?;
-            // The value is the whole representation. In particular, a same-height reorg
-            // changes the hash endpoint but not the height.
-            Ok(Answer::new(format!("block-tip-{value}"), move |_| {
+    fn respond_block_tip(&self, headers: &HeaderMap, hash: bool) -> Response {
+        // Both tip height and tip hash live in memory inside the published pin.
+        let Some((height, tip_hash)) = self.query.sync(Query::tip_block) else {
+            return crate::Error::from(QueryError::updating()).into_response();
+        };
+        let value = if hash {
+            tip_hash.to_string()
+        } else {
+            height.to_string()
+        };
+        // The value is the whole representation. In particular, a same-height reorg
+        // changes the hash endpoint but not the height.
+        self.respond_now(
+            headers,
+            Answer::new(format!("block-tip-{value}"), move |_| {
                 Ok(Content::text(value))
-            }))
-        })
-        .await
+            }),
+        )
     }
 
     /// An answer about the block at `hash`, which `tx_selection` must fit: named by the block
@@ -299,14 +300,14 @@ pub(super) fn add_routes(router: ApiRouter<AppState>) -> ApiRouter<AppState> {
             .json_response::<BlockStatus>().not_modified(),
     )).api_route("/api/blocks/tip/height", get_with(
         async |headers: HeaderMap, _: Empty, RequestState(state): RequestState| {
-            state.respond_block_tip(&headers, false).await
+            state.respond_block_tip(&headers, false)
         },
         |op| op.id("get_block_tip_height").tag(tags::BLOCKS).summary("Block tip height")
             .description("Height of the latest block.\n\n*[Mempool.space docs](https://mempool.space/docs/api/rest#get-block-tip-height)*")
             .text_response::<Height>().not_modified(),
     )).api_route("/api/blocks/tip/hash", get_with(
         async |headers: HeaderMap, _: Empty, RequestState(state): RequestState| {
-            state.respond_block_tip(&headers, true).await
+            state.respond_block_tip(&headers, true)
         },
         |op| op.id("get_block_tip_hash").tag(tags::BLOCKS).summary("Block tip hash")
             .description("Hash of the latest block.\n\n*[Mempool.space docs](https://mempool.space/docs/api/rest#get-block-tip-hash)*")
