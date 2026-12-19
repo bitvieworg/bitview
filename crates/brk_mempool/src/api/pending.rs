@@ -97,10 +97,11 @@ impl ReadOnlyState {
     /// the newest block both chains share mined ([`Mined`]), given which transactions the pool
     /// holds.
     ///
-    /// Each publication builds one view per reader tip. Readers of that tip wait for the first
-    /// build and share it; readers of other tips don't wait. Costs O(those transactions, plus the
-    /// inputs and outputs of the transactions hidden), and O(the pool's inputs) when `left` isn't
-    /// zero.
+    /// Each publication keeps one cached view per reader tip. The slot lock is never held across
+    /// `mined` or view construction, so readers never block on another caller's disk I/O; if two
+    /// callers race, the first to finish populates the slot and both return the same shared view.
+    /// Costs O(those transactions, plus the inputs and outputs of the transactions hidden), and
+    /// O(the pool's inputs) when `left` isn't zero.
     pub fn view_behind<E: From<Error>>(
         &self,
         reader: BlockHash,
@@ -109,25 +110,36 @@ impl ReadOnlyState {
     ) -> std::result::Result<Arc<PendingView>, E> {
         let pool = self.pool()?;
         let slot = slot_for(pool, reader);
-        let mut built = slot.lock().unwrap_or_else(|poisoned| poisoned.into_inner());
-        if let Some(view) = built.as_ref() {
-            return Ok(view.clone());
+        {
+            let built = slot.lock().unwrap_or_else(|poisoned| poisoned.into_inner());
+            if let Some(view) = built.as_ref() {
+                return Ok(view.clone());
+            }
         }
-        let mined = mined(Pooled(&pool.txs))?;
-        let mut settled = settled_by(pool, &mined);
-        let limbo = if left == 0 {
-            FxHashSet::default()
+        let view = if left == 0 && pool.txs.is_empty() {
+            PendingView {
+                tip: pool.tip,
+                reader,
+                settled: FxHashSet::default(),
+                limbo: FxHashSet::default(),
+            }
         } else {
-            limbo(pool, left, &mined.txids, &mut settled)
+            let mined = mined(Pooled(&pool.txs))?;
+            let mut settled = settled_by(pool, &mined);
+            let limbo = if left == 0 {
+                FxHashSet::default()
+            } else {
+                limbo(pool, left, &mined.txids, &mut settled)
+            };
+            PendingView {
+                tip: pool.tip,
+                reader,
+                settled,
+                limbo,
+            }
         };
-        let view = Arc::new(PendingView {
-            tip: pool.tip,
-            reader,
-            settled,
-            limbo,
-        });
-        *built = Some(view.clone());
-        Ok(view)
+        let mut built = slot.lock().unwrap_or_else(|poisoned| poisoned.into_inner());
+        Ok(built.get_or_insert_with(|| Arc::new(view)).clone())
     }
 }
 

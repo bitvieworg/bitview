@@ -25,7 +25,7 @@ pub use error::{Error, Result, SeriesNotFound};
 pub use output::*;
 pub(crate) use pin::check_bound;
 #[cfg(feature = "full-api")]
-pub(crate) use pin::{ReadPin, block_span, end_span, first_at};
+pub(crate) use pin::{ReadPin, block_span, end_span};
 #[cfg(feature = "full-api")]
 pub use pin::TipPin;
 pub use plugins::QueryPluginSet;

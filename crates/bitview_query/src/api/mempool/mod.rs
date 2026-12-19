@@ -1,12 +1,12 @@
 use std::sync::Arc;
 
-use bitview_plugin_indexer::BlockHint;
+use bitcoin::{Transaction, consensus::deserialize};
 use brk_mempool::{DatedTemplate, JsonBody, Mined, PendingView, Pooled, ReadOnlyState, TipFacts};
 pub use brk_mempool::{MempoolBlockSource, ResolvedMempoolBlockDiff};
-use brk_types::{BlockHash, Height, MempoolBlockHash, MempoolBlockIndex, OutPoint, Txid};
+use brk_types::{BlkPosition, BlockHash, Height, MempoolBlockHash, MempoolBlockIndex, Txid, Vout};
 use vecdb::{ReadableVec, VecIndex};
 
-use crate::{Error, OptionData, Query, ReadPin, RepresentationId, Result, first_at, read_sorted};
+use crate::{Error, OptionData, Query, ReadPin, RepresentationId, Result, read_sorted};
 
 pub mod rbf;
 
@@ -105,63 +105,75 @@ impl Query {
         if usize::from(lengths.height) - usize::from(height) > MAX_POOL_LAG + 1 {
             return Ok(None);
         }
-        // What the pin's blocks past the common one mined: their transactions and inputs, each
-        // read as one run, and the parents of the inputs whose spender the pool lacks (a few)
-        // read sorted. The pool holds nearly every mined transaction, whose parents it already
-        // knows. Only the first reader of this publication and tip runs this.
+        // What the pin's blocks past the common one mined: their txids as one contiguous tip
+        // read, and for the unpooled non-coinbase transactions only, their spent outpoints from
+        // Core's `.blk` files via one batched read rather than random seeks into `txid`.
         let mined = |pooled: Pooled<'_>| -> Result<Mined> {
+            let start_h = height.incremented().to_usize();
+            let end_h = lengths.height.to_usize();
+            if start_h >= end_h {
+                return Ok(Mined {
+                    txids: Vec::new(),
+                    unpooled_spends: Vec::new(),
+                });
+            }
             let vecs = self.indexer().vecs();
-            let next = height.incremented();
-            let (tx_end, txin_end) = (lengths.tx_index.to_usize(), lengths.txin_index.to_usize());
-            let txs = first_at(&vecs.transactions.first_tx_index, next, lengths, tx_end)?..tx_end;
-            let inputs =
-                first_at(&vecs.inputs.first_txin_index, next, lengths, txin_end)?..txin_end;
-            let txids = vecs.transactions.txid.collect_range_at(txs.start, txs.end);
-            let spent_txouts = vecs
-                .inputs
-                .txout_index
-                .collect_range_at(inputs.start, inputs.end);
-            let spenders = vecs
-                .inputs
-                .tx_index
-                .collect_range_at(inputs.start, inputs.end);
-            if txids.len() != txs.len()
-                || spent_txouts.len() != inputs.len()
-                || spenders.len() != inputs.len()
-            {
+            let first_txs = vecs
+                .transactions
+                .first_tx_index
+                .collect_range_at(start_h, end_h);
+            if first_txs.len() != end_h - start_h {
+                return Err(Error::Internal("Incomplete pending view blocks"));
+            }
+            let tx_start = first_txs[0].to_usize();
+            let tx_end = lengths.tx_index.to_usize();
+            if tx_start > tx_end {
                 return Err(Error::Internal("Incomplete pending view transactions"));
             }
-            let unpooled: Vec<bool> = txids.iter().map(|txid| !pooled.contains(txid)).collect();
-            let mut block_hint = BlockHint::default();
-            let mut spent: Vec<OutPoint> = spent_txouts
-                .into_iter()
-                .zip(spenders)
-                .filter(|&(txout, spender)| {
-                    !txout.is_coinbase() && unpooled[usize::from(spender) - txs.start]
-                })
-                .map(|(txout, _)| {
-                    vecs.inputs
-                        .outpoint
-                        .resolve_txout_with_hint(txout, &mut block_hint)
-                })
-                .collect::<Option<Vec<_>>>()
-                .ok_or(Error::Internal("Incomplete pending view inputs"))?;
-            // Outpoints order by their transaction first.
-            spent.sort_unstable();
-            let mut parents: Vec<usize> = spent
-                .iter()
-                .map(|outpoint| usize::from(outpoint.tx_index()))
-                .collect();
-            parents.dedup();
-            let parent_txids = read_sorted(&vecs.transactions.txid, &parents)?;
-            let unpooled_spends = spent
-                .iter()
-                .map(|outpoint| {
-                    let tx_index = usize::from(outpoint.tx_index());
-                    let parent = parents.partition_point(|&index| index < tx_index);
-                    (parent_txids[parent], outpoint.vout())
-                })
-                .collect();
+            let txids = vecs.transactions.txid.collect_range_at(tx_start, tx_end);
+            if txids.len() != tx_end - tx_start {
+                return Err(Error::Internal("Incomplete pending view transactions"));
+            }
+            let mut unpooled = Vec::new();
+            for (i, &first_tx) in first_txs.iter().enumerate() {
+                let block_start = first_tx.to_usize();
+                let block_end = first_txs
+                    .get(i + 1)
+                    .copied()
+                    .map_or(tx_end, VecIndex::to_usize);
+                let Some(block_txids) = block_start
+                    .checked_sub(tx_start)
+                    .and_then(|s| block_end.checked_sub(tx_start).map(|e| s..e))
+                    .and_then(|range| txids.get(range))
+                else {
+                    return Err(Error::Internal("Incomplete pending view transactions"));
+                };
+                for (offset, txid) in block_txids.iter().enumerate().skip(1) {
+                    if !pooled.contains(txid) {
+                        unpooled.push(block_start + offset);
+                    }
+                }
+            }
+            let mut unpooled_spends = Vec::new();
+            if !unpooled.is_empty() {
+                let positions = read_sorted(&vecs.transactions.position, &unpooled)?;
+                let sizes = read_sorted(&*vecs.transactions.total_size, &unpooled)?;
+                let places: Vec<(BlkPosition, usize)> = positions
+                    .into_iter()
+                    .zip(sizes)
+                    .map(|(pos, size)| (pos, *size as usize))
+                    .collect();
+                for raw in self.indexer().read_tx_bytes_batch(&places)? {
+                    let tx = deserialize::<Transaction>(&raw)
+                        .map_err(|_| Error::Internal("Invalid raw transaction payload"))?;
+                    for input in tx.input {
+                        unpooled_spends.push((
+                            Txid::from(input.previous_output.txid),
+                            Vout::from(input.previous_output.vout),
+                        ));
+                    }
+                }
+            }
             Ok(Mined {
                 txids,
                 unpooled_spends,
