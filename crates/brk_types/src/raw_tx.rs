@@ -124,6 +124,12 @@ pub struct RawTx<'a> {
 impl<'a> RawTx<'a> {
     /// Parses and validates `raw` in a single forward pass with zero heap allocations.
     pub fn parse(raw: &'a [u8]) -> Option<Self> {
+        Self::parse_prefix(raw).filter(|tx| tx.raw.len() == raw.len())
+    }
+
+    /// Parses and validates a transaction from the start of `raw` with zero heap allocations,
+    /// returning a view over the consumed prefix. Returns `None` if truncated or malformed.
+    pub fn parse_prefix(raw: &'a [u8]) -> Option<Self> {
         let mut cur = 0usize;
         let version = u32::from_le_bytes(take_array::<4>(raw, &mut cur)?);
 
@@ -179,12 +185,9 @@ impl<'a> RawTx<'a> {
         }
 
         let lock_time = u32::from_le_bytes(take_array::<4>(raw, &mut cur)?);
-        if cur != raw.len() {
-            return None;
-        }
 
         Some(Self {
-            raw,
+            raw: &raw[..cur],
             version,
             lock_time,
             is_segwit,

@@ -12,6 +12,14 @@ use serde::{Deserialize, Serialize};
 #[cfg_attr(feature = "schemars", schemars(extend("pattern" = "^([0-9a-f]{2})*$")))]
 pub struct Hex(String);
 
+impl From<&[u8]> for Hex {
+    fn from(bytes: &[u8]) -> Self {
+        let mut out = Vec::with_capacity(bytes.len() * 2);
+        crate::bytes::push_hex(bytes, &mut out);
+        Self(String::from_utf8(out).expect("hex is ASCII"))
+    }
+}
+
 impl Deref for Hex {
     type Target = str;
     fn deref(&self) -> &str {

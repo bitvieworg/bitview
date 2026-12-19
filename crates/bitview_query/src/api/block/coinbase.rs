@@ -1,14 +1,5 @@
-use std::io::Read;
-
-use bitcoin::{
-    Address as BitcoinAddress, Transaction,
-    consensus::{Decodable, encode::Error as EncodeError},
-    hex::DisplayHex,
-    io::{ErrorKind as IoErrorKind, FromStd},
-};
-use brk_types::{Address, Height, Hex, Timestamp, Weight};
-
-use crate::{Error, Result};
+use bitcoin::{Address as BitcoinAddress, Script};
+use brk_types::{Address, Height, Hex, OutputType, RawTx, Timestamp, Weight};
 
 /// The coinbase fields of the extended (`v1`) block rows.
 pub(super) struct Coinbase {
@@ -32,58 +23,61 @@ pub(super) struct Coinbase {
     pub(super) sequence: u32,
 }
 
+fn script_address(script: &Script) -> Option<Address> {
+    let ty = OutputType::from(script);
+    if let Some(addr) = Address::from_standard_script(script, ty) {
+        return Some(addr);
+    }
+    // Cover future witness versions that `write_address` does not encode.
+    if matches!(ty, OutputType::UnknownScript) {
+        return BitcoinAddress::from_script(script, brk_types::chain().network)
+            .ok()
+            .map(|a| Address::from(a.to_string()));
+    }
+    None
+}
+
 impl Coinbase {
-    /// Parse a coinbase from a raw byte prefix. Returns `Ok(None)` when the coinbase extends
-    /// past `bytes` so the caller can fall back to streaming from the blk file.
-    pub(super) fn parse_prefix(mut bytes: &[u8]) -> Result<Option<Self>> {
-        match Transaction::consensus_decode(&mut bytes) {
-            Ok(tx) => Ok(Some(Self::from_tx(tx))),
-            Err(EncodeError::Io(e)) if e.kind() == IoErrorKind::UnexpectedEof => Ok(None),
-            Err(_) => Err(Error::Internal("Failed to decode coinbase transaction")),
-        }
-    }
-
-    pub(super) fn parse(reader: impl Read) -> Result<Self> {
-        let tx = Transaction::consensus_decode(&mut FromStd::new(reader))
-            .map_err(|_| Error::Internal("Failed to decode coinbase transaction"))?;
-        Ok(Self::from_tx(tx))
-    }
-
-    fn from_tx(tx: Transaction) -> Self {
+    /// Parse a coinbase zero-copy from a raw byte prefix. Returns `None` when the coinbase
+    /// extends past `bytes` (or is malformed) so the caller can read more bytes from `.blk`.
+    pub(super) fn parse_prefix(bytes: &[u8]) -> Option<Self> {
+        let tx = RawTx::parse_prefix(bytes)?;
         let total_size = tx.total_size();
-        let weight = Weight::from(tx.weight().to_wu());
-        let lock_time = tx.lock_time.to_consensus_u32();
-        let (sequence, scriptsig_bytes) = match tx.input.into_iter().next() {
-            Some(input) => (input.sequence.0, input.script_sig.into_bytes()),
-            None => (u32::MAX, Vec::new()),
+        let weight = Weight::from(tx.weight());
+        let lock_time = tx.lock_time();
+        let (sequence, scriptsig_slice) = match tx.vins().next() {
+            Some(vin) => (vin.sequence, vin.script_sig),
+            None => (u32::MAX, &[][..]),
         };
+        let raw_hex = Hex::from(scriptsig_slice);
+        let scriptsig_ascii: String = scriptsig_slice.iter().map(|&b| char::from(b)).collect();
+        let scriptsig_bytes = scriptsig_slice.to_vec();
 
-        let raw_hex = Hex::from(scriptsig_bytes.to_lower_hex_string());
-        let scriptsig_ascii: String = scriptsig_bytes.iter().map(|&b| char::from(b)).collect();
-
-        let mut addresses: Vec<Address> = tx
-            .output
-            .iter()
-            .filter_map(|output| {
-                BitcoinAddress::from_script(&output.script_pubkey, brk_types::chain().network)
-                    .ok()
-                    .map(|a| Address::from(a.to_string()))
-            })
-            .collect();
+        let mut addresses = Vec::with_capacity(tx.vout_count().min(4));
+        let mut payout_script: Option<&Script> = None;
+        let mut first_script: Option<&Script> = None;
+        for vout in tx.vouts() {
+            let script = Script::from_bytes(vout.script_pubkey);
+            if first_script.is_none() {
+                first_script = Some(script);
+            }
+            if payout_script.is_none() && !script.is_op_return() {
+                payout_script = Some(script);
+            }
+            if let Some(addr) = script_address(script) {
+                addresses.push(addr);
+            }
+        }
         // Collapse consecutive duplicates only: padding outputs to the same
         // payout get merged, multi-payout pools keep distinct order.
         addresses.dedup();
         let primary_address = addresses.first().cloned();
-
-        let payout_asm = tx
-            .output
-            .iter()
-            .find(|output| !output.script_pubkey.is_op_return())
-            .or(tx.output.first())
-            .map(|output| output.script_pubkey.to_asm_string())
+        let payout_asm = payout_script
+            .or(first_script)
+            .map(Script::to_asm_string)
             .unwrap_or_default();
 
-        Coinbase {
+        Some(Coinbase {
             raw_hex,
             primary_address,
             addresses,
@@ -94,7 +88,7 @@ impl Coinbase {
             weight,
             lock_time,
             sequence,
-        }
+        })
     }
 
     /// Parse OCEAN DATUM protocol miner names from a coinbase scriptsig.
