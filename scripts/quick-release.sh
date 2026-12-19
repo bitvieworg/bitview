@@ -123,7 +123,7 @@ if [ "$RESUME_RELEASE" = false ]; then
     echo ""
 
     cd "$ROOT_DIR"
-    DOCS=(modules/bitview-client/docs packages/bitview_client/DOCS.md)
+    DOCS=(docs/bitview-client packages/bitview_client/DOCS.md)
     git add -- "${DOCS[@]}"
     git commit -m "docs: update generated docs" -- "${DOCS[@]}" || echo "No doc changes to commit"
     echo ""
