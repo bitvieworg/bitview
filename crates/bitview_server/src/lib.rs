@@ -153,8 +153,6 @@ pub async fn app(query: &AsyncQuery, config: ServerConfig) -> Result<Router> {
         #[cfg(feature = "full-api")]
         historical_price_bodies: Arc::new(Semaphore::new(2)),
         #[cfg(feature = "full-api")]
-        historical_price_cache: Arc::default(),
-        #[cfg(feature = "full-api")]
         all_history_bodies: Arc::default(),
         #[cfg(feature = "full-api")]
         mempool_txid_bodies: Arc::new(Semaphore::new(2)),

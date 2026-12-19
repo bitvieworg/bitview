@@ -11,8 +11,6 @@ use std::{
 use arc_swap::ArcSwap;
 use arc_swap::ArcSwapOption;
 use bitview_plugin_indexer::Indexer;
-#[cfg(feature = "full-api")]
-use bitview_types::OraclePayments;
 use bitview_types::SyncStatus;
 use brk_mempool::ReadOnlyMempool;
 #[cfg(feature = "full-api")]
@@ -29,8 +27,8 @@ use crate::{
 };
 #[cfg(feature = "full-api")]
 use crate::{
-    PublicationCache, ReadPin, RepresentationId,
-    api::{P2pkKeys, StaleBlocks, oracle::OracleChunks},
+    PublicationCache, ReadPin,
+    api::{P2pkKeys, StaleBlocks},
 };
 
 /// Read-only queries whose resolved chain views pin the published prefix.
@@ -51,19 +49,9 @@ pub(crate) struct QueryInner<'a> {
     #[cfg(feature = "full-api")]
     pub(crate) live_oracle: PublicationCache<brk_oracle::Oracle>,
     #[cfg(feature = "full-api")]
-    pub(crate) exposed_balances: PublicationCache<(Arc<[u8]>, RepresentationId)>,
-    #[cfg(feature = "full-api")]
     pub(crate) p2pk_keys: PublicationCache<Arc<P2pkKeys>>,
     #[cfg(feature = "full-api")]
-    pub(crate) address_breakdown: PublicationCache<(Arc<[u8]>, RepresentationId)>,
-    #[cfg(feature = "full-api")]
-    pub(crate) latest_utxo_set: PublicationCache<bytes::Bytes>,
-    #[cfg(feature = "full-api")]
-    pub(crate) payment_chunks: parking_lot::Mutex<OracleChunks<OraclePayments>>,
-    #[cfg(feature = "full-api")]
     pub(crate) stale_blocks: ArcSwap<StaleBlocks>,
-    #[cfg(feature = "full-api")]
-    pub(crate) recent_blocks_v1: PublicationCache<Arc<[bitview_types::BlockInfoV1]>>,
     #[cfg(feature = "full-api")]
     /// Every committed audit summary, by height: replaced whole at each commit.
     pub(crate) audits: ArcSwap<Vec<brk_mempool::audit::Summary>>,
@@ -114,19 +102,9 @@ impl Query {
                 #[cfg(feature = "full-api")]
                 live_oracle: Default::default(),
                 #[cfg(feature = "full-api")]
-                exposed_balances: Default::default(),
-                #[cfg(feature = "full-api")]
                 p2pk_keys: Default::default(),
                 #[cfg(feature = "full-api")]
-                address_breakdown: Default::default(),
-                #[cfg(feature = "full-api")]
-                latest_utxo_set: Default::default(),
-                #[cfg(feature = "full-api")]
-                payment_chunks: Default::default(),
-                #[cfg(feature = "full-api")]
                 stale_blocks: Default::default(),
-                #[cfg(feature = "full-api")]
-                recent_blocks_v1: Default::default(),
                 #[cfg(feature = "full-api")]
                 audits: Default::default(),
                 bounds: ArcSwapOption::empty(),

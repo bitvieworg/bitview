@@ -1,7 +1,7 @@
 use aide::axum::{ApiRouter, routing::get_with};
 use axum::{body::Bytes, extract::Path, http::HeaderMap, response::Response};
 use bitview_primitives::BlockHashPrefix;
-use bitview_query::{Query, Result as QueryResult, UtxoSetPoint};
+use bitview_query::{Result as QueryResult, UtxoSetPoint};
 use bitview_types::{HeightOrDate, UtxoSet, UtxoSetDiff};
 use schemars::JsonSchema;
 use serde::Deserialize;
@@ -11,7 +11,6 @@ use crate::{
     answer::{Answer, Content, JSON},
     api::tags,
     extended::TransformResponseExtended,
-    gates::Gate,
     params::Empty,
     request_state::RequestState,
 };
@@ -29,17 +28,9 @@ impl AppState {
         &self,
         headers: &HeaderMap,
         point: Option<HeightOrDate>,
-        build: fn(&UtxoSetPoint, &Query) -> QueryResult<Bytes>,
+        build: fn(&UtxoSetPoint) -> QueryResult<Bytes>,
     ) -> Response {
-        // The latest set is cached once per publication as a shared `Bytes` (refcount clone,
-        // serialized by `PublicationCache` on a miss), so it does not allocate per download and
-        // must not stall behind historic builds or slow historic downloads.
-        let gate = if point.is_none() {
-            Gate::OPEN
-        } else {
-            self.utxo_set()
-        };
-        self.respond(headers, gate, move |q| {
+        self.respond(headers, self.utxo_set(), move |q| {
             let point = match point {
                 None => q.utxo_set_point_latest()?,
                 Some(HeightOrDate::Height(height)) => q.utxo_set_point_height(height)?,
@@ -47,7 +38,7 @@ impl AppState {
             };
             let tag = format!("a-{:x}", *BlockHashPrefix::from(point.hash()));
             let settled = point.is_settled();
-            let answer = Answer::new(tag, move |q| Ok(Content::new(JSON, build(&point, q)?)));
+            let answer = Answer::new(tag, move |_| Ok(Content::new(JSON, build(&point)?)));
             Ok(answer.settled(settled))
         })
         .await

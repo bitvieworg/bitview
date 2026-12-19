@@ -1,9 +1,5 @@
 use std::{sync::Arc, time::Instant};
 
-#[cfg(feature = "full-api")]
-use axum::body::Bytes;
-#[cfg(feature = "full-api")]
-use bitview_query::{PublicationCache, RepresentationId};
 use bitview_query::AsyncQuery;
 #[cfg(feature = "full-api")]
 use brk_rpc::AsyncClient;
@@ -39,9 +35,6 @@ pub struct SharedState {
     pub raw_block_bodies: Arc<Semaphore>,
     #[cfg(feature = "full-api")]
     pub historical_price_bodies: Arc<Semaphore>,
-    #[cfg(feature = "full-api")]
-    /// The full-history representation, shared by requests for the same publication.
-    pub historical_price_cache: Arc<PublicationCache<(Bytes, RepresentationId)>>,
     #[cfg(feature = "full-api")]
     pub all_history_bodies: Arc<crate::api::mining::AllHistoryBodies>,
     #[cfg(feature = "full-api")]

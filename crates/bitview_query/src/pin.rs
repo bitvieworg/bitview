@@ -84,7 +84,7 @@ pub(crate) fn check_bound<T: PartialOrd>(pin: &SafeLengths, index: T, bound: T) 
 /// length of that column, for any height at or past it. A bound is never read from the writer's
 /// unpublished rows, the start bound of a block past the pin included.
 #[cfg(feature = "full-api")]
-pub(crate) fn first_at<I: VecIndex>(
+fn first_at<I: VecIndex>(
     firsts: &impl ReadableVec<Height, I>,
     height: Height,
     lengths: Lengths,

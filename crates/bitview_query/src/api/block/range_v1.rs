@@ -5,13 +5,8 @@ use brk_mempool::audit::Summary;
 use brk_types::{BlockHash, Height, TagHasher};
 use vecdb::VecIndex;
 
-use super::{ResolvedBlocks, StaleBlocks, info::overlay_block_v1};
-use crate::{Error, Query, ReadPin, Result};
-
-/// Recent extended block rows kept in RAM per publication, matching mempool's 32-block hot window
-/// so tip requests (`/api/v1/blocks`, `/api/v1/blocks/{height}`, `/api/v1/block/{hash}`) never
-/// re-decode ~32 PCO columns or re-parse headers and coinbases.
-const RECENT_V1_BLOCKS: usize = 32;
+use super::{ResolvedBlocks, StaleBlocks};
+use crate::{Error, Query, Result};
 
 /// Blocks resolved for extended rows, held by the blocks' pin.
 pub struct ResolvedBlocksV1 {
@@ -104,21 +99,8 @@ impl ResolvedBlocksV1 {
     pub fn build(self, query: &Query) -> Result<Vec<BlockInfoV1>> {
         let (begin, end) = self.blocks.range();
         let pin = self.blocks.read_pin(query);
-        let tip_end = pin.lengths().height.to_usize();
-        let recent_start = tip_end.saturating_sub(RECENT_V1_BLOCKS);
-        if begin < end && begin >= recent_start && end <= tip_end {
-            let cached = query.recent_blocks_v1(pin, self.blocks)?;
-            let slice_start = tip_end - end;
-            let slice_end = tip_end - begin;
-            let mut rows = cached[slice_start..slice_end].to_vec();
-            for (row, &audit) in rows.iter_mut().zip(self.audits.iter().rev()) {
-                overlay_block_v1(row, &self.stale, audit);
-            }
-            return Ok(rows);
-        }
         let heights: Vec<usize> = (begin..end).collect();
-        let build =
-            query.capture_blocks_v1_heights(heights, &pin, Some((self.stale, self.audits)))?;
+        let build = query.capture_blocks_v1_heights(heights, &pin, self.stale, self.audits)?;
         drop(pin);
         drop(self.blocks);
         build()
@@ -126,23 +108,6 @@ impl ResolvedBlocksV1 {
 }
 
 impl Query {
-    fn recent_blocks_v1(&self, pin: ReadPin, blocks: ResolvedBlocks) -> Result<Arc<[BlockInfoV1]>> {
-        let revision = pin.revision();
-        let end = pin.lengths().height.to_usize();
-        let mut pin = Some(pin);
-        let mut blocks = Some(blocks);
-        self.0.recent_blocks_v1.get_or_try_init(revision, || {
-            let pin = pin.take().expect("recent_blocks_v1 builder runs once");
-            let blocks = blocks.take().expect("recent_blocks_v1 builder runs once");
-            let start = end.saturating_sub(RECENT_V1_BLOCKS);
-            let heights: Vec<usize> = (start..end).collect();
-            let build = self.capture_blocks_v1_heights(heights, &pin, None)?;
-            drop(pin);
-            drop(blocks);
-            Ok(build()?.into())
-        })
-    }
-
     /// Resolve a window of extended blocks on a worker without reading column bodies.
     pub fn resolve_blocks_v1(
         &self,
@@ -183,11 +148,8 @@ impl ResolvedBlocks {
         debug_assert!(heights.windows(2).all(|pair| pair[0] > pair[1]));
         let ascending_heights: Vec<usize> = heights.iter().rev().map(|h| h.to_usize()).collect();
         let ascending_audits: Vec<Option<Summary>> = audits.iter().rev().copied().collect();
-        let build = query.capture_blocks_v1_heights(
-            ascending_heights,
-            &pin,
-            Some((stale, ascending_audits)),
-        )?;
+        let build =
+            query.capture_blocks_v1_heights(ascending_heights, &pin, stale, ascending_audits)?;
         drop(pin);
         drop(self);
         build()

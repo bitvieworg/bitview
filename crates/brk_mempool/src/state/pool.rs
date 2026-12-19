@@ -13,7 +13,7 @@ use crate::{
 
 use super::{Ancestry, State};
 
-/// One reader tip's view past the pool's, once built: its readers wait for the first build.
+/// One reader tip's view past the pool's, once built and stored.
 pub type BehindSlot = Arc<Mutex<Option<Arc<PendingView>>>>;
 
 /// One complete membership observation and its matching graph.

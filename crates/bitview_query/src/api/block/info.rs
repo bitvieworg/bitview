@@ -44,8 +44,8 @@ fn is_contiguous(rows: &[usize]) -> bool {
 const HEADER_AND_COINBASE_BYTES: usize = 1024;
 
 /// Applies per-request mutable overlays (stale-block orphans and block audit summary) onto a
-/// built V1 block row. Used by both the cached recent-rows path and the uncached builder.
-pub(super) fn overlay_block_v1(
+/// built V1 block row.
+fn overlay_block_v1(
     row: &mut BlockInfoV1,
     stale: &StaleBlocks,
     audit: Option<brk_mempool::audit::Summary>,
@@ -131,7 +131,8 @@ impl Query {
         &self,
         heights: Vec<usize>,
         pin: &ReadPin,
-        overlay: Option<(Arc<StaleBlocks>, Vec<Option<brk_mempool::audit::Summary>>)>,
+        stale: Arc<StaleBlocks>,
+        audits: Vec<Option<brk_mempool::audit::Summary>>,
     ) -> Result<impl FnOnce() -> Result<Vec<BlockInfoV1>> + '_> {
         let count = heights.len();
         let indexer = self.indexer();
@@ -394,9 +395,7 @@ impl Query {
                     stale: false,
                     extras,
                 };
-                if let Some((stale, audits)) = &overlay {
-                    overlay_block_v1(&mut row, stale, audits[i]);
-                }
+                overlay_block_v1(&mut row, &stale, audits[i]);
                 blocks.push(row);
             }
 
