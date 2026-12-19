@@ -1,21 +1,14 @@
 [package]
 name = "brk_rpc"
-description = "Bitcoin Core JSON-RPC clients with retries and cookie refresh"
+description = "A Bitcoin Core JSON-RPC client with retries and cookie refresh"
 version.workspace = true
 edition.workspace = true
 license.workspace = true
 homepage.workspace = true
 repository.workspace = true
 
-[features]
-async = ["dep:http-body-util", "dep:hyper", "dep:hyper-util", "dep:tokio"]
-
 [dependencies]
 base64 = "0.23"
-http-body-util = { version = "0.1", optional = true }
-hyper = { version = "1", features = ["client", "http1"], optional = true }
-hyper-util = { version = "0.1", features = ["tokio"], optional = true }
-tokio = { workspace = true, features = ["fs", "time", "net", "macros"], optional = true }
 bitcoin = { workspace = true }
 brk_error = { workspace = true, features = ["rpc", "serde_json"] }
 brk_types = { workspace = true }
