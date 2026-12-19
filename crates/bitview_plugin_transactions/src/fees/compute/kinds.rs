@@ -6,7 +6,7 @@ use bitview_plugin_indexer::Indexer;
 use bitview_primitives::{Boolean, Count, Count16, ExpectedCount};
 use bitview_vecs::{CachedSeries, PerBlockCumulative, PerBlockCumulativeRolling};
 use brk_types::{Height, Sats, TxIndex, VSize, Version};
-use vecdb::{AnyStoredVec, AnyVec, Cursor, PcoVec, ReadableVec};
+use vecdb::{AnyStoredVec, AnyVec, PcoVec, ReadableVec};
 
 use crate::{
     features::{FEATURES, with_flagged_features},
@@ -241,14 +241,57 @@ impl<'a> Columns<'a> {
         })
     }
 
-    /// Retains decoded count and flag pages for this update's prepared ranges.
-    pub fn reader(self, heights: Range<usize>, txs: Range<usize>) -> Readers<'a> {
-        Readers(self.0.map(|column| ColumnReader {
-            flags: column.flags.bounded_cursor_at(txs.start, txs.end),
-            counts: column.counts.map(|counts| {
-                counts.bounded_cursor_at(heights.start, heights.end)
-            }),
-        }))
+    /// Reads each column into bit-packed 64-transaction words for one parallel task's blocks,
+    /// bypassing the shared cache and skipping zero-count blocks undecoded.
+    pub fn read(
+        &self,
+        heights: Range<usize>,
+        tx_start: usize,
+        txs: &[usize],
+        bits: &mut [Vec<u64>; READ],
+    ) {
+        let total_txs: usize = txs.iter().sum();
+        let words = total_txs.div_ceil(64);
+        let mut counts_buf = Vec::with_capacity(heights.len());
+        let mut flags_buf = Vec::new();
+        for (column, col_bits) in self.0.iter().zip(bits.iter_mut()) {
+            col_bits.clear();
+            col_bits.resize(words, 0);
+            if total_txs == 0 {
+                continue;
+            }
+            if let Some(counts_vec) = column.counts {
+                counts_buf.clear();
+                counts_vec.read_uncached_into_at(heights.start, heights.end, &mut counts_buf);
+                debug_assert_eq!(counts_buf.len(), txs.len());
+                // Merge adjacent non-zero blocks into contiguous spans so zero-count blocks are
+                // never decoded and active blocks stream in one uncached read.
+                let mut at = 0usize;
+                let mut span_start: Option<usize> = None;
+                for (&n, &count) in txs.iter().zip(&counts_buf) {
+                    if *count == 0 {
+                        if let Some(start) = span_start.take() {
+                            pack_flags(column.flags, tx_start, start, at, &mut flags_buf, col_bits);
+                        }
+                    } else if span_start.is_none() {
+                        span_start = Some(at);
+                    }
+                    at += n;
+                }
+                if let Some(start) = span_start {
+                    pack_flags(column.flags, tx_start, start, at, &mut flags_buf, col_bits);
+                }
+            } else {
+                pack_flags(
+                    column.flags,
+                    tx_start,
+                    0,
+                    total_txs,
+                    &mut flags_buf,
+                    col_bits,
+                );
+            }
+        }
     }
 
     /// Sets each read bit of the batch's transactions from `offset` in theirs (`masks`), going by
@@ -275,34 +318,22 @@ impl<'a> Columns<'a> {
     }
 }
 
-/// One update's bounded readers, dropped before another update can change the sources.
-struct ColumnReader<'a> {
-    flags: Cursor<'a, TxIndex, Boolean, PcoVec<TxIndex, Boolean>>,
-    counts: Option<Cursor<'a, Height, Count16, PcoVec<Height, Count16>>>,
-}
-
-pub struct Readers<'a>([ColumnReader<'a>; READ]);
-
-impl Readers<'_> {
-    /// Reads each column into bit-packed 64-transaction words for one parallel task's blocks.
-    pub fn read(&mut self, txs: &[usize], bits: &mut [Vec<u64>; READ]) {
-        let words = txs.iter().sum::<usize>().div_ceil(64);
-        for (column, bits) in self.0.iter_mut().zip(bits.iter_mut()) {
-            bits.clear();
-            bits.resize(words, 0);
-            let mut at = 0;
-            for &n in txs {
-                if column.counts.as_mut().is_some_and(|counts| *counts.next().unwrap() == 0) {
-                    column.flags.advance(n);
-                } else {
-                    let mut i = at;
-                    column.flags.for_each(n, |flag| {
-                        bits[i / 64] |= u64::from(flag.is_true()) << (i % 64);
-                        i += 1;
-                    });
-                }
-                at += n;
-            }
-        }
+fn pack_flags(
+    flags: &PcoVec<TxIndex, Boolean>,
+    tx_start: usize,
+    from: usize,
+    to: usize,
+    buf: &mut Vec<Boolean>,
+    bits: &mut [u64],
+) {
+    if from >= to {
+        return;
+    }
+    buf.clear();
+    flags.read_uncached_into_at(tx_start + from, tx_start + to, buf);
+    debug_assert_eq!(buf.len(), to - from);
+    for (offset, flag) in buf.iter().enumerate() {
+        let i = from + offset;
+        bits[i / 64] |= u64::from(flag.is_true()) << (i % 64);
     }
 }

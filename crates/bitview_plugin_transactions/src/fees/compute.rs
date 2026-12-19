@@ -1,6 +1,5 @@
 mod block;
 mod kinds;
-mod values;
 
 use std::{
     mem,
@@ -20,8 +19,8 @@ use brk_types::{FeeRate, Height, OutputType, Sats, SigOps, VSize};
 use rayon::prelude::*;
 use tracing::info;
 use vecdb::{
-    AnyStoredVec, AnyVec, BytesVecReader, ComputeVec, Cursor, OverflowVecReader, PcoVec,
-    ReadableVec, VecIndex, WritableVec,
+    AnyStoredVec, AnyVec, BytesVecReader, ComputeVec, Cursor, PcoVec, ReadableVec, VecIndex,
+    WritableVec,
 };
 
 use super::Vecs;
@@ -43,15 +42,16 @@ const TASK_HEIGHTS: usize = 64;
 /// Heights per wave of parallel tasks, bounding the eight per-transaction vectors buffered before
 /// each flush (~3M transactions per wave at the tip).
 const WAVE_HEIGHTS: usize = 1_024;
+/// Minimum transactions in a wave before flushing the per-transaction `PcoVec`s in parallel;
+/// tip updates stay serial on the calling thread so they never take cores from HTTP requests.
+const PARALLEL_WRITE_TXS: usize = 65_536;
 
 /// Lazy reader for the ~0.1% of transactions that are CoinJoin candidates; untouched when a task
-/// has none.
+/// has none. Input and output values come directly from the task's flat buffers.
 struct CoinjoinReader<'a> {
     candidate: Candidate,
-    input_value: Cursor<'a, TxInIndex, Sats, PcoVec<TxInIndex, Sats>>,
     input_type: Cursor<'a, TxInIndex, OutputType, PcoVec<TxInIndex, OutputType>>,
     input_type_index: Cursor<'a, TxInIndex, TypeIndex, PcoVec<TxInIndex, TypeIndex>>,
-    output_value: OverflowVecReader<TxOutIndex, Sats>,
     output_type: BytesVecReader<TxOutIndex, OutputType>,
     output_type_index: Cursor<'a, TxOutIndex, TypeIndex, PcoVec<TxOutIndex, TypeIndex>>,
 }
@@ -61,27 +61,33 @@ impl<'a> CoinjoinReader<'a> {
         let vecs = indexer.vecs();
         Self {
             candidate: Candidate::default(),
-            input_value: vecs.inputs.value.cursor(),
             input_type: vecs.inputs.output_type.cursor(),
             input_type_index: vecs.inputs.type_index.cursor(),
-            output_value: vecs.outputs.value.reader(),
             output_type: vecs.outputs.output_type.reader(),
             output_type_index: vecs.outputs.type_index.cursor(),
         }
     }
 
-    fn is_coinjoin(&mut self, mut tx_inputs: Range<usize>, mut tx_outputs: Range<usize>) -> bool {
+    fn is_coinjoin(
+        &mut self,
+        first_input: usize,
+        in_values: &[Sats],
+        first_output: usize,
+        out_values: &[Sats],
+    ) -> bool {
         self.candidate
-            .clear((tx_inputs.len() + tx_outputs.len()) / 2);
-        tx_inputs.all(|index| {
+            .clear((in_values.len() + out_values.len()) / 2);
+        in_values.iter().enumerate().all(|(offset, &value)| {
+            let index = first_input + offset;
             self.candidate.add(
-                self.input_value.get(index).unwrap(),
+                value,
                 self.input_type.get(index).unwrap(),
                 self.input_type_index.get(index).unwrap(),
             )
-        }) && tx_outputs.all(|index| {
+        }) && out_values.iter().enumerate().all(|(offset, &value)| {
+            let index = first_output + offset;
             self.candidate.add(
-                self.output_value.get_at(index),
+                value,
                 self.output_type.get_at(index),
                 self.output_type_index
                     .get(index)
@@ -199,93 +205,131 @@ fn compute_task(
     };
 
     let mut bits: [Vec<u64>; READ] = Default::default();
-    columns
-        .reader(heights, task_first_tx..task_end_tx)
-        .read(&tx_counts, &mut bits);
+    columns.read(heights, task_first_tx, &tx_counts, &mut bits);
 
-    let mut weights = txs.weight.range_cursor_at(task_first_tx, task_end_tx);
-    let mut sigops = txs.total_sigop_cost.range_cursor_at(task_first_tx, task_end_tx);
-    let mut sizes = txs.total_size.range_cursor_at(task_first_tx, task_end_tx);
-    let mut tx_versions = txs.tx_version.range_cursor_at(task_first_tx, task_end_tx);
-    let mut txin_starts = txs.first_txin_index.range_cursor_at(task_first_tx, task_end_tx);
-    let mut txout_starts = txs.first_txout_index.range_cursor_at(task_first_tx, task_end_tx);
+    let task_tx_len = task_end_tx - task_first_tx;
+    let task_in_len = task_in_end - task_in_start;
+    let task_out_len = task_out_end - task_out_start;
+
+    let mut weights = Vec::with_capacity(task_tx_len);
+    txs.weight
+        .read_uncached_into_at(task_first_tx, task_end_tx, &mut weights);
+    let mut sigops = Vec::with_capacity(task_tx_len);
+    txs.total_sigop_cost
+        .read_uncached_into_at(task_first_tx, task_end_tx, &mut sigops);
+    let mut sizes = Vec::with_capacity(task_tx_len);
+    txs.total_size
+        .read_uncached_into_at(task_first_tx, task_end_tx, &mut sizes);
+    let mut tx_versions = Vec::with_capacity(task_tx_len);
+    txs.tx_version
+        .read_uncached_into_at(task_first_tx, task_end_tx, &mut tx_versions);
+    let mut txin_starts = Vec::with_capacity(task_tx_len);
+    txs.first_txin_index
+        .read_uncached_into_at(task_first_tx, task_end_tx, &mut txin_starts);
+    let mut txout_starts = Vec::with_capacity(task_tx_len);
+    txs.first_txout_index
+        .read_uncached_into_at(task_first_tx, task_end_tx, &mut txout_starts);
     // Ascending, so walked alongside the transactions.
-    let mut op_return_txs = op_returns.to_tx_index.range_cursor_at(op_ret_start, op_ret_end);
-    let mut next_op_return_tx = op_return_txs.next();
-    let mut spent_txouts = inputs.txout_index.range_cursor_at(task_in_start, task_in_end);
-    let mut input_value = inputs.value.range_cursor_at(task_in_start, task_in_end);
-    let mut output_value = outputs.value.bounded_cursor_at(task_out_start, task_out_end);
+    let mut op_return_txs = Vec::with_capacity(op_ret_end - op_ret_start);
+    op_returns
+        .to_tx_index
+        .read_uncached_into_at(op_ret_start, op_ret_end, &mut op_return_txs);
+    let mut spent_txouts = Vec::with_capacity(task_in_len);
+    inputs
+        .txout_index
+        .read_uncached_into_at(task_in_start, task_in_end, &mut spent_txouts);
+    let mut input_values = Vec::with_capacity(task_in_len);
+    inputs
+        .value
+        .read_uncached_into_at(task_in_start, task_in_end, &mut input_values);
+    let mut output_values = Vec::with_capacity(task_out_len);
+    outputs
+        .value
+        .read_uncached_into_at(task_out_start, task_out_end, &mut output_values);
 
     let mut block = Block::default();
     let mut components = Components::default();
     let mut coinjoin_reader = None;
-    let mut scratch_sizes = Vec::new();
-    let mut scratch_sigops = Vec::new();
     let mut computed = Vec::with_capacity(task_len);
     let mut first_tx = task_first_tx;
+    let mut op_ret_pos = 0usize;
 
     for (offset, &n) in tx_counts.iter().enumerate() {
-        block.reset(first_tx);
-        block.height = task_start + offset;
-        block.task_offset = first_tx - task_first_tx;
-
-        // SegWit serialization weighs its witness bytes once, not four times.
-        block.vsizes.reserve(n);
-        block.weights.reserve(n);
-        block.masks.reserve(n);
-        sizes.collect_into(n, &mut scratch_sizes);
-        sigops.collect_into(n, &mut scratch_sigops);
-        let mut size = scratch_sizes.iter();
-        let mut sigop = scratch_sigops.iter();
-        weights.for_each(n, |weight| {
-            block.vsizes.push(weight.into());
-            block
-                .weights
-                .push(SigOps::from(*sigop.next().unwrap()).adjust_weight(weight.into()));
-            let size = u64::from(u32::from(*size.next().unwrap()));
-            block
-                .masks
-                .push(u64::from(u64::from(weight) != 4 * size) << SEGWIT);
-        });
-        let mut mask = block.masks.iter_mut();
-        tx_versions.for_each(n, |version| {
-            // 1, 2, 3, then any other (the indexer's 255).
-            let kind = (*version as usize).wrapping_sub(1).min(3);
-            *mask.next().unwrap() |= 1 << (VERSIONS + kind);
-        });
-        txin_starts.collect_into(n, &mut block.txin_starts);
-        block.input_begin = block.txin_starts[0].to_usize();
+        let tx_rel = first_tx - task_first_tx;
+        let tx_range = tx_rel..tx_rel + n;
+        let block_txin_starts = &txin_starts[tx_range.clone()];
+        let block_txout_starts = &txout_starts[tx_range];
+        let input_begin = block_txin_starts[0].to_usize();
         let input_end = in_bounds
             .get(offset + 1)
             .map_or(input_len, |index| index.to_usize());
         let output_end = out_bounds
             .get(offset + 1)
             .map_or(output_len, |index| index.to_usize());
+        let block_spent_txouts =
+            &spent_txouts[input_begin - task_in_start..input_end - task_in_start];
+
+        block.reset(first_tx);
+        block.height = task_start + offset;
+        block.task_offset = tx_rel;
+        block.input_begin = input_begin;
         block.output_end = output_end;
-        txout_starts.collect_into(n, &mut block.output_starts);
-        for (tx, mask) in block.masks.iter_mut().enumerate() {
-            let first_input = block.txin_starts[tx].to_usize();
-            let next_input = block
-                .txin_starts
+
+        // SegWit serialization weighs its witness bytes once, not four times.
+        block.vsizes.reserve(n);
+        block.weights.reserve(n);
+        block.masks.reserve(n);
+        block.payments.reserve(n);
+        block.input_values.reserve(n);
+        block.output_values.reserve(n);
+        for tx in 0..n {
+            let idx = tx_rel + tx;
+            let weight = weights[idx];
+            let sigop = sigops[idx];
+            let size = u64::from(u32::from(sizes[idx]));
+            let version = tx_versions[idx];
+            block.vsizes.push(weight.into());
+            block
+                .weights
+                .push(SigOps::from(sigop).adjust_weight(weight.into()));
+            // 1, 2, 3, then any other (the indexer's 255).
+            let version_kind = (*version as usize).wrapping_sub(1).min(3);
+            let mut mask = (u64::from(u64::from(weight) != 4 * size) << SEGWIT)
+                | (1 << (VERSIONS + version_kind));
+
+            let first_input = block_txin_starts[tx].to_usize();
+            let next_input = block_txin_starts
                 .get(tx + 1)
                 .map_or(input_end, |i| i.to_usize());
             let tx_inputs = next_input - first_input;
-            let first_output = block.output_starts[tx].to_usize();
-            let next_output = block
-                .output_starts
+            let first_output = block_txout_starts[tx].to_usize();
+            let next_output = block_txout_starts
                 .get(tx + 1)
                 .map_or(output_end, |i| i.to_usize());
             let tx_outputs = next_output - first_output;
+            let tx_in_values =
+                &input_values[first_input - task_in_start..next_input - task_in_start];
+            let tx_out_values =
+                &output_values[first_output - task_out_start..next_output - task_out_start];
+            block.input_values.push(tx_in_values.iter().copied().sum());
+            block
+                .output_values
+                .push(tx_out_values.iter().copied().sum());
+
             block.bip69_expected += bip69_chance(tx_inputs, tx_outputs);
             block.tally.one_input_one_output += u64::from(tx_inputs == 1 && tx_outputs == 1);
             block.tally.one_input_two_output += u64::from(tx_inputs == 1 && tx_outputs == 2);
             let mut paying = tx_outputs;
-            while next_op_return_tx.is_some_and(|op_tx| op_tx.to_usize() == first_tx + tx) {
+            while op_ret_pos < op_return_txs.len()
+                && op_return_txs[op_ret_pos].to_usize() == first_tx + tx
+            {
                 paying -= 1;
-                next_op_return_tx = op_return_txs.next();
+                op_ret_pos += 1;
             }
             // All but one, its likely change, when there are several.
-            block.payments.push((paying - usize::from(paying > 1)) as u32);
+            block
+                .payments
+                .push((paying - usize::from(paying > 1)) as u32);
             let has_op_return = paying < tx_outputs;
             let consolidation = tx_inputs >= tx_outputs * 5;
             let batch_payout = tx != 0 && tx_outputs >= tx_inputs * 5;
@@ -294,28 +338,26 @@ fn compute_task(
                 && tx_inputs < tx_outputs * 5
                 && tx_outputs < tx_inputs * 5
                 && !has_op_return
-                && !bit_set(&bits[INSCRIPTION], block.task_offset + tx)
+                && !bit_set(&bits[INSCRIPTION], idx)
                 && coinjoin_reader
                     .get_or_insert_with(|| CoinjoinReader::new(indexer))
-                    .is_coinjoin(first_input..next_input, first_output..next_output);
-            *mask |= (u64::from(tx_inputs == 1) << ONE_INPUT)
+                    .is_coinjoin(first_input, tx_in_values, first_output, tx_out_values);
+            mask |= (u64::from(tx_inputs == 1) << ONE_INPUT)
                 | (u64::from(tx_outputs == 1) << ONE_OUTPUT)
                 | (u64::from(coinjoin) << COINJOIN)
                 | (u64::from(consolidation) << CONSOLIDATION)
                 | (u64::from(batch_payout) << BATCH_PAYOUT);
+            block.masks.push(mask);
         }
-        input_value.for_each(
-            input_end - block.input_begin,
-            values::sum(&block.txin_starts, input_end, &mut block.input_values),
-        );
-        let output_begin = block.output_starts[0].to_usize();
-        output_value.for_each(
-            output_end - output_begin,
-            values::sum(&block.output_starts, output_end, &mut block.output_values),
-        );
-        spent_txouts.collect_into(input_end - block.input_begin, &mut block.spent_txouts);
 
-        block.compute(&mut components, &bits, indexer)?;
+        block.compute(
+            &mut components,
+            &bits,
+            block_txin_starts,
+            block_txout_starts,
+            block_spent_txouts,
+            indexer,
+        )?;
         let vsize_total = block.vsizes.iter().copied().sum();
         computed.push(ComputedBlock {
             fees: mem::take(&mut block.fees),
@@ -492,13 +534,15 @@ impl Vecs {
                     )
                 })
                 .collect::<Result<Vec<_>>>()?;
+            let mut wave_txs = 0usize;
             for blocks in tasks {
                 for block in blocks {
-                    pushed_txs += block.fees.len();
+                    wave_txs += block.fees.len();
                     self.push_block(block, vsize, transfer_volume, valued, &mut cumulative);
                 }
             }
-            self.write_fees(vsize, transfer_volume, valued, exit)?;
+            pushed_txs += wave_txs;
+            self.write_fees(vsize, transfer_volume, valued, wave_txs, exit)?;
             height = wave_end;
             exit.park_if_shutting_down();
             if height < max_height && last_progress.elapsed() >= Duration::from_secs(10) {
@@ -617,9 +661,21 @@ impl Vecs {
         vsize: &mut TxDistribution<VSize>,
         transfer_volume: &mut CachedSeries<Sats>,
         valued: &mut Valued<'_>,
+        wave_txs: usize,
         exit: &Exit,
     ) -> Result<()> {
-        let (txs, blocks) = self.outputs_mut(vsize, transfer_volume, valued);
-        write_locked(txs.into_iter().chain(blocks), exit)
+        let (mut txs, blocks) = self.outputs_mut(vsize, transfer_volume, valued);
+        if wave_txs < PARALLEL_WRITE_TXS {
+            return write_locked(txs.into_iter().chain(blocks), exit);
+        }
+        // Hold one exit guard across the whole wave write (parallel per-tx PCO flushes plus
+        // per-block vecs) so a soft quit waits for every vec to finish before exiting.
+        let _lock = exit.lock();
+        txs.par_iter_mut()
+            .try_for_each(|vec| vec.write().map(|_| ()))?;
+        for vec in blocks {
+            vec.write()?;
+        }
+        Ok(())
     }
 }

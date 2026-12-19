@@ -50,10 +50,7 @@ pub struct Block {
     /// What CPFP chunks are measured over: each transaction's policy-adjusted weight (Core's
     /// sigop floor), as the mempool's and the confirmed CPFP answer's.
     pub weights: Vec<Weight>,
-    pub txin_starts: Vec<TxInIndex>,
-    pub output_starts: Vec<TxOutIndex>,
     pub output_end: usize,
-    pub spent_txouts: Vec<TxOutIndex>,
     input_types: Vec<OutputType>,
     /// Distribution statistics of the non-coinbase fees, the non-coinbase effective rates
     /// weighted by vsize, and every transaction's vsize.
@@ -74,9 +71,6 @@ impl Block {
         self.fees.clear();
         self.vsizes.clear();
         self.weights.clear();
-        self.txin_starts.clear();
-        self.output_starts.clear();
-        self.spent_txouts.clear();
         self.input_types.clear();
         self.masks.clear();
         self.bip69_expected = 0.0;
@@ -89,13 +83,17 @@ impl Block {
         &mut self,
         components: &mut Components,
         bits: &[Vec<u64>; READ],
+        txin_starts: &[TxInIndex],
+        output_starts: &[TxOutIndex],
+        spent_txouts: &[TxOutIndex],
         indexer: &Indexer,
     ) -> Result<()> {
         let n = self.input_values.len();
         debug_assert_eq!(n, self.output_values.len());
         debug_assert_eq!(n, self.vsizes.len());
         debug_assert_eq!(n, self.weights.len());
-        debug_assert_eq!(n, self.txin_starts.len());
+        debug_assert_eq!(n, txin_starts.len());
+        debug_assert_eq!(n, output_starts.len());
         debug_assert_eq!(n, self.masks.len());
         // The coinbase spends nothing: its single input carries the `Sats::MAX` sentinel.
         debug_assert!(self.input_values[0].is_max());
@@ -112,10 +110,10 @@ impl Block {
             self.fees.push(fee);
         }
         components.compute(
-            &self.txin_starts,
-            &self.spent_txouts,
+            txin_starts,
+            spent_txouts,
             self.input_begin,
-            &self.output_starts,
+            output_starts,
             TxOutIndex::from(self.output_end),
             &self.fees,
             &self.weights,
@@ -123,8 +121,9 @@ impl Block {
         );
         self.tally.same_block_spending = components.spending_in_block();
 
-        self.value_kinds(bits, indexer);
-        self.tally.ephemeral_dust = self.ephemeral_dust_spends(indexer)?;
+        self.value_kinds(bits, txin_starts, spent_txouts.len(), indexer);
+        self.tally.ephemeral_dust =
+            self.ephemeral_dust_spends(txin_starts, output_starts, spent_txouts, indexer)?;
 
         self.sorted_fees.clear();
         self.sorted_fees.extend_from_slice(&self.fees[1..]);
@@ -145,7 +144,13 @@ impl Block {
     /// Completes each transaction's mask (its flags, CPFP role and nonstandard) and sums the
     /// value of each kind's transactions, inscriptions' fees, the payments' tallies and the fee
     /// ranges.
-    fn value_kinds(&mut self, bits: &[Vec<u64>; READ], indexer: &Indexer) {
+    fn value_kinds(
+        &mut self,
+        bits: &[Vec<u64>; READ],
+        txin_starts: &[TxInIndex],
+        input_count: usize,
+        indexer: &Indexer,
+    ) {
         self.values.clear();
         self.values.resize(BITS, Sats::ZERO);
         self.inscription_fees = Sats::ZERO;
@@ -173,7 +178,10 @@ impl Block {
             // By the indexer's rule for its spending split: every SegWit spend has a witness but
             // pay-to-anchor's, so only the few without one but with a P2A read their inputs. The
             // coinbase spends none.
-            if tx > 0 && (is(mask, SEGWIT) || is(mask, P2A) && self.spends_p2a(tx, indexer)) {
+            if tx > 0
+                && (is(mask, SEGWIT)
+                    || is(mask, P2A) && self.spends_p2a(tx, txin_starts, input_count, indexer))
+            {
                 self.tally.segwit_payment += count;
             }
             if is(mask, RBF_SIGNALING) {
@@ -197,7 +205,13 @@ impl Block {
     /// Transactions spending the dust output of a fee-less transaction earlier in this block,
     /// once Core relays ephemeral dust: one dust output in a fee-less transaction of any version,
     /// for its one child to spend. Almost every block has no such parent, and reads nothing.
-    fn ephemeral_dust_spends(&self, indexer: &Indexer) -> Result<u64> {
+    fn ephemeral_dust_spends(
+        &self,
+        txin_starts: &[TxInIndex],
+        output_starts: &[TxOutIndex],
+        spent_txouts: &[TxOutIndex],
+        indexer: &Indexer,
+    ) -> Result<u64> {
         if self.height < FIRST_V29_POLICY_HEIGHT as usize {
             return Ok(0);
         }
@@ -207,7 +221,7 @@ impl Block {
         for tx in 1..self.masks.len() {
             if !dust.is_empty() {
                 spends += u64::from(
-                    self.spent_txouts[self.inputs(tx)]
+                    spent_txouts[self.inputs(tx, txin_starts, spent_txouts.len())]
                         .iter()
                         .any(|spent| dust.binary_search(spent).is_ok()),
                 );
@@ -217,7 +231,7 @@ impl Block {
                 // Its dust outputs by the rule its flag was set by, scripts read where their
                 // type alone doesn't decide.
                 if let [vout] = indexer.dust_outputs(tx_index)?[..] {
-                    dust.push(self.output_starts[tx] + TxOutIndex::from(usize::from(vout)));
+                    dust.push(output_starts[tx] + TxOutIndex::from(usize::from(vout)));
                 }
             }
         }
@@ -227,29 +241,32 @@ impl Block {
 
 impl Block {
     /// Transaction `tx`'s inputs, counted from the block's first.
-    fn inputs(&self, tx: usize) -> Range<usize> {
-        let start = self.txin_starts[tx].to_usize() - self.input_begin;
-        let end = self
-            .txin_starts
+    fn inputs(&self, tx: usize, txin_starts: &[TxInIndex], input_count: usize) -> Range<usize> {
+        let start = txin_starts[tx].to_usize() - self.input_begin;
+        let end = txin_starts
             .get(tx + 1)
-            .map_or(self.spent_txouts.len(), |index| {
-                index.to_usize() - self.input_begin
-            });
+            .map_or(input_count, |index| index.to_usize() - self.input_begin);
         start..end
     }
 
     /// Whether transaction `tx` spends a pay-to-anchor output, from its inputs' stored types.
     /// Reads the block's input types once lazily so a block with many P2A transactions decodes
     /// each `NoCache` PCO page once instead of once per transaction.
-    fn spends_p2a(&mut self, tx: usize, indexer: &Indexer) -> bool {
+    fn spends_p2a(
+        &mut self,
+        tx: usize,
+        txin_starts: &[TxInIndex],
+        input_count: usize,
+        indexer: &Indexer,
+    ) -> bool {
         if self.input_types.is_empty() {
             indexer.vecs().inputs.output_type.read_uncached_into_at(
                 self.input_begin,
-                self.input_begin + self.spent_txouts.len(),
+                self.input_begin + input_count,
                 &mut self.input_types,
             );
         }
-        self.input_types[self.inputs(tx)].contains(&OutputType::P2A)
+        self.input_types[self.inputs(tx, txin_starts, input_count)].contains(&OutputType::P2A)
     }
 }
 
