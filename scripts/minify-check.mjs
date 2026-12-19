@@ -15,7 +15,7 @@ import { fileURLToPath } from "node:url";
 
 const REPO = join(dirname(fileURLToPath(import.meta.url)), "..");
 const CRATE = join(REPO, "crates/bitview_website");
-// The site as the crate embeds it (its symlinks followed, as include_dir does).
+// The site as the crate embeds it (its symlinks followed, as build.rs does).
 const SITE = join(CRATE, "website");
 const EDITION = readFileSync(join(REPO, "Cargo.toml"), "utf8").match(/^package\.edition = "(\d+)"/m)?.[1];
 if (!EDITION) throw new Error("minify-check: no package.edition in Cargo.toml");

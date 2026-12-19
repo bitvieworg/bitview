@@ -110,7 +110,6 @@ byteview = { package = "brk_byteview", version = "0.14.0", path = "crates/bytevi
 derive_more = { version = "2.1.1", features = ["add_assign", "deref", "deref_mut"] }
 fjall = { package = "brk_fjall", path = "crates/fjall", version = "0.14.0" }
 flate2 = "1.1.10"
-include_dir = "0.7"
 indexmap = { version = "2.14.2", features = ["serde"] }
 itoa = "1.0.18"
 http-body = "1.1.0"

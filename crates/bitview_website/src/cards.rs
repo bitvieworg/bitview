@@ -10,7 +10,6 @@ use std::{
 use serde::{Deserialize, Serialize};
 
 use axum::body::Bytes;
-use include_dir::Dir;
 
 use crate::{
     page_info::Pages,
@@ -92,10 +91,9 @@ pub fn recipe() -> &'static Recipe {
 
 fn cards() -> &'static Cards {
     CARDS.get_or_init(|| {
-        let file = website::EMBEDDED
-            .get_file(RECIPE)
+        let file = website::embedded_file(RECIPE)
             .unwrap_or_else(|| panic!("{RECIPE}: not in the site"));
-        let recipe: Recipe = serde_json::from_slice(file.contents())
+        let recipe: Recipe = serde_json::from_slice(&file.read_bytes())
             .unwrap_or_else(|error| panic!("{RECIPE}: {error}"));
         let pages = pages(&recipe);
         let finishes = pages
@@ -118,34 +116,37 @@ fn cards() -> &'static Cards {
 /// folder's card (`assets/cards/<folder>.jpg`: a blog post's), a plain crop of it as it opens. `scripts/home.mjs`
 /// derives the same.
 fn pages(recipe: &Recipe) -> BTreeMap<String, PageRecipe> {
-    fn naming(dir: &'static Dir<'static>, pages: &mut BTreeMap<String, PageRecipe>) {
-        for dir in dir.dirs() {
-            if let Some(folder) = dir.path().to_str()
-                && let Some(page) = dir.get_file(dir.path().join("index.html"))
-                && page
-                    .contents_utf8()
-                    .is_some_and(|html| html.contains(&format!("{STOCK}{folder}.jpg\"")))
-            {
-                pages.entry(folder.to_owned()).or_insert_with(|| PageRecipe {
+    let mut pages = recipe.pages.clone();
+    for file in website::EMBEDDED {
+        let Some(folder) = file.path.strip_suffix("/index.html") else {
+            continue;
+        };
+        if pages.contains_key(folder) {
+            continue;
+        }
+        let bytes = file.read_bytes();
+        if std::str::from_utf8(&bytes)
+            .is_ok_and(|html| html.contains(&format!("{STOCK}{folder}.jpg\"")))
+        {
+            pages.insert(
+                folder.to_owned(),
+                PageRecipe {
                     url: format!("/{folder}/"),
                     ..PageRecipe::default()
-                });
-            }
-            naming(dir, pages);
+                },
+            );
         }
     }
-    let mut pages = recipe.pages.clone();
-    naming(&website::EMBEDDED, &mut pages);
     pages
 }
 
-/// An app's name, as its card's headline must show it: its page's head's title, before " · Bitview", as marked up (card.js
-/// reads its character references).
+/// An app's name, as its card's headline must show it: its page's head's title, before
+/// " · Bitview", as marked up (card.js reads its character references).
 fn title(name: &str) -> Result<String, String> {
-    let page = website::EMBEDDED
-        .get_file(format!("{name}/index.html"))
-        .ok_or("no index.html")?;
-    let page = std::str::from_utf8(page.contents()).map_err(|error| error.to_string())?;
+    let path = format!("{name}/index.html");
+    let page = website::embedded_file(&path).ok_or("no index.html")?;
+    let bytes = page.read_bytes();
+    let page = std::str::from_utf8(&bytes).map_err(|error| error.to_string())?;
     let title = page
         .split_once("<title>")
         .and_then(|(_, rest)| rest.split_once("</title>"))
@@ -241,11 +242,16 @@ pub(crate) fn placed<'a>(file: &'a File, address: &'a str) -> Option<Placed<'a>>
 
 impl Placed<'_> {
     pub(crate) fn page(&self) -> Bytes {
-        let html = std::str::from_utf8(&self.file.contents).expect("A served page is UTF-8");
+        let contents = self.file.contents();
+        let html = std::str::from_utf8(&contents).expect("A served page is UTF-8");
         let app = format!("content=\"{}\"", image(&cards().pages[self.name].url));
-        let start = html.find(&app).expect("A place's page names its app's card (pointed)");
+        let start = html
+            .find(&app)
+            .expect("A place's page names its app's card (pointed)");
         let own = format!("content=\"{}\"", image(self.address));
-        [&html[..start], &own, &html[start + app.len()..]].concat().into()
+        [&html[..start], &own, &html[start + app.len()..]]
+            .concat()
+            .into()
     }
 }
 

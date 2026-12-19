@@ -1,19 +1,70 @@
 use std::{
+    borrow::Cow,
     collections::{BTreeMap, BTreeSet, HashMap},
     fmt::Write,
+    io::Read,
     path::{Path, PathBuf},
     sync::OnceLock,
 };
 
 use axum::{body::Bytes, http::HeaderValue};
 use base64::{Engine as _, prelude::BASE64_STANDARD};
-use include_dir::{Dir, File as EmbeddedFile, include_dir};
+use flate2::read::GzDecoder;
 use rapidhash::v3::rapidhash_v3;
 use sha2::{Digest, Sha256};
 
 use crate::{Error, cards, minify};
 
-pub(crate) static EMBEDDED: Dir = include_dir!("$CARGO_MANIFEST_DIR/website");
+/// One file from `website/`, stored raw or gzip-compressed inside [`BLOB`] by `build.rs`.
+pub(crate) struct EmbeddedFile {
+    pub(crate) path: &'static str,
+    start: u32,
+    end: u32,
+    compressed: bool,
+}
+
+impl EmbeddedFile {
+    fn raw_bytes(&self) -> &'static [u8] {
+        &BLOB[self.start as usize..self.end as usize]
+    }
+
+    /// The file's uncompressed bytes, borrowed zero-copy when stored raw.
+    pub(crate) fn read_bytes(&self) -> Cow<'static, [u8]> {
+        if self.compressed {
+            Cow::Owned(inflate(self.raw_bytes()))
+        } else {
+            Cow::Borrowed(self.raw_bytes())
+        }
+    }
+}
+
+static BLOB: &[u8] = include_bytes!(concat!(env!("OUT_DIR"), "/assets.bin"));
+
+pub(crate) static EMBEDDED: &[EmbeddedFile] = include!(concat!(env!("OUT_DIR"), "/embedded.rs"));
+
+/// Looks up an embedded file by its `/`-separated path from the site root.
+pub(crate) fn embedded_file(path: &str) -> Option<&'static EmbeddedFile> {
+    EMBEDDED
+        .binary_search_by_key(&path, |file| file.path)
+        .ok()
+        .map(|index| &EMBEDDED[index])
+}
+
+fn inflate(gz: &[u8]) -> Vec<u8> {
+    let cap = gz
+        .last_chunk::<4>()
+        .map_or(0, |&tail| u32::from_le_bytes(tail) as usize);
+    let mut out = Vec::with_capacity(cap.saturating_add(32));
+    inflate_into(gz, &mut out);
+    out
+}
+
+fn inflate_into(gz: &[u8], out: &mut Vec<u8>) {
+    out.clear();
+    GzDecoder::new(gz)
+        .read_to_end(out)
+        .expect("embedded gzip asset is valid");
+}
 
 /// The embedded site as served, made once before it's read (`serve`): each file as served (`Entry`), its pages with
 /// each file's version written in (`versioned`; its styles' `url()`s too, `written`), and the release itself, one
@@ -23,10 +74,28 @@ struct Served {
     files: HashMap<&'static Path, Entry>,
 }
 
-/// A file as served: its bytes (its scripts, styles and pages minified), their hash, and a page's `policy` and
-/// how it answers the addresses under its folder (`ROUTES`).
+/// A served file's body: already materialized/static bytes, or build-time gzip inflated lazily on
+/// first read so untouched text assets hold zero dirty heap at idle.
+enum EntryBody {
+    Ready(Bytes),
+    Gzip(&'static [u8], OnceLock<Bytes>),
+}
+
+impl EntryBody {
+    fn contents(&self) -> Bytes {
+        match self {
+            Self::Ready(bytes) => bytes.clone(),
+            Self::Gzip(gz, inflated) => inflated
+                .get_or_init(|| Bytes::from(inflate(gz)))
+                .clone(),
+        }
+    }
+}
+
+/// A file as served: its bytes (its scripts, styles and pages minified), their hash, and a page's
+/// `policy` and how it answers the addresses under its folder (`ROUTES`).
 struct Entry {
-    contents: Bytes,
+    body: EntryBody,
     hash: String,
     policy: Option<HeaderValue>,
     routes: Option<Routes>,
@@ -56,7 +125,7 @@ pub(crate) const WORKERS: &str = "w/";
 pub(crate) struct File {
     /// The file found (a folder's `index.html` for its address).
     pub(crate) path: PathBuf,
-    pub(crate) contents: Bytes,
+    body: &'static EntryBody,
     pub(crate) hash: &'static str,
     pub(crate) content_type: &'static str,
     /// A page's `policy`.
@@ -66,8 +135,7 @@ pub(crate) struct File {
 }
 
 impl File {
-    /// The embedded site's file at `path`, read from the map of what is served: `EMBEDDED.get_file` walks every
-    /// embedded file, three times over for an address that names none.
+    /// The embedded site's file at `path`, read from the map of what is served.
     fn embedded(path: &Path) -> Option<Self> {
         let (&path, entry) = served().files.get_key_value(path)?;
         Some(Self::new(path, entry))
@@ -76,12 +144,16 @@ impl File {
     fn new(path: &'static Path, entry: &'static Entry) -> Self {
         Self {
             path: path.to_owned(),
-            contents: entry.contents.clone(),
+            body: &entry.body,
             hash: &entry.hash,
             content_type: content_type(path),
             policy: entry.policy.clone(),
             routes: entry.routes,
         }
+    }
+
+    pub(crate) fn contents(&self) -> Bytes {
+        self.body.contents()
     }
 }
 
@@ -217,54 +289,104 @@ fn served() -> &'static Served {
 
 impl Served {
     fn new(cards: bool) -> Self {
-        fn collect(dir: &'static Dir<'static>, files: &mut Vec<&'static EmbeddedFile<'static>>) {
-            files.extend(dir.files());
-            for dir in dir.dirs() {
-                collect(dir, files);
-            }
-        }
-        let mut files = Vec::new();
-        collect(&EMBEDDED, &mut files);
-        files.sort_unstable_by_key(|file| file.path());
+        let mut embedded: Vec<&'static EmbeddedFile> = EMBEDDED.iter().collect();
+        embedded.sort_unstable_by_key(|file| Path::new(file.path));
         let mut errors = Vec::new();
-        // The pages that make the addresses under their folder, read as written, so an error names the line there.
-        // (A page that isn't UTF-8 is reported once, by `as_served`.)
-        let routing: HashMap<&Path, Routes> = files
-            .iter()
-            .filter_map(|file| {
-                let page = std::str::from_utf8(file.contents()).ok()?;
-                let routes = (content_type(file.path()) == "text/html")
-                    .then(|| kept(&mut errors, file.path(), routes(file.path(), page)).flatten())??;
-                Some((file.path(), routes))
-            })
-            .collect();
-        let files: Vec<(&Path, Bytes)> = files
-            .into_iter()
-            .filter_map(|file| {
-                let contents = kept(&mut errors, file.path(), as_served(file))?;
-                Some((file.path(), contents))
-            })
-            .collect();
-        // A style's own files (fonts, images) at their versions, as a page's preloads of them name them: a style that
-        // names one without is a second fetch of it (`versioned`). Its hash is of the style as served, with them.
+        let mut routing: HashMap<&'static Path, Routes> = HashMap::new();
+        let mut files: Vec<(&'static Path, EntryBody)> = Vec::with_capacity(embedded.len());
+        let mut hashes: Vec<String> = Vec::with_capacity(embedded.len());
+        let mut scratch = Vec::new();
+        for file in embedded {
+            let path = Path::new(file.path);
+            let kind = content_type(path);
+            let raw: &[u8] = if file.compressed {
+                inflate_into(file.raw_bytes(), &mut scratch);
+                &scratch
+            } else {
+                file.raw_bytes()
+            };
+            let (body, file_hash) = match kind {
+                "text/html" => {
+                    let text = std::str::from_utf8(raw).map_err(|e| e.to_string());
+                    let Some(text) = kept(&mut errors, path, text) else {
+                        continue;
+                    };
+                    // The pages that make the addresses under their folder, read as written, so an
+                    // error names the line there.
+                    if let Some(Some(declared)) = kept(&mut errors, path, routes(path, text)) {
+                        routing.insert(path, declared);
+                    }
+                    let Some(minified) = kept(&mut errors, path, minify::html(text)) else {
+                        continue;
+                    };
+                    let file_hash = hash(minified.as_bytes());
+                    (EntryBody::Ready(Bytes::from(minified)), file_hash)
+                }
+                "application/javascript" => {
+                    let text = std::str::from_utf8(raw).map_err(|e| e.to_string());
+                    let Some(text) = kept(&mut errors, path, text) else {
+                        continue;
+                    };
+                    let Some(minified) = kept(&mut errors, path, minify::js(text)) else {
+                        continue;
+                    };
+                    let file_hash = hash(minified.as_bytes());
+                    (EntryBody::Ready(Bytes::from(minified)), file_hash)
+                }
+                "text/css" => {
+                    let text = std::str::from_utf8(raw).map_err(|e| e.to_string());
+                    let Some(text) = kept(&mut errors, path, text) else {
+                        continue;
+                    };
+                    let Some(minified) = kept(&mut errors, path, minify::css(text)) else {
+                        continue;
+                    };
+                    // Rewritten with asset versions below; hashed after that.
+                    (EntryBody::Ready(Bytes::from(minified)), String::new())
+                }
+                _ => {
+                    let file_hash = hash(raw);
+                    let body = if file.compressed {
+                        EntryBody::Gzip(file.raw_bytes(), OnceLock::new())
+                    } else {
+                        EntryBody::Ready(Bytes::from_static(file.raw_bytes()))
+                    };
+                    (body, file_hash)
+                }
+            };
+            files.push((path, body));
+            hashes.push(file_hash);
+        }
+        drop(scratch);
+        // A style's own files (fonts, images) at their versions, as a page's preloads of them name
+        // them: a style that names one without is a second fetch of it (`versioned`). Its hash is
+        // of the style as served, with them.
         let assets: BTreeMap<&str, String> = files
             .iter()
-            .filter(|(path, _)| !matches!(content_type(path), "text/html" | "text/css"))
-            .filter_map(|(path, contents)| Some((path.to_str()?, version(&hash(contents)).to_owned())))
-            .collect();
-        let files: Vec<(&Path, Bytes)> = files
-            .iter()
-            .filter_map(|(path, contents)| {
-                if content_type(path) != "text/css" {
-                    return Some((*path, contents.clone()));
-                }
-                let styled = std::str::from_utf8(contents)
-                    .map_err(|e| e.to_string())
-                    .and_then(|css| written(css, |path| assets.get(path).map(String::as_str), 0));
-                Some((*path, Bytes::from(kept(&mut errors, path, styled)?)))
+            .zip(&hashes)
+            .filter(|((path, _), _)| !matches!(content_type(path), "text/html" | "text/css"))
+            .filter_map(|((path, _), file_hash)| {
+                Some((path.to_str()?, version(file_hash).to_owned()))
             })
             .collect();
-        let hashes: Vec<String> = files.iter().map(|(_, contents)| hash(contents)).collect();
+        let (files, hashes): (Vec<_>, Vec<_>) = files
+            .into_iter()
+            .zip(hashes)
+            .filter_map(|((path, body), file_hash)| {
+                if content_type(path) != "text/css" {
+                    return Some(((path, body), file_hash));
+                }
+                let EntryBody::Ready(contents) = body else {
+                    unreachable!("CSS is minified into Ready");
+                };
+                let styled = std::str::from_utf8(&contents)
+                    .map_err(|e| e.to_string())
+                    .and_then(|css| written(css, |p| assets.get(p).map(String::as_str), 0));
+                let styled = kept(&mut errors, path, styled)?;
+                let file_hash = hash(styled.as_bytes());
+                Some(((path, EntryBody::Ready(Bytes::from(styled))), file_hash))
+            })
+            .unzip();
         // (The content type too: how a file is served is part of what the release holds for good.)
         let mut every = String::new();
         for ((path, _), file_hash) in files.iter().zip(&hashes) {
@@ -281,12 +403,15 @@ impl Served {
             .collect();
         // The modules each module names, for the ones a page reaches (`import_map`).
         let mut named: HashMap<&str, Vec<&str>> = HashMap::new();
-        for (path, contents) in &files {
+        for (path, body) in &files {
             if content_type(path) != "application/javascript" {
                 continue;
             }
             let Some(name) = path.to_str() else {
                 continue;
+            };
+            let EntryBody::Ready(contents) = body else {
+                unreachable!("JS is minified into Ready");
             };
             let names = std::str::from_utf8(contents)
                 .map_err(|e| e.to_string())
@@ -299,9 +424,12 @@ impl Served {
         let files = files
             .into_iter()
             .zip(&hashes)
-            .filter_map(|((path, contents), file_hash)| {
+            .filter_map(|((path, body), file_hash)| {
                 let result = if content_type(path) == "text/html" {
                     let routes = routing.get(path).copied();
+                    let EntryBody::Ready(contents) = body else {
+                        unreachable!("HTML is minified into Ready");
+                    };
                     std::str::from_utf8(&contents)
                         .map_err(|e| e.to_string())
                         .and_then(|html| {
@@ -318,10 +446,11 @@ impl Served {
                                 versioned(html, version_at, &map)?
                             };
                             let policy = policy(&page)?;
-                            // (The policy too: a fix to it alone reaches a page a browser has, by its validator.)
+                            // (The policy too: a fix to it alone reaches a page a browser has, by
+                            // its validator.)
                             let page_hash = hash(&[page.as_bytes(), policy.as_bytes()].concat());
                             Ok(Entry {
-                                contents: Bytes::from(page),
+                                body: EntryBody::Ready(Bytes::from(page)),
                                 hash: page_hash,
                                 policy: Some(policy),
                                 routes,
@@ -329,7 +458,7 @@ impl Served {
                         })
                 } else {
                     Ok(Entry {
-                        contents,
+                        body,
                         hash: file_hash.clone(),
                         policy: None,
                         routes: None,
@@ -365,18 +494,6 @@ fn policy(page: &str) -> Result<HeaderValue, String> {
         "default-src 'self'; script-src 'self'{scripts}; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob:; connect-src *; base-uri 'none'; form-action 'self'; frame-ancestors 'none'"
     ))
     .map_err(|e| e.to_string())
-}
-
-/// A file's contents as served: the site's scripts, styles and pages minified (`minify`), the rest as embedded.
-fn as_served(file: &'static EmbeddedFile<'static>) -> Result<Bytes, String> {
-    let minify = match content_type(file.path()) {
-        "application/javascript" => minify::js,
-        "text/css" => minify::css,
-        "text/html" => minify::html,
-        _ => return Ok(Bytes::from_static(file.contents())),
-    };
-    let text = std::str::from_utf8(file.contents()).map_err(|e| e.to_string())?;
-    minify(text).map(Bytes::from)
 }
 
 /// `result`'s value, or none, its error noted for the file at `path`.
