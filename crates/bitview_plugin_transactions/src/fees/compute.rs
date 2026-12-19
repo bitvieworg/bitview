@@ -11,34 +11,90 @@ use std::{
 use bitview_compute::write_locked;
 use bitview_plugin_indexer::Indexer;
 use bitview_plugin_mappings::Vecs as MappingsVecs;
-use bitview_primitives::{Boolean, Count, ExpectedCount};
+use bitview_primitives::{Boolean, Count, ExpectedCount, TxInIndex, TxOutIndex, TypeIndex};
 use bitview_traversable::Traversable;
 use bitview_vecs::CachedSeries;
 use brk_error::{OptionData, Result};
 use brk_exit::Exit;
-use brk_types::{FeeRate, Height, Sats, SigOps, VSize};
+use brk_types::{FeeRate, Height, OutputType, Sats, SigOps, VSize};
 use rayon::prelude::*;
 use tracing::info;
-use vecdb::{AnyStoredVec, AnyVec, ComputeVec, ReadableVec, VecIndex, WritableVec};
+use vecdb::{
+    AnyStoredVec, AnyVec, BytesVecReader, ComputeVec, Cursor, OverflowVecReader, PcoVec,
+    ReadableVec, VecIndex, WritableVec,
+};
 
 use super::Vecs;
 use crate::{
     distribution::{Stats, TxDistribution},
     fees::ranges::BlockRanges,
+    patterns::Candidate,
     resume::prepare_blocks,
 };
 use block::{Block, Components, is};
 use kinds::{
-    CPFP_CHILD, CPFP_PARENT, Columns, NONSTANDARD, ONE_INPUT, ONE_OUTPUT, READ, SEGWIT, Tally,
-    VERSIONS,
+    BATCH_PAYOUT, COINJOIN, CONSOLIDATION, CPFP_CHILD, CPFP_PARENT, Columns, INSCRIPTION,
+    NONSTANDARD, ONE_INPUT, ONE_OUTPUT, READ, SEGWIT, Tally, VERSIONS,
 };
 pub(crate) use kinds::{Tallied, Valued};
 
 /// Heights one parallel task reads and computes independently.
 const TASK_HEIGHTS: usize = 64;
-/// Heights per wave of parallel tasks, bounding the five per-transaction vectors buffered before
+/// Heights per wave of parallel tasks, bounding the eight per-transaction vectors buffered before
 /// each flush (~3M transactions per wave at the tip).
 const WAVE_HEIGHTS: usize = 1_024;
+
+/// Lazy reader for the ~0.1% of transactions that are CoinJoin candidates; untouched when a task
+/// has none.
+struct CoinjoinReader<'a> {
+    candidate: Candidate,
+    input_value: Cursor<'a, TxInIndex, Sats, PcoVec<TxInIndex, Sats>>,
+    input_type: Cursor<'a, TxInIndex, OutputType, PcoVec<TxInIndex, OutputType>>,
+    input_type_index: Cursor<'a, TxInIndex, TypeIndex, PcoVec<TxInIndex, TypeIndex>>,
+    output_value: OverflowVecReader<TxOutIndex, Sats>,
+    output_type: BytesVecReader<TxOutIndex, OutputType>,
+    output_type_index: Cursor<'a, TxOutIndex, TypeIndex, PcoVec<TxOutIndex, TypeIndex>>,
+}
+
+impl<'a> CoinjoinReader<'a> {
+    fn new(indexer: &'a Indexer) -> Self {
+        let vecs = indexer.vecs();
+        Self {
+            candidate: Candidate::default(),
+            input_value: vecs.inputs.value.cursor(),
+            input_type: vecs.inputs.output_type.cursor(),
+            input_type_index: vecs.inputs.type_index.cursor(),
+            output_value: vecs.outputs.value.reader(),
+            output_type: vecs.outputs.output_type.reader(),
+            output_type_index: vecs.outputs.type_index.cursor(),
+        }
+    }
+
+    fn is_coinjoin(&mut self, mut tx_inputs: Range<usize>, mut tx_outputs: Range<usize>) -> bool {
+        self.candidate
+            .clear((tx_inputs.len() + tx_outputs.len()) / 2);
+        tx_inputs.all(|index| {
+            self.candidate.add(
+                self.input_value.get(index).unwrap(),
+                self.input_type.get(index).unwrap(),
+                self.input_type_index.get(index).unwrap(),
+            )
+        }) && tx_outputs.all(|index| {
+            self.candidate.add(
+                self.output_value.get_at(index),
+                self.output_type.get_at(index),
+                self.output_type_index
+                    .get(index)
+                    .expect("aligned type index"),
+            )
+        })
+    }
+}
+
+#[inline]
+fn bit_set(words: &[u64], index: usize) -> bool {
+    (words[index / 64] >> (index % 64)) & 1 != 0
+}
 
 /// The chance that `inputs` and `outputs` in random order are sorted: one over each's factorial,
 /// the outputs taken as distinct. Past 20 of either it is below 1 in 21!, and counted as none:
@@ -162,6 +218,7 @@ fn compute_task(
 
     let mut block = Block::default();
     let mut components = Components::default();
+    let mut coinjoin_reader = None;
     let mut scratch_sizes = Vec::new();
     let mut scratch_sigops = Vec::new();
     let mut computed = Vec::with_capacity(task_len);
@@ -208,21 +265,20 @@ fn compute_task(
         txout_starts.collect_into(n, &mut block.output_starts);
         for (tx, mask) in block.masks.iter_mut().enumerate() {
             let first_input = block.txin_starts[tx].to_usize();
-            let inputs = block
+            let next_input = block
                 .txin_starts
                 .get(tx + 1)
-                .map_or(input_end, |i| i.to_usize())
-                - first_input;
-            let tx_outputs = block
+                .map_or(input_end, |i| i.to_usize());
+            let tx_inputs = next_input - first_input;
+            let first_output = block.output_starts[tx].to_usize();
+            let next_output = block
                 .output_starts
                 .get(tx + 1)
-                .map_or(output_end, |i| i.to_usize())
-                - block.output_starts[tx].to_usize();
-            *mask |= (u64::from(inputs == 1) << ONE_INPUT)
-                | (u64::from(tx_outputs == 1) << ONE_OUTPUT);
-            block.bip69_expected += bip69_chance(inputs, tx_outputs);
-            block.tally.one_input_one_output += u64::from(inputs == 1 && tx_outputs == 1);
-            block.tally.one_input_two_output += u64::from(inputs == 1 && tx_outputs == 2);
+                .map_or(output_end, |i| i.to_usize());
+            let tx_outputs = next_output - first_output;
+            block.bip69_expected += bip69_chance(tx_inputs, tx_outputs);
+            block.tally.one_input_one_output += u64::from(tx_inputs == 1 && tx_outputs == 1);
+            block.tally.one_input_two_output += u64::from(tx_inputs == 1 && tx_outputs == 2);
             let mut paying = tx_outputs;
             while next_op_return_tx.is_some_and(|op_tx| op_tx.to_usize() == first_tx + tx) {
                 paying -= 1;
@@ -230,6 +286,23 @@ fn compute_task(
             }
             // All but one, its likely change, when there are several.
             block.payments.push((paying - usize::from(paying > 1)) as u32);
+            let has_op_return = paying < tx_outputs;
+            let consolidation = tx_inputs >= tx_outputs * 5;
+            let batch_payout = tx != 0 && tx_outputs >= tx_inputs * 5;
+            let coinjoin = tx_inputs >= 5
+                && tx_outputs >= 5
+                && tx_inputs < tx_outputs * 5
+                && tx_outputs < tx_inputs * 5
+                && !has_op_return
+                && !bit_set(&bits[INSCRIPTION], block.task_offset + tx)
+                && coinjoin_reader
+                    .get_or_insert_with(|| CoinjoinReader::new(indexer))
+                    .is_coinjoin(first_input..next_input, first_output..next_output);
+            *mask |= (u64::from(tx_inputs == 1) << ONE_INPUT)
+                | (u64::from(tx_outputs == 1) << ONE_OUTPUT)
+                | (u64::from(coinjoin) << COINJOIN)
+                | (u64::from(consolidation) << CONSOLIDATION)
+                | (u64::from(batch_payout) << BATCH_PAYOUT);
         }
         input_value.for_each(
             input_end - block.input_begin,
@@ -271,8 +344,9 @@ impl Vecs {
     /// The fee pass: the one walk of every transaction with its inputs' values, so all that needs
     /// them is computed in it: the per-block fee, effective fee rate and `vsize` distributions,
     /// every kind's value (`valued`, and its CPFP roles'), the counts it tallies (payments,
-    /// transaction shapes, ephemeral dust), BIP-69's chance matches, nonstandard transactions and
-    /// inscriptions' fees; then the cumulative fee total.
+    /// transaction shapes, ephemeral dust), BIP-69's chance matches, nonstandard transactions,
+    /// structural patterns (CoinJoin, consolidation, batch payout) and inscriptions' fees; then
+    /// the cumulative fee total.
     pub(crate) fn compute(
         &mut self,
         indexer: &Indexer,
@@ -297,10 +371,18 @@ impl Vecs {
         vsize: &'a mut TxDistribution<VSize>,
         transfer_volume: &'a mut CachedSeries<Sats>,
         valued: &'a mut Valued<'_>,
-    ) -> ([&'a mut dyn AnyStoredVec; 5], Vec<&'a mut dyn AnyStoredVec>) {
+    ) -> ([&'a mut dyn AnyStoredVec; 8], Vec<&'a mut dyn AnyStoredVec>) {
         let (parent_flag, [parent_count, parent_value]) = self.cpfp_parent.stored_mut();
         let (child_flag, [child_count, child_value]) = self.cpfp_child.stored_mut();
-        let (nonstandard_flag, valued_blocks) = valued.stored_mut();
+        let (
+            [
+                nonstandard_flag,
+                coinjoin_flag,
+                consolidation_flag,
+                batch_payout_flag,
+            ],
+            valued_blocks,
+        ) = valued.stored_mut();
         let mut blocks: Vec<&mut dyn AnyStoredVec> = vec![
             &mut self.coinbase_value,
             transfer_volume,
@@ -322,6 +404,9 @@ impl Vecs {
                 parent_flag,
                 child_flag,
                 nonstandard_flag,
+                coinjoin_flag,
+                consolidation_flag,
+                batch_payout_flag,
             ],
             blocks,
         )
@@ -360,6 +445,8 @@ impl Vecs {
             + vecs.op_return.to_tx_index.version()
             + outputs.output_type.version()
             + inputs.output_type.version()
+            + inputs.type_index.version()
+            + outputs.type_index.version()
             + spent_txouts.version();
         let target = txs.first_txin_index.len();
         let max_height = txs.first_tx_index.len();
@@ -441,6 +528,9 @@ impl Vecs {
         let mut parent_count = 0;
         let mut child_count = 0;
         let mut nonstandard_count = 0;
+        let mut coinjoin_count = 0;
+        let mut consolidation_count = 0;
+        let mut batch_payout_count = 0;
         for ((&fee, &effective), &mask) in block
             .fees
             .iter()
@@ -450,14 +540,35 @@ impl Vecs {
             let is_parent = is(mask, CPFP_PARENT);
             let is_child = is(mask, CPFP_CHILD);
             let is_nonstandard = is(mask, NONSTANDARD);
+            let is_coinjoin = is(mask, COINJOIN);
+            let is_consolidation = is(mask, CONSOLIDATION);
+            let is_batch_payout = is(mask, BATCH_PAYOUT);
             parent_count += u64::from(is_parent);
             child_count += u64::from(is_child);
             nonstandard_count += u64::from(is_nonstandard);
+            coinjoin_count += u64::from(is_coinjoin);
+            consolidation_count += u64::from(is_consolidation);
+            batch_payout_count += u64::from(is_batch_payout);
             self.fee.tx.push(fee);
             self.effective_fee_rate.tx.push(effective);
             self.cpfp_parent.flag.push(Boolean::from(is_parent));
             self.cpfp_child.flag.push(Boolean::from(is_child));
             valued.nonstandard_flag.push(Boolean::from(is_nonstandard));
+            valued
+                .patterns
+                .coinjoin
+                .flag
+                .push(Boolean::from(is_coinjoin));
+            valued
+                .patterns
+                .consolidation
+                .flag
+                .push(Boolean::from(is_consolidation));
+            valued
+                .patterns
+                .batch_payout
+                .flag
+                .push(Boolean::from(is_batch_payout));
         }
         self.cpfp_parent.count.push_block(Count::from(parent_count));
         self.cpfp_child.count.push_block(Count::from(child_count));
@@ -466,6 +577,21 @@ impl Vecs {
         valued
             .nonstandard_count
             .push_block(Count::from(nonstandard_count));
+        valued
+            .patterns
+            .coinjoin
+            .count
+            .push_block(Count::from(coinjoin_count));
+        valued
+            .patterns
+            .consolidation
+            .count
+            .push_block(Count::from(consolidation_count));
+        valued
+            .patterns
+            .batch_payout
+            .count
+            .push_block(Count::from(batch_payout_count));
         for (bit, value) in valued.values_mut() {
             value.push(block.values[bit]);
         }

@@ -1,7 +1,7 @@
 use bitview_traversable::Traversable;
 use vecdb::{AnyStoredVec, Rw, StorageMode};
 
-use crate::flagged::{Classified, TxCount};
+use crate::flagged::Classified;
 
 /// Transactions by detected structural pattern: heuristic classifications, not protocol labels.
 #[derive(Traversable)]
@@ -29,17 +29,8 @@ pub struct Vecs<M: StorageMode = Rw> {
 }
 
 impl Vecs {
-    /// Coinjoins, consolidations, batch payouts.
-    pub(crate) fn kinds_mut(&mut self) -> [&mut TxCount; 3] {
-        [
-            &mut self.coinjoin.count,
-            &mut self.consolidation.count,
-            &mut self.batch_payout.count,
-        ]
-    }
-
     /// Every pattern's stored flags, then counts and values.
-    pub(super) fn stored_mut(
+    pub(crate) fn stored_mut(
         &mut self,
     ) -> ([&mut dyn AnyStoredVec; 3], [&mut dyn AnyStoredVec; 6]) {
         let (coinjoin, [coinjoin_count, coinjoin_value]) = self.coinjoin.stored_mut();

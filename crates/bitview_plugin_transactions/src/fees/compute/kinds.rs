@@ -11,6 +11,7 @@ use vecdb::{AnyStoredVec, AnyVec, Cursor, PcoVec, ReadableVec};
 use crate::{
     features::{FEATURES, with_flagged_features},
     flagged::TxValue,
+    patterns::Vecs as PatternsVecs,
 };
 
 /// The features with a flag, read first (bits from 0, in `with_flagged_features` order).
@@ -29,7 +30,10 @@ pub const VERSIONS: usize = ONE_OUTPUT + 1;
 pub const NONSTANDARD: usize = VERSIONS + 4;
 pub const CPFP_PARENT: usize = NONSTANDARD + 1;
 pub const CPFP_CHILD: usize = CPFP_PARENT + 1;
-pub const BITS: usize = CPFP_CHILD + 1;
+pub const COINJOIN: usize = CPFP_CHILD + 1;
+pub const CONSOLIDATION: usize = COINJOIN + 1;
+pub const BATCH_PAYOUT: usize = CONSOLIDATION + 1;
+pub const BITS: usize = BATCH_PAYOUT + 1;
 const _: () = assert!(BITS <= 64);
 
 /// A flagged feature's bit, by its name.
@@ -107,8 +111,9 @@ define_tallies! {
 }
 
 /// What the fee pass values beside its own CPFP roles: the features (as `split_mut` lists them,
-/// SegWit and the single input and output last), inscriptions, the versions and nonstandard;
-/// with nonstandard's flag and count, and inscriptions' fees, which the same transactions give.
+/// SegWit and the single input and output last), inscriptions, the versions, nonstandard and
+/// structural patterns; with nonstandard's and patterns' flags and counts, and inscriptions' fees,
+/// which the same transactions give.
 pub(crate) struct Valued<'a> {
     pub features: [&'a mut TxValue; FEATURES],
     pub inscription: &'a mut TxValue,
@@ -116,6 +121,7 @@ pub(crate) struct Valued<'a> {
     pub nonstandard: &'a mut TxValue,
     pub nonstandard_flag: &'a mut PcoVec<TxIndex, Boolean>,
     pub nonstandard_count: &'a mut PerBlockCumulativeRolling<Count>,
+    pub patterns: &'a mut PatternsVecs,
     /// Inscription transactions' fees through every block, in sats.
     pub inscription_fees: &'a mut CachedSeries<Sats>,
     /// Every transaction's virtual size through every block.
@@ -139,6 +145,9 @@ impl Valued<'_> {
                 (ONE_INPUT, &mut **one_input),
                 (ONE_OUTPUT, &mut **one_output),
                 (NONSTANDARD, &mut *self.nonstandard),
+                (COINJOIN, &mut self.patterns.coinjoin.count.value),
+                (CONSOLIDATION, &mut self.patterns.consolidation.count.value),
+                (BATCH_PAYOUT, &mut self.patterns.batch_payout.count.value),
             ])
             .chain(
                 self.versions
@@ -149,7 +158,7 @@ impl Valued<'_> {
     }
 
     /// Its stored outputs: per transaction, then per block.
-    pub fn stored_mut(&mut self) -> (&mut dyn AnyStoredVec, Vec<&mut dyn AnyStoredVec>) {
+    pub fn stored_mut(&mut self) -> ([&mut dyn AnyStoredVec; 4], Vec<&mut dyn AnyStoredVec>) {
         let Self {
             features,
             inscription,
@@ -157,11 +166,14 @@ impl Valued<'_> {
             nonstandard,
             nonstandard_flag,
             nonstandard_count,
+            patterns,
             inscription_fees,
             vsize_total,
             bip69_expected,
             tallied,
         } = self;
+        let ([coinjoin_flag, consolidation_flag, batch_payout_flag], pattern_blocks) =
+            patterns.stored_mut();
         let mut blocks: Vec<&mut dyn AnyStoredVec> = features
             .iter_mut()
             .chain(versions.iter_mut())
@@ -175,8 +187,17 @@ impl Valued<'_> {
             vsize_total.stored_mut(),
             bip69_expected.stored_mut(),
         ]);
+        blocks.extend(pattern_blocks);
         blocks.extend(tallied.stored_mut());
-        (&mut **nonstandard_flag, blocks)
+        (
+            [
+                &mut **nonstandard_flag,
+                coinjoin_flag,
+                consolidation_flag,
+                batch_payout_flag,
+            ],
+            blocks,
+        )
     }
 }
 
