@@ -108,11 +108,15 @@ pub fn spawn_root<'s>(
     let caller = rayon::current_thread_index();
     let slot = Arc::new(Mutex::new(Some(root)));
     scope.spawn_broadcast(move |scope, broadcast| {
-        if Some(broadcast.index()) != caller
-            && let Some(root) = slot.lock().unwrap().take()
-        {
-            context.exit().park_if_shutting_down();
-            record(failed, root(scope));
+        if Some(broadcast.index()) != caller {
+            // Drop the lock before running `root`: a Rust 2024 let-chain holds the temporary
+            // `MutexGuard` across the `if` body, deadlocking every other worker's broadcast copy
+            // if `root` waits on a rayon join.
+            let root = slot.lock().unwrap().take();
+            if let Some(root) = root {
+                context.exit().park_if_shutting_down();
+                record(failed, root(scope));
+            }
         }
     });
 }
