@@ -26,7 +26,10 @@ use vecdb::{AnyStoredVec, BytesVec, PcoVec, ReadableVec, VecIndex, WritableVec};
 
 use super::{
     Stores, UtxoKey,
-    bulk::{TempDirGuard, frozen_height, open_nocache_rw, remove_if_exists, stream_fixed_records},
+    bulk::{
+        A2uSpooler, TempDirGuard, collect_big_txs, frozen_height, open_nocache_rw,
+        remove_if_exists, stream_fixed_records,
+    },
     radix_h2i::{self, RadixH2i, RadixH2iWriter},
 };
 use crate::{Lengths, Vecs};
@@ -1157,7 +1160,7 @@ fn write_pass2b_results(
 /// - `vecs.addrs.*.first_index`, `vecs.addrs.*.first_txout`, & `vecs.addrs.*.bytes`
 /// - `h2i_frozen_{0..7}.bin` (`RadixH2i`) + live tail Fjall `h2i0..7`
 /// - `vecs.outputs.type_index` & `vecs.inputs.type_index`
-/// - patched `stores.utxos` (bottom-level clean rewrite)
+/// - patched `stores.utxos` (bottom-level clean rewrite) & `a2u0..7`
 ///
 /// Returns `Ok(Some(final_lengths))` on completion, or `Ok(None)` if `exit` triggered early.
 pub(super) fn bulk_resolve_h2i(
@@ -1726,38 +1729,58 @@ pub(super) fn bulk_resolve_h2i(
         t2c4.elapsed()
     );
 
-    // --- Pass 2C-5: Patch live utxos in-place via bottom-level bulk ingestion ---
+    // --- Pass 2C-5: Patch live utxos in-place and bulk-build a2u0..7 in one scan ---
     let t2c5 = Instant::now();
+    let Some(big_txs) = collect_big_txs(vecs, lengths, exit) else {
+        let _ = park_if_shutdown(exit, &mut tmp);
+        return Ok(None);
+    };
+    let mut a2u = A2uSpooler::new(&tmp_dir, &final_lengths)?;
     {
         let mut ing = stores.utxos().entries.start_bulk_ingestion()?;
         let mut seq = 0usize;
         for (seen, item) in stores.utxos().entries.range::<UtxoKey>(..).enumerate() {
             if (seen & EXIT_CHECK_MASK) == 0 && exit.is_shutting_down() {
                 drop(ing);
-                tmp.take();
-                exit.park_if_shutting_down();
+                drop(a2u);
+                let _ = park_if_shutdown(exit, &mut tmp);
                 return Ok(None);
             }
             let (key, mut utxo) = item?;
-            if utxo.output_type().is_addr() {
-                utxo.set_type_index(TypeIndex::from(utxo_ti[seq].load(Ordering::Relaxed)));
+            let output_type = utxo.output_type();
+            if output_type.is_addr() {
+                let resolved_ti = utxo_ti[seq].load(Ordering::Relaxed);
+                utxo.set_type_index(TypeIndex::from(resolved_ti));
                 seq += 1;
+                let tx_index = utxo.tx_index();
+                let vout = if let Some(&first) = big_txs.get(&tx_index) {
+                    (utxo.txout_index().to_usize() - first.to_usize()) as u32
+                } else {
+                    key.low_vout()
+                };
+                a2u.push(output_type, resolved_ti, u32::from(tx_index), vout)?;
             }
             ing.write(key, utxo)?;
         }
         debug_assert_eq!(seq, utxo_ti.len());
         if exit.is_shutting_down() {
             drop(ing);
-            tmp.take();
-            exit.park_if_shutting_down();
+            drop(a2u);
+            let _ = park_if_shutdown(exit, &mut tmp);
             return Ok(None);
         }
         let _lock = exit.lock();
         ing.finish()?;
     }
     drop(utxo_ti);
+    drop(big_txs);
+    debug_assert_eq!(a2u.live_count(), live_addr_utxos as usize);
+    if !a2u.finish(stores, exit)? {
+        let _ = park_if_shutdown(exit, &mut tmp);
+        return Ok(None);
+    }
     info!(
-        "Deferred h2i Pass 2C-5: patched live utxos ({live_addr_utxos} addr UTXOs) in {:.2?}; total Pass 2 = {:.2?}",
+        "Deferred h2i Pass 2C-5: patched live utxos + bulk-built a2u0..7 ({live_addr_utxos} addr UTXOs) in {:.2?}; total Pass 2 = {:.2?}",
         t2c5.elapsed(),
         total_start.elapsed()
     );

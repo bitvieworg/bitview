@@ -761,6 +761,7 @@ impl Indexer {
             if exit.is_shutting_down() {
                 return Ok(());
             }
+            let mut a2u_built = false;
             if self.stores.is_h2i_deferred() {
                 let Some(final_lengths) =
                     self.stores.bulk_resolve_h2i(&mut self.vecs, &lengths, exit)?
@@ -775,12 +776,15 @@ impl Indexer {
                 }
                 lengths = final_lengths;
                 self.lengths = final_lengths;
+                a2u_built = true;
             }
             if exit.is_shutting_down() {
                 return Ok(());
             }
             if self.stores.is_serving_deferred()
-                && self.stores.bulk_build_serving(&self.vecs, &lengths, exit)?
+                && self
+                    .stores
+                    .bulk_build_serving(&self.vecs, &lengths, a2u_built, exit)?
             {
                 let _lock = exit.lock();
                 self.stores.set_serving_deferred(false)?;

@@ -1,6 +1,7 @@
 use std::{
     fs::{self, File, OpenOptions},
     io::{self, BufWriter, Read, Write},
+    os::unix::fs::FileExt,
     path::{Path, PathBuf},
     sync::{
         Arc, Mutex,
@@ -28,14 +29,24 @@ use super::{
 };
 use crate::{Lengths, Vecs, constants::overwritten_tx_index};
 
-/// Radix bucket count for `txid_prefix_to_tx_index` (top 5 bits of BE key -> ~525 MB/bucket on mainnet).
-const TXID_BUCKETS: usize = 32;
-/// `a2t` stripe width: 2^23 = 8,388,608 addresses per stripe (~145 MB compact spool avg on mainnet).
-const A2T_STRIPE_SHIFT: u32 = 23;
-const A2T_STRIPE_WIDTH: usize = 1 << A2T_STRIPE_SHIFT;
-const A2T_STRIPE_MASK: u32 = (A2T_STRIPE_WIDTH as u32) - 1;
+/// Below this transaction count, build `txid_prefix_to_tx_index` directly in RAM without spooling.
+const TXID_IN_RAM_MAX: usize = 2_000_000;
+/// Radix bucket count for `txid_prefix_to_tx_index` (top 8 bits of BE key -> ~67 MiB/bucket on
+/// mainnet, keeping 3-stage Phase 2 in-flight memory well under 512 MiB).
+const TXID_BUCKETS: usize = 256;
+/// 4 KiB-aligned Phase-1 writer buffer divisible by 12 B (`48 x 4 KiB = 16,384 x 12 B = 192 KiB`).
+const TXID_WRITER_BUF_BYTES: usize = 192 * 1024;
+/// Transactions per Rayon chunk in `collect_big_txs`.
+const BIG_TX_CHUNK_TXS: usize = 1 << 23;
+/// Entries buffered per `(addr_type, stripe)` in `A2uSpooler` before flushing one 96 KiB chunk.
+const A2U_CHUNK_ENTRIES: usize = 8_192;
+/// Address stripe width: 2^23 = 8,388,608 addresses per stripe (~145 MB compact spool avg for `a2t`,
+/// ~10-40 MB/stripe for `a2u` on mainnet).
+const ADDR_STRIPE_SHIFT: u32 = 23;
+const ADDR_STRIPE_WIDTH: usize = 1 << ADDR_STRIPE_SHIFT;
+const ADDR_STRIPE_MASK: u32 = (ADDR_STRIPE_WIDTH as u32) - 1;
 /// Bit 23 of the 3-byte local address flags a zero `tx_delta` (omits the varint byte).
-const _: () = assert!(A2T_STRIPE_SHIFT == 23);
+const _: () = assert!(ADDR_STRIPE_SHIFT == 23);
 /// Per-worker encoded block flush threshold (~15k postings per self-contained block).
 const WORKER_BLOCK_FLUSH_BYTES: usize = 64 * 1024;
 /// Per-stripe staging flush threshold; writes align to 16 KiB (APFS 4 KiB & M-series page size).
@@ -174,6 +185,279 @@ fn read_varint(bytes: &[u8], pos: &mut usize) -> u32 {
     }
 }
 
+fn stripe_counts_for(lengths: &Lengths) -> ByAddrType<usize> {
+    ByAddrType::from_fn(|id| {
+        (u32::from(lengths.to_type_index(id.output_type())) as usize)
+            .div_ceil(ADDR_STRIPE_WIDTH)
+            .max(1)
+    })
+}
+
+/// Collects the tiny set of transactions (if any) with > 65,535 outputs; all others encode
+/// their exact vout directly in `UtxoKey::low_vout()`.
+pub(super) fn collect_big_txs(
+    vecs: &Vecs,
+    lengths: &Lengths,
+    exit: &Exit,
+) -> Option<FxHashMap<TxIndex, TxOutIndex>> {
+    let tx_count = lengths.tx_index.to_usize();
+    let txout_end = lengths.txout_index.to_usize();
+    let mut big_txs: FxHashMap<TxIndex, TxOutIndex> = FxHashMap::default();
+    if tx_count == 0 {
+        return Some(big_txs);
+    }
+
+    let first_txout = &vecs.transactions.first_txout_index;
+    let num_chunks = tx_count.div_ceil(BIG_TX_CHUNK_TXS);
+    let per_chunk: Vec<Vec<(TxIndex, TxOutIndex)>> = (0..num_chunks)
+        .into_par_iter()
+        .map(|c| {
+            let mut found = Vec::new();
+            if exit.is_shutting_down() {
+                return found;
+            }
+            let start = c * BIG_TX_CHUNK_TXS;
+            let end = ((c + 1) * BIG_TX_CHUNK_TXS).min(tx_count);
+            let next_after = if end < tx_count {
+                first_txout
+                    .collect_one_at(end)
+                    .expect("first_txout_index boundary")
+                    .to_usize()
+            } else {
+                txout_end
+            };
+            let mut prev_first: Option<usize> = None;
+            let mut prev_tx = start as u32;
+            first_txout.for_each_range_at(start, end, |first| {
+                let cur = first.to_usize();
+                if let Some(p) = prev_first {
+                    if cur - p > usize::from(u16::MAX) {
+                        found.push((TxIndex::from(prev_tx), TxOutIndex::from(p)));
+                    }
+                    prev_tx += 1;
+                }
+                prev_first = Some(cur);
+            });
+            if let Some(p) = prev_first
+                && next_after - p > usize::from(u16::MAX)
+            {
+                found.push((TxIndex::from(prev_tx), TxOutIndex::from(p)));
+            }
+            found
+        })
+        .collect();
+
+    if exit.is_shutting_down() {
+        return None;
+    }
+    for chunk in per_chunk {
+        for (tx, first) in chunk {
+            big_txs.insert(tx, first);
+        }
+    }
+    Some(big_txs)
+}
+
+struct A2uSpool {
+    path: PathBuf,
+    file: File,
+    next_offset: u64,
+    stripes: Vec<Vec<(u64, u32)>>,
+}
+
+impl A2uSpool {
+    const RECORD_SIZE: usize = 12;
+
+    fn create(path: PathBuf, num_stripes: usize) -> io::Result<Self> {
+        let file = open_nocache_rw(&path)?;
+        Ok(Self {
+            path,
+            file,
+            next_offset: 0,
+            stripes: vec![Vec::new(); num_stripes],
+        })
+    }
+
+    fn append_chunk(&mut self, stripe: usize, entries: &[(u32, u32, u32)]) -> io::Result<()> {
+        if entries.is_empty() {
+            return Ok(());
+        }
+        let byte_len = entries.len() * Self::RECORD_SIZE;
+        let mut bytes = Vec::with_capacity(byte_len);
+        for &(ai, ti, vout) in entries {
+            bytes.extend_from_slice(&ai.to_le_bytes());
+            bytes.extend_from_slice(&ti.to_le_bytes());
+            bytes.extend_from_slice(&vout.to_le_bytes());
+        }
+        let offset = self.next_offset;
+        self.next_offset += byte_len as u64;
+        self.stripes[stripe].push((offset, byte_len as u32));
+        self.file.write_all_at(&bytes, offset)
+    }
+
+    fn read_stripe(
+        &self,
+        stripe: usize,
+        out: &mut Vec<(u32, u32, u32)>,
+        raw: &mut Vec<u8>,
+    ) -> io::Result<()> {
+        out.clear();
+        let chunks = &self.stripes[stripe];
+        let total_bytes: usize = chunks.iter().map(|&(_, len)| len as usize).sum();
+        out.reserve(total_bytes / Self::RECORD_SIZE);
+        for &(offset, byte_len) in chunks {
+            let byte_len = byte_len as usize;
+            raw.resize(byte_len, 0);
+            self.file.read_exact_at(raw, offset)?;
+            for chunk in raw.as_chunks::<{ Self::RECORD_SIZE }>().0 {
+                out.push((
+                    u32::from_le_bytes(chunk[0..4].try_into().expect("4-byte a")),
+                    u32::from_le_bytes(chunk[4..8].try_into().expect("4-byte b")),
+                    u32::from_le_bytes(chunk[8..12].try_into().expect("4-byte c")),
+                ));
+            }
+        }
+        Ok(())
+    }
+
+    fn remove_file(self) {
+        let path = self.path;
+        drop(self.file);
+        let _ = fs::remove_file(path);
+    }
+}
+
+/// Striped external sorter for `a2u0..7`, fed either inline during Pass 2C-5 (`deferred_h2i`)
+/// or by the standalone `build_addr_unspent` fallback.
+pub(super) struct A2uSpooler {
+    stripe_counts: ByAddrType<usize>,
+    spools: ByAddrType<A2uSpool>,
+    bufs: ByAddrType<Vec<Vec<(u32, u32, u32)>>>,
+    live: usize,
+}
+
+impl A2uSpooler {
+    pub(super) fn new(tmp_dir: &Path, lengths: &Lengths) -> Result<Self> {
+        let stripe_counts = stripe_counts_for(lengths);
+        let spools = ByAddrType::try_from_fn(|id| {
+            let n = *id.select(&stripe_counts);
+            A2uSpool::create(tmp_dir.join(format!("a2u_{}.spool", id as usize)), n)
+        })?;
+        let bufs = ByAddrType::from_fn(|id| {
+            let n = *id.select(&stripe_counts);
+            vec![Vec::new(); n]
+        });
+        Ok(Self {
+            stripe_counts,
+            spools,
+            bufs,
+            live: 0,
+        })
+    }
+
+    pub(super) fn push(
+        &mut self,
+        output_type: OutputType,
+        addr_index: u32,
+        tx_index: u32,
+        vout: u32,
+    ) -> Result<()> {
+        let stripe = (addr_index >> ADDR_STRIPE_SHIFT) as usize;
+        let buf = &mut self
+            .bufs
+            .get_mut(output_type)
+            .expect("address output type")[stripe];
+        buf.push((addr_index, tx_index, vout));
+        if buf.len() >= A2U_CHUNK_ENTRIES {
+            self.spools
+                .get_mut(output_type)
+                .expect("address output type")
+                .append_chunk(stripe, buf)?;
+            buf.clear();
+        }
+        self.live += 1;
+        Ok(())
+    }
+
+    pub(super) fn live_count(&self) -> usize {
+        self.live
+    }
+
+    pub(super) fn finish(self, stores: &Stores, exit: &Exit) -> Result<bool> {
+        let Self {
+            stripe_counts,
+            mut spools,
+            mut bufs,
+            ..
+        } = self;
+        for &id in AddrTypeId::ALL {
+            let spool = id.select_mut(&mut spools);
+            for (stripe, buf) in id.select_mut(&mut bufs).iter_mut().enumerate() {
+                if !buf.is_empty() {
+                    spool.append_chunk(stripe, buf)?;
+                    buf.clear();
+                }
+            }
+        }
+        drop(bufs);
+
+        let spool_list = [
+            (AddrTypeId::P2PK65, spools.p2pk65),
+            (AddrTypeId::P2PK33, spools.p2pk33),
+            (AddrTypeId::P2PKH, spools.p2pkh),
+            (AddrTypeId::P2SH, spools.p2sh),
+            (AddrTypeId::P2WPKH, spools.p2wpkh),
+            (AddrTypeId::P2WSH, spools.p2wsh),
+            (AddrTypeId::P2TR, spools.p2tr),
+            (AddrTypeId::P2A, spools.p2a),
+        ];
+
+        thread::scope(|s| -> Result<bool> {
+            let mut handles = Vec::with_capacity(spool_list.len());
+            for (id, spool) in spool_list {
+                let num_stripes = *id.select(&stripe_counts);
+                handles.push(s.spawn(move || -> Result<bool> {
+                    let mut ing = id
+                        .select(&stores.addr_type_to_addr_index_and_unspent_outpoint)
+                        .start_bulk_ingestion()?;
+                    let mut entries: Vec<(u32, u32, u32)> = Vec::new();
+                    let mut raw: Vec<u8> = Vec::new();
+                    for stripe in 0..num_stripes {
+                        if exit.is_shutting_down() {
+                            spool.remove_file();
+                            return Ok(false);
+                        }
+                        spool.read_stripe(stripe, &mut entries, &mut raw)?;
+                        if entries.is_empty() {
+                            continue;
+                        }
+                        entries.par_sort_unstable();
+                        for &(ai, ti, vout) in &entries {
+                            let key = AddrIndexOutPoint::from((
+                                TypeIndex::from(ai),
+                                OutPoint::new(TxIndex::from(ti), Vout::from(vout)),
+                            ));
+                            ing.write(key, Unit)?;
+                        }
+                    }
+                    spool.remove_file();
+                    if exit.is_shutting_down() {
+                        return Ok(false);
+                    }
+                    let _lock = exit.lock();
+                    ing.finish()?;
+                    Ok(true)
+                }));
+            }
+            let mut all_ok = true;
+            for h in handles {
+                all_ok &= h.join().unwrap()?;
+            }
+            Ok(all_ok)
+        })
+    }
+}
+
 struct StripeSpoolInner {
     file: Option<File>,
     on_disk: bool,
@@ -290,7 +574,7 @@ impl WorkerStripeBuf {
             self.last_tx = tx_index;
         }
         debug_assert!(tx_index >= self.last_tx, "worker tx_index must be monotonic");
-        let local = addr_index & A2T_STRIPE_MASK;
+        let local = addr_index & ADDR_STRIPE_MASK;
         let delta = tx_index - self.last_tx;
         self.last_tx = tx_index;
         if delta == 0 {
@@ -345,7 +629,7 @@ impl ThreadBuffers {
         addr_index: u32,
         tx_index: u32,
     ) -> io::Result<()> {
-        let stripe = (addr_index >> A2T_STRIPE_SHIFT) as usize;
+        let stripe = (addr_index >> ADDR_STRIPE_SHIFT) as usize;
         let buf = &mut self.stripes.get_mut(addr_type).unwrap()[stripe];
         let spool = &spools.get(addr_type).unwrap()[stripe];
         buf.push(spool, addr_index, tx_index)
@@ -495,6 +779,7 @@ impl Stores {
         &mut self,
         vecs: &Vecs,
         lengths: &Lengths,
+        a2u_built: bool,
         exit: &Exit,
     ) -> Result<bool> {
         let total = Instant::now();
@@ -516,7 +801,7 @@ impl Stores {
         if exit.is_shutting_down() {
             return Ok(false);
         }
-        if !self.build_addr_unspent(vecs, lengths, exit)? {
+        if !a2u_built && !self.build_addr_unspent(vecs, lengths, tmp.path(), exit)? {
             return Ok(false);
         }
 
@@ -581,16 +866,108 @@ impl Stores {
         let tx_count = lengths.tx_index.to_usize();
         let frozen_count = frozen_tx_end as usize;
 
-        let bucket_paths: Vec<PathBuf> = if frozen_count > 0 {
-            (0..TXID_BUCKETS)
-                .map(|b| tmp_dir.join(format!("txid_{b:02}.bin")))
-                .collect()
-        } else {
-            Vec::new()
+        let ingest_live = |mut live_entries: Vec<(u64, u32)>| -> Result<bool> {
+            live_entries.par_sort_unstable_by_key(|&(k, _)| k);
+            check_sorted_unique(&live_entries)?;
+            let mut ing = self.txid_prefix_to_tx_index.start_bulk_ingestion()?;
+            for (k, ti) in live_entries {
+                ing.write(
+                    TxidPrefix::from_store_bytes(k.to_be_bytes()),
+                    TxIndex::from(ti),
+                )?;
+            }
+            if exit.is_shutting_down() {
+                return Ok(false);
+            }
+            let _lock = exit.lock();
+            ing.finish()?;
+            Ok(true)
         };
+
+        if frozen_count == 0 {
+            let mut live_entries = Vec::with_capacity(tx_count);
+            let mut tx_idx: u32 = 0;
+            vecs.transactions
+                .txid
+                .for_each_range_at(0, tx_count, |txid| {
+                    let ti = TxIndex::from(tx_idx);
+                    if overwritten_tx_index(ti).is_none() {
+                        let key = u64::from_be_bytes(TxidPrefix::from(&txid).to_store_bytes());
+                        live_entries.push((key, tx_idx));
+                    }
+                    tx_idx += 1;
+                });
+            if exit.is_shutting_down() {
+                return Ok(false);
+            }
+            {
+                let _lock = exit.lock();
+                self.frozen_txids.store(None);
+                remove_if_exists(&RadixTxid::path_in(&self.stores_dir))?;
+            }
+            if !ingest_live(live_entries)? {
+                return Ok(false);
+            }
+            info!(
+                "Bulk-built txid_prefix_to_tx_index ({tx_count} txs, live-only) in {:.2?}",
+                t.elapsed()
+            );
+            return Ok(true);
+        }
+
+        let bucket_bits = if frozen_count >= radix_txid::RADIX24_THRESHOLD {
+            24
+        } else {
+            16
+        };
+
+        if frozen_count <= TXID_IN_RAM_MAX {
+            let mut frozen_entries = Vec::with_capacity(frozen_count);
+            let mut live_entries = Vec::with_capacity(tx_count - frozen_count);
+            let mut tx_idx: u32 = 0;
+            vecs.transactions
+                .txid
+                .for_each_range_at(0, tx_count, |txid| {
+                    let ti = TxIndex::from(tx_idx);
+                    if overwritten_tx_index(ti).is_none() {
+                        let key = u64::from_be_bytes(TxidPrefix::from(&txid).to_store_bytes());
+                        if tx_idx < frozen_tx_end {
+                            frozen_entries.push((key, tx_idx));
+                        } else {
+                            live_entries.push((key, tx_idx));
+                        }
+                    }
+                    tx_idx += 1;
+                });
+            frozen_entries.par_sort_unstable_by_key(|&(k, _)| k);
+            check_sorted_unique(&frozen_entries)?;
+            let mut writer = RadixTxidWriter::create(&self.stores_dir, frozen_tx_end, bucket_bits)?;
+            writer.write_sorted_chunk(&frozen_entries)?;
+            if exit.is_shutting_down() {
+                return Ok(false);
+            }
+            {
+                let _lock = exit.lock();
+                let radix = Arc::new(writer.finish()?);
+                self.frozen_txids.store(Some(radix));
+            }
+            if !ingest_live(live_entries)? {
+                return Ok(false);
+            }
+            info!(
+                "Bulk-built txid_frozen ({frozen_count} frozen, {} live, radix-{bucket_bits}) in {:.2?}",
+                tx_count - frozen_count,
+                t.elapsed()
+            );
+            return Ok(true);
+        }
+
+        let bucket_paths: Vec<PathBuf> = (0..TXID_BUCKETS)
+            .map(|b| tmp_dir.join(format!("txid_{b:03}.bin")))
+            .collect();
         let mut writers: Vec<BufWriter<File>> = bucket_paths
             .iter()
-            .map(|p| open_nocache_rw(p).map(|f| BufWriter::with_capacity(256 * 1024, f)))
+            .map(|p| open_nocache_rw(p).map(|f| BufWriter::with_capacity(TXID_WRITER_BUF_BYTES, f)))
             .collect::<io::Result<_>>()?;
         let mut live_entries = Vec::with_capacity(tx_count - frozen_count);
 
@@ -610,16 +987,16 @@ impl Stores {
                 }
                 let ti = TxIndex::from(tx_idx);
                 if overwritten_tx_index(ti).is_none() {
-                    let key = u64::from_be_bytes(TxidPrefix::from(&txid).to_store_bytes());
+                    let key_be = TxidPrefix::from(&txid).to_store_bytes();
                     if tx_idx < frozen_tx_end {
-                        rec[..8].copy_from_slice(&key.to_le_bytes());
+                        rec[..8].copy_from_slice(&key_be);
                         rec[8..12].copy_from_slice(&tx_idx.to_le_bytes());
-                        let bucket = (key >> 59) as usize;
+                        let bucket = key_be[0] as usize;
                         if let Err(e) = writers[bucket].write_all(&rec) {
                             write_err = Some(e);
                         }
                     } else {
-                        live_entries.push((key, tx_idx));
+                        live_entries.push((u64::from_be_bytes(key_be), tx_idx));
                     }
                 }
                 tx_idx += 1;
@@ -635,123 +1012,120 @@ impl Stores {
         }
         drop(writers);
 
-        let frozen_radix = if frozen_count > 0 {
-            let bucket_bits = if frozen_count >= radix_txid::RADIX24_THRESHOLD {
-                24
-            } else {
-                16
-            };
-            let mut writer = RadixTxidWriter::create(&self.stores_dir, frozen_tx_end, bucket_bits)?;
-            let mut entries: Vec<(u64, u32)> = Vec::new();
-            let mut read_buf = vec![0u8; 1024 * 1024];
-            for path in &bucket_paths {
-                if exit.is_shutting_down() {
-                    return Ok(false);
-                }
-                let len = fs::metadata(path)?.len() as usize;
-                entries.clear();
-                entries.reserve(len / 12);
-                stream_fixed_records(path, 12, &mut read_buf, |chunk| {
-                    let k = u64::from_le_bytes(chunk[..8].try_into().unwrap());
-                    let ti = u32::from_le_bytes(chunk[8..12].try_into().unwrap());
-                    entries.push((k, ti));
-                    Ok(())
-                })?;
-                remove_if_exists(path)?;
-                entries.par_sort_unstable_by_key(|&(k, _)| k);
-                check_sorted_unique(&entries)?;
-                writer.write_sorted_chunk(&entries)?;
-            }
-            let radix = {
-                let _lock = exit.lock();
-                let radix = Arc::new(writer.finish()?);
-                self.frozen_txids.store(Some(Arc::clone(&radix)));
-                radix
-            };
-            Some((radix, bucket_bits))
-        } else {
-            let _lock = exit.lock();
-            self.frozen_txids.store(None);
-            remove_if_exists(&RadixTxid::path_in(&self.stores_dir))?;
-            None
-        };
+        let mut writer = RadixTxidWriter::create(&self.stores_dir, frozen_tx_end, bucket_bits)?;
+        let (raw_tx, raw_rx) = bounded::<Vec<u8>>(1);
+        let (sorted_tx, sorted_rx) = bounded::<Vec<(u64, u32)>>(1);
 
-        if exit.is_shutting_down() {
+        let completed = thread::scope(|s| -> Result<bool> {
+            let bucket_paths = &bucket_paths;
+
+            let reader = s.spawn(move || -> Result<bool> {
+                for path in bucket_paths {
+                    if exit.is_shutting_down() {
+                        return Ok(false);
+                    }
+                    let mut file = File::open(path)?;
+                    set_nocache(&file);
+                    let len = file.metadata()?.len() as usize;
+                    let mut raw = vec![0u8; len];
+                    if len > 0 {
+                        file.read_exact(&mut raw)?;
+                    }
+                    drop(file);
+                    remove_if_exists(path)?;
+                    if raw_tx.send(raw).is_err() {
+                        return Ok(false);
+                    }
+                }
+                Ok(true)
+            });
+
+            let sorter = s.spawn(move || -> Result<bool> {
+                while let Ok(raw) = raw_rx.recv() {
+                    if !raw.len().is_multiple_of(12) {
+                        return Err(Error::Internal("Truncated txid spool bucket"));
+                    }
+                    let (chunks, _) = raw.as_chunks::<12>();
+                    let mut entries: Vec<(u64, u32)> = chunks
+                        .iter()
+                        .map(|rec| {
+                            (
+                                u64::from_be_bytes(rec[0..8].try_into().unwrap()),
+                                u32::from_le_bytes(rec[8..12].try_into().unwrap()),
+                            )
+                        })
+                        .collect();
+                    drop(raw);
+                    entries.par_sort_unstable_by_key(|&(k, _)| k);
+                    check_sorted_unique(&entries)?;
+                    if sorted_tx.send(entries).is_err() {
+                        return Ok(false);
+                    }
+                }
+                Ok(true)
+            });
+
+            let mut write_err: Option<Error> = None;
+            let mut written_buckets = 0usize;
+            while let Ok(entries) = sorted_rx.recv() {
+                if exit.is_shutting_down() {
+                    break;
+                }
+                if let Err(err) = writer.write_sorted_chunk(&entries) {
+                    write_err = Some(err.into());
+                    break;
+                }
+                written_buckets += 1;
+            }
+            drop(sorted_rx);
+
+            let reader_res = reader.join().unwrap();
+            let sorter_res = sorter.join().unwrap();
+
+            if let Some(err) = write_err {
+                return Err(err);
+            }
+            let sorter_ok = sorter_res?;
+            let reader_ok = reader_res?;
+            Ok(!exit.is_shutting_down()
+                && reader_ok
+                && sorter_ok
+                && written_buckets == TXID_BUCKETS)
+        })?;
+
+        if !completed || exit.is_shutting_down() {
             return Ok(false);
         }
-        live_entries.par_sort_unstable_by_key(|&(k, _)| k);
-        check_sorted_unique(&live_entries)?;
-        if cfg!(debug_assertions)
-            && let Some((radix, _)) = frozen_radix.as_ref()
-        {
-            for &(k, _) in &live_entries {
-                if radix
-                    .get(&TxidPrefix::from_store_bytes(k.to_be_bytes()))?
-                    .is_some()
-                {
-                    return Err(Error::Internal("Txid prefix collision"));
-                }
-            }
-        }
-
-        let mut ing = self.txid_prefix_to_tx_index.start_bulk_ingestion()?;
-        for (k, ti) in live_entries {
-            ing.write(
-                TxidPrefix::from_store_bytes(k.to_be_bytes()),
-                TxIndex::from(ti),
-            )?;
-        }
         {
             let _lock = exit.lock();
-            ing.finish()?;
+            let radix = Arc::new(writer.finish()?);
+            self.frozen_txids.store(Some(radix));
         }
-
-        match frozen_radix {
-            Some((_, bucket_bits)) => info!(
-                "Bulk-built txid_frozen ({frozen_count} frozen, {} live, radix-{bucket_bits}) in {:.2?}",
-                tx_count - frozen_count,
-                t.elapsed()
-            ),
-            None => info!(
-                "Bulk-built txid_prefix_to_tx_index ({tx_count} txs, live-only) in {:.2?}",
-                t.elapsed()
-            ),
+        if !ingest_live(live_entries)? {
+            return Ok(false);
         }
+        info!(
+            "Bulk-built txid_frozen ({frozen_count} frozen, {} live, radix-{bucket_bits}) in {:.2?}",
+            tx_count - frozen_count,
+            t.elapsed()
+        );
         Ok(true)
     }
 
-    fn build_addr_unspent(&self, vecs: &Vecs, lengths: &Lengths, exit: &Exit) -> Result<bool> {
+    fn build_addr_unspent(
+        &self,
+        vecs: &Vecs,
+        lengths: &Lengths,
+        tmp_dir: &Path,
+        exit: &Exit,
+    ) -> Result<bool> {
         let t = Instant::now();
-        let tx_count = lengths.tx_index.to_usize();
-        let txout_end = lengths.txout_index.to_usize();
-
-        // Collect the tiny set of transactions (if any) with > 65,535 outputs; all others encode
-        // their exact vout directly in `UtxoKey::low_vout()`.
-        let mut big_txs: FxHashMap<TxIndex, TxOutIndex> = FxHashMap::default();
-        let mut prev_first: Option<usize> = None;
-        let mut prev_tx: u32 = 0;
-        vecs.transactions
-            .first_txout_index
-            .for_each_range_at(0, tx_count, |first| {
-                let cur = first.to_usize();
-                if let Some(p) = prev_first {
-                    if cur - p > usize::from(u16::MAX) {
-                        big_txs.insert(TxIndex::from(prev_tx), TxOutIndex::from(p));
-                    }
-                    prev_tx += 1;
-                }
-                prev_first = Some(cur);
-            });
-        if let Some(p) = prev_first
-            && txout_end - p > usize::from(u16::MAX)
-        {
-            big_txs.insert(TxIndex::from(prev_tx), TxOutIndex::from(p));
-        }
-
-        let mut buckets: ByAddrType<Vec<(u32, u32, u32)>> = ByAddrType::default();
-        let mut live = 0usize;
-        for item in self.utxos.entries.range::<UtxoKey>(..) {
-            if (live & EXIT_CHECK_MASK) == 0 && exit.is_shutting_down() {
+        let Some(big_txs) = collect_big_txs(vecs, lengths, exit) else {
+            return Ok(false);
+        };
+        let mut a2u = A2uSpooler::new(tmp_dir, lengths)?;
+        for (seen, item) in self.utxos.entries.range::<UtxoKey>(..).enumerate() {
+            if (seen & EXIT_CHECK_MASK) == 0 && exit.is_shutting_down() {
                 return Ok(false);
             }
             let (key, utxo) = item?;
@@ -765,33 +1139,17 @@ impl Stores {
             } else {
                 key.low_vout()
             };
-            buckets
-                .get_mut(output_type)
-                .unwrap()
-                .push((u32::from(utxo.type_index()), u32::from(tx_index), vout));
-            live += 1;
+            a2u.push(
+                output_type,
+                u32::from(utxo.type_index()),
+                u32::from(tx_index),
+                vout,
+            )?;
         }
-
-        for &id in AddrTypeId::ALL {
-            if exit.is_shutting_down() {
-                return Ok(false);
-            }
-            let mut bucket = std::mem::take(id.select_mut(&mut buckets));
-            bucket.par_sort_unstable();
-            let mut ing = id
-                .select(&self.addr_type_to_addr_index_and_unspent_outpoint)
-                .start_bulk_ingestion()?;
-            for (addr_idx, tx_idx, vout) in bucket {
-                ing.write(
-                    AddrIndexOutPoint::from((
-                        TypeIndex::from(addr_idx),
-                        OutPoint::new(TxIndex::from(tx_idx), Vout::from(vout)),
-                    )),
-                    Unit,
-                )?;
-            }
-            let _lock = exit.lock();
-            ing.finish()?;
+        drop(big_txs);
+        let live = a2u.live_count();
+        if !a2u.finish(self, exit)? {
+            return Ok(false);
         }
 
         info!(
@@ -814,11 +1172,7 @@ impl Stores {
         let txout_end = lengths.txout_index.to_usize();
         let txin_end = lengths.txin_index.to_usize();
 
-        let stripe_counts = ByAddrType::from_fn(|id| {
-            (u32::from(lengths.to_type_index(id.output_type())) as usize)
-                .div_ceil(A2T_STRIPE_WIDTH)
-                .max(1)
-        });
+        let stripe_counts = stripe_counts_for(lengths);
         let mut spools = ByAddrType::from_fn(|id| {
             let n = *id.select(&stripe_counts);
             (0..n)
@@ -1013,8 +1367,8 @@ impl Stores {
                         if raw.is_empty() {
                             continue;
                         }
-                        let stripe_start = stripe * A2T_STRIPE_WIDTH;
-                        let stripe_end = ((stripe + 1) * A2T_STRIPE_WIDTH).min(total_addrs);
+                        let stripe_start = stripe * ADDR_STRIPE_WIDTH;
+                        let stripe_end = ((stripe + 1) * ADDR_STRIPE_WIDTH).min(total_addrs);
                         let stripe_addr_len = stripe_end - stripe_start;
                         let total_postings = decode_and_scatter_stripe(
                             &raw,
@@ -1079,8 +1433,8 @@ impl Stores {
 
                     let compute_handle = s.spawn(move || -> Result<bool> {
                         for RawStripe { stripe, raw } in rx_raw {
-                            let stripe_start = stripe * A2T_STRIPE_WIDTH;
-                            let stripe_end = ((stripe + 1) * A2T_STRIPE_WIDTH).min(total_addrs);
+                            let stripe_start = stripe * ADDR_STRIPE_WIDTH;
+                            let stripe_end = ((stripe + 1) * ADDR_STRIPE_WIDTH).min(total_addrs);
                             let stripe_addr_len = stripe_end - stripe_start;
                             let total_postings = decode_and_scatter_stripe(
                                 &raw,
