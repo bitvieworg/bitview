@@ -368,11 +368,9 @@ struct ActiveAddr {
 }
 
 struct PartitionSink<'a> {
-    address_type: AddressTypeId,
     amount_range: &'a mut AmountRange<AddrCohortState>,
     prev_bands: &'a mut [BandStock; BANDS],
     dirty_bands: &'a mut u16,
-    breakdown: &'a mut Breakdown,
     exposed: &'a mut ExposedBlockAcc,
 }
 
@@ -391,12 +389,7 @@ impl PartitionSink<'_> {
 
 impl CohortSink for PartitionSink<'_> {
     fn moved(&mut self, from: Option<AddrPlace>, to: Option<AddrPlace>) {
-        if from == to {
-            return;
-        }
-        let address_move = AddrMove { from, to };
-        self.breakdown.moved(self.address_type, address_move);
-        ExposedBalances::bin_deltas(address_move, |bin, d_count, d_sum| {
+        ExposedBalances::bin_deltas(AddrMove { from, to }, |bin, d_count, d_sum| {
             self.exposed.add(bin, d_count, d_sum);
         });
     }
@@ -415,7 +408,6 @@ struct PartitionAnalytics {
     amount_range: AmountRange<AddrCohortState>,
     prev_bands: [BandStock; BANDS],
     dirty_bands: u16,
-    breakdown: Breakdown,
     exposed_acc: ExposedBlockAcc,
     // Bounded to a single `SLICE_LEN`-block slice and flushed on every slice boundary.
     slice_members: Vec<(u16, MemberCoreDelta)>,
@@ -435,7 +427,6 @@ impl PartitionAnalytics {
             amount_range: AmountRange::default(),
             prev_bands: [BandStock::default(); BANDS],
             dirty_bands: 0,
-            breakdown: Breakdown::default(),
             exposed_acc: ExposedBlockAcc::new(),
             slice_members: Vec::new(),
             slice_last_signed: Vec::new(),
@@ -447,11 +438,9 @@ impl PartitionAnalytics {
 
     fn sink(&mut self) -> (PartitionSink<'_>, &mut MemberState) {
         let sink = PartitionSink {
-            address_type: self.address_type,
             amount_range: &mut self.amount_range,
             prev_bands: &mut self.prev_bands,
             dirty_bands: &mut self.dirty_bands,
-            breakdown: &mut self.breakdown,
             exposed: &mut self.exposed_acc,
         };
         (sink, &mut self.member)
@@ -777,10 +766,7 @@ pub(super) fn replay_partition(
     let len = file.stream_position()?;
     if len == 0 {
         debug_assert!(replay.part_lost.is_empty());
-        return Ok((
-            replay.store.into_final(),
-            replay.analytics.map(|a| a.breakdown),
-        ));
+        return Ok((replay.store.into_final(), None));
     }
     set_page_cache(&file, true);
     file.seek(SeekFrom::Start(0))?;
@@ -834,17 +820,30 @@ pub(super) fn replay_partition(
         replay.part_lost.len(),
         "every BIP30 lost output in partition must be applied"
     );
-    if let Some(a) = replay.analytics.as_ref() {
-        debug_assert_eq!(
-            a.breakdown.totals(),
-            (a.member.funded, u64::from(a.member.supply)),
-            "partition {:?}:{local_part} breakdown matches member totals",
-            replay.output_type
-        );
-    }
 
-    Ok((
-        replay.store.into_final(),
-        replay.analytics.map(|a| a.breakdown),
-    ))
+    let tip = replay.calendar(ctx.years.len() - 1);
+    let output_type = replay.output_type;
+    let state = replay.store.into_final();
+    let breakdown = replay.analytics.and_then(|a| {
+        if state.funded.is_empty() {
+            debug_assert_eq!(
+                (0, 0),
+                (a.member.funded, u64::from(a.member.supply)),
+                "partition {output_type:?}:{local_part} empty breakdown matches member totals"
+            );
+            return None;
+        }
+        let mut bd = Breakdown::default();
+        for data in &state.funded {
+            bd.add(a.address_type, AddrPlace::of(data, output_type), &tip);
+        }
+        debug_assert_eq!(
+            bd.totals(),
+            (a.member.funded, u64::from(a.member.supply)),
+            "partition {output_type:?}:{local_part} breakdown matches member totals"
+        );
+        Some(bd)
+    });
+
+    Ok((state, breakdown))
 }

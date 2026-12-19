@@ -1,7 +1,7 @@
 use std::sync::LazyLock;
 
 use bitview_cohort::{AddressTypeId, VintageId};
-use brk_types::{OutputType, Sats};
+use brk_types::{Height, OutputType, Sats};
 
 use super::{
     ExposedBalances,
@@ -9,35 +9,31 @@ use super::{
 };
 use crate::addr::{Calendar, FundedAddressData};
 
-/// Where a funded address sits in the balance tables: its balance and that balance's bin,
-/// whether its public key is exposed, and the calendar year it last signed (Vintage's offset).
+/// Where a funded address sits in the balance tables: its balance, whether its public key is
+/// exposed, and the block it last signed. Bin and vintage year are resolved only where needed.
 #[derive(Clone, Copy, PartialEq, Eq)]
 pub struct AddrPlace {
     pub(super) balance: u64,
-    pub(super) bin: u16,
-    year: u8,
+    last_signed: Height,
     pub(super) exposed: bool,
 }
 
 impl AddrPlace {
     #[inline]
-    pub fn new(balance: Sats, exposed: bool, year: usize) -> Self {
-        let balance = u64::from(balance);
+    pub fn new(balance: Sats, exposed: bool, last_signed: Height) -> Self {
         Self {
-            balance,
-            bin: if balance == 0 { 0 } else { bin_of(balance) },
-            // Past the table's years, as past Vintage's: in no cell.
-            year: u8::try_from(year).unwrap_or(u8::MAX),
+            balance: u64::from(balance),
+            last_signed,
             exposed,
         }
     }
 
     #[inline]
-    pub fn of(addr_data: &FundedAddressData, output_type: OutputType, calendar: &Calendar) -> Self {
+    pub fn of(addr_data: &FundedAddressData, output_type: OutputType) -> Self {
         Self::new(
             addr_data.balance(),
             addr_data.is_pubkey_exposed(output_type),
-            calendar.year_of(addr_data.last_signed),
+            addr_data.last_signed,
         )
     }
 }
@@ -108,12 +104,11 @@ pub struct BreakdownCell {
 
 impl Breakdown {
     #[inline]
-    fn cell(address_type: AddressTypeId, place: AddrPlace) -> usize {
-        let year = usize::from(place.year);
+    fn cell(address_type: AddressTypeId, place: AddrPlace, year: usize) -> usize {
         let bin = if place.balance == 0 {
             0
         } else {
-            1 + usize::from(place.bin) / 4
+            1 + usize::from(bin_of(place.balance)) / 4
         };
         if year < YEARS {
             ((address_type.index() * 2 + usize::from(place.exposed)) * YEARS + year)
@@ -125,14 +120,39 @@ impl Breakdown {
     }
 
     #[inline]
-    pub(crate) fn moved(&mut self, address_type: AddressTypeId, AddrMove { from, to }: AddrMove) {
+    pub(crate) fn add(
+        &mut self,
+        address_type: AddressTypeId,
+        place: AddrPlace,
+        calendar: &Calendar<'_>,
+    ) {
+        let cell = Self::cell(address_type, place, calendar.year_of(place.last_signed));
+        self.count[cell] += 1;
+        self.sum[cell] += place.balance;
+    }
+
+    #[inline]
+    pub(crate) fn moved(
+        &mut self,
+        address_type: AddressTypeId,
+        AddrMove { from, to }: AddrMove,
+        year_starts: &[Height],
+    ) {
         if let Some(from) = from {
-            let cell = Self::cell(address_type, from);
+            let cell = Self::cell(
+                address_type,
+                from,
+                Calendar::year_of_starts(year_starts, from.last_signed),
+            );
             self.count[cell] -= 1;
             self.sum[cell] -= from.balance;
         }
         if let Some(to) = to {
-            let cell = Self::cell(address_type, to);
+            let cell = Self::cell(
+                address_type,
+                to,
+                Calendar::year_of_starts(year_starts, to.last_signed),
+            );
             self.count[cell] += 1;
             self.sum[cell] += to.balance;
         }
@@ -211,9 +231,14 @@ pub const TABLE_VALUES: usize = 2 * BINS + 2 * CELLS;
 
 impl BalanceTables {
     #[inline]
-    pub(crate) fn moved(&mut self, address_type: AddressTypeId, address_move: AddrMove) {
+    pub(crate) fn moved(
+        &mut self,
+        address_type: AddressTypeId,
+        address_move: AddrMove,
+        year_starts: &[Height],
+    ) {
         self.exposed.moved(address_move);
-        self.breakdown.moved(address_type, address_move);
+        self.breakdown.moved(address_type, address_move, year_starts);
     }
 
     pub(crate) fn values(&self) -> impl Iterator<Item = u64> + '_ {

@@ -59,6 +59,7 @@ impl PendingApply {
         amount_range: &mut AmountRange<AddrCohortState>,
         tables: &mut BalanceTables,
         prices: &[Cents],
+        year_starts: &[Height],
     ) {
         let Self {
             first_height,
@@ -80,7 +81,7 @@ impl PendingApply {
             metrics.clone_from(&base);
             for (id, blocks) in ids.iter().zip(processed.chunks(block_count)) {
                 if let (Some(id), (cohorts, Some(member))) = (*id, &blocks[offset]) {
-                    cohorts.apply_to(amount_range, tables, id);
+                    cohorts.apply_to(amount_range, tables, id, year_starts);
                     metrics.add_member_delta(id, *member, &base);
                 }
             }
@@ -271,6 +272,7 @@ fn run_blocks(
                         amount_range,
                         tables,
                         prices,
+                        &year_starts,
                     );
                 }
             },
@@ -447,6 +449,7 @@ fn run_blocks(
             &mut addr_states.amount_range,
             &mut addr_states.tables,
             prices,
+            &year_starts,
         );
     }
     Ok(next)

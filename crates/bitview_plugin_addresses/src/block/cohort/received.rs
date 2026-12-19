@@ -58,8 +58,8 @@ pub(crate) fn apply_receive(
         metrics.on_receive_applied(output_type, status, addr_data, &pre, recv, calendar);
     }
     cohorts.moved(
-        pre.was_funded.then(|| pre.place(calendar)),
-        Some(AddrPlace::of(addr_data, output_type, calendar)),
+        pre.was_funded.then_some(pre.place()),
+        Some(AddrPlace::of(addr_data, output_type)),
     );
     exposed
 }

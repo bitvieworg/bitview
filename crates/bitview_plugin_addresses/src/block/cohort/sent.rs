@@ -50,10 +50,10 @@ pub(crate) fn apply_send(
         );
     }
     cohorts.moved(
-        Some(pre.place(calendar)),
+        Some(pre.place()),
         addr_data
             .is_funded()
-            .then(|| AddrPlace::of(addr_data, output_type, calendar)),
+            .then(|| AddrPlace::of(addr_data, output_type)),
     );
     // A spend exposes its address: the band counts what it keeps, unless it leaves.
     if !pre.was_pubkey_exposed && !will_be_empty {
@@ -100,8 +100,8 @@ pub(crate) fn apply_lost(
         pre.was_pubkey_exposed,
     );
     cohorts.moved(
-        Some(pre.place(calendar)),
-        Some(AddrPlace::of(addr_data, output_type, calendar)),
+        Some(pre.place()),
+        Some(AddrPlace::of(addr_data, output_type)),
     );
     if let Some(metrics) = metrics {
         metrics.supply -= value;

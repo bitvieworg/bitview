@@ -1,7 +1,4 @@
-use crate::{
-    addr::{Calendar, FundedAddressData},
-    state::AddrPlace,
-};
+use crate::{addr::FundedAddressData, state::AddrPlace};
 use brk_types::{Height, OutputType, Sats};
 use derive_more::Deref;
 
@@ -22,12 +19,8 @@ pub struct AddrPreState {
 impl AddrPreState {
     /// The address's place in the balance tables before the event, when it was funded.
     #[inline]
-    pub fn place(&self, calendar: &Calendar) -> AddrPlace {
-        AddrPlace::new(
-            self.balance,
-            self.was_pubkey_exposed,
-            calendar.year_of(self.last_signed),
-        )
+    pub fn place(&self) -> AddrPlace {
+        AddrPlace::new(self.balance, self.was_pubkey_exposed, self.last_signed)
     }
 
     #[inline]

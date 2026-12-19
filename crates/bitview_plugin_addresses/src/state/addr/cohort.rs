@@ -1,6 +1,6 @@
 use bitview_cohort::{AddressTypeId, AmountRange, AmountRangeId};
 use bitview_primitives::SupplyState;
-use brk_types::{Cents, CentsSats, Sats};
+use brk_types::{Cents, CentsSats, Height, Sats};
 
 use crate::addr::FundedAddressData;
 
@@ -228,12 +228,13 @@ impl CohortLog {
         cohorts: &mut AmountRange<AddrCohortState>,
         tables: &mut BalanceTables,
         address_type: AddressTypeId,
+        year_starts: &[Height],
     ) {
         for &(bucket, change) in &self.changes {
             bucket.select_mut(cohorts).apply(change);
         }
         for &address_move in &self.moves {
-            tables.moved(address_type, address_move);
+            tables.moved(address_type, address_move, year_starts);
         }
     }
 }

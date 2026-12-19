@@ -10,15 +10,30 @@ const PER_DECADE: usize = 64;
 const DECADES: usize = 16;
 pub const BINS: usize = PER_DECADE * DECADES + 1;
 
+struct BinTable {
+    edges: [u64; BINS + 1],
+    /// For each `k = balance.ilog2()`, `(start, end)` where `start` is the bin of `2^k` and
+    /// `end` is `partition_point(<= 2^(k+1) - 1)`, narrowing `bin_of` to one power-of-two octave.
+    ranges: [(u16, u16); 64],
+}
+
 /// Each bin's lowest balance in sats, from 1 sat to the 21M BTC cap, which no balance reaches:
 /// 10^(i/64) rounded, so every decade starts a bin and the balance bands' edges are bin edges.
 /// Rounding (below ~30 sats) and the cap repeat edges, leaving bins no balance falls in. The last
 /// edge closes the top bin.
-static EDGES: LazyLock<[u64; BINS + 1]> = LazyLock::new(|| {
-    std::array::from_fn(|i| {
+static BIN_TABLE: LazyLock<BinTable> = LazyLock::new(|| {
+    let edges: [u64; BINS + 1] = std::array::from_fn(|i| {
         let edge = 10f64.powf(i as f64 / PER_DECADE as f64).round() as u64;
         edge.min(u64::from(Sats::MAX_MONEY))
-    })
+    });
+    let ranges = std::array::from_fn(|k| {
+        let lo = 1u64 << k;
+        let hi = u64::MAX >> (63 - k);
+        let start = edges.partition_point(|&edge| edge <= lo) - 1;
+        let end = edges.partition_point(|&edge| edge <= hi);
+        (start as u16, end as u16)
+    });
+    BinTable { edges, ranges }
 });
 
 /// The `RANKS` an [`ExposedRanking`] holds the top of.
@@ -62,12 +77,17 @@ pub struct ExposedRanking {
 /// The bin of a balance over zero.
 #[inline]
 pub(super) fn bin_of(balance: u64) -> u16 {
-    (EDGES.partition_point(|&edge| edge <= balance) - 1) as u16
+    debug_assert!(balance > 0);
+    let table = &*BIN_TABLE;
+    let (start, end) = table.ranges[balance.ilog2() as usize];
+    let start = usize::from(start);
+    let end = usize::from(end);
+    (start + table.edges[start + 1..end].partition_point(|&edge| edge <= balance)) as u16
 }
 
 /// The lowest balance of each bin, then the edge closing the top one, in sats.
 pub(super) fn edges() -> &'static [u64; BINS + 1] {
-    &EDGES
+    &BIN_TABLE.edges
 }
 
 impl ExposedBalances {
@@ -80,20 +100,20 @@ impl ExposedBalances {
         let from = from.filter(|p| p.exposed && p.balance != 0);
         let to = to.filter(|p| p.exposed && p.balance != 0);
         match (from, to) {
-            (Some(f), Some(t)) if f.bin == t.bin => {
-                let diff = t.balance as i64 - f.balance as i64;
-                if diff != 0 {
-                    on_delta(f.bin, 0, diff);
+            (Some(f), Some(t)) if f.balance == t.balance => {}
+            (Some(f), Some(t)) => {
+                let f_bin = bin_of(f.balance);
+                let t_bin = bin_of(t.balance);
+                if f_bin == t_bin {
+                    on_delta(f_bin, 0, t.balance as i64 - f.balance as i64);
+                } else {
+                    on_delta(f_bin, -1, -(f.balance as i64));
+                    on_delta(t_bin, 1, t.balance as i64);
                 }
             }
-            _ => {
-                if let Some(f) = from {
-                    on_delta(f.bin, -1, -(f.balance as i64));
-                }
-                if let Some(t) = to {
-                    on_delta(t.bin, 1, t.balance as i64);
-                }
-            }
+            (Some(f), None) => on_delta(bin_of(f.balance), -1, -(f.balance as i64)),
+            (None, Some(t)) => on_delta(bin_of(t.balance), 1, t.balance as i64),
+            (None, None) => {}
         }
     }
 
@@ -154,7 +174,7 @@ impl ExposedBalances {
 
     /// The bins holding any address, from the lowest balances.
     pub fn bins(&self) -> impl Iterator<Item = ExposedBin> + '_ {
-        let edges = &*EDGES;
+        let edges = edges();
         (0..BINS).filter(|&i| self.count[i] != 0).map(|i| ExposedBin {
             min: Sats::from(edges[i]),
             max: Sats::from(edges[i + 1]),
