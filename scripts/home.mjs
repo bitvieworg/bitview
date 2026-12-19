@@ -296,43 +296,46 @@ const write = (marker, source, blocks) => {
   /** @typedef {import("../website/assets/used-by/list.js").User} Entry */
   /**
    * A list's entries, each with its logo's ratio and its scale (1 unless set), what the writers size it by; or null,
-   * and why said, if the list isn't its folder's logos (one may be used-by's, named `../used-by/name.svg`).
+   * and why said, if the list isn't its folder's logos (one may be used-by's, named `../used-by/name.svg`). Dark
+   * logos sit in docs/ under the same folder name, beside the README, the one place that draws them.
    * @param {string} folder
    * @param {Entry[]} entries
    * @param {string | false} short why they're too few for what's written, when they are
    */
   const sized = (folder, entries, short) => {
-    const at = join(ASSETS, folder);
-    const files = new Set(readdirSync(at).filter((file) => file !== "list.js" && !file.startsWith(".")));
-    const listed = entries.flatMap(({ logo, dark }) => [logo, dark].filter((file) => file !== undefined));
+    const at = join(ASSETS, folder), darkAt = join(REPO, "docs", folder);
+    const names = entries.flatMap(({ logo, dark }) => [logo, dark].filter((file) => file !== undefined));
+    const listed = entries.flatMap(({ logo, dark }) => [logo && join(at, logo), dark && join(darkAt, dark)].filter((path) => path !== undefined));
+    const files = new Set([at, darkAt].flatMap((dir) => existsSync(dir) ? readdirSync(dir).filter((file) => file !== "list.js" && !file.startsWith(".")).map((file) => join(dir, file)) : []));
+    const name = (/** @type {string} */ path) => relative(REPO, path);
     /** A logo's width over its height, from its file: a PNG's header, an SVG's viewBox; NaN for anything else. */
-    const ratio = (/** @type {string} */ file) => {
-      const bytes = readFileSync(join(at, file));
-      if (file.endsWith(".png")) return bytes.readUInt32BE(0) === 0x89504e47 ? bytes.readUInt32BE(16) / bytes.readUInt32BE(20) : NaN;
+    const ratio = (/** @type {string} */ path) => {
+      const bytes = readFileSync(path);
+      if (path.endsWith(".png")) return bytes.readUInt32BE(0) === 0x89504e47 ? bytes.readUInt32BE(16) / bytes.readUInt32BE(20) : NaN;
       const box = bytes.toString().match(/viewBox="[\d.-]+[ ,]+[\d.-]+[ ,]+([\d.]+)[ ,]+([\d.]+)"/);
       return box ? Number(box[1]) / Number(box[2]) : NaN;
     };
     const wrong = [
-      ...listed.filter((file, i) => listed.indexOf(file) !== i).map((file) => `${file} listed twice`),
-      ...[...files.difference(new Set(listed))].map((file) => `${file} not listed`),
-      ...[...new Set(listed)].filter((file) => !existsSync(join(at, file))).map((file) => `${file} listed but not there`),
-      ...listed.filter((file) => !/^(\.\.\/used-by\/)?[a-z0-9-]+\.(png|svg)$/.test(file)).map((file) => `${file} isn't a plain name.png or name.svg`),
+      ...listed.filter((path, i) => listed.indexOf(path) !== i).map((path) => `${name(path)} listed twice`),
+      ...[...files.difference(new Set(listed))].map((path) => `${name(path)} not listed`),
+      ...[...new Set(listed)].filter((path) => !existsSync(path)).map((path) => `${name(path)} listed but not there`),
+      ...names.filter((file) => !/^(\.\.\/used-by\/)?[a-z0-9-]+\.(png|svg)$/.test(file)).map((file) => `${file} isn't a plain name.png or name.svg`),
       ...(short ? [short] : []),
     ];
-    /** @type {Map<string, number>} Each file's ratio, read once every file is there and named as it should be. */
+    /** @type {Map<string, number>} Each file's ratio by its path, read once every file is there and named as it should be. */
     const ratios = new Map();
     if (!wrong.length) {
-      for (const file of listed) ratios.set(file, ratio(file));
-      for (const [file, r] of ratios) if (!(r > 0)) wrong.push(`${file} has no size to read (a PNG, or an SVG with a viewBox)`);
+      for (const path of listed) ratios.set(path, ratio(path));
+      for (const [path, r] of ratios) if (!(r > 0)) wrong.push(`${name(path)} has no size to read (a PNG, or an SVG with a viewBox)`);
       for (const { logo, dark } of entries)
-        if (logo && dark && Math.abs(Number(ratios.get(dark)) / Number(ratios.get(logo)) - 1) > 0.01) wrong.push(`${dark} isn't ${logo}'s shape`);
+        if (logo && dark && Math.abs(Number(ratios.get(join(darkAt, dark))) / Number(ratios.get(join(at, logo))) - 1) > 0.01) wrong.push(`${dark} isn't ${logo}'s shape`);
     }
     if (wrong.length) {
       problems.push(`assets/${folder}/list.js isn't the folder's logos: ${wrong.join("; ")}`);
       return null;
     }
     // (No ratio for a name alone: nothing is sized by it.)
-    return entries.map(({ scale = 1, ...entry }) => ({ ...entry, scale, ratio: Number(ratios.get(entry.logo ?? "")) }));
+    return entries.map(({ scale = 1, ...entry }) => ({ ...entry, scale, ratio: Number(entry.logo && ratios.get(join(at, entry.logo))) }));
   };
   // The README: each logo as published, its dark one in GitHub's dark mode, 22 px high at scale 1, about GitHub's
   // text, sized so nothing moves as they load, and centred on the line by
@@ -342,10 +345,11 @@ const write = (marker, source, blocks) => {
   const readme = (/** @type {string} */ folder, /** @type {NonNullable<ReturnType<typeof sized>>} */ entries) =>
     entries.map(({ name, url, logo, dark, mark, scale, ratio }) => {
       if (!logo) return `<a href="${escape(url)}">${escape(name)}</a>`;
+      // (Paths from docs/README.md: the light logos are the site's, the dark ones beside it.)
       const at = (/** @type {string} */ file) => posix.join("../website/assets", folder, file);
       const height = Math.round(22 * scale), width = Math.round(height * ratio);
       const img = `<img src="${at(logo)}" width="${width}" height="${height}" align="absmiddle" alt="${mark ? "" : escape(name)}" />`;
-      const picture = dark ? `<picture><source media="(prefers-color-scheme: dark)" srcset="${at(dark)}" />${img}</picture>` : img;
+      const picture = dark ? `<picture><source media="(prefers-color-scheme: dark)" srcset="${posix.join(folder, dark)}" />${img}</picture>` : img;
       return `<a href="${escape(url)}">${picture}${mark ? ` ${escape(name)}` : ""}</a>`;
     }).join("&emsp;\n");
 
