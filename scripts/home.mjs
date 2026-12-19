@@ -10,7 +10,7 @@
 // featured app's banner with Bitview's mark and name; Bitview's icon (the touch icons at /apple-touch-icon.png and its
 // -precomposed twin, the installed app's, and the MCP server's) and the favicon at /favicon.ico; and every page's share card (assets/cards/NAME.jpg, as website/assets/cards.json makes it). Each
 // page's head checked as a link to it previews and a search engine reads it, the sitemap (sitemap.xml) written from
-// the rows, every preloaded file there, every module a page's scripts import preloaded in its head (none twice), fallback fonts kept inline in every page that uses them and the craft rules (balanced headings, pretty text, equal-width digits, a place kept while it builds) in every page, the motion curves in every page that moves on one, the reader's place put right once built in every page that builds after it loads, answered() (a fetch given up when no answer begins) in every page that holds its markers, and the stars on GitHub written into every page that counts them. Run it after changing an app, and
+// the rows, every preloaded file there, every module a page's scripts import preloaded in its head (none twice), fallback fonts kept inline in every page that uses them and the craft rules (balanced headings, pretty text, equal-width digits, a place kept while it builds) in every page, the motion curves in every page that moves on one, the reader's place put right once built in every page that builds after it loads, answered() (a fetch given up when no answer begins) in every page that holds its markers, the stars on GitHub written into every page that counts them, and /about/'s rows of how Bitview grew written from the changelog. Run it after changing an app, and
 // before a release:
 //
 //   bun scripts/home.mjs [server]              writes FROM_APPS, Bottoms' stored ranking and Exposed's Who'd be first room (by the server's data), then checks
@@ -266,6 +266,27 @@ if (git.exitCode !== 0) problems.push(`git ls-files failed (${new TextDecoder().
 // (Every page git knows or would take, new ones not yet committed included, but one deleted and not yet committed as such.)
 const pages = new TextDecoder().decode(git.stdout).split("\n").filter((file) => file && existsSync(join(SITE, file)));
 
+/** Each block replaced whole between its markers, exactly one of each in its file.
+ * @param {string} marker
+ * @param {string} source the file it's written from, as the repository names it
+ * @param {[string, string][]} blocks each file and its block */
+const write = (marker, source, blocks) => {
+  for (const [at, block] of blocks) {
+    const file = relative(REPO, at), was = readFileSync(at, "utf8");
+    // (Each marker on a line of its own; the block indented as the opening one is.)
+    const marked = new RegExp(`^( *)<!-- ${marker} -->\\n[\\s\\S]*?^ *<!-- \\/${marker} -->$`, "gm"), found = [...was.matchAll(marked)];
+    if (found.length !== 1 || was.split(`<!-- ${marker} -->`).length !== 2) {
+      problems.push(`${file}: needs exactly one "<!-- ${marker} -->" and one "<!-- /${marker} -->" after it, each on its own line`);
+      continue;
+    }
+    const indent = found[0][1], lines = [`<!-- ${marker} -->`, ...block.trimEnd().split("\n"), `<!-- /${marker} -->`];
+    const now = was.replace(marked, () => lines.map((line) => (line ? indent + line : line)).join("\n"));
+    if (now === was) continue;
+    if (check) problems.push(`${file}: its "${marker}" block isn't ${source} now: run bun scripts/home.mjs`);
+    else (writeFileSync(at, now), console.log(`${file}: "${marker}" written`));
+  }
+};
+
 // ── Who sponsors Bitview (assets/sponsors/list.js) and who uses it (assets/used-by/list.js), written where each is
 // shown: the README, the API page's line, for sponsors the support page's (each with a link to the sponsors page) and,
 // for users, the sponsors page's wall; each list checked against its folder's logos ──
@@ -327,26 +348,6 @@ const pages = new TextDecoder().decode(git.stdout).split("\n").filter((file) => 
       const picture = dark ? `<picture><source media="(prefers-color-scheme: dark)" srcset="${at(dark)}" />${img}</picture>` : img;
       return `<a href="${escape(url)}">${picture}${mark ? ` ${escape(name)}` : ""}</a>`;
     }).join("&emsp;\n");
-  /** Each block replaced whole between its markers, exactly one of each in its file.
-   * @param {string} marker
-   * @param {string} folder whose list it's written from
-   * @param {[string, string][]} blocks each file and its block */
-  const write = (marker, folder, blocks) => {
-    for (const [at, block] of blocks) {
-      const file = relative(REPO, at), was = readFileSync(at, "utf8");
-      // (Each marker on a line of its own; the block indented as the opening one is.)
-      const marked = new RegExp(`^( *)<!-- ${marker} -->\\n[\\s\\S]*?^ *<!-- \\/${marker} -->$`, "gm"), found = [...was.matchAll(marked)];
-      if (found.length !== 1 || was.split(`<!-- ${marker} -->`).length !== 2) {
-        problems.push(`${file}: needs exactly one "<!-- ${marker} -->" and one "<!-- /${marker} -->" after it, each on its own line`);
-        continue;
-      }
-      const indent = found[0][1], lines = [`<!-- ${marker} -->`, ...block.trimEnd().split("\n"), `<!-- /${marker} -->`];
-      const now = was.replace(marked, () => lines.map((line) => (line ? indent + line : line)).join("\n"));
-      if (now === was) continue;
-      if (check) problems.push(`${file}: its "${marker}" block isn't assets/${folder}/list.js now: run bun scripts/home.mjs`);
-      else (writeFileSync(at, now), console.log(`${file}: "${marker}" written`));
-    }
-  };
 
   const { SPONSORS } = /** @type {typeof import("../website/assets/sponsors/list.js")} */ (await import(join(ASSETS, "sponsors", "list.js")));
   const sponsors = sized("sponsors", SPONSORS, !SPONSORS.length && "no sponsor, while the README, the API page and the support page say who sponsors");
@@ -355,7 +356,7 @@ const pages = new TextDecoder().decode(git.stdout).split("\n").filter((file) => 
     const named = new Intl.ListFormat("en-GB").format(links);
     // (The sponsors page's address, for every place that asks for sponsors but the site's footer, which lists it by hand.)
     const ask = "Become a sponsor →", page = "/sponsors/";
-    write("sponsors", "sponsors", [
+    write("sponsors", "website/assets/sponsors/list.js", [
       [join(REPO, "docs", "README.md"), `**Sponsored by**\n\n${readme("sponsors", sponsors)}\n\n[${ask}](${PROD}${page})\n`],
       [join(SITE, "api", "index.html"), `<template id="sponsors"><p class="sponsors"><span>Sponsored by ${named}</span><a href="${page}">${ask}</a></p></template>`],
       [join(SITE, "support", "index.html"), `<h2 id="sponsoring">Sponsoring</h2>\n<p>Bitview is sponsored by ${named}. <a href="${page}">${ask}</a></p>`],
@@ -366,7 +367,7 @@ const pages = new TextDecoder().decode(git.stdout).split("\n").filter((file) => 
   const users = sized("used-by", USERS, USERS.length < 3 && "fewer than three users, while the API page's line names two and others");
   if (users) {
     const [a, b] = users.map((user) => escape(user.name));
-    write("used by", "used-by", [
+    write("used by", "website/assets/used-by/list.js", [
       [join(REPO, "docs", "README.md"), `**${USED_BY}**\n\n${readme("used-by", users)}\n`],
       [join(SITE, "api", "index.html"), `<template id="used-by"><p class="used-by"><a href="/sponsors/who-builds-on-it/">Used by ${a}, ${b} and others →</a></p></template>`],
       // The sponsors page's wall: every user in the page's ink, a mark beside its name at one height, a wordmark alone
@@ -378,6 +379,29 @@ const pages = new TextDecoder().decode(git.stdout).split("\n").filter((file) => 
         return `${to}${mark ? "" : ` aria-label="${escape(name)}"`}><span class="mark" style="${style}"></span>${mark ? `<span>${escape(name)}</span>` : ""}</a></li>`;
       }).join("")}</ul>`],
     ]);
+  }
+}
+
+// ── How Bitview grew, written into /about/ from the changelog (its first release, the first from the mono repository,
+// where Bitcoin Research Kit became Bitview, and its latest, with the count) and when work began (sponsors/data.js):
+// the page ships its four rows, never the whole changelog ──
+
+{
+  const CHANGELOG = join(REPO, "docs", "CHANGELOG.md");
+  const { START } = /** @type {typeof import("../website/sponsors/data.js")} */ (await import(join(SITE, "sponsors", "data.js")));
+  const dated = [...readFileSync(CHANGELOG, "utf8").matchAll(/^## \[(v[^\]]+)\]\(https:\/\/github\.com\/[^/]+\/([^/]+)\/[^)]*\) - (\d{4}-\d{2}-\d{2})$/gm)]
+    .map(([, version, repo, date]) => ({ version, repo, date })).reverse();
+  const first = dated[0], moved = dated.find((release) => release.repo === "mono"), latest = dated.at(-1);
+  if (!first || !moved || !latest) problems.push(`docs/CHANGELOG.md: no dated release${first ? " from the mono repository" : ""}, so /about/'s rows of how it grew aren't written`);
+  else {
+    const month = (/** @type {string} */ ym) => new Date(`${ym.slice(0, 7)}-01T00:00:00Z`).toLocaleDateString("en-GB", { month: "short", year: "numeric", timeZone: "UTC" });
+    const row = (/** @type {string} */ when, /** @type {string} */ what) => `<li><span>${month(when)}</span><span>${what}</span></li>`;
+    write("grew", "docs/CHANGELOG.md", [[join(SITE, "about", "index.html"), [
+      row(START, "Work on it begins."),
+      row(first.date, `${first.version}, the first release in the <a href="/changes/">changelog</a>.`),
+      row(moved.date, `${moved.version}: Bitcoin Research Kit becomes Bitview.`),
+      row(latest.date, `${latest.version}, the latest of the changelog’s ${dated.length} releases.`),
+    ].join("\n")]]);
   }
 }
 
@@ -470,8 +494,8 @@ for (const [at, page] of sources) {
   if (!title || !description || !card) { wrong("has sections, and its head no title, description or og:image for theirs"); continue; }
   const entry = pageInfoEntry.bind(null, base);
   const heads = sections.map(({ name: section, heading, after }) => {
-    // (A heading written live is a number of the day: the section's name in words stays true.)
-    const said = /data-say/.test(heading) ? "" : wordsOf(heading, where), written = said || section[0].toUpperCase() + section.slice(1).replaceAll("-", " ");
+    // (A heading written live, by data-say or into an empty <data>, is a number of the day: the section's name in words stays true.)
+    const said = /data-say|<data\b[^>]*><\/data>/.test(heading) ? "" : wordsOf(heading, where), written = said || section[0].toUpperCase() + section.slice(1).replaceAll("-", " ");
     const words = [...after.matchAll(/<p\b([^>]*)>([\s\S]*?)<\/p>/g)].filter(([, inside, text]) => !/data-say/.test(inside + text)).map(([, , text]) => wordsOf(text, where)).find((text) => text.length >= 20);
     return { section, title: `${written} · ${title}`, description: words ? short(words) : description };
   });

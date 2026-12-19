@@ -1,0 +1,612 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
+    <meta name="routes" content="listed" />
+    <!-- (What the server writes for each address, the page's and each section's, from page-info.json.gz, which scripts/home.mjs writes from these and the page's headings.) -->
+    <!-- page-info-head -->
+    <title>About · Bitview</title>
+    <meta name="description" content="What Bitview is: free, open-source software that reads every Bitcoin block and turns it into charts and data. Where its numbers come from, how to check them, and who makes it." />
+    <link rel="canonical" href="https://bitview.space/about/" />
+    <meta property="og:url" content="https://bitview.space/about/" />
+    <meta property="og:title" content="About · Bitview" />
+    <meta property="og:description" content="What Bitview is: free, open-source software that reads every Bitcoin block and turns it into charts and data. Where its numbers come from, how to check them, and who makes it." />
+    <!-- /page-info-head -->
+    <meta name="color-scheme" content="light dark" />
+    <meta name="theme-color" media="(prefers-color-scheme: light)" content="#ecebe6" />
+    <meta name="theme-color" media="(prefers-color-scheme: dark)" content="#0b0b0a" />
+    <meta property="og:type" content="website" />
+    <meta property="og:site_name" content="Bitview" />
+    <meta property="og:image" content="https://bitview.space/assets/cards/about.jpg" />
+    <meta property="og:image:width" content="1200" />
+    <meta property="og:image:height" content="630" />
+    <meta property="og:image:type" content="image/jpeg" />
+    <meta property="og:image:alt" content="Bitview's about page: a live label of the server answering you, from the block it has read to its license" />
+    <meta name="twitter:card" content="summary_large_image" />
+    <link rel="icon" type="image/svg+xml" href="/assets/favicon/favicon.svg" />
+    <link rel="preload" href="/assets/fonts/InterVariable.core.woff2" as="font" type="font/woff2" crossorigin />
+    <link rel="preload" href="/assets/fonts/Lilex.core.woff2" as="font" type="font/woff2" crossorigin />
+    <!-- modules -->
+    <link rel="modulepreload" fetchpriority="low" href="/about/facts.js" />
+    <link rel="modulepreload" fetchpriority="low" href="/sponsors/data.js" />
+    <link rel="modulepreload" fetchpriority="low" href="/assets/used-by/list.js" />
+    <!-- /modules -->
+    <style>
+      /* craft rules */
+      /* Written into every page by home.mjs: headings balance their lines and text pretties its last, so no one-word last
+         lines (zero specificity, a page's own text-wrap wins); digits are equal width, so a number that changes never
+         shifts what sits beside it (a face without equal-width digits, like Instrument Serif, can't: its box is fixed). */
+      :where(h1, h2, h3, h4, h5, h6) {
+        text-wrap: balance;
+      }
+      :where(p, li, dd, blockquote, figcaption) {
+        text-wrap: pretty;
+      }
+      html body {
+        font-variant-numeric: tabular-nums;
+      }
+      :where(button, [role="button"], [role="tab"], [role="slider"], [role="switch"], summary, select) {
+        -webkit-user-select: none;
+        user-select: none;
+      }
+      /* While a page builds (data-drawing on its root, until what it reads is drawn), the place put back on a reload or a
+         Back holds by the pixel: what lands above it a moment later would carry it down the page through scroll anchoring,
+         and the built page is laid out as the one the reader left, so the same pixel is the same place. */
+      html[data-drawing] {
+        overflow-anchor: none;
+      }
+      /* /craft rules */
+      /* fallback fonts */
+      /* Written by home.mjs from scripts/fallback-fonts.json: local faces given each web face's room while it loads, digits their own. */
+      @font-face {
+        font-family: "Inter Fallback";
+        src: local("ArialMT"), local("Arial");
+        font-weight: 400 425;
+        size-adjust: 107.08%;
+        ascent-override: 90.47%;
+        descent-override: 22.53%;
+        line-gap-override: 0.00%;
+      }
+      @font-face {
+        font-family: "Inter Fallback";
+        src: local("ArialMT"), local("Arial");
+        font-weight: 400 425;
+        unicode-range: U+30-39;
+        size-adjust: 116.59%;
+        ascent-override: 83.09%;
+        descent-override: 20.69%;
+        line-gap-override: 0.00%;
+      }
+      @font-face {
+        font-family: "Inter Fallback";
+        src: local("ArialMT"), local("Arial");
+        font-weight: 426 475;
+        size-adjust: 107.63%;
+        ascent-override: 90.01%;
+        descent-override: 22.41%;
+        line-gap-override: 0.00%;
+      }
+      @font-face {
+        font-family: "Inter Fallback";
+        src: local("ArialMT"), local("Arial");
+        font-weight: 426 475;
+        unicode-range: U+30-39;
+        size-adjust: 116.53%;
+        ascent-override: 83.13%;
+        descent-override: 20.70%;
+        line-gap-override: 0.00%;
+      }
+      @font-face {
+        font-family: "Inter Fallback";
+        src: local("ArialMT"), local("Arial");
+        font-weight: 476 525;
+        size-adjust: 108.19%;
+        ascent-override: 89.54%;
+        descent-override: 22.30%;
+        line-gap-override: 0.00%;
+      }
+      @font-face {
+        font-family: "Inter Fallback";
+        src: local("ArialMT"), local("Arial");
+        font-weight: 476 525;
+        unicode-range: U+30-39;
+        size-adjust: 116.47%;
+        ascent-override: 83.18%;
+        descent-override: 20.71%;
+        line-gap-override: 0.00%;
+      }
+      @font-face {
+        font-family: "Inter Fallback";
+        src: local("ArialMT"), local("Arial");
+        font-weight: 526 575;
+        size-adjust: 108.74%;
+        ascent-override: 89.09%;
+        descent-override: 22.18%;
+        line-gap-override: 0.00%;
+      }
+      @font-face {
+        font-family: "Inter Fallback";
+        src: local("ArialMT"), local("Arial");
+        font-weight: 526 575;
+        unicode-range: U+30-39;
+        size-adjust: 116.40%;
+        ascent-override: 83.22%;
+        descent-override: 20.72%;
+        line-gap-override: 0.00%;
+      }
+      @font-face {
+        font-family: "Inter Fallback";
+        src: local("Arial-BoldMT"), local("Arial Bold");
+        font-weight: 576 625;
+        size-adjust: 101.39%;
+        ascent-override: 95.54%;
+        descent-override: 23.79%;
+        line-gap-override: 0.00%;
+      }
+      @font-face {
+        font-family: "Inter Fallback";
+        src: local("Arial-BoldMT"), local("Arial Bold");
+        font-weight: 576 625;
+        unicode-range: U+30-39;
+        size-adjust: 116.34%;
+        ascent-override: 83.27%;
+        descent-override: 20.73%;
+        line-gap-override: 0.00%;
+      }
+      @font-face {
+        font-family: "Inter Fallback";
+        src: local("Arial-BoldMT"), local("Arial Bold");
+        font-weight: 626 675;
+        size-adjust: 101.91%;
+        ascent-override: 95.06%;
+        descent-override: 23.67%;
+        line-gap-override: 0.00%;
+      }
+      @font-face {
+        font-family: "Inter Fallback";
+        src: local("Arial-BoldMT"), local("Arial Bold");
+        font-weight: 626 675;
+        unicode-range: U+30-39;
+        size-adjust: 116.28%;
+        ascent-override: 83.31%;
+        descent-override: 20.74%;
+        line-gap-override: 0.00%;
+      }
+      @font-face {
+        font-family: "Inter Fallback";
+        src: local("Arial-BoldMT"), local("Arial Bold");
+        font-weight: 676 725;
+        size-adjust: 102.42%;
+        ascent-override: 94.58%;
+        descent-override: 23.55%;
+        line-gap-override: 0.00%;
+      }
+      @font-face {
+        font-family: "Inter Fallback";
+        src: local("Arial-BoldMT"), local("Arial Bold");
+        font-weight: 676 725;
+        unicode-range: U+30-39;
+        size-adjust: 116.21%;
+        ascent-override: 83.36%;
+        descent-override: 20.76%;
+        line-gap-override: 0.00%;
+      }
+      @font-face {
+        font-family: "Inter Fallback";
+        src: local("Arial-BoldMT"), local("Arial Bold");
+        font-weight: 726 775;
+        size-adjust: 103.05%;
+        ascent-override: 94.01%;
+        descent-override: 23.41%;
+        line-gap-override: 0.00%;
+      }
+      @font-face {
+        font-family: "Inter Fallback";
+        src: local("Arial-BoldMT"), local("Arial Bold");
+        font-weight: 726 775;
+        unicode-range: U+30-39;
+        size-adjust: 116.14%;
+        ascent-override: 83.41%;
+        descent-override: 20.77%;
+        line-gap-override: 0.00%;
+      }
+      @font-face {
+        font-family: "Inter Fallback";
+        src: local("Arial-BoldMT"), local("Arial Bold");
+        font-weight: 776 825;
+        size-adjust: 103.68%;
+        ascent-override: 93.44%;
+        descent-override: 23.27%;
+        line-gap-override: 0.00%;
+      }
+      @font-face {
+        font-family: "Inter Fallback";
+        src: local("Arial-BoldMT"), local("Arial Bold");
+        font-weight: 776 825;
+        unicode-range: U+30-39;
+        size-adjust: 116.06%;
+        ascent-override: 83.47%;
+        descent-override: 20.78%;
+        line-gap-override: 0.00%;
+      }
+      @font-face {
+        font-family: "Inter Fallback";
+        src: local("Arial-BoldMT"), local("Arial Bold");
+        font-weight: 826 875;
+        size-adjust: 104.36%;
+        ascent-override: 92.83%;
+        descent-override: 23.11%;
+        line-gap-override: 0.00%;
+      }
+      @font-face {
+        font-family: "Inter Fallback";
+        src: local("Arial-BoldMT"), local("Arial Bold");
+        font-weight: 826 875;
+        unicode-range: U+30-39;
+        size-adjust: 115.98%;
+        ascent-override: 83.53%;
+        descent-override: 20.80%;
+        line-gap-override: 0.00%;
+      }
+      @font-face {
+        font-family: "Inter Fallback";
+        src: local("Arial-BoldMT"), local("Arial Bold");
+        font-weight: 876 900;
+        size-adjust: 105.05%;
+        ascent-override: 92.22%;
+        descent-override: 22.96%;
+        line-gap-override: 0.00%;
+      }
+      @font-face {
+        font-family: "Inter Fallback";
+        src: local("Arial-BoldMT"), local("Arial Bold");
+        font-weight: 876 900;
+        unicode-range: U+30-39;
+        size-adjust: 115.89%;
+        ascent-override: 83.59%;
+        descent-override: 20.81%;
+        line-gap-override: 0.00%;
+      }
+      @font-face {
+        font-family: "Lilex Fallback";
+        src: local("Menlo-Regular"), local("Menlo Regular");
+        font-weight: 400 575;
+        size-adjust: 99.66%;
+        ascent-override: 100.24%;
+        descent-override: 30.20%;
+        line-gap-override: 0.00%;
+      }
+      @font-face {
+        font-family: "Lilex Fallback";
+        src: local("Menlo-Bold"), local("Menlo Bold");
+        font-weight: 576 700;
+        size-adjust: 99.66%;
+        ascent-override: 100.24%;
+        descent-override: 30.20%;
+        line-gap-override: 0.00%;
+      }
+      /* /fallback fonts */
+      @font-face {
+        font-family: Inter;
+        src: url("/assets/fonts/InterVariable.core.woff2") format("woff2");
+        unicode-range: U+0000-017F, U+0192, U+02BB-02BC, U+02C6, U+02DA, U+02DC, U+0394, U+03A3, U+03C3, U+2000-206F, U+20AC, U+20BF, U+2122, U+2190-23FF, U+2500-25FF, U+2713-2715, U+FE0E-FE0F, U+FEFF, U+FFFD;
+        /* no font-weight, so Lockdown Mode can draw a bold */
+        font-display: swap;
+      }
+      @font-face {
+        font-family: Inter;
+        src: url("/assets/fonts/InterVariable.rest.woff2") format("woff2");
+        unicode-range: U+0180-0191, U+0193-02BA, U+02BD-02C5, U+02C7-02D9, U+02DB, U+02DD-0393, U+0395-03A1, U+03A4-03C2, U+03C4-03DD, U+03F0-04FF, U+052F, U+0E3F, U+1D00-1D1B, U+1D43-1D65, U+1D9C-1DA0, U+1DBB-1FFE, U+2070-20AB, U+20AD-20BE, U+20C0, U+20DB-2121, U+2126-213B, U+214D-2189, U+2423, U+2460-2468, U+24B6-24CF, U+24EA, U+2600-2606, U+263C, U+2661-266B, U+26A0, U+2717, U+2756-2764, U+2780-2788, U+27EF-27FA, U+2913, U+2A38, U+2B06-2B24, U+2C7C-2C7F, U+2DFF, U+2E18, U+A69F, U+A7FF, U+A92E, U+E000-E0F5, U+E106-E163, U+E1C3-E2DC, U+EE01-EEE1, U+F6C3, U+1F12F-1F149, U+1F16A-1F16B, U+1F850-1F852;
+        /* no font-weight, so Lockdown Mode can draw a bold */
+        font-display: swap;
+      }
+      @font-face {
+        font-family: Lilex;
+        src: url("/assets/fonts/Lilex.core.woff2") format("woff2");
+        unicode-range: U+0000-017F, U+0192, U+02BB-02BC, U+02C6, U+02DA, U+02DC, U+0394, U+03A3, U+03C3, U+2000-206F, U+20AC, U+20BF, U+2122, U+2190-23FF, U+2500-25FF, U+2713-2715, U+FE0E-FE0F, U+FEFF, U+FFFD;
+        /* no font-weight, so Lockdown Mode can draw a bold */
+        font-display: swap;
+      }
+      @font-face {
+        font-family: Lilex;
+        src: url("/assets/fonts/Lilex.rest.woff2") format("woff2");
+        unicode-range: U+018F, U+01A0-01B0, U+01CD-01FF, U+0218-021B, U+0237, U+0259, U+02C7, U+02D8-02D9, U+02DB, U+02DD, U+0300-0328, U+037E-0393, U+0395-03A1, U+03A4-03C2, U+03C4-03CE, U+0400-0475, U+0490-04F9, U+0524-0525, U+0E3F, U+1E28-1E29, U+1E80-1E85, U+1E9E-1EF9, U+2070-2089, U+20A1-20AB, U+20AD-20BD, U+2113-2116, U+2126-212E, U+2150-215E, U+2B0E-2B11, U+2B58, U+3000, U+E0A0-E0B3;
+        /* no font-weight, so Lockdown Mode can draw a bold */
+        font-display: swap;
+      }
+      :root {
+        color-scheme: light dark;
+        --ground: light-dark(#ecebe6, #0b0b0a);
+        --surface: light-dark(#ffffff, #1a1917);
+        --ink: light-dark(#121110, #f3f1ec);
+        --soft: light-dark(rgb(18 17 16 / 0.62), rgb(243 241 236 / 0.62));
+        --line: light-dark(rgb(18 17 16 / 0.9), rgb(243 241 236 / 0.85));
+        --hair: light-dark(rgb(18 17 16 / 0.16), rgb(243 241 236 / 0.16));
+        --live: light-dark(#0c7642, #3ccf7c);
+        --brand: oklch(64.34% 0.191 44.41);
+        --g: 16px;
+      }
+      @media (min-width: 720px) { :root { --g: 40px; } }
+      * { box-sizing: border-box; }
+      body { margin: 0; background: var(--ground); color: var(--ink); font: 17px/1.5 Inter, "Inter Fallback", system-ui, sans-serif; }
+      header, main { max-width: 1040px; margin: 0 auto; padding: 0 var(--g); }
+      header { padding-top: 18px; display: flex; align-items: center; }
+      .brand { display: inline-flex; gap: 8px; align-items: center; color: var(--ink); text-decoration: none; font-weight: 600; }
+      .brand img { width: 22px; height: 22px; }
+      .crumb { color: var(--soft); font-weight: 600; &::before { content: "/"; margin: 0 8px; opacity: 0.5; } }
+      .top { display: grid; gap: 32px; align-items: start; margin-top: 24px; }
+      /* Desktop: what you can do fills the column under the headline, beside the label, so neither leaves a void. */
+      @media (min-width: 900px) {
+        .top { grid-template-columns: 1fr 420px; margin-top: 64px; column-gap: 56px; }
+        .top .label { grid-column: 2; grid-row: 1 / span 2; position: sticky; top: 24px; }
+        .top section { grid-template-columns: 1fr; margin-top: 8px; }
+      }
+      h1 { font-size: clamp(28px, 7vw, 48px); line-height: 1.08; letter-spacing: -0.03em; margin: 0; max-width: 18ch; text-wrap: balance; }
+      .intro { color: var(--soft); max-width: 40ch; margin: 14px 0 0; text-wrap: pretty; }
+      .label { background: var(--surface); border: 2px solid var(--line); padding: 12px 14px 10px; font-size: 15px; }
+      .label .title { font-size: 22px; font-weight: 800; letter-spacing: -0.02em; margin: 0; line-height: 1.1; }
+      .label .sub { font: 14px Lilex, "Lilex Fallback", ui-monospace, monospace; margin-top: 4px; border-bottom: 8px solid var(--line); padding-bottom: 6px; margin-bottom: 2px; }
+      .label dl { margin: 0; }
+      .label .row { display: flex; justify-content: space-between; gap: 12px; padding: 5px 0; border-bottom: 1px solid var(--hair); }
+      .label .row.major { border-bottom: 4px solid var(--line); }
+      .label dt { font-weight: 500; }
+      .label dd { margin: 0; text-align: right; white-space: nowrap; font-family: Lilex, "Lilex Fallback", ui-monospace, monospace; font-size: 15px; font-weight: 650; }
+      .label .foot { font-size: 13px; color: var(--soft); margin: 8px 0 0; text-wrap: pretty; }
+      .dot { display: inline-block; width: 7px; height: 7px; border-radius: 50%; background: var(--live); margin-right: 6px; vertical-align: 1px; }
+      section { margin-top: 56px; display: grid; gap: 8px 40px; border-top: 1px solid var(--hair); padding-top: 12px; }
+      @media (min-width: 900px) { section { grid-template-columns: 300px 1fr; } }
+      section h2 { font-size: 21px; letter-spacing: -0.02em; margin: 0; }
+      section p { margin: 0 0 12px; color: var(--soft); max-width: 58ch; }
+      section p:last-child { margin-bottom: 0; }
+      .uses, .grew { list-style: none; margin: 0; padding: 0; }
+      .uses li, .grew li { display: grid; gap: 2px 16px; padding: 10px 0; border-bottom: 1px solid var(--hair); }
+      .uses li:first-child, .grew li:first-child { padding-top: 0; }
+      .uses li:last-child, .grew li:last-child { border-bottom: 0; padding-bottom: 0; }
+      .uses a { font-weight: 600; justify-self: start; }
+      .uses span, .grew li span:last-child { color: var(--soft); }
+      .grew li { grid-template-columns: 9ch 1fr; }
+      .grew li span:first-child { font-family: Lilex, "Lilex Fallback", ui-monospace, monospace; font-size: 14px; padding-top: 2px; }
+      @media (min-width: 640px) { .uses li { grid-template-columns: 9em 1fr; } }
+      section .probe { color: var(--ink); }
+      .probe b { font-weight: 600; }
+      code { font: 0.88em Lilex, "Lilex Fallback", ui-monospace, monospace; white-space: nowrap; }
+      section a { color: var(--ink); }
+      a { color: inherit; text-decoration: underline 1.5px var(--brand); text-underline-offset: 3px; }
+      footer { height: 96px; }
+      /* Its share card (scripts/home.mjs sets data-card): its name and what Bitview is. */
+      [data-card] {
+        --card: own;
+        section, footer, .brand, .label, .intro { display: none; }
+        header, main { max-width: none; padding: 0 64px; }
+        header { padding-top: 56px; }
+        .crumb { font-size: 64px; letter-spacing: -0.03em; &::before { content: none; } }
+        .top { display: block; margin-top: 24px; }
+        h1 { font-size: 76px; max-width: 18ch; }
+      }
+    </style>
+    <!-- place -->
+    <script>
+      // Written into the page by home.mjs. The page puts the reader's place back itself, kept for each history entry as a
+      // scroll ends and as the page is hidden. While it builds it holds that place (else the section its address names) on
+      // each change of its size, until the reader moves or the page, built, has stood still.
+      {
+        // (Storage refused, as Chromium does when site data is blocked: the place is kept in the entry's own state, and the
+        // browser's own restore stays on beside the hold, for a Back WebKit gives no state at first.)
+        let store;
+        try { store = sessionStorage; history.scrollRestoration = "manual"; } catch {}
+        const root = document.documentElement, building = () => root.hasAttribute("data-drawing"), nav = window.navigation;
+        const newKey = () => String(Math.random()), keyInState = !store || !nav;
+        // The page's sections, in its order, each at base + its name + "/" (home.mjs reads them from the page), and the
+        // names they had once, by the old one ("" for the page itself).
+        const base = "/about/", names = ["what-you-can-do","sources","check","who-uses-it","how-it-grew","who-makes-it"], were = new Map([]), ownHash = false;
+        // A hash the page doesn't own leaves the address while the page is still read, before the browser would scroll to
+        // it on its own: one naming a section, or a name a section had (a link from before sections had addresses), for
+        // the section's address; any other for the address alone, the page then going to the point it named itself.
+        // (Compared as written: a name is lowercase words, which no escape spells.)
+        const hashed = ownHash ? "" : location.hash.slice(1), was = names.includes(hashed) ? hashed : were.get(hashed);
+        let point;
+        if (hashed) {
+          if (was === undefined) point = hashed;
+          history.replaceState(history.state, "", (was === undefined ? location.pathname : base + (was && was + "/")) + location.search);
+        }
+        // The section the address names, if one; and what the page goes to with no place kept: the point, else that section.
+        const addressed = () => names.find((name) => location.pathname === base + name + "/"), named = () => point ?? addressed();
+        const entryKey = () => (!keyInState && nav.currentEntry?.key) || history.state?.placeKey || (history.replaceState({ ...history.state, placeKey: newKey() }, ""), history.state.placeKey);
+        // (The entry last arrived at, not the one current when hidden: WebKit hides a page a Back leaves with the next one current.)
+        let key = entryKey(), heldAt, holding, quiet;
+        const kept = () => { const n = store ? store.getItem("place " + key) : history.state?.place; return n == null ? undefined : +n; };
+        const keep = (top) => (store ? store.setItem("place " + key, top) : history.state?.place === top || history.replaceState({ ...history.state, place: top }, ""));
+        const target = () => document.querySelector(":target") ?? (named() && document.getElementById(named()));
+        const aim = () => (heldAt === undefined ? target()?.scrollIntoView({ behavior: "instant" }) : scrollTo({ top: heldAt, behavior: "instant" }));
+        const release = () => { holding?.abort(); holding = undefined; sized.disconnect(); clearTimeout(quiet); };
+        // (Let go once built and a second at its place with no change of size, or 30 s short of it: a read that's slow.)
+        const settle = () => { clearTimeout(quiet); quiet = setTimeout(() => (building() ? settle() : release()), heldAt === undefined || Math.abs(scrollY - heldAt) < 1 ? 1000 : 30_000); };
+        const sized = new ResizeObserver(() => (aim(), settle()));
+        const hold = (at) => {
+          release();
+          heldAt = at;
+          if (at === undefined && !location.hash && !named()) return;
+          holding = new AbortController();
+          for (const type of ["wheel", "touchstart", "keydown", "pointerdown"]) addEventListener(type, release, { passive: true, signal: holding.signal });
+          sized.observe(root);
+        };
+        // (A link to the address the page has, or to the section it names already, replaces its entry and keeps its key and
+        // state: the place kept is the replaced one's.)
+        const forget = () => (store ? store.removeItem("place " + key) : history.replaceState({ ...history.state, place: undefined }, ""));
+        if (nav?.activation?.navigationType === "replace") forget();
+        hold(kept());
+        // An entry arrived at, by a step or a link of the page's own (popstate is fired for both): its place, else its section,
+        // else its top (nothing kept: it was never scrolled). Held while the page builds; else put back once, in the frame after
+        // its listeners drew it, as the browser would, so a page's own frame after that still wins (choice.js).
+        addEventListener("popstate", () => {
+          // (The same key: a replace, as above. A step always arrives at another entry, and the point was the first one's.)
+          const left = key;
+          point = undefined;
+          key = entryKey();
+          if (key === left) forget();
+          const at = kept() ?? (location.hash || addressed() ? undefined : 0);
+          if (building()) return hold(at);
+          heldAt = at;
+          requestAnimationFrame(aim);
+        });
+        // (Shown again from the back-forward cache: held too, so the scroll end iOS fires then, reading 0 for a moment, keeps nothing.)
+        addEventListener("pageshow", (event) => event.persisted && hold(kept()));
+        // (Not while it holds: what it holds is the place. Nor hidden while it builds: WebKit hides it after failing its cancelled
+        // reads; nor, storage refused, into the next entry's state, current in WebKit's hide above.)
+        // The address follows the section read, as a scroll ends: the first whose top sits at its scroll-margin-top (within
+        // 1 px), where a link or a scroll to it lands it (a short one leaves the next heading in the top third); else the
+        // last whose heading is in the window's top third or above (at the page's end, anywhere in the window: a short last
+        // section's never reaches the top third); else the page's own, above the first. Its limit: a section the page ends
+        // before it reaches its margin is named by the second rule, so a link to it can show one below. A section not shown
+        // (hidden, so no box) is none. Written only when it changes (Safari limits how often), into the same entry: its key
+        // and state, so its kept place, stay.
+        const follow = () => {
+          const line = scrollY + innerHeight < root.scrollHeight - 1 ? innerHeight / 3 : innerHeight;
+          let at = base;
+          for (const name of names) {
+            const element = document.getElementById(name), top = element?.getClientRects()[0]?.top;
+            if (top > line) break;
+            if (top === undefined) continue;
+            at = base + name + "/";
+            // (Its style read only from the window's top down: a section above it can't sit at a margin of 0 or more, and
+            // reading every one took follow() 1.3 to 1.7 times as long.)
+            if (top >= -1 && Math.abs(top - parseFloat(getComputedStyle(element).scrollMarginTop)) <= 1) break;
+          }
+          if (at !== location.pathname) history.replaceState(history.state, "", at + location.search);
+        };
+        addEventListener("scrollend", () => holding || (keep(scrollY), names.length && follow()));
+        document.addEventListener("visibilitychange", () => document.hidden && !holding && !building() && (store || history.state?.placeKey === key) && keep(scrollY));
+        // A link to one of the page's sections, or to the page, from the page: a step within it, as a hash link's was, with
+        // no load; to the address it has, no step. A link to a point in it that's no section (#id) is the browser's, its
+        // hash then taken off the address, unless the page owns it.
+        addEventListener("click", (event) => {
+          const link = event.target.closest?.("a[href]");
+          if (!names.length || !link || event.defaultPrevented || event.button || event.metaKey || event.ctrlKey || event.shiftKey || event.altKey || ![null, "", "_self"].includes(link.getAttribute("target"))) return;
+          // (Its attributes: an SVG link's href and target are no strings.)
+          const url = new URL(link.getAttribute("href"), location.href), name = names.find((name) => url.pathname === base + name + "/");
+          if (url.origin !== location.origin || url.search !== location.search || url.hash || (url.pathname !== base && !name)) return;
+          event.preventDefault();
+          const section = name && document.getElementById(name);
+          if (url.pathname !== location.pathname) window.entryPlace.start(url.pathname + url.search, section ? Math.round(section.getBoundingClientRect().top + scrollY) : 0);
+          section ? section.scrollIntoView() : scrollTo({ top: 0 });
+        });
+        addEventListener("hashchange", () => ownHash || history.replaceState(history.state, "", location.pathname + location.search));
+        window.entryPlace = {
+          // An entry the page makes (at url, else the address it has) that starts at the place top, pushed, or with replace the
+          // current one, its state kept, and state added.
+          start(url, top, { replace = false, state = {} } = {}) {
+            // (The entry left keeps where the reader is: a scroll stopped by the page's end can end with no scrollend.)
+            if (!replace && !holding) keep(scrollY);
+            release();
+            // (Storage refused, the place goes in the state the one write makes.)
+            history[replace ? "replaceState" : "pushState"]({ ...(replace && history.state), ...state, ...(keyInState && !replace && { placeKey: newKey() }), ...(!store && { place: top }) }, "", url);
+            key = entryKey();
+            store?.setItem("place " + key, top);
+          },
+          // A step Back to a view the page draws again, called from its popstate listener: the page is building again, held at
+          // the entry's place as on a first build until the page takes data-drawing off. The place, 0 for an entry never
+          // scrolled, or undefined for the section its address names.
+          back() {
+            hold(heldAt);
+            if (heldAt !== undefined) root.setAttribute("data-drawing", "");
+            return heldAt;
+          },
+        };
+      }
+    </script>
+    <!-- /place -->
+  </head>
+  <body>
+    <header><a class="brand" href="/"><img src="/assets/logo/logo.svg" alt="" />Bitview</a><span class="crumb">About</span></header>
+    <main>
+      <div class="top">
+        <div>
+          <h1>Bitview reads every Bitcoin block and turns it into charts and data.</h1>
+          <p class="intro">Free and open source, for anyone to run. Here is the one serving this page, live.</p>
+        </div>
+        <div class="label">
+          <p class="title">You’re reading a Bitview server</p>
+          <p class="sub" id="host">this server</p>
+          <dl>
+            <div class="row major"><dt>Chain read to block</dt><dd id="tip">…</dd></div>
+            <div class="row"><dt>Blocks behind</dt><dd id="behind">…</dd></div>
+            <div class="row"><dt>Last block read</dt><dd id="last">…</dd></div>
+            <div class="row major"><dt>Data series computed</dt><dd id="series">…</dd></div>
+            <div class="row"><dt>Outside data</dt><dd><a href="/about/sources/">3 built-in</a></dd></div>
+            <div class="row"><dt>Account or key</dt><dd>none</dd></div>
+            <div class="row"><dt>Cookies or trackers</dt><dd>none</dd></div>
+            <div class="row major"><dt>License</dt><dd>MIT</dd></div>
+            <div class="row"><dt>Version</dt><dd id="version">…</dd></div>
+            <div class="row"><dt>Up for</dt><dd id="up">…</dd></div>
+          </dl>
+          <p class="foot"><span class="dot"></span>Live, from this server’s <a href="/health">health report</a>, which every Bitview server gives the same way.</p>
+        </div>
+      <section id="what-you-can-do">
+        <h2>What can I do with it?</h2>
+        <ul class="uses">
+          <li><a href="/">The apps</a><span>One question each, answered live from the chain: the price, where the market stands, who mines the blocks.</span></li>
+          <li><a href="/studio/">Studio</a><span>Chart any series, compare and derive them with formulas, and share the link.</span></li>
+          <li><a href="/explorer/">Explorer</a><span>Every block, transaction and address, and what it takes to get into the next block.</span></li>
+          <li><a href="/dev/">The API</a><span>Every series and explorer route over plain HTTP, free, with no key.</span></li>
+          <li><a href="/dev/mcp/">For AI assistants</a><span>The same data through MCP, the protocol assistants use to ask it in plain words.</span></li>
+        </ul>
+      </section>
+      </div>
+      <section id="sources"><h2>Where do its numbers come from?</h2><div><p data-fact="SOURCE"></p><p><a href="/oracle/">How the price is read</a></p></div></section>
+      <section id="check">
+        <h2>Can I check them?</h2>
+        <div>
+          <p class="probe" id="probe" aria-live="polite">Asking this server for the price…</p>
+          <p>Every line of the code is on <a href="https://github.com/bitvieworg/bitview">GitHub</a>, and the program behind this page installs beside your own Bitcoin Core, so you can compare any number with your own server’s.</p>
+          <p><a href="/self-host/">Run your own</a></p>
+        </div>
+      </section>
+      <section id="who-uses-it"><h2>Who uses it?</h2><div><p><span data-fact="USED"></span>.</p></div></section>
+      <section id="how-it-grew">
+        <h2>How did it grow?</h2>
+        <ol class="grew">
+          <!-- grew -->
+          <li><span>Nov 2022</span><span>Work on it begins.</span></li>
+          <li><span>Jun 2025</span><span>v0.0.61, the first release in the <a href="/changes/">changelog</a>.</span></li>
+          <li><span>Oct 2026</span><span>v0.13.0: Bitcoin Research Kit becomes Bitview.</span></li>
+          <li><span>Dec 2026</span><span>v0.14.0, the latest of the changelog’s 102 releases.</span></li>
+          <!-- /grew -->
+        </ol>
+      </section>
+      <section id="who-makes-it"><h2>Who makes it?</h2><div><p data-fact="WHO"></p></div></section>
+      <footer></footer>
+    </main>
+    <noscript><!-- page-info-body --><!-- /page-info-body --></noscript>
+    <script type="module">
+      import { fill } from "/about/facts.js";
+      fill();
+      const $ = (id) => document.getElementById(id);
+      const grouped = (n) => n.toLocaleString("en-US");
+      // A block stamped a few seconds ahead of the visitor's clock (or one landing mid-read) gives a negative age.
+      const ago = (s) => (s < 60 ? "just now" : `${span(s)} ago`);
+      const span = (s) => { const d = Math.floor(s / 86400), h = Math.floor((s % 86400) / 3600), m = Math.floor((s % 3600) / 60); return d ? `${d} d ${h} h` : h ? `${h} h ${m} min` : `${m} min`; };
+      /** This server's JSON at `path`; failing, a line saying so in the element `id`, and the rejection kept. */
+      const read = (path, id, init) => fetch(path, init).then((r) => (r.ok ? r.json() : Promise.reject(new Error(`${path} answered ${r.status}`)))).catch((error) => { $(id).textContent = `(${error.message})`; throw error; });
+      $("host").textContent = location.host;
+      read("/api/series/count", "series").then((count) => ($("series").textContent = grouped(count.distinct)));
+      // The label, from /health, read again every 30 s so the block and the times stay live.
+      const label = () => read("/health", "tip").then((h) => {
+        const now = Date.now() / 1000;
+        $("tip").textContent = grouped(h.indexed_height);
+        $("behind").textContent = grouped(h.blocks_behind);
+        $("last").textContent = ago(now - h.last_indexed_at_unix);
+        $("up").textContent = span(h.uptime_seconds);
+        $("version").innerHTML = `<a href="https://github.com/bitvieworg/bitview/commit/${h.version}">${h.version}</a>`;
+      });
+      label();
+      setInterval(label, 30_000);
+
+      // The price, asked from the visitor's own browser with no key and no cookie, timed there.
+      const asked = performance.now();
+      read("/api/oracle/price", "probe", { credentials: "omit" }).then((price) => {
+        $("probe").innerHTML = `Your browser just asked this server for the price, with no key and no cookie: <code>GET /api/oracle/price</code> answered <b>$${grouped(Math.round(price))}</b> in <b>${Math.round(performance.now() - asked)} ms</b>.`;
+      });
+    </script>
+  </body>
+</html>
