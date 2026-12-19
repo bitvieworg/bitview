@@ -4,8 +4,8 @@
 use std::sync::Arc;
 
 use axum::{
-    Json,
-    body::Body,
+    BoxError, Json,
+    body::{Body, Bytes},
     extract::{Request, State},
     http::{
         HeaderMap, HeaderValue, Method, StatusCode,
@@ -15,7 +15,7 @@ use axum::{
     response::{IntoResponse, Response},
 };
 use bitview_http::{accepts, media_type};
-use http_body_util::BodyExt;
+use http_body_util::{BodyExt, LengthLimitError, Limited};
 use serde_json::json;
 use tokio::time::timeout;
 
@@ -79,20 +79,17 @@ pub async fn post(State(state): State<Arc<AppState>>, request: Request) -> Respo
 
 pub enum BodyError {
     TooLarge,
-    Failed(axum::Error),
+    Failed(BoxError),
 }
 
-/// A whole body, counted as it arrives whatever its framing says, refused past `max` bytes.
-pub async fn read_capped(mut body: Body, max: usize) -> Result<Vec<u8>, BodyError> {
-    let mut bytes = Vec::new();
-    while let Some(frame) = body.frame().await {
-        let data = frame.map_err(BodyError::Failed)?.into_data().unwrap_or_default();
-        if data.len() > max - bytes.len() {
-            return Err(BodyError::TooLarge);
-        }
-        bytes.extend_from_slice(&data);
+/// A whole body, counted as it arrives whatever its framing says, refused past `max` bytes. A body
+/// of one frame (a prepared answer) comes back as it is, without a copy.
+pub async fn read_capped(body: Body, max: usize) -> Result<Bytes, BodyError> {
+    match Limited::new(body, max).collect().await {
+        Ok(collected) => Ok(collected.to_bytes()),
+        Err(error) if error.is::<LengthLimitError>() => Err(BodyError::TooLarge),
+        Err(error) => Err(BodyError::Failed(error)),
     }
-    Ok(bytes)
 }
 
 /// `GET /mcp` (and its `HEAD`) is the page. As an event stream it is MCP's GET stream, which this server has not.

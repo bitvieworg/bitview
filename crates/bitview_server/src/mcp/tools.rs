@@ -5,7 +5,7 @@ use super::catalog::{Operation, ParameterLocation};
 
 const MAX_URL_BYTES: usize = 32 * 1024;
 
-/// The API path and query a tool call reads. The API judges the values; an error here is one only the bridge can see,
+/// The API path and query a tool call reads. The API judges the values; an error here is one only the tool layer can see,
 /// and names the argument and the fix for the model to act on.
 pub fn api_path(operation: &Operation, arguments: &Map<String, Value>) -> Result<String, String> {
     let tool = &operation.name;
