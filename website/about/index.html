@@ -367,10 +367,6 @@
       .uses span, .grew li span:last-child { color: var(--soft); }
       .grew li { grid-template-columns: 9ch 1fr; }
       .grew li span:first-child { font-family: Lilex, "Lilex Fallback", ui-monospace, monospace; font-size: 14px; padding-top: 2px; }
-      /* A value still on its way keeps its room, so nothing moves when the changelog arrives. */
-      .grew data:empty { display: inline-block; width: 6ch; height: 1em; vertical-align: -0.1em; background: var(--hair); border-radius: 4px; }
-      .grew span:first-child data:empty { width: 8ch; }
-      .grew [data-grew="count"]:empty { width: 3ch; }
       @media (min-width: 640px) { .uses li { grid-template-columns: 9em 1fr; } }
       section .probe { color: var(--ink); }
       .probe b { font-weight: 600; }
@@ -569,11 +565,13 @@
       <section id="who-uses-it"><h2>Who uses it?</h2><div><p><span data-fact="USED"></span>.</p></div></section>
       <section id="how-it-grew">
         <h2>How did it grow?</h2>
-        <ol class="grew" id="grew">
-          <li><span><data data-grew="start"></data></span><span>Work on it begins.</span></li>
-          <li><span><data data-grew="first-at"></data></span><span><data data-grew="first"></data>, the first release in the <a href="/changes/">changelog</a>.</span></li>
-          <li><span><data data-grew="moved-at"></data></span><span><data data-grew="moved"></data>: Bitcoin Research Kit becomes Bitview.</span></li>
-          <li><span><data data-grew="latest-at"></data></span><span><data data-grew="latest"></data>, the latest of the changelog’s <data data-grew="count"></data> releases.</span></li>
+        <ol class="grew">
+          <!-- grew -->
+          <li><span>Nov 2022</span><span>Work on it begins.</span></li>
+          <li><span>Jun 2025</span><span>v0.0.61, the first release in the <a href="/changes/">changelog</a>.</span></li>
+          <li><span>Oct 2026</span><span>v0.13.0: Bitcoin Research Kit becomes Bitview.</span></li>
+          <li><span>Dec 2026</span><span>v0.14.0, the latest of the changelog’s 102 releases.</span></li>
+          <!-- /grew -->
         </ol>
       </section>
       <section id="who-makes-it"><h2>Who makes it?</h2><div><p data-fact="WHO"></p></div></section>
@@ -609,18 +607,6 @@
       read("/api/oracle/price", "probe", { credentials: "omit" }).then((price) => {
         $("probe").innerHTML = `Your browser just asked this server for the price, with no key and no cookie: <code>GET /api/oracle/price</code> answered <b>$${grouped(Math.round(price))}</b> in <b>${Math.round(performance.now() - asked)} ms</b>.`;
       });
-
-      // How it grew: when work began (sponsors/data.js), then the changelog's releases, read with the page (~280 kB
-      // compressed): its first, the first from the mono repository (where Bitcoin Research Kit became Bitview), and its
-      // latest, with the count.
-      const month = (ym) => new Date(`${ym.slice(0, 7)}-01T00:00:00Z`).toLocaleDateString("en-GB", { month: "short", year: "numeric", timeZone: "UTC" });
-      Promise.all([import("/sponsors/data.js"), fetch("/changes/CHANGELOG.md").then((r) => (r.ok ? r.text() : Promise.reject(new Error(`/changes/CHANGELOG.md answered ${r.status}`))))]).then(([{ START }, text]) => {
-        const dated = [...text.matchAll(/^## \[(v[^\]]+)\]\(https:\/\/github\.com\/[^/]+\/([^/]+)\/[^)]*\) - (\d{4}-\d{2}-\d{2})$/gm)].map(([, version, repo, date]) => ({ version, repo, date })).reverse();
-        const first = dated[0], moved = dated.find((r) => r.repo === "mono"), latest = dated.at(-1);
-        if (!moved) throw new Error("no release from the mono repository in /changes/CHANGELOG.md");
-        const values = { start: month(START), "first-at": month(first.date), first: first.version, "moved-at": month(moved.date), moved: moved.version, "latest-at": month(latest.date), latest: latest.version, count: dated.length };
-        for (const el of $("grew").querySelectorAll("data")) el.textContent = el.value = values[el.dataset.grew];
-      }).catch((error) => { $("grew").innerHTML = "<li><span></span><span></span></li>"; $("grew").querySelector("span + span").textContent = `The changelog couldn’t be read (${error.message}).`; });
     </script>
   </body>
 </html>
