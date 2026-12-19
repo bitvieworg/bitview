@@ -92,26 +92,6 @@ impl Reader {
         Ok(())
     }
 
-    /// Advises the kernel to start reading `hint_len` bytes at each position in `positions`,
-    /// merging adjacent or overlapping spans in the same blk file. Advises even a single position
-    /// so callers reading multiple blocks or columns overlap their I/O.
-    pub fn advise_positions(&self, positions: &[BlkPosition], hint_len: usize) {
-        if positions.is_empty() || hint_len == 0 {
-            return;
-        }
-        let spans = merge_blk_spans(
-            positions
-                .iter()
-                .map(|&pos| (pos.blk_index(), u64::from(pos.offset()), hint_len)),
-        );
-        for (blk_index, start, end) in spans {
-            // Advisory only: ignore open errors so the subsequent read path reports any missing blk file.
-            if let Ok(file) = self.0.open_blk(blk_index) {
-                rawdb::advise_read(&file, start, (end - start) as usize);
-            }
-        }
-    }
-
     pub fn read_raw_bytes(&self, position: BlkPosition, size: usize) -> Result<Vec<u8>> {
         let file = self.0.open_blk(position.blk_index())?;
         self.read_raw_in(&file, position, size)
@@ -164,9 +144,48 @@ impl Reader {
             .collect()
     }
 
+    /// Up to `max_bytes` starting at each of `positions`, in order, clamped to each blk file's
+    /// length so a block near EOF never fails `read_exact_at`. Unique blk files are opened once,
+    /// merged ranges are advised together before any is read, and offsets within each file are
+    /// read in ascending order. A lone read skips advice.
+    pub fn read_raw_prefix_batch(
+        &self,
+        positions: &[BlkPosition],
+        max_bytes: usize,
+    ) -> Result<Vec<Vec<u8>>> {
+        let count = positions.len();
+        let mut entries: Vec<(BlkPosition, usize)> = positions
+            .iter()
+            .enumerate()
+            .map(|(idx, &position)| (position, idx))
+            .collect();
+        if count > 1 {
+            entries.sort_unstable_by_key(|&(pos, _)| (pos.blk_index(), pos.offset()));
+        }
+
+        let mut groups = Vec::new();
+        for group in entries.chunk_by(|a, b| a.0.blk_index() == b.0.blk_index()) {
+            let file = self.0.open_blk(group[0].0.blk_index())?;
+            let file_len = file.metadata()?.len();
+            if count > 1 {
+                advise_sorted_prefixes(&file, group, file_len, max_bytes);
+            }
+            groups.push((file, file_len, group));
+        }
+
+        let mut results = vec![Vec::new(); count];
+        for (file, file_len, group) in groups {
+            for &(pos, orig_idx) in group {
+                let size = clamped_len(file_len, pos, max_bytes);
+                results[orig_idx] = self.read_raw_in(&file, pos, size)?;
+            }
+        }
+        Ok(results)
+    }
+
     fn read_raw_in(&self, file: &File, position: BlkPosition, size: usize) -> Result<Vec<u8>> {
         let mut buffer = vec![0u8; size];
-        file.read_exact_at(&mut buffer, position.offset() as u64)?;
+        file.read_exact_at(&mut buffer, u64::from(position.offset()))?;
         XORIndex::at_offset(position.offset() as usize).bytes(&mut buffer, self.0.xor_bytes);
         Ok(buffer)
     }
@@ -183,17 +202,55 @@ impl Reader {
     }
 }
 
+fn clamped_len(file_len: u64, position: BlkPosition, max_bytes: usize) -> usize {
+    file_len
+        .saturating_sub(u64::from(position.offset()))
+        .min(max_bytes as u64) as usize
+}
+
+fn advise_sorted_prefixes(
+    file: &File,
+    group: &[(BlkPosition, usize)],
+    file_len: u64,
+    max_bytes: usize,
+) {
+    let mut span: Option<(u64, u64)> = None;
+    for &(pos, _) in group {
+        let size = clamped_len(file_len, pos, max_bytes);
+        if size == 0 {
+            continue;
+        }
+        let start = u64::from(pos.offset());
+        let end = start.saturating_add(size as u64);
+        match span {
+            Some((s, e)) if start <= e => span = Some((s, e.max(end))),
+            Some((s, e)) => {
+                rawdb::advise_read(file, s, (e - s) as usize);
+                span = Some((start, end));
+            }
+            None => span = Some((start, end)),
+        }
+    }
+    if let Some((s, e)) = span {
+        rawdb::advise_read(file, s, (e - s) as usize);
+    }
+}
+
 fn merge_blk_spans(spans: impl Iterator<Item = (u16, u64, usize)>) -> Vec<(u16, u64, u64)> {
     let mut merged: Vec<(u16, u64, u64)> = spans
         .map(|(blk_index, start, len)| (blk_index, start, start.saturating_add(len as u64)))
         .collect();
     merged.sort_unstable();
-    merged.dedup_by(|next, run| {
-        let joins = next.0 == run.0 && next.1 <= run.2;
-        if joins {
-            run.2 = run.2.max(next.2);
+    let mut out: Vec<(u16, u64, u64)> = Vec::with_capacity(merged.len());
+    for (blk_index, start, end) in merged {
+        if let Some(last) = out.last_mut()
+            && last.0 == blk_index
+            && start <= last.2
+        {
+            last.2 = last.2.max(end);
+        } else {
+            out.push((blk_index, start, end));
         }
-        joins
-    });
-    merged
+    }
+    out
 }
