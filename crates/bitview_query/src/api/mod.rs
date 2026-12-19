@@ -6,7 +6,7 @@ mod cpfp;
 mod json;
 mod mempool;
 mod mining;
-pub(crate) mod oracle;
+mod oracle;
 mod price;
 mod silent_payments;
 mod tx;

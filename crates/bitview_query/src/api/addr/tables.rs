@@ -10,13 +10,13 @@ use brk_types::{Bitcoin, BlockHash, Height, Sats};
 use serde::Serialize;
 use vecdb::ReadableVec;
 
-use crate::{Error, OptionData, PublicationCache, Query, RepresentationId, Result};
+use crate::{Error, OptionData, Query, RepresentationId, Result};
 
 impl Query {
     /// The exposed addresses by balance after the latest published block, as the JSON of
-    /// `ExposedBalances` with its identity: built once per publication.
+    /// `ExposedBalances` with its identity.
     pub fn exposed_balances(&self) -> Result<(Arc<[u8]>, RepresentationId)> {
-        self.tables_json(&self.0.exposed_balances, |tables, (height, hash, date)| {
+        self.tables_json(|tables, (height, hash, date)| {
             let (mut count, mut supply) = (0, Sats::ZERO);
             let mut bins = ExposedBalanceBins::default();
             for bin in tables.exposed.bins() {
@@ -39,10 +39,9 @@ impl Query {
     }
 
     /// Every funded address by type, exposure, last-signed year and balance after the latest
-    /// published block, as the JSON of `AddressBreakdown` with its identity: built once per
-    /// publication.
+    /// published block, as the JSON of `AddressBreakdown` with its identity.
     pub fn address_breakdown(&self) -> Result<(Arc<[u8]>, RepresentationId)> {
-        self.tables_json(&self.0.address_breakdown, |tables, (height, hash, date)| {
+        self.tables_json(|tables, (height, hash, date)| {
             let (mut count, mut supply) = (0, Sats::ZERO);
             let mut groups: Vec<(AddressBreakdownGroup, Sats)> = Vec::new();
             for cell in tables.breakdown.cells() {
@@ -97,12 +96,11 @@ impl Query {
         })
     }
 
-    /// A body built from the balance tables of the latest publication and its block, cached
-    /// for that publication. The tables are paired with the pin under the address state's
-    /// lock, as an address's stats are, then read after it is let go.
+    /// A body built from the balance tables of the latest publication and its block. The tables
+    /// are paired with the pin under the address state's lock, as an address's stats are, then
+    /// read after it is let go.
     fn tables_json<T: Serialize>(
         &self,
-        cache: &PublicationCache<(Arc<[u8]>, RepresentationId)>,
         build: impl FnOnce(&BalanceTables, (Height, BlockHash, Date)) -> T,
     ) -> Result<(Arc<[u8]>, RepresentationId)> {
         let state = self
@@ -117,22 +115,21 @@ impl Query {
         }
         let tables = state.tables().ok_or_else(|| Error::updating())?;
         drop(state);
-        cache.get_or_try_init(pin.revision(), move || {
-            let last = end
-                .decremented()
-                .ok_or_else(|| Error::NotFound("No published block".into()))?;
-            let hash = self.indexer().vecs().blocks.blockhash.collect_one(last).data()?;
-            let timestamp = self
-                .plugins()
-                .mappings
-                .timestamp
-                .monotonic
-                .collect_one(last)
-                .data()?;
-            Ok(RepresentationId::json(&build(
-                &tables,
-                (last, hash, Date::from(timestamp)),
-            )))
-        })
+        let last = end
+            .decremented()
+            .ok_or_else(|| Error::NotFound("No published block".into()))?;
+        let hash = self.indexer().vecs().blocks.blockhash.collect_one(last).data()?;
+        let timestamp = self
+            .plugins()
+            .mappings
+            .timestamp
+            .monotonic
+            .collect_one(last)
+            .data()?;
+        drop(pin);
+        Ok(RepresentationId::json(&build(
+            &tables,
+            (last, hash, Date::from(timestamp)),
+        )))
     }
 }
