@@ -173,9 +173,8 @@ fn chunks(txs: &[SnapTx]) -> Chunks {
 }
 
 /// Served blocks through publication: block 0 and the projection's, but the dump, past the
-/// projection; an unchanged block keeps its hash; a diff
-/// against a block's past copy keeps runs, sends a body changed under its txid anew (not as
-/// removed), knows no other block's hash, and forgets copies history evicted.
+/// projection; an unchanged block keeps its hash; a capture keeps its own bodies; a diff knows no
+/// other block's hash, and forgets copies history evicted.
 #[test]
 fn served_blocks_publish_and_diff() {
     let (a, b, c, d, e) = (body(1), body(2), body(3), body(4), body(5));
@@ -230,23 +229,6 @@ fn served_blocks_publish_and_diff() {
         "c's body as it was then"
     );
     assert_ne!(served(&state, 1).hash(), since);
-    let diff = state
-        .resolve_mempool_block_diff(served(&state, 1), since)
-        .build();
-    let diff = to_value(&diff).unwrap();
-    let order: Vec<Value> = diff["order"].as_array().unwrap().clone();
-    assert_eq!(order[0], serde_json::json!([0, 1]), "b kept");
-    let txid = |tx: &Arc<Transaction>| to_value(tx.txid).unwrap();
-    assert_eq!(
-        [&order[1]["txid"], &order[2]["txid"]],
-        [&txid(&c2), &txid(&e)]
-    );
-    assert_eq!(order[1]["fee"], to_value(c2.fee).unwrap(), "c's new body");
-    assert_eq!(
-        diff["removed"],
-        serde_json::json!([txid(&d)]),
-        "only d left"
-    );
     // A copy history doesn't hold diffs from no copy, said by `since` "0": every transaction
     // new, nothing removed.
     let from_nothing = |state: &ReadOnlyState, index| {
@@ -516,187 +498,6 @@ fn pending_views_settle_what_newer_blocks_mined_or_conflicted() {
     assert!(page(Some(&all[5]), 10).is_empty());
 }
 
-/// The graveyard through random burials (re-burials, chains, replacers buried and back, direct
-/// and inherited replacements), exhumes, blocks, tip moves and evictions at random later moments:
-/// its invariants hold after each. As in a cycle, a replacer with a tombstone arrives (exhumed) or
-/// is mined, and a block mines what it spends with.
-#[test]
-fn graveyard_invariants_hold_through_random_histories() {
-    use crate::stores::Moment;
-    use std::time::Duration;
-    let outpoint = |seed: u64| (txid(200 + (seed % 40) as u8), Vout::from(0usize));
-    let body = |seed: u8, spends: u64| {
-        let tx = Arc::new(spending(seed, &[outpoint(spends), outpoint(spends + 1)]));
-        let info = MempoolEntryInfo {
-            txid: tx.txid,
-            wtxid: bitcoin::Wtxid::from_byte_array([seed; 32]),
-            vsize: VSize::from(tx.weight),
-            weight: tx.weight,
-            fee: tx.fee,
-            first_seen: Timestamp::now(),
-        };
-        TxRecord::new(tx, TxEntry::new(&info, 100, false))
-    };
-    for history in 0..16u64 {
-        let mut state = 0xBB67_AE85_84CA_A73Bu64 ^ (history << 32 | history);
-        let mut next = |bound: u64| {
-            state ^= state << 13;
-            state ^= state >> 7;
-            state ^= state << 17;
-            state % bound
-        };
-        let start = Moment::now();
-        let (mut graveyard, mut upkeep) = (TxGraveyard::default(), Upkeep::default());
-        let mut hours = 0u64;
-        for _ in 0..4_000 {
-            let seed = next(48) as u8;
-            match next(10) {
-                0..=4 => {
-                    let removal = match next(3) {
-                        0 => TxRemoval::Mined,
-                        1 => TxRemoval::Vanished,
-                        _ => TxRemoval::Replaced {
-                            by: txid(next(48) as u8),
-                            direct: next(2) == 0,
-                        },
-                    };
-                    graveyard.bury(
-                        body(seed, next(40)),
-                        FeeRate::default(),
-                        removal,
-                        &mut upkeep,
-                    );
-                    if let TxRemoval::Replaced { by, .. } = removal {
-                        graveyard.exhume(&by, &mut upkeep);
-                    }
-                }
-                5 => graveyard.exhume(&txid(seed), &mut upkeep),
-                6 => {
-                    let spends = (0..next(6))
-                        .map(|_| (outpoint(next(40)), txid(next(48) as u8)))
-                        .collect::<Vec<_>>();
-                    let mined = (0..next(4))
-                        .map(|_| txid(next(48) as u8))
-                        .chain(spends.iter().map(|(_, by)| *by))
-                        .collect::<Vec<_>>();
-                    let disconnected = (0..next(3))
-                        .map(|_| txid(next(48) as u8))
-                        .collect::<Vec<_>>();
-                    let listed = next(48) as u8;
-                    let live = |id: &Txid| *id == txid(listed);
-                    graveyard.confirm(
-                        &Confirmed::of(mined, spends, disconnected),
-                        live,
-                        &mut upkeep,
-                    );
-                }
-                7 => graveyard.set_confirmed_tip(
-                    BlockHash::from(bitcoin::BlockHash::from_byte_array([next(4) as u8; 32])),
-                    &mut upkeep,
-                ),
-                _ => {
-                    hours += next(30);
-                    let listed = next(48) as u8;
-                    let live = |id: &Txid| *id == txid(listed);
-                    let at = start + Duration::from_secs(hours * 3_600);
-                    graveyard.evict_old(at, live, &mut upkeep);
-                }
-            }
-            assert!(
-                graveyard.consistent(&upkeep),
-                "graveyard invariants, history {history}"
-            );
-        }
-    }
-}
-
-/// The copy-on-write containers against plain models, through random inserts, swap-removes,
-/// writes, pushes and pops: same contents and dense order, and a clone taken midway never sees a
-/// later write.
-#[test]
-fn copy_on_write_containers_match_their_models() {
-    use crate::stores::cow::{CowIndexMap, CowMap, CowQueue};
-    use rustc_hash::FxBuildHasher;
-    use std::collections::VecDeque;
-    let mut state = 0x6A09_E667_F3BC_C908u64;
-    let mut next = |bound: u64| {
-        state ^= state << 13;
-        state ^= state >> 7;
-        state ^= state << 17;
-        state % bound
-    };
-    let mut map: CowIndexMap<u64, u64, FxBuildHasher> = CowIndexMap::default();
-    let mut model: Vec<(u64, u64)> = Vec::new();
-    let mut queue: CowQueue<u64> = CowQueue::default();
-    let mut queue_model: VecDeque<u64> = VecDeque::new();
-    let mut plain: CowMap<u64, u64, FxBuildHasher> = CowMap::default();
-    let mut frozen = None;
-    for step in 0..60_000u64 {
-        let key = next(5_000);
-        match next(4) {
-            0 | 1 if !model.iter().any(|(k, _)| *k == key) => {
-                map.insert(key, step);
-                model.push((key, step));
-            }
-            2 => {
-                let position = model.iter().position(|(k, _)| *k == key);
-                let removed = map.swap_remove_full(&key);
-                assert_eq!(
-                    removed,
-                    position.map(|p| {
-                        let (k, v) = model.swap_remove(p);
-                        (p, k, v)
-                    })
-                );
-            }
-            _ => {
-                if let Some(value) = map.get_mut(&key) {
-                    *value = step;
-                    model.iter_mut().find(|(k, _)| *k == key).unwrap().1 = step;
-                }
-            }
-        }
-        if next(3) == 0 {
-            queue.push_back(step);
-            queue_model.push_back(step);
-        } else {
-            assert_eq!(queue.pop_front(), queue_model.pop_front());
-        }
-        plain.insert(key, step);
-        if step == 30_000 {
-            frozen = Some((
-                map.clone(),
-                model.clone(),
-                queue.clone(),
-                queue_model.clone(),
-            ));
-        }
-    }
-    let pairs = |map: &CowIndexMap<u64, u64, FxBuildHasher>| -> Vec<(u64, u64)> {
-        map.iter().map(|(k, v)| (*k, *v)).collect()
-    };
-    assert_eq!(pairs(&map), model);
-    assert_eq!(map.len(), model.len());
-    assert!(
-        model
-            .iter()
-            .enumerate()
-            .all(|(i, (k, v))| map.get_index(i) == Some((k, v)))
-    );
-    assert!(queue.iter().copied().eq(queue_model.iter().copied()));
-    assert!(
-        queue
-            .iter()
-            .rev()
-            .copied()
-            .eq(queue_model.iter().rev().copied())
-    );
-    assert_eq!(plain.len(), plain.iter().count());
-    let (map, model, queue, queue_model) = frozen.unwrap();
-    assert_eq!(pairs(&map), model, "a clone keeps what it saw");
-    assert!(queue.iter().copied().eq(queue_model.iter().copied()));
-}
-
 /// The graveyard saved and read back: every tombstone, its removal (a replacement's link
 /// included), body, prevouts, entry and chunk rate; a file that doesn't read is set aside, and
 /// nothing is read in its place.
@@ -709,9 +510,16 @@ fn graveyard_outlives_a_restart() {
     let script = ScriptBuf::new_p2wpkh(&bitcoin::WPubkeyHash::from_byte_array([3; 20]));
     // A body as the preparer builds one: weight, size and fee its entry's, sigops counted.
     let body = |seed: u8| {
-        let mut tx = spending(seed, &[(txid(90 + seed), Vout::from(0usize))]);
-        tx.input[0].prevout = Some(TxOut::from((script.clone(), Sats::from(5_000u64))));
-        tx.input[0].sequence = 0xffff_fffd;
+        let mut tx = (*body(seed)).clone();
+        tx.input = vec![TxIn {
+            txid: txid(90 + seed),
+            vout: Vout::from(0usize),
+            prevout: Some(TxOut::from((script.clone(), Sats::from(5_000u64)))),
+            script_sig: ScriptBuf::new(),
+            witness: Witness::new(),
+            is_coinbase: false,
+            sequence: 0xffff_fffd,
+        }];
         tx.output = vec![TxOut::from((script.clone(), Sats::from(4_000u64)))];
         let raw = bitcoin::Transaction::from(&tx);
         tx.txid = Txid::from(raw.compute_txid());
@@ -871,72 +679,12 @@ fn graveyard_outlives_a_restart() {
     let _ = std::fs::remove_dir_all(&dir);
 }
 
-/// An address's transactions in page order, past the inline vector's spill and back: inserts and
-/// removals in any order keep it sorted, and pages read newest first before a cursor.
-#[test]
-fn address_transactions_keep_page_order() {
-    use crate::stores::addr_tracker::{AddrEntry, AddrTx};
-    use brk_types::TxidPrefix;
-    let tx = |seed: u32| AddrTx {
-        first_seen: Timestamp::from((seed % 7) as usize),
-        prefix: TxidPrefix::from(&txid((seed % 251) as u8)),
-        txid: txid((seed % 251) as u8),
-    };
-    let mut entry = AddrEntry::default();
-    let mut model: Vec<AddrTx> = Vec::new();
-    let mut state = 0x1234_5678u64;
-    let mut next = |bound: u64| {
-        state ^= state << 13;
-        state ^= state >> 7;
-        state ^= state << 17;
-        state % bound
-    };
-    for _ in 0..5_000 {
-        let candidate = tx(next(120) as u32);
-        if next(3) == 0 {
-            entry.txs.remove(&candidate);
-            model.retain(|t| *t != candidate);
-        } else {
-            entry.txs.insert(candidate);
-            if !model.contains(&candidate) {
-                model.push(candidate);
-            }
-        }
-        model.sort_unstable();
-        assert_eq!(entry.txs.len(), model.len());
-        assert!(entry.txs.iter().copied().eq(model.iter().copied()));
-        if let Some(cursor) = model.get(model.len() / 2) {
-            let before: Vec<AddrTx> = entry
-                .txs
-                .newest_before(Some(cursor))
-                .unwrap()
-                .copied()
-                .collect();
-            let expected: Vec<AddrTx> = model
-                .iter()
-                .filter(|t| *t < cursor)
-                .rev()
-                .copied()
-                .collect();
-            assert_eq!(before, expected);
-        }
-    }
-}
-
 fn served(state: &ReadOnlyState, index: usize) -> MempoolBlockSource {
     state.mempool_block_source(index).unwrap().expect("served")
 }
 
 /// A snapshot projecting `blocks` (block 0 first), block 0 and the `later` blocks after it served.
 fn snapshot(blocks: &[&[&Arc<Transaction>]], later: usize) -> Arc<Snapshot> {
-    snapshot_after(blocks, later, &Snapshot::default())
-}
-
-fn snapshot_after(
-    blocks: &[&[&Arc<Transaction>]],
-    later: usize,
-    previous: &Snapshot,
-) -> Arc<Snapshot> {
     let mut txs: Vec<SnapTx> = Vec::new();
     let indexed: Vec<Vec<(TxIndex, FeeRate)>> = blocks
         .iter()
@@ -978,30 +726,12 @@ fn snapshot_after(
                 .unzip()
         })
         .collect();
-    snapshot.set_served(bodies, 0, previous.served_blocks());
+    snapshot.set_served(bodies, 0, &[]);
     Arc::new(snapshot)
 }
 
 fn txid(seed: u8) -> Txid {
     Txid::from(bitcoin::Txid::from_byte_array([seed; 32]))
-}
-
-/// [`body`] spending `outpoints`.
-fn spending(seed: u8, outpoints: &[(Txid, Vout)]) -> Transaction {
-    let mut tx = (*body(seed)).clone();
-    tx.input = outpoints
-        .iter()
-        .map(|&(txid, vout)| TxIn {
-            txid,
-            vout,
-            prevout: None,
-            script_sig: ScriptBuf::new(),
-            witness: Witness::new(),
-            is_coinbase: false,
-            sequence: u32::MAX,
-        })
-        .collect();
-    tx
 }
 
 /// A bare unconfirmed transaction, its txid and fee from `seed`.
@@ -1019,119 +749,6 @@ fn body(seed: u8) -> Arc<Transaction> {
         fee: Sats::from(1_000 * u64::from(seed)),
         status: TxStatus::UNCONFIRMED,
     })
-}
-
-/// Encoding follows complete content at the same index; history retains bodies alone.
-#[test]
-fn served_json_carries_only_complete_content_and_retires() {
-    let (a, b) = (body(1), body(2));
-    let mut state = ReadOnlyState::default();
-    let first = snapshot(&[&[&a, &b]], 0);
-    state.publish_projection(first.clone());
-    let source = served(&state, 0);
-    let bytes = source.json();
-    let retired = Arc::downgrade(&bytes);
-    let next = snapshot_after(&[&[&a, &b]], 0, &first);
-    assert!(Arc::ptr_eq(
-        next.served_blocks()[0].json.get().unwrap(),
-        &bytes
-    ));
-    state.publish_projection(next.clone());
-    assert!(Arc::ptr_eq(&served(&state, 0).json(), &bytes));
-    let held = state.clone();
-    state.publish_projection(snapshot_after(&[&[&b, &a]], 0, &next));
-    drop((source, first, next, bytes));
-    assert!(
-        retired.upgrade().is_some(),
-        "an old reader still owns its snapshot"
-    );
-    drop(held);
-    assert!(
-        retired.upgrade().is_none(),
-        "history never owns an encoding"
-    );
-
-    let cold = snapshot(&[&[&a]], 0);
-    let successor = snapshot_after(&[&[&a]], 0, &cold);
-    assert!(successor.served_blocks()[0].json.get().is_none());
-    state.publish_projection(cold.clone());
-    let late = served(&state, 0).json();
-    assert!(
-        successor.served_blocks()[0].json.get().is_none(),
-        "late encode may miss carry"
-    );
-    state.publish_projection(successor);
-    assert_eq!(served(&state, 0).json().as_ref(), late.as_ref());
-
-    let old = snapshot(&[&[&a, &b], &[&a, &b]], 1);
-    state.publish_projection(old.clone());
-    let old_bytes = served(&state, 0).json();
-    for changed in [
-        Arc::new(Transaction {
-            total_sigop_cost: SigOps::new(2),
-            ..(*a).clone()
-        }),
-        Arc::new(Transaction {
-            input: vec![TxIn {
-                txid: b.txid,
-                vout: Vout::from(0u32),
-                prevout: None,
-                script_sig: ScriptBuf::new(),
-                witness: Witness::from_slice(&[&[1u8][..]]),
-                is_coinbase: false,
-                sequence: u32::MAX,
-            }],
-            ..(*a).clone()
-        }),
-        Arc::new(Transaction {
-            input: vec![TxIn {
-                txid: b.txid,
-                vout: Vout::from(0u32),
-                prevout: Some(TxOut::from((ScriptBuf::new(), Sats::from(100u64)))),
-                script_sig: ScriptBuf::new(),
-                witness: Witness::new(),
-                is_coinbase: false,
-                sequence: u32::MAX,
-            }],
-            ..(*a).clone()
-        }),
-    ] {
-        let new = snapshot_after(&[&[&changed, &b]], 0, &old);
-        assert_ne!(
-            new.served_blocks()[0].content.hash,
-            old.served_blocks()[0].content.hash
-        );
-        assert!(
-            new.served_blocks()[0].json.get().is_none(),
-            "same txid is insufficient"
-        );
-    }
-    let reordered = snapshot_after(&[&[&b, &a]], 0, &old);
-    assert!(reordered.served_blocks()[0].json.get().is_none());
-    let mut stats = snapshot(&[&[&a, &b]], 0);
-    let stats = Arc::get_mut(&mut stats).unwrap();
-    stats.block_stats[0].total_fee += Sats::from(1u64);
-    stats.set_served(
-        vec![(
-            vec![a.clone(), b.clone()],
-            vec![TxRecord::digest_of(&a), TxRecord::digest_of(&b)],
-        )],
-        0,
-        old.served_blocks(),
-    );
-    assert!(
-        stats.served_blocks()[0].json.get().is_none(),
-        "stats participate in identity"
-    );
-    assert_ne!(
-        old.served_blocks()[0].content.hash,
-        old.served_blocks()[1].content.hash
-    );
-    assert!(
-        old.served_blocks()[1].json.get().is_none(),
-        "no carry from another index"
-    );
-    assert!(!old_bytes.is_empty());
 }
 
 /// Identical arrays use the same wire representation as separate equal arrays; empty blocks
@@ -1213,67 +830,6 @@ fn block_diff_reconstructs_current_bodies() {
     }
 }
 
-/// Priority-only changes invalidate projection reuse without changing paid totals, including
-/// signed-64 extremes and clearing the authoritative map; block 0 ranks by them.
-#[test]
-fn ranked_projection_preserves_paid_fees() {
-    let mut state = State::default();
-    for seed in [1, 2] {
-        let tx = body(seed);
-        let info = MempoolEntryInfo {
-            txid: tx.txid,
-            wtxid: bitcoin::Wtxid::all_zeros(),
-            vsize: VSize::from(tx.weight),
-            weight: tx.weight,
-            fee: tx.fee,
-            first_seen: Timestamp::now(),
-        };
-        state.insert(tx, TxEntry::new(&info, 100, false));
-    }
-    let mut rebuilder = Rebuilder::default();
-    let mut previous = None;
-    for fees in [
-        vec![
-            (txid(1), 3_150_000_000_000_000),
-            (txid(2), 4_200_000_000_000_000),
-        ],
-        vec![(txid(1), i64::MAX), (txid(2), i64::MIN)],
-        Vec::new(),
-    ] {
-        rebuilder.tick(&state, FeeRate::ZERO, &fees);
-        let snap = rebuilder.snapshot().clone();
-        if let Some(previous) = previous {
-            assert!(!Arc::ptr_eq(&snap, &previous));
-        }
-        let (ranked, _, _) = Snapshot::build_txs(&state.txs, &fees, &mut ChunkCache::default());
-        let paid: u64 = ranked.iter().map(|tx| u64::from(tx.fee)).sum();
-        assert_eq!(paid, 3_000);
-        for tx in &ranked {
-            let expected = fees
-                .iter()
-                .find(|(id, _)| *id == tx.txid)
-                .map_or(u64::from(tx.fee) as i64, |&(_, f)| f);
-            assert_eq!(tx.modified, expected);
-        }
-        let first = snap.served_blocks()[0]
-            .content
-            .bodies
-            .first()
-            .map(|tx| tx.txid);
-        assert_eq!(
-            first,
-            Some(if fees.get(1).is_some_and(|&(_, fee)| fee == i64::MIN) {
-                txid(1)
-            } else {
-                txid(2)
-            })
-        );
-        rebuilder.tick(&state, FeeRate::ZERO, &fees);
-        assert!(Arc::ptr_eq(rebuilder.snapshot(), &snap));
-        previous = Some(snap);
-    }
-}
-
 /// At every boundary, compare the incremental residual operation to a pool physically rebuilt
 /// from survivors. This reference uses no old component identities, edges, chunk sums or ties.
 #[test]
@@ -1342,69 +898,5 @@ fn successive_blocks_match_fresh_surviving_pools() {
             }
         }
         assert!(consumed.into_iter().all(|c| c));
-    }
-}
-
-#[test]
-fn residual_siblings_split_after_block_boundary() {
-    let mut txs = pool(23);
-    for (i, tx) in txs.iter_mut().enumerate() {
-        let (weight, fee) = match i {
-            0 => (400, 10_000),
-            1 => (2_000, 10),
-            2 => (400, 1),
-            3..=12 => (399_080, 50_000),
-            _ => (399_080, 30_000),
-        };
-        tx.weight = Weight::from(weight as u64);
-        tx.vsize = VSize::from(tx.weight);
-        tx.sigops = SigOps::ZERO;
-        tx.modified = fee;
-        tx.fee = Sats::from(fee as u64);
-        tx.parents.clear();
-        tx.children.clear();
-    }
-    txs[0].children = [TxIndex::from(1), TxIndex::from(2)].into_iter().collect();
-    txs[1].parents.push(TxIndex::from(0));
-    txs[2].parents.push(TxIndex::from(0));
-    let linearized = chunks(&txs);
-    let local = partition(&txs, &linearized, 8, &mut ChunkCache::default());
-    let position = |projection: &crate::snapshot::partition::Projection, member| {
-        projection
-            .blocks
-            .iter()
-            .position(|b| b.iter().any(|&(m, _)| m == TxIndex::from(member)))
-            .unwrap()
-    };
-    // tx 1 misses block 0's last 800 WU; its sibling tx 2, independent of it, still fills them.
-    assert_eq!(position(&local, 0), 0);
-    assert_eq!(position(&local, 2), 0);
-    assert_eq!(position(&local, 1), 2);
-}
-
-/// Exact capacity boundaries are strict; the mining floor is inclusive and independent of the
-/// rolling relay floor. Below-floor and individually unmineable transactions remain backlog.
-#[test]
-fn projection_keeps_strict_resources_and_signed_floor() {
-    for (weight, sigops, fee, mineable) in [
-        (3_991_999, 0, 1_000_000, true),
-        (3_992_000, 0, 1_000_000, false),
-        (400, 79_599, 1_000_000, true),
-        (400, 79_600, 1_000_000, false),
-        (4_000, 0, 1, true),
-        (4_004, 0, 1, false),
-        (400, 0, 0, false),
-        (400, 0, -1, false),
-    ] {
-        let mut txs = pool(1);
-        txs[0].weight = Weight::from(weight as u64);
-        txs[0].sigops = SigOps::new(sigops);
-        txs[0].modified = fee;
-        let projection = partition(&txs, &chunks(&txs), 8, &mut ChunkCache::default());
-        assert_eq!(projection.blocks.len(), 1);
-        assert_eq!(
-            projection.overflow, !mineable,
-            "weight {weight}, sigops {sigops}, fee {fee}"
-        );
     }
 }

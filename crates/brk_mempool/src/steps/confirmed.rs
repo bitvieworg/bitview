@@ -122,23 +122,6 @@ impl Confirmed {
         self.disconnected.iter()
     }
 
-    /// Blocks that mined `txids`, spent `spends` (each outpoint with its spender) and took
-    /// `disconnected` off the chain.
-    #[cfg(test)]
-    pub(crate) fn of(
-        txids: impl IntoIterator<Item = Txid>,
-        spends: impl IntoIterator<Item = ((Txid, Vout), Txid)>,
-        disconnected: impl IntoIterator<Item = Txid>,
-    ) -> Self {
-        Self {
-            txids: txids.into_iter().collect(),
-            spends: spends.into_iter().collect(),
-            disconnected: disconnected.into_iter().collect(),
-            path: Vec::new(),
-            error: None,
-        }
-    }
-
     pub fn mined(&self, txid: &Txid) -> bool {
         self.txids.contains(txid)
     }
