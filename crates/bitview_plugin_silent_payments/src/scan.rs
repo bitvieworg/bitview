@@ -71,15 +71,12 @@ impl BlockScan {
     }
 }
 
-/// The scan's own workers, half the cores. On the global pool a batch's blocks of curve math keep
-/// every worker busy, and the jobs other plugins hand in from their own threads (the addresses
-/// plugin's block loop, the sync's critical path) wait until the batch runs dry. Here the cores are
-/// shared by the operating system and the global pool stays free for the others: on the bench
-/// mini the sync's tail took 41-60 s less (two fresh-boot pairs, 2026-11-25), though the scan
-/// itself runs ~74% longer.
+/// The scan's own workers, sized to the global pool's width. Keeping a private pool stops curve
+/// math from stalling other plugins on the global Rayon pool while the OS shares the cores, and
+/// lets the scan use every core once the other plugins finish.
 static POOL: LazyLock<Option<ThreadPool>> = LazyLock::new(|| {
     ThreadPoolBuilder::new()
-        .num_threads(current_num_threads().div_ceil(2))
+        .num_threads(current_num_threads())
         .thread_name(|index| format!("silent-payments-{index}"))
         .build()
         .ok()
