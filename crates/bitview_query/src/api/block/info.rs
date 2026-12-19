@@ -242,25 +242,18 @@ impl Query {
         }
 
         Ok(move || {
-            // Always advise `.blk` header + coinbase spans on the uncached path: small per-height
-            // columns are usually resident in production while the ~700 GB `.blk` files are cold.
-            reader.advise_positions(&columns.positions, HEADER_AND_COINBASE_BYTES);
+            let prefixes =
+                reader.read_raw_prefix_batch(&columns.positions, HEADER_AND_COINBASE_BYTES)?;
             let mut blocks = Vec::with_capacity(count);
 
             for i in (0..count).rev() {
                 let tx_count = columns.tx_counts[i];
-
-                // Single reader for header + coinbase (adjacent in blk file).
-                // Read failures must not produce partial block data.
-                let mut blk = reader
-                    .reader_at(columns.positions[i])
-                    .map_err(|_| Error::Internal("Failed to open block reader"))?;
-                let mut raw_header = [0u8; HEADER_SIZE];
-                blk.read_exact(&mut raw_header)
-                    .map_err(|_| Error::Internal("Failed to read block header"))?;
+                let Some((raw_header, mut rest)) = prefixes[i].split_at_checked(HEADER_SIZE) else {
+                    return Err(Error::Internal("Failed to read block header"));
+                };
                 let id = blockhashes[i];
-                let header = Self::decode_header(&raw_header, &id)?;
-                let varint_len = Self::read_block_tx_count(&mut blk, tx_count)?;
+                let header = Self::decode_header(raw_header, &id)?;
+                let varint_len = Self::read_block_tx_count(&mut rest, tx_count)?;
                 let Coinbase {
                     raw_hex: coinbase_raw,
                     primary_address: coinbase_address,
@@ -272,7 +265,19 @@ impl Query {
                     weight: coinbase_weight,
                     lock_time: coinbase_lock_time,
                     sequence: coinbase_sequence,
-                } = Coinbase::parse(blk)?;
+                } = match Coinbase::parse_prefix(rest)? {
+                    Some(coinbase) => coinbase,
+                    None => {
+                        let mut blk = reader
+                            .reader_at(columns.positions[i])
+                            .map_err(|_| Error::Internal("Failed to open block reader"))?;
+                        let mut skip = [0u8; HEADER_SIZE];
+                        blk.read_exact(&mut skip)
+                            .map_err(|_| Error::Internal("Failed to read block header"))?;
+                        Self::read_block_tx_count(&mut blk, tx_count)?;
+                        Coinbase::parse(blk)?
+                    }
+                };
 
                 let info = columns.info(i, id, header, tx_count);
                 let (weight, size) = (info.weight, info.size);

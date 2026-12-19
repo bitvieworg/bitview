@@ -1,7 +1,10 @@
 use std::io::Read;
 
 use bitcoin::{
-    Address as BitcoinAddress, Transaction, consensus::Decodable, hex::DisplayHex, io::FromStd,
+    Address as BitcoinAddress, Transaction,
+    consensus::{Decodable, encode::Error as EncodeError},
+    hex::DisplayHex,
+    io::{ErrorKind as IoErrorKind, FromStd},
 };
 use brk_types::{Address, Height, Hex, Timestamp, Weight};
 
@@ -30,24 +33,33 @@ pub(super) struct Coinbase {
 }
 
 impl Coinbase {
+    /// Parse a coinbase from a raw byte prefix. Returns `Ok(None)` when the coinbase extends
+    /// past `bytes` so the caller can fall back to streaming from the blk file.
+    pub(super) fn parse_prefix(mut bytes: &[u8]) -> Result<Option<Self>> {
+        match Transaction::consensus_decode(&mut bytes) {
+            Ok(tx) => Ok(Some(Self::from_tx(tx))),
+            Err(EncodeError::Io(e)) if e.kind() == IoErrorKind::UnexpectedEof => Ok(None),
+            Err(_) => Err(Error::Internal("Failed to decode coinbase transaction")),
+        }
+    }
+
     pub(super) fn parse(reader: impl Read) -> Result<Self> {
         let tx = Transaction::consensus_decode(&mut FromStd::new(reader))
             .map_err(|_| Error::Internal("Failed to decode coinbase transaction"))?;
+        Ok(Self::from_tx(tx))
+    }
 
+    fn from_tx(tx: Transaction) -> Self {
         let total_size = tx.total_size();
-        let lock_time = tx.lock_time.to_consensus_u32();
-        let sequence = tx.input.first().map_or(u32::MAX, |input| input.sequence.0);
         let weight = Weight::from(tx.weight().to_wu());
-
-        let scriptsig_bytes: Vec<u8> = tx
-            .input
-            .first()
-            .map(|input| input.script_sig.as_bytes().to_vec())
-            .unwrap_or_default();
+        let lock_time = tx.lock_time.to_consensus_u32();
+        let (sequence, scriptsig_bytes) = match tx.input.into_iter().next() {
+            Some(input) => (input.sequence.0, input.script_sig.into_bytes()),
+            None => (u32::MAX, Vec::new()),
+        };
 
         let raw_hex = Hex::from(scriptsig_bytes.to_lower_hex_string());
-
-        let scriptsig_ascii: String = scriptsig_bytes.iter().map(|&b| b as char).collect();
+        let scriptsig_ascii: String = scriptsig_bytes.iter().map(|&b| char::from(b)).collect();
 
         let mut addresses: Vec<Address> = tx
             .output
@@ -71,7 +83,7 @@ impl Coinbase {
             .map(|output| output.script_pubkey.to_asm_string())
             .unwrap_or_default();
 
-        Ok(Coinbase {
+        Coinbase {
             raw_hex,
             primary_address,
             addresses,
@@ -82,7 +94,7 @@ impl Coinbase {
             weight,
             lock_time,
             sequence,
-        })
+        }
     }
 
     /// Parse OCEAN DATUM protocol miner names from a coinbase scriptsig.
