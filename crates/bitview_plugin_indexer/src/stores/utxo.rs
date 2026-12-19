@@ -25,6 +25,11 @@ impl UtxoKey {
         bytes[8..].copy_from_slice(&(vout as u16).to_be_bytes());
         Self(bytes)
     }
+
+    /// Low 16 bits of the vout stored in the key (exact whenever `vout <= u16::MAX`).
+    pub(crate) fn low_vout(&self) -> u32 {
+        u32::from(u16::from_be_bytes([self.0[8], self.0[9]]))
+    }
 }
 
 brk_types::impl_store_value!(UtxoKey, [u8; 10]);

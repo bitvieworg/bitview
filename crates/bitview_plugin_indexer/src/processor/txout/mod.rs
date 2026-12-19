@@ -91,8 +91,8 @@ pub fn finalize_outputs(
     scripts: &mut ScriptsVecs,
     op_return_vecs: &mut OpReturnVecs,
     addr_hash_stores: &mut ByAddrType<Store<AddrHash, TypeIndex>>,
-    addr_tx_index_stores: &mut ByAddrType<Store<AddrIndexTxIndex, Unit>>,
-    addr_outpoint_stores: &mut ByAddrType<Store<AddrIndexOutPoint, Unit>>,
+    mut addr_tx_index_stores: Option<&mut ByAddrType<Store<AddrIndexTxIndex, Unit>>>,
+    mut addr_outpoint_stores: Option<&mut ByAddrType<Store<AddrIndexOutPoint, Unit>>>,
     utxos: &mut Utxos,
     txouts: &mut [ProcessedOutput],
     addresses: &mut BlockAddresses,
@@ -221,21 +221,25 @@ pub fn finalize_outputs(
                 let addr_type = output_type;
                 let addr_index = type_index;
 
-                addr_tx_index_stores
-                    .get_mut_unwrap(addr_type)
-                    .insert(AddrIndexTxIndex::from((addr_index, tx_index)), Unit);
+                if let Some(stores) = addr_tx_index_stores.as_deref_mut() {
+                    stores
+                        .get_mut_unwrap(addr_type)
+                        .insert(AddrIndexTxIndex::from((addr_index, tx_index)), Unit);
+                }
 
-                let outpoints = addr_outpoint_stores.get_mut_unwrap(addr_type);
-                outpoints.insert(
-                    AddrIndexOutPoint::from((addr_index, OutPoint::new(tx_index, vout))),
-                    Unit,
-                );
-                // The overwritten output left the set unspent: drop it from its address.
-                if let Some(overwritten) = overwritten {
-                    outpoints.remove(AddrIndexOutPoint::from((
-                        addr_index,
-                        OutPoint::new(overwritten, vout),
-                    )));
+                if let Some(stores) = addr_outpoint_stores.as_deref_mut() {
+                    let outpoints = stores.get_mut_unwrap(addr_type);
+                    outpoints.insert(
+                        AddrIndexOutPoint::from((addr_index, OutPoint::new(tx_index, vout))),
+                        Unit,
+                    );
+                    // The overwritten output left the set unspent: drop it from its address.
+                    if let Some(overwritten) = overwritten {
+                        outpoints.remove(AddrIndexOutPoint::from((
+                            addr_index,
+                            OutPoint::new(overwritten, vout),
+                        )));
+                    }
                 }
             }
         }

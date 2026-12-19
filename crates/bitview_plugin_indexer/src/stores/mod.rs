@@ -1,15 +1,18 @@
 use std::{
     ops::{Range, RangeBounds},
     panic::resume_unwind,
-    path::Path,
+    path::{Path, PathBuf},
+    sync::Arc,
     thread,
     time::Instant,
 };
 
+use arc_swap::ArcSwapOption;
 use bitview_primitives::{
     AddrHash, AddrTypeId, BlockHashPrefix, ByAddrType, Index40, TxOutIndex, TypeIndex,
 };
 use brk_error::{Error, OptionData, Result};
+use brk_exit::Exit;
 use brk_store::{AnyStore, Kind, PendingIngest, Ready, Store, StoreView, open_database};
 use brk_types::{Height, OutPoint, OutputType, TxIndex, TxidPrefix, Unit, Version, Vout};
 use fjall::Database;
@@ -22,11 +25,16 @@ use crate::{Lengths, constants::overwritten_tx_index};
 use checkpoint::StoresCheckpoint;
 
 mod addr_keys;
+mod bulk;
 mod checkpoint;
+mod dense_a2t;
+mod radix_txid;
 mod transaction;
 mod utxo;
 
 pub(crate) use addr_keys::{AddrIndexOutPoint, AddrIndexTxIndex};
+use dense_a2t::{DenseA2t, LazyFrozenAddrTxIter};
+use radix_txid::RadixTxid;
 pub(crate) use transaction::TransactionStoresMut;
 pub use utxo::{UtxoKey, Utxos};
 
@@ -36,13 +44,17 @@ pub(crate) type AddrUnspentViews = ByAddrType<StoreView<AddrIndexOutPoint, Unit>
 #[derive(Clone)]
 pub struct Stores {
     db: Database,
+    stores_dir: PathBuf,
     checkpoint: StoresCheckpoint,
+    serving_deferred: bool,
 
     addr_type_to_addr_hash_to_addr_index: ByAddrType<Store<AddrHash, TypeIndex>>,
     addr_type_to_addr_index_and_tx_index: ByAddrType<Store<AddrIndexTxIndex, Unit>>,
+    frozen_a2t: ByAddrType<Arc<ArcSwapOption<DenseA2t>>>,
     addr_type_to_addr_index_and_unspent_outpoint: ByAddrType<Store<AddrIndexOutPoint, Unit>>,
     blockhash_prefix_to_height: Store<BlockHashPrefix, Height>,
     txid_prefix_to_tx_index: Store<TxidPrefix, TxIndex>,
+    frozen_txids: Arc<ArcSwapOption<RadixTxid>>,
     utxos: Utxos,
 }
 
@@ -75,12 +87,15 @@ impl Stores {
     ) -> Result<impl DoubleEndedIterator<Item = Result<TxIndex>> + '_> {
         let min = AddrIndexTxIndex::min_for_addr(addr_index);
         let cursor = AddrIndexTxIndex::from((addr_index, before));
-        Ok(self
+        let live = self
             .addr_type_to_addr_index_and_tx_index
             .get(addr_type)
             .data()?
             .range(min..cursor)
-            .map(|record| record.map(|(key, _)| key.tx_index())))
+            .map(|record| record.map(|(key, _)| key.tx_index()));
+        let frozen_arc = self.frozen_a2t.get(addr_type).data()?.load_full();
+        let frozen = LazyFrozenAddrTxIter::new(frozen_arc, u32::from(addr_index), u32::from(before));
+        Ok(frozen.chain(live))
     }
 
     /// Whether `tx_index` is in the address's history.
@@ -90,6 +105,11 @@ impl Stores {
         addr_index: TypeIndex,
         tx_index: TxIndex,
     ) -> Result<bool> {
+        if let Some(frozen) = self.frozen_a2t.get(addr_type).data()?.load().as_deref()
+            && u32::from(tx_index) < frozen.frozen_tx_end()
+        {
+            return frozen.has_tx(u32::from(addr_index), u32::from(tx_index));
+        }
         let key = AddrIndexTxIndex::from((addr_index, tx_index));
         Ok(self
             .addr_type_to_addr_index_and_tx_index
@@ -116,12 +136,33 @@ impl Stores {
 
     #[inline]
     pub fn tx_index(&self, prefix: &TxidPrefix) -> Result<Option<TxIndex>> {
+        // Probe the static frozen table before live Fjall: >99.9% of mainnet txs are frozen,
+        // avoiding a live LSM miss on almost every lookup. A hypothetical cross-boundary
+        // 8-byte prefix collision would return the earlier frozen tx (caught in debug builds).
+        if let Some(frozen) = self.frozen_txids.load().as_deref()
+            && let Some(ti) = frozen.get(prefix)?
+        {
+            return Ok(Some(ti));
+        }
         self.txid_prefix_to_tx_index.get(prefix)
     }
 
-    /// The stores' directory and the bytes of their tables, as the database tracks them.
+    /// The stores' directory and the bytes of their tables (Fjall plus static frozen serving files).
     pub fn disk(&self) -> (&Path, u64) {
-        (self.db.path(), self.db.disk_space())
+        let frozen_txid_bytes = self
+            .frozen_txids
+            .load()
+            .as_deref()
+            .map_or(0, |f| f.file_len());
+        let frozen_a2t_bytes: u64 = self
+            .frozen_a2t
+            .values()
+            .map(|slot| slot.load().as_deref().map_or(0, |f| f.file_len()))
+            .sum();
+        (
+            self.db.path(),
+            self.db.disk_space() + frozen_txid_bytes + frozen_a2t_bytes,
+        )
     }
 
     /// Returns once every queued or in-flight compaction of the stores has finished.
@@ -168,14 +209,29 @@ impl Stores {
             utxo_values = Store::import(db, path, "utxo_values", version, Kind::Recent),
         };
 
+        let checkpoint = StoresCheckpoint::new(path);
+        let serving_deferred = checkpoint.is_serving_deferred();
+        let frozen_txids = Arc::new(ArcSwapOption::new(
+            RadixTxid::open_if_exists(path)?.map(Arc::new),
+        ));
+        let frozen_a2t = ByAddrType::try_from_fn(|id: AddrTypeId| -> Result<_> {
+            Ok(Arc::new(ArcSwapOption::new(
+                DenseA2t::open_if_exists(path, id)?.map(Arc::new),
+            )))
+        })?;
+
         Ok(Self {
             db: database.clone(),
-            checkpoint: StoresCheckpoint::new(path),
+            stores_dir: pathbuf,
+            checkpoint,
+            serving_deferred,
             addr_type_to_addr_hash_to_addr_index: addr_hashes,
             addr_type_to_addr_index_and_tx_index: addr_tx_indexes,
+            frozen_a2t,
             addr_type_to_addr_index_and_unspent_outpoint: addr_unspent_outpoints,
             blockhash_prefix_to_height: blockhashes,
             txid_prefix_to_tx_index: txids,
+            frozen_txids,
             utxos: Utxos {
                 entries: utxos,
                 large_values: utxo_values,
@@ -201,6 +257,37 @@ impl Stores {
     /// rollback.
     pub(crate) fn checkpoint(&self, lengths: &Lengths) -> Result<()> {
         self.checkpoint.write(lengths)
+    }
+
+    pub(crate) fn is_serving_deferred(&self) -> bool {
+        self.serving_deferred
+    }
+
+    pub(crate) fn set_serving_deferred(&mut self, deferred: bool) -> Result<()> {
+        self.checkpoint.set_serving_deferred(deferred)?;
+        self.serving_deferred = deferred;
+        Ok(())
+    }
+
+    fn frozen_serving_end(&self) -> usize {
+        let frozen_txid_end = self
+            .frozen_txids
+            .load()
+            .as_deref()
+            .map_or(0, |f| f.frozen_tx_end() as usize);
+        let frozen_a2t_end = self
+            .frozen_a2t
+            .values()
+            .filter_map(|slot| slot.load().as_deref().map(|f| f.frozen_tx_end() as usize))
+            .max()
+            .unwrap_or(0);
+        frozen_txid_end.max(frozen_a2t_end)
+    }
+
+    /// Whether rolling back to `starting_lengths` crosses the frozen serving boundary and will
+    /// invalidate `txid_frozen.bin` / `a2t_frozen_*.bin` for a full serving rebuild.
+    pub(crate) fn will_invalidate_frozen_serving(&self, starting_lengths: &Lengths) -> bool {
+        !self.serving_deferred && starting_lengths.tx_index.to_usize() < self.frozen_serving_end()
     }
 
     /// Every store, once: commits and the emptiness check walk this one list.
@@ -273,27 +360,56 @@ impl Stores {
         vecs: &Vecs,
         starting_lengths: &Lengths,
     ) -> Result<()> {
+        if self.will_invalidate_frozen_serving(starting_lengths) {
+            self.invalidate_frozen_serving()?;
+        }
         self.rollback_block_metadata(vecs, starting_lengths);
-        self.rollback_txids(vecs, starting_lengths);
+        if !self.serving_deferred {
+            self.rollback_txids(vecs, starting_lengths);
+        }
         self.rollback_outputs_and_inputs(vecs, starting_lengths)?;
 
         Ok(())
     }
 
     fn is_empty(&mut self) -> Result<bool> {
+        if self.frozen_txids.load().is_some()
+            || self.frozen_a2t.values().any(|slot| slot.load().is_some())
+        {
+            return Ok(false);
+        }
         self.stores_mut()
             .try_fold(true, |empty, store| Ok(empty && store.is_empty()?))
     }
 
-    fn rollback_block_metadata(&mut self, vecs: &Vecs, starting_lengths: &Lengths) {
-        vecs.blocks.blockhash.for_each_range_at(
-            starting_lengths.height.to_usize(),
-            vecs.blocks.blockhash.len(),
-            |blockhash| {
-                self.blockhash_prefix_to_height
-                    .remove(BlockHashPrefix::from(blockhash));
-            },
+    fn invalidate_frozen_serving(&mut self) -> Result<()> {
+        debug_assert!(
+            Exit::is_locked(),
+            "frozen serving invalidated outside the exit lock"
         );
+        // Write the deferred marker first so any hard crash before the last unlink still schedules
+        // a full serving rebuild on restart instead of silently dropping the frozen tables.
+        self.set_serving_deferred(true)?;
+        self.frozen_txids.store(None);
+        bulk::remove_if_exists(&RadixTxid::path_in(&self.stores_dir))?;
+        for &id in AddrTypeId::ALL {
+            id.select(&self.frozen_a2t).store(None);
+            bulk::remove_if_exists(&DenseA2t::path_in(&self.stores_dir, id))?;
+        }
+        Ok(())
+    }
+
+    fn rollback_block_metadata(&mut self, vecs: &Vecs, starting_lengths: &Lengths) {
+        if !self.serving_deferred {
+            vecs.blocks.blockhash.for_each_range_at(
+                starting_lengths.height.to_usize(),
+                vecs.blocks.blockhash.len(),
+                |blockhash| {
+                    self.blockhash_prefix_to_height
+                        .remove(BlockHashPrefix::from(blockhash));
+                },
+            );
+        }
 
         for (addr_type, store) in self.addr_type_to_addr_hash_to_addr_index.iter_mut() {
             vecs.addrs
@@ -404,7 +520,7 @@ impl Stores {
                         self.utxos.remove(key, value);
                     }
                 }
-                if !output_type.is_addr() {
+                if self.serving_deferred || !output_type.is_addr() {
                     continue;
                 }
 
@@ -458,7 +574,7 @@ impl Stores {
                     values.get(index).data()?,
                 );
             }
-            if output_type.is_addr() {
+            if !self.serving_deferred && output_type.is_addr() {
                 let addr_type = output_type;
                 let addr_index = type_index;
                 let spending_tx_index = spending_tx_indexes.get(index).data()?;
@@ -485,15 +601,19 @@ impl Stores {
     }
 
     pub(crate) fn insert_block_height(&mut self, prefix: BlockHashPrefix, height: Height) {
-        self.blockhash_prefix_to_height.insert(prefix, height);
+        if !self.serving_deferred {
+            self.blockhash_prefix_to_height.insert(prefix, height);
+        }
     }
 
     pub(crate) fn transaction_stores_mut(&mut self) -> TransactionStoresMut<'_> {
+        let deferred = self.serving_deferred;
         TransactionStoresMut {
             addr_hashes: &mut self.addr_type_to_addr_hash_to_addr_index,
-            addr_tx_indexes: &mut self.addr_type_to_addr_index_and_tx_index,
-            addr_unspent_outpoints: &mut self.addr_type_to_addr_index_and_unspent_outpoint,
-            txid_prefixes: &mut self.txid_prefix_to_tx_index,
+            addr_tx_indexes: (!deferred).then_some(&mut self.addr_type_to_addr_index_and_tx_index),
+            addr_unspent_outpoints: (!deferred)
+                .then_some(&mut self.addr_type_to_addr_index_and_unspent_outpoint),
+            txid_prefixes: (!deferred).then_some(&mut self.txid_prefix_to_tx_index),
             utxos: &mut self.utxos,
         }
     }

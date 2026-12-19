@@ -23,8 +23,8 @@ pub fn finalize_inputs(
     base_txin_index: TxInIndex,
     first_txin_index: &mut PcoVec<TxIndex, TxInIndex>,
     inputs: &mut InputsVecs,
-    addr_tx_index_stores: &mut ByAddrType<Store<AddrIndexTxIndex, Unit>>,
-    addr_outpoint_stores: &mut ByAddrType<Store<AddrIndexOutPoint, Unit>>,
+    mut addr_tx_index_stores: Option<&mut ByAddrType<Store<AddrIndexTxIndex, Unit>>>,
+    mut addr_outpoint_stores: Option<&mut ByAddrType<Store<AddrIndexOutPoint, Unit>>>,
     utxos: &mut Utxos,
     txins: &[InputSource],
     txouts: &[ProcessedOutput],
@@ -94,13 +94,17 @@ pub fn finalize_inputs(
             if unlikely(!output_type.is_addr()) {
                 continue;
             }
-            addr_tx_index_stores
-                .get_mut_unwrap(output_type)
-                .insert(AddrIndexTxIndex::from((type_index, tx_index)), Unit);
+            if let Some(stores) = addr_tx_index_stores.as_deref_mut() {
+                stores
+                    .get_mut_unwrap(output_type)
+                    .insert(AddrIndexTxIndex::from((type_index, tx_index)), Unit);
+            }
 
-            addr_outpoint_stores
-                .get_mut_unwrap(output_type)
-                .remove(AddrIndexOutPoint::from((type_index, outpoint)));
+            if let Some(stores) = addr_outpoint_stores.as_deref_mut() {
+                stores
+                    .get_mut_unwrap(output_type)
+                    .remove(AddrIndexOutPoint::from((type_index, outpoint)));
+            }
         }
     }
 }

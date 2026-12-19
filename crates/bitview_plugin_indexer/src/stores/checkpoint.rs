@@ -16,13 +16,40 @@ use brk_exit::Exit;
 #[derive(Debug, Clone)]
 pub struct StoresCheckpoint {
     path: PathBuf,
+    deferred_path: PathBuf,
 }
 
 impl StoresCheckpoint {
     pub fn new(stores_path: &Path) -> Self {
         Self {
             path: stores_path.join("lengths"),
+            deferred_path: stores_path.join("serving_deferred"),
         }
+    }
+
+    /// Whether the 18 write-only serving stores (`blockhash`, `txid`, `a2u0..7`, `a2t0..7`) are
+    /// deferred for single-pass bulk build at the end of catch-up.
+    pub fn is_serving_deferred(&self) -> bool {
+        self.deferred_path.exists()
+    }
+
+    pub fn set_serving_deferred(&self, deferred: bool) -> Result<()> {
+        debug_assert!(
+            Exit::is_locked(),
+            "serving_deferred marker updated outside the exit lock"
+        );
+        if deferred {
+            let pending = self.deferred_path.with_extension("pending");
+            fs::write(&pending, [1u8])?;
+            fs::rename(&pending, &self.deferred_path)?;
+        } else {
+            match fs::remove_file(&self.deferred_path) {
+                Ok(()) => {}
+                Err(err) if err.kind() == ErrorKind::NotFound => {}
+                Err(err) => return Err(err.into()),
+            }
+        }
+        Ok(())
     }
 
     /// `None` before the first write.

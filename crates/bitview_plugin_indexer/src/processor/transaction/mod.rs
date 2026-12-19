@@ -98,8 +98,8 @@ impl<'a> BlockProcessor<'a> {
 
         let TransactionStoresMut {
             addr_hashes,
-            addr_tx_indexes,
-            addr_unspent_outpoints,
+            mut addr_tx_indexes,
+            mut addr_unspent_outpoints,
             txid_prefixes,
             utxos,
         } = self.stores.transaction_stores_mut();
@@ -116,8 +116,8 @@ impl<'a> BlockProcessor<'a> {
                     scripts,
                     op_return,
                     addr_hashes,
-                    addr_tx_indexes,
-                    addr_unspent_outpoints,
+                    addr_tx_indexes.as_deref_mut(),
+                    addr_unspent_outpoints.as_deref_mut(),
                     utxos,
                     txouts,
                     addresses,
@@ -155,14 +155,16 @@ pub fn store_tx_metadata(
     height: Height,
     txs: &[ComputedTx],
     analyses: &[TransactionAnalysis],
-    store: &mut Store<TxidPrefix, TxIndex>,
+    mut store: Option<&mut Store<TxidPrefix, TxIndex>>,
     md: &mut TxMetadataVecs<'_>,
 ) {
     debug_assert_eq!(txs.len(), analyses.len());
     let mut counts = TransactionCounts::default();
     for (ct, analysis) in txs.iter().zip(analyses) {
         // A BIP30 duplicate keeps the shared txid on its original, in every build.
-        if likely(overwritten_tx_index(ct.tx_index).is_none()) {
+        if let Some(store) = store.as_deref_mut()
+            && likely(overwritten_tx_index(ct.tx_index).is_none())
+        {
             store.insert(ct.txid_prefix(), ct.tx_index);
         }
         let tx_version = TxVersion::from(ct.tx.version);

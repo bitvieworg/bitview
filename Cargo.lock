@@ -653,6 +653,7 @@ dependencies = [
  "brk_store",
  "brk_types",
  "crossbeam-channel",
+ "lz4_flex",
  "memchr",
  "rapidhash",
  "rayon",

@@ -252,9 +252,16 @@ impl Indexer {
             )?;
         }
         // Publish the floor a previous run left: rows past it may come from orphaned blocks.
-        let published = indexer.floored(lengths);
+        // While serving stores are deferred (an interrupted from-zero sync or deep-reorg rebuild),
+        // keep published empty so HTTP queries never observe incomplete serving stores.
+        let published = if indexer.stores.is_serving_deferred() {
+            Lengths::default()
+        } else {
+            indexer.floored(lengths)
+        };
         // The stores hold `lengths`: a lower floor leaves their views unavailable.
-        let unspent = (published == lengths).then(|| indexer.stores.addr_unspent_views());
+        let unspent = (!indexer.stores.is_serving_deferred() && published == lengths)
+            .then(|| indexer.stores.addr_unspent_views());
         indexer
             .state
             .finish_update(published, indexer.tip_of(&published), unspent, None);
@@ -446,8 +453,15 @@ impl Indexer {
             return Err(Error::Internal("Cannot roll back beyond local state"));
         }
         self.floor.lower_to(starting_lengths.height)?;
-        self.state
-            .lower_before(starting_lengths, self.tip_of(starting_lengths));
+        if self.stores.will_invalidate_frozen_serving(starting_lengths) {
+            // Deep reorg below the frozen serving boundary: drop published state to empty before
+            // invalidation so HTTP readers see 503 StateUpdating until bulk_build_serving finishes.
+            self.state
+                .lower_before(&Lengths::default(), BlockHash::default());
+        } else {
+            self.state
+                .lower_before(starting_lengths, self.tip_of(starting_lengths));
+        }
 
         // The checkpoint first: the rows above it are uncommitted from here, and a start that
         // finds the vectors still holding them finishes the undo ([`Self::recover`]).
@@ -500,7 +514,21 @@ impl Indexer {
                 .into(),
             ));
         }
-        self.buffers.continue_from(prev_hash, (*end).saturating_sub(*starting_lengths.height));
+        let remaining = (*end).saturating_sub(*starting_lengths.height);
+        self.buffers.continue_from(prev_hash, remaining);
+
+        // Defer the 18 write-only serving stores on from-zero catch-ups and build them once in
+        // sorted direct-to-Lmax bulk ingestions + frozen static tables at the end.
+        if !self.stores.is_serving_deferred()
+            && starting_lengths.height.is_zero()
+            && remaining >= CATCH_UP_BLOCKS
+        {
+            let _lock = exit.lock();
+            self.stores.set_serving_deferred(true)?;
+            info!(
+                "Indexer deferring 18 write-only serving stores for from-zero catch-up ({remaining} blocks)"
+            );
+        }
 
         let mut lengths = starting_lengths;
         let mut pending_blocks = 0;
@@ -626,8 +654,23 @@ impl Indexer {
 
         drop(readers);
 
-        if pending_blocks == 0 {
+        if pending_blocks == 0 && !self.stores.is_serving_deferred() {
             self.lengths = lengths;
+            return Ok(());
+        }
+
+        if self.stores.is_serving_deferred() {
+            if pending_blocks > 0 {
+                export(&mut self.stores, &mut self.vecs, &lengths)?;
+            }
+            self.lengths = lengths;
+            if exit.is_shutting_down() {
+                return Ok(());
+            }
+            if self.stores.bulk_build_serving(&self.vecs, &lengths, exit)? {
+                let _lock = exit.lock();
+                self.stores.set_serving_deferred(false)?;
+            }
             return Ok(());
         }
 
@@ -688,6 +731,9 @@ impl Indexer {
         complete: bool,
         snapshot: ReadSnapshot,
     ) -> Result<()> {
+        if self.stores.is_serving_deferred() {
+            return Ok(());
+        }
         // `prepare_commit` waited for the stores' ingestion: they hold exactly `lengths`.
         let unspent = self.stores.addr_unspent_views();
         self.state
