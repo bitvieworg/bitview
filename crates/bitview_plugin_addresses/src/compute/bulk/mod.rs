@@ -90,7 +90,8 @@ fn slice_len(slice: usize, end_usize: usize) -> usize {
 ///    to `vecs.state` in ascending `type_index` order (unstamped, under `exit.lock()`), flushes
 ///    each `vecs.types[id]` immediately on group completion, accumulates `all`, `never_spent`,
 ///    and balance `bands` per-block deltas directly in RAM per slice (~1.86 GB on mainnet), and
-///    spools only `16 B` exposed-balance bin deltas into `SLICE_LEN`-block time-slice tempfiles.
+///    spools only block-framed (`8 B` compact / `16 B` escape) exposed-balance bin deltas into
+///    `SLICE_LEN`-block time-slice tempfiles.
 /// 3. **Pass 3 (Chronological series emission):** prefetches the next slice's exposed spool on a
 ///    double-buffered reader thread while applying in-RAM slice deltas in order, freeing each
 ///    slice's RAM accumulators as it completes, pushing `all`, `exposure`, `balances`, and

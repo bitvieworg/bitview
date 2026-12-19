@@ -136,7 +136,7 @@ impl PartitionWriterSet {
                 .par_iter_mut()
                 .try_for_each(|writer| -> io::Result<()> {
                     if writer.buf.len() >= PART_FLUSH_THRESHOLD {
-                        writer.flush_aligned(PART_FLUSH_THRESHOLD)?;
+                        writer.flush_aligned(PART_FLUSH_THRESHOLD * 2)?;
                     }
                     Ok(())
                 })?;

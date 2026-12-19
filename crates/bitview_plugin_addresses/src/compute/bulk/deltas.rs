@@ -25,8 +25,8 @@ pub(super) const SLICE_LEN: usize = 1 << SLICE_BITS;
 pub(super) const SLICE_MASK: usize = SLICE_LEN - 1;
 
 const SPOOL_ALIGN_BYTES: usize = 16 * 1024;
-const SLICE_FLUSH_THRESHOLD: usize = 64 * 1024;
-pub(super) const EXPOSED_READ_BUF_BYTES: usize = 2 * 1024 * 1024;
+const SLICE_FLUSH_THRESHOLD: usize = 256 * 1024;
+pub(super) const EXPOSED_READ_BUF_BYTES: usize = 4 * 1024 * 1024;
 
 pub(super) const YEARS: usize = VintageId::ALL.len();
 pub(super) const BANDS: usize = AmountRangeId::ALL.len();
@@ -34,6 +34,22 @@ const _: () = assert!(YEARS <= u8::MAX as usize, "year index fits in u8");
 const _: () = assert!(BANDS <= 16, "dirty_bands is u16");
 
 const EXPOSED_DIRTY_WORDS: usize = EXPOSED_BINS.div_ceil(64);
+const EXPOSED_BIN_BITS: u32 = 11;
+const EXPOSED_BIN_MASK: u64 = (1 << EXPOSED_BIN_BITS) - 1;
+const ESCAPE_BIN: usize = EXPOSED_BIN_MASK as usize;
+const EXPOSED_COUNT_BITS: u32 = 5;
+const EXPOSED_COUNT_SHIFT: u32 = EXPOSED_BIN_BITS;
+const EXPOSED_COUNT_MASK: u64 = (1 << EXPOSED_COUNT_BITS) - 1;
+const EXPOSED_COUNT_MIN: i32 = -(1 << (EXPOSED_COUNT_BITS - 1));
+const EXPOSED_COUNT_MAX: i32 = (1 << (EXPOSED_COUNT_BITS - 1)) - 1;
+const EXPOSED_SUM_BITS: u32 = 48;
+const EXPOSED_SUM_SHIFT: u32 = EXPOSED_BIN_BITS + EXPOSED_COUNT_BITS;
+const EXPOSED_SUM_MIN: i64 = -(1i64 << (EXPOSED_SUM_BITS - 1));
+const EXPOSED_SUM_MAX: i64 = (1i64 << (EXPOSED_SUM_BITS - 1)) - 1;
+const _: () = assert!(EXPOSED_BINS < ESCAPE_BIN, "escape tag outside bin range");
+const _: () = assert!(EXPOSED_BIN_BITS + EXPOSED_COUNT_BITS + EXPOSED_SUM_BITS == 64);
+const _: () = assert!(SLICE_LEN <= u16::MAX as usize, "block offset fits in u16");
+const _: () = assert!(EXPOSED_BINS <= u16::MAX as usize, "bin count fits in u16");
 
 fn add_signed(value: u64, delta: i64) -> u64 {
     debug_assert!(value.checked_add_signed(delta).is_some());
@@ -534,15 +550,26 @@ impl ExposedBlockAcc {
         self.any_dirty = true;
     }
 
-    /// Encodes all non-zero bin deltas for `h_off` into `out` and leaves `self` zeroed.
+    /// Encodes all non-zero bin deltas for `h_off` as one block frame (`4 B` header + `8 B`
+    /// compact / `16 B` escape records) into `out` and leaves `self` zeroed.
     pub(super) fn drain_encoded(&mut self, h_off: u16, out: &mut Vec<u8>) {
         if !self.any_dirty {
             return;
         }
         self.any_dirty = false;
+        let header_pos = out.len();
+        out.extend_from_slice(&[0u8; 4]);
+        let mut count = 0u16;
         drain_dirty(&mut self.dirty, &mut self.bins, |bin, delta| {
-            encode_exposed_delta(h_off, bin, delta.d_count, delta.d_sum, out);
+            encode_exposed_delta(bin, delta.d_count, delta.d_sum, out);
+            count += 1;
         });
+        if count == 0 {
+            out.truncate(header_pos);
+        } else {
+            out[header_pos..header_pos + 2].copy_from_slice(&h_off.to_le_bytes());
+            out[header_pos + 2..header_pos + 4].copy_from_slice(&count.to_le_bytes());
+        }
     }
 }
 
@@ -562,13 +589,6 @@ impl ExposedSliceAcc {
         }
     }
 
-    fn add(&mut self, h_off: usize, bin: usize, d_count: i32, d_sum: i64) {
-        let slot = &mut self.bins[h_off * EXPOSED_BINS + bin];
-        slot.d_count += d_count;
-        slot.d_sum = slot.d_sum.wrapping_add(d_sum);
-        self.dirty[h_off][bin >> 6] |= 1u64 << (bin & 63);
-    }
-
     /// Applies and clears all dirty bin deltas for `h_off` into `exposed`.
     pub(super) fn drain_block_into(&mut self, h_off: usize, exposed: &mut ExposedBalances) {
         let row = &mut self.bins[h_off * EXPOSED_BINS..(h_off + 1) * EXPOSED_BINS];
@@ -585,13 +605,22 @@ impl ExposedSliceAcc {
     }
 }
 
-fn encode_exposed_delta(h_off: u16, bin: u16, d_count: i32, d_sum: i64, out: &mut Vec<u8>) {
-    let mut rec = [0u8; 16];
-    rec[0..2].copy_from_slice(&h_off.to_le_bytes());
-    rec[2..4].copy_from_slice(&bin.to_le_bytes());
-    rec[4..8].copy_from_slice(&d_count.to_le_bytes());
-    rec[8..16].copy_from_slice(&d_sum.to_le_bytes());
-    out.extend_from_slice(&rec);
+fn encode_exposed_delta(bin: u16, d_count: i32, d_sum: i64, out: &mut Vec<u8>) {
+    debug_assert!(usize::from(bin) < EXPOSED_BINS);
+    if (EXPOSED_COUNT_MIN..=EXPOSED_COUNT_MAX).contains(&d_count)
+        && (EXPOSED_SUM_MIN..=EXPOSED_SUM_MAX).contains(&d_sum)
+    {
+        let packed = u64::from(bin)
+            | (((d_count as u64) & EXPOSED_COUNT_MASK) << EXPOSED_COUNT_SHIFT)
+            | ((d_sum as u64) << EXPOSED_SUM_SHIFT);
+        out.extend_from_slice(&packed.to_le_bytes());
+    } else {
+        let w0 = (ESCAPE_BIN as u64) | (u64::from(bin) << 16) | (u64::from(d_count as u32) << 32);
+        let mut rec = [0u8; 16];
+        rec[0..8].copy_from_slice(&w0.to_le_bytes());
+        rec[8..16].copy_from_slice(&d_sum.to_le_bytes());
+        out.extend_from_slice(&rec);
+    }
 }
 
 /// Unlinked `F_NOCACHE` temporary file with 16 KiB-aligned buffered writes, shared by Pass 1
@@ -611,14 +640,16 @@ impl SpoolWriter {
         })
     }
 
-    pub(super) fn flush_aligned(&mut self, max_buf: usize) -> io::Result<()> {
+    pub(super) fn flush_aligned(&mut self, max_cap: usize) -> io::Result<()> {
         let aligned = self.buf.len() & !(SPOOL_ALIGN_BYTES - 1);
         if aligned > 0 {
             self.file.write_all(&self.buf[..aligned])?;
             let rem = self.buf.len() - aligned;
             self.buf.copy_within(aligned.., 0);
             self.buf.truncate(rem);
-            self.buf.shrink_to(max_buf);
+            if self.buf.capacity() > max_cap {
+                self.buf.shrink_to(max_cap);
+            }
         }
         Ok(())
     }
@@ -634,14 +665,15 @@ impl SpoolWriter {
     fn append_bytes(&mut self, payload: &[u8]) -> io::Result<()> {
         self.buf.extend_from_slice(payload);
         if self.buf.len() >= SLICE_FLUSH_THRESHOLD {
-            self.flush_aligned(SLICE_FLUSH_THRESHOLD)?;
+            self.flush_aligned(SLICE_FLUSH_THRESHOLD * 2)?;
         }
         Ok(())
     }
 }
 
 /// One unlinked `F_NOCACHE` temporary file per `SLICE_LEN`-block time slice, accumulating Pass 2
-/// cross-partition exposed-balance bin deltas (`16 B` each) for Pass 3's sequential emission.
+/// cross-partition exposed-balance bin deltas (block-framed `8 B` compact / `16 B` escape records)
+/// for Pass 3's sequential emission.
 pub(super) struct TimeSliceSpools {
     slices: Vec<Mutex<SpoolWriter>>,
 }
@@ -668,7 +700,7 @@ impl TimeSliceSpools {
         if payload.is_empty() {
             return Ok(());
         }
-        debug_assert!(payload.len().is_multiple_of(16));
+        debug_assert!(payload.len().is_multiple_of(4));
         self.slices[slice].lock().append_bytes(payload)
     }
 
@@ -681,7 +713,8 @@ impl TimeSliceSpools {
     }
 }
 
-/// Reads all `16 B` exposed-balance delta records from `file` into `exposed`, then drops `file`.
+/// Reads all block-framed exposed-balance delta records from `file` into `exposed`, then drops
+/// `file`.
 pub(super) fn read_exposed_file(
     mut file: File,
     slice_len: usize,
@@ -692,33 +725,110 @@ pub(super) fn read_exposed_file(
     if len == 0 {
         return Ok(());
     }
-    debug_assert!(len.is_multiple_of(16));
-    debug_assert!(read_buf.len().is_multiple_of(16));
+    debug_assert!(len.is_multiple_of(4));
+    debug_assert!(read_buf.len() >= 16);
     set_page_cache(&file, true);
     file.seek(SeekFrom::Start(0))?;
 
-    let mut remaining = len;
-    while remaining > 0 {
-        let to_read =
-            usize::try_from(remaining).map_or(read_buf.len(), |r| r.min(read_buf.len()));
-        file.read_exact(&mut read_buf[..to_read])?;
-        decode_exposed_records(&read_buf[..to_read], exposed, slice_len);
-        remaining -= to_read as u64;
+    let mut carry = 0usize;
+    let mut cur_h_off = 0usize;
+    let mut remaining_in_block = 0u16;
+
+    loop {
+        let n = file.read(&mut read_buf[carry..])?;
+        if n == 0 {
+            if carry != 0 {
+                return Err(io::Error::new(
+                    io::ErrorKind::UnexpectedEof,
+                    format!("exposed slice spool truncated ({carry} trailing bytes)"),
+                ));
+            }
+            if remaining_in_block != 0 {
+                return Err(io::Error::new(
+                    io::ErrorKind::UnexpectedEof,
+                    format!(
+                        "exposed slice spool ended mid-block ({remaining_in_block} records missing)"
+                    ),
+                ));
+            }
+            break;
+        }
+        let filled = carry + n;
+        let consumed = decode_exposed_chunk(
+            &read_buf[..filled],
+            exposed,
+            slice_len,
+            &mut cur_h_off,
+            &mut remaining_in_block,
+        );
+        carry = filled - consumed;
+        if carry > 0 {
+            read_buf.copy_within(consumed..filled, 0);
+        }
     }
     Ok(())
 }
 
-fn decode_exposed_records(bytes: &[u8], out: &mut ExposedSliceAcc, slice_len: usize) {
-    debug_assert!(bytes.len().is_multiple_of(16));
-    for rec in bytes.as_chunks::<16>().0 {
-        let h_off = u16::from_le_bytes([rec[0], rec[1]]) as usize;
-        let bin = u16::from_le_bytes([rec[2], rec[3]]) as usize;
-        let d_count = i32::from_le_bytes([rec[4], rec[5], rec[6], rec[7]]);
-        let d_sum = i64::from_le_bytes([
-            rec[8], rec[9], rec[10], rec[11], rec[12], rec[13], rec[14], rec[15],
-        ]);
-        debug_assert!(h_off < slice_len);
-        debug_assert!(bin < EXPOSED_BINS);
-        out.add(h_off, bin, d_count, d_sum);
+fn decode_exposed_chunk(
+    bytes: &[u8],
+    out: &mut ExposedSliceAcc,
+    slice_len: usize,
+    cur_h_off: &mut usize,
+    remaining_in_block: &mut u16,
+) -> usize {
+    let mut pos = 0usize;
+    let len = bytes.len();
+
+    loop {
+        if *remaining_in_block == 0 {
+            if len - pos < 4 {
+                break;
+            }
+            let h_off = u16::from_le_bytes([bytes[pos], bytes[pos + 1]]) as usize;
+            let count = u16::from_le_bytes([bytes[pos + 2], bytes[pos + 3]]);
+            debug_assert!(h_off < slice_len);
+            debug_assert!(count > 0 && usize::from(count) <= EXPOSED_BINS);
+            *cur_h_off = h_off;
+            *remaining_in_block = count;
+            pos += 4;
+        }
+
+        let h_off = *cur_h_off;
+        let row = &mut out.bins[h_off * EXPOSED_BINS..(h_off + 1) * EXPOSED_BINS];
+        let dirty = &mut out.dirty[h_off];
+
+        while *remaining_in_block > 0 {
+            if len - pos < 8 {
+                return pos;
+            }
+            let w0 = u64::from_le_bytes(bytes[pos..pos + 8].try_into().unwrap());
+            let bin = (w0 & EXPOSED_BIN_MASK) as usize;
+            let (target_bin, d_count, d_sum) = if bin < EXPOSED_BINS {
+                pos += 8;
+                (
+                    bin,
+                    i32::from((w0 as i16) >> EXPOSED_COUNT_SHIFT),
+                    (w0 as i64) >> EXPOSED_SUM_SHIFT,
+                )
+            } else {
+                debug_assert_eq!(bin, ESCAPE_BIN);
+                if len - pos < 16 {
+                    return pos;
+                }
+                let real_bin = usize::from((w0 >> 16) as u16);
+                let d_count = (w0 >> 32) as i32;
+                let d_sum = i64::from_le_bytes(bytes[pos + 8..pos + 16].try_into().unwrap());
+                debug_assert!(real_bin < EXPOSED_BINS);
+                pos += 16;
+                (real_bin, d_count, d_sum)
+            };
+            let slot = &mut row[target_bin];
+            slot.d_count += d_count;
+            slot.d_sum = slot.d_sum.wrapping_add(d_sum);
+            dirty[target_bin >> 6] |= 1u64 << (target_bin & 63);
+            *remaining_in_block -= 1;
+        }
     }
+
+    pos
 }
