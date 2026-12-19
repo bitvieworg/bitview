@@ -380,6 +380,14 @@ advisories. 1,877 series ids are new, 105 renamed ones answer as aliases and non
   Miners). Old Catalog and Changes deep links land on their page with their query kept.
 - The toolchain is Rust 1.100.1 (was 1.100.0), and so is the Docker image's builder.
 
+#### Crates
+
+- `bitview`, `bitview_server` and `bitview_query` always build the generic series routes, and any composition serves
+  them, one without the mappings plugin included (date and timestamp ranges then answer 400). `full-api` is the one
+  API feature; `series` does nothing and stays so builds that name it compile.
+- `bitview_plugin`: `PluginSet::plugin::<T>()` returns a composition's plugin of type `T`, if it has one, for readers
+  of a plugin the composition may leave out. `Plugin` now requires `Any`, which every plugin already is (`'static`).
+
 ### Performance
 
 - The five mining statistics over all history (fee rates, precise fee rates, fees, rewards, sizes and weights) are built

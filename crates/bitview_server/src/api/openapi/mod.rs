@@ -158,10 +158,15 @@ const TAGS: [(&str, &str); 13] = [
 
 /// Every cap a request is refused over, as `info["x-limits"]`: each read from the setting or
 /// constant its refusal reads, so a self-hosted node reports its own. The unit is in the name.
-fn limits(max_weight: usize, max_utxos: usize) -> Map<String, Value> {
-    #[allow(unused_mut)]
+fn limits(
+    max_weight: usize,
+    #[cfg_attr(
+        not(feature = "full-api"),
+        expect(unused_variables, reason = "it caps full-api's address routes")
+    )]
+    max_utxos: usize,
+) -> Map<String, Value> {
     let mut limits = Map::new();
-    #[cfg(feature = "series")]
     for (key, cap) in [
         ("series_value_bytes", max_weight),
         ("bulk_series", bitview_types::MAX_BULK_SERIES),

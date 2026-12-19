@@ -67,7 +67,6 @@ fn has_uppercase_hex_key(text: &str) -> bool {
 }
 
 /// `Link: <url>; rel="canonical"`, naming the request by the current name.
-#[cfg(feature = "series")]
 pub fn canonical(url: &str) -> axum::http::HeaderValue {
     axum::http::HeaderValue::try_from(format!("<{url}>; rel=\"canonical\""))
         .expect("a URL that parsed is a header value")
@@ -75,7 +74,6 @@ pub fn canonical(url: &str) -> axum::http::HeaderValue {
 
 /// The answer to a request by a released name, with `link` ([`canonical`]) to the same request by
 /// the current one. An error names no canonical URL: only an answer does, its 304 included.
-#[cfg(feature = "series")]
 pub fn linked(mut response: Response, link: Option<axum::http::HeaderValue>) -> Response {
     let status = response.status();
     if let Some(link) = link

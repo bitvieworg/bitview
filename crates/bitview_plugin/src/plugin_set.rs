@@ -1,4 +1,4 @@
-use std::sync::Arc;
+use std::{any::Any, sync::Arc};
 
 use brk_error::Result;
 use brk_types::Transaction;
@@ -28,6 +28,19 @@ impl BootstrapAction {
 pub trait PluginSet: Send + Sync {
     /// Visits every active plugin exactly once.
     fn for_each_plugin<'a>(&'a self, visit: &mut dyn FnMut(&'a dyn Plugin));
+
+    /// The composition's plugin of type `T`, if it has one: how a reader uses a plugin the
+    /// composition may leave out. Walks every plugin, so readers call it once, when built.
+    fn plugin<T: Plugin>(&self) -> Option<&T>
+    where
+        Self: Sized,
+    {
+        let mut found = None;
+        self.for_each_plugin(&mut |plugin| {
+            found = found.or_else(|| (plugin as &dyn Any).downcast_ref::<T>());
+        });
+        found
+    }
 }
 
 /// Writable plugin composition that participates in Bitview's update loop.

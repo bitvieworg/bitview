@@ -85,12 +85,10 @@ impl AppState {
         Gate::waiting(&self.oracle_replays)
     }
 
-    #[cfg(feature = "series")]
     pub fn series_data(&self) -> Gate<'_> {
         Gate::waiting(&self.series_bodies.data_query)
     }
 
-    #[cfg(feature = "series")]
     pub fn series_search(&self) -> Gate<'_> {
         Gate::waiting(&self.series_bodies.search_query)
     }

@@ -1,6 +1,7 @@
-#[cfg(feature = "series")]
-use aide::openapi::{MediaType, ReferenceOr, StatusCode};
-use aide::transform::{TransformOperation, TransformResponse};
+use aide::{
+    openapi::{MediaType, ReferenceOr, StatusCode},
+    transform::{TransformOperation, TransformResponse},
+};
 use axum::Json;
 use bitview_types::ErrorBody;
 use schemars::JsonSchema;
@@ -31,9 +32,7 @@ pub trait TransformResponseExtended {
     #[cfg(feature = "full-api")]
     fn binary_response(self) -> Self;
     /// 200 with text/csv content type (adds CSV as alternative response format)
-    #[cfg(feature = "series")]
     fn csv_response(self) -> Self;
-    #[cfg(feature = "series")]
     fn not_found(self) -> Self;
     #[cfg(feature = "full-api")]
     /// 422: a pagination cursor that names no known transaction.
@@ -93,7 +92,6 @@ impl<'t> TransformResponseExtended for TransformOperation<'t> {
         self.response_with::<200, Vec<u8>, _>(|res| res.description("Raw binary data"))
     }
 
-    #[cfg(feature = "series")]
     fn csv_response(mut self) -> Self {
         if let Some(responses) = &mut self.inner_mut().responses
             && let Some(ReferenceOr::Item(response)) =
@@ -106,7 +104,6 @@ impl<'t> TransformResponseExtended for TransformOperation<'t> {
         self
     }
 
-    #[cfg(feature = "series")]
     fn not_found(self) -> Self {
         self.error_response::<404>("Resource not found")
     }

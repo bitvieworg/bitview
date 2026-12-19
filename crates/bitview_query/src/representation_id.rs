@@ -1,7 +1,4 @@
-use std::sync::Arc;
-
 use brk_types::{BlockHash, tag_hash};
-use serde::Serialize;
 
 /// Identity and provenance of one resolved representation.
 #[derive(Debug, Clone, Copy)]
@@ -17,7 +14,8 @@ impl RepresentationId {
     }
 
     /// `value` serialized once, to be shared, with its content identity.
-    pub(crate) fn json(value: &impl Serialize) -> (Arc<[u8]>, Self) {
+    #[cfg(feature = "full-api")]
+    pub(crate) fn json(value: &impl serde::Serialize) -> (std::sync::Arc<[u8]>, Self) {
         let bytes = serde_json::to_vec(value).expect("published values serialize");
         let identity = Self::content(&bytes);
         (bytes.into(), identity)

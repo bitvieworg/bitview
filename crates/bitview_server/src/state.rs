@@ -13,9 +13,7 @@ use tokio::sync::Semaphore;
 
 #[cfg(feature = "full-api")]
 use crate::prepared_json::PreparedJson;
-#[cfg(feature = "series")]
-use crate::series_bodies::SeriesBodies;
-use crate::CdnCacheMode;
+use crate::{CdnCacheMode, series_bodies::SeriesBodies};
 
 /// One request's state: its query (carrying the request deadline) over the server's shared state.
 #[derive(Clone, Deref)]
@@ -61,7 +59,6 @@ pub struct SharedState {
     /// Where broadcasts go: the only requests that ask the node.
     #[cfg(feature = "full-api")]
     pub node: AsyncClient,
-    #[cfg(feature = "series")]
     pub series_bodies: Arc<SeriesBodies>,
     #[cfg(feature = "full-api")]
     pub utxo_set_query: Arc<Semaphore>,

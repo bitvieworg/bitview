@@ -152,14 +152,12 @@ lower!(tokio::task::JoinError);
 
 /// Maximum length of a user-supplied series name in error messages before
 /// truncating with an ellipsis.
-#[cfg(feature = "series")]
 const SERIES_NAME_MAX_DISPLAY_LEN: usize = 100;
 
 /// Truncate a user-supplied series name for inclusion in an error message,
 /// appending an ellipsis if it exceeds the display cap. Used for both
 /// `SeriesNotFound` and `SeriesUnsupportedIndex` so far-too-long names don't
 /// blow up the response body.
-#[cfg(feature = "series")]
 pub(crate) fn truncate_series_name(mut series: String) -> String {
     if series.len() > SERIES_NAME_MAX_DISPLAY_LEN {
         series.truncate(series.floor_char_boundary(SERIES_NAME_MAX_DISPLAY_LEN));
@@ -174,7 +172,6 @@ pub struct SeriesNotFound {
     suggestions: Vec<&'static str>,
 }
 
-#[cfg(feature = "series")]
 impl SeriesNotFound {
     pub(crate) fn new(series: String, suggestions: Vec<&'static str>) -> Self {
         Self {
@@ -182,9 +179,7 @@ impl SeriesNotFound {
             suggestions,
         }
     }
-}
 
-impl SeriesNotFound {
     /// The name asked for, as the message writes it (cut short past the display cap).
     pub fn series(&self) -> &str {
         &self.series

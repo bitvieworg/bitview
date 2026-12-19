@@ -43,13 +43,14 @@ exposure. A custom binary depends on `bitview` plus its own composition (which
 may extend `bitview_default`, as the example does, or start from scratch):
 
 ```bash
-cargo add bitview --features series
+cargo add bitview
 ```
 
-`series` serves the generic series API, which any composition with the mappings plugin can
-expose; `full-api` adds every other endpoint (chain, mempool, oracle, URPD) and requires the plugins
-they read. The features flow through `bitview_server` to `bitview_query`, so only the selected API
-and its plugin crates are compiled. The indexer is the mandatory runner baseline.
+`bitview` serves the generic series API with any composition: date and timestamp ranges need the
+mappings plugin, and the rest needs only the indexer. `--features full-api` adds every other
+endpoint (chain, mempool, oracle, URPD) and requires the plugins they read; the feature flows
+through `bitview_server` to `bitview_query`, so their plugin crates are compiled only with it. The
+indexer is the mandatory runner baseline. (`series` still exists and does nothing.)
 
 ## License
 

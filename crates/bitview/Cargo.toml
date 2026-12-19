@@ -11,8 +11,9 @@ keywords = ["bitcoin", "analytics", "blockchain", "data", "self-hosted"]
 
 [features]
 default = []
-full-api = ["series", "dep:brk_mempool", "bitview_server/full-api"]
-series = ["bitview_server/series"]
+full-api = ["dep:brk_mempool", "bitview_server/full-api"]
+# Does nothing since v0.15.0: the series API is always built. Kept so builds that name it compile.
+series = []
 
 [dependencies]
 brk_alloc = { workspace = true }

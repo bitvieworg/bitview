@@ -13,7 +13,6 @@ pub struct PreparedJson {
 }
 
 impl PreparedJson {
-    #[cfg(feature = "series")]
     pub fn new(value: impl serde::Serialize) -> Self {
         Self::from_bytes(Bytes::from(serde_json::to_vec(&value).unwrap()))
     }
@@ -27,7 +26,6 @@ impl PreparedJson {
         Answer::ready(self.tag.clone(), Content::new(JSON, self.bytes.clone())).settled(true)
     }
 
-    #[cfg(feature = "series")]
     pub fn bytes(&self) -> &[u8] {
         &self.bytes
     }

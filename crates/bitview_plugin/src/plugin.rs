@@ -1,9 +1,11 @@
+use std::any::Any;
+
 use bitview_traversable::SeriesAlias;
 
 use crate::{PluginData, PluginId, PluginStorage};
 
 /// The compatibility contract shared by Bitview's built-in and external plugins.
-pub trait Plugin: PluginData + Send + Sync {
+pub trait Plugin: PluginData + Any + Send + Sync {
     fn storage(&self) -> PluginStorage;
 
     fn id(&self) -> PluginId {
