@@ -3,10 +3,15 @@ use std::{iter, ops::Range};
 use brk_error::Result;
 use brk_exit::Exit;
 use brk_types::Version;
+use rayon::prelude::*;
 use vecdb::{AnyStoredVec, AnyVec};
 
 /// Rows a long computation pushes between flushes, bounding the work a soft quit loses.
 pub const WRITE_INTERVAL: usize = 10_000;
+/// Minimum block span before fanning out across Rayon workers; tip updates stay sequential.
+const PARALLEL_THRESHOLD: usize = 1_024;
+/// Blocks per parallel chunk inside a wave.
+const CHUNK_BLOCKS: usize = 4_096;
 
 /// What a computation reads: its own version combined with every input's, and the rows all
 /// inputs cover.
@@ -111,6 +116,38 @@ pub fn write_locked<'a, V: AnyStoredVec + ?Sized + 'a>(
     let _lock = exit.lock();
     for vec in outputs {
         vec.write()?;
+    }
+    Ok(())
+}
+
+/// Splits `0..total` into bounded waves of [`CHUNK_BLOCKS`]-sized chunks, running `compute` in
+/// parallel across Rayon workers once `total >= PARALLEL_THRESHOLD` and handing each chunk's
+/// result to `consume` in order. Short ranges run `compute(0..total)` once on the caller thread.
+pub fn par_waves<T: Send>(
+    total: usize,
+    compute: impl Fn(Range<usize>) -> Result<T> + Sync,
+    mut consume: impl FnMut(T) -> Result<()>,
+) -> Result<()> {
+    if total == 0 {
+        return Ok(());
+    }
+    if total < PARALLEL_THRESHOLD {
+        return consume(compute(0..total)?);
+    }
+    let wave_blocks = CHUNK_BLOCKS * rayon::current_num_threads().max(1);
+    for wave_start in (0..total).step_by(wave_blocks) {
+        let wave_end = (wave_start + wave_blocks).min(total);
+        let chunks: Vec<Range<usize>> = (wave_start..wave_end)
+            .step_by(CHUNK_BLOCKS)
+            .map(|rel| rel..(rel + CHUNK_BLOCKS).min(wave_end))
+            .collect();
+        let results = chunks
+            .into_par_iter()
+            .map(&compute)
+            .collect::<Result<Vec<_>>>()?;
+        for result in results {
+            consume(result)?;
+        }
     }
     Ok(())
 }

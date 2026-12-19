@@ -8,9 +8,11 @@ mod spent;
 mod value;
 
 pub use by_type::{OutputTypeVecs, Vecs as TypesVecs};
+pub use compute::Tail;
 pub use dependencies::Dependencies;
 pub use has::HasOutputs;
 pub use spent::published_spend;
+pub use statedb::Creations;
 
 use bitview_plugin::{Plugin, PluginId, PluginStorage};
 use bitview_primitives::{Count, Count32};
@@ -20,7 +22,6 @@ use bitview_vecs::{
     PerBlockFullFromCumulative, ValuePerBlockCumulativeRolling,
 };
 use brk_types::{Sats, Version};
-use statedb::Creations;
 use vecdb::{Database, Rw, StorageMode};
 
 use counts::{Coinbase, Pubkeys};

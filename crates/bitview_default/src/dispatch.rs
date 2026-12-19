@@ -49,7 +49,7 @@ pub fn fork_branch<'s, 'e>(
 
 /// A branch that holds its worker for long: a plugin's loop over the blocks, or a chain of them.
 /// Boxed, as the roots are different closures queued together.
-pub type Root<'s> = Box<dyn FnOnce() -> Result<()> + Send + 's>;
+pub type Root<'s> = Box<dyn FnOnce(&Scope<'s>) -> Result<()> + Send + 's>;
 
 /// Runs `own` on the caller and the roots on the other workers, each root taken by the first
 /// worker to come free, the caller too once `own` is done; errors from the roots go to `failed`.
@@ -77,29 +77,64 @@ pub fn spread<'s>(
         let caller = rayon::current_thread_index();
         debug_assert!(caller.is_some(), "spread runs on a pool worker, or every copy drains");
         let shared = queue.clone();
-        scope.spawn_broadcast(move |_, broadcast| {
+        scope.spawn_broadcast(move |scope, broadcast| {
             if Some(broadcast.index()) != caller {
-                drain(&shared, failed, context);
+                drain(scope, &shared, failed, context);
             }
         });
     }
     let own = own();
-    drain(&queue, failed, context);
+    drain(scope, &queue, failed, context);
     own
 }
 
-fn drain(queue: &Mutex<Vec<Root<'_>>>, failed: &Failed, context: UpdateContext<'_>) {
+/// Launches one root on a pool worker other than the caller using the same broadcast dispatch as
+/// [`spread`]: skipping the caller's copy stops a subsequent join on the caller from picking up
+/// this root and nesting it. Another worker waiting in a join or `par_iter` (such as addresses,
+/// transactions, or the mining chain) may still pop its broadcast copy and run this root nested,
+/// so callers should only offload shorter non-critical roots here. Runs synchronously in place in
+/// serial CPU recompute mode or on a single-thread pool.
+pub fn spawn_root<'s>(
+    scope: &Scope<'s>,
+    failed: &'s Failed,
+    context: UpdateContext<'s>,
+    root: Root<'s>,
+) {
+    if serial::enabled() || rayon::current_num_threads() <= 1 {
+        context.exit().park_if_shutting_down();
+        record(failed, root(scope));
+        return;
+    }
+    let caller = rayon::current_thread_index();
+    let slot = Arc::new(Mutex::new(Some(root)));
+    scope.spawn_broadcast(move |scope, broadcast| {
+        if Some(broadcast.index()) != caller
+            && let Some(root) = slot.lock().unwrap().take()
+        {
+            context.exit().park_if_shutting_down();
+            record(failed, root(scope));
+        }
+    });
+}
+
+fn drain<'s>(
+    scope: &Scope<'s>,
+    queue: &Mutex<Vec<Root<'s>>>,
+    failed: &Failed,
+    context: UpdateContext<'s>,
+) {
     loop {
         context.exit().park_if_shutting_down();
         let Some(root) = queue.lock().unwrap().pop() else {
             return;
         };
-        record(failed, root());
+        record(failed, root(scope));
     }
 }
 
 /// Where two branches meet: each hands its value over, and the second to arrive runs `then` with
-/// both, in place. Neither waits for the other; one that fails never arrives, so `then` never runs.
+/// both, in place (or takes `(left, right, then)` to schedule it via [`spawn_root`]). Neither
+/// waits for the other; one that fails never arrives, so `then` never runs.
 pub struct Meet<A, B, F> {
     slots: Mutex<Slots<A, B, F>>,
 }
@@ -133,20 +168,25 @@ impl<A, B, F: FnOnce(A, B) -> Result<()>> Meet<A, B, F> {
         }
     }
 
+    pub fn take_left(&self, value: A) -> Option<(A, B, F)> {
+        let mut slots = self.slots.lock().unwrap();
+        slots.left = Some(value);
+        slots.met()
+    }
+
+    pub fn take_right(&self, value: B) -> Option<(A, B, F)> {
+        let mut slots = self.slots.lock().unwrap();
+        slots.right = Some(value);
+        slots.met()
+    }
+
     pub fn left(&self, value: A) -> Result<()> {
-        self.arrive(|slots| slots.left = Some(value))
+        self.take_left(value)
+            .map_or(Ok(()), |(left, right, then)| then(left, right))
     }
 
     pub fn right(&self, value: B) -> Result<()> {
-        self.arrive(|slots| slots.right = Some(value))
-    }
-
-    fn arrive(&self, hand_over: impl FnOnce(&mut Slots<A, B, F>)) -> Result<()> {
-        let met = {
-            let mut slots = self.slots.lock().unwrap();
-            hand_over(&mut slots);
-            slots.met()
-        };
-        met.map_or(Ok(()), |(left, right, then)| then(left, right))
+        self.take_right(value)
+            .map_or(Ok(()), |(left, right, then)| then(left, right))
     }
 }

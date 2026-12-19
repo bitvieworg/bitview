@@ -346,7 +346,7 @@ struct SpentWithin<M: StorageMode = Rw> {
 
 impl SpendAges {
     /// The ages `spent_within` counts up to, in blocks.
-    const AGES: [u32; 4] = [1, 6, 144, 2016];
+    pub(crate) const AGES: [u32; 4] = [1, 6, 144, 2016];
 
     fn import(
         db: &Database,
@@ -372,20 +372,9 @@ impl SpendAges {
         })
     }
 
-    /// Block `height`'s, from its inputs counted by the height of the output each spends: those
-    /// at most each of [`Self::AGES`] old, and those spending an output of the block itself.
-    pub(crate) fn push_block(&mut self, height: u32, spent: impl Iterator<Item = (u32, u64)>) {
-        let mut within = [0u64; Self::AGES.len()];
-        let mut same_block = 0;
-        for (origin, count) in spent {
-            let age = height - origin;
-            for (within, limit) in within.iter_mut().zip(Self::AGES) {
-                *within += if age <= limit { count } else { 0 };
-            }
-            if age == 0 {
-                same_block = count;
-            }
-        }
+    /// Appends one block's pre-aggregated counts: those at most each of [`Self::AGES`] old, and
+    /// those spending an output of the block itself.
+    pub(crate) fn push_counts(&mut self, within: [u64; Self::AGES.len()], same_block: u64) {
         let w = &mut self.spent_within;
         for (total, count) in [
             &mut w._1_block,

@@ -29,17 +29,26 @@ impl Vecs {
                 + txs.first_txout_index.version()
                 + txs.txid.version(),
             CoinbasePolicy::Include,
-            |first_tx| {
-                let mut starts = txs.first_txout_index.range_cursor_at(first_tx, txid_len);
+            |first_tx, tx_end| {
+                let mut starts = txs.first_txout_index.range_cursor_at(first_tx, tx_end);
                 iter::from_fn(move || starts.next().map(|index| index.to_usize()))
             },
-            |first_entry| {
-                let mut types = types.range_cursor_at(first_entry, entries_len);
-                move |count, target: Option<&mut [u32; OutputTypeId::COUNT]>| match target {
-                    Some(per_tx) => types.for_each(count, |kind| {
-                        per_tx[OutputTypeId::from_output_type(kind).index()] += 1
-                    }),
-                    None => types.advance(count),
+            |first_entry, entry_end| {
+                let mut types = types.range_cursor_at(first_entry, entry_end);
+                move |count, target: Option<&mut [u64; OutputTypeId::COUNT]>| match target {
+                    Some(entries) => {
+                        let mut mask = 0u16;
+                        types.for_each(count, |kind| {
+                            let slot = OutputTypeId::from_output_type(kind).index();
+                            entries[slot] += 1;
+                            mask |= 1u16 << slot;
+                        });
+                        mask
+                    }
+                    None => {
+                        types.advance(count);
+                        0
+                    }
                 }
             },
             exit,
