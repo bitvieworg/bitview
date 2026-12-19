@@ -335,11 +335,21 @@
       h1 { font-size: clamp(28px, 7.4vw, 60px); line-height: 1.05; letter-spacing: -0.035em; margin: 26px 0 16px; max-width: 17ch; }
       .term { background: var(--term); color: var(--term-ink); border-radius: 12px; padding: 12px 14px; font: 13.5px/1.6 Lilex, "Lilex Fallback", ui-monospace, monospace; position: relative; white-space: pre; overflow-x: auto; }
       .term .c { padding-left: 2ch; }
+      /* The server's answer, its room held for its eight lines (nine on a phone, where the date wraps) so nothing moves
+         when it comes; a line too long for the box breaks after its key, the value whole and hanging below. */
+      #sync { display: block; min-height: 8lh; }
+      #sync > span { display: block; white-space: pre-wrap; padding-left: 4ch; text-indent: -4ch; }
+      #sync > span > span { display: inline-block; text-indent: 0; overflow-wrap: anywhere; }
+      @media (max-width: 480px) { #sync { min-height: 9lh; } }
       .term .p { color: var(--brand); user-select: none; }
       .term button { position: absolute; bottom: 8px; right: 8px; background: rgb(255 255 255 / 0.1); color: inherit; border: 0; border-radius: 6px; font: 12px Inter, "Inter Fallback", sans-serif; padding: 6px 9px; cursor: pointer; }
       figure { margin: 40px 0 0; }
       figure h2 { font-size: clamp(20px, 3vw, 28px); letter-spacing: -0.02em; margin: 0 0 4px; line-height: 1.2; }
       figure .read { max-width: 68ch; margin: 0 0 10px; color: var(--soft); font-size: 15px; min-height: 1.5em; }
+      /* The headline's figures keep their room until the runs arrive, so the chart under it doesn't move. */
+      #how-long data { font-variant-numeric: tabular-nums; }
+      #how-long data:empty::before { content: "0 h 00 min" / ""; color: transparent; background: var(--faint); border-radius: 4px; }
+      #how-long #years:empty::before { content: "00" / ""; }
       figure .read b { color: var(--ink); font-weight: 600; }
       svg { display: block; width: 100%; height: clamp(240px, 42vw, 420px); touch-action: pan-y; overflow: visible; }
       svg text { font: 12px Inter, "Inter Fallback", sans-serif; fill: var(--soft); }
@@ -349,7 +359,7 @@
       svg .cursor.on { opacity: 1; }
       .needs { margin: 12px 0 0; font-size: 15px; color: var(--soft); }
       .key { display: flex; flex-wrap: wrap; gap: 4px 16px; margin: 10px 0 0; font-size: 14px; color: var(--soft); }
-      .key a { flex-basis: 100%; }
+      .key p { flex-basis: 100%; margin: 0; }
       .key i { display: inline-block; width: 14px; height: 3px; border-radius: 2px; margin-right: 6px; vertical-align: 4px; }
       section { margin-top: 56px; display: grid; gap: 8px 40px; border-top: 1px solid var(--faint); padding-top: 12px; }
       @media (min-width: 900px) { section { grid-template-columns: 280px 1fr; } }
@@ -540,11 +550,11 @@
 <span class="c">cargo install --locked bitviewd</span>
 <span class="p">$ </span>bitviewd<button type="button" id="copy">Copy</button></div>
 
-      <p class="needs">Needs Bitcoin Core with every block from the first, not pruned: <a href="/self-host/before-you-start/">what else</a>.</p>
+      <p class="needs">Needs Bitcoin Core with every block from the first, not pruned: <a href="/self-host/before-you-start/">what else it needs</a>.</p>
 
       <figure>
-        <h2 id="how-long">Then your Mac reads Bitcoin’s whole history.</h2>
-        <p class="read" id="read">&nbsp;</p>
+        <h2 id="how-long">Then, in <data id="fastest"></data> to <data id="slowest"></data>, a Mac reads all <data id="years"></data> years of Bitcoin and computes every series.</h2>
+        <p class="read" id="read">Measured from start to ready, each dot a Mac’s finish: the climb is the blocks being read, the flat end the series being computed. Drag along it to follow the fastest.</p>
         <svg id="chart" role="img" aria-label="Year of the chain reached against minutes since bitviewd started, one line per measured Mac"></svg>
         <div class="key" id="key"></div>
       </figure>
@@ -575,7 +585,7 @@
         <h2>What you get once it runs</h2>
         <div>
           <p>Everything this site has, at <a href="http://localhost:3110">localhost:3110</a>: the charts, the apps and the API, read from your own node. An AI app connects to <code>localhost:3110/mcp</code>.</p>
-          <p>The pages open once the first sync is done; until then the terminal says each step, and so does a log file a day in <code>~/.bitview/logs/</code>, each kept a week. Once it serves, it says how far it is; this is the answer of the server showing you this page, live:</p>
+          <p>The pages open once the first sync is done; until then the terminal says each step, and so does a log file a day in <code>~/.bitview/logs/</code>, each kept a week. Once it serves, it says how far it is; here is what the server showing you this page answers right now:</p>
           <div class="term"><span class="p">$ </span>curl localhost:3110/api/server/sync
 <span id="sync">&nbsp;</span></div>
           <p>How to use the API, the clients and the MCP: <a href="/dev/">the developers’ page</a>.</p>
@@ -599,7 +609,7 @@
             <dt>It’s already running</dt>
             <dd><code class="said">If another bitviewd instance holds the lock, stop it and try again.</code><p>One <code>bitviewd</code> per data folder: stop the other, or give this one its own <code>bitviewdir</code>.</p></dd>
           </dl>
-          <p>Anything else: open an <a href="https://github.com/bitcoinresearchkit/mono/issues">issue</a> with the log’s last lines.</p>
+          <p>Anything else: open an <a href="https://github.com/bitvieworg/bitview/issues">issue</a> with the log’s last lines.</p>
         </div>
       </section>
       <section id="keep-it-current">
@@ -638,7 +648,7 @@ serverbind = "0.0.0.0"</div>
     </main>
     <noscript><!-- page-info-body --><!-- /page-info-body --></noscript>
     <script type="module">
-      import { index } from "/benchmarks/runs.js";
+      import { index, isFull } from "/benchmarks/runs.js";
       const $ = (id) => document.getElementById(id);
       $("copy").onclick = () => navigator.clipboard.writeText(`rustup update && RUSTFLAGS="-C target-cpu=native" cargo install --locked bitviewd\nbitviewd`).then(() => ($("copy").textContent = "Copied"));
       const COLORS = ["var(--ink)", "light-dark(#2f6fb0, #7fb2ec)", "light-dark(#5b8a3a, #9ccc74)"];
@@ -646,14 +656,22 @@ serverbind = "0.0.0.0"</div>
       const answer = (path, id, show) => fetch(path).then((r) => (r.ok ? r.json() : Promise.reject(new Error(`${path} answered ${r.status}`)))).then(show, (error) => ($(id).textContent = `(${error.message})`));
       const gibUp = (bytes) => `${Math.ceil(bytes / 2 ** 30)} GiB`;
       answer("/api/server/disk", "room", (d) => { $("room").textContent = `about ${gibUp(d.brk_bytes)}`; $("core").textContent = `${gibUp(d.bitcoin_bytes)} of blocks`; });
-      answer("/api/server/sync", "sync", (d) => ($("sync").textContent = JSON.stringify(d, null, 2)));
+      const span = (text) => Object.assign(document.createElement("span"), { textContent: text });
+      answer("/api/server/sync", "sync", (d) => $("sync").replaceChildren(...JSON.stringify(d, null, 2).split("\n").map((line) => {
+        const [, key, value] = line.match(/^(\s*"[^"]*": )(.*)$/) ?? [];
+        if (!key) return span(line);
+        const el = span(key);
+        el.append(span(value));
+        return el;
+      })));
       const hm = (s) => { const m = Math.round(s / 60); return m < 60 ? `${m} min` : `${Math.floor(m / 60)} h ${String(m % 60).padStart(2, "0")} min`; };
       const { machines } = await index().catch((error) => { $("read").textContent = `(The measured runs didn’t load: ${error.message})`; throw error; });
-      /** Each Mac's latest clean sync from the first block. */
-      const runs = machines.map((m) => m.runs.findLast((r) => r.status === "complete" && r.indexed_from === 0 && !r.left_out && r.years?.length)).filter(Boolean).sort((a, b) => a.duration_s - b.duration_s);
+      /** Each Mac's latest full sync, the run /benchmarks/ heads its column with. */
+      const runs = machines.map((m) => m.runs.findLast(isFull)).filter(Boolean).sort((a, b) => a.duration_s - b.duration_s);
+      const commit = (r) => `<a href="https://github.com/bitvieworg/bitview/commit/${r.revision}">${r.revision.slice(0, 7)}</a>`;
       const name = (r) => `${r.host.model} ${r.host.cpu.replace("Apple ", "")}, ${Math.round(r.host.ram_bytes / 2 ** 30)} GB${r.host.storage.startsWith("external") ? ", external SSD" : ""}`;
       const fastest = runs[0], slowest = runs.at(-1);
-      $("how-long").textContent = `Then, in ${hm(fastest.duration_s)} to ${hm(slowest.duration_s)}, a Mac reads all ${fastest.years.length + 1} years of Bitcoin, then computes every series.`;
+      $("fastest").textContent = hm(fastest.duration_s); $("slowest").textContent = hm(slowest.duration_s); $("years").textContent = fastest.years.length + 1;
       const startYear = 2009, endYear = startYear + fastest.years.length + 1;
       /** A run's path: year reached at each second, through each year's end, then flat while it computes. */
       const points = (r) => [[0, startYear], ...r.years.map((s, i) => [s, startYear + i + 1]), [r.indexingEnd_s, endYear], [r.duration_s, endYear]];
@@ -670,8 +688,9 @@ serverbind = "0.0.0.0"</div>
         const step = W < 600 ? 1800 : 900, tick = (s) => { const m = s / 60; return m < 60 ? `${m} min` : `${Math.floor(m / 60)} h${m % 60 ? ` ${m % 60}` : ""}`; };
         for (let s = 0; s <= maxS; s += step) g += `<text x="${x(s)}" y="${H - 4}" text-anchor="${s ? (s === maxS ? "end" : "middle") : "start"}">${s ? tick(s) : "start"}</text>`;
         g += runs.map((r, i) => `<path class="run" stroke="${COLORS[i]}" d="M${points(r).map(([s, yr]) => `${x(s).toFixed(1)},${y(yr).toFixed(1)}`).join("L")}"/>`).join("");
-        // Where each run is ready, its end marked: the plateaus share the top line.
-        g += runs.map((r, i) => `<circle r="4.5" fill="${COLORS[i]}" stroke="var(--ground)" stroke-width="2" cx="${x(r.duration_s).toFixed(1)}" cy="${y(endYear).toFixed(1)}"/>`).join("");
+        // Where each run is ready, its end marked: the plateaus share the top line, so each dot wears a 2 px ring of the
+        // ground (stroke 4 drawn under the fill) and close finishes still read as two.
+        g += runs.map((r, i) => `<circle r="4.5" fill="${COLORS[i]}" stroke="var(--ground)" stroke-width="4" paint-order="stroke" cx="${x(r.duration_s).toFixed(1)}" cy="${y(endYear).toFixed(1)}"/>`).join("");
         g += `<line class="cursor" id="cursor" y1="${T}" y2="${H - B}" x1="-10" x2="-10"/>`;
         svg.innerHTML = g;
         svg.onpointermove = svg.onpointerdown = (e) => {
@@ -683,8 +702,7 @@ serverbind = "0.0.0.0"</div>
           $("read").innerHTML = `At <b>${hm(s)}</b>, the ${name(r)}: ${what}.`;
         };
       };
-      $("read").innerHTML = `Measured from start to ready, each dot a Mac’s finish: the climb is the blocks being read, the flat end the series being computed. Drag along it to follow the fastest.`;
-      $("key").innerHTML = runs.map((r, i) => `<span><i style="background:${COLORS[i]}"></i>${name(r)}</span>`).join("") + `<a href="/benchmarks/">Every run</a>`;
+      $("key").innerHTML = runs.map((r, i) => `<span><i style="background:${COLORS[i]}"></i>${name(r)}</span>`).join("") + `<p>Each Mac’s latest full sync, of commits ${new Intl.ListFormat("en-GB").format(runs.map(commit))}: <a href="/benchmarks/">every run</a>.</p>`;
       draw();
       new ResizeObserver(draw).observe(svg);
 
@@ -694,7 +712,7 @@ serverbind = "0.0.0.0"</div>
       const receipt = (k) => {
         const r = runs[k];
         for (const [i, b] of [...$("tabs").children].entries()) b.setAttribute("aria-pressed", String(i === k));
-        $("machine").textContent = `${name(r)} · ${new Date(r.started_at * 1000).toLocaleDateString("en-GB", { day: "numeric", month: "short", year: "numeric" })}`;
+        $("machine").innerHTML = `${name(r)} · ${commit(r)} · ${new Date(r.started_at * 1000).toLocaleDateString("en-GB", { day: "numeric", month: "short", year: "numeric" })}`;
         $("lines").innerHTML = row("Disk, kept", gib(r.disk_bytes)) + row("Memory, at most", gib(r.peak_memory.bytes)) + row("Read from disk", tib(r.read_bytes)) + row("Written to disk", tib(r.written_bytes)) + `<div class="end"><dt>Blocks read</dt><dd>${r.tip.toLocaleString("en-US")}</dd></div>`;
       };
       $("tabs").innerHTML = runs.map((r, i) => `<button type="button" aria-pressed="false"><i style="background:${COLORS[i]}"></i>${r.host.cpu.replace("Apple ", "")}</button>`).join("");

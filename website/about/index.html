@@ -367,6 +367,10 @@
       .uses span, .grew li span:last-child { color: var(--soft); }
       .grew li { grid-template-columns: 9ch 1fr; }
       .grew li span:first-child { font-family: Lilex, "Lilex Fallback", ui-monospace, monospace; font-size: 14px; padding-top: 2px; }
+      /* A value still on its way keeps its room, so nothing moves when the changelog arrives. */
+      .grew data:empty { display: inline-block; width: 6ch; height: 1em; vertical-align: -0.1em; background: var(--hair); border-radius: 4px; }
+      .grew span:first-child data:empty { width: 8ch; }
+      .grew [data-grew="count"]:empty { width: 3ch; }
       @media (min-width: 640px) { .uses li { grid-template-columns: 9em 1fr; } }
       section .probe { color: var(--ink); }
       .probe b { font-weight: 600; }
@@ -558,14 +562,19 @@
         <h2>Can I check them?</h2>
         <div>
           <p class="probe" id="probe" aria-live="polite">Asking this server for the price…</p>
-          <p>Every line of the code is on <a href="https://github.com/bitcoinresearchkit/mono">GitHub</a>, and the program behind this page installs beside your own Bitcoin Core, so you can compare any number with your own server’s.</p>
+          <p>Every line of the code is on <a href="https://github.com/bitvieworg/bitview">GitHub</a>, and the program behind this page installs beside your own Bitcoin Core, so you can compare any number with your own server’s.</p>
           <p><a href="/self-host/">Run your own</a></p>
         </div>
       </section>
       <section id="who-uses-it"><h2>Who uses it?</h2><div><p><span data-fact="USED"></span>.</p></div></section>
       <section id="how-it-grew">
         <h2>How did it grow?</h2>
-        <ol class="grew" id="grew"><li><span>…</span><span>Reading the changelog when you get here.</span></li></ol>
+        <ol class="grew" id="grew">
+          <li><span><data data-grew="start"></data></span><span>Work on it begins.</span></li>
+          <li><span><data data-grew="first-at"></data></span><span><data data-grew="first"></data>, the first release in the <a href="/changes/">changelog</a>.</span></li>
+          <li><span><data data-grew="moved-at"></data></span><span><data data-grew="moved"></data>: Bitcoin Research Kit becomes Bitview.</span></li>
+          <li><span><data data-grew="latest-at"></data></span><span><data data-grew="latest"></data>, the latest of the changelog’s <data data-grew="count"></data> releases.</span></li>
+        </ol>
       </section>
       <section id="who-makes-it"><h2>Who makes it?</h2><div><p data-fact="WHO"></p></div></section>
       <footer></footer>
@@ -576,6 +585,8 @@
       fill();
       const $ = (id) => document.getElementById(id);
       const grouped = (n) => n.toLocaleString("en-US");
+      // A block stamped a few seconds ahead of the visitor's clock (or one landing mid-read) gives a negative age.
+      const ago = (s) => (s < 60 ? "just now" : `${span(s)} ago`);
       const span = (s) => { const d = Math.floor(s / 86400), h = Math.floor((s % 86400) / 3600), m = Math.floor((s % 3600) / 60); return d ? `${d} d ${h} h` : h ? `${h} h ${m} min` : `${m} min`; };
       /** This server's JSON at `path`; failing, a line saying so in the element `id`, and the rejection kept. */
       const read = (path, id, init) => fetch(path, init).then((r) => (r.ok ? r.json() : Promise.reject(new Error(`${path} answered ${r.status}`)))).catch((error) => { $(id).textContent = `(${error.message})`; throw error; });
@@ -586,9 +597,9 @@
         const now = Date.now() / 1000;
         $("tip").textContent = grouped(h.indexed_height);
         $("behind").textContent = grouped(h.blocks_behind);
-        $("last").textContent = `${span(now - h.last_indexed_at_unix)} ago`;
+        $("last").textContent = ago(now - h.last_indexed_at_unix);
         $("up").textContent = span(h.uptime_seconds);
-        $("version").innerHTML = `<a href="https://github.com/bitcoinresearchkit/mono/commit/${h.version}">${h.version}</a>`;
+        $("version").innerHTML = `<a href="https://github.com/bitvieworg/bitview/commit/${h.version}">${h.version}</a>`;
       });
       label();
       setInterval(label, 30_000);
@@ -599,24 +610,17 @@
         $("probe").innerHTML = `Your browser just asked this server for the price, with no key and no cookie: <code>GET /api/oracle/price</code> answered <b>$${grouped(Math.round(price))}</b> in <b>${Math.round(performance.now() - asked)} ms</b>.`;
       });
 
-      // How it grew: when work began (sponsors/data.js), then the changelog's releases, read only when the section nears
-      // the screen (the changelog is ~280 kB compressed): its first, the first from the mono repository (where Bitcoin
-      // Research Kit became Bitview), and its latest, with the count.
+      // How it grew: when work began (sponsors/data.js), then the changelog's releases, read with the page (~280 kB
+      // compressed): its first, the first from the mono repository (where Bitcoin Research Kit became Bitview), and its
+      // latest, with the count.
       const month = (ym) => new Date(`${ym.slice(0, 7)}-01T00:00:00Z`).toLocaleDateString("en-GB", { month: "short", year: "numeric", timeZone: "UTC" });
-      new IntersectionObserver(async ([seen], watcher) => {
-        if (!seen.isIntersecting) return;
-        watcher.disconnect();
-        const [{ START }, text] = await Promise.all([import("/sponsors/data.js"), fetch("/changes/CHANGELOG.md").then((r) => (r.ok ? r.text() : Promise.reject(new Error(`/changes/CHANGELOG.md answered ${r.status}`))))]);
+      Promise.all([import("/sponsors/data.js"), fetch("/changes/CHANGELOG.md").then((r) => (r.ok ? r.text() : Promise.reject(new Error(`/changes/CHANGELOG.md answered ${r.status}`))))]).then(([{ START }, text]) => {
         const dated = [...text.matchAll(/^## \[(v[^\]]+)\]\(https:\/\/github\.com\/[^/]+\/([^/]+)\/[^)]*\) - (\d{4}-\d{2}-\d{2})$/gm)].map(([, version, repo, date]) => ({ version, repo, date })).reverse();
         const first = dated[0], moved = dated.find((r) => r.repo === "mono"), latest = dated.at(-1);
-        const rows = [
-          [START, "Work on it begins."],
-          [first.date, `${first.version}, the first release in the <a href="/changes/">changelog</a>.`],
-          [moved.date, `${moved.version}: Bitcoin Research Kit becomes Bitview.`],
-          [latest.date, `${latest.version}, the latest of the changelog’s ${dated.length} releases.`],
-        ];
-        $("grew").innerHTML = rows.map(([at, what]) => `<li><span>${month(at)}</span><span>${what}</span></li>`).join("");
-      }, { rootMargin: "600px" }).observe($("how-it-grew"));
+        if (!moved) throw new Error("no release from the mono repository in /changes/CHANGELOG.md");
+        const values = { start: month(START), "first-at": month(first.date), first: first.version, "moved-at": month(moved.date), moved: moved.version, "latest-at": month(latest.date), latest: latest.version, count: dated.length };
+        for (const el of $("grew").querySelectorAll("data")) el.textContent = el.value = values[el.dataset.grew];
+      }).catch((error) => { $("grew").innerHTML = "<li><span></span><span></span></li>"; $("grew").querySelector("span + span").textContent = `The changelog couldn’t be read (${error.message}).`; });
     </script>
   </body>
 </html>
