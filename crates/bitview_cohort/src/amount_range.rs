@@ -1,5 +1,3 @@
-use std::ops::Range;
-
 #[cfg(feature = "storage")]
 use bitview_traversable::Traversable;
 use brk_types::Sats;
@@ -7,24 +5,6 @@ use schemars::JsonSchema;
 use serde::{Deserialize, Serialize};
 
 use super::{CohortId, CohortName};
-
-const AMOUNT_RANGE_BOUNDS: AmountRange<Range<Sats>> = AmountRange {
-    _0_sats: Sats::ZERO..Sats::_1,
-    _1_to_10_sats: Sats::_1..Sats::_10,
-    _10_to_100_sats: Sats::_10..Sats::_100,
-    _100_to_1k_sats: Sats::_100..Sats::_1K,
-    _1k_to_10k_sats: Sats::_1K..Sats::_10K,
-    _10k_to_100k_sats: Sats::_10K..Sats::_100K,
-    _100k_to_1m_sats: Sats::_100K..Sats::_1M,
-    _1m_to_10m_sats: Sats::_1M..Sats::_10M,
-    _10m_to_100m_sats: Sats::_10M..Sats::_1BTC,
-    _1_to_10_btc: Sats::_1BTC..Sats::_10BTC,
-    _10_to_100_btc: Sats::_10BTC..Sats::_100BTC,
-    _100_to_1k_btc: Sats::_100BTC..Sats::_1K_BTC,
-    _1k_to_10k_btc: Sats::_1K_BTC..Sats::_10K_BTC,
-    _10k_to_100k_btc: Sats::_10K_BTC..Sats::_100K_BTC,
-    over_100k_btc: Sats::_100K_BTC..Sats::MAX,
-};
 
 pub const AMOUNT_RANGE_NAMES: AmountRange<CohortName> = AmountRange {
     _0_sats: CohortName::new("0_sats", "0 sats", "0 Sats"),
@@ -148,13 +128,6 @@ impl<T> AmountRange<T> {
     pub fn get_mut(&mut self, value: Sats) -> &mut T {
         AmountRangeId::from(value).select_mut(self)
     }
-
-    pub fn iter_typed(&self) -> impl Iterator<Item = (Sats, &T)> {
-        AMOUNT_RANGE_BOUNDS
-            .iter()
-            .zip(self.iter())
-            .map(|(bounds, value)| (bounds.start, value))
-    }
 }
 
 impl AmountRangeId {
@@ -167,15 +140,50 @@ impl AmountRangeId {
     }
 }
 
+/// Inclusive upper bound of each `AmountRangeId` bucket, in sats.
+const AMOUNT_RANGE_MAX: [u64; AmountRangeId::ALL.len()] = [
+    0,
+    9,
+    99,
+    999,
+    9_999,
+    99_999,
+    999_999,
+    9_999_999,
+    99_999_999,
+    999_999_999,
+    9_999_999_999,
+    99_999_999_999,
+    999_999_999_999,
+    9_999_999_999_999,
+    u64::MAX,
+];
+
+/// Lowest possible `AmountRangeId` bucket for each `u64::leading_zeros()` count (`0..=64`).
+/// Each power-of-two octave `[2^k, 2^(k+1))` straddles at most one power of ten, so the true
+/// bucket is either `base` or `base + 1`, decided by one comparison against `AMOUNT_RANGE_MAX`.
+const LEADING_ZERO_BASE: [u8; 65] = {
+    let mut table = [0u8; 65];
+    let mut lz = 0usize;
+    while lz < 64 {
+        let min_val = 1u64 << (63 - lz);
+        let mut bucket = 1usize;
+        while bucket < AMOUNT_RANGE_MAX.len() - 1 && min_val > AMOUNT_RANGE_MAX[bucket] {
+            bucket += 1;
+        }
+        table[lz] = bucket as u8;
+        lz += 1;
+    }
+    table[64] = 0;
+    table
+};
+
 impl From<Sats> for AmountRangeId {
     #[inline(always)]
     fn from(value: Sats) -> Self {
         let value = u64::from(value);
-        let index = if value == 0 {
-            0
-        } else {
-            (value.ilog10() as usize + 1).min(Self::ALL.len() - 1)
-        };
+        let base = usize::from(LEADING_ZERO_BASE[value.leading_zeros() as usize]);
+        let index = base + usize::from(value > AMOUNT_RANGE_MAX[base]);
         Self::ALL[index]
     }
 }

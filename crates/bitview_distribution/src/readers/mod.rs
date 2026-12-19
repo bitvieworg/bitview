@@ -6,7 +6,7 @@ use std::{
 
 use bitview_plugin_indexer::Indexer;
 use bitview_plugin_mappings::HeightMap;
-use bitview_primitives::{Boolean, TxInIndex, TxOutIndex, TypeIndex};
+use bitview_primitives::{TxInIndex, TxOutIndex, TypeIndex};
 use brk_error::{Error, Result};
 use brk_types::{Height, OutputType, Sats};
 use rayon::join;
@@ -14,8 +14,9 @@ use vecdb::{AnyVec, ReadableVec, VecIndex};
 
 use tx_in::TxInReaders;
 
-/// Blocks read together, bounding source buffers while amortizing reads.
-const BATCH_BLOCKS: usize = 16;
+/// Blocks read together, bounding source buffers while amortizing reads and unlocking
+/// multi-core parallelism across blocks and columns.
+const BATCH_BLOCKS: usize = 64;
 
 pub fn index_range<I: VecIndex>(first: &[I], from: usize, to: usize, len: usize) -> Range<usize> {
     first[from].to_usize()..first.get(to).map_or(len, |i| i.to_usize())
@@ -60,7 +61,7 @@ impl BlockBounds {
         })
     }
 
-    fn outputs(&self, blocks: Range<usize>) -> Range<usize> {
+    pub fn outputs(&self, blocks: Range<usize>) -> Range<usize> {
         let start = self.blocks.start;
         index_range(
             &self.first_outputs,
@@ -70,7 +71,7 @@ impl BlockBounds {
         )
     }
 
-    fn inputs(&self, blocks: Range<usize>) -> Range<usize> {
+    pub fn inputs(&self, blocks: Range<usize>) -> Range<usize> {
         let start = self.blocks.start;
         index_range(
             &self.first_inputs,
@@ -109,33 +110,25 @@ impl Batch<'_> {
     }
 }
 
-/// One batch's output and input columns: type indexes only for an address reader, unspendable
-/// flags only for the others.
+/// One batch's output and input columns for address tracking.
 #[derive(Default)]
 pub struct BatchColumns {
     pub output_values: Vec<Sats>,
     pub output_types: Vec<OutputType>,
-    /// Core's coin-pruning rule per output: an unspendable one never enters the UTXO set. Address
-    /// scripts are never unspendable, so an address reader leaves it empty.
-    pub output_unspendable: Vec<Boolean>,
     pub output_indexes: Vec<TypeIndex>,
     pub input_values: Vec<Sats>,
     pub input_heights: Vec<Height>,
     pub input_types: Vec<OutputType>,
     pub input_indexes: Vec<TypeIndex>,
-    /// The outputs the batch's unknown-script spends spend, in input order; only for the others
-    /// (an address reader leaves it empty).
-    pub unknown_spent: Vec<TxOutIndex>,
 }
 
-/// Output and input column readers, `BY_ADDRESS` for consumers tracking addresses (they read type
-/// indexes) or not (they read the unspendable flags).
-pub struct ColumnReaders<'a, const BY_ADDRESS: bool> {
+/// Output and input column readers for address tracking.
+pub struct ColumnReaders<'a> {
     indexer: &'a Indexer,
-    inputs: TxInReaders<'a, BY_ADDRESS>,
+    inputs: TxInReaders<'a>,
 }
 
-impl<'a, const BY_ADDRESS: bool> ColumnReaders<'a, BY_ADDRESS> {
+impl<'a> ColumnReaders<'a> {
     pub fn new(indexer: &'a Indexer, output_heights: &'a HeightMap<TxOutIndex>) -> Self {
         Self {
             indexer,
@@ -174,59 +167,75 @@ impl<'a, const BY_ADDRESS: bool> ColumnReaders<'a, BY_ADDRESS> {
         process(&batch, &columns).map(drop)
     }
 
-    /// Reads `batch`'s output and input columns in parallel.
+    /// Reads every output and input column for `batch` concurrently across threads, then resolves
+    /// spent-output creation heights in parallel chunks.
     fn collect(&mut self, batch: &Batch<'_>, columns: &mut BatchColumns) -> Result<()> {
         let BatchColumns {
             output_values,
             output_types,
-            output_unspendable,
             output_indexes,
             input_values,
             input_heights,
             input_types,
             input_indexes,
-            unknown_spent,
         } = columns;
-        let (outputs, inputs) = join(
-            || {
-                let (from, to) = (batch.outputs.start, batch.outputs.end);
-                let outputs = &self.indexer.vecs().outputs;
-                outputs.value.collect_range_into_at(from, to, output_values);
+        let (out_from, out_to) = (batch.outputs.start, batch.outputs.end);
+        let (in_from, in_to) = (batch.inputs.start, batch.inputs.end);
+        let outputs = &self.indexer.vecs().outputs;
+        let inputs = &mut self.inputs;
+
+        rayon::in_place_scope(|scope| {
+            scope.spawn(|_| outputs.value.collect_range_into_at(out_from, out_to, output_values));
+            scope.spawn(|_| {
                 outputs
                     .output_type
-                    .collect_range_into_at(from, to, output_types);
-                if BY_ADDRESS {
-                    outputs
-                        .type_index
-                        .collect_range_into_at(from, to, output_indexes);
-                } else {
-                    outputs
-                        .is_unspendable
-                        .collect_range_into_at(from, to, output_unspendable);
-                }
-                let count = to - from;
-                if output_values.len() != count
-                    || output_types.len() != count
-                    || (BY_ADDRESS && output_indexes.len() != count)
-                    || (!BY_ADDRESS && output_unspendable.len() != count)
-                {
-                    return Err(Error::NotFound(
-                        "incomplete distribution output columns".into(),
-                    ));
-                }
-                Ok(())
-            },
-            || {
-                self.inputs.collect_inputs(
-                    batch,
-                    input_values,
-                    input_heights,
-                    input_types,
-                    input_indexes,
-                    unknown_spent,
-                )
-            },
-        );
-        outputs.and(inputs)
+                    .collect_range_into_at(out_from, out_to, output_types)
+            });
+            scope.spawn(|_| {
+                outputs
+                    .type_index
+                    .collect_range_into_at(out_from, out_to, output_indexes)
+            });
+            scope.spawn(|_| {
+                inputs
+                    .input_values
+                    .collect_range_into_at(in_from, in_to, input_values)
+            });
+            scope.spawn(|_| {
+                inputs
+                    .output_types
+                    .collect_range_into_at(in_from, in_to, input_types)
+            });
+            scope.spawn(|_| {
+                inputs
+                    .type_indexes
+                    .collect_range_into_at(in_from, in_to, input_indexes)
+            });
+            inputs
+                .references
+                .collect_range_into_at(in_from, in_to, &mut inputs.references_buf);
+        });
+
+        let out_count = out_to - out_from;
+        if output_values.len() != out_count
+            || output_types.len() != out_count
+            || output_indexes.len() != out_count
+        {
+            return Err(Error::NotFound(
+                "incomplete distribution output columns".into(),
+            ));
+        }
+
+        let in_count = in_to - in_from;
+        if input_values.len() != in_count
+            || input_types.len() != in_count
+            || input_indexes.len() != in_count
+        {
+            return Err(Error::NotFound(
+                "incomplete distribution input columns".into(),
+            ));
+        }
+
+        self.inputs.resolve_heights(batch, input_heights)
     }
 }

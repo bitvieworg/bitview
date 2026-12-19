@@ -31,6 +31,31 @@ pub fn aliases() -> Vec<SeriesAlias> {
     vec![SeriesAlias::server_only(market_cap_name(&supply), format!("{supply}_usd"))]
 }
 
+#[derive(Default, Clone, Copy)]
+pub struct PostQuantumDelta {
+    pub created: u64,
+    pub spendable_count: u64,
+    pub spendable_value: Sats,
+    pub spent_count: u64,
+    pub spent_value: Sats,
+}
+
+impl PostQuantumDelta {
+    /// An output made; one that can never be spent counts as made only.
+    pub fn receive(&mut self, value: Sats, spendable: bool) {
+        self.created += 1;
+        if spendable {
+            self.spendable_value += value;
+            self.spendable_count += 1;
+        }
+    }
+
+    pub fn spend(&mut self, value: Sats) {
+        self.spent_value += value;
+        self.spent_count += 1;
+    }
+}
+
 #[derive(Default)]
 pub struct PostQuantumState {
     pub supply: Sats,
@@ -40,21 +65,13 @@ pub struct PostQuantumState {
 }
 
 impl PostQuantumState {
-    /// An output made; one that can never be spent counts as made only.
-    #[inline(always)]
-    pub fn receive(&mut self, value: Sats, spendable: bool) {
-        self.created += 1;
-        if spendable {
-            self.supply += value;
-            self.utxo_count += 1;
-        }
-    }
-
-    #[inline(always)]
-    pub fn spend(&mut self, value: Sats) {
-        self.supply -= value;
-        self.utxo_count -= 1;
-        self.spent += 1;
+    pub fn apply(&mut self, delta: &PostQuantumDelta) {
+        self.created += delta.created;
+        self.supply += delta.spendable_value;
+        self.utxo_count += delta.spendable_count;
+        self.supply -= delta.spent_value;
+        self.utxo_count -= delta.spent_count;
+        self.spent += delta.spent_count;
     }
 
     pub fn reset_block(&mut self) {

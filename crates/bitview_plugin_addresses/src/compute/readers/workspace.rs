@@ -8,7 +8,7 @@ use crate::block::AddrCache;
 /// Update-local source readers and scratch storage; address-state readers stay
 /// chunk-local because the chunk writes that state.
 pub struct Workspace<'a> {
-    pub columns: ColumnReaders<'a, true>,
+    pub columns: ColumnReaders<'a>,
     pub addresses: AddrCache,
 }
 

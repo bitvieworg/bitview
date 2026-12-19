@@ -259,7 +259,7 @@ fn run_blocks<S: BatchStore>(
     vecs: &mut Vecs,
     addr_states: &mut AddrStates,
     env: ReplayEnv<'_>,
-    columns: &mut ColumnReaders<'_, true>,
+    columns: &mut ColumnReaders<'_>,
     store: &mut S,
     blocks: Range<usize>,
 ) -> Result<usize> {
@@ -353,9 +353,6 @@ fn run_blocks<S: BatchStore>(
             input_heights,
             input_types,
             input_indexes,
-            // Address templates are never unspendable.
-            output_unspendable: _,
-            unknown_spent: _,
         } = columns;
 
         let first_addr_indexes = ByAddrType::from_fn(|id| id.select(&first_indexes)[offset]);
@@ -598,7 +595,7 @@ pub fn process_bulk_from_zero(
     vecs: &mut Vecs,
     addr_states: &mut AddrStates,
     env: ReplayEnv<'_>,
-    columns: &mut ColumnReaders<'_, true>,
+    columns: &mut ColumnReaders<'_>,
     end_usize: usize,
 ) -> Result<bool> {
     let ReplayEnv { indexer, exit, .. } = env;
