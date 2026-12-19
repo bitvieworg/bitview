@@ -3,17 +3,14 @@
 
 use std::ops::Range;
 
-use bitcoin::{
-    Block, Script, VarInt,
-    block::Header,
-    consensus::{Decodable, deserialize},
-    hex::DisplayHex,
-};
+use bitcoin::{Script, VarInt, block::Header, consensus::Decodable, hex::DisplayHex};
 use bitview_plugin_outputs::published_spend;
-use bitview_plugin_silent_payments::{DUST_FLOOR, TAPROOT_ACTIVATION, is_on_curve, spent_outputs};
+use bitview_plugin_silent_payments::{DUST_FLOOR, TAPROOT_ACTIVATION, is_on_curve, spent_hash_raw};
 use bitview_primitives::TxInIndex;
 use bitview_types::{BlindbitFilter, BlindbitFilterKind, BlindbitSpentIndex, BlindbitUtxo};
-use brk_types::{BlockHash, Height, OutputType, Sats, SpentOutputHash, Timestamp, Tweak, TxIndex, Vout};
+use brk_types::{
+    BlockHash, Height, OutputType, Sats, SpentOutputHash, Timestamp, Tweak, TxIndex, Vout,
+};
 use vecdb::{ReadableVec, VecIndex};
 
 use crate::{Error, OptionData, Query, ReadPin, Result, block_span, check_bound, end_span};
@@ -125,6 +122,64 @@ fn tx_output_bytes(mut bytes: &[u8], expected_outputs: usize) -> Option<&[u8]> {
     (compact_size(&mut bytes)? == expected_outputs).then_some(bytes)
 }
 
+/// Walk raw block bytes directly to hash outpoints of Taproot spends without decoding
+/// transactions, scripts, or witnesses into heap allocations.
+fn push_block_p2tr_spends(
+    mut bytes: &[u8],
+    input_types: &[OutputType],
+    mut remaining: usize,
+    block_hash: &[u8; 32],
+    out: &mut Vec<SpentOutputHash>,
+) -> Option<()> {
+    bytes = bytes.get(80..)?; // block header
+    let tx_count = compact_size(&mut bytes)?;
+    let mut input_cursor = 0usize;
+    for _ in 0..tx_count {
+        bytes = bytes.get(4..)?; // version
+        let segwit = if let [0, 1, rest @ ..] = bytes {
+            bytes = rest;
+            true
+        } else {
+            false
+        };
+        let inputs = compact_size(&mut bytes)?;
+        if inputs == 0 {
+            return None;
+        }
+        for _ in 0..inputs {
+            let (outpoint, rest) = bytes.split_first_chunk::<36>()?;
+            bytes = rest;
+            if *input_types.get(input_cursor)? == OutputType::P2TR {
+                out.push(SpentOutputHash::from(spent_hash_raw(outpoint, block_hash)));
+                remaining -= 1;
+            }
+            input_cursor += 1;
+            let script = compact_size(&mut bytes)?;
+            bytes = bytes.get(script.checked_add(4)?..)?; // scriptSig and sequence
+        }
+        if remaining == 0 {
+            return Some(());
+        }
+        let outputs = compact_size(&mut bytes)?;
+        for _ in 0..outputs {
+            bytes = bytes.get(8..)?; // value
+            let script = compact_size(&mut bytes)?;
+            bytes = bytes.get(script..)?; // scriptPubKey
+        }
+        if segwit {
+            for _ in 0..inputs {
+                let items = compact_size(&mut bytes)?;
+                for _ in 0..items {
+                    let len = compact_size(&mut bytes)?;
+                    bytes = bytes.get(len..)?;
+                }
+            }
+        }
+        bytes = bytes.get(4..)?; // locktime
+    }
+    (remaining == 0).then_some(())
+}
+
 fn take_raw_output<'a>(bytes: &mut &'a [u8]) -> Option<(Sats, &'a [u8])> {
     let value = Sats::from(u64::from_le_bytes(*bytes.first_chunk()?));
     *bytes = bytes.get(8..)?;
@@ -197,7 +252,12 @@ impl Query {
             let spending_tx = vecs.inputs.tx_index.collect_one(latest).data()?;
             let tx_heights = self.plugins().mappings.tx_heights.load();
             let spent_at: Height = tx_heights.cursor().get(spending_tx).data()?;
-            selected.key = vecs.blocks.blockhash.collect_one(spent_at).data()?.to_string();
+            selected.key = vecs
+                .blocks
+                .blockhash
+                .collect_one(spent_at)
+                .data()?
+                .to_string();
             selected.is_final &= selected.block.pin.lengths().is_settled(spent_at);
         }
         Ok(selected)
@@ -269,9 +329,6 @@ impl Query {
         let height = block.height.to_usize();
         let mut data = Vec::new();
         if height >= TAPROOT_ACTIVATION {
-            let bytes = self.block_raw_at_height(block.height, &block.hash, &block.pin)?;
-            let parsed = deserialize::<Block>(&bytes)
-                .map_err(|_| Error::Internal("Invalid raw block payload"))?;
             let vecs = self.indexer().vecs();
             let lengths = block.pin.lengths();
             let inputs = block_span(
@@ -284,9 +341,19 @@ impl Query {
                 .inputs
                 .output_type
                 .collect_range_at(inputs.start, inputs.end);
-            data.extend(
-                spent_outputs(&block.hash, &parsed.txdata, &input_types).map(SpentOutputHash::from),
-            );
+            if input_types.len() != inputs.len() {
+                return Err(Error::Internal("Indexed input types missing"));
+            }
+            let p2tr_count = input_types
+                .iter()
+                .filter(|&&t| t == OutputType::P2TR)
+                .count();
+            if p2tr_count > 0 {
+                let bytes = self.block_raw_at_height(block.height, &block.hash, &block.pin)?;
+                data.reserve(p2tr_count);
+                push_block_p2tr_spends(&bytes, &input_types, p2tr_count, &block.hash, &mut data)
+                    .ok_or(Error::Internal("Invalid raw block payload"))?;
+            }
         }
         Ok(BlindbitSpentIndex {
             block_hash: block.hash,
@@ -365,7 +432,10 @@ impl Query {
 
     /// The block's eligible transactions' rows.
     fn blindbit_rows(&self, block: &BlindbitBlock) -> Result<Range<usize>> {
-        end_span(&self.plugins().silent_payments.end_tweak_index, block.height)
+        end_span(
+            &self.plugins().silent_payments.end_tweak_index,
+            block.height,
+        )
     }
 
     /// The rows' transactions.
@@ -441,7 +511,9 @@ impl Query {
         let values = if least == Sats::ZERO {
             Vec::new()
         } else {
-            vecs.outputs.value.collect_range_at(txouts.start, txouts.end)
+            vecs.outputs
+                .value
+                .collect_range_at(txouts.start, txouts.end)
         };
         if bounds.len() != txs.len() + 1
             || types.len() != txouts.len()
