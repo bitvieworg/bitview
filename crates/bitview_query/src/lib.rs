@@ -34,6 +34,6 @@ pub use publication_cache::PublicationCache;
 pub use query::Query;
 pub use representation_id::RepresentationId;
 pub use series::{
-    ResolvedQuery, ResolvedSeriesInfo, SeriesAnchor, SeriesEntry, SeriesRead, SeriesRegistry,
+    Formula, ResolvedQuery, ResolvedSeriesInfo, SeriesAnchor, SeriesEntry, SeriesRead, SeriesRegistry,
     SharedSeries,
 };

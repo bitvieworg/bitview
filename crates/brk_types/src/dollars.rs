@@ -92,4 +92,4 @@ impl CheckedSub for Dollars {
     }
 }
 
-crate::impl_float_ord_format!(Dollars);
+crate::impl_float_ord_format!(Dollars, f64);

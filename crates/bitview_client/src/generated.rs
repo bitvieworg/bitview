@@ -3426,6 +3426,42 @@ impl BitviewClient {
         }
     }
 
+    /// Compute a formula over series
+    ///
+    /// Evaluates a formula over series ids from `search_series`, on the server, on one index and range (rows selected as `get_series` selects them). Row by row: numbers, `+ - * / ^`, comparisons `< > <= >= == !=` (true or false; arithmetic reads true as 1; they don't chain: `(a < x) * (x < b)` is true where both hold), `abs`, `log`, `log10`, `sqrt`, `exp`, `min(a, b)`, `max(a, b)`, `sma(x, n)`, `lag(x, n)`, `change(x, n)` (`n` rows back; earlier rows are read for them), `cumsum(x)` (from the range's start), `cummax(x)` and `cummin(x)` (the highest or lowest since the series began). Or one value over the range: `sum`, `mean`, `median`, `min`, `max`, `first`, `last`, `count` (rows present and not false, so `count(x > 3)` counts the rows where it holds), `argmax` or `argmin` (the highest or lowest value, its row, and on a calendar index its date). Nulls stay null and are left out of reductions. Answers `{"value": …}`, or row by row `{"index", "start", "end", "data"}`. Examples: `count(price_close < realized_price)` on `day1` over 2024; `argmax(fees)` over a year of `height`; `market_cap / realized_cap` at a date; `(5896.5 - 7037.9) / 7037.9 * 100` (numbers alone need no index). Bounds: 1000 bytes, 64 terms, 10 levels of nesting, 8 series, and 2000000 units of work: rows read (earlier rows windows need included) × the formula's cost per row, where each number, series and operation costs 1 except ^ 16, exp 8, log 6, log10 6, sma 4, median 4, and each distinct series read adds 6 (40 for a series read through its decimals: 32-bit floats, and exact BTC sums).
+    ///
+    /// Endpoint: `GET /api/series/compute`
+    pub fn compute_series(
+        &self,
+        formula: &str,
+        index: Option<Index>,
+        start: Option<RangeIndex>,
+        end: Option<RangeIndex>,
+        limit: Option<Limit>,
+    ) -> Result<serde_json::Value> {
+        let mut query = Vec::new();
+        query.push(query_pair("formula", formula));
+        if let Some(v) = index {
+            query.push(query_pair("index", v.name()));
+        }
+        if let Some(v) = start {
+            query.push(query_pair("start", v));
+        }
+        if let Some(v) = end {
+            query.push(query_pair("end", v));
+        }
+        if let Some(v) = limit {
+            query.push(query_pair("limit", v));
+        }
+        let query_str = if query.is_empty() {
+            String::new()
+        } else {
+            format!("?{}", query.join("&"))
+        };
+        let path = format!("/api/series/compute{}", query_str);
+        self.base.get_json(&path)
+    }
+
     /// Available URPD cohorts
     ///
     /// Every URPD cohort once a UTXO set is published (none before, and none on a chain without prices, as off mainnet, where every cohort answers no data): the age aggregates (`all`, `sth`, `lth`, `age_under_4m`, ...), then the age bands from the youngest (`age_under_1h`, `age_1h_to_1d`, ...).

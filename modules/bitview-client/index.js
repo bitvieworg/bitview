@@ -8261,7 +8261,7 @@ class BitviewClient extends BitviewClientBase {
   VERSION = "v0.14.0";
 
   /** The client's content stamp: the SHA-256 of `core.js`, then this file with this value empty, so any other byte of either changes it. */
-  static HASH = "85a60ca9a3f0c36f553c48ae1d5976ec20ec4cd4c12de49798ee39eb13957c04";
+  static HASH = "cf247cce093ef77041baeef0fe248206aaacd06731e306196d51a5350326aa71";
 
   INDEXES = /** @type {const} */ ([
     "minute10",
@@ -9475,6 +9475,40 @@ class BitviewClient extends BitviewClientBase {
     const path = `/api/series/bulk${query ? '?' + query : ''}`;
     if (format === 'csv') return this.getText(path, { signal, onValue, cache, memCache });
     return (await this._getSeriesJson(path, { signal, onValue: onValue && ((v) => onValue(v.map(_wrapSeriesData))), cache, memCache })).map(_wrapSeriesData);
+  }
+
+  /**
+   * Compute a formula over series
+   *
+   * Evaluates a formula over series ids from `search_series`, on the server, on one index and range (rows selected as `get_series` selects them). Row by row: numbers, `+ - * / ^`, comparisons `< > <= >= == !=` (true or false; arithmetic reads true as 1; they don't chain: `(a < x) * (x < b)` is true where both hold), `abs`, `log`, `log10`, `sqrt`, `exp`, `min(a, b)`, `max(a, b)`, `sma(x, n)`, `lag(x, n)`, `change(x, n)` (`n` rows back; earlier rows are read for them), `cumsum(x)` (from the range's start), `cummax(x)` and `cummin(x)` (the highest or lowest since the series began). Or one value over the range: `sum`, `mean`, `median`, `min`, `max`, `first`, `last`, `count` (rows present and not false, so `count(x > 3)` counts the rows where it holds), `argmax` or `argmin` (the highest or lowest value, its row, and on a calendar index its date). Nulls stay null and are left out of reductions. Answers `{"value": …}`, or row by row `{"index", "start", "end", "data"}`. Examples: `count(price_close < realized_price)` on `day1` over 2024; `argmax(fees)` over a year of `height`; `market_cap / realized_cap` at a date; `(5896.5 - 7037.9) / 7037.9 * 100` (numbers alone need no index). Bounds: 1000 bytes, 64 terms, 10 levels of nesting, 8 series, and 2000000 units of work: rows read (earlier rows windows need included) × the formula's cost per row, where each number, series and operation costs 1 except ^ 16, exp 8, log 6, log10 6, sma 4, median 4, and each distinct series read adds 6 (40 for a series read through its decimals: 32-bit floats, and exact BTC sums).
+   *
+   * Endpoint: `GET /api/series/compute`
+   *
+   * @param {object} options
+   * @param {string} options.formula - The formula, over series ids: numbers, `+ - * / ^`, comparisons and functions. The first
+   *   example names no series, so it answers alone; the others need `index`.
+   * @param {Index} [options.index] - The index the formula's series are read at: needed when it names one.
+   * @param {RangeIndex} [options.start] - Inclusive start: integer index, date (YYYY-MM-DD), or UTC timestamp (YYYY-MM-DDTHH:MM:SSZ, optionally with a fraction of 1 to 9 digits before the Z). Negative integers count from end. A date or timestamp selects the time bucket that holds it; on `height`, the first block at or after it (a date is midnight UTC) by the running maximum of block times, so a block in range can be stamped a little before it; on `difficulty_epoch` and `halving_epoch`, the epoch holding that block.
+   * @param {RangeIndex} [options.end] - Exclusive end: integer index, date (YYYY-MM-DD), or UTC timestamp (YYYY-MM-DDTHH:MM:SSZ, optionally with a fraction of 1 to 9 digits before the Z). Negative integers count from end. A date or timestamp selects a row as `start` does, and that row is left out: on `month1`, `end=2025-02-28` still falls in February, so with `start=2025-02-01` nothing returns; `end=2025-03-01` includes February.
+   * @param {Limit} [options.limit] - Maximum number of values to return; with `end` too, the tighter of the two applies. Omitted, the rest of the range.
+   * @param {AbortSignal} [options.signal]
+   * @param {(value: *) => void} [options.onValue]
+   * @param {boolean} [options.cache]
+   * @param {boolean} [options.memCache]
+   * @returns {Promise<*>}
+   */
+  // @ts-expect-error Missing options are checked at runtime.
+  async computeSeries({ formula, index, start, end, limit, signal, onValue, cache, memCache } = {}) {
+    if (formula == null) throw new TypeError('computeSeries: options.formula is required');
+    const params = new URLSearchParams();
+    params.set('formula', String(formula));
+    if (index != null) params.set('index', String(index));
+    if (start != null) params.set('start', String(start));
+    if (end != null) params.set('end', String(end));
+    if (limit != null) params.set('limit', String(limit));
+    const query = params.toString();
+    const path = `/api/series/compute${query ? '?' + query : ''}`;
+    return this.getJson(path, { signal, onValue, cache, memCache }, true);
   }
 
   /**

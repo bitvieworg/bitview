@@ -19,6 +19,7 @@ Base URL: https://bitview.space. Every operation, with its query parameters (`*`
 - `GET /api/series/{series}/{index}/len` Get series data length
 - `GET /api/series/{series}/{index}/version` Get series version
 - `GET /api/series/bulk` Bulk series data. Query: `series`*, `index`*, `start`, `end`, `limit`, `format`
+- `GET /api/series/compute` Compute a formula over series. Query: `formula`*, `index`, `start`, `end`, `limit`
 - `GET /api/urpd` Available URPD cohorts
 - `GET /api/urpd/{cohort}` Latest URPD. Query: `agg`, `weight`
 - `GET /api/urpd/{cohort}/{point}` URPD at block height or date. Query: `agg`, `weight`
