@@ -100,7 +100,7 @@ fn return_type(mut responses: Map<String, Value>) -> Option<String> {
         return Some(type_name(schema.take()) + no_content);
     }
     let (media_type, body) = content.iter_mut().next()?;
-    let media_type = media_type.split(';').next().unwrap();
+    let media_type = bitview_http::media_type(media_type);
     Some(match body.get_mut("schema") {
         Some(schema) => format!("{} ({media_type})", type_name(schema.take())),
         None => media_type.to_owned(),

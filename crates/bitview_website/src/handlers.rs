@@ -177,12 +177,7 @@ fn file_response(
 
 /// Whether a request asks for a page: a browser's navigation lists `text/html` in `Accept`.
 fn wants_page(headers: &HeaderMap) -> bool {
-    headers
-        .get_all(header::ACCEPT)
-        .iter()
-        .filter_map(|value| value.to_str().ok())
-        .flat_map(|value| value.split(','))
-        .any(|range| bitview_http::media_type(range).eq_ignore_ascii_case("text/html"))
+    bitview_http::accepts(headers, "text/html")
 }
 
 /// A 308 to where an address is answered now, revalidated as the site's files are: without a lifetime a browser may

@@ -198,11 +198,7 @@ impl AppState {
         let content_type = headers
             .get("content-type")
             .and_then(|value| value.to_str().ok())
-            .unwrap_or("application/octet-stream")
-            .split(';')
-            .next()
-            .unwrap()
-            .trim()
+            .map_or("application/octet-stream", bitview_http::media_type)
             .to_ascii_lowercase();
         let canonical = canonical_request(headers);
         let as_of = headers

@@ -10,7 +10,7 @@ use axum::{
     body::{Body, Bytes, HttpBody},
     http::{
         HeaderMap, HeaderName, HeaderValue, Response, StatusCode,
-        header::{CACHE_CONTROL, IF_NONE_MATCH},
+        header::{ACCEPT, CACHE_CONTROL, IF_NONE_MATCH},
     },
 };
 use http_body::Frame;
@@ -82,10 +82,56 @@ pub fn is_kept(headers: &HeaderMap) -> bool {
         .is_some_and(|policy| policy == IMMUTABLE)
 }
 
-/// A media type without its parameters (`; charset=utf-8`): what a `Content-Type`, or one range of
-/// an `Accept`, names.
+/// A media type without its parameters (`; charset=utf-8`).
 pub fn media_type(value: &str) -> &str {
     value.split_once(';').map_or(value, |(media, _)| media).trim()
+}
+
+/// Whether any `Accept` header names `media` itself (any case, its parameters aside) without a zero
+/// weight. A wildcard range (`*/*`, `text/*`) never counts: the client must have named the type.
+pub fn accepts(headers: &HeaderMap, media: &str) -> bool {
+    headers
+        .get_all(ACCEPT)
+        .iter()
+        .filter_map(|accept| accept.to_str().ok())
+        .flat_map(|accept| split_unquoted(accept, ','))
+        .any(|range| {
+            let mut parts = split_unquoted(range, ';');
+            parts.next().is_some_and(|essence| essence.trim().eq_ignore_ascii_case(media))
+                && parts.all(|parameter| {
+                    parameter.split_once('=').is_none_or(|(name, weight)| {
+                        !name.trim().eq_ignore_ascii_case("q") || weight_accepts(weight.trim())
+                    })
+                })
+        })
+}
+
+/// RFC 9110 §12.4.2 allows three decimals. A weight outside that grammar is ignored rather than
+/// refusing the range, so only an explicit zero refuses it.
+fn weight_accepts(weight: &str) -> bool {
+    let (whole, fraction) = weight.split_once('.').unwrap_or((weight, ""));
+    if fraction.len() > 3 || !fraction.bytes().all(|digit| digit.is_ascii_digit()) {
+        return true;
+    }
+    whole != "0" || fraction.bytes().any(|digit| digit != b'0')
+}
+
+/// A header's text split at `delimiter` outside its quoted strings (`\` escaping within them), as
+/// RFC 9110 reads a list and its parameters.
+fn split_unquoted(text: &str, delimiter: char) -> impl Iterator<Item = &str> {
+    let (mut quoted, mut escaped) = (false, false);
+    text.split(move |character| {
+        if escaped {
+            escaped = false;
+        } else if quoted && character == '\\' {
+            escaped = true;
+        } else if character == '"' {
+            quoted = !quoted;
+        } else if !quoted && character == delimiter {
+            return true;
+        }
+        false
+    })
 }
 
 /// Whether `If-None-Match` matches the current representation: `*` always does, and `etag` (its
