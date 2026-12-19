@@ -1,14 +1,19 @@
 //! Studio's pages, written from the facts scripts/studio-seo.mjs keeps beside its page (`FACTS`): its catalog of
-//! thousands of pages is about a sixth of the size this way.
-use std::collections::HashMap;
+//! thousands of pages is about a sixth of the size this way. Its folder's `SITEMAP` is made from them too.
+use std::{
+    collections::HashMap,
+    fmt::Write,
+    path::Path,
+};
 
 use serde::Deserialize;
 
-use super::{Result, Source};
-use crate::website;
+use super::{Result, Source, Sources};
+use crate::website::{self, Made};
 
 /// The file of a folder's facts, in place of its page info.
 pub(super) const FACTS: &str = "studio-facts.json.gz";
+const SITEMAP: &str = "sitemap.xml";
 
 /// Studio's facts: its home's title and description, then its sections and charts in the page's order.
 #[derive(Deserialize)]
@@ -51,6 +56,16 @@ struct PresetFacts {
     urpd: Vec<String>,
 }
 
+/// Studio's pages from its facts file at `path`, `text` its contents, with its folder's sitemap made from them.
+pub(super) fn decode(path: &Path, text: &[u8]) -> Result<(Sources, Made)> {
+    let folder = path.parent().and_then(Path::to_str).ok_or("Non-UTF-8 website folder")?;
+    let origin = format!("{}/{folder}", website::ORIGIN);
+    let origin = origin.trim_end_matches('/');
+    let pages = pages(text, origin)?;
+    let sitemap = sitemap(&pages, origin).into();
+    Ok((pages, (path.with_file_name(SITEMAP), sitemap)))
+}
+
 /// A chart's data as its JSON-LD and Markdown name it.
 struct Download {
     name: String,
@@ -65,7 +80,7 @@ struct Download {
 /// `STUDIO_ORIGIN`): each section lists the sections and charts whose addresses are
 /// in its own, in the facts' order. The JSON-LD is page-info.js's (`studioApplication`, `presetDataset`), which the
 /// page sets as it moves: a change to one goes in both.
-pub(super) fn pages(facts: &[u8], origin: &str) -> Result<Vec<(String, Source)>> {
+fn pages(facts: &[u8], origin: &str) -> Result<Sources> {
     const IMAGE: &str = "/assets/cards/studio.jpg";
     let facts: Facts = serde_json::from_slice(facts)?;
     let site = website::ORIGIN;
@@ -181,6 +196,19 @@ pub(super) fn pages(facts: &[u8], origin: &str) -> Result<Vec<(String, Source)>>
         pages.push((preset.address, source));
     }
     Ok(pages)
+}
+
+/// A sitemap of `pages`, in their order, at `origin`.
+fn sitemap(pages: &[(String, Source)], origin: &str) -> String {
+    let mut xml = String::from(
+        "<?xml version=\"1.0\" encoding=\"UTF-8\"?>\n<urlset xmlns=\"http://www.sitemaps.org/schemas/sitemap/0.9\">\n",
+    );
+    for (address, _) in pages {
+        let address = address.replace('&', "&amp;");
+        writeln!(xml, "<url><loc>{origin}{address}</loc></url>").expect("a String takes any write");
+    }
+    xml.push_str("</urlset>\n");
+    xml
 }
 
 /// The address of the folder `address` is in (`/a/` for `/a/b` and `/a/b/`).

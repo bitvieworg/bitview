@@ -1,8 +1,8 @@
-// Beside the page, for those who find Studio: sitemap.xml, every address it has (Home, the presets' page,
-// each section, each preset: made by addresses.js, the page's own), llms.txt, its guide for assistants (the page's own
-// "about" section, as Markdown, with the presets' sections at their addresses), and presets.hash, what the page keys
-// its presets' cache by (see below); and studio-facts.json.gz, what the server writes each address's head and Markdown
-// from (see pageFacts). Made from the presets as a server's chain makes them (the local one's by default;
+// Beside the page, for those who find Studio: studio-facts.json.gz, every address it has (Home, the presets' page, each
+// section, each preset: made by addresses.js, the page's own) with what the server writes its head, Markdown and
+// sitemap.xml from (see pageFacts), llms.txt, its guide for assistants (the page's own "about" section, as Markdown,
+// with the presets' sections at their addresses), and presets.hash, what the page keys its presets' cache by (see
+// below). Made from the presets as a server's chain makes them (the local one's by default;
 // its facts kept beside them, chain-facts.json) and the client's series, their titles checked against the rules every
 // title keeps (see TITLE_RULES), and written again whenever the presets, the guide or the client change:
 //
@@ -138,7 +138,6 @@ const sections = [...held].map(([key, count]) => {
 });
 // (In plain ASCII where it can be: it's served as a text file is, without a charset.)
 const ascii = (/** @type {string} */ text) => text.replace(/[…⋯]/g, "...").replace(/›/g, ">").replace(/[−–—]/g, "-").replace(/[‘’]/g, "'").replace(/[“”]/g, '"');
-const urls = ["/", ...book.sections.values(), ...book.presets];
 // What the presets are made from, presets.js, the facts' reader (facts.js: the page's worker makes them by it) and
 // every module they import (followed by their relative imports, as Bun reads them, each once), hashed, each by its path
 // from here (the same on every system): the page keys its presets' cache by it (with the client's own stamp, HASH, and
@@ -166,9 +165,9 @@ for (const [i, preset] of presets.entries()) child(JSON.stringify(preset.p.slice
 /** A layer as a chart's Markdown lists it. @param {import("../website/studio/presets.js").Preset["c"]["layers"][number]} layer */
 const layerLine = (layer) => layer.label ?? layer.series ?? (layer.formula ? `Formula ${layer.formula}` : layer.heatmap ? `Cost basis distribution: ${layer.heatmap}` : layer.profile ? `Cost basis profile: ${layer.profile.join(", ")}` : `Cloud between ${(layer.cloud ?? []).join(" and ")}`);
 // Studio's page facts: what the server writes each address's head and Markdown from, the rest its own template
-// (crates/bitview_website/src/page_info/studio.rs), and its sitemap. Each page's title and description, as the page
-// itself sets them (page-info.js); a section's heading; a chart's name, its layers and where its data is read
-// (`presetData`). Home first, then the sections and the charts, in the page's order.
+// (crates/bitview_website/src/page_info/studio.rs), and its sitemap, in their order. Each page's title and
+// description, as the page itself sets them (page-info.js); a section's heading; a chart's name, its layers and where
+// its data is read (`presetData`). Home first, then the sections and the charts, in the page's order.
 const pageFacts = {
   home: { address: "/", title: STUDIO_TITLE, description: STUDIO_DESCRIPTION },
   sections: [...book.sections].map(([key, address]) => {
@@ -181,12 +180,13 @@ const pageFacts = {
   }),
 };
 const pageFactsText = `${JSON.stringify(pageFacts)}\n`;
+/** Every address in Studio's facts, in their order (its sitemap's). @param {typeof pageFacts} facts */
+const factsAddresses = (facts) => [facts.home, ...facts.sections, ...facts.presets].map(({ address }) => address);
 const files = {
   "studio-facts.json.gz": gzipSync(pageFactsText, { level: 9 }),
   "llms.txt": ascii(`${markdown}\n\n## The presets' sections\n\nEach section's page lists its charts; each chart's own address is in ${ORIGIN}/sitemap.xml. Every page is also there as Markdown, at its address and .md (after a section's, which ends in a slash, index.html.md), as below.\n\n${sections.join("\n")}\n`),
   "presets.hash": `${sha.digest("hex")}\n`,
   "chain-facts.json": `${factsKey(facts)}\n`,
-  "sitemap.xml": `<?xml version="1.0" encoding="UTF-8"?>\n<urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">\n${urls.map((url) => `<url><loc>${ORIGIN}${url.replaceAll("&", "&amp;")}</loc></url>`).join("\n")}\n</urlset>\n`,
 };
 // The addresses the presets once had (a chart's `was`, see addresses.js), each with what it opens: a preset's own
 // address at its window. Kept in moved.txt, each opening the same for good: one that opens another now (renamed,
@@ -203,10 +203,16 @@ const opens = (path) => {
   if (!("preset" in to)) return /** @type {string} */ (book.sections.get(JSON.stringify(to.path)));
   return to.window ? `${book.presets[to.preset]}#window=${to.window}` : book.presets[to.preset];
 };
-const live = new Set(urls), before = writtenBytes("studio-facts.json.gz");
+const live = new Set(factsAddresses(pageFacts)), before = writtenBytes("studio-facts.json.gz");
 /** Each chart's series and URPD cohorts (named apart), in its order, by its address. @param {any} facts @returns {Map<string, string[]>} */
 const seriesAt = (facts) => new Map((facts?.presets ?? []).map((/** @type {{address: string, series: string[], urpd: string[]}} */ { address, series, urpd }) => [address, [...series, ...urpd.map((cohort) => `urpd ${cohort}`)]]));
-const seriesBefore = seriesAt(before.length ? JSON.parse(gunzipSync(before).toString("utf8")) : null), seriesNow = seriesAt(pageFacts);
+const factsBefore = before.length ? JSON.parse(gunzipSync(before).toString("utf8")) : null;
+// (With no facts to say what was, nothing could be found gone: written only when meant.)
+if (!factsBefore && !drop) {
+  console.error(`No studio-facts.json.gz${check ? "" : " to tell charts gone from"}: write it, bun scripts/studio-seo.mjs --drop`);
+  process.exit(1);
+}
+const seriesBefore = seriesAt(factsBefore), seriesNow = seriesAt(pageFacts);
 /** How many words the last parts of two addresses begin with in common ("pi-cycle-bottom", "pi-cycle": 2). @param {string} a @param {string} b */
 const sharedStart = (a, b) => {
   const [x, y] = [a, b].map((address) => address.replace(/\/$/, "").split("/").at(-1).split("-"));
@@ -238,8 +244,8 @@ const successor = (address) => {
 const rows = written("moved.txt").split("\n").filter(Boolean).map((line) => line.split("\t"));
 // An old address another opens now, kept once it's been one: a place moved (see places-were.js) has old addresses for
 // what's under it now too, never had.
-const sitemapBefore = [...written("sitemap.xml").matchAll(/<loc>([^<]*)<\/loc>/g)].map(([, loc]) => loc.replaceAll("&amp;", "&").slice(ORIGIN.length));
-const known = new Set([...sitemapBefore, ...rows.map(([path]) => path)]);
+const addressesBefore = factsBefore ? factsAddresses(factsBefore) : [];
+const known = new Set([...addressesBefore, ...rows.map(([path]) => path)]);
 const moved = new Map();
 for (const [path] of book.at) if (known.has(path) && opens(path) !== path) moved.set(path, opens(path));
 // (What a row opened is followed: a chart moved since opens at its new address, its window or state kept.)
@@ -258,9 +264,9 @@ for (const [path, to] of rows) {
   const [place, state] = to.split("#"), now = live.has(place) ? place : moved.get(place) ?? successor(place);
   if (!moved.has(path) && !live.has(path)) moved.set(path, state === undefined ? now : `${now.split("#")[0]}#${state}`);
 }
-// Charts gone since the sitemap was last written: a preset whose series the server renamed or took away goes without a
+// Charts gone since the facts were last written: a preset whose series the server renamed or took away goes without a
 // word (its layer reads nothing, so it isn't made). Named, and each sent to its successor only when meant (--drop).
-const gone = sitemapBefore.filter((path) => !live.has(path) && !moved.has(path));
+const gone = addressesBefore.filter((path) => !live.has(path) && !moved.has(path));
 if (gone.length && !drop) {
   console.error(`Gone since last written, ${gone.length} addresses:\n${gone.slice(0, 12).map((path) => `  ${path} → ${successor(path)}`).join("\n")}${gone.length > 12 ? `\n  and ${gone.length - 12} more` : ""}`);
   console.error("A series renamed or taken away on the server? Fix the presets; meant to go: bun scripts/studio-seo.mjs --drop");
@@ -280,5 +286,5 @@ if (stale.length) {
   console.error(`Stale: ${stale.join(", ")}. Write them again: bun scripts/studio-seo.mjs`);
   process.exit(1);
 }
-console.log(`Page facts: ${urls.length} addresses, ${Buffer.byteLength(files["studio-facts.json.gz"])} bytes`);
-console.log(`${check ? "Up to date" : "Written"}: llms.txt (${(files["llms.txt"].length / 1024).toFixed(0)} KB), sitemap.xml (${urls.length} addresses), presets.hash (${sources.size} modules), from ${check ? "the chain's facts they were written by" : `${SERVER}'s chain`}; ${shown.length} names shown keep the rules`);
+console.log(`Page facts: ${live.size} addresses, ${Buffer.byteLength(files["studio-facts.json.gz"])} bytes`);
+console.log(`${check ? "Up to date" : "Written"}: llms.txt (${(files["llms.txt"].length / 1024).toFixed(0)} KB), presets.hash (${sources.size} modules), from ${check ? "the chain's facts they were written by" : `${SERVER}'s chain`}; ${shown.length} names shown keep the rules`);

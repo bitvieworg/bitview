@@ -206,11 +206,13 @@ pub(crate) fn with_version(url: &str) -> Option<String> {
 pub(crate) fn release() -> &'static str {
     &served().release
 }
+/// A file made at startup for the site as served, at its path.
+pub(crate) type Made = (PathBuf, Bytes);
 
-/// Makes the site as served, once, before anything reads it: with `cards`, each page's `og:image` names its card
-/// made on demand (`cards::pointed`).
-pub(crate) fn serve(cards: bool) {
-    SERVED.get_or_init(|| Served::new(cards));
+/// Makes the site as served, once, before anything reads it: the embedded files and those `made` from them at
+/// startup, each at its path. With `cards`, each page's `og:image` names its card made on demand (`cards::pointed`).
+pub(crate) fn serve(cards: bool, made: Vec<Made>) {
+    SERVED.get_or_init(|| Served::new(cards, made));
 }
 
 /// The file `path` names, else the `index.html` of the folder it names (`""` is the root's). A path
@@ -288,7 +290,7 @@ fn served() -> &'static Served {
 }
 
 impl Served {
-    fn new(cards: bool) -> Self {
+    fn new(cards: bool, made: Vec<Made>) -> Self {
         let mut embedded: Vec<&'static EmbeddedFile> = EMBEDDED.iter().collect();
         embedded.sort_unstable_by_key(|file| Path::new(file.path));
         let mut errors = Vec::new();
@@ -358,6 +360,18 @@ impl Served {
             hashes.push(file_hash);
         }
         drop(scratch);
+        // Each made file joins the embedded ones as if it were one, at its place by path. (Made once a process, its path
+        // is leaked for good.)
+        for (path, contents) in made {
+            let path: &'static Path = Box::leak(path.into_boxed_path());
+            match files.binary_search_by_key(&path, |(embedded, _)| *embedded) {
+                Ok(_) => errors.push(format!("{}: made at startup, and embedded too", path.display())),
+                Err(at) => {
+                    hashes.insert(at, hash(&contents));
+                    files.insert(at, (path, EntryBody::Ready(contents)));
+                }
+            }
+        }
         // A style's own files (fonts, images) at their versions, as a page's preloads of them name
         // them: a style that names one without is a second fetch of it (`versioned`). Its hash is
         // of the style as served, with them.

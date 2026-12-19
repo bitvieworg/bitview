@@ -22,8 +22,8 @@ pub fn router(cdn_purged: bool, cards: Option<&str>) -> Router {
         cards::name_at(site);
     }
     let cards = cards.is_some();
-    let decoded = page_info::decode().unwrap_or_else(|error| panic!("Website page info: {error}"));
-    website::serve(cards);
+    let (decoded, made) = page_info::decode().unwrap_or_else(|error| panic!("Website page info: {error}"));
+    website::serve(cards, made);
     let pages =
         Pages::load(decoded, cards).unwrap_or_else(|error| panic!("Website page info: {error}"));
     if cards {

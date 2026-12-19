@@ -15,7 +15,7 @@ mod studio;
 
 use crate::{
     cards,
-    website::{self, EMBEDDED, hash},
+    website::{self, EMBEDDED, Made, hash},
 };
 
 const NAME: &str = "page-info.json.gz";
@@ -176,42 +176,44 @@ impl Listed<'_> {
 pub(crate) struct Pages(HashMap<PathBuf, Folder>);
 
 /// Every folder's page info as embedded, decoded, which needs nothing of the served site.
-pub(crate) struct Decoded(Vec<(&'static Path, Vec<(String, Source)>)>);
+pub(crate) struct Decoded(Vec<(&'static Path, Sources)>);
 
-/// Every folder's page info decoded (`Decoded`), its file named in an error.
-pub(crate) fn decode() -> std::result::Result<Decoded, String> {
+/// A folder's pages, each at its folder-relative address.
+type Sources = Vec<(String, Source)>;
+
+/// Every folder's page info decoded (`Decoded`), its file named in an error, with the files made from it for the site
+/// as served (Studio's sitemap).
+pub(crate) fn decode() -> std::result::Result<(Decoded, Vec<Made>), String> {
     let start = Instant::now();
-    let decoded = EMBEDDED
-        .iter()
-        .filter(|file| {
-            Path::new(file.path)
-                .file_name()
-                .is_some_and(|name| name == NAME || name == studio::FACTS)
-        })
-        .map(|file| {
-            let path = Path::new(file.path);
-            let decode = || -> Result<Vec<(String, Source)>> {
-                let bytes = file.read_bytes();
-                let mut text = Vec::new();
-                GzDecoder::new(&bytes[..]).read_to_end(&mut text)?;
-                if path.ends_with(studio::FACTS) {
-                    let folder = path.parent().and_then(Path::to_str).ok_or("Non-UTF-8 website folder")?;
-                    let origin = format!("{}/{folder}", website::ORIGIN);
-                    return studio::pages(&text, origin.trim_end_matches('/'));
-                }
-                let written: HashMap<String, Written> = serde_json::from_slice(&text)?;
-                Ok(written
-                    .into_iter()
-                    .map(|(address, written)| (address, written.into()))
-                    .collect())
-            };
-            decode()
-                .map(|sources| (path, sources))
-                .map_err(|error| format!("{}: {error}", path.display()))
-        })
-        .collect::<std::result::Result<_, _>>()?;
+    let mut decoded = Vec::new();
+    let mut made = Vec::new();
+    for file in EMBEDDED.iter().filter(|file| {
+        Path::new(file.path)
+            .file_name()
+            .is_some_and(|name| name == NAME || name == studio::FACTS)
+    }) {
+        let path = Path::new(file.path);
+        let decode = || -> Result<(Sources, Option<Made>)> {
+            let bytes = file.read_bytes();
+            let mut text = Vec::new();
+            GzDecoder::new(&bytes[..]).read_to_end(&mut text)?;
+            if path.ends_with(studio::FACTS) {
+                let (pages, sitemap) = studio::decode(path, &text)?;
+                return Ok((pages, Some(sitemap)));
+            }
+            let written: HashMap<String, Written> = serde_json::from_slice(&text)?;
+            let pages = written
+                .into_iter()
+                .map(|(address, written)| (address, written.into()))
+                .collect();
+            Ok((pages, None))
+        };
+        let (sources, file) = decode().map_err(|error| format!("{}: {error}", path.display()))?;
+        decoded.push((path, sources));
+        made.extend(file);
+    }
     info!(elapsed = ?start.elapsed(), "Website page info decoded");
-    Ok(Decoded(decoded))
+    Ok((Decoded(decoded), made))
 }
 
 impl Pages {

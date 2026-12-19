@@ -1,7 +1,7 @@
 // The front page, kept in step with the apps it opens: each app's name and words read from its own page and written
 // into the front page's FROM_APPS (its title before " · Bitview", else its launch tag's data-app; its meta
 // description) and its footer's app links, and what it can't take from them checked: every app in the repository on
-// it, every Studio chart and section it or another page links to in Studio's sitemap, every series it draws on the server, the pool logos' list
+// it, every Studio chart and section it or another page links to among Studio's addresses (its facts), every series it draws on the server, the pool logos' list
 // every page draws from (assets/pools/logos.js) against that folder's files; who sponsors Bitview
 // (assets/sponsors/list.js) and who uses it (assets/used-by/list.js) against their logos, and written where they're
 // shown (docs/README.md, /api's lines, /support's for its sponsors, and /sponsors' wall for its users). With --pictures, its pictures made
@@ -101,7 +101,7 @@ if (written !== html) {
 
 // ── The sitemap: every public page (the front page, its rows and every page its footer links to), and the pool pages
 // Miners keeps a profile for (miners/pools.json: its keys); Studio's places in
-// its own, studio/sitemap.xml ──
+// its own, made by the server from studio/studio-facts.json.gz ──
 
 const ORIGIN = "https://bitview.space";
 const SITEMAP = join(SITE, "sitemap.xml");
@@ -473,7 +473,7 @@ for (const [at, page] of sources) {
   // (A page that had sections keeps its tag and page info with none now: the addresses it had open on through its
   // moved.txt, which the server reads only beside page info. One that lost its tag with them, its page info left with
   // no routes tag beside it, would stop bitviewd at start; a page whose app makes its addresses (Studio's, Miners')
-  // has page info of its own.)
+  // has page info of its own, Studio's as its facts.)
   if (!sections.length && !page.includes(LISTED)) {
     if (existsSync(infoFile) && !/<meta name="routes"/.test(page)) wrong(`has page-info.json.gz, from sections it had, and no routes tag: its head declares ${LISTED} again, and this run names the addresses it had for its moved.txt`);
     continue;
@@ -625,9 +625,10 @@ for (const file of new Bun.Glob("**/*.{html,css,js}").scanSync(SITE)) {
     problems.push(`${file}: ${use.trim()} uses --card, card mode's flag; give the page's own value another name (--surface)`);
 }
 
-// ── Every way into Studio a page has (this one's, and every other app's), in Studio's sitemap ──
+// ── Every way into Studio a page has (this one's, and every other app's), one of its addresses (its page facts, which its sitemap is made from) ──
 
-const sitemap = new Set([...readFileSync(join(SITE, "studio", "sitemap.xml"), "utf8").matchAll(/<loc>[^<]*\/studio\/presets\/([^<]*)<\/loc>/g)].map(([, path]) => path));
+const studioFacts = JSON.parse(gunzipSync(readFileSync(join(SITE, "studio", "studio-facts.json.gz"))).toString("utf8"));
+const studioAddresses = new Set([studioFacts.home, ...studioFacts.sections, ...studioFacts.presets].map(({ address }) => address.replace(/^\/presets\//, "")));
 const topics = [...html.matchAll(/\["([a-z0-9-]+)", "[^"]+", "#[0-9a-f]{6}"(?:, "([a-z0-9_]+)")?\]/g)];
 // (Each address whole, to its quote, space, a sentence's comma or semicolon, or the view after its "#": a chart renamed by a
 // suffix isn't taken for its former self; one made in the page from a template, as the topics' are, read from TOPICS
@@ -637,7 +638,7 @@ const studioPaths = [...new Set([
   ...topics.map(([, slug]) => `${slug}/`),
 ])];
 if (!topics.length) problems.push("No TOPICS rows found: the page changed? (this script reads them)");
-for (const path of studioPaths) if (!sitemap.has(path)) problems.push(`/studio/presets/${path}: not in Studio's sitemap, exactly (a chart or section renamed?)`);
+for (const path of studioPaths) if (!studioAddresses.has(path)) problems.push(`/studio/presets/${path}: not one of Studio's addresses, exactly (a chart or section renamed?)`);
 
 // ── The pool logos every page draws from (assets/pools/logos.js, written by crates/bitview_primitives/pools.sh), the folder's ──
 

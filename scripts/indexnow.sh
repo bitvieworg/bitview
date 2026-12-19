@@ -27,10 +27,17 @@ git -C "$ROOT" cat-file -e "$NEW^{commit}" 2>/dev/null || git -C "$ROOT" fetch -
 WORK="$(mktemp -d)"
 trap 'rm -rf "$WORK"' EXIT
 
+# Studio's sitemap: the file before it was made at startup, its facts' addresses since.
 listed() {
-    for sitemap in website/sitemap.xml website/studio/sitemap.xml website/blog/sitemap.xml; do
-        git -C "$ROOT" show "$1:$sitemap" 2>/dev/null || true
-    done | sed -n 's|.*<loc>\(.*\)</loc>.*|\1|p' | sed 's/&amp;/\&/g' | LC_ALL=C sort -u
+    {
+        for sitemap in website/sitemap.xml website/studio/sitemap.xml website/blog/sitemap.xml; do
+            git -C "$ROOT" show "$1:$sitemap" 2>/dev/null || true
+        done | sed -n 's|.*<loc>\(.*\)</loc>.*|\1|p' | sed 's/&amp;/\&/g'
+        if git -C "$ROOT" cat-file -e "$1:website/studio/studio-facts.json.gz" 2>/dev/null; then
+            git -C "$ROOT" show "$1:website/studio/studio-facts.json.gz" | gunzip |
+                jq -r --arg origin "https://$HOST/studio" '(.home, .sections[], .presets[]).address | $origin + .'
+        fi
+    } | LC_ALL=C sort -u
 }
 listed "$OLD" > "$WORK/old"
 listed "$NEW" > "$WORK/new"
