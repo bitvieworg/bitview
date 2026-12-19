@@ -1,10 +1,8 @@
-use bitview_plugin_indexer::Indexer;
 use bitview_plugin_mappings::HeightMap;
-use bitview_primitives::{TxInIndex, TxOutIndex, TypeIndex};
+use bitview_primitives::TxOutIndex;
 use brk_error::{Error, Result};
-use brk_types::{Height, OutputType, Sats};
+use brk_types::Height;
 use rayon::prelude::*;
-use vecdb::{Cursor, PcoVec, ReadableVec};
 
 use super::Batch;
 
@@ -12,24 +10,15 @@ use super::Batch;
 const PARALLEL_HEIGHT_THRESHOLD: usize = 8_192;
 const HEIGHT_CHUNK_LEN: usize = 4_096;
 
-/// Sequential txin reader for address tracking.
+/// Reusable scratch buffer and height lookup for resolving spent-output creation heights.
 pub(super) struct TxInReaders<'a> {
-    pub(super) input_values: Cursor<'a, TxInIndex, Sats, PcoVec<TxInIndex, Sats>>,
-    pub(super) references: Cursor<'a, TxInIndex, TxOutIndex, PcoVec<TxInIndex, TxOutIndex>>,
-    pub(super) output_types: Cursor<'a, TxInIndex, OutputType, PcoVec<TxInIndex, OutputType>>,
-    pub(super) type_indexes: Cursor<'a, TxInIndex, TypeIndex, PcoVec<TxInIndex, TypeIndex>>,
     pub(super) references_buf: Vec<TxOutIndex>,
     output_heights: &'a HeightMap<TxOutIndex>,
 }
 
 impl<'a> TxInReaders<'a> {
-    pub(super) fn new(indexer: &'a Indexer, output_heights: &'a HeightMap<TxOutIndex>) -> Self {
-        let inputs = &indexer.vecs().inputs;
+    pub(super) fn new(output_heights: &'a HeightMap<TxOutIndex>) -> Self {
         Self {
-            input_values: inputs.value.cursor(),
-            references: inputs.txout_index.cursor(),
-            output_types: inputs.output_type.cursor(),
-            type_indexes: inputs.type_index.cursor(),
             references_buf: Vec::new(),
             output_heights,
         }
@@ -48,6 +37,8 @@ impl<'a> TxInReaders<'a> {
             ));
         }
 
+        // Placeholder for coinbase inputs; `block_spends` skips each block's coinbase, so these
+        // heights are never read.
         let current_height = Height::from(batch.blocks.start);
         let output_heights = self.output_heights;
         prev_heights.resize(input_count, current_height);

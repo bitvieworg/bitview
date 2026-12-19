@@ -34,7 +34,7 @@ impl ComputePlugin for Vecs {
             exit,
             |vecs, addrs, heights, prices| {
                 let output_heights = mappings.output_heights.load_full();
-                let mut workspace = Workspace::new(indexer, &output_heights);
+                let mut workspace = Workspace::new(indexer, mappings, &output_heights);
                 // The bulk, then the protected tail, written with its undo: an ordinary update is
                 // the tail alone. From genesis, the 3-pass partition-major bulk engine radix-spools
                 // events into partition-local slices (~50–70 GB transient), replays them in bounded

@@ -1,13 +1,12 @@
 use std::{fs::File, io, ops::ControlFlow, path::Path, time::Instant};
 
-use bitview_distribution::readers::{BatchColumns, BlockBounds, ColumnReaders, index_range};
+use bitview_distribution::readers::{BatchColumns, BlockBounds, ColumnReaders};
 use bitview_primitives::{AddrTypeId, ByAddrType, Count, TypeIndex};
 use brk_error::Result;
 use brk_types::{OutputType, TxIndex};
 use rayon::prelude::*;
 use rustc_hash::FxHashMap;
 use tracing::info;
-use vecdb::{AnyVec, ReadableVec};
 
 use crate::{
     block::{ExposedLookup, NONE_YET, Outflow, TxCounts, for_each_addr_in_block},
@@ -183,12 +182,7 @@ pub(super) fn run_pass1(
     end_usize: usize,
 ) -> Result<Pass1Output> {
     let started = Instant::now();
-    let ReplayEnv {
-        indexer,
-        mappings,
-        exit,
-        ..
-    } = env;
+    let ReplayEnv { indexer, exit, .. } = env;
 
     let mut part_bases = ByAddrType::<usize>::default();
     let mut part_counts = ByAddrType::<usize>::default();
@@ -209,15 +203,6 @@ pub(super) fn run_pass1(
     let mut direct_reuse = Vec::with_capacity(end_usize);
     let mut outflows = Vec::with_capacity(end_usize);
 
-    let height_to_first_tx_index = &indexer.vecs().transactions.first_tx_index;
-    let mut tx_in_counts_cursor = mappings.tx_index.input_count.cursor();
-    let mut tx_out_counts_cursor = mappings.tx_index.output_count.cursor();
-    let mut batch_tx_in_counts: Vec<Count> = Vec::new();
-    let mut batch_tx_out_counts: Vec<Count> = Vec::new();
-    let height_to_first_tx_index_vec: Vec<TxIndex> = height_to_first_tx_index
-        .collect_range_at(0, (end_usize + 1).min(height_to_first_tx_index.len()));
-    let tx_count = indexer.vecs().transactions.txid.len();
-
     let bounds = BlockBounds::new(indexer, 0..end_usize);
     columns.for_each_batch(&bounds, |batch, cols| {
         exit.park_if_shutting_down();
@@ -229,32 +214,9 @@ pub(super) fn run_pass1(
             input_heights,
             input_types,
             input_indexes,
+            tx_in_counts,
+            tx_out_counts,
         } = cols;
-
-        let batch_tx_range = index_range(
-            &height_to_first_tx_index_vec,
-            batch.blocks.start,
-            batch.blocks.end,
-            tx_count,
-        );
-        rayon::join(
-            || {
-                tx_in_counts_cursor.collect_range_into_at(
-                    batch_tx_range.start,
-                    batch_tx_range.end,
-                    &mut batch_tx_in_counts,
-                );
-            },
-            || {
-                tx_out_counts_cursor.collect_range_into_at(
-                    batch_tx_range.start,
-                    batch_tx_range.end,
-                    &mut batch_tx_out_counts,
-                );
-            },
-        );
-        let batch_in_counts = batch_tx_in_counts.as_slice();
-        let batch_out_counts = batch_tx_out_counts.as_slice();
 
         // Step 1a: per-block parallel grouping, direct_reuse, fresh_spends, and event encoding.
         let spent_ref = &spent;
@@ -263,14 +225,11 @@ pub(super) fn run_pass1(
             .clone()
             .into_par_iter()
             .map(|height| {
-                let transactions =
-                    index_range(&height_to_first_tx_index_vec, height, height + 1, tx_count);
-                let rel_start = transactions.start - batch_tx_range.start;
-                let rel_end = transactions.end - batch_tx_range.start;
+                let (first, tx_range) = batch.block_txs(height);
                 let txs = TxCounts {
-                    first: TxIndex::from(transactions.start),
-                    inputs: &batch_in_counts[rel_start..rel_end],
-                    outputs: &batch_out_counts[rel_start..rel_end],
+                    first,
+                    inputs: &tx_in_counts[tx_range.clone()],
+                    outputs: &tx_out_counts[tx_range],
                 };
                 let input_range = batch.block_spends(height);
                 let output_range = batch.block_outputs(height);

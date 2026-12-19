@@ -4,7 +4,7 @@ use std::{
 };
 
 use bitview_cohort::{AddressType, AddressTypeId, AmountRange};
-use bitview_distribution::readers::{BatchColumns, BlockBounds, ColumnReaders, index_range};
+use bitview_distribution::readers::{BatchColumns, BlockBounds, ColumnReaders};
 use bitview_plugin_indexer::{Indexer, genesis_output, overwritten_output};
 use bitview_plugin_mappings::Vecs as MappingsVecs;
 use bitview_primitives::{AddrTypeId, ByAddrType, Count, TypeIndex};
@@ -14,7 +14,7 @@ use brk_exit::Exit;
 use brk_types::{Cents, Height, OutputType, Sats, TxIndex};
 use rayon::prelude::*;
 use tracing::info;
-use vecdb::{AnyVec, ReadableVec, Stamp, VecIndex, unlikely};
+use vecdb::{ReadableVec, Stamp, VecIndex, unlikely};
 
 use super::{AddrReaders, Workspace};
 use crate::{
@@ -208,20 +208,8 @@ fn run_blocks(
     let start_usize = blocks.start;
     let end_usize = blocks.end;
 
-    let height_to_first_tx_index = &indexer.vecs().transactions.first_tx_index;
-    let mut tx_in_counts_cursor = mappings.tx_index.input_count.cursor();
-    let mut tx_out_counts_cursor = mappings.tx_index.output_count.cursor();
-    let mut batch_tx_in_counts: Vec<Count> = Vec::new();
-    let mut batch_tx_out_counts: Vec<Count> = Vec::new();
-
-    let height_to_first_tx_index_vec: Vec<TxIndex> = height_to_first_tx_index.collect_range_at(
-        start_usize,
-        (end_usize + 1).min(height_to_first_tx_index.len()),
-    );
-
     let lost = collect_lost(indexer, prices, blocks.clone())?;
     let (years, year_starts) = collect_years(mappings, blocks.clone());
-    let tx_count = indexer.vecs().transactions.txid.len();
 
     // Each type's first address index per block of the range, for telling new addresses apart.
     let addrs = &indexer.vecs().addrs;
@@ -254,6 +242,8 @@ fn run_blocks(
             input_heights,
             input_types,
             input_indexes,
+            tx_in_counts,
+            tx_out_counts,
         } = columns;
 
         let first_addr_indexes = ByAddrType::from_fn(|id| id.select(&first_indexes)[offset]);
@@ -269,8 +259,6 @@ fn run_blocks(
         let amount_range = &mut addr_states.amount_range;
         let tables = &mut addr_states.tables;
         let state = &vecs.state;
-        let batch_tx_range =
-            index_range(&height_to_first_tx_index_vec, offset, end_offset, tx_count);
         let (_, (mut lanes, direct_reuse)) = rayon::join(
             || {
                 if let Some(previous) = previous {
@@ -287,46 +275,21 @@ fn run_blocks(
                 }
             },
             || {
-                rayon::join(
-                    || {
-                        cache.load_addresses(
-                            output_types
+                cache.load_addresses(
+                    output_types
+                        .iter()
+                        .copied()
+                        .zip(output_indexes.iter().copied())
+                        .chain(
+                            input_types
                                 .iter()
                                 .copied()
-                                .zip(output_indexes.iter().copied())
-                                .chain(
-                                    input_types
-                                        .iter()
-                                        .copied()
-                                        .zip(input_indexes.iter().copied()),
-                                ),
-                            &first_addr_indexes,
-                            readers,
-                            state,
-                        );
-                    },
-                    || {
-                        rayon::join(
-                            || {
-                                tx_in_counts_cursor.collect_range_into_at(
-                                    batch_tx_range.start,
-                                    batch_tx_range.end,
-                                    &mut batch_tx_in_counts,
-                                );
-                            },
-                            || {
-                                tx_out_counts_cursor.collect_range_into_at(
-                                    batch_tx_range.start,
-                                    batch_tx_range.end,
-                                    &mut batch_tx_out_counts,
-                                );
-                            },
-                        );
-                    },
+                                .zip(input_indexes.iter().copied()),
+                        ),
+                    &first_addr_indexes,
+                    readers,
+                    state,
                 );
-
-                let batch_in_counts = batch_tx_in_counts.as_slice();
-                let batch_out_counts = batch_tx_out_counts.as_slice();
 
                 // Group each block's outputs and inputs by address, blocks in parallel.
                 let groups = batch
@@ -334,19 +297,11 @@ fn run_blocks(
                     .clone()
                     .into_par_iter()
                     .map(|height| {
-                        let offset = height - start_usize;
-                        let transactions = index_range(
-                            &height_to_first_tx_index_vec,
-                            offset,
-                            offset + 1,
-                            tx_count,
-                        );
-                        let rel_start = transactions.start - batch_tx_range.start;
-                        let rel_end = transactions.end - batch_tx_range.start;
+                        let (first, tx_range) = batch.block_txs(height);
                         let txs = TxCounts {
-                            first: TxIndex::from(transactions.start),
-                            inputs: &batch_in_counts[rel_start..rel_end],
-                            outputs: &batch_out_counts[rel_start..rel_end],
+                            first,
+                            inputs: &tx_in_counts[tx_range.clone()],
+                            outputs: &tx_out_counts[tx_range],
                         };
                         let output_range = batch.block_outputs(height);
                         // Omit this block's coinbase, including coinbase-only blocks.
@@ -442,26 +397,16 @@ fn run_blocks(
 
         // The transaction that exposed each address is known once every shard is done.
         let cache_ref: &AddrCache = cache;
-        let batch_in_counts = batch_tx_in_counts.as_slice();
-        let batch_out_counts = batch_tx_out_counts.as_slice();
         let outflows = batch
             .blocks
             .clone()
             .into_par_iter()
             .map(|height| {
-                let offset = height - start_usize;
-                let transactions = index_range(
-                    &height_to_first_tx_index_vec,
-                    offset,
-                    offset + 1,
-                    tx_count,
-                );
-                let rel_start = transactions.start - batch_tx_range.start;
-                let rel_end = transactions.end - batch_tx_range.start;
+                let (first, tx_range) = batch.block_txs(height);
                 let txs = TxCounts {
-                    first: TxIndex::from(transactions.start),
-                    inputs: &batch_in_counts[rel_start..rel_end],
-                    outputs: &batch_out_counts[rel_start..rel_end],
+                    first,
+                    inputs: &tx_in_counts[tx_range.clone()],
+                    outputs: &tx_out_counts[tx_range],
                 };
                 Outflow::of_block(height, batch, columns, &txs, cache_ref)
             })

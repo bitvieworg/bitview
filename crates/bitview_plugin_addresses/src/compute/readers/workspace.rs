@@ -1,6 +1,6 @@
 use bitview_distribution::readers::ColumnReaders;
 use bitview_plugin_indexer::Indexer;
-use bitview_plugin_mappings::HeightMap;
+use bitview_plugin_mappings::{HeightMap, Vecs as MappingsVecs};
 use bitview_primitives::TxOutIndex;
 
 use crate::block::AddrCache;
@@ -13,9 +13,13 @@ pub struct Workspace<'a> {
 }
 
 impl<'a> Workspace<'a> {
-    pub fn new(indexer: &'a Indexer, heights: &'a HeightMap<TxOutIndex>) -> Self {
+    pub fn new(
+        indexer: &'a Indexer,
+        mappings: &'a MappingsVecs,
+        heights: &'a HeightMap<TxOutIndex>,
+    ) -> Self {
         Self {
-            columns: ColumnReaders::new(indexer, heights),
+            columns: ColumnReaders::new(indexer, mappings, heights),
             addresses: AddrCache::default(),
         }
     }

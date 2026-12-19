@@ -5,10 +5,10 @@ use std::{
 };
 
 use bitview_plugin_indexer::Indexer;
-use bitview_plugin_mappings::HeightMap;
-use bitview_primitives::{TxInIndex, TxOutIndex, TypeIndex};
+use bitview_plugin_mappings::{HeightMap, Vecs as MappingsVecs};
+use bitview_primitives::{Count, TxInIndex, TxOutIndex, TypeIndex};
 use brk_error::{Error, Result};
-use brk_types::{Height, OutputType, Sats};
+use brk_types::{Height, OutputType, Sats, TxIndex};
 use rayon::join;
 use vecdb::{AnyVec, ReadableVec, VecIndex};
 
@@ -18,8 +18,38 @@ use tx_in::TxInReaders;
 /// multi-core parallelism across blocks and columns.
 const BATCH_BLOCKS: usize = 64;
 
-pub fn index_range<I: VecIndex>(first: &[I], from: usize, to: usize, len: usize) -> Range<usize> {
+fn index_range<I: VecIndex>(first: &[I], from: usize, to: usize, len: usize) -> Range<usize> {
     first[from].to_usize()..first.get(to).map_or(len, |i| i.to_usize())
+}
+
+/// One chunk's first transaction per block, read once for [`ColumnReaders::for_each_batch`].
+struct TxBounds {
+    start: usize,
+    first_txs: Vec<TxIndex>,
+    tx_len: usize,
+}
+
+impl TxBounds {
+    fn new(indexer: &Indexer, blocks: Range<usize>) -> Self {
+        let transactions = &indexer.vecs().transactions;
+        let end = (blocks.end + 1).min(transactions.first_tx_index.len());
+        Self {
+            start: blocks.start,
+            first_txs: transactions
+                .first_tx_index
+                .collect_range_at(blocks.start, end),
+            tx_len: transactions.txid.len(),
+        }
+    }
+
+    fn txs(&self, blocks: Range<usize>) -> Range<usize> {
+        index_range(
+            &self.first_txs,
+            blocks.start - self.start,
+            blocks.end - self.start,
+            self.tx_len,
+        )
+    }
 }
 
 /// One chunk's first output and input per block, read once.
@@ -49,13 +79,15 @@ impl BlockBounds {
         }
     }
 
-    fn batches(&self) -> impl Iterator<Item = Batch<'_>> {
-        self.blocks.clone().step_by(BATCH_BLOCKS).map(|from| {
+    fn batches<'a>(&'a self, tx_bounds: &'a TxBounds) -> impl Iterator<Item = Batch<'a>> {
+        self.blocks.clone().step_by(BATCH_BLOCKS).map(move |from| {
             let blocks = from..(from + BATCH_BLOCKS).min(self.blocks.end);
             Batch {
                 outputs: self.outputs(blocks.clone()),
                 inputs: self.inputs(blocks.clone()),
+                txs: tx_bounds.txs(blocks.clone()),
                 bounds: self,
+                tx_bounds,
                 blocks,
             }
         })
@@ -82,12 +114,14 @@ impl BlockBounds {
     }
 }
 
-/// Up to [`BATCH_BLOCKS`] consecutive blocks and their output and input ranges.
+/// Up to [`BATCH_BLOCKS`] consecutive blocks and their output, input, and transaction ranges.
 pub struct Batch<'a> {
     bounds: &'a BlockBounds,
+    tx_bounds: &'a TxBounds,
     pub blocks: Range<usize>,
     outputs: Range<usize>,
     inputs: Range<usize>,
+    txs: Range<usize>,
 }
 
 impl Batch<'_> {
@@ -108,9 +142,19 @@ impl Batch<'_> {
         let inputs = self.bounds.inputs(height..height + 1);
         inputs.start + 1 - self.inputs.start..inputs.end - self.inputs.start
     }
+
+    /// Block `height`'s first transaction index and its slice range into this batch's
+    /// transaction count columns.
+    pub fn block_txs(&self, height: usize) -> (TxIndex, Range<usize>) {
+        let txs = self.tx_bounds.txs(height..height + 1);
+        (
+            TxIndex::from(txs.start),
+            txs.start - self.txs.start..txs.end - self.txs.start,
+        )
+    }
 }
 
-/// One batch's output and input columns for address tracking.
+/// One batch's output, input, and transaction count columns for address tracking.
 #[derive(Default)]
 pub struct BatchColumns {
     pub output_values: Vec<Sats>,
@@ -120,19 +164,27 @@ pub struct BatchColumns {
     pub input_heights: Vec<Height>,
     pub input_types: Vec<OutputType>,
     pub input_indexes: Vec<TypeIndex>,
+    pub tx_in_counts: Vec<Count>,
+    pub tx_out_counts: Vec<Count>,
 }
 
-/// Output and input column readers for address tracking.
+/// Output, input, and transaction count column readers for address tracking.
 pub struct ColumnReaders<'a> {
     indexer: &'a Indexer,
+    mappings: &'a MappingsVecs,
     inputs: TxInReaders<'a>,
 }
 
 impl<'a> ColumnReaders<'a> {
-    pub fn new(indexer: &'a Indexer, output_heights: &'a HeightMap<TxOutIndex>) -> Self {
+    pub fn new(
+        indexer: &'a Indexer,
+        mappings: &'a MappingsVecs,
+        output_heights: &'a HeightMap<TxOutIndex>,
+    ) -> Self {
         Self {
             indexer,
-            inputs: TxInReaders::new(indexer, output_heights),
+            mappings,
+            inputs: TxInReaders::new(output_heights),
         }
     }
 
@@ -145,7 +197,8 @@ impl<'a> ColumnReaders<'a> {
         bounds: &BlockBounds,
         mut process: impl FnMut(&Batch<'_>, &BatchColumns) -> Result<ControlFlow<()>> + Send,
     ) -> Result<()> {
-        let mut batches = bounds.batches();
+        let tx_bounds = TxBounds::new(self.indexer, bounds.blocks.clone());
+        let mut batches = bounds.batches(&tx_bounds);
         let Some(mut batch) = batches.next() else {
             return Ok(());
         };
@@ -167,8 +220,9 @@ impl<'a> ColumnReaders<'a> {
         process(&batch, &columns).map(drop)
     }
 
-    /// Reads every output and input column for `batch` concurrently across threads, then resolves
-    /// spent-output creation heights in parallel chunks.
+    /// Reads every output, input, and transaction count column for `batch` concurrently in one
+    /// contiguous range call per column, then resolves spent-output creation heights in parallel
+    /// chunks.
     fn collect(&mut self, batch: &Batch<'_>, columns: &mut BatchColumns) -> Result<()> {
         let BatchColumns {
             output_values,
@@ -178,42 +232,60 @@ impl<'a> ColumnReaders<'a> {
             input_heights,
             input_types,
             input_indexes,
+            tx_in_counts,
+            tx_out_counts,
         } = columns;
         let (out_from, out_to) = (batch.outputs.start, batch.outputs.end);
         let (in_from, in_to) = (batch.inputs.start, batch.inputs.end);
-        let outputs = &self.indexer.vecs().outputs;
-        let inputs = &mut self.inputs;
+        let (tx_from, tx_to) = (batch.txs.start, batch.txs.end);
+        let vecs = self.indexer.vecs();
+        let outputs = &vecs.outputs;
+        let inputs = &vecs.inputs;
+        let tx_index = &self.mappings.tx_index;
+        let references_buf = &mut self.inputs.references_buf;
 
         rayon::in_place_scope(|scope| {
             scope.spawn(|_| outputs.value.collect_range_into_at(out_from, out_to, output_values));
             scope.spawn(|_| {
                 outputs
                     .output_type
-                    .collect_range_into_at(out_from, out_to, output_types)
+                    .collect_range_into_at(out_from, out_to, output_types);
             });
             scope.spawn(|_| {
                 outputs
                     .type_index
-                    .collect_range_into_at(out_from, out_to, output_indexes)
+                    .collect_range_into_at(out_from, out_to, output_indexes);
             });
             scope.spawn(|_| {
                 inputs
-                    .input_values
-                    .collect_range_into_at(in_from, in_to, input_values)
+                    .value
+                    .collect_range_into_at(in_from, in_to, input_values);
             });
             scope.spawn(|_| {
                 inputs
-                    .output_types
-                    .collect_range_into_at(in_from, in_to, input_types)
+                    .output_type
+                    .collect_range_into_at(in_from, in_to, input_types);
             });
             scope.spawn(|_| {
                 inputs
-                    .type_indexes
-                    .collect_range_into_at(in_from, in_to, input_indexes)
+                    .type_index
+                    .collect_range_into_at(in_from, in_to, input_indexes);
+            });
+            scope.spawn(|_| {
+                tx_in_counts.clear();
+                tx_index
+                    .input_count
+                    .read_uncached_into_at(tx_from, tx_to, tx_in_counts);
+            });
+            scope.spawn(|_| {
+                tx_out_counts.clear();
+                tx_index
+                    .output_count
+                    .read_uncached_into_at(tx_from, tx_to, tx_out_counts);
             });
             inputs
-                .references
-                .collect_range_into_at(in_from, in_to, &mut inputs.references_buf);
+                .txout_index
+                .collect_range_into_at(in_from, in_to, references_buf);
         });
 
         let out_count = out_to - out_from;
@@ -233,6 +305,13 @@ impl<'a> ColumnReaders<'a> {
         {
             return Err(Error::NotFound(
                 "incomplete distribution input columns".into(),
+            ));
+        }
+
+        let tx_count = tx_to - tx_from;
+        if tx_in_counts.len() != tx_count || tx_out_counts.len() != tx_count {
+            return Err(Error::NotFound(
+                "incomplete distribution transaction count columns".into(),
             ));
         }
 

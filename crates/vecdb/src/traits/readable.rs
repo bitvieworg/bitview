@@ -50,8 +50,8 @@ pub trait ReadableVec<I: VecIndex, T: VecValue>: AnyVec {
     /// across chunks and ranges.
     fn read_into_at(&self, from: usize, to: usize, buf: &mut Vec<T>);
 
-    /// Like [`Self::read_into_at`], bypassing the shared cache for large streaming cursors.
-    #[doc(hidden)]
+    /// Like [`Self::read_into_at`], bypassing the shared cache for one-pass streaming or replay
+    /// scans that must not fill `CacheBudget`.
     fn read_uncached_into_at(&self, from: usize, to: usize, buf: &mut Vec<T>) {
         self.read_into_at(from, to, buf);
     }
