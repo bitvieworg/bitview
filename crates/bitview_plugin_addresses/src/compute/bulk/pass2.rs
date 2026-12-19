@@ -26,8 +26,7 @@ use crate::{
 use super::{
     deltas::{
         BANDS, BandBlockDelta, BandStock, ExposedBlockAcc, MemberBlockDelta, MemberCoreDelta,
-        MemberStock, SLICE_BITS, SLICE_MASK, TimeSliceSpools, YEARS, encode_band_delta,
-        encode_never_spent_delta,
+        MemberStock, SLICE_BITS, SLICE_MASK, SharedSliceDeltas, TimeSliceSpools, YEARS,
     },
     spool::{self, LOCAL_MASK, PART_BITS, SpoolEvent},
 };
@@ -412,8 +411,8 @@ struct PartitionAnalytics {
     // Bounded to a single `SLICE_LEN`-block slice and flushed on every slice boundary.
     slice_members: Vec<(u16, MemberCoreDelta)>,
     slice_last_signed: Vec<(u16, u8, i64)>,
-    slice_never_spent_bytes: Vec<u8>,
-    slice_band_bytes: Vec<u8>,
+    slice_never_spent: Vec<(u16, u8, i64)>,
+    slice_bands: Vec<(u16, u8, BandBlockDelta)>,
     slice_exposed_bytes: Vec<u8>,
 }
 
@@ -430,8 +429,8 @@ impl PartitionAnalytics {
             exposed_acc: ExposedBlockAcc::new(),
             slice_members: Vec::new(),
             slice_last_signed: Vec::new(),
-            slice_never_spent_bytes: Vec::new(),
-            slice_band_bytes: Vec::new(),
+            slice_never_spent: Vec::new(),
+            slice_bands: Vec::new(),
             slice_exposed_bytes: Vec::new(),
         }
     }
@@ -468,7 +467,7 @@ impl PartitionAnalytics {
             }
             let ns = self.member.flows.never_spent.0[y];
             if ns != 0 {
-                encode_never_spent_delta(h_off, y as u8, ns, &mut self.slice_never_spent_bytes);
+                self.slice_never_spent.push((h_off, y as u8, ns));
             }
         }
         let mut dirty = self.dirty_bands;
@@ -495,7 +494,7 @@ impl PartitionAnalytics {
                 loss_raw: state.inner.realized.loss_raw().inner(),
             };
             if !delta.is_zero() {
-                encode_band_delta(h_off, b as u8, &delta, &mut self.slice_band_bytes);
+                self.slice_bands.push((h_off, b as u8, delta));
             }
             state.inner.reset_block();
         }
@@ -503,16 +502,11 @@ impl PartitionAnalytics {
             .drain_encoded(h_off, &mut self.slice_exposed_bytes);
     }
 
-    fn flush_slice(
-        &mut self,
-        slice: usize,
-        slice_type_deltas: &[Mutex<Vec<MemberBlockDelta>>],
-        time_slices: &TimeSliceSpools,
-    ) -> io::Result<()> {
+    fn flush_slice(&mut self, slice: usize, ctx: &Pass2Context<'_>) -> io::Result<()> {
         if !self.slice_members.is_empty() || !self.slice_last_signed.is_empty() {
-            let mut dst = slice_type_deltas[slice].lock();
-            for &(h_off, ref core) in &self.slice_members {
-                dst[usize::from(h_off)].core.add_assign(core);
+            let mut dst = ctx.slice_type_deltas[slice].lock();
+            for (h_off, core) in &self.slice_members {
+                dst[usize::from(*h_off)].core.add_assign(core);
             }
             for &(h_off, y, delta) in &self.slice_last_signed {
                 dst[usize::from(h_off)].last_signed[usize::from(y)] += delta;
@@ -520,17 +514,21 @@ impl PartitionAnalytics {
             self.slice_members.clear();
             self.slice_last_signed.clear();
         }
-        if !self.slice_band_bytes.is_empty() {
-            time_slices.append_bands_chunk(slice, &self.slice_band_bytes)?;
-            self.slice_band_bytes.clear();
+        if !self.slice_never_spent.is_empty() || !self.slice_bands.is_empty() {
+            let mut dst = ctx.slice_shared_deltas[slice].lock();
+            for &(h_off, y, sats) in &self.slice_never_spent {
+                dst.never_spent[usize::from(h_off)].0[usize::from(y)] += sats;
+            }
+            for (h_off, band, delta) in &self.slice_bands {
+                dst.bands[usize::from(*h_off)].0[usize::from(*band)].add_assign(delta);
+            }
+            self.slice_never_spent.clear();
+            self.slice_bands.clear();
         }
         if !self.slice_exposed_bytes.is_empty() {
-            time_slices.append_exposed_chunk(slice, &self.slice_exposed_bytes)?;
+            ctx.time_slices
+                .append_exposed(slice, &self.slice_exposed_bytes)?;
             self.slice_exposed_bytes.clear();
-        }
-        if !self.slice_never_spent_bytes.is_empty() {
-            time_slices.append_never_spent_chunk(slice, &self.slice_never_spent_bytes)?;
-            self.slice_never_spent_bytes.clear();
         }
         Ok(())
     }
@@ -542,6 +540,7 @@ pub(super) struct Pass2Context<'a> {
     pub years: &'a [usize],
     pub year_starts: &'a [Height],
     pub slice_type_deltas: &'a [Mutex<Vec<MemberBlockDelta>>],
+    pub slice_shared_deltas: &'a [Mutex<SharedSliceDeltas>],
     pub time_slices: &'a TimeSliceSpools,
     pub lost: &'a [Lost],
 }
@@ -645,11 +644,7 @@ impl<'a> PartitionReplay<'a> {
         if let Some(a) = self.analytics.as_mut() {
             a.finish_block(h);
             if next_slice != Some(self.cur_slice) {
-                a.flush_slice(
-                    self.cur_slice,
-                    self.ctx.slice_type_deltas,
-                    self.ctx.time_slices,
-                )?;
+                a.flush_slice(self.cur_slice, self.ctx)?;
             }
         }
         Ok(())

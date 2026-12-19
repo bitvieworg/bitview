@@ -9,6 +9,7 @@ use bitview_cohort::{AmountRange, AmountRangeId, VintageId};
 use brk_error::Result;
 use brk_types::{CentsSats, Sats};
 use parking_lot::Mutex;
+use rayon::prelude::*;
 use tempfile::tempfile_in;
 use vecdb::set_page_cache;
 
@@ -17,29 +18,22 @@ use crate::{
     state::{AddrCohortState, EXPOSED_BINS, ExposedBalances, RealizedOps},
 };
 
-/// Blocks per time slice (`4,096` -> ~240 slices on mainnet, bounding Pass 2 worker buffers and
-/// Pass 3 slice accumulators to ~73 MiB total).
+/// Blocks per time slice (`4,096` -> ~240 slices on mainnet, bounding Pass 2 worker slice buffers
+/// and Pass 3 double-buffered `ExposedSliceAcc` accumulators).
 pub(super) const SLICE_BITS: u32 = 12;
 pub(super) const SLICE_LEN: usize = 1 << SLICE_BITS;
 pub(super) const SLICE_MASK: usize = SLICE_LEN - 1;
 
 const SPOOL_ALIGN_BYTES: usize = 16 * 1024;
 const SLICE_FLUSH_THRESHOLD: usize = 64 * 1024;
+pub(super) const EXPOSED_READ_BUF_BYTES: usize = 2 * 1024 * 1024;
 
 pub(super) const YEARS: usize = VintageId::ALL.len();
 pub(super) const BANDS: usize = AmountRangeId::ALL.len();
-const _: () = assert!(YEARS <= 32, "year_mask is u32");
+const _: () = assert!(YEARS <= u8::MAX as usize, "year index fits in u8");
 const _: () = assert!(BANDS <= 16, "dirty_bands is u16");
 
 const EXPOSED_DIRTY_WORDS: usize = EXPOSED_BINS.div_ceil(64);
-
-const CHUNK_MEMBER: u32 = 1;
-const CHUNK_NEVER_SPENT: u32 = 2;
-const CHUNK_BANDS: u32 = 3;
-const CHUNK_EXPOSED: u32 = 4;
-
-const BAND_HAS_CAP: u8 = 1 << 0;
-const BAND_HAS_SEND: u8 = 1 << 1;
 
 fn add_signed(value: u64, delta: i64) -> u64 {
     debug_assert!(value.checked_add_signed(delta).is_some());
@@ -60,35 +54,8 @@ macro_rules! define_member_core_delta {
                 $($field: 0),+
             };
 
-            const ENCODED_LEN: usize = 0 $(+ mem::size_of::<$ty>())+;
-
             pub(super) fn add_assign(&mut self, rhs: &Self) {
                 $(self.$field += rhs.$field;)+
-            }
-
-            fn encode(&self, out: &mut Vec<u8>) {
-                let mut buf = [0u8; Self::ENCODED_LEN];
-                let mut offset = 0usize;
-                $(
-                    let bytes = self.$field.to_le_bytes();
-                    buf[offset..offset + bytes.len()].copy_from_slice(&bytes);
-                    offset += bytes.len();
-                )+
-                debug_assert_eq!(offset, Self::ENCODED_LEN);
-                out.extend_from_slice(&buf);
-            }
-
-            fn decode(bytes: &[u8]) -> Self {
-                debug_assert_eq!(bytes.len(), Self::ENCODED_LEN);
-                let mut offset = 0usize;
-                $(
-                    let len = mem::size_of::<$ty>();
-                    let $field =
-                        <$ty>::from_le_bytes(bytes[offset..offset + len].try_into().unwrap());
-                    offset += len;
-                )+
-                debug_assert_eq!(offset, Self::ENCODED_LEN);
-                Self { $($field),+ }
             }
         }
     };
@@ -313,6 +280,13 @@ impl MemberBlockDelta {
         self.core == MemberCoreDelta::ZERO && self.last_signed == [0; YEARS]
     }
 
+    pub(super) fn add_assign(&mut self, rhs: &Self) {
+        self.core.add_assign(&rhs.core);
+        for (dst, &src) in self.last_signed.iter_mut().zip(&rhs.last_signed) {
+            *dst += src;
+        }
+    }
+
     pub(super) fn apply_to(&self, state: &mut MemberState, never_spent: YearSats<i64>) {
         let c = &self.core;
         let MemberState {
@@ -487,6 +461,22 @@ impl BandsBlockDelta {
     }
 }
 
+/// Per-slice in-RAM cross-partition accumulators for `never_spent` and balance `bands`,
+/// populated under one lock per slice in Pass 2 and consumed chronologically in Pass 3.
+pub(super) struct SharedSliceDeltas {
+    pub(super) never_spent: Vec<YearSats<i64>>,
+    pub(super) bands: Vec<BandsBlockDelta>,
+}
+
+impl SharedSliceDeltas {
+    pub(super) fn new(len: usize) -> Self {
+        Self {
+            never_spent: vec![YearSats::default(); len],
+            bands: vec![BandsBlockDelta::ZERO; len],
+        }
+    }
+}
+
 /// Signed per-bin exposed-balance delta (`16` bytes, cache-line friendly).
 #[derive(Clone, Copy, Default)]
 struct ExposedBinDelta {
@@ -579,69 +569,12 @@ impl ExposedSliceAcc {
             exposed.apply_delta(bin, delta.d_count, delta.d_sum);
         });
     }
-}
 
-/// Encodes one non-zero `BandBlockDelta` into `out`.
-pub(super) fn encode_band_delta(h_off: u16, band: u8, d: &BandBlockDelta, out: &mut Vec<u8>) {
-    let mut flags = 0u8;
-    if d.cap_delta != 0 {
-        flags |= BAND_HAS_CAP;
-    }
-    if d.sent != 0 || d.profit_raw != 0 || d.loss_raw != 0 {
-        flags |= BAND_HAS_SEND;
-    }
-    let header = u32::from(h_off) | (u32::from(band) << 16) | (u32::from(flags) << 24);
-    let mut head = [0u8; 16];
-    head[0..4].copy_from_slice(&header.to_le_bytes());
-    head[4..8].copy_from_slice(&d.addr_count.to_le_bytes());
-    head[8..12].copy_from_slice(&d.utxo_count.to_le_bytes());
-    head[12..16].copy_from_slice(&d.exposed_count.to_le_bytes());
-    out.extend_from_slice(&head);
-    if band == 0 {
-        debug_assert_eq!(d.value, 0);
-        debug_assert_eq!(d.exposed_supply, 0);
-        debug_assert_eq!(flags, 0);
-        return;
-    }
-    let mut sats = [0u8; 16];
-    sats[0..8].copy_from_slice(&d.value.to_le_bytes());
-    sats[8..16].copy_from_slice(&d.exposed_supply.to_le_bytes());
-    out.extend_from_slice(&sats);
-    if flags & BAND_HAS_CAP != 0 {
-        out.extend_from_slice(&d.cap_delta.to_le_bytes());
-    }
-    if flags & BAND_HAS_SEND != 0 {
-        let mut send = [0u8; 40];
-        send[0..8].copy_from_slice(&d.sent.to_le_bytes());
-        send[8..24].copy_from_slice(&d.profit_raw.to_le_bytes());
-        send[24..40].copy_from_slice(&d.loss_raw.to_le_bytes());
-        out.extend_from_slice(&send);
-    }
-}
-
-/// Encodes all non-zero blocks of one `AddressTypeId`'s time-slice `MemberBlockDelta`s.
-pub(super) fn encode_member_slice(deltas: &[MemberBlockDelta], out: &mut Vec<u8>) {
-    for (h_off, delta) in deltas.iter().enumerate() {
-        if delta.is_zero() {
-            continue;
-        }
-        let mut year_mask = 0u32;
-        for (y, &v) in delta.last_signed.iter().enumerate() {
-            if v != 0 {
-                year_mask |= 1u32 << y;
-            }
-        }
-        let mut head = [0u8; 8];
-        head[0..2].copy_from_slice(&(h_off as u16).to_le_bytes());
-        head[4..8].copy_from_slice(&year_mask.to_le_bytes());
-        out.extend_from_slice(&head);
-        delta.core.encode(out);
-        let mut mask = year_mask;
-        while mask != 0 {
-            let y = mask.trailing_zeros() as usize;
-            mask &= mask - 1;
-            out.extend_from_slice(&delta.last_signed[y].to_le_bytes());
-        }
+    #[cfg(debug_assertions)]
+    pub(super) fn is_empty(&self) -> bool {
+        self.dirty
+            .iter()
+            .all(|words| words.iter().all(|&word| word == 0))
     }
 }
 
@@ -654,16 +587,8 @@ fn encode_exposed_delta(h_off: u16, bin: u16, d_count: i32, d_sum: i64, out: &mu
     out.extend_from_slice(&rec);
 }
 
-pub(super) fn encode_never_spent_delta(h_off: u16, year: u8, sats: i64, out: &mut Vec<u8>) {
-    let mut rec = [0u8; 12];
-    rec[0..2].copy_from_slice(&h_off.to_le_bytes());
-    rec[2] = year;
-    rec[4..12].copy_from_slice(&sats.to_le_bytes());
-    out.extend_from_slice(&rec);
-}
-
 /// Unlinked `F_NOCACHE` temporary file with 16 KiB-aligned buffered writes, shared by Pass 1
-/// partition spools and Pass 2 time-slice spools.
+/// partition spools and Pass 2 exposed time-slice spools.
 pub(super) struct SpoolWriter {
     file: File,
     pub(super) buf: Vec<u8>,
@@ -699,16 +624,7 @@ impl SpoolWriter {
         Ok(self.file)
     }
 
-    fn append_chunk(&mut self, tag: u32, payload: &[u8]) -> io::Result<()> {
-        if payload.is_empty() {
-            return Ok(());
-        }
-        debug_assert!(u32::try_from(payload.len()).is_ok(), "slice chunk exceeds 4 GiB");
-        let len = payload.len() as u32;
-        let mut head = [0u8; 8];
-        head[0..4].copy_from_slice(&tag.to_le_bytes());
-        head[4..8].copy_from_slice(&len.to_le_bytes());
-        self.buf.extend_from_slice(&head);
+    fn append_bytes(&mut self, payload: &[u8]) -> io::Result<()> {
         self.buf.extend_from_slice(payload);
         if self.buf.len() >= SLICE_FLUSH_THRESHOLD {
             self.flush_aligned(SLICE_FLUSH_THRESHOLD)?;
@@ -718,9 +634,9 @@ impl SpoolWriter {
 }
 
 /// One unlinked `F_NOCACHE` temporary file per `SLICE_LEN`-block time slice, accumulating Pass 2
-/// cross-partition deltas for Pass 3's sequential emission.
+/// cross-partition exposed-balance bin deltas (`16 B` each) for Pass 3's sequential emission.
 pub(super) struct TimeSliceSpools {
-    slices: Vec<Mutex<Option<SpoolWriter>>>,
+    slices: Vec<Mutex<SpoolWriter>>,
 }
 
 impl TimeSliceSpools {
@@ -730,166 +646,70 @@ impl TimeSliceSpools {
             let writer = SpoolWriter::new(dir).map_err(|err| {
                 io::Error::new(
                     err.kind(),
-                    format!("create bulk time-slice spool {slice} in {}: {err}", dir.display()),
+                    format!(
+                        "create bulk time-slice spool {slice} in {}: {err}",
+                        dir.display()
+                    ),
                 )
             })?;
-            slices.push(Mutex::new(Some(writer)));
+            slices.push(Mutex::new(writer));
         }
         Ok(Self { slices })
     }
 
-    pub(super) fn append_member_chunk(&self, slice: usize, payload: &[u8]) -> io::Result<()> {
-        self.append(slice, CHUNK_MEMBER, payload)
-    }
-
-    pub(super) fn append_never_spent_chunk(&self, slice: usize, payload: &[u8]) -> io::Result<()> {
-        self.append(slice, CHUNK_NEVER_SPENT, payload)
-    }
-
-    pub(super) fn append_bands_chunk(&self, slice: usize, payload: &[u8]) -> io::Result<()> {
-        self.append(slice, CHUNK_BANDS, payload)
-    }
-
-    pub(super) fn append_exposed_chunk(&self, slice: usize, payload: &[u8]) -> io::Result<()> {
-        self.append(slice, CHUNK_EXPOSED, payload)
-    }
-
-    fn append(&self, slice: usize, tag: u32, payload: &[u8]) -> io::Result<()> {
+    pub(super) fn append_exposed(&self, slice: usize, payload: &[u8]) -> io::Result<()> {
         if payload.is_empty() {
             return Ok(());
         }
-        let mut guard = self.slices[slice].lock();
-        guard
-            .as_mut()
-            .expect("time-slice spool still open")
-            .append_chunk(tag, payload)
+        debug_assert!(payload.len().is_multiple_of(16));
+        self.slices[slice].lock().append_bytes(payload)
     }
 
-    /// Reads every chunk of `slice` into the Pass 3 accumulators and drops the unlinked tempfile.
-    pub(super) fn consume_slice(
-        &self,
-        slice: usize,
-        members: &mut [MemberBlockDelta],
-        never_spent: &mut [YearSats<i64>],
-        bands: &mut [BandsBlockDelta],
-        exposed: &mut ExposedSliceAcc,
-        chunk_buf: &mut Vec<u8>,
-    ) -> io::Result<()> {
-        let writer = self.slices[slice]
-            .lock()
-            .take()
-            .expect("time-slice spool already consumed");
-        let mut file = writer.into_file()?;
-        let len = file.stream_position()?;
-        if len == 0 {
-            return Ok(());
-        }
-        set_page_cache(&file, true);
-        file.seek(SeekFrom::Start(0))?;
-        let mut reader = io::BufReader::with_capacity(2 * 1024 * 1024, file);
-
-        let mut remaining = len;
-        let mut head = [0u8; 8];
-        while remaining > 0 {
-            reader.read_exact(&mut head)?;
-            let tag = u32::from_le_bytes(head[0..4].try_into().unwrap());
-            let byte_len = u32::from_le_bytes(head[4..8].try_into().unwrap()) as usize;
-            debug_assert!(
-                remaining >= 8 + byte_len as u64,
-                "truncated time-slice chunk in slice {slice}"
-            );
-            remaining -= 8 + byte_len as u64;
-            chunk_buf.resize(byte_len, 0);
-            reader.read_exact(chunk_buf)?;
-            match tag {
-                CHUNK_MEMBER => decode_member_chunk(chunk_buf, members),
-                CHUNK_NEVER_SPENT => decode_never_spent_chunk(chunk_buf, never_spent),
-                CHUNK_BANDS => decode_bands_chunk(chunk_buf, bands),
-                CHUNK_EXPOSED => decode_exposed_chunk(chunk_buf, exposed, members.len()),
-                _ => unreachable!("unknown time-slice chunk tag {tag} in slice {slice}"),
-            }
-        }
-        Ok(())
+    /// Flushes all per-slice tail buffers in parallel and returns the underlying tempfiles.
+    pub(super) fn into_files(self) -> io::Result<Vec<File>> {
+        self.slices
+            .into_par_iter()
+            .map(|writer| writer.into_inner().into_file())
+            .collect()
     }
 }
 
-fn decode_member_chunk(bytes: &[u8], out: &mut [MemberBlockDelta]) {
-    let mut pos = 0usize;
-    let len = bytes.len();
-    while pos < len {
-        debug_assert!(pos + 8 + MemberCoreDelta::ENCODED_LEN <= len);
-        let h_off = u16::from_le_bytes(bytes[pos..pos + 2].try_into().unwrap()) as usize;
-        let mut year_mask = u32::from_le_bytes(bytes[pos + 4..pos + 8].try_into().unwrap());
-        pos += 8;
-        let core = MemberCoreDelta::decode(&bytes[pos..pos + MemberCoreDelta::ENCODED_LEN]);
-        pos += MemberCoreDelta::ENCODED_LEN;
-        let dst = &mut out[h_off];
-        dst.core.add_assign(&core);
-        debug_assert!(pos + (year_mask.count_ones() as usize) * 8 <= len);
-        while year_mask != 0 {
-            let y = year_mask.trailing_zeros() as usize;
-            year_mask &= year_mask - 1;
-            dst.last_signed[y] += i64::from_le_bytes(bytes[pos..pos + 8].try_into().unwrap());
-            pos += 8;
-        }
+/// Reads all `16 B` exposed-balance delta records from `file` into `exposed`, then drops `file`.
+pub(super) fn read_exposed_file(
+    mut file: File,
+    slice_len: usize,
+    exposed: &mut ExposedSliceAcc,
+    read_buf: &mut [u8],
+) -> io::Result<()> {
+    let len = file.stream_position()?;
+    if len == 0 {
+        return Ok(());
     }
+    debug_assert!(len.is_multiple_of(16));
+    debug_assert!(read_buf.len().is_multiple_of(16));
+    set_page_cache(&file, true);
+    file.seek(SeekFrom::Start(0))?;
+
+    let mut remaining = len;
+    while remaining > 0 {
+        let to_read =
+            usize::try_from(remaining).map_or(read_buf.len(), |r| r.min(read_buf.len()));
+        file.read_exact(&mut read_buf[..to_read])?;
+        decode_exposed_records(&read_buf[..to_read], exposed, slice_len);
+        remaining -= to_read as u64;
+    }
+    Ok(())
 }
 
-fn decode_never_spent_chunk(bytes: &[u8], out: &mut [YearSats<i64>]) {
-    debug_assert!(bytes.len().is_multiple_of(12));
-    for rec in bytes.as_chunks::<12>().0 {
-        let h_off = u16::from_le_bytes(rec[0..2].try_into().unwrap()) as usize;
-        let year = usize::from(rec[2]);
-        let sats = i64::from_le_bytes(rec[4..12].try_into().unwrap());
-        out[h_off].0[year] += sats;
-    }
-}
-
-fn decode_bands_chunk(bytes: &[u8], out: &mut [BandsBlockDelta]) {
-    let mut pos = 0usize;
-    let len = bytes.len();
-    while pos < len {
-        debug_assert!(pos + 16 <= len);
-        let header = u32::from_le_bytes(bytes[pos..pos + 4].try_into().unwrap());
-        let h_off = (header & 0xFFFF) as usize;
-        let band = ((header >> 16) & 0xFF) as usize;
-        let flags = (header >> 24) as u8;
-        let mut delta = BandBlockDelta {
-            addr_count: i32::from_le_bytes(bytes[pos + 4..pos + 8].try_into().unwrap()),
-            utxo_count: i32::from_le_bytes(bytes[pos + 8..pos + 12].try_into().unwrap()),
-            exposed_count: i32::from_le_bytes(bytes[pos + 12..pos + 16].try_into().unwrap()),
-            ..BandBlockDelta::ZERO
-        };
-        pos += 16;
-        if band != 0 {
-            debug_assert!(pos + 16 <= len);
-            delta.value = i64::from_le_bytes(bytes[pos..pos + 8].try_into().unwrap());
-            delta.exposed_supply = i64::from_le_bytes(bytes[pos + 8..pos + 16].try_into().unwrap());
-            pos += 16;
-            if flags & BAND_HAS_CAP != 0 {
-                debug_assert!(pos + 16 <= len);
-                delta.cap_delta = i128::from_le_bytes(bytes[pos..pos + 16].try_into().unwrap());
-                pos += 16;
-            }
-            if flags & BAND_HAS_SEND != 0 {
-                debug_assert!(pos + 40 <= len);
-                delta.sent = u64::from_le_bytes(bytes[pos..pos + 8].try_into().unwrap());
-                delta.profit_raw = u128::from_le_bytes(bytes[pos + 8..pos + 24].try_into().unwrap());
-                delta.loss_raw = u128::from_le_bytes(bytes[pos + 24..pos + 40].try_into().unwrap());
-                pos += 40;
-            }
-        }
-        out[h_off].0[band].add_assign(&delta);
-    }
-}
-
-fn decode_exposed_chunk(bytes: &[u8], out: &mut ExposedSliceAcc, slice_len: usize) {
+fn decode_exposed_records(bytes: &[u8], out: &mut ExposedSliceAcc, slice_len: usize) {
     debug_assert!(bytes.len().is_multiple_of(16));
     for rec in bytes.as_chunks::<16>().0 {
-        let h_off = u16::from_le_bytes(rec[0..2].try_into().unwrap()) as usize;
-        let bin = u16::from_le_bytes(rec[2..4].try_into().unwrap()) as usize;
-        let d_count = i32::from_le_bytes(rec[4..8].try_into().unwrap());
-        let d_sum = i64::from_le_bytes(rec[8..16].try_into().unwrap());
+        let h_off = u16::from_le_bytes([rec[0], rec[1]]) as usize;
+        let bin = u16::from_le_bytes([rec[2], rec[3]]) as usize;
+        let d_count = i32::from_le_bytes([rec[4], rec[5], rec[6], rec[7]]);
+        let d_sum = i64::from_le_bytes([
+            rec[8], rec[9], rec[10], rec[11], rec[12], rec[13], rec[14], rec[15],
+        ]);
         debug_assert!(h_off < slice_len);
         debug_assert!(bin < EXPOSED_BINS);
         out.add(h_off, bin, d_count, d_sum);

@@ -3,7 +3,7 @@ mod pass1;
 mod pass2;
 mod spool;
 
-use std::time::Instant;
+use std::{io, sync::mpsc, thread, time::Instant};
 
 use bitview_cohort::{AddressTypeId, AmountRange};
 use bitview_compute::WRITE_INTERVAL;
@@ -30,8 +30,8 @@ use crate::{
 };
 
 use deltas::{
-    BandsBlockDelta, ExposedSliceAcc, MemberBlockDelta, SLICE_LEN, TimeSliceSpools,
-    encode_member_slice,
+    EXPOSED_READ_BUF_BYTES, ExposedSliceAcc, MemberBlockDelta, SLICE_LEN, SharedSliceDeltas,
+    TimeSliceSpools, read_exposed_file,
 };
 use pass1::{Pass1Output, run_pass1};
 use pass2::{Pass2Context, replay_partition};
@@ -77,6 +77,10 @@ fn flush_type_vecs(type_vecs: &mut AddressVecs, exit: &Exit) -> Result<()> {
     Ok(())
 }
 
+fn slice_len(slice: usize, end_usize: usize) -> usize {
+    end_usize.min((slice + 1) * SLICE_LEN) - slice * SLICE_LEN
+}
+
 /// From-zero partition-major radix bulk engine over `0..end_usize`:
 ///
 /// 1. **Pass 1 (Chronological stream):** computes `direct_reuse` and `outflows` via a 16-sharded
@@ -85,11 +89,14 @@ fn flush_type_vecs(type_vecs: &mut AddressVecs, exit: &Exit) -> Result<()> {
 /// 2. **Pass 2 (Partition-major, parallel waves):** replays each contiguous partition in a
 ///    partition-local `FundedTable` + `empty_primary`, writes completed partition waves directly
 ///    to `vecs.state` in ascending `type_index` order (unstamped, under `exit.lock()`), flushes
-///    each `vecs.types[id]` immediately on group completion, and spools cross-type deltas into
-///    `SLICE_LEN`-block time-slice tempfiles.
-/// 3. **Pass 3 (Chronological series emission):** merges each time slice in order, pushing `all`,
-///    `exposure`, `balances`, and `direct_reuse` with periodic `WRITE_INTERVAL` flushes, then
-///    stamps and publishes `vecs.state`, `caps`, and `tables` atomically under `exit.lock()`.
+///    each `vecs.types[id]` immediately on group completion, accumulates `all`, `never_spent`,
+///    and balance `bands` per-block deltas directly in RAM per slice (~1.86 GB on mainnet), and
+///    spools only `16 B` exposed-balance bin deltas into `SLICE_LEN`-block time-slice tempfiles.
+/// 3. **Pass 3 (Chronological series emission):** prefetches the next slice's exposed spool on a
+///    double-buffered reader thread while applying in-RAM slice deltas in order, freeing each
+///    slice's RAM accumulators as it completes, pushing `all`, `exposure`, `balances`, and
+///    `direct_reuse` with periodic `WRITE_INTERVAL` flushes, then stamping and publishing
+///    `vecs.state`, `caps`, and `tables` atomically under `exit.lock()`.
 ///
 /// Clean exit (Ctrl+C) mid-pass leaves `checkpoint_len() == 0` (restarting cleanly from 0 on next
 /// launch) and unlinks all tempfiles automatically.
@@ -150,10 +157,13 @@ pub fn process_bulk_from_zero(
     let num_slices = end_usize.div_ceil(SLICE_LEN);
     let time_slices = TimeSliceSpools::new(vecs.db.path(), num_slices)?;
     let mut slice_type_deltas: Vec<Mutex<Vec<MemberBlockDelta>>> = (0..num_slices)
-        .map(|s| {
-            let len = end_usize.min((s + 1) * SLICE_LEN) - s * SLICE_LEN;
-            Mutex::new(vec![MemberBlockDelta::ZERO; len])
-        })
+        .map(|s| Mutex::new(vec![MemberBlockDelta::ZERO; slice_len(s, end_usize)]))
+        .collect();
+    let mut slice_all_deltas: Vec<Vec<MemberBlockDelta>> = (0..num_slices)
+        .map(|s| vec![MemberBlockDelta::ZERO; slice_len(s, end_usize)])
+        .collect();
+    let slice_shared_deltas: Vec<Mutex<SharedSliceDeltas>> = (0..num_slices)
+        .map(|s| Mutex::new(SharedSliceDeltas::new(slice_len(s, end_usize))))
         .collect();
     let mut global_breakdown = Breakdown::default();
     let wave_size = rayon::current_num_threads().clamp(1, MAX_PASS2_WAVE);
@@ -170,6 +180,7 @@ pub fn process_bulk_from_zero(
             years: &years,
             year_starts: &year_starts,
             slice_type_deltas: &slice_type_deltas,
+            slice_shared_deltas: &slice_shared_deltas,
             time_slices: &time_slices,
             lost: &lost,
         };
@@ -216,16 +227,18 @@ pub fn process_bulk_from_zero(
         }
 
         if let Some(addr_type_id) = addr_type_opt {
-            // Spool this type's non-zero per-block deltas to `time_slices` for Pass 3's `all`.
-            slice_type_deltas
+            // Fold this type's per-block deltas into `slice_all_deltas` for Pass 3's `all`.
+            slice_all_deltas
                 .par_iter_mut()
-                .enumerate()
-                .try_for_each(|(slice_idx, slice_mutex)| -> std::io::Result<()> {
-                    let deltas = slice_mutex.get_mut();
-                    let mut encoded = Vec::new();
-                    encode_member_slice(deltas, &mut encoded);
-                    time_slices.append_member_chunk(slice_idx, &encoded)
-                })?;
+                .zip(slice_type_deltas.par_iter_mut())
+                .for_each(|(all_slice, type_mutex)| {
+                    let src_slice = type_mutex.get_mut();
+                    for (dst, src) in all_slice.iter_mut().zip(src_slice.as_slice()) {
+                        if !src.is_zero() {
+                            dst.add_assign(src);
+                        }
+                    }
+                });
 
             // Prefix-sum and flush this type's series in chronological order.
             let mut running = MemberState::default();
@@ -251,88 +264,113 @@ pub fn process_bulk_from_zero(
 
     drop(slice_type_deltas);
     drop(spools);
+    let exposed_files = time_slices.into_files()?;
     info!(
         "Addresses bulk Pass 2 (partitions + state + types) finished in {:.2?}",
         pass2_started.elapsed()
     );
 
-    // Pass 3: merge time slices chronologically and emit `all`, `exposure`, `balances`,
-    // `direct_reuse`.
+    // Pass 3: merge in-RAM slice deltas with double-buffered exposed spools and emit `all`,
+    // `exposure`, `balances`, `direct_reuse`.
     let pass3_started = Instant::now();
     let mut all_member = MemberState::default();
     let mut exposed_supply = Sats::ZERO;
     let mut amount_range = AmountRange::<AddrCohortState>::default();
     let mut exposed_balances = ExposedBalances::default();
-
-    let mut slice_members = vec![MemberBlockDelta::ZERO; SLICE_LEN];
-    let mut slice_never_spent = vec![YearSats::<i64>::default(); SLICE_LEN];
-    let mut slice_bands = vec![BandsBlockDelta::ZERO; SLICE_LEN];
-    let mut slice_exposed = ExposedSliceAcc::new();
-    let mut chunk_buf = Vec::<u8>::new();
     let mut blocks_since_flush = 0usize;
 
-    for slice_idx in 0..num_slices {
-        exit.park_if_shutting_down();
-        let h_start = slice_idx * SLICE_LEN;
-        let h_end = end_usize.min(h_start + SLICE_LEN);
-        let len = h_end - h_start;
+    thread::scope(|scope| -> Result<()> {
+        let (ready_tx, ready_rx) = mpsc::sync_channel::<io::Result<ExposedSliceAcc>>(1);
+        let (free_tx, free_rx) = mpsc::sync_channel::<ExposedSliceAcc>(2);
+        let _ = free_tx.send(ExposedSliceAcc::new());
+        let _ = free_tx.send(ExposedSliceAcc::new());
 
-        slice_members[..len].fill(MemberBlockDelta::ZERO);
-        slice_never_spent[..len].fill(YearSats::default());
-        slice_bands[..len].fill(BandsBlockDelta::ZERO);
-
-        time_slices.consume_slice(
-            slice_idx,
-            &mut slice_members[..len],
-            &mut slice_never_spent[..len],
-            &mut slice_bands[..len],
-            &mut slice_exposed,
-            &mut chunk_buf,
-        )?;
-
-        for h_off in 0..len {
-            let height = h_start + h_off;
-            if unlikely(height.is_multiple_of(100)) {
-                info!("Computing address metrics at block {height}...");
-            }
-            slice_members[h_off].apply_to(&mut all_member, slice_never_spent[h_off]);
-            slice_bands[h_off].apply_to(&mut amount_range);
-            slice_exposed.drain_block_into(h_off, &mut exposed_balances);
-
-            vecs.all.push(&all_member);
-            debug_assert_eq!(
-                exposed_balances.totals().1,
-                u64::from(all_member.exposed.supply),
-                "the exposed balances hold the exposed supply at {height}"
-            );
-            let ranking = exposed_balances.ranking(all_member.exposed.supply);
-            vecs.exposure.push(
-                &all_member,
-                exposed_supply,
-                outflows[height],
-                ranking,
-                prices[height],
-            );
-            exposed_supply = all_member.exposed.supply;
-            vecs.balances.push(&amount_range, prices[height]);
-            vecs.direct_reuse.push_block(direct_reuse[height]);
-            amount_range
-                .iter_mut()
-                .for_each(|state| state.inner.reset_block());
-
-            blocks_since_flush += 1;
-            if blocks_since_flush >= WRITE_INTERVAL && height + 1 < end_usize {
-                info!("Addresses bulk from zero: series flush at {}", height + 1);
-                {
-                    let _lock = exit.lock();
-                    vecs.loop_vecs_mut()
-                        .try_for_each(|v| v.write().map(drop))?;
+        scope.spawn(move || {
+            let mut read_buf = vec![0u8; EXPOSED_READ_BUF_BYTES];
+            for (slice_idx, file) in exposed_files.into_iter().enumerate() {
+                if exit.is_shutting_down() {
+                    break;
                 }
-                blocks_since_flush = 0;
-                exit.park_if_shutting_down();
+                let Ok(mut acc) = free_rx.recv() else {
+                    break;
+                };
+                let len = slice_len(slice_idx, end_usize);
+                let res = read_exposed_file(file, len, &mut acc, &mut read_buf).map(|()| acc);
+                let is_err = res.is_err();
+                if ready_tx.send(res).is_err() || is_err {
+                    break;
+                }
             }
+        });
+
+        for (slice_idx, (all_slice, shared_mutex)) in slice_all_deltas
+            .into_iter()
+            .zip(slice_shared_deltas)
+            .enumerate()
+        {
+            exit.park_if_shutting_down();
+            let mut slice_exposed = match ready_rx.recv() {
+                Ok(Ok(acc)) => acc,
+                Ok(Err(err)) => return Err(err.into()),
+                Err(_) => {
+                    exit.park_if_shutting_down();
+                    return Err(io::Error::other("exposed slice reader exited unexpectedly").into());
+                }
+            };
+            let SharedSliceDeltas { never_spent, bands } = shared_mutex.into_inner();
+            let h_start = slice_idx * SLICE_LEN;
+            let len = all_slice.len();
+
+            for h_off in 0..len {
+                let height = h_start + h_off;
+                if unlikely(height.is_multiple_of(100)) {
+                    info!("Computing address metrics at block {height}...");
+                }
+                all_slice[h_off].apply_to(&mut all_member, never_spent[h_off]);
+                bands[h_off].apply_to(&mut amount_range);
+                slice_exposed.drain_block_into(h_off, &mut exposed_balances);
+
+                vecs.all.push(&all_member);
+                debug_assert_eq!(
+                    exposed_balances.totals().1,
+                    u64::from(all_member.exposed.supply),
+                    "the exposed balances hold the exposed supply at {height}"
+                );
+                let ranking = exposed_balances.ranking(all_member.exposed.supply);
+                vecs.exposure.push(
+                    &all_member,
+                    exposed_supply,
+                    outflows[height],
+                    ranking,
+                    prices[height],
+                );
+                exposed_supply = all_member.exposed.supply;
+                vecs.balances.push(&amount_range, prices[height]);
+                vecs.direct_reuse.push_block(direct_reuse[height]);
+                amount_range
+                    .iter_mut()
+                    .for_each(|state| state.inner.reset_block());
+
+                blocks_since_flush += 1;
+                if blocks_since_flush >= WRITE_INTERVAL && height + 1 < end_usize {
+                    info!("Addresses bulk from zero: series flush at {}", height + 1);
+                    {
+                        let _lock = exit.lock();
+                        vecs.loop_vecs_mut()
+                            .try_for_each(|v| v.write().map(drop))?;
+                    }
+                    blocks_since_flush = 0;
+                    exit.park_if_shutting_down();
+                }
+            }
+
+            #[cfg(debug_assertions)]
+            assert!(slice_exposed.is_empty());
+            let _ = free_tx.send(slice_exposed);
         }
-    }
+
+        Ok(())
+    })?;
 
     debug_assert_eq!(
         global_breakdown.totals(),
