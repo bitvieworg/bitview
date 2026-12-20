@@ -83,6 +83,7 @@ query_plugins! {
     addresses: bitview_plugin_addresses::HasAddresses,
     age: bitview_plugin_age::HasAge,
     blocks: bitview_plugin_blocks::HasBlocks,
+    blocks_v1: bitview_plugin_blocks_v1::HasBlocksV1,
     coinflow: bitview_plugin_coinflow::HasCoinflow,
     cointime: bitview_plugin_cointime::HasCointime,
     inputs: bitview_plugin_inputs::HasInputs,

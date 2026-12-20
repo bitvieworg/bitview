@@ -15,6 +15,7 @@ full-api = [
     "dep:bitview_plugin_addresses",
     "dep:bitview_plugin_age",
     "dep:bitview_plugin_blocks",
+    "dep:bitview_plugin_blocks_v1",
     "dep:bitview_plugin_coinflow",
     "dep:bitview_plugin_cointime",
     "dep:bitview_plugin_inputs",
@@ -41,6 +42,7 @@ bitcoin = { workspace = true }
 bitview_cohort = { workspace = true, features = ["storage"], optional = true }
 bitview_plugin = { workspace = true }
 bitview_plugin_blocks = { workspace = true, optional = true }
+bitview_plugin_blocks_v1 = { workspace = true, optional = true }
 bitview_plugin_coinflow = { workspace = true, optional = true }
 bitview_plugin_cointime = { workspace = true, optional = true }
 bitview_plugin_age = { workspace = true, optional = true }

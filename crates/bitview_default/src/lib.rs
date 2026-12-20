@@ -5,6 +5,7 @@ use bitview_plugin_addresses::Vecs as Addresses;
 use bitview_plugin_age::Vecs as Age;
 use bitview_plugin_bedrock::Vecs as Bedrock;
 use bitview_plugin_blocks::Vecs as Blocks;
+use bitview_plugin_blocks_v1::Vecs as BlocksV1;
 use bitview_plugin_coinflow::Vecs as Coinflow;
 use bitview_plugin_cointime::Vecs as Cointime;
 use bitview_plugin_entry::Vecs as Entry;
@@ -84,6 +85,10 @@ pub struct DefaultPlugins<M: StorageMode = Rw> {
     silent_payments: Box<SilentPayments<M>>,
     #[plugin_set(has = bitview_plugin_pools::HasPools<M>)]
     pools: Box<Pools<M>>,
+    // Pre-materialized extended block rows for `/api/v1/blocks*`, not series: off the tree.
+    #[plugin_set(has = bitview_plugin_blocks_v1::HasBlocksV1<M>)]
+    #[traversable(hidden)]
+    blocks_v1: Box<BlocksV1<M>>,
     patoshi: Box<Patoshi<M>>,
     // A stored input of the addresses' exposed series, not a series of its own: off the tree.
     #[traversable(hidden)]

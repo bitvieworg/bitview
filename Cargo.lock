@@ -328,6 +328,7 @@ dependencies = [
  "bitview_plugin_age",
  "bitview_plugin_bedrock",
  "bitview_plugin_blocks",
+ "bitview_plugin_blocks_v1",
  "bitview_plugin_coinflow",
  "bitview_plugin_cointime",
  "bitview_plugin_entry",
@@ -523,6 +524,26 @@ dependencies = [
  "derive_more",
  "rayon",
  "schemars",
+ "vecdb",
+]
+
+[[package]]
+name = "bitview_plugin_blocks_v1"
+version = "0.14.0"
+dependencies = [
+ "bitcoin",
+ "bitview_compute",
+ "bitview_plugin",
+ "bitview_plugin_indexer",
+ "bitview_plugin_mining",
+ "bitview_plugin_pools",
+ "bitview_plugin_price",
+ "bitview_plugin_transactions",
+ "bitview_primitives",
+ "bitview_traversable",
+ "bitview_vecs",
+ "brk_error",
+ "brk_types",
  "vecdb",
 ]
 
@@ -1036,6 +1057,7 @@ dependencies = [
  "bitview_plugin_addresses",
  "bitview_plugin_age",
  "bitview_plugin_blocks",
+ "bitview_plugin_blocks_v1",
  "bitview_plugin_coinflow",
  "bitview_plugin_cointime",
  "bitview_plugin_indexer",
