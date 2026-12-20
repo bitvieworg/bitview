@@ -153,8 +153,6 @@ pub async fn app(query: &AsyncQuery, config: ServerConfig) -> Result<Router> {
         #[cfg(feature = "full-api")]
         historical_price_bodies: Arc::new(Semaphore::new(2)),
         #[cfg(feature = "full-api")]
-        historical_price_cache: Arc::default(),
-        #[cfg(feature = "full-api")]
         all_history_bodies: Arc::default(),
         #[cfg(feature = "full-api")]
         mempool_txid_bodies: Arc::new(Semaphore::new(2)),
@@ -166,9 +164,7 @@ pub async fn app(query: &AsyncQuery, config: ServerConfig) -> Result<Router> {
         broadcast_requests: Arc::new(Semaphore::new(api::broadcast::CAPACITY)),
         chain_bodies: Arc::new(Semaphore::new(RawBodyPermit::CAPACITY)),
         #[cfg(feature = "full-api")]
-        node: query
-            .run(|query| Ok(query.client().asynchronous()?))
-            .await?,
+        node: query.sync(|query| query.client().clone()),
         series_bodies,
         #[cfg(feature = "full-api")]
         utxo_set_query: Arc::new(Semaphore::new(2)),
@@ -224,7 +220,7 @@ pub async fn app(query: &AsyncQuery, config: ServerConfig) -> Result<Router> {
     let router = router.layer(Extension(Arc::new(OpenApiBodies::new(&openapi))));
     // Beside the API's layers, not under them: a tool call's API request is the one line it logs.
     #[cfg(feature = "full-api")]
-    let router = router.clone().merge(mcp::router(router, &openapi, &site_url));
+    let router = router.clone().merge(mcp::router(router, &site_url));
     #[cfg(feature = "full-api")]
     let router = route_alias::answer(router, mcp::ROUTE_ALIASES);
 

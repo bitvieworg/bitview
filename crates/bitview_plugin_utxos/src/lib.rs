@@ -24,7 +24,9 @@ use state::UTXOStates;
 const STORAGE: PluginStorage = PluginStorage::new(PluginId::new("utxos"), Version::new(52));
 pub const ID: PluginId = STORAGE.id();
 const SAVED_CHECKPOINTS: u16 = 10;
-const CAP_COUNT: usize = AmountRangeId::ALL.len() + SpendableTypeId::ALL.len();
+pub(crate) const AMOUNT_COUNT: usize = AmountRangeId::ALL.len();
+pub(crate) const TYPE_COUNT: usize = SpendableTypeId::ALL.len();
+const CAP_COUNT: usize = AMOUNT_COUNT + TYPE_COUNT;
 
 #[derive(Traversable, Plugin)]
 #[plugin(storage = STORAGE, aliases = metrics::post_quantum_aliases)]

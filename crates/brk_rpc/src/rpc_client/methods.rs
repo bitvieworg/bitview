@@ -1,4 +1,7 @@
-use std::{thread::sleep, time::Duration};
+use std::{
+    thread::sleep,
+    time::{Duration, Instant},
+};
 
 use bitcoin::{
     BlockHash as BitcoinBlockHash, Network, ScriptBuf, Transaction, Txid as BitcoinTxid,
@@ -61,6 +64,20 @@ impl Client {
             "getblocktemplate",
             &(json!({ "mode": "proposal", "data": block_hex }),),
         )
+    }
+
+    /// Submits a transaction, as hex, once, giving up waiting at `deadline`: its txid once the
+    /// node accepts it. Blocking. Core's decode and policy refusals come back as `TxRejected`, the
+    /// client's fault; any other failure after the request left leaves the outcome unknown: the
+    /// node may hold it.
+    pub fn send_raw_transaction(&self, hex: &str, deadline: Instant) -> Result<Txid> {
+        match self.0.call_once::<BitcoinTxid, _>("sendrawtransaction", &[hex], deadline) {
+            Ok(txid) => Ok(txid.into()),
+            Err(Error::Rpc(rpc)) if matches!(rpc.code, -22 | -25 | -26 | -27) => {
+                Err(Error::TxRejected(rpc.message))
+            }
+            Err(error) => Err(error),
+        }
     }
 
     /// The best chain's tip height.

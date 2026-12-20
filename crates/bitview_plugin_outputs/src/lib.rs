@@ -8,9 +8,11 @@ mod spent;
 mod value;
 
 pub use by_type::{OutputTypeVecs, Vecs as TypesVecs};
+pub use compute::Tail;
 pub use dependencies::Dependencies;
 pub use has::HasOutputs;
 pub use spent::published_spend;
+pub use statedb::Creations;
 
 use bitview_plugin::{Plugin, PluginId, PluginStorage};
 use bitview_primitives::{Count, Count32};
@@ -20,7 +22,6 @@ use bitview_vecs::{
     PerBlockFullFromCumulative, ValuePerBlockCumulativeRolling,
 };
 use brk_types::{Sats, Version};
-use statedb::Creations;
 use vecdb::{Database, Rw, StorageMode};
 
 use counts::{Coinbase, Pubkeys};
@@ -35,7 +36,7 @@ pub struct Vecs<M: StorageMode = Rw> {
     #[traversable(skip)]
     db: Database,
 
-    pub creations: M::WriteOnly<Creations>,
+    creations: M::WriteOnly<Creations>,
     #[traversable(flatten)]
     pub spent: SpentVecs<M>,
     /// Number of transaction outputs, including coinbase outputs.
@@ -55,7 +56,7 @@ pub struct Vecs<M: StorageMode = Rw> {
     /// The value sent to provably unspendable outputs (a script opening with
     /// `OP_RETURN`, or one over 10,000 bytes) in each block: the burned value's share of outputs.
     #[traversable(hidden)]
-    pub unspendable_value: CachedSeries<Sats, M>,
+    unspendable_value: CachedSeries<Sats, M>,
     /// Transaction outputs by locking-script type, including coinbase outputs
     /// and coinbase transactions.
     types: TypesVecs<M>,

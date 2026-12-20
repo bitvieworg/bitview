@@ -35,6 +35,7 @@ impl Vecs {
         let this = Self {
             db,
             urpd_walk: Default::default(),
+            cost_basis_scratch: Default::default(),
             age_ranges,
             aggregate,
         };

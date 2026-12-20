@@ -42,11 +42,6 @@ impl Query {
 }
 
 impl ResolvedHistoricalPrice<'_> {
-    /// The publication this read is pinned to.
-    pub fn revision(&self) -> u64 {
-        self.pin.revision()
-    }
-
     /// Every completed four-hour close from the first priced one, newest first, or the last one
     /// before `timestamp`'s bucket (none before the first price). Also whether that point is settled:
     /// its bucket's boundary, which closes every earlier bucket, lies below the reorg window.

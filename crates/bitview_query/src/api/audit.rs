@@ -236,7 +236,11 @@ impl Query {
         }).collect();
         let lengths = pin.lengths();
         let inputs = block_span(&vecs.inputs.first_txin_index, height, lengths, lengths.txin_index.to_usize())?;
-        let outpoints = vecs.inputs.outpoint.collect_range_at(inputs.start, inputs.end);
+        let outpoints = vecs
+            .inputs
+            .outpoint
+            .collect_raw_range_at(inputs.start, inputs.end)
+            .ok_or(Error::Internal("Incomplete indexed audit inputs"))?;
         let spenders = vecs.inputs.tx_index.collect_range_at(inputs.start, inputs.end);
         if outpoints.len() != inputs.len() || spenders.len() != outpoints.len() {
             return Err(Error::Internal("Incomplete indexed audit inputs"));

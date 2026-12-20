@@ -1,32 +1,37 @@
-use std::{sync::Arc, time::Instant};
+use std::{
+    sync::Arc,
+    thread,
+    time::{Duration, Instant},
+};
 
 use bitview_distribution::walk::{Reader, Sources};
 
 use bitview_cohort::SpendableTypeId;
 use bitview_plugin::{BootstrapAction, ComputePlugin, ComputePluginSet, PluginId, UpdateContext};
 use bitview_plugin_addresses::{Dependencies as AddressesDependencies, Vecs as Addresses};
-use bitview_plugin_age::Vecs as Age;
-use bitview_plugin_coinflow::Vecs as Coinflow;
-use bitview_plugin_holders::Vecs as Holders;
-use bitview_plugin_inputs::Vecs as Inputs;
-use bitview_plugin_mining::Vecs as Mining;
-use bitview_plugin_outputs::Vecs as Outputs;
-use bitview_plugin_transactions::Vecs as Transactions;
-use bitview_plugin_utxo_set::UrpdHistory;
-use bitview_plugin_age::{AgeConsumer, ID as AGE_ID};
-use bitview_plugin_bedrock::Dependencies as BedrockDependencies;
+use bitview_plugin_age::{AgeConsumer, ID as AGE_ID, Vecs as Age};
+use bitview_plugin_bedrock::{
+    Dependencies as BedrockDependencies, ID as BEDROCK_ID,
+    WalkDependencies as BedrockWalkDependencies,
+};
 use bitview_plugin_blocks::Dependencies as BlocksDependencies;
-use bitview_plugin_coinflow::Dependencies as CoinflowDependencies;
-use bitview_plugin_cointime::Dependencies as CointimeDependencies;
+use bitview_plugin_coinflow::{
+    Dependencies as CoinflowDependencies, ID as COINFLOW_ID, Vecs as Coinflow,
+};
+use bitview_plugin_cointime::{Dependencies as CointimeDependencies, ID as COINTIME_ID};
 use bitview_plugin_entry::Dependencies as EntryDependencies;
 use bitview_plugin_exposed::Dependencies as ExposedDependencies;
-use bitview_plugin_holders::Dependencies as HoldersDependencies;
-use bitview_plugin_inputs::Dependencies as InputsDependencies;
+use bitview_plugin_holders::{Dependencies as HoldersDependencies, Vecs as Holders};
+use bitview_plugin_inputs::{
+    Dependencies as InputsDependencies, ID as INPUTS_ID, Spends, Vecs as Inputs,
+};
 use bitview_plugin_mappings::Dependencies as MappingsDependencies;
 use bitview_plugin_market::Dependencies as MarketDependencies;
-use bitview_plugin_mining::Dependencies as MiningDependencies;
+use bitview_plugin_mining::{Dependencies as MiningDependencies, Vecs as Mining};
 use bitview_plugin_op_return::Dependencies as OpReturnDependencies;
-use bitview_plugin_outputs::Dependencies as OutputsDependencies;
+use bitview_plugin_outputs::{
+    Creations, Dependencies as OutputsDependencies, ID as OUTPUTS_ID, Vecs as Outputs,
+};
 use bitview_plugin_patoshi::Dependencies as PatoshiDependencies;
 use bitview_plugin_pools::Dependencies as PoolsDependencies;
 use bitview_plugin_price::Dependencies as PriceDependencies;
@@ -34,21 +39,22 @@ use bitview_plugin_profitability::{ID as PROFITABILITY_ID, ProfitabilityConsumer
 use bitview_plugin_rarity_meter::Dependencies as RarityMeterDependencies;
 use bitview_plugin_silent_payments::Dependencies as SilentPaymentsDependencies;
 use bitview_plugin_supply::Dependencies as SupplyDependencies;
-use bitview_plugin_transactions::Dependencies as TransactionsDependencies;
-use bitview_plugin_utxo_set::{Dependencies as UtxoSetDependencies, UrpdConsumer};
+use bitview_plugin_transactions::{Dependencies as TransactionsDependencies, Vecs as Transactions};
+use bitview_plugin_utxo_set::{Dependencies as UtxoSetDependencies, UrpdConsumer, UrpdHistory};
 use bitview_plugin_utxos::{Dependencies as UtxosDependencies, Vecs as Utxos};
 use bitview_traversable::Traversable;
+use bitview_vecs::CachedSeries;
 use brk_error::Result;
-use brk_types::Transaction;
+use brk_types::{Sats, Transaction};
 use rayon::Scope;
 use tracing::info;
 use vecdb::ReadableCloneableVec;
 
 use crate::{
     DefaultPlugins,
-    dispatch::{Failed, Meet, Root, spread},
+    dispatch::{Failed, Meet, Root, fork_branch, spawn_root, spread},
     serial,
-    timing::{Timed, log_compute, timed_compute},
+    timing::{Timed, finish_phased, log_compute, timed_compute, timed_phase, timed_phase_mut},
 };
 
 /// The URPD history's compute, timed apart from the UTXO set plugin that holds it.
@@ -56,6 +62,8 @@ const URPD: PluginId = PluginId::new("urpd");
 /// The walk's own compute: what it spends outside its consumers, reading the sources, moving the
 /// origins and finding the age crossings.
 const WALK: PluginId = PluginId::new("walk");
+/// The shared URPD history walk across Coinflow, Cointime and Bedrock.
+const URPD_WALK: PluginId = PluginId::new("urpd_walk");
 
 impl DefaultPlugins {
     /// Computes the indexer and returns whether its index moved. A reader that failed at the next
@@ -103,11 +111,14 @@ impl DefaultPlugins {
     /// worker to come free, out of reach of other workers' waits: Inputs, Outputs, Transactions
     /// (after Blocks, then Mining, OP_RETURN and Pools), Addresses, UTXOs and Silent payments.
     /// Market runs on the caller, which then takes branches too.
-    /// The second of Inputs and Outputs to complete goes on with the UTXO set, the walk of its
-    /// history (the URPD history, Age and Profitability), Holders, Coinflow and Entry; the second
-    /// of that chain and Mining's to complete goes on with Supply, Cointime, Bedrock and the Rarity
-    /// meter, one after another. The second of Addresses and UTXOs to complete computes Exposed.
-    /// The scope ends once every plugin has.
+    /// The second of Inputs' spends and Outputs' creations to complete runs the UTXO set, the walk
+    /// of its history (the URPD history, Age and Profitability), then Holders, forks Entry (a pure
+    /// leaf) off onto an OS thread, and runs Coinflow's primary pass while Inputs and Outputs
+    /// finish their remaining series (and Patoshi) in parallel. The second of that chain and
+    /// Mining's to complete runs Supply, Cointime's primary pass, one shared `UrpdWalk` across
+    /// Coinflow, Cointime and Bedrock, then forks Bedrock's single-threaded entry-supply pass
+    /// beside Rarity meter. The second of Addresses and UTXOs to complete computes Exposed. Both
+    /// scopes end once every plugin has.
     fn compute_dependents(&mut self, context: UpdateContext<'_>) -> Result<()> {
         brk_alloc::collect();
         let failed = Failed::default();
@@ -115,17 +126,23 @@ impl DefaultPlugins {
         // worker: a push to its own queue that idle workers steal. Called from a thread outside
         // the pool, each would be injected, and workers take injected jobs only when nothing is
         // left to steal: minutes under a full pool.
-        let joined = rayon::scope(|scope| self.compute_in_pool(scope, &failed, context));
+        let joined = thread::scope(|threads| {
+            rayon::scope(|scope| self.compute_in_pool(scope, threads, &failed, context))
+        });
         joined?;
         failed.into_inner().unwrap().map_or(Ok(()), Err)
     }
 
-    fn compute_in_pool<'s>(
-        &'s mut self,
-        scope: &Scope<'s>,
-        failed: &'s Failed,
-        context: UpdateContext<'s>,
-    ) -> Result<()> {
+    fn compute_in_pool<'t, 'e, 'r>(
+        &'t mut self,
+        scope: &Scope<'r>,
+        threads: &'t thread::Scope<'t, 'e>,
+        failed: &'t Failed,
+        context: UpdateContext<'t>,
+    ) -> Result<()>
+    where
+        't: 'r,
+    {
         let indexer = self.indexer.as_ref();
         let from = indexer.compute_start().height;
 
@@ -142,63 +159,116 @@ impl DefaultPlugins {
         )?;
         let price = self.price.as_ref();
 
-        let (supply, cointime, bedrock, rarity_meter) = (
+        let (supply, cointime, bedrock, rarity_meter, urpd_walk) = (
             &mut *self.supply,
             &mut *self.cointime,
             &mut *self.bedrock,
             &mut *self.rarity_meter,
+            &mut self.urpd_walk,
         );
         let tail = Arc::new(Meet::new(
-            move |(mining, transactions): (&Mining, &Transactions),
-                  (outputs, history, urpd, age, holders, coinflow): (
-                &Outputs,
-                Reader<'_>,
-                &UrpdHistory,
-                &Age,
-                &Holders,
-                &Coinflow,
+            move |(mining, transactions): (&'t Mining, &'t Transactions),
+                  (unspendable_value, history, urpd, age, holders, coinflow, coinflow_primary): (
+                &'t CachedSeries<Sats>,
+                Arc<Reader<'t>>,
+                &'t UrpdHistory,
+                &'t Age,
+                &'t Holders,
+                &'t mut Coinflow,
+                Duration,
             )|
                   -> Result<()> {
-                // One after another, in place (see `dispatch::spread`).
                 timed_compute(
                     &mut *supply,
                     SupplyDependencies {
                         indexer,
-                        outputs,
+                        unspendable_value,
                         mining,
                         price,
                     },
                     context,
                 )?;
-                timed_compute(
-                    &mut *cointime,
-                    CointimeDependencies {
-                        urpd,
-                        indexer,
-                        mappings,
-                        price,
-                        inflation_rate: &supply.inflation_rate,
-                        volume_1y: &transactions.transfer_volume.sum._1y,
-                        age,
-                        holders,
-                    },
-                    context,
-                )?;
-                let cointime: &_ = cointime;
-                timed_compute(
-                    &mut *bedrock,
-                    BedrockDependencies {
-                        urpd,
-                        history: &history,
-                        price,
-                        indexer,
-                        age,
-                        holders,
-                        cointime,
-                        coinflow,
-                    },
-                    context,
-                )?;
+                let cointime_deps = CointimeDependencies {
+                    urpd,
+                    indexer,
+                    mappings,
+                    price,
+                    inflation_rate: &supply.inflation_rate,
+                    volume_1y: &transactions.transfer_volume.sum._1y,
+                    age,
+                    holders,
+                };
+                let (cointime_primary, ()) = timed_phase(COINTIME_ID, || {
+                    cointime.compute_primary(cointime_deps, context)
+                })?;
+
+                // Bedrock prepares first while Coinflow and Cointime are still immutable; it
+                // clones their weight readers so all three walk the URPD history in one pass.
+                let (bedrock_prep, bedrock_walk) =
+                    timed_phase_mut(BEDROCK_ID, &mut *bedrock, |bedrock| {
+                        bedrock.walk_consumer(
+                            BedrockWalkDependencies {
+                                urpd,
+                                price,
+                                indexer,
+                                age,
+                                holders,
+                                cointime,
+                                coinflow,
+                            },
+                            context,
+                        )
+                    })?;
+                let bedrock_start = bedrock_walk.range().start;
+                let (coinflow_prep, coinflow_walk) =
+                    timed_phase_mut(COINFLOW_ID, &mut *coinflow, |coinflow| {
+                        coinflow.cost_basis_consumer(
+                            CoinflowDependencies {
+                                urpd,
+                                indexer,
+                                mappings,
+                                price,
+                                age,
+                            },
+                            context.exit(),
+                        )
+                    })?;
+                let (cointime_prep, cointime_walk) =
+                    timed_phase_mut(COINTIME_ID, &mut *cointime, |cointime| {
+                        cointime.cost_basis_consumer(cointime_deps, context.exit())
+                    })?;
+
+                let walk_step = serial::step(URPD_WALK);
+                let walk_start = Instant::now();
+                urpd_walk.run(urpd, &mut [coinflow_walk, cointime_walk, bedrock_walk])?;
+                walk_step.end();
+                log_compute(URPD_WALK, walk_start.elapsed());
+
+                let (coinflow, cointime): (&'t _, &'t _) = (coinflow, cointime);
+                finish_phased(coinflow, coinflow_primary + coinflow_prep, context)?;
+                finish_phased(cointime, cointime_primary + cointime_prep, context)?;
+
+                // Bedrock's entry-supply pass is single-threaded and independent of Rarity meter:
+                // fork it onto an OS thread while Rarity meter's parallel work runs on this worker.
+                fork_branch(threads, failed, "bedrock-entry", move || {
+                    let (entry_elapsed, ()) = timed_phase(BEDROCK_ID, || {
+                        bedrock.compute_entry_supply(
+                            bedrock_start,
+                            BedrockDependencies {
+                                urpd,
+                                history: &history,
+                                price,
+                                indexer,
+                                age,
+                                holders,
+                                cointime,
+                                coinflow,
+                            },
+                            context,
+                        )
+                    })?;
+                    finish_phased(&*bedrock, bedrock_prep + entry_elapsed, context)
+                })?;
                 timed_compute(
                     &mut *rarity_meter,
                     RarityMeterDependencies {
@@ -223,12 +293,13 @@ impl DefaultPlugins {
         );
         let history_tail = tail.clone();
         let history_chain = Arc::new(Meet::new(
-            move |inputs: &Inputs, outputs: &Outputs| -> Result<()> {
-                let creations = &outputs.creations;
+            move |spends: &'t Spends,
+                  (creations, unspendable_value): (&'t Creations, &'t CachedSeries<Sats>)|
+                  -> Result<()> {
                 timed_compute(
                     &mut *utxo_set,
                     UtxoSetDependencies {
-                        spends: &inputs.spends,
+                        spends,
                         creations,
                         from,
                         end: creations.end(),
@@ -239,7 +310,8 @@ impl DefaultPlugins {
                 // One walk of the history computes everything that follows the coins block by
                 // block.
                 let walk_step = serial::step(WALK);
-                let (history, walk, urpd) = { utxo_set }.walk(&inputs.spends, creations)?;
+                let (history, walk, urpd) = { utxo_set }.walk(spends, creations)?;
+                let history = Arc::new(history);
                 let prices = price.spot.cents.height.read_only_boxed_clone();
                 let timestamps = mappings.timestamp.monotonic.read_only_boxed_clone();
                 let sources = Sources {
@@ -268,21 +340,17 @@ impl DefaultPlugins {
                 profitability_walk.finish(ProfitabilityConsumer::keep);
                 serial::compact(AGE_ID, Some(age.database()), context)?;
                 serial::compact(PROFITABILITY_ID, Some(profitability.database()), context)?;
-                let (walk, urpd, age): (&_, &_, &_) = (walk, urpd, age);
+                let (walk, urpd, age): (&'t _, &'t _, &'t _) = (walk, urpd, age);
 
-                timed_compute(&mut *holders, HoldersDependencies { from, age, price }, context)?;
-                // Coinflow and Entry read only this chain's results: here, off the tail's path.
                 timed_compute(
-                    &mut *coinflow,
-                    CoinflowDependencies {
-                        urpd,
-                        indexer,
-                        mappings,
-                        price,
-                        age,
-                    },
+                    &mut *holders,
+                    HoldersDependencies { from, age, price },
                     context,
                 )?;
+                let holders: &'t _ = holders;
+
+                // Entry is a single-threaded leaf depending only on Holders and the walk: fork it
+                // onto an OS thread before Coinflow's parallel primary pass runs on this worker.
                 let capitalized_price = holders
                     .cohorts
                     .all
@@ -292,17 +360,46 @@ impl DefaultPlugins {
                     .cents
                     .height
                     .read_only_boxed_clone();
-                timed_compute(
-                    &mut *entry,
-                    EntryDependencies {
-                        sources,
-                        walk,
-                        from,
-                        capitalized_price: &capitalized_price,
-                    },
-                    context,
-                )?;
-                history_tail.right((outputs, history, urpd, age, &*holders, &*coinflow))
+                let entry_history = Arc::clone(&history);
+                fork_branch(threads, failed, "entry", move || {
+                    let sources = Sources {
+                        history: &entry_history,
+                        prices: &prices,
+                        timestamps: &timestamps,
+                    };
+                    timed_compute(
+                        &mut *entry,
+                        EntryDependencies {
+                            sources,
+                            walk,
+                            from,
+                            capitalized_price: &capitalized_price,
+                        },
+                        context,
+                    )
+                })?;
+
+                let (coinflow_primary, ()) = timed_phase(COINFLOW_ID, || {
+                    coinflow.compute_primary(
+                        CoinflowDependencies {
+                            urpd,
+                            indexer,
+                            mappings,
+                            price,
+                            age,
+                        },
+                        context,
+                    )
+                })?;
+                history_tail.right((
+                    unspendable_value,
+                    history,
+                    urpd,
+                    age,
+                    holders,
+                    coinflow,
+                    coinflow_primary,
+                ))
             },
         ));
 
@@ -318,7 +415,7 @@ impl DefaultPlugins {
         // Addresses; at the tip the tail waits for the history side instead (Mining ended after
         // Holders in 1 of 40 single heavy regtest blocks), and Blocks as a root of its own meeting
         // Transactions at Mining measured no faster.
-        let mining_chain: Root<'s> = Box::new(move || {
+        let mining_chain: Root<'r> = Box::new(move |_| {
             timed_compute(&mut *blocks, BlocksDependencies { indexer, mappings }, context)?;
             timed_compute(
                 &mut *transactions,
@@ -369,33 +466,60 @@ impl DefaultPlugins {
         let (inputs, outputs, patoshi) =
             (&mut *self.inputs, &mut *self.outputs, &mut *self.patoshi);
         let inputs_history = history_chain.clone();
-        let inputs: Root<'s> = Box::new(move || {
-            timed_compute(&mut *inputs, InputsDependencies { mappings, indexer }, context)?;
-            inputs_history.left(inputs)
+        let inputs: Root<'r> = Box::new(move |scope| {
+            let deps = InputsDependencies { mappings, indexer };
+            let (first, (spends, tail)) =
+                timed_phase(INPUTS_ID, || Inputs::compute_spends(inputs, deps, context))?;
+            let run_tail = move || -> Result<()> {
+                let db = tail.database();
+                let (rest, ()) = timed_phase(INPUTS_ID, || tail.compute(deps, context))?;
+                log_compute(INPUTS_ID, first + rest);
+                serial::compact(INPUTS_ID, Some(db), context)
+            };
+            if let Some((spends, outputs, run)) = inputs_history.take_left(spends) {
+                // Run the critical-path history chain in place and offload the shorter tail.
+                spawn_root(scope, failed, context, Box::new(move |_| run_tail()));
+                run(spends, outputs)
+            } else {
+                run_tail()
+            }
         });
-        let outputs: Root<'s> = Box::new(move || {
-            timed_compute(
-                &mut *outputs,
-                OutputsDependencies {
-                    indexer,
-                    mappings,
-                    price,
-                },
-                context,
-            )?;
-            let outputs: &_ = outputs;
-            // Patoshi reads the spends Outputs just staged (served from the read-only clone's
-            // overlay until written after publish), ahead of the history chain.
-            timed_compute(
-                patoshi,
-                PatoshiDependencies {
-                    indexer,
-                    spend_heights: outputs.spent.spending_txin_height(),
-                    prices: &price.spot.cents.height,
-                },
-                context,
-            )?;
-            history_chain.right(outputs)
+        let outputs: Root<'r> = Box::new(move |scope| {
+            let deps = OutputsDependencies {
+                indexer,
+                mappings,
+                price,
+            };
+            let (first, (creations, unspendable_value, tail)) = timed_phase(OUTPUTS_ID, || {
+                Outputs::compute_creations(outputs, deps, context)
+            })?;
+            let run_tail = move || -> Result<()> {
+                let db = tail.database();
+                let (rest, spend_heights) =
+                    timed_phase(OUTPUTS_ID, || tail.compute(deps, context))?;
+                log_compute(OUTPUTS_ID, first + rest);
+                serial::compact(OUTPUTS_ID, Some(db), context)?;
+                // Patoshi reads the spends Outputs just staged (served from the read-only clone's
+                // overlay until written after publish).
+                timed_compute(
+                    patoshi,
+                    PatoshiDependencies {
+                        indexer,
+                        spend_heights,
+                        prices: &price.spot.cents.height,
+                    },
+                    context,
+                )
+            };
+            if let Some((spends, outputs, run)) =
+                history_chain.take_right((creations, unspendable_value))
+            {
+                // Run the critical-path history chain in place and offload the shorter tail.
+                spawn_root(scope, failed, context, Box::new(move |_| run_tail()));
+                run(spends, outputs)
+            } else {
+                run_tail()
+            }
         });
         let (addresses, utxos, silent_payments, exposed) = (
             &mut *self.addresses,
@@ -406,7 +530,7 @@ impl DefaultPlugins {
         // Exposed sums the exposed addresses' supply (Addresses) and bare multisig's (UTXOs), two
         // roots that run apart: whichever finishes second computes it, in place.
         let exposed_meet = Arc::new(Meet::new(
-            move |addresses: &'s Addresses, utxos: &'s Utxos| {
+            move |addresses: &'t Addresses, utxos: &'t Utxos| {
                 timed_compute(
                     exposed,
                     ExposedDependencies {
@@ -419,7 +543,7 @@ impl DefaultPlugins {
             },
         ));
         let addresses_meet = exposed_meet.clone();
-        let addresses: Root<'s> = Box::new(move || {
+        let addresses: Root<'r> = Box::new(move |_| {
             timed_compute(
                 &mut *addresses,
                 AddressesDependencies {
@@ -431,7 +555,7 @@ impl DefaultPlugins {
             )?;
             addresses_meet.left(addresses)
         });
-        let utxos: Root<'s> = Box::new(move || {
+        let utxos: Root<'r> = Box::new(move |_| {
             timed_compute(
                 &mut *utxos,
                 UtxosDependencies {
@@ -444,7 +568,7 @@ impl DefaultPlugins {
             exposed_meet.right(utxos)
         });
         // Silent payments read only the indexer and Core's block files.
-        let silent_payments: Root<'s> = Box::new(move || {
+        let silent_payments: Root<'r> = Box::new(move |_| {
             timed_compute(
                 silent_payments,
                 SilentPaymentsDependencies { indexer },

@@ -1,6 +1,6 @@
 use std::ops::Range;
 
-use bitview_compute::{WRITE_INTERVAL, prepare_computed, write_locked};
+use bitview_compute::{WRITE_INTERVAL, par_waves, prepare_computed, write_locked};
 use bitview_primitives::Count;
 use brk_error::{OptionData, Result};
 use brk_exit::Exit;
@@ -20,11 +20,12 @@ type TypeCountTarget<'a> = (
 /// types from the indexer's transaction layout. Inputs skip coinbase
 /// transactions; outputs include them.
 ///
-/// `open_starts(first_tx)` yields each following transaction's first entry
-/// index, starting with `first_tx`'s; `open_types(first_entry)` returns a
-/// scanner that consumes one transaction's entry count, adding each entry to its
-/// member's slot (`None` advances past the entries without counting).
-/// A transaction counts once per member, whatever the member's entries.
+/// `open_starts(first_tx, tx_end)` yields each transaction's first entry index
+/// in `[first_tx, tx_end)`; `open_types(first_entry, entry_end)` returns a
+/// scanner that consumes one transaction's entry count, adding each entry to
+/// `entries[slot]` and returning the bitmask of slots touched (`None` advances
+/// past the entries without counting). A transaction counts once per member,
+/// whatever the member's entries.
 #[allow(clippy::too_many_arguments)]
 pub fn compute_type_counts<'a, S, F, const N: usize>(
     targets: impl IntoIterator<Item = TypeCountTarget<'a>>,
@@ -34,14 +35,16 @@ pub fn compute_type_counts<'a, S, F, const N: usize>(
     max_from: Height,
     version: Version,
     coinbase: CoinbasePolicy,
-    open_starts: impl FnOnce(usize) -> S,
-    open_types: impl FnOnce(usize) -> F,
+    open_starts: impl Fn(usize, usize) -> S + Sync,
+    open_types: impl Fn(usize, usize) -> F + Sync,
     exit: &Exit,
 ) -> Result<()>
 where
     S: Iterator<Item = usize>,
-    F: FnMut(usize, Option<&mut [u32; N]>),
+    F: FnMut(usize, Option<&mut [u64; N]>) -> u16,
 {
+    const { assert!(N <= u16::BITS as usize, "type bitmask requires N <= 16") };
+
     let end = first_tx_index.len();
     let mut targets: Vec<_> = targets.into_iter().collect();
     let skip = prepare_computed(
@@ -55,34 +58,86 @@ where
     }
 
     let mut height = skip;
-    let write = |targets: &mut [TypeCountTarget<'_>]| write_locked(stored_vecs(targets), exit);
     let first_transactions = first_tx_index.collect_range_at(skip, end);
-    let first_tx = first_transactions
-        .first()
-        .expect("block range is nonempty")
-        .to_usize();
-    let mut starts = open_starts(first_tx);
-    let first_entry = starts.next().data()?;
-    walk_blocks(
-        &first_transactions,
-        txid_len,
-        first_entry..entries_len,
-        starts,
-        coinbase,
-        open_types(first_entry),
-        |aggregate| {
-            for (slot, entries, txs) in &mut targets {
-                entries.push_block(Count::from(aggregate.entries_per_type[*slot]));
-                txs.push_block(Count::from(aggregate.txs_per_type[*slot]));
-            }
-            height += 1;
-            if height.is_multiple_of(WRITE_INTERVAL) {
-                write(&mut targets)?;
+    let total = first_transactions.len();
+    let mut push_block = |aggregate: BlockAggregate<N>| -> Result<()> {
+        for (slot, entries, txs) in &mut targets {
+            entries.push_block(Count::from(aggregate.entries_per_type[*slot]));
+            txs.push_block(Count::from(aggregate.txs_per_type[*slot]));
+        }
+        height += 1;
+        if height.is_multiple_of(WRITE_INTERVAL) {
+            write_locked(stored_vecs(&mut targets), exit)?;
+        }
+        Ok(())
+    };
+
+    par_waves(
+        total,
+        |rel| -> Result<Vec<BlockAggregate<N>>> {
+            let chunk_txs = &first_transactions[rel.start..rel.end];
+            let chunk_tx_end = first_transactions
+                .get(rel.end)
+                .map_or(txid_len, |v| v.to_usize());
+            let chunk_entries_end = if chunk_tx_end < txid_len {
+                open_starts(chunk_tx_end, chunk_tx_end + 1).next().data()?
+            } else {
+                entries_len
+            };
+            let mut aggregates = Vec::with_capacity(chunk_txs.len());
+            walk_chunk(
+                chunk_txs,
+                chunk_tx_end,
+                chunk_entries_end,
+                coinbase,
+                &open_starts,
+                &open_types,
+                |aggregate| {
+                    aggregates.push(aggregate);
+                    Ok(())
+                },
+            )?;
+            Ok(aggregates)
+        },
+        |aggregates| {
+            for aggregate in aggregates {
+                push_block(aggregate)?;
             }
             Ok(())
         },
     )?;
-    write(&mut targets)
+
+    write_locked(stored_vecs(&mut targets), exit)
+}
+
+fn walk_chunk<S, F, const N: usize>(
+    first_transactions: &[TxIndex],
+    transactions_end: usize,
+    entries_end: usize,
+    coinbase: CoinbasePolicy,
+    open_starts: &impl Fn(usize, usize) -> S,
+    open_types: &impl Fn(usize, usize) -> F,
+    store: impl FnMut(BlockAggregate<N>) -> Result<()>,
+) -> Result<()>
+where
+    S: Iterator<Item = usize>,
+    F: FnMut(usize, Option<&mut [u64; N]>) -> u16,
+{
+    let first_tx = first_transactions
+        .first()
+        .expect("block range is nonempty")
+        .to_usize();
+    let mut starts = open_starts(first_tx, transactions_end);
+    let first_entry = starts.next().data()?;
+    walk_blocks(
+        first_transactions,
+        transactions_end,
+        first_entry..entries_end,
+        starts,
+        coinbase,
+        open_types(first_entry, entries_end),
+        store,
+    )
 }
 
 fn stored_vecs<'a>(
@@ -109,8 +164,9 @@ pub enum CoinbasePolicy {
 ///
 /// `next_entries` yields the remaining transaction starts after `entries.start`;
 /// `entries.end` closes the last transaction. `scan_entries` consumes each
-/// transaction's entries, counting by type when given a target and skipping
-/// coinbase entries when given `None`. The caller owns the source cursors.
+/// transaction's entries, adding into `entries_per_type` and returning the bitmask
+/// of touched slots when given `Some`, or skipping coinbase entries when given `None`.
+/// The caller owns the source cursors.
 #[inline]
 fn walk_blocks<const N: usize>(
     first_transactions: &[TxIndex],
@@ -118,7 +174,7 @@ fn walk_blocks<const N: usize>(
     entries: Range<usize>,
     mut next_entries: impl Iterator<Item = usize>,
     coinbase: CoinbasePolicy,
-    mut scan_entries: impl FnMut(usize, Option<&mut [u32; N]>),
+    mut scan_entries: impl FnMut(usize, Option<&mut [u64; N]>) -> u16,
     mut store: impl FnMut(BlockAggregate<N>) -> Result<()>,
 ) -> Result<()> {
     let mut previous = entries.start;
@@ -148,13 +204,11 @@ fn walk_blocks<const N: usize>(
         let mut entries_per_type = [0u64; N];
         let mut txs_per_type = [0u64; N];
         for tx in start..end {
-            let mut per_tx = [0u32; N];
-            scan_entries(next_count(tx)?, Some(&mut per_tx));
-            for (i, &n) in per_tx.iter().enumerate() {
-                if n > 0 {
-                    entries_per_type[i] += u64::from(n);
-                    txs_per_type[i] += 1;
-                }
+            let mut mask = scan_entries(next_count(tx)?, Some(&mut entries_per_type));
+            while mask != 0 {
+                let slot = mask.trailing_zeros() as usize;
+                txs_per_type[slot] += 1;
+                mask &= mask - 1;
             }
         }
         store(BlockAggregate {

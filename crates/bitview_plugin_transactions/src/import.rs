@@ -46,7 +46,7 @@ impl Vecs {
         let features =
             features::Vecs::import(&db, version, indexer, mappings, window_starts, totals)?;
         let vsize = vsize::Vecs::import(&db, version, indexer, mappings, window_starts)?;
-        let fees = fees::Vecs::import(&db, version, mappings, window_starts, totals)?;
+        let fees = fees::Vecs::import(&db, version, indexer, mappings, window_starts, totals)?;
         let inscription = inscription::Vecs::import(
             &db,
             version,

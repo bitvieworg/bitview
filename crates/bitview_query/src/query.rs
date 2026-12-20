@@ -11,8 +11,6 @@ use std::{
 use arc_swap::ArcSwap;
 use arc_swap::ArcSwapOption;
 use bitview_plugin_indexer::Indexer;
-#[cfg(feature = "full-api")]
-use bitview_types::OraclePayments;
 use bitview_types::SyncStatus;
 use brk_mempool::ReadOnlyMempool;
 #[cfg(feature = "full-api")]
@@ -21,16 +19,16 @@ use brk_reader::Reader;
 use brk_rpc::Client;
 use brk_types::{BlockHash, Height, TxOut, Txid, Vout};
 use rapidhash::RapidHashMap;
-use vecdb::{ReadOnlyClone, ReadableVec, Ro};
+use vecdb::{ReadOnlyClone, Ro};
 
 use crate::{
-    Error, OptionData, QueryPluginSet, Result, SeriesRegistry, disk, pin::PublishedBounds,
+    Error, QueryPluginSet, Result, SeriesRegistry, disk, pin::PublishedBounds,
     plugins::QueryPlugins,
 };
 #[cfg(feature = "full-api")]
 use crate::{
-    PublicationCache, ReadPin, RepresentationId,
-    api::{P2pkKeys, StaleBlocks, oracle::OracleChunks},
+    PublicationCache, ReadPin,
+    api::{P2pkKeys, StaleBlocks},
 };
 
 /// Read-only queries whose resolved chain views pin the published prefix.
@@ -51,19 +49,9 @@ pub(crate) struct QueryInner<'a> {
     #[cfg(feature = "full-api")]
     pub(crate) live_oracle: PublicationCache<brk_oracle::Oracle>,
     #[cfg(feature = "full-api")]
-    pub(crate) exposed_balances: PublicationCache<(Arc<[u8]>, RepresentationId)>,
-    #[cfg(feature = "full-api")]
     pub(crate) p2pk_keys: PublicationCache<Arc<P2pkKeys>>,
     #[cfg(feature = "full-api")]
-    pub(crate) address_breakdown: PublicationCache<(Arc<[u8]>, RepresentationId)>,
-    #[cfg(feature = "full-api")]
-    pub(crate) latest_utxo_set: PublicationCache<bytes::Bytes>,
-    #[cfg(feature = "full-api")]
-    pub(crate) payment_chunks: parking_lot::Mutex<OracleChunks<OraclePayments>>,
-    #[cfg(feature = "full-api")]
     pub(crate) stale_blocks: ArcSwap<StaleBlocks>,
-    #[cfg(feature = "full-api")]
-    pub(crate) recent_blocks_v1: PublicationCache<Arc<[bitview_types::BlockInfoV1]>>,
     #[cfg(feature = "full-api")]
     /// Every committed audit summary, by height: replaced whole at each commit.
     pub(crate) audits: ArcSwap<Vec<brk_mempool::audit::Summary>>,
@@ -114,19 +102,9 @@ impl Query {
                 #[cfg(feature = "full-api")]
                 live_oracle: Default::default(),
                 #[cfg(feature = "full-api")]
-                exposed_balances: Default::default(),
-                #[cfg(feature = "full-api")]
                 p2pk_keys: Default::default(),
                 #[cfg(feature = "full-api")]
-                address_breakdown: Default::default(),
-                #[cfg(feature = "full-api")]
-                latest_utxo_set: Default::default(),
-                #[cfg(feature = "full-api")]
-                payment_chunks: Default::default(),
-                #[cfg(feature = "full-api")]
                 stale_blocks: Default::default(),
-                #[cfg(feature = "full-api")]
-                recent_blocks_v1: Default::default(),
                 #[cfg(feature = "full-api")]
                 audits: Default::default(),
                 bounds: ArcSwapOption::empty(),
@@ -208,19 +186,13 @@ impl Query {
     /// The published index, from one safely published snapshot, against the node's tip as last
     /// recorded.
     pub fn sync_status(&self) -> Result<SyncStatus> {
-        let guard = self.pin_safe_lengths()?;
+        let guard = self.pin_raw()?;
         let indexed_height = guard.lengths().last_height().ok_or_else(|| Error::updating())?;
         // An update can publish past the last record: the tip is never below what is indexed.
         let tip_height =
             Height::new(self.0.node_height.load(Ordering::Relaxed)).max(indexed_height);
         let blocks_behind = Height::from(tip_height.saturating_sub(*indexed_height));
-        let last_indexed_at_unix = self
-            .indexer()
-            .vecs()
-            .blocks
-            .timestamp
-            .collect_one(indexed_height)
-            .data()?;
+        let last_indexed_at_unix = guard.tip_timestamp();
         drop(guard);
 
         Ok(SyncStatus {

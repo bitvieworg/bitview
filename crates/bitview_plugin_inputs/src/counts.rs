@@ -17,12 +17,26 @@ use vecdb::{AnyVec, Database, ReadableVec, Rw, StorageMode, VecIndex};
 #[derive(Traversable)]
 pub(crate) struct Counts<M: StorageMode = Rw> {
     #[traversable(flatten)]
-    pub(crate) revealed: Revealed<M>,
+    revealed: Revealed<M>,
     #[traversable(flatten)]
-    pub(crate) ages: SpendAges<M>,
+    ages: SpendAges<M>,
     /// Coinbase transactions with a witness.
     #[traversable(lead = "Coinbase inputs with a witness.")]
-    pub(crate) coinbase_witness: CumulativeRolling<Count, M>,
+    coinbase_witness: CumulativeRolling<Count, M>,
+}
+
+/// The non-critical-path counters of [`Counts`], computed after spend ages finish.
+pub(crate) struct CountsTail<'a> {
+    revealed: &'a mut Revealed,
+    coinbase_witness: &'a mut CumulativeRolling<Count>,
+}
+
+impl CountsTail<'_> {
+    pub(crate) fn compute(self, indexer: &Indexer, start: Height, exit: &Exit) -> Result<()> {
+        self.revealed
+            .compute(start, &indexer.vecs().transactions.counters, exit)?;
+        compute_coinbase_witness(self.coinbase_witness, indexer, start, exit)
+    }
 }
 
 impl Counts {
@@ -44,10 +58,20 @@ impl Counts {
             )?,
         })
     }
+
+    pub(crate) fn split(&mut self) -> (&mut SpendAges, CountsTail<'_>) {
+        (
+            &mut self.ages,
+            CountsTail {
+                revealed: &mut self.revealed,
+                coinbase_witness: &mut self.coinbase_witness,
+            },
+        )
+    }
 }
 
 #[derive(Traversable)]
-pub(crate) struct Revealed<M: StorageMode = Rw> {
+struct Revealed<M: StorageMode = Rw> {
     signatures: InputSignatures<M>,
     pubkeys: Pubkeys<M>,
     nested_segwit: NestedSegwit<M>,
@@ -74,7 +98,7 @@ impl Revealed {
         })
     }
 
-    pub(crate) fn compute(
+    fn compute(
         &mut self,
         max_from: Height,
         counters: &BlockCounterVecs,
@@ -291,7 +315,7 @@ impl EcdsaSignatures {
 /// A coinbase transaction has a witness when its block's witness discount (four times the size
 /// less the weight) isn't all its other SegWit transactions': the header, the transaction count
 /// and every transaction without a witness weigh four times their size.
-pub(crate) fn compute_coinbase_witness(
+fn compute_coinbase_witness(
     total: &mut CumulativeRolling<Count>,
     indexer: &Indexer,
     from: Height,
@@ -346,7 +370,7 @@ struct SpentWithin<M: StorageMode = Rw> {
 
 impl SpendAges {
     /// The ages `spent_within` counts up to, in blocks.
-    const AGES: [u32; 4] = [1, 6, 144, 2016];
+    pub(crate) const AGES: [u32; 4] = [1, 6, 144, 2016];
 
     fn import(
         db: &Database,
@@ -372,20 +396,9 @@ impl SpendAges {
         })
     }
 
-    /// Block `height`'s, from its inputs counted by the height of the output each spends: those
-    /// at most each of [`Self::AGES`] old, and those spending an output of the block itself.
-    pub(crate) fn push_block(&mut self, height: u32, spent: impl Iterator<Item = (u32, u64)>) {
-        let mut within = [0u64; Self::AGES.len()];
-        let mut same_block = 0;
-        for (origin, count) in spent {
-            let age = height - origin;
-            for (within, limit) in within.iter_mut().zip(Self::AGES) {
-                *within += if age <= limit { count } else { 0 };
-            }
-            if age == 0 {
-                same_block = count;
-            }
-        }
+    /// Appends one block's pre-aggregated counts: those at most each of [`Self::AGES`] old, and
+    /// those spending an output of the block itself.
+    pub(crate) fn push_counts(&mut self, within: [u64; Self::AGES.len()], same_block: u64) {
         let w = &mut self.spent_within;
         for (total, count) in [
             &mut w._1_block,

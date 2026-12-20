@@ -5,12 +5,15 @@ use std::{
 };
 
 use pco::{
-    ChunkConfig, PagingSpec,
+    ChunkConfig, DeltaSpec, ModeSpec, PagingSpec,
     wrapped::{ChunkCompressor, ChunkDecompressor, EncodeScratch, FileCompressor, FileDecompressor},
 };
 
 use super::{super::inner::CompressionStrategy, value::PcoVecValue};
-use crate::{EncodedChunk, Error, Format, Result, likely};
+use crate::{
+    EncodedChunk, Error, Format, ReadWriteCompressedVec, Result, VecIndex, cache::CachePolicy,
+    likely,
+};
 
 /// PCO level of every vecdb series, kept for read speed. On live per-input chunks (40 GB, m6-2,
 /// 2026-11-17) level 8 saves 1.2-1.7% (0.47-0.69 GB) but cold page reads take +1-6 µs (+14-85%)
@@ -100,6 +103,34 @@ where
         unsafe { dst.set_len(initial_len + decode_len) };
         Ok(())
     }
+    fn compress_chunk_with(
+        (scratch, converted): &mut <Self as CompressionStrategy<T>>::Encoder,
+        values: &[T],
+        values_per_page: usize,
+        mode_spec: ModeSpec,
+        delta_spec: DeltaSpec,
+    ) -> Result<EncodedChunk> {
+        let config = ChunkConfig::default()
+            .with_compression_level(LEVEL)
+            .with_mode_spec(mode_spec)
+            .with_delta_spec(delta_spec)
+            .with_enable_8_bit(true)
+            .with_paging_spec(PagingSpec::EqualPagesUpTo(values_per_page));
+        let file = FileCompressor::default();
+        let numbers = if T::IS_TRANSPARENT {
+            debug_assert_eq!(size_of::<T>(), size_of::<T::NumberType>());
+            debug_assert_eq!(align_of::<T>(), align_of::<T::NumberType>());
+            // SAFETY: The Pco contract guarantees identical layouts and valid
+            // bit patterns when IS_TRANSPARENT is true.
+            unsafe { slice::from_raw_parts(values.as_ptr().cast::<T::NumberType>(), values.len()) }
+        } else {
+            converted.clear();
+            converted.extend(values.iter().copied().map(T::to_number));
+            converted.as_slice()
+        };
+        let mut chunk = file.chunk_compressor_with_scratch(numbers, &config, scratch)?;
+        encode_pco_chunk(&file, &mut chunk, scratch)
+    }
 }
 
 fn encode_pco_chunk(
@@ -129,6 +160,27 @@ fn encode_pco_chunk(
     EncodedChunk::new(bytes, header_len, page_ends)
 }
 
+impl<I, T, C: CachePolicy> ReadWriteCompressedVec<I, T, PcodecStrategy<T>, C>
+where
+    I: VecIndex,
+    T: PcoVecValue,
+{
+    /// Appends `values` directly with explicit `Classic` + `NoOp` PCO encoding at the standard
+    /// compression level, skipping `Auto` mode/delta search on unsorted series and avoiding a
+    /// `pushed` staging copy.
+    pub fn write_slice_classic_noop(&mut self, values: &[T]) -> Result<bool> {
+        self.write_slice_with(values, |encoder, values, values_per_page| {
+            PcodecStrategy::compress_chunk_with(
+                encoder,
+                values,
+                values_per_page,
+                ModeSpec::Classic,
+                DeltaSpec::NoOp,
+            )
+        })
+    }
+}
+
 impl<T> CompressionStrategy<T> for PcodecStrategy<T>
 where
     T: PcoVecValue,
@@ -144,28 +196,17 @@ where
     const MAX_UNCOMPRESSED_CHUNK_SIZE: usize = 128 * 1024;
 
     fn compress_chunk(
-        (scratch, converted): &mut Self::Encoder,
+        encoder: &mut Self::Encoder,
         values: &[T],
         values_per_page: usize,
     ) -> Result<EncodedChunk> {
-        let config = ChunkConfig::default()
-            .with_compression_level(LEVEL)
-            .with_enable_8_bit(true)
-            .with_paging_spec(PagingSpec::EqualPagesUpTo(values_per_page));
-        let file = FileCompressor::default();
-        let numbers = if T::IS_TRANSPARENT {
-            debug_assert_eq!(size_of::<T>(), size_of::<T::NumberType>());
-            debug_assert_eq!(align_of::<T>(), align_of::<T::NumberType>());
-            // SAFETY: The Pco contract guarantees identical layouts and valid
-            // bit patterns when IS_TRANSPARENT is true.
-            unsafe { slice::from_raw_parts(values.as_ptr().cast::<T::NumberType>(), values.len()) }
-        } else {
-            converted.clear();
-            converted.extend(values.iter().copied().map(T::to_number));
-            converted.as_slice()
-        };
-        let mut chunk = file.chunk_compressor_with_scratch(numbers, &config, scratch)?;
-        encode_pco_chunk(&file, &mut chunk, scratch)
+        Self::compress_chunk_with(
+            encoder,
+            values,
+            values_per_page,
+            ModeSpec::Auto,
+            DeltaSpec::Auto,
+        )
     }
 
     fn reset_decoder(decoder: &mut Self::Decoder, header: &[u8]) -> Result<()> {

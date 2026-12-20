@@ -1,10 +1,10 @@
-use std::iter;
+use std::{iter, mem};
 
 use bitview_cohort::AgeRange;
 use bitview_compute::{Inputs, write_chunks, write_locked};
 use bitview_plugin::{ComputePlugin, UpdateContext, compute_items};
 use bitview_traversable::Traversable;
-use bitview_urpd::compute_cost_basis;
+use bitview_urpd::{UrpdWalkConsumer, cost_basis_consumer};
 use brk_error::Result;
 use brk_exit::Exit;
 use brk_types::Height;
@@ -23,28 +23,28 @@ impl ComputePlugin for Vecs {
         dependencies: Self::Dependencies<'_>,
         context: UpdateContext<'_>,
     ) -> Result<()> {
-        self.compute_primary(dependencies, context.exit())?;
-        let supplies = dependencies.age.age_supplies();
-        let weights = self.age_ranges.urpd_weight_sources();
-        compute_cost_basis(
-            &mut self.urpd_walk,
-            self.aggregate
-                .cohorts
-                .as_array_mut()
-                .map(|cohort| &mut cohort.mobile.cost_basis),
-            dependencies.age.all_supply().version(),
-            usize::from(dependencies.indexer.compute_start().height),
-            dependencies.urpd,
-            &weights,
-            &supplies,
-            &dependencies.price.spot.cents.height,
-            context.exit(),
-        )
+        self.compute_primary(dependencies, context)?;
+        let mut walk = mem::take(&mut self.urpd_walk);
+        let result = self
+            .cost_basis_consumer(dependencies, context.exit())
+            .and_then(|consumer| walk.run(dependencies.urpd, &mut [consumer]));
+        self.urpd_walk = walk;
+        result
     }
 }
 
 impl Vecs {
-    fn compute_primary(&mut self, dependencies: Dependencies<'_>, exit: &Exit) -> Result<()> {
+    /// Everything but the mobile cost basis, which the age ranges computed here weight.
+    /// Checking `Plugin::storage().available()` is the composer's job when calling phases
+    /// directly instead of [`ComputePlugin::compute`].
+    pub fn compute_primary(
+        &mut self,
+        dependencies: Dependencies<'_>,
+        context: UpdateContext<'_>,
+    ) -> Result<()> {
+        let exit = context.exit();
+        exit.park_if_shutting_down();
+        self.db.sync_bg_tasks()?;
         let Dependencies {
             indexer,
             urpd: _,
@@ -105,6 +105,30 @@ impl Vecs {
         }
 
         Ok(())
+    }
+
+    /// Readies the mobile cost-basis consumer for a shared [`bitview_urpd::UrpdWalk`].
+    pub fn cost_basis_consumer<'a>(
+        &'a mut self,
+        dependencies: Dependencies<'a>,
+        exit: &'a Exit,
+    ) -> Result<UrpdWalkConsumer<'a>> {
+        let supplies = dependencies.age.age_supplies();
+        let weights = self.age_ranges.urpd_weight_sources();
+        cost_basis_consumer(
+            &mut self.cost_basis_scratch,
+            self.aggregate
+                .cohorts
+                .as_array_mut()
+                .map(|cohort| &mut cohort.mobile.cost_basis),
+            dependencies.age.all_supply().version(),
+            usize::from(dependencies.indexer.compute_start().height),
+            dependencies.urpd,
+            weights,
+            supplies,
+            &dependencies.price.spot.cents.height,
+            exit,
+        )
     }
 
     fn primary_vecs_mut(&mut self) -> impl Iterator<Item = &mut dyn AnyStoredVec> {

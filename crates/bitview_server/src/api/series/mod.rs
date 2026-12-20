@@ -11,9 +11,11 @@ use axum::{
 };
 use bitview_catalog::TreeNode;
 use bitview_primitives::{Index, SeriesName};
-use bitview_query::{Error as QueryError, Output, Query as BrkQuery, ResolvedQuery, SeriesAnchor};
+use bitview_query::{
+    Error as QueryError, Formula, Output, Query as BrkQuery, ResolvedQuery, SeriesAnchor,
+};
 use bitview_types::{
-    DataRangeFormat, DetailedSeriesCount, Format, PaginatedSeries, SearchQuery, SeriesData,
+    ComputeSelection, DataRangeFormat, DetailedSeriesCount, Format, PaginatedSeries, SearchQuery, SeriesData,
     SeriesInfo, SeriesListQuery, SeriesNameWithIndex, SeriesSelection,
 };
 use brk_types::Version;
@@ -28,6 +30,7 @@ use crate::{
     canonical_url::{canonical, linked},
     error::Result,
     extended::TransformResponseExtended,
+    gates::Gate,
     params::Empty,
     request_state::RequestState,
 };
@@ -250,20 +253,21 @@ fn attachment(filename: &str) -> HeaderValue {
 /// One admitted blocking job keeps resolution and formatting under the same
 /// pin. Matching validators skip filename and body preparation.
 pub async fn serve(
-    state: AppState,
+    state: &AppState,
     headers: &HeaderMap,
     uri: &Uri,
+    gate: Gate<'_>,
     params: SeriesSelection,
+    max_weight: usize,
     to_bytes: impl FnOnce(&BrkQuery, ResolvedQuery) -> StdResult<Bytes, QueryError>
     + Clone
     + Send
     + 'static,
 ) -> Result<Response> {
-    check_series(&state, &params.series, params.index)?;
-    let max_weight = state.max_weight;
-    let link = canonical_link(&state, uri, &params.series);
+    check_series(state, &params.series, params.index)?;
+    let link = canonical_link(state, uri, &params.series);
     let response = state
-        .respond(headers, state.series_data(), move |q| {
+        .respond(headers, gate, move |q| {
             let resolved = q.resolve(params, max_weight)?;
             let (tag, settled) = series_tag(&resolved);
             let as_of = resolved.as_of();
@@ -281,6 +285,27 @@ pub async fn serve(
         })
         .await;
     Ok(linked(response, link))
+}
+
+/// A formula's answer: one named by its bytes for numbers alone, else through [`serve`] over
+/// the series it names behind its own gate, which checks its own bounds in place of the weight.
+async fn serve_compute(
+    state: AppState,
+    headers: &HeaderMap,
+    uri: &Uri,
+    params: ComputeSelection,
+) -> Result<Response> {
+    let formula = Formula::parse(&params.formula)?;
+    let max_rows = state.max_weight / size_of::<f64>();
+    let Some(selection) = formula.selection(params)? else {
+        let body = state.query.sync(|q| q.compute(&formula, None, max_rows))?;
+        let answer = Answer::built(Content::new(JSON, body)).settled(true);
+        return Ok(state.respond_now(headers, answer));
+    };
+    serve(&state, headers, uri, state.series_compute(), selection, usize::MAX, move |q, r| {
+        q.compute(&formula, Some(r), max_rows).map(Bytes::from)
+    })
+    .await
 }
 
 fn output_to_bytes(out: Output) -> Bytes {
@@ -337,7 +362,7 @@ pub(super) fn add_routes(router: ApiRouter<AppState>) -> ApiRouter<AppState> {
         async |headers: HeaderMap, uri: Uri, RequestState(state): RequestState, Path(path): Path<SeriesNameWithIndex>,
                Query(range): Query<DataRangeFormat>| -> Response {
             let params = SeriesSelection::from((path.index, path.series, range));
-            serve(state, &headers, &uri, params, |q, r| q.format(r).map(output_to_bytes))
+            serve(&state, &headers, &uri, state.series_data(), params, state.max_weight, |q, r| q.format(r).map(output_to_bytes))
                 .await
                 .into_response()
         },
@@ -348,7 +373,7 @@ pub(super) fn add_routes(router: ApiRouter<AppState>) -> ApiRouter<AppState> {
         async |headers: HeaderMap, uri: Uri, RequestState(state): RequestState, Path(path): Path<SeriesNameWithIndex>,
                Query(range): Query<DataRangeFormat>| -> Response {
             let params = SeriesSelection::from((path.index, path.series, range));
-            serve(state, &headers, &uri, params, |q, r| q.format_raw(r).map(output_to_bytes))
+            serve(&state, &headers, &uri, state.series_data(), params, state.max_weight, |q, r| q.format_raw(r).map(output_to_bytes))
                 .await
                 .into_response()
         },
@@ -379,7 +404,7 @@ pub(super) fn add_routes(router: ApiRouter<AppState>) -> ApiRouter<AppState> {
             .json_response::<Version>().not_modified().not_found(),
     )).api_route("/api/series/bulk", get_with(
         async |headers: HeaderMap, uri: Uri, Query(params): Query<SeriesSelection>, RequestState(state): RequestState| -> Response {
-            serve(state, &headers, &uri, params, |q, r| q.format_bulk(r).map(output_to_bytes))
+            serve(&state, &headers, &uri, state.series_data(), params, state.max_weight, |q, r| q.format_bulk(r).map(output_to_bytes))
                 .await
                 .into_response()
         },
@@ -387,5 +412,21 @@ pub(super) fn add_routes(router: ApiRouter<AppState>) -> ApiRouter<AppState> {
             .description("Fetch multiple series in a single request. Supports filtering by index and date range. \
                 Returns an array of SeriesData objects. For a single series, use `get_series` instead.")
             .json_response::<Vec<SeriesData>>().csv_response().not_modified(),
+    )).api_route("/api/series/compute", get_with(
+        async |headers: HeaderMap, uri: Uri, Query(params): Query<ComputeSelection>, RequestState(state): RequestState| -> Response {
+            serve_compute(state, &headers, &uri, params).await.into_response()
+        },
+        |op| op.id("compute_series").tag(tags::SERIES).summary("Compute a formula over series").not_found()
+            .description(&format!("Evaluates a formula over series ids from `search_series`, on the server, on one index and range (rows selected as `get_series` selects them). \
+                Row by row: numbers, `+ - * / ^`, comparisons `< > <= >= == !=` (true or false; arithmetic reads true as 1; they don't chain: `(a < x) * (x < b)` is true where both hold), `abs`, `log`, `log10`, `sqrt`, `exp`, \
+                `min(a, b)`, `max(a, b)`, `sma(x, n)`, `lag(x, n)`, `change(x, n)` (`n` rows back; earlier rows are read for them), `cumsum(x)` (from the range's start), \
+                `cummax(x)` and `cummin(x)` (the highest or lowest since the series began). \
+                Or one value over the range: `sum`, `mean`, `median`, `min`, `max`, `first`, `last`, `count` (rows present and not false, so `count(x > 3)` counts the rows where it holds), \
+                `argmax` or `argmin` (the highest or lowest value, its row, and on a calendar index its date). \
+                Nulls stay null and are left out of reductions. Answers `{{\"value\": …}}`, or row by row `{{\"index\", \"start\", \"end\", \"data\"}}`. \
+                Examples: `count(price_close < realized_price)` on `day1` over 2024; `argmax(fees)` over a year of `height`; `market_cap / realized_cap` at a date; \
+                `(5896.5 - 7037.9) / 7037.9 * 100` (numbers alone need no index). \
+                Bounds: {}.", Formula::bounds()))
+            .json_response::<Value>().not_modified(),
     ))
 }

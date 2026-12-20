@@ -180,6 +180,15 @@ impl Version {
             .flat_map(|x| x.iter())
     }
 
+    /// Whether every table in `ids` is still present in this version.
+    #[must_use]
+    pub fn contains_all(&self, ids: &FxHashSet<u32>) -> bool {
+        self.iter_tables()
+            .filter(|table| ids.contains(&table.id()))
+            .count()
+            == ids.len()
+    }
+
     /// Gets the n-th level.
     pub fn level(&self, n: usize) -> Option<&Level> {
         self.levels.get(n)

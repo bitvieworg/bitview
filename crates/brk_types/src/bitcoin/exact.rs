@@ -47,4 +47,23 @@ impl Formattable for Bitcoin {
     fn write_to(&self, buf: &mut Vec<u8>) {
         vecdb::write_fixed_8(u64::from(self.0), buf);
     }
+
+    const NUMBER: bool = true;
+    /// Past 2^53 sats (~90M BTC, which cumulative and rolling sums pass): charged on every value.
+    const DECIMAL_F64: bool = true;
+
+    /// The decimal it writes, as parsing it gives: one correctly rounded division while the
+    /// sats are exact in an f64, else the written decimal parsed.
+    fn to_f64(&self) -> f64 {
+        let sats = u64::from(self.0);
+        if sats < 1 << f64::MANTISSA_DIGITS {
+            return sats as f64 / 100_000_000.0;
+        }
+        let mut decimal = Vec::with_capacity(24);
+        vecdb::write_fixed_8(sats, &mut decimal);
+        std::str::from_utf8(&decimal)
+            .ok()
+            .and_then(|decimal| decimal.parse().ok())
+            .expect("write_fixed_8 writes a decimal")
+    }
 }

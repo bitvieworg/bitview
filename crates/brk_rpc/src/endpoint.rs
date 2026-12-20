@@ -1,8 +1,7 @@
 use brk_error::{Error, Result};
 
 /// A node's RPC endpoint, from `http://host[:port][/path]` (port 80 when missing, IPv6 hosts in
-/// brackets, credentials only through `Auth`): the one parse both transports connect and address
-/// requests with.
+/// brackets, credentials only through `Auth`).
 pub(crate) struct Endpoint {
     pub host: String,
     pub port: u16,

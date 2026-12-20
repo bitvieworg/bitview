@@ -1,15 +1,14 @@
 use percent_encoding::{AsciiSet, NON_ALPHANUMERIC, PercentEncode, utf8_percent_encode};
 use serde_json::{Map, Value};
 
-use super::catalog::{Operation, ParameterLocation};
+use super::catalog::{HttpOperation, ParameterLocation};
 
 const MAX_URL_BYTES: usize = 32 * 1024;
 
-/// The API path and query a tool call reads. The API judges the values; an error here is one only the tool layer can see,
-/// and names the argument and the fix for the model to act on.
-pub fn api_path(operation: &Operation, arguments: &Map<String, Value>) -> Result<String, String> {
-    let tool = &operation.name;
-    let parameters = &operation.http.parameters;
+/// The API path and query `operation` reads for a call to `tool`. The API judges the values; an error here is one
+/// only the tool layer can see, and names the argument and the fix for the model to act on.
+pub fn api_path(tool: &str, operation: &HttpOperation, arguments: &Map<String, Value>) -> Result<String, String> {
+    let parameters = &operation.parameters;
     // Dropped silently, a misspelled filter would answer with unfiltered data.
     if let Some(unknown) = arguments.keys().find(|name| {
         !parameters
@@ -30,7 +29,7 @@ pub fn api_path(operation: &Operation, arguments: &Map<String, Value>) -> Result
         });
     }
 
-    let mut path = operation.http.path.clone();
+    let mut path = operation.path.clone();
     let mut query = String::new();
     for parameter in parameters {
         let argument = &parameter.argument;

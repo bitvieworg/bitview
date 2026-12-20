@@ -15,7 +15,7 @@ mod tests;
 mod tweak;
 
 pub use dependencies::Dependencies;
-pub use filters::spent_outputs;
+pub use filters::spent_hash_raw;
 pub use has::HasSilentPayments;
 pub use indexes::{FilterByteIndex, TweakIndex};
 pub use scan::{DUST_FLOOR, TAPROOT_ACTIVATION};

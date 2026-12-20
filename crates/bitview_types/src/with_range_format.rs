@@ -1,14 +1,15 @@
-/// Expands a struct definition by appending shared range/format fields
-/// (`start`, `end`, `limit`, `format`). Used to keep `DataRangeFormat` and
-/// `SeriesSelection` in sync without `#[serde(flatten)]`, since `deny_unknown_fields` is
-/// silently inert through any flatten chain. A renamed field's former name goes in the server's
-/// `FORMER_PARAMS` (`json_error.rs`), so its 400 names the fix.
-macro_rules! with_range_format {
+/// Expands a struct definition by appending the shared range fields (`start`, `end`, `limit`),
+/// then the fields of an optional trailing block. Used to keep `DataRangeFormat`,
+/// `SeriesSelection` and `ComputeSelection` in sync without `#[serde(flatten)]`, since
+/// `deny_unknown_fields` is silently inert through any flatten chain. A renamed field's former
+/// name goes in the server's `FORMER_PARAMS` (`json_error.rs`), so its 400 names the fix.
+macro_rules! with_range {
     (
         $(#[$attr:meta])*
         pub struct $name:ident {
             $($body:tt)*
         }
+        $({ $($tail:tt)* })?
     ) => {
         $(#[$attr])*
         pub struct $name {
@@ -24,9 +25,28 @@ macro_rules! with_range_format {
             /// Maximum number of values to return; with `end` too, the tighter of the two applies. Omitted, the rest of the range.
             #[serde(default, deserialize_with = "crate::de_plain")]
             pub limit: Option<$crate::Limit>,
+            $($($tail)*)?
+        }
+    };
+}
 
-            #[serde(default)]
-            pub format: $crate::Format,
+/// [`with_range`] plus `format`.
+macro_rules! with_range_format {
+    (
+        $(#[$attr:meta])*
+        pub struct $name:ident {
+            $($body:tt)*
+        }
+    ) => {
+        with_range! {
+            $(#[$attr])*
+            pub struct $name {
+                $($body)*
+            }
+            {
+                #[serde(default)]
+                pub format: $crate::Format,
+            }
         }
     };
 }

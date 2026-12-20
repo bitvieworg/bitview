@@ -9,7 +9,7 @@ use std::{
     path::PathBuf,
     result::Result as StdResult,
     str,
-    time::Duration,
+    time::{Duration, Instant},
 };
 
 use brk_error::Result;
@@ -89,24 +89,38 @@ impl Http {
         })
     }
 
-    /// Sends `payload` as JSON and reads the answer's JSON, whatever its status: the node answers
-    /// its errors under 4xx and 5xx.
+    /// Sends `payload` as JSON on a pooled socket and reads the answer's JSON.
     pub fn post<T: DeserializeOwned>(&self, payload: &impl Serialize) -> StdResult<T, CallError> {
-        let body = to_vec(payload)?;
-        let (status, bytes) = self.exchange(&body)?;
-        match from_slice(&bytes) {
-            Ok(response) => Ok(response),
-            Err(_) if !(200..300).contains(&status) => Err(HttpError::Status(status).into()),
-            Err(error) => Err(error.into()),
-        }
+        decode(self.exchange(&to_vec(payload)?, |request| self.round_trip(request))?)
     }
 
-    /// One request and its complete response. A 401 replays once when the node has written a
-    /// new cookie since the rejected request was built: Bitcoin Core writes it before serving
-    /// RPC, so an unchanged cookie means the rejection is real.
-    fn exchange(&self, body: &[u8]) -> StdResult<(u16, Vec<u8>), HttpError> {
+    /// Like `post`, for a call that must not run twice (a submission): sent once on a socket of
+    /// its own that no one keeps, so no pooled socket the node closed while idle
+    /// (`-rpcservertimeout`, 30 s by default) can fail it, and never replayed after it left. Its
+    /// connect ends by `deadline`, and each read and write waits at most the time left once
+    /// connected, a 401's replay included.
+    pub fn post_once<T: DeserializeOwned>(
+        &self,
+        payload: &impl Serialize,
+        deadline: Instant,
+    ) -> StdResult<T, CallError> {
+        decode(self.exchange(&to_vec(payload)?, |request| {
+            let (_, answer) = self.fresh(request, deadline)?;
+            Ok((answer.status, answer.body))
+        })?)
+    }
+
+    /// One request and its complete response, sent by `send`. A 401 replays once when the node
+    /// has written a new cookie since the rejected request was built: Bitcoin Core writes it
+    /// before serving RPC, so an unchanged cookie means the rejection is real, and the rejected
+    /// request ran nothing.
+    fn exchange(
+        &self,
+        body: &[u8],
+        send: impl Fn(&[u8]) -> StdResult<(u16, Vec<u8>), HttpError>,
+    ) -> StdResult<(u16, Vec<u8>), HttpError> {
         let sent = self.authorization.read().clone();
-        let answer = self.round_trip(&self.request(body, sent.as_deref()))?;
+        let answer = send(&self.request(body, sent.as_deref()))?;
         if answer.0 != 401 {
             return Ok(answer);
         }
@@ -118,7 +132,7 @@ impl Http {
             return Ok(answer);
         }
         *self.authorization.write() = current.clone();
-        self.round_trip(&self.request(body, current.as_deref()))
+        send(&self.request(body, current.as_deref()))
     }
 
     fn request(&self, body: &[u8], authorization: Option<&str>) -> Vec<u8> {
@@ -140,7 +154,7 @@ impl Http {
     }
 
     /// The node closes idle keep-alive sockets: a pooled socket that dies before any response
-    /// byte replays once on a fresh one. Every call is read-only, so a replay is always safe.
+    /// byte replays once on a fresh one. Every pooled call only reads, so a replay is always safe.
     fn round_trip(&self, request: &[u8]) -> StdResult<(u16, Vec<u8>), HttpError> {
         let pooled = self.idle.lock().pop();
         if let Some(mut connection) = pooled {
@@ -150,11 +164,21 @@ impl Http {
                 Err(_) => {}
             }
         }
-        let mut connection = self.connect()?;
+        let (connection, answer) = self.fresh(request, Instant::now() + IO_TIMEOUT)?;
+        Ok(self.release(connection, answer))
+    }
+
+    /// One exchange on a new socket, not replayed.
+    fn fresh(
+        &self,
+        request: &[u8],
+        deadline: Instant,
+    ) -> StdResult<(Connection, Answer), HttpError> {
+        let mut connection = self.connect(deadline)?;
         let answer = connection
             .exchange(request)
             .map_err(|failure| failure.error)?;
-        Ok(self.release(connection, answer))
+        Ok((connection, answer))
     }
 
     fn release(&self, connection: Connection, answer: Answer) -> (u16, Vec<u8>) {
@@ -167,14 +191,24 @@ impl Http {
         (answer.status, answer.body)
     }
 
-    fn connect(&self) -> StdResult<Connection, HttpError> {
+    /// A new socket: its connect ends by `deadline`, and each read and write waits at most the
+    /// time left once connected.
+    fn connect(&self, deadline: Instant) -> StdResult<Connection, HttpError> {
+        // A passed deadline is a timeout (`TcpStream` refuses a zero one).
+        let left = || {
+            deadline
+                .checked_duration_since(Instant::now())
+                .filter(|left| !left.is_zero())
+                .ok_or_else(|| io::Error::from(ErrorKind::TimedOut))
+        };
         let mut last = None;
         for addr in (self.endpoint.host.as_str(), self.endpoint.port).to_socket_addrs()? {
-            match TcpStream::connect_timeout(&addr, CONNECT_TIMEOUT) {
+            match TcpStream::connect_timeout(&addr, CONNECT_TIMEOUT.min(left()?)) {
                 Ok(stream) => {
                     stream.set_nodelay(true)?;
-                    stream.set_read_timeout(Some(IO_TIMEOUT))?;
-                    stream.set_write_timeout(Some(IO_TIMEOUT))?;
+                    let left = left()?;
+                    stream.set_read_timeout(Some(left))?;
+                    stream.set_write_timeout(Some(left))?;
                     return Ok(Connection(BufReader::new(stream)));
                 }
                 Err(error) => last = Some(error),
@@ -362,6 +396,15 @@ impl Connection {
             line.pop();
         }
         Ok(line)
+    }
+}
+
+/// The answer's JSON, whatever its status: the node answers its errors under 4xx and 5xx.
+fn decode<T: DeserializeOwned>((status, bytes): (u16, Vec<u8>)) -> StdResult<T, CallError> {
+    match from_slice(&bytes) {
+        Ok(response) => Ok(response),
+        Err(_) if !(200..300).contains(&status) => Err(HttpError::Status(status).into()),
+        Err(error) => Err(error.into()),
     }
 }
 

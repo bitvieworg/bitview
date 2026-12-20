@@ -15,9 +15,11 @@ use vecdb::{BoundedVec, ReadableVec, ValueWriter, i64_to_usize};
 
 use crate::{Error, Output, Query, Result, SeriesNotFound, check_bound, error::truncate_series_name};
 
+mod compute;
 mod read;
 mod registry;
 
+pub use compute::Formula;
 pub use read::SeriesRead;
 pub use registry::{ResolvedSeriesInfo, SeriesEntry, SeriesRegistry, SharedSeries};
 pub(crate) use registry::SeriesEntryLookup;

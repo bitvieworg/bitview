@@ -7,7 +7,8 @@ use super::{
     ReadWriteCompressedVec,
 };
 use crate::{
-    AnyStoredVec, AnyVec, Error, Result, VecIndex, VecValue, WritableVec, cache::CachePolicy,
+    AnyStoredVec, AnyVec, EncodedChunk, Error, Result, VecIndex, VecValue, WritableVec,
+    cache::CachePolicy,
 };
 
 impl<I, T, S, C: CachePolicy> ReadWriteCompressedVec<I, T, S, C>
@@ -16,10 +17,11 @@ where
     T: VecValue,
     S: CompressionStrategy<T>,
 {
-    fn encode_pages(
+    fn encode_pages_with(
         &self,
         values: &[T],
         starting_page_index: usize,
+        compress: fn(&mut S::Encoder, &[T], usize) -> Result<EncodedChunk>,
     ) -> Result<(Vec<u8>, Vec<(Option<u32>, u32, bool)>)> {
         let full_pages = values.len() / Self::PER_PAGE;
         let mut page_offset = 0;
@@ -39,7 +41,7 @@ where
         let chunks = ranges
             .par_iter()
             .map_init(S::Encoder::default, |encoder, range| {
-                S::compress_chunk(encoder, &values[range.clone()], Self::PER_PAGE)
+                compress(encoder, &values[range.clone()], Self::PER_PAGE)
             })
             .collect::<Result<Vec<_>>>()?;
         let mut bytes = Vec::new();
@@ -83,8 +85,32 @@ where
 
     /// Reads back and encodes outside the cache gate, so readers wait only for publication.
     pub(super) fn write_pushed(&mut self) -> Result<bool> {
+        let taken = mem::take(self.base.mut_pushed());
+        let result = self.write_slice_inner(&taken, S::compress_chunk);
+        self.base.recycle_pushed(taken);
+        result
+    }
+
+    /// Encodes and appends a slice directly, bypassing the staging `pushed` buffer.
+    pub fn write_slice(&mut self, values: &[T]) -> Result<bool> {
+        self.write_slice_with(values, S::compress_chunk)
+    }
+
+    pub(crate) fn write_slice_with(
+        &mut self,
+        values: &[T],
+        compress: fn(&mut S::Encoder, &[T], usize) -> Result<EncodedChunk>,
+    ) -> Result<bool> {
+        self.write_direct(|this| this.write_slice_inner(values, compress))
+    }
+
+    fn write_slice_inner(
+        &mut self,
+        incoming: &[T],
+        compress: fn(&mut S::Encoder, &[T], usize) -> Result<EncodedChunk>,
+    ) -> Result<bool> {
         let stored_len = self.stored_len();
-        let pushed_len = self.base.pushed().len();
+        let incoming_len = incoming.len();
 
         let (truncate_at, starting_page_index, partial_page) = {
             let pages = self.pages.read_recursive();
@@ -97,7 +123,7 @@ where
                 });
             }
 
-            if pushed_len == 0 && stored_len == real_stored_len {
+            if incoming_len == 0 && stored_len == real_stored_len {
                 return self.base.write_header_if_needed();
             }
 
@@ -134,51 +160,40 @@ where
             && page.raw
             && starting_page_index == page_index
             && partial_len == page.values_count(Self::PER_PAGE, Self::SIZE_OF_T)
-            && partial_len + pushed_len < Self::PER_PAGE
+            && partial_len + incoming_len < Self::PER_PAGE
         {
-            let taken = mem::take(self.base.mut_pushed());
-            let raw = S::values_bytes(&taken);
+            let raw = S::values_bytes(incoming);
             let append_at = page.end() as usize;
             // The grown page stays under a page: under `COMPRESSED_PAGE_SIZE` bytes.
             let total_bytes = page.bytes + raw.len() as u32;
-            let result = self.with_cache_update(stored_len, |this| {
-                this.publish(append_at, &raw, stored_len + pushed_len, |pages| {
+            return self.with_cache_update(stored_len, |this| {
+                this.publish(append_at, &raw, stored_len + incoming_len, |pages| {
                     pages.grow_last_raw(total_bytes)
                 })?;
                 if let Some(cache) = C::cache(&this.cache) {
-                    cache.extend_tail(stored_len, &taken);
+                    cache.extend_tail(stored_len, incoming);
                 }
                 Ok(true)
             });
-            drop(raw);
-            self.base.recycle_pushed(taken);
-            return result;
         }
 
         // Rebuild only the bounded chunk that contains the truncation point.
         let rewrite_from = starting_page_index * Self::PER_PAGE;
-        let mut values = if rewrite_from < stored_len {
-            self.collect_stored_range(rewrite_from, stored_len)?
-        } else {
-            vec![]
-        };
-
         // Full pages compress; the last partial page is stored raw (avoids recompression on
         // every write).
-        let taken = mem::take(self.base.mut_pushed());
-        if values.is_empty() {
-            values = taken;
+        let (buf, page_layouts) = if rewrite_from < stored_len {
+            let mut values = self.collect_stored_range(rewrite_from, stored_len)?;
+            values.extend_from_slice(incoming);
+            self.encode_pages_with(&values, starting_page_index, compress)?
         } else {
-            values.extend(taken);
-        }
-
-        let (buf, page_layouts) = self.encode_pages(&values, starting_page_index)?;
+            self.encode_pages_with(incoming, starting_page_index, compress)?
+        };
 
         self.with_cache_update(stored_len, |this| {
             this.publish(
                 truncate_at as usize,
                 &buf,
-                stored_len + pushed_len,
+                stored_len + incoming_len,
                 |pages| {
                     pages.truncate(starting_page_index);
                     for &(header_bytes, body_bytes, is_raw) in &page_layouts {
@@ -193,7 +208,7 @@ where
             )?;
 
             if let Some(cache) = C::cache(&this.cache) {
-                cache.extend_tail(stored_len, &values[stored_len - rewrite_from..]);
+                cache.extend_tail(stored_len, incoming);
             }
 
             Ok(true)

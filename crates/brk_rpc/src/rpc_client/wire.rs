@@ -28,12 +28,12 @@ pub struct Response {
 
 impl Response {
     /// A response may leave its version out, but not name another.
-    pub fn is_version_2(&self) -> bool {
+    fn is_version_2(&self) -> bool {
         self.jsonrpc.as_deref().is_none_or(|version| version == "2.0")
     }
 
     /// The node's error if it answered one, else its result, `null` when it holds none.
-    pub fn into_result<T: DeserializeOwned>(self) -> Result<T, CallError> {
+    fn into_result<T: DeserializeOwned>(self) -> Result<T, CallError> {
         if let Some(error) = self.error {
             return Err(CallError::Node(error));
         }

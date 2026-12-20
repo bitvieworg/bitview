@@ -101,6 +101,7 @@ pub use {
     config::Config,
     descriptor_table::DescriptorTable,
     error::{Error, Result},
+    file::set_nocache,
     tree::{ReadView, Tree, ingest::Ingestion},
 };
 

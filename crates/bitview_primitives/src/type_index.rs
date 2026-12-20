@@ -159,6 +159,13 @@ macro_rules! typed_index {
             fn write_to(&self, buf: &mut Vec<u8>) {
                 self.0.write_to(buf);
             }
+
+            const NUMBER: bool = true;
+
+            #[inline(always)]
+            fn to_f64(&self) -> f64 {
+                self.0.to_f64()
+            }
         }
     };
 }

@@ -8,20 +8,18 @@ pub use processed::{ProcessedOutput, ProcessedOutputData, is_single_sig};
 use bitcoin::constants::WITNESS_SCALE_FACTOR;
 use bitcoin::Script;
 use bitview_primitives::{
-    AddrHash, Boolean, ByAddrType, Index40, TxOutIndex, TypeIndex,
+    AddrHash, Boolean, ByAddrType, TxOutIndex, TypeIndex,
 };
 use brk_error::Result;
 use brk_store::Store;
-use brk_types::{
-    AddressBytes, OutPoint, OutputType, Sats, SigOpCount, SigOps32, TxIndex, Unit, Vout,
-};
-use vecdb::{BytesVec, WritableVec, likely};
+use brk_types::{OutPoint, OutputType, Sats, SigOpCount, SigOps32, TxIndex, Unit, Vout};
+use vecdb::{Budgeted, PcoVec, WritableVec, likely};
 
 use super::{BlockProcessor, post_quantum, transaction::ComputedTx};
 use crate::{
     AddrsVecs, Lengths, OpReturnVecs, OutputsVecs, ScriptsVecs,
     constants::overwritten_tx_index,
-    stores::{AddrIndexOutPoint, AddrIndexTxIndex, UtxoKey, Utxos},
+    stores::{AddrIndexOutPoint, AddrIndexTxIndex, DeferredH2iSpool, UtxoKey, Utxos},
 };
 
 /// Consensus's script size limit: Core treats a larger locking script as unspendable.
@@ -85,18 +83,20 @@ impl<'a> BlockProcessor<'a> {
 pub fn finalize_outputs(
     txs: &[ComputedTx],
     lengths: &mut Lengths,
-    first_txout_index: &mut BytesVec<TxIndex, Index40<TxOutIndex>>,
+    first_txout_index: &mut PcoVec<TxIndex, TxOutIndex, Budgeted>,
     outputs: &mut OutputsVecs,
     addrs: &mut AddrsVecs,
     scripts: &mut ScriptsVecs,
     op_return_vecs: &mut OpReturnVecs,
     addr_hash_stores: &mut ByAddrType<Store<AddrHash, TypeIndex>>,
-    addr_tx_index_stores: &mut ByAddrType<Store<AddrIndexTxIndex, Unit>>,
-    addr_outpoint_stores: &mut ByAddrType<Store<AddrIndexOutPoint, Unit>>,
+    mut h2i_spool: Option<&mut DeferredH2iSpool>,
+    mut addr_tx_index_stores: Option<&mut ByAddrType<Store<AddrIndexTxIndex, Unit>>>,
+    mut addr_outpoint_stores: Option<&mut ByAddrType<Store<AddrIndexOutPoint, Unit>>>,
     utxos: &mut Utxos,
     txouts: &mut [ProcessedOutput],
     addresses: &mut BlockAddresses,
-) {
+) -> Result<()> {
+    let h2i_deferred = h2i_spool.is_some();
     let base_txout_index = lengths.txout_index;
     for ct in txs {
         let tx_index = ct.tx_index;
@@ -104,7 +104,7 @@ pub fn finalize_outputs(
         let overwritten = overwritten_tx_index(tx_index);
         let first_txout = base_txout_index + TxOutIndex::from(ct.output_offset);
         // Every transaction has an output.
-        first_txout_index.debug_checked_push(tx_index, Index40::new(first_txout));
+        first_txout_index.debug_checked_push(tx_index, first_txout);
 
         for (vout, (txout, processed)) in
             ct.tx.output.iter().zip(ct.outputs_mut(txouts)).enumerate()
@@ -120,21 +120,24 @@ pub fn finalize_outputs(
 
             let type_index = match data {
                 ProcessedOutputData::Address(addr_hash) => {
-                    let addr_type = output_type;
-                    if let Some(ti) = addresses.index(addr_type, &addr_hash) {
-                        ti
+                    if let Some(spool) = h2i_spool.as_deref_mut() {
+                        spool.record(output_type, addr_hash, txout_index, &txout.script_pubkey)?;
+                        TypeIndex::from(0u32)
                     } else {
-                        let ti = lengths.increment_addr_index(addr_type);
+                        let addr_type = output_type;
+                        if let Some(ti) = addresses.index(addr_type, &addr_hash) {
+                            ti
+                        } else {
+                            let ti = lengths.increment_addr_index(addr_type);
 
-                        addresses.assign(addr_type, addr_hash, ti);
-                        addr_hash_stores
-                            .get_mut_unwrap(addr_type)
-                            .insert(addr_hash, ti);
-                        let addr_bytes =
-                            AddressBytes::try_from((&txout.script_pubkey, addr_type)).unwrap();
-                        addrs.push_bytes(ti, addr_bytes);
+                            addresses.assign(addr_type, addr_hash, ti);
+                            addr_hash_stores
+                                .get_mut_unwrap(addr_type)
+                                .insert(addr_hash, ti);
+                            addrs.push_bytes(addr_type, ti, txout_index, &txout.script_pubkey);
 
-                        ti
+                            ti
+                        }
                     }
                 }
                 ProcessedOutputData::OpReturn(op_return) => {
@@ -193,9 +196,11 @@ pub fn finalize_outputs(
             outputs
                 .output_type
                 .debug_checked_push(txout_index, output_type);
-            outputs
-                .type_index
-                .debug_checked_push(txout_index, type_index);
+            if !h2i_deferred {
+                outputs
+                    .type_index
+                    .debug_checked_push(txout_index, type_index);
+            }
             outputs
                 .is_unspendable
                 .debug_checked_push(txout_index, Boolean::from(unspendable));
@@ -221,23 +226,28 @@ pub fn finalize_outputs(
                 let addr_type = output_type;
                 let addr_index = type_index;
 
-                addr_tx_index_stores
-                    .get_mut_unwrap(addr_type)
-                    .insert(AddrIndexTxIndex::from((addr_index, tx_index)), Unit);
+                if let Some(stores) = addr_tx_index_stores.as_deref_mut() {
+                    stores
+                        .get_mut_unwrap(addr_type)
+                        .insert(AddrIndexTxIndex::from((addr_index, tx_index)), Unit);
+                }
 
-                let outpoints = addr_outpoint_stores.get_mut_unwrap(addr_type);
-                outpoints.insert(
-                    AddrIndexOutPoint::from((addr_index, OutPoint::new(tx_index, vout))),
-                    Unit,
-                );
-                // The overwritten output left the set unspent: drop it from its address.
-                if let Some(overwritten) = overwritten {
-                    outpoints.remove(AddrIndexOutPoint::from((
-                        addr_index,
-                        OutPoint::new(overwritten, vout),
-                    )));
+                if let Some(stores) = addr_outpoint_stores.as_deref_mut() {
+                    let outpoints = stores.get_mut_unwrap(addr_type);
+                    outpoints.insert(
+                        AddrIndexOutPoint::from((addr_index, OutPoint::new(tx_index, vout))),
+                        Unit,
+                    );
+                    // The overwritten output left the set unspent: drop it from its address.
+                    if let Some(overwritten) = overwritten {
+                        outpoints.remove(AddrIndexOutPoint::from((
+                            addr_index,
+                            OutPoint::new(overwritten, vout),
+                        )));
+                    }
                 }
             }
         }
     }
+    Ok(())
 }

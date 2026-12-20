@@ -35,7 +35,7 @@ impl From<usize> for Bitcoin {
     }
 }
 
-crate::impl_float_ord_format!(Bitcoin);
+crate::impl_float_ord_format!(Bitcoin, f64);
 
 impl CheckedSub<Bitcoin> for Bitcoin {
     fn checked_sub(self, rhs: Bitcoin) -> Option<Self> {

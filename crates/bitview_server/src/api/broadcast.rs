@@ -1,10 +1,13 @@
 //! Transaction submission, admitted once the request body has arrived.
 
+use std::time::{Duration, Instant};
+
 use crate::request_state::RequestState;
 use axum::response::{IntoResponse, Response};
 use bitcoin::policy::MAX_STANDARD_TX_WEIGHT;
+use brk_error::Error as BrkError;
 use brk_types::Txid;
-use tokio::time::{Instant as TimeInstant, timeout_at};
+use tokio::task::spawn_blocking;
 
 use crate::{AppState, Error, error::Result, params::Empty};
 
@@ -15,6 +18,10 @@ pub const MAX_BODY_BYTES: usize = MAX_STANDARD_TX_WEIGHT as usize * 2;
 
 // Submissions with the node at once, each on its own node connection.
 pub const CAPACITY: usize = 4;
+
+// What the node's wait leaves of the request's time, for its answer to go out before the request's
+// own timeout (`request_deadline`) answers in its place.
+const ANSWER_MARGIN: Duration = Duration::from_millis(100);
 
 fn validate_hex(body: &str) -> Result<&str> {
     let hex = body.trim();
@@ -32,19 +39,29 @@ fn validate_hex(body: &str) -> Result<&str> {
 /// Submits a raw transaction, as hex, to the node: its txid once the node accepts it. Admission
 /// is taken here, with the body already read: a client sending it slowly holds no place.
 pub async fn submit(state: &AppState, body: &str) -> Result<Txid> {
-    let hex = validate_hex(body)?;
-    let permit = state.broadcast_requests.try_acquire().map_err(|_| {
+    let hex = validate_hex(body)?.to_owned();
+    let deadline = state.query.read_deadline() - ANSWER_MARGIN;
+    if Instant::now() >= deadline {
+        return Err(Error::timeout());
+    }
+    let permit = state.broadcast_requests.clone().try_acquire_owned().map_err(|_| {
         Error::overloaded("transaction not submitted: too many pending submissions")
     })?;
-    // Only while the node holds the submission is its outcome unknown, so only this wait says so:
-    // the request's deadline is applied here too, and answers before the request's own timeout
-    // (`request_deadline`, which polls this handler first) with its plain one.
-    let deadline = TimeInstant::from_std(state.query.read_deadline());
-    let result = timeout_at(deadline, state.node.send_raw_transaction(hex)).await;
-    drop(permit);
-    result
-        .map_err(|_| Error::submission_timeout())?
-        .map_err(Error::from)
+    let node = state.node.clone();
+    // The call's socket gives up at the deadline, and its permit with it, before the answer goes
+    // out: a submission right after finds the place free.
+    let sent = spawn_blocking(move || {
+        let _permit = permit;
+        node.send_raw_transaction(&hex, deadline)
+    })
+    .await
+    .map_err(BrkError::from)?;
+    sent.map_err(|error| match error {
+        BrkError::TxRejected(_) => error.into(),
+        // Only while the node may hold the submission is its outcome unknown.
+        _ if Instant::now() >= deadline => Error::submission_timeout(),
+        _ => error.into(),
+    })
 }
 
 pub async fn serve(

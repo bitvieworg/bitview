@@ -29,6 +29,10 @@ impl ReadOnlyTxStore {
         self.records.len()
     }
 
+    pub fn is_empty(&self) -> bool {
+        self.len() == 0
+    }
+
     pub fn get(&self, txid: &Txid) -> Option<&Transaction> {
         self.record(txid).map(|record| record.tx.as_ref())
     }

@@ -89,6 +89,10 @@ impl AppState {
         Gate::waiting(&self.series_bodies.data_query)
     }
 
+    pub fn series_compute(&self) -> Gate<'_> {
+        Gate::waiting(&self.series_bodies.compute_query)
+    }
+
     pub fn series_search(&self) -> Gate<'_> {
         Gate::waiting(&self.series_bodies.search_query)
     }

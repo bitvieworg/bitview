@@ -3,7 +3,6 @@ use std::{
     hash::{DefaultHasher, Hash, Hasher},
 };
 
-use aide::openapi::OpenApi;
 use axum::{
     body::Bytes,
     http::{
@@ -16,20 +15,13 @@ use axum::{
 use base64::{Engine as _, prelude::BASE64_STANDARD};
 use sha2::{Digest, Sha256};
 
-use super::{SUPPORTED_PROTOCOL_VERSIONS, catalog::Catalog, designed};
+use super::{SUPPORTED_PROTOCOL_VERSIONS, designed};
 
 const HTML: &str = include_str!("../../mcp/index.html");
 
 /// The server's landing page, filled in for this instance: its fonts, links and live answers come from the site's
-/// origin, and its tool list from the catalog under the API's own tags.
-pub fn render(
-    display_name: &str,
-    public_url: &str,
-    logo_url: &str,
-    site_url: &str,
-    catalog: &Catalog,
-    openapi: &OpenApi,
-) -> String {
+/// origin, and its tool list from the tools `tools/list` names.
+pub fn render(display_name: &str, public_url: &str, logo_url: &str, site_url: &str) -> String {
     let cursor_config = BASE64_STANDARD.encode(format!(r#"{{"url":"{public_url}"}}"#));
     let [newest, .., oldest] = &SUPPORTED_PROTOCOL_VERSIONS;
     let title = format!("{display_name} MCP — Bitcoin data for AI");
@@ -45,41 +37,20 @@ pub fn render(
         ("CURSOR_CONFIG", &escape_html(&cursor_config)),
         ("PROTOCOL_OLDEST", oldest),
         ("PROTOCOL_NEWEST", newest),
-        ("TOOL_COUNT", &catalog.tool_count().to_string()),
-        ("TOOL_INDEX", &tool_index(catalog, openapi)),
+        ("TOOL_COUNT", &designed::TOOLS.len().to_string()),
+        ("TOOL_INDEX", &tool_index()),
     ])
 }
 
-/// Every tool's title, grouped under its route's first OpenAPI tag, the groups in the order the API declares its tags.
-fn tool_index(catalog: &Catalog, openapi: &OpenApi) -> String {
-    let paths = &openapi.paths.as_ref().expect("the API documents its paths").paths;
-    let mut groups = openapi
-        .tags
+/// Each tool's title over its name.
+fn tool_index() -> String {
+    designed::TOOLS
         .iter()
-        .map(|tag| (tag.name.as_str(), Vec::new()))
-        .collect::<Vec<_>>();
-    for operation in catalog.operations() {
-        let path = &operation.http.path;
-        let tag = paths
-            .get(path)
-            .and_then(|item| item.as_item()?.get.as_ref()?.tags.first())
-            .unwrap_or_else(|| panic!("{path}: a tool's route has an OpenAPI tag"));
-        let (_, titles) = groups
-            .iter_mut()
-            .find(|(name, _)| *name == tag.as_str())
-            .unwrap_or_else(|| panic!("{path}: OpenAPI tag {tag} is declared"));
-        titles.push(escape_html(&operation.title));
-    }
-    groups.insert(0, ("Search", designed::TOOLS.iter().map(|tool| escape_html(tool.title)).collect()));
-    groups
-        .into_iter()
-        .filter(|(_, titles)| !titles.is_empty())
-        .map(|(tag, titles)| {
+        .map(|tool| {
             format!(
-                r#"<section class="group"><h3>{} <span>{}</span></h3><ul><li>{}</li></ul></section>"#,
-                escape_html(tag),
-                titles.len(),
-                titles.join("</li><li>")
+                "<li><b>{}</b><code>{}</code></li>",
+                escape_html(tool.title),
+                escape_html(tool.name)
             )
         })
         .collect()

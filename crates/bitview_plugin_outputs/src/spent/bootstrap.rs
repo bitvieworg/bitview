@@ -1,28 +1,33 @@
-use std::{
-    io::{BufWriter, Read, Result as IoResult, Seek, Write},
-    iter::repeat_n,
-};
+use std::io::{BufWriter, Read, Result as IoResult, Seek, Write};
 
-use bitview_primitives::{Index40, TxInIndex, TxOutIndex};
+use bitview_primitives::{TxInIndex, TxOutIndex};
 use brk_error::Result;
 use brk_exit::Exit;
 use tempfile::tempfile_in;
 use tracing::info;
-use vecdb::{AnyStoredVec, AnyVec, ReadableVec, Stamp, VecIndex, WritableVec};
+use vecdb::{ReadableVec, Stamp, VecIndex, set_page_cache};
 
-use super::Vecs;
+use super::{
+    Vecs,
+    index::{BASE_UNSPENT, encode_base},
+};
 
-// Bound the working output range to 320 MiB, independent of chain length.
-pub(super) const RANGE_LEN: usize = 1 << 26;
+// Bound working memory to 128 MiB per scratch buffer (+128 MiB PCO flush buffer = 256 MiB peak).
+pub(super) const RANGE_LEN: usize = 1 << 24;
+/// Minimum outputs below the protected tail to freeze into the PCO `base` prefix (4K outputs =
+/// four PCO pages, so both mainnet and regtest exercise `base` + `tail` + `late_spends`).
+pub(super) const MIN_OUTPUTS: usize = 4_096;
+/// Ceiling on `late_spends` entries before refreezing `base` (~40 MB disk, ~100 MB RAM).
+pub(super) const MAX_LATE_SPENDS: usize = 4_000_000;
 const RECORD_LEN: usize = size_of::<u64>();
 
 /// Whether a build stopped part way: a partial output range is not a block-level resume point.
 pub(super) fn is_incomplete(vecs: &Vecs) -> bool {
-    vecs.spending_txin_index.stamp() == Stamp::default() && !vecs.spending_txin_index.is_empty()
+    vecs.spending_txin_index.is_bootstrap_incomplete()
 }
 
-/// Build an empty inverse index in output order. Scratch files are unlinked
-/// while open, so cancellation and process termination leave nothing to clean up.
+/// Build an empty inverse index in output order into the frozen PCO `base`. Scratch files are
+/// unlinked while open, so cancellation and process termination leave nothing to clean up.
 /// Each spend needs one 8-byte scratch record, freed as its range is consumed.
 /// `stamp` is written with the last range, under its guard: it says the whole baseline is
 /// durable, and a quit between the two would discard a finished build.
@@ -38,14 +43,19 @@ pub(super) fn build(
     // including when rebuilding an existing index after a reset.
     {
         let _lock = exit.lock();
-        vecs.spending_txin_index.flush()?;
+        vecs.spending_txin_index.flush_base()?;
     }
     let range_bits = range_bits(input_end);
     let range_len = 1_usize << range_bits;
     let mask = range_len as u64 - 1;
     let path = vecs.spending_txin_index.db_path();
     let mut ranges = (0..output_end.div_ceil(range_len))
-        .map(|_| tempfile_in(&path).map(|file| BufWriter::with_capacity(1 << 20, file)))
+        .map(|_| {
+            tempfile_in(&path).map(|file| {
+                set_page_cache(&file, false);
+                BufWriter::with_capacity(256 << 10, file)
+            })
+        })
         .collect::<IoResult<Vec<_>>>()?;
 
     info!("Partitioning spent outputs...");
@@ -63,37 +73,41 @@ pub(super) fn build(
     })?;
 
     let mut records = vec![0; RECORD_LEN * 65_536];
+    let mut values = vec![BASE_UNSPENT; range_len.min(output_end)];
     let last = ranges.len() - 1;
     for (range, file) in ranges.into_iter().enumerate() {
         let mut file = file.into_inner().map_err(|error| error.into_error())?;
         file.rewind()?;
         let mut remaining = file.metadata()?.len() as usize;
-        let len = range_len.min(output_end - range * range_len);
-        vecs.spending_txin_index
-            .extend(repeat_n(Index40::new(TxInIndex::UNSPENT), len));
-        let values = vecs.spending_txin_index.pushed_mut();
+        let range_start = range * range_len;
+        let len = range_len.min(output_end - range_start);
+        values[..len].fill(BASE_UNSPENT);
 
         // Records retain input order, including last-write-wins for duplicates.
         while remaining > 0 {
-            let len = remaining.min(records.len());
-            file.read_exact(&mut records[..len])?;
-            for record in records[..len].as_chunks::<RECORD_LEN>().0 {
+            let bytes = remaining.min(records.len());
+            file.read_exact(&mut records[..bytes])?;
+            for record in records[..bytes].as_chunks::<RECORD_LEN>().0 {
                 let record = u64::from_le_bytes(*record);
-                values[(record & mask) as usize] =
-                    Index40::new(TxInIndex::new(record >> range_bits));
+                let local = (record & mask) as usize;
+                let txin = TxInIndex::new(record >> range_bits);
+                values[local] = encode_base(range_start + local, txin);
             }
-            remaining -= len;
+            remaining -= bytes;
         }
+        drop(file);
 
+        vecs.spending_txin_index
+            .extend_base(values[..len].iter().copied());
         let _lock = exit.lock();
         if range == last {
-            vecs.spending_txin_index
-                .stamped_write_maybe_with_changes(stamp, false)?;
+            vecs.spending_txin_index.finish_base(stamp)?;
+        } else {
+            vecs.spending_txin_index.flush_base()?;
         }
-        vecs.spending_txin_index.flush()?;
         info!(
             "Building spent outputs: {:.0}%",
-            (range * range_len + len) as f64 / output_end as f64 * 100.0
+            (range_start + len) as f64 / output_end as f64 * 100.0
         );
     }
     Ok(())

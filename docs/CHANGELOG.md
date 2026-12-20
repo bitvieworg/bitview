@@ -129,6 +129,12 @@ advisories. 1,877 series ids are new, 105 renamed ones answer as aliases and non
     places under `.supply` and `.capital`.
   - Each address type's `exposed` is `AddressesReuse`, not `Exposed` (now `Reuse`, `addresses.exposed`'s type, which
     has more fields); `Respent.events` is `RespentEvents`, not `ReuseEvents` (now `addresses.exposed.events`' type).
+- `brk_rpc`: the `async` feature, `AsyncClient` and `Client::asynchronous` are gone. Submit with
+  `Client::send_raw_transaction(hex, deadline)`, blocking (call it from a blocking thread): sent once on a connection of
+  its own and never retried, Core's refusals as `Error::TxRejected`. Bitview's server passes the request's own
+  deadline (5 s after it arrived, as before) less 100 ms for its answer to go out: a submission is bounded like any
+  other request, while Core answers a valid one in milliseconds; past it the answer is a 504 saying the outcome may be
+  unknown.
 - `bitview_server`: `Server::serve` returns `!`, never stopping (it returned a `Result` for the address in its
   "listening on" line, now logged by `Server::bind`): `server.serve().await` without `?`. `Error::internal` is gone,
   with the panic catcher it answered for: release builds abort on a panic, so it never answered there.

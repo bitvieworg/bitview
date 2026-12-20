@@ -43,11 +43,13 @@ server.serve().await;
 ## MCP
 
 `/mcp` is a stateless, read-only MCP server over Streamable HTTP, for MCP
-revisions `2025-06-18` through `2026-07-28`. Its tools are the MCP-visible API
-operations, from the catalog `cargo bindgen` writes to `mcp/manifest.json`
+revisions `2025-06-18` through `2026-07-28`. Its tools are designed ones
+(`src/mcp/designed.rs`: search, fetch, series, blocks, transactions, addresses,
+the mempool, mining, distributions, formulas) and `read_api`, which reads any
+operation of the catalog `cargo bindgen` writes to `mcp/manifest.json` by its id
 (embedded at compile time, with the MCP Registry's `mcp/server.json` beside it;
-see [`bitview_bindgen`](../bitview_bindgen/README.md#regenerating)). A tool call
-is the API request it names, sent to this server's own router without a socket:
+see [`bitview_bindgen`](../bitview_bindgen/README.md#regenerating)). Every read a
+tool makes is an API request sent to this server's own router without a socket:
 the same handler, admission and answer as over HTTP, logged as that one request.
 
 A `GET` of `/mcp` is the server's page; `/mcp/` redirects to `/mcp`. Beside it

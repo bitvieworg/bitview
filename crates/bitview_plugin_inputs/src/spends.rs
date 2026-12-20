@@ -1,17 +1,143 @@
-use bitview_compute::{WRITE_INTERVAL, prepare_computed};
+use std::{io, mem};
+
+use bitview_compute::{WRITE_INTERVAL, par_waves, prepare_computed};
 use bitview_plugin_indexer::Indexer;
-use bitview_plugin_mappings::Vecs as Mappings;
-use bitview_primitives::TxInIndex;
+use bitview_plugin_mappings::{HeightMap, Vecs as Mappings};
+use bitview_primitives::{TxInIndex, TxOutIndex};
 use bitview_traversable::Traversable;
 use brk_error::{Error, Result};
 use brk_exit::Exit;
-use brk_types::Height;
-use rustc_hash::FxHashMap;
-use statedb::{Amount, Spends};
+use brk_types::{Height, Sats};
+use statedb::{Amount, SpendEncoder, Spends};
 use tracing::info;
 use vecdb::{AnyVec, Bytes, ReadableVec, VecIndex};
 
 use crate::{STORAGE, counts::SpendAges};
+
+/// Direct-indexed recency window in blocks: covers every [`SpendAges::AGES`] limit (`<= 2016`)
+/// and catches recent spends without hashing or sorting.
+const RECENT_WINDOW: usize = 2_048;
+
+const _: () = assert!(SpendAges::AGES[SpendAges::AGES.len() - 1] < RECENT_WINDOW as u32);
+
+struct BlockAges {
+    within: [u64; SpendAges::AGES.len()],
+    same_block: u64,
+}
+
+struct EncodedChunk {
+    start: usize,
+    ages: Vec<BlockAges>,
+    encoded: Vec<u8>,
+    record_ends: Vec<usize>,
+}
+
+/// Reusable per-worker scratch state grouping a block's spends by origin height in ascending
+/// order: recent origins (`age < RECENT_WINDOW`) go into an L1-resident array; older origins
+/// spill to a small sorted vec.
+struct BlockAggregator {
+    recent: Vec<Amount>,
+    touched: Vec<u16>,
+    older: Vec<(u32, u64)>,
+    rows: Vec<(u32, Amount)>,
+}
+
+impl BlockAggregator {
+    fn new() -> Self {
+        Self {
+            recent: vec![Amount::default(); RECENT_WINDOW],
+            touched: Vec::new(),
+            older: Vec::new(),
+            rows: Vec::new(),
+        }
+    }
+
+    fn aggregate_block(
+        &mut self,
+        h: usize,
+        input_count: usize,
+        mut next_value: impl FnMut() -> Sats,
+        mut next_origin: impl FnMut() -> TxOutIndex,
+        output_heights: &HeightMap<TxOutIndex>,
+        build_rows: bool,
+    ) -> Result<BlockAges> {
+        let h_u32 = u32::try_from(h)
+            .map_err(|_| io::Error::new(io::ErrorKind::InvalidData, "height exceeds u32"))?;
+        self.older.clear();
+        self.touched.clear();
+        for _ in 0..input_count {
+            let value = next_value();
+            let origin = output_heights.get(next_origin()).ok_or_else(|| {
+                Error::NotFound("missing creation height for spent output".into())
+            })?;
+            let origin = u32::from(origin);
+            let age = h_u32.checked_sub(origin).ok_or_else(|| {
+                io::Error::new(io::ErrorKind::InvalidData, "invalid spent origin")
+            })?;
+            if (age as usize) < RECENT_WINDOW {
+                let slot = &mut self.recent[age as usize];
+                if slot.count == 0 {
+                    self.touched.push(age as u16);
+                }
+                slot.sats += u64::from(value);
+                slot.count += 1;
+            } else if build_rows {
+                self.older.push((origin, u64::from(value)));
+            }
+        }
+
+        let mut within = [0u64; SpendAges::AGES.len()];
+        let mut same_block = 0;
+
+        if build_rows {
+            self.rows.clear();
+            if !self.older.is_empty() {
+                self.older.sort_unstable_by_key(|&(origin, _)| origin);
+                for &(origin, sats) in &self.older {
+                    if let Some(last) = self.rows.last_mut()
+                        && last.0 == origin
+                    {
+                        last.1.sats += sats;
+                        last.1.count += 1;
+                    } else {
+                        self.rows.push((origin, Amount { sats, count: 1 }));
+                    }
+                }
+            }
+            // Descending `age` yields strictly ascending `origin = h - age`, all strictly above
+            // every origin in `older` (`<= h - RECENT_WINDOW`).
+            self.touched.sort_unstable_by(|a, b| b.cmp(a));
+            for &age in &self.touched {
+                let amount = mem::take(&mut self.recent[age as usize]);
+                let age_u32 = u32::from(age);
+                for (within_slot, limit) in within.iter_mut().zip(SpendAges::AGES) {
+                    if age_u32 <= limit {
+                        *within_slot += amount.count;
+                    }
+                }
+                if age == 0 {
+                    same_block = amount.count;
+                }
+                self.rows.push((h_u32 - age_u32, amount));
+            }
+        } else {
+            for &age in &self.touched {
+                let amount = mem::take(&mut self.recent[age as usize]);
+                let age_u32 = u32::from(age);
+                for (within_slot, limit) in within.iter_mut().zip(SpendAges::AGES) {
+                    if age_u32 <= limit {
+                        *within_slot += amount.count;
+                    }
+                }
+                if age == 0 {
+                    same_block = amount.count;
+                }
+            }
+        }
+
+        Ok(BlockAges { within, same_block })
+    }
+}
 
 /// Groups each block's spends by the height of the output they spend, streaming the indexer's
 /// input values and spent outputs in order; creation heights come from the in-memory
@@ -46,57 +172,121 @@ pub(crate) fn compute(
     if start == end {
         return Ok(());
     }
+    let total = end - start;
     let mut boundaries = first.collect_range_at(start, end);
-    debug_assert_eq!(boundaries.len(), end - start, "complete input boundaries");
+    debug_assert_eq!(boundaries.len(), total, "complete input boundaries");
     boundaries.push(
         first
             .collect_one_at(end)
             .unwrap_or(TxInIndex::from(txout_indexes.len())),
     );
-    let (begin, finish) = (boundaries[0].to_usize(), boundaries[end - start].to_usize());
     let output_heights = mappings.output_heights.load_full();
+
+    // Bounded waves keep transient encoded buffers bounded and commit regularly.
+    par_waves(
+        total,
+        |rel| {
+            encode_chunk(
+                start + rel.start,
+                &boundaries[rel.start..=rel.end],
+                indexer,
+                &output_heights,
+                journaled,
+            )
+        },
+        |chunk| {
+            let mut rec_start = 0;
+            let mut rec_idx = 0;
+            for (offset, block_ages) in chunk.ages.into_iter().enumerate() {
+                let h = chunk.start + offset;
+                ages.push_counts(block_ages.within, block_ages.same_block);
+                // No lock: a push only buffers, and the journal drops what no commit covers when
+                // it opens.
+                if h >= journaled {
+                    let rec_end = chunk.record_ends[rec_idx];
+                    rec_idx += 1;
+                    debug_assert_eq!(h, spends.end());
+                    spends.push_encoded(&chunk.encoded[rec_start..rec_end])?;
+                    rec_start = rec_end;
+                }
+                flush_checkpoint(ages, spends, start, end, h, exit)?;
+            }
+            debug_assert_eq!(rec_idx, chunk.record_ends.len());
+            debug_assert_eq!(rec_start, chunk.encoded.len());
+            Ok(())
+        },
+    )
+}
+
+fn encode_chunk(
+    chunk_start: usize,
+    boundaries: &[TxInIndex],
+    indexer: &Indexer,
+    output_heights: &HeightMap<TxOutIndex>,
+    journaled: usize,
+) -> Result<EncodedChunk> {
+    let vecs = indexer.vecs();
+    let chunk_len = boundaries.len() - 1;
+    let chunk_end = chunk_start + chunk_len;
+    let (begin, finish) = (boundaries[0].to_usize(), boundaries[chunk_len].to_usize());
     let mut values = vecs.inputs.value.range_cursor_at(begin, finish);
-    let mut origins = txout_indexes.range_cursor_at(begin, finish);
-    let mut hashes = vecs.blocks.blockhash.bounded_cursor_at(start, end);
-    let mut spent: FxHashMap<u32, Amount> = FxHashMap::default();
+    let mut origins = vecs.inputs.txout_index.range_cursor_at(begin, finish);
+    let mut hashes = vecs.blocks.blockhash.bounded_cursor_at(chunk_start, chunk_end);
+    let mut agg = BlockAggregator::new();
+    let mut encoder = SpendEncoder::default();
+    let mut ages = Vec::with_capacity(chunk_len);
+    let mut encoded = Vec::new();
+    let mut record_ends = Vec::with_capacity(chunk_end.saturating_sub(journaled.max(chunk_start)));
+
     for (offset, pair) in boundaries.windows(2).enumerate() {
         // The first input belongs to the coinbase and has no previous output.
         values.advance(1);
         origins.advance(1);
-        spent.clear();
-        for _ in pair[0].to_usize() + 1..pair[1].to_usize() {
-            let value = values.next().unwrap();
-            let origin = output_heights.get(origins.next().unwrap()).ok_or_else(|| {
-                Error::NotFound("missing creation height for spent output".into())
-            })?;
-            let amount = spent.entry(u32::from(origin)).or_default();
-            amount.sats += u64::from(value);
-            amount.count += 1;
-        }
-        let h = start + offset;
+        let h = chunk_start + offset;
+        let non_coinbase = pair[1].to_usize().saturating_sub(pair[0].to_usize() + 1);
+        let block_ages = agg.aggregate_block(
+            h,
+            non_coinbase,
+            || values.next().unwrap(),
+            || origins.next().unwrap(),
+            output_heights,
+            h >= journaled,
+        )?;
         let hash = hashes.next().unwrap();
-        // Ages by origin height, from the spends grouped above.
-        ages.push_block(
-            h as u32,
-            spent.iter().map(|(&origin, amount)| (origin, amount.count)),
-        );
-        // No lock: a push only buffers, and the journal drops what no commit covers when it opens.
+        ages.push(block_ages);
         if h >= journaled {
-            debug_assert_eq!(h, spends.end());
-            spends.push(hash.to_bytes(), spent.iter().map(|(&h, &a)| (h, a)))?;
+            encoder.encode(h, hash.to_bytes(), &agg.rows, &mut encoded)?;
+            record_ends.push(encoded.len());
         }
-        if (h + 1).is_multiple_of(WRITE_INTERVAL) || h + 1 == end {
-            let _lock = exit.lock();
-            for column in ages.iter_any_stored_mut() {
-                column.write()?;
-            }
-            spends.commit()?;
-            if h + 1 < end {
-                info!(
-                    "Computing input origins: {:.0}%",
-                    (offset + 1) as f64 / (end - start) as f64 * 100.0
-                );
-            }
+    }
+
+    Ok(EncodedChunk {
+        start: chunk_start,
+        ages,
+        encoded,
+        record_ends,
+    })
+}
+
+fn flush_checkpoint(
+    ages: &mut SpendAges,
+    spends: &mut Spends,
+    start: usize,
+    end: usize,
+    h: usize,
+    exit: &Exit,
+) -> Result<()> {
+    if (h + 1).is_multiple_of(WRITE_INTERVAL) || h + 1 == end {
+        let _lock = exit.lock();
+        for column in ages.iter_any_stored_mut() {
+            column.write()?;
+        }
+        spends.commit()?;
+        if h + 1 < end {
+            info!(
+                "Computing input origins: {:.0}%",
+                (h + 1 - start) as f64 / (end - start) as f64 * 100.0
+            );
         }
     }
     Ok(())

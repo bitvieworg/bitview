@@ -1,58 +1,478 @@
-//! The tools designed for assistants rather than generated from one route: `search` and `fetch`, in the shape
-//! ChatGPT cites from (it links a source only from the `url` these two return), read from this server's own API.
+//! The tools `tools/list` names: `search` and `fetch`, in the shape ChatGPT cites from (it links a source only from
+//! the `url` these two return), and one tool per kind of question, each answered in one envelope that carries its
+//! `cite`. All are read from this server's own API by operation id, through the routes the manifest names; a call's
+//! reads share one deadline and one byte budget, and those that don't wait on each other run at once.
 
-use serde_json::{Map, Value, json};
+use std::{
+    iter, mem,
+    ops::Deref,
+    sync::atomic::{AtomicUsize, Ordering::Relaxed},
+};
+
+use axum::http::StatusCode;
+use bitview_primitives::{Date, Index};
+use bitview_query::Formula;
+use bitview_types::SeriesData;
+use brk_types::{Timestamp, chain};
+use futures_util::future::try_join_all;
+use serde::{
+    Deserialize, Serialize, Serializer,
+    ser::{SerializeMap, SerializeSeq},
+};
+use serde_json::{
+    Map, Value, from_str, json,
+    value::{RawValue, to_raw_value},
+};
+use tokio::time::timeout;
 
 use super::{
-    AppState,
-    cite::{chart_url, grouped},
-    tools::encode_component,
+    AppState, Got, MAX_ANSWER_BYTES, MAX_CITED_VALUE_BYTES,
+    catalog::ManifestOperation,
+    cite::{self, chart_url, grouped, scalar},
+    invalid_json, too_large,
+    tools::{self, encode_component},
 };
+use crate::REQUEST_TIMEOUT;
 
 pub struct Tool {
     pub name: &'static str,
     pub title: &'static str,
     description: &'static str,
-    /// The one argument, a string, and what it takes.
-    argument: (&'static str, &'static str),
+    /// In groups, so tools share one.
+    arguments: &'static [&'static [Argument]],
+    /// A call that works, closing every error the caller can fix.
+    example: &'static str,
     kind: Kind,
 }
 
 enum Kind {
     Search,
     Fetch,
+    Series,
+    Block,
+    Transaction,
+    Address,
+    Mempool,
+    Mining,
+    Distribution,
+    Compute,
+    Api,
 }
 
-/// By name, as `tools/list` sends them.
-pub const TOOLS: [Tool; 2] = [
-    Tool {
-        name: "fetch",
-        title: "Fetch a search result",
-        description: "Bitcoin: Read one result `search` returned, by its id: a series' meaning, unit and latest value \
-                      with the block it is as of, or a block, transaction or address. Each result has a bitview.space \
-                      `url` to cite. For a series' history, use `get_series`.",
-        argument: (
-            "id",
-            "An id from `search`: `series:<id>`, `block:<height or hash>`, `tx:<txid>` or `address:<address>`",
+#[derive(Clone, Copy)]
+struct Argument {
+    name: &'static str,
+    shape: Shape,
+    required: bool,
+    /// Empty for none.
+    description: &'static str,
+    /// What an absent text argument reads as.
+    default: Option<&'static str>,
+    /// The API parameter the tool passes it on as, to those of its reads that take it.
+    parameter: Option<&'static str>,
+}
+
+const fn optional(name: &'static str, shape: Shape, description: &'static str) -> Argument {
+    Argument { name, shape, required: false, description, default: None, parameter: None }
+}
+
+impl Argument {
+    const fn required(self) -> Self {
+        Self { required: true, ..self }
+    }
+
+    const fn with_default(self, value: &'static str) -> Self {
+        Self { default: Some(value), ..self }
+    }
+
+    const fn passed_as(self, parameter: &'static str) -> Self {
+        Self { parameter: Some(parameter), ..self }
+    }
+}
+
+#[derive(Clone, Copy)]
+enum Shape {
+    Text,
+    /// 64 lowercase hex digits.
+    Txid,
+    Integer,
+    /// An integer from `.0`, up to `.1` if any.
+    Count(i64, Option<i64>),
+    /// A block height, or a date or time.
+    Point,
+    /// A series id, several comma-separated, or a list.
+    Ids,
+    /// Names of parts to read, from these tables.
+    Include(&'static [&'static [Part]]),
+    Choice(&'static [&'static str]),
+    /// A string, under the schema the generated tool `.0` gives its argument `.1`.
+    Like(&'static str, &'static str),
+    /// An operation id from the manifest.
+    Operation,
+    /// A JSON object.
+    Object,
+}
+
+/// One read a tool can make: its name in `include`, and the operation it calls.
+struct Part {
+    name: &'static str,
+    operation: &'static str,
+    read: Read,
+}
+
+#[derive(Clone, Copy, PartialEq, Eq)]
+enum Read {
+    Always,
+    /// When `include` names none.
+    ByDefault,
+    Asked,
+}
+
+macro_rules! point {
+    () => {
+        "An integer is a block height, from 0 (on a period or an epoch, the row holding that block; on an entity index \
+         such as `tx_index`, that row number); or a date `YYYY-MM-DD` or UTC timestamp `YYYY-MM-DDTHH:MM:SSZ`."
+    };
+}
+
+/// What an integer or a date in `at`, `start` and `end` reads as.
+pub(super) const POINT: &str = point!();
+
+macro_rules! index {
+    () => {
+        "The rows: `height` (one per block), a period (`day1`, `week1`, `month1`, `year1`, ...), an epoch, or an entity \
+         index. Must be one the series lists."
+    };
+}
+
+/// The rows: `at` one, `start`/`end` a range, or the `last` N, up to `last_max` if any.
+const fn range(last_max: Option<i64>) -> [Argument; 4] {
+    [
+        optional("at", Shape::Point, concat!("The one row at this point. ", point!())),
+        optional("start", Shape::Point, concat!("Inclusive start of a range. ", point!())),
+        optional(
+            "end",
+            Shape::Point,
+            "Exclusive end of a range, as `start`: one block is start 900000, end 900001 (on a period, the row \
+             holding it); one day start 2025-01-01, end 2025-01-02.",
         ),
-        kind: Kind::Fetch,
-    },
+        optional("last", Shape::Count(1, last_max), "The newest N rows."),
+    ]
+}
+
+/// `get_series` answers every row it reads.
+const SERIES_RANGE: [Argument; 4] = range(Some(MAX_ROWS as i64));
+/// A reduction reads more rows than an answer holds.
+const COMPUTE_RANGE: [Argument; 4] = range(None);
+
+const BLOCK: [Part; 5] = [
+    Part { name: "block", operation: "get_block_v1", read: Read::Always },
+    Part { name: "txs", operation: "get_block_txs_from_index", read: Read::Asked },
+    Part { name: "header", operation: "get_block_header", read: Read::Asked },
+    Part { name: "status", operation: "get_block_status", read: Read::Asked },
+    Part { name: "audit", operation: "get_block_audit", read: Read::Asked },
+];
+
+const TX: [Part; 8] = [
+    Part { name: "tx", operation: "get_tx", read: Read::Always },
+    Part { name: "status", operation: "get_tx_status", read: Read::Asked },
+    Part { name: "outspends", operation: "get_tx_outspends", read: Read::Asked },
+    Part { name: "rbf", operation: "get_tx_rbf", read: Read::Asked },
+    Part { name: "cpfp", operation: "get_cpfp", read: Read::Asked },
+    Part { name: "hex", operation: "get_tx_hex", read: Read::Asked },
+    Part { name: "proof", operation: "get_tx_merkle_proof", read: Read::Asked },
+    Part { name: "first_seen", operation: "get_transaction_times", read: Read::Asked },
+];
+
+const ADDRESS: [Part; 5] = [
+    Part { name: "address", operation: "get_address", read: Read::Always },
+    Part { name: "txs", operation: "get_address_txs", read: Read::Asked },
+    Part { name: "utxos", operation: "get_address_utxos", read: Read::Asked },
+    Part { name: "mempool", operation: "get_address_mempool_txs", read: Read::Asked },
+    Part { name: "exposed", operation: "get_address_exposed", read: Read::Asked },
+];
+
+const MEMPOOL: [Part; 5] = [
+    Part { name: "fees", operation: "get_precise_fees", read: Read::ByDefault },
+    Part { name: "blocks", operation: "get_mempool_blocks", read: Read::Asked },
+    Part { name: "backlog", operation: "get_mempool", read: Read::ByDefault },
+    Part { name: "recent", operation: "get_mempool_recent", read: Read::Asked },
+    Part { name: "replacements", operation: "get_replacements", read: Read::Asked },
+];
+
+const MINING: [Part; 12] = [
+    Part { name: "ranking", operation: "get_pool_ranking", read: Read::ByDefault },
+    Part { name: "hashrate", operation: "get_hashrate_by_period", read: Read::Asked },
+    Part { name: "pools_hashrate", operation: "get_pools_hashrate_by_period", read: Read::Asked },
+    Part { name: "difficulty", operation: "get_difficulty_adjustment", read: Read::Asked },
+    Part { name: "adjustments", operation: "get_difficulty_adjustments_by_period", read: Read::Asked },
+    Part { name: "rewards", operation: "get_block_rewards", read: Read::Asked },
+    Part { name: "fees", operation: "get_block_fees", read: Read::Asked },
+    Part { name: "fee_rates", operation: "get_block_fee_rates_precise", read: Read::Asked },
+    Part { name: "sizes", operation: "get_block_sizes_weights", read: Read::Asked },
+    Part { name: "audit", operation: "get_audit_predictions", read: Read::Asked },
+    Part { name: "deployments", operation: "get_deployments", read: Read::Asked },
+    Part { name: "forks", operation: "get_stale_tips", read: Read::Asked },
+];
+
+/// `get_mining`'s parts with `pool`.
+const POOL: [Part; 3] = [
+    Part { name: "pool", operation: "get_pool", read: Read::ByDefault },
+    Part { name: "hashrate", operation: "get_pool_hashrate", read: Read::Asked },
+    Part { name: "blocks", operation: "get_pool_blocks", read: Read::Asked },
+];
+
+/// As `tools/list` sends them.
+pub static TOOLS: [Tool; 11] = [
     Tool {
         name: "search",
         title: "Search Bitview",
         description: "Bitcoin: Find on-chain metrics by plain words (MVRV, realized price, supply held by long-term \
-                      holders, hashrate, fees), or a block, transaction or address by its height, hash, txid or \
-                      address. Returns ids to pass to `fetch`, each with a title and a bitview.space `url` to cite.",
-        argument: (
-            "query",
-            "Plain words (`realized price`), a block height or hash, a txid or an address",
-        ),
+                      holders, hashrate, fees), or a block, transaction, address or mining pool by its height, hash, \
+                      txid, address or name. Each result has an id, a title (a series' id, value type and meaning) \
+                      and a bitview.space `url` to cite. Pass a series id to `get_series`, or any id to `fetch`.",
+        arguments: &[&[
+            optional(
+                "query",
+                Shape::Text,
+                "Plain words (`realized price`), a block height or hash, a txid, an address or a pool name",
+            )
+            .required(),
+            optional(
+                "limit",
+                Shape::Count(1, Some(MAX_SERIES_RESULTS as i64)),
+                "How many series a word search returns: more to list a whole family (every age band, every pool).",
+            ),
+        ]],
+        example: r#"{"query": "realized price"}"#,
         kind: Kind::Search,
+    },
+    Tool {
+        name: "fetch",
+        title: "Fetch a search result",
+        description: "Bitcoin: Read one result `search` returned, by its id: a series' meaning, unit, indexes and \
+                      latest value with the block it is as of, or a block, transaction, address or pool. Each result \
+                      has a bitview.space `url` to cite. For a series at other rows, use `get_series`.",
+        arguments: &[&[optional(
+            "id",
+            Shape::Text,
+            "An id from `search`: `series:<id>`, `block:<height or hash>`, `tx:<txid>`, `address:<address>` or \
+             `pool:<slug>`",
+        )
+        .required()]],
+        example: r#"{"id": "series:mvrv"}"#,
+        kind: Kind::Fetch,
+    },
+    Tool {
+        name: "get_series",
+        title: "Get series values",
+        description: "Bitcoin: Values of one or more on-chain metrics by their ids from `search`, on one index: the \
+                      row `at` a block or date, a `start`/`end` range, the `last` N rows, or the latest row when none \
+                      is given. Returns columns and rows, one row per block, period or epoch, keyed by its date or \
+                      height, with each series' unit, the block the values are as of and a chart link.",
+        arguments: &[
+            &[
+                optional(
+                    "series",
+                    Shape::Ids,
+                    "A series id from `search` (`mvrv`), or several as a list or comma-separated.",
+                )
+                .required(),
+                optional("index", Shape::Like("get_series_bulk", "index"), index!()).required(),
+            ],
+            &SERIES_RANGE,
+        ],
+        example: r#"{"series": "mvrv", "index": "day1", "start": "2024-01-01", "end": "2024-02-01"}"#,
+        kind: Kind::Series,
+    },
+    Tool {
+        name: "get_block",
+        title: "Get a block",
+        description: "Bitcoin: One block by height, hash, `tip`, or a date or time (the last block at or before it): \
+                      its summary with size, weight, transaction count, fees, fee rates, reward and miner. `include` \
+                      adds its transactions (25 from `txs_start`), header, status in the best chain, or audit against \
+                      the expected template (the transactions it left out, added or saw conflict; null for a block \
+                      not audited).",
+        arguments: &[&[
+            optional(
+                "block",
+                Shape::Point,
+                "A height (`840000`), a block hash, `tip`, or a date `YYYY-MM-DD` or UTC time.",
+            )
+            .required(),
+            optional("include", Shape::Include(&[&BLOCK]), ""),
+            optional(
+                "txs_start",
+                Shape::Count(0, None),
+                "With `txs`: the first transaction's index in the block, a multiple of 25.",
+            )
+            .passed_as("start_index"),
+        ]],
+        example: r#"{"block": 840000, "include": ["txs"]}"#,
+        kind: Kind::Block,
+    },
+    Tool {
+        name: "get_transaction",
+        title: "Get a transaction",
+        description: "Bitcoin: One transaction by txid, with its inputs, outputs, fee and confirmation; `include` \
+                      adds which outputs are spent and by what, RBF replacements, CPFP links, raw hex, a merkle \
+                      proof, or when this node first saw it unconfirmed (`first_seen`, a UNIX time; 0 unless it is \
+                      in the mempool or left it recently). Or, by `kind` (`p2pk`, `inscription`, `coinjoin`, ...), the confirmed transactions of \
+                      that kind, 25 at most, numbered from the oldest.",
+        arguments: &[&[
+            optional("txid", Shape::Txid, ""),
+            optional("include", Shape::Include(&[&TX]), "With `txid`: what to add."),
+            optional("kind", Shape::Text, "Instead of `txid`: a kind of transaction."),
+            optional("start", Shape::Integer, "With `kind`: first, from 0 (negative counts from the newest).")
+                .passed_as("start"),
+            optional("end", Shape::Integer, "With `kind`: exclusive end.").passed_as("end"),
+        ]],
+        example: r#"{"txid": "f4184fc596403b9d638783cf57adfe4c75c605f6356fbc91338530e9831e9e16"}"#,
+        kind: Kind::Transaction,
+    },
+    Tool {
+        name: "get_address",
+        title: "Get an address",
+        description: "Bitcoin: One address (or a P2PK output's hex public key): its funded and spent totals and \
+                      counts, confirmed and in the mempool. `include` adds its transactions newest first (50, then \
+                      from `after_txid`), its unspent outputs, its mempool transactions, or whether and since when \
+                      its public key is exposed.",
+        arguments: &[&[
+            optional("address", Shape::Text, "").required(),
+            optional("include", Shape::Include(&[&ADDRESS]), ""),
+            optional("after_txid", Shape::Txid, "With `txs`: continue after this transaction.").passed_as("after_txid"),
+        ]],
+        example: r#"{"address": "bc1qxy2kgdygjrsqtzq2n0yrf2493p83kkfjhx0wlh"}"#,
+        kind: Kind::Address,
+    },
+    Tool {
+        name: "get_mempool",
+        title: "Get the mempool",
+        description: "Bitcoin: The mempool now: recommended fee rates by confirmation target (sat/vB) and the backlog \
+                      (count, virtual size, total fee, fee histogram) by default; `include` picks among those, the \
+                      projected next blocks, the latest transactions, or recent RBF replacements.",
+        arguments: &[&[optional("include", Shape::Include(&[&MEMPOOL]), "")]],
+        example: r#"{"include": ["fees"]}"#,
+        kind: Kind::Mempool,
+    },
+    Tool {
+        name: "get_mining",
+        title: "Get mining data",
+        description: "Bitcoin: Mining over a lookback `period`: the pool ranking by blocks found by default; \
+                      `include` picks among it, network hashrate and difficulty, each pool's hashrate, the next \
+                      difficulty adjustment, past adjustments, block rewards, fees, fee rates, sizes and weights, \
+                      block audits, soft-fork deployments (signal bit, window, threshold, activation height) or the \
+                      stale blocks this node saw (`forks`). With `pool` (a slug from `search`), that pool: its stats by default, its hashrate \
+                      or its recent blocks.",
+        arguments: &[&[
+            optional("pool", Shape::Text, "A pool slug (`foundryusa`)."),
+            optional(
+                "period",
+                Shape::Like("get_pool_ranking", "time_period"),
+                "Without `pool`: how far back the ranking and the network's figures look.",
+            )
+            .with_default("1w")
+            .passed_as("time_period"),
+            optional("include", Shape::Include(&[&MINING, &POOL]), ""),
+        ]],
+        example: r#"{"include": ["ranking", "hashrate"], "period": "1m"}"#,
+        kind: Kind::Mining,
+    },
+    Tool {
+        name: "get_distribution",
+        title: "Get a coin distribution",
+        description: "Bitcoin: How coins are spread, at the latest block or `at` one: `urpd` (supply by the price it \
+                      last moved at, for an age `cohort`, in price buckets), `utxo_diff` (what a block or day changed \
+                      in the UTXO set, by creation height), `address_breakdown` (funded addresses and their BTC by \
+                      type, exposure, year last signed and balance) or `exposed` (BTC at addresses whose public key \
+                      the chain shows, by balance).",
+        arguments: &[&[
+            optional("kind", Shape::Choice(&["urpd", "utxo_diff", "address_breakdown", "exposed"]), "").required(),
+            optional(
+                "at",
+                Shape::Point,
+                "With `urpd` or `utxo_diff`: a block height or a date `YYYY-MM-DD` (the day's last block).",
+            )
+            .passed_as("point"),
+            optional("cohort", Shape::Like("get_urpd", "cohort"), "With `urpd`: the age cohort.")
+                .with_default("all")
+                .passed_as("cohort"),
+            optional(
+                "agg",
+                Shape::Like("get_urpd", "agg"),
+                "With `urpd`: price buckets, `log100` 100 per decade; `raw` is every price, up to a megabyte.",
+            )
+            .with_default("log100")
+            .passed_as("agg"),
+            optional("weight", Shape::Like("get_urpd", "weight"), "With `urpd`: how each coin's supply is weighted.")
+                .passed_as("weight"),
+        ]],
+        example: r#"{"kind": "urpd", "cohort": "lth", "agg": "log100"}"#,
+        kind: Kind::Distribution,
+    },
+    Tool {
+        name: "compute",
+        title: "Compute a formula over series",
+        description: "Bitcoin: Evaluate a formula over series ids from `search`, on the server, on one index and \
+                      range (as `get_series` selects rows). Row by row: numbers, + - * / ^, comparisons < > <= >= == \
+                      != (true or false; arithmetic reads true as 1), abs, log, log10, sqrt, exp, min(a, b), max(a, \
+                      b), sma(x, n), lag(x, n), change(x, n) (n rows back; earlier rows are read for them), cumsum(x) \
+                      (from the range's start), cummax(x) and cummin(x) (the highest or lowest since the series \
+                      began). Or reduce the range to one value: sum, mean, median, max, min, first, last, count (rows \
+                      present and not false, so `count(x > 3)` counts the rows where it holds), argmax or argmin (the \
+                      highest or lowest value, its row, and on a calendar index its date). Reductions read the whole \
+                      range: a year of `height` is fine; past a bound the error names it and a call that fits. Examples: \
+                      `market_cap / realized_cap` at a date; `argmax(fees)` over a year of `height`; \
+                      `count(price_close < realized_price)` over 2024 on `day1`; `argmax(sma(tx_count, 7))`; \
+                      `sum(tx_count * (price_close > lag(cummax(price_close), 1))) / count(price_close > \
+                      lag(cummax(price_close), 1))` (the mean on days at a new high); `(5896.5 - 7037.9) / 7037.9 * \
+                      100` (numbers only, no index). Nulls stay null and are skipped by reductions.",
+        arguments: &[
+            &[
+                optional(
+                    "formula",
+                    Shape::Text,
+                    "The formula, over series ids, e.g. `count(price_close < realized_price)`.",
+                )
+                .required(),
+                optional(
+                    "index",
+                    Shape::Like("get_series_bulk", "index"),
+                    concat!(index!(), " Needed when the formula names a series."),
+                ),
+            ],
+            &COMPUTE_RANGE,
+        ],
+        example: r#"{"formula": "count(price_close < realized_price)", "index": "day1", "start": "2024-01-01", "end": "2025-01-01"}"#,
+        kind: Kind::Compute,
+    },
+    Tool {
+        name: "read_api",
+        title: "Read any Bitview API operation",
+        description: "Bitcoin: Any read of Bitview's API, by its operation id and the operation's own arguments, \
+                      for what the other tools don't cover: chain tips, stale blocks below a height, a series' \
+                      version or length, the series count or a plain-text list of ids, BIP37 merkleblock proofs, \
+                      address hash-prefix matches, sync status, a transaction's audit, and more. Use the other tools \
+                      first: they answer most questions in fewer calls. A call missing an argument names the \
+                      operation's arguments and closes with a call that works.",
+        arguments: &[&[
+            optional("operation", Shape::Operation, "The operation id.").required(),
+            optional("arguments", Shape::Object, "The operation's arguments by name; none for an operation that takes none."),
+        ]],
+        example: r#"{"operation": "get_chain_tips"}"#,
+        kind: Kind::Api,
     },
 ];
 
-/// The most series one search returns.
+/// The most rows `get_series` and a row-by-row `compute` answer with.
+const MAX_ROWS: usize = 2000;
+/// The kinds of id `search` returns, and the argument naming what each names: it takes the id too, its kind cut.
+const SEARCH_IDS: [(&str, &str); 5] =
+    [("series", "series"), ("block", "block"), ("tx", "txid"), ("address", "address"), ("pool", "pool")];
+/// The series a word search returns, unless `limit` says otherwise.
 const SERIES_RESULTS: usize = 8;
+/// The most series a word search returns: each result costs a series info read.
+const MAX_SERIES_RESULTS: usize = 50;
 /// The longest title a result carries.
 const MAX_TITLE_CHARS: usize = 160;
 
@@ -60,80 +480,556 @@ pub fn find(name: &str) -> Option<&'static Tool> {
     TOOLS.iter().find(|tool| tool.name == name)
 }
 
+/// The operations the tools' parts read.
+pub fn part_operations() -> impl Iterator<Item = &'static str> {
+    TOOLS
+        .iter()
+        .flat_map(Tool::arguments)
+        .flat_map(|argument| match argument.shape {
+            Shape::Include(tables) => tables,
+            _ => &[],
+        })
+        .flat_map(|table| table.iter())
+        .map(|part| part.operation)
+}
+
 impl Tool {
-    /// The tool as `tools/list` lists it.
-    pub fn json(&self) -> Value {
-        let (argument, description) = self.argument;
+    fn arguments(&'static self) -> impl Iterator<Item = &'static Argument> {
+        self.arguments.iter().copied().flatten()
+    }
+
+    fn argument(&'static self, name: &str) -> Option<&'static Argument> {
+        self.arguments().find(|argument| argument.name == name)
+    }
+
+    /// The tool as `tools/list` lists it; `like` gives a generated tool's argument schema.
+    pub fn json(&'static self, like: impl Fn(&str, &str) -> Value, operations: &[&str]) -> Value {
+        debug_assert!(
+            from_str::<Map<String, Value>>(self.example).is_ok_and(|example| self.check(&example).is_ok()),
+            "{}'s example is a call it takes",
+            self.name
+        );
+        let mut properties = Map::new();
+        for argument in self.arguments() {
+            let mut schema = argument.shape.schema(&like, operations);
+            if !argument.description.is_empty() {
+                schema["description"] = argument.description.into();
+            }
+            if let Some(default) = argument.default {
+                let described = format!("{} Default: `{default}`.", schema["description"].as_str().unwrap_or(""));
+                schema["description"] = described.trim_start().into();
+                schema["default"] = default.into();
+            }
+            properties.insert(argument.name.to_owned(), schema);
+        }
+        let required = self
+            .arguments()
+            .filter(|argument| argument.required)
+            .map(|argument| argument.name)
+            .collect::<Vec<_>>();
         json!({
             "name": self.name,
             "title": self.title,
-            "description": self.description,
+            "description": self.description(),
             "inputSchema": {
                 "type": "object",
-                "properties": { argument: { "type": "string", "description": description } },
+                "properties": properties,
                 "additionalProperties": false,
-                "required": [argument],
+                "required": required,
             },
             "annotations": { "readOnlyHint": true },
         })
     }
 
-    /// The JSON text this call answers with, or what to fix.
-    pub async fn call(&self, state: &AppState, arguments: &Map<String, Value>) -> Result<String, String> {
-        let (argument, _) = self.argument;
-        let name = self.name;
-        if let Some(unknown) = arguments.keys().find(|key| *key != argument) {
-            return Err(format!(
-                "{name} has no argument `{unknown}`: its one argument is `{argument}`"
-            ));
+    /// The description, closed by the bounds the server holds the tool's answers to.
+    fn description(&self) -> String {
+        match self.kind {
+            Kind::Search => format!(
+                "{} A word search returns {SERIES_RESULTS} series, or `limit`, up to {MAX_SERIES_RESULTS}.",
+                self.description
+            ),
+            Kind::Series => format!("{} At most {MAX_ROWS} rows a call.", self.description),
+            Kind::Compute => format!(
+                "{} A row-by-row answer has at most {MAX_ROWS} rows. Bounds: {}.",
+                self.description,
+                Formula::bounds()
+            ),
+            _ => self.description.to_owned(),
         }
-        let Some(value) = arguments
-            .get(argument)
-            .and_then(Value::as_str)
-            .map(str::trim)
-            .filter(|value| !value.is_empty())
-        else {
-            return Err(format!("{name} needs `{argument}`, a string"));
+    }
+
+    /// `` `get_series` Get series values: `series`*, `index`*, ... ``, as the skill lists it.
+    pub fn outline(&'static self) -> String {
+        let arguments = self
+            .arguments()
+            .map(|argument| format!("`{}`{}", argument.name, if argument.required { "*" } else { "" }))
+            .collect::<Vec<_>>();
+        format!("`{}` {}: {}", self.name, self.title, arguments.join(", "))
+    }
+
+    /// The JSON text this call answers with, or what failed; an error the caller can fix closes with an example. Its
+    /// reads take at most [`MAX_ANSWER_BYTES`] together, within [`REQUEST_TIMEOUT`].
+    pub async fn call(&'static self, state: &AppState, arguments: &Map<String, Value>) -> Result<String, String> {
+        let call = Call { state, tool: self, budget: AtomicUsize::new(MAX_ANSWER_BYTES) };
+        let answer = match self.check(arguments) {
+            Ok(args) => timeout(REQUEST_TIMEOUT, self.run(&call, &args)).await.unwrap_or_else(|_| {
+                Err(fix(format!(
+                    "{} ran past {} s, the most a call runs: ask for less, with fewer parts or a shorter range",
+                    self.name,
+                    REQUEST_TIMEOUT.as_secs()
+                )))
+            }),
+            Err(failure) => Err(failure),
         };
-        let answer = match self.kind {
-            Kind::Search => search(state, value).await?,
-            Kind::Fetch => fetch(state, value).await?,
-        };
-        Ok(answer.to_string())
+        answer.map_err(|Failure { message, fix, example }| {
+            if !fix {
+                return message;
+            }
+            let stop = if message.ends_with('.') { "" } else { "." };
+            format!("{message}{stop} Example: {}", example.as_deref().unwrap_or(self.example))
+        })
+    }
+
+    fn check(&'static self, values: &Map<String, Value>) -> Result<Args, Failure> {
+        let name = self.name;
+        if let Some(unknown) = values.keys().find(|key| self.argument(key).is_none()) {
+            let names = self.arguments().map(|argument| argument.name).collect::<Vec<_>>();
+            return Err(fix(match names.as_slice() {
+                [one] => format!("{name} has no argument `{unknown}`: its one argument is `{one}`"),
+                _ => format!("{name} has no argument `{unknown}`: its arguments are {}", quoted(&names)),
+            }));
+        }
+        let values = self
+            .arguments()
+            .filter_map(|argument| Some((argument.name.to_owned(), argument.cleaned(values.get(argument.name)?))))
+            .collect::<Map<_, _>>();
+        for argument in self.arguments() {
+            match values.get(argument.name).filter(|value| !absent(value)) {
+                None if argument.required => return Err(self.missing(argument.name)),
+                Some(value) if !argument.shape.takes(value) => {
+                    return Err(fix(format!(
+                        "{name}'s `{}` takes {}, not {}",
+                        argument.name,
+                        argument.shape.expects(),
+                        clipped(&value.to_string())
+                    )));
+                }
+                _ => {}
+            }
+        }
+        Ok(Args { tool: self, values })
+    }
+
+    fn missing(&'static self, name: &str) -> Failure {
+        let about = self.argument(name).map_or_else(String::new, |argument| {
+            if argument.description.is_empty() {
+                argument.shape.expects()
+            } else {
+                argument.description.to_owned()
+            }
+        });
+        fix(format!("{} needs `{name}`: {about}", self.name))
+    }
+
+    async fn run(&'static self, state: &Call<'_>, args: &Args) -> Result<String, Failure> {
+        match self.kind {
+            Kind::Search => {
+                let limit = args.integer("limit").map_or(SERIES_RESULTS, |limit| limit as usize);
+                search(state, args.need("query")?, limit).await
+            }
+            Kind::Fetch => fetch(state, args.need("id")?).await,
+            Kind::Series => get_series(state, args).await,
+            Kind::Block => get_block(state, args).await,
+            Kind::Transaction => get_transaction(state, args).await,
+            Kind::Address => get_address(state, args).await,
+            Kind::Mempool => get_mempool(state, args).await,
+            Kind::Mining => get_mining(state, args).await,
+            Kind::Distribution => get_distribution(state, args).await,
+            Kind::Compute => compute(state, args).await,
+            Kind::Api => read_api(state, args).await,
+        }
     }
 }
 
-/// `{results: [{id, title, url}]}`: the block, transaction or address `query` names, else the series its words find.
-async fn search(state: &AppState, query: &str) -> Result<Value, String> {
-    if let Some(result) = on_chain(state, query).await? {
-        return Ok(json!({ "results": [result] }));
+impl Shape {
+    fn schema(self, like: &impl Fn(&str, &str) -> Value, operations: &[&str]) -> Value {
+        match self {
+            Shape::Text => json!({ "type": "string" }),
+            // No pattern: `txid` also takes a `tx:` id from `search`.
+            Shape::Txid => json!({ "type": "string" }),
+            Shape::Integer => json!({ "type": "integer" }),
+            Shape::Count(minimum, maximum) => {
+                let mut schema = json!({ "type": "integer", "minimum": minimum });
+                if let Some(maximum) = maximum {
+                    schema["maximum"] = maximum.into();
+                }
+                schema
+            }
+            Shape::Point => json!({ "type": ["integer", "string"], "minimum": 0 }),
+            Shape::Ids => json!({ "anyOf": [{ "type": "string" }, { "type": "array", "items": { "type": "string" } }] }),
+            Shape::Include(tables) => {
+                json!({ "type": "array", "items": { "type": "string", "enum": include_names(tables) } })
+            }
+            Shape::Choice(choices) => json!({ "type": "string", "enum": choices }),
+            Shape::Like(tool, argument) => like(tool, argument),
+            Shape::Operation => json!({ "type": "string", "enum": operations }),
+            Shape::Object => json!({ "type": "object" }),
+        }
     }
-    let encoded = encode_component(query);
-    let ids = state
-        .json(&format!("/api/series/search?q={encoded}&limit={SERIES_RESULTS}"))
+
+    fn takes(self, value: &Value) -> bool {
+        let strings = || value.is_string() || value.as_array().is_some_and(|items| items.iter().all(Value::is_string));
+        match self {
+            Shape::Text | Shape::Like(..) | Shape::Operation => value.is_string(),
+            Shape::Object => value.is_object(),
+            Shape::Txid => value.as_str().is_some_and(is_hash),
+            Shape::Integer => value.is_i64(),
+            Shape::Count(minimum, maximum) => value
+                .as_i64()
+                .is_some_and(|number| number >= minimum && maximum.is_none_or(|maximum| number <= maximum)),
+            // A row from the end is `last`'s.
+            Shape::Point => value.is_u64() || value.as_str().is_some_and(|text| !text.starts_with('-')),
+            Shape::Ids | Shape::Include(_) => strings(),
+            Shape::Choice(choices) => value.as_str().is_some_and(|text| choices.contains(&text)),
+        }
+    }
+
+    fn expects(self) -> String {
+        match self {
+            Shape::Text | Shape::Like(..) => "a string".to_owned(),
+            Shape::Operation => "an operation id".to_owned(),
+            Shape::Object => "an object of arguments by name".to_owned(),
+            Shape::Txid => "a txid, 64 lowercase hex digits".to_owned(),
+            Shape::Integer => "an integer".to_owned(),
+            Shape::Count(minimum, None) => format!("an integer from {minimum}"),
+            Shape::Count(minimum, Some(maximum)) => format!("an integer from {minimum} to {maximum}"),
+            Shape::Point => "a block height (from 0), or a date or time".to_owned(),
+            Shape::Ids => "a series id, or a list of them".to_owned(),
+            Shape::Include(tables) => format!("a list of {}", quoted(&include_names(tables))),
+            Shape::Choice(choices) => format!("one of {}", quoted(choices)),
+        }
+    }
+}
+
+impl Argument {
+    /// `value` trimmed, a comma-separated list of ids or parts split, and a search id's kind cut from an argument
+    /// naming what the id names.
+    fn cleaned(&self, value: &Value) -> Value {
+        let kind = SEARCH_IDS
+            .iter()
+            .find(|(_, argument)| *argument == self.name)
+            .map(|(kind, _)| *kind);
+        let text = |text: &str| -> Value {
+            let text = text.trim();
+            kind.and_then(|kind| text.strip_prefix(kind)?.strip_prefix(':'))
+                .unwrap_or(text)
+                .into()
+        };
+        match (value, self.shape) {
+            (Value::String(list), Shape::Ids | Shape::Include(_)) => {
+                list.split(',').filter(|entry| !entry.trim().is_empty()).map(text).collect()
+            }
+            (Value::String(string), _) => text(string),
+            (Value::Array(items), _) => items
+                .iter()
+                .map(|item| item.as_str().map_or_else(|| item.clone(), text))
+                .collect(),
+            (other, _) => other.clone(),
+        }
+    }
+}
+
+/// The parts `include` may name in `tables`, each once.
+fn include_names(tables: &[&[Part]]) -> Vec<&'static str> {
+    let mut names = Vec::new();
+    for part in tables.iter().copied().flatten().filter(|part| part.read != Read::Always) {
+        if !names.contains(&part.name) {
+            names.push(part.name);
+        }
+    }
+    names
+}
+
+/// Not given: null, a blank string or an empty list.
+fn absent(value: &Value) -> bool {
+    value.is_null()
+        || value.as_str().is_some_and(|text| text.trim().is_empty())
+        || value.as_array().is_some_and(Vec::is_empty)
+}
+
+/// What failed, and whether the caller fixes it by changing the call.
+struct Failure {
+    message: String,
+    fix: bool,
+    /// The call that works it closes with, when not the tool's own example.
+    example: Option<String>,
+}
+
+impl From<String> for Failure {
+    fn from(message: String) -> Self {
+        Self { message, fix: false, example: None }
+    }
+}
+
+fn fix(message: impl Into<String>) -> Failure {
+    Failure { message: message.into(), fix: true, example: None }
+}
+
+/// A call's arguments, checked against its tool and [cleaned](Argument::cleaned).
+struct Args {
+    tool: &'static Tool,
+    values: Map<String, Value>,
+}
+
+impl Args {
+    fn get(&self, name: &str) -> Option<&Value> {
+        self.values.get(name).filter(|value| !absent(value))
+    }
+
+    fn text(&self, name: &str) -> Option<&str> {
+        self.get(name)
+            .and_then(Value::as_str)
+            .or_else(|| self.tool.argument(name)?.default)
+    }
+
+    fn need(&self, name: &str) -> Result<&str, Failure> {
+        self.text(name).ok_or_else(|| self.tool.missing(name))
+    }
+
+    fn integer(&self, name: &str) -> Option<i64> {
+        self.get(name)?.as_i64()
+    }
+
+    fn point(&self, name: &str) -> Option<Point<'_>> {
+        let value = self.get(name)?;
+        value.as_i64().map(Point::Number).or_else(|| value.as_str().map(Point::Text))
+    }
+
+    /// A list's entries: a string's comma-separated ones are a list already.
+    fn list(&self, name: &str) -> Vec<&str> {
+        match self.get(name) {
+            Some(Value::Array(items)) => items.iter().filter_map(Value::as_str).filter(|entry| !entry.is_empty()).collect(),
+            _ => Vec::new(),
+        }
+    }
+
+    fn index(&self) -> Result<Option<Index>, Failure> {
+        self.text("index")
+            .map(|name| Index::try_from(name).map_err(|error| fix(error.to_string())))
+            .transpose()
+    }
+
+    /// The arguments the tool passes on, under the API parameters they fill: each given one, or its default.
+    fn parameters(&self) -> Map<String, Value> {
+        self.tool
+            .arguments()
+            .filter_map(|argument| {
+                let value = self.get(argument.name).cloned().or_else(|| argument.default.map(Value::from))?;
+                Some((argument.parameter?.to_owned(), value))
+            })
+            .collect()
+    }
+
+    /// Refuses a given argument this call reads nowhere, which would drop it silently: one passed on that none of
+    /// `operations` takes, or `include` when the call reads no parts (`parts` false).
+    fn read_by(&self, state: &Call<'_>, operations: &[&str], parts: bool) -> Result<(), Failure> {
+        let unread = self
+            .tool
+            .arguments()
+            .filter(|argument| self.get(argument.name).is_some())
+            .find(|argument| match (argument.parameter, argument.shape) {
+                (Some(parameter), _) => !operations.iter().any(|operation| state.takes(operation, parameter)),
+                (None, Shape::Include(_)) => !parts,
+                (None, _) => false,
+            });
+        let Some(argument) = unread else {
+            return Ok(());
+        };
+        let applies = match argument.description {
+            "" => String::new(),
+            description => format!(": {description}"),
+        };
+        Err(fix(format!("{}'s `{}` doesn't apply to this call{applies}", self.tool.name, argument.name)))
+    }
+}
+
+/// Where rows start or end: a block height, or what the API reads (a date, a time, a row from the end).
+#[derive(Clone, Copy)]
+enum Point<'a> {
+    Number(i64),
+    Text(&'a str),
+}
+
+impl Point<'_> {
+    fn height(self) -> Option<u32> {
+        match self {
+            Point::Number(number) => u32::try_from(number).ok(),
+            Point::Text(text) if !text.is_empty() && text.bytes().all(|byte| byte.is_ascii_digit()) => text.parse().ok(),
+            Point::Text(_) => None,
+        }
+    }
+
+    fn value(self) -> Value {
+        match self {
+            Point::Number(number) => number.into(),
+            Point::Text(text) => text.into(),
+        }
+    }
+}
+
+/// A designed data tool's answer, and what it is cited by. The answer is the API's JSON as it answered, unparsed so
+/// every number stays exact (a BTC amount past 2^53 sats has more digits than an f64), or what a tool composes of it
+/// (a table, a bundle), written once into the envelope.
+struct Answer<A = Box<RawValue>> {
+    answer: A,
+    /// Each series' value type, by its id.
+    unit: Option<Map<String, Value>>,
+    /// The block the answer is as of; the tip when `None`.
+    height: Option<u32>,
+    /// The reads it was made from.
+    source: Vec<String>,
+    /// The page showing it.
+    url: String,
+    /// What it reads, named as `cite::line` takes it: `series` and `index`, or a `hash`, `txid`, `address` or `slug`.
+    subject: Map<String, Value>,
+    /// The read the cite links.
+    data: String,
+    /// The answer, when it is one value.
+    value: Option<String>,
+}
+
+impl<A: Serialize> Answer<A> {
+    fn new(answer: A) -> Self {
+        Self {
+            answer,
+            unit: None,
+            height: None,
+            source: Vec::new(),
+            url: String::new(),
+            subject: Map::new(),
+            data: String::new(),
+            value: None,
+        }
+    }
+
+    /// `{answer, unit?, as_of: {height}, source, url, cite}`.
+    async fn render(self, state: &Call<'_>) -> Result<String, Failure> {
+        let height = match self.height {
+            Some(height) => height,
+            None => state.tip_height().await?,
+        };
+        // As the generated tools' cite does, only a series read names its block: the API dates nothing else.
+        let cited = self.subject.contains_key("series").then_some(height);
+        let cite = cite::line(state, &self.subject, &self.data, cited, self.value.as_deref()).await;
+        let envelope = Envelope {
+            answer: &self.answer,
+            unit: self.unit,
+            as_of: json!({ "height": height }),
+            source: self.source,
+            url: self.url,
+            cite,
+        };
+        Ok(serde_json::to_string(&envelope).expect("an envelope serializes"))
+    }
+}
+
+#[derive(Serialize)]
+struct Envelope<'a, A> {
+    answer: &'a A,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    unit: Option<Map<String, Value>>,
+    as_of: Value,
+    source: Vec<String>,
+    url: String,
+    cite: String,
+}
+
+/// A bundle's parts, `{part: answer, ...}` in their order, each as the API answered it.
+struct Parts(Vec<(&'static str, Box<RawValue>)>);
+
+impl Parts {
+    fn get(&self, name: &str) -> Option<&RawValue> {
+        self.0.iter().find(|(part, _)| *part == name).map(|(_, value)| &**value)
+    }
+
+    /// Rewrites part `name`, when read, through its parsed value.
+    fn edit(&mut self, name: &str, edit: impl FnOnce(Value) -> Value) -> Result<(), Failure> {
+        if let Some((_, part)) = self.0.iter_mut().find(|(part, _)| *part == name) {
+            *part = to_raw_value(&edit(from_str(part.get()).map_err(invalid_json)?)).expect("JSON serializes");
+        }
+        Ok(())
+    }
+}
+
+impl Serialize for Parts {
+    fn serialize<S: Serializer>(&self, serializer: S) -> Result<S::Ok, S::Error> {
+        serializer.collect_map(self.0.iter().map(|(name, value)| (name, value)))
+    }
+}
+
+/// A value as a cite repeats it: a string's text, anything else as written; `None` for `null`.
+fn cited(value: &RawValue) -> Option<String> {
+    match value.get() {
+        "null" => None,
+        text if text.starts_with('"') => from_str(text).ok(),
+        text => Some(text.to_owned()),
+    }
+}
+
+/// The block an answer is as of, when it names one: its `height`, else its `last`.
+#[derive(Deserialize)]
+struct AsOf {
+    height: Option<u32>,
+    last: Option<u32>,
+}
+
+impl AsOf {
+    fn read(answer: &RawValue) -> Option<u32> {
+        let as_of = from_str::<Self>(answer.get()).ok()?;
+        as_of.height.or(as_of.last)
+    }
+}
+
+/// `{results: [{id, title, url}]}`: the block, transaction, address or pool `query` names, else the series its words
+/// find.
+async fn search(state: &Call<'_>, query: &str, limit: usize) -> Result<String, Failure> {
+    if let Some(result) = on_chain(state, query).await? {
+        return Ok(json!({ "results": [result] }).to_string());
+    }
+    let (_, ids) = state
+        .read("search_series", &object([("q", query.into()), ("limit", limit.into())]))
         .await?;
-    let mut results = Vec::new();
-    for id in ids
+    let ids = ids
         .as_array()
         .map(Vec::as_slice)
         .unwrap_or_default()
         .iter()
         .filter_map(Value::as_str)
-    {
-        let info = state.series_info(id).await?;
-        let kind = info["type"].as_str().unwrap_or("");
-        let gist = info["description"].as_str().map_or("", first_sentence);
-        results.push(json!({
-            "id": format!("series:{id}"),
-            "title": clipped(&format!("{id} ({kind}): {gist}")),
-            "url": chart_url(&state.site_url, &[id.to_owned()]),
-        }));
-    }
-    Ok(json!({ "results": results }))
+        .collect::<Vec<_>>();
+    let infos = try_join_all(ids.iter().map(|&id| async move {
+        let (_, info) = state.read("get_series_info", &object([("series", id.into())])).await?;
+        Ok::<_, Failure>(info)
+    }))
+    .await?;
+    let results = ids
+        .iter()
+        .zip(infos)
+        .map(|(id, info)| {
+            let kind = info["type"].as_str().unwrap_or("");
+            let gist = info["description"].as_str().map_or("", first_sentence);
+            json!({
+                "id": format!("series:{id}"),
+                "title": clipped(&format!("{id} ({kind}): {gist}")),
+                "url": chart_url(&state.site_url, &[(*id).to_owned()]),
+            })
+        })
+        .collect::<Vec<_>>();
+    Ok(json!({ "results": results }).to_string())
 }
 
-/// The search result for the block (by height or hash), transaction or address `query` is, if it is one.
-async fn on_chain(state: &AppState, query: &str) -> Result<Option<Value>, String> {
+/// The search result for the block (by height or hash), transaction, mining pool (by slug or name) or address
+/// `query` is, if it is one.
+async fn on_chain(state: &Call<'_>, query: &str) -> Result<Option<Value>, Failure> {
     let site = &state.site_url;
     let block = |hash: &str, height: u32| {
         json!({
@@ -142,41 +1038,49 @@ async fn on_chain(state: &AppState, query: &str) -> Result<Option<Value>, String
             "url": format!("{site}/explorer/block/{hash}"),
         })
     };
-    if let Ok(height) = query.parse::<u32>() {
-        let Some(got) = state.found(&format!("/api/block-height/{height}")).await? else {
-            return Ok(None);
-        };
-        let hash = String::from_utf8(got.body.into()).map_err(|_| "Bitview API returned a block hash that isn't UTF-8")?;
-        return Ok(Some(block(hash.trim(), height)));
+    if let Some(height) = Point::Text(query).height() {
+        let hash = state
+            .found("get_block_hash_by_height", &object([("height", height.into())]))
+            .await?;
+        return Ok(hash.as_ref().and_then(Value::as_str).map(|hash| block(hash, height)));
     }
-    if query.len() == 64 && query.bytes().all(|byte| byte.is_ascii_hexdigit()) {
-        let status = state.json(&format!("/api/block/{query}/status")).await?;
-        if status["in_best_chain"] == true
+    let hash = query.to_ascii_lowercase();
+    if is_hash(&hash) {
+        let status = state.found("get_block_status", &object([("hash", hash.as_str().into())])).await?;
+        if let Some(status) = status
+            && status["in_best_chain"] == true
             && let Some(height) = status["height"].as_u64().and_then(|height| u32::try_from(height).ok())
         {
-            return Ok(Some(block(query, height)));
+            return Ok(Some(block(&hash, height)));
         }
-        if state.found(&format!("/api/tx/{query}")).await?.is_some() {
-            return Ok(Some(json!({
-                "id": format!("tx:{query}"),
-                "title": format!("Transaction {query}"),
-                "url": format!("{site}/explorer/tx/{query}"),
-            })));
-        }
-        return Ok(None);
+        let tx = state.found("get_tx", &object([("txid", hash.as_str().into())])).await?;
+        return Ok(tx.map(|_| {
+            json!({
+                "id": format!("tx:{hash}"),
+                "title": format!("Transaction {hash}"),
+                "url": format!("{site}/explorer/tx/{hash}"),
+            })
+        }));
+    }
+    let words = normalized(query);
+    let (_, pools) = state.read("get_pools", &Map::new()).await?;
+    if let Some(pool) = pools.as_array().into_iter().flatten().find(|pool| {
+        pool["slug"] == words.as_str() || pool["name"].as_str().is_some_and(|name| normalized(name) == words)
+    }) {
+        let slug = pool["slug"].as_str().unwrap_or_default();
+        let name = pool["name"].as_str().unwrap_or(slug);
+        return Ok(Some(json!({
+            "id": format!("pool:{slug}"),
+            "title": format!("Mining pool {name}"),
+            "url": format!("{site}/miners/{}/", encode_component(slug)),
+        })));
     }
     if query.contains(char::is_whitespace) {
         return Ok(None);
     }
-    // A word that isn't an address's form (a series id like `tx_count`) is a 400 here: no address, so series search.
-    let Some(got) = state
-        .found(&format!("/api/v1/validate-address/{}", encode_component(query)))
-        .await?
-    else {
-        return Ok(None);
-    };
-    let validity = parse_json(&got.body)?;
-    Ok((validity["isvalid"] == true).then(|| {
+    // A word that isn't an address's form (a series id like `tx_count`) is a 400: no address, so series search.
+    let validity = state.found("validate_address", &object([("address", query.into())])).await?;
+    Ok(validity.filter(|validity| validity["isvalid"] == true).map(|_| {
         json!({
             "id": format!("address:{query}"),
             "title": format!("Address {query}"),
@@ -185,17 +1089,17 @@ async fn on_chain(state: &AppState, query: &str) -> Result<Option<Value>, String
     }))
 }
 
-/// `{id, title, text, url, metadata}` for an id `search` returned.
-async fn fetch(state: &AppState, id: &str) -> Result<Value, String> {
+/// `{id, title, text, url, metadata, cite}` for an id `search` returned.
+async fn fetch(state: &Call<'_>, id: &str) -> Result<String, Failure> {
     let site = &state.site_url;
     let (kind, key) = id
         .split_once(':')
         .filter(|(_, key)| !key.is_empty())
         .ok_or_else(|| wrong_id(id))?;
     let encoded = encode_component(key).to_string();
-    let (title, text, url, metadata) = match kind {
+    let (title, text, url, metadata, cite) = match kind {
         "series" => {
-            let info = state.series_info(key).await?;
+            let (_, info) = state.read("get_series_info", &object([("series", key.into())])).await?;
             let indexes = info["indexes"].as_array().map(Vec::as_slice).unwrap_or_default();
             let index = indexes
                 .iter()
@@ -206,80 +1110,651 @@ async fn fetch(state: &AppState, id: &str) -> Result<Value, String> {
             let kind = info["type"].as_str().unwrap_or("");
             let unit = info["unit"].as_str().unwrap_or("");
             let description = info["description"].as_str().unwrap_or("");
-            let data = format!("/api/series/{encoded}/{index}/latest");
-            let latest = state.get(&data).await;
-            let mut text = format!("{description}\n\nUnit: {unit}");
-            let mut metadata = json!({ "type": kind, "unit": unit, "indexes": indexes });
-            match latest {
+            let subject = object([("series", key.into()), ("index", index.into())]);
+            let path = state.route("get_series_latest", &subject)?;
+            let accumulation = info["accumulation"].as_str().unwrap_or("");
+            let mut text = format!("{description}\n\nUnit: {unit}\n\nAccumulation: {accumulation}");
+            let mut metadata = json!({
+                "type": kind,
+                "unit": unit,
+                "indexes": indexes,
+                "nullable": info["nullable"],
+                "accumulation": accumulation,
+            });
+            let (height, value) = match state.answered(&path).await {
                 Ok(got) => {
-                    let value = String::from_utf8_lossy(&got.body).into_owned();
+                    let height = got.as_of;
+                    // As written, so every digit stays.
+                    let value = got.text()?;
                     text.push_str(&format!("\n\nLatest value: {value} ({kind}), at {index}"));
-                    if let Some(height) = got.as_of {
+                    if let Some(height) = height {
                         text.push_str(&format!(", as of block {}", grouped(height)));
                         metadata["height"] = height.into();
                     }
                     text.push('.');
-                    // As written, so every digit stays.
-                    metadata["value"] = value.into();
+                    metadata["value"] = value.as_str().into();
                     metadata["index"] = index.into();
-                    metadata["data"] = format!("{site}{data}").into();
+                    metadata["data"] = format!("{site}{path}").into();
+                    (height, Some(value))
                 }
-                Err(error) => text.push_str(&format!("\n\nNo latest value: {error}")),
-            }
-            (
-                clipped(&format!("{key} ({kind}): {}", first_sentence(description))),
-                text,
-                chart_url(site, &[key.to_owned()]),
-                metadata,
-            )
+                Err(failure) => {
+                    text.push_str(&format!("\n\nNo latest value: {}", failure.message));
+                    (None, None)
+                }
+            };
+            let cite = cite::line(state, &subject, &path, height, value.as_deref()).await;
+            let title = clipped(&format!("{key} ({kind}): {}", first_sentence(description)));
+            (title, text, chart_url(site, &[key.to_owned()]), metadata, cite)
         }
         "block" => {
-            let hash = if key.bytes().all(|byte| byte.is_ascii_digit()) {
-                String::from_utf8_lossy(&state.get(&format!("/api/block-height/{encoded}")).await?.body).into_owned()
-            } else {
-                key.to_owned()
+            let hash = match Point::Text(key).height() {
+                Some(height) => {
+                    state
+                        .text("get_block_hash_by_height", &object([("height", height.into())]))
+                        .await?
+                }
+                None => key.to_ascii_lowercase(),
             };
-            let text = state
-                .text(&format!("/api/v1/block/{}", encode_component(&hash)))
-                .await?;
+            let (text, cite) = described(state, "get_block_v1", "hash", &hash).await?;
             let height = serde_json::from_str::<Value>(&text)
                 .ok()
-                .and_then(|block| block["height"].as_u64());
-            let title = height.and_then(|height| u32::try_from(height).ok()).map_or_else(
-                || format!("Block {hash}"),
-                |height| format!("Block {}", grouped(height)),
-            );
+                .and_then(|block| block["height"].as_u64())
+                .and_then(|height| u32::try_from(height).ok());
+            let title = height.map_or_else(|| format!("Block {hash}"), |height| format!("Block {}", grouped(height)));
             let url = format!("{site}/explorer/block/{hash}");
-            (title, text, url, json!({ "hash": hash, "height": height }))
+            (title, text, url, json!({ "hash": hash, "height": height }), cite)
         }
         "tx" => {
-            let text = state.text(&format!("/api/tx/{encoded}")).await?;
-            (
-                format!("Transaction {key}"),
-                text,
-                format!("{site}/explorer/tx/{encoded}"),
-                json!({ "txid": key }),
-            )
+            let (text, cite) = described(state, "get_tx", "txid", key).await?;
+            let url = format!("{site}/explorer/tx/{encoded}");
+            (format!("Transaction {key}"), text, url, json!({ "txid": key }), cite)
         }
         "address" => {
-            let text = state.text(&format!("/api/address/{encoded}")).await?;
-            (
-                format!("Address {key}"),
-                text,
-                format!("{site}/explorer/address/{encoded}"),
-                json!({ "address": key }),
-            )
+            let (text, cite) = described(state, "get_address", "address", key).await?;
+            let url = format!("{site}/explorer/address/{encoded}");
+            (format!("Address {key}"), text, url, json!({ "address": key }), cite)
+        }
+        "pool" => {
+            let (text, cite) = described(state, "get_pool", "slug", key).await?;
+            let url = format!("{site}/miners/{encoded}/");
+            (format!("Mining pool {key}"), text, url, json!({ "slug": key }), cite)
         }
         _ => return Err(wrong_id(id)),
     };
-    Ok(json!({ "id": id, "title": title, "text": text, "url": url, "metadata": metadata }))
+    Ok(json!({ "id": id, "title": title, "text": text, "url": url, "metadata": metadata, "cite": cite }).to_string())
 }
 
-fn wrong_id(id: &str) -> String {
-    format!(
-        "fetch takes an id from `search`: `series:<id>`, `block:<height or hash>`, `tx:<txid>` or \
-         `address:<address>`, not `{id}`"
-    )
+/// `operation`'s answer about what its argument `argument` names, as text, and its cite.
+async fn described(
+    state: &Call<'_>,
+    operation: &str,
+    argument: &str,
+    key: &str,
+) -> Result<(String, String), Failure> {
+    let subject = object([(argument, key.into())]);
+    let (path, got) = state.reply(operation, &subject).await?;
+    let text = got.text()?;
+    Ok((text, cite::line(state, &subject, &path, None, None).await))
+}
+
+fn wrong_id(id: &str) -> Failure {
+    fix(format!(
+        "fetch takes an id from `search`: `series:<id>`, `block:<height or hash>`, `tx:<txid>`, `address:<address>` \
+         or `pool:<slug>`, not `{id}`"
+    ))
+}
+
+async fn get_series(state: &Call<'_>, args: &Args) -> Result<String, Failure> {
+    let ids = args.list("series").into_iter().map(str::to_owned).collect::<Vec<_>>();
+    let index = args.index()?.ok_or_else(|| args.tool.missing("index"))?;
+    let mut query = selection(state, args, index, Some(MAX_ROWS)).await?;
+    query.insert("series".to_owned(), ids.join(",").into());
+    query.insert("index".to_owned(), index.name().into());
+    let (path, got) = state.reply("get_series_bulk", &query).await?;
+    let height = got.as_of;
+    let data = got.canonical.clone().unwrap_or(path);
+    let answers = serde_json::from_slice::<Vec<SeriesData<&RawValue>>>(&got.body).map_err(invalid_json)?;
+    let (start, end) = answers.first().map_or((0, 0), |answer| (answer.start, answer.end));
+    capped(args.tool, index, start, end)?;
+    let unit = ids
+        .iter()
+        .zip(&answers)
+        .map(|(id, answer)| (id.clone(), Value::from(answer.value_type.clone())))
+        .collect::<Map<_, _>>();
+    let value = match (ids.as_slice(), answers.as_slice()) {
+        ([_], [answer]) if end - start == 1 => answer.data.first().and_then(|value| cited(value)),
+        _ => None,
+    };
+    let columns = answers.into_iter().map(|answer| answer.data).collect();
+    Answer {
+        answer: table(index, start, &ids, columns),
+        unit: Some(unit),
+        height,
+        source: ids.iter().map(|id| format!("series:{id}")).collect(),
+        url: chart_url(&state.site_url, &ids),
+        subject: object([("series", ids.clone().into()), ("index", index.name().into())]),
+        data,
+        value,
+    }
+    .render(state)
+    .await
+}
+
+/// `compute_series`, its answer keyed as `get_series` keys rows. The route evaluates and bounds the formula; it is
+/// parsed here too, for the series its cite names and whether its answer is row by row, and fails as the route would.
+async fn compute(state: &Call<'_>, args: &Args) -> Result<String, Failure> {
+    let text = args.need("formula")?;
+    let formula = Formula::parse(text).map_err(|error| fix(without_example(&error.to_string())))?;
+    let ids = formula.series().iter().map(ToString::to_string).collect::<Vec<_>>();
+    let index = args.index()?;
+    // A row-by-row answer is capped as `get_series` rows are, so the route reads no row past it; a reduction reads
+    // its whole range.
+    let cap = formula.is_column().then_some(MAX_ROWS);
+    let mut query = match index {
+        Some(index) => selection(state, args, index, cap).await?,
+        None if ["at", "start", "end", "last"].iter().any(|name| args.get(name).is_some()) => {
+            return Err(fix("compute needs `index` to select rows by `at`, `start`, `end` or `last`"));
+        }
+        None => Map::new(),
+    };
+    query.insert("formula".to_owned(), text.into());
+    query.insert("index".to_owned(), index.map(|index| index.name()).into());
+    let (path, got) = state.reply("compute_series", &query).await?;
+    let height = got.as_of;
+    let data = got.canonical.clone().unwrap_or(path);
+    let names = ["value".to_owned()];
+    let (answer, value) = match index.filter(|_| formula.is_column()) {
+        Some(index) => {
+            let column = serde_json::from_slice::<Column>(&got.body).map_err(invalid_json)?;
+            capped(args.tool, index, column.start, column.end)?;
+            (Computed::Column(table(index, column.start, &names, vec![column.data])), None)
+        }
+        None => {
+            let answer = got.json()?;
+            let value = from_str::<Single>(answer.get()).ok().and_then(|single| cited(single.value));
+            (Computed::Whole(answer), value)
+        }
+    };
+    // Numbers alone read no series: the request is all there is to cite.
+    let (source, url, subject) = if ids.is_empty() {
+        (vec![data.clone()], format!("{}{data}", state.site_url), Map::new())
+    } else {
+        let subject = object([("series", ids.clone().into()), ("index", index.map(|index| index.name()).into())]);
+        (ids.iter().map(|id| format!("series:{id}")).collect(), chart_url(&state.site_url, &ids), subject)
+    };
+    Answer { height, source, url, subject, data, value, ..Answer::new(answer) }
+        .render(state)
+        .await
+}
+
+/// A row-by-row formula's answer, `{index, start, end, data}`.
+#[derive(Deserialize)]
+struct Column<'a> {
+    start: usize,
+    end: usize,
+    #[serde(borrow)]
+    data: Vec<&'a RawValue>,
+}
+
+/// `{value}`, a reduction's answer.
+#[derive(Deserialize)]
+#[serde(deny_unknown_fields)]
+struct Single<'a> {
+    #[serde(borrow)]
+    value: &'a RawValue,
+}
+
+#[derive(Serialize)]
+#[serde(untagged)]
+enum Computed<'a> {
+    Column(Table<'a>),
+    Whole(Box<RawValue>),
+}
+
+/// Refuses rows `start..end` past [`MAX_ROWS`], which a capped [`selection`] shows by reading one row more.
+fn capped(tool: &Tool, index: Index, start: usize, end: usize) -> Result<(), Failure> {
+    if end.saturating_sub(start) <= MAX_ROWS {
+        return Ok(());
+    }
+    let reduce = if matches!(tool.kind, Kind::Compute) { "reduce it (count, max, mean, last, ...), " } else { "" };
+    Err(fix(format!(
+        "That range holds more than {MAX_ROWS} rows of {index}, the most one call returns: {reduce}narrow it, use \
+         `last`, or use a coarser index"
+    )))
+}
+
+/// The `start`, `end` and `limit` selecting the rows `args` asks for: `at` one row, `last` the newest N, `start` and
+/// `end` a range, none the latest. With a `cap`, a range reads one row more, which shows it is over the cap.
+async fn selection(
+    state: &Call<'_>,
+    args: &Args,
+    index: Index,
+    cap: Option<usize>,
+) -> Result<Map<String, Value>, Failure> {
+    let (at, last, start, end) = (args.point("at"), args.integer("last"), args.point("start"), args.point("end"));
+    let range = start.is_some() || end.is_some();
+    if usize::from(at.is_some()) + usize::from(last.is_some()) + usize::from(range) > 1 {
+        return Err(fix(format!("{} takes one of `at`, `last` or `start`/`end`", args.tool.name)));
+    }
+    let limit = Value::from(cap.map(|cap| cap + 1));
+    Ok(if let Some(at) = at {
+        object([("start", state.point(index, at, false).await?), ("limit", 1.into())])
+    } else if let Some(last) = last {
+        object([("start", (-last).into()), ("limit", limit)])
+    } else if range {
+        let start = match start {
+            Some(start) => state.point(index, start, false).await?,
+            None => Value::Null,
+        };
+        let end = match end {
+            Some(end) => state.point(index, end, true).await?,
+            None => Value::Null,
+        };
+        object([("start", start), ("end", end), ("limit", limit)])
+    } else {
+        object([("start", (-1).into())])
+    })
+}
+
+/// `{columns: [key, ...names], rows: [[key, ...values]]}`: `columns` from row `start`, each row keyed by its date or
+/// number on `index`.
+fn table<'a>(index: Index, start: usize, names: &'a [String], columns: Vec<Vec<&'a RawValue>>) -> Table<'a> {
+    Table { index, start, names, columns }
+}
+
+/// [`table`]'s answer, written straight from the API's cells.
+struct Table<'a> {
+    index: Index,
+    start: usize,
+    names: &'a [String],
+    columns: Vec<Vec<&'a RawValue>>,
+}
+
+impl Serialize for Table<'_> {
+    fn serialize<S: Serializer>(&self, serializer: S) -> Result<S::Ok, S::Error> {
+        let mut header = vec![key_name(self.index)];
+        header.extend(self.names.iter().map(String::as_str));
+        let mut table = serializer.serialize_map(Some(2))?;
+        table.serialize_entry("columns", &header)?;
+        table.serialize_entry("rows", &Rows(self))?;
+        table.end()
+    }
+}
+
+struct Rows<'a>(&'a Table<'a>);
+
+impl Serialize for Rows<'_> {
+    fn serialize<S: Serializer>(&self, serializer: S) -> Result<S::Ok, S::Error> {
+        let table = self.0;
+        let count = table.columns.first().map_or(0, Vec::len);
+        serializer.collect_seq((0..count).map(|row| Row(table, row)))
+    }
+}
+
+/// `[key, ...values]`, a missing cell `null`.
+struct Row<'a>(&'a Table<'a>, usize);
+
+impl Serialize for Row<'_> {
+    fn serialize<S: Serializer>(&self, serializer: S) -> Result<S::Ok, S::Error> {
+        let Row(table, row) = *self;
+        let mut cells = serializer.serialize_seq(Some(1 + table.columns.len()))?;
+        cells.serialize_element(&row_key(table.index, table.start + row))?;
+        for column in &table.columns {
+            cells.serialize_element(&column.get(row))?;
+        }
+        cells.end()
+    }
+}
+
+/// A row's date on a calendar index (its UTC time on one finer than a day), else its number.
+fn row_key(index: Index, row: usize) -> Value {
+    if let Some(date) = index.index_to_date(row) {
+        return date.to_string().into();
+    }
+    if let Some(time) = index.index_to_timestamp(row) {
+        return time.to_iso8601().into();
+    }
+    row.into()
+}
+
+fn key_name(index: Index) -> &'static str {
+    match index {
+        Index::Height => "height",
+        Index::HalvingEpoch | Index::DifficultyEpoch => "epoch",
+        _ if index.is_date_based() => "date",
+        _ => "row",
+    }
+}
+
+async fn get_block(state: &Call<'_>, args: &Args) -> Result<String, Failure> {
+    let hash = block_hash(state, args).await?;
+    let mut arguments = args.parameters();
+    arguments.insert("hash".to_owned(), hash.as_str().into());
+    // Without `txs_start`, the block's first transactions.
+    arguments.entry("start_index").or_insert(0.into());
+    let answer = bundle(state, args, &BLOCK, &arguments).await?;
+    let height = answer.answer.get("block").and_then(AsOf::read);
+    Answer {
+        height,
+        url: format!("{}/explorer/block/{hash}", state.site_url),
+        subject: object([("hash", hash.into())]),
+        ..answer
+    }
+    .render(state)
+    .await
+}
+
+/// The hash of the block `block` names: a height, a hash, `tip`, or a date or time (the last block at or before it).
+async fn block_hash(state: &Call<'_>, args: &Args) -> Result<String, Failure> {
+    let block = args.point("block").ok_or_else(|| args.tool.missing("block"))?;
+    if let Some(height) = block.height() {
+        return state
+            .text("get_block_hash_by_height", &object([("height", height.into())]))
+            .await;
+    }
+    let text = match block {
+        Point::Text("tip") => return state.text("get_block_tip_hash", &Map::new()).await,
+        Point::Text(text) => text,
+        Point::Number(_) => "",
+    };
+    let hash = text.to_ascii_lowercase();
+    if is_hash(&hash) {
+        return Ok(hash);
+    }
+    let time = text
+        .parse::<Date>()
+        .map(Timestamp::from)
+        .ok()
+        .or_else(|| text.parse::<jiff::Timestamp>().ok().map(Timestamp::from))
+        .ok_or_else(|| {
+            fix(format!(
+                "get_block's `block` takes a height, a hash, `tip`, or a date or time, not `{}`",
+                scalar(&block.value())
+            ))
+        })?;
+    let (_, found) = state
+        .read("get_block_by_timestamp", &object([("timestamp", (*time).into())]))
+        .await?;
+    found["hash"]
+        .as_str()
+        .map(str::to_owned)
+        .ok_or_else(|| Failure::from("Bitview API's block by timestamp has no `hash`".to_owned()))
+}
+
+async fn get_transaction(state: &Call<'_>, args: &Args) -> Result<String, Failure> {
+    let site = &state.site_url;
+    let mut arguments = args.parameters();
+    if let Some(kind) = args.text("kind") {
+        if args.get("txid").is_some() {
+            return Err(fix("get_transaction takes `txid` or `kind`, not both"));
+        }
+        args.read_by(state, &["get_kind_txs"], false)?;
+        arguments.insert("kind".to_owned(), kind.into());
+        let (path, answer) = state.read_raw("get_kind_txs", &arguments).await?;
+        return Answer {
+            url: format!("{site}/explorer/"),
+            source: vec![path.clone()],
+            data: path,
+            ..Answer::new(answer)
+        }
+        .render(state)
+        .await;
+    }
+    let txid = args.text("txid").ok_or_else(|| fix("get_transaction needs `txid`, or `kind`"))?;
+    arguments.insert("txid".to_owned(), txid.into());
+    arguments.insert("txids".to_owned(), json!([txid]));
+    let mut answer = bundle(state, args, &TX, &arguments).await?;
+    // One txid asked, one time answered.
+    answer.answer.edit("first_seen", |first_seen| match first_seen {
+        Value::Array(mut times) => times.pop().unwrap_or_default(),
+        other => other,
+    })?;
+    // Spends come in output order; each names its output, so none is read by position.
+    answer.answer.edit("outspends", |mut outspends| {
+        if let Value::Array(spends) = &mut outspends {
+            for (vout, spend) in spends.iter_mut().enumerate() {
+                if let Value::Object(fields) = spend {
+                    *fields = iter::once(("vout".to_owned(), Value::from(vout)))
+                        .chain(mem::take(fields))
+                        .collect();
+                }
+            }
+        }
+        outspends
+    })?;
+    Answer {
+        url: format!("{site}/explorer/tx/{txid}"),
+        subject: object([("txid", txid.into())]),
+        ..answer
+    }
+    .render(state)
+    .await
+}
+
+async fn get_address(state: &Call<'_>, args: &Args) -> Result<String, Failure> {
+    let address = args.need("address")?;
+    let mut arguments = args.parameters();
+    arguments.insert("address".to_owned(), address.into());
+    let answer = bundle(state, args, &ADDRESS, &arguments).await?;
+    Answer {
+        url: format!("{}/explorer/address/{}", state.site_url, encode_component(address)),
+        subject: object([("address", address.into())]),
+        ..answer
+    }
+    .render(state)
+    .await
+}
+
+async fn get_mempool(state: &Call<'_>, args: &Args) -> Result<String, Failure> {
+    let answer = bundle(state, args, &MEMPOOL, &Map::new()).await?;
+    Answer { url: format!("{}/explorer/", state.site_url), ..answer }
+        .render(state)
+        .await
+}
+
+async fn get_mining(state: &Call<'_>, args: &Args) -> Result<String, Failure> {
+    let site = &state.site_url;
+    let pool = args.text("pool");
+    let mut arguments = args.parameters();
+    arguments.insert("slug".to_owned(), pool.into());
+    let answer = match pool {
+        Some(slug) => Answer {
+            url: format!("{site}/miners/{}/", encode_component(slug)),
+            subject: object([("slug", slug.into())]),
+            ..bundle(state, args, &POOL, &arguments).await?
+        },
+        None => Answer {
+            url: format!("{site}/miners/"),
+            ..bundle(state, args, &MINING, &arguments).await?
+        },
+    };
+    answer.render(state).await
+}
+
+async fn get_distribution(state: &Call<'_>, args: &Args) -> Result<String, Failure> {
+    let at = args.get("at").is_some();
+    let (operation, page) = match args.need("kind")? {
+        "urpd" if at => ("get_urpd", "/studio/"),
+        "urpd" => ("get_urpd_latest", "/studio/"),
+        "utxo_diff" if at => ("get_utxo_set_diff", "/studio/"),
+        "utxo_diff" => return Err(fix("get_distribution's `utxo_diff` needs `at`, a block height or a date")),
+        "address_breakdown" => ("get_address_breakdown", "/exposed/"),
+        // `exposed`, the one kind left: `check` takes only these four.
+        _ => ("get_exposed_balances", "/exposed/"),
+    };
+    args.read_by(state, &[operation], false)?;
+    let (path, answer) = state.read_raw(operation, &args.parameters()).await?;
+    let height = AsOf::read(&answer);
+    Answer {
+        height,
+        url: format!("{}{page}", state.site_url),
+        source: vec![path.clone()],
+        data: path,
+        ..Answer::new(answer)
+    }
+    .render(state)
+    .await
+}
+
+/// Any operation of the API by its id (all are GET reads), through its route, in the designed envelope. An error
+/// the caller can fix names the operation's arguments and closes with a call of it that works.
+async fn read_api(state: &Call<'_>, args: &Args) -> Result<String, Failure> {
+    let id = args.need("operation")?;
+    let operation = state.catalog.operation(id).ok_or_else(|| {
+        fix(format!("read_api has no operation `{id}`: `operation` takes one of the ids its schema lists"))
+    })?;
+    let arguments = args.get("arguments").and_then(Value::as_object).cloned().unwrap_or_default();
+    let explained = |message: String| Failure {
+        message: format!("{message}. {}", api_usage(id, operation)),
+        fix: true,
+        example: Some(api_example(id, operation)),
+    };
+    let path = tools::api_path(id, &operation.http, &arguments).map_err(explained)?;
+    let got = state.got(&path).await?;
+    if !got.status.is_success() {
+        let failure = refused(got);
+        return Err(if failure.fix { explained(failure.message) } else { failure });
+    }
+    let height = got.as_of;
+    // A series asked by an earlier id cites its current path.
+    let data = got.canonical.clone().unwrap_or(path);
+    let answer = got.json()?;
+    // Only a scalar: an object or list says nothing in a sentence.
+    let value = cited(&answer)
+        .filter(|value| value.len() <= MAX_CITED_VALUE_BYTES && !answer.get().starts_with(['{', '[']));
+    Answer {
+        height,
+        url: format!("{}{data}", state.site_url),
+        source: vec![data.clone()],
+        data,
+        subject: arguments,
+        value,
+        ..Answer::new(answer)
+    }
+    .render(state)
+    .await
+}
+
+/// `` `get_stale_tips_below` takes `height`* (integer): A block height... ``, from its generated tool's schema.
+fn api_usage(id: &str, operation: &ManifestOperation) -> String {
+    let schema = &operation.tool["inputSchema"];
+    let required = schema["required"].as_array().map(Vec::as_slice).unwrap_or_default();
+    let arguments = schema["properties"]
+        .as_object()
+        .into_iter()
+        .flatten()
+        .map(|(name, property)| {
+            let star = if required.iter().any(|known| known == name) { "*" } else { "" };
+            let kind = property["type"].as_str().unwrap_or("a value");
+            match property["description"].as_str() {
+                Some(description) => format!("`{name}`{star} ({kind}): {}", first_sentence(description)),
+                None => format!("`{name}`{star} ({kind})"),
+            }
+        })
+        .collect::<Vec<_>>();
+    if arguments.is_empty() {
+        format!("`{id}` takes no arguments")
+    } else {
+        format!("`{id}` takes {}", arguments.join("; "))
+    }
+}
+
+/// A `read_api` call of `id` that works: each required argument at its schema's first example or choice. Panics
+/// for one that has neither, so the manifest can't make an error close with a call that fails.
+pub fn api_example(id: &str, operation: &ManifestOperation) -> String {
+    let schema = &operation.tool["inputSchema"];
+    let arguments = schema["required"]
+        .as_array()
+        .into_iter()
+        .flatten()
+        .filter_map(Value::as_str)
+        .map(|name| {
+            let property = &schema["properties"][name];
+            let example = &property["examples"][0];
+            let value = if example.is_null() { property["enum"][0].clone() } else { example.clone() };
+            assert!(!value.is_null(), "{id}'s `{name}` has no example: give its type one, then `cargo bindgen`");
+            (name.to_owned(), value)
+        })
+        .collect::<Map<_, _>>();
+    let call = if arguments.is_empty() {
+        json!({ "operation": id })
+    } else {
+        json!({ "operation": id, "arguments": arguments })
+    };
+    call.to_string()
+}
+
+/// Reads `table`'s parts for this call, in its order: those always read, then those `include` names or, when it
+/// names none, those read by default. `arguments` fill each part's route.
+async fn bundle(
+    state: &Call<'_>,
+    args: &Args,
+    table: &[Part],
+    arguments: &Map<String, Value>,
+) -> Result<Answer<Parts>, Failure> {
+    let asked = args.list("include");
+    let named = table
+        .iter()
+        .filter(|part| part.read != Read::Always)
+        .map(|part| part.name)
+        .collect::<Vec<_>>();
+    if let Some(wrong) = asked.iter().find(|name| !named.contains(name)) {
+        return Err(fix(format!("{}'s `include` takes {}, not `{wrong}`", args.tool.name, quoted(&named))));
+    }
+    let parts = table
+        .iter()
+        .filter(|part| match part.read {
+            Read::Always => true,
+            Read::ByDefault => asked.is_empty() || asked.contains(&part.name),
+            Read::Asked => asked.contains(&part.name),
+        })
+        .collect::<Vec<_>>();
+    let operations = parts.iter().map(|part| part.operation).collect::<Vec<_>>();
+    args.read_by(state, &operations, true)?;
+    let reads = try_join_all(parts.iter().map(|part| state.read_raw(part.operation, arguments))).await?;
+    let (source, answers) = reads.into_iter().unzip::<_, _, Vec<String>, Vec<_>>();
+    Ok(Answer {
+        data: source.first().cloned().unwrap_or_default(),
+        source,
+        ..Answer::new(Parts(parts.iter().map(|part| part.name).zip(answers).collect()))
+    })
+}
+
+/// The failure an error answer is, in the API's own words: a 4xx is the caller's to fix.
+fn refused(got: Got) -> Failure {
+    let fix = got.status.is_client_error();
+    let problem = serde_json::from_slice::<Value>(&got.body).ok();
+    let message = match problem.as_ref().and_then(|problem| problem["error"]["message"].as_str()) {
+        Some(message) => format!("Bitview API returned HTTP {}: {}", got.status.as_u16(), without_example(message)),
+        None => got.success().err().unwrap_or_default(),
+    };
+    Failure { message, fix, example: None }
+}
+
+/// An API message without the example it may close with: a query string, where the tool closes with a call.
+fn without_example(message: &str) -> &str {
+    message.split_once(". Example: ").map_or(message, |(message, _)| message)
+}
+
+fn object<const N: usize>(pairs: [(&str, Value); N]) -> Map<String, Value> {
+    pairs.into_iter().map(|(name, value)| (name.to_owned(), value)).collect()
+}
+
+/// 64 lowercase hex digits: a block hash or a txid as the API takes them.
+fn is_hash(text: &str) -> bool {
+    text.len() == 64 && text.bytes().all(|byte| matches!(byte, b'0'..=b'9' | b'a'..=b'f'))
+}
+
+/// Lowercase letters and digits only: `Foundry USA` as `foundryusa`.
+fn normalized(text: &str) -> String {
+    text.chars()
+        .filter(char::is_ascii_alphanumeric)
+        .map(|letter| letter.to_ascii_lowercase())
+        .collect()
+}
+
+fn quoted(names: &[&str]) -> String {
+    names.iter().map(|name| format!("`{name}`")).collect::<Vec<_>>().join(", ")
 }
 
 /// A description's opening sentence: what the series is.
@@ -297,20 +1772,155 @@ fn clipped(title: &str) -> String {
     }
 }
 
+/// One designed call: the API reads it makes take their bytes from one budget.
+struct Call<'a> {
+    state: &'a AppState,
+    tool: &'static Tool,
+    /// The bytes its reads may still take.
+    budget: AtomicUsize,
+}
+
+impl Deref for Call<'_> {
+    type Target = AppState;
+
+    fn deref(&self) -> &AppState {
+        self.state
+    }
+}
+
+impl Call<'_> {
+    /// The path `operation` reads for `arguments`, of which it takes those it has parameters for. An error names the
+    /// tool called, and the call closes with its example.
+    fn route(&self, operation: &str, arguments: &Map<String, Value>) -> Result<String, Failure> {
+        let http = &self
+            .catalog
+            .operation(operation)
+            .ok_or_else(|| format!("The MCP manifest has no operation `{operation}`: run `cargo bindgen`"))?
+            .http;
+        let arguments = arguments
+            .iter()
+            .filter(|(name, _)| http.parameters.iter().any(|parameter| parameter.argument == **name))
+            .map(|(name, value)| (name.clone(), value.clone()))
+            .collect::<Map<_, _>>();
+        tools::api_path(self.tool.name, http, &arguments).map_err(fix)
+    }
+
+    /// Whether `operation` has the parameter `parameter`.
+    fn takes(&self, operation: &str, parameter: &str) -> bool {
+        self.catalog
+            .operation(operation)
+            .is_some_and(|known| known.http.parameters.iter().any(|known| known.argument == parameter))
+    }
+
+    /// `path`'s answer whatever its status, its bytes taken from the budget.
+    async fn got(&self, path: &str) -> Result<Got, Failure> {
+        let got = self.answer(path, self.budget.load(Relaxed)).await?;
+        self.budget
+            .try_update(Relaxed, Relaxed, |left| left.checked_sub(got.body.len()))
+            .map_err(|_| too_large())?;
+        Ok(got)
+    }
+
+    /// `path`'s answer, or the failure it is.
+    async fn answered(&self, path: &str) -> Result<Got, Failure> {
+        let got = self.got(path).await?;
+        if got.status.is_success() { Ok(got) } else { Err(refused(got)) }
+    }
+
+    async fn reply(&self, operation: &str, arguments: &Map<String, Value>) -> Result<(String, Got), Failure> {
+        let path = self.route(operation, arguments)?;
+        let got = self.answered(&path).await?;
+        Ok((path, got))
+    }
+
+    /// `operation`'s answer parsed, for reading its fields.
+    async fn read(&self, operation: &str, arguments: &Map<String, Value>) -> Result<(String, Value), Failure> {
+        let (path, got) = self.reply(operation, arguments).await?;
+        Ok((path, got.value()?))
+    }
+
+    /// `operation`'s answer as the API wrote it, to pass on.
+    async fn read_raw(
+        &self,
+        operation: &str,
+        arguments: &Map<String, Value>,
+    ) -> Result<(String, Box<RawValue>), Failure> {
+        let (path, got) = self.reply(operation, arguments).await?;
+        Ok((path, got.json()?))
+    }
+
+    async fn text(&self, operation: &str, arguments: &Map<String, Value>) -> Result<String, Failure> {
+        let (_, got) = self.reply(operation, arguments).await?;
+        Ok(got.text()?)
+    }
+
+    /// `operation`'s answer, `None` for one naming nothing: 404, or 400 for an id of the wrong form.
+    async fn found(&self, operation: &str, arguments: &Map<String, Value>) -> Result<Option<Value>, Failure> {
+        let got = self.got(&self.route(operation, arguments)?).await?;
+        if matches!(got.status, StatusCode::NOT_FOUND | StatusCode::BAD_REQUEST) {
+            return Ok(None);
+        }
+        if !got.status.is_success() {
+            return Err(refused(got));
+        }
+        Ok(Some(got.value()?))
+    }
+
+    async fn tip_height(&self) -> Result<u32, Failure> {
+        let text = self.text("get_block_tip_height", &Map::new()).await?;
+        text.parse()
+            .map_err(|_| Failure::from(format!("Bitview API returned a tip height that isn't a number: {text}")))
+    }
+
+    /// A row point as the API takes it. An integer is a block height: the row holding that block, and as an
+    /// exclusive `end` the row after the one holding the block before it, so a range keeps each row its blocks are
+    /// in. Anything else is the API's to read.
+    async fn point(&self, index: Index, point: Point<'_>, end: bool) -> Result<Value, Failure> {
+        let Some(height) = point.height() else {
+            return Ok(point.value());
+        };
+        let row = match (end, height.checked_sub(1)) {
+            (false, _) => self.row(index, height).await?,
+            (true, Some(last)) => self.row(index, last).await? + 1,
+            (true, None) => 0,
+        };
+        Ok(row.into())
+    }
+
+    /// The row of `index` holding block `height`: on an epoch its epoch, on a calendar index the period holding the
+    /// block's time; on `height`, and on an entity index, the number itself.
+    async fn row(&self, index: Index, height: u32) -> Result<usize, Failure> {
+        Ok(match index {
+            Index::HalvingEpoch => (height / chain().halving_interval) as usize,
+            Index::DifficultyEpoch => (height / chain().difficulty_interval) as usize,
+            _ if index.is_date_based() => {
+                let time = self.block_time(height).await?;
+                index.timestamp_to_index(time).ok_or_else(|| {
+                    Failure::from(format!("Block {height}'s time is before the first row of {}", index.name()))
+                })?
+            }
+            _ => height as usize,
+        })
+    }
+
+    /// Block `height`'s time.
+    async fn block_time(&self, height: u32) -> Result<Timestamp, Failure> {
+        let arguments = object([
+            ("series", "timestamp".into()),
+            ("index", "height".into()),
+            ("start", height.into()),
+            ("limit", 1.into()),
+        ]);
+        let (_, times) = self.read("get_series", &arguments).await?;
+        let time = times["data"][0]
+            .as_u64()
+            .and_then(|time| u32::try_from(time).ok())
+            .ok_or_else(|| fix(format!("Block {height} is past the tip")))?;
+        Ok(Timestamp::new(time))
+    }
+}
+
 impl AppState {
-    async fn text(&self, path: &str) -> Result<String, String> {
-        String::from_utf8(self.get(path).await?.body.into()).map_err(|_| "Bitview API returned invalid UTF-8 text".to_owned())
-    }
-
-    async fn json(&self, path: &str) -> Result<Value, String> {
-        parse_json(&self.get(path).await?.body)
-    }
-
-    /// A series' description, indexes, type and unit.
-    async fn series_info(&self, id: &str) -> Result<Value, String> {
-        self.json(&format!("/api/series/{}", encode_component(id))).await
-    }
-
     /// The id `id` answers as now (an earlier id names its current one) and its value type (`Dollars`, `Multiple`).
     pub(super) async fn series_cited(&self, id: &str) -> Result<(String, Option<String>), String> {
         let got = self.get(&format!("/api/series/{}", encode_component(id))).await?;
@@ -319,12 +1929,7 @@ impl AppState {
             .as_deref()
             .and_then(|link| link.strip_prefix("/api/series/"))
             .unwrap_or(id);
-        let info = parse_json(&got.body)?;
+        let info: Value = serde_json::from_slice(&got.body).map_err(invalid_json)?;
         Ok((current.to_owned(), info["type"].as_str().map(str::to_owned)))
     }
-}
-
-/// An API answer's body as JSON.
-fn parse_json(body: &[u8]) -> Result<Value, String> {
-    serde_json::from_slice(body).map_err(|error| format!("Bitview API returned invalid JSON: {error}"))
 }

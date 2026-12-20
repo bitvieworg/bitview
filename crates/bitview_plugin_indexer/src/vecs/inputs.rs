@@ -1,21 +1,17 @@
 use bitview_primitives::{TxInIndex, TxOutIndex, TypeIndex};
 use bitview_traversable::{Compact, Traversable};
 use brk_error::Result;
-use brk_types::{Height, OutPoint, OutputType, Sats, TxIndex, Version};
+use brk_types::{Height, OutPoint, OutputType, Sats, TxIndex, Version, Vout};
 use vecdb::{
-    AnyStoredVec, Budgeted, Database, ImportableVec, PcoVec, Rw, StorageMode, UnaryTransform,
+    AnyStoredVec, AnyVec, Budgeted, Database, ImportableVec, PcoVec, ReadableBoxedVec,
+    ReadableCloneableVec, ReadableVec, Rw, StorageMode, UnaryTransform, VecIndex,
 };
+
+use super::lazy_mapped::{ChunkMapper, LazyMappedVec};
 
 /// A coinbase input spends no output: it publishes 0, not the `Sats::MAX` it is stored as, and
 /// none of its relations to one (null, not their maximum-value markers).
 struct CoinbaseSpendsNothing;
-
-impl UnaryTransform<OutPoint, Option<OutPoint>> for CoinbaseSpendsNothing {
-    #[inline]
-    fn apply(value: OutPoint) -> Option<OutPoint> {
-        value.is_not_coinbase().then_some(value)
-    }
-}
 
 impl UnaryTransform<TxOutIndex, Option<TxOutIndex>> for CoinbaseSpendsNothing {
     #[inline]
@@ -38,6 +34,186 @@ impl UnaryTransform<Sats, Sats> for CoinbaseSpendsNothing {
     }
 }
 
+/// Shared monotonic `TxOutIndex -> OutPoint(TxIndex, Vout)` resolver backed by the block/tx
+/// boundary vectors (`outputs.first_txout_index`, `transactions.first_tx_index`,
+/// `transactions.first_txout_index`). Reused by both [`LazyOutPointVec`] and lazy address-bytes
+/// vectors.
+#[derive(Clone)]
+pub struct TxOutResolver {
+    block_first_txout: ReadableBoxedVec<Height, TxOutIndex>,
+    block_first_tx: ReadableBoxedVec<Height, TxIndex>,
+    tx_first_txout: ReadableBoxedVec<TxIndex, TxOutIndex>,
+}
+
+/// Tiny per-walk cache of the last resolved block's output/tx bounds.
+#[derive(Default, Clone, Copy)]
+pub struct BlockHint {
+    valid: bool,
+    out_start: usize,
+    out_end: usize,
+    tx_start: usize,
+    tx_end: usize,
+}
+
+impl TxOutResolver {
+    pub(crate) fn new(
+        block_first_txout: &(impl ReadableCloneableVec<Height, TxOutIndex> + ?Sized),
+        block_first_tx: &(impl ReadableCloneableVec<Height, TxIndex> + ?Sized),
+        tx_first_txout: &(impl ReadableCloneableVec<TxIndex, TxOutIndex> + ?Sized),
+    ) -> Self {
+        Self {
+            block_first_txout: block_first_txout.read_only_boxed_clone(),
+            block_first_tx: block_first_tx.read_only_boxed_clone(),
+            tx_first_txout: tx_first_txout.read_only_boxed_clone(),
+        }
+    }
+
+    pub(crate) fn version(&self) -> Version {
+        self.block_first_txout.version()
+            + self.block_first_tx.version()
+            + self.tx_first_txout.version()
+    }
+
+    pub(crate) fn resolve_with_hint(
+        &self,
+        txout: TxOutIndex,
+        hint: &mut BlockHint,
+    ) -> Option<OutPoint> {
+        if txout == TxOutIndex::COINBASE {
+            return None;
+        }
+        let target = txout.to_usize();
+        let (tx_start, tx_end) = if hint.valid && target >= hint.out_start && target < hint.out_end
+        {
+            (hint.tx_start, hint.tx_end)
+        } else {
+            let blocks = self.block_first_txout.len();
+            if blocks == 0 {
+                return None;
+            }
+            let mut lo = 0usize;
+            let mut hi = blocks;
+            while lo + 1 < hi {
+                let mid = lo + ((hi - lo) >> 1);
+                if self
+                    .block_first_txout
+                    .collect_one_at(mid)
+                    .is_some_and(|v| v.to_usize() <= target)
+                {
+                    lo = mid;
+                } else {
+                    hi = mid;
+                }
+            }
+            let out_start = self.block_first_txout.collect_one_at(lo)?.to_usize();
+            let out_end = if lo + 1 < blocks {
+                self.block_first_txout.collect_one_at(lo + 1)?.to_usize()
+            } else {
+                usize::MAX
+            };
+            let tx_start = self.block_first_tx.collect_one_at(lo)?.to_usize();
+            let tx_end = if lo + 1 < blocks {
+                self.block_first_tx.collect_one_at(lo + 1)?.to_usize()
+            } else {
+                self.tx_first_txout.len()
+            };
+            *hint = BlockHint {
+                valid: true,
+                out_start,
+                out_end,
+                tx_start,
+                tx_end,
+            };
+            (tx_start, tx_end)
+        };
+
+        if tx_start >= tx_end {
+            return None;
+        }
+        let mut lo = tx_start;
+        let mut hi = tx_end;
+        while lo + 1 < hi {
+            let mid = lo + ((hi - lo) >> 1);
+            if self
+                .tx_first_txout
+                .collect_one_at(mid)
+                .is_some_and(|v| v.to_usize() <= target)
+            {
+                lo = mid;
+            } else {
+                hi = mid;
+            }
+        }
+        let first = self.tx_first_txout.collect_one_at(lo)?.to_usize();
+        let vout = target.checked_sub(first)?;
+        Some(OutPoint::new(TxIndex::from(lo), Vout::from(vout)))
+    }
+}
+
+impl ChunkMapper<TxOutIndex, Option<OutPoint>> for TxOutResolver {
+    fn version(&self) -> Version {
+        TxOutResolver::version(self)
+    }
+
+    fn map_one(&self, txout: TxOutIndex) -> Option<Option<OutPoint>> {
+        let mut hint = BlockHint::default();
+        Some(self.resolve_with_hint(txout, &mut hint))
+    }
+
+    fn map_batch(&self, txouts: &[TxOutIndex], out: &mut Vec<Option<OutPoint>>) -> bool {
+        let mut hint = BlockHint::default();
+        out.reserve(txouts.len());
+        out.extend(
+            txouts
+                .iter()
+                .map(|&txout| self.resolve_with_hint(txout, &mut hint)),
+        );
+        true
+    }
+}
+
+/// Lazily derives each input's `(tx_index, vout)` outpoint from `inputs.txout_index` and the
+/// monotonic block/tx output boundary vectors, saving ~11.6 GB of stored `PcoVec<TxInIndex,
+/// OutPoint>` on disk with exact series parity.
+pub type LazyOutPointVec = LazyMappedVec<TxInIndex, TxOutIndex, Option<OutPoint>, TxOutResolver>;
+
+impl LazyOutPointVec {
+    /// Resolves a single `TxOutIndex` to its `(tx_index, vout)` outpoint
+    /// (`Some(OutPoint::COINBASE)` for coinbase, `None` if unresolvable).
+    pub fn resolve_txout(&self, txout: TxOutIndex) -> Option<OutPoint> {
+        let mut hint = BlockHint::default();
+        self.resolve_txout_with_hint(txout, &mut hint)
+    }
+
+    /// Resolves a single `TxOutIndex` using a caller-reused [`BlockHint`]. Returns
+    /// `Some(OutPoint::COINBASE)` for coinbase inputs and `None` if a non-coinbase output
+    /// cannot be resolved.
+    pub fn resolve_txout_with_hint(&self, txout: TxOutIndex, hint: &mut BlockHint) -> Option<OutPoint> {
+        if txout == TxOutIndex::COINBASE {
+            Some(OutPoint::COINBASE)
+        } else {
+            self.mapper().resolve_with_hint(txout, hint)
+        }
+    }
+
+    /// Collects the raw `OutPoint` at `index` (`OutPoint::COINBASE` for coinbase).
+    pub fn collect_one_raw_at(&self, index: usize) -> Option<OutPoint> {
+        let txout = self.source().collect_one_at(index)?;
+        self.resolve_txout(txout)
+    }
+
+    /// Collects raw `OutPoint`s across `[from, to)` (`OutPoint::COINBASE` for coinbase),
+    /// returning `None` if any non-coinbase input cannot be resolved.
+    pub fn collect_raw_range_at(&self, from: usize, to: usize) -> Option<Vec<OutPoint>> {
+        let txouts = self.source().collect_range_at(from, to);
+        let mut hint = BlockHint::default();
+        txouts
+            .into_iter()
+            .map(|txout| self.resolve_txout_with_hint(txout, &mut hint))
+            .collect()
+    }
+}
+
 #[derive(Traversable)]
 pub struct InputsVecs<M: StorageMode = Rw> {
     /// Global zero-based transaction-input index in canonical blockchain order.
@@ -48,8 +224,7 @@ pub struct InputsVecs<M: StorageMode = Rw> {
     /// Previous-output reference encoded as the global transaction index and
     /// zero-based output position within that transaction; null for a coinbase
     /// input, which spends none.
-    // Stored as the maximum of each component for a coinbase input.
-    pub outpoint: Compact<PcoVec<TxInIndex, OutPoint>, Option<OutPoint>, M>,
+    pub outpoint: LazyOutPointVec,
     /// The output the input spends; null for a coinbase input.
     // Stored as `u64::MAX` for a coinbase input.
     pub txout_index: Compact<PcoVec<TxInIndex, TxOutIndex>, Option<TxOutIndex>, M>,
@@ -74,19 +249,19 @@ pub struct InputsVecs<M: StorageMode = Rw> {
 }
 
 impl InputsVecs {
-    pub fn import(db: &Database, version: Version) -> Result<Self> {
-        let (first_txin_index, outpoint, txout_index, tx_index, output_type, type_index, value) = parallel_import! {
+    pub fn import(db: &Database, version: Version, resolver: TxOutResolver) -> Result<Self> {
+        let (first_txin_index, txout_index, tx_index, output_type, type_index, value) = parallel_import! {
             first_txin_index = PcoVec::import(db, "first_txin_index", version),
-            outpoint = PcoVec::import(db, "outpoint", version),
             txout_index = PcoVec::import(db, "spent_txout_index", version),
             tx_index = PcoVec::import(db, "input_tx_index", version),
             output_type = PcoVec::import(db, "output_type", version),
             type_index = PcoVec::import(db, "type_index", version),
             value = PcoVec::import(db, "input_value", version),
         };
+        let outpoint = LazyMappedVec::new("outpoint", version, &txout_index, resolver);
         Ok(Self {
             first_txin_index,
-            outpoint: Compact::named_with::<CoinbaseSpendsNothing>(outpoint, "outpoint"),
+            outpoint,
             txout_index: Compact::named_with::<CoinbaseSpendsNothing>(
                 txout_index,
                 "spent_txout_index",
@@ -101,7 +276,6 @@ impl InputsVecs {
     pub fn iter_any(&self) -> impl Iterator<Item = &dyn AnyStoredVec> {
         [
             &self.first_txin_index as &dyn AnyStoredVec,
-            &*self.outpoint,
             &*self.txout_index,
             &self.tx_index,
             &self.output_type,

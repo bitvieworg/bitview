@@ -1,15 +1,14 @@
 use bitview_primitives::{AddrHash, ByAddrType, TypeIndex};
 
-use super::{AddrIndexOutPoint, AddrIndexTxIndex};
+use super::{AddrIndexOutPoint, AddrIndexTxIndex, Utxos, deferred_h2i::DeferredH2iSpool};
 use brk_store::Store;
 use brk_types::{TxIndex, TxidPrefix, Unit};
 
-use super::Utxos;
-
 pub struct TransactionStoresMut<'a> {
     pub addr_hashes: &'a mut ByAddrType<Store<AddrHash, TypeIndex>>,
-    pub addr_tx_indexes: &'a mut ByAddrType<Store<AddrIndexTxIndex, Unit>>,
-    pub addr_unspent_outpoints: &'a mut ByAddrType<Store<AddrIndexOutPoint, Unit>>,
-    pub txid_prefixes: &'a mut Store<TxidPrefix, TxIndex>,
+    pub h2i_spool: Option<&'a mut DeferredH2iSpool>,
+    pub addr_tx_indexes: Option<&'a mut ByAddrType<Store<AddrIndexTxIndex, Unit>>>,
+    pub addr_unspent_outpoints: Option<&'a mut ByAddrType<Store<AddrIndexOutPoint, Unit>>>,
+    pub txid_prefixes: Option<&'a mut Store<TxidPrefix, TxIndex>>,
     pub utxos: &'a mut Utxos,
 }

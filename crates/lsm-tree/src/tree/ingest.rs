@@ -2,7 +2,12 @@ use crate::{
     InternalValue, RecordBytes, Result, Slice, Table, Tree, ValueType,
     file::TABLES_FOLDER,
     key::InternalKey,
-    table::{multi_writer::MultiWriter, writer::WriterOptions},
+    table::{
+        filter::BloomConstructionPolicy,
+        multi_writer::MultiWriter,
+        writer::{WriteMode, WriterOptions},
+    },
+    version::canonical_level,
 };
 
 // Use L1 encoding policies, then publish completed tables into L0.
@@ -26,16 +31,43 @@ impl<'a, K: RecordBytes, V: RecordBytes> Ingestion<'a, K, V> {
     ///
     /// Returns an error when the table writer cannot be created.
     pub fn new(tree: &'a Tree) -> Result<Self> {
+        Self::with_options(
+            tree,
+            ENCODING_LEVEL,
+            tree.config.filter_policy.bloom_at(ENCODING_LEVEL),
+            WriteMode::Cached,
+        )
+    }
+
+    /// Starts a direct-to-bottom-level bulk ingestion for `tree` using bottom-level encoding
+    /// policies, `F_NOCACHE` writes, and batched parallel LZ4 compression.
+    /// Publish with [`Self::finish_replace_bottom`].
+    ///
+    /// # Errors
+    ///
+    /// Returns an error when the table writer cannot be created.
+    pub fn new_bulk(tree: &'a Tree) -> Result<Self> {
+        let last_level = tree.versions.load().level_count() - 1;
+        let bloom = if tree.config.expect_point_read_hits {
+            None
+        } else {
+            tree.config.filter_policy.bloom_at(last_level)
+        };
+        Self::with_options(tree, last_level, bloom, WriteMode::Bulk)
+    }
+
+    fn with_options(
+        tree: &'a Tree,
+        level: usize,
+        bloom: Option<BloomConstructionPolicy>,
+        mode: WriteMode,
+    ) -> Result<Self> {
         let config = &tree.config;
         let writer = MultiWriter::new(
             config.path.join(TABLES_FOLDER),
             tree.table_id_counter.clone(),
             64 * 1_024 * 1_024,
-            WriterOptions::new(
-                config,
-                ENCODING_LEVEL,
-                config.filter_policy.bloom_at(ENCODING_LEVEL),
-            ),
+            WriterOptions::new(config, level, bloom, mode),
         )?;
 
         Ok(Self {
@@ -79,7 +111,16 @@ impl<'a, K: RecordBytes, V: RecordBytes> Ingestion<'a, K, V> {
             u32::try_from(value.as_ref().len()).is_ok(),
             "value exceeds 4 GiB"
         );
-        self.validate_key(&key);
+        #[cfg(debug_assertions)]
+        {
+            if let Some(previous) = &self.last_key {
+                debug_assert!(
+                    key > *previous,
+                    "ingestion keys must be strictly increasing"
+                );
+            }
+            self.last_key = Some(key.clone());
+        }
         self.writer.write(InternalValue {
             key: InternalKey {
                 user_key: key,
@@ -96,42 +137,77 @@ impl<'a, K: RecordBytes, V: RecordBytes> Ingestion<'a, K, V> {
     ///
     /// Returns an error when tables cannot be finalized, recovered, or published.
     pub fn finish(self) -> Result<()> {
-        // Finishing an empty writer removes its file.
-        let (folder, outputs) = self.writer.finish()?;
-        if outputs.is_empty() {
+        let Self { writer, tree, .. } = self;
+        let tables = Self::finish_tables(writer, tree, 0)?;
+        if tables.is_empty() {
             return Ok(());
         }
 
-        let global_seqno = self.tree.seqno.next();
-        let tables = outputs
+        tree.versions.publish(&tree.config.path, |current| {
+            Ok(current.with_new_l0_run(&tables))
+        })
+    }
+
+    /// Persists and atomically publishes the ingested tables directly into the bottom level,
+    /// replacing any existing tables (such as leftovers from an interrupted build) without
+    /// triggering compaction.
+    ///
+    /// # Errors
+    ///
+    /// Returns an error when tables cannot be finalized, recovered, or published.
+    pub fn finish_replace_bottom(self) -> Result<()> {
+        let Self { writer, tree, .. } = self;
+        let last_level = tree.versions.load().level_count() - 1;
+        // Only the bottom level holds tables after replace, so canonical L1 is last_level -> 1,
+        // matching `Tree::recover_tables` on restart.
+        let canonical = canonical_level(last_level, last_level);
+        let tables = Self::finish_tables(writer, tree, canonical)?;
+
+        let mut replaced = Vec::new();
+        let published = tree.versions.try_publish(&tree.config.path, |current| {
+            replaced.extend(current.iter_tables().cloned());
+            if replaced.is_empty() && tables.is_empty() {
+                return Ok(None);
+            }
+            let old_ids = replaced.iter().map(Table::id).collect();
+            Ok(Some(current.with_merge(&old_ids, &tables, last_level)))
+        });
+
+        if let Err(error) = published {
+            for table in tables {
+                table.mark_as_deleted();
+            }
+            return Err(error);
+        }
+
+        for table in replaced {
+            table.mark_as_deleted();
+        }
+        Ok(())
+    }
+
+    fn finish_tables(
+        writer: MultiWriter<K, V>,
+        tree: &Tree,
+        canonical: usize,
+    ) -> Result<Vec<Table>> {
+        // Finishing an empty writer removes its file.
+        let (folder, outputs) = writer.finish()?;
+        if outputs.is_empty() {
+            return Ok(Vec::new());
+        }
+        let global_seqno = tree.seqno.next();
+        outputs
             .into_iter()
             .map(|table_id| {
                 Table::recover(
                     folder.join(table_id.to_string()),
                     global_seqno,
-                    self.tree.id,
-                    0,
-                    &self.tree.config,
+                    tree.id,
+                    canonical,
+                    &tree.config,
                 )
             })
-            .collect::<Result<Vec<_>>>()?;
-
-        self.tree
-            .versions
-            .publish(&self.tree.config.path, |current| {
-                Ok(current.with_new_l0_run(&tables))
-            })
+            .collect()
     }
-
-    #[cfg(debug_assertions)]
-    fn validate_key(&mut self, key: &K) {
-        if let Some(previous) = &self.last_key {
-            debug_assert!(key > previous, "ingestion keys must be strictly increasing");
-        }
-        self.last_key = Some(key.clone());
-    }
-
-    #[cfg(not(debug_assertions))]
-    #[allow(clippy::unused_self, clippy::needless_pass_by_ref_mut)]
-    fn validate_key(&mut self, _key: &K) {}
 }

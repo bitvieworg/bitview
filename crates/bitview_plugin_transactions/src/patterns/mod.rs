@@ -1,6 +1,6 @@
 mod coinjoin;
-mod compute;
 mod import;
 mod vecs;
 
+pub(crate) use coinjoin::Candidate;
 pub use vecs::Vecs;

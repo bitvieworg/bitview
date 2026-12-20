@@ -41,16 +41,29 @@ impl Set {
         tree_path: &Path,
         transition: impl FnOnce(&Version) -> Result<Version>,
     ) -> Result<()> {
+        self.try_publish(tree_path, |current| transition(current).map(Some))?;
+        Ok(())
+    }
+
+    /// Persists and atomically publishes a version transition when `transition` returns `Some`.
+    /// Returns whether a new version was published.
+    pub fn try_publish(
+        &self,
+        tree_path: &Path,
+        transition: impl FnOnce(&Version) -> Result<Option<Version>>,
+    ) -> Result<bool> {
         let _publish = self
             .publish_lock
             .lock()
             .unwrap_or_else(PoisonError::into_inner);
         let current = self.latest.load_full();
-        let next = transition(&current)?;
+        let Some(next) = transition(&current)? else {
+            return Ok(false);
+        };
 
         next.persist(tree_path)?;
         self.latest.store(Arc::new(next));
 
-        Ok(())
+        Ok(true)
     }
 }

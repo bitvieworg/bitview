@@ -30,7 +30,7 @@ use bitview_primitives::{
 };
 use bitview_traversable::Traversable;
 use bitview_vecs::IndexSources;
-use brk_types::{Height, OutPoint, OutputType, TxIndex, Version};
+use brk_types::{Height, OutputType, TxIndex, Version};
 use vecdb::{Database, Rw, StorageMode};
 
 use addr::{ScriptVecs, Vecs as AddressesVecs};
@@ -80,7 +80,7 @@ pub struct Vecs<M: StorageMode = Rw> {
     pub tx_index: TxIndexVecs,
     /// Global zero-based transaction-input index in canonical blockchain order. At `txin_index`,
     /// returns the input index itself.
-    txin_index: IdentityVecs<TxInIndex, OutPoint>,
+    txin_index: IdentityVecs<TxInIndex, TxOutIndex>,
     /// Global zero-based transaction-output index in canonical blockchain order. At
     /// `txout_index`, returns the output index itself.
     txout_index: IdentityVecs<TxOutIndex, OutputType>,

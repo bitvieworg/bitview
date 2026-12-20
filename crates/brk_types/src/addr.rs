@@ -8,7 +8,7 @@ use schemars::JsonSchema;
 use serde::{Deserialize, Serialize};
 
 use super::OutputType;
-use crate::{AddressBytes, sha256d};
+use crate::{AddressBytes, Hex, sha256d};
 
 #[cfg(feature = "storage")]
 use vecdb::Formattable;
@@ -24,6 +24,16 @@ use vecdb::Formattable;
 ))]
 pub struct Address(String);
 
+impl Address {
+    /// Encodes a standard address script (P2PKH, P2SH, P2WPKH, P2WSH, P2TR, P2A) without
+    /// `bitcoin::Address`, returning `None` for P2PK and non-standard scripts.
+    pub fn from_standard_script(script: &Script, output_type: OutputType) -> Option<Self> {
+        let mut buf = Vec::with_capacity(64);
+        write_address(script, output_type, &mut buf)
+            .then(|| Self(String::from_utf8(buf).expect("address is ASCII")))
+    }
+}
+
 impl TryFrom<&ScriptBuf> for Address {
     type Error = Error;
     fn try_from(script: &ScriptBuf) -> Result<Self, Self::Error> {
@@ -37,14 +47,9 @@ impl TryFrom<(&ScriptBuf, OutputType)> for Address {
         if matches!(output_type, OutputType::P2PK65 | OutputType::P2PK33) {
             // P2PK has no standard address encoding, use raw pubkey hex
             let bytes = AddressBytes::try_from((script, output_type))?;
-            return Ok(Self(bytes_to_hex(bytes.as_slice())));
+            return Ok(Self(Hex::from(bytes.as_slice()).into()));
         }
-        let mut buf = Vec::with_capacity(64);
-        if write_address(script, output_type, &mut buf) {
-            Ok(Self(String::from_utf8(buf).expect("address is ASCII")))
-        } else {
-            Err(Error::InvalidAddress)
-        }
+        Self::from_standard_script(script, output_type).ok_or(Error::InvalidAddress)
     }
 }
 
@@ -150,12 +155,6 @@ pub(crate) fn write_script_address_field(
     } else {
         out.truncate(start);
     }
-}
-
-fn bytes_to_hex(bytes: &[u8]) -> String {
-    let mut hex = Vec::new();
-    crate::bytes::push_hex(bytes, &mut hex);
-    String::from_utf8(hex).expect("hex is ASCII")
 }
 
 impl FromStr for Address {

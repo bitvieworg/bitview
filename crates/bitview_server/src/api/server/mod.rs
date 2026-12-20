@@ -51,17 +51,15 @@ pub(super) fn add_routes(router: ApiRouter<AppState>) -> ApiRouter<AppState> {
         |op| op.id("get_version").tag(tags::SERVER).mcp_ignore().summary("API version")
             .json_response::<ServerVersion>().not_modified(),
     )).api_route("/api/server/sync", get_with(
-        async |headers: HeaderMap, _: Empty, RequestState(state): RequestState| -> Response {
-            state.respond(&headers, state.chain(), |q| {
-                let sync = q.sync_status()?;
-                // computed_height and blocks_behind derive from these heights;
-                // last_indexed_at derives from the Unix timestamp.
-                let tag = format!(
-                    "sync-{}-{}-{}",
-                    sync.indexed_height, sync.tip_height, *sync.last_indexed_at_unix,
-                );
-                Ok(Answer::ready(tag, Content::json(&sync)?))
-            }).await
+        async |headers: HeaderMap, _: Empty, RequestState(state): RequestState| -> Result<Response> {
+            let sync = state.query.sync(|q| q.sync_status())?;
+            // computed_height and blocks_behind derive from these heights;
+            // last_indexed_at derives from the Unix timestamp.
+            let tag = format!(
+                "sync-{}-{}-{}",
+                sync.indexed_height, sync.tip_height, *sync.last_indexed_at_unix,
+            );
+            Ok(state.respond_now(&headers, Answer::json(tag, move |_| Ok(sync))))
         },
         |op| op.id("get_sync_status").tag(tags::SERVER).summary("Sync status")
             .description("Returns a coherent local index snapshot and the Bitcoin Core tip height the server last saw: \

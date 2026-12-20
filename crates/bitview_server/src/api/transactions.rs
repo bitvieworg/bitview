@@ -6,7 +6,7 @@ use axum::{
     body::Bytes,
     extract::{DefaultBodyLimit, Path, Query as UrlQuery},
     http::HeaderMap,
-    response::Response,
+    response::{IntoResponse, Response},
 };
 use bitview_query::{
     KIND_TXS_PER_REQUEST, Query, RepresentationId, ResolvedConfirmedTx, ResolvedTransaction,
@@ -21,7 +21,7 @@ use tower_http::limit::RequestBodyLimitLayer;
 
 use super::broadcast;
 use crate::{
-    AppState,
+    AppState, Error,
     answer::{Answer, Content, JSON, Settle},
     api::tags,
     etag::Etag,
@@ -178,9 +178,19 @@ pub(super) fn add_routes(router: ApiRouter<AppState>) -> ApiRouter<AppState> {
             .json_response::<Cpfp>().not_modified(),
     )).api_route("/api/v1/tx/{txid}/rbf", get_with(
         async |headers: HeaderMap, Path(TxidParam { txid }): Path<TxidParam>, _: Empty, RequestState(state): RequestState| {
-            state.respond_built(&headers, state.chain(), move |q| {
-                q.tx_rbf_json_resolved(q.resolve_rbf(&txid)?)
-            }).await
+            match state.query.sync(|q| q.empty_rbf_json(&txid)) {
+                Ok(Some((bytes, identity))) => {
+                    state.respond_now(&headers, Answer::identified(bytes, identity))
+                }
+                Err(error) => Error::from(error).into_response(),
+                Ok(None) => {
+                    state
+                        .respond_built(&headers, state.chain(), move |q| {
+                            q.tx_rbf_json_resolved(q.resolve_rbf(&txid)?)
+                        })
+                        .await
+                }
+            }
         },
         |op| op.id("get_tx_rbf").tag(tags::TRANSACTIONS).summary("RBF replacement history")
             .description("Returns the RBF replacement tree for a transaction, if any. Both `replacements` and `replaces` are null when the tx has no known RBF history within the mempool monitor's retention window. A history past 63 versions or 4,096 transactions comes cut to its newest part, its root marked `\"truncated\": true`.\n\n*[Mempool.space docs](https://mempool.space/docs/api/rest#get-transaction-rbf-history)*")

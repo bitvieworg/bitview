@@ -22,8 +22,13 @@ impl Calendar<'_> {
         if height >= self.starts[self.year] {
             self.year
         } else {
-            self.starts.partition_point(|&start| start <= height) - 1
+            Self::year_of_starts(self.starts, height)
         }
+    }
+
+    #[inline]
+    pub(crate) fn year_of_starts(starts: &[Height], height: Height) -> usize {
+        starts.partition_point(|&start| start <= height) - 1
     }
 }
 

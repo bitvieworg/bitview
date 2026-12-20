@@ -3,7 +3,6 @@ use std::{io::Read, sync::Arc};
 use crate::{ReadPin, check_bound};
 use bitcoin::{
     consensus::{Decodable, encode::VarInt},
-    hex::DisplayHex,
     io::FromStd,
 };
 use bitview_plugin_pools::pools;
@@ -40,12 +39,13 @@ fn is_contiguous(rows: &[usize]) -> bool {
     rows.len() <= 1 || rows[rows.len() - 1] - rows[0] + 1 == rows.len()
 }
 
-/// Covers the 80-byte block header, transaction-count varint, and coinbase transaction start.
-const HEADER_AND_COINBASE_BYTES: usize = 4096;
+/// Covers the 80-byte block header, transaction-count varint, and typical coinbase transaction;
+/// larger coinbases re-read a growing prefix, up to the block's size.
+const HEADER_AND_COINBASE_BYTES: usize = 1024;
 
 /// Applies per-request mutable overlays (stale-block orphans and block audit summary) onto a
-/// built V1 block row. Used by both the cached recent-rows path and the uncached builder.
-pub(super) fn overlay_block_v1(
+/// built V1 block row.
+fn overlay_block_v1(
     row: &mut BlockInfoV1,
     stale: &StaleBlocks,
     audit: Option<brk_mempool::audit::Summary>,
@@ -131,7 +131,8 @@ impl Query {
         &self,
         heights: Vec<usize>,
         pin: &ReadPin,
-        overlay: Option<(Arc<StaleBlocks>, Vec<Option<brk_mempool::audit::Summary>>)>,
+        stale: Arc<StaleBlocks>,
+        audits: Vec<Option<brk_mempool::audit::Summary>>,
     ) -> Result<impl FnOnce() -> Result<Vec<BlockInfoV1>> + '_> {
         let count = heights.len();
         let indexer = self.indexer();
@@ -248,7 +249,8 @@ impl Query {
 
             for i in (0..count).rev() {
                 let tx_count = columns.tx_counts[i];
-                let Some((raw_header, mut rest)) = prefixes[i].split_at_checked(HEADER_SIZE) else {
+                let Some((raw_header, mut rest)) = prefixes.get(i).split_at_checked(HEADER_SIZE)
+                else {
                     return Err(Error::Internal("Failed to read block header"));
                 };
                 let id = blockhashes[i];
@@ -265,17 +267,25 @@ impl Query {
                     weight: coinbase_weight,
                     lock_time: coinbase_lock_time,
                     sequence: coinbase_sequence,
-                } = match Coinbase::parse_prefix(rest)? {
+                } = match Coinbase::parse_prefix(rest) {
                     Some(coinbase) => coinbase,
                     None => {
-                        let mut blk = reader
-                            .reader_at(columns.positions[i])
-                            .map_err(|_| Error::Internal("Failed to open block reader"))?;
-                        let mut skip = [0u8; HEADER_SIZE];
-                        blk.read_exact(&mut skip)
-                            .map_err(|_| Error::Internal("Failed to read block header"))?;
-                        Self::read_block_tx_count(&mut blk, tx_count)?;
-                        Coinbase::parse(blk)?
+                        let block_size = *columns.sizes[i] as usize;
+                        let mut cap = (HEADER_AND_COINBASE_BYTES * 16).min(block_size);
+                        loop {
+                            let full = reader.read_raw_bytes(columns.positions[i], cap)?;
+                            if let Some(slice) = full.get(HEADER_SIZE + varint_len..)
+                                && let Some(coinbase) = Coinbase::parse_prefix(slice)
+                            {
+                                break coinbase;
+                            }
+                            if cap >= block_size {
+                                return Err(Error::Internal(
+                                    "Failed to decode coinbase transaction",
+                                ));
+                            }
+                            cap = (cap * 4).min(block_size);
+                        }
                     }
                 };
 
@@ -359,7 +369,7 @@ impl Query {
                     segwit_total_txs: u32::from(*segwit_txs[i]),
                     segwit_total_size: u64::from(*segwit_sizes[i]),
                     segwit_total_weight: segwit_weights[i].into(),
-                    header: Hex::from(raw_header.to_lower_hex_string()),
+                    header: Hex::from(raw_header),
                     utxo_set_change: total_outputs as i64 - total_inputs as i64,
                     utxo_set_size: *utxo_set_sizes[i],
                     total_input_amt,
@@ -385,9 +395,7 @@ impl Query {
                     stale: false,
                     extras,
                 };
-                if let Some((stale, audits)) = &overlay {
-                    overlay_block_v1(&mut row, stale, audits[i]);
-                }
+                overlay_block_v1(&mut row, &stale, audits[i]);
                 blocks.push(row);
             }
 

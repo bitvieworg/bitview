@@ -41,9 +41,16 @@ macro_rules! row_index {
         }
 
         impl Formattable for $name {
+            const NUMBER: bool = true;
+
             #[inline(always)]
             fn write_to(&self, buf: &mut Vec<u8>) {
                 self.0.write_to(buf)
+            }
+
+            #[inline(always)]
+            fn to_f64(&self) -> f64 {
+                self.0.to_f64()
             }
         }
 

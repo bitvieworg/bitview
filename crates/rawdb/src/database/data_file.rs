@@ -1,13 +1,14 @@
 #[cfg(unix)]
-use std::os::fd::AsRawFd;
+use std::os::{fd::AsRawFd, unix::fs::FileExt};
+#[cfg(target_os = "macos")]
+use std::slice;
 use std::{
     fs::File,
+    io,
     path::Path,
     ptr,
     sync::atomic::{AtomicUsize, Ordering},
 };
-#[cfg(unix)]
-use std::{io, os::unix::fs::FileExt};
 
 use memmap2::{MmapOptions, MmapRaw};
 use parking_lot::Mutex;
@@ -15,6 +16,37 @@ use parking_lot::Mutex;
 use crate::{Error, PAGE_SIZE, Result};
 
 use super::{hole_punch::punch_hole, locked_file::open_locked_file, mmap::write_to_mmap};
+
+/// One OS page on Apple silicon, a multiple of the 4 KiB pages elsewhere.
+#[cfg(unix)]
+pub(crate) const IO_PAGE: usize = 16 * 1024;
+
+/// Max pages per uncached tail-append chunk (4 MiB).
+#[cfg(target_os = "macos")]
+const MAX_TAIL_CHUNK_PAGES: usize = 256;
+
+/// A page-aligned page, so uncached I/O can use the buffer directly instead of falling back to the cache.
+#[cfg(target_os = "macos")]
+#[derive(Clone, Copy)]
+#[repr(C, align(16384))]
+pub(crate) struct Page([u8; IO_PAGE]);
+
+#[cfg(target_os = "macos")]
+impl Page {
+    pub(crate) const ZERO: Self = Self([0; IO_PAGE]);
+
+    pub(crate) fn slice_as_bytes_mut(pages: &mut [Self]) -> &mut [u8] {
+        // SAFETY: `Page` is `#[repr(C)]` over `[u8; IO_PAGE]` with size == IO_PAGE (checked below),
+        // so a slice of `Page` is contiguous initialized bytes.
+        unsafe { slice::from_raw_parts_mut(pages.as_mut_ptr().cast::<u8>(), pages.len() * IO_PAGE) }
+    }
+}
+
+#[cfg(target_os = "macos")]
+const _: () = {
+    assert!(std::mem::align_of::<Page>() == IO_PAGE);
+    assert!(std::mem::size_of::<Page>() == IO_PAGE);
+};
 
 /// Owns the data file and its mapping, plus, on macOS, a second descriptor that bypasses the page cache.
 pub(crate) struct DataFile {
@@ -118,6 +150,80 @@ impl DataFile {
         unsafe { write_to_mmap(&self.mmap, start, bytes) };
     }
 
+    /// Writes `bytes` at `at`. On macOS, whole `IO_PAGE` pages strictly inside
+    /// `[at, at + bytes.len())` go through the uncached descriptor and are invalidated from the
+    /// mapping so large appends do not dirty the page cache; partial leading and trailing slices
+    /// (including small writes spanning no whole `IO_PAGE`) use the mapping, keeping hot tip pages
+    /// resident. Elsewhere this is a plain mapping write.
+    ///
+    /// Because `region_start <= at <= at + bytes.len() <= region_start + reserved`, any whole
+    /// `IO_PAGE` inside `[at, at + bytes.len())` automatically lies within the region's own
+    /// `IO_PAGE` pages (never touching a neighbor region) and strictly within `[at, at + bytes.len())`.
+    ///
+    /// # Safety
+    /// Hold the mutation barrier and exclusive access to `[at, at + bytes.len())` (either past
+    /// every concurrent reader's bounds on the shared append path, or with readers excluded on the
+    /// exclusive path).
+    pub(crate) unsafe fn write_tail(&self, at: usize, bytes: &[u8]) -> io::Result<()> {
+        #[cfg(not(target_os = "macos"))]
+        {
+            // SAFETY: caller upholds `Self::write`'s contract for `[at, at + bytes.len())`.
+            unsafe { self.write(at, bytes) };
+            Ok(())
+        }
+        #[cfg(target_os = "macos")]
+        {
+            let end = at + bytes.len();
+            debug_assert!(end <= self.len());
+            let aligned_start = at.next_multiple_of(IO_PAGE);
+            let aligned_end = end / IO_PAGE * IO_PAGE;
+            if aligned_start >= aligned_end {
+                // SAFETY: caller holds the mutation barrier and exclusive access to `[at, end)`.
+                unsafe { self.write(at, bytes) };
+                return Ok(());
+            }
+            if aligned_start > at {
+                // SAFETY: leading partial slice `[at, aligned_start)` lies inside `[at, end)`.
+                unsafe { self.write(at, &bytes[..aligned_start - at]) };
+            }
+
+            let total_pages = (aligned_end - aligned_start) / IO_PAGE;
+            let mut pages = vec![Page::ZERO; total_pages.min(MAX_TAIL_CHUNK_PAGES)];
+
+            let mut chunk_pos = aligned_start;
+            while chunk_pos < aligned_end {
+                let chunk_pages = ((aligned_end - chunk_pos) / IO_PAGE).min(pages.len());
+                let chunk_len = chunk_pages * IO_PAGE;
+                let chunk_end = chunk_pos + chunk_len;
+                let buf = Page::slice_as_bytes_mut(&mut pages[..chunk_pages]);
+
+                buf.copy_from_slice(&bytes[chunk_pos - at..chunk_end - at]);
+                self.write_uncached_and_invalidate(chunk_pos, buf)?;
+
+                #[cfg(debug_assertions)]
+                {
+                    // SAFETY: `[chunk_pos, chunk_end)` lies inside `[at, end)` within the mapping,
+                    // and the caller holds exclusive access to `[at, end)`.
+                    let read_back = unsafe {
+                        slice::from_raw_parts(self.mmap.as_ptr().add(chunk_pos), chunk_len)
+                    };
+                    assert!(
+                        read_back == buf,
+                        "write_tail read-back differs from uncached write at {chunk_pos}..{chunk_end}"
+                    );
+                }
+
+                chunk_pos = chunk_end;
+            }
+
+            if aligned_end < end {
+                // SAFETY: trailing partial slice `[aligned_end, end)` lies inside `[at, end)`.
+                unsafe { self.write(aligned_end, &bytes[aligned_end - at..]) };
+            }
+            Ok(())
+        }
+    }
+
     /// # Safety
     /// Hold the mutation barrier and exclusively own the source and destination, two disjoint
     /// ranges within the mapping.
@@ -139,10 +245,29 @@ impl DataFile {
         self.uncached.read_exact_at(buf, start as u64)
     }
 
+    /// Writes a page-aligned range through the uncached descriptor and drops its cached mapping
+    /// pages (even on write failure, so a concurrent fault cannot retain stale bytes). Callers
+    /// hold the mutation barrier and exclusive access to the range.
+    #[cfg(target_os = "macos")]
+    pub(crate) fn write_uncached_and_invalidate(
+        &self,
+        offset: usize,
+        bytes: &[u8],
+    ) -> io::Result<()> {
+        debug_assert!(offset.is_multiple_of(IO_PAGE));
+        debug_assert!(bytes.len().is_multiple_of(IO_PAGE));
+        let written = self.write_uncached(offset, bytes);
+        // Even after a failed write: a read racing it may have cached bytes the disk no longer
+        // holds.
+        let invalidated = self.invalidate(offset, bytes.len());
+        written?;
+        invalidated
+    }
+
     /// Writes through the uncached descriptor. Callers hold the mutation barrier and exclusive access to
     /// the range.
     #[cfg(target_os = "macos")]
-    pub(crate) fn write_uncached(&self, start: usize, buf: &[u8]) -> io::Result<()> {
+    fn write_uncached(&self, start: usize, buf: &[u8]) -> io::Result<()> {
         self.uncached.write_all_at(buf, start as u64)
     }
 
@@ -153,12 +278,14 @@ impl DataFile {
         self.file.read_exact_at(buf, start as u64)
     }
 
-    /// Drops the cached pages of a page-aligned range, so the next access reads the file. Callers hold
-    /// the mutation barrier and exclusive access to the range, and no page in it is dirty.
+    /// Drops cached mapping pages of a page-aligned range just written through the uncached
+    /// descriptor, so the next mapping access reads the newly written bytes from disk. Callers
+    /// hold the mutation barrier and exclusive access to the range.
     #[cfg(target_os = "macos")]
-    pub(crate) fn invalidate(&self, start: usize, len: usize) -> io::Result<()> {
-        // SAFETY: the caller's range lies within the mapping, and invalidating clean pages only
-        // drops cached copies of what is on disk.
+    fn invalidate(&self, start: usize, len: usize) -> io::Result<()> {
+        // SAFETY: the caller's range lies within the mapping, and the uncached write has already
+        // landed on disk through the unified buffer cache, so dropping cached pages only forces
+        // subsequent accesses to reload what was just written.
         let result = unsafe {
             libc::msync(
                 self.mmap.as_mut_ptr().add(start).cast(),

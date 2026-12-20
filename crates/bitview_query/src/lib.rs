@@ -18,14 +18,13 @@ mod series;
 #[cfg(feature = "full-api")]
 pub use api::*;
 pub use r#async::*;
-pub(crate) use error::OptionData;
 #[cfg(feature = "full-api")]
-pub(crate) use error::read_sorted;
+pub(crate) use error::{OptionData, read_sorted};
 pub use error::{Error, Result, SeriesNotFound};
 pub use output::*;
 pub(crate) use pin::check_bound;
 #[cfg(feature = "full-api")]
-pub(crate) use pin::{ReadPin, block_span, end_span, first_at};
+pub(crate) use pin::{ReadPin, block_span, end_span};
 #[cfg(feature = "full-api")]
 pub use pin::TipPin;
 pub use plugins::QueryPluginSet;
@@ -34,6 +33,6 @@ pub use publication_cache::PublicationCache;
 pub use query::Query;
 pub use representation_id::RepresentationId;
 pub use series::{
-    ResolvedQuery, ResolvedSeriesInfo, SeriesAnchor, SeriesEntry, SeriesRead, SeriesRegistry,
+    Formula, ResolvedQuery, ResolvedSeriesInfo, SeriesAnchor, SeriesEntry, SeriesRead, SeriesRegistry,
     SharedSeries,
 };

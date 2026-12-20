@@ -353,8 +353,9 @@ impl Region {
             let new_len = if truncate { end } else { end.max(len) };
             if offset == len && new_len <= reserved {
                 let _writes = db.inner.mutation();
-                // SAFETY: past every reader's bounds: no reference covers these bytes.
-                unsafe { db.inner.data.write(start + offset, data) };
+                // SAFETY: past every reader's bounds (`offset == len`), and `write_tail` only
+                // writes and invalidates bytes strictly inside `[start + offset, start + end)`.
+                unsafe { db.inner.data.write_tail(start + offset, data)? };
                 if new_len != len {
                     self.publish_len(&db, new_len, len);
                 }
@@ -378,7 +379,7 @@ impl Region {
                 requested: data.len(),
             })?;
         let new_len = if truncate { end } else { end.max(len) };
-        let _writes = if new_len > reserved {
+        let (reserved_copy_len, _writes) = if new_len > reserved {
             let mut capacity = reserved;
             while capacity < new_len {
                 capacity = (capacity * 2).min(MAX_RESERVED_SIZE);
@@ -386,12 +387,23 @@ impl Region {
             let copy_len = if truncate { offset } else { len };
             let writes = self.reserve_inner(&db, capacity, copy_len)?;
             start = self.meta().start();
-            writes
+            (Some(copy_len), writes)
         } else {
-            db.inner.mutation()
+            (None, db.inner.mutation())
         };
-        // SAFETY: access excludes readers and overlapping writes to this region.
-        unsafe { db.inner.data.write(start + offset, data) };
+        if new_len == end {
+            // SAFETY: access excludes readers and overlapping writes to this region, and
+            // `write_tail` only touches `[start + offset, start + end)`.
+            if let Err(err) = unsafe { db.inner.data.write_tail(start + offset, data) } {
+                if let Some(copy_len) = reserved_copy_len {
+                    self.publish_len(&db, copy_len, len);
+                }
+                return Err(err.into());
+            }
+        } else {
+            // SAFETY: access excludes readers and overlapping writes to this region.
+            unsafe { db.inner.data.write(start + offset, data) };
+        }
         if new_len != len {
             self.publish_len(&db, new_len, len);
         }

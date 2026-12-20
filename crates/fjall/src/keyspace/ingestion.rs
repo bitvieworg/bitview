@@ -18,6 +18,12 @@ impl<'a, K: RecordBytes, V: RecordBytes> Ingestion<'a, K, V> {
         Ok(Self { keyspace, inner })
     }
 
+    /// Starts a direct-to-bottom-level bulk ingestion for `keyspace`.
+    pub(super) fn new_bulk(keyspace: &'a Keyspace) -> Result<Self> {
+        let inner = TreeIngestion::new_bulk(&keyspace.inner.tree)?;
+        Ok(Self { keyspace, inner })
+    }
+
     /// Appends a key-value pair. Keys must be strictly increasing.
     ///
     /// # Errors
@@ -44,6 +50,17 @@ impl<'a, K: RecordBytes, V: RecordBytes> Ingestion<'a, K, V> {
     pub fn finish(self) -> Result<()> {
         self.inner.finish()?;
         self.keyspace.request_compaction();
+        Ok(())
+    }
+
+    /// Persists and atomically publishes the new tables into the bottom level, replacing any
+    /// existing tables without triggering compaction.
+    ///
+    /// # Errors
+    ///
+    /// Returns an error if table or manifest persistence fails.
+    pub fn finish_replace_bottom(self) -> Result<()> {
+        self.inner.finish_replace_bottom()?;
         Ok(())
     }
 }

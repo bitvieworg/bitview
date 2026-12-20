@@ -15,7 +15,7 @@ impl ComputePlugin for Vecs {
     ) -> Result<()> {
         let Dependencies {
             indexer,
-            outputs,
+            unspendable_value,
             mining,
             price,
         } = dependencies;
@@ -23,7 +23,7 @@ impl ComputePlugin for Vecs {
         self.burned.compute_from_pair(
             indexer.compute_start().height,
             &price.spot.cents.height,
-            &outputs.unspendable_value,
+            unspendable_value,
             &mining.rewards.unclaimed.block.sats.height,
             |height, unspendable, unclaimed| {
                 let genesis = genesis_output(height).unwrap_or(Sats::ZERO);

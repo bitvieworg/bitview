@@ -20,30 +20,41 @@ impl Query {
         let stores = self.indexer().stores();
         let safe_type_index = pin.lengths().to_type_index(addr_type);
         let addr_readers = self.indexer().vecs().addrs.addr_readers();
-        let mut addresses = Vec::new();
+        let mut matched = Vec::new();
+        let mut truncated = false;
 
         for record in stores.addr_hash_range(addr_type, prefix.range)? {
             let (_, type_index) = record?;
             if type_index >= safe_type_index {
                 continue;
             }
+            if matched.len() == ADDR_HASH_PREFIX_MATCH_LIMIT {
+                truncated = true;
+                break;
+            }
+            matched.push(type_index);
+        }
 
-            let script = addr_readers
-                .get(addr_type, type_index)
-                .ok_or(Error::Internal("stored script is not an address"))?
-                .to_script_pubkey();
-            addresses.push(
+        let mut order: Vec<usize> = (0..matched.len()).collect();
+        order.sort_unstable_by_key(|&i| matched[i]);
+        let sorted: Vec<_> = order.iter().map(|&i| matched[i]).collect();
+        let resolved = addr_readers.read_sorted(addr_type, &sorted);
+        if resolved.len() != sorted.len() {
+            return Err(Error::Internal("Indexed address bytes missing"));
+        }
+
+        let mut addresses: Vec<Option<Address>> = (0..matched.len()).map(|_| None).collect();
+        for (pos, addr_bytes) in order.into_iter().zip(resolved) {
+            let script = addr_bytes.to_script_pubkey();
+            addresses[pos] = Some(
                 Address::try_from((&script, addr_type))
                     .map_err(|_| Error::Internal("stored script is not an address"))?,
             );
-
-            if addresses.len() > ADDR_HASH_PREFIX_MATCH_LIMIT {
-                break;
-            }
         }
-
-        let truncated = addresses.len() > ADDR_HASH_PREFIX_MATCH_LIMIT;
-        addresses.truncate(ADDR_HASH_PREFIX_MATCH_LIMIT);
+        let addresses: Vec<Address> = addresses
+            .into_iter()
+            .collect::<Option<Vec<_>>>()
+            .ok_or(Error::Internal("Indexed address bytes missing"))?;
 
         Ok(AddressHashPrefixMatches {
             address_type,

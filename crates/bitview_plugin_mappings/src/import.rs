@@ -131,7 +131,7 @@ impl Vecs {
             ),
         };
         let tx_index = TxIndexVecs::new(version, indexer);
-        let txin_index = IdentityVecs::new("txin_index", version, &*indexer.vecs().inputs.outpoint);
+        let txin_index = IdentityVecs::new("txin_index", version, &*indexer.vecs().inputs.txout_index);
         // Any outputs column gives the length; `value` would mark this view mutable.
         let txout_index =
             IdentityVecs::new("txout_index", version, &indexer.vecs().outputs.output_type);
