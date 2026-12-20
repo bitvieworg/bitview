@@ -178,7 +178,6 @@ impl RadixTable {
     }
 
     #[inline]
-    #[allow(dead_code, reason = "used by S2 fast-path residency check")]
     pub(crate) fn is_key_resident(&self, key: [u8; 8]) -> bool {
         let (bucket, _) = self.split_key(&key);
         let off_pos = RADIX_HEADER_SIZE as usize + bucket * 4;

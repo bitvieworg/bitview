@@ -110,6 +110,32 @@ impl Stores {
         )
     }
 
+    /// Non-blocking residency-guarded lookup in the frozen `h2i` table: returns `Some(Ok(ti))`
+    /// only when the frozen table exists, its offset and bucket pages for `hash` are resident
+    /// (`mincore`), and `hash` is found. Returns `None` on cold pages or a frozen miss (live
+    /// Fjall or never-confirmed), so the caller falls back to a blocking worker.
+    #[inline]
+    pub fn try_addr_index_resident(
+        &self,
+        addr_type: OutputType,
+        hash: &AddrHash,
+    ) -> Option<Result<TypeIndex>> {
+        let slot = match self.frozen_h2i.get(addr_type).data() {
+            Ok(slot) => slot,
+            Err(err) => return Some(Err(err)),
+        };
+        let guard = slot.load();
+        let table = guard.as_deref()?;
+        if !table.is_key_resident(hash) {
+            return None;
+        }
+        match table.get(hash) {
+            Ok(Some(ti)) => Some(Ok(ti)),
+            Ok(None) => None,
+            Err(err) => Some(Err(err)),
+        }
+    }
+
     pub fn addr_hash_range(
         &self,
         addr_type: OutputType,

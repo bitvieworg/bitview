@@ -61,7 +61,6 @@ impl RadixH2i {
     }
 
     #[inline]
-    #[allow(dead_code, reason = "used by S2 fast-path residency check")]
     pub(crate) fn is_key_resident(&self, hash: &AddrHash) -> bool {
         self.0.is_key_resident((**hash).to_be_bytes())
     }

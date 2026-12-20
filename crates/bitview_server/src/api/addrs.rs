@@ -2,7 +2,7 @@ use aide::axum::{ApiRouter, routing::get_with};
 use axum::{
     extract::{Path, Query},
     http::HeaderMap,
-    response::Response,
+    response::{IntoResponse, Response},
 };
 use bitview_primitives::BlockHashPrefix;
 use bitview_types::{
@@ -195,9 +195,23 @@ pub(super) fn add_routes(router: ApiRouter<AppState>) -> ApiRouter<AppState> {
             .json_response::<AddressHashPrefixMatches>().not_modified(),
     )).api_route("/api/address/{address}", get_with(
         async |headers: HeaderMap, Path(path): Path<AddressParam>, _: Empty, RequestState(state): RequestState| {
-            state.respond(&headers, state.chain(), move |q| {
-                Ok(Answer::built(Content::json(&q.addr(path.addr)?)?))
-            }).await
+            match state.query.sync(|q| q.try_addr_inline(&path.addr)) {
+                Some(Ok(stats)) => state.respond_now(
+                    &headers,
+                    Answer::built(Content::new(JSON, stats.to_json_vec())),
+                ),
+                Some(Err(error)) => Error::from(error).into_response(),
+                None => {
+                    state
+                        .respond(&headers, state.chain(), move |q| {
+                            Ok(Answer::built(Content::new(
+                                JSON,
+                                q.addr(path.addr)?.to_json_vec(),
+                            )))
+                        })
+                        .await
+                }
+            }
         },
         |op| op.id("get_address").tag(tags::ADDRESSES).summary("Address information")
             .description("Balance and transaction counts. Supports P2PKH, P2SH, P2WPKH, P2WSH, P2TR and P2A addresses, and P2PK public keys in hex (33 or 65 bytes). Whether the address's public key is on show: `GET /api/address/{address}/exposed`.\n\n*[Mempool.space docs](https://mempool.space/docs/api/rest#get-address)*")

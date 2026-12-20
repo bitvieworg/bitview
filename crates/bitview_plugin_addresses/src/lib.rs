@@ -88,6 +88,11 @@ impl<M: StorageMode> Vecs<M> {
     pub fn read_state(&self) -> Option<AddrStateRead<'_, M>> {
         self.state.read()
     }
+
+    /// Non-blocking [`Self::read_state`]: returns `None` immediately when a writer holds the lock.
+    pub fn try_read_state(&self) -> Option<AddrStateRead<'_, M>> {
+        self.state.try_read()
+    }
 }
 
 impl Vecs {

@@ -230,6 +230,16 @@ pub fn should_advise_range(space_id: u64, offset: usize, len: usize) -> bool {
     }
 }
 
+#[cfg(unix)]
+pub(crate) fn is_mmap_range_resident(mmap: &MmapRaw, offset: usize, len: usize) -> bool {
+    probe_resident(mmap.as_ptr(), mmap.len(), offset, len)
+}
+
+#[cfg(not(unix))]
+pub(crate) fn is_mmap_range_resident(_mmap: &MmapRaw, _offset: usize, _len: usize) -> bool {
+    false
+}
+
 /// Whether every page touching `[offset, offset + len)` of a page-aligned mapping is resident in
 /// memory, using a 256-page stack buffer (zero allocation). Out-of-bounds ranges, unaligned
 /// slices, probe errors, and non-Unix platforms return `false`.

@@ -1,11 +1,11 @@
 use bitview_plugin_addresses::FundedAddressData;
-use bitview_primitives::{TxOutIndex, TypeIndex};
+use bitview_primitives::{AddrHash, TxOutIndex, TypeIndex};
 use bitview_types::{AddressChainStats, AddressStats};
-use brk_types::{Address, Cents, Dollars, OutputType, Sats};
+use brk_types::{Address, AddressBytes, AddressMempoolStats, Cents, Dollars, OutputType, Sats};
 use vecdb::ReadableVec;
 
 use super::parse_addr;
-use crate::{Error, OptionData, Query, Result};
+use crate::{Error, OptionData, Query, Result, check_bound};
 
 impl Query {
     pub fn addr(&self, addr: Address) -> Result<AddressStats> {
@@ -43,20 +43,94 @@ impl Query {
         let mempool_stats = self.with_pending(mempool.as_deref(), &pin, |mempool, view| {
             mempool.addr_stats(&bytes, view)
         })?;
-        let chain_stats = addr_chain_stats(type_index, &data, funded);
-        let balance = pending_balance(
-            chain_stats.balance,
-            mempool_stats.funded_txo_sum,
-            mempool_stats.spent_txo_sum,
-        )?;
-        Ok(AddressStats {
-            address: addr,
-            address_type: OutputType::from(&bytes),
-            chain_stats,
-            mempool_stats,
-            balance,
-        })
+        build_addr_stats(addr, &bytes, type_index, &data, funded, mempool_stats)
     }
+
+    /// Non-blocking residency-guarded fast path for [`Self::addr`], safe on a Tokio worker thread.
+    /// Returns `None` if any lock is contended, any touched disk page is not resident, the address
+    /// is not in frozen `h2i` (live Fjall or never confirmed), `type_index == 0` (genesis output
+    /// check), or the mempool trails the pinned tip; the caller falls back to [`Self::addr`].
+    pub fn try_addr_inline(&self, addr: &Address) -> Option<Result<AddressStats>> {
+        let bytes = match parse_addr(addr) {
+            Ok(bytes) => bytes,
+            Err(err) => return Some(Err(err)),
+        };
+        let mempool = self.mempool();
+        let state = self.plugins().addresses.try_read_state()?;
+        let pin = match self.pin_raw() {
+            Ok(pin) => pin,
+            Err(err) => return Some(Err(err)),
+        };
+        if state.written() != Some(pin.lengths().height) {
+            return None;
+        }
+        let output_type = OutputType::from(&bytes);
+        let hash = AddrHash::from(&bytes);
+        let type_index = match self
+            .indexer()
+            .stores()
+            .try_addr_index_resident(output_type, &hash)?
+        {
+            Ok(ti) => ti,
+            Err(err) => return Some(Err(err.into())),
+        };
+        let bound = pin.lengths().to_type_index(output_type);
+        if let Err(err) = check_bound(&pin, type_index, bound) {
+            return Some(Err(err));
+        }
+        if type_index >= bound || type_index == TypeIndex::new(0) {
+            return None;
+        }
+        let (data, funded) = match state.try_addr_data_resident(output_type, type_index)? {
+            Ok(res) => res,
+            Err(err) => return Some(Err(err.into())),
+        };
+        drop(state);
+        let mempool_stats = match mempool.as_deref() {
+            None => AddressMempoolStats::default(),
+            Some(mempool) => {
+                let tip = pin.tip();
+                if mempool.tip() != Some(tip) {
+                    return None;
+                }
+                match mempool.addr_stats_at_tip(&bytes, &tip) {
+                    Ok(stats) => stats,
+                    Err(err) => return Some(Err(err.into())),
+                }
+            }
+        };
+        Some(build_addr_stats(
+            addr.clone(),
+            &bytes,
+            Some(type_index),
+            &data,
+            funded,
+            mempool_stats,
+        ))
+    }
+}
+
+fn build_addr_stats(
+    address: Address,
+    bytes: &AddressBytes,
+    type_index: Option<TypeIndex>,
+    data: &FundedAddressData,
+    funded: bool,
+    mempool_stats: AddressMempoolStats,
+) -> Result<AddressStats> {
+    let chain_stats = addr_chain_stats(type_index, data, funded);
+    let balance = pending_balance(
+        chain_stats.balance,
+        mempool_stats.funded_txo_sum,
+        mempool_stats.spent_txo_sum,
+    )?;
+    Ok(AddressStats {
+        address,
+        address_type: OutputType::from(bytes),
+        chain_stats,
+        mempool_stats,
+        balance,
+    })
 }
 
 impl Query {

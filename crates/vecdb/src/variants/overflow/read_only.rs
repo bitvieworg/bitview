@@ -44,6 +44,27 @@ where
         OverflowVecReader::from_read_only(&self.compact, &self.overflow)
     }
 
+    /// Non-blocking residency-guarded point read: returns `None` if any lock is contended or a
+    /// touched VM page is not resident; returns `Some(value)` when resolved without blocking.
+    #[inline]
+    pub fn try_collect_one_resident(&self, index: I) -> Option<Option<T>> {
+        let _guard = self.gate.try_read_recursive()?;
+        let index = index.to_usize();
+        if index >= self.visible_len.get() {
+            return Some(None);
+        }
+        let Some(compact) = self.compact.try_collect_one_resident_at(index)? else {
+            return Some(None);
+        };
+        if let Some(overflow_index) = T::overflow_index(compact) {
+            let value = self
+                .overflow
+                .try_collect_one_resident_at(overflow_index)??;
+            return Some(Some(value));
+        }
+        Some(Some(T::from_compact(compact)))
+    }
+
     #[inline(always)]
     fn decode(&self, compact: T::Compact) -> T {
         decode::<T>(compact, |index| {
