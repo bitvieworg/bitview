@@ -214,18 +214,12 @@ fn compute_task(
     let mut weights = Vec::with_capacity(task_tx_len);
     txs.weight
         .read_uncached_into_at(task_first_tx, task_end_tx, &mut weights);
-    let mut sigops = Vec::with_capacity(task_tx_len);
-    txs.total_sigop_cost
-        .read_uncached_into_at(task_first_tx, task_end_tx, &mut sigops);
-    let mut sizes = Vec::with_capacity(task_tx_len);
-    txs.total_size
-        .read_uncached_into_at(task_first_tx, task_end_tx, &mut sizes);
+    let mut tx_rows = Vec::with_capacity(task_tx_len);
+    txs.row
+        .read_uncached_into_at(task_first_tx, task_end_tx, &mut tx_rows);
     let mut tx_versions = Vec::with_capacity(task_tx_len);
     txs.tx_version
         .read_uncached_into_at(task_first_tx, task_end_tx, &mut tx_versions);
-    let mut txin_starts = Vec::with_capacity(task_tx_len);
-    txs.first_txin_index
-        .read_uncached_into_at(task_first_tx, task_end_tx, &mut txin_starts);
     let mut txout_starts = Vec::with_capacity(task_tx_len);
     txs.first_txout_index
         .read_uncached_into_at(task_first_tx, task_end_tx, &mut txout_starts);
@@ -248,6 +242,7 @@ fn compute_task(
         .read_uncached_into_at(task_out_start, task_out_end, &mut output_values);
 
     let mut block = Block::default();
+    let mut block_txin_starts = Vec::new();
     let mut components = Components::default();
     let mut coinjoin_reader = None;
     let mut computed = Vec::with_capacity(task_len);
@@ -257,7 +252,9 @@ fn compute_task(
     for (offset, &n) in tx_counts.iter().enumerate() {
         let tx_rel = first_tx - task_first_tx;
         let tx_range = tx_rel..tx_rel + n;
-        let block_txin_starts = &txin_starts[tx_range.clone()];
+        let block_tx_rows = &tx_rows[tx_range.clone()];
+        block_txin_starts.clear();
+        block_txin_starts.extend(block_tx_rows.iter().map(|r| r.first_txin_index));
         let block_txout_starts = &txout_starts[tx_range];
         let input_begin = block_txin_starts[0].to_usize();
         let input_end = in_bounds
@@ -285,8 +282,9 @@ fn compute_task(
         for tx in 0..n {
             let idx = tx_rel + tx;
             let weight = weights[idx];
-            let sigop = sigops[idx];
-            let size = u64::from(u32::from(sizes[idx]));
+            let row = block_tx_rows[tx];
+            let sigop = row.total_sigop_cost;
+            let size = u64::from(u32::from(row.total_size));
             let version = tx_versions[idx];
             block.vsizes.push(weight.into());
             block
@@ -353,7 +351,7 @@ fn compute_task(
         block.compute(
             &mut components,
             &bits,
-            block_txin_starts,
+            &block_txin_starts,
             block_txout_starts,
             block_spent_txouts,
             indexer,
@@ -476,11 +474,9 @@ impl Vecs {
             + inputs.first_txin_index.version()
             + outputs.first_txout_index.version()
             + txs.first_tx_index.version()
-            + txs.first_txin_index.version()
+            + txs.row.version()
             + tx_counts.version()
             + txs.weight.version()
-            + txs.total_sigop_cost.version()
-            + txs.total_size.version()
             + txs.tx_version.version()
             + columns.version()
             + vecs.op_return.first_index.version()
@@ -490,7 +486,7 @@ impl Vecs {
             + inputs.type_index.version()
             + outputs.type_index.version()
             + spent_txouts.version();
-        let target = txs.first_txin_index.len();
+        let target = txs.row.len();
         let max_height = txs.first_tx_index.len();
         let (heights, start_tx) = {
             let (mut txs_out, mut blocks_out) = self.outputs_mut(vsize, transfer_volume, valued);

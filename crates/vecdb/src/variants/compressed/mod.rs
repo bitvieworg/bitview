@@ -1,6 +1,7 @@
 pub mod inner;
 #[cfg(feature = "lz4")]
 pub mod lz4;
+pub mod packed;
 #[cfg(feature = "pco")]
 pub mod pco;
 pub mod sources;
@@ -10,6 +11,7 @@ pub mod zstd;
 pub use inner::*;
 #[cfg(feature = "lz4")]
 pub use lz4::*;
+pub use packed::*;
 #[cfg(feature = "pco")]
 pub use pco::*;
 pub use sources::*;

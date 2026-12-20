@@ -26,12 +26,12 @@ impl Vecs {
             indexer.compute_start().height,
             types.version()
                 + txs.first_tx_index.version()
-                + txs.first_txin_index.version()
+                + txs.row.version()
                 + txs.txid.version(),
             CoinbasePolicy::Skip,
             |first_tx, tx_end| {
-                let mut starts = txs.first_txin_index.range_cursor_at(first_tx, tx_end);
-                iter::from_fn(move || starts.next().map(|index| index.to_usize()))
+                let mut rows = txs.row.range_cursor_at(first_tx, tx_end);
+                iter::from_fn(move || rows.next().map(|row| row.first_txin_index.to_usize()))
             },
             |first_entry, entry_end| {
                 let mut types = types.range_cursor_at(first_entry, entry_end);

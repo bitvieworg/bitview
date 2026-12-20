@@ -1,7 +1,7 @@
 use std::marker::PhantomData;
 
 use bitcoin::{Transaction, consensus::deserialize};
-use bitview_primitives::{Bytes32, TxOutIndex};
+use bitview_primitives::TxOutIndex;
 use brk_reader::Reader;
 use brk_types::{AddressBytes, BlkPosition, OutputType, TxIndex, Txid, Version};
 use schemars::JsonSchema;
@@ -14,6 +14,7 @@ use vecdb::{
 use crate::vecs::{
     inputs::{BlockHint, TxOutResolver},
     lazy_mapped::{ChunkMapper, LazyMappedVec},
+    row_groups::TxRow,
 };
 
 /// Maximum transactions decoded per `.blk` batch so scratch stays bounded in RAM.
@@ -23,29 +24,26 @@ const MAX_BLK_BATCH: usize = 2048;
 /// read and verify a transaction by `TxIndex`.
 #[derive(Clone)]
 pub struct BlkSource {
-    tx_position: ReadableBoxedVec<TxIndex, BlkPosition>,
-    tx_size: ReadableBoxedVec<TxIndex, Bytes32>,
+    tx_row: ReadableBoxedVec<TxIndex, TxRow>,
     tx_txid: ReadableBoxedVec<TxIndex, Txid>,
     reader: Reader,
 }
 
 impl BlkSource {
     pub(crate) fn new(
-        tx_position: &(impl ReadableCloneableVec<TxIndex, BlkPosition> + ?Sized),
-        tx_size: &(impl ReadableCloneableVec<TxIndex, Bytes32> + ?Sized),
+        tx_row: &(impl ReadableCloneableVec<TxIndex, TxRow> + ?Sized),
         tx_txid: &(impl ReadableCloneableVec<TxIndex, Txid> + ?Sized),
         reader: &Reader,
     ) -> Self {
         Self {
-            tx_position: tx_position.read_only_boxed_clone(),
-            tx_size: tx_size.read_only_boxed_clone(),
+            tx_row: tx_row.read_only_boxed_clone(),
             tx_txid: tx_txid.read_only_boxed_clone(),
             reader: reader.clone(),
         }
     }
 
     fn version(&self) -> Version {
-        self.tx_position.version() + self.tx_size.version() + self.tx_txid.version()
+        self.tx_row.version() + self.tx_txid.version()
     }
 }
 
@@ -220,20 +218,15 @@ where
             uniq_txs.sort_unstable();
             uniq_txs.dedup();
         }
-        let positions = self.blk.tx_position.read_sorted_at(&uniq_txs);
-        let sizes = self.blk.tx_size.read_sorted_at(&uniq_txs);
+        let rows = self.blk.tx_row.read_sorted_at(&uniq_txs);
         let txids = self.blk.tx_txid.read_sorted_at(&uniq_txs);
-        if positions.len() != uniq_txs.len()
-            || sizes.len() != uniq_txs.len()
-            || txids.len() != uniq_txs.len()
-        {
+        if rows.len() != uniq_txs.len() || txids.len() != uniq_txs.len() {
             let (tx_index, vout) = refs[0];
             error!(
                 tx_index,
                 vout,
                 expected = uniq_txs.len(),
-                positions = positions.len(),
-                sizes = sizes.len(),
+                rows = rows.len(),
                 txids = txids.len(),
                 "missing tx metadata while resolving lazy addr bytes"
             );
@@ -241,10 +234,9 @@ where
             return false;
         }
 
-        let places: Vec<(BlkPosition, usize)> = positions
+        let places: Vec<(BlkPosition, usize)> = rows
             .into_iter()
-            .zip(sizes)
-            .map(|(pos, size)| (pos, *size as usize))
+            .map(|row| (row.position, *row.total_size as usize))
             .collect();
         let raw_txs = match self.blk.reader.read_raw_batch(&places) {
             Ok(raw_txs) if raw_txs.len() == uniq_txs.len() => raw_txs,
@@ -321,14 +313,9 @@ where
         };
         let tx_index = outpoint.tx_index().to_usize();
         let vout = usize::from(outpoint.vout());
-        let Some(pos) = self.blk.tx_position.collect_one_at(tx_index) else {
-            error!(tx_index, vout, "missing tx_position for lazy addr bytes");
-            debug_assert!(false, "missing tx_position for tx_index={tx_index}");
-            return None;
-        };
-        let Some(size) = self.blk.tx_size.collect_one_at(tx_index) else {
-            error!(tx_index, vout, "missing tx_size for lazy addr bytes");
-            debug_assert!(false, "missing tx_size for tx_index={tx_index}");
+        let Some(row) = self.blk.tx_row.collect_one_at(tx_index) else {
+            error!(tx_index, vout, "missing tx_row for lazy addr bytes");
+            debug_assert!(false, "missing tx_row for tx_index={tx_index}");
             return None;
         };
         let Some(expected_txid) = self.blk.tx_txid.collect_one_at(tx_index) else {
@@ -336,7 +323,11 @@ where
             debug_assert!(false, "missing txid for tx_index={tx_index}");
             return None;
         };
-        let raw = match self.blk.reader.read_raw_bytes(pos, *size as usize) {
+        let raw = match self
+            .blk
+            .reader
+            .read_raw_bytes(row.position, *row.total_size as usize)
+        {
             Ok(raw) => raw,
             Err(err) => {
                 error!(tx_index, vout, %err, "failed reading .blk for lazy addr bytes");

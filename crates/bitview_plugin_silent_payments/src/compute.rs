@@ -29,9 +29,7 @@ impl ComputePlugin for Vecs {
         let vecs = indexer.vecs();
         let (txs, inputs, addrs) = (&vecs.transactions, &vecs.inputs, &vecs.addrs);
         let version = txs.first_tx_index.version()
-            + txs.first_txin_index.version()
-            + txs.position.version()
-            + txs.total_size.version()
+            + txs.row.version()
             + vecs.blocks.position.version()
             + vecs.blocks.size.version()
             + inputs.output_type.version()

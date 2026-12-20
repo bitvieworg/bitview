@@ -64,7 +64,8 @@ pub use variants::{
     BytesStrategy, BytesVec, BytesVecReader, BytesVecValue, CompressedRangeCursor,
     CompressionStrategy, Convert, DeltaAvg, DeltaChange, DeltaOp, DeltaRate, DeltaSub,
     EncodedChunk, Ident, IndexVec, LazyDeltaVec, LazyVec, MapOption, MutableVec, OverflowVec,
-    OverflowVecReader, OverflowVecValue, RawRangeCursor, RawStrategy, ReadOnlyCompressedVec,
+    OverflowVecReader, OverflowVecValue, PackedPageValue, PackedStrategy, PackedVec,
+    RawRangeCursor, RawStrategy, ReadOnlyCompressedVec,
     ReadOnlyMutableVec, ReadOnlyOverflowVec, ReadOnlyRawVec, ReadWriteRawVec, UnaryTransform,
     VecReader,
 };

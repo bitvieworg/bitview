@@ -36,6 +36,7 @@ use readers::Readers;
 use rollback_floor::RollbackFloor;
 use state::State;
 use stores::Stores;
+pub use vecs::TxRow;
 use vecs::{
     AddrsVecs, BlockCounters, InputsVecs, OpReturnVecs, OutputsVecs, ScriptsVecs,
     TransactionCounts, TxFeatureFlags, TxMetadataVecs, Vecs,
@@ -661,9 +662,6 @@ impl Indexer {
             }
 
             vecs.blocks.position.push(block.position());
-            block
-                .tx_positions()
-                .for_each(|position| vecs.transactions.position.push(position));
 
             let mut processor = BlockProcessor {
                 block: &block,

@@ -165,26 +165,30 @@ impl Query {
         let rows: Vec<usize> = sorted.iter().map(|tx| tx.to_usize()).collect();
         let first_input_rows = AdjacentRows::new(&rows, safe.tx_index.to_usize());
 
-        // Wave 1: advise every independent tx column and optional confirmed block headers together.
+        // Wave 1: advise the single co-located `TxRow` file plus optional confirmed block headers.
         let columns = &indexer.vecs().transactions;
-        columns.total_size.prefetch_all_at(&rows);
-        columns.total_sigop_cost.prefetch_all_at(&rows);
-        columns
-            .first_txin_index
-            .prefetch_all_at(first_input_rows.as_slice());
-        columns.position.prefetch_all_at(&rows);
+        columns.row.prefetch_all_at(first_input_rows.as_slice());
         if let Some(heights) = heights {
             self.prefetch_confirmed_statuses(heights);
         }
 
-        let sizes = read_sorted(&*columns.total_size, &rows)?;
-        let sigops = read_sorted(&*columns.total_sigop_cost, &rows)?;
-        let first_input_vals = read_sorted(&columns.first_txin_index, first_input_rows.as_slice())?;
-        let positions = read_sorted(&columns.position, &rows)?;
+        let fetched_tx_rows = read_sorted(&columns.row, first_input_rows.as_slice())?;
         let statuses = match heights {
             Some(heights) => self.confirmed_statuses_bounded(heights, safe)?,
             None => Vec::new(),
         };
+
+        let first_input_vals: Vec<_> = fetched_tx_rows.iter().map(|r| r.first_txin_index).collect();
+        let mut fetched = first_input_rows.as_slice().iter().zip(&fetched_tx_rows);
+        let tx_rows: Vec<_> = rows
+            .iter()
+            .map(|&r| {
+                *fetched
+                    .find(|&(&q, _)| q == r)
+                    .expect("requested row fetched")
+                    .1
+            })
+            .collect();
 
         let mut input_offsets = Vec::with_capacity(sorted.len());
         let mut input_rows = Vec::new();
@@ -199,14 +203,14 @@ impl Query {
         inputs.output_type.prefetch_all_at(&input_rows[..prefetch_end]);
         inputs.value.prefetch_all_at(&input_rows[..prefetch_end]);
 
-        let places: Vec<_> = positions
+        let places: Vec<_> = tx_rows
             .iter()
-            .zip(&sizes)
-            .map(|(&position, size)| (position, **size as usize))
+            .map(|r| (r.position, *r.total_size as usize))
             .collect();
         let raw_bytes = indexer.read_tx_bytes_batch(&places)?;
         let output_types = read_sorted(&inputs.output_type, &input_rows)?;
         let values = read_sorted(&*inputs.value, &input_rows)?;
+        let sigops = tx_rows.iter().map(|r| r.total_sigop_cost).collect();
 
         Ok((
             ConfirmedTxBatch {
