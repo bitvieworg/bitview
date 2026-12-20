@@ -229,7 +229,7 @@ fn encode_chunk(
     let chunk_len = boundaries.len() - 1;
     let chunk_end = chunk_start + chunk_len;
     let (begin, finish) = (boundaries[0].to_usize(), boundaries[chunk_len].to_usize());
-    let mut values = vecs.inputs.value.range_cursor_at(begin, finish);
+    let mut rows = vecs.inputs.row.range_cursor_at(begin, finish);
     let mut origins = vecs.inputs.txout_index.range_cursor_at(begin, finish);
     let mut hashes = vecs.blocks.blockhash.bounded_cursor_at(chunk_start, chunk_end);
     let mut agg = BlockAggregator::new();
@@ -240,14 +240,14 @@ fn encode_chunk(
 
     for (offset, pair) in boundaries.windows(2).enumerate() {
         // The first input belongs to the coinbase and has no previous output.
-        values.advance(1);
+        rows.advance(1);
         origins.advance(1);
         let h = chunk_start + offset;
         let non_coinbase = pair[1].to_usize().saturating_sub(pair[0].to_usize() + 1);
         let block_ages = agg.aggregate_block(
             h,
             non_coinbase,
-            || values.next().unwrap(),
+            || rows.next().unwrap().value,
             || origins.next().unwrap(),
             output_heights,
             h >= journaled,
@@ -296,7 +296,7 @@ fn prepare(spends: &mut Spends, indexer: &Indexer, from: Height) -> Result<()> {
     let vecs = indexer.vecs();
     // The producer's own version and its inputs': a bump of either rebuilds the journal.
     let version = STORAGE.schema_version()
-        + vecs.inputs.value.version()
+        + vecs.inputs.row.version()
         + vecs.inputs.txout_index.version()
         + vecs.inputs.first_txin_index.version()
         + vecs.outputs.first_txout_index.version();

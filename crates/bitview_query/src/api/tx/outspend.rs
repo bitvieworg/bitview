@@ -145,7 +145,7 @@ impl Query {
         let input_txs = &indexer.vecs().inputs.tx_index;
         input_txs.prefetch(requested.iter().map(|&(input, _)| TxInIndex::from(input)));
         let mut input_txs = input_txs.cursor();
-        let mut first_inputs = indexer.vecs().transactions.first_txin_index.cursor();
+        let mut tx_rows = indexer.vecs().transactions.row.cursor();
         // (spender, its first input), in index order
         let mut spenders: Vec<(TxIndex, usize)> = Vec::new();
         // (output, its spender in `spenders`, vin)
@@ -163,9 +163,10 @@ impl Query {
                     // A transaction owns a run in the input index. Only a run that starts
                     // before this chunk needs the separate first-input column.
                     let first = if start != 0 && chunk[0] == spending_tx_index {
-                        first_inputs
+                        tx_rows
                             .get(spending_tx_index.to_usize())
                             .data()?
+                            .first_txin_index
                             .to_usize()
                     } else {
                         start + chunk[..local].partition_point(|&tx| tx < spending_tx_index)

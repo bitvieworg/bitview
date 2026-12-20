@@ -1,7 +1,7 @@
-use bitview_primitives::TxVersion;
+use bitview_primitives::{TxInIndex, TxVersion};
 use brk_error::{Error, Result};
 use brk_store::Store;
-use brk_types::{Height, TxIndex, Txid, TxidPrefix};
+use brk_types::{BlkPosition, Height, TxIndex, Txid, TxidPrefix};
 use rayon::join;
 use tracing::error;
 use vecdb::{WritableVec, likely};
@@ -13,7 +13,7 @@ use super::{
     txout::{self, BlockAddresses, ProcessedOutput},
 };
 use crate::{
-    TransactionCounts, TxMetadataVecs, constants::overwritten_tx_index,
+    TransactionCounts, TxMetadataVecs, TxRow, constants::overwritten_tx_index,
     stores::TransactionStoresMut,
 };
 
@@ -85,9 +85,9 @@ impl<'a> BlockProcessor<'a> {
         let lengths = &mut *self.lengths;
         let base_txin_index = lengths.txin_index;
 
-        // Split transactions vecs: finalize needs first_txout_index/first_txin_index, metadata needs the rest
-        let (first_txout_index, first_txin_index, mut tx_metadata) =
-            self.vecs.transactions.split_for_finalize();
+        // Split transactions vecs: finalize needs first_txout_index, metadata needs the rest
+        let (first_txout_index, mut tx_metadata) = self.vecs.transactions.split_for_finalize();
+        let block = self.block;
 
         let outputs = &mut self.vecs.outputs;
         let inputs = &mut self.vecs.inputs;
@@ -128,7 +128,6 @@ impl<'a> BlockProcessor<'a> {
                 txin::finalize_inputs(
                     txs,
                     base_txin_index,
-                    first_txin_index,
                     inputs,
                     h2i_deferred,
                     addr_tx_indexes,
@@ -148,7 +147,15 @@ impl<'a> BlockProcessor<'a> {
                     analyzed_outputs,
                     analyses,
                 );
-                store_tx_metadata(height, txs, analyses, txid_prefixes, &mut tx_metadata);
+                store_tx_metadata(
+                    height,
+                    base_txin_index,
+                    block.tx_positions(),
+                    txs,
+                    analyses,
+                    txid_prefixes,
+                    &mut tx_metadata,
+                );
                 counters
             },
         );
@@ -160,6 +167,8 @@ impl<'a> BlockProcessor<'a> {
 
 pub fn store_tx_metadata(
     height: Height,
+    base_txin_index: TxInIndex,
+    tx_positions: impl Iterator<Item = BlkPosition>,
     txs: &[ComputedTx],
     analyses: &[TransactionAnalysis],
     mut store: Option<&mut Store<TxidPrefix, TxIndex>>,
@@ -167,7 +176,7 @@ pub fn store_tx_metadata(
 ) {
     debug_assert_eq!(txs.len(), analyses.len());
     let mut counts = TransactionCounts::default();
-    for (ct, analysis) in txs.iter().zip(analyses) {
+    for ((ct, analysis), position) in txs.iter().zip(analyses).zip(tx_positions) {
         // A BIP30 duplicate keeps the shared txid on its original, in every build.
         if let Some(store) = store.as_deref_mut()
             && likely(overwritten_tx_index(ct.tx_index).is_none())
@@ -181,10 +190,15 @@ pub fn store_tx_metadata(
             .debug_checked_push(ct.tx_index, ct.tx.lock_time.into());
         md.weight
             .debug_checked_push(ct.tx_index, ct.weight().into());
-        md.total_size
-            .debug_checked_push(ct.tx_index, ct.total_size.into());
-        md.total_sigop_cost
-            .debug_checked_push(ct.tx_index, analysis.total_sigop_cost);
+        md.row.debug_checked_push(
+            ct.tx_index,
+            TxRow::new(
+                position,
+                base_txin_index + TxInIndex::from(ct.input_offset),
+                ct.total_size.into(),
+                analysis.total_sigop_cost,
+            ),
+        );
         counts.add_base(ct.tx.input.len(), ct.tx.output.len(), tx_version);
         md.features
             .push_and_count(ct.tx_index, analysis.features, &mut counts);

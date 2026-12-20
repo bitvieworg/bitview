@@ -27,6 +27,7 @@ unsafe impl Bytes for Format {
             64 => Ok(Self::Pco),
             65 => Ok(Self::LZ4),
             66 => Ok(Self::Zstd),
+            67 => Ok(Self::Packed),
             b => Err(Error::InvalidFormat(b)),
         }
     }

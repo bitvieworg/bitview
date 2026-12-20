@@ -18,6 +18,7 @@ pub mod inputs;
 pub mod lazy_mapped;
 pub mod op_return;
 pub mod outputs;
+pub mod row_groups;
 pub mod scripts;
 pub mod transactions;
 
@@ -26,6 +27,7 @@ pub use blocks::*;
 pub use inputs::*;
 pub use op_return::*;
 pub use outputs::*;
+pub use row_groups::*;
 pub use scripts::*;
 pub use transactions::*;
 
@@ -65,12 +67,7 @@ impl Vecs {
             &transactions.first_tx_index,
             &transactions.first_txout_index,
         );
-        let blk = BlkSource::new(
-            &transactions.position,
-            &*transactions.total_size,
-            &transactions.txid,
-            reader,
-        );
+        let blk = BlkSource::new(&transactions.row, &transactions.txid, reader);
         let (inputs, addrs) = parallel_import! {
             inputs = InputsVecs::import(&db, version, resolver.clone()),
             addrs = AddrsVecs::import(&db, version, resolver.clone(), blk.clone()),

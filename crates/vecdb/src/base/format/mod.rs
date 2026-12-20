@@ -11,4 +11,6 @@ pub enum Format {
     Pco = 64,
     LZ4 = 65,
     Zstd = 66,
+    /// Custom per-page packed row-group encoding with prefix early-stop.
+    Packed = 67,
 }

@@ -25,6 +25,7 @@ use vecdb::PcoVecValue;
 use vecdb::ZeroCopyVec;
 #[cfg(feature = "zerocopy")]
 use vecdb::ZeroCopyVecValue;
+use vecdb::{PackedPageValue, PackedVec};
 #[cfg(feature = "zstd")]
 use vecdb::ZstdVec;
 
@@ -298,6 +299,12 @@ leaf!(stored [I, T, C] LZ4Vec<I, T, C> where
 leaf!(stored [I, T, C] ZstdVec<I, T, C> where
     I: VecIndex,
     T: BytesVecValue + Formattable + JsonSchema,
+    C: CachePolicy,
+);
+
+leaf!(stored [I, T, C] PackedVec<I, T, C> where
+    I: VecIndex,
+    T: PackedPageValue + Formattable + JsonSchema,
     C: CachePolicy,
 );
 

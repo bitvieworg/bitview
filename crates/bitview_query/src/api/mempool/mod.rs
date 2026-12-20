@@ -156,12 +156,10 @@ impl Query {
             }
             let mut unpooled_spends = Vec::new();
             if !unpooled.is_empty() {
-                let positions = read_sorted(&vecs.transactions.position, &unpooled)?;
-                let sizes = read_sorted(&*vecs.transactions.total_size, &unpooled)?;
-                let places: Vec<(BlkPosition, usize)> = positions
+                let rows = read_sorted(&vecs.transactions.row, &unpooled)?;
+                let places: Vec<(BlkPosition, usize)> = rows
                     .into_iter()
-                    .zip(sizes)
-                    .map(|(pos, size)| (pos, *size as usize))
+                    .map(|row| (row.position, *row.total_size as usize))
                     .collect();
                 for raw in self.indexer().read_tx_bytes_batch(&places)? {
                     let tx = deserialize::<Transaction>(&raw)

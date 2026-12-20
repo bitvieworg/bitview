@@ -831,10 +831,9 @@ impl Stores {
         let start = starting_lengths.txin_index.to_usize();
         let end = vecs.inputs.txout_index.len();
         let mut txout_indexes = vecs.inputs.txout_index.cursor();
-        let mut output_types = vecs.inputs.output_type.cursor();
+        let mut input_rows = vecs.inputs.row.cursor();
         let mut type_indexes = vecs.inputs.type_index.cursor();
         let mut spending_tx_indexes = vecs.inputs.tx_index.cursor();
-        let mut values = vecs.inputs.value.cursor();
         let mut block_hint = BlockHint::default();
 
         for index in start..end {
@@ -847,7 +846,8 @@ impl Stores {
                 .outpoint
                 .resolve_txout_with_hint(txout_index, &mut block_hint)
                 .data()?;
-            let output_type = output_types.get(index).data()?;
+            let input_row = input_rows.get(index).data()?;
+            let output_type = input_row.output_type;
             let type_index = type_indexes.get(index).data()?;
             // Outputs created by removed transactions went with them; older ones are unspent again.
             if outpoint.tx_index() < starting_tx_index {
@@ -858,7 +858,7 @@ impl Stores {
                     txout_index,
                     output_type,
                     type_index,
-                    values.get(index).data()?,
+                    input_row.value,
                 );
             }
             if !self.serving_deferred && output_type.is_addr() {

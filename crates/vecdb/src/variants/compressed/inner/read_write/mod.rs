@@ -40,7 +40,6 @@ where
     S: CompressionStrategy<T>,
 {
     /// Creates a forward cursor over a bounded persisted range.
-    #[cfg(any(feature = "lz4", feature = "pco", feature = "zstd"))]
     #[inline]
     pub fn range_cursor_at(
         &self,

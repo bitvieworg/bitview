@@ -8,12 +8,12 @@ use bitview_primitives::{
     ByAddrType, TxInIndex, TxOutIndex, TypeIndex,
 };
 use brk_store::Store;
-use brk_types::{OutPoint, OutputType, Sats, TxIndex, Txid, TxidPrefix, Unit};
-use vecdb::{PcoVec, WritableVec, unlikely};
+use brk_types::{OutPoint, OutputType, Sats, Txid, TxidPrefix, Unit};
+use vecdb::{WritableVec, unlikely};
 
 use super::{transaction::ComputedTx, txout::ProcessedOutput};
 use crate::{
-    InputsVecs,
+    InputRow, InputsVecs,
     stores::{AddrIndexOutPoint, AddrIndexTxIndex, UtxoKey, Utxos},
 };
 
@@ -21,7 +21,6 @@ use crate::{
 pub fn finalize_inputs(
     txs: &[ComputedTx],
     base_txin_index: TxInIndex,
-    first_txin_index: &mut PcoVec<TxIndex, TxInIndex>,
     inputs: &mut InputsVecs,
     h2i_deferred: bool,
     mut addr_tx_index_stores: Option<&mut ByAddrType<Store<AddrIndexTxIndex, Unit>>>,
@@ -33,8 +32,6 @@ pub fn finalize_inputs(
     for ct in txs {
         let tx_index = ct.tx_index;
         let first_txin = base_txin_index + TxInIndex::from(ct.input_offset);
-        // Every transaction has an input.
-        first_txin_index.debug_checked_push(tx_index, first_txin);
 
         for (vin, (input_source, txin)) in ct.inputs(txins).iter().zip(&ct.tx.input).enumerate() {
             let txin_index = first_txin + TxInIndex::from(vin);
@@ -86,12 +83,11 @@ pub fn finalize_inputs(
                 .txout_index
                 .debug_checked_push(txin_index, txout_index);
             inputs
-                .output_type
-                .debug_checked_push(txin_index, output_type);
+                .row
+                .debug_checked_push(txin_index, InputRow::new(value, output_type));
             if !h2i_deferred {
                 inputs.type_index.debug_checked_push(txin_index, type_index);
             }
-            inputs.value.debug_checked_push(txin_index, value);
 
             if unlikely(!output_type.is_addr()) {
                 continue;

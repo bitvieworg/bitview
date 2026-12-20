@@ -45,8 +45,8 @@ impl ComputePlugin for Vecs {
                             starting_height,
                             &indexer.vecs().transactions.first_tx_index,
                             &mappings.height.tx_index_count,
-                            &*indexer.vecs().transactions.total_sigop_cost,
-                            SigOps::from,
+                            &indexer.vecs().transactions.row,
+                            |row| SigOps::from(row.total_sigop_cost),
                             exit,
                         )
                     },

@@ -16,7 +16,7 @@ impl Dependencies<'_> {
         Version::ONE
             + ([
                 self.price.spot.cents.height.version(),
-                v.inputs.value.version(),
+                v.inputs.row.version(),
                 v.transactions.first_tx_index.version(),
                 v.outputs.first_txout_index.version(),
                 v.inputs.first_txin_index.version(),
@@ -27,7 +27,6 @@ impl Dependencies<'_> {
                 v.outputs.output_type.version(),
                 v.outputs.type_index.version(),
                 v.inputs.txout_index.version(),
-                v.inputs.output_type.version(),
                 v.inputs.type_index.version(),
                 v.addrs.p2pk65.first_index.version(),
                 v.addrs.p2pk33.first_index.version(),

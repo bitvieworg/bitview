@@ -46,17 +46,13 @@ impl<M: StorageMode> Indexer<M> {
 
     /// Where the block files hold an indexed transaction, and how many bytes of it.
     fn tx_place(&self, index: TxIndex) -> Result<(BlkPosition, usize)> {
-        let transactions = &self.vecs().transactions;
-        let missing = || Error::Internal("Indexed transaction metadata missing");
-        let size = *transactions
-            .total_size
+        let row = self
+            .vecs()
+            .transactions
+            .row
             .collect_one(index)
-            .ok_or_else(missing)? as usize;
-        let position = transactions
-            .position
-            .collect_one(index)
-            .ok_or_else(missing)?;
-        Ok((position, size))
+            .ok_or(Error::Internal("Indexed transaction metadata missing"))?;
+        Ok((row.position, *row.total_size as usize))
     }
 
     /// The index wrote the position and size from this node's block files, so the bytes there

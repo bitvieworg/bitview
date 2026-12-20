@@ -1,12 +1,12 @@
 use std::ops::Range;
 
-use bitview_plugin_indexer::{FIRST_V29_POLICY_HEIGHT, Indexer};
+use bitview_plugin_indexer::{FIRST_V29_POLICY_HEIGHT, Indexer, InputRow};
 use bitview_primitives::{TxInIndex, TxOutIndex};
 use brk_cpfp::Cluster;
 use brk_error::Result;
 use brk_types::{CpfpClusterTxIndex, FeeRate, OutputType, Sats, TxIndex, VSize, Weight};
 use smallvec::SmallVec;
-use vecdb::{ReadableVec, VecIndex};
+use vecdb::VecIndex;
 
 use super::kinds::{
     BITS, CPFP_CHILD, CPFP_PARENT, Columns, DUST, INSCRIPTION, NONSTANDARD, P2A, RBF_SIGNALING,
@@ -51,7 +51,6 @@ pub struct Block {
     /// sigop floor), as the mempool's and the confirmed CPFP answer's.
     pub weights: Vec<Weight>,
     pub output_end: usize,
-    input_types: Vec<OutputType>,
     /// Distribution statistics of the non-coinbase fees, the non-coinbase effective rates
     /// weighted by vsize, and every transaction's vsize.
     pub fee_stats: Stats<Sats>,
@@ -71,7 +70,6 @@ impl Block {
         self.fees.clear();
         self.vsizes.clear();
         self.weights.clear();
-        self.input_types.clear();
         self.masks.clear();
         self.bip69_expected = 0.0;
         self.tally = Tally::default();
@@ -79,6 +77,9 @@ impl Block {
     }
 
     /// `components`: scratch reused across blocks, one per worker. `bits`: the batch's flags.
+    // Passes the task's borrowed per-block slices alongside reusable scratch without wrapping them
+    // in a single-call struct.
+    #[allow(clippy::too_many_arguments)]
     pub fn compute(
         &mut self,
         components: &mut Components,
@@ -86,6 +87,7 @@ impl Block {
         txin_starts: &[TxInIndex],
         output_starts: &[TxOutIndex],
         spent_txouts: &[TxOutIndex],
+        input_rows: &[InputRow],
         indexer: &Indexer,
     ) -> Result<()> {
         let n = self.input_values.len();
@@ -121,7 +123,7 @@ impl Block {
         );
         self.tally.same_block_spending = components.spending_in_block();
 
-        self.value_kinds(bits, txin_starts, spent_txouts.len(), indexer);
+        self.value_kinds(bits, txin_starts, input_rows);
         self.tally.ephemeral_dust =
             self.ephemeral_dust_spends(txin_starts, output_starts, spent_txouts, indexer)?;
 
@@ -148,8 +150,7 @@ impl Block {
         &mut self,
         bits: &[Vec<u64>; READ],
         txin_starts: &[TxInIndex],
-        input_count: usize,
-        indexer: &Indexer,
+        input_rows: &[InputRow],
     ) {
         self.values.clear();
         self.values.resize(BITS, Sats::ZERO);
@@ -180,7 +181,7 @@ impl Block {
             // coinbase spends none.
             if tx > 0
                 && (is(mask, SEGWIT)
-                    || is(mask, P2A) && self.spends_p2a(tx, txin_starts, input_count, indexer))
+                    || is(mask, P2A) && self.spends_p2a(tx, txin_starts, input_rows))
             {
                 self.tally.segwit_payment += count;
             }
@@ -249,24 +250,11 @@ impl Block {
         start..end
     }
 
-    /// Whether transaction `tx` spends a pay-to-anchor output, from its inputs' stored types.
-    /// Reads the block's input types once lazily so a block with many P2A transactions decodes
-    /// each `NoCache` PCO page once instead of once per transaction.
-    fn spends_p2a(
-        &mut self,
-        tx: usize,
-        txin_starts: &[TxInIndex],
-        input_count: usize,
-        indexer: &Indexer,
-    ) -> bool {
-        if self.input_types.is_empty() {
-            indexer.vecs().inputs.output_type.read_uncached_into_at(
-                self.input_begin,
-                self.input_begin + input_count,
-                &mut self.input_types,
-            );
-        }
-        self.input_types[self.inputs(tx, txin_starts, input_count)].contains(&OutputType::P2A)
+    /// Whether transaction `tx` spends a pay-to-anchor output, from its already-loaded input rows.
+    fn spends_p2a(&self, tx: usize, txin_starts: &[TxInIndex], input_rows: &[InputRow]) -> bool {
+        input_rows[self.inputs(tx, txin_starts, input_rows.len())]
+            .iter()
+            .any(|row| row.output_type == OutputType::P2A)
     }
 }
 

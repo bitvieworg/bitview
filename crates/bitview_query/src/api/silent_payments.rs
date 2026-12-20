@@ -384,8 +384,8 @@ impl Query {
         let timestamp = Timestamp::from(header.time);
         let transactions = &self.indexer().vecs().transactions;
         let txids = transactions.txid.reader();
-        let positions = transactions
-            .position
+        let tx_rows = transactions
+            .row
             .collect_range_at(outputs.txs.start, outputs.txs.end);
         let mut utxos = Vec::new();
         for &tx in &selected.tx_indexes {
@@ -395,7 +395,7 @@ impl Query {
             }
             let row = tx.to_usize() - outputs.txs.start;
             let txid = txids.try_get(tx).data()?;
-            let position = positions.get(row).data()?;
+            let position = tx_rows.get(row).data()?.position;
             let mut txouts = position
                 .offset()
                 .checked_sub(block_position.offset())

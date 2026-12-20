@@ -1,5 +1,7 @@
 use crate::{ReadPin, block_span, check_bound};
-use bitview_plugin_indexer::{BlockHint, Indexer, SafeLengths, revealed_script, script_in_parent};
+use bitview_plugin_indexer::{
+    BlockHint, Indexer, InputRow, SafeLengths, revealed_script, script_in_parent,
+};
 use bitview_primitives::{Lengths, TypeIndex};
 use bitview_types::BlockTxIndex;
 use brk_types::{
@@ -24,8 +26,7 @@ struct ConfirmedTxBatch {
     input_offsets: Vec<(usize, usize)>,
     input_rows: Vec<usize>,
     raw_bytes: Vec<Vec<u8>>,
-    output_types: Vec<OutputType>,
-    values: Vec<Sats>,
+    input_vals: Vec<InputRow>,
 }
 
 impl ConfirmedTxBatch {
@@ -125,7 +126,7 @@ impl Query {
         let fee = if raw_tx.is_coinbase() {
             Sats::ZERO
         } else {
-            let total_in: u64 = batch.values.iter().map(|v| **v).sum();
+            let total_in: u64 = batch.input_vals.iter().map(|r| *r.value).sum();
             Sats::from(
                 total_in
                     .checked_sub(raw_tx.total_output_value())
@@ -165,26 +166,30 @@ impl Query {
         let rows: Vec<usize> = sorted.iter().map(|tx| tx.to_usize()).collect();
         let first_input_rows = AdjacentRows::new(&rows, safe.tx_index.to_usize());
 
-        // Wave 1: advise every independent tx column and optional confirmed block headers together.
+        // Wave 1: advise the single co-located `TxRow` file plus optional confirmed block headers.
         let columns = &indexer.vecs().transactions;
-        columns.total_size.prefetch_all_at(&rows);
-        columns.total_sigop_cost.prefetch_all_at(&rows);
-        columns
-            .first_txin_index
-            .prefetch_all_at(first_input_rows.as_slice());
-        columns.position.prefetch_all_at(&rows);
+        columns.row.prefetch_all_at(first_input_rows.as_slice());
         if let Some(heights) = heights {
             self.prefetch_confirmed_statuses(heights);
         }
 
-        let sizes = read_sorted(&*columns.total_size, &rows)?;
-        let sigops = read_sorted(&*columns.total_sigop_cost, &rows)?;
-        let first_input_vals = read_sorted(&columns.first_txin_index, first_input_rows.as_slice())?;
-        let positions = read_sorted(&columns.position, &rows)?;
+        let fetched_tx_rows = read_sorted(&columns.row, first_input_rows.as_slice())?;
         let statuses = match heights {
             Some(heights) => self.confirmed_statuses_bounded(heights, safe)?,
             None => Vec::new(),
         };
+
+        let first_input_vals: Vec<_> = fetched_tx_rows.iter().map(|r| r.first_txin_index).collect();
+        let mut fetched = first_input_rows.as_slice().iter().zip(&fetched_tx_rows);
+        let tx_rows: Vec<_> = rows
+            .iter()
+            .map(|&r| {
+                *fetched
+                    .find(|&(&q, _)| q == r)
+                    .expect("requested row fetched")
+                    .1
+            })
+            .collect();
 
         let mut input_offsets = Vec::with_capacity(sorted.len());
         let mut input_rows = Vec::new();
@@ -193,20 +198,18 @@ impl Query {
             input_rows.extend(first.to_usize()..next.to_usize());
         }
 
-        // Wave 2: advise `inputs.{output_type,value}` concurrently with raw `.blk` transaction reads.
+        // Wave 2: advise the single co-located `InputRow` file concurrently with raw `.blk` reads.
         let inputs = &indexer.vecs().inputs;
         let prefetch_end = input_rows.len().min(vecdb::READ_CHUNK_SIZE);
-        inputs.output_type.prefetch_all_at(&input_rows[..prefetch_end]);
-        inputs.value.prefetch_all_at(&input_rows[..prefetch_end]);
+        inputs.row.prefetch_all_at(&input_rows[..prefetch_end]);
 
-        let places: Vec<_> = positions
+        let places: Vec<_> = tx_rows
             .iter()
-            .zip(&sizes)
-            .map(|(&position, size)| (position, **size as usize))
+            .map(|r| (r.position, *r.total_size as usize))
             .collect();
         let raw_bytes = indexer.read_tx_bytes_batch(&places)?;
-        let output_types = read_sorted(&inputs.output_type, &input_rows)?;
-        let values = read_sorted(&*inputs.value, &input_rows)?;
+        let input_vals = read_sorted(&inputs.row, &input_rows)?;
+        let sigops = tx_rows.iter().map(|r| r.total_sigop_cost).collect();
 
         Ok((
             ConfirmedTxBatch {
@@ -214,8 +217,7 @@ impl Query {
                 input_offsets,
                 input_rows,
                 raw_bytes,
-                output_types,
-                values,
+                input_vals,
             },
             statuses,
         ))
@@ -264,10 +266,12 @@ impl Query {
             let at = batch.input_offsets[t].0;
             for (j, (vin, witness)) in raw_tx.vins().zip(raw_tx.witnesses()).enumerate() {
                 let k = at + j;
-                let output_type = batch.output_types[k];
-                let value = batch.values[k];
-                if let Some(script) = revealed_script(output_type, vin.script_sig, witness) {
-                    prevouts[k] = Some(RawPrevout { script, value });
+                let input = batch.input_vals[k];
+                if let Some(script) = revealed_script(input.output_type, vin.script_sig, witness) {
+                    prevouts[k] = Some(RawPrevout {
+                        script,
+                        value: input.value,
+                    });
                 } else {
                     unrevealed.push((k, batch.input_rows[k]));
                 }
@@ -279,8 +283,7 @@ impl Query {
             resolve_unrevealed_prevouts(
                 self.indexer(),
                 &unrevealed,
-                &batch.output_types,
-                &batch.values,
+                &batch.input_vals,
                 &mut prevouts,
             )?;
         }
@@ -349,15 +352,14 @@ impl Query {
 fn resolve_unrevealed_prevouts(
     indexer: &Indexer<vecdb::Ro>,
     unrevealed: &[(usize, usize)],
-    output_types: &[OutputType],
-    values: &[Sats],
+    input_vals: &[InputRow],
     prevouts: &mut [Option<RawPrevout>],
 ) -> Result<()> {
     let inputs = &indexer.vecs().inputs;
     let rows: Vec<usize> = unrevealed.iter().map(|&(_, row)| row).collect();
     let needs_parent = unrevealed
         .iter()
-        .any(|&(slot, _)| script_in_parent(output_types[slot]));
+        .any(|&(slot, _)| script_in_parent(input_vals[slot].output_type));
     if needs_parent {
         inputs.txout_index.prefetch_all_at(&rows);
     }
@@ -374,7 +376,8 @@ fn resolve_unrevealed_prevouts(
         .copied()
         .enumerate()
         .map(|(i, (slot, _))| -> Result<_> {
-            let ot = output_types[slot];
+            let input = input_vals[slot];
+            let ot = input.output_type;
             let parent = if script_in_parent(ot) {
                 let outpoint = inputs
                     .outpoint
@@ -384,7 +387,7 @@ fn resolve_unrevealed_prevouts(
             } else {
                 None
             };
-            Ok((slot, parent, ot, type_indexes[i], values[slot]))
+            Ok((slot, parent, ot, type_indexes[i], input.value))
         })
         .collect::<Result<Vec<_>>>()?;
     reads.sort_unstable_by_key(|&(_, _, output_type, type_index, _)| (output_type, type_index));

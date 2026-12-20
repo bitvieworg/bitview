@@ -171,8 +171,7 @@ impl Vecs {
         let dep_version: Version = [
             indexer.vecs().blocks.coinbase_tag.version(),
             indexer.vecs().transactions.first_tx_index.version(),
-            indexer.vecs().transactions.position.version(),
-            indexer.vecs().transactions.total_size.version(),
+            indexer.vecs().transactions.row.version(),
         ]
         .into_iter()
         .sum();

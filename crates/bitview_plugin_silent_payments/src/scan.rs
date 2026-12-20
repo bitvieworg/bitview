@@ -8,7 +8,7 @@ use std::{
 
 use bitcoin::{BlockHash as BitcoinBlockHash, Transaction, consensus::deserialize, hashes::Hash};
 use bitview_plugin_indexer::Indexer;
-use bitview_primitives::{Bytes32, P2TRAddressIndex, TxInIndex, TxOutIndex, TypeIndex};
+use bitview_primitives::{Bytes32, P2TRAddressIndex, TxOutIndex, TypeIndex};
 use brk_error::{Error, Result};
 use brk_types::{BlkPosition, BlockHash, OutputType, P2TRBytes, Sats, Tweak, TxIndex};
 use rayon::{ThreadPool, ThreadPoolBuilder, current_num_threads, prelude::*};
@@ -670,13 +670,13 @@ impl<'a> Scanner<'a> {
         );
         let (tx_base, tx_end) = (tx_bounds[0], tx_bounds[heights.len()]);
         let txin_bounds = bounds(
-            txs.first_txin_index
+            txs.row
                 .collect_range_at(tx_base, tx_end + 1)
                 .into_iter()
-                .map(TxInIndex::to_usize)
+                .map(|row| row.first_txin_index.to_usize())
                 .collect(),
             tx_end - tx_base,
-            vecs.inputs.output_type.len(),
+            vecs.inputs.row.len(),
         );
         let (txin_base, txin_end) = (txin_bounds[0], txin_bounds[tx_end - tx_base]);
 
@@ -709,8 +709,11 @@ impl<'a> Scanner<'a> {
             txin_base,
             input_types: vecs
                 .inputs
-                .output_type
-                .collect_range_at(txin_base, txin_end),
+                .row
+                .collect_range_at(txin_base, txin_end)
+                .into_iter()
+                .map(|row| row.output_type)
+                .collect(),
             input_type_indexes: vecs.inputs.type_index.collect_range_at(txin_base, txin_end),
         }
     }
@@ -792,16 +795,13 @@ impl<'a> Scanner<'a> {
             .collect_one_raw_at(txin)
             .ok_or(Error::Internal("Input without its outpoint"))?;
         let funding = outpoint.tx_index().to_usize();
-        let (Some(position), Some(size)) = (
-            vecs.transactions.position.collect_one_at(funding),
-            vecs.transactions.total_size.collect_one_at(funding),
-        ) else {
+        let Some(row) = vecs.transactions.row.collect_one_at(funding) else {
             return Err(Error::Internal("Funding transaction not indexed"));
         };
         let bytes = self
             .indexer
             .reader()
-            .read_raw_bytes(position, u32::from(size) as usize)?;
+            .read_raw_bytes(row.position, u32::from(row.total_size) as usize)?;
         let funding = deserialize::<Transaction>(&bytes)?;
         let output = funding
             .output

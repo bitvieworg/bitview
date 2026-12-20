@@ -66,7 +66,7 @@ impl Query {
             safe.txout_index.to_usize(),
         )?;
 
-        let mut first_txin = indexer.vecs().transactions.first_txin_index.cursor();
+        let mut tx_row = indexer.vecs().transactions.row.cursor();
         let mut input_count = plugins.mappings.tx_index.input_count.cursor();
         let mut spent_txout = indexer.vecs().inputs.txout_index.cursor();
         let mut first_txout = indexer.vecs().transactions.first_txout_index.cursor();
@@ -77,7 +77,7 @@ impl Query {
 
         let mut parents_of = |tx: TxIndex| -> Result<SmallVec<[TxIndex; 2]>> {
             let position = tx.to_usize();
-            let first = usize::from(first_txin.get(position).data()?);
+            let first = usize::from(tx_row.get(position).data()?.first_txin_index);
             let count = u64::from(input_count.get(position).data()?) as usize;
             let mut parents = SmallVec::new();
             for input in first..first + count {
@@ -130,7 +130,6 @@ impl Query {
         sorted.sort_unstable();
         let seed_local = CpfpClusterTxIndex::from(sorted.partition_point(|&tx| tx < seed) as u32);
         let mut weight = indexer.vecs().transactions.weight.cursor();
-        let mut sigops = indexer.vecs().transactions.total_sigop_cost.cursor();
         let mut fee = plugins.transactions.fees.fee.tx.cursor();
         let txid = indexer.vecs().transactions.txid.reader();
         let mut graph = Cluster::default();
@@ -138,7 +137,7 @@ impl Query {
         for &tx in &sorted {
             let position = tx.to_usize();
             let tx_weight = Weight::from(weight.get(position).data()?);
-            let tx_sigops = SigOps::from(sigops.get(position).data()?);
+            let tx_sigops = SigOps::from(tx_row.get(position).data()?.total_sigop_cost);
             // Rates over the policy-adjusted size, as the mempool's.
             graph.push(
                 fee.get(position).data()?,

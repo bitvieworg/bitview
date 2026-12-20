@@ -1,4 +1,3 @@
-#[cfg(any(feature = "lz4", feature = "pco", feature = "zstd"))]
 use crate::{Error, Result};
 
 /// One compression context containing a shared header and independently decodable pages.
@@ -10,7 +9,6 @@ pub struct EncodedChunk {
 }
 
 impl EncodedChunk {
-    #[cfg(any(feature = "lz4", feature = "pco", feature = "zstd"))]
     pub(crate) fn new(bytes: Vec<u8>, header_len: usize, page_ends: Vec<u32>) -> Result<Self> {
         let header_len = u32::try_from(header_len).map_err(|_| Error::Overflow)?;
         let bytes_len = u32::try_from(bytes.len()).map_err(|_| Error::Overflow)?;
@@ -30,7 +28,6 @@ impl EncodedChunk {
         })
     }
 
-    #[cfg(any(feature = "lz4", feature = "zstd"))]
     #[inline]
     pub(crate) fn single_page(bytes: Vec<u8>) -> Result<Self> {
         let end = u32::try_from(bytes.len()).map_err(|_| Error::Overflow)?;
