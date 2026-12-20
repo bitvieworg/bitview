@@ -676,7 +676,7 @@ impl<'a> Scanner<'a> {
                 .map(|row| row.first_txin_index.to_usize())
                 .collect(),
             tx_end - tx_base,
-            vecs.inputs.output_type.len(),
+            vecs.inputs.row.len(),
         );
         let (txin_base, txin_end) = (txin_bounds[0], txin_bounds[tx_end - tx_base]);
 
@@ -709,8 +709,11 @@ impl<'a> Scanner<'a> {
             txin_base,
             input_types: vecs
                 .inputs
-                .output_type
-                .collect_range_at(txin_base, txin_end),
+                .row
+                .collect_range_at(txin_base, txin_end)
+                .into_iter()
+                .map(|row| row.output_type)
+                .collect(),
             input_type_indexes: vecs.inputs.type_index.collect_range_at(txin_base, txin_end),
         }
     }

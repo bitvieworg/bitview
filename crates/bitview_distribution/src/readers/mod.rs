@@ -252,14 +252,16 @@ impl<'a> ColumnReaders<'a> {
                     .collect_range_into_at(out_from, out_to, output_indexes);
             });
             scope.spawn(|_| {
-                inputs
-                    .value
-                    .collect_range_into_at(in_from, in_to, input_values);
-            });
-            scope.spawn(|_| {
-                inputs
-                    .output_type
-                    .collect_range_into_at(in_from, in_to, input_types);
+                let mut rows = Vec::with_capacity(in_to - in_from);
+                inputs.row.collect_range_into_at(in_from, in_to, &mut rows);
+                input_values.clear();
+                input_values.reserve(rows.len());
+                input_types.clear();
+                input_types.reserve(rows.len());
+                for row in rows {
+                    input_values.push(row.value);
+                    input_types.push(row.output_type);
+                }
             });
             scope.spawn(|_| {
                 inputs

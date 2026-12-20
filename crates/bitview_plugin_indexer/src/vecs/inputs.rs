@@ -3,11 +3,14 @@ use bitview_traversable::{Compact, Traversable};
 use brk_error::Result;
 use brk_types::{Height, OutPoint, OutputType, Sats, TxIndex, Version, Vout};
 use vecdb::{
-    AnyStoredVec, AnyVec, Budgeted, Database, ImportableVec, PcoVec, ReadableBoxedVec,
-    ReadableCloneableVec, ReadableVec, Rw, StorageMode, UnaryTransform, VecIndex,
+    AnyStoredVec, AnyVec, Budgeted, Database, ImportableVec, LazyVec, PackedVec, PcoVec,
+    ReadableBoxedVec, ReadableCloneableVec, ReadableVec, Rw, StorageMode, UnaryTransform, VecIndex,
 };
 
-use super::lazy_mapped::{ChunkMapper, LazyMappedVec};
+use super::{
+    lazy_mapped::{ChunkMapper, LazyMappedVec},
+    row_groups::{InputRow, InputRowPublishedValue, InputRowType},
+};
 
 /// A coinbase input spends no output: it publishes 0, not the `Sats::MAX` it is stored as, and
 /// none of its relations to one (null, not their maximum-value markers).
@@ -24,13 +27,6 @@ impl UnaryTransform<TypeIndex, Option<TypeIndex>> for CoinbaseSpendsNothing {
     #[inline]
     fn apply(value: TypeIndex) -> Option<TypeIndex> {
         (value != TypeIndex::COINBASE).then_some(value)
-    }
-}
-
-impl UnaryTransform<Sats, Sats> for CoinbaseSpendsNothing {
-    #[inline]
-    fn apply(value: Sats) -> Sats {
-        if value.is_max() { Sats::ZERO } else { value }
     }
 }
 
@@ -230,10 +226,14 @@ pub struct InputsVecs<M: StorageMode = Rw> {
     pub txout_index: Compact<PcoVec<TxInIndex, TxOutIndex>, Option<TxOutIndex>, M>,
     /// The transaction containing the input.
     pub tx_index: M::Stored<PcoVec<TxInIndex, TxIndex>>,
+    /// Co-located input metadata (`value`, `output_type`) stored in an ANS-free `PackedVec`.
+    /// Coinbase inputs store `value = Sats::MAX` and `output_type = OutputType::UnknownScript`.
+    #[traversable(hidden)]
+    pub row: M::Stored<PackedVec<TxInIndex, InputRow>>,
     /// Bitview's locking-script classification of an output. At `txout_index`, this
     /// classifies the indexed output; at `txin_index`, it classifies the
     /// previous output spent by the input. Coinbase inputs use `unknown_script`.
-    pub output_type: M::Stored<PcoVec<TxInIndex, OutputType>>,
+    pub output_type: LazyVec<TxInIndex, OutputType, InputRow>,
     /// Zero-based index within Bitview's collection of the output's type. At
     /// `txout_index`, this identifies the indexed output; at `txin_index`, it
     /// identifies the previous output spent by the input, null for a coinbase
@@ -243,22 +243,25 @@ pub struct InputsVecs<M: StorageMode = Rw> {
     pub type_index: Compact<PcoVec<TxInIndex, TypeIndex>, Option<TypeIndex>, M>,
     /// Value of the output the input spends, in satoshis; 0 for a coinbase input, which
     /// spends none.
-    // Stored as `Sats::MAX` for a coinbase input, which the stored vec's readers rely on.
     #[traversable(accumulation = Flow)]
-    pub value: Compact<PcoVec<TxInIndex, Sats>, Sats, M>,
+    pub value: LazyVec<TxInIndex, Sats, InputRow>,
 }
 
 impl InputsVecs {
     pub fn import(db: &Database, version: Version, resolver: TxOutResolver) -> Result<Self> {
-        let (first_txin_index, txout_index, tx_index, output_type, type_index, value) = parallel_import! {
+        let (first_txin_index, txout_index, tx_index, row, type_index) = parallel_import! {
             first_txin_index = PcoVec::import(db, "first_txin_index", version),
             txout_index = PcoVec::import(db, "spent_txout_index", version),
             tx_index = PcoVec::import(db, "input_tx_index", version),
-            output_type = PcoVec::import(db, "output_type", version),
+            row = PackedVec::import(db, "input_row", version),
             type_index = PcoVec::import(db, "type_index", version),
-            value = PcoVec::import(db, "input_value", version),
         };
         let outpoint = LazyMappedVec::new("outpoint", version, &txout_index, resolver);
+        let row_ro = row.read_only_boxed_clone();
+        let output_type =
+            LazyVec::transformed::<InputRowType>("output_type", Version::ZERO, row_ro.clone());
+        let value =
+            LazyVec::transformed::<InputRowPublishedValue>("input_value", Version::ZERO, row_ro);
         Ok(Self {
             first_txin_index,
             outpoint,
@@ -267,9 +270,10 @@ impl InputsVecs {
                 "spent_txout_index",
             ),
             tx_index,
+            row,
             output_type,
             type_index: Compact::named_with::<CoinbaseSpendsNothing>(type_index, "type_index"),
-            value: Compact::named_with::<CoinbaseSpendsNothing>(value, "input_value"),
+            value,
         })
     }
 
@@ -278,9 +282,8 @@ impl InputsVecs {
             &self.first_txin_index as &dyn AnyStoredVec,
             &*self.txout_index,
             &self.tx_index,
-            &self.output_type,
+            &self.row,
             &*self.type_index,
-            &*self.value,
         ]
         .into_iter()
     }

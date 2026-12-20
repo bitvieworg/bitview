@@ -8,7 +8,7 @@ use std::{
 };
 
 use bitview_compute::write_locked;
-use bitview_plugin_indexer::Indexer;
+use bitview_plugin_indexer::{Indexer, InputRow};
 use bitview_plugin_mappings::Vecs as MappingsVecs;
 use bitview_primitives::{Boolean, Count, ExpectedCount, TxInIndex, TxOutIndex, TypeIndex};
 use bitview_traversable::Traversable;
@@ -47,10 +47,9 @@ const WAVE_HEIGHTS: usize = 1_024;
 const PARALLEL_WRITE_TXS: usize = 65_536;
 
 /// Lazy reader for the ~0.1% of transactions that are CoinJoin candidates; untouched when a task
-/// has none. Input and output values come directly from the task's flat buffers.
+/// has none. Input rows and output values come directly from the task's flat buffers.
 struct CoinjoinReader<'a> {
     candidate: Candidate,
-    input_type: Cursor<'a, TxInIndex, OutputType, PcoVec<TxInIndex, OutputType>>,
     input_type_index: Cursor<'a, TxInIndex, TypeIndex, PcoVec<TxInIndex, TypeIndex>>,
     output_type: BytesVecReader<TxOutIndex, OutputType>,
     output_type_index: Cursor<'a, TxOutIndex, TypeIndex, PcoVec<TxOutIndex, TypeIndex>>,
@@ -61,7 +60,6 @@ impl<'a> CoinjoinReader<'a> {
         let vecs = indexer.vecs();
         Self {
             candidate: Candidate::default(),
-            input_type: vecs.inputs.output_type.cursor(),
             input_type_index: vecs.inputs.type_index.cursor(),
             output_type: vecs.outputs.output_type.reader(),
             output_type_index: vecs.outputs.type_index.cursor(),
@@ -71,17 +69,17 @@ impl<'a> CoinjoinReader<'a> {
     fn is_coinjoin(
         &mut self,
         first_input: usize,
-        in_values: &[Sats],
+        in_rows: &[InputRow],
         first_output: usize,
         out_values: &[Sats],
     ) -> bool {
         self.candidate
-            .clear((in_values.len() + out_values.len()) / 2);
-        in_values.iter().enumerate().all(|(offset, &value)| {
+            .clear((in_rows.len() + out_values.len()) / 2);
+        in_rows.iter().enumerate().all(|(offset, &row)| {
             let index = first_input + offset;
             self.candidate.add(
-                value,
-                self.input_type.get(index).unwrap(),
+                row.value,
+                row.output_type,
                 self.input_type_index.get(index).unwrap(),
             )
         }) && out_values.iter().enumerate().all(|(offset, &value)| {
@@ -232,10 +230,10 @@ fn compute_task(
     inputs
         .txout_index
         .read_uncached_into_at(task_in_start, task_in_end, &mut spent_txouts);
-    let mut input_values = Vec::with_capacity(task_in_len);
+    let mut input_rows = Vec::with_capacity(task_in_len);
     inputs
-        .value
-        .read_uncached_into_at(task_in_start, task_in_end, &mut input_values);
+        .row
+        .read_uncached_into_at(task_in_start, task_in_end, &mut input_rows);
     let mut output_values = Vec::with_capacity(task_out_len);
     outputs
         .value
@@ -263,8 +261,9 @@ fn compute_task(
         let output_end = out_bounds
             .get(offset + 1)
             .map_or(output_len, |index| index.to_usize());
-        let block_spent_txouts =
-            &spent_txouts[input_begin - task_in_start..input_end - task_in_start];
+        let block_in_range = input_begin - task_in_start..input_end - task_in_start;
+        let block_spent_txouts = &spent_txouts[block_in_range.clone()];
+        let block_input_rows = &input_rows[block_in_range];
 
         block.reset(first_tx);
         block.height = task_start + offset;
@@ -305,11 +304,13 @@ fn compute_task(
                 .get(tx + 1)
                 .map_or(output_end, |i| i.to_usize());
             let tx_outputs = next_output - first_output;
-            let tx_in_values =
-                &input_values[first_input - task_in_start..next_input - task_in_start];
+            let tx_in_rows =
+                &input_rows[first_input - task_in_start..next_input - task_in_start];
             let tx_out_values =
                 &output_values[first_output - task_out_start..next_output - task_out_start];
-            block.input_values.push(tx_in_values.iter().copied().sum());
+            block
+                .input_values
+                .push(tx_in_rows.iter().map(|r| r.value).sum());
             block
                 .output_values
                 .push(tx_out_values.iter().copied().sum());
@@ -339,7 +340,7 @@ fn compute_task(
                 && !bit_set(&bits[INSCRIPTION], idx)
                 && coinjoin_reader
                     .get_or_insert_with(|| CoinjoinReader::new(indexer))
-                    .is_coinjoin(first_input, tx_in_values, first_output, tx_out_values);
+                    .is_coinjoin(first_input, tx_in_rows, first_output, tx_out_values);
             mask |= (u64::from(tx_inputs == 1) << ONE_INPUT)
                 | (u64::from(tx_outputs == 1) << ONE_OUTPUT)
                 | (u64::from(coinjoin) << COINJOIN)
@@ -354,6 +355,7 @@ fn compute_task(
             &block_txin_starts,
             block_txout_starts,
             block_spent_txouts,
+            block_input_rows,
             indexer,
         )?;
         let vsize_total = block.vsizes.iter().copied().sum();
@@ -465,10 +467,10 @@ impl Vecs {
         let vecs = indexer.vecs();
         let columns = Columns::new(indexer);
         let (txs, inputs, outputs) = (&vecs.transactions, &vecs.inputs, &vecs.outputs);
-        let (input_values, output_values, spent_txouts) =
-            (&inputs.value, &outputs.value, &inputs.txout_index);
+        let (input_rows, output_values, spent_txouts) =
+            (&inputs.row, &outputs.value, &inputs.txout_index);
         let tx_counts = &mappings.height.tx_index_count;
-        let version = input_values.version()
+        let version = input_rows.version()
             + output_values.version()
             + txs.first_txout_index.version()
             + inputs.first_txin_index.version()
@@ -482,7 +484,6 @@ impl Vecs {
             + vecs.op_return.first_index.version()
             + vecs.op_return.to_tx_index.version()
             + outputs.output_type.version()
-            + inputs.output_type.version()
             + inputs.type_index.version()
             + outputs.type_index.version()
             + spent_txouts.version();

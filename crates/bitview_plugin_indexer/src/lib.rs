@@ -36,7 +36,7 @@ use readers::Readers;
 use rollback_floor::RollbackFloor;
 use state::State;
 use stores::Stores;
-pub use vecs::TxRow;
+pub use vecs::{InputRow, TxRow};
 use vecs::{
     AddrsVecs, BlockCounters, InputsVecs, OpReturnVecs, OutputsVecs, ScriptsVecs,
     TransactionCounts, TxFeatureFlags, TxMetadataVecs, Vecs,

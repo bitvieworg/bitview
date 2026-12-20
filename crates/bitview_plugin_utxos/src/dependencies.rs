@@ -16,14 +16,13 @@ impl Dependencies<'_> {
         Version::ONE
             + ([
                 self.price.spot.cents.height.version(),
-                v.inputs.value.version(),
+                v.inputs.row.version(),
                 v.outputs.first_txout_index.version(),
                 v.inputs.first_txin_index.version(),
                 v.outputs.value.version(),
                 v.outputs.output_type.version(),
                 v.outputs.is_unspendable.version(),
                 v.inputs.txout_index.version(),
-                v.inputs.output_type.version(),
             ])
             .into_iter()
             .sum::<Version>()

@@ -13,7 +13,7 @@ use vecdb::{WritableVec, unlikely};
 
 use super::{transaction::ComputedTx, txout::ProcessedOutput};
 use crate::{
-    InputsVecs,
+    InputRow, InputsVecs,
     stores::{AddrIndexOutPoint, AddrIndexTxIndex, UtxoKey, Utxos},
 };
 
@@ -83,12 +83,11 @@ pub fn finalize_inputs(
                 .txout_index
                 .debug_checked_push(txin_index, txout_index);
             inputs
-                .output_type
-                .debug_checked_push(txin_index, output_type);
+                .row
+                .debug_checked_push(txin_index, InputRow::new(value, output_type));
             if !h2i_deferred {
                 inputs.type_index.debug_checked_push(txin_index, type_index);
             }
-            inputs.value.debug_checked_push(txin_index, value);
 
             if unlikely(!output_type.is_addr()) {
                 continue;

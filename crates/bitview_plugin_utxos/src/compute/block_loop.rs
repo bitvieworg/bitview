@@ -191,18 +191,14 @@ fn scan_range(
     // Pass 2: inputs (spends).
     {
         let inputs = &indexed.inputs;
-        if inputs.value.stored_len() < in_range.end
-            || inputs.output_type.stored_len() < in_range.end
+        if inputs.row.stored_len() < in_range.end
             || inputs.txout_index.stored_len() < in_range.end
         {
             return Err(Error::NotFound(
                 "incomplete distribution input columns".into(),
             ));
         }
-        let mut input_values = inputs.value.range_cursor_at(in_range.start, in_range.end);
-        let mut input_types = inputs
-            .output_type
-            .range_cursor_at(in_range.start, in_range.end);
+        let mut input_rows = inputs.row.range_cursor_at(in_range.start, in_range.end);
         let mut input_refs = inputs
             .txout_index
             .range_cursor_at(in_range.start, in_range.end);
@@ -213,8 +209,7 @@ fn scan_range(
             // Skip the coinbase input at the start of the block.
             let spend_count = block_in.len().saturating_sub(1);
             if !block_in.is_empty() {
-                input_values.advance(1);
-                input_types.advance(1);
+                input_rows.advance(1);
                 input_refs.advance(1);
             }
             if spend_count == 0 {
@@ -222,8 +217,9 @@ fn scan_range(
             }
             let price = prices[height];
             for _ in 0..spend_count {
-                let value = input_values.next().expect("aligned input value");
-                let ty = input_types.next().expect("aligned input type");
+                let row = input_rows.next().expect("aligned input row");
+                let value = row.value;
+                let ty = row.output_type;
                 let reference = input_refs.next().expect("aligned input reference");
                 debug_assert!(!reference.is_coinbase());
                 let origin = output_heights

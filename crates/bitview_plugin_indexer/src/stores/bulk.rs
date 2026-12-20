@@ -1279,7 +1279,7 @@ impl Stores {
                     }
                     let mut bufs = ThreadBuffers::new(stripe_counts_ref);
                     let mut tx_cur = vecs.inputs.tx_index.range_cursor_at(in_start, in_end);
-                    let mut ot_cur = vecs.inputs.output_type.range_cursor_at(in_start, in_end);
+                    let mut row_cur = vecs.inputs.row.range_cursor_at(in_start, in_end);
                     let mut ti_cur = vecs.inputs.type_index.range_cursor_at(in_start, in_end);
                     let mut tx_addrs: Vec<(OutputType, u32)> = Vec::with_capacity(16);
                     let mut cur_tx: Option<u32> = None;
@@ -1288,7 +1288,7 @@ impl Stores {
                         if (i & EXIT_CHECK_MASK) == 0 && exit.is_shutting_down() {
                             return Ok(false);
                         }
-                        let ot = ot_cur.next().data()?;
+                        let ot = row_cur.next().data()?.output_type;
                         if !ot.is_addr() {
                             tx_cur.advance(1);
                             ti_cur.advance(1);

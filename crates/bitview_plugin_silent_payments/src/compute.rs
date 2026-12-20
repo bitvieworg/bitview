@@ -32,7 +32,7 @@ impl ComputePlugin for Vecs {
             + txs.row.version()
             + vecs.blocks.position.version()
             + vecs.blocks.size.version()
-            + inputs.output_type.version()
+            + inputs.row.version()
             + inputs.type_index.version()
             + inputs.txout_index.version()
             + addrs.p2pkh.bytes.version()
@@ -50,7 +50,7 @@ impl ComputePlugin for Vecs {
                 .collect_one_at(scan_start)
                 .ok_or(Error::Internal("First txin index missing"))?
                 .to_usize();
-            (txin_start, inputs.output_type.len().saturating_sub(txin_start))
+            (txin_start, inputs.row.len().saturating_sub(txin_start))
         } else {
             (0, 0)
         };
