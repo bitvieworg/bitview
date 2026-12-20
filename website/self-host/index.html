@@ -29,6 +29,7 @@
     <link rel="preload" href="/assets/fonts/Lilex.core.woff2" as="font" type="font/woff2" crossorigin />
     <!-- modules -->
     <link rel="modulepreload" fetchpriority="low" href="/benchmarks/runs.js" />
+    <link rel="modulepreload" fetchpriority="low" href="/benchmarks/data.js" />
     <!-- /modules -->
     <style>
       /* craft rules */
@@ -648,7 +649,8 @@ serverbind = "0.0.0.0"</div>
     </main>
     <noscript><!-- page-info-body --><!-- /page-info-body --></noscript>
     <script type="module">
-      import { index, isFull } from "/benchmarks/runs.js";
+      import { isFull } from "/benchmarks/runs.js";
+      import DATA from "/benchmarks/data.js";
       const $ = (id) => document.getElementById(id);
       $("copy").onclick = () => navigator.clipboard.writeText(`rustup update && RUSTFLAGS="-C target-cpu=native" cargo install --locked bitviewd\nbitviewd`).then(() => ($("copy").textContent = "Copied"));
       const COLORS = ["var(--ink)", "light-dark(#2f6fb0, #7fb2ec)", "light-dark(#5b8a3a, #9ccc74)"];
@@ -665,7 +667,7 @@ serverbind = "0.0.0.0"</div>
         return el;
       })));
       const hm = (s) => { const m = Math.round(s / 60); return m < 60 ? `${m} min` : `${Math.floor(m / 60)} h ${String(m % 60).padStart(2, "0")} min`; };
-      const { machines } = await index().catch((error) => { $("read").textContent = `(The measured runs didn’t load: ${error.message})`; throw error; });
+      const { machines } = DATA;
       /** Each Mac's latest full sync, the run /benchmarks/ heads its column with. */
       const runs = machines.map((m) => m.runs.findLast(isFull)).filter(Boolean).sort((a, b) => a.duration_s - b.duration_s);
       const commit = (r) => `<a href="https://github.com/bitvieworg/bitview/commit/${r.revision}">${r.revision.slice(0, 7)}</a>`;

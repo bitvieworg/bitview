@@ -14,7 +14,7 @@ Bitview is a free, open-source Bitcoin data server: on-chain metrics, blocks, me
 <!-- sponsors -->
 **Sponsored by**
 
-<a href="https://www.checkonchain.com/"><picture><source media="(prefers-color-scheme: dark)" srcset="used-by/checkonchain-dark.svg" /><img src="../website/assets/used-by/checkonchain.svg" width="107" height="25" align="absmiddle" alt="Checkonchain" /></picture></a>
+<a href="https://www.checkonchain.com/"><picture><source media="(prefers-color-scheme: dark)" srcset="../website/assets/used-by/checkonchain-dark.svg" /><img src="../website/assets/used-by/checkonchain.svg" width="107" height="25" align="absmiddle" alt="Checkonchain" /></picture></a>
 
 [Become a sponsor →](https://bitview.space/sponsors/)
 <!-- /sponsors -->
@@ -24,7 +24,7 @@ Bitview is a free, open-source Bitcoin data server: on-chain metrics, blocks, me
 
 <a href="https://sparrowwallet.com/"><picture><source media="(prefers-color-scheme: dark)" srcset="used-by/sparrowwallet-dark.png" /><img src="../website/assets/used-by/sparrowwallet.png" width="24" height="24" align="absmiddle" alt="" /></picture> Sparrow Wallet</a>&emsp;
 <a href="https://www.lookintobitcoin.com/"><picture><source media="(prefers-color-scheme: dark)" srcset="used-by/lookintobitcoin-dark.png" /><img src="../website/assets/used-by/lookintobitcoin.png" width="156" height="19" align="absmiddle" alt="Look Into Bitcoin" /></picture></a>&emsp;
-<a href="https://www.checkonchain.com/"><picture><source media="(prefers-color-scheme: dark)" srcset="used-by/checkonchain-dark.svg" /><img src="../website/assets/used-by/checkonchain.svg" width="107" height="25" align="absmiddle" alt="Checkonchain" /></picture></a>&emsp;
+<a href="https://www.checkonchain.com/"><picture><source media="(prefers-color-scheme: dark)" srcset="../website/assets/used-by/checkonchain-dark.svg" /><img src="../website/assets/used-by/checkonchain.svg" width="107" height="25" align="absmiddle" alt="Checkonchain" /></picture></a>&emsp;
 <a href="https://thebitcoinlayer.com/"><picture><source media="(prefers-color-scheme: dark)" srcset="used-by/thebitcoinlayer-dark.png" /><img src="../website/assets/used-by/thebitcoinlayer.png" width="69" height="29" align="absmiddle" alt="The Bitcoin Layer" /></picture></a>&emsp;
 <a href="https://www.criptonoticias.com/"><img src="../website/assets/used-by/criptonoticias.png" width="153" height="22" align="absmiddle" alt="CriptoNoticias" /></a>&emsp;
 <a href="https://newhedge.io/"><picture><source media="(prefers-color-scheme: dark)" srcset="used-by/newhedge-dark.svg" /><img src="../website/assets/used-by/newhedge.svg" width="137" height="19" align="absmiddle" alt="Newhedge" /></picture></a>&emsp;

@@ -296,16 +296,18 @@ const write = (marker, source, blocks) => {
   /** @typedef {import("../website/assets/used-by/list.js").User} Entry */
   /**
    * A list's entries, each with its logo's ratio and its scale (1 unless set), what the writers size it by; or null,
-   * and why said, if the list isn't its folder's logos (one may be used-by's, named `../used-by/name.svg`). Dark
-   * logos sit in docs/ under the same folder name, beside the README, the one place that draws them.
+   * and why said, if the list isn't its folder's logos (one may be used-by's, named `../used-by/name.svg`). A dark
+   * logo sits in docs/ under the same folder name, beside the README that draws it, or among the site's logos when a
+   * page draws it too (/sponsors/ draws its first sponsor's).
    * @param {string} folder
    * @param {Entry[]} entries
    * @param {string | false} short why they're too few for what's written, when they are
    */
   const sized = (folder, entries, short) => {
     const at = join(ASSETS, folder), darkAt = join(REPO, "docs", folder);
+    const darkPath = (/** @type {string} */ dark) => [join(at, dark), join(darkAt, dark)].find((path) => existsSync(path)) ?? join(darkAt, dark);
     const names = entries.flatMap(({ logo, dark }) => [logo, dark].filter((file) => file !== undefined));
-    const listed = entries.flatMap(({ logo, dark }) => [logo && join(at, logo), dark && join(darkAt, dark)].filter((path) => path !== undefined));
+    const listed = entries.flatMap(({ logo, dark }) => [logo && join(at, logo), dark && darkPath(dark)].filter((path) => path !== undefined));
     const files = new Set([at, darkAt].flatMap((dir) => existsSync(dir) ? readdirSync(dir).filter((file) => file !== "list.js" && !file.startsWith(".")).map((file) => join(dir, file)) : []));
     const name = (/** @type {string} */ path) => relative(REPO, path);
     /** A logo's width over its height, from its file: a PNG's header, an SVG's viewBox; NaN for anything else. */
@@ -331,14 +333,15 @@ const write = (marker, source, blocks) => {
       const tallest = 56;
       for (const path of listed) if (path.endsWith(".png") && readFileSync(path).readUInt32BE(20) > tallest) wrong.push(`${name(path)} is taller than ${tallest} px: resample it to ${tallest} px tall`);
       for (const { logo, dark } of entries)
-        if (logo && dark && Math.abs(Number(ratios.get(join(darkAt, dark))) / Number(ratios.get(join(at, logo))) - 1) > 0.01) wrong.push(`${dark} isn't ${logo}'s shape`);
+        if (logo && dark && Math.abs(Number(ratios.get(darkPath(dark))) / Number(ratios.get(join(at, logo))) - 1) > 0.01) wrong.push(`${dark} isn't ${logo}'s shape`);
     }
     if (wrong.length) {
       problems.push(`assets/${folder}/list.js isn't the folder's logos: ${wrong.join("; ")}`);
       return null;
     }
     // (No ratio for a name alone: nothing is sized by it.)
-    return entries.map(({ scale = 1, ...entry }) => ({ ...entry, scale, ratio: Number(entry.logo && ratios.get(join(at, entry.logo))) }));
+    // (dark becomes its path from docs/README.md, wherever it sits.)
+    return entries.map(({ scale = 1, dark, ...entry }) => ({ ...entry, scale, dark: dark && relative(join(REPO, "docs"), darkPath(dark)), ratio: Number(entry.logo && ratios.get(join(at, entry.logo))) }));
   };
   // The README: each logo as published, its dark one in GitHub's dark mode, 22 px high at scale 1, about GitHub's
   // text, sized so nothing moves as they load, and centred on the line by
@@ -348,11 +351,11 @@ const write = (marker, source, blocks) => {
   const readme = (/** @type {string} */ folder, /** @type {NonNullable<ReturnType<typeof sized>>} */ entries) =>
     entries.map(({ name, url, logo, dark, mark, scale, ratio }) => {
       if (!logo) return `<a href="${escape(url)}">${escape(name)}</a>`;
-      // (Paths from docs/README.md: the light logos are the site's, the dark ones beside it.)
+      // (Paths from docs/README.md: the light logos are the site's; dark is already one.)
       const at = (/** @type {string} */ file) => posix.join("../website/assets", folder, file);
       const height = Math.round(22 * scale), width = Math.round(height * ratio);
       const img = `<img src="${at(logo)}" width="${width}" height="${height}" align="absmiddle" alt="${mark ? "" : escape(name)}" />`;
-      const picture = dark ? `<picture><source media="(prefers-color-scheme: dark)" srcset="${posix.join(folder, dark)}" />${img}</picture>` : img;
+      const picture = dark ? `<picture><source media="(prefers-color-scheme: dark)" srcset="${dark}" />${img}</picture>` : img;
       return `<a href="${escape(url)}">${picture}${mark ? ` ${escape(name)}` : ""}</a>`;
     }).join("&emsp;\n");
 
