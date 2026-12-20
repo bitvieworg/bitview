@@ -4,8 +4,9 @@
 // README's logos, the sponsors page's wall and the API page's line are
 // written from, by scripts/home.mjs, which also checks this list against the folder's files.
 //
-// Each logo fetched once, 2026-11-18, from the org's own site, trimmed to its ink and kept as published unless noted.
-// `dark` is for dark backgrounds (the README's dark mode); the sponsors page's wall draws `logo`'s shape alone, in the page's ink.
+// Each logo fetched once, 2026-11-18, from the org's own site, trimmed to its ink and kept as published unless noted, a PNG's
+// pixels cut to 56 px tall (home.mjs).
+// `dark` is for dark backgrounds (the README's dark mode), in docs/used-by/ beside it; the sponsors page's wall draws `logo`'s shape alone, in the page's ink.
 //   sparrowwallet    no wordmark anywhere (its site sets the name as text): its bird from the app's own repository,
 //                    github.com/sparrowwallet/sparrow, src/main/resources/image/sparrow-black-small@3x.png, and
 //                    sparrow-white-small@3x.png for dark, both untrimmed (one size)

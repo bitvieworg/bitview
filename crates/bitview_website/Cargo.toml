@@ -6,7 +6,8 @@ edition.workspace = true
 license.workspace = true
 homepage.workspace = true
 repository.workspace = true
-include = ["build.rs", "src/**/*", "website/**/*", "Cargo.toml", "README.md"]
+# (The underscored drafts stay out of the published crate; nothing served links to them.)
+include = ["build.rs", "src/**/*", "website/**/*", "!website/_city/**", "!website/_wallets/**", "Cargo.toml", "README.md"]
 
 [dependencies]
 axum = { workspace = true }

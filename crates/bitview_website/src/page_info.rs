@@ -11,9 +11,11 @@ use flate2::read::GzDecoder;
 use serde::Deserialize;
 use tracing::info;
 
+mod studio;
+
 use crate::{
     cards,
-    website::{self, EMBEDDED, hash},
+    website::{self, EMBEDDED, Made, hash},
 };
 
 const NAME: &str = "page-info.json.gz";
@@ -47,14 +49,43 @@ pub(crate) fn twin_page(address: &str) -> Option<&str> {
     })
 }
 
+/// A page as its head and Markdown twin are written from: its JSON-LD as text, and the image it names, if any.
+struct Source {
+    title: String,
+    description: String,
+    canonical: String,
+    json_ld: String,
+    markdown: String,
+    image: Option<String>,
+}
+
+/// A page's info written out in full (`NAME`).
 #[derive(Deserialize)]
 #[serde(deny_unknown_fields)]
-struct Source {
+struct Written {
     title: String,
     description: String,
     canonical: String,
     json_ld: serde_json::Value,
     markdown: String,
+}
+
+impl From<Written> for Source {
+    fn from(written: Written) -> Self {
+        let image = written
+            .json_ld
+            .get("image")
+            .and_then(|image| image.as_str())
+            .map(str::to_owned);
+        Self {
+            title: written.title,
+            description: written.description,
+            canonical: written.canonical,
+            json_ld: written.json_ld.to_string(),
+            markdown: written.markdown,
+            image,
+        }
+    }
 }
 
 struct Page {
@@ -144,30 +175,45 @@ impl Listed<'_> {
 #[derive(Default)]
 pub(crate) struct Pages(HashMap<PathBuf, Folder>);
 
-/// Every folder's page info as embedded, decoded: the bulk of loading it, which needs nothing of the served site.
-pub(crate) struct Decoded(Vec<(&'static Path, HashMap<String, Source>)>);
+/// Every folder's page info as embedded, decoded, which needs nothing of the served site.
+pub(crate) struct Decoded(Vec<(&'static Path, Sources)>);
 
-/// Every folder's page info decoded (`Decoded`), its file named in an error.
-pub(crate) fn decode() -> std::result::Result<Decoded, String> {
+/// A folder's pages, each at its folder-relative address.
+type Sources = Vec<(String, Source)>;
+
+/// Every folder's page info decoded (`Decoded`), its file named in an error, with the files made from it for the site
+/// as served (Studio's sitemap).
+pub(crate) fn decode() -> std::result::Result<(Decoded, Vec<Made>), String> {
     let start = Instant::now();
-    let decoded = EMBEDDED
-        .iter()
-        .filter(|file| Path::new(file.path).file_name().is_some_and(|name| name == NAME))
-        .map(|file| {
-            let path = Path::new(file.path);
-            let decode = || -> Result<HashMap<String, Source>> {
-                let bytes = file.read_bytes();
-                let mut decoded = Vec::new();
-                GzDecoder::new(&bytes[..]).read_to_end(&mut decoded)?;
-                Ok(serde_json::from_slice(&decoded)?)
-            };
-            decode()
-                .map(|sources| (path, sources))
-                .map_err(|error| format!("{}: {error}", path.display()))
-        })
-        .collect::<std::result::Result<_, _>>()?;
+    let mut decoded = Vec::new();
+    let mut made = Vec::new();
+    for file in EMBEDDED.iter().filter(|file| {
+        Path::new(file.path)
+            .file_name()
+            .is_some_and(|name| name == NAME || name == studio::FACTS)
+    }) {
+        let path = Path::new(file.path);
+        let decode = || -> Result<(Sources, Option<Made>)> {
+            let bytes = file.read_bytes();
+            let mut text = Vec::new();
+            GzDecoder::new(&bytes[..]).read_to_end(&mut text)?;
+            if path.ends_with(studio::FACTS) {
+                let (pages, sitemap) = studio::decode(path, &text)?;
+                return Ok((pages, Some(sitemap)));
+            }
+            let written: HashMap<String, Written> = serde_json::from_slice(&text)?;
+            let pages = written
+                .into_iter()
+                .map(|(address, written)| (address, written.into()))
+                .collect();
+            Ok((pages, None))
+        };
+        let (sources, file) = decode().map_err(|error| format!("{}: {error}", path.display()))?;
+        decoded.push((path, sources));
+        made.extend(file);
+    }
     info!(elapsed = ?start.elapsed(), "Website page info decoded");
-    Ok(Decoded(decoded))
+    Ok((Decoded(decoded), made))
 }
 
 impl Pages {
@@ -197,30 +243,30 @@ impl Pages {
                 } else {
                     format!("/{folder}")
                 };
-                let pages = sources
-                    .into_iter()
-                    .map(|(address, source)| {
-                        if !address.starts_with('/') || address.contains(['?', '#']) {
-                            return Err("Page-info keys must be folder-relative addresses starting with /, without query or fragment".into());
-                        }
-                        let address = format!("{prefix}{address}");
-                        // A page that names its own image (Studio's folders, which show no chart to shoot) keeps it.
-                        let own = source.json_ld.get("image").and_then(|image| image.as_str());
-                        let card = cards && own.is_none();
-                        let image = match (cards, own) {
-                            (false, _) => None,
-                            (true, None) => Some(cards::image(&address)),
-                            (true, Some(own)) => Some(website::with_version(own).ok_or_else(|| {
-                                format!("{address}: its JSON-LD image is no file of the site: {own}")
-                            })?),
-                        };
-                        let page = Page {
-                            card,
-                            ..Page::new(source, template.hash, image.as_deref())
-                        };
-                        Ok((address, page))
-                    })
-                    .collect::<Result<HashMap<_, _>>>()?;
+                let mut pages = HashMap::with_capacity(sources.len());
+                for (address, source) in sources {
+                    if !address.starts_with('/') || address.contains(['?', '#']) {
+                        return Err("Page-info keys must be folder-relative addresses starting with /, without query or fragment".into());
+                    }
+                    let address = format!("{prefix}{address}");
+                    // A page that names its own image (Studio's folders, which show no chart to shoot) keeps it.
+                    let own = source.image.as_deref();
+                    let card = cards && own.is_none();
+                    let image = match (cards, own) {
+                        (false, _) => None,
+                        (true, None) => Some(cards::image(&address)),
+                        (true, Some(own)) => Some(website::with_version(own).ok_or_else(|| {
+                            format!("{address}: its JSON-LD image is no file of the site: {own}")
+                        })?),
+                    };
+                    let page = Page {
+                        card,
+                        ..Page::new(source, template.hash, image.as_deref())
+                    };
+                    if pages.insert(address.clone(), page).is_some() {
+                        return Err(format!("{address}: two pages at this address").into());
+                    }
+                }
                 // (Only a page that makes the addresses under its folder is served at them.)
                 let own = format!("{prefix}/");
                 if let Some(below) = pages.keys().filter(|address| **address != own).min()
@@ -283,7 +329,11 @@ impl Pages {
             };
             let folder = load().map_err(|error| format!("{}: {error}", path.display()))?;
             info!(file = %path.display(), entries = folder.pages.len(), "Loaded website page info");
-            pages.0.insert(path.with_file_name(INDEX), folder);
+            if pages.0.insert(path.with_file_name(INDEX), folder).is_some() {
+                return Err(
+                    format!("{}: a second page info for its folder", path.display()).into(),
+                );
+            }
         }
         info!(elapsed = ?start.elapsed(), "Website page info ready");
         Ok(pages)
@@ -370,7 +420,7 @@ impl Page {
         let canonical = escape(&source.canonical);
         let twin = escape(&twin(&source.canonical));
         // JSON inside a script is raw text: escaping '<' prevents any case of </script> ending it.
-        let json = source.json_ld.to_string().replace('<', "\\u003c");
+        let json = source.json_ld.replace('<', "\\u003c");
         let image = image.map_or_else(String::new, |image| {
             format!("<meta property=\"og:image\" content=\"{}\">\n", escape(image))
         });

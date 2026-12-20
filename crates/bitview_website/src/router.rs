@@ -1,10 +1,10 @@
-use std::{panic::resume_unwind, sync::Arc, thread};
+use std::sync::Arc;
 
 use axum::{Router, routing::get};
 
 use crate::{
-    handlers::{self, file_handler},
     cards,
+    handlers::{self, file_handler},
     page_info::{self, Pages},
     website,
 };
@@ -22,15 +22,10 @@ pub fn router(cdn_purged: bool, cards: Option<&str>) -> Router {
         cards::name_at(site);
     }
     let cards = cards.is_some();
-    // The page info decodes while the site as served is made (every page checked, scripts and styles minified), which
-    // its pages are then written into: startup takes the longer of the two, then the pages.
-    let decoding = thread::spawn(page_info::decode);
-    website::serve(cards);
-    let decoded = decoding.join().unwrap_or_else(|panic| resume_unwind(panic));
-    let pages = decoded
-        .map_err(Into::into)
-        .and_then(|decoded| Pages::load(decoded, cards))
-        .unwrap_or_else(|error| panic!("Website page info: {error}"));
+    let (decoded, made) = page_info::decode().unwrap_or_else(|error| panic!("Website page info: {error}"));
+    website::serve(cards, made);
+    let pages =
+        Pages::load(decoded, cards).unwrap_or_else(|error| panic!("Website page info: {error}"));
     if cards {
         cards::admit(&pages);
     }

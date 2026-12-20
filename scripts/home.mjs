@@ -1,7 +1,7 @@
 // The front page, kept in step with the apps it opens: each app's name and words read from its own page and written
 // into the front page's FROM_APPS (its title before " · Bitview", else its launch tag's data-app; its meta
 // description) and its footer's app links, and what it can't take from them checked: every app in the repository on
-// it, every Studio chart and section it or another page links to in Studio's sitemap, every series it draws on the server, the pool logos' list
+// it, every Studio chart and section it or another page links to among Studio's addresses (its facts), every series it draws on the server, the pool logos' list
 // every page draws from (assets/pools/logos.js) against that folder's files; who sponsors Bitview
 // (assets/sponsors/list.js) and who uses it (assets/used-by/list.js) against their logos, and written where they're
 // shown (docs/README.md, /api's lines, /support's for its sponsors, and /sponsors' wall for its users). With --pictures, its pictures made
@@ -101,7 +101,7 @@ if (written !== html) {
 
 // ── The sitemap: every public page (the front page, its rows and every page its footer links to), and the pool pages
 // Miners keeps a profile for (miners/pools.json: its keys); Studio's places in
-// its own, studio/sitemap.xml ──
+// its own, made by the server from studio/studio-facts.json.gz ──
 
 const ORIGIN = "https://bitview.space";
 const SITEMAP = join(SITE, "sitemap.xml");
@@ -296,43 +296,49 @@ const write = (marker, source, blocks) => {
   /** @typedef {import("../website/assets/used-by/list.js").User} Entry */
   /**
    * A list's entries, each with its logo's ratio and its scale (1 unless set), what the writers size it by; or null,
-   * and why said, if the list isn't its folder's logos (one may be used-by's, named `../used-by/name.svg`).
+   * and why said, if the list isn't its folder's logos (one may be used-by's, named `../used-by/name.svg`). Dark
+   * logos sit in docs/ under the same folder name, beside the README, the one place that draws them.
    * @param {string} folder
    * @param {Entry[]} entries
    * @param {string | false} short why they're too few for what's written, when they are
    */
   const sized = (folder, entries, short) => {
-    const at = join(ASSETS, folder);
-    const files = new Set(readdirSync(at).filter((file) => file !== "list.js" && !file.startsWith(".")));
-    const listed = entries.flatMap(({ logo, dark }) => [logo, dark].filter((file) => file !== undefined));
+    const at = join(ASSETS, folder), darkAt = join(REPO, "docs", folder);
+    const names = entries.flatMap(({ logo, dark }) => [logo, dark].filter((file) => file !== undefined));
+    const listed = entries.flatMap(({ logo, dark }) => [logo && join(at, logo), dark && join(darkAt, dark)].filter((path) => path !== undefined));
+    const files = new Set([at, darkAt].flatMap((dir) => existsSync(dir) ? readdirSync(dir).filter((file) => file !== "list.js" && !file.startsWith(".")).map((file) => join(dir, file)) : []));
+    const name = (/** @type {string} */ path) => relative(REPO, path);
     /** A logo's width over its height, from its file: a PNG's header, an SVG's viewBox; NaN for anything else. */
-    const ratio = (/** @type {string} */ file) => {
-      const bytes = readFileSync(join(at, file));
-      if (file.endsWith(".png")) return bytes.readUInt32BE(0) === 0x89504e47 ? bytes.readUInt32BE(16) / bytes.readUInt32BE(20) : NaN;
+    const ratio = (/** @type {string} */ path) => {
+      const bytes = readFileSync(path);
+      if (path.endsWith(".png")) return bytes.readUInt32BE(0) === 0x89504e47 ? bytes.readUInt32BE(16) / bytes.readUInt32BE(20) : NaN;
       const box = bytes.toString().match(/viewBox="[\d.-]+[ ,]+[\d.-]+[ ,]+([\d.]+)[ ,]+([\d.]+)"/);
       return box ? Number(box[1]) / Number(box[2]) : NaN;
     };
     const wrong = [
-      ...listed.filter((file, i) => listed.indexOf(file) !== i).map((file) => `${file} listed twice`),
-      ...[...files.difference(new Set(listed))].map((file) => `${file} not listed`),
-      ...[...new Set(listed)].filter((file) => !existsSync(join(at, file))).map((file) => `${file} listed but not there`),
-      ...listed.filter((file) => !/^(\.\.\/used-by\/)?[a-z0-9-]+\.(png|svg)$/.test(file)).map((file) => `${file} isn't a plain name.png or name.svg`),
+      ...listed.filter((path, i) => listed.indexOf(path) !== i).map((path) => `${name(path)} listed twice`),
+      ...[...files.difference(new Set(listed))].map((path) => `${name(path)} not listed`),
+      ...[...new Set(listed)].filter((path) => !existsSync(path)).map((path) => `${name(path)} listed but not there`),
+      ...names.filter((file) => !/^(\.\.\/used-by\/)?[a-z0-9-]+\.(png|svg)$/.test(file)).map((file) => `${file} isn't a plain name.png or name.svg`),
       ...(short ? [short] : []),
     ];
-    /** @type {Map<string, number>} Each file's ratio, read once every file is there and named as it should be. */
+    /** @type {Map<string, number>} Each file's ratio by its path, read once every file is there and named as it should be. */
     const ratios = new Map();
     if (!wrong.length) {
-      for (const file of listed) ratios.set(file, ratio(file));
-      for (const [file, r] of ratios) if (!(r > 0)) wrong.push(`${file} has no size to read (a PNG, or an SVG with a viewBox)`);
+      for (const path of listed) ratios.set(path, ratio(path));
+      for (const [path, r] of ratios) if (!(r > 0)) wrong.push(`${name(path)} has no size to read (a PNG, or an SVG with a viewBox)`);
+      // (About twice the wall's tallest draw, 20 px × 1.35 = 27; the README draws two at 30-31 px, a little under twice.)
+      const tallest = 56;
+      for (const path of listed) if (path.endsWith(".png") && readFileSync(path).readUInt32BE(20) > tallest) wrong.push(`${name(path)} is taller than ${tallest} px: resample it to ${tallest} px tall`);
       for (const { logo, dark } of entries)
-        if (logo && dark && Math.abs(Number(ratios.get(dark)) / Number(ratios.get(logo)) - 1) > 0.01) wrong.push(`${dark} isn't ${logo}'s shape`);
+        if (logo && dark && Math.abs(Number(ratios.get(join(darkAt, dark))) / Number(ratios.get(join(at, logo))) - 1) > 0.01) wrong.push(`${dark} isn't ${logo}'s shape`);
     }
     if (wrong.length) {
       problems.push(`assets/${folder}/list.js isn't the folder's logos: ${wrong.join("; ")}`);
       return null;
     }
     // (No ratio for a name alone: nothing is sized by it.)
-    return entries.map(({ scale = 1, ...entry }) => ({ ...entry, scale, ratio: Number(ratios.get(entry.logo ?? "")) }));
+    return entries.map(({ scale = 1, ...entry }) => ({ ...entry, scale, ratio: Number(entry.logo && ratios.get(join(at, entry.logo))) }));
   };
   // The README: each logo as published, its dark one in GitHub's dark mode, 22 px high at scale 1, about GitHub's
   // text, sized so nothing moves as they load, and centred on the line by
@@ -342,10 +348,11 @@ const write = (marker, source, blocks) => {
   const readme = (/** @type {string} */ folder, /** @type {NonNullable<ReturnType<typeof sized>>} */ entries) =>
     entries.map(({ name, url, logo, dark, mark, scale, ratio }) => {
       if (!logo) return `<a href="${escape(url)}">${escape(name)}</a>`;
+      // (Paths from docs/README.md: the light logos are the site's, the dark ones beside it.)
       const at = (/** @type {string} */ file) => posix.join("../website/assets", folder, file);
       const height = Math.round(22 * scale), width = Math.round(height * ratio);
       const img = `<img src="${at(logo)}" width="${width}" height="${height}" align="absmiddle" alt="${mark ? "" : escape(name)}" />`;
-      const picture = dark ? `<picture><source media="(prefers-color-scheme: dark)" srcset="${at(dark)}" />${img}</picture>` : img;
+      const picture = dark ? `<picture><source media="(prefers-color-scheme: dark)" srcset="${posix.join(folder, dark)}" />${img}</picture>` : img;
       return `<a href="${escape(url)}">${picture}${mark ? ` ${escape(name)}` : ""}</a>`;
     }).join("&emsp;\n");
 
@@ -473,7 +480,7 @@ for (const [at, page] of sources) {
   // (A page that had sections keeps its tag and page info with none now: the addresses it had open on through its
   // moved.txt, which the server reads only beside page info. One that lost its tag with them, its page info left with
   // no routes tag beside it, would stop bitviewd at start; a page whose app makes its addresses (Studio's, Miners')
-  // has page info of its own.)
+  // has page info of its own, Studio's as its facts.)
   if (!sections.length && !page.includes(LISTED)) {
     if (existsSync(infoFile) && !/<meta name="routes"/.test(page)) wrong(`has page-info.json.gz, from sections it had, and no routes tag: its head declares ${LISTED} again, and this run names the addresses it had for its moved.txt`);
     continue;
@@ -625,9 +632,10 @@ for (const file of new Bun.Glob("**/*.{html,css,js}").scanSync(SITE)) {
     problems.push(`${file}: ${use.trim()} uses --card, card mode's flag; give the page's own value another name (--surface)`);
 }
 
-// ── Every way into Studio a page has (this one's, and every other app's), in Studio's sitemap ──
+// ── Every way into Studio a page has (this one's, and every other app's), one of its addresses (its page facts, which its sitemap is made from) ──
 
-const sitemap = new Set([...readFileSync(join(SITE, "studio", "sitemap.xml"), "utf8").matchAll(/<loc>[^<]*\/studio\/presets\/([^<]*)<\/loc>/g)].map(([, path]) => path));
+const studioFacts = JSON.parse(gunzipSync(readFileSync(join(SITE, "studio", "studio-facts.json.gz"))).toString("utf8"));
+const studioAddresses = new Set([studioFacts.home, ...studioFacts.sections, ...studioFacts.presets].map(({ address }) => address.replace(/^\/presets\//, "")));
 const topics = [...html.matchAll(/\["([a-z0-9-]+)", "[^"]+", "#[0-9a-f]{6}"(?:, "([a-z0-9_]+)")?\]/g)];
 // (Each address whole, to its quote, space, a sentence's comma or semicolon, or the view after its "#": a chart renamed by a
 // suffix isn't taken for its former self; one made in the page from a template, as the topics' are, read from TOPICS
@@ -637,7 +645,7 @@ const studioPaths = [...new Set([
   ...topics.map(([, slug]) => `${slug}/`),
 ])];
 if (!topics.length) problems.push("No TOPICS rows found: the page changed? (this script reads them)");
-for (const path of studioPaths) if (!sitemap.has(path)) problems.push(`/studio/presets/${path}: not in Studio's sitemap, exactly (a chart or section renamed?)`);
+for (const path of studioPaths) if (!studioAddresses.has(path)) problems.push(`/studio/presets/${path}: not one of Studio's addresses, exactly (a chart or section renamed?)`);
 
 // ── The pool logos every page draws from (assets/pools/logos.js, written by crates/bitview_primitives/pools.sh), the folder's ──
 
@@ -739,9 +747,14 @@ else {
   for (const [key, value] of Object.entries(want)) if (shown[/** @type {keyof typeof shown} */ (key)] !== value) problems.push(`The billboard's first title in the page: its ${key} is ${JSON.stringify(shown[/** @type {keyof typeof shown} */ (key)])}, not ${JSON.stringify(value)} (${first}'s)`);
 }
 
+// (Inter as the front page splits it, each file for its unicode-range there, every weight.)
+const interFaces = [...html.matchAll(/@font-face \{\s*font-family: Inter;\s*src: (url\("[^"]+"\) format\("woff2"\));\s*unicode-range: ([^;]+);/g)]
+  .map(([, src, range]) => `@font-face { font-family: Inter; src: ${src}; unicode-range: ${range}; font-weight: 100 900; }`);
+const interDeclared = html.match(/@font-face \{\s*font-family: Inter;/g)?.length ?? 0;
+if (!interFaces.length || interFaces.length !== interDeclared) problems.push(`The front page declares ${interDeclared} Inter faces, ${interFaces.length} as this script reads them (src, then unicode-range), for the share card`);
 /** The share card's page: the app's banner full bleed, darkened left, where Bitview's mark, name and line sit. */
 const SHARE_CARD = (/** @type {string} */ id) => `<!doctype html><meta charset="utf-8"><style>
-  @font-face { font-family: Inter; src: url("/assets/fonts/InterVariable.woff2") format("woff2"); font-weight: 100 900; }
+  ${interFaces.join("\n  ")}
   html, body { margin: 0; width: 1200px; height: 630px; overflow: hidden; background: #0d0c0b; }
   body { position: relative; font-family: Inter, sans-serif; color: #f6f3ee; -webkit-font-smoothing: antialiased; }
   img.art { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover; object-position: 70% 0; }
