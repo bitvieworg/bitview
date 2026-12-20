@@ -38,7 +38,9 @@ export const xText = (title, summary) => `${title}\n\n${summary}`;
  * @param {string} page
  */
 export function xPost(page) {
-  const title = /<meta property="og:title" content="([^"]*)" \/>/.exec(page)?.[1], description = /<meta name="description" content="([^"]*)" \/>/.exec(page)?.[1], url = /<link rel="canonical" href="([^"]*)" \/>/.exec(page)?.[1];
+  // (The site serves a post's head as the server writes it (page_info.rs): "<meta …>" and an og:title ending in
+  // " · Bitview", which its cards drop the same way (cards.rs); blog.mjs's own page writes "<meta … />" and the bare title.)
+  const title = /<meta property="og:title" content="([^"]*?)(?: · Bitview)?" ?\/?>/.exec(page)?.[1], description = /<meta name="description" content="([^"]*)" ?\/?>/.exec(page)?.[1], url = /<link rel="canonical" href="([^"]*)" ?\/?>/.exec(page)?.[1];
   if (title === undefined || description === undefined || !url) throw new Error("no title, description or canonical address: not a post's page");
   return `${xText(text(title), text(description))}\n\n${url}`;
 }
