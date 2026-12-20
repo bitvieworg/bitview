@@ -14,6 +14,7 @@ use brk_error::{Error, Result};
 use brk_exit::Exit;
 use brk_store::{BulkIngestion, set_nocache};
 use brk_types::{TxIndex, Unit};
+use memmap2::Mmap;
 use rayon::prelude::*;
 
 use super::{
@@ -37,8 +38,6 @@ const OVERFLOW_MARKER: u8 = 255;
 const OVERFLOW_CHUNK_TXS: usize = 4096;
 const BLOCK_SPAN_BYTES: u64 = 12;
 const OVERFLOW_DIR_ENTRY_BYTES: u64 = 16;
-const STACK_READ_BYTES: usize = 8192;
-const OVERFLOW_HEAD_READ_BYTES: usize = 4096;
 /// Max valid 512-addr inline block is ~651 KiB uncompressed (512 + 4 + 511*6 + 512*253*5).
 const MAX_INLINE_BLOCK_UNCOMPRESSED: usize = 1024 * 1024;
 const MAX_INLINE_BLOCK_COMPRESSED: usize = 1_100_000;
@@ -86,8 +85,7 @@ struct OverflowIndex {
 /// - `chunk_offsets: [u32 LE; num_chunks + 1]` (relative byte offsets of each LZ4-compressed chunk)
 /// - `chunks`: each decompresses to `(count: u16 LE)` followed by `count - 1` unsigned LEB128 deltas.
 pub(crate) struct DenseA2t {
-    file: File,
-    file_len: u64,
+    mmap: Mmap,
     frozen_tx_end: u32,
     frozen_addr_count: u32,
     table_offset: u64,
@@ -128,10 +126,18 @@ impl DenseA2t {
             return Err(Error::InvalidData("a2t_frozen layout mismatch"));
         }
 
+        // SAFETY: `a2t_frozen_*.bin` is a write-once immutable file written to a `.tmp` path and
+        // atomically renamed into place; replacements write a new inode and never mutate or
+        // truncate a mapped file in place.
+        let mmap = unsafe { Mmap::map(&file)? };
+        if mmap.len() as u64 != file_len {
+            return Err(Error::InvalidData("a2t_frozen layout mismatch"));
+        }
+
         let mut overflow_dir = Vec::with_capacity(overflow_count as usize);
         if overflow_count > 0 {
-            let mut raw = vec![0u8; overflow_dir_bytes as usize];
-            file.read_exact_at(&mut raw, overflow_dir_offset)?;
+            let dir_start = overflow_dir_offset as usize;
+            let raw = &mmap[dir_start..dir_start + overflow_dir_bytes as usize];
             let mut prev_addr: Option<u32> = None;
             for chunk in raw.as_chunks::<{ OVERFLOW_DIR_ENTRY_BYTES as usize }>().0 {
                 let addr_index = u32::from_le_bytes(chunk[0..4].try_into().unwrap());
@@ -157,8 +163,7 @@ impl DenseA2t {
         }
 
         Ok(Self {
-            file,
-            file_len,
+            mmap,
             frozen_tx_end,
             frozen_addr_count,
             table_offset,
@@ -171,7 +176,7 @@ impl DenseA2t {
     }
 
     pub(crate) fn file_len(&self) -> u64 {
-        self.file_len
+        self.mmap.len() as u64
     }
 
     fn find_overflow(&self, addr_index: u32) -> Option<OverflowEntry> {
@@ -187,13 +192,10 @@ impl DenseA2t {
         let block_start = (block_id as usize) << BLOCK_SHIFT;
         let block_len = (self.frozen_addr_count as usize - block_start).min(BLOCK_ADDRS);
 
-        let mut span_buf = [0u8; BLOCK_SPAN_BYTES as usize];
-        self.file.read_exact_at(
-            &mut span_buf,
-            self.table_offset + u64::from(block_id) * BLOCK_SPAN_BYTES,
-        )?;
-        let start = u64::from_le_bytes(span_buf[0..8].try_into().unwrap());
-        let byte_len = u32::from_le_bytes(span_buf[8..12].try_into().unwrap()) as usize;
+        let span_pos = (self.table_offset + u64::from(block_id) * BLOCK_SPAN_BYTES) as usize;
+        let span = &self.mmap[span_pos..span_pos + BLOCK_SPAN_BYTES as usize];
+        let start = u64::from_le_bytes(span[0..8].try_into().unwrap());
+        let byte_len = u32::from_le_bytes(span[8..12].try_into().unwrap()) as usize;
         if start < HEADER_SIZE
             || !(4..=MAX_INLINE_BLOCK_COMPRESSED).contains(&byte_len)
             || start
@@ -203,27 +205,19 @@ impl DenseA2t {
             return Err(Error::InvalidData("a2t_frozen corrupt block span"));
         }
 
-        let mut stack_buf = [0u8; STACK_READ_BYTES];
-        let mut heap_buf;
-        let slice: &mut [u8] = if byte_len <= STACK_READ_BYTES {
-            &mut stack_buf[..byte_len]
-        } else {
-            heap_buf = vec![0u8; byte_len];
-            &mut heap_buf
-        };
-        self.file.read_exact_at(slice, start)?;
-
-        let raw = lz4_decompress_bounded(slice, MAX_INLINE_BLOCK_UNCOMPRESSED)?;
+        let start = start as usize;
+        let raw = lz4_decompress_bounded(
+            &self.mmap[start..start + byte_len],
+            MAX_INLINE_BLOCK_UNCOMPRESSED,
+        )?;
         decode_slot(&raw, block_len, slot)
     }
 
     fn load_overflow_index(&self, entry: OverflowEntry) -> Result<OverflowIndex> {
-        let head_len = (entry.byte_len as usize).min(OVERFLOW_HEAD_READ_BYTES);
-        let mut head = [0u8; OVERFLOW_HEAD_READ_BYTES];
-        self.file
-            .read_exact_at(&mut head[..head_len], entry.offset)?;
+        let record_start = entry.offset as usize;
+        let record = &self.mmap[record_start..record_start + entry.byte_len as usize];
 
-        let num_chunks = u32::from_le_bytes(head[0..4].try_into().unwrap()) as usize;
+        let num_chunks = u32::from_le_bytes(record[0..4].try_into().unwrap()) as usize;
         let index_bytes_u64 = 4u64
             .checked_add((num_chunks as u64).saturating_mul(8))
             .and_then(|v| v.checked_add(4))
@@ -232,15 +226,7 @@ impl DenseA2t {
             return Err(Error::InvalidData("a2t_frozen corrupt overflow header"));
         }
         let index_bytes = index_bytes_u64 as usize;
-
-        let mut heap_index;
-        let body: &[u8] = if index_bytes <= head_len {
-            &head[4..index_bytes]
-        } else {
-            heap_index = vec![0u8; index_bytes - 4];
-            self.file.read_exact_at(&mut heap_index, entry.offset + 4)?;
-            &heap_index
-        };
+        let body = &record[4..index_bytes];
 
         let first_txs_end = num_chunks * 4;
         let mut first_txs = Vec::with_capacity(num_chunks);
@@ -287,19 +273,9 @@ impl DenseA2t {
     ) -> Result<Vec<u32>> {
         let start = index.chunk_offsets[chunk];
         let end = index.chunk_offsets[chunk + 1];
+        let pos = (entry.offset + u64::from(start)) as usize;
         let byte_len = (end - start) as usize;
-        let pos = entry.offset + u64::from(start);
-
-        let mut stack_buf = [0u8; STACK_READ_BYTES];
-        let mut heap_buf;
-        let slice: &mut [u8] = if byte_len <= STACK_READ_BYTES {
-            &mut stack_buf[..byte_len]
-        } else {
-            heap_buf = vec![0u8; byte_len];
-            &mut heap_buf
-        };
-        self.file.read_exact_at(slice, pos)?;
-        decode_overflow_chunk(index.first_txs[chunk], slice)
+        decode_overflow_chunk(index.first_txs[chunk], &self.mmap[pos..pos + byte_len])
     }
 
     pub(crate) fn has_tx(&self, addr_index: u32, tx_index: u32) -> Result<bool> {

@@ -25,6 +25,7 @@ fn main() -> ExitCode {
 }
 
 fn run() -> Result<()> {
+    raise_fd_limit();
     let (
         RunConfig {
             reader,
@@ -39,7 +40,6 @@ fn run() -> Result<()> {
     )])?;
     Budgeted::init_global(cache_budget)?;
     init(Some(&server.logs_path()))?;
-    raise_fd_limit();
     let data_path = server.data_path;
     let client = reader.client();
     client.wait_for_synced_node()?;

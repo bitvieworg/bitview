@@ -1,24 +1,82 @@
-use std::{fs::File, ops::Deref, path::PathBuf, sync::Arc};
+use std::{
+    fs::{self, File},
+    ops::Deref,
+    path::{Path, PathBuf},
+    sync::{
+        Arc,
+        atomic::{AtomicU16, Ordering},
+    },
+};
 
 use arc_swap::{ArcSwap, ArcSwapOption};
 use bitcoin::Network;
 use brk_error::Result;
 use brk_rpc::Client;
 use brk_types::{BlockHash, Chain};
+use memmap2::Mmap;
 use parking_lot::Mutex;
 
 use crate::XORBytes;
 
-/// Open blk files kept, direct-mapped by index (5,881 files on mainnet, 2026-11): a file stays
-/// open until one a multiple of `BLK_SLOTS` away is read, and a miss replaces one slot. Bounds the
-/// descriptors kept, not handles still owned by active readers.
-const BLK_SLOTS: usize = 1024;
+/// Bounds on open blk-file slots kept, direct-mapped by index (5,881 files on mainnet, 2026-11):
+/// sized from `RLIMIT_NOFILE / 2` so a file stays open until one a multiple of `blk_slots` away
+/// is read, and a miss replaces one slot. Bounds the descriptors kept, not handles still owned by
+/// active readers.
+const MIN_BLK_SLOTS: usize = 1024;
+#[cfg(unix)]
+const MAX_BLK_SLOTS: usize = 8192;
 
-/// An open blk file and its index.
+fn default_blk_slots() -> usize {
+    #[cfg(unix)]
+    {
+        let mut limit = libc::rlimit {
+            rlim_cur: 0,
+            rlim_max: 0,
+        };
+        // SAFETY: `limit` is a valid out-pointer for `getrlimit`.
+        if unsafe { libc::getrlimit(libc::RLIMIT_NOFILE, &raw mut limit) } == 0 {
+            if limit.rlim_cur == libc::RLIM_INFINITY {
+                return MAX_BLK_SLOTS;
+            }
+            return usize::try_from(limit.rlim_cur / 2)
+                .unwrap_or(MAX_BLK_SLOTS)
+                .clamp(MIN_BLK_SLOTS, MAX_BLK_SLOTS);
+        }
+    }
+    MIN_BLK_SLOTS
+}
+
+fn scan_max_blk_index(blocks_dir: &Path) -> u16 {
+    let Ok(entries) = fs::read_dir(blocks_dir) else {
+        return 0;
+    };
+    entries
+        .flatten()
+        .filter_map(|entry| {
+            let name = entry.file_name();
+            name.to_str()?
+                .strip_prefix("blk")?
+                .strip_suffix(".dat")?
+                .parse::<u16>()
+                .ok()
+        })
+        .max()
+        .unwrap_or(0)
+}
+
+/// An open blk file, its index, and an optional read-only mapping for finalized files.
 #[derive(Debug)]
 pub struct BlkFile {
     index: u16,
     file: File,
+    mmap: Option<Mmap>,
+}
+
+impl BlkFile {
+    #[inline]
+    pub fn mmap(&self) -> Option<&[u8]> {
+        self.mmap.as_deref()
+    }
 }
 
 impl Deref for BlkFile {
@@ -31,8 +89,8 @@ impl Deref for BlkFile {
 
 type BlkSlots = Box<[ArcSwapOption<BlkFile>]>;
 
-fn empty_slots() -> Arc<BlkSlots> {
-    Arc::new((0..BLK_SLOTS).map(|_| ArcSwapOption::empty()).collect())
+fn empty_slots(blk_slots: usize) -> Arc<BlkSlots> {
+    Arc::new((0..blk_slots).map(|_| ArcSwapOption::empty()).collect())
 }
 
 /// Where the last block streamed ends in its blk file: the next blocks are usually appended
@@ -48,6 +106,8 @@ pub struct AppendPosition {
 #[derive(Debug)]
 pub struct ReaderInner {
     blk_files: ArcSwap<BlkSlots>,
+    blk_slots: usize,
+    max_blk_index: AtomicU16,
     append_position: Mutex<Option<AppendPosition>>,
     pub chain: &'static Chain,
     pub magic: [u8; 4],
@@ -58,11 +118,15 @@ pub struct ReaderInner {
 
 impl ReaderInner {
     pub fn new(blocks_dir: PathBuf, client: &Client, network: Network) -> Result<Self> {
+        let blk_slots = default_blk_slots();
+        let max_blk_index = scan_max_blk_index(&blocks_dir);
         Ok(Self {
             chain: Chain::for_network(network),
             magic: network.magic().to_bytes(),
             xor_bytes: XORBytes::read(&blocks_dir)?.unwrap_or_default(),
-            blk_files: ArcSwap::new(empty_slots()),
+            blk_files: ArcSwap::new(empty_slots(blk_slots)),
+            blk_slots,
+            max_blk_index: AtomicU16::new(max_blk_index),
             append_position: Mutex::default(),
             blocks_dir,
             client: client.clone(),
@@ -74,13 +138,17 @@ impl ReaderInner {
     }
 
     pub fn retain_append_position(&self, position: AppendPosition) {
+        self.max_blk_index
+            .fetch_max(position.blk_index, Ordering::Relaxed);
         *self.append_position.lock() = Some(position);
     }
 
     /// Forgets the descriptors raw reads keep, for when the blk files may have been replaced.
     /// Active readers keep their existing handle; subsequent opens resolve the current path.
     pub fn close_blk_files(&self) {
-        self.blk_files.store(empty_slots());
+        self.max_blk_index
+            .store(scan_max_blk_index(&self.blocks_dir), Ordering::Relaxed);
+        self.blk_files.store(empty_slots(self.blk_slots));
     }
 
     pub fn blk_path(&self, blk_index: u16) -> PathBuf {
@@ -89,14 +157,32 @@ impl ReaderInner {
 
     pub fn open_blk(&self, blk_index: u16) -> Result<Arc<BlkFile>> {
         let slots = self.blk_files.load();
-        let slot = &slots[usize::from(blk_index) % BLK_SLOTS];
+        let slot = &slots[usize::from(blk_index) % slots.len()];
         let current = slot.load();
         if let Some(file) = current.as_ref().filter(|file| file.index == blk_index) {
             return Ok(file.clone());
         }
+        let mut max_blk = self.max_blk_index.load(Ordering::Relaxed);
+        if blk_index > max_blk {
+            max_blk = self
+                .max_blk_index
+                .fetch_max(blk_index, Ordering::Relaxed)
+                .max(blk_index);
+        }
+        let file = File::open(self.blk_path(blk_index))?;
+        let mmap = if u32::from(blk_index) + 2 <= u32::from(max_blk) && file.metadata()?.len() > 0 {
+            // SAFETY: finalized Bitcoin Core `.blk` files (at least two files behind the newest
+            // `blk*.dat`) are strictly immutable; the two newest active files remain unmapped so
+            // appends cannot trigger `SIGBUS`, and `close_blk_files` drops cached mappings on
+            // reorg or reindex.
+            unsafe { Mmap::map(&file).ok() }
+        } else {
+            None
+        };
         let file = Arc::new(BlkFile {
             index: blk_index,
-            file: File::open(self.blk_path(blk_index))?,
+            file,
+            mmap,
         });
         // Only over the slot this open saw: a racing open keeps its own handle. After a close the
         // slots are new and this lands in the dropped ones, so an open begun before a close never

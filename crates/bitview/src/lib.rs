@@ -66,13 +66,13 @@ where
     P: ComputePluginSet + ReadOnlyClone,
     P::ReadOnly: QueryPluginSet + 'static,
 {
+    raise_fd_limit();
     let config = Config::import()?;
 
     init(Some(&config.server.logs_path()))?;
     if let Some(ignored) = &config.ignored {
         warn!("{ignored}");
     }
-    raise_fd_limit();
 
     let exit = Exit::new();
     exit.install_signal_handlers();

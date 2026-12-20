@@ -9,11 +9,10 @@ use std::{
 use brk_error::{Error, Result};
 use brk_exit::Exit;
 use brk_store::set_nocache;
+use memmap2::Mmap;
 
 pub(super) const RADIX_HEADER_SIZE: u64 = 32;
 const FORMAT_VERSION: u32 = 1;
-/// Stack read buffer for one bucket (455 x 9 B; Poisson max on 1.5B entries / 2^24 is ~160).
-const STACK_BUCKET_BYTES: usize = 4096;
 
 pub(super) struct HeaderErrors {
     pub(super) truncated: &'static str,
@@ -72,14 +71,13 @@ pub(super) fn read_checked_header<const N: usize>(
 /// - `[data_offset..)`: sorted `(suffix, value_le)` entries, where `suffix` is the remaining
 ///   `8 - bucket_bits/8` big-endian bytes of the 8-byte key (`5 B` for 24-bit -> `9 B/entry`).
 pub(super) struct RadixTable {
-    file: File,
-    file_len: u64,
+    mmap: Mmap,
     frozen_count: u32,
     bucket_bits: u32,
     entry_count: u32,
     suffix_bytes: usize,
     entry_size: usize,
-    data_offset: u64,
+    data_offset: usize,
     spec: &'static RadixSpec,
 }
 
@@ -109,15 +107,21 @@ impl RadixTable {
         if file_len != expected_len {
             return Err(Error::InvalidData(spec.length_mismatch));
         }
+        // SAFETY: `h2i_frozen_*.bin` and `txid_frozen.bin` are write-once immutable files written
+        // to a `.tmp` path and atomically renamed into place; replacements write a new inode and
+        // never mutate or truncate a mapped file in place.
+        let mmap = unsafe { Mmap::map(&file)? };
+        if mmap.len() as u64 != expected_len {
+            return Err(Error::InvalidData(spec.length_mismatch));
+        }
         Ok(Self {
-            file,
-            file_len,
+            mmap,
             frozen_count,
             bucket_bits,
             entry_count,
             suffix_bytes,
             entry_size,
-            data_offset,
+            data_offset: data_offset as usize,
             spec,
         })
     }
@@ -129,12 +133,12 @@ impl RadixTable {
 
     #[inline]
     pub(super) fn file_len(&self) -> u64 {
-        self.file_len
+        self.mmap.len() as u64
     }
 
     #[inline]
-    pub(super) fn file(&self) -> &File {
-        &self.file
+    pub(super) fn bytes(&self) -> &[u8] {
+        &self.mmap
     }
 
     #[inline]
@@ -158,25 +162,50 @@ impl RadixTable {
     }
 
     #[inline]
-    pub(super) fn data_offset(&self) -> u64 {
+    pub(super) fn data_offset(&self) -> usize {
         self.data_offset
     }
 
     #[inline]
-    pub(super) fn get(&self, key: [u8; 8]) -> Result<Option<u32>> {
-        let (bucket, needle) = if self.bucket_bits == 24 {
+    fn split_key<'a>(&self, key: &'a [u8; 8]) -> (usize, &'a [u8]) {
+        if self.bucket_bits == 24 {
             let b = ((key[0] as usize) << 16) | ((key[1] as usize) << 8) | (key[2] as usize);
             (b, &key[3..8])
         } else {
             let b = ((key[0] as usize) << 8) | (key[1] as usize);
             (b, &key[2..8])
-        };
+        }
+    }
 
-        let mut off_buf = [0u8; 8];
-        self.file
-            .read_exact_at(&mut off_buf, RADIX_HEADER_SIZE + (bucket as u64) * 4)?;
-        let start = u32::from_le_bytes(off_buf[0..4].try_into().unwrap());
-        let end = u32::from_le_bytes(off_buf[4..8].try_into().unwrap());
+    #[inline]
+    #[allow(dead_code, reason = "used by S2 fast-path residency check")]
+    pub(crate) fn is_key_resident(&self, key: [u8; 8]) -> bool {
+        let (bucket, _) = self.split_key(&key);
+        let off_pos = RADIX_HEADER_SIZE as usize + bucket * 4;
+        let bytes = &self.mmap[..];
+        if !rawdb::is_mapped_range_resident(bytes, off_pos, 8) {
+            return false;
+        }
+        let start = u32::from_le_bytes(bytes[off_pos..off_pos + 4].try_into().unwrap());
+        let end = u32::from_le_bytes(bytes[off_pos + 4..off_pos + 8].try_into().unwrap());
+        if start > end || end > self.entry_count {
+            return false;
+        }
+        if start == end {
+            return true;
+        }
+        let read_pos = self.data_offset + (start as usize) * self.entry_size;
+        let byte_len = (end - start) as usize * self.entry_size;
+        rawdb::is_mapped_range_resident(bytes, read_pos, byte_len)
+    }
+
+    #[inline]
+    pub(super) fn get(&self, key: [u8; 8]) -> Result<Option<u32>> {
+        let (bucket, needle) = self.split_key(&key);
+        let off_pos = RADIX_HEADER_SIZE as usize + bucket * 4;
+        let bytes = &self.mmap[..];
+        let start = u32::from_le_bytes(bytes[off_pos..off_pos + 4].try_into().unwrap());
+        let end = u32::from_le_bytes(bytes[off_pos + 4..off_pos + 8].try_into().unwrap());
         if start > end || end > self.entry_count {
             return Err(Error::InvalidData(self.spec.corrupt_bucket_offset));
         }
@@ -185,21 +214,11 @@ impl RadixTable {
         }
 
         let count = (end - start) as usize;
-        let byte_len = count * self.entry_size;
-        let read_pos = self.data_offset + u64::from(start) * (self.entry_size as u64);
-
-        let mut stack_buf = [0u8; STACK_BUCKET_BYTES];
-        let mut heap_buf;
-        let slice: &mut [u8] = if byte_len <= STACK_BUCKET_BYTES {
-            &mut stack_buf[..byte_len]
-        } else {
-            heap_buf = vec![0u8; byte_len];
-            &mut heap_buf
-        };
-        self.file.read_exact_at(slice, read_pos)?;
-
         let es = self.entry_size;
         let sb = self.suffix_bytes;
+        let read_pos = self.data_offset + (start as usize) * es;
+        let slice = &bytes[read_pos..read_pos + count * es];
+
         let mut lo = 0usize;
         let mut hi = count;
         while lo < hi {
