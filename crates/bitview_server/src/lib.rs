@@ -162,7 +162,7 @@ pub async fn app(query: &AsyncQuery, config: ServerConfig) -> Result<Router> {
         mempool_block_diff_bodies: Arc::new(Semaphore::new(2)),
         #[cfg(feature = "full-api")]
         broadcast_requests: Arc::new(Semaphore::new(api::broadcast::CAPACITY)),
-        chain_bodies: Arc::new(Semaphore::new(RawBodyPermit::CAPACITY)),
+        chain_bodies: Arc::new(Semaphore::new(RawBodyPermit::CHAIN_BODY_UNITS)),
         #[cfg(feature = "full-api")]
         node: query.sync(|query| query.client().clone()),
         series_bodies,

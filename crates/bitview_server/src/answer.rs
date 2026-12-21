@@ -264,8 +264,8 @@ impl Asked {
 
 /// Why a body wasn't built, or was dropped once built.
 enum Refused {
-    /// It needs a permit of this budget and none is free.
-    Waits(Arc<Semaphore>),
+    /// It needs `units` permits of this budget and not enough are free.
+    Waits(Arc<Semaphore>, u32),
     Error(QueryError),
 }
 
@@ -285,11 +285,12 @@ impl Bodies {
         build: Build,
         held: Option<RawBodyPermit>,
     ) -> std::result::Result<Content, Refused> {
-        let take = |budget: &Arc<Semaphore>| {
-            RawBodyPermit::try_acquire(budget).ok_or_else(|| Refused::Waits(Arc::clone(budget)))
+        let take = |budget: &Arc<Semaphore>, units: u32| {
+            RawBodyPermit::try_acquire(budget, units)
+                .ok_or_else(|| Refused::Waits(Arc::clone(budget), units))
         };
         let held = match (held, self) {
-            (None, Self::Reserved(budget)) => Some(take(budget)?),
+            (None, Self::Reserved(budget)) => Some(take(budget, 1)?),
             (held, _) => held,
         };
         let mut content = build(q)?;
@@ -297,7 +298,10 @@ impl Bodies {
             let permit = match (held, self) {
                 (Some(permit), _) => permit,
                 (None, Self::Unbounded) => return Ok(content),
-                (None, Self::WhenLarge(budget) | Self::Reserved(budget)) => take(budget)?,
+                (None, Self::WhenLarge(budget)) => {
+                    take(budget, RawBodyPermit::units(content.bytes.len()))?
+                }
+                (None, Self::Reserved(budget)) => take(budget, 1)?,
             };
             content.bytes = permit.bytes(content.bytes);
         }
@@ -341,14 +345,17 @@ impl AppState {
                     Ok(asked.respond(answer, |build| bodies.content(q, build, held)))
                 })
                 .await?;
-            let budget = match attempt {
+            let (budget, units) = match attempt {
                 Ok(response) => return Ok(response),
                 Err(Refused::Error(error)) => return Err(error),
-                Err(Refused::Waits(budget)) => budget,
+                Err(Refused::Waits(budget, units)) => (budget, units),
             };
-            let permit = timeout_at(Instant::from_std(deadline), RawBodyPermit::acquire(&budget))
-                .await
-                .map_err(|_| QueryError::ReadTimeout)??;
+            let permit = timeout_at(
+                Instant::from_std(deadline),
+                RawBodyPermit::acquire(&budget, units),
+            )
+            .await
+            .map_err(|_| QueryError::ReadTimeout)??;
             held = Some(permit);
         }
     }
