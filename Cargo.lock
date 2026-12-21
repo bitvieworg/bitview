@@ -909,6 +909,7 @@ dependencies = [
  "bitview_traversable",
  "brk_error",
  "brk_exit",
+ "brk_secp256k1_sys",
  "brk_types",
  "rayon",
  "schemars",
@@ -1421,6 +1422,13 @@ dependencies = [
  "serde",
  "serde_json",
  "tracing",
+]
+
+[[package]]
+name = "brk_secp256k1_sys"
+version = "0.14.0"
+dependencies = [
+ "cc",
 ]
 
 [[package]]

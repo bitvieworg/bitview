@@ -104,6 +104,7 @@ brk_mempool = { version = "0.14.0", path = "crates/brk_mempool" }
 brk_oracle = { version = "0.14.0", path = "crates/brk_oracle" }
 brk_reader = { version = "0.14.0", path = "crates/brk_reader" }
 brk_rpc = { version = "0.14.0", path = "crates/brk_rpc" }
+brk_secp256k1_sys = { version = "0.14.0", path = "crates/brk_secp256k1_sys" }
 brk_store = { version = "0.14.0", path = "crates/brk_store" }
 brk_types = { version = "0.14.0", path = "crates/brk_types" }
 byteview = { package = "brk_byteview", version = "0.14.0", path = "crates/byteview" }
