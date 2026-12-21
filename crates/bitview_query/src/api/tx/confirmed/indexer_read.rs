@@ -1,8 +1,8 @@
-use bitview_primitives::{BlockHash, Height, TxIndex, Txid};
-use vecdb::ReadableVec;
+use bitview_primitives::{BlockHash, Height, RawTx, TxIndex, Txid, TxidPrefix};
+use vecdb::{ReadableVec, VecIndex};
 
 use super::ResolvedConfirmedTx;
-use crate::{Error, Query, ReadPin, Result, check_bound};
+use crate::{Error, OptionData, Query, ReadPin, Result, check_bound};
 
 /// One logical read of this query's published indexer state.
 ///
@@ -27,6 +27,10 @@ impl Query {
 impl IndexerRead<'_> {
     pub(crate) fn pin(&self) -> &ReadPin {
         &self.pin
+    }
+
+    pub(crate) fn into_pin(self) -> ReadPin {
+        self.pin
     }
 
     pub(crate) fn query(&self) -> &Query {
@@ -60,6 +64,49 @@ impl IndexerRead<'_> {
             block_hash,
             settled: self.pin.lengths().is_settled(height),
         })
+    }
+
+    /// [`Self::resolve_confirmed_tx`] verified by its `.blk` bytes, returned with them, in place
+    /// of its stored txid: its `TxRow` and block hash read in one wave, then its bytes.
+    pub(crate) fn read_verified_tx(&self, txid: &Txid) -> Result<(ResolvedConfirmedTx, Vec<u8>)> {
+        let query = self.query;
+        let index = query
+            .indexer()
+            .stores()
+            .tx_index(&TxidPrefix::from(txid))?
+            .ok_or(Error::UnknownTxid)?;
+        let safe = self.pin.lengths();
+        check_bound(&self.pin, index, safe.tx_index)?;
+        let height = query.confirmed_status_height_bounded(index, safe)?;
+        check_bound(&self.pin, height, safe.height)?;
+        if height >= safe.height {
+            return Err(Error::UnknownTxid);
+        }
+        let vecs = query.indexer().vecs();
+        vecs.transactions.row.prefetch_all_at(&[index.to_usize()]);
+        vecs.blocks.blockhash.prefetch_all_at(&[height.to_usize()]);
+        let row = vecs
+            .transactions
+            .row
+            .collect_one(index)
+            .ok_or(Error::Internal("Indexed transaction metadata missing"))?;
+        let block_hash = vecs.blocks.blockhash.collect_one(height).data()?;
+        let bytes = query
+            .indexer()
+            .read_tx_bytes_at(row.position, *row.total_size as usize)?;
+        let raw_tx =
+            RawTx::parse(&bytes).ok_or(Error::Internal("Invalid indexed transaction encoding"))?;
+        if !query.verify_blk_txid(index, txid, &raw_tx.txid())? {
+            return Err(Error::UnknownTxid);
+        }
+        let tx = ResolvedConfirmedTx {
+            txid: *txid,
+            index,
+            height,
+            block_hash,
+            settled: safe.is_settled(height),
+        };
+        Ok((tx, bytes))
     }
 
     /// Resolve the position without reading a block hash the caller may not need.

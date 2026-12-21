@@ -1,6 +1,7 @@
 use bitcoin::{Script, ScriptBuf, Transaction, Weight, consensus::deserialize};
 use bitview_primitives::{Lengths, TxOutIndex, TypeIndex};
 use bitview_error::{Error, Result};
+use bitview_reader::RawBytesBatch;
 use bitview_primitives::{AddressBytes, BlkPosition, OutputType, PrevoutScript, RawWitness, Sats, TxIndex, TxOut, Txid, TxidPrefix, Vout, hash160, sha256};
 use rapidhash::RapidHashMap;
 use vecdb::{Budgeted, PcodecStrategy, ReadOnlyCompressedVec, ReadableVec, Ro, StorageMode, VecIndex};
@@ -17,21 +18,19 @@ impl<M: StorageMode> Indexer<M> {
         self.read_tx_at(position, size)
     }
 
-    /// One indexed transaction's bytes as the block files hold them: nothing is decoded. The
-    /// caller's pin covers `index`.
-    pub fn read_tx_bytes(&self, index: TxIndex) -> Result<Vec<u8>> {
-        let (position, size) = self.tx_place(index)?;
-        self.read_tx_bytes_at(position, size)
-    }
-
     /// One indexed transaction, decoded, from the position and size the caller read.
     fn read_tx_at(&self, position: BlkPosition, size: usize) -> Result<Transaction> {
         decode_tx(&self.read_tx_bytes_at(position, size)?)
     }
 
-    /// Indexed transactions' raw consensus bytes as the block files hold them, read as one batch
-    /// without decoding into `bitcoin::Transaction`.
-    pub fn read_tx_bytes_batch(&self, places: &[(BlkPosition, usize)]) -> Result<Vec<Vec<u8>>> {
+    /// Advises `.blk` spans for `places` concurrently with other column I/O.
+    pub fn advise_tx_bytes_batch(&self, places: &[(BlkPosition, usize)]) -> Result<()> {
+        self.reader().advise_raw_batch(places)
+    }
+
+    /// Indexed transactions' raw consensus bytes as the block files hold them, read as one
+    /// contiguous arena batch without decoding into `bitcoin::Transaction`.
+    pub fn read_tx_bytes_batch(&self, places: &[(BlkPosition, usize)]) -> Result<RawBytesBatch> {
         debug_assert!(
             places
                 .iter()
@@ -54,7 +53,7 @@ impl<M: StorageMode> Indexer<M> {
 
     /// The index wrote the position and size from this node's block files, so the bytes there
     /// are the transaction: nothing is hashed to check it again.
-    fn read_tx_bytes_at(&self, position: BlkPosition, size: usize) -> Result<Vec<u8>> {
+    pub fn read_tx_bytes_at(&self, position: BlkPosition, size: usize) -> Result<Vec<u8>> {
         // Serialized bytes cannot exceed weight: a larger size is a corrupt column.
         debug_assert!(
             size as u64 <= Weight::MAX_BLOCK.to_wu(),
@@ -246,6 +245,16 @@ impl OutputRanges {
         let len = usize::from(next).checked_sub(usize::from(first))?;
         (next <= self.safe.txout_index).then_some(OutputRange { first, len })
     }
+}
+
+/// Whether an input spending an output of this type can show its script: the types
+/// [`RevealedScripts::get`] rebuilds, given the spend's usual shape. The same four as
+/// [`revealed_preimage`] matches just below: a type added to one is added to the other.
+pub fn spend_reveals_script(output_type: OutputType) -> bool {
+    matches!(
+        output_type,
+        OutputType::P2PKH | OutputType::P2SH | OutputType::P2WPKH | OutputType::P2WSH
+    )
 }
 
 /// The address a revealed preimage hashes to.

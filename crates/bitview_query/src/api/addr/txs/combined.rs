@@ -3,7 +3,7 @@ use bitview_mempool::PublishedTx;
 use bitview_primitives::{Address, Txid, tx_json_capacity};
 use vecdb::ReadMode;
 
-use super::ResolvedAddrChainTxs;
+use super::{ResolvedAddrChainTxs, chain::ChainCursor};
 use crate::{
     Error, Query, RepresentationId, Result,
     api::{
@@ -146,19 +146,16 @@ impl Query {
         addr: &Address,
         after_txid: Option<Txid>,
         limit: usize,
+        want_body: bool,
     ) -> Result<ResolvedAddrTxs> {
         let addr = parse_addr(addr)?;
         let (mempool, guard) = self.mempool_then_pin()?;
         let chain_addr = self.find_addr_bytes(&addr, &guard, ReadMode::Blocking)?;
-        let confirmed_cursor = match after_txid {
-            None => false,
-            Some(txid) => match self.resolve_tx_index_bounded(&txid, &guard) {
-                Ok(_) => true,
-                Err(Error::UnknownTxid) => false,
-                Err(error) => return Err(error),
-            },
+        let confirmed_cursor = match &after_txid {
+            Some(txid) => self.confirmed_cursor(chain_addr, txid, &guard)?,
+            None => None,
         };
-        let mempool = match (&mempool, confirmed_cursor) {
+        let mempool = match (&mempool, confirmed_cursor.is_some()) {
             (Some(mempool), false) => match self.pending_view(Some(mempool), &guard)? {
                 Some((mempool, view)) => {
                     if let Some(txid) = &after_txid
@@ -189,15 +186,19 @@ impl Query {
             (None, false) if after_txid.is_some() => return Err(Error::UnknownAfterTxid),
             _ => Vec::new(),
         };
-        let chain_after = after_txid.filter(|_| confirmed_cursor);
+        let chain_cursor = match confirmed_cursor {
+            Some((tx_index, has_tx)) => ChainCursor::Resolved(has_tx.then_some(tx_index)),
+            None => ChainCursor::None,
+        };
         let chain_limit = limit - mempool.len();
         let chain = chain_addr
-            .map(|(output_type, type_index)| {
-                self.resolve_addr_chain_txs_for(
-                    output_type,
+            .map(|(_, type_index)| {
+                self.resolve_addr_chain_txs_with_cursor(
                     type_index,
-                    chain_after,
+                    addr,
+                    chain_cursor,
                     chain_limit,
+                    want_body,
                     &guard,
                 )
             })

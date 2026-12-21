@@ -7,7 +7,7 @@ use std::{
 use axum::{
     body::Bytes,
     extract::{Path, Query},
-    http::{HeaderMap, Method},
+    http::{HeaderMap, Method, header},
     response::Response,
 };
 use bitview_primitives::BlockHashPrefix;
@@ -235,9 +235,14 @@ impl AppState {
         max_txs: Option<usize>,
     ) -> Response {
         let is_head = method == Method::HEAD;
+        let want_body = !is_head && !headers.contains_key(header::IF_NONE_MATCH);
         self.respond(headers, self.chain(), move |q| {
-            let source =
-                q.resolve_addr_chain_txs(&addr, after_txid, page_size(max_txs, CHAIN_PAGE))?;
+            let source = q.resolve_addr_chain_txs(
+                &addr,
+                after_txid,
+                page_size(max_txs, CHAIN_PAGE),
+                want_body,
+            )?;
             let anchor = BlockHashPrefix::from(&source.activity_anchor());
             let settled = source.is_settled();
             let tag = format!("a-{:x}", *anchor);
@@ -397,12 +402,14 @@ async fn serve_txs(
     query: AddressTxsQuery,
 ) -> Response {
     let is_head = method == Method::HEAD;
+    let want_body = !is_head && !headers.contains_key(header::IF_NONE_MATCH);
     state
         .respond(headers, state.chain(), move |q| {
             let resolved = q.resolve_addr_txs(
                 &addr,
                 query.after_txid,
                 page_size(query.max_txs, TXS_PAGE),
+                want_body,
             )?;
             let (identity, settled) = (resolved.identity(), resolved.is_settled());
             Ok(Answer::new(Etag::representation(identity), move |q| {

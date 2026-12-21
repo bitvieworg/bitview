@@ -61,6 +61,7 @@ mod warm;
 
 pub use confirmed::{
     OutputRange, OutputRanges, OutputScripts, RevealedScripts, script_in_parent,
+    spend_reveals_script,
 };
 pub use constants::{genesis_output, overwritten_output};
 pub use has::HasIndexer;

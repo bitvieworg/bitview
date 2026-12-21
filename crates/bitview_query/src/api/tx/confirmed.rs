@@ -34,6 +34,11 @@ impl ResolvedConfirmedTx {
     pub const fn is_settled(self) -> bool {
         self.settled
     }
+
+    #[inline]
+    pub(crate) const fn parts(self) -> (Txid, TxIndex, Height, BlockHash) {
+        (self.txid, self.index, self.height, self.block_hash)
+    }
 }
 
 impl Query {
