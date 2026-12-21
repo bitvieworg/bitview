@@ -2202,7 +2202,7 @@
             <h3>Each day</h3>
             <div>
               <p>Each day is read from its close and the days before it, never after: today’s can change until the day closes.</p>
-              <p>About 2.5% of days are extreme: the price further from a cloud than on 99 in 100 earlier days.</p>
+              <p><span id="extremes">2.6%</span> of days so far are extreme: the price further from a cloud than on 99 in 100 earlier days.</p>
               <p>A run is a mood’s days in a row. Whatever is measured against the past counts recent years more: a day counts half as much every four years back.</p>
             </div>
           </li>
@@ -2262,6 +2262,14 @@
       const groupedFormat = new Intl.NumberFormat("en-US");
       const grouped = (/** @type {number} */ n) => groupedFormat.format(Math.round(n));
       const usd = (/** @type {number} */ n) => (n < 10 ? `$${n.toFixed(2)}` : `$${grouped(n)}`);
+      const percent = new Intl.NumberFormat("en-US", { style: "percent", minimumFractionDigits: 1, maximumFractionDigits: 1 });
+      const share = (/** @type {number} */ count, /** @type {number} */ total) => {
+        if (!total) return "—";
+        if (!count) return "0%";
+        if (count * 1000 < total) return "<0.1%";
+        if (count < total && (total - count) * 1000 < total) return ">99.9%";
+        return percent.format(count / total);
+      };
 
       /** @type {"mobile" | "awake"} */
       let coins = "mobile";
@@ -2647,6 +2655,9 @@
           const most = (/** @type {Float64Array} */ values) => values.reduce((a, b) => (b > a ? b : a), 0);
           $("price").dataset.widest = usd(most(d.close));
           $("index-now").dataset.widest = String(Math.round(most(d.index)));
+          // (Read from the index's first day: a day is extreme only against a year before it, as the index is.)
+          const extreme = d.extreme.subarray(d.indexed, d.last + 1);
+          $("extremes").textContent = share(extreme.reduce((a, b) => a + b, 0), extreme.length);
         }
         give($("price"), usd(d.close[day]));
         // Never past the day shown: on any day, what was known that day.
@@ -2884,14 +2895,6 @@
         const input = /** @type {HTMLInputElement} */ ($("distribution-input")), canvas = /** @type {HTMLCanvasElement} */ ($("distribution-canvas"));
         const context = /** @type {CanvasRenderingContext2D} */ (canvas.getContext("2d")), bake = baked(canvas);
         const visible = TRENDS.map(() => true), order = [...TRENDS.keys()].reverse();
-        const percent = new Intl.NumberFormat("en-US", { style: "percent", minimumFractionDigits: 1, maximumFractionDigits: 1 });
-        const share = (/** @type {number} */ count, /** @type {number} */ total) => {
-          if (!total) return "—";
-          if (!count) return "0%";
-          if (count * 1000 < total) return "<0.1%";
-          if (count < total && (total - count) * 1000 < total) return ">99.9%";
-          return percent.format(count / total);
-        };
         let source = /** @type {Days | null} */ (null), slotted = /** @type {ReturnType<typeof slotsOf>} */ ({ from: 0, slots: new Int16Array(), weights: new Float64Array() });
         let counted = NaN, histogram = /** @type {ReturnType<typeof distributionOf>} */ ([]);
         let selected = /** @type {number | null} */ (null), pending = 0;
