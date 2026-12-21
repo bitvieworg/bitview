@@ -95,8 +95,8 @@ macro_rules! scalar {
             ::derive_more::Into,
             ::serde::Serialize,
             ::serde::Deserialize,
-            ::schemars::JsonSchema,
         )]
+        #[cfg_attr(feature = "schemars", derive(::schemars::JsonSchema))]
         #[cfg_attr(feature = "storage", derive(::vecdb::Pco))]
         pub struct $name($repr);
 
@@ -200,8 +200,8 @@ macro_rules! scalar {
             ::derive_more::Into,
             ::serde::Serialize,
             ::serde::Deserialize,
-            ::schemars::JsonSchema,
         )]
+        #[cfg_attr(feature = "schemars", derive(::schemars::JsonSchema))]
         #[cfg_attr(feature = "storage", derive(::vecdb::Pco))]
         pub struct $name($repr);
 

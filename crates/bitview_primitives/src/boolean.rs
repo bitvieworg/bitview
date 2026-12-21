@@ -4,6 +4,7 @@ use std::{
 };
 
 use derive_more::{Deref, From, Into};
+#[cfg(feature = "schemars")]
 use schemars::{JsonSchema, Schema, SchemaGenerator};
 use serde::{Deserialize, Serialize};
 
@@ -20,6 +21,7 @@ use vecdb::{Formattable, Pco};
 #[cfg_attr(feature = "storage", derive(Pco))]
 pub struct Boolean(u8);
 
+#[cfg(feature = "schemars")]
 impl JsonSchema for Boolean {
     fn schema_name() -> Cow<'static, str> {
         "Boolean".into()

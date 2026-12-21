@@ -3,6 +3,7 @@ use std::{ops::Rem, sync::OnceLock};
 use bitview_error::{Error, Result};
 use crate::Timestamp;
 use derive_more::Into;
+#[cfg(feature = "schemars")]
 use schemars::JsonSchema;
 use serde::{Deserialize, Serialize};
 
@@ -13,8 +14,9 @@ use vecdb::Pco;
 
 /// Index of a day.
 #[derive(
-    Debug, Default, Clone, Copy, PartialEq, Eq, PartialOrd, Ord, Serialize, Deserialize, JsonSchema, Into,
+    Debug, Default, Clone, Copy, PartialEq, Eq, PartialOrd, Ord, Serialize, Deserialize, Into,
 )]
+#[cfg_attr(feature = "schemars", derive(JsonSchema))]
 #[into(u64, i64)]
 #[cfg_attr(feature = "storage", derive(Pco))]
 pub struct Day1(u16);

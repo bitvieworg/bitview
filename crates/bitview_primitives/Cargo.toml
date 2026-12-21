@@ -8,8 +8,7 @@ homepage.workspace = true
 repository.workspace = true
 
 [features]
-schemars = ["vecdb?/schemars"]
-default = ["schemars"]
+schemars = ["dep:schemars", "vecdb?/schemars"]
 storage = ["dep:rayon", "dep:vecdb", "bitview_error/vecdb"]
 
 [dependencies]
@@ -21,7 +20,7 @@ jiff = { workspace = true }
 rapidhash = { workspace = true }
 rayon = { workspace = true, optional = true }
 rustc-hash = { workspace = true }
-schemars = { workspace = true }
+schemars = { workspace = true, optional = true }
 serde = { workspace = true }
 serde_json = { workspace = true }
 vecdb = { workspace = true, optional = true, features = ["derive", "pco", "serde"] }

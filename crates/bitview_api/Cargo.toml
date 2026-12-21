@@ -10,7 +10,7 @@ repository.workspace = true
 [dependencies]
 bitcoin = { workspace = true }
 bitview_cohort = { workspace = true }
-bitview_primitives = { workspace = true }
+bitview_primitives = { workspace = true, features = ["schemars"] }
 bitview_oracle = { workspace = true, features = ["schemars"] }
 derive_more = { workspace = true, features = ["from", "into"] }
 itoa = { workspace = true }

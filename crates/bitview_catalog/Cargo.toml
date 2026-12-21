@@ -8,7 +8,7 @@ homepage.workspace = true
 repository.workspace = true
 
 [dependencies]
-bitview_primitives = { workspace = true }
+bitview_primitives = { workspace = true, features = ["schemars"] }
 derive_more = { workspace = true, features = ["from", "into_iterator"] }
 indexmap = { workspace = true }
 schemars = { workspace = true }

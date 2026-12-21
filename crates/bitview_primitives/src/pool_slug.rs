@@ -1,5 +1,6 @@
 use std::{borrow::Cow, fmt, mem};
 
+#[cfg(feature = "schemars")]
 use schemars::JsonSchema;
 use serde::{Deserialize, Deserializer, Serialize};
 
@@ -23,9 +24,9 @@ macro_rules! pool_slugs {
             Ord,
             Hash,
             Serialize,
-            JsonSchema,
         )]
-        #[schemars(example = &"foundryusa")]
+        #[cfg_attr(feature = "schemars", derive(JsonSchema))]
+        #[cfg_attr(feature = "schemars", schemars(example = &"foundryusa"))]
         #[repr(u8)]
         pub enum PoolSlug {
             $($(#[$attr])* #[serde(rename = $slug)] $variant,)*

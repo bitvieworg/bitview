@@ -9,7 +9,7 @@ repository.workspace = true
 
 [dependencies]
 arc-swap = { workspace = true }
-bitview_primitives = { workspace = true, features = ["storage"] }
+bitview_primitives = { workspace = true, features = ["schemars", "storage"] }
 bitview_compute = { workspace = true }
 bitview_exit = { workspace = true }
 rangeindex = { workspace = true }

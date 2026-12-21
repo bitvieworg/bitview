@@ -2,6 +2,7 @@ use std::fmt::{Display, Formatter, Result};
 
 use crate::{Cents, Dollars};
 use itoa::Buffer;
+#[cfg(feature = "schemars")]
 use schemars::JsonSchema;
 use serde::{Deserialize, Serialize};
 
@@ -22,8 +23,8 @@ use crate::unlikely;
     Hash,
     Serialize,
     Deserialize,
-    JsonSchema,
 )]
+#[cfg_attr(feature = "schemars", derive(JsonSchema))]
 pub struct CentsCompact(u32);
 
 impl CentsCompact {

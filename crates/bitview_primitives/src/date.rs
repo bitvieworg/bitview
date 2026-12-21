@@ -3,6 +3,7 @@ use std::{borrow::Cow, fmt, str::FromStr};
 use bitview_error::{Error, Result as ErrorResult};
 use crate::Timestamp;
 use jiff::{Span, Timestamp as JiffTimestamp, civil::Date as JiffDate, tz::TimeZone};
+#[cfg(feature = "schemars")]
 use schemars::{JsonSchema, Schema, SchemaGenerator, json_schema};
 use serde::{
     Deserialize, Deserializer, Serialize, Serializer,
@@ -19,6 +20,7 @@ use vecdb::{Formattable, Pco};
 #[cfg_attr(feature = "storage", derive(Pco))]
 pub struct Date(u32);
 
+#[cfg(feature = "schemars")]
 impl JsonSchema for Date {
     fn schema_name() -> Cow<'static, str> {
         "Date".into()

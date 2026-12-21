@@ -1,6 +1,7 @@
 use bitview_error::{Error, Result};
 use crate::Timestamp;
 use derive_more::Into;
+#[cfg(feature = "schemars")]
 use schemars::JsonSchema;
 use serde::{Deserialize, Serialize};
 
@@ -11,8 +12,9 @@ use vecdb::Pco;
 
 /// Index of a year.
 #[derive(
-    Debug, Clone, Copy, PartialEq, Eq, PartialOrd, Ord, Default, Serialize, Deserialize, JsonSchema, Into,
+    Debug, Clone, Copy, PartialEq, Eq, PartialOrd, Ord, Default, Serialize, Deserialize, Into,
 )]
+#[cfg_attr(feature = "schemars", derive(JsonSchema))]
 #[into(u64)]
 #[cfg_attr(feature = "storage", derive(Pco))]
 pub struct Year1(u8);

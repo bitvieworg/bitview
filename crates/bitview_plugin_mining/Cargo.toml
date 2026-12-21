@@ -8,7 +8,7 @@ homepage.workspace = true
 repository.workspace = true
 
 [dependencies]
-bitview_primitives = { workspace = true, features = ["storage"] }
+bitview_primitives = { workspace = true, features = ["schemars", "storage"] }
 bitview_compute = { workspace = true }
 bitview_vecs = { workspace = true }
 bitview_exit = { workspace = true }

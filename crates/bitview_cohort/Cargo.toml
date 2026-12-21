@@ -12,7 +12,7 @@ default = []
 storage = ["dep:bitview_traversable", "dep:rayon", "bitview_primitives/storage", "bitview_primitives/storage"]
 
 [dependencies]
-bitview_primitives = { workspace = true }
+bitview_primitives = { workspace = true, features = ["schemars"] }
 bitview_traversable = { workspace = true, optional = true }
 rayon = { workspace = true, optional = true }
 schemars = { workspace = true }

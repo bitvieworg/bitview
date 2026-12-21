@@ -21,7 +21,7 @@ pre-release-replacements = [
 [dependencies]
 base64 = "0.23.1"
 bitcoin = { workspace = true }
-bitview_primitives = { workspace = true, features = ["storage"] }
+bitview_primitives = { workspace = true, features = ["schemars", "storage"] }
 bitview_rpc = { workspace = true }
 aide = { workspace = true }
 axum = { workspace = true }

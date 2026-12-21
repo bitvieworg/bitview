@@ -1,4 +1,5 @@
 use crate::Timestamp;
+#[cfg(feature = "schemars")]
 use schemars::JsonSchema;
 use serde::{Deserialize, Serialize};
 
@@ -18,8 +19,9 @@ macro_rules! fixed_interval {
 
         $(#[$meta])*
         #[derive(
-            Debug, Default, Clone, Copy, PartialEq, Eq, PartialOrd, Ord, Serialize, Deserialize, JsonSchema,
+            Debug, Default, Clone, Copy, PartialEq, Eq, PartialOrd, Ord, Serialize, Deserialize,
         )]
+        #[cfg_attr(feature = "schemars", derive(JsonSchema))]
         #[cfg_attr(feature = "storage", derive(Pco))]
         pub struct $name(u32);
 

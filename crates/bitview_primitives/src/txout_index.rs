@@ -2,6 +2,7 @@ use std::ops::Add;
 
 use crate::Vout;
 use derive_more::{Deref, DerefMut};
+#[cfg(feature = "schemars")]
 use schemars::JsonSchema;
 use serde::{Deserialize, Serialize};
 
@@ -22,8 +23,8 @@ use vecdb::Pco;
     Default,
     Serialize,
     Deserialize,
-    JsonSchema,
 )]
+#[cfg_attr(feature = "schemars", derive(JsonSchema))]
 #[cfg_attr(feature = "storage", derive(Pco))]
 pub struct TxOutIndex(u64);
 

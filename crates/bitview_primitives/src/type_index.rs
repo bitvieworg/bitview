@@ -4,6 +4,7 @@ use std::{
 };
 
 use derive_more::{Deref, DerefMut, From, Into};
+#[cfg(feature = "schemars")]
 use schemars::JsonSchema;
 use serde::{Deserialize, Serialize};
 
@@ -22,11 +23,11 @@ use vecdb::{Formattable, Pco};
     Default,
     Serialize,
     Deserialize,
-    JsonSchema,
     Hash,
     From,
     Into,
 )]
+#[cfg_attr(feature = "schemars", derive(JsonSchema))]
 #[into(u32, u64)]
 #[cfg_attr(feature = "storage", derive(Pco))]
 pub struct TypeIndex(u32);
@@ -113,10 +114,10 @@ macro_rules! typed_index {
             Default,
             Serialize,
             Deserialize,
-            JsonSchema,
             From,
             Into,
         )]
+        #[cfg_attr(feature = "schemars", derive(JsonSchema))]
         #[from(TypeIndex, u32)]
         #[into(TypeIndex, u32, u64)]
         #[cfg_attr(feature = "storage", derive(Pco))]
