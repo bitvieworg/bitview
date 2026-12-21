@@ -8,7 +8,7 @@ use bitcoin::{Script, Witness};
 use crate::{
     OutputType, RawPrevout, RawTx, RawWitness, SigOps32, Transaction, TxIn, TxIndex, TxOut,
     TxStatus, Txid,
-    addr::write_script_address_field,
+    addr::write_address,
     bytes::{push_asm, push_hex, reversed_hex, write_hex},
     tx::p2sh_redeem_script,
 };
@@ -310,18 +310,47 @@ fn write_tx_header(
     out.extend_from_slice(b",\"vin\":[");
 }
 
+/// A standard script's `scriptpubkey_asm`: the opcodes before and after its one push, and how
+/// many script bytes precede and follow the push.
+const fn standard_asm(output_type: OutputType) -> Option<(&'static str, usize, usize, &'static str)> {
+    Some(match output_type {
+        OutputType::P2PKH => ("OP_DUP OP_HASH160 OP_PUSHBYTES_20 ", 3, 2, " OP_EQUALVERIFY OP_CHECKSIG"),
+        OutputType::P2SH => ("OP_HASH160 OP_PUSHBYTES_20 ", 2, 1, " OP_EQUAL"),
+        OutputType::P2WPKH => ("OP_0 OP_PUSHBYTES_20 ", 2, 0, ""),
+        OutputType::P2WSH => ("OP_0 OP_PUSHBYTES_32 ", 2, 0, ""),
+        OutputType::P2TR => ("OP_PUSHNUM_1 OP_PUSHBYTES_32 ", 2, 0, ""),
+        OutputType::P2A => ("OP_PUSHNUM_1 OP_PUSHBYTES_2 ", 2, 0, ""),
+        _ => return None,
+    })
+}
+
 fn write_txout_json(script: &Script, value: u64, out: &mut Vec<u8>) {
+    let bytes = script.as_bytes();
     let output_type = OutputType::from(script);
     out.extend_from_slice(b"{\"scriptpubkey\":\"");
-    push_hex(script.as_bytes(), out);
+    let hex = out.len();
+    push_hex(bytes, out);
     out.extend_from_slice(b"\",\"scriptpubkey_asm\":\"");
-    push_asm(script, out);
+    match standard_asm(output_type) {
+        // The push's hex is already written: copied, not encoded again, and no script walk.
+        Some((before, skip, trim, after)) => {
+            out.extend_from_slice(before.as_bytes());
+            out.extend_from_within(hex + 2 * skip..hex + 2 * (bytes.len() - trim));
+            out.extend_from_slice(after.as_bytes());
+        }
+        None => push_asm(script, out),
+    }
     out.extend_from_slice(b"\",\"scriptpubkey_type\":\"");
     out.extend_from_slice(output_type.normalized().as_str().as_bytes());
     out.push(b'"');
-    // As Esplora, P2PK has no address here; the pubkey hex stands for one only in the
-    // address endpoints.
-    write_script_address_field(script, output_type, out);
+    // As Esplora, P2PK has no address here; the pubkey hex stands for one only in the address
+    // endpoints.
+    let mut addr = [0; 76];
+    if let Some(len) = write_address(script, output_type, &mut addr) {
+        out.extend_from_slice(b",\"scriptpubkey_address\":\"");
+        out.extend_from_slice(&addr[..len]);
+        out.push(b'"');
+    }
     out.extend_from_slice(b",\"value\":");
     int(out, value);
     out.push(b'}');
