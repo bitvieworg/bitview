@@ -235,7 +235,7 @@ fn extract_endpoint(
         no_content,
         json_response_schema,
         deprecated: flag(operation, "deprecated"),
-        mcp_ignored: operation.get("x-mcp-ignore") == Some(&Value::Bool(true)),
+        mcp_out: text(operation, "x-mcp-out"),
         supports_csv,
     })
 }

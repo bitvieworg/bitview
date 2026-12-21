@@ -67,7 +67,7 @@ pub(super) fn add_routes(router: ApiRouter<AppState>) -> ApiRouter<AppState> {
                 Ok(Answer::ready(tag, Content::new("application/octet-stream", record)).permanent())
             }).await
         },
-        |op| op.id("get_block_audit_record").tag(tags::SERVER).mcp_ignore().summary("Stored block audit")
+        |op| op.id("get_block_audit_record").tag(tags::SERVER).summary("Stored block audit")
             .description("This server's audit of the block, byte for byte as stored: the summary, then the difference, \
                 each after its length as a big-endian u32. Another server takes it as a file named by the block's hash \
                 in its `<bitviewdir>/mempool/audit-imports/` folder, which fills its gaps and never replaces an audit it holds.")
@@ -76,7 +76,7 @@ pub(super) fn add_routes(router: ApiRouter<AppState>) -> ApiRouter<AppState> {
         async |headers: HeaderMap, _: Empty, RequestState(state): RequestState| {
             serve(state, headers, Read::Heights).await
         },
-        |op| op.id("get_audited_heights").tag(tags::SERVER).mcp_ignore().summary("Audited heights")
+        |op| op.id("get_audited_heights").tag(tags::SERVER).summary("Audited heights")
             .description("The heights of this server's chain whose blocks it holds an audit of, as inclusive runs \
                 `[first, last]` in ascending order, such as `[[976752, 978502], [978716, 979120]]`. Another server \
                 compares them with its own, then takes each audit it lacks from `GET /api/server/audit/{hash}`.")

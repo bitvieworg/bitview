@@ -29,8 +29,8 @@ pub struct Endpoint {
     /// Raw JSON schema for the application/json 200 response, when present.
     pub(crate) json_response_schema: Option<Value>,
     pub(crate) deprecated: bool,
-    /// `x-mcp-ignore: true`: no MCP tool.
-    pub(crate) mcp_ignored: bool,
+    /// `x-mcp-out`: why the MCP's `read_api` doesn't reach this operation, which it answers a call of it with.
+    pub(crate) mcp_out: Option<String>,
     /// The 200 response offers `text/csv`.
     pub(crate) supports_csv: bool,
 }

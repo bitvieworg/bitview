@@ -10,7 +10,7 @@ use serde_json::{Map, Value, to_string_pretty};
 use super::{SKILL, render_traps, skill};
 use crate::{Endpoint, Parameter, TypeSchemas, generators::write_if_changed};
 
-const MANIFEST_SCHEMA_VERSION: u32 = 4;
+const MANIFEST_SCHEMA_VERSION: u32 = 5;
 const COMPONENT_REF_PREFIX: &str = "#/components/schemas/";
 
 #[derive(Serialize)]
@@ -24,6 +24,8 @@ struct Manifest<'a> {
     /// The frontmatter of the skill the server writes.
     skill: ManifestFrontmatter,
     operations: Vec<ManifestOperation>,
+    /// The GET operations left out, by id: why each is, as their `x-mcp-out` says.
+    out: BTreeMap<&'a str, &'a str>,
 }
 
 /// As `SKILL.md` writes it: a plain quoted YAML string reads back as the same text.
@@ -80,20 +82,22 @@ enum ParameterLocation {
     Query,
 }
 
-/// Generate an MCP tool catalog from the selected endpoints, each of which must be a `GET`
-/// ([`validate_http`]), with what the server says of Bitview around its own tools.
-pub fn generate_tool_manifest(
-    endpoints: &[&Endpoint],
+/// Generate an MCP tool catalog from the GET endpoints it reads ([`validate_http`]) and the ids of those left out
+/// with their reasons, with what the server says of Bitview around its own tools.
+pub fn generate_tool_manifest<'a>(
+    endpoints: &[&'a Endpoint],
+    out: BTreeMap<&'a str, &'a str>,
     schemas: &TypeSchemas,
     about: &str,
     path: &Path,
 ) -> io::Result<()> {
-    let content = render_tool_manifest(endpoints, schemas, about)?;
+    let content = render_tool_manifest(endpoints, out, schemas, about)?;
     write_if_changed(path, &content)
 }
 
-fn render_tool_manifest(
-    endpoints: &[&Endpoint],
+fn render_tool_manifest<'a>(
+    endpoints: &[&'a Endpoint],
+    out: BTreeMap<&'a str, &'a str>,
     schemas: &TypeSchemas,
     about: &str,
 ) -> io::Result<String> {
@@ -115,6 +119,7 @@ fn render_tool_manifest(
         traps: render_traps(),
         skill: frontmatter()?,
         operations,
+        out,
     };
     let mut content = to_string_pretty(&manifest)
         .map_err(|error| io::Error::new(io::ErrorKind::InvalidData, error))?;
@@ -464,9 +469,9 @@ fn localize_refs(value: &mut Value, pending: &mut VecDeque<String>) -> io::Resul
     Ok(())
 }
 
-/// The server's MCP tools call their operations as they are: each must be a read-only GET on a
-/// safe local path whose `{placeholders}` are exactly its path parameters, with unique parameter
-/// names, answering text (a tool answers in text blocks).
+/// The server's MCP tools call their operations as they are (each a read-only GET, as the caller
+/// keeps only those): each must be on a safe local path whose `{placeholders}` are exactly its
+/// path parameters, with unique parameter names. A binary answer reaches the model as hex.
 fn validate_http(endpoint: &Endpoint, name: &str) -> io::Result<()> {
     let invalid = |reason: &str| {
         Err(io::Error::new(
@@ -477,12 +482,6 @@ fn validate_http(endpoint: &Endpoint, name: &str) -> io::Result<()> {
             ),
         ))
     };
-    if endpoint.method != "GET" {
-        return invalid("is not a read-only GET operation; mark it x-mcp-ignore");
-    }
-    if endpoint.returns_binary() {
-        return invalid("answers binary, which no tool carries; mark it x-mcp-ignore");
-    }
     let path = &endpoint.path;
     if !path.starts_with('/')
         || path.starts_with("//")

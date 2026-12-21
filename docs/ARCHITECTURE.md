@@ -67,9 +67,9 @@ name lookups.
 - [`bitviewd`](../crates/bitviewd) is the official binary: `bitview::run` with
   the default composition.
 - [`bitview_server`](../crates/bitview_server) also serves MCP at `/mcp`: stateless,
-  read-only designed tools, plus `read_api` for any non-deprecated REST `GET`
-  operation without `x-mcp-ignore: true`, each read answered by the server's own
-  API routes.
+  read-only designed tools, plus `read_api` for every non-deprecated REST `GET`
+  operation but those whose `x-mcp-out` says why not, each read answered by the
+  server's own API routes (a binary answer as hex).
 
 ## Data flow
 

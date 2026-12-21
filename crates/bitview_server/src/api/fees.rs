@@ -17,7 +17,7 @@ pub(super) fn add_routes(router: ApiRouter<AppState>) -> ApiRouter<AppState> {
         async |headers: HeaderMap, _: Empty, RequestState(state): RequestState| {
             state.respond_built_now(&headers, |q| q.recommended_fees_json())
         },
-        |op| op.id("get_recommended_fees").tag(tags::FEES).mcp_ignore().summary("Recommended fees")
+        |op| op.id("get_recommended_fees").tag(tags::FEES).summary("Recommended fees")
             .description("Recommended fee rates by confirmation target, in whole sat/vB.\n\n*[Mempool.space docs](https://mempool.space/docs/api/rest#get-recommended-fees)*")
             .json_response::<RecommendedFees>().not_modified(),
     )).api_route("/api/v1/fees/precise", get_with(

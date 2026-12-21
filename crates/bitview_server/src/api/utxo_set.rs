@@ -15,6 +15,10 @@ use crate::{
     request_state::RequestState,
 };
 
+/// Why the two UTXO set reads stay out of the MCP's `read_api`.
+const OUT_OF_MCP: &str = "Its answer holds an entry for every block since genesis, about 12 MB, more than one MCP call \
+    returns: the series `utxo_count` and `circulating_supply` give the set's size at any block";
+
 #[derive(Deserialize, JsonSchema)]
 struct HeightOrDateParam {
     /// Confirmed block height (`840000`) or UTC calendar day (`YYYY-MM-DD`)
@@ -50,7 +54,8 @@ pub(super) fn add_routes(router: ApiRouter<AppState>) -> ApiRouter<AppState> {
         async |headers: HeaderMap, _: Empty, RequestState(state): RequestState| {
             state.respond_utxo_set(&headers, None, UtxoSetPoint::set_json).await
         },
-        |op| op.id("get_utxo_set_latest").tag(tags::UTXO_SET).mcp_ignore().summary("Latest UTXO set")
+        |op| op.id("get_utxo_set_latest").tag(tags::UTXO_SET).summary("Latest UTXO set")
+            .mcp_out(OUT_OF_MCP)
             .description("The UTXO set after the latest published block, in the layout of \
                 `GET /api/utxo-set/{point}`.")
             .json_response::<UtxoSet>().not_modified().not_found(),
@@ -59,7 +64,8 @@ pub(super) fn add_routes(router: ApiRouter<AppState>) -> ApiRouter<AppState> {
             let point = path.point;
             state.respond_utxo_set(&headers, Some(point), UtxoSetPoint::set_json).await
         },
-        |op| op.id("get_utxo_set").tag(tags::UTXO_SET).mcp_ignore().summary("UTXO set at block height or date")
+        |op| op.id("get_utxo_set").tag(tags::UTXO_SET).summary("UTXO set at block height or date")
+            .mcp_out(OUT_OF_MCP)
             .description("The UTXO set after a block (`840000`) or after the last published \
                 block of a UTC day (`YYYY-MM-DD`), by creation height. Returns \
                 `{ height, hash, date, count, supply, origins }`; entry `i` of \

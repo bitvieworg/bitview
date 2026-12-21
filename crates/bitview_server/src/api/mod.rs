@@ -109,7 +109,6 @@ impl ApiRoutes for ApiRouter<AppState> {
                     |op| {
                         op.id("get_openapi")
                             .tag(tags::SERVER)
-                            .mcp_ignore()
                             .summary("OpenAPI specification")
                             .description("Full OpenAPI 3.1 specification for this API. Build tools from this document.")
                             .json_response::<Value>()
@@ -129,7 +128,6 @@ impl ApiRoutes for ApiRouter<AppState> {
                     |op| {
                         op.id("get_api")
                             .tag(tags::SERVER)
-                            .mcp_ignore()
                             .summary("Compact API summary")
                             .description(
                                 "Compact custom summary of the OpenAPI specification for LLM reading: \

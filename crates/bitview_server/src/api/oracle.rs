@@ -36,7 +36,7 @@ async fn serve_live_price(
 pub(super) fn add_routes(router: ApiRouter<AppState>) -> ApiRouter<AppState> {
     router.api_route("/api/oracle/price", get_with(
         serve_live_price,
-        |op| op.id("get_live_price").tag(tags::ORACLE).mcp_ignore().summary("Live BTC/USD price")
+        |op| op.id("get_live_price").tag(tags::ORACLE).summary("Live BTC/USD price")
             .description("Current BTC/USD price in dollars, derived from on-chain round-dollar \
                 output patterns in the oracle's recent-block window, with the mempool's \
                 outputs blended in when available, to the cent: `price` of `GET /api/oracle/live`. \
@@ -49,7 +49,7 @@ pub(super) fn add_routes(router: ApiRouter<AppState>) -> ApiRouter<AppState> {
                 Ok(Answer::built(Content::json(&q.live_block()?)?))
             }).await
         },
-        |op| op.id("get_oracle_live").tag(tags::ORACLE).mcp_ignore().summary("The oracle now")
+        |op| op.id("get_oracle_live").tag(tags::ORACLE).summary("The oracle now")
             .description("The oracle's reading now, as `GET /api/oracle/blocks/{height}` reads a block: with \
                 the mempool's outputs blended in as the next block (`mempool` true, `height` the next \
                 block's, `outputs` the mempool's), its search from the tip's answer, `price` the live \
@@ -68,7 +68,7 @@ pub(super) fn add_routes(router: ApiRouter<AppState>) -> ApiRouter<AppState> {
                 Ok(Answer::json(tag, move |q| q.oracle_block(block)).settled(settled))
             }).await
         },
-        |op| op.id("get_oracle_block").tag(tags::ORACLE).mcp_ignore().summary("The oracle at a block")
+        |op| op.id("get_oracle_block").tag(tags::ORACLE).summary("The oracle at a block")
             .description("How the oracle read a confirmed block, after height 508,000: what it counted (the \
                 smoothed histogram of the payments of the block and the 11 before it, by amount on its \
                 log scale; the block's outputs as its filter judged them, each skipped one under the \
@@ -91,7 +91,7 @@ pub(super) fn add_routes(router: ApiRouter<AppState>) -> ApiRouter<AppState> {
                 Ok(answer.settled(settled))
             }).await
         },
-        |op| op.id("get_oracle_payments").tag(tags::ORACLE).mcp_ignore().summary("The oracle's payments, 144 blocks at a time")
+        |op| op.id("get_oracle_payments").tag(tags::ORACLE).summary("The oracle's payments, 144 blocks at a time")
             .description("For each of the 144 blocks from `start` (a multiple of 144, else a bad request; from \
                 508,032, earlier ones out of range): its payments as the oracle filters them, each read as each of its 19 \
                 round-dollar amounts ($1 to $10,000) at its exact amount in sats, counted by the price \

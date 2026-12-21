@@ -285,7 +285,7 @@ pub(super) fn add_routes(router: ApiRouter<AppState>) -> ApiRouter<AppState> {
         async |method: Method, headers: HeaderMap, Path(path): Path<BlockHashParam>, _: Empty, RequestState(state): RequestState| {
             state.respond_block_raw(&headers, path.hash, method == Method::HEAD).await
         },
-        |op| op.id("get_block_raw").tag(tags::BLOCKS).mcp_ignore().summary("Raw block")
+        |op| op.id("get_block_raw").tag(tags::BLOCKS).summary("Raw block")
             .description("Returns the raw block data in binary format.\n\n*[Mempool.space docs](https://mempool.space/docs/api/rest#get-block-raw)*")
             .binary_response().not_modified().not_found(),
     )).api_route("/api/block/{hash}/status", get_with(
@@ -335,14 +335,14 @@ pub(super) fn add_routes(router: ApiRouter<AppState>) -> ApiRouter<AppState> {
                 |q, block| Content::json(&block.anchor_txids(q)?),
             ).await
         },
-        |op| op.id("get_block_txids").tag(tags::BLOCKS).mcp_ignore().summary("Block transaction IDs")
+        |op| op.id("get_block_txids").tag(tags::BLOCKS).summary("Block transaction IDs")
             .description("Transaction IDs in block order.\n\n*[Mempool.space docs](https://mempool.space/docs/api/rest#get-block-transaction-ids)*")
             .json_response::<Vec<Txid>>().not_modified().not_found(),
     )).api_route("/api/block/{hash}/txs", get_with(
         async |headers: HeaderMap, Path(path): Path<BlockHashParam>, _: Empty, RequestState(state): RequestState| {
             state.respond_block_txs(&headers, path.hash, BlockTxIndex::default()).await
         },
-        |op| op.id("get_block_txs").tag(tags::BLOCKS).mcp_ignore().summary("Block transactions")
+        |op| op.id("get_block_txs").tag(tags::BLOCKS).summary("Block transactions")
             .description(&format!("Up to {} transactions starting at index 0.\n\n*[Mempool.space docs](https://mempool.space/docs/api/rest#get-block-transactions)*", BLOCK_TXS_PAGE_SIZE))
             .json_response::<Vec<Transaction>>().not_modified().not_found(),
     )).api_route("/api/block/{hash}/txs/{start_index}", get_with(
