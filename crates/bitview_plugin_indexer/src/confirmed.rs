@@ -23,11 +23,6 @@ impl<M: StorageMode> Indexer<M> {
         decode_tx(&self.read_tx_bytes_at(position, size)?)
     }
 
-    /// Advises `.blk` spans for `places` concurrently with other column I/O.
-    pub fn advise_tx_bytes_batch(&self, places: &[(BlkPosition, usize)]) -> Result<()> {
-        self.reader().advise_raw_batch(places)
-    }
-
     /// Indexed transactions' raw consensus bytes as the block files hold them, read as one
     /// contiguous arena batch without decoding into `bitcoin::Transaction`.
     pub fn read_tx_bytes_batch(&self, places: &[(BlkPosition, usize)]) -> Result<RawBytesBatch> {

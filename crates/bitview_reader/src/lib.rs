@@ -8,6 +8,7 @@ use std::{
     os::fd::AsRawFd,
     path::{Path, PathBuf},
     sync::Arc,
+    time::{Duration, Instant},
 };
 
 pub use bitcoin::Network;
@@ -190,29 +191,12 @@ impl Reader {
         }
     }
 
-    /// Advises the kernel to begin reading every merged `.blk` span in `places` concurrently with
-    /// other I/O (via `rawdb::should_advise_range`: zero warm `mincore` or duplicate `F_RDADVISE`).
-    pub fn advise_raw_batch(&self, places: &[(BlkPosition, usize)]) -> Result<()> {
-        if places.is_empty() {
-            return Ok(());
-        }
-        let spans = merge_blk_spans(
-            places
-                .iter()
-                .enumerate()
-                .map(|(idx, &(pos, size))| (pos.blk_index(), u64::from(pos.offset()), size, idx)),
-        );
-        for (blk_index, start, end, _) in spans {
-            let file = self.0.open_blk(blk_index)?;
-            advise_blk_read(&file, blk_index, start, (end - start) as usize);
-        }
-        Ok(())
-    }
-
     /// The bytes at each of `places`, in order, packed into one contiguous [`RawBytesBatch`]
     /// arena. A single contiguous span (e.g. a block's transactions) is one `pread` with zero
-    /// per-item `Vec<u8>` allocations or double-copies; multiple spans are advised together via
-    /// `F_RDADVISE` before reading directly into the shared arena.
+    /// per-item `Vec<u8>` allocations or double-copies. Multi-span batches read plainly and time
+    /// each `pread`; once any read is slow (>= 60 us, between warm 12-thread p99.9 = 13.4 us and
+    /// cold 1-thread min = 79.5 us on M6), remaining spans are hinted once via `F_RDADVISE` with
+    /// no table or TTL.
     pub fn read_raw_batch(&self, places: &[(BlkPosition, usize)]) -> Result<RawBytesBatch> {
         if places.is_empty() {
             return Ok(RawBytesBatch::default());
@@ -247,9 +231,6 @@ impl Reader {
                 spans: out_spans,
             });
         }
-        for (blk_index, start, end, file_idx) in spans {
-            advise_blk_read(&files[file_idx], blk_index, start, (end - start) as usize);
-        }
         let total_len: usize = places
             .iter()
             .try_fold(0usize, |acc, &(_, size)| acc.checked_add(size))
@@ -257,30 +238,38 @@ impl Reader {
         let mut buf = Vec::with_capacity(total_len);
         let mut out_spans = Vec::with_capacity(places.len());
         let mut cursor = 0usize;
-        for (&(position, size), file) in places.iter().zip(&files) {
+        let mut advised = false;
+        const COLD_PREAD_THRESHOLD: Duration = Duration::from_micros(60);
+        for (i, (&(position, size), file)) in places.iter().zip(&files).enumerate() {
             let dst = &mut buf.spare_capacity_mut()[cursor..cursor + size];
-            self.read_raw_into_uninit(file, position, dst)?;
+            let t0 = (!advised && i + 1 < places.len()).then(Instant::now);
+            let bytes = pread_exact_into_uninit(file, u64::from(position.offset()), dst)?;
+            let slow = t0.is_some_and(|t| t.elapsed() >= COLD_PREAD_THRESHOLD);
+            XORIndex::at_offset(position.offset() as usize).bytes(bytes, self.0.xor_bytes);
             out_spans.push(cursor..cursor + size);
             cursor += size;
+            if slow {
+                advised = true;
+                let rem_spans = merge_blk_spans(
+                    places[i + 1..]
+                        .iter()
+                        .enumerate()
+                        .map(|(rel, &(pos, sz))| {
+                            (pos.blk_index(), u64::from(pos.offset()), sz, i + 1 + rel)
+                        }),
+                );
+                for (_, start, end, file_idx) in rem_spans {
+                    rawdb::advise_read(&files[file_idx], start, (end - start) as usize);
+                }
+            }
         }
         // SAFETY: every contiguous slice `[cursor..cursor + size]` covering `0..total_len` was
-        // initialized by `read_raw_into_uninit`.
+        // initialized by `pread_exact_into_uninit`.
         unsafe { buf.set_len(total_len) };
         Ok(RawBytesBatch {
             buf,
             spans: out_spans,
         })
-    }
-
-    fn read_raw_into_uninit(
-        &self,
-        file: &File,
-        position: BlkPosition,
-        out: &mut [MaybeUninit<u8>],
-    ) -> Result<()> {
-        let bytes = pread_exact_into_uninit(file, u64::from(position.offset()), out)?;
-        XORIndex::at_offset(position.offset() as usize).bytes(bytes, self.0.xor_bytes);
-        Ok(())
     }
 
     fn read_raw_file(&self, file: &File, position: BlkPosition, size: usize) -> Result<Vec<u8>> {
@@ -352,19 +341,6 @@ fn pread_exact_uninit(file: &File, offset: u64, size: usize) -> io::Result<Vec<u
     // SAFETY: `pread_exact_into_uninit` initialized every byte in `0..size`.
     unsafe { buf.set_len(size) };
     Ok(buf)
-}
-
-fn advise_blk_read(file: &File, blk_index: u16, start: u64, len: usize) {
-    if len == 0 {
-        return;
-    }
-    const BLK_SPACE_TAG: u64 = 0x626c_6b5f_6669_6c65;
-    if let Ok(offset) = usize::try_from(start)
-        && !rawdb::should_advise_range(BLK_SPACE_TAG ^ u64::from(blk_index), offset, len)
-    {
-        return;
-    }
-    rawdb::advise_read(file, start, len);
 }
 
 fn merge_blk_spans(

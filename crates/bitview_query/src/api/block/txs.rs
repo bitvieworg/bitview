@@ -360,9 +360,9 @@ impl Query {
             input_rows.extend(first.to_usize()..next.to_usize());
         }
 
-        // Wave 2: advise `InputRow` (full range, chunked by vecdb), `.blk` spans, and (only for
-        // `>= 64 KiB` txs) stored `transactions.txid`, then read `InputRow` first so predictive
-        // Wave-3 `inputs.type_index` advisories overlap with the `.blk` reads.
+        // Wave 2: advise `InputRow` (full range, chunked by vecdb) and (only for `>= 64 KiB` txs)
+        // stored `transactions.txid`, then read `InputRow` first so predictive Wave-3
+        // `inputs.type_index` advisories overlap with the `.blk` reads.
         let mut large_slots = Vec::new();
         let mut large_rows = Vec::new();
         if load_large_txids {
@@ -383,9 +383,6 @@ impl Query {
             .map(|r| (r.position, *r.total_size as usize))
             .collect();
         inputs.row.prefetch_all_at(&input_rows);
-        if raw_bytes.is_none() {
-            indexer.advise_tx_bytes_batch(&places)?;
-        }
 
         let input_vals = read_sorted(&inputs.row, &input_rows)?;
         if prefetch_unrevealed {
