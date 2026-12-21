@@ -1,15 +1,27 @@
-# Bitview and the Bitcoin Research Kit
+# Bitview
 
 [![Bitview](https://img.shields.io/crates/v/bitviewd.svg?label=bitviewd)](https://crates.io/crates/bitviewd)
 
-Bitview is a free, open-source Bitcoin data server: on-chain metrics, blocks, mempool and mining data, with charts and an API, at [bitview.space](https://bitview.space) or beside your own Bitcoin Core node.
+Bitview is a free, open-source Bitcoin data server. It reads the chain from a Bitcoin Core node and serves on-chain
+metrics, blocks, transactions, addresses, the mempool and mining data, with charts, a REST API and an MCP server for
+AI agents. Use the public server at [bitview.space](https://bitview.space), or run your own next to your node.
+Formerly the Bitcoin Research Kit (BRK).
 
-- **Bitcoin Research Kit (BRK):** reusable Rust primitives for reading Bitcoin
-  Core data, RPC, mempool tracking, storage, domain types, and the on-chain
-  price oracle.
-- **Bitview:** the self-hostable application that composes BRK with a typed
-  indexer and analytics plugin graph, query layer, REST server, website, and
-  generated clients.
+- **Free API, no key, no rate limit.** Over 34,000 time series, such as realized price, MVRV, SOPR and the supply
+  held by coins of each age, as JSON or CSV, from the first block to the latest. The latest realized price, in USD:
+  `curl https://bitview.space/api/series/realized_price/day1/latest`. [API docs](https://bitview.space/api) ·
+  [OpenAPI](https://bitview.space/openapi.json) · [llms.txt](https://bitview.space/llms.txt)
+- **Bitcoin data for AI agents.** Add `https://bitview.space/mcp` as a remote MCP server in Claude, ChatGPT, Cursor,
+  Codex, Gemini CLI and others. No sign-in. It is read-only, and it is listed in the official MCP registry.
+  [Setup](https://bitview.space/mcp)
+- **Instead of the mempool.space API.** Blocks, transactions, addresses, fees, the mempool and mining use
+  mempool.space's REST paths and JSON fields, with a few added fields, prices in USD only and no rate limit.
+- **Instead of a paid on-chain data API.** Metrics that Glassnode and CryptoQuant sell, such as MVRV, SOPR and
+  realized price, computed here from the chain itself, free.
+- **Self-host.** Linux or macOS, Bitcoin Core with every block file (not pruned) and 16 GB of RAM for the first sync:
+  `cargo install --locked bitviewd`. [Disk needed, measured live](https://bitview.space/self-host/) ·
+  [Guide](../crates/bitviewd)
+- **Clients.** `pip install bitview-client` · `npm install bitview-client` · `cargo add bitview_client`
 
 <!-- sponsors -->
 **Sponsored by**

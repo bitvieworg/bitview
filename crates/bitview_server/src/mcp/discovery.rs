@@ -20,7 +20,7 @@ pub const ROUTE_ALIASES: &[RouteAlias] = &[RouteAlias {
 }];
 /// The server's one line, in its card and in the MCP Registry's server.json, which bindgen writes from it.
 pub const DESCRIPTION: &str =
-    "Read-only Bitcoin chain, mempool, mining, market and on-chain analytics, with a skill; no API key.";
+    "Bitcoin on-chain metrics (MVRV, realized price), blocks, mempool, fees and mining. Free, no API key.";
 
 /// The card at `/mcp/server-card` and the catalog naming it at the origin's `/.well-known/ai-catalog.json`.
 pub fn router(display_name: &str, site_url: &str, public_url: &str, logo_url: &str) -> Router {

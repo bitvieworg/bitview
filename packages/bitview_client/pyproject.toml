@@ -1,11 +1,11 @@
 [project]
 name = "bitview-client"
 version = "0.14.0"
-description = "Python client for Bitview. Bitview is a free, open-source Bitcoin data server: on-chain metrics, blocks, mempool and mining data, with charts and an API, at bitview.space or beside your own Bitcoin Core node."
+description = "Python client for Bitview's free Bitcoin data API, no key needed: on-chain metric time series (realized price, MVRV, SOPR, supply by coin age), blocks, transactions, addresses, mempool, fees and mining. Works with bitview.space or your own server. Formerly brk-client."
 readme = "README.md"
 requires-python = ">=3.9"
 license = "MIT"
-keywords = ["bitcoin", "blockchain", "analytics", "on-chain", "metrics", "api", "data", "cryptocurrency", "brk"]
+keywords = ["bitcoin", "bitcoin-api", "blockchain", "on-chain", "onchain-analytics", "metrics", "time-series", "realized-price", "mvrv", "sopr", "mempool", "block-explorer", "api-client", "cryptocurrency", "data"]
 classifiers = [
     "Development Status :: 5 - Production/Stable",
     "Intended Audience :: Developers",

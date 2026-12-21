@@ -2,7 +2,7 @@
   "$schema": "https://static.modelcontextprotocol.io/schemas/2025-12-11/server.schema.json",
   "name": "space.bitview/bitview",
   "title": "Bitview",
-  "description": "Read-only Bitcoin chain, mempool, mining, market and on-chain analytics, with a skill; no API key.",
+  "description": "Bitcoin on-chain metrics (MVRV, realized price), blocks, mempool, fees and mining. Free, no API key.",
   "version": "0.14.0",
   "websiteUrl": "https://bitview.space/mcp",
   "icons": [
