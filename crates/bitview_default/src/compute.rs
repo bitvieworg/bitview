@@ -34,7 +34,7 @@ use bitview_plugin_outputs::{
     Creations, Dependencies as OutputsDependencies, ID as OUTPUTS_ID, Vecs as Outputs,
 };
 use bitview_plugin_patoshi::Dependencies as PatoshiDependencies;
-use bitview_plugin_pools::{Dependencies as PoolsDependencies, Vecs as Pools};
+use bitview_plugin_pools::Dependencies as PoolsDependencies;
 use bitview_plugin_price::Dependencies as PriceDependencies;
 use bitview_plugin_profitability::{ID as PROFITABILITY_ID, ProfitabilityConsumer};
 use bitview_plugin_rarity_meter::Dependencies as RarityMeterDependencies;
@@ -49,7 +49,7 @@ use brk_error::Result;
 use brk_types::{Sats, Transaction};
 use rayon::Scope;
 use tracing::info;
-use vecdb::{ReadableCloneableVec, StoredVec};
+use vecdb::ReadableCloneableVec;
 
 use crate::{
     DefaultPlugins,
@@ -119,7 +119,7 @@ impl DefaultPlugins {
     /// Mining's to complete runs Supply, Cointime's primary pass, one shared `UrpdWalk` across
     /// Coinflow, Cointime and Bedrock, then forks Bedrock's single-threaded entry-supply pass
     /// beside Rarity meter. The second of Addresses and UTXOs to complete computes Exposed. Both
-    /// scopes end once every plugin has.
+    /// scopes end once every plugin has; then the extended block rows copy from them.
     fn compute_dependents(&mut self, context: UpdateContext<'_>) -> Result<()> {
         brk_alloc::collect();
         let failed = Failed::default();
@@ -131,7 +131,22 @@ impl DefaultPlugins {
             rayon::scope(|scope| self.compute_in_pool(scope, threads, &failed, context))
         });
         joined?;
-        failed.into_inner().unwrap().map_or(Ok(()), Err)
+        failed.into_inner().unwrap().map_or(Ok(()), Err)?;
+        // Copies what the plugins above computed, so it runs once they all have.
+        timed_compute(
+            &mut *self.blocks_v1,
+            BlocksV1Dependencies {
+                indexer: &self.indexer,
+                inputs: &self.inputs,
+                outputs: &self.outputs,
+                mining: &self.mining,
+                transactions: &self.transactions,
+                pools: &self.pools,
+                price: &self.price,
+                utxo_set: &self.utxo_set,
+            },
+            context,
+        )
     }
 
     fn compute_in_pool<'t, 'e, 'r>(
@@ -284,27 +299,6 @@ impl DefaultPlugins {
             },
         ));
 
-        let blocks_v1 = &mut *self.blocks_v1;
-        let blocks_v1_meet = Arc::new(Meet::new(
-            move |(mining, transactions, pools): (&'t Mining, &'t Transactions, &'t Pools),
-                  utxo_count|
-                  -> Result<()> {
-                timed_compute(
-                    blocks_v1,
-                    BlocksV1Dependencies {
-                        indexer,
-                        mining,
-                        transactions,
-                        pools,
-                        price,
-                        utxo_count: &utxo_count,
-                    },
-                    context,
-                )
-            },
-        ));
-        let blocks_v1_history = blocks_v1_meet.clone();
-
         let (utxo_set, age, profitability, holders, coinflow, entry) = (
             &mut *self.utxo_set,
             &mut *self.age,
@@ -328,10 +322,6 @@ impl DefaultPlugins {
                     },
                     context,
                 )?;
-                let utxo_count = StoredVec::read_only_clone(&utxo_set.count.height);
-                if let Some((left, right, run)) = blocks_v1_history.take_right(utxo_count) {
-                    fork_branch(threads, failed, "blocks-v1", move || run(left, right))?;
-                }
 
                 // One walk of the history computes everything that follows the coins block by
                 // block.
@@ -477,7 +467,7 @@ impl DefaultPlugins {
                 context,
             )?;
             timed_compute(
-                &mut *pools,
+                pools,
                 PoolsDependencies {
                     indexer,
                     blocks,
@@ -486,9 +476,7 @@ impl DefaultPlugins {
                     mappings,
                 },
                 context,
-            )?;
-            let pools: &_ = pools;
-            blocks_v1_meet.left((mining, transactions, pools))
+            )
         });
 
         let (inputs, outputs, patoshi) =

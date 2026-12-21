@@ -1,6 +1,6 @@
 use std::marker::PhantomData;
 
-use lz4_flex::block::{compress_prepend_size, decompress_size_prepended};
+use lz4_flex::{compress_prepend_size, decompress_size_prepended};
 
 use super::super::inner::CompressionStrategy;
 use crate::{BytesVecValue, EncodedChunk, Format, Result, ValueStrategy};

@@ -2,15 +2,17 @@
 
 use std::{
     fs::File,
+    io,
     os::unix::fs::FileExt,
     path::{Path, PathBuf},
     sync::Arc,
 };
 
 pub use bitcoin::Network;
+use bitcoin::{BlockHash as BitcoinBlockHash, hashes::Hash};
 use brk_error::{Error, Result};
 use brk_rpc::{Client, ConnectArgs};
-use brk_types::{BlkPosition, BlockHash, Chain, Height};
+use brk_types::{BlkPosition, BlockHash, Chain, Height, sha256d};
 use canonical::CanonicalRange;
 use reader_inner::{BlkFile, ReaderInner};
 use xor_index::XORIndex;
@@ -114,11 +116,6 @@ impl Reader {
         &self.0.blocks_dir
     }
 
-    /// Path of a Bitcoin Core block file.
-    pub fn blk_path(&self, blk_index: u16) -> PathBuf {
-        self.0.blk_path(blk_index)
-    }
-
     #[inline]
     pub fn xor_bytes(&self) -> XORBytes {
         self.0.xor_bytes
@@ -133,6 +130,29 @@ impl Reader {
             ));
         }
         Ok(())
+    }
+
+    /// Errs unless `header`, read at `position`, is the block `expected` at `height`: names both
+    /// hashes and the block file.
+    pub fn verify_header(
+        &self,
+        height: Height,
+        position: BlkPosition,
+        header: &[u8],
+        expected: &BlockHash,
+    ) -> Result<()> {
+        let found = sha256d(header);
+        if found == **expected {
+            return Ok(());
+        }
+        let found = BlockHash::from(BitcoinBlockHash::from_byte_array(found));
+        let path = self.0.blk_path(position.blk_index());
+        Err(io::Error::other(format!(
+            "Block header differs from index at height {height}: expected {expected}, found \
+             {found}, in {}",
+            path.display()
+        ))
+        .into())
     }
 
     pub fn read_raw_bytes(&self, position: BlkPosition, size: usize) -> Result<Vec<u8>> {

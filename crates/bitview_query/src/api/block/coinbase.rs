@@ -39,7 +39,7 @@ fn script_address(script: &Script) -> Option<Address> {
 
 impl Coinbase {
     /// Parse a coinbase zero-copy from a raw byte prefix. Returns `None` when the coinbase
-    /// extends past `bytes` (or is malformed) so the caller can read more bytes from `.blk`.
+    /// extends past `bytes` or is malformed.
     pub(super) fn parse_prefix(bytes: &[u8]) -> Option<Self> {
         let tx = RawTx::parse_prefix(bytes)?;
         let total_size = tx.total_size();

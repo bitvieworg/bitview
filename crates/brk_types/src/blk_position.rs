@@ -27,6 +27,18 @@ impl BlkPosition {
     }
 }
 
+impl From<u64> for BlkPosition {
+    fn from(value: u64) -> Self {
+        Self(value)
+    }
+}
+
+impl From<BlkPosition> for u64 {
+    fn from(value: BlkPosition) -> Self {
+        value.0
+    }
+}
+
 impl Add<u32> for BlkPosition {
     type Output = Self;
     fn add(self, rhs: u32) -> Self::Output {

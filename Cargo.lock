@@ -531,20 +531,21 @@ dependencies = [
 name = "bitview_plugin_blocks_v1"
 version = "0.14.0"
 dependencies = [
- "bitcoin",
  "bitview_compute",
  "bitview_plugin",
  "bitview_plugin_indexer",
+ "bitview_plugin_inputs",
  "bitview_plugin_mining",
+ "bitview_plugin_outputs",
  "bitview_plugin_pools",
  "bitview_plugin_price",
  "bitview_plugin_transactions",
- "bitview_primitives",
+ "bitview_plugin_utxo_set",
  "bitview_traversable",
- "bitview_vecs",
  "brk_error",
  "brk_types",
  "vecdb",
+ "zerocopy",
 ]
 
 [[package]]
@@ -1062,7 +1063,6 @@ dependencies = [
  "bitview_plugin_coinflow",
  "bitview_plugin_cointime",
  "bitview_plugin_indexer",
- "bitview_plugin_inputs",
  "bitview_plugin_mappings",
  "bitview_plugin_mining",
  "bitview_plugin_outputs",

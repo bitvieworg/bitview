@@ -10,6 +10,18 @@ use crate::{Error, OptionData, Query, ReadPin, Result, check_bound};
 
 pub(super) const HEADER_SIZE: usize = 80;
 
+/// The hash and fields of a header checked when it was stored.
+pub(super) fn stored_header(bytes: &[u8]) -> Result<(BlockHash, BlockHeader)> {
+    let hash = BlockHash::from(BitcoinBlockHash::from_byte_array(sha256d(bytes)));
+    Ok((hash, parse_header(bytes)?))
+}
+
+fn parse_header(mut bytes: &[u8]) -> Result<BlockHeader> {
+    BitcoinHeader::consensus_decode(&mut bytes)
+        .map(BlockHeader::from)
+        .map_err(|_| Error::Internal("Failed to decode block header"))
+}
+
 impl Query {
     /// Refuse a mismatched blocks directory before any stored positions are served.
     pub fn verify_block_positions(&self) -> Result<()> {
@@ -39,11 +51,16 @@ impl Query {
     /// Decode exactly one header and bind its fields to the indexed block hash.
     /// Successful decoding alone does not detect a wrong blk-file position or
     /// changed header bytes. Fail before returning or parsing dependent data.
-    pub(super) fn decode_header(bytes: &[u8], expected_hash: &BlockHash) -> Result<BlockHeader> {
-        Self::verify_header(bytes, expected_hash)?;
-        let raw = BitcoinHeader::consensus_decode(&mut &bytes[..])
-            .map_err(|_| Error::Internal("Failed to decode block header"))?;
-        Ok(BlockHeader::from(raw))
+    pub(super) fn decode_header(
+        &self,
+        height: Height,
+        position: BlkPosition,
+        bytes: &[u8],
+        expected_hash: &BlockHash,
+    ) -> Result<BlockHeader> {
+        self.reader()
+            .verify_header(height, position, bytes, expected_hash)?;
+        parse_header(bytes)
     }
 
     /// Where the published block at `height` begins in the node's block files.
@@ -66,13 +83,8 @@ impl Query {
     ) -> Result<Vec<u8>> {
         let position = self.block_position(height, guard)?;
         let bytes = self.reader().read_raw_bytes(position, HEADER_SIZE)?;
-        Self::verify_header(&bytes, hash).map_err(|error| {
-            let found = BlockHash::from(BitcoinBlockHash::from_byte_array(sha256d(&bytes)));
-            std::io::Error::other(format!(
-                "{error} at height {height}: expected {hash}, found {found}, blk path {}",
-                self.reader().blk_path(position.blk_index()).display()
-            ))
-        })?;
+        self.reader()
+            .verify_header(height, position, &bytes, hash)?;
         Ok(bytes)
     }
 
@@ -85,13 +97,5 @@ impl Query {
         Ok(self
             .verified_header(height, hash, guard)?
             .to_lower_hex_string())
-    }
-
-    pub(crate) fn verify_header(bytes: &[u8], expected_hash: &BlockHash) -> Result<()> {
-        debug_assert_eq!(bytes.len(), HEADER_SIZE);
-        if sha256d(bytes) != **expected_hash {
-            return Err(Error::Internal("Block header differs from index"));
-        }
-        Ok(())
     }
 }
