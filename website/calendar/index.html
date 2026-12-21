@@ -35,6 +35,7 @@
     <link rel="preload" href="/assets/fonts/InstrumentSerif-Italic.woff2" as="font" type="font/woff2" crossorigin />
     <!-- modules -->
     <link rel="modulepreload" fetchpriority="low" href="/assets/pools/logos.js" />
+    <link rel="modulepreload" fetchpriority="low" href="/assets/read.js" />
     <!-- /modules -->
     <style>
       /* craft rules */
@@ -1346,25 +1347,7 @@
     <script type="module">
       // @ts-check
       import { LOGOS, logo as poolLogo } from "/assets/pools/logos.js";
-      /* answered */
-      /* Written into the page by home.mjs, so it costs no request. fetch, limited only until the answer begins, so a slow
-         link's body is never cut off. A caller's signal ends either part. */
-      /** @param {string} url @param {RequestInit & { limit?: number }} [init] */
-      async function answered(url, { signal, limit = 30_000, ...init } = {}) {
-        const late = new AbortController(), timer = setTimeout(() => late.abort(), limit);
-        const joined = signal ? AbortSignal.any([signal, late.signal]) : late.signal;
-        // https://bugs.webkit.org/show_bug.cgi?id=329251: remove once Safari ships 325360@main.
-        joined.addEventListener("abort", () => {});
-        try {
-          return await fetch(url, { ...init, signal: joined });
-        } catch (error) {
-          // Told by the signal: browsers name an aborted fetch differently.
-          throw late.signal.aborted ? new Error("This server didn't answer in time.") : error;
-        } finally {
-          clearTimeout(timer);
-        }
-      }
-      /* /answered */
+      import { failed, json as asked } from "/assets/read.js";
       const $ = (/** @type {string} */ id) => /** @type {HTMLElement} */ (document.getElementById(id));
       const DAY = 86_400_000, GENESIS = "2009-01-03";
       const MONTHS = ["January", "February", "March", "April", "May", "June", "July", "August", "September", "October", "November", "December"];
@@ -1421,8 +1404,7 @@
 
       // A longer limit: a year's four quarters and its names are asked at once, and on a slow link the later answers
       // begin only after the earlier ones' bodies (measured: up to 51 s at 50 kbit/s over HTTP/2).
-      const json = (/** @type {string} */ path, /** @type {AbortSignal} */ signal) =>
-        answered(path, { signal, limit: 60_000 }).then((response) => (response.ok ? response.json() : response.json().then((body) => Promise.reject(new Error(body?.error?.message ?? `The server answered ${response.status}.`)), () => Promise.reject(new Error(`The server answered ${response.status}.`)))));
+      const json = (/** @type {string} */ path, /** @type {AbortSignal} */ signal) => asked(path, { signal, limit: 60_000 });
       async function byHeight(/** @type {string[]} */ series, /** @type {string} */ from, /** @type {string | null} */ to, /** @type {AbortSignal} */ signal) {
         const query = new URLSearchParams({ series: series.join(","), index: "height", start: from, ...(to ? { end: to } : {}) });
         return /** @type {{ start: number, end: number, data: any[] }[]} */ (await json(`/api/series/bulk?${query}`, signal));
@@ -1602,10 +1584,7 @@
         } catch (error) {
           if (signal.aborted || (again && loaded === key)) return;
           const message = Object.assign(document.createElement("div"), { className: "message" });
-          const retry = Object.assign(document.createElement("button"), { type: "button", textContent: "Try again" });
-          retry.addEventListener("click", () => load());
-          // A fetch that never reached the server fails as a TypeError, in the browser's words: said in the page's.
-          message.append(Object.assign(document.createElement("p"), { textContent: error instanceof TypeError ? "This server couldn't be reached." : /** @type {Error} */ (error).message }), retry);
+          message.append(...failed(error, () => load()));
           $("view").replaceChildren(message);
           $("leaders").replaceChildren();
           drawNotes([]);
