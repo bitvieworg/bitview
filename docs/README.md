@@ -111,7 +111,7 @@ bitviewd
 ```
 
 The default composition needs Linux or macOS, a mainnet Bitcoin Core node with
-RPC and complete `blk*.dat` files from genesis, about 290 GiB for Bitview plus
+RPC and complete `blk*.dat` files from genesis, about 200 GiB for Bitview once synced, plus
 Bitcoin Core storage and growth headroom, and 16 GB of RAM recommended for a
 full sync. The website and API are served at [localhost:3110](http://localhost:3110),
 to this machine only unless `serverbind` says otherwise.

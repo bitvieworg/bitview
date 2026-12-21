@@ -17,7 +17,7 @@ arguments, configuration files, logging, signal handling, and serving.
   mainnet and regtest.
 - Access to `blk*.dat` files, complete from genesis, always (no pruned
   node)
-- About 290 GiB of disk space for the current default composition, plus Bitcoin
+- About 200 GiB of disk space, once synced, for the current default composition, plus Bitcoin
   Core storage and growth headroom (see [Disk usage](#disk-usage))
 - 16 GB of RAM recommended for a full sync (see [bitview.space/benchmarks](https://bitview.space/benchmarks/)
   for what each measured run used).
@@ -68,8 +68,8 @@ Regenerating section of [`bitview_bindgen`](https://crates.io/crates/bitview_bin
 
 ## First sync
 
-The initial sync processes the entire blockchain: about an hour and a quarter on a 16 GB
-Mac mini with a fast SSD, longer on slower disks and CPUs. Every measured run, with its
+The initial sync processes the entire blockchain: about half an hour on a 16 GB
+Mac mini (M4 or M6) with a fast SSD, longer on slower disks and CPUs. Every measured run, with its
 memory, disk and CPU, is at [bitview.space/benchmarks](https://bitview.space/benchmarks/).
 While more than 10,000 blocks behind, indexing completes before the server
 starts to reduce memory use. The web interface at `localhost:3110` becomes
