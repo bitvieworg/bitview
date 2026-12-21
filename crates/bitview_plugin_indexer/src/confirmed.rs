@@ -248,34 +248,65 @@ impl OutputRanges {
     }
 }
 
-/// The script of the output an input spends, rebuilt directly from its raw `.blk` slices for the
-/// types whose script commits to a hash consensus checks against the spend: the scriptSig's last
-/// push for P2PKH (the key) and P2SH (the redeem script, whatever it holds: wrapped segwit,
-/// multisig), witness item 1 for P2WPKH, the last witness item for P2WSH. Exact for every input
-/// in the chain (3.57 billion, checked 2026-11-18), and a hash instead of a random read of the
-/// address store. `None` for every other type (P2TR, P2A, P2PK, bare multisig, unknown) and for
-/// a scriptSig that isn't push-only (`OP_1`-`OP_16` included) or a witness of another shape: the
-/// caller reads those with [`OutputScripts::get`].
-pub fn revealed_script(
+/// The address a revealed preimage hashes to.
+type HashToAddress = fn(&[u8]) -> AddressBytes;
+
+/// The preimage a spend of `output_type` reveals and the address its hash makes.
+fn revealed_preimage<'a>(
     output_type: OutputType,
-    script_sig: &[u8],
-    witness: RawWitness<'_>,
-) -> Option<PrevoutScript> {
+    script_sig: &'a [u8],
+    witness: RawWitness<'a>,
+) -> Option<(&'a [u8], HashToAddress)> {
     let last_push = || {
         Script::from_bytes(script_sig)
             .redeem_script()
             .map(Script::as_bytes)
     };
-    let addr = match output_type {
-        OutputType::P2PKH => AddressBytes::P2PKH(hash160(last_push()?).into()),
-        OutputType::P2SH => AddressBytes::P2SH(hash160(last_push()?).into()),
+    Some(match output_type {
+        OutputType::P2PKH => (last_push()?, |key| AddressBytes::P2PKH(hash160(key).into())),
+        OutputType::P2SH => (last_push()?, |script| AddressBytes::P2SH(hash160(script).into())),
         OutputType::P2WPKH if witness.len() == 2 => {
-            AddressBytes::P2WPKH(hash160(witness.nth(1)?).into())
+            (witness.nth(1)?, |key| AddressBytes::P2WPKH(hash160(key).into()))
         }
-        OutputType::P2WSH => AddressBytes::P2WSH(sha256(witness.last()?).into()),
+        OutputType::P2WSH => (witness.last()?, |script| AddressBytes::P2WSH(sha256(script).into())),
         _ => return None,
-    };
-    Some(PrevoutScript::from_addr_bytes(&addr))
+    })
+}
+
+/// The scripts of the outputs a run of inputs spends, rebuilt from the inputs where they show
+/// them. The last one is kept: a consolidation spends one key or script many times in a row,
+/// and hashing it again is most of the work.
+#[derive(Default)]
+pub struct RevealedScripts<'a> {
+    last: Option<(OutputType, &'a [u8], PrevoutScript)>,
+}
+
+impl<'a> RevealedScripts<'a> {
+    /// The script of the output an input spends, rebuilt directly from its raw `.blk` slices
+    /// for the types whose script commits to a hash consensus checks against the spend: the
+    /// scriptSig's last push for P2PKH (the key) and P2SH (the redeem script, whatever it holds:
+    /// wrapped segwit, multisig), witness item 1 for P2WPKH, the last witness item for P2WSH.
+    /// Exact for every input in the chain (3.57 billion, checked 2026-11-18), and a hash instead
+    /// of a random read of the address store. `None` for every other type (P2TR, P2A, P2PK, bare
+    /// multisig, unknown) and for a scriptSig that isn't push-only (`OP_1`-`OP_16` included) or
+    /// a witness of another shape: the caller reads those with [`OutputScripts::get`].
+    pub fn get(
+        &mut self,
+        output_type: OutputType,
+        script_sig: &'a [u8],
+        witness: RawWitness<'a>,
+    ) -> Option<PrevoutScript> {
+        let (preimage, addr) = revealed_preimage(output_type, script_sig, witness)?;
+        if let Some((last_type, last, script)) = &self.last
+            && *last_type == output_type
+            && *last == preimage
+        {
+            return Some(script.clone());
+        }
+        let script = PrevoutScript::from_addr_bytes(&addr(preimage));
+        self.last = Some((output_type, preimage, script.clone()));
+        Some(script)
+    }
 }
 
 /// The output types whose scripts the indexer does not keep: read from their transaction.

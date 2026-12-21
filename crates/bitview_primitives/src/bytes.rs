@@ -15,21 +15,67 @@ const HEX_PAIRS: [[u8; 2]; 256] = {
     table
 };
 
-/// Appends `bytes` as lowercase hex.
+/// Appends `bytes` as lowercase hex without zero-filling `buf` first.
 #[inline]
 pub fn push_hex(bytes: &[u8], buf: &mut Vec<u8>) {
-    let start = buf.len();
-    buf.resize(start + bytes.len() * 2, 0);
-    write_hex(bytes, &mut buf[start..]);
+    buf.reserve(bytes.len() * 2);
+    let (chunks, tail) = bytes.as_chunks::<256>();
+    for chunk in chunks {
+        let mut hex = [0u8; 512];
+        write_hex(chunk, &mut hex);
+        buf.extend_from_slice(&hex);
+    }
+    let (small_chunks, rem) = tail.as_chunks::<32>();
+    for chunk in small_chunks {
+        let mut hex = [0u8; 64];
+        write_hex(chunk, &mut hex);
+        buf.extend_from_slice(&hex);
+    }
+    if !rem.is_empty() {
+        let mut hex = [0u8; 62];
+        let out = &mut hex[..rem.len() * 2];
+        write_hex(rem, out);
+        buf.extend_from_slice(out);
+    }
 }
 
-/// Writes `bytes` as lowercase hex into `out`, exactly twice their length: in pairs into space
-/// made once, as a `push` per digit checks the capacity each time.
+/// Writes `bytes` as lowercase hex into `out`, exactly twice their length: NEON `vqtbl1q_u8`
+/// 16-to-32 byte runs on aarch64, with scalar `HEX_PAIRS` for the `< 16` byte tail and other
+/// architectures.
 #[inline]
-fn write_hex(bytes: &[u8], out: &mut [u8]) {
+pub(crate) fn write_hex(bytes: &[u8], out: &mut [u8]) {
     debug_assert_eq!(out.len(), bytes.len() * 2, "hex output is twice its input");
-    for (pair, &byte) in out.as_chunks_mut::<2>().0.iter_mut().zip(bytes) {
-        *pair = HEX_PAIRS[usize::from(byte)];
+    #[cfg(target_arch = "aarch64")]
+    {
+        use std::arch::aarch64::{
+            vandq_u8, vdupq_n_u8, vld1q_u8, vqtbl1q_u8, vshrq_n_u8, vst1q_u8, vzip1q_u8, vzip2q_u8,
+        };
+        let (in_chunks, in_tail) = bytes.as_chunks::<16>();
+        let (out_chunks, out_tail) = out.as_chunks_mut::<32>();
+        if !in_chunks.is_empty() {
+            // SAFETY: NEON is mandatory on aarch64; `HEX` is 16 bytes, each `src` is `&[u8; 16]`,
+            // and each `dst` is `&mut [u8; 32]` (two contiguous 16-byte stores at offsets 0 and 16).
+            unsafe {
+                let lut = vld1q_u8(HEX.as_ptr());
+                let mask = vdupq_n_u8(0x0f);
+                for (dst, src) in out_chunks.iter_mut().zip(in_chunks) {
+                    let v = vld1q_u8(src.as_ptr());
+                    let hi = vqtbl1q_u8(lut, vshrq_n_u8::<4>(v));
+                    let lo = vqtbl1q_u8(lut, vandq_u8(v, mask));
+                    vst1q_u8(dst.as_mut_ptr(), vzip1q_u8(hi, lo));
+                    vst1q_u8(dst.as_mut_ptr().add(16), vzip2q_u8(hi, lo));
+                }
+            }
+        }
+        for (pair, &byte) in out_tail.as_chunks_mut::<2>().0.iter_mut().zip(in_tail) {
+            *pair = HEX_PAIRS[usize::from(byte)];
+        }
+    }
+    #[cfg(not(target_arch = "aarch64"))]
+    {
+        for (pair, &byte) in out.as_chunks_mut::<2>().0.iter_mut().zip(bytes) {
+            *pair = HEX_PAIRS[usize::from(byte)];
+        }
     }
 }
 
@@ -38,8 +84,41 @@ fn write_hex(bytes: &[u8], out: &mut [u8]) {
 #[inline]
 pub fn reversed_hex(bytes: &[u8; 32]) -> [u8; 64] {
     let mut out = [0u8; 64];
-    for (pair, &byte) in out.as_chunks_mut::<2>().0.iter_mut().zip(bytes.iter().rev()) {
-        *pair = HEX_PAIRS[usize::from(byte)];
+    #[cfg(target_arch = "aarch64")]
+    {
+        use std::arch::aarch64::{
+            vandq_u8, vdupq_n_u8, vextq_u8, vld1q_u8, vqtbl1q_u8, vrev64q_u8, vshrq_n_u8, vst1q_u8,
+            vzip1q_u8, vzip2q_u8,
+        };
+        // SAFETY: NEON is mandatory on aarch64; `HEX` is 16 bytes, `bytes` is 32 bytes (two
+        // 16-byte loads at offsets 16 and 0), and `out` is 64 bytes (four 16-byte stores at
+        // offsets 0, 16, 32, and 48).
+        unsafe {
+            let lut = vld1q_u8(HEX.as_ptr());
+            let mask = vdupq_n_u8(0x0f);
+
+            let v_hi = vld1q_u8(bytes.as_ptr().add(16));
+            let r_hi = vrev64q_u8(v_hi);
+            let rev_hi = vextq_u8::<8>(r_hi, r_hi);
+            let hi0 = vqtbl1q_u8(lut, vshrq_n_u8::<4>(rev_hi));
+            let lo0 = vqtbl1q_u8(lut, vandq_u8(rev_hi, mask));
+            vst1q_u8(out.as_mut_ptr(), vzip1q_u8(hi0, lo0));
+            vst1q_u8(out.as_mut_ptr().add(16), vzip2q_u8(hi0, lo0));
+
+            let v_lo = vld1q_u8(bytes.as_ptr());
+            let r_lo = vrev64q_u8(v_lo);
+            let rev_lo = vextq_u8::<8>(r_lo, r_lo);
+            let hi1 = vqtbl1q_u8(lut, vshrq_n_u8::<4>(rev_lo));
+            let lo1 = vqtbl1q_u8(lut, vandq_u8(rev_lo, mask));
+            vst1q_u8(out.as_mut_ptr().add(32), vzip1q_u8(hi1, lo1));
+            vst1q_u8(out.as_mut_ptr().add(48), vzip2q_u8(hi1, lo1));
+        }
+    }
+    #[cfg(not(target_arch = "aarch64"))]
+    {
+        for (pair, &byte) in out.as_chunks_mut::<2>().0.iter_mut().zip(bytes.iter().rev()) {
+            *pair = HEX_PAIRS[usize::from(byte)];
+        }
     }
     out
 }

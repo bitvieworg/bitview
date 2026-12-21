@@ -59,7 +59,9 @@ mod stores;
 mod vecs;
 mod warm;
 
-pub use confirmed::{OutputRange, OutputRanges, OutputScripts, revealed_script, script_in_parent};
+pub use confirmed::{
+    OutputRange, OutputRanges, OutputScripts, RevealedScripts, script_in_parent,
+};
 pub use constants::{genesis_output, overwritten_output};
 pub use has::HasIndexer;
 pub use processor::transaction::analysis::policy::FIRST_V29_POLICY_HEIGHT;

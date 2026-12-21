@@ -1,6 +1,6 @@
 use crate::{ReadPin, block_span, check_bound};
 use bitview_plugin_indexer::{
-    BlockHint, Indexer, InputRow, SafeLengths, revealed_script, script_in_parent,
+    BlockHint, Indexer, InputRow, RevealedScripts, SafeLengths, script_in_parent,
 };
 use bitview_primitives::{Lengths, TypeIndex};
 use bitview_api::BlockTxIndex;
@@ -308,6 +308,7 @@ impl Query {
             // Resolve prevouts into one flat array across the batch (zero per-tx Vec allocs).
             let mut prevouts: Vec<Option<RawPrevout>> = vec![None; batch.input_rows.len()];
             let mut unrevealed = Vec::new();
+            let mut revealed = RevealedScripts::default();
             for (t, raw_tx) in parsed_txs.iter().enumerate() {
                 if raw_tx.is_coinbase() {
                     continue;
@@ -316,7 +317,7 @@ impl Query {
                 for (j, (vin, witness)) in raw_tx.vins().zip(raw_tx.witnesses()).enumerate() {
                     let k = at + j;
                     let input = batch.input_vals[k];
-                    if let Some(script) = revealed_script(input.output_type, vin.script_sig, witness)
+                    if let Some(script) = revealed.get(input.output_type, vin.script_sig, witness)
                     {
                         prevouts[k] = Some(RawPrevout {
                             script,

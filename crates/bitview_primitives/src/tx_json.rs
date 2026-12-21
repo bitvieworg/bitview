@@ -9,7 +9,7 @@ use crate::{
     OutputType, RawPrevout, RawTx, RawWitness, SigOps32, Transaction, TxIn, TxIndex, TxOut,
     TxStatus, Txid,
     addr::write_script_address_field,
-    bytes::{push_asm, push_hex, reversed_hex},
+    bytes::{push_asm, push_hex, reversed_hex, write_hex},
     tx::p2sh_redeem_script,
 };
 
@@ -219,7 +219,12 @@ impl TxInFields<'_> {
     fn write_json(self, out: &mut Vec<u8>) {
         let prevout_script = self.prevout.map(|(script, _)| script);
         let is_p2sh = !self.is_coinbase && prevout_script.is_some_and(Script::is_p2sh);
-        let redeem_script = is_p2sh
+        let sig_bytes = self.script_sig.as_bytes();
+        let is_p2sh_p2wpkh = sig_bytes.len() == 23
+            && sig_bytes[0] == 0x16
+            && sig_bytes[1] == 0x00
+            && sig_bytes[2] == 0x14;
+        let redeem_script = (is_p2sh && !is_p2sh_p2wpkh)
             .then(|| p2sh_redeem_script(self.script_sig))
             .flatten();
         let inner_witness = prevout_script.and_then(|spk| {
@@ -240,11 +245,23 @@ impl TxInFields<'_> {
             Some((script, value)) => write_txout_json(script, value, out),
             None => out.extend_from_slice(b"null"),
         }
-        out.extend_from_slice(b",\"scriptsig\":\"");
-        push_hex(self.script_sig.as_bytes(), out);
-        out.extend_from_slice(b"\",\"scriptsig_asm\":\"");
-        push_asm(self.script_sig, out);
-        out.push(b'"');
+        let mut p2sh_p2wpkh_hex = [0u8; 40];
+        if sig_bytes.is_empty() {
+            out.extend_from_slice(b",\"scriptsig\":\"\",\"scriptsig_asm\":\"\"");
+        } else if is_p2sh_p2wpkh {
+            write_hex(&sig_bytes[3..23], &mut p2sh_p2wpkh_hex);
+            out.extend_from_slice(b",\"scriptsig\":\"160014");
+            out.extend_from_slice(&p2sh_p2wpkh_hex);
+            out.extend_from_slice(b"\",\"scriptsig_asm\":\"OP_PUSHBYTES_22 0014");
+            out.extend_from_slice(&p2sh_p2wpkh_hex);
+            out.push(b'"');
+        } else {
+            out.extend_from_slice(b",\"scriptsig\":\"");
+            push_hex(sig_bytes, out);
+            out.extend_from_slice(b"\",\"scriptsig_asm\":\"");
+            push_asm(self.script_sig, out);
+            out.push(b'"');
+        }
         self.witness.write_json(out);
         out.extend_from_slice(if self.is_coinbase {
             b",\"is_coinbase\":true,\"sequence\":"
@@ -253,9 +270,15 @@ impl TxInFields<'_> {
         });
         int(out, self.sequence);
         if is_p2sh {
-            out.extend_from_slice(b",\"inner_redeemscript_asm\":\"");
-            push_asm(redeem_script.unwrap_or(Script::new()), out);
-            out.push(b'"');
+            if is_p2sh_p2wpkh {
+                out.extend_from_slice(b",\"inner_redeemscript_asm\":\"OP_0 OP_PUSHBYTES_20 ");
+                out.extend_from_slice(&p2sh_p2wpkh_hex);
+                out.push(b'"');
+            } else {
+                out.extend_from_slice(b",\"inner_redeemscript_asm\":\"");
+                push_asm(redeem_script.unwrap_or(Script::new()), out);
+                out.push(b'"');
+            }
         }
         if let Some(script) = inner_witness {
             out.extend_from_slice(b",\"inner_witnessscript_asm\":\"");
@@ -304,6 +327,29 @@ fn write_txout_json(script: &Script, value: u64, out: &mut Vec<u8>) {
     out.push(b'}');
 }
 
+/// Writes `status` as JSON byte-identical to `serde_json::to_writer`.
+fn write_tx_status_json(status: &TxStatus, out: &mut Vec<u8>) {
+    out.extend_from_slice(if status.confirmed {
+        b"{\"confirmed\":true"
+    } else {
+        b"{\"confirmed\":false"
+    });
+    if let Some(height) = status.block_height {
+        out.extend_from_slice(b",\"block_height\":");
+        int(out, *height);
+    }
+    if let Some(ref hash) = status.block_hash {
+        out.extend_from_slice(b",\"block_hash\":\"");
+        out.extend_from_slice(&reversed_hex(hash));
+        out.push(b'"');
+    }
+    if let Some(time) = status.block_time {
+        out.extend_from_slice(b",\"block_time\":");
+        int(out, *time);
+    }
+    out.push(b'}');
+}
+
 fn write_tx_trailer(
     out: &mut Vec<u8>,
     total_size: usize,
@@ -321,7 +367,7 @@ fn write_tx_trailer(
     out.extend_from_slice(b",\"fee\":");
     int(out, fee);
     out.extend_from_slice(b",\"status\":");
-    serde_json::to_writer(&mut *out, status).expect("a status serializes");
+    write_tx_status_json(status, out);
     out.push(b'}');
 }
 

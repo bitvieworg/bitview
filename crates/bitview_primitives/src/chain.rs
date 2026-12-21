@@ -2,11 +2,13 @@ use std::sync::OnceLock;
 
 use bitcoin::{
     Network,
-    bech32::{Hrp, hrp},
+    bech32::Hrp,
     constants::{self, SUBSIDY_HALVING_INTERVAL},
 };
 
 use bitview_error::{Error, Result};
+
+use crate::addr::hrp_polymod;
 
 /// Core's built-in chains. rust-bitcoin supplies message starts and address encodings from
 /// `network`; the directory, RPC port and intervals come from Core's chainparams.
@@ -17,6 +19,8 @@ pub struct Chain {
     pub rpc_port: u16,
     pub base58: (u8, u8),
     pub hrp: Hrp,
+    /// The Bech32 checksum state after `hrp`.
+    pub hrp_polymod: u32,
     pub halving_interval: u32,
     pub difficulty_interval: u32,
 }
@@ -40,16 +44,17 @@ impl Chain {
             ),
         };
         let hrp = match network {
-            Network::Bitcoin => hrp::BC,
-            Network::Regtest => hrp::BCRT,
-            _ => hrp::TB,
+            Network::Bitcoin => "bc",
+            Network::Regtest => "bcrt",
+            _ => "tb",
         };
         Self {
             base58,
             network,
             subdir,
             rpc_port,
-            hrp,
+            hrp: Hrp::parse_unchecked(hrp),
+            hrp_polymod: hrp_polymod(hrp.as_bytes()),
             halving_interval,
             difficulty_interval,
         }

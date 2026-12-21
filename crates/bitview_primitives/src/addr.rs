@@ -1,6 +1,6 @@
 use std::{fmt, str::FromStr};
 
-use bitcoin::{Script, ScriptBuf, bech32};
+use bitcoin::{Script, ScriptBuf};
 use bitview_error::Error;
 use derive_more::{Deref, From};
 #[cfg(feature = "schemars")]
@@ -109,6 +109,127 @@ fn write_base58check(version: u8, hash: &[u8], out: &mut Vec<u8>) {
     out.extend_from_slice(&encoded[..zeros + len]);
 }
 
+const BECH32_CHARSET: &[u8; 32] = b"qpzry9x8gf2tvdw0s3jn54khce6mua7l";
+const BECH32_CONST: u32 = 1;
+const BECH32M_CONST: u32 = 0x2bc8_30a3;
+
+const POLYMOD_GEN: [u32; 32] = {
+    const GEN: [u32; 5] = [
+        0x3b6a_57b2,
+        0x2650_8e6d,
+        0x1ea1_19fa,
+        0x3d42_33dd,
+        0x2a14_62b3,
+    ];
+    let mut table = [0u32; 32];
+    let mut top = 0;
+    while top < 32 {
+        let mut xor = 0u32;
+        let mut bit = 0;
+        while bit < 5 {
+            if (top & (1 << bit)) != 0 {
+                xor ^= GEN[bit];
+            }
+            bit += 1;
+        }
+        table[top] = xor;
+        top += 1;
+    }
+    table
+};
+
+#[inline]
+const fn polymod_step(chk: u32, v: u8) -> u32 {
+    (((chk & 0x01ff_ffff) << 5) ^ (v as u32)) ^ POLYMOD_GEN[((chk >> 25) & 0x1f) as usize]
+}
+
+/// The Bech32 checksum state after `hrp`, the same for every address of a chain.
+pub(crate) const fn hrp_polymod(hrp: &[u8]) -> u32 {
+    let mut chk = 1u32;
+    let mut i = 0;
+    while i < hrp.len() {
+        chk = polymod_step(chk, hrp[i] >> 5);
+        i += 1;
+    }
+    chk = polymod_step(chk, 0);
+    let mut i = 0;
+    while i < hrp.len() {
+        chk = polymod_step(chk, hrp[i] & 0x1f);
+        i += 1;
+    }
+    chk
+}
+
+/// Writes a lowercase Bech32 (witness v0) or Bech32m (witness v1+) segwit address for `program`
+/// (up to 40 bytes) directly into `dst` (at least 76 bytes) from the chain's HRP checksum state,
+/// returning the number of bytes written.
+pub(crate) fn write_bech32_segwit_into(version: u8, program: &[u8], dst: &mut [u8]) -> usize {
+    // `bcrt` (4) + `1` (1) + version (1) + 64 data chars (40 B) + 6 checksum = 76 B.
+    debug_assert!(version <= 16 && program.len() <= 40 && dst.len() >= 76);
+    let chain = crate::chain();
+    let (hrp, mut chk) = (chain.hrp.as_bytes(), chain.hrp_polymod);
+    dst[..hrp.len()].copy_from_slice(hrp);
+    dst[hrp.len()] = b'1';
+    let mut pos = hrp.len() + 1;
+
+    chk = polymod_step(chk, version);
+    dst[pos] = BECH32_CHARSET[usize::from(version)];
+    pos += 1;
+
+    let (chunks, rem) = program.as_chunks::<5>();
+    for &[b0, b1, b2, b3, b4] in chunks {
+        let groups = [
+            b0 >> 3,
+            ((b0 & 0x07) << 2) | (b1 >> 6),
+            (b1 >> 1) & 0x1f,
+            ((b1 & 0x01) << 4) | (b2 >> 4),
+            ((b2 & 0x0f) << 1) | (b3 >> 7),
+            (b3 >> 2) & 0x1f,
+            ((b3 & 0x03) << 3) | (b4 >> 5),
+            b4 & 0x1f,
+        ];
+        for v in groups {
+            chk = polymod_step(chk, v);
+            dst[pos] = BECH32_CHARSET[usize::from(v)];
+            pos += 1;
+        }
+    }
+    let mut acc = 0u32;
+    let mut bits = 0u32;
+    for &byte in rem {
+        acc = (acc << 8) | u32::from(byte);
+        bits += 8;
+        while bits >= 5 {
+            bits -= 5;
+            let v = ((acc >> bits) & 0x1f) as u8;
+            chk = polymod_step(chk, v);
+            dst[pos] = BECH32_CHARSET[usize::from(v)];
+            pos += 1;
+        }
+    }
+    if bits > 0 {
+        let v = ((acc << (5 - bits)) & 0x1f) as u8;
+        chk = polymod_step(chk, v);
+        dst[pos] = BECH32_CHARSET[usize::from(v)];
+        pos += 1;
+    }
+
+    for _ in 0..6 {
+        chk = polymod_step(chk, 0);
+    }
+    let polymod = chk
+        ^ if version == 0 {
+            BECH32_CONST
+        } else {
+            BECH32M_CONST
+        };
+    for i in 0..6 {
+        let v = ((polymod >> (5 * (5 - i))) & 0x1f) as usize;
+        dst[pos + i] = BECH32_CHARSET[v];
+    }
+    pos + 6
+}
+
 /// Appends the standard address string (P2PKH, P2SH, P2WPKH, P2WSH, P2TR, P2A) into `out` via
 /// stack buffers and returns `true`, or leaves `out` untouched and returns `false` for P2PK and
 /// non-address scripts.
@@ -128,13 +249,10 @@ fn write_address(script: &Script, output_type: OutputType, out: &mut Vec<u8>) ->
         | (OutputType::P2WSH, 34)
         | (OutputType::P2TR, 34)
         | (OutputType::P2A, 4) => {
-            let version = if matches!(output_type, OutputType::P2WPKH | OutputType::P2WSH) {
-                bech32::segwit::VERSION_0
-            } else {
-                bech32::segwit::VERSION_1
-            };
-            bech32::segwit::encode_lower_to_writer_unchecked(out, chain.hrp, version, &bytes[2..])
-                .expect("writing to a Vec cannot fail");
+            let version = u8::from(!matches!(output_type, OutputType::P2WPKH | OutputType::P2WSH));
+            let mut buf = [0; 76];
+            let len = write_bech32_segwit_into(version, &bytes[2..], &mut buf);
+            out.extend_from_slice(&buf[..len]);
             true
         }
         _ => false,
