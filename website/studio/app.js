@@ -8909,7 +8909,7 @@ const bounded = (/** @type {unknown} */ value, /** @type {string} */ name, /** @
   if (typeof value !== "number" || !(value >= low && value <= high)) throw new Error(`${name}: ${low} to ${high}`);
   return value;
 };
-/** The cards asked for, one at a time: a second one's address would otherwise drop the first's chart. */
+/** The cards asked for, one at a time: a second one's address would otherwise drop the first's chart. @type {Promise<unknown>} */
 let cards = Promise.resolve();
 /** @param {string} url @param {{ width?: number, height?: number, type?: string, quality?: number, date?: string }} options */
 async function cardOf(url, options) {

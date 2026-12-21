@@ -1953,9 +1953,9 @@ function choose(newPane = false, keep = false, again = false) {
     return;
   }
   if (item.kind === "chart") {
+    const doc = chartById(item.key);
     $("palette").hidePopover();
-    goOrSay(chartById(item.key));
-    return;
+    return void (doc ? goOrSay(doc) : notice("That chart was deleted"));
   }
   if (home) {
     $("palette").hidePopover();
