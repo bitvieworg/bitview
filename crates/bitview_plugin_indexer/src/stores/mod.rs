@@ -20,7 +20,7 @@ use fjall::Database;
 use rayon::prelude::*;
 use rustc_hash::FxHashSet;
 use tracing::debug;
-use vecdb::{AnyVec, ReadableVec, VecIndex};
+use vecdb::{AnyVec, ReadMode, ReadableVec, VecIndex};
 
 use super::Vecs;
 use crate::{BlockHint, Lengths, constants::overwritten_tx_index};
@@ -94,14 +94,22 @@ impl Clone for Stores {
 }
 
 impl Stores {
+    /// The address's index among its type's, waiting on neither the frozen table's pages nor the
+    /// live store (which can't tell whether it would) unless `mode` lets it.
     #[inline]
-    pub fn addr_index(&self, addr_type: OutputType, hash: &AddrHash) -> Result<Option<TypeIndex>> {
+    pub fn addr_index(
+        &self,
+        addr_type: OutputType,
+        hash: &AddrHash,
+        mode: ReadMode,
+    ) -> Result<Option<TypeIndex>> {
         // Frozen (`ti < frozen_addr_count`) and live Fjall (`>=`) keys are strictly disjoint,
         // and deep reorgs rebuild live Fjall before clearing `frozen_h2i`.
         get_frozen_or_live(
             self.frozen_h2i.get(addr_type).data()?,
-            |frozen| frozen.get(hash),
+            |frozen| frozen.get(hash, mode),
             || {
+                mode.ready(|| false)?;
                 self.addr_type_to_addr_hash_to_addr_index
                     .get(addr_type)
                     .data()?

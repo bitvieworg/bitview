@@ -14,7 +14,7 @@ readme = "README.md"
 brk_exit = { workspace = true }
 libc = { workspace = true }
 log = { workspace = true }
-memmap2 = "0.9.12"
+memmap2 = { workspace = true }
 parking_lot = { workspace = true }
 thiserror = { workspace = true }
 rustc-hash = { workspace = true }

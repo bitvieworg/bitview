@@ -5,17 +5,22 @@ use bitcoin::{
     consensus::{Decodable, encode::VarInt},
     io::FromStd,
 };
+use bitview_plugin_blocks_v1::{BlockV1Row, START_BYTES};
 use bitview_plugin_pools::pools;
 use bitview_primitives::{Bytes32, Difficulty, Lengths, PoolSlug};
 use bitview_types::{BlockExtras, BlockHeader, BlockInfo, BlockInfoV1, BlockPool};
 use brk_types::{
-    BlkPosition, BlockHash, CheckedSub, Dollars, FeeRate, Height, Hex, Sats, Timestamp, TxIndex,
-    Weight32,
+    BlkPosition, BlockHash, Cents, CheckedSub, Dollars, FeeRate, Height, Hex, Sats, Timestamp,
+    TxIndex, Weight, Weight32,
 };
 use vecdb::{ReadableVec, VecIndex, VecValue};
 
-use super::{AdjacentRows, StaleBlocks, coinbase::Coinbase, header::HEADER_SIZE};
-use crate::{Error, OptionData, Query, Result, api::mempool_fee_rate};
+use super::{
+    AdjacentRows, StaleBlocks,
+    coinbase::Coinbase,
+    header::{HEADER_SIZE, stored_header},
+};
+use crate::{Error, OptionData, Query, Result};
 
 /// Reads strictly ascending `rows`: uses the contiguous range path when every row is consecutive
 /// (`v1_blocks_height`), falling back to `read_sorted_at` for sparse sets (`pool_blocks`).
@@ -38,10 +43,6 @@ fn read_heights<I: VecIndex, T: VecValue>(
 fn is_contiguous(rows: &[usize]) -> bool {
     rows.len() <= 1 || rows[rows.len() - 1] - rows[0] + 1 == rows.len()
 }
-
-/// Covers the 80-byte block header, transaction-count varint, and typical coinbase transaction;
-/// larger coinbases re-read a growing prefix, up to the block's size.
-const HEADER_AND_COINBASE_BYTES: usize = 1024;
 
 /// Applies per-request mutable overlays (stale-block orphans and block audit summary) onto a
 /// built V1 block row.
@@ -119,14 +120,15 @@ impl Query {
         let mut blocks = Vec::with_capacity(columns.len());
         for i in (0..columns.len()).rev() {
             let id = blockhashes[i];
-            let header = Self::decode_header(&raw_headers[i], &id)?;
-            blocks.push(columns.info(i, id, header, columns.tx_counts[i]));
+            let height = Height::from(columns.heights[i]);
+            let header =
+                self.decode_header(height, columns.positions[i], &raw_headers[i], &id)?;
+            blocks.push(columns.info(i, id, header));
         }
         Ok(blocks)
     }
-    /// Capture every column for strictly ascending `heights` under one pin. All columns are
-    /// advised together before any is read so the device serves them as one batch; the returned
-    /// builder uses only owned values and immutable block files.
+    /// Capture the rows of strictly ascending `heights` under one pin; the returned builder uses
+    /// only them and immutable block files.
     pub(super) fn capture_blocks_v1_heights(
         &self,
         heights: Vec<usize>,
@@ -135,126 +137,42 @@ impl Query {
         audits: Vec<Option<brk_mempool::audit::Summary>>,
     ) -> Result<impl FnOnce() -> Result<Vec<BlockInfoV1>> + '_> {
         let count = heights.len();
-        let indexer = self.indexer();
-        let plugins = self.plugins();
-        let reader = self.reader();
-        let all_pools = pools();
-
-        let tx_rows = AdjacentRows::new(&heights, pin.lengths().height.to_usize());
-        if count > 0 {
-            let blocks_vecs = &indexer.vecs().blocks;
-            BlockColumns::prefetch(self, &heights, &tx_rows);
-            blocks_vecs.blockhash.prefetch_all_at(&heights);
-            if bitview_plugin_pools::STORAGE.available() {
-                plugins.pools.block_pool.prefetch_all_at(&heights);
-            }
-            blocks_vecs.segwit_tx_count.prefetch_all_at(&heights);
-            blocks_vecs.segwit_tx_size.prefetch_all_at(&heights);
-            blocks_vecs.segwit_tx_weight.prefetch_all_at(&heights);
-            plugins.mining.rewards.fees.block.sats.prefetch_all_at(&heights);
-            plugins.mining.rewards.coinbase.block.sats.prefetch_all_at(&heights);
-            plugins.inputs.count.block.prefetch_all_at(&heights);
-            plugins.outputs.count.block.prefetch_all_at(&heights);
-            plugins.utxo_set.count.height.prefetch_all_at(&heights);
-            plugins.price.spot.cents.height.prefetch_all_at(&heights);
-            plugins.transactions.transfer_volume.block.sats.prefetch_all_at(&heights);
-            plugins
-                .transactions
-                .fees
-                .effective_fee_rate
-                .distribution
-                .map_with_suffix(|_, v| v.height.prefetch_all_at(&heights));
-            plugins
-                .transactions
-                .fees
-                .fee
-                .distribution
-                .map_with_suffix(|_, v| v.height.prefetch_all_at(&heights));
+        debug_assert!(heights.last().is_none_or(|&h| h < pin.lengths().height.to_usize()));
+        let stored = &self.plugins().blocks_v1.rows;
+        stored.prefetch_all_at(&heights);
+        let rows = read_heights(stored, &heights, is_contiguous(&heights));
+        if rows.len() != count {
+            return Err(Error::Internal("Incomplete block v1 row data"));
         }
-
-        let columns = BlockColumns::capture_heights(self, heights, &tx_rows, pin.lengths())?;
-        let heights = &columns.heights;
-        let contiguous = is_contiguous(heights);
-        let blockhashes = read_heights(&indexer.vecs().blocks.blockhash, heights, contiguous);
-        let pool_slugs = if bitview_plugin_pools::STORAGE.available() {
-            let slugs = read_heights(&plugins.pools.block_pool, heights, contiguous);
-            if slugs.len() != count {
-                return Err(Error::Internal("Incomplete block pool data"));
-            }
-            slugs
-        } else {
-            Vec::new()
-        };
-        let pool_block_numbers = plugins.pools.heights.block_numbers_at(&pool_slugs, heights);
-
-        let segwit_txs = read_heights(&*indexer.vecs().blocks.segwit_tx_count, heights, contiguous);
-        let segwit_sizes = read_heights(&*indexer.vecs().blocks.segwit_tx_size, heights, contiguous);
-        let segwit_weights =
-            read_heights(&*indexer.vecs().blocks.segwit_tx_weight, heights, contiguous);
-
-        let fee_sats =
-            read_heights(&plugins.mining.rewards.fees.block.sats.height, heights, contiguous);
-        let coinbase_sats =
-            read_heights(&plugins.mining.rewards.coinbase.block.sats.height, heights, contiguous);
-        let input_counts = read_heights(&plugins.inputs.count.block.height, heights, contiguous);
-        let output_counts = read_heights(&plugins.outputs.count.block.height, heights, contiguous);
-        let utxo_set_sizes = read_heights(&plugins.utxo_set.count.height, heights, contiguous);
-        let prices = read_heights(&plugins.price.spot.cents.height, heights, contiguous);
-        let input_volumes = read_heights(
-            &plugins.transactions.transfer_volume.block.sats.height,
-            heights,
-            contiguous,
-        );
-
-        // Effective fee rates: CPFP-adjusted.
-        let mut fr = plugins
-            .transactions
-            .fees
-            .effective_fee_rate
-            .distribution
-            .map_with_suffix(|_, v| read_heights(&v.height, heights, contiguous));
-        // Fee amounts, in sats.
-        let mut fa = plugins
-            .transactions
-            .fees
-            .fee
-            .distribution
-            .map_with_suffix(|_, v| read_heights(&v.height, heights, contiguous));
-
-        if [
-            blockhashes.len(),
-            segwit_txs.len(),
-            segwit_sizes.len(),
-            segwit_weights.len(),
-            fee_sats.len(),
-            coinbase_sats.len(),
-            input_counts.len(),
-            output_counts.len(),
-            utxo_set_sizes.len(),
-            input_volumes.len(),
-            prices.len(),
-        ]
-        .into_iter()
-        .chain(fr.as_mut_array().map(|column| column.len()))
-        .chain(fa.as_mut_array().map(|column| column.len()))
-        .any(|len| len != count)
-        {
-            return Err(Error::Internal("Incomplete extended block data"));
-        }
+        let has_pools = bitview_plugin_pools::STORAGE.available();
 
         Ok(move || {
-            let prefixes =
-                reader.read_raw_prefix_batch(&columns.positions, HEADER_AND_COINBASE_BYTES)?;
+            // The blocks whose coinbase runs past the row's bytes, from their files.
+            let coinbase_end = |row: &BlockV1Row| {
+                HEADER_SIZE + VarInt::from(row.tx_count).size() + row.coinbase_size as usize
+            };
+            let long: Vec<_> = rows
+                .iter()
+                .map(|row| (BlkPosition::from(row.position), coinbase_end(row)))
+                .filter(|&(_, size)| size > START_BYTES)
+                .collect();
+            let mut long = self.reader().read_raw_batch(&long)?;
             let mut blocks = Vec::with_capacity(count);
 
             for i in (0..count).rev() {
-                let tx_count = columns.tx_counts[i];
-                let Some((raw_header, mut rest)) = prefixes.get(i).split_at_checked(HEADER_SIZE)
-                else {
-                    return Err(Error::Internal("Failed to read block header"));
-                };
-                let id = blockhashes[i];
-                let header = Self::decode_header(raw_header, &id)?;
+                let row = &rows[i];
+                let height = Height::from(heights[i]);
+                let tx_count = row.tx_count;
+                let (raw_header, mut rest) = row.start.split_at(HEADER_SIZE);
+                let (id, header) = stored_header(raw_header)?;
+                let whole;
+                if coinbase_end(row) > START_BYTES {
+                    whole = long.pop().data()?;
+                    let (header, after) = whole.split_at(HEADER_SIZE);
+                    let position = BlkPosition::from(row.position);
+                    self.reader().verify_header(height, position, header, &id)?;
+                    rest = after;
+                }
                 let varint_len = Self::read_block_tx_count(&mut rest, tx_count)?;
                 let Coinbase {
                     raw_hex: coinbase_raw,
@@ -267,35 +185,29 @@ impl Query {
                     weight: coinbase_weight,
                     lock_time: coinbase_lock_time,
                     sequence: coinbase_sequence,
-                } = match Coinbase::parse_prefix(rest) {
-                    Some(coinbase) => coinbase,
-                    None => {
-                        let block_size = *columns.sizes[i] as usize;
-                        let mut cap = (HEADER_AND_COINBASE_BYTES * 16).min(block_size);
-                        loop {
-                            let full = reader.read_raw_bytes(columns.positions[i], cap)?;
-                            if let Some(slice) = full.get(HEADER_SIZE + varint_len..)
-                                && let Some(coinbase) = Coinbase::parse_prefix(slice)
-                            {
-                                break coinbase;
-                            }
-                            if cap >= block_size {
-                                return Err(Error::Internal(
-                                    "Failed to decode coinbase transaction",
-                                ));
-                            }
-                            cap = (cap * 4).min(block_size);
-                        }
-                    }
-                };
+                } = Coinbase::parse_prefix(rest)
+                    .ok_or(Error::Internal("Failed to decode coinbase transaction"))?;
 
-                let info = columns.info(i, id, header, tx_count);
+                let info = BlockInfo {
+                    id,
+                    height,
+                    version: header.version,
+                    timestamp: Timestamp::from(row.timestamp),
+                    bits: header.bits,
+                    nonce: header.nonce,
+                    difficulty: row.difficulty,
+                    merkle_root: header.merkle_root,
+                    tx_count,
+                    size: u64::from(row.size),
+                    weight: Weight::from(u64::from(row.weight)),
+                    previous_block_hash: (height != Height::ZERO)
+                        .then_some(header.previous_block_hash),
+                    median_time: Timestamp::from(row.median_time),
+                };
                 let (weight, size) = (info.weight, info.size);
-                let total_fees = fee_sats[i];
-                let reward = coinbase_sats[i];
-                let total_inputs = *input_counts[i];
-                let total_outputs = *output_counts[i];
-                let total_fees_u64 = u64::from(total_fees);
+                let total_fees = Sats::from(row.total_fees);
+                let fee_range = row.fee_range.map(FeeRate::from_milli);
+                let fee_percentiles = row.fee_percentiles.map(Sats::from);
                 // Bitcoin Core's average fee rate (`getblockstats`): fees over the fee-paying
                 // transactions' weight, without the header, the transaction count and the coinbase.
                 let fee_paying_weight = u64::from(weight)
@@ -306,13 +218,14 @@ impl Query {
                 let non_coinbase_size =
                     (size as usize).saturating_sub(HEADER_SIZE + varint_len + coinbase_total_size);
 
-                let pool = pool_slugs.get(i).map(|&slug| {
-                    let pool = all_pools.get(slug);
+                let pool = has_pools.then(|| {
+                    let slug = PoolSlug::from(row.pool_slug as u8);
+                    let pool = pools().get(slug);
                     BlockPool {
                         id: pool.mempool_unique_id(),
                         name: pool.name.to_string(),
                         slug,
-                        block_number: pool_block_numbers[i],
+                        block_number: u64::from(row.pool_block_number),
                         miner_names: if slug == PoolSlug::Ocean {
                             Coinbase::datum_miner_names(&scriptsig_bytes)
                         } else {
@@ -321,7 +234,7 @@ impl Query {
                     }
                 });
 
-                let total_input_amt = input_volumes[i];
+                let total_input_amt = Sats::from(row.total_input_amt);
                 // Non-coinbase output value: input value minus fees.
                 let total_output_amt = total_input_amt
                     .checked_sub(total_fees)
@@ -329,23 +242,15 @@ impl Query {
 
                 let extras = BlockExtras {
                     total_fees,
-                    median_fee: mempool_fee_rate(fr.median[i]),
-                    fee_range: [
-                        fr.min[i],
-                        fr.p10[i],
-                        fr.p25[i],
-                        fr.median[i],
-                        fr.p75[i],
-                        fr.p90[i],
-                        fr.max[i],
-                    ]
-                    .map(mempool_fee_rate),
-                    reward,
+                    median_fee: fee_range[3],
+                    fee_range,
+                    reward: Sats::from(row.reward),
                     pool,
-                    avg_fee: Sats::from(total_fees_u64.checked_div(non_coinbase).unwrap_or(0)),
-                    avg_fee_rate: mempool_fee_rate(FeeRate::from(
-                        total_fees_u64 as f64 * 4.0 / fee_paying_weight as f64,
-                    )),
+                    avg_fee: Sats::from(row.total_fees.checked_div(non_coinbase).unwrap_or(0)),
+                    avg_fee_rate: FeeRate::from(
+                        row.total_fees as f64 * 4.0 / fee_paying_weight as f64,
+                    )
+                    .or_zero(),
                     coinbase_raw,
                     coinbase_address,
                     coinbase_addresses,
@@ -353,25 +258,17 @@ impl Query {
                     coinbase_signature_ascii,
                     avg_tx_size: (non_coinbase_size as f64 / tx_count as f64 * 100.0).round()
                         / 100.0,
-                    total_inputs,
-                    total_outputs,
+                    total_inputs: row.total_inputs,
+                    total_outputs: row.total_outputs,
                     total_output_amt,
-                    median_fee_amt: fa.median[i],
-                    fee_percentiles: [
-                        fa.min[i],
-                        fa.p10[i],
-                        fa.p25[i],
-                        fa.median[i],
-                        fa.p75[i],
-                        fa.p90[i],
-                        fa.max[i],
-                    ],
-                    segwit_total_txs: u32::from(*segwit_txs[i]),
-                    segwit_total_size: u64::from(*segwit_sizes[i]),
-                    segwit_total_weight: segwit_weights[i].into(),
+                    median_fee_amt: fee_percentiles[3],
+                    fee_percentiles,
+                    segwit_total_txs: u32::from(row.segwit_txs),
+                    segwit_total_size: u64::from(row.segwit_size),
+                    segwit_total_weight: Weight::from(u64::from(row.segwit_weight)),
                     header: Hex::from(raw_header),
-                    utxo_set_change: total_outputs as i64 - total_inputs as i64,
-                    utxo_set_size: *utxo_set_sizes[i],
+                    utxo_set_change: row.total_outputs as i64 - row.total_inputs as i64,
+                    utxo_set_size: row.utxo_set_size,
                     total_input_amt,
                     // Unrounded, as mempool.space reports it.
                     virtual_size: u64::from(weight) as f64 / 4.0,
@@ -387,7 +284,8 @@ impl Query {
                     expected_fees: None,
                     expected_weight: None,
                     similarity: None,
-                    price: (!prices[i].is_nan()).then(|| Dollars::from(prices[i])),
+                    price: (row.price_cents != *Cents::NAN)
+                        .then(|| Dollars::from(Cents::from(row.price_cents))),
                 };
 
                 let mut row = BlockInfoV1 {
@@ -528,7 +426,7 @@ impl BlockColumns {
     }
 
     /// Row `i` with its verified header.
-    fn info(&self, i: usize, id: BlockHash, header: BlockHeader, tx_count: u32) -> BlockInfo {
+    fn info(&self, i: usize, id: BlockHash, header: BlockHeader) -> BlockInfo {
         let height = Height::from(self.heights[i]);
         BlockInfo {
             id,
@@ -539,7 +437,7 @@ impl BlockColumns {
             nonce: header.nonce,
             difficulty: *self.difficulties[i],
             merkle_root: header.merkle_root,
-            tx_count,
+            tx_count: self.tx_counts[i],
             size: u64::from(*self.sizes[i]),
             weight: self.weights[i].into(),
             previous_block_hash: (height != Height::ZERO).then_some(header.previous_block_hash),

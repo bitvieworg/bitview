@@ -24,6 +24,7 @@ bitview_plugin_addresses = { workspace = true }
 bitview_plugin_age = { workspace = true }
 bitview_plugin_bedrock = { workspace = true }
 bitview_plugin_blocks = { workspace = true }
+bitview_plugin_blocks_v1 = { workspace = true }
 bitview_plugin_coinflow = { workspace = true }
 bitview_plugin_cointime = { workspace = true }
 bitview_plugin_entry = { workspace = true }

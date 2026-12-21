@@ -120,6 +120,21 @@ where
     }
 
     #[inline]
+    fn collect_one_resident_at(&self, index: usize) -> Option<Option<T>> {
+        let _guard = self.gate.try_read_recursive()?;
+        if index >= self.visible_len.get() {
+            return Some(None);
+        }
+        let Some(compact) = self.compact.collect_one_resident_at(index)? else {
+            return Some(None);
+        };
+        match T::overflow_index(compact) {
+            Some(index) => self.overflow.collect_one_resident_at(index),
+            None => Some(Some(T::from_compact(compact))),
+        }
+    }
+
+    #[inline]
     fn prefetch_all_at(&self, indices: &[usize]) {
         let _guard = self.gate.read_recursive();
         let len = self.visible_len.get();

@@ -3,14 +3,14 @@ use bitview_types::{
     BlockSizeEntry, BlockSizesWeights, BlockWeightEntry, FeeRatePercentiles, RewardStats,
     TimePeriod,
 };
-use brk_types::{Dollars, Height, Sats};
+use brk_types::{Dollars, FeeRate, Height, Sats};
 use vecdb::{AnyVec, ReadableVec, VecIndex};
 
 use super::{
     block_window::{BlockBucket, BlockWindow},
     cumulative_delta,
 };
-use crate::{Error, Query, Result, TipPin, api::mempool_fee_rate};
+use crate::{Error, Query, Result, TipPin};
 
 impl Query {
     /// One `entry` per time bucket over `time_period`, chronological: the round-half-up mean of a
@@ -134,7 +134,7 @@ impl Query {
             .effective_fee_rate
             .distribution;
 
-        let means = |vec| bw.means(vec, mempool_fee_rate);
+        let means = |vec| bw.means(vec, FeeRate::or_zero);
         let min = means(&frd.min.height)?;
         let p10 = means(&frd.p10.height)?;
         let p25 = means(&frd.p25.height)?;

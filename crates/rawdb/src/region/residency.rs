@@ -1,5 +1,10 @@
 #[cfg(unix)]
-use std::sync::OnceLock;
+use std::sync::{
+    OnceLock,
+    atomic::{AtomicU64, Ordering},
+};
+#[cfg(unix)]
+use std::time::Instant;
 
 #[cfg(unix)]
 use libc::{_SC_PAGESIZE, mincore, sysconf};
@@ -80,44 +85,174 @@ pub(crate) fn is_range_resident(mmap: &MmapRaw, offset: usize, len: usize) -> bo
     true
 }
 
-/// Whether every page of a page-aligned mapped range is in memory (one `mincore` probe for the
-/// whole range), using a stack buffer for short runs and `states` only for runs exceeding 256
-/// pages. Unsupported page geometry and probe errors return false.
+/// Probes `[ptr, ptr + len)` with `mincore` and returns whether every touched page is resident.
+///
+/// # Safety
+/// `ptr` must be page-aligned, `[ptr, ptr + len)` must lie within a live mapping, and `buf` must
+/// have one byte per touched page.
 #[cfg(unix)]
-pub(crate) fn is_fully_resident(
-    mmap: &MmapRaw,
-    offset: usize,
-    len: usize,
-    states: &mut Vec<u8>,
-) -> bool {
+unsafe fn mincore_all_resident(ptr: *const u8, len: usize, buf: &mut [u8]) -> bool {
+    // SAFETY: caller upholds page alignment, live mapping bounds, and status buffer size.
+    let result = unsafe { mincore(ptr.cast_mut().cast(), len, buf.as_mut_ptr().cast()) };
+    result == 0 && buf.iter().all(|state| state & 1 != 0)
+}
+
+#[cfg(unix)]
+fn probe_resident(ptr: *const u8, mapping_len: usize, offset: usize, len: usize) -> bool {
     const STACK_PAGES: usize = 256;
     let Some(page_size) = vm_page_size() else {
         return false;
     };
-    if !offset.is_multiple_of(page_size)
-        || offset.checked_add(len).is_none_or(|end| end > mmap.len())
-    {
+    let Some(end) = offset.checked_add(len) else {
+        return false;
+    };
+    if !ptr.addr().is_multiple_of(page_size) || end > mapping_len {
         return false;
     }
-    let pages = len.div_ceil(page_size);
+    if len == 0 {
+        return true;
+    }
+    let aligned_start = offset / page_size * page_size;
     let mut stack = [0u8; STACK_PAGES];
-    let buf: &mut [u8] = if pages <= STACK_PAGES {
-        &mut stack[..pages]
+    let chunk_bytes = STACK_PAGES * page_size;
+    let mut pos = aligned_start;
+    while pos < end {
+        let chunk_len = (end - pos).min(chunk_bytes);
+        let chunk_pages = chunk_len.div_ceil(page_size);
+        // SAFETY: `ptr` and `pos` are page-aligned, `[pos, pos + chunk_len)` lies within the
+        // mapping, and `stack[..chunk_pages]` has one byte per touched page.
+        if !unsafe { mincore_all_resident(ptr.add(pos), chunk_len, &mut stack[..chunk_pages]) } {
+            return false;
+        }
+        pos += chunk_len;
+    }
+    true
+}
+
+/// Whether every page of a page-aligned mapped range is in memory.
+#[cfg(unix)]
+pub(crate) fn is_fully_resident(mmap: &MmapRaw, offset: usize, len: usize) -> bool {
+    let Some(page_size) = vm_page_size() else {
+        return false;
+    };
+    offset.is_multiple_of(page_size) && probe_resident(mmap.as_ptr(), mmap.len(), offset, len)
+}
+
+#[cfg(unix)]
+const ADVISE_SLOTS: usize = 32_768;
+#[cfg(unix)]
+const ADVISE_TICK_SECS: u64 = 4;
+#[cfg(unix)]
+const ADVISE_TTL_TICKS: u16 = 15;
+#[cfg(unix)]
+const ADVISE_TAG_MASK: u64 = (1u64 << 48) - 1;
+#[cfg(unix)]
+const ADVISE_MAX_TRACKED_PAGES: usize = 64;
+
+#[cfg(unix)]
+static ADVISE_EPOCH: OnceLock<Instant> = OnceLock::new();
+#[cfg(unix)]
+static ADVISE_TABLE: [AtomicU64; ADVISE_SLOTS] = [const { AtomicU64::new(0) }; ADVISE_SLOTS];
+
+#[cfg(unix)]
+#[inline]
+fn advise_tick() -> u16 {
+    let secs = ADVISE_EPOCH.get_or_init(Instant::now).elapsed().as_secs();
+    ((secs / ADVISE_TICK_SECS) % 65_535) as u16 + 1
+}
+
+#[cfg(unix)]
+#[inline]
+fn advise_tick_fresh(stored: u16, now: u16) -> bool {
+    if stored == 0 {
+        return false;
+    }
+    let age = if now >= stored {
+        now - stored
     } else {
-        states.clear();
-        states.resize(pages, 0);
-        states.as_mut_slice()
+        (65_535 - stored) + now
     };
-    // SAFETY: the checked, page-aligned range lies within the mapping, and mincore writes one status
-    // byte per page into a buffer sized for every page of it.
-    let result = unsafe {
-        mincore(
-            mmap.as_ptr().add(offset).cast_mut().cast(),
-            len,
-            buf.as_mut_ptr().cast(),
-        )
-    };
-    result == 0 && buf.iter().all(|state| state & 1 != 0)
+    age <= ADVISE_TTL_TICKS
+}
+
+#[cfg(unix)]
+#[inline]
+fn mix64(mut x: u64) -> u64 {
+    x ^= x >> 30;
+    x = x.wrapping_mul(0xbf58_476d_1ce4_e5b9);
+    x ^= x >> 27;
+    x = x.wrapping_mul(0x94d0_49bb_1331_11eb);
+    x ^ (x >> 31)
+}
+
+/// Returns `true` when at least one VM page in `[offset, offset + len)` has not been advised
+/// recently (within ~60s), recording those pages as advised before returning. Warm reads and
+/// immediate duplicate `prefetch` calls skip both `mincore` and `F_RDADVISE` with zero syscalls;
+/// cold reads issue `F_RDADVISE` directly without paying a preceding `mincore`.
+pub fn should_advise_range(space_id: u64, offset: usize, len: usize) -> bool {
+    #[cfg(unix)]
+    {
+        if len == 0 {
+            return false;
+        }
+        let Some(page_size) = vm_page_size() else {
+            return true;
+        };
+        let Some(end) = offset.checked_add(len) else {
+            return true;
+        };
+        let first_page = offset / page_size;
+        let last_page = (end - 1) / page_size;
+        if last_page - first_page + 1 > ADVISE_MAX_TRACKED_PAGES {
+            return true;
+        }
+        let now = advise_tick();
+        let mut need_advise = false;
+        let base = space_id.wrapping_mul(0x9e37_79b9_7f4a_7c15);
+        for page in first_page..=last_page {
+            let h = mix64(base ^ (page as u64));
+            let slot = &ADVISE_TABLE[(h as usize) & (ADVISE_SLOTS - 1)];
+            let expected_tag = (h >> 16) & ADVISE_TAG_MASK;
+            let cur = slot.load(Ordering::Relaxed);
+            if (cur & ADVISE_TAG_MASK) != expected_tag
+                || !advise_tick_fresh((cur >> 48) as u16, now)
+            {
+                need_advise = true;
+                slot.store(((now as u64) << 48) | expected_tag, Ordering::Relaxed);
+            }
+        }
+        need_advise
+    }
+    #[cfg(not(unix))]
+    {
+        let _ = (space_id, offset, len);
+        true
+    }
+}
+
+#[cfg(unix)]
+pub(crate) fn is_mmap_range_resident(mmap: &MmapRaw, offset: usize, len: usize) -> bool {
+    probe_resident(mmap.as_ptr(), mmap.len(), offset, len)
+}
+
+#[cfg(not(unix))]
+pub(crate) fn is_mmap_range_resident(_mmap: &MmapRaw, _offset: usize, _len: usize) -> bool {
+    false
+}
+
+/// Whether every page touching `[offset, offset + len)` of a page-aligned mapping is resident in
+/// memory, using a 256-page stack buffer (zero allocation). Out-of-bounds ranges, unaligned
+/// slices, probe errors, and non-Unix platforms return `false`.
+pub fn is_mapped_range_resident(mapping: &[u8], offset: usize, len: usize) -> bool {
+    #[cfg(unix)]
+    {
+        probe_resident(mapping.as_ptr(), mapping.len(), offset, len)
+    }
+    #[cfg(not(unix))]
+    {
+        let _ = (mapping, offset, len);
+        false
+    }
 }
 
 #[cfg(not(unix))]

@@ -8,7 +8,7 @@ use bitview_types::{
 };
 use brk_types::{Bitcoin, BlockHash, Height, Sats};
 use serde::Serialize;
-use vecdb::ReadableVec;
+use vecdb::{ReadMode, ReadableVec};
 
 use crate::{Error, OptionData, Query, RepresentationId, Result};
 
@@ -106,7 +106,7 @@ impl Query {
         let state = self
             .plugins()
             .addresses
-            .read_state()
+            .read_state(ReadMode::Blocking)
             .ok_or_else(|| Error::updating())?;
         let pin = self.pin_safe_lengths()?;
         let end = pin.lengths().height;

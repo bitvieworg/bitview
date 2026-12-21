@@ -82,17 +82,9 @@ impl Reader {
                 return;
             }
             let data = &self._db.inner.data;
-            let mapping = data.mapping();
-            let mut states = Vec::new();
+            let space_id = data.mapping().as_ptr().addr() as u64;
             for run in runs {
-                if !include_lone
-                    || !super::residency::is_fully_resident(
-                        mapping,
-                        run.start,
-                        run.len(),
-                        &mut states,
-                    )
-                {
+                if super::residency::should_advise_range(space_id, run.start, run.len()) {
                     data.advise_read(run.start, run.len());
                 }
             }

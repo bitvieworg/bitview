@@ -8,6 +8,7 @@ use brk_types::{AddressBytes, OutputType, Vout};
 use rayon::prelude::*;
 use rustc_hash::FxHashMap;
 use tracing::error;
+use vecdb::ReadMode;
 
 use self::cache::AddressCache;
 use super::{ProcessedOutput, processed::ProcessedOutputData};
@@ -75,7 +76,7 @@ impl BlockAddresses {
             .try_for_each(|lookup| -> Result<()> {
                 lookup.type_index = processor
                     .stores
-                    .addr_index(lookup.output_type, &lookup.hash)?
+                    .addr_index(lookup.output_type, &lookup.hash, ReadMode::Blocking)?
                     .filter(|type_index| *type_index < lengths.to_type_index(lookup.output_type));
                 Ok(())
             })?;

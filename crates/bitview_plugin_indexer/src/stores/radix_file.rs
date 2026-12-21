@@ -9,6 +9,8 @@ use std::{
 use brk_error::{Error, Result};
 use brk_exit::Exit;
 use brk_store::set_nocache;
+use memmap2::Mmap;
+use vecdb::ReadMode;
 
 pub(super) const RADIX_HEADER_SIZE: u64 = 32;
 const FORMAT_VERSION: u32 = 1;
@@ -73,6 +75,9 @@ pub(super) fn read_checked_header<const N: usize>(
 ///   `8 - bucket_bits/8` big-endian bytes of the 8-byte key (`5 B` for 24-bit -> `9 B/entry`).
 pub(super) struct RadixTable {
     file: File,
+    /// The same bytes, for [`ReadMode::Resident`] only: block indexing looks up cold keys on every
+    /// core, and their page faults on one mapping took twice as long as `pread`.
+    mmap: Mmap,
     file_len: u64,
     frozen_count: u32,
     bucket_bits: u32,
@@ -109,8 +114,12 @@ impl RadixTable {
         if file_len != expected_len {
             return Err(Error::InvalidData(spec.length_mismatch));
         }
+        // SAFETY: the file is written to a `.tmp` path and renamed into place; a replacement is a
+        // new inode, so a mapped file is never changed or truncated.
+        let mmap = unsafe { Mmap::map(&file)? };
         Ok(Self {
             file,
+            mmap,
             file_len,
             frozen_count,
             bucket_bits,
@@ -163,7 +172,18 @@ impl RadixTable {
     }
 
     #[inline]
-    pub(super) fn get(&self, key: [u8; 8]) -> Result<Option<u32>> {
+    fn read_at(&self, buf: &mut [u8], pos: u64, mode: ReadMode) -> Result<()> {
+        if mode == ReadMode::Blocking {
+            return Ok(self.file.read_exact_at(buf, pos)?);
+        }
+        let pos = pos as usize;
+        mode.ready(|| rawdb::is_mapped_range_resident(&self.mmap, pos, buf.len()))?;
+        buf.copy_from_slice(&self.mmap[pos..pos + buf.len()]);
+        Ok(())
+    }
+
+    #[inline]
+    pub(super) fn get(&self, key: [u8; 8], mode: ReadMode) -> Result<Option<u32>> {
         let (bucket, needle) = if self.bucket_bits == 24 {
             let b = ((key[0] as usize) << 16) | ((key[1] as usize) << 8) | (key[2] as usize);
             (b, &key[3..8])
@@ -173,8 +193,7 @@ impl RadixTable {
         };
 
         let mut off_buf = [0u8; 8];
-        self.file
-            .read_exact_at(&mut off_buf, RADIX_HEADER_SIZE + (bucket as u64) * 4)?;
+        self.read_at(&mut off_buf, RADIX_HEADER_SIZE + (bucket as u64) * 4, mode)?;
         let start = u32::from_le_bytes(off_buf[0..4].try_into().unwrap());
         let end = u32::from_le_bytes(off_buf[4..8].try_into().unwrap());
         if start > end || end > self.entry_count {
@@ -196,7 +215,7 @@ impl RadixTable {
             heap_buf = vec![0u8; byte_len];
             &mut heap_buf
         };
-        self.file.read_exact_at(slice, read_pos)?;
+        self.read_at(slice, read_pos, mode)?;
 
         let es = self.entry_size;
         let sb = self.suffix_bytes;

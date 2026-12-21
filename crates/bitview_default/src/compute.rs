@@ -15,6 +15,7 @@ use bitview_plugin_bedrock::{
     WalkDependencies as BedrockWalkDependencies,
 };
 use bitview_plugin_blocks::Dependencies as BlocksDependencies;
+use bitview_plugin_blocks_v1::Dependencies as BlocksV1Dependencies;
 use bitview_plugin_coinflow::{
     Dependencies as CoinflowDependencies, ID as COINFLOW_ID, Vecs as Coinflow,
 };
@@ -118,7 +119,7 @@ impl DefaultPlugins {
     /// Mining's to complete runs Supply, Cointime's primary pass, one shared `UrpdWalk` across
     /// Coinflow, Cointime and Bedrock, then forks Bedrock's single-threaded entry-supply pass
     /// beside Rarity meter. The second of Addresses and UTXOs to complete computes Exposed. Both
-    /// scopes end once every plugin has.
+    /// scopes end once every plugin has; then the extended block rows copy from them.
     fn compute_dependents(&mut self, context: UpdateContext<'_>) -> Result<()> {
         brk_alloc::collect();
         let failed = Failed::default();
@@ -130,7 +131,22 @@ impl DefaultPlugins {
             rayon::scope(|scope| self.compute_in_pool(scope, threads, &failed, context))
         });
         joined?;
-        failed.into_inner().unwrap().map_or(Ok(()), Err)
+        failed.into_inner().unwrap().map_or(Ok(()), Err)?;
+        // Copies what the plugins above computed, so it runs once they all have.
+        timed_compute(
+            &mut *self.blocks_v1,
+            BlocksV1Dependencies {
+                indexer: &self.indexer,
+                inputs: &self.inputs,
+                outputs: &self.outputs,
+                mining: &self.mining,
+                transactions: &self.transactions,
+                pools: &self.pools,
+                price: &self.price,
+                utxo_set: &self.utxo_set,
+            },
+            context,
+        )
     }
 
     fn compute_in_pool<'t, 'e, 'r>(

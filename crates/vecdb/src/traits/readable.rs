@@ -1,6 +1,6 @@
 use std::result::Result;
 
-use crate::{AnyVec, ReadableBoxedVec, VecIndex, VecValue, cursor::Cursor};
+use crate::{AnyVec, Error, ReadMode, ReadableBoxedVec, VecIndex, VecValue, cursor::Cursor};
 
 /// Default number of values per chunked read.
 pub const READ_CHUNK_SIZE: usize = 4096;
@@ -231,6 +231,22 @@ pub trait ReadableVec<I: VecIndex, T: VecValue>: AnyVec {
         let mut result = None;
         self.for_each_range_dyn_at(index, index + 1, &mut |v| result = Some(v));
         result
+    }
+
+    /// [`Self::collect_one_at`] without waiting: the outer `None` when a lock is held or a page
+    /// it reads isn't in memory, and always for vecs that can't tell.
+    #[inline]
+    fn collect_one_resident_at(&self, _index: usize) -> Option<Option<T>> {
+        None
+    }
+
+    /// [`Self::collect_one_at`], waiting only if `mode` lets it.
+    #[inline]
+    fn collect_one_in(&self, index: usize, mode: ReadMode) -> Result<Option<T>, Error> {
+        match mode {
+            ReadMode::Blocking => Ok(self.collect_one_at(index)),
+            ReadMode::Resident => self.collect_one_resident_at(index).ok_or(Error::WouldBlock),
+        }
     }
 
     /// Collects the last value, or `None` if empty.

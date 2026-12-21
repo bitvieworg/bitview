@@ -45,7 +45,8 @@ impl Query {
         let header = bytes
             .first_chunk::<HEADER_SIZE>()
             .ok_or(Error::Internal("Indexed block smaller than a header"))?;
-        Self::verify_header(header, hash)?;
+        self.reader()
+            .verify_header(height, position, header, hash)?;
         Ok((bytes, position))
     }
 

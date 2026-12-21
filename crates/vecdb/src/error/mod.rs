@@ -76,6 +76,8 @@ pub enum Error {
     Underflow,
     #[error("{0}: publish_pending is unsupported when holes exist")]
     PendingWithHoles(String),
+    #[error("The read would wait for a lock or the disk")]
+    WouldBlock,
 }
 
 impl Error {

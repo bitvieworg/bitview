@@ -1,6 +1,7 @@
 #![doc = include_str!("../README.md")]
 
 use std::{
+    io,
     path::Path,
     thread::sleep,
     time::{Duration, Instant},
@@ -66,13 +67,16 @@ where
     P: ComputePluginSet + ReadOnlyClone,
     P::ReadOnly: QueryPluginSet + 'static,
 {
+    let fd_limit = raise_fd_limit();
     let config = Config::import()?;
 
     init(Some(&config.server.logs_path()))?;
+    if let Err(error) = fd_limit {
+        warn!("Can't raise the open-file limit: {error}");
+    }
     if let Some(ignored) = &config.ignored {
         warn!("{ignored}");
     }
-    raise_fd_limit();
 
     let exit = Exit::new();
     exit.install_signal_handlers();
@@ -94,7 +98,10 @@ where
 /// files. Only the soft limit, clamped to the hard limit: raising the hard limit
 /// requires `CAP_SYS_RESOURCE` and would fail on containers and unprivileged
 /// macOS processes.
-pub fn raise_fd_limit() {
+///
+/// Called before the [`Config`] import, whose reader sizes its open files by the limit, and so
+/// before logging starts: the caller logs the error.
+pub fn raise_fd_limit() -> io::Result<()> {
     const TARGET_NOFILE: libc::rlim_t = 15_000;
     let mut limit = libc::rlimit {
         rlim_cur: 0,
@@ -102,19 +109,17 @@ pub fn raise_fd_limit() {
     };
     // SAFETY: `getrlimit` fills the `rlimit` it is given.
     if unsafe { libc::getrlimit(libc::RLIMIT_NOFILE, &mut limit) } != 0 {
-        return;
+        return Err(io::Error::last_os_error());
     }
     let new_soft = limit.rlim_cur.max(TARGET_NOFILE).min(limit.rlim_max);
     if new_soft > limit.rlim_cur {
         limit.rlim_cur = new_soft;
         // SAFETY: `setrlimit` only reads the `rlimit` it is given.
         if unsafe { libc::setrlimit(libc::RLIMIT_NOFILE, &limit) } != 0 {
-            warn!(
-                "failed to raise NOFILE rlimit: {}",
-                std::io::Error::last_os_error()
-            );
+            return Err(io::Error::last_os_error());
         }
     }
+    Ok(())
 }
 
 /// Runs one process-lifetime plugin composition with resolved settings and a

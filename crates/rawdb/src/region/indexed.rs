@@ -30,7 +30,6 @@ struct Scratch {
     pages: Vec<Page>,
     #[cfg(not(target_os = "macos"))]
     bytes: Vec<u8>,
-    residency: Vec<u8>,
 }
 
 /// Writes `values` (sorted by index) into the region at `region_start` with `reserved` bytes, values at
@@ -142,7 +141,7 @@ fn write_chunk<T>(
     write_fn: &impl Fn(&T, &mut [u8]),
 ) -> io::Result<()> {
     let mapping = data.mapping();
-    let cached = is_fully_resident(mapping, first, len, &mut scratch.residency);
+    let cached = is_fully_resident(mapping, first, len);
     let pages = len / IO_PAGE;
     if scratch.pages.len() < pages {
         scratch.pages.resize(pages, Page::ZERO);
@@ -190,7 +189,7 @@ fn write_chunk<T>(
     store: &impl Fn(usize, &T),
     _write_fn: &impl Fn(&T, &mut [u8]),
 ) -> io::Result<()> {
-    if !is_fully_resident(data.mapping(), first, len, &mut scratch.residency) {
+    if !is_fully_resident(data.mapping(), first, len) {
         if scratch.bytes.len() < len {
             scratch.bytes.resize(len, 0);
         }

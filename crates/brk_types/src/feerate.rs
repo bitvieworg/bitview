@@ -64,6 +64,13 @@ impl FeeRate {
         self.0 == u64::MAX
     }
 
+    /// The rate, or 0 sat/vB where it is undefined: what mempool.space reports for a block without
+    /// fee-paying transactions, which the series leave undefined.
+    #[inline]
+    pub const fn or_zero(self) -> Self {
+        if self.is_nan() { Self::ZERO } else { self }
+    }
+
     /// A rate of whole sat/vB as that integer, exactly (no float on the way): one that isn't whole
     /// is a bug (checked in dev builds), rounded down in release.
     pub fn whole_sats(self) -> u64 {

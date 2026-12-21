@@ -18,8 +18,8 @@ use rustc_hash::FxHashMap;
 use tracing::info;
 use vecdb::{
     AnyExportableVec, AnyStoredVec, AnyVec, BytesVec, Database, ImportOptions, ImportableVec,
-    MutableVec, OverflowVec, OverflowVecValue, ReadOnlyClone, ReadableVec, Ro, Rw, Stamp,
-    StorageMode, VecIndex, WritableVec,
+    MutableVec, OverflowVec, OverflowVecValue, ReadMode, ReadOnlyClone, ReadableVec, Ro, Rw,
+    Stamp, StorageMode, VecIndex, WritableVec,
 };
 
 use super::SourcedAddrData;
@@ -264,9 +264,15 @@ macro_rules! addr_state_vecs {
 
         impl<M: StorageMode> AddrStateVecs<M> {
             /// An address's primary record, as last written: callers hold `stable`.
-            fn primary(&self, addr_type: OutputType, type_index: TypeIndex) -> Result<AddressState> {
+            fn primary(
+                &self,
+                addr_type: OutputType,
+                type_index: TypeIndex,
+                mode: ReadMode,
+            ) -> Result<AddressState> {
+                let index = usize::from(type_index);
                 match addr_type {
-                    $(OutputType::$variant => self.$field.collect_one(type_index.into()),)+
+                    $(OutputType::$variant => self.$field.collect_one_in(index, mode)?,)+
                     _ => None,
                 }
                 .ok_or_else(|| Error::UnsupportedType(addr_type.to_string()))
@@ -396,10 +402,13 @@ impl<M: StorageMode> AddrStateVecs<M> {
     /// Keeps the state and its sidecars from changing while a reader pairs them; holds the
     /// length they read through. Waits out a publication (a few milliseconds), not a write
     /// under the lock (a catch-up's or a rollback's): `None` then.
-    pub fn read(&self) -> Option<AddrStateRead<'_, M>> {
+    pub fn read(&self, mode: ReadMode) -> Option<AddrStateRead<'_, M>> {
         Some(AddrStateRead {
             vecs: self,
-            stable: self.stable.try_read_for(STABLE_READ_WAIT)?,
+            stable: match mode {
+                ReadMode::Blocking => self.stable.try_read_for(STABLE_READ_WAIT)?,
+                ReadMode::Resident => self.stable.try_read()?,
+            },
         })
     }
 
@@ -434,6 +443,7 @@ impl<M: StorageMode> AddrStateRead<'_, M> {
         &self,
         addr_type: OutputType,
         type_index: TypeIndex,
+        mode: ReadMode,
     ) -> Result<(FundedAddressData, bool)> {
         if let Some(changed) = self
             .stable
@@ -443,7 +453,7 @@ impl<M: StorageMode> AddrStateRead<'_, M> {
         {
             return Ok(*changed);
         }
-        self.stored_addr_data(addr_type, type_index)
+        self.stored_addr_data(addr_type, type_index, mode)
     }
 
     /// An address's data and whether it is funded, as stored: without the publication's
@@ -452,12 +462,18 @@ impl<M: StorageMode> AddrStateRead<'_, M> {
         &self,
         addr_type: OutputType,
         type_index: TypeIndex,
+        mode: ReadMode,
     ) -> Result<(FundedAddressData, bool)> {
         let vecs = self.vecs;
-        Ok(match vecs.primary(addr_type, type_index)?.decode() {
-            DecodedAddrState::Funded(index) => (vecs.funded.collect_one(index).data()?, true),
+        Ok(match vecs.primary(addr_type, type_index, mode)?.decode() {
+            DecodedAddrState::Funded(index) => {
+                let index = usize::from(index);
+                (vecs.funded.collect_one_in(index, mode)?.data()?, true)
+            }
             DecodedAddrState::ExtendedEmpty(index) => {
-                (vecs.extended_empty.collect_one(index).data()?.into(), false)
+                let index = usize::from(index);
+                let data = vecs.extended_empty.collect_one_in(index, mode)?.data()?;
+                (data.into(), false)
             }
             DecodedAddrState::Empty(data) => (data.into(), false),
         })

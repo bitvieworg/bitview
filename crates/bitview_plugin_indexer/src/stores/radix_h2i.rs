@@ -9,6 +9,7 @@ use std::{
 
 use bitview_primitives::{AddrHash, AddrTypeId, TypeIndex};
 use brk_error::{Error, Result};
+use vecdb::ReadMode;
 
 use super::radix_file::{HeaderErrors, RADIX_HEADER_SIZE, RadixSpec, RadixTable, RadixWriter};
 
@@ -62,8 +63,9 @@ impl RadixH2i {
     }
 
     #[inline]
-    pub(crate) fn get(&self, hash: &AddrHash) -> Result<Option<TypeIndex>> {
-        Ok(self.0.get((**hash).to_be_bytes())?.map(TypeIndex::from))
+    pub(crate) fn get(&self, hash: &AddrHash, mode: ReadMode) -> Result<Option<TypeIndex>> {
+        let index = self.0.get((**hash).to_be_bytes(), mode)?;
+        Ok(index.map(TypeIndex::from))
     }
 
     pub(crate) fn range(self: &Arc<Self>, range: impl RangeBounds<AddrHash>) -> RadixH2iRange {
@@ -409,7 +411,7 @@ mod tests {
 
         for &(k, ti) in &entries {
             assert_eq!(
-                table.get(&AddrHash::new(k)).unwrap(),
+                table.get(&AddrHash::new(k), ReadMode::Blocking).unwrap(),
                 Some(TypeIndex::from(ti))
             );
         }

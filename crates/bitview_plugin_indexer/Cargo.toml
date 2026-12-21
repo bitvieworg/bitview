@@ -29,6 +29,8 @@ crossbeam-channel = "0.5.17"
 fjall = { workspace = true }
 lz4_flex = { workspace = true, features = ["checked-decode"] }
 memchr = { workspace = true }
+memmap2 = { workspace = true }
+rawdb = { workspace = true }
 rayon = { workspace = true }
 rapidhash = { workspace = true }
 rustc-hash = { workspace = true }

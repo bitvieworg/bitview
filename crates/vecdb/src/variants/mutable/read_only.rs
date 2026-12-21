@@ -32,6 +32,18 @@ impl<V: TypedVec> ReadOnlyMutableVec<V> {
         debug_assert!(!self.has_pending.load(Ordering::Acquire));
         &self.vec
     }
+
+    /// What the published state says of `index`, if the stored values don't decide.
+    #[inline(always)]
+    fn resolve_overlay(state: &PublishedState<V::T>, index: usize) -> Option<Option<V::T>> {
+        if let Some(overlay) = state.pending.as_ref() {
+            if let Some(value) = overlay.get(index) {
+                return Some(Some(value));
+            }
+            return (index >= overlay.base_len).then_some(None);
+        }
+        (!state.holes.is_empty() && state.holes.contains(&index)).then_some(None)
+    }
 }
 
 impl<V> StoredVec for MutableVec<V>
@@ -187,19 +199,19 @@ where
     #[inline(always)]
     fn collect_one_at(&self, index: usize) -> Option<V::T> {
         let state = self.published.read();
-        if let Some(overlay) = state.pending.as_ref() {
-            if let Some(value) = overlay.get(index) {
-                return Some(value);
-            }
-            if index >= overlay.base_len {
-                return None;
-            }
-            return self.vec.collect_one_at(index);
-        }
-        if !state.holes.is_empty() && state.holes.contains(&index) {
-            return None;
+        if let Some(resolved) = Self::resolve_overlay(&state, index) {
+            return resolved;
         }
         self.vec.collect_one_at(index)
+    }
+
+    #[inline]
+    fn collect_one_resident_at(&self, index: usize) -> Option<Option<V::T>> {
+        let state = self.published.try_read()?;
+        if let Some(resolved) = Self::resolve_overlay(&state, index) {
+            return Some(resolved);
+        }
+        self.vec.collect_one_resident_at(index)
     }
 
     fn read_into_at(&self, from: usize, to: usize, buf: &mut Vec<V::T>) {

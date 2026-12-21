@@ -449,6 +449,9 @@ impl Indexer {
             from = from.min(Height::from(newest));
         }
         let mut next = height.incremented();
+        if from < next {
+            self.reader.close_blk_files();
+        }
         let positions = self.vecs.blocks.position.collect_range(from, next);
         for (height, position) in (u32::from(from)..).map(Height::from).zip(positions) {
             if !holds_block(&self.reader, position, &hash_at(height))? {

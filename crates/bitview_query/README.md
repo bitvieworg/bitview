@@ -19,7 +19,7 @@ let (status, _settled) = query.block_status(&hash)?;
 
 let tx = query.resolve_transaction(&txid)?;
 
-let stats = query.addr(address)?;
+let stats = query.addr(address, ReadMode::Blocking)?;
 ```
 
 ## Async Usage

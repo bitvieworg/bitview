@@ -17,9 +17,12 @@ brk_rpc = { workspace = true }
 brk_types = { workspace = true }
 crossbeam-channel = "0.5.17"
 derive_more = { workspace = true }
+libc = { workspace = true }
+memmap2 = { workspace = true }
 rawdb = { workspace = true }
 parking_lot = { workspace = true }
 rustc-hash = { workspace = true }
+tracing = { workspace = true }
 
 [package.metadata.bitview]
 standalone = true

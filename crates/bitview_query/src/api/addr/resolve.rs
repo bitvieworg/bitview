@@ -1,6 +1,7 @@
 use bitview_plugin_indexer::SafeLengths;
 use bitview_primitives::{AddrHash, TypeIndex};
 use brk_types::{AddressBytes, OutputType};
+use vecdb::ReadMode;
 
 use crate::{Query, Result, check_bound};
 
@@ -10,10 +11,12 @@ impl Query {
         &self,
         bytes: &AddressBytes,
         pin: &SafeLengths,
+        mode: ReadMode,
     ) -> Result<Option<(OutputType, TypeIndex)>> {
         let output_type = OutputType::from(bytes);
         let hash = AddrHash::from(bytes);
-        let Some(type_index) = self.indexer().stores().addr_index(output_type, &hash)? else {
+        let stores = self.indexer().stores();
+        let Some(type_index) = stores.addr_index(output_type, &hash, mode)? else {
             return Ok(None);
         };
         let bound = pin.lengths().to_type_index(output_type);

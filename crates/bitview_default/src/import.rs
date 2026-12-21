@@ -6,6 +6,7 @@ use bitview_plugin_addresses::{ID as ADDRESSES_ID, Vecs as Addresses};
 use bitview_plugin_age::{ID as AGE_ID, Vecs as Age};
 use bitview_plugin_bedrock::{ID as BEDROCK_ID, Vecs as Bedrock};
 use bitview_plugin_blocks::{ID as BLOCKS_ID, Vecs as Blocks};
+use bitview_plugin_blocks_v1::{ID as BLOCKS_V1_ID, Vecs as BlocksV1};
 use bitview_plugin_coinflow::{ID as COINFLOW_ID, Vecs as Coinflow};
 use bitview_plugin_cointime::{ID as COINTIME_ID, Vecs as Cointime};
 use bitview_plugin_entry::{ID as ENTRY_ID, Vecs as Entry};
@@ -51,6 +52,8 @@ impl DefaultPlugins {
         let blocks = timed_import(BLOCKS_ID, || Blocks::import(context, &indexer, &mappings))?;
 
         let silent_payments = timed_import(SILENT_PAYMENTS_ID, || SilentPayments::import(context))?;
+
+        let blocks_v1 = timed_import(BLOCKS_V1_ID, || BlocksV1::import(context))?;
 
         let window_starts = mappings.lookback.window_starts();
 
@@ -300,6 +303,7 @@ impl DefaultPlugins {
             addresses,
             supply,
             pools,
+            blocks_v1,
             patoshi,
             exposed,
             cointime,

@@ -46,6 +46,33 @@ impl Region {
         self.0.access.read_recursive()
     }
 
+    #[inline(always)]
+    fn read_range_locked<R>(
+        &self,
+        _access: &RwLockReadGuard<'_, ()>,
+        offset: usize,
+        len: usize,
+        require_resident: bool,
+        f: impl FnOnce(&[u8]) -> R,
+    ) -> Option<R> {
+        // SAFETY: `_access` keeps start and reservation stable; the length only grows under it.
+        let (start, region_len, _) = unsafe { self.0.bounds() };
+        if len > region_len || offset > region_len - len {
+            return None;
+        }
+        let db = self.db();
+        let mmap = db.inner.data.mapping();
+        // A page can still be evicted between this check and the read: one harmless fault.
+        if require_resident && !residency::is_mmap_range_resident(mmap, start + offset, len) {
+            return None;
+        }
+        // SAFETY: the range lies within the region, `_access` prevents changes to these bytes (but
+        // for unread writes, which never write them), and the mapping never moves.
+        Some(f(unsafe {
+            slice::from_raw_parts(mmap.as_ptr().add(start + offset), len)
+        }))
+    }
+
     /// Runs `f` on the `len` bytes at `offset`, borrowing nothing else: a value read this way
     /// never overlaps [`Self::write_indexed_unread`]'s writes of other values. `None` when the
     /// region does not hold them (a truncation may win the race against a length read earlier).
@@ -55,20 +82,24 @@ impl Region {
         len: usize,
         f: impl FnOnce(&[u8]) -> R,
     ) -> Option<R> {
-        let db = self.db();
-        let data = &db.inner.data;
-        let _access = self.read_lock();
-        // SAFETY: access keeps start and reservation stable; the length only grows under it.
-        let (start, region_len, _) = unsafe { self.0.bounds() };
-        if len > region_len || offset > region_len - len {
-            return None;
-        }
-        let mmap = data.mapping();
-        // SAFETY: the range lies within the region, access prevents changes to these bytes (but
-        // for unread writes, which never write them), and the mapping never moves.
-        Some(f(unsafe {
-            slice::from_raw_parts(mmap.as_ptr().add(start + offset), len)
-        }))
+        self.read_range_locked(&self.read_lock(), offset, len, false, f)
+    }
+
+    /// Runs `f` on the bytes in `range`, without blocking on the region lock and only when every
+    /// VM page covering `range` is resident in memory (`mincore`).
+    pub fn try_read_resident<R>(
+        &self,
+        range: std::ops::Range<usize>,
+        f: impl FnOnce(&[u8]) -> R,
+    ) -> Option<R> {
+        let len = range.end.checked_sub(range.start)?;
+        self.read_range_locked(
+            &self.0.access.try_read_recursive()?,
+            range.start,
+            len,
+            true,
+            f,
+        )
     }
 
     pub fn open_db_read_only_file(&self) -> Result<File> {

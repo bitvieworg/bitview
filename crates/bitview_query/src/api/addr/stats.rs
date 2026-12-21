@@ -2,13 +2,16 @@ use bitview_plugin_addresses::FundedAddressData;
 use bitview_primitives::{TxOutIndex, TypeIndex};
 use bitview_types::{AddressChainStats, AddressStats};
 use brk_types::{Address, Cents, Dollars, OutputType, Sats};
-use vecdb::ReadableVec;
+use vecdb::{ReadMode, ReadableVec};
 
 use super::parse_addr;
 use crate::{Error, OptionData, Query, Result};
 
 impl Query {
-    pub fn addr(&self, addr: Address) -> Result<AddressStats> {
+    /// An address's balance and counts. In [`ReadMode::Resident`] it errs rather than wait for a
+    /// lock, the disk or a view of a mempool at another tip than the chain's. One exception: the
+    /// first request after a publication builds its read bounds, from a row that update wrote.
+    pub fn addr(&self, addr: Address, mode: ReadMode) -> Result<AddressStats> {
         let bytes = parse_addr(&addr)?;
         // The mempool first (it never leads the chain), then the address state, published with the
         // lengths under this lock, then the pin: the state and the pin are of one publication, and
@@ -17,19 +20,20 @@ impl Query {
         let state = self
             .plugins()
             .addresses
-            .read_state()
+            .read_state(mode)
             .ok_or_else(|| Error::updating())?;
         let pin = self.pin_safe_lengths()?;
         // Only a rollback, a failed write or a long catch-up leaves it at another length.
         if state.written() != Some(pin.lengths().height) {
             return Err(Error::updating());
         }
-        let (type_index, data, funded) = match self.find_addr_bytes(&bytes, &pin)? {
+        let (type_index, data, funded) = match self.find_addr_bytes(&bytes, &pin, mode)? {
             Some((output_type, index)) => {
-                let (mut data, mut funded) = state.addr_data(output_type, index)?;
+                let (mut data, mut funded) = state.addr_data(output_type, index, mode)?;
                 // The genesis output, which the address's record and every supply leave out as
                 // Bitcoin Core does, counted as its address's as explorers (Esplora) count it and
                 // as its UTXOs list it; at no price, so no realized cap.
+                mode.ready(|| index != TypeIndex::new(0))?;
                 if let Some(value) = self.genesis_output_of(output_type, index)? {
                     data.receive_outputs(value, Cents::ZERO, 1);
                     funded = true;
@@ -40,6 +44,11 @@ impl Query {
             None => Default::default(),
         };
         drop(state);
+        mode.ready(|| {
+            mempool
+                .as_deref()
+                .is_none_or(|pool| pool.tip() == Some(pin.tip()))
+        })?;
         let mempool_stats = self.with_pending(mempool.as_deref(), &pin, |mempool, view| {
             mempool.addr_stats(&bytes, view)
         })?;

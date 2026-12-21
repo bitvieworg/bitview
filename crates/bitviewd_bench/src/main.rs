@@ -5,7 +5,7 @@ use brk_error::Result;
 use brk_exit::Exit;
 use brk_logger::init;
 use std::process::ExitCode;
-use tracing::info;
+use tracing::{info, warn};
 use vecdb::Budgeted;
 
 mod benchmark;
@@ -25,6 +25,7 @@ fn main() -> ExitCode {
 }
 
 fn run() -> Result<()> {
+    let fd_limit = raise_fd_limit();
     let (
         RunConfig {
             reader,
@@ -39,7 +40,9 @@ fn run() -> Result<()> {
     )])?;
     Budgeted::init_global(cache_budget)?;
     init(Some(&server.logs_path()))?;
-    raise_fd_limit();
+    if let Err(error) = fd_limit {
+        warn!("Can't raise the open-file limit: {error}");
+    }
     let data_path = server.data_path;
     let client = reader.client();
     client.wait_for_synced_node()?;

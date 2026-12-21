@@ -328,6 +328,7 @@ dependencies = [
  "bitview_plugin_age",
  "bitview_plugin_bedrock",
  "bitview_plugin_blocks",
+ "bitview_plugin_blocks_v1",
  "bitview_plugin_coinflow",
  "bitview_plugin_cointime",
  "bitview_plugin_entry",
@@ -527,6 +528,27 @@ dependencies = [
 ]
 
 [[package]]
+name = "bitview_plugin_blocks_v1"
+version = "0.14.0"
+dependencies = [
+ "bitview_compute",
+ "bitview_plugin",
+ "bitview_plugin_indexer",
+ "bitview_plugin_inputs",
+ "bitview_plugin_mining",
+ "bitview_plugin_outputs",
+ "bitview_plugin_pools",
+ "bitview_plugin_price",
+ "bitview_plugin_transactions",
+ "bitview_plugin_utxo_set",
+ "bitview_traversable",
+ "brk_error",
+ "brk_types",
+ "vecdb",
+ "zerocopy",
+]
+
+[[package]]
 name = "bitview_plugin_coinflow"
 version = "0.14.0"
 dependencies = [
@@ -654,7 +676,9 @@ dependencies = [
  "crossbeam-channel",
  "lz4_flex",
  "memchr",
+ "memmap2",
  "rapidhash",
+ "rawdb",
  "rayon",
  "rustc-hash",
  "schemars",
@@ -1035,10 +1059,10 @@ dependencies = [
  "bitview_plugin_addresses",
  "bitview_plugin_age",
  "bitview_plugin_blocks",
+ "bitview_plugin_blocks_v1",
  "bitview_plugin_coinflow",
  "bitview_plugin_cointime",
  "bitview_plugin_indexer",
- "bitview_plugin_inputs",
  "bitview_plugin_mappings",
  "bitview_plugin_mining",
  "bitview_plugin_outputs",
@@ -1404,9 +1428,12 @@ dependencies = [
  "brk_types",
  "crossbeam-channel",
  "derive_more",
+ "libc",
+ "memmap2",
  "parking_lot",
  "rawdb",
  "rustc-hash",
+ "tracing",
 ]
 
 [[package]]
