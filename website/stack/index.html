@@ -9,6 +9,9 @@
     <meta name="apple-mobile-web-app-title" content="Bitview" />
     <meta name="apple-mobile-web-app-capable" content="yes" />
     <!-- /launch -->
+    <!-- modules -->
+    <link rel="modulepreload" fetchpriority="low" href="/assets/read.js" />
+    <!-- /modules -->
     <meta name="viewport" content="width=device-width, initial-scale=1" />
     <meta name="routes" content="listed" />
     <!-- (What the server writes for each address, the page's and each section's, from page-info.json.gz, which scripts/home.mjs writes from these and the page's headings.) -->
@@ -1917,6 +1920,7 @@
 
     <script type="module">
       // @ts-check
+      import { json } from "/assets/read.js";
       const $ = (/** @type {string} */ id) => /** @type {HTMLElement} */ (document.getElementById(id));
       const DAY = 86_400_000, ORIGIN = Date.UTC(2009, 0, 1);
       const MONTHS = ["Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct", "Nov", "Dec"];
@@ -3112,15 +3116,8 @@
 
       async function load() {
         try {
-          const read = async (/** @type {string} */ id, /** @type {AbortSignal | undefined} */ signal = undefined) => {
-            // Unreached, said as such: fetch's own TypeError, not one of the page's.
-            const response = await fetch(`/api/series/${id}/day1`, { signal }).catch((error) => {
-              throw error instanceof TypeError ? Object.assign(new Error("this server couldn't be reached"), { name: "Unreached" }) : error;
-            });
-            const body = await response.json().catch(() => null);
-            if (!response.ok) throw new Error(body?.error?.message ?? `The server answered ${response.status}.`);
-            return /** @type {{ start: number, data: (number | null)[] }} */ (body);
-          };
+          const read = async (/** @type {string} */ id, /** @type {AbortSignal | undefined} */ signal = undefined) =>
+            /** @type {{ start: number, data: (number | null)[] }} */ (await json(`/api/series/${id}/day1`, { signal }));
           // The smart plan's series only for it: a stalled answer never holds the plain calculator.
           const prices = await read("price");
           const data = prices.data, start = prices.start;
@@ -3131,14 +3128,14 @@
           price = new Float64Array(last + 1);
           for (let day = first; day <= last; day++) price[day] = /** @type {number} */ (data[day - start]);
           const signal = AbortSignal.timeout(8000);
-          const why = await Smart.prepare((id) => read(id, signal)).then(() => "", (error) => (error instanceof Error && error.name !== "TimeoutError" ? error.message : "its series couldn't be read"));
+          const why = await Smart.prepare((id) => read(id, signal)).then(() => "", (error) => (signal.aborted ? "Its series didn't answer in time." : error instanceof Error ? error.message : "Its series couldn't be read."));
           comparable = !why;
           // One first day for the whole page: every plan on it has both to compare.
           if (comparable) first = Smart.since();
           $("smart-fine").textContent = Smart.words.fine;
           if (!comparable) {
-            $("verdict").textContent = `Unavailable: ${why}.`;
-            $("versus").innerHTML = `<em class="badge smart">Smart</em> unavailable: ${why}`;
+            $("verdict").textContent = `Unavailable. ${why}`;
+            $("versus").innerHTML = `<em class="badge smart">Smart</em> unavailable. ${why}`;
             /** @type {HTMLButtonElement} */ (document.querySelector('[data-atlas="edge"]')).disabled = true;
           }
           $("since").textContent = comparable
@@ -3163,7 +3160,7 @@
           $("today-card").hidden = true;
           for (const bone of document.querySelectorAll(".bone")) bone.replaceWith("—");
           $("failed").replaceChildren(
-            error instanceof Error && error.name === "Unreached" ? "This server couldn't be reached. " : `The daily price couldn't be read: ${error instanceof Error ? error.message : error}. `,
+            `The daily price couldn't be read. ${error instanceof Error ? error.message : error} `,
             Object.assign(document.createElement("button"), { type: "button", className: "pill action", textContent: "Try again", onclick: () => location.reload() }),
           );
           $("calculator").setAttribute("aria-busy", "false");
