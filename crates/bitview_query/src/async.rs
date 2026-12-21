@@ -19,16 +19,9 @@ impl AsyncQuery {
             .1
             .unwrap_or_else(|| Instant::now() + Query::READ_TIMEOUT)
     }
-    /// Read on a blocking worker within the read deadline. Actions use `run`.
-    pub async fn read<F, T>(&self, f: F) -> Result<T>
-    where
-        F: FnOnce(&Query) -> Result<T> + Send + 'static,
-        T: Send + 'static,
-    {
-        self.read_with_admission(None, f).await
-    }
-
-    pub async fn read_with_admission<F, T>(
+    /// Read on a blocking worker within the read deadline, waiting first for one of `admission`'s
+    /// permits when given. Actions use `run`.
+    pub async fn read<F, T>(
         &self,
         admission: Option<&Arc<Semaphore>>,
         f: F,

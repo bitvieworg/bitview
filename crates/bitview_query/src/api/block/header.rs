@@ -48,21 +48,6 @@ impl Query {
             .map_err(|_| Error::Internal("Failed to decode block header"))
     }
 
-    /// Decode exactly one header and bind its fields to the indexed block hash.
-    /// Successful decoding alone does not detect a wrong blk-file position or
-    /// changed header bytes. Fail before returning or parsing dependent data.
-    pub(super) fn decode_header(
-        &self,
-        height: Height,
-        position: BlkPosition,
-        bytes: &[u8],
-        expected_hash: &BlockHash,
-    ) -> Result<BlockHeader> {
-        self.reader()
-            .verify_header(height, position, bytes, expected_hash)?;
-        parse_header(bytes)
-    }
-
     /// Where the published block at `height` begins in the node's block files.
     pub(super) fn block_position(&self, height: Height, guard: &ReadPin) -> Result<BlkPosition> {
         check_bound(guard, height, guard.lengths().height)?;

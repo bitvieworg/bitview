@@ -25,11 +25,20 @@ All notable changes to Bitview will be documented in this file.
   that asks for their schemas enables it.
 - Log targets follow the crate names: a `RUST_LOG` filter naming a `brk_*` target needs its `bitview_*` name.
 
+- `bitview_query`: `AsyncQuery::read` takes the semaphore to wait for first, or `None`, and `read_with_admission` is gone:
+  `read(f)` becomes `read(None, f)`.
+
 #### Server routes
 
 - `/health` answers `"service": "bitview"` (was `"brk"`): a monitor or script matching the old value needs the new one.
 - `/api/server/disk` answers `bitview` and `bitview_bytes`; `brk` and `brk_bytes` hold the same values, deprecated,
   and are answered until at least June 2027.
+
+### Performance
+
+- `/api/blocks`, `/api/blocks/{height}` and `/api/block/{hash}` are answered from the stored block rows and no longer read
+  the block files: about 28% faster in memory and 14-17% faster cold (medians, M4). Their answers are unchanged.
+- `/health` answers without handing over to a worker thread: its slowest 1% beside a heavy load goes from 827 to 600 µs.
 
 ## [v2026.12.2](https://github.com/bitvieworg/bitview/releases/tag/v2026.12.2) - 2026-12-21
 

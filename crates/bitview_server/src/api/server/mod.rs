@@ -27,7 +27,7 @@ mod logs;
 pub(super) fn add_routes(router: ApiRouter<AppState>) -> ApiRouter<AppState> {
     router.api_route("/health", get_with(
         async |_: Empty, RequestState(state): RequestState| -> Result<Response> {
-            let sync = state.query.read(|q| q.sync_status()).await?;
+            let sync = state.query.sync(|q| q.sync_status())?;
             let uptime = state.started_instant.elapsed();
             let timestamp = Timestamp::now().to_string();
             let mut response = Json(Health {
