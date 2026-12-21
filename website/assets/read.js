@@ -13,8 +13,10 @@ export async function answered(url, { signal, limit = 30_000, ...init } = {}) {
   try {
     return await fetch(url, { ...init, signal: joined });
   } catch (error) {
-    // Told by the signal: browsers name an aborted fetch differently.
-    throw late.signal.aborted ? new Error("This server didn't answer in time.") : error;
+    // Told by the signal: browsers name an aborted fetch differently. A fetch that never reached a server fails as its own
+    // TypeError, in the browser's words ("Failed to fetch", "Load failed").
+    if (late.signal.aborted) throw new Error("This server didn't answer in time.");
+    throw error instanceof TypeError ? new Error("This server couldn't be reached.") : error;
   } finally {
     clearTimeout(timer);
   }
@@ -28,11 +30,10 @@ export async function json(url, init) {
 }
 
 /**
- * A failed read said in the page's words, and a Try again that calls `again`. A fetch that never reached the server
- * fails as a TypeError, in the browser's words.
+ * A failed read said in the page's words, and a Try again that calls `again`.
  * @param {unknown} error @param {() => void} again @param {string} [className] the button's
  */
 export const failed = (error, again, className = "") => [
-  Object.assign(document.createElement("p"), { textContent: error instanceof TypeError ? "This server couldn't be reached." : error instanceof Error ? error.message : String(error) }),
+  Object.assign(document.createElement("p"), { textContent: error instanceof Error ? error.message : String(error) }),
   Object.assign(document.createElement("button"), { type: "button", className, textContent: "Try again", onclick: again }),
 ];
