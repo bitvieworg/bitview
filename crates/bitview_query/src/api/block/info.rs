@@ -7,13 +7,12 @@ use bitcoin::{
 };
 use bitview_plugin_blocks_v1::{BlockV1Row, START_BYTES};
 use bitview_plugin_pools::pools;
-use bitview_primitives::{Bytes32, Difficulty, Lengths, PoolSlug};
 use bitview_api::{BlockExtras, BlockHeader, BlockInfo, BlockInfoV1, BlockPool};
-use bitview_primitives::{BlkPosition, BlockHash, Cents, CheckedSub, Dollars, FeeRate, Height, Hex, Sats, Timestamp, TxIndex, Weight, Weight32};
+use bitview_primitives::{BlkPosition, BlockHash, Cents, CheckedSub, Dollars, FeeRate, Height, Hex, PoolSlug, Sats, Timestamp, TxIndex, Weight};
 use vecdb::{ReadableVec, VecIndex, VecValue};
 
 use super::{
-    AdjacentRows, StaleBlocks,
+    StaleBlocks,
     coinbase::Coinbase,
     header::{HEADER_SIZE, stored_header},
 };
@@ -39,6 +38,24 @@ fn read_heights<I: VecIndex, T: VecValue>(
 #[inline]
 fn is_contiguous(rows: &[usize]) -> bool {
     rows.len() <= 1 || rows[rows.len() - 1] - rows[0] + 1 == rows.len()
+}
+
+fn block_info(height: Height, row: &BlockV1Row, id: BlockHash, header: BlockHeader) -> BlockInfo {
+    BlockInfo {
+        id,
+        height,
+        version: header.version,
+        timestamp: Timestamp::from(row.timestamp),
+        bits: header.bits,
+        nonce: header.nonce,
+        difficulty: row.difficulty,
+        merkle_root: header.merkle_root,
+        tx_count: row.tx_count,
+        size: u64::from(row.size),
+        weight: Weight::from(u64::from(row.weight)),
+        previous_block_hash: (height != Height::ZERO).then_some(header.previous_block_hash),
+        median_time: Timestamp::from(row.median_time),
+    }
 }
 
 /// Applies per-request mutable overlays (stale-block orphans and block audit summary) onto a
@@ -99,28 +116,19 @@ impl Query {
         end: usize,
         guard: &ReadPin,
     ) -> Result<Vec<BlockInfo>> {
-        let heights: Vec<usize> = (begin..end).collect();
-        let tx_rows = AdjacentRows::new(&heights, guard.lengths().height.to_usize());
-        BlockColumns::prefetch(self, &heights, &tx_rows);
-        self.indexer().vecs().blocks.blockhash.prefetch_all_at(&heights);
-        let columns = BlockColumns::capture_heights(self, heights, &tx_rows, guard.lengths())?;
-        let blockhashes = self.indexer().vecs().blocks.blockhash.collect_range_at(begin, end);
-        if blockhashes.len() != columns.len() {
-            return Err(Error::Internal("Incomplete block data"));
+        debug_assert!(end <= guard.lengths().height.to_usize());
+        let count = end.saturating_sub(begin);
+        if count == 0 {
+            return Ok(Vec::new());
         }
-        let places: Vec<_> = columns
-            .positions
-            .iter()
-            .map(|&position| (position, HEADER_SIZE))
-            .collect();
-        let raw_headers = self.reader().read_raw_batch(&places)?;
-        let mut blocks = Vec::with_capacity(columns.len());
-        for i in (0..columns.len()).rev() {
-            let id = blockhashes[i];
-            let height = Height::from(columns.heights[i]);
-            let header =
-                self.decode_header(height, columns.positions[i], &raw_headers[i], &id)?;
-            blocks.push(columns.info(i, id, header));
+        let rows = self.plugins().blocks_v1.rows.collect_range_at(begin, end);
+        if rows.len() != count {
+            return Err(Error::Internal("Incomplete block v1 row data"));
+        }
+        let mut blocks = Vec::with_capacity(count);
+        for (offset, row) in rows.iter().enumerate().rev() {
+            let (id, header) = stored_header(&row.start[..HEADER_SIZE])?;
+            blocks.push(block_info(Height::from(begin + offset), row, id, header));
         }
         Ok(blocks)
     }
@@ -185,22 +193,7 @@ impl Query {
                 } = Coinbase::parse_prefix(rest)
                     .ok_or(Error::Internal("Failed to decode coinbase transaction"))?;
 
-                let info = BlockInfo {
-                    id,
-                    height,
-                    version: header.version,
-                    timestamp: Timestamp::from(row.timestamp),
-                    bits: header.bits,
-                    nonce: header.nonce,
-                    difficulty: row.difficulty,
-                    merkle_root: header.merkle_root,
-                    tx_count,
-                    size: u64::from(row.size),
-                    weight: Weight::from(u64::from(row.weight)),
-                    previous_block_hash: (height != Height::ZERO)
-                        .then_some(header.previous_block_hash),
-                    median_time: Timestamp::from(row.median_time),
-                };
+                let info = block_info(height, row, id, header);
                 let (weight, size) = (info.weight, info.size);
                 let total_fees = Sats::from(row.total_fees);
                 let fee_range = row.fee_range.map(FeeRate::from_milli);
@@ -326,119 +319,5 @@ impl Query {
             ));
         }
         Ok(count.size())
-    }
-}
-
-/// The columns of blocks at strictly ascending `heights`, captured complete under one pin.
-struct BlockColumns {
-    heights: Vec<usize>,
-    difficulties: Vec<Difficulty>,
-    sizes: Vec<Bytes32>,
-    weights: Vec<Weight32>,
-    positions: Vec<BlkPosition>,
-    tx_counts: Vec<u32>,
-    timestamps: Vec<Timestamp>,
-    median_times: Vec<Timestamp>,
-}
-
-impl BlockColumns {
-    fn prefetch(query: &Query, heights: &[usize], tx_rows: &AdjacentRows) {
-        if heights.is_empty() {
-            return;
-        }
-        let vecs = query.indexer().vecs();
-        let blocks = &vecs.blocks;
-        blocks.difficulty.prefetch_all_at(heights);
-        blocks.size.prefetch_all_at(heights);
-        blocks.weight.prefetch_all_at(heights);
-        blocks.position.prefetch_all_at(heights);
-        vecs.transactions
-            .first_tx_index
-            .prefetch_all_at(tx_rows.as_slice());
-        blocks.timestamp.prefetch_all_at(heights);
-        blocks.median_time.prefetch_all_at(heights);
-    }
-
-    /// Blocks at strictly ascending `heights` within the published heights of `safe`. Callers
-    /// issue [`Self::prefetch`] alongside any other columns they read.
-    fn capture_heights(
-        query: &Query,
-        heights: Vec<usize>,
-        tx_rows: &AdjacentRows,
-        safe: Lengths,
-    ) -> Result<Self> {
-        let height_len = safe.height.to_usize();
-        debug_assert!(heights.windows(2).all(|w| w[0] < w[1]));
-        debug_assert!(heights.last().is_none_or(|&h| h < height_len));
-        let count = heights.len();
-        let contiguous = is_contiguous(&heights);
-        let tx_slice = tx_rows.as_slice();
-        let tx_contiguous = is_contiguous(tx_slice);
-        let vecs = query.indexer().vecs();
-        let blocks = &vecs.blocks;
-        let difficulties = read_heights(&blocks.difficulty, &heights, contiguous);
-        let sizes = read_heights(&*blocks.size, &heights, contiguous);
-        let weights = read_heights(&*blocks.weight, &heights, contiguous);
-        let positions = read_heights(&blocks.position, &heights, contiguous);
-        let first_tx_indexes = read_heights(&vecs.transactions.first_tx_index, tx_slice, tx_contiguous);
-        let timestamps = read_heights(&blocks.timestamp, &heights, contiguous);
-        let median_times = read_heights(&blocks.median_time, &heights, contiguous);
-
-        // The published bounds cover these columns; validate returned lengths
-        // before indexing so incomplete local data cannot produce partial rows.
-        if [
-            difficulties.len(),
-            sizes.len(),
-            weights.len(),
-            positions.len(),
-            timestamps.len(),
-            median_times.len(),
-        ]
-        .into_iter()
-        .any(|len| len != count)
-            || first_tx_indexes.len() != tx_rows.as_slice().len()
-        {
-            return Err(Error::Internal("Incomplete block data"));
-        }
-
-        let tx_counts = tx_rows
-            .spans(&heights, &first_tx_indexes, safe.tx_index)
-            .map(|(first, next)| Query::block_tx_count(first, next, safe.tx_index))
-            .collect::<Result<Vec<_>>>()?;
-
-        Ok(Self {
-            heights,
-            difficulties,
-            sizes,
-            weights,
-            positions,
-            tx_counts,
-            timestamps,
-            median_times,
-        })
-    }
-
-    fn len(&self) -> usize {
-        self.heights.len()
-    }
-
-    /// Row `i` with its verified header.
-    fn info(&self, i: usize, id: BlockHash, header: BlockHeader) -> BlockInfo {
-        let height = Height::from(self.heights[i]);
-        BlockInfo {
-            id,
-            height,
-            version: header.version,
-            timestamp: self.timestamps[i],
-            bits: header.bits,
-            nonce: header.nonce,
-            difficulty: *self.difficulties[i],
-            merkle_root: header.merkle_root,
-            tx_count: self.tx_counts[i],
-            size: u64::from(*self.sizes[i]),
-            weight: self.weights[i].into(),
-            previous_block_hash: (height != Height::ZERO).then_some(header.previous_block_hash),
-            median_time: self.median_times[i],
-        }
     }
 }

@@ -28,7 +28,7 @@ let stats = query.addr(address, ReadMode::Blocking)?;
 let async_query = AsyncQuery::build(&plugins, mempool);
 
 // Run a read with deadline-bounded publication protection.
-let result = async_query.read(move |q| q.resolve_block_hash(height)).await;
+let result = async_query.read(None, move |q| q.resolve_block_hash(height)).await;
 ```
 
 `with_deadline(Instant)` creates a cheap request-local query view sharing the
@@ -56,8 +56,8 @@ lookup of it answers 503. A transaction lookup past a lowered publication (a
 rollback rewriting its rows) asks the pool too, and answers 503 only when the
 pool doesn't hold it pending.
 
-`read` and `read_with_admission` execute the query closure once on a blocking
-worker. Calls in one closure take their own pins and can observe different
+`read` executes the query closure once on a blocking worker, first waiting for a
+permit of the semaphore it is given, if any. Calls in one closure take their own pins and can observe different
 publications. Resolve snapshots inside the closure. Use `run` for actions and
 already-prepared immutable work. Running work keeps its pin and admission until
 it finishes, even after HTTP cancellation. The synchronous data layer needs no
