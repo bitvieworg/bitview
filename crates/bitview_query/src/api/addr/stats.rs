@@ -9,7 +9,8 @@ use crate::{Error, OptionData, Query, Result};
 
 impl Query {
     /// An address's balance and counts. In [`ReadMode::Resident`] it errs rather than wait for a
-    /// lock, the disk or a view of a mempool at another tip than the chain's.
+    /// lock, the disk or a view of a mempool at another tip than the chain's. One exception: the
+    /// first request after a publication builds its read bounds, from a row that update wrote.
     pub fn addr(&self, addr: Address, mode: ReadMode) -> Result<AddressStats> {
         let bytes = parse_addr(&addr)?;
         // The mempool first (it never leads the chain), then the address state, published with the

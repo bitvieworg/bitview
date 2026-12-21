@@ -133,8 +133,7 @@ impl Query {
 }
 
 impl ResolvedBlocks {
-    /// Capture sparse descending V1 rows in one cross-column batch, then build them without read
-    /// guards.
+    /// Capture sparse descending V1 rows, then build them without read guards.
     pub(crate) fn build_v1_heights(
         self,
         query: &Query,

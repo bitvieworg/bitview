@@ -147,7 +147,8 @@ impl ReaderInner {
         *self.append_position.lock() = Some(position);
     }
 
-    /// Forgets the descriptors raw reads keep, for when the blk files may have been replaced.
+    /// Forgets the descriptors and mappings raw reads keep, for when the blk files may have been
+    /// replaced or written again.
     /// Active readers keep their existing handle; subsequent opens resolve the current path.
     pub fn close_blk_files(&self) {
         self.max_blk_index
@@ -175,12 +176,16 @@ impl ReaderInner {
         }
         let file = File::open(self.blk_path(blk_index))?;
         let mmap = if u32::from(blk_index) + 2 <= u32::from(max_blk) && file.metadata()?.len() > 0 {
-            // SAFETY: Core never rewrites a block in a `.blk` file, and only ever cuts one back to
-            // the end of its last block. Reads are of whole blocks or parts of them, so none
-            // reaches a page such a cut removes. A file this far behind the newest can still grow
-            // (Core appends through two cursors while it validates an assumeutxo snapshot): what
-            // lies past the mapping is read with `pread`. `close_blk_files` drops the mappings
-            // when the files may have been replaced.
+            // SAFETY: a running Core only appends to a `.blk` file, and cuts one back to the end of
+            // its last block when it moves to the next: no read of a block reaches what such a cut
+            // removes. A file this far behind the newest can still grow (Core appends through two
+            // cursors while it validates an assumeutxo snapshot): what lies past the mapping is
+            // read with `pread`.
+            // Back from a crash, Core can write its last files again, shorter: the indexer calls
+            // `close_blk_files` before it reads those blocks back. Accepted, as no mapping of a
+            // file we don't own avoids it: a request that reads one of them before that call, or
+            // a disk that fails under a mapping, ends the process (SIGBUS) where `pread` would
+            // give an error.
             match unsafe { Mmap::map(&file) } {
                 Ok(mmap) => Some(mmap),
                 Err(error) => {

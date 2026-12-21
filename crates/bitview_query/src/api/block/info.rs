@@ -20,7 +20,7 @@ use super::{
     coinbase::Coinbase,
     header::{HEADER_SIZE, stored_header},
 };
-use crate::{Error, OptionData, Query, Result, api::mempool_fee_rate};
+use crate::{Error, OptionData, Query, Result};
 
 /// Reads strictly ascending `rows`: uses the contiguous range path when every row is consecutive
 /// (`v1_blocks_height`), falling back to `read_sorted_at` for sparse sets (`pool_blocks`).
@@ -123,7 +123,7 @@ impl Query {
             let height = Height::from(columns.heights[i]);
             let header =
                 self.decode_header(height, columns.positions[i], &raw_headers[i], &id)?;
-            blocks.push(columns.info(i, id, header, columns.tx_counts[i]));
+            blocks.push(columns.info(i, id, header));
         }
         Ok(blocks)
     }
@@ -247,9 +247,10 @@ impl Query {
                     reward: Sats::from(row.reward),
                     pool,
                     avg_fee: Sats::from(row.total_fees.checked_div(non_coinbase).unwrap_or(0)),
-                    avg_fee_rate: mempool_fee_rate(FeeRate::from(
+                    avg_fee_rate: FeeRate::from(
                         row.total_fees as f64 * 4.0 / fee_paying_weight as f64,
-                    )),
+                    )
+                    .or_zero(),
                     coinbase_raw,
                     coinbase_address,
                     coinbase_addresses,
@@ -425,7 +426,7 @@ impl BlockColumns {
     }
 
     /// Row `i` with its verified header.
-    fn info(&self, i: usize, id: BlockHash, header: BlockHeader, tx_count: u32) -> BlockInfo {
+    fn info(&self, i: usize, id: BlockHash, header: BlockHeader) -> BlockInfo {
         let height = Height::from(self.heights[i]);
         BlockInfo {
             id,
@@ -436,7 +437,7 @@ impl BlockColumns {
             nonce: header.nonce,
             difficulty: *self.difficulties[i],
             merkle_root: header.merkle_root,
-            tx_count,
+            tx_count: self.tx_counts[i],
             size: u64::from(*self.sizes[i]),
             weight: self.weights[i].into(),
             previous_block_hash: (height != Height::ZERO).then_some(header.previous_block_hash),

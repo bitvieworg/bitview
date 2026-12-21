@@ -31,12 +31,3 @@ pub use silent_payments::{BlindbitBlock, BlindbitOutputs};
 pub use tx::{KIND_TXS_PER_REQUEST, ResolvedConfirmedTx, ResolvedKindTxs, ResolvedTransaction};
 pub use urpd::ResolvedUrpd;
 pub use utxo_set::UtxoSetPoint;
-
-/// mempool.space reports a block without transactions at 0 sat/vB; the series leave it undefined.
-fn mempool_fee_rate(rate: brk_types::FeeRate) -> brk_types::FeeRate {
-    if f64::from(rate).is_nan() {
-        brk_types::FeeRate::ZERO
-    } else {
-        rate
-    }
-}

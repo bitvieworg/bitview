@@ -61,7 +61,7 @@ impl ComputePlugin for Vecs {
         ];
         let block_pool = POOLS_STORAGE.available().then_some(&pools.block_pool);
 
-        let columns: [&dyn AnyVec; 18] = [
+        let columns: [&dyn AnyVec; 19] = [
             &blocks.blockhash,
             &blocks.difficulty,
             &blocks.position,
@@ -73,6 +73,8 @@ impl ComputePlugin for Vecs {
             &*blocks.segwit_tx_size,
             &*blocks.segwit_tx_weight,
             &txs.first_tx_index,
+            // By transaction, so never shorter than the others: every block has one.
+            &txs.total_size,
             fees,
             rewards,
             input_counts,
@@ -170,11 +172,7 @@ impl ComputePlugin for Vecs {
                             price_cents: *prices[i],
                             fee_range: rates.each_ref().map(|column| {
                                 let rate: FeeRate = column[i];
-                                if f64::from(rate).is_nan() {
-                                    0
-                                } else {
-                                    rate.milli()
-                                }
+                                rate.or_zero().milli()
                             }),
                             fee_percentiles: amounts.each_ref().map(|column| u64::from(column[i])),
                             segwit_size: *segwit_sizes[i],

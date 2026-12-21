@@ -141,6 +141,12 @@ impl Reader {
         .into())
     }
 
+    /// Forgets the open blk files, for when the node may have written some again: the next read of
+    /// each sees its current length.
+    pub fn close_blk_files(&self) {
+        self.0.close_blk_files();
+    }
+
     pub fn read_raw_bytes(&self, position: BlkPosition, size: usize) -> Result<Vec<u8>> {
         let file = self.0.open_blk(position.blk_index())?;
         self.read_raw_in(&file, position, size)
@@ -155,8 +161,8 @@ impl Reader {
         }
     }
 
-    /// The bytes at each of `places`, in order. A single item reads directly; a single contiguous
-    /// span (e.g. a block's transactions) issues one `pread`; multiple spans are advised together
+    /// The bytes at each of `places`, in order. A single contiguous span (e.g. a block's
+    /// transactions) the mapping can't serve is one `pread`; multiple spans are advised together
     /// via `F_RDADVISE` before reading on the caller thread (async kernel queue depth with zero
     /// worker-thread wakeups).
     pub fn read_raw_batch(&self, places: &[(BlkPosition, usize)]) -> Result<Vec<Vec<u8>>> {
@@ -177,39 +183,27 @@ impl Reader {
                 .enumerate()
                 .map(|(idx, &(pos, size))| (pos.blk_index(), u64::from(pos.offset()), size, idx)),
         );
-        if spans.len() == 1 {
-            let (blk_index, start, end, _) = spans[0];
+        if let [(_, start, end, _)] = spans[..] {
             let span_len = (end - start) as usize;
-            if let Some(mmap) = files[0].mmap()
-                && let Ok(start_usize) = usize::try_from(start)
-                && mmap_range_ready(mmap, start_usize, span_len)
-            {
-                if span_len <= MMAP_SMALL_READ_MAX {
-                    advise_blk_read(&files[0], blk_index, start, span_len);
-                }
+            let mapped = files[0]
+                .mmap()
+                .is_some_and(|mmap| mmap_range_ready(mmap, start as usize, span_len));
+            if !mapped {
+                let mut bulk = vec![0u8; span_len];
+                files[0].read_exact_at(&mut bulk, start)?;
+                XORIndex::at_offset(start as usize).bytes(&mut bulk, self.0.xor_bytes);
                 return Ok(places
                     .iter()
                     .map(|&(position, size)| {
-                        let offset = position.offset() as usize;
-                        let mut buf = mmap[offset..offset + size].to_vec();
-                        XORIndex::at_offset(offset).bytes(&mut buf, self.0.xor_bytes);
-                        buf
+                        let rel = (u64::from(position.offset()) - start) as usize;
+                        bulk[rel..rel + size].to_vec()
                     })
                     .collect());
             }
-            let mut bulk = vec![0u8; span_len];
-            files[0].read_exact_at(&mut bulk, start)?;
-            XORIndex::at_offset(start as usize).bytes(&mut bulk, self.0.xor_bytes);
-            return Ok(places
-                .iter()
-                .map(|&(position, size)| {
-                    let rel = (u64::from(position.offset()) - start) as usize;
-                    bulk[rel..rel + size].to_vec()
-                })
-                .collect());
-        }
-        for (blk_index, start, end, file_idx) in spans {
-            advise_blk_read(&files[file_idx], blk_index, start, (end - start) as usize);
+        } else {
+            for (blk_index, start, end, file_idx) in spans {
+                advise_blk_read(&files[file_idx], blk_index, start, (end - start) as usize);
+            }
         }
         places
             .iter()
