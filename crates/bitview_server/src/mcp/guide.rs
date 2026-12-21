@@ -13,8 +13,8 @@ use super::designed::{POINT, TOOLS};
 const START: &str = "Bitview: Bitcoin data read from a full node. `search` finds metrics by plain words, or a block, \
 transaction, address or pool by its id; `get_series` reads a metric's values at a block or date, over a range or the \
 latest; `compute` evaluates a formula over metrics without reading the rows; blocks, transactions, addresses, mempool, \
-mining and coin distributions have one tool each. Each data answer carries `cite`: give each value with its unit, \
-series id and the block it is as of, and link the page it names.";
+mining and coin distributions have one tool each. Each data answer carries `cite`: give each value with its unit and \
+block, and end with each cite line as given, links included.";
 
 /// The skill served over the skills extension, its files with the digest and size its listing carries.
 #[derive(Debug)]
@@ -43,7 +43,7 @@ To answer with a metric:\n\n\
 2. `fetch` a result when its meaning, unit or indexes need reading.\n\
 3. `get_series` for its values (at a block: index `height`, `at` the block), or `compute` to combine several or reduce \
 a range.\n\n\
-Anything else the API reads (chain tips, stale blocks, a series' version, merkleblock proofs) is `read_api`, by \
+Anything else the API reads (chain tips, soft-fork deployments, a series' version, merkleblock proofs) is `read_api`, by \
 operation id; the other tools answer first.\n\n\
 Never invent a series id: only ids `search` returned exist.\n\n\
 {traps}\
