@@ -8,7 +8,7 @@ use std::{
 use inner::Inner;
 
 use crate::{
-    DatabaseBuilder, Error, Keyspace, KeyspaceCreateOptions, Result,
+    DatabaseBuilder, Error, Keyspace, KeyspaceConfig, RecordBytes, Result,
     db_config::Config,
     file::{DATABASE_FORMAT, KEYSPACES_FOLDER, LOCK_FILE, VERSION_MARKER},
     locked_file,
@@ -112,10 +112,10 @@ impl Database {
     /// # Panics
     ///
     /// Panics unless `name` is 1 to 255 lowercase ASCII letters, digits, `_` or `-`.
-    pub fn keyspace(
+    pub fn keyspace<K: RecordBytes, V: RecordBytes>(
         &self,
         name: &str,
-        create_options: impl FnOnce() -> KeyspaceCreateOptions,
+        configure: impl FnOnce(KeyspaceConfig) -> KeyspaceConfig,
     ) -> Result<Keyspace> {
         assert!(Self::is_valid_keyspace_name(name), "invalid keyspace name");
 
@@ -135,10 +135,10 @@ impl Database {
             return Ok(keyspace.clone());
         }
 
-        let opened = Keyspace::open(
+        let opened = Keyspace::open::<K, V>(
             name,
             &self.keyspace_path(name),
-            create_options(),
+            configure,
             &self.inner.config,
             &self.inner.worker_pool,
             self.inner.lock.clone(),

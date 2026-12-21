@@ -41,25 +41,6 @@ type BlockCache = QuickCache<CacheKey, Block, BlockWeighter, FxBuildHasher>;
 /// Indexes and filters receive seven eighths of the capacity. The remaining
 /// eighth keeps reused data blocks without letting random data reads evict
 /// the metadata needed by many lookups.
-///
-/// # Examples
-///
-/// Sharing cache between multiple trees
-///
-/// ```
-/// # use lsm_tree::{Tree, Config, Cache};
-/// # use std::sync::Arc;
-/// #
-/// // Provide 64 MB of cache capacity
-/// let cache = Arc::new(Cache::with_capacity_bytes(64 * 1_000 * 1_000));
-///
-/// # let folder = tempfile::tempdir()?;
-/// let tree1 = Tree::open(Config::new(folder.path()).use_cache(cache.clone()))?;
-/// # let folder = tempfile::tempdir()?;
-/// let tree2 = Tree::open(Config::new(folder.path()).use_cache(cache.clone()))?;
-/// #
-/// # Ok::<(), lsm_tree::Error>(())
-/// ```
 pub struct Cache {
     // NOTE: rustc_hash performed best: https://fjall-rs.github.io/post/fjall-2-1
     data: BlockCache,

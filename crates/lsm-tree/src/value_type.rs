@@ -8,9 +8,6 @@ pub enum ValueType {
     /// Existing value
     Value,
 
-    /// Deleted value
-    Tombstone,
-
     /// "Weak" deletion (a.k.a. `SingleDelete` in `RocksDB`)
     WeakTombstone,
 
@@ -21,10 +18,10 @@ pub enum ValueType {
 }
 
 impl ValueType {
-    /// Returns `true` if the type is a tombstone marker (either normal or weak).
+    /// Returns `true` if the type is a weak tombstone marker.
     #[must_use]
     pub fn is_tombstone(self) -> bool {
-        self == Self::Tombstone || self == Self::WeakTombstone
+        self == Self::WeakTombstone
     }
 }
 
@@ -34,7 +31,6 @@ impl TryFrom<u8> for ValueType {
     fn try_from(value: u8) -> Result<Self, Self::Error> {
         match value {
             0 => Ok(Self::Value),
-            1 => Ok(Self::Tombstone),
             2 => Ok(Self::WeakTombstone),
             3 => Ok(Self::ValueOverWeakTombstone),
             _ => Err(()),
@@ -46,7 +42,6 @@ impl From<ValueType> for u8 {
     fn from(value: ValueType) -> Self {
         match value {
             ValueType::Value => 0,
-            ValueType::Tombstone => 1,
             ValueType::WeakTombstone => 2,
             ValueType::ValueOverWeakTombstone => 3,
         }

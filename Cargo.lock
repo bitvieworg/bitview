@@ -502,7 +502,6 @@ dependencies = [
  "rustix",
  "self_cell",
  "sfa",
- "tempfile",
  "varint-rs",
  "xxhash-rust",
 ]

@@ -25,7 +25,6 @@ rayon = { workspace = true }
 rustc-hash = { workspace = true }
 self_cell = "1.3.0"
 sfa = "~1.0.0"
-tempfile = { workspace = true }
 varint-rs = "2.2.1"
 xxhash-rust = { version = "0.8.19", features = ["xxh3"] }
 
