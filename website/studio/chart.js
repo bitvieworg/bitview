@@ -890,7 +890,7 @@ function stretchDrawn(shown) {
     let axes = axesHeld.get(pane);
     if (!axes) axesHeld.set(pane, (axes = [axisCopy(), axisCopy()]));
     const source = pane.canvas, h = source.height;
-    for (const [axis, x, w, at, wide] of [[axes[0], 0, pane.plotAt, 0, left], [axes[1], pane.plotAt + pane.plotPixels, source.width - pane.plotAt - pane.plotPixels, left + pane.plot, pane.width - pane.plot]]) {
+    for (const [axis, x, w, at, wide] of /** @type {const} */ ([[axes[0], 0, pane.plotAt, 0, left], [axes[1], pane.plotAt + pane.plotPixels, source.width - pane.plotAt - pane.plotPixels, left + pane.plot, pane.width - pane.plot]])) {
       if (axis.width !== w || axis.height !== h) (axis.width = w), (axis.height = h);
       if (w) axis.getContext("2d")?.drawImage(source, x, 0, w, h, 0, 0, w, h);
       Object.assign(axis.style, { left: `${at}px`, top: source.style.top, width: `${wide}px`, height: source.style.height, display: w ? "block" : "none" });
@@ -1056,7 +1056,7 @@ function hiddenPanes(/** @type {Chart} */ doc, empty = false) {
   return new Set(showing.length || empty ? doc.panes.filter((pane) => !showing.includes(pane)).map((pane) => pane.id) : []);
 }
 function paneFactors(/** @type {Chart} */ doc, picture = exporting) {
-  const hidden = hiddenPanes(doc, picture);
+  const hidden = hiddenPanes(doc, !!picture);
   return doc.panes.map((pane, i) => (hidden.has(pane.id) ? 0 : pane.size ?? defaultSize(i)));
 }
 /**
