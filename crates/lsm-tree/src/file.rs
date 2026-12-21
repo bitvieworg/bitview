@@ -5,9 +5,9 @@
 use std::{
     fs::File,
     io::{Error, ErrorKind, Result},
+    os::fd::AsRawFd,
+    slice,
 };
-
-use rustix::io::pread;
 
 use crate::{FORMAT_VERSION, Slice};
 
@@ -23,7 +23,7 @@ pub fn set_nocache(file: &File) {
     // SAFETY: `F_NOCACHE` is an advisory flag on an open file descriptor; failure only leaves
     // OS caching enabled.
     unsafe {
-        libc::fcntl(std::os::fd::AsRawFd::as_raw_fd(file), libc::F_NOCACHE, 1);
+        libc::fcntl(file.as_raw_fd(), libc::F_NOCACHE, 1);
     }
     #[cfg(not(target_os = "macos"))]
     let _ = file;
@@ -31,10 +31,40 @@ pub fn set_nocache(file: &File) {
 
 /// Reads bytes from a file using `pread`.
 pub fn read_exact(file: &File, offset: u64, size: usize) -> Result<Slice> {
+    let fd = file.as_raw_fd();
     Slice::try_init(size, |buffer| {
-        let (initialized, _) = pread(file, buffer, offset)?;
-        check_read(file, offset, size, initialized.len())?;
-        Ok(initialized)
+        let mut read = 0usize;
+        while read < size {
+            let cur_offset = u64::try_from(read)
+                .ok()
+                .and_then(|r| offset.checked_add(r))
+                .and_then(|pos| libc::off_t::try_from(pos).ok())
+                .ok_or_else(|| Error::new(ErrorKind::InvalidInput, "pread offset overflow"))?;
+            // SAFETY: `buffer` has length `size` and `read < size`, so `add(read)` points to
+            // `size - read` writable bytes in the allocation, and `fd` stays open for this call.
+            let n = unsafe {
+                libc::pread(
+                    fd,
+                    buffer.as_mut_ptr().add(read).cast::<libc::c_void>(),
+                    size - read,
+                    cur_offset,
+                )
+            };
+            let Ok(n) = usize::try_from(n) else {
+                let err = Error::last_os_error();
+                if err.kind() == ErrorKind::Interrupted {
+                    continue;
+                }
+                return Err(err);
+            };
+            if n == 0 {
+                break;
+            }
+            read += n;
+        }
+        check_read(file, offset, size, read)?;
+        // SAFETY: `check_read` verified `read == size`, so all `size` bytes were initialized.
+        Ok(unsafe { slice::from_raw_parts(buffer.as_ptr().cast::<u8>(), size) })
     })
 }
 

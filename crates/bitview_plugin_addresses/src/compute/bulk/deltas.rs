@@ -6,11 +6,11 @@ use std::{
 };
 
 use bitview_cohort::{AmountRange, AmountRangeId, VintageId};
+use bitview_compute::unlinked_tempfile_in;
 use bitview_error::Result;
 use bitview_primitives::{CentsSats, Sats};
 use parking_lot::Mutex;
 use rayon::prelude::*;
-use tempfile::tempfile_in;
 use vecdb::set_page_cache;
 
 use crate::{
@@ -632,7 +632,7 @@ pub(super) struct SpoolWriter {
 
 impl SpoolWriter {
     pub(super) fn new(dir: &Path) -> io::Result<Self> {
-        let file = tempfile_in(dir)?;
+        let file = unlinked_tempfile_in(dir)?;
         set_page_cache(&file, false);
         Ok(Self {
             file,

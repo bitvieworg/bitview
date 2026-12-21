@@ -144,7 +144,6 @@ sha2 = "0.11"
 smallvec = "1.16.3"
 statedb = { path = "crates/statedb", version = "2026.12.3" }
 syn = "3.0"
-tempfile = "3.27.0"
 thiserror = "2.0.21"
 tokio = "1.54.1"
 tower = { version = "0.5.3", features = ["util"] }

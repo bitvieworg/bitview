@@ -4,7 +4,6 @@ use std::{
 };
 
 use byteorder::{ReadBytesExt, WriteBytesExt};
-use varint_rs::{VarintReader, VarintWriter};
 
 use super::block::{
     Block, Decodable, Decoder, Encodable, Encoder, ParsedItem, TRAILER_START_MARKER, read_key,
@@ -12,7 +11,7 @@ use super::block::{
 };
 use crate::{
     InternalValue, RecordBytes, Result, ValueType, point_read_value::PointReadValue,
-    table::util::SliceIndexes,
+    table::util::SliceIndexes, varint,
 };
 
 // Copyright (c) 2025-present, fjall-rs
@@ -34,7 +33,7 @@ fn read_value(
     fixed_value_len: Option<u32>,
 ) -> Option<SliceIndexes> {
     (!value_type.is_tombstone()).then(|| {
-        let len = fixed_value_len.unwrap_or_else(|| unwrap!(reader.read_u32_varint()));
+        let len = fixed_value_len.unwrap_or_else(|| unwrap!(varint::read_u32(reader)));
         skip_field(reader, offset, len as usize)
     })
 }
@@ -52,7 +51,7 @@ fn write_value<K: RecordBytes, V: RecordBytes, W: Write>(
     let value = item.value.as_ref();
     if fixed_value_len.is_none() {
         #[expect(clippy::cast_possible_truncation, reason = "values are u32 length max")]
-        writer.write_u32_varint(value.len() as u32)?;
+        varint::write_u32(writer, value.len() as u32)?;
     }
     writer.write_all(value)?;
     Ok(())
@@ -72,7 +71,7 @@ impl Decodable<DataBlockParsedItem> for InternalValue {
             return None;
         }
 
-        let seqno = unwrap!(reader.read_u64_varint());
+        let seqno = unwrap!(varint::read_u64(reader));
         let SliceIndexes(start, end) = read_key(reader, offset, fixed_key_len);
 
         data.get(start..end).map(|k| (k, seqno))
@@ -90,7 +89,7 @@ impl Decodable<DataBlockParsedItem> for InternalValue {
         }
         let value_type = unwrap!(ValueType::try_from(value_type));
 
-        let seqno = unwrap!(reader.read_u64_varint());
+        let seqno = unwrap!(varint::read_u64(reader));
         let key = read_key(reader, offset, fixed_key_len);
         let value = read_value(reader, offset, value_type, fixed_value_len);
 
@@ -116,11 +115,11 @@ impl Decodable<DataBlockParsedItem> for InternalValue {
         }
         let value_type = unwrap!(ValueType::try_from(value_type));
 
-        let seqno = unwrap!(reader.read_u64_varint());
+        let seqno = unwrap!(varint::read_u64(reader));
 
-        let shared_prefix_len: usize = unwrap!(reader.read_u16_varint()).into();
+        let shared_prefix_len: usize = unwrap!(varint::read_u16(reader)).into();
         let rest_key_len: usize = fixed_key_len.map_or_else(
-            || unwrap!(reader.read_u16_varint()).into(),
+            || unwrap!(varint::read_u16(reader)).into(),
             |len| usize::from(len) - shared_prefix_len,
         );
         let key = skip_field(reader, offset, rest_key_len);
@@ -152,11 +151,11 @@ impl<K: RecordBytes, V: RecordBytes> Encodable<()> for InternalValue<K, V> {
         // 1            2       3              4          5?           6?
 
         writer.write_u8(u8::from(self.key.value_type))?; // 1
-        writer.write_u64_varint(self.key.seqno)?; // 2
+        varint::write_u64(writer, self.key.seqno)?; // 2
 
         if fixed_key_len.is_none() {
             #[expect(clippy::cast_possible_truncation, reason = "keys are u16 length max")]
-            writer.write_u16_varint(self.key.user_key.as_ref().len() as u16)?; // 3
+            varint::write_u16(writer, self.key.user_key.as_ref().len() as u16)?; // 3
         }
         writer.write_all(self.key.user_key.as_ref())?; // 4
 
@@ -176,18 +175,18 @@ impl<K: RecordBytes, V: RecordBytes> Encodable<()> for InternalValue<K, V> {
         // 1            2       3                   4              5          6?          7?
 
         writer.write_u8(u8::from(self.key.value_type))?; // 1
-        writer.write_u64_varint(self.key.seqno)?; // 2
+        varint::write_u64(writer, self.key.seqno)?; // 2
 
         // TODO: maybe we can skip this varint altogether if prefix truncation = false
 
         #[expect(clippy::cast_possible_truncation, reason = "keys are u16 length max")]
-        writer.write_u16_varint(shared_len as u16)?; // 3
+        varint::write_u16(writer, shared_len as u16)?; // 3
 
         let rest_len = self.key().len() - shared_len;
 
         if fixed_key_len.is_none() {
             #[expect(clippy::cast_possible_truncation, reason = "keys are u16 length max")]
-            writer.write_u16_varint(rest_len as u16)?; // 4
+            varint::write_u16(writer, rest_len as u16)?; // 4
         }
 
         #[expect(

@@ -25,4 +25,3 @@ parking_lot = { workspace = true }
 rustc-hash = { workspace = true }
 tracing = { workspace = true }
 vecdb = { workspace = true }
-tempfile = { workspace = true }

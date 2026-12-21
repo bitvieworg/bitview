@@ -1,9 +1,9 @@
 use std::io::{BufWriter, Read, Result as IoResult, Seek, Write};
 
+use bitview_compute::unlinked_tempfile_in;
 use bitview_primitives::{TxInIndex, TxOutIndex};
 use bitview_error::Result;
 use bitview_exit::Exit;
-use tempfile::tempfile_in;
 use tracing::info;
 use vecdb::{ReadableVec, Stamp, VecIndex, set_page_cache};
 
@@ -51,7 +51,7 @@ pub(super) fn build(
     let path = vecs.spending_txin_index.db_path();
     let mut ranges = (0..output_end.div_ceil(range_len))
         .map(|_| {
-            tempfile_in(&path).map(|file| {
+            unlinked_tempfile_in(&path).map(|file| {
                 set_page_cache(&file, false);
                 BufWriter::with_capacity(256 << 10, file)
             })

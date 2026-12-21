@@ -6,6 +6,7 @@ mod cohort_weight;
 mod days;
 mod prepare;
 mod statistics;
+mod tempfile;
 mod traits;
 mod weighted;
 
@@ -21,5 +22,6 @@ pub use statistics::{
     ExactOrderStats, ExtremaWindow, FenwickTree, Retained, SortedWindow,
     compute_rolling_distribution_from_starts, compute_rolling_extrema_from_starts,
 };
+pub use tempfile::unlinked_tempfile_in;
 pub use traits::{ComputedVecValue, FixedRatio, NumericValue, Quantity};
 pub use weighted::{WeightedCohortState, weighted_age_aggregates};
