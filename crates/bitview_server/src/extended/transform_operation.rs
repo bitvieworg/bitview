@@ -11,8 +11,9 @@ use crate::extended::TypedText;
 
 pub trait TransformResponseExtended {
     fn error_response<const STATUS: u16>(self, description: &str) -> Self;
-    /// Keep the REST operation public while excluding it from generated MCP tools.
-    fn mcp_ignore(self) -> Self;
+    /// Keeps a public GET operation out of the MCP's `read_api`, for `reason`, which `read_api` answers a call of it
+    /// with. Only for one no call can answer (every GET is reachable by default).
+    fn mcp_out(self, reason: &str) -> Self;
 
     /// 200
     fn json_response<R>(self) -> Self
@@ -64,10 +65,10 @@ impl<'t> TransformResponseExtended for TransformOperation<'t> {
         self.json_response_with(|r: TransformResponse<'_, R>| r)
     }
 
-    fn mcp_ignore(mut self) -> Self {
+    fn mcp_out(mut self, reason: &str) -> Self {
         self.inner_mut()
             .extensions
-            .insert("x-mcp-ignore".to_owned(), true.into());
+            .insert("x-mcp-out".to_owned(), reason.into());
         self
     }
 

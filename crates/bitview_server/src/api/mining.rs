@@ -255,7 +255,7 @@ pub(super) fn add_routes(router: ApiRouter<AppState>) -> ApiRouter<AppState> {
         async |headers: HeaderMap, _: Empty, RequestState(state): RequestState| {
             state.respond_history(&headers, |q, at| q.pools_hashrate(at, None)).await
         },
-        |op| op.id("get_pools_hashrate").mcp_ignore().tag(tags::MINING).summary("All pools hashrate (all time)")
+        |op| op.id("get_pools_hashrate").tag(tags::MINING).summary("All pools hashrate (all time)")
             .description("Get weekly hashrate data, over the whole chain, of the mining pools that mined in the last week, by time and then their weekly rank.\n\n*[Mempool.space docs](https://mempool.space/docs/api/rest#get-mining-pool-hashrates)*")
             .json_response::<Vec<PoolHashrateEntry>>().not_modified(),
     )).api_route("/api/v1/mining/hashrate/pools/{time_period}", get_with(
@@ -295,7 +295,7 @@ pub(super) fn add_routes(router: ApiRouter<AppState>) -> ApiRouter<AppState> {
         async |headers: HeaderMap, _: Empty, RequestState(state): RequestState| {
             state.respond_history(&headers, |q, at| q.hashrate(at, None)).await
         },
-        |op| op.id("get_hashrate").mcp_ignore().tag(tags::MINING).summary("Network hashrate (all time)")
+        |op| op.id("get_hashrate").tag(tags::MINING).summary("Network hashrate (all time)")
             .description("Get network hashrate and difficulty data for all time.\n\n*[Mempool.space docs](https://mempool.space/docs/api/rest#get-hashrate)*")
             .json_response::<HashrateSummary>().not_modified(),
     )).api_route("/api/v1/mining/hashrate/{time_period}", get_with(
@@ -310,7 +310,7 @@ pub(super) fn add_routes(router: ApiRouter<AppState>) -> ApiRouter<AppState> {
         async |headers: HeaderMap, _: Empty, RequestState(state): RequestState| {
             state.respond_history(&headers, |q, at| q.difficulty_adjustments(at, None)).await
         },
-        |op| op.id("get_difficulty_adjustments").mcp_ignore().tag(tags::MINING).summary("Difficulty adjustments (all time)")
+        |op| op.id("get_difficulty_adjustments").tag(tags::MINING).summary("Difficulty adjustments (all time)")
             .description("Every difficulty adjustment in the chain's history.\n\n*[Mempool.space docs](https://mempool.space/docs/api/rest#get-difficulty-adjustments)*")
             .json_response::<Vec<DifficultyAdjustmentEntry>>().not_modified(),
     )).api_route("/api/v1/mining/difficulty-adjustments/{time_period}", get_with(
@@ -346,7 +346,7 @@ pub(super) fn add_routes(router: ApiRouter<AppState>) -> ApiRouter<AppState> {
         async |headers: HeaderMap, Path(path): Path<TimePeriodParam>, _: Empty, RequestState(state): RequestState| {
             state.respond_block_stat(&headers, path.time_period, BlockStat::FeeRates, Query::block_fee_rates).await
         },
-        |op| op.id("get_block_fee_rates").mcp_ignore().tag(tags::MINING).summary("Block fee rates")
+        |op| op.id("get_block_fee_rates").tag(tags::MINING).summary("Block fee rates")
             .description("Get block fee rate percentiles (min, 10th, 25th, median, 75th, 90th, max) for a time period, each a whole sat/vB (`/precise` for 3 decimals).\n\n*[Mempool.space docs](https://mempool.space/docs/api/rest#get-block-feerates)*")
             .json_response::<Vec<BlockFeeRatesEntry>>().not_modified(),
     )).api_route("/api/v1/mining/blocks/fee-rates/{time_period}/precise", get_with(

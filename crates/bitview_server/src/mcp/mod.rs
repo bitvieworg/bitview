@@ -1,6 +1,7 @@
 //! Bitview's MCP server at `/mcp`: stateless and read-only. `tools/list` names the designed tools, one per kind of
-//! question, and `read_api`, which reaches every MCP-visible API operation by its id. Each call reads the API from
-//! this server's own router: the same handlers, admission and answers as over HTTP, without a socket.
+//! question, and `read_api`, which reaches every GET operation of the API by its id, but those marked out with a
+//! reason. Each call reads the API from this server's own router: the same handlers, admission and answers as over
+//! HTTP, without a socket.
 
 use std::{future::ready, sync::Arc, time::Duration};
 
@@ -15,6 +16,7 @@ use axum::{
     response::Redirect,
     routing::{any, get, post},
 };
+use bitcoin::hex::DisplayHex;
 use bitview_http::BITVIEW_HEIGHT;
 use serde_json::{
     Map, Value, json,
@@ -207,6 +209,11 @@ impl Got {
         self.content_type == "application/json" || self.content_type.ends_with("+json")
     }
 
+    /// Bytes: a raw block or transaction, a stored block audit.
+    fn is_binary(&self) -> bool {
+        self.content_type == "application/octet-stream"
+    }
+
     fn utf8(self) -> Result<String, String> {
         String::from_utf8(self.body.into()).map_err(|_| "Bitview API returned invalid UTF-8 text".to_owned())
     }
@@ -220,13 +227,21 @@ impl Got {
     }
 
     /// The answer as JSON, its bytes as the API wrote them, so every number stays exact (an f64 holds fewer digits
-    /// than a BTC amount past 2^53 sats): `null` for no content, and text as a string.
+    /// than a BTC amount past 2^53 sats): `null` for no content, text as a string, and bytes as a hex string, as
+    /// Bitcoin writes raw blocks and transactions (a model reads text only).
     fn json(self) -> Result<Box<RawValue>, String> {
         if self.status == StatusCode::NO_CONTENT {
             return Ok(RawValue::NULL.to_owned());
         }
         if self.is_json() {
             return RawValue::from_string(self.utf8()?).map_err(invalid_json);
+        }
+        if self.is_binary() {
+            // Hex doubles the bytes: the cap holds for what the model is sent.
+            if self.body.len() * 2 > MAX_ANSWER_BYTES {
+                return Err(too_large_bytes(self.body.len()));
+            }
+            return Ok(to_raw_value(&self.body.to_lower_hex_string()).expect("a string serializes"));
         }
         Ok(to_raw_value(&self.text()?).expect("a string serializes"))
     }
@@ -248,6 +263,17 @@ fn too_large() -> String {
     format!(
         "This answer is over {} MiB, the most a call returns: ask for less, with fewer parts, a shorter range, a \
          smaller limit or a coarser resolution",
+        MAX_ANSWER_BYTES / (1024 * 1024)
+    )
+}
+
+/// A binary answer past [`MAX_ANSWER_BYTES`] as hex: no argument makes it smaller, so this names what reads it in parts.
+fn too_large_bytes(bytes: usize) -> String {
+    format!(
+        "This answer is {:.2} MB of bytes, {:.2} MB as hex, over the {} MiB a call returns: read a block's \
+         transactions a page at a time with `get_block_txs_from_index`, or one at a time with `get_tx_hex`",
+        bytes as f64 / 1e6,
+        (bytes * 2) as f64 / 1e6,
         MAX_ANSWER_BYTES / (1024 * 1024)
     )
 }

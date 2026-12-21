@@ -447,12 +447,13 @@ pub static TOOLS: [Tool; 11] = [
     Tool {
         name: "read_api",
         title: "Read any Bitview API operation",
-        description: "Bitcoin: Any read of Bitview's API, by its operation id and the operation's own arguments, \
-                      for what the other tools don't cover: chain tips, soft-fork deployments, stale blocks below a height, a series' \
-                      version or length, the series count or a plain-text list of ids, BIP37 merkleblock proofs, \
-                      address hash-prefix matches, sync status, a transaction's audit, and more. Use the other tools \
-                      first: they answer most questions in fewer calls. A call missing an argument names the \
-                      operation's arguments and closes with a call that works.",
+        description: "Bitcoin: Any read of Bitview's API, by its operation id and the operation's own arguments, for \
+                      what the other tools don't cover: chain tips, soft-fork deployments, stale blocks below a \
+                      height, a series' version or length, the series count or a plain-text list of ids, BIP37 \
+                      merkleblock proofs, address hash-prefix matches, sync status, a transaction's audit, a block's \
+                      txids, raw blocks and transactions as hex, the on-chain price oracle, silent-payment (BlindBit) \
+                      data, and more. Use the other tools first: they answer most questions in fewer calls. A call \
+                      missing an argument names the operation's arguments and closes with a call that works.",
         arguments: &[&[
             optional("operation", Shape::Operation, "The operation id.").required(),
             optional("arguments", Shape::Object, "The operation's arguments by name; none for an operation that takes none."),
@@ -1594,12 +1595,13 @@ async fn get_distribution(state: &Call<'_>, args: &Args) -> Result<String, Failu
     .await
 }
 
-/// Any operation of the API by its id (all are GET reads), through its route, in the designed envelope. An error
-/// the caller can fix names the operation's arguments and closes with a call of it that works.
+/// Any operation of the API by its id (all are GET reads), through its route, in the designed envelope; a binary
+/// answer as hex. An error the caller can fix names the operation's arguments and closes with a call of it that works.
 async fn read_api(state: &Call<'_>, args: &Args) -> Result<String, Failure> {
     let id = args.need("operation")?;
-    let operation = state.catalog.operation(id).ok_or_else(|| {
-        fix(format!("read_api has no operation `{id}`: `operation` takes one of the ids its schema lists"))
+    let operation = state.catalog.operation(id).ok_or_else(|| match state.catalog.out(id) {
+        Some(reason) => fix(format!("read_api doesn't read `{id}`. {reason}")),
+        None => fix(format!("read_api has no operation `{id}`: `operation` takes one of the ids its schema lists")),
     })?;
     let arguments = args.get("arguments").and_then(Value::as_object).cloned().unwrap_or_default();
     let explained = |message: String| Failure {
@@ -1657,8 +1659,9 @@ fn api_usage(id: &str, operation: &ManifestOperation) -> String {
     }
 }
 
-/// A `read_api` call of `id` that works: each required argument at its schema's first example or choice. Panics
-/// for one that has neither, so the manifest can't make an error close with a call that fails.
+/// A `read_api` call of `id` that works: each required argument at its schema's first example or choice (an `enum`,
+/// or a `oneOf` of `const`s, which describes each choice). Panics for one that has neither, so the manifest can't
+/// make an error close with a call that fails.
 pub fn api_example(id: &str, operation: &ManifestOperation) -> String {
     let schema = &operation.tool["inputSchema"];
     let arguments = schema["required"]
@@ -1668,9 +1671,11 @@ pub fn api_example(id: &str, operation: &ManifestOperation) -> String {
         .filter_map(Value::as_str)
         .map(|name| {
             let property = &schema["properties"][name];
-            let example = &property["examples"][0];
-            let value = if example.is_null() { property["enum"][0].clone() } else { example.clone() };
-            assert!(!value.is_null(), "{id}'s `{name}` has no example: give its type one, then `cargo bindgen`");
+            let value = [&property["examples"][0], &property["enum"][0], &property["oneOf"][0]["const"]]
+                .into_iter()
+                .find(|value| !value.is_null())
+                .cloned()
+                .unwrap_or_else(|| panic!("{id}'s `{name}` has no example: give its type one, then `cargo bindgen`"));
             (name.to_owned(), value)
         })
         .collect::<Map<_, _>>();

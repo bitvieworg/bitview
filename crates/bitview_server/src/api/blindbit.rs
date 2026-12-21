@@ -162,7 +162,7 @@ pub(super) fn add_routes(router: ApiRouter<AppState>) -> ApiRouter<AppState> {
         async |headers: HeaderMap, _: Empty, RequestState(state): RequestState| {
             state.respond_blindbit_tip(&headers, "info", info).await
         },
-        |op| op.id("get_blindbit_info").tag(tags::SILENT_PAYMENTS).mcp_ignore().summary("Server info")
+        |op| op.id("get_blindbit_info").tag(tags::SILENT_PAYMENTS).summary("Server info")
             .description("The network, the last indexed block, and which tweak modes the server serves: the full index and cut-through, both taking a dust limit.")
             .json_response::<BlindbitInfo>().not_modified(),
     )).api_route(&format!("{PREFIX}/block-height"), get_with(
@@ -171,7 +171,7 @@ pub(super) fn add_routes(router: ApiRouter<AppState>) -> ApiRouter<AppState> {
                 BlindbitBlockHeight { block_height }
             }).await
         },
-        |op| op.id("get_blindbit_block_height").tag(tags::SILENT_PAYMENTS).mcp_ignore().summary("Last indexed block")
+        |op| op.id("get_blindbit_block_height").tag(tags::SILENT_PAYMENTS).summary("Last indexed block")
             .description("The height of the last indexed block.")
             .json_response::<BlindbitBlockHeight>().not_modified(),
     )).api_route(&format!("{PREFIX}/block-hash/{{height}}"), get_with(
@@ -183,7 +183,7 @@ pub(super) fn add_routes(router: ApiRouter<AppState>) -> ApiRouter<AppState> {
                 |_, block| Ok(BlindbitBlockHash { block_hash: *block.hash() }),
             ).await
         },
-        |op| op.id("get_blindbit_block_hash").tag(tags::SILENT_PAYMENTS).mcp_ignore().summary("Block hash")
+        |op| op.id("get_blindbit_block_hash").tag(tags::SILENT_PAYMENTS).summary("Block hash")
             .description("The hash of the block at a height.")
             .json_response::<BlindbitBlockHash>().not_modified().not_found(),
     )).api_route(&format!("{PREFIX}/tweak-index/{{height}}"), get_with(
@@ -198,7 +198,7 @@ pub(super) fn add_routes(router: ApiRouter<AppState>) -> ApiRouter<AppState> {
                 move |q, block| q.blindbit_tweak_index(block, dust_limit),
             ).await
         },
-        |op| op.id("get_blindbit_tweak_index").tag(tags::SILENT_PAYMENTS).mcp_ignore().summary("Tweak index")
+        |op| op.id("get_blindbit_tweak_index").tag(tags::SILENT_PAYMENTS).summary("Tweak index")
             .description("The tweaks of a block's eligible transactions with a Taproot output of at least `dustLimit` sats, as compressed points in hex, in block order. A light wallet multiplies each by its scan key and tests the resulting output keys against the block's `filter/new-utxos`. `dustLimit` is optional and takes any value, as BlindBit takes it (0 when left out), but transactions whose Taproot outputs all hold less than 600 sats aren't held, so any limit below 600 answers as 600.")
             .json_response::<Vec<Tweak>>().not_modified().not_found(),
     )).api_route(&format!("{PREFIX}/tweaks/{{height}}"), get_with(
@@ -213,7 +213,7 @@ pub(super) fn add_routes(router: ApiRouter<AppState>) -> ApiRouter<AppState> {
                 |q, outputs| q.blindbit_tweaks(outputs),
             ).await
         },
-        |op| op.id("get_blindbit_tweaks").tag(tags::SILENT_PAYMENTS).mcp_ignore().summary("Cut-through tweaks")
+        |op| op.id("get_blindbit_tweaks").tag(tags::SILENT_PAYMENTS).summary("Cut-through tweaks")
             .description("`tweak-index`'s tweaks of the transactions that still have an unspent Taproot output of at least `dustLimit` sats, as of the last indexed block: what a wallet restoring its balance alone scans. The wallet's limit applies to unspent outputs even below 600 sats.")
             .json_response::<Vec<Tweak>>().not_modified().not_found(),
     )).api_route(&format!("{PREFIX}/filter/{{kind}}/{{height}}"), get_with(
@@ -226,7 +226,7 @@ pub(super) fn add_routes(router: ApiRouter<AppState>) -> ApiRouter<AppState> {
                 move |q, block| q.blindbit_filter(block, kind),
             ).await
         },
-        |op| op.id("get_blindbit_filter").tag(tags::SILENT_PAYMENTS).mcp_ignore().summary("Block filter")
+        |op| op.id("get_blindbit_filter").tag(tags::SILENT_PAYMENTS).summary("Block filter")
             .description("A BIP158 Golomb-coded set (P = 19, M = 784,931, keyed by the block hash) of the block's new Taproot output keys (`new-utxos`, the x-only keys) or of its spends of Taproot outputs (`spent`, hashed as in `spent-index`). Repeated elements count once, as in BIP158 (BlindBit repeats them), which leaves every membership test's answer the same.")
             .json_response::<BlindbitFilter>().not_modified().not_found(),
     )).api_route(&format!("{PREFIX}/spent-index/{{height}}"), get_with(
@@ -236,7 +236,7 @@ pub(super) fn add_routes(router: ApiRouter<AppState>) -> ApiRouter<AppState> {
                 |q, block| q.blindbit_spent_index(block),
             ).await
         },
-        |op| op.id("get_blindbit_spent_index").tag(tags::SILENT_PAYMENTS).mcp_ignore().summary("Spent index")
+        |op| op.id("get_blindbit_spent_index").tag(tags::SILENT_PAYMENTS).summary("Spent index")
             .description("The block's spends of Taproot outputs, each the first 8 bytes of `sha256(txid ‖ vout ‖ block hash)` in hex (the txid and this block's hash in internal byte order, the vout little-endian): a wallet hashes its own outpoints to find which this block spends. Always an object, even when empty (BlindBit then answers `[]`, which spdk can't read).")
             .json_response::<BlindbitSpentIndex>().not_modified().not_found(),
     )).api_route(&format!("{PREFIX}/utxos/{{height}}"), get_with(
@@ -246,7 +246,7 @@ pub(super) fn add_routes(router: ApiRouter<AppState>) -> ApiRouter<AppState> {
                 |q, outputs| q.blindbit_utxos(outputs),
             ).await
         },
-        |op| op.id("get_blindbit_utxos").tag(tags::SILENT_PAYMENTS).mcp_ignore().summary("Taproot outputs")
+        |op| op.id("get_blindbit_utxos").tag(tags::SILENT_PAYMENTS).summary("Taproot outputs")
             .description("Every Taproot output of the block's eligible transactions (those `tweak-index` lists), in block order, each marked spent or not as of the last indexed block. `block_height` and `timestamp` are the block's (BlindBit sends 0 for the height, and for the time of spent outputs). An output whose key isn't a point on the curve is left out: it can't be a payment, and spdk refuses a whole block over one.")
             .json_response::<Vec<BlindbitUtxo>>().not_modified().not_found(),
     ))
@@ -255,7 +255,6 @@ pub(super) fn add_routes(router: ApiRouter<AppState>) -> ApiRouter<AppState> {
         post_with(forward_tx, |op| {
             op.id("post_blindbit_forward_tx")
                 .tag(tags::SILENT_PAYMENTS)
-                .mcp_ignore()
                 .summary("Broadcast transaction")
                 .description("Submits a raw transaction, `{\"data\": \"<hex>\"}`, to the node, as `POST /api/tx` does. Returns its txid as a JSON string. No responses are cached.")
                 .json_response::<Txid>()

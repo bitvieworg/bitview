@@ -27,6 +27,8 @@ struct Manifest {
     /// The skill's frontmatter: its name and description.
     skill: Map<String, Value>,
     operations: Vec<ManifestOperation>,
+    /// The GET operations `read_api` doesn't reach, each with why.
+    out: BTreeMap<String, String>,
 }
 
 #[derive(Debug, Deserialize)]
@@ -44,6 +46,8 @@ pub struct Catalog {
     tools_json: String,
     /// The API's operations `read_api` reaches, by operation id.
     operations: BTreeMap<String, ManifestOperation>,
+    /// Those it doesn't, with why.
+    out: BTreeMap<String, String>,
 }
 
 impl Catalog {
@@ -54,7 +58,7 @@ impl Catalog {
     pub fn embedded(site_url: &str) -> Self {
         let manifest: Manifest =
             from_str(MANIFEST_JSON).expect("generated LLM manifest is valid; run `cargo bindgen`");
-        debug_assert_eq!(manifest.schema_version, 4);
+        debug_assert_eq!(manifest.schema_version, 5);
         debug_assert!(!manifest.operations.is_empty());
 
         // `Mcp-Param-*` headers are not checked: no tool may ask for one.
@@ -100,6 +104,7 @@ impl Catalog {
             skill,
             tools_json,
             operations,
+            out: manifest.out,
         }
     }
 
@@ -117,5 +122,10 @@ impl Catalog {
 
     pub fn operation(&self, id: &str) -> Option<&ManifestOperation> {
         self.operations.get(id)
+    }
+
+    /// Why `read_api` doesn't reach the API operation `id`, if it is one it leaves out.
+    pub fn out(&self, id: &str) -> Option<&str> {
+        self.out.get(id).map(String::as_str)
     }
 }

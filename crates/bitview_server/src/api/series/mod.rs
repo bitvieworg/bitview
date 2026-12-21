@@ -320,7 +320,9 @@ pub(super) fn add_routes(router: ApiRouter<AppState>) -> ApiRouter<AppState> {
         async |headers: HeaderMap, _: Empty, RequestState(state): RequestState| {
             state.respond_now(&headers, state.series_bodies.catalog.answer())
         },
-        |op| op.id("get_series_tree").tag(tags::SERIES).mcp_ignore().summary("Series catalog")
+        |op| op.id("get_series_tree").tag(tags::SERIES).summary("Series catalog")
+            .mcp_out("Its answer, every series in one tree, is about 40 MB, more than one MCP call returns: `search` \
+                finds series by words, and read_api's `list_series` lists them a page at a time")
             .description("The available series as a tree of categories and subcategories. A series renamed since a release sits at its released place too, under its released id, which answers as an alias.")
             .json_response::<TreeNode>().not_modified(),
     )).api_route("/api/series/count", get_with(
@@ -377,7 +379,7 @@ pub(super) fn add_routes(router: ApiRouter<AppState>) -> ApiRouter<AppState> {
                 .await
                 .into_response()
         },
-        |op| op.id("get_series_data").tag(tags::SERIES).mcp_ignore().summary("Get raw series data")
+        |op| op.id("get_series_data").tag(tags::SERIES).summary("Get raw series data")
             .description("The data array without the `SeriesData` wrapper. \
                 Supports the same range and format parameters as \
                 `GET /api/series/{series}/{index}`.")

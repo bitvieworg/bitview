@@ -249,7 +249,7 @@ pub(super) fn add_routes(router: ApiRouter<AppState>) -> ApiRouter<AppState> {
                 &headers, param.txid, "application/octet-stream", Answer::committed, Query::transaction_raw_resolved,
             ).await
         },
-        |op| op.id("get_tx_raw").tag(tags::TRANSACTIONS).mcp_ignore().summary("Transaction raw")
+        |op| op.id("get_tx_raw").tag(tags::TRANSACTIONS).summary("Transaction raw")
             .description("Returns a transaction as binary data.\n\n*[Mempool.space docs](https://mempool.space/docs/api/rest#get-transaction-raw)*")
             .binary_response().not_modified().not_found(),
     )).api_route("/api/tx/{txid}/status", get_with(
@@ -281,7 +281,6 @@ pub(super) fn add_routes(router: ApiRouter<AppState>) -> ApiRouter<AppState> {
             |op| {
                 op.id("post_tx")
                     .tag(tags::TRANSACTIONS)
-                    .mcp_ignore()
                     .summary("Broadcast transaction")
                     .description(&format!("Submit a raw transaction as hexadecimal text (at most {} request bytes, including whitespace: a standard transaction's largest size). Returns its txid as plain text. No responses are cached. Cancellation or a transport error after dispatch may leave the submission outcome unknown; do not automatically retry.\n\n*[Mempool.space docs](https://mempool.space/docs/api/rest#post-transaction)*", broadcast::MAX_BODY_BYTES))
                     .text_response::<Txid>()

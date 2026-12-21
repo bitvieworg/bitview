@@ -1,5 +1,5 @@
 use std::{
-    collections::BTreeSet,
+    collections::{BTreeMap, BTreeSet},
     fmt::Write,
     io,
     path::Path,
@@ -112,13 +112,25 @@ pub(crate) fn generate_llm_clients(
         }
     }
     if let Some(path) = &paths.llm_manifest {
-        let tools = endpoints
+        // The MCP reads every current GET, so a new route is reached unless its `x-mcp-out` says why not.
+        let reads = endpoints
             .iter()
-            .filter(|endpoint| !endpoint.deprecated && !endpoint.mcp_ignored)
+            .filter(|endpoint| !endpoint.deprecated && endpoint.method == "GET" && endpoint.mcp_out.is_none())
             .collect::<Vec<_>>();
+        let mut out = BTreeMap::new();
+        for endpoint in endpoints {
+            let Some(reason) = &endpoint.mcp_out else { continue };
+            if endpoint.deprecated || endpoint.method != "GET" {
+                return Err(io::Error::new(
+                    io::ErrorKind::InvalidData,
+                    format!("{} has x-mcp-out, which only a current GET operation takes", endpoint.operation_id),
+                ));
+            }
+            out.insert(endpoint.operation_id.as_str(), reason.as_str());
+        }
         // The MCP server words its own instructions and skill around its tools; these are what it says of Bitview.
         let about = format!("It covers live and historical data: {SCOPE}. {ACCESS} {terms_and_help}");
-        manifest::generate_tool_manifest(&tools, schemas, &about, path)?;
+        manifest::generate_tool_manifest(&reads, out, schemas, &about, path)?;
     }
     Ok(())
 }
