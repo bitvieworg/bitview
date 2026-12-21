@@ -18,12 +18,17 @@ pub(crate) struct TransactionRbfFacts {
     pub rbf: bool,
 }
 
+/// Raw transaction size above which reading the stored `transactions.txid` in Wave 2 beats
+/// hashing the base serialization via double-SHA256 (`0` extra I/O on ordinary `< 64 KiB` txs).
+const STORED_TXID_MIN_BYTES: usize = 64 * 1024;
+
 struct ConfirmedTxBatch {
     sigops: Vec<SigOps32>,
     input_offsets: Vec<(usize, usize)>,
     input_rows: Vec<usize>,
     raw_bytes: Vec<Vec<u8>>,
     input_vals: Vec<InputRow>,
+    stored_txids: Vec<Option<Txid>>,
 }
 
 impl ConfirmedTxBatch {
@@ -83,11 +88,19 @@ impl PreparedConfirmedTxs {
     pub(crate) fn write_tx(&self, pos: usize, out: &mut Vec<u8>) {
         let k = self.pos_to_sorted[pos];
         let raw_tx = RawTx::from_layout(&self.batch.raw_bytes[k], self.layouts[k]);
+        let txid = self
+            .batch
+            .stored_txids
+            .get(k)
+            .copied()
+            .flatten()
+            .unwrap_or_else(|| raw_tx.txid());
+        debug_assert_eq!(txid, raw_tx.txid(), "stored txid matches raw transaction");
         let (at, count) = self.batch.input_offsets[k];
         write_confirmed_tx_json(
             &raw_tx,
             self.sorted[k],
-            &raw_tx.txid(),
+            &txid,
             self.batch.sigops[k],
             &self.statuses[k],
             &self.prevouts[at..at + count],
@@ -169,7 +182,7 @@ impl Query {
         if tx_index >= safe.tx_index {
             return Err(Error::UnknownTxid);
         }
-        let (batch, _) = self.load_confirmed_txs(&[tx_index], None, safe)?;
+        let (batch, _) = self.load_confirmed_txs(&[tx_index], None, false, safe)?;
         let parsed = batch.parse_raw_txs()?;
         let raw_tx = parsed[0];
         let value = Sats::from(raw_tx.total_output_value());
@@ -204,12 +217,14 @@ impl Query {
         Ok(out)
     }
 
-    /// Reads `TxRow`, raw `.blk` bytes, `InputRow`, and optional confirmed statuses for strictly
-    /// ascending `sorted` indices within `safe` in two overlapped I/O waves.
+    /// Reads `TxRow`, raw `.blk` bytes, `InputRow`, optional stored `txid`s for large (`>= 64 KiB`)
+    /// transactions, and optional confirmed statuses for strictly ascending `sorted` indices within
+    /// `safe` in two overlapped I/O waves.
     fn load_confirmed_txs(
         &self,
         sorted: &[TxIndex],
         heights: Option<&[Height]>,
+        load_large_txids: bool,
         safe: Lengths,
     ) -> Result<(ConfirmedTxBatch, Vec<TxStatus>)> {
         let indexer = self.indexer();
@@ -248,7 +263,22 @@ impl Query {
             input_rows.extend(first.to_usize()..next.to_usize());
         }
 
-        // Wave 2: advise the single co-located `InputRow` file concurrently with raw `.blk` reads.
+        // Wave 2: advise `InputRow` and (only for `>= 64 KiB` txs) stored `transactions.txid`
+        // concurrently with raw `.blk` reads.
+        let mut large_slots = Vec::new();
+        let mut large_rows = Vec::new();
+        if load_large_txids {
+            for (k, row) in tx_rows.iter().enumerate() {
+                if (*row.total_size as usize) >= STORED_TXID_MIN_BYTES {
+                    large_slots.push(k);
+                    large_rows.push(rows[k]);
+                }
+            }
+            if !large_rows.is_empty() {
+                columns.txid.prefetch_all_at(&large_rows);
+            }
+        }
+
         let inputs = &indexer.vecs().inputs;
         let prefetch_end = input_rows.len().min(vecdb::READ_CHUNK_SIZE);
         inputs.row.prefetch_all_at(&input_rows[..prefetch_end]);
@@ -259,6 +289,14 @@ impl Query {
             .collect();
         let raw_bytes = indexer.read_tx_bytes_batch(&places)?;
         let input_vals = read_sorted(&inputs.row, &input_rows)?;
+        let mut stored_txids = Vec::new();
+        if !large_rows.is_empty() {
+            let fetched = read_sorted(&columns.txid, &large_rows)?;
+            stored_txids.resize(sorted.len(), None);
+            for (slot, txid) in large_slots.into_iter().zip(fetched) {
+                stored_txids[slot] = Some(txid);
+            }
+        }
         let sigops = tx_rows.iter().map(|r| r.total_sigop_cost).collect();
 
         Ok((
@@ -268,6 +306,7 @@ impl Query {
                 input_rows,
                 raw_bytes,
                 input_vals,
+                stored_txids,
             },
             statuses,
         ))
@@ -301,7 +340,7 @@ impl Query {
             .map(|&tx| tx_heights.get(tx).data())
             .collect::<Result<Vec<Height>>>()?;
 
-        let (batch, statuses) = self.load_confirmed_txs(&sorted, Some(&heights), safe)?;
+        let (batch, statuses) = self.load_confirmed_txs(&sorted, Some(&heights), true, safe)?;
         let (layouts, prevouts) = {
             let parsed_txs = batch.parse_raw_txs()?;
 
