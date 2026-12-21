@@ -3,7 +3,7 @@ use std::{
     ops::Deref,
     path::{Path, PathBuf},
     sync::{
-        Arc,
+        Arc, Once,
         atomic::{AtomicU16, Ordering},
     },
 };
@@ -15,6 +15,7 @@ use brk_rpc::Client;
 use brk_types::{BlockHash, Chain};
 use memmap2::Mmap;
 use parking_lot::Mutex;
+use tracing::warn;
 
 use crate::XORBytes;
 
@@ -25,6 +26,9 @@ use crate::XORBytes;
 const MIN_BLK_SLOTS: usize = 1024;
 #[cfg(unix)]
 const MAX_BLK_SLOTS: usize = 8192;
+
+/// Logs the first mapping that fails: `pread` serves the file, slower.
+static MAP_FAILED: Once = Once::new();
 
 fn default_blk_slots() -> usize {
     #[cfg(unix)]
@@ -171,11 +175,25 @@ impl ReaderInner {
         }
         let file = File::open(self.blk_path(blk_index))?;
         let mmap = if u32::from(blk_index) + 2 <= u32::from(max_blk) && file.metadata()?.len() > 0 {
-            // SAFETY: finalized Bitcoin Core `.blk` files (at least two files behind the newest
-            // `blk*.dat`) are strictly immutable; the two newest active files remain unmapped so
-            // appends cannot trigger `SIGBUS`, and `close_blk_files` drops cached mappings on
-            // reorg or reindex.
-            unsafe { Mmap::map(&file).ok() }
+            // SAFETY: Core never rewrites a block in a `.blk` file, and only ever cuts one back to
+            // the end of its last block. Reads are of whole blocks or parts of them, so none
+            // reaches a page such a cut removes. A file this far behind the newest can still grow
+            // (Core appends through two cursors while it validates an assumeutxo snapshot): what
+            // lies past the mapping is read with `pread`. `close_blk_files` drops the mappings
+            // when the files may have been replaced.
+            match unsafe { Mmap::map(&file) } {
+                Ok(mmap) => Some(mmap),
+                Err(error) => {
+                    MAP_FAILED.call_once(|| {
+                        warn!(
+                            "Can't map {}, reading block files without mappings where that \
+                             fails: {error}",
+                            self.blk_path(blk_index).display()
+                        );
+                    });
+                    None
+                }
+            }
         } else {
             None
         };

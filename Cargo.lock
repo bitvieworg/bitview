@@ -1433,6 +1433,7 @@ dependencies = [
  "parking_lot",
  "rawdb",
  "rustc-hash",
+ "tracing",
 ]
 
 [[package]]

@@ -67,20 +67,6 @@ fn mmap_range_ready(mmap: &[u8], offset: usize, len: usize) -> bool {
 #[derive(Debug, Clone)]
 pub struct Reader(Arc<ReaderInner>);
 
-/// Contiguous buffer of up to `stride` bytes per position from [`Reader::read_raw_prefix_batch`].
-pub struct PrefixBatch {
-    buf: Vec<u8>,
-    lens: Vec<usize>,
-    stride: usize,
-}
-
-impl PrefixBatch {
-    pub fn get(&self, index: usize) -> &[u8] {
-        let start = index * self.stride;
-        &self.buf[start..start + self.lens[index]]
-    }
-}
-
 impl Reader {
     /// Resolve the node's blocks directory using the same network read that sets its magic.
     pub fn connect(connect: &ConnectArgs, client: &Client) -> Result<Self> {
@@ -232,80 +218,6 @@ impl Reader {
             .collect()
     }
 
-    /// Up to `max_bytes` starting at each of `positions`, in order; a block near EOF yields a
-    /// short prefix. Unique blk files are opened once, merged ranges are advised together before
-    /// any is read, and offsets within each file are read in ascending order into one flat buffer.
-    /// A lone read skips advice.
-    pub fn read_raw_prefix_batch(
-        &self,
-        positions: &[BlkPosition],
-        max_bytes: usize,
-    ) -> Result<PrefixBatch> {
-        let count = positions.len();
-        let mut entries: Vec<(BlkPosition, usize)> = positions
-            .iter()
-            .enumerate()
-            .map(|(idx, &position)| (position, idx))
-            .collect();
-        if count > 1 {
-            entries.sort_unstable_by_key(|&(pos, _)| (pos.blk_index(), pos.offset()));
-        }
-
-        let mut groups = Vec::new();
-        for group in entries.chunk_by(|a, b| a.0.blk_index() == b.0.blk_index()) {
-            let blk_index = group[0].0.blk_index();
-            let file = self.0.open_blk(blk_index)?;
-            if count > 1 {
-                advise_sorted_prefixes(&file, blk_index, group, max_bytes);
-            }
-            groups.push((file, group));
-        }
-
-        let mut buf = vec![0u8; count * max_bytes];
-        let mut lens = vec![0usize; count];
-        for (file, group) in groups {
-            for &(pos, orig_idx) in group {
-                let dst = &mut buf[orig_idx * max_bytes..(orig_idx + 1) * max_bytes];
-                let len = self.read_prefix_in(&file, pos, dst)?;
-                lens[orig_idx] = len;
-            }
-        }
-        Ok(PrefixBatch {
-            buf,
-            lens,
-            stride: max_bytes,
-        })
-    }
-
-    fn read_prefix_in(
-        &self,
-        file: &BlkFile,
-        position: BlkPosition,
-        dst: &mut [u8],
-    ) -> Result<usize> {
-        let offset = position.offset() as usize;
-        if let Some(mmap) = file.mmap()
-            && offset < mmap.len()
-        {
-            let avail = (mmap.len() - offset).min(dst.len());
-            dst[..avail].copy_from_slice(&mmap[offset..offset + avail]);
-            XORIndex::at_offset(offset).bytes(&mut dst[..avail], self.0.xor_bytes);
-            return Ok(avail);
-        }
-        let base = u64::from(position.offset());
-        let mut filled = 0usize;
-        while filled < dst.len() {
-            match file.read_at(&mut dst[filled..], base + filled as u64) {
-                Ok(0) => break,
-                Ok(n) => filled += n,
-                Err(e) if e.kind() == std::io::ErrorKind::Interrupted => continue,
-                Err(e) => return Err(e.into()),
-            }
-        }
-        XORIndex::at_offset(offset).bytes(&mut dst[..filled], self.0.xor_bytes);
-        Ok(filled)
-    }
-
     fn read_raw_in(&self, file: &BlkFile, position: BlkPosition, size: usize) -> Result<Vec<u8>> {
         let offset = position.offset() as usize;
         if let Some(mmap) = file.mmap()
@@ -348,34 +260,6 @@ fn advise_blk_read(file: &BlkFile, blk_index: u16, start: u64, len: usize) {
         return;
     }
     rawdb::advise_read(file, start, len);
-}
-
-fn advise_sorted_prefixes(
-    file: &BlkFile,
-    blk_index: u16,
-    group: &[(BlkPosition, usize)],
-    max_bytes: usize,
-) {
-    // `posix_fadvise` treats length 0 as "to EOF"; skip advice when nothing is requested.
-    if max_bytes == 0 {
-        return;
-    }
-    let mut span: Option<(u64, u64)> = None;
-    for &(pos, _) in group {
-        let start = u64::from(pos.offset());
-        let end = start.saturating_add(max_bytes as u64);
-        match span {
-            Some((s, e)) if start <= e => span = Some((s, e.max(end))),
-            Some((s, e)) => {
-                advise_blk_read(file, blk_index, s, (e - s) as usize);
-                span = Some((start, end));
-            }
-            None => span = Some((start, end)),
-        }
-    }
-    if let Some((s, e)) = span {
-        advise_blk_read(file, blk_index, s, (e - s) as usize);
-    }
 }
 
 fn merge_blk_spans(

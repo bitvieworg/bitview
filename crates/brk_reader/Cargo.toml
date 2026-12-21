@@ -22,6 +22,7 @@ memmap2 = { workspace = true }
 rawdb = { workspace = true }
 parking_lot = { workspace = true }
 rustc-hash = { workspace = true }
+tracing = { workspace = true }
 
 [package.metadata.bitview]
 standalone = true
