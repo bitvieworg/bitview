@@ -3,29 +3,38 @@ use serde::{Deserialize, Serialize};
 
 #[derive(Debug, Serialize, Deserialize, JsonSchema)]
 pub struct DiskUsage {
-    /// Human-readable brk data size (e.g., "48.8 GiB")
-    pub brk: String,
-    /// brk data size in bytes: the indexer stores' table files plus the allocated bytes of the
+    /// Human-readable Bitview data size (e.g., "48.8 GiB")
+    pub bitview: String,
+    /// Bitview data size in bytes: the indexer stores' table files plus the allocated bytes of the
     /// other files, the server's logs left out
-    pub brk_bytes: u64,
+    pub bitview_bytes: u64,
     /// Human-readable size of the node's block and undo files
     pub bitcoin: String,
     /// The node's own estimate of its block and undo files' bytes (`size_on_disk`)
     pub bitcoin_bytes: u64,
     /// Ratio of Bitview bytes to Bitcoin bytes; zero when Bitcoin bytes are zero.
     pub ratio: f64,
+    /// Deprecated, the same as `bitview`; answered until at least June 2027
+    #[schemars(extend("deprecated" = true))]
+    pub brk: String,
+    /// Deprecated, the same as `bitview_bytes`; answered until at least June 2027
+    #[schemars(extend("deprecated" = true))]
+    pub brk_bytes: u64,
 }
 
 impl DiskUsage {
-    pub fn new(brk_bytes: u64, bitcoin_bytes: u64) -> Self {
+    pub fn new(bitview_bytes: u64, bitcoin_bytes: u64) -> Self {
         let ratio = if bitcoin_bytes > 0 {
-            brk_bytes as f64 / bitcoin_bytes as f64
+            bitview_bytes as f64 / bitcoin_bytes as f64
         } else {
             0.0
         };
+        let bitview = format_bytes(bitview_bytes);
         Self {
-            brk: format_bytes(brk_bytes),
-            brk_bytes,
+            brk: bitview.clone(),
+            brk_bytes: bitview_bytes,
+            bitview,
+            bitview_bytes,
             bitcoin: format_bytes(bitcoin_bytes),
             bitcoin_bytes,
             ratio,

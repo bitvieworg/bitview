@@ -15,7 +15,7 @@ include = [
   "src/**/*.rs",
   "Cargo.toml",
   "README.md",
-  "BRK_PATCH.md",
+  "PATCH.md",
   "LICENSE",
   "build.rs",
 ]

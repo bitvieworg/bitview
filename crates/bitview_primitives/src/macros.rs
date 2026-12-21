@@ -7,7 +7,7 @@
 /// cell; the raw writer stays branch-free.
 ///
 /// The `vecdb` impl follows the calling crate's `storage` feature, which must enable `vecdb`; the
-/// calling crate gets `itoa` through `brk_types`.
+/// calling crate gets `itoa` through `bitview_primitives`.
 #[macro_export]
 macro_rules! impl_int_format {
     (@display $t:ty) => {
@@ -203,7 +203,7 @@ macro_rules! impl_integer_index {
 /// undefined value: `Formattable::UNDEFINED`).
 ///
 /// The `vecdb` impl follows the calling crate's `storage` feature, which must enable `vecdb`; the
-/// calling crate gets `ryu` through `brk_types`.
+/// calling crate gets `ryu` through `bitview_primitives`.
 #[macro_export]
 macro_rules! impl_float_ord_format {
     ($t:ty, $repr:ty) => {

@@ -73,9 +73,8 @@ See [Architecture](./ARCHITECTURE.md) for the component and data-flow details.
 
 | Path | Purpose |
 |---|---|
-| `crates/brk_*` | Reusable Bitcoin primitives |
 | `crates/bitview_plugin_*` | Official indexing and analytics plugins |
-| `crates/bitview*` | Plugin contract, runtime, composition, query/server stack, daemon, code generation, and Rust clients |
+| `crates/bitview*` | Reusable Bitcoin primitives (reader, RPC, mempool, CPFP, oracle, storage), plugin contract, runtime, composition, query/server stack, daemon, code generation, and Rust clients |
 | `crates/{vecdb,rawdb,byteview,fjall,lsm-tree}` | Storage and data infrastructure |
 | [`examples/custom_plugin`](../examples/custom_plugin) | Runnable external-plugin and custom-composition example |
 | [`modules/bitview-client`](../modules/bitview-client) | JavaScript/TypeScript client |
@@ -119,10 +118,10 @@ to this machine only unless `serverbind` says otherwise.
 See the [`bitviewd` guide](../crates/bitviewd) for requirements, disk usage,
 installation, configuration, initial sync, and custom compositions.
 
-## Build with BRK
+## Build with the crates
 
 ```bash
-cargo add bitview_reader bitview_rpc brk_types
+cargo add bitview_reader bitview_rpc bitview_primitives
 ```
 
 For a new Bitview metric or composition, start with the
@@ -146,7 +145,7 @@ cargo bindgen   # regenerates the clients
 
 ## Support and community
 
-BRK is supported by [OpenSats](https://opensats.org/) from December 2024 through
+Bitview is supported by [OpenSats](https://opensats.org/) from December 2024 through
 June 2027.
 
 [Discord](https://discord.gg/WACpShCB7M) ·

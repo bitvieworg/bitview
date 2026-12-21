@@ -1,6 +1,6 @@
 # cargo-hawk (`cargo visibility`): we are the only consumer of our crates, so every workspace binary is a
 # production entry point. The client, the crates it re-exports wholesale (bitview_api, bitview_catalog,
-# bitview_cohort, bitview_primitives, brk_types) and vendored forks are external boundaries (excluded in the cargo alias).
+# bitview_cohort, bitview_primitives) and vendored forks are external boundaries (excluded in the cargo alias).
 
 # Hawk's doctest pass is `cargo test --doc`, a full code build of every package it names and all they depend on: the whole
 # workspace unless listed here. No crate has a doctest that runs (the vendored forks turn theirs off), so it names one

@@ -24,4 +24,5 @@ Linearization and chunking of child-pays-for-parent transaction clusters.
 
 The same graph and linearization serve live mempool clusters (`bitview_mempool`), confirmed clusters (`bitview_query`)
 and block fee statistics (`bitview_plugin_transactions`); each caller supplies its own member order and local-index
-lookup. The DTOs (`CpfpCluster`, `CpfpInfo`, ...) live in `brk_types`.
+lookup. The cluster shapes (`CpfpCluster`, ...) live in `bitview_primitives`, the served answers (`CpfpInfo`, `Cpfp`, ...) in
+`bitview_api`.

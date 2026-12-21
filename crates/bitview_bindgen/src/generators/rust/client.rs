@@ -7,8 +7,8 @@ use crate::{IndexSetPattern, index_to_field_name};
 /// Generate import statements: the domain crates are re-exported, the runtime is imported.
 pub(crate) fn generate_imports(output: &mut String) {
     output.push_str(
-        r#"pub use bitview_catalog::*;
-pub use bitview_api::*;
+        r#"pub use bitview_api::*;
+pub use bitview_catalog::*;
 pub use bitview_cohort::*;
 pub use bitview_primitives::*;
 use crate::{

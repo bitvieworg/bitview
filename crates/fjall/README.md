@@ -1,9 +1,9 @@
 # bitview_fjall
 
-BRK's table-only specialization of [Fjall](https://github.com/fjall-rs/fjall).
+Bitview's table-only specialization of [Fjall](https://github.com/fjall-rs/fjall).
 Its Rust library name remains `fjall`.
 
-BRK sorts each indexing batch in memory and ingests it directly into immutable
+Bitview sorts each indexing batch in memory and ingests it directly into immutable
 LSM tables. This crate therefore contains only the pieces that workload needs:
 
 - named keyspaces;

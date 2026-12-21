@@ -4,7 +4,7 @@ UTXO and address cohort identities and their typed collections for on-chain anal
 percentile and resolution groups (`bitview_vecs::shapes`) and vector constructors live in `bitview_vecs`.
 
 Collections and identifiers work without the storage engine. The `storage` feature adds traversal
-(`bitview_traversable`), the parallel collection methods (`rayon`) and storage-enabled `brk_types`. The Rust
+(`bitview_traversable`), the parallel collection methods (`rayon`) and storage-enabled `bitview_primitives`. The Rust
 client leaves it disabled.
 
 ## Collections

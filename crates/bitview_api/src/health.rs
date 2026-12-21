@@ -8,7 +8,7 @@ use crate::{ServerVersion, SyncStatus};
 #[derive(Debug, Serialize, Deserialize, JsonSchema)]
 pub struct Health {
     pub status: HealthStatus,
-    #[schemars(extend("const" = "brk"))]
+    #[schemars(extend("const" = "bitview"))]
     pub service: Cow<'static, str>,
     pub version: ServerVersion,
     /// Current server time (ISO 8601)

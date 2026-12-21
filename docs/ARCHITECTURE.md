@@ -1,8 +1,7 @@
 # Architecture
 
-Bitview is the application layer built on the reusable Bitcoin Research Kit
-(BRK) crates. BRK reads and follows Bitcoin Core; Bitview turns that data into
-a typed plugin graph, queries, HTTP APIs, the website, generated clients, and MCP
+Bitview's foundation crates read and follow Bitcoin Core; its application layer
+turns that data into a typed plugin graph, queries, HTTP APIs, the website, generated clients, and MCP
 tools.
 
 ```text
@@ -14,7 +13,7 @@ MCP clients --> REST server (/mcp)
 
 ## Layers
 
-### BRK foundation
+### Foundation
 
 - [`bitview_reader`](../crates/bitview_reader) parses Bitcoin Core block files,
   including XOR-obfuscated files, and supports parallel historical reads.
@@ -24,7 +23,7 @@ MCP clients --> REST server (/mcp)
   projected blocks.
 - [`bitview_cpfp`](../crates/bitview_cpfp) linearizes CPFP clusters into feerate chunks,
   for the mempool and for confirmed blocks alike.
-- [`brk_types`](../crates/brk_types), [`bitview_store`](../crates/bitview_store), and
+- [`bitview_primitives`](../crates/bitview_primitives), [`bitview_store`](../crates/bitview_store), and
   [`vecdb`](../crates/vecdb) provide the shared domain and storage primitives.
 
 These crates can be used independently; they do not require the Bitview

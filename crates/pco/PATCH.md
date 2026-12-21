@@ -1,11 +1,11 @@
-# BRK PCO fork
+# Bitview PCO fork
 
 This crate is a Bitview-only fork of PCO `v1.0.3-1` at commit
 `0491110a7356fa59e35e9f38e5bb631bf35fa05c`. Upstream API and wire-feature
 compatibility outside what Bitview reads and writes is not preserved; upstream
 fixes are ported selectively by hand.
 
-BRK's decompression patch threads `MaybeUninit<T>` through decompression and
+Bitview's decompression patch threads `MaybeUninit<T>` through decompression and
 exposes `read_uninit`. This lets `vecdb` decode transparent values directly
 into a destination `Vec`'s spare capacity without first initializing or copying
 the output buffer. The existing initialized `read` API remains available and
