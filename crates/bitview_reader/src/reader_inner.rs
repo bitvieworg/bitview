@@ -1,21 +1,11 @@
-use std::{
-    fs::{self, File},
-    ops::Deref,
-    path::{Path, PathBuf},
-    sync::{
-        Arc, Once,
-        atomic::{AtomicU16, Ordering},
-    },
-};
+use std::{fs::File, ops::Deref, path::PathBuf, sync::Arc};
 
 use arc_swap::{ArcSwap, ArcSwapOption};
 use bitcoin::Network;
 use bitview_error::Result;
 use bitview_rpc::Client;
 use bitview_primitives::{BlockHash, Chain};
-use memmap2::Mmap;
 use parking_lot::Mutex;
-use tracing::warn;
 
 use crate::XORBytes;
 
@@ -26,9 +16,6 @@ use crate::XORBytes;
 const MIN_BLK_SLOTS: usize = 1024;
 #[cfg(unix)]
 const MAX_BLK_SLOTS: usize = 8192;
-
-/// Logs the first mapping that fails: `pread` serves the file, slower.
-static MAP_FAILED: Once = Once::new();
 
 fn default_blk_slots() -> usize {
     #[cfg(unix)]
@@ -50,37 +37,11 @@ fn default_blk_slots() -> usize {
     MIN_BLK_SLOTS
 }
 
-fn scan_max_blk_index(blocks_dir: &Path) -> u16 {
-    let Ok(entries) = fs::read_dir(blocks_dir) else {
-        return 0;
-    };
-    entries
-        .flatten()
-        .filter_map(|entry| {
-            let name = entry.file_name();
-            name.to_str()?
-                .strip_prefix("blk")?
-                .strip_suffix(".dat")?
-                .parse::<u16>()
-                .ok()
-        })
-        .max()
-        .unwrap_or(0)
-}
-
-/// An open blk file, its index, and an optional read-only mapping for finalized files.
+/// An open blk file and its index.
 #[derive(Debug)]
 pub struct BlkFile {
     index: u16,
     file: File,
-    mmap: Option<Mmap>,
-}
-
-impl BlkFile {
-    #[inline]
-    pub fn mmap(&self) -> Option<&[u8]> {
-        self.mmap.as_deref()
-    }
 }
 
 impl Deref for BlkFile {
@@ -111,7 +72,6 @@ pub struct AppendPosition {
 pub struct ReaderInner {
     blk_files: ArcSwap<BlkSlots>,
     blk_slots: usize,
-    max_blk_index: AtomicU16,
     append_position: Mutex<Option<AppendPosition>>,
     pub chain: &'static Chain,
     pub magic: [u8; 4],
@@ -123,14 +83,12 @@ pub struct ReaderInner {
 impl ReaderInner {
     pub fn new(blocks_dir: PathBuf, client: &Client, network: Network) -> Result<Self> {
         let blk_slots = default_blk_slots();
-        let max_blk_index = scan_max_blk_index(&blocks_dir);
         Ok(Self {
             chain: Chain::for_network(network),
             magic: network.magic().to_bytes(),
             xor_bytes: XORBytes::read(&blocks_dir)?.unwrap_or_default(),
             blk_files: ArcSwap::new(empty_slots(blk_slots)),
             blk_slots,
-            max_blk_index: AtomicU16::new(max_blk_index),
             append_position: Mutex::default(),
             blocks_dir,
             client: client.clone(),
@@ -142,17 +100,13 @@ impl ReaderInner {
     }
 
     pub fn retain_append_position(&self, position: AppendPosition) {
-        self.max_blk_index
-            .fetch_max(position.blk_index, Ordering::Relaxed);
         *self.append_position.lock() = Some(position);
     }
 
-    /// Forgets the descriptors and mappings raw reads keep, for when the blk files may have been
+    /// Forgets the open descriptors raw reads keep, for when the blk files may have been
     /// replaced or written again.
     /// Active readers keep their existing handle; subsequent opens resolve the current path.
     pub fn close_blk_files(&self) {
-        self.max_blk_index
-            .store(scan_max_blk_index(&self.blocks_dir), Ordering::Relaxed);
         self.blk_files.store(empty_slots(self.blk_slots));
     }
 
@@ -167,45 +121,9 @@ impl ReaderInner {
         if let Some(file) = current.as_ref().filter(|file| file.index == blk_index) {
             return Ok(file.clone());
         }
-        let mut max_blk = self.max_blk_index.load(Ordering::Relaxed);
-        if blk_index > max_blk {
-            max_blk = self
-                .max_blk_index
-                .fetch_max(blk_index, Ordering::Relaxed)
-                .max(blk_index);
-        }
-        let file = File::open(self.blk_path(blk_index))?;
-        let mmap = if u32::from(blk_index) + 2 <= u32::from(max_blk) && file.metadata()?.len() > 0 {
-            // SAFETY: a running Core only appends to a `.blk` file, and cuts one back to the end of
-            // its last block when it moves to the next: no read of a block reaches what such a cut
-            // removes. A file this far behind the newest can still grow (Core appends through two
-            // cursors while it validates an assumeutxo snapshot): what lies past the mapping is
-            // read with `pread`.
-            // Back from a crash, Core can write its last files again, shorter: the indexer calls
-            // `close_blk_files` before it reads those blocks back. Accepted, as no mapping of a
-            // file we don't own avoids it: a request that reads one of them before that call, or
-            // a disk that fails under a mapping, ends the process (SIGBUS) where `pread` would
-            // give an error.
-            match unsafe { Mmap::map(&file) } {
-                Ok(mmap) => Some(mmap),
-                Err(error) => {
-                    MAP_FAILED.call_once(|| {
-                        warn!(
-                            "Can't map {}, reading block files without mappings where that \
-                             fails: {error}",
-                            self.blk_path(blk_index).display()
-                        );
-                    });
-                    None
-                }
-            }
-        } else {
-            None
-        };
         let file = Arc::new(BlkFile {
             index: blk_index,
-            file,
-            mmap,
+            file: File::open(self.blk_path(blk_index))?,
         });
         // Only over the slot this open saw: a racing open keeps its own handle. After a close the
         // slots are new and this lands in the dropped ones, so an open begun before a close never

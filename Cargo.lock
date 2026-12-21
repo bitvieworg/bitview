@@ -1220,11 +1220,9 @@ dependencies = [
  "crossbeam-channel",
  "derive_more",
  "libc",
- "memmap2",
  "parking_lot",
  "rawdb",
  "rustc-hash",
- "tracing",
 ]
 
 [[package]]

@@ -14,7 +14,7 @@ use bitview_error::{Error, Result};
 use bitview_rpc::{Client, ConnectArgs};
 use bitview_primitives::{BlkPosition, BlockHash, Chain, Height, sha256d};
 use canonical::CanonicalRange;
-use reader_inner::{BlkFile, ReaderInner};
+use reader_inner::ReaderInner;
 use xor_index::XORIndex;
 
 mod blk_index_to_blk_path;
@@ -50,16 +50,6 @@ impl UncachedReader<'_> {
         let (_, file) = self.cached_file.insert((blk_index, file));
         self.reader.read_raw_file(file, position, size)
     }
-}
-
-/// Maximum byte span served directly from `mmap` without checking page residency first.
-/// Larger spans (e.g. full 1–4 MB `/api/block/{hash}/raw` reads) use `pread` when cold so the
-/// kernel issues one sequential DMA read instead of dozens of synchronous 16 KiB page faults.
-const MMAP_SMALL_READ_MAX: usize = 16 * 1024;
-
-fn mmap_range_ready(mmap: &[u8], offset: usize, len: usize) -> bool {
-    offset.checked_add(len).is_some_and(|end| end <= mmap.len())
-        && (len <= MMAP_SMALL_READ_MAX || rawdb::is_mapped_range_resident(mmap, offset, len))
 }
 
 /// Bitcoin Core blk-file reader. Cheap to clone (`Arc`-backed) and
@@ -141,15 +131,15 @@ impl Reader {
         .into())
     }
 
-    /// Forgets the open blk files, for when the node may have written some again: the next read of
-    /// each sees its current length.
+    /// Forgets the open blk files, for when the node may have replaced some: the next read of
+    /// each opens the current path.
     pub fn close_blk_files(&self) {
         self.0.close_blk_files();
     }
 
     pub fn read_raw_bytes(&self, position: BlkPosition, size: usize) -> Result<Vec<u8>> {
         let file = self.0.open_blk(position.blk_index())?;
-        self.read_raw_in(&file, position, size)
+        self.read_raw_file(&file, position, size)
     }
 
     /// A bulk reader that bypasses the OS page cache (`F_NOCACHE` on macOS) and reuses its last
@@ -162,9 +152,8 @@ impl Reader {
     }
 
     /// The bytes at each of `places`, in order. A single contiguous span (e.g. a block's
-    /// transactions) the mapping can't serve is one `pread`; multiple spans are advised together
-    /// via `F_RDADVISE` before reading on the caller thread (async kernel queue depth with zero
-    /// worker-thread wakeups).
+    /// transactions) is one `pread`; multiple spans are advised together via `F_RDADVISE` before
+    /// reading on the caller thread (async kernel queue depth with zero worker-thread wakeups).
     pub fn read_raw_batch(&self, places: &[(BlkPosition, usize)]) -> Result<Vec<Vec<u8>>> {
         let files = places
             .iter()
@@ -174,7 +163,7 @@ impl Reader {
             return places
                 .iter()
                 .zip(&files)
-                .map(|(&(position, size), file)| self.read_raw_in(file, position, size))
+                .map(|(&(position, size), file)| self.read_raw_file(file, position, size))
                 .collect();
         }
         let spans = merge_blk_spans(
@@ -184,44 +173,25 @@ impl Reader {
                 .map(|(idx, &(pos, size))| (pos.blk_index(), u64::from(pos.offset()), size, idx)),
         );
         if let [(_, start, end, _)] = spans[..] {
-            let span_len = (end - start) as usize;
-            let mapped = files[0]
-                .mmap()
-                .is_some_and(|mmap| mmap_range_ready(mmap, start as usize, span_len));
-            if !mapped {
-                let mut bulk = vec![0u8; span_len];
-                files[0].read_exact_at(&mut bulk, start)?;
-                XORIndex::at_offset(start as usize).bytes(&mut bulk, self.0.xor_bytes);
-                return Ok(places
-                    .iter()
-                    .map(|&(position, size)| {
-                        let rel = (u64::from(position.offset()) - start) as usize;
-                        bulk[rel..rel + size].to_vec()
-                    })
-                    .collect());
-            }
-        } else {
-            for (blk_index, start, end, file_idx) in spans {
-                advise_blk_read(&files[file_idx], blk_index, start, (end - start) as usize);
-            }
+            let mut bulk = vec![0u8; (end - start) as usize];
+            files[0].read_exact_at(&mut bulk, start)?;
+            XORIndex::at_offset(start as usize).bytes(&mut bulk, self.0.xor_bytes);
+            return Ok(places
+                .iter()
+                .map(|&(position, size)| {
+                    let rel = (u64::from(position.offset()) - start) as usize;
+                    bulk[rel..rel + size].to_vec()
+                })
+                .collect());
+        }
+        for (blk_index, start, end, file_idx) in spans {
+            advise_blk_read(&files[file_idx], blk_index, start, (end - start) as usize);
         }
         places
             .iter()
             .zip(&files)
-            .map(|(&(position, size), file)| self.read_raw_in(file, position, size))
+            .map(|(&(position, size), file)| self.read_raw_file(file, position, size))
             .collect()
-    }
-
-    fn read_raw_in(&self, file: &BlkFile, position: BlkPosition, size: usize) -> Result<Vec<u8>> {
-        let offset = position.offset() as usize;
-        if let Some(mmap) = file.mmap()
-            && mmap_range_ready(mmap, offset, size)
-        {
-            let mut buffer = mmap[offset..offset + size].to_vec();
-            XORIndex::at_offset(offset).bytes(&mut buffer, self.0.xor_bytes);
-            return Ok(buffer);
-        }
-        self.read_raw_file(file, position, size)
     }
 
     fn read_raw_file(&self, file: &File, position: BlkPosition, size: usize) -> Result<Vec<u8>> {
@@ -243,7 +213,7 @@ impl Reader {
     }
 }
 
-fn advise_blk_read(file: &BlkFile, blk_index: u16, start: u64, len: usize) {
+fn advise_blk_read(file: &File, blk_index: u16, start: u64, len: usize) {
     if len == 0 {
         return;
     }
