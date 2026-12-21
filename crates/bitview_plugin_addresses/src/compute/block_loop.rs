@@ -483,9 +483,6 @@ pub fn process_chunk(
     cache.flush_into(&mut vecs.state, unpublished.changed.as_mut())?;
     // Every write of the tail keeps its changes, so a reorg can roll back across early flushes.
     write(vecs, addr_states, last_height, tail, finished)?;
-    if !finished {
-        vecs.db.flush();
-    }
 
     Ok(next)
 }

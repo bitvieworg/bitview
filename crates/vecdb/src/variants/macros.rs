@@ -58,11 +58,6 @@ macro_rules! impl_read_write_storage {
                 guard.finish(result)
             }
 
-            fn serialize_changes(&self) -> $crate::Result<Vec<u8>> {
-                self.base
-                    .serialize_changes::<S>(|from, to| self.collect_stored_range(from, to))
-            }
-
             fn any_save_changes(&self, stamp: $crate::Stamp) -> $crate::Result<()> {
                 self.base
                     .save_change_file(stamp, &self.serialize_changes()?)
@@ -169,6 +164,11 @@ macro_rules! impl_read_write_storage {
                 write: impl FnOnce(&mut Self) -> $crate::Result<R>,
             ) -> $crate::Result<R> {
                 C::update(self.cache.clone(), from, || write(self))
+            }
+
+            pub(crate) fn serialize_changes(&self) -> $crate::Result<Vec<u8>> {
+                self.base
+                    .serialize_changes::<S>(|from, to| self.collect_stored_range(from, to))
             }
 
             /// Undoes one parsed change record (see `ReadWriteBaseVec::apply_rollback`).

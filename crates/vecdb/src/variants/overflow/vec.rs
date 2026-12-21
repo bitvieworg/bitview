@@ -407,16 +407,6 @@ where
         self.compact.any_remove_changes_above(stamp)
     }
 
-    fn serialize_changes(&self) -> Result<Vec<u8>> {
-        let compact = self.compact.serialize_changes()?;
-        let overflow = self.overflow.serialize_changes()?;
-        let mut changes = Vec::with_capacity(8 + compact.len() + overflow.len());
-        changes.extend_from_slice(&(compact.len() as u64).to_le_bytes());
-        changes.extend(compact);
-        changes.extend(overflow);
-        Ok(changes)
-    }
-
     fn remove(self) -> Result<()> {
         self.overflow.remove()?;
         self.compact.remove()

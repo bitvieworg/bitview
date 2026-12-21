@@ -33,14 +33,6 @@ pub trait AnyStoredVec: AnyVec {
     #[doc(hidden)]
     fn db(&self) -> Database;
 
-    #[inline]
-    fn flush(&mut self) -> Result<()> {
-        let guard = self.header().begin_write()?;
-        self.write()?;
-        self.db().flush();
-        guard.finish(Ok(()))
-    }
-
     /// The actual length stored on disk.
     fn real_stored_len(&self) -> usize;
     /// The effective stored length (may differ from real_stored_len during truncation).
@@ -108,8 +100,6 @@ pub trait AnyStoredVec: AnyVec {
         self.any_write_checkpoint(stamp)?;
         guard.finish(Ok(()))
     }
-
-    fn serialize_changes(&self) -> Result<Vec<u8>>;
 
     /// Removes this vector's storage regions from the database.
     fn remove(self) -> Result<()>;

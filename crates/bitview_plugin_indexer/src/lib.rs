@@ -316,7 +316,7 @@ impl Indexer {
             self.stores.reset_deferred_h2i_state()?;
             self.stores.checkpoint(&genesis)?;
             self.vecs.rollback_if_needed(&genesis)?;
-            self.vecs.flush(&genesis)?;
+            self.vecs.write(&genesis)?;
             return Ok(genesis);
         }
         let height = self.vecs.next_height();
@@ -336,7 +336,7 @@ impl Indexer {
             self.stores.ingest_changes()?;
         }
         self.vecs.rollback_if_needed(&committed)?;
-        self.vecs.flush(&committed)?;
+        self.vecs.write(&committed)?;
         if !self.vecs.holds(&committed) {
             warn!(
                 "Indexer vectors end below the stores' checkpoint at {}",
@@ -528,7 +528,7 @@ impl Indexer {
             .rollback_if_needed(&self.vecs, starting_lengths)?;
         self.stores.ingest(&|| Ok(()))?;
         self.vecs.rollback_if_needed(starting_lengths)?;
-        self.vecs.flush(starting_lengths)?;
+        self.vecs.write(starting_lengths)?;
         self.lengths = *starting_lengths;
         Ok(())
     }
@@ -630,7 +630,7 @@ impl Indexer {
                         _ => Err(Error::Internal("Indexer vectors failed to write")),
                     })
                 });
-                let vecs_res = vecs.flush_for(lengths, h2i_deferred);
+                let vecs_res = vecs.write_for(lengths, h2i_deferred);
                 *written = vecs_res.is_ok();
                 drop(written);
                 debug!("Vecs exported in {:?}", i.elapsed());
@@ -789,7 +789,7 @@ impl Indexer {
                     // Every other store is deferred while CuckooUtxos is active (checked in drain).
                     // `cuckoo_exit_lock` stays held from before the block loop through checkpoint,
                     // flushing `h2i_spool_lens.dat` atomically alongside `stores/lengths`.
-                    self.vecs.flush_for(&lengths, self.stores.is_h2i_deferred())?;
+                    self.vecs.write_for(&lengths, self.stores.is_h2i_deferred())?;
                     self.stores.drain_cuckoo_utxos(&self.vecs, &lengths)?;
                     self.stores.checkpoint(&lengths)?;
                     info!("Saved indexer data + drained CuckooUtxos in {:.2?}", t.elapsed());
@@ -806,7 +806,7 @@ impl Indexer {
                 let final_lengths = self.stores.bulk_resolve_h2i(&mut self.vecs, &lengths, exit)?;
                 {
                     let _lock = exit.lock();
-                    self.vecs.flush(&final_lengths)?;
+                    self.vecs.write(&final_lengths)?;
                     self.stores.checkpoint(&final_lengths)?;
                     self.stores.set_h2i_deferred(false)?;
                 }

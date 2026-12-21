@@ -13,19 +13,18 @@ use parking_lot::RwLock;
 use log::debug;
 
 use crate::{
-    AnyStoredVec, AnyVec, Bytes, Error, Result, TypedVec, VecIndex, WithPrev, vec_region_name_with,
+    AnyStoredVec, AnyVec, Bytes, Error, RawStrategy, ReadWriteRawVec, Result, TypedVec, VecIndex,
+    VecReader, VecValue, WithPrev, WritableVec, vec_region_name_with,
 };
 
 pub mod any_stored_vec;
 pub mod any_vec;
 pub mod importable;
-pub mod raw;
 pub mod read_only;
 pub mod readable;
 pub mod typed;
 pub mod writable;
 
-use raw::MutableRawVec;
 pub use read_only::ReadOnlyMutableVec;
 
 /// Pending mutations and pushed rows served by [`ReadOnlyMutableVec`] while a post-publish
@@ -155,11 +154,76 @@ where
     }
 }
 
-impl<V> MutableVec<V>
+impl<I, T, S> MutableVec<ReadWriteRawVec<I, T, S>>
 where
-    V: MutableRawVec,
+    I: VecIndex,
+    T: VecValue,
+    S: RawStrategy<T>,
 {
-    fn install_updates(&mut self, mut updates: BTreeMap<usize, V::T>) {
+    #[inline]
+    pub fn reader(&self) -> VecReader<I, T, S> {
+        self.vec.reader()
+    }
+
+    #[inline]
+    pub(crate) fn get_with_reader_at(
+        &self,
+        index: usize,
+        reader: &VecReader<I, T, S>,
+    ) -> Option<T> {
+        if self.holes().contains(&index) {
+            return None;
+        }
+
+        let stored_len = reader.stored_len();
+        debug_assert_eq!(stored_len, self.vec.stored_len(), "stale VecReader");
+        if index >= stored_len {
+            return self.vec.pushed().get(index - stored_len).cloned();
+        }
+
+        if let Some(value) = self.updated.current.get(&index) {
+            return Some(value.clone());
+        }
+
+        Some(reader.get_at(index))
+    }
+
+    #[inline]
+    pub(crate) fn delete_at(&mut self, index: usize) {
+        self.debug_assert_not_published();
+        self.header().assert_writable();
+        if index >= self.vec.len() {
+            return;
+        }
+        self.updated.current.remove(&index);
+        self.mut_holes().insert(index);
+    }
+
+    #[inline]
+    pub(crate) fn fill_first_hole_or_push(&mut self, value: T) -> Result<I> {
+        self.debug_assert_not_published();
+        self.header().check_writable()?;
+        if let Some(index) = self.mut_holes().pop_first() {
+            self.update_at(index, value)?;
+            return Ok(I::from(index));
+        }
+        self.vec.push(value);
+        Ok(I::from(self.vec.len() - 1))
+    }
+
+    #[inline]
+    pub fn get_with_reader(&self, index: I, reader: &VecReader<I, T, S>) -> Option<T> {
+        self.get_with_reader_at(index.to_usize(), reader)
+    }
+
+    /// Borrows the staged values for mutation without changing their length.
+    #[inline]
+    pub fn pushed_mut(&mut self) -> &mut [T] {
+        self.debug_assert_not_published();
+        self.vec.pushed_mut()
+    }
+
+    fn install_updates(&mut self, mut updates: BTreeMap<usize, T>) {
         let stored_len = self.vec.stored_len();
         let pushed = updates.split_off(&stored_len);
         for (index, value) in pushed {
@@ -175,7 +239,7 @@ where
 
     /// Replaces existing values: `IndexTooHigh` for an index past the length. Sorted input lets
     /// `BTreeMap` build the mutation tree in linear time.
-    pub fn update_many(&mut self, updates: impl IntoIterator<Item = (V::I, V::T)>) -> Result<()> {
+    pub fn update_many(&mut self, updates: impl IntoIterator<Item = (I, T)>) -> Result<()> {
         let updates = self.checked_updates(updates)?;
         self.apply_updates(updates);
         Ok(())
@@ -185,11 +249,11 @@ where
     /// undo records take it instead of reading storage.
     pub fn update_many_with_previous(
         &mut self,
-        updates: impl IntoIterator<Item = (V::I, V::T)>,
-        previous: V::T,
+        updates: impl IntoIterator<Item = (I, T)>,
+        previous: T,
     ) -> Result<()>
     where
-        V::T: PartialEq,
+        T: PartialEq,
     {
         let updates = self.checked_updates(updates)?;
         if self.saved_stamped_changes() > 0 {
@@ -200,7 +264,7 @@ where
                     continue;
                 }
                 debug_assert!(
-                    V::read_stored(&self.vec.reader(), index) == previous,
+                    self.vec.reader().get_at(index) == previous,
                     "{}: stored value at {index} differs from the given previous value",
                     self.vec.name()
                 );
@@ -216,8 +280,8 @@ where
 
     fn checked_updates(
         &self,
-        updates: impl IntoIterator<Item = (V::I, V::T)>,
-    ) -> Result<BTreeMap<usize, V::T>> {
+        updates: impl IntoIterator<Item = (I, T)>,
+    ) -> Result<BTreeMap<usize, T>> {
         self.debug_assert_not_published();
         self.header().check_writable()?;
         let updates: BTreeMap<_, _> = updates
@@ -236,7 +300,7 @@ where
         Ok(updates)
     }
 
-    fn apply_updates(&mut self, updates: BTreeMap<usize, V::T>) {
+    fn apply_updates(&mut self, updates: BTreeMap<usize, T>) {
         // Unshare the holes only when a replacement fills one.
         let holes = self.holes();
         if !holes.is_empty() && updates.keys().any(|index| holes.contains(index)) {
@@ -251,8 +315,8 @@ where
     /// Fills the lowest available indexes, then appends the remaining values.
     pub(crate) fn fill_holes_or_push_many(
         &mut self,
-        mut values: impl ExactSizeIterator<Item = V::T>,
-    ) -> Vec<V::I> {
+        mut values: impl ExactSizeIterator<Item = T>,
+    ) -> Vec<I> {
         self.debug_assert_not_published();
         self.header().assert_writable();
         let hole_count = self.holes().len().min(values.len());
@@ -273,12 +337,12 @@ where
 
         let append_start = self.vec.len();
         let append_count = values.len();
-        self.vec.reserve_pushed(append_count);
+        self.vec.pushed_mut().reserve(append_count);
         for value in values {
             self.vec.push(value);
         }
         indices.extend(append_start..append_start + append_count);
-        indices.into_iter().map(V::I::from).collect()
+        indices.into_iter().map(I::from).collect()
     }
 
     /// Stages pending updates and pushed rows into an in-memory overlay so read-only clones see
@@ -327,7 +391,7 @@ where
                 for &index in updated.keys().take_while(|&&index| index < rollback_len) {
                     previous
                         .entry(index)
-                        .or_insert_with(|| V::read_stored(&reader, index));
+                        .or_insert_with(|| reader.get_at(index));
                 }
                 drop(reader);
             }
@@ -337,7 +401,7 @@ where
 
         if unread {
             // Appended rows and updated slots are now in the mapping; readers can leave the
-            // overlay before header write and flush.
+            // overlay before header write.
             let mut published = self.published.write();
             published.pending = None;
             self.has_pending.store(false, Ordering::Release);
@@ -370,7 +434,7 @@ where
         guard.finish(Ok(changed))
     }
 
-    pub(crate) fn update_at(&mut self, index: usize, value: V::T) -> Result<()> {
+    pub(crate) fn update_at(&mut self, index: usize, value: T) -> Result<()> {
         self.debug_assert_not_published();
         self.header().check_writable()?;
         let stored_len = self.vec.stored_len();

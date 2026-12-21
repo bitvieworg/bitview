@@ -201,8 +201,6 @@ impl ComputePlugin for Vecs {
             },
         )?;
 
-        let _lock = exit.lock();
-        self.db.flush();
         Ok(())
     }
 }

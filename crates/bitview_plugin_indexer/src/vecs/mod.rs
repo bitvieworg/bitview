@@ -125,28 +125,13 @@ impl Vecs {
     /// Truncates the deferred address-index vectors back to 0 (for clean recovery if Pass 2 was
     /// interrupted before committing).
     pub fn reset_deferred_h2i_vecs(&mut self) -> Result<()> {
-        let mut truncated = false;
         for vec in self.iter_any_stored_mut() {
             if is_deferred_h2i_vec(vec) && vec.len() > 0 {
                 vec.update_stamp(Stamp::default());
                 vec.any_truncate_if_needed_at(0)?;
                 vec.stamped_write(Stamp::default())?;
-                truncated = true;
             }
         }
-        if truncated {
-            self.db.flush();
-        }
-        Ok(())
-    }
-
-    pub fn flush(&mut self, lengths: &Lengths) -> Result<()> {
-        self.flush_for(lengths, false)
-    }
-
-    pub fn flush_for(&mut self, lengths: &Lengths, h2i_deferred: bool) -> Result<()> {
-        self.write_for(lengths, h2i_deferred)?;
-        self.db.flush();
         Ok(())
     }
 

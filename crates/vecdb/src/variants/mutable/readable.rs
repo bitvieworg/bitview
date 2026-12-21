@@ -1,10 +1,15 @@
-use crate::{ReadableVec, unlikely};
+use crate::{
+    AnyStoredVec, AnyVec, RawStrategy, ReadWriteRawVec, ReadableVec, VecIndex, VecValue,
+    WritableVec, unlikely,
+};
 
-use super::{MutableRawVec, MutableVec};
+use super::MutableVec;
 
-impl<V> MutableVec<V>
+impl<I, T, S> MutableVec<ReadWriteRawVec<I, T, S>>
 where
-    V: MutableRawVec,
+    I: VecIndex,
+    T: VecValue,
+    S: RawStrategy<T>,
 {
     #[inline]
     fn has_mutations(&self) -> bool {
@@ -13,7 +18,7 @@ where
 
     fn try_fold_mutable<B, E, F>(&self, from: usize, to: usize, init: B, mut f: F) -> Result<B, E>
     where
-        F: FnMut(B, V::T) -> Result<B, E>,
+        F: FnMut(B, T) -> Result<B, E>,
     {
         let stored_len = self.vec.stored_len();
         let stored_to = to.min(stored_len);
@@ -38,7 +43,7 @@ where
             let value = if unlikely(updated.peek().is_some_and(|&(&key, _)| key == index)) {
                 updated.next().unwrap().1.clone()
             } else {
-                V::read_stored(&reader, index)
+                reader.get_at(index)
             };
             acc = f(acc, value)?;
         }
@@ -56,9 +61,11 @@ where
     }
 }
 
-impl<V> ReadableVec<V::I, V::T> for MutableVec<V>
+impl<I, T, S> ReadableVec<I, T> for MutableVec<ReadWriteRawVec<I, T, S>>
 where
-    V: MutableRawVec,
+    I: VecIndex,
+    T: VecValue,
+    S: RawStrategy<T>,
 {
     #[inline(always)]
     fn cursor_chunk_size(&self) -> usize {
@@ -66,7 +73,7 @@ where
     }
 
     #[inline(always)]
-    fn collect_one_at(&self, index: usize) -> Option<V::T> {
+    fn collect_one_at(&self, index: usize) -> Option<T> {
         if index >= self.vec.len() || self.holes().contains(&index) {
             return None;
         }
@@ -78,7 +85,7 @@ where
     }
 
     #[inline(always)]
-    fn read_into_at(&self, from: usize, to: usize, buf: &mut Vec<V::T>) {
+    fn read_into_at(&self, from: usize, to: usize, buf: &mut Vec<T>) {
         if !self.has_mutations() {
             self.vec.read_into_at(from, to, buf);
             return;
@@ -92,7 +99,7 @@ where
     }
 
     #[inline]
-    fn read_sorted_into_at(&self, indices: &[usize], out: &mut Vec<V::T>) {
+    fn read_sorted_into_at(&self, indices: &[usize], out: &mut Vec<T>) {
         if !self.has_mutations() {
             self.vec.read_sorted_into_at(indices, out);
             return;
@@ -125,7 +132,7 @@ where
                 {
                     value.clone()
                 } else if index < stored_len {
-                    V::read_stored(&reader, index)
+                    reader.get_at(index)
                 } else {
                     pushed[index - stored_len].clone()
                 };
@@ -141,7 +148,7 @@ where
     }
 
     #[inline]
-    fn for_each_range_dyn_at(&self, from: usize, to: usize, f: &mut dyn FnMut(V::T)) {
+    fn for_each_range_dyn_at(&self, from: usize, to: usize, f: &mut dyn FnMut(T)) {
         self.fold_range_at(from, to, (), |(), value| f(value));
     }
 
@@ -149,7 +156,7 @@ where
     fn try_fold_range_at<B, E, F>(&self, from: usize, to: usize, init: B, f: F) -> Result<B, E>
     where
         Self: Sized,
-        F: FnMut(B, V::T) -> Result<B, E>,
+        F: FnMut(B, T) -> Result<B, E>,
     {
         let len = self.vec.len();
         let from = from.min(len);

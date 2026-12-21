@@ -130,13 +130,6 @@ where
         self.truncate_if_needed_at(index.to_usize())
     }
 
-    /// Truncates the vector to the given index if needed, updating the stamp.
-    #[inline]
-    fn truncate_if_needed_with_stamp(&mut self, index: I, stamp: Stamp) -> Result<()> {
-        self.update_stamp(stamp);
-        self.truncate_if_needed(index)
-    }
-
     #[inline]
     fn clear(&mut self) -> Result<()> {
         self.truncate_if_needed_at(0)

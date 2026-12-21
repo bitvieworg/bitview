@@ -37,7 +37,7 @@ where
     const SIZE_OF_T: usize = size_of::<T>();
 
     /// Imports without resetting: a version or format mismatch is an error.
-    fn import_strict_with(mut options: ImportOptions) -> Result<Self> {
+    pub(crate) fn import_strict_with(mut options: ImportOptions) -> Result<Self> {
         options.version = options.version + VERSION;
 
         let name = options.name;
@@ -69,7 +69,7 @@ where
         Ok(this)
     }
 
-    fn remove(self) -> Result<()> {
+    pub(crate) fn remove(self) -> Result<()> {
         self.base.remove()
     }
 

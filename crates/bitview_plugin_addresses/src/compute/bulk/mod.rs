@@ -461,7 +461,6 @@ pub fn process_bulk_from_zero(
         tables: Some(addr_states.tables.clone()),
     });
     write(vecs, addr_states, last_height, false, false)?;
-    vecs.db.flush();
     info!(
         "Addresses bulk from zero finished 0..{end_usize} in {:.2?}",
         total_started.elapsed()
