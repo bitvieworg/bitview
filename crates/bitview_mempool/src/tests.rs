@@ -562,10 +562,7 @@ fn graveyard_outlives_a_restart() {
             first_seen: Timestamp::from(1_700_000_000usize + usize::from(seed)),
         };
         buried.push(tx.txid);
-        let record = TxRecord::new(
-            Arc::new(tx),
-            TxEntry::new(&info, raw.total_size() as u64, true),
-        );
+        let record = TxRecord::new(Arc::new(tx), TxEntry::new(&info, raw.total_size() as u64));
         graveyard.bury(
             record,
             FeeRate::from_milli(1_234 * u64::from(seed)),
@@ -587,7 +584,7 @@ fn graveyard_outlives_a_restart() {
     };
     let head = TxRecord::new(
         Arc::new(head),
-        TxEntry::new(&head_info, head_raw.total_size() as u64, true),
+        TxEntry::new(&head_info, head_raw.total_size() as u64),
     );
     let head_rate = FeeRate::from_milli(7_777);
     let pending = |txid: &Txid| (*txid == head.entry.txid).then_some((&head, head_rate));
@@ -607,7 +604,6 @@ fn graveyard_outlives_a_restart() {
             original.record.entry.first_seen
         );
         assert_eq!(back.record.entry.wtxid, original.record.entry.wtxid);
-        assert!(back.record.entry.rbf);
         assert_eq!(
             back.record.digest, original.record.digest,
             "the same body, prevouts too"

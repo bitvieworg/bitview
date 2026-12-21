@@ -34,7 +34,7 @@ use tracing::{info, warn};
 use super::{Moment, TxGraveyard, TxTombstone};
 use crate::{
     TxRemoval,
-    state::TxEntry,
+    state::{TxEntry, signals_rbf},
     stores::{ReadOnlyTxStore, tx_store::TxRecord},
 };
 
@@ -228,14 +228,14 @@ fn encode<'a>(
 }
 
 /// A record: fee, Core's policy vsize (a body with prevouts missing can't tell its sigops),
-/// first sighting, signaling (what's inherited from an ancestor isn't in the body), the body,
-/// each input's prevout when resolved.
+/// first sighting, whether the body itself signals replaceability (skipped on reading: the byte
+/// keeps the file's layout), the body, each input's prevout when resolved.
 fn write_record(out: &mut Writer, record: &TxRecord) {
     let entry = &record.entry;
     out.u64(u64::from(entry.fee));
     out.u64(u64::from(entry.vsize));
     out.u64(u64::from(entry.first_seen));
-    out.u8(u8::from(entry.rbf));
+    out.u8(u8::from(signals_rbf(&record.tx)));
     let tx = &record.tx;
     out.blob(&serialize(&BitcoinTransaction::from(tx.as_ref())));
     for txin in &tx.input {
@@ -258,11 +258,7 @@ fn read_record(input: &mut Reader) -> Result<TxRecord> {
     }
     let vsize = input.u64()?;
     let first_seen = Timestamp::from(input.u64()? as usize);
-    let inherited = match input.u8()? {
-        0 => false,
-        1 => true,
-        flag => return Err(Error::Parse(format!("signaling {flag}"))),
-    };
+    input.u8()?; // the signal: the body tells it
     let raw: BitcoinTransaction = deserialize(input.blob()?)
         .map_err(|error| Error::Parse(format!("transaction: {error}")))?;
     let mut prevouts = Vec::with_capacity(raw.input.len());
@@ -282,7 +278,6 @@ fn read_record(input: &mut Reader) -> Result<TxRecord> {
     let wtxid = raw.compute_wtxid();
     let size = raw.total_size();
     let weight = Weight::from(raw.weight());
-    let rbf = inherited || raw.input.iter().any(|txin| txin.sequence.is_rbf());
     let mut tx = Transaction {
         index: None,
         txid,
@@ -325,7 +320,6 @@ fn read_record(input: &mut Reader) -> Result<TxRecord> {
         weight,
         size: size as u64,
         first_seen,
-        rbf,
     };
     Ok(TxRecord::new(Arc::new(tx), entry))
 }

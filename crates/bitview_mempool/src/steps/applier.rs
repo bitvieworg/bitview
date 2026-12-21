@@ -24,23 +24,12 @@ pub fn apply(
 ) {
     let revision = state.graveyard.revision();
     let PoolDiff { added, removed } = diff;
-    // A signaling one leaving lets go of what signaled through it alone.
-    let mut orphaned = Vec::new();
     for (txid, reason) in removed {
-        if let Some(record) = state.txs.record(&txid)
-            && record.entry.rbf
-        {
-            orphaned.extend(state.pooled_children(&record.tx));
-        }
         bury_one(state, prev_snapshot, &txid, reason);
     }
-    let mut entered = Vec::with_capacity(added.len());
     for TxAddition { tx, entry } in added {
-        entered.push(entry.txid);
         state.insert(Arc::new(tx), entry);
     }
-    state.inherit_signaling(&entered);
-    state.recheck_signaling(orphaned);
     let pooled = &state.txs;
     let listed = |txid: &Txid| pooled.contains(txid) || held_back.contains(txid);
     if !confirmed.is_empty() {
