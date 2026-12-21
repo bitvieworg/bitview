@@ -1,7 +1,10 @@
 use bitview_mempool::PublishedTx;
-use bitview_primitives::{Address, BlockHash, txs_json};
+use bitview_primitives::{Address, BlockHash};
 
-use crate::{Error, Query, RepresentationId, Result, api::addr::parse_addr};
+use crate::{
+    Error, Query, RepresentationId, Result,
+    api::addr::{PreparedAddrTxs, parse_addr},
+};
 
 /// One address's mempool page, captured from one publication.
 pub struct ResolvedAddrMempoolTxs(Vec<PublishedTx>);
@@ -11,8 +14,8 @@ impl ResolvedAddrMempoolTxs {
         page_identity(None, &self.0)
     }
 
-    pub fn json(&self) -> Vec<u8> {
-        txs_json(self.0.iter().map(|published| published.tx.as_ref()))
+    pub fn into_prepared(self) -> PreparedAddrTxs {
+        PreparedAddrTxs::new(self.0, None)
     }
 }
 

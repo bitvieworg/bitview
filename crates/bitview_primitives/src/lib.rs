@@ -183,7 +183,7 @@ pub use tag_hasher::*;
 pub use timestamp::*;
 pub use tx::*;
 pub use tx_index::*;
-pub use tx_json::{tx_json_capacity, txs_json, write_confirmed_tx_json};
+pub use tx_json::{tx_json_capacity, write_confirmed_tx_json};
 pub use tx_status::*;
 pub use tx_version::*;
 pub use tx_version_raw::*;

@@ -4,7 +4,7 @@ use bitview_plugin_indexer::{
 };
 use bitview_primitives::{Lengths, TypeIndex};
 use bitview_api::BlockTxIndex;
-use bitview_primitives::{Height, OutputType, RawPrevout, RawTx, Sats, SigOps, SigOps32, TxIndex, TxStatus, Txid, VSize, Vout, Weight, tx_json_capacity, write_confirmed_tx_json};
+use bitview_primitives::{Height, OutputType, RawPrevout, RawTx, RawTxLayout, Sats, SigOps, SigOps32, TxIndex, TxStatus, Txid, VSize, Vout, Weight, tx_json_capacity, write_confirmed_tx_json};
 use vecdb::{ReadableVec, VecIndex};
 
 use super::AdjacentRows;
@@ -40,6 +40,59 @@ impl ConfirmedTxBatch {
             parsed.push(raw_tx);
         }
         Ok(parsed)
+    }
+}
+
+/// Loaded and validated confirmed transactions ready for buffered or chunked JSON formatting
+/// without holding a storage read guard.
+pub(crate) struct PreparedConfirmedTxs {
+    sorted: Vec<TxIndex>,
+    pos_to_sorted: Vec<usize>,
+    statuses: Vec<TxStatus>,
+    batch: ConfirmedTxBatch,
+    layouts: Vec<RawTxLayout>,
+    prevouts: Vec<Option<RawPrevout>>,
+}
+
+impl PreparedConfirmedTxs {
+    fn estimated_json_bytes(&self) -> usize {
+        self.layouts
+            .iter()
+            .map(|l| tx_json_capacity(l.total_size(), l.vin_count(), l.vout_count()) + 1)
+            .sum()
+    }
+
+    /// About how long the JSON of the transaction at `pos` in the caller's order is.
+    pub(crate) fn tx_json_bytes(&self, pos: usize) -> usize {
+        let l = &self.layouts[self.pos_to_sorted[pos]];
+        tx_json_capacity(l.total_size(), l.vin_count(), l.vout_count())
+    }
+
+    pub(crate) fn working_set_bytes(&self) -> usize {
+        let raw: usize = self.batch.raw_bytes.iter().map(Vec::len).sum();
+        let prevouts = self.prevouts.len() * size_of::<Option<RawPrevout>>();
+        let inputs = self.batch.input_vals.len() * size_of::<InputRow>();
+        raw + prevouts + inputs
+    }
+
+    pub(crate) fn len(&self) -> usize {
+        self.pos_to_sorted.len()
+    }
+
+    /// The JSON of the transaction at `pos` in the caller's order.
+    pub(crate) fn write_tx(&self, pos: usize, out: &mut Vec<u8>) {
+        let k = self.pos_to_sorted[pos];
+        let raw_tx = RawTx::from_layout(&self.batch.raw_bytes[k], self.layouts[k]);
+        let (at, count) = self.batch.input_offsets[k];
+        write_confirmed_tx_json(
+            &raw_tx,
+            self.sorted[k],
+            &raw_tx.txid(),
+            self.batch.sigops[k],
+            &self.statuses[k],
+            &self.prevouts[at..at + count],
+            out,
+        );
     }
 }
 
@@ -220,17 +273,15 @@ impl Query {
         ))
     }
 
-    /// Zero-copy wire-to-JSON streaming directly into `out`, in the caller's `indices` order.
-    /// Skips `bitcoin::Transaction` and `bitview_primitives::Transaction` heap AST construction.
-    pub(crate) fn write_transactions_json_at_indices(
+    /// Loads and validates confirmed transactions in `indices` order under `guard`, returning an
+    /// owned batch detached from storage pins so JSON formatting or streaming cannot pin rollbacks.
+    pub(crate) fn prepare_confirmed_txs(
         &self,
         indices: &[TxIndex],
         guard: &ReadPin,
-        out: &mut Vec<u8>,
-        leading_comma: bool,
-    ) -> Result<()> {
+    ) -> Result<Option<PreparedConfirmedTxs>> {
         if indices.is_empty() {
-            return Ok(());
+            return Ok(None);
         }
         let safe = guard.lengths();
         if indices.iter().any(|index| *index >= safe.tx_index) {
@@ -251,70 +302,83 @@ impl Query {
             .collect::<Result<Vec<Height>>>()?;
 
         let (batch, statuses) = self.load_confirmed_txs(&sorted, Some(&heights), safe)?;
-        let parsed_txs = batch.parse_raw_txs()?;
+        let (layouts, prevouts) = {
+            let parsed_txs = batch.parse_raw_txs()?;
 
-        // Resolve prevouts into one flat array across the batch (zero per-tx Vec allocs).
-        let mut prevouts: Vec<Option<RawPrevout>> = vec![None; batch.input_rows.len()];
-        let mut unrevealed = Vec::new();
-        for (t, raw_tx) in parsed_txs.iter().enumerate() {
-            if raw_tx.is_coinbase() {
-                continue;
-            }
-            let at = batch.input_offsets[t].0;
-            for (j, (vin, witness)) in raw_tx.vins().zip(raw_tx.witnesses()).enumerate() {
-                let k = at + j;
-                let input = batch.input_vals[k];
-                if let Some(script) = revealed_script(input.output_type, vin.script_sig, witness) {
-                    prevouts[k] = Some(RawPrevout {
-                        script,
-                        value: input.value,
-                    });
-                } else {
-                    unrevealed.push((k, batch.input_rows[k]));
+            // Resolve prevouts into one flat array across the batch (zero per-tx Vec allocs).
+            let mut prevouts: Vec<Option<RawPrevout>> = vec![None; batch.input_rows.len()];
+            let mut unrevealed = Vec::new();
+            for (t, raw_tx) in parsed_txs.iter().enumerate() {
+                if raw_tx.is_coinbase() {
+                    continue;
+                }
+                let at = batch.input_offsets[t].0;
+                for (j, (vin, witness)) in raw_tx.vins().zip(raw_tx.witnesses()).enumerate() {
+                    let k = at + j;
+                    let input = batch.input_vals[k];
+                    if let Some(script) = revealed_script(input.output_type, vin.script_sig, witness)
+                    {
+                        prevouts[k] = Some(RawPrevout {
+                            script,
+                            value: input.value,
+                        });
+                    } else {
+                        unrevealed.push((k, batch.input_rows[k]));
+                    }
                 }
             }
-        }
 
-        // Round 3: resolve unrevealed prevout scripts in sorted (output_type, type_index) order.
-        if !unrevealed.is_empty() {
-            resolve_unrevealed_prevouts(
-                self.indexer(),
-                &unrevealed,
-                &batch.input_vals,
-                &mut prevouts,
-            )?;
-        }
+            // Round 3: resolve unrevealed prevout scripts in sorted (output_type, type_index) order.
+            if !unrevealed.is_empty() {
+                resolve_unrevealed_prevouts(
+                    self.indexer(),
+                    &unrevealed,
+                    &batch.input_vals,
+                    &mut prevouts,
+                )?;
+            }
+
+            let layouts = parsed_txs.iter().map(RawTx::layout).collect();
+            (layouts, prevouts)
+        };
 
         // Invert `order` to emit in the caller's original `indices` order.
         let mut pos_to_sorted = vec![0usize; len];
         for (k, &pos) in order.iter().enumerate() {
             pos_to_sorted[pos] = k;
         }
-        let capacity: usize = parsed_txs
-            .iter()
-            .map(|tx| tx_json_capacity(tx.total_size(), tx.vin_count(), tx.vout_count()))
-            .sum();
-        out.reserve(capacity);
 
-        for (pos, &k) in pos_to_sorted.iter().enumerate() {
-            if leading_comma || pos > 0 {
-                out.push(b',');
+        Ok(Some(PreparedConfirmedTxs {
+            sorted,
+            pos_to_sorted,
+            statuses,
+            batch,
+            layouts,
+            prevouts,
+        }))
+    }
+
+    /// Zero-copy wire-to-JSON streaming directly into `out`, in the caller's `indices` order.
+    /// Skips `bitcoin::Transaction` and `bitview_primitives::Transaction` heap AST construction.
+    pub(crate) fn write_transactions_json_at_indices(
+        &self,
+        indices: &[TxIndex],
+        guard: &ReadPin,
+        out: &mut Vec<u8>,
+        leading_comma: bool,
+    ) -> Result<()> {
+        if let Some(prepared) = self.prepare_confirmed_txs(indices, guard)? {
+            out.reserve(prepared.estimated_json_bytes());
+            for pos in 0..prepared.len() {
+                if leading_comma || pos > 0 {
+                    out.push(b',');
+                }
+                prepared.write_tx(pos, out);
             }
-            let raw_tx = &parsed_txs[k];
-            let txid = raw_tx.txid();
-            let (at, count) = batch.input_offsets[k];
-            write_confirmed_tx_json(
-                raw_tx,
-                sorted[k],
-                &txid,
-                batch.sigops[k],
-                &statuses[k],
-                &prevouts[at..at + count],
-                out,
-            );
         }
         Ok(())
     }
+
     /// The block at `height`'s transactions as `(first, count)` in the flat tx vecs, under
     /// `pin`: the published tip block ends at `pin`'s transaction length, never at the writer's
     /// unpublished one. `OutOfRange` past the published tip; `Internal` for boundaries that

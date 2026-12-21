@@ -162,18 +162,25 @@ fn field_etags(value: &[u8]) -> impl Iterator<Item = &[u8]> {
         })
 }
 
+/// An empty body with no known length (`size_hint().upper() == None`), so Hyper omits
+/// `Content-Length` rather than emitting `Content-Length: 0` on `304` or lengthless `HEAD`
+/// responses.
+pub fn empty_lengthless() -> Body {
+    Body::new(EmptyLengthlessBody)
+}
+
 /// An empty `304 Not Modified`, its validator and caching headers left to the caller. Its body
 /// gives Axum no exact length to turn into `Content-Length: 0`: a 304's Content-Length would have
 /// to describe the full response.
 pub fn not_modified() -> Response<Body> {
-    let mut response = Response::new(Body::new(NotModifiedBody));
+    let mut response = Response::new(empty_lengthless());
     *response.status_mut() = StatusCode::NOT_MODIFIED;
     response
 }
 
-struct NotModifiedBody;
+struct EmptyLengthlessBody;
 
-impl HttpBody for NotModifiedBody {
+impl HttpBody for EmptyLengthlessBody {
     type Data = Bytes;
     type Error = !;
 

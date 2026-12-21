@@ -12,7 +12,7 @@ use bitview_primitives::{AddressBytes, OutputType};
 use crate::{Error, Result};
 
 pub use mempool::ResolvedAddrMempoolTxs;
-pub use txs::{ResolvedAddrChainTxs, ResolvedAddrTxs};
+pub use txs::{PreparedAddrTxs, ResolvedAddrChainTxs, ResolvedAddrTxs};
 pub use utxos::ResolvedAddrUtxos;
 
 /// Parses a client-supplied address: a string that is no address (or one for another

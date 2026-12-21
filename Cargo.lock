@@ -1266,6 +1266,7 @@ dependencies = [
  "bitview_website",
  "derive_more",
  "futures-util",
+ "http-body",
  "http-body-util",
  "hyper",
  "hyper-util",

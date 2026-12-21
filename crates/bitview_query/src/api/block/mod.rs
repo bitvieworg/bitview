@@ -21,6 +21,7 @@ pub(crate) use range_v1::blocks_v1_identity;
 pub use range_v1::ResolvedBlocksV1;
 pub(crate) use stale::StaleBlocks;
 pub use timestamp::ResolvedBlockTimestamp;
+pub(crate) use txs::PreparedConfirmedTxs;
 
 /// Sorted unique row indexes expanded with each row's successor (`row + 1 < len`) so a monotonic
 /// `first_*_index` column yields every requested `(first, next)` span in one sorted batch read.

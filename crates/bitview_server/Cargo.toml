@@ -34,6 +34,7 @@ bitview_http = { workspace = true }
 bitview_website = { workspace = true }
 derive_more = { workspace = true, features = ["display", "from", "from_str", "into"] }
 futures-util = { version = "0.3.34", default-features = false, features = ["alloc"] }
+http-body = { workspace = true }
 http-body-util = "0.1.3"
 hyper = { version = "1.12.0", features = ["http1", "server"] }
 hyper-util = { version = "0.1.21", features = ["service", "tokio"] }
@@ -43,7 +44,7 @@ schemars = { workspace = true }
 serde = { workspace = true, features = ["rc"] }
 serde_json = { workspace = true }
 sha2 = { workspace = true }
-tokio = { workspace = true, features = ["sync"] }
+tokio = { workspace = true, features = ["rt", "sync"] }
 tower = { workspace = true }
 tower-http = { workspace = true, features = ["cors", "limit"] }
 tracing = { workspace = true }

@@ -1,24 +1,36 @@
 use aide::axum::{ApiRouter, routing::get_with};
+use std::{
+    pin::Pin,
+    task::{Context, Poll, ready},
+};
+
 use axum::{
+    body::Bytes,
     extract::{Path, Query},
-    http::HeaderMap,
+    http::{HeaderMap, Method},
     response::Response,
 };
 use bitview_primitives::BlockHashPrefix;
-use bitview_query::{Query as BitviewQuery, ReadMode};
+use bitview_query::{PreparedAddrTxs, Query as BitviewQuery, ReadMode, Result as QueryResult};
 use bitview_api::{
     AddressBreakdown, AddressExposed, AddressHashPrefixMatches, AddressStats, AddressValidation, ErrorCode,
     ExposedBalances, Utxo,
 };
 use bitview_primitives::{Address, Transaction, Txid};
 use bitview_api::AddressOutputType;
+use http_body::Frame;
 use schemars::JsonSchema;
 use serde::Deserialize;
+use tokio::{
+    sync::mpsc,
+    task::{JoinError, JoinHandle, spawn_blocking},
+};
 
 use crate::{
     AppState, Error,
-    answer::{Answer, Content, JSON},
+    answer::{Answer, Built, Content, JSON, Streamed},
     api::tags,
+    etag::Etag,
     extended::TransformResponseExtended,
     params::Empty,
     request_state::RequestState,
@@ -29,6 +41,97 @@ use crate::{
 /// the rest), `/txs/chain` up to `CHAIN_PAGE`.
 const TXS_PAGE: usize = 50;
 const CHAIN_PAGE: usize = 25;
+
+/// Pages whose JSON is estimated past this are written as the client reads them, so a slow
+/// reader holds what its page is built from, not the page's JSON.
+const STREAMED_FROM: usize = 512 * 1024;
+
+/// A streamed page's chunks are whole transactions, written until one passes this.
+const PAGE_CHUNK: usize = 256 * 1024;
+
+/// Chunks a streamed page's writer may be ahead of the one being sent.
+const CHUNKS_AHEAD: usize = 2;
+
+/// A transactions page: none for a `HEAD`, whose length isn't known before the page is written.
+fn txs_page(
+    is_head: bool,
+    prepare: impl FnOnce() -> QueryResult<PreparedAddrTxs>,
+) -> QueryResult<Built> {
+    if is_head {
+        return Ok(Streamed::lengthless(JSON).into());
+    }
+    let mut page = prepare()?;
+    if page.estimated_json_bytes() < STREAMED_FROM {
+        let mut json = Vec::with_capacity(page.estimated_json_bytes());
+        page.write_next(&mut json, usize::MAX);
+        // The budget charges a body by its length: an estimate missed either way is given back.
+        json.shrink_to_fit();
+        return Ok(Content::new(JSON, json).into());
+    }
+    // The chunks queued, the one being written and the one being sent: never more than the
+    // page's JSON, which a page of a few large transactions fills in fewer chunks.
+    let chunks = (CHUNKS_AHEAD + 2) * (PAGE_CHUNK + page.largest_tx_json_bytes());
+    let held = page.held_bytes() + chunks.min(page.estimated_json_bytes());
+    let body = PageBody {
+        page: Some(page),
+        writer: None,
+    };
+    Ok(Streamed::new(JSON, body, held).into())
+}
+
+/// A streamed transactions page. One blocking thread writes its chunks while they are sent, so
+/// writing overlaps sending and never holds a worker (one transaction's JSON reaches 16 MB); a
+/// client that stops reading stops the writer `CHUNKS_AHEAD` chunks on, and one that leaves
+/// ends it.
+struct PageBody {
+    /// Until the first poll starts its writer.
+    page: Option<PreparedAddrTxs>,
+    writer: Option<(mpsc::Receiver<Bytes>, JoinHandle<()>)>,
+}
+
+fn write_chunks(mut page: PreparedAddrTxs) -> (mpsc::Receiver<Bytes>, JoinHandle<()>) {
+    let (chunks, received) = mpsc::channel(CHUNKS_AHEAD);
+    let writer = spawn_blocking(move || {
+        let mut more = true;
+        while more {
+            let mut chunk = Vec::with_capacity(PAGE_CHUNK);
+            more = page.write_next(&mut chunk, PAGE_CHUNK);
+            // Refused once the client is gone.
+            if chunks.blocking_send(chunk.into()).is_err() {
+                return;
+            }
+        }
+    });
+    (received, writer)
+}
+
+impl http_body::Body for PageBody {
+    type Data = Bytes;
+    type Error = JoinError;
+
+    fn poll_frame(
+        mut self: Pin<&mut Self>,
+        cx: &mut Context<'_>,
+    ) -> Poll<Option<Result<Frame<Bytes>, JoinError>>> {
+        if let Some(page) = self.page.take() {
+            self.writer = Some(write_chunks(page));
+        }
+        let Some((chunks, writer)) = &mut self.writer else {
+            return Poll::Ready(None);
+        };
+        if let Some(chunk) = ready!(chunks.poll_recv(cx)) {
+            return Poll::Ready(Some(Ok(Frame::data(chunk))));
+        }
+        // Every chunk is sent: a writer that stopped short (it panicked) fails the response.
+        let ended = ready!(Pin::new(writer).poll(cx));
+        self.writer = None;
+        Poll::Ready(ended.err().map(Err))
+    }
+
+    fn is_end_stream(&self) -> bool {
+        self.page.is_none() && self.writer.is_none()
+    }
+}
 
 #[derive(Deserialize, JsonSchema)]
 struct AddressAfterTxidParam {
@@ -125,11 +228,13 @@ impl AppState {
     /// them (`a-{block hash prefix:x}`; the tip's while it has none).
     async fn respond_addr_chain_txs(
         &self,
+        method: Method,
         headers: &HeaderMap,
         addr: Address,
         after_txid: Option<Txid>,
         max_txs: Option<usize>,
     ) -> Response {
+        let is_head = method == Method::HEAD;
         self.respond(headers, self.chain(), move |q| {
             let source =
                 q.resolve_addr_chain_txs(&addr, after_txid, page_size(max_txs, CHAIN_PAGE))?;
@@ -137,7 +242,7 @@ impl AppState {
             let settled = source.is_settled();
             let tag = format!("a-{:x}", *anchor);
             Ok(Answer::new(tag, move |q| {
-                Ok(Content::new(JSON, q.addr_txs_chain_json_resolved(source)?))
+                txs_page(is_head, || q.prepare_addr_chain_txs(source))
             })
             .settled(settled))
         })
@@ -220,46 +325,45 @@ pub(super) fn add_routes(router: ApiRouter<AppState>) -> ApiRouter<AppState> {
             .description("Whether the address's public key is on the chain or in the mempool: `{\"exposed\": true, \"by\": \"type\"}`, or `{\"exposed\": false, \"by\": null}`. `by` is the first reason that applies, in this order: `type`, the address holds the key (`p2pk33`, `p2pk65` and `p2tr`); `spent`, a confirmed transaction spent from it (`p2pkh`, `p2sh`, `p2wpkh` and `p2wsh` show their key, or script, when they spend); `pending`, a transaction in the mempool spends from it; `sibling`, another address of the same key shows it. A `p2pkh` and a `p2wpkh` address of one compressed key share their 20 bytes, so a spend from either, confirmed or pending, shows both; and either is shown by a confirmed `p2pk33` or `p2pk65` output of that key (in its compressed or its uncompressed form). A `p2a` address has no key. `exposed: false` says only that the chain and the mempool don't show the key, never that it is safe. An address that isn't valid answers as it does for `GET /api/address/{address}`.")
             .json_response::<AddressExposed>().not_modified(),
     )).api_route("/api/address/{address}/txs", get_with(
-        async |headers: HeaderMap, Path(path): Path<AddressParam>, Query(query): Query<AddressTxsQuery>,
+        async |method: Method, headers: HeaderMap, Path(path): Path<AddressParam>, Query(query): Query<AddressTxsQuery>,
                RequestState(state): RequestState| {
-            serve_txs(state, &headers, path.addr, query).await
+            serve_txs(state, method, &headers, path.addr, query).await
         },
         |op| op.id("get_address_txs").tag(tags::ADDRESSES).summary("Address transactions")
             .description("Get transaction history for an address, newest first: up to `max_txs` (50 by default and at most), mempool transactions first and confirmed ones filling the rest. To continue, pass the last returned txid as `after_txid`, or request `GET /api/address/{address}/txs/chain/{after_txid}` for confirmed history.\n\n*[Mempool.space docs](https://mempool.space/docs/api/rest#get-address-transactions)*")
             .json_response::<Vec<Transaction>>().not_modified().unknown_cursor(),
     )).api_route("/api/address/{address}/txs/chain", get_with(
-        async |headers: HeaderMap, Path(path): Path<AddressParam>, Query(query): Query<AddressChainTxsQuery>,
+        async |method: Method, headers: HeaderMap, Path(path): Path<AddressParam>, Query(query): Query<AddressChainTxsQuery>,
                RequestState(state): RequestState| {
-            state.respond_addr_chain_txs(&headers, path.addr, None, query.max_txs).await
+            state.respond_addr_chain_txs(method, &headers, path.addr, None, query.max_txs).await
         },
         |op| op.id("get_address_confirmed_txs").tag(tags::ADDRESSES).summary("Address confirmed transactions")
             .description("Get the newest confirmed transactions for an address, up to `max_txs` (25 by default and at most). For pagination, request `GET /api/address/{address}/txs/chain/{after_txid}` with the last returned txid.\n\n*[Mempool.space docs](https://mempool.space/docs/api/rest#get-address-transactions-chain)*")
             .json_response::<Vec<Transaction>>().not_modified(),
     )).api_route("/api/address/{address}/txs/chain/{after_txid}", get_with(
-        async |headers: HeaderMap, Path(path): Path<AddressAfterTxidParam>, Query(query): Query<AddressChainTxsQuery>,
+        async |method: Method, headers: HeaderMap, Path(path): Path<AddressAfterTxidParam>, Query(query): Query<AddressChainTxsQuery>,
                RequestState(state): RequestState| {
-            state.respond_addr_chain_txs(&headers, path.addr, Some(path.after_txid), query.max_txs).await
+            state.respond_addr_chain_txs(method, &headers, path.addr, Some(path.after_txid), query.max_txs).await
         },
         |op| op.id("get_address_confirmed_txs_after").tag(tags::ADDRESSES).summary("Address confirmed transactions (paginated)")
             .description("Get the next confirmed transactions strictly older than `after_txid`, up to `max_txs` (25 by default and at most); a txid outside the address's history answers `[]` (Esplora-canonical pagination form, matches mempool.space).\n\n*[Mempool.space docs](https://mempool.space/docs/api/rest#get-address-transactions-chain)*")
             .json_response::<Vec<Transaction>>().not_modified(),
     )).api_route("/api/address/{address}/txs/mempool", get_with(
-        async |headers: HeaderMap, Path(path): Path<AddressParam>, Query(query): Query<AddressMempoolTxsQuery>,
+        async |method: Method, headers: HeaderMap, Path(path): Path<AddressParam>, Query(query): Query<AddressMempoolTxsQuery>,
                RequestState(state): RequestState| {
-            state.respond_resolved(
-                &headers,
-                JSON,
-                Answer::settled,
-                move |q| {
+            let is_head = method == Method::HEAD;
+            state
+                .respond(&headers, state.chain(), move |q| {
                     let resolved = q.resolve_addr_mempool_txs(
                         &path.addr,
                         page_size(query.max_txs, TXS_PAGE),
                     )?;
                     let identity = resolved.identity();
-                    Ok((resolved, identity, false))
-                },
-                |_, resolved| Ok(resolved.json()),
-            ).await
+                    Ok(Answer::new(Etag::representation(identity), move |_| {
+                        txs_page(is_head, || Ok(resolved.into_prepared()))
+                    }))
+                })
+                .await
         },
         |op| op.id("get_address_mempool_txs").tag(tags::ADDRESSES).summary("Address mempool transactions")
             .description("Get unconfirmed transactions for an address from the mempool, newest first, up to `max_txs` (50 by default and at most).\n\n*[Mempool.space docs](https://mempool.space/docs/api/rest#get-address-transactions-mempool)*")
@@ -287,26 +391,25 @@ pub(super) fn add_routes(router: ApiRouter<AppState>) -> ApiRouter<AppState> {
 
 async fn serve_txs(
     state: AppState,
+    method: Method,
     headers: &HeaderMap,
     addr: Address,
     query: AddressTxsQuery,
 ) -> Response {
+    let is_head = method == Method::HEAD;
     state
-        .respond_resolved(
-            headers,
-            JSON,
-            Answer::settled,
-            move |q| {
-                let resolved = q.resolve_addr_txs(
-                    &addr,
-                    query.after_txid,
-                    page_size(query.max_txs, TXS_PAGE),
-                )?;
-                let (identity, settled) = (resolved.identity(), resolved.is_settled());
-                Ok((resolved, identity, settled))
-            },
-            |q, resolved| q.addr_txs_json_resolved(resolved),
-        )
+        .respond(headers, state.chain(), move |q| {
+            let resolved = q.resolve_addr_txs(
+                &addr,
+                query.after_txid,
+                page_size(query.max_txs, TXS_PAGE),
+            )?;
+            let (identity, settled) = (resolved.identity(), resolved.is_settled());
+            Ok(Answer::new(Etag::representation(identity), move |q| {
+                txs_page(is_head, || q.prepare_addr_txs(resolved))
+            })
+            .settled(settled))
+        })
         .await
 }
 

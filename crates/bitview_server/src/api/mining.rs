@@ -193,7 +193,7 @@ impl AppState {
                 return self.respond_now(
                     headers,
                     Answer::new(etag, |_| {
-                        Err(QueryError::Internal("Pre-checked ETag did not match"))
+                        Err::<Content, _>(QueryError::Internal("Pre-checked ETag did not match"))
                     }),
                 );
             }

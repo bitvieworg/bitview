@@ -13,19 +13,6 @@ use crate::{
     tx::p2sh_redeem_script,
 };
 
-/// A JSON array of `txs`.
-pub fn txs_json<'a>(txs: impl IntoIterator<Item = &'a Transaction>) -> Vec<u8> {
-    let mut out = vec![b'['];
-    for (n, tx) in txs.into_iter().enumerate() {
-        if n > 0 {
-            out.push(b',');
-        }
-        tx.write_json(&mut out);
-    }
-    out.push(b']');
-    out
-}
-
 /// Estimated JSON byte length for one transaction, to spare most buffer regrowths: hex doubles
 /// each byte and a script's assembly repeats its hex; each input adds its keys and prevout (not
 /// in the transaction's bytes), each output its keys and address.

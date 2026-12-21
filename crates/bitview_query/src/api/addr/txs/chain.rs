@@ -3,7 +3,11 @@ use bitview_primitives::TypeIndex;
 use bitview_primitives::{Address, BlockHash, Height, OutputType, TxIndex, Txid};
 use vecdb::ReadMode;
 
-use crate::{Error, Query, ReadPin, Result, api::addr::parse_addr};
+use super::PreparedAddrTxs;
+use crate::{
+    Error, Query, ReadPin, Result,
+    api::{addr::parse_addr, block::PreparedConfirmedTxs},
+};
 
 /// A confirmed address transaction page resolved against one best-chain view.
 #[derive(Debug)]
@@ -53,15 +57,16 @@ impl Query {
         }
     }
 
-    /// Load and stream a previously resolved page directly to JSON bytes.
-    pub fn addr_txs_chain_json_resolved(
+    /// Loads and validates a resolved confirmed page under a read pin, then drops the pin so
+    /// formatting or streaming holds no storage guard.
+    pub fn prepare_addr_chain_txs(
         &self,
         resolved: ResolvedAddrChainTxs,
-    ) -> Result<Vec<u8>> {
-        let mut out = vec![b'['];
-        self.write_addr_txs_chain_pinned(resolved, &self.pin_safe_lengths()?, &mut out, false)?;
-        out.push(b']');
-        Ok(out)
+    ) -> Result<PreparedAddrTxs> {
+        let pin = self.pin_safe_lengths()?;
+        let confirmed = self.prepare_addr_txs_chain_pinned(resolved, &pin)?;
+        drop(pin);
+        Ok(PreparedAddrTxs::new(Vec::new(), confirmed))
     }
 
     /// The confirmed transactions of an address `pin` holds, oldest first: those before
@@ -150,16 +155,14 @@ impl Query {
         })
     }
 
-    pub(crate) fn write_addr_txs_chain_pinned(
+    pub(crate) fn prepare_addr_txs_chain_pinned(
         &self,
         resolved: ResolvedAddrChainTxs,
         guard: &ReadPin,
-        out: &mut Vec<u8>,
-        leading_comma: bool,
-    ) -> Result<()> {
+    ) -> Result<Option<PreparedConfirmedTxs>> {
         if let Some(height) = resolved.anchor_height {
             self.validate_block_at_height(&resolved.activity_anchor, height, guard)?;
         }
-        self.write_transactions_json_at_indices(&resolved.txindices, guard, out, leading_comma)
+        self.prepare_confirmed_txs(&resolved.txindices, guard)
     }
 }

@@ -1,7 +1,12 @@
-use std::sync::Arc;
+use std::{
+    pin::Pin,
+    sync::Arc,
+    task::{Context, Poll, ready},
+};
 
-use axum::body::Bytes;
+use axum::body::{Body, Bytes};
 use bitview_query::{Error, Result};
+use http_body::{Frame, SizeHint};
 use tokio::sync::{OwnedSemaphorePermit, Semaphore};
 
 /// One admitted response, from allocation until its body is sent.
@@ -53,23 +58,60 @@ impl RawBodyPermit {
         Ok(Self { _permit })
     }
 
-    /// `bytes`, holding this permit until they are sent.
-    pub fn bytes(self, bytes: Bytes) -> Bytes {
-        Bytes::from_owner(Retained {
-            bytes,
-            _permit: self,
+    /// `body`, holding this permit until its last byte is sent: hyper drops a body once it takes
+    /// its last frame, but the frame's bytes only once written, so every frame holds it.
+    pub fn hold(self, body: Body) -> Body {
+        Body::new(Held {
+            body,
+            permit: Arc::new(self),
         })
     }
 }
 
-/// A body and the permit dropped with it.
+struct Held {
+    body: Body,
+    permit: Arc<RawBodyPermit>,
+}
+
+/// A frame's bytes and the permit dropped with the last of them.
 struct Retained {
     bytes: Bytes,
-    _permit: RawBodyPermit,
+    _permit: Arc<RawBodyPermit>,
 }
 
 impl AsRef<[u8]> for Retained {
     fn as_ref(&self) -> &[u8] {
         &self.bytes
+    }
+}
+
+impl http_body::Body for Held {
+    type Data = Bytes;
+    type Error = axum::Error;
+
+    fn poll_frame(
+        self: Pin<&mut Self>,
+        cx: &mut Context<'_>,
+    ) -> Poll<Option<std::result::Result<Frame<Bytes>, axum::Error>>> {
+        let this = self.get_mut();
+        let frame = ready!(Pin::new(&mut this.body).poll_frame(cx));
+        Poll::Ready(frame.map(|frame| {
+            frame.map(|frame| {
+                frame.map_data(|bytes| {
+                    Bytes::from_owner(Retained {
+                        bytes,
+                        _permit: Arc::clone(&this.permit),
+                    })
+                })
+            })
+        }))
+    }
+
+    fn is_end_stream(&self) -> bool {
+        self.body.is_end_stream()
+    }
+
+    fn size_hint(&self) -> SizeHint {
+        self.body.size_hint()
     }
 }
