@@ -1,5 +1,3 @@
-use better_io::BetterBufRead;
-
 use crate::bit_reader::BitReaderBuilder;
 use crate::bit_writer::BitWriter;
 use crate::constants::{
@@ -11,7 +9,6 @@ use crate::data_types::{Latent, LatentType};
 use crate::errors::{PcoError, PcoResult};
 use crate::macros::match_latent_enum;
 use crate::metadata::dyn_latent::DynLatent;
-use crate::metadata::format_version::FormatVersion;
 use crate::metadata::Mode::*;
 use std::fmt::Debug;
 use std::io::Write;
@@ -89,9 +86,8 @@ pub enum Mode {
 }
 
 impl Mode {
-  pub(crate) fn read_from<R: BetterBufRead>(
-    reader_builder: &mut BitReaderBuilder<R>,
-    version: &FormatVersion,
+  pub(crate) fn read_from(
+    reader_builder: &mut BitReaderBuilder<'_>,
     latent_type: LatentType,
   ) -> PcoResult<Self> {
     reader_builder.with_reader(FIXED_READ_SIZE, |reader| unsafe {
@@ -107,12 +103,6 @@ impl Mode {
       let mode = match reader.read_bitlen(BITS_TO_ENCODE_MODE_VARIANT) {
         0 => Classic,
         1 => {
-          if version.used_old_gcds() {
-            return Err(PcoError::corruption(
-              "unable to decompress data from yanked v0.0.0 of pco with different GCD encoding",
-            ));
-          }
-
           let base = read_latent(reader);
           IntMult(base)
         }

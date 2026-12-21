@@ -5,7 +5,6 @@ use crate::data_types::{LatentPriv, Number, NumberPriv};
 use crate::dyn_slices::DynLatentSlice;
 use crate::errors::{PcoError, PcoResult};
 use crate::metadata::Mode;
-use crate::mode::float_mult::FloatMultConfig;
 use crate::mode::{classic, float_mult, float_quant};
 use crate::{sampling, ChunkConfig};
 use std::fmt::{Debug, Display};
@@ -123,25 +122,6 @@ fn choose_mode_bids<F: Float>(nums: &[F], chunk_config: &ChunkConfig) -> PcoResu
       mode: Mode::Classic,
       bits_saved_per_num: 0.0,
       split_fn: Box::new(|nums| classic::split_latents(nums)),
-    }],
-    ModeSpec::TryFloatMult(base_f64) => {
-      let base = F::from_f64(base_f64);
-      let float_mult_config = FloatMultConfig {
-        base,
-        inv_base: base.inv(),
-      };
-      vec![Bid {
-        mode: Mode::float_mult(base),
-        bits_saved_per_num: 0.0,
-        split_fn: Box::new(move |nums| float_mult::split_latents(nums, float_mult_config)),
-      }]
-    }
-    ModeSpec::TryFloatQuant(k) => vec![Bid {
-      mode: Mode::FloatQuant(k),
-      bits_saved_per_num: 0.0,
-      // Note that this is only invoked after the mode is validated; k is a
-      // shift width, so splitting with an out-of-range one is UB-adjacent.
-      split_fn: Box::new(move |nums| float_quant::split_latents(nums, k)),
     }],
     ModeSpec::TryIntMult(_) => {
       return Err(PcoError::invalid_argument(

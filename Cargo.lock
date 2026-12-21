@@ -124,12 +124,6 @@ source = "registry+https://github.com/rust-lang/crates.io-index"
 checksum = "32637268377fc7b10a8c6d51de3e7fba1ce5dd371a96e342b34e6078db558e7f"
 
 [[package]]
-name = "better_io"
-version = "0.2.0"
-source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "ef0a3155e943e341e557863e69a708999c94ede624e37865c8e2a91b94efa78f"
-
-[[package]]
 name = "bitcoin"
 version = "0.32.103"
 source = "registry+https://github.com/rust-lang/crates.io-index"
@@ -550,7 +544,6 @@ dependencies = [
 name = "bitview_pco"
 version = "2026.12.3"
 dependencies = [
- "better_io",
  "dtype_dispatch",
 ]
 

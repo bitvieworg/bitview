@@ -11,15 +11,14 @@ use crate::macros::match_latent_enum;
 use crate::metadata::delta_encoding::LatentVarDeltaEncoding;
 use crate::metadata::dyn_bins::DynBins;
 use crate::metadata::Bin;
-use better_io::BetterBufRead;
 use std::cmp::min;
 use std::io::Write;
 use std::mem::MaybeUninit;
 
 const FULL_BIN_BATCH_LEN: usize = 128;
 
-fn read_bin_batch<L: Latent, R: BetterBufRead>(
-  reader_builder: &mut BitReaderBuilder<R>,
+fn read_bin_batch<L: Latent>(
+  reader_builder: &mut BitReaderBuilder<'_>,
   ans_size_log: Bitlen,
   dst: &mut [MaybeUninit<Bin<L>>],
 ) -> PcoResult<()> {
@@ -93,8 +92,8 @@ pub struct ChunkLatentVarMeta {
 }
 
 impl ChunkLatentVarMeta {
-  pub(crate) fn read_from<R: BetterBufRead>(
-    reader_builder: &mut BitReaderBuilder<R>,
+  pub(crate) fn read_from(
+    reader_builder: &mut BitReaderBuilder<'_>,
     latent_type: LatentType,
   ) -> PcoResult<Self> {
     let (ans_size_log, n_bins) = reader_builder.with_reader(
@@ -134,7 +133,7 @@ impl ChunkLatentVarMeta {
         // theoretically contain up to about 300kB of bins
         for start in (0..n_bins).step_by(FULL_BIN_BATCH_LEN) {
           let end = min(start + FULL_BIN_BATCH_LEN, n_bins);
-          read_bin_batch::<L, R>(
+          read_bin_batch::<L>(
             reader_builder,
             ans_size_log,
             &mut spare_bins[start..end],
