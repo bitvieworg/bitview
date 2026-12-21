@@ -1,6 +1,6 @@
 // The blocks home.mjs and blog.mjs keep written into every page, inline: its fallback fonts, the craft rules, the motion
-// curves, the reader's place kept while it builds, the launch tag's app, `answered`, and the modules it loads, preloaded,
-// each between its own markers.
+// curves, the reader's place kept while it builds, the launch tag's app, and the modules it loads, preloaded, each
+// between its own markers.
 // One builder (`withBlocks`), so a page written by either is as the other would leave it. home.mjs writes them into every
 // page and checks them; blog.mjs writes them into the pages it makes.
 import { existsSync, readFileSync } from "node:fs";
@@ -125,28 +125,6 @@ const craftRules = `/* craft rules */
         overflow-anchor: none;
       }
       /* /craft rules */`;
-// ── The fetch with a limit on an answer beginning, inline in the pages that call it: a module of its own cost a request ──
-
-// (A page that calls it holds the block's two markers in its module script.)
-const answeredFetch = `/* answered */
-      /* Written into the page by home.mjs, so it costs no request. fetch, limited only until the answer begins, so a slow
-         link's body is never cut off. A caller's signal ends either part. */
-      /** @param {string} url @param {RequestInit & { limit?: number }} [init] */
-      async function answered(url, { signal, limit = 30_000, ...init } = {}) {
-        const late = new AbortController(), timer = setTimeout(() => late.abort(), limit);
-        const joined = signal ? AbortSignal.any([signal, late.signal]) : late.signal;
-        // https://bugs.webkit.org/show_bug.cgi?id=329251: remove once Safari ships 325360@main.
-        joined.addEventListener("abort", () => {});
-        try {
-          return await fetch(url, { ...init, signal: joined });
-        } catch (error) {
-          // Told by the signal: browsers name an aborted fetch differently.
-          throw late.signal.aborted ? new Error("This server didn't answer in time.") : error;
-        } finally {
-          clearTimeout(timer);
-        }
-      }
-      /* /answered */`;
 // ── A page's sections, each at an address of its own, /<page>/<name>/ ──
 
 /** Whether a page's hash is its own state (Studio's charts, benchmarks' machine, the API's search), which the page
@@ -456,7 +434,7 @@ const modulesBlock = (/** @type {string} */ page, /** @type {string} */ file) =>
 // ── The blocks home.mjs and blog.mjs write into pages ──
 
 // (Each its markers (a CSS comment unless said), its text for the page (null: nothing to write there, and a page without
-// the block takes none), `adds: false` for one only kept current where a page holds it, and where it goes (null: nowhere to). Each replaced whole wherever its markers are, so a
+// the block takes none), and where it goes (null: nowhere to). Each replaced whole wherever its markers are, so a
 // page holds exactly one opening marker and one closing marker after it, or the run stops at it rather than cut what
 // lies between.)
 const atFirstStyle = (/** @type {string} */ page, /** @type {string} */ block) => (/<style>/.test(page) ? page.replace(/<style>\n?/, (tag) => `${tag}      ${block}\n`) : null);
@@ -469,7 +447,6 @@ const BLOCKS = [
   { name: "fallback fonts", text: fallbackFonts, place: atFirstStyle },
   { name: "craft rules", text: () => craftRules, place: atFirstStyle },
   { name: "motion curves", text: motionCurves, place: atFirstStyle },
-  { name: "answered", text: () => answeredFetch, adds: false, place: atFirstStyle },
   {
     name: "place", marks: ["<!-- place -->", "<!-- /place -->"], text: (/** @type {string} */ page, /** @type {string} */ file) => (keepsPlace(page) ? placeKept(page, file) : null),
     place: (/** @type {string} */ page, /** @type {string} */ block) => (/\n {2}<\/head>/.test(page) ? page.replace(/\n {2}<\/head>/, `\n    ${block}\n  </head>`) : null),
@@ -510,13 +487,13 @@ export function withBlocks(page, file) {
   /** @type {string[]} */
   const problems = [];
   let now = page;
-  for (const { name, marks: [open, close] = [`/* ${name} */`, `/* /${name} */`], text, adds, place } of BLOCKS) {
+  for (const { name, marks: [open, close] = [`/* ${name} */`, `/* /${name} */`], text, place } of BLOCKS) {
     const from = now.indexOf(open), to = now.indexOf(close);
     let block;
     try { block = text(now, file); }
     catch (error) { problems.push(`its ${name}: ${/** @type {Error} */ (error).message}`); continue; }
     if (from < 0 && to < 0) {
-      if (adds !== false && block !== null) now = place(now, block) || (problems.push(`nowhere to write its ${name}`), now);
+      if (block !== null) now = place(now, block) || (problems.push(`nowhere to write its ${name}`), now);
     } else if (from < 0 || to < from || now.split(open).length !== 2 || now.split(close).length !== 2) {
       problems.push(`needs exactly one "${open}" and one "${close}" after it`);
     } else if (block === null) problems.push(`holds "${open}" with nothing to write there`);
