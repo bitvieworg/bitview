@@ -7,8 +7,9 @@ use std::sync::{Mutex, MutexGuard};
 
 use bitcoin::{
     hashes::{Hash, hash160},
-    secp256k1::{PublicKey, Scalar, Secp256k1, VerifyOnly, XOnlyPublicKey},
+    secp256k1::XOnlyPublicKey,
 };
+use brk_secp256k1_sys::{GlvCombCache, PublicKey, combine_batch, tweak_mul_batch};
 use brk_types::Tweak;
 use rayon::{current_num_threads, current_thread_index};
 use sha2::{Digest, Sha256};
@@ -56,12 +57,11 @@ pub(crate) fn p2tr_witness_has_key(witness: WitnessTail<'_>) -> bool {
     if witness.len == 0 {
         return false;
     }
-    let (items, control_block) =
-        if witness.len > 1 && witness.last.first() == Some(&ANNEX_TAG) {
-            (witness.len - 1, witness.prev)
-        } else {
-            (witness.len, witness.last)
-        };
+    let (items, control_block) = if witness.len > 1 && witness.last.first() == Some(&ANNEX_TAG) {
+        (witness.len - 1, witness.prev)
+    } else {
+        (witness.len, witness.last)
+    };
     // A script path spend: its control block is the last item left, the internal key
     // after its first byte.
     !(items > 1 && control_block.get(1..33) == Some(&NUMS_H[..]))
@@ -145,14 +145,35 @@ enum CacheSlot {
     Valid(Key, PublicKey),
 }
 
-/// Direct-mapped cache of compressed public keys parsed through `libsecp256k1`.
+/// Reusable per-worker scratch buffers for [`Tweaker::tweak_batch`].
+#[derive(Default)]
+struct BatchScratch {
+    pubkeys: Vec<PublicKey>,
+    offsets: Vec<usize>,
+    sums: Vec<PublicKey>,
+    sum_ok: Vec<u8>,
+    mul_pks: Vec<PublicKey>,
+    mul_tweaks: Vec<[u8; 32]>,
+    mul_cand_idx: Vec<usize>,
+    out_ser33: Vec<[u8; 33]>,
+    out_ok: Vec<u8>,
+}
+
+/// Direct-mapped cache of compressed public keys parsed through `libsecp256k1`, plus the worker's
+/// 5-bit GLV comb cache and batch scratch buffers.
 pub struct PointsCache {
     slots: Vec<CacheSlot>,
+    comb: Option<GlvCombCache>,
+    scratch: BatchScratch,
 }
 
 impl PointsCache {
     fn empty() -> Self {
-        Self { slots: Vec::new() }
+        Self {
+            slots: Vec::new(),
+            comb: None,
+            scratch: BatchScratch::default(),
+        }
     }
 
     fn ensure_init(&mut self, capacity: usize) {
@@ -171,12 +192,26 @@ impl PointsCache {
             CacheSlot::Invalid(cached) if *cached == *key => return None,
             _ => {}
         }
-        let parsed = PublicKey::from_slice(key).ok();
+        let parsed = PublicKey::from_slice(key);
         *slot = match parsed {
             Some(pk) => CacheSlot::Valid(*key, pk),
             None => CacheSlot::Invalid(*key),
         };
         parsed
+    }
+
+    pub(crate) fn begin_batch(&mut self) {
+        self.scratch.pubkeys.clear();
+        self.scratch.offsets.clear();
+        self.scratch.offsets.push(0);
+    }
+
+    pub(crate) fn push_batch_key(&mut self, pk: PublicKey) {
+        self.scratch.pubkeys.push(pk);
+    }
+
+    pub(crate) fn end_batch_candidate(&mut self) {
+        self.scratch.offsets.push(self.scratch.pubkeys.len());
     }
 }
 
@@ -227,7 +262,6 @@ pub fn is_on_curve(key: &[u8]) -> bool {
 
 /// Computes tweaks, from any thread.
 pub struct Tweaker {
-    secp: Secp256k1<VerifyOnly>,
     /// `BIP0352/Inputs`' tagged hash, its tag already hashed in.
     inputs_hash: Sha256,
 }
@@ -238,34 +272,92 @@ impl Default for Tweaker {
         let mut inputs_hash = Sha256::new();
         inputs_hash.update(tag);
         inputs_hash.update(tag);
-        Self {
-            secp: Secp256k1::verification_only(),
-            inputs_hash,
-        }
+        Self { inputs_hash }
     }
 }
 
 impl Tweaker {
-    /// `input_hash·A`, where `A` sums `keys` and `input_hash` hashes `smallest_outpoint` with `A`.
-    /// `None` when `keys` is empty or sums to infinity: the transaction isn't eligible.
-    pub fn tweak(&self, smallest_outpoint: &[u8; 36], keys: &[PublicKey]) -> Option<Tweak> {
-        // One key is its own sum: combining it would still pay an inversion.
-        let sum = match keys {
-            [] => return None,
-            [key] => *key,
-            keys if keys.len() <= 16 => {
-                let mut refs = [&keys[0]; 16];
-                for (dst, key) in refs.iter_mut().zip(keys.iter()) {
-                    *dst = key;
-                }
-                PublicKey::combine_keys(&refs[..keys.len()]).ok()?
+    /// Combines each candidate's input keys with shared inversions, hashes `(smallest_outpoint, A)`
+    /// for `BIP0352/Inputs`, and multiplies `input_hash · A` with shared inversions (and the
+    /// worker's 5-bit GLV comb cache when `use_comb` is true).
+    ///
+    /// Expects `cache` to have been populated via `begin_batch` / `push_batch_key` /
+    /// `end_batch_candidate` for `count` candidates. Calls `on_tweak(candidate_index, tweak)` in
+    /// candidate order for each eligible transaction.
+    pub(crate) fn tweak_batch(
+        &self,
+        cache: &mut PointsCache,
+        count: usize,
+        smallest_outpoint: impl Fn(usize) -> [u8; 36],
+        use_comb: bool,
+        mut on_tweak: impl FnMut(usize, Tweak),
+    ) {
+        if count == 0 {
+            return;
+        }
+        let comb = if use_comb {
+            if cache.comb.is_none() {
+                cache.comb = GlvCombCache::new();
             }
-            keys => PublicKey::combine_keys(&keys.iter().collect::<Vec<_>>()).ok()?,
+            cache.comb.as_mut()
+        } else {
+            None
         };
-        let mut hash = self.inputs_hash.clone();
-        hash.update(smallest_outpoint);
-        hash.update(sum.serialize());
-        let input_hash = Scalar::from_be_bytes(hash.finalize().into()).ok()?;
-        Some(Tweak::from(sum.mul_tweak(&self.secp, &input_hash).ok()?.serialize()))
+        let scratch = &mut cache.scratch;
+        debug_assert_eq!(scratch.offsets.len(), count + 1);
+
+        let has_multi = (0..count).any(|i| scratch.offsets[i + 1] - scratch.offsets[i] >= 2);
+        if has_multi {
+            combine_batch(
+                &scratch.pubkeys,
+                &scratch.offsets,
+                &mut scratch.sums,
+                &mut scratch.sum_ok,
+            );
+        }
+
+        scratch.mul_pks.clear();
+        scratch.mul_tweaks.clear();
+        scratch.mul_cand_idx.clear();
+        for i in 0..count {
+            let sum = if has_multi {
+                if scratch.sum_ok[i] == 0 {
+                    continue;
+                }
+                scratch.sums[i]
+            } else {
+                let start = scratch.offsets[i];
+                let end = scratch.offsets[i + 1];
+                if start == end {
+                    continue;
+                }
+                debug_assert_eq!(end - start, 1);
+                scratch.pubkeys[start]
+            };
+            let mut hash = self.inputs_hash.clone();
+            hash.update(smallest_outpoint(i));
+            hash.update(sum.serialize());
+            scratch.mul_pks.push(sum);
+            scratch.mul_tweaks.push(hash.finalize().into());
+            scratch.mul_cand_idx.push(i);
+        }
+
+        if scratch.mul_pks.is_empty() {
+            return;
+        }
+
+        tweak_mul_batch(
+            &scratch.mul_pks,
+            &scratch.mul_tweaks,
+            &mut scratch.out_ser33,
+            &mut scratch.out_ok,
+            comb,
+        );
+
+        for (k, &ok) in scratch.out_ok.iter().enumerate() {
+            if ok != 0 {
+                on_tweak(scratch.mul_cand_idx[k], Tweak::from(scratch.out_ser33[k]));
+            }
+        }
     }
 }

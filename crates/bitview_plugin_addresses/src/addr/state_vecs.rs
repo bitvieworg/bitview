@@ -211,9 +211,9 @@ macro_rules! addr_state_vecs {
                 Ok(())
             }
 
-            /// Appends one wave of completed partitions in ascending `type_index` order, rebasing
-            /// their local funded/extended-empty indices onto the shared sidecars and flushing
-            /// each partition unstamped so dense tip waves never buffer multiple partitions in RAM.
+            /// Appends a contiguous run of completed partitions in ascending `type_index` order,
+            /// rebasing their local funded/extended-empty indices onto the shared sidecars and
+            /// flushing each partition unstamped to bound peak RAM.
             pub(crate) fn write_bulk_partitions(
                 &mut self,
                 id: AddrTypeId,
