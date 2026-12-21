@@ -1,5 +1,5 @@
 use bitview_traversable::Traversable;
-use brk_types::{Height, Version};
+use bitview_primitives::{Height, Version};
 use derive_more::{Deref, DerefMut};
 use schemars::JsonSchema;
 use vecdb::{ReadOnlyClone, ReadableBoxedVec, ReadableCloneableVec, VecValue};

@@ -1,0 +1,23 @@
+[package]
+name = "bitview_oracle"
+description = "BTC/USD price tracking from round-dollar transaction-output patterns"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+homepage.workspace = true
+repository.workspace = true
+
+[features]
+schemars = ["dep:schemars"]
+
+[dependencies]
+bitview_primitives = { workspace = true }
+flate2 = { workspace = true }
+schemars = { workspace = true, optional = true }
+serde = { workspace = true }
+
+[build-dependencies]
+flate2 = { workspace = true }
+
+[package.metadata.bitview]
+standalone = true

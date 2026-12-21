@@ -1,6 +1,6 @@
 use std::fmt::{Display, Formatter, Result};
 
-use brk_types::Sats;
+use bitview_primitives::Sats;
 use schemars::JsonSchema;
 use serde::{Deserialize, Serialize};
 use vecdb::{Bytes, Formattable, OverflowVecValue, Result as VecdbResult, Version};

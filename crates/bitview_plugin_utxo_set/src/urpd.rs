@@ -1,8 +1,8 @@
 use bitview_distribution::walk::{Block, Consumer, Origins, Sources};
 use bitview_urpd::UrpdHistory;
-use brk_error::Result;
-use brk_exit::Exit;
-use brk_types::{Height, Version};
+use bitview_error::Result;
+use bitview_exit::Exit;
+use bitview_primitives::{Height, Version};
 use vecdb::AnyVec;
 
 /// The URPD history as a consumer of the walk: each block's moves between ages become its cell

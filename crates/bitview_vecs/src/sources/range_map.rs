@@ -1,7 +1,7 @@
 use std::sync::Arc;
 
 use arc_swap::Guard;
-use brk_types::{Height, Version};
+use bitview_primitives::{Height, Version};
 use rangeindex::{RangeMap, SharedRangeMap};
 use schemars::JsonSchema;
 use vecdb::{AnyVec, Formattable, ReadableBoxedVec, ReadableVec, TypedVec, VecIndex, VecValue};

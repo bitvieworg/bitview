@@ -1,4 +1,4 @@
-use brk_types::{Bitcoin, Sats};
+use crate::{Bitcoin, Sats};
 
 use crate::scalar::scalar;
 

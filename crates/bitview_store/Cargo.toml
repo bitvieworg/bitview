@@ -1,0 +1,21 @@
+[package]
+name = "bitview_store"
+description = "Typed fjall key-value stores with version checks and batched ingestion"
+keywords = ["store", "fjall"]
+categories = ["database"]
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+homepage.workspace = true
+repository.workspace = true
+
+[dependencies]
+bitview_error = { workspace = true, features = ["fjall"] }
+bitview_exit = { workspace = true }
+bitview_primitives = { workspace = true, features = ["storage"] }
+byteview = { workspace = true }
+fjall = { workspace = true }
+rustc-hash = { workspace = true }
+
+[package.metadata.bitview]
+standalone = true

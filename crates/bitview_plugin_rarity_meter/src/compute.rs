@@ -1,6 +1,6 @@
 use bitview_plugin::{ComputePlugin, UpdateContext, compute_items};
 use bitview_primitives::RarityPercentileId;
-use brk_error::Result;
+use bitview_error::Result;
 use rayon::{join, prelude::*};
 
 use crate::{Dependencies, Vecs, component::Component, inner::RarityMeterInner};

@@ -1,6 +1,6 @@
 use bitview_plugin::{ComputePlugin, UpdateContext, compute_items};
 use bitview_primitives::Count;
-use brk_error::Result;
+use bitview_error::Result;
 use vecdb::{ComputeVec, ReadableVec, VecIndex};
 
 use super::{Dependencies, Vecs};

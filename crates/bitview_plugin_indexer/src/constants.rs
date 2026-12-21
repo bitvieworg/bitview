@@ -1,5 +1,5 @@
 use bitview_primitives::SupplyState;
-use brk_types::{Height, Sats, TxIndex, Version};
+use bitview_primitives::{Height, Sats, TxIndex, Version};
 
 // One schema version for every data source: bump it when stored data changes or a source is
 // added.
@@ -47,7 +47,7 @@ const DUPLICATE_COINBASES: [DuplicateCoinbase; 2] = [
 fn duplicate_coinbase(matches: impl Fn(&DuplicateCoinbase) -> bool) -> Option<&'static DuplicateCoinbase> {
     DUPLICATE_COINBASES
         .iter()
-        .find(|dup| matches(dup) && brk_types::chain().is_mainnet())
+        .find(|dup| matches(dup) && bitview_primitives::chain().is_mainnet())
 }
 
 /// The output a BIP30 duplicate coinbase at `height` overwrote: the earlier coinbase's height and

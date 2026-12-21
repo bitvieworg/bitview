@@ -1,5 +1,5 @@
 use bitview_primitives::CentsCompact;
-use brk_types::Cents;
+use bitview_primitives::Cents;
 
 use super::BucketedPrice;
 

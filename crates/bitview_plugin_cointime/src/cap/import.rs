@@ -3,8 +3,8 @@ use bitview_primitives::{PartsPerMillion32, PartsPerMillionSigned32};
 use bitview_vecs::{
     FiatPerBlock, LazyFiatPerBlock, LazyPerBlock, LazyPercentPerBlock, PerBlock, ops::Quotient,
 };
-use brk_error::Result;
-use brk_types::{Cents, CentsSigned, Dollars, Height, Version};
+use bitview_error::Result;
+use bitview_primitives::{Cents, CentsSigned, Dollars, Height, Version};
 use vecdb::{Convert, Database, Ident, ReadableCloneableVec};
 
 use super::{super::supply, Vecs};

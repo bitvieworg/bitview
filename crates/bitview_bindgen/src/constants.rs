@@ -8,7 +8,7 @@ use bitview_cohort::{
     PROFITABILITY_RANGE_NAMES, SPENDABLE_TYPE_NAMES, TERM_NAMES, VINTAGE_NAMES,
 };
 use bitview_primitives::{Calendar, Index, OP_RETURN_KIND_NAMES, mainnet_pools};
-use brk_types::ADDRESS_PAYLOAD_LENGTHS;
+use bitview_primitives::ADDRESS_PAYLOAD_LENGTHS;
 use serde::Serialize;
 use serde_json::{Map, Value, json, to_string_pretty};
 

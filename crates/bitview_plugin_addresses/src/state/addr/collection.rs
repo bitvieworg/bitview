@@ -1,5 +1,5 @@
 use bitview_cohort::{AddressType, AmountRange};
-use brk_types::Height;
+use bitview_primitives::Height;
 
 use super::{super::BalanceTables, AddrCohortState};
 use crate::{

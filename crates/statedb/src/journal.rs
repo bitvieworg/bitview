@@ -1,5 +1,5 @@
 use crate::util::{atomic_write, invalid};
-use brk_exit::Exit;
+use bitview_exit::Exit;
 use std::{
     fs::{self, File, OpenOptions},
     io::{BufWriter, Error, Read, Result, Seek, SeekFrom, Write},

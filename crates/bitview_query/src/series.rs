@@ -4,11 +4,11 @@ use bitview_catalog::TreeNode;
 use bitview_primitives::{
     BlockHashPrefix, Date, DifficultyEpoch, HalvingEpoch, Index, SeriesName, TxInIndex, TxOutIndex,
 };
-use bitview_types::{
+use bitview_api::{
     DetailedSeriesCount, Format, PaginatedSeries, RangeIndex, SearchQuery, SeriesInfo, SeriesList,
     SeriesListQuery, SeriesSelection,
 };
-use brk_types::{Height, Timestamp, TxIndex, Version};
+use bitview_primitives::{Height, Timestamp, TxIndex, Version};
 use itoa::Buffer;
 use jiff::civil::Date as CivilDate;
 use vecdb::{BoundedVec, ReadableVec, ValueWriter, i64_to_usize};

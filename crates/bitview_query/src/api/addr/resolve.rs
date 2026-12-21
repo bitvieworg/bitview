@@ -1,6 +1,6 @@
 use bitview_plugin_indexer::SafeLengths;
 use bitview_primitives::{AddrHash, TypeIndex};
-use brk_types::{AddressBytes, OutputType};
+use bitview_primitives::{AddressBytes, OutputType};
 use vecdb::ReadMode;
 
 use crate::{Query, Result, check_bound};

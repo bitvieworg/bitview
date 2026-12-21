@@ -1,12 +1,12 @@
 use std::ops::Deref;
 
-use brk_types::Timestamp;
+use bitview_primitives::Timestamp;
 use serde::{
     Deserialize, Deserializer,
     de::{DeserializeOwned, Error as _},
 };
 
-use bitview_types::SeriesData;
+use bitview_api::SeriesData;
 
 /// `SeriesData` whose index is date-based, so [`iter_timestamps`](Self::iter_timestamps) cannot
 /// fail. Date methods, through `Deref`, stay optional for sub-daily indexes.

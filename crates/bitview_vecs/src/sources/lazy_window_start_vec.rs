@@ -1,7 +1,7 @@
 use std::sync::Arc;
 
 use arc_swap::ArcSwap;
-use brk_types::{Height, Timestamp, Version};
+use bitview_primitives::{Height, Timestamp, Version};
 use vecdb::{
     AnyVec, ReadOnlyClone, ReadableBoxedVec, ReadableCloneableVec, ReadableVec, TypedVec, VecIndex,
 };

@@ -11,21 +11,21 @@ keywords = ["bitcoin", "analytics", "blockchain", "data", "self-hosted"]
 
 [features]
 default = []
-full-api = ["dep:brk_mempool", "bitview_server/full-api"]
+full-api = ["dep:bitview_mempool", "bitview_server/full-api"]
 # Does nothing since v0.15.0: the series API is always built. Kept so builds that name it compile.
 series = []
 
 [dependencies]
-brk_alloc = { workspace = true }
-brk_exit = { workspace = true }
+bitview_alloc = { workspace = true }
+bitview_exit = { workspace = true }
 bitview_plugin = { workspace = true }
 bitview_query = { workspace = true }
 bitview_server = { workspace = true }
-brk_error = { workspace = true, features = ["tokio", "vecdb"] }
-brk_logger = { workspace = true }
-brk_mempool = { workspace = true, optional = true }
-brk_reader = { workspace = true }
-brk_rpc = { workspace = true }
+bitview_error = { workspace = true, features = ["tokio", "vecdb"] }
+bitview_logger = { workspace = true }
+bitview_mempool = { workspace = true, optional = true }
+bitview_reader = { workspace = true }
+bitview_rpc = { workspace = true }
 lexopt = "0.3"
 libc = { workspace = true }
 serde = { workspace = true }

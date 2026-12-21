@@ -1,8 +1,8 @@
 use std::{hash::Hasher, sync::Arc};
 
-use bitview_types::{BlockInfoV1, BlockOrphan};
-use brk_mempool::audit::Summary;
-use brk_types::{BlockHash, Height, TagHasher};
+use bitview_api::{BlockInfoV1, BlockOrphan};
+use bitview_mempool::audit::Summary;
+use bitview_primitives::{BlockHash, Height, TagHasher};
 use vecdb::VecIndex;
 
 use super::{ResolvedBlocks, StaleBlocks};

@@ -1,8 +1,8 @@
 use bitview_plugin_mappings::Vecs as MappingsVecs;
 use bitview_primitives::Count;
 use bitview_vecs::{LazyWindowStartVec, shapes::Windows};
-use brk_error::Result;
-use brk_types::{Height, Sats, Version};
+use bitview_error::Result;
+use bitview_primitives::{Height, Sats, Version};
 use vecdb::{Database, ReadableCloneableVec};
 
 use super::Vecs;

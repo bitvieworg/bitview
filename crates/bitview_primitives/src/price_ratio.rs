@@ -1,6 +1,6 @@
 use std::ops::Add;
 
-use brk_types::CheckedSub;
+use crate::CheckedSub;
 use derive_more::Deref;
 use schemars::JsonSchema;
 use serde::{Deserialize, Serialize};
@@ -67,7 +67,7 @@ impl Add for PriceRatio {
     }
 }
 
-brk_types::impl_op_assign!(PriceRatio: AddAssign);
+crate::impl_op_assign!(PriceRatio: AddAssign);
 
 impl CheckedSub for PriceRatio {
     #[inline]
@@ -128,4 +128,4 @@ impl From<PriceRatio> for f32 {
     }
 }
 
-brk_types::impl_int_format!(PriceRatio, nullable);
+crate::impl_int_format!(PriceRatio, nullable);

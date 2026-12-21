@@ -1,6 +1,6 @@
 use std::fmt::{Display, Formatter, Result};
 
-use brk_types::{Cents, Dollars};
+use crate::{Cents, Dollars};
 use itoa::Buffer;
 use schemars::JsonSchema;
 use serde::{Deserialize, Serialize};

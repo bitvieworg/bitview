@@ -7,8 +7,8 @@ use bitview_vecs::{
     CumulativeRolling, DayVec, LazyWindowStartVec, OpenDayBook, PerBlockCumulativeRolling,
     shapes::Windows,
 };
-use brk_error::Result;
-use brk_types::Height;
+use bitview_error::Result;
+use bitview_primitives::Height;
 use vecdb::{BytesVec, ImportableVec, ReadableCloneableVec, Version};
 
 use crate::{Concentration, STORAGE, Vecs, pool::PoolVecs, pool_heights::PoolHeights, pools};

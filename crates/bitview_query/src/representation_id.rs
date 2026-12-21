@@ -1,4 +1,4 @@
-use brk_types::{BlockHash, tag_hash};
+use bitview_primitives::{BlockHash, tag_hash};
 
 /// Identity and provenance of one resolved representation.
 #[derive(Debug, Clone, Copy)]

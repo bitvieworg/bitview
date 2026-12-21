@@ -203,16 +203,16 @@ checksum = "3ded4057c258ba199e2d26386d3af3780957ecaee6c4ef4041c6b4b8b97c0b06"
 name = "bitview"
 version = "0.14.0"
 dependencies = [
+ "bitview_alloc",
+ "bitview_error",
+ "bitview_exit",
+ "bitview_logger",
+ "bitview_mempool",
  "bitview_plugin",
  "bitview_query",
+ "bitview_reader",
+ "bitview_rpc",
  "bitview_server",
- "brk_alloc",
- "brk_error",
- "brk_exit",
- "brk_logger",
- "brk_mempool",
- "brk_reader",
- "brk_rpc",
  "lexopt",
  "libc",
  "serde",
@@ -227,16 +227,38 @@ name = "bitview-custom-plugin-example"
 version = "0.13.0"
 dependencies = [
  "bitview",
+ "bitview_alloc",
  "bitview_default",
+ "bitview_error",
  "bitview_plugin",
  "bitview_plugin_indexer",
  "bitview_primitives",
+ "bitview_reader",
  "bitview_traversable",
- "brk_alloc",
- "brk_error",
- "brk_reader",
- "brk_types",
  "vecdb",
+]
+
+[[package]]
+name = "bitview_alloc"
+version = "0.14.0"
+dependencies = [
+ "cc",
+]
+
+[[package]]
+name = "bitview_api"
+version = "0.14.0"
+dependencies = [
+ "bitcoin",
+ "bitview_cohort",
+ "bitview_oracle",
+ "bitview_primitives",
+ "derive_more",
+ "itoa",
+ "jiff",
+ "schemars",
+ "serde",
+ "serde_json",
 ]
 
 [[package]]
@@ -246,12 +268,15 @@ dependencies = [
  "bitview_catalog",
  "bitview_cohort",
  "bitview_primitives",
- "brk_types",
  "serde",
  "serde_json",
  "sha2",
  "tempfile",
 ]
+
+[[package]]
+name = "bitview_byteview"
+version = "0.14.0"
 
 [[package]]
 name = "bitview_catalog"
@@ -277,11 +302,10 @@ dependencies = [
 name = "bitview_client"
 version = "0.14.0"
 dependencies = [
+ "bitview_api",
  "bitview_catalog",
  "bitview_cohort",
  "bitview_primitives",
- "bitview_types",
- "brk_types",
  "percent-encoding",
  "rapidhash",
  "serde",
@@ -295,7 +319,6 @@ version = "0.14.0"
 dependencies = [
  "bitview_primitives",
  "bitview_traversable",
- "brk_types",
  "rayon",
  "schemars",
  "serde",
@@ -306,11 +329,10 @@ name = "bitview_compute"
 version = "0.14.0"
 dependencies = [
  "bitview_cohort",
+ "bitview_error",
+ "bitview_exit",
  "bitview_primitives",
  "bitview_traversable",
- "brk_error",
- "brk_exit",
- "brk_types",
  "rayon",
  "schemars",
  "serde",
@@ -318,11 +340,20 @@ dependencies = [
 ]
 
 [[package]]
+name = "bitview_cpfp"
+version = "0.14.0"
+dependencies = [
+ "bitview_primitives",
+]
+
+[[package]]
 name = "bitview_default"
 version = "0.14.0"
 dependencies = [
+ "bitview_alloc",
  "bitview_cohort",
  "bitview_distribution",
+ "bitview_error",
  "bitview_plugin",
  "bitview_plugin_addresses",
  "bitview_plugin_age",
@@ -351,12 +382,10 @@ dependencies = [
  "bitview_plugin_transactions",
  "bitview_plugin_utxo_set",
  "bitview_plugin_utxos",
+ "bitview_primitives",
+ "bitview_reader",
  "bitview_traversable",
  "bitview_vecs",
- "brk_alloc",
- "brk_error",
- "brk_reader",
- "brk_types",
  "rayon",
  "tracing",
  "vecdb",
@@ -372,14 +401,14 @@ dependencies = [
  "bitview_bindgen",
  "bitview_catalog",
  "bitview_default",
+ "bitview_error",
+ "bitview_exit",
  "bitview_plugin",
  "bitview_plugin_pools",
  "bitview_query",
+ "bitview_reader",
+ "bitview_rpc",
  "bitview_server",
- "brk_error",
- "brk_exit",
- "brk_reader",
- "brk_rpc",
  "serde_json",
  "tokio",
  "tower",
@@ -392,21 +421,52 @@ version = "0.14.0"
 dependencies = [
  "bitview_cohort",
  "bitview_compute",
+ "bitview_error",
+ "bitview_exit",
  "bitview_plugin_indexer",
  "bitview_plugin_mappings",
  "bitview_primitives",
  "bitview_traversable",
  "bitview_urpd",
  "bitview_vecs",
- "brk_error",
- "brk_exit",
- "brk_types",
  "derive_more",
  "rayon",
  "schemars",
  "statedb",
  "tracing",
  "vecdb",
+]
+
+[[package]]
+name = "bitview_error"
+version = "0.14.0"
+dependencies = [
+ "bitcoin",
+ "bitview_fjall",
+ "jiff",
+ "serde",
+ "serde_json",
+ "thiserror",
+ "tokio",
+ "vecdb",
+]
+
+[[package]]
+name = "bitview_exit"
+version = "0.14.0"
+dependencies = [
+ "libc",
+ "log",
+ "parking_lot",
+]
+
+[[package]]
+name = "bitview_fjall"
+version = "0.14.0"
+dependencies = [
+ "bitview_lsm_tree",
+ "crossbeam-channel",
+ "log",
 ]
 
 [[package]]
@@ -418,14 +478,88 @@ dependencies = [
 ]
 
 [[package]]
+name = "bitview_logger"
+version = "0.14.0"
+dependencies = [
+ "jiff",
+ "parking_lot",
+ "tracing",
+ "tracing-log",
+ "tracing-subscriber",
+]
+
+[[package]]
+name = "bitview_lsm_tree"
+version = "0.14.0"
+dependencies = [
+ "arc-swap",
+ "bitview_byteview",
+ "byteorder-lite",
+ "interval-heap",
+ "libc",
+ "log",
+ "lz4_flex",
+ "quick_cache",
+ "rayon",
+ "rustc-hash",
+ "rustix",
+ "self_cell",
+ "sfa",
+ "tempfile",
+ "varint-rs",
+ "xxhash-rust",
+]
+
+[[package]]
+name = "bitview_mempool"
+version = "0.14.0"
+dependencies = [
+ "arc-swap",
+ "bitcoin",
+ "bitview_api",
+ "bitview_cpfp",
+ "bitview_error",
+ "bitview_exit",
+ "bitview_oracle",
+ "bitview_primitives",
+ "bitview_rpc",
+ "bitview_store",
+ "lz4_flex",
+ "rapidhash",
+ "rustc-hash",
+ "serde",
+ "serde_json",
+ "smallvec",
+ "tracing",
+]
+
+[[package]]
+name = "bitview_oracle"
+version = "0.14.0"
+dependencies = [
+ "bitview_primitives",
+ "flate2",
+ "schemars",
+ "serde",
+]
+
+[[package]]
+name = "bitview_pco"
+version = "0.14.0"
+dependencies = [
+ "better_io",
+ "dtype_dispatch",
+]
+
+[[package]]
 name = "bitview_plugin"
 version = "0.14.0"
 dependencies = [
+ "bitview_error",
+ "bitview_exit",
  "bitview_plugin_derive",
+ "bitview_primitives",
  "bitview_traversable",
- "brk_error",
- "brk_exit",
- "brk_types",
  "tracing",
  "vecdb",
 ]
@@ -437,6 +571,8 @@ dependencies = [
  "bitview_cohort",
  "bitview_compute",
  "bitview_distribution",
+ "bitview_error",
+ "bitview_exit",
  "bitview_plugin",
  "bitview_plugin_indexer",
  "bitview_plugin_mappings",
@@ -444,9 +580,6 @@ dependencies = [
  "bitview_primitives",
  "bitview_traversable",
  "bitview_vecs",
- "brk_error",
- "brk_exit",
- "brk_types",
  "derive_more",
  "parking_lot",
  "rayon",
@@ -465,14 +598,13 @@ dependencies = [
  "bitview_cohort",
  "bitview_compute",
  "bitview_distribution",
+ "bitview_error",
  "bitview_plugin",
  "bitview_plugin_mappings",
  "bitview_plugin_price",
  "bitview_primitives",
  "bitview_traversable",
  "bitview_vecs",
- "brk_error",
- "brk_types",
  "derive_more",
  "rayon",
  "statedb",
@@ -486,6 +618,8 @@ version = "0.14.0"
 dependencies = [
  "bitview_cohort",
  "bitview_compute",
+ "bitview_error",
+ "bitview_exit",
  "bitview_plugin",
  "bitview_plugin_age",
  "bitview_plugin_coinflow",
@@ -498,9 +632,6 @@ dependencies = [
  "bitview_traversable",
  "bitview_urpd",
  "bitview_vecs",
- "brk_error",
- "brk_exit",
- "brk_types",
  "log",
  "statedb",
  "vecdb",
@@ -512,15 +643,14 @@ version = "0.14.0"
 dependencies = [
  "bitcoin",
  "bitview_compute",
+ "bitview_error",
+ "bitview_exit",
  "bitview_plugin",
  "bitview_plugin_indexer",
  "bitview_plugin_mappings",
  "bitview_primitives",
  "bitview_traversable",
  "bitview_vecs",
- "brk_error",
- "brk_exit",
- "brk_types",
  "derive_more",
  "rayon",
  "schemars",
@@ -532,6 +662,7 @@ name = "bitview_plugin_blocks_v1"
 version = "0.14.0"
 dependencies = [
  "bitview_compute",
+ "bitview_error",
  "bitview_plugin",
  "bitview_plugin_indexer",
  "bitview_plugin_inputs",
@@ -541,9 +672,8 @@ dependencies = [
  "bitview_plugin_price",
  "bitview_plugin_transactions",
  "bitview_plugin_utxo_set",
+ "bitview_primitives",
  "bitview_traversable",
- "brk_error",
- "brk_types",
  "vecdb",
  "zerocopy",
 ]
@@ -555,6 +685,8 @@ dependencies = [
  "bitview_cohort",
  "bitview_compute",
  "bitview_distribution",
+ "bitview_error",
+ "bitview_exit",
  "bitview_plugin",
  "bitview_plugin_age",
  "bitview_plugin_indexer",
@@ -564,9 +696,6 @@ dependencies = [
  "bitview_traversable",
  "bitview_urpd",
  "bitview_vecs",
- "brk_error",
- "brk_exit",
- "brk_types",
  "rayon",
  "vecdb",
 ]
@@ -578,6 +707,8 @@ dependencies = [
  "bitview_cohort",
  "bitview_compute",
  "bitview_distribution",
+ "bitview_error",
+ "bitview_exit",
  "bitview_plugin",
  "bitview_plugin_age",
  "bitview_plugin_holders",
@@ -588,9 +719,6 @@ dependencies = [
  "bitview_traversable",
  "bitview_urpd",
  "bitview_vecs",
- "brk_error",
- "brk_exit",
- "brk_types",
  "derive_more",
  "rayon",
  "vecdb",
@@ -612,13 +740,12 @@ dependencies = [
  "bitview_cohort",
  "bitview_compute",
  "bitview_distribution",
+ "bitview_error",
  "bitview_plugin",
  "bitview_plugin_mappings",
  "bitview_primitives",
  "bitview_traversable",
  "bitview_vecs",
- "brk_error",
- "brk_types",
  "statedb",
  "vecdb",
 ]
@@ -627,12 +754,12 @@ dependencies = [
 name = "bitview_plugin_exposed"
 version = "0.14.0"
 dependencies = [
+ "bitview_error",
  "bitview_plugin",
  "bitview_plugin_mappings",
+ "bitview_primitives",
  "bitview_traversable",
  "bitview_vecs",
- "brk_error",
- "brk_types",
  "vecdb",
 ]
 
@@ -643,6 +770,8 @@ dependencies = [
  "bitview_cohort",
  "bitview_compute",
  "bitview_distribution",
+ "bitview_error",
+ "bitview_exit",
  "bitview_plugin",
  "bitview_plugin_age",
  "bitview_plugin_mappings",
@@ -651,9 +780,6 @@ dependencies = [
  "bitview_primitives",
  "bitview_traversable",
  "bitview_vecs",
- "brk_error",
- "brk_exit",
- "brk_types",
  "derive_more",
  "vecdb",
 ]
@@ -664,15 +790,14 @@ version = "0.14.0"
 dependencies = [
  "arc-swap",
  "bitcoin",
+ "bitview_error",
+ "bitview_exit",
+ "bitview_fjall",
  "bitview_plugin",
  "bitview_primitives",
+ "bitview_reader",
+ "bitview_store",
  "bitview_traversable",
- "brk_error",
- "brk_exit",
- "brk_fjall",
- "brk_reader",
- "brk_store",
- "brk_types",
  "crossbeam-channel",
  "lz4_flex",
  "memchr",
@@ -693,15 +818,14 @@ version = "0.14.0"
 dependencies = [
  "bitview_cohort",
  "bitview_compute",
+ "bitview_error",
+ "bitview_exit",
  "bitview_plugin",
  "bitview_plugin_indexer",
  "bitview_plugin_mappings",
  "bitview_primitives",
  "bitview_traversable",
  "bitview_vecs",
- "brk_error",
- "brk_exit",
- "brk_types",
  "statedb",
  "tracing",
  "vecdb",
@@ -712,14 +836,13 @@ name = "bitview_plugin_mappings"
 version = "0.14.0"
 dependencies = [
  "arc-swap",
+ "bitview_error",
+ "bitview_exit",
  "bitview_plugin",
  "bitview_plugin_indexer",
  "bitview_primitives",
  "bitview_traversable",
  "bitview_vecs",
- "brk_error",
- "brk_exit",
- "brk_types",
  "derive_more",
  "rangeindex",
  "schemars",
@@ -731,6 +854,8 @@ name = "bitview_plugin_market"
 version = "0.14.0"
 dependencies = [
  "bitview_compute",
+ "bitview_error",
+ "bitview_exit",
  "bitview_plugin",
  "bitview_plugin_indexer",
  "bitview_plugin_mappings",
@@ -738,9 +863,6 @@ dependencies = [
  "bitview_primitives",
  "bitview_traversable",
  "bitview_vecs",
- "brk_error",
- "brk_exit",
- "brk_types",
  "rayon",
  "vecdb",
 ]
@@ -750,6 +872,8 @@ name = "bitview_plugin_mining"
 version = "0.14.0"
 dependencies = [
  "bitview_compute",
+ "bitview_error",
+ "bitview_exit",
  "bitview_plugin",
  "bitview_plugin_blocks",
  "bitview_plugin_indexer",
@@ -759,9 +883,6 @@ dependencies = [
  "bitview_primitives",
  "bitview_traversable",
  "bitview_vecs",
- "brk_error",
- "brk_exit",
- "brk_types",
  "rayon",
  "schemars",
  "vecdb",
@@ -772,6 +893,7 @@ name = "bitview_plugin_op_return"
 version = "0.14.0"
 dependencies = [
  "bitview_compute",
+ "bitview_error",
  "bitview_plugin",
  "bitview_plugin_indexer",
  "bitview_plugin_mappings",
@@ -780,8 +902,6 @@ dependencies = [
  "bitview_primitives",
  "bitview_traversable",
  "bitview_vecs",
- "brk_error",
- "brk_types",
  "derive_more",
  "rayon",
  "vecdb",
@@ -794,6 +914,8 @@ dependencies = [
  "arc-swap",
  "bitview_cohort",
  "bitview_compute",
+ "bitview_error",
+ "bitview_exit",
  "bitview_plugin",
  "bitview_plugin_indexer",
  "bitview_plugin_mappings",
@@ -801,9 +923,6 @@ dependencies = [
  "bitview_primitives",
  "bitview_traversable",
  "bitview_vecs",
- "brk_error",
- "brk_exit",
- "brk_types",
  "parking_lot",
  "rustc-hash",
  "statedb",
@@ -819,6 +938,7 @@ dependencies = [
  "bitcoin",
  "bitview_compute",
  "bitview_distribution",
+ "bitview_error",
  "bitview_plugin",
  "bitview_plugin_blocks",
  "bitview_plugin_indexer",
@@ -827,8 +947,6 @@ dependencies = [
  "bitview_primitives",
  "bitview_traversable",
  "bitview_vecs",
- "brk_error",
- "brk_types",
  "vecdb",
 ]
 
@@ -838,6 +956,8 @@ version = "0.14.0"
 dependencies = [
  "arc-swap",
  "bitview_compute",
+ "bitview_error",
+ "bitview_exit",
  "bitview_plugin",
  "bitview_plugin_blocks",
  "bitview_plugin_indexer",
@@ -847,9 +967,6 @@ dependencies = [
  "bitview_primitives",
  "bitview_traversable",
  "bitview_vecs",
- "brk_error",
- "brk_exit",
- "brk_types",
  "rangeindex",
  "rayon",
  "rustc-hash",
@@ -862,18 +979,17 @@ version = "0.14.0"
 dependencies = [
  "arc-swap",
  "bitview_compute",
+ "bitview_error",
+ "bitview_exit",
+ "bitview_oracle",
  "bitview_plugin",
  "bitview_plugin_indexer",
  "bitview_plugin_mappings",
  "bitview_primitives",
+ "bitview_reader",
+ "bitview_rpc",
  "bitview_traversable",
  "bitview_vecs",
- "brk_error",
- "brk_exit",
- "brk_oracle",
- "brk_reader",
- "brk_rpc",
- "brk_types",
  "rangeindex",
  "rayon",
  "tracing",
@@ -887,13 +1003,12 @@ dependencies = [
  "bitview_cohort",
  "bitview_compute",
  "bitview_distribution",
+ "bitview_error",
  "bitview_plugin",
  "bitview_plugin_mappings",
  "bitview_primitives",
  "bitview_traversable",
  "bitview_vecs",
- "brk_error",
- "brk_types",
  "vecdb",
 ]
 
@@ -903,6 +1018,8 @@ version = "0.14.0"
 dependencies = [
  "bitview_cohort",
  "bitview_compute",
+ "bitview_error",
+ "bitview_exit",
  "bitview_plugin",
  "bitview_plugin_coinflow",
  "bitview_plugin_cointime",
@@ -913,9 +1030,6 @@ dependencies = [
  "bitview_primitives",
  "bitview_traversable",
  "bitview_vecs",
- "brk_error",
- "brk_exit",
- "brk_types",
  "rayon",
  "schemars",
  "vecdb",
@@ -927,14 +1041,13 @@ version = "0.14.0"
 dependencies = [
  "bitcoin",
  "bitview_compute",
+ "bitview_error",
+ "bitview_exit",
  "bitview_plugin",
  "bitview_plugin_indexer",
  "bitview_primitives",
+ "bitview_secp256k1_sys",
  "bitview_traversable",
- "brk_error",
- "brk_exit",
- "brk_secp256k1_sys",
- "brk_types",
  "rayon",
  "schemars",
  "serde",
@@ -947,6 +1060,7 @@ name = "bitview_plugin_supply"
 version = "0.14.0"
 dependencies = [
  "bitview_distribution",
+ "bitview_error",
  "bitview_plugin",
  "bitview_plugin_holders",
  "bitview_plugin_indexer",
@@ -957,8 +1071,6 @@ dependencies = [
  "bitview_primitives",
  "bitview_traversable",
  "bitview_vecs",
- "brk_error",
- "brk_types",
  "vecdb",
 ]
 
@@ -967,6 +1079,9 @@ name = "bitview_plugin_transactions"
 version = "0.14.0"
 dependencies = [
  "bitview_compute",
+ "bitview_cpfp",
+ "bitview_error",
+ "bitview_exit",
  "bitview_plugin",
  "bitview_plugin_indexer",
  "bitview_plugin_mappings",
@@ -974,10 +1089,6 @@ dependencies = [
  "bitview_primitives",
  "bitview_traversable",
  "bitview_vecs",
- "brk_cpfp",
- "brk_error",
- "brk_exit",
- "brk_types",
  "derive_more",
  "rayon",
  "rustc-hash",
@@ -993,15 +1104,14 @@ version = "0.14.0"
 dependencies = [
  "bitview_compute",
  "bitview_distribution",
+ "bitview_error",
+ "bitview_exit",
  "bitview_plugin",
  "bitview_plugin_mappings",
  "bitview_primitives",
  "bitview_traversable",
  "bitview_urpd",
  "bitview_vecs",
- "brk_error",
- "brk_exit",
- "brk_types",
  "statedb",
  "vecdb",
 ]
@@ -1013,6 +1123,8 @@ dependencies = [
  "bitview_cohort",
  "bitview_compute",
  "bitview_distribution",
+ "bitview_error",
+ "bitview_exit",
  "bitview_plugin",
  "bitview_plugin_indexer",
  "bitview_plugin_mappings",
@@ -1020,9 +1132,6 @@ dependencies = [
  "bitview_primitives",
  "bitview_traversable",
  "bitview_vecs",
- "brk_error",
- "brk_exit",
- "brk_types",
  "rayon",
  "tracing",
  "vecdb",
@@ -1033,17 +1142,18 @@ name = "bitview_primitives"
 version = "0.14.0"
 dependencies = [
  "bitcoin",
- "brk_error",
- "brk_types",
+ "bitview_error",
  "derive_more",
  "itoa",
  "jiff",
  "rapidhash",
  "rayon",
  "rustc-hash",
+ "ryu",
  "schemars",
  "serde",
  "serde_json",
+ "sha2",
  "vecdb",
 ]
 
@@ -1053,8 +1163,13 @@ version = "0.14.0"
 dependencies = [
  "arc-swap",
  "bitcoin",
+ "bitview_api",
  "bitview_catalog",
  "bitview_cohort",
+ "bitview_cpfp",
+ "bitview_error",
+ "bitview_mempool",
+ "bitview_oracle",
  "bitview_plugin",
  "bitview_plugin_addresses",
  "bitview_plugin_age",
@@ -1072,16 +1187,10 @@ dependencies = [
  "bitview_plugin_transactions",
  "bitview_plugin_utxo_set",
  "bitview_primitives",
+ "bitview_reader",
+ "bitview_rpc",
  "bitview_traversable",
- "bitview_types",
  "bitview_vecs",
- "brk_cpfp",
- "brk_error",
- "brk_mempool",
- "brk_oracle",
- "brk_reader",
- "brk_rpc",
- "brk_types",
  "bytes",
  "itoa",
  "jiff",
@@ -1100,6 +1209,47 @@ dependencies = [
 ]
 
 [[package]]
+name = "bitview_reader"
+version = "0.14.0"
+dependencies = [
+ "arc-swap",
+ "bitcoin",
+ "bitview_error",
+ "bitview_primitives",
+ "bitview_rpc",
+ "crossbeam-channel",
+ "derive_more",
+ "libc",
+ "memmap2",
+ "parking_lot",
+ "rawdb",
+ "rustc-hash",
+ "tracing",
+]
+
+[[package]]
+name = "bitview_rpc"
+version = "0.14.0"
+dependencies = [
+ "base64",
+ "bitcoin",
+ "bitview_error",
+ "bitview_primitives",
+ "parking_lot",
+ "rapidhash",
+ "serde",
+ "serde_json",
+ "tracing",
+]
+
+[[package]]
+name = "bitview_secp256k1_sys"
+version = "0.14.0"
+dependencies = [
+ "cc",
+]
+
+[[package]]
 name = "bitview_server"
 version = "0.14.0"
 dependencies = [
@@ -1107,16 +1257,15 @@ dependencies = [
  "axum",
  "base64",
  "bitcoin",
+ "bitview_api",
  "bitview_catalog",
+ "bitview_error",
  "bitview_http",
+ "bitview_logger",
  "bitview_primitives",
  "bitview_query",
- "bitview_types",
+ "bitview_rpc",
  "bitview_website",
- "brk_error",
- "brk_logger",
- "brk_rpc",
- "brk_types",
  "derive_more",
  "futures-util",
  "http-body-util",
@@ -1132,6 +1281,18 @@ dependencies = [
  "tower",
  "tower-http",
  "tracing",
+]
+
+[[package]]
+name = "bitview_store"
+version = "0.14.0"
+dependencies = [
+ "bitview_byteview",
+ "bitview_error",
+ "bitview_exit",
+ "bitview_fjall",
+ "bitview_primitives",
+ "rustc-hash",
 ]
 
 [[package]]
@@ -1157,35 +1318,17 @@ dependencies = [
 ]
 
 [[package]]
-name = "bitview_types"
-version = "0.14.0"
-dependencies = [
- "bitcoin",
- "bitview_cohort",
- "bitview_primitives",
- "brk_oracle",
- "brk_types",
- "derive_more",
- "itoa",
- "jiff",
- "schemars",
- "serde",
- "serde_json",
-]
-
-[[package]]
 name = "bitview_urpd"
 version = "0.14.0"
 dependencies = [
+ "bitview_api",
  "bitview_cohort",
  "bitview_compute",
+ "bitview_error",
+ "bitview_exit",
  "bitview_primitives",
  "bitview_traversable",
- "bitview_types",
  "bitview_vecs",
- "brk_error",
- "brk_exit",
- "brk_types",
  "rayon",
  "statedb",
  "vecdb",
@@ -1197,12 +1340,11 @@ version = "0.14.0"
 dependencies = [
  "arc-swap",
  "bitview_compute",
+ "bitview_error",
+ "bitview_exit",
+ "bitview_oracle",
  "bitview_primitives",
  "bitview_traversable",
- "brk_error",
- "brk_exit",
- "brk_oracle",
- "brk_types",
  "derive_more",
  "rangeindex",
  "rayon",
@@ -1217,7 +1359,7 @@ dependencies = [
  "axum",
  "base64",
  "bitview_http",
- "brk_logger",
+ "bitview_logger",
  "flate2",
  "rapidhash",
  "serde",
@@ -1233,8 +1375,8 @@ name = "bitviewd"
 version = "0.14.0"
 dependencies = [
  "bitview",
+ "bitview_alloc",
  "bitview_default",
- "brk_alloc",
  "sha2",
 ]
 
@@ -1243,12 +1385,12 @@ name = "bitviewd_bench"
 version = "0.14.0"
 dependencies = [
  "bitview",
+ "bitview_alloc",
  "bitview_default",
- "brk_alloc",
- "brk_error",
- "brk_exit",
- "brk_logger",
- "brk_types",
+ "bitview_error",
+ "bitview_exit",
+ "bitview_logger",
+ "bitview_primitives",
  "libc",
  "parking_lot",
  "rayon",
@@ -1260,7 +1402,7 @@ dependencies = [
 name = "bitviewd_latency"
 version = "0.14.0"
 dependencies = [
- "brk_logger",
+ "bitview_logger",
  "jiff",
  "tempfile",
 ]
@@ -1278,10 +1420,10 @@ name = "blk"
 version = "0.14.0"
 dependencies = [
  "bitcoin",
- "brk_error",
- "brk_reader",
- "brk_rpc",
- "brk_types",
+ "bitview_error",
+ "bitview_primitives",
+ "bitview_reader",
+ "bitview_rpc",
  "serde_json",
 ]
 
@@ -1292,200 +1434,6 @@ source = "registry+https://github.com/rust-lang/crates.io-index"
 checksum = "d2f6c7dbe95a6ed67ad9f18e57daf93a2f034c524b99fd2b76d18fdfeb6660aa"
 dependencies = [
  "hybrid-array",
-]
-
-[[package]]
-name = "brk_alloc"
-version = "0.14.0"
-dependencies = [
- "cc",
-]
-
-[[package]]
-name = "brk_byteview"
-version = "0.14.0"
-
-[[package]]
-name = "brk_cpfp"
-version = "0.14.0"
-dependencies = [
- "brk_types",
-]
-
-[[package]]
-name = "brk_error"
-version = "0.14.0"
-dependencies = [
- "bitcoin",
- "brk_fjall",
- "jiff",
- "serde",
- "serde_json",
- "thiserror",
- "tokio",
- "vecdb",
-]
-
-[[package]]
-name = "brk_exit"
-version = "0.14.0"
-dependencies = [
- "libc",
- "log",
- "parking_lot",
-]
-
-[[package]]
-name = "brk_fjall"
-version = "0.14.0"
-dependencies = [
- "brk_lsm_tree",
- "crossbeam-channel",
- "log",
-]
-
-[[package]]
-name = "brk_logger"
-version = "0.14.0"
-dependencies = [
- "jiff",
- "parking_lot",
- "tracing",
- "tracing-log",
- "tracing-subscriber",
-]
-
-[[package]]
-name = "brk_lsm_tree"
-version = "0.14.0"
-dependencies = [
- "arc-swap",
- "brk_byteview",
- "byteorder-lite",
- "interval-heap",
- "libc",
- "log",
- "lz4_flex",
- "quick_cache",
- "rayon",
- "rustc-hash",
- "rustix",
- "self_cell",
- "sfa",
- "tempfile",
- "varint-rs",
- "xxhash-rust",
-]
-
-[[package]]
-name = "brk_mempool"
-version = "0.14.0"
-dependencies = [
- "arc-swap",
- "bitcoin",
- "brk_cpfp",
- "brk_error",
- "brk_exit",
- "brk_oracle",
- "brk_rpc",
- "brk_store",
- "brk_types",
- "lz4_flex",
- "rapidhash",
- "rustc-hash",
- "serde",
- "serde_json",
- "smallvec",
- "tracing",
-]
-
-[[package]]
-name = "brk_oracle"
-version = "0.14.0"
-dependencies = [
- "brk_types",
- "flate2",
- "schemars",
- "serde",
-]
-
-[[package]]
-name = "brk_pco"
-version = "0.14.0"
-dependencies = [
- "better_io",
- "dtype_dispatch",
-]
-
-[[package]]
-name = "brk_reader"
-version = "0.14.0"
-dependencies = [
- "arc-swap",
- "bitcoin",
- "brk_error",
- "brk_rpc",
- "brk_types",
- "crossbeam-channel",
- "derive_more",
- "libc",
- "memmap2",
- "parking_lot",
- "rawdb",
- "rustc-hash",
- "tracing",
-]
-
-[[package]]
-name = "brk_rpc"
-version = "0.14.0"
-dependencies = [
- "base64",
- "bitcoin",
- "brk_error",
- "brk_types",
- "parking_lot",
- "rapidhash",
- "serde",
- "serde_json",
- "tracing",
-]
-
-[[package]]
-name = "brk_secp256k1_sys"
-version = "0.14.0"
-dependencies = [
- "cc",
-]
-
-[[package]]
-name = "brk_store"
-version = "0.14.0"
-dependencies = [
- "brk_byteview",
- "brk_error",
- "brk_exit",
- "brk_fjall",
- "brk_types",
- "rustc-hash",
-]
-
-[[package]]
-name = "brk_types"
-version = "0.14.0"
-dependencies = [
- "bitcoin",
- "brk_error",
- "derive_more",
- "itoa",
- "jiff",
- "rapidhash",
- "ryu",
- "schemars",
- "serde",
- "serde_json",
- "sha2",
- "vecdb",
 ]
 
 [[package]]
@@ -2040,10 +1988,11 @@ dependencies = [
 name = "mmpl"
 version = "0.14.0"
 dependencies = [
- "brk_error",
- "brk_mempool",
- "brk_rpc",
- "brk_types",
+ "bitview_api",
+ "bitview_error",
+ "bitview_mempool",
+ "bitview_primitives",
+ "bitview_rpc",
  "rustc-hash",
  "serde",
  "serde_json",
@@ -2172,7 +2121,7 @@ dependencies = [
 name = "rawdb"
 version = "0.14.0"
 dependencies = [
- "brk_exit",
+ "bitview_exit",
  "libc",
  "log",
  "memmap2",
@@ -2544,8 +2493,8 @@ dependencies = [
 name = "statedb"
 version = "0.14.0"
 dependencies = [
- "brk_exit",
- "brk_pco",
+ "bitview_exit",
+ "bitview_pco",
  "rayon",
  "zerocopy",
 ]
@@ -2832,8 +2781,8 @@ checksum = "bfa6c38708f6257f1ec2ca7e5a11f9bbf58a27d7060078b6b333624968183d96"
 name = "vecdb"
 version = "0.14.0"
 dependencies = [
- "brk_exit",
- "brk_pco",
+ "bitview_exit",
+ "bitview_pco",
  "itoa",
  "libc",
  "log",

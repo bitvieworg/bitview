@@ -17,8 +17,8 @@ use bitview_plugin_price::Vecs as PriceVecs;
 use bitview_plugin_transactions::Vecs as TransactionsVecs;
 use bitview_plugin_utxo_set::Vecs as UtxoSetVecs;
 use bitview_traversable::{AnyExportableVec, IndexMap, ReadOnlyClone, Traversable, TreeNode};
-use brk_error::Result;
-use brk_types::{Height, Version};
+use bitview_error::Result;
+use bitview_primitives::{Height, Version};
 use vecdb::{Database, ImportableVec, Ro, Rw, StorageMode, StoredVec, ZeroCopyVec};
 
 const STORAGE: PluginStorage = PluginStorage::new(PluginId::new("blocks_v1"), Version::new(1));

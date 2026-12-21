@@ -1,4 +1,4 @@
-use brk_types::Sats;
+use bitview_primitives::Sats;
 
 /// A value several shards updated from the same base: the total is the base plus each
 /// shard's change, wrapping since one shard's change can be negative.

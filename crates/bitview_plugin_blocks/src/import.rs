@@ -2,7 +2,7 @@ use bitview_plugin::ImportContext;
 use bitview_plugin_indexer::Indexer;
 use bitview_plugin_mappings::Vecs as MappingsVecs;
 use bitview_vecs::{CumulativeRolling, LazyIndexedVec, PerBlockCumulativeRolling};
-use brk_error::Result;
+use bitview_error::Result;
 
 use super::{
     BlockRolling, CoinbaseLocktime, DifficultyVecs, Fullness, HalvingVecs, IntervalVecs, STORAGE,

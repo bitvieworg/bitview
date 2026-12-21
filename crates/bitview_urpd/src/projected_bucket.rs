@@ -1,5 +1,5 @@
 use bitview_primitives::CentsCompact;
-use brk_types::Sats;
+use bitview_primitives::Sats;
 
 /// One price projected into the same age filters for raw and weighted supply.
 #[derive(Clone, Copy)]

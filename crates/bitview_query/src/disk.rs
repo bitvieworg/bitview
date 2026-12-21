@@ -1,4 +1,4 @@
-use brk_error::{Error, Result};
+use bitview_error::{Error, Result};
 #[cfg(unix)]
 use std::os::unix::fs::MetadataExt;
 use std::{

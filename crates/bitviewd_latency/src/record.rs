@@ -1,4 +1,4 @@
-use brk_logger::{MalformedRequestLine, RequestLine};
+use bitview_logger::{MalformedRequestLine, RequestLine};
 use jiff::civil::DateTime;
 
 pub struct Record {

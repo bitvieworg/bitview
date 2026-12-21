@@ -4,8 +4,8 @@ use bitview_vecs::{
     CumulativeSource, FiatType, LazyFiatPerBlockCumulativeWithSums, LazyWindowStartVec,
     shapes::Windows,
 };
-use brk_error::Result;
-use brk_types::{Cents, Version};
+use bitview_error::Result;
+use bitview_primitives::{Cents, Version};
 use vecdb::{Database, Rw, StorageMode};
 
 /// One cohort's fiat flow, stored as its running total `{name}_cumulative_cents`.

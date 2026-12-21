@@ -11,8 +11,8 @@ pub use dependencies::Dependencies;
 use bitview_plugin::{Plugin, PluginId, PluginStorage};
 use bitview_plugin_indexer::FlagView;
 use bitview_traversable::Traversable;
-use brk_error::Result;
-use brk_types::Version;
+use bitview_error::Result;
+use bitview_primitives::Version;
 use vecdb::{AnyStoredVec, Database, Rw, StorageMode};
 
 use bitview_primitives::Count;

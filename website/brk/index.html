@@ -805,28 +805,28 @@
           <div class="group" aria-labelledby="g-core">
             <h3 id="g-core">Bitcoin Core data</h3>
             <div class="tiles">
-              <article class="tile"><a class="name" href="https://docs.rs/brk_rpc">brk_rpc</a><p>Calls Bitcoin Core's JSON-RPC with typed results, retrying while the node is out of reach and refreshing its cookie.</p><div class="add"><span>cargo add brk_rpc</span><button type="button" data-copy aria-label="Copy: cargo add brk_rpc">Copy</button></div></article>
-              <article class="tile"><a class="name" href="https://docs.rs/brk_reader">brk_reader</a><p>Streams the blocks in your node's <code>blk*.dat</code> files in canonical chain order, skipping orphans.</p><div class="add"><span>cargo add brk_reader</span><button type="button" data-copy aria-label="Copy: cargo add brk_reader">Copy</button></div></article>
-              <article class="tile"><a class="name" href="https://docs.rs/brk_mempool">brk_mempool</a><p>Keeps the live mempool, its projected next blocks and fee recommendations.</p><div class="add"><span>cargo add brk_mempool</span><button type="button" data-copy aria-label="Copy: cargo add brk_mempool">Copy</button></div></article>
+              <article class="tile"><a class="name" href="https://docs.rs/bitview_rpc">bitview_rpc</a><p>Calls Bitcoin Core's JSON-RPC with typed results, retrying while the node is out of reach and refreshing its cookie.</p><div class="add"><span>cargo add bitview_rpc</span><button type="button" data-copy aria-label="Copy: cargo add bitview_rpc">Copy</button></div></article>
+              <article class="tile"><a class="name" href="https://docs.rs/bitview_reader">bitview_reader</a><p>Streams the blocks in your node's <code>blk*.dat</code> files in canonical chain order, skipping orphans.</p><div class="add"><span>cargo add bitview_reader</span><button type="button" data-copy aria-label="Copy: cargo add bitview_reader">Copy</button></div></article>
+              <article class="tile"><a class="name" href="https://docs.rs/bitview_mempool">bitview_mempool</a><p>Keeps the live mempool, its projected next blocks and fee recommendations.</p><div class="add"><span>cargo add bitview_mempool</span><button type="button" data-copy aria-label="Copy: cargo add bitview_mempool">Copy</button></div></article>
             </div>
           </div>
 
           <div class="group" aria-labelledby="g-price">
             <h3 id="g-price">Prices and foundation</h3>
             <div class="tiles">
-              <article class="tile"><a class="name" href="https://docs.rs/brk_oracle">brk_oracle</a><p>The BTC/USD price of each block from its round-dollar outputs, from 2015 on, with exchange prices bundled for the blocks before. No feed.</p><div class="add"><span>cargo add brk_oracle</span><button type="button" data-copy aria-label="Copy: cargo add brk_oracle">Copy</button></div></article>
+              <article class="tile"><a class="name" href="https://docs.rs/bitview_oracle">bitview_oracle</a><p>The BTC/USD price of each block from its round-dollar outputs, from 2015 on, with exchange prices bundled for the blocks before. No feed.</p><div class="add"><span>cargo add bitview_oracle</span><button type="button" data-copy aria-label="Copy: cargo add bitview_oracle">Copy</button></div></article>
               <article class="tile"><a class="name" href="https://docs.rs/brk_types">brk_types</a><p>Bitcoin's domain types and storage indexes, shared by every crate here and by Bitview.</p><div class="add"><span>cargo add brk_types</span><button type="button" data-copy aria-label="Copy: cargo add brk_types">Copy</button></div></article>
-              <article class="tile"><a class="name" href="https://docs.rs/brk_store">brk_store</a><p>Typed key-value stores over fjall, with version checks and batched ingestion.</p><div class="add"><span>cargo add brk_store</span><button type="button" data-copy aria-label="Copy: cargo add brk_store">Copy</button></div></article>
+              <article class="tile"><a class="name" href="https://docs.rs/bitview_store">bitview_store</a><p>Typed key-value stores over fjall, with version checks and batched ingestion.</p><div class="add"><span>cargo add bitview_store</span><button type="button" data-copy aria-label="Copy: cargo add bitview_store">Copy</button></div></article>
             </div>
           </div>
 
           <div class="group" aria-labelledby="g-support">
             <h3 id="g-support">Support</h3>
             <dl class="support">
-              <div><dt><a href="https://docs.rs/brk_error">brk_error</a></dt><dd>The errors used throughout.</dd></div>
-              <div><dt><a href="https://docs.rs/brk_logger">brk_logger</a></dt><dd>Tracing set up, with a console and daily log files.</dd></div>
-              <div><dt><a href="https://docs.rs/brk_alloc">brk_alloc</a></dt><dd>The mimalloc allocator, re-exported, with eager memory collection.</dd></div>
-              <div><dt><a href="https://docs.rs/brk_exit">brk_exit</a></dt><dd>On Ctrl-C or <code>SIGTERM</code>, waits for guarded sections to finish, runs cleanup, then exits.</dd></div>
+              <div><dt><a href="https://docs.rs/bitview_error">bitview_error</a></dt><dd>The errors used throughout.</dd></div>
+              <div><dt><a href="https://docs.rs/bitview_logger">bitview_logger</a></dt><dd>Tracing set up, with a console and daily log files.</dd></div>
+              <div><dt><a href="https://docs.rs/bitview_alloc">bitview_alloc</a></dt><dd>The mimalloc allocator, re-exported, with eager memory collection.</dd></div>
+              <div><dt><a href="https://docs.rs/bitview_exit">bitview_exit</a></dt><dd>On Ctrl-C or <code>SIGTERM</code>, waits for guarded sections to finish, runs cleanup, then exits.</dd></div>
             </dl>
           </div>
         </div>
@@ -838,11 +838,11 @@
           <div class="example">
             <div>
               <h3>Read the chain's height</h3>
-              <p>A complete program, using <code>brk_rpc</code>'s default RPC address and cookie file. Bitcoin Core must be running with RPC enabled.</p>
+              <p>A complete program, using <code>bitview_rpc</code>'s default RPC address and cookie file. Bitcoin Core must be running with RPC enabled.</p>
             </div>
             <div>
-              <div class="command"><pre>cargo add brk_rpc</pre><button type="button" data-copy aria-label="Copy: cargo add brk_rpc">Copy</button></div>
-              <div class="code"><pre><span class="k">use</span> brk_rpc::ConnectArgs;
+              <div class="command"><pre>cargo add bitview_rpc</pre><button type="button" data-copy aria-label="Copy: cargo add bitview_rpc">Copy</button></div>
+              <div class="code"><pre><span class="k">use</span> bitview_rpc::ConnectArgs;
 
 <span class="k">fn</span> main() {
     <span class="k">let</span> rpc = ConnectArgs::default()

@@ -1,4 +1,4 @@
-use brk_types::Cents;
+use bitview_primitives::Cents;
 
 /// The density band: creation prices within 5% of spot, as exact rational edges on grid prices.
 /// A grid price `p` (cents) is inside when `spot * 95 / 100 <= p <= spot * 105 / 100`, and in

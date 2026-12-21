@@ -1,7 +1,7 @@
 use bitcoin::{VarInt, Weight, block::Header};
 use bitview_primitives::BlockHashPrefix;
-use brk_error::{Error, Result};
-use brk_types::Timestamp;
+use bitview_error::{Error, Result};
+use bitview_primitives::Timestamp;
 use tracing::error;
 use vecdb::WritableVec;
 

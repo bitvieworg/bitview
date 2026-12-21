@@ -7,8 +7,8 @@ use std::{
 use bitview_plugin_indexer::Indexer;
 use bitview_plugin_mappings::{HeightMap, Vecs as MappingsVecs};
 use bitview_primitives::{Count, TxInIndex, TxOutIndex, TypeIndex};
-use brk_error::{Error, Result};
-use brk_types::{Height, OutputType, Sats, TxIndex};
+use bitview_error::{Error, Result};
+use bitview_primitives::{Height, OutputType, Sats, TxIndex};
 use rayon::join;
 use vecdb::{AnyVec, ReadableVec, VecIndex};
 

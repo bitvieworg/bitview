@@ -1,7 +1,7 @@
 use std::fmt::{self, Debug};
 
-use brk_error::Error;
-use brk_types::{Height, ONE_DAY_IN_SEC, Timestamp, TxIndex};
+use bitview_error::Error;
+use crate::{Height, ONE_DAY_IN_SEC, Timestamp, TxIndex};
 use schemars::JsonSchema;
 use serde::{
     Deserialize, Deserializer, Serialize, Serializer,

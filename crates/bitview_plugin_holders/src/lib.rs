@@ -23,7 +23,7 @@ pub use metrics::{All, Kind, Metrics, Old, Young};
 use bitview_cohort::AgeAggregate;
 use bitview_plugin::{Plugin, PluginId, PluginStorage};
 use bitview_traversable::Traversable;
-use brk_types::{Cents, Height, Sats, Version};
+use bitview_primitives::{Cents, Height, Sats, Version};
 use vecdb::{Database, ReadableBoxedVec, Rw, StorageMode};
 
 use columns::Columns;

@@ -12,11 +12,10 @@ use crate::{
     address_hash_prefix, address_payload_hash_prefix,
     client_base::{parse_text, path_segment, query_pair},
 };
+pub use bitview_api::*;
 pub use bitview_catalog::*;
 pub use bitview_cohort::*;
 pub use bitview_primitives::*;
-pub use bitview_types::*;
-pub use brk_types::*;
 use std::sync::{Arc, OnceLock};
 
 const _I1: &[Index] = &[

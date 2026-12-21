@@ -1,6 +1,6 @@
 use std::sync::LazyLock;
 
-use brk_types::Sats;
+use bitview_primitives::Sats;
 
 use super::AddrMove;
 

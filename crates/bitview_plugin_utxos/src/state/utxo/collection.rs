@@ -1,6 +1,6 @@
 use bitview_cohort::{AmountRange, SpendableType};
 use bitview_distribution::state::CohortState;
-use brk_types::Height;
+use bitview_primitives::Height;
 use vecdb::ReadableVec;
 
 use crate::{

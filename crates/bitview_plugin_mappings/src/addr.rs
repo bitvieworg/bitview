@@ -7,10 +7,7 @@ use bitview_primitives::{
     P2WPKHAddressIndex, P2WSHAddressIndex, UnknownScriptOutputIndex,
 };
 use bitview_traversable::Traversable;
-use brk_types::{
-    P2ABytes, P2PK33Bytes, P2PK65Bytes, P2PKHBytes, P2SHBytes, P2TRBytes, P2WPKHBytes, P2WSHBytes,
-    TxIndex, Version,
-};
+use bitview_primitives::{P2ABytes, P2PK33Bytes, P2PK65Bytes, P2PKHBytes, P2SHBytes, P2TRBytes, P2WPKHBytes, P2WSHBytes, TxIndex, Version};
 
 use self::address::AddressVecs;
 use crate::identity::IdentityVecs;

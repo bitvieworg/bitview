@@ -1,4 +1,4 @@
-use brk_types::Version;
+use bitview_primitives::Version;
 
 mod lazy_amount_from_height;
 mod lazy_fiat_from_height;

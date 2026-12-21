@@ -1,13 +1,13 @@
 use bitview_plugin_price::{block_payments, block_tally, warm_oracle};
 use bitview_primitives::Lengths;
-use bitview_types::{
+use bitview_api::{
     OracleAmount, OracleBlock, OracleBlockPayments, OracleFit, OraclePayments, PricePoint,
 };
-use brk_oracle::{
+use bitview_oracle::{
     Config, Oracle, ROUND_DOLLARS, START_HEIGHT_FAST, Tally, bin_to_cents, dollars_bin_offset,
     one_dollar_bin, one_dollar_bin_sats,
 };
-use brk_types::{BlockHash, Height, Timestamp};
+use bitview_primitives::{BlockHash, Height, Timestamp};
 use vecdb::{AnyVec, ReadableVec, VecIndex};
 
 use crate::{Error, OptionData, Query, ReadPin, Result, check_bound};
@@ -313,7 +313,7 @@ impl Query {
         // not yet at this tip has nothing to blend.
         let live = match mempool.map(|mempool| mempool.live_payments(&tip)) {
             Some(Ok(payments)) => Some(payments),
-            None | Some(Err(brk_error::Error::StateUpdating(_))) => None,
+            None | Some(Err(bitview_error::Error::StateUpdating(_))) => None,
             Some(Err(error)) => return Err(error.into()),
         };
         let (height, mut oracle) = self.tip_oracle(&pin)?;

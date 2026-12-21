@@ -2,7 +2,7 @@
 
 A CLI to inspect Bitcoin Core blocks.
 
-Reads `blk*.dat` files directly via [`brk_reader`](../brk_reader) and resolves
+Reads `blk*.dat` files directly via [`bitview_reader`](../bitview_reader) and resolves
 the chain tip / heights via the Bitcoin Core RPC. Output is shell-friendly:
 bare values, NDJSON, pretty JSON, or TSV.
 

@@ -1,5 +1,5 @@
 use bitview_primitives::CentsSquaredSats;
-use brk_types::{Cents, CentsSats, Sats};
+use bitview_primitives::{Cents, CentsSats, Sats};
 
 /// Trait for realized state operations, implemented by Minimal, Core, and Full variants.
 pub trait RealizedOps: Default + Clone + Send + Sync + 'static {

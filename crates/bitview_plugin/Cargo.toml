@@ -12,10 +12,10 @@ readme = "README.md"
 derive = ["bitview_plugin_derive"]
 
 [dependencies]
-brk_exit = { workspace = true }
+bitview_exit = { workspace = true }
 bitview_plugin_derive = { workspace = true, optional = true }
 bitview_traversable = { workspace = true }
-brk_error = { workspace = true, features = ["vecdb"] }
-brk_types = { workspace = true }
+bitview_error = { workspace = true, features = ["vecdb"] }
+bitview_primitives = { workspace = true }
 tracing = { workspace = true }
 vecdb = { workspace = true }

@@ -4,8 +4,8 @@
 use bitview_primitives::Count;
 use bitview_traversable::Traversable;
 use bitview_vecs::{IndexSources, LazyWindowStartVec, PerBlockCumulativeRolling, shapes::Windows};
-use brk_error::Result;
-use brk_types::{FeeRate, Sats, VSize, Version};
+use bitview_error::Result;
+use bitview_primitives::{FeeRate, Sats, VSize, Version};
 use vecdb::{AnyStoredVec, Database, Rw, StorageMode};
 
 macro_rules! define_ranges {

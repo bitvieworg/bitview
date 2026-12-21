@@ -2,13 +2,13 @@
 // This source code is licensed under both the Apache 2.0 and MIT License
 // (found in the LICENSE-* files in the repository)
 
-//! BRK's table-only log-structured merge tree.
+//! Bitview's table-only log-structured merge tree.
 //!
 //! Strictly sorted batches are written directly to immutable tables and
 //! atomically published as a new version. Reads use the latest published table
 //! layout, while leveled compaction bounds read amplification and disk usage.
 //! Userspace buffers are flushed before publication, but storage-device
-//! barriers are intentionally omitted because BRK does not require crash or
+//! barriers are intentionally omitted because Bitview does not require crash or
 //! power-loss recovery.
 //!
 //! Keys are limited to 65536 bytes, values are limited to 2^32 bytes. As is normal with any kind of storage
@@ -62,7 +62,7 @@ mod error;
 
 mod file;
 
-/// On-disk format shared by BRK's storage forks. Older formats require rebuilding.
+/// On-disk format shared by Bitview's storage forks. Older formats require rebuilding.
 pub const FORMAT_VERSION: u8 = 11;
 
 mod key;

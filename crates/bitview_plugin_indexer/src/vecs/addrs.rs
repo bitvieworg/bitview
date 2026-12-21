@@ -5,11 +5,8 @@ use bitview_primitives::{
     TypeIndex,
 };
 use bitview_traversable::Traversable;
-use brk_error::Result;
-use brk_types::{
-    AddressBytes, Height, OutputType, P2ABytes, P2PK33Bytes, P2PK65Bytes, P2PKHBytes, P2SHBytes,
-    P2TRBytes, P2WPKHBytes, P2WSHBytes, Version,
-};
+use bitview_error::Result;
+use bitview_primitives::{AddressBytes, Height, OutputType, P2ABytes, P2PK33Bytes, P2PK65Bytes, P2PKHBytes, P2SHBytes, P2TRBytes, P2WPKHBytes, P2WSHBytes, Version};
 #[cfg(debug_assertions)]
 use rustc_hash::FxHashMap;
 use vecdb::{AnyStoredVec, Database, ReadableVec, Rw, StorageMode, WritableVec};

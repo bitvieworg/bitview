@@ -1,7 +1,7 @@
 use bitview_cohort::{AGE_RANGE_COUNT, AgeAggregateId, AgeRangeId};
 use bitview_primitives::CentsCompact;
-use brk_error::{Error, Result};
-use brk_types::Cents;
+use bitview_error::{Error, Result};
+use bitview_primitives::Cents;
 
 use super::{BucketedPrice, HeldExtremes, PriceIndex, PriceTotals};
 use crate::walk::{Block, Origins};

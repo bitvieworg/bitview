@@ -2,7 +2,7 @@ use bitview_cohort::AgeRange;
 use bitview_plugin_mappings::Vecs as MappingsVecs;
 use bitview_primitives::{Ratio, genesis_day};
 use bitview_vecs::{LazyIndexedVec, LazyPerBlock};
-use brk_types::{Cents, Timestamp, Version};
+use bitview_primitives::{Cents, Timestamp, Version};
 use vecdb::Ident;
 
 use crate::RangeVecs;

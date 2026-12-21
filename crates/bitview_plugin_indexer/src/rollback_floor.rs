@@ -4,9 +4,9 @@ use std::{
     path::{Path, PathBuf},
 };
 
-use brk_error::{IoAt, Result};
-use brk_exit::Exit;
-use brk_types::Height;
+use bitview_error::{IoAt, Result};
+use bitview_exit::Exit;
+use bitview_primitives::Height;
 
 /// The lowest height dependents must recompute from after a rollback. It persists
 /// until a complete update commits, so a soft quit between the indexer's save and the

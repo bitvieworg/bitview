@@ -2,8 +2,8 @@ use std::marker::PhantomData;
 
 use bitcoin::{Transaction, consensus::deserialize};
 use bitview_primitives::TxOutIndex;
-use brk_reader::Reader;
-use brk_types::{AddressBytes, BlkPosition, OutputType, TxIndex, Txid, Version};
+use bitview_reader::Reader;
+use bitview_primitives::{AddressBytes, BlkPosition, OutputType, TxIndex, Txid, Version};
 use schemars::JsonSchema;
 use tracing::error;
 use vecdb::{

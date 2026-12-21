@@ -1,6 +1,6 @@
 use bitview_cohort::{AmountRangeId, SpendableTypeId};
 use bitview_primitives::{Boolean, SupplyState};
-use brk_types::{OutputType, Sats};
+use bitview_primitives::{OutputType, Sats};
 use vecdb::unlikely;
 
 use crate::{AMOUNT_COUNT, TYPE_COUNT};

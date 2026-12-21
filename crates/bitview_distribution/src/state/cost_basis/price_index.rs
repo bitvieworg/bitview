@@ -3,7 +3,7 @@ use std::array;
 use bitview_compute::FenwickTree;
 use bitview_primitives::{CentsCompact, PERCENTILES};
 use bitview_urpd::{COST_BASIS_PRICE_DIGITS, DensityBand};
-use brk_types::{Cents, Version};
+use bitview_primitives::{Cents, Version};
 
 use super::{PercentileResult, PriceTotals};
 

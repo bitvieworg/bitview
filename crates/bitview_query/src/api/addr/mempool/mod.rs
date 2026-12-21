@@ -1,5 +1,5 @@
-use brk_mempool::PublishedTx;
-use brk_types::{Address, BlockHash, txs_json};
+use bitview_mempool::PublishedTx;
+use bitview_primitives::{Address, BlockHash, txs_json};
 
 use crate::{Error, Query, RepresentationId, Result, api::addr::parse_addr};
 

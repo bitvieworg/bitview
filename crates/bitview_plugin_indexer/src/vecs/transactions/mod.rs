@@ -1,7 +1,7 @@
 use bitview_primitives::{Bytes, TxInIndex, TxOutIndex, TxVersion};
 use bitview_traversable::{Compact, Traversable};
-use brk_error::Result;
-use brk_types::{Height, RawLockTime, SigOps, TxIndex, Txid, Version, Weight, Weight32};
+use bitview_error::Result;
+use bitview_primitives::{Height, RawLockTime, SigOps, TxIndex, Txid, Version, Weight, Weight32};
 use vecdb::{
     AnyStoredVec, Budgeted, BytesVec, Database, ImportableVec, LazyVec, PackedVec, PcoVec,
     ReadableCloneableVec, Rw, StorageMode,

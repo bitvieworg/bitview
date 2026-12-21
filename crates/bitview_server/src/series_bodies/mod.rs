@@ -5,8 +5,8 @@ use std::{
 };
 
 use bitview_query::Query;
-use bitview_types::{PageSize, SearchQuery, SeriesInfo, SeriesListQuery};
-use brk_types::TagHasher;
+use bitview_api::{PageSize, SearchQuery, SeriesInfo, SeriesListQuery};
+use bitview_primitives::TagHasher;
 use serde_json::to_vec;
 use tokio::sync::Semaphore;
 

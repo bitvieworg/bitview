@@ -23,7 +23,7 @@ use bitview_traversable::Traversable;
 use bitview_vecs::{
     CumulativeRolling, LazyCumulativeRolling, LazyIndexedVec, PerBlockCumulativeRolling,
 };
-use brk_types::{CoinbaseTag, Height, SigOps, Version, Weight32};
+use bitview_primitives::{CoinbaseTag, Height, SigOps, Version, Weight32};
 use vecdb::{Database, Rw, StorageMode};
 
 use block_rolling::BlockRolling;

@@ -1,6 +1,6 @@
 use std::time::Duration;
 
-use brk_exit::Exit;
+use bitview_exit::Exit;
 use vecdb::Database;
 
 /// How long compaction waits after an update, off its save path: the next block often lands

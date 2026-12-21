@@ -1,5 +1,5 @@
 use bitcoin::Weight;
-use brk_types::{BlkPosition, BlockHash, Height};
+use bitview_primitives::{BlkPosition, BlockHash, Height};
 use vecdb::ReadableVec;
 
 use super::header::HEADER_SIZE;

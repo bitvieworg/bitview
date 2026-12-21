@@ -18,16 +18,16 @@ macro_rules! with_indexer_addr_types {
     ($callback:ident) => {
         $callback! {
             stored: [
-                (P2PK65, p2pk65, ::bitview_primitives::P2PK65AddressIndex, ::brk_types::P2PK65Bytes),
-                (P2PK33, p2pk33, ::bitview_primitives::P2PK33AddressIndex, ::brk_types::P2PK33Bytes),
-                (P2TR, p2tr, ::bitview_primitives::P2TRAddressIndex, ::brk_types::P2TRBytes),
-                (P2A, p2a, ::bitview_primitives::P2AAddressIndex, ::brk_types::P2ABytes),
+                (P2PK65, p2pk65, ::bitview_primitives::P2PK65AddressIndex, ::bitview_primitives::P2PK65Bytes),
+                (P2PK33, p2pk33, ::bitview_primitives::P2PK33AddressIndex, ::bitview_primitives::P2PK33Bytes),
+                (P2TR, p2tr, ::bitview_primitives::P2TRAddressIndex, ::bitview_primitives::P2TRBytes),
+                (P2A, p2a, ::bitview_primitives::P2AAddressIndex, ::bitview_primitives::P2ABytes),
             ],
             lazy: [
-                (P2PKH, p2pkh, ::bitview_primitives::P2PKHAddressIndex, ::brk_types::P2PKHBytes),
-                (P2SH, p2sh, ::bitview_primitives::P2SHAddressIndex, ::brk_types::P2SHBytes),
-                (P2WPKH, p2wpkh, ::bitview_primitives::P2WPKHAddressIndex, ::brk_types::P2WPKHBytes),
-                (P2WSH, p2wsh, ::bitview_primitives::P2WSHAddressIndex, ::brk_types::P2WSHBytes),
+                (P2PKH, p2pkh, ::bitview_primitives::P2PKHAddressIndex, ::bitview_primitives::P2PKHBytes),
+                (P2SH, p2sh, ::bitview_primitives::P2SHAddressIndex, ::bitview_primitives::P2SHBytes),
+                (P2WPKH, p2wpkh, ::bitview_primitives::P2WPKHAddressIndex, ::bitview_primitives::P2WPKHBytes),
+                (P2WSH, p2wsh, ::bitview_primitives::P2WSHAddressIndex, ::bitview_primitives::P2WSHBytes),
             ],
         }
     };

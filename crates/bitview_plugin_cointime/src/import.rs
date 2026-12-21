@@ -5,8 +5,8 @@ use bitview_plugin_age::Vecs as AgeVecs;
 use bitview_plugin_mappings::Vecs as MappingsVecs;
 use bitview_plugin_price::Vecs as PriceVecs;
 use bitview_vecs::{LazyWindowStartVec, PerBlock, shapes::Windows};
-use brk_error::Result;
-use brk_types::{Cents, Height, Version};
+use bitview_error::Result;
+use bitview_primitives::{Cents, Height, Version};
 use vecdb::{ReadableBoxedVec, ReadableCloneableVec};
 
 use super::{

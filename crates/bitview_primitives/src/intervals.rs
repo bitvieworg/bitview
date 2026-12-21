@@ -1,4 +1,4 @@
-use brk_types::Timestamp;
+use crate::Timestamp;
 use schemars::JsonSchema;
 use serde::{Deserialize, Serialize};
 
@@ -33,8 +33,8 @@ macro_rules! fixed_interval {
             }
         }
 
-        brk_types::impl_integer_index!($name, u32);
-        brk_types::impl_index!(pub(crate) $name, $index_name);
+        $crate::impl_integer_index!($name, u32);
+        $crate::impl_index!(pub(crate) $name, $index_name);
     };
 }
 

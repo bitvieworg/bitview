@@ -1,6 +1,6 @@
 use std::marker::PhantomData;
 
-use brk_types::{Height, Timestamp, Version};
+use bitview_primitives::{Height, Timestamp, Version};
 use vecdb::{AnyVec, ReadOnlyClone, ReadableBoxedVec, ReadableVec, TypedVec, VecIndex};
 
 /// Timestamp of the first block in each fixed-size block period.

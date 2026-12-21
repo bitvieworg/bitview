@@ -1,8 +1,8 @@
 use std::sync::Arc;
 
-use bitview_types::{AuditDetail, AuditScore, AuditSummary, TimePeriod, TxAudit};
-use brk_mempool::audit::{Difference, Expected, Mined, MinedBlock, MinedTransaction, Summary};
-use brk_types::{BlockHash, Height, Timestamp, Txid};
+use bitview_api::{AuditDetail, AuditScore, AuditSummary, TimePeriod, TxAudit};
+use bitview_mempool::audit::{Difference, Expected, Mined, MinedBlock, MinedTransaction, Summary};
+use bitview_primitives::{BlockHash, Height, Timestamp, Txid};
 use rustc_hash::FxHashMap;
 use vecdb::{ReadableVec, VecIndex};
 
@@ -12,7 +12,7 @@ impl Query {
     /// Loads every committed audit summary, once at startup.
     pub fn load_audits(&self) -> Result<()> {
         let Some(reader) = self.audit_reader() else { return Ok(()); };
-        let mut summaries = reader.summaries().collect::<brk_error::Result<Vec<_>>>()?;
+        let mut summaries = reader.summaries().collect::<bitview_error::Result<Vec<_>>>()?;
         summaries.sort_unstable_by_key(|s| s.height);
         self.0.audits.store(Arc::new(summaries));
         Ok(())
@@ -106,7 +106,7 @@ impl Query {
 
     /// Block `hash`'s audit as stored, which another server's [`AuditStore::import`] takes.
     ///
-    /// [`AuditStore::import`]: brk_mempool::audit::AuditStore::import
+    /// [`AuditStore::import`]: bitview_mempool::audit::AuditStore::import
     pub fn audit_record(&self, hash: BlockHash) -> Result<Option<Vec<u8>>> {
         self.audit_reader().map_or(Ok(None), |reader| reader.record(hash).map_err(Into::into))
     }
@@ -211,7 +211,7 @@ impl Query {
     /// may still arrive by import ([`AuditStore::import`]) and change an answer that shows it,
     /// so that answer isn't settled until then.
     ///
-    /// [`AuditStore::import`]: brk_mempool::audit::AuditStore::import
+    /// [`AuditStore::import`]: bitview_mempool::audit::AuditStore::import
     pub(crate) fn audits_final(&self, heights: impl IntoIterator<Item = Height>, audits: &[Option<Summary>]) -> bool {
         let Some(first) = self.0.audits.load().first().map(|s| s.height) else { return true };
         heights.into_iter().zip(audits).all(|(height, audit)| audit.is_some() || height < first)

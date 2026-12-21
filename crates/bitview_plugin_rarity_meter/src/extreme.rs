@@ -4,9 +4,9 @@ use bitview_compute::{ExactOrderStats, NumericValue, prepare_computed, write_chu
 use bitview_primitives::{RARITY_PERCENTILES, RARITY_PERCENTILES_LEN};
 use bitview_traversable::Traversable;
 use bitview_vecs::{IndexSources, LazyPerBlock, PerBlock, shapes::RarityPercentiles};
-use brk_error::Result;
-use brk_exit::Exit;
-use brk_types::{Height, Version};
+use bitview_error::Result;
+use bitview_exit::Exit;
+use bitview_primitives::{Height, Version};
 use schemars::JsonSchema;
 use vecdb::{
     AnyVec, Database, Ident, ReadableCloneableVec, ReadableVec, Rw, StorageMode, VecIndex,

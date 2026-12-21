@@ -8,9 +8,9 @@ use bitview_vecs::{
     CumulativeRolling, IndexSources, LazyWindowStartVec, PerBlockCumulativeRolling, counter_group,
     shapes::Windows,
 };
-use brk_error::Result;
-use brk_exit::Exit;
-use brk_types::{Height, Version, Weight32};
+use bitview_error::Result;
+use bitview_exit::Exit;
+use bitview_primitives::{Height, Version, Weight32};
 use vecdb::{AnyVec, Database, ReadableVec, Rw, StorageMode, VecIndex};
 
 /// What inputs reveal when they spend: signatures, keys, scripts, how old the coins are.

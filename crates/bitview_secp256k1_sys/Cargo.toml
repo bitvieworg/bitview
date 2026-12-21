@@ -1,0 +1,20 @@
+[package]
+name = "bitview_secp256k1_sys"
+description = "Batched affine inversion and GLV comb-cache secp256k1 FFI for Bitview silent payments"
+version.workspace = true
+edition.workspace = true
+license = "CC0-1.0"
+homepage.workspace = true
+repository.workspace = true
+readme = "UPSTREAM.md"
+links = "brksecp256k1"
+
+[build-dependencies]
+cc = "1.2"
+
+# build.rs compiles the vendored libsecp256k1 with cc; cargo machete --with-metadata still reports it unused.
+[package.metadata.cargo-machete]
+ignored = ["cc"]
+
+[package.metadata.bitview]
+standalone = true

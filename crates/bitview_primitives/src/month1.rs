@@ -1,5 +1,5 @@
-use brk_error::{Error, Result};
-use brk_types::Timestamp;
+use bitview_error::{Error, Result};
+use crate::Timestamp;
 use derive_more::Into;
 use schemars::JsonSchema;
 use serde::{Deserialize, Serialize};
@@ -17,8 +17,8 @@ use vecdb::Pco;
 #[cfg_attr(feature = "storage", derive(Pco))]
 pub struct Month1(u16);
 
-brk_types::impl_integer_index!(Month1, u16);
-brk_types::impl_index!(pub(crate) Month1, "month1");
+crate::impl_integer_index!(Month1, u16);
+crate::impl_index!(pub(crate) Month1, "month1");
 
 impl Month1 {
     pub fn to_timestamp(&self) -> Timestamp {

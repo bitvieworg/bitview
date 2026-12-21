@@ -11,8 +11,8 @@ use bitview_vecs::{
     LazyValuePerBlockCumulativeRolling, LazyWindowStartVec, PerBlockCumulativeRolling, SatsCents,
     shapes::Windows,
 };
-use brk_error::Result;
-use brk_types::{Cents, CentsSats, Height, Sats, Version};
+use bitview_error::Result;
+use bitview_primitives::{Cents, CentsSats, Height, Sats, Version};
 use vecdb::{
     BytesVecValue, Database, ImportableVec, ReadableBoxedVec, Rw, StorageMode, WritableVec, ZstdVec,
 };

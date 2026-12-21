@@ -9,8 +9,8 @@ use bitcoin::{
     hashes::{Hash, hash160},
     secp256k1::XOnlyPublicKey,
 };
-use brk_secp256k1_sys::{GlvCombCache, PublicKey, combine_batch, tweak_mul_batch};
-use brk_types::Tweak;
+use bitview_secp256k1_sys::{GlvCombCache, PublicKey, combine_batch, tweak_mul_batch};
+use bitview_primitives::Tweak;
 use rayon::{current_num_threads, current_thread_index};
 use sha2::{Digest, Sha256};
 

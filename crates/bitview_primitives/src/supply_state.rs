@@ -9,7 +9,7 @@ use std::{
 use schemars::JsonSchema;
 use serde::{Deserialize, Serialize};
 
-use brk_types::Sats;
+use crate::Sats;
 
 #[cfg(feature = "storage")]
 use vecdb::{Bytes, Formattable};

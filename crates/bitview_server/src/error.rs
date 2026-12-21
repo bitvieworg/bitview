@@ -7,8 +7,8 @@ use axum::{
 };
 use bitview_http::CachePolicy;
 use bitview_query::{Error as QueryError, SeriesNotFound};
-use bitview_types::{ErrorBody, ErrorCode, ErrorType};
-use brk_error::{Error as BrkError, Updating};
+use bitview_api::{ErrorBody, ErrorCode, ErrorType};
+use bitview_error::{Error as BrkError, Updating};
 use serde_json::to_vec;
 use tracing::error;
 

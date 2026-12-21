@@ -2,7 +2,7 @@ use bitview_plugin_indexer::Indexer;
 use bitview_plugin_mappings::Vecs as MappingsVecs;
 use bitview_primitives::Count;
 use bitview_vecs::{LazyCumulativeRolling, LazyWindowStartVec, shapes::Windows};
-use brk_types::{Height, Version};
+use bitview_primitives::{Height, Version};
 use vecdb::{IndexVec, ReadOnlyClone};
 
 fn cumulative_block_count(height: Height) -> Count {

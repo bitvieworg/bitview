@@ -1,6 +1,6 @@
 use bitview_traversable::Traversable;
-use brk_error::Result;
-use brk_types::{Height, Version};
+use bitview_error::Result;
+use bitview_primitives::{Height, Version};
 use vecdb::{AnyStoredVec, Database, Rw, StorageMode, WritableVec};
 
 use super::features::{CountVecs, TransactionCounts};

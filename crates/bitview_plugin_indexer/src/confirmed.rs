@@ -1,10 +1,7 @@
 use bitcoin::{Script, ScriptBuf, Transaction, Weight, consensus::deserialize};
 use bitview_primitives::{Lengths, TxOutIndex, TypeIndex};
-use brk_error::{Error, Result};
-use brk_types::{
-    AddressBytes, BlkPosition, OutputType, PrevoutScript, RawWitness, Sats, TxIndex, TxOut, Txid,
-    TxidPrefix, Vout, hash160, sha256,
-};
+use bitview_error::{Error, Result};
+use bitview_primitives::{AddressBytes, BlkPosition, OutputType, PrevoutScript, RawWitness, Sats, TxIndex, TxOut, Txid, TxidPrefix, Vout, hash160, sha256};
 use rapidhash::RapidHashMap;
 use vecdb::{Budgeted, PcodecStrategy, ReadOnlyCompressedVec, ReadableVec, Ro, StorageMode, VecIndex};
 

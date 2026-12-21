@@ -1,5 +1,5 @@
 use bitview_primitives::SupplyState;
-use brk_types::{Cents, CentsSats, Sats};
+use bitview_primitives::{Cents, CentsSats, Sats};
 
 /// Per-cohort spend accumulator within one block.
 ///

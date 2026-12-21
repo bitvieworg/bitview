@@ -1,5 +1,5 @@
 use bitcoin::{Transaction, Weight};
-use brk_types::{TxIndex, Txid, TxidPrefix, Weight as TypesWeight};
+use bitview_primitives::{TxIndex, Txid, TxidPrefix, Weight as TypesWeight};
 
 pub struct ComputedTx<'a> {
     pub tx_index: TxIndex,

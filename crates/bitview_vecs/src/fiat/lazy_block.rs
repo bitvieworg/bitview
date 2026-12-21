@@ -1,4 +1,4 @@
-use brk_types::{Dollars, Version};
+use bitview_primitives::{Dollars, Version};
 use vecdb::Convert;
 
 use crate::{Fiat, FiatType, LazyFlow, LazyPerBlock, Resolutions};

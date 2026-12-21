@@ -5,12 +5,12 @@ mod price_place;
 mod projected_bucket;
 mod projection;
 
-use brk_types::Version;
+use bitview_primitives::Version;
 
 /// Computation revision shared by consumers of weighted URPD buckets.
 pub const COMPUTE_VERSION: Version = Version::TWO;
 
-pub use bitview_types::COST_BASIS_PRICE_DIGITS;
+pub use bitview_api::COST_BASIS_PRICE_DIGITS;
 pub use density_band::DensityBand;
 pub use metrics::{CostBasisScratch, CostBasisVecs, cost_basis_consumer};
 pub use projected_bucket::ProjectedBucket;

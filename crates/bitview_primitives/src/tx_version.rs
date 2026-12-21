@@ -34,4 +34,4 @@ impl From<Version> for TxVersion {
     }
 }
 
-brk_types::impl_int_format!(TxVersion);
+crate::impl_int_format!(TxVersion);

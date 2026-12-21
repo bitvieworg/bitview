@@ -122,7 +122,7 @@ installation, configuration, initial sync, and custom compositions.
 ## Build with BRK
 
 ```bash
-cargo add brk_reader brk_rpc brk_types
+cargo add bitview_reader bitview_rpc brk_types
 ```
 
 For a new Bitview metric or composition, start with the

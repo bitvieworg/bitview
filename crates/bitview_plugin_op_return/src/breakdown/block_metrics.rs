@@ -1,5 +1,5 @@
 use bitview_primitives::Bytes;
-use brk_types::{Sats, VSize};
+use bitview_primitives::{Sats, VSize};
 
 #[derive(Clone, Copy, Default)]
 pub struct BlockMetrics {

@@ -18,8 +18,8 @@ use bitview_primitives::Count;
 use bitview_traversable::Traversable;
 use bitview_urpd::SharedUrpd;
 use bitview_vecs::{CachedSeries, LazyPerBlock, PerBlock};
-use brk_error::Result;
-use brk_types::{Bitcoin, Sats, Version};
+use bitview_error::Result;
+use bitview_primitives::{Bitcoin, Sats, Version};
 use statedb::{Creations, History, SharedState, Reader, Spends, View};
 use vecdb::{Database, Rw, StorageMode};
 

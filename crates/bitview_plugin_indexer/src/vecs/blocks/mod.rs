@@ -1,9 +1,7 @@
 use bitview_primitives::{BlockVersion, Bytes, Bytes32, Difficulty, RawSequence};
 use bitview_traversable::{Compact, Traversable};
-use brk_error::Result;
-use brk_types::{
-    BlkPosition, BlockHash, CoinbaseTag, Height, RawLockTime, Timestamp, Version, Weight, Weight32,
-};
+use bitview_error::Result;
+use bitview_primitives::{BlkPosition, BlockHash, CoinbaseTag, Height, RawLockTime, Timestamp, Version, Weight, Weight32};
 use vecdb::{
     AnyStoredVec, AnyVec, Budgeted, BytesVec, Database, ImportableVec, PcoVec, Rw, StorageMode,
     WritableVec,

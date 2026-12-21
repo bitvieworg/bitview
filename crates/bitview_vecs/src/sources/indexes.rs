@@ -1,5 +1,5 @@
 use bitview_primitives::{Index, with_resolution_fields};
-use brk_types::Height;
+use bitview_primitives::Height;
 use vecdb::ReadableVec;
 
 use crate::{RangeMapVec, shapes::PerResolution};

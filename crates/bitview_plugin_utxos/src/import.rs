@@ -3,7 +3,7 @@ use bitview_plugin::ImportContext;
 use bitview_plugin_mappings::Vecs as MappingsVecs;
 use bitview_plugin_price::Vecs as PriceVecs;
 use bitview_vecs::{LazyWindowStartVec, OpenDayBook, shapes::Windows};
-use brk_error::Result;
+use bitview_error::Result;
 use vecdb::ReadableCloneableVec;
 
 use crate::{SAVED_CHECKPOINTS, STORAGE, Vecs, gini::AmountGini, metrics::CohortMetrics};

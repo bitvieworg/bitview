@@ -22,16 +22,15 @@ pre-release-replacements = [
 base64 = "0.23.1"
 bitcoin = { workspace = true }
 bitview_primitives = { workspace = true, features = ["storage"] }
-brk_rpc = { workspace = true }
+bitview_rpc = { workspace = true }
 aide = { workspace = true }
 axum = { workspace = true }
-brk_error = { workspace = true, features = ["jiff", "serde_json", "tokio", "vecdb"] }
-brk_logger = { workspace = true }
+bitview_error = { workspace = true, features = ["jiff", "serde_json", "tokio", "vecdb"] }
+bitview_logger = { workspace = true }
 bitview_query = { workspace = true, default-features = false }
-bitview_types = { workspace = true }
+bitview_api = { workspace = true }
 bitview_catalog = { workspace = true }
 bitview_http = { workspace = true }
-brk_types = { workspace = true, features = ["storage"] }
 bitview_website = { workspace = true }
 derive_more = { workspace = true, features = ["display", "from", "from_str", "into"] }
 futures-util = { version = "0.3.34", default-features = false, features = ["alloc"] }

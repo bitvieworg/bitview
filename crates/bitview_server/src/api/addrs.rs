@@ -6,11 +6,12 @@ use axum::{
 };
 use bitview_primitives::BlockHashPrefix;
 use bitview_query::{Query as BitviewQuery, ReadMode};
-use bitview_types::{
+use bitview_api::{
     AddressBreakdown, AddressExposed, AddressHashPrefixMatches, AddressStats, AddressValidation, ErrorCode,
     ExposedBalances, Utxo,
 };
-use brk_types::{Address, AddressOutputType, Transaction, Txid};
+use bitview_primitives::{Address, Transaction, Txid};
+use bitview_api::AddressOutputType;
 use schemars::JsonSchema;
 use serde::Deserialize;
 
@@ -61,7 +62,7 @@ struct AddressTxsQuery {
     /// cursor skips the mempool). One that is neither answers 422.
     after_txid: Option<Txid>,
     /// Transactions to return, at most 50 (the default); larger values return 50.
-    #[serde(default, deserialize_with = "bitview_types::de_plain")]
+    #[serde(default, deserialize_with = "bitview_api::de_plain")]
     max_txs: Option<usize>,
 }
 
@@ -70,7 +71,7 @@ struct AddressTxsQuery {
 #[serde(deny_unknown_fields)]
 struct AddressChainTxsQuery {
     /// Transactions to return, at most 25 (the default); larger values return 25.
-    #[serde(default, deserialize_with = "bitview_types::de_plain")]
+    #[serde(default, deserialize_with = "bitview_api::de_plain")]
     max_txs: Option<usize>,
 }
 
@@ -79,7 +80,7 @@ struct AddressChainTxsQuery {
 #[serde(deny_unknown_fields)]
 struct AddressMempoolTxsQuery {
     /// Transactions to return, at most 50 (the default); larger values return 50.
-    #[serde(default, deserialize_with = "bitview_types::de_plain")]
+    #[serde(default, deserialize_with = "bitview_api::de_plain")]
     max_txs: Option<usize>,
 }
 

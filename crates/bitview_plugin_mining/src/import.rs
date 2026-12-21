@@ -1,7 +1,7 @@
 use bitview_plugin::ImportContext;
 use bitview_plugin_mappings::Vecs as MappingsVecs;
 use bitview_vecs::{LazyWindowStartVec, shapes::Windows};
-use brk_error::Result;
+use bitview_error::Result;
 
 use super::{STORAGE, Vecs, hash, rewards};
 

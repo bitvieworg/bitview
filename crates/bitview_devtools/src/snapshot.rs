@@ -6,7 +6,7 @@ use std::{
     process::ExitCode,
 };
 
-use brk_error::Result;
+use bitview_error::Result;
 
 use crate::workspace_root;
 

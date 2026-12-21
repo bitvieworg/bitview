@@ -4,7 +4,7 @@ use bitview_vecs::{
     CumulativeState, LazyPerBlockCumulativeRolling, LazyRatioRollingWindows,
     PerBlockCumulativeRolling,
 };
-use brk_types::{Height, Sats};
+use bitview_primitives::{Height, Sats};
 use derive_more::{Deref, DerefMut};
 use vecdb::{DeltaSub, LazyVec, Rw, StorageMode};
 

@@ -4,7 +4,7 @@ use crate::{
     state::BalanceTables,
 };
 use std::sync::Arc;
-use brk_types::{Height, OutputType};
+use bitview_primitives::{Height, OutputType};
 use rustc_hash::FxHashMap;
 
 /// What the address state's lock guards beside its vectors.

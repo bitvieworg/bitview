@@ -4,8 +4,8 @@ use bitview_vecs::{
     LazyIndexedVec, LazyPerBlock, LazyWindowStartVec, PerBlock, PricedPerBlockCumulativeRolling,
     ops::Narrow, shapes::Windows,
 };
-use brk_error::Result;
-use brk_types::{Cents, Dollars, Height, Version};
+use bitview_error::Result;
+use bitview_primitives::{Cents, Dollars, Height, Version};
 use vecdb::{Database, ImportableVec, PcoVec, ReadableBoxedVec};
 
 use super::Vecs;

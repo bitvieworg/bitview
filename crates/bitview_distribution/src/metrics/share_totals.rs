@@ -1,4 +1,4 @@
-use brk_types::{Cents, Height, Sats};
+use bitview_primitives::{Cents, Height, Sats};
 use vecdb::ReadableBoxedVec;
 
 /// The totals a cohort's shares divide: all supply and all capital.

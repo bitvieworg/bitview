@@ -1,6 +1,6 @@
 use bitview_plugin_indexer::SafeLengths;
 use bitview_primitives::BlockHashPrefix;
-use brk_types::Height;
+use bitview_primitives::Height;
 use vecdb::{AnyExportableVec, BoundedVec, ReadBounds};
 
 use super::SeriesAnchor;

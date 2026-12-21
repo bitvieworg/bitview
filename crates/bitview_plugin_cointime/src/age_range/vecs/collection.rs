@@ -4,7 +4,7 @@ use bitview_traversable::Traversable;
 use bitview_vecs::{
     CachedSeries, LazyPerBlock, LazyPerBlockCumulativeRolling, PerBlockCumulativeRolling,
 };
-use brk_types::Height;
+use bitview_primitives::Height;
 use vecdb::{ReadableBoxedVec, ReadableCloneableVec, ReadableVec, Rw, StorageMode};
 
 use super::SideVecs;

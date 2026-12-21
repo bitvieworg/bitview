@@ -3,10 +3,10 @@ use derive_more::Deref;
 use vecdb::Bytes;
 
 use bitcoin::ScriptBuf;
-use brk_error::Error;
+use bitview_error::Error;
 use rapidhash::v3;
 
-use brk_types::{AddressBytes, OutputType};
+use crate::{AddressBytes, OutputType};
 
 #[derive(Debug, Deref, Clone, Copy, PartialEq, Eq, PartialOrd, Ord, Hash)]
 #[cfg_attr(feature = "storage", derive(Bytes))]
@@ -33,4 +33,4 @@ impl From<&AddressBytes> for AddrHash {
     }
 }
 
-brk_types::impl_store_value!(AddrHash, u64);
+crate::impl_store_value!(AddrHash, u64);

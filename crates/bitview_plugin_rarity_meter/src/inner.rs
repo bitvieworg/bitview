@@ -2,9 +2,9 @@ use bitview_compute::{prepare_computed, write_chunks, write_locked};
 use bitview_primitives::{RARITY_PERCENTILES_LEN, RarityPercentileId, Score};
 use bitview_traversable::Traversable;
 use bitview_vecs::{IndexSources, PerBlock, Price, shapes::RarityPercentiles};
-use brk_error::Result;
-use brk_exit::Exit;
-use brk_types::{Cents, Height, Version};
+use bitview_error::Result;
+use bitview_exit::Exit;
+use bitview_primitives::{Cents, Height, Version};
 use vecdb::{AnyVec, Database, ReadableVec, Rw, StorageMode, WritableVec};
 
 use super::{Component, START_HEIGHT, component};

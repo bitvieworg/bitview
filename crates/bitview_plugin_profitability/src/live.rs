@@ -10,7 +10,7 @@ use bitview_distribution::{
     walk::Block,
 };
 use bitview_vecs::Density;
-use brk_types::{Cents, Version};
+use bitview_primitives::{Cents, Version};
 
 use crate::{bucket::Bucket, cost_basis::CostBasisBlockData};
 

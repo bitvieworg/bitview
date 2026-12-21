@@ -89,11 +89,11 @@ impl Add<TypeIndex> for TypeIndex {
     }
 }
 
-brk_types::impl_store_value!(TypeIndex, u32);
+crate::impl_store_value!(TypeIndex, u32);
 
-brk_types::impl_checked_sub!(TypeIndex);
+crate::impl_checked_sub!(TypeIndex);
 
-brk_types::impl_int_format!(TypeIndex);
+crate::impl_int_format!(TypeIndex);
 
 /// A [`TypeIndex`] newtype for one script type's entities, with its `Index` name and initial vec
 /// capacity.
@@ -144,8 +144,8 @@ macro_rules! typed_index {
             }
         }
 
-        brk_types::impl_checked_sub!($name);
-        brk_types::impl_index!(pub(crate) $name, $index_name, capacity = $capacity);
+        $crate::impl_checked_sub!($name);
+        $crate::impl_index!(pub(crate) $name, $index_name, capacity = $capacity);
 
         impl Display for $name {
             fn fmt(&self, f: &mut Formatter<'_>) -> Result {

@@ -4,8 +4,8 @@ use bitview_vecs::{
     IndexSources, LazyPercentCumulativeRolling, LazyWindowStartVec, ValuePerBlockCumulativeRolling,
     ops::Quotient, shapes::Windows,
 };
-use brk_error::Result;
-use brk_types::{Height, Sats, Version};
+use bitview_error::Result;
+use bitview_primitives::{Height, Sats, Version};
 use vecdb::{Database, ReadableCloneableVec};
 
 use super::Vecs;

@@ -16,7 +16,7 @@ pub struct Config {
 }
 
 impl Config {
-    /// Creates BRK's default database configuration.
+    /// Creates Bitview's default database configuration.
     pub fn new(path: &Path) -> Self {
         Self {
             path: StdPath::absolute(path).expect("database path should be absolute"),

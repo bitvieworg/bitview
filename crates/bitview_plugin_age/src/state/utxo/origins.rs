@@ -1,7 +1,7 @@
 use bitview_cohort::Age;
 use bitview_distribution::walk::Block;
 use bitview_primitives::{CostBasisSnapshot, SupplyState};
-use brk_types::{Cents, Height, Sats, Timestamp};
+use bitview_primitives::{Cents, Height, Sats, Timestamp};
 use tracing::error;
 
 use crate::{

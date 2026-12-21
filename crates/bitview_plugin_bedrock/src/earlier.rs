@@ -1,7 +1,7 @@
 use bitview_plugin::SeriesAlias;
 use bitview_traversable::Traversable;
 use bitview_vecs::{IndexSources, LazyFiatPerBlock, LazySpotValuePerBlock};
-use brk_types::{Cents, Height, Version};
+use bitview_primitives::{Cents, Height, Version};
 use vecdb::ReadableBoxedVec;
 
 use super::{

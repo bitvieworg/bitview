@@ -1,10 +1,11 @@
 use std::str::FromStr;
 
-use brk_types::{AddressBytes, AddressOutputType};
+use bitview_primitives::AddressBytes;
+use bitview_api::AddressOutputType;
 
 use crate::{BitviewError, Result};
 
-/// BRK address type and leading hex nibbles of the address-payload hash.
+/// Bitview address type and leading hex nibbles of the address-payload hash.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct AddressHashPrefix {
     pub address_type: AddressOutputType,

@@ -10,7 +10,7 @@ pub use has::HasMining;
 
 use bitview_plugin::{Plugin, PluginId, PluginStorage};
 use bitview_traversable::Traversable;
-use brk_types::Version;
+use bitview_primitives::Version;
 use vecdb::{Database, Rw, StorageMode};
 
 use hash::Vecs as HashVecs;

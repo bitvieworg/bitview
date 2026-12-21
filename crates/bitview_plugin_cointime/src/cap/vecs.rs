@@ -1,7 +1,7 @@
 use bitview_primitives::{PartsPerMillion32, PartsPerMillionSigned32};
 use bitview_traversable::Traversable;
 use bitview_vecs::{FiatPerBlock, LazyFiatPerBlock, LazyPerBlock, LazyPercentPerBlock};
-use brk_types::{Cents, CentsSigned, Dollars};
+use bitview_primitives::{Cents, CentsSigned, Dollars};
 use vecdb::{Rw, StorageMode};
 
 #[derive(Traversable)]

@@ -1,6 +1,6 @@
 use bitview_primitives::DifficultyEpoch;
-use bitview_types::{DifficultyAdjustment, DifficultyAdjustmentEntry, TimePeriod};
-use brk_types::Height;
+use bitview_api::{DifficultyAdjustment, DifficultyAdjustmentEntry, TimePeriod};
+use bitview_primitives::Height;
 use vecdb::{ReadableVec, VecIndex};
 
 use super::{epochs::difficulty_epochs, start_height};
@@ -18,7 +18,7 @@ impl Query {
     /// the chain, the same on every server until the next block, and `remaining_time` is there
     /// for a reader counting from now.
     pub fn difficulty_adjustment(&self, at: &TipPin) -> Result<DifficultyAdjustment> {
-        let interval = brk_types::chain().difficulty_interval;
+        let interval = bitview_primitives::chain().difficulty_interval;
         let quarter_epoch = interval / 4 - 1;
         let indexer = self.indexer();
         let plugins = self.plugins();
@@ -115,7 +115,7 @@ impl Query {
         // difficulty by at most a factor of four either way.
         let difficulty_change = projection
             .filter(|_| {
-                !bitcoin::params::Params::new(brk_types::chain().network).no_pow_retargeting
+                !bitcoin::params::Params::new(bitview_primitives::chain().network).no_pow_retargeting
             })
             .map_or(0.0, |(span_ms, span_blocks)| {
                 let target_ms = TARGET_BLOCK_TIME * 1000 * (span_blocks + 1);

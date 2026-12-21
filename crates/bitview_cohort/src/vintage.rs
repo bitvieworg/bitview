@@ -1,7 +1,7 @@
 use bitview_primitives::Date;
 #[cfg(feature = "storage")]
 use bitview_traversable::Traversable;
-use brk_types::Timestamp;
+use bitview_primitives::Timestamp;
 use schemars::JsonSchema;
 use serde::{Deserialize, Serialize};
 

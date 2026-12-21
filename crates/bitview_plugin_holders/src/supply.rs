@@ -8,8 +8,8 @@ use bitview_vecs::{
     LazyIndexedVec, LazyRollingDeltasAmountFromHeight, LazySpotValuePerBlock, PercentPerBlock,
     ops::Quotient,
 };
-use brk_error::Result;
-use brk_types::{Height, Sats};
+use bitview_error::Result;
+use bitview_primitives::{Height, Sats};
 use vecdb::{ComputeVec, ReadableCloneableVec, Rw, StorageMode};
 
 use crate::{

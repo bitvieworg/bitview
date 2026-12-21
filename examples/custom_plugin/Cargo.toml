@@ -12,8 +12,7 @@ bitview_plugin = { version = "0.14.0", path = "../../crates/bitview_plugin", fea
 bitview_plugin_indexer = { version = "0.14.0", path = "../../crates/bitview_plugin_indexer" }
 bitview_primitives = { version = "0.14.0", path = "../../crates/bitview_primitives", features = ["storage"] }
 bitview_traversable = { version = "0.14.0", path = "../../crates/bitview_traversable", features = ["derive", "pco"] }
-brk_alloc = { version = "0.14.0", path = "../../crates/brk_alloc" }
-brk_error = { version = "0.14.0", path = "../../crates/brk_error" }
-brk_reader = { version = "0.14.0", path = "../../crates/brk_reader" }
-brk_types = { version = "0.14.0", path = "../../crates/brk_types", features = ["storage"] }
+bitview_alloc = { version = "0.14.0", path = "../../crates/bitview_alloc" }
+bitview_error = { version = "0.14.0", path = "../../crates/bitview_error" }
+bitview_reader = { version = "0.14.0", path = "../../crates/bitview_reader" }
 vecdb = { version = "0.14.0", path = "../../crates/vecdb", features = ["pco", "serde"] }

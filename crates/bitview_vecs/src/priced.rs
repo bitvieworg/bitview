@@ -8,8 +8,8 @@
 use std::{marker::PhantomData, ops::Range};
 
 use bitview_compute::{NumericValue, Quantity};
-use brk_oracle::FIRST_PRICE_HEIGHT;
-use brk_types::{Dollars, Height, Version};
+use bitview_oracle::FIRST_PRICE_HEIGHT;
+use bitview_primitives::{Dollars, Height, Version};
 use schemars::JsonSchema;
 use vecdb::{
     AnyVec, Convert, DeltaAvg, DeltaChange, DeltaOp, DeltaSub, LazyVec, ReadableCloneableVec,
@@ -24,7 +24,7 @@ const PRICED_VERSION: Version = Version::ONE;
 
 /// Where the BTC/USD price history starts on the active chain, if it has one.
 pub fn first_price_height() -> Option<usize> {
-    brk_types::chain().is_mainnet().then_some(FIRST_PRICE_HEIGHT)
+    bitview_primitives::chain().is_mainnet().then_some(FIRST_PRICE_HEIGHT)
 }
 
 /// Where priced rows start, past every height on a chain without prices: the earliest start of a

@@ -8,8 +8,8 @@ pub mod pools;
 
 pub use pool_blocks::ResolvedPoolBlocks;
 
-use bitview_types::TimePeriod;
-use brk_types::Height;
+use bitview_api::TimePeriod;
+use bitview_primitives::Height;
 use vecdb::{CheckedSub, ReadableVec, VecIndex, VecValue};
 
 use crate::{Error, OptionData, Query, Result};

@@ -6,7 +6,7 @@ use std::{
 };
 
 use bitview_plugin::PluginSet;
-use brk_error::Result;
+use bitview_error::Result;
 use vecdb::{Database, Header};
 
 use crate::{Imported, Snapshot};

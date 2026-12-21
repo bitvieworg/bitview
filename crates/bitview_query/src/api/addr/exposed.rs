@@ -5,8 +5,8 @@ use bitcoin::{
     secp256k1,
 };
 use bitview_primitives::{AddrHash, Lengths};
-use bitview_types::{AddressExposed, ExposedBy};
-use brk_types::{Address, AddressBytes, BlockHash, Height, OutputType, P2PKHBytes, P2WPKHBytes};
+use bitview_api::{AddressExposed, ExposedBy};
+use bitview_primitives::{Address, AddressBytes, BlockHash, Height, OutputType, P2PKHBytes, P2WPKHBytes};
 use vecdb::{ReadMode, ReadableVec};
 
 use bitview_plugin_indexer::SafeLengths;
@@ -56,7 +56,7 @@ impl Query {
         }
 
         let (pending, sibling_pending) = self.with_pending(mempool.as_deref(), &pin, |mempool, view| {
-            let spends = |bytes: &AddressBytes| -> brk_error::Result<bool> {
+            let spends = |bytes: &AddressBytes| -> bitview_error::Result<bool> {
                 Ok(mempool.addr_stats(bytes, view)?.spent_txo_count > 0)
             };
             Ok((

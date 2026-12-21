@@ -12,9 +12,9 @@ use bitview_compute::{
 use bitview_plugin::{ComputePlugin, UpdateContext, compute_items};
 use bitview_primitives::{BoundedRatio, Day1, Percent, Ratio};
 use bitview_urpd::{COMPUTE_VERSION as URPD_COMPUTE_VERSION, UrpdWalkConsumer, urpd_consumer};
-use brk_error::{OptionData, Result};
-use brk_exit::Exit;
-use brk_types::{Height, Sats, Version};
+use bitview_error::{OptionData, Result};
+use bitview_exit::Exit;
+use bitview_primitives::{Height, Sats, Version};
 use log::info;
 use vecdb::{AnyStoredVec, AnyVec, Cursor, ReadableBoxedVec, ReadableVec, VecIndex};
 

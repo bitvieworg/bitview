@@ -3,9 +3,9 @@ use bitview_plugin_blocks::DifficultyVecs;
 use bitview_plugin_indexer::Indexer;
 use bitview_plugin_mappings::LookbackVecs;
 use bitview_primitives::{HashPrice, HashValue, Hashrate, PartsPerMillionSigned32};
-use brk_error::Result;
-use brk_exit::Exit;
-use brk_types::{Dollars, Height, Sats, TARGET_BLOCKS_PER_DAY_F64};
+use bitview_error::Result;
+use bitview_exit::Exit;
+use bitview_primitives::{Dollars, Height, Sats, TARGET_BLOCKS_PER_DAY_F64};
 use vecdb::{AnyVec, ComputeVec, LazyVec, ReadableCloneableVec, ReadableVec};
 
 use super::Vecs;

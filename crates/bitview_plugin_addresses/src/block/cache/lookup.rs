@@ -1,5 +1,5 @@
 use bitview_primitives::TypeIndex;
-use brk_types::{OutputType, TxIndex};
+use bitview_primitives::{OutputType, TxIndex};
 use rustc_hash::FxHashMap;
 
 use crate::addr::{AddrReceiveStatus, FundedAddressData, SourcedAddrData};

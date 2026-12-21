@@ -3,8 +3,8 @@ use bitview_primitives::PartsPerMillionSigned32;
 use bitview_vecs::{
     LazyIndexedVec, LazyPerBlock, LazyPercentPerBlock, PerBlock, Price, ops::RelativeChange,
 };
-use brk_error::Result;
-use brk_types::{Cents, Height, Version};
+use bitview_error::Result;
+use bitview_primitives::{Cents, Height, Version};
 use vecdb::{BinaryTransform, Database, ReadableCloneableVec};
 
 use super::{Vecs, seconds_to_days::SecondsToDays};

@@ -3,8 +3,8 @@ use bitview_distribution::metrics::{CreationCohort, ShareTotals};
 use bitview_plugin::ImportContext;
 use bitview_plugin_mappings::Vecs as Mappings;
 use bitview_vecs::{LazyWindowStartVec, shapes::Windows};
-use brk_error::Result;
-use brk_types::{Cents, Height};
+use bitview_error::Result;
+use bitview_primitives::{Cents, Height};
 use vecdb::ReadableBoxedVec;
 
 use crate::{STORAGE, Vecs};

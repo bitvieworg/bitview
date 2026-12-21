@@ -5,8 +5,8 @@ use std::time::{Duration, Instant};
 use crate::request_state::RequestState;
 use axum::response::{IntoResponse, Response};
 use bitcoin::policy::MAX_STANDARD_TX_WEIGHT;
-use brk_error::Error as BrkError;
-use brk_types::Txid;
+use bitview_error::Error as BrkError;
+use bitview_primitives::Txid;
 use tokio::task::spawn_blocking;
 
 use crate::{AppState, Error, error::Result, params::Empty};

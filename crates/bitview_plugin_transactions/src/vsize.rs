@@ -2,8 +2,8 @@ use bitview_plugin_indexer::Indexer;
 use bitview_plugin_mappings::Vecs as MappingsVecs;
 use bitview_traversable::Traversable;
 use bitview_vecs::{CumulativeRolling, LazyWindowStartVec, shapes::Windows};
-use brk_error::Result;
-use brk_types::{TxIndex, VSize, Version, Weight32};
+use bitview_error::Result;
+use bitview_primitives::{TxIndex, VSize, Version, Weight32};
 use vecdb::{Convert, Database, LazyVec, ReadableCloneableVec, Rw, StorageMode};
 
 use crate::distribution::{Ranking, TxDistribution};

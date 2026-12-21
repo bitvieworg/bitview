@@ -1,5 +1,5 @@
 use bitview_primitives::{Days, Seconds};
-use brk_types::ONE_DAY_IN_SEC_F64;
+use bitview_primitives::ONE_DAY_IN_SEC_F64;
 use vecdb::UnaryTransform;
 
 /// Seconds since the ATH before the first price, which has none: null days.

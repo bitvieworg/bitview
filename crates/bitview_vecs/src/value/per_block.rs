@@ -1,6 +1,6 @@
 use bitview_compute::NumericValue;
-use brk_error::Result;
-use brk_types::{Bitcoin, Cents, Dollars, ExactBitcoin, Sats, SatsSigned, Version};
+use bitview_error::Result;
+use bitview_primitives::{Bitcoin, Cents, Dollars, ExactBitcoin, Sats, SatsSigned, Version};
 use schemars::JsonSchema;
 use vecdb::{Convert, Database, Rw};
 

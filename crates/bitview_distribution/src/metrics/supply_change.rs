@@ -5,7 +5,7 @@ use bitview_vecs::{
     LazyIndexedVec, LazyPercentPerBlock, LazyRollingDeltasAmountFromHeight, LazySpotValuePerBlock,
     LazyWindowStartVec, ops::Quotient, shapes::Windows,
 };
-use brk_types::{Height, Sats, SatsSigned, Version};
+use bitview_primitives::{Height, Sats, SatsSigned, Version};
 use vecdb::{BinaryTransform, ReadableCloneableVec};
 
 /// A cohort's supply change over each trailing window and its share of all supply.

@@ -1,4 +1,4 @@
-use brk_types::{Sats, Timestamp};
+use bitview_primitives::{Sats, Timestamp};
 
 /// Age of a UTXO or address balance.
 #[derive(Debug, Clone, Copy)]

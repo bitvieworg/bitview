@@ -6,8 +6,8 @@ use std::{
 };
 
 use bitview_cohort::{AmountRange, AmountRangeId, VintageId};
-use brk_error::Result;
-use brk_types::{CentsSats, Sats};
+use bitview_error::Result;
+use bitview_primitives::{CentsSats, Sats};
 use parking_lot::Mutex;
 use rayon::prelude::*;
 use tempfile::tempfile_in;

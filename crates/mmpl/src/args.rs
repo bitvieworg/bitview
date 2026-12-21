@@ -1,7 +1,7 @@
 use std::path::PathBuf;
 
-use brk_error::{Error, Result};
-use brk_rpc::ConnectArgs;
+use bitview_error::{Error, Result};
+use bitview_rpc::ConnectArgs;
 
 pub fn parse(raw: Vec<String>) -> Result<ConnectArgs> {
     let mut connect = ConnectArgs::default();

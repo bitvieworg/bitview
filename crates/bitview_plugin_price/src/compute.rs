@@ -4,13 +4,13 @@ use bitview_compute::{WRITE_INTERVAL, prepare_computed, write_chunks, write_lock
 use bitview_plugin::{ComputePlugin, UpdateContext, compute_items};
 use bitview_primitives::Float64;
 use bitview_vecs::first_price_height;
-use brk_error::{OptionData, Result};
-use brk_exit::Exit;
-use brk_oracle::{
+use bitview_error::{OptionData, Result};
+use bitview_exit::Exit;
+use bitview_oracle::{
     Config, START_HEIGHT_FAST, START_HEIGHT_SLOW, bin_to_cents, cents_to_bin,
     pre_oracle_prices_from,
 };
-use brk_types::{Cents, Height, Version};
+use bitview_primitives::{Cents, Height, Version};
 use tracing::info;
 use vecdb::{AnyStoredVec, AnyVec, ReadableVec, VecIndex, WritableVec};
 

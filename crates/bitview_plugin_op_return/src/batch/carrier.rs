@@ -1,5 +1,5 @@
 use bitview_primitives::{Bytes, OP_RETURN_KIND_COUNT, OpReturnKind};
-use brk_types::{Sats, VSize};
+use bitview_primitives::{Sats, VSize};
 
 use crate::{breakdown::BlockMetrics, policy::Policy};
 

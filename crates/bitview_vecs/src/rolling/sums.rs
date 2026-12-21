@@ -1,6 +1,6 @@
 use bitview_compute::NumericValue;
 use bitview_traversable::Traversable;
-use brk_types::{Cents, Dollars, ExactBitcoin, Height, Sats, Version};
+use bitview_primitives::{Cents, Dollars, ExactBitcoin, Height, Sats, Version};
 use derive_more::{Deref, DerefMut};
 use schemars::JsonSchema;
 use vecdb::{Convert, DeltaOp, DeltaSub, ReadableCloneableVec};

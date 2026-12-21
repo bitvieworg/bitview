@@ -1,8 +1,8 @@
 use bitview_plugin_indexer::Indexer;
 use bitview_primitives::Count;
 use bitview_vecs::{IndexSources, LazyIndexedVec, LazyWindowStartVec, import_cached, shapes::Windows};
-use brk_error::Result;
-use brk_types::{FeeRate, Height, Sats, VSize, Version};
+use bitview_error::Result;
+use bitview_primitives::{FeeRate, Height, Sats, VSize, Version};
 use vecdb::{Database, ImportableVec, PcoVec, ReadableCloneableVec};
 
 use super::{Vecs, ranges::Ranges};
@@ -13,7 +13,7 @@ use crate::{
 
 /// Bump this when fee/feerate aggregation logic changes (e.g., skip coinbase, skip zero-fee).
 const VERSION: Version = Version::new(5);
-/// Bump this when chunking changes (`brk_cpfp::Cluster::linearize`, or the weights it measures
+/// Bump this when chunking changes (`bitview_cpfp::Cluster::linearize`, or the weights it measures
 /// over): effective rates and CPFP roles.
 const CHUNK_VERSION: Version = Version::new(5);
 

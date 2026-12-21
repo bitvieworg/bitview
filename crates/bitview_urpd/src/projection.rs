@@ -1,5 +1,5 @@
 use bitview_cohort::{AGE_RANGE_COUNT, AGE_RANGE_IDS, AgeRange, AgeRangeId};
-use brk_types::Sats;
+use bitview_primitives::Sats;
 
 use crate::{ProjectedBucket, price_place::Row};
 

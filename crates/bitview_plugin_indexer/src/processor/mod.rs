@@ -7,7 +7,7 @@ pub mod txout;
 
 pub use buffer::BlockBuffers;
 
-use brk_types::{Height, ReadBlock};
+use bitview_primitives::{Height, ReadBlock};
 
 use crate::{Lengths, Readers, Stores, Vecs};
 

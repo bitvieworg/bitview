@@ -1,7 +1,7 @@
 use std::cmp::Ordering;
 
 use bitview_cohort::{AmountRangeId, SpendableTypeId};
-use brk_types::{Cents, CentsSats, OutputType, Sats};
+use bitview_primitives::{Cents, CentsSats, OutputType, Sats};
 
 use crate::{AMOUNT_COUNT, TYPE_COUNT, block::spend_delta::SpendDelta};
 

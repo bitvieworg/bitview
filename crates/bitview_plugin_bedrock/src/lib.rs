@@ -25,7 +25,7 @@ use bitview_plugin::{Plugin, PluginId, PluginStorage, SeriesAlias};
 use bitview_traversable::Traversable;
 use bitview_urpd::UrpdWalk;
 use bitview_primitives::Day1;
-use brk_types::{Height, Timestamp, Version};
+use bitview_primitives::{Height, Timestamp, Version};
 use vecdb::{Database, ReadableBoxedVec, Rw, StorageMode};
 
 use block_result::{BlockResult, Evaluated};

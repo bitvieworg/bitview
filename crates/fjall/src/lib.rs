@@ -1,8 +1,8 @@
-//! BRK's table-only LSM database.
+//! Bitview's table-only LSM database.
 //!
 //! Writes are sorted and ingested directly into immutable `SSTables`. The crate
 //! deliberately has no write-ahead log, memtable API, snapshots, or general
-//! point-write API because BRK does not use them.
+//! point-write API because Bitview does not use them.
 
 #![deny(unsafe_code)]
 #![deny(clippy::all, clippy::cargo, missing_docs)]
@@ -29,7 +29,7 @@ mod keyspace;
 mod locked_file;
 mod worker_pool;
 
-/// LSM storage policies exposed to BRK's store profiles.
+/// LSM storage policies exposed to Bitview's store profiles.
 pub mod config {
     pub use lsm_tree::{
         CompressionType,

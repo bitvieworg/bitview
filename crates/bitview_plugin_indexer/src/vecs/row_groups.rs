@@ -1,5 +1,5 @@
 use bitview_primitives::{Bytes, Bytes32, TxInIndex};
-use brk_types::{BlkPosition, OutputType, Sats, SigOps, SigOps32};
+use bitview_primitives::{BlkPosition, OutputType, Sats, SigOps, SigOps32};
 use schemars::JsonSchema;
 use serde::Serialize;
 use vecdb::{Bytes as VecBytes, Error, Formattable, PackedPageValue, Result, UnaryTransform};

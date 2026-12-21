@@ -1,7 +1,7 @@
 use bitview_plugin_indexer::Indexer;
 use bitview_plugin_mappings::Vecs as MappingsVecs;
 use bitview_plugin_price::Vecs as PriceVecs;
-use brk_types::Version;
+use bitview_primitives::Version;
 use vecdb::AnyVec;
 
 pub struct Dependencies<'a> {

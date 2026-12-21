@@ -1,6 +1,6 @@
-use brk_error::Result;
+use bitview_error::Result;
 
-use brk_exit::Exit;
+use bitview_exit::Exit;
 use vecdb::{ReadableVec, VecIndex, VecValue, Version, WritableVec};
 
 use super::{DistributionStats, Retained, window::SortedWindow};

@@ -45,8 +45,8 @@ use bitview_plugin_utxo_set::{Dependencies as UtxoSetDependencies, UrpdConsumer,
 use bitview_plugin_utxos::{Dependencies as UtxosDependencies, Vecs as Utxos};
 use bitview_traversable::Traversable;
 use bitview_vecs::CachedSeries;
-use brk_error::Result;
-use brk_types::{Sats, Transaction};
+use bitview_error::Result;
+use bitview_primitives::{Sats, Transaction};
 use rayon::Scope;
 use tracing::info;
 use vecdb::ReadableCloneableVec;
@@ -121,7 +121,7 @@ impl DefaultPlugins {
     /// beside Rarity meter. The second of Addresses and UTXOs to complete computes Exposed. Both
     /// scopes end once every plugin has; then the extended block rows copy from them.
     fn compute_dependents(&mut self, context: UpdateContext<'_>) -> Result<()> {
-        brk_alloc::collect();
+        bitview_alloc::collect();
         let failed = Failed::default();
         // Entered once, so every join here and every parallel call in a plugin starts on a pool
         // worker: a push to its own queue that idle workers steal. Called from a thread outside

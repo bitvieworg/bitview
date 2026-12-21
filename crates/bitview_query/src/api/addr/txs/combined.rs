@@ -1,6 +1,6 @@
 use bitview_plugin_indexer::SafeLengths;
-use brk_mempool::PublishedTx;
-use brk_types::{Address, Txid};
+use bitview_mempool::PublishedTx;
+use bitview_primitives::{Address, Txid};
 use vecdb::ReadMode;
 
 use super::ResolvedAddrChainTxs;

@@ -1,7 +1,7 @@
 use bitview_primitives::{Count, Days, Difficulty, DifficultyEpoch, Hashrate, PartsPerMillionSigned32};
 use bitview_traversable::Traversable;
 use bitview_vecs::{LazyPerBlock, LazyPercentPerBlock, Resolutions};
-use brk_types::Height;
+use bitview_primitives::Height;
 use vecdb::LazyVec;
 
 #[derive(Clone, Traversable)]

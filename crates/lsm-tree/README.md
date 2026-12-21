@@ -1,4 +1,4 @@
-# brk_lsm_tree
+# bitview_lsm_tree
 
 BRK's table-only log-structured merge tree. Its Rust library name remains
 `lsm_tree`.

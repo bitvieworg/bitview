@@ -1,8 +1,8 @@
-use brk_error::Result;
+use bitview_error::Result;
 
 use std::{sync::Arc, time::Instant};
 
-use brk_types::Height;
+use bitview_primitives::Height;
 use rayon::prelude::*;
 use tracing::info;
 use vecdb::Stamp;

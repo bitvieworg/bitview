@@ -9,7 +9,7 @@ pub use on::*;
 pub use off::*;
 
 use bitview_plugin::{PluginId, UpdateContext};
-use brk_error::Result;
+use bitview_error::Result;
 use vecdb::Database;
 
 /// Runs `left` and `right` serially during the bench's serial CPU recompute, or in parallel via

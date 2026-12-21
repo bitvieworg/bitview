@@ -5,8 +5,8 @@ use bitview_distribution::{
 };
 use bitview_plugin::UpdateContext;
 use bitview_traversable::Traversable;
-use brk_error::Result;
-use brk_types::{Height, Version};
+use bitview_error::Result;
+use bitview_primitives::{Height, Version};
 use vecdb::Database;
 
 use crate::{

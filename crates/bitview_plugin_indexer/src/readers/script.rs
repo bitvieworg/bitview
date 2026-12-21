@@ -1,5 +1,5 @@
 use bitview_primitives::{Boolean, P2MSOutputIndex, UnknownScriptOutputIndex};
-use brk_types::SigOps32;
+use bitview_primitives::SigOps32;
 use vecdb::BytesVecReader;
 
 pub struct ScriptReaders {

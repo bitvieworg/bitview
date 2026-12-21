@@ -1,5 +1,5 @@
-use brk_error::{Error, Result};
-use brk_types::Timestamp;
+use bitview_error::{Error, Result};
+use crate::Timestamp;
 use schemars::JsonSchema;
 use serde::{Deserialize, Serialize};
 
@@ -17,8 +17,8 @@ const DAY3_INTERVAL: u32 = 259200;
 #[cfg_attr(feature = "storage", derive(Pco))]
 pub struct Day3(u16);
 
-brk_types::impl_integer_index!(Day3, u16);
-brk_types::impl_index!(pub(crate) Day3, "day3");
+crate::impl_integer_index!(Day3, u16);
+crate::impl_index!(pub(crate) Day3, "day3");
 
 impl Day3 {
     pub fn from_timestamp(ts: Timestamp) -> Self {

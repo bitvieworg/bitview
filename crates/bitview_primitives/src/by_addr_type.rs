@@ -1,4 +1,4 @@
-use brk_types::OutputType;
+use crate::OutputType;
 
 #[cfg(feature = "storage")]
 use rayon::prelude::*;
@@ -11,14 +11,14 @@ use rayon::prelude::*;
 macro_rules! with_address_storage_types {
     ($callback:ident) => {
         $callback! {
-            (P2PK65, p2pk65, p2pk65_addr_index, $crate::P2PK65AddressIndex, ::brk_types::P2PK65Bytes),
-            (P2PK33, p2pk33, p2pk33_addr_index, $crate::P2PK33AddressIndex, ::brk_types::P2PK33Bytes),
-            (P2PKH, p2pkh, p2pkh_addr_index, $crate::P2PKHAddressIndex, ::brk_types::P2PKHBytes),
-            (P2SH, p2sh, p2sh_addr_index, $crate::P2SHAddressIndex, ::brk_types::P2SHBytes),
-            (P2WPKH, p2wpkh, p2wpkh_addr_index, $crate::P2WPKHAddressIndex, ::brk_types::P2WPKHBytes),
-            (P2WSH, p2wsh, p2wsh_addr_index, $crate::P2WSHAddressIndex, ::brk_types::P2WSHBytes),
-            (P2TR, p2tr, p2tr_addr_index, $crate::P2TRAddressIndex, ::brk_types::P2TRBytes),
-            (P2A, p2a, p2a_addr_index, $crate::P2AAddressIndex, ::brk_types::P2ABytes),
+            (P2PK65, p2pk65, p2pk65_addr_index, $crate::P2PK65AddressIndex, $crate::P2PK65Bytes),
+            (P2PK33, p2pk33, p2pk33_addr_index, $crate::P2PK33AddressIndex, $crate::P2PK33Bytes),
+            (P2PKH, p2pkh, p2pkh_addr_index, $crate::P2PKHAddressIndex, $crate::P2PKHBytes),
+            (P2SH, p2sh, p2sh_addr_index, $crate::P2SHAddressIndex, $crate::P2SHBytes),
+            (P2WPKH, p2wpkh, p2wpkh_addr_index, $crate::P2WPKHAddressIndex, $crate::P2WPKHBytes),
+            (P2WSH, p2wsh, p2wsh_addr_index, $crate::P2WSHAddressIndex, $crate::P2WSHBytes),
+            (P2TR, p2tr, p2tr_addr_index, $crate::P2TRAddressIndex, $crate::P2TRBytes),
+            (P2A, p2a, p2a_addr_index, $crate::P2AAddressIndex, $crate::P2ABytes),
         }
     };
 }

@@ -1,5 +1,5 @@
 use bitview_primitives::{ExtendedEmptyAddressIndex, FundedAddressIndex};
-use brk_types::Sats;
+use bitview_primitives::Sats;
 use schemars::JsonSchema;
 use serde::{Deserialize, Serialize};
 use vecdb::{Bytes, Formattable};

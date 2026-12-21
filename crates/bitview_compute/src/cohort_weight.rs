@@ -1,6 +1,6 @@
 use bitview_cohort::AgeRange;
 use bitview_primitives::BoundedRatio;
-use brk_types::{Height, Sats};
+use bitview_primitives::{Height, Sats};
 use vecdb::{Cursor, ReadableVec};
 
 /// A populated cohort needs an observation; an empty one may have none. An undefined weight

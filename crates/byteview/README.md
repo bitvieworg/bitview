@@ -1,4 +1,4 @@
-# brk_byteview
+# bitview_byteview
 
 BRK's immutable byte slice. Its Rust library name remains `byteview`.
 

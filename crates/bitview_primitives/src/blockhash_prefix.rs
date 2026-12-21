@@ -1,4 +1,4 @@
-use brk_types::BlockHash;
+use crate::BlockHash;
 use derive_more::Deref;
 
 /// First-8-bytes prefix of a block hash, packed as a `u64`. Both
@@ -24,4 +24,4 @@ impl From<&BlockHash> for BlockHashPrefix {
     }
 }
 
-brk_types::impl_store_value!(BlockHashPrefix, u64);
+crate::impl_store_value!(BlockHashPrefix, u64);

@@ -14,7 +14,7 @@ use bitview_server::{
     CdnCacheMode, DEFAULT_MAX_UTXOS, DEFAULT_MAX_WEIGHT, Error as ServerError, Port, ServerConfig,
     app,
 };
-use brk_error::{Error, Result};
+use bitview_error::{Error, Result};
 use tokio::runtime::Builder;
 use tower::ServiceExt;
 

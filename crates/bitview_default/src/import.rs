@@ -30,8 +30,8 @@ use bitview_plugin_transactions::{ID as TRANSACTIONS_ID, Vecs as Transactions};
 use bitview_plugin_utxo_set::{ID as UTXO_SET_ID, Vecs as UtxoSet};
 use bitview_plugin_utxos::{ID as UTXOS_ID, Vecs as Utxos};
 use bitview_vecs::{OpenDayBook, shapes::Windows};
-use brk_error::Result;
-use brk_reader::Reader;
+use bitview_error::Result;
+use bitview_reader::Reader;
 use tracing::info;
 use vecdb::ReadableCloneableVec;
 

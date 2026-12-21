@@ -1,8 +1,8 @@
 use bitview_compute::{Inputs, par_waves};
 use bitview_plugin::{ComputePlugin, UpdateContext, compute_items};
 use bitview_plugin_pools::STORAGE as POOLS_STORAGE;
-use brk_error::{Error, Result};
-use brk_types::{FeeRate, Height, Version};
+use bitview_error::{Error, Result};
+use bitview_primitives::{FeeRate, Height, Version};
 use vecdb::{AnyStoredVec, AnyVec, ReadableVec, VecIndex};
 
 use crate::{BlockV1Row, Dependencies, START_BYTES, Vecs};

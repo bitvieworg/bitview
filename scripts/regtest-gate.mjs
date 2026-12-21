@@ -52,7 +52,7 @@ const plain = (/** @type {string} */ text, max = 300) => text.replace(/[\p{Cc}\p
 const BLOCKS = 500;
 const BLOCK_SPACING = 600;
 /** A bulk read's series list at most: the server refuses more than 32 names or 2,048 bytes joined
- * (bitview_types' SeriesList), and bedrock's long names hit the bytes first. */
+ * (bitview_api' SeriesList), and bedrock's long names hit the bytes first. */
 const BULK_NAMES = 32;
 const BULK_BYTES = 2048;
 /** Rows a bulk read asks at once: 32 series of the widest value (OHLC, 32 bytes) stay under the server's default

@@ -11,7 +11,7 @@ use std::{
 };
 
 use bitview_plugin::{ImportContext, PluginStorage};
-use brk_error::Result;
+use bitview_error::Result;
 
 /// A folder beside the plugins' folder (one volume, so data moves there and back by rename) for
 /// every plugin's data but the indexer's. A killed process leaves it behind.

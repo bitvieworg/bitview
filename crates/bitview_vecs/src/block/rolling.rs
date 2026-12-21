@@ -2,9 +2,9 @@
 
 use bitview_compute::{DistributionStats, NumericValue, Quantity};
 use bitview_traversable::Traversable;
-use brk_error::Result;
-use brk_exit::Exit;
-use brk_types::{Height, Version};
+use bitview_error::Result;
+use bitview_exit::Exit;
+use bitview_primitives::{Height, Version};
 use schemars::JsonSchema;
 use vecdb::{
     ComputeVec, Database, ReadOnlyClone, ReadableCloneableVec, ReadableVec, Rw, StorageMode,

@@ -21,7 +21,7 @@ use bitview_vecs::{
     CachedSeries, LazyPerBlockCumulativeRolling, LazyPerSecondWindows,
     PerBlockFullFromCumulative, ValuePerBlockCumulativeRolling,
 };
-use brk_types::{Sats, Version};
+use bitview_primitives::{Sats, Version};
 use vecdb::{Database, Rw, StorageMode};
 
 use counts::{Coinbase, Pubkeys};
@@ -70,7 +70,7 @@ pub struct Vecs<M: StorageMode = Rw> {
 
 impl Vecs {
     /// Persists spent-output updates staged during `compute`, after the update has published.
-    pub fn write_published_state(&mut self) -> brk_error::Result<()> {
+    pub fn write_published_state(&mut self) -> bitview_error::Result<()> {
         self.spent.write_published_state()
     }
 }

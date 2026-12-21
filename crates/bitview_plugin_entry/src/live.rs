@@ -1,7 +1,7 @@
 use bitview_cohort::{ByEntry, EntryPrice};
 use bitview_distribution::state::{CoreRealizedState, SplitCohortState};
 use bitview_primitives::CentsCompact;
-use brk_types::{Sats, Version};
+use bitview_primitives::{Sats, Version};
 
 pub(crate) type CohortState = SplitCohortState<CoreRealizedState>;
 

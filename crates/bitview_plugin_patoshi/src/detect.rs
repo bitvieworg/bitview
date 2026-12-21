@@ -52,8 +52,8 @@
 use bitcoin::{BlockHash as BitcoinBlockHash, hashes::Hash};
 use bitview_plugin_blocks::read_extra_nonce;
 use bitview_plugin_indexer::Indexer;
-use brk_error::{Error, Result};
-use brk_types::{BlockHash, Height};
+use bitview_error::{Error, Result};
+use bitview_primitives::{BlockHash, Height};
 use vecdb::ReadableVec;
 
 /// The blocks classified: those below it.

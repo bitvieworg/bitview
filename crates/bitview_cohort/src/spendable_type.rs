@@ -1,6 +1,6 @@
 #[cfg(feature = "storage")]
 use bitview_traversable::Traversable;
-use brk_types::OutputType;
+use bitview_primitives::OutputType;
 use schemars::JsonSchema;
 use serde::{Deserialize, Serialize};
 

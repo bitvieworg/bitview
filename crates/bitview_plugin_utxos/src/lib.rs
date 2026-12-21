@@ -14,7 +14,7 @@ use bitview_distribution::{RealizedCaps, replay::LiveState};
 use bitview_plugin::{Plugin, PluginId, PluginStorage};
 use bitview_traversable::Traversable;
 use bitview_vecs::CachedSeries;
-use brk_types::{Sats, Version};
+use bitview_primitives::{Sats, Version};
 use vecdb::{Database, Rw, StorageMode};
 
 use gini::AmountGini;

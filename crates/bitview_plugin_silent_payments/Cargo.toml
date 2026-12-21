@@ -14,10 +14,9 @@ bitview_plugin = { workspace = true }
 bitview_plugin_indexer = { workspace = true }
 bitview_primitives = { workspace = true, features = ["storage"] }
 bitview_traversable = { workspace = true }
-brk_error = { workspace = true, features = ["bitcoin", "vecdb"] }
-brk_exit = { workspace = true }
-brk_secp256k1_sys = { workspace = true }
-brk_types = { workspace = true, features = ["storage"] }
+bitview_error = { workspace = true, features = ["bitcoin", "vecdb"] }
+bitview_exit = { workspace = true }
+bitview_secp256k1_sys = { workspace = true }
 rayon = { workspace = true }
 schemars = { workspace = true }
 serde = { workspace = true }

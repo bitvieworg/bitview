@@ -1,6 +1,6 @@
 use bitview_plugin_indexer::SafeLengths;
 use bitview_primitives::TypeIndex;
-use brk_types::{Address, BlockHash, Height, OutputType, TxIndex, Txid};
+use bitview_primitives::{Address, BlockHash, Height, OutputType, TxIndex, Txid};
 use vecdb::ReadMode;
 
 use crate::{Error, Query, ReadPin, Result, api::addr::parse_addr};
@@ -72,7 +72,7 @@ impl Query {
         type_index: TypeIndex,
         before: Option<TxIndex>,
         pin: &SafeLengths,
-    ) -> Result<impl DoubleEndedIterator<Item = brk_error::Result<TxIndex>> + '_> {
+    ) -> Result<impl DoubleEndedIterator<Item = bitview_error::Result<TxIndex>> + '_> {
         debug_assert!(
             type_index < pin.lengths().to_type_index(output_type),
             "a found address is published"
@@ -128,7 +128,7 @@ impl Query {
             .addr_tx_history(output_type, type_index, before, pin)?
             .rev()
             .take(limit)
-            .collect::<brk_error::Result<Vec<_>>>()?;
+            .collect::<bitview_error::Result<Vec<_>>>()?;
         let anchor = txindices
             .first()
             .map(|txindex| -> Result<_> {

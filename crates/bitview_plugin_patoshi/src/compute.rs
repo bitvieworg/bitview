@@ -6,9 +6,9 @@ use bitview_plugin_indexer::Indexer;
 use bitview_plugin_mappings::HeightOfVec;
 use bitview_primitives::{TxInIndex, TxOutIndex};
 use bitview_traversable::Traversable;
-use brk_error::Result;
+use bitview_error::Result;
 use bitview_primitives::Boolean;
-use brk_types::{Height, OutputType, Sats, Version};
+use bitview_primitives::{Height, OutputType, Sats, Version};
 use vecdb::{AnyVec, ReadableVec, VecIndex, WritableVec};
 
 use crate::{Dependencies, Vecs, detect};

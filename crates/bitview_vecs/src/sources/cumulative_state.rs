@@ -1,6 +1,6 @@
 use std::ops::AddAssign;
 
-use brk_types::Height;
+use bitview_primitives::Height;
 use vecdb::{AnyVec, PcoVecValue, ReadableVec, VecValue, WritableVec};
 
 use crate::CachedSeries;

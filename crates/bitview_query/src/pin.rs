@@ -5,7 +5,7 @@ use std::{ops::Deref, sync::Arc};
 use bitview_plugin_indexer::SafeLengths;
 use bitview_primitives::{DifficultyEpoch, HalvingEpoch, Index, Lengths};
 #[cfg(feature = "full-api")]
-use brk_types::{BlockHash, Height};
+use bitview_primitives::{BlockHash, Height};
 #[cfg(feature = "full-api")]
 use vecdb::VecIndex;
 use vecdb::{ReadBounds, ReadScope, ReadableVec};

@@ -1,5 +1,5 @@
 use bitview_traversable::Traversable;
-use brk_types::{Cents, Height, Sats, Version};
+use bitview_primitives::{Cents, Height, Sats, Version};
 use vecdb::ReadableCloneableVec;
 
 use crate::{

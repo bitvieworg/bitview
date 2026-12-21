@@ -1,5 +1,5 @@
 use bitcoin::{TxOut, secp256k1::PublicKey};
-use brk_types::{OutputType, multisig_pushes, p2pk_push};
+use bitview_primitives::{OutputType, multisig_pushes, p2pk_push};
 
 use crate::{TxFeatureFlags, processor::txout::ProcessedOutput};
 

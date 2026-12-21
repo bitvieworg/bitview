@@ -2,8 +2,8 @@ use bitview_cohort::{AgeRange, AgeRangeId};
 use bitview_plugin_indexer::SafeLengths;
 use bitview_plugin_utxo_set::UrpdHistory;
 use bitview_primitives::{Date, Day1};
-use bitview_types::{UrpdAggregation, UrpdCohort, UrpdWeight};
-use brk_types::{BlockHash, Height, Sats, Version};
+use bitview_api::{UrpdAggregation, UrpdCohort, UrpdWeight};
+use bitview_primitives::{BlockHash, Height, Sats, Version};
 use vecdb::{AnyVec, ReadableVec};
 
 use crate::{Error, OptionData, Query, ReadPin, Result, check_bound};

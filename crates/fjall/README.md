@@ -1,4 +1,4 @@
-# brk_fjall
+# bitview_fjall
 
 BRK's table-only specialization of [Fjall](https://github.com/fjall-rs/fjall).
 Its Rust library name remains `fjall`.

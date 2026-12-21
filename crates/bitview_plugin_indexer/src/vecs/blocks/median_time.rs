@@ -1,4 +1,4 @@
-use brk_types::Timestamp;
+use bitview_primitives::Timestamp;
 use vecdb::{AnyVec, ReadableVec, WritableVec};
 
 use super::BlocksVecs;

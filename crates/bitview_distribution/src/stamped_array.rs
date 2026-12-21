@@ -1,5 +1,5 @@
-use brk_error::Result;
-use brk_types::{CentsSats, Height, Version};
+use bitview_error::Result;
+use bitview_primitives::{CentsSats, Height, Version};
 use vecdb::{
     AnyStoredVec, AnyVec, BytesVec, BytesVecValue, Database, ImportOptions, ImportableVec,
     MutableVec, ReadableVec, Stamp, WritableVec,

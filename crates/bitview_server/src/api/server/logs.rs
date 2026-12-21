@@ -1,6 +1,6 @@
 use axum::{extract::Query, http::HeaderMap, response::Response};
-use bitview_types::{LogLevel, LogLine, Logs};
-use brk_logger::{Line, Recent};
+use bitview_api::{LogLevel, LogLine, Logs};
+use bitview_logger::{Line, Recent};
 use schemars::JsonSchema;
 use serde::Deserialize;
 use tracing::Level;
@@ -25,7 +25,7 @@ pub async fn get(
     Query(query): Query<LogsQuery>,
     RequestState(state): RequestState,
 ) -> Result<Response> {
-    let started = brk_logger::started().as_millisecond();
+    let started = bitview_logger::started().as_millisecond();
     // A cursor from another process (before a restart) counts nothing here: every kept line.
     let from = match query.after.as_deref().map(cursor).transpose()? {
         Some((process, seq)) if process == started => Some(seq),
@@ -35,7 +35,7 @@ pub async fn get(
         started,
         next,
         lines,
-    } = brk_logger::recent(from);
+    } = bitview_logger::recent(from);
     let started = started.as_millisecond();
     let logs = Logs {
         started_unix_ms: started,

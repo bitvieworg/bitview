@@ -12,7 +12,7 @@ pub mod script_sig;
 pub mod witness;
 
 use bitcoin::TxIn;
-use brk_types::OutputType;
+use bitview_primitives::OutputType;
 
 use super::scan::TxScan;
 

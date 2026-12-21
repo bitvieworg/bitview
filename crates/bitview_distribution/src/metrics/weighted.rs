@@ -10,8 +10,8 @@ use bitview_vecs::{
     ops::{Quotient, SideShare},
     shapes::Windows,
 };
-use brk_error::Result;
-use brk_types::{Cents, Height, Sats, Version};
+use bitview_error::Result;
+use bitview_primitives::{Cents, Height, Sats, Version};
 use vecdb::{
     BinaryTransform, Database, ReadableBoxedVec, ReadableCloneableVec, Rw, StorageMode,
 };

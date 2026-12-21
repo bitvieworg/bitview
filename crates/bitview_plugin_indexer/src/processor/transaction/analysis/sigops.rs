@@ -1,5 +1,5 @@
 use bitcoin::{TxIn, constants::WITNESS_SCALE_FACTOR};
-use brk_types::{OutputType, SigOpCount, SigOps32};
+use bitview_primitives::{OutputType, SigOpCount, SigOps32};
 
 use crate::processor::txout::ProcessedOutput;
 

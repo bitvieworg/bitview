@@ -1,5 +1,5 @@
 use bitview_plugin::ImportContext;
-use brk_error::Result;
+use bitview_error::Result;
 use vecdb::{ImportableVec, PcoVec};
 
 use super::{STORAGE, Vecs};

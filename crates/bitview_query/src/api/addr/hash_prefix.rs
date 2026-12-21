@@ -1,8 +1,9 @@
 use std::ops::Bound;
 
 use bitview_primitives::AddrHash;
-use bitview_types::AddressHashPrefixMatches;
-use brk_types::{Address, AddressOutputType};
+use bitview_api::AddressHashPrefixMatches;
+use bitview_primitives::Address;
+use bitview_api::AddressOutputType;
 
 use crate::{Error, Query, Result};
 

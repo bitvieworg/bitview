@@ -1,6 +1,6 @@
 use bitview_plugin_mappings::{HeightOfVec, Vecs as MappingsVecs};
-use brk_error::Result;
-use brk_types::Version;
+use bitview_error::Result;
+use bitview_primitives::Version;
 use vecdb::Database;
 
 use super::{SpendingIndex, Vecs};

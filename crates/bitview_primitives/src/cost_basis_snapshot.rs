@@ -1,4 +1,4 @@
-use brk_types::{Cents, CentsSats};
+use crate::{Cents, CentsSats};
 
 use crate::{CentsSquaredSats, SupplyState};
 

@@ -1,10 +1,8 @@
 use aide::axum::{ApiRouter, routing::get_with};
 use axum::{extract::Path, http::HeaderMap};
-use bitview_types::ReplacementNode;
-use brk_types::{
-    BlockTemplate, MempoolBlockContent, MempoolBlockDiff, MempoolBlockHash, MempoolBlockIndex,
-    MempoolInfo, MempoolTxSummary, Txid,
-};
+use bitview_api::ReplacementNode;
+use bitview_primitives::Txid;
+use bitview_api::{BlockTemplate, MempoolBlockContent, MempoolBlockDiff, MempoolBlockHash, MempoolBlockIndex, MempoolInfo, MempoolTxSummary};
 use schemars::JsonSchema;
 use serde::Deserialize;
 
@@ -21,14 +19,14 @@ use crate::{
 
 #[derive(Deserialize, JsonSchema)]
 struct MempoolBlockParam {
-    #[serde(deserialize_with = "bitview_types::de_plain")]
+    #[serde(deserialize_with = "bitview_api::de_plain")]
     index: MempoolBlockIndex,
 }
 
 /// The block and the content token a client holds for it.
 #[derive(Deserialize, JsonSchema)]
 struct MempoolBlockDiffParam {
-    #[serde(deserialize_with = "bitview_types::de_plain")]
+    #[serde(deserialize_with = "bitview_api::de_plain")]
     index: MempoolBlockIndex,
     /// The `hash` of the client's copy, from the block or a previous diff
     since: MempoolBlockHash,

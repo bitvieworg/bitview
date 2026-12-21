@@ -5,7 +5,7 @@
 use std::fmt;
 
 use bitview_primitives::{Index, SeriesName};
-use bitview_types::{ComputeSelection, Format, MAX_FORMULA_BYTES, SeriesList, SeriesSelection};
+use bitview_api::{ComputeSelection, Format, MAX_FORMULA_BYTES, SeriesList, SeriesSelection};
 use itoa::Buffer;
 use vecdb::{BoundedVec, Formattable};
 

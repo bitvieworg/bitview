@@ -1,7 +1,7 @@
 use bitview_plugin_indexer::SafeLengths;
 use bitview_primitives::{Date, Day1};
-use bitview_types::{UtxoChanges, UtxoOrigins, UtxoSet, UtxoSetDiff};
-use brk_types::{Bitcoin, BlockHash, Height, Sats};
+use bitview_api::{UtxoChanges, UtxoOrigins, UtxoSet, UtxoSetDiff};
+use bitview_primitives::{Bitcoin, BlockHash, Height, Sats};
 use bytes::Bytes;
 use rustc_hash::FxHashMap;
 use statedb::{Reader, View};

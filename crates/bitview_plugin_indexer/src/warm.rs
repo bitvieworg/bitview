@@ -1,7 +1,7 @@
 use std::sync::Arc;
 
 use bitview_primitives::{AddrHash, TypeIndex};
-use brk_types::{OutputType, Transaction, TxidPrefix};
+use bitview_primitives::{OutputType, Transaction, TxidPrefix};
 use rayon::prelude::*;
 use vecdb::{ReadMode, StorageMode};
 

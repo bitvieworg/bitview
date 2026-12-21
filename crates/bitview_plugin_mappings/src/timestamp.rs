@@ -5,9 +5,9 @@ use bitview_primitives::{
 };
 use bitview_traversable::Traversable;
 use bitview_vecs::{IndexSources, RangeMapVec, shapes::PerResolution};
-use brk_error::Result;
-use brk_exit::Exit;
-use brk_types::{Height, Timestamp};
+use bitview_error::Result;
+use bitview_exit::Exit;
+use bitview_primitives::{Height, Timestamp};
 use derive_more::{Deref, DerefMut};
 use vecdb::{
     Budgeted, ComputeVec, IndexVec, PcoVec, ReadableBoxedVec, ReadableVec, Rw, StorageMode, Version,
@@ -62,11 +62,11 @@ macro_rules! define_timestamps {
                         ),)*
                         halving_epoch: BoundaryTimestampVec::new(
                             raw_timestamps.clone(),
-                            brk_types::chain().halving_interval as usize,
+                            bitview_primitives::chain().halving_interval as usize,
                         ),
                         difficulty_epoch: BoundaryTimestampVec::new(
                             raw_timestamps,
-                            brk_types::chain().difficulty_interval as usize,
+                            bitview_primitives::chain().difficulty_interval as usize,
                         ),
                     },
                 }

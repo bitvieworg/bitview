@@ -1,8 +1,8 @@
 use bitview_compute::FixedRatio;
 use bitview_primitives::Ratio;
 use bitview_traversable::Traversable;
-use brk_error::Result;
-use brk_types::Version;
+use bitview_error::Result;
+use bitview_primitives::Version;
 use vecdb::{Database, Rw, StorageMode};
 
 use crate::{IndexSources, LazyPerBlock, PerBlock, RatioValue, ops::FixedToRatio};

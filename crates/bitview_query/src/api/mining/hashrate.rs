@@ -1,5 +1,5 @@
-use bitview_types::{DifficultyEntry, HashrateEntry, HashrateSummary, TimePeriod};
-use brk_types::{Height, TARGET_BLOCKS_PER_DAY_F64};
+use bitview_api::{DifficultyEntry, HashrateEntry, HashrateSummary, TimePeriod};
+use bitview_primitives::{Height, TARGET_BLOCKS_PER_DAY_F64};
 use vecdb::{ReadableVec, VecIndex};
 
 use super::{epochs::difficulty_epochs, start_height};

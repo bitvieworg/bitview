@@ -1,4 +1,4 @@
-use brk_types::{Height, Weight32};
+use bitview_primitives::{Height, Weight32};
 use vecdb::PcoVec;
 
 pub struct Dependencies<'a> {

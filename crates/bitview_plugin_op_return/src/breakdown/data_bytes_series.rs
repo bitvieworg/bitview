@@ -5,7 +5,7 @@ use bitview_vecs::{
     LazyPercentCumulativeRolling, LazyWindowStartVec, PerBlockCumulativeRolling, ops::Quotient,
     shapes::Windows,
 };
-use brk_types::{Height, Version};
+use bitview_primitives::{Height, Version};
 use derive_more::{Deref, DerefMut};
 use vecdb::{ReadableCloneableVec, Rw, StorageMode};
 

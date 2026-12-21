@@ -2,7 +2,7 @@ use bitview_plugin_mappings::Vecs as MappingsVecs;
 use bitview_plugin_price::Vecs as PriceVecs;
 use bitview_primitives::PartsPerMillionSigned64;
 use bitview_vecs::{LazyPercentPerBlock, ops::RelativeChange, shapes::ByLookbackPeriod};
-use brk_types::{Dollars, Height, Version};
+use bitview_primitives::{Dollars, Height, Version};
 use vecdb::{LazyDeltaVec, ReadableCloneableVec};
 
 pub type Returns = ByLookbackPeriod<LazyPercentPerBlock<PartsPerMillionSigned64>>;

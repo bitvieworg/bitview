@@ -1,9 +1,9 @@
 use std::path::Path;
 
 use bitview_primitives::{TxOutIndex, TypeIndex};
-use brk_error::{Error, Result};
-use brk_store::Store;
-use brk_types::{OutputType, Sats, StoreValue, TxIndex, TxidPrefix};
+use bitview_error::{Error, Result};
+use bitview_store::Store;
+use bitview_primitives::{OutputType, Sats, StoreValue, TxIndex, TxidPrefix};
 use vecdb::{Bytes, OverflowVecValue};
 
 use super::cuckoo_utxo::CuckooUtxos;
@@ -50,7 +50,7 @@ impl UtxoKey {
     }
 }
 
-brk_types::impl_store_value!(UtxoKey, [u8; 10]);
+bitview_primitives::impl_store_value!(UtxoKey, [u8; 10]);
 
 /// A large value's marker in the entry: its value is in the overflow store.
 pub(super) const LARGE: u32 = u32::MAX;
@@ -137,7 +137,7 @@ impl Utxo {
     }
 }
 
-brk_types::impl_store_value!(Utxo, [u8; 18]);
+bitview_primitives::impl_store_value!(Utxo, [u8; 18]);
 
 /// Every output not spent yet but OP_RETURN ones: an entry each with what resolving an input needs,
 /// in one lookup, and for a large value its overflow record, which inserts and removals keep

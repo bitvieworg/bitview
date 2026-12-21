@@ -1,4 +1,4 @@
-use brk_types::BlockHash;
+use bitview_primitives::BlockHash;
 
 use super::{
     transaction::analysis::TransactionAnalysis,

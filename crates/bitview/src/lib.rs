@@ -11,12 +11,12 @@ use std::{sync::mpsc::sync_channel, thread};
 
 use bitview_query::AsyncQuery;
 use bitview_server::{Server, ServerConfig};
-use brk_exit::Exit;
-use brk_logger::init;
+use bitview_exit::Exit;
+use bitview_logger::init;
 #[cfg(feature = "full-api")]
-use brk_mempool::{Mempool, audit::AuditStore};
-use brk_reader::Reader;
-use brk_rpc::Client;
+use bitview_mempool::{Mempool, audit::AuditStore};
+use bitview_reader::Reader;
+use bitview_rpc::Client;
 use tokio::runtime::Builder;
 use tracing::{debug, error, info, warn};
 use vecdb::{Budgeted, ReadOnlyClone};
@@ -62,7 +62,7 @@ pub struct RunConfig {
 /// Runs the Bitview daemon process with the supplied composition: reads the
 /// configuration file and arguments, initializes logging and the shutdown handler,
 /// then serves until exit.
-pub fn run<P>(import: impl FnMut(ImportContext<'_>, &Reader) -> brk_error::Result<P>) -> Result<()>
+pub fn run<P>(import: impl FnMut(ImportContext<'_>, &Reader) -> bitview_error::Result<P>) -> Result<()>
 where
     P: ComputePluginSet + ReadOnlyClone,
     P::ReadOnly: QueryPluginSet + 'static,
@@ -127,7 +127,7 @@ pub fn raise_fd_limit() -> io::Result<()> {
 fn run_with<P>(
     config: RunConfig,
     exit: Exit,
-    mut import: impl FnMut(ImportContext<'_>, &Reader) -> brk_error::Result<P>,
+    mut import: impl FnMut(ImportContext<'_>, &Reader) -> bitview_error::Result<P>,
 ) -> Result<()>
 where
     P: ComputePluginSet + ReadOnlyClone,
@@ -209,7 +209,7 @@ where
         // The indexer first; what it can't give (a parent above its tip, or a script it reads
         // from a block file that won't read), Core's UTXO set.
         let indexer = query.sync(|q| q.indexer_prevout_resolver());
-        let node = brk_mempool::rpc_resolver(client.clone());
+        let node = bitview_mempool::rpc_resolver(client.clone());
         let resolver = move |holes: &[_]| {
             let mut resolved = indexer(holes);
             let rest: Vec<_> = holes

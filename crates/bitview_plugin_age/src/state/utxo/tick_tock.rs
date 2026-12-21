@@ -1,7 +1,7 @@
 use bitview_cohort::{AgeRange, AgeRangeId};
 use bitview_distribution::walk::Block;
 use bitview_primitives::{CoinDays, CostBasisSnapshot};
-use brk_types::{ONE_DAY_IN_SEC_F64, Sats};
+use bitview_primitives::{ONE_DAY_IN_SEC_F64, Sats};
 
 use super::UTXOStates;
 use crate::state::supply;

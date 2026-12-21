@@ -8,10 +8,9 @@ use crate::{IndexSetPattern, index_to_field_name};
 pub(crate) fn generate_imports(output: &mut String) {
     output.push_str(
         r#"pub use bitview_catalog::*;
+pub use bitview_api::*;
 pub use bitview_cohort::*;
 pub use bitview_primitives::*;
-pub use bitview_types::*;
-pub use brk_types::*;
 use crate::{
     BitviewClientBase, BitviewClientOptions, BitviewError, DateSeriesEndpoint, FormatResponse, Node,
     Result, SeriesEndpoint, SeriesValue, address::validate_address_payload_for_type,

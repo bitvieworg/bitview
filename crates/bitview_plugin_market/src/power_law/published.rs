@@ -1,7 +1,7 @@
 //! The published lines, each a closed formula of the block's day (UTC) with its author's constants.
 
 use bitview_primitives::{Day1, genesis_day};
-use brk_types::{Cents, Height};
+use bitview_primitives::{Cents, Height};
 
 /// 2012-01-01, where the Rainbow chart's days start.
 const RAINBOW_START: u16 = 1095;

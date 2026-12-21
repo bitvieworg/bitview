@@ -89,7 +89,7 @@ export CARGO_RESOLVER_INCOMPATIBLE_PUBLISH_AGE=allow
 # bitview_website embeds ignored assets through symlinks, so Cargo requires
 # --allow-dirty even when the Git worktree itself is clean. Publish its
 # workspace dependencies first so Cargo can resolve the packaged crate.
-publish_release_selection "brk_logger" --package brk_logger
+publish_release_selection "bitview_logger" --package bitview_logger
 publish_release_selection "bitview_http" --package bitview_http
 
 PUBLISH_LOG=$(mktemp -t brk-rust-publish)

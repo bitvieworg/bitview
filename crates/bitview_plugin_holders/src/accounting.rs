@@ -1,5 +1,5 @@
 use bitview_primitives::{CentsSquaredSats, CoinDays, Count};
-use brk_types::{Cents, CentsSats, Sats};
+use bitview_primitives::{Cents, CentsSats, Sats};
 use derive_more::AddAssign;
 
 /// Additive accounting inputs from disjoint age bands at one height.

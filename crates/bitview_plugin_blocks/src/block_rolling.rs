@@ -1,8 +1,8 @@
 use bitview_compute::{NumericValue, Quantity};
 use bitview_traversable::{Compact, Traversable};
 use bitview_vecs::{IndexSources, LazyWindowStartVec, PerBlockRolling, shapes::Windows};
-use brk_error::Result;
-use brk_types::{Height, Version};
+use bitview_error::Result;
+use bitview_primitives::{Height, Version};
 use derive_more::{Deref, DerefMut};
 use schemars::JsonSchema;
 use vecdb::{Database, LazyVec, PcoVec, PcoVecValue, Rw, StorageMode};

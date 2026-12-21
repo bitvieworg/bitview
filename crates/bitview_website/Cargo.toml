@@ -24,7 +24,7 @@ tracing = { workspace = true }
 flate2 = { workspace = true }
 
 [dev-dependencies]
-brk_logger = { workspace = true }
+bitview_logger = { workspace = true }
 # The example's server: a multi-thread runtime and its layers.
 tokio = { workspace = true, features = ["macros", "net", "rt-multi-thread"] }
 tower-http = { workspace = true, features = ["cors", "timeout", "trace"] }

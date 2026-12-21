@@ -7,7 +7,7 @@ use axum::{
     response::{IntoResponse, Response},
 };
 use bitview_http::CachePolicy;
-use bitview_types::{DiskUsage, Health, HealthStatus, Logs, ServerVersion, SyncStatus};
+use bitview_api::{DiskUsage, Health, HealthStatus, Logs, ServerVersion, SyncStatus};
 use jiff::Timestamp;
 
 use super::AppState;

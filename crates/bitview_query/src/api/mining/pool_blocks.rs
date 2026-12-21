@@ -1,8 +1,8 @@
 use std::{hash::Hasher, sync::Arc};
 
 use bitview_primitives::PoolSlug;
-use bitview_types::BlockInfoV1;
-use brk_types::{BlockHash, Height, TagHasher};
+use bitview_api::BlockInfoV1;
+use bitview_primitives::{BlockHash, Height, TagHasher};
 use vecdb::ReadableVec;
 
 use crate::{
@@ -17,7 +17,7 @@ pub struct ResolvedPoolBlocks {
     activity_anchor: Option<BlockHash>,
     stale: Arc<StaleBlocks>,
     settled: bool,
-    audits: Vec<Option<brk_mempool::audit::Summary>>,
+    audits: Vec<Option<bitview_mempool::audit::Summary>>,
 }
 
 impl ResolvedPoolBlocks {

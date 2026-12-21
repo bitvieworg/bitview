@@ -2,7 +2,7 @@ use bitview_cohort::AgeRange;
 use bitview_compute::{CohortAccounting, collect_age_range, weighted_age_aggregates};
 use bitview_plugin_age::AccountingSources;
 use bitview_primitives::{BoundedRatio, CoinDays, Float64, PerDay};
-use brk_types::{Bitcoin, Height, Sats, Timestamp};
+use bitview_primitives::{Bitcoin, Height, Sats, Timestamp};
 use rayon::prelude::{IntoParallelIterator, ParallelIterator};
 use vecdb::ReadableVec;
 

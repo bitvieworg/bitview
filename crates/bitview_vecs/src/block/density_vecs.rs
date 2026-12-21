@@ -1,7 +1,7 @@
 use bitview_primitives::PartsPerMillion32;
 use bitview_traversable::Traversable;
-use brk_error::Result;
-use brk_types::Version;
+use bitview_error::Result;
+use bitview_primitives::Version;
 use vecdb::{AnyStoredVec, Database, Rw, StorageMode, WritableVec};
 
 use crate::{CachedSeries, IndexSources, LazyPercentPerBlock, import_cached};

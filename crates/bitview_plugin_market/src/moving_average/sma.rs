@@ -2,7 +2,7 @@ use bitview_compute::{AverageWindow, Retained};
 use bitview_primitives::{Multiple, PriceRatio};
 use bitview_traversable::Traversable;
 use bitview_vecs::{CachedSeries, LazyIndexedVec, LazyPerBlock, Price, PriceWithRatio};
-use brk_types::{Cents, Version};
+use bitview_primitives::{Cents, Version};
 use vecdb::{Ident, LazyVec, ReadableCloneableVec, Rw, StorageMode};
 
 use bitview_plugin_mappings::Vecs as MappingsVecs;

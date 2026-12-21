@@ -4,7 +4,7 @@ use bitview_vecs::{
     LazyPerBlock, LazyPercentCumulativeRolling, Price, ValuePerBlockCumulativeRolling,
     ValuePerBlockFull,
 };
-use brk_types::Cents;
+use bitview_primitives::Cents;
 use vecdb::{Rw, StorageMode};
 
 #[derive(Traversable)]

@@ -1,8 +1,8 @@
 use std::{collections::BTreeMap, path::PathBuf};
 
 use bitview_primitives::Day1;
-use brk_error::Result;
-use brk_types::{Height, Version};
+use bitview_error::Result;
+use bitview_primitives::{Height, Version};
 use rangeindex::RangeMap;
 use schemars::JsonSchema;
 use vecdb::{

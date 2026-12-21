@@ -5,7 +5,7 @@ use bitview_plugin_holders::Vecs as HoldersVecs;
 use bitview_plugin_mappings::Vecs as MappingsVecs;
 use bitview_plugin_price::Vecs as PriceVecs;
 use bitview_vecs::OpenDayBook;
-use brk_error::Result;
+use bitview_error::Result;
 
 use crate::{PowerLaw, STORAGE, Vecs, components, extremes, inner, pendulum};
 

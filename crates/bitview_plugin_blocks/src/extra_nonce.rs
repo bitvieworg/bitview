@@ -1,6 +1,6 @@
 use bitcoin::{CompactTarget, Target};
 use bitview_primitives::{Count, Difficulty};
-use brk_types::{CoinbaseTag, Height};
+use bitview_primitives::{CoinbaseTag, Height};
 
 /// `coinbase_extra_nonce` (its rule: `Vecs::coinbase_extra_nonce`). The indexer keeps each block's
 /// difficulty, not its `nBits`, so the first push is matched through the difficulty it encodes:

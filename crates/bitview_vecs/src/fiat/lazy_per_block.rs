@@ -1,5 +1,5 @@
 use bitview_compute::NumericValue;
-use brk_types::{Dollars, Height, Version};
+use bitview_primitives::{Dollars, Height, Version};
 use vecdb::{Convert, Ident, ReadableCloneableVec};
 
 use crate::{Fiat, FiatType, IndexSources, LazyPerBlock};

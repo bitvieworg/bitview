@@ -1,6 +1,6 @@
 use std::ops::{Add, AddAssign, Sub, SubAssign};
 
-use brk_types::{Cents, CentsSats};
+use crate::{Cents, CentsSats};
 use schemars::JsonSchema;
 use serde::{Deserialize, Serialize};
 
@@ -110,4 +110,4 @@ impl From<usize> for CentsSquaredSats {
     }
 }
 
-brk_types::impl_int_format!(CentsSquaredSats);
+crate::impl_int_format!(CentsSquaredSats);

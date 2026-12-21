@@ -90,4 +90,4 @@ impl From<BoundedRatio> for f32 {
     }
 }
 
-brk_types::impl_int_format!(BoundedRatio, nullable);
+crate::impl_int_format!(BoundedRatio, nullable);

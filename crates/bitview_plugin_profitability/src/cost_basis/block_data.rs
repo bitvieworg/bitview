@@ -1,7 +1,7 @@
 use bitview_distribution::state::cost_basis::PercentileResult;
 use bitview_primitives::PartsPerMillion32;
 use bitview_vecs::Density;
-use brk_types::Cents;
+use bitview_primitives::Cents;
 
 pub struct CostBasisBlockData {
     pub percentiles: PercentileResult,

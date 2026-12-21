@@ -1,5 +1,5 @@
 use bitview_traversable::Traversable;
-use brk_types::Cents;
+use bitview_primitives::Cents;
 use vecdb::{Rw, StorageMode};
 
 use bitview_vecs::{PerBlock, Price};

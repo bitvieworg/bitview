@@ -2,11 +2,11 @@ use std::sync::Arc;
 
 use bitview_plugin_addresses::{BalanceTables, Breakdown};
 use bitview_primitives::Date;
-use bitview_types::{
+use bitview_api::{
     AddressBreakdown, AddressBreakdownBins, AddressBreakdownGroup, ExposedBalanceBins,
     ExposedBalances,
 };
-use brk_types::{Bitcoin, BlockHash, Height, Sats};
+use bitview_primitives::{Bitcoin, BlockHash, Height, Sats};
 use serde::Serialize;
 use vecdb::{ReadMode, ReadableVec};
 

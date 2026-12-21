@@ -2,9 +2,9 @@ use std::path::Path;
 
 use bitview_primitives::Index;
 use bitview_traversable::Traversable;
-use brk_error::Result;
-use brk_reader::Reader;
-use brk_types::{Height, Version};
+use bitview_error::Result;
+use bitview_reader::Reader;
+use bitview_primitives::{Height, Version};
 use rayon::prelude::*;
 use vecdb::{AnyStoredVec, AnyVec, Database, Rw, Stamp, StorageMode};
 

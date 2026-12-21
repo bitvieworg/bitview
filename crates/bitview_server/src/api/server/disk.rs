@@ -1,5 +1,5 @@
 use axum::{http::HeaderMap, response::Response};
-use bitview_types::DiskUsage;
+use bitview_api::DiskUsage;
 
 use crate::{answer::Answer, params::Empty, request_state::RequestState};
 

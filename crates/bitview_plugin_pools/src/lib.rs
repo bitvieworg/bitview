@@ -18,7 +18,7 @@ use bitview_plugin::{Plugin, PluginId, PluginStorage};
 use bitview_primitives::{Count, PoolSlug, Pools};
 use bitview_traversable::{AnyExportableVec, AnyStoredVec, Traversable, TreeNode};
 use bitview_vecs::{CumulativeRolling, DayVec, PerBlockCumulativeRolling};
-use brk_types::Height;
+use bitview_primitives::Height;
 use vecdb::{BytesVec, Database, Rw, StorageMode, Version};
 
 use concentration::Concentration;

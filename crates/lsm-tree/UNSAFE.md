@@ -18,5 +18,5 @@ instead of reading out of bounds.
 ## Checks
 
 ```bash
-cargo clippy -p brk_lsm_tree --all-targets --all-features -- -D warnings
+cargo clippy -p bitview_lsm_tree --all-targets --all-features -- -D warnings
 ```

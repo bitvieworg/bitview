@@ -1,5 +1,5 @@
 use crate::{addr::FundedAddressData, block::ReceivedSummary};
-use brk_types::{OutputType, Sats};
+use bitview_primitives::{OutputType, Sats};
 use derive_more::AddAssign;
 
 use super::{

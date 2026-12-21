@@ -8,8 +8,8 @@ use bitview_distribution::{
 use bitview_plugin::UpdateContext;
 use bitview_primitives::CoinBlocks;
 use bitview_traversable::Traversable;
-use brk_error::Result;
-use brk_types::{CentsSats, Height, Sats, Timestamp, Version};
+use bitview_error::Result;
+use bitview_primitives::{CentsSats, Height, Sats, Timestamp, Version};
 use rayon::prelude::*;
 use vecdb::{Database, WritableVec};
 

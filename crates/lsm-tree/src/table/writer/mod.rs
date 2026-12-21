@@ -486,7 +486,7 @@ impl<K: RecordBytes, V: RecordBytes> Writer<K, V> {
             )?;
         };
 
-        // Write the fixed-size trailer and flush buffered table bytes. BRK does
+        // Write the fixed-size trailer and flush buffered table bytes. Bitview does
         // not require storage-device barriers for crash or power-loss safety.
         drop(self.file_writer.into_inner()?);
 

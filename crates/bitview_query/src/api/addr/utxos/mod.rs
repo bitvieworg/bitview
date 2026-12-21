@@ -1,8 +1,8 @@
 use bitview_plugin_indexer::SafeLengths;
 use bitview_primitives::{TxOutIndex, TypeIndex};
-use bitview_types::Utxo;
-use brk_mempool::PendingUtxos;
-use brk_types::{Address, BlockHash, Height, OutputType, TxIndex, TxStatus, Txid, Vout};
+use bitview_api::Utxo;
+use bitview_mempool::PendingUtxos;
+use bitview_primitives::{Address, BlockHash, Height, OutputType, TxIndex, TxStatus, Txid, Vout};
 use vecdb::{ReadMode, VecIndex};
 
 use crate::{Error, OptionData, Query, Result, api::addr::parse_addr, read_sorted};
@@ -30,7 +30,7 @@ pub struct ResolvedAddrUtxos {
     confirmed: ConfirmedUtxos,
     pending: PendingUtxos,
     anchor: BlockHash,
-    /// The pending transactions' part ([`brk_mempool::Spends::token`]).
+    /// The pending transactions' part ([`bitview_mempool::Spends::token`]).
     token: u64,
 }
 
@@ -155,7 +155,7 @@ impl Query {
             .addr_unspent_outpoints(output_type, type_index)
             .ok_or_else(|| Error::updating())?
             .take(take)
-            .collect::<brk_error::Result<Vec<_>>>()?;
+            .collect::<bitview_error::Result<Vec<_>>>()?;
         if batch.len() == take {
             return Err(Error::TooManyUtxos { max: max_utxos });
         }
@@ -218,7 +218,7 @@ impl Query {
                     .addr_unspent_outpoints(output_type, type_index)
                     .ok_or_else(|| Error::updating())?
                     .take(count.saturating_add(1))
-                    .collect::<brk_error::Result<Vec<_>>>()?;
+                    .collect::<bitview_error::Result<Vec<_>>>()?;
                 if batch.len() != count {
                     return Err(Error::Internal(
                         "address state and a2u disagree on UTXO count",

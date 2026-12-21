@@ -1,6 +1,6 @@
 //! Website router for Bitview: the site embedded in the build, minified at startup.
 //!
-//! This crate provides website serving without any BRK data layer dependencies.
+//! This crate provides website serving without any Bitview data layer dependencies.
 //!
 //! See the `website` example for how to run a standalone server.
 

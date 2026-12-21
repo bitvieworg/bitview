@@ -5,8 +5,8 @@ use bitview_vecs::{
     LazyFiatPerBlockCumulativeWithSums, LazyIndexedVec, RatioRollingWindows, RollingWindows,
     ops::Quotient,
 };
-use brk_error::Result;
-use brk_types::{Cents, CentsSigned, Height};
+use bitview_error::Result;
+use bitview_primitives::{Cents, CentsSigned, Height};
 use vecdb::{ComputeVec, ReadableCloneableVec, Rw, StorageMode};
 
 use crate::section::{CohortCompute, Imports, Section};

@@ -4,8 +4,8 @@ use bitview_vecs::{
     LazyPerSecondWindows, LazyWindowStartVec, PerBlockFullFromCumulative,
     ValuePerBlockCumulativeRolling, import_cached, shapes::Windows,
 };
-use brk_error::Result;
-use brk_types::Version;
+use bitview_error::Result;
+use bitview_primitives::Version;
 use statedb::Creations;
 
 use super::{Coinbase, Pubkeys, STORAGE, Vecs, by_type, spent};

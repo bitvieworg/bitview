@@ -1,7 +1,7 @@
 use bitview_plugin_addresses::FundedAddressData;
 use bitview_primitives::{TxOutIndex, TypeIndex};
-use bitview_types::{AddressChainStats, AddressStats};
-use brk_types::{Address, Cents, Dollars, OutputType, Sats};
+use bitview_api::{AddressChainStats, AddressStats};
+use bitview_primitives::{Address, Cents, Dollars, OutputType, Sats};
 use vecdb::{ReadMode, ReadableVec};
 
 use super::parse_addr;

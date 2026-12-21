@@ -2,7 +2,7 @@ use std::{marker::PhantomData, sync::Arc};
 
 use arc_swap::ArcSwap;
 use bitview_primitives::PoolSlug;
-use brk_types::Height;
+use bitview_primitives::Height;
 use rangeindex::Pages;
 use rustc_hash::FxHashMap;
 use vecdb::{AnyVec, BytesVec, ReadOnlyClone, ReadableVec, TypedVec, VecIndex, VecValue, Version};

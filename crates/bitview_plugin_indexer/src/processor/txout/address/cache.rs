@@ -1,7 +1,7 @@
 use std::mem;
 
 use bitview_primitives::{AddrHash, TypeIndex};
-use brk_types::OutputType;
+use bitview_primitives::OutputType;
 use tracing::info;
 
 const ASSOCIATIVITY: usize = 4;

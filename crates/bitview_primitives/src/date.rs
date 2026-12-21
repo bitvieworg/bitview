@@ -1,7 +1,7 @@
 use std::{borrow::Cow, fmt, str::FromStr};
 
-use brk_error::{Error, Result as ErrorResult};
-use brk_types::Timestamp;
+use bitview_error::{Error, Result as ErrorResult};
+use crate::Timestamp;
 use jiff::{Span, Timestamp as JiffTimestamp, civil::Date as JiffDate, tz::TimeZone};
 use schemars::{JsonSchema, Schema, SchemaGenerator, json_schema};
 use serde::{

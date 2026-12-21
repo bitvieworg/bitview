@@ -14,9 +14,9 @@ use std::{
 
 use bitview::{ImportContext, UpdateContext, bootstrap};
 use bitview_default::{Aside, DefaultPlugins};
-use brk_error::{Error, Result};
-use brk_logger::register_hook;
-use brk_types::{Height, Timestamp};
+use bitview_error::{Error, Result};
+use bitview_logger::register_hook;
+use bitview_primitives::{Height, Timestamp};
 use disk::DiskMonitor;
 use parking_lot::Mutex;
 use process::{ProcessMonitor, counts};

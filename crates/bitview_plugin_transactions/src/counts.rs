@@ -7,9 +7,9 @@ use bitview_traversable::Traversable;
 use bitview_vecs::{
     IndexSources, LazyWindowStartVec, PerBlockCumulativeRolling, counter_group, shapes::Windows,
 };
-use brk_error::Result;
-use brk_exit::Exit;
-use brk_types::{Height, TxIndex, Version};
+use bitview_error::Result;
+use bitview_exit::Exit;
+use bitview_primitives::{Height, TxIndex, Version};
 use vecdb::{AnyVec, Database, ReadableVec, Rw, StorageMode, VecIndex};
 
 /// Payments: a transaction's outputs other than OP_RETURN, less one for its change when it has

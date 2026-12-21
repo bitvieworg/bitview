@@ -1,6 +1,6 @@
 use bitview_compute::ExactOrderStats;
 use bitview_primitives::{BoundedRatio, NullableCount, PartsPerMillion32};
-use brk_types::{Height, Version};
+use bitview_primitives::{Height, Version};
 use vecdb::{AnyVec, Cursor, Pco, ReadableVec, VecValue};
 
 use super::{Calibrated, Calibrations, Measures, Modes, Percentiles};
@@ -14,7 +14,7 @@ const PERCENTILES: [f64; 7] = [0.95, 0.98, 0.99, 0.995, 0.999, 0.9999, 0.99999];
 /// ranks against the blocks since, so the chain's first years, before a market price formed, set
 /// no extremes.
 fn rank_start() -> usize {
-    brk_types::chain().halving_interval as usize
+    bitview_primitives::chain().halving_interval as usize
 }
 
 /// Each block's finite share per version, by its key: the number it is stored as, which orders

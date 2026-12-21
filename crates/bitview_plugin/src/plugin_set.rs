@@ -1,7 +1,7 @@
 use std::{any::Any, sync::Arc};
 
-use brk_error::Result;
-use brk_types::Transaction;
+use bitview_error::Result;
+use bitview_primitives::Transaction;
 
 use crate::{Plugin, UpdateContext};
 

@@ -1,5 +1,5 @@
 use bitview_traversable::{Compact, Traversable};
-use brk_types::{Height, SigOps, SigOps32, TxIndex};
+use bitview_primitives::{Height, SigOps, SigOps32, TxIndex};
 use schemars::JsonSchema;
 use vecdb::{BytesVec, Formattable, PcoVec, PcoVecValue, Rw, StorageMode, VecIndex};
 

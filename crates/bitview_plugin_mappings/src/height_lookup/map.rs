@@ -1,6 +1,6 @@
 use std::{ops::Deref, sync::Arc};
 
-use brk_types::{Height, TxIndex};
+use bitview_primitives::{Height, TxIndex};
 use rangeindex::RangeMap;
 use vecdb::VecIndex;
 

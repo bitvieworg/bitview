@@ -7,7 +7,7 @@ pub use dependencies::Dependencies;
 use bitview_plugin::{Plugin, PluginId, PluginStorage};
 use bitview_primitives::Count;
 use bitview_traversable::Traversable;
-use brk_types::{Height, Version};
+use bitview_primitives::{Height, Version};
 use vecdb::{Database, PcoVec, Rw, StorageMode};
 
 const STORAGE: PluginStorage = PluginStorage::new(PluginId::new("near_full_blocks"), Version::ONE);

@@ -19,8 +19,8 @@ use bitview_plugin::{Plugin, PluginId, PluginStorage};
 use bitview_primitives::Float64;
 use bitview_traversable::Traversable;
 use bitview_vecs::{LazyPerBlock, PerBlock, Price};
-use brk_oracle::{Oracle, START_HEIGHT_FAST, VERSION as ORACLE_VERSION};
-use brk_types::{Cents, Height, Sats, Version};
+use bitview_oracle::{Oracle, START_HEIGHT_FAST, VERSION as ORACLE_VERSION};
+use bitview_primitives::{Cents, Height, Sats, Version};
 use vecdb::{Database, PcoVec, Rw, StorageMode};
 
 use crate::{ohlc::OhlcPrice, split::SplitPrice};

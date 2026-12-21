@@ -2,7 +2,7 @@ use bitcoin::{
     Amount, Script, Transaction, TxIn, TxOut, WitnessVersion, constants::WITNESS_SCALE_FACTOR,
     policy::MAX_STANDARD_TX_SIGOPS_COST, taproot::LeafVersion,
 };
-use brk_types::{Height, OutputType};
+use bitview_primitives::{Height, OutputType};
 
 use super::{super::ComputedTx, input, sigops::ComputedSigOps};
 use crate::{

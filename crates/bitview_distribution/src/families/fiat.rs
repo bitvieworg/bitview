@@ -1,8 +1,8 @@
 use bitview_plugin_mappings::Vecs as MappingsVecs;
 use bitview_traversable::Traversable;
 use bitview_vecs::{CachedSeries, FiatType, LazyFiatPerBlock};
-use brk_error::Result;
-use brk_types::{Cents, Version};
+use bitview_error::Result;
+use bitview_primitives::{Cents, Version};
 use vecdb::{Database, Rw, StorageMode, WritableVec};
 
 use super::import_stored;

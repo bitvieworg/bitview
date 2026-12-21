@@ -1,7 +1,7 @@
 use bitview_cohort::AgeRangeId;
 use bitview_compute::resolve_cohort_weight;
 use bitview_primitives::BoundedRatio;
-use brk_types::{Height, Sats};
+use bitview_primitives::{Height, Sats};
 use vecdb::{ReadableBoxedVec, ReadableVec, StorageMode};
 
 use crate::Vecs;

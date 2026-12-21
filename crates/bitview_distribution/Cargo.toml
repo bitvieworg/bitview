@@ -16,12 +16,11 @@ bitview_vecs = { workspace = true }
 bitview_plugin_mappings = { workspace = true }
 bitview_cohort = { workspace = true, features = ["storage"] }
 bitview_traversable = { workspace = true }
-brk_types = { workspace = true, features = ["storage"] }
 derive_more = { workspace = true }
 schemars = { workspace = true }
 vecdb = { workspace = true, features = ["pco"] }
 rayon = { workspace = true }
 tracing = { workspace = true }
 bitview_plugin_indexer = { workspace = true }
-brk_error = { workspace = true, features = ["vecdb"] }
-brk_exit = { workspace = true }
+bitview_error = { workspace = true, features = ["vecdb"] }
+bitview_exit = { workspace = true }

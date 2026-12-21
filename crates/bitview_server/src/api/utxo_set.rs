@@ -2,7 +2,7 @@ use aide::axum::{ApiRouter, routing::get_with};
 use axum::{body::Bytes, extract::Path, http::HeaderMap, response::Response};
 use bitview_primitives::BlockHashPrefix;
 use bitview_query::{Result as QueryResult, UtxoSetPoint};
-use bitview_types::{HeightOrDate, UtxoSet, UtxoSetDiff};
+use bitview_api::{HeightOrDate, UtxoSet, UtxoSetDiff};
 use schemars::JsonSchema;
 use serde::Deserialize;
 

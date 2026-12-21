@@ -1,8 +1,8 @@
 use bitview_plugin_mappings::Vecs as MappingsVecs;
 use bitview_primitives::{CentsFract, PriceRatio};
 use bitview_vecs::{LazyPerBlock, PriceWithRatio, import_cached};
-use brk_error::Result;
-use brk_types::{Cents, Height, Version};
+use bitview_error::Result;
+use bitview_primitives::{Cents, Height, Version};
 use vecdb::{Convert, Database, Ident, LazyVec, ReadableCloneableVec};
 
 use super::{

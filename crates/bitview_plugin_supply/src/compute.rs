@@ -1,7 +1,7 @@
 use bitview_plugin::{ComputePlugin, UpdateContext, compute_items};
 use bitview_plugin_indexer::{genesis_output, overwritten_output};
-use brk_error::Result;
-use brk_types::Sats;
+use bitview_error::Result;
+use bitview_primitives::Sats;
 
 use crate::{Dependencies, Vecs};
 

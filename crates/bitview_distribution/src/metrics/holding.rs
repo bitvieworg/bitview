@@ -8,7 +8,7 @@ use bitview_vecs::{
     LazyFiatPerBlock, LazyIndexedVec, LazyRatioPerBlock, LazyRollingDeltasAmountFromHeight,
     LazyRollingDeltasFiatFromHeight, LazySpotValuePerBlock,
 };
-use brk_types::{Cents, CentsSigned, Height, Sats, SatsSigned, Version};
+use bitview_primitives::{Cents, CentsSigned, Height, Sats, SatsSigned, Version};
 use vecdb::ReadableCloneableVec;
 
 /// A part of a cohort quantity and its share of the cohort's whole.

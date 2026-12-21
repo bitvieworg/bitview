@@ -1,5 +1,5 @@
 use bitview_cohort::AmountRangeId;
-use brk_types::{Cents, OutputType};
+use bitview_primitives::{Cents, OutputType};
 
 use crate::{
     addr::{AddrReceivePreState, AddrReceiveStatus, Calendar, FundedAddressData, MemberState},

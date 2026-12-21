@@ -6,7 +6,7 @@ use axum::{
     middleware::Next,
 };
 use bitview_http::CachePolicy;
-use brk_error::Updating;
+use bitview_error::Updating;
 use tracing::{error, info};
 
 pub(crate) async fn respond(request: Request<Body>, next: Next) -> Response<Body> {
