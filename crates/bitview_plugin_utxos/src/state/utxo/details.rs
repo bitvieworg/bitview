@@ -1,6 +1,6 @@
 use crate::{block::BlockDelta, state::UTXOStates};
 use bitview_primitives::{CostBasisSnapshot, SupplyState};
-use brk_types::{Cents, OutputType};
+use bitview_primitives::{Cents, OutputType};
 
 impl UTXOStates {
     /// Removes an output that left the set without being spent: supply and realized cap drop,

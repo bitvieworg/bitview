@@ -1,6 +1,6 @@
 use bitview_traversable::Traversable;
 use bitview_vecs::{LazyWindowStartVec, WindowStarts, shapes::Windows};
-use brk_types::{Height, Timestamp, Version};
+use bitview_primitives::{Height, Timestamp, Version};
 use vecdb::ReadableBoxedVec;
 
 /// Declares every trailing duration once: field, id suffix and length in days.

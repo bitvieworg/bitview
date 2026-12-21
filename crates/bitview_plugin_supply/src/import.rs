@@ -11,8 +11,8 @@ use bitview_vecs::{
     LazyRollingDeltasFiatFromHeight, LazyWindowStartVec, PricedSum, ValuePerBlockCumulativeRolling,
     ops::Quotient, shapes::Windows,
 };
-use brk_error::Result;
-use brk_types::{Cents, Height, Sats, Version};
+use bitview_error::Result;
+use bitview_primitives::{Cents, Height, Sats, Version};
 use vecdb::{
     BinaryTransform, Convert, Ident, IndexVec, LazyDeltaVec, LazyVec, ReadOnlyClone,
     ReadableCloneableVec,
@@ -152,7 +152,7 @@ impl Vecs {
 /// epoch with a subsidy (the 33rd halving, 50 BTC shifted right 33 times, is zero) and later
 /// epochs add nothing. Read once, at the first request, when the chain is set.
 static AFTER_EPOCH: LazyLock<Vec<u64>> = LazyLock::new(|| {
-    let interval = brk_types::chain().halving_interval;
+    let interval = bitview_primitives::chain().halving_interval;
     let subsidies: Vec<u64> = (0..)
         .map(|epoch| u64::from(Height::from(epoch * interval).subsidy()))
         .take_while(|&subsidy| subsidy > 0)
@@ -167,7 +167,7 @@ static AFTER_EPOCH: LazyLock<Vec<u64>> = LazyLock::new(|| {
 /// The subsidies Bitcoin's schedule sets after `height`: the rest of its halving epoch's, then
 /// every later epoch's in full.
 fn unmined(height: Height) -> Sats {
-    let epoch = (*height / brk_types::chain().halving_interval) as usize;
+    let epoch = (*height / bitview_primitives::chain().halving_interval) as usize;
     let later = AFTER_EPOCH.get(epoch).copied().unwrap_or(0);
     let epoch_rest = u64::from(height.left_before_next_halving()) - 1;
     Sats::from(epoch_rest * u64::from(height.subsidy()) + later)

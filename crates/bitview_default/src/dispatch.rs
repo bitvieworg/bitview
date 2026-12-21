@@ -4,7 +4,7 @@ use std::{
 };
 
 use bitview_plugin::UpdateContext;
-use brk_error::{Error, Result};
+use bitview_error::{Error, Result};
 use rayon::Scope;
 use tracing::error;
 

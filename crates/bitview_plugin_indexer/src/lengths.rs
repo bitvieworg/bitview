@@ -1,5 +1,5 @@
 use bitview_primitives::Lengths;
-use brk_types::Height;
+use bitview_primitives::Height;
 use vecdb::{
     AnyStoredVec, CachePolicy, PcoVec, PcoVecValue, ReadableVec, VecIndex, VecValue, WritableVec,
 };

@@ -1,6 +1,6 @@
 use std::io::{self, Write};
 
-use brk_error::Result;
+use bitview_error::Result;
 use serde_json::{Map, Value, to_writer, to_writer_pretty};
 
 use crate::{fields::Ctx, mode::Mode, path::Path};

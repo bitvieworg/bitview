@@ -1,5 +1,5 @@
 use bitview_primitives::CentsSquaredSats;
-use brk_types::{Cents, CentsSats, Sats};
+use bitview_primitives::{Cents, CentsSats, Sats};
 use vecdb::unlikely;
 
 use super::{MinimalRealizedState, RealizedOps};

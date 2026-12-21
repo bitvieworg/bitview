@@ -2,7 +2,7 @@ use bitview_cohort::AgeRange;
 use bitview_primitives::{BoundedRatio, Float, PerDay, Ratio};
 use bitview_traversable::Traversable;
 use bitview_vecs::{CachedSeries, LazyPerBlock, PerBlock};
-use brk_types::Height;
+use bitview_primitives::Height;
 use vecdb::{ReadableBoxedVec, ReadableCloneableVec, ReadableVec, Rw, StorageMode};
 
 use super::SideVecs;

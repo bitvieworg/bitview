@@ -1,7 +1,7 @@
 use bitview_primitives::{Boolean, Count, Count16};
 use bitview_traversable::{Compact, Traversable};
-use brk_error::Result;
-use brk_types::{Height, TxIndex, Version};
+use bitview_error::Result;
+use bitview_primitives::{Height, TxIndex, Version};
 use vecdb::{Database, ImportableVec, PcoVec, Rw, StorageMode, StoredVec};
 
 /// A per-block transaction count, stored in 2 bytes per block and published as `Count`.

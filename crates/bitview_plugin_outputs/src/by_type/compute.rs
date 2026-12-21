@@ -3,8 +3,8 @@ use std::iter;
 use bitview_cohort::OutputTypeId;
 use bitview_plugin_indexer::Indexer;
 use bitview_vecs::{CoinbasePolicy, compute_type_counts};
-use brk_error::Result;
-use brk_exit::Exit;
+use bitview_error::Result;
+use bitview_exit::Exit;
 use vecdb::{AnyVec, VecIndex};
 
 use super::Vecs;

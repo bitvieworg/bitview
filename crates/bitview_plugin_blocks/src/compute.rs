@@ -1,7 +1,7 @@
 use bitview_plugin::{ComputePlugin, UpdateContext, compute_items};
 use bitview_primitives::{Count, Work};
-use brk_error::Result;
-use brk_types::SigOps;
+use bitview_error::Result;
+use bitview_primitives::SigOps;
 use rayon::join;
 
 use super::Vecs;

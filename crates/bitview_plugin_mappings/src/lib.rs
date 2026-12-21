@@ -30,7 +30,7 @@ use bitview_primitives::{
 };
 use bitview_traversable::Traversable;
 use bitview_vecs::IndexSources;
-use brk_types::{Height, OutputType, TxIndex, Version};
+use bitview_primitives::{Height, OutputType, TxIndex, Version};
 use vecdb::{Database, Rw, StorageMode};
 
 use addr::{ScriptVecs, Vecs as AddressesVecs};

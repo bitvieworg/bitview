@@ -4,7 +4,7 @@ use std::{
 };
 
 use bitview_primitives::F64Backed;
-use brk_exit::Exit;
+use bitview_exit::Exit;
 use vecdb::{ComputeVec, Formattable, ReadableVec, Result, StoredVec, VecIndex, VecValue, Version};
 
 use super::Retained;

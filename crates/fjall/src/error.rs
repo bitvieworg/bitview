@@ -10,7 +10,7 @@ use lsm_tree::Error as LsmTreeError;
 /// Result using Fjall's error type.
 pub type Result<T> = StdResult<T, Error>;
 
-/// Errors returned by BRK's table-only database.
+/// Errors returned by Bitview's table-only database.
 #[derive(Debug)]
 #[non_exhaustive]
 pub enum Error {

@@ -5,7 +5,7 @@ use bitview_vecs::{
     LazyPerBlock, LazyPercentPerBlock, Resolutions,
     ops::{BlocksToDays, DifficultyToHashrate, RelativeChange},
 };
-use brk_types::{Height, Version};
+use bitview_primitives::{Height, Version};
 use vecdb::{Ident, IndexVec, LazyDeltaVec, LazyVec, ReadOnlyClone, ReadableCloneableVec};
 
 use super::Vecs;
@@ -17,7 +17,7 @@ fn blocks_left_to_retarget(height: Height) -> Count {
 /// The first block of the window, a retarget period long, that ends at `height`: the value
 /// before it is the one a retarget interval earlier (none through the first period).
 fn retarget_window_start(height: Height) -> Height {
-    let interval = brk_types::chain().difficulty_interval as usize;
+    let interval = bitview_primitives::chain().difficulty_interval as usize;
     Height::from(usize::from(height).saturating_sub(interval - 1))
 }
 

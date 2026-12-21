@@ -1,7 +1,7 @@
 use bitview_compute::{ComputedVecValue, NumericValue};
 use bitview_traversable::Traversable;
-use brk_error::Result;
-use brk_types::TxIndex;
+use bitview_error::Result;
+use bitview_primitives::TxIndex;
 use schemars::JsonSchema;
 use vecdb::{Database, ImportableVec, PcoVec, Rw, StorageMode, Version};
 

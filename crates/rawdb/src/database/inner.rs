@@ -3,7 +3,7 @@ use std::{
     sync::{Weak, atomic::AtomicBool},
 };
 
-use brk_exit::Exit;
+use bitview_exit::Exit;
 use parking_lot::{RwLock, RwLockReadGuard, RwLockWriteGuard};
 
 use super::{

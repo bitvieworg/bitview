@@ -23,7 +23,7 @@ pub use tweak::is_on_curve;
 
 use bitview_plugin::{Plugin, PluginId, PluginStorage};
 use bitview_traversable::Traversable;
-use brk_types::{Height, TweakX, TxIndex, Version};
+use bitview_primitives::{Height, TweakX, TxIndex, Version};
 use vecdb::{AnyStoredVec, BytesVec, Database, PcoVec, Rw, StorageMode};
 
 pub const STORAGE: PluginStorage =

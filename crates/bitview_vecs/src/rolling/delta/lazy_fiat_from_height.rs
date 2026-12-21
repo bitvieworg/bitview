@@ -1,4 +1,4 @@
-use brk_types::Dollars;
+use bitview_primitives::Dollars;
 
 use crate::{Fiat, LazyPerBlock, PricedDeltaFromHeight, PricedDeltaUsd};
 

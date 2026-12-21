@@ -7,8 +7,8 @@ use bitcoin::{
 };
 use bitview_plugin_indexer::{OutputRange, SafeLengths};
 use bitview_primitives::Lengths;
-use bitview_types::{MerkleNode, MerkleProof};
-use brk_types::{Height, TxIndex, TxStatus, Txid, TxidPrefix, merkle_level};
+use bitview_api::{MerkleNode, MerkleProof};
+use bitview_primitives::{Height, TxIndex, TxStatus, Txid, TxidPrefix, merkle_level};
 use std::{iter::repeat_n, slice::from_ref};
 use vecdb::{ReadableVec, VecIndex};
 

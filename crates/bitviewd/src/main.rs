@@ -6,7 +6,7 @@ use bitview::run;
 use bitview_default::DefaultPlugins;
 
 #[global_allocator]
-static GLOBAL: brk_alloc::MiMalloc = brk_alloc::MiMalloc;
+static GLOBAL: bitview_alloc::MiMalloc = bitview_alloc::MiMalloc;
 
 /// A build with debug assertions says so at `/version`: only it checks the invariants the
 /// release builds leave out (hash identity among them), so whoever watches a server for that check

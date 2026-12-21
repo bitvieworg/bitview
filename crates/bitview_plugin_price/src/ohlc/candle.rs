@@ -2,7 +2,7 @@ use std::ops::Range;
 
 use bitview_primitives::OHLCCents;
 use bitview_vecs::AggFold;
-use brk_types::{Cents, Height};
+use bitview_primitives::{Cents, Height};
 use rangeindex::RangeMap;
 use vecdb::{ReadableVec, VecIndex};
 

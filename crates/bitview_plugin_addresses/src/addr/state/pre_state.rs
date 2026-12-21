@@ -1,5 +1,5 @@
 use crate::{addr::FundedAddressData, state::AddrPlace};
-use brk_types::{Height, OutputType, Sats};
+use bitview_primitives::{Height, OutputType, Sats};
 use derive_more::Deref;
 
 /// Snapshot of [`FundedAddressData`]'s predicates and supply contributions, taken before a

@@ -2,8 +2,8 @@ use bitcoin::{
     BlockHash as BitcoinBlockHash, block::Header as BitcoinHeader, consensus::Decodable,
     hashes::Hash, hex::DisplayHex,
 };
-use bitview_types::BlockHeader;
-use brk_types::{BlkPosition, BlockHash, Height, sha256d};
+use bitview_api::BlockHeader;
+use bitview_primitives::{BlkPosition, BlockHash, Height, sha256d};
 use vecdb::ReadableVec;
 
 use crate::{Error, OptionData, Query, ReadPin, Result, check_bound};

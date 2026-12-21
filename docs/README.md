@@ -1,15 +1,27 @@
-# Bitview and the Bitcoin Research Kit
+# Bitview
 
 [![Bitview](https://img.shields.io/crates/v/bitviewd.svg?label=bitviewd)](https://crates.io/crates/bitviewd)
 
-Bitview is a free, open-source Bitcoin data server: on-chain metrics, blocks, mempool and mining data, with charts and an API, at [bitview.space](https://bitview.space) or beside your own Bitcoin Core node.
+Bitview is a free, open-source Bitcoin data server. It reads the chain from a Bitcoin Core node and serves on-chain
+metrics, blocks, transactions, addresses, the mempool and mining data, with charts, a REST API and an MCP server for
+AI agents. Use the public server at [bitview.space](https://bitview.space), or run your own next to your node.
+Formerly the Bitcoin Research Kit (BRK).
 
-- **Bitcoin Research Kit (BRK):** reusable Rust primitives for reading Bitcoin
-  Core data, RPC, mempool tracking, storage, domain types, and the on-chain
-  price oracle.
-- **Bitview:** the self-hostable application that composes BRK with a typed
-  indexer and analytics plugin graph, query layer, REST server, website, and
-  generated clients.
+- **Free API, no key, no rate limit.** Over 34,000 time series, such as realized price, MVRV, SOPR and the supply
+  held by coins of each age, as JSON or CSV, from the first block to the latest. The latest realized price, in USD:
+  `curl https://bitview.space/api/series/realized_price/day1/latest`. [API docs](https://bitview.space/api) ·
+  [OpenAPI](https://bitview.space/openapi.json) · [llms.txt](https://bitview.space/llms.txt)
+- **Bitcoin data for AI agents.** Add `https://bitview.space/mcp` as a remote MCP server in Claude, ChatGPT, Cursor,
+  Codex, Gemini CLI and others. No sign-in. It is read-only, and it is listed in the official MCP registry.
+  [Setup](https://bitview.space/mcp)
+- **Instead of the mempool.space API.** Blocks, transactions, addresses, fees, the mempool and mining use
+  mempool.space's REST paths and JSON fields, with a few added fields, prices in USD only and no rate limit.
+- **Instead of a paid on-chain data API.** Metrics that Glassnode and CryptoQuant sell, such as MVRV, SOPR and
+  realized price, computed here from the chain itself, free.
+- **Self-host.** Linux or macOS, Bitcoin Core with every block file (not pruned) and 16 GB of RAM for the first sync:
+  `cargo install --locked bitviewd`. [Disk needed, measured live](https://bitview.space/self-host/) ·
+  [Guide](../crates/bitviewd)
+- **Clients.** `pip install bitview-client` · `npm install bitview-client` · `cargo add bitview_client`
 
 <!-- sponsors -->
 **Sponsored by**
@@ -73,9 +85,8 @@ See [Architecture](./ARCHITECTURE.md) for the component and data-flow details.
 
 | Path | Purpose |
 |---|---|
-| `crates/brk_*` | Reusable Bitcoin primitives |
 | `crates/bitview_plugin_*` | Official indexing and analytics plugins |
-| `crates/bitview*` | Plugin contract, runtime, composition, query/server stack, daemon, code generation, and Rust clients |
+| `crates/bitview*` | Reusable Bitcoin primitives (reader, RPC, mempool, CPFP, oracle, storage), plugin contract, runtime, composition, query/server stack, daemon, code generation, and Rust clients |
 | `crates/{vecdb,rawdb,byteview,fjall,lsm-tree}` | Storage and data infrastructure |
 | [`examples/custom_plugin`](../examples/custom_plugin) | Runnable external-plugin and custom-composition example |
 | [`modules/bitview-client`](../modules/bitview-client) | JavaScript/TypeScript client |
@@ -119,10 +130,10 @@ to this machine only unless `serverbind` says otherwise.
 See the [`bitviewd` guide](../crates/bitviewd) for requirements, disk usage,
 installation, configuration, initial sync, and custom compositions.
 
-## Build with BRK
+## Build with the crates
 
 ```bash
-cargo add brk_reader brk_rpc brk_types
+cargo add bitview_reader bitview_rpc bitview_primitives
 ```
 
 For a new Bitview metric or composition, start with the
@@ -146,7 +157,7 @@ cargo bindgen   # regenerates the clients
 
 ## Support and community
 
-BRK is supported by [OpenSats](https://opensats.org/) from December 2024 through
+Bitview is supported by [OpenSats](https://opensats.org/) from December 2024 through
 June 2027.
 
 [Discord](https://discord.gg/WACpShCB7M) ·

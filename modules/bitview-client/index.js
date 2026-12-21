@@ -729,12 +729,14 @@
  */
 /**
  * @typedef {Object} DiskUsage
- * @property {string} brk - Human-readable brk data size (e.g., "48.8 GiB")
- * @property {number} brkBytes - brk data size in bytes: the indexer stores' table files plus the allocated bytes of the
+ * @property {string} bitview - Human-readable Bitview data size (e.g., "48.8 GiB")
+ * @property {number} bitviewBytes - Bitview data size in bytes: the indexer stores' table files plus the allocated bytes of the
  *   other files, the server's logs left out
  * @property {string} bitcoin - Human-readable size of the node's block and undo files
  * @property {number} bitcoinBytes - The node's own estimate of its block and undo files' bytes (`size_on_disk`)
- * @property {number} ratio - Ratio of BRK bytes to Bitcoin bytes; zero when Bitcoin bytes are zero.
+ * @property {number} ratio - Ratio of Bitview bytes to Bitcoin bytes; zero when Bitcoin bytes are zero.
+ * @property {string} brk - Deprecated, the same as `bitview`; answered until at least June 2027
+ * @property {number} brkBytes - Deprecated, the same as `bitview_bytes`; answered until at least June 2027
  */
 /**
  * US dollars multiplied by blocks: coinblocks valued at the spot price.
@@ -879,7 +881,7 @@
 /**
  * @typedef {Object} Health
  * @property {HealthStatus} status
- * @property {("brk")} service
+ * @property {("bitview")} service
  * @property {ServerVersion} version
  * @property {string} timestamp - Current server time (ISO 8601)
  * @property {string} startedAt - Server start time (ISO 8601)
@@ -8261,7 +8263,7 @@ class BitviewClient extends BitviewClientBase {
   VERSION = "v0.14.0";
 
   /** The client's content stamp: the SHA-256 of `core.js`, then this file with this value empty, so any other byte of either changes it. */
-  static HASH = "cf247cce093ef77041baeef0fe248206aaacd06731e306196d51a5350326aa71";
+  static HASH = "2a1c4fe80eb7270786aa31b1fffdaa75abf64c5a8f2409bc13e736e86e491ed9";
 
   INDEXES = /** @type {const} */ ([
     "minute10",

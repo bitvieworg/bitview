@@ -19,7 +19,7 @@ pub use has::HasCointime;
 use bitview_plugin::{Plugin, PluginId, PluginStorage};
 use bitview_traversable::Traversable;
 use bitview_urpd::{CostBasisScratch, UrpdWalk};
-use brk_types::Version;
+use bitview_primitives::Version;
 use vecdb::{Database, Rw, StorageMode};
 
 use activity::Vecs as ActivityVecs;

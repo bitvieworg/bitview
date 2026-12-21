@@ -6,15 +6,17 @@ use std::{
     ops::{Add, AddAssign, SubAssign},
 };
 
+#[cfg(feature = "schemars")]
 use schemars::JsonSchema;
 use serde::{Deserialize, Serialize};
 
-use brk_types::Sats;
+use crate::Sats;
 
 #[cfg(feature = "storage")]
 use vecdb::{Bytes, Formattable};
 
-#[derive(Debug, Default, Clone, Copy, Serialize, Deserialize, JsonSchema)]
+#[derive(Debug, Default, Clone, Copy, Serialize, Deserialize)]
+#[cfg_attr(feature = "schemars", derive(JsonSchema))]
 pub struct SupplyState {
     pub utxo_count: u64,
     /// Total value in satoshis

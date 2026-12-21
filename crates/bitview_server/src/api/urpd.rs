@@ -4,7 +4,7 @@ use axum::{
     http::HeaderMap,
     response::Response,
 };
-use bitview_types::{HeightOrDate, Urpd, UrpdAggregation, UrpdCohort, UrpdWeight};
+use bitview_api::{HeightOrDate, Urpd, UrpdAggregation, UrpdCohort, UrpdWeight};
 use schemars::JsonSchema;
 use serde::Deserialize;
 

@@ -1,7 +1,7 @@
 use bitview_primitives::HalvingEpoch;
 #[cfg(feature = "storage")]
 use bitview_traversable::Traversable;
-use brk_types::Height;
+use bitview_primitives::Height;
 use schemars::JsonSchema;
 use serde::{Deserialize, Serialize};
 
@@ -68,7 +68,7 @@ impl HalvingEpochId {
 /// `timestamp`, if anything. They're listed one period ahead: a block in the last listed year or
 /// epoch means the next must be added to the tree before it begins; past it, coins of the period
 /// go to no cohort of the kind.
-pub fn creation_cohorts_ahead(height: Height, timestamp: brk_types::Timestamp) -> Option<String> {
+pub fn creation_cohorts_ahead(height: Height, timestamp: bitview_primitives::Timestamp) -> Option<String> {
     let year = bitview_primitives::Date::from(timestamp).year();
     let epoch = usize::from(HalvingEpoch::from(height));
     let last_epoch = HalvingEpochId::ALL.len() - 1;
@@ -92,7 +92,7 @@ pub fn creation_cohorts_ahead(height: Height, timestamp: brk_types::Timestamp) -
         };
         missing.push(format!(
             "halving_epoch_{next_epoch} (from height {}, {when})",
-            next_epoch * brk_types::chain().halving_interval as usize
+            next_epoch * bitview_primitives::chain().halving_interval as usize
         ));
     }
     (!missing.is_empty()).then(|| format!("Creation-period cohorts to add: {}", missing.join("; ")))

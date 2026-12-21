@@ -2,7 +2,7 @@ use std::{sync::Arc, time::Instant};
 
 use bitview_query::AsyncQuery;
 #[cfg(feature = "full-api")]
-use brk_rpc::Client;
+use bitview_rpc::Client;
 use derive_more::Deref;
 use jiff::Timestamp;
 use tokio::sync::Semaphore;

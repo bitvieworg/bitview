@@ -1,6 +1,6 @@
 use std::path::Path;
 
-use brk_exit::Exit;
+use bitview_exit::Exit;
 
 /// Shared resources available while importing a plugin composition.
 #[derive(Clone, Copy)]

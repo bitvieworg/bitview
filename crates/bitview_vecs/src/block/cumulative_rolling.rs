@@ -3,8 +3,8 @@
 
 use bitview_compute::{NumericValue, Quantity};
 use bitview_traversable::Traversable;
-use brk_error::Result;
-use brk_types::{Height, Version};
+use bitview_error::Result;
+use bitview_primitives::{Height, Version};
 use derive_more::{Deref, DerefMut};
 use schemars::JsonSchema;
 use vecdb::{Database, DeltaOp, DeltaSub, ReadableCloneableVec, Rw, StorageMode};

@@ -10,7 +10,7 @@ use std::{
     thread,
 };
 
-use brk_types::Height;
+use bitview_primitives::Height;
 
 /// The hardware a run measures, from its CPU, RAM and the data directory's storage
 /// (`apple-m6-16gb-external-tb`): runs of one machine compare.

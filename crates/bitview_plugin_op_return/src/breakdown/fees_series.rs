@@ -5,8 +5,8 @@ use bitview_vecs::{
     LazyPercentCumulativeRolling, LazyWindowStartVec, ValuePerBlockCumulativeRolling,
     ops::Quotient, shapes::Windows,
 };
-use brk_error::Result;
-use brk_types::{Height, Sats, Version};
+use bitview_error::Result;
+use bitview_primitives::{Height, Sats, Version};
 use vecdb::{Database, ReadableCloneableVec, Rw, StorageMode};
 
 #[derive(Traversable)]

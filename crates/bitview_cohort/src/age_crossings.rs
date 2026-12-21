@@ -1,4 +1,4 @@
-use brk_types::{ONE_HOUR_IN_SEC, Timestamp};
+use bitview_primitives::{ONE_HOUR_IN_SEC, Timestamp};
 
 use crate::{AGE_BOUNDARIES, AGE_RANGE_COUNT, AgeRangeId};
 

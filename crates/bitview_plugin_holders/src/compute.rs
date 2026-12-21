@@ -2,8 +2,8 @@ use bitview_cohort::AgeAggregateId;
 use bitview_compute::{Inputs, write_chunks, write_locked};
 use bitview_plugin::{ComputePlugin, UpdateContext, compute_items};
 use bitview_traversable::Traversable;
-use brk_error::Result;
-use brk_types::{Height, Version};
+use bitview_error::Result;
+use bitview_primitives::{Height, Version};
 use vecdb::{AnyStoredVec, AnyVec, ReadableCloneableVec, ReadableVec};
 
 use crate::{Dependencies, Vecs, day_models, section::Rest, sources::Sources};

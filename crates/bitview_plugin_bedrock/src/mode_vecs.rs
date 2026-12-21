@@ -1,7 +1,7 @@
 use bitview_primitives::{BoundedRatio, NullableCount, Percent, Ratio};
 use bitview_traversable::Traversable;
 use bitview_vecs::{CachedSeries, DayVec, LazyPerBlock, Price};
-use brk_types::Cents;
+use bitview_primitives::Cents;
 use vecdb::{AnyStoredVec, Rw, StorageMode, WritableVec};
 
 use super::{

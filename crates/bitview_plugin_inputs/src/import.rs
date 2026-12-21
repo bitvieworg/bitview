@@ -5,8 +5,8 @@ use bitview_primitives::Count;
 use bitview_vecs::{
     LazyPerSecondWindows, LazyWindowStartVec, PerBlockFullFromCumulative, shapes::Windows,
 };
-use brk_error::Result;
-use brk_types::{Height, Version};
+use bitview_error::Result;
+use bitview_primitives::{Height, Version};
 use statedb::Spends;
 use vecdb::{LazyVec, ReadableCloneableVec};
 

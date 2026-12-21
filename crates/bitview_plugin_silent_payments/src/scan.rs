@@ -9,8 +9,8 @@ use std::{
 use bitcoin::{BlockHash as BitcoinBlockHash, Transaction, consensus::deserialize, hashes::Hash};
 use bitview_plugin_indexer::Indexer;
 use bitview_primitives::{Bytes32, P2TRAddressIndex, TxOutIndex, TypeIndex};
-use brk_error::{Error, Result};
-use brk_types::{BlkPosition, BlockHash, OutputType, P2TRBytes, Sats, Tweak, TxIndex};
+use bitview_error::{Error, Result};
+use bitview_primitives::{BlkPosition, BlockHash, OutputType, P2TRBytes, Sats, Tweak, TxIndex};
 use rayon::{ThreadPool, ThreadPoolBuilder, current_num_threads, prelude::*};
 use vecdb::{AnyVec, BytesVecReader, ReadableVec, VecIndex};
 

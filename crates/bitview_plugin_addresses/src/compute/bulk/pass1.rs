@@ -2,8 +2,8 @@ use std::{cmp::Ordering, fs::File, io, ops::ControlFlow, path::Path, time::Insta
 
 use bitview_distribution::readers::{BlockBounds, ColumnReaders};
 use bitview_primitives::{AddrTypeId, ByAddrType, Count, TypeIndex};
-use brk_error::Result;
-use brk_types::{OutputType, TxIndex};
+use bitview_error::Result;
+use bitview_primitives::{OutputType, TxIndex};
 use rayon::prelude::*;
 use rustc_hash::FxHashMap;
 use tracing::info;

@@ -8,7 +8,7 @@ use bitview_catalog::{SeriesAlias, TreeNode};
 use bitview_plugin::PluginSet;
 use bitview_primitives::{Accumulation, Index, SeriesName};
 use bitview_traversable::Traversable;
-use bitview_types::{DetailedSeriesCount, PaginatedSeries, SeriesCount, SeriesInfo, SeriesListQuery};
+use bitview_api::{DetailedSeriesCount, PaginatedSeries, SeriesCount, SeriesInfo, SeriesListQuery};
 use quickmatch::QuickMatch;
 use rustc_hash::{FxHashMap, FxHashSet};
 use vecdb::AnyExportableVec;

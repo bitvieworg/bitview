@@ -6,7 +6,7 @@ use bitview_primitives::{
 };
 use bitview_traversable::Traversable;
 use bitview_vecs::LazyPreviousDeltaVec;
-use brk_types::{Height, Timestamp, Version};
+use bitview_primitives::{Height, Timestamp, Version};
 use vecdb::{IndexVec, LazyVec, ReadableBoxedVec, VecValue};
 
 use crate::RangeMapLookupVec;

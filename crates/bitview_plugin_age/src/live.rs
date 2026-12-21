@@ -1,4 +1,4 @@
-use brk_types::Version;
+use bitview_primitives::Version;
 
 use crate::{compute::PriceRangeMax, state::UTXOStates};
 

@@ -17,7 +17,7 @@ use bitview_plugin_mappings::HeightOfVec;
 use bitview_primitives::{Count16, TxInIndex, TxOutIndex};
 use bitview_traversable::Traversable;
 use bitview_vecs::{LazyPerSecondWindows, PerBlockFullFromCumulative};
-use brk_types::Version;
+use bitview_primitives::Version;
 use vecdb::{Database, Rw, StorageMode};
 
 use counts::Counts;

@@ -3,8 +3,8 @@ use bitview_plugin::{ComputePlugin, UpdateContext, compute_items};
 use bitview_plugin_mappings::HeightOfVec;
 use bitview_primitives::{Count32, TxInIndex, TxOutIndex};
 use bitview_vecs::{CachedSeries, PerBlockFullFromCumulative, ValuePerBlockCumulativeRolling};
-use brk_error::Result;
-use brk_types::Sats;
+use bitview_error::Result;
+use bitview_primitives::Sats;
 use statedb::Creations;
 use vecdb::{AnyVec, Database};
 

@@ -1,8 +1,8 @@
-use brk_error::Result;
+use bitview_error::Result;
 
 use bitview_plugin_indexer::Indexer;
 use bitview_primitives::Seconds;
-use brk_exit::Exit;
+use bitview_exit::Exit;
 use vecdb::ReadableVec;
 
 use super::Vecs;

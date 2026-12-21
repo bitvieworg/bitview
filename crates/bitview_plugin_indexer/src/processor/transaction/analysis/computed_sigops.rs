@@ -1,4 +1,4 @@
-use brk_types::SigOps32;
+use bitview_primitives::SigOps32;
 
 #[derive(Clone, Copy, Default)]
 pub struct ComputedSigOps {

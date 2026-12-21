@@ -7,13 +7,13 @@ pub mod scan;
 pub mod signature;
 pub mod sigops;
 
-use brk_types::{OutputType, SigOps32};
+use bitview_primitives::{OutputType, SigOps32};
 use rayon::prelude::*;
 use vecdb::{likely, unlikely};
 
 use super::ComputedTx;
 use crate::{BlockCounters, TxFeatureFlags};
-use brk_types::{Height, TxIndex};
+use bitview_primitives::{Height, TxIndex};
 
 use crate::processor::{BlockProcessor, txin::InputSource, txout::ProcessedOutput};
 

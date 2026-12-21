@@ -1,7 +1,7 @@
 use bitcoin::Amount;
 use bitview_primitives::{CentsCompact, Date};
-use bitview_types::{Urpd, UrpdAggregation, UrpdBuckets, UrpdCohort, UrpdWeight};
-use brk_types::{Bitcoin, BlockHash, Cents, CentsSats, CentsSigned, Dollars, Height, Sats};
+use bitview_api::{Urpd, UrpdAggregation, UrpdBuckets, UrpdCohort, UrpdWeight};
+use bitview_primitives::{Bitcoin, BlockHash, Cents, CentsSats, CentsSigned, Dollars, Height, Sats};
 
 use crate::{Result, api::json};
 

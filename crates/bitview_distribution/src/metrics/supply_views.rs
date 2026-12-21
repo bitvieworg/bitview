@@ -1,7 +1,7 @@
 use bitview_plugin_mappings::Vecs as MappingsVecs;
 use bitview_traversable::Traversable;
 use bitview_vecs::{LazySpotValuePerBlock, LazyWindowStartVec, shapes::Windows};
-use brk_types::{Cents, Height, Sats, Version};
+use bitview_primitives::{Cents, Height, Sats, Version};
 use vecdb::{ReadableBoxedVec, ReadableCloneableVec};
 
 use super::SupplyChange;

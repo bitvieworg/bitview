@@ -10,7 +10,7 @@ use axum::{
     response::IntoResponse,
 };
 use bitview_http::CachePolicy;
-use bitview_types::ErrorCode;
+use bitview_api::ErrorCode;
 
 use crate::error::{Error, changes_hint};
 

@@ -5,8 +5,8 @@ use std::{
 };
 
 use args::Args;
-use brk_error::{Error, Result};
-use brk_reader::Reader;
+use bitview_error::{Error, Result};
+use bitview_reader::Reader;
 use fields::Ctx;
 use formatter::Formatter;
 use mode::Mode;

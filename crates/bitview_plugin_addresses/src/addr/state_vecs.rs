@@ -10,8 +10,8 @@ use crate::addr::{
     AddressState, DecodedAddrState, EmptyAddressData, FundedAddressData, FundedAddressDataCompact,
 };
 use bitview_traversable::{IndexMap, Traversable, TreeNode};
-use brk_error::{Error, OptionData, Result};
-use brk_types::{Height, OutputType, Version};
+use bitview_error::{Error, OptionData, Result};
+use bitview_primitives::{Height, OutputType, Version};
 use parking_lot::{RwLock, RwLockReadGuard};
 use rayon::{join, prelude::*};
 use rustc_hash::FxHashMap;

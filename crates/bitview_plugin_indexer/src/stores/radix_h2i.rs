@@ -8,7 +8,7 @@ use std::{
 };
 
 use bitview_primitives::{AddrHash, AddrTypeId, TypeIndex};
-use brk_error::{Error, Result};
+use bitview_error::{Error, Result};
 use vecdb::ReadMode;
 
 use super::radix_file::{HeaderErrors, RADIX_HEADER_SIZE, RadixSpec, RadixTable, RadixWriter};
@@ -370,7 +370,7 @@ impl RadixH2iWriter {
 mod tests {
     use std::fs;
 
-    use brk_exit::Exit;
+    use bitview_exit::Exit;
 
     use super::*;
 

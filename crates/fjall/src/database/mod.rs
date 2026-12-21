@@ -17,7 +17,7 @@ use crate::{
 
 mod inner;
 
-/// A BRK database containing named, table-only keyspaces.
+/// A Bitview database containing named, table-only keyspaces.
 #[derive(Clone)]
 pub struct Database {
     inner: Arc<Inner>,

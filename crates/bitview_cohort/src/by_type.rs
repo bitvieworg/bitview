@@ -1,6 +1,6 @@
 use std::iter;
 
-use brk_types::OutputType;
+use bitview_primitives::OutputType;
 
 use super::{CohortId, SpendableType, SpendableTypeId, UnspendableType};
 

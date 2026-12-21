@@ -3,8 +3,8 @@ pub mod cache;
 use std::collections::hash_map::Entry;
 
 use bitview_primitives::{AddrHash, ByAddrType, TypeIndex};
-use brk_error::{Error, Result};
-use brk_types::{AddressBytes, OutputType, Vout};
+use bitview_error::{Error, Result};
+use bitview_primitives::{AddressBytes, OutputType, Vout};
 use rayon::prelude::*;
 use rustc_hash::FxHashMap;
 use tracing::error;

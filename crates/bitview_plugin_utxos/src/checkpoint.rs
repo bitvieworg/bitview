@@ -1,7 +1,7 @@
 use bitview_distribution::replay::{LiveState, Replay, validate_outputs};
 use bitview_plugin_indexer::Indexer;
-use brk_error::Result;
-use brk_types::{Height, Version};
+use bitview_error::Result;
+use bitview_primitives::{Height, Version};
 use rayon::prelude::*;
 use vecdb::{AnyVec, Stamp};
 

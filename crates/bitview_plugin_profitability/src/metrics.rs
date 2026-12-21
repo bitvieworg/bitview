@@ -6,8 +6,8 @@ use bitview_vecs::{
     CachedSeries, IndexSources, LazyFiatPerBlock, LazyPercentPerBlock, LazySpotValuePerBlock,
     import_cached, ops::Quotient,
 };
-use brk_error::Result;
-use brk_types::{Cents, Height, Sats, Version};
+use bitview_error::Result;
+use bitview_primitives::{Cents, Height, Sats, Version};
 use vecdb::{Database, PcoVecValue, ReadableBoxedVec, Rw, StorageMode, WritableVec};
 
 use crate::{

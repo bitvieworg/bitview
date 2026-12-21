@@ -1,7 +1,7 @@
 use std::sync::OnceLock;
 
 use bitcoin::{Address, Network};
-use brk_types::AddressBytes;
+use crate::AddressBytes;
 use rustc_hash::FxHashMap;
 use serde::Deserialize;
 use serde_json::from_str;

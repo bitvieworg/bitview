@@ -5,8 +5,8 @@ use std::{
 };
 
 use bitview_primitives::{Date, Index};
-use bitview_types::SeriesData;
-use brk_types::Timestamp;
+use bitview_api::SeriesData;
+use bitview_primitives::Timestamp;
 use serde::de::DeserializeOwned;
 
 use crate::{BitviewClientBase, BitviewError, DateSeriesData, Result, client_base::path_segment};

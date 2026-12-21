@@ -657,7 +657,7 @@ serverbind = "0.0.0.0"</div>
       /** This server's answer at `path`, or a line saying it failed, in the element `id`. */
       const answer = (path, id, show) => fetch(path).then((r) => (r.ok ? r.json() : Promise.reject(new Error(`${path} answered ${r.status}`)))).then(show, (error) => ($(id).textContent = `(${error.message})`));
       const gibUp = (bytes) => `${Math.ceil(bytes / 2 ** 30)} GiB`;
-      answer("/api/server/disk", "room", (d) => { $("room").textContent = `about ${gibUp(d.brk_bytes)}`; $("core").textContent = `${gibUp(d.bitcoin_bytes)} of blocks`; });
+      answer("/api/server/disk", "room", (d) => { $("room").textContent = `about ${gibUp(d.bitview_bytes)}`; $("core").textContent = `${gibUp(d.bitcoin_bytes)} of blocks`; });
       const span = (text) => Object.assign(document.createElement("span"), { textContent: text });
       answer("/api/server/sync", "sync", (d) => $("sync").replaceChildren(...JSON.stringify(d, null, 2).split("\n").map((line) => {
         const [, key, value] = line.match(/^(\s*"[^"]*": )(.*)$/) ?? [];

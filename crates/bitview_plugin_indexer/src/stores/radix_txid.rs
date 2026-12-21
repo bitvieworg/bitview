@@ -3,8 +3,8 @@ use std::{
     path::{Path, PathBuf},
 };
 
-use brk_error::Result;
-use brk_types::{StoreValue, TxIndex, TxidPrefix};
+use bitview_error::Result;
+use bitview_primitives::{StoreValue, TxIndex, TxidPrefix};
 use vecdb::ReadMode;
 
 use super::radix_file::{HeaderErrors, RadixSpec, RadixTable, RadixWriter};

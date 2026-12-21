@@ -3,8 +3,8 @@ use bitview_cohort::{CohortContext, CohortId};
 use bitview_plugin_mappings::Vecs as MappingsVecs;
 use bitview_traversable::Traversable;
 use bitview_vecs::{LazyWindowStartVec, shapes::Windows};
-use brk_error::Result;
-use brk_types::{Cents, CentsSigned, Version};
+use bitview_error::Result;
+use bitview_primitives::{Cents, CentsSigned, Version};
 use vecdb::{Database, Rw, StorageMode};
 
 #[derive(Traversable)]

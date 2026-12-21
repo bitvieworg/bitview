@@ -1,9 +1,9 @@
 use benchmark::Benchmark;
 use bitview::{Config, ImportContext, RunConfig, UpdateContext, raise_fd_limit};
 use bitview_default::DefaultPlugins;
-use brk_error::Result;
-use brk_exit::Exit;
-use brk_logger::init;
+use bitview_error::Result;
+use bitview_exit::Exit;
+use bitview_logger::init;
 use std::process::ExitCode;
 use tracing::{info, warn};
 use vecdb::Budgeted;
@@ -11,7 +11,7 @@ use vecdb::Budgeted;
 mod benchmark;
 
 #[global_allocator]
-static GLOBAL: brk_alloc::MiMalloc = brk_alloc::MiMalloc;
+static GLOBAL: bitview_alloc::MiMalloc = bitview_alloc::MiMalloc;
 
 fn main() -> ExitCode {
     bitview_default::build_thread_pool();

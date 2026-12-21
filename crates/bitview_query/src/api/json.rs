@@ -4,7 +4,7 @@
 //! columns.
 
 use bitview_primitives::Date;
-use brk_types::{BlockHash, Height};
+use bitview_primitives::{BlockHash, Height};
 use serde::Serialize;
 
 use crate::Result;

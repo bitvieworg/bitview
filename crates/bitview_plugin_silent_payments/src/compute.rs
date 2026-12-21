@@ -2,9 +2,9 @@ use std::ops::Range;
 
 use bitview_compute::write_locked;
 use bitview_plugin::{ComputePlugin, UpdateContext, compute_items};
-use brk_error::{Error, Result};
-use brk_exit::Exit;
-use brk_types::{Height, TweakX, Version};
+use bitview_error::{Error, Result};
+use bitview_exit::Exit;
+use bitview_primitives::{Height, TweakX, Version};
 use vecdb::{AnyVec, PcoVec, PcoVecValue, ReadableVec, VecIndex, WritableVec};
 
 use crate::{

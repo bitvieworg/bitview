@@ -1,5 +1,6 @@
-use brk_types::Height;
+use crate::Height;
 use derive_more::Into;
+#[cfg(feature = "schemars")]
 use schemars::JsonSchema;
 use serde::{Deserialize, Serialize};
 
@@ -10,19 +11,20 @@ use vecdb::Pco;
 
 /// Index of a difficulty epoch on the active chain.
 #[derive(
-    Debug, Clone, Copy, PartialEq, Eq, PartialOrd, Ord, Default, Serialize, Deserialize, JsonSchema, Into,
+    Debug, Clone, Copy, PartialEq, Eq, PartialOrd, Ord, Default, Serialize, Deserialize, Into,
 )]
+#[cfg_attr(feature = "schemars", derive(JsonSchema))]
 #[into(f64)]
 #[cfg_attr(feature = "storage", derive(Pco))]
 pub struct DifficultyEpoch(u16);
 
-brk_types::impl_integer_index!(DifficultyEpoch, u16);
-brk_types::impl_index!(pub(crate) DifficultyEpoch, "difficulty_epoch");
+crate::impl_integer_index!(DifficultyEpoch, u16);
+crate::impl_index!(pub(crate) DifficultyEpoch, "difficulty_epoch");
 
 impl From<Height> for DifficultyEpoch {
     #[inline]
     fn from(value: Height) -> Self {
-        let epoch = u32::from(value) / brk_types::chain().difficulty_interval;
+        let epoch = u32::from(value) / crate::chain().difficulty_interval;
         Self(u16::try_from(epoch).expect("Block height exceeds 65,536 difficulty epochs"))
     }
 }
@@ -36,6 +38,6 @@ impl From<f64> for DifficultyEpoch {
 
 impl FromCoarserIndex<DifficultyEpoch> for Height {
     fn max_from_unbounded(coarser: DifficultyEpoch) -> usize {
-        (usize::from(coarser) + 1) * brk_types::chain().difficulty_interval as usize - 1
+        (usize::from(coarser) + 1) * crate::chain().difficulty_interval as usize - 1
     }
 }

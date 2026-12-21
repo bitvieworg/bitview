@@ -9,12 +9,11 @@ repository.workspace = true
 
 [features]
 default = []
-storage = ["dep:bitview_traversable", "dep:rayon", "brk_types/storage", "bitview_primitives/storage"]
+storage = ["dep:bitview_traversable", "dep:rayon", "bitview_primitives/storage", "bitview_primitives/storage"]
 
 [dependencies]
-bitview_primitives = { workspace = true }
+bitview_primitives = { workspace = true, features = ["schemars"] }
 bitview_traversable = { workspace = true, optional = true }
-brk_types = { workspace = true }
 rayon = { workspace = true, optional = true }
 schemars = { workspace = true }
 serde = { workspace = true }

@@ -5,7 +5,7 @@ use arc_swap::ArcSwapOption;
 use bitview_plugin::ImportContext;
 use bitview_plugin_mappings::Vecs as MappingsVecs;
 use bitview_vecs::{LazyPerBlock, Price, ops::CentsToSatsPerDollar};
-use brk_error::Result;
+use bitview_error::Result;
 use vecdb::{ImportableVec, PcoVec, ReadableCloneableVec};
 
 use crate::{STORAGE, Vecs, ohlc::OhlcPrice, split::SplitPrice};

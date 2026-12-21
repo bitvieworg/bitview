@@ -1,7 +1,7 @@
 use bitview_primitives::{Multiple, PriceRatio};
 use bitview_traversable::Traversable;
-use brk_error::Result;
-use brk_types::{Cents, Height, Version};
+use bitview_error::Result;
+use bitview_primitives::{Cents, Height, Version};
 use derive_more::{Deref, DerefMut};
 use vecdb::{Database, Ident, ReadableCloneableVec, Rw, StorageMode};
 

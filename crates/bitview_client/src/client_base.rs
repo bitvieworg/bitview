@@ -6,7 +6,7 @@ use std::{
     time::{Duration, Instant},
 };
 
-use bitview_types::ErrorCode;
+use bitview_api::ErrorCode;
 use percent_encoding::{AsciiSet, NON_ALPHANUMERIC, utf8_percent_encode};
 use serde::de::{DeserializeOwned, IntoDeserializer, value};
 use serde_json::Value;

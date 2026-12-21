@@ -7,8 +7,8 @@ use bitview_plugin::ImportContext as PluginImportContext;
 use bitview_plugin_mappings::Vecs as MappingsVecs;
 use bitview_plugin_price::Vecs as PriceVecs;
 use bitview_vecs::{LazyWindowStartVec, PerBlockCumulativeRolling, shapes::Windows};
-use brk_error::Result;
-use brk_types::{Height, Sats, Version};
+use bitview_error::Result;
+use bitview_primitives::{Height, Sats, Version};
 use vecdb::ReadableCloneableVec;
 
 use crate::{

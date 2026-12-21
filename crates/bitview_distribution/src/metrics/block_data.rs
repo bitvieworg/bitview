@@ -1,4 +1,4 @@
-use brk_types::{Cents, CentsSats, CentsSigned, Sats};
+use bitview_primitives::{Cents, CentsSats, CentsSigned, Sats};
 
 #[derive(Clone, Default)]
 pub struct RealizedBlockData {

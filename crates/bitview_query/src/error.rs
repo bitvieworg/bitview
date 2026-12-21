@@ -1,6 +1,6 @@
 use std::{borrow::Cow, fmt, result::Result as StdResult};
 
-use brk_error::Updating;
+use bitview_error::Updating;
 use thiserror::Error as ThisError;
 #[cfg(feature = "full-api")]
 use vecdb::{ReadableVec, VecIndex, VecValue};
@@ -12,7 +12,7 @@ pub type Result<T> = StdResult<T, Error>;
 ///
 /// Failures from lower layers (storage, RPC, parsing of stored data) arrive as
 /// [`Error::Lower`] and are always internal. The few conditions those layers name on
-/// purpose keep their meaning through `From<brk_error::Error>`: an updating mempool,
+/// purpose keep their meaning through `From<bitview_error::Error>`: an updating mempool,
 /// invalid address input and a date outside the indexes.
 #[derive(Debug, ThisError)]
 pub enum Error {
@@ -68,7 +68,7 @@ pub enum Error {
     #[error("Internal error: {0}")]
     Internal(&'static str),
     #[error(transparent)]
-    Lower(brk_error::Error),
+    Lower(bitview_error::Error),
 }
 
 impl Error {
@@ -85,9 +85,9 @@ impl Error {
     }
 }
 
-impl From<brk_error::Error> for Error {
-    fn from(error: brk_error::Error) -> Self {
-        use brk_error::Error as Lower;
+impl From<bitview_error::Error> for Error {
+    fn from(error: bitview_error::Error) -> Self {
+        use bitview_error::Error as Lower;
         match error {
             Lower::StateUpdating(at) => Self::StateUpdating(at),
             Lower::InvalidAddress => Self::InvalidAddress,

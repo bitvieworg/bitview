@@ -1,7 +1,7 @@
 use std::{cmp::Reverse, collections::BTreeMap, sync::Arc};
 
-use bitview_types::{BlockOrphan, BlockOrphanStatus, ChainTip, ChainTipStatus};
-use brk_types::Height;
+use bitview_api::{BlockOrphan, BlockOrphanStatus, ChainTip, ChainTipStatus};
+use bitview_primitives::Height;
 
 use crate::{Error, Query, RepresentationId, Result};
 

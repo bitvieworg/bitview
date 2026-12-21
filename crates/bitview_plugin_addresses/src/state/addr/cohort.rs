@@ -1,6 +1,6 @@
 use bitview_cohort::{AddressTypeId, AmountRange, AmountRangeId};
 use bitview_primitives::SupplyState;
-use brk_types::{Cents, CentsSats, Height, Sats};
+use bitview_primitives::{Cents, CentsSats, Height, Sats};
 
 use crate::addr::FundedAddressData;
 

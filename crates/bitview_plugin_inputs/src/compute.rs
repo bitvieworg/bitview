@@ -2,8 +2,8 @@ use bitview_compute::{run_tail, try_join};
 use bitview_plugin::{ComputePlugin, UpdateContext, compute_items};
 use bitview_primitives::Count16;
 use bitview_vecs::PerBlockFullFromCumulative;
-use brk_error::Result;
-use brk_types::Height;
+use bitview_error::Result;
+use bitview_primitives::Height;
 use statedb::Spends;
 use vecdb::{AnyVec, Database};
 

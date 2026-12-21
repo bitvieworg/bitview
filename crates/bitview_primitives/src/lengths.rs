@@ -1,4 +1,4 @@
-use brk_types::{Height, OutputType, TxIndex};
+use crate::{Height, OutputType, TxIndex};
 
 use crate::{
     EmptyScriptOutputIndex, Index, OpReturnOutputIndex, P2AAddressIndex, P2MSOutputIndex,

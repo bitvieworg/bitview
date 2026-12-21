@@ -15,7 +15,7 @@ lz4 = ["vecdb/lz4"]
 zstd = ["vecdb/zstd"]
 
 [dependencies]
-bitview_primitives = { workspace = true }
+bitview_primitives = { workspace = true, features = ["schemars"] }
 bitview_traversable_derive = { workspace = true, optional = true }
 bitview_catalog = { workspace = true }
 indexmap = { workspace = true }

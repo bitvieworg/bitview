@@ -7,8 +7,8 @@ pub use source::InputSource;
 use bitview_primitives::{
     ByAddrType, TxInIndex, TxOutIndex, TypeIndex,
 };
-use brk_store::Store;
-use brk_types::{OutPoint, OutputType, Sats, Txid, TxidPrefix, Unit};
+use bitview_store::Store;
+use bitview_primitives::{OutPoint, OutputType, Sats, Txid, TxidPrefix, Unit};
 use vecdb::{WritableVec, unlikely};
 
 use super::{transaction::ComputedTx, txout::ProcessedOutput};

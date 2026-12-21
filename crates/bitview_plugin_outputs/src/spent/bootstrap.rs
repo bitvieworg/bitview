@@ -1,8 +1,8 @@
 use std::io::{BufWriter, Read, Result as IoResult, Seek, Write};
 
 use bitview_primitives::{TxInIndex, TxOutIndex};
-use brk_error::Result;
-use brk_exit::Exit;
+use bitview_error::Result;
+use bitview_exit::Exit;
 use tempfile::tempfile_in;
 use tracing::info;
 use vecdb::{ReadableVec, Stamp, VecIndex, set_page_cache};

@@ -1,7 +1,7 @@
 use bitview_primitives::{AddrHash, TxOutIndex};
 use bitview_traversable::Traversable;
-use brk_error::Result;
-use brk_types::{AddressBytes, Height, OutputType, Version};
+use bitview_error::Result;
+use bitview_primitives::{AddressBytes, Height, OutputType, Version};
 use schemars::JsonSchema;
 use vecdb::{
     AnyStoredVec, AnyVec, BytesVec, BytesVecValue, Database, Formattable, ImportableVec, PcoVec,

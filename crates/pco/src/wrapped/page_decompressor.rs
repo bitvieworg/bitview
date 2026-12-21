@@ -51,7 +51,7 @@ impl<R: BetterBufRead> PageDecompressorState<R> {
                   chunk_latent_var_meta.ans_size_log,
                 );
 
-                // BRK: each stream's body length follows its own delta encoding; delta
+                // Bitview: each stream's body length follows its own delta encoding; delta
                 // latents line up with the primary's pre-delta length.
                 let n_in_body = match key {
                   LatentVarKey::Delta => primary_n_in_body,

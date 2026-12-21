@@ -169,8 +169,8 @@ fn limits(
     let mut limits = Map::new();
     for (key, cap) in [
         ("series_value_bytes", max_weight),
-        ("bulk_series", bitview_types::MAX_BULK_SERIES),
-        ("bulk_name_bytes", bitview_types::MAX_BULK_NAME_BYTES),
+        ("bulk_series", bitview_api::MAX_BULK_SERIES),
+        ("bulk_name_bytes", bitview_api::MAX_BULK_NAME_BYTES),
         ("series_name_bytes", super::series::MAX_INPUT_BYTES),
     ] {
         limits.insert(key.to_owned(), cap.into());

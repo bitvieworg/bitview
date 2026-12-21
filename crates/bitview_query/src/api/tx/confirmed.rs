@@ -1,4 +1,4 @@
-use brk_types::{BlockHash, Height, TxIndex, Txid};
+use bitview_primitives::{BlockHash, Height, TxIndex, Txid};
 
 use crate::{Query, RepresentationId, Result};
 

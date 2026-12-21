@@ -6,8 +6,8 @@ use bitview_distribution::{
 use bitview_primitives::Count;
 use bitview_traversable::Traversable;
 use bitview_vecs::{CachedSeries, import_cached};
-use brk_error::Result;
-use brk_types::{Cents, CentsSats, Height, Sats, Version};
+use bitview_error::Result;
+use bitview_primitives::{Cents, CentsSats, Height, Sats, Version};
 use vecdb::{ReadableBoxedVec, ReadableCloneableVec, ReadableVec, Rw, StorageMode, WritableVec};
 
 use crate::{

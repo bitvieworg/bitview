@@ -3,7 +3,7 @@ use crate::{
     snapshot::{self, HEADER, MAX_RECORD, PAGE, PAGE_BYTES, PAGED, Packed, Snapshot},
     util::{atomic_write, invalid},
 };
-use brk_exit::Exit;
+use bitview_exit::Exit;
 use rayon::prelude::*;
 use std::{
     fs::{self, File, OpenOptions},

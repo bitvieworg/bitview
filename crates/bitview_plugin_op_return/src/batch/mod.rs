@@ -5,7 +5,7 @@ use std::ops::Range;
 use bitview_plugin_indexer::Indexer;
 use bitview_plugin_transactions::FeesVecs;
 use bitview_primitives::{Bytes, Bytes32, OP_RETURN_KIND_COUNT, OpReturnKind, OpReturnOutputIndex};
-use brk_types::{Sats, TxIndex, VSize, Weight32};
+use bitview_primitives::{Sats, TxIndex, VSize, Weight32};
 use rayon::join;
 use vecdb::{AnyVec, ReadableVec, VecIndex};
 

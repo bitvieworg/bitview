@@ -4,8 +4,8 @@ use bitcoin::{
     Address, Block, Network, Transaction, TxIn, TxOut, Txid, consensus::encode::serialize_hex,
     hex::DisplayHex,
 };
-use brk_error::{Error, Result};
-use brk_types::{OutputType, ReadBlock};
+use bitview_error::{Error, Result};
+use bitview_primitives::{OutputType, ReadBlock};
 use serde_json::{Map, Value, json};
 
 use crate::path::{Path, Step};

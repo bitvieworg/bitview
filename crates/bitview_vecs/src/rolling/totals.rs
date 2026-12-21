@@ -1,6 +1,6 @@
 use bitview_compute::{NumericValue, Quantity};
 use bitview_traversable::Traversable;
-use brk_types::{Height, Version};
+use bitview_primitives::{Height, Version};
 use schemars::JsonSchema;
 use vecdb::ReadableCloneableVec;
 

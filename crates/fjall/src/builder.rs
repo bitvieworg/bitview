@@ -4,7 +4,7 @@ use lsm_tree::{Cache, DescriptorTable};
 
 use crate::{Database, Result, db_config::Config};
 
-/// Builder for BRK's table-only database.
+/// Builder for Bitview's table-only database.
 pub struct Builder {
     inner: Config,
 }

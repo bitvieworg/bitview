@@ -4,6 +4,7 @@ use std::{
     marker::PhantomData,
 };
 
+#[cfg(feature = "schemars")]
 use schemars::{JsonSchema, Schema, SchemaGenerator};
 use serde::{Deserialize, Deserializer, Serialize, Serializer, de::Error};
 
@@ -119,6 +120,7 @@ where
     }
 }
 
+#[cfg(feature = "schemars")]
 impl<T: JsonSchema> JsonSchema for Index40<T> {
     fn inline_schema() -> bool {
         T::inline_schema()

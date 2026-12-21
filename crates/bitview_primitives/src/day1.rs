@@ -1,8 +1,9 @@
 use std::{ops::Rem, sync::OnceLock};
 
-use brk_error::{Error, Result};
-use brk_types::Timestamp;
+use bitview_error::{Error, Result};
+use crate::Timestamp;
 use derive_more::Into;
+#[cfg(feature = "schemars")]
 use schemars::JsonSchema;
 use serde::{Deserialize, Serialize};
 
@@ -13,20 +14,21 @@ use vecdb::Pco;
 
 /// Index of a day.
 #[derive(
-    Debug, Default, Clone, Copy, PartialEq, Eq, PartialOrd, Ord, Serialize, Deserialize, JsonSchema, Into,
+    Debug, Default, Clone, Copy, PartialEq, Eq, PartialOrd, Ord, Serialize, Deserialize, Into,
 )]
+#[cfg_attr(feature = "schemars", derive(JsonSchema))]
 #[into(u64, i64)]
 #[cfg_attr(feature = "storage", derive(Pco))]
 pub struct Day1(u16);
 
-brk_types::impl_integer_index!(Day1, u16);
-brk_types::impl_index!(pub(crate) Day1, "day1");
+crate::impl_integer_index!(Day1, u16);
+crate::impl_index!(pub(crate) Day1, "day1");
 
 /// The day (UTC) of the chain's genesis block, where a market age in days starts.
 pub fn genesis_day() -> Day1 {
     static DAY: OnceLock<Day1> = OnceLock::new();
     *DAY.get_or_init(|| {
-        Day1::try_from(Date::from(brk_types::chain().genesis_time()))
+        Day1::try_from(Date::from(crate::chain().genesis_time()))
             .expect("every chain's genesis block is dated 2009 or later")
     })
 }

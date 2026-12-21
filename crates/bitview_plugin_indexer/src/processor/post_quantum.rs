@@ -15,7 +15,7 @@ use bitcoin::{
     },
     script::Instruction,
 };
-use brk_types::decode_op_n;
+use bitview_primitives::decode_op_n;
 use memchr::memmem::Finder;
 
 const MIN_POOL: usize = 50;

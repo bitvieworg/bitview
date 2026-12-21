@@ -6,7 +6,7 @@ use std::{
 use bitview_cohort::{AddressTypeId, AmountRange, AmountRangeId};
 use bitview_plugin_indexer::genesis_output;
 use bitview_primitives::{AddrTypeId, ExtendedEmptyAddressIndex, FundedAddressIndex};
-use brk_types::{Cents, Height, OutputType, Sats};
+use bitview_primitives::{Cents, Height, OutputType, Sats};
 use parking_lot::Mutex;
 use vecdb::{OverflowVecValue, set_page_cache};
 

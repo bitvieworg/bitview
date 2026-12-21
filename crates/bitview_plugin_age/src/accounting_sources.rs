@@ -2,7 +2,7 @@ use bitview_cohort::AgeRange;
 use bitview_compute::{CohortAccounting, collect_age_range};
 use bitview_primitives::CentsSquaredSats;
 use bitview_vecs::CachedSeries;
-use brk_types::{Cents, CentsSats, Height, Sats, Version};
+use bitview_primitives::{Cents, CentsSats, Height, Sats, Version};
 use rayon::join;
 use vecdb::{AnyVec, LazyVec, ZstdVec};
 

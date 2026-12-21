@@ -10,7 +10,7 @@ pub(crate) use write::UnpublishedState;
 use bitview_compute::{WRITE_INTERVAL, undo_tail_start};
 use bitview_distribution::replay;
 use bitview_plugin::{ComputePlugin, UpdateContext, compute_items};
-use brk_error::Result;
+use bitview_error::Result;
 
 use crate::{Dependencies, Vecs};
 

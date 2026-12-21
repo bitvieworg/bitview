@@ -1,7 +1,7 @@
 use aide::axum::{ApiRouter, routing::get_with};
 use axum::{extract::Query, http::HeaderMap};
-use bitview_types::{Currency, DifficultyAdjustment, HistoricalPrice, PricePoint};
-use brk_types::Timestamp;
+use bitview_api::{Currency, DifficultyAdjustment, HistoricalPrice, PricePoint};
+use bitview_primitives::Timestamp;
 use schemars::JsonSchema;
 use serde::Deserialize;
 
@@ -20,7 +20,7 @@ use crate::{
 #[serde(deny_unknown_fields)]
 struct HistoricalPriceParam {
     /// UNIX timestamp: the latest close at or before it
-    #[serde(default, deserialize_with = "bitview_types::de_plain")]
+    #[serde(default, deserialize_with = "bitview_api::de_plain")]
     timestamp: Option<Timestamp>,
     /// Quote currency: USD, the only one served
     #[allow(dead_code, reason = "deserializing it is the check")]

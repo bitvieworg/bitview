@@ -1,5 +1,5 @@
 use bitview_traversable::Traversable;
-use brk_types::{Address, AddressBytes, Version};
+use bitview_primitives::{Address, AddressBytes, Version};
 use schemars::JsonSchema;
 use vecdb::{
     Formattable, IndexVec, LazyVec, ReadableBoxedVec, ReadableCloneableVec, VecIndex, VecValue,

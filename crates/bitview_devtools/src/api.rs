@@ -8,7 +8,7 @@ use bitview_bindgen::client_paths;
 use bitview_catalog::{TreeNode, extract_json_type};
 use bitview_query::SeriesRegistry;
 use bitview_server::{ApiRoutes, DEFAULT_MAX_UTXOS, DEFAULT_MAX_WEIGHT, finish_openapi};
-use brk_error::{Error, Result};
+use bitview_error::{Error, Result};
 
 use crate::{Imported, Snapshot, errors::render_errors};
 

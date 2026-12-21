@@ -1,9 +1,9 @@
 use bitview_plugin_holders::Vecs as HoldersVecs;
-use brk_error::Result;
-use brk_exit::Exit;
+use bitview_error::Result;
+use bitview_exit::Exit;
 use bitview_primitives::{CoinDays, Float64};
 use bitview_vecs::first_price_height;
-use brk_types::{Bitcoin, Cents, Dollars, Height, Timestamp};
+use bitview_primitives::{Bitcoin, Cents, Dollars, Height, Timestamp};
 use vecdb::{ComputeVec, ReadableVec};
 
 use super::{

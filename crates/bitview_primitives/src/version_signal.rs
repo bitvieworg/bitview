@@ -1,12 +1,14 @@
 use std::{fmt, ops::RangeInclusive};
 
+#[cfg(feature = "schemars")]
 use schemars::JsonSchema;
 use serde::{Deserialize, Serialize};
 
 use crate::BlockVersion;
 
 /// What a block sets in its version to signal for a deployment.
-#[derive(Clone, Copy, Debug, PartialEq, Eq, PartialOrd, Ord, Serialize, Deserialize, JsonSchema)]
+#[derive(Clone, Copy, Debug, PartialEq, Eq, PartialOrd, Ord, Serialize, Deserialize)]
+#[cfg_attr(feature = "schemars", derive(JsonSchema))]
 #[serde(rename_all = "snake_case")]
 pub enum VersionSignal {
     /// A BIP-9 bit: the version's top three bits are 001 and this bit is 1.

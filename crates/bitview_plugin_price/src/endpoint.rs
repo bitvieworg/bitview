@@ -1,7 +1,7 @@
 use bitview_vecs::{
     AggFold, AggResolutions, IndexSources, LazyIndexes, Price, read_sorted_optional,
 };
-use brk_types::{Cents, Dollars, Height, Version};
+use bitview_primitives::{Cents, Dollars, Height, Version};
 use rangeindex::RangeMap;
 use vecdb::{Convert, ReadableBoxedVec, ReadableVec, VecIndex};
 

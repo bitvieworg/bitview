@@ -1,4 +1,4 @@
-use brk_types::{Cents, Dollars, ExactBitcoin, Height, Sats, Version};
+use bitview_primitives::{Cents, Dollars, ExactBitcoin, Height, Sats, Version};
 use vecdb::{Convert, Ident, ReadableCloneableVec};
 
 use crate::{IndexSources, LazyPerBlock, Resolutions, Value};

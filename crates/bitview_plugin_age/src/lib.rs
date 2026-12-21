@@ -18,7 +18,7 @@ use bitview_plugin::{Plugin, PluginId, PluginStorage};
 use bitview_primitives::{CoinBlocks, Ratio};
 use bitview_traversable::Traversable;
 use bitview_vecs::{CachedSeries, LazyPerBlock, PerBlockCumulativeRolling};
-use brk_types::{Cents, Height, Sats, Version};
+use bitview_primitives::{Cents, Height, Sats, Version};
 use vecdb::{Database, ReadableBoxedVec, ReadableVec, Rw, StorageMode};
 
 use live::LiveState;

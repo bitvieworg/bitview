@@ -1,7 +1,7 @@
 use aide::axum::{ApiRouter, routing::get_with};
 use axum::{extract::Path, http::HeaderMap, response::Response};
-use bitview_types::{OracleBlock, OraclePayments};
-use brk_types::{Dollars, Height};
+use bitview_api::{OracleBlock, OraclePayments};
+use bitview_primitives::{Dollars, Height};
 use schemars::JsonSchema;
 use serde::Deserialize;
 
@@ -17,7 +17,7 @@ use crate::{
 #[derive(Deserialize, JsonSchema)]
 struct StartParam {
     /// The first block's height.
-    #[serde(deserialize_with = "bitview_types::de_plain")]
+    #[serde(deserialize_with = "bitview_api::de_plain")]
     start: Height,
 }
 

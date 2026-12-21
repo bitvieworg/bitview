@@ -1,5 +1,5 @@
 use crate::{Result, group::Group, record::Record, routes};
-use brk_logger::MalformedRequestLine;
+use bitview_logger::MalformedRequestLine;
 use jiff::civil::DateTime;
 use std::{
     collections::BTreeMap,

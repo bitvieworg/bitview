@@ -1,5 +1,5 @@
 use bitview_traversable::Traversable;
-use brk_types::Bitcoin;
+use bitview_primitives::Bitcoin;
 use vecdb::{DeltaChange, VecValue};
 
 use crate::{AmountType, LazyDeltaFromHeight, LazyPerBlock};

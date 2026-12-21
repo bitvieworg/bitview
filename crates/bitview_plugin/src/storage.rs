@@ -6,8 +6,8 @@ use std::{
     path::{Path, PathBuf},
 };
 
-use brk_error::{Error, IoAt, Result};
-use brk_exit::Exit;
+use bitview_error::{Error, IoAt, Result};
+use bitview_exit::Exit;
 use tracing::warn;
 use vecdb::{Database, PAGE_SIZE, Version};
 
@@ -37,7 +37,7 @@ impl PluginStorage {
     }
 
     pub fn available(self) -> bool {
-        !self.mainnet_only || brk_types::chain().is_mainnet()
+        !self.mainnet_only || bitview_primitives::chain().is_mainnet()
     }
 
     pub const fn id(self) -> PluginId {

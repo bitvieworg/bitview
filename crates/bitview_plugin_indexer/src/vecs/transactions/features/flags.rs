@@ -1,4 +1,4 @@
-use brk_types::OutputType;
+use bitview_primitives::OutputType;
 
 #[derive(Clone, Copy, Default)]
 pub struct TxFeatureFlags(u32);

@@ -1,7 +1,7 @@
 use bitview_primitives::PERCENTILES_LEN;
 use bitview_traversable::Traversable;
-use brk_error::Result;
-use brk_types::{Cents, Version};
+use bitview_error::Result;
+use bitview_primitives::{Cents, Version};
 use derive_more::{Deref, DerefMut};
 use vecdb::{AnyStoredVec, Database, Rw, StorageMode, WritableVec};
 

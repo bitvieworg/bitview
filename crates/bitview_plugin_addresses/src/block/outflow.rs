@@ -1,6 +1,6 @@
 use bitview_distribution::readers::{Batch, BatchColumns};
 use bitview_primitives::Count;
-use brk_types::{OutputType, Sats};
+use bitview_primitives::{OutputType, Sats};
 use vecdb::VecIndex;
 
 use super::{ExposedLookup, TxCounts};

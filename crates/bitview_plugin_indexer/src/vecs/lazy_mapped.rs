@@ -1,6 +1,6 @@
 use std::{convert::Infallible, marker::PhantomData, sync::Arc};
 
-use brk_types::Version;
+use bitview_primitives::Version;
 use schemars::JsonSchema;
 use vecdb::{
     AnyVec, Formattable, READ_CHUNK_SIZE, ReadableBoxedVec, ReadableCloneableVec, ReadableVec,

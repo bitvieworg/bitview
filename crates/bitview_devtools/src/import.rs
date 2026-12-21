@@ -7,10 +7,10 @@ use std::{
 
 use bitview_default::DefaultPlugins;
 use bitview_plugin::ImportContext;
-use brk_error::{Error, Result};
-use brk_exit::Exit;
-use brk_reader::Reader;
-use brk_rpc::{Auth, Client};
+use bitview_error::{Error, Result};
+use bitview_exit::Exit;
+use bitview_reader::Reader;
+use bitview_rpc::{Auth, Client};
 use vecdb::Budgeted;
 
 use crate::workspace_root;
@@ -28,7 +28,7 @@ pub fn import() -> Result<Imported> {
     Budgeted::init_global(bitview::DEFAULT_CACHE_BUDGET)?;
     let (dir, lock) = fresh_store()?;
     let client = Client::new("http://127.0.0.1:1", Auth::None)?;
-    let reader = Reader::with_network(dir.join("blocks"), &client, brk_reader::Network::Bitcoin)?;
+    let reader = Reader::with_network(dir.join("blocks"), &client, bitview_reader::Network::Bitcoin)?;
     let exit = Exit::new();
     let context = ImportContext::new(&dir, &exit);
     let plugins = DefaultPlugins::import(context, &reader)?;

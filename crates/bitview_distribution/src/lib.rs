@@ -14,7 +14,7 @@ pub use all_chain_sources::AllChainSources;
 mod weighted_cohort_sources;
 pub use weighted_cohort_sources::WeightedCohortSources;
 
-use brk_types::{Cents, Height};
+use bitview_primitives::{Cents, Height};
 use vecdb::ReadableVec;
 
 /// Exact, reversible cost-basis sums use zero contributions from unpriced coins.

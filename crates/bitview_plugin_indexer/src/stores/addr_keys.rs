@@ -1,7 +1,7 @@
 use std::hash::Hash;
 
 use bitview_primitives::TypeIndex;
-use brk_types::{OutPoint, TxIndex, Vout};
+use bitview_primitives::{OutPoint, TxIndex, Vout};
 use serde::Serialize;
 use vecdb::Bytes;
 
@@ -39,7 +39,7 @@ impl From<(TypeIndex, OutPoint)> for AddrIndexOutPoint {
     }
 }
 
-brk_types::impl_store_value!(AddrIndexOutPoint, [u8; 12]);
+bitview_primitives::impl_store_value!(AddrIndexOutPoint, [u8; 12]);
 
 /// A transaction an address took part in: the address in the high half, the transaction in the low.
 #[derive(Debug, PartialEq, Eq, PartialOrd, Ord, Clone, Copy, Serialize, Hash, Bytes)]
@@ -62,4 +62,4 @@ impl From<(TypeIndex, TxIndex)> for AddrIndexTxIndex {
     }
 }
 
-brk_types::impl_store_value!(AddrIndexTxIndex, u64);
+bitview_primitives::impl_store_value!(AddrIndexTxIndex, u64);

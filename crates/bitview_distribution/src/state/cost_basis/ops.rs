@@ -1,4 +1,4 @@
-use brk_types::{Cents, Sats};
+use bitview_primitives::{Cents, Sats};
 
 /// What a cohort keeps of its coins by creation price beyond its realized totals: nothing, or
 /// its split at the spot ([`super::SpotSplit`]).

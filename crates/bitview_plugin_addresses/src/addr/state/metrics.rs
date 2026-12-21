@@ -1,5 +1,5 @@
 use bitview_cohort::{AddressType, AddressTypeId};
-use brk_types::Height;
+use bitview_primitives::Height;
 
 use super::{MemberState, delta::ShardDelta};
 use crate::addr::AddressVecs;

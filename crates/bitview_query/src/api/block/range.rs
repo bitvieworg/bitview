@@ -1,6 +1,6 @@
 use bitview_plugin_indexer::SafeLengths;
-use bitview_types::{BlockInfo, BlockTxIndex};
-use brk_types::{BlockHash, Height, Txid};
+use bitview_api::{BlockInfo, BlockTxIndex};
+use bitview_primitives::{BlockHash, Height, Txid};
 use vecdb::ReadableVec;
 
 use crate::{Error, OptionData, Query, ReadPin, Result, check_bound};

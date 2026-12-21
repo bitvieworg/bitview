@@ -6,7 +6,7 @@ use bitview_vecs::{
     LazyPercentPerBlock, LazyPercentRollingWindows, LazyRollingSumsAmountFromHeight,
     LazyWindowStartVec, PricedRows, ops::Quotient, priced_starts, shapes::Windows,
 };
-use brk_types::{Bitcoin, Cents, Dollars, Height, Sats};
+use bitview_primitives::{Bitcoin, Cents, Dollars, Height, Sats};
 use vecdb::{
     BinaryTransform, DeltaSub, Ident, LazyDeltaVec, LazyVec, ReadableCloneableVec, Version,
 };

@@ -7,9 +7,9 @@ use bitview_server::{
     CdnCacheMode, DEFAULT_BIND, DEFAULT_MAX_UTXOS, DEFAULT_MAX_WEIGHT, Port, PublicUrl,
     ServerConfig, SiteUrl,
 };
-use brk_error::{Error, IoAt, Result};
-use brk_reader::Reader;
-use brk_rpc::ConnectArgs;
+use bitview_error::{Error, IoAt, Result};
+use bitview_reader::Reader;
+use bitview_rpc::ConnectArgs;
 use lexopt::{
     Arg::{Long, Short},
     Parser, ValueExt,
@@ -329,7 +329,7 @@ impl Config {
         let v = env!("CARGO_PKG_VERSION");
 
         println!("{} {}", bold(command), gray(v));
-        println!("Self-hosted Bitcoin data platform built on BRK");
+        println!("Self-hosted Bitcoin data platform built on Bitview");
         println!();
         println!("{}", bold("USAGE:"));
         println!(

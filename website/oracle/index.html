@@ -1473,13 +1473,13 @@
             <div><dt>Since <span id="acc-clean">–</span></dt><dd>none off by 10%</dd></div>
             <div><dt>Exchanges asked</dt><dd>none</dd></div>
           </dl>
-          <p class="note">These numbers aren't measured live; they come from brk_oracle's own test, in <a href="https://github.com/bitvieworg/bitview/blob/main/crates/brk_oracle/README.md#accuracy">its README</a>. It ran the oracle over every block from <span id="acc-from">–</span> (January 2015) through <span id="acc-to">–</span> and measured the <span id="acc-blocks-note">–</span> that exchange data covers against exchanges' high and low at that block; a block inside that range counts as 0%. So <span id="acc-partial">–</span> is partial (its fainter bar). It was weakest in <span id="acc-weak">–</span>, when fewer payments made a fainter fingerprint.</p>
+          <p class="note">These numbers aren't measured live; they come from bitview_oracle's own test, in <a href="https://github.com/bitvieworg/bitview/blob/main/crates/bitview_oracle/README.md#accuracy">its README</a>. It ran the oracle over every block from <span id="acc-from">–</span> (January 2015) through <span id="acc-to">–</span> and measured the <span id="acc-blocks-note">–</span> that exchange data covers against exchanges' high and low at that block; a block inside that range counts as 0%. So <span id="acc-partial">–</span> is partial (its fainter bar). It was weakest in <span id="acc-weak">–</span>, when fewer payments made a fainter fingerprint.</p>
         </div>
       </section>
     </main>
 
     <footer class="shell">
-      <p>Read live from this server: <a href="/api/oracle/price">its price</a>, its blocks' payments and its mempool's, by <a href="https://crates.io/crates/brk_oracle">brk_oracle</a>. Inspired by <a href="https://utxo.live/oracle/">UTXOracle</a>.</p>
+      <p>Read live from this server: <a href="/api/oracle/price">its price</a>, its blocks' payments and its mempool's, by <a href="https://crates.io/crates/bitview_oracle">bitview_oracle</a>. Inspired by <a href="https://utxo.live/oracle/">UTXOracle</a>.</p>
     </footer>
 
     <script type="module">
@@ -2094,7 +2094,7 @@
         li.setAttribute("aria-label", `${age ? `${age} blocks back` : "The newest block"}: ${(weight * 100).toFixed(1)}%`);
         return li;
       }));
-      /** From the run brk_oracle's README measures (tools/oracle-bench/score.py --json). */
+      /** From the run bitview_oracle's README measures (tools/oracle-bench/score.py --json). */
       read("/oracle/accuracy.json").then((/** @type {{ from: number, to: number, blocks: number, median: number, p95: number, p99: number, years: { year: number, blocks: number, median: number, gt5: number, gt10: number }[] }} */ acc) => {
         const text = (/** @type {string} */ id, /** @type {string | number} */ value) => { $(id).textContent = String(value); };
         const count = acc.blocks.toLocaleString("en-US");

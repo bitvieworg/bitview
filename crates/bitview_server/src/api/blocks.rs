@@ -6,8 +6,8 @@ use axum::{
     response::{IntoResponse, Response},
 };
 use bitview_query::{Error as QueryError, Query, ResolvedBlocks, Result as QueryResult};
-use bitview_types::{BlockInfo, BlockInfoV1, BlockStatus, BlockTimestamp, BlockTxIndex, ChainTip};
-use brk_types::{BlockHash, Height, Hex, Timestamp, Transaction, Txid};
+use bitview_api::{BlockInfo, BlockInfoV1, BlockStatus, BlockTimestamp, BlockTxIndex, ChainTip};
+use bitview_primitives::{BlockHash, Height, Hex, Timestamp, Transaction, Txid};
 use schemars::JsonSchema;
 use serde::Deserialize;
 
@@ -29,7 +29,7 @@ struct BlockHashStartIndex {
 
     /// Starting transaction index within the block (0-based)
     #[schemars(example = 0)]
-    #[serde(deserialize_with = "bitview_types::de_plain")]
+    #[serde(deserialize_with = "bitview_api::de_plain")]
     start_index: BlockTxIndex,
 }
 
@@ -39,13 +39,13 @@ struct BlockHashTxIndex {
 
     /// Transaction index within the block (0-based)
     #[schemars(example = 0)]
-    #[serde(deserialize_with = "bitview_types::de_plain")]
+    #[serde(deserialize_with = "bitview_api::de_plain")]
     index: BlockTxIndex,
 }
 
 #[derive(Deserialize, JsonSchema)]
 struct TimestampParam {
-    #[serde(deserialize_with = "bitview_types::de_plain")]
+    #[serde(deserialize_with = "bitview_api::de_plain")]
     timestamp: Timestamp,
 }
 

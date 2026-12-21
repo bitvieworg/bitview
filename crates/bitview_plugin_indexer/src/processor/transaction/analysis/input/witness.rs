@@ -4,7 +4,7 @@ use bitcoin::{
     script::Instruction,
     taproot::{LeafVersion, TAPROOT_ANNEX_PREFIX, TAPROOT_CONTROL_BASE_SIZE, TAPROOT_LEAF_MASK},
 };
-use brk_types::OutputType;
+use bitview_primitives::OutputType;
 
 use super::{super::scan::TxScan, WitnessFacts, revealed::Revealed};
 use crate::TxFeatureFlags;

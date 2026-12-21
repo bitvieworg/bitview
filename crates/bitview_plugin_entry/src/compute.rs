@@ -3,8 +3,8 @@ use bitview_compute::{write_chunks, write_locked};
 use bitview_plugin::{ComputePlugin, UpdateContext, compute_items};
 use bitview_primitives::{CentsCompact, CostBasisSnapshot, SupplyState};
 use bitview_traversable::Traversable;
-use brk_error::{Error, Result};
-use brk_types::{Cents, Sats, Version};
+use bitview_error::{Error, Result};
+use bitview_primitives::{Cents, Sats, Version};
 use statedb::Amount;
 use vecdb::{AnyVec, ReadableVec};
 

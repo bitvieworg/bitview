@@ -1,6 +1,6 @@
 use std::ops::{Add, AddAssign, Range};
 
-use brk_exit::Exit;
+use bitview_exit::Exit;
 
 use crate::{
     BinaryTransform, CheckedSub, Error, ReadableVec, Result, StoredVec, VecIndex, VecValue,

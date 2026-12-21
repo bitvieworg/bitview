@@ -2,8 +2,8 @@ use std::sync::LazyLock;
 
 use bitview_primitives::{ByAddrType, TypeIndex};
 use crate::addr::DecodedAddrState;
-use brk_error::Result;
-use brk_types::{OutputType, TxIndex};
+use bitview_error::Result;
+use bitview_primitives::{OutputType, TxIndex};
 use rayon::{ThreadPool, ThreadPoolBuilder, current_num_threads, prelude::*};
 use rustc_hash::FxHashMap;
 

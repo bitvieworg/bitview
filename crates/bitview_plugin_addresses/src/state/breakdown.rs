@@ -1,7 +1,7 @@
 use std::sync::LazyLock;
 
 use bitview_cohort::{AddressTypeId, VintageId};
-use brk_types::{Height, OutputType, Sats};
+use bitview_primitives::{Height, OutputType, Sats};
 
 use super::{
     ExposedBalances,

@@ -1,5 +1,5 @@
 use bitview_primitives::{AddrHash, TypeIndex};
-use brk_types::{OutputType, SigOps32};
+use bitview_primitives::{OutputType, SigOps32};
 
 use super::op_return;
 

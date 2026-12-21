@@ -5,8 +5,8 @@ use bitview_vecs::{
     CumulativeSource, IndexSources, LazyPerBlockCumulativeRolling, LazyPercentCumulativeRolling,
     ValuePerBlockCumulativeRolling, shapes::Windows,
 };
-use brk_error::Result;
-use brk_types::{Height, Version};
+use bitview_error::Result;
+use bitview_primitives::{Height, Version};
 use vecdb::{Database, ReadableCloneableVec, Rw, StorageMode};
 
 /// A spendable type's counts merge into its value, which names the branch (`OutputType`): an

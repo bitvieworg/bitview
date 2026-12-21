@@ -1,7 +1,7 @@
 use bitview_plugin_mappings::HeightMap;
 use bitview_primitives::TxOutIndex;
-use brk_error::{Error, Result};
-use brk_types::Height;
+use bitview_error::{Error, Result};
+use bitview_primitives::Height;
 use rayon::prelude::*;
 
 use super::Batch;

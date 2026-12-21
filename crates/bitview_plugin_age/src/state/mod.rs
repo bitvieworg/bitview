@@ -2,7 +2,7 @@ mod cost_basis;
 mod utxo;
 
 use bitview_primitives::SupplyState;
-use brk_types::Sats;
+use bitview_primitives::Sats;
 use statedb::Amount;
 
 pub use bitview_distribution::state::{CoreRealizedState, RealizedOps, SendPrecomputed};

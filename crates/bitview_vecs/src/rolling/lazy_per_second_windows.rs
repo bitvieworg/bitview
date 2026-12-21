@@ -1,6 +1,6 @@
 use bitview_primitives::{Count, PerSecond};
 use bitview_traversable::Traversable;
-use brk_types::Version;
+use bitview_primitives::Version;
 use derive_more::{Deref, DerefMut};
 
 use crate::{

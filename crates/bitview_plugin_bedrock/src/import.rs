@@ -3,8 +3,8 @@ use bitview_plugin_mappings::Vecs as MappingsVecs;
 use bitview_vecs::{
     DayVec, IndexSources, LazyPerBlock, OpenDayBook, Price, import_cached, ops::BoundedToPercent,
 };
-use brk_error::Result;
-use brk_types::{Cents, Height, Version};
+use bitview_error::Result;
+use bitview_primitives::{Cents, Height, Version};
 use vecdb::{Database, Ident, ReadableBoxedVec, ReadableCloneableVec};
 
 use crate::{

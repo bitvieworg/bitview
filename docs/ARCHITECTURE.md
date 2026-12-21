@@ -1,30 +1,29 @@
 # Architecture
 
-Bitview is the application layer built on the reusable Bitcoin Research Kit
-(BRK) crates. BRK reads and follows Bitcoin Core; Bitview turns that data into
-a typed plugin graph, queries, HTTP APIs, the website, generated clients, and MCP
+Bitview's foundation crates read and follow Bitcoin Core; its application layer
+turns that data into a typed plugin graph, queries, HTTP APIs, the website, generated clients, and MCP
 tools.
 
 ```text
-Bitcoin Core blk*.dat, RPC --> brk_reader, brk_rpc --> Bitview plugin set --> Query
-Bitcoin Core mempool --------> brk_mempool --------------------------------> Query
+Bitcoin Core blk*.dat, RPC --> bitview_reader, bitview_rpc --> Bitview plugin set --> Query
+Bitcoin Core mempool --------> bitview_mempool --------------------------------> Query
 Query --> REST server --> Website and clients
 MCP clients --> REST server (/mcp)
 ```
 
 ## Layers
 
-### BRK foundation
+### Foundation
 
-- [`brk_reader`](../crates/brk_reader) parses Bitcoin Core block files,
+- [`bitview_reader`](../crates/bitview_reader) parses Bitcoin Core block files,
   including XOR-obfuscated files, and supports parallel historical reads.
-- [`brk_rpc`](../crates/brk_rpc) follows the chain tip and accesses Bitcoin Core
+- [`bitview_rpc`](../crates/bitview_rpc) follows the chain tip and accesses Bitcoin Core
   RPC data.
-- [`brk_mempool`](../crates/brk_mempool) maintains live mempool state and
+- [`bitview_mempool`](../crates/bitview_mempool) maintains live mempool state and
   projected blocks.
-- [`brk_cpfp`](../crates/brk_cpfp) linearizes CPFP clusters into feerate chunks,
+- [`bitview_cpfp`](../crates/bitview_cpfp) linearizes CPFP clusters into feerate chunks,
   for the mempool and for confirmed blocks alike.
-- [`brk_types`](../crates/brk_types), [`brk_store`](../crates/brk_store), and
+- [`bitview_primitives`](../crates/bitview_primitives), [`bitview_store`](../crates/bitview_store), and
   [`vecdb`](../crates/vecdb) provide the shared domain and storage primitives.
 
 These crates can be used independently; they do not require the Bitview
@@ -42,7 +41,7 @@ application.
 - `bitview_plugin_*` crates own focused datasets such as mappings, blocks,
   transactions, mining, price, supply, distribution, and market analytics.
 - [`bitview_primitives`](../crates/bitview_primitives) holds Bitview's index and
-  unit-typed value types, [`bitview_types`](../crates/bitview_types) the REST
+  unit-typed value types, [`bitview_api`](../crates/bitview_api) the REST
   response and error types, and [`bitview_catalog`](../crates/bitview_catalog) the
   series catalog that queries and generated clients read.
 - [`bitview_default`](../crates/bitview_default) declares the official typed
@@ -73,10 +72,10 @@ name lookups.
 
 ## Data flow
 
-Initial sync and later updates read blocks from `blk*.dat` through `brk_reader`:
+Initial sync and later updates read blocks from `blk*.dat` through `bitview_reader`:
 the indexer assigns chain-order indexes, and dependent plugins compute their
 datasets in dependency order. Once bootstrap completes, the server starts, the
-runtime watches the tip through RPC, and `brk_mempool` maintains mempool state.
+runtime watches the tip through RPC, and `bitview_mempool` maintains mempool state.
 
 The indexer tracks a pipeline-safe length shared with the query layer, and the
 runtime sequences each update's publication, so readers see data only after

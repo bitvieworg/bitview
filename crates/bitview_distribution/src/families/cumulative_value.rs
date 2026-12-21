@@ -3,8 +3,8 @@ use bitview_traversable::Traversable;
 use bitview_vecs::{
     CumulativeSource, LazyValuePerBlockCumulativeRolling, LazyWindowStartVec, shapes::Windows,
 };
-use brk_error::Result;
-use brk_types::{Cents, Sats, Version};
+use bitview_error::Result;
+use bitview_primitives::{Cents, Sats, Version};
 use vecdb::{Database, Rw, StorageMode};
 
 /// One cohort's flow of bitcoin, stored as running totals `{name}_cumulative_{sats,cents}`.

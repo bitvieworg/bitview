@@ -12,9 +12,8 @@ categories = ["api-bindings", "cryptography::cryptocurrencies"]
 [dependencies]
 bitview_cohort = { workspace = true }
 bitview_primitives = { workspace = true }
-bitview_types = { workspace = true }
+bitview_api = { workspace = true }
 bitview_catalog = { workspace = true }
-brk_types = { workspace = true }
 percent-encoding = "2.3.2"
 rapidhash = { workspace = true }
 ureq = { workspace = true }

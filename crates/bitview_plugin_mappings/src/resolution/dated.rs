@@ -1,7 +1,7 @@
 use bitview_primitives::Date;
 use bitview_traversable::Traversable;
 use bitview_vecs::RangeMapVec;
-use brk_types::{Height, Version};
+use bitview_primitives::{Height, Version};
 use derive_more::{Deref, DerefMut};
 use rangeindex::RangeMapWriter;
 use vecdb::{AnyVec, ReadableCloneableVec, Rw, StorageMode, VecIndex};

@@ -1,7 +1,7 @@
 use bitview_plugin::ImportContext;
 use bitview_plugin_mappings::Vecs as Mappings;
-use brk_error::Result;
-use brk_types::{Cents, Height};
+use bitview_error::Result;
+use bitview_primitives::{Cents, Height};
 use vecdb::ReadableBoxedVec;
 
 use crate::{STORAGE, Vecs, cost_basis::CostBasisVecs, metrics::Metrics};

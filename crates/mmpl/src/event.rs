@@ -4,10 +4,8 @@
 
 use std::time::{SystemTime, UNIX_EPOCH};
 
-use brk_types::{
-    BlockHash, FeeRate, Height, MempoolBlockHash, PreciseRecommendedFees, Sats, Timestamp, Txid,
-    VSize,
-};
+use bitview_primitives::{BlockHash, FeeRate, Height, Sats, Timestamp, Txid, VSize};
+use bitview_api::{MempoolBlockHash, PreciseRecommendedFees};
 use serde::Serialize;
 
 #[derive(Serialize)]

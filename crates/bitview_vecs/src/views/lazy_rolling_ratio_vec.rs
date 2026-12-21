@@ -1,6 +1,6 @@
 use std::{marker::PhantomData, sync::Arc};
 
-use brk_types::Height;
+use bitview_primitives::Height;
 use schemars::JsonSchema;
 use vecdb::{
     AnyVec, BinaryTransform, CheckedSub, Formattable, ReadableBoxedVec, ReadableCloneableVec,

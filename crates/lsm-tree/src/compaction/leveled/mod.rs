@@ -75,7 +75,7 @@ fn pick_minimal_compaction(
         .map(|(_, ids)| (ids, false))
 }
 
-/// BRK's fixed leveled-compaction policy.
+/// Bitview's fixed leveled-compaction policy.
 pub struct Strategy;
 
 impl Strategy {

@@ -1,7 +1,8 @@
 use std::ops::Add;
 
-use brk_types::Vout;
+use crate::Vout;
 use derive_more::{Deref, DerefMut};
+#[cfg(feature = "schemars")]
 use schemars::JsonSchema;
 use serde::{Deserialize, Serialize};
 
@@ -22,8 +23,8 @@ use vecdb::Pco;
     Default,
     Serialize,
     Deserialize,
-    JsonSchema,
 )]
+#[cfg_attr(feature = "schemars", derive(JsonSchema))]
 #[cfg_attr(feature = "storage", derive(Pco))]
 pub struct TxOutIndex(u64);
 
@@ -37,8 +38,8 @@ impl TxOutIndex {
     }
 }
 
-brk_types::impl_integer_index!(TxOutIndex, u64);
-brk_types::impl_index!(pub(crate) TxOutIndex, "txout_index", capacity = 4_700_000_000);
+crate::impl_integer_index!(TxOutIndex, u64);
+crate::impl_index!(pub(crate) TxOutIndex, "txout_index", capacity = 4_700_000_000);
 
 impl Add<Vout> for TxOutIndex {
     type Output = Self;

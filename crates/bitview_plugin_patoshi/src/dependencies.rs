@@ -2,7 +2,7 @@ use bitview_plugin_indexer::Indexer;
 use bitview_plugin_mappings::HeightOfVec;
 use bitview_primitives::{TxInIndex, TxOutIndex};
 use bitview_vecs::CachedSeries;
-use brk_types::Cents;
+use bitview_primitives::Cents;
 
 pub struct Dependencies<'a> {
     pub indexer: &'a Indexer,

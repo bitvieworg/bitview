@@ -1,5 +1,5 @@
 use bitview_plugin::{ComputePlugin, UpdateContext, compute_items};
-use brk_error::Result;
+use bitview_error::Result;
 use rayon::join;
 
 use super::Vecs;

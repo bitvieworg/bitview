@@ -16,8 +16,8 @@ pub use cumulative_value::CumulativeValue;
 pub use fiat::Fiat;
 pub use supply::Supply;
 
-use brk_error::Result;
-use brk_types::Version;
+use bitview_error::Result;
+use bitview_primitives::Version;
 use vecdb::{Database, PcoVecValue};
 
 use bitview_vecs::{CachedSeries, IndexSources, import_cached};

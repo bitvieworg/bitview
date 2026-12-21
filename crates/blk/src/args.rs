@@ -1,7 +1,7 @@
 use std::{collections::HashSet, path::PathBuf};
 
-use brk_error::{Error, Result};
-use brk_rpc::ConnectArgs;
+use bitview_error::{Error, Result};
+use bitview_rpc::ConnectArgs;
 
 use crate::path::Path;
 

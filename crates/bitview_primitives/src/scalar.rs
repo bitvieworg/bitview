@@ -35,7 +35,7 @@ macro_rules! scalar {
             }
         }
 
-        ::brk_types::impl_int_format!($name);
+        $crate::impl_int_format!($name);
     };
 
     // An integer whose minimum is its undefined value, served as null.
@@ -75,7 +75,7 @@ macro_rules! scalar {
             }
         }
 
-        ::brk_types::impl_int_format!($name, nullable);
+        $crate::impl_int_format!($name, nullable);
     };
 
     (@int $(#[$meta:meta])* $name:ident($repr:ty)) => {
@@ -95,8 +95,8 @@ macro_rules! scalar {
             ::derive_more::Into,
             ::serde::Serialize,
             ::serde::Deserialize,
-            ::schemars::JsonSchema,
         )]
+        #[cfg_attr(feature = "schemars", derive(::schemars::JsonSchema))]
         #[cfg_attr(feature = "storage", derive(::vecdb::Pco))]
         pub struct $name($repr);
 
@@ -119,7 +119,7 @@ macro_rules! scalar {
             }
         }
 
-        impl ::brk_types::CheckedSub for $name {
+        impl $crate::CheckedSub for $name {
             #[inline]
             fn checked_sub(self, rhs: Self) -> Option<Self> {
                 self.0.checked_sub(rhs.0).map(Self)
@@ -200,8 +200,8 @@ macro_rules! scalar {
             ::derive_more::Into,
             ::serde::Serialize,
             ::serde::Deserialize,
-            ::schemars::JsonSchema,
         )]
+        #[cfg_attr(feature = "schemars", derive(::schemars::JsonSchema))]
         #[cfg_attr(feature = "storage", derive(::vecdb::Pco))]
         pub struct $name($repr);
 
@@ -227,7 +227,7 @@ macro_rules! scalar {
             }
         }
 
-        impl ::brk_types::CheckedSub for $name {
+        impl $crate::CheckedSub for $name {
             #[inline]
             fn checked_sub(self, rhs: Self) -> Option<Self> {
                 Some(Self(self.0 - rhs.0))
@@ -278,7 +278,7 @@ macro_rules! scalar {
             }
         }
 
-        ::brk_types::impl_float_ord_format!($name, $repr);
+        $crate::impl_float_ord_format!($name, $repr);
     };
 }
 

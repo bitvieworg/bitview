@@ -1,6 +1,6 @@
 use bitcoin::{Script, opcodes::all::OP_PUSHNUM_13, script::Instruction};
 use bitview_primitives::{Bytes32, OpReturnKind};
-use brk_types::Height;
+use bitview_primitives::Height;
 
 #[derive(Debug, Clone, Copy)]
 pub struct Facts {

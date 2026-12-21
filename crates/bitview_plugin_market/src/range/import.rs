@@ -1,7 +1,7 @@
 use bitview_plugin_mappings::Vecs as MappingsVecs;
 use bitview_vecs::Price;
-use brk_error::Result;
-use brk_types::Version;
+use bitview_error::Result;
+use bitview_primitives::Version;
 use vecdb::Database;
 
 use super::{Vecs, price_min_max_vecs::PriceMinMaxVecs};

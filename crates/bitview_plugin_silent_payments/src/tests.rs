@@ -14,7 +14,7 @@ use bitcoin::{
     opcodes::all::OP_RETURN,
     transaction::Version,
 };
-use brk_types::{BlockHash, OutputType};
+use bitview_primitives::{BlockHash, OutputType};
 
 use crate::{
     compute::batches,
@@ -129,11 +129,11 @@ impl BlockInputs for TestBlock {
         &self.txs[local_tx].input_types
     }
 
-    fn prevout(&self, local_tx: usize, input: usize) -> brk_error::Result<Option<Prevout>> {
+    fn prevout(&self, local_tx: usize, input: usize) -> bitview_error::Result<Option<Prevout>> {
         Ok(self.txs[local_tx].prevouts[input])
     }
 
-    fn spends_future_segwit(&self, local_tx: usize, input: usize) -> brk_error::Result<bool> {
+    fn spends_future_segwit(&self, local_tx: usize, input: usize) -> bitview_error::Result<bool> {
         Ok(self.txs[local_tx].future_segwit[input])
     }
 }

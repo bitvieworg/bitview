@@ -1,7 +1,7 @@
 use bitview_primitives::{Boolean, TxOutIndex, TypeIndex};
 use bitview_traversable::Traversable;
-use brk_error::Result;
-use brk_types::{Height, OutputType, Sats, Version};
+use bitview_error::Result;
+use bitview_primitives::{Height, OutputType, Sats, Version};
 use vecdb::{
     AnyStoredVec, Budgeted, BytesVec, Database, ImportableVec, OverflowVec, PcoVec, Rw, StorageMode,
 };

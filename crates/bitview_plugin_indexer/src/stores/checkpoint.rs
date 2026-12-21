@@ -5,8 +5,8 @@ use std::{
 };
 
 use bitview_primitives::Lengths;
-use brk_error::{Error, Result};
-use brk_exit::Exit;
+use bitview_error::{Error, Result};
+use bitview_exit::Exit;
 
 /// The stores' checkpoint: the lengths of the indexed data they hold, which a start brings the
 /// vectors back to. It is never removed. A commit writes the vectors, the stores, then this; a

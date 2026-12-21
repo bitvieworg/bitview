@@ -4,7 +4,7 @@ use bitview_traversable::Traversable;
 use bitview_vecs::RangeMapVec;
 
 use crate::RangeMapLookupVec;
-use brk_types::{Height, Version};
+use bitview_primitives::{Height, Version};
 use rangeindex::RangeMapWriter;
 use vecdb::{
     AnyVec, ReadableBoxedVec, ReadableCloneableVec, ReadableVec, Rw, StorageMode, VecIndex,

@@ -26,7 +26,7 @@ Only outputs with a configured location are generated.
 
 | Output | Contents |
 |----------|----------|
-| Rust | Typed API client using `brk_types`, `bitview_primitives` and `bitview_types`, series tree |
+| Rust | Typed API client using `bitview_primitives` and `bitview_api`, series tree |
 | CLI | Command catalog for every non-deprecated OpenAPI operation |
 | JavaScript | ES module with JSDoc types, series tree, fetch helpers |
 | Python | Typed client with `TypedDict` schemas, series tree |
@@ -73,6 +73,6 @@ succeeds; daemon arguments pass through, as in `cargo dev -- --serverport 3110`.
 never generates files, so installed daemons need no bindgen.
 
 The generator consumes metadata only (`bitview_catalog::TreeNode`, and the
-`bitview_types`, `bitview_primitives` and `brk_types` schemas); it does not
+`bitview_api` and `bitview_primitives` schemas); it does not
 depend on the query runtime. The `bitview-bindgen` command in `bitview_devtools`
 imports plugins into temporary databases to obtain the catalog.

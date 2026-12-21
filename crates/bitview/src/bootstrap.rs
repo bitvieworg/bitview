@@ -3,7 +3,7 @@ use std::{collections::HashSet, fs};
 use bitview_plugin::{
     BootstrapAction, ComputePluginSet, ImportContext, PluginId, PluginStorage, UpdateContext,
 };
-use brk_error::{Error, IoAt, Result};
+use bitview_error::{Error, IoAt, Result};
 use tracing::info;
 
 use crate::update::bootstrap_update;
@@ -70,6 +70,6 @@ where
 
         info!("Reloading plugins to release temporary startup memory...");
         drop(plugins);
-        brk_alloc::collect();
+        bitview_alloc::collect();
     }
 }

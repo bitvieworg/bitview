@@ -3,11 +3,8 @@ use bitview_plugin_indexer::{
     BlockHint, Indexer, InputRow, SafeLengths, revealed_script, script_in_parent,
 };
 use bitview_primitives::{Lengths, TypeIndex};
-use bitview_types::BlockTxIndex;
-use brk_types::{
-    Height, OutputType, RawPrevout, RawTx, Sats, SigOps, SigOps32, TxIndex, TxStatus, Txid, VSize,
-    Vout, Weight, tx_json_capacity, write_confirmed_tx_json,
-};
+use bitview_api::BlockTxIndex;
+use bitview_primitives::{Height, OutputType, RawPrevout, RawTx, Sats, SigOps, SigOps32, TxIndex, TxStatus, Txid, VSize, Vout, Weight, tx_json_capacity, write_confirmed_tx_json};
 use vecdb::{ReadableVec, VecIndex};
 
 use super::AdjacentRows;
@@ -224,7 +221,7 @@ impl Query {
     }
 
     /// Zero-copy wire-to-JSON streaming directly into `out`, in the caller's `indices` order.
-    /// Skips `bitcoin::Transaction` and `brk_types::Transaction` heap AST construction.
+    /// Skips `bitcoin::Transaction` and `bitview_primitives::Transaction` heap AST construction.
     pub(crate) fn write_transactions_json_at_indices(
         &self,
         indices: &[TxIndex],

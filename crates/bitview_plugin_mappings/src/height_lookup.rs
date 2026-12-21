@@ -1,7 +1,7 @@
 use std::sync::Arc;
 
 use arc_swap::{ArcSwap, Guard};
-use brk_types::{Height, TxIndex};
+use bitview_primitives::{Height, TxIndex};
 use vecdb::{ReadableVec, VecIndex, VecValue, Version};
 
 mod map;

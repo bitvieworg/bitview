@@ -1,7 +1,8 @@
 use std::ops::Add;
 
-use brk_types::Vin;
+use crate::Vin;
 use derive_more::{Deref, DerefMut};
+#[cfg(feature = "schemars")]
 use schemars::JsonSchema;
 use serde::{Deserialize, Serialize};
 
@@ -22,8 +23,8 @@ use vecdb::Pco;
     Default,
     Serialize,
     Deserialize,
-    JsonSchema,
 )]
+#[cfg_attr(feature = "schemars", derive(JsonSchema))]
 #[cfg_attr(feature = "storage", derive(Pco))]
 pub struct TxInIndex(u64);
 
@@ -40,8 +41,8 @@ impl TxInIndex {
     }
 }
 
-brk_types::impl_integer_index!(TxInIndex, u64);
-brk_types::impl_index!(pub(crate) TxInIndex, "txin_index", capacity = 4_200_000_000);
+crate::impl_integer_index!(TxInIndex, u64);
+crate::impl_index!(pub(crate) TxInIndex, "txin_index", capacity = 4_200_000_000);
 
 impl Add<Vin> for TxInIndex {
     type Output = Self;

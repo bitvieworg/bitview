@@ -1,17 +1,22 @@
 use std::fmt::{Display, Formatter, Result};
 
 use derive_more::{Deref, From};
+#[cfg(feature = "schemars")]
 use schemars::JsonSchema;
 use serde::{Deserialize, Serialize};
 
-#[derive(Debug, Clone, Deref, From, Serialize, Deserialize, JsonSchema)]
+#[derive(Debug, Clone, Deref, From, Serialize, Deserialize)]
+#[cfg_attr(feature = "schemars", derive(JsonSchema))]
 #[serde(transparent)]
-#[schemars(
-    with = "String",
-    extend("pattern" = "^[a-z0-9_]+$"),
-    example = &"price_close",
-    example = &"market_cap",
-    example = &"realized_price"
+#[cfg_attr(
+    feature = "schemars",
+    schemars(
+        with = "String",
+        extend("pattern" = "^[a-z0-9_]+$"),
+        example = &"price_close",
+        example = &"market_cap",
+        example = &"realized_price"
+    )
 )]
 pub struct SeriesName(String);
 

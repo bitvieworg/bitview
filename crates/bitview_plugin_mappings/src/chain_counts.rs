@@ -1,6 +1,6 @@
 use bitview_plugin_indexer::Indexer;
 use bitview_primitives::{TxInIndex, TxOutIndex};
-use brk_types::{Height, TxIndex, Version};
+use bitview_primitives::{Height, TxIndex, Version};
 
 use crate::LazyCumulativeIndexVec;
 

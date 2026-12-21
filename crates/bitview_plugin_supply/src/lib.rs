@@ -12,7 +12,7 @@ use bitview_vecs::{
     LazyFiatPerBlock, LazyPerBlock, LazyPercentPerBlock, LazyRollingDeltasFiatFromHeight,
     ValuePerBlockCumulativeRolling,
 };
-use brk_types::{Bitcoin, Cents, CentsSigned, Sats, Version};
+use bitview_primitives::{Bitcoin, Cents, CentsSigned, Sats, Version};
 use vecdb::{Database, Rw, StorageMode};
 
 const STORAGE: PluginStorage = PluginStorage::new(PluginId::new("supply"), Version::new(10));

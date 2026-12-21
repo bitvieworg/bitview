@@ -3,7 +3,7 @@
 
 use std::ops::Mul;
 
-use brk_types::{Cents, Dollars, Height, Sats, TxIndex};
+use crate::{Cents, Dollars, Height, Sats, TxIndex};
 
 use crate::{TxInIndex, TxOutIndex, scalar::scalar};
 

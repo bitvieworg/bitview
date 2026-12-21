@@ -1,5 +1,6 @@
-use brk_error::{Error, Result};
-use brk_types::Timestamp;
+use bitview_error::{Error, Result};
+use crate::Timestamp;
+#[cfg(feature = "schemars")]
 use schemars::JsonSchema;
 use serde::{Deserialize, Serialize};
 
@@ -10,13 +11,14 @@ use vecdb::Pco;
 
 /// Index of a decade.
 #[derive(
-    Debug, Clone, Copy, PartialEq, Eq, PartialOrd, Ord, Default, Serialize, Deserialize, JsonSchema,
+    Debug, Clone, Copy, PartialEq, Eq, PartialOrd, Ord, Default, Serialize, Deserialize,
 )]
+#[cfg_attr(feature = "schemars", derive(JsonSchema))]
 #[cfg_attr(feature = "storage", derive(Pco))]
 pub struct Year10(u8);
 
-brk_types::impl_integer_index!(Year10, u8);
-brk_types::impl_index!(pub(crate) Year10, "year10");
+crate::impl_integer_index!(Year10, u8);
+crate::impl_index!(pub(crate) Year10, "year10");
 
 impl Year10 {
     pub fn to_timestamp(&self) -> Timestamp {

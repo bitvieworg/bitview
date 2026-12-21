@@ -1,8 +1,8 @@
 use bitview_plugin_holders::Vecs as HoldersVecs;
 use bitview_plugin_indexer::Indexer;
-use brk_error::Result;
-use brk_exit::Exit;
-use brk_types::{CentsSigned, Dollars};
+use bitview_error::Result;
+use bitview_exit::Exit;
+use bitview_primitives::{CentsSigned, Dollars};
 use vecdb::ComputeVec;
 
 use super::{

@@ -1,5 +1,5 @@
 use bitview_primitives::TypeIndex;
-use brk_types::{OutputType, Sats};
+use bitview_primitives::{OutputType, Sats};
 use rustc_hash::FxHashSet;
 
 #[derive(Default)]

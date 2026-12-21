@@ -1,9 +1,9 @@
-use bitview_types::{
+use bitview_api::{
     BlockFeeRatesEntry, BlockFeeRatesPreciseEntry, BlockFeesEntry, BlockRewardsEntry,
     BlockSizeEntry, BlockSizesWeights, BlockWeightEntry, FeeRatePercentiles, RewardStats,
     TimePeriod,
 };
-use brk_types::{Dollars, FeeRate, Height, Sats};
+use bitview_primitives::{Dollars, FeeRate, Height, Sats};
 use vecdb::{AnyVec, ReadableVec, VecIndex};
 
 use super::{

@@ -3,7 +3,7 @@ mod candle;
 use bitview_primitives::{OHLCCents, OHLCDollars};
 use bitview_traversable::Traversable;
 use bitview_vecs::{AggResolutions, IndexSources, LazyIndexes};
-use brk_types::{Cents, Height, Version};
+use bitview_primitives::{Cents, Height, Version};
 use vecdb::{Convert, ReadableBoxedVec};
 
 use candle::Ohlc;

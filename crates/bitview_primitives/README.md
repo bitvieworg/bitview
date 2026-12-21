@@ -1,6 +1,6 @@
 # bitview_primitives
 
-The types Bitview's series are made of, built on the Bitcoin primitives in `brk_types`.
+Bitcoin's values (heights, amounts, transactions, addresses, ...) and the types Bitview's series are made of.
 
 ## What it provides
 

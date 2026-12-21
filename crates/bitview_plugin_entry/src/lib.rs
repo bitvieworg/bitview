@@ -11,7 +11,7 @@ use bitview_cohort::ByEntry;
 use bitview_distribution::metrics::CreationCohort;
 use bitview_plugin::{Plugin, PluginId, PluginStorage};
 use bitview_traversable::Traversable;
-use brk_types::Version;
+use bitview_primitives::Version;
 use vecdb::{Database, Rw, StorageMode};
 
 use live::LiveState;

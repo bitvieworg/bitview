@@ -1,7 +1,7 @@
 use std::ops::{AddAssign, SubAssign};
 
 use bitview_cohort::VintageId;
-use brk_types::Height;
+use bitview_primitives::Height;
 
 use super::delta::ShardDelta;
 

@@ -1,5 +1,5 @@
 use bitcoin::{Address as BitcoinAddress, Script};
-use brk_types::{Address, Height, Hex, OutputType, RawTx, Timestamp, Weight};
+use bitview_primitives::{Address, Height, Hex, OutputType, RawTx, Timestamp, Weight};
 
 /// The coinbase fields of the extended (`v1`) block rows.
 pub(super) struct Coinbase {
@@ -30,7 +30,7 @@ fn script_address(script: &Script) -> Option<Address> {
     }
     // Cover future witness versions that `write_address` does not encode.
     if matches!(ty, OutputType::UnknownScript) {
-        return BitcoinAddress::from_script(script, brk_types::chain().network)
+        return BitcoinAddress::from_script(script, bitview_primitives::chain().network)
             .ok()
             .map(|a| Address::from(a.to_string()));
     }

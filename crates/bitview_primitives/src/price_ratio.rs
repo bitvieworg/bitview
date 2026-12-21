@@ -1,7 +1,8 @@
 use std::ops::Add;
 
-use brk_types::CheckedSub;
+use crate::CheckedSub;
 use derive_more::Deref;
+#[cfg(feature = "schemars")]
 use schemars::JsonSchema;
 use serde::{Deserialize, Serialize};
 
@@ -30,8 +31,8 @@ use vecdb::Pco;
     Hash,
     Serialize,
     Deserialize,
-    JsonSchema,
 )]
+#[cfg_attr(feature = "schemars", derive(JsonSchema))]
 #[cfg_attr(feature = "storage", derive(Pco))]
 #[repr(transparent)]
 pub struct PriceRatio(u32);
@@ -67,7 +68,7 @@ impl Add for PriceRatio {
     }
 }
 
-brk_types::impl_op_assign!(PriceRatio: AddAssign);
+crate::impl_op_assign!(PriceRatio: AddAssign);
 
 impl CheckedSub for PriceRatio {
     #[inline]
@@ -128,4 +129,4 @@ impl From<PriceRatio> for f32 {
     }
 }
 
-brk_types::impl_int_format!(PriceRatio, nullable);
+crate::impl_int_format!(PriceRatio, nullable);

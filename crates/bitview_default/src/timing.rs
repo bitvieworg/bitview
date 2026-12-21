@@ -5,7 +5,7 @@ use std::{
 
 use bitview_distribution::walk::{Block, Consumer, Origins};
 use bitview_plugin::{ComputePlugin, PluginId, UpdateContext};
-use brk_error::Result;
+use bitview_error::Result;
 use tracing::info;
 
 use crate::serial;

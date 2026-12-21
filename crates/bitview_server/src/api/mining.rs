@@ -14,12 +14,12 @@ use bitview_primitives::PoolSlug;
 use bitview_query::{
     Error as QueryError, PublicationCache, Query, Result as QueryResult, TipPin, pools,
 };
-use bitview_types::{
+use bitview_api::{
     BlockFeeRatesEntry, BlockFeeRatesPreciseEntry, BlockFeesEntry, BlockInfoV1, BlockRewardsEntry,
     BlockSizesWeights, DEPLOYMENTS, Deployment, DifficultyAdjustmentEntry, HashrateSummary,
     PoolDetail, PoolHashrateEntry, PoolInfo, PoolsSummary, RewardStats, TimePeriod,
 };
-use brk_types::{BlockHash, Height};
+use bitview_primitives::{BlockHash, Height};
 use schemars::JsonSchema;
 use serde::{Deserialize, Serialize};
 use serde_json::to_vec;
@@ -56,7 +56,7 @@ pub type AllHistoryBodies = [PublicationCache<Bytes>; BlockStat::SizesWeights as
 struct BlockCountParam {
     /// Number of recent blocks to include
     #[schemars(example = 100)]
-    #[serde(deserialize_with = "bitview_types::de_plain")]
+    #[serde(deserialize_with = "bitview_api::de_plain")]
     block_count: NonZero<usize>,
 }
 
@@ -87,7 +87,7 @@ struct PoolSlugParam {
 struct PoolSlugAndHeightParam {
     #[schemars(with = "PoolSlug")]
     slug: SlugText,
-    #[serde(deserialize_with = "bitview_types::de_plain")]
+    #[serde(deserialize_with = "bitview_api::de_plain")]
     height: Height,
 }
 

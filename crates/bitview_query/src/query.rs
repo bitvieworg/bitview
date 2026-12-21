@@ -11,13 +11,13 @@ use std::{
 use arc_swap::ArcSwap;
 use arc_swap::ArcSwapOption;
 use bitview_plugin_indexer::Indexer;
-use bitview_types::SyncStatus;
-use brk_mempool::ReadOnlyMempool;
+use bitview_api::SyncStatus;
+use bitview_mempool::ReadOnlyMempool;
 #[cfg(feature = "full-api")]
-use brk_mempool::ReadOnlyState;
-use brk_reader::Reader;
-use brk_rpc::Client;
-use brk_types::{BlockHash, Height, TxOut, Txid, Vout};
+use bitview_mempool::ReadOnlyState;
+use bitview_reader::Reader;
+use bitview_rpc::Client;
+use bitview_primitives::{BlockHash, Height, TxOut, Txid, Vout};
 use rapidhash::RapidHashMap;
 use vecdb::{ReadOnlyClone, Ro};
 
@@ -47,14 +47,14 @@ pub(crate) struct QueryInner<'a> {
     #[cfg(feature = "full-api")]
     mempool: Option<ReadOnlyMempool>,
     #[cfg(feature = "full-api")]
-    pub(crate) live_oracle: PublicationCache<brk_oracle::Oracle>,
+    pub(crate) live_oracle: PublicationCache<bitview_oracle::Oracle>,
     #[cfg(feature = "full-api")]
     pub(crate) p2pk_keys: PublicationCache<Arc<P2pkKeys>>,
     #[cfg(feature = "full-api")]
     pub(crate) stale_blocks: ArcSwap<StaleBlocks>,
     #[cfg(feature = "full-api")]
     /// Every committed audit summary, by height: replaced whole at each commit.
-    pub(crate) audits: ArcSwap<Vec<brk_mempool::audit::Summary>>,
+    pub(crate) audits: ArcSwap<Vec<bitview_mempool::audit::Summary>>,
     /// Read bounds cached for the newest publication a pin asked for.
     pub(crate) bounds: ArcSwapOption<PublishedBounds>,
 }
@@ -163,7 +163,7 @@ impl Query {
         debug_assert!(stores_path.starts_with(data_path));
         let chain = self.reader().chain();
         // The default root can also hold each other chain's separate Bitview index.
-        let nested = brk_types::Chain::ALL
+        let nested = bitview_primitives::Chain::ALL
             .iter()
             .filter(|other| other.network != chain.network && !other.subdir.is_empty())
             .map(|other| data_path.join(other.subdir))
@@ -232,7 +232,7 @@ impl Query {
     }
 
     #[cfg(feature = "full-api")]
-    pub(crate) fn audit_reader(&self) -> Option<Arc<brk_mempool::audit::AuditReader>> {
+    pub(crate) fn audit_reader(&self) -> Option<Arc<bitview_mempool::audit::AuditReader>> {
         self.0.mempool.as_ref()?.audits()
     }
 

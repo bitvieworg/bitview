@@ -4,8 +4,8 @@ use axum::{
     http::{HeaderMap, HeaderName, HeaderValue, StatusCode},
     response::Response,
 };
-use bitview_types::{AuditScoreResponse, TimePeriod};
-use brk_types::{BlockHash, Height, Txid, tag_hash};
+use bitview_api::{AuditScoreResponse, TimePeriod};
+use bitview_primitives::{BlockHash, Height, Txid, tag_hash};
 use bitview_query::{AuditDetail, AuditScore, AuditSummary, TxAudit};
 use schemars::JsonSchema;
 use serde::Deserialize;

@@ -3,7 +3,7 @@ use std::sync::{
     atomic::{AtomicBool, Ordering},
 };
 
-use brk_exit::Exit;
+use bitview_exit::Exit;
 use inner::HeaderInner;
 use parking_lot::RwLock;
 use rawdb::Region;

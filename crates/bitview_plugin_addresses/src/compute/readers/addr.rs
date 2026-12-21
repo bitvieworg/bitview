@@ -1,6 +1,6 @@
 use bitview_primitives::{ExtendedEmptyAddressIndex, FundedAddressIndex, TypeIndex};
 use crate::addr::{AddressState, EmptyAddressData, FundedAddressData};
-use brk_types::OutputType;
+use bitview_primitives::OutputType;
 use vecdb::{BytesVecReader, OverflowVecReader};
 
 use crate::addr::AddrStateVecs;

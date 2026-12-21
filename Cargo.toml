@@ -92,25 +92,24 @@ bitview_query = { version = "0.14.0", path = "crates/bitview_query", default-fea
 bitview_server = { version = "0.14.0", path = "crates/bitview_server", default-features = false }
 bitview_traversable = { version = "0.14.0", path = "crates/bitview_traversable", features = ["pco", "derive"] }
 bitview_traversable_derive = { version = "0.14.0", path = "crates/bitview_traversable_derive" }
-bitview_types = { version = "0.14.0", path = "crates/bitview_types" }
+bitview_api = { version = "0.14.0", path = "crates/bitview_api" }
 bitview_urpd = { version = "0.14.0", path = "crates/bitview_urpd" }
 bitview_vecs = { version = "0.14.0", path = "crates/bitview_vecs" }
 bitview_website = { version = "0.14.0", path = "crates/bitview_website" }
-brk_alloc = { version = "0.14.0", path = "crates/brk_alloc" }
-brk_cpfp = { version = "0.14.0", path = "crates/brk_cpfp" }
-brk_error = { version = "0.14.0", path = "crates/brk_error" }
-brk_exit = { version = "0.14.0", path = "crates/brk_exit" }
-brk_logger = { version = "0.14.0", path = "crates/brk_logger" }
-brk_mempool = { version = "0.14.0", path = "crates/brk_mempool" }
-brk_oracle = { version = "0.14.0", path = "crates/brk_oracle" }
-brk_reader = { version = "0.14.0", path = "crates/brk_reader" }
-brk_rpc = { version = "0.14.0", path = "crates/brk_rpc" }
-brk_secp256k1_sys = { version = "0.14.0", path = "crates/brk_secp256k1_sys" }
-brk_store = { version = "0.14.0", path = "crates/brk_store" }
-brk_types = { version = "0.14.0", path = "crates/brk_types" }
-byteview = { package = "brk_byteview", version = "0.14.0", path = "crates/byteview" }
+bitview_alloc = { version = "0.14.0", path = "crates/bitview_alloc" }
+bitview_cpfp = { version = "0.14.0", path = "crates/bitview_cpfp" }
+bitview_error = { version = "0.14.0", path = "crates/bitview_error" }
+bitview_exit = { version = "0.14.0", path = "crates/bitview_exit" }
+bitview_logger = { version = "0.14.0", path = "crates/bitview_logger" }
+bitview_mempool = { version = "0.14.0", path = "crates/bitview_mempool" }
+bitview_oracle = { version = "0.14.0", path = "crates/bitview_oracle" }
+bitview_reader = { version = "0.14.0", path = "crates/bitview_reader" }
+bitview_rpc = { version = "0.14.0", path = "crates/bitview_rpc" }
+bitview_secp256k1_sys = { version = "0.14.0", path = "crates/bitview_secp256k1_sys" }
+bitview_store = { version = "0.14.0", path = "crates/bitview_store" }
+byteview = { package = "bitview_byteview", version = "0.14.0", path = "crates/byteview" }
 derive_more = { version = "2.1.1", features = ["add_assign", "deref", "deref_mut"] }
-fjall = { package = "brk_fjall", path = "crates/fjall", version = "0.14.0" }
+fjall = { package = "bitview_fjall", path = "crates/fjall", version = "0.14.0" }
 flate2 = "1.1.10"
 indexmap = { version = "2.14.2", features = ["serde"] }
 itoa = "1.0.18"
@@ -118,12 +117,12 @@ http-body = "1.1.0"
 jiff = { version = "1.0.2", features = ["perf-inline", "tz-system"], default-features = false }
 libc = "0.2"
 log = "0.4.34"
-lsm-tree = { package = "brk_lsm_tree", path = "crates/lsm-tree", version = "0.14.0" }
+lsm-tree = { package = "bitview_lsm_tree", path = "crates/lsm-tree", version = "0.14.0" }
 lz4_flex = { version = "=0.13.2", default-features = false }
 memchr = "2.8.3"
 memmap2 = "0.9.12"
 parking_lot = "0.12.5"
-pco = { package = "brk_pco", path = "crates/pco", version = "0.14.0" }
+pco = { package = "bitview_pco", path = "crates/pco", version = "0.14.0" }
 quickmatch = { path = "crates/quickmatch", version = "0.14.0" }
 rangeindex = { version = "0.14.0", path = "crates/rangeindex" }
 rawdb = { path = "crates/rawdb", version = "0.14.0" }

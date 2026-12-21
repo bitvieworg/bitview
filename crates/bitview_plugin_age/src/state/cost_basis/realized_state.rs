@@ -1,7 +1,7 @@
 use std::cmp::Ordering;
 
 use bitview_primitives::CentsSquaredSats;
-use brk_types::{Cents, CentsSats, Sats};
+use bitview_primitives::{Cents, CentsSats, Sats};
 
 use crate::state::{CoreRealizedState, RealizedOps};
 

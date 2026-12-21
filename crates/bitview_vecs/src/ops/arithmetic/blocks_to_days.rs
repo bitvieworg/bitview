@@ -1,5 +1,5 @@
 use bitview_primitives::{Count, Days};
-use brk_types::TARGET_BLOCKS_PER_DAY_F32;
+use bitview_primitives::TARGET_BLOCKS_PER_DAY_F32;
 use vecdb::UnaryTransform;
 
 pub struct BlocksToDays;

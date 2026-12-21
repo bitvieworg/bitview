@@ -1,7 +1,7 @@
 use bitview_primitives::OHLCCents;
 use bitview_traversable::Traversable;
 use bitview_vecs::{IndexSources, LazyIndexes, Price};
-use brk_types::{Cents, Dollars, Height, Version};
+use bitview_primitives::{Cents, Dollars, Height, Version};
 use vecdb::{Convert, ReadableBoxedVec, UnaryTransform};
 
 use crate::{

@@ -1,7 +1,8 @@
 use std::fmt::{self, Debug};
 
-use brk_error::Error;
-use brk_types::{Height, ONE_DAY_IN_SEC, Timestamp, TxIndex};
+use bitview_error::Error;
+use crate::{Height, ONE_DAY_IN_SEC, Timestamp, TxIndex};
+#[cfg(feature = "schemars")]
 use schemars::JsonSchema;
 use serde::{
     Deserialize, Deserializer, Serialize, Serializer,
@@ -297,6 +298,7 @@ impl Serialize for Index {
     }
 }
 
+#[cfg(feature = "schemars")]
 impl JsonSchema for Index {
     fn schema_name() -> std::borrow::Cow<'static, str> {
         "Index".into()

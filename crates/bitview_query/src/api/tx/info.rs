@@ -1,7 +1,7 @@
 use std::sync::Arc;
 
 use bitcoin::hex::DisplayHex;
-use brk_types::{Transaction, Txid};
+use bitview_primitives::{Transaction, Txid};
 
 use super::body::ResolvedTxBody;
 use crate::{Query, RepresentationId, Result};

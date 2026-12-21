@@ -1,7 +1,7 @@
 use std::time::Instant;
 
 use bitview_plugin::{BootstrapAction, ComputePluginSet, UpdateContext};
-use brk_error::Result;
+use bitview_error::Result;
 use tracing::info;
 
 /// Performs one complete steady-state update and publishes it, unless its chain did not move:

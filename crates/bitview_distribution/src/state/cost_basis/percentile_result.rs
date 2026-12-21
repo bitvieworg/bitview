@@ -1,5 +1,5 @@
 use bitview_primitives::PERCENTILES_LEN;
-use brk_types::Cents;
+use bitview_primitives::Cents;
 
 #[derive(Default)]
 pub struct PercentileResult {

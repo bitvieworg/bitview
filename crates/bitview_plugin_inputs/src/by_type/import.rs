@@ -2,8 +2,8 @@ use bitview_cohort::SpendableType;
 use bitview_plugin_mappings::Vecs as MappingsVecs;
 use bitview_primitives::Count;
 use bitview_vecs::{CumulativeSource, LazyWindowStartVec, count_and_share, shapes::Windows};
-use brk_error::Result;
-use brk_types::{Height, Version};
+use bitview_error::Result;
+use bitview_primitives::{Height, Version};
 use vecdb::{Database, LazyVec, ReadableCloneableVec};
 
 use super::{InputTypeVecs, Vecs};

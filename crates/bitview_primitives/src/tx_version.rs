@@ -1,5 +1,6 @@
 use bitcoin::transaction::Version;
 use derive_more::Deref;
+#[cfg(feature = "schemars")]
 use schemars::JsonSchema;
 use serde::{Deserialize, Serialize};
 
@@ -10,8 +11,9 @@ use vecdb::Pco;
 /// those exact signed 32-bit Bitcoin transaction versions; 255 represents every
 /// other version.
 #[derive(
-    Debug, Deref, Clone, Copy, PartialEq, Eq, PartialOrd, Ord, Serialize, Deserialize, JsonSchema,
+    Debug, Deref, Clone, Copy, PartialEq, Eq, PartialOrd, Ord, Serialize, Deserialize,
 )]
+#[cfg_attr(feature = "schemars", derive(JsonSchema))]
 #[cfg_attr(feature = "storage", derive(Pco))]
 pub struct TxVersion(u8);
 
@@ -34,4 +36,4 @@ impl From<Version> for TxVersion {
     }
 }
 
-brk_types::impl_int_format!(TxVersion);
+crate::impl_int_format!(TxVersion);

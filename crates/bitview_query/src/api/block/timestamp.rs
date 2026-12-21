@@ -1,5 +1,5 @@
-use bitview_types::BlockTimestamp;
-use brk_types::{BlockHash, Height, Timestamp};
+use bitview_api::BlockTimestamp;
+use bitview_primitives::{BlockHash, Height, Timestamp};
 use jiff::Timestamp as JiffTimestamp;
 use vecdb::ReadableVec;
 

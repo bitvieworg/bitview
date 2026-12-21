@@ -3,7 +3,7 @@ use aide::{
     transform::{TransformOperation, TransformResponse},
 };
 use axum::Json;
-use bitview_types::ErrorBody;
+use bitview_api::ErrorBody;
 use schemars::JsonSchema;
 
 #[cfg(feature = "full-api")]

@@ -1,7 +1,7 @@
 use bitview_compute::{FixedRatio, NumericValue};
 use bitview_primitives::Ratio;
 use bitview_traversable::Traversable;
-use brk_types::{Height, Version};
+use bitview_primitives::{Height, Version};
 use vecdb::{BinaryTransform, Ident, ReadableCloneableVec};
 
 use crate::{IndexSources, LazyIndexedVec, LazyPerBlock, RatioValue, ops::FixedToRatio};

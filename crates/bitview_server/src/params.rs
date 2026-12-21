@@ -13,8 +13,8 @@ use {
         operation::{ParamLocation, add_parameters, parameters_from_schema},
     },
     axum::{extract::Query, http::Uri},
-    bitview_types::TimePeriod,
-    brk_types::{BlockHash, Height, Txid},
+    bitview_api::TimePeriod,
+    bitview_primitives::{BlockHash, Height, Txid},
     schemars::JsonSchema,
     serde::Deserialize,
     std::str::FromStr,
@@ -52,7 +52,7 @@ pub struct BlockHashParam {
 #[cfg(feature = "full-api")]
 #[derive(Deserialize, JsonSchema)]
 pub struct HeightParam {
-    #[serde(deserialize_with = "bitview_types::de_plain")]
+    #[serde(deserialize_with = "bitview_api::de_plain")]
     pub height: Height,
 }
 

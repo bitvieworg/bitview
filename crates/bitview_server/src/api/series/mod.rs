@@ -14,11 +14,11 @@ use bitview_primitives::{Index, SeriesName};
 use bitview_query::{
     Error as QueryError, Formula, Output, Query as BrkQuery, ResolvedQuery, SeriesAnchor,
 };
-use bitview_types::{
+use bitview_api::{
     ComputeSelection, DataRangeFormat, DetailedSeriesCount, Format, PaginatedSeries, SearchQuery, SeriesData,
     SeriesInfo, SeriesListQuery, SeriesNameWithIndex, SeriesSelection,
 };
-use brk_types::Version;
+use bitview_primitives::Version;
 use schemars::JsonSchema;
 use serde::Deserialize;
 use serde_json::Value;

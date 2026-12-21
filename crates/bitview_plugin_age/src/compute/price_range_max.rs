@@ -1,7 +1,7 @@
 use std::{mem, time::Instant};
 
 use bitview_primitives::CentsCompact;
-use brk_types::{Cents, Height};
+use bitview_primitives::{Cents, Height};
 use tracing::debug;
 use vecdb::VecIndex;
 

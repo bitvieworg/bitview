@@ -1,6 +1,6 @@
 use bitview_compute::WeightedCohortState;
 use bitview_primitives::BoundedRatio;
-use brk_types::{Bitcoin, Cents, Dollars, Height, Sats, Version};
+use bitview_primitives::{Bitcoin, Cents, Dollars, Height, Sats, Version};
 use vecdb::{Convert, Ident, ReadableCloneableVec};
 
 use crate::{IndexSources, LazyIndexedVec, LazyPerBlock, SpotValue};

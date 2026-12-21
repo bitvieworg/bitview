@@ -6,7 +6,7 @@ use bitview_primitives::{
     PartsPerMillion64, PartsPerMillionSigned32, PartsPerMillionSigned64, PriceRatio, SatsFract,
     Seconds, SecondsFract, SigOpsFract, VSizeFract, WeightFract, Work,
 };
-use brk_types::{Cents, CentsSigned, Sats, SigOps, VSize, Weight, Weight32};
+use bitview_primitives::{Cents, CentsSigned, Sats, SigOps, VSize, Weight, Weight32};
 use schemars::JsonSchema;
 use serde::Serialize;
 use vecdb::{CheckedSub, Formattable, PcoVecValue};

@@ -3,7 +3,7 @@ use bitview_primitives::Count;
 use bitview_vecs::{
     LazyIndexedVec, LazyPerBlockCumulativeRolling, LazyWindowStartVec, shapes::Windows,
 };
-use brk_types::{Height, Version};
+use bitview_primitives::{Height, Version};
 use vecdb::ReadableCloneableVec;
 
 /// Outputs other than `op_return` ones: every output count minus theirs. The other outputs that

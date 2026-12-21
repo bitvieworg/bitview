@@ -5,8 +5,8 @@ use bitview_vecs::{
     LazyPerSecondWindows, LazyWindowStartVec, PerBlockCumulativeRolling,
     PerBlockFullFromCumulative, ValuePerBlockCumulativeRolling, shapes::Windows,
 };
-use brk_error::Result;
-use brk_types::Version;
+use bitview_error::Result;
+use bitview_primitives::Version;
 
 use super::{
     Payments, STORAGE, Spending, Timelocks, Vecs, features, fees, inscription, patterns, versions,

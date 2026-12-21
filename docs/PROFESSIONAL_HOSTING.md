@@ -1,6 +1,6 @@
 # Professional Hosting
 
-Managed Bitview and BRK deployments are available.
+Managed Bitview deployments are available.
 
 The deployment architecture, Bitcoin Core configuration, update and maintenance
 plan, monitoring, support terms, and optional custom domain are agreed for each

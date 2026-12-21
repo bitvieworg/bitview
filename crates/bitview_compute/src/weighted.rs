@@ -2,7 +2,7 @@ use std::ops::AddAssign;
 
 use bitview_cohort::{AgeAggregate, AgeRangeId};
 use bitview_primitives::{BoundedRatio, CentsSquaredSats};
-use brk_types::{Cents, CentsSats, Sats};
+use bitview_primitives::{Cents, CentsSats, Sats};
 
 /// One age range's additive amounts at one height, as the age plugin stores them: what its weight
 /// scales.

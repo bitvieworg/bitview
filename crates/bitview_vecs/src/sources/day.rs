@@ -6,8 +6,8 @@ use std::{
 };
 
 use bitview_primitives::Day1;
-use brk_error::Result;
-use brk_types::Version;
+use bitview_error::Result;
+use bitview_primitives::Version;
 use schemars::JsonSchema;
 use vecdb::{
     AnyStoredVec, AnyVec, Database, Formattable, Header, ImportableVec, PcoVec, PcoVecValue,

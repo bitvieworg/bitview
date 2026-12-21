@@ -2,7 +2,7 @@ use bitview_compute::{Retained, SortedWindow};
 use bitview_primitives::{DollarDaysPerCoin, Float, Float64};
 use bitview_traversable::Traversable;
 use bitview_vecs::{LazyPerBlock, PerBlock, PricedPerBlockCumulativeRolling};
-use brk_types::Height;
+use bitview_primitives::Height;
 use vecdb::{PcoVec, Rw, StorageMode};
 
 #[derive(Traversable)]

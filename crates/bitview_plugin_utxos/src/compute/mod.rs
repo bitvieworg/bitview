@@ -5,8 +5,8 @@ use block_loop::BlockReplay;
 use bitview_compute::undo_chunks;
 use bitview_distribution::replay;
 use bitview_plugin::{ComputePlugin, UpdateContext, compute_items};
-use brk_error::Result;
-use brk_types::Height;
+use bitview_error::Result;
+use bitview_primitives::Height;
 
 use crate::{Dependencies, Vecs};
 

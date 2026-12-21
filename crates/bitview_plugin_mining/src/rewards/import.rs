@@ -6,8 +6,8 @@ use bitview_vecs::{
     ops::{OneMinusPpm, Quotient},
     shapes::Windows,
 };
-use brk_error::Result;
-use brk_types::{Cents, Sats, Version};
+use bitview_error::Result;
+use bitview_primitives::{Cents, Sats, Version};
 use vecdb::{Database, Ident, ReverseOperands};
 
 use super::Vecs;

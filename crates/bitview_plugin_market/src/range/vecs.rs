@@ -1,6 +1,6 @@
 use bitview_compute::{ExtremaWindow, Retained};
 use bitview_traversable::Traversable;
-use brk_types::Cents;
+use bitview_primitives::Cents;
 use vecdb::{Rw, StorageMode};
 
 use super::price_min_max_vecs::PriceMinMaxVecs;

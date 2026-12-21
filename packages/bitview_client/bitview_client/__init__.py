@@ -908,7 +908,7 @@ class Health(TypedDict):
         last_indexed_at_unix: Unix timestamp of the last indexed block
     """
     status: HealthStatus
-    service: Literal["brk"]
+    service: Literal["bitview"]
     version: ServerVersion
     timestamp: str
     started_at: str
@@ -1194,17 +1194,21 @@ class AddressChainStats(TypedDict):
 class DiskUsage(TypedDict):
     """
     Attributes:
-        brk: Human-readable brk data size (e.g., "48.8 GiB")
-        brk_bytes: brk data size in bytes: the indexer stores' table files plus the allocated bytes of the other files, the server's logs left out
+        bitview: Human-readable Bitview data size (e.g., "48.8 GiB")
+        bitview_bytes: Bitview data size in bytes: the indexer stores' table files plus the allocated bytes of the other files, the server's logs left out
         bitcoin: Human-readable size of the node's block and undo files
         bitcoin_bytes: The node's own estimate of its block and undo files' bytes (`size_on_disk`)
-        ratio: Ratio of BRK bytes to Bitcoin bytes; zero when Bitcoin bytes are zero.
+        ratio: Ratio of Bitview bytes to Bitcoin bytes; zero when Bitcoin bytes are zero.
+        brk: Deprecated, the same as `bitview`; answered until at least June 2027
+        brk_bytes: Deprecated, the same as `bitview_bytes`; answered until at least June 2027
     """
-    brk: str
-    brk_bytes: int
+    bitview: str
+    bitview_bytes: int
     bitcoin: str
     bitcoin_bytes: int
     ratio: float
+    brk: str
+    brk_bytes: int
 
 class CpfpClusterTx(TypedDict):
     """

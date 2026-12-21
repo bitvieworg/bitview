@@ -3,7 +3,7 @@ use std::{
     path::{Path, PathBuf},
 };
 
-use brk_logger::log_file_date;
+use bitview_logger::log_file_date;
 
 use crate::Result;
 

@@ -26,7 +26,7 @@ use bitview_vecs::{
     LazyPerSecondWindows, PerBlockCumulativeRolling, PerBlockFullFromCumulative,
     ValuePerBlockCumulativeRolling,
 };
-use brk_types::Version;
+use bitview_primitives::Version;
 use vecdb::{Database, Rw, StorageMode};
 
 use counts::{Payments, Spending, Timelocks};

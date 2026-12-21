@@ -1,7 +1,7 @@
 use bitview_plugin_indexer::Indexer;
 use bitview_primitives::{TxInIndex, TxOutIndex};
 use bitview_traversable::Traversable;
-use brk_types::{TxIndex, Txid, Version};
+use bitview_primitives::{TxIndex, Txid, Version};
 use vecdb::{IndexVec, ReadableBoxedVec, ReadableCloneableVec};
 
 use crate::LazyIndexCountVec;

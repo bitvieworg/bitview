@@ -1,9 +1,10 @@
 use std::sync::Arc;
 
 use bitcoin::{Transaction, consensus::deserialize};
-use brk_mempool::{DatedTemplate, JsonBody, Mined, PendingView, Pooled, ReadOnlyState, TipFacts};
-pub use brk_mempool::{MempoolBlockSource, ResolvedMempoolBlockDiff};
-use brk_types::{BlkPosition, BlockHash, Height, MempoolBlockHash, MempoolBlockIndex, Txid, Vout};
+use bitview_mempool::{DatedTemplate, JsonBody, Mined, PendingView, Pooled, ReadOnlyState, TipFacts};
+pub use bitview_mempool::{MempoolBlockSource, ResolvedMempoolBlockDiff};
+use bitview_primitives::{BlkPosition, BlockHash, Height, Txid, Vout};
+use bitview_api::{MempoolBlockHash, MempoolBlockIndex};
 use vecdb::{ReadableVec, VecIndex};
 
 use crate::{Error, OptionData, Query, ReadPin, RepresentationId, Result, read_sorted};
@@ -48,7 +49,7 @@ impl Query {
         &self,
         mempool: Option<&ReadOnlyState>,
         pin: &ReadPin,
-        read: impl FnOnce(&ReadOnlyState, &Arc<PendingView>) -> brk_error::Result<T>,
+        read: impl FnOnce(&ReadOnlyState, &Arc<PendingView>) -> bitview_error::Result<T>,
     ) -> Result<T> {
         Ok(match self.pending_view(mempool, pin)? {
             Some((mempool, view)) => read(mempool, &view)?,
@@ -281,7 +282,7 @@ impl Query {
         }
         let height = Self::tip_height(&pin)?;
         let blocks = &self.indexer().vecs().blocks;
-        let interval = brk_types::chain().difficulty_interval;
+        let interval = bitview_primitives::chain().difficulty_interval;
         let epoch_start = Height::new(*height / interval * interval);
         Ok(TipFacts {
             height,

@@ -16,7 +16,7 @@ use bitcoin::{
     },
     sighash::EcdsaSighashType,
 };
-use brk_types::OutputType;
+use bitview_primitives::OutputType;
 
 use super::{
     features, input, output,

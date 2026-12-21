@@ -2,8 +2,9 @@ use std::slice::from_ref;
 
 use bitview_plugin_outputs::published_spend;
 use bitview_primitives::{Lengths, TxInIndex, TxOutIndex};
-use brk_mempool::ReadOnlyState;
-use brk_types::{BlockHash, Height, TxIndex, TxOutspend, Txid, Vin, Vout};
+use bitview_mempool::ReadOnlyState;
+use bitview_primitives::{BlockHash, Height, TxIndex, Txid, Vin, Vout};
+use bitview_api::TxOutspend;
 use serde_json::to_vec;
 use vecdb::{ReadableVec, VecIndex};
 

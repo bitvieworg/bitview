@@ -1,8 +1,8 @@
 use bitview_compute::prepare_computed;
 use bitview_plugin::{ComputePlugin, UpdateContext, compute_items};
 use bitview_primitives::Count;
-use brk_error::Result;
-use brk_types::{Sats, Version};
+use bitview_error::Result;
+use bitview_primitives::{Sats, Version};
 use vecdb::{AnyStoredVec, WritableVec};
 
 use crate::{Dependencies, Vecs};

@@ -1,6 +1,6 @@
 use bitview_plugin::{ComputePlugin, UpdateContext, compute_items};
 use bitview_primitives::Count;
-use brk_error::Result;
+use bitview_error::Result;
 use rayon::{join, prelude::*};
 
 use super::Vecs;

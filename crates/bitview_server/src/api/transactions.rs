@@ -12,8 +12,9 @@ use bitview_query::{
     KIND_TXS_PER_REQUEST, Query, RepresentationId, ResolvedConfirmedTx, ResolvedTransaction,
     Result as QueryResult,
 };
-use bitview_types::{KindTxs, MerkleProof, RbfResponse};
-use brk_types::{Cpfp, Hex, Timestamp, Transaction, TxIndex, TxOutspend, TxStatus, Txid, Vout};
+use bitview_api::{KindTxs, MerkleProof, RbfResponse};
+use bitview_primitives::{Hex, Timestamp, Transaction, TxIndex, TxStatus, Txid, Vout};
+use bitview_api::{Cpfp, TxOutspend};
 use schemars::JsonSchema;
 use serde::Deserialize;
 use serde_json::to_vec;
@@ -35,7 +36,7 @@ const TEXT: &str = "text/plain";
 #[derive(Deserialize, JsonSchema)]
 struct TxIndexParam {
     /// Global transaction index across the chain
-    #[serde(deserialize_with = "bitview_types::de_plain")]
+    #[serde(deserialize_with = "bitview_api::de_plain")]
     index: TxIndex,
 }
 
@@ -48,7 +49,7 @@ struct TxidParam {
 struct TxidVout {
     txid: Txid,
     /// Output index
-    #[serde(deserialize_with = "bitview_types::de_plain")]
+    #[serde(deserialize_with = "bitview_api::de_plain")]
     vout: Vout,
 }
 
@@ -64,10 +65,10 @@ struct TxKindParam {
 #[serde(deny_unknown_fields)]
 struct KindTxsQuery {
     /// Inclusive start: a number from 0, the oldest. Negative numbers count from the end. Omitted, `kind_txs_per_request` of `x-limits` (in `/openapi.json`) before `end`.
-    #[serde(default, deserialize_with = "bitview_types::de_plain")]
+    #[serde(default, deserialize_with = "bitview_api::de_plain")]
     start: Option<i64>,
     /// Exclusive end. Negative numbers count from the end. Omitted, `kind_txs_per_request` after `start`, or the latest of them without one.
-    #[serde(default, deserialize_with = "bitview_types::de_plain")]
+    #[serde(default, deserialize_with = "bitview_api::de_plain")]
     end: Option<i64>,
 }
 

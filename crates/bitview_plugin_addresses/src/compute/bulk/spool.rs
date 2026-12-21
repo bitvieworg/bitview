@@ -1,4 +1,4 @@
-use brk_types::Sats;
+use bitview_primitives::Sats;
 
 use crate::block::ReceivedSummary;
 

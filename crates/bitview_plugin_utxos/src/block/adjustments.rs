@@ -1,5 +1,5 @@
 use bitview_plugin_indexer::{genesis_output, overwritten_output};
-use brk_types::{Cents, Height, OutputType};
+use bitview_primitives::{Cents, Height, OutputType};
 
 use crate::state::{ReceivedOutputs, UTXOStates};
 

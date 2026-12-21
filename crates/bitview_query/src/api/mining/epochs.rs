@@ -1,6 +1,6 @@
 use bitview_primitives::DifficultyEpoch;
-use bitview_types::DifficultyAdjustmentEntry;
-use brk_types::Height;
+use bitview_api::DifficultyAdjustmentEntry;
+use bitview_primitives::Height;
 use vecdb::{ReadableVec, VecIndex};
 
 use crate::{Error, Result, plugins::QueryPlugins};

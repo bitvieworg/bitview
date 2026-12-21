@@ -2,8 +2,8 @@ use std::mem;
 
 use bitview_plugin::{ComputePlugin, UpdateContext, compute_items};
 use bitview_urpd::{UrpdWalkConsumer, cost_basis_consumer};
-use brk_error::Result;
-use brk_exit::Exit;
+use bitview_error::Result;
+use bitview_exit::Exit;
 use rayon::join;
 use vecdb::AnyVec;
 

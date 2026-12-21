@@ -2,8 +2,8 @@ use bitview_primitives::{
     Boolean, EmptyScriptOutputIndex, P2MSOutputIndex, TypeIndex, UnknownScriptOutputIndex,
 };
 use bitview_traversable::{Compact, Traversable};
-use brk_error::Result;
-use brk_types::{OutputType, SigOps32, Version};
+use bitview_error::Result;
+use bitview_primitives::{OutputType, SigOps32, Version};
 use vecdb::{AnyStoredVec, BytesVec, Database, ImportableVec, PcoVec, Rw, StorageMode};
 
 use crate::readers::ScriptReaders;

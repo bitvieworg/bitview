@@ -1,5 +1,5 @@
 use bitcoin::{Script, script::Instruction};
-use brk_types::{SigOpCount, is_multisig};
+use bitview_primitives::{SigOpCount, is_multisig};
 
 use super::super::scan::TxScan;
 

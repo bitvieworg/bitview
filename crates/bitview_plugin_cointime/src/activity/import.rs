@@ -7,8 +7,8 @@ use bitview_vecs::{
     ops::{BoundedOdds, BoundedToRatio, Quotient},
     shapes::Windows,
 };
-use brk_error::Result;
-use brk_types::{Bitcoin, Height, Sats, Version};
+use bitview_error::Result;
+use bitview_primitives::{Bitcoin, Height, Sats, Version};
 use vecdb::{Database, LazyVec, ReadableBoxedVec, ReverseOperands};
 
 use super::{CoinblocksCreated, DerivedVecs, Vecs};

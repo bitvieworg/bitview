@@ -1,4 +1,5 @@
-use brk_types::{Cpfp, Txid, tag_hash};
+use bitview_primitives::{Txid, tag_hash};
+use bitview_api::Cpfp;
 use serde_json::to_vec;
 
 use crate::{Error, Query, RepresentationId, Result, api::tx::body::ResolvedTxBody};

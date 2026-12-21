@@ -1,6 +1,6 @@
 [package]
-name = "brk_pco"
-description = "BRK-maintained fork of PCO 1.0.3, numerical sequence compression"
+name = "bitview_pco"
+description = "Bitview-maintained fork of PCO 1.0.3, numerical sequence compression"
 version.workspace = true
 edition = "2021"
 rust-version = "1.87.0"
@@ -15,7 +15,7 @@ include = [
   "src/**/*.rs",
   "Cargo.toml",
   "README.md",
-  "BRK_PATCH.md",
+  "PATCH.md",
   "LICENSE",
   "build.rs",
 ]

@@ -2,6 +2,7 @@ use std::fmt;
 #[cfg(feature = "storage")]
 use std::mem;
 
+#[cfg(feature = "schemars")]
 use schemars::JsonSchema;
 use serde::{Deserialize, Serialize};
 #[cfg(feature = "storage")]
@@ -101,9 +102,9 @@ macro_rules! op_return_kinds {
             Ord,
             Serialize,
             Deserialize,
-            JsonSchema,
             Hash,
         )]
+        #[cfg_attr(feature = "schemars", derive(JsonSchema))]
         #[serde(rename_all = "snake_case")]
         #[repr(u8)]
         pub enum OpReturnKind {

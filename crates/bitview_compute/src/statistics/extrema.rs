@@ -1,7 +1,7 @@
 use std::collections::VecDeque;
 
-use brk_error::Result;
-use brk_exit::Exit;
+use bitview_error::Result;
+use bitview_exit::Exit;
 use vecdb::{ReadableVec, StoredVec, VecIndex, VecValue};
 
 use super::Retained;

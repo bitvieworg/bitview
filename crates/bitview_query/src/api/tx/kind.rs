@@ -2,7 +2,7 @@ use std::{any::Any, ops::Range};
 
 use bitview_primitives::{BlockHashPrefix, Boolean, Count, Index, SeriesName};
 use bitview_vecs::CachedSeries;
-use brk_types::{Height, TxIndex};
+use bitview_primitives::{Height, TxIndex};
 use vecdb::{PcoVec, ReadableVec, Ro, StorageMode, VecIndex, i64_to_usize};
 
 use crate::{

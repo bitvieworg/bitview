@@ -8,11 +8,8 @@ use bitcoin::{
 use bitview_plugin_blocks_v1::{BlockV1Row, START_BYTES};
 use bitview_plugin_pools::pools;
 use bitview_primitives::{Bytes32, Difficulty, Lengths, PoolSlug};
-use bitview_types::{BlockExtras, BlockHeader, BlockInfo, BlockInfoV1, BlockPool};
-use brk_types::{
-    BlkPosition, BlockHash, Cents, CheckedSub, Dollars, FeeRate, Height, Hex, Sats, Timestamp,
-    TxIndex, Weight, Weight32,
-};
+use bitview_api::{BlockExtras, BlockHeader, BlockInfo, BlockInfoV1, BlockPool};
+use bitview_primitives::{BlkPosition, BlockHash, Cents, CheckedSub, Dollars, FeeRate, Height, Hex, Sats, Timestamp, TxIndex, Weight, Weight32};
 use vecdb::{ReadableVec, VecIndex, VecValue};
 
 use super::{
@@ -49,7 +46,7 @@ fn is_contiguous(rows: &[usize]) -> bool {
 fn overlay_block_v1(
     row: &mut BlockInfoV1,
     stale: &StaleBlocks,
-    audit: Option<brk_mempool::audit::Summary>,
+    audit: Option<bitview_mempool::audit::Summary>,
 ) {
     let id = row.info.id;
     // Until the list's next read, a reorg can leave a row's own block on it.
@@ -134,7 +131,7 @@ impl Query {
         heights: Vec<usize>,
         pin: &ReadPin,
         stale: Arc<StaleBlocks>,
-        audits: Vec<Option<brk_mempool::audit::Summary>>,
+        audits: Vec<Option<bitview_mempool::audit::Summary>>,
     ) -> Result<impl FnOnce() -> Result<Vec<BlockInfoV1>> + '_> {
         let count = heights.len();
         debug_assert!(heights.last().is_none_or(|&h| h < pin.lengths().height.to_usize()));

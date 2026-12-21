@@ -1,4 +1,4 @@
-use brk_error::Result;
+use bitview_error::Result;
 use vecdb::Database;
 
 use crate::{Plugin, UpdateContext};

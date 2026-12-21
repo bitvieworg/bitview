@@ -8,7 +8,7 @@ use bitview_primitives::{
     PartsPerMillion32,
 };
 use bitview_vecs::Density;
-use brk_types::Cents;
+use bitview_primitives::Cents;
 
 use crate::{
     COST_BASIS_PRICE_DIGITS, DensityBand, UrpdCells, price_place::TILE_SHIFT,

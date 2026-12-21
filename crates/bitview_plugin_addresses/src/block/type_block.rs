@@ -1,5 +1,5 @@
 use bitview_primitives::{ByAddrType, TypeIndex};
-use brk_types::{Cents, Sats, TxIndex};
+use bitview_primitives::{Cents, Sats, TxIndex};
 
 use crate::{addr::SHARDS, block::ReceivedSummary};
 

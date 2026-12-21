@@ -1,6 +1,6 @@
 use axum::{body::Bytes, http::HeaderMap, response::Response};
 use bitview_query::RepresentationId;
-use brk_types::Timestamp;
+use bitview_primitives::Timestamp;
 use serde_json::to_vec;
 
 use crate::{

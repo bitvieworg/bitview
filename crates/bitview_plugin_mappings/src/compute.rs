@@ -1,6 +1,6 @@
 use bitview_plugin::{ComputePlugin, UpdateContext, compute_items};
 use bitview_primitives::with_resolution_fields;
-use brk_error::Result;
+use bitview_error::Result;
 
 use crate::{Dependencies, Vecs};
 

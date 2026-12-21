@@ -4,7 +4,7 @@ use std::{
 };
 
 use bitview_primitives::SupplyState;
-use brk_types::{Cents, CentsSats, Height, OutputType, Sats};
+use bitview_primitives::{Cents, CentsSats, Height, OutputType, Sats};
 use schemars::JsonSchema;
 use serde::{Deserialize, Deserializer, Serialize, Serializer, de};
 use vecdb::{Bytes, Formattable, OverflowVecValue, Result, Version};

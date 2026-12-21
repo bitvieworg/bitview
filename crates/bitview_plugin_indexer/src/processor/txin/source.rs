@@ -1,5 +1,5 @@
 use bitview_primitives::{TxOutIndex, TypeIndex};
-use brk_types::{OutPoint, OutputType, Sats, SigOps32};
+use bitview_primitives::{OutPoint, OutputType, Sats, SigOps32};
 
 #[derive(Debug, Clone, Copy)]
 pub enum InputSource {

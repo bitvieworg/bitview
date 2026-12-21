@@ -1,6 +1,6 @@
 use bitview_distribution::readers::{Batch, BatchColumns};
 use bitview_primitives::{AddrTypeId, Count, TypeIndex};
-use brk_types::{OutputType, Sats};
+use bitview_primitives::{OutputType, Sats};
 
 use super::TxCounts;
 

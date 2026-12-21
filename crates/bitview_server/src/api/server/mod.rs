@@ -7,7 +7,7 @@ use axum::{
     response::{IntoResponse, Response},
 };
 use bitview_http::CachePolicy;
-use bitview_types::{DiskUsage, Health, HealthStatus, Logs, ServerVersion, SyncStatus};
+use bitview_api::{DiskUsage, Health, HealthStatus, Logs, ServerVersion, SyncStatus};
 use jiff::Timestamp;
 
 use super::AppState;
@@ -32,7 +32,7 @@ pub(super) fn add_routes(router: ApiRouter<AppState>) -> ApiRouter<AppState> {
             let timestamp = Timestamp::now().to_string();
             let mut response = Json(Health {
                 status: HealthStatus::Healthy,
-                service: Cow::Borrowed("brk"),
+                service: Cow::Borrowed("bitview"),
                 version: ServerVersion(Cow::Borrowed(build_version())),
                 timestamp,
                 started_at: state.started_at.to_string(),

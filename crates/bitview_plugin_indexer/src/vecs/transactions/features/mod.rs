@@ -11,8 +11,8 @@ pub use transaction_counts::TransactionCounts;
 
 use bitview_primitives::Boolean;
 use bitview_traversable::Traversable;
-use brk_error::Result;
-use brk_types::{Height, TxIndex, Version};
+use bitview_error::Result;
+use bitview_primitives::{Height, TxIndex, Version};
 use vecdb::{AnyStoredVec, Database, ImportableVec, PcoVec, Rw, StorageMode, WritableVec};
 
 macro_rules! define_vecs {

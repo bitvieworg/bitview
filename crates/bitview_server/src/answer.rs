@@ -13,7 +13,7 @@ use bitview_http::{BITVIEW_HEIGHT, IMMUTABLE, REVALIDATE};
 #[cfg(feature = "full-api")]
 use bitview_query::RepresentationId;
 use bitview_query::{Error as QueryError, Query, Result};
-use brk_types::{Height, tag_hash};
+use bitview_primitives::{Height, tag_hash};
 use serde::Serialize;
 use serde_json::to_vec;
 use tokio::{

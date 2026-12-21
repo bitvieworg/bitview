@@ -2,7 +2,7 @@
 
 use dtype_dispatch::build_dtype_macros;
 
-// BRK: not exported. dtype_dispatch's reference constructors (`new(&Container<S>)` on an
+// Bitview: not exported. dtype_dispatch's reference constructors (`new(&Container<S>)` on an
 // `Enum<'a>`) do not tie the input lifetime to `'a`, so the definer stays crate-private.
 build_dtype_macros!(
   define_number_enum,

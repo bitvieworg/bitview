@@ -13,11 +13,11 @@ use axum::{
     response::{IntoResponse, Response},
 };
 use bitview_query::{BlindbitBlock, BlindbitOutputs, DUST_FLOOR, Query, Result as QueryResult};
-use bitview_types::{
+use bitview_api::{
     BlindbitBlockHash, BlindbitBlockHeight, BlindbitFilter, BlindbitFilterKind, BlindbitInfo,
     BlindbitSpentIndex, BlindbitUtxo,
 };
-use brk_types::{Height, Sats, Tweak, Txid};
+use bitview_primitives::{Height, Sats, Tweak, Txid};
 use schemars::JsonSchema;
 use serde::{Deserialize, Serialize};
 use tower_http::limit::RequestBodyLimitLayer;
@@ -44,7 +44,7 @@ struct DustLimitQuery {
     #[serde(
         default,
         rename = "dustLimit",
-        deserialize_with = "bitview_types::de_plain"
+        deserialize_with = "bitview_api::de_plain"
     )]
     dust_limit: u64,
 }
@@ -58,7 +58,7 @@ impl DustLimitQuery {
 #[derive(Deserialize, JsonSchema)]
 struct BlindbitFilterParam {
     kind: BlindbitFilterKind,
-    #[serde(deserialize_with = "bitview_types::de_plain")]
+    #[serde(deserialize_with = "bitview_api::de_plain")]
     height: Height,
 }
 

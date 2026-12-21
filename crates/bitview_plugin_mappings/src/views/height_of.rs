@@ -1,7 +1,7 @@
 use std::{iter, sync::Arc};
 
 use bitview_traversable::{Traversable, TreeNode, make_leaf};
-use brk_types::Height;
+use bitview_primitives::Height;
 use vecdb::{
     AnyExportableVec, AnyVec, ReadOnlyClone, ReadableBoxedVec, ReadableCloneableVec, ReadableVec,
     TypedVec, VecIndex, VecValue, Version,

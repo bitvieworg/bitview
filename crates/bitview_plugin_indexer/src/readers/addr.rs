@@ -1,5 +1,5 @@
 use bitview_primitives::TypeIndex;
-use brk_types::{AddressBytes, OutputType};
+use bitview_primitives::{AddressBytes, OutputType};
 use vecdb::{BytesVecReader, ReadableVec, Ro, Rw};
 
 use crate::{AddrsVecs, vecs::LazyAddrBytesVec};

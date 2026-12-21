@@ -1,5 +1,5 @@
-use brk_mempool::{PendingView, ReadOnlyState};
-use brk_types::Txid;
+use bitview_mempool::{PendingView, ReadOnlyState};
+use bitview_primitives::Txid;
 
 use super::ResolvedConfirmedTx;
 use crate::{Query, RepresentationId, Result};
@@ -36,7 +36,7 @@ impl Query {
     pub(crate) fn resolve_tx_body<T>(
         &self,
         txid: &Txid,
-        live: impl FnOnce(&ReadOnlyState, &PendingView) -> brk_error::Result<Option<(T, u64)>>,
+        live: impl FnOnce(&ReadOnlyState, &PendingView) -> bitview_error::Result<Option<(T, u64)>>,
     ) -> Result<ResolvedTxBody<T>> {
         let (mempool, pin) = self.mempool_then_pin()?;
         let read = self.read_indexer_at(pin);

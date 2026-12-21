@@ -1,0 +1,30 @@
+[package]
+name = "bitview_mempool"
+description = "Bitcoin mempool monitor with fee estimation"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+homepage.workspace = true
+repository.workspace = true
+
+[dependencies]
+arc-swap = { workspace = true }
+bitcoin = { workspace = true }
+bitview_cpfp = { workspace = true }
+bitview_error = { workspace = true }
+bitview_exit = { workspace = true }
+bitview_store = { workspace = true }
+bitview_oracle = { workspace = true }
+bitview_rpc = { workspace = true }
+bitview_api = { workspace = true }
+bitview_primitives = { workspace = true }
+tracing = { workspace = true }
+lz4_flex = { workspace = true, features = ["checked-decode"] }
+rapidhash = { workspace = true }
+rustc-hash = { workspace = true }
+smallvec = { workspace = true }
+serde = { workspace = true }
+serde_json = { workspace = true }
+
+[package.metadata.bitview]
+standalone = true

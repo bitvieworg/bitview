@@ -8,8 +8,8 @@ use bitview_plugin::{
 use bitview_plugin_mappings::Vecs as MappingsVecs;
 use bitview_traversable::Traversable;
 use bitview_vecs::{CachedSeries, import_cached};
-use brk_error::Result;
-use brk_types::{Height, Sats, Version};
+use bitview_error::Result;
+use bitview_primitives::{Height, Sats, Version};
 use vecdb::{ComputeVec, Database, Rw, StorageMode};
 
 const STORAGE: PluginStorage = PluginStorage::new(PluginId::new("exposed"), Version::new(1));

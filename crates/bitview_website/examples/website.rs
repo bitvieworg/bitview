@@ -7,7 +7,7 @@ use axum::{
     serve,
 };
 use bitview_website::router;
-use brk_logger::init;
+use bitview_logger::init;
 use tokio::net::TcpListener;
 use tower_http::{
     classify::ServerErrorsFailureClass,

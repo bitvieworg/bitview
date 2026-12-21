@@ -5,8 +5,8 @@ use bitview_vecs::{
     CachedSeries, LazyFiatPerBlock, LazyIndexedVec, LazyPercentPerBlock,
     LazyRollingDeltasFiatFromHeight, LazyWindowStartVec, ops::Quotient, shapes::Windows,
 };
-use brk_error::Result;
-use brk_types::{Cents, CentsSigned, Height, Version};
+use bitview_error::Result;
+use bitview_primitives::{Cents, CentsSigned, Height, Version};
 use derive_more::{Deref, DerefMut};
 use vecdb::{BinaryTransform, Database, ReadableCloneableVec, Rw, StorageMode, WritableVec};
 

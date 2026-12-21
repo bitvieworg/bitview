@@ -1,7 +1,7 @@
 use bitview_cohort::{Age, AgeRange, ByHalvingEpoch, Vintage};
 use bitview_distribution::walk::{Block, Origins};
 use bitview_primitives::{CentsCompact, CostBasisSnapshot};
-use brk_types::{Height, Sats};
+use bitview_primitives::{Height, Sats};
 
 use super::UTXOCohortState;
 use crate::state::{CoreRealizedState, RealizedState, supply};

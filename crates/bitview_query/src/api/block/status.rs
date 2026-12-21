@@ -1,6 +1,6 @@
 use crate::ReadPin;
-use bitview_types::BlockStatus;
-use brk_types::{BlockHash, Height};
+use bitview_api::BlockStatus;
+use bitview_primitives::{BlockHash, Height};
 use vecdb::ReadableVec;
 
 use crate::{Error, OptionData, Query, Result};

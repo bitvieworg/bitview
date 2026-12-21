@@ -1,7 +1,7 @@
 use std::sync::Arc;
 
 use bitview_primitives::SeriesName;
-use bitview_types::SeriesInfo;
+use bitview_api::SeriesInfo;
 
 use super::{SeriesRegistry, series::Series};
 

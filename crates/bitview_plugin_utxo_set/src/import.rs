@@ -5,8 +5,8 @@ use bitview_plugin::ImportContext;
 use bitview_plugin_mappings::Vecs as Mappings;
 use bitview_urpd::UrpdHistory;
 use bitview_vecs::{LazyPerBlock, PerBlock, import_cached};
-use brk_error::Result;
-use brk_types::Version;
+use bitview_error::Result;
+use bitview_primitives::Version;
 use statedb::History;
 use vecdb::Convert;
 

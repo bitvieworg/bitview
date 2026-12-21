@@ -1,6 +1,6 @@
 use std::fmt;
 
-use bitview_types::ErrorCode;
+use bitview_api::ErrorCode;
 
 /// An HTTP error with its status and an optional recognized server code; client-side failures
 /// (connection, decoding, invalid selector) carry neither.

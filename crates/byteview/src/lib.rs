@@ -2,7 +2,7 @@
 // This source code is licensed under both the Apache 2.0 and MIT License
 // (found in the LICENSE-* files in the repository)
 
-//! BRK's immutable byte slice.
+//! Bitview's immutable byte slice.
 //!
 //! Small keys and values are stored inline. Larger values and their subslices
 //! share one reference-counted allocation. Lengths are limited to 4 GiB.

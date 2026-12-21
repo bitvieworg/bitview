@@ -1,7 +1,7 @@
 use bitview_distribution::AllChainSources;
 use bitview_plugin_mappings::Vecs as MappingsVecs;
 use bitview_vecs::LazySpotValuePerBlock;
-use brk_types::{Cents, Height, Version};
+use bitview_primitives::{Cents, Height, Version};
 use vecdb::ReadableBoxedVec;
 
 use super::{super::activity, Vecs};

@@ -4,9 +4,9 @@ use bitview_compute::{undo_chunks, undo_tail_start};
 use bitview_plugin_indexer::Indexer;
 use bitview_plugin_mappings::Vecs as MappingsVecs;
 use bitview_primitives::{Index40, TxInIndex, TxOutIndex};
-use brk_error::Result;
-use brk_exit::Exit;
-use brk_types::Height;
+use bitview_error::Result;
+use bitview_exit::Exit;
+use bitview_primitives::Height;
 use tracing::{info, warn};
 use vecdb::{AnyVec, ReadableVec, Stamp, VecIndex};
 

@@ -1,8 +1,8 @@
 use bitview_primitives::{AddrHash, ByAddrType, TypeIndex};
 
 use super::{AddrIndexOutPoint, AddrIndexTxIndex, Utxos, deferred_h2i::DeferredH2iSpool};
-use brk_store::Store;
-use brk_types::{TxIndex, TxidPrefix, Unit};
+use bitview_store::Store;
+use bitview_primitives::{TxIndex, TxidPrefix, Unit};
 
 pub struct TransactionStoresMut<'a> {
     pub addr_hashes: &'a mut ByAddrType<Store<AddrHash, TypeIndex>>,

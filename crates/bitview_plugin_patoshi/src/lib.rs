@@ -14,7 +14,7 @@ use bitview_plugin::{Plugin, PluginId, PluginStorage};
 use bitview_primitives::Boolean;
 use bitview_traversable::Traversable;
 use bitview_vecs::LazyPerBlock;
-use brk_types::{Height, Version};
+use bitview_primitives::{Height, Version};
 use vecdb::{Database, PcoVec, Rw, StorageMode, UnaryTransform};
 
 /// Mainnet only, as the pattern is a mainnet miner's: on another chain the plugin computes

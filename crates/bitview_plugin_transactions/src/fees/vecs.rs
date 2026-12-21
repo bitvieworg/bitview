@@ -1,6 +1,6 @@
 use bitview_traversable::Traversable;
 use bitview_vecs::{CachedSeries, LazyIndexedVec};
-use brk_types::{FeeRate, Height, Sats, TxIndex, Weight32};
+use bitview_primitives::{FeeRate, Height, Sats, TxIndex, Weight32};
 use vecdb::{PcoVec, Rw, StorageMode};
 
 use super::ranges::Ranges;

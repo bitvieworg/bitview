@@ -1,6 +1,6 @@
 use bitview_cohort::Age;
 use bitview_primitives::{CentsSquaredSats, SupplyState};
-use brk_types::{Cents, CentsSats, Sats};
+use bitview_primitives::{Cents, CentsSats, Sats};
 
 pub struct SendPrecomputed {
     pub(crate) sats: Sats,

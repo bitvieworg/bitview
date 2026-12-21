@@ -1,7 +1,7 @@
 use bitview_plugin_mappings::Vecs as MappingsVecs;
 use bitview_primitives::{Count, HalvingEpoch};
 use bitview_vecs::{LazyPerBlock, ops::BlocksToDays};
-use brk_types::{Height, Version};
+use bitview_primitives::{Height, Version};
 use vecdb::{Ident, IndexVec, ReadOnlyClone};
 
 use super::Vecs;

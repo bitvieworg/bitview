@@ -1,6 +1,6 @@
 use bitview_primitives::{PartsPerMillion32, PriceRatio};
 use bitview_vecs::{IndexSources, LazyIndexedVec, LazyPerBlock, Price, ops::PriceTimesRatio};
-use brk_types::{Cents, Height, Version};
+use bitview_primitives::{Cents, Height, Version};
 use vecdb::{BinaryTransform, ReadableBoxedVec, ReadableCloneableVec, ReadableVec};
 
 /// A component's reference price, which its ratio percentiles multiply into price bands, and

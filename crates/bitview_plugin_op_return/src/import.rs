@@ -3,8 +3,8 @@ use bitview_plugin_indexer::Indexer;
 use bitview_plugin_mappings::Vecs as MappingsVecs;
 use bitview_primitives::Bytes;
 use bitview_vecs::{LazyWindowStartVec, shapes::Windows};
-use brk_error::Result;
-use brk_types::{Height, Sats};
+use bitview_error::Result;
+use bitview_primitives::{Height, Sats};
 use vecdb::ReadableCloneableVec;
 
 use crate::{

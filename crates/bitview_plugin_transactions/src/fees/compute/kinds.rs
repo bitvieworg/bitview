@@ -5,7 +5,7 @@ use std::ops::Range;
 use bitview_plugin_indexer::Indexer;
 use bitview_primitives::{Boolean, Count, Count16, ExpectedCount};
 use bitview_vecs::{CachedSeries, PerBlockCumulative, PerBlockCumulativeRolling};
-use brk_types::{Height, Sats, TxIndex, VSize, Version};
+use bitview_primitives::{Height, Sats, TxIndex, VSize, Version};
 use vecdb::{AnyStoredVec, AnyVec, PcoVec, ReadableVec};
 
 use crate::{

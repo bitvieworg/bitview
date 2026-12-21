@@ -5,7 +5,7 @@ use bitview_vecs::{
     IndexSources, LazyPercentPerBlock, LazyPercentVec, LazyRollingAvgsFromHeight, RollingWindows,
     shapes::Windows,
 };
-use brk_types::{Height, Version, Weight, Weight32};
+use bitview_primitives::{Height, Version, Weight, Weight32};
 use vecdb::{LazyVec, ReadableCloneableVec, VecValue};
 
 fn block_fullness(_: Height, weight: Weight32) -> PartsPerMillion32 {

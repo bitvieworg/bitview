@@ -35,8 +35,8 @@ pub use views::*;
 pub mod __macro {
     pub use bitview_primitives::{Bytes, Count};
     pub use bitview_traversable::Traversable;
-    pub use brk_error::Result;
-    pub use brk_exit::Exit;
-    pub use brk_types::{Height, Version};
+    pub use bitview_error::Result;
+    pub use bitview_exit::Exit;
+    pub use bitview_primitives::{Height, Version};
     pub use vecdb::{Database, ReadableCloneableVec, Rw, StorageMode};
 }

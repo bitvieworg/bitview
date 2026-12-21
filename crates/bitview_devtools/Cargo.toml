@@ -19,10 +19,10 @@ bitview_plugin = { workspace = true }
 bitview_plugin_pools = { workspace = true }
 bitview_query = { workspace = true, features = ["full-api"] }
 bitview_server = { workspace = true, features = ["full-api"] }
-brk_error = { workspace = true, features = ["serde_json", "vecdb"] }
-brk_exit = { workspace = true }
-brk_reader = { workspace = true }
-brk_rpc = { workspace = true }
+bitview_error = { workspace = true, features = ["serde_json", "vecdb"] }
+bitview_exit = { workspace = true }
+bitview_reader = { workspace = true }
+bitview_rpc = { workspace = true }
 serde_json = { workspace = true }
 tokio = { workspace = true, features = ["rt-multi-thread"] }
 tower = { workspace = true }

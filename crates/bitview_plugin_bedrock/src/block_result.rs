@@ -1,7 +1,7 @@
 use bitview_cohort::{AgeAggregateId, AgeRange};
 use bitview_primitives::{BoundedRatio, CentsCompact, NullableCount};
 use bitview_urpd::{COST_BASIS_PRICE_DIGITS, UrpdCells};
-use brk_types::Cents;
+use bitview_primitives::Cents;
 
 use super::{
     Calibrations, CumulativeBucket, Levels, MODE_COUNT, MeasureId, Measures,

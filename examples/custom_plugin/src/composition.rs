@@ -7,9 +7,9 @@ use bitview_plugin::{
 };
 use bitview_plugin_indexer::HasIndexer;
 use bitview_traversable::Traversable;
-use brk_error::Result;
-use brk_reader::Reader;
-use brk_types::Transaction;
+use bitview_error::Result;
+use bitview_reader::Reader;
+use bitview_primitives::Transaction;
 use vecdb::{Ro, Rw, StorageMode};
 
 use crate::near_full_blocks::{Dependencies, Vecs as NearFullBlocks};

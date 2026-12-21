@@ -2,11 +2,11 @@ use std::{borrow::Cow, cmp::Reverse};
 
 use bitview_plugin_pools::pools;
 use bitview_primitives::{Count, Day1, Hashrate, Pool, PoolSlug};
-use bitview_types::{
+use bitview_api::{
     PoolBlockCounts, PoolBlockShares, PoolDetail, PoolDetailInfo, PoolHashrateEntry, PoolInfo,
     PoolStats, PoolsSummary, TimePeriod,
 };
-use brk_types::Height;
+use bitview_primitives::Height;
 use rustc_hash::FxHashMap;
 use vecdb::{ReadableVec, VecIndex};
 

@@ -1,7 +1,7 @@
 use std::ops::{Add, Div};
 
-use bitview_types::TimePeriod;
-use brk_types::{Cents, Dollars, Height, Timestamp};
+use bitview_api::TimePeriod;
+use bitview_primitives::{Cents, Dollars, Height, Timestamp};
 use vecdb::{ReadableVec, VecIndex, VecValue};
 
 use super::start_height;

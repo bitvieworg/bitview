@@ -6,9 +6,9 @@ use std::{
     path::{Path, PathBuf},
 };
 
-use brk_error::{Error, Result};
-use brk_exit::Exit;
-use brk_store::set_nocache;
+use bitview_error::{Error, Result};
+use bitview_exit::Exit;
+use bitview_store::set_nocache;
 use memmap2::Mmap;
 use vecdb::ReadMode;
 

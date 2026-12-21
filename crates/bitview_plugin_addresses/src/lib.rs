@@ -25,7 +25,7 @@ use bitview_plugin::{Plugin, PluginId, PluginStorage};
 use bitview_primitives::{Count, TypeIndex};
 use bitview_traversable::Traversable;
 use bitview_vecs::{CachedSeries, PerBlockCumulativeRolling};
-use brk_types::{OutputType, Sats, Version};
+use bitview_primitives::{OutputType, Sats, Version};
 use rayon::prelude::*;
 use vecdb::{Database, ReadMode, Rw, StorageMode};
 

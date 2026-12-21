@@ -6,7 +6,7 @@ use std::{
 
 use arc_swap::ArcSwap;
 use bitview_primitives::Lengths;
-use brk_types::{BlockHash, Timestamp};
+use bitview_primitives::{BlockHash, Timestamp};
 use vecdb::ReadSnapshot;
 
 use crate::{SafeLengths, stores::AddrUnspentViews};

@@ -48,10 +48,10 @@ bitview_plugin_transactions = { workspace = true }
 bitview_plugin_utxo_set = { workspace = true }
 bitview_plugin_utxos = { workspace = true }
 bitview_traversable = { workspace = true }
-brk_alloc = { workspace = true }
-brk_error = { workspace = true, features = ["vecdb"] }
-brk_reader = { workspace = true }
-brk_types = { workspace = true }
+bitview_alloc = { workspace = true }
+bitview_error = { workspace = true, features = ["vecdb"] }
+bitview_reader = { workspace = true }
+bitview_primitives = { workspace = true }
 rayon = { workspace = true }
 tracing = { workspace = true }
 vecdb = { workspace = true }

@@ -1,5 +1,5 @@
 use bitcoin::{Script, WitnessVersion};
-use brk_types::OutputType;
+use bitview_primitives::OutputType;
 
 use super::{super::scan::TxScan, revealed::Revealed};
 

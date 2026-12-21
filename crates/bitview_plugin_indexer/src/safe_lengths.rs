@@ -1,8 +1,8 @@
 use std::sync::Arc;
 
 use bitview_primitives::{Lengths, TypeIndex};
-use brk_error::Result;
-use brk_types::{BlockHash, OutputType, Timestamp, TxIndex, Vout};
+use bitview_error::Result;
+use bitview_primitives::{BlockHash, OutputType, Timestamp, TxIndex, Vout};
 use vecdb::ReadSnapshot;
 
 use crate::state::Published;

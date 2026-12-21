@@ -3,7 +3,7 @@ use bitview_traversable::Traversable;
 use bitview_vecs::{
     CachedSeries, LazyPerBlock, LazyRatioPerBlock, Price, PriceWithMvrv, PriceWithRatio,
 };
-use brk_types::{Cents, Dollars};
+use bitview_primitives::{Cents, Dollars};
 use vecdb::{Rw, StorageMode};
 
 #[derive(Traversable)]
