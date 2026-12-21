@@ -12,6 +12,7 @@
     <!-- modules -->
     <link rel="modulepreload" fetchpriority="low" href="/changes/rules.js" />
     <link rel="modulepreload" fetchpriority="low" href="/changes/changelog.js" />
+    <link rel="modulepreload" fetchpriority="low" href="/assets/read.js" />
     <!-- /modules -->
     <meta name="viewport" content="width=device-width, initial-scale=1" />
     <meta name="description" content="What each release of Bitview changed: its notes, and of its API, endpoints and parameters gone or changed and every series id renamed or removed, with where it went." />
@@ -1124,25 +1125,7 @@
     <script type="module">
       import { index, read } from "./rules.js";
       import { releases } from "./changelog.js";
-      /* answered */
-      /* Written into the page by home.mjs, so it costs no request. fetch, limited only until the answer begins, so a slow
-         link's body is never cut off. A caller's signal ends either part. */
-      /** @param {string} url @param {RequestInit & { limit?: number }} [init] */
-      async function answered(url, { signal, limit = 30_000, ...init } = {}) {
-        const late = new AbortController(), timer = setTimeout(() => late.abort(), limit);
-        const joined = signal ? AbortSignal.any([signal, late.signal]) : late.signal;
-        // https://bugs.webkit.org/show_bug.cgi?id=329251: remove once Safari ships 325360@main.
-        joined.addEventListener("abort", () => {});
-        try {
-          return await fetch(url, { ...init, signal: joined });
-        } catch (error) {
-          // Told by the signal: browsers name an aborted fetch differently.
-          throw late.signal.aborted ? new Error("This server didn't answer in time.") : error;
-        } finally {
-          clearTimeout(timer);
-        }
-      }
-      /* /answered */
+      import { answered, json } from "/assets/read.js";
 
       // `<from>.json` beside this page, written by scripts/api-changes.mjs.
       const RELEASES = [["v0.12.2","v0.13.0"]];
@@ -1153,10 +1136,7 @@
       function comparison(from) {
         if (!from) return;
         if (!comparisons.has(from)) {
-          comparisons.set(from, answered(`./${from}.json`).then((response) => {
-            if (!response.ok) throw new Error(`${from}.json: ${response.status}`);
-            return response.json();
-          }).catch((error) => {
+          comparisons.set(from, json(`./${from}.json`).catch((error) => {
             // A failed read is forgotten, so opening its tab again asks anew.
             comparisons.delete(from);
             throw error;
@@ -1612,7 +1592,7 @@
           const measure = !cohort && changes.removed.measures.find((/** @type {[string, number]} */ [name]) => id.endsWith(`_${name}`));
           const removed = cohort || measure || changes.removed.ids.includes(id);
           if (!removed && !linked) return "";
-          const near = await answered(`/api/series/search?q=${encodeURIComponent(id)}&limit=5`).then((r) => (r.ok ? r.json() : null)).catch(() => null);
+          const near = await json(`/api/series/search?q=${encodeURIComponent(id)}&limit=5`).catch(() => null);
           const [from, to] = versions(changes.from, changes.to);
           const computed = [id, ...rules.suffixes.map(([unit]) => id.endsWith(`_${unit}`) && id.slice(0, -unit.length - 1))].find(
             (it) => it && Object.hasOwn(IN_STUDIO, it),
