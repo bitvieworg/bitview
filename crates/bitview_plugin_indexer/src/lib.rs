@@ -56,6 +56,7 @@ mod rollback_floor;
 mod safe_lengths;
 mod state;
 mod stores;
+mod varint;
 mod vecs;
 mod warm;
 
@@ -186,6 +187,10 @@ where
 
     fn iter_any_exportable(&self) -> impl Iterator<Item = &dyn AnyExportableVec> {
         self.vecs.iter_any_exportable()
+    }
+
+    fn iter_any_stored(&self) -> impl Iterator<Item = &dyn AnyStoredVec> {
+        self.vecs.iter_any_stored()
     }
 
     fn iter_any_stored_mut(&mut self) -> impl Iterator<Item = &mut dyn AnyStoredVec> {

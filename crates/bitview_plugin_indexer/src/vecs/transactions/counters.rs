@@ -8,7 +8,7 @@ use bitview_primitives::Count32;
 use bitview_traversable::Traversable;
 use bitview_error::Result;
 use bitview_primitives::{Height, Version};
-use vecdb::{AnyStoredVec, Database, ImportableVec, PcoVec, Rw, StorageMode, WritableVec};
+use vecdb::{Database, ImportableVec, PcoVec, Rw, StorageMode, WritableVec};
 
 macro_rules! define_block_counters {
     ($($counter:ident,)+) => {
@@ -41,10 +41,6 @@ macro_rules! define_block_counters {
 
             pub(crate) fn push(&mut self, height: Height, counters: &BlockCounters) {
                 $(self.$counter.debug_checked_push(height, counters.$counter.into());)+
-            }
-
-            pub(crate) fn iter_any(&self) -> impl Iterator<Item = &dyn AnyStoredVec> {
-                [$(&self.$counter as &dyn AnyStoredVec,)+].into_iter()
             }
         }
     };

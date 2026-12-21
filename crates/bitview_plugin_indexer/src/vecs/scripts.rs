@@ -4,7 +4,7 @@ use bitview_primitives::{
 use bitview_traversable::{Compact, Traversable};
 use bitview_error::Result;
 use bitview_primitives::{OutputType, SigOps32, Version};
-use vecdb::{AnyStoredVec, BytesVec, Database, ImportableVec, PcoVec, Rw, StorageMode};
+use vecdb::{BytesVec, Database, ImportableVec, PcoVec, Rw, StorageMode};
 
 use crate::readers::ScriptReaders;
 
@@ -67,21 +67,6 @@ impl ScriptsVecs {
             },
             is_post_quantum,
         })
-    }
-
-    pub fn iter_any(&self) -> impl Iterator<Item = &dyn AnyStoredVec> {
-        [
-            &self.empty_script.first_index as &dyn AnyStoredVec,
-            &self.p2ms.first_index,
-            &self.unknown_script.first_index,
-            &self.empty_script.to_tx_index,
-            &self.p2ms.to_tx_index,
-            &*self.p2ms.legacy_sigop_cost,
-            &self.unknown_script.to_tx_index,
-            &*self.unknown_script.legacy_sigop_cost,
-            &self.is_post_quantum,
-        ]
-        .into_iter()
     }
 
     pub fn legacy_sigop_cost(

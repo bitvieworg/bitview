@@ -931,6 +931,15 @@ impl Traversable for SpendingIndex<Rw> {
         self.view.iter_any_visible()
     }
 
+    fn iter_any_stored(&self) -> impl Iterator<Item = &dyn AnyStoredVec> {
+        [
+            &self.writer.base as &dyn AnyStoredVec,
+            &self.writer.tail,
+            &self.writer.late_spends,
+        ]
+        .into_iter()
+    }
+
     fn iter_any_stored_mut(&mut self) -> impl Iterator<Item = &mut dyn AnyStoredVec> {
         [
             &mut self.writer.base as &mut dyn AnyStoredVec,

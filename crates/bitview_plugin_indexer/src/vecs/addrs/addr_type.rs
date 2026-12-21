@@ -4,7 +4,7 @@ use bitview_error::Result;
 use bitview_primitives::{AddressBytes, Height, OutputType, Version};
 use schemars::JsonSchema;
 use vecdb::{
-    AnyStoredVec, AnyVec, BytesVec, BytesVecValue, Database, Formattable, ImportableVec, PcoVec,
+    AnyVec, BytesVec, BytesVecValue, Database, Formattable, ImportableVec, PcoVec,
     PcoVecValue, ReadableVec, Rw, StorageMode, VecIndex,
 };
 
@@ -46,10 +46,6 @@ where
 
     pub fn is_empty(&self) -> bool {
         self.bytes.is_empty()
-    }
-
-    pub fn stored_vecs(&self) -> [&dyn AnyStoredVec; 2] {
-        [&self.first_index, &self.bytes]
     }
 
     /// Calls `f` with the hash of every address first seen at or after `height` (for rollback).
@@ -118,10 +114,6 @@ where
 
     pub fn is_empty(&self) -> bool {
         self.first_txout.is_empty()
-    }
-
-    pub fn stored_vecs(&self) -> [&dyn AnyStoredVec; 2] {
-        [&self.first_index, &self.first_txout]
     }
 
     /// Calls `f` with the hash of every address first seen at or after `height` (for rollback).

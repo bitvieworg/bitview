@@ -3,7 +3,7 @@ use bitview_traversable::{Compact, Traversable};
 use bitview_error::Result;
 use bitview_primitives::{Height, OutPoint, OutputType, Sats, TxIndex, Version, Vout};
 use vecdb::{
-    AnyStoredVec, AnyVec, Budgeted, Database, ImportableVec, LazyVec, PackedVec, PcoVec,
+    AnyVec, Budgeted, Database, ImportableVec, LazyVec, PackedVec, PcoVec,
     READ_CHUNK_SIZE, ReadableBoxedVec, ReadableCloneableVec, ReadableVec, Rw, StorageMode,
     UnaryTransform, VecIndex,
 };
@@ -308,16 +308,5 @@ impl InputsVecs {
             type_index: Compact::named_with::<CoinbaseSpendsNothing>(type_index, "type_index"),
             value,
         })
-    }
-
-    pub fn iter_any(&self) -> impl Iterator<Item = &dyn AnyStoredVec> {
-        [
-            &self.first_txin_index as &dyn AnyStoredVec,
-            &*self.txout_index,
-            &self.tx_index,
-            &self.row,
-            &*self.type_index,
-        ]
-        .into_iter()
     }
 }

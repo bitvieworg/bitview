@@ -27,7 +27,7 @@ use super::{
     dense_a2t::{DenseA2t, DenseA2tWriter, EncodedStripe, Scatter, encode_stripe_from_scatter},
     radix_txid::{self, RadixTxid, RadixTxidWriter},
 };
-use crate::{Lengths, Vecs, constants::overwritten_tx_index};
+use crate::{Lengths, Vecs, constants::overwritten_tx_index, varint};
 
 /// Below this transaction count, build `txid_prefix_to_tx_index` directly in RAM without spooling.
 const TXID_IN_RAM_MAX: usize = 2_000_000;
@@ -156,33 +156,6 @@ fn check_sorted_unique(entries: &[(u64, u32)]) -> Result<()> {
         }
     }
     Ok(())
-}
-
-fn push_varint(mut v: u32, out: &mut Vec<u8>) {
-    while v >= 0x80 {
-        out.push((v as u8) | 0x80);
-        v >>= 7;
-    }
-    out.push(v as u8);
-}
-
-fn read_varint(bytes: &[u8], pos: &mut usize) -> u32 {
-    let b = bytes[*pos];
-    *pos += 1;
-    if b < 0x80 {
-        return u32::from(b);
-    }
-    let mut val = u32::from(b & 0x7f);
-    let mut shift = 7u32;
-    loop {
-        let b = bytes[*pos];
-        *pos += 1;
-        val |= u32::from(b & 0x7f) << shift;
-        if b < 0x80 {
-            return val;
-        }
-        shift += 7;
-    }
 }
 
 fn stripe_counts_for(lengths: &Lengths) -> ByAddrType<usize> {
@@ -589,7 +562,7 @@ impl WorkerStripeBuf {
                 (local >> 8) as u8,
                 (local >> 16) as u8,
             ]);
-            push_varint(delta, &mut self.bytes);
+            varint::push_u64(u64::from(delta), &mut self.bytes);
         }
         self.count += 1;
         if self.bytes.len() >= WORKER_BLOCK_FLUSH_BYTES {
@@ -668,7 +641,7 @@ fn for_each_posting(payload: &[u8], count: u32, base_tx: u32, mut f: impl FnMut(
         p += 3;
         let local = b0 | (b1 << 8) | ((b2 & 0x7f) << 16);
         if (b2 & 0x80) == 0 {
-            cur_tx += read_varint(payload, &mut p);
+            cur_tx += varint::read_u64(payload, &mut p).expect("valid spool varint") as u32;
         }
         f(local, cur_tx);
     }
