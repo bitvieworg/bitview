@@ -70,76 +70,31 @@ impl Counts {
     }
 }
 
-#[derive(Traversable)]
-struct Revealed<M: StorageMode = Rw> {
-    signatures: InputSignatures<M>,
-    pubkeys: Pubkeys<M>,
-    nested_segwit: NestedSegwit<M>,
-    multisig: Multisig<M>,
-    opcodes: Opcodes<M>,
-    #[traversable(flatten)]
-    inputs: Inputs<M>,
-}
+counter_group! {
+    BlockCounterVecs;
 
-impl Revealed {
-    fn import(
-        db: &Database,
-        version: Version,
-        indexes: &IndexSources,
-        window_starts: &Windows<&LazyWindowStartVec>,
-    ) -> Result<Self> {
-        Ok(Self {
-            signatures: InputSignatures::import(db, version, indexes, window_starts)?,
-            pubkeys: Pubkeys::import(db, version, indexes, window_starts)?,
-            nested_segwit: NestedSegwit::import(db, version, indexes, window_starts)?,
-            multisig: Multisig::import(db, version, indexes, window_starts)?,
-            opcodes: Opcodes::import(db, version, indexes, window_starts)?,
-            inputs: Inputs::import(db, version, indexes, window_starts)?,
-        })
+    struct Revealed {
+        signatures: InputSignatures,
+        pubkeys: Pubkeys,
+        nested_segwit: NestedSegwit,
+        multisig: Multisig,
+        opcodes: Opcodes,
+        #[traversable(flatten)]
+        inputs: Inputs,
     }
 
-    fn compute(
-        &mut self,
-        max_from: Height,
-        counters: &BlockCounterVecs,
-        exit: &Exit,
-    ) -> Result<()> {
-        self.signatures.compute(max_from, counters, exit)?;
-        self.pubkeys.compute(max_from, counters, exit)?;
-        self.nested_segwit.compute(max_from, counters, exit)?;
-        self.multisig.compute(max_from, counters, exit)?;
-        self.opcodes.compute(max_from, counters, exit)?;
-        self.inputs.compute(max_from, counters, exit)
-    }
-}
-
-#[derive(Traversable)]
-struct InputSignatures<M: StorageMode = Rw> {
-    schnorr: SchnorrSignatures<M>,
-    ecdsa: EcdsaSignatures<M>,
-}
-
-impl InputSignatures {
-    fn import(
-        db: &Database,
-        version: Version,
-        indexes: &IndexSources,
-        window_starts: &Windows<&LazyWindowStartVec>,
-    ) -> Result<Self> {
-        Ok(Self {
-            schnorr: SchnorrSignatures::import(db, version, indexes, window_starts)?,
-            ecdsa: EcdsaSignatures::import(db, version, indexes, window_starts)?,
-        })
+    struct InputSignatures {
+        schnorr: SchnorrSignatures,
+        ecdsa: EcdsaSignatures,
     }
 
-    fn compute(
-        &mut self,
-        max_from: Height,
-        counters: &BlockCounterVecs,
-        exit: &Exit,
-    ) -> Result<()> {
-        self.schnorr.compute(max_from, counters, exit)?;
-        self.ecdsa.compute(max_from, counters, exit)
+    struct EcdsaSignatures {
+        #[traversable(flatten)]
+        totals: EcdsaTotals,
+        /// By the signature's length in bytes, sighash byte included.
+        length: EcdsaLengths,
+        /// By the sighash byte.
+        sighash: EcdsaSighashes,
     }
 }
 
@@ -276,42 +231,6 @@ counter_group! {
     }
 }
 
-#[derive(Traversable)]
-struct EcdsaSignatures<M: StorageMode = Rw> {
-    #[traversable(flatten)]
-    totals: EcdsaTotals<M>,
-    /// By the signature's length in bytes, sighash byte included.
-    length: EcdsaLengths<M>,
-    /// By the sighash byte.
-    sighash: EcdsaSighashes<M>,
-}
-
-impl EcdsaSignatures {
-    fn import(
-        db: &Database,
-        version: Version,
-        indexes: &IndexSources,
-        window_starts: &Windows<&LazyWindowStartVec>,
-    ) -> Result<Self> {
-        Ok(Self {
-            totals: EcdsaTotals::import(db, version, indexes, window_starts)?,
-            length: EcdsaLengths::import(db, version, indexes, window_starts)?,
-            sighash: EcdsaSighashes::import(db, version, indexes, window_starts)?,
-        })
-    }
-
-    fn compute(
-        &mut self,
-        max_from: Height,
-        counters: &BlockCounterVecs,
-        exit: &Exit,
-    ) -> Result<()> {
-        self.totals.compute(max_from, counters, exit)?;
-        self.length.compute(max_from, counters, exit)?;
-        self.sighash.compute(max_from, counters, exit)
-    }
-}
-
 /// A coinbase transaction has a witness when its block's witness discount (four times the size
 /// less the weight) isn't all its other SegWit transactions': the header, the transaction count
 /// and every transaction without a witness weigh four times their size.
@@ -385,12 +304,13 @@ impl SpendAges {
             let unit = if blocks == 1 { "block" } else { "blocks" };
             count(&format!("within_{blocks}_{unit}_spent_utxo_count"))
         };
+        let [_1_block, _6_blocks, _144_blocks, _2016_blocks] = Self::AGES.map(within);
         Ok(Self {
             spent_within: SpentWithin {
-                _1_block: within(1)?,
-                _6_blocks: within(6)?,
-                _144_blocks: within(144)?,
-                _2016_blocks: within(2016)?,
+                _1_block: _1_block?,
+                _6_blocks: _6_blocks?,
+                _144_blocks: _144_blocks?,
+                _2016_blocks: _2016_blocks?,
             },
             same_block: count("same_block_spent_utxo_count")?,
         })

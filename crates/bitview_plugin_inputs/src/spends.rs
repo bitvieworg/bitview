@@ -107,31 +107,20 @@ impl BlockAggregator {
             // Descending `age` yields strictly ascending `origin = h - age`, all strictly above
             // every origin in `older` (`<= h - RECENT_WINDOW`).
             self.touched.sort_unstable_by(|a, b| b.cmp(a));
-            for &age in &self.touched {
-                let amount = mem::take(&mut self.recent[age as usize]);
-                let age_u32 = u32::from(age);
-                for (within_slot, limit) in within.iter_mut().zip(SpendAges::AGES) {
-                    if age_u32 <= limit {
-                        *within_slot += amount.count;
-                    }
+        }
+        for &age in &self.touched {
+            let amount = mem::take(&mut self.recent[age as usize]);
+            let age_u32 = u32::from(age);
+            for (within_slot, limit) in within.iter_mut().zip(SpendAges::AGES) {
+                if age_u32 <= limit {
+                    *within_slot += amount.count;
                 }
-                if age == 0 {
-                    same_block = amount.count;
-                }
-                self.rows.push((h_u32 - age_u32, amount));
             }
-        } else {
-            for &age in &self.touched {
-                let amount = mem::take(&mut self.recent[age as usize]);
-                let age_u32 = u32::from(age);
-                for (within_slot, limit) in within.iter_mut().zip(SpendAges::AGES) {
-                    if age_u32 <= limit {
-                        *within_slot += amount.count;
-                    }
-                }
-                if age == 0 {
-                    same_block = amount.count;
-                }
+            if age == 0 {
+                same_block = amount.count;
+            }
+            if build_rows {
+                self.rows.push((h_u32 - age_u32, amount));
             }
         }
 

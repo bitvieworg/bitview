@@ -144,6 +144,9 @@ where
 /// windows read from it) adding up one per-block column of `$source` (the indexer's
 /// `BlockCounterVecs`): a plugin's public face of the counters it owns. Each field names its
 /// value type (`Count` or `Bytes`) and the column, whose name is also the series'.
+///
+/// A struct whose fields name no column groups other such structs: its `import` and `compute`
+/// call each field's, in field order. One invocation holds structs of one form only.
 #[macro_export]
 macro_rules! counter_group {
     (
@@ -192,6 +195,51 @@ macro_rules! counter_group {
                     exit: &$crate::__macro::Exit,
                 ) -> $crate::__macro::Result<()> {
                     $(self.$field.compute(max_from, &counters.$column, exit)?;)+
+                    Ok(())
+                }
+            }
+        )+
+    };
+    (
+        $source:ty;
+        $(
+            $(#[$struct_attr:meta])*
+            $vis:vis struct $name:ident {
+                $($(#[$attr:meta])* $field:ident: $group:ident,)+
+            }
+        )+
+    ) => {
+        $(
+            $(#[$struct_attr])*
+            #[derive($crate::__macro::Traversable)]
+            $vis struct $name<M: $crate::__macro::StorageMode = $crate::__macro::Rw> {
+                $($(#[$attr])* pub $field: $group<M>,)+
+            }
+
+            impl $name {
+                $vis fn import(
+                    db: &$crate::__macro::Database,
+                    version: $crate::__macro::Version,
+                    indexes: &$crate::IndexSources,
+                    window_starts: &$crate::shapes::Windows<
+                        &impl $crate::__macro::ReadableCloneableVec<
+                            $crate::__macro::Height,
+                            $crate::__macro::Height,
+                        >,
+                    >,
+                ) -> $crate::__macro::Result<Self> {
+                    Ok(Self {
+                        $($field: $group::import(db, version, indexes, window_starts)?,)+
+                    })
+                }
+
+                $vis fn compute(
+                    &mut self,
+                    max_from: $crate::__macro::Height,
+                    counters: &$source,
+                    exit: &$crate::__macro::Exit,
+                ) -> $crate::__macro::Result<()> {
+                    $(self.$field.compute(max_from, counters, exit)?;)+
                     Ok(())
                 }
             }
