@@ -5,6 +5,7 @@ use std::{
 
 use brk_error::Result;
 use brk_types::{StoreValue, TxIndex, TxidPrefix};
+use vecdb::ReadMode;
 
 use super::radix_file::{HeaderErrors, RadixSpec, RadixTable, RadixWriter};
 
@@ -54,7 +55,10 @@ impl RadixTxid {
 
     #[inline]
     pub(crate) fn get(&self, prefix: &TxidPrefix) -> Result<Option<TxIndex>> {
-        Ok(self.0.get(prefix.to_store_bytes())?.map(TxIndex::from))
+        Ok(self
+            .0
+            .get(prefix.to_store_bytes(), ReadMode::Blocking)?
+            .map(TxIndex::from))
     }
 }
 

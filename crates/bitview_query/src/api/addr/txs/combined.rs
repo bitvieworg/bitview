@@ -1,6 +1,7 @@
 use bitview_plugin_indexer::SafeLengths;
 use brk_mempool::PublishedTx;
 use brk_types::{Address, Txid};
+use vecdb::ReadMode;
 
 use super::ResolvedAddrChainTxs;
 use crate::{
@@ -52,7 +53,7 @@ impl Query {
     ) -> Result<ResolvedAddrTxs> {
         let addr = parse_addr(addr)?;
         let (mempool, guard) = self.mempool_then_pin()?;
-        let chain_addr = self.find_addr_bytes(&addr, &guard)?;
+        let chain_addr = self.find_addr_bytes(&addr, &guard, ReadMode::Blocking)?;
         let confirmed_cursor = match after_txid {
             None => false,
             Some(txid) => match self.resolve_tx_index_bounded(&txid, &guard) {

@@ -62,16 +62,6 @@ impl Dollars {
     pub fn to_cents(self) -> Cents {
         Cents::from(self)
     }
-
-    /// Appends the JSON representation of this dollar amount, byte-identical to `serde_json`.
-    #[inline]
-    pub fn write_json(self, out: &mut Vec<u8>) {
-        if self.0.is_finite() {
-            out.extend_from_slice(ryu::Buffer::new().format_finite(self.0).as_bytes());
-        } else {
-            out.extend_from_slice(b"null");
-        }
-    }
 }
 
 impl From<Dollars> for f32 {

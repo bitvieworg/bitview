@@ -27,7 +27,7 @@ use bitview_traversable::Traversable;
 use bitview_vecs::{CachedSeries, PerBlockCumulativeRolling};
 use brk_types::{OutputType, Sats, Version};
 use rayon::prelude::*;
-use vecdb::{Database, Rw, StorageMode};
+use vecdb::{Database, ReadMode, Rw, StorageMode};
 
 use addr::{AddrStateVecs, AddressVecs};
 use balance::Balances;
@@ -85,13 +85,8 @@ impl<M: StorageMode> Vecs<M> {
     /// The address state of the latest publication, under its lock: take it before pinning the
     /// lengths, and compare [`AddrStateRead::written`] with the pin's height. `None` while a
     /// catch-up's or a rollback's write holds the lock.
-    pub fn read_state(&self) -> Option<AddrStateRead<'_, M>> {
-        self.state.read()
-    }
-
-    /// Non-blocking [`Self::read_state`]: returns `None` immediately when a writer holds the lock.
-    pub fn try_read_state(&self) -> Option<AddrStateRead<'_, M>> {
-        self.state.try_read()
+    pub fn read_state(&self, mode: ReadMode) -> Option<AddrStateRead<'_, M>> {
+        self.state.read(mode)
     }
 }
 
@@ -99,11 +94,11 @@ impl Vecs {
     /// Reads `addresses`' stored data, as the next update's loads will, keeping nothing. Skipped
     /// while a catch-up's or a rollback's write holds the state.
     pub fn warm(&self, addresses: &[(OutputType, TypeIndex)]) {
-        let Some(state) = self.state.read() else {
+        let Some(state) = self.state.read(ReadMode::Blocking) else {
             return;
         };
         addresses.par_iter().for_each(|&(addr_type, type_index)| {
-            let _ = black_box(state.stored_addr_data(addr_type, type_index));
+            let _ = black_box(state.stored_addr_data(addr_type, type_index, ReadMode::Blocking));
         });
     }
 }

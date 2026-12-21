@@ -3,7 +3,7 @@ use bitview_primitives::{TxOutIndex, TypeIndex};
 use bitview_types::Utxo;
 use brk_mempool::PendingUtxos;
 use brk_types::{Address, BlockHash, Height, OutputType, TxIndex, TxStatus, Txid, Vout};
-use vecdb::VecIndex;
+use vecdb::{ReadMode, VecIndex};
 
 use crate::{Error, OptionData, Query, Result, api::addr::parse_addr, read_sorted};
 
@@ -53,17 +53,17 @@ impl Query {
         // pin: matching `Query::addr`, so state and pin are of one publication when their heights
         // agree.
         let mempool = self.mempool();
-        let addr_state = self.plugins().addresses.read_state();
+        let addr_state = self.plugins().addresses.read_state(ReadMode::Blocking);
         let pin = self.pin_safe_lengths()?;
         let lengths = pin.lengths();
-        let found = self.find_addr_bytes(addr, &pin)?;
+        let found = self.find_addr_bytes(addr, &pin, ReadMode::Blocking)?;
         // Read the confirmed count while `addr_state` is held, then drop its lock before the
         // mempool view and the history/`a2u` reads.
         let state_utxo_count = match (found, addr_state) {
             (Some((output_type, type_index)), Some(state))
                 if !pin.is_lowered() && state.written() == Some(lengths.height) =>
             {
-                Some(state.addr_data(output_type, type_index)?.0.utxo_count() as usize)
+                Some(state.addr_data(output_type, type_index, ReadMode::Blocking)?.0.utxo_count() as usize)
             }
             _ => None,
         };

@@ -36,3 +36,4 @@ pub use series::{
     Formula, ResolvedQuery, ResolvedSeriesInfo, SeriesAnchor, SeriesEntry, SeriesRead, SeriesRegistry,
     SharedSeries,
 };
+pub use vecdb::ReadMode;

@@ -136,8 +136,8 @@ impl DenseA2t {
 
         let mut overflow_dir = Vec::with_capacity(overflow_count as usize);
         if overflow_count > 0 {
-            let dir_start = overflow_dir_offset as usize;
-            let raw = &mmap[dir_start..dir_start + overflow_dir_bytes as usize];
+            let mut raw = vec![0u8; overflow_dir_bytes as usize];
+            file.read_exact_at(&mut raw, overflow_dir_offset)?;
             let mut prev_addr: Option<u32> = None;
             for chunk in raw.as_chunks::<{ OVERFLOW_DIR_ENTRY_BYTES as usize }>().0 {
                 let addr_index = u32::from_le_bytes(chunk[0..4].try_into().unwrap());

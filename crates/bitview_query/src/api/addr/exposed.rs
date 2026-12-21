@@ -7,7 +7,7 @@ use bitcoin::{
 use bitview_primitives::{AddrHash, Lengths};
 use bitview_types::{AddressExposed, ExposedBy};
 use brk_types::{Address, AddressBytes, BlockHash, Height, OutputType, P2PKHBytes, P2WPKHBytes};
-use vecdb::ReadableVec;
+use vecdb::{ReadMode, ReadableVec};
 
 use bitview_plugin_indexer::SafeLengths;
 
@@ -33,17 +33,17 @@ impl Query {
         let state = self
             .plugins()
             .addresses
-            .read_state()
+            .read_state(ReadMode::Blocking)
             .ok_or_else(|| Error::updating())?;
         let pin = self.pin_safe_lengths()?;
         if state.written() != Some(pin.lengths().height) {
             return Err(Error::updating());
         }
         let spent = |bytes: &AddressBytes| -> Result<bool> {
-            let Some((output_type, index)) = self.find_addr_bytes(bytes, &pin)? else {
+            let Some((output_type, index)) = self.find_addr_bytes(bytes, &pin, ReadMode::Blocking)? else {
                 return Ok(false);
             };
-            Ok(state.addr_data(output_type, index)?.0.is_pubkey_exposed(output_type))
+            Ok(state.addr_data(output_type, index, ReadMode::Blocking)?.0.is_pubkey_exposed(output_type))
         };
         let confirmed = spent(&bytes)?;
         let sibling_confirmed = match &sibling {

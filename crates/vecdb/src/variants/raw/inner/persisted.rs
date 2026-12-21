@@ -88,6 +88,16 @@ where
         )
     }
 
+    #[inline]
+    fn collect_one_resident(&self, index: usize) -> Option<T> {
+        let offset = HEADER_OFFSET + index * size_of::<T>();
+        // SAFETY: `bytes` holds the value's `size_of::<T>()` bytes.
+        self.region
+            .try_read_resident(offset..offset + size_of::<T>(), |bytes| unsafe {
+                S::read_from_ptr(bytes.as_ptr(), 0)
+            })
+    }
+
     fn read_sorted(&self, stored: usize, indices: &[usize], out: &mut Vec<T>) {
         let reader = VecReader::<usize, T, S>::from_region(self.region, stored);
         for &index in indices {

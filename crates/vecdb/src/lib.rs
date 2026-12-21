@@ -24,6 +24,7 @@ mod hints;
 mod iterators;
 mod ops;
 mod read_bounds;
+mod read_mode;
 mod sparse_read;
 mod stamp;
 #[macro_use]
@@ -48,6 +49,7 @@ pub use ops::{BinaryTransform, CheckedSub, ReverseOperands, SaturatingAdd};
 pub use read_bounds::{
     BoundedVec, BoundedWriter, ReadBounds, ReadScope, ReadSnapshot, read_scope, visible_len,
 };
+pub use read_mode::ReadMode;
 pub use sparse_read::SparseRead;
 
 pub use stamp::Stamp;

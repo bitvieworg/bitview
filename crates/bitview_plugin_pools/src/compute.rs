@@ -14,7 +14,9 @@ use rayon::prelude::{
     IndexedParallelIterator, IntoParallelRefIterator, ParallelIterator, ParallelSlice,
     ParallelSliceMut,
 };
-use vecdb::{AnyStoredVec, AnyVec, ReadableVec, TypedVec, VecIndex, Version, WritableVec};
+use vecdb::{
+    AnyStoredVec, AnyVec, ReadMode, ReadableVec, TypedVec, VecIndex, Version, WritableVec,
+};
 
 use crate::{
     Dependencies, Vecs,
@@ -270,7 +272,9 @@ impl Vecs {
             .map(|&(addr, slug)| -> Result<(PoolSlug, Vec<usize>)> {
                 let output_type = OutputType::from(addr);
                 let hash = AddrHash::from(addr);
-                let Some(type_index) = stores.addr_index(output_type, &hash)? else {
+                let Some(type_index) =
+                    stores.addr_index(output_type, &hash, ReadMode::Blocking)?
+                else {
                     return Ok((slug, Vec::new()));
                 };
                 if type_index >= committed.to_type_index(output_type) {

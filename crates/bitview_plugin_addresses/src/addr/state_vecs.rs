@@ -18,8 +18,8 @@ use rustc_hash::FxHashMap;
 use tracing::info;
 use vecdb::{
     AnyExportableVec, AnyStoredVec, AnyVec, BytesVec, Database, ImportOptions, ImportableVec,
-    MutableVec, OverflowVec, OverflowVecValue, ReadOnlyClone, ReadableVec, Ro, Rw, Stamp,
-    StorageMode, VecIndex, WritableVec,
+    MutableVec, OverflowVec, OverflowVecValue, ReadMode, ReadOnlyClone, ReadableVec, Ro, Rw,
+    Stamp, StorageMode, VecIndex, WritableVec,
 };
 
 use super::SourcedAddrData;
@@ -264,29 +264,18 @@ macro_rules! addr_state_vecs {
 
         impl<M: StorageMode> AddrStateVecs<M> {
             /// An address's primary record, as last written: callers hold `stable`.
-            fn primary(&self, addr_type: OutputType, type_index: TypeIndex) -> Result<AddressState> {
-                match addr_type {
-                    $(OutputType::$variant => self.$field.collect_one(type_index.into()),)+
-                    _ => None,
-                }
-                .ok_or_else(|| Error::UnsupportedType(addr_type.to_string()))
-            }
-        }
-
-        impl AddrStateVecs<Ro> {
-            /// Non-blocking residency-guarded [`Self::primary`]: returns `None` if a lock is
-            /// contended or the record's VM page is not resident.
-            fn try_primary_resident(
+            fn primary(
                 &self,
                 addr_type: OutputType,
                 type_index: TypeIndex,
-            ) -> Option<Result<AddressState>> {
+                mode: ReadMode,
+            ) -> Result<AddressState> {
                 let index = usize::from(type_index);
-                let state = match addr_type {
-                    $(OutputType::$variant => self.$field.try_collect_one_resident_at(index)?,)+
+                match addr_type {
+                    $(OutputType::$variant => self.$field.collect_one_in(index, mode)?,)+
                     _ => None,
-                };
-                Some(state.ok_or_else(|| Error::UnsupportedType(addr_type.to_string())))
+                }
+                .ok_or_else(|| Error::UnsupportedType(addr_type.to_string()))
             }
         }
     };
@@ -413,18 +402,13 @@ impl<M: StorageMode> AddrStateVecs<M> {
     /// Keeps the state and its sidecars from changing while a reader pairs them; holds the
     /// length they read through. Waits out a publication (a few milliseconds), not a write
     /// under the lock (a catch-up's or a rollback's): `None` then.
-    pub fn read(&self) -> Option<AddrStateRead<'_, M>> {
+    pub fn read(&self, mode: ReadMode) -> Option<AddrStateRead<'_, M>> {
         Some(AddrStateRead {
             vecs: self,
-            stable: self.stable.try_read_for(STABLE_READ_WAIT)?,
-        })
-    }
-
-    /// Non-blocking [`Self::read`]: returns `None` immediately when a writer holds the lock.
-    pub(crate) fn try_read(&self) -> Option<AddrStateRead<'_, M>> {
-        Some(AddrStateRead {
-            vecs: self,
-            stable: self.stable.try_read()?,
+            stable: match mode {
+                ReadMode::Blocking => self.stable.try_read_for(STABLE_READ_WAIT)?,
+                ReadMode::Resident => self.stable.try_read()?,
+            },
         })
     }
 
@@ -454,28 +438,22 @@ impl<M: StorageMode> AddrStateRead<'_, M> {
         self.stable.tables.clone()
     }
 
-    fn changed(
-        &self,
-        addr_type: OutputType,
-        type_index: TypeIndex,
-    ) -> Option<(FundedAddressData, bool)> {
-        self.stable
-            .changed
-            .as_ref()
-            .and_then(|changed| changed.get(addr_type, type_index))
-            .copied()
-    }
-
     /// An address's data and whether it is funded, in the publication this read belongs to.
     pub fn addr_data(
         &self,
         addr_type: OutputType,
         type_index: TypeIndex,
+        mode: ReadMode,
     ) -> Result<(FundedAddressData, bool)> {
-        if let Some(changed) = self.changed(addr_type, type_index) {
-            return Ok(changed);
+        if let Some(changed) = self
+            .stable
+            .changed
+            .as_ref()
+            .and_then(|changed| changed.get(addr_type, type_index))
+        {
+            return Ok(*changed);
         }
-        self.stored_addr_data(addr_type, type_index)
+        self.stored_addr_data(addr_type, type_index, mode)
     }
 
     /// An address's data and whether it is funded, as stored: without the publication's
@@ -484,48 +462,20 @@ impl<M: StorageMode> AddrStateRead<'_, M> {
         &self,
         addr_type: OutputType,
         type_index: TypeIndex,
+        mode: ReadMode,
     ) -> Result<(FundedAddressData, bool)> {
         let vecs = self.vecs;
-        Ok(match vecs.primary(addr_type, type_index)?.decode() {
-            DecodedAddrState::Funded(index) => (vecs.funded.collect_one(index).data()?, true),
+        Ok(match vecs.primary(addr_type, type_index, mode)?.decode() {
+            DecodedAddrState::Funded(index) => {
+                let index = usize::from(index);
+                (vecs.funded.collect_one_in(index, mode)?.data()?, true)
+            }
             DecodedAddrState::ExtendedEmpty(index) => {
-                (vecs.extended_empty.collect_one(index).data()?.into(), false)
+                let index = usize::from(index);
+                let data = vecs.extended_empty.collect_one_in(index, mode)?.data()?;
+                (data.into(), false)
             }
             DecodedAddrState::Empty(data) => (data.into(), false),
         })
-    }
-}
-
-impl AddrStateRead<'_, Ro> {
-    /// Non-blocking residency-guarded [`Self::addr_data`]: returns `None` if any lock is
-    /// contended or a touched disk page is not resident in memory.
-    pub fn try_addr_data_resident(
-        &self,
-        addr_type: OutputType,
-        type_index: TypeIndex,
-    ) -> Option<Result<(FundedAddressData, bool)>> {
-        if let Some(changed) = self.changed(addr_type, type_index) {
-            return Some(Ok(changed));
-        }
-        let vecs = self.vecs;
-        let primary = match vecs.try_primary_resident(addr_type, type_index)? {
-            Ok(primary) => primary,
-            Err(err) => return Some(Err(err)),
-        };
-        match primary.decode() {
-            DecodedAddrState::Funded(index) => Some(
-                vecs.funded
-                    .try_collect_one_resident(index)?
-                    .data()
-                    .map(|data| (data, true)),
-            ),
-            DecodedAddrState::ExtendedEmpty(index) => Some(
-                vecs.extended_empty
-                    .try_collect_one_resident(index)?
-                    .data()
-                    .map(|data| (data.into(), false)),
-            ),
-            DecodedAddrState::Empty(data) => Some(Ok((data.into(), false))),
-        }
     }
 }

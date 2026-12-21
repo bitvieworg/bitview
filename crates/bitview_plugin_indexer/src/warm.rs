@@ -3,7 +3,7 @@ use std::sync::Arc;
 use bitview_primitives::{AddrHash, TypeIndex};
 use brk_types::{OutputType, Transaction, TxidPrefix};
 use rayon::prelude::*;
-use vecdb::StorageMode;
+use vecdb::{ReadMode, StorageMode};
 
 use crate::{Indexer, UtxoKey};
 
@@ -36,7 +36,8 @@ impl<M: StorageMode> Indexer<M> {
                     return None;
                 }
                 let hash = AddrHash::from_script(script, output_type).ok()?;
-                Some((output_type, stores.addr_index(output_type, &hash).ok()??))
+                let index = stores.addr_index(output_type, &hash, ReadMode::Blocking);
+                Some((output_type, index.ok()??))
             });
 
         let mut addresses: Vec<_> = spent.chain(paid).collect();

@@ -1,6 +1,7 @@
 use bitview_plugin_indexer::SafeLengths;
 use bitview_primitives::TypeIndex;
 use brk_types::{Address, BlockHash, Height, OutputType, TxIndex, Txid};
+use vecdb::ReadMode;
 
 use crate::{Error, Query, ReadPin, Result, api::addr::parse_addr};
 
@@ -39,7 +40,7 @@ impl Query {
     ) -> Result<ResolvedAddrChainTxs> {
         let bytes = parse_addr(addr)?;
         let pin = self.pin_safe_lengths()?;
-        match self.find_addr_bytes(&bytes, &pin)? {
+        match self.find_addr_bytes(&bytes, &pin, ReadMode::Blocking)? {
             Some((output_type, type_index)) => {
                 self.resolve_addr_chain_txs_for(output_type, type_index, after_txid, limit, &pin)
             }

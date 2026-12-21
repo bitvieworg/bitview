@@ -258,6 +258,11 @@ macro_rules! impl_stored_readable {
                 $crate::variants::stored_reads::collect_one(self, index)
             }
 
+            #[inline]
+            fn collect_one_resident_at(&self, index: usize) -> Option<Option<T>> {
+                $crate::variants::stored_reads::collect_one_resident(self, index)
+            }
+
             #[inline(always)]
             fn read_into_at(&self, from: usize, to: usize, buf: &mut Vec<T>) {
                 $crate::variants::stored_reads::read_into(self, from, to, buf)

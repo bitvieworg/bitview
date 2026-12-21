@@ -2,12 +2,14 @@ use std::{
     cmp::Ordering,
     io,
     ops::{Bound, RangeBounds},
+    os::unix::fs::FileExt,
     path::{Path, PathBuf},
     sync::Arc,
 };
 
 use bitview_primitives::{AddrHash, AddrTypeId, TypeIndex};
 use brk_error::{Error, Result};
+use vecdb::ReadMode;
 
 use super::radix_file::{HeaderErrors, RADIX_HEADER_SIZE, RadixSpec, RadixTable, RadixWriter};
 
@@ -61,13 +63,9 @@ impl RadixH2i {
     }
 
     #[inline]
-    pub(crate) fn is_key_resident(&self, hash: &AddrHash) -> bool {
-        self.0.is_key_resident((**hash).to_be_bytes())
-    }
-
-    #[inline]
-    pub(crate) fn get(&self, hash: &AddrHash) -> Result<Option<TypeIndex>> {
-        Ok(self.0.get((**hash).to_be_bytes())?.map(TypeIndex::from))
+    pub(crate) fn get(&self, hash: &AddrHash, mode: ReadMode) -> Result<Option<TypeIndex>> {
+        let index = self.0.get((**hash).to_be_bytes(), mode)?;
+        Ok(index.map(TypeIndex::from))
     }
 
     pub(crate) fn range(self: &Arc<Self>, range: impl RangeBounds<AddrHash>) -> RadixH2iRange {
@@ -157,16 +155,19 @@ impl RadixH2iRange {
         self.buf.clear();
         self.pos = 0;
         let table = &self.table.0;
-        let bytes = table.bytes();
         let es = table.entry_size();
+        let mut off_raw = [0u8; (OFFSET_BATCH_BUCKETS + 1) * 4];
         let mut offs = [0u32; OFFSET_BATCH_BUCKETS + 1];
+        let mut raw = Vec::new();
 
         while !self.done && self.buf.len() < RANGE_CHUNK_ENTRIES {
             let b0 = self.next_bucket;
             let remaining = (self.end_bucket - b0) as usize + 1;
             let batch_buckets = remaining.min(OFFSET_BATCH_BUCKETS);
-            let off_start = RADIX_HEADER_SIZE as usize + (b0 as usize) * 4;
-            let off_bytes = &bytes[off_start..off_start + (batch_buckets + 1) * 4];
+            let off_bytes = &mut off_raw[..(batch_buckets + 1) * 4];
+            table
+                .file()
+                .read_exact_at(off_bytes, RADIX_HEADER_SIZE + u64::from(b0) * 4)?;
 
             let first_s = u32::from_le_bytes(off_bytes[0..4].try_into().unwrap());
             if first_s > table.entry_count() {
@@ -202,8 +203,11 @@ impl RadixH2iRange {
                 continue;
             }
             let total_entries = (last_e - first_s) as usize;
-            let data_start = table.data_offset() + (first_s as usize) * es;
-            let raw = &bytes[data_start..data_start + total_entries * es];
+            raw.resize(total_entries * es, 0);
+            table.file().read_exact_at(
+                &mut raw,
+                table.data_offset() + u64::from(first_s) * (es as u64),
+            )?;
 
             for (k, pair) in offs[..=take].windows(2).enumerate() {
                 let s = pair[0];
@@ -407,7 +411,7 @@ mod tests {
 
         for &(k, ti) in &entries {
             assert_eq!(
-                table.get(&AddrHash::new(k)).unwrap(),
+                table.get(&AddrHash::new(k), ReadMode::Blocking).unwrap(),
                 Some(TypeIndex::from(ti))
             );
         }

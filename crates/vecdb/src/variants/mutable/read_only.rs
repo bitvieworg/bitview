@@ -9,8 +9,8 @@ use std::{
 use parking_lot::RwLock;
 
 use crate::{
-    AnyVec, NoCache, RawStrategy, ReadOnlyRawVec, ReadableBoxedVec, ReadableCloneableVec,
-    ReadableVec, StoredVec, TypedVec, VecIndex, VecValue, Version, vec_region_name_with,
+    AnyVec, ReadableBoxedVec, ReadableCloneableVec, ReadableVec, StoredVec, TypedVec, Version,
+    vec_region_name_with,
 };
 
 use super::{MutableRawVec, MutableVec, PublishedState};
@@ -33,6 +33,7 @@ impl<V: TypedVec> ReadOnlyMutableVec<V> {
         &self.vec
     }
 
+    /// What the published state says of `index`, if the stored values don't decide.
     #[inline(always)]
     fn resolve_overlay(state: &PublishedState<V::T>, index: usize) -> Option<Option<V::T>> {
         if let Some(overlay) = state.pending.as_ref() {
@@ -42,24 +43,6 @@ impl<V: TypedVec> ReadOnlyMutableVec<V> {
             return (index >= overlay.base_len).then_some(None);
         }
         (!state.holes.is_empty() && state.holes.contains(&index)).then_some(None)
-    }
-}
-
-impl<I, T, S> ReadOnlyMutableVec<ReadOnlyRawVec<I, T, S, NoCache>>
-where
-    I: VecIndex,
-    T: VecValue,
-    S: RawStrategy<T>,
-{
-    /// Non-blocking residency-guarded point read: returns `None` if a lock is contended or a
-    /// touched VM page is not resident; returns `Some(value)` when resolved without blocking.
-    #[inline]
-    pub fn try_collect_one_resident_at(&self, index: usize) -> Option<Option<T>> {
-        let state = self.published.try_read()?;
-        if let Some(resolved) = Self::resolve_overlay(&state, index) {
-            return Some(resolved);
-        }
-        self.vec.try_collect_one_resident_at(index)
     }
 }
 
@@ -220,6 +203,15 @@ where
             return resolved;
         }
         self.vec.collect_one_at(index)
+    }
+
+    #[inline]
+    fn collect_one_resident_at(&self, index: usize) -> Option<Option<V::T>> {
+        let state = self.published.try_read()?;
+        if let Some(resolved) = Self::resolve_overlay(&state, index) {
+            return Some(resolved);
+        }
+        self.vec.collect_one_resident_at(index)
     }
 
     fn read_into_at(&self, from: usize, to: usize, buf: &mut Vec<V::T>) {

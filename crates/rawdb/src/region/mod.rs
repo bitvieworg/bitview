@@ -62,6 +62,7 @@ impl Region {
         }
         let db = self.db();
         let mmap = db.inner.data.mapping();
+        // A page can still be evicted between this check and the read: one harmless fault.
         if require_resident && !residency::is_mmap_range_resident(mmap, start + offset, len) {
             return None;
         }

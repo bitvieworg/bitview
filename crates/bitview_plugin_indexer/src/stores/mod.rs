@@ -20,7 +20,7 @@ use fjall::Database;
 use rayon::prelude::*;
 use rustc_hash::FxHashSet;
 use tracing::debug;
-use vecdb::{AnyVec, ReadableVec, VecIndex};
+use vecdb::{AnyVec, ReadMode, ReadableVec, VecIndex};
 
 use super::Vecs;
 use crate::{BlockHint, Lengths, constants::overwritten_tx_index};
@@ -94,46 +94,28 @@ impl Clone for Stores {
 }
 
 impl Stores {
+    /// The address's index among its type's, waiting on neither the frozen table's pages nor the
+    /// live store (which can't tell whether it would) unless `mode` lets it.
     #[inline]
-    pub fn addr_index(&self, addr_type: OutputType, hash: &AddrHash) -> Result<Option<TypeIndex>> {
+    pub fn addr_index(
+        &self,
+        addr_type: OutputType,
+        hash: &AddrHash,
+        mode: ReadMode,
+    ) -> Result<Option<TypeIndex>> {
         // Frozen (`ti < frozen_addr_count`) and live Fjall (`>=`) keys are strictly disjoint,
         // and deep reorgs rebuild live Fjall before clearing `frozen_h2i`.
         get_frozen_or_live(
             self.frozen_h2i.get(addr_type).data()?,
-            |frozen| frozen.get(hash),
+            |frozen| frozen.get(hash, mode),
             || {
+                mode.ready(|| false)?;
                 self.addr_type_to_addr_hash_to_addr_index
                     .get(addr_type)
                     .data()?
                     .get(hash)
             },
         )
-    }
-
-    /// Non-blocking residency-guarded lookup in the frozen `h2i` table: returns `Some(Ok(ti))`
-    /// only when the frozen table exists, its offset and bucket pages for `hash` are resident
-    /// (`mincore`), and `hash` is found. Returns `None` on cold pages or a frozen miss (live
-    /// Fjall or never-confirmed), so the caller falls back to a blocking worker.
-    #[inline]
-    pub fn try_addr_index_resident(
-        &self,
-        addr_type: OutputType,
-        hash: &AddrHash,
-    ) -> Option<Result<TypeIndex>> {
-        let slot = match self.frozen_h2i.get(addr_type).data() {
-            Ok(slot) => slot,
-            Err(err) => return Some(Err(err)),
-        };
-        let guard = slot.load();
-        let table = guard.as_deref()?;
-        if !table.is_key_resident(hash) {
-            return None;
-        }
-        match table.get(hash) {
-            Ok(Some(ti)) => Some(Ok(ti)),
-            Ok(None) => None,
-            Err(err) => Some(Err(err)),
-        }
     }
 
     pub fn addr_hash_range(

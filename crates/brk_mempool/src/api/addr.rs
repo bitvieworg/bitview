@@ -5,7 +5,7 @@ use std::{
 
 use brk_error::Result;
 use brk_types::{
-    AddressBytes, AddressMempoolStats, BlockHash, Sats, TagHasher, TxOut, Txid, TxidPrefix, Vout,
+    AddressBytes, AddressMempoolStats, Sats, TagHasher, TxOut, Txid, TxidPrefix, Vout,
 };
 use rustc_hash::FxHashSet;
 
@@ -97,20 +97,6 @@ fn token_part(role: u8, txid: &Txid) -> u64 {
 }
 
 impl ReadOnlyState {
-    /// The address's pending statistics when the reader is pinned at the pool's own tip: skips
-    /// [`PendingView`] allocation on the steady-state hot path.
-    pub fn addr_stats_at_tip(
-        &self,
-        addr: &AddressBytes,
-        tip: &BlockHash,
-    ) -> Result<AddressMempoolStats> {
-        let state = self.pool()?.at(tip)?;
-        Ok(state
-            .addrs
-            .get(addr)
-            .map_or_else(AddressMempoolStats::default, |entry| entry.stats.clone()))
-    }
-
     /// The address's pending statistics, as far as known. A transaction's outputs count from its
     /// arrival, and each input once its prevout resolves.
     pub fn addr_stats(

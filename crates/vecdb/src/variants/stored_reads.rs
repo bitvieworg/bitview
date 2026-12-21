@@ -21,6 +21,11 @@ pub(crate) trait PersistedReads<T: VecValue> {
     /// The value at `index`, below `stored`.
     fn collect_one(&self, stored: usize, index: usize) -> Option<T>;
 
+    /// [`Self::collect_one`] without waiting: `None` when it would, or can't tell.
+    fn collect_one_resident(&self, _index: usize) -> Option<T> {
+        None
+    }
+
     /// The values at sorted `indices`, all below `stored`.
     fn read_sorted(&self, stored: usize, indices: &[usize], out: &mut Vec<T>);
 
@@ -92,6 +97,22 @@ pub(crate) fn collect_one<T: VecValue>(v: &impl StoredReads<T>, index: usize) ->
         return pushed.get(index - stored).cloned();
     }
     v.persisted().collect_one(stored, index)
+}
+
+/// [`collect_one`] without waiting. A retained cache may load a whole range: never tried.
+#[inline]
+pub(crate) fn collect_one_resident<T: VecValue>(
+    v: &impl StoredReads<T>,
+    index: usize,
+) -> Option<Option<T>> {
+    if v.cache().is_some() {
+        return None;
+    }
+    let (stored, pushed) = v.layers();
+    if index >= stored {
+        return Some(pushed.get(index - stored).cloned());
+    }
+    v.persisted().collect_one_resident(index).map(Some)
 }
 
 fn read_persisted_and_pushed<T: VecValue>(
