@@ -109,8 +109,7 @@ Clients: `npm install bitview-client` · `pip install bitview-client` · `cargo 
 | [`examples`](../examples/custom_plugin) | How to add a metric of your own |
 | [`docs`](.) | [How it fits together](./ARCHITECTURE.md), [what each release changed](./CHANGELOG.md) |
 
-To contribute, open [an issue](https://github.com/bitvieworg/bitview/issues) or clone the repository and run
-`cargo check --workspace`. After changing the API, run `cargo api` and `cargo bindgen`.
+[How to contribute](./CONTRIBUTING.md) · [Report a security problem](./SECURITY.md)
 
 [Discord](https://discord.gg/WACpShCB7M) · [X](https://x.com/_bitview_) ·
 [support@bitview.space](mailto:support@bitview.space)
