@@ -730,11 +730,7 @@ function linksOf(doc = chart) {
 }
 
 function toBase64url(/** @type {Uint8Array} */ bytes) {
-  const native = /** @type {any} */ (bytes).toBase64?.({ alphabet: "base64url", omitPadding: true });
-  if (native !== undefined) return native;
-  let binary = "";
-  for (const byte of bytes) binary += String.fromCharCode(byte);
-  return btoa(binary).replace(/\+/g, "-").replace(/\//g, "_").replace(/=+$/, "");
+  return /** @type {any} */ (bytes).toBase64({ alphabet: "base64url", omitPadding: true });
 }
 
 function download(name, blob) {
