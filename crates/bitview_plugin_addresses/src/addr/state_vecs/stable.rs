@@ -29,7 +29,7 @@ impl Stable {
 }
 
 /// Addresses an update changed, with their data and whether they are funded, as readers decode
-/// them from the vectors: the protected tail's, at most ten blocks of them.
+/// them from the vectors: the protected tail's, at most `UNDO_DEPTH` blocks of them.
 pub struct Changed(ByAddrType<FxHashMap<TypeIndex, (FundedAddressData, bool)>>);
 
 impl Changed {

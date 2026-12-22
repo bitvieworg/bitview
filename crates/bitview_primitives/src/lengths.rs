@@ -1,4 +1,4 @@
-use crate::{Height, OutputType, TxIndex};
+use crate::{Height, OutputType, SETTLED_DEPTH, TxIndex};
 
 use crate::{
     EmptyScriptOutputIndex, Index, OpReturnOutputIndex, P2AAddressIndex, P2MSOutputIndex,
@@ -59,12 +59,12 @@ impl Lengths {
         self.height.decremented()
     }
 
-    /// The first height a six-block reorg could replace: what depends only on blocks below it is
-    /// settled. `None` before genesis.
+    /// The first height a reorg of [`SETTLED_DEPTH`] blocks could replace:
+    /// what depends only on blocks below it is settled. `None` before genesis.
     #[inline]
     pub fn reorg_cutoff(self) -> Option<Height> {
         self.last_height()
-            .map(|last| Height::from((*last).saturating_sub(5)))
+            .map(|last| Height::from((*last).saturating_sub(SETTLED_DEPTH - 1)))
     }
 
     /// Whether block `height` lies below the reorg window.

@@ -93,6 +93,15 @@ function unlistedYear() {
   return Math.max(...years) + 1;
 }
 
+/** `SETTLED_DEPTH`, the deepest reorg the server answers for as built, read from its one definition. */
+function readSettledDepth() {
+  const source = readFileSync(join(repo, "crates/bitview_primitives/src/reorg.rs"), "utf8");
+  const depth = source.match(/^pub const SETTLED_DEPTH: u32 = (\d+);$/m)?.[1];
+  if (!depth) throw new Error("no SETTLED_DEPTH found in crates/bitview_primitives/src/reorg.rs");
+  return Number(depth);
+}
+const settledDepth = readSettledDepth();
+
 const btcDir = join(work, "bitcoind");
 const bvDir = join(work, "bitview");
 const bvTwoLegDir = join(work, "bitview-two-leg");
@@ -761,15 +770,15 @@ async function run() {
   }
   log(`${fromZero.size} bulk-vs-two-leg answers compared, ${parityDiffs} differ`);
 
-  // A reorg: the last 6 blocks replaced by 7 others, with payments of their own.
+  // A reorg: the last SETTLED_DEPTH blocks replaced by one more, with payments of their own.
   const height = await rpc("getblockcount");
-  const orphan = await rpc("getblockhash", [height - 5]);
+  const orphan = await rpc("getblockhash", [height - (settledDepth - 1)]);
   await rpc("invalidateblock", [orphan]);
   await spend();
-  for (let i = 0; i < 7; i++) await mine();
+  for (let i = 0; i <= settledDepth; i++) await mine();
   await synced();
   await agreed("after the reorg", checkedAddresses);
-  log(`followed a reorg replacing 6 blocks from ${height - 5}`);
+  log(`followed a reorg replacing ${settledDepth} blocks from ${height - (settledDepth - 1)}`);
   await settleWallet();
 
   // One block mined with the mempool published, in a call of its own (two in one call make no audit), and its audit

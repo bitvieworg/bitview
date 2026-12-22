@@ -1,10 +1,11 @@
 use std::sync::Arc;
 
-use bitview_primitives::{BlockHash, Txid};
+use bitview_primitives::{BlockHash, SETTLED_DEPTH, Txid};
 
 /// The blocks kept, the tip with them: a reorg deeper than that reads `StateUpdating` until the
-/// pool follows it (a cycle, about a second).
-const KEPT: usize = 8;
+/// pool follows it (a cycle, about a second). That is the [`SETTLED_DEPTH`] blocks a reorg may
+/// replace, the fork below them and one older.
+const KEPT: usize = SETTLED_DEPTH as usize + 2;
 
 /// One block of an [`Ancestry`]: its hash and what it mined, the coinbase first (empty when not
 /// read: the oldest kept, which a reorg leaving it would leave no common block for).

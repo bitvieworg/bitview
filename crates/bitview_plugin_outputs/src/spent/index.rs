@@ -13,7 +13,7 @@ use std::{
 use arc_swap::ArcSwap;
 use bitview_compute::undo_tail_start;
 use bitview_plugin_indexer::Indexer;
-use bitview_primitives::{Index40, TxInIndex, TxOutIndex};
+use bitview_primitives::{Index40, TxInIndex, TxOutIndex, UNDO_DEPTH};
 use bitview_traversable::{Traversable, TreeNode};
 use bitview_error::{Error, Result};
 use bitview_exit::Exit;
@@ -301,7 +301,8 @@ impl SpendingWriter {
         let db = Database::open(&gen_path)?;
         let base = BaseSpends::import_with(ImportOptions::new(&db, "txin_index_base", version))?;
         let tail = TailSpends::import_with(
-            ImportOptions::new(&db, "txin_index_tail", version).with_saved_stamped_changes(10),
+            ImportOptions::new(&db, "txin_index_tail", version)
+                .with_saved_stamped_changes(UNDO_DEPTH as u16),
         )?;
         let late_spends =
             LateSpendsVec::import_with(ImportOptions::new(&db, "txin_index_late", version))?;

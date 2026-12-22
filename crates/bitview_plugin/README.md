@@ -102,8 +102,8 @@ a series range past a lowered publication, reads answer `StateUpdating`.
 Plugins recompute from `Indexer::compute_start`, fixed for the whole update, not
 from the publication: one plugin lowering it never makes another recompute.
 Plugins keeping undo (address state and caps, UTXO caps, the outputs spend index)
-write each update's last ten blocks as one protected tail
-(`bitview_compute::undo_chunks`), so a reorg up to ten blocks deep lands at or
+write each update's last `UNDO_DEPTH` blocks as one protected tail
+(`bitview_compute::undo_chunks`), so a reorg up to that deep lands at or
 before its start however long the update was; a deeper one that cannot land
 rebuilds only that plugin.
 
