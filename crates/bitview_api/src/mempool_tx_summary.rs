@@ -12,10 +12,20 @@ pub struct MempoolTxSummary {
     pub fee: Sats,
     /// Virtual size (vbytes)
     pub vsize: VSize,
-    /// Total output value (sats)
+    /// Total value (sats): of the inputs (outputs plus `fee`) in `/api/mempool/recent`, of the
+    /// outputs in projected mempool blocks, as mempool.space lists each
     pub value: Sats,
 }
 
+impl MempoolTxSummary {
+    /// The `/api/mempool/recent` row, whose `value` is the inputs' sum.
+    pub fn recent(tx: &Transaction) -> Self {
+        let row = Self::from(tx);
+        Self { value: row.value + row.fee, ..row }
+    }
+}
+
+/// A projected block's row: `value` is the outputs' sum.
 impl From<&Transaction> for MempoolTxSummary {
     fn from(tx: &Transaction) -> Self {
         Self {

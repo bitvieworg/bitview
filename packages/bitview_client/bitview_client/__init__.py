@@ -462,7 +462,7 @@ class MempoolTxSummary(TypedDict):
     Attributes:
         fee: Transaction fee (sats)
         vsize: Virtual size (vbytes)
-        value: Total output value (sats)
+        value: Total value (sats): of the inputs (outputs plus `fee`) in `/api/mempool/recent`, of the outputs in projected mempool blocks, as mempool.space lists each
     """
     txid: Txid
     fee: Sats
@@ -7894,7 +7894,7 @@ class BitviewClient(BitviewClientBase):
     def get_mempool_recent(self) -> List[MempoolTxSummary]:
         """Recent mempool transactions.
 
-        Get the last 10 transactions to enter the mempool.
+        Get the last 10 transactions to enter the mempool. Each `value` is the sum of the inputs (outputs plus `fee`).
 
         *[Mempool.space docs](https://mempool.space/docs/api/rest#get-mempool-recent)*
 
@@ -7924,7 +7924,7 @@ class BitviewClient(BitviewClientBase):
     def get_mempool_block(self, index: MempoolBlockIndex) -> MempoolBlockContent:
         """Projected mempool block.
 
-        A projected mempool block with its transactions in block order, each in esplora's light shape as `GET /api/mempool/recent` lists them (`txid`, `fee`, `vsize`, `value`: the whole body is at `GET /api/tx/{txid}`), and its stats, by position as `GET /api/v1/fees/mempool-blocks` lists them: 0 is the next block, packed by Bitview as the rest are. The last one answers 404 while it holds more than a block (what's left of a busy mempool: only its stats are served), as does a block past the projection. The returned `hash` is an opaque content token: poll `GET /api/mempool-blocks/{index}/diff/{hash}` to follow changes instead of refetching the block.
+        A projected mempool block with its transactions in block order, each in esplora's light shape as `GET /api/mempool/recent` lists them (`txid`, `fee`, `vsize`, `value`, here the sum of the outputs: the whole body is at `GET /api/tx/{txid}`), and its stats, by position as `GET /api/v1/fees/mempool-blocks` lists them: 0 is the next block, packed by Bitview as the rest are. The last one answers 404 while it holds more than a block (what's left of a busy mempool: only its stats are served), as does a block past the projection. The returned `hash` is an opaque content token: poll `GET /api/mempool-blocks/{index}/diff/{hash}` to follow changes instead of refetching the block.
 
         Endpoint: `GET /api/mempool-blocks/{index}`"""
         return self.get_json(f'/api/mempool-blocks/{_segment(index)}')

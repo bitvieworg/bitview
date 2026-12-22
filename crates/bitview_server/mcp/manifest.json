@@ -2537,7 +2537,7 @@
       "tool": {
         "name": "get_mempool_block",
         "title": "Projected mempool block",
-        "description": "Bitcoin: A projected mempool block with its transactions in block order, each in esplora's light shape as `get_mempool_recent` lists them (`txid`, `fee`, `vsize`, `value`: the whole body is at `get_tx`), and its stats, by position as `get_mempool_blocks` lists them: 0 is the next block, packed by Bitview as the rest are. The last one answers 404 while it holds more than a block (what's left of a busy mempool: only its stats are served), as does a block past the projection. The returned `hash` is an opaque content token: poll `GET /api/mempool-blocks/{index}/diff/{hash}` to follow changes instead of refetching the block.",
+        "description": "Bitcoin: A projected mempool block with its transactions in block order, each in esplora's light shape as `get_mempool_recent` lists them (`txid`, `fee`, `vsize`, `value`, here the sum of the outputs: the whole body is at `get_tx`), and its stats, by position as `get_mempool_blocks` lists them: 0 is the next block, packed by Bitview as the rest are. The last one answers 404 while it holds more than a block (what's left of a busy mempool: only its stats are served), as does a block past the projection. The returned `hash` is an opaque content token: poll `GET /api/mempool-blocks/{index}/diff/{hash}` to follow changes instead of refetching the block.",
         "inputSchema": {
           "type": "object",
           "properties": {
@@ -2647,7 +2647,7 @@
       "tool": {
         "name": "get_mempool_recent",
         "title": "Recent mempool transactions",
-        "description": "Bitcoin: Get the last 10 transactions to enter the mempool.",
+        "description": "Bitcoin: Get the last 10 transactions to enter the mempool. Each `value` is the sum of the inputs (outputs plus `fee`).",
         "inputSchema": {
           "type": "object",
           "properties": {},

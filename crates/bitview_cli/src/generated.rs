@@ -865,7 +865,7 @@ pub static COMMANDS: &[Command] = &[
         method: "GET",
         path: "/api/mempool-blocks/{index}",
         summary: "Projected mempool block",
-        description: "A projected mempool block with its transactions in block order, each in esplora's light shape as `GET /api/mempool/recent` lists them (`txid`, `fee`, `vsize`, `value`: the whole body is at `GET /api/tx/{txid}`), and its stats, by position as `GET /api/v1/fees/mempool-blocks` lists them: 0 is the next block, packed by Bitview as the rest are. The last one answers 404 while it holds more than a block (what's left of a busy mempool: only its stats are served), as does a block past the projection. The returned `hash` is an opaque content token: poll `GET /api/mempool-blocks/{index}/diff/{hash}` to follow changes instead of refetching the block.",
+        description: "A projected mempool block with its transactions in block order, each in esplora's light shape as `GET /api/mempool/recent` lists them (`txid`, `fee`, `vsize`, `value`, here the sum of the outputs: the whole body is at `GET /api/tx/{txid}`), and its stats, by position as `GET /api/v1/fees/mempool-blocks` lists them: 0 is the next block, packed by Bitview as the rest are. The last one answers 404 while it holds more than a block (what's left of a busy mempool: only its stats are served), as does a block past the projection. The returned `hash` is an opaque content token: poll `GET /api/mempool-blocks/{index}/diff/{hash}` to follow changes instead of refetching the block.",
         path_parameters: &[
             Parameter { api_name: "index", name: "index", required: true, value_name: "MempoolBlockIndex", repeatable: false, description: None },
         ],
@@ -904,7 +904,7 @@ pub static COMMANDS: &[Command] = &[
         method: "GET",
         path: "/api/mempool/recent",
         summary: "Recent mempool transactions",
-        description: "Get the last 10 transactions to enter the mempool.\n\n*[Mempool.space docs](https://mempool.space/docs/api/rest#get-mempool-recent)*",
+        description: "Get the last 10 transactions to enter the mempool. Each `value` is the sum of the inputs (outputs plus `fee`).\n\n*[Mempool.space docs](https://mempool.space/docs/api/rest#get-mempool-recent)*",
         path_parameters: &[
         ],
         query_parameters: &[

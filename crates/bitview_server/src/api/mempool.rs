@@ -52,7 +52,7 @@ pub(super) fn add_routes(router: ApiRouter<AppState>) -> ApiRouter<AppState> {
             state.respond_built_now(&headers, |q| q.mempool_recent_json())
         },
         |op| op.id("get_mempool_recent").tag(tags::MEMPOOL).summary("Recent mempool transactions")
-            .description("Get the last 10 transactions to enter the mempool.\n\n*[Mempool.space docs](https://mempool.space/docs/api/rest#get-mempool-recent)*")
+            .description("Get the last 10 transactions to enter the mempool. Each `value` is the sum of the inputs (outputs plus `fee`).\n\n*[Mempool.space docs](https://mempool.space/docs/api/rest#get-mempool-recent)*")
             .json_response::<Vec<MempoolTxSummary>>().not_modified(),
     )).api_route("/api/v1/replacements", get_with(
         async |headers: HeaderMap, _: Empty, RequestState(state): RequestState| {
@@ -77,7 +77,7 @@ pub(super) fn add_routes(router: ApiRouter<AppState>) -> ApiRouter<AppState> {
             mempool_block::serve(state, &headers, path.index).await
         },
         |op| op.id("get_mempool_block").tag(tags::MEMPOOL).summary("Projected mempool block")
-            .description("A projected mempool block with its transactions in block order, each in esplora's light shape as `GET /api/mempool/recent` lists them (`txid`, `fee`, `vsize`, `value`: the whole body is at `GET /api/tx/{txid}`), and its stats, by position as `GET /api/v1/fees/mempool-blocks` lists them: 0 is the next block, packed by Bitview as the rest are. The last one answers 404 while it holds more than a block (what's left of a busy mempool: only its stats are served), as does a block past the projection. The returned `hash` is an opaque content token: poll `GET /api/mempool-blocks/{index}/diff/{hash}` to follow changes instead of refetching the block.")
+            .description("A projected mempool block with its transactions in block order, each in esplora's light shape as `GET /api/mempool/recent` lists them (`txid`, `fee`, `vsize`, `value`, here the sum of the outputs: the whole body is at `GET /api/tx/{txid}`), and its stats, by position as `GET /api/v1/fees/mempool-blocks` lists them: 0 is the next block, packed by Bitview as the rest are. The last one answers 404 while it holds more than a block (what's left of a busy mempool: only its stats are served), as does a block past the projection. The returned `hash` is an opaque content token: poll `GET /api/mempool-blocks/{index}/diff/{hash}` to follow changes instead of refetching the block.")
             .json_response::<MempoolBlockContent>().not_modified().not_found(),
     )).api_route("/api/mempool-blocks/{index}/diff/{since}", get_with(
         async |headers: HeaderMap, Path(path): Path<MempoolBlockDiffParam>, _: Empty, RequestState(state): RequestState| {

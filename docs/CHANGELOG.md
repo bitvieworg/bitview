@@ -38,6 +38,9 @@ All notable changes to Bitview will be documented in this file.
   the connection instead of answering an error. `HEAD` on these routes no longer sends `Content-Length`.
 - `/api/tx/{txid}/raw` and `/hex` check the transaction's hash against the block file: a damaged file answers 500 instead
   of wrong bytes.
+- `/api/mempool/recent`'s `value` is the sum of each transaction's inputs (outputs plus `fee`), as mempool.space and
+  Esplora give it; it was the sum of the outputs, which is now `value - fee`. Projected mempool blocks keep the
+  outputs' sum, as mempool.space lists them.
 
 ### Website
 
