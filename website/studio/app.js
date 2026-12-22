@@ -5034,7 +5034,8 @@ $("gallery").addEventListener("keydown", (event) => {
   grid.walkCards($("gallery"), event);
 });
 function renderCharts() {
-  if (waitsForRest(renderCharts)) return;
+  // (None while a link is read: start() draws then.)
+  if (!chart || waitsForRest(renderCharts)) return;
   const current = home ? null : chart;
   if (phone.matches) listOwed = true;
   else writeSideList(current);
