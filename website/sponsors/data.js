@@ -35,7 +35,7 @@ export const SUPPORT = [
   { who: "OpenSats", kind: "grant", from: "2024-12", to: "2025-05", usd: 4000 },
   { who: "OpenSats", kind: "grant", from: "2025-06", to: "2026-05", usd: 5000 },
   { who: "OpenSats", kind: "grant", from: "2026-06", to: "2027-05", usd: 8300 },
-  { who: "Checkonchain", kind: "sponsor", part: "AI subscriptions", from: "2026-12", to: null, usd: 200 },
+  { who: "Checkonchain", kind: "sponsor", part: "AI subscriptions", from: "2027-01", to: null, usd: 200 },
 ];
 
 export const AMOUNTS = "Amounts in US dollars, rounded: an overview, not accounts.";

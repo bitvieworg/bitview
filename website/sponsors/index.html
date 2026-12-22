@@ -831,13 +831,13 @@
       ];
       $("gains").innerHTML = gains.map((g) => `<li><b><s>${g.before} →</s> ${g.after}</b><span>${g.what}</span><small>${g.when}</small></li>`).join("");
       $("stops").textContent = `Without funding for development after ${longLabel(GRANT_END)}, work on Bitview stops.`;
-      $("thanks").innerHTML = `Thank you, <b>${listed.name}</b>, Bitview's first sponsor: ${towards(FIRST)}, since ${longLabel(FIRST.from)}.`;
+      $("thanks").innerHTML = `Thank you, <b>${listed.name}</b>, Bitview's first sponsor: ${towards(FIRST)}, from ${longLabel(FIRST.from)}.`;
       $("renew").textContent = `${GRANT.who} currently funds ${fmt(GRANT.usd)} a month through ${longLabel(GRANT_END)}; each renewal is a new application, with no promise. Sponsors make Bitview independent of any one renewal.`;
       $("split").innerHTML = `<div class="bar">${GOAL.map((p) => `<i style="flex: ${p.usd}"></i>`).join("")}</div>`;
       $("split").setAttribute("aria-label", GOAL.map((p) => `${fmt(p.usd)} ${p.name}`).join(", "));
       $("parts").innerHTML = GOAL.map(
         (p) => `<li><b>${fmt(p.usd)}</b><span class="n">${p.name}${p.gloss ? `<i>, ${p.gloss}</i>` : ""}</span>
-          <span class="buys">${p.buys}</span><span class="d">${p.ways}${SUPPORT.filter((s) => s.part === p.name).map((s) => ` ${s.who} gives ${fmt(s.usd)} a month to this part, since ${longLabel(s.from)}.`).join("")}${p.bought ? " " + p.bought : ""}</span>
+          <span class="buys">${p.buys}</span><span class="d">${p.ways}${SUPPORT.filter((s) => s.part === p.name).map((s) => ` ${s.who} gives ${fmt(s.usd)} a month to this part, from ${longLabel(s.from)}.`).join("")}${p.bought ? " " + p.bought : ""}</span>
           <a class="this" data-part="${p.name}">Sponsor this →</a></li>`,
       ).join("");
       $("perks").innerHTML = PERKS.map((k) => `<li>${Array.isArray(k) ? `${k[0]}<span>${k[1]}</span>` : k}</li>`).join("");
