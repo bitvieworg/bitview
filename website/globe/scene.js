@@ -119,7 +119,7 @@ export function globe(/** @type {HTMLElement} */ scene, /** @type {import("./ear
       return Math.atan2(Math.sin(off), Math.cos(off)) * Math.cos(Math.asin(pz));
     });
     return /** @type {const} */ (["east", "west", "below"]).map((side) => lines.flatMap(({ text, size, space, weight }, line) => {
-      const lat = (side === "below" ? lowest - (gap + base + 5) / scale : between) + (line ? -0.72 * size - 4 : 5) / scale, font = `${weight} ${size}px Archivo`;
+      const lat = (side === "below" ? lowest - (gap + base + 5) / scale : between) + (line ? -0.72 * size - 4 : 5) / scale, font = `${weight} ${size}px Archivo, sans-serif`;
       context.font = font;
       const widths = [...text].map((letter) => context.measureText(letter).width + space * size), long = widths.reduce((all, w) => all + w, 0), around = scale * Math.cos(lat);
       let from = side === "east" ? Math.max(...east) * scale + gap : side === "west" ? Math.min(...east) * scale - gap - long : -long / 2;
@@ -272,19 +272,21 @@ export function globe(/** @type {HTMLElement} */ scene, /** @type {import("./ear
   let down = /** @type {{ x: number, turn: number, moved: boolean, caught: boolean } | undefined} */ (undefined);
   const speed = velocityTracker();
   stage.addEventListener("pointerdown", (event) => {
-    if (/** @type {Element} */ (event.target).closest("button, a")) return;
+    // (One finger turns it: a second one is ignored here and below.)
+    if (!event.isPrimary || /** @type {Element} */ (event.target).closest("button, a")) return;
     down = { x: event.clientX, turn, moved: false, caught: moving > 0 };
     stop();
     speed.reset();
     stage.setPointerCapture(event.pointerId);
   });
   stage.addEventListener("pointermove", (event) => {
-    if (!down) return;
+    if (!down || !event.isPrimary) return;
     const by = event.clientX - down.x;
     speed.add(event.timeStamp, event.clientX);
     if ((down.moved ||= Math.abs(by) >= SLACK)) turnTo(down.turn - by / R);
   });
   stage.addEventListener("pointerup", (event) => {
+    if (!event.isPrimary) return;
     const velocity = speed.velocity(event.timeStamp);
     // (A tap that caught a flick only stops it. A finger's flick glides on; a mouse's or a pen's drag stops where it is let go.)
     if (down && !down.moved && !down.caught) read(event);
@@ -294,7 +296,7 @@ export function globe(/** @type {HTMLElement} */ scene, /** @type {import("./ear
     }
     down = undefined;
   });
-  stage.addEventListener("pointercancel", () => (down = undefined));
+  stage.addEventListener("pointercancel", (event) => event.isPrimary && (down = undefined));
   stage.addEventListener("wheel", (event) => {
     if (Math.abs(event.deltaX) <= Math.abs(event.deltaY)) return;
     event.preventDefault();

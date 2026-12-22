@@ -196,9 +196,12 @@ answers it compared.
 - Globe is a new page: a pin for each block found, at the head office its mining pool names, and the same pins where
   the pools began. Pools with no head office known have their blocks in heaps, 37% of this week's, where the old page
   gave each pool one home. It keeps the periods, the latest blocks and the share of every month (`/globe/share-by-month/`).
+  Gone with the old page: Play and choosing a month to redraw the globe, the halvings and China's ban marked on the
+  months, tilting the globe, and a country's pools on hover (every pool is listed under its country).
 - Each pool's place, with what says so, is one table for Globe and Miners (`assets/pools/places.js`), where they
-  disagreed on AntPool and SpiderPool. Miners no longer takes a registered office for where a pool is: F2Pool and
-  Luxor lose their country, and Braiins Pool is in Prague instead of the British Virgin Islands.
+  disagreed on AntPool and SpiderPool. Miners no longer takes an address or a registered office for where a pool is:
+  F2Pool, Luxor, OCEAN, Poolin and DMND lose their country, and Braiins Pool is in Prague instead of the British Virgin
+  Islands. A pool's page says "Head office" or "Office" by what its source says, and where the pool began.
 
 ### Crates
 

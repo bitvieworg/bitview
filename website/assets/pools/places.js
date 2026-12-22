@@ -2,7 +2,7 @@
 // Where each pool says it is, and where it began: the one table of both, each with what says so, for every page that
 // names a pool's place (Globe, Miners). A pool's office is the headquarters or head office its company names: an address
 // alone (an incorporation, a registered office, an office in some town) is told in `says` and gives no place, and a pool
-// that has stopped has none now. A pool or a question missing here is one nothing was found on.
+// that has stopped has none now. A pool or a question missing here has nothing listed, which doesn't say anyone looked.
 
 /** ISO 3166-1's codes, and names as the world-atlas map writes them. */
 export const COUNTRIES = {
@@ -33,7 +33,7 @@ export const PLACES = {
 export const POOLS = {
   foundryusa: {
     office: { place: "rochester", says: "Says it is headquartered in Rochester, New York.", source: "https://www.marketminute.com/article/bizwire-2026-11-30-foundry-usa-pool-introduces-pplns-payouts-backed-by-the-worlds-largest-bitcoin-mining-pool", date: "2026-12-22" },
-    began: { place: "rochester", says: "Began in Rochester, New York, in 2020.", source: "https://www.sttinfo.fi/tiedote/69887293/-dcg-enters-into-bitcoin-mining-with-newest-subsidiary-foundry?publisherId=58763726", date: "2026-12-22" },
+    began: { place: "rochester", says: "Its company was based in Rochester, New York, when it was announced in 2020.", source: "https://www.sttinfo.fi/tiedote/69887293/-dcg-enters-into-bitcoin-mining-with-newest-subsidiary-foundry?publisherId=58763726", date: "2026-12-22" },
   },
   antpool: {
     office: { place: "singapore", says: "Said in October 2021 that Singapore was becoming its headquarters.", source: "https://forkast.news/crypto-mining-pool-antpool-ip-access-mainland-china/", date: "2026-12-22" },
@@ -70,7 +70,7 @@ export const POOLS = {
   },
   poolin: {
     office: { says: "Reported in 2026 as based in Singapore; no statement of its own found.", source: "https://decrypt.co/374289/poolin-bitcoin-biggest-mining-pools-files-bankruptcy", date: "2026-12-22" },
-    began: { place: "beijing", says: "Founded in Beijing in 2017.", source: "https://decrypt.co/374289/poolin-bitcoin-biggest-mining-pools-files-bankruptcy", date: "2026-12-22" },
+    began: { place: "beijing", says: "Founded in Beijing in 2017 by Kevin Pan, Fa Zhu and Tianzhao Li.", source: "https://decrypt.co/374289/poolin-bitcoin-biggest-mining-pools-files-bankruptcy", date: "2026-12-22" },
   },
   cloverpool: {
     began: { place: "china", says: "Opened in 2016, as BTC.com, by what was then reported as China’s site for block statistics.", source: "https://cointelegraph.com/news/bitcoin-mining-with-zero-fee-btccom-joins-mining-pool-race", date: "2026-12-22" },
@@ -78,7 +78,10 @@ export const POOLS = {
   sbicrypto: {
     began: { place: "japan", says: "Opened to the public in 2021 by SBI, a Japanese company.", source: "https://www.theblock.co/news/ecosystems/2021-03-19-japan-sbi-crypto-bitcoin-mining-pool-open-for-public-98788", date: "2026-12-22" },
   },
-  // Stopped, so where they began alone.
+  // Stopped: an office they had gives no place.
+  ghashio: {
+    office: { says: "Its company, CEX.IO, was reported in 2014 as headquartered in London.", source: "https://cointelegraph.com/news/jeffrey-smith-of-cex-io-on-business-perspectives-and-development", date: "2026-12-22" },
+  },
   btcc: {
     began: { place: "china", says: "Opened in 2014 by BTC China, based in Shanghai.", source: "http://web.archive.org/web/2015id_/http://www.coindesk.com/btc-china-adds-mining-pool-merchant-payment-services/", date: "2026-12-22" },
   },

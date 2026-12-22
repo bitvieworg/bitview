@@ -4,7 +4,7 @@ import { COUNTRIES, PLACES, POOLS } from "/assets/pools/places.js";
 import { count, escaped, percent } from "./words.js";
 
 const NONE = "No head office known", EXAHASH = 1e18;
-/** How many pools nothing was found on are named. */
+/** How many pools with nothing listed are named. */
 const NAMED = 12;
 
 /** What is told of a pool's place, linked to what says so. */
@@ -21,11 +21,11 @@ export function listPools({ total, per, hashrate, slugs, blocksOf, nameOf }) {
     const { office, began } = POOLS[slug];
     return `<div class="pool"><h4><span>${escaped(nameOf(slug))}</span><span>${count(blocksOf(slug))}</span></h4><div class="dots" aria-hidden="true">${"<i></i>".repeat(Math.round(blocksOf(slug) / per))}</div><p><span>Head office:</span> ${told(office)}</p><p><span>Beginning:</span> ${told(began) ?? "No source found."}</p></div>`;
   };
-  /** The pools with no head office known, a line each: what was found on some, then the rest by name. */
+  /** The pools with no head office known, a line each: what is listed for some, then the rest by name. */
   const rest = (/** @type {string[]} */ l) => {
     const some = l.filter((slug) => POOLS[slug]), none = l.filter((slug) => !POOLS[slug] && slug !== "unknown");
     const lines = some.map((slug) => `<b>${escaped(nameOf(slug))}.</b> ${[told(POOLS[slug].office), told(POOLS[slug].began)].filter(Boolean).join(" ")}`);
-    if (none.length) lines.push(`<b>Nothing found</b> on ${none.slice(0, NAMED).map((slug) => `${escaped(nameOf(slug))} (${count(blocksOf(slug))})`).join(", ")}${none.length > NAMED ? ` and ${none.length - NAMED} more` : ""}.`);
+    if (none.length) lines.push(`<b>No place listed</b> for ${none.slice(0, NAMED).map((slug) => `${escaped(nameOf(slug))} (${count(blocksOf(slug))})`).join(", ")}${none.length > NAMED ? ` and ${none.length - NAMED} more` : ""}.`);
     if (l.includes("unknown")) lines.push(`<b>No pool’s name</b> on ${count(blocksOf("unknown"))}.`);
     return `<p class="told">${lines.join("<br>")}</p>`;
   };

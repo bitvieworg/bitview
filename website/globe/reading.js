@@ -2,7 +2,7 @@
 // Keeps what is being read where it is while the page round it changes: a screen turned or folded, a new block further up.
 
 /** What a reader can be at, from the top down. (The latest blocks by their title: on a wide screen they stand on the first one.) */
-const parts = () => [...document.querySelectorAll("main > :not(#news), #news .title, .place, .pool, .row, .lead")].filter((part) => part.getClientRects().length);
+const parts = () => [...document.querySelectorAll("main > :not(#news), #news .title, .place, .pool, .months .row, .lead")].filter((part) => part.getClientRects().length);
 /** A part is being read once its top is this near the window's (px). */
 const NEAR = 60;
 

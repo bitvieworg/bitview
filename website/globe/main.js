@@ -158,10 +158,12 @@ async function look() {
     // (One more than the rows shown: the last stays out of sight until the one above it leaves.)
     const [pools, times] = await json(`/api/series/bulk?series=block_pool,timestamp&index=height&start=-${ROWS + 1}`);
     const now = /** @type {Block[]} */ (pools.data.map((/** @type {string} */ slug, /** @type {number} */ i) => ({ height: pools.start + i, slug, time: times.data[i] })).reverse());
-    if (shown && latest.length && keyOf(now[0]) !== keyOf(latest[0])) {
-      const was = shown, turn = asked, next = await readPeriod(was.key);
-      // (A period chosen meanwhile is newer than this answer.)
-      if (turn === asked) held(() => show(next, was));
+    // (Where a pin is one block, the last pin says whether the globe has the newest; else the list does.)
+    const last = shown?.pinned.at(-1)?.height;
+    if (shown && (last ? last < now[0].height : latest.length && keyOf(now[0]) !== keyOf(latest[0]))) {
+      const was = shown, next = await readPeriod(was.key);
+      // (Not over another period, drawn while this one was read.)
+      if (shown === was) held(() => show(next, was));
     }
     latest = now;
     $("behind").textContent = Date.now() / 1000 - latest[0].time > QUIET ? "No block for over an hour: it happens every few days." : "";
@@ -173,21 +175,22 @@ async function look() {
   }
   listLatest();
 }
-/** The rows are kept, so only a block that wasn't there comes in. */
+/** The rows are kept, so only a block that wasn't there comes in, once: a row put back in the page would come in again. */
 function listLatest() {
   const list = $("latest"), had = new Map([...list.children].map((row) => [/** @type {HTMLElement} */ (row).dataset.key, row]));
-  list.replaceChildren(...latest.map((block) => {
+  if (latest.map(keyOf).join() !== [...had.keys()].join()) list.replaceChildren(...latest.map((block) => {
     let row = had.get(keyOf(block));
-    if (!row) {
+    if (row) row.classList.remove("new");
+    else {
       const place = placeOf(block.slug, "office"), known = block.slug !== "unknown";
       row = document.createElement("li");
       /** @type {HTMLElement} */ (row).dataset.key = keyOf(block);
       row.classList.toggle("new", had.size > 0);
       row.innerHTML = `<b>${escaped(shown?.nameOf(block.slug) ?? block.slug)}</b><b>${count(block.height)}</b><span>${place ? PLACES[place].city : known ? "No head office known" : ""}</span><span></span>`;
     }
-    /** @type {Element} */ (row.lastElementChild).textContent = ago(block.time);
     return row;
   }));
+  latest.forEach(({ time }, i) => (/** @type {Element} */ (list.children[i].lastElementChild).textContent = ago(time)));
 }
 
 // ── The start ──
@@ -213,7 +216,8 @@ async function months() {
 async function start() {
   let topology, now;
   try {
-    [topology, now] = await Promise.all([json("/modules/world-atlas/2.0.2/countries-110m.json"), readPeriod("1w"), document.fonts.load("640 20px Archivo")]);
+    // (The names on the globe are drawn in the page's face; refused, in the next one.)
+    [topology, now] = await Promise.all([json("/modules/world-atlas/2.0.2/countries-110m.json"), readPeriod("1w"), document.fonts.load("640 20px Archivo").catch(() => {})]);
   } catch (error) {
     $("said").textContent = "";
     document.body.classList.add("failed");

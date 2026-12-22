@@ -65,6 +65,7 @@ export function drawMonths(section, rows) {
     show(Math.floor(((event.clientX - left) / width) * count));
   };
   chart.addEventListener("pointerdown", (event) => {
+    if (!event.isPrimary) return;
     chart.setPointerCapture(event.pointerId);
     point(event);
   });
