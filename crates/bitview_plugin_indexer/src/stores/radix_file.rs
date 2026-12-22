@@ -78,7 +78,6 @@ pub(super) struct RadixTable {
     /// The same bytes, for [`ReadMode::Resident`] only: block indexing looks up cold keys on every
     /// core, and their page faults on one mapping took twice as long as `pread`.
     mmap: Mmap,
-    file_len: u64,
     frozen_count: u32,
     bucket_bits: u32,
     entry_count: u32,
@@ -120,7 +119,6 @@ impl RadixTable {
         Ok(Self {
             file,
             mmap,
-            file_len,
             frozen_count,
             bucket_bits,
             entry_count,
@@ -134,11 +132,6 @@ impl RadixTable {
     #[inline]
     pub(super) fn frozen_count(&self) -> u32 {
         self.frozen_count
-    }
-
-    #[inline]
-    pub(super) fn file_len(&self) -> u64 {
-        self.file_len
     }
 
     #[inline]

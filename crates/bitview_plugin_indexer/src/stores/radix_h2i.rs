@@ -58,10 +58,6 @@ impl RadixH2i {
         self.0.frozen_count()
     }
 
-    pub(crate) fn file_len(&self) -> u64 {
-        self.0.file_len()
-    }
-
     #[inline]
     pub(crate) fn get(&self, hash: &AddrHash, mode: ReadMode) -> Result<Option<TypeIndex>> {
         let index = self.0.get((**hash).to_be_bytes(), mode)?;
