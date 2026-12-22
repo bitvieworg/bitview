@@ -52,9 +52,11 @@ header .blog::before { content: "·"; margin: 0 8px 0 2px; }
 footer { margin-top: 64px; padding: 24px 0 calc(28px + env(safe-area-inset-bottom)); border-top: 1px solid var(--rule); font-size: 15px; color: var(--soft); }
 footer p { margin: 0; }
 footer a { position: relative; color: var(--ink); text-underline-offset: 3px; }
-footer a::before { content: ""; position: absolute; inset: -12px -6px; }
+/* (44px of reach from its own top down, into the padding below: reaching up, it took the foot of Feed's box. Feed
+   sits above, so the edge they share is its own too.) */
+footer a::before { content: ""; position: absolute; inset: 0 -6px auto; height: 44px; }
 /* Feed opens in place to the feed's address and a Copy button, so following needs no trip to a raw XML page. */
-footer .follow summary { display: inline-flex; align-items: center; min-height: 44px; margin: -12px -6px 0; padding: 0 6px; color: var(--ink); text-decoration: underline; text-underline-offset: 3px; cursor: pointer; }
+footer .follow summary { position: relative; z-index: 1; display: inline-flex; align-items: center; min-height: 44px; margin: -12px -6px 0; padding: 0 6px; color: var(--ink); text-decoration: underline; text-underline-offset: 3px; cursor: pointer; }
 footer .follow p { margin: 0 0 6px; }
 footer .follow .row { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 12px; margin-bottom: 18px; }
 footer .follow code { font: inherit; color: var(--ink); overflow-wrap: anywhere; }
@@ -73,7 +75,9 @@ data { white-space: nowrap; font-variant-numeric: tabular-nums lining-nums; }
 .n::before { content: ""; position: absolute; inset: calc((1.3em - 1lh) / 2) -4px; }
 /* (A since line's number is the only target in it, so its reach grows to the full 44px, centred on the text.) */
 .since .n::before { inset-block: calc((1.3em - 44px) / 2); }
-.n:focus-visible, .n.on { background: var(--mark); outline: none; }
+.n:focus-visible, .n.on { background: var(--mark); }
+/* (The fill is near the page's own colour, and gone under forced colours: the keyboard's place takes a ring too.) */
+.n:focus-visible { outline: 2px solid var(--ink); outline-offset: 2px; }
 @media (hover: hover) { .n:hover { background: var(--mark); } }
 
 /* The since line, the lead's number in a line of text under its title: its name, its value on its day, then what it is
