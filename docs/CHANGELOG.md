@@ -67,6 +67,8 @@ All notable changes to Bitview will be documented in this file.
   percentage where the two don't fit.
 - Growth on a phone: a finger held on a chart no longer opens iOS's magnifier over it; the text around the
   charts still selects.
+- A pool's page on a phone: a long address in the pool's coinbase text no longer pushes its card past the screen's
+  edge and cuts four of its figures; the address breaks onto a second line.
 
 ## [v2026.12.2](https://github.com/bitvieworg/bitview/releases/tag/v2026.12.2) - 2026-12-21
 
