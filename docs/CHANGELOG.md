@@ -69,6 +69,8 @@ All notable changes to Bitview will be documented in this file.
   charts still selects.
 - A pool's page on a phone: a long address in the pool's coinbase text no longer pushes its card past the screen's
   edge and cuts four of its figures; the address breaks onto a second line.
+- Bedrock on a phone on its side: text and buttons below the first screen no longer run under the Dynamic Island;
+  on a phone, the layer names are easier to tap.
 
 ## [v2026.12.2](https://github.com/bitvieworg/bitview/releases/tag/v2026.12.2) - 2026-12-21
 
