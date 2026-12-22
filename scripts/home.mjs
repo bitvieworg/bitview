@@ -368,7 +368,7 @@ const write = (marker, source, blocks) => {
     // (The sponsors page's address, for every place that asks for sponsors but the site's footer, which lists it by hand.)
     const ask = "Become a sponsor →", page = "/sponsors/";
     write("sponsors", "website/assets/sponsors/list.js", [
-      [join(REPO, "docs", "README.md"), `**Sponsored by**\n\n${readme("sponsors", sponsors)}\n\n[${ask}](${PROD}${page})\n`],
+      [join(REPO, "docs", "README.md"), `Sponsored by ${readme("sponsors", sponsors)}&emsp;<a href="${PROD}${page}">${ask}</a>`],
       [join(SITE, "api", "index.html"), `<template id="sponsors"><p class="sponsors"><span>Sponsored by ${named}</span><a href="${page}">${ask}</a></p></template>`],
       [join(SITE, "support", "index.html"), `<h2 id="sponsoring">Sponsoring</h2>\n<p>Bitview is sponsored by ${named}. <a href="${page}">${ask}</a></p>`],
     ]);
@@ -377,9 +377,11 @@ const write = (marker, source, blocks) => {
   const { USERS, USED_BY } = /** @type {typeof import("../website/assets/used-by/list.js")} */ (await import(join(ASSETS, "used-by", "list.js")));
   const users = sized("used-by", USERS, USERS.length < 3 && "fewer than three users, while the API page's line names two and others");
   if (users) {
+    const README_USERS = 12;
     const [a, b] = users.map((user) => escape(user.name));
     write("used by", "website/assets/used-by/list.js", [
-      [join(REPO, "docs", "README.md"), `**${USED_BY}**\n\n${readme("used-by", users)}\n`],
+      // (The README names the list's first, best known first; the sponsors page's wall has them all.)
+      [join(REPO, "docs", "README.md"), `Used by ${readme("used-by", users.slice(0, README_USERS))}&emsp;\n<a href="${PROD}/sponsors/who-builds-on-it/">and ${users.length - README_USERS} more →</a>`],
       [join(SITE, "api", "index.html"), `<template id="used-by"><p class="used-by"><a href="/sponsors/who-builds-on-it/">Used by ${a}, ${b} and others →</a></p></template>`],
       // The sponsors page's wall: every user in the page's ink, a mark beside its name at one height, a wordmark alone
       // at its scale, a name without a logo as text.
