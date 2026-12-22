@@ -38,14 +38,17 @@ export function build(box, { days, swept, look, lit = null, range = null, read }
   const column = (/** @type {"open" | "high" | "low" | "close"} */ key) => Float64Array.of(...days[key], ...unclosed.map((day) => day[key]));
   const times = Float64Array.from([...date, ...unclosed.map((day) => day.date)], (iso) => Date.parse(iso) / 1000), shown = times.length;
   const chart = createChart(box, {
-    theme: { background: look.ground, text: look.soft, grid: look.rule, font: look.font, crosshair: look.soft, across: look.rule, badge: look.ink, separator: look.rule, active: look.orange },
+    theme: { background: look.ground, text: look.soft, grid: look.rule, font: look.font, crosshair: look.soft, across: "transparent", badge: look.ink, separator: look.rule, active: look.orange },
     timeHeight: 28,
     embedded: true,
     dateFormat: (t) => dated(new Date(t * 1000).toISOString()),
   });
   const ground = chart.theme.background;
   chart.setTimes(times);
-  const price = chart.addPane({ scale: { mode: "log", top: 0.06, bottom: 0.04 }, format: short });
+  // (No words for the pointer's height, as on the ranking pages: the line under the chart reads what's pointed at. The
+  // dollars are the axis labels' and the tags' alone.)
+  const price = chart.addPane({ scale: { mode: "log", top: 0.06, bottom: 0.04 }, format: () => "" });
+  price.setFormat(() => "", (values) => values.map(short));
 
   const end = (/** @type {number} */ weeks) => (weeks === N || firstBreak[weeks] < 0 ? last : firstBreak[weeks]);
   // (A column of days a point, a power of two of them a CSS pixel wide at least: the same columns at any pan, so a pan
@@ -102,11 +105,11 @@ export function build(box, { days, swept, look, lit = null, range = null, read }
       if (lit) (g.lineWidth = 1), (g.strokeStyle = look.lit), g.beginPath(), trace(g, view, lit.from, Math.min(lit.to, N), 1, true), g.stroke();
     },
   }, { behind: true }));
-  price.add(new Candles({ open: column("open"), high: column("high"), low: column("low"), close: column("close"), up: ground, down: look.ink, upWick: look.ink, downWick: look.ink, upBorder: look.ink, downBorder: look.ink, color: look.ink, width: 1.25, tag: true }));
+  price.add(new Candles({ open: column("open"), high: column("high"), low: column("low"), close: column("close"), up: ground, down: look.ink, upWick: look.ink, downWick: look.ink, upBorder: look.ink, downBorder: look.ink, color: look.ink, width: 1.25, tag: true, format: short }));
   // (Days of none, when every average with a value had been closed under, have no orange: there was no holder.)
   const held = Float64Array.from({ length: swept.days }, (_, i) => (asOf[i] ? average(asOf[i], i) : NaN));
   const fell = Uint8Array.from({ length: swept.days }, (_, i) => (i < last && asOf[i + 1] !== asOf[i] ? 1 : 0));
-  const holder = price.add(new Line({ values: held, breaks: fell, color: look.orange, width: 2, tag: true }));
+  const holder = price.add(new Line({ values: held, breaks: fell, color: look.orange, width: 2, tag: true, format: short }));
   // (Each fall drawn as the holder's own last step to its break, then straight down to the next holder that day: the
   // goalpost's every move a drop, which a line from one day to the next would draw as a slope.)
   const falls = [];
