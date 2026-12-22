@@ -1787,7 +1787,7 @@
 
       <section id="ground">
         <h2>The ground is that stack of <span data-supply="coins.">dollars.</span></h2>
-        <p class="text">Here is today's ground, standing: the thicker a layer, the more <span data-supply="coins">dollars</span> in it. Not every coin is in it. A coin that moved lately counts in full, and one that hasn't moved for years counts for only a part, since fewer of those still change hands. Counted that way, <span data-say="play">&nbsp;</span> of the <span data-say="every">&nbsp;</span> coins are <b>in play</b>, and the ground holds <span data-supply="">the dollars paid for </span>those. The second half of this page shows how that's worked out. Pull the price down.</p>
+        <p class="text">Here is today's ground, standing: the thicker a layer, the more <span data-supply="coins">dollars</span> in it. Not every coin is in it. A coin that moved lately counts almost in full, and one that hasn't moved for years counts for only a part, since fewer of those still change hands. Counted that way, <span data-say="play">&nbsp;</span> of the <span data-say="every">&nbsp;</span> coins are <b>in play</b>, and the ground holds <span data-supply="">the dollars paid for </span>those. The second half of this page shows how that's worked out. Pull the price down.</p>
         <div class="core">
           <figure class="stack" id="stack">
             <div class="read">
@@ -2670,7 +2670,7 @@
       /** How many of the ways to count put today's price on the other side of where their rock starts than the pair picked (`deep`: in its rock), in a sentence for the page's last lines. */
       const otherWays = (/** @type {Way[]} */ rows, /** @type {boolean} */ deep) => {
         const others = rows.filter((row) => depthOf(row.today, row.marks) > 0 !== deep).length, all = COUNTED[rows.length];
-        return others ? `${capital(COUNTED[others])} of the ${all} ways to count, set below, put it ${deep ? "above" : "in"} the rock.` : `The ${all} ways to count, set below, agree.`;
+        return others ? `${capital(COUNTED[others])} of the ${all} ways to count put it ${deep ? "above" : "in"} the rock.` : `The ${all} ways to count agree.`;
       };
       /** The same, for the first screen, by the names on the bar: said only where a way puts the price on the other side. */
       const otherSide = (/** @type {Way[]} */ rows, /** @type {boolean} */ deep) => {
@@ -4291,7 +4291,7 @@
         // (The listed visits' days added up, then the earlier ones' as one number: the first screen's count starts with them.)
         const days = (/** @type {Visit[]} */ list) => list.reduce((sum, v) => sum + v.days, 0), these = days(compared), before = days(early), asLow = m.low(m.today);
         const listed = compared.length === 1 ? `${WHOLE.format(these)} days in this visit` : `${compared.map((v) => v.days).join(" + ")} = ${WHOLE.format(these)} days in these ${COUNTED[compared.length]} visits`;
-        say($("visits"), { own: `${listed}${before ? `, and ${WHOLE.format(before)} in the earlier ones: ${WHOLE.format(these + before)} days in the rock` : ""}, each by the floors of its own day. The ${WHOLE.format(asLow)} days on the first screen are another count: the days that ended with as few ${counting().things} in profit as today, by today's ground. The two differ because the rock's start moves: a share that is in the rock today wasn't always, and the other way round.` });
+        say($("visits"), { own: `${listed}${before ? `, and ${WHOLE.format(before)} in the earlier ones: ${WHOLE.format(these + before)} days in the rock` : ""}, each by the floors of its own day. The ${WHOLE.format(asLow)} days counted above are another count: the days that ended with as few ${counting().things} in profit as today, by today's ground. The two differ because the rock's start moves: a share that is in the rock today wasn't always, and the other way round.` });
       }
 
       /** How long after a visit's first day in the rock the price is followed, in days. */
@@ -4789,7 +4789,7 @@
         const scope = $("in-play"), lines = CUTS.map(([, kept]) => profitOf(ages, kept));
         // (The cuts count coins, so the share beside them does too; by dollars, the ground's own share is said after.)
         // With no weights and with them, each on its own ruler: the shares are far apart and the rocks close, and why.
-        say(scope, { today: tenth(m.coinsToday), least: tenth(Math.min(...lines)), most: tenth(Math.max(...lines)), drawn: pair.version === "supply" ? "This is the share the ground is drawn from." : `The ground here counts dollars instead: ${tenth(m.today)} of the dollars in play are in profit.`, plain: `With no weights, every coin counted in full: ${ruled(100 - plainLoss, plainLine)}, at ${usd(plainRock)}. With weights: ${ruled(m.today, m.marks[0])}, at ${usd(m.floors[0])}. ${Math.abs(100 - plainLoss - m.today) > 5 ? "The two shares are far apart and the two rocks are close, because each count is ranked against its own past: the old coins lift the share on every day alike, and the share where the rock starts with it." : "Each count is ranked against its own past, so each has its own rock."}` });
+        say(scope, { today: tenth(m.coinsToday), least: tenth(Math.min(...lines)), most: tenth(Math.max(...lines)), drawn: pair.version === "supply" ? "This is the share the ground is drawn from." : `The ground here counts dollars instead: ${tenth(m.today)} of the dollars in play are in profit.`, plain: `With no weights, every ${pair.version === "supply" ? "coin" : "dollar"} counted in full: ${ruled(100 - plainLoss, plainLine)}, at ${usd(plainRock)}. With weights: ${ruled(m.today, m.marks[0])}, at ${usd(m.floors[0])}. ${Math.abs(100 - plainLoss - m.today) > 5 ? "The two shares are far apart and the two rocks are close, because each count is ranked against its own past: the old coins lift the share on every day alike, and the share where the rock starts with it." : "Each count is ranked against its own past, so each has its own rock."}` });
         aged($("parts"), (g, w, base) => ageBars(g, ages, w, base, base - 6, { part: (one) => one[pair.weight] }), (k) => {
           const a = ages[k], told = { part: amount(a.supply * a[pair.weight]), count: amount(a.supply), age: a.name };
           say(scope, told);
