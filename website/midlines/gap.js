@@ -65,17 +65,19 @@ export const gapNames = ({ last, ratio, under, spells, within }, tone, day, inse
   draw(g, { time, scale }) {
     const at = Math.round(time.x(day()));
     if (at >= 0 && at <= time.width) (g.strokeStyle = tone("ink")), (g.lineWidth = 3), g.beginPath(), g.moveTo(at, scale.y(1)), g.lineTo(at, scale.y(ratio[day()])), g.stroke();
-    let taken = -Infinity;
+    const taken = /** @type {[number, number][]} */ ([]);
     (g.textAlign = "center"), (g.textBaseline = "alphabetic");
-    for (const s of spells.slice(0, -1)) {
+    for (const s of spells.slice(0, -1).sort((a, b) => b.days - a.days)) {
       const l = time.x(s.a), r = time.x(s.b);
       if (r < 0 || l > time.width) continue;
       const head = years(s.a, s.b), when = `${WHOLE.format(s.days)} ${s.days > 1 ? "days" : "day"} this ${under ? "low" : "high"}`;
       g.font = FONT;
       const half = g.measureText(when).width / 2, x = Math.min(Math.max((Math.max(l, 0) + Math.min(r, time.width)) / 2, half + inset()), time.x(last) - 9 - half);
-      // (Two that would touch: the later one waits for a closer look.)
-      if (x - half < taken) continue;
-      taken = x + half;
+      // (Words that would touch a longer time's, or stand over its days, wait for a closer look.)
+      const crowded = taken.some(([from, to]) => x - half < to && x + half > from);
+      taken.push([l, r]);
+      if (crowded) continue;
+      taken.push([x - half, x + half]);
       const a = Math.floor(time.index(Math.max(0, Math.min(l, x - half - AIR)))), b = Math.ceil(time.index(Math.min(time.width, Math.max(r, x + half + AIR))));
       const y = scale.y(within(Math.max(FROM, a), Math.min(last, b))[under ? 0 : 1]) + (under ? SIZE + 6 : -SIZE - 12);
       for (const [text, font, colour, dy] of /** @type {[string, string, string, number][]} */ ([[head, BOLD, "ink", 0], [when, FONT, "text", SIZE + 4]])) (g.font = font), (g.fillStyle = tone(colour)), g.fillText(text, x, y + dy);
