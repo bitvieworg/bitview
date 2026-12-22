@@ -61,6 +61,8 @@ All notable changes to Bitview will be documented in this file.
   the chart reads what's pointed at.
 - Never on a 320 px phone: the page no longer scrolls sideways; the dollars above the average drop under the
   percentage where the two don't fit.
+- Growth on a phone: a finger held on a chart no longer opens iOS's magnifier over it; the text around the
+  charts still selects.
 
 ## [v2026.12.2](https://github.com/bitvieworg/bitview/releases/tag/v2026.12.2) - 2026-12-21
 
