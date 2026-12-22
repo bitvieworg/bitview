@@ -83,10 +83,13 @@ impl Vecs {
             .oracle
             .take()
             .and_then(|(next, oracle)| (next == start).then_some(oracle));
+        // Unpacked from its first line, so read through once for all its chunks.
+        let mut table = None;
         let mut logged = 0;
         for chunk in Config::segments_for_range(start..total_heights).flat_map(write_chunks) {
             if chunk.start < START_HEIGHT_SLOW {
-                for cents in pre_oracle_prices_from(chunk.start).take(chunk.len()) {
+                let table = table.get_or_insert_with(|| pre_oracle_prices_from(chunk.start));
+                for cents in table.take(chunk.len()) {
                     self.spot.cents.height.push(cents);
                     self.oracle_bin
                         .push(Float64::from(cents_to_bin(f64::from(cents))));
