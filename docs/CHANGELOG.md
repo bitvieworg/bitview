@@ -53,6 +53,13 @@ All notable changes to Bitview will be documented in this file.
   asked for at once.
 - The server reads the finished `blk*.dat` files instead of mapping them. Bitcoin Core must still keep them all.
 
+### Fixes
+
+- Growth on a short phone screen: the caution under the chart no longer runs through the years (the chart's foot
+  drops to make room), and a held read-out stays under the headline instead of covering the page's name.
+- Never: a held chart no longer puts a second price tag and a dashed line at the finger's height; the line under
+  the chart reads what's pointed at.
+
 ## [v2026.12.2](https://github.com/bitvieworg/bitview/releases/tag/v2026.12.2) - 2026-12-21
 
 Since v2026.12.1: the transaction and input tables stored as packed rows, a faster address replay and silent-payments
