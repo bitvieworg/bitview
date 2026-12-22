@@ -2,14 +2,36 @@
 <html lang="en">
   <head>
     <meta charset="utf-8" />
-    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
     <meta name="color-scheme" content="light dark" />
     <meta name="theme-color" media="(prefers-color-scheme: light)" content="#ffffff" />
-    <meta name="theme-color" media="(prefers-color-scheme: dark)" content="#08090a" />
+    <meta name="theme-color" media="(prefers-color-scheme: dark)" content="#0c0c0d" />
     <meta name="robots" content="noindex" />
     <title>Not found · Bitview</title>
     <link rel="icon" type="image/svg+xml" href="/assets/favicon/favicon.svg" />
+    <link rel="preload" href="/assets/fonts/Lilex.core.woff2" as="font" type="font/woff2" crossorigin />
     <style>
+      /* fallback fonts */
+      /* Written by home.mjs from scripts/fallback-fonts.json: local faces given each web face's room while it loads, digits their own. */
+      @font-face {
+        font-family: "Lilex Fallback";
+        src: local("Menlo-Regular"), local("Menlo Regular");
+        font-weight: 400 575;
+        size-adjust: 99.66%;
+        ascent-override: 80.27%;
+        descent-override: 30.20%;
+        line-gap-override: 0.00%;
+      }
+      @font-face {
+        font-family: "Lilex Fallback";
+        src: local("Menlo-Bold"), local("Menlo Bold");
+        font-weight: 576 700;
+        size-adjust: 99.66%;
+        ascent-override: 80.27%;
+        descent-override: 30.20%;
+        line-gap-override: 0.00%;
+      }
+      /* /fallback fonts */
       /* craft rules */
       /* Written into every page by home.mjs: headings balance their lines and text pretties its last, so no one-word last
          lines (zero specificity, a page's own text-wrap wins); digits are equal width, so a number that changes never
@@ -34,74 +56,421 @@
         overflow-anchor: none;
       }
       /* /craft rules */
+      /* The page a browser gets for an address that names nothing (bitview_website answers it with a 404). The address
+         asked for is the headline, and the page proofreads it as an editor marks a proof: where it is wrong, the wrong
+         letters struck through and the right ones written small above them, once; then the way there. With no likely
+         place, the address stands as it was and the front page comes first. */
+      /* (Both faces' boxes stop just over their tallest letters (0.8 of the size, not Lilex's own 1.0), so a correction
+         written above the address's box sits close to its letters. home.mjs gives their local fallback the same box.) */
+      @font-face {
+        font-family: Lilex;
+        src: url("/assets/fonts/Lilex.core.woff2") format("woff2");
+        ascent-override: 80%;
+        descent-override: 30.1%;
+        line-gap-override: 0%;
+        unicode-range: U+0000-017F, U+0192, U+02BB-02BC, U+02C6, U+02DA, U+02DC, U+0394, U+03A3, U+03C3, U+2000-206F, U+20AC, U+20BF, U+2122, U+2190-23FF, U+2500-25FF, U+2713-2715, U+FE0E-FE0F, U+FEFF, U+FFFD;
+        font-weight: 400 700;
+        font-display: swap;
+      }
+      @font-face {
+        font-family: Lilex;
+        src: url("/assets/fonts/Lilex.rest.woff2") format("woff2");
+        ascent-override: 80%;
+        descent-override: 30.1%;
+        line-gap-override: 0%;
+        unicode-range: U+018F, U+01A0-01B0, U+01CD-01FF, U+0218-021B, U+0237, U+0259, U+02C7, U+02D8-02D9, U+02DB, U+02DD, U+0300-0328, U+037E-0393, U+0395-03A1, U+03A4-03C2, U+03C4-03CE, U+0400-0475, U+0490-04F9, U+0524-0525, U+0E3F, U+1E28-1E29, U+1E80-1E85, U+1E9E-1EF9, U+2070-2089, U+20A1-20AB, U+20AD-20BD, U+2113-2116, U+2126-212E, U+2150-215E, U+2B0E-2B11, U+2B58, U+3000, U+E0A0-E0B3;
+        font-weight: 400 700;
+        font-display: swap;
+      }
+
       :root {
         color-scheme: light dark;
-        --app: light-dark(#ffffff, #08090a);
-        --ink: light-dark(#0f1012, #f7f8f8);
-        --text: light-dark(#3c3f45, #c4c7cc);
-        --rule: light-dark(rgb(15 16 18 / 0.12), rgb(247 248 248 / 0.12));
-        --sans: -apple-system, system-ui, "Segoe UI", Roboto, "Helvetica Neue", sans-serif;
+        --paper: light-dark(#ffffff, #0c0c0d);
+        --ink: light-dark(#111113, #f2f2f3);
+        --soft: light-dark(#5d5e66, #9c9da6);
+        --line: light-dark(rgb(17 17 19 / 0.22), rgb(242 242 243 / 0.26));
+        /* (The pen: Bitview's orange, the mark's, darker on white to read as text.) */
+        --pen: light-dark(oklch(52% 0.16 44.41), oklch(68% 0.18 44.41));
+        --sans: system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
+        --mono: Lilex, "Lilex Fallback", ui-monospace, "SF Mono", Menlo, monospace;
+      }
+
+      *,
+      *::before,
+      *::after {
+        box-sizing: border-box;
+      }
+
+      html {
+        -webkit-text-size-adjust: 100%;
+        background: var(--paper);
       }
 
       body {
-        margin: 0;
-        color: var(--text);
-        background: var(--app);
-        font: 16px/1.65 var(--sans);
+        display: grid;
+        grid-template-rows: auto 1fr;
+        max-width: 1000px;
+        min-height: 100svh;
+        margin: 0 auto;
+        padding: 0 max(20px, env(safe-area-inset-right)) env(safe-area-inset-bottom) max(20px, env(safe-area-inset-left));
+        color: var(--soft);
+        font: 400 17px/1.5 var(--sans);
         -webkit-font-smoothing: antialiased;
       }
 
-      main {
-        max-width: 680px;
-        margin: 0 auto;
-        padding: 32px 16px 80px;
+      /* (The ring follows a link's corners.) */
+      a {
+        border-radius: 6px;
+        color: var(--ink);
       }
 
-      a {
-        color: var(--ink);
-        text-underline-offset: 0.2em;
-        text-decoration-color: var(--rule);
+      :focus-visible {
+        outline: 2px solid var(--ink);
+        outline-offset: 3px;
+      }
 
-        &:hover {
-          text-decoration-color: currentColor;
+      header {
+        display: flex;
+        align-items: center;
+        height: 72px;
+
+        @media (max-width: 719px), (max-height: 480px) {
+          height: 56px;
         }
       }
 
-      .home {
-        display: inline-flex;
+      .brand {
+        position: relative;
+        display: flex;
         align-items: center;
         gap: 9px;
-        font-weight: 600;
+        font-size: 16px;
+        font-weight: 650;
+        letter-spacing: -0.01em;
         text-decoration: none;
 
         img {
-          width: 18px;
-          height: 18px;
+          width: 20px;
+          height: 23.2px;
+        }
+
+        /* (A finger's reach, unseen.) */
+        &::before {
+          content: "";
+          position: absolute;
+          inset: -11px -8px;
+        }
+      }
+
+      /* (At one height whatever the address: the words above it never move between pages. A phone on its side is so short
+         that the address takes less of it, and the way on stays on the first screen.) */
+      main {
+        container-type: inline-size;
+        padding: 20svh 0 24px;
+
+        @media (max-height: 480px) {
+          padding: 4svh 0 8px;
         }
       }
 
       h1 {
-        margin: 48px 0 4px;
+        margin: 0;
+        font-weight: 500;
+      }
+
+      .lede {
+        display: block;
+        font: 500 19px/28px var(--sans);
+      }
+
+      /* (The address: as large as lets it fit the column on one line (a letter of this face is 0.6 of its size wide;
+         --n is how many the line holds), never so small it stops being the headline: past that it breaks after a
+         slash, each part (--part letters at most) still whole on its line. A correction is --pen-size, and the
+         first line keeps room above it for one, the same gap under the words above whatever the sizes.) */
+      .asked {
+        --size: min(max(100cqi / var(--n) / 0.6, 34px), 100cqi / var(--part) / 0.6, 120px, 22svh);
+        --pen-size: max(15px, var(--size) * 0.42);
+        /* (The pen's stroke, struck or a caret.) */
+        --bar: max(2px, 0.05em);
+        display: block;
+        margin-top: calc(var(--pen-size) * 1.1 + 12px - var(--size) * 0.05);
         color: var(--ink);
-        font-size: 32px;
-        line-height: 1.2;
-        letter-spacing: -0.02em;
+        font: 500 var(--size) / 1.2 var(--mono);
+
+        /* (A part is whole on its line: between two parts a line may break, as between any two boxes.) */
+        .part {
+          display: inline-block;
+          white-space: nowrap;
+        }
+      }
+
+      /* (A correction: the letters to take out, struck in the pen and greyed, and what goes in their place written
+         above, from where they start. Where letters go in and none come out, a caret stands between two letters.) */
+      .fix {
+        position: relative;
+      }
+
+      /* (Drawn to the letters' ink at the run's two ends, not their cells' edges; whole across a part's end.) */
+      s {
+        --start: 0em;
+        --end: 0em;
+        /* (Through the lowercase letters' middle, 0.25 of the size over the baseline, which sits 0.8 under the box's top.) */
+        color: var(--soft);
+        text-decoration: none;
+        background: linear-gradient(var(--pen), var(--pen)) no-repeat var(--start) calc(0.55em - var(--bar) / 2) / calc(100% - var(--start) - var(--end)) var(--bar);
+
+        &.start {
+          --start: 0.08em;
+        }
+
+        &.end {
+          --end: 0.08em;
+        }
+      }
+
+      /* (A bar between two letters, taking no room of its own.) */
+      .caret {
+        display: inline-block;
+        width: var(--bar);
+        height: 0.74em;
+        margin: 0 calc(var(--bar) / -2);
+        vertical-align: -0.02em;
+        background: var(--pen);
+      }
+
+      /* (Centred over the letters it replaces, its box clear of theirs; a correction that only puts letters in starts at
+         its caret.) */
+      .put {
+        position: absolute;
+        bottom: calc(100% + 0.05em + 2px);
+        left: 50%;
+        translate: -50%;
+        color: var(--pen);
+        font-size: var(--pen-size);
+        line-height: 1;
+        white-space: nowrap;
+
+        .caret + & {
+          left: 0;
+          translate: none;
+        }
+      }
+
+      @media (prefers-reduced-motion: no-preference) {
+        s {
+          animation: 0.28s cubic-bezier(0.3, 0.7, 0.1, 1) 0.35s backwards strike;
+        }
+
+        .caret {
+          animation: 0.2s ease-out 0.35s backwards rise;
+        }
+
+        .put {
+          animation: 0.26s ease-out 0.55s backwards write;
+        }
+      }
+
+      @keyframes strike {
+        from {
+          color: var(--ink);
+          background-size: 0 var(--bar);
+        }
+      }
+
+      @keyframes rise {
+        from {
+          clip-path: inset(100% 0 0);
+        }
+      }
+
+      /* (Written as the line was drawn: left to right.) */
+      @keyframes write {
+        from {
+          clip-path: inset(0 100% 0 0);
+        }
+      }
+
+      /* (The ways on: the first is the one to take, filled; the others quiet beside it. Hidden, holding their place,
+         until the first is known.) */
+      .ways {
+        display: flex;
+        flex-wrap: wrap;
+        align-items: center;
+        gap: 6px 28px;
+        margin-top: 32px;
+
+        @media (max-height: 480px) {
+          margin-top: 20px;
+        }
+
+        &[data-wait] {
+          visibility: hidden;
+        }
+
+        a {
+          font-size: 16px;
+          font-weight: 500;
+          line-height: 44px;
+          text-decoration-color: var(--line);
+          text-underline-offset: 0.25em;
+          white-space: nowrap;
+
+          @media (hover: hover) {
+            &:hover {
+              text-decoration-color: currentColor;
+            }
+          }
+        }
+
+        /* (50px tall on one line; on the narrowest phones a long name takes two, balanced.) */
+        a:first-child {
+          padding: 14px 22px;
+          border-radius: 10px;
+          color: var(--paper);
+          background: var(--ink);
+          font-weight: 600;
+          line-height: 22px;
+          text-decoration: none;
+          text-wrap: balance;
+          white-space: normal;
+
+          @media (hover: hover) {
+            &:hover {
+              background: color-mix(in oklab, var(--ink) 84%, var(--paper));
+            }
+          }
+
+          &:active {
+            background: color-mix(in oklab, var(--ink) 72%, var(--paper));
+          }
+
+          @media (max-width: 719px) {
+            flex: 1 0 100%;
+            text-align: center;
+          }
+        }
+
+        code {
+          font: 500 0.95em var(--mono);
+        }
       }
     </style>
   </head>
   <body>
+    <header>
+      <a class="brand" href="/"><img src="/assets/logo/logo.svg" alt="" />Bitview</a>
+    </header>
     <main>
-      <a class="home" href="/"><img src="/assets/logo/logo.svg" alt="" />Bitview</a>
-
-      <h1>Page not found</h1>
-      <p>Nothing is at this address. It may have been mistyped, or the page moved.</p>
-      <ul>
-        <li><a href="/">Bitview's front page</a>: every app and page.</li>
-        <li>
-          <a href="/studio/">Studio</a>: chart any series, or start from a ready-made chart. Its search finds any series
-          by plain words.
-        </li>
-      </ul>
+      <h1><span class="lede">Nothing is at</span> <span class="asked" id="asked">this address</span></h1>
+      <nav class="ways" aria-label="Ways on">
+        <a href="/">Go to the front page</a>
+        <a href="/studio/">Search the charts</a>
+      </nav>
     </main>
+    <script>
+      // The address asked for, as the headline; then where it most likely meant to go: the address is corrected into
+      // that place's, and the way there comes first. With no likely place, the address stands as it was.
+      const path = location.pathname, parts = path.split("/").filter(Boolean), last = parts.at(-1) ?? "";
+      const line = /** @type {HTMLElement} */ (document.getElementById("asked")), ways = /** @type {HTMLElement} */ (document.querySelector(".ways"));
+      /** @template {keyof HTMLElementTagNameMap} K @param {K} tag @param {Partial<HTMLElementTagNameMap[K]>} props @param {(Node | string)[]} kids */
+      const el = (tag, props, ...kids) => { const made = Object.assign(document.createElement(tag), props); made.append(...kids); return made; };
+      /** An address as the page shows it: a long part, an id's sixty-four letters, keeps its two ends. */
+      const short = (/** @type {string} */ address) => address.replace(/[^/]{21,}/g, (part) => `${part.slice(0, 8)}…${part.slice(-6)}`);
+      const asked = short(path);
+      line.title = path;
+      line.style.setProperty("--n", String(asked.length + 1));
+      line.style.setProperty("--part", String(Math.max(...asked.split(/(?<=\/)/).map((piece) => piece.length)) + 1));
+      line.replaceChildren(...proofread([], ""));
+      ways.toggleAttribute("data-wait", true);
+
+      /** The fewest single-letter edits (one added, dropped or changed, or two neighbours swapped) that turn `a` into
+       *  `b` (`far`), and where they fall, as runs: `a`'s letters from `at` to `end` go, `b`'s from `from` to `to` come
+       *  in their place. */
+      function diff(/** @type {string} */ a, /** @type {string} */ b) {
+        const far = Array.from({ length: a.length + 1 }, (_, i) => Array.from({ length: b.length + 1 }, (_, j) => (i && j ? 0 : i + j)));
+        const swapped = (/** @type {number} */ i, /** @type {number} */ j) => i > 1 && j > 1 && a[i - 1] === b[j - 2] && a[i - 2] === b[j - 1];
+        for (let i = 1; i <= a.length; i++)
+          for (let j = 1; j <= b.length; j++)
+            far[i][j] = Math.min(far[i - 1][j] + 1, far[i][j - 1] + 1, far[i - 1][j - 1] + (a[i - 1] === b[j - 1] ? 0 : 1), swapped(i, j) ? far[i - 2][j - 2] + 1 : Infinity);
+        /** @type {{ at: number, end: number, from: number, to: number }[]} */
+        const runs = [];
+        // (Back from the two ends, each step the edit that made the count.)
+        for (let i = a.length, j = b.length; i || j; ) {
+          if (i && j && a[i - 1] === b[j - 1] && far[i][j] === far[i - 1][j - 1]) {
+            i--, j--;
+            continue;
+          }
+          const [cut, put] = swapped(i, j) && far[i][j] === far[i - 2][j - 2] + 1 ? [2, 2] : i && far[i][j] === far[i - 1][j] + 1 ? [1, 0] : j && far[i][j] === far[i][j - 1] + 1 ? [0, 1] : [1, 1];
+          const near = runs[0];
+          if (near && near.at === i) (near.at = i - cut), (near.from = j - put);
+          else runs.unshift({ at: i - cut, end: i, from: j - put, to: j });
+          (i -= cut), (j -= put);
+        }
+        // (A run that only takes out or only puts in moves right over the letters it repeats, so it starts after a slash,
+        // not before: `/‸840000`, not `‸/840000`; one that then meets the next becomes one with it.)
+        for (let k = runs.length - 1; k >= 0; k--) {
+          const run = runs[k], next = runs[k + 1];
+          while (run.end < (next?.at ?? a.length) && (run.at === run.end ? a[run.at] === b[run.from] : run.from === run.to && a[run.at] === a[run.end])) run.at++, run.end++, run.from++, run.to++;
+          if (next && run.end === next.at) (next.at = run.at), (next.from = run.from), runs.splice(k, 1);
+        }
+        return { far: far[a.length][b.length], runs };
+      }
+
+      /** The address, proofread, in its parts (each up to and with a slash): in each, the letters kept as they were and
+       *  each run's struck (with a caret where letters only come in), what comes in their place written above the run's
+       *  start.
+       *  @param {{ at: number, end: number, from: number, to: number }[]} runs @param {string} there */
+      function proofread(runs, there) {
+        let start = 0;
+        return asked.split(/(?<=\/)/).map((part) => {
+          const stop = start + part.length, kids = [];
+          let kept = start;
+          for (const run of runs) {
+            const at = Math.max(run.at, start), end = Math.min(run.end, stop), owns = run.at >= start && (run.at < stop || stop === asked.length);
+            if (at >= end && !(run.at === run.end && owns)) continue;
+            const put = owns ? there.slice(run.from, run.to) : "";
+            kids.push(asked.slice(kept, at), el("span", { className: "fix" }, at < end ? el("s", { className: `${at === run.at ? "start" : ""} ${end === run.end ? "end" : ""}` }, asked.slice(at, end)) : el("span", { className: "caret" }), ...(put ? [el("span", { className: "put", ariaHidden: "true" }, put)] : [])));
+            kept = end;
+          }
+          kids.push(asked.slice(kept, stop));
+          start = stop;
+          return el("span", { className: "part" }, ...kids);
+        });
+      }
+
+      /** Where the address most likely meant to go, if anywhere: what its last part names on the chain (a height alone at
+       *  the root or after `block/`, a block's or a transaction's id, an address), in the Explorer; else
+       *  the page here whose address is nearest its first part, from the list the site publishes. With what the way
+       *  there says.
+       *  @returns {Promise<{ href: string, say: (Node | string)[] } | undefined>} */
+      async function guess() {
+        const explorer = (/** @type {"block" | "tx" | "address"} */ folder, /** @type {string} */ id) => ({ href: `/explorer/${folder}/${id}`, say: [`Open this ${{ block: "block", tx: "transaction", address: "address" }[folder]} in the Explorer`] });
+        if (/^\d{1,7}$/.test(last) && (parts.length === 1 || parts.at(-2) === "block")) return explorer("block", String(Number(last)));
+        // (A block's id starts with eight zeros at least, every one since the first; a transaction's, one in four billion.)
+        if (/^[0-9a-f]{64}$/i.test(last)) return explorer(last.startsWith("00000000") ? "block" : "tx", last.toLowerCase());
+        if (/^(bc1[a-z0-9]{8,87}|[13][1-9A-HJ-NP-Za-km-z]{25,34})$/i.test(last)) return explorer("address", last);
+        if (!parts.length) return;
+        // (The ways on wait for it, so not for long: past 1.5 s they show without a guess.)
+        const response = await fetch("/sitemap.xml", { signal: AbortSignal.timeout(1500) });
+        if (!response.ok) throw new Error(`/sitemap.xml answered ${response.status}`);
+        // (The nearest page by at most two edits, and fewer than half its letters.)
+        const [near] = [...(await response.text()).matchAll(/<loc>[^<]*?\/\/[^/<]+\/([^/<]+)\/<\/loc>/g)].map(([, name]) => ({ name, far: diff(parts[0].toLowerCase(), name).far })).sort((a, b) => a.far - b.far);
+        if (near && near.far <= 2 && near.far < near.name.length / 2) return { href: `/${near.name}/`, say: ["Go to ", el("code", {}, `/${near.name}/`)] };
+      }
+
+      guess()
+        .catch(console.error)
+        .then((to) => {
+          const there = to ? short(to.href) : "", { runs } = to ? diff(asked, there) : { runs: [] };
+          line.replaceChildren(...proofread(runs, there));
+          // (A correction reaching past the line's end widens what the line must hold: centred over its letters, or from
+          // its caret.)
+          const reach = Math.max(asked.length + 1, ...runs.map(({ at, end, from, to: upto }) => (at === end ? at : (at + end) / 2) + (upto - from) * 0.42 * (at === end ? 1 : 0.5) + 1));
+          line.style.setProperty("--n", String(Math.ceil(reach)));
+          // The way there first; with none, the front page is first.
+          if (to) ways.prepend(el("a", { href: to.href }, ...to.say));
+          ways.removeAttribute("data-wait");
+        });
+    </script>
   </body>
 </html>

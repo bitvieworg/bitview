@@ -41,7 +41,9 @@ const declaredFaces = (/** @type {string} */ page) =>
       const value = (/** @type {string} */ name, /** @type {string} */ normal) => new RegExp(`${name}:\\s*([^;]+);`).exec(rule)?.[1].trim() ?? normal;
       const numbers = (/** @type {string} */ text) => { const n = [...text.matchAll(/[\d.]+/g)].map(([x]) => parseFloat(x)); return [n[0], n.at(-1)]; };
       const declared = value("font-weight", ""), weight = declared ? numbers(declared.replace("normal", "400").replace("bold", "700")) : FALLBACKS.fonts[file]?.weights ?? [], stretch = numbers(value("font-stretch", "100%").replace("normal", "100%")), style = value("font-style", "normal");
-      return [{ family: value("font-family", "").replace(/^["']|["']$/g, ""), file, key: [file, ...weight, ...stretch, style].join(" "), stretched: stretch.join() !== "100,100", style }];
+      // (The box a face declares for itself, if it does: its fallback takes the same, or text moves when the file lands.)
+      const vertical = ["ascent-override", "descent-override", "line-gap-override"].map((name) => (value(name, "") ? parseFloat(value(name, "")) / 100 : undefined));
+      return [{ family: value("font-family", "").replace(/^["']|["']$/g, ""), vertical, file, key: [file, ...weight, ...stretch, style].join(" "), stretched: stretch.join() !== "100,100", style }];
     }));
 /** A page's text with its fallback faces left out: what names them. */
 export const withoutFallbacks = (/** @type {string} */ page) => withSheets(page).join("\n").replace(/\/\* fallback fonts \*\/[\s\S]*\/\* \/fallback fonts \*\//, "");
@@ -63,12 +65,12 @@ const percent = (/** @type {number} */ x) => `${(x * 100).toFixed(2)}%`;
 /** The page's fallback faces (in each band, its glyph faces after its letters', so they draw their glyphs), null if none. */
 const fallbackFonts = (/** @type {string} */ page) => {
   const seen = new Set(), rules = [];
-  for (const { family, key, stretched, style, cover } of pageFaces(page)) {
+  for (const { family, key, stretched, style, cover, vertical: own } of pageFaces(page)) {
     const face = FALLBACKS.faces[key], descriptors = [family, ...key.split(" ").slice(1)].join();
     // (One file per face: Studio's first-paint cut of Inter, beside its core one, adds none.)
     if (!face?.bands.length || seen.has(descriptors)) continue;
     seen.add(descriptors);
-    const [ascent, descent, lineGap] = face.vertical;
+    const [ascent, descent, lineGap] = face.vertical.map((/** @type {number} */ x, /** @type {number} */ i) => own[i] ?? x);
     for (const band of face.bands)
       for (const [size, range] of [[band.size, cover], ...Object.entries(band.glyphs ?? {}).map(([range, size]) => [size, range])])
         rules.push([
