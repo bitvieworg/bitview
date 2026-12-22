@@ -412,7 +412,7 @@ const write = (marker, source, blocks) => {
       row(moved.date, `${moved.version}: Bitcoin Research Kit becomes Bitview.`),
       row(latest.date, `${latest.version}, the latest of the changelog’s ${dated.length} releases.`),
     ].join("\n")]]);
-    // The install command, as /self-host/ and the READMEs give it, built from the latest release's tag while crates.io
+    // The install command, as /self-host/, /dev/ and the READMEs give it, built from the latest release's tag while crates.io
     // holds an older one. Once a release's packages are published, it is `cargo install --locked bitviewd` again.
     const native = 'RUSTFLAGS="-C target-cpu=native"';
     const cargo = ["cargo install --locked bitviewd", `--tag ${latest.version} --git`, "https://github.com/bitvieworg/bitview"];
@@ -420,6 +420,7 @@ const write = (marker, source, blocks) => {
     const spans = [native, ...cargo].map((part, i, all) => `<span class="c">${part}${i < all.length - 1 ? " \\" : ""}</span>`);
     write("install", "docs/CHANGELOG.md", [
       [join(SITE, "self-host", "index.html"), `      <div class="term" id="cmd"><span class="p">$ </span>rustup update && \\\n${spans.join("\n")}\n<span class="p">$ </span>bitviewd<button type="button" id="copy">Copy</button></div>`],
+      [join(SITE, "dev", "index.html"), `          <button type="button" class="cmd" data-copy="${cargo.join(" ")}"><code>${cargo.join(" ").replace(/(?<=\w)\//g, "/<wbr />")}</code><span data-ack>copy</span></button>`],
       [join(REPO, "docs", "README.md"), fence("bitviewd")],
       [join(REPO, "crates", "bitviewd", "README.md"), fence()],
     ]);
