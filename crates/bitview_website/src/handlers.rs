@@ -17,8 +17,8 @@ use crate::{
 
 /// Addresses served elsewhere on the site, each old folder (a path from the root) with where its addresses go now: a
 /// link or a search result to the old address still arrives, and so does one written for another explorer's addresses.
-/// Each goes to a page the site serves (`check_moved`); under a folder that lists its addresses (page info), only to
-/// one it lists or one its rename record (moved.txt) sends on to.
+/// Each goes to a page the site serves (`check_moved`), under a folder that lists its addresses (page info) only to one
+/// it lists or one its rename record (moved.txt) sends on to; or to a site of its own.
 const MOVED: &[(&str, To)] = &[
     ("series", To::Page("catalog")),
     ("api-changes", To::Page("changes")),
@@ -36,6 +36,7 @@ const MOVED: &[(&str, To)] = &[
     // Studio's presets' first addresses (October 2026), each to its place now, written as listed. One that has been
     // renamed since is found as the address under the new folder, in the folder's rename record (moved.txt).
     ("studio/chart", To::Under("studio/presets")),
+    ("stats", To::Site("https://stats.bitview.space/")),
 ];
 
 /// Where a moved folder's addresses go.
@@ -46,6 +47,8 @@ enum To {
     Page(&'static str),
     /// The new folder's page alone: nothing of the old address names anything there.
     Replaced(&'static str),
+    /// Another site, from the folder's own address alone.
+    Site(&'static str),
 }
 
 /// Panics, naming the entry, unless each of `MOVED` goes to a page the site serves: an `Under`'s folder is answered by
@@ -67,6 +70,7 @@ pub(crate) fn check_moved(site: &Site) {
                 }),
                 "a page",
             ),
+            To::Site(_) => continue,
         };
         if !served {
             wrong.push(format!("MOVED /{from}/ goes to /{to}/, which the site doesn't answer with {page}"));
@@ -121,6 +125,7 @@ fn moved(path: &str, query: Option<&str>) -> Option<String> {
             .then(|| with_query(&format!("/{to}/{rest}"), query)),
         To::Page(to) => Some(with_query(&format!("/{to}/"), query)),
         To::Replaced(to) => Some(format!("/{to}/")),
+        To::Site(to) => rest.is_empty().then(|| to.to_string()),
     }
 }
 
