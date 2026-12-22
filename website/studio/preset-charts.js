@@ -177,8 +177,8 @@ function placeAddress() {
   if (unplaced()) return;
   const address = addressNow(), i = home ? -1 : presetIndex(chart), path = home && "path" in homeAt ? homeAt.path : null;
   const inside = path && presets ? ((items) => [...items.flatMap((item) => (typeof item === "number" ? [] : [item.name])), ...items.flatMap((item) => (typeof item === "number" ? [/** @type {Preset[]} */ (presets)[item].t] : []))])(presetNodeAt(path)?.items ?? []) : [];
-  const info = i >= 0 && presets ? presetInfo({ ...presets[i], t: chart.title || presets[i].t }, presetLabels)
-    : path && presets ? sectionInfo(path, presetLabels, inside)
+  const info = i >= 0 && presets ? presetInfo({ ...presets[i], t: chart.title || presets[i].t }, presetLabels, presets)
+    : path && presets ? sectionInfo(path, presetLabels, inside, addresses()?.sections)
     : { title: home && "top" in homeAt ? STUDIO_TITLE : `${home ? homeName() : titleOf(chart)} · Bitview Studio`, description: STUDIO_DESCRIPTION };
   const canonical = `${CANONICAL_ORIGIN}${address ?? (ROUTED ? location.pathname.slice(BASE.length) : "/")}`;
   const structuredKey = `${address}|${i}|${info.title}|${info.description}`;
