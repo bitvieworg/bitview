@@ -62,6 +62,8 @@ All notable changes to Bitview will be documented in this file.
 
 ### Website
 
+- Self-host: “When it goes wrong” covers a start where nothing appears at all, and a first block that isn't there because Bitcoin
+  Core keeps its blocks elsewhere (`blocksdir`), which needs a setting, not the second download the page asked for.
 - Explorer: a shared link previews as the block, transaction or address it opens, and search engines read each as a page
   of its own (its title, description and canonical address are in the page as served, no script needed). An address
   written another way (`/explorer/block/0900000`, a transaction id in capitals, a slash at the end) answers 308 to the
