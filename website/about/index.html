@@ -597,7 +597,9 @@
         $("behind").textContent = grouped(h.blocks_behind);
         $("last").textContent = ago(now - h.last_indexed_at_unix);
         $("up").textContent = span(h.uptime_seconds);
-        $("version").innerHTML = `<a href="https://github.com/bitvieworg/bitview/commit/${h.version}">${h.version}</a>`;
+        // A build from the repository says its commit, a release its tag, and a debug build adds -debug.
+        const built = h.version.replace(/-debug$/, "");
+        $("version").innerHTML = `<a href="https://github.com/bitvieworg/bitview/${built.startsWith("v") ? "releases/tag" : "commit"}/${built}">${h.version}</a>`;
       });
       label();
       setInterval(label, 30_000);
