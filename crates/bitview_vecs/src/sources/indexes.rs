@@ -29,6 +29,15 @@ macro_rules! define_index_sources {
                     _ => unreachable!("{index:?} has no periods"),
                 }
             }
+
+            /// [`Self::first_height_at`] every period of `index`, from one version of the map.
+            pub fn first_heights(&self, index: Index) -> Vec<Height> {
+                match index {
+                    $(Index::$index => self.first_height.$field.collect(),)*
+                    $(Index::$epoch_index => self.first_height.$epoch.collect(),)*
+                    _ => unreachable!("{index:?} has no periods"),
+                }
+            }
         }
     };
 }

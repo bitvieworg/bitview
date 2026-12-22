@@ -109,8 +109,8 @@ Base URL: https://bitview.space. Every operation, with its query parameters (`*`
 - `GET /api/tx/{txid}/raw` Transaction raw
 - `GET /api/tx/{txid}/status` Transaction status
 - `GET /api/v1/transaction-times` Transaction first-seen times. Query: `txId[]`*
-- `GET /api/utxo-set` Latest UTXO set
-- `GET /api/utxo-set/{point}` UTXO set at block height or date
+- `GET /api/utxo-set` Latest UTXO set. Query: `index`
+- `GET /api/utxo-set/{point}` UTXO set at block height or date. Query: `index`
 - `GET /api/utxo-set/{point}/diff` UTXO set changes of a block or date
 - `GET /blindbit/mainnet/info` Server info
 - `GET /blindbit/mainnet/block-height` Last indexed block

@@ -1582,18 +1582,19 @@ class AuditDetail(TypedDict):
 
 class UtxoOrigins(TypedDict):
     """
-    Columnar unspent amounts indexed by creation height.
+    Columnar unspent amounts by creation height, or by creation period.
 
     Attributes:
-        count: Number of unspent outputs per creation height.
-        supply: BTC held by the unspent outputs per creation height.
+        count: Number of unspent outputs per creation height or period.
+        supply: BTC held by the unspent outputs per creation height or period.
     """
     count: List[int]
     supply: List[Bitcoin]
 
 class UtxoSet(TypedDict):
     """
-    The UTXO set after a block, grouped by the height of the block that created each output.
+    The UTXO set after a block, grouped by the height of the block that created each output, or by
+    that block's period when read at an `index`.
     
     The set excludes `OP_RETURN` outputs and the genesis coinbase, which are unspendable, and the
     coinbases of blocks 91812 and 91722 once duplicates at 91842 and 91880 overwrite them; it
@@ -1604,7 +1605,7 @@ class UtxoSet(TypedDict):
         date: UTC date of the represented block's monotonic timestamp (the running maximum of block times).
         count: Number of unspent outputs.
         supply: BTC held by the unspent outputs.
-        origins: Unspent outputs by creation height: entry `i` is what remains of block `i`'s outputs.
+        origins: Unspent outputs by creation height: entry `i` is what remains of block `i`'s outputs. Read at an `index`, by creation period: entry `i` is what remains of period `i`'s.
     """
     height: Height
     hash: BlockHash
@@ -8092,21 +8093,29 @@ class BitviewClient(BitviewClientBase):
         Endpoint: `POST /api/tx`"""
         return self.post_text('/api/tx', body, 'text/plain; charset=utf-8')
 
-    def get_utxo_set_latest(self) -> UtxoSet:
+    def get_utxo_set_latest(self, *, index: Optional[Index] = None) -> UtxoSet:
         """Latest UTXO set.
 
-        The UTXO set after the latest published block, in the layout of `GET /api/utxo-set/{point}`.
+        The UTXO set after the latest published block, in the layout of `GET /api/utxo-set/{point}`. `?index=day1` gives today's unspent coins by the UTC day they last moved, about 120 KB instead of 12.6 MB.
 
         Endpoint: `GET /api/utxo-set`"""
-        return self.get_json('/api/utxo-set')
+        params: List[Tuple[str, Any]] = []
+        if index is not None: params.append(('index', index))
+        query = urlencode(params)
+        path = f'/api/utxo-set{"?" + query if query else ""}'
+        return self.get_json(path)
 
-    def get_utxo_set(self, point: HeightOrDate) -> UtxoSet:
+    def get_utxo_set(self, point: HeightOrDate, *, index: Optional[Index] = None) -> UtxoSet:
         """UTXO set at block height or date.
 
-        The UTXO set after a block (`840000`) or after the last published block of a UTC day (`YYYY-MM-DD`), by creation height. Returns `{ height, hash, date, count, supply, origins }`; entry `i` of `origins.count` and `origins.supply` (BTC) is what remains unspent of block `i`'s outputs.
+        The UTXO set after a block (`840000`) or after the last published block of a UTC day (`YYYY-MM-DD`), by creation height. Returns `{ height, hash, date, count, supply, origins }`; entry `i` of `origins.count` and `origins.supply` (BTC) is what remains unspent of block `i`'s outputs: about 12.6 MB. With `index`, entry `i` is what remains of the outputs created in period `i` instead, 0 for a period without any: at `day1` (about 120 KB), period 0 is 1 January 2009, two days before the first block, and the last one the point's own day so far.
 
         Endpoint: `GET /api/utxo-set/{point}`"""
-        return self.get_json(f'/api/utxo-set/{_segment(point)}')
+        params: List[Tuple[str, Any]] = []
+        if index is not None: params.append(('index', index))
+        query = urlencode(params)
+        path = f'/api/utxo-set/{_segment(point)}{"?" + query if query else ""}'
+        return self.get_json(path)
 
     def get_utxo_set_diff(self, point: HeightOrDate) -> UtxoSetDiff:
         """UTXO set changes of a block or date.

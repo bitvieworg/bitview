@@ -1513,11 +1513,12 @@ pub static COMMANDS: &[Command] = &[
         method: "GET",
         path: "/api/utxo-set/{point}",
         summary: "UTXO set at block height or date",
-        description: "The UTXO set after a block (`840000`) or after the last published block of a UTC day (`YYYY-MM-DD`), by creation height. Returns `{ height, hash, date, count, supply, origins }`; entry `i` of `origins.count` and `origins.supply` (BTC) is what remains unspent of block `i`'s outputs.",
+        description: "The UTXO set after a block (`840000`) or after the last published block of a UTC day (`YYYY-MM-DD`), by creation height. Returns `{ height, hash, date, count, supply, origins }`; entry `i` of `origins.count` and `origins.supply` (BTC) is what remains unspent of block `i`'s outputs: about 12.6 MB. With `index`, entry `i` is what remains of the outputs created in period `i` instead, 0 for a period without any: at `day1` (about 120 KB), period 0 is 1 January 2009, two days before the first block, and the last one the point's own day so far.",
         path_parameters: &[
             Parameter { api_name: "point", name: "point", required: true, value_name: "HeightOrDate", repeatable: false, description: Some("Confirmed block height (`840000`) or UTC calendar day (`YYYY-MM-DD`)") },
         ],
         query_parameters: &[
+            Parameter { api_name: "index", name: "index", required: false, value_name: "Index", repeatable: false, description: Some("Sums `origins` by the period each coin was created in, numbered as the series at this index\nare: a time period (`day1`, `week1`, `month1`, `year1`, ...), `halving_epoch` or\n`difficulty_epoch`. Without it, one entry per block.") },
         ],
         request_body: None,
     },
@@ -1539,10 +1540,11 @@ pub static COMMANDS: &[Command] = &[
         method: "GET",
         path: "/api/utxo-set",
         summary: "Latest UTXO set",
-        description: "The UTXO set after the latest published block, in the layout of `GET /api/utxo-set/{point}`.",
+        description: "The UTXO set after the latest published block, in the layout of `GET /api/utxo-set/{point}`. `?index=day1` gives today's unspent coins by the UTC day they last moved, about 120 KB instead of 12.6 MB.",
         path_parameters: &[
         ],
         query_parameters: &[
+            Parameter { api_name: "index", name: "index", required: false, value_name: "Index", repeatable: false, description: Some("Sums `origins` by the period each coin was created in, numbered as the series at this index\nare: a time period (`day1`, `week1`, `month1`, `year1`, ...), `halving_epoch` or\n`difficulty_epoch`. Without it, one entry per block.") },
         ],
         request_body: None,
     },

@@ -4733,21 +4733,40 @@ impl BitviewClient {
 
     /// Latest UTXO set
     ///
-    /// The UTXO set after the latest published block, in the layout of `GET /api/utxo-set/{point}`.
+    /// The UTXO set after the latest published block, in the layout of `GET /api/utxo-set/{point}`. `?index=day1` gives today's unspent coins by the UTC day they last moved, about 120 KB instead of 12.6 MB.
     ///
     /// Endpoint: `GET /api/utxo-set`
-    pub fn get_utxo_set_latest(&self) -> Result<UtxoSet> {
-        self.base.get_json("/api/utxo-set")
+    pub fn get_utxo_set_latest(&self, index: Option<Index>) -> Result<UtxoSet> {
+        let mut query = Vec::new();
+        if let Some(v) = index {
+            query.push(query_pair("index", v.name()));
+        }
+        let query_str = if query.is_empty() {
+            String::new()
+        } else {
+            format!("?{}", query.join("&"))
+        };
+        let path = format!("/api/utxo-set{}", query_str);
+        self.base.get_json(&path)
     }
 
     /// UTXO set at block height or date
     ///
-    /// The UTXO set after a block (`840000`) or after the last published block of a UTC day (`YYYY-MM-DD`), by creation height. Returns `{ height, hash, date, count, supply, origins }`; entry `i` of `origins.count` and `origins.supply` (BTC) is what remains unspent of block `i`'s outputs.
+    /// The UTXO set after a block (`840000`) or after the last published block of a UTC day (`YYYY-MM-DD`), by creation height. Returns `{ height, hash, date, count, supply, origins }`; entry `i` of `origins.count` and `origins.supply` (BTC) is what remains unspent of block `i`'s outputs: about 12.6 MB. With `index`, entry `i` is what remains of the outputs created in period `i` instead, 0 for a period without any: at `day1` (about 120 KB), period 0 is 1 January 2009, two days before the first block, and the last one the point's own day so far.
     ///
     /// Endpoint: `GET /api/utxo-set/{point}`
-    pub fn get_utxo_set(&self, point: HeightOrDate) -> Result<UtxoSet> {
-        self.base
-            .get_json(&format!("/api/utxo-set/{}", path_segment(point)))
+    pub fn get_utxo_set(&self, point: HeightOrDate, index: Option<Index>) -> Result<UtxoSet> {
+        let mut query = Vec::new();
+        if let Some(v) = index {
+            query.push(query_pair("index", v.name()));
+        }
+        let query_str = if query.is_empty() {
+            String::new()
+        } else {
+            format!("?{}", query.join("&"))
+        };
+        let path = format!("/api/utxo-set/{}{}", path_segment(point), query_str);
+        self.base.get_json(&path)
     }
 
     /// UTXO set changes of a block or date

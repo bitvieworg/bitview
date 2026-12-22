@@ -1068,8 +1068,7 @@
  * @property {Txid} txid
  * @property {Sats} fee - Transaction fee (sats)
  * @property {VSize} vsize - Virtual size (vbytes)
- * @property {Sats} value - Total value (sats): of the inputs (outputs plus `fee`) in `/api/mempool/recent`, of the
- *   outputs in projected mempool blocks, as mempool.space lists each
+ * @property {Sats} value - Total output value (sats)
  */
 /**
  * A merkle tree node: a double-SHA256 hash, hex-encoded in Bitcoin's display byte order.
@@ -1842,14 +1841,15 @@
  * @property {Bitcoin[]} supply - BTC held by the outputs in each row.
  */
 /**
- * Columnar unspent amounts indexed by creation height.
+ * Columnar unspent amounts by creation height, or by creation period.
  *
  * @typedef {Object} UtxoOrigins
- * @property {number[]} count - Number of unspent outputs per creation height.
- * @property {Bitcoin[]} supply - BTC held by the unspent outputs per creation height.
+ * @property {number[]} count - Number of unspent outputs per creation height or period.
+ * @property {Bitcoin[]} supply - BTC held by the unspent outputs per creation height or period.
  */
 /**
- * The UTXO set after a block, grouped by the height of the block that created each output.
+ * The UTXO set after a block, grouped by the height of the block that created each output, or by
+ * that block's period when read at an `index`.
  *
  * The set excludes `OP_RETURN` outputs and the genesis coinbase, which are unspendable, and the
  * coinbases of blocks 91812 and 91722 once duplicates at 91842 and 91880 overwrite them; it
@@ -1863,7 +1863,8 @@
  *   times).
  * @property {number} count - Number of unspent outputs.
  * @property {Bitcoin} supply - BTC held by the unspent outputs.
- * @property {UtxoOrigins} origins - Unspent outputs by creation height: entry `i` is what remains of block `i`'s outputs.
+ * @property {UtxoOrigins} origins - Unspent outputs by creation height: entry `i` is what remains of block `i`'s outputs. Read
+ *   at an `index`, by creation period: entry `i` is what remains of period `i`'s.
  */
 /**
  * What blocks `first` through `last` changed in the UTXO set.
@@ -8264,7 +8265,7 @@ class BitviewClient extends BitviewClientBase {
   VERSION = "v0.14.0";
 
   /** The client's content stamp: the SHA-256 of `core.js`, then this file with this value empty, so any other byte of either changes it. */
-  static HASH = "8f22022399562a9770199900056c5e4e116f2b485c36c50cdac01dab35978df9";
+  static HASH = "ae351c7ce21a664f2c78edbf54bc29117f7a23666cc4c59e3a646c2c76d3da56";
 
   INDEXES = /** @type {const} */ ([
     "minute10",
@@ -11040,7 +11041,7 @@ class BitviewClient extends BitviewClientBase {
   /**
    * Recent mempool transactions
    *
-   * Get the last 10 transactions to enter the mempool. Each `value` is the sum of the inputs (outputs plus `fee`).
+   * Get the last 10 transactions to enter the mempool.
    *
    * *[Mempool.space docs](https://mempool.space/docs/api/rest#get-mempool-recent)*
    *
@@ -11100,7 +11101,7 @@ class BitviewClient extends BitviewClientBase {
   /**
    * Projected mempool block
    *
-   * A projected mempool block with its transactions in block order, each in esplora's light shape as `GET /api/mempool/recent` lists them (`txid`, `fee`, `vsize`, `value`, here the sum of the outputs: the whole body is at `GET /api/tx/{txid}`), and its stats, by position as `GET /api/v1/fees/mempool-blocks` lists them: 0 is the next block, packed by Bitview as the rest are. The last one answers 404 while it holds more than a block (what's left of a busy mempool: only its stats are served), as does a block past the projection. The returned `hash` is an opaque content token: poll `GET /api/mempool-blocks/{index}/diff/{hash}` to follow changes instead of refetching the block.
+   * A projected mempool block with its transactions in block order, each in esplora's light shape as `GET /api/mempool/recent` lists them (`txid`, `fee`, `vsize`, `value`: the whole body is at `GET /api/tx/{txid}`), and its stats, by position as `GET /api/v1/fees/mempool-blocks` lists them: 0 is the next block, packed by Bitview as the rest are. The last one answers 404 while it holds more than a block (what's left of a busy mempool: only its stats are served), as does a block past the projection. The returned `hash` is an opaque content token: poll `GET /api/mempool-blocks/{index}/diff/{hash}` to follow changes instead of refetching the block.
    *
    * Endpoint: `GET /api/mempool-blocks/{index}`
    *
@@ -11474,38 +11475,51 @@ class BitviewClient extends BitviewClientBase {
   /**
    * Latest UTXO set
    *
-   * The UTXO set after the latest published block, in the layout of `GET /api/utxo-set/{point}`.
+   * The UTXO set after the latest published block, in the layout of `GET /api/utxo-set/{point}`. `?index=day1` gives today's unspent coins by the UTC day they last moved, about 120 KB instead of 12.6 MB.
    *
    * Endpoint: `GET /api/utxo-set`
+   *
    * @param {object} [options]
+   * @param {Index} [options.index] - Sums `origins` by the period each coin was created in, numbered as the series at this index
+   *   are: a time period (`day1`, `week1`, `month1`, `year1`, ...), `halving_epoch` or
+   *   `difficulty_epoch`. Without it, one entry per block.
    * @param {AbortSignal} [options.signal]
    * @param {(value: Frozen<UtxoSet>) => void} [options.onValue]
    * @param {boolean} [options.cache]
    * @param {boolean} [options.memCache]
    * @returns {Promise<Frozen<UtxoSet>>}
    */
-  async getUtxoSetLatest({ signal, onValue, cache, memCache } = {}) {
-    const path = `/api/utxo-set`;
+  async getUtxoSetLatest({ index, signal, onValue, cache, memCache } = {}) {
+    const params = new URLSearchParams();
+    if (index != null) params.set('index', String(index));
+    const query = params.toString();
+    const path = `/api/utxo-set${query ? '?' + query : ''}`;
     return this.getJson(path, { signal, onValue, cache, memCache });
   }
 
   /**
    * UTXO set at block height or date
    *
-   * The UTXO set after a block (`840000`) or after the last published block of a UTC day (`YYYY-MM-DD`), by creation height. Returns `{ height, hash, date, count, supply, origins }`; entry `i` of `origins.count` and `origins.supply` (BTC) is what remains unspent of block `i`'s outputs.
+   * The UTXO set after a block (`840000`) or after the last published block of a UTC day (`YYYY-MM-DD`), by creation height. Returns `{ height, hash, date, count, supply, origins }`; entry `i` of `origins.count` and `origins.supply` (BTC) is what remains unspent of block `i`'s outputs: about 12.6 MB. With `index`, entry `i` is what remains of the outputs created in period `i` instead, 0 for a period without any: at `day1` (about 120 KB), period 0 is 1 January 2009, two days before the first block, and the last one the point's own day so far.
    *
    * Endpoint: `GET /api/utxo-set/{point}`
    *
    * @param {HeightOrDate} point - Confirmed block height (`840000`) or UTC calendar day (`YYYY-MM-DD`)
    * @param {object} [options]
+   * @param {Index} [options.index] - Sums `origins` by the period each coin was created in, numbered as the series at this index
+   *   are: a time period (`day1`, `week1`, `month1`, `year1`, ...), `halving_epoch` or
+   *   `difficulty_epoch`. Without it, one entry per block.
    * @param {AbortSignal} [options.signal]
    * @param {(value: Frozen<UtxoSet>) => void} [options.onValue]
    * @param {boolean} [options.cache]
    * @param {boolean} [options.memCache]
    * @returns {Promise<Frozen<UtxoSet>>}
    */
-  async getUtxoSet(point, { signal, onValue, cache, memCache } = {}) {
-    const path = `/api/utxo-set/${encodeURIComponent(point)}`;
+  async getUtxoSet(point, { index, signal, onValue, cache, memCache } = {}) {
+    const params = new URLSearchParams();
+    if (index != null) params.set('index', String(index));
+    const query = params.toString();
+    const path = `/api/utxo-set/${encodeURIComponent(point)}${query ? '?' + query : ''}`;
     return this.getJson(path, { signal, onValue, cache, memCache });
   }
 

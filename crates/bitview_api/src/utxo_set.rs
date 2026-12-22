@@ -3,7 +3,8 @@ use bitview_primitives::{Bitcoin, BlockHash, Height};
 use schemars::JsonSchema;
 use serde::{Deserialize, Serialize};
 
-/// The UTXO set after a block, grouped by the height of the block that created each output.
+/// The UTXO set after a block, grouped by the height of the block that created each output, or by
+/// that block's period when read at an `index`.
 ///
 /// The set excludes `OP_RETURN` outputs and the genesis coinbase, which are unspendable, and the
 /// coinbases of blocks 91812 and 91722 once duplicates at 91842 and 91880 overwrite them; it
@@ -20,16 +21,17 @@ pub struct UtxoSet {
     pub count: u64,
     /// BTC held by the unspent outputs.
     pub supply: Bitcoin,
-    /// Unspent outputs by creation height: entry `i` is what remains of block `i`'s outputs.
+    /// Unspent outputs by creation height: entry `i` is what remains of block `i`'s outputs. Read
+    /// at an `index`, by creation period: entry `i` is what remains of period `i`'s.
     pub origins: UtxoOrigins,
 }
 
-/// Columnar unspent amounts indexed by creation height.
+/// Columnar unspent amounts by creation height, or by creation period.
 #[derive(Debug, Clone, Default, Deserialize, Serialize, JsonSchema)]
 pub struct UtxoOrigins {
-    /// Number of unspent outputs per creation height.
+    /// Number of unspent outputs per creation height or period.
     pub count: Vec<u64>,
-    /// BTC held by the unspent outputs per creation height.
+    /// BTC held by the unspent outputs per creation height or period.
     pub supply: Vec<Bitcoin>,
 }
 

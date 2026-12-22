@@ -1195,7 +1195,10 @@ Returns: JSON `Dollars | null`
 
 Latest UTXO set
 
-The UTXO set after the latest published block, in the layout of `GET /api/utxo-set/{point}`.
+The UTXO set after the latest published block, in the layout of `GET /api/utxo-set/{point}`. `?index=day1` gives today's unspent coins by the UTC day they last moved, about 120 KB instead of 12.6 MB.
+
+Parameters:
+- `index` (query, Index, optional): Sums `origins` by the period each coin was created in, numbered as the series at this index are: a time period (`day1`, `week1`, `month1`, `year1`, ...), `halving_epoch` or `difficulty_epoch`. Without it, one entry per block.
 
 Returns: JSON `UtxoSet`
 
@@ -1203,10 +1206,11 @@ Returns: JSON `UtxoSet`
 
 UTXO set at block height or date
 
-The UTXO set after a block (`840000`) or after the last published block of a UTC day (`YYYY-MM-DD`), by creation height. Returns `{ height, hash, date, count, supply, origins }`; entry `i` of `origins.count` and `origins.supply` (BTC) is what remains unspent of block `i`'s outputs.
+The UTXO set after a block (`840000`) or after the last published block of a UTC day (`YYYY-MM-DD`), by creation height. Returns `{ height, hash, date, count, supply, origins }`; entry `i` of `origins.count` and `origins.supply` (BTC) is what remains unspent of block `i`'s outputs: about 12.6 MB. With `index`, entry `i` is what remains of the outputs created in period `i` instead, 0 for a period without any: at `day1` (about 120 KB), period 0 is 1 January 2009, two days before the first block, and the last one the point's own day so far.
 
 Parameters:
 - `point` (path, HeightOrDate, required): Confirmed block height (`840000`) or UTC calendar day (`YYYY-MM-DD`)
+- `index` (query, Index, optional): Sums `origins` by the period each coin was created in, numbered as the series at this index are: a time period (`day1`, `week1`, `month1`, `year1`, ...), `halving_epoch` or `difficulty_epoch`. Without it, one entry per block.
 
 Returns: JSON `UtxoSet`
 
@@ -2445,8 +2449,8 @@ Returns: JSON `BlindbitUtxo[]`
 
 ### `UtxoOrigins`
 
-- `count`: `integer[]` (required) — Number of unspent outputs per creation height.
-- `supply`: `Bitcoin[]` (required) — BTC held by the unspent outputs per creation height.
+- `count`: `integer[]` (required) — Number of unspent outputs per creation height or period.
+- `supply`: `Bitcoin[]` (required) — BTC held by the unspent outputs per creation height or period.
 
 ### `UtxoSet`
 
@@ -2455,7 +2459,7 @@ Returns: JSON `BlindbitUtxo[]`
 - `date`: `Date` (required) — UTC date of the represented block's monotonic timestamp (the running maximum of block times).
 - `count`: `integer` (required) — Number of unspent outputs.
 - `supply`: `Bitcoin` (required) — BTC held by the unspent outputs.
-- `origins`: `UtxoOrigins` (required) — Unspent outputs by creation height: entry `i` is what remains of block `i`'s outputs.
+- `origins`: `UtxoOrigins` (required) — Unspent outputs by creation height: entry `i` is what remains of block `i`'s outputs. Read at an `index`, by creation period: entry `i` is what remains of period `i`'s.
 
 ### `UtxoSetDiff`
 

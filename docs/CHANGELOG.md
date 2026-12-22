@@ -42,12 +42,30 @@ All notable changes to Bitview will be documented in this file.
   Esplora give it; it was the sum of the outputs, which is now `value - fee`. Projected mempool blocks keep the
   outputs' sum, as mempool.space lists them.
 
+#### Rust client
+
+- `get_utxo_set_latest` and `get_utxo_set` take an optional `index` (below): pass `None` for the answer they gave. The
+  JavaScript client takes it in its options and the Python one as a keyword, so calls to those need no change.
+
 ### Website
 
 - Explorer: a shared link previews as the block, transaction or address it opens, and search engines read each as a page
   of its own (its title, description and canonical address are in the page as served, no script needed). An address
   written another way (`/explorer/block/0900000`, a transaction id in capitals, a slash at the end) answers 308 to the
   one way, and one that no block, transaction or address could have answers 404 (both were 200).
+
+### API
+
+- `/api/utxo-set` and `/api/utxo-set/{point}` take `?index=`, a time period (`day1`, `week1`, `month1`, `year1`, ...),
+  `halving_epoch` or `difficulty_epoch`: `origins` then has one entry per period, what is still unspent of the coins
+  created in it, 0 for a period without any. Entries line up with the series at that index (`day1`'s first is 1 January
+  2009). At `day1` the latest set is 118 KB instead of 12.7 MB (56 KB against 5.3 MB gzipped), built in 0.4 ms instead
+  of 2.9. Without `index` the answers are unchanged.
+
+### MCP
+
+- `read_api` reads the UTXO set by period (`get_utxo_set_latest` and `get_utxo_set` with an `index`), which it left out
+  while the set came only by block, 12 MB at a time.
 
 ### Performance
 
