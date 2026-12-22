@@ -1068,10 +1068,11 @@
         }
       }
 
-      /* (On a wide screen that isn't tall, the stack leaves some of it free: its line, its answer and its taps stay in sight together.) */
+      /* (On a wide screen that isn't tall, the stack leaves some of it free: its line, its answer and its taps stay in sight
+         together. At its least the picture between them keeps 140 px, so the parts' names clear the line at the top.) */
       @media (min-width: 900px) {
         .stack {
-          --tall: clamp(400px, calc(100svh - var(--bar) - 72px), 780px);
+          --tall: clamp(416px, calc(100svh - var(--bar) - 72px), 780px);
         }
       }
 
@@ -3671,8 +3672,9 @@
         };
       };
 
-      /** The room over the stack for its answer, and under it for the days and the taps. */
-      const OVER = 130, UNDER = 130;
+      /** The room over the stack for its answer, and under it for the days and the taps. (Over: the answer's 121 px, its
+       * lines never wrapping, and the 25 px the focused grip reaches above its line, so the two never meet.) */
+      const OVER = 146, UNDER = 130;
       /**
        * The stack of coins in play, standing, the cheapest at the bottom: the ground's layers are its slices, and the
        * price is a line across it that a hand pulls down: the coins over it are at a loss, and go dark. Under the
