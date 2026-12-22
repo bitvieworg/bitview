@@ -125,6 +125,7 @@ All notable changes to Bitview will be documented in this file.
 - Series descriptions no longer carry notes meant for programmers (client type names, how a value is stored, the plugin
   computing it, "the predicate"), on 1,233 series.
 - About's links that stand alone were hard to tap on a phone; each now takes a finger's height, with the page looking as before.
+- Sponsors' “X” link was one letter wide and hard to tap; the sign-off's links now take a finger's size, with the line looking as before.
 
 ## [v2026.12.2](https://github.com/bitvieworg/bitview/releases/tag/v2026.12.2) - 2026-12-21
 
