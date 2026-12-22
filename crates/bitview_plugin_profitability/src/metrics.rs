@@ -39,12 +39,12 @@ pub struct Metrics<M: StorageMode = Rw> {
 #[derive(Clone, Traversable)]
 struct Band {
     /// Outputs are placed by their creation price rounded to four significant digits of cents
-    /// (exact under $100, then steps of at most 0.1%); a band's edge rounds up to that grid, and
-    /// the spot's own grid price counts as profit.
+    /// (exact under $100, then steps of at most 0.1%), and a band's edge rounds up to that grid; but
+    /// profit and loss are told apart at the exact prices, an output created at spot being in profit.
     supply: BandSupply,
     /// Outputs are placed by their creation price rounded to four significant digits of cents
-    /// (exact under $100, then steps of at most 0.1%); a band's edge rounds up to that grid, and
-    /// the spot's own grid price counts as profit.
+    /// (exact under $100, then steps of at most 0.1%), and a band's edge rounds up to that grid; but
+    /// profit and loss are told apart at the exact prices, an output created at spot being in profit.
     capital: BandCapital,
 }
 

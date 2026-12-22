@@ -67,6 +67,11 @@ All notable changes to Bitview will be documented in this file.
   significant digits, so for coins under six months old the part just in profit could exceed all that is in profit:
   31.5% against 24.2% of short-term holders' awake supply at block 770,241. Every past value follows the new definition;
   the totals within 5% are unchanged.
+- Changed definition: the profit and loss bands (`{profit,loss}_0_to_10_percent_*`, and for short- and long-term holders
+  `{sth,lth}_{profit,loss}_0_to_10_percent_*`) meet at the exact price too, so the bands in profit add up to all supply
+  in profit. They met at the rounded price, which added coins just in loss to the profit side. By day in 2026, for all
+  holders, 340 of 355 days differ, 3 of them by more than half a point of supply; for short-term holders 270 days, 15 by
+  more than half a point and one by 4. Every past value follows the new definition; the other 23 bands are unchanged.
 - `patoshi_supply`, with its dollars and market cap (`patoshi_supply_usd`, `patoshi_market_cap`), was 50 BTC too high at
   every block: it counted the first block's reward, which can never be spent and which the circulating and the exposed
   supply leave out. The first block still counts as Patoshi's. Every past value is corrected.

@@ -26,5 +26,6 @@ profit/loss lives in Holders, which also publishes the cost-basis series.
 Creation prices sit on the shared price index's grid, four significant digits of
 the price in cents (exact under $100, at most 0.05% off above). Each band edge, the
 spot scaled by an exact rational factor, rounds up to the next grid price (never to
-whole cents first), and the spot's own grid price counts as profit: break-even
-belongs to the profit side. Long-term totals are all minus short-term, before cents rounding.
+whole cents first). Break-even alone is cut at the exact spot, an output created at it being in
+profit, so the bands in profit add up to `supply_in_profit`. Long-term totals are all minus
+short-term, before cents rounding.
