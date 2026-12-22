@@ -11,8 +11,8 @@
     <!-- /launch -->
     <!-- modules -->
     <link rel="modulepreload" fetchpriority="low" href="/bedrock/ground.js" />
-    <link rel="modulepreload" fetchpriority="low" href="/studio/palette.js" />
     <link rel="modulepreload" fetchpriority="low" href="/modules/bitcoin-amount/index.js" />
+    <link rel="modulepreload" fetchpriority="low" href="/studio/palette.js" />
     <link rel="modulepreload" fetchpriority="low" href="/modules/bitview-charts/timeline.js" />
     <link rel="modulepreload" fetchpriority="low" href="/modules/bitview-charts/controller.js" />
     <link rel="modulepreload" fetchpriority="low" href="/modules/bitview-charts/pane.js" />
@@ -437,13 +437,6 @@
       :focus-visible {
         outline: 2px solid currentColor;
         outline-offset: 2px;
-      }
-
-      /* The screen's height with the browser's bars showing, which scrolling doesn't change: the pictures are sized from it. */
-      #screen {
-        position: absolute;
-        height: 100svh;
-        visibility: hidden;
       }
 
       /* The first screen over the bar: the answer as tall as its sizers make it, which say where, how many and how rare,
@@ -1084,6 +1077,7 @@
 
       /* The handle: a line's round grip, the one part of a picture a finger moves. */
       .grip {
+        --held: #0b1115;
         position: absolute;
         z-index: 2;
         display: grid;
@@ -1100,10 +1094,10 @@
           content: "";
           width: 38px;
           height: 38px;
-          border: 2.5px solid var(--held, #0b1115);
+          border: 2.5px solid var(--held);
           border-radius: 50%;
           background: #f4f1ea
-            repeating-linear-gradient(var(--turn, 0deg), transparent 0 3px, var(--held, #0b1115) 3px 4.5px, transparent 4.5px 7px) center / 14px 14px no-repeat;
+            repeating-linear-gradient(var(--turn, 0deg), transparent 0 3px, var(--held) 3px 4.5px, transparent 4.5px 7px) center / 14px 14px no-repeat;
           box-shadow: 0 1px 6px rgb(0 0 0 / 0.35);
         }
 
@@ -1125,7 +1119,7 @@
           outline: none;
 
           &::before {
-            outline: 2.5px solid var(--held, #0b1115);
+            outline: 2.5px solid var(--held);
             outline-offset: 3px;
             box-shadow: 0 0 0 3px #f4f1ea, 0 1px 6px rgb(0 0 0 / 0.35);
           }
@@ -1749,7 +1743,6 @@
   </head>
 
   <body data-top>
-    <i id="screen" aria-hidden="true"></i>
     <main>
       <div class="first" id="first">
       <section class="hero" id="hero" style="padding: 0">
@@ -2164,7 +2157,6 @@
 
     <script type="module">
       import { Ground, COLORS, OPEN, prepare } from "/bedrock/ground.js";
-      import { OKLCH } from "/studio/palette.js";
       import { coins as btcOf, usd as dollarsOf, share as percentOf, worthAt } from "/modules/bitcoin-amount/index.js";
       // The top chart's grain made while the first reads are on their way, at the chart's own pixel density.
       prepare(devicePixelRatio || 1);
@@ -2368,8 +2360,10 @@
       const weekOf = (/** @type {number} */ day) => Math.floor((day + 3) / 7), dayOfWeek = (/** @type {number} */ week) => week * 7 - 3;
       /** Where a full read starts: by day, the ranking's start, before which there's nothing on this page; by week, the count's. */
       const STARTS = /** @type {Record<string, number>} */ ({ day1: RANKED, week1: weekOf(FROM) });
+      /** The price's series: each day's open, high, low and close. */
+      const PRICE = "price_ohlc";
       /** What a value of a series weighs in that count, its size in bytes: 32 for the price's four numbers; any other is taken as 16, twice a number's 8, so a span stays under the cap. */
-      const weights = /** @type {Map<string, number>} */ (new Map());
+      const sizeOf = (/** @type {string} */ id) => (id === PRICE ? 32 : 16);
       /**
        * Whole series, each as one column per number of a value (the price's four: open, high, low, close), by day or
        * week from the start of the index's count, NaN where none. The series of a turn go out together, 32 to a read and
@@ -2378,7 +2372,7 @@
       const fullRead = batched(async (index, ids) => {
         const step = index === "week1" ? weekOf : (/** @type {number} */ day) => day, start = STARTS[index], end = step(dayOf(Date.now())) + 2, out = /** @type {Float64Array[][]} */ ([]);
         for (const group of grouped(ids)) {
-          const span = Math.floor(WEIGHT / group.reduce((sum, id) => sum + (weights.get(id) ?? 16), 0)), spans = [];
+          const span = Math.floor(WEIGHT / group.reduce((sum, id) => sum + sizeOf(id), 0)), spans = [];
           for (let from = start; from < end; from += span) spans.push(json(`/api/series/bulk?index=${index}&start=${from}${from + span < end ? `&end=${from + span}` : ""}&series=${group}`));
           const parts = await Promise.all(spans);
           group.forEach((id, i) => {
@@ -2399,7 +2393,7 @@
         return out;
       });
       /** @returns {Promise<Float64Array[]>} */
-      const columns = (/** @type {string} */ id, index = "day1", weight = 16) => kept(`${index} ${id}`, () => (weights.set(id, weight), fullRead(index, id)));
+      const columns = (/** @type {string} */ id, index = "day1") => kept(`${index} ${id}`, () => fullRead(index, id));
       const series = async (/** @type {string} */ id, index = "day1") => (await columns(id, index))[0];
       /** Series' values on one day, the asks of a turn together, 32 to a read. One with no value that day fails alone. */
       const dayRead = batched(async (day, ids) => {
@@ -2429,14 +2423,14 @@
         if (last <= first) throw new Error("the floors: none read");
         return { first, from: FROM, last };
       };
-      const ohlc = () => columns("price_ohlc", "day1", 32);
+      const ohlc = () => columns(PRICE);
       /** Each day's depth, the server's (rule 4 at the day's last block; 0 above the rock and before the floors). */
       const depthsOf = (/** @type {typeof pair} */ { weight, version }) => series(`bedrock_${weight}_${version}_in_loss_share_depth`).then((day) => new Uint8Array(day));
+      /** The series of a way's ground, the highest edge first: the highest price so far, the ten slices over the rock, the seven floors. */
+      const edgeIds = (/** @type {typeof pair} */ { weight, version }) => ["price_ath", ...LEVELS.map((k) => `bedrock_${weight}_cost_basis_above_p95_${version}_floor_${k}`), ...FLOORS.map((k) => `bedrock_${weight}_${version}_floor_${k}`)];
       /** The price and the ground under it, day by day, for one pair of choices: all the first screen reads. */
       const readDays = (/** @type {typeof pair} */ way) => kept(`days ${way.weight} ${way.version}`, async () => {
-        const { weight, version } = way;
-        const ids = ["price_ath", ...LEVELS.map((k) => `bedrock_${weight}_cost_basis_above_p95_${version}_floor_${k}`), ...FLOORS.map((k) => `bedrock_${weight}_${version}_floor_${k}`)];
-        const [price, deep, ...read] = await Promise.all([ohlc(), depthsOf(way), ...ids.map((id) => series(id))]), { first, from, last } = framed(price[3], read, read[EARTH]);
+        const [price, deep, ...read] = await Promise.all([ohlc(), depthsOf(way), ...edgeIds(way).map((id) => series(id))]), { first, from, last } = framed(price[3], read, read[EARTH]);
         // The price from the first halving on, as every span on the page; the ground from its first day, as a long moving
         // average is drawn once its window is whole. The ground alone starts a day early, at the first day's: zoomed out,
         // a band's pixel column draws its last day, so at the left edge it needs one before.
@@ -2503,8 +2497,6 @@
         }
       }
 
-      /** The series of a way's ground, the highest edge first: the highest price so far, the ten slices over the rock, the seven floors. */
-      const edgeIds = (/** @type {typeof pair} */ { weight, version }) => ["price_ath", ...LEVELS.map((k) => `bedrock_${weight}_cost_basis_above_p95_${version}_floor_${k}`), ...FLOORS.map((k) => `bedrock_${weight}_${version}_floor_${k}`)];
       /**
        * A way's share in profit on each day, and its ranks on the last: the share at each floor (`marks`, the server's),
        * the share at each of the ground's edges (`shares`: every coin at the highest price so far, the coins above the rock
@@ -3331,6 +3323,14 @@
         g.beginPath(), g.roundRect(left, y - half, wide, 2 * half, half), (g.fillStyle = CREAM), g.fill(), (g.strokeStyle = NIGHT), (g.lineWidth = 1.5), g.stroke();
         (g.fillStyle = NIGHT), (g.textAlign = "left"), (g.textBaseline = "middle"), g.fillText(text, left + 9, y + 0.5);
       };
+      /** A tag centred on its line, kept within a picture `w` wide. */
+      const taggedOver = (/** @type {CanvasRenderingContext2D} */ g, /** @type {string} */ text, /** @type {number} */ x, /** @type {number} */ y, /** @type {number} */ w) => {
+        g.font = `700 13px ${FONT}`;
+        const wide = g.measureText(text).width + 18;
+        tagged(g, text, clamp(x - wide / 2, 0, w - wide), y);
+      };
+      /** A layer's colour, as a patch at the start of its row. */
+      const patched = (/** @type {CanvasRenderingContext2D} */ g, /** @type {number} */ layer, /** @type {number} */ y) => { (g.fillStyle = COLORS[layer - 1]), g.fillRect(0, y - 8, 16, 16), (g.strokeStyle = ink(0.3)), (g.lineWidth = 1), g.strokeRect(0.5, y - 7.5, 15, 15); };
       /** The years under a picture of the days `first` to `last`: a tick at each start of a year in it, and one name in so many, the same all along, counted from the first. */
       const yearsAcross = (/** @type {CanvasRenderingContext2D} */ g, /** @type {(day: number) => number} */ X, /** @type {number} */ base, /** @type {number} */ w, /** @type {number} */ first, /** @type {number} */ last) => {
         const from = yearOf(first - 1) + 1, to = yearOf(last), start = (/** @type {number} */ year) => X(dayOf(Date.UTC(year, 0, 1))), each = Math.max(1, Math.ceil(50 / (start(from + 1) - start(from))));
@@ -3408,15 +3408,14 @@
        * The handle: a round grip on a line, the one part of a picture a finger moves. Dragged along `axis` it tells `to`
        * where it is in the picture, px; the arrow keys `step`. A mouse can also press anywhere in the picture.
        * @param {HTMLElement} box
-       * @param {{ axis: "x" | "y", name: string, to: (px: number) => void, step: (by: number) => void, most?: number, hue?: string, ends?: [number, number] }} how (`most`: its highest value; `hue`: what it holds, when not the price; `ends`: the px at each end of the box the line never goes into)
+       * @param {{ axis: "x" | "y", name: string, to: (px: number) => void, step: (by: number) => void, most?: number, ends?: [number, number] }} how (`most`: its highest value; `ends`: the px at each end of the box the line never goes into)
        * @returns {(at: number, now: number, text: string) => void} puts the grip where its line is, `at` from 0 to 1 of the
        *   way between the ends, and says its value: the grip is placed by the page from that, so it's right before the
        *   picture is painted and at every size
        */
-      const handle = (box, { axis, name, to, step, most = 100, hue = "", ends = [0, 0] }) => {
+      const handle = (box, { axis, name, to, step, most = 100, ends = [0, 0] }) => {
         const grip = box.appendChild(document.createElement("div")), upright = axis === "y";
         (grip.className = "grip"), (grip.dataset.axis = axis), (grip.tabIndex = 0), (grip.id = `${box.id}-grip`);
-        if (hue) grip.dataset.hue = hue;
         letGo(() => grip.remove());
         for (const [key, value] of Object.entries({ role: "slider", "aria-label": name, "aria-orientation": upright ? "vertical" : "horizontal", "aria-valuemin": "0", "aria-valuemax": String(most) })) grip.setAttribute(key, value);
         const where = (/** @type {PointerEvent} */ event, /** @type {Element} */ of = box) => { const r = of.getBoundingClientRect(); return upright ? event.clientY - r.top : event.clientX - r.left; };
@@ -3855,7 +3854,7 @@
         };
       };
       /** A length on the canvas's own device pixels, so touching shapes meet on a pixel's edge and no seam opens between them. */
-      const snap = (/** @type {number} */ px) => { const dpr = Math.min(3, devicePixelRatio || 1); return Math.round(px * dpr) / dpr; };
+      const snap = (/** @type {number} */ px) => { const dpr = dprNow(); return Math.round(px * dpr) / dpr; };
       /** The spans of price a pile's column may cover: round, so a column says "$500 of price". How wide a column is drawn, CSS px: wide enough that the pile reads as steps, not grain. */
       const SPANS = [100, 200, 250, 500, 1000, 2000, 2500, 5000], COLUMN = 6;
       /** How strong every coin's outline is on the two piles' picture: enough to trace the rim, not to compete with the fills. */
@@ -4161,7 +4160,7 @@
         /** Where the stack stands: at the grid's left edge. The days start where it ends. */
         const edgeOf = (/** @type {number} */ w) => (w < 720 ? 0 : Math.max(20, Math.round((w - 1120) / 2)));
         const back = laid("days", (g, w, h, dpr) => {
-          const x0 = edgeOf(w), left = x0 + STACK, base = h - FOOT, { least, mean } = columns(w - left), Y = Ys(h);
+          const x0 = edgeOf(w), left = x0 + STACK, base = h - FOOT, { mean } = columns(w - left), Y = Ys(h);
           // Today's stack and the days, in one ground: a day is as high as its share and wears the layer that share is
           // in today, so the stack is the days' ruler to the pixel.
           // Shared tiles, cut to the stack and the days after (the ground is first on its sheet), as in the pile.
@@ -4179,7 +4178,7 @@
           back(g, w, h, dpr);
           const Y = Ys(h), at = price.get(), share = m.pile.share(at), y = Math.round(Y(share)), x0 = edgeOf(w), left = x0 + STACK, base = h - FOOT, { mean } = columns(w - left);
           // Over the line, the days that didn't end under it: faded, so the part the line counts stands at full strength.
-          (g.globalAlpha = 1 - DIMMED), (g.fillStyle = night ? "#181b1e" : "#ffffff"), g.fillRect(left, Y(100), w - left, y - Y(100)), (g.globalAlpha = 1);
+          (g.globalAlpha = 1 - DIMMED), (g.fillStyle = page()), g.fillRect(left, Y(100), w - left, y - Y(100)), (g.globalAlpha = 1);
           // Where the rock starts today, carried across from the stack: the one of its layers the days are read against.
           const rock = Math.round(Y(m.marks[0])) + 0.5;
           g.setLineDash([2, 4]), g.beginPath(), g.moveTo(left, rock), g.lineTo(w, rock), (g.strokeStyle = ink(0.7)), (g.lineWidth = 1.5), g.stroke(), g.setLineDash([]);
@@ -4491,7 +4490,7 @@
           table.forEach((row, k) => {
             const y = Math.round(HEAD + (k + 0.5) * ROW);
             // Each layer by a patch of its colour; the sum on a band of its own.
-            if (row.layer) (g.fillStyle = COLORS[row.layer - 1]), g.fillRect(0, y - 8, 16, 16), (g.strokeStyle = ink(0.3)), (g.lineWidth = 1), g.strokeRect(0.5, y - 7.5, 15, 15);
+            if (row.layer) patched(g, row.layer, y);
             else (g.fillStyle = ink(0.08)), g.fillRect(0, y - ROW / 2 + 2, w, ROW - 4);
             words(g, row.name, row.layer ? 26 : 6, y, { size: 13, weight: row.layer ? 500 : 700, color: ink(row.layer ? 0.7 : 1) });
             // (The column the version counts is the heavy one.)
@@ -4500,7 +4499,6 @@
         });
       }
 
-      /* Which coins count. */
       /* Which coins count. */
 
       /** Coins by how long ago they last moved: the server's 23 ages, the newest first, each with its name. */
@@ -4577,7 +4575,7 @@
        */
       const aged = (/** @type {HTMLElement} */ box, /** @type {(g: CanvasRenderingContext2D, w: number, base: number, k: number) => void} */ paint, /** @type {(k: number) => string} */ tell) => {
         const age = inHand.age, last = AGES.length - 1;
-        const place = handle(box, { axis: "x", name: "The age of the coins in hand", most: last, hue: "age", to: (px) => age.set(across(box.clientWidth).at(px)), step: (by) => age.set(clamp(age.get() - by, 0, last)) });
+        const place = handle(box, { axis: "x", name: "The age of the coins in hand", most: last, to: (px) => age.set(across(box.clientWidth).at(px)), step: (by) => age.set(clamp(age.get() - by, 0, last)) });
         // (The grip's disc begins under the names: its centre lies 46 px under the line.)
         box.style.setProperty("--grip", `calc(100% - ${AGES_ROOM - 18}px)`);
         drawn(box, (g, w, h) => {
@@ -4715,7 +4713,8 @@
         const done = bottomsSplit(d).compared.filter((v) => !v.on), lows = done.map((v) => v.low), said = (/** @type {number} */ v) => (v < 500 ? "nothing" : amount(v));
         const at = (/** @type {number} */ kept, /** @type {number} */ day) => out(kept, Math.min(n - 1, weekOf(day) - start));
         // (Each by its visit's name, as the visits are listed: two can end in one year.)
-        say(scope, { drifted: `A cut at 10 years left out ${[...lows.map((day, k) => `${said(at(20, day))} in ${spanned(done[k])}`), `${coins(now(20))} today`].join(", ").replace(/, ([^,]*)$/, " and $1")}` });
+        const [, [years, middle]] = CUTS;
+        say(scope, { drifted: `A cut at ${years} years left out ${[...lows.map((day, k) => `${said(at(middle, day))} in ${spanned(done[k])}`), `${coins(now(middle))} today`].join(", ").replace(/, ([^,]*)$/, " and $1")}` });
         const pressed = taps(scope, Object.fromEntries(CUTS.map(([years, kept]) => [years, kept])), cut.get, cut.set);
         drawn($("left"), (g, w, h) => {
           const right = 66, top = 30, base = h - 26, most = now(oldest), picked = cut.get(), X = (/** @type {number} */ day) => ((day - d.from) / (d.last - d.from)) * (w - right), Y = (/** @type {number} */ v) => base - (v / most) * (base - top);
@@ -4836,7 +4835,7 @@
       }
 
       /** The two weights of each age as two rows of bars of 100 on one scale, Awake's over Mobile's, and the difference alone under them. Each row says the age in hand's. */
-      function differPlate(/** @type {Model} */ m, /** @type {Aged} */ { ages, sides }) {
+      function differPlate(/** @type {Aged} */ { ages, sides }) {
         const scope = $("two-counts"), gaps = ages.map((a) => 100 * (a.mobile - a.awake)), widest = Math.max(...gaps), GAPS = 44;
         say(scope, {
           more: `${millions(sides.awake.inPlay)} coins are in play by wakefulness, ${millions(sides.mobile.inPlay)} by mobility.`,
@@ -4865,7 +4864,7 @@
        * them, with its value where it began and every four years, each named with its year, and today. Under it every age's bar of 100, filled as far as its weight today, with a line
        * across it where its weight stood when the count began: none where no coin was that old yet.
        */
-            function sincePlate(/** @type {Days} */ d, /** @type {Aged} */ { ages }, /** @type {Float64Array[]} */ read) {
+      function sincePlate(/** @type {Days} */ d, /** @type {Aged} */ { ages }, /** @type {Float64Array[]} */ read) {
         // (A weight is never below 0: anything else is a week with none, before any coin was that old.)
         const scope = $("every-block"), start = weekOf(d.from), weeks = read.map((a) => a.subarray(start)), n = Math.min(weekOf(d.last) - start, ...weeks.map((a) => a.length)), none = (/** @type {number | undefined} */ v) => !(/** @type {number} */ (v) >= 0);
         const marks = /** @type {number[]} */ ([]);
@@ -5011,8 +5010,7 @@
             words(g, `Rock: under ${tenth(line)}`, start, below, { align: "center", weight: 700, color: ink() });
             words(g, tenth(lo * line), 0, below), words(g, tenth(hi * line), w, below, { align: "right" });
             lined(g, () => (g.moveTo(x, band - 4), g.lineTo(x, band + thick + 4)));
-            g.font = `700 13px ${FONT}`;
-            tagged(g, said, clamp(x - (g.measureText(said).width + 18) / 2, 0, w - g.measureText(said).width - 18), band - 20);
+            taggedOver(g, said, x, band - 20, w);
             words(g, `As few on ${rare(one)}`, 0, below + 24, { size: 13, weight: 700, color: ink() });
           });
         });
@@ -5023,7 +5021,7 @@
         const marked = THRESHOLDS.map((k) => `bedrock_${way.weight}_${way.version}_in_profit_share_threshold_${k}`), lossId = `${way.weight}_${way.version}_in_loss_share`;
         const [price, depth, high, facts] = await Promise.all([ohlc(), depthsOf(way), series("price_ath"), values([...edgeIds(way), lossId, ...marked], d.last)]), close = price[3];
         const edges = facts.slice(0, EARTH + FLOORS.length), loss = facts[EARTH + FLOORS.length], marks = facts.slice(EARTH + FLOORS.length + 1);
-        return { way, edges, rock: edges[EARTH], floors: edges.slice(EARTH), today: 100 - loss, marks, line: marks[0], price: close[d.last], visits: visitsOf({ depth, edges: [high], first: d.first, last: d.last }).filter((v) => v.from >= BEARS_FROM).length };
+        return { way, edges, rock: edges[EARTH], today: 100 - loss, marks, line: marks[0], price: close[d.last], visits: visitsOf({ depth, edges: [high], first: d.first, last: d.last }).filter((v) => v.from >= BEARS_FROM).length };
       });
       /** @typedef {Awaited<ReturnType<typeof readWay>>} Way */
       /** A way's name as a picture's head, each choice in its ink ("Capital, Mobile"), from `x`; returns where it ends. */
@@ -5068,8 +5066,7 @@
             lined(g, () => (g.moveTo(x, band - 4), g.lineTo(x, band + thick + 4)));
           });
           const said = `Today · ${usd(price)}`;
-          g.font = `700 13px ${FONT}`;
-          tagged(g, said, clamp(x - (g.measureText(said).width + 18) / 2, 0, w - g.measureText(said).width - 18), 13);
+          taggedOver(g, said, x, 13, w);
           const step = stepFor(to - from);
           for (let mark = Math.ceil(from / step) * step; mark < to; mark += step) (g.fillStyle = ink(0.3)), g.fillRect(Math.round(X(mark)), h - AXIS, 1, 5), words(g, `$${mark / 1000}k`, clamp(X(mark), 16, w - 16), h - AXIS + 15, { align: "center" });
         });
@@ -5176,7 +5173,7 @@
           rows.forEach((row, k) => {
             const y = Math.round(top + (k + 0.5) * step), weight = row.layer ? 500 : 700;
             // Each part by a patch of its colour; today's price by its line.
-            if (row.layer) (g.fillStyle = COLORS[row.layer - 1]), g.fillRect(0, y - 8, 16, 16), (g.strokeStyle = ink(0.3)), (g.lineWidth = 1), g.strokeRect(0.5, y - 7.5, 15, 15);
+            if (row.layer) patched(g, row.layer, y);
             else (g.fillStyle = ink(0.08)), g.fillRect(0, y - step / 2 + 2, w, step - 4), lined(g, () => (g.moveTo(2, y), g.lineTo(16, y)));
             words(g, row.name, 26, y, { size: 13, weight, color: ink(row.layer ? 0.7 : 1) }), words(g, usd(row.price), 88, y, { size: 15, weight: 700, color: ink() });
             words(g, tenth(row.share), w - 116, y, { align: "right", size: 13, weight, color: ink() }), words(g, days(row.share), w - 6, y, { align: "right", size: 13, weight, color: ink() });
@@ -5249,7 +5246,7 @@
           piece("in-play", [model, ages, got.plain], sumPlate),
           piece("by-weight", [model, ages], bothPlate),
           piece("ways", [ages], waysPlate),
-          piece("two-counts", [model, ages], differPlate),
+          piece("two-counts", [ages], differPlate),
           piece("every-block", [ages, got.since], (a, weeks) => sincePlate(d, a, weeks)),
           piece("four-steps", [model, ages], (m, a) => modelPlate(d, m, a)),
           piece("own-rock", [got.versions], versionsPlate),
@@ -5312,8 +5309,6 @@
         }
       };
 
-      let ready = false;
-      const launched =() => { if (!ready) (ready = true), /** @type {any} */ (window).bitviewLaunch?.ready(); };
       const failed = (/** @type {unknown} */ error) => {
         console.error(error);
         const box = $("failed"), again = document.createElement("button");
@@ -5346,7 +5341,7 @@
         } catch (error) {
           failed(error);
         } finally {
-          launched();
+          /** @type {any} */ (window).bitviewLaunch?.ready();
         }
       }
 
