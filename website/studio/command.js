@@ -733,12 +733,14 @@ function columnsOf(values, columns) {
   return points;
 }
 
+/** A point as a number: candles by their close. */
+const closeOf = (/** @type {any} */ value) => ((each) => (each == null ? NaN : Number(each)))(Array.isArray(value) ? value[3] : value);
 /** Each spark has its own fill id: two panels can show at once (a phone's sheet, the pane behind). */
 let sparksDrawn = 0;
-function drawSpark(/** @type {Element} */ panel, values, unit, color = css("--ink"), /** @type {((i: number) => string | null) | null} */ tint = null) {
+function drawSpark(/** @type {Element} */ panel, values, unit, color = css("--ink"), /** @type {((i: number) => string | null) | null} */ tint = null, latest = /** @type {number | undefined} */ (undefined)) {
   const finite = values.filter(Number.isFinite), caption = /** @type {HTMLElement} */ (panel.querySelector(".spark-caption")), spark = /** @type {SVGElement} */ (panel.querySelector(".spark"));
   if (finite.length < 2) return void (caption.textContent = finite.length || values.length < 2 ? "No history yet" : "Every value is infinite or undefined");
-  caption.textContent = format(finite.at(-1), unit);
+  caption.textContent = format(latest ?? finite.at(-1), unit);
   const logScale = unit === "usd" && finite.every((value) => value > 0);
   const scaled = logScale ? values.map(Math.log10) : values;
   const [lo, hi] = rangeOf(scaled);
@@ -901,9 +903,9 @@ function previewSeries(/** @type {HTMLElement} */ panel, /** @type {string} */ n
               </dl></div>`;
       const index = meta.indexes.includes("week1") ? "week1" : meta.indexes.includes("day1") ? "day1" : null;
       if (!index) return void (/** @type {HTMLElement} */ (panel.querySelector(".spark-caption")).textContent = "—");
-      const key = `${name}@${index}`, count = index === "week1" ? 520 : 1500;
-      const tail = () => {
-        const kept = sparks.get(key);
+      const count = index === "week1" ? 520 : 1500;
+      const tail = (/** @type {string} */ index, /** @type {number} */ count) => {
+        const key = `${name}@${index}`, kept = sparks.get(key);
         if (kept) return lastUsed(sparks, key, kept);
         const asked = client.seriesEndpoint(name, /** @type {"day1"} */ (index)).last(count).fetch().catch((error) => {
           sparks.delete(key);
@@ -913,10 +915,15 @@ function previewSeries(/** @type {HTMLElement} */ panel, /** @type {string} */ n
         while (sparks.size > 100) sparks.delete(sparks.keys().next().value);
         return asked;
       };
-      const held = loads.get(key);
-      const response = await (held ? lastUsed(loads, key, held).then((data) => ({ data: data.data.slice(-count) }), tail) : tail());
+      const key = `${name}@${index}`, held = loads.get(key);
+      // (What is counted per period, fees say, is a week's sum at a week's point: its latest is the day's, or unknown.)
+      const daily = meta.accumulation === "flow" && index === "week1" && meta.indexes.includes("day1");
+      const [response, latest] = await Promise.all([
+        held ? lastUsed(loads, key, held).then((data) => ({ data: data.data.slice(-count) }), () => tail(index, count)) : tail(index, count),
+        daily ? tail("day1", 7).then(({ data }) => data.map(closeOf).findLast(Number.isFinite) ?? NaN, () => NaN) : undefined,
+      ]);
       if (!still()) return;
-      drawSpark(panel, response.data.map((value) => (Array.isArray(value) ? value[3] : value)).map((value) => (value == null ? NaN : Number(value))), unit);
+      drawSpark(panel, response.data.map(closeOf), unit, undefined, null, latest);
     } catch (error) {
       if (still()) panel.innerHTML = `${head}<div class="error-box">${escapeHtml(failure(error))}</div>`;
     }
