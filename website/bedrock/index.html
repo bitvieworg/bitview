@@ -371,7 +371,9 @@
         /* One grid under the chart: words and pictures start at the same left edge, the words keep a column of it, and
            the main pictures run from one edge of the screen to the other. */
         --col: 692px;
-        --side: max(20px, calc(50% - 560px));
+        /* (A phone on its side puts its island in the side's inset, and the pictures run under it: words and buttons stay out.) */
+        --edge: max(20px, env(safe-area-inset-left), env(safe-area-inset-right));
+        --side: max(var(--edge), calc(50% - 560px));
       }
 
       *,
@@ -526,8 +528,8 @@
       .title {
         position: absolute;
         top: calc(48px + env(safe-area-inset-top));
-        left: max(var(--side), env(safe-area-inset-left));
-        right: max(20px, env(safe-area-inset-right));
+        left: var(--side);
+        right: var(--edge);
         /* Over the chart's one layer (.chart), which comes after it in the page. */
         z-index: 1;
         color: var(--over-water);
@@ -575,7 +577,7 @@
 
       /* The answer: where the price is, for today or for a day read on the chart. */
       .verdict {
-        padding: var(--over) 20px var(--gap) var(--side);
+        padding: var(--over) var(--edge) var(--gap) var(--side);
         color: var(--ink);
 
         /* One line where it fits, else two, set as one headline. The longest case is the first year's: a little wider than
@@ -608,7 +610,7 @@
       /* The prices under the answer, the first thing under the bar. The longest case is today's, with three other ways on
          the rock's other side. */
       #prices {
-        padding: 0 20px 0 var(--side);
+        padding: 0 var(--edge) 0 var(--side);
         color: var(--soft);
         font-size: var(--small);
         font-weight: 500;
@@ -621,7 +623,7 @@
       }
 
       .failed {
-        padding: 24px 20px;
+        padding: 24px var(--edge);
         font-weight: 600;
 
         button {
@@ -690,7 +692,7 @@
       .note {
         box-sizing: content-box;
         max-width: var(--col);
-        padding-inline: var(--side) 20px;
+        padding-inline: var(--side) var(--edge);
       }
 
       /* The question a part answers, small, over the finding. */
@@ -812,7 +814,7 @@
 
         h3,
         p {
-          padding-inline: 20px;
+          padding-inline: var(--edge);
         }
 
         p {
@@ -932,8 +934,8 @@
           color: inherit;
           background: none;
           border: 0;
-          padding: 10px 16px 10px 0;
-          margin: -10px -16px -10px 0;
+          padding: 14px 16px 14px 0;
+          margin: -14px -16px -14px 0;
           cursor: pointer;
           text-decoration: underline 1px color-mix(in srgb, currentColor 40%, transparent);
           text-underline-offset: 5px;
@@ -1036,7 +1038,7 @@
 
       section > .read,
       section > .taps {
-        padding-inline: var(--side) 20px;
+        padding-inline: var(--side) var(--edge);
       }
 
       section > .read {
@@ -1062,7 +1064,7 @@
           position: absolute;
           inset: 0 0 auto;
           z-index: 1;
-          padding: 16px 20px 0;
+          padding: 16px var(--edge) 0;
           color: var(--over-water);
           pointer-events: none;
         }
@@ -1171,7 +1173,7 @@
       @media (max-width: 899px) {
         .stack .taps {
           flex-wrap: nowrap;
-          padding-inline: 12px;
+          padding-inline: max(12px, env(safe-area-inset-left)) max(12px, env(safe-area-inset-right));
 
           button {
             line-height: 1.2;
@@ -1377,7 +1379,7 @@
         box-sizing: content-box;
         max-width: var(--col);
         margin-top: clamp(20px, 3svh, 32px);
-        padding-inline: var(--side) 20px;
+        padding-inline: var(--side) var(--edge);
 
         > * {
           padding-block: 14px;
@@ -1583,7 +1585,7 @@
       }
 
       .foot {
-        padding: 0 20px clamp(72px, 10svh, 140px) var(--side);
+        padding: 0 var(--edge) clamp(72px, 10svh, 140px) var(--side);
         color: var(--soft);
         font-size: 14px;
       }

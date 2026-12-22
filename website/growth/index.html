@@ -424,7 +424,6 @@
       .first {
         position: relative;
         height: 100svh;
-        min-height: 500px;
       }
       .first > .chart {
         position: absolute;
@@ -458,6 +457,8 @@
            box takes its own width, never the key's.) */
         width: calc(100vw - 2 * var(--gutter));
         min-width: 100%;
+        /* (A phone on its side has its chart beside the headline too.) */
+        @media (orientation: landscape) and (max-height: 500px) { width: 0; }
         margin-top: 14px;
         padding: 0;
         list-style: none;

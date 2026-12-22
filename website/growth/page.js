@@ -182,7 +182,7 @@ function yearsAlong(/** @type {Frame} */ f, /** @type {number} */ x0, /** @type 
   for (const { d, y } of years(x0 - 1, x1, w < 600 ? 4 : 2).reverse()) {
     const x = X(d);
     if (x < 0 || last - x < 34) continue;
-    ctx.fillRect(Math.round(x), h - pad.b, 1, 6), ctx.fillText(String(y), x + 3, h - pad.b + 17), (last = x);
+    ctx.fillRect(Math.round(x), h - pad.b, 1, 6), ctx.fillText(String(y), Math.min(x + 3, w - 32), h - pad.b + 17), (last = x);
   }
 }
 
