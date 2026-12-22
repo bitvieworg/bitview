@@ -2,18 +2,15 @@
 //! cards by too), the pages pointing their `og:image` at `/card/<address>` while a server makes them, and the
 //! addresses a card is made for.
 use std::{
-    collections::{BTreeMap, HashMap, HashSet},
-    path::Path,
+    collections::{BTreeMap, HashMap},
     sync::OnceLock,
 };
 
 use serde::{Deserialize, Serialize};
 
-use axum::body::Bytes;
-
 use crate::{
-    page_info::Pages,
-    website::{self, File},
+    page_info::{Pages, explorer},
+    website,
 };
 
 /// Where a page's card is made on demand: `/card` and the page's address.
@@ -57,7 +54,7 @@ pub struct Card {
     pub finish: String,
     /// The release card of its app, served while no card can be made.
     pub stock: String,
-    /// Whether its page is one of its app's places (`place`): any address of a kind, not one the site names.
+    /// Whether its page is one of Explorer's places: any address of a kind, not one the site names.
     pub place: bool,
 }
 
@@ -70,19 +67,11 @@ struct Cards {
 
 static CARDS: OnceLock<Cards> = OnceLock::new();
 
-/// The addresses a card is made for, once the site is served with cards made on demand (`router(_, Some(site))`).
-static ADMITTED: OnceLock<Admitted> = OnceLock::new();
-
-struct Admitted {
-    /// Each address with its app's name: each app's own (its recipe's `url`), and every address of an app whose
-    /// folder lists its addresses (Studio's charts), each page's `og:image` naming its own. A bounded set, each card
-    /// made once a block.
-    addresses: HashMap<String, String>,
-    /// The apps each of whose addresses is a place with its own card, drawn by the app's page there (the explorer's
-    /// blocks, transactions and addresses): an app whose page makes the addresses under its folder (`website::ROUTES`)
-    /// and whose folder has no page info to list them.
-    places: HashSet<&'static str>,
-}
+/// The addresses a card is made for beside Explorer's places, once the site is served with cards made on demand
+/// (`router(_, Some(site))`), each with its app's name: each app's own (its recipe's `url`), and every address of an
+/// app whose folder lists its addresses (Studio's charts), each page's `og:image` naming its own. A bounded set, each
+/// card made once a block.
+static ADMITTED: OnceLock<HashMap<String, String>> = OnceLock::new();
 
 /// How every card is shot. Panics if the embedded recipe is invalid, as a page that isn't.
 pub fn recipe() -> &'static Recipe {
@@ -191,75 +180,21 @@ pub(crate) fn pointed(html: String) -> String {
 pub(crate) fn admit(pages: &Pages) {
     ADMITTED.get_or_init(|| {
         let mut addresses = HashMap::new();
-        let mut places = HashSet::new();
         for (name, page) in &cards().pages {
-            let index = format!("{name}/index.html");
             addresses.insert(page.url.clone(), name.clone());
-            for address in pages.carded(&index) {
+            for address in pages.carded(&format!("{name}/index.html")) {
                 addresses.insert(address.to_owned(), name.clone());
             }
-            if website::get_file(&index).is_ok_and(|page| page.routes.is_some()) && !pages.has_info(Path::new(&index)) {
-                places.insert(name.as_str());
-            }
         }
-        Admitted { addresses, places }
+        addresses
     });
-}
-
-/// The app whose page at `address` is one of its places (`Admitted::places`), by its name: an address beneath its folder,
-/// written in the few characters a place's address has, so it goes into a page's markup as it is, none of its segments
-/// `.` or `..`.
-fn place(address: &str) -> Option<&'static str> {
-    let (name, place) = address.strip_prefix('/')?.split_once('/')?;
-    let name = *ADMITTED.get()?.places.get(name)?;
-    let plain = place.bytes().all(|byte| byte.is_ascii_alphanumeric() || b"/-_.".contains(&byte));
-    (!place.is_empty() && plain && place.split('/').all(|segment| !matches!(segment, "." | "..")))
-        .then_some(name)
-}
-
-/// A page as served while cards are made on demand that is one of its app's places (`place`): its app's page, the
-/// file found, its `og:image` naming the card of `address`.
-pub(crate) struct Placed<'a> {
-    pub(crate) file: &'a File,
-    /// Its app's name.
-    name: &'static str,
-    address: &'a str,
-    /// Its validator: the file's and the address's.
-    pub(crate) tag: String,
-}
-
-/// The page at `address`, `file` found for it, if it's one of its app's places (`place`) and cards are made.
-pub(crate) fn placed<'a>(file: &'a File, address: &'a str) -> Option<Placed<'a>> {
-    SITE.get()?;
-    let name = place(address)?;
-    (file.path == Path::new(name).join("index.html")).then(|| Placed {
-        file,
-        name,
-        address,
-        tag: website::hash(format!("{}\0{address}", file.hash).as_bytes()),
-    })
-}
-
-impl Placed<'_> {
-    pub(crate) fn page(&self) -> Bytes {
-        let contents = self.file.contents();
-        let html = std::str::from_utf8(&contents).expect("A served page is UTF-8");
-        let app = format!("content=\"{}\"", image(&cards().pages[self.name].url));
-        let start = html
-            .find(&app)
-            .expect("A place's page names its app's card (pointed)");
-        let own = format!("content=\"{}\"", image(self.address));
-        [&html[..start], &own, &html[start + app.len()..]]
-            .concat()
-            .into()
-    }
 }
 
 /// The card made for the page at `address` (its path and query), if a page's `og:image` names one there.
 pub fn card(address: &str) -> Option<Card> {
-    let (name, place) = match ADMITTED.get()?.addresses.get(address) {
+    let (name, place) = match ADMITTED.get()?.get(address) {
         Some(name) => (name.as_str(), false),
-        None => (place(address)?, true),
+        None => explorer::is_place(address).then_some((explorer::NAME, true))?,
     };
     Some(Card {
         finish: cards().finishes[name].clone(),

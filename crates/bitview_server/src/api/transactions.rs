@@ -146,7 +146,7 @@ pub(super) fn add_routes(router: ApiRouter<AppState>) -> ApiRouter<AppState> {
             }).await
         },
         |op| op.id("get_txid_by_index").tag(tags::TRANSACTIONS).summary("Txid by index")
-            .description("Retrieve the transaction ID (txid) at a given global transaction index. Returns the txid as plain text.")
+            .description("The ID of the transaction at a position in the whole chain's order (0 is the first ever), as plain text.")
             .text_response::<Txid>().not_modified().not_found(),
     )).api_route("/api/txs/kind/{kind}", get_with(
         async |headers: HeaderMap, Path(TxKindParam { kind }): Path<TxKindParam>, UrlQuery(range): UrlQuery<KindTxsQuery>,
@@ -158,7 +158,7 @@ pub(super) fn add_routes(router: ApiRouter<AppState>) -> ApiRouter<AppState> {
             }).await
         },
         |op| op.id("get_kind_txs").tag(tags::TRANSACTIONS).summary("Transactions of a kind")
-            .description(&format!("Full details of the confirmed transactions of one kind, numbered from the oldest, {KIND_TXS_PER_REQUEST} at most: `start` to `end` as in a series, the latest {KIND_TXS_PER_REQUEST} without them. A kind is any the series both flag on each transaction (`has_{{kind}}` or `is_{{kind}}`, by `tx_index`) and count (`{{kind}}_tx_count_cumulative`, by `height`), such as `post_quantum_script`, `p2pk`, `inscription` or `coinjoin`; an unknown one answers with them all. That count is also each block's place in the list: a block's transactions are numbered from the count through the block before it to its own."))
+            .description(&format!("The confirmed transactions of one kind, such as `coinjoin` or `inscription`, in full, up to {KIND_TXS_PER_REQUEST} at a time. They are numbered from the oldest: `start` to `end` as in a series, the latest {KIND_TXS_PER_REQUEST} without them. A kind is any the series both flag on each transaction (`has_{{kind}}` or `is_{{kind}}`, by `tx_index`) and count (`{{kind}}_tx_count_cumulative`, by `height`), such as `post_quantum_script`, `p2pk`, `inscription` or `coinjoin`; an unknown one answers 404, with a message that lists every kind. That count is also each block's place in the list: a block's transactions are numbered from the count through the block before it to its own."))
             .json_response::<KindTxs>().not_modified().not_found(),
     )).api_route("/api/v1/cpfp/{txid}", get_with(
         async |headers: HeaderMap, Path(param): Path<TxidParam>, _: Empty, RequestState(state): RequestState| {
@@ -175,7 +175,7 @@ pub(super) fn add_routes(router: ApiRouter<AppState>) -> ApiRouter<AppState> {
             ).await
         },
         |op| op.id("get_cpfp").tag(tags::TRANSACTIONS).summary("CPFP info")
-            .description("Returns ancestors and descendants for a CPFP (Child Pays For Parent) transaction, including the effective fee rate of the package. A mempool transaction answers its live package; a confirmed one its package among its block's transactions; an unknown transaction, or a confirmed one without relatives in its block, `{\"ancestors\":[]}`.\n\n*[Mempool.space docs](https://mempool.space/docs/api/rest#get-children-pay-for-parent)*")
+            .description("A transaction's ancestors and descendants, waiting with it or mined in its block, and the effective fee rate they give it (CPFP, child pays for parent: a child paying more lifts its parent). A mempool transaction answers its live package; a confirmed one its package among its block's transactions; an unknown transaction, or a confirmed one without relatives in its block, `{\"ancestors\":[]}`.\n\n*[Mempool.space docs](https://mempool.space/docs/api/rest#get-children-pay-for-parent)*")
             .json_response::<Cpfp>().not_modified(),
     )).api_route("/api/v1/tx/{txid}/rbf", get_with(
         async |headers: HeaderMap, Path(TxidParam { txid }): Path<TxidParam>, _: Empty, RequestState(state): RequestState| {
@@ -194,7 +194,7 @@ pub(super) fn add_routes(router: ApiRouter<AppState>) -> ApiRouter<AppState> {
             }
         },
         |op| op.id("get_tx_rbf").tag(tags::TRANSACTIONS).summary("RBF replacement history")
-            .description("Returns the RBF replacement tree for a transaction, if any. Both `replacements` and `replaces` are null when the tx has no known RBF history within the mempool monitor's retention window. A history past 63 versions or 4,096 transactions comes cut to its newest part, its root marked `\"truncated\": true`.\n\n*[Mempool.space docs](https://mempool.space/docs/api/rest#get-transaction-rbf-history)*")
+            .description("The versions of a transaction that replaced one another before confirming (RBF, replace-by-fee), as a tree. Both `replacements` and `replaces` are null when the server knows of no replacement within the time it keeps them. A history past 63 versions or 4,096 transactions comes cut to its newest part, its root marked `\"truncated\": true`.\n\n*[Mempool.space docs](https://mempool.space/docs/api/rest#get-transaction-rbf-history)*")
             .json_response::<RbfResponse>().not_modified().not_found(),
     )).api_route("/api/tx/{txid}", get_with(
         async |headers: HeaderMap, Path(param): Path<TxidParam>, _: Empty, RequestState(state): RequestState| {
@@ -212,14 +212,14 @@ pub(super) fn add_routes(router: ApiRouter<AppState>) -> ApiRouter<AppState> {
             ).await
         },
         |op| op.id("get_tx_hex").tag(tags::TRANSACTIONS).summary("Transaction hex")
-            .description("Hex-encoded serialized transaction.\n\n*[Mempool.space docs](https://mempool.space/docs/api/rest#get-transaction-hex)*")
+            .description("The raw transaction, as hex text.\n\n*[Mempool.space docs](https://mempool.space/docs/api/rest#get-transaction-hex)*")
             .text_response::<Hex>().not_modified().not_found(),
     )).api_route("/api/tx/{txid}/merkleblock-proof", get_with(
         async |headers: HeaderMap, Path(param): Path<TxidParam>, _: Empty, RequestState(state): RequestState| {
             state.respond_proof(&headers, param.txid, TEXT, Query::merkleblock_proof_resolved).await
         },
         |op| op.id("get_tx_merkleblock_proof").tag(tags::TRANSACTIONS).summary("Transaction merkleblock proof")
-            .description("Get the merkleblock proof for a transaction (BIP37 format, hex encoded).\n\n*[Mempool.space docs](https://mempool.space/docs/api/rest#get-transaction-merkleblock-proof)*")
+            .description("Proof that a transaction is in its block, as a `merkleblock` message in hex (BIP 37).\n\n*[Mempool.space docs](https://mempool.space/docs/api/rest#get-transaction-merkleblock-proof)*")
             .text_response::<Hex>().not_modified().not_found(),
     )).api_route("/api/tx/{txid}/merkle-proof", get_with(
         async |headers: HeaderMap, Path(param): Path<TxidParam>, _: Empty, RequestState(state): RequestState| {
@@ -228,21 +228,21 @@ pub(super) fn add_routes(router: ApiRouter<AppState>) -> ApiRouter<AppState> {
             }).await
         },
         |op| op.id("get_tx_merkle_proof").tag(tags::TRANSACTIONS).summary("Transaction merkle proof")
-            .description("Merkle inclusion proof of a confirmed transaction in its block.\n\n*[Mempool.space docs](https://mempool.space/docs/api/rest#get-transaction-merkle-proof)*")
+            .description("Proof that a confirmed transaction is in its block: the hashes that link it to the block's merkle root. With them come the block's height and the transaction's position in it.\n\n*[Mempool.space docs](https://mempool.space/docs/api/rest#get-transaction-merkle-proof)*")
             .json_response::<MerkleProof>().not_modified().not_found(),
     )).api_route("/api/tx/{txid}/outspend/{vout}", get_with(
         async |headers: HeaderMap, Path(TxidVout { txid, vout }): Path<TxidVout>, _: Empty, RequestState(state): RequestState| {
             state.respond_outspends(&headers, move |q| q.outspend_json(&txid, vout)).await
         },
         |op| op.id("get_tx_outspend").tag(tags::TRANSACTIONS).summary("Output spend status")
-            .description("Whether the output has been spent and, if so, the spending transaction details. An output no known transaction holds is unspent.\n\n*[Mempool.space docs](https://mempool.space/docs/api/rest#get-transaction-outspend)*")
+            .description("Whether one output of a transaction has been spent and, if so, by which transaction. An output no known transaction holds is unspent.\n\n*[Mempool.space docs](https://mempool.space/docs/api/rest#get-transaction-outspend)*")
             .json_response::<TxOutspend>().not_modified(),
     )).api_route("/api/tx/{txid}/outspends", get_with(
         async |headers: HeaderMap, Path(TxidParam { txid }): Path<TxidParam>, _: Empty, RequestState(state): RequestState| {
             state.respond_outspends(&headers, move |q| q.outspends_json(&txid)).await
         },
         |op| op.id("get_tx_outspends").tag(tags::TRANSACTIONS).summary("All output spend statuses")
-            .description("Spend statuses in output-index order.\n\n*[Mempool.space docs](https://mempool.space/docs/api/rest#get-transaction-outspends)*")
+            .description("Whether each of a transaction's outputs has been spent and, if so, by which transaction, in output order.\n\n*[Mempool.space docs](https://mempool.space/docs/api/rest#get-transaction-outspends)*")
             .json_response::<Vec<TxOutspend>>().not_modified().not_found(),
     )).api_route("/api/tx/{txid}/raw", get_with(
         async |headers: HeaderMap, Path(param): Path<TxidParam>, _: Empty, RequestState(state): RequestState| {
@@ -251,7 +251,7 @@ pub(super) fn add_routes(router: ApiRouter<AppState>) -> ApiRouter<AppState> {
             ).await
         },
         |op| op.id("get_tx_raw").tag(tags::TRANSACTIONS).summary("Transaction raw")
-            .description("Returns a transaction as binary data.\n\n*[Mempool.space docs](https://mempool.space/docs/api/rest#get-transaction-raw)*")
+            .description("The raw transaction, as binary data.\n\n*[Mempool.space docs](https://mempool.space/docs/api/rest#get-transaction-raw)*")
             .binary_response().not_modified().not_found(),
     )).api_route("/api/tx/{txid}/status", get_with(
         async |headers: HeaderMap, Path(param): Path<TxidParam>, _: Empty, RequestState(state): RequestState| {
@@ -262,7 +262,7 @@ pub(super) fn add_routes(router: ApiRouter<AppState>) -> ApiRouter<AppState> {
             }).await
         },
         |op| op.id("get_tx_status").tag(tags::TRANSACTIONS).summary("Transaction status")
-            .description("Retrieve the confirmation status of a transaction. Returns whether the transaction is confirmed and, if so, the block height, hash, and timestamp. A transaction not in the chain, pending or unknown, is `{\"confirmed\":false}`.\n\n*[Mempool.space docs](https://mempool.space/docs/api/rest#get-transaction-status)*")
+            .description("Whether a transaction is confirmed and, if so, its block's height, hash and time. A transaction not in the chain, pending or unknown, is `{\"confirmed\":false}`.\n\n*[Mempool.space docs](https://mempool.space/docs/api/rest#get-transaction-status)*")
             .json_response::<TxStatus>().not_modified(),
     )).api_route("/api/v1/transaction-times", get_with(
         async |headers: HeaderMap, params: TxidsParam, RequestState(state): RequestState| {
@@ -272,7 +272,7 @@ pub(super) fn add_routes(router: ApiRouter<AppState>) -> ApiRouter<AppState> {
             }).await
         },
         |op| op.id("get_transaction_times").tag(tags::TRANSACTIONS).summary("Transaction first-seen times")
-            .description("First-seen UNIX timestamps in seconds, in request order, of transactions in the mempool or that recently left it other than by replacement (mined ones included); 0 otherwise.\n\n*[Mempool.space docs](https://mempool.space/docs/api/rest#get-transaction-times)*")
+            .description("When each of the given transactions was first seen in the mempool, as UNIX times in seconds, in the order asked. Known for those in the mempool and those that recently left it other than by replacement (mined ones included); 0 otherwise.\n\n*[Mempool.space docs](https://mempool.space/docs/api/rest#get-transaction-times)*")
             .json_response::<Vec<Timestamp>>().not_modified(),
     ))
     .api_route(
@@ -283,7 +283,7 @@ pub(super) fn add_routes(router: ApiRouter<AppState>) -> ApiRouter<AppState> {
                 op.id("post_tx")
                     .tag(tags::TRANSACTIONS)
                     .summary("Broadcast transaction")
-                    .description(&format!("Submit a raw transaction as hexadecimal text (at most {} request bytes, including whitespace: a standard transaction's largest size). Returns its txid as plain text. No responses are cached. Cancellation or a transport error after dispatch may leave the submission outcome unknown; do not automatically retry.\n\n*[Mempool.space docs](https://mempool.space/docs/api/rest#post-transaction)*", broadcast::MAX_BODY_BYTES))
+                    .description(&format!("Sends a signed transaction to the Bitcoin network, through the server's node, and answers its ID as plain text. The body is the raw transaction as hexadecimal text (at most {} request bytes, including whitespace: a standard transaction's largest size). No responses are cached. Cancellation or a transport error after dispatch may leave the submission outcome unknown; do not automatically retry.\n\n*[Mempool.space docs](https://mempool.space/docs/api/rest#post-transaction)*", broadcast::MAX_BODY_BYTES))
                     .text_response::<Txid>()
                     .error_response::<413>("Request body too large")
             },

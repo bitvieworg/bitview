@@ -31,7 +31,7 @@ Caps a request is refused over, at their defaults (a server serves its own in `x
 - `kind_txs_per_request`: 25
 - `broadcast_body_bytes`: 800000
 
-From v0.15.0, a series renamed in a release keeps answering at its earlier id, with a `Link: <…>; rel="canonical"` header naming the same request by its current id; a series removed in a release is listed in [/changes/](https://bitview.space/changes/) as no longer served.
+From v2026.12.0, a series renamed in a release keeps answering at its earlier id, with a `Link: <…>; rel="canonical"` header naming the same request by its current id; a series removed in a release is listed in [/changes/](https://bitview.space/changes/) as no longer served.
 
 ## Series workflow
 

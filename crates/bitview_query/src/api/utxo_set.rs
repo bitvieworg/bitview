@@ -1,10 +1,10 @@
 use bitview_plugin_indexer::SafeLengths;
 use bitview_primitives::{Date, Day1};
 use bitview_api::{UtxoChanges, UtxoOrigins, UtxoSet, UtxoSetDiff};
-use bitview_primitives::{Bitcoin, BlockHash, Height, Sats};
+use bitview_primitives::{Bitcoin, BlockHash, Height, Index, Sats};
 use bytes::Bytes;
 use rustc_hash::FxHashMap;
-use statedb::{Reader, View};
+use statedb::{Amount, Reader, View};
 use vecdb::ReadableVec;
 
 use super::json;
@@ -22,6 +22,16 @@ fn append_changes(body: &mut Vec<u8>, rows: &[(u32, u64, u64)]) {
     json::key(body, "supply");
     json::append_array(body, rows, |out, row| json::decimal::<8>(out, 0, row.2));
     body.push(b'}');
+}
+
+/// The sum of `values`, one per block, over each period: from its first block, in `starts`, to the
+/// next one's.
+fn sum_periods<T: Copy + Into<u64>>(values: &[T], starts: &[Height]) -> Vec<u64> {
+    let starts = || starts.iter().map(|&start| usize::from(start));
+    starts()
+        .zip(starts().skip(1).chain([values.len()]))
+        .map(|(start, end)| values[start..end].iter().map(|&value| value.into()).sum())
+        .collect()
 }
 
 /// The published blocks a point covers: one block, or a UTC day's blocks. It keeps the pin it was
@@ -54,8 +64,9 @@ impl UtxoSetPoint {
         Ok(self.view.reader(usize::from(self.pin.lengths().height))?)
     }
 
-    /// The set after block `last`, as the JSON of `UtxoSet`.
-    pub fn set_json(&self) -> Result<Bytes> {
+    /// The set after block `last`, as the JSON of `UtxoSet`: its origins by creation height, or
+    /// summed by the period of `index` (one `Index::is_period` holds for) that height is in.
+    pub fn set_json(&self, q: &Query, index: Option<Index>) -> Result<Bytes> {
         // Borrows the producer's live Arc<State> rather than cloning at the tip; the producer
         // pays one copy-on-write only if it advances during a borrow (intentionally reversing
         // da9fa36a66).
@@ -63,7 +74,15 @@ impl UtxoSetPoint {
         if state.hash() != *self.hash {
             return Err(Error::updating());
         }
-        let (sats, counts, total) = (state.sats(), state.counts(), state.total());
+        let (counts, sats, total) = (state.counts(), state.sats(), state.total());
+        let Some(index) = index else {
+            return self.set_body(total, counts, sats);
+        };
+        let starts = q.period_starts(index, self.last);
+        self.set_body(total, &sum_periods(counts, &starts), &sum_periods(sats, &starts))
+    }
+
+    fn set_body<C: Copy + Into<u64>>(&self, total: Amount, counts: &[C], sats: &[u64]) -> Result<Bytes> {
         let mut body = Vec::with_capacity(256 + 16 * sats.len());
         json::open(&mut body, self.last, &self.hash, &self.date)?;
         json::key(&mut body, "count");
@@ -72,7 +91,7 @@ impl UtxoSetPoint {
         json::append(&mut body, total.sats, json::decimal::<8>);
         body.extend_from_slice(b",\"origins\":{\"count\":");
         json::append_array(&mut body, counts, |out, &count| {
-            json::int(out, 0, u64::from(count))
+            json::int(out, 0, count.into())
         });
         json::key(&mut body, "supply");
         json::append_array(&mut body, sats, |out, &sats| {
@@ -87,7 +106,7 @@ impl UtxoSetPoint {
                 count: total.count,
                 supply: btc(total.sats),
                 origins: UtxoOrigins {
-                    count: counts.iter().map(|&count| u64::from(count)).collect(),
+                    count: counts.iter().map(|&count| count.into()).collect(),
                     supply: sats.iter().map(|&sats| btc(sats)).collect(),
                 },
             })?,
@@ -193,6 +212,14 @@ impl Query {
             Height::from(heights.end - 1),
             settled,
         )
+    }
+
+    /// The first block of each period of `index` through block `last`'s, as the series at `index`
+    /// have them: an empty period starts where the next one does.
+    fn period_starts(&self, index: Index, last: Height) -> Vec<Height> {
+        let mut starts = self.plugins().mappings.first_heights(index);
+        starts.truncate(starts.partition_point(|&start| start <= last));
+        starts
     }
 
     /// The UTXO set's history, opened once for a request, and the blocks both it and the chain

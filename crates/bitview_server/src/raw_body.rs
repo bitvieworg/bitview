@@ -1,17 +1,28 @@
 use std::{
+    cell::RefCell,
     pin::Pin,
-    sync::Arc,
+    sync::{Arc, Weak},
     task::{Context, Poll, ready},
 };
 
 use axum::body::{Body, Bytes};
 use bitview_query::{Error, Result};
 use http_body::{Frame, SizeHint};
-use tokio::sync::{OwnedSemaphorePermit, Semaphore};
+use tokio::{
+    sync::{OwnedSemaphorePermit, Semaphore},
+    task::futures::TaskLocalFuture,
+    task_local,
+};
+
+task_local! {
+    /// The permit of the last body this connection sent bytes of: hyper polls a connection's bodies
+    /// and writes its socket in one task.
+    static SENDING: RefCell<Weak<RawBodyPermit>>;
+}
 
 /// One admitted response, from allocation until its body is sent.
 pub struct RawBodyPermit {
-    _permit: OwnedSemaphorePermit,
+    permit: OwnedSemaphorePermit,
 }
 
 impl RawBodyPermit {
@@ -45,17 +56,33 @@ impl RawBodyPermit {
     }
 
     pub fn try_acquire(budget: &Arc<Semaphore>, units: u32) -> Option<Self> {
-        let _permit = budget.clone().try_acquire_many_owned(units).ok()?;
-        Some(Self { _permit })
+        let permit = budget.clone().try_acquire_many_owned(units).ok()?;
+        Some(Self { permit })
     }
 
     pub async fn acquire(budget: &Arc<Semaphore>, units: u32) -> Result<Self> {
-        let _permit = budget
+        // Counted by `wanted` for as long as this waits, given up included.
+        let _waiting = Arc::downgrade(budget);
+        let permit = budget
             .clone()
             .acquire_many_owned(units)
             .await
             .map_err(|_| Error::Internal("response admission closed"))?;
-        Ok(Self { _permit })
+        Ok(Self { permit })
+    }
+
+    /// `connection`, able to ask [`Self::wanted`].
+    pub fn track<F: Future>(connection: F) -> TaskLocalFuture<RefCell<Weak<Self>>, F> {
+        SENDING.scope(RefCell::default(), connection)
+    }
+
+    /// Whether a request waits for the budget this connection's unsent answer holds a permit of.
+    /// Only waiting requests hold a budget weakly.
+    pub fn wanted() -> bool {
+        SENDING.with(|sending| {
+            let held = sending.borrow().upgrade();
+            held.is_some_and(|held| Arc::weak_count(held.permit.semaphore()) > 0)
+        })
     }
 
     /// `body`, holding this permit until its last byte is sent: hyper drops a body once it takes
@@ -95,6 +122,8 @@ impl http_body::Body for Held {
     ) -> Poll<Option<std::result::Result<Frame<Bytes>, axum::Error>>> {
         let this = self.get_mut();
         let frame = ready!(Pin::new(&mut this.body).poll_frame(cx));
+        // (No connection polls a body the server itself reads.)
+        let _ = SENDING.try_with(|sending| sending.replace(Arc::downgrade(&this.permit)));
         Poll::Ready(frame.map(|frame| {
             frame.map(|frame| {
                 frame.map_data(|bytes| {

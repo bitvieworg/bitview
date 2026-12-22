@@ -10,7 +10,7 @@ repository.workspace = true
 [features]
 default = ["full-api"]
 full-api = ["bitview_query/full-api"]
-# Does nothing since v0.15.0: the series API is always built. Kept so builds that name it compile.
+# Does nothing since v2026.12.0: the series API is always built. Kept so builds that name it compile.
 series = []
 
 [package.metadata.release]

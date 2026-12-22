@@ -1,8 +1,9 @@
 //! One spelling per answer. A CDN keys on a URL's text, so a respelling that changes nothing
 //! would reach the server every time. Refused before any work: a `?` or `&` with nothing to
-//! separate, a `%XX` written where it needn't be or in lowercase, and a hash or key that isn't
-//! in lowercase. Numbers and lists hold to one spelling in their own types. A released name that keeps
-//! answering (a series alias, a route alias) answers as the current one and links it.
+//! separate, a `%XX` written where it needn't be or in another case than the URL's others, and a hash
+//! or key that isn't in lowercase. Escapes all in lowercase pass, as curl writes them: one spelling
+//! more, never one per escape. Numbers and lists hold to one spelling in their own types. A released
+//! name that keeps answering (a series alias, a route alias) answers as the current one and links it.
 
 use std::iter;
 
@@ -22,7 +23,7 @@ pub async fn refuse_respelled(request: Request, next: Next) -> Response {
     match respelling(request.uri()) {
         None => next.run(request).await,
         Some(fix) => Error::bad_request(format!(
-            "this URL has another spelling that is the only one accepted: {fix}"
+            "this spelling of the URL isn't accepted: {fix}"
         ))
         .into_response(),
     }
@@ -32,10 +33,14 @@ pub async fn refuse_respelled(request: Request, next: Next) -> Response {
 fn respelling(uri: &Uri) -> Option<&'static str> {
     let query = uri.query();
     let texts = || iter::once(uri.path()).chain(query);
+    let escapes = || texts().flat_map(escapes_in);
+    let has_digit = |case: fn(&u8) -> bool| escapes().flatten().any(|digit| case(&digit));
     if query.is_some_and(|query| query.split('&').any(str::is_empty)) {
         Some("remove the `?` or `&` that separates nothing")
-    } else if texts().any(has_needless_escape) {
-        Some("write `%XX` in uppercase, and only for a character that needs it")
+    } else if escapes().any(is_needless) {
+        Some("write `%XX` only for a character that needs it")
+    } else if has_digit(u8::is_ascii_lowercase) && has_digit(u8::is_ascii_uppercase) {
+        Some("write every `%XX` in uppercase")
     } else if texts().any(has_uppercase_hex_key) {
         Some("write hashes and keys in lowercase")
     } else {
@@ -43,19 +48,19 @@ fn respelling(uri: &Uri) -> Option<&'static str> {
     }
 }
 
-/// `~` isn't counted: browsers' `URLSearchParams` always writes it as `%7E`.
-fn has_needless_escape(text: &str) -> bool {
-    text.as_bytes().windows(3).any(|window| {
-        let [b'%', high, low] = *window else {
-            return false;
-        };
-        let nibble = |digit: u8| (digit as char).to_digit(16).unwrap_or(0) as u8;
-        let byte = nibble(high) << 4 | nibble(low);
-        high.is_ascii_lowercase()
-            || low.is_ascii_lowercase()
-            || byte.is_ascii_alphanumeric()
-            || matches!(byte, b'-' | b'.' | b'_')
+/// The two hex digits of each `%XX`.
+fn escapes_in(text: &str) -> impl Iterator<Item = [u8; 2]> {
+    text.as_bytes().windows(3).filter_map(|window| match *window {
+        [b'%', high, low] => Some([high, low]),
+        _ => None,
     })
+}
+
+/// `~` isn't counted: browsers' `URLSearchParams` always writes it as `%7E`.
+fn is_needless(escape: [u8; 2]) -> bool {
+    let [high, low] = escape.map(|digit| (digit as char).to_digit(16).unwrap_or(0) as u8);
+    let byte = high << 4 | low;
+    byte.is_ascii_alphanumeric() || matches!(byte, b'-' | b'.' | b'_')
 }
 
 fn has_uppercase_hex_key(text: &str) -> bool {

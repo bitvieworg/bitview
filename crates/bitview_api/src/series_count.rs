@@ -3,7 +3,7 @@ use serde::{Deserialize, Serialize};
 
 #[derive(Debug, Default, Clone, Serialize, Deserialize, JsonSchema)]
 pub struct SeriesCount {
-    /// Number of unique series available (e.g., realized_price, market_cap)
+    /// Number of series: each current id once, earlier ids (aliases) left out
     #[schemars(example = 3141)]
     pub distinct: usize,
     /// Total number of series-index combinations across all timeframes

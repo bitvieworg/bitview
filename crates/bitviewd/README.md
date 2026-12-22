@@ -11,7 +11,7 @@ arguments, configuration files, logging, signal handling, and serving.
 
 ## Requirements
 
-- Linux or macOS
+- macOS (Linux isn't checked yet)
 - Bitcoin Core on mainnet, testnet3, testnet4, public signet or regtest with
   `server=1` in `bitcoin.conf`. Bitview's mining templates are available on
   mainnet and regtest.

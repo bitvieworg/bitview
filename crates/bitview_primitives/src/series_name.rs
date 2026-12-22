@@ -5,6 +5,7 @@ use derive_more::{Deref, From};
 use schemars::JsonSchema;
 use serde::{Deserialize, Serialize};
 
+/// A series' id, such as `price_close`; `GET /api/series/search` finds them.
 #[derive(Debug, Clone, Deref, From, Serialize, Deserialize)]
 #[cfg_attr(feature = "schemars", derive(JsonSchema))]
 #[serde(transparent)]

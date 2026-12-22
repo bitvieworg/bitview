@@ -41,6 +41,8 @@ pub struct SeriesRegistry<'a> {
     by_series: FxHashMap<&'a str, Series<'a>>,
     shared: Vec<SharedSeries>,
     value_type_conflicts: Vec<&'a str>,
+    /// Every series there is, for the list, the search and the counts: each id in the catalog once,
+    /// aliases left out. Any other id only answers.
     /// Sorted by `(len, bytes)` at build time and immutable; `series_page`'s `partition_point` relies on it.
     series_names: Vec<&'a str>,
     indexes: Vec<Index>,
@@ -62,8 +64,14 @@ impl<'a> SeriesRegistry<'a> {
     where
         P: PluginSet + Traversable,
     {
+        let catalog = plugins.to_tree_node();
+        let mut listed = FxHashSet::default();
+        catalog.for_each_leaf(&mut |leaf| {
+            listed.insert(leaf.leaf.name.clone());
+        });
         let mut builder = Builder {
             without_prices: bitview_vecs::first_price_height().is_none(),
+            listed,
             ..Builder::default()
         };
         let mut metadata = Vec::new();
@@ -83,7 +91,7 @@ impl<'a> SeriesRegistry<'a> {
             }));
         });
 
-        Self::finish_build(builder, plugins.to_tree_node(), metadata, aliases)
+        Self::finish_build(builder, catalog, metadata, aliases)
     }
 
     fn finish_build(
@@ -185,15 +193,17 @@ impl<'a> SeriesRegistry<'a> {
                 series.leave_prices_out();
             }
         }
-        builder.counts.distinct = builder.by_series.len();
         let Builder {
             mut by_series,
+            listed,
             counts,
             counts_by_db,
             ..
         } = builder;
 
-        let mut series_names = by_series.keys().copied().collect::<Vec<_>>();
+        let mut series_names = (by_series.keys().copied())
+            .filter(|&name| listed.contains(name))
+            .collect::<Vec<_>>();
         series_names.sort_unstable_by(|a, b| a.len().cmp(&b.len()).then_with(|| a.cmp(b)));
         let catalog_descriptions = catalog.descriptions();
         for (series, description) in descriptions {
@@ -426,9 +436,10 @@ impl<'a> SeriesRegistry<'a> {
 struct Builder<'a> {
     without_prices: bool,
     by_series: FxHashMap<&'a str, Series<'a>>,
+    /// The ids in the catalog: a plugin off it serves its own unlisted and uncounted.
+    listed: FxHashSet<String>,
     counts: SeriesCount,
     counts_by_db: BTreeMap<String, SeriesCount>,
-    seen_by_db: FxHashMap<&'a str, FxHashSet<&'a str>>,
     /// Every visible vec, in composition order.
     registrations: Vec<Registration<'a>>,
 }
@@ -545,26 +556,25 @@ impl<'a> Builder<'a> {
     fn insert(&mut self, registration: Registration<'a>) {
         let Registration { db, vec, index, available } = registration;
         let name = vec.name();
-        self.by_series.entry(name).or_default().insert(SeriesEntry {
+        let series = self.by_series.entry(name);
+        // Counted once, in the first plugin publishing it.
+        let first = matches!(series, hash_map::Entry::Vacant(_));
+        series.or_default().insert(SeriesEntry {
             vec,
             index,
             available,
             null_values: false,
             is_mutable: vec.is_mutable(),
         });
-        let is_lazy = vec.region_names().is_empty();
-        let by_db = self.counts_by_db.entry(db.to_string()).or_default();
-        self.counts.total += 1;
-        by_db.total += 1;
-        if is_lazy {
-            self.counts.lazy += 1;
-            by_db.lazy += 1;
-        } else {
-            self.counts.stored += 1;
-            by_db.stored += 1;
+        if !self.listed.contains(name) {
+            return;
         }
-        if self.seen_by_db.entry(db).or_default().insert(name) {
-            by_db.distinct += 1;
+        let is_lazy = vec.region_names().is_empty();
+        for counts in [&mut self.counts, self.counts_by_db.entry(db.to_string()).or_default()] {
+            counts.distinct += usize::from(first);
+            counts.total += 1;
+            counts.lazy += usize::from(is_lazy);
+            counts.stored += usize::from(!is_lazy);
         }
     }
 }

@@ -9,7 +9,7 @@ use super::{
     ProfitPercentileId,
 };
 
-/// The key of v0.14.0's lowest entry band, which v0.15.0 split in three.
+/// The key of v0.14.0's lowest entry band, which v2026.12.0 split in three.
 const BELOW_P99_9_FLOOR: &str = "below_p99_9_floor";
 
 /// The mode's word in v0.14.0's ids and places; a new mode has none to keep and needs its own arm.

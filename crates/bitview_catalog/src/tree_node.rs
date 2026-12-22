@@ -195,7 +195,14 @@ impl TreeNode {
                 panic!("series alias at {place}: a series sits on its way");
             };
             let mut leaf = (*target).clone();
-            leaf.leaf.name = alias.name.clone();
+            if alias.name != alias.target {
+                leaf.leaf.name.clone_from(&alias.name);
+                let earlier = format!("Earlier id of `{}`.", alias.target);
+                leaf.leaf.description = Some(match &leaf.leaf.description {
+                    Some(description) => format!("{earlier} {description}").into(),
+                    None => earlier.into(),
+                });
+            }
             assert!(
                 branch
                     .children

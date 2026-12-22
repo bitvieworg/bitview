@@ -73,6 +73,7 @@ fn compact_parameter(param: &mut Map<String, Value>) {
         "default",
         "minimum",
         "maximum",
+        "multipleOf",
         "minItems",
         "maxItems",
         "minLength",

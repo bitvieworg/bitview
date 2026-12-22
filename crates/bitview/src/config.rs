@@ -132,7 +132,7 @@ settings! {
 /// What v0.14.0's `auditfrom` does now, in `--help` and logged once when it is set: an old
 /// config still starts.
 const AUDITFROM_IGNORED: &str = concat!(
-    "Ignored since v0.15: every server records its own block audits and takes others' as files in <bitviewdir>/",
+    "Ignored since v2026.12.0: every server records its own block audits and takes others' as files in <bitviewdir>/",
     audit_imports!(),
     "/"
 );
@@ -140,7 +140,7 @@ const AUDITFROM_IGNORED: &str = concat!(
 /// What `--checkaudits`, v0.14.0's check of an audit store copy, is told: an error, as nothing
 /// was checked.
 const CHECKAUDITS_GONE: &str = concat!(
-    "gone since v0.15, nothing was checked: other servers' block audits are files in <bitviewdir>/",
+    "gone since v2026.12.0, nothing was checked: other servers' block audits are files in <bitviewdir>/",
     audit_imports!(),
     "/, read as they arrive"
 );

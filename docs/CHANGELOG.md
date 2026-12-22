@@ -38,6 +38,34 @@ All notable changes to Bitview will be documented in this file.
   the connection instead of answering an error. `HEAD` on these routes no longer sends `Content-Length`.
 - `/api/tx/{txid}/raw` and `/hex` check the transaction's hash against the block file: a damaged file answers 500 instead
   of wrong bytes.
+- `/api/mempool/recent`'s `value` is the sum of each transaction's inputs (outputs plus `fee`), as mempool.space and
+  Esplora give it; it was the sum of the outputs, which is now `value - fee`. Projected mempool blocks keep the
+  outputs' sum, as mempool.space lists them.
+
+#### Rust client
+
+- `get_utxo_set_latest` and `get_utxo_set` take an optional `index` (below): pass `None` for the answer they gave. The
+  JavaScript client takes it in its options and the Python one as a keyword, so calls to those need no change.
+
+### Website
+
+- Explorer: a shared link previews as the block, transaction or address it opens, and search engines read each as a page
+  of its own (its title, description and canonical address are in the page as served, no script needed). An address
+  written another way (`/explorer/block/0900000`, a transaction id in capitals, a slash at the end) answers 308 to the
+  one way, and one that no block, transaction or address could have answers 404 (both were 200).
+
+### API
+
+- `/api/utxo-set` and `/api/utxo-set/{point}` take `?index=`, a time period (`day1`, `week1`, `month1`, `year1`, ...),
+  `halving_epoch` or `difficulty_epoch`: `origins` then has one entry per period, what is still unspent of the coins
+  created in it, 0 for a period without any. Entries line up with the series at that index (`day1`'s first is 1 January
+  2009). At `day1` the latest set is 118 KB instead of 12.7 MB (56 KB against 5.3 MB gzipped), built in 0.4 ms instead
+  of 2.9. Without `index` the answers are unchanged.
+
+### MCP
+
+- `read_api` reads the UTXO set by period (`get_utxo_set_latest` and `get_utxo_set` with an `index`), which it left out
+  while the set came only by block, 12 MB at a time.
 
 ### Performance
 
@@ -51,6 +79,9 @@ All notable changes to Bitview will be documented in this file.
   server's peak memory under this load goes from 4,760 to 3,920 MiB.
 - Large answers in flight share a 64 MiB budget counted by size, where 8 of any size filled it: fewer 504s when many are
   asked for at once.
+- Clients that stop reading a large answer no longer make other requests answer 504: while a request waits for room, a
+  connection that has taken nothing for 4.5 seconds is closed instead of after 45. Twelve such clients refused 5 of 560
+  requests, now none. Only then can a reader slower than 144 KiB/s be cut too.
 - The server reads the finished `blk*.dat` files instead of mapping them. Bitcoin Core must still keep them all.
 
 ### Fixes
@@ -81,6 +112,16 @@ All notable changes to Bitview will be documented in this file.
 - Exposed on a phone on its side: the number and its sentences stand beside the
   chart, which was cut at its zero line under them.
 - The share card of Changes: the version no longer runs over its figures.
+- An API URL whose `%XX` escapes are all in lowercase is answered, no longer a 400: curl's `--data-urlencode` writes them
+  so (`curl -G --data-urlencode "formula=a / b" .../api/series/compute`). Escapes in both cases in one URL, and escapes
+  of a character that needs none, are still refused.
+- One number of series, 34,484, everywhere: `distinct` in `/api/series/count`, the names in `/api/series/list` and the
+  site's pages count each current id once. The count's groups now add up to it (34 ids counted in two groups count in
+  the first), and in `/api/series` the descriptions of the 105 earlier ids of renamed series open with "Earlier id of"
+  and the current one. `exposed_supply_sats`, the stored input of `exposed_supply`, still answers but is no longer
+  listed, searched or counted.
+- Series descriptions no longer carry notes meant for programmers (client type names, how a value is stored, the plugin
+  computing it, "the predicate"), on 1,233 series.
 
 ## [v2026.12.2](https://github.com/bitvieworg/bitview/releases/tag/v2026.12.2) - 2026-12-21
 

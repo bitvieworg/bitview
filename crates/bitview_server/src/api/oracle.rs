@@ -2,6 +2,7 @@ use aide::axum::{ApiRouter, routing::get_with};
 use axum::{extract::Path, http::HeaderMap, response::Response};
 use bitview_api::{OracleBlock, OraclePayments};
 use bitview_primitives::{Dollars, Height};
+use bitview_query::ORACLE_PAYMENTS_CHUNK;
 use schemars::JsonSchema;
 use serde::Deserialize;
 
@@ -16,8 +17,9 @@ use crate::{
 
 #[derive(Deserialize, JsonSchema)]
 struct StartParam {
-    /// The first block's height.
+    /// The first block's height: a multiple of 144, from 508,032.
     #[serde(deserialize_with = "bitview_api::de_plain")]
+    #[schemars(extend("multipleOf" = ORACLE_PAYMENTS_CHUNK), example = 979_200)]
     start: Height,
 }
 
@@ -37,11 +39,11 @@ pub(super) fn add_routes(router: ApiRouter<AppState>) -> ApiRouter<AppState> {
     router.api_route("/api/oracle/price", get_with(
         serve_live_price,
         |op| op.id("get_live_price").tag(tags::ORACLE).summary("Live BTC/USD price")
-            .description("Current BTC/USD price in dollars, derived from on-chain round-dollar \
-                output patterns in the oracle's recent-block window, with the mempool's \
-                outputs blended in when available, to the cent: `price` of `GET /api/oracle/live`. \
-                Confirmed per-height history is available at `GET /api/series/price/height`. Not \
-                found before the oracle's first prices.")
+            .description("The current price of one bitcoin in US dollars, as a number alone, derived from the chain's own payments \
+                with no exchange data. It comes from the round-dollar amounts among the outputs of the oracle's recent \
+                blocks, with the mempool's outputs blended in when available, to the cent: `price` of `GET \
+                /api/oracle/live`. Confirmed per-height history is available at `GET /api/series/price/height`. Not \
+                found before the oracle's first prices; null on a chain without prices, as off mainnet.")
             .json_response::<Option<Dollars>>().not_modified().not_found(),
     )).api_route("/api/oracle/live", get_with(
         async |headers: HeaderMap, _: Empty, RequestState(state): RequestState| {
@@ -50,12 +52,12 @@ pub(super) fn add_routes(router: ApiRouter<AppState>) -> ApiRouter<AppState> {
             }).await
         },
         |op| op.id("get_oracle_live").tag(tags::ORACLE).summary("The oracle now")
-            .description("The oracle's reading now, as `GET /api/oracle/blocks/{height}` reads a block: with \
-                the mempool's outputs blended in as the next block (`mempool` true, `height` the next \
-                block's, `outputs` the mempool's), its search from the tip's answer, `price` the live \
-                price; without a mempool at the tip, the tip block's own. One snapshot: its parts never \
-                from two moments, `hash` the confirmed tip it was read at. Not found before the oracle's \
-                first prices, nor before height 508,000.")
+            .description("How Bitview's price oracle reads the chain right now: the payments it counts, the prices it considers \
+                and the one it picks. It reads as `GET /api/oracle/blocks/{height}` reads a block: with the mempool's \
+                outputs blended in as the next block (`mempool` true, `height` the next block's, `outputs` the \
+                mempool's), its search from the tip's answer, `price` the live price; without a mempool at the tip, the \
+                tip block's own. One snapshot: its parts never from two moments, `hash` the confirmed tip it was read \
+                at. Not found before the oracle's first prices, nor until the chain is past height 508,000.")
             .json_response::<OracleBlock>().not_modified().not_found(),
     )).api_route("/api/oracle/blocks/{height}", get_with(
         async |headers: HeaderMap, Path(path): Path<HeightParam>, _: Empty, RequestState(state): RequestState| {
@@ -69,15 +71,15 @@ pub(super) fn add_routes(router: ApiRouter<AppState>) -> ApiRouter<AppState> {
             }).await
         },
         |op| op.id("get_oracle_block").tag(tags::ORACLE).summary("The oracle at a block")
-            .description("How the oracle read a confirmed block, after height 508,000: what it counted (the \
-                smoothed histogram of the payments of the block and the 11 before it, by amount on its \
-                log scale; the block's outputs as its filter judged them, each skipped one under the \
-                first rule that skips it), where it looked (every candidate bin in its window, 12 below \
-                the block before's answer to 11 above, with its score), what it found (the bin it \
-                picked and its price) and how well its stencil fits around that answer (every bin within \
-                120 of it, with its score), with the stencil's 19 round-dollar amounts. Bins: 200 a decade, a bin `round(log10(sats) * 200)`; as where \
-                $100 lands, a bin is the price `10^(10 - bin / 200)` dollars. A settled block's never \
-                changes.")
+            .description("How Bitview's price oracle found the price at a confirmed block: the payments it counted, the prices it \
+                considered and the one it picked. Blocks after height 508,000 are served. The answer holds what it \
+                counted (the smoothed histogram of the payments of the block and the 11 before it, by amount on its log \
+                scale; the block's outputs as its filter judged them, each skipped one under the first rule that skips \
+                it), where it looked (every candidate bin in its window, 12 below the block before's answer to 11 above, \
+                with its score), what it found (the bin it picked and its price) and how well its stencil fits around \
+                that answer (every bin within 120 of it, with its score), with the stencil's 19 round-dollar amounts. \
+                Bins: 200 a decade, a bin `round(log10(sats) * 200)`; as where $100 lands, a bin is the price `10^(10 - \
+                bin / 200)` dollars. A settled block's never changes.")
             .json_response::<OracleBlock>().not_modified().not_found(),
     )).api_route("/api/oracle/payments/{start}", get_with(
         async |headers: HeaderMap, Path(path): Path<StartParam>, _: Empty, RequestState(state): RequestState| {
@@ -92,13 +94,13 @@ pub(super) fn add_routes(router: ApiRouter<AppState>) -> ApiRouter<AppState> {
             }).await
         },
         |op| op.id("get_oracle_payments").tag(tags::ORACLE).summary("The oracle's payments, 144 blocks at a time")
-            .description("For each of the 144 blocks from `start` (a multiple of 144, else a bad request; from \
-                508,032, earlier ones out of range): its payments as the oracle filters them, each read as each of its 19 \
-                round-dollar amounts ($1 to $10,000) at its exact amount in sats, counted by the price \
-                each reading implies, in buckets a tenth of a bin wide (0.115% of price) over the \
-                block's search window: finer than the oracle's bins, the evidence behind its prices. \
-                The chunk at the tip holds its blocks so far, `hash` its last block's; a whole, settled \
-                chunk never changes.")
+            .description("The payments behind the oracle's prices, for 144 blocks from `start`, counted by the bitcoin price each \
+                would imply if it were a round dollar amount. `start` is a multiple of 144 (any other is a bad request) \
+                from 508,032 on (earlier ones are out of range). For each block, its payments as the oracle filters \
+                them, each read as each of its 19 round-dollar amounts ($1 to $10,000) at its exact amount in sats, \
+                counted by the price each reading implies, in buckets a tenth of a bin wide (0.115% of price) over the \
+                block's search window: finer than the oracle's bins, the evidence behind its prices. The chunk at the \
+                tip holds its blocks so far, `hash` its last block's; a whole, settled chunk never changes.")
             .json_response::<OraclePayments>().not_modified().not_found(),
     ))
 }

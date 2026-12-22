@@ -220,11 +220,11 @@ pub(super) fn add_routes(router: ApiRouter<AppState>) -> ApiRouter<AppState> {
             state.respond_now(&headers, DEPLOYMENTS_BODY.answer())
         },
         |op| op.id("get_deployments").tag(tags::MINING).summary("Soft-fork deployments")
-            .description("Every soft fork miners signalled for with a block version number or one \
-                of version bits 0 to 12, oldest first: its signal, counting window, threshold, start \
-                and timeout, activation height and the source of each value. The series \
-                `version_bit_{bit}_block_count_*` and `version_{number}_or_higher_block_count_*` \
-                count the blocks signalling each.")
+            .description("Every soft fork (a tightening of Bitcoin's rules) that miners signalled for in the blocks they mined, \
+                oldest first. Each has its signal (a block version number, or one of version bits 0 to 12), counting \
+                window, threshold, start and timeout, activation height and the source of each value. The series \
+                `version_bit_{bit}_block_count_*` and `version_{number}_or_higher_block_count_*` count the blocks \
+                signalling each.")
             .json_response::<Vec<Deployment>>().not_modified(),
     )).api_route("/api/v1/mining/pools", get_with(
         async |headers: HeaderMap, _: Empty, RequestState(state): RequestState| {
@@ -239,7 +239,7 @@ pub(super) fn add_routes(router: ApiRouter<AppState>) -> ApiRouter<AppState> {
             state.respond_audited(&headers, move |q, at| q.mining_pools(at, time_period)).await
         },
         |op| op.id("get_pool_ranking").tag(tags::MINING).summary("Mining pool statistics")
-            .description("Get mining pool statistics for a time period.\n\n*[Mempool.space docs](https://mempool.space/docs/api/rest#get-mining-pools)*")
+            .description("Mining pools ranked by the blocks they mined over a period, with each one's share of all blocks. Each also has its count of empty blocks and how its blocks matched the ones expected from the mempool; the answer adds the network's estimated hashrate over the last 24 hours, 3 days and 7 days.\n\n*[Mempool.space docs](https://mempool.space/docs/api/rest#get-mining-pools)*")
             .json_response::<PoolsSummary>().not_modified(),
     )).api_route("/api/v1/mining/pool/{slug}", get_with(
         async |headers: HeaderMap, Path(path): Path<PoolSlugParam>, _: Empty, RequestState(state): RequestState| {
@@ -256,7 +256,7 @@ pub(super) fn add_routes(router: ApiRouter<AppState>) -> ApiRouter<AppState> {
             state.respond_history(&headers, |q, at| q.pools_hashrate(at, None)).await
         },
         |op| op.id("get_pools_hashrate").tag(tags::MINING).summary("All pools hashrate (all time)")
-            .description("Get weekly hashrate data, over the whole chain, of the mining pools that mined in the last week, by time and then their weekly rank.\n\n*[Mempool.space docs](https://mempool.space/docs/api/rest#get-mining-pool-hashrates)*")
+            .description("Each mining pool's estimated hashrate (the computing power it mines with), week by week over the whole chain. Only the pools that mined in the last week are listed, by time and then by their rank over that last week. `share` is the pool's part of a week's blocks, `avgHashrate` that part of the network's hashrate on the week's last day. Weeks end on Mondays at 00:00 UTC.\n\n*[Mempool.space docs](https://mempool.space/docs/api/rest#get-mining-pool-hashrates)*")
             .json_response::<Vec<PoolHashrateEntry>>().not_modified(),
     )).api_route("/api/v1/mining/hashrate/pools/{time_period}", get_with(
         async |headers: HeaderMap, Path(path): Path<TimePeriodParam>, _: Empty, RequestState(state): RequestState| {
@@ -264,7 +264,7 @@ pub(super) fn add_routes(router: ApiRouter<AppState>) -> ApiRouter<AppState> {
             state.respond_history(&headers, move |q, at| q.pools_hashrate(at, time_period)).await
         },
         |op| op.id("get_pools_hashrate_by_period").tag(tags::MINING).summary("All pools hashrate")
-            .description("Get weekly hashrate data, for a time period, of the mining pools that mined in the last week, by time and then their weekly rank.\n\n*[Mempool.space docs](https://mempool.space/docs/api/rest#get-mining-pool-hashrates)*")
+            .description("Each mining pool's estimated hashrate (the computing power it mines with), week by week over a period. The rows are as in `GET /api/v1/mining/hashrate/pools`. Only completed weeks that end in the period are listed, so `24h` and `3d` are often empty.\n\n*[Mempool.space docs](https://mempool.space/docs/api/rest#get-mining-pool-hashrates)*")
             .json_response::<Vec<PoolHashrateEntry>>().not_modified(),
     )).api_route("/api/v1/mining/pool/{slug}/hashrate", get_with(
         async |headers: HeaderMap, Path(path): Path<PoolSlugParam>, _: Empty, RequestState(state): RequestState| {
@@ -274,14 +274,14 @@ pub(super) fn add_routes(router: ApiRouter<AppState>) -> ApiRouter<AppState> {
             }
         },
         |op| op.id("get_pool_hashrate").tag(tags::MINING).summary("Mining pool hashrate")
-            .description("Get hashrate history for a specific mining pool.\n\n*[Mempool.space docs](https://mempool.space/docs/api/rest#get-mining-pool-hashrate)*")
+            .description("One mining pool's estimated hashrate (the computing power it mines with), week by week over the whole chain. Weeks in which it found no block are left out.\n\n*[Mempool.space docs](https://mempool.space/docs/api/rest#get-mining-pool-hashrate)*")
             .json_response::<Vec<PoolHashrateEntry>>().not_modified().not_found(),
     )).api_route("/api/v1/mining/pool/{slug}/blocks", get_with(
         async |headers: HeaderMap, Path(path): Path<PoolSlugParam>, _: Empty, RequestState(state): RequestState| {
             serve_pool_blocks(state, &headers, path.slug, None).await
         },
         |op| op.id("get_pool_blocks").tag(tags::MINING).summary("Mining pool blocks")
-            .description("Get up to 100 recent blocks mined by a specific pool.\n\n*[Mempool.space docs](https://mempool.space/docs/api/rest#get-mining-pool-blocks)*")
+            .description("The latest blocks a mining pool found, up to 100, newest first.\n\n*[Mempool.space docs](https://mempool.space/docs/api/rest#get-mining-pool-blocks)*")
             .json_response::<Vec<BlockInfoV1>>().not_modified().not_found(),
     )).api_route("/api/v1/mining/pool/{slug}/blocks/{height}", get_with(
         async |headers: HeaderMap, Path(PoolSlugAndHeightParam {slug, height}): Path<PoolSlugAndHeightParam>, _: Empty,
@@ -289,14 +289,14 @@ pub(super) fn add_routes(router: ApiRouter<AppState>) -> ApiRouter<AppState> {
             serve_pool_blocks(state, &headers, slug, Some(height)).await
         },
         |op| op.id("get_pool_blocks_from_height").tag(tags::MINING).summary("Mining pool blocks before height")
-            .description("Get up to 100 blocks mined by a specific pool strictly below the given height (pass the last height of a page to get the next one).\n\n*[Mempool.space docs](https://mempool.space/docs/api/rest#get-mining-pool-blocks)*")
+            .description("Up to 100 blocks a mining pool found below the given height, newest first. Pass the last height of a page to get the next one.\n\n*[Mempool.space docs](https://mempool.space/docs/api/rest#get-mining-pool-blocks)*")
             .json_response::<Vec<BlockInfoV1>>().not_modified().not_found(),
     )).api_route("/api/v1/mining/hashrate", get_with(
         async |headers: HeaderMap, _: Empty, RequestState(state): RequestState| {
             state.respond_history(&headers, |q, at| q.hashrate(at, None)).await
         },
         |op| op.id("get_hashrate").tag(tags::MINING).summary("Network hashrate (all time)")
-            .description("Get network hashrate and difficulty data for all time.\n\n*[Mempool.space docs](https://mempool.space/docs/api/rest#get-hashrate)*")
+            .description("The network's estimated hashrate (all miners' computing power) day by day, and every difficulty adjustment, since the first block. The answer also has the current hashrate, over the last 7 days, and the current difficulty.\n\n*[Mempool.space docs](https://mempool.space/docs/api/rest#get-hashrate)*")
             .json_response::<HashrateSummary>().not_modified(),
     )).api_route("/api/v1/mining/hashrate/{time_period}", get_with(
         async |headers: HeaderMap, Path(path): Path<TimePeriodParam>, _: Empty, RequestState(state): RequestState| {
@@ -304,7 +304,7 @@ pub(super) fn add_routes(router: ApiRouter<AppState>) -> ApiRouter<AppState> {
             state.respond_history(&headers, move |q, at| q.hashrate(at, time_period)).await
         },
         |op| op.id("get_hashrate_by_period").tag(tags::MINING).summary("Network hashrate")
-            .description("Get network hashrate and difficulty data for a time period.\n\n*[Mempool.space docs](https://mempool.space/docs/api/rest#get-hashrate)*")
+            .description("The network's estimated hashrate (all miners' computing power) day by day over a period, with its difficulty adjustments. The answer also has the current hashrate, over the last 7 days, and the current difficulty.\n\n*[Mempool.space docs](https://mempool.space/docs/api/rest#get-hashrate)*")
             .json_response::<HashrateSummary>().not_modified(),
     )).api_route("/api/v1/mining/difficulty-adjustments", get_with(
         async |headers: HeaderMap, _: Empty, RequestState(state): RequestState| {
@@ -319,49 +319,49 @@ pub(super) fn add_routes(router: ApiRouter<AppState>) -> ApiRouter<AppState> {
             state.respond_history(&headers, move |q, at| q.difficulty_adjustments(at, time_period)).await
         },
         |op| op.id("get_difficulty_adjustments_by_period").tag(tags::MINING).summary("Difficulty adjustments")
-            .description("Get historical difficulty adjustments for a time period.\n\n*[Mempool.space docs](https://mempool.space/docs/api/rest#get-difficulty-adjustments)*")
+            .description("The difficulty adjustments of a period, newest first. Each is `[timestamp, height, difficulty, adjustment]`, `adjustment` being the new difficulty divided by the one before.\n\n*[Mempool.space docs](https://mempool.space/docs/api/rest#get-difficulty-adjustments)*")
             .json_response::<Vec<DifficultyAdjustmentEntry>>().not_modified(),
     )).api_route("/api/v1/mining/reward-stats/{block_count}", get_with(
         async |headers: HeaderMap, Path(path): Path<BlockCountParam>, _: Empty, RequestState(state): RequestState| {
             state.respond_history(&headers, move |q, at| q.reward_stats(at, path.block_count.get())).await
         },
         |op| op.id("get_reward_stats").tag(tags::MINING).summary("Mining reward statistics")
-            .description("Get mining reward statistics for the last N blocks including total rewards, fees, and transaction count.\n\n*[Mempool.space docs](https://mempool.space/docs/api/rest#get-reward-stats)*")
+            .description("What miners earned over the last `block_count` blocks: the total reward and the fees in it, with the number of transactions. Amounts are in sats.\n\n*[Mempool.space docs](https://mempool.space/docs/api/rest#get-reward-stats)*")
             .json_response::<RewardStats>().not_modified(),
     )).api_route("/api/v1/mining/blocks/fees/{time_period}", get_with(
         async |headers: HeaderMap, Path(path): Path<TimePeriodParam>, _: Empty, RequestState(state): RequestState| {
             state.respond_block_stat(&headers, path.time_period, BlockStat::Fees, Query::block_fees).await
         },
         |op| op.id("get_block_fees").tag(tags::MINING).summary("Block fees")
-            .description("Get average total fees per block for a time period.\n\n*[Mempool.space docs](https://mempool.space/docs/api/rest#get-block-fees)*")
+            .description("The average total of the fees in a block, point by point over a period. A point averages the blocks of a stretch of time that grows with the period: one block a point for `24h` and `3d`, 5 minutes for `1w`, up to a day for `all`. Fees are in sats, with the stretch's average bitcoin price in USD.\n\n*[Mempool.space docs](https://mempool.space/docs/api/rest#get-block-fees)*")
             .json_response::<Vec<BlockFeesEntry>>().not_modified(),
     )).api_route("/api/v1/mining/blocks/rewards/{time_period}", get_with(
         async |headers: HeaderMap, Path(path): Path<TimePeriodParam>, _: Empty, RequestState(state): RequestState| {
             state.respond_block_stat(&headers, path.time_period, BlockStat::Rewards, Query::block_rewards).await
         },
         |op| op.id("get_block_rewards").tag(tags::MINING).summary("Block rewards")
-            .description("Get average coinbase reward (subsidy + fees) per block for a time period.\n\n*[Mempool.space docs](https://mempool.space/docs/api/rest#get-block-rewards)*")
+            .description("The average reward a block paid its miner (new bitcoin plus fees), point by point over a period. The points are spaced as in `GET /api/v1/mining/blocks/fees/{time_period}`. Rewards are in sats, with the stretch's average bitcoin price in USD.\n\n*[Mempool.space docs](https://mempool.space/docs/api/rest#get-block-rewards)*")
             .json_response::<Vec<BlockRewardsEntry>>().not_modified(),
     )).api_route("/api/v1/mining/blocks/fee-rates/{time_period}", get_with(
         async |headers: HeaderMap, Path(path): Path<TimePeriodParam>, _: Empty, RequestState(state): RequestState| {
             state.respond_block_stat(&headers, path.time_period, BlockStat::FeeRates, Query::block_fee_rates).await
         },
         |op| op.id("get_block_fee_rates").tag(tags::MINING).summary("Block fee rates")
-            .description("Get block fee rate percentiles (min, 10th, 25th, median, 75th, 90th, max) for a time period, each a whole sat/vB (`/precise` for 3 decimals).\n\n*[Mempool.space docs](https://mempool.space/docs/api/rest#get-block-feerates)*")
+            .description("The spread of the fee rates paid in blocks, from the lowest to the highest, point by point over a period. Each point has the minimum, the 10th, 25th, 50th (median), 75th and 90th percentiles and the maximum, in whole sat/vB (satoshis per virtual byte); `GET /api/v1/mining/blocks/fee-rates/{time_period}/precise` has 3 decimals.\n\n*[Mempool.space docs](https://mempool.space/docs/api/rest#get-block-feerates)*")
             .json_response::<Vec<BlockFeeRatesEntry>>().not_modified(),
     )).api_route("/api/v1/mining/blocks/fee-rates/{time_period}/precise", get_with(
         async |headers: HeaderMap, Path(path): Path<TimePeriodParam>, _: Empty, RequestState(state): RequestState| {
             state.respond_block_stat(&headers, path.time_period, BlockStat::FeeRatesPrecise, Query::block_fee_rates_precise).await
         },
         |op| op.id("get_block_fee_rates_precise").tag(tags::MINING).summary("Block fee rates (precise)")
-            .description("Get block fee rate percentiles (min, 10th, 25th, median, 75th, 90th, max) for a time period, each in sat/vB to 3 decimals.\n\n*[Mempool.space docs](https://mempool.space/docs/api/rest#get-block-feerates)*")
+            .description("The spread of the fee rates paid in blocks, from the lowest to the highest, point by point over a period, to 3 decimals. Each point has the minimum, the 10th, 25th, 50th (median), 75th and 90th percentiles and the maximum, in sat/vB (satoshis per virtual byte).\n\n*[Mempool.space docs](https://mempool.space/docs/api/rest#get-block-feerates)*")
             .json_response::<Vec<BlockFeeRatesPreciseEntry>>().not_modified(),
     )).api_route("/api/v1/mining/blocks/sizes-weights/{time_period}", get_with(
         async |headers: HeaderMap, Path(path): Path<TimePeriodParam>, _: Empty, RequestState(state): RequestState| {
             state.respond_block_stat(&headers, path.time_period, BlockStat::SizesWeights, Query::block_sizes_weights).await
         },
         |op| op.id("get_block_sizes_weights").tag(tags::MINING).summary("Block sizes and weights")
-            .description("Get average block sizes and weights for a time period.\n\n*[Mempool.space docs](https://mempool.space/docs/api/rest#get-sizes-weights)*")
+            .description("The average size (in bytes) and weight (in weight units) of blocks, point by point over a period. The points are spaced as in `GET /api/v1/mining/blocks/fees/{time_period}`.\n\n*[Mempool.space docs](https://mempool.space/docs/api/rest#get-sizes-weights)*")
             .json_response::<BlockSizesWeights>().not_modified(),
     ))
 }

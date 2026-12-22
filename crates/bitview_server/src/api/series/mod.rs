@@ -323,42 +323,42 @@ pub(super) fn add_routes(router: ApiRouter<AppState>) -> ApiRouter<AppState> {
         |op| op.id("get_series_tree").tag(tags::SERIES).summary("Series catalog")
             .mcp_out("Its answer, every series in one tree, is about 40 MB, more than one MCP call returns: `search` \
                 finds series by words, and read_api's `list_series` lists them a page at a time")
-            .description("The available series as a tree of categories and subcategories. A series renamed since a release sits at its released place too, under its released id, which answers as an alias.")
+            .description("The available series as a tree of categories and subcategories. A series renamed since a release sits at its released place too, under its released id, which answers as an alias: its description opens with `Earlier id of` and the current id.")
             .json_response::<TreeNode>().not_modified(),
     )).api_route("/api/series/count", get_with(
         async |headers: HeaderMap, _: Empty, RequestState(state): RequestState| {
             state.respond_now(&headers, state.series_bodies.count.answer())
         },
         |op| op.id("get_series_count").tag(tags::SERIES).summary("Series count")
-            .description("Returns the number of series available per index type.")
+            .description("How many series Bitview has: `distinct` counts each current series id once, whatever its indexes, and leaves out the earlier ids that renamed series still answer to. It is the number of names in `/api/series/list`, and of those in `/api/series` whose description doesn't open with `Earlier id of`.")
             .json_response::<DetailedSeriesCount>().not_modified(),
     )).api_route("/api/series/indexes", get_with(
         async |headers: HeaderMap, _: Empty, RequestState(state): RequestState| {
             state.respond_now(&headers, state.series_bodies.indexes.answer())
         },
         |op| op.id("list_indexes").tag(tags::SERIES).summary("List available indexes")
-            .description("Returns every index a series can be read at, by the name series routes take.")
+            .description("Every index a series can be read at, such as one row a day (`day1`) or one a block (`height`), by the name the series calls take.")
             .json_response::<Vec<Index>>().not_modified(),
     )).api_route("/api/series/list", get_with(
         async |headers: HeaderMap, RequestState(state): RequestState, Query(query): Query<SeriesListQuery>| {
             serve_list(state, &headers, query).await
         },
         |op| op.id("list_series").tag(tags::SERIES).summary("Series list")
-            .description(&format!("Paginated flat list of the available series names: all of them, or with `q` only those that contain that text as written (a plain match, unlike `search_series`; at most {MAX_INPUT_BYTES} UTF-8 bytes)."))
+            .description(&format!("The names of the available series, a page at a time: all of them, or with `q` only those that contain that text as written. `q` takes at most {MAX_INPUT_BYTES} UTF-8 bytes; to find series by words, use `GET /api/series/search`."))
             .json_response::<PaginatedSeries>().not_modified(),
     )).api_route("/api/series/search", get_with(
         async |headers: HeaderMap, RequestState(state): RequestState, Query(query): Query<SearchQuery>| {
             serve_search(state, &headers, query).await
         },
         |op| op.id("search_series").tag(tags::SERIES).summary("Search series")
-            .description(&format!("Find on-chain metrics by plain words: MVRV, realized price, SOPR, NUPL, supply held by long-term or short-term holders, coin age, addresses by balance, hashrate, fees, volume, and thousands more. Start here for any metric question: it returns the series ids to pass to `get_series_latest` or `get_series`. Results prioritize whole query words in names, then names matching every word by its start, joined words or a plural, then descriptions holding every word whole, singular or plural (never a part of a word or a typo), then names with a typo. Word order does not matter. Descriptions provide cohort terminology and formulas. The decoded q parameter is limited to {MAX_INPUT_BYTES} UTF-8 bytes."))
+            .description(&format!("The ids of the series that match a few plain words, best match first. A series is an on-chain metric: MVRV, realized price, SOPR, NUPL, supply held by long-term or short-term holders, coin age, addresses by balance, hashrate, fees, volume, and thousands more. Start here for any metric question, then read an id with `GET /api/series/{{series}}/{{index}}/latest` or `GET /api/series/{{series}}/{{index}}`. Results prioritize whole query words in names, then names matching every word by its start, joined words or a plural, then descriptions holding every word whole, singular or plural (never a part of a word or a typo), then names with a typo. Word order does not matter. Descriptions provide cohort terminology and formulas. The decoded q parameter is limited to {MAX_INPUT_BYTES} UTF-8 bytes."))
             .json_response::<Vec<SeriesName>>().not_modified(),
     )).api_route("/api/series/{series}", get_with(
         async |headers: HeaderMap, uri: Uri, _: Empty, RequestState(state): RequestState, Path(path): Path<SeriesParam>| -> Result<Response> {
             serve_series_info(state, &headers, &uri, path.series).await
         },
         |op| op.id("get_series_info").tag(tags::SERIES).summary("Get series info")
-            .description(&format!("Returns the optional description, supported indexes, the indexes whose values can be null, the value type, the optional unit (what the values measure), and the accumulation (how its values combine over time) of the specified series. The decoded series name is limited to {MAX_INPUT_BYTES} UTF-8 bytes."))
+            .description(&format!("What a series measures and how it can be read: its description, unit and value type, how its values combine over time (the accumulation), the indexes it is served at, and those where values can be null. The description and the unit are left out when a series has none. The decoded series name is limited to {MAX_INPUT_BYTES} UTF-8 bytes."))
             .json_response::<SeriesInfo>().not_modified().not_found(),
     )).api_route("/api/series/{series}/{index}", get_with(
         async |headers: HeaderMap, uri: Uri, RequestState(state): RequestState, Path(path): Path<SeriesNameWithIndex>,
@@ -369,7 +369,7 @@ pub(super) fn add_routes(router: ApiRouter<AppState>) -> ApiRouter<AppState> {
                 .into_response()
         },
         |op| op.id("get_series").tag(tags::SERIES).summary("Get series data")
-            .description("History of an on-chain metric, by the series id from `search_series`: rows selected by a range of positions, dates or timestamps, as JSON or CSV.")
+            .description("The values of an on-chain metric (a series), all of them or a range, as JSON or CSV. The range is given as positions, dates or timestamps; `GET /api/series/search` finds the series' id.")
             .json_response::<SeriesData>().csv_response().not_modified().not_found(),
     )).api_route("/api/series/{series}/{index}/data", get_with(
         async |headers: HeaderMap, uri: Uri, RequestState(state): RequestState, Path(path): Path<SeriesNameWithIndex>,
@@ -380,29 +380,30 @@ pub(super) fn add_routes(router: ApiRouter<AppState>) -> ApiRouter<AppState> {
                 .into_response()
         },
         |op| op.id("get_series_data").tag(tags::SERIES).summary("Get raw series data")
-            .description("The data array without the `SeriesData` wrapper. \
-                Supports the same range and format parameters as \
-                `GET /api/series/{series}/{index}`.")
+            .description("The values of a series with no object around them, as a plain JSON array or as CSV. `GET \
+                /api/series/{series}/{index}` answers the same values inside an object that names their index, type and \
+                range, and takes the same parameters.")
             .json_response::<Vec<Value>>().csv_response().not_modified().not_found(),
     )).api_route("/api/series/{series}/{index}/latest", get_with(
         async |headers: HeaderMap, uri: Uri, _: Empty, RequestState(state): RequestState, Path(path): Path<SeriesNameWithIndex>| {
             serve_latest(state, &headers, &uri, path.series, path.index).await
         },
         |op| op.id("get_series_latest").tag(tags::SERIES).summary("Get latest series value")
-            .description("Current value of an on-chain metric, by the series id from `search_series`. Returns the value alone, not inside a SeriesData object.")
+            .description("The latest value of an on-chain metric (a series), alone rather than inside an object. `GET /api/series/search` finds the series' id.")
             .json_response::<Value>().not_modified().not_found(),
     )).api_route("/api/series/{series}/{index}/len", get_with(
         async |headers: HeaderMap, uri: Uri, _: Empty, RequestState(state): RequestState, Path(path): Path<SeriesNameWithIndex>| {
             serve_len(state, &headers, &uri, path.series, path.index).await
         },
         |op| op.id("get_series_len").tag(tags::SERIES).summary("Get series data length")
+            .description("How many rows a series has at an index, the null ones included.")
             .json_response::<usize>().not_modified().not_found(),
     )).api_route("/api/series/{series}/{index}/version", get_with(
         async |headers: HeaderMap, uri: Uri, _: Empty, RequestState(state): RequestState, Path(path): Path<SeriesNameWithIndex>| -> Result<Response> {
             serve_version(state, &headers, &uri, path.series, path.index).await
         },
         |op| op.id("get_series_version").tag(tags::SERIES).summary("Get series version")
-            .description("Returns the vector's schema/computation version, not its length or latest update. Appends and reorgs do not by themselves change this version.")
+            .description("A number that changes when the way a series is computed or stored changes, not when it gets new values. New blocks and reorganizations don't by themselves change it.")
             .json_response::<Version>().not_modified().not_found(),
     )).api_route("/api/series/bulk", get_with(
         async |headers: HeaderMap, uri: Uri, Query(params): Query<SeriesSelection>, RequestState(state): RequestState| -> Response {
@@ -411,24 +412,29 @@ pub(super) fn add_routes(router: ApiRouter<AppState>) -> ApiRouter<AppState> {
                 .into_response()
         },
         |op| op.id("get_series_bulk").tag(tags::SERIES).summary("Bulk series data").not_found()
-            .description("Fetch multiple series in a single request. Supports filtering by index and date range. \
-                Returns an array of SeriesData objects. For a single series, use `get_series` instead.")
+            .description("The values of several series at once, read at one index and over one range. JSON answers an array with \
+                one `SeriesData` object per series, CSV one table. For a single series, use `GET \
+                /api/series/{series}/{index}`.")
             .json_response::<Vec<SeriesData>>().csv_response().not_modified(),
     )).api_route("/api/series/compute", get_with(
         async |headers: HeaderMap, uri: Uri, Query(params): Query<ComputeSelection>, RequestState(state): RequestState| -> Response {
             serve_compute(state, &headers, &uri, params).await.into_response()
         },
         |op| op.id("compute_series").tag(tags::SERIES).summary("Compute a formula over series").not_found()
-            .description(&format!("Evaluates a formula over series ids from `search_series`, on the server, on one index and range (rows selected as `get_series` selects them). \
-                Row by row: numbers, `+ - * / ^`, comparisons `< > <= >= == !=` (true or false; arithmetic reads true as 1; they don't chain: `(a < x) * (x < b)` is true where both hold), `abs`, `log`, `log10`, `sqrt`, `exp`, \
-                `min(a, b)`, `max(a, b)`, `sma(x, n)`, `lag(x, n)`, `change(x, n)` (`n` rows back; earlier rows are read for them), `cumsum(x)` (from the range's start), \
-                `cummax(x)` and `cummin(x)` (the highest or lowest since the series began). \
-                Or one value over the range: `sum`, `mean`, `median`, `min`, `max`, `first`, `last`, `count` (rows present and not false, so `count(x > 3)` counts the rows where it holds), \
-                `argmax` or `argmin` (the highest or lowest value, its row, and on a calendar index its date). \
-                Nulls stay null and are left out of reductions. Answers `{{\"value\": …}}`, or row by row `{{\"index\", \"start\", \"end\", \"data\"}}`. \
-                Examples: `count(price_close < realized_price)` on `day1` over 2024; `argmax(fees)` over a year of `height`; `market_cap / realized_cap` at a date; \
-                `(5896.5 - 7037.9) / 7037.9 * 100` (numbers alone need no index). \
-                Bounds: {}.", Formula::bounds()))
+            .description(&format!("The result of a formula over series, such as `market_cap / realized_cap`, computed by the server: one \
+                value, or one per row. It reads the series, by their ids from `GET /api/series/search`, at one index and \
+                over one range (rows selected as `GET /api/series/{{series}}/{{index}}` selects them). Row by row: \
+                numbers, `+ - * / ^`, comparisons `< > <= >= == !=` (true or false; arithmetic reads true as 1; they \
+                don't chain: `(a < x) * (x < b)` is true where both hold), `abs`, `log`, `log10`, `sqrt`, `exp`, `min(a, \
+                b)`, `max(a, b)`, `sma(x, n)`, `lag(x, n)`, `change(x, n)` (`n` rows back; earlier rows are read for \
+                them), `cumsum(x)` (from the range's start), `cummax(x)` and `cummin(x)` (the highest or lowest since \
+                the series began). Or one value over the range: `sum`, `mean`, `median`, `min`, `max`, `first`, `last`, \
+                `count` (rows present and not false, so `count(x > 3)` counts the rows where it holds), `argmax` or \
+                `argmin` (the highest or lowest value, its row, and on a calendar index its date). Nulls stay null and \
+                are left out of reductions. Answers `{{\"value\": …}}`, or row by row `{{\"index\", \"start\", \"end\", \
+                \"data\"}}`. Examples: `count(price_close < realized_price)` on `day1` over 2024; `argmax(fees)` over a \
+                year of `height`; `market_cap / realized_cap` at a date; `(5896.5 - 7037.9) / 7037.9 * 100` (numbers \
+                alone need no index). Bounds: {}.", Formula::bounds()))
             .json_response::<Value>().not_modified(),
     ))
 }

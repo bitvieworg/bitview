@@ -105,12 +105,12 @@ const TAGS: [(&str, &str); 13] = [
     ),
     (
         tags::UTXO_SET,
-        "The UTXO set by creation height: what remains unspent of each block's outputs \
-        after a block or a UTC day, and what a block or a day changed. Reconstructed from \
-        the UTXO set's history on demand. Supplies are in BTC; a set plus the next diff \
-        gives the next set, exact when each supply is rounded to 8 decimals. A date \
-        covers the day's published blocks, by each block's monotonic timestamp (the \
-        running maximum of block times), like URPD.\n\n\
+        "The UTXO set by creation height: what remains unspent of each block's outputs (of \
+        each day's, week's or other period's with `index`) after a block or a UTC day, and \
+        what a block or a day changed. Reconstructed from the UTXO set's history on \
+        demand. Supplies are in BTC; a set plus the next diff gives the next set, exact when \
+        each supply is rounded to 8 decimals. A date covers the day's published blocks, by \
+        each block's monotonic timestamp (the running maximum of block times), like URPD.\n\n\
         The set excludes `OP_RETURN` outputs and the genesis coinbase (unspendable), and \
         the coinbases of blocks 91812 and 91722 once duplicates at 91842 and 91880 \
         overwrite them; it includes zero-value outputs.",
@@ -237,7 +237,7 @@ A series answer (values, bulk values or the latest value) carries a `Bitview-Hei
 
 ### Stability
 
-From v0.15.0, a series renamed in a release keeps answering at its earlier id, with a `Link: <…>; rel="canonical"` header naming the same request by its current id; a series removed in a release is listed in [/changes/](/changes/) as no longer served.
+From v2026.12.0, a series renamed in a release keeps answering at its earlier id, with a `Link: <…>; rel="canonical"` header naming the same request by its current id; a series removed in a release is listed in [/changes/](/changes/) as no longer served.
 
 ### Limits
 

@@ -261,39 +261,37 @@ pub(super) fn add_routes(router: ApiRouter<AppState>) -> ApiRouter<AppState> {
             state.respond_built(&headers, state.chain(), |q| q.address_breakdown()).await
         },
         |op| op.id("get_address_breakdown").tag(tags::ADDRESSES).summary("Funded addresses by type, exposure, last signed year and balance")
-            .description("Every address holding unspent outputs after the latest published block, by address type, \
-                exposure, the calendar year it last signed and balance: each cell's address count and the BTC \
-                they hold. Summed, the cells give the funded address count and the bitcoin addresses hold, \
-                overall or along any of these. Returns `{ height, hash, date, count, supply, edges, groups }`. \
-                `edges` are the balance bins' edges: bin `i` holds balances from `edges[i]` up to, not \
-                including, `edges[i + 1]`; bin 0 is a zero balance (only zero-value outputs held), the others \
-                cover 1 satoshi to the 21M BTC cap, 16 a decade: edges at 10^(k/16) satoshis rounded, each \
-                listed once, so every power of ten is one and the lowest bins are a satoshi or two wide. \
-                `groups` has one \
-                entry per type, exposure and year holding any address, `{ type, exposed, last_signed_year, \
-                count, supply, bins }`, its `bins` columns `{ bin, count, supply }` from the lowest balances. \
-                Types are p2pk (33- and 65-byte keys together), p2pkh, p2sh, p2wpkh, p2wsh and p2tr. An \
-                address is exposed once the chain shows its public key: a pay-to-key or Taproot address from \
-                its funding, any other once it spent. Counted per address: a key made public by another \
-                address of the same key isn't counted; that was 2,832 BTC (0.04% more exposed) at block \
-                979,786. The last-signed year is the UTC calendar year of the address's last spend, or of \
-                its first funding if it never spent: funding it more keeps the year, and an address emptied \
-                and funded again counts from that funding. Amounts are BTC.")
+            .description("How many addresses hold bitcoin and how much they hold, split by address type, by whether their public \
+                key is exposed, by the year they last signed and by balance. It covers every address of the types below \
+                holding unspent outputs after the latest published block (pay-to-anchor ones are left out); each cell \
+                has its address count and the BTC they hold. Summed, the cells give the funded address count and the \
+                bitcoin addresses hold, overall or along any of these. Returns `{ height, hash, date, count, supply, \
+                edges, groups }`. `edges` are the balance bins' edges: bin `i` holds balances from `edges[i]` up to, not \
+                including, `edges[i + 1]`; bin 0 is a zero balance (only zero-value outputs held), the others cover 1 \
+                satoshi to the 21M BTC cap, 16 a decade: edges at 10^(k/16) satoshis rounded, each listed once, so every \
+                power of ten is one and the lowest bins are a satoshi or two wide. `groups` has one entry per type, \
+                exposure and year holding any address, `{ type, exposed, last_signed_year, count, supply, bins }`, its \
+                `bins` columns `{ bin, count, supply }` from the lowest balances. Types are p2pk (33- and 65-byte keys \
+                together), p2pkh, p2sh, p2wpkh, p2wsh and p2tr. An address is exposed once the chain shows its public \
+                key: a pay-to-key or Taproot address from its funding, any other once it spent. Counted per address: a \
+                key made public by another address of the same key isn't counted; that was 2,832 BTC (0.04% more \
+                exposed) at block 979,786. The last-signed year is the UTC calendar year of the address's last spend, or \
+                of its first funding if it never spent: funding it more keeps the year, and an address emptied and \
+                funded again counts from that funding. Amounts are BTC.")
             .json_response::<AddressBreakdown>().not_modified(),
     )).api_route("/api/address/exposed-balances", get_with(
         async |headers: HeaderMap, _: Empty, RequestState(state): RequestState| {
             state.respond_built(&headers, state.chain(), |q| q.exposed_balances()).await
         },
         |op| op.id("get_exposed_balances").tag(tags::ADDRESSES).summary("Exposed addresses by balance")
-            .description("The addresses whose public key the chain shows (pay-to-key and Taproot addresses, and any \
-                address once it spent) holding more than zero after the latest published block, by balance. \
-                Returns `{ height, hash, date, count, supply, bins }` where `bins` is columns, \
-                `{ min, max, count, supply }`, one entry per balance bin holding any, from the lowest \
-                balances: each bin holds balances from `min` up to, not including, `max`, 1/64 of a \
-                decade (3.7%) wide, its edges 10^(i/64) satoshis rounded, from 1 satoshi to the 21M BTC \
-                cap. Amounts are BTC. Counted per \
-                address: a key made public by another address of the same key isn't counted; that was \
-                2,832 BTC (0.04% more exposed) at block 979,786.")
+            .description("How many addresses with a public key visible on the chain hold bitcoin, and how much, by balance. These \
+                are the pay-to-key and Taproot addresses, and any address once it spent, that hold more than zero after \
+                the latest published block. Returns `{ height, hash, date, count, supply, bins }` where `bins` is \
+                columns, `{ min, max, count, supply }`, one entry per balance bin holding any, from the lowest balances: \
+                each bin holds balances from `min` up to, not including, `max`, 1/64 of a decade (3.7%) wide, its edges \
+                10^(i/64) satoshis rounded, from 1 satoshi to the 21M BTC cap. Amounts are BTC. Counted per address: a \
+                key made public by another address of the same key isn't counted; that was 2,832 BTC (0.04% more \
+                exposed) at block 979,786.")
             .json_response::<ExposedBalances>().not_modified(),
     )).api_route("/api/address/hash-prefix/{address_type}/{prefix}", get_with(
         async |headers: HeaderMap, Path(path): Path<AddressHashPrefixParam>, _: Empty, RequestState(state): RequestState| {
@@ -303,7 +301,7 @@ pub(super) fn add_routes(router: ApiRouter<AppState>) -> ApiRouter<AppState> {
             }).await
         },
         |op| op.id("get_address_hash_prefix_matches").tag(tags::ADDRESSES).summary("Address hash-prefix matches")
-            .description("Find addresses by address type and by the first 1-16 hex nibbles of RapidHash v3 over the raw address payload bytes. Intended for privacy-preserving client-side wallet discovery without sending raw addresses or xpubs. Fetch metadata with `GET /api/address/{address}`.")
+            .description("The addresses whose hash starts with the given characters, so a wallet can look up its own without revealing them. The hash is RapidHash v3 over the raw address payload bytes, the prefix its first 1 to 16 hex characters, among addresses of one type: no raw address or xpub is sent. At most 100 are listed, and `truncated` says whether more match. Each match's balance is at `GET /api/address/{address}`.")
             .json_response::<AddressHashPrefixMatches>().not_modified(),
     )).api_route("/api/address/{address}", get_with(
         async |headers: HeaderMap, Path(path): Path<AddressParam>, _: Empty, RequestState(state): RequestState| {
@@ -318,7 +316,7 @@ pub(super) fn add_routes(router: ApiRouter<AppState>) -> ApiRouter<AppState> {
             state.respond(&headers, state.chain(), move |q| answer(q, ReadMode::Blocking)).await
         },
         |op| op.id("get_address").tag(tags::ADDRESSES).summary("Address information")
-            .description("Balance and transaction counts. Supports P2PKH, P2SH, P2WPKH, P2WSH, P2TR and P2A addresses, and P2PK public keys in hex (33 or 65 bytes). Whether the address's public key is on show: `GET /api/address/{address}/exposed`.\n\n*[Mempool.space docs](https://mempool.space/docs/api/rest#get-address)*")
+            .description("An address's balance and transaction counts, confirmed and pending. Supports P2PKH, P2SH, P2WPKH, P2WSH, P2TR and P2A addresses, and P2PK public keys in hex (33 or 65 bytes). Whether the address's public key is on show: `GET /api/address/{address}/exposed`.\n\n*[Mempool.space docs](https://mempool.space/docs/api/rest#get-address)*")
             .json_response::<AddressStats>().not_modified(),
     )).api_route("/api/address/{address}/exposed", get_with(
         async |headers: HeaderMap, Path(path): Path<AddressParam>, _: Empty, RequestState(state): RequestState| {
@@ -327,7 +325,7 @@ pub(super) fn add_routes(router: ApiRouter<AppState>) -> ApiRouter<AppState> {
             }).await
         },
         |op| op.id("get_address_exposed").tag(tags::ADDRESSES).summary("Address exposure")
-            .description("Whether the address's public key is on the chain or in the mempool: `{\"exposed\": true, \"by\": \"type\"}`, or `{\"exposed\": false, \"by\": null}`. `by` is the first reason that applies, in this order: `type`, the address holds the key (`p2pk33`, `p2pk65` and `p2tr`); `spent`, a confirmed transaction spent from it (`p2pkh`, `p2sh`, `p2wpkh` and `p2wsh` show their key, or script, when they spend); `pending`, a transaction in the mempool spends from it; `sibling`, another address of the same key shows it. A `p2pkh` and a `p2wpkh` address of one compressed key share their 20 bytes, so a spend from either, confirmed or pending, shows both; and either is shown by a confirmed `p2pk33` or `p2pk65` output of that key (in its compressed or its uncompressed form). A `p2a` address has no key. `exposed: false` says only that the chain and the mempool don't show the key, never that it is safe. An address that isn't valid answers as it does for `GET /api/address/{address}`.")
+            .description("Whether an address's public key has been shown, on the chain or in the mempool, and why. The answer is `{\"exposed\": true, \"by\": \"type\"}`, or `{\"exposed\": false, \"by\": null}`. `by` is the first reason that applies, in this order: `type`, the address holds the key (`p2pk33`, `p2pk65` and `p2tr`); `spent`, a confirmed transaction spent from it (`p2pkh`, `p2sh`, `p2wpkh` and `p2wsh` show their key, or script, when they spend); `pending`, a transaction in the mempool spends from it; `sibling`, another address of the same key shows it. A `p2pkh` and a `p2wpkh` address of one compressed key share their 20 bytes, so a spend from either, confirmed or pending, shows both; and either is shown by a confirmed `p2pk33` or `p2pk65` output of that key (in its compressed or its uncompressed form). A `p2a` address has no key. `exposed: false` says only that the chain and the mempool don't show the key, never that it is safe. An address that isn't valid answers as it does for `GET /api/address/{address}`.")
             .json_response::<AddressExposed>().not_modified(),
     )).api_route("/api/address/{address}/txs", get_with(
         async |method: Method, headers: HeaderMap, Path(path): Path<AddressParam>, Query(query): Query<AddressTxsQuery>,
@@ -335,7 +333,7 @@ pub(super) fn add_routes(router: ApiRouter<AppState>) -> ApiRouter<AppState> {
             serve_txs(state, method, &headers, path.addr, query).await
         },
         |op| op.id("get_address_txs").tag(tags::ADDRESSES).summary("Address transactions")
-            .description("Get transaction history for an address, newest first: up to `max_txs` (50 by default and at most), mempool transactions first and confirmed ones filling the rest. To continue, pass the last returned txid as `after_txid`, or request `GET /api/address/{address}/txs/chain/{after_txid}` for confirmed history.\n\n*[Mempool.space docs](https://mempool.space/docs/api/rest#get-address-transactions)*")
+            .description("An address's transactions, newest first: those waiting in the mempool, then the confirmed ones. Up to `max_txs` are answered (50 by default and at most). To continue, pass the last returned txid as `after_txid`, or request `GET /api/address/{address}/txs/chain/{after_txid}` for confirmed history.\n\n*[Mempool.space docs](https://mempool.space/docs/api/rest#get-address-transactions)*")
             .json_response::<Vec<Transaction>>().not_modified().unknown_cursor(),
     )).api_route("/api/address/{address}/txs/chain", get_with(
         async |method: Method, headers: HeaderMap, Path(path): Path<AddressParam>, Query(query): Query<AddressChainTxsQuery>,
@@ -343,7 +341,7 @@ pub(super) fn add_routes(router: ApiRouter<AppState>) -> ApiRouter<AppState> {
             state.respond_addr_chain_txs(method, &headers, path.addr, None, query.max_txs).await
         },
         |op| op.id("get_address_confirmed_txs").tag(tags::ADDRESSES).summary("Address confirmed transactions")
-            .description("Get the newest confirmed transactions for an address, up to `max_txs` (25 by default and at most). For pagination, request `GET /api/address/{address}/txs/chain/{after_txid}` with the last returned txid.\n\n*[Mempool.space docs](https://mempool.space/docs/api/rest#get-address-transactions-chain)*")
+            .description("An address's newest confirmed transactions, up to `max_txs` (25 by default and at most). For the next page, request `GET /api/address/{address}/txs/chain/{after_txid}` with the last returned txid.\n\n*[Mempool.space docs](https://mempool.space/docs/api/rest#get-address-transactions-chain)*")
             .json_response::<Vec<Transaction>>().not_modified(),
     )).api_route("/api/address/{address}/txs/chain/{after_txid}", get_with(
         async |method: Method, headers: HeaderMap, Path(path): Path<AddressAfterTxidParam>, Query(query): Query<AddressChainTxsQuery>,
@@ -351,7 +349,7 @@ pub(super) fn add_routes(router: ApiRouter<AppState>) -> ApiRouter<AppState> {
             state.respond_addr_chain_txs(method, &headers, path.addr, Some(path.after_txid), query.max_txs).await
         },
         |op| op.id("get_address_confirmed_txs_after").tag(tags::ADDRESSES).summary("Address confirmed transactions (paginated)")
-            .description("Get the next confirmed transactions strictly older than `after_txid`, up to `max_txs` (25 by default and at most); a txid outside the address's history answers `[]` (Esplora-canonical pagination form, matches mempool.space).\n\n*[Mempool.space docs](https://mempool.space/docs/api/rest#get-address-transactions-chain)*")
+            .description("An address's confirmed transactions older than `after_txid`, newest first: the next page of `GET /api/address/{address}/txs/chain`. Up to `max_txs` are answered (25 by default and at most); a txid outside the address's history answers `[]`. Esplora and mempool.space page the same way.\n\n*[Mempool.space docs](https://mempool.space/docs/api/rest#get-address-transactions-chain)*")
             .json_response::<Vec<Transaction>>().not_modified(),
     )).api_route("/api/address/{address}/txs/mempool", get_with(
         async |method: Method, headers: HeaderMap, Path(path): Path<AddressParam>, Query(query): Query<AddressMempoolTxsQuery>,
@@ -371,14 +369,14 @@ pub(super) fn add_routes(router: ApiRouter<AppState>) -> ApiRouter<AppState> {
                 .await
         },
         |op| op.id("get_address_mempool_txs").tag(tags::ADDRESSES).summary("Address mempool transactions")
-            .description("Get unconfirmed transactions for an address from the mempool, newest first, up to `max_txs` (50 by default and at most).\n\n*[Mempool.space docs](https://mempool.space/docs/api/rest#get-address-transactions-mempool)*")
+            .description("An address's transactions still waiting in the mempool, newest first, up to `max_txs` (50 by default and at most).\n\n*[Mempool.space docs](https://mempool.space/docs/api/rest#get-address-transactions-mempool)*")
             .json_response::<Vec<Transaction>>().not_modified(),
     )).api_route("/api/address/{address}/utxo", get_with(
         async |headers: HeaderMap, Path(path): Path<AddressParam>, _: Empty, RequestState(state): RequestState| {
             serve_utxos(state, &headers, path.addr).await
         },
         |op| op.id("get_address_utxos").tag(tags::ADDRESSES).summary("Address UTXOs")
-            .description("Get unspent transaction outputs (UTXOs) for an address, including unconfirmed ones; outputs that mempool transactions spend are left out.\n\n*[Mempool.space docs](https://mempool.space/docs/api/rest#get-address-utxo)*")
+            .description("The outputs an address can still spend (UTXOs, unspent transaction outputs), unconfirmed ones included. Outputs that mempool transactions spend are left out. An address with more of them than `address_unspent_outputs` of `x-limits` (in `/openapi.json`; 500 by default) answers 400.\n\n*[Mempool.space docs](https://mempool.space/docs/api/rest#get-address-utxo)*")
             .json_response::<Vec<Utxo>>().not_modified(),
     )).api_route("/api/v1/validate-address/{address}", get_with(
         async |headers: HeaderMap, Path(path): Path<ValidateAddressParam>, _: Empty,
@@ -389,7 +387,7 @@ pub(super) fn add_routes(router: ApiRouter<AppState>) -> ApiRouter<AppState> {
             Ok(state.respond_now(&headers, answer))
         },
         |op| op.id("validate_address").tag(tags::ADDRESSES).summary("Validate address")
-            .description("Validate a Bitcoin address and get information about its type and scriptPubKey. Returns `isvalid: false` with an error message for invalid addresses; a string that isn't 2 to 130 letters and digits answers 400.\n\n*[Mempool.space docs](https://mempool.space/docs/api/rest#get-address-validate)*")
+            .description("Whether a string is a valid Bitcoin address and, if so, its type and scriptPubKey. An invalid address answers `isvalid: false` with an error message; a string that isn't 2 to 130 letters and digits answers 400.\n\n*[Mempool.space docs](https://mempool.space/docs/api/rest#get-address-validate)*")
             .json_response::<AddressValidation>().not_modified(),
     ))
 }

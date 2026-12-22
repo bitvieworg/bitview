@@ -674,14 +674,14 @@
  * @property {string} source - Where each value comes from.
  */
 /**
- * Detailed series count with per-database breakdown.
+ * How many series there are, in all and by group.
  *
  * @typedef {Object} DetailedSeriesCount
- * @property {number} distinct - Number of unique series available (e.g., realized_price, market_cap)
+ * @property {number} distinct - Number of series: each current id once, earlier ids (aliases) left out
  * @property {number} total - Total number of series-index combinations across all timeframes
  * @property {number} lazy - Number of lazy (computed on-the-fly) series-index combinations
  * @property {number} stored - Number of eager (stored on disk) series-index combinations
- * @property {{ [key: string]: SeriesCount }} byDb
+ * @property {{ [key: string]: SeriesCount }} byDb - The same by group, the catalog's top level. A series several groups list counts as distinct in the first alone, so the groups' `distinct` add up to the total's
  */
 /**
  * Proof-of-work difficulty.
@@ -839,7 +839,11 @@
  *
  * @typedef {number} Float
  */
-/** @typedef {("json"|"csv")} Format */
+/**
+ * How the answer is written: `json` (the default) or `csv`.
+ *
+ * @typedef {("json"|"csv")} Format
+ */
 /**
  * BlindBit's transaction submission body.
  *
@@ -910,7 +914,7 @@
  * @typedef {(Height|Date)} HeightOrDate
  */
 /**
- * Hex-encoded data as a JSON string.
+ * Bytes as lowercase hexadecimal text, two characters a byte.
  *
  * @typedef {string} Hex
  */
@@ -1068,7 +1072,8 @@
  * @property {Txid} txid
  * @property {Sats} fee - Transaction fee (sats)
  * @property {VSize} vsize - Virtual size (vbytes)
- * @property {Sats} value - Total output value (sats)
+ * @property {Sats} value - Total value (sats): of the inputs (outputs plus `fee`) in `/api/mempool/recent`, of the
+ *   outputs in projected mempool blocks, as mempool.space lists each
  */
 /**
  * A merkle tree node: a double-SHA256 hash, hex-encoded in Bitcoin's display byte order.
@@ -1478,7 +1483,7 @@
  * @typedef {number} RawLockTime
  */
 /**
- * Response body for `GET /api/v1/tx/:txid/rbf`. Both fields are null
+ * Response body for `GET /api/v1/tx/{txid}/rbf`. Both fields are null
  * when the tx has no known RBF history within the mempool monitor's
  * graveyard retention window.
  *
@@ -1575,7 +1580,7 @@
  */
 /**
  * @typedef {Object} SeriesCount
- * @property {number} distinct - Number of unique series available (e.g., realized_price, market_cap)
+ * @property {number} distinct - Number of series: each current id once, earlier ids (aliases) left out
  * @property {number} total - Total number of series-index combinations across all timeframes
  * @property {number} lazy - Number of lazy (computed on-the-fly) series-index combinations
  * @property {number} stored - Number of eager (stored on disk) series-index combinations
@@ -1617,7 +1622,11 @@
  *
  * @typedef {string} SeriesList
  */
-/** @typedef {string} SeriesName */
+/**
+ * A series' id, such as `price_close`; `GET /api/series/search` finds them.
+ *
+ * @typedef {string} SeriesName
+ */
 /**
  * The server's version: a release's, `v` and its SemVer (`v0.12.2`; a pre-release,
  * `v0.13.0-beta.1`); built from a commit of the repository (`cargo install --git`, next's), that
@@ -1841,14 +1850,15 @@
  * @property {Bitcoin[]} supply - BTC held by the outputs in each row.
  */
 /**
- * Columnar unspent amounts indexed by creation height.
+ * Columnar unspent amounts by creation height, or by creation period.
  *
  * @typedef {Object} UtxoOrigins
- * @property {number[]} count - Number of unspent outputs per creation height.
- * @property {Bitcoin[]} supply - BTC held by the unspent outputs per creation height.
+ * @property {number[]} count - Number of unspent outputs per creation height or period.
+ * @property {Bitcoin[]} supply - BTC held by the unspent outputs per creation height or period.
  */
 /**
- * The UTXO set after a block, grouped by the height of the block that created each output.
+ * The UTXO set after a block, grouped by the height of the block that created each output, or by
+ * that block's period when read at an `index`.
  *
  * The set excludes `OP_RETURN` outputs and the genesis coinbase, which are unspendable, and the
  * coinbases of blocks 91812 and 91722 once duplicates at 91842 and 91880 overwrite them; it
@@ -1862,7 +1872,8 @@
  *   times).
  * @property {number} count - Number of unspent outputs.
  * @property {Bitcoin} supply - BTC held by the unspent outputs.
- * @property {UtxoOrigins} origins - Unspent outputs by creation height: entry `i` is what remains of block `i`'s outputs.
+ * @property {UtxoOrigins} origins - Unspent outputs by creation height: entry `i` is what remains of block `i`'s outputs. Read
+ *   at an `index`, by creation period: entry `i` is what remains of period `i`'s.
  */
 /**
  * What blocks `first` through `last` changed in the UTXO set.
@@ -8263,7 +8274,7 @@ class BitviewClient extends BitviewClientBase {
   VERSION = "v0.14.0";
 
   /** The client's content stamp: the SHA-256 of `core.js`, then this file with this value empty, so any other byte of either changes it. */
-  static HASH = "2a1c4fe80eb7270786aa31b1fffdaa75abf64c5a8f2409bc13e736e86e491ed9";
+  static HASH = "25c6c149691ce660a8f3074718418644fd711f31888f08536ab91b865d5b11b8";
 
   INDEXES = /** @type {const} */ ([
     "minute10",
@@ -9099,7 +9110,7 @@ class BitviewClient extends BitviewClientBase {
   /**
    * Health check
    *
-   * Local health and query-readiness check. Returns server identity, uptime, and the sync status of `GET /api/server/sync`, without a bitcoind round-trip. `status` says the server answers, whatever `blocks_behind` is. Reads the published prefix during processing; an empty index returns 503 `state_updating` at once. Responses are not cached.
+   * Whether the server is up, with its version, its uptime and how far its data is behind the chain. That last part is the answer of `GET /api/server/sync`. No request asks the Bitcoin node. `status` says the server answers, whatever `blocks_behind` is. While a block is being processed it reads the last published state; an empty index answers 503 `state_updating` at once. Answers are not cached.
    *
    * Endpoint: `GET /health`
    * @param {object} [options]
@@ -9117,6 +9128,8 @@ class BitviewClient extends BitviewClientBase {
   /**
    * API version
    *
+   * The version of Bitview the server runs: a release's number, or the short id of the commit it was built from.
+   *
    * Endpoint: `GET /version`
    * @param {object} [options]
    * @param {AbortSignal} [options.signal]
@@ -9133,7 +9146,7 @@ class BitviewClient extends BitviewClientBase {
   /**
    * Sync status
    *
-   * Returns a coherent local index snapshot and the Bitcoin Core tip height the server last saw: it looks for a new tip every second and no request asks the node. The two heights differ while a new block is being indexed.
+   * How far the server's data is behind the Bitcoin chain: the last block it has indexed and the last one its node has seen. The server looks for a new block at its node every second, and no request asks the node. The two heights differ while a new block is being indexed; the answer is one snapshot.
    *
    * Endpoint: `GET /api/server/sync`
    * @param {object} [options]
@@ -9174,7 +9187,7 @@ class BitviewClient extends BitviewClientBase {
   /**
    * Disk usage
    *
-   * Returns the bytes Bitview's data takes on disk and the bytes of the node's block files. Bitview's total is its indexer stores' table files as the stores track them, plus the allocated bytes (file lengths on non-Unix platforms) of every other file in its data directory, the server's own logs left out, measured when the server starts and after each indexed block. The node's total is its own estimate (`getblockchaininfo`'s `size_on_disk`: block and undo files, without its block index), as of the node's last new tip. No request reads the filesystem or asks the node. The ETag is made from both totals.
+   * How much disk space Bitview's data and the Bitcoin node's block files take, in bytes. Bitview's total is its indexer stores' table files as the stores track them, plus the allocated bytes (file lengths on non-Unix platforms) of every other file in its data directory, the server's own logs left out, measured when the server starts and after each indexed block. The node's total is its own estimate (`getblockchaininfo`'s `size_on_disk`: block and undo files, without its block index), as of the node's last new tip. No request reads the filesystem or asks the node. The ETag is made from both totals.
    *
    * Endpoint: `GET /api/server/disk`
    * @param {object} [options]
@@ -9192,7 +9205,7 @@ class BitviewClient extends BitviewClientBase {
   /**
    * Series catalog
    *
-   * The available series as a tree of categories and subcategories. A series renamed since a release sits at its released place too, under its released id, which answers as an alias.
+   * The available series as a tree of categories and subcategories. A series renamed since a release sits at its released place too, under its released id, which answers as an alias: its description opens with `Earlier id of` and the current id.
    *
    * Endpoint: `GET /api/series`
    * @param {object} [options]
@@ -9210,7 +9223,7 @@ class BitviewClient extends BitviewClientBase {
   /**
    * Series count
    *
-   * Returns the number of series available per index type.
+   * How many series Bitview has: `distinct` counts each current series id once, whatever its indexes, and leaves out the earlier ids that renamed series still answer to. It is the number of names in `/api/series/list`, and of those in `/api/series` whose description doesn't open with `Earlier id of`.
    *
    * Endpoint: `GET /api/series/count`
    * @param {object} [options]
@@ -9228,7 +9241,7 @@ class BitviewClient extends BitviewClientBase {
   /**
    * List available indexes
    *
-   * Returns every index a series can be read at, by the name series routes take.
+   * Every index a series can be read at, such as one row a day (`day1`) or one a block (`height`), by the name the series calls take.
    *
    * Endpoint: `GET /api/series/indexes`
    * @param {object} [options]
@@ -9246,7 +9259,7 @@ class BitviewClient extends BitviewClientBase {
   /**
    * Series list
    *
-   * Paginated flat list of the available series names: all of them, or with `q` only those that contain that text as written (a plain match, unlike `search_series`; at most 1024 UTF-8 bytes).
+   * The names of the available series, a page at a time: all of them, or with `q` only those that contain that text as written. `q` takes at most 1024 UTF-8 bytes; to find series by words, use `GET /api/series/search`.
    *
    * Endpoint: `GET /api/series/list`
    *
@@ -9273,7 +9286,7 @@ class BitviewClient extends BitviewClientBase {
   /**
    * Search series
    *
-   * Find on-chain metrics by plain words: MVRV, realized price, SOPR, NUPL, supply held by long-term or short-term holders, coin age, addresses by balance, hashrate, fees, volume, and thousands more. Start here for any metric question: it returns the series ids to pass to `get_series_latest` or `get_series`. Results prioritize whole query words in names, then names matching every word by its start, joined words or a plural, then descriptions holding every word whole, singular or plural (never a part of a word or a typo), then names with a typo. Word order does not matter. Descriptions provide cohort terminology and formulas. The decoded q parameter is limited to 1024 UTF-8 bytes.
+   * The ids of the series that match a few plain words, best match first. A series is an on-chain metric: MVRV, realized price, SOPR, NUPL, supply held by long-term or short-term holders, coin age, addresses by balance, hashrate, fees, volume, and thousands more. Start here for any metric question, then read an id with `GET /api/series/{series}/{index}/latest` or `GET /api/series/{series}/{index}`. Results prioritize whole query words in names, then names matching every word by its start, joined words or a plural, then descriptions holding every word whole, singular or plural (never a part of a word or a typo), then names with a typo. Word order does not matter. Descriptions provide cohort terminology and formulas. The decoded q parameter is limited to 1024 UTF-8 bytes.
    *
    * Endpoint: `GET /api/series/search`
    *
@@ -9300,7 +9313,7 @@ class BitviewClient extends BitviewClientBase {
   /**
    * Get series info
    *
-   * Returns the optional description, supported indexes, the indexes whose values can be null, the value type, the optional unit (what the values measure), and the accumulation (how its values combine over time) of the specified series. The decoded series name is limited to 1024 UTF-8 bytes.
+   * What a series measures and how it can be read: its description, unit and value type, how its values combine over time (the accumulation), the indexes it is served at, and those where values can be null. The description and the unit are left out when a series has none. The decoded series name is limited to 1024 UTF-8 bytes.
    *
    * Endpoint: `GET /api/series/{series}`
    *
@@ -9320,7 +9333,7 @@ class BitviewClient extends BitviewClientBase {
   /**
    * Get series data
    *
-   * History of an on-chain metric, by the series id from `search_series`: rows selected by a range of positions, dates or timestamps, as JSON or CSV.
+   * The values of an on-chain metric (a series), all of them or a range, as JSON or CSV. The range is given as positions, dates or timestamps; `GET /api/series/search` finds the series' id.
    *
    * Endpoint: `GET /api/series/{series}/{index}`
    *
@@ -9352,7 +9365,7 @@ class BitviewClient extends BitviewClientBase {
   /**
    * Get raw series data
    *
-   * The data array without the `SeriesData` wrapper. Supports the same range and format parameters as `GET /api/series/{series}/{index}`.
+   * The values of a series with no object around them, as a plain JSON array or as CSV. `GET /api/series/{series}/{index}` answers the same values inside an object that names their index, type and range, and takes the same parameters.
    *
    * Endpoint: `GET /api/series/{series}/{index}/data`
    *
@@ -9384,7 +9397,7 @@ class BitviewClient extends BitviewClientBase {
   /**
    * Get latest series value
    *
-   * Current value of an on-chain metric, by the series id from `search_series`. Returns the value alone, not inside a SeriesData object.
+   * The latest value of an on-chain metric (a series), alone rather than inside an object. `GET /api/series/search` finds the series' id.
    *
    * Endpoint: `GET /api/series/{series}/{index}/latest`
    *
@@ -9405,6 +9418,8 @@ class BitviewClient extends BitviewClientBase {
   /**
    * Get series data length
    *
+   * How many rows a series has at an index, the null ones included.
+   *
    * Endpoint: `GET /api/series/{series}/{index}/len`
    *
    * @param {SeriesName} series
@@ -9424,7 +9439,7 @@ class BitviewClient extends BitviewClientBase {
   /**
    * Get series version
    *
-   * Returns the vector's schema/computation version, not its length or latest update. Appends and reorgs do not by themselves change this version.
+   * A number that changes when the way a series is computed or stored changes, not when it gets new values. New blocks and reorganizations don't by themselves change it.
    *
    * Endpoint: `GET /api/series/{series}/{index}/version`
    *
@@ -9445,7 +9460,7 @@ class BitviewClient extends BitviewClientBase {
   /**
    * Bulk series data
    *
-   * Fetch multiple series in a single request. Supports filtering by index and date range. Returns an array of SeriesData objects. For a single series, use `get_series` instead.
+   * The values of several series at once, read at one index and over one range. JSON answers an array with one `SeriesData` object per series, CSV one table. For a single series, use `GET /api/series/{series}/{index}`.
    *
    * Endpoint: `GET /api/series/bulk`
    *
@@ -9482,7 +9497,7 @@ class BitviewClient extends BitviewClientBase {
   /**
    * Compute a formula over series
    *
-   * Evaluates a formula over series ids from `search_series`, on the server, on one index and range (rows selected as `get_series` selects them). Row by row: numbers, `+ - * / ^`, comparisons `< > <= >= == !=` (true or false; arithmetic reads true as 1; they don't chain: `(a < x) * (x < b)` is true where both hold), `abs`, `log`, `log10`, `sqrt`, `exp`, `min(a, b)`, `max(a, b)`, `sma(x, n)`, `lag(x, n)`, `change(x, n)` (`n` rows back; earlier rows are read for them), `cumsum(x)` (from the range's start), `cummax(x)` and `cummin(x)` (the highest or lowest since the series began). Or one value over the range: `sum`, `mean`, `median`, `min`, `max`, `first`, `last`, `count` (rows present and not false, so `count(x > 3)` counts the rows where it holds), `argmax` or `argmin` (the highest or lowest value, its row, and on a calendar index its date). Nulls stay null and are left out of reductions. Answers `{"value": …}`, or row by row `{"index", "start", "end", "data"}`. Examples: `count(price_close < realized_price)` on `day1` over 2024; `argmax(fees)` over a year of `height`; `market_cap / realized_cap` at a date; `(5896.5 - 7037.9) / 7037.9 * 100` (numbers alone need no index). Bounds: 1000 bytes, 64 terms, 10 levels of nesting, 8 series, and 2000000 units of work: rows read (earlier rows windows need included) × the formula's cost per row, where each number, series and operation costs 1 except ^ 16, exp 8, log 6, log10 6, sma 4, median 4, and each distinct series read adds 6 (40 for a series read through its decimals: 32-bit floats, and exact BTC sums).
+   * The result of a formula over series, such as `market_cap / realized_cap`, computed by the server: one value, or one per row. It reads the series, by their ids from `GET /api/series/search`, at one index and over one range (rows selected as `GET /api/series/{series}/{index}` selects them). Row by row: numbers, `+ - * / ^`, comparisons `< > <= >= == !=` (true or false; arithmetic reads true as 1; they don't chain: `(a < x) * (x < b)` is true where both hold), `abs`, `log`, `log10`, `sqrt`, `exp`, `min(a, b)`, `max(a, b)`, `sma(x, n)`, `lag(x, n)`, `change(x, n)` (`n` rows back; earlier rows are read for them), `cumsum(x)` (from the range's start), `cummax(x)` and `cummin(x)` (the highest or lowest since the series began). Or one value over the range: `sum`, `mean`, `median`, `min`, `max`, `first`, `last`, `count` (rows present and not false, so `count(x > 3)` counts the rows where it holds), `argmax` or `argmin` (the highest or lowest value, its row, and on a calendar index its date). Nulls stay null and are left out of reductions. Answers `{"value": …}`, or row by row `{"index", "start", "end", "data"}`. Examples: `count(price_close < realized_price)` on `day1` over 2024; `argmax(fees)` over a year of `height`; `market_cap / realized_cap` at a date; `(5896.5 - 7037.9) / 7037.9 * 100` (numbers alone need no index). Bounds: 1000 bytes, 64 terms, 10 levels of nesting, 8 series, and 2000000 units of work: rows read (earlier rows windows need included) × the formula's cost per row, where each number, series and operation costs 1 except ^ 16, exp 8, log 6, log10 6, sma 4, median 4, and each distinct series read adds 6 (40 for a series read through its decimals: 32-bit floats, and exact BTC sums).
    *
    * Endpoint: `GET /api/series/compute`
    *
@@ -9516,7 +9531,7 @@ class BitviewClient extends BitviewClientBase {
   /**
    * Available URPD cohorts
    *
-   * Every URPD cohort once a UTXO set is published (none before, and none on a chain without prices, as off mainnet, where every cohort answers no data): the age aggregates (`all`, `sth`, `lth`, `age_under_4m`, ...), then the age bands from the youngest (`age_under_1h`, `age_1h_to_1d`, ...).
+   * The groups of coins (cohorts) whose price distribution can be read: the URPD, how much bitcoin last moved at each price. The age aggregates come first (`all`, `sth`, `lth`, `age_under_4m`, ...), then the age bands from the youngest (`age_under_1h`, `age_1h_to_1d`, ...). The list is empty until a UTXO set is published, and on a chain without prices, as off mainnet, where every cohort answers no data.
    *
    * Endpoint: `GET /api/urpd`
    * @param {object} [options]
@@ -9534,7 +9549,7 @@ class BitviewClient extends BitviewClientBase {
   /**
    * Latest URPD
    *
-   * URPD (UTXO realized price distribution: how much supply last moved at each price) for the latest published block; `date` echoes the date served. Fields, units, price-grid rounding and weighting as in `GET /api/urpd/{cohort}/{point}`.
+   * How much bitcoin last moved at each price, for one group of coins (a cohort), as of the latest block: the URPD, or UTXO realized price distribution. `date` is the date served. Fields, units, price-grid rounding and weighting as in `GET /api/urpd/{cohort}/{point}`.
    *
    * Endpoint: `GET /api/urpd/{cohort}`
    *
@@ -9560,7 +9575,7 @@ class BitviewClient extends BitviewClientBase {
   /**
    * URPD at block height or date
    *
-   * URPD (UTXO realized price distribution: how much supply last moved at each price) for a cohort at a block height or the last block of a UTC day. Returns `{ height, hash, date, cohort, weight, aggregation, close, supply, buckets }` where `buckets` is columns, `{ price, supply, realized_cap, unrealized_pnl }`, one entry per bucket in ascending price: the same block header and columnar layout as `GET /api/utxo-set/{point}`. `close`, `price`, `realized_cap`, and `unrealized_pnl` are USD; `supply` is BTC. `unrealized_pnl` can be negative. Bucket `realized_cap` and `unrealized_pnl` value each coin at its creation price on the price grid (four significant digits of the price in cents, within 0.05% of the exact price), rounded to the cent per bucket, so the buckets need not sum to the realized cap series. With a `wakefulness` or `mobility` `weight`, `supply` is the weighted supply (whole satoshis) and the bucket values follow it.
+   * How much bitcoin last moved at each price, for one group of coins (a cohort), at a block height or at the last block of a UTC day: the URPD, or UTXO realized price distribution. Returns `{ height, hash, date, cohort, weight, aggregation, close, supply, buckets }` where `buckets` is columns, `{ price, supply, realized_cap, unrealized_pnl }`, one entry per bucket in ascending price: the same block header and columnar layout as `GET /api/utxo-set/{point}`. `close`, `price`, `realized_cap`, and `unrealized_pnl` are USD; `supply` is BTC. `unrealized_pnl` can be negative. Bucket `realized_cap` and `unrealized_pnl` value each coin at its creation price on the price grid (four significant digits of the price in cents, within 0.05% of the exact price), rounded to the cent per bucket, so the buckets need not sum to the realized cap series. With a `wakefulness` or `mobility` `weight`, `supply` is the weighted supply (whole satoshis) and the bucket values follow it.
    *
    * Endpoint: `GET /api/urpd/{cohort}/{point}`
    *
@@ -9587,7 +9602,7 @@ class BitviewClient extends BitviewClientBase {
   /**
    * Difficulty adjustment
    *
-   * Get current difficulty adjustment progress and estimates. Every field is computed from the chain alone, so the answer changes only with a new block: elapsed time is measured to the tip block, and `estimatedRetargetDate` is the tip block's time plus `remainingTime`, where mempool.space counts both from its clock. That date is early by the tip's age and, with a block or two left in the epoch, can be before now; add `remainingTime` to your own clock for a date counted from now.
+   * Progress toward the next mining difficulty adjustment, with its estimated size and date. Every field is computed from the chain alone, so the answer changes only with a new block: elapsed time is measured to the tip block, and `estimatedRetargetDate` is the tip block's time plus `remainingTime`, where mempool.space counts both from its clock. That date is early by the tip's age and, with a block or two left in the epoch, can be before now; add `remainingTime` to your own clock for a date counted from now.
    *
    * *[Mempool.space docs](https://mempool.space/docs/api/rest#get-difficulty-adjustment)*
    *
@@ -9607,7 +9622,7 @@ class BitviewClient extends BitviewClientBase {
   /**
    * Current BTC price
    *
-   * Returns bitcoin latest price (on-chain derived, USD only).
+   * The current price of one bitcoin in US dollars with the time it dates from, derived from the chain itself. No other currency is served; `USD` is null on a chain without prices, as off mainnet.
    *
    * *[Mempool.space docs](https://mempool.space/docs/api/rest#get-price)*
    *
@@ -9627,7 +9642,7 @@ class BitviewClient extends BitviewClientBase {
   /**
    * Historical price
    *
-   * Completed four-hour BTC/USD closes, newest first as mempool.space lists them, labeled by interval end, from the first priced interval (2010-08-16). With a UNIX timestamp, returns the latest nonempty completed close at or before it; before the first close returns an empty list. The current partial interval is excluded. USD only (`currency` accepts `USD`); exchangeRates is empty.
+   * The price of one bitcoin in US dollars every four hours since 16 August 2010, newest first. Each is the last price of a completed four-hour interval, stamped with the interval's end; intervals without a price are left out, the current one too. With a UNIX timestamp, the answer is the one price at or before it, or an empty list before the first. USD only (`currency` accepts `USD`); `exchangeRates` is empty.
    *
    * *[Mempool.space docs](https://mempool.space/docs/api/rest#get-historical-price)*
    *
@@ -9654,7 +9669,7 @@ class BitviewClient extends BitviewClientBase {
   /**
    * Funded addresses by type, exposure, last signed year and balance
    *
-   * Every address holding unspent outputs after the latest published block, by address type, exposure, the calendar year it last signed and balance: each cell's address count and the BTC they hold. Summed, the cells give the funded address count and the bitcoin addresses hold, overall or along any of these. Returns `{ height, hash, date, count, supply, edges, groups }`. `edges` are the balance bins' edges: bin `i` holds balances from `edges[i]` up to, not including, `edges[i + 1]`; bin 0 is a zero balance (only zero-value outputs held), the others cover 1 satoshi to the 21M BTC cap, 16 a decade: edges at 10^(k/16) satoshis rounded, each listed once, so every power of ten is one and the lowest bins are a satoshi or two wide. `groups` has one entry per type, exposure and year holding any address, `{ type, exposed, last_signed_year, count, supply, bins }`, its `bins` columns `{ bin, count, supply }` from the lowest balances. Types are p2pk (33- and 65-byte keys together), p2pkh, p2sh, p2wpkh, p2wsh and p2tr. An address is exposed once the chain shows its public key: a pay-to-key or Taproot address from its funding, any other once it spent. Counted per address: a key made public by another address of the same key isn't counted; that was 2,832 BTC (0.04% more exposed) at block 979,786. The last-signed year is the UTC calendar year of the address's last spend, or of its first funding if it never spent: funding it more keeps the year, and an address emptied and funded again counts from that funding. Amounts are BTC.
+   * How many addresses hold bitcoin and how much they hold, split by address type, by whether their public key is exposed, by the year they last signed and by balance. It covers every address of the types below holding unspent outputs after the latest published block (pay-to-anchor ones are left out); each cell has its address count and the BTC they hold. Summed, the cells give the funded address count and the bitcoin addresses hold, overall or along any of these. Returns `{ height, hash, date, count, supply, edges, groups }`. `edges` are the balance bins' edges: bin `i` holds balances from `edges[i]` up to, not including, `edges[i + 1]`; bin 0 is a zero balance (only zero-value outputs held), the others cover 1 satoshi to the 21M BTC cap, 16 a decade: edges at 10^(k/16) satoshis rounded, each listed once, so every power of ten is one and the lowest bins are a satoshi or two wide. `groups` has one entry per type, exposure and year holding any address, `{ type, exposed, last_signed_year, count, supply, bins }`, its `bins` columns `{ bin, count, supply }` from the lowest balances. Types are p2pk (33- and 65-byte keys together), p2pkh, p2sh, p2wpkh, p2wsh and p2tr. An address is exposed once the chain shows its public key: a pay-to-key or Taproot address from its funding, any other once it spent. Counted per address: a key made public by another address of the same key isn't counted; that was 2,832 BTC (0.04% more exposed) at block 979,786. The last-signed year is the UTC calendar year of the address's last spend, or of its first funding if it never spent: funding it more keeps the year, and an address emptied and funded again counts from that funding. Amounts are BTC.
    *
    * Endpoint: `GET /api/address/breakdown`
    * @param {object} [options]
@@ -9672,7 +9687,7 @@ class BitviewClient extends BitviewClientBase {
   /**
    * Exposed addresses by balance
    *
-   * The addresses whose public key the chain shows (pay-to-key and Taproot addresses, and any address once it spent) holding more than zero after the latest published block, by balance. Returns `{ height, hash, date, count, supply, bins }` where `bins` is columns, `{ min, max, count, supply }`, one entry per balance bin holding any, from the lowest balances: each bin holds balances from `min` up to, not including, `max`, 1/64 of a decade (3.7%) wide, its edges 10^(i/64) satoshis rounded, from 1 satoshi to the 21M BTC cap. Amounts are BTC. Counted per address: a key made public by another address of the same key isn't counted; that was 2,832 BTC (0.04% more exposed) at block 979,786.
+   * How many addresses with a public key visible on the chain hold bitcoin, and how much, by balance. These are the pay-to-key and Taproot addresses, and any address once it spent, that hold more than zero after the latest published block. Returns `{ height, hash, date, count, supply, bins }` where `bins` is columns, `{ min, max, count, supply }`, one entry per balance bin holding any, from the lowest balances: each bin holds balances from `min` up to, not including, `max`, 1/64 of a decade (3.7%) wide, its edges 10^(i/64) satoshis rounded, from 1 satoshi to the 21M BTC cap. Amounts are BTC. Counted per address: a key made public by another address of the same key isn't counted; that was 2,832 BTC (0.04% more exposed) at block 979,786.
    *
    * Endpoint: `GET /api/address/exposed-balances`
    * @param {object} [options]
@@ -9690,7 +9705,7 @@ class BitviewClient extends BitviewClientBase {
   /**
    * Address hash-prefix matches
    *
-   * Find addresses by address type and by the first 1-16 hex nibbles of RapidHash v3 over the raw address payload bytes. Intended for privacy-preserving client-side wallet discovery without sending raw addresses or xpubs. Fetch metadata with `GET /api/address/{address}`.
+   * The addresses whose hash starts with the given characters, so a wallet can look up its own without revealing them. The hash is RapidHash v3 over the raw address payload bytes, the prefix its first 1 to 16 hex characters, among addresses of one type: no raw address or xpub is sent. At most 100 are listed, and `truncated` says whether more match. Each match's balance is at `GET /api/address/{address}`.
    *
    * Endpoint: `GET /api/address/hash-prefix/{address_type}/{prefix}`
    *
@@ -9712,7 +9727,7 @@ class BitviewClient extends BitviewClientBase {
   /**
    * Address information
    *
-   * Balance and transaction counts. Supports P2PKH, P2SH, P2WPKH, P2WSH, P2TR and P2A addresses, and P2PK public keys in hex (33 or 65 bytes). Whether the address's public key is on show: `GET /api/address/{address}/exposed`.
+   * An address's balance and transaction counts, confirmed and pending. Supports P2PKH, P2SH, P2WPKH, P2WSH, P2TR and P2A addresses, and P2PK public keys in hex (33 or 65 bytes). Whether the address's public key is on show: `GET /api/address/{address}/exposed`.
    *
    * *[Mempool.space docs](https://mempool.space/docs/api/rest#get-address)*
    *
@@ -9734,7 +9749,7 @@ class BitviewClient extends BitviewClientBase {
   /**
    * Address exposure
    *
-   * Whether the address's public key is on the chain or in the mempool: `{"exposed": true, "by": "type"}`, or `{"exposed": false, "by": null}`. `by` is the first reason that applies, in this order: `type`, the address holds the key (`p2pk33`, `p2pk65` and `p2tr`); `spent`, a confirmed transaction spent from it (`p2pkh`, `p2sh`, `p2wpkh` and `p2wsh` show their key, or script, when they spend); `pending`, a transaction in the mempool spends from it; `sibling`, another address of the same key shows it. A `p2pkh` and a `p2wpkh` address of one compressed key share their 20 bytes, so a spend from either, confirmed or pending, shows both; and either is shown by a confirmed `p2pk33` or `p2pk65` output of that key (in its compressed or its uncompressed form). A `p2a` address has no key. `exposed: false` says only that the chain and the mempool don't show the key, never that it is safe. An address that isn't valid answers as it does for `GET /api/address/{address}`.
+   * Whether an address's public key has been shown, on the chain or in the mempool, and why. The answer is `{"exposed": true, "by": "type"}`, or `{"exposed": false, "by": null}`. `by` is the first reason that applies, in this order: `type`, the address holds the key (`p2pk33`, `p2pk65` and `p2tr`); `spent`, a confirmed transaction spent from it (`p2pkh`, `p2sh`, `p2wpkh` and `p2wsh` show their key, or script, when they spend); `pending`, a transaction in the mempool spends from it; `sibling`, another address of the same key shows it. A `p2pkh` and a `p2wpkh` address of one compressed key share their 20 bytes, so a spend from either, confirmed or pending, shows both; and either is shown by a confirmed `p2pk33` or `p2pk65` output of that key (in its compressed or its uncompressed form). A `p2a` address has no key. `exposed: false` says only that the chain and the mempool don't show the key, never that it is safe. An address that isn't valid answers as it does for `GET /api/address/{address}`.
    *
    * Endpoint: `GET /api/address/{address}/exposed`
    *
@@ -9754,7 +9769,7 @@ class BitviewClient extends BitviewClientBase {
   /**
    * Address transactions
    *
-   * Get transaction history for an address, newest first: up to `max_txs` (50 by default and at most), mempool transactions first and confirmed ones filling the rest. To continue, pass the last returned txid as `after_txid`, or request `GET /api/address/{address}/txs/chain/{after_txid}` for confirmed history.
+   * An address's transactions, newest first: those waiting in the mempool, then the confirmed ones. Up to `max_txs` are answered (50 by default and at most). To continue, pass the last returned txid as `after_txid`, or request `GET /api/address/{address}/txs/chain/{after_txid}` for confirmed history.
    *
    * *[Mempool.space docs](https://mempool.space/docs/api/rest#get-address-transactions)*
    *
@@ -9783,7 +9798,7 @@ class BitviewClient extends BitviewClientBase {
   /**
    * Address confirmed transactions
    *
-   * Get the newest confirmed transactions for an address, up to `max_txs` (25 by default and at most). For pagination, request `GET /api/address/{address}/txs/chain/{after_txid}` with the last returned txid.
+   * An address's newest confirmed transactions, up to `max_txs` (25 by default and at most). For the next page, request `GET /api/address/{address}/txs/chain/{after_txid}` with the last returned txid.
    *
    * *[Mempool.space docs](https://mempool.space/docs/api/rest#get-address-transactions-chain)*
    *
@@ -9809,7 +9824,7 @@ class BitviewClient extends BitviewClientBase {
   /**
    * Address confirmed transactions (paginated)
    *
-   * Get the next confirmed transactions strictly older than `after_txid`, up to `max_txs` (25 by default and at most); a txid outside the address's history answers `[]` (Esplora-canonical pagination form, matches mempool.space).
+   * An address's confirmed transactions older than `after_txid`, newest first: the next page of `GET /api/address/{address}/txs/chain`. Up to `max_txs` are answered (25 by default and at most); a txid outside the address's history answers `[]`. Esplora and mempool.space page the same way.
    *
    * *[Mempool.space docs](https://mempool.space/docs/api/rest#get-address-transactions-chain)*
    *
@@ -9836,7 +9851,7 @@ class BitviewClient extends BitviewClientBase {
   /**
    * Address mempool transactions
    *
-   * Get unconfirmed transactions for an address from the mempool, newest first, up to `max_txs` (50 by default and at most).
+   * An address's transactions still waiting in the mempool, newest first, up to `max_txs` (50 by default and at most).
    *
    * *[Mempool.space docs](https://mempool.space/docs/api/rest#get-address-transactions-mempool)*
    *
@@ -9862,7 +9877,7 @@ class BitviewClient extends BitviewClientBase {
   /**
    * Address UTXOs
    *
-   * Get unspent transaction outputs (UTXOs) for an address, including unconfirmed ones; outputs that mempool transactions spend are left out.
+   * The outputs an address can still spend (UTXOs, unspent transaction outputs), unconfirmed ones included. Outputs that mempool transactions spend are left out. An address with more of them than `address_unspent_outputs` of `x-limits` (in `/openapi.json`; 500 by default) answers 400.
    *
    * *[Mempool.space docs](https://mempool.space/docs/api/rest#get-address-utxo)*
    *
@@ -9884,7 +9899,7 @@ class BitviewClient extends BitviewClientBase {
   /**
    * Validate address
    *
-   * Validate a Bitcoin address and get information about its type and scriptPubKey. Returns `isvalid: false` with an error message for invalid addresses; a string that isn't 2 to 130 letters and digits answers 400.
+   * Whether a string is a valid Bitcoin address and, if so, its type and scriptPubKey. An invalid address answers `isvalid: false` with an error message; a string that isn't 2 to 130 letters and digits answers 400.
    *
    * *[Mempool.space docs](https://mempool.space/docs/api/rest#get-address-validate)*
    *
@@ -9927,9 +9942,9 @@ class BitviewClient extends BitviewClientBase {
   }
 
   /**
-   * Block (v1)
+   * Block with extras
    *
-   * Returns block details with extras by hash.
+   * A block's details with its fees, its reward and the mining pool that found it. It answers every field of `GET /api/block/{hash}`, plus `extras` and `stale`. `extras` holds the fees (total, median, percentiles), the reward, the pool, the coinbase, the input and output totals, the UTXO set's size, the bitcoin price in USD, the stale blocks at its height (`orphans`), and how the block matched the one this server expected from the mempool (`matchRate`, `expectedFees`; null without an audit). `stale` is always false: a block outside the best chain is not found.
    *
    * *[Mempool.space docs](https://mempool.space/docs/api/rest#get-block-v1)*
    *
@@ -9951,7 +9966,7 @@ class BitviewClient extends BitviewClientBase {
   /**
    * Block header
    *
-   * Returns the hex-encoded 80-byte block header.
+   * The block's 80-byte header, in hex.
    *
    * *[Mempool.space docs](https://mempool.space/docs/api/rest#get-block-header)*
    *
@@ -9973,7 +9988,7 @@ class BitviewClient extends BitviewClientBase {
   /**
    * Block hash by height
    *
-   * Block hash as plain text.
+   * The hash of the block at a height, as plain text.
    *
    * *[Mempool.space docs](https://mempool.space/docs/api/rest#get-block-height)*
    *
@@ -9995,7 +10010,7 @@ class BitviewClient extends BitviewClientBase {
   /**
    * Block by timestamp
    *
-   * Find the block with the greatest header timestamp at or before the given UNIX timestamp, choosing the earliest height on ties.
+   * The block whose timestamp is the closest at or before the given UNIX time. Of several with that timestamp, the lowest.
    *
    * *[Mempool.space docs](https://mempool.space/docs/api/rest#get-block-timestamp)*
    *
@@ -10017,7 +10032,7 @@ class BitviewClient extends BitviewClientBase {
   /**
    * Raw block
    *
-   * Returns the raw block data in binary format.
+   * The whole block, in its raw binary form.
    *
    * *[Mempool.space docs](https://mempool.space/docs/api/rest#get-block-raw)*
    *
@@ -10101,7 +10116,7 @@ class BitviewClient extends BitviewClientBase {
   /**
    * Transaction ID at index
    *
-   * Retrieve a single transaction ID at a specific index within a block. Returns plain text txid.
+   * The ID of the transaction at a position in the block (0 is the first), as plain text.
    *
    * *[Mempool.space docs](https://mempool.space/docs/api/rest#get-block-transaction-id)*
    *
@@ -10124,7 +10139,7 @@ class BitviewClient extends BitviewClientBase {
   /**
    * Block transaction IDs
    *
-   * Transaction IDs in block order.
+   * The IDs of the block's transactions, in block order.
    *
    * *[Mempool.space docs](https://mempool.space/docs/api/rest#get-block-transaction-ids)*
    *
@@ -10146,7 +10161,7 @@ class BitviewClient extends BitviewClientBase {
   /**
    * Block transactions
    *
-   * Up to 25 transactions starting at index 0.
+   * The block's first transactions, up to 25. The next ones are at `GET /api/block/{hash}/txs/{start_index}`.
    *
    * *[Mempool.space docs](https://mempool.space/docs/api/rest#get-block-transactions)*
    *
@@ -10168,7 +10183,7 @@ class BitviewClient extends BitviewClientBase {
   /**
    * Block transactions (paginated)
    *
-   * Up to 25 transactions starting at `start_index`, a multiple of 25.
+   * Up to 25 of the block's transactions, from position `start_index` on, a multiple of 25.
    *
    * *[Mempool.space docs](https://mempool.space/docs/api/rest#get-block-transactions)*
    *
@@ -10211,7 +10226,7 @@ class BitviewClient extends BitviewClientBase {
   /**
    * Blocks from height
    *
-   * Retrieve up to 10 blocks going backwards from the given height. For example, height=100 returns blocks 100, 99, 98, ..., 91. Height=0 returns only block 0. A height past the tip is not found.
+   * Up to 10 blocks, from the given height down. For example, height=100 returns blocks 100, 99, 98, ..., 91. Height=0 returns only block 0. A height past the tip is not found.
    *
    * *[Mempool.space docs](https://mempool.space/docs/api/rest#get-blocks)*
    *
@@ -10233,7 +10248,7 @@ class BitviewClient extends BitviewClientBase {
   /**
    * Recent blocks with extras
    *
-   * Retrieve the last 15 blocks with extended data including pool identification and fee statistics.
+   * The last 15 blocks, each with its fees, its reward and the mining pool that found it. Each row is as `GET /api/v1/block/{hash}` answers it.
    *
    * *[Mempool.space docs](https://mempool.space/docs/api/rest#get-blocks-v1)*
    *
@@ -10253,7 +10268,7 @@ class BitviewClient extends BitviewClientBase {
   /**
    * Blocks from height with extras
    *
-   * Retrieve up to 15 blocks with extended data going backwards from the given height: the published blocks among the 15 heights ending at it, so fewer (or none) past the tip.
+   * Up to 15 blocks, from the given height down, each with its fees, its reward and the mining pool that found it. Each row is as `GET /api/v1/block/{hash}` answers it. They are the published blocks among the 15 heights ending at the given one, so fewer (or none) past the tip.
    *
    * *[Mempool.space docs](https://mempool.space/docs/api/rest#get-blocks-v1)*
    *
@@ -10275,7 +10290,7 @@ class BitviewClient extends BitviewClientBase {
   /**
    * Chain tips
    *
-   * Every chain tip the server's node knows (bitcoind's `getchaintips`, read at each new block): the best chain's tip and the last block of each fork, as the node lists them. Only what this node saw: a resynced one knows few forks. 503 until the node's first answer is read.
+   * The last block of every chain the server's node knows: the best chain and each fork off it. They are listed as the node lists them (bitcoind's `getchaintips`, read at each new block). Only what this node saw: a resynced one knows few forks. 503 until the node's first answer is read.
    *
    * Endpoint: `GET /api/v1/chain-tips`
    * @param {object} [options]
@@ -10293,7 +10308,7 @@ class BitviewClient extends BitviewClientBase {
   /**
    * Stale tips
    *
-   * The last blocks of the 25 highest forks the server's node holds as valid (`valid-fork` or `valid-headers` in `getchaintips`), highest first; every fork at the last height listed comes along, so a page ends between heights. Each fork's other blocks are listed in `extras.orphans` of the block rows at their heights. mempool.space's `stale`, `canonical`, `resolvedBy` and `txOverlap` are left out: the stale block's own details aren't indexed, and the canonical blocks at the tip's height and the next are rows of `/api/v1/blocks/{height}`. 503 until the node's first answer is read.
+   * The latest stale blocks, mined but left out of the best chain, highest first: the last block of each of the 25 highest forks. They are the forks the server's node holds as valid (`valid-fork` or `valid-headers` in `getchaintips`); every fork at the last height listed comes along, so a page ends between heights. Each fork's other blocks are listed in `extras.orphans` of the block rows at their heights. mempool.space's `stale`, `canonical`, `resolvedBy` and `txOverlap` are left out: the stale block's own details aren't indexed, and the canonical blocks at the tip's height and the next are rows of `/api/v1/blocks/{height}`. 503 until the node's first answer is read.
    *
    * Endpoint: `GET /api/v1/stale-tips`
    * @param {object} [options]
@@ -10311,7 +10326,7 @@ class BitviewClient extends BitviewClientBase {
   /**
    * Stale tips below a height
    *
-   * The next page of `/api/v1/stale-tips`: the stale tips below `height`, highest first, 25 forks and every other at the last height listed; empty past the last.
+   * Stale blocks below a height, highest first: the next page of `GET /api/v1/stale-tips`. It lists the last blocks of 25 forks and of every other at the last height listed; empty past the last.
    *
    * Endpoint: `GET /api/v1/stale-tips/{height}`
    *
@@ -10331,7 +10346,7 @@ class BitviewClient extends BitviewClientBase {
   /**
    * Stored block audit
    *
-   * This server's audit of the block, byte for byte as stored: the summary, then the difference, each after its length as a big-endian u32. Another server takes it as a file named by the block's hash in its `<bitviewdir>/mempool/audit-imports/` folder, which fills its gaps and never replaces an audit it holds.
+   * How the block compared with the one this server expected from the mempool (its audit), byte for byte as stored. The summary comes first, then the difference, each after its length as a big-endian u32. Another server takes it as a file named by the block's hash in its `<bitviewdir>/mempool/audit-imports/` folder, which fills its gaps and never replaces an audit it holds.
    *
    * Endpoint: `GET /api/server/audit/{hash}`
    *
@@ -10351,7 +10366,7 @@ class BitviewClient extends BitviewClientBase {
   /**
    * Audited heights
    *
-   * The heights of this server's chain whose blocks it holds an audit of, as inclusive runs `[first, last]` in ascending order, such as `[[976752, 978502], [978716, 979120]]`. Another server compares them with its own, then takes each audit it lacks from `GET /api/server/audit/{hash}`.
+   * Which blocks this server compared with the ones it expected from the mempool (their audits), as runs of heights, both ends included. The runs are `[first, last]` in ascending order, such as `[[976752, 978502], [978716, 979120]]`. Another server compares them with its own, then takes each audit it lacks from `GET /api/server/audit/{hash}`.
    *
    * Endpoint: `GET /api/server/audits`
    * @param {object} [options]
@@ -10369,7 +10384,7 @@ class BitviewClient extends BitviewClientBase {
   /**
    * Block health of a block
    *
-   * The block's health against the block template expected from the mempool: `matchRate`, the percent of the template's counted transactions the block included, as mempool.space computes block health (extra transactions don't lower it; ones too fresh, conflicting, under 1 sat/vB or displaced by better-paying extras aren't counted), with the template's expected fees and weight and the block's height and time. A block with no audit answers 404.
+   * How closely a block matched the one this server expected from the mempool (the transactions waiting to be mined), with the fees and weight expected. `matchRate` is the percent of the expected block's counted transactions the block included, as mempool.space computes block health (extra transactions don't lower it; ones too fresh, conflicting, under 1 sat/vB or displaced by better-paying extras aren't counted). With it come the expected fees and weight, and the block's height and time. A block with no audit answers 404.
    *
    * Endpoint: `GET /api/v1/block/{hash}/audit-summary`
    *
@@ -10389,7 +10404,7 @@ class BitviewClient extends BitviewClientBase {
   /**
    * Transactions a block left out of or added to its expected template
    *
-   * The block's health and which transactions it left out of, or added to, the block template expected from the mempool: `missingTxs` (expected at 1 sat/vB or more, not mined, and not displaced by better-paying extras), `freshTxs` (expected, their package first seen within 3 minutes of the block, so not counted), `fullrbfTxs` (expected ones the block double-spent, with their descendants, and the mined ones that did it), `addedTxs` (mined, known but not expected) and `unseenTxs` (mined, not in the mempool before); `prioritizedTxs`, `sigopTxs` and `acceleratedTxs` are always empty here. A block with no audit answers 204 with no body, as mempool.space does, which the MCP tool reads as `null`.
+   * Which transactions a block left out of, or added to, the one this server expected from the mempool, with how closely the two matched (`matchRate`). The lists are `missingTxs` (expected at 1 sat/vB or more, not mined, and not displaced by better-paying extras), `freshTxs` (expected, their package first seen within 3 minutes of the block, so not counted), `fullrbfTxs` (expected ones the block double-spent, with their descendants, and the mined ones that did it), `addedTxs` (mined, known but not expected) and `unseenTxs` (mined, not in the mempool before); `prioritizedTxs`, `sigopTxs` and `acceleratedTxs` are always empty here. A block with no audit answers 204 with no body, as mempool.space does, which the MCP tool reads as `null`.
    *
    * A 204 (no content) fails; the same name ending in "or null" reads it as null.
    *
@@ -10411,7 +10426,7 @@ class BitviewClient extends BitviewClientBase {
   /**
    * Transactions a block left out of or added to its expected template
    *
-   * The block's health and which transactions it left out of, or added to, the block template expected from the mempool: `missingTxs` (expected at 1 sat/vB or more, not mined, and not displaced by better-paying extras), `freshTxs` (expected, their package first seen within 3 minutes of the block, so not counted), `fullrbfTxs` (expected ones the block double-spent, with their descendants, and the mined ones that did it), `addedTxs` (mined, known but not expected) and `unseenTxs` (mined, not in the mempool before); `prioritizedTxs`, `sigopTxs` and `acceleratedTxs` are always empty here. A block with no audit answers 204 with no body, as mempool.space does, which the MCP tool reads as `null`.
+   * Which transactions a block left out of, or added to, the one this server expected from the mempool, with how closely the two matched (`matchRate`). The lists are `missingTxs` (expected at 1 sat/vB or more, not mined, and not displaced by better-paying extras), `freshTxs` (expected, their package first seen within 3 minutes of the block, so not counted), `fullrbfTxs` (expected ones the block double-spent, with their descendants, and the mined ones that did it), `addedTxs` (mined, known but not expected) and `unseenTxs` (mined, not in the mempool before); `prioritizedTxs`, `sigopTxs` and `acceleratedTxs` are always empty here. A block with no audit answers 204 with no body, as mempool.space does, which the MCP tool reads as `null`.
    *
    * A 204 (no content) reads as null.
    *
@@ -10433,7 +10448,7 @@ class BitviewClient extends BitviewClientBase {
   /**
    * Block health score of a block
    *
-   * The block's health against the block template expected from the mempool, as `GET /api/v1/block/{hash}/audit-summary` defines it, in mempool.space's score shape: `matchRate` (percent), expected fees and weight. A block with no audit returns the JSON string "null".
+   * The same block health as `GET /api/v1/block/{hash}/audit-summary`, in the shape mempool.space gives a block's score. It says how closely the block matched the one this server expected from the mempool, with the expected fees and weight. `matchRate` is in percent. A block with no audit returns the JSON string "null".
    *
    * Endpoint: `GET /api/v1/mining/blocks/audit/score/{hash}`
    *
@@ -10453,7 +10468,7 @@ class BitviewClient extends BitviewClientBase {
   /**
    * Block health of the latest 16 blocks
    *
-   * The health of each audited block among the latest 16 against the block template expected from the mempool: `matchRate` in percent, mempool.space's block health, as `GET /api/v1/block/{hash}/audit-summary` defines it; each row names its block by hash.
+   * How closely each of the latest 16 blocks matched the one this server expected from the mempool, in percent. `matchRate` is mempool.space's block health, as `GET /api/v1/block/{hash}/audit-summary` defines it; each row names its block by hash, and blocks with no audit are left out.
    *
    * Endpoint: `GET /api/v1/mining/blocks/audit/scores`
    * @param {object} [options]
@@ -10471,7 +10486,7 @@ class BitviewClient extends BitviewClientBase {
   /**
    * Block health of the 16 blocks through a height
    *
-   * The health of each audited block among the 16 ending at `height` against the block template expected from the mempool: `matchRate` in percent, mempool.space's block health, as `GET /api/v1/block/{hash}/audit-summary` defines it; each row names its block by hash.
+   * How closely each of the 16 blocks ending at `height` matched the one this server expected from the mempool, in percent. `matchRate` is mempool.space's block health, as `GET /api/v1/block/{hash}/audit-summary` defines it; each row names its block by hash, and blocks with no audit are left out.
    *
    * Endpoint: `GET /api/v1/mining/blocks/audit/scores/{height}`
    *
@@ -10491,7 +10506,7 @@ class BitviewClient extends BitviewClientBase {
   /**
    * Block health over time
    *
-   * Block health against the block templates expected from the mempool over the period, as `[timestamp, height, matchRate]` rows (in percent, as `GET /api/v1/block/{hash}/audit-summary` defines it): one per time bucket, its first audited block. Over HTTP, the `x-total-count` header counts the period's audited blocks.
+   * How closely blocks matched the ones this server expected from the mempool, one block for each stretch of a period. The rows are `[timestamp, height, matchRate]` (in percent, as `GET /api/v1/block/{hash}/audit-summary` defines it): one per time bucket, its first audited block. Over HTTP, the `x-total-count` header counts the period's audited blocks.
    *
    * Endpoint: `GET /api/v1/mining/blocks/predictions/{time_period}`
    *
@@ -10511,7 +10526,7 @@ class BitviewClient extends BitviewClientBase {
   /**
    * Whether a mined transaction was expected
    *
-   * How one of the block's transactions compared with the block template expected from the mempool: `expected` (in the template), `seen` (in the mempool before the block) and `conflict` (it double-spent an expected transaction); `added`, `prioritized` and `accelerated` are always false here.
+   * Whether one of a block's transactions was in the block this server expected from the mempool. `expected` says it was, `seen` that it was in the mempool before the block, and `conflict` that it double-spent an expected transaction; `added`, `prioritized` and `accelerated` are always false here.
    *
    * Endpoint: `GET /api/v1/block/{hash}/tx/{txid}/audit`
    *
@@ -10532,7 +10547,7 @@ class BitviewClient extends BitviewClientBase {
   /**
    * Soft-fork deployments
    *
-   * Every soft fork miners signalled for with a block version number or one of version bits 0 to 12, oldest first: its signal, counting window, threshold, start and timeout, activation height and the source of each value. The series `version_bit_{bit}_block_count_*` and `version_{number}_or_higher_block_count_*` count the blocks signalling each.
+   * Every soft fork (a tightening of Bitcoin's rules) that miners signalled for in the blocks they mined, oldest first. Each has its signal (a block version number, or one of version bits 0 to 12), counting window, threshold, start and timeout, activation height and the source of each value. The series `version_bit_{bit}_block_count_*` and `version_{number}_or_higher_block_count_*` count the blocks signalling each.
    *
    * Endpoint: `GET /api/deployments`
    * @param {object} [options]
@@ -10570,7 +10585,7 @@ class BitviewClient extends BitviewClientBase {
   /**
    * Mining pool statistics
    *
-   * Get mining pool statistics for a time period.
+   * Mining pools ranked by the blocks they mined over a period, with each one's share of all blocks. Each also has its count of empty blocks and how its blocks matched the ones expected from the mempool; the answer adds the network's estimated hashrate over the last 24 hours, 3 days and 7 days.
    *
    * *[Mempool.space docs](https://mempool.space/docs/api/rest#get-mining-pools)*
    *
@@ -10614,7 +10629,7 @@ class BitviewClient extends BitviewClientBase {
   /**
    * All pools hashrate (all time)
    *
-   * Get weekly hashrate data, over the whole chain, of the mining pools that mined in the last week, by time and then their weekly rank.
+   * Each mining pool's estimated hashrate (the computing power it mines with), week by week over the whole chain. Only the pools that mined in the last week are listed, by time and then by their rank over that last week. `share` is the pool's part of a week's blocks, `avgHashrate` that part of the network's hashrate on the week's last day. Weeks end on Mondays at 00:00 UTC.
    *
    * *[Mempool.space docs](https://mempool.space/docs/api/rest#get-mining-pool-hashrates)*
    *
@@ -10634,7 +10649,7 @@ class BitviewClient extends BitviewClientBase {
   /**
    * All pools hashrate
    *
-   * Get weekly hashrate data, for a time period, of the mining pools that mined in the last week, by time and then their weekly rank.
+   * Each mining pool's estimated hashrate (the computing power it mines with), week by week over a period. The rows are as in `GET /api/v1/mining/hashrate/pools`. Only completed weeks that end in the period are listed, so `24h` and `3d` are often empty.
    *
    * *[Mempool.space docs](https://mempool.space/docs/api/rest#get-mining-pool-hashrates)*
    *
@@ -10656,7 +10671,7 @@ class BitviewClient extends BitviewClientBase {
   /**
    * Mining pool hashrate
    *
-   * Get hashrate history for a specific mining pool.
+   * One mining pool's estimated hashrate (the computing power it mines with), week by week over the whole chain. Weeks in which it found no block are left out.
    *
    * *[Mempool.space docs](https://mempool.space/docs/api/rest#get-mining-pool-hashrate)*
    *
@@ -10678,7 +10693,7 @@ class BitviewClient extends BitviewClientBase {
   /**
    * Mining pool blocks
    *
-   * Get up to 100 recent blocks mined by a specific pool.
+   * The latest blocks a mining pool found, up to 100, newest first.
    *
    * *[Mempool.space docs](https://mempool.space/docs/api/rest#get-mining-pool-blocks)*
    *
@@ -10700,7 +10715,7 @@ class BitviewClient extends BitviewClientBase {
   /**
    * Mining pool blocks before height
    *
-   * Get up to 100 blocks mined by a specific pool strictly below the given height (pass the last height of a page to get the next one).
+   * Up to 100 blocks a mining pool found below the given height, newest first. Pass the last height of a page to get the next one.
    *
    * *[Mempool.space docs](https://mempool.space/docs/api/rest#get-mining-pool-blocks)*
    *
@@ -10723,7 +10738,7 @@ class BitviewClient extends BitviewClientBase {
   /**
    * Network hashrate (all time)
    *
-   * Get network hashrate and difficulty data for all time.
+   * The network's estimated hashrate (all miners' computing power) day by day, and every difficulty adjustment, since the first block. The answer also has the current hashrate, over the last 7 days, and the current difficulty.
    *
    * *[Mempool.space docs](https://mempool.space/docs/api/rest#get-hashrate)*
    *
@@ -10743,7 +10758,7 @@ class BitviewClient extends BitviewClientBase {
   /**
    * Network hashrate
    *
-   * Get network hashrate and difficulty data for a time period.
+   * The network's estimated hashrate (all miners' computing power) day by day over a period, with its difficulty adjustments. The answer also has the current hashrate, over the last 7 days, and the current difficulty.
    *
    * *[Mempool.space docs](https://mempool.space/docs/api/rest#get-hashrate)*
    *
@@ -10785,7 +10800,7 @@ class BitviewClient extends BitviewClientBase {
   /**
    * Difficulty adjustments
    *
-   * Get historical difficulty adjustments for a time period.
+   * The difficulty adjustments of a period, newest first. Each is `[timestamp, height, difficulty, adjustment]`, `adjustment` being the new difficulty divided by the one before.
    *
    * *[Mempool.space docs](https://mempool.space/docs/api/rest#get-difficulty-adjustments)*
    *
@@ -10807,7 +10822,7 @@ class BitviewClient extends BitviewClientBase {
   /**
    * Mining reward statistics
    *
-   * Get mining reward statistics for the last N blocks including total rewards, fees, and transaction count.
+   * What miners earned over the last `block_count` blocks: the total reward and the fees in it, with the number of transactions. Amounts are in sats.
    *
    * *[Mempool.space docs](https://mempool.space/docs/api/rest#get-reward-stats)*
    *
@@ -10829,7 +10844,7 @@ class BitviewClient extends BitviewClientBase {
   /**
    * Block fees
    *
-   * Get average total fees per block for a time period.
+   * The average total of the fees in a block, point by point over a period. A point averages the blocks of a stretch of time that grows with the period: one block a point for `24h` and `3d`, 5 minutes for `1w`, up to a day for `all`. Fees are in sats, with the stretch's average bitcoin price in USD.
    *
    * *[Mempool.space docs](https://mempool.space/docs/api/rest#get-block-fees)*
    *
@@ -10851,7 +10866,7 @@ class BitviewClient extends BitviewClientBase {
   /**
    * Block rewards
    *
-   * Get average coinbase reward (subsidy + fees) per block for a time period.
+   * The average reward a block paid its miner (new bitcoin plus fees), point by point over a period. The points are spaced as in `GET /api/v1/mining/blocks/fees/{time_period}`. Rewards are in sats, with the stretch's average bitcoin price in USD.
    *
    * *[Mempool.space docs](https://mempool.space/docs/api/rest#get-block-rewards)*
    *
@@ -10873,7 +10888,7 @@ class BitviewClient extends BitviewClientBase {
   /**
    * Block fee rates
    *
-   * Get block fee rate percentiles (min, 10th, 25th, median, 75th, 90th, max) for a time period, each a whole sat/vB (`/precise` for 3 decimals).
+   * The spread of the fee rates paid in blocks, from the lowest to the highest, point by point over a period. Each point has the minimum, the 10th, 25th, 50th (median), 75th and 90th percentiles and the maximum, in whole sat/vB (satoshis per virtual byte); `GET /api/v1/mining/blocks/fee-rates/{time_period}/precise` has 3 decimals.
    *
    * *[Mempool.space docs](https://mempool.space/docs/api/rest#get-block-feerates)*
    *
@@ -10895,7 +10910,7 @@ class BitviewClient extends BitviewClientBase {
   /**
    * Block fee rates (precise)
    *
-   * Get block fee rate percentiles (min, 10th, 25th, median, 75th, 90th, max) for a time period, each in sat/vB to 3 decimals.
+   * The spread of the fee rates paid in blocks, from the lowest to the highest, point by point over a period, to 3 decimals. Each point has the minimum, the 10th, 25th, 50th (median), 75th and 90th percentiles and the maximum, in sat/vB (satoshis per virtual byte).
    *
    * *[Mempool.space docs](https://mempool.space/docs/api/rest#get-block-feerates)*
    *
@@ -10917,7 +10932,7 @@ class BitviewClient extends BitviewClientBase {
   /**
    * Block sizes and weights
    *
-   * Get average block sizes and weights for a time period.
+   * The average size (in bytes) and weight (in weight units) of blocks, point by point over a period. The points are spaced as in `GET /api/v1/mining/blocks/fees/{time_period}`.
    *
    * *[Mempool.space docs](https://mempool.space/docs/api/rest#get-sizes-weights)*
    *
@@ -10939,7 +10954,7 @@ class BitviewClient extends BitviewClientBase {
   /**
    * Projected mempool blocks
    *
-   * Projected blocks for fee estimation, up to eight as mempool.space's. Every block, block 0 the next, is packed as Core's block assembler packs (whole CPFP chunks by feerate, in dependency order, within Core's default weight and sigop budgets), ranked by the node's signed modified fees (including `prioritisetransaction`), with paid fees in the statistics. The last holds whatever is left: more than a block when the mempool is busy. `GET /api/mempool-blocks/{index}` serves each with its transactions, except such a last one.
+   * The next blocks as they'd be mined from the transactions waiting now, each with its size, transaction count and fees. Up to eight are projected, as mempool.space does. Every block, block 0 the next, is packed as Core's block assembler packs (whole CPFP chunks by feerate, in dependency order, within Core's default weight and sigop budgets), ranked by the node's signed modified fees (including `prioritisetransaction`), with paid fees in the statistics. The last holds whatever is left: more than a block when the mempool is busy. `GET /api/mempool-blocks/{index}` serves each with its transactions, except such a last one.
    *
    * *[Mempool.space docs](https://mempool.space/docs/api/rest#get-mempool-blocks-fees)*
    *
@@ -10959,7 +10974,7 @@ class BitviewClient extends BitviewClientBase {
   /**
    * Recommended fees
    *
-   * Recommended fee rates by confirmation target, in whole sat/vB.
+   * The fee rate to pay for a transaction to confirm in the next block, within half an hour or within an hour, in whole sat/vB (satoshis per virtual byte). `economyFee` is for one that can wait, and `minimumFee` is the lowest rate the mempool takes, rounded up to a whole sat/vB, so at least 1.
    *
    * *[Mempool.space docs](https://mempool.space/docs/api/rest#get-recommended-fees)*
    *
@@ -10979,7 +10994,7 @@ class BitviewClient extends BitviewClientBase {
   /**
    * Recommended fee rates (precise)
    *
-   * Recommended fee rates by confirmation target, with up to three decimal places and support for sub-sat/vB rates.
+   * The fee rate to pay for a transaction to confirm in the next block, within half an hour or within an hour, in sat/vB (satoshis per virtual byte) to three decimals. The fields are those of `GET /api/v1/fees/recommended`, but, as mempool.space does it, `fastestFee` has 0.5 sat/vB added and is at least 1, and `halfHourFee` has 0.25 added and is at least 0.5; the others can be under 1 sat/vB.
    *
    * *[Mempool.space docs](https://mempool.space/docs/api/rest#get-recommended-fees-precise)*
    *
@@ -11019,7 +11034,7 @@ class BitviewClient extends BitviewClientBase {
   /**
    * Mempool transaction IDs
    *
-   * Get all transaction IDs currently in the mempool.
+   * The IDs of all the transactions in the mempool, waiting to be mined.
    *
    * *[Mempool.space docs](https://mempool.space/docs/api/rest#get-mempool-transaction-ids)*
    *
@@ -11039,7 +11054,7 @@ class BitviewClient extends BitviewClientBase {
   /**
    * Recent mempool transactions
    *
-   * Get the last 10 transactions to enter the mempool.
+   * The last 10 transactions to enter the mempool. Each `value` is the sum of the inputs (outputs plus `fee`).
    *
    * *[Mempool.space docs](https://mempool.space/docs/api/rest#get-mempool-recent)*
    *
@@ -11059,7 +11074,7 @@ class BitviewClient extends BitviewClientBase {
   /**
    * Recent RBF replacements
    *
-   * Returns up to 25 most-recent RBF replacement trees across the whole mempool. Each entry has the shape of `replacements` in `GET /api/v1/tx/{txid}/rbf`.
+   * The latest transactions replaced, while waiting to be mined, by a version paying more (RBF, replace-by-fee), up to 25. Each comes as the tree of its versions, in the shape of `replacements` in `GET /api/v1/tx/{txid}/rbf`.
    *
    * *[Mempool.space docs](https://mempool.space/docs/api/rest#get-replacements)*
    *
@@ -11079,7 +11094,7 @@ class BitviewClient extends BitviewClientBase {
   /**
    * Recent full-RBF replacements
    *
-   * Same response shape as `GET /api/v1/replacements`, but limited to trees where at least one predecessor was non-signaling (full-RBF).
+   * The latest replacements (RBF, replace-by-fee) of a transaction that hadn't signalled it could be replaced, up to 25. They are the trees of `GET /api/v1/replacements` where at least one replaced version hadn't (full RBF), in the same shape.
    *
    * *[Mempool.space docs](https://mempool.space/docs/api/rest#get-fullrbf-replacements)*
    *
@@ -11099,7 +11114,7 @@ class BitviewClient extends BitviewClientBase {
   /**
    * Projected mempool block
    *
-   * A projected mempool block with its transactions in block order, each in esplora's light shape as `GET /api/mempool/recent` lists them (`txid`, `fee`, `vsize`, `value`: the whole body is at `GET /api/tx/{txid}`), and its stats, by position as `GET /api/v1/fees/mempool-blocks` lists them: 0 is the next block, packed by Bitview as the rest are. The last one answers 404 while it holds more than a block (what's left of a busy mempool: only its stats are served), as does a block past the projection. The returned `hash` is an opaque content token: poll `GET /api/mempool-blocks/{index}/diff/{hash}` to follow changes instead of refetching the block.
+   * One of the next blocks as projected from the mempool, with its statistics and its transactions in block order. Each transaction is in esplora's light shape as `GET /api/mempool/recent` lists them (`txid`, `fee`, `vsize`, `value`, here the sum of the outputs: the whole body is at `GET /api/tx/{txid}`). `index` is the block's position in `GET /api/v1/fees/mempool-blocks`: 0 is the next block, packed by Bitview as the rest are. The last one answers 404 while it holds more than a block (what's left of a busy mempool: only its stats are served), as does a block past the projection. The returned `hash` is an opaque content token: poll `GET /api/mempool-blocks/{index}/diff/{since}` with it as `since` to follow changes instead of refetching the block.
    *
    * Endpoint: `GET /api/mempool-blocks/{index}`
    *
@@ -11119,7 +11134,7 @@ class BitviewClient extends BitviewClientBase {
   /**
    * Projected mempool block changes
    *
-   * The projected mempool block's changes since the client's copy at `since`. `order` is the new block in order: each entry is either `[start, count]`, the client's transactions `start..start + count` kept in order, or a transaction in the same light shape as the block's, to place there, replacing what was known of its txid. Walk `order` once to rebuild, replace the cached `stats` with the response's, and evict what was cached for the txids in `removed`. Use the response `hash` as the next `since`; with `If-None-Match` an unchanged block answers 304. A `since` this server doesn't hold (aged out, another server's, or from before a restart) is answered from no copy, with `since` `"0"`: every entry is new and `removed` is empty, so replace the copy and drop what was cached for txids not in `order`.
+   * What changed in one of the next blocks projected from the mempool since the copy you hold, whose `hash` you pass as `since`. `order` is the new block in order: each entry is either `[start, count]`, the client's transactions `start..start + count` kept in order, or a transaction in the same light shape as the block's, to place there, replacing what was known of its txid. Walk `order` once to rebuild, replace the cached `stats` with the response's, and evict what was cached for the txids in `removed`. Use the response `hash` as the next `since`; with `If-None-Match` an unchanged block answers 304. A `since` this server doesn't hold (aged out, another server's, or from before a restart) is answered from no copy, with `since` `"0"`: every entry is new and `removed` is empty, so replace the copy and drop what was cached for txids not in `order`.
    *
    * Endpoint: `GET /api/mempool-blocks/{index}/diff/{since}`
    *
@@ -11140,7 +11155,7 @@ class BitviewClient extends BitviewClientBase {
   /**
    * Next block template
    *
-   * The next block's template (BIP 22), built by Bitview: projected block 0's transactions in its order, as `GET /api/mempool-blocks/0` serves them, every parent before its children. It holds `version`, `previousblockhash`, `transactions` (each with `data`, `txid`, `hash`, `depends`, `fee`, `sigops`, `weight`), `coinbasevalue` (the subsidy plus the transactions' fees), `target`, `bits`, `curtime`, `mintime` (the tip's median time past plus one, raised by BIP 94 and BIP 54 at a retarget's edges, as Bitcoin Core computes it), `height`, `default_witness_commitment` and the rest, the format pools and mining software read. A complete block once a miner adds a coinbase paying `coinbasevalue` and carrying `default_witness_commitment`. Built once per projection of block 0 and dated as the request arrives (`curtime`), always on the current tip: `503` for the moment after a new block, until block 0 is projected on it. Bitcoin Core doesn't validate it first: check it as any template from a third party.
+   * A template for the next block, ready for a miner to complete (BIP 22), built by Bitview from the mempool. Its transactions are projected block 0's in its order, as `GET /api/mempool-blocks/0` serves them, every parent before its children. It holds `version`, `previousblockhash`, `transactions` (each with `data`, `txid`, `hash`, `depends`, `fee`, `sigops`, `weight`), `coinbasevalue` (the subsidy plus the transactions' fees), `target`, `bits`, `curtime`, `mintime` (the tip's median time past plus one, raised by BIP 94 and BIP 54 at a retarget's edges, as Bitcoin Core computes it), `height`, `default_witness_commitment` and the rest, the format pools and mining software read. A complete block once a miner adds a coinbase paying `coinbasevalue` and carrying `default_witness_commitment`. Built once per projection of block 0 and dated as the request arrives (`curtime`), always on the current tip: `503` for the moment after a new block, until block 0 is projected on it. Bitcoin Core doesn't validate it first: check it as any template from a third party. Only on mainnet and regtest: 404 elsewhere.
    *
    * *[BIP 22](https://github.com/bitcoin/bips/blob/master/bip-0022.mediawiki)*
    *
@@ -11160,7 +11175,7 @@ class BitviewClient extends BitviewClientBase {
   /**
    * Txid by index
    *
-   * Retrieve the transaction ID (txid) at a given global transaction index. Returns the txid as plain text.
+   * The ID of the transaction at a position in the whole chain's order (0 is the first ever), as plain text.
    *
    * Endpoint: `GET /api/tx-index/{index}`
    *
@@ -11180,7 +11195,7 @@ class BitviewClient extends BitviewClientBase {
   /**
    * Transactions of a kind
    *
-   * Full details of the confirmed transactions of one kind, numbered from the oldest, 25 at most: `start` to `end` as in a series, the latest 25 without them. A kind is any the series both flag on each transaction (`has_{kind}` or `is_{kind}`, by `tx_index`) and count (`{kind}_tx_count_cumulative`, by `height`), such as `post_quantum_script`, `p2pk`, `inscription` or `coinjoin`; an unknown one answers with them all. That count is also each block's place in the list: a block's transactions are numbered from the count through the block before it to its own.
+   * The confirmed transactions of one kind, such as `coinjoin` or `inscription`, in full, up to 25 at a time. They are numbered from the oldest: `start` to `end` as in a series, the latest 25 without them. A kind is any the series both flag on each transaction (`has_{kind}` or `is_{kind}`, by `tx_index`) and count (`{kind}_tx_count_cumulative`, by `height`), such as `post_quantum_script`, `p2pk`, `inscription` or `coinjoin`; an unknown one answers 404, with a message that lists every kind. That count is also each block's place in the list: a block's transactions are numbered from the count through the block before it to its own.
    *
    * Endpoint: `GET /api/txs/kind/{kind}`
    *
@@ -11206,7 +11221,7 @@ class BitviewClient extends BitviewClientBase {
   /**
    * CPFP info
    *
-   * Returns ancestors and descendants for a CPFP (Child Pays For Parent) transaction, including the effective fee rate of the package. A mempool transaction answers its live package; a confirmed one its package among its block's transactions; an unknown transaction, or a confirmed one without relatives in its block, `{"ancestors":[]}`.
+   * A transaction's ancestors and descendants, waiting with it or mined in its block, and the effective fee rate they give it (CPFP, child pays for parent: a child paying more lifts its parent). A mempool transaction answers its live package; a confirmed one its package among its block's transactions; an unknown transaction, or a confirmed one without relatives in its block, `{"ancestors":[]}`.
    *
    * *[Mempool.space docs](https://mempool.space/docs/api/rest#get-children-pay-for-parent)*
    *
@@ -11228,7 +11243,7 @@ class BitviewClient extends BitviewClientBase {
   /**
    * RBF replacement history
    *
-   * Returns the RBF replacement tree for a transaction, if any. Both `replacements` and `replaces` are null when the tx has no known RBF history within the mempool monitor's retention window. A history past 63 versions or 4,096 transactions comes cut to its newest part, its root marked `"truncated": true`.
+   * The versions of a transaction that replaced one another before confirming (RBF, replace-by-fee), as a tree. Both `replacements` and `replaces` are null when the server knows of no replacement within the time it keeps them. A history past 63 versions or 4,096 transactions comes cut to its newest part, its root marked `"truncated": true`.
    *
    * *[Mempool.space docs](https://mempool.space/docs/api/rest#get-transaction-rbf-history)*
    *
@@ -11272,7 +11287,7 @@ class BitviewClient extends BitviewClientBase {
   /**
    * Transaction hex
    *
-   * Hex-encoded serialized transaction.
+   * The raw transaction, as hex text.
    *
    * *[Mempool.space docs](https://mempool.space/docs/api/rest#get-transaction-hex)*
    *
@@ -11294,7 +11309,7 @@ class BitviewClient extends BitviewClientBase {
   /**
    * Transaction merkleblock proof
    *
-   * Get the merkleblock proof for a transaction (BIP37 format, hex encoded).
+   * Proof that a transaction is in its block, as a `merkleblock` message in hex (BIP 37).
    *
    * *[Mempool.space docs](https://mempool.space/docs/api/rest#get-transaction-merkleblock-proof)*
    *
@@ -11316,7 +11331,7 @@ class BitviewClient extends BitviewClientBase {
   /**
    * Transaction merkle proof
    *
-   * Merkle inclusion proof of a confirmed transaction in its block.
+   * Proof that a confirmed transaction is in its block: the hashes that link it to the block's merkle root. With them come the block's height and the transaction's position in it.
    *
    * *[Mempool.space docs](https://mempool.space/docs/api/rest#get-transaction-merkle-proof)*
    *
@@ -11338,7 +11353,7 @@ class BitviewClient extends BitviewClientBase {
   /**
    * Output spend status
    *
-   * Whether the output has been spent and, if so, the spending transaction details. An output no known transaction holds is unspent.
+   * Whether one output of a transaction has been spent and, if so, by which transaction. An output no known transaction holds is unspent.
    *
    * *[Mempool.space docs](https://mempool.space/docs/api/rest#get-transaction-outspend)*
    *
@@ -11361,7 +11376,7 @@ class BitviewClient extends BitviewClientBase {
   /**
    * All output spend statuses
    *
-   * Spend statuses in output-index order.
+   * Whether each of a transaction's outputs has been spent and, if so, by which transaction, in output order.
    *
    * *[Mempool.space docs](https://mempool.space/docs/api/rest#get-transaction-outspends)*
    *
@@ -11383,7 +11398,7 @@ class BitviewClient extends BitviewClientBase {
   /**
    * Transaction raw
    *
-   * Returns a transaction as binary data.
+   * The raw transaction, as binary data.
    *
    * *[Mempool.space docs](https://mempool.space/docs/api/rest#get-transaction-raw)*
    *
@@ -11405,7 +11420,7 @@ class BitviewClient extends BitviewClientBase {
   /**
    * Transaction status
    *
-   * Retrieve the confirmation status of a transaction. Returns whether the transaction is confirmed and, if so, the block height, hash, and timestamp. A transaction not in the chain, pending or unknown, is `{"confirmed":false}`.
+   * Whether a transaction is confirmed and, if so, its block's height, hash and time. A transaction not in the chain, pending or unknown, is `{"confirmed":false}`.
    *
    * *[Mempool.space docs](https://mempool.space/docs/api/rest#get-transaction-status)*
    *
@@ -11427,7 +11442,7 @@ class BitviewClient extends BitviewClientBase {
   /**
    * Transaction first-seen times
    *
-   * First-seen UNIX timestamps in seconds, in request order, of transactions in the mempool or that recently left it other than by replacement (mined ones included); 0 otherwise.
+   * When each of the given transactions was first seen in the mempool, as UNIX times in seconds, in the order asked. Known for those in the mempool and those that recently left it other than by replacement (mined ones included); 0 otherwise.
    *
    * *[Mempool.space docs](https://mempool.space/docs/api/rest#get-transaction-times)*
    *
@@ -11454,7 +11469,7 @@ class BitviewClient extends BitviewClientBase {
   /**
    * Broadcast transaction
    *
-   * Submit a raw transaction as hexadecimal text (at most 800000 request bytes, including whitespace: a standard transaction's largest size). Returns its txid as plain text. No responses are cached. Cancellation or a transport error after dispatch may leave the submission outcome unknown; do not automatically retry.
+   * Sends a signed transaction to the Bitcoin network, through the server's node, and answers its ID as plain text. The body is the raw transaction as hexadecimal text (at most 800000 request bytes, including whitespace: a standard transaction's largest size). No responses are cached. Cancellation or a transport error after dispatch may leave the submission outcome unknown; do not automatically retry.
    *
    * *[Mempool.space docs](https://mempool.space/docs/api/rest#post-transaction)*
    *
@@ -11473,45 +11488,58 @@ class BitviewClient extends BitviewClientBase {
   /**
    * Latest UTXO set
    *
-   * The UTXO set after the latest published block, in the layout of `GET /api/utxo-set/{point}`.
+   * What is still unspent of each block's outputs (the UTXO set), how many and how much bitcoin, as of the latest block. The layout is that of `GET /api/utxo-set/{point}`. `?index=day1` gives it by the UTC day the coins last moved, about 120 KB instead of 12.6 MB.
    *
    * Endpoint: `GET /api/utxo-set`
+   *
    * @param {object} [options]
+   * @param {Index} [options.index] - Sums `origins` by the period each coin was created in, numbered as the series at this index
+   *   are: a time period (`day1`, `week1`, `month1`, `year1`, ...), `halving_epoch` or
+   *   `difficulty_epoch`. Without it, one entry per block.
    * @param {AbortSignal} [options.signal]
    * @param {(value: Frozen<UtxoSet>) => void} [options.onValue]
    * @param {boolean} [options.cache]
    * @param {boolean} [options.memCache]
    * @returns {Promise<Frozen<UtxoSet>>}
    */
-  async getUtxoSetLatest({ signal, onValue, cache, memCache } = {}) {
-    const path = `/api/utxo-set`;
+  async getUtxoSetLatest({ index, signal, onValue, cache, memCache } = {}) {
+    const params = new URLSearchParams();
+    if (index != null) params.set('index', String(index));
+    const query = params.toString();
+    const path = `/api/utxo-set${query ? '?' + query : ''}`;
     return this.getJson(path, { signal, onValue, cache, memCache });
   }
 
   /**
    * UTXO set at block height or date
    *
-   * The UTXO set after a block (`840000`) or after the last published block of a UTC day (`YYYY-MM-DD`), by creation height. Returns `{ height, hash, date, count, supply, origins }`; entry `i` of `origins.count` and `origins.supply` (BTC) is what remains unspent of block `i`'s outputs.
+   * What was still unspent of each block's outputs (the UTXO set), how many and how much bitcoin, after a given block or day. The point is a block (`840000`) or a UTC day (`YYYY-MM-DD`), read after its last published block. Returns `{ height, hash, date, count, supply, origins }`; entry `i` of `origins.count` and `origins.supply` (BTC) is what remains unspent of block `i`'s outputs: about 12.6 MB. With `index`, entry `i` is what remains of the outputs created in period `i` instead, 0 for a period without any: at `day1` (about 120 KB), period 0 is 1 January 2009, two days before the first block, and the last one the point's own day so far.
    *
    * Endpoint: `GET /api/utxo-set/{point}`
    *
    * @param {HeightOrDate} point - Confirmed block height (`840000`) or UTC calendar day (`YYYY-MM-DD`)
    * @param {object} [options]
+   * @param {Index} [options.index] - Sums `origins` by the period each coin was created in, numbered as the series at this index
+   *   are: a time period (`day1`, `week1`, `month1`, `year1`, ...), `halving_epoch` or
+   *   `difficulty_epoch`. Without it, one entry per block.
    * @param {AbortSignal} [options.signal]
    * @param {(value: Frozen<UtxoSet>) => void} [options.onValue]
    * @param {boolean} [options.cache]
    * @param {boolean} [options.memCache]
    * @returns {Promise<Frozen<UtxoSet>>}
    */
-  async getUtxoSet(point, { signal, onValue, cache, memCache } = {}) {
-    const path = `/api/utxo-set/${encodeURIComponent(point)}`;
+  async getUtxoSet(point, { index, signal, onValue, cache, memCache } = {}) {
+    const params = new URLSearchParams();
+    if (index != null) params.set('index', String(index));
+    const query = params.toString();
+    const path = `/api/utxo-set/${encodeURIComponent(point)}${query ? '?' + query : ''}`;
     return this.getJson(path, { signal, onValue, cache, memCache });
   }
 
   /**
    * UTXO set changes of a block or date
    *
-   * What a block (`840000`) or a UTC day's published blocks (`YYYY-MM-DD`) changed in the UTXO set. Returns `{ first, last, hash, date, created, spent }`: `created` has one row per block, `spent` one row per creation height, each as columnar `height`, `count` and `supply` (BTC). The set after block `first - 1` plus `created` minus `spent` is the set after block `last`.
+   * The outputs a block or a UTC day created and spent: what it changed in the UTXO set, the outputs still unspent. The point is a block (`840000`) or a day's published blocks (`YYYY-MM-DD`). Returns `{ first, last, hash, date, created, spent }`: `created` has one row per block, `spent` one row per creation height, each as columnar `height`, `count` and `supply` (BTC). The set after block `first - 1` plus `created` minus `spent` is the set after block `last`.
    *
    * Endpoint: `GET /api/utxo-set/{point}/diff`
    *
@@ -11531,7 +11559,7 @@ class BitviewClient extends BitviewClientBase {
   /**
    * Server info
    *
-   * The network, the last indexed block, and which tweak modes the server serves: the full index and cut-through, both taking a dust limit.
+   * What this silent payments server covers: its network, its last indexed block and the kinds of tweaks it serves. The kinds are the full index and cut-through (without fully spent transactions), both taking a dust limit.
    *
    * Endpoint: `GET /blindbit/mainnet/info`
    * @param {object} [options]
@@ -11587,7 +11615,7 @@ class BitviewClient extends BitviewClientBase {
   /**
    * Tweak index
    *
-   * The tweaks of a block's eligible transactions with a Taproot output of at least `dustLimit` sats, as compressed points in hex, in block order. A light wallet multiplies each by its scan key and tests the resulting output keys against the block's `filter/new-utxos`. `dustLimit` is optional and takes any value, as BlindBit takes it (0 when left out), but transactions whose Taproot outputs all hold less than 600 sats aren't held, so any limit below 600 answers as 600.
+   * What a light wallet needs to find silent payments in a block: one public value (a tweak) for each transaction that could hold one. Those are the block's eligible transactions with a Taproot output of at least `dustLimit` sats; tweaks are compressed points in hex, in block order. A light wallet multiplies each by its scan key and tests the resulting output keys against the block's new outputs (`GET /blindbit/mainnet/filter/{kind}/{height}`, kind `new-utxos`). `dustLimit` is optional and takes any value, as BlindBit takes it (0 when left out), but transactions whose Taproot outputs all hold less than 600 sats aren't held, so any limit below 600 answers as 600.
    *
    * Endpoint: `GET /blindbit/mainnet/tweak-index/{height}`
    *
@@ -11611,7 +11639,7 @@ class BitviewClient extends BitviewClientBase {
   /**
    * Cut-through tweaks
    *
-   * `tweak-index`'s tweaks of the transactions that still have an unspent Taproot output of at least `dustLimit` sats, as of the last indexed block: what a wallet restoring its balance alone scans. The wallet's limit applies to unspent outputs even below 600 sats.
+   * The tweaks of a block's transactions that may still hold an unspent silent payment, leaving out the fully spent ones. They are those of `GET /blindbit/mainnet/tweak-index/{height}` whose transaction still has an unspent Taproot output of at least `dustLimit` sats, as of the last indexed block: what a wallet restoring its balance alone scans. The wallet's limit applies to unspent outputs even below 600 sats.
    *
    * Endpoint: `GET /blindbit/mainnet/tweaks/{height}`
    *
@@ -11635,7 +11663,7 @@ class BitviewClient extends BitviewClientBase {
   /**
    * Block filter
    *
-   * A BIP158 Golomb-coded set (P = 19, M = 784,931, keyed by the block hash) of the block's new Taproot output keys (`new-utxos`, the x-only keys) or of its spends of Taproot outputs (`spent`, hashed as in `spent-index`). Repeated elements count once, as in BIP158 (BlindBit repeats them), which leaves every membership test's answer the same.
+   * A compact filter that tells a wallet whether a block may pay to or spend one of the wallet's own Taproot outputs, without downloading the block. It is a BIP158 Golomb-coded set (P = 19, M = 784,931, keyed by the block hash) of the block's new Taproot output keys (`new-utxos`, the x-only keys) or of its spends of Taproot outputs (`spent`, hashed as in `GET /blindbit/mainnet/spent-index/{height}`). Repeated elements count once, as in BIP158 (BlindBit repeats them), which leaves every membership test's answer the same.
    *
    * Endpoint: `GET /blindbit/mainnet/filter/{kind}/{height}`
    *
@@ -11656,7 +11684,7 @@ class BitviewClient extends BitviewClientBase {
   /**
    * Spent index
    *
-   * The block's spends of Taproot outputs, each the first 8 bytes of `sha256(txid ‖ vout ‖ block hash)` in hex (the txid and this block's hash in internal byte order, the vout little-endian): a wallet hashes its own outpoints to find which this block spends. Always an object, even when empty (BlindBit then answers `[]`, which spdk can't read).
+   * Short hashes of the Taproot outputs a block spends, so a wallet can tell whether any was its own. Each is the first 8 bytes of `sha256(txid ‖ vout ‖ block hash)` in hex (the txid and this block's hash in internal byte order, the vout little-endian): a wallet hashes its own outpoints to find which this block spends. Always an object, even when empty (BlindBit then answers `[]`, which spdk can't read).
    *
    * Endpoint: `GET /blindbit/mainnet/spent-index/{height}`
    *
@@ -11676,7 +11704,7 @@ class BitviewClient extends BitviewClientBase {
   /**
    * Taproot outputs
    *
-   * Every Taproot output of the block's eligible transactions (those `tweak-index` lists), in block order, each marked spent or not as of the last indexed block. `block_height` and `timestamp` are the block's (BlindBit sends 0 for the height, and for the time of spent outputs). An output whose key isn't a point on the curve is left out: it can't be a payment, and spdk refuses a whole block over one.
+   * The Taproot outputs of a block's transactions that could hold a silent payment, each marked spent or not. The transactions are those `GET /blindbit/mainnet/tweak-index/{height}` lists, in block order; spent is as of the last indexed block. `block_height` and `timestamp` are the block's (BlindBit sends 0 for the height, and for the time of spent outputs). An output whose key isn't a point on the curve is left out: it can't be a payment, and spdk refuses a whole block over one.
    *
    * Endpoint: `GET /blindbit/mainnet/utxos/{height}`
    *
@@ -11696,7 +11724,7 @@ class BitviewClient extends BitviewClientBase {
   /**
    * Broadcast transaction
    *
-   * Submits a raw transaction, `{"data": "<hex>"}`, to the node, as `POST /api/tx` does. Returns its txid as a JSON string. No responses are cached.
+   * Sends a signed transaction to the Bitcoin network through the server's node, as `POST /api/tx` does. The body is `{"data": "<hex>"}`, the raw transaction in hex; the answer is its txid as a JSON string. No responses are cached.
    *
    * Endpoint: `POST /blindbit/mainnet/forward-tx`
    *
@@ -11713,7 +11741,7 @@ class BitviewClient extends BitviewClientBase {
   /**
    * Live BTC/USD price
    *
-   * Current BTC/USD price in dollars, derived from on-chain round-dollar output patterns in the oracle's recent-block window, with the mempool's outputs blended in when available, to the cent: `price` of `GET /api/oracle/live`. Confirmed per-height history is available at `GET /api/series/price/height`. Not found before the oracle's first prices.
+   * The current price of one bitcoin in US dollars, as a number alone, derived from the chain's own payments with no exchange data. It comes from the round-dollar amounts among the outputs of the oracle's recent blocks, with the mempool's outputs blended in when available, to the cent: `price` of `GET /api/oracle/live`. Confirmed per-height history is available at `GET /api/series/price/height`. Not found before the oracle's first prices; null on a chain without prices, as off mainnet.
    *
    * Endpoint: `GET /api/oracle/price`
    * @param {object} [options]
@@ -11731,7 +11759,7 @@ class BitviewClient extends BitviewClientBase {
   /**
    * The oracle now
    *
-   * The oracle's reading now, as `GET /api/oracle/blocks/{height}` reads a block: with the mempool's outputs blended in as the next block (`mempool` true, `height` the next block's, `outputs` the mempool's), its search from the tip's answer, `price` the live price; without a mempool at the tip, the tip block's own. One snapshot: its parts never from two moments, `hash` the confirmed tip it was read at. Not found before the oracle's first prices, nor before height 508,000.
+   * How Bitview's price oracle reads the chain right now: the payments it counts, the prices it considers and the one it picks. It reads as `GET /api/oracle/blocks/{height}` reads a block: with the mempool's outputs blended in as the next block (`mempool` true, `height` the next block's, `outputs` the mempool's), its search from the tip's answer, `price` the live price; without a mempool at the tip, the tip block's own. One snapshot: its parts never from two moments, `hash` the confirmed tip it was read at. Not found before the oracle's first prices, nor until the chain is past height 508,000.
    *
    * Endpoint: `GET /api/oracle/live`
    * @param {object} [options]
@@ -11749,7 +11777,7 @@ class BitviewClient extends BitviewClientBase {
   /**
    * The oracle at a block
    *
-   * How the oracle read a confirmed block, after height 508,000: what it counted (the smoothed histogram of the payments of the block and the 11 before it, by amount on its log scale; the block's outputs as its filter judged them, each skipped one under the first rule that skips it), where it looked (every candidate bin in its window, 12 below the block before's answer to 11 above, with its score), what it found (the bin it picked and its price) and how well its stencil fits around that answer (every bin within 120 of it, with its score), with the stencil's 19 round-dollar amounts. Bins: 200 a decade, a bin `round(log10(sats) * 200)`; as where $100 lands, a bin is the price `10^(10 - bin / 200)` dollars. A settled block's never changes.
+   * How Bitview's price oracle found the price at a confirmed block: the payments it counted, the prices it considered and the one it picked. Blocks after height 508,000 are served. The answer holds what it counted (the smoothed histogram of the payments of the block and the 11 before it, by amount on its log scale; the block's outputs as its filter judged them, each skipped one under the first rule that skips it), where it looked (every candidate bin in its window, 12 below the block before's answer to 11 above, with its score), what it found (the bin it picked and its price) and how well its stencil fits around that answer (every bin within 120 of it, with its score), with the stencil's 19 round-dollar amounts. Bins: 200 a decade, a bin `round(log10(sats) * 200)`; as where $100 lands, a bin is the price `10^(10 - bin / 200)` dollars. A settled block's never changes.
    *
    * Endpoint: `GET /api/oracle/blocks/{height}`
    *
@@ -11769,11 +11797,11 @@ class BitviewClient extends BitviewClientBase {
   /**
    * The oracle's payments, 144 blocks at a time
    *
-   * For each of the 144 blocks from `start` (a multiple of 144, else a bad request; from 508,032, earlier ones out of range): its payments as the oracle filters them, each read as each of its 19 round-dollar amounts ($1 to $10,000) at its exact amount in sats, counted by the price each reading implies, in buckets a tenth of a bin wide (0.115% of price) over the block's search window: finer than the oracle's bins, the evidence behind its prices. The chunk at the tip holds its blocks so far, `hash` its last block's; a whole, settled chunk never changes.
+   * The payments behind the oracle's prices, for 144 blocks from `start`, counted by the bitcoin price each would imply if it were a round dollar amount. `start` is a multiple of 144 (any other is a bad request) from 508,032 on (earlier ones are out of range). For each block, its payments as the oracle filters them, each read as each of its 19 round-dollar amounts ($1 to $10,000) at its exact amount in sats, counted by the price each reading implies, in buckets a tenth of a bin wide (0.115% of price) over the block's search window: finer than the oracle's bins, the evidence behind its prices. The chunk at the tip holds its blocks so far, `hash` its last block's; a whole, settled chunk never changes.
    *
    * Endpoint: `GET /api/oracle/payments/{start}`
    *
-   * @param {Height} start - The first block's height.
+   * @param {Height} start - The first block's height: a multiple of 144, from 508,032.
    * @param {object} [options]
    * @param {AbortSignal} [options.signal]
    * @param {(value: Frozen<OraclePayments>) => void} [options.onValue]

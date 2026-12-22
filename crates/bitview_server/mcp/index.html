@@ -110,9 +110,8 @@
       .for { margin-top: 0.5rem; color: var(--dim); }
       .for a { color: var(--ink); white-space: nowrap; }
 
-      /* The signature: questions this server answered as the page loaded, each with its real tool calls, timed. Every
-         call is drawn on one time scale, the axis under the heading, so a call that waits for another one's answer
-         starts where that one ends, and calls that run together line up. */
+      /* The signature: questions this server answered as the page loaded, each with the tool call that answered it,
+         timed. Every call is drawn on one time scale, the axis under the heading, so they line up. */
       .asked { padding-bottom: clamp(2.75rem, 7vw, 4.5rem); }
       .asked-head { position: relative; display: flex; justify-content: space-between; gap: 1rem; margin-right: calc(var(--answer) + var(--split)); padding-bottom: 0.45rem; color: var(--dim); font-size: 0.8125rem; border-bottom: 1px solid var(--thread); }
       .asked-head::before, .asked-head::after { content: ""; position: absolute; bottom: -5px; left: 0; width: 1px; height: 5px; background: var(--thread); }
@@ -125,16 +124,12 @@
       .qa > :last-child { grid-column: 2; grid-row: 1 / span 2; align-self: baseline; }
       .calls { align-self: start; list-style: none; padding: 0; margin-top: 0.5rem; color: var(--dim); }
       .calls li { --from: 0; --to: 0; display: grid; grid-template-columns: minmax(0, 1fr) auto; column-gap: 1rem; align-items: baseline; }
-      .calls li + li { margin-top: 0.4rem; }
       .calls li::after { content: ""; grid-column: 1 / -1; height: 4px; margin-top: 0.3rem; background: linear-gradient(to right, transparent calc(var(--from) * 100%), var(--orange) 0 calc(var(--to) * 100%), transparent 0), linear-gradient(to right, var(--thread) 1px, transparent 0) 0 50% / 4px 1px repeat-x; }
       .calls li.failed::after { background-image: linear-gradient(to right, transparent calc(var(--from) * 100%), var(--thread) 0 calc(var(--to) * 100%), transparent 0); }
-      /* A wrapped call breaks only between arguments, and its continuation hangs under the tool's name. */
+      /* A wrapped call breaks only after a comma, and its continuation hangs under the tool's name. */
       .calls code { padding-left: 2ch; text-indent: -2ch; line-height: 1.45; }
       .calls code span { white-space: nowrap; }
       .calls b { color: var(--ink); font-weight: 500; }
-      /* Each holds the room its returned hash will take, so nothing moves when it arrives. */
-      .calls .ret { display: inline-block; min-width: 17ch; text-indent: 0; }
-      .calls .hash { display: inline-block; min-width: 15ch; text-indent: 0; }
       /* Its room is held from the start, a line high and wide enough for any time, so the call beside it never rewraps. */
       .ms::before { content: "\200B"; }
       .ms { width: 4rem; font-size: 0.8125rem; font-variant-numeric: tabular-nums; text-align: end; white-space: nowrap; }
@@ -204,28 +199,22 @@
         <p class="axis" aria-hidden="true"><span>0 ms</span><span id="total"></span></p>
         <article class="qa" id="fee">
           <h3>Fee for the next block?</h3>
-          <ol class="calls"><li><code><b>get_precise_fees</b>()</code><span class="ms"></span></li></ol>
+          <ol class="calls">{{FEE_CALL}}</ol>
           <p class="answer"><strong>…</strong> <small>&nbsp;</small></p>
         </article>
         <article class="qa" id="block">
           <h3>Fees paid in block 840,000?</h3>
-          <ol class="calls">
-            <li><code><b>get_block_hash_by_height</b>(<wbr><span>height: 840000</span>) <span class="ret">&nbsp;</span></code><span class="ms"></span></li>
-            <li><code><b>get_block_v1</b>(<wbr><span>hash: <span class="hash">…</span></span>)</code><span class="ms"></span></li>
-          </ol>
+          <ol class="calls">{{BLOCK_CALL}}</ol>
           <p class="answer"><strong>…</strong> <small>&nbsp;</small></p>
         </article>
         <article class="qa" id="pool">
           <h3>Top mining pool this week?</h3>
-          <ol class="calls"><li><code><b>get_pool_ranking</b>(<wbr><span>time_period: "1w"</span>)</code><span class="ms"></span></li></ol>
+          <ol class="calls">{{POOL_CALL}}</ol>
           <p class="answer"><strong>…</strong> <small>&nbsp;</small></p>
         </article>
         <article class="qa" id="price">
           <h3>Market against realized price, since 2020?</h3>
-          <ol class="calls">
-            <li><code><b>get_series</b>(<wbr><span>series: "price_close",</span> <span>index: "week1",</span> <span>start: "2020-01-01"</span>)</code><span class="ms"></span></li>
-            <li><code><b>get_series</b>(<wbr><span>series: "realized_price",</span> <span>index: "week1",</span> <span>start: "2020-01-01"</span>)</code><span class="ms"></span></li>
-          </ol>
+          <ol class="calls">{{PRICE_CALL}}</ol>
           <div>
             <p class="answer"><strong>…</strong> <small>&nbsp;</small></p>
             <div class="chart" aria-hidden="true"><svg id="chart" preserveAspectRatio="none" viewBox="0 0 1000 400"></svg><p class="years" id="years"></p></div>
@@ -275,7 +264,8 @@
     </footer>
 
     <script type="module">
-      // Each answer is the API request its tool makes, so what shows is what an assistant would get. A failed request says so in place.
+      // Each answer is a call to this server, as an assistant makes it, read from the envelope its text holds. A failed
+      // call says so in place.
       const $ = (id) => document.getElementById(id);
       const el = (tag, text, className = "") => Object.assign(document.createElement(tag), { textContent: text, className });
       const answer = (id, ...parts) => $(id).querySelector(".answer").replaceChildren(...parts);
@@ -284,18 +274,28 @@
       const number = (v, digits) => v.toLocaleString("en-US", { minimumFractionDigits: digits, maximumFractionDigits: digits });
       const usd = (v) => `$${number(Math.round(v), 0)}`;
 
-      // A tool call: its request, timed from sending to the last byte read, on the list item that shows it.
+      // A tool call: the one its list item shows, timed from sending to the last byte read.
       const spans = [];
-      const call = (item, path, read = "json") => {
+      const call = (id) => {
+        const item = $(id).querySelector(".calls li");
         const span = { item, start: performance.now() };
-        span.done = fetch(`{{API_URL}}${path}`)
-          .then((r) => (r.ok ? r[read]() : Promise.reject(new Error(`HTTP ${r.status}`))))
-          .finally(() => (span.end = performance.now()));
-        span.done.catch(() => (span.failed = true));
         spans.push(span);
-        return span.done;
+        return fetch("{{PUBLIC_URL}}", {
+          method: "POST",
+          headers: { "content-type": "application/json", accept: "application/json, text/event-stream" },
+          body: JSON.stringify({ jsonrpc: "2.0", id: 1, method: "tools/call", params: JSON.parse(item.dataset.call) }),
+        })
+          .then((r) => (r.ok ? r.json() : Promise.reject(new Error(`HTTP ${r.status}`))))
+          .then(({ result, error }) => {
+            if (error || result.isError) throw new Error(error?.message ?? result.content[0].text);
+            return JSON.parse(result.content[0].text).answer;
+          })
+          .catch((error) => {
+            span.failed = true;
+            throw error;
+          })
+          .finally(() => (span.end = performance.now()));
       };
-      const calls = (id) => $(id).querySelectorAll(".calls li");
 
       for (const button of document.querySelectorAll(".copy")) {
         button.addEventListener("click", () => {
@@ -307,33 +307,27 @@
         });
       }
 
-      const fee = call(calls("fee")[0], "/api/v1/fees/precise").then(({ fastestFee: rate }) => {
+      const fee = call("fee").then(({ fees: { fastestFee: rate } }) => {
         answer("fee", el("strong", number(rate, rate < 10 ? 2 : 0)), " sat/vB ", el("small", "recommended for the next block"));
       }).catch(unavailable("fee"));
 
-      // The second call takes the hash the first returned; the page shows it passing between them.
-      const [byHeight, byHash] = calls("block");
-      const block = call(byHeight, "/api/block-height/840000", "text").then((hash) => {
-        const short = `"${hash.slice(0, 4)}…${hash.slice(-8)}"`;
-        byHeight.querySelector(".ret").textContent = `→ ${short}`;
-        byHash.querySelector(".hash").textContent = short;
-        return call(byHash, `/api/v1/block/${hash}`);
-      }).then(({ extras }) => {
+      const block = call("block").then(({ block: { extras } }) => {
         answer("block", el("strong", `₿${number(extras.totalFees / 1e8, 2)}`), ...(extras.pool ? [" ", el("small", `mined by ${extras.pool.name}`)] : []));
       }).catch(unavailable("block"));
 
-      const pool = call(calls("pool")[0], "/api/v1/mining/pools/1w").then(({ pools: [top] }) => {
+      const pool = call("pool").then(({ ranking: { pools: [top] } }) => {
         answer("pool", el("strong", top.name), " ", el("small", `${Math.round(top.share * 100)}% of blocks`));
       }).catch(unavailable("pool"));
 
       const from = Date.UTC(2020, 0, 1);
-      const series = [...calls("price")].map((item, i) => call(item, `/api/series/${["price_close", "realized_price"][i]}/week1?start=2020-01-01`));
-      const price = Promise.all(series).then(([market, realized]) => {
+      // Each row is a week's date, market price and realized price.
+      const price = call("price").then(({ rows }) => {
+        const [market, realized] = [1, 2].map((column) => rows.map((row) => row[column]));
         const chart = $("chart");
-        const all = [...market.data, ...realized.data].filter((v) => v > 0).map(Math.log);
+        const all = [...market, ...realized].filter((v) => v > 0).map(Math.log);
         const [lo, hi] = [Math.min(...all), Math.max(...all)];
         const y = (v) => 400 - ((Math.log(v) - lo) / (hi - lo)) * 400;
-        for (const [{ data }, stroke, width] of [[market, "currentColor", 1.25], [realized, "var(--orange)", 2]]) {
+        for (const [data, stroke, width] of [[market, "currentColor", 1.25], [realized, "var(--orange)", 2]]) {
           const line = document.createElementNS("http://www.w3.org/2000/svg", "polyline");
           const attrs = { points: data.map((v, i) => `${(i / (data.length - 1)) * 1000},${y(v)}`).join(" "), fill: "none", stroke, "stroke-width": width, "vector-effect": "non-scaling-stroke", "stroke-linejoin": "round" };
           for (const [k, v] of Object.entries(attrs)) line.setAttribute(k, v);
@@ -347,7 +341,7 @@
           label.style.cssText = `left: ${at * 100}%; translate: ${-at * 100}%`;
           return label;
         }));
-        const [now, paid] = [market.data.at(-1), realized.data.at(-1)];
+        const [now, paid] = [market.at(-1), realized.at(-1)];
         const gap = Math.round((now / paid - 1) * 100);
         const versus = gap === 0 ? "level with" : `${Math.abs(gap)}% ${gap < 0 ? "under" : "over"}`;
         const context = el("small", `market, ${versus} `);
@@ -355,9 +349,9 @@
         answer("price", el("strong", usd(now)), " ", context);
       }).catch(unavailable("price"));
 
-      // Once every answer is in and every call has ended (a failed answer can leave its sibling call running), each
-      // call is drawn where it ran on the section's one time scale, in whole milliseconds from the first request sent.
-      Promise.all([fee, block, pool, price]).then(() => Promise.allSettled(spans.map((s) => s.done))).then(() => {
+      // Once every answer is in, each call is drawn where it ran on the section's one time scale, in whole milliseconds
+      // from the first request sent.
+      Promise.all([fee, block, pool, price]).then(() => {
         const first = Math.min(...spans.map((s) => s.start));
         const ms = (t) => Math.round(t - first);
         const total = Math.max(1, ...spans.map((s) => ms(s.end)));

@@ -3,6 +3,7 @@ use std::fmt;
 use schemars::JsonSchema;
 use serde::Deserialize;
 
+/// How the answer is written: `json` (the default) or `csv`.
 #[allow(clippy::upper_case_acronyms)]
 #[derive(Default, Debug, Clone, Copy, PartialEq, Eq, Deserialize, JsonSchema)]
 #[serde(rename_all = "lowercase")]
