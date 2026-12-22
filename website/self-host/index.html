@@ -331,7 +331,7 @@
       body { margin: 0; background: var(--ground); color: var(--ink); font: 17px/1.5 Inter, "Inter Fallback", system-ui, sans-serif; font-variant-numeric: tabular-nums; }
       header, main { max-width: 1080px; margin: 0 auto; padding: 0 var(--g); }
       header { padding-top: 18px; }
-      .brand { display: inline-flex; gap: 8px; align-items: center; color: var(--ink); text-decoration: none; font-weight: 600; }
+      .brand { display: inline-flex; gap: 8px; align-items: center; padding: 9px 0; margin: -9px 0; color: var(--ink); text-decoration: none; font-weight: 600; }
       .brand img { width: 22px; height: 22px; }
       h1 { font-size: clamp(28px, 7.4vw, 60px); line-height: 1.05; letter-spacing: -0.035em; margin: 26px 0 16px; max-width: 17ch; }
       .term { background: var(--term); color: var(--term-ink); border-radius: 12px; padding: 12px 14px; font: 13.5px/1.6 Lilex, "Lilex Fallback", ui-monospace, monospace; position: relative; white-space: pre; overflow-x: auto; }
@@ -344,6 +344,8 @@
       @media (max-width: 480px) { #sync { min-height: 9lh; } }
       .term .p { color: var(--brand); user-select: none; }
       .term button { position: absolute; bottom: 8px; right: 8px; background: rgb(255 255 255 / 0.1); color: inherit; border: 0; border-radius: 6px; font: 12px Inter, "Inter Fallback", sans-serif; padding: 6px 9px; cursor: pointer; }
+      /* A finger's reach around a small button. */
+      .term button::after { content: ""; position: absolute; inset: -8px; }
       figure { margin: 40px 0 0; }
       figure h2 { font-size: clamp(20px, 3vw, 28px); letter-spacing: -0.02em; margin: 0 0 4px; line-height: 1.2; }
       figure .read { max-width: 68ch; margin: 0 0 10px; color: var(--soft); font-size: 15px; min-height: 1.5em; }
@@ -352,13 +354,14 @@
       #how-long data:empty::before { content: "0 h 00 min" / ""; color: transparent; background: var(--faint); border-radius: 4px; }
       #how-long #years:empty::before { content: "00" / ""; }
       figure .read b { color: var(--ink); font-weight: 600; }
-      svg { display: block; width: 100%; height: clamp(240px, 42vw, 420px); touch-action: pan-y; overflow: visible; }
+      svg { display: block; width: 100%; height: clamp(240px, min(42vw, 100svh - 64px), 420px); touch-action: pan-y; overflow: visible; }
       svg text { font: 12px Inter, "Inter Fallback", sans-serif; fill: var(--soft); }
       svg .grid { stroke: var(--faint); }
       svg .run { fill: none; stroke-width: 2; stroke-linejoin: round; }
       svg .cursor { stroke: var(--ink); stroke-dasharray: 2 3; opacity: 0; }
       svg .cursor.on { opacity: 1; }
       .needs { margin: 12px 0 0; font-size: 15px; color: var(--soft); }
+      .needs.first { margin: 0 0 12px; color: var(--ink); }
       .key { display: flex; flex-wrap: wrap; gap: 4px 16px; margin: 10px 0 0; font-size: 14px; color: var(--soft); }
       .key p { flex-basis: 100%; margin: 0; }
       .key i { display: inline-block; width: 14px; height: 3px; border-radius: 2px; margin-right: 6px; vertical-align: 4px; }
@@ -366,6 +369,8 @@
       @media (min-width: 900px) { section { grid-template-columns: 280px 1fr; } }
       /* (So a terminal box scrolls its long line inside itself rather than widening the page.) */
       section > * { min-width: 0; }
+      /* One measure for a section's text and boxes: a box of its own font would else take its 60ch from the monospace. */
+      section > div { max-width: 60ch; }
       section h2 { font-size: 21px; letter-spacing: -0.02em; margin: 0; }
       section p, section li { color: var(--soft); max-width: 60ch; }
       section p { margin: 0 0 12px; }
@@ -373,7 +378,7 @@
       section ul { margin: 0 0 12px; padding-left: 20px; }
       section b, section code { color: var(--ink); }
       code { font: 0.9em Lilex, "Lilex Fallback", ui-monospace, monospace; }
-      section .term { margin: 0 0 12px; max-width: 60ch; }
+      section .term { margin: 0 0 12px; }
       section :is(p, li) code { white-space: nowrap; }
       section .term + p { margin-top: 0; }
       a { color: inherit; text-underline-offset: 3px; text-decoration-color: var(--brand); }
@@ -396,7 +401,7 @@
       .cases dt:first-child { margin-top: 0; }
       .cases dd { margin: 0; }
       .cases + p { margin-top: 24px; }
-      .said { display: block; background: var(--term); color: var(--term-ink); border-radius: 10px; padding: 10px 12px; margin: 0 0 8px; max-width: 60ch; font-size: 13px; line-height: 1.55; white-space: pre-wrap; overflow-wrap: anywhere; }
+      .said { display: block; background: var(--term); color: var(--term-ink); border-radius: 10px; padding: 10px 12px; margin: 0 0 8px; font-size: 13px; line-height: 1.55; white-space: pre-wrap; overflow-wrap: anywhere; }
       /* (A flag is never split at its hyphens.) */
       .said span { white-space: nowrap; }
       section .said { color: var(--term-ink); }
@@ -546,6 +551,7 @@
     <header><a class="brand" href="/"><img src="/assets/logo/logo.svg" alt="" />Bitview</a></header>
     <main>
       <h1>Run your own Bitview beside your Bitcoin node.</h1>
+      <p class="needs first">You need a Mac with 16 GB of memory (Linux isn’t checked yet) and, beside Bitcoin Core, free disk for Bitview: <span id="free">…</span>.</p>
 <!-- install -->
       <div class="term" id="cmd"><span class="p">$ </span>rustup update && \
 <span class="c">RUSTFLAGS="-C target-cpu=native" \</span>
@@ -659,10 +665,10 @@ serverbind = "0.0.0.0"</div>
       // What's copied is what's shown, the prompts and the button left out.
       $("copy").onclick = () => navigator.clipboard.writeText([...$("cmd").childNodes].filter((n) => n.nodeName !== "BUTTON" && n.className !== "p").map((n) => n.textContent).join("")).then(() => ($("copy").textContent = "Copied"));
       const COLORS = ["var(--ink)", "light-dark(#2f6fb0, #7fb2ec)", "light-dark(#5b8a3a, #9ccc74)"];
-      /** This server's answer at `path`, or a line saying it failed, in the element `id`. */
-      const answer = (path, id, show) => fetch(path).then((r) => (r.ok ? r.json() : Promise.reject(new Error(`${path} answered ${r.status}`)))).then(show, (error) => ($(id).textContent = `(${error.message})`));
+      /** This server's answer at `path` given to `show`, or a line saying it failed in each element of `ids`. */
+      const answer = (path, ids, show) => fetch(path).then((r) => (r.ok ? r.json() : Promise.reject(new Error(`${path} answered ${r.status}`)))).then(show, (error) => ids.split(" ").forEach((id) => ($(id).textContent = `(${error.message})`)));
       const gibUp = (bytes) => `${Math.ceil(bytes / 2 ** 30)} GiB`;
-      answer("/api/server/disk", "room", (d) => { $("room").textContent = `about ${gibUp(d.bitview_bytes)}`; $("core").textContent = `${gibUp(d.bitcoin_bytes)} of blocks`; });
+      answer("/api/server/disk", "free room", (d) => { $("free").textContent = $("room").textContent = `about ${gibUp(d.bitview_bytes)}`; $("core").textContent = `${gibUp(d.bitcoin_bytes)} of blocks`; });
       const span = (text) => Object.assign(document.createElement("span"), { textContent: text });
       answer("/api/server/sync", "sync", (d) => $("sync").replaceChildren(...JSON.stringify(d, null, 2).split("\n").map((line) => {
         const [, key, value] = line.match(/^(\s*"[^"]*": )(.*)$/) ?? [];

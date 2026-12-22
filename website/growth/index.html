@@ -448,17 +448,27 @@
         letter-spacing: -0.02em;
         color: var(--floor);
       }
+      /* (What the floor is, and the key: a phone's width, as the chart's; beside the chart, as wide as the headline,
+         wrapping under it: the headline's box takes its own width, never theirs.) */
+      :is(.what, .key) {
+        width: calc(100vw - 2 * var(--gutter));
+        min-width: 100%;
+        /* (A phone on its side has its chart beside the headline too.) */
+        @media (orientation: landscape) and (max-height: 500px) { width: 0; }
+      }
+      /* (Its lines are held before its price is read, so the key never moves: two, three beside a short screen's chart.) */
+      .what {
+        min-height: 2lh;
+        margin-top: 8px;
+        font: 450 14px/1.4 var(--sans);
+        color: var(--soft);
+        @media (orientation: landscape) and (max-height: 500px) { min-height: 3lh; }
+      }
       /* The hero's key: each series a swatch drawn as on the chart and its name, in one row under the headline. */
       .key {
         display: flex;
         flex-wrap: wrap;
         gap: 4px 12px;
-        /* (A phone's width, as the chart's; beside the chart, as wide as the headline, wrapping under it: the headline's
-           box takes its own width, never the key's.) */
-        width: calc(100vw - 2 * var(--gutter));
-        min-width: 100%;
-        /* (A phone on its side has its chart beside the headline too.) */
-        @media (orientation: landscape) and (max-height: 500px) { width: 0; }
         margin-top: 14px;
         padding: 0;
         list-style: none;
@@ -621,8 +631,10 @@
         .head h1 {
           font-size: 24px;
         }
-        .key {
+        :is(.what, .key) {
           width: 0;
+        }
+        .key {
           font-size: 13px;
         }
         /* The sentence beside its figure, centred on it; the figure keeps the screen's height and its right edge. */
@@ -818,6 +830,7 @@
         <header class="bar"><a class="brand" href="/"><img src="/assets/logo/logo.svg" alt="" />Bitview</a><span class="app">Growth</span></header>
         <div class="head">
           <h1>Bitcoin's floor has grown <span class="rate" data-say="rate">&nbsp;</span>a year over the last four years.</h1>
+          <p class="what" data-say="floor">&nbsp;</p>
           <ul class="key"><li><i class="price"></i>price</li><li><i class="floor"></i>the floor</li><li><i class="band"></i>its trend</li><li><i class="paths"></i>paths</li></ul>
         </div>
       </section>

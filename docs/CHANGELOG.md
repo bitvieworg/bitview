@@ -124,6 +124,20 @@ All notable changes to Bitview will be documented in this file.
   listed, searched or counted.
 - Series descriptions no longer carry notes meant for programmers (client type names, how a value is stored, the plugin
   computing it, "the predicate"), on 1,233 series.
+- About's links that stand alone were hard to tap on a phone; each now takes a finger's height, with the page looking as before.
+- Sponsors' “X” link was one letter wide and hard to tap; the sign-off's links now take a finger's size, with the line looking as before.
+- Trail was a small stamp in an empty screen on upright iPads, a 13-inch split view and the open iPhone Duo held upright; they now take the phone's full-screen layout. On a phone or closed Duo on its side, the colour key and menus no longer print over the date.
+- The developer page's timing bars were a stub on an upright 11-inch iPad, and “How to set it up” was hard to tap; the bars now run the full width there.
+- On a phone on its side, the self-host page's sync chart was taller than the screen; it now fits. Its “Bitview” link and “Copy” button are easier to tap.
+- On a phone on its side or a folded Duo, Rate's “24 h” and “Live” line was cut at the foot of the screen; it now shows whole.
+- Growth said the floor had grown without saying what the floor is; its first screen now says so, with its price today.
+- On a touch screen, Studio's legend keys above a chart were hard to tap; each now takes a finger's height, with the chart drawn as before.
+- Pendulum's first screen showed “Fear” and a bare index without saying what either meant; it now says it in plain words, and the index reads “of 100”.
+- Exposed asks "Are your coins exposed?" on its second screen: tap how your address starts and whether it has sent. The table of every kind follows it.
+- Self-host says what your machine needs above the command: a Mac with 16 GB of memory and the free disk Bitview takes.
+- Growth's monthly refits chart: today's figure over the blue line is no longer cut in half at the chart's top.
+- Self-host: the terminal and error boxes are as wide as the text beside them, not two thirds of it.
+- Never says its closest call, the dollars and the day, under the headline.
 
 ## [v2026.12.2](https://github.com/bitvieworg/bitview/releases/tag/v2026.12.2) - 2026-12-21
 

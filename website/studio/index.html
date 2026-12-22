@@ -6014,6 +6014,13 @@
           top: 11px;
         }
 
+        /* (The row clips its keys' reach. Moved by translate: marginsOf reads its place.) */
+        .legend:not([data-wrapped]) {
+          top: -11px;
+          height: var(--control-hit);
+          translate: 0 11px;
+        }
+
         .navigator {
           margin-block: 10px;
         }
