@@ -67,7 +67,7 @@ export const FLICK_LEAST = 0.25;
 
 /**
  * A glide let go, read each frame as how far it went on since the last read: for a value other things move too (a view's
- * limits, a globe's own turn).
+ * limits).
  * @param {{ velocity: number, rate: number, least?: number }} thrown
  */
 export function thrown({ velocity, rate, least }) {

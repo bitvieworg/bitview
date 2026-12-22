@@ -193,6 +193,12 @@ answers it compared.
 
 - Exposed's upgrade rails list Hashstone beside Waystone, as of 21 December 2026.
 - Blog: two notes, `hashprice-record-low` and `likely-coinjoins`.
+- Globe is a new page: a pin for each block found, at the head office its mining pool names, and the same pins where
+  the pools began. Pools with no head office known have their blocks in heaps, 37% of this week's, where the old page
+  gave each pool one home. It keeps the periods, the latest blocks and the share of every month (`/globe/share-by-month/`).
+- Each pool's place, with what says so, is one table for Globe and Miners (`assets/pools/places.js`), where they
+  disagreed on AntPool and SpiderPool. Miners no longer takes a registered office for where a pool is: F2Pool and
+  Luxor lose their country, and Braiins Pool is in Prague instead of the British Virgin Islands.
 
 ### Crates
 

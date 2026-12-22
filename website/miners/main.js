@@ -195,12 +195,12 @@ function directory(/** @type {data.Pool[]} */ pools, /** @type {() => Promise<Re
 
 export async function main(/** @type {HTMLElement} */ app) {
   // OCEAN is named here because the server doesn't yet say which pools let a miner write its own template.
-  let [frames, latest, history, sv2, ocean, profiles] = await Promise.all([read(), data.blocks(), data.history(), data.get("/api/series/stratum_v2_tagged_block_count_cumulative/height/latest"), data.get("/api/series/pool_ocean_block_share_1m/day1?start=-730"), data.get("/miners/pools.json"), faces()]);
+  let [frames, latest, history, sv2, ocean] = await Promise.all([read(), data.blocks(), data.history(), data.get("/api/series/stratum_v2_tagged_block_count_cumulative/height/latest"), data.get("/api/series/pool_ocean_block_share_1m/day1?start=-730"), faces()]);
   let key = "1w";
   const current = () => /** @type {Frame} */ (frames.find((f) => f.key === key));
   const names = new Map(frames[4].pools.map((p) => [p.slug, p.name])), from = 730, pools = frames[4].pools.filter((p) => p.slug !== "unknown");
   const say = el("h1", { className: "finding" }), flowHost = el("div", {}), behind = el("div", { className: "behind" }), boardSays = el("h2", {}), luckySays = el("h2", {}), ranks = el("ol", { className: "ranks" }), lucky = el("div", { className: "card lucky" }), audited = el("p", { className: "note" }), historyHost = el("div", {}), calls = el("div", { className: "calls" }), oceanHost = el("div", {});
-  const figure = flow(flowHost, current), ranked = board(ranks, current), opening = belt(latest, data.blocks, profiles);
+  const figure = flow(flowHost, current), ranked = board(ranks, current), opening = belt(latest, data.blocks);
   /** @type {Promise<string[]> | undefined} */
   let poolsRead;
   /** @type {Promise<ReturnType<typeof data.lifespans>> | undefined} */
