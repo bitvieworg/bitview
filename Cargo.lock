@@ -295,6 +295,7 @@ name = "bitview_cli"
 version = "0.14.0"
 dependencies = [
  "percent-encoding",
+ "rustls",
  "ureq",
 ]
 
@@ -308,6 +309,7 @@ dependencies = [
  "bitview_primitives",
  "percent-encoding",
  "rapidhash",
+ "rustls",
  "serde",
  "serde_json",
  "ureq",

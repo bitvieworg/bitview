@@ -8,11 +8,13 @@ use std::{
 
 use bitview_api::ErrorCode;
 use percent_encoding::{AsciiSet, NON_ALPHANUMERIC, utf8_percent_encode};
+use rustls::crypto::{CryptoProvider, ring};
 use serde::de::{DeserializeOwned, IntoDeserializer, value};
 use serde_json::Value;
 use ureq::{
     Agent, Body, BodyWithConfig,
     http::{HeaderMap, Response, StatusCode},
+    tls::TlsConfig,
 };
 
 use crate::{BitviewError, Result};
@@ -69,7 +71,15 @@ impl BitviewClientBase {
     }
 
     pub fn with_options(options: BitviewClientOptions) -> Self {
+        // As ureq does with its own default: a provider the application installed is kept.
+        let provider = CryptoProvider::get_default()
+            .cloned()
+            .unwrap_or_else(|| Arc::new(ring::default_provider()));
+        let tls = TlsConfig::builder()
+            .unversioned_rustls_crypto_provider(provider)
+            .build();
         let agent = Agent::config_builder()
+            .tls_config(tls)
             .timeout_global(Some(Duration::from_secs(options.timeout_secs)))
             .http_status_as_error(false)
             .build()

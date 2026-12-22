@@ -129,6 +129,7 @@ rawdb = { path = "crates/rawdb", version = "0.14.0" }
 rayon = "1.12.0"
 rapidhash = "4.5.1"
 rustc-hash = "2.1.3"
+rustls = { version = "0.23.46", default-features = false, features = ["ring"] }
 ryu = "1.0.23"
 schemars = { version = "1.2.3", features = ["indexmap2"] }
 serde = "1.0.229"
@@ -142,7 +143,9 @@ tokio = "1.54.1"
 tower = { version = "0.5.3", features = ["util"] }
 tower-http = "0.7.1"
 tracing = { version = "0.1", default-features = false, features = ["std"] }
-ureq = "3.5.0"
+# No default provider: 3.6 makes it aws-lc (four more crates and a cmake build). Each agent sets one, or panics at its
+# first HTTPS request. Its type follows ureq's rustls, outside semver: the two are bumped together.
+ureq = { version = "3.5.0", default-features = false, features = ["gzip", "rustls-no-provider", "rustls-webpki-roots"] }
 vecdb = { path = "crates/vecdb", version = "0.14.0" }
 vecdb_derive = { path = "crates/vecdb_derive", version = "0.14.0" }
 

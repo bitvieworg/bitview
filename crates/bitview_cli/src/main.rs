@@ -3,13 +3,16 @@ use std::{
     error::Error,
     io::{self, BufReader, BufWriter, Read, Write},
     process::ExitCode,
+    sync::Arc,
 };
 
 use args::Args;
 use generated::COMMANDS;
+use rustls::crypto::ring;
 use ureq::{
     Agent,
     http::{Request, header::CONTENT_TYPE},
+    tls::TlsConfig,
 };
 
 mod args;
@@ -85,7 +88,11 @@ fn print_command_help(name: &str) -> Result<(), Box<dyn Error>> {
 
 fn execute(args: Args) -> Result<(), Box<dyn Error>> {
     let url = args.url();
+    let tls = TlsConfig::builder()
+        .unversioned_rustls_crypto_provider(Arc::new(ring::default_provider()))
+        .build();
     let agent: Agent = Agent::config_builder()
+        .tls_config(tls)
         .user_agent(concat!(
             env!("CARGO_BIN_NAME"),
             "/",
