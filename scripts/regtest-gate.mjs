@@ -383,6 +383,8 @@ const NO_DATA_OFF_MAINNET = new Set([
   "/api/oracle/live",
   "/api/oracle/blocks/{height}",
   "/api/oracle/payments/{start}",
+  // A block's line comes 42 blocks after it: the only block audited here is the tip.
+  "/api/server/audits/{start}",
 ]);
 
 /** Paths whose 2xx counts as an answer only with what it must find; every other 2xx counts as found. */

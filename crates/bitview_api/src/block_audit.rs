@@ -13,6 +13,9 @@ pub struct AuditSummary {
     pub match_rate: f64,
     pub expected_fees: Sats,
     pub expected_weight: Weight,
+    /// The server whose mempool the block was compared with, by its own URL, or `local`, a server
+    /// without one: the server answering, or the one its audit of this block was imported from.
+    pub observer: String,
 }
 
 #[derive(Serialize, Deserialize, JsonSchema)]

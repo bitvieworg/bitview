@@ -124,9 +124,10 @@ impl Mempool {
     }
 
     /// Open permanent observations before starting the driver and HTTP server. The daemon keeps
-    /// the sole writer; every read handle shares its immutable records.
-    pub fn keep_audits(&mut self, path: &std::path::Path, exit: &bitview_exit::Exit) -> bitview_error::Result<audit::AuditStore> {
-        let audits = audit::AuditStore::open(path, exit)?;
+    /// the sole writer; every read handle shares its immutable records. `observer` names this
+    /// server as the one that saw them.
+    pub fn keep_audits(&mut self, path: &std::path::Path, observer: String, exit: &bitview_exit::Exit) -> bitview_error::Result<audit::AuditStore> {
+        let audits = audit::AuditStore::open(path, observer, exit)?;
         self.read_only.audits.store(Some(Arc::new(audits.reader())));
         Ok(audits)
     }

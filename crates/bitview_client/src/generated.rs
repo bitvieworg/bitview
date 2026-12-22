@@ -4031,19 +4031,19 @@ impl BitviewClient {
             .get_json(&format!("/api/v1/stale-tips/{}", path_segment(height)))
     }
 
-    /// Stored block audit
+    /// Block audits as a text file
     ///
-    /// How the block compared with the one this server expected from the mempool (its audit), byte for byte as stored. The summary comes first, then the difference, each after its length as a big-endian u32. Another server takes it as a file named by the block's hash in its `<bitviewdir>/mempool/audit-imports/` folder, which fills its gaps and never replaces an audit it holds.
+    /// How 100 blocks compared with the ones this server expected from the mempool (their audits), from `start`, a multiple of 100. Each block is one line of tab-separated text, with its `observer`: this server's `--publicurl`, or `local` without one. A transaction the block left out is named by the later block that mined it (`+2:7,12-15` is positions 7 and 12 to 15 of the block two heights up), or by its txid when none of the next 36 blocks did. So a block's line appears about seven hours after it, and never changes. Only the audits this server recorded itself are here. Another server takes the file, as it is, in its `<bitviewdir>/mempool/audit-imports/` folder, for the blocks it has no audit of.
     ///
-    /// Endpoint: `GET /api/server/audit/{hash}`
-    pub fn get_block_audit_record(&self, hash: BlockHash) -> Result<Vec<u8>> {
+    /// Endpoint: `GET /api/server/audits/{start}`
+    pub fn get_block_audit_file(&self, start: Height) -> Result<String> {
         self.base
-            .get_bytes(&format!("/api/server/audit/{}", path_segment(hash)))
+            .get_text(&format!("/api/server/audits/{}", path_segment(start)))
     }
 
     /// Audited heights
     ///
-    /// Which blocks this server compared with the ones it expected from the mempool (their audits), as runs of heights, both ends included. The runs are `[first, last]` in ascending order, such as `[[976752, 978502], [978716, 979120]]`. Another server compares them with its own, then takes each audit it lacks from `GET /api/server/audit/{hash}`.
+    /// Which blocks this server compared with the ones it expected from the mempool (their audits), as runs of heights, both ends included. The runs are `[first, last]` in ascending order, such as `[[976752, 978502], [978716, 979120]]`. They count the audits taken from other servers' files too; `GET /api/server/audits/{start}` gives only this server's own.
     ///
     /// Endpoint: `GET /api/server/audits`
     pub fn get_audited_heights(&self) -> Result<Vec<(Height, Height)>> {
@@ -4052,7 +4052,7 @@ impl BitviewClient {
 
     /// Block health of a block
     ///
-    /// How closely a block matched the one this server expected from the mempool (the transactions waiting to be mined), with the fees and weight expected. `matchRate` is the percent of the expected block's counted transactions the block included, as mempool.space computes block health (extra transactions don't lower it; ones too fresh, conflicting, under 1 sat/vB or displaced by better-paying extras aren't counted). With it come the expected fees and weight, and the block's height and time. A block with no audit answers 404.
+    /// How closely a block matched the one a server expected from its mempool (the transactions waiting to be mined), with the fees and weight expected. `matchRate` is the percent of the expected block's counted transactions the block included, as mempool.space computes block health (extra transactions don't lower it; ones too fresh, conflicting, under 1 sat/vB or displaced by better-paying extras aren't counted). With it come the expected fees and weight, the block's height and time, and `observer`, the server that expected it: this one, or another whose audits it took. A block with no audit answers 404.
     ///
     /// Endpoint: `GET /api/v1/block/{hash}/audit-summary`
     pub fn get_block_audit_summary(&self, hash: BlockHash) -> Result<AuditSummary> {
@@ -4064,7 +4064,7 @@ impl BitviewClient {
 
     /// Transactions a block left out of or added to its expected template
     ///
-    /// Which transactions a block left out of, or added to, the one this server expected from the mempool, with how closely the two matched (`matchRate`). The lists are `missingTxs` (expected at 1 sat/vB or more, not mined, and not displaced by better-paying extras), `freshTxs` (expected, their package first seen within 3 minutes of the block, so not counted), `fullrbfTxs` (expected ones the block double-spent, with their descendants, and the mined ones that did it), `addedTxs` (mined, known but not expected) and `unseenTxs` (mined, not in the mempool before); `prioritizedTxs`, `sigopTxs` and `acceleratedTxs` are always empty here. A block with no audit answers 204 with no body, as mempool.space does, which the MCP tool reads as `null`.
+    /// Which transactions a block left out of, or added to, the one a server expected from its mempool, with how closely the two matched (`matchRate`). The lists are `missingTxs` (expected at 1 sat/vB or more, not mined, and not displaced by better-paying extras), `freshTxs` (expected, their package first seen within 3 minutes of the block, so not counted), `fullrbfTxs` (expected ones the block double-spent, with their descendants, and the mined ones that did it), `addedTxs` (mined, known but not expected) and `unseenTxs` (mined, not in the mempool before); `prioritizedTxs`, `sigopTxs` and `acceleratedTxs` are always empty here. `observer` is the server that expected it: this one, or another whose audits it took. A block with no audit answers 204 with no body, as mempool.space does, which the MCP tool reads as `null`.
     ///
     /// A 204 (no content) fails; the same name ending in "or none" reads it as null.
     ///
@@ -4078,7 +4078,7 @@ impl BitviewClient {
 
     /// Transactions a block left out of or added to its expected template
     ///
-    /// Which transactions a block left out of, or added to, the one this server expected from the mempool, with how closely the two matched (`matchRate`). The lists are `missingTxs` (expected at 1 sat/vB or more, not mined, and not displaced by better-paying extras), `freshTxs` (expected, their package first seen within 3 minutes of the block, so not counted), `fullrbfTxs` (expected ones the block double-spent, with their descendants, and the mined ones that did it), `addedTxs` (mined, known but not expected) and `unseenTxs` (mined, not in the mempool before); `prioritizedTxs`, `sigopTxs` and `acceleratedTxs` are always empty here. A block with no audit answers 204 with no body, as mempool.space does, which the MCP tool reads as `null`.
+    /// Which transactions a block left out of, or added to, the one a server expected from its mempool, with how closely the two matched (`matchRate`). The lists are `missingTxs` (expected at 1 sat/vB or more, not mined, and not displaced by better-paying extras), `freshTxs` (expected, their package first seen within 3 minutes of the block, so not counted), `fullrbfTxs` (expected ones the block double-spent, with their descendants, and the mined ones that did it), `addedTxs` (mined, known but not expected) and `unseenTxs` (mined, not in the mempool before); `prioritizedTxs`, `sigopTxs` and `acceleratedTxs` are always empty here. `observer` is the server that expected it: this one, or another whose audits it took. A block with no audit answers 204 with no body, as mempool.space does, which the MCP tool reads as `null`.
     ///
     /// A 204 (no content) reads as null.
     ///

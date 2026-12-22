@@ -1,4 +1,4 @@
-use std::sync::Arc;
+use std::{ops::Deref, sync::Arc};
 
 use bitview_api::{AuditDetail, AuditScore, AuditSummary, TimePeriod, TxAudit};
 use bitview_mempool::audit::{Difference, Expected, Mined, MinedBlock, MinedTransaction, Summary};
@@ -12,30 +12,20 @@ impl Query {
     /// Loads every committed audit summary, once at startup.
     pub fn load_audits(&self) -> Result<()> {
         let Some(reader) = self.audit_reader() else { return Ok(()); };
-        let mut summaries = reader.summaries().collect::<bitview_error::Result<Vec<_>>>()?;
-        summaries.sort_unstable_by_key(|s| s.height);
-        self.0.audits.store(Arc::new(summaries));
+        let summaries = reader.summaries().collect::<bitview_error::Result<Vec<_>>>()?;
+        self.0.audits.store(Arc::new(Audits::new(summaries)));
         Ok(())
     }
 
     /// Adds summaries just committed to the audit store; one already held (a commit retried, or a
     /// block audited again after a reorg back) is kept, as the store keeps the first.
     pub fn add_audits(&self, summaries: &[Summary]) {
-        self.0.audits.rcu(|current| {
-            let mut new = summaries.iter().filter(|s| audit_of(current, usize::from(s.height), s.hash).is_none()).peekable();
-            if new.peek().is_none() {
-                return Arc::clone(current);
-            }
-            let mut next: Vec<_> = current.iter().chain(new).copied().collect();
-            // `current` is one sorted run, so this costs about a merge, not a full sort.
-            next.sort_by_key(|s| s.height);
-            Arc::new(next)
-        });
+        self.0.audits.rcu(|current| Audits::new(current.iter().chain(summaries).copied().collect()));
     }
 
-    /// How many audits this server holds: they are only ever added, so the count names the set.
-    pub fn audit_count(&self) -> usize {
-        self.0.audits.load().len()
+    /// Names the set of audits shown: every change of it raises this.
+    pub fn audit_revision(&self) -> usize {
+        self.0.audits.load().revision
     }
 
     /// The hashes of the blocks `begin..end`, which the caller's pin must bound.
@@ -101,35 +91,29 @@ impl Query {
     }
 
     pub fn audit_summary(&self, hash: BlockHash) -> Result<Option<AuditSummary>> {
-        self.audit_summary_record(hash).map(|s| s.map(summary_body))
+        self.audit_summary_record(hash).map(|s| s.map(|(summary, observer)| summary_body(summary, observer)))
     }
 
-    /// Block `hash`'s audit as stored, which another server's [`AuditStore::import`] takes.
-    ///
-    /// [`AuditStore::import`]: bitview_mempool::audit::AuditStore::import
-    pub fn audit_record(&self, hash: BlockHash) -> Result<Option<Vec<u8>>> {
-        self.audit_reader().map_or(Ok(None), |reader| reader.record(hash).map_err(Into::into))
-    }
-
-    fn audit_summary_record(&self, hash: BlockHash) -> Result<Option<Summary>> {
+    /// The audit shown for block `hash`, and the server that observed it.
+    fn audit_summary_record(&self, hash: BlockHash) -> Result<Option<(Summary, String)>> {
         self.audit_reader().map_or(Ok(None), |reader| reader.summary(hash).map_err(Into::into))
     }
 
     pub fn audit_score(&self, hash: BlockHash) -> Result<Option<AuditScore>> {
-        self.audit_summary_record(hash).map(|s| s.map(score_body))
+        self.audit_summary_record(hash).map(|s| s.map(|(summary, _)| score_body(summary)))
     }
 
     pub fn audit_detail(&self, hash: BlockHash) -> Result<Option<AuditDetail>> {
-        let Some(summary) = self.audit_summary_record(hash)? else { return Ok(None); };
+        let Some((summary, observer)) = self.audit_summary_record(hash)? else { return Ok(None); };
         let pin = self.pin_safe_lengths()?;
         self.validate_block_at_height(&hash, summary.height, &pin)?;
-        let diff = self.audit_reader().data()?.difference(hash)?.data()?;
+        let diff = self.audit_reader().data()?.difference(&summary)?.data()?;
         let txids = self.block_txids_by_height(summary.height, None, &pin)?;
-        Ok(Some(detail_body(summary, &diff, &txids)?))
+        Ok(Some(detail_body(summary, observer, &diff, &txids)?))
     }
 
     pub fn transaction_audit(&self, hash: BlockHash, txid: Txid) -> Result<TxAudit> {
-        let summary = self.audit_summary_record(hash)?.ok_or_else(|| Error::NotFound("Block audit not found".into()))?;
+        let (summary, _) = self.audit_summary_record(hash)?.ok_or_else(|| Error::NotFound("Block audit not found".into()))?;
         let pin = self.pin_safe_lengths()?;
         self.validate_block_at_height(&hash, summary.height, &pin)?;
         let read = self.read_indexer_at(pin);
@@ -138,7 +122,7 @@ impl Query {
         let (first, _) = self.block_tx_range(height, read.pin())?;
         let position = usize::from(index) - first;
         if position == 0 { return Err(Error::UnknownTxid); }
-        let diff = self.audit_reader().data()?.difference(hash)?.data()?;
+        let diff = self.audit_reader().data()?.difference(&summary)?.data()?;
         let flags = diff.flags(position as u16).unwrap_or(0);
         let seen = flags & Mined::UNSEEN == 0;
         Ok(TxAudit {
@@ -207,9 +191,9 @@ impl Query {
     }
 
     /// Whether the audits of the blocks at `heights` (`audits`, in the same order) are final:
-    /// each block has one, or lies below this server's first, where it recorded none. One above
-    /// may still arrive by import ([`AuditStore::import`]) and change an answer that shows it,
-    /// so that answer isn't settled until then.
+    /// each block has one, or lies below this server's first, where most have none. An import
+    /// ([`AuditStore::import`]) can still bring one: above, the answer isn't settled until then;
+    /// below, the CDN is purged after it (bitviewd's README).
     ///
     /// [`AuditStore::import`]: bitview_mempool::audit::AuditStore::import
     pub(crate) fn audits_final(&self, heights: impl IntoIterator<Item = Height>, audits: &[Option<Summary>]) -> bool {
@@ -263,15 +247,40 @@ impl Query {
     }
 }
 
+/// The summary shown for each audited block, by height: this server's own before an imported one.
+#[derive(Default)]
+pub struct Audits {
+    summaries: Vec<Summary>,
+    /// Raised by every change of the set: a block's audit added, or an imported one giving way to
+    /// this server's own. An own audit counts two and an imported one one.
+    revision: usize,
+}
+
+impl Audits {
+    /// Of the summaries of one block, its own stays, else the first.
+    fn new(mut summaries: Vec<Summary>) -> Self {
+        // Mostly one sorted run, so this costs about a merge, not a full sort.
+        summaries.sort_by_key(|s| (s.height, *s.hash, s.imported));
+        summaries.dedup_by_key(|s| s.hash);
+        Self { revision: summaries.iter().map(|s| if s.imported { 1 } else { 2 }).sum(), summaries }
+    }
+}
+
+impl Deref for Audits {
+    type Target = [Summary];
+
+    fn deref(&self) -> &[Summary] { &self.summaries }
+}
+
 /// The summary in `audits` (sorted by height) of the block at `height` with `hash`.
 fn audit_of(audits: &[Summary], height: usize, hash: BlockHash) -> Option<Summary> {
     let at = audits.partition_point(|s| usize::from(s.height) < height);
     audits[at..].iter().take_while(|s| usize::from(s.height) == height).find(|s| s.hash == hash).copied()
 }
 
-fn summary_body(s: Summary) -> AuditSummary {
+fn summary_body(s: Summary, observer: String) -> AuditSummary {
     AuditSummary { version: 1, height: s.height, id: s.hash, timestamp: s.timestamp,
-        match_rate: s.match_percent(), expected_fees: s.expected_fees, expected_weight: s.expected_weight }
+        match_rate: s.match_percent(), expected_fees: s.expected_fees, expected_weight: s.expected_weight, observer }
 }
 
 fn score_body(s: Summary) -> AuditScore {
@@ -279,9 +288,9 @@ fn score_body(s: Summary) -> AuditScore {
         expected_weight: s.expected_weight }
 }
 
-fn detail_body(summary: Summary, diff: &Difference, txids: &[Txid]) -> Result<AuditDetail> {
+fn detail_body(summary: Summary, observer: String, diff: &Difference, txids: &[Txid]) -> Result<AuditDetail> {
     let mut detail = AuditDetail {
-        summary: summary_body(summary), unseen_txs: Vec::new(), missing_txs: Vec::new(),
+        summary: summary_body(summary, observer), unseen_txs: Vec::new(), missing_txs: Vec::new(),
         added_txs: Vec::new(), prioritized_txs: Vec::new(), fresh_txs: Vec::new(),
         sigop_txs: Vec::new(), fullrbf_txs: Vec::new(), accelerated_txs: Vec::new(),
     };

@@ -10,6 +10,15 @@ All notable changes to Bitview will be documented in this file.
 
 ### Breaking Changes
 
+#### Upgrading
+
+- `bitviewd-sync` is gone: stop running it. It took other servers' block audits without saying who observed them, so
+  they passed for this server's own. In its place, for each 100 blocks (`981000` to `981099` here), run this in
+  `<bitviewdir>/mempool/audit-imports/`:
+  `curl -f https://b.example.com/api/server/audits/981000 -o .b-981000 && mv .b-981000 b-981000`.
+  Its source, `GET /api/server/audit/{hash}`, answers 410 and says the same, and the record files it wrote are refused.
+  Audits it already brought stay, as the server's own.
+
 #### Crate names
 
 - The `brk_*` crates are `bitview_*` now: `brk_alloc`, `brk_cpfp`, `brk_error`, `brk_exit`, `brk_logger`,
@@ -27,6 +36,10 @@ All notable changes to Bitview will be documented in this file.
 
 - `bitview_query`: `AsyncQuery::read` takes the semaphore to wait for first, or `None`, and `read_with_admission` is gone:
   `read(f)` becomes `read(None, f)`.
+- The clients lose `getBlockAuditRecord` (`get_block_audit_record` in Python and Rust), whose route is gone, and gain
+  `getBlockAuditFile` (`get_block_audit_file`).
+- `bitview_query`: `Query::audit_record` is gone, and `audit_count` is `audit_revision`. `bitview_mempool`:
+  `Mempool::keep_audits` takes the server's name as an observer, and `AuditStore::import` a reader of the files.
 
 #### Server routes
 
@@ -71,6 +84,16 @@ All notable changes to Bitview will be documented in this file.
 
 - `read_api` reads the UTXO set by period (`get_utxo_set_latest` and `get_utxo_set` with an `index`), which it left out
   while the set came only by block, 12 MB at a time.
+
+### New Features
+
+- Block audits as text files: `GET /api/server/audits/{start}` gives the audits a server recorded itself of 100 blocks,
+  one tab-separated line each, with the server that observed them. Put such a file in another server's
+  `<bitviewdir>/mempool/audit-imports/`, or back in the same one after losing its data, and it takes the audits it lacks:
+  every answer about those blocks is then the one the first server gave. A server's own audit always comes before
+  another's. About 1 KB a block, 53 MB a year.
+- A block's audit says who observed it: `observer` in `/api/v1/block/{hash}/audit-summary` and
+  `/api/v1/mining/blocks/audit/{hash}`, the server's `--publicurl`, or `local` without one.
 
 ### Performance
 

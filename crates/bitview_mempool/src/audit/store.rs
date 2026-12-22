@@ -1,11 +1,11 @@
-use std::{ffi::OsString, fs, io, path::Path};
+use std::{ffi::OsString, fs, io, path::Path, sync::Arc};
 
 use bitcoin::hashes::Hash;
 
 use bitview_error::{Error, Result};
 use bitview_exit::Exit;
 use bitview_store::{ByteStore, open_database};
-use bitview_primitives::{BlockHash, Height, Version};
+use bitview_primitives::{BlockHash, Version};
 use rustc_hash::FxHashSet;
 use tracing::warn;
 
@@ -13,24 +13,33 @@ use super::{Audit, Difference, Summary};
 
 /// The daemon's sole audit writer, outside chain checkpoint and rollback ownership.
 pub struct AuditStore {
-    records: ByteStore<33>,
+    reader: AuditReader,
     exit: Exit,
-    /// The import folder's entries that could not be removed: warned about once, then left alone
-    /// until a restart.
+    /// The import folder's entries that could not be removed or renamed: warned about once, then
+    /// left alone until a restart.
     stuck: FxHashSet<OsString>,
     /// Whether the last import failed, so a failure that lasts is warned about once.
     failing: bool,
 }
 
+/// The records by block hash: this server's own, and those taken from other servers' files.
 #[derive(Clone)]
-pub struct AuditReader(ByteStore<33>);
+pub struct AuditReader {
+    records: ByteStore<33>,
+    observer: Arc<str>,
+}
 
-/// A block's record: its summary, then its summary and difference as stored.
-type Pair = (Summary, Vec<u8>, Vec<u8>);
+/// An audit read from a file, and the server that observed it.
+pub struct ImportedAudit {
+    pub observer: String,
+    pub audit: Audit,
+}
 
-/// The most files one import takes: a backlog (a wiped server's year, about 50,000) drains over
-/// idle ticks in writes of a few tens of milliseconds each, rather than in one long one.
-const IMPORT_BATCH: usize = 256;
+/// The kind of a summary's key, whose difference's is the next one. An imported summary's value
+/// ends with its observer's name, and has a kind of its own so that an earlier release, which reads
+/// only the first, still opens the store.
+const OWN: u8 = 0;
+const IMPORTED: u8 = 2;
 
 fn key(kind: u8, hash: BlockHash) -> [u8; 33] {
     let mut key = [kind; 33];
@@ -39,29 +48,28 @@ fn key(kind: u8, hash: BlockHash) -> [u8; 33] {
 }
 
 impl AuditStore {
-    pub fn open(path: &Path, exit: &Exit) -> Result<Self> {
+    pub fn open(path: &Path, observer: String, exit: &Exit) -> Result<Self> {
         exit.park_if_shutting_down();
         let _guard = exit.lock();
         let records = ByteStore::import(&open_database(path)?, path, "audits", Version::ONE)?;
-        Ok(Self { records, exit: exit.clone(), stuck: FxHashSet::default(), failing: false })
+        let reader = AuditReader { records, observer: observer.into() };
+        Ok(Self { reader, exit: exit.clone(), stuck: FxHashSet::default(), failing: false })
     }
 
-    pub fn reader(&self) -> AuditReader { AuditReader(self.records.clone()) }
+    pub fn reader(&self) -> AuditReader { self.reader.clone() }
 
-    /// Whether the audit was new: a block's first committed record stays.
-    pub fn commit(&mut self, audit: &Audit) -> Result<bool> {
-        let pair = (audit.summary, audit.summary.encode(), audit.difference.encode());
-        Ok(!self.commit_pairs(vec![pair])?.is_empty())
+    /// Commits this server's own audit of a block; its first one stays.
+    pub fn commit(&mut self, audit: &Audit) -> Result<()> {
+        self.write(vec![(OWN, audit.summary, audit.summary.encode(), audit.difference.encode())]).map(|_| ())
     }
 
-    /// Commits up to `IMPORT_BATCH` of the records waiting in `dir`, then removes their files.
-    /// Each file is named by its block's hash and holds that block's record
-    /// ([`AuditReader::record`]'s bytes); it is taken if it decodes, `on_chain` holds for the
-    /// height it names, and no record of that block is held, so a block's first record stays. A
-    /// name starting with `.` is a file still being written, left for a later call. Returns the
-    /// summaries committed; a failure is warned about here, once while it lasts.
-    pub fn import(&mut self, dir: &Path, on_chain: impl Fn(Height, BlockHash) -> bool) -> Vec<Summary> {
-        let imported = self.try_import(dir, on_chain);
+    /// Takes one file waiting in `dir`: commits the audits `read` finds in it that this server
+    /// [lacks](AuditReader::lacks), then removes it, or, when `read` refused any of it, keeps it as
+    /// `.<name>.refused`. A name starting with `.` is left alone: a file still being written, or
+    /// one refused. Returns the summaries committed; a failure is warned about here, once while it
+    /// lasts.
+    pub fn import(&mut self, dir: &Path, read: impl Fn(&[u8]) -> (Vec<ImportedAudit>, Option<String>)) -> Vec<Summary> {
+        let imported = self.try_import(dir, read);
         if let Err(error) = &imported && !self.failing {
             warn!(%error, dir = %dir.display(), "Block audits not imported");
         }
@@ -69,123 +77,136 @@ impl AuditStore {
         imported.unwrap_or_default()
     }
 
-    fn try_import(&mut self, dir: &Path, on_chain: impl Fn(Height, BlockHash) -> bool) -> Result<Vec<Summary>> {
+    fn try_import(&mut self, dir: &Path, read: impl Fn(&[u8]) -> (Vec<ImportedAudit>, Option<String>)) -> Result<Vec<Summary>> {
         let entries = match fs::read_dir(dir) {
             Err(error) if error.kind() == io::ErrorKind::NotFound => return Ok(Vec::new()),
             entries => entries?,
         };
-        let (mut pairs, mut files) = (Vec::new(), Vec::new());
         for entry in entries {
-            let entry = entry?;
-            let name = entry.file_name();
+            let name = entry?.file_name();
             if name.as_encoded_bytes().starts_with(b".") || self.stuck.contains(&name) {
                 continue;
             }
-            let path = entry.path();
-            match read_pair(&path, &name.to_string_lossy(), &on_chain) {
-                Ok(pair) => pairs.push(pair),
-                Err(error) => warn!(%error, path = %path.display(), "Block audit import refused"),
-            }
-            files.push((path, name));
-            if files.len() == IMPORT_BATCH {
-                break;
-            }
-        }
-        let committed = self.commit_pairs(pairs)?;
-        for (path, name) in files {
-            if let Err(error) = fs::remove_file(&path) {
-                warn!(%error, path = %path.display(), "Block audit import not removed: left alone until a restart");
+            let path = dir.join(&name);
+            let (audits, refused) = match fs::read(&path) {
+                Ok(bytes) => read(&bytes),
+                Err(error) => (Vec::new(), Some(error.to_string())),
+            };
+            let committed = self.take(audits)?;
+            let done = if let Some(reason) = refused {
+                warn!(%reason, path = %path.display(), "Block audits refused; the file is kept as .<name>.refused");
+                let mut kept = OsString::from(".");
+                kept.push(&name);
+                kept.push(".refused");
+                fs::rename(&path, dir.join(kept))
+            } else {
+                fs::remove_file(&path)
+            };
+            if let Err(error) = done {
+                warn!(%error, path = %path.display(), "Block audit file not cleared: left alone until a restart");
                 self.stuck.insert(name);
             }
+            return Ok(committed);
         }
-        Ok(committed)
+        Ok(Vec::new())
     }
 
-    /// Commits, in one write, each pair whose block holds no record: the first one stays. A pair
-    /// is written whole, so its summary says whether it is held. Returns the summaries committed.
-    fn commit_pairs(&mut self, pairs: Vec<Pair>) -> Result<Vec<Summary>> {
-        if pairs.is_empty() {
-            return Ok(Vec::new());
-        }
-        self.exit.park_if_shutting_down();
-        let _guard = self.exit.lock();
-        let mut new = Vec::with_capacity(pairs.len());
-        for pair in pairs {
-            if self.records.get(&key(0, pair.0.hash))?.is_none() {
-                new.push(pair);
+    /// Commits the audits of a file. This server's own, back from a file of its own, are its own.
+    fn take(&mut self, audits: Vec<ImportedAudit>) -> Result<Vec<Summary>> {
+        let records = audits.into_iter().map(|ImportedAudit { observer, audit }| {
+            let kind = self.reader.kind(&observer);
+            let summary = Summary { imported: kind == IMPORTED, ..audit.summary };
+            let mut bytes = summary.encode();
+            if summary.imported {
+                bytes.extend(observer.as_bytes());
+            }
+            (kind, summary, bytes, audit.difference.encode())
+        }).collect();
+        self.write(records)
+    }
+
+    /// Commits, in one write, each record (its kind, summary, and both values) this server lacks:
+    /// a block's first one stays. A pair is written whole, so its summary says whether it is held.
+    /// Returns the summaries committed.
+    fn write(&mut self, mut records: Vec<(u8, Summary, Vec<u8>, Vec<u8>)>) -> Result<Vec<Summary>> {
+        // The store takes keys in order: kind by kind, each by hash.
+        records.sort_by_key(|(kind, summary, ..)| key(*kind, summary.hash));
+        records.dedup_by_key(|(kind, summary, ..)| key(*kind, summary.hash));
+        let mut new = Vec::with_capacity(records.len());
+        for record in records {
+            if self.reader.lacks_kind(record.0, record.1.hash)? {
+                new.push(record);
             }
         }
         if new.is_empty() {
             return Ok(Vec::new());
         }
-        // The store takes keys in order: every summary, then every difference, each by hash.
-        new.sort_unstable_by_key(|(summary, ..)| *summary.hash);
-        let (committed, (summaries, differences)): (Vec<_>, (Vec<_>, Vec<_>)) = new.into_iter()
-            .map(|(summary, encoded, difference)| (summary, ((key(0, summary.hash), encoded), (key(1, summary.hash), difference))))
-            .unzip();
-        self.records.ingest(summaries.into_iter().chain(differences))?;
+        self.exit.park_if_shutting_down();
+        let _guard = self.exit.lock();
+        let committed = new.iter().map(|(_, summary, ..)| *summary).collect();
+        let mut values: Vec<_> = new.into_iter().flat_map(|(kind, summary, encoded, difference)| {
+            [(key(kind, summary.hash), encoded), (key(kind + 1, summary.hash), difference)]
+        }).collect();
+        values.sort_unstable_by_key(|(key, _)| *key);
+        self.reader.records.ingest(values)?;
         Ok(committed)
     }
 }
 
-/// The record in file `path`, named `name`: one of this chain's blocks, named by its hash as
-/// written in hex (lowercase, so each block has one name).
-fn read_pair(path: &Path, name: &str, on_chain: impl Fn(Height, BlockHash) -> bool) -> Result<Pair> {
-    let hash = BlockHash::try_from(name).ok().filter(|hash| hash.to_string() == name)
-        .ok_or(Error::InvalidData("not named by a block hash"))?;
-    let record = fs::read(path)?;
-    let (summary, difference) = split_record(&record)?;
-    let decoded = Summary::decode(hash, summary)?;
-    Difference::decode(difference)?;
-    if !on_chain(decoded.height, hash) {
-        return Err(Error::InvalidData("not this chain's block at the height it names"));
-    }
-    Ok((decoded, summary.to_vec(), difference.to_vec()))
-}
-
-/// A record's summary and difference ([`AuditReader::record`]'s framing).
-fn split_record(record: &[u8]) -> Result<(&[u8], &[u8])> {
-    fn part(bytes: &[u8]) -> Option<(&[u8], &[u8])> {
-        let (length, rest) = bytes.split_first_chunk::<4>()?;
-        rest.split_at_checked(u32::from_be_bytes(*length) as usize)
-    }
-    let invalid = || Error::InvalidData("malformed audit record");
-    let (summary, rest) = part(record).ok_or_else(invalid)?;
-    let (difference, rest) = part(rest).ok_or_else(invalid)?;
-    if !rest.is_empty() {
-        return Err(invalid());
-    }
-    Ok((summary, difference))
-}
-
 impl AuditReader {
-    /// Block `hash`'s pair as committed, each record after its length as a big-endian `u32`:
-    /// what [`AuditStore::import`] takes.
-    pub fn record(&self, hash: BlockHash) -> Result<Option<Vec<u8>>> {
-        let (Some(summary), Some(difference)) = (self.0.get(&key(0, hash))?, self.0.get(&key(1, hash))?) else {
-            return Ok(None);
-        };
-        let mut record = Vec::with_capacity(8 + summary.len() + difference.len());
-        for part in [&summary, &difference] {
-            record.extend((part.len() as u32).to_be_bytes());
-            record.extend_from_slice(&part[..]);
+    /// This server's name as an observer.
+    pub fn observer(&self) -> &str { &self.observer }
+
+    /// Servers without a URL are all `local`: nothing in a file tells one's from another's, so each
+    /// takes it as its own.
+    fn kind(&self, observer: &str) -> u8 {
+        if *observer == *self.observer { OWN } else { IMPORTED }
+    }
+
+    /// Whether an audit of block `hash` by `observer` would be taken: this server's own if it
+    /// holds no own one, another's if it holds none at all.
+    pub fn lacks(&self, hash: BlockHash, observer: &str) -> Result<bool> {
+        self.lacks_kind(self.kind(observer), hash)
+    }
+
+    fn lacks_kind(&self, kind: u8, hash: BlockHash) -> Result<bool> {
+        Ok(self.records.get(&key(OWN, hash))?.is_none() && (kind == OWN || self.records.get(&key(kind, hash))?.is_none()))
+    }
+
+    /// The summary shown for block `hash`, this server's own before an imported one, and its
+    /// observer.
+    pub fn summary(&self, hash: BlockHash) -> Result<Option<(Summary, String)>> {
+        if let Some(value) = self.records.get(&key(OWN, hash))? {
+            return Ok(Some((Summary::decode(hash, &value, false)?, self.observer.to_string())));
         }
-        Ok(Some(record))
+        self.records.get(&key(IMPORTED, hash))?.map(|value| imported(hash, &value)).transpose()
     }
 
-    pub fn summary(&self, hash: BlockHash) -> Result<Option<Summary>> {
-        self.0.get(&key(0, hash))?.map(|value| Summary::decode(hash, &value)).transpose()
-    }
-
-    pub fn difference(&self, hash: BlockHash) -> Result<Option<Difference>> {
-        self.0.get(&key(1, hash))?.map(|value| Difference::decode(&value)).transpose()
+    /// The difference stored with `summary`.
+    pub fn difference(&self, summary: &Summary) -> Result<Option<Difference>> {
+        let kind = if summary.imported { IMPORTED } else { OWN };
+        self.records.get(&key(kind + 1, summary.hash))?.map(|value| Difference::decode(&value)).transpose()
     }
 
     /// Startup reads just summaries; permanent hash reads do not depend on this scan.
     pub fn summaries(&self) -> impl Iterator<Item = Result<Summary>> + use<> {
-        self.0.prefix(&[0]).map(|row| {
+        self.records.prefix(&[OWN]).map(|row| {
             let (key, value) = row?;
-            Summary::decode(bitcoin::BlockHash::from_byte_array(key[1..].try_into().unwrap()).into(), &value)
-        })
+            Summary::decode(block(&key), &value, false)
+        }).chain(self.records.prefix(&[IMPORTED]).map(|row| {
+            let (key, value) = row?;
+            Ok(imported(block(&key), &value)?.0)
+        }))
     }
+}
+
+fn block(key: &[u8; 33]) -> BlockHash {
+    bitcoin::BlockHash::from_byte_array(key[1..].try_into().unwrap()).into()
+}
+
+fn imported(hash: BlockHash, value: &[u8]) -> Result<(Summary, String)> {
+    let invalid = || Error::Internal("Invalid imported audit summary record");
+    let (summary, observer) = value.split_at_checked(Summary::BYTES).ok_or_else(invalid)?;
+    let observer = str::from_utf8(observer).map_err(|_| invalid())?;
+    Ok((Summary::decode(hash, summary, true)?, observer.to_owned()))
 }

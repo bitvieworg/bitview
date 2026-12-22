@@ -157,7 +157,12 @@ where
     #[cfg(feature = "full-api")]
     let mut mempool = Mempool::new(&client);
     #[cfg(feature = "full-api")]
-    let mut audits = mempool.keep_audits(&server.data_path.join("mempool/audits"), &exit)?;
+    let mut audits = mempool.keep_audits(
+        &server.data_path.join("mempool/audits"),
+        // Who observed this server's audits, as other servers show them: `local` names nobody.
+        server.public_url.as_ref().map_or_else(|| "local".into(), ToString::to_string),
+        &exit,
+    )?;
     #[cfg(feature = "full-api")]
     let audit_imports = server.data_path.join(audit_imports!());
     // The RBF trees, removal reasons and first sightings outlive restarts: saved every few
@@ -312,7 +317,7 @@ where
                                     audits.commit(&audit)
                                 });
                                 match committed {
-                                    Ok(_) => {
+                                    Ok(()) => {
                                         query.sync(|q| q.add_audits(&[audit.summary]));
                                         info!(hash = %best, ?age, elapsed = ?audit_start.elapsed(), "Block audit committed");
                                     }
@@ -370,13 +375,12 @@ fn record_data_bytes(query: &AsyncQuery, data_path: &Path, logs_path: &Path) -> 
     Ok(())
 }
 
-/// Takes the audits waiting in `dir` ([`AuditStore::import`]) on an idle tick, when no block is
-/// being audited: a block's own audit, committed as it is published, is always its first.
+/// Takes a file of block audits waiting in `dir` ([`AuditStore::import`]) on an idle tick, when no
+/// block is being audited.
 #[cfg(feature = "full-api")]
 fn import_audits(audits: &mut AuditStore, query: &AsyncQuery, dir: &Path) {
     let start = Instant::now();
-    let on_chain = |height, hash| query.sync(|q| q.resolve_block_hash(height)).is_ok_and(|(canonical, _)| canonical == hash);
-    let summaries = audits.import(dir, on_chain);
+    let summaries = audits.import(dir, |bytes| query.sync(|q| q.read_audit_file(bytes)));
     if !summaries.is_empty() {
         query.sync(|q| q.add_audits(&summaries));
         info!(count = summaries.len(), elapsed = ?start.elapsed(), "Block audits imported");

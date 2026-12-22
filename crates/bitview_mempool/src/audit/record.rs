@@ -11,6 +11,8 @@ pub struct Summary {
     pub expected_fees: Sats,
     pub expected_weight: Weight,
     pub similarity: f64,
+    /// Whether another server observed it: this one took it from a file.
+    pub imported: bool,
 }
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
@@ -46,12 +48,17 @@ pub struct Audit {
 }
 
 impl Summary {
+    pub(crate) const BYTES: usize = 31;
+
     pub fn match_percent(&self) -> f64 { f64::from(self.match_rate) / 100.0 }
 
+    pub fn is_valid(&self) -> bool {
+        self.match_rate <= 10_000 && self.expected_weight <= Weight::MAX_BLOCK && (0.0..=1.0).contains(&self.similarity)
+    }
+
     pub(crate) fn encode(&self) -> Vec<u8> {
-        debug_assert!(self.match_rate <= 10_000 && self.expected_weight <= Weight::MAX_BLOCK
-            && (0.0..=1.0).contains(&self.similarity));
-        let mut bytes = Vec::with_capacity(31);
+        debug_assert!(self.is_valid());
+        let mut bytes = Vec::with_capacity(Self::BYTES);
         bytes.push(1);
         bytes.extend(u32::from(self.height).to_be_bytes());
         bytes.extend((*self.timestamp).to_be_bytes());
@@ -62,8 +69,8 @@ impl Summary {
         bytes
     }
 
-    pub(crate) fn decode(hash: BlockHash, bytes: &[u8]) -> Result<Self> {
-        if bytes.len() != 31 || bytes[0] != 1 {
+    pub(crate) fn decode(hash: BlockHash, bytes: &[u8], imported: bool) -> Result<Self> {
+        if bytes.len() != Self::BYTES || bytes[0] != 1 {
             return Err(Error::Internal("Invalid audit summary record"));
         }
         let summary = Self {
@@ -74,8 +81,9 @@ impl Summary {
             expected_fees: u64::from_be_bytes(bytes[11..19].try_into().unwrap()).into(),
             expected_weight: u64::from(u32::from_be_bytes(bytes[19..23].try_into().unwrap())).into(),
             similarity: f64::from_be_bytes(bytes[23..31].try_into().unwrap()),
+            imported,
         };
-        if summary.match_rate > 10_000 || !(0.0..=1.0).contains(&summary.similarity) {
+        if !summary.is_valid() {
             return Err(Error::Internal("Invalid audit summary scores"));
         }
         Ok(summary)
@@ -83,11 +91,16 @@ impl Summary {
 }
 
 impl Difference {
+    /// Each list in order, with nothing twice.
+    pub fn is_valid(&self) -> bool {
+        self.expected.len() <= u16::MAX as usize && self.mined.len() <= u16::MAX as usize
+            && self.expected.is_sorted_by(|a, b| *a.0 < *b.0)
+            && self.mined.is_sorted_by(|a, b| a.position < b.position)
+            && self.mined.iter().all(Mined::is_valid)
+    }
+
     pub(crate) fn encode(&self) -> Vec<u8> {
-        debug_assert!(self.expected.len() <= u16::MAX as usize && self.mined.len() <= u16::MAX as usize);
-        debug_assert!(self.expected.windows(2).all(|rows| rows[0].0.cmp(&rows[1].0).is_lt()));
-        debug_assert!(self.mined.windows(2).all(|rows| rows[0].position < rows[1].position));
-        debug_assert!(self.mined.iter().all(Mined::is_valid));
+        debug_assert!(self.is_valid());
         let mut bytes = Vec::with_capacity(4 + self.expected.len() * 33 + self.mined.len() * 3);
         bytes.extend((self.expected.len() as u16).to_be_bytes());
         bytes.extend((self.mined.len() as u16).to_be_bytes());

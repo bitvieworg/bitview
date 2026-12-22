@@ -113,24 +113,44 @@ for ten minutes and the request goes through the shared URL again, so a wrong or
 `publicurl` costs one retried request at most every ten minutes. Each server's own URL also
 gets its own cache, if a CDN sits in front.
 
-## Block audits from your other servers
+## Block audits: back up, restore, share
 
-Each server records its own block audits from its own mempool, so one that was restarting
-when a block arrived has no audit of it. It takes audits other servers recorded from
-`<bitviewdir>/mempool/audit-imports/`: each file is named by a block's hash and holds that
-server's `GET /api/server/audit/{hash}`. Files are taken once the server is idle, up to 256
-a second, only for blocks of its own chain it has no audit of, so its own audits are never
-replaced; each file is removed either way. Write each file under a name starting with `.`,
-then rename it: those names are left alone.
-
-`bitviewd-sync` does that from other servers: it compares their `GET /api/server/audits`
-with this server's and fetches what this one lacks, about two requests a missing audit.
-Install it from the workspace with `cargo install --locked --path crates/bitviewd_sync`,
-then run it on each server's machine, hourly for example, naming the others:
+A block audit compares a mined block with the one this server expected from its mempool. It is
+the only lasting record here that the chain can't rebuild: a server that was restarting when a
+block arrived has no audit of it, and one that loses its data loses them all. So each server gives
+its own as text, 100 blocks a file, about 100 KB. To save those of blocks 978,900 to 981,099:
 
 ```bash
-bitviewd-sync https://b.example.com https://c.example.com
+curl -fO "https://a.example.com/api/server/audits/[978900-981000:100]"
 ```
+
+`/api/server/audits` lists the heights a server has audits of. A file with none of its own answers
+404, and curl goes on to the next.
+
+A block has its line about seven hours after it was mined, and the line never changes. Each
+names its `observer`, the server that saw the block: its `publicurl`, or `local` without one. Set
+`publicurl` before sharing files: servers without one all count as the same server.
+
+To restore a server, or fill its gaps from another's, put such files, as they are, in
+`<bitviewdir>/mempool/audit-imports/`:
+
+```bash
+mkdir -p ~/.bitview/mempool/audit-imports # use your own bitviewdir
+cd ~/.bitview/mempool/audit-imports
+curl -f https://b.example.com/api/server/audits/981000 -o .b-981000 && mv .b-981000 b-981000
+```
+
+Any name works: `b-` keeps two servers' files apart, and the dot keeps a file from being read
+before it is whole. Once it is idle, bitviewd takes one a second, removes it, and logs how
+many audits it took, if it lacked any. Each block then shows who observed it. A server's own
+audit always comes first: it is never replaced, and it replaces another server's. Lines that
+can't be right (another chain's block, a transaction that isn't there, a file of another
+format) are refused and logged, the rest taken, and the file is kept as `.<name>.refused`.
+bitviewd can't check who wrote a file, and an audit once taken stays: use only files from
+servers you trust.
+
+With `--cdn`, purge the CDN's cache after an import or a change of `publicurl`: what it already
+keeps doesn't show the new audits or the new name.
 
 ## Environment variables
 

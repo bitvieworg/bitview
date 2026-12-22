@@ -1,5 +1,6 @@
 mod addr;
-pub(crate) mod audit;
+mod audit;
+mod audit_file;
 mod block;
 mod calendar;
 mod cpfp;
@@ -18,6 +19,8 @@ pub use addr::{
     PreparedAddrTxs, ResolvedAddrChainTxs, ResolvedAddrMempoolTxs, ResolvedAddrTxs,
     ResolvedAddrUtxos,
 };
+pub(crate) use audit::Audits;
+pub use audit_file::ResolvedAuditFile;
 pub use bitview_plugin_pools::pools;
 pub use bitview_api::{AuditDetail, AuditScore, AuditSummary, TxAudit};
 /// The least dust limit the silent payments routes answer for: they hold nothing smaller.
