@@ -137,7 +137,8 @@ async function refetchTail(endpoint, index, held, to = undefined) {
   const tail = await endpoint.slice(Math.max(held.start, held.start + held.data.length - (MUTABLE[index] ?? 1)), to).fetch(), keep = tail.start - held.start;
   return tail.version === held.version && keep >= 0 && keep <= held.data.length ? { tail, keep, start: held.start, data: held.data.slice(0, keep).concat(tail.data), version: tail.version } : null;
 }
-function load(name, index, fresh = false, span = /** @type {Span | null} */ (null), signal = /** @type {AbortSignal | undefined} */ (undefined)) {
+/** `read`: its points already on their way, in a call that reads several series. */
+function load(name, index, fresh = false, span = /** @type {Span | null} */ (null), signal = /** @type {AbortSignal | undefined} */ (undefined), read = /** @type {Promise<any> | undefined} */ (undefined)) {
   if (span) return loadSpan(name, index, span, fresh, signal);
   const key = `${name}@${index}`;
   const times = (/** @type {number} */ start, /** @type {number} */ count) => timesAt(index, start, count);
@@ -147,7 +148,7 @@ function load(name, index, fresh = false, span = /** @type {Span | null} */ (nul
     const held = fresh && cached ? await cached.catch(() => null) : null;
     const joined = await refetchTail(endpoint, index, held);
     if (joined && held) return { start: joined.start, data: joined.data, times: held.times.slice(0, joined.keep).concat(times(joined.tail.start, joined.tail.data.length)), version: joined.version };
-    const response = await endpoint.fetch({ signal: stop });
+    const response = await (read ?? endpoint.fetch({ signal: stop }));
     return { start: response.start, data: response.data, times: times(response.start, response.data.length), version: response.version };
   }, undefined, signal);
 }

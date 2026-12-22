@@ -10,6 +10,10 @@ All notable changes to Bitview will be documented in this file.
 
 ### Website
 
+- Studio's search: "Latest" for a series counted per period (fees, transactions, revenue) is the day so far, as its
+  daily chart shows. It was the week so far: fees read 4.71 BTC on a day at 2.12.
+- Studio's search reads its found presets' small charts together: 5 or 6 requests for "mvrv", not 61.
+- Studio on a touch screen: a pane's summary and arrow in the search stand at the end of its row, not in the middle.
 - Home opens with nine apps in turn, two more than before: Size and Distribution, each with a night picture of its own, the
   orange under a lamp and the mountain in lit lines. The arrows at the sides can be read on every picture.
 - On Settled, the small heap in front is drawn to scale: as wide as what the last block added, and after each new trillion,

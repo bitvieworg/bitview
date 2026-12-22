@@ -5105,7 +5105,7 @@ function writeSideList(current) {
   presetRowsSeen.disconnect();
   grid.presetMarkQueue.clear();
   if (presets) for (const row of all$("[data-preset-row]", $("chart-list"))) if (!presetMarks.has(grid.presetMarkKey(Number(row.dataset.presetRow)))) presetRowsSeen.observe(row);
-  if (grid.presetMarksAsked.size) drawPresetMarks();
+  if (grid.presetMarksAsked.size) grid.drawPresetMarks();
   // The open one marked in place: a switch writes no row again (the focus on one stays where it is). (A preset's,
   // by which it is.)
   const openedPreset = current?.preset !== undefined ? presetIndex(current) : -1;
@@ -5129,7 +5129,7 @@ const paletteMarksSeen = new IntersectionObserver((entries) => {
     if (isIntersecting) grid.presetMarksAsked.add(i), grid.paletteMarksAsked.add(i);
     else grid.presetMarksAsked.delete(i), grid.paletteMarksAsked.delete(i);
   }
-  drawPresetMarks();
+  grid.drawPresetMarks();
 }, { root: $("palette-list") });
 const presetRowsSeen = new IntersectionObserver((entries) => {
   for (const { target, isIntersecting } of entries) {
@@ -5137,23 +5137,8 @@ const presetRowsSeen = new IntersectionObserver((entries) => {
     if (isIntersecting && !presetMarks.has(grid.presetMarkKey(i))) grid.presetMarkQueue.add(i);
     else grid.presetMarkQueue.delete(i);
   }
-  drawPresetMarks();
+  grid.drawPresetMarks();
 }, { root: $("chart-list") });
-const drawPresetMarks = serial(async () => {
-  while (grid.presetMarkQueue.size || grid.presetMarksAsked.size) {
-    const [i] = grid.presetMarkQueue.size ? grid.presetMarkQueue : grid.presetMarksAsked;
-    grid.presetMarkQueue.delete(i);
-    grid.presetMarksAsked.delete(i);
-    if (!presets?.[i] || presetMarks.has(grid.presetMarkKey(i))) continue;
-    const doc = presetDoc(i), key = grid.presetMarkKey(i);
-    const drawing = doc.layers.length ? await grid.drawThumb(structuredClone(doc)).catch(() => null) : grid.NO_MARK;
-    if (!drawing) continue;
-    presetMarks.set(key, { lines: drawing.lines, washes: drawing.washes, dots: drawing.dots });
-    for (const [old] of presetMarks) if (presetMarks.size > 400) presetMarks.delete(old);
-    savePresetMarks();
-    for (const mark of all$(`[data-preset-mark="${i}"]`)) mark.outerHTML = grid.presetMark(i);
-  }
-});
 let sidePresets = ((kept) => (typeof kept?.open === "string" && Array.isArray(kept.parts) && kept.parts.every((part) => Array.isArray(part) && part.length === 2 && part.every((text) => typeof text === "string")) ? /** @type {{ open: string, parts: [string, string][] }} */ (kept) : null))(storage.get(SIDE_PRESETS, null));
 const saveSidePresets = writeSoon(() => storage.set(SIDE_PRESETS, sidePresets));
 /** @param {[string, string][]} parts */
@@ -8025,7 +8010,7 @@ function sectionFlyout(key) {
   if (!node) return [];
   const open = !home && chart.preset !== undefined ? presetIndex(chart) : -1, holding = open < 0 ? [] : grid.sectionKeys(open);
   for (const each of node.items) if (typeof each === "number" && !presetMarks.has(grid.presetMarkKey(each))) grid.presetMarksAsked.add(each);
-  drawPresetMarks();
+  grid.drawPresetMarks();
   return [
     ...node.items.map((each) => (typeof each === "number"
       ? { key: `p:${each}`, icon: grid.presetMark(each), marked: each === open, label: ((doc) => (doc && titleOf(doc) !== all[each].t ? titleOf(doc) : presetName(all[each])))(keptPreset(each)), run: () => pickPreset(each) }
@@ -9253,7 +9238,7 @@ export {
   chartShot, chartShown, chartSize, CHART_TEXT, chartWindow, windowComing, windowFamilies, chooseDrawings, chosen, clearLayerPicks, clearLook, client, closePreview, CLOUD,
   cohortColor, cohortName, cohortShort, cohortWho, colorName, colorPane, commit, comparePeriods, crossMoved, css,
   dataRevision, dateGoes, DEFAULTS, deleteChart, deleteFolder, dialogsShown, discard, dismissPalette, displayed, draft,
-  drafts, drawCards, drawGallery, drawingsHidden, drawPresetMarks, drawTrail, drawVersion, drawYours, editChart, edits,
+  drafts, drawCards, drawGallery, drawingsHidden, drawTrail, drawVersion, drawYours, editChart, edits,
   EMPTY, emptyYours, engine, EXAMPLE, exporting, firstForm, firstLook, fitMargins, flowsAt, FOLDER_ICONS, folderAgain,
   folderMark, folderNow, footPinned, formatName, formulaFit, formulaLine, fromLetters, fromShort, fromSpan, fromUnfit,
   galleryAhead, galleryPlace, galleryShown, galleryTilesAhead, galleryTilesSeen, gesturePointer, goneLayer, goTo,
@@ -9273,7 +9258,7 @@ export {
   laidOut, layOutLegends, putViews, quick, quickHide, quickShow, quickWorks, railMenu, railMenuKept, reaching, readOnly, readPresetList, recent,
   recentCharts, redoing, redoLast, reduced, refFor, refresh, refsFor, rekey, relayout, relist, remember, removedNames,
   renderBelt, renderCharts, renderLayers, renderPalette, reshape, reshaped, resolved, retryPresets, revision, ROUTED,
-  rowSizes, SANS, save, savePrefs, savePreviewsSoon, saveView, say, secondColor, sectionMark, select, selected,
+  rowSizes, SANS, save, savePrefs, savePresetMarks, savePreviewsSoon, saveView, say, secondColor, sectionMark, select, selected,
   selectingArea, seriesCount, setSingleKeys, SHARE, sharedTops, SHARES_IMAGES, SHEET_SHARE, shelfRows, shelfScrolls,
   showGuide, showList, showLook, shownDrawings, shownOklch, shownView, showPalette, showRange, showShortcuts, sideLight,
   sidePresets, signalShown, signedSignal, sizeChart, sizeHeld, SLIDERS, SPAN, spanKey, spanParts, spotlight,
