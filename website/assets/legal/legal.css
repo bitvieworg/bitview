@@ -254,10 +254,10 @@ details {
 h2 {
   font: 600 1.0625rem/1.35 var(--sans);
 
-  /* (Its number, no part of its name: the name is a title in a search result.) */
+  /* (Its number, no part of its name: the name is a title in a search result. The space keeps the two apart when read aloud.) */
   &[data-n]::before {
-    content: attr(data-n);
-    margin-right: 0.55rem;
+    content: attr(data-n) " ";
+    margin-right: 0.3rem;
     color: var(--mark);
   }
 }
@@ -715,7 +715,7 @@ ins {
 
   h1 {
     margin: 0;
-    font-size: 148px;
+    font-size: 136px;
     line-height: 1;
     letter-spacing: -0.03em;
 
@@ -728,8 +728,8 @@ ins {
   }
 
   .deal li:first-child {
-    margin-top: 40px;
-    font-size: 42px;
+    margin-top: 32px;
+    font-size: 36px;
     line-height: 1.2;
   }
 
