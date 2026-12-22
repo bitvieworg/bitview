@@ -26,7 +26,9 @@ const STRIPE_MASK: u64 = (1 << STRIPE_BITS) - 1;
 const FIRST_STRIPES: u64 = 16;
 /// A shard grows once this full. The table's own limit is near 97%.
 const FULL_PERCENT: usize = 93;
-const MAX_KICKS: usize = 512;
+/// Moves of one batch before the shard is taken to be too full. Under [`FULL_PERCENT`] a few
+/// dozen settle it.
+const MAX_ROUNDS: usize = 512;
 /// How many lookups have their buckets on the way from memory at once.
 const AHEAD: usize = 16;
 
@@ -148,6 +150,21 @@ fn prefetch(bucket: &Bucket) {
     }
 }
 
+/// The other bucket of the slot tagged `tag` that sits in `bucket`.
+#[inline]
+fn other(stripes: u64, bucket: usize, tag: u64) -> usize {
+    let rest = tag & REST_MASK;
+    let vout = (tag >> VOUT_SHIFT) & 0xFFFF;
+    let mix = rest.wrapping_mul(0xBF58_476D_1CE4_E5B9)
+        ^ (rest >> 19)
+        ^ vout.wrapping_mul(0x94D0_49BB_1331_11EB);
+    let step = (mix >> STRIPE_BITS) % stripes;
+    let step = if tag & SECOND == 0 { step } else { stripes - step };
+    let stripe = ((bucket as u64 >> STRIPE_BITS) + step) % stripes;
+    let low = (bucket as u64 & STRIPE_MASK) ^ (mix & STRIPE_MASK | 1);
+    ((stripe << STRIPE_BITS) | low) as usize
+}
+
 struct Table {
     buckets: Vec<Bucket>,
     stripes: u64,
@@ -179,31 +196,16 @@ impl Table {
         (bucket as usize, tag)
     }
 
-    /// The other bucket of the slot tagged `tag` that sits in `bucket`.
-    #[inline]
-    fn other(&self, bucket: usize, tag: u64) -> usize {
-        let rest = tag & REST_MASK;
-        let vout = (tag >> VOUT_SHIFT) & 0xFFFF;
-        let mix = rest.wrapping_mul(0xBF58_476D_1CE4_E5B9)
-            ^ (rest >> 19)
-            ^ vout.wrapping_mul(0x94D0_49BB_1331_11EB);
-        let step = (mix >> STRIPE_BITS) % self.stripes;
-        let step = if tag & SECOND == 0 { step } else { self.stripes - step };
-        let stripe = ((bucket as u64 >> STRIPE_BITS) + step) % self.stripes;
-        let low = (bucket as u64 & STRIPE_MASK) ^ (mix & STRIPE_MASK | 1);
-        ((stripe << STRIPE_BITS) | low) as usize
-    }
-
     /// The key of the slot that sits in `bucket`.
     fn key(&self, bucket: usize, slot: Slot) -> (u64, u16) {
-        let first = if slot.low & SECOND == 0 { bucket } else { self.other(bucket, slot.low) } as u64;
+        let first = if slot.low & SECOND == 0 { bucket } else { other(self.stripes, bucket, slot.low) } as u64;
         let stripe = (slot.low & REST_MASK) * self.stripes + (first >> STRIPE_BITS);
         ((stripe << STRIPE_BITS) | (first & STRIPE_MASK), slot.vout())
     }
 
     fn take(&mut self, key: u64, vout: u16) -> Option<Slot> {
         let (first, tag) = self.first(key, vout);
-        for (bucket, tag) in [(first, tag), (self.other(first, tag), tag | SECOND)] {
+        for (bucket, tag) in [(first, tag), (other(self.stripes, first, tag), tag | SECOND)] {
             for slot in &mut self.buckets[bucket].0 {
                 if slot.low & TAG_MASK == tag && slot.is_occupied() {
                     self.live -= 1;
@@ -214,37 +216,38 @@ impl Table {
         None
     }
 
-    fn fill(&mut self, bucket: usize, slot: Slot) -> bool {
-        let free = self.buckets[bucket].0.iter_mut().find(|slot| !slot.is_occupied());
-        let found = free.is_some();
-        if let Some(free) = free {
-            *free = slot;
-            self.live += 1;
-        }
-        found
+    /// A coin whose key isn't there on its way to its first bucket, `coin` being its slot without
+    /// the key.
+    fn arriving(&self, key: u64, vout: u16, coin: Slot) -> (usize, Slot) {
+        let (first, tag) = self.first(key, vout);
+        prefetch(&self.buckets[first]);
+        (first, Slot { low: coin.low & !TAG_MASK | tag, high: coin.high })
     }
 
-    /// Puts in a coin whose key isn't there, `coin` being its slot without the key. The slot left
-    /// without a place, should every move fail, comes back with its key.
-    fn put(&mut self, key: u64, vout: u16, coin: Slot) -> Result<(), (u64, u16, Slot)> {
-        let (first, tag) = self.first(key, vout);
-        let mut slot = Slot { low: coin.low & !TAG_MASK | tag, high: coin.high };
-        if self.fill(first, slot) {
-            return Ok(());
-        }
-        let mut bucket = first;
-        for _ in 0..MAX_KICKS {
-            bucket = self.other(bucket, slot.low);
-            slot.low ^= SECOND;
-            if self.fill(bucket, slot) {
-                return Ok(());
+    /// Lets every slot of `moving` into the bucket it comes with. One that finds it full takes a
+    /// slot's place, and that slot moves on to its own other bucket. All take a step in turn, so
+    /// the next buckets come from memory together. Those still moving at the end are left there.
+    fn settle(&mut self, moving: &mut Vec<(usize, Slot)>) {
+        self.live += moving.len();
+        for _ in 0..MAX_ROUNDS {
+            moving.retain_mut(|(bucket, slot)| {
+                let slots = &mut self.buckets[*bucket].0;
+                if let Some(free) = slots.iter_mut().find(|slot| !slot.is_occupied()) {
+                    *free = *slot;
+                    return false;
+                }
+                self.turn = self.turn.wrapping_mul(6_364_136_223_846_793_005).wrapping_add(1_442_695_040_888_963_407);
+                std::mem::swap(&mut slots[(self.turn >> 62) as usize], slot);
+                *bucket = other(self.stripes, *bucket, slot.low);
+                slot.low ^= SECOND;
+                prefetch(&self.buckets[*bucket]);
+                true
+            });
+            if moving.is_empty() {
+                return;
             }
-            self.turn = self.turn.wrapping_mul(6_364_136_223_846_793_005).wrapping_add(1_442_695_040_888_963_407);
-            let way = (self.turn >> 62) as usize;
-            std::mem::swap(&mut self.buckets[bucket].0[way], &mut slot);
         }
-        let (key, vout) = self.key(bucket, slot);
-        Err((key, vout, slot))
+        self.live -= moving.len();
     }
 }
 
@@ -279,7 +282,7 @@ impl Shard {
                 let (_, key, vout) = route(key);
                 let (first, tag) = self.table.first(key, vout);
                 prefetch(&self.table.buckets[first]);
-                prefetch(&self.table.buckets[self.table.other(first, tag)]);
+                prefetch(&self.table.buckets[other(self.table.stripes, first, tag)]);
             }
             coins.extend(keys.iter().map(|&key| self.take(key)));
         }
@@ -306,23 +309,20 @@ impl Shard {
     }
 
     /// Puts in `made`: outputs whose keys aren't there.
-    pub fn insert_all(&mut self, made: impl ExactSizeIterator<Item = (UtxoKey, Coin)>) {
-        let mut made = made;
-        let mut next = Vec::with_capacity(AHEAD);
+    pub fn insert_all(&mut self, mut made: impl ExactSizeIterator<Item = (UtxoKey, Coin)>) {
+        let mut moving = Vec::with_capacity(AHEAD);
         while made.len() > 0 {
-            next.clear();
-            next.extend(made.by_ref().take(AHEAD));
-            for &(key, _) in &next {
-                let (_, key, vout) = route(key);
-                prefetch(&self.table.buckets[self.table.first(key, vout).0]);
+            for (key, coin) in made.by_ref().take(AHEAD) {
+                let (_, bits, vout) = route(key);
+                let slot = self.slot(key, coin);
+                moving.push(self.table.arriving(bits, vout, slot));
             }
-            for &(key, coin) in &next {
-                self.insert(key, coin);
-            }
+            self.settle(&mut moving);
         }
     }
 
-    fn insert(&mut self, key: UtxoKey, coin: Coin) {
+    /// `coin`'s slot without its key; what the slot can't hold goes beside the table.
+    fn slot(&mut self, key: UtxoKey, coin: Coin) -> Slot {
         let txout_index = u64::from(coin.txout_index);
         assert!(txout_index < MAX_TXOUT, "output number past 2^36");
         let value = coin.value.to_compact().unwrap_or_else(|| {
@@ -332,19 +332,21 @@ impl Shard {
         if !coin.output_type.is_addr() {
             self.scripts.insert(key, coin.script);
         }
-        let slot = Slot {
+        Slot {
             low: ((coin.output_type as u64 + 1) << TYPE_SHIFT) | ((txout_index >> 32) << TXOUT_SHIFT),
             high: (txout_index & 0xFFFF_FFFF) | (u64::from(value) << 32),
-        };
-        let (_, bits, vout) = route(key);
-        self.put(bits, vout, slot);
+        }
     }
 
-    fn put(&mut self, key: u64, vout: u16, slot: Slot) {
-        let mut left = self.table.put(key, vout, slot);
-        while let Err((key, vout, slot)) = left {
+    /// Settles `moving`, in a larger table if this one is too full for it.
+    fn settle(&mut self, moving: &mut Vec<(usize, Slot)>) {
+        self.table.settle(moving);
+        while !moving.is_empty() {
+            let homeless: Vec<_> =
+                moving.drain(..).map(|(bucket, slot)| (self.table.key(bucket, slot), slot)).collect();
             self.grow();
-            left = self.table.put(key, vout, slot);
+            moving.extend(homeless.into_iter().map(|((key, vout), slot)| self.table.arriving(key, vout, slot)));
+            self.table.settle(moving);
         }
     }
 
@@ -352,12 +354,17 @@ impl Shard {
     fn grow(&mut self) {
         let stripes = self.table.stripes + self.table.stripes / 4;
         let old = std::mem::replace(&mut self.table, Table::new(stripes));
+        let mut moving = Vec::with_capacity(AHEAD + WAYS);
         for (bucket, slots) in old.buckets.iter().enumerate() {
             for &slot in slots.0.iter().filter(|slot| slot.is_occupied()) {
                 let (key, vout) = old.key(bucket, slot);
-                self.put(key, vout, slot);
+                moving.push(self.table.arriving(key, vout, slot));
+            }
+            if moving.len() >= AHEAD {
+                self.settle(&mut moving);
             }
         }
+        self.settle(&mut moving);
     }
 }
 

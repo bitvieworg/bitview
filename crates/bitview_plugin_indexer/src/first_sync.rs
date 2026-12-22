@@ -191,7 +191,9 @@ pub struct Clocks {
     pub blocks: Duration,
     pub outputs: Duration,
     pub growing: Duration,
-    pub coins: Duration,
+    /// Outputs into the coin table, then inputs out of it.
+    pub made: Duration,
+    pub spent: Duration,
     pub rows: Duration,
     /// Within `rows`, on its own thread.
     pub addresses: Duration,
@@ -277,21 +279,21 @@ impl FirstSync<'_> {
         });
         // All the group's outputs, then all its inputs: an output is spent once, so the order
         // within the group changes nothing, and no input needs to know where its output was made.
-        let spent: Vec<Vec<_>> = timed(&mut clocks.coins, || {
-            let shards = coins.0.par_iter_mut().enumerate();
-            shards
-                .map(|(s, shard)| {
-                    for block in blocks {
-                        let made = &block.made[s];
-                        if overwritten_output(block.first.height).is_some() {
-                            let again: Vec<_> = made.iter().map(|&(key, _)| key).collect();
-                            shard.take_all(&again);
-                        }
-                        shard.insert_all(made.iter().map(|&(key, coin)| (key, block.numbered(coin))));
+        timed(&mut clocks.made, || {
+            coins.0.par_iter_mut().enumerate().for_each(|(s, shard)| {
+                for block in blocks {
+                    let made = &block.made[s];
+                    if overwritten_output(block.first.height).is_some() {
+                        let again: Vec<_> = made.iter().map(|&(key, _)| key).collect();
+                        shard.take_all(&again);
                     }
-                    blocks.iter().map(|block| shard.take_all(&block.spent[s])).collect()
-                })
-                .collect()
+                    shard.insert_all(made.iter().map(|&(key, coin)| (key, block.numbered(coin))));
+                }
+            });
+        });
+        let spent: Vec<Vec<_>> = timed(&mut clocks.spent, || {
+            let shards = coins.0.par_iter_mut().enumerate();
+            shards.map(|(s, shard)| blocks.iter().map(|block| shard.take_all(&block.spent[s])).collect()).collect()
         });
 
         let mut spooling = Duration::ZERO;
