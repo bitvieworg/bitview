@@ -1,6 +1,9 @@
 use std::{
     path::PathBuf,
-    sync::{Weak, atomic::AtomicBool},
+    sync::{
+        Weak,
+        atomic::{AtomicBool, Ordering},
+    },
 };
 
 use bitview_exit::Exit;
@@ -25,6 +28,8 @@ pub(crate) struct DatabaseInner {
     /// Whether space may await punching: set by every change that frees space (under the
     /// mutation barrier), cleared by compaction (which holds it exclusively).
     pub(crate) reclaim_pending: AtomicBool,
+    /// Whether `regions` or `data` was mutated since `.compacted` was last written.
+    pub(crate) compacted_dirty: AtomicBool,
 }
 
 impl DatabaseInner {
@@ -32,6 +37,7 @@ impl DatabaseInner {
     /// it, so this is where debug builds check that a shutdown signal waits for the change.
     pub(crate) fn mutation(&self) -> RwLockReadGuard<'_, ()> {
         debug_assert!(Exit::is_locked(), "rawdb write outside the exit lock");
+        self.compacted_dirty.store(true, Ordering::Relaxed);
         self.writes.read()
     }
 

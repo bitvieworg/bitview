@@ -3,7 +3,7 @@ use std::{mem, ops::Range};
 use rayon::prelude::*;
 
 use super::{
-    super::{CompressionStrategy, PAGES_PER_BLOCK},
+    super::{CompressionStrategy, PAGES_PER_BLOCK, Pages},
     ReadWriteCompressedVec,
 };
 use crate::{
@@ -113,7 +113,7 @@ where
         let incoming_len = incoming.len();
 
         let (truncate_at, starting_page_index, partial_page) = {
-            let pages = self.pages.read_recursive();
+            let pages = Pages::read(&self.pages);
 
             let real_stored_len = pages.stored_len(Self::PER_PAGE, Self::SIZE_OF_T);
             if stored_len > real_stored_len {
@@ -124,6 +124,7 @@ where
             }
 
             if incoming_len == 0 && stored_len == real_stored_len {
+                drop(pages);
                 return self.base.write_header_if_needed();
             }
 

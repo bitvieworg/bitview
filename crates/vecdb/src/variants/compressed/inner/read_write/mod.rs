@@ -3,10 +3,13 @@ use std::{marker::PhantomData, sync::Arc};
 use parking_lot::RwLock;
 use rawdb::Region;
 
-use super::{CompressionStrategy, PAGES_PER_BLOCK, Pages, ReadOnlyCompressedVec};
+use super::{
+    super::sources::CompressedMmapSource, CompressionStrategy, PAGES_PER_BLOCK, Pages,
+    ReadOnlyCompressedVec,
+};
 use crate::{
-    AnyStoredVec, AnyVec, CompressedMmapSource, Error, ImportOptions, ReadWriteBaseVec, Result,
-    VecIndex, VecValue, Version, WritableVec,
+    AnyStoredVec, AnyVec, Error, ImportOptions, ReadWriteBaseVec, Result, VecIndex, VecValue,
+    Version, WritableVec,
     cache::{CachePolicy, NoCache},
     vec_region_name_with,
 };
@@ -64,7 +67,11 @@ where
             I::INITIAL_CAPACITY.div_ceil(Self::PER_PAGE),
         )?;
         let region_len = base.region.meta().byte_len();
-        if pages.next_start() != u64::try_from(region_len).map_err(|_| Error::Overflow)? {
+        if pages.next_start() != u64::try_from(region_len).map_err(|_| Error::Overflow)?
+            || pages
+                .last_raw_bytes()
+                .is_some_and(|bytes| !(bytes as usize).is_multiple_of(Self::SIZE_OF_T))
+        {
             return Err(Error::CorruptedRegion {
                 name: name.to_string(),
                 region_len,
@@ -78,17 +85,6 @@ where
             _strategy: PhantomData,
         };
 
-        if this
-            .pages
-            .read_recursive()
-            .last()
-            .is_some_and(|page| page.raw && !(page.bytes as usize).is_multiple_of(Self::SIZE_OF_T))
-        {
-            return Err(Error::CorruptedRegion {
-                name: name.to_string(),
-                region_len: this.base.region.meta().byte_len(),
-            });
-        }
         let len = this.real_stored_len();
         this.base.previous_stored_len = len;
         this.base.stored_len.set(len);
@@ -123,11 +119,16 @@ where
     };
 
     #[inline]
-    pub fn prefers_mmap(region: &Region, pages: &RwLock<Pages>, from: usize, to: usize) -> bool {
-        let Some((offset, len)) =
-            pages
-                .read_recursive()
-                .stored_byte_range(from, to, Self::PER_PAGE)
+    pub(crate) fn prefers_mmap(
+        region: &Region,
+        pages: &RwLock<Pages>,
+        from: usize,
+        to: usize,
+    ) -> bool {
+        if from >= to || from / Self::PER_PAGE == (to - 1) / Self::PER_PAGE {
+            return true;
+        }
+        let Some((offset, len)) = Pages::read(pages).stored_byte_range(from, to, Self::PER_PAGE)
         else {
             return true;
         };

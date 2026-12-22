@@ -8,14 +8,14 @@ use parking_lot::{RwLock, RwLockReadGuard};
 use rawdb::Region;
 
 use super::{
-    super::inner::{CompressionStrategy, Page},
+    super::inner::{CompressionStrategy, Page, Pages, pages::PagesReader},
     CompressedSource, PageBytes,
 };
-use crate::{BUFFER_SIZE, Pages, VecValue};
+use crate::{BUFFER_SIZE, VecValue};
 
 /// Page bytes read through a dedicated file handle in buffered spans of whole pages (better OS
 /// readahead than mmap for cold sequential scans).
-pub struct Buffered<'a> {
+pub(crate) struct Buffered<'a> {
     file: File,
     file_position: u64,
     region_start: u64,
@@ -29,7 +29,7 @@ impl Buffered<'_> {
     /// Reads whole pages from `starting_page_index`, up to `last_page` and [`BUFFER_SIZE`].
     fn refill(
         &mut self,
-        pages: &Pages,
+        pages: &PagesReader<'_>,
         starting_page_index: usize,
         last_page: usize,
     ) -> Option<()> {
@@ -81,7 +81,7 @@ impl Buffered<'_> {
 impl PageBytes for Buffered<'_> {
     fn page(
         &mut self,
-        pages: &Pages,
+        pages: &PagesReader<'_>,
         page_index: usize,
         page: Page,
         last_page: usize,
@@ -104,14 +104,14 @@ impl PageBytes for Buffered<'_> {
 }
 
 /// Buffered file I/O [`CompressedSource`].
-pub type CompressedIoSource<'a, T, S> = CompressedSource<'a, T, S, Buffered<'a>>;
+pub(crate) type CompressedIoSource<'a, T, S> = CompressedSource<'a, T, S, Buffered<'a>>;
 
 impl<'a, T, S> CompressedIoSource<'a, T, S>
 where
     T: VecValue,
     S: CompressionStrategy<T>,
 {
-    pub fn new_from_parts(
+    pub(crate) fn new_from_parts(
         region: &'a Region,
         pages: &'a Arc<RwLock<Pages>>,
         stored_len: usize,

@@ -38,6 +38,19 @@ impl MetadataFile {
             .map(RegionMetadata::from_bytes)
     }
 
+    /// Deterministic FNV-1a content hash of the metadata file, used to tie `.compacted` to the
+    /// exact region table state so writes by an older binary invalidate a stale marker.
+    pub(crate) fn content_hash(&mut self) -> u64 {
+        // SAFETY: exclusive access prevents concurrent writes while hashing.
+        let bytes = unsafe { slice::from_raw_parts(self.mmap.as_ptr(), self.mmap.len()) };
+        let mut hash = 0xcbf2_9ce4_8422_2325u64;
+        for &byte in bytes {
+            hash ^= u64::from(byte);
+            hash = hash.wrapping_mul(0x0000_0100_0000_01b3);
+        }
+        hash
+    }
+
     pub(crate) fn reserve(&mut self, slots: usize) -> Result<()> {
         let len = slots * SIZE_OF_REGION_METADATA;
         if len <= self.mmap.len() {
