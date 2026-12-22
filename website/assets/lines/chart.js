@@ -105,9 +105,9 @@ const DARK = matchMedia("(prefers-color-scheme: dark)");
 /**
  * The price as it's drawn everywhere: its closes as a line, and once its candles are read, candles in a view zoomed in
  * (up open in the paper's colour, down filled in ink, both edged in ink), tagged with today's close, from the first day
- * shown, `shown`. `line`: the page's own look of it (Bottoms' paper outline).
+ * shown, `shown`. `line`: the page's own look of it (Bottoms' paper outline; Midlines tags the day read itself).
  * @param {Float64Array} closes @param {number} shown @param {{ open: Float64Array, high: Float64Array, low: Float64Array } | null} candles
- * @param {(name: string) => string} tone @param {{ outline?: string }} [line]
+ * @param {(name: string) => string} tone @param {{ outline?: string, tag?: boolean }} [line]
  */
 export function priceSeries(closes, shown, candles, tone, line = {}) {
   const ink = tone("ink"), paper = tone("paper"), look = { color: ink, tag: true, format: short, ...line }, close = closes.map((v, i) => (i < shown ? NaN : v));
@@ -151,6 +151,8 @@ export function heroChart(box, { close, shown, font, look, crowd, spans, span, d
   time.first = shown;
   const crowded = pane.add(crowdLayer({ pane, colour: () => tone("crowd"), last, crowd }));
 
+  /** The days last drawn, and the chart's width then: a turn or a fold keeps the reader's own. @type {{ from: number, to: number } | null} */
+  let shows = null, wide = chart.width;
   let view = /** @type {string | null} */ ("all"), hovered = /** @type {number | null} */ (null), goal = /** @type {{ from: number, to: number } | null} */ (null);
   const said = () => { const g = controller.target ?? time, inView = lastIn(close, g.from, g.to); tell({ hovered, view, inView: inView >= shown ? inView : last }); };
   // (As the chart shows days itself, so it holds the view where asked: one it moved would settle off its days, as a drag.)
@@ -161,12 +163,15 @@ export function heroChart(box, { close, shown, font, look, crowd, spans, span, d
   chart.onLayout(() => {
     // (No wider than the days shown.)
     time.minSpacing = (time.width - END) / (last - shown);
-    if (view !== null && !controller.target) controller.viewTo(rangeOf(view), 0);
+    const turned = chart.width !== wide, days = view !== null ? rangeOf(view) : turned && shows;
+    wide = chart.width;
+    if (days && !controller.target) controller.viewTo(days, 0);
   });
   // (Over several years the time axis names years only, as Studio's: a lone month between them reads as noise.)
   let yearly = false;
   const yearsOnly = (/** @type {number} */ _time, /** @type {string} */ kind) => (kind === "year" ? null : "");
   chart.onRange((/** @type {number} */ a, /** @type {number} */ b) => {
+    shows = { from: a, to: b };
     if (b - a > 3 * 365.25 !== yearly) (yearly = !yearly), (chart.timeAxis.format = yearly ? yearsOnly : null), chart.invalidate(true);
     // (A drag or a zoom off the view's days, not its own glide: the reader's view.)
     if (view !== null && !(controller.target && controller.target === goal)) {

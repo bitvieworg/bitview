@@ -54,7 +54,7 @@ export async function read(/** @type {string[]} */ ids, /** @type {number} */ fr
 /** @typedef {{ start: number, data: (number | null)[] }} Body a series' answer: its first index and its values from there */
 /**
  * What a worker has read of each series, on the price's `n` days: NaN where nothing was. `draw` reads lines whole from
- * `shown` and hands them to `drawn`; each line once, kept unless it fails: whoever asks for one in flight waits on it too.
+ * `shown` and hands them to `drawn`; each line once, kept unless it fails, `drawn` refusing it included: whoever asks for one in flight waits on it too.
  */
 export function store(/** @type {number} */ n, /** @type {number} */ shown, /** @type {(lines: { id: string, line: Float64Array }[]) => void} */ drawn) {
   /** @type {Map<string, Float64Array>} */ const got = new Map();
@@ -68,7 +68,7 @@ export function store(/** @type {number} */ n, /** @type {number} */ shown, /** 
   const draw = (/** @type {string[]} */ ids) => {
     const more = ids.filter((id) => !whole.has(id));
     if (more.length) {
-      const reading = fill(more, shown, n).then(() => drawn(more.map((id) => ({ id, line: /** @type {Float64Array} */ (got.get(id)).slice() }))), (error) => { throw (more.forEach((id) => whole.delete(id)), error); });
+      const reading = fill(more, shown, n).then(() => drawn(more.map((id) => ({ id, line: /** @type {Float64Array} */ (got.get(id)).slice() })))).catch((error) => { throw (more.forEach((id) => whole.delete(id)), error); });
       more.forEach((id) => whole.set(id, reading));
     }
     return Promise.all(ids.map((id) => whole.get(id))).then(() => {});
