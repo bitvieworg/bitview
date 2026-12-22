@@ -10,7 +10,7 @@
 // featured app's banner with Bitview's mark and name; Bitview's icon (the touch icons at /apple-touch-icon.png and its
 // -precomposed twin, the installed app's, and the MCP server's) and the favicon at /favicon.ico; and every page's share card (assets/cards/NAME.jpg, as website/assets/cards.json makes it). Each
 // page's head checked as a link to it previews and a search engine reads it, the sitemap (sitemap.xml) written from
-// the rows, every preloaded file there, every module a page's scripts import preloaded in its head (none twice), fallback fonts kept inline in every page that uses them and the craft rules (balanced headings, pretty text, equal-width digits, a place kept while it builds) in every page, the motion curves in every page that moves on one, the reader's place put right once built in every page that builds after it loads, the stars on GitHub written into every page that counts them, and /about/'s rows of how Bitview grew written from the changelog. Run it after changing an app, and
+// the rows, every preloaded file there, every module a page's scripts import preloaded in its head (none twice), fallback fonts kept inline in every page that uses them and the craft rules (balanced headings, pretty text, equal-width digits, a place kept while it builds) in every page, the motion curves in every page that moves on one, the reader's place put right once built in every page that builds after it loads, the stars on GitHub written into every page that counts them, and /about/'s rows of how Bitview grew written from the changelog, as is /self-host/'s and the READMEs' install command. Run it after changing an app, and
 // before a release:
 //
 //   bun scripts/home.mjs [server]              writes FROM_APPS, Bottoms' stored ranking and Exposed's Who'd be first room (by the server's data), then checks
@@ -394,7 +394,7 @@ const write = (marker, source, blocks) => {
 
 // ── How Bitview grew, written into /about/ from the changelog (its first release, the first from the mono repository,
 // where Bitcoin Research Kit became Bitview, and its latest, with the count) and when work began (sponsors/data.js):
-// the page ships its four rows, never the whole changelog ──
+// the page ships its four rows, never the whole changelog. The latest release also names the install command ──
 
 {
   const CHANGELOG = join(REPO, "docs", "CHANGELOG.md");
@@ -412,6 +412,18 @@ const write = (marker, source, blocks) => {
       row(moved.date, `${moved.version}: Bitcoin Research Kit becomes Bitview.`),
       row(latest.date, `${latest.version}, the latest of the changelog’s ${dated.length} releases.`),
     ].join("\n")]]);
+    // The install command, as /self-host/, /dev/ and the READMEs give it, built from the latest release's tag while crates.io
+    // holds an older one. Once a release's packages are published, it is `cargo install --locked bitviewd` again.
+    const native = 'RUSTFLAGS="-C target-cpu=native"';
+    const cargo = ["cargo install --locked bitviewd", `--tag ${latest.version} --git`, "https://github.com/bitvieworg/bitview"];
+    const fence = (/** @type {string[]} */ ...then) => ["```bash", `rustup update && ${native} ${cargo.join(" ")}`, ...then, "```"].join("\n");
+    const spans = [native, ...cargo].map((part, i, all) => `<span class="c">${part}${i < all.length - 1 ? " \\" : ""}</span>`);
+    write("install", "docs/CHANGELOG.md", [
+      [join(SITE, "self-host", "index.html"), `      <div class="term" id="cmd"><span class="p">$ </span>rustup update && \\\n${spans.join("\n")}\n<span class="p">$ </span>bitviewd<button type="button" id="copy">Copy</button></div>`],
+      [join(SITE, "dev", "index.html"), `          <button type="button" class="cmd" data-copy="${cargo.join(" ")}"><code>${cargo.join(" ").replace(/(?<=\w)\//g, "/<wbr />")}</code><span data-ack>copy</span></button>`],
+      [join(REPO, "docs", "README.md"), fence("bitviewd")],
+      [join(REPO, "crates", "bitviewd", "README.md"), fence()],
+    ]);
   }
 }
 
@@ -705,28 +717,30 @@ const ABOUT_ASPECT = 16 / 9, ALIGN = 2;
  * there or leave the sides a tile crops and the tile's name's side room), its screen's safe area left and right (`inset: true`: that
  * room, for a page that runs edge to edge, so its parts' left edge lines up with the name's at the narrowest tile), and where its
  * cover and its banner are cut, in its screen's points: [x, y, width, height] (a `keep` recipe has a cover only). A cover 960×600
- * and 720 wide (@720, the apps' grid's, from phones to a 1440 desk at 2×); a banner 1,900 wide and 2,880 (@2x).
- * @typedef {{ url: string, screen?: number[], hide?: "text" | "scene", keep?: string[], inset?: boolean, cover: number[], banner?: number[] }} Recipe */
+ * and 720 wide (@720, the apps' grid's, from phones to a 1440 desk at 2×); a banner 1,900 wide and 2,880 (@2x). A part of the page
+ * left out of the shot, its room kept (`blank`: a selector, which must match). `figures: true`: the cover carries numbers, so each
+ * release makes it again with the share cards (brain's cards.sh reads these lines).
+ * @typedef {{ url: string, screen?: number[], hide?: "text" | "scene", blank?: string, keep?: string[], inset?: boolean, cover: number[], banner?: number[], figures?: boolean }} Recipe */
 /** @type {Record<string, Recipe>} */
 const PICTURES = {
   studio: { url: "/studio/presets/holders/age-bands/compare/realized-cap-share", screen: [2600, 1150], cover: [682, 70, 1488, 930], banner: [270, 70, 1900, 930] },
   oracle: { url: "/oracle/", cover: [0, 228, 928, 580], banner: [0, 244, 1440, 628] },
-  rate: { url: "/rate/", cover: [312, 196, 816, 510] },
-  explorer: { url: "/explorer/", cover: [8, 60, 1344, 840] },
+  rate: { url: "/rate/", cover: [312, 196, 816, 510], figures: true },
+  explorer: { url: "/explorer/", cover: [8, 60, 1344, 840], figures: true },
   globe: { url: "/globe/", hide: "text", cover: [166, 44, 720, 450], banner: [43, 64, 966, 450] },
   trail: { url: "/trail/", hide: "scene", cover: [230, 130, 960, 600], banner: [60, 80, 1360, 640] },
   stack: { url: "/stack/", cover: [192, 336, 640, 400], banner: [192, 341, 648, 300] },
-  pendulum: { url: "/pendulum/", cover: [130, 60, 1088, 680] },
+  pendulum: { url: "/pendulum/", cover: [130, 60, 1088, 680], figures: true },
   bedrock: { url: "/bedrock/", cover: [660, 110, 768, 480] },
   bottoms: { url: "/bottoms/", cover: [44, 186, 992, 620] },
   midlines: { url: "/midlines/", screen: [736, 900], cover: [0, 192, 672, 420] },
-  growth: { url: "/growth/", cover: [528, 190, 912, 570] },
-  never: { url: "/never/", cover: [360, 366, 816, 510] },
+  growth: { url: "/growth/", cover: [528, 190, 912, 570], figures: true },
+  never: { url: "/never/", cover: [360, 366, 816, 510], figures: true },
   calendar: { url: "/calendar/", cover: [105, 100, 384, 240], banner: [105, 100, 863, 400] },
-  miners: { url: "/miners/", cover: [68, 44, 960, 600] },
-  exposed: { url: "/exposed/", cover: [66, 0, 1200, 750] },
+  miners: { url: "/miners/", cover: [68, 44, 960, 600], figures: true },
+  exposed: { url: "/exposed/", blank: ".herokey", cover: [66, 0, 1200, 750], figures: true },
   // The newest post's chart (the pane's layer; the stream opens on a month's divider), on the page's own narrow layout (under 900 px: its chart 190 pt tall).
-  blog: { url: "/blog/", screen: [800, 900], inset: true, keep: [".stream > .month:first-child + .lead .plot > canvas[data-layer=pane]"], cover: [0, 0, 800, 500] },
+  blog: { url: "/blog/", screen: [800, 900], inset: true, keep: [".stream > .month:first-child + .lead .plot > canvas[data-layer=pane]"], cover: [0, 0, 800, 500], figures: true },
 };
 if (onlyAt >= 0 && !(ONLY && (ONLY === "bitview" || Object.hasOwn(PICTURES, ONLY) || Object.hasOwn(CARDS, ONLY)))) throw new Error(`--only ${ONLY ?? ""}: not an app (${[...new Set(["bitview", ...Object.keys(PICTURES), ...Object.keys(CARDS)])].join(", ")})`);
 const featured = [...(/const FEATURED = \[([^\]]*)\]/.exec(html)?.[1] ?? "").matchAll(/"([a-z]+)"/g)].map(([, id]) => id);
@@ -883,7 +897,7 @@ async function makePictures() {
       const tile = recipe.keep ? await tileGeometry(port, origin, id, recipe.cover.slice(2)).catch((error) => (problems.push(`${id}'s tiles: ${error.message}`), null)) : null;
       if (recipe.keep && !tile) continue;
       // (An app that fails: said, its pictures kept as they were, the others made.)
-      const tab = await screen(port, `${origin}${recipe.url}`, recipe.screen ?? [1440, 900], density, { hide: recipe.hide, keep: recipe.keep, inset: recipe.inset && tile ? Math.ceil(tile.side) : 0 }).catch((error) => (problems.push(`${id}'s pictures: ${error.message}`), null));
+      const tab = await screen(port, `${origin}${recipe.url}`, recipe.screen ?? [1440, 900], density, { hide: recipe.hide, blank: recipe.blank, keep: recipe.keep, inset: recipe.inset && tile ? Math.ceil(tile.side) : 0 }).catch((error) => (problems.push(`${id}'s pictures: ${error.message}`), null));
       if (!tab) continue;
       try {
         if (tile) {
@@ -1076,7 +1090,7 @@ function giveUp(/** @type {number} */ ms, /** @type {() => Error} */ error) {
  * over as it's drawn, a frame later: loaded, then its root without `data-drawing` (which a page that builds after it
  * loads has from its markup until all it shows is final, as the network's quiet doesn't see what a worker reads or a
  * page computes; one without it is drawn as it loads), then its fonts in. One not there after a minute, or five seconds after it threw, fails, loudly, with what it threw. */
-async function screen(/** @type {string} */ port, /** @type {string} */ url, /** @type {number[]} */ [width, height], /** @type {number} */ density, /** @type {{ hide?: string, keep?: string[], inset?: number, card?: boolean }} */ { hide, keep, inset, card = false } = {}) {
+async function screen(/** @type {string} */ port, /** @type {string} */ url, /** @type {number[]} */ [width, height], /** @type {number} */ density, /** @type {{ hide?: string, blank?: string, keep?: string[], inset?: number, card?: boolean }} */ { hide, blank, keep, inset, card = false } = {}) {
   const target = await (await fetch(`http://127.0.0.1:${port}/json/new?about:blank`, { method: "PUT" })).json();
   const ws = new WebSocket(target.webSocketDebuggerUrl);
   const close = () => (ws.close(), fetch(`http://127.0.0.1:${port}/json/close/${target.id}`));
@@ -1129,6 +1143,7 @@ async function screen(/** @type {string} */ port, /** @type {string} */ url, /**
       loaded.promise.then(() => (stage = "draw", send("Runtime.evaluate", { awaitPromise: true, returnByValue: true, expression: `import("/assets/card.js").then(async (card) => {
       ${hide === "scene" ? `await card.drawn(); for (const e of document.querySelectorAll("body *")) e.style.visibility = "hidden"; for (const c of document.querySelectorAll("canvas")) c.style.visibility = "visible";` : ""}
       await card.drawn();
+      ${blank ? `const gone = document.querySelectorAll(${JSON.stringify(blank)}); if (!gone.length) throw new Error("its blank matches nothing: the page changed?"); for (const e of gone) e.style.visibility = "hidden";` : ""}
       ${keep ? `(${keepOnly})(${JSON.stringify(keep)}); await card.drawn(); return (${rectOf})(${JSON.stringify(keep)});` : ""}
     })` }, DRAW_LIMIT + 1000))),
       giveUp(DRAW_LIMIT, () => why(`not drawn in ${DRAW_LIMIT / 1000} s (${stage === "load" ? "its load never finished" : "its drawn check never finished"})`)),

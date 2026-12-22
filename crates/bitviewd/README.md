@@ -30,24 +30,21 @@ disk usage. Use `du -sh ~/.bitview` to see allocated space.
 
 ## Install
 
+<!-- install -->
 ```bash
-rustup update && RUSTFLAGS="-C target-cpu=native" cargo install --locked bitviewd
+rustup update && RUSTFLAGS="-C target-cpu=native" cargo install --locked bitviewd --tag v2026.12.2 --git https://github.com/bitvieworg/bitview
 ```
+<!-- /install -->
 
-This updates Rust, then builds the latest stable Bitview release with
-optimizations tuned to your CPU.
-
-Portable build (without native CPU optimizations):
-
-```bash
-cargo install --locked bitviewd
-```
+This updates Rust, then builds the release the tag names with optimizations
+tuned to your CPU. Leave `RUSTFLAGS` out for a portable build.
 
 ## Update
 
-Re-run the install command. Cargo replaces the existing executable. Indexed
-data is reused when its on-disk format is unchanged; otherwise it is reset and
-resynced automatically on the next run.
+Run the install command as [bitview.space/self-host/](https://bitview.space/self-host/) gives it now.
+Cargo replaces the existing executable. Indexed data is reused when its on-disk
+format is unchanged; otherwise it is reset and resynced automatically on the next
+run.
 
 ## Run
 
