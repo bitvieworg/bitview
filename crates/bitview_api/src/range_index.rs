@@ -7,6 +7,8 @@ use jiff::Timestamp as JiffTimestamp;
 use schemars::{JsonSchema, Schema, SchemaGenerator, json_schema};
 use serde::{Deserialize, Deserializer, de::Error};
 
+const FORMS: &str = bound_forms!();
+
 #[derive(Debug, Clone, Copy, From)]
 pub enum RangeIndex {
     Int(i64),
@@ -24,7 +26,7 @@ impl JsonSchema for RangeIndex {
 
     fn json_schema(_: &mut SchemaGenerator) -> Schema {
         json_schema!({
-            "description": "A positional index, a YYYY-MM-DD date, or a UTC timestamp with uppercase T and Z and an optional fraction of 1 to 9 digits. Offsets are refused.",
+            "description": format!("A range bound: {FORMS}."),
             "anyOf": [
                 {
                     "type": "integer",
@@ -72,7 +74,7 @@ impl<'de> Deserialize<'de> for RangeIndex {
             return if i.to_string() == s {
                 Ok(Self::Int(i))
             } else {
-                Err(Error::custom(format!("invalid number: `{s}`")))
+                Err(Error::custom(format!("`{s}` is written `{i}`; expected {FORMS}")))
             };
         }
         if let Ok(date) = s.parse::<Date>() {
@@ -90,8 +92,6 @@ impl<'de> Deserialize<'de> for RangeIndex {
                 return Ok(Self::Timestamp(ts));
             }
         }
-        Err(Error::custom(format!(
-            "expected integer, YYYY-MM-DD, or UTC timestamp with uppercase T and Z and an optional fraction of 1 to 9 digits: {s}"
-        )))
+        Err(Error::custom(format!("expected {FORMS}, got `{s}`")))
     }
 }

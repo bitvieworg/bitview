@@ -2,7 +2,8 @@ use std::{cmp::Ordering, fmt::Write, ops::Range};
 
 use bitview_catalog::TreeNode;
 use bitview_primitives::{
-    BlockHashPrefix, Date, DifficultyEpoch, HalvingEpoch, Index, SeriesName, TxInIndex, TxOutIndex,
+    BlockHashPrefix, Date, DifficultyEpoch, HalvingEpoch, INDEX_EPOCH, Index, SeriesName, TxInIndex,
+    TxOutIndex,
 };
 use bitview_api::{
     DetailedSeriesCount, Format, PaginatedSeries, RangeIndex, SearchQuery, SeriesInfo, SeriesList,
@@ -231,6 +232,9 @@ impl Query {
 
         let (start, start_pinned) = match params.start {
             Some(ri) => {
+                if let RangeIndex::Int(row) = ri {
+                    check_row(index, row, total)?;
+                }
                 let (start, settled) = resolve_bound(ri)?;
                 // A start past a lowered publication targets rows being rewritten, not missing;
                 // ends and limits are caps, so they clamp.
@@ -642,6 +646,26 @@ impl Query {
         }
         Ok((position < len).then_some(position))
     }
+}
+
+/// Refuses a `start` that is a year written as a row position (`2024` on `year1`), which would answer
+/// nothing, as if the year had no data. The year is past the rows held and every row the calendar has
+/// reached, so a server catching up refuses nothing a synced one answers. Any other start past the
+/// rows keeps its empty answer, where a client reading page by page stops.
+fn check_row(index: Index, start: i64, total: usize) -> Result<()> {
+    if start <= total as i64 || !index.is_date_based() {
+        return Ok(());
+    }
+    let now = Timestamp::now();
+    let year = |timestamp| i64::from(Date::from(timestamp).year());
+    if !(year(Timestamp::new(INDEX_EPOCH))..=year(now)).contains(&start)
+        || index.timestamp_to_index(now).is_some_and(|row| start <= row as i64)
+    {
+        return Ok(());
+    }
+    Err(Error::InvalidParam(format!(
+        "start={start} is a row position, and {index} has {total} rows. For the year use start={start}-01-01"
+    )))
 }
 
 /// What a series representation is tied to (see [`Query::resolve`]).

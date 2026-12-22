@@ -215,6 +215,10 @@ All notable changes to Bitview will be documented in this file.
 - Growth's monthly refits chart: today's figure over the blue line is no longer cut in half at the chart's top.
 - Self-host: the terminal and error boxes are as wide as the text beside them, not two thirds of it.
 - Never says its closest call, the dollars and the day, under the headline.
+- On a date index, a series `start` that is a year written as a row position answers 400 saying how to write it:
+  `start=2024` on `year1` (18 rows) answered an empty 200, as if 2024 had no data, where `start=2024-01-01` was meant.
+  Any other `start` past the last row still selects nothing, and an `end` past it still reads to the last. A bound that
+  can't be read (`01`, `+5`) names the forms a bound takes.
 
 ## [v2026.12.2](https://github.com/bitvieworg/bitview/releases/tag/v2026.12.2) - 2026-12-21
 
