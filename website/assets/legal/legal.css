@@ -70,6 +70,11 @@ button {
   font: 600 0.8125rem var(--sans);
 }
 
+/* (What the server writes for a page that shows nothing without its script: this one is whole.) */
+noscript {
+  display: none;
+}
+
 /* ── The opening ── */
 
 header {
