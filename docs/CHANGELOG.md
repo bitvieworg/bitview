@@ -116,6 +116,8 @@ All notable changes to Bitview will be documented in this file.
 
 - The pages' reader: a time limit counts only while nothing arrives, starting again at each piece of an answer. A page no
   longer waits for good on an answer that stalls partway, and the error names the address.
+- An empty page of `/api/address/{address}/txs/chain/{after_txid}`, asked for while `after_txid` waits in the mempool, has
+  an ETag of its own: once `after_txid` was mined, a client could get 304 and keep the empty page.
 - The fee the front page and Explorer show is the server's recommendation (`/api/v1/fees/precise`), "likely in 1–2
   blocks", not the next projected block's cheapest "getting you in": on blocks 980,014 to 981,157, a fixed
   0.2 sat/vB would have entered 31% of blocks and 1.5 sat/vB 84% (empty blocks counted as misses). A waiting

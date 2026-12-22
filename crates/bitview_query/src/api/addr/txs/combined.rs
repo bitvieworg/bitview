@@ -119,7 +119,7 @@ impl ResolvedAddrTxs {
         let anchor = self
             .chain
             .as_ref()
-            .map(ResolvedAddrChainTxs::activity_anchor);
+            .and_then(ResolvedAddrChainTxs::activity_anchor);
         page_identity(anchor, &self.mempool)
     }
 

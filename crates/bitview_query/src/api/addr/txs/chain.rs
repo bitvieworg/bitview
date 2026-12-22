@@ -16,7 +16,8 @@ use crate::{
 pub struct ResolvedAddrChainTxs {
     guard: Option<SafeLengths>,
     txindices: Vec<TxIndex>,
-    activity_anchor: BlockHash,
+    /// The newest block holding one of them.
+    activity_anchor: Option<BlockHash>,
     settled: bool,
     prefetched_statuses: Option<Vec<TxStatus>>,
     queried_addr: Option<(OutputType, TypeIndex, AddressBytes)>,
@@ -30,9 +31,11 @@ impl ResolvedAddrChainTxs {
         self.settled
     }
 
-    /// Latest relevant block, or the resolved tip while the page is empty.
+    /// The newest block holding one of the page's transactions. An empty page has none, and the
+    /// tip would not do: once a pending cursor confirms, its page's newest transaction can be in
+    /// that same block.
     #[inline]
-    pub const fn activity_anchor(&self) -> BlockHash {
+    pub const fn activity_anchor(&self) -> Option<BlockHash> {
         self.activity_anchor
     }
 }
@@ -70,9 +73,8 @@ impl Query {
     }
 
     /// Resolve an address page once before body loading. A never-confirmed address has an
-    /// empty page, anchored at the tip. When `want_body` is true (non-`HEAD` and no
-    /// `If-None-Match`), overlaps the anchor `blockhash` lookup with Wave-1 `TxRow` + status
-    /// prefetches.
+    /// empty page. When `want_body` is true (non-`HEAD` and no `If-None-Match`), overlaps the
+    /// anchor `blockhash` lookup with Wave-1 `TxRow` + status prefetches.
     pub fn resolve_addr_chain_txs(
         &self,
         addr: &Address,
@@ -85,11 +87,10 @@ impl Query {
         // An address never confirmed has an empty page, whatever it continues from.
         let found_addr = self.find_addr_bytes(&bytes, &pin, ReadMode::Blocking)?;
         let Some((_, type_index)) = found_addr else {
-            let activity_anchor = pin.tip();
             return Ok(ResolvedAddrChainTxs {
                 guard: Some(pin.into_inner()),
                 txindices: Vec::new(),
-                activity_anchor,
+                activity_anchor: None,
                 settled: false,
                 prefetched_statuses: None,
                 queried_addr: None,
@@ -179,14 +180,14 @@ impl Query {
         };
 
         let (activity_anchor, prefetched_statuses) = if txindices.is_empty() {
-            (pin.tip(), None)
+            (None, None)
         } else if want_body {
             let (statuses, hash) = self.prefetch_tx_rows_and_statuses(&txindices, published)?;
-            (hash, Some(statuses))
+            (Some(hash), Some(statuses))
         } else {
             let height = self.confirmed_status_height_bounded(txindices[0], published)?;
             let hash = self.block_hash_by_height(height, pin)?;
-            (hash, None)
+            (Some(hash), None)
         };
 
         Ok(ResolvedAddrChainTxs {
