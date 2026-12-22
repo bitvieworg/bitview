@@ -6,8 +6,8 @@ use std::{
 
 use bitview_cohort::AgeRange;
 use bitview_compute::{
-    Inputs, WRITE_INTERVAL, day_closes, prepare_computed, prepare_days, resolve_cohort_weight,
-    write_locked,
+    Inputs, WRITE_INTERVAL, collect_cohort_weights, day_closes, prepare_computed,
+    prepare_days, write_locked,
 };
 use bitview_plugin::{ComputePlugin, UpdateContext, compute_items};
 use bitview_primitives::{BoundedRatio, Day1, Percent, Ratio};
@@ -16,7 +16,7 @@ use bitview_urpd::{
 };
 use bitview_error::{OptionData, Result};
 use bitview_exit::Exit;
-use bitview_primitives::{Cents, Height, Sats, Version};
+use bitview_primitives::{Cents, Height, Version};
 use log::info;
 use vecdb::{AnyStoredVec, AnyVec, Cursor, ReadableBoxedVec, ReadableVec, VecIndex};
 
@@ -82,6 +82,7 @@ impl Vecs {
         let day_of_height = &mappings.height.day1;
         let first_height = &mappings.day1.first_height;
         let cointime_wakefulness = cointime.age_ranges.urpd_weight_readers();
+        // The stored rows' version counts these; no block reads them.
         let age_supplies = age.age_supplies();
         let coinflow_mobility = coinflow.age_ranges.urpd_weight_readers();
         let all = &holders.cohorts.all;
@@ -195,7 +196,6 @@ impl Vecs {
             kept_calibration: cal_slot,
             calibrations: &cache.calibrations,
             prices,
-            supplies: age_supplies,
             cointime: &cache.cointime,
             coinflow: &cache.coinflow,
             last_progress: Instant::now(),
@@ -218,6 +218,7 @@ impl Vecs {
         let history = dependencies.history;
         let prices = &dependencies.price.spot.cents.height;
         let timestamps = &dependencies.mappings.timestamp.monotonic;
+        // Counted in the stored rows' version, as in the walk; no block reads them.
         let supplies = dependencies.age.age_supplies();
         let wakefulness = dependencies.cointime.age_ranges.urpd_weight_sources();
         let mobility = dependencies.coinflow.age_ranges.urpd_weight_sources();
@@ -248,21 +249,15 @@ impl Vecs {
         let mut entry_supply = mem::take(&mut self.entry_supply);
         entry_supply.resume(&range, &self.modes, history, prices, timestamps)?;
         let (from, to) = (range.start, range.end);
-        let mut supplies =
-            AgeRange::from_fn(|age| (*age.select(&supplies)).bounded_cursor_at(from, to));
         let mut wakefulness =
             AgeRange::from_fn(|age| (*age.select(&wakefulness)).bounded_cursor_at(from, to));
         let mut mobility =
             AgeRange::from_fn(|age| (*age.select(&mobility)).bounded_cursor_at(from, to));
         let weights_at = |height: usize| {
-            let held = AgeRange::from_fn(|age| {
-                age.select_mut(&mut supplies)
-                    .get(height)
-                    .expect("validated age supply range")
-            });
+            let height = Height::from(height);
             Modes {
-                awake: Some(weights(height, &mut wakefulness, &held)),
-                mobile: Some(weights(height, &mut mobility, &held)),
+                awake: Some(collect_cohort_weights(height, &mut wakefulness)),
+                mobile: Some(collect_cohort_weights(height, &mut mobility)),
                 unweighted: None,
             }
         };
@@ -341,20 +336,7 @@ fn day_vecs(modes: &mut Modes<ModeVecs>) -> Vec<&mut dyn AnyStoredVec> {
         .collect()
 }
 
-/// A mode's weight of each age range at `height`, read the same way by every pass: 0 for a range
-/// with none yet (rule 9b).
-fn weights<V: ReadableVec<Height, BoundedRatio>>(
-    height: usize,
-    cursors: &mut AgeRange<Cursor<'_, Height, BoundedRatio, V>>,
-    supplies: &AgeRange<Sats>,
-) -> AgeRange<f64> {
-    AgeRange::from_fn(|age| {
-        let weight = age.select_mut(cursors).get(height);
-        resolve_cohort_weight(weight, *age.select(supplies)).map_or(0.0, f64::from)
-    })
-}
-
-struct BedrockConsumer<'a, P, S> {
+struct BedrockConsumer<'a, P> {
     range: Range<usize>,
     modes: &'a mut Modes<ModeVecs>,
     /// The state after the last block, kept for the next update once the walk is done.
@@ -363,7 +345,6 @@ struct BedrockConsumer<'a, P, S> {
     /// Each block's.
     calibrations: &'a [Calibrations],
     prices: &'a P,
-    supplies: AgeRange<&'a S>,
     cointime: &'a AgeRange<ReadableBoxedVec<Height, BoundedRatio>>,
     coinflow: &'a AgeRange<ReadableBoxedVec<Height, BoundedRatio>>,
     last_progress: Instant,
@@ -373,22 +354,20 @@ struct BedrockConsumer<'a, P, S> {
 type WeightCursors<'w> =
     AgeRange<Cursor<'w, Height, BoundedRatio, ReadableBoxedVec<Height, BoundedRatio>>>;
 
-struct Worker<'w, P: ReadableVec<Height, Cents>, S: ReadableVec<Height, Sats>> {
+struct Worker<'w, P: ReadableVec<Height, Cents>> {
     prices: Cursor<'w, Height, Cents, P>,
-    supplies: AgeRange<Cursor<'w, Height, Sats, S>>,
     cointime: WeightCursors<'w>,
     coinflow: WeightCursors<'w>,
 }
 
-impl<P, S> UrpdConsumer for BedrockConsumer<'_, P, S>
+impl<P> UrpdConsumer for BedrockConsumer<'_, P>
 where
     P: ReadableVec<Height, Cents> + Sync,
-    S: ReadableVec<Height, Sats> + Sync,
 {
     const TILED: bool = false;
     type Scratch = Vec<CumulativeBucket>;
     type Worker<'w>
-        = Worker<'w, P, S>
+        = Worker<'w, P>
     where
         Self: 'w;
     type Output = BlockResult;
@@ -397,12 +376,9 @@ where
         self.range.clone()
     }
 
-    fn worker(&self, Range { start, end }: Range<usize>) -> Worker<'_, P, S> {
+    fn worker(&self, Range { start, end }: Range<usize>) -> Worker<'_, P> {
         Worker {
             prices: self.prices.bounded_cursor_at(start, end),
-            supplies: AgeRange::from_fn(|age| {
-                age.select(&self.supplies).bounded_cursor_at(start, end)
-            }),
             cointime: AgeRange::from_fn(|age| {
                 age.select(self.cointime).bounded_cursor_at(start, end)
             }),
@@ -414,7 +390,7 @@ where
 
     fn compute(
         &self,
-        worker: &mut Worker<'_, P, S>,
+        worker: &mut Worker<'_, P>,
         scratch: &mut Self::Scratch,
         height: Height,
         cells: &UrpdCells,
@@ -428,13 +404,8 @@ where
             .any(|calibrated| calibrated.thresholds.is_defined())
         {
             let spot = worker.prices.get(index).expect("validated price range");
-            let supplies = AgeRange::from_fn(|age| {
-                age.select_mut(&mut worker.supplies)
-                    .get(index)
-                    .expect("validated age supply range")
-            });
-            let wakefulness = weights(index, &mut worker.cointime, &supplies);
-            let mobility = weights(index, &mut worker.coinflow, &supplies);
+            let wakefulness = collect_cohort_weights(height, &mut worker.cointime);
+            let mobility = collect_cohort_weights(height, &mut worker.coinflow);
             result.evaluate(
                 calibrations,
                 spot,

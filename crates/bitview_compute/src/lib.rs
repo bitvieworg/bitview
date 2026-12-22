@@ -11,7 +11,7 @@ mod traits;
 mod weighted;
 
 pub use cohort_accounting::{CohortAccounting, collect_age_range};
-pub use cohort_weight::{collect_cohort_weights, resolve_cohort_weight};
+pub use cohort_weight::{cohort_weight, collect_cohort_weights};
 pub use days::{day_closes, prepare_days};
 pub use prepare::{
     Inputs, WRITE_INTERVAL, par_waves, prepare_computed, run_tail, try_join, undo_chunks,
