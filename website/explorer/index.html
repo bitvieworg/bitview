@@ -645,17 +645,20 @@
         flex-wrap: wrap;
         align-items: baseline;
         gap: 4px 12px;
-        margin: 18px 0 0 -4px;
+        margin-top: 18px;
         b {
+          /* The big digit's side bearing: its stroke, not its box, lines up with the text under it. */
+          margin-left: -4px;
           font-size: 104px;
           font-weight: 400;
           letter-spacing: -0.03em;
           line-height: 0.9;
         }
+        /* (Their own line at any width: beside the empty number they'd drop under it once it lands.) */
         span {
+          width: 100%;
           color: var(--soft);
           font-size: 20px;
-          white-space: nowrap;
         }
       }
       .week {
@@ -1940,7 +1943,7 @@
     <div class="card" id="card" hidden></div>
     <script type="module">
       import { logo as poolLogo } from "/assets/pools/logos.js";
-      import { ceilRate, entryRate, GETS_IN, rateNum, rateWithin } from "/modules/fee-rate/index.js";
+      import { ceilRate, cheapestRate, LIKELY, RATE_SAYS, rateNum } from "/modules/fee-rate/index.js";
       import { BitviewClientBase } from "/modules/bitview-client/core.js";
       // Reads stay on the server that answered: a forming block's diffs follow its copy.
       const client = new BitviewClientBase({ baseUrl: location.origin, memCache: false, browserCache: false });
@@ -2251,9 +2254,10 @@
         return () => (running ??= read().finally(() => (running = null)));
       }
       const readProjected = alone(async () => {
-        const [projected, mempool] = await Promise.all([get("/v1/fees/mempool-blocks"), get("/mempool")]);
+        const [projected, mempool, fees] = await Promise.all([get("/v1/fees/mempool-blocks"), get("/mempool"), get("/v1/fees/precise")]);
         state.projected = projected;
         state.mempool = mempool;
+        state.fees = fees;
         if (!state.booted) return;
         drawHome().catch(() => {});
         if (state.view?.kind === "block" && /^next-\d+$/.test(state.view.ref)) viewQueued(Number(state.view.ref.slice(5)), true).catch(() => {});
@@ -2350,8 +2354,9 @@
         }
       });
 
-      const entry = (b) => entryRate(b, state.mempool);
-      const within = (n) => rateWithin(state.projected, state.mempool, n);
+      const cheapest = (b) => cheapestRate(b, state.mempool);
+      // What a waiting package lacks of the recommended rate, in sats: 0 once it pays it.
+      const lacks = (rate, vsize) => Math.max(0, Math.ceil((state.fees.fastestFee - rate) * vsize - 1e-6));
       const paymentSats = (r) => Math.ceil(r * PAYMENT - 1e-9);
       const paymentCost = (r) => (state.price ? cost((paymentSats(r) / 1e8) * state.price) : `${int(paymentSats(r))} sats`);
 
@@ -2367,7 +2372,7 @@
           <div class="focus forming">
             <div class="lead">
               <p class="lead-kicker"><span class="chip live" id="forming">Forming</span></p>
-              <p class="answer"><b id="answer">&nbsp;</b><span>${GETS_IN}</span></p>
+              <p class="answer"><b id="answer">&nbsp;</b><span>${RATE_SAYS}</span></p>
               <p class="lead-lede" id="say">&nbsp;</p>
               <dl class="lead-figs" id="alts">${fig("&nbsp;", "&nbsp;").repeat(4)}</dl>
               <p class="lead-note" id="chainsay">&nbsp;</p>
@@ -2377,7 +2382,7 @@
           </div>
           <section class="lower" aria-label="What it took to get in, each hour of the past week">
             <div class="sechead"><h2>The past week</h2></div>
-            <figure class="week"><svg id="week" role="img" aria-label="Each hour's cheapest way into a block over the past week, against what gets in now"></svg><figcaption id="week-say">&nbsp;</figcaption></figure>
+            <figure class="week"><svg id="week" role="img" aria-label="Each hour's cheapest way into a block over the past week, against the next block's cheapest now"></svg><figcaption id="week-say">&nbsp;</figcaption></figure>
           </section>`;
         paintChain(chain);
         map.mount($("map"), (i, t) => go(url.tx(t.txid)));
@@ -2409,7 +2414,7 @@
         if (!svg || !w || !w.lows.length || !state.projected.length) return;
         const W = svg.clientWidth;
         const H = svg.clientHeight;
-        const now = within(1);
+        const now = ceilRate(cheapest(state.projected[0]));
         // Some pools take nothing under 1 sat/vB: one block's cheapest is what that pool took.
         const t1 = nowS();
         const t0 = t1 - 7 * 86400;
@@ -2444,7 +2449,7 @@
         const cheaper = values.filter((r) => r < now).length / values.length;
         const pct = (f) => `${nf(0).format(f * 100)}%`;
         $("week-say").innerHTML = `Each hour's estimated cheapest way in: <b>${rateNum(Math.min(...values))}</b> to <b>${rate(Math.max(...values))}</b>.${
-          dearer > cheaper ? ` Now is cheaper than ${pct(dearer)} of those hours.` : cheaper > dearer ? ` Now is dearer than ${pct(cheaper)} of those hours.` : ""
+          dearer > cheaper ? ` The next block's cheapest now, ${rate(now)}, is lower than in ${pct(dearer)} of those hours.` : cheaper > dearer ? ` The next block's cheapest now, ${rate(now)}, is higher than in ${pct(cheaper)} of those hours.` : ""
         }`;
       }
       function drawForming() {
@@ -2456,14 +2461,14 @@
           const fresh = state.next.txs.filter((t) => t.born && performance.now() - t.born < 60000).length;
           $("next-caption").innerHTML = `<b>${int(s.nTx)}</b> transactions${fresh ? `, ${int(fresh)} just in` : ""}`;
         }
-        if (!state.mempool || !state.projected.length) return;
-        const r = within(1);
+        if (!state.fees) return;
+        const [r, half, hour] = [state.fees.fastestFee, state.fees.halfHourFee, state.fees.hourFee].map(ceilRate);
         const m = state.mempool;
         $("answer").textContent = rateNum(r);
-        $("say").innerHTML = `<b>${paymentCost(r)}</b> for a simple payment, in this block, about ten minutes away.`;
+        $("say").innerHTML = `<b>${paymentCost(r)}</b> for a simple payment.`;
         $("alts").innerHTML =
-          fig("Within 30 minutes", rateU(within(3)), paymentCost(within(3))) +
-          fig("Within an hour", rateU(within(6)), paymentCost(within(6))) +
+          fig("Likely within 30 min", rateU(half), paymentCost(half)) +
+          fig("In no hurry", rateU(hour), paymentCost(hour)) +
           (s ? fig("In it so far", `${int(s.nTx)}${unit("txs")}`, `${btc(s.totalFees)}\u00a0BTC in fees${state.price ? `, ${usd((s.totalFees / 1e8) * state.price)}` : ""}`) : fig("In it so far", "&nbsp;")) +
           fig("Waiting", `${int(m.count)}${unit("txs")}`, `${nf(1).format(m.vsize / 1e6)} blocks of them`);
         const d = state.difficulty;
@@ -2801,7 +2806,7 @@
                             <h2 class="lead-title">The ${nth(n + 1)} block to come</h2>
               <p class="lead-lede">In about ${span((n + 1) * 600)}, if the mempool stays as it is.</p>
               <dl class="lead-figs">
-                ${fig("To get in", rateU(ceilRate(entry(b))), `${paymentCost(entry(b))} a payment`)}
+                ${fig("Cheapest in it", rateU(ceilRate(cheapest(b))), `${paymentCost(cheapest(b))} a payment`)}
                 ${fig("Transactions", int(b.nTx), vbytes(b.blockVSize))}
                 ${fig("Fees", btcU(b.totalFees), state.price ? usd((b.totalFees / 1e8) * state.price) : "")}
                 ${fig("Median fee", rateU(b.medianFee), `${rateNum(b.feeRange[0])} to ${rate(b.feeRange.at(-1))}`)}
@@ -3037,7 +3042,7 @@
           sum += vs;
           while (sum >= (cut.length + 1) * 1e6 && cut.length < state.projected.length) cut.push(r);
         }
-        return (i) => (i === 0 ? entry(state.projected[0]) : (cut[i] ?? entry(state.projected[i])));
+        return (i) => (i === 0 ? cheapest(state.projected[0]) : (cut[i] ?? cheapest(state.projected[i])));
       }
       const SHARES = [0.1, 0.15, 0.25, 0.25, 0.15, 0.1]; // between its 7 fee percentiles: min, 10, 25, 50, 75, 90, max
       function bandsOf(b, size) {
@@ -3102,17 +3107,24 @@
           k.stuck = !k.inNext && t.effective <= 0;
           k.eta = nowS() + (k.place + 1) * 600;
           k.settleEta = k.eta + (SETTLE - 1) * 600;
-          k.need = entry(state.projected[0]);
-          k.bump = k.inNext ? 0 : Math.max(0, Math.ceil((k.need - t.effective) * t.package));
+          k.package = t.package;
+          k.bump = lacks(t.effective, t.package);
           k.bumpUsd = usdAt(k.bump, state.price);
-          k.title = k.inNext ? "In the next block" : k.stuck ? "Paying nothing" : k.far ? "Far back in the queue" : `About ${k.place + 1} blocks away`;
+          // Under the recommended rate its place in the queue is its best case.
+          k.low = k.bump > 0;
+          const away = `${k.place + 1} blocks away`;
+          k.title = k.inNext ? (k.low ? "In line for the next block" : "In the next block") : k.stuck ? "Paying nothing" : k.far ? "Far back in the queue" : k.low ? `${away} at best` : `About ${away}`;
           k.lede = k.inNext
-            ? `About ten minutes from now, around ${clockTime(k.eta)}.`
+            ? k.low
+              ? "It pays less than recommended, so it may wait longer."
+              : `About ten minutes from now, around ${clockTime(k.eta)}.`
             : k.stuck
               ? "It gets into a block only with a transaction spending it that pays for both."
               : k.far
               ? `${nf(1).format(k.ahead / 1e6)} blocks of transactions pay more. ${span((k.place + 1) * 600)} at best.`
-              : `Around ${clockTime(k.eta)}, if nothing paying more comes first.`;
+              : k.low
+                ? `Around ${clockTime(k.eta)} at the earliest: it pays less than recommended.`
+                : `Around ${clockTime(k.eta)}, if nothing paying more comes first.`;
           return k;
         }
         const block = t.blocks?.[0];
@@ -3197,9 +3209,9 @@
           if (k.stuck) return rows;
           const takes = takesFrom();
           if (k.place > 0)
-            rows.push({ kind: "strip", come: Array.from({ length: k.slot }, (_, i) => i), more: k.place - k.slot, n: k.place, say: `${plural(k.place, "block")} ahead of it`, sub: `taking from ${rates(takes(k.slot - 1), takes(0))}` });
+            rows.push({ kind: "strip", come: Array.from({ length: k.slot }, (_, i) => i), more: k.place - k.slot, n: k.place, say: `${plural(k.place, "block")} ahead of it`, sub: `cheapest ${rates(takes(k.slot - 1), takes(0))}` });
           rows.push(
-            moment(k.eta, "come", k.far ? "In a block, at best" : "In a block", k.far ? `about the ${nth(k.place + 1)} block to come` : `the ${k.place ? nth(k.place + 1) : "next"} block, which takes from ${rate(ceilRate(takes(k.slot)))}`, { slot: k.slot, hit: true }),
+            moment(k.eta, "come", k.far || k.low ? "In a block, at best" : "In a block", k.far ? `about the ${nth(k.place + 1)} block to come` : `the ${k.place ? nth(k.place + 1) : "next"} block, whose cheapest is ${rate(ceilRate(takes(k.slot)))}`, { slot: k.slot, hit: true }),
           );
           rows.push({ kind: "strip", ghosts: SETTLE - 1, n: SETTLE - 1, say: `${SETTLE - 1} more blocks`, sub: "each one more confirmation" });
           rows.push(moment(k.settleEta, "dot", "Settled", `${SETTLE} confirmations`));
@@ -3267,7 +3279,7 @@
             <h2 class="lead-title">${k.title}</h2>
             <p class="lead-lede">${k.lede}</p>
             ${state.alike.has(k.txid) ? alikeNote(state.alike.get(k.txid), "the address you came from") : ""}
-            ${W && !k.inNext ? `<p class="lead-act"><b>${bump} more gets it into the next block.</b>Its sender can raise the fee, or its receiver can spend it with a fee that covers both.</p>` : ""}
+            ${k.low ? `<p class="lead-act"><b>${bump} more, and it's ${LIKELY}.</b>Its sender can raise the fee, or its receiver can spend it with a fee that covers both.</p>` : ""}
             ${W ? `<p class="lead-note">Not final until it's in a block: ${k.signals ? "it signals that its sender may replace it" : "its sender can still replace it"}.</p>` : `<p class="lead-note${k.say ? "" : " held"}">${k.say}</p>`}
             <dl class="lead-figs">
               ${fig("Moved", btcU(k.value), k.state === "replaced" ? "" : k.valueUsd !== null ? usd(k.valueUsd) : k.coins)}
@@ -3296,7 +3308,7 @@
               r.mark === "block"
                 ? `<a class="tsq" href="${url.block(r.b.height)}" data-block="${r.b.height}" aria-label="Block ${int(r.b.height)}"></a>`
                 : r.mark === "come"
-                  ? `<a class="tsq come" href="${url.ahead(r.slot)}" data-slot="${r.slot}" aria-label="The block it should get into"></a>`
+                  ? `<a class="tsq come" href="${url.ahead(r.slot)}" data-slot="${r.slot}" aria-label="The block it's in line for"></a>`
                   : `<i class="tdot"></i>`;
             const href = r.href ?? (r.mark === "block" ? url.block(r.b.height) : null);
             const list = r.list
@@ -3337,7 +3349,7 @@
         const inNext = !!state.next?.txs.some((x) => x.txid === k.txid);
         const place = inNext ? 0 : Math.max(1, Math.floor(aheadOf(k.effective) / 1e6));
         const root = (await get(`/v1/tx/${k.txid}/rbf`).catch(() => null))?.replacements?.tx.txid;
-        if (state.view === v && (inNext !== k.inNext || place !== k.place || (root && root !== k.txid))) render();
+        if (state.view === v && (inNext !== k.inNext || place !== k.place || lacks(k.effective, k.package) !== k.bump || (root && root !== k.txid))) render();
       }
       async function viewTx(txid) {
         const v = state.view;

@@ -991,7 +991,7 @@
       /** What each answer says in its row. */
       const SAY = {
         tip: (/** @type {number} */ b) => `block ${grouped.format(b)}`,
-        fees: (/** @type {any} */ b) => `${b.fastestFee} sat/vB, next block`,
+        fees: (/** @type {any} */ b) => `${b.fastestFee} sat/vB, rounded up`,
         mempool: (/** @type {any} */ b) => `${grouped.format(b.count)} txs waiting`,
         // The id is picked by hand, and so is its unit: realized_price, as it's also the line the weave lights first.
         realized: (/** @type {number} */ b) => `${worded(b, "Dollars")} coins' average cost`,

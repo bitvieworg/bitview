@@ -7,8 +7,7 @@
       {
         const first = {
           prices: "/api/v1/prices",
-          projected: "/api/v1/fees/mempool-blocks",
-          mempool: "/api/mempool",
+          fees: "/api/v1/fees/precise",
           tip: "/api/blocks/tip/height",
           blocks: "/api/v1/blocks",
           pools: "/api/v1/mining/pools/1w",
@@ -830,7 +829,8 @@
           box-shadow: 0 0 0 3px color-mix(in oklab, var(--brand), transparent 80%);
         }
 
-        @media (max-width: 519px) {
+        /* No room for it and its words: a narrow phone, and the one-row header until it's wide enough. */
+        @media (max-width: 519px), (900px <= width < 1000px) {
           .fee {
             display: none;
           }
@@ -2679,7 +2679,7 @@
     <script type="module">
       // @ts-check
       import { LOGOS, logo as poolLogo } from "/assets/pools/logos.js";
-      import { GETS_IN, rateNum, rateWithin } from "/modules/fee-rate/index.js";
+      import { ceilRate, RATE_SAYS, rateNum } from "/modules/fee-rate/index.js";
       const $ = (/** @type {string} */ id) => /** @type {HTMLElement} */ (document.getElementById(id));
       const banner = (/** @type {string} */ id) => import.meta.resolve(`/assets/home/banners/${id}.webp`), poster = (/** @type {string} */ id) => import.meta.resolve(`/assets/home/covers/${id}.webp`);
       const reduced = matchMedia("(prefers-reduced-motion: reduce)").matches;
@@ -3314,10 +3314,10 @@
             refresh("oracle");
             refresh("stack");
           }).then((ok) => ok || forget("oracle", "stack")),
-          // The Explorer's number and words, from the same two reads.
-          part("fees-panel", Promise.all([read(early.projected), read(early.mempool)]), ([projected, mempool]) => {
-            $("fee").textContent = rateNum(rateWithin(projected, mempool, 1));
-            $("fee-unit").textContent = GETS_IN;
+          // The Explorer's number and words, from the same read.
+          part("fees-panel", read(early.fees), (fees) => {
+            $("fee").textContent = rateNum(ceilRate(fees.fastestFee));
+            $("fee-unit").textContent = RATE_SAYS;
           }),
           read(early.tip, "text").then((h) => document.querySelectorAll(".api-answer").forEach((e) => (e.textContent = grouped(Number(h)))), () => document.querySelectorAll(".api-answer").forEach((e) => (e.textContent = "not answering"))),
           read(early.blocks).then((list) => {
