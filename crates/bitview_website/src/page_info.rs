@@ -18,7 +18,7 @@ use explorer::Explorer;
 
 use crate::{
     cards,
-    website::{self, EMBEDDED, File, Made, hash},
+    website::{self, EMBEDDED, File, Made, ORIGIN, Routes, hash},
 };
 
 const NAME: &str = "page-info.json.gz";
@@ -56,7 +56,8 @@ pub(crate) fn twin_page(address: &str) -> Option<&str> {
 struct Source {
     title: String,
     description: String,
-    canonical: String,
+    /// Its own address in full: its canonical, unless it's a section of a page.
+    address: String,
     json_ld: String,
     markdown: String,
     image: Option<String>,
@@ -83,7 +84,7 @@ impl From<Written> for Source {
         Self {
             title: written.title,
             description: written.description,
-            canonical: written.canonical,
+            address: written.canonical,
             json_ld: written.json_ld.to_string(),
             markdown: written.markdown,
             image,
@@ -247,6 +248,9 @@ impl Pages {
                 } else {
                     format!("/{folder}")
                 };
+                // A listed address is a section of its folder's page, near all of it the page's own words: the page is
+                // the one to index.
+                let whole = (template.routes == Some(Routes::Listed)).then(|| format!("{ORIGIN}{prefix}/"));
                 let mut pages = HashMap::with_capacity(sources.len());
                 for (address, source) in sources {
                     if !address.starts_with('/') || address.contains(['?', '#']) {
@@ -265,7 +269,7 @@ impl Pages {
                     };
                     let page = Page {
                         card,
-                        ..Page::new(source, template.hash, image.as_deref())
+                        ..Page::new(source, whole.as_deref(), template.hash, image.as_deref())
                     };
                     if pages.insert(address.clone(), page).is_some() {
                         return Err(format!("{address}: two pages at this address").into());
@@ -426,15 +430,17 @@ fn slots(html: &str) -> Result<Slots> {
     Ok((head, body))
 }
 
-/// What a page's head says of it: its title and description, its address if it's known, and its card if it's its own.
-fn head(title: &str, description: &str, canonical: Option<&str>, image: Option<&str>) -> String {
+/// What a page's head says of it: its title and description, its address if it's known (`whole`'s its canonical, if it's
+/// a section of that page), and its card if it's its own.
+fn head(title: &str, description: &str, address: Option<&str>, whole: Option<&str>, image: Option<&str>) -> String {
     let title = escape(title);
     let description = escape(description);
     let mut head = format!(
         "\n<title>{title}</title>\n<meta name=\"description\" content=\"{description}\">\n<meta property=\"og:title\" content=\"{title}\">\n<meta property=\"og:description\" content=\"{description}\">\n"
     );
-    if let Some(canonical) = canonical.map(escape) {
-        head.push_str(&format!("<link rel=\"canonical\" href=\"{canonical}\">\n<meta property=\"og:url\" content=\"{canonical}\">\n"));
+    if let Some(address) = address {
+        let [canonical, address] = [whole.unwrap_or(address), address].map(escape);
+        head.push_str(&format!("<link rel=\"canonical\" href=\"{canonical}\">\n<meta property=\"og:url\" content=\"{address}\">\n"));
     }
     if let Some(image) = image {
         head.push_str(&format!("<meta property=\"og:image\" content=\"{}\">\n", escape(image)));
@@ -444,10 +450,10 @@ fn head(title: &str, description: &str, canonical: Option<&str>, image: Option<&
 
 impl Page {
     /// A page's content as written into its folder's index, and its validators: the page's from the index's hash and
-    /// what is written in, so no page is rendered to name it.
-    fn new(source: Source, template_hash: &str, image: Option<&str>) -> Self {
-        let mut head = head(&source.title, &source.description, Some(&source.canonical), image);
-        let twin = escape(&twin(&source.canonical));
+    /// what is written in, so no page is rendered to name it. `whole` is the page it's a section of, if it is one.
+    fn new(source: Source, whole: Option<&str>, template_hash: &str, image: Option<&str>) -> Self {
+        let mut head = head(&source.title, &source.description, Some(&source.address), whole, image);
+        let twin = escape(&twin(&source.address));
         // JSON inside a script is raw text: escaping '<' prevents any case of </script> ending it.
         let json = source.json_ld.replace('<', "\\u003c");
         head.push_str(&format!(

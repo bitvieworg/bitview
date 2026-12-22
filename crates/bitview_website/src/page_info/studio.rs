@@ -109,7 +109,7 @@ fn pages(facts: &[u8], origin: &str) -> Result<Sources> {
             ),
             title,
             description,
-            canonical,
+            address: canonical,
             image: Some(image.clone()),
         },
     )];
@@ -131,7 +131,7 @@ fn pages(facts: &[u8], origin: &str) -> Result<Sources> {
             ),
             title: section.title.clone(),
             description: section.description.clone(),
-            canonical,
+            address: canonical,
             image: Some(image.clone()),
         };
         pages.push((section.address.clone(), source));
@@ -188,7 +188,7 @@ fn pages(facts: &[u8], origin: &str) -> Result<Sources> {
         let source = Source {
             title: preset.title,
             description: preset.description,
-            canonical,
+            address: canonical,
             json_ld,
             markdown,
             image: None,

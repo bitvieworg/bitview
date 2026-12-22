@@ -157,7 +157,7 @@ impl Explorer {
         let is_hash = place.kind == "block" && place.id.len() == 64;
         let canonical = (!is_hash).then(|| format!("{ORIGIN}{address}"));
         let image = self.cards.then(|| cards::image(&address));
-        let head = head(&title, &description, canonical.as_deref(), image.as_deref());
+        let head = head(&title, &description, canonical.as_deref(), None, image.as_deref());
         let tag = hash([self.hash, "\0", &head].concat().as_bytes());
         Placed { explorer: self, head, tag }
     }

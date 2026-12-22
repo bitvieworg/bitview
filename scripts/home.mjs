@@ -498,8 +498,8 @@ const wordsOf = (markup, where) => plain(markup.replace(/<br\b[^>]*>|(?<=<\/\w+>
  * first child to keep the tallest wording's height, and the touch wording written beside the pointer's. @param {string} markup */
 const told = (markup) => new HTMLRewriter().on('[aria-hidden="true"], .room > :not(:first-child), .for-touch', { element: (e) => void e.remove() }).transform(markup);
 /** A paragraph a script has yet to finish, never a description: written live (data-say), a number's room in it unseen
- * (`unsaid`), or a dash where one goes. */
-const UNFILLED = /data-say|\bclass="[^"]*\bunsaid\b|<(\w+)\b[^>]*>\s*[–—]\s*<\/\1>/;
+ * (`unsaid`, data-room), or a dash where one goes. */
+const UNFILLED = /data-say|data-room|\bclass="[^"]*\bunsaid\b|<(\w+)\b[^>]*>\s*[–—]\s*<\/\1>/;
 /** A number not yet written, as room is kept for one (00.0%, 0.00M, 0,000, 00 Sep 0000): no true value is written so. */
 const PLACEHOLDER = /(?<![\w.,:])(?:0(?:0|,\d)(?![\d,]*:)|0\.0+(?!\d))/;
 /** A description's length at most: a search result's. A first sentence that fits, else cut at a word. @param {string} text */
