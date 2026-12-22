@@ -33,12 +33,25 @@ All notable changes to Bitview will be documented in this file.
 - `/health` answers `"service": "bitview"` (was `"brk"`): a monitor or script matching the old value needs the new one.
 - `/api/server/disk` answers `bitview` and `bitview_bytes`; `brk` and `brk_bytes` hold the same values, deprecated,
   and are answered until at least June 2027.
+- Address transaction pages (`/api/address/{address}/txs`, `/txs/chain`, `/txs/chain/{after_txid}`, `/txs/mempool`):
+  large ones are sent in chunks while they are written, without `Content-Length`, and a failure partway through closes
+  the connection instead of answering an error. `HEAD` on these routes no longer sends `Content-Length`.
+- `/api/tx/{txid}/raw` and `/hex` check the transaction's hash against the block file: a damaged file answers 500 instead
+  of wrong bytes.
 
 ### Performance
 
 - `/api/blocks`, `/api/blocks/{height}` and `/api/block/{hash}` are answered from the stored block rows and no longer read
   the block files: about 28% faster in memory and 14-17% faster cold (medians, M4). Their answers are unchanged.
 - `/health` answers without handing over to a worker thread: its slowest 1% beside a heavy load goes from 827 to 600 µs.
+- Address transaction pages (the four routes above) are faster. Medians on a Mac mini M6, warm: 1,101 to 1,557 requests a
+  second for one client (slowest 1% 13.7 to 7.7 ms) and 6,311 to 10,556 for 64 (53.1 to 28.6 ms); cold: 539 to 596 for
+  one and 3,248 to 3,972 for 64. Addresses not asked for in the last minute: 1,028 to 1,236 for one client, 3,913 to
+  9,068 for 16 and 3,906 to 12,594 for 64. Pages of several megabytes start arriving after 1.0 ms instead of 17.7. The
+  server's peak memory under this load goes from 4,760 to 3,920 MiB.
+- Large answers in flight share a 64 MiB budget counted by size, where 8 of any size filled it: fewer 504s when many are
+  asked for at once.
+- The server reads the finished `blk*.dat` files instead of mapping them. Bitcoin Core must still keep them all.
 
 ## [v2026.12.2](https://github.com/bitvieworg/bitview/releases/tag/v2026.12.2) - 2026-12-21
 
