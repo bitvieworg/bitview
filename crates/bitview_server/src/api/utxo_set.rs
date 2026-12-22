@@ -85,35 +85,33 @@ pub(super) fn add_routes(router: ApiRouter<AppState>) -> ApiRouter<AppState> {
             state.respond_utxo_set(&headers, None, query).await
         },
         |op| op.id("get_utxo_set_latest").tag(tags::UTXO_SET).summary("Latest UTXO set")
-            .description("The UTXO set after the latest published block, in the layout of \
-                `GET /api/utxo-set/{point}`. `?index=day1` gives today's unspent coins by the UTC day they \
-                last moved, about 120 KB instead of 12.6 MB.")
+            .description("What is still unspent of each block's outputs (the UTXO set), how many and how much bitcoin, as of the \
+                latest block. The layout is that of `GET /api/utxo-set/{point}`. `?index=day1` gives it by the UTC day \
+                the coins last moved, about 120 KB instead of 12.6 MB.")
             .json_response::<UtxoSet>().not_modified().not_found(),
     )).api_route("/api/utxo-set/{point}", get_with(
         async |headers: HeaderMap, Path(path): Path<HeightOrDateParam>, Query(query): Query<UtxoSetQuery>, RequestState(state): RequestState| {
             state.respond_utxo_set(&headers, Some(path.point), query).await
         },
         |op| op.id("get_utxo_set").tag(tags::UTXO_SET).summary("UTXO set at block height or date")
-            .description("The UTXO set after a block (`840000`) or after the last published \
-                block of a UTC day (`YYYY-MM-DD`), by creation height. Returns \
-                `{ height, hash, date, count, supply, origins }`; entry `i` of \
-                `origins.count` and `origins.supply` (BTC) is what remains unspent of \
-                block `i`'s outputs: about 12.6 MB. With `index`, entry `i` is what remains of the \
-                outputs created in period `i` instead, 0 for a period without any: at `day1` \
-                (about 120 KB), period 0 is 1 January 2009, two days before the first block, and the last one \
-                the point's own day so far.")
+            .description("What was still unspent of each block's outputs (the UTXO set), how many and how much bitcoin, after a \
+                given block or day. The point is a block (`840000`) or a UTC day (`YYYY-MM-DD`), read after its last \
+                published block. Returns `{ height, hash, date, count, supply, origins }`; entry `i` of `origins.count` \
+                and `origins.supply` (BTC) is what remains unspent of block `i`'s outputs: about 12.6 MB. With `index`, \
+                entry `i` is what remains of the outputs created in period `i` instead, 0 for a period without any: at \
+                `day1` (about 120 KB), period 0 is 1 January 2009, two days before the first block, and the last one the \
+                point's own day so far.")
             .json_response::<UtxoSet>().not_modified().not_found(),
     )).api_route("/api/utxo-set/{point}/diff", get_with(
         async |headers: HeaderMap, Path(path): Path<HeightOrDateParam>, _: Empty, RequestState(state): RequestState| {
             state.respond_utxo_set_point(&headers, Some(path.point), "a".to_owned(), |_, point| point.diff_json()).await
         },
         |op| op.id("get_utxo_set_diff").tag(tags::UTXO_SET).summary("UTXO set changes of a block or date")
-            .description("What a block (`840000`) or a UTC day's published blocks \
-                (`YYYY-MM-DD`) changed in the UTXO set. Returns `{ first, last, hash, date, created, spent }`: \
-                `created` has one row per block, `spent` one row per creation height, \
-                each as columnar `height`, `count` and `supply` (BTC). The set \
-                after block `first - 1` plus `created` minus `spent` is the set after \
-                block `last`.")
+            .description("The outputs a block or a UTC day created and spent: what it changed in the UTXO set, the outputs still \
+                unspent. The point is a block (`840000`) or a day's published blocks (`YYYY-MM-DD`). Returns `{ first, \
+                last, hash, date, created, spent }`: `created` has one row per block, `spent` one row per creation \
+                height, each as columnar `height`, `count` and `supply` (BTC). The set after block `first - 1` plus \
+                `created` minus `spent` is the set after block `last`.")
             .json_response::<UtxoSetDiff>().not_modified().not_found(),
     ))
 }

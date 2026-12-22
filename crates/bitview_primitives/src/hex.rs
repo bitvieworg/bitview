@@ -5,7 +5,7 @@ use derive_more::{From, Into};
 use schemars::JsonSchema;
 use serde::{Deserialize, Serialize};
 
-/// Hex-encoded data as a JSON string.
+/// Bytes as lowercase hexadecimal text, two characters a byte.
 #[derive(Debug, Clone, Serialize, Deserialize, From, Into)]
 #[cfg_attr(feature = "schemars", derive(JsonSchema))]
 #[serde(transparent)]

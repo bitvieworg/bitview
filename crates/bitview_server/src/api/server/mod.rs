@@ -44,11 +44,12 @@ pub(super) fn add_routes(router: ApiRouter<AppState>) -> ApiRouter<AppState> {
             Ok(response)
         },
         |op| op.id("get_health").tag(tags::SERVER).summary("Health check")
-            .description("Local health and query-readiness check. Returns server identity, uptime, and the sync status of `GET /api/server/sync`, without a bitcoind round-trip. `status` says the server answers, whatever `blocks_behind` is. Reads the published prefix during processing; an empty index returns 503 `state_updating` at once. Responses are not cached.")
+            .description("Whether the server is up, with its version, its uptime and how far its data is behind the chain. That last part is the answer of `GET /api/server/sync`. No request asks the Bitcoin node. `status` says the server answers, whatever `blocks_behind` is. While a block is being processed it reads the last published state; an empty index answers 503 `state_updating` at once. Answers are not cached.")
             .json_response::<Health>(),
     )).api_route("/version", get_with(
         version,
         |op| op.id("get_version").tag(tags::SERVER).summary("API version")
+            .description("The version of Bitview the server runs: a release's number, or the short id of the commit it was built from.")
             .json_response::<ServerVersion>().not_modified(),
     )).api_route("/api/server/sync", get_with(
         async |headers: HeaderMap, _: Empty, RequestState(state): RequestState| -> Result<Response> {
@@ -62,8 +63,9 @@ pub(super) fn add_routes(router: ApiRouter<AppState>) -> ApiRouter<AppState> {
             Ok(state.respond_now(&headers, Answer::json(tag, move |_| Ok(sync))))
         },
         |op| op.id("get_sync_status").tag(tags::SERVER).summary("Sync status")
-            .description("Returns a coherent local index snapshot and the Bitcoin Core tip height the server last saw: \
-                it looks for a new tip every second and no request asks the node. The two heights differ while a new block is being indexed.")
+            .description("How far the server's data is behind the Bitcoin chain: the last block it has indexed and the last one \
+                its node has seen. The server looks for a new block at its node every second, and no request asks the \
+                node. The two heights differ while a new block is being indexed; the answer is one snapshot.")
             .json_response::<SyncStatus>().not_modified(),
     )).api_route("/api/server/logs", get_with(
         logs::get,
@@ -76,7 +78,7 @@ pub(super) fn add_routes(router: ApiRouter<AppState>) -> ApiRouter<AppState> {
     )).api_route("/api/server/disk", get_with(
         disk::get,
         |op| op.id("get_disk_usage").tag(tags::SERVER).summary("Disk usage")
-            .description("Returns the bytes Bitview's data takes on disk and the bytes of the node's block files. Bitview's total is its indexer stores' table files as the stores track them, plus the allocated bytes (file lengths on non-Unix platforms) of every other file in its data directory, the server's own logs left out, measured when the server starts and after each indexed block. The node's total is its own estimate (`getblockchaininfo`'s `size_on_disk`: block and undo files, without its block index), as of the node's last new tip. No request reads the filesystem or asks the node. The ETag is made from both totals.")
+            .description("How much disk space Bitview's data and the Bitcoin node's block files take, in bytes. Bitview's total is its indexer stores' table files as the stores track them, plus the allocated bytes (file lengths on non-Unix platforms) of every other file in its data directory, the server's own logs left out, measured when the server starts and after each indexed block. The node's total is its own estimate (`getblockchaininfo`'s `size_on_disk`: block and undo files, without its block index), as of the node's last new tip. No request reads the filesystem or asks the node. The ETag is made from both totals.")
             .json_response::<DiskUsage>().not_modified(),
     ))
 }

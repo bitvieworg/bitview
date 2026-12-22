@@ -52,7 +52,7 @@ pub struct ReplacementNode {
     pub replaces: Vec<ReplacementNode>,
 }
 
-/// Response body for `GET /api/v1/tx/:txid/rbf`. Both fields are null
+/// Response body for `GET /api/v1/tx/{txid}/rbf`. Both fields are null
 /// when the tx has no known RBF history within the mempool monitor's
 /// graveyard retention window.
 #[derive(Debug, Clone, Serialize, Deserialize, JsonSchema)]
