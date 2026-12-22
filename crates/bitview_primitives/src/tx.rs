@@ -15,7 +15,7 @@ use crate::{
 #[derive(Debug, Clone, Deserialize)]
 #[cfg_attr(feature = "schemars", derive(JsonSchema))]
 pub struct Transaction {
-    /// Internal transaction index (brk-specific, not in mempool.space)
+    /// Internal transaction index (Bitview's own, not in mempool.space)
     #[cfg_attr(feature = "schemars", schemars(example = TxIndex::new(0)))]
     pub index: Option<TxIndex>,
 

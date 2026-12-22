@@ -1,6 +1,6 @@
 # bitview_error
 
-Error type shared by the Bitcoin Research Kit crates: failures from storage, RPC, encoding, IO and
+Error type shared by the Bitview crates: failures from storage, RPC, encoding, IO and
 parsing of stored data. `Result<T>` aliases `Result<T, Error>`.
 
 A few variants carry meaning their callers act on: invalid address or network input, an
