@@ -526,6 +526,7 @@ dependencies = [
  "bitview_primitives",
  "bitview_rpc",
  "bitview_store",
+ "hashbrown",
  "lz4_flex",
  "rapidhash",
  "rustc-hash",

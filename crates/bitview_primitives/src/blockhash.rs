@@ -12,7 +12,7 @@ use vecdb::Bytes;
 
 /// Double-SHA256 block-header hash, serialized in Bitcoin's conventional
 /// hexadecimal byte order.
-#[derive(Default, Debug, Deref, Clone, Copy, PartialEq, Eq, Hash)]
+#[derive(Default, Debug, Deref, Clone, Copy, PartialEq, Eq)]
 #[cfg_attr(feature = "schemars", derive(JsonSchema))]
 #[cfg_attr(feature = "storage", derive(Bytes))]
 #[repr(C)]

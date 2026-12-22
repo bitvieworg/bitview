@@ -253,11 +253,7 @@ impl TxGraveyard {
     /// Adds `txid` to `by`'s predecessors. If those were empty, `by` becomes a root scheduled from
     /// `at`, unless `by` is itself a version (its tree's root is the one scheduled).
     fn list(&mut self, txid: Txid, by: Txid, at: Moment, retention: &mut Retention) {
-        let predecessors = self
-            .predecessors_by_replacer
-            .shard_mut(&by)
-            .entry(by)
-            .or_default();
+        let predecessors = self.predecessors_by_replacer.get_or_insert_default(by);
         let first = predecessors.is_empty();
         predecessors.push(txid);
         if first

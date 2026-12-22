@@ -179,7 +179,7 @@ impl Snapshot {
     }
 
     fn idx_of_txid(&self, txid: &Txid) -> Option<TxIndex> {
-        self.txid_to_idx.get(txid).copied()
+        self.txid_to_idx.get(txid).map(|&index| TxIndex::from(index as usize))
     }
 
     /// Linearized chunk rate for a live tx. Recomputed each

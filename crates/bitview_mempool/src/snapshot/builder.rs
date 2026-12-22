@@ -1,18 +1,24 @@
 //! Build per-tx adjacency from the live `TxStore`, then linearize every component once: once in
 //! its lifetime, as a component unchanged since the last rebuild keeps its linearization.
 
-use std::mem;
+use std::{
+    hash::{BuildHasher, Hash, Hasher},
+    mem,
+};
 
 use bitview_cpfp::Cluster;
 use bitview_primitives::{Txid, Weight};
-use rapidhash::RapidHashMap;
-use rustc_hash::FxHashMap;
+use hashbrown::{HashTable, hash_table::Entry};
+use rapidhash::fast::RandomState;
+use rustc_hash::{FxBuildHasher, FxHashMap};
 use smallvec::SmallVec;
 
 use super::{SnapTx, Snapshot, TxIndex, cluster, partition::Chunks};
-use crate::stores::{TxStore, tx_store::TxRecord};
+use crate::stores::{TxStore, cow::CowMap, tx_store::TxRecord};
 
-pub type TxidIndex = RapidHashMap<Txid, TxIndex>;
+/// Each pooled txid's position in the store's order, which is the snapshot's: the store's own map,
+/// shared, as a clone copies none of it until the store writes.
+pub type TxidIndex = CowMap<Txid, u32, RandomState>;
 
 /// A component member's identity for the cache: its txid, policy weight and modified fee.
 type MemberId = (Txid, Weight, i64);
@@ -22,20 +28,30 @@ type MemberId = (Txid, Weight, i64);
 /// witness variant or a prevout fill can change the weight, an operator's delta the modified
 /// fee), so an unchanged one is reused as is. Only the components of the latest rebuild are kept.
 #[derive(Default)]
-pub struct ChunkCache(FxHashMap<Box<[MemberId]>, Linearized>);
+pub struct ChunkCache {
+    entries: HashTable<CacheEntry>,
+    hasher: FxBuildHasher,
+}
+
+struct CacheEntry {
+    /// The members' hash, kept so that growing hashes nothing again.
+    hash: u64,
+    /// Whether the current rebuild met it.
+    used: bool,
+    members: Box<[MemberId]>,
+    linearized: Linearized,
+}
 
 impl ChunkCache {
     /// `component`'s linearization, as positions in `members`: last rebuild's when its members are
-    /// unchanged, solved otherwise. `kept` receives it for the next rebuild, and it comes back
-    /// from there.
-    pub(super) fn linearized<'a>(
+    /// unchanged, solved otherwise.
+    pub(super) fn linearized(
         &mut self,
         txs: &[SnapTx],
         component: &[TxIndex],
         members: &mut Vec<(MemberId, TxIndex)>,
         graph: &mut Cluster,
-        kept: &'a mut Self,
-    ) -> &'a Linearized {
+    ) -> &Linearized {
         members.clear();
         members.extend(component.iter().map(|&m| {
             let t = &txs[m.as_usize()];
@@ -45,12 +61,36 @@ impl ChunkCache {
             )
         }));
         members.sort_unstable_by_key(|&(id, _)| id);
-        let id: Box<[MemberId]> = members.iter().map(|&(id, _)| id).collect();
-        let linearized = self
-            .0
-            .remove(&id)
-            .unwrap_or_else(|| Snapshot::linearize_component(txs, component, members, graph));
-        kept.0.entry(id).insert_entry(linearized).into_mut()
+        let mut hasher = self.hasher.build_hasher();
+        members.iter().for_each(|(id, _)| id.hash(&mut hasher));
+        let hash = hasher.finish();
+        let same = |entry: &CacheEntry| entry.members.iter().eq(members.iter().map(|(id, _)| id));
+        let entry = match self.entries.entry(hash, same, |entry| entry.hash) {
+            Entry::Occupied(occupied) => {
+                let entry = occupied.into_mut();
+                entry.used = true;
+                entry
+            }
+            Entry::Vacant(vacant) => vacant
+                .insert(CacheEntry {
+                    hash,
+                    used: true,
+                    members: members.iter().map(|&(id, _)| id).collect(),
+                    linearized: Snapshot::linearize_component(txs, component, members, graph),
+                })
+                .into_mut(),
+        };
+        &entry.linearized
+    }
+
+    /// Ends a rebuild: what it didn't use goes. A table left over four times what stays shrinks to
+    /// twice it, so a spike's peak is neither kept nor scanned by every later sweep.
+    pub(super) fn sweep(&mut self) {
+        self.entries.retain(|entry| mem::take(&mut entry.used));
+        let live = self.entries.len();
+        if self.entries.capacity() > 4 * live {
+            self.entries.shrink_to(2 * live, |entry| entry.hash);
+        }
     }
 }
 
@@ -82,10 +122,6 @@ impl Snapshot {
         cache: &mut ChunkCache,
     ) -> (Vec<SnapTx>, TxidIndex, Chunks) {
         let n = txs.len();
-        let mut txid_to_idx = TxidIndex::with_capacity_and_hasher(n, Default::default());
-        for (i, (txid, _)) in txs.records().enumerate() {
-            txid_to_idx.entry(*txid).or_insert(TxIndex::from(i));
-        }
         let modified_of = |txid: &Txid| {
             modified_fees
                 .binary_search_by(|(other, _)| other.cmp(txid))
@@ -102,7 +138,7 @@ impl Snapshot {
         for (i, (_, record)) in txs.records().enumerate() {
             let mut parents: SmallVec<[TxIndex; 2]> = SmallVec::new();
             for input in &record.tx.input {
-                if let Some(&parent) = txid_to_idx.get(&input.txid)
+                if let Some(parent) = txs.position(&input.txid).map(TxIndex::from)
                     && !parents.contains(&parent)
                 {
                     parents.push(parent);
@@ -113,7 +149,7 @@ impl Snapshot {
 
         Self::mirror_children(&mut snap_txs);
         let chunks = Self::linearize(&mut snap_txs, cache);
-        (snap_txs, txid_to_idx, chunks)
+        (snap_txs, txs.positions().clone(), chunks)
     }
 
     fn live_tx(record: &TxRecord, modified: Option<i64>) -> SnapTx {
@@ -152,7 +188,6 @@ impl Snapshot {
         let mut chunks = Chunks::default();
         let mut visited = vec![false; n];
         let mut graph = Cluster::default();
-        let mut kept = ChunkCache::default();
         let mut members: Vec<(MemberId, TxIndex)> = Vec::new();
         for seed in 0..n {
             if visited[seed] {
@@ -169,8 +204,7 @@ impl Snapshot {
             for &m in &component {
                 visited[m.as_usize()] = true;
             }
-            let linearized =
-                cache.linearized(snap_txs, &component, &mut members, &mut graph, &mut kept);
+            let linearized = cache.linearized(snap_txs, &component, &mut members, &mut graph);
             for positions in linearized.chunks() {
                 let txs = positions.iter().map(|&p| members[p as usize].1);
                 // Ordered by modified fees, shown by what the chunk pays.
@@ -182,7 +216,7 @@ impl Snapshot {
             }
             chunks.end_component();
         }
-        *cache = kept;
+        cache.sweep();
         chunks
     }
 

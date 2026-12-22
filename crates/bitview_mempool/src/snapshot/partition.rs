@@ -107,9 +107,8 @@ pub fn partition(
     cache: &mut ChunkCache,
 ) -> Projection {
     debug_assert!(num_blocks > 0);
-    let mut kept = ChunkCache::default();
-    let projection = pack(txs, chunks.clone(), num_blocks, cache, &mut kept);
-    *cache = kept;
+    let projection = pack(txs, chunks.clone(), num_blocks, cache);
+    cache.sweep();
     #[cfg(debug_assertions)]
     check_order(txs, &projection.blocks);
     projection
@@ -214,7 +213,6 @@ fn push_candidates(txs: &[SnapTx], chunks: &Chunks, cands: &mut Vec<Candidate>) 
 /// form, each linearized again and appended to `chunks` with its candidates. `pending` drops the
 /// touched components' candidates, takes the new ones and comes back in mining order; untouched
 /// components keep their chunks, candidates and places.
-#[allow(clippy::too_many_arguments)]
 fn split(
     txs: &[SnapTx],
     chunks: &mut Chunks,
@@ -223,7 +221,6 @@ fn split(
     touched: &[usize],
     consumed: &[bool],
     cache: &mut ChunkCache,
-    kept: &mut ChunkCache,
 ) {
     let mut is_touched = vec![false; chunks.components.len()];
     let mut graph = Cluster::default();
@@ -239,7 +236,7 @@ fn split(
                 .filter(|m| !consumed[m.as_usize()]),
         );
         for piece in pieces(txs, &rest, consumed) {
-            let linearized = cache.linearized(txs, &piece, &mut ids, &mut graph, kept);
+            let linearized = cache.linearized(txs, &piece, &mut ids, &mut graph);
             for positions in linearized.chunks() {
                 let chunk = positions.iter().map(|&p| ids[p as usize].1);
                 chunks.push_chunk(chunk.clone(), cluster::paid_rate(txs, chunk));
@@ -261,7 +258,6 @@ fn pack(
     mut chunks: Chunks,
     num_blocks: usize,
     cache: &mut ChunkCache,
-    kept: &mut ChunkCache,
 ) -> Projection {
     let mut blocks = Vec::new();
     let mut overflow = false;
@@ -392,7 +388,6 @@ fn pack(
             &selected_components,
             &consumed,
             cache,
-            kept,
         );
     }
     Projection { blocks, overflow }
