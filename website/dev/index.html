@@ -209,6 +209,10 @@
         line-height: 1.5;
         color: var(--soft);
       }
+      /* The one link that is a note of its own takes a finger's height. */
+      #run-your-own .note a {
+        padding: 14px 0;
+      }
       /* A phrase stays whole when it fits the line, and wraps inside itself when it's longer than the line. */
       .note span {
         display: inline-block;
@@ -223,9 +227,9 @@
         container-type: inline-size;
         border-top: 1px solid var(--faint);
       }
-      /* The rows' columns from 760 px, shared by the header so its axis sits over the lanes: the longest path (41 mono
-         characters at 13 px; 38 today), the longest answer (28 at 16 px: "$100,000 coins' average cost"), the lane, the
-         time. */
+      /* The rows' columns from 900 px (under it the lanes were left a stub), shared by the header so its axis sits over
+         the lanes: the longest path (41 mono characters at 13 px; 38 today), the longest answer (28 at 16 px: "$100,000
+         coins' average cost"), the lane, the time. */
       .ledger {
         container-type: inline-size;
         --columns: 320px 272px minmax(0, 1fr) 68px;
@@ -314,7 +318,7 @@
         line-height: 1.75;
       }
       /* The waterfall: each row's lane is the whole moment, from the first call going out to the last answer in, and
-         its accent is when this call ran. On a phone the lane is the row's last line; from 760 px, its own column. */
+         its accent is when this call ran. On a phone the lane is the row's last line; from 900 px, its own column. */
       .lane {
         grid-area: lane;
         position: relative;
@@ -378,7 +382,7 @@
       }
       /* Wide: the path, then its answer beside it, then the lane, then the time. The first two columns fit the longest
          path and answer, so the columns line up row to row before any answer is in. */
-      @container (min-width: 760px) {
+      @container (min-width: 900px) {
         .call {
           grid-template-columns: var(--columns);
           grid-template-areas: "path said lane took";
@@ -849,7 +853,7 @@
 
       <section class="part" id="series">
         <div class="text">
-          <h2 data-say><span data-count>33,609</span> series, from 2009 to this block</h2>
+          <h2 data-say><span data-count>Over 34,000</span> series, from 2009 to this block</h2>
           <p>Prices, supply, holders, fees and mining, each by day, by block and coarser steps. The lines below are some of them, each stretched to its own range, so they share no axis; like shapes stack darker.</p>
         </div>
         <div class="object">
@@ -936,10 +940,12 @@
       <section class="part" id="run-your-own">
         <div class="text">
           <h2>Run your own</h2>
-          <p>Beside your Bitcoin Core node: the same API, series and MCP at <code>localhost:3110</code>, answering only you. It needs Linux or macOS, about 200 GiB beside Core's own data, and 16 GB of RAM for a full sync.</p>
+          <p>Beside your Bitcoin Core node: the same API, series and MCP at <code>localhost:3110</code>, answering only you. It needs a Mac (Linux isn't checked yet), 16 GB of RAM for a full sync, and disk beside Core's own data: <span id="room">…</span> on this server today.</p>
         </div>
         <div class="object">
-          <button type="button" class="cmd" data-copy="cargo install --locked bitviewd"><code>cargo install --locked bitviewd</code><span data-ack>copy</span></button>
+<!-- install -->
+          <button type="button" class="cmd" data-copy="cargo install --locked bitviewd --tag v2026.12.2 --git https://github.com/bitvieworg/bitview"><code>cargo install --locked bitviewd --tag v2026.12.2 --git https://github.com/<wbr />bitvieworg/<wbr />bitview</code><span data-ack>copy</span></button>
+<!-- /install -->
           <p class="note"><a href="/self-host/">How to set it up →</a></p>
         </div>
       </section>
@@ -1067,6 +1073,8 @@
       timed("/api/series/count").then(({ body }) => {
         for (const el of document.querySelectorAll("[data-count]")) el.textContent = grouped.format(body.distinct);
       }).catch((error) => console.error(error));
+      // The disk this server holds today, as /self-host/ says it.
+      timed("/api/server/disk").then(({ body }) => ($("#room").textContent = `about ${Math.ceil(body.brk_bytes / 2 ** 30)} GiB`)).catch((error) => ($("#room").textContent = `(${error.message})`));
 
       /** SVG markup for a chart in a 1000×100 box stretched to its frame, with HTML labels placed at their points. */
       const frame = (/** @type {string} */ marks, /** @type {[number, string, string?][]} */ ticks) =>

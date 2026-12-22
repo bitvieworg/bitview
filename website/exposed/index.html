@@ -932,7 +932,12 @@
 
       /* Every screen one idea. The number, its one sentence and the waterline with its key; a list of
          the questions; then a question a section: its finding as the headline, one drawing, two lines at most. */
-      .top { grid-template-areas: "first" "after" "key"; }
+      .top { grid-template-areas: "first" "after" "check" "key"; }
+      /* The reader's own question, under the meaning and before the table of every kind: its heading the table head's size. */
+      .check { grid-area: check; margin-top: 24px; scroll-margin-top: calc(20px + env(safe-area-inset-top)); }
+      /* (An h3: home.mjs gives every h2 an address of its own.) */
+      .check h3 { margin: 0; font-size: 16px; letter-spacing: 0.01em; }
+      .check .ask { margin-top: 12px; }
       /* The first screen: the number and its sentence, then the waterline, its years included, in what they leave of
          it: never under 248 px, and on a tall screen the two take 600 px. The sentence's room is kept from the first
          paint (.room), so the chart's height is too. The sea is what's sized (244 px and its 4 px margin are the 248);
@@ -945,6 +950,16 @@
          first screen still holds them.) */
       @media (max-height: 640px) { .first > .sea { flex-basis: 236px; } }
       .top #env { position: absolute; inset: 0; height: auto; }
+      /* (A phone on its side has no room under the number: the waterline stands beside it, as tall as the header above and a
+         key of three lines below leave, 236 px at least. Its line runs past the screen's right edge only, so it crosses no
+         words. The words keep 240 px, the number's width at its smallest size.) */
+      @media (orientation: landscape) and (max-height: 500px) {
+        .first { display: grid; grid-template-columns: minmax(240px, 2fr) minmax(0, 3fr); column-gap: calc(var(--gutter) + 12px); align-content: start; }
+        .lede { grid-row: span 2; }
+        .first > .sea { grid-column: 2; height: max(236px, 100svh - 104px); }
+        .first > .sea::after { left: 0; }
+        .hue { grid-column: 2; }
+      }
       /* Which way the count is going, a line of its own under the sentence: a link in the sentence's own weight, its
          tap reaching up over the line above it. */
       .share a { position: relative; display: block; width: fit-content; margin-top: 4px; color: var(--ink); text-decoration-color: var(--faint); text-underline-offset: 3px; }
@@ -1097,7 +1112,7 @@
       }
       /* Where it fits: the number's sentence beside the number; the chart, then its key under it, as on a phone. */
       @media (min-width: 1100px) {
-        .top { grid-template-areas: "title title" "big share" "sea sea" "after after" "key key"; }
+        .top { grid-template-areas: "title title" "big share" "sea sea" "after after" "check check" "key key"; }
         .first { display: contents; }
         .top .sea { grid-area: sea; height: clamp(264px, 100svh - 330px, 420px); }
       }
@@ -1107,7 +1122,7 @@
         --card: own;
         --card-dated: yes;
         /* (Named by id where the page gives one a display of its own, which a :not() list can't outrank.) */
-        header, #block, #hue, .herokey, .data, .after, main > :not(.top) { display: none; }
+        header, #block, #hue, .herokey, .data, .after, .check, main > :not(.top) { display: none; }
         main { max-width: none; padding: 40px 60px 0; }
         .top { display: block; }
         h1 { font-size: 64px; }
@@ -1357,12 +1372,22 @@
         <div class="lede">
           <div class="title"><h1 id="top">Exposed</h1><p id="block" class="room"><span id="blocksays">&nbsp;</span><span>00 Sep 0000, 00:00 UTC · block 000,000</span></p></div>
           <p class="big" id="big">&nbsp;</p>
-          <p class="share room"><span id="share">&nbsp;</span><span><b>00.0%</b> of all bitcoin, $000B, is <b class="x">exposed</b> to a future quantum computer. <a><span>0.00M fewer BTC exposed than 30 days ago, <span class="rank">the biggest 30-day fall since 0000<span class="down">&nbsp;↓</span></span></span></a></span></p>
+          <p class="share room"><span id="share">&nbsp;</span><span><b>00.0%</b> of all bitcoin, $000B, is <b class="x">exposed</b> to a future quantum computer. <a><span>0.00M fewer BTC exposed than 30 days ago, <span class="rank">the biggest 30-&NoBreak;day fall since 0000<span class="down">&nbsp;↓</span></span></span></a></span></p>
         </div>
         <div class="sea" id="sea"><div class="plot" id="env" role="img" aria-label="Every bitcoin week by week since January 2009: the bitcoin whose key or script is on the chain above the line, by kind of address, and the hidden rest below it"></div><p class="ways" aria-hidden="true"><span class="way-of">exposed</span><span class="way-of">hidden</span></p></div>
         <p class="hue" id="hue" aria-hidden="true">&nbsp;</p>
         </div>
         <div class="after"><p class="not"><b class="x">Exposed</b> means the chain shows the coins' public key or spending script; <b class="h">hidden</b>, only a fingerprint of it. Exposed doesn't mean lost or stolen, and no machine can break a key today.</p><p class="tolist"><span class="go"><a href="/exposed/what-to-do/">What to do ↓</a><a href="#onpage">All questions ↓</a></span></p></div>
+        <!-- Yours: how the address starts and whether it has sent, answered in one sentence before the table of every
+             kind. Nothing tapped leaves the page. -->
+        <div class="check" id="check" role="group" aria-labelledby="check-head">
+        <h3 id="check-head">Are your coins exposed?</h3>
+        <div class="ask">
+          <div class="unit" id="starts" role="group" aria-labelledby="starts-label"><span id="starts-label">It starts with</span><button type="button" data-kinds="p2pkh" aria-pressed="false">1…</button><button type="button" data-kinds="p2sh" aria-pressed="false">3…</button><button type="button" data-kinds="p2wpkh p2wsh" aria-pressed="false">bc1q…</button><button type="button" data-kinds="p2tr" aria-pressed="false">bc1p…</button></div>
+          <div class="unit" id="sent" role="group" aria-labelledby="sent-label"><span id="sent-label">It has sent coins</span><button type="button" data-sent="no" aria-pressed="false">Never</button><button type="button" data-sent="yes" aria-pressed="false">Yes</button></div>
+        </div>
+        <p class="yours room" aria-live="polite"><span id="yours">Pick how an address holding coins starts, and whether it has sent. A block explorer shows both.</span></p>
+        </div>
         <!-- The chart's key under it: a kind a row, a side a column, each value a switch, now or in the week a hand reads
              at every width. -->
         <div class="herokey" id="herokey" role="group" aria-label="Kinds of address shown on the chart"></div>
@@ -1637,13 +1662,7 @@
       <section class="story" id="my-coins">
         <h2>Are my coins exposed?</h2>
         <p class="live">Only if its address has ever sent, starts with bc1p, or its key was shown elsewhere <a href="#elsewhere">↓</a>.</p>
-        <!-- Yours: how it starts and whether it has sent, answered in one sentence over the rule's timeline. Nothing tapped
-             leaves the page. -->
-        <div class="ask">
-          <div class="unit" id="starts" role="group" aria-labelledby="starts-label"><span id="starts-label">It starts with</span><button type="button" data-kinds="p2pkh" aria-pressed="false">1…</button><button type="button" data-kinds="p2sh" aria-pressed="false">3…</button><button type="button" data-kinds="p2wpkh p2wsh" aria-pressed="false">bc1q…</button><button type="button" data-kinds="p2tr" aria-pressed="false">bc1p…</button></div>
-          <div class="unit" id="sent" role="group" aria-labelledby="sent-label"><span id="sent-label">It has sent coins</span><button type="button" data-sent="no" aria-pressed="false">Never</button><button type="button" data-sent="yes" aria-pressed="false">Yes</button></div>
-        </div>
-        <p class="yours room" aria-live="polite"><span id="yours">Pick how an address holding coins starts, and whether it has sent. A block explorer shows both.</span></p>
+        <p class="sub"><a href="#check">Check how yours starts ↑</a></p>
         <figure class="life">
           <p id="lifehash">Most addresses: they start with 1, 3 or bc1q</p>
           <ol aria-labelledby="lifehash">
@@ -1968,7 +1987,7 @@
         const AT_ONCE = ["p2tr", "p2ms", "p2pk"], ONCE_SENT = ["p2wsh", "p2wpkh", "p2sh", "p2pkh"];
         $("hue").innerHTML = [...AT_ONCE, "p2pkh", "p2wsh", "p2wpkh", "p2sh"].map((k) => `<span><i style="--c:var(--x-${k})${DOWN.includes(/** @type {any} */ (k)) ? `;--d:var(--h-${k})` : ""}"></i>${bandName(k)}</span>`).join("");
         $("herokey").innerHTML = `<div class="herotools"><div class="unit" id="herounit" role="group" aria-label="Chart in"><button type="button" data-unit="btc" aria-pressed="true">BTC</button><button type="button" data-unit="pct" aria-pressed="false" aria-label="% of all bitcoin">%</button></div><a id="herocsv" download="exposed-by-kind-weekly.csv">Download data</a></div>`
-          + `<div class="ktab"><div class="kt head"><span><strong>Are your coins exposed?</strong> Find how the address starts</span>${whole("x", UP)}${whole("h", DOWN)}</div>`
+          + `<div class="ktab"><div class="kt head"><span><strong>Every kind of address</strong></span>${whole("x", UP)}${whole("h", DOWN)}</div>`
           + group("Always exposed", AT_ONCE) + AT_ONCE.map(row).join("")
           + group("Exposed once it has sent", ONCE_SENT) + ONCE_SENT.map(row).join("")
           + row("unknown") + "</div>"
@@ -2774,7 +2793,7 @@
           : under);
         // (The top's change among every 30 days since 2009 that share no day with it.)
         const changes = changesOver(total, MONTH), j = lastReached(changes, at - MONTH + 1, changes[at], month < 0), way = month < 0 ? "fall" : "rise";
-        heroWrite(j < 0 ? `the biggest 30-day ${way} since ${date[0].slice(0, 4)}` : at - j >= YEAR ? `the most since ${date[j].slice(0, 4)}` : "");
+        heroWrite(j < 0 ? `the biggest 30-\u2060day ${way} since ${date[0].slice(0, 4)}` : at - j >= YEAR ? `the most since ${date[j].slice(0, 4)}` : "");
         paceDraw(looks());
       };
       /** @param {unknown} error */

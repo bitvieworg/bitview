@@ -1,28 +1,76 @@
-# Bitview and the Bitcoin Research Kit
+# <a href="https://bitview.space"><img src="../website/assets/logo/logo.svg" width="30" height="30" align="absmiddle" alt="" /></a> Bitview
 
-[![Bitview](https://img.shields.io/crates/v/bitviewd.svg?label=bitviewd)](https://crates.io/crates/bitviewd)
+**Bitview reads every Bitcoin block and turns it into charts and data.** It is a free, open-source Bitcoin data server:
+use it at [bitview.space](https://bitview.space), [call its API](#call-the-api),
+[connect an AI assistant](#connect-an-ai-assistant) or [run your own](#run-your-own).
 
-Bitview is a free, open-source Bitcoin data server: on-chain metrics, blocks, mempool and mining data, with charts and an API, at [bitview.space](https://bitview.space) or beside your own Bitcoin Core node.
+<a href="https://bitview.space/bedrock/"><img src="../website/assets/cards/bedrock.jpg" width="100%" alt="Bedrock, one of Bitview's apps: Bitcoin's price as a white line over ground made of water, sand and rock. The price has rarely been down on the rock." /></a>
 
-- **Bitcoin Research Kit (BRK):** reusable Rust primitives for reading Bitcoin
-  Core data, RPC, mempool tracking, storage, domain types, and the on-chain
-  price oracle.
-- **Bitview:** the self-hostable application that composes BRK with a typed
-  indexer and analytics plugin graph, query layer, REST server, website, and
-  generated clients.
+## Open an app
 
-<!-- sponsors -->
-**Sponsored by**
+Free and live, with no account. [See them all →](https://bitview.space)
 
-<a href="https://www.checkonchain.com/"><picture><source media="(prefers-color-scheme: dark)" srcset="../website/assets/used-by/checkonchain-dark.svg" /><img src="../website/assets/used-by/checkonchain.svg" width="107" height="25" align="absmiddle" alt="Checkonchain" /></picture></a>
+<a href="https://bitview.space/explorer/"><img src="../website/assets/cards/explorer.jpg" width="49%" alt="Explorer: what it costs to get into the next block, and every block, transaction and address" /></a>
+<a href="https://bitview.space/exposed/"><img src="../website/assets/cards/exposed.jpg" width="49%" alt="Exposed: how much bitcoin would be at risk first if a quantum computer broke Bitcoin's signatures" /></a>
+<a href="https://bitview.space/oracle/"><img src="../website/assets/cards/oracle.jpg" width="49%" alt="Oracle: Bitcoin's price, read from the chain alone, with no exchange" /></a>
+<a href="https://bitview.space/studio/"><img src="../website/assets/cards/studio.jpg" width="49%" alt="Studio: chart any of Bitview's metrics, compare them and share the link" /></a>
 
-[Become a sponsor →](https://bitview.space/sponsors/)
-<!-- /sponsors -->
+## Call the API
+
+```bash
+curl https://bitview.space/api/series/realized_price/day1/latest
+```
+
+```json
+49743.24
+```
+
+This is the realized price: the average price at which the coins now held last moved. On 22 December 2026 it was
+$49,743.24.
+
+Over 34,000 on-chain metrics come with their whole history, as JSON or CSV. They include metrics that Glassnode and
+CryptoQuant sell, such as MVRV and SOPR. Blocks, transactions, addresses, fees and the mempool use the same paths as
+mempool.space's API. There is no key and no rate limit.
+
+[API docs](https://bitview.space/api/) · [Every metric](https://bitview.space/catalog/) ·
+[OpenAPI](https://bitview.space/openapi.json) · [llms.txt](https://bitview.space/llms.txt)
+
+## Connect an AI assistant
+
+Give Claude, ChatGPT, Cursor or any other assistant the address of Bitview's MCP server, then ask about Bitcoin in plain
+words. It needs no sign-in and can only read. [How to add it →](https://bitview.space/mcp)
+
+```text
+https://bitview.space/mcp
+```
+
+## Run your own
+
+You can run all of bitview.space on your own Mac, beside your own Bitcoin node.
+
+| You need | |
+|---|---|
+| **Computer** | A Mac with at least 16 GB of memory. Linux hasn't been tested yet. |
+| **Bitcoin Core** | Running on the same Mac, fully synced, not pruned, with `server=1` in `bitcoin.conf` |
+| **Free disk** | About 200 GiB for Bitview. Bitcoin Core takes about 850 GiB of its own. Both grow. |
+| **Time** | About half an hour for Bitview's first sync [on a fast SSD](https://bitview.space/benchmarks/) |
+
+Install [Rust](https://rustup.rs), then build Bitview and start it:
+
+<!-- install -->
+```bash
+rustup update && RUSTFLAGS="-C target-cpu=native" cargo install --locked bitviewd --tag v2026.12.2 --git https://github.com/bitvieworg/bitview
+bitviewd
+```
+<!-- /install -->
+
+After the first sync, open [localhost:3110](http://localhost:3110). [Full guide](https://bitview.space/self-host/) ·
+[Settings](../crates/bitviewd) · [Paid hosting](./PROFESSIONAL_HOSTING.md)
+
+## Who uses it, who pays for it
 
 <!-- used by -->
-**Used by many projects, including**
-
-<a href="https://sparrowwallet.com/"><picture><source media="(prefers-color-scheme: dark)" srcset="used-by/sparrowwallet-dark.png" /><img src="../website/assets/used-by/sparrowwallet.png" width="24" height="24" align="absmiddle" alt="" /></picture> Sparrow Wallet</a>&emsp;
+Used by <a href="https://sparrowwallet.com/"><picture><source media="(prefers-color-scheme: dark)" srcset="used-by/sparrowwallet-dark.png" /><img src="../website/assets/used-by/sparrowwallet.png" width="24" height="24" align="absmiddle" alt="" /></picture> Sparrow Wallet</a>&emsp;
 <a href="https://www.lookintobitcoin.com/"><picture><source media="(prefers-color-scheme: dark)" srcset="used-by/lookintobitcoin-dark.png" /><img src="../website/assets/used-by/lookintobitcoin.png" width="156" height="19" align="absmiddle" alt="Look Into Bitcoin" /></picture></a>&emsp;
 <a href="https://www.checkonchain.com/"><picture><source media="(prefers-color-scheme: dark)" srcset="../website/assets/used-by/checkonchain-dark.svg" /><img src="../website/assets/used-by/checkonchain.svg" width="107" height="25" align="absmiddle" alt="Checkonchain" /></picture></a>&emsp;
 <a href="https://thebitcoinlayer.com/"><picture><source media="(prefers-color-scheme: dark)" srcset="used-by/thebitcoinlayer-dark.png" /><img src="../website/assets/used-by/thebitcoinlayer.png" width="69" height="29" align="absmiddle" alt="The Bitcoin Layer" /></picture></a>&emsp;
@@ -34,138 +82,39 @@ Bitview is a free, open-source Bitcoin data server: on-chain metrics, blocks, me
 <a href="https://blockunity.io/"><picture><source media="(prefers-color-scheme: dark)" srcset="used-by/blockunity-dark.png" /><img src="../website/assets/used-by/blockunity.png" width="150" height="13" align="absmiddle" alt="Blockunity" /></picture></a>&emsp;
 <a href="https://qfilabs.substack.com/"><img src="../website/assets/used-by/qfilabs.png" width="22" height="22" align="absmiddle" alt="" /> QFI Labs</a>&emsp;
 <a href="https://www.glimpse.trading/"><picture><source media="(prefers-color-scheme: dark)" srcset="used-by/glimpse-dark.svg" /><img src="../website/assets/used-by/glimpse.svg" width="92" height="25" align="absmiddle" alt="Glimpse" /></picture></a>&emsp;
-<a href="https://github.com/aeonBTC/IbisWallet"><picture><source media="(prefers-color-scheme: dark)" srcset="used-by/ibiswallet-dark.png" /><img src="../website/assets/used-by/ibiswallet.png" width="41" height="26" align="absmiddle" alt="" /></picture> Ibis Wallet</a>&emsp;
-<a href="https://loopxxi.com/"><picture><source media="(prefers-color-scheme: dark)" srcset="used-by/loopxxi-dark.png" /><img src="../website/assets/used-by/loopxxi.png" width="73" height="29" align="absmiddle" alt="Loop XXI" /></picture></a>&emsp;
-<a href="https://papanglabs.com/"><picture><source media="(prefers-color-scheme: dark)" srcset="used-by/papanglabs-dark.svg" /><img src="../website/assets/used-by/papanglabs.svg" width="30" height="19" align="absmiddle" alt="" /></picture> Papang Labs</a>&emsp;
-<a href="https://paradigma.education/"><img src="../website/assets/used-by/paradigma.svg" width="20" height="26" align="absmiddle" alt="" /> Paradigma Education</a>&emsp;
-<a href="https://bitcoinpages.org/"><picture><source media="(prefers-color-scheme: dark)" srcset="used-by/bitcoinpages-dark.png" /><img src="../website/assets/used-by/bitcoinpages.png" width="132" height="19" align="absmiddle" alt="Bitcoin Pages" /></picture></a>&emsp;
-<a href="https://thesanctisletter.valuex-invest.com/">The Sanctis Letter</a>&emsp;
-<a href="https://www.jameseastonuk.com/"><picture><source media="(prefers-color-scheme: dark)" srcset="used-by/jameseaston-dark.svg" /><img src="../website/assets/used-by/jameseaston.svg" width="22" height="22" align="absmiddle" alt="" /></picture> James Easton</a>&emsp;
-<a href="https://tradethecycle.com/"><picture><source media="(prefers-color-scheme: dark)" srcset="used-by/tradethecycle-dark.svg" /><img src="../website/assets/used-by/tradethecycle.svg" width="81" height="29" align="absmiddle" alt="Trade The Cycle" /></picture></a>&emsp;
-<a href="https://www.onekrypto.de/"><picture><source media="(prefers-color-scheme: dark)" srcset="used-by/onekrypto-dark.svg" /><img src="../website/assets/used-by/onekrypto.svg" width="12" height="24" align="absmiddle" alt="" /></picture> OneKrypto</a>&emsp;
-<a href="https://criptodata.com/"><picture><source media="(prefers-color-scheme: dark)" srcset="used-by/criptodata-dark.svg" /><img src="../website/assets/used-by/criptodata.svg" width="25" height="19" align="absmiddle" alt="" /></picture> Criptodata</a>&emsp;
-<a href="https://tradenorte.com/"><picture><source media="(prefers-color-scheme: dark)" srcset="used-by/tradenorte-dark.png" /><img src="../website/assets/used-by/tradenorte.png" width="108" height="24" align="absmiddle" alt="TradeNorte" /></picture></a>&emsp;
-<a href="https://bitcoinurpd.com/"><picture><source media="(prefers-color-scheme: dark)" srcset="used-by/bitcoinurpd-dark.svg" /><img src="../website/assets/used-by/bitcoinurpd.svg" width="22" height="22" align="absmiddle" alt="" /></picture> Bitcoin URPD</a>&emsp;
-<a href="https://bitcoinyears.com/"><img src="../website/assets/used-by/bitcoinyears.png" width="22" height="22" align="absmiddle" alt="" /> Bitcoin Years</a>&emsp;
-<a href="https://frameterminal.com/"><picture><source media="(prefers-color-scheme: dark)" srcset="used-by/frameterminal-dark.png" /><img src="../website/assets/used-by/frameterminal.png" width="147" height="19" align="absmiddle" alt="Frame Terminal" /></picture></a>&emsp;
-<a href="https://daybreak.aronlab.dev/"><picture><source media="(prefers-color-scheme: dark)" srcset="used-by/daybreak-dark.svg" /><img src="../website/assets/used-by/daybreak.svg" width="41" height="15" align="absmiddle" alt="" /></picture> Daybreak</a>&emsp;
-<a href="https://dcacafe.com/"><picture><source media="(prefers-color-scheme: dark)" srcset="used-by/dcacafe-dark.png" /><img src="../website/assets/used-by/dcacafe.png" width="94" height="25" align="absmiddle" alt="DCAcafé" /></picture></a>&emsp;
-<a href="https://isbtccheap.com/"><picture><source media="(prefers-color-scheme: dark)" srcset="used-by/isbtccheap-dark.png" /><img src="../website/assets/used-by/isbtccheap.png" width="29" height="29" align="absmiddle" alt="" /></picture> Is BTC Cheap?</a>&emsp;
-<a href="https://atreidis.app/"><img src="../website/assets/used-by/atreidis.svg" width="19" height="22" align="absmiddle" alt="" /> Atreidis</a>&emsp;
-<a href="https://bitstatedaily.com/"><picture><source media="(prefers-color-scheme: dark)" srcset="used-by/bitstatedaily-dark.png" /><img src="../website/assets/used-by/bitstatedaily.png" width="24" height="24" align="absmiddle" alt="" /></picture> BitStateDaily</a>&emsp;
-<a href="https://indigodevlab.com/"><picture><source media="(prefers-color-scheme: dark)" srcset="used-by/indigodevlab-dark.png" /><img src="../website/assets/used-by/indigodevlab.png" width="24" height="24" align="absmiddle" alt="" /></picture> Indigo Dev Lab</a>&emsp;
-<a href="https://jptsantossilva.github.io/BEC/"><picture><source media="(prefers-color-scheme: dark)" srcset="used-by/bec-dark.svg" /><img src="../website/assets/used-by/bec.svg" width="35" height="13" align="absmiddle" alt="BEC" /></picture></a>&emsp;
-<a href="https://entekhab.net/"><img src="../website/assets/used-by/entekhab.png" width="49" height="31" align="absmiddle" alt="" /> Entekhab</a>&emsp;
-<a href="https://elektronics.dev/"><img src="../website/assets/used-by/elektron.svg" width="29" height="19" align="absmiddle" alt="" /> Elektron Energy</a>&emsp;
-<a href="https://bitcoinprahoje.com.br/"><picture><source media="(prefers-color-scheme: dark)" srcset="used-by/bitcoinhoje-dark.svg" /><img src="../website/assets/used-by/bitcoinhoje.svg" width="102" height="24" align="absmiddle" alt="Bitcoin Hoje" /></picture></a>&emsp;
-<a href="https://btceveryday.ai/">BTCEveryDay</a>&emsp;
-<a href="https://bulldata.app/"><img src="../website/assets/used-by/bulldata.svg" width="22" height="22" align="absmiddle" alt="" /> BullData</a>&emsp;
-<a href="https://getmeridian.xyz/"><picture><source media="(prefers-color-scheme: dark)" srcset="used-by/meridian-dark.svg" /><img src="../website/assets/used-by/meridian.svg" width="22" height="22" align="absmiddle" alt="" /></picture> Meridian</a>&emsp;
-<a href="https://veltarq.com/"><picture><source media="(prefers-color-scheme: dark)" srcset="used-by/veltarq-dark.png" /><img src="../website/assets/used-by/veltarq.png" width="120" height="14" align="absmiddle" alt="VELTARQ" /></picture></a>&emsp;
-<a href="https://w-spot.app/">W-Spot</a>&emsp;
-<a href="https://4dan.app/"><img src="../website/assets/used-by/4dan.png" width="24" height="29" align="absmiddle" alt="" /> 4dan</a>&emsp;
-<a href="https://charts.allofthesewords.com/">All Of These Words</a>
+<a href="https://bitview.space/sponsors/who-builds-on-it/">and 31 more →</a>
 <!-- /used by -->
 
-See [Architecture](./ARCHITECTURE.md) for the component and data-flow details.
+<!-- sponsors -->
+Sponsored by <a href="https://www.checkonchain.com/"><picture><source media="(prefers-color-scheme: dark)" srcset="../website/assets/used-by/checkonchain-dark.svg" /><img src="../website/assets/used-by/checkonchain.svg" width="107" height="25" align="absmiddle" alt="Checkonchain" /></picture></a>&emsp;<a href="https://bitview.space/sponsors/">Become a sponsor →</a>
+<!-- /sponsors -->
 
-## Repository map
+Supported by [OpenSats](https://opensats.org/) since December 2024. Donations came from
+[Checkmatey](https://x.com/_Checkmatey_), [Johan Bergman](https://x.com/JohanMBergman),
+[Alon Shvartsman](https://x.com/alonshvartsman), [ClearMined](https://x.com/clearmined1) and
+[Philip Swift](https://x.com/PositiveCrypto). Donate bitcoin to this address ([QR code](./qr.png)):
 
-| Path | Purpose |
+```text
+bc1pkqvzn3pepug695xtvwmpm0sjd6n9j55v792cwfruzkqzrf2jn47s3hq0ts
+```
+
+## For developers
+
+Clients: `npm install bitview-client` · `pip install bitview-client` · `cargo add bitview_client`
+
+| Folder | What is in it |
 |---|---|
-| `crates/brk_*` | Reusable Bitcoin primitives |
-| `crates/bitview_plugin_*` | Official indexing and analytics plugins |
-| `crates/bitview*` | Plugin contract, runtime, composition, query/server stack, daemon, code generation, and Rust clients |
-| `crates/{vecdb,rawdb,byteview,fjall,lsm-tree}` | Storage and data infrastructure |
-| [`examples/custom_plugin`](../examples/custom_plugin) | Runnable external-plugin and custom-composition example |
-| [`modules/bitview-client`](../modules/bitview-client) | JavaScript/TypeScript client |
-| [`packages/bitview_client`](../packages/bitview_client) | Python client |
-| `website` | The site: its front page, Studio and apps, served by the server |
-| `docs`, `benches`, `docker`, and `scripts` | Project documentation, measurements, packaging, and maintenance tooling |
+| [`crates`](../crates) | The server, in Rust. Some parts can be used alone, such as [`brk_reader`](../crates/brk_reader) for block files |
+| [`website`](../website) | The site and its apps, in plain JavaScript |
+| [`examples`](../examples/custom_plugin) | How to add a metric of your own |
+| [`docs`](.) | [How it fits together](./ARCHITECTURE.md), [what each release changed](./CHANGELOG.md) |
 
-## Use Bitview
+To contribute, open [an issue](https://github.com/bitvieworg/bitview/issues) or clone the repository and run
+`cargo check --workspace`. After changing the API, run `cargo api` and `cargo bindgen`.
 
-The hosted website, API, and MCP endpoint require no account or authentication:
-
-- [Bitview](https://bitview.space), its front page, Studio and apps
-- [Interactive API](https://bitview.space/api)
-- [OpenAPI](https://bitview.space/openapi.json)
-- MCP client endpoint: `https://bitview.space/mcp`
-- [CLI](https://crates.io/crates/bitview_cli)
-- [JavaScript](https://www.npmjs.com/package/bitview-client)
-- [Python](https://pypi.org/project/bitview-client)
-- [Rust](https://crates.io/crates/bitview_client)
-
-```bash
-curl https://bitview.space/api/oracle/price
-curl https://bitview.space/api/series/count
-```
-
-Find series identifiers with `/api/series/search?q=<concept>`.
-
-## Self-host Bitview
-
-```bash
-rustup update && RUSTFLAGS="-C target-cpu=native" cargo install --locked bitviewd
-bitviewd
-```
-
-The default composition needs Linux or macOS, a mainnet Bitcoin Core node with
-RPC and complete `blk*.dat` files from genesis, about 200 GiB for Bitview once synced, plus
-Bitcoin Core storage and growth headroom, and 16 GB of RAM recommended for a
-full sync. The website and API are served at [localhost:3110](http://localhost:3110),
-to this machine only unless `serverbind` says otherwise.
-
-See the [`bitviewd` guide](../crates/bitviewd) for requirements, disk usage,
-installation, configuration, initial sync, and custom compositions.
-
-## Build with BRK
-
-```bash
-cargo add brk_reader brk_rpc brk_types
-```
-
-For a new Bitview metric or composition, start with the
-[custom plugin example](../examples/custom_plugin) and the
-[`bitview_plugin` contract](../crates/bitview_plugin).
-
-## Develop
-
-The repository pins its Rust toolchain in `rust-toolchain.toml`.
-
-```bash
-cargo check --workspace
-cargo api   # records the API snapshots
-cargo bindgen   # regenerates the clients
-```
-
-## Documentation
-
-- [Changelog](./CHANGELOG.md)
-- [Professional hosting](./PROFESSIONAL_HOSTING.md)
-
-## Support and community
-
-BRK is supported by [OpenSats](https://opensats.org/) from December 2024 through
-June 2027.
-
-[Discord](https://discord.gg/WACpShCB7M) ·
-[X](https://x.com/_nym21_) ·
-[Issues](https://github.com/bitvieworg/bitview/issues) ·
-[Support](mailto:support@bitview.space)
-
-### Donations
-
-<a href="https://x.com/_Checkmatey_"><img src="./donors/checkmatey.jpg" width="50" height="50" alt="_Checkmatey_" title="_Checkmatey_" style="border-radius:50%" /></a>
-<a href="https://x.com/JohanMBergman"><img src="./donors/johanmbergman.jpg" width="50" height="50" alt="Johan Bergman" title="Johan Bergman" style="border-radius:50%" /></a>
-<a href="https://x.com/alonshvartsman"><img src="./donors/alonshvartsman.jpg" width="50" height="50" alt="Alon Shvartsman" title="Alon Shvartsman" style="border-radius:50%" /></a>
-<a href="https://x.com/clearmined1"><img src="./donors/clearmined1.png" width="50" height="50" alt="ClearMined" title="ClearMined" style="border-radius:50%" /></a>
-<a href="https://x.com/PositiveCrypto"><img src="./donors/positivecrypto.jpg" width="50" height="50" alt="Philip Swift" title="Philip Swift" style="border-radius:50%" /></a>
-
-<img src="./qr.png" alt="Bitcoin donation QR code" width="120" />
-
-[`bc1pkqvzn3pepug695xtvwmpm0sjd6n9j55v792cwfruzkqzrf2jn47s3hq0ts`](bitcoin:bc1pkqvzn3pepug695xtvwmpm0sjd6n9j55v792cwfruzkqzrf2jn47s3hq0ts)
+[Discord](https://discord.gg/WACpShCB7M) · [X](https://x.com/_bitview_) ·
+[support@bitview.space](mailto:support@bitview.space)
 
 ## License
 
-[MIT](../LICENSE)
+[MIT](../LICENSE). Bitview was formerly the Bitcoin Research Kit (BRK).

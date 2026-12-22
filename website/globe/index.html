@@ -12,6 +12,7 @@
     <!-- modules -->
     <link rel="modulepreload" fetchpriority="low" href="/modules/bitview-motion/physics.js" />
     <link rel="modulepreload" fetchpriority="low" href="/modules/bitview-motion/reduced.js" />
+    <link rel="modulepreload" fetchpriority="low" href="/assets/read.js" />
     <link rel="modulepreload" fetchpriority="low" href="/modules/bitview-motion/clock.js" />
     <!-- /modules -->
     <meta name="viewport" content="width=device-width, initial-scale=1" />
@@ -974,25 +975,7 @@
       // @ts-check
       import { FLICK_LEAST, FLICK_RATE, thrown, velocityTracker } from "/modules/bitview-motion/physics.js";
       import { reduced, whenReduced } from "/modules/bitview-motion/reduced.js";
-      /* answered */
-      /* Written into the page by home.mjs, so it costs no request. fetch, limited only until the answer begins, so a slow
-         link's body is never cut off. A caller's signal ends either part. */
-      /** @param {string} url @param {RequestInit & { limit?: number }} [init] */
-      async function answered(url, { signal, limit = 30_000, ...init } = {}) {
-        const late = new AbortController(), timer = setTimeout(() => late.abort(), limit);
-        const joined = signal ? AbortSignal.any([signal, late.signal]) : late.signal;
-        // https://bugs.webkit.org/show_bug.cgi?id=329251: remove once Safari ships 325360@main.
-        joined.addEventListener("abort", () => {});
-        try {
-          return await fetch(url, { ...init, signal: joined });
-        } catch (error) {
-          // Told by the signal: browsers name an aborted fetch differently.
-          throw late.signal.aborted ? new Error("This server didn't answer in time.") : error;
-        } finally {
-          clearTimeout(timer);
-        }
-      }
-      /* /answered */
+      import { failed, json } from "/assets/read.js";
 
       const $ = (/** @type {string} */ id) => /** @type {HTMLElement} */ (document.getElementById(id));
       /** One formatter: a number's toLocaleString makes one per call. */
@@ -1200,8 +1183,6 @@
         return [...rows.values()].filter((row) => row.cc).sort((a, b) => b.count - a.count).concat(unknown.count ? [unknown] : []);
       }
 
-      const json = (/** @type {string} */ path, /** @type {AbortSignal | undefined} */ signal = undefined) =>
-        answered(path, { signal }).then((response) => (response.ok ? response.json() : Promise.reject(new Error(`The server answered ${response.status}.`))));
       /** @type {Map<string, { asked: Promise<Snapshot>, stop: AbortController }>} */
       const periods = new Map();
       function loadPeriod(/** @type {string} */ p) {
@@ -1217,7 +1198,7 @@
         periods.clear();
       }
       async function fetchPeriod(/** @type {string} */ p, /** @type {AbortSignal} */ signal) {
-        const answer = await json(`/api/v1/mining/pools/${p}`, signal);
+        const answer = await json(`/api/v1/mining/pools/${p}`, { signal });
         for (const pool of answer.pools) names.set(pool.slug, pool.name);
         const label = /** @type {string} */ (PERIODS.find(([id]) => id === p)?.[2]);
         // Past a week no network hashrate matches: none is implied.
@@ -1325,7 +1306,7 @@
         } catch (error) {
           // Only if still the period shown and not asked again since: a failed ask is forgotten, a stopped one replaced.
           if (period === p && month === null && /** @type {Error} */ (error).name !== "AbortError" && (periods.get(p)?.asked ?? asked) === asked) {
-            $("countries").replaceChildren(failure(/** @type {Error} */ (error), () => setPeriod(p)));
+            $("countries").replaceChildren(failure(error, () => setPeriod(p)));
           }
         }
       }
@@ -1336,13 +1317,9 @@
         const lead = snapshot?.rows.find((row) => row.cc);
         if (lead && !selected && !dragging) flyTo([COUNTRIES[lead.cc].at[0] + (reduced() ? 0 : 15), COUNTRIES[lead.cc].at[1]]);
       }
-      function failure(/** @type {Error} */ error, /** @type {() => void} */ again) {
-        const message = Object.assign(document.createElement("li"), { className: "message" }), retry = Object.assign(document.createElement("button"), { type: "button", className: "play", textContent: "Try again" });
-        retry.addEventListener("click", () => {
-          message.textContent = "Loading…";
-          again();
-        });
-        message.append(Object.assign(document.createElement("p"), { textContent: error instanceof TypeError ? "This server couldn't be reached." : error.message }), retry);
+      function failure(/** @type {unknown} */ error, /** @type {() => void} */ again) {
+        const message = Object.assign(document.createElement("li"), { className: "message" });
+        message.append(...failed(error, () => ((message.textContent = "Loading…"), again()), "play"));
         return message;
       }
       function setMonth(/** @type {number | null} */ k) {
@@ -1771,9 +1748,7 @@
           drawHistory();
           drawn();
         } catch (error) {
-          const retry = Object.assign(document.createElement("button"), { type: "button", className: "play", textContent: "Try again" });
-          retry.addEventListener("click", () => showHistory(allTime));
-          $("history-message").replaceChildren(Object.assign(document.createElement("p"), { textContent: /** @type {Error} */ (error).message }), retry);
+          $("history-message").replaceChildren(...failed(error, () => showHistory(allTime), "play"));
         }
       }
 
@@ -1782,7 +1757,7 @@
       let latest = [];
       async function blocks(/** @type {number} */ start, /** @type {number} */ end) {
         // The poll waits on this read: the limit is on all of it, so a body that stalls can't end the polling.
-        const [pools, times] = await json(`/api/series/bulk?${new URLSearchParams({ series: "block_pool,timestamp", index: "height", start: String(start), end: String(end) })}`, AbortSignal.timeout(30_000));
+        const [pools, times] = await json(`/api/series/bulk?${new URLSearchParams({ series: "block_pool,timestamp", index: "height", start: String(start), end: String(end) })}`, { signal: AbortSignal.timeout(30_000) });
         return pools.data.map((pool, i) => ({ height: pools.start + i, pool, time: times.data[i] }));
       }
       const ago = (/** @type {number} */ time) => {

@@ -332,7 +332,7 @@
       body { margin: 0; background: var(--ground); color: var(--ink); font: 17px/1.5 Inter, "Inter Fallback", system-ui, sans-serif; }
       header, main { max-width: 1040px; margin: 0 auto; padding: 0 var(--g); }
       header { padding-top: 18px; display: flex; align-items: center; }
-      .brand { display: inline-flex; gap: 8px; align-items: center; color: var(--ink); text-decoration: none; font-weight: 600; }
+      .brand { display: inline-flex; gap: 8px; align-items: center; padding: 9px 0; margin: -9px 0; color: var(--ink); text-decoration: none; font-weight: 600; }
       .brand img { width: 22px; height: 22px; }
       .crumb { color: var(--soft); font-weight: 600; &::before { content: "/"; margin: 0 8px; opacity: 0.5; } }
       .top { display: grid; gap: 32px; align-items: start; margin-top: 24px; }
@@ -363,7 +363,9 @@
       .uses li, .grew li { display: grid; gap: 2px 16px; padding: 10px 0; border-bottom: 1px solid var(--hair); }
       .uses li:first-child, .grew li:first-child { padding-top: 0; }
       .uses li:last-child, .grew li:last-child { border-bottom: 0; padding-bottom: 0; }
-      .uses a { font-weight: 600; justify-self: start; }
+      /* A link that stands alone takes a finger's height, over the words under it; the lines stay where they are. */
+      .uses a { position: relative; padding: 11px 0; margin: -11px 0; font-weight: 600; justify-self: start; }
+      :is(#sources, #check) p:last-child a { padding: 12px 0; }
       .uses span, .grew li span:last-child { color: var(--soft); }
       .grew li { grid-template-columns: 9ch 1fr; }
       .grew li span:first-child { font-family: Lilex, "Lilex Fallback", ui-monospace, monospace; font-size: 14px; padding-top: 2px; }
@@ -557,7 +559,7 @@
       <section id="check">
         <h2>Can I check them?</h2>
         <div>
-          <p class="probe" id="probe" aria-live="polite">Asking this server for the price…</p>
+          <p class="probe" id="probe" data-say aria-live="polite">Asking this server for the price…</p>
           <p>Every line of the code is on <a href="https://github.com/bitvieworg/bitview">GitHub</a>, and the program behind this page installs beside your own Bitcoin Core, so you can compare any number with your own server’s.</p>
           <p><a href="/self-host/">Run your own</a></p>
         </div>
@@ -597,7 +599,9 @@
         $("behind").textContent = grouped(h.blocks_behind);
         $("last").textContent = ago(now - h.last_indexed_at_unix);
         $("up").textContent = span(h.uptime_seconds);
-        $("version").innerHTML = `<a href="https://github.com/bitvieworg/bitview/commit/${h.version}">${h.version}</a>`;
+        // A build from the repository says its commit, a release its tag, and a debug build adds -debug.
+        const built = h.version.replace(/-debug$/, "");
+        $("version").innerHTML = `<a href="https://github.com/bitvieworg/bitview/${built.startsWith("v") ? "releases/tag" : "commit"}/${built}">${h.version}</a>`;
       });
       label();
       setInterval(label, 30_000);

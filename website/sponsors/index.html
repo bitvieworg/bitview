@@ -441,7 +441,9 @@
       .note { margin-top: 80px; max-width: 34em; }
       .note p { color: var(--ink); font-size: 20px; line-height: 1.5; margin-bottom: 14px; letter-spacing: -0.01em; }
       .note .sign { color: var(--soft); font-size: 15px; letter-spacing: 0; }
-      .note .sign a { color: var(--ink); display: inline-block; padding: 8px 0; text-underline-offset: 3px; }
+      .note .sign a { color: var(--ink); display: inline-block; margin: -4px -14px; padding: 12px 14px; text-underline-offset: 3px; }
+      /* The first is one letter wide ("X"): its reach goes over the next one's, not under it. */
+      .note .sign a:first-child { position: relative; }
       .note .more { margin-bottom: 0; }
 
       .gains { display: grid; gap: 0 28px; margin-top: 18px; }

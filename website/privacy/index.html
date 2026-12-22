@@ -282,7 +282,7 @@
       <a class="home" href="/"><img src="/assets/logo/logo.svg" alt="" />Bitview</a>
 
       <h1>Privacy</h1>
-      <p class="updated">Last updated November 23, 2026</p>
+      <p class="updated">Last updated December 22, 2026</p>
 
       <h2 id="scope">What this covers</h2>
       <p>
@@ -301,8 +301,8 @@
 
       <h2 id="nothing-asked">Using Bitview asks nothing about you</h2>
       <p>
-        There are no accounts, API keys, cookies, ads, trackers or analytics scripts. A request carries only what it asks
-        for, in its path and query: series ids, ranges, block hashes, transaction ids or addresses.
+        Bitview uses no accounts, API keys, cookies, ads, trackers or analytics scripts. A request's URL holds only what it
+        asks for, in its path and query: series ids, ranges, block hashes, transaction ids or addresses.
       </p>
 
       <h2 id="request-logs">Request logs</h2>
@@ -312,7 +312,8 @@
         the request.
       </p>
       <p>
-        The lines are kept in daily files on the server, which deletes files older than seven days every day.
+        The lines are kept in daily files on the server, which deletes files older than seven days every day. To find
+        a fault, some are kept longer: those written just before a crash, and any copied out to study.
         The last 1,000 lines are also public, on the <a href="/logs/">Logs</a> page and at
         <code>/api/server/logs</code>, so anything in a path or query, an address for example, can be seen there.
       </p>
@@ -354,17 +355,13 @@
       </p>
       <ul>
         <li>A path is counted by its route, such as <code>/api/address/:address/txs</code>, never by what it holds.</li>
-        <li>Never published: IP addresses, full user agents, networks (ASNs), query strings or what anyone looked up.</li>
+        <li>The counts never include: IP addresses, full user agents, networks (ASNs), query strings or what anyone looked up.</li>
       </ul>
 
       <h2 id="browser">In your browser</h2>
       <p>
         Some apps keep settings and recent choices in your browser's storage, such as Studio's charts or when you
         last opened each app. They stay on your device and are never sent.
-      </p>
-      <p>
-        One page loads files from elsewhere: the Benchmarks page reads its results from GitHub, which receives the
-        request as for any page it serves.
       </p>
 
       <h2 id="email">Email</h2>
@@ -378,8 +375,9 @@
 
       <h2 id="sharing">Sharing</h2>
       <p>
-        Nothing is sold. Apart from the providers and counts named above, nothing is shared, and beyond the logs and emails above,
-        nothing is kept to share.
+        Nothing is sold. Apart from the providers, public log lines and counts named above, nothing is shared. A transaction you
+        send through Bitview goes to the Bitcoin network, for everyone to see. Beyond the logs, counts and emails above,
+        Bitview keeps nothing.
       </p>
 
       <h2 id="contact">Changes and contact</h2>

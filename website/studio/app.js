@@ -1057,8 +1057,11 @@ const indexCatalog = (() => {
     catalogIntervals = found.intervals;
     for (const [name, ids] of found.intervals) if (!ids.length) byBlock.add(name);
     for (const name of found.sharedTops) sharedTops.add(name);
-    seriesCount = catalogIndex.size - byBlock.size;
-    $("cta-label").textContent = `Search ${grouped.format(seriesCount)} series`;
+    // (The server's own count: the client's tree also holds the earlier ids of renamed series.)
+    client.getSeriesCount().then(({ distinct }) => {
+      seriesCount = distinct;
+      $("cta-label").textContent = `Search ${grouped.format(seriesCount)} series`;
+    }).catch((error) => console.error(error));
     withRest(() => whenIdle(command.ranksSoon));
     // (After what asked for it: its work isn't held up, nor failed, by this.)
     queueMicrotask(() => {
@@ -8907,7 +8910,7 @@ const bounded = (/** @type {unknown} */ value, /** @type {string} */ name, /** @
   if (typeof value !== "number" || !(value >= low && value <= high)) throw new Error(`${name}: ${low} to ${high}`);
   return value;
 };
-/** The cards asked for, one at a time: a second one's address would otherwise drop the first's chart. */
+/** The cards asked for, one at a time: a second one's address would otherwise drop the first's chart. @type {Promise<unknown>} */
 let cards = Promise.resolve();
 /** @param {string} url @param {{ width?: number, height?: number, type?: string, quality?: number, date?: string }} options */
 async function cardOf(url, options) {

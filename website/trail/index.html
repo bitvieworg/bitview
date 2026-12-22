@@ -404,9 +404,6 @@
         max-height: 100svh;
         overflow: clip;
 
-        @media (orientation: portrait) {
-          aspect-ratio: 1080 / 1920;
-        }
       }
 
       .brand {
@@ -443,13 +440,6 @@
 
       .app.is-fit {
         visibility: visible;
-      }
-
-      @media (orientation: portrait) {
-        .app {
-          width: 1080px;
-          height: 1920px;
-        }
       }
 
       canvas {
@@ -955,10 +945,11 @@
         }
       }
 
-      /* The phone's layout, folded or open: the one rule for a phone, read by the script too (--layout, --band). The page
+      /* The phone's layout, folded or open: the one rule for it, read by the script too (--layout, --band). Every upright
+         screen takes it, an iPad's too: the stage is drawn wide, and scaled into one it left the land a stamp. The page
          scrolls; its first screen is a slim row, the terrain as large as the screen allows and the terrain's menus, and
          the stage's own chrome steps out of it (display: contents) into this grid. */
-      @media (orientation: portrait) and (max-width: 600px), (orientation: landscape) and (max-height: 600px) {
+      @media (orientation: portrait), (orientation: landscape) and (max-height: 600px) {
         :root {
           --layout: phone;
           --gutter: 16px;
@@ -1291,7 +1282,7 @@
       }
 
       /* Folded: the slim row is the logo, the title, Today and the toggle. */
-      @media (orientation: portrait) and (max-width: 600px) {
+      @media (orientation: portrait) {
         body {
           grid-template-columns: var(--gutter) auto minmax(0, 1fr) auto auto var(--gutter);
           grid-template-areas:
@@ -1406,22 +1397,49 @@
             z-index: 2;
           }
 
-          .selectors,
-          .key {
-            position: relative;
-            z-index: 2;
-            grid-row: 2;
-            align-self: end;
+          /* The menus and the key take the corners where there's width for both beside the land's date. */
+          @media (min-width: 700px) {
+            .selectors,
+            .key {
+              position: relative;
+              z-index: 2;
+              grid-row: 2;
+              align-self: end;
+            }
+
+            .selectors {
+              justify-self: end;
+              margin-bottom: 4px;
+            }
+
+            /* Price goes under the colours, clear of the date a phone's land puts beside them. */
+            .key {
+              width: 15em;
+              justify-self: start;
+              margin: 0 0 6px;
+            }
           }
 
-          .selectors {
-            justify-self: end;
-            margin-bottom: 4px;
-          }
+          /* Narrower, as on a closed Duo on its side, they would print over each other and the date: the land stops above
+             a line for the menus and one for the key. */
+          @media (max-width: 699px) {
+            grid-template-areas:
+              ". brand view today . ."
+              "terrain terrain terrain terrain terrain terrain"
+              ". menus menus menus menus ."
+              ". key key key key ."
+              ". facts facts facts facts ."
+              ". explainer explainer explainer explainer .";
 
-          .key {
-            justify-self: start;
-            margin: 0 0 18px;
+            .terrain {
+              height: calc(100svh - var(--menus-row) - 24px);
+            }
+
+            .key {
+              align-content: center;
+              min-height: 24px;
+              margin: 0;
+            }
           }
         }
       }
@@ -1715,8 +1733,8 @@
               <span class="menu-word" aria-hidden="true"></span>
               <select id="weight" aria-label="Count">
                 <option value="none">Every coin</option>
-                <option value="wakefulness" title="Coins of each age by the share of their coin days already used">Awake coins</option>
-                <option value="mobility" title="Coins of each age by how likely they are ever to be spent">Mobile coins</option>
+                <option value="wakefulness" title="Coins of each age by their part in the economy at the time, from the share of their coin days already used">Awake coins</option>
+                <option value="mobility" title="Coins of each age by their part in the economy at the time, from how often they are spent">Mobile coins</option>
               </select>
             </label>
             <label class="selector">
@@ -1793,7 +1811,7 @@
         <h2>The menus</h2>
         <p><b>Supply</b> counts bitcoin. <b>Capital</b> counts the dollars it last moved for. <b>Unrealized P&amp;L</b> counts what it would gain or lose if sold at the day’s price.</p>
         <p><b>Amount</b> shows the day itself. A <b>change</b> shows how much rose or fell at each price over the past week, month, and so on up to four years.</p>
-        <p><b>Every coin</b> counts each coin once. <b>Awake coins</b> weighs coins of each age by the share of their coin days already used, and <b>mobile coins</b> by how likely they are ever to be spent.</p>
+        <p><b>Every coin</b> counts each coin once. <b>Awake coins</b> and <b>mobile coins</b> weigh coins of each age by how much they take part in the economy at the time: awake from the share of their coin days already used, mobile from how often they are spent.</p>
         <p>The last menu narrows it to short- or long-term holders or to one age, or shows them together on the chosen day.</p>
       </section>
       <section id="how-its-computed">
@@ -2117,7 +2135,7 @@
 
         const state = {
           phone: phoneLayout(),
-          // As tall as wide or taller: the CSS' portrait, a folded phone's posture.
+          // As tall as wide or taller: the CSS' portrait, an upright screen's posture.
           folded: innerHeight >= innerWidth,
           dimension: "3d",
           // The reader's own 2D/3D pick (from the address, storage or the toggle), "" for none: a layout change never
@@ -3045,7 +3063,7 @@
           return state.dates.indexOf(date);
         }
 
-        // A phone opens in 2D, a larger screen in 3D.
+        // A phone, and any upright screen, opens in 2D, a larger screen on its side in 3D.
         function defaultDimension() {
           return state.phone && state.folded ? "2d" : "3d";
         }

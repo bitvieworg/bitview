@@ -7,19 +7,28 @@ export const STUDIO_DESCRIPTION = "Chart any of Bitview's Bitcoin on-chain serie
 export const STUDIO_ORIGIN = "https://bitview.space/studio";
 const INVITATION = "Open it, change it and share it in Bitview Studio, free in the browser.";
 /** @param {string[]} path @param {Record<string, string>} labels */
-const place = (path, labels) => path.map((_, i) => shownStep(labels, path.slice(0, i + 1))).join(" › ");
-/** @param {{ t: string, p: string[] }} preset @param {Record<string, string>} labels */
-export function presetInfo(preset, labels) {
+const nearest = (path, labels) => path.map((_, i) => shownStep(labels, path.slice(0, i + 1))).reverse();
+/** @param {string[]} path @param {Record<string, string>} labels */
+const place = (path, labels) => nearest(path, labels).reverse().join(" › ");
+/** @param {string[]} steps @param {string[][]} lists */
+function telling(steps, lists) {
+  let n = 0;
+  do n++; while (n < steps.length && lists.filter((list) => steps.slice(0, n).every((step, i) => list[i] === step)).length > 1);
+  return `${steps.slice(0, n).join(" · ")} · Bitview Studio`;
+}
+/** @param {{ t: string, p: string[] }} preset @param {Record<string, string>} labels @param {{ t: string, p: string[] }[]} presets */
+export function presetInfo(preset, labels, presets) {
+  const steps = (/** @type {{ t: string, p: string[] }} */ { t, p }) => [`${t} chart`, ...nearest(p.slice(0, -1), labels)];
   return {
-    title: `${preset.t} chart · Bitview Studio`,
+    title: telling(steps(preset), presets.filter(({ t }) => t === preset.t).map(steps)),
     description: `${preset.t}: a chart of Bitcoin's on-chain data in ${place(preset.p.slice(0, -1), labels)}, live from bitview.space. ${INVITATION}`,
   };
 }
-/** @param {string[]} path @param {Record<string, string>} labels @param {string[]} inside */
-export function sectionInfo(path, labels, inside) {
+/** @param {string[]} path @param {Record<string, string>} labels @param {string[]} inside @param {any} sections */
+export function sectionInfo(path, labels, inside, sections) {
   const list = (/** @type {string[]} */ names) => names.length > 1 ? `${names.slice(0, -1).join(", ")} and ${names.at(-1)}` : names[0] ?? "";
   return {
-    title: `${path.length ? shownStep(labels, path) : "Presets"} · Bitview Studio`,
+    title: path.length ? telling(nearest(path, labels), [...sections.keys()].map((key) => nearest(JSON.parse(key), labels))) : "Presets · Bitview Studio",
     description: path.length
       ? `Charts of Bitcoin's on-chain data in ${place(path, labels)}: ${inside.length > 4 ? `${inside.slice(0, 4).join(", ")} and more` : list(inside)}. Open one, change it and share it in Bitview Studio, free in the browser.`
       : "Thousands of ready-made charts of Bitcoin's on-chain data: market, network, mining, distribution, investing and more. Open one, change it and share it in Bitview Studio, free in the browser.",
@@ -65,7 +74,7 @@ function presetDistributions(preset, tree) {
 // presetDataset and studioApplication: page_info/studio.rs writes them too.
 /** @param {Preset} preset @param {Record<string, string>} labels @param {any} tree @param {string} canonical */
 export function presetDataset(preset, labels, tree, canonical) {
-  return { "@context": "https://schema.org", "@type": "Dataset", name: preset.t, description: presetInfo(preset, labels).description, url: canonical,
+  return { "@context": "https://schema.org", "@type": "Dataset", name: preset.t, description: presetInfo(preset, labels, []).description, url: canonical,
     isAccessibleForFree: true, license: "https://creativecommons.org/licenses/by/4.0/", creator: { "@type": "Organization", name: "Bitview", url: "https://bitview.space" },
     distribution: presetDistributions(preset, tree) };
 }

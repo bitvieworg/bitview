@@ -78,8 +78,8 @@ export async function cardPicture(width, height, date) {
  * @template T @param {() => T} shoot @returns {T}
  */
 function untagged(shoot) {
-  const lines = engine.panes.flatMap((pane) => pane.series).flatMap((series) => (series instanceof Line ? [series] : series instanceof Candles ? [series.line] : series instanceof Levels ? series.lines : []));
-  const off = lines.filter((line) => line.tag && !(/** @type {any} */ (line).priceLine));
+  const lines = engine.panes.flatMap((pane) => pane.series).flatMap((series) => /** @type {{ tag?: boolean, priceLine?: boolean }[]} */ (series instanceof Line ? [series] : series instanceof Candles ? [series.line] : series instanceof Levels ? series.lines : []));
+  const off = lines.filter((line) => line.tag && !line.priceLine);
   for (const line of off) line.tag = false;
   try {
     return shoot();

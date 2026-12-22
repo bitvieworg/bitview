@@ -104,6 +104,20 @@ export function standing(close, price, weeks) {
 }
 
 /**
+ * The longest hold that lost: the two days furthest apart of which the later closed lower. Of two as long, the one that
+ * got there first. Each day bought asks only for a hold a day longer than the longest so far, while some close that far
+ * on or further is under its own: one pass, over the lowest close from each day on.
+ * @param {ArrayLike<number>} close completed days only @returns {{ from: number, to: number }} the day bought, the day it had lost
+ */
+export function longestLoss(close) {
+  const days = close.length, lowest = new Float64Array(days + 1).fill(Infinity);
+  for (let i = days - 1; i >= 0; i--) lowest[i] = Math.min(close[i], lowest[i + 1]);
+  let from = 0, length = 0;
+  for (let i = 0; i + length < days; i++) while (lowest[i + length + 1] < close[i]) (from = i), length++;
+  return { from, to: from + length };
+}
+
+/**
  * The day1 series the page reads, from the first priced day (price is 0 before August 2010): the completed days, which
  * alone are counted, and `now`, the one still open, which is only shown (null: the last day served is `completed`).
  * @param {{ getJson: (path: string) => Promise<unknown> }} client a bitview-client

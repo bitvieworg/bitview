@@ -176,18 +176,19 @@ export class TimeAxis {
     // date there would read as one the data reaches.)
     const a = Math.max(0, Math.floor(time.from)), b = Math.ceil(ahead ? time.to : Math.min(time.to, time.length - 1));
     if (b <= a) return;
-    const perPx = (time.timeAt(b) - time.timeAt(a)) / Math.max(1, time.x(b) - time.x(a));
+    const span = time.x(b) - time.x(a), perPx = (time.timeAt(b) - time.timeAt(a)) / Math.max(1, span);
     let k = 0;
     while (k < STEPS.length - 1 && STEPS[k][0] / perPx < this.#room(STEPS[k][2])) k++;
     if (this.#row(time, plot, page, a, b, STEPS[k]) >= 2) return;
-    // (Two dates at least: one alone says neither which way time runs nor how far apart its days are. Finer steps, down
-    // to the data's own spacing, till a row holds two; where none does, the row that held the most.)
-    let gap = Infinity;
-    for (let i = a + 1; i <= b; i++) gap = Math.min(gap, time.timeAt(i) - time.timeAt(i - 1));
-    let best = k, most = this.drawnCount;
-    while (k > 0 && STEPS[k - 1][0] >= gap) {
+    // (Two dates at least, to show which way time runs: finer steps, down to the data's spacing, till a row holds two,
+    // else the fullest. With one held, a row too roomy for two is skipped.)
+    let best = k, most = this.drawnCount, gap = Infinity, i = a;
+    while (k > 0) {
+      if (span < this.#room(STEPS[--k][2]) && most) continue;
+      while (i < b && gap > STEPS[k][0]) gap = Math.min(gap, time.timeAt(++i) - time.timeAt(i - 1));
+      if (gap > STEPS[k][0]) break;
       this.drawnCount = 0;
-      const drawn = this.#row(time, plot, page, a, b, STEPS[--k]);
+      const drawn = this.#row(time, plot, page, a, b, STEPS[k]);
       if (drawn >= 2) return;
       if (drawn > most) (best = k), (most = drawn);
     }
