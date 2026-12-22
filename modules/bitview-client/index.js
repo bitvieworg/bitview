@@ -137,8 +137,6 @@
  * @property {number} matchRate
  * @property {Sats} expectedFees
  * @property {Weight} expectedWeight
- * @property {string} observer - The server whose mempool the block was compared with, by its own URL, or `local`, a server
- *   without one: the server answering, or the one its audit of this block was imported from.
  * @property {Txid[]} unseenTxs
  * @property {Txid[]} missingTxs
  * @property {Txid[]} addedTxs
@@ -171,8 +169,6 @@
  * @property {number} matchRate
  * @property {Sats} expectedFees
  * @property {Weight} expectedWeight
- * @property {string} observer - The server whose mempool the block was compared with, by its own URL, or `local`, a server
- *   without one: the server answering, or the one its audit of this block was imported from.
  */
 /**
  * An amount in bitcoin, as a decimal number (1 BTC = 100,000,000 satoshis).
@@ -624,6 +620,10 @@
  * @property {FeeRate} effectiveFeePerVsize - Effective fee rate considering CPFP relationships (sat/vB).
  *   This is the seed's chunk feerate after lift-merging, i.e. the
  *   rate Core/mempool.space would surface for this tx.
+ * @property {Sats=} feeShortfall - What to add for this transaction to pay `fastestFee` of `/api/v1/fees/precise` with its
+ *   unconfirmed ancestors (sats), 0 when it does: enough for its sender's replacement, which
+ *   also pays for the descendants it evicts, or on top of its own size's fee for a child
+ *   spending it. Not in mempool.space's answer.
  * @property {SigOps} sigops - BIP-141 sigop cost for the seed tx (witness sigops count as 1,
  *   legacy and P2SH-redeem sigops count as 4), counted from its body:
  *   at most a block's sigop budget.
@@ -1675,7 +1675,7 @@
  * Transaction information compatible with mempool.space API format
  *
  * @typedef {Object} Transaction
- * @property {?TxIndex=} index - Internal transaction index (brk-specific, not in mempool.space)
+ * @property {?TxIndex=} index - Internal transaction index (Bitview's own, not in mempool.space)
  * @property {Txid} txid
  * @property {TxVersionRaw} version - Transaction version (the protocol's 32 bits read unsigned, as Esplora reports them; may contain non-standard values in coinbase txs)
  * @property {RawLockTime} locktime
@@ -1829,10 +1829,10 @@
  * @typedef {("all"|"sth"|"lth"|"age_under_4m"|"age_under_6m"|"age_over_4m"|"age_over_6m"|"age_under_1h"|"age_1h_to_1d"|"age_1d_to_1w"|"age_1w_to_1m"|"age_1m_to_2m"|"age_2m_to_3m"|"age_3m_to_4m"|"age_4m_to_5m"|"age_5m_to_6m"|"age_6m_to_9m"|"age_9m_to_1y"|"age_1y_to_18m"|"age_18m_to_2y"|"age_2y_to_3y"|"age_3y_to_4y"|"age_4y_to_5y"|"age_5y_to_6y"|"age_6y_to_7y"|"age_7y_to_8y"|"age_8y_to_10y"|"age_10y_to_12y"|"age_12y_to_15y"|"age_over_15y")} UrpdCohort
  */
 /**
- * The weight applied to a URPD's age bands: `none` (every satoshi counts once), `wakefulness` (each band
- * weighted by the share of its coin days already consumed, Cointime's; the distribution behind the
- * `*_awake_*` series) or `mobility` (each band weighted by the estimated probability its coins are ever
- * spent, Coinflow's; behind `*_mobile_*`).
+ * The weight applied to a URPD's age bands: `none` (every satoshi counts once), or an estimate of how
+ * much each band takes part in the economy at the time: `wakefulness` (Cointime's, the share of the
+ * band's coin days already consumed; the distribution behind the `*_awake_*` series) or `mobility`
+ * (Coinflow's, the estimated probability that the band's coins are ever spent; behind `*_mobile_*`).
  *
  * @typedef {("none"|"wakefulness"|"mobility")} UrpdWeight
  */
@@ -8278,7 +8278,7 @@ class BitviewClient extends BitviewClientBase {
   VERSION = "v0.14.0";
 
   /** The client's content stamp: the SHA-256 of `core.js`, then this file with this value empty, so any other byte of either changes it. */
-  static HASH = "bdda9b8f4cad06f1a43c9901858ed92d0e27607dd4cfcf8493b1eda8cd644824";
+  static HASH = "253b5ebdabf6313239584452008138c103ae76c2c9c3487df8c385a236e55966";
 
   INDEXES = /** @type {const} */ ([
     "minute10",
@@ -10348,29 +10348,29 @@ class BitviewClient extends BitviewClientBase {
   }
 
   /**
-   * Block audits as a text file
+   * Stored block audit
    *
-   * How 100 blocks compared with the ones this server expected from the mempool (their audits), from `start`, a multiple of 100. Each block is one line of tab-separated text, with its `observer`: this server's `--publicurl`, or `local` without one. A transaction the block left out is named by the later block that mined it (`+2:7,12-15` is positions 7 and 12 to 15 of the block two heights up), or by its txid when none of the next 36 blocks did. So a block's line appears about seven hours after it, and never changes. Only the audits this server recorded itself are here. Another server takes the file, as it is, in its `<bitviewdir>/mempool/audit-imports/` folder, for the blocks it has no audit of.
+   * How the block compared with the one this server expected from the mempool (its audit), byte for byte as stored. The summary comes first, then the difference, each after its length as a big-endian u32. Another server takes it as a file named by the block's hash in its `<bitviewdir>/mempool/audit-imports/` folder, which fills its gaps and never replaces an audit it holds.
    *
-   * Endpoint: `GET /api/server/audits/{start}`
+   * Endpoint: `GET /api/server/audit/{hash}`
    *
-   * @param {Height} start - The first of the file's 100 heights, a multiple of 100.
+   * @param {BlockHash} hash
    * @param {object} [options]
    * @param {AbortSignal} [options.signal]
-   * @param {(value: string) => void} [options.onValue]
+   * @param {(value: Uint8Array) => void} [options.onValue]
    * @param {boolean} [options.cache]
    * @param {boolean} [options.memCache]
-   * @returns {Promise<string>}
+   * @returns {Promise<Uint8Array>}
    */
-  async getBlockAuditFile(start, { signal, onValue, cache, memCache } = {}) {
-    const path = `/api/server/audits/${encodeURIComponent(start)}`;
-    return this.getText(path, { signal, onValue, cache, memCache });
+  async getBlockAuditRecord(hash, { signal, onValue, cache, memCache } = {}) {
+    const path = `/api/server/audit/${encodeURIComponent(hash)}`;
+    return this.getBytes(path, { signal, onValue, cache, memCache });
   }
 
   /**
    * Audited heights
    *
-   * Which blocks this server compared with the ones it expected from the mempool (their audits), as runs of heights, both ends included. The runs are `[first, last]` in ascending order, such as `[[976752, 978502], [978716, 979120]]`. They count the audits taken from other servers' files too; `GET /api/server/audits/{start}` gives only this server's own.
+   * Which blocks this server compared with the ones it expected from the mempool (their audits), as runs of heights, both ends included. The runs are `[first, last]` in ascending order, such as `[[976752, 978502], [978716, 979120]]`. Another server compares them with its own, then takes each audit it lacks from `GET /api/server/audit/{hash}`.
    *
    * Endpoint: `GET /api/server/audits`
    * @param {object} [options]
@@ -10388,7 +10388,7 @@ class BitviewClient extends BitviewClientBase {
   /**
    * Block health of a block
    *
-   * How closely a block matched the one a server expected from its mempool (the transactions waiting to be mined), with the fees and weight expected. `matchRate` is the percent of the expected block's counted transactions the block included, as mempool.space computes block health (extra transactions don't lower it; ones too fresh, conflicting, under 1 sat/vB or displaced by better-paying extras aren't counted). With it come the expected fees and weight, the block's height and time, and `observer`, the server that expected it: this one, or another whose audits it took. A block with no audit answers 404.
+   * How closely a block matched the one this server expected from the mempool (the transactions waiting to be mined), with the fees and weight expected. `matchRate` is the percent of the expected block's counted transactions the block included, as mempool.space computes block health (extra transactions don't lower it; ones too fresh, conflicting, under 1 sat/vB or displaced by better-paying extras aren't counted). With it come the expected fees and weight, and the block's height and time. A block with no audit answers 404.
    *
    * Endpoint: `GET /api/v1/block/{hash}/audit-summary`
    *
@@ -10408,7 +10408,7 @@ class BitviewClient extends BitviewClientBase {
   /**
    * Transactions a block left out of or added to its expected template
    *
-   * Which transactions a block left out of, or added to, the one a server expected from its mempool, with how closely the two matched (`matchRate`). The lists are `missingTxs` (expected at 1 sat/vB or more, not mined, and not displaced by better-paying extras), `freshTxs` (expected, their package first seen within 3 minutes of the block, so not counted), `fullrbfTxs` (expected ones the block double-spent, with their descendants, and the mined ones that did it), `addedTxs` (mined, known but not expected) and `unseenTxs` (mined, not in the mempool before); `prioritizedTxs`, `sigopTxs` and `acceleratedTxs` are always empty here. `observer` is the server that expected it: this one, or another whose audits it took. A block with no audit answers 204 with no body, as mempool.space does, which the MCP tool reads as `null`.
+   * Which transactions a block left out of, or added to, the one this server expected from the mempool, with how closely the two matched (`matchRate`). The lists are `missingTxs` (expected at 1 sat/vB or more, not mined, and not displaced by better-paying extras), `freshTxs` (expected, their package first seen within 3 minutes of the block, so not counted), `fullrbfTxs` (expected ones the block double-spent, with their descendants, and the mined ones that did it), `addedTxs` (mined, known but not expected) and `unseenTxs` (mined, not in the mempool before); `prioritizedTxs`, `sigopTxs` and `acceleratedTxs` are always empty here. A block with no audit answers 204 with no body, as mempool.space does, which the MCP tool reads as `null`.
    *
    * A 204 (no content) fails; the same name ending in "or null" reads it as null.
    *
@@ -10430,7 +10430,7 @@ class BitviewClient extends BitviewClientBase {
   /**
    * Transactions a block left out of or added to its expected template
    *
-   * Which transactions a block left out of, or added to, the one a server expected from its mempool, with how closely the two matched (`matchRate`). The lists are `missingTxs` (expected at 1 sat/vB or more, not mined, and not displaced by better-paying extras), `freshTxs` (expected, their package first seen within 3 minutes of the block, so not counted), `fullrbfTxs` (expected ones the block double-spent, with their descendants, and the mined ones that did it), `addedTxs` (mined, known but not expected) and `unseenTxs` (mined, not in the mempool before); `prioritizedTxs`, `sigopTxs` and `acceleratedTxs` are always empty here. `observer` is the server that expected it: this one, or another whose audits it took. A block with no audit answers 204 with no body, as mempool.space does, which the MCP tool reads as `null`.
+   * Which transactions a block left out of, or added to, the one this server expected from the mempool, with how closely the two matched (`matchRate`). The lists are `missingTxs` (expected at 1 sat/vB or more, not mined, and not displaced by better-paying extras), `freshTxs` (expected, their package first seen within 3 minutes of the block, so not counted), `fullrbfTxs` (expected ones the block double-spent, with their descendants, and the mined ones that did it), `addedTxs` (mined, known but not expected) and `unseenTxs` (mined, not in the mempool before); `prioritizedTxs`, `sigopTxs` and `acceleratedTxs` are always empty here. A block with no audit answers 204 with no body, as mempool.space does, which the MCP tool reads as `null`.
    *
    * A 204 (no content) reads as null.
    *

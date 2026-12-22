@@ -1791,6 +1791,7 @@ Returns: JSON `BlindbitUtxo[]`
 - `bestDescendant`: `CpfpEntry | null` — Best (highest fee rate) descendant, if any.
 - `descendants`: `CpfpEntry[]` (required)
 - `effectiveFeePerVsize`: `FeeRate` (required) — Effective fee rate considering CPFP relationships (sat/vB). This is the seed's chunk feerate after lift-merging, i.e. the rate Core/mempool.space would surface for this tx.
+- `feeShortfall`: `Sats` — What to add for this transaction to pay `fastestFee` of `/api/v1/fees/precise` with its unconfirmed ancestors (sats), 0 when it does: enough for its sender's replacement, which also pays for the descendants it evicts, or on top of its own size's fee for a child spending it. Not in mempool.space's answer.
 - `sigops`: `SigOps` (required) — BIP-141 sigop cost for the seed tx (witness sigops count as 1, legacy and P2SH-redeem sigops count as 4), counted from its body: at most a block's sigop budget.
 - `fee`: `Sats` (required) — Transaction fee (sats).
 - `vsize`: `VSize` (required) — Virtual size of the seed tx (vbytes).
@@ -2329,7 +2330,7 @@ Returns: JSON `BlindbitUtxo[]`
 
 ### `Transaction`
 
-- `index`: `TxIndex | null` — Internal transaction index (brk-specific, not in mempool.space)
+- `index`: `TxIndex | null` — Internal transaction index (Bitview's own, not in mempool.space)
 - `txid`: `Txid` (required)
 - `version`: `TxVersionRaw` (required) — Transaction version (the protocol's 32 bits read unsigned, as Esplora reports them; may contain non-standard values in coinbase txs)
 - `locktime`: `RawLockTime` (required)

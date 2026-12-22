@@ -44,10 +44,10 @@ VersionSignal = Union[dict, dict]
 Version = int
 # Virtual size in vbytes (weight / 4, rounded up). Max block vsize is ~1,000,000 vB.
 VSize = int
-# The weight applied to a URPD's age bands: `none` (every satoshi counts once), `wakefulness` (each band
-# weighted by the share of its coin days already consumed, Cointime's; the distribution behind the
-# `*_awake_*` series) or `mobility` (each band weighted by the estimated probability its coins are ever
-# spent, Coinflow's; behind `*_mobile_*`).
+# The weight applied to a URPD's age bands: `none` (every satoshi counts once), or an estimate of how
+# much each band takes part in the economy at the time: `wakefulness` (Cointime's, the share of the
+# band's coin days already consumed; the distribution behind the `*_awake_*` series) or `mobility`
+# (Coinflow's, the estimated probability that the band's coins are ever spent; behind `*_mobile_*`).
 UrpdWeight = Literal["none", "wakefulness", "mobility"]
 # A URPD cohort, by its series' prefix: an age aggregate (`all`, `sth`, `lth`, `age_under_4m`, ...) or an age band (`age_under_1h`, `age_1h_to_1d`, ...).
 UrpdCohort = Literal["all", "sth", "lth", "age_under_4m", "age_under_6m", "age_over_4m", "age_over_6m", "age_under_1h", "age_1h_to_1d", "age_1d_to_1w", "age_1w_to_1m", "age_1m_to_2m", "age_2m_to_3m", "age_3m_to_4m", "age_4m_to_5m", "age_5m_to_6m", "age_6m_to_9m", "age_9m_to_1y", "age_1y_to_18m", "age_18m_to_2y", "age_2y_to_3y", "age_3y_to_4y", "age_4y_to_5y", "age_5y_to_6y", "age_6y_to_7y", "age_7y_to_8y", "age_8y_to_10y", "age_10y_to_12y", "age_12y_to_15y", "age_over_15y"]
@@ -1261,6 +1261,7 @@ class CpfpInfo(_CpfpInfoRequired, total=False):
     Attributes:
         bestDescendant: Best (highest fee rate) descendant, if any.
         effectiveFeePerVsize: Effective fee rate considering CPFP relationships (sat/vB). This is the seed's chunk feerate after lift-merging, i.e. the rate Core/mempool.space would surface for this tx.
+        feeShortfall: What to add for this transaction to pay `fastestFee` of `/api/v1/fees/precise` with its unconfirmed ancestors (sats), 0 when it does: enough for its sender's replacement, which also pays for the descendants it evicts, or on top of its own size's fee for a child spending it. Not in mempool.space's answer.
         sigops: BIP-141 sigop cost for the seed tx (witness sigops count as 1, legacy and P2SH-redeem sigops count as 4), counted from its body: at most a block's sigop budget.
         fee: Transaction fee (sats).
         vsize: Virtual size of the seed tx (vbytes).
@@ -1268,6 +1269,7 @@ class CpfpInfo(_CpfpInfoRequired, total=False):
         cluster: Cluster the seed belongs to; omitted when the seed has no ancestors and no descendants (matches mempool.space).
     """
     bestDescendant: Optional[CpfpEntry]
+    feeShortfall: Sats
     cluster: Optional[CpfpCluster]
 
 class ConfirmedCpfp(TypedDict):
@@ -1841,7 +1843,7 @@ class Transaction(_TransactionRequired, total=False):
     Transaction information compatible with mempool.space API format
 
     Attributes:
-        index: Internal transaction index (brk-specific, not in mempool.space)
+        index: Internal transaction index (Bitview's own, not in mempool.space)
         version: Transaction version (the protocol's 32 bits read unsigned, as Esplora reports them; may contain non-standard values in coinbase txs)
         vin: Transaction inputs
         vout: Transaction outputs
