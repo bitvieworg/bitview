@@ -3,7 +3,11 @@
 import { failed } from "/assets/read.js";
 import { el } from "./kit.js";
 
-export const signed = (/** @type {number} */ share) => `${share > 0 ? "+" : "−"}${Math.abs(share * 100).toFixed(1)}%`;
+/** A share as a percent with one decimal and its sign, none for one that rounds to zero. */
+export const signed = (/** @type {number} */ share) => {
+  const percent = Math.abs(share * 100).toFixed(1);
+  return `${percent === "0.0" ? "" : share > 0 ? "+" : "−"}${percent}%`;
+};
 /** A match as a percent with one decimal, and "100%" only for a block that matched whole once rounded. */
 export const matchText = (/** @type {number} */ match) => (match >= 99.95 ? "100%" : `${match.toFixed(1)}%`);
 
