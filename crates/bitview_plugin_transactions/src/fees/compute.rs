@@ -463,7 +463,6 @@ impl Vecs {
         valued: &mut Valued<'_>,
         exit: &Exit,
     ) -> Result<()> {
-        let starting_lengths = indexer.compute_start();
         let vecs = indexer.vecs();
         let columns = Columns::new(indexer);
         let (txs, inputs, outputs) = (&vecs.transactions, &vecs.inputs, &vecs.outputs);
@@ -487,33 +486,28 @@ impl Vecs {
             + inputs.type_index.version()
             + outputs.type_index.version()
             + spent_txouts.version();
-        let target = txs.row.len();
-        let max_height = txs.first_tx_index.len();
-        let (heights, start_tx) = {
+        let (heights, tx_range) = {
             let (mut txs_out, mut blocks_out) = self.outputs_mut(vsize, transfer_volume, valued);
             prepare_blocks(
                 &mut txs_out,
                 &mut blocks_out,
                 version,
-                starting_lengths,
-                target,
-                max_height,
+                indexer,
                 mappings,
-                &txs.first_tx_index,
                 exit,
             )?
         };
-        let start_height = heights.start;
         if heights.is_empty() {
             return Ok(());
         }
+        let Range { start, end: max_height } = heights;
 
         let mut cumulative = (
             transfer_volume.collect_last().unwrap_or_default(),
             valued.inscription_fees.collect_last().unwrap_or_default(),
         );
 
-        let mut height = start_height;
+        let mut height = start;
         let mut pushed_txs = 0usize;
         let mut last_progress = Instant::now();
         while height < max_height {
@@ -548,7 +542,7 @@ impl Vecs {
                     height - 1,
                     max_height - 1,
                     pushed_txs,
-                    target - start_tx,
+                    tx_range.len(),
                 );
                 last_progress = Instant::now();
             }
