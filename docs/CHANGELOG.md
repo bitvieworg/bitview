@@ -86,6 +86,8 @@ All notable changes to Bitview will be documented in this file.
 
 ### Fixes
 
+- The pages' reader: a time limit counts only while nothing arrives, starting again at each piece of an answer. A page no
+  longer waits for good on an answer that stalls partway, and the error names the address.
 - The fee the front page and Explorer show is the server's recommendation (`/api/v1/fees/precise`), "likely in 1–2
   blocks", not the next projected block's cheapest "getting you in": on blocks 980,014 to 981,157, a fixed
   0.2 sat/vB would have entered 31% of blocks and 1.5 sat/vB 84% (empty blocks counted as misses). A waiting
@@ -191,6 +193,15 @@ answers it compared.
 
 - Exposed's upgrade rails list Hashstone beside Waystone, as of 21 December 2026.
 - Blog: two notes, `hashprice-record-low` and `likely-coinjoins`.
+- Globe is a new page: a pin for each block found, at the head office its mining pool names, and the same pins where
+  the pools began. Pools with no head office known have their blocks in heaps, 37% of this week's, where the old page
+  gave each pool one home. It keeps the periods, the latest blocks and the share of every month (`/globe/share-by-month/`).
+  Gone with the old page: Play and choosing a month to redraw the globe, the halvings and China's ban marked on the
+  months, tilting the globe, and a country's pools on hover (every pool is listed under its country).
+- Each pool's place, with what says so, is one table for Globe and Miners (`assets/pools/places.js`), where they
+  disagreed on AntPool and SpiderPool. Miners no longer takes an address or a registered office for where a pool is:
+  F2Pool, Luxor, OCEAN, Poolin and DMND lose their country, and Braiins Pool is in Prague instead of the British Virgin
+  Islands. A pool's page says "Head office" or "Office" by what its source says, and where the pool began.
 
 ### Crates
 

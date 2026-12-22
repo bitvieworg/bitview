@@ -8,6 +8,7 @@ import { EASE, MORPH } from "./flow.js";
 import { kinds, templates, under } from "./groups.js";
 import { matchText } from "./parts.js";
 import { blockFacts, blockRow, el, grouped, logo, tint, when } from "./kit.js";
+import { PLACES, POOLS } from "/assets/pools/places.js";
 import { reduced } from "/modules/bitview-motion/reduced.js";
 
 /** @typedef {import("./groups.js").Frame} Frame */
@@ -23,23 +24,18 @@ const span = (/** @type {number[] | undefined} */ range) => {
 /** A wait as a clock: minutes and seconds, hours once there are some. */
 const clock = (/** @type {number} */ s) => `${s >= 3600 ? `${Math.floor(s / 3600)}:${String(Math.floor(s / 60) % 60).padStart(2, "0")}` : Math.floor(s / 60)}:${String(s % 60).padStart(2, "0")}`;
 
-// For now the dataset says a pool's base in a sentence; it would carry the country's code itself.
-const COUNTRIES = { USA: "US", Singapore: "SG", "British Virgin Islands": "VG", England: "GB" };
-
 /**
- * The belt: a sideways list of the latest blocks that reads older ones as its end nears. `profiles` is the pools'
- * dataset, for where each is based; `paint` gives each block its builder's colour and says whose template it was;
- * `add` lands new blocks.
+ * The belt: a sideways list of the latest blocks that reads older ones as its end nears. `paint` gives
+ * each block its builder's colour and says whose template it was; `add` lands new blocks.
  */
-export function belt(/** @type {any[]} */ first, /** @type {(height: number) => Promise<any[]>} */ older, /** @type {Record<string, any>} */ profiles) {
+export function belt(/** @type {any[]} */ first, /** @type {(height: number) => Promise<any[]>} */ older) {
   /** @type {Frame | undefined} */
   let frame;
   let tip = first[0], colours = new Map();
-  /** A pool's base as a two-letter code, only where it is known. */
+  /** The country a pool says it is in, as a two-letter code, only where one is known. */
   const base = (/** @type {string} */ slug) => {
-    const said = profiles[slug]?.based?.value, name = said && Object.keys(COUNTRIES).find((n) => said.includes(n));
-    if (said && !name) console.error(`belt: no country read in ${slug}'s base: ${said}`);
-    return name ? el("abbr", { className: "base", title: `Based: ${said}` }, COUNTRIES[/** @type {keyof typeof COUNTRIES} */ (name)]) : null;
+    const { place, says } = POOLS[slug]?.office ?? {};
+    return place ? el("abbr", { className: "base", title: says }, PLACES[place].country) : null;
   };
   const dress = (/** @type {HTMLElement} */ li) => {
     const slug = li.dataset.slug ?? "", by = frame && under(frame, slug);

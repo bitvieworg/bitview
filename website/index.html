@@ -384,10 +384,21 @@
         src: local("Verdana-Bold"), local("Verdana Bold");
         font-weight: 900;
         font-stretch: 118%;
-        unicode-range: U+42, U+4D, U+4F, U+53-54;
+        unicode-range: U+42, U+47, U+4D, U+4F, U+53-54, U+62, U+65, U+6C, U+6F;
         size-adjust: 118.55%;
         ascent-override: 74.06%;
         descent-override: 17.71%;
+        line-gap-override: 0.00%;
+      }
+      @font-face {
+        font-family: "Archivo Fallback";
+        src: local("Arial-BoldMT"), local("Arial Bold");
+        font-weight: 600;
+        font-stretch: 86%;
+        unicode-range: U+42, U+47, U+4D, U+4F, U+53-54, U+62, U+65, U+6C, U+6F;
+        size-adjust: 87.75%;
+        ascent-override: 100.06%;
+        descent-override: 23.93%;
         line-gap-override: 0.00%;
       }
       @font-face {
@@ -506,6 +517,14 @@
         src: url("/assets/fonts/Archivo-Black.bottoms.woff2") format("woff2");
         font-weight: 900;
         font-stretch: 118%;
+        font-display: swap;
+      }
+
+      @font-face {
+        font-family: Archivo;
+        src: url("/assets/fonts/Archivo-SemiBold.globe.woff2") format("woff2");
+        font-weight: 600;
+        font-stretch: 86%;
         font-display: swap;
       }
 
@@ -1289,10 +1308,10 @@
         }
 
         &[data-face="globe"] {
-          font-family: var(--mono);
+          font-family: Archivo, "Archivo Fallback", var(--sans);
           font-weight: 600;
-          letter-spacing: 0.02em;
-          text-transform: uppercase;
+          font-stretch: 86%;
+          letter-spacing: -0.02em;
         }
 
         &:is([data-face="trail"], [data-face="calendar"]) {
@@ -2726,7 +2745,7 @@
         { id: "oracle", kind: "Price", line: "Bitcoin's price, read from the chain alone.", href: "/oracle/", live: true, made: "Round-dollar payments in each block" },
         { id: "rate", kind: "Price", line: "Dollars to bitcoin and back, at the live price.", href: "/rate/", live: true, made: "The oracle's live price, from the chain and its mempool" },
         { id: "explorer", kind: "Blocks", line: "Every block, transaction and address, and what gets you in.", href: "/explorer/", live: true, made: "Each block, the mempool and every transaction's coins" },
-        { id: "globe", kind: "Mining", line: "Where blocks are mined, live and since 2011.", href: "/globe/", live: true, made: "Each block's mining pool and its home country" },
+        { id: "globe", kind: "Mining", line: "Where Bitcoin's mining pools say they are.", href: "/globe/", live: true, made: "Each block's mining pool, and the head office it names" },
         { id: "trail", kind: "Supply", line: "Every coin by the price it last moved at, in 3D.", href: "/trail/", made: "Every unspent coin, by the price it last moved at" },
         { id: "stack", kind: "Savings", line: "Bitcoin on a schedule, more when it's cheap.", href: "/stack/", made: "The daily price, Bedrock's floors, what young coins cost" },
         { id: "pendulum", kind: "Market", line: "Where the market stands, and which way it's heading.", href: "/pendulum/", made: "The price, and long- and short-term holders' cost basis" },
@@ -2757,7 +2776,7 @@
         "/oracle/": { "name": "Oracle", "about": "Bitcoin's price, read from the chain alone: no exchange, no feed. Block by block, with the evidence it was read from, and how it works, simply." },
         "/rate/": { "name": "Rate", "about": "Bitcoin to dollars and dollars to bitcoin, at the live price read from the chain and its mempool, not from an exchange." },
         "/explorer/": { "name": "Explorer", "about": "What it takes to get into the next Bitcoin block, and every block, transaction and address: where a payment is, when it gets in and what it paid, read exactly from the chain." },
-        "/globe/": { "name": "Globe", "about": "Where Bitcoin's blocks are mined: every block by its mining pool's home country, live on a globe, and how that map has moved since 2011." },
+        "/globe/": { "name": "Globe", "about": "Where Bitcoin's mining pools say they are: a pin for each block found, live on a globe, where the same pools began, and how that has moved since 2009." },
         "/trail/": { "name": "The Satoshi Trail", "about": "A moving 2.5D terrain view of Bitcoin's UTXO realized price distribution." },
         "/stack/": { "name": "Stack", "about": "Dollar-cost averaging that saves from each all-time high and buys bitcoin from the cycle's floor: what any plan since 2013 would be worth, beside the plain plan buying the same each time, and how every start and length turned out." },
         "/pendulum/": { "name": "Pendulum", "about": "Where Bitcoin's market stands, day by day since 2011: price against its long-term and short-term holders' cost basis: nine moods from Fear to Optimism, in three trends, and how long each has lasted." },

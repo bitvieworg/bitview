@@ -753,7 +753,7 @@ const PICTURES = {
   oracle: { url: "/oracle/", cover: [0, 228, 928, 580], banner: [0, 244, 1440, 628] },
   rate: { url: "/rate/", cover: [312, 196, 816, 510], figures: true },
   explorer: { url: "/explorer/", cover: [8, 60, 1344, 840], figures: true },
-  globe: { url: "/globe/", hide: "text", cover: [166, 44, 720, 450], banner: [43, 64, 966, 450] },
+  globe: { url: "/globe/", hide: "scene", cover: [560, 18, 880, 550], banner: [474, 18, 966, 450] },
   trail: { url: "/trail/", hide: "scene", cover: [230, 130, 960, 600], banner: [60, 80, 1360, 640] },
   stack: { url: "/stack/", cover: [192, 336, 640, 400], banner: [192, 341, 648, 300] },
   pendulum: { url: "/pendulum/", cover: [130, 60, 1088, 680], figures: true },

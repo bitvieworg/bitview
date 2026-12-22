@@ -5,11 +5,6 @@
       "source": "https://www.marketminute.com/article/bizwire-2026-11-30-foundry-usa-pool-introduces-pplns-payouts-backed-by-the-worlds-largest-bitcoin-mining-pool",
       "date": "2026-11-30"
     },
-    "based": {
-      "value": "Headquartered in Rochester, New York, USA.",
-      "source": "https://www.marketminute.com/article/bizwire-2026-11-30-foundry-usa-pool-introduces-pplns-payouts-backed-by-the-worlds-largest-bitcoin-mining-pool",
-      "date": "2026-11-30"
-    },
     "kyc": {
       "value": "Yes: every customer passes identity (KYC/KYB) and anti-money-laundering checks, with ongoing reviews.",
       "source": "https://www.marketminute.com/article/bizwire-2026-11-30-foundry-usa-pool-introduces-pplns-payouts-backed-by-the-worlds-largest-bitcoin-mining-pool",
@@ -91,11 +86,6 @@
     "operator": {
       "value": "AntPool, legally separated from the miner maker Bitmain on 1 May 2021.",
       "source": "https://forkast.news/bitmain-divests-from-antpool-mining-pool/",
-      "date": "2026-11-30"
-    },
-    "based": {
-      "value": "In October 2021 AntPool said it was setting up its headquarters in Singapore.",
-      "source": "https://forkast.news/crypto-mining-pool-antpool-ip-access-mainland-china/",
       "date": "2026-11-30"
     },
     "kyc": {
@@ -187,7 +177,7 @@
       "source": "https://www.f2pool.com/terms",
       "date": "2026-11-30"
     },
-    "based": {
+    "registered": {
       "value": "Registered office in Road Town, Tortola, British Virgin Islands.",
       "source": "https://www.f2pool.com/terms",
       "date": "2026-11-30"
@@ -294,7 +284,6 @@
       "source": "https://newswire.ca/news-releases/viabtc-celebrates-its-7th-anniversary-tracing-the-development-of-crypto-mining-883503335.html",
       "date": "2026-11-30"
     },
-    "based": null,
     "kyc": {
       "value": "Partial: users must cooperate with identity checks, which can require a government photo ID.",
       "source": "https://www.viabtc.com/terms",
@@ -366,11 +355,6 @@
   "spiderpool": {
     "operator": {
       "value": "Spider Digital Technology Ltd.; founder and chief executive Chen Hua.",
-      "source": "https://www.nasdaq.com/press-release/spider-digital-technology-ltd-and-starlink-ai-acquisition-corporation-announce",
-      "date": "2026-11-30"
-    },
-    "based": {
-      "value": "Headquartered in Singapore.",
       "source": "https://www.nasdaq.com/press-release/spider-digital-technology-ltd-and-starlink-ai-acquisition-corporation-announce",
       "date": "2026-11-30"
     },
@@ -453,11 +437,6 @@
       "source": "https://ir.mara.com/sec-filings/all-sec-filings/content/0001507605-26-000007/0001507605-26-000007.pdf",
       "date": "2026-11-30"
     },
-    "based": {
-      "value": "MARA Holdings has its corporate headquarters in Hallandale Beach, Florida, USA.",
-      "source": "https://ir.mara.com/sec-filings/all-sec-filings/content/0001507605-26-000007/0001507605-26-000007.pdf",
-      "date": "2026-11-30"
-    },
     "kyc": null,
     "started": {
       "value": "First Bitcoin block Bitview credits to it: 6 May 2021 (block 682,170).",
@@ -536,7 +515,7 @@
       "source": "https://luxor.tech/mining/mining-pool/tos",
       "date": "2026-11-30"
     },
-    "based": {
+    "registered": {
       "value": "Incorporated in Delaware, USA.",
       "source": "https://luxor.tech/mining/mining-pool/tos",
       "date": "2026-11-30"
@@ -608,11 +587,6 @@
     "operator": {
       "value": "Bitcoin Ocean, LLC, a subsidiary of Mummolin, Inc., a Wyoming corporation.",
       "source": "https://ocean.xyz/docs/templateselection",
-      "date": "2026-11-30"
-    },
-    "based": {
-      "value": "Office in Cheyenne, Wyoming, USA.",
-      "source": "https://ocean.xyz/docs/terms",
       "date": "2026-11-30"
     },
     "kyc": {
@@ -701,7 +675,6 @@
   },
   "secpool": {
     "operator": null,
-    "based": null,
     "kyc": null,
     "started": {
       "value": "First Bitcoin block Bitview credits to it: 3 September 2023 (block 806,031).",
@@ -766,7 +739,7 @@
       "source": "https://braiins.com/pool/terms-and-conditions-braiins-mining-limited",
       "date": "2026-11-30"
     },
-    "based": {
+    "registered": {
       "value": "Registered office in Road Town, Tortola, British Virgin Islands.",
       "source": "https://braiins.com/pool/terms-and-conditions-braiins-mining-limited",
       "date": "2026-11-30"
@@ -853,7 +826,6 @@
       "source": "https://help.cloverpool.com/hc/en-us/articles/360020808951",
       "date": "2026-11-30"
     },
-    "based": null,
     "kyc": null,
     "started": {
       "value": "First Bitcoin block Bitview credits to it: 5 September 2016 (block 428,396).",
@@ -935,7 +907,6 @@
   },
   "trustpool": {
     "operator": null,
-    "based": null,
     "kyc": {
       "value": "Partial: the operator may ask for identity (AML/KYC) documents at any time and suspend service until it gets them.",
       "source": "https://trustpool.cc/privacy-policy",
@@ -990,7 +961,6 @@
   },
   "unknown": {
     "operator": null,
-    "based": null,
     "kyc": null,
     "started": null,
     "payout": null,
@@ -1004,11 +974,6 @@
   "poolin": {
     "operator": {
       "value": "Poolin Technology Pte. Ltd., which once ran one of the largest pools, filed for US Chapter 11 bankruptcy on 22 July 2026.",
-      "source": "https://decrypt.co/374289/poolin-bitcoin-biggest-mining-pools-files-bankruptcy",
-      "date": "2026-11-30"
-    },
-    "based": {
-      "value": "The company is based in Singapore.",
       "source": "https://decrypt.co/374289/poolin-bitcoin-biggest-mining-pools-files-bankruptcy",
       "date": "2026-11-30"
     },
@@ -1040,11 +1005,6 @@
       "note": "Looked for Stratum V2, job declaration and DATUM. Its FPPS notice lists Stratum V1 addresses only."
     },
     "history": [
-      {
-        "date": "2017",
-        "text": "Founded in Beijing by Kevin Pan, Fa Zhu and Tianzhao Li.",
-        "source": "https://decrypt.co/374289/poolin-bitcoin-biggest-mining-pools-files-bankruptcy"
-      },
       {
         "date": "2022-09-05",
         "text": "Poolin's wallet service suspends withdrawals over liquidity problems; it later says it plans to issue IOU tokens to affected users.",
@@ -1078,7 +1038,6 @@
       "source": "https://en.bitcoin.it/wiki/Solo.ckpool",
       "date": "2026-11-30"
     },
-    "based": null,
     "kyc": {
       "value": "No: no registration, anonymous.",
       "source": "https://solo.ckpool.org/",
@@ -1150,7 +1109,6 @@
       "source": "https://decrypt.co/244302/whitepool-by-whitebit-hits-top-15-mining-pools-at-launch",
       "date": "2026-11-30"
     },
-    "based": null,
     "kyc": {
       "value": "A WhiteBIT exchange account is required.",
       "source": "https://decrypt.co/244302/whitepool-by-whitebit-hits-top-15-mining-pools-at-launch",
@@ -1206,7 +1164,6 @@
       "source": "https://fxnewsgroup.com/forex-news/cryptocurrency/binance-to-close-binance-pool-and-related-services/",
       "date": "2026-11-30"
     },
-    "based": null,
     "kyc": null,
     "started": {
       "value": "First Bitcoin block Bitview credits to it: 24 April 2020 (block 627,434).",
@@ -1254,7 +1211,6 @@
   },
   "publicpool": {
     "operator": null,
-    "based": null,
     "kyc": null,
     "started": {
       "value": "First Bitcoin block Bitview credits to it: 23 March 2025 (block 888,989).",
@@ -1329,7 +1285,6 @@
       "source": "https://hashpower.braiins.com/terms",
       "date": "2026-11-30"
     },
-    "based": null,
     "kyc": {
       "value": "Partial, for buying hashrate on Braiins Hashpower: identity checks at Braiins’ discretion.",
       "source": "https://hashpower.braiins.com/terms",
@@ -1374,7 +1329,7 @@
       "source": "https://www.dmnd.work/termsofservice",
       "date": "2026-11-30"
     },
-    "based": {
+    "registered": {
       "value": "Registered office in London, England.",
       "source": "https://www.dmnd.work/termsofservice",
       "date": "2026-11-30"
