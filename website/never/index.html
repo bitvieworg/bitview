@@ -356,6 +356,7 @@
         --rule: light-dark(rgb(27 26 23 / 0.11), rgb(236 232 223 / 0.12));
         --gray: light-dark(rgb(27 26 23 / 0.17), rgb(236 232 223 / 0.17));
         --lit: light-dark(rgb(27 26 23 / 0.55), rgb(236 232 223 / 0.6));
+        --wash: light-dark(oklch(62% 0.19 44 / 0.28), oklch(70% 0.18 50 / 0.3));
         --orange: light-dark(oklch(62% 0.19 44), oklch(70% 0.18 50));
         /* (Small orange words: on the light paper the line's orange reads 3.7:1, this 5.2:1.) */
         --orange-text: light-dark(oklch(53% 0.16 42), var(--orange));
@@ -569,11 +570,55 @@
         border-top: 1px solid var(--rule);
       }
 
+      #hold-chart {
+        height: clamp(250px, 48svh, 460px);
+      }
+
+      /* (Its key's two lines and the gap between: a reading, one line, moves nothing under it.) */
+      #hold-read {
+        min-height: calc(2lh + 2px);
+      }
+
+      #hold-note {
+        max-width: none;
+        color: var(--text);
+        font-size: 16px;
+      }
+
+      /* (A phone on its side: the words beside the picture, both in one screen.) */
+      @media (max-height: 480px) and (min-width: 600px) {
+        #longest-losing-hold {
+          display: grid;
+          grid: auto 1fr / 2fr 3fr;
+          column-gap: 24px;
+
+          figure {
+            grid-area: 1 / 2 / 3;
+            margin-top: 0;
+            margin-left: 0;
+          }
+
+          figcaption {
+            margin-inline: 0 var(--gutter);
+          }
+        }
+
+        #hold-chart {
+          height: calc(100svh - 90px);
+        }
+      }
+
       h2 {
         margin: 0 0 6px;
         color: var(--ink);
         font: 600 25px/1.15 var(--serif);
         letter-spacing: -0.01em;
+      }
+
+      #hold-days b {
+        color: var(--orange);
+        font-weight: inherit;
+        white-space: nowrap;
       }
 
       section > p {
@@ -693,7 +738,7 @@
         const newKey = () => String(Math.random()), keyInState = !store || !nav;
         // The page's sections, in its order, each at base + its name + "/" (home.mjs reads them from the page), and the
         // names they had once, by the old one ("" for the page itself).
-        const base = "/never/", names = ["changed-hands","last-closed-under","rules"], were = new Map([]), ownHash = false;
+        const base = "/never/", names = ["longest-losing-hold","changed-hands","last-closed-under","rules"], were = new Map([]), ownHash = false;
         // A hash the page doesn't own leaves the address while the page is still read, before the browser would scroll to
         // it on its own: one naming a section, or a name a section had (a link from before sections had addresses), for
         // the section's address; any other for the address alone, the page then going to the point it named itself.
@@ -830,6 +875,15 @@
         <figcaption id="read" aria-live="polite"></figcaption>
       </figure>
 
+      <section id="longest-losing-hold">
+        <h2>The longest hold that ever lost<span id="hold-days"></span></h2>
+        <p class="said" id="hold-note"></p>
+        <figure>
+          <div id="hold-chart" role="img" aria-label="Bitcoin's daily close from the day that hold was bought to the last completed day, shaded where it was under what the hold cost, and that cost as an orange line as long as the hold."></div>
+          <figcaption id="hold-read" aria-live="polite"></figcaption>
+        </figure>
+      </section>
+
       <section id="changed-hands">
         <h2>The title has changed hands</h2>
         <p class="said" id="holders-note"></p>
@@ -851,6 +905,7 @@
           <li class="said" id="start"></li>
           <li>Only completed days (UTC) are counted. The day still open shows as price now, and counts once it ends.</li>
           <li class="said" id="lows"></li>
+          <li>A hold runs from one daily close to a later one, and lost if the later one is lower. Of two as long, the one that got there first is named.</li>
         </ul>
       </section>
     </main>
@@ -858,8 +913,8 @@
     <script type="module">
       import { BitviewClientBase } from "/modules/bitview-client/core.js";
       import { reduced } from "/modules/bitview-motion/reduced.js";
-      import { sweep, shortest, standing, read } from "/never/never.js";
-      import { build, dated, usd } from "/never/chart.js";
+      import { sweep, shortest, standing, longestLoss, read } from "/never/never.js";
+      import { build, buildHold, dated, usd } from "/never/chart.js";
 
       const $ = (/** @type {string} */ id) => /** @type {HTMLElement} */ (document.getElementById(id));
       /** A custom property's colour as the browser resolves it (light-dark() answered for the scheme in use). */
@@ -922,7 +977,7 @@
       said(0, -1);
 
       // (Built again when the scheme changes, as its canvases hold resolved colours: on the same view, the same row lit.)
-      const look = () => ({ ground: "var(--paper)", ink: resolved("ink"), soft: resolved("soft"), gray: resolved("gray"), lit: resolved("lit"), orange: resolved("orange"), rule: resolved("rule"), font: `500 12px ${getComputedStyle(document.documentElement).getPropertyValue("--sans")}` });
+      const look = () => ({ ground: "var(--paper)", ink: resolved("ink"), soft: resolved("soft"), gray: resolved("gray"), lit: resolved("lit"), orange: resolved("orange"), wash: resolved("wash"), rule: resolved("rule"), font: `500 12px ${getComputedStyle(document.documentElement).getPropertyValue("--sans")}` });
       /** The row pressed. @type {import("./never.js").Run | null} */
       let lit = null;
       let view = build($("chart"), { days, swept, look: look(), read: said });
@@ -930,7 +985,25 @@
         const range = view.range();
         view.chart.destroy();
         view = build($("chart"), { days, swept, look: look(), lit, range, read: said });
+        drawHold();
       });
+
+      // (Every day is named, never "yesterday": true past midnight, in every time zone, and a day late. No word says the hold
+      // is over: a close under its cost, however late, makes the same hold longer. The cost is rounded down, so that any close
+      // under the one shown does.)
+      const hold = longestLoss(days.close), cost = usd(Math.floor(days.close[hold.from]));
+      const longDay = new Intl.DateTimeFormat("en-GB", { day: "numeric", month: "long", year: "numeric", timeZone: "UTC" });
+      const day = (/** @type {number} */ i) => longDay.format(new Date(date[i])).replace(" ", "\u00a0");
+      $("hold-days").innerHTML = `: <b>${count(hold.to - hold.from)} days</b>`;
+      $("hold-note").textContent = `Bitcoin bought on ${day(hold.from)} at ${cost} was worth less than that at the close on ${day(hold.to)}. ` +
+        (hold.to === last ? `Any later close below ${cost} makes it longer.` : `No close since has been below ${cost}; one that is would make it longer.`);
+      const holdKey = `<span style="--key: var(--orange)">What it cost</span><span style="--key: var(--ink)">Daily closing price, shaded where lower</span>`;
+      const holdRead = (/** @type {number} */ i) => void ($("hold-read").innerHTML = i < 0 ? holdKey
+        : `<span><b>${i === hold.from ? cost : usd(days.close[i])}</b> · ${dated(date[i])} · ${i === hold.from ? "the day it was bought" : `${days.close[i] < days.close[hold.from] ? "below" : "at or above"} what it cost`}</span>`);
+      holdRead(-1);
+      /** @type {ReturnType<typeof buildHold> | undefined} */
+      let holdChart;
+      const drawHold = () => (holdChart?.destroy(), (holdChart = buildHold($("hold-chart"), { days, hold, look: look(), read: holdRead })));
 
       const long = swept.reigns.filter((reign) => reign.to - reign.from >= 365);
       $("holders-note").textContent = `${count(swept.reigns.length)} averages have held the title, the shortest one Bitcoin had never closed under. ${long.length} kept it for more than a year. Each was the answer until it wasn't.`;
@@ -972,7 +1045,8 @@
       const lows = shortest(days.close, days.low);
       $("lows").textContent = lows === N ? `Held on daily lows instead of closes, the answer is the same.` : `Held on daily lows instead of closes, the answer is ${lows} weeks.`;
       document.body.classList.add("ready");
-      requestAnimationFrame(() => document.documentElement.removeAttribute("data-drawing"));
+      // (The hold's chart is under the first screen: drawn once that is on it, or the first draw waits 20 ms for it on a slow phone.)
+      requestAnimationFrame(() => setTimeout(() => (drawHold(), document.documentElement.removeAttribute("data-drawing"))));
       /** @type {any} */ (window).bitviewLaunch?.ready();
     </script>
     <noscript><!-- page-info-body --><!-- /page-info-body --></noscript>
