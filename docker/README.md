@@ -8,8 +8,9 @@ an existing Bitcoin Core node.
 - Docker Engine with Buildx and Docker Compose v2
 - Bitcoin Core with RPC enabled
 - A readable Bitcoin Core data directory containing `blocks/`
-- About 200 GiB, once synced, for the current Bitview data, plus Bitcoin Core storage and
-  growth headroom
+- About 250 GiB, once synced, for the current Bitview data (December 2026;
+  [today's figure](https://bitview.space/self-host/)), plus Bitcoin Core storage and growth
+  headroom
 - 16 GB of RAM recommended for a full sync
 
 ## Start
