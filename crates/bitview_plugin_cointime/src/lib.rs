@@ -53,9 +53,10 @@ pub struct Vecs<M: StorageMode = Rw> {
     /// coin days that spending has consumed; one minus wakefulness is the share
     /// still stored.
     pub age_ranges: AgeRangeVecs<M>,
-    /// Cointime-weighted cohort metrics use wakefulness—the share of an age
-    /// range's accumulated coin days that has been consumed—to separate more
-    /// economically active supply from more dormant supply.
+    /// Cointime-weighted cohort metrics estimate how much of a cohort takes part
+    /// in the economy at a given moment (awake). The rest (dormant) carries
+    /// little weight then, but can still move. Each age range is weighted by its
+    /// wakefulness, the share of its accumulated coin days that has been consumed.
     #[traversable(flatten)]
     pub aggregate: AggregateVecs<M>,
     /// Cointime's active and vaulted supply estimates split circulating supply

@@ -8,7 +8,7 @@ use super::DormantVecs;
 #[traversable(client = "CointimeCohort")]
 pub struct CohortVecs<M: StorageMode = Rw> {
     /// The cohort's stock amounts with each UTXO age range's weighted by its wakefulness, summed and rounded once.
-    #[traversable(lead = "Awake coins: each counted by how much of its holding time has been spent, its age band's wakefulness.")]
+    #[traversable(lead = "Awake coins: those taking part in the economy at the time, each counted by its age band's wakefulness.")]
     pub awake: WeightedCohort<M>,
     pub dormant: DormantVecs,
 }

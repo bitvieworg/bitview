@@ -31,22 +31,23 @@ pub struct RangeVecs<M: StorageMode = Rw> {
     /// created, so consumption never exceeds creation in any range.
     #[traversable(lead = "Coin days consumed: holding time spent as these coins move.")]
     pub coindays_consumed: PerBlockCumulativeRolling<CoinDays, M>,
-    /// Wakefulness: cumulative coin days consumed from the range divided by
+    /// Wakefulness: how much the range's coins count in the economy at the time.
+    /// Computed as cumulative coin days consumed from the range divided by
     /// cumulative coin days created in it. Higher values mean more of the
     /// holding time accumulated in the range has been consumed by spending.
     /// Undefined (null) while the range has no coin days created, its coins
     /// then counting as dormant.
-    #[traversable(lead = "Wakefulness: how much of the range's holding time has been spent.")]
+    #[traversable(lead = "Wakefulness: how much these coins count in the economy at the time, from how much of their age's holding time has been spent.")]
     pub wakefulness: LazyPerBlock<Ratio, BoundedRatio>,
     /// Awake supply divided by dormant supply, `wakefulness / (1 - wakefulness)`:
     /// above one, more of the range's holding time was consumed than stored.
     #[traversable(lead = "Awake against dormant: holding time spent, for each unit still stored.")]
     pub awake_to_dormant: LazyPerBlock<Multiple, BoundedRatio>,
     /// The range weighted by its wakefulness.
-    #[traversable(lead = "Awake part: these coins, by how much of their holding time has been spent.")]
+    #[traversable(lead = "Awake part: how many of these coins take part in the economy at the time, by their wakefulness.")]
     pub awake: SideVecs,
     /// The range weighted by one minus its wakefulness.
-    #[traversable(lead = "Dormant part: these coins, by how much of their holding time is still stored.")]
+    #[traversable(lead = "Dormant part: the rest of these coins, which carry little weight at the time but can still move.")]
     pub dormant: SideVecs,
     #[traversable(hidden)]
     pub(crate) wakefulness_source: CachedSeries<BoundedRatio, M>,

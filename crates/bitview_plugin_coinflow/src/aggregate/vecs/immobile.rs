@@ -7,6 +7,6 @@ use bitview_vecs::LazySpotValuePerBlock;
 pub struct ImmobileVecs {
     /// Sum of supply multiplied by one minus mobility across the cohort's UTXO
     /// age ranges: the cohort's supply minus its mobile supply.
-    #[traversable(lead = "Immobile supply: the coins, each age weighted by how unlikely it is to be spent.")]
+    #[traversable(lead = "Immobile supply: the rest of the coins, which carry little weight at the time but can still move.")]
     pub supply: LazySpotValuePerBlock,
 }

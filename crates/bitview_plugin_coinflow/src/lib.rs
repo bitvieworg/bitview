@@ -30,14 +30,17 @@ pub struct Vecs<M: StorageMode = Rw> {
     urpd_walk: M::WriteOnly<UrpdWalk>,
     cost_basis_scratch: M::WriteOnly<CostBasisScratch>,
 
-    /// Coinflow estimates how likely UTXOs of each age are to be spent, using
-    /// observed age-specific spending rates and a fitted declining tail for
-    /// ages beyond the measured ranges. An age range's mobility is its
-    /// estimated probability of ever being spent.
+    /// Coinflow estimates which coins take part in the economy at a given
+    /// moment, and so can weigh on the market then. It doesn't say which coins
+    /// will never move. Each age range's weight is its mobility: the estimated
+    /// probability that its coins are ever spent, from observed age-specific
+    /// spending rates and a fitted declining tail for ages beyond the measured
+    /// ranges.
     pub age_ranges: AgeRangeVecs<M>,
-    /// Coinflow-weighted cohort metrics use mobility—an age range's estimated
-    /// probability of ever being spent—to separate supply likely to move from
-    /// supply unlikely to move.
+    /// Coinflow-weighted cohort metrics estimate how much of a cohort takes part
+    /// in the economy at a given moment (mobile). The rest (immobile) carries
+    /// little weight then, but can still move. Each age range is weighted by its
+    /// mobility, its coins' estimated probability of ever being spent.
     #[traversable(flatten)]
     pub aggregate: AggregateVecs<M>,
 }

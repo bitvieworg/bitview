@@ -68,10 +68,10 @@ pub struct BySupply<M: StorageMode = Rw> {
     #[traversable(flatten)]
     raw: CohortComponents<M>,
     /// The cohort's awake supply: each age range weighted by its wakefulness.
-    #[traversable(lead = "The awake supply: coins weighted by how much of their holding time has been spent.")]
+    #[traversable(lead = "The awake supply: the coins taking part in the economy at the time, from how much of each age's holding time has been spent.")]
     awake: CohortComponents<M>,
     /// The cohort's mobile supply: each age range weighted by its mobility.
-    #[traversable(lead = "The mobile supply: coins weighted by how likely they are to be spent.")]
+    #[traversable(lead = "The mobile supply: the coins taking part in the economy at the time, from how often coins of each age are spent.")]
     mobile: CohortComponents<M>,
 }
 

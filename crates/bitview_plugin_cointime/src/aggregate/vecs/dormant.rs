@@ -7,6 +7,6 @@ use bitview_vecs::LazySpotValuePerBlock;
 pub struct DormantVecs {
     /// Sum of supply multiplied by one minus wakefulness across the cohort's
     /// UTXO age ranges: the cohort's supply minus its awake supply.
-    #[traversable(lead = "Dormant supply: the coins, each age weighted by how much of its holding time is still stored.")]
+    #[traversable(lead = "Dormant supply: the rest of the coins, which carry little weight at the time but can still move.")]
     pub supply: LazySpotValuePerBlock,
 }
