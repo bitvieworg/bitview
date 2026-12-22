@@ -412,15 +412,15 @@
             <summary>
               <h2 data-n="4">The MCP server</h2>
               <span class="n">4.1</span>
-              <span class="plain">A call to the MCP server is logged as one line, like any other request, so what it asked the API for shows on the public Logs page too. Bitview's server keeps nothing else about it.</span>
-              <small>Changed November 23</small>
+              <span class="plain">A call to the MCP server is answered by one or more API requests. Each is logged as one line, like any other request, so what it asked for shows on the public Logs page too. Bitview's server keeps nothing else about it.</span>
+              <small>Changed December 23</small>
             </summary>
             <div class="exact">
               <span class="n">4.1</span>
               <div class="words">
                 <p>
-                  The MCP server is part of the bitview.space server. Each tool call is answered by the API request it names,
-                  which is logged as one line like any other request, as above: its path and query show on the
+                  The MCP server is part of the bitview.space server. Each tool call is answered by one or more API
+                  requests, each logged as one line like any other request, as above: their paths and queries show on the
                   <a href="/logs/">Logs</a> page too. Nothing else about the call is logged, and the server keeps no sessions and
                   no record of what was asked or answered.
                 </p>
@@ -630,6 +630,13 @@
           <div class="pair">
             <div><h4>Before</h4><p>Every <del>Bitview</del> service <del>run</del> at these two addresses: bitview.space: the website and its apps, the REST API and its OpenAPI description, llms.txt and llms-full.txt, the Agent <del>Skill, which</del> calls the <del>API,</del> and the MCP <del>server, which the</del> Claude Code plugin uses <del>together with the skill.</del> mcp.bitview.space: the MCP server's older address, the same server.</p></div>
             <div><h4>Now</h4><p>Every service <ins>Bitview runs</ins> at these two addresses: bitview.space: the website and its apps, the REST API and its OpenAPI description, llms.txt and llms-full.txt, the Agent <ins>Skill (it</ins> calls the <ins>API)</ins> and the MCP <ins>server (the</ins> Claude Code plugin uses <ins>both).</ins> mcp.bitview.space: the MCP server's older address, the same server.</p></div>
+          </div>
+        </details>
+        <details data-of="mcp-server">
+          <summary><span class="n">4</span> <span class="plain">One call can make several API requests, and each is logged as its own line. It said one line a call.</span></summary>
+          <div class="pair">
+            <div><h4>Before</h4><p>The MCP server is part of the bitview.space server. Each tool call is answered by <del>the</del> API <del>request it names, which is</del> logged as one line like any other request, as above: <del>its path</del> and <del>query</del> show on the Logs page too. Nothing else about the call is logged, and the server keeps no sessions and no record of what was asked or answered.</p></div>
+            <div><h4>Now</h4><p>The MCP server is part of the bitview.space server. Each tool call is answered by <ins>one or more</ins> API <ins>requests, each</ins> logged as one line like any other request, as above: <ins>their paths</ins> and <ins>queries</ins> show on the Logs page too. Nothing else about the call is logged, and the server keeps no sessions and no record of what was asked or answered.</p></div>
           </div>
         </details>
         <h3>On December 22, 2026</h3>
