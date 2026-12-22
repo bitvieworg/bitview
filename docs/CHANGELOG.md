@@ -126,6 +126,14 @@ All notable changes to Bitview will be documented in this file.
 
 - `/api/series/compute` takes a year of blocks over any one series, as its MCP description says: `argmax(fees)` over a year
   of `height` was refused. A call may do 3,000,000 units of work (was 2,000,000).
+- **A changed answer:** `GET /api/address/{address}/exposed` now says `true`, `by` `sibling`, for addresses it called
+  `false` although their public key was already on the chain, shown by another address made from the same key or script:
+  a `p2pkh` or `p2wpkh` address whose key was spent from its nested SegWit address (`3...`) or from its `p2pkh` script
+  inside a `p2sh` or `p2wsh`, and a `p2wsh` address whose script was spent from a `p2sh` address. Pending spends count.
+  Ask again for any address you kept a `false` for. `exposed` and `by` keep their meaning. Nothing stored is recomputed.
+- The same answer has a new field, `unchecked`: the places a key could still be on show that Bitview doesn't look in
+  (`addresses`, `outputs`, `scripts`, `taproot`, `mempool`, `offchain`), empty when the key is on show or the address
+  has none (`p2a`). So a `false` means "not seen where we look", never "safe".
 - A busy server's log file keeps every line: each level may write 1,000 lines a second, where the cap of 100 dropped about
   one request in ten on a server answering more than that.
 - The pages' reader: a time limit counts only while nothing arrives, starting again at each piece of an answer. A page no

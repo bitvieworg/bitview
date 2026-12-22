@@ -335,8 +335,8 @@ pub static TOOLS: [Tool; 11] = [
         title: "Get an address",
         description: "Bitcoin: One address (or a P2PK output's hex public key): its funded and spent totals and \
                       counts, confirmed and in the mempool. `include` adds its transactions newest first (50, then \
-                      from `after_txid`), its unspent outputs, its mempool transactions, or whether and since when \
-                      its public key is exposed.",
+                      from `after_txid`), its unspent outputs, its mempool transactions, or whether and why its \
+                      public key is exposed (when it isn't, `unchecked` names where it could still be on show).",
         arguments: &[&[
             optional("address", Shape::Text, "").required(),
             optional("include", Shape::Include(&[&ADDRESS]), ""),
