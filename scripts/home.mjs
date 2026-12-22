@@ -724,7 +724,7 @@ const PICTURES = {
   never: { url: "/never/", cover: [360, 366, 816, 510] },
   calendar: { url: "/calendar/", cover: [105, 100, 384, 240], banner: [105, 100, 863, 400] },
   miners: { url: "/miners/", cover: [68, 44, 960, 600] },
-  exposed: { url: "/exposed/", cover: [142, 0, 1070, 669] },
+  exposed: { url: "/exposed/", cover: [66, 0, 1200, 750] },
   // The newest post's chart (the pane's layer; the stream opens on a month's divider), on the page's own narrow layout (under 900 px: its chart 190 pt tall).
   blog: { url: "/blog/", screen: [800, 900], inset: true, keep: [".stream > .month:first-child + .lead .plot > canvas[data-layer=pane]"], cover: [0, 0, 800, 500] },
 };
