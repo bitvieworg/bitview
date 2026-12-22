@@ -105,9 +105,9 @@ const DARK = matchMedia("(prefers-color-scheme: dark)");
 /**
  * The price as it's drawn everywhere: its closes as a line, and once its candles are read, candles in a view zoomed in
  * (up open in the paper's colour, down filled in ink, both edged in ink), tagged with today's close, from the first day
- * shown, `shown`. `line`: the page's own look of it (Bottoms' paper outline).
+ * shown, `shown`. `line`: the page's own look of it (Bottoms' paper outline; Midlines tags the day read itself).
  * @param {Float64Array} closes @param {number} shown @param {{ open: Float64Array, high: Float64Array, low: Float64Array } | null} candles
- * @param {(name: string) => string} tone @param {{ outline?: string }} [line]
+ * @param {(name: string) => string} tone @param {{ outline?: string, tag?: boolean }} [line]
  */
 export function priceSeries(closes, shown, candles, tone, line = {}) {
   const ink = tone("ink"), paper = tone("paper"), look = { color: ink, tag: true, format: short, ...line }, close = closes.map((v, i) => (i < shown ? NaN : v));
