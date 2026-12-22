@@ -97,6 +97,11 @@ All notable changes to Bitview will be documented in this file.
 - An API URL whose `%XX` escapes are all in lowercase is answered, no longer a 400: curl's `--data-urlencode` writes them
   so (`curl -G --data-urlencode "formula=a / b" .../api/series/compute`). Escapes in both cases in one URL, and escapes
   of a character that needs none, are still refused.
+- One number of series, 34,484, everywhere: `distinct` in `/api/series/count`, the names in `/api/series/list` and the
+  site's pages count each current id once. The count's groups now add up to it (34 ids counted in two groups count in
+  the first), and in `/api/series` the descriptions of the 105 earlier ids of renamed series open with "Earlier id of"
+  and the current one. `exposed_supply_sats`, the stored input of `exposed_supply`, still answers but is no longer
+  listed, searched or counted.
 
 ## [v2026.12.2](https://github.com/bitvieworg/bitview/releases/tag/v2026.12.2) - 2026-12-21
 

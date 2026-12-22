@@ -125,7 +125,7 @@ const TO = toAt >= 0 ? `v${args[toAt + 1].replace(/^v/, "")}` : `v${major}.${min
 const oldIds = [...oldSeries.keys()], newIds = [...newSeries.keys()];
 const kept = oldIds.filter((id) => newSeries.has(id));
 const gone = oldIds.filter((id) => !newSeries.has(id));
-console.log(`${FROM}: ${oldIds.length} series; ${TO} (${newSpec.info.version}): ${newIds.length}; ${kept.length} ids kept, ${gone.length} gone`);
+console.log(`${FROM}: ${oldIds.length} series ids, earlier ones of renamed series included; ${TO} (${newSpec.info.version}): ${newIds.length}; ${kept.length} ids kept, ${gone.length} gone`);
 
 // ── Each series' values ──
 

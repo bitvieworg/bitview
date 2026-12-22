@@ -1057,8 +1057,11 @@ const indexCatalog = (() => {
     catalogIntervals = found.intervals;
     for (const [name, ids] of found.intervals) if (!ids.length) byBlock.add(name);
     for (const name of found.sharedTops) sharedTops.add(name);
-    seriesCount = catalogIndex.size - byBlock.size;
-    $("cta-label").textContent = `Search ${grouped.format(seriesCount)} series`;
+    // (The server's own count: the client's tree also holds the earlier ids of renamed series.)
+    client.getSeriesCount().then(({ distinct }) => {
+      seriesCount = distinct;
+      $("cta-label").textContent = `Search ${grouped.format(seriesCount)} series`;
+    }).catch((error) => console.error(error));
     withRest(() => whenIdle(command.ranksSoon));
     // (After what asked for it: its work isn't held up, nor failed, by this.)
     queueMicrotask(() => {

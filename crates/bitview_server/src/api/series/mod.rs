@@ -323,14 +323,14 @@ pub(super) fn add_routes(router: ApiRouter<AppState>) -> ApiRouter<AppState> {
         |op| op.id("get_series_tree").tag(tags::SERIES).summary("Series catalog")
             .mcp_out("Its answer, every series in one tree, is about 40 MB, more than one MCP call returns: `search` \
                 finds series by words, and read_api's `list_series` lists them a page at a time")
-            .description("The available series as a tree of categories and subcategories. A series renamed since a release sits at its released place too, under its released id, which answers as an alias.")
+            .description("The available series as a tree of categories and subcategories. A series renamed since a release sits at its released place too, under its released id, which answers as an alias: its description opens with `Earlier id of` and the current id.")
             .json_response::<TreeNode>().not_modified(),
     )).api_route("/api/series/count", get_with(
         async |headers: HeaderMap, _: Empty, RequestState(state): RequestState| {
             state.respond_now(&headers, state.series_bodies.count.answer())
         },
         |op| op.id("get_series_count").tag(tags::SERIES).summary("Series count")
-            .description("Returns the number of series available per index type.")
+            .description("How many series Bitview has: `distinct` counts each current series id once, whatever its indexes, and leaves out the earlier ids that renamed series still answer to. It is the number of names in `/api/series/list`, and of those in `/api/series` whose description doesn't open with `Earlier id of`.")
             .json_response::<DetailedSeriesCount>().not_modified(),
     )).api_route("/api/series/indexes", get_with(
         async |headers: HeaderMap, _: Empty, RequestState(state): RequestState| {
