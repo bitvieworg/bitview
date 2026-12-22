@@ -4207,7 +4207,7 @@
           g.save(), g.translate(0, top), g.beginPath(), g.rect(0, 0, wide, tall), g.clip();
           ground.draw(g, { y: (share) => (share / 100) * wide, width: wide, height: tall, dpr, near: 1, still: true, lying: true }), g.restore();
           g.setLineDash([3, 3]), (g.strokeStyle = ink(0.5)), (g.lineWidth = 1), g.strokeRect(wide + 0.5, top + 0.5, w - wide - 1, tall - 1), g.setLineDash([]);
-          words(g, `${millions(m.inPlay)} in the ground`, 0, 9, { weight: 700, color: ink() }), words(g, `${millions(m.every - m.inPlay)} not`, w, 9, { align: "right", weight: 700, color: ink() });
+          words(g, `${millions(m.inPlay)} in the ground`, 0, 9, { weight: 700, color: ink() }), words(g, `${millions((parseFloat(millions(m.every)) - parseFloat(millions(m.inPlay))) * 1e6)} not`, w, 9, { align: "right", weight: 700, color: ink() });
           words(g, `All ${millions(m.every)} coins`, 0, top + tall + 13);
         });
       }
