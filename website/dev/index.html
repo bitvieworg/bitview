@@ -209,6 +209,10 @@
         line-height: 1.5;
         color: var(--soft);
       }
+      /* The one link that is a note of its own takes a finger's height. */
+      #run-your-own .note a {
+        padding: 14px 0;
+      }
       /* A phrase stays whole when it fits the line, and wraps inside itself when it's longer than the line. */
       .note span {
         display: inline-block;
@@ -223,9 +227,9 @@
         container-type: inline-size;
         border-top: 1px solid var(--faint);
       }
-      /* The rows' columns from 760 px, shared by the header so its axis sits over the lanes: the longest path (41 mono
-         characters at 13 px; 38 today), the longest answer (28 at 16 px: "$100,000 coins' average cost"), the lane, the
-         time. */
+      /* The rows' columns from 900 px (under it the lanes were left a stub), shared by the header so its axis sits over
+         the lanes: the longest path (41 mono characters at 13 px; 38 today), the longest answer (28 at 16 px: "$100,000
+         coins' average cost"), the lane, the time. */
       .ledger {
         container-type: inline-size;
         --columns: 320px 272px minmax(0, 1fr) 68px;
@@ -314,7 +318,7 @@
         line-height: 1.75;
       }
       /* The waterfall: each row's lane is the whole moment, from the first call going out to the last answer in, and
-         its accent is when this call ran. On a phone the lane is the row's last line; from 760 px, its own column. */
+         its accent is when this call ran. On a phone the lane is the row's last line; from 900 px, its own column. */
       .lane {
         grid-area: lane;
         position: relative;
@@ -378,7 +382,7 @@
       }
       /* Wide: the path, then its answer beside it, then the lane, then the time. The first two columns fit the longest
          path and answer, so the columns line up row to row before any answer is in. */
-      @container (min-width: 760px) {
+      @container (min-width: 900px) {
         .call {
           grid-template-columns: var(--columns);
           grid-template-areas: "path said lane took";
