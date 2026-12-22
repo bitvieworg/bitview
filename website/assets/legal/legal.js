@@ -48,6 +48,7 @@ const here = /** @type {HTMLAnchorElement} */ (document.querySelector("nav [aria
 const site = /** @type {HTMLLinkElement} */ (document.querySelector("link[rel=canonical]")).href;
 for (const clause of clauses) {
   const [number, words, button] = /** @type {HTMLCollectionOf<HTMLElement>} */ (/** @type {Element} */ (clause.querySelector(".exact")).children);
+  let timer = 0;
   button.addEventListener("click", async () => {
     const address = new URL(`${here.getAttribute("href")}${clause.parentElement?.id}/`, site);
     try {
@@ -56,7 +57,8 @@ for (const clause of clauses) {
     } catch {
       button.textContent = "Couldn't copy";
     }
-    setTimeout(() => (button.textContent = "Copy"), 1600);
+    clearTimeout(timer);
+    timer = setTimeout(() => (button.textContent = "Copy"), 1600);
   });
 }
 
