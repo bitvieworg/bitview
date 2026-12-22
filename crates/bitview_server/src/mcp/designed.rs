@@ -45,7 +45,8 @@ pub struct Tool {
     kind: Kind,
 }
 
-enum Kind {
+#[derive(Clone, Copy, PartialEq)]
+pub(super) enum Kind {
     Search,
     Fetch,
     Series,
@@ -479,6 +480,11 @@ pub fn find(name: &str) -> Option<&'static Tool> {
     TOOLS.iter().find(|tool| tool.name == name)
 }
 
+/// The one tool of `kind`.
+pub(super) fn of(kind: Kind) -> &'static Tool {
+    TOOLS.iter().find(|tool| tool.kind == kind).expect("every kind has its tool")
+}
+
 /// The operations the tools' parts read.
 pub fn part_operations() -> impl Iterator<Item = &'static str> {
     TOOLS
@@ -499,6 +505,11 @@ impl Tool {
 
     fn argument(&'static self, name: &str) -> Option<&'static Argument> {
         self.arguments().find(|argument| argument.name == name)
+    }
+
+    /// Whether the tool takes a call with these arguments.
+    pub(super) fn takes_call(&'static self, arguments: &Map<String, Value>) -> bool {
+        self.check(arguments).is_ok()
     }
 
     /// The tool as `tools/list` lists it; `like` gives a generated tool's argument schema.

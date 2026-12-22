@@ -13,14 +13,18 @@ use axum::{
     routing::{MethodRouter, get},
 };
 use base64::{Engine as _, prelude::BASE64_STANDARD};
+use serde_json::{Map, Value, json};
 use sha2::{Digest, Sha256};
 
-use super::{SUPPORTED_PROTOCOL_VERSIONS, designed};
+use super::{
+    SUPPORTED_PROTOCOL_VERSIONS,
+    designed::{self, Kind},
+};
 
 const HTML: &str = include_str!("../../mcp/index.html");
 
 /// The server's landing page, filled in for this instance: its fonts, links and live answers come from the site's
-/// origin, and its tool list from the tools `tools/list` names.
+/// origin, and its tool list and calls from the tools `tools/list` names.
 pub fn render(display_name: &str, public_url: &str, logo_url: &str, site_url: &str) -> String {
     let cursor_config = BASE64_STANDARD.encode(format!(r#"{{"url":"{public_url}"}}"#));
     let [newest, .., oldest] = &SUPPORTED_PROTOCOL_VERSIONS;
@@ -39,7 +43,46 @@ pub fn render(display_name: &str, public_url: &str, logo_url: &str, site_url: &s
         ("PROTOCOL_NEWEST", newest),
         ("TOOL_COUNT", &designed::TOOLS.len().to_string()),
         ("TOOL_INDEX", &tool_index()),
+        ("FEE_CALL", &call(Kind::Mempool, &[("include", json!(["fees"]))])),
+        ("BLOCK_CALL", &call(Kind::Block, &[("block", json!(840_000))])),
+        ("POOL_CALL", &call(Kind::Mining, &[("period", json!("1w"))])),
+        (
+            "PRICE_CALL",
+            &call(
+                Kind::Series,
+                &[
+                    ("series", json!(["price_close", "realized_price"])),
+                    ("index", json!("week1")),
+                    ("start", json!("2020-01-01")),
+                ],
+            ),
+        ),
     ])
+}
+
+/// The call that answers one of the page's questions: shown on the page as written here, and sent by its script.
+fn call(kind: Kind, arguments: &[(&str, Value)]) -> String {
+    let tool = designed::of(kind);
+    let given = arguments
+        .iter()
+        .map(|(name, value)| ((*name).to_owned(), value.clone()))
+        .collect::<Map<_, _>>();
+    debug_assert!(tool.takes_call(&given), "{}'s call on the page is one it takes", tool.name);
+    // A long call breaks only after a comma, between its arguments and a list's items.
+    let shown = arguments
+        .iter()
+        .map(|(name, value)| format!("{name}: {value}"))
+        .collect::<Vec<_>>()
+        .join(",")
+        .split(',')
+        .map(|piece| format!("<span>{}</span>", escape_html(piece)))
+        .collect::<Vec<_>>()
+        .join(", ");
+    format!(
+        r#"<li data-call="{}"><code><b>{}</b>(<wbr>{shown})</code><span class="ms"></span></li>"#,
+        escape_html(&json!({ "name": tool.name, "arguments": given }).to_string()),
+        escape_html(tool.name),
+    )
 }
 
 /// Each tool's title over its name.
