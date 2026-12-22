@@ -71,6 +71,8 @@ All notable changes to Bitview will be documented in this file.
   edge and cuts four of its figures; the address breaks onto a second line.
 - Bedrock on a phone on its side: text and buttons below the first screen no longer run under the Dynamic Island;
   on a phone, the layer names are easier to tap.
+- Oracle on a phone on its side and the open iPhone Duo: the first screen fits the screen, with its key and the
+  link under the chart; the key wraps instead of ending in an ellipsis on an upright iPad.
 
 ## [v2026.12.2](https://github.com/bitvieworg/bitview/releases/tag/v2026.12.2) - 2026-12-21
 
