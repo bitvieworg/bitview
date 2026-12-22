@@ -10,7 +10,7 @@
 // featured app's banner with Bitview's mark and name; Bitview's icon (the touch icons at /apple-touch-icon.png and its
 // -precomposed twin, the installed app's, and the MCP server's) and the favicon at /favicon.ico; and every page's share card (assets/cards/NAME.jpg, as website/assets/cards.json makes it). Each
 // page's head checked as a link to it previews and a search engine reads it, the sitemap (sitemap.xml) written from
-// the rows, every preloaded file there, every module a page's scripts import preloaded in its head (none twice), fallback fonts kept inline in every page that uses them and the craft rules (balanced headings, pretty text, equal-width digits, a place kept while it builds) in every page, the motion curves in every page that moves on one, the reader's place put right once built in every page that builds after it loads, the stars on GitHub written into every page that counts them, and /about/'s rows of how Bitview grew written from the changelog. Run it after changing an app, and
+// the rows, every preloaded file there, every module a page's scripts import preloaded in its head (none twice), fallback fonts kept inline in every page that uses them and the craft rules (balanced headings, pretty text, equal-width digits, a place kept while it builds) in every page, the motion curves in every page that moves on one, the reader's place put right once built in every page that builds after it loads, the stars on GitHub written into every page that counts them, and /about/'s rows of how Bitview grew written from the changelog, as is /self-host/'s and the READMEs' install command. Run it after changing an app, and
 // before a release:
 //
 //   bun scripts/home.mjs [server]              writes FROM_APPS, Bottoms' stored ranking and Exposed's Who'd be first room (by the server's data), then checks
@@ -394,7 +394,7 @@ const write = (marker, source, blocks) => {
 
 // ── How Bitview grew, written into /about/ from the changelog (its first release, the first from the mono repository,
 // where Bitcoin Research Kit became Bitview, and its latest, with the count) and when work began (sponsors/data.js):
-// the page ships its four rows, never the whole changelog ──
+// the page ships its four rows, never the whole changelog. The latest release also names the install command ──
 
 {
   const CHANGELOG = join(REPO, "docs", "CHANGELOG.md");
@@ -412,6 +412,17 @@ const write = (marker, source, blocks) => {
       row(moved.date, `${moved.version}: Bitcoin Research Kit becomes Bitview.`),
       row(latest.date, `${latest.version}, the latest of the changelog’s ${dated.length} releases.`),
     ].join("\n")]]);
+    // The install command, as /self-host/ and the READMEs give it, built from the latest release's tag while crates.io
+    // holds an older one. Once a release's packages are published, it is `cargo install --locked bitviewd` again.
+    const native = 'RUSTFLAGS="-C target-cpu=native"';
+    const cargo = ["cargo install --locked bitviewd", `--tag ${latest.version} --git`, "https://github.com/bitvieworg/bitview"];
+    const fence = (/** @type {string[]} */ ...then) => ["```bash", `rustup update && ${native} ${cargo.join(" ")}`, ...then, "```"].join("\n");
+    const spans = [native, ...cargo].map((part, i, all) => `<span class="c">${part}${i < all.length - 1 ? " \\" : ""}</span>`);
+    write("install", "docs/CHANGELOG.md", [
+      [join(SITE, "self-host", "index.html"), `      <div class="term" id="cmd"><span class="p">$ </span>rustup update && \\\n${spans.join("\n")}\n<span class="p">$ </span>bitviewd<button type="button" id="copy">Copy</button></div>`],
+      [join(REPO, "docs", "README.md"), fence("bitviewd")],
+      [join(REPO, "crates", "bitviewd", "README.md"), fence()],
+    ]);
   }
 }
 

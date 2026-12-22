@@ -546,10 +546,14 @@
     <header><a class="brand" href="/"><img src="/assets/logo/logo.svg" alt="" />Bitview</a></header>
     <main>
       <h1>Run your own Bitview beside your Bitcoin node.</h1>
+<!-- install -->
       <div class="term" id="cmd"><span class="p">$ </span>rustup update && \
 <span class="c">RUSTFLAGS="-C target-cpu=native" \</span>
-<span class="c">cargo install --locked bitviewd</span>
+<span class="c">cargo install --locked bitviewd \</span>
+<span class="c">--tag v2026.12.2 --git \</span>
+<span class="c">https://github.com/bitvieworg/bitview</span>
 <span class="p">$ </span>bitviewd<button type="button" id="copy">Copy</button></div>
+<!-- /install -->
 
       <p class="needs">Needs Bitcoin Core with every block from the first, not pruned: <a href="/self-host/before-you-start/">what else it needs</a>.</p>
 
@@ -617,7 +621,7 @@
         <h2>Keeping it current</h2>
         <div>
           <p>It follows new blocks by itself: it asks Bitcoin Core for a new tip every second, and a reorg is followed too.</p>
-          <p>To update, run the first command again, then restart <code>bitviewd</code>. Its data is kept, unless a release stores some of it differently: that part is rebuilt on the next start. What each release changed: <a href="/changes/">Changes</a>.</p>
+          <p>To update, run the first command as <a href="https://bitview.space/self-host/">bitview.space/self-host/</a> gives it now, then restart <code>bitviewd</code>. Its data is kept, unless a release stores some of it differently: that part is rebuilt on the next start. What each release changed: <a href="/changes/">Changes</a>.</p>
           <p>Stopping it is safe with Ctrl+C, a plain <code>kill</code>, or closing its terminal: it says <code>Signal received, shutdown pending...</code>, finishes the write in progress, and exits. The next start carries on from there.</p>
         </div>
       </section>
@@ -652,7 +656,8 @@ serverbind = "0.0.0.0"</div>
       import { isFull } from "/benchmarks/runs.js";
       import DATA from "/benchmarks/data.js";
       const $ = (id) => document.getElementById(id);
-      $("copy").onclick = () => navigator.clipboard.writeText(`rustup update && RUSTFLAGS="-C target-cpu=native" cargo install --locked bitviewd\nbitviewd`).then(() => ($("copy").textContent = "Copied"));
+      // What's copied is what's shown, the prompts and the button left out.
+      $("copy").onclick = () => navigator.clipboard.writeText([...$("cmd").childNodes].filter((n) => n.nodeName !== "BUTTON" && n.className !== "p").map((n) => n.textContent).join("")).then(() => ($("copy").textContent = "Copied"));
       const COLORS = ["var(--ink)", "light-dark(#2f6fb0, #7fb2ec)", "light-dark(#5b8a3a, #9ccc74)"];
       /** This server's answer at `path`, or a line saying it failed, in the element `id`. */
       const answer = (path, id, show) => fetch(path).then((r) => (r.ok ? r.json() : Promise.reject(new Error(`${path} answered ${r.status}`)))).then(show, (error) => ($(id).textContent = `(${error.message})`));

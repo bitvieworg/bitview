@@ -19,7 +19,7 @@ Formerly the Bitcoin Research Kit (BRK).
 - **Instead of a paid on-chain data API.** Metrics that Glassnode and CryptoQuant sell, such as MVRV, SOPR and
   realized price, computed here from the chain itself, free.
 - **Self-host.** A Mac (Linux isn't checked yet), Bitcoin Core with every block file (not pruned) and 16 GB of RAM for the first sync:
-  `cargo install --locked bitviewd`. [Disk needed, measured live](https://bitview.space/self-host/) ·
+  [install and run](#self-host-bitview). [Disk needed, measured live](https://bitview.space/self-host/) ·
   [Guide](../crates/bitviewd)
 - **Clients.** `pip install bitview-client` · `npm install bitview-client` · `cargo add bitview_client`
 
@@ -116,10 +116,12 @@ Find series identifiers with `/api/series/search?q=<concept>`.
 
 ## Self-host Bitview
 
+<!-- install -->
 ```bash
-rustup update && RUSTFLAGS="-C target-cpu=native" cargo install --locked bitviewd
+rustup update && RUSTFLAGS="-C target-cpu=native" cargo install --locked bitviewd --tag v2026.12.2 --git https://github.com/bitvieworg/bitview
 bitviewd
 ```
+<!-- /install -->
 
 The default composition needs macOS (Linux isn't checked yet), a mainnet Bitcoin Core node with
 RPC and complete `blk*.dat` files from genesis, about 200 GiB for Bitview once synced, plus
