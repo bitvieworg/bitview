@@ -130,6 +130,7 @@ All notable changes to Bitview will be documented in this file.
 - The developer page's timing bars were a stub on an upright 11-inch iPad, and “How to set it up” was hard to tap; the bars now run the full width there.
 - On a phone on its side, the self-host page's sync chart was taller than the screen; it now fits. Its “Bitview” link and “Copy” button are easier to tap.
 - On a phone on its side or a folded Duo, Rate's “24 h” and “Live” line was cut at the foot of the screen; it now shows whole.
+- Growth said the floor had grown without saying what the floor is; its first screen now says so, with its price today.
 
 ## [v2026.12.2](https://github.com/bitvieworg/bitview/releases/tag/v2026.12.2) - 2026-12-21
 

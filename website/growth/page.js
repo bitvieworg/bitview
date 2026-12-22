@@ -94,6 +94,7 @@ function words(/** @type {Growth} */ g) {
   const was = early(floor);
   return {
     rate: pct(measured(floor, latest)),
+    floor: `The floor is the price line that has sat closest to past bear-market lows: ${usd(floor[latest])} today.`,
     was,
     will: pct(growth(law, END32)),
     slowing: `Down from ${was} a year over four-year runs ending around 2017. If it keeps to its trend, about ${pct(growth(law, END32))} a year by 2032.`,
