@@ -3,7 +3,7 @@
 // first value to the first close under it, where it ends on a quiet mark (they stand in walls at each crash), and in
 // orange the title holder's line: each day the shortest average not yet closed under, stepping down where it fell. The
 // day still open is the last candle, marked so: shown, in no average and no count.
-import { createChart, Custom, Candles, Line } from "/modules/bitview-charts/index.js";
+import { createChart, Band, Custom, Candles, Line } from "/modules/bitview-charts/index.js";
 
 /** Strokes the gray averages are laid in, every eighth average a stroke: neighbours fall in different strokes, so
  * where averages bunch the gray deepens, up to eight deep, for eight strokes a draw instead of one an average. */
@@ -16,7 +16,7 @@ export const usd = (/** @type {number} */ v, cents = v < 10) => `$${v.toLocaleSt
 const short = (/** @type {number} */ v) => (v >= 1e3 ? `$${+(v / 1e3).toPrecision(3)}k` : `$${+v.toPrecision(3)}`);
 
 /**
- * @typedef {{ ground: string, ink: string, soft: string, gray: string, lit: string, orange: string, rule: string, font: string }} Look
+ * @typedef {{ ground: string, ink: string, soft: string, gray: string, lit: string, orange: string, wash: string, rule: string, font: string }} Look
  *   `ground`, the page's paper as its palette names it (a CSS variable: the chart's box takes it, its canvases it
  *   resolved); `gray`, one stroke of the broken averages (they deepen where they bunch); `lit`, a row's averages lit
  *   over them
@@ -24,6 +24,15 @@ const short = (/** @type {number} */ v) => (v >= 1e3 ? `$${+(v / 1e3).toPrecisio
  * @typedef {Awaited<ReturnType<typeof import("./never.js").read>>} Days
  * @typedef {import("./never.js").Run} Run
  */
+
+/** A chart in the page's look. @param {HTMLElement} box @param {Look} look @param {boolean} [fixed] all of it always in view: a pointer reads it, none moves it */
+const framed = (box, look, fixed = false) => createChart(box, {
+  theme: { background: look.ground, text: look.soft, grid: look.rule, font: look.font, crosshair: look.soft, across: "transparent", badge: look.ink, separator: look.rule, active: look.orange },
+  timeHeight: 28,
+  embedded: true,
+  fixed,
+  dateFormat: (t) => dated(new Date(t * 1000).toISOString()),
+});
 
 /**
  * @param {HTMLElement} box
@@ -37,12 +46,7 @@ export function build(box, { days, swept, look, lit = null, range = null, read }
   const unclosed = now ? [now] : [];
   const column = (/** @type {"open" | "high" | "low" | "close"} */ key) => Float64Array.of(...days[key], ...unclosed.map((day) => day[key]));
   const times = Float64Array.from([...date, ...unclosed.map((day) => day.date)], (iso) => Date.parse(iso) / 1000), shown = times.length;
-  const chart = createChart(box, {
-    theme: { background: look.ground, text: look.soft, grid: look.rule, font: look.font, crosshair: look.soft, across: "transparent", badge: look.ink, separator: look.rule, active: look.orange },
-    timeHeight: 28,
-    embedded: true,
-    dateFormat: (t) => dated(new Date(t * 1000).toISOString()),
-  });
+  const chart = framed(box, look);
   const ground = chart.theme.background;
   chart.setTimes(times);
   // (No words for the pointer's height, as on the ranking pages: the line under the chart reads what's pointed at. The
@@ -171,4 +175,33 @@ export function build(box, { days, swept, look, lit = null, range = null, read }
     /** The view now, to open a rebuilt chart on. */
     range: () => ({ from: chart.time.from, to: chart.time.to }),
   };
+}
+
+/**
+ * The longest hold that lost, from the day it was bought to the last completed one: every close, shaded where it was under
+ * what the hold cost, and that cost in orange for as long as the hold runs. A line, not candles: only closes count here.
+ * @param {HTMLElement} box
+ * @param {{ days: Days, hold: { from: number, to: number }, look: Look, read: (day: number) => void }} options `read`, told the day pointed at (-1: none)
+ */
+export function buildHold(box, { days, hold: { from, to }, look, read }) {
+  // (A little room before the first day, empty, or its dot would be cut in half.)
+  const cost = days.close[from], first = Math.max(0, from - Math.ceil((days.close.length - from) / 50)), bought = from - first, sold = to - first;
+  const close = Float64Array.from(days.close.subarray(first), (v, i) => (i < bought ? NaN : v));
+  const chart = framed(box, look, true);
+  chart.setTimes(Float64Array.from(days.date.slice(first), (iso) => Date.parse(iso) / 1000));
+  chart.reads = (x) => Math.max(bought, Math.round(chart.time.index(x)));
+  const price = chart.addPane({ scale: { mode: "log", top: 0.06, bottom: 0.06 }, format: () => "" });
+  price.setFormat(() => "", (values) => values.map(short));
+  price.add(new Band({ upper: close, base: cost, color: "transparent", below: look.wash }));
+  price.add(new Line({ values: close, color: look.ink, width: 1.25, tag: true, format: short }));
+  price.add(new Line({ values: close.map((_, i) => (i >= bought && i <= sold ? cost : NaN)), color: look.orange, width: 2, tag: true, format: short }));
+  // (Bought on the line, and where it had come to on the hold's last day: under it.)
+  price.add(new Custom({
+    draw(g, { time, scale }) {
+      (g.strokeStyle = chart.theme.background), (g.fillStyle = look.orange), (g.lineWidth = 3);
+      for (const i of [bought, sold]) g.beginPath(), g.arc(time.x(i), scale.y(close[i]), 4, 0, 6.2832), g.stroke(), g.fill();
+    },
+  }));
+  chart.onCrosshair((index) => read(index >= 0 ? first + index : -1));
+  return chart;
 }
