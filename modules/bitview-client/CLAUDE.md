@@ -1,7 +1,5 @@
 # Types
 
-To check types run:
-
 ```sh
-bunx --bun -p typescript tsc --noEmit --pretty false | grep -v "modules/"
+bunx --bun -p typescript@5 tsc -p tsconfig.json --noEmit
 ```
