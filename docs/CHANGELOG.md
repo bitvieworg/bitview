@@ -116,6 +116,8 @@ All notable changes to Bitview will be documented in this file.
 
 ### Fixes
 
+- `/api/series/compute` takes a year of blocks over any one series, as its MCP description says: `argmax(fees)` over a year
+  of `height` was refused. A call may do 3,000,000 units of work (was 2,000,000).
 - A busy server's log file keeps every line: each level may write 1,000 lines a second, where the cap of 100 dropped about
   one request in ten on a server answering more than that.
 - The pages' reader: a time limit counts only while nothing arrives, starting again at each piece of an answer. A page no

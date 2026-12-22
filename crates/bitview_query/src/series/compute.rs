@@ -23,11 +23,12 @@ const SERIES_READ: usize = 6;
 /// an f32's, ~34 ns a value).
 const DECIMAL_SERIES_READ: usize = 40;
 /// Rows read × (each term's [`row_cost`] + each distinct series' read): every operation runs over
-/// its rows at its measured cost, so this bounds a call's time, sized so the heaviest call costs
-/// no more than a series read at the server's max weight (see the commit). It bounds memory too:
+/// its rows at its measured cost, so this bounds a call's time: sized for a year of blocks over one
+/// series of any type (2010's 67,920 at 42 a row), the heaviest call then costs about a third more
+/// than a series read at the server's max weight (see the commit). It bounds memory too:
 /// at most `rows × (series + depth)` f64 are held, and `series + depth` is at most `terms + 1`,
 /// each term costing at least one.
-const MAX_WORK: usize = 2_000_000;
+const MAX_WORK: usize = 3_000_000;
 
 const EXAMPLE: &str =
     "formula=count(price_close < realized_price)&index=day1&start=2024-01-01&end=2025-01-01";
