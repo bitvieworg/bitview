@@ -28,4 +28,4 @@ let height = store.get(&txid)?;
 |------|----------|---------------|
 | `Random` | Random point lookups | Bloom filters and pinned filter blocks |
 | `Recent` | Point lookups expected to hit | Point-read hints and Bloom filters |
-| `Vec` | Prefix and range scans | Restart interval 8; no filters or block pinning |
+| `Vec` | Prefix and range scans | Restart interval 32; no filters or block pinning |
