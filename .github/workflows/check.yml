@@ -15,11 +15,7 @@ on:
 permissions:
   contents: read
 
-# A newer push to a branch ends the older run; each commit of main keeps its own.
-concurrency:
-  group: check-${{ github.ref == 'refs/heads/main' && github.sha || github.ref }}
-  cancel-in-progress: true
-
+# Every commit keeps its own run: one ended by a newer push would show on GitHub as a failed commit.
 jobs:
   linux:
     name: Builds and answers correctly on Linux
