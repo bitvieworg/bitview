@@ -426,6 +426,13 @@
         line-height: 1.45;
         color: var(--soft);
         white-space: nowrap;
+        /* On the narrowest screens (320 px) the second globe's sentence takes two lines. */
+        @media (width < 344px) {
+          #where-they-began & {
+            height: auto;
+            white-space: normal;
+          }
+        }
       }
       /* The period is a word of the sentence: pressed, it opens the device's own list. Its padding is room for a finger, taken back by the margin. */
       #period {
