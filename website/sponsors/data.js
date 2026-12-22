@@ -54,18 +54,15 @@ export const PROOF = {
   commitDays: 335, days: 365, commitsTo: "9 December 2026",
 };
 
-/** Self-hosting, measured like for like. The sync and its peak memory: a full sync from block 0 on the same Mac mini
- * (M6, 16 GB), benches/bitviewd at d820dd3f8^ (mini-m6-2, run 1790417444784, 26 September 2026) against
- * benches/apple-m6-16gb-external-tb/432d4a289 (2 December 2026). Packages: `name = ` lines in Cargo.lock at ac6175688
- * (31 December 2025) and on 10 December 2026. */
+/** Self-hosting, measured like for like. `then` is a full sync from block 0 on a Mac mini (M6, 16 GB), benches/bitviewd
+ * at d820dd3f8^ (mini-m6-2, run 1790417444784, 26 September 2026), which the page sets against that machine's latest
+ * full sync on the Benchmarks page. Packages: `name = ` lines in Cargo.lock at ac6175688 (31 December 2025) and on
+ * 10 December 2026. */
 export const SELF = {
   point: "Anyone can run all of Bitview on their own node and get exactly what bitview.space serves.",
   detail: "Every series, the API and the apps, with no hosted-only parts: sponsors fund something nobody can take away. And the work to make running it easier, faster and lighter never stops:",
-  gains: [
-    { what: "A full sync from block 0", before: "5 h 49 min", after: "1 h 9 min", when: "September to December 2026, on the same Mac mini (M6, 16 GB)" },
-    { what: "Peak memory during that sync", before: "12.8 GB", after: "7.4 GB", when: "the same two runs" },
-    { what: "Packages the code pulls in", before: "590", after: "263", when: "end of 2025 to December 2026" },
-  ],
+  then: { started_at: 1790417444, duration_s: 20960, peak_bytes: 12754788080 },
+  packages: { what: "Packages the code pulls in", before: "590", after: "263", when: "end of 2025 to December 2026" },
 };
 
 /** Voices, verbatim ("…" marks a cut), each linked to its post; `at` is the post's date, `user` a name in
