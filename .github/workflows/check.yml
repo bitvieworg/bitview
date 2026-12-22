@@ -26,8 +26,8 @@ jobs:
     runs-on: ubuntu-24.04
     timeout-minutes: 90
     env:
-      BITCOIN: "32.2"
-      BITCOIN_SHA256: e0e6c28d2e692fc1ba9f8c2878bf34af58fbbef675c6b5f5eec144ff6b3a1294
+      BITCOIN: "32.1"
+      BITCOIN_SHA256: 61545c17c3120fb7412f896d248b11993af04ec8817aad3649c55b2afb044963
       BUN: "1.5.0"
       BUN_SHA256: a88270d43012c3dd0bf41f1977af753851c383b179c889ae1dba822c43533b8e
       # Built once and thrown away: debug info and incremental data would only fill the disk (assertions stay on).
