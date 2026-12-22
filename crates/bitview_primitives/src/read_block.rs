@@ -58,6 +58,11 @@ impl ReadBlock {
         self.position
     }
 
+    /// The block's size as the node stores it.
+    pub fn bytes_len(&self) -> usize {
+        self.bytes.len()
+    }
+
     pub fn tx_positions(&self) -> impl Iterator<Item = BlkPosition> {
         self.tx_offsets.iter().map(|&offset| self.position + offset)
     }

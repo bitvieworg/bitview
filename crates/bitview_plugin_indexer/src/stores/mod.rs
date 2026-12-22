@@ -29,6 +29,7 @@ use checkpoint::StoresCheckpoint;
 mod addr_keys;
 mod bulk;
 mod checkpoint;
+pub(crate) mod coins;
 mod cuckoo_utxo;
 mod deferred_h2i;
 mod dense_a2t;

@@ -245,7 +245,7 @@ impl DeferredH2iSpool {
 
     /// Each spool cut back to its saved length, or to nothing without one: what a sync wrote after
     /// its last checkpoint is indexed again.
-    pub(super) fn open_resumed(stores_dir: &Path, remaining: u32) -> Result<Self> {
+    pub(crate) fn open_resumed(stores_dir: &Path, remaining: u32) -> Result<Self> {
         let lens = read_spool_lens(stores_dir)?.unwrap_or([0; PARTITIONS]);
         let mut files = Vec::with_capacity(PARTITIONS);
         let mut bufs = Vec::with_capacity(PARTITIONS);
@@ -310,7 +310,7 @@ impl DeferredH2iSpool {
         Ok(())
     }
 
-    pub(super) fn flush_and_save_lens(&mut self) -> Result<()> {
+    pub(crate) fn flush_and_save_lens(&mut self) -> Result<()> {
         for p in 0..PARTITIONS {
             if !self.bufs[p].is_empty() {
                 self.files[p].write_all(&self.bufs[p])?;

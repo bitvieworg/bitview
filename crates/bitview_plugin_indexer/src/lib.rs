@@ -47,6 +47,7 @@ mod macros;
 mod block_freer;
 mod confirmed;
 mod constants;
+mod first_sync;
 mod has;
 mod lengths;
 mod processor;

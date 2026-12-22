@@ -6,13 +6,13 @@ pub use address::BlockAddresses;
 pub use processed::{ProcessedOutput, ProcessedOutputData, is_single_sig};
 
 use bitcoin::constants::WITNESS_SCALE_FACTOR;
-use bitcoin::Script;
+use bitcoin::{Script, ScriptBuf};
 use bitview_primitives::{
     AddrHash, Boolean, ByAddrType, TxOutIndex, TypeIndex,
 };
 use bitview_error::Result;
 use bitview_store::Store;
-use bitview_primitives::{OutPoint, OutputType, Sats, SigOpCount, SigOps32, TxIndex, Unit, Vout};
+use bitview_primitives::{Height, OutPoint, OutputType, Sats, SigOpCount, SigOps32, TxIndex, Unit, Vout};
 use vecdb::{Budgeted, PcoVec, WritableVec, likely};
 
 use super::{BlockProcessor, post_quantum, transaction::ComputedTx};
@@ -33,6 +33,38 @@ pub fn is_unspendable(script: &Script) -> bool {
     script.is_op_return() || script.len() > MAX_SCRIPT_SIZE
 }
 
+/// What one output's script tells.
+pub fn process_output(script: &ScriptBuf, height: Height) -> ProcessedOutput {
+    let output_type = OutputType::from(script);
+    // With the accurate sigop count a spend executes; the legacy count, for the
+    // transaction's total, stays in the data (see `script_legacy_sigops`).
+    let (data, executed) = if output_type.is_addr() {
+        let hash = AddrHash::from_script(script, output_type).unwrap();
+        let single_sig = usize::from(is_single_sig(output_type));
+        (ProcessedOutputData::Address(hash), single_sig)
+    } else if likely(output_type == OutputType::OpReturn) {
+        (ProcessedOutputData::OpReturn(op_return::analyze(script, height)), 0)
+    } else if output_type == OutputType::EmptyScript {
+        (ProcessedOutputData::None, 0)
+    } else {
+        let count = SigOpCount::of(script);
+        let legacy_sigops = count.legacy as u32;
+        (
+            ProcessedOutputData::Script { legacy_sigops },
+            count.accurate,
+        )
+    };
+
+    ProcessedOutput {
+        output_type,
+        is_unspendable: is_unspendable(script),
+        legacy_sigop_cost: SigOps32::from(executed * WITNESS_SCALE_FACTOR),
+        is_post_quantum: output_type == OutputType::UnknownScript
+            && post_quantum::is_post_quantum_script(script),
+        data,
+    }
+}
+
 impl<'a> BlockProcessor<'a> {
     /// Classifies the block's outputs into `outputs`, cleared first.
     pub fn process_outputs(
@@ -44,35 +76,7 @@ impl<'a> BlockProcessor<'a> {
         outputs.clear();
         // Start address lookups without a temporary pointer list or another parallel barrier.
         outputs.extend(txs.iter().flat_map(|ct| &ct.tx.output).map(|txout| {
-            let script = &txout.script_pubkey;
-            let output_type = OutputType::from(script);
-            // With the accurate sigop count a spend executes; the legacy count, for the
-            // transaction's total, stays in the data (see `script_legacy_sigops`).
-            let (data, executed) = if output_type.is_addr() {
-                let hash = AddrHash::from_script(script, output_type).unwrap();
-                let single_sig = usize::from(is_single_sig(output_type));
-                (ProcessedOutputData::Address(hash), single_sig)
-            } else if likely(output_type == OutputType::OpReturn) {
-                (ProcessedOutputData::OpReturn(op_return::analyze(script, self.height)), 0)
-            } else if output_type == OutputType::EmptyScript {
-                (ProcessedOutputData::None, 0)
-            } else {
-                let count = SigOpCount::of(script);
-                let legacy_sigops = count.legacy as u32;
-                (
-                    ProcessedOutputData::Script { legacy_sigops },
-                    count.accurate,
-                )
-            };
-
-            ProcessedOutput {
-                output_type,
-                is_unspendable: is_unspendable(script),
-                legacy_sigop_cost: SigOps32::from(executed * WITNESS_SCALE_FACTOR),
-                is_post_quantum: output_type == OutputType::UnknownScript
-                    && post_quantum::is_post_quantum_script(script),
-                data,
-            }
+            process_output(&txout.script_pubkey, self.height)
         }));
 
         addresses.resolve(self, txs, outputs)
