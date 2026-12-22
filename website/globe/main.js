@@ -233,7 +233,7 @@ async function start() {
   onInks(redrawHeaps);
   new ResizeObserver(redrawHeaps).observe($("now"));
   // (After the globes and the heaps: it measures the page once they have their new sizes.)
-  keepPlace();
+  keepPlace($("now"));
   look();
   setInterval(look, EVERY);
   document.addEventListener("visibilitychange", look);
