@@ -93,7 +93,7 @@ pub const fn nullable<T: Formattable>() -> bool {
     T::MISSING || T::UNDEFINED
 }
 
-/// Two-digit ASCII lookup table for direct decimal formatting into a `Vec<u8>`'s spare capacity.
+/// Two-digit ASCII lookup table for decimals written into a `Vec<u8>`'s spare capacity.
 const DEC_DIGITS_LUT: &[u8; 200] = b"\
 0001020304050607080910111213141516171819\
 2021222324252627282930313233343536373839\
@@ -103,62 +103,11 @@ const DEC_DIGITS_LUT: &[u8; 200] = b"\
 
 /// Writes `value` in base 10 into `dst` (which must hold at least 20 bytes) and returns bytes written.
 #[inline]
-unsafe fn write_u64_raw(mut value: u64, dst: *mut u8) -> usize {
-    let mut tmp = [0u8; 20];
-    let mut pos = 20usize;
-    let lut = DEC_DIGITS_LUT.as_ptr();
-    while value >= 100 {
-        let pair = ((value % 100) * 2) as usize;
-        value /= 100;
-        pos -= 2;
-        unsafe {
-            std::ptr::copy_nonoverlapping(lut.add(pair), tmp.as_mut_ptr().add(pos), 2);
-        }
-    }
-    if value < 10 {
-        pos -= 1;
-        tmp[pos] = b'0' + value as u8;
-    } else {
-        let pair = (value * 2) as usize;
-        pos -= 2;
-        unsafe {
-            std::ptr::copy_nonoverlapping(lut.add(pair), tmp.as_mut_ptr().add(pos), 2);
-        }
-    }
-    let len = 20 - pos;
-    unsafe {
-        std::ptr::copy_nonoverlapping(tmp.as_ptr().add(pos), dst, len);
-    }
-    len
-}
-
-/// Formats `value` as ASCII decimal into `buf` via the shared 2-digit LUT.
-fn write_u64(value: u64, buf: &mut Vec<u8>) {
-    buf.reserve(20);
-    let len = buf.len();
-    // SAFETY: `buf` has at least 20 bytes of spare capacity; `write_u64_raw` initializes `n <= 20`.
-    unsafe {
-        let n = write_u64_raw(value, buf.as_mut_ptr().add(len));
-        buf.set_len(len + n);
-    }
-}
-
-/// Formats signed `value` as ASCII decimal directly into `buf`.
-fn write_i64(value: i64, buf: &mut Vec<u8>) {
-    buf.reserve(21);
-    let len = buf.len();
-    // SAFETY: `buf` has at least 21 bytes of spare capacity (optional `-` + up to 20 digits).
-    unsafe {
-        let mut ptr = buf.as_mut_ptr().add(len);
-        let mut written = 0;
-        if value < 0 {
-            *ptr = b'-';
-            ptr = ptr.add(1);
-            written = 1;
-        }
-        written += write_u64_raw(value.unsigned_abs(), ptr);
-        buf.set_len(len + written);
-    }
+unsafe fn write_u64_raw(value: u64, dst: *mut u8) -> usize {
+    let mut digits = itoa::Buffer::new();
+    let digits = digits.format(value);
+    unsafe { std::ptr::copy_nonoverlapping(digits.as_ptr(), dst, digits.len()) };
+    digits.len()
 }
 
 /// Formats a scaled fixed-point unsigned integer `whole` and 2-digit `frac` (`0..100`) identically
@@ -331,13 +280,14 @@ fn write_finite_f32(value: f32, buf: &mut Vec<u8>) {
     }
 }
 
-macro_rules! impl_formattable_uint {
+macro_rules! impl_formattable_int {
     ($($t:ty),*) => {
         $(
             impl Formattable for $t {
                 #[inline(always)]
                 fn write_to(&self, buf: &mut Vec<u8>) {
-                    write_u64(*self as u64, buf);
+                    let mut digits = itoa::Buffer::new();
+                    buf.extend_from_slice(digits.format(*self).as_bytes());
                 }
 
                 const NUMBER: bool = true;
@@ -351,50 +301,7 @@ macro_rules! impl_formattable_uint {
     };
 }
 
-macro_rules! impl_formattable_sint {
-    ($($t:ty),*) => {
-        $(
-            impl Formattable for $t {
-                #[inline(always)]
-                fn write_to(&self, buf: &mut Vec<u8>) {
-                    write_i64(*self as i64, buf);
-                }
-
-                const NUMBER: bool = true;
-
-                #[inline(always)]
-                fn to_f64(&self) -> f64 {
-                    *self as f64
-                }
-            }
-        )*
-    };
-}
-
-macro_rules! impl_formattable_int128 {
-    ($($t:ty),*) => {
-        $(
-            impl Formattable for $t {
-                #[inline(always)]
-                fn write_to(&self, buf: &mut Vec<u8>) {
-                    let mut b = itoa::Buffer::new();
-                    buf.extend_from_slice(b.format(*self).as_bytes());
-                }
-
-                const NUMBER: bool = true;
-
-                #[inline(always)]
-                fn to_f64(&self) -> f64 {
-                    *self as f64
-                }
-            }
-        )*
-    };
-}
-
-impl_formattable_uint!(u8, u16, u32, u64, usize);
-impl_formattable_sint!(i8, i16, i32, i64, isize);
-impl_formattable_int128!(u128, i128);
+impl_formattable_int!(u8, u16, u32, u64, u128, usize, i8, i16, i32, i64, i128, isize);
 
 /// A non-finite float is undefined: JSON `null`, an empty CSV cell.
 macro_rules! impl_formattable_float {
