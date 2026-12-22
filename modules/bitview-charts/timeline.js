@@ -76,6 +76,8 @@ export class Timeline {
     this.width = 1;
     this.minSpacing = minSpacing;
     this.maxSpacing = maxSpacing;
+    /** The share of a view that data holds panned forward as far as it goes (1: it ends at the latest). */
+    this.share = DATA_SHARE;
     /**
      * A page's: the furthest point past the last that something it draws reaches, in a view `spacing` px a point
      * (-Infinity: none). Asked at each move, so cheap; after a change of it, limit().
@@ -185,9 +187,8 @@ export class Timeline {
     return from + (this.furthest(this.spacing) - from) / this.#heldShare();
   }
 
-  /** The share of a view that data holds panned forward as far as it goes. */
   #heldShare() {
-    return Math.min(DATA_SHARE, this.dataWidth / this.width);
+    return Math.min(this.share, this.dataWidth / this.width);
   }
 
   /**

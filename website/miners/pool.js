@@ -3,6 +3,7 @@
 // pool, fact by fact, and what isn't.
 import * as data from "./data.js";
 import { flow } from "./flow.js";
+import { POOLS } from "/assets/pools/places.js";
 import { apartOf, blocksOf, evidence, kinds, listed, mates, partOf, placesOf, read, reading, templatesOf, under, whose } from "./groups.js";
 import { audit, faces, matchText, part, signed } from "./parts.js";
 import { lineChart, share } from "./chart.js";
@@ -41,14 +42,14 @@ function skyline(/** @type {any[]} */ found) {
   return el("div", { className: "card skyline" }, host, readout, el("p", { className: "key" }, el("span", {}, el("i", {}), "a block"), el("span", {}, el("i", { className: "low" }), "held under 90% of the expected block"), el("span", {}, el("i", { className: "none" }), "found before the audit began")));
 }
 
-/** What each pool says of itself and what is reported of it, each fact with its source, kept beside the page until the server holds it. */
+/** What each pool says of itself and what is reported of it, each fact with its source, kept beside the page until the server holds it. (Where it is based is assets/pools/places.js's, for every page.) */
 const profile = (/** @type {string} */ slug) => data.get("/miners/pools.json").then((all) => all[slug] ?? {});
 /** @typedef {{ value: string, source?: string, date?: string } | null | undefined} Told a fact someone published, or nothing */
 
 export async function pool(/** @type {HTMLElement} */ app, /** @type {string} */ slug) {
   let [p, frames, r, tip, told] = await Promise.all([data.pool(slug), read(), data.runs(slug), data.get("/api/blocks/tip/height"), profile(slug), faces()]);
   let key = "1w", newest = p.found[0]?.height ?? 0;
-  const f = poolFacts(p), current = () => /** @type {Frame} */ (frames.find((x) => x.key === key)), say = el("h1", { className: "finding" }), flowHost = el("div", {}), shareHost = el("div", {}), paidHost = el("div", {}), against = el("div", {});
+  const { office, began } = POOLS[slug] ?? {}, f = poolFacts(p), current = () => /** @type {Frame} */ (frames.find((x) => x.key === key)), say = el("h1", { className: "finding" }), flowHost = el("div", {}), shareHost = el("div", {}), paidHost = el("div", {}), against = el("div", {});
   const figure = flow(flowHost, current, slug), a = audit(p.found);
   const rank = (/** @type {Frame} */ fr) => fr.pools.filter((x) => x.slug !== "unknown").findIndex((x) => x.slug === slug) + 1;
   const [place, ...earlier] = placesOf(slug), apart = partOf(slug), week = under(frames[1], slug), builder = place?.group.builder, names = new Map(frames[4].pools.map((x) => [x.slug, x.name]));
@@ -88,7 +89,7 @@ export async function pool(/** @type {HTMLElement} */ app, /** @type {string} */
       el("section", { className: "first" }, el("div", { className: "shelf-head" }, say, frameSwitch(frames, current(), (x) => ((key = x.key), draw()))),
         el("div", { className: "machine" }, flowHost), el("p", { className: "note" }, ...reading())),
       part("Who runs it", h2(told.operator?.value ? `Run by ${lower(told.operator.value)}.` : `${grouped(f.blocks)} blocks since ${monthYear(f.first)}.`), null,
-        sheet(said("Run by", "who runs it", told.operator), said("Based in", "where it is based", told.based), said("Identity check to mine", "whether it checks its miners' identity", told.kyc), said("Started", "when it started", told.started), fact("First block", monthYear(f.first)), fact("Blocks found", grouped(f.blocks)), f.link ? fact("Website", el("a", { href: f.link, rel: "noopener" }, f.site)) : null)),
+        sheet(said("Run by", "who runs it", told.operator), said(office?.place ? "Head office" : "Office", "where it is based", office && { value: office.says, ...office }), began ? said("Beginning", "", { value: began.says, ...began }) : null, told.registered ? said("Registered", "", told.registered) : null, said("Identity check to mine", "whether it checks its miners' identity", told.kyc), said("Started", "when it started", told.started), fact("First block", monthYear(f.first)), fact("Blocks found", grouped(f.blocks)), f.link ? fact("Website", el("a", { href: f.link, rel: "noopener" }, f.site)) : null)),
       part("How it pays", h2(told.payout?.value ? `It pays its miners by ${lower(told.payout.value)}.` : `It has been paid ${btc(f.earned)}, ${pct(f.fees / f.earned, 1)} of that in fees.`), "The chain shows what a pool was paid, not what it passed on to its miners.",
         el("div", { className: "bento two" }, sheet(said("Payout scheme", "its payout scheme", told.payout), said("Pool fee", "its fee", told.fee), fact("Paid so far", btc(f.earned)), fact("Of which fees", `${btc(f.fees)}, ${pct(f.fees / f.earned, 1)}`), fact("Paid, last 30 days", btc(f.month))),
           el("div", { className: "card chart-card" }, el("span", { className: "label" }, "Paid per 30 days"), paidHost))),

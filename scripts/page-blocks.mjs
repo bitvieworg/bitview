@@ -36,6 +36,7 @@ const withSheets = (/** @type {string} */ page) => [page, ...tags(page, "link").
 const declaredFaces = (/** @type {string} */ page) =>
   withSheets(page).flatMap((text) => [...text.matchAll(/@font-face\s*{([^}]*)}/g)].flatMap(([, rule]) => {
       const file = /url\("?\/([^")]+\.woff2)/.exec(rule)?.[1];
+      if (!file && rule.includes(".woff2")) throw new Error(`a font file not from the site's root (url(/...)), so it would get no fallback: ${rule.trim()}`);
       if (!file) return [];
       const value = (/** @type {string} */ name, /** @type {string} */ normal) => new RegExp(`${name}:\\s*([^;]+);`).exec(rule)?.[1].trim() ?? normal;
       const numbers = (/** @type {string} */ text) => { const n = [...text.matchAll(/[\d.]+/g)].map(([x]) => parseFloat(x)); return [n[0], n.at(-1)]; };

@@ -1,0 +1,753 @@
+/* Terms and Privacy: plain words on the white page, the legal text on the lilac one, both starting with the clause's number, as
+   verses do in a two-language book. Where only one page fits, it is the plain one, each sentence opening its legal text under
+   it; the switch turns the whole page to the other. The page is whole without its script (legal.js), which adds the switch,
+   Copy, and the place kept when the screen turns. */
+@font-face {
+  font-family: Literata;
+  src: url("/assets/fonts/Literata.terms.woff2") format("woff2");
+  font-weight: 400 500;
+  font-display: swap;
+}
+
+:root {
+  color-scheme: light dark;
+  --ground: light-dark(#fff, #0f0e12);
+  --ink: light-dark(#17141f, #f1eff6);
+  --law: light-dark(#f0edf7, #1d1a27);
+  --law-ink: light-dark(#332e42, #cfcadd);
+  --soft: light-dark(#645e72, #a19ab3);
+  --mark: light-dark(#5b3a9e, #bda4f4);
+  --rule: light-dark(#17141f24, #f1eff626);
+  --serif: Literata, "Literata Fallback", Georgia, serif;
+  --sans: -apple-system, system-ui, "Segoe UI", Roboto, "Helvetica Neue", sans-serif;
+  --edge: max(1.25rem, env(safe-area-inset-left), env(safe-area-inset-right));
+  --row: 0.8rem;
+}
+
+* {
+  box-sizing: border-box;
+}
+
+html {
+  -webkit-text-size-adjust: 100%;
+}
+
+body {
+  margin: 0;
+  background: var(--ground);
+  color: var(--ink);
+  font: 1rem/1.5 var(--sans);
+  -webkit-font-smoothing: antialiased;
+  overflow-wrap: break-word;
+}
+
+h1, h2, h3, h4, p, ul, ol {
+  margin: 0;
+}
+
+a {
+  color: inherit;
+  text-decoration-color: var(--mark);
+  text-decoration-thickness: 1px;
+  text-underline-offset: 0.2em;
+}
+
+button {
+  color: inherit;
+  font: inherit;
+  cursor: pointer;
+}
+
+:focus-visible {
+  outline: 2px solid var(--mark);
+  outline-offset: 2px;
+  border-radius: 3px;
+}
+
+.n {
+  margin-right: 0.35rem;
+  color: var(--mark);
+  font: 600 0.8125rem var(--sans);
+}
+
+/* (What the server writes for a page that shows nothing without its script: this one is whole.) */
+noscript {
+  display: none;
+}
+
+/* ── The opening ── */
+
+header {
+  display: grid;
+}
+
+.left {
+  padding: 0 var(--edge) 1.1rem;
+}
+
+.bar {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: space-between;
+  gap: 0 1.25rem;
+  min-height: 3.25rem;
+  align-items: center;
+  font-size: 0.9375rem;
+
+  a {
+    display: inline-flex;
+    align-items: center;
+    min-height: 2.75rem;
+    text-decoration: none;
+  }
+
+  .home {
+    gap: 0.5rem;
+    font-weight: 600;
+
+    img {
+      width: 18px;
+      height: 18px;
+    }
+  }
+
+  nav {
+    display: flex;
+    gap: 1.25rem;
+    color: var(--soft);
+  }
+
+  [aria-current] {
+    color: var(--ink);
+    font-weight: 600;
+  }
+}
+
+h1 {
+  margin-top: 0.5rem;
+  font: 500 2.25rem/1.15 var(--serif);
+  letter-spacing: -0.015em;
+
+  span {
+    color: var(--soft);
+    font-size: 1.1875rem;
+    font-weight: 400;
+    letter-spacing: 0;
+  }
+}
+
+.deal {
+  padding: 0;
+  list-style: none;
+  font: 400 1.125rem/1.4 var(--serif);
+
+  li {
+    margin-top: 0.8rem;
+  }
+
+  li:first-child {
+    margin-top: 0.5rem;
+    font-size: 1.5rem;
+    font-weight: 500;
+    line-height: 1.27;
+    letter-spacing: -0.01em;
+    text-wrap: balance;
+  }
+}
+
+.right {
+  padding: 0 var(--edge);
+}
+
+.law {
+  display: none;
+}
+
+.dated {
+  padding: 0.9rem 0 0.7rem;
+  color: var(--soft);
+  font-size: 0.875rem;
+}
+
+.contents {
+  columns: 2 9rem;
+  column-gap: 1.25rem;
+  padding: 0;
+  list-style: none;
+  font-size: 0.875rem;
+  line-height: 1.25;
+
+  li {
+    break-inside: avoid;
+  }
+
+  a {
+    display: flex;
+    align-items: center;
+    min-height: 2.75rem;
+    padding: 0.25rem 0;
+    border-top: 1px solid var(--rule);
+    text-decoration: none;
+  }
+
+  span {
+    flex: none;
+    width: 1.6rem;
+    color: var(--mark);
+    font-weight: 600;
+  }
+}
+
+/* One page at a time: the two pages in small, side by side as they are when both fit. Pressing one turns to it. */
+.switch {
+  display: none;
+  grid-template-columns: repeat(auto-fit, minmax(min(9rem, 100%), 1fr));
+  border-block: 1px solid var(--rule);
+
+  @media (scripting: enabled) {
+    display: grid;
+  }
+
+  button {
+    display: grid;
+    align-content: start;
+    padding: 0.7rem 1rem 0.75rem var(--edge);
+    border: 0;
+    border-radius: 0;
+    background: var(--ground);
+    color: var(--soft);
+    font-size: 0.8125rem;
+    line-height: 1.35;
+    text-align: left;
+
+    + button {
+      padding: 0.7rem var(--edge) 0.75rem 1rem;
+      background: var(--law);
+    }
+  }
+
+  b {
+    margin-bottom: 0.1rem;
+    font-size: 1rem;
+    font-weight: 600;
+  }
+
+  [aria-pressed="true"] {
+    box-shadow: inset 0 3px var(--mark);
+
+    b {
+      color: var(--ink);
+    }
+  }
+}
+
+/* ── The clauses ── */
+
+main {
+  padding-top: 1.5rem;
+}
+
+details {
+  border-top: 1px solid var(--rule);
+}
+
+h2 {
+  font: 600 1.0625rem/1.35 var(--sans);
+
+  /* (Its number, no part of its name: the name is a title in a search result. The space keeps the two apart when read aloud.) */
+  &[data-n]::before {
+    content: attr(data-n) " ";
+    margin-right: 0.3rem;
+    color: var(--mark);
+  }
+}
+
+summary {
+  position: relative;
+  display: block;
+  padding: var(--row) calc(var(--edge) + 1.6rem) var(--row) var(--edge);
+  font: 400 1.0625rem/1.4 var(--serif);
+  text-wrap: pretty;
+  cursor: pointer;
+  -webkit-tap-highlight-color: transparent;
+
+  &::-webkit-details-marker {
+    display: none;
+  }
+
+  &::after {
+    content: "";
+    position: absolute;
+    right: calc(var(--edge) + 0.1rem);
+    bottom: 1.45rem;
+    width: 0.5rem;
+    height: 0.5rem;
+    border: solid var(--mark);
+    border-width: 0 2px 2px 0;
+    transform: rotate(45deg);
+  }
+
+  [open] > &::after {
+    transform: translateY(0.2rem) rotate(-135deg);
+  }
+
+  h2 {
+    margin-bottom: 0.45rem;
+  }
+
+  small {
+    color: var(--mark);
+    font: 500 0.8125rem var(--sans);
+    white-space: nowrap;
+  }
+
+  @media (hover: hover) {
+    &:hover .plain {
+      color: var(--mark);
+    }
+  }
+}
+
+.exact, .pair > div {
+  padding: var(--row) var(--edge);
+  background: var(--law);
+  color: var(--law-ink);
+  font-size: 0.9375rem;
+  line-height: 1.5;
+}
+
+/* (The number runs into the first line, Copy into the last, after a wider space that vanishes when Copy starts a line.) */
+.exact {
+  word-spacing: 0.35em;
+
+  > * {
+    word-spacing: 0;
+  }
+
+  > .n {
+    float: left;
+    margin-right: 0.5rem;
+    line-height: 1.40625rem;
+  }
+}
+
+/* Which text it is, said where only the ground shows it. */
+summary > .n::before, .exact > .n::before {
+  content: "Plain words, ";
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  overflow: hidden;
+  clip-path: inset(50%);
+  white-space: nowrap;
+}
+
+.exact > .n::before {
+  content: "Legal text, ";
+}
+
+.changes .n::before {
+  content: none;
+}
+
+.words {
+  &, > p:last-child {
+    display: inline;
+  }
+
+  strong {
+    color: var(--ink);
+    font-weight: 600;
+  }
+
+  ul {
+    padding-left: 1.1rem;
+  }
+
+  * + ul, p + p {
+    margin-top: 0.4rem;
+  }
+
+  li + li {
+    margin-top: 0.2rem;
+  }
+
+  li::marker {
+    color: var(--mark);
+  }
+
+  code {
+    font: 0.9em ui-monospace, "SF Mono", Menlo, Consolas, monospace;
+  }
+
+  a, code {
+    overflow-wrap: anywhere;
+  }
+}
+
+.copy {
+  position: relative;
+  display: none;
+  /* (Its longer word's room, so "Copied" moves nothing.) */
+  min-width: 3.1rem;
+  padding: 0;
+  border: 0;
+  background: none;
+  color: var(--mark);
+  font-size: 0.8125rem;
+  font-weight: 500;
+  text-align: left;
+
+  @media (scripting: enabled) {
+    display: inline-block;
+  }
+
+  &::before {
+    content: "";
+    position: absolute;
+    inset: -0.8rem -0.6rem;
+  }
+}
+
+/* ── What changed: a line in plain words, which opens the text before and now, on every shape ── */
+
+.changes {
+  h2, h3 {
+    padding: 1.5rem var(--edge) 0;
+  }
+
+  h3 {
+    padding-block: 0.6rem;
+    color: var(--soft);
+    font: 500 0.9375rem var(--sans);
+  }
+
+  details ~ h3 {
+    padding-top: 1.5rem;
+    border-top: 1px solid var(--rule);
+  }
+
+  > p {
+    padding: 0.2rem var(--edge) 0.6rem;
+    color: var(--soft);
+    font-size: 0.9375rem;
+  }
+
+  > p:last-child {
+    padding-block: 0.75rem 2.5rem;
+    border-top: 1px solid var(--rule);
+    color: inherit;
+    font-size: inherit;
+  }
+
+  > p a {
+    display: inline-block;
+    padding: 0.7rem 0;
+  }
+}
+
+.pair {
+  h4 {
+    margin-bottom: 0.2rem;
+    color: var(--mark);
+    font: 600 0.8125rem var(--sans);
+  }
+
+  p + p {
+    margin-top: 0.4rem;
+  }
+
+  > :first-child {
+    background: none;
+  }
+}
+
+del {
+  color: var(--soft);
+  text-decoration-color: var(--soft);
+}
+
+ins {
+  color: var(--ink);
+  text-decoration-color: var(--mark);
+  text-underline-offset: 0.2em;
+}
+
+/* The legal text alone, on one page: the page turns lilac, and only the sections' names stay from the plain one. */
+@media (max-width: 39.99em) {
+  [data-legal] {
+    body {
+      background: var(--law);
+    }
+
+    h1 span {
+      visibility: hidden;
+    }
+
+    article summary {
+      padding-bottom: 0;
+      cursor: auto;
+
+      &::after, > :not(h2) {
+        display: none;
+      }
+
+      &:not(:has(h2)) {
+        padding: 0;
+      }
+    }
+
+    article h2 {
+      margin: 0;
+    }
+
+    .exact {
+      padding-top: 0.45rem;
+    }
+
+    article + article details {
+      border: 0;
+    }
+  }
+}
+
+/* Both pages, side by side, wherever two fit: the right one is lilac from the top of the window to its end. The legal text is
+   the longer one, so its page is a little wider: of the splits from 44 to 54% and five sizes of plain words, this one left the
+   least blank beside a clause. */
+@media (min-width: 40em) {
+  :root {
+    --edge: max(1.25rem, env(safe-area-inset-left), env(safe-area-inset-right), 50vw - 38rem);
+    --gap: clamp(1rem, 2.2vw, 2rem);
+    --spine: calc(var(--edge) + 0.48 * (100vw - 2 * var(--edge)));
+  }
+
+  body {
+    min-height: 100svh;
+    background: linear-gradient(90deg, var(--ground) var(--spine), var(--law) var(--spine));
+  }
+
+  header, article details, .pair {
+    display: grid;
+    grid-template-columns: var(--spine) minmax(0, 1fr);
+  }
+
+  .left {
+    padding-right: var(--gap);
+  }
+
+  .deal li + li {
+    margin-top: 1rem;
+  }
+
+  .right {
+    padding-left: var(--gap);
+  }
+
+  /* (Its first line sits on the title's own.) */
+  .law {
+    display: block;
+    padding-top: 3.75rem;
+    font: 500 1.5rem/2.5875rem var(--serif);
+    letter-spacing: -0.01em;
+  }
+
+  .switch {
+    display: none;
+  }
+
+  main {
+    padding-top: 0;
+  }
+
+  article {
+    /* (Open or not, with the script or without.) */
+    details::details-content {
+      display: block;
+      block-size: auto;
+      content-visibility: visible;
+    }
+
+    summary {
+      padding-right: var(--gap);
+      cursor: auto;
+      -webkit-user-select: text;
+      user-select: text;
+
+      &::after {
+        display: none;
+      }
+
+      &:hover .plain {
+        color: inherit;
+      }
+    }
+  }
+
+  .exact, .pair > div {
+    padding-left: var(--gap);
+  }
+
+  .exact {
+    background: none;
+  }
+
+  .pair > :first-child {
+    padding-right: var(--gap);
+    padding-left: var(--edge);
+  }
+
+  /* (The book ends with its last clause: what changed is one sheet across both pages.) */
+  .changes {
+    background: var(--ground);
+
+    summary {
+      max-width: calc(58rem + var(--edge));
+    }
+  }
+}
+
+/* Wider pages take larger plain words, which keeps the two sides level. */
+@media (min-width: 58em) {
+  :root {
+    --row: 1rem;
+  }
+
+  h1 {
+    font-size: 2.75rem;
+
+    span {
+      font-size: 1.375rem;
+    }
+  }
+
+  .law {
+    font-size: 1.75rem;
+    line-height: 3.1625rem;
+  }
+
+  .deal {
+    font-size: 1.25rem;
+
+    li:first-child {
+      font-size: 1.875rem;
+    }
+  }
+
+  summary {
+    font-size: 1.125rem;
+  }
+
+  .contents {
+    columns: 3 10.5rem;
+    font-size: 0.9375rem;
+  }
+}
+
+@media (min-width: 75em) {
+  .deal {
+    font-size: 1.375rem;
+
+    li:first-child {
+      font-size: 2.25rem;
+      line-height: 1.2;
+    }
+  }
+}
+
+@media (min-width: 40em) and (max-height: 30em) {
+  h1 {
+    margin-top: 0;
+    font-size: 2rem;
+  }
+
+  .law {
+    padding-top: 3.25rem;
+    font-size: 1.375rem;
+    line-height: 2.3rem;
+  }
+
+  .deal {
+    font-size: 1rem;
+
+    li + li {
+      margin-top: 0.5rem;
+    }
+
+    li:first-child {
+      margin-top: 0.25rem;
+      font-size: 1.3125rem;
+    }
+  }
+}
+
+@media (min-width: 120em) {
+  html {
+    font-size: 118%;
+  }
+}
+
+@media print {
+  details::details-content {
+    display: block;
+    block-size: auto;
+    content-visibility: visible;
+  }
+
+  .bar nav, .switch, .copy, summary::after {
+    display: none;
+  }
+
+  article {
+    break-inside: avoid;
+  }
+}
+
+/* ── The share card: the book open on its name, what it comes to, and its contents ── */
+
+[data-card] {
+  .bar, .deal li + li, .law, .dated, .contents li:nth-child(n + 8), main {
+    display: none;
+  }
+
+  .left {
+    padding: 96px 40px 0 60px;
+  }
+
+  h1 {
+    margin: 0;
+    font-size: 136px;
+    line-height: 1;
+    letter-spacing: -0.03em;
+
+    span {
+      display: block;
+      margin-top: 8px;
+      font-size: 44px;
+      letter-spacing: -0.01em;
+    }
+  }
+
+  .deal li:first-child {
+    margin-top: 32px;
+    font-size: 36px;
+    line-height: 1.2;
+  }
+
+  .right {
+    padding: 104px 60px 0 40px;
+  }
+
+  .contents {
+    columns: 1;
+    font-size: 32px;
+
+    a {
+      min-height: 54px;
+      padding: 0;
+    }
+
+    span {
+      width: 44px;
+    }
+  }
+}

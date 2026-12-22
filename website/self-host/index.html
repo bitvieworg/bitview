@@ -411,8 +411,9 @@
         --card: own;
         header, section, footer, .needs, figure, .term button { display: none; }
         main { max-width: none; padding: 44px 64px 0; }
-        h1 { font-size: 66px; margin: 0 0 28px; max-width: 16ch; }
-        .term { font-size: 32px; padding: 24px 32px; }
+        h1 { font-size: 66px; margin: 0 0 28px; max-width: 24ch; }
+        /* (Its six lines end above the bottom left, where X lays its title.) */
+        .term { font-size: 32px; line-height: 1.25; padding: 20px 32px; }
       }
     </style>
     <!-- place -->
@@ -605,16 +606,18 @@
       <section id="when-it-goes-wrong">
         <h2>When it goes wrong</h2>
         <div>
-          <p>Each of these shows in the terminal and the log in these words, with “…” for what varies:</p>
+          <p>All but the first show in the terminal and the log in these words, with “…” for what varies. The line that names the fault may not be the last:</p>
           <dl class="cases">
+            <dt>Nothing appears at all</dt>
+            <dd><p>Nothing answers where Bitview looks for Bitcoin Core, and it keeps trying. Start Bitcoin Core, or set <code>rpcport</code> (and <code>rpcconnect</code>, on another address) to where it answers.</p></dd>
             <dt>Bitcoin Core isn’t answering</dt>
             <dd><code class="said">Error: No RPC credentials: no rpcpassword is set and there's no cookie file at "…/.cookie" (is bitcoind running?)</code><p>Start Bitcoin Core with <code>server=1</code>. If it keeps its cookie elsewhere, set <code>rpccookiefile</code>, or <code>rpcuser</code> and <code>rpcpassword</code>.</p></dd>
             <dt>The node refuses the login</dt>
             <dd><code class="said">Error: Bitcoin Core rejected the RPC credentials (check rpcuser and rpcpassword, or the cookie file)</code><p>Set the same <code>rpcuser</code> and <code>rpcpassword</code> as <code>bitcoin.conf</code>, or neither, to use the cookie.</p></dd>
             <dt>The block files aren’t where it looks</dt>
-            <dd><code class="said">Error: …/blocks isn't a valid blocks directory; set <span>--blocksdir</span> or <span>--bitcoindir</span></code><p>Set <code>bitcoindir</code> to Bitcoin Core’s folder, or <code>blocksdir</code> if its blocks live apart.</p></dd>
-            <dt>The node is pruned</dt>
-            <dd><code class="said">Reader stream stopped early: Block 0 is in none of the blk files</code><p>A pruned node has deleted the old block files Bitview reads. Take <code>prune</code> out of <code>bitcoin.conf</code>: Bitcoin Core then needs <code>-reindex</code>, which downloads every block again.</p></dd>
+            <dd><code class="said">Error: …/blocks isn't a valid blocks directory; set <span>--blocksdir</span> or <span>--bitcoindir</span></code><p>Set <code>bitcoindir</code> to Bitcoin Core’s folder, or <code>blocksdir</code> to the folder that holds its <code>blk*.dat</code> files, if they live apart.</p></dd>
+            <dt>The first block isn’t there</dt>
+            <dd><code class="said">Reader stream stopped early: Block 0 is in none of the blk files</code><p>Look in <code>bitcoin.conf</code> first. If it has <code>blocksdir</code>, the blocks live there: set Bitview’s <code>blocksdir</code> to the <code>blocks</code> folder inside it, and there’s nothing to download. If it has <code>prune</code>, the node has deleted the old block files Bitview reads: take <code>prune</code> out, and start Bitcoin Core once with <code>-reindex</code>, which downloads every block again.</p></dd>
             <dt>It waits and does nothing</dt>
             <dd><code class="said">Waiting for node to sync: … blocks, … headers, initial block download … (a node with no peer and a tip over a day old stays in it: connect peers or start it with -maxtipage)</code><p>Bitcoin Core is still syncing. Bitview starts by itself once it’s done.</p></dd>
             <dt>It’s already running</dt>
@@ -668,7 +671,7 @@ serverbind = "0.0.0.0"</div>
       /** This server's answer at `path` given to `show`, or a line saying it failed in each element of `ids`. */
       const answer = (path, ids, show) => fetch(path).then((r) => (r.ok ? r.json() : Promise.reject(new Error(`${path} answered ${r.status}`)))).then(show, (error) => ids.split(" ").forEach((id) => ($(id).textContent = `(${error.message})`)));
       const gibUp = (bytes) => `${Math.ceil(bytes / 2 ** 30)} GiB`;
-      answer("/api/server/disk", "free room", (d) => { $("free").textContent = $("room").textContent = `about ${gibUp(d.brk_bytes)}`; $("core").textContent = `${gibUp(d.bitcoin_bytes)} of blocks`; });
+      answer("/api/server/disk", "free room", (d) => { $("free").textContent = $("room").textContent = `about ${gibUp(d.bitview_bytes)}`; $("core").textContent = `${gibUp(d.bitcoin_bytes)} of blocks`; });
       const span = (text) => Object.assign(document.createElement("span"), { textContent: text });
       answer("/api/server/sync", "sync", (d) => $("sync").replaceChildren(...JSON.stringify(d, null, 2).split("\n").map((line) => {
         const [, key, value] = line.match(/^(\s*"[^"]*": )(.*)$/) ?? [];

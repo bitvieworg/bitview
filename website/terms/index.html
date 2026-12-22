@@ -2,7 +2,7 @@
 <html lang="en">
   <head>
     <meta charset="utf-8" />
-    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
     <meta name="routes" content="listed" />
     <!-- (What the server writes for each address, the page's and each section's, from page-info.json.gz, which scripts/home.mjs writes from these and the page's headings.) -->
     <!-- page-info-head -->
@@ -14,11 +14,11 @@
     <link rel="canonical" href="https://bitview.space/terms/" />
     <meta property="og:url" content="https://bitview.space/terms/" />
     <meta property="og:title" content="Terms · Bitview" />
-    <meta property="og:description" content="The terms for bitview.space and its MCP server: free, read-only, as is, not advice; MIT code, and data and charts under CC BY 4.0." />
+    <meta property="og:description" content="The terms for bitview.space and its MCP server: free, as is, not advice; MIT code, and data and charts under CC BY 4.0." />
     <!-- /page-info-head -->
     <meta name="color-scheme" content="light dark" />
     <meta name="theme-color" media="(prefers-color-scheme: light)" content="#ffffff" />
-    <meta name="theme-color" media="(prefers-color-scheme: dark)" content="#08090a" />
+    <meta name="theme-color" media="(prefers-color-scheme: dark)" content="#0f0e12" />
     <meta property="og:type" content="website" />
     <meta property="og:site_name" content="Bitview" />
     <meta property="og:image" content="https://bitview.space/assets/cards/terms.jpg" />
@@ -28,7 +28,69 @@
     <meta property="og:image:alt" content="Bitview's terms for bitview.space and its MCP server" />
     <meta name="twitter:card" content="summary_large_image" />
     <link rel="icon" type="image/svg+xml" href="/assets/favicon/favicon.svg" />
+    <link rel="preload" href="/assets/fonts/Literata.terms.woff2" as="font" type="font/woff2" crossorigin />
+    <link rel="stylesheet" href="/assets/legal/legal.css" />
     <style>
+      /* fallback fonts */
+      /* Written by home.mjs from scripts/fallback-fonts.json: local faces given each web face's room while it loads, digits their own. */
+      @font-face {
+        font-family: "Literata Fallback";
+        src: local("TimesNewRomanPSMT"), local("Times New Roman");
+        font-weight: 400 425;
+        size-adjust: 118.35%;
+        ascent-override: 99.45%;
+        descent-override: 26.03%;
+        line-gap-override: 0.00%;
+      }
+      @font-face {
+        font-family: "Literata Fallback";
+        src: local("TimesNewRomanPSMT"), local("Times New Roman");
+        font-weight: 400 425;
+        unicode-range: U+30-39;
+        size-adjust: 116.40%;
+        ascent-override: 101.12%;
+        descent-override: 26.46%;
+        line-gap-override: 0.00%;
+      }
+      @font-face {
+        font-family: "Literata Fallback";
+        src: local("TimesNewRomanPSMT"), local("Times New Roman");
+        font-weight: 426 475;
+        size-adjust: 119.60%;
+        ascent-override: 98.41%;
+        descent-override: 25.75%;
+        line-gap-override: 0.00%;
+      }
+      @font-face {
+        font-family: "Literata Fallback";
+        src: local("TimesNewRomanPSMT"), local("Times New Roman");
+        font-weight: 426 475;
+        unicode-range: U+30-39;
+        size-adjust: 116.40%;
+        ascent-override: 101.12%;
+        descent-override: 26.46%;
+        line-gap-override: 0.00%;
+      }
+      @font-face {
+        font-family: "Literata Fallback";
+        src: local("TimesNewRomanPSMT"), local("Times New Roman");
+        font-weight: 476 500;
+        size-adjust: 120.85%;
+        ascent-override: 97.39%;
+        descent-override: 25.49%;
+        line-gap-override: 0.00%;
+      }
+      @font-face {
+        font-family: "Literata Fallback";
+        src: local("TimesNewRomanPSMT"), local("Times New Roman");
+        font-weight: 476 500;
+        unicode-range: U+30-39;
+        size-adjust: 116.40%;
+        ascent-override: 101.12%;
+        descent-override: 26.46%;
+        line-gap-override: 0.00%;
+      }
+      /* /fallback fonts */
       /* craft rules */
       /* Written into every page by home.mjs: headings balance their lines and text pretties its last, so no one-word last
          lines (zero specificity, a page's own text-wrap wins); digits are equal width, so a number that changes never
@@ -53,97 +115,9 @@
         overflow-anchor: none;
       }
       /* /craft rules */
-      :root {
-        color-scheme: light dark;
-        --app: light-dark(#ffffff, #08090a);
-        --ink: light-dark(#0f1012, #f7f8f8);
-        --text: light-dark(#3c3f45, #c4c7cc);
-        --soft: light-dark(#5f636b, #8f949c);
-        --rule: light-dark(rgb(15 16 18 / 0.12), rgb(247 248 248 / 0.12));
-        --sans: -apple-system, system-ui, "Segoe UI", Roboto, "Helvetica Neue", sans-serif;
-        --mono: ui-monospace, "SF Mono", Menlo, Consolas, monospace;
-      }
-
-      body {
-        margin: 0;
-        color: var(--text);
-        background: var(--app);
-        font: 16px/1.65 var(--sans);
-        -webkit-font-smoothing: antialiased;
-      }
-
-      main {
-        max-width: 30em;
-        margin: 0 auto;
-        padding: 32px 16px 80px;
-      }
-
-      a {
-        color: var(--ink);
-        text-underline-offset: 0.2em;
-        text-decoration-color: var(--rule);
-
-        &:hover {
-          text-decoration-color: currentColor;
-        }
-      }
-
-      code {
-        font: 0.9em var(--mono);
-        overflow-wrap: anywhere;
-      }
-
-      .home {
-        position: relative;
-        display: inline-flex;
-        align-items: center;
-        gap: 9px;
-        font-weight: 600;
-        text-decoration: none;
-
-        img {
-          width: 18px;
-          height: 18px;
-        }
-
-        @media (pointer: coarse) {
-          &::before {
-            content: "";
-            position: absolute;
-            inset: min(0px, calc(50% - 22px)) 0;
-          }
-        }
-      }
-
-      h1 {
-        margin: 48px 0 4px;
-        color: var(--ink);
-        font-size: 32px;
-        line-height: 1.2;
-        letter-spacing: -0.02em;
-      }
-
-      h2 {
-        margin: 36px 0 8px;
-        padding-top: 24px;
-        border-top: 1px solid var(--rule);
-        color: var(--ink);
-        font-size: 18px;
-      }
-
-      .updated {
-        margin: 0;
-        color: var(--soft);
-        font-size: 14px;
-      }
-      /* Its share card (scripts/home.mjs sets data-card): its name and the promise it makes, alone. */
+      /* Its share card is its own (scripts/home.mjs sets data-card; legal.css draws it). */
       [data-card] {
         --card: own;
-        main { max-width: none; padding: 124px 72px 0; }
-        main > :not(h1, :has(#free)) { display: none; }
-        h1 { margin: 0; font-size: 176px; line-height: 1; letter-spacing: -0.05em; }
-        p:has(#free) { margin: 40px 0 0; font-size: 0; }
-        #free { display: block; max-width: 900px; color: var(--text); font-size: 64px; font-weight: 600; line-height: 1.08; letter-spacing: -0.02em; }
       }
     </style>
     <!-- place -->
@@ -160,7 +134,7 @@
         const newKey = () => String(Math.random()), keyInState = !store || !nav;
         // The page's sections, in its order, each at base + its name + "/" (home.mjs reads them from the page), and the
         // names they had once, by the old one ("" for the page itself).
-        const base = "/terms/", names = ["scope","offered","sources","no-warranty","not-advice","use","licenses","third-parties","liability","changes","general","contact"], were = new Map([]), ownHash = false;
+        const base = "/terms/", names = ["opening","scope","offered","sources","no-warranty","not-advice","use","licenses","third-parties","liability","changes","general","contact","what-changed"], were = new Map([["as-is","no-warranty"],["offer","offered"],["free","offered"]]), ownHash = false;
         // A hash the page doesn't own leaves the address while the page is still read, before the browser would scroll to
         // it on its own: one naming a section, or a name a section had (a link from before sections had addresses), for
         // the section's address; any other for the address alone, the page then going to the point it named itself.
@@ -277,191 +251,690 @@
       }
     </script>
     <!-- /place -->
+    <script type="module" src="/assets/legal/legal.js"></script>
   </head>
   <body>
+    <header>
+      <div class="left">
+        <div class="bar">
+          <a class="home" href="/"><img src="/assets/logo/logo.svg" alt="" />Bitview</a>
+          <nav aria-label="Legal pages"><a aria-current="page" href="/terms/">Terms</a><a href="/privacy/">Privacy</a></nav>
+        </div>
+        <h1>Terms <span>in plain words</span></h1>
+        <!-- (Each line stands on clauses of offered and use; licenses; no-warranty and not-advice: when one of them changes, read its line again.) -->
+        <ul class="deal">
+          <li>Free to use: no account, no API key, nothing to pay, no rate limit.</li>
+          <li>Republishing charts or substantial parts of the data needs credit; smaller uses don't.</li>
+          <li>Any of the data can be wrong and none of it is advice: check anything important against another source.</li>
+        </ul>
+      </div>
+      <div class="switch" role="group" aria-label="Which words to read">
+        <button aria-pressed="true"><b>Plain words</b> Press a clause to see its legal text.</button>
+        <button aria-pressed="false"><b>Legal text</b> Every clause, start to end.</button>
+      </div>
+      <div class="right">
+        <p class="law">Full legal text</p>
+        <p class="dated">Last updated <time>December 23, 2026</time>. Where the plain words differ, the legal text holds.</p>
+        <nav aria-label="Contents">
+          <ol class="contents">
+          <!-- contents -->
+          <li><a href="#scope"><span>1</span>What this covers</a></li>
+          <li><a href="#offered"><span>2</span>What's offered</a></li>
+          <li><a href="#sources"><span>3</span>Where the data comes from</a></li>
+          <li><a href="#no-warranty"><span>4</span>No warranty</a></li>
+          <li><a href="#not-advice"><span>5</span>Not advice</a></li>
+          <li><a href="#use"><span>6</span>Acceptable use</a></li>
+          <li><a href="#licenses"><span>7</span>Licenses</a></li>
+          <li><a href="#third-parties"><span>8</span>Third parties</a></li>
+          <li><a href="#liability"><span>9</span>Limitation of liability</a></li>
+          <li><a href="#changes"><span>10</span>Changes</a></li>
+          <li><a href="#general"><span>11</span>General</a></li>
+          <li><a href="#contact"><span>12</span>Contact</a></li>
+          <li><a href="#what-changed"><span></span>What changed</a></li>
+          <!-- /contents -->
+          </ol>
+        </nav>
+      </div>
+    </header>
     <main>
-      <a class="home" href="/"><img src="/assets/logo/logo.svg" alt="" />Bitview</a>
+      <section id="opening">
+        <article>
+          <details>
+            <summary>
+              <h2>Before anything else</h2>
+              <span class="n">0</span>
+              <span class="plain">By using Bitview you agree to these terms; if you don't agree, please don't use it. “Bitview” means both the services and the people who run them.</span>
+            </summary>
+            <div class="exact">
+              <span class="n">0</span>
+              <div class="words">
+                <p>
+                  By using the services below, you agree to these terms. If you don't agree, please don't use them. Here,
+                  "Bitview" means these services and the people who run them. "The Bitview software" means the code they run,
+                  and its "contributors" are the people who wrote it.
+                </p>
+              </div>
+              <button class="copy">Copy</button>
+            </div>
+          </details>
+        </article>
+      </section>
 
-      <h1>Terms</h1>
-      <p class="updated">Last updated December 22, 2026</p>
+      <section id="scope">
+        <article>
+          <details>
+            <summary>
+              <h2 data-n="1">What this covers</h2>
+              <span class="n">1.1</span>
+              <span class="plain" data-read="December 23, 2026">These terms cover everything Bitview runs at bitview.space and mcp.bitview.space: the website and its apps, the API, the MCP server (for AI assistants) and their files.</span>
+              <small>Changed December 23</small>
+            </summary>
+            <div class="exact">
+              <span class="n">1.1</span>
+              <div class="words">
+                <p>Every service Bitview runs at these two addresses:</p>
+                <ul>
+                  <li>
+                    <a href="https://bitview.space/">bitview.space</a>: the website and its apps, the REST API and its
+                    <a href="/openapi.json">OpenAPI description</a>, <a href="/llms.txt">llms.txt</a> and
+                    <a href="/llms-full.txt">llms-full.txt</a>, the Agent Skill (it calls the API) and the
+                    <a href="https://bitview.space/mcp">MCP server</a> (the Claude Code plugin uses both).
+                  </li>
+                  <li>mcp.bitview.space: the MCP server's older address, the same server.</li>
+                </ul>
+              </div>
+              <button class="copy">Copy</button>
+            </div>
+          </details>
+        </article>
+        <article>
+          <details>
+            <summary>
+              <span class="n">1.2</span>
+              <span class="plain">Anyone can run the software (open source, MIT license). A server someone else runs is under their terms, even if it shows this page.</span>
+            </summary>
+            <div class="exact">
+              <span class="n">1.2</span>
+              <div class="words">
+                <p>
+                  The Bitview software is open source, and anyone can run it. A server someone else runs is theirs, under their
+                  own terms: if you reached this page at another address, its operator's terms apply there, not these. The
+                  software's own files are under the MIT license (see <a href="/terms/licenses/">Licenses</a>).
+                </p>
+              </div>
+              <button class="copy">Copy</button>
+            </div>
+          </details>
+        </article>
+      </section>
 
-      <p>
-        By using the services below, you agree to these terms. If you don't agree, please don't use them. Here,
-        "Bitview" means these services and the people who run them. "The Bitview software" means the code they run,
-        and its "contributors" are the people who wrote it.
-      </p>
+      <section id="offered">
+        <article>
+          <details>
+            <summary>
+              <h2 data-n="2">What's offered</h2>
+              <span class="n">2.1</span>
+              <span class="plain">Bitcoin data, free and public, as pages, charts, an API and MCP tools: no account, no API key, nothing to pay.</span>
+            </summary>
+            <div class="exact">
+              <span class="n">2.1</span>
+              <div class="words">
+                <p>
+                  Bitcoin data, free and public: on-chain metrics, blocks, transactions, addresses, the mempool, mining and the
+                  price, as pages, charts, an API and MCP tools. There is no account and no API key, and nothing to pay.
+                </p>
+              </div>
+              <button class="copy">Copy</button>
+            </div>
+          </details>
+        </article>
+        <article>
+          <details>
+            <summary>
+              <span class="n">2.2</span>
+              <span class="plain">Bitview holds no keys or funds and can't sign a transaction or move bitcoin for anyone. The API passes on to the Bitcoin network the signed ones you send it; the MCP server only reads.</span>
+              <small>Changed December 16</small>
+            </summary>
+            <div class="exact">
+              <span class="n">2.2</span>
+              <div class="words">
+                <p>
+                  Bitview holds no keys and no funds and cannot sign a transaction or move bitcoin for anyone. The API relays a
+                  signed transaction you send it to the Bitcoin network; the MCP server is read-only.
+                </p>
+              </div>
+              <button class="copy">Copy</button>
+            </div>
+          </details>
+        </article>
+        <article>
+          <details>
+            <summary>
+              <span class="n">2.3</span>
+              <span class="plain">Scripts, bots and AI agents are welcome, and you're responsible for what yours do. If you use Bitview for an organization, you accept these terms for it and confirm you're allowed to.</span>
+            </summary>
+            <div class="exact">
+              <span class="n">2.3</span>
+              <div class="words">
+                <p>
+                  Scripts, bots and AI agents are welcome, and you're responsible for what the ones you run do. If you use the
+                  services for an organization, you accept these terms for it and confirm you can.
+                </p>
+              </div>
+              <button class="copy">Copy</button>
+            </div>
+          </details>
+        </article>
+      </section>
 
-      <h2 id="scope">What this covers</h2>
-      <p>Every Bitview service run at these two addresses:</p>
-      <ul>
-        <li>
-          <a href="https://bitview.space/">bitview.space</a>: the website and its apps, the REST API and its
-          <a href="/openapi.json">OpenAPI description</a>, <a href="/llms.txt">llms.txt</a> and
-          <a href="/llms-full.txt">llms-full.txt</a>, the Agent Skill, which calls the API, and the
-          <a href="https://bitview.space/mcp">MCP server</a>, which the Claude Code plugin uses together with the skill.
-        </li>
-        <li>mcp.bitview.space: the MCP server's older address, the same server.</li>
-      </ul>
-      <p>
-        The Bitview software is open source, and anyone can run it. A server someone else runs is theirs, under their
-        own terms: if you reached this page at another address, its operator's terms apply there, not these. The
-        software's own files are under the MIT license (see <a href="/terms/licenses/">Licenses</a>).
-      </p>
+      <section id="sources">
+        <article>
+          <details>
+            <summary>
+              <h2 data-n="3">Where the data comes from</h2>
+              <span class="n">3.1</span>
+              <span class="plain">Bitview's own code computes the data from its own Bitcoin node and a price history kept with that code; mining pools are recognized with the mempool.space project's public list.</span>
+              <small>Changed December 16</small>
+            </summary>
+            <div class="exact">
+              <span class="n">3.1</span>
+              <div class="words">
+                <p>
+                  Bitview's own code computes it from Bitview's own Bitcoin node (its blocks and mempool) and from a price
+                  history kept with that code. Mining pools are recognized with the public
+                  <a href="https://github.com/mempool/mining-pools">list of pools</a> kept by the mempool.space project.
+                </p>
+              </div>
+              <button class="copy">Copy</button>
+            </div>
+          </details>
+        </article>
+      </section>
 
-      <h2 id="offered">What's offered</h2>
-      <p>
-        Bitcoin data, free and public: on-chain metrics, blocks, transactions, addresses, the mempool, mining and the
-        price, as pages, charts, an API and MCP tools. <span id="free">There is no account and no API key, and nothing to pay.</span>
-      </p>
-      <p>
-        Bitview holds no keys and no funds and cannot sign a transaction or move bitcoin for anyone. The API relays a
-        signed transaction you send it to the Bitcoin network; the MCP server is read-only.
-      </p>
-      <p>
-        Scripts, bots and AI agents are welcome, and you're responsible for what the ones you run do. If you use the
-        services for an organization, you accept these terms for it and confirm you can.
-      </p>
+      <section id="no-warranty">
+        <article>
+          <details>
+            <summary>
+              <h2 data-n="4">No warranty</h2>
+              <span class="n">4.1</span>
+              <span class="plain">As far as the law allows, everything comes as it is, with no warranty of any kind from the people who run it or wrote it. Any of it can be slow, down, changed or ended at any time, without notice.</span>
+            </summary>
+            <div class="exact">
+              <span class="n">4.1</span>
+              <div class="words">
+                <p>
+                  <strong>
+                    As far as the law allows, the services are provided "as is" and "as available". Bitview and the software's
+                    contributors give no warranty of any kind, express or implied, including of accuracy, availability,
+                    merchantability, fitness for a particular purpose or non-infringement.
+                  </strong>
+                  There is no promise of uptime. The services can be slow, down, changed or ended at any time, without notice,
+                  and that includes API endpoints, series, response shapes and MCP tools.
+                </p>
+              </div>
+              <button class="copy">Copy</button>
+            </div>
+          </details>
+        </article>
+        <article>
+          <details>
+            <summary>
+              <span class="n">4.2</span>
+              <span class="plain">Any of the data can be wrong, late or incomplete, and can change later: check anything important against another source before relying on it, and please report errors.</span>
+            </summary>
+            <div class="exact">
+              <span class="n">4.2</span>
+              <div class="words">
+                <p>
+                  Any of the data can be wrong, late or incomplete, and it can change after the fact: when recent blocks are
+                  replaced in a chain reorganization, when the method behind a series is improved, or when a mistake is fixed.
+                  Check anything important against another source before relying on it, and please report errors to
+                  <a href="mailto:support@bitview.space">support@bitview.space</a>.
+                </p>
+              </div>
+              <button class="copy">Copy</button>
+            </div>
+          </details>
+        </article>
+        <article>
+          <details>
+            <summary>
+              <span class="n">4.3</span>
+              <span class="plain">Transactions can carry text and images people wrote into the blockchain. Bitview doesn't review them and can't remove them from it; report anything unlawful to support.</span>
+              <small>Moved December 16</small>
+            </summary>
+            <div class="exact">
+              <span class="n">4.3</span>
+              <div class="words">
+                <p>
+                  Raw transactions can carry text and images people wrote into the blockchain. Bitview doesn't review that content
+                  and can't remove it from the blockchain; report anything unlawful to
+                  <a href="mailto:support@bitview.space">support@bitview.space</a>.
+                </p>
+              </div>
+              <button class="copy">Copy</button>
+            </div>
+          </details>
+        </article>
+      </section>
 
-      <h2 id="sources">Where the data comes from</h2>
-      <p>
-        Bitview's own code computes it from Bitview's own Bitcoin node (its blocks and mempool) and from a price
-        history kept with that code. Mining pools are recognized with the public
-        <a href="https://github.com/mempool/mining-pools">list of pools</a> kept by the mempool.space project.
-      </p>
+      <section id="not-advice">
+        <article>
+          <details>
+            <summary>
+              <h2 data-n="5">Not advice</h2>
+              <span class="n">5.1</span>
+              <span class="plain">Nothing here is financial, investment, trading, tax or legal advice, or a recommendation to buy, sell or hold anything: what to do with the data is your decision.</span>
+            </summary>
+            <div class="exact">
+              <span class="n">5.1</span>
+              <div class="words">
+                <p>
+                  Nothing Bitview provides is financial, investment, trading, tax or legal advice, or a recommendation to buy,
+                  sell or hold anything. Metrics, charts, estimates and model outputs describe Bitcoin as well as Bitview can
+                  measure it; what to do with them is your decision.
+                </p>
+              </div>
+              <button class="copy">Copy</button>
+            </div>
+          </details>
+        </article>
+      </section>
 
-      <h2 id="no-warranty">No warranty</h2>
-      <p>
-        <strong>
-          As far as the law allows, the services are provided "as is" and "as available". Bitview and the software's
-          contributors give no warranty of any kind, express or implied, including of accuracy, availability,
-          merchantability, fitness for a particular purpose or non-infringement.
-        </strong>
-        There is no promise of uptime. The services can be slow, down, changed or ended at any time, without notice,
-        and that includes API endpoints, series, response shapes and MCP tools.
-      </p>
-      <p>
-        Any of the data can be wrong, late or incomplete, and it can change after the fact: when recent blocks are
-        replaced in a chain reorganization, when the method behind a series is improved, or when a mistake is fixed.
-        Check anything important against another source before relying on it, and please report errors to
-        <a href="mailto:support@bitview.space">support@bitview.space</a>.
-      </p>
-      <p>
-        Raw transactions can carry text and images people wrote into the blockchain. Bitview doesn't review that content
-        and can't remove it from the blockchain; report anything unlawful to
-        <a href="mailto:support@bitview.space">support@bitview.space</a>.
-      </p>
+      <section id="use">
+        <article>
+          <details>
+            <summary>
+              <h2 data-n="6">Acceptable use</h2>
+              <span class="n">6.1</span>
+              <span class="plain">Use Bitview lawfully and leave it working for everyone else. Don't attack it, and don't try to get around its security or limits or to overload it on purpose. Don't claim it endorses you, or pass off data you changed or made up as Bitview's. Reporting a security problem to support in good faith isn't an attack.</span>
+            </summary>
+            <div class="exact">
+              <span class="n">6.1</span>
+              <div class="words">
+                <p>Use the services lawfully, and in a way that leaves them working for everyone else. Don't:</p>
+                <ul>
+                  <li>
+                    attack them, or try to get around their security or any limit put in place (reporting a security problem
+                    to support in good faith isn't an attack);
+                  </li>
+                  <li>try to overload them on purpose;</li>
+                  <li>claim Bitview endorses you, or pass off data you changed or made up as Bitview's.</li>
+                </ul>
+              </div>
+              <button class="copy">Copy</button>
+            </div>
+          </details>
+        </article>
+        <article>
+          <details>
+            <summary>
+              <span class="n">6.2</span>
+              <span class="plain">There is no rate limit, though single responses have size caps. If you'd rather not depend on this server, the software is free to run beside your own node.</span>
+            </summary>
+            <div class="exact">
+              <span class="n">6.2</span>
+              <div class="words">
+                <p>
+                  There is no rate limit: scripts, backfills and constant use are all fine. Single responses have size caps,
+                  listed on the <a href="/support/limits/">support page</a>. If you'd rather not depend on this server, the
+                  software is free and <a href="/dev/run-your-own/">runs beside your own node</a>.
+                </p>
+              </div>
+              <button class="copy">Copy</button>
+            </div>
+          </details>
+        </article>
+      </section>
 
-      <h2 id="not-advice">Not advice</h2>
-      <p>
-        Nothing Bitview provides is financial, investment, trading, tax or legal advice, or a recommendation to buy,
-        sell or hold anything. Metrics, charts, estimates and model outputs describe Bitcoin as well as Bitview can
-        measure it; what to do with them is your decision.
-      </p>
+      <section id="licenses">
+        <article>
+          <details>
+            <summary>
+              <h2 data-n="7">Licenses</h2>
+              <span class="n">7.1</span>
+              <span class="plain">The code is under the MIT license, the data and charts under CC BY 4.0. Republishing charts or substantial parts of the data needs credit; smaller uses don't.</span>
+              <small>Changed December 16</small>
+            </summary>
+            <div class="exact">
+              <span class="n">7.1</span>
+              <div class="words">
+                <p>
+                  The code is MIT; the data and charts are CC BY 4.0, so republishing charts or substantial parts of the data
+                  needs credit, and less needs none.
+                </p>
+              </div>
+              <button class="copy">Copy</button>
+            </div>
+          </details>
+        </article>
+        <article>
+          <details>
+            <summary>
+              <span class="n">7.2</span>
+              <span class="plain">You can use, change and share the code, as the MIT license says, keeping its copyright and license notice.</span>
+              <small>Changed December 16</small>
+            </summary>
+            <div class="exact">
+              <span class="n">7.2</span>
+              <div class="words">
+                <p>
+                  The code is open source under the MIT license, in the
+                  <a href="https://github.com/bitvieworg/bitview">repository</a>: the server, the website's code, the MCP server,
+                  the client libraries, the API descriptions, the llms files, the skill and the plugin. You can use, change and
+                  share it, keeping its copyright and license notice, as that license says.
+                </p>
+              </div>
+              <button class="copy">Copy</button>
+            </div>
+          </details>
+        </article>
+        <article>
+          <details>
+            <summary>
+              <span class="n">7.3</span>
+              <span class="plain">The data, its descriptions included, and the charts are under Creative Commons Attribution 4.0 (CC BY 4.0).</span>
+              <small>Changed December 16</small>
+            </summary>
+            <div class="exact">
+              <span class="n">7.3</span>
+              <div class="words">
+                <p>
+                  The data the services return, series descriptions included, and the charts they draw are under
+                  <a href="https://creativecommons.org/licenses/by/4.0/">Creative Commons Attribution 4.0</a> (CC BY 4.0).
+                </p>
+              </div>
+              <button class="copy">Copy</button>
+            </div>
+          </details>
+        </article>
+        <article>
+          <details>
+            <summary>
+              <span class="n">7.4</span>
+              <span class="plain">You can copy, publish, change and build on the data and charts for any purpose, even commercial, without asking. Where credit is needed, the license requires you to credit “Bitview (bitview.space)”, name the license, link to both where you can, say if you changed anything, keep any notices, and add no terms that stop others using it as the license allows. The license itself is what counts, and a change to these terms can't take back one already given.</span>
+            </summary>
+            <div class="exact">
+              <span class="n">7.4</span>
+              <div class="words">
+                <p>
+                  You can copy, publish, change and build on the data and charts, for any purpose, commercial included, without
+                  asking. Republishing charts, or substantial parts of the data in datasets, dashboards, apps or articles, needs
+                  credit. The license requires you to credit "Bitview (bitview.space)", name the license (CC BY 4.0), link
+                  to <a href="https://bitview.space/">bitview.space</a> and the license where the medium allows, say if you
+                  changed anything, keep any notices that come with the material, and not add terms that stop others using it
+                  as the license allows. The license itself is what counts. A license already given this way can't be taken
+                  back by a later change to these terms.
+                </p>
+              </div>
+              <button class="copy">Copy</button>
+            </div>
+          </details>
+        </article>
+        <article>
+          <details>
+            <summary>
+              <span class="n">7.5</span>
+              <span class="plain">Numbers you compute by running Bitview yourself are yours, and a link is welcome.</span>
+              <small>New December 22</small>
+            </summary>
+            <div class="exact">
+              <span class="n">7.5</span>
+              <div class="words">
+                <p>Numbers you compute by running Bitview yourself are yours; a link to Bitview is welcome.</p>
+              </div>
+              <button class="copy">Copy</button>
+            </div>
+          </details>
+        </article>
+        <article>
+          <details>
+            <summary>
+              <span class="n">7.6</span>
+              <span class="plain">Anything short of republishing charts or substantial parts of the data, like quoting a few values, needs no credit; no change undoes that for past use. Single facts aren't Bitview's to license.</span>
+              <small>Changed December 16</small>
+            </summary>
+            <div class="exact">
+              <span class="n">7.6</span>
+              <div class="words">
+                <p>
+                  As an extra permission on top of CC BY 4.0, anything short of republishing charts or substantial parts of the
+                  data needs no credit, such as an AI assistant answering a question, or a person citing a few values in a post
+                  or a conversation. Single facts like a block's height aren't Bitview's to license anyway.
+                  Credit in answers is still welcome, and this permission isn't taken back for use made before a change.
+                </p>
+              </div>
+              <button class="copy">Copy</button>
+            </div>
+          </details>
+        </article>
+        <article>
+          <details>
+            <summary>
+              <span class="n">7.7</span>
+              <span class="plain">Neither license covers the Bitview name and logo as a brand: use them to credit Bitview, not to suggest it endorses you.</span>
+            </summary>
+            <div class="exact">
+              <span class="n">7.7</span>
+              <div class="words">
+                <p>
+                  Neither license covers the Bitview name and logo as a brand: use them to credit Bitview as above, not to
+                  suggest Bitview endorses you.
+                </p>
+              </div>
+              <button class="copy">Copy</button>
+            </div>
+          </details>
+        </article>
+      </section>
 
-      <h2 id="use">Acceptable use</h2>
-      <p>Use the services lawfully, and in a way that leaves them working for everyone else. Don't:</p>
-      <ul>
-        <li>
-          attack them, or try to get around their security or any limit put in place (reporting a security problem
-          to support in good faith isn't an attack);
-        </li>
-        <li>try to overload them on purpose;</li>
-        <li>claim Bitview endorses you, or pass off data you changed or made up as Bitview's.</li>
-      </ul>
-      <p>
-        There is no rate limit: scripts, backfills and constant use are all fine. Single responses have size caps,
-        listed on the <a href="/support/limits/">support page</a>. If you'd rather not depend on this server, the
-        software is free and <a href="/dev/run-your-own/">runs beside your own node</a>.
-      </p>
+      <section id="third-parties">
+        <article>
+          <details>
+            <summary>
+              <h2 data-n="8">Third parties</h2>
+              <span class="n">8.1</span>
+              <span class="plain">Bitview relies on services it doesn't run or control: Cloudflare for every connection, Apple for support email, GitHub and others for the code. They, and any outside site Bitview links to, have their own terms.</span>
+              <small>Changed December 22</small>
+            </summary>
+            <div class="exact">
+              <span class="n">8.1</span>
+              <div class="words">
+                <p>
+                  Bitview relies on services it doesn't run or control. Both addresses are served through Cloudflare, which
+                  handles every connection under its own <a href="https://www.cloudflare.com/privacypolicy/">privacy policy</a>.
+                  Email to support is hosted by Apple's iCloud Mail, as the <a href="/privacy/email/">privacy page</a> says.
+                  The code and client libraries are hosted on GitHub, npm, PyPI and crates.io. Those services, and any outside
+                  site Bitview links to, have their own terms.
+                </p>
+              </div>
+              <button class="copy">Copy</button>
+            </div>
+          </details>
+        </article>
+        <article>
+          <details>
+            <summary>
+              <span class="n">8.2</span>
+              <span class="plain">An AI assistant stands between you and the data, under its maker's terms: Bitview answers its requests but doesn't control what it asks or tells you.</span>
+            </summary>
+            <div class="exact">
+              <span class="n">8.2</span>
+              <div class="words">
+                <p>
+                  When you reach Bitview through an AI assistant, the assistant is between you and the data, under its maker's
+                  terms. Bitview answers the assistant's requests, but doesn't control what it asks or what it tells you.
+                </p>
+              </div>
+              <button class="copy">Copy</button>
+            </div>
+          </details>
+        </article>
+      </section>
 
-      <h2 id="licenses">Licenses</h2>
-      <p>
-        The code is MIT; the data and charts are CC BY 4.0, so republishing charts or substantial parts of the data
-        needs credit, and less needs none.
-      </p>
-      <p>
-        The code is open source under the MIT license, in the
-        <a href="https://github.com/bitvieworg/bitview">repository</a>: the server, the website's code, the MCP server,
-        the client libraries, the API descriptions, the llms files, the skill and the plugin. You can use, change and
-        share it, keeping its copyright and license notice, as that license says.
-      </p>
-      <p>
-        The data the services return, series descriptions included, and the charts they draw are under
-        <a href="https://creativecommons.org/licenses/by/4.0/">Creative Commons Attribution 4.0</a> (CC BY 4.0).
-      </p>
-      <p>
-        You can copy, publish, change and build on the data and charts, for any purpose, commercial included, without
-        asking. Republishing charts, or substantial parts of the data in datasets, dashboards, apps or articles, needs
-        credit. The license requires you to credit "Bitview (bitview.space)", name the license (CC BY 4.0), link
-        to <a href="https://bitview.space/">bitview.space</a> and the license where the medium allows, say if you
-        changed anything, keep any notices that come with the material, and not add terms that stop others using it
-        as the license allows. The license itself is what counts. A license already given this way can't be taken
-        back by a later change to these terms.
-      </p>
-      <p>Numbers you compute by running Bitview yourself are yours; a link to Bitview is welcome.</p>
-      <p>
-        As an extra permission on top of CC BY 4.0, anything short of republishing charts or substantial parts of the
-        data needs no credit, such as an AI assistant answering a question, or a person citing a few values in a post
-        or a conversation. Single facts like a block's height aren't Bitview's to license anyway.
-        Credit in answers is still welcome, and this permission isn't taken back for use made before a change.
-      </p>
-      <p>
-        Neither license covers the Bitview name and logo as a brand: use them to credit Bitview as above, not to
-        suggest Bitview endorses you.
-      </p>
+      <section id="liability">
+        <article>
+          <details>
+            <summary>
+              <h2 data-n="9">Limitation of liability</h2>
+              <span class="n">9.1</span>
+              <span class="plain">As far as the law allows, the people who run Bitview or wrote its software aren't liable for loss or damage, lost money included, from using it, relying on it or being unable to use it. If they still are, all your claims together are limited to US$50, unless the law requires more. Where the law bars a limit, as for fraud, none applies.</span>
+            </summary>
+            <div class="exact">
+              <span class="n">9.1</span>
+              <div class="words">
+                <p>
+                  <strong>
+                    As far as the law allows, Bitview and the software's contributors aren't liable for any loss or damage from
+                    using or relying on the services or their data, including answers an AI assistant passes on, or from being
+                    unable to use them. That includes lost money, profits or data and any indirect or consequential loss, even
+                    if such a loss was foreseeable.
+                  </strong>
+                  Since the services are free, if any liability can't be excluded, the total for all your claims is limited to
+                  US$50, unless the law requires more. Nothing here limits liability the law doesn't allow to be limited, such as
+                  for fraud, intentional wrongdoing, gross negligence, or death or personal injury.
+                </p>
+              </div>
+              <button class="copy">Copy</button>
+            </div>
+          </details>
+        </article>
+      </section>
 
-      <h2 id="third-parties">Third parties</h2>
-      <p>
-        Bitview relies on services it doesn't run or control. Both addresses are served through Cloudflare, which
-        handles every connection under its own <a href="https://www.cloudflare.com/privacypolicy/">privacy policy</a>.
-        Email to support is hosted by Apple's iCloud Mail, as the <a href="/privacy/email/">privacy page</a> says.
-        The code and client libraries are hosted on GitHub, npm, PyPI and crates.io. Those services, and any outside
-        site Bitview links to, have their own terms.
-      </p>
-      <p>
-        When you reach Bitview through an AI assistant, the assistant is between you and the data, under its maker's
-        terms. Bitview answers the assistant's requests, but doesn't control what it asks or what it tells you.
-      </p>
+      <section id="changes">
+        <article>
+          <details>
+            <summary>
+              <h2 data-n="10">Changes</h2>
+              <span class="n">10.1</span>
+              <span class="plain">A change to these terms applies only to use after it's published here. One that takes away something you were allowed to do, or asks something new of you, starts 30 days later; until then the earlier version applies. The services can change any time. No one is emailed: see the date at the top and the page's public history.</span>
+            </summary>
+            <div class="exact">
+              <span class="n">10.1</span>
+              <div class="words">
+                <p>
+                  These terms can change, and the date at the top says when they last did. A change applies only to use after
+                  it's published here. A change that takes away something you were allowed to do, or asks something new of you,
+                  takes effect 30 days after it's published, and the page says that date. Until then, the earlier version (in
+                  the page's history) still applies. This is about changes to these terms; the services themselves can change
+                  at any time, as above. With no accounts, there's no way to email you: the date, and the
+                  <a href="https://github.com/bitvieworg/bitview/commits/prod/website/terms/index.html">page's history</a>
+                  in the source, are how changes are announced.
+                </p>
+              </div>
+              <button class="copy">Copy</button>
+            </div>
+          </details>
+        </article>
+      </section>
 
-      <h2 id="liability">Limitation of liability</h2>
-      <p>
-        <strong>
-          As far as the law allows, Bitview and the software's contributors aren't liable for any loss or damage from
-          using or relying on the services or their data, including answers an AI assistant passes on, or from being
-          unable to use them. That includes lost money, profits or data and any indirect or consequential loss, even
-          if such a loss was foreseeable.
-        </strong>
-        Since the services are free, if any liability can't be excluded, the total for all your claims is limited to
-        US$50, unless the law requires more. Nothing here limits liability the law doesn't allow to be limited, such as
-        for fraud, intentional wrongdoing, gross negligence, or death or personal injury.
-      </p>
+      <section id="general">
+        <article>
+          <details>
+            <summary>
+              <h2 data-n="11">General</h2>
+              <span class="n">11.1</span>
+              <span class="plain">These terms, the privacy page and the two licenses are the whole agreement. If a court finds part of the terms unenforceable, the rest still applies, and a term not enforced once can still be enforced later. Bitview may end anyone's access at any time, whoever runs it next takes over these terms, and the parts on warranty, advice, liability and licenses still apply after you stop.</span>
+            </summary>
+            <div class="exact">
+              <span class="n">11.1</span>
+              <div class="words">
+                <p>
+                  These terms, the privacy page and the MIT and CC BY 4.0 licenses are the whole agreement about the services.
+                  If a court finds part of these terms unenforceable, the rest still applies. Not enforcing a term at one time
+                  doesn't give up the right to later. Bitview may end anyone's access at any time, and these terms pass to
+                  whoever runs the services next. The sections on warranty, advice, liability and licenses keep applying after
+                  your use ends.
+                </p>
+              </div>
+              <button class="copy">Copy</button>
+            </div>
+          </details>
+        </article>
+      </section>
 
-      <h2 id="changes">Changes</h2>
-      <p>
-        These terms can change, and the date at the top says when they last did. A change applies only to use after
-        it's published here. A change that takes away something you were allowed to do, or asks something new of you,
-        takes effect 30 days after it's published, and the page says that date. Until then, the earlier version (in
-        the page's history) still applies. This is about changes to these terms; the services themselves can change
-        at any time, as above. With no accounts, there's no way to email you: the date, and the
-        <a href="https://github.com/bitvieworg/bitview/commits/prod/website/terms/index.html">page's history</a>
-        in the source, are how changes are announced.
-      </p>
+      <section id="contact">
+        <article>
+          <details>
+            <summary>
+              <h2 data-n="12">Contact</h2>
+              <span class="n">12.1</span>
+              <span class="plain">Questions, rights holders' notices or a problem to sort out go to support@bitview.space. What Bitview receives and keeps is on the privacy page, and other ways to get help are on the support page.</span>
+            </summary>
+            <div class="exact">
+              <span class="n">12.1</span>
+              <div class="words">
+                <p>
+                  What Bitview receives and keeps is on the <a href="/privacy/">privacy page</a>. Questions, rights holders'
+                  notices, or a problem to sort out: <a href="mailto:support@bitview.space">support@bitview.space</a>. Other ways
+                  to get help are on the <a href="/support/">support page</a>.
+                </p>
+              </div>
+              <button class="copy">Copy</button>
+            </div>
+          </details>
+        </article>
+      </section>
 
-      <h2 id="general">General</h2>
-      <p>
-        These terms, the privacy page and the MIT and CC BY 4.0 licenses are the whole agreement about the services.
-        If a court finds part of these terms unenforceable, the rest still applies. Not enforcing a term at one time
-        doesn't give up the right to later. Bitview may end anyone's access at any time, and these terms pass to
-        whoever runs the services next. The sections on warranty, advice, liability and licenses keep applying after
-        your use ends.
-      </p>
-
-      <h2 id="contact">Contact</h2>
-      <p>
-        What Bitview receives and keeps is on the <a href="/privacy/">privacy page</a>. Questions, rights holders'
-        notices, or a problem to sort out: <a href="mailto:support@bitview.space">support@bitview.space</a>. Other ways
-        to get help are on the <a href="/support/">support page</a>.
-      </p>
+      <section id="what-changed" class="changes">
+        <h2>What changed</h2>
+        <p>What each version of these terms changed, the newest first.</p>
+        <!-- what changed -->
+        <h3>On December 23, 2026</h3>
+        <details data-of="scope">
+          <summary><span class="n">1</span> <span class="plain">Said more simply. It covers the same services.</span></summary>
+          <div class="pair">
+            <div><h4>Before</h4><p>Every <del>Bitview</del> service <del>run</del> at these two addresses: bitview.space: the website and its apps, the REST API and its OpenAPI description, llms.txt and llms-full.txt, the Agent <del>Skill, which</del> calls the <del>API,</del> and the MCP <del>server, which the</del> Claude Code plugin uses <del>together with the skill.</del> mcp.bitview.space: the MCP server's older address, the same server.</p></div>
+            <div><h4>Now</h4><p>Every service <ins>Bitview runs</ins> at these two addresses: bitview.space: the website and its apps, the REST API and its OpenAPI description, llms.txt and llms-full.txt, the Agent <ins>Skill (it</ins> calls the <ins>API)</ins> and the MCP <ins>server (the</ins> Claude Code plugin uses <ins>both).</ins> mcp.bitview.space: the MCP server's older address, the same server.</p></div>
+          </div>
+        </details>
+        <h3>On December 22, 2026</h3>
+        <details data-of="licenses">
+          <summary><span class="n">7</span> <span class="plain">New: numbers you compute by running Bitview yourself are yours.</span></summary>
+          <div class="pair">
+            <div><h4>Before</h4><p>Not there.</p></div>
+            <div><h4>Now</h4><p><ins>Numbers you compute by running Bitview yourself are yours; a link to Bitview is welcome.</ins></p></div>
+          </div>
+        </details>
+        <details data-of="third-parties">
+          <summary><span class="n">8</span> <span class="plain">It no longer says the Benchmarks page reads its results from GitHub: it doesn't.</span></summary>
+          <div class="pair">
+            <div><h4>Before</h4><p>Bitview relies on services it doesn't run or control. Both addresses are served through Cloudflare, which handles every connection under its own privacy policy. Email to support is hosted by Apple's iCloud Mail, as the privacy page says. The <del>Benchmarks page reads its results from GitHub. The</del> code and client libraries are hosted on GitHub, npm, PyPI and crates.io. Those services, and any outside site Bitview links to, have their own terms.</p></div>
+            <div><h4>Now</h4><p>Bitview relies on services it doesn't run or control. Both addresses are served through Cloudflare, which handles every connection under its own privacy policy. Email to support is hosted by Apple's iCloud Mail, as the privacy page says. The code and client libraries are hosted on GitHub, npm, PyPI and crates.io. Those services, and any outside site Bitview links to, have their own terms.</p></div>
+          </div>
+        </details>
+        <h3>On December 16, 2026</h3>
+        <details data-of="offered">
+          <summary><span class="n">2</span> <span class="plain">It no longer says everything is read-only: the API relays a signed transaction you send it. Published December 10.</span></summary>
+          <div class="pair">
+            <div><h4>Before</h4><p><del>Everything is read-only.</del> Bitview holds no <del>Bitcoin private</del> keys and no <del>funds,</del> and cannot <del>sign, send or broadcast</del> a <del>transaction,</del> or move bitcoin for anyone.</p></div>
+            <div><h4>Now</h4><p>Bitview holds no keys and no <ins>funds</ins> and cannot <ins>sign</ins> a <ins>transaction</ins> or move bitcoin for anyone. <ins>The API relays a signed transaction you send it to the Bitcoin network; the MCP server is read-only.</ins></p></div>
+          </div>
+        </details>
+        <details data-of="sources">
+          <summary><span class="n">3</span> <span class="plain">The year by year list of where prices came from gave way to one line: a price history kept with Bitview's code.</span></summary>
+          <div class="pair">
+            <div><h4>Before</h4><p><del>Bitview's own code computes it from Bitview's own Bitcoin node: the blocks, and the pending transactions in its mempool. Some of the data comes from elsewhere: Before August 2010 (block 74,641), there is no price, and it reads zero. Through 2011, it is the last Mt. Gox trade at or before each block's time, from Bitcoincharts' archive of Mt. Gox trades as the Internet Archive captured it. From 2012 until January 5, 2015, it comes from an older record of exchange prices, kept as it was; its original source isn't documented, and by its end it followed Bitstamp. From January 5, 2015, it is the last Bitfinex trade at or before each block's time. From block 340,000 (later in January 2015) on, it's estimated from the chain itself, not read from an exchange. Mining pools are recognized with the public list of pools kept by the mempool.space project, and their logos are copied from mempool.space.</del></p></div>
+            <div><h4>Now</h4><p><ins>Bitview's own code computes it from Bitview's own Bitcoin node (its blocks and mempool) and from a price history kept with that code. Mining pools are recognized with the public list of pools kept by the mempool.space project.</ins></p></div>
+          </div>
+        </details>
+        <details data-of="no-warranty">
+          <summary><span class="n">4</span> <span class="plain">The paragraph about text and images in transactions moved here from Licenses.</span></summary>
+          <div class="pair">
+            <div><h4>Before</h4><p>Not there.</p></div>
+            <div><h4>Now</h4><p><ins>Raw transactions can carry text and images people wrote into the blockchain. Bitview doesn't review that content and can't remove it from the blockchain; report anything unlawful to support@bitview.space.</ins></p></div>
+          </div>
+        </details>
+        <details data-of="licenses">
+          <summary><span class="n">7</span> <span class="plain">The list of pieces under other people's terms is gone (early prices, pool names and logos, fonts, the Globe's map), and so is “as far as Bitview holds rights in them”. A day's price is no longer an example of a single fact. The MIT list now says the website's code, not the website.</span></summary>
+          <div class="pair">
+            <div><h4>Before</h4><p>The code is MIT; the data and charts are CC BY 4.0, so republishing charts or substantial parts of the data needs credit, and less needs <del>none; a few pieces from others are under their own terms.</del></p><p>The code is open source under the MIT license, in the repository: the server, the <del>website,</del> the MCP server, the client libraries, the API descriptions, the llms files, the skill and the plugin. You can use, change and share it, keeping its copyright and license notice, as that license says.</p><p>The data the services return, series descriptions included, and the charts they draw are under Creative Commons Attribution 4.0 (CC BY <del>4.0), as far as Bitview holds rights in them. The software's own files stay under MIT, and the pieces from others below are under neither license.</del></p><p>As an extra permission on top of CC BY 4.0, anything short of republishing charts or substantial parts of the data needs no credit, such as an AI assistant answering a question, or a person citing a few values in a post or a conversation. Single facts like a block's height <del>or a day's price</del> aren't Bitview's to license anyway. Credit in answers is still welcome, and this permission isn't taken back for use made before a change.</p><p><del>These pieces come from others: neither license covers them, Bitview claims no rights in them, and it can't give you rights that others hold. For each, check its own terms where it has any. the exchange prices before block 340,000: the Mt. Gox trades (from Bitcoincharts' archive, via the Internet Archive) and the Bitfinex trades are under their own terms, and the older record in between has no documented source or terms. What Bitview computes from them is under CC BY 4.0 only as far as Bitview holds rights in it; the list of mining pools, under its own license, and the pools' names and logos, which belong to their owners; text, images and other content people have written into the blockchain, which raw transactions carry. Bitview doesn't review it, and it may be offensive or unlawful. Bitview can't remove anything from the blockchain, but you can report content to support@bitview.space; the fonts, Inter, Lilex and Instrument Serif, under the SIL Open Font License 1.1; the Globe's map, from world-atlas, under its ISC license.</del></p></div>
+            <div><h4>Now</h4><p>The code is MIT; the data and charts are CC BY 4.0, so republishing charts or substantial parts of the data needs credit, and less needs <ins>none.</ins></p><p>The code is open source under the MIT license, in the repository: the server, the <ins>website's code,</ins> the MCP server, the client libraries, the API descriptions, the llms files, the skill and the plugin. You can use, change and share it, keeping its copyright and license notice, as that license says.</p><p>The data the services return, series descriptions included, and the charts they draw are under Creative Commons Attribution 4.0 (CC BY <ins>4.0).</ins></p><p>As an extra permission on top of CC BY 4.0, anything short of republishing charts or substantial parts of the data needs no credit, such as an AI assistant answering a question, or a person citing a few values in a post or a conversation. Single facts like a block's height aren't Bitview's to license anyway. Credit in answers is still welcome, and this permission isn't taken back for use made before a change.</p></div>
+          </div>
+        </details>
+        <!-- /what changed -->
+        <p><a href="https://github.com/bitvieworg/bitview/commits/prod/website/terms/index.html">Every version of this page, dated, in the public source</a></p>
+      </section>
     </main>
     <noscript><!-- page-info-body --><!-- /page-info-body --></noscript>
   </body>

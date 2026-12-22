@@ -10,7 +10,7 @@
 // featured app's banner with Bitview's mark and name; Bitview's icon (the touch icons at /apple-touch-icon.png and its
 // -precomposed twin, the installed app's, and the MCP server's) and the favicon at /favicon.ico; and every page's share card (assets/cards/NAME.jpg, as website/assets/cards.json makes it). Each
 // page's head checked as a link to it previews and a search engine reads it, the sitemap (sitemap.xml) written from
-// the rows, every preloaded file there, every module a page's scripts import preloaded in its head (none twice), fallback fonts kept inline in every page that uses them and the craft rules (balanced headings, pretty text, equal-width digits, a place kept while it builds) in every page, the motion curves in every page that moves on one, the reader's place put right once built in every page that builds after it loads, the stars on GitHub written into every page that counts them, and /about/'s rows of how Bitview grew written from the changelog, as is /self-host/'s and the READMEs' install command. Run it after changing an app, and
+// the rows, every preloaded file there, every module a page's scripts import preloaded in its head (none twice), fallback fonts kept inline in every page that uses them and the craft rules (balanced headings, pretty text, equal-width digits, a place kept while it builds) in every page, the motion curves in every page that moves on one, the reader's place put right once built in every page that builds after it loads, the stars on GitHub written into every page that counts them, and /about/'s rows of how Bitview grew written from the changelog, as is /self-host/'s and the READMEs' install command, and Terms' and Privacy's numbers, contents and what changed (legal.mjs says how to change a clause). Run it after changing an app, and
 // before a release:
 //
 //   bun scripts/home.mjs [server]              writes FROM_APPS, Bottoms' stored ranking and Exposed's Who'd be first room (by the server's data), then checks
@@ -33,6 +33,7 @@ import { told as bottomsTold, weekOf } from "../website/bottoms/study.js";
 import { told as midlinesTold, described } from "../website/midlines/study.js";
 import { BLOCK_NAMES, FALLBACKS, REMAKE, launchOf, movedOf, pageAddress, pageFaces, sectionsOf, tags, withBlocks, withoutFallbacks } from "./page-blocks.mjs";
 import { ROOM_PAGE, withPapers, withRoom } from "./exposed-room.mjs";
+import { LEGAL, withLegal } from "./legal.mjs";
 
 const REPO = join(dirname(fileURLToPath(import.meta.url)), "..");
 const SITE = join(REPO, "website");
@@ -128,6 +129,19 @@ if ((existsSync(SITEMAP) ? readFileSync(SITEMAP, "utf8") : "") !== sitemapXml) {
   }
 }
 
+// ── Terms' and Privacy's numbers, contents and what changed since the published page, from their clauses (legal.mjs) ──
+
+for (const name of LEGAL) {
+  const path = `website/${name}/index.html`, file = join(REPO, path), was = readFileSync(file, "utf8");
+  const published = Bun.spawnSync(["git", "show", `origin/prod:${path}`], { cwd: REPO });
+  if (published.exitCode !== 0) { problems.push(`${path}: its published page can't be read, so what changed since isn't known: ${published.stderr.toString().trim()}`); continue; }
+  const { page: now, problems: stopped } = withLegal(name, was, published.stdout.toString());
+  problems.push(...stopped.map((what) => `${path}: ${what}`));
+  if (now === was) continue;
+  if (check) problems.push(`${path}: its numbers, contents or what changed aren't its clauses' now: run bun scripts/home.mjs`);
+  else (writeFileSync(file, now), console.log(`${path}: numbers, contents and what changed written`));
+}
+
 // ── Miners' page info (miners/page-info.json.gz): bitviewd writes each address's own head and words into the page it
 // serves there, so a search for a pool lands on its page, a link to it previews as that pool, and a reader without
 // JavaScript reads what it is. Miners' own from its page's head; one for every pool the server knows (pools-v2.json, each
@@ -172,10 +186,10 @@ if (!existsSync(MINERS_INFO) || gunzipSync(readFileSync(MINERS_INFO)).toString("
 // the stored day, so what the chain did since fails nothing, and only a change a reader would see does (the code's
 // rules, the server's lines or their values). ──
 
-/** Each ranking page: its folder, how a reader tells two of its rankings apart, and what stops a release on a ranking's numbers (Midlines': a fact its words no longer hold, as telling it throws, and a description that doesn't name the method's days). */
+/** Each ranking page: its folder, how a reader tells two of its rankings apart, and what stops a release on a ranking's numbers (Midlines': a description that doesn't name the method's days). */
 const RANKED = [
   { page: "bottoms", told: bottomsTold, wrong: () => "" },
-  { page: "midlines", told: midlinesTold, wrong: (/** @type {any} */ b) => (midlinesTold(b), described(readFileSync(join(SITE, "midlines", "index.html"), "utf8"))) },
+  { page: "midlines", told: midlinesTold, wrong: () => described(readFileSync(join(SITE, "midlines", "index.html"), "utf8")) },
 ];
 /**
  * A fraction to 6 significant digits, never onto a half a coarser rounding reads: digits ending in 5 (then zeros) step
@@ -484,8 +498,8 @@ const wordsOf = (markup, where) => plain(markup.replace(/<br\b[^>]*>|(?<=<\/\w+>
  * first child to keep the tallest wording's height, and the touch wording written beside the pointer's. @param {string} markup */
 const told = (markup) => new HTMLRewriter().on('[aria-hidden="true"], .room > :not(:first-child), .for-touch', { element: (e) => void e.remove() }).transform(markup);
 /** A paragraph a script has yet to finish, never a description: written live (data-say), a number's room in it unseen
- * (`unsaid`), or a dash where one goes. */
-const UNFILLED = /data-say|\bclass="[^"]*\bunsaid\b|<(\w+)\b[^>]*>\s*[–—]\s*<\/\1>/;
+ * (`unsaid`, data-room), or a dash where one goes. */
+const UNFILLED = /data-say|data-room|\bclass="[^"]*\bunsaid\b|<(\w+)\b[^>]*>\s*[–—]\s*<\/\1>/;
 /** A number not yet written, as room is kept for one (00.0%, 0.00M, 0,000, 00 Sep 0000): no true value is written so. */
 const PLACEHOLDER = /(?<![\w.,:])(?:0(?:0|,\d)(?![\d,]*:)|0\.0+(?!\d))/;
 /** A description's length at most: a search result's. A first sentence that fits, else cut at a word. @param {string} text */
@@ -632,7 +646,7 @@ const CARDS = {
 // (Every page served, not just the rows' (an unlisted draft's folder starts with "_"): its canonical address and its
 // preview's its own on bitview.space, wherever it's served from (a mini's own host, someone's own server: one page, not
 // copies); its preview named, described and pictured, the picture its card, shown large. Studio's and the Explorer's
-// address is each place's, set as it opens, so theirs isn't checked.)
+// each place's, set as it opens, so it isn't checked.)
 for (const href of folders.map((name) => `/${name}/`)) {
   const file = join(SITE, href, "index.html");
   const page = readFileSync(file, "utf8"), head = page.slice(0, page.indexOf("</head>")), url = `${ORIGIN}${href}`;
@@ -753,13 +767,13 @@ const PICTURES = {
   oracle: { url: "/oracle/", cover: [0, 228, 928, 580], banner: [0, 244, 1440, 628] },
   rate: { url: "/rate/", cover: [312, 196, 816, 510], figures: true },
   explorer: { url: "/explorer/", cover: [8, 60, 1344, 840], figures: true },
-  globe: { url: "/globe/", hide: "text", cover: [166, 44, 720, 450], banner: [43, 64, 966, 450] },
+  globe: { url: "/globe/", hide: "scene", cover: [560, 18, 880, 550], banner: [474, 18, 966, 450] },
   trail: { url: "/trail/", hide: "scene", cover: [230, 130, 960, 600], banner: [60, 80, 1360, 640] },
   stack: { url: "/stack/", cover: [192, 336, 640, 400], banner: [192, 341, 648, 300] },
   pendulum: { url: "/pendulum/", cover: [130, 60, 1088, 680], figures: true },
   bedrock: { url: "/bedrock/", cover: [660, 110, 768, 480] },
   bottoms: { url: "/bottoms/", cover: [44, 186, 992, 620] },
-  midlines: { url: "/midlines/", screen: [736, 900], cover: [0, 192, 672, 420] },
+  midlines: { url: "/midlines/", screen: [752, 662], hide: "text", cover: [0, 211, 632, 395] },
   growth: { url: "/growth/", cover: [528, 190, 912, 570], figures: true },
   never: { url: "/never/", cover: [360, 366, 816, 510], figures: true },
   calendar: { url: "/calendar/", cover: [105, 100, 384, 240], banner: [105, 100, 863, 400] },
