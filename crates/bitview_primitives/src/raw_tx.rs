@@ -105,10 +105,11 @@ pub struct RawPrevout {
     pub value: Sats,
 }
 
-/// A validated zero-copy view over raw Bitcoin consensus transaction bytes.
+/// Validated byte offsets for a parsed [`RawTx`], detached from the underlying byte slice so
+/// callers can hold it beside owned raw buffers without self-referential lifetimes or re-parsing.
 #[derive(Debug, Clone, Copy)]
-pub struct RawTx<'a> {
-    raw: &'a [u8],
+pub struct RawTxLayout {
+    len: usize,
     version: u32,
     lock_time: u32,
     is_segwit: bool,
@@ -121,10 +122,42 @@ pub struct RawTx<'a> {
     total_output_value: u64,
 }
 
+impl RawTxLayout {
+    pub const fn total_size(&self) -> usize {
+        self.len
+    }
+
+    pub const fn vin_count(&self) -> usize {
+        self.vin_count
+    }
+
+    pub const fn vout_count(&self) -> usize {
+        self.vout_count
+    }
+}
+
+/// A validated zero-copy view over raw Bitcoin consensus transaction bytes.
+#[derive(Debug, Clone, Copy)]
+pub struct RawTx<'a> {
+    raw: &'a [u8],
+    layout: RawTxLayout,
+}
+
 impl<'a> RawTx<'a> {
     /// Parses and validates `raw` in a single forward pass with zero heap allocations.
     pub fn parse(raw: &'a [u8]) -> Option<Self> {
         Self::parse_prefix(raw).filter(|tx| tx.raw.len() == raw.len())
+    }
+
+    /// Reconstructs a validated [`RawTx`] from its previously parsed [`RawTxLayout`] and the
+    /// exact same raw byte slice.
+    pub fn from_layout(raw: &'a [u8], layout: RawTxLayout) -> Self {
+        debug_assert_eq!(raw.len(), layout.len);
+        Self { raw, layout }
+    }
+
+    pub const fn layout(&self) -> RawTxLayout {
+        self.layout
     }
 
     /// Parses and validates a transaction from the start of `raw` with zero heap allocations,
@@ -188,37 +221,40 @@ impl<'a> RawTx<'a> {
 
         Some(Self {
             raw: &raw[..cur],
-            version,
-            lock_time,
-            is_segwit,
-            is_coinbase,
-            vin_count,
-            vout_count,
-            vin_start,
-            vout_start,
-            io_end,
-            total_output_value,
+            layout: RawTxLayout {
+                len: cur,
+                version,
+                lock_time,
+                is_segwit,
+                is_coinbase,
+                vin_count,
+                vout_count,
+                vin_start,
+                vout_start,
+                io_end,
+                total_output_value,
+            },
         })
     }
 
     pub const fn version(&self) -> u32 {
-        self.version
+        self.layout.version
     }
 
     pub const fn lock_time(&self) -> u32 {
-        self.lock_time
+        self.layout.lock_time
     }
 
     pub const fn is_coinbase(&self) -> bool {
-        self.is_coinbase
+        self.layout.is_coinbase
     }
 
     pub const fn vin_count(&self) -> usize {
-        self.vin_count
+        self.layout.vin_count
     }
 
     pub const fn vout_count(&self) -> usize {
-        self.vout_count
+        self.layout.vout_count
     }
 
     pub const fn total_size(&self) -> usize {
@@ -226,9 +262,9 @@ impl<'a> RawTx<'a> {
     }
 
     pub const fn base_size(&self) -> usize {
-        if self.is_segwit {
+        if self.layout.is_segwit {
             // version (4) + inputs/outputs (io_end - 6) + lock_time (4)
-            self.io_end + 2
+            self.layout.io_end + 2
         } else {
             self.raw.len()
         }
@@ -239,36 +275,39 @@ impl<'a> RawTx<'a> {
     }
 
     pub const fn total_output_value(&self) -> u64 {
-        self.total_output_value
+        self.layout.total_output_value
     }
 
     /// Computes the txid directly from the validated raw spans via hardware SHA-256.
     pub fn txid(&self) -> Txid {
-        crate::hashes::txid_of_raw(self.raw, self.is_segwit.then_some(self.io_end))
+        crate::hashes::txid_of_raw(
+            self.raw,
+            self.layout.is_segwit.then_some(self.layout.io_end),
+        )
     }
 
     pub fn vins(&self) -> RawVinIter<'a> {
         RawVinIter {
             raw: self.raw,
-            cur: self.vin_start,
-            remaining: self.vin_count,
+            cur: self.layout.vin_start,
+            remaining: self.layout.vin_count,
         }
     }
 
     pub fn witnesses(&self) -> RawWitnessIter<'a> {
         RawWitnessIter {
             raw: self.raw,
-            cur: self.io_end,
-            remaining: self.vin_count,
-            is_segwit: self.is_segwit,
+            cur: self.layout.io_end,
+            remaining: self.layout.vin_count,
+            is_segwit: self.layout.is_segwit,
         }
     }
 
     pub fn vouts(&self) -> RawVoutIter<'a> {
         RawVoutIter {
             raw: self.raw,
-            cur: self.vout_start,
-            remaining: self.vout_count,
+            cur: self.layout.vout_start,
+            remaining: self.layout.vout_count,
         }
     }
 }

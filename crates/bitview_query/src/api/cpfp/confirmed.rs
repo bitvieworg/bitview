@@ -20,12 +20,16 @@ struct WalkResult {
 }
 
 impl Query {
-    pub(crate) fn confirmed_cpfp_resolved(&self, transaction: ResolvedConfirmedTx) -> Result<Cpfp> {
-        let read = self.read_indexer()?;
-        let (_, seed, height) = read.revalidate_confirmed_tx(transaction)?;
+    pub(crate) fn confirmed_cpfp_resolved(
+        &self,
+        transaction: ResolvedConfirmedTx,
+        pin: SafeLengths,
+    ) -> Result<Cpfp> {
+        let pin = self.read_pin(pin);
+        let (_, seed, height, _) = transaction.parts();
         // Count views end at their source's visible length, bounded by the read's pin.
-        let walk = self.walk_same_block_cluster(seed, height, read.pin())?;
-        drop(read);
+        let walk = self.walk_same_block_cluster(seed, height, &pin)?;
+        drop(pin);
 
         // Without relatives in its block, mempool.space answers `{"ancestors":[]}`.
         let Some(mut walk) = walk else {

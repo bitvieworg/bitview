@@ -21,6 +21,7 @@ pub(crate) use range_v1::blocks_v1_identity;
 pub use range_v1::ResolvedBlocksV1;
 pub(crate) use stale::StaleBlocks;
 pub use timestamp::ResolvedBlockTimestamp;
+pub(crate) use txs::PreparedConfirmedTxs;
 
 /// Sorted unique row indexes expanded with each row's successor (`row + 1 < len`) so a monotonic
 /// `first_*_index` column yields every requested `(first, next)` span in one sorted batch read.
@@ -77,12 +78,24 @@ impl AdjacentRows {
 
 impl Query {
     pub(crate) fn height_by_hash_at(&self, hash: &BlockHash, guard: &ReadPin) -> Result<Height> {
+        self.height_by_hash_then(hash, guard, |_| {})
+    }
+
+    /// Resolves and validates `hash` like [`Self::height_by_hash_at`], running `prefetch` once
+    /// the candidate height is bounded and before reading `blocks.blockhash` so callers can
+    /// overlap sibling column prefetches with the hash verification read.
+    fn height_by_hash_then(
+        &self,
+        hash: &BlockHash,
+        guard: &ReadPin,
+        prefetch: impl FnOnce(Height),
+    ) -> Result<Height> {
         let height = self
             .indexer()
             .stores()
             .block_height(&BlockHashPrefix::from(hash))?
             .ok_or_else(|| Error::NotFound("Block not found".into()))?;
-        self.validate_block_at_height(hash, height, guard)?;
+        self.validate_block_at_height_with(hash, height, guard, prefetch)?;
         Ok(height)
     }
 
@@ -92,10 +105,21 @@ impl Query {
         height: Height,
         guard: &ReadPin,
     ) -> Result<()> {
+        self.validate_block_at_height_with(hash, height, guard, |_| {})
+    }
+
+    fn validate_block_at_height_with(
+        &self,
+        hash: &BlockHash,
+        height: Height,
+        guard: &ReadPin,
+        prefetch: impl FnOnce(Height),
+    ) -> Result<()> {
         check_bound(guard, height, guard.lengths().height)?;
         if height >= guard.lengths().height {
             return Err(Error::NotFound("Block not found".into()));
         }
+        prefetch(height);
 
         // Validate one stored row without materializing the hash-history cache.
         if self.indexer().vecs().blocks.blockhash.collect_one(height) != Some(*hash) {

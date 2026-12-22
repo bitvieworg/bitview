@@ -1,4 +1,4 @@
-use crate::{ReadPin, check_bound};
+use crate::check_bound;
 use bitcoin::{
     MerkleBlock, Txid as BitcoinTxid,
     consensus::encode::serialize_hex,
@@ -84,14 +84,6 @@ impl Query {
             ))
     }
 
-    fn transaction_raw_by_index(&self, tx_index: TxIndex, pin: &ReadPin) -> Result<Vec<u8>> {
-        debug_assert!(
-            tx_index < pin.lengths().tx_index,
-            "a resolved transaction is published"
-        );
-        Ok(self.indexer().read_tx_bytes(tx_index)?)
-    }
-
     pub fn merkleblock_proof_resolved(&self, tx: ResolvedConfirmedTx) -> Result<String> {
         let read = self.read_indexer()?;
         let (txid, _, height) = read.revalidate_confirmed_tx(tx)?;
@@ -105,7 +97,7 @@ impl Query {
         read: confirmed::IndexerRead<'_>,
     ) -> Result<String> {
         let header = self.read_block_header_at(height, read.pin())?;
-        let txids = self.block_txids_by_height(height, read.pin())?;
+        let txids = self.block_txids_by_height(height, None, read.pin())?;
         drop(read);
 
         let target: BitcoinTxid = (&txid).into();
@@ -139,7 +131,7 @@ impl Query {
         // The revalidated token's transaction is in its block.
         debug_assert!(tx_index >= first_tx);
         let pos = tx_index.to_usize() - first_tx.to_usize();
-        let txids = self.block_txids_by_height(height, read.pin())?;
+        let txids = self.block_txids_by_height(height, None, read.pin())?;
         drop(read);
         debug_assert!(pos < txids.len());
 
@@ -148,6 +140,33 @@ impl Query {
             merkle: merkle_path(&txids, pos),
             pos,
         })
+    }
+
+    /// Verifies that the `.blk` transaction hash matches `requested`. On mismatch, checks
+    /// `transactions.txid[tx_index]` once to distinguish a corrupt `.blk` file (`500 Internal`)
+    /// from an 8-byte `TxidPrefix` collision (`Ok(false)` -> mempool fallback / `404`).
+    fn verify_blk_txid(
+        &self,
+        tx_index: TxIndex,
+        requested: &Txid,
+        actual: &Txid,
+    ) -> Result<bool> {
+        if actual == requested {
+            return Ok(true);
+        }
+        if self
+            .indexer()
+            .vecs()
+            .transactions
+            .txid
+            .collect_one(tx_index)
+            == Some(*requested)
+        {
+            return Err(Error::Internal(
+                "Indexed transaction bytes do not match txid",
+            ));
+        }
+        Ok(false)
     }
 
     /// The txid's index, verified against the full txid after the prefix lookup.
@@ -191,7 +210,7 @@ impl Query {
         self.plugins().mappings.tx_heights.get(tx_index).data()
     }
 
-    pub(crate) fn confirmed_status_at_bounded(
+    fn confirmed_status_at_bounded(
         &self,
         height: Height,
         bound: Lengths,

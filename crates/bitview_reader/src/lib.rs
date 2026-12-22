@@ -3,9 +3,12 @@
 use std::{
     fs::File,
     io,
-    os::unix::fs::FileExt,
+    mem::MaybeUninit,
+    ops::{Index, Range},
+    os::fd::AsRawFd,
     path::{Path, PathBuf},
     sync::Arc,
+    time::{Duration, Instant},
 };
 
 pub use bitcoin::Network;
@@ -14,7 +17,7 @@ use bitview_error::{Error, Result};
 use bitview_rpc::{Client, ConnectArgs};
 use bitview_primitives::{BlkPosition, BlockHash, Chain, Height, sha256d};
 use canonical::CanonicalRange;
-use reader_inner::{BlkFile, ReaderInner};
+use reader_inner::ReaderInner;
 use xor_index::XORIndex;
 
 mod blk_index_to_blk_path;
@@ -30,6 +33,43 @@ pub(crate) use blk_index_to_blk_path::BlkIndexToBlkPath;
 pub use pipeline::BlockReceiver;
 
 pub use xor_bytes::*;
+
+/// Contiguous byte arena returned by [`Reader::read_raw_batch`]: one `Vec<u8>` allocation for
+/// the whole batch and zero double-copy when a single contiguous `.blk` span covers all items.
+#[derive(Debug, Default)]
+pub struct RawBytesBatch {
+    buf: Vec<u8>,
+    spans: Vec<Range<usize>>,
+}
+
+impl RawBytesBatch {
+    #[inline]
+    pub fn total_bytes(&self) -> usize {
+        self.buf.len()
+    }
+
+    #[inline]
+    pub fn iter(&self) -> impl DoubleEndedIterator<Item = &[u8]> + ExactSizeIterator {
+        self.spans.iter().map(|span| &self.buf[span.clone()])
+    }
+}
+
+impl From<Vec<u8>> for RawBytesBatch {
+    /// One span of all of `buf`.
+    fn from(buf: Vec<u8>) -> Self {
+        let spans = std::iter::once(0..buf.len()).collect();
+        Self { buf, spans }
+    }
+}
+
+impl Index<usize> for RawBytesBatch {
+    type Output = [u8];
+
+    #[inline]
+    fn index(&self, index: usize) -> &Self::Output {
+        &self.buf[self.spans[index].clone()]
+    }
+}
 
 /// Reads XOR-decoded bytes from `.blk` files without polluting the OS page cache (`F_NOCACHE` on
 /// macOS; cached elsewhere), keeping the last opened file handle across sequential reads in the
@@ -50,16 +90,6 @@ impl UncachedReader<'_> {
         let (_, file) = self.cached_file.insert((blk_index, file));
         self.reader.read_raw_file(file, position, size)
     }
-}
-
-/// Maximum byte span served directly from `mmap` without checking page residency first.
-/// Larger spans (e.g. full 1–4 MB `/api/block/{hash}/raw` reads) use `pread` when cold so the
-/// kernel issues one sequential DMA read instead of dozens of synchronous 16 KiB page faults.
-const MMAP_SMALL_READ_MAX: usize = 16 * 1024;
-
-fn mmap_range_ready(mmap: &[u8], offset: usize, len: usize) -> bool {
-    offset.checked_add(len).is_some_and(|end| end <= mmap.len())
-        && (len <= MMAP_SMALL_READ_MAX || rawdb::is_mapped_range_resident(mmap, offset, len))
 }
 
 /// Bitcoin Core blk-file reader. Cheap to clone (`Arc`-backed) and
@@ -141,15 +171,15 @@ impl Reader {
         .into())
     }
 
-    /// Forgets the open blk files, for when the node may have written some again: the next read of
-    /// each sees its current length.
+    /// Forgets the open blk files, for when the node may have replaced some: the next read of
+    /// each opens the current path.
     pub fn close_blk_files(&self) {
         self.0.close_blk_files();
     }
 
     pub fn read_raw_bytes(&self, position: BlkPosition, size: usize) -> Result<Vec<u8>> {
         let file = self.0.open_blk(position.blk_index())?;
-        self.read_raw_in(&file, position, size)
+        self.read_raw_file(&file, position, size)
     }
 
     /// A bulk reader that bypasses the OS page cache (`F_NOCACHE` on macOS) and reuses its last
@@ -161,21 +191,23 @@ impl Reader {
         }
     }
 
-    /// The bytes at each of `places`, in order. A single contiguous span (e.g. a block's
-    /// transactions) the mapping can't serve is one `pread`; multiple spans are advised together
-    /// via `F_RDADVISE` before reading on the caller thread (async kernel queue depth with zero
-    /// worker-thread wakeups).
-    pub fn read_raw_batch(&self, places: &[(BlkPosition, usize)]) -> Result<Vec<Vec<u8>>> {
+    /// The bytes at each of `places`, in order, packed into one contiguous [`RawBytesBatch`]
+    /// arena. A single contiguous span (e.g. a block's transactions) is one `pread` with zero
+    /// per-item `Vec<u8>` allocations or double-copies. Multi-span batches read plainly and time
+    /// each `pread`; once any read is slow (>= 60 us, between warm 12-thread p99.9 = 13.4 us and
+    /// cold 1-thread min = 79.5 us on M6), remaining spans are hinted once via `F_RDADVISE` with
+    /// no table or TTL.
+    pub fn read_raw_batch(&self, places: &[(BlkPosition, usize)]) -> Result<RawBytesBatch> {
+        if places.is_empty() {
+            return Ok(RawBytesBatch::default());
+        }
         let files = places
             .iter()
             .map(|&(position, _)| self.0.open_blk(position.blk_index()))
             .collect::<Result<Vec<_>>>()?;
-        if places.len() <= 1 {
-            return places
-                .iter()
-                .zip(&files)
-                .map(|(&(position, size), file)| self.read_raw_in(file, position, size))
-                .collect();
+        if places.len() == 1 {
+            let (position, size) = places[0];
+            return Ok(self.read_raw_file(&files[0], position, size)?.into());
         }
         let spans = merge_blk_spans(
             places
@@ -185,48 +217,63 @@ impl Reader {
         );
         if let [(_, start, end, _)] = spans[..] {
             let span_len = (end - start) as usize;
-            let mapped = files[0]
-                .mmap()
-                .is_some_and(|mmap| mmap_range_ready(mmap, start as usize, span_len));
-            if !mapped {
-                let mut bulk = vec![0u8; span_len];
-                files[0].read_exact_at(&mut bulk, start)?;
-                XORIndex::at_offset(start as usize).bytes(&mut bulk, self.0.xor_bytes);
-                return Ok(places
-                    .iter()
-                    .map(|&(position, size)| {
-                        let rel = (u64::from(position.offset()) - start) as usize;
-                        bulk[rel..rel + size].to_vec()
-                    })
-                    .collect());
-            }
-        } else {
-            for (blk_index, start, end, file_idx) in spans {
-                advise_blk_read(&files[file_idx], blk_index, start, (end - start) as usize);
-            }
+            let mut buf = pread_exact_uninit(&files[0], start, span_len)?;
+            XORIndex::at_offset(start as usize).bytes(&mut buf, self.0.xor_bytes);
+            let out_spans = places
+                .iter()
+                .map(|&(position, size)| {
+                    let rel = (u64::from(position.offset()) - start) as usize;
+                    rel..rel + size
+                })
+                .collect();
+            return Ok(RawBytesBatch {
+                buf,
+                spans: out_spans,
+            });
         }
-        places
+        let total_len: usize = places
             .iter()
-            .zip(&files)
-            .map(|(&(position, size), file)| self.read_raw_in(file, position, size))
-            .collect()
-    }
-
-    fn read_raw_in(&self, file: &BlkFile, position: BlkPosition, size: usize) -> Result<Vec<u8>> {
-        let offset = position.offset() as usize;
-        if let Some(mmap) = file.mmap()
-            && mmap_range_ready(mmap, offset, size)
-        {
-            let mut buffer = mmap[offset..offset + size].to_vec();
-            XORIndex::at_offset(offset).bytes(&mut buffer, self.0.xor_bytes);
-            return Ok(buffer);
+            .try_fold(0usize, |acc, &(_, size)| acc.checked_add(size))
+            .ok_or_else(|| io::Error::new(io::ErrorKind::InvalidInput, "batch length overflow"))?;
+        let mut buf = Vec::with_capacity(total_len);
+        let mut out_spans = Vec::with_capacity(places.len());
+        let mut cursor = 0usize;
+        let mut advised = false;
+        const COLD_PREAD_THRESHOLD: Duration = Duration::from_micros(60);
+        for (i, (&(position, size), file)) in places.iter().zip(&files).enumerate() {
+            let dst = &mut buf.spare_capacity_mut()[cursor..cursor + size];
+            let t0 = (!advised && i + 1 < places.len()).then(Instant::now);
+            let bytes = pread_exact_into_uninit(file, u64::from(position.offset()), dst)?;
+            let slow = t0.is_some_and(|t| t.elapsed() >= COLD_PREAD_THRESHOLD);
+            XORIndex::at_offset(position.offset() as usize).bytes(bytes, self.0.xor_bytes);
+            out_spans.push(cursor..cursor + size);
+            cursor += size;
+            if slow {
+                advised = true;
+                let rem_spans = merge_blk_spans(
+                    places[i + 1..]
+                        .iter()
+                        .enumerate()
+                        .map(|(rel, &(pos, sz))| {
+                            (pos.blk_index(), u64::from(pos.offset()), sz, i + 1 + rel)
+                        }),
+                );
+                for (_, start, end, file_idx) in rem_spans {
+                    rawdb::advise_read(&files[file_idx], start, (end - start) as usize);
+                }
+            }
         }
-        self.read_raw_file(file, position, size)
+        // SAFETY: every contiguous slice `[cursor..cursor + size]` covering `0..total_len` was
+        // initialized by `pread_exact_into_uninit`.
+        unsafe { buf.set_len(total_len) };
+        Ok(RawBytesBatch {
+            buf,
+            spans: out_spans,
+        })
     }
 
     fn read_raw_file(&self, file: &File, position: BlkPosition, size: usize) -> Result<Vec<u8>> {
-        let mut buffer = vec![0u8; size];
-        file.read_exact_at(&mut buffer, u64::from(position.offset()))?;
+        let mut buffer = pread_exact_uninit(file, u64::from(position.offset()), size)?;
         XORIndex::at_offset(position.offset() as usize).bytes(&mut buffer, self.0.xor_bytes);
         Ok(buffer)
     }
@@ -243,17 +290,57 @@ impl Reader {
     }
 }
 
-fn advise_blk_read(file: &BlkFile, blk_index: u16, start: u64, len: usize) {
-    if len == 0 {
-        return;
+/// Reads `dst.len()` bytes from `file` at `offset` directly into uninitialized memory so large
+/// reads do not zero-fill before `pread` overwrites every byte.
+fn pread_exact_into_uninit<'a>(
+    file: &File,
+    offset: u64,
+    dst: &'a mut [MaybeUninit<u8>],
+) -> io::Result<&'a mut [u8]> {
+    let fd = file.as_raw_fd();
+    let size = dst.len();
+    let mut done = 0;
+    while done < size {
+        let pos = u64::try_from(done)
+            .ok()
+            .and_then(|d| offset.checked_add(d))
+            .and_then(|v| libc::off_t::try_from(v).ok())
+            .ok_or_else(|| io::Error::new(io::ErrorKind::InvalidInput, "pread offset overflow"))?;
+        let rem = &mut dst[done..];
+        let req = rem.len().min(i32::MAX as usize);
+        // SAFETY: `rem` points to `size - done` writable bytes, and `done` only advances by the
+        // initialized byte count `pread` wrote (checked against `req`).
+        let n = unsafe { libc::pread(fd, rem.as_mut_ptr().cast::<libc::c_void>(), req, pos) };
+        if n > 0 {
+            let read = n.cast_unsigned();
+            if read > req {
+                return Err(io::Error::other("pread returned more bytes than requested"));
+            }
+            done += read;
+        } else if n == 0 {
+            return Err(io::Error::new(
+                io::ErrorKind::UnexpectedEof,
+                "failed to fill whole buffer",
+            ));
+        } else {
+            let err = io::Error::last_os_error();
+            if err.kind() != io::ErrorKind::Interrupted {
+                return Err(err);
+            }
+        }
     }
-    const BLK_SPACE_TAG: u64 = 0x626c_6b5f_6669_6c65;
-    if let Ok(offset) = usize::try_from(start)
-        && !rawdb::should_advise_range(BLK_SPACE_TAG ^ u64::from(blk_index), offset, len)
-    {
-        return;
-    }
-    rawdb::advise_read(file, start, len);
+    // SAFETY: the loop only exits with `done == size`, having written every byte in `dst`.
+    Ok(unsafe { std::slice::from_raw_parts_mut(dst.as_mut_ptr().cast::<u8>(), size) })
+}
+
+/// Reads `size` bytes from `file` at `offset` directly into uninitialized capacity so large reads
+/// (e.g. 1–4 MB raw blocks) do not zero-fill before `pread` overwrites every byte.
+fn pread_exact_uninit(file: &File, offset: u64, size: usize) -> io::Result<Vec<u8>> {
+    let mut buf = Vec::with_capacity(size);
+    pread_exact_into_uninit(file, offset, &mut buf.spare_capacity_mut()[..size])?;
+    // SAFETY: `pread_exact_into_uninit` initialized every byte in `0..size`.
+    unsafe { buf.set_len(size) };
+    Ok(buf)
 }
 
 fn merge_blk_spans(

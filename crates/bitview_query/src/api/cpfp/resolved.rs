@@ -28,11 +28,15 @@ impl Query {
             let hash = tag_hash(&value);
             (value, hash)
         };
-        let source = match self.resolve_tx_body(txid, |mempool, view| {
-            Ok(mempool
-                .cpfp_info(txid, view)?
-                .map(|info| live(&Cpfp::Mempool(info))))
-        }) {
+        let source = match self.resolve_tx_body(
+            txid,
+            |read| Ok((read.resolve_confirmed_tx(txid)?, ())),
+            |mempool, view| {
+                Ok(mempool
+                    .cpfp_info(txid, view)?
+                    .map(|info| live(&Cpfp::Mempool(info))))
+            },
+        ) {
             Err(Error::UnknownTxid) => {
                 let (value, hash) = live(&Cpfp::EMPTY);
                 ResolvedTxBody::Memory { value, hash }
@@ -46,8 +50,8 @@ impl Query {
     pub fn cpfp_json_resolved(&self, cpfp: ResolvedCpfp) -> Result<Vec<u8>> {
         match cpfp.source {
             ResolvedTxBody::Memory { value, .. } => Ok(value),
-            ResolvedTxBody::Chain(transaction) => {
-                let cpfp = self.confirmed_cpfp_resolved(transaction)?;
+            ResolvedTxBody::Chain { tx, pin, .. } => {
+                let cpfp = self.confirmed_cpfp_resolved(tx, pin)?;
                 Ok(to_vec(&cpfp).unwrap())
             }
         }

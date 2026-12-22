@@ -161,7 +161,8 @@ impl Query {
                 .map(|row| (BlkPosition::from(row.position), coinbase_end(row)))
                 .filter(|&(_, size)| size > START_BYTES)
                 .collect();
-            let mut long = self.reader().read_raw_batch(&long)?;
+            let long = self.reader().read_raw_batch(&long)?;
+            let mut long_iter = long.iter();
             let mut blocks = Vec::with_capacity(count);
 
             for i in (0..count).rev() {
@@ -170,9 +171,8 @@ impl Query {
                 let tx_count = row.tx_count;
                 let (raw_header, mut rest) = row.start.split_at(HEADER_SIZE);
                 let (id, header) = stored_header(raw_header)?;
-                let whole;
                 if coinbase_end(row) > START_BYTES {
-                    whole = long.pop().data()?;
+                    let whole = long_iter.next_back().data()?;
                     let (header, after) = whole.split_at(HEADER_SIZE);
                     let position = BlkPosition::from(row.position);
                     self.reader().verify_header(height, position, header, &id)?;

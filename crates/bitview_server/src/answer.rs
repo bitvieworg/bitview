@@ -4,6 +4,8 @@
 
 use std::sync::Arc;
 
+#[cfg(feature = "full-api")]
+use axum::{BoxError, body::HttpBody};
 use axum::{
     body::{Body, Bytes},
     http::{HeaderMap, HeaderName, HeaderValue, StatusCode, header},
@@ -39,7 +41,7 @@ pub struct Answer {
 }
 
 /// Runs on the worker that resolved the answer, so it may hold what that pinned.
-type Build = Box<dyn FnOnce(&Query) -> Result<Content>>;
+type Build = Box<dyn FnOnce(&Query) -> Result<Built>>;
 
 /// How long the bytes at an answer's URL stay what they are: all its cache class follows from.
 #[derive(Clone, Copy)]
@@ -91,14 +93,14 @@ impl Answer {
     /// An answer `tag` names: a request holding the tag gets `304`, and `build` never runs. The
     /// build prefix covers code changes. The rest must change whenever the bytes at this URL
     /// do, so it names what `build` reads under the same pin.
-    pub fn new(
+    pub fn new<B: Into<Built>>(
         tag: impl Into<Etag>,
-        build: impl FnOnce(&Query) -> Result<Content> + 'static,
+        build: impl FnOnce(&Query) -> Result<B> + 'static,
     ) -> Self {
         Self {
             tag: tag.into(),
             kind: Kind::Live,
-            build: Box::new(build),
+            build: Box::new(move |q| build(q).map(Into::into)),
             as_of: None,
         }
     }
@@ -206,6 +208,102 @@ impl Content {
     }
 }
 
+/// What an answer's build makes.
+pub enum Built {
+    /// A body built whole, sent with its length.
+    Whole(Content),
+    /// A body written as it is sent.
+    #[cfg(feature = "full-api")]
+    Streamed(Streamed),
+}
+
+impl From<Content> for Built {
+    fn from(content: Content) -> Self {
+        Self::Whole(content)
+    }
+}
+
+#[cfg(feature = "full-api")]
+impl From<Streamed> for Built {
+    fn from(streamed: Streamed) -> Self {
+        Self::Streamed(streamed)
+    }
+}
+
+impl Built {
+    /// The bytes it keeps in memory until sent.
+    fn held(&self) -> usize {
+        match self {
+            Self::Whole(content) => content.bytes.len(),
+            #[cfg(feature = "full-api")]
+            Self::Streamed(streamed) => streamed.held,
+        }
+    }
+
+    /// The response sending it, `permit` held until its last byte is sent.
+    fn into_response(self, permit: Option<RawBodyPermit>) -> Response {
+        let (status, content_type, body, header) = match self {
+            Self::Whole(Content {
+                status,
+                content_type,
+                bytes,
+                header,
+            }) => (status, content_type, Body::from(bytes), header),
+            #[cfg(feature = "full-api")]
+            Self::Streamed(Streamed {
+                content_type,
+                body,
+                held: _,
+            }) => (StatusCode::OK, content_type, body, None),
+        };
+        let body = match permit {
+            Some(permit) => permit.hold(body),
+            None => body,
+        };
+        let mut response = Response::new(body);
+        *response.status_mut() = status;
+        let headers = response.headers_mut();
+        headers.insert(header::CONTENT_TYPE, HeaderValue::from_static(content_type));
+        if let Some((name, value)) = header {
+            headers.insert(name, value);
+        }
+        response
+    }
+}
+
+/// A body of no known length, written as the client reads it.
+#[cfg(feature = "full-api")]
+pub struct Streamed {
+    content_type: &'static str,
+    body: Body,
+    held: usize,
+}
+
+#[cfg(feature = "full-api")]
+impl Streamed {
+    /// `body`, holding `held` bytes in memory until its last frame is sent.
+    pub fn new<B>(content_type: &'static str, body: B, held: usize) -> Self
+    where
+        B: HttpBody<Data = Bytes> + Send + 'static,
+        B::Error: Into<BoxError>,
+    {
+        Self {
+            content_type,
+            body: Body::new(body),
+            held,
+        }
+    }
+
+    /// No body and no `Content-Length`: a `HEAD` whose length isn't known before it is written.
+    pub fn lengthless(content_type: &'static str) -> Self {
+        Self {
+            content_type,
+            body: bitview_http::empty_lengthless(),
+            held: 0,
+        }
+    }
+}
+
 /// What every attempt at an answer needs of its request and of the server.
 struct Asked {
     /// The request's `If-None-Match` fields alone.
@@ -225,31 +323,18 @@ impl Asked {
         }
     }
 
-    /// The response `answer` makes: `304` for a request holding its tag, else the body
-    /// `content` gets of its build, both under the answer's cache class.
+    /// The response `answer` makes: `304` for a request holding its tag, else the one `send`
+    /// makes of its build, both under the answer's cache class.
     fn respond<E>(
         &self,
         answer: Answer,
-        content: impl FnOnce(Build) -> std::result::Result<Content, E>,
+        send: impl FnOnce(Build) -> std::result::Result<Response, E>,
     ) -> std::result::Result<Response, E> {
         let Answer { tag, kind, build, as_of } = answer;
         let mut response = if tag.matches(&self.validators) {
             bitview_http::not_modified()
         } else {
-            let Content {
-                status,
-                content_type,
-                bytes,
-                header,
-            } = content(build)?;
-            let mut response = Response::new(Body::from(bytes));
-            *response.status_mut() = status;
-            let headers = response.headers_mut();
-            headers.insert(header::CONTENT_TYPE, HeaderValue::from_static(content_type));
-            if let Some((name, value)) = header {
-                headers.insert(name, value);
-            }
-            response
+            send(build)?
         };
         let headers = response.headers_mut();
         tag.insert(headers);
@@ -264,8 +349,8 @@ impl Asked {
 
 /// Why a body wasn't built, or was dropped once built.
 enum Refused {
-    /// It needs a permit of this budget and none is free.
-    Waits(Arc<Semaphore>),
+    /// It needs `units` permits of this budget and not enough are free.
+    Waits(Arc<Semaphore>, u32),
     Error(QueryError),
 }
 
@@ -276,32 +361,32 @@ impl From<QueryError> for Refused {
 }
 
 impl Bodies {
-    /// What `build` makes, within the budget: a body of 256 KiB and more keeps its permit until
-    /// its last byte is sent. `held` is the permit an earlier attempt, finding none free, was
-    /// made to wait for.
-    fn content(
+    /// The response sending what `build` makes, within the budget: a body holding 256 KiB and
+    /// more keeps its permit until its last byte is sent. `held` is the permit an earlier
+    /// attempt, finding none free, was made to wait for.
+    fn send(
         &self,
         q: &Query,
         build: Build,
         held: Option<RawBodyPermit>,
-    ) -> std::result::Result<Content, Refused> {
-        let take = |budget: &Arc<Semaphore>| {
-            RawBodyPermit::try_acquire(budget).ok_or_else(|| Refused::Waits(Arc::clone(budget)))
+    ) -> std::result::Result<Response, Refused> {
+        let take = |budget: &Arc<Semaphore>, units: u32| {
+            RawBodyPermit::try_acquire(budget, units)
+                .ok_or_else(|| Refused::Waits(Arc::clone(budget), units))
         };
         let held = match (held, self) {
-            (None, Self::Reserved(budget)) => Some(take(budget)?),
+            (None, Self::Reserved(budget)) => Some(take(budget, 1)?),
             (held, _) => held,
         };
-        let mut content = build(q)?;
-        if RawBodyPermit::retains(content.bytes.len()) {
-            let permit = match (held, self) {
-                (Some(permit), _) => permit,
-                (None, Self::Unbounded) => return Ok(content),
-                (None, Self::WhenLarge(budget) | Self::Reserved(budget)) => take(budget)?,
-            };
-            content.bytes = permit.bytes(content.bytes);
-        }
-        Ok(content)
+        let built = build(q)?;
+        let size = built.held();
+        let permit = match (held, self) {
+            _ if !RawBodyPermit::retains(size) => None,
+            (None, Self::WhenLarge(budget)) => Some(take(budget, RawBodyPermit::units(size))?),
+            // A reserved budget's permit is taken above.
+            (held, _) => held,
+        };
+        Ok(built.into_response(permit))
     }
 }
 
@@ -338,17 +423,20 @@ impl AppState {
                 .read(gate.admission, move |q| {
                     let (asked, bodies) = &*asked;
                     let answer = resolve(q)?;
-                    Ok(asked.respond(answer, |build| bodies.content(q, build, held)))
+                    Ok(asked.respond(answer, |build| bodies.send(q, build, held)))
                 })
                 .await?;
-            let budget = match attempt {
+            let (budget, units) = match attempt {
                 Ok(response) => return Ok(response),
                 Err(Refused::Error(error)) => return Err(error),
-                Err(Refused::Waits(budget)) => budget,
+                Err(Refused::Waits(budget, units)) => (budget, units),
             };
-            let permit = timeout_at(Instant::from_std(deadline), RawBodyPermit::acquire(&budget))
-                .await
-                .map_err(|_| QueryError::ReadTimeout)??;
+            let permit = timeout_at(
+                Instant::from_std(deadline),
+                RawBodyPermit::acquire(&budget, units),
+            )
+            .await
+            .map_err(|_| QueryError::ReadTimeout)??;
             held = Some(permit);
         }
     }
@@ -431,7 +519,10 @@ impl AppState {
     /// Answers from memory on the caller's thread: only for an answer that reads no disk.
     pub fn respond_now(&self, headers: &HeaderMap, answer: Answer) -> Response {
         self.query
-            .sync(|q| Asked::new(self, headers).respond(answer, |build| build(q)))
+            .sync(|q| {
+                Asked::new(self, headers)
+                    .respond(answer, |build| Ok(build(q)?.into_response(None)))
+            })
             .unwrap_or_else(|error: QueryError| Error::from(error).into_response())
     }
 }

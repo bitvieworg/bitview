@@ -127,8 +127,15 @@ impl AppState {
         tx_selection: Option<BlockTxSelection>,
         build: impl FnOnce(&Query, ResolvedBlocks) -> QueryResult<Content> + Clone + Send + 'static,
     ) -> Response {
+        let want_tx_range = tx_selection.is_some() || form.name == BlockForm::TXIDS.name;
+        let want_timestamp = matches!(tx_selection, Some(BlockTxSelection::Page(_)))
+            && !headers.contains_key(header::IF_NONE_MATCH);
         self.respond(headers, gate, move |q| {
-            let snapshot = q.resolve_block_snapshot(&hash)?;
+            let snapshot = if want_tx_range {
+                q.resolve_block_tx_snapshot(&hash, want_timestamp)?
+            } else {
+                q.resolve_block_snapshot(&hash)?
+            };
             if let Some(selection) = tx_selection {
                 selection.validate(q, &snapshot)?;
             }

@@ -162,8 +162,9 @@ impl Query {
                     .into_iter()
                     .map(|row| (row.position, *row.total_size as usize))
                     .collect();
-                for raw in self.indexer().read_tx_bytes_batch(&places)? {
-                    let tx = deserialize::<Transaction>(&raw)
+                let raw_txs = self.indexer().read_tx_bytes_batch(&places)?;
+                for raw in raw_txs.iter() {
+                    let tx = deserialize::<Transaction>(raw)
                         .map_err(|_| Error::Internal("Invalid raw transaction payload"))?;
                     for input in tx.input {
                         unpooled_spends.push((

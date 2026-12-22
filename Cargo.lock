@@ -1220,11 +1220,9 @@ dependencies = [
  "crossbeam-channel",
  "derive_more",
  "libc",
- "memmap2",
  "parking_lot",
  "rawdb",
  "rustc-hash",
- "tracing",
 ]
 
 [[package]]
@@ -1268,6 +1266,7 @@ dependencies = [
  "bitview_website",
  "derive_more",
  "futures-util",
+ "http-body",
  "http-body-util",
  "hyper",
  "hyper-util",

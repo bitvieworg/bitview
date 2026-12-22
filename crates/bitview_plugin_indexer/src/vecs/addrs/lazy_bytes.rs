@@ -239,14 +239,14 @@ where
             .map(|row| (row.position, *row.total_size as usize))
             .collect();
         let raw_txs = match self.blk.reader.read_raw_batch(&places) {
-            Ok(raw_txs) if raw_txs.len() == uniq_txs.len() => raw_txs,
+            Ok(raw_txs) if raw_txs.iter().len() == uniq_txs.len() => raw_txs,
             Ok(raw_txs) => {
                 let (tx_index, vout) = refs[0];
                 error!(
                     tx_index,
                     vout,
                     expected = uniq_txs.len(),
-                    received = raw_txs.len(),
+                    received = raw_txs.iter().len(),
                     "short .blk batch read for lazy addr bytes"
                 );
                 return false;
