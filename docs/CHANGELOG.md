@@ -80,6 +80,7 @@ All notable changes to Bitview will be documented in this file.
   2032 range is on the first screen, where the chart was cut off.
 - Exposed on a phone on its side: the number and its sentences stand beside the
   chart, which was cut at its zero line under them.
+- The share card of Changes: the version no longer runs over its figures.
 
 ## [v2026.12.2](https://github.com/bitvieworg/bitview/releases/tag/v2026.12.2) - 2026-12-21
 
