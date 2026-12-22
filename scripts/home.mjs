@@ -110,7 +110,8 @@ const poolPages = Object.keys(JSON.parse(readFileSync(join(SITE, "miners", "pool
 // with its icon, but off the front page and the sitemap, until it's ready to be listed.)
 const footer = tags(/<footer\b[^>]*>([\s\S]*?)<\/footer>/i.exec(html)?.[1] ?? "", "a").map((tag) => tag.href);
 const footerPages = footer.filter((href) => /^\/[\w-]+\/$/.test(href) && existsSync(join(SITE, href, "index.html")));
-const sitemapPages = [...new Set(["/", ...apps, ...dev, ...footerPages]), ...poolPages];
+// (And /mcp, a page the server renders, with no folder here.)
+const sitemapPages = [...new Set(["/", ...apps, ...dev, ...footerPages]), "/mcp", ...poolPages];
 const sitemapXml = `<?xml version="1.0" encoding="UTF-8"?>\n<urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">\n${sitemapPages.map((href) => `<url><loc>${ORIGIN}${href}</loc></url>\n`).join("")}</urlset>\n`;
 if ((existsSync(SITEMAP) ? readFileSync(SITEMAP, "utf8") : "") !== sitemapXml) {
   if (check) problems.push("sitemap.xml isn't the public pages and Miners' pool pages now: run bun scripts/home.mjs");
