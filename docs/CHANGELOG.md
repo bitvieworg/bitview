@@ -78,6 +78,8 @@ All notable changes to Bitview will be documented in this file.
   the first screen.
 - Growth on a phone on its side: the fan stands beside the headline and its
   2032 range is on the first screen, where the chart was cut off.
+- Exposed on a phone on its side: the number and its sentences stand beside the
+  chart, which was cut at its zero line under them.
 
 ## [v2026.12.2](https://github.com/bitvieworg/bitview/releases/tag/v2026.12.2) - 2026-12-21
 

@@ -945,6 +945,16 @@
          first screen still holds them.) */
       @media (max-height: 640px) { .first > .sea { flex-basis: 236px; } }
       .top #env { position: absolute; inset: 0; height: auto; }
+      /* (A phone on its side has no room under the number: the waterline stands beside it, as tall as the header above and a
+         key of three lines below leave, 236 px at least. Its line runs past the screen's right edge only, so it crosses no
+         words. The words keep 240 px, the number's width at its smallest size.) */
+      @media (orientation: landscape) and (max-height: 500px) {
+        .first { display: grid; grid-template-columns: minmax(240px, 2fr) minmax(0, 3fr); column-gap: calc(var(--gutter) + 12px); align-content: start; }
+        .lede { grid-row: span 2; }
+        .first > .sea { grid-column: 2; height: max(236px, 100svh - 104px); }
+        .first > .sea::after { left: 0; }
+        .hue { grid-column: 2; }
+      }
       /* Which way the count is going, a line of its own under the sentence: a link in the sentence's own weight, its
          tap reaching up over the line above it. */
       .share a { position: relative; display: block; width: fit-content; margin-top: 4px; color: var(--ink); text-decoration-color: var(--faint); text-underline-offset: 3px; }
@@ -1357,7 +1367,7 @@
         <div class="lede">
           <div class="title"><h1 id="top">Exposed</h1><p id="block" class="room"><span id="blocksays">&nbsp;</span><span>00 Sep 0000, 00:00 UTC · block 000,000</span></p></div>
           <p class="big" id="big">&nbsp;</p>
-          <p class="share room"><span id="share">&nbsp;</span><span><b>00.0%</b> of all bitcoin, $000B, is <b class="x">exposed</b> to a future quantum computer. <a><span>0.00M fewer BTC exposed than 30 days ago, <span class="rank">the biggest 30-day fall since 0000<span class="down">&nbsp;↓</span></span></span></a></span></p>
+          <p class="share room"><span id="share">&nbsp;</span><span><b>00.0%</b> of all bitcoin, $000B, is <b class="x">exposed</b> to a future quantum computer. <a><span>0.00M fewer BTC exposed than 30 days ago, <span class="rank">the biggest 30-&NoBreak;day fall since 0000<span class="down">&nbsp;↓</span></span></span></a></span></p>
         </div>
         <div class="sea" id="sea"><div class="plot" id="env" role="img" aria-label="Every bitcoin week by week since January 2009: the bitcoin whose key or script is on the chain above the line, by kind of address, and the hidden rest below it"></div><p class="ways" aria-hidden="true"><span class="way-of">exposed</span><span class="way-of">hidden</span></p></div>
         <p class="hue" id="hue" aria-hidden="true">&nbsp;</p>
@@ -2774,7 +2784,7 @@
           : under);
         // (The top's change among every 30 days since 2009 that share no day with it.)
         const changes = changesOver(total, MONTH), j = lastReached(changes, at - MONTH + 1, changes[at], month < 0), way = month < 0 ? "fall" : "rise";
-        heroWrite(j < 0 ? `the biggest 30-day ${way} since ${date[0].slice(0, 4)}` : at - j >= YEAR ? `the most since ${date[j].slice(0, 4)}` : "");
+        heroWrite(j < 0 ? `the biggest 30-\u2060day ${way} since ${date[0].slice(0, 4)}` : at - j >= YEAR ? `the most since ${date[j].slice(0, 4)}` : "");
         paceDraw(looks());
       };
       /** @param {unknown} error */
