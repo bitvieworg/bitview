@@ -27,13 +27,13 @@ impl RealizedOps for RealizedState {
     }
 
     #[inline]
-    fn profit(&self) -> Cents {
-        self.core.profit()
+    fn profit_raw(&self) -> CentsSats {
+        self.core.profit_raw()
     }
 
     #[inline]
-    fn loss(&self) -> Cents {
-        self.core.loss()
+    fn loss_raw(&self) -> CentsSats {
+        self.core.loss_raw()
     }
 
     #[inline]

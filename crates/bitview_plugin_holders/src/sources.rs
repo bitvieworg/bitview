@@ -38,8 +38,8 @@ macro_rules! with_columns {
             ),
             (cap_raw, &$r.raw.cap),
             (capitalized_cap_raw, &$r.raw.capitalized_cap),
-            (profit, $r.realized.profit.stored.cumulative_source()),
-            (loss, $r.realized.loss.stored.cumulative_source()),
+            (profit_raw, &$r.raw.profit),
+            (loss_raw, &$r.raw.loss),
             (
                 value_destroyed,
                 $r.realized.value_destroyed.stored.cumulative_source()

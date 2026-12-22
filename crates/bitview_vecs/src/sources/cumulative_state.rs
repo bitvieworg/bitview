@@ -1,9 +1,7 @@
 use std::ops::AddAssign;
 
 use bitview_primitives::Height;
-use vecdb::{AnyVec, PcoVecValue, ReadableVec, VecValue, WritableVec};
-
-use crate::CachedSeries;
+use vecdb::{ReadableVec, VecValue, WritableVec};
 
 /// Writer-only running totals, reloaded from the source when the requested length differs from
 /// the cached one.
@@ -57,9 +55,12 @@ impl<R: Clone + Default> CumulativeState<R> {
 
     /// Appends to `stored` the running total through one more block of `value`.
     #[inline(always)]
-    pub(crate) fn push(&mut self, stored: &mut CachedSeries<R>, value: R)
-    where
-        R: PcoVecValue + AddAssign,
+    pub fn push(
+        &mut self,
+        stored: &mut (impl ReadableVec<Height, R> + WritableVec<Height, R>),
+        value: R,
+    ) where
+        R: VecValue + AddAssign,
     {
         let total = self.add_at(Height::from(stored.len()), stored, value);
         stored.push(total);

@@ -9,8 +9,9 @@ and over-six-month cohorts no aSOPR (they hold no output under an hour old, so
 it equals their SOPR).
 
 Accounting totals are collected in batches from Age's completed disjoint bands.
-Exact raw capital products are summed before computing weighted prices. They
-are consumed during calculation rather than copied into this database.
+Exact raw capital products are summed before computing weighted prices, and exact
+running totals of realized profit, realized loss and peak regret before rounding
+to cents. They are consumed during calculation rather than copied into this database.
 Percentiles, density and price extremes for all seven filters are read from the
 Profitability plugin, which computes them from the one price index.
 

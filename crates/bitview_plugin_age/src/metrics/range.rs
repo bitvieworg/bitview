@@ -9,7 +9,7 @@ use bitview_plugin_mappings::Vecs as MappingsVecs;
 use bitview_primitives::{CentsSquaredSats, CoinDays};
 use bitview_traversable::Traversable;
 use bitview_vecs::{
-    LazyIndexedVec, LazyValuePerBlockCumulativeRolling, LazyWindowStartVec,
+    CumulativeState, LazyIndexedVec, LazyValuePerBlockCumulativeRolling, LazyWindowStartVec,
     PerBlockCumulativeRolling, SatsCents, shapes::Windows,
 };
 use bitview_error::Result;
@@ -73,8 +73,14 @@ pub struct RawSources<M: StorageMode = Rw> {
     /// unspent satoshis. Dividing it by the raw creation-price-times-satoshis
     /// sum gives capitalized price in cents per BTC.
     pub capitalized_cap: M::Stored<ZstdVec<Height, CentsSquaredSats>>,
-    /// Exact peak-regret product in this block.
+    /// Exact running total of realized profit.
+    pub profit: M::Stored<ZstdVec<Height, CentsSats>>,
+    /// Exact running total of realized loss.
+    pub loss: M::Stored<ZstdVec<Height, CentsSats>>,
+    /// Exact running total of peak regret.
     pub peak_regret: M::Stored<ZstdVec<Height, CentsSats>>,
+    /// The last totals of profit, loss and peak regret.
+    last: M::WriteOnly<[CumulativeState<CentsSats>; 3]>,
 }
 
 impl RangeVecs {
@@ -126,7 +132,10 @@ impl RangeVecs {
         let raw = RawSources {
             cap: import_raw(db, cohort, "cap_raw", version)?,
             capitalized_cap: import_raw(db, cohort, "capitalized_cap_raw", version)?,
-            peak_regret: import_raw(db, cohort, "peak_regret_raw", version)?,
+            profit: import_raw(db, cohort, "realized_profit_cumulative_raw", version)?,
+            loss: import_raw(db, cohort, "realized_loss_cumulative_raw", version)?,
+            peak_regret: import_raw(db, cohort, "peak_regret_cumulative_raw", version)?,
+            last: Default::default(),
         };
         let creation = CreationCohort::import(
             db,
@@ -199,9 +208,13 @@ impl RangeVecs {
         self.raw
             .capitalized_cap
             .push(realized.capitalized_cap_raw());
-        self.raw
-            .peak_regret
-            .push(CentsSats::new(realized.peak_regret_raw()));
+        let [profit, loss, peak_regret] = &mut self.raw.last;
+        profit.push(&mut self.raw.profit, realized.profit_raw());
+        loss.push(&mut self.raw.loss, realized.loss_raw());
+        peak_regret.push(
+            &mut self.raw.peak_regret,
+            CentsSats::new(realized.peak_regret_raw()),
+        );
     }
 }
 

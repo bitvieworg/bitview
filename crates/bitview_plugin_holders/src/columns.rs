@@ -1,10 +1,10 @@
 use bitview_cohort::AgeAggregateId;
 use bitview_primitives::{CoinDays, Count};
 use bitview_traversable::Traversable;
-use bitview_vecs::{CachedSeries, CumulativeState, IndexSources, import_cached};
+use bitview_vecs::{CachedSeries, IndexSources, import_cached};
 use bitview_error::Result;
 use bitview_primitives::{Cents, Sats, Version};
-use vecdb::{AnyVec, Database, ReadableVec, Rw, StorageMode, WritableVec};
+use vecdb::{Database, Rw, StorageMode, WritableVec};
 
 use crate::accounting::AccountingTotals;
 
@@ -31,7 +31,6 @@ pub(crate) struct Columns<M: StorageMode = Rw> {
     pub peak_regret: CachedSeries<Cents, M>,
     pub cap_profit: CachedSeries<Cents, M>,
     pub cap_loss: CachedSeries<Cents, M>,
-    peak: M::WriteOnly<CumulativeState<Cents>>,
 }
 impl Columns {
     pub fn import(
@@ -89,13 +88,13 @@ impl Columns {
             profit: import_cached(
                 db,
                 &id.metric_name("realized_profit_cumulative_cents"),
-                version,
+                version + Version::ONE,
                 indexes,
             )?,
             loss: import_cached(
                 db,
                 &id.metric_name("realized_loss_cumulative_cents"),
-                version,
+                version + Version::ONE,
                 indexes,
             )?,
             value_destroyed: import_cached(
@@ -137,7 +136,7 @@ impl Columns {
             peak_regret: import_cached(
                 db,
                 &id.metric_name("realized_peak_regret_cumulative_cents"),
-                version,
+                version + Version::ONE,
                 indexes,
             )?,
             cap_profit: import_cached(
@@ -152,15 +151,9 @@ impl Columns {
                 version,
                 indexes,
             )?,
-            peak: Default::default(),
         })
     }
     pub fn push(&mut self, d: &AccountingTotals) {
-        let peak = self.peak.accumulate(
-            self.peak_regret.len(),
-            || self.peak_regret.collect_last(),
-            |v| *v += d.peak_regret_raw.to_cents(),
-        );
         self.supply.push(d.supply);
         self.count.push(d.count);
         self.spent_count.push(d.spent_count);
@@ -170,10 +163,11 @@ impl Columns {
         self.volume_profit_cents.push(d.volume_profit_cents);
         self.volume_loss_cents.push(d.volume_loss_cents);
         self.cdd.push(d.cdd);
-        // From the exact sum, rounded once (the bands' rounded caps would add their errors).
+        // From the exact sums, each rounded once (the bands' rounded values would add their errors).
         self.cap.push(d.cap_raw.to_cents());
-        self.profit.push(d.profit);
-        self.loss.push(d.loss);
+        self.profit.push(d.profit_raw.to_cents());
+        self.loss.push(d.loss_raw.to_cents());
+        self.peak_regret.push(d.peak_regret_raw.to_cents());
         self.value_destroyed.push(d.value_destroyed);
         self.unrealized_profit.push(d.unrealized_profit);
         self.unrealized_loss.push(d.unrealized_loss);
@@ -181,7 +175,6 @@ impl Columns {
         self.price.push(d.cap_raw.realized_price(d.supply));
         self.capitalized_price
             .push(d.capitalized_cap_raw.capitalized_price(d.cap_raw));
-        self.peak_regret.push(peak);
         // The bands' capitals, each rounded once from its exact sum.
         self.cap_profit.push(d.capital_profit);
         self.cap_loss.push(d.capital_loss);

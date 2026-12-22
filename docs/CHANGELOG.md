@@ -269,7 +269,7 @@ All notable changes to Bitview will be documented in this file.
 - Stopping `bitviewd` (Ctrl+C, or the SIGTERM a service manager sends) could hang for good in v2026.12.0 to v2026.12.2,
   and only a forced kill ended it: during a first sync, at its start too when Bitcoin Core was not answering, and during
   the update that follows a chain reorganization. A stop now ends once the write under way is saved, whether or not Core
-  answers, and the next start goes on from there. Nothing stored is recomputed after the upgrade.
+  answers, and the next start goes on from there. Nothing stored is recomputed for it.
 - Series descriptions say what the series holds, on about 4,100 series: mobile coins no longer read as a chance of ever
   being spent, the discount and premium groups name the price they are split at (the capitalized price), a change, a
   share or a velocity opens by saying so, and market caps lose a note meant for programmers. The JavaScript and Python
@@ -415,6 +415,26 @@ All notable changes to Bitview will be documented in this file.
   `start=2024` on `year1` (18 rows) answered an empty 200, as if 2024 had no data, where `start=2024-01-01` was meant.
   Any other `start` past the last row still selects nothing, and an `end` past it still reads to the last. A bound that
   can't be read (`01`, `+5`) names the forms a bound takes.
+
+#### Series values (recomputed on upgrade)
+
+- The series below are computed again once, on the first start: in 112 s on an Apple M6, at block 981,198. Bitview's data
+  is then 279 MB smaller.
+- Realized profit, realized loss and peak regret of all coins, of short- and long-term holders and of the coins under
+  and over 4 and 6 months old are exact sums, rounded once to the cent. They were sums of parts each rounded at every
+  block: the running totals of profit and loss were up to $31 off (on hundreds of billions), a day's sum up to $0.62.
+  - All coins: `{realized_profit,realized_loss,realized_peak_regret,net_realized_pnl,gross_realized_pnl}`, and over
+    time `{realized_profit,realized_loss,realized_peak_regret}_*` and `{net,gross}_realized_pnl_*`.
+  - Holders: `{sth,lth}_realized_{profit,loss,peak_regret}`, `{sth,lth}_{net,gross}_realized_pnl`,
+    `age_{under,over}_{4m,6m}_realized_{profit,loss,peak_regret}` and
+    `age_{under,over}_{4m,6m}_{net,gross}_realized_pnl`, and over time `{sth,lth}_realized_{profit,loss,peak_regret}_*`,
+    `{sth,lth}_{net,gross}_realized_pnl_*`, `age_{under,over}_{4m,6m}_realized_{profit,loss,peak_regret}_*` and
+    `age_{under,over}_{4m,6m}_{net,gross}_realized_pnl_*`.
+  - Sell-side risk reads them (`sell_side_risk_ratio_*`, `{group}_sell_side_risk_ratio_*`) and moves by at most 0.12% on
+    any day.
+  - Profit to loss divides one by the other (`realized_profit_to_loss_*`, `{group}_realized_profit_to_loss_*`). It moves
+    by less than 1%, except where a group had almost no profit or almost no loss, so that a cent counts: for any group at
+    most 6 days since 2009 and 1 block in 800, there by any amount.
 
 ## [v2026.12.2](https://github.com/bitvieworg/bitview/releases/tag/v2026.12.2) - 2026-12-21
 
