@@ -86,6 +86,8 @@ All notable changes to Bitview will be documented in this file.
 
 ### Fixes
 
+- The pages' reader: a time limit counts only while nothing arrives, starting again at each piece of an answer. A page no
+  longer waits for good on an answer that stalls partway, and the error names the address.
 - The fee the front page and Explorer show is the server's recommendation (`/api/v1/fees/precise`), "likely in 1–2
   blocks", not the next projected block's cheapest "getting you in": on blocks 980,014 to 981,157, a fixed
   0.2 sat/vB would have entered 31% of blocks and 1.5 sat/vB 84% (empty blocks counted as misses). A waiting

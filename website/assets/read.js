@@ -1,25 +1,40 @@
 // @ts-check
-// How a page reads Bitview's server: a limit on the answer beginning, a failure in words a visitor reads, a Try again.
+// How a page reads Bitview's server: a limit on the server's silence, never on the whole answer, a failure in words a visitor reads, a Try again.
 
 /**
- * fetch, limited only until the answer begins, so a slow link's body is never cut off. A caller's signal ends either part.
+ * fetch, given up once nothing has arrived for `limit`: the wait starts again at each piece of the body, so a slow link's
+ * answer is never cut off and a stalled one still ends. A caller's signal ends either part.
  * @param {string} url @param {RequestInit & { limit?: number }} [init]
  */
 export async function answered(url, { signal, limit = 30_000, ...init } = {}) {
-  const late = new AbortController(), timer = setTimeout(() => late.abort(), limit);
-  const joined = signal ? AbortSignal.any([signal, late.signal]) : late.signal;
+  const late = new AbortController(), joined = signal ? AbortSignal.any([signal, late.signal]) : late.signal;
   // https://bugs.webkit.org/show_bug.cgi?id=329251: remove once Safari ships 325360@main.
   joined.addEventListener("abort", () => {});
-  try {
-    return await fetch(url, { ...init, signal: joined });
-  } catch (error) {
-    // Told by the signal: browsers name an aborted fetch differently. A fetch that never reached a server fails as its own
-    // TypeError, in the browser's words ("Failed to fetch", "Load failed").
-    if (late.signal.aborted) throw new Error("This server didn't answer in time.");
-    throw error instanceof TypeError ? new Error("This server couldn't be reached.") : error;
-  } finally {
-    clearTimeout(timer);
-  }
+  // (Named without its query: a list of series is one long word, wider than a phone.)
+  const [path] = url.split("?");
+  /** @template T @param {Promise<T>} next */
+  const within = async (next) => {
+    const timer = setTimeout(() => late.abort(), limit);
+    try {
+      return await next;
+    } catch (error) {
+      // Told by the signal: browsers name an aborted fetch differently. A fetch that never reached a server, or lost it, fails
+      // as its own TypeError, in the browser's words ("Failed to fetch", "Load failed").
+      if (late.signal.aborted) throw new Error(`This server didn't answer in time: ${path}`);
+      throw error instanceof TypeError ? new Error(`This server couldn't be reached: ${path}`) : error;
+    } finally {
+      clearTimeout(timer);
+    }
+  };
+  const response = await within(fetch(url, { ...init, signal: joined }));
+  // (The browser's own Response, its readers waiting piece by piece: wrapped in a new one, Chromium would put "Failed to
+  // fetch" in place of these words.)
+  for (const kind of /** @type {const} */ (["json", "text", "arrayBuffer", "blob"])) response[kind] = async () => {
+    const body = response.body?.getReader(), all = [];
+    for (let piece; body && !(piece = await within(body.read())).done; ) all.push(piece.value);
+    return new Response(new Blob(all), { headers: response.headers })[kind]();
+  };
+  return response;
 }
 
 /** The answer's JSON; one not ok fails in the server's own words where it gave some. @param {string} url @param {RequestInit & { limit?: number }} [init] */
