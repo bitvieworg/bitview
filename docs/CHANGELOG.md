@@ -40,6 +40,11 @@ All notable changes to Bitview will be documented in this file.
   the block files: about 28% faster in memory and 14-17% faster cold (medians, M4). Their answers are unchanged.
 - `/health` answers without handing over to a worker thread: its slowest 1% beside a heavy load goes from 827 to 600 µs.
 
+### Fixes
+
+- Growth on a short phone screen: the caution under the chart no longer runs through the years (the chart's foot
+  drops to make room), and a held read-out stays under the headline instead of covering the page's name.
+
 ## [v2026.12.2](https://github.com/bitvieworg/bitview/releases/tag/v2026.12.2) - 2026-12-21
 
 Since v2026.12.1: the transaction and input tables stored as packed rows, a faster address replay and silent-payments

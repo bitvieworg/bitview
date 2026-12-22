@@ -208,10 +208,13 @@ function tunnelBand(/** @type {Frame} */ f, /** @type {(d: number) => [number, n
  */
 export function lawChart(box, g, o) {
   const [base, over] = box.querySelectorAll("canvas"), tip = /** @type {HTMLElement} */ (box.querySelector(".tip"));
-  const { close, floor, latest, field } = g, { x0, x1, y0 } = o, from = Math.max(x0, FREEZE_FROM);
+  const { close, floor, latest, field } = g, { x0, x1 } = o, from = Math.max(x0, FREEZE_FROM);
   const band = (/** @type {number} */ d) => edges(g.inForce(d), d), low = (/** @type {number} */ d) => band(d)[0], high = (/** @type {number} */ d) => band(d)[1];
   /** @type {Frame} */ let layer;
-  function draw() {
+  /** The height the headline takes from the plot's top, under which a held read-out stays. */
+  let headroom = 0;
+  /** @param {number} [y0] the scale's foot, lower than asked where the figures under the band need the room */
+  function draw(y0 = o.y0) {
     // (`clear`: the box the page's headline takes on the chart. The plot goes under it, the scale's top rising until
     // every line passes under the box, while that leaves it 360px; on a screen too short for that, beside it at the
     // full height where that gives it more room.)
@@ -233,8 +236,9 @@ export function lawChart(box, g, o) {
     }
     // (Without full rules the dollar decades get a gutter of their own left of the plot, clear of every line.)
     if (!o.rules) pad = { ...pad, l: pad.l + GUTTER };
-    const f = frame(base, { ...o, y1, pad });
-    layer = frame(over, { ...o, y1, pad });
+    (headroom = Math.max(pad.t, under)), (tip.style.top = under ? `${under}px` : "");
+    const f = frame(base, { ...o, y0, y1, pad });
+    layer = frame(over, { ...o, y0, y1, pad });
     const { ctx, X, Y, path, stroke, w, c } = f;
     const ink = c.ink, soft = c.soft, main = c.floor, guide = c.guide, grey = c.field, price = c.price;
     const put = writer(ctx, w, c.paper);
@@ -309,7 +313,11 @@ export function lawChart(box, g, o) {
       // figures' own column once under it.
       ctx.font = name();
       const said = "One reading of past data for an idea, not a forecast: any of it can change at any time.";
-      wrap(ctx, said, foot32 + 25 > todayY + 4 ? reach : ex - todayEnd - 4).forEach((line, i) => put(line, ex + 4, foot32 + 37 + 16 * i, soft, "right"));
+      const lines = wrap(ctx, said, foot32 + 25 > todayY + 4 ? reach : ex - todayEnd - 4);
+      // (Where the last line would run into the years, as on a short screen, the scale's foot falls until it doesn't:
+      // everything rises, and the chart is drawn again.)
+      if (foot32 + 37 + 16 * (lines.length - 1) + 4 > f.h - pad.b && y0 > 1) return draw(y0 / 1.5);
+      lines.forEach((line, i) => put(line, ex + 4, foot32 + 37 + 16 * i, soft, "right"));
     } else if (o.laws && ends.length) {
       // The laws' spread by 2032 under the band's, the same two lines in their grey: the 2032 figures together.
       const top = foot32 + 17 + size;
@@ -319,14 +327,14 @@ export function lawChart(box, g, o) {
     // The dollar decades: over their rules where the chart has them, else in the gutter beside the plot.
     ctx.font = `11px ${sans()}`, (ctx.textBaseline = "alphabetic");
     for (let v = 10; v < y1; v *= 10) {
-      if (v <= y0 || Y(v) < Math.max(under, pad.t + 8)) continue;
+      if (v <= o.y0 || Y(v) < Math.max(under, pad.t + 8)) continue;
       if (o.rules) put(usdShort(v), pad.l + 6, Y(v) - 5, soft);
       else put(usdShort(v), pad.l - 6, Y(v) + 4, soft, "right");
     }
     yearsAlong(f, x0, x1);
   }
   draw();
-  keep(box, draw);
+  keep(box, () => draw());
 
   const hide = () => ((tip.style.display = "none"), layer.ctx.clearRect(0, 0, layer.w, layer.h));
   const point = (/** @type {PointerEvent} */ e) => {
@@ -340,7 +348,7 @@ export function lawChart(box, g, o) {
       path(near.l.value, x0, x1, 3), stroke(c.ink, 1.5);
       html = `<b>${named(near.l.law)}</b><br>${dated(d)}: ${usd(near.l.value(d))}`;
     } else {
-      ctx.fillStyle = c.soft, ctx.fillRect(X(d), pad.t, 1, h - pad.t - pad.b);
+      ctx.fillStyle = c.soft, ctx.fillRect(X(d), headroom, 1, h - headroom - pad.b);
       if (d <= latest) ctx.beginPath(), ctx.arc(X(d), Y(floor[d]), 4.5, 0, 7), (ctx.fillStyle = c.floor), ctx.fill();
       const guide = d >= from ? `Its trend's band ${span(...band(d))}` : "";
       html = `<b>${dated(d)}</b><br>${d <= latest ? `Floor ${usd(floor[d])} · price ${usd(close[d])}${guide ? "<br>" : ""}` : ""}${guide}`;
