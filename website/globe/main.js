@@ -26,8 +26,9 @@ const $ = (/** @type {string} */ id) => /** @type {HTMLElement} */ (document.get
 // ── What one pin stands for: many machines, one pool, its pin ──
 
 /** Drawn for the room it has: a wider one holds more machines, not larger ones. */
-function drawOne() {
-  const one = $("one"), wide = Math.round((290 * one.clientWidth) / one.clientHeight), middle = wide / 2, columns = Math.round(wide / 29.3), step = wide / columns;
+function drawOne(/** @type {ResizeObserverEntry[]} */ [{ contentRect: { width, height } }]) {
+  if (!height) return; // Its section isn't laid out yet: it is told again when it is.
+  const one = $("one"), wide = Math.round((290 * width) / height), middle = wide / 2, columns = Math.round(wide / 29.3), step = wide / columns;
   const machines = Array.from({ length: columns * 4 }, (_, i) => {
     const x = step * ((i % columns) + 0.5) + noise(i) * 10 - 5, y = 36 + Math.floor(i / columns) * 24 + noise(i + 50) * 8;
     return `<path class="wire" d="M${x} ${y + 5}Q${x} 146 ${middle} 172"/><rect class="machine" x="${x - 5}" y="${y - 5}" width="10" height="10" rx="1.5"/>`;
@@ -232,7 +233,7 @@ async function start() {
   onInks(redrawHeaps);
   new ResizeObserver(redrawHeaps).observe($("now"));
   // (After the globes and the heaps: it measures the page once they have their new sizes.)
-  keepPlace();
+  keepPlace($("now"));
   look();
   setInterval(look, EVERY);
   document.addEventListener("visibilitychange", look);
