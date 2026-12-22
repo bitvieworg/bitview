@@ -237,7 +237,7 @@ A series answer (values, bulk values or the latest value) carries a `Bitview-Hei
 
 ### Stability
 
-From v0.15.0, a series renamed in a release keeps answering at its earlier id, with a `Link: <…>; rel="canonical"` header naming the same request by its current id; a series removed in a release is listed in [/changes/](/changes/) as no longer served.
+From v2026.12.0, a series renamed in a release keeps answering at its earlier id, with a `Link: <…>; rel="canonical"` header naming the same request by its current id; a series removed in a release is listed in [/changes/](/changes/) as no longer served.
 
 ### Limits
 

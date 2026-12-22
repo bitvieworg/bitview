@@ -344,14 +344,14 @@ pub(super) fn add_routes(router: ApiRouter<AppState>) -> ApiRouter<AppState> {
             serve_list(state, &headers, query).await
         },
         |op| op.id("list_series").tag(tags::SERIES).summary("Series list")
-            .description(&format!("Paginated flat list of the available series names: all of them, or with `q` only those that contain that text as written (a plain match, unlike `search_series`; at most {MAX_INPUT_BYTES} UTF-8 bytes)."))
+            .description(&format!("Paginated flat list of the available series names: all of them, or with `q` only those that contain that text as written (a plain match, unlike `GET /api/series/search`; at most {MAX_INPUT_BYTES} UTF-8 bytes)."))
             .json_response::<PaginatedSeries>().not_modified(),
     )).api_route("/api/series/search", get_with(
         async |headers: HeaderMap, RequestState(state): RequestState, Query(query): Query<SearchQuery>| {
             serve_search(state, &headers, query).await
         },
         |op| op.id("search_series").tag(tags::SERIES).summary("Search series")
-            .description(&format!("Find on-chain metrics by plain words: MVRV, realized price, SOPR, NUPL, supply held by long-term or short-term holders, coin age, addresses by balance, hashrate, fees, volume, and thousands more. Start here for any metric question: it returns the series ids to pass to `get_series_latest` or `get_series`. Results prioritize whole query words in names, then names matching every word by its start, joined words or a plural, then descriptions holding every word whole, singular or plural (never a part of a word or a typo), then names with a typo. Word order does not matter. Descriptions provide cohort terminology and formulas. The decoded q parameter is limited to {MAX_INPUT_BYTES} UTF-8 bytes."))
+            .description(&format!("Find on-chain metrics by plain words: MVRV, realized price, SOPR, NUPL, supply held by long-term or short-term holders, coin age, addresses by balance, hashrate, fees, volume, and thousands more. Start here for any metric question: it returns the series ids to read with `GET /api/series/{{series}}/{{index}}/latest` or `GET /api/series/{{series}}/{{index}}`. Results prioritize whole query words in names, then names matching every word by its start, joined words or a plural, then descriptions holding every word whole, singular or plural (never a part of a word or a typo), then names with a typo. Word order does not matter. Descriptions provide cohort terminology and formulas. The decoded q parameter is limited to {MAX_INPUT_BYTES} UTF-8 bytes."))
             .json_response::<Vec<SeriesName>>().not_modified(),
     )).api_route("/api/series/{series}", get_with(
         async |headers: HeaderMap, uri: Uri, _: Empty, RequestState(state): RequestState, Path(path): Path<SeriesParam>| -> Result<Response> {
@@ -369,7 +369,7 @@ pub(super) fn add_routes(router: ApiRouter<AppState>) -> ApiRouter<AppState> {
                 .into_response()
         },
         |op| op.id("get_series").tag(tags::SERIES).summary("Get series data")
-            .description("History of an on-chain metric, by the series id from `search_series`: rows selected by a range of positions, dates or timestamps, as JSON or CSV.")
+            .description("History of an on-chain metric, by the series id from `GET /api/series/search`: rows selected by a range of positions, dates or timestamps, as JSON or CSV.")
             .json_response::<SeriesData>().csv_response().not_modified().not_found(),
     )).api_route("/api/series/{series}/{index}/data", get_with(
         async |headers: HeaderMap, uri: Uri, RequestState(state): RequestState, Path(path): Path<SeriesNameWithIndex>,
@@ -389,7 +389,7 @@ pub(super) fn add_routes(router: ApiRouter<AppState>) -> ApiRouter<AppState> {
             serve_latest(state, &headers, &uri, path.series, path.index).await
         },
         |op| op.id("get_series_latest").tag(tags::SERIES).summary("Get latest series value")
-            .description("Current value of an on-chain metric, by the series id from `search_series`. Returns the value alone, not inside a SeriesData object.")
+            .description("Current value of an on-chain metric, by the series id from `GET /api/series/search`. Returns the value alone, not inside a SeriesData object.")
             .json_response::<Value>().not_modified().not_found(),
     )).api_route("/api/series/{series}/{index}/len", get_with(
         async |headers: HeaderMap, uri: Uri, _: Empty, RequestState(state): RequestState, Path(path): Path<SeriesNameWithIndex>| {
@@ -412,14 +412,14 @@ pub(super) fn add_routes(router: ApiRouter<AppState>) -> ApiRouter<AppState> {
         },
         |op| op.id("get_series_bulk").tag(tags::SERIES).summary("Bulk series data").not_found()
             .description("Fetch multiple series in a single request. Supports filtering by index and date range. \
-                Returns an array of SeriesData objects. For a single series, use `get_series` instead.")
+                Returns an array of SeriesData objects. For a single series, use `GET /api/series/{series}/{index}` instead.")
             .json_response::<Vec<SeriesData>>().csv_response().not_modified(),
     )).api_route("/api/series/compute", get_with(
         async |headers: HeaderMap, uri: Uri, Query(params): Query<ComputeSelection>, RequestState(state): RequestState| -> Response {
             serve_compute(state, &headers, &uri, params).await.into_response()
         },
         |op| op.id("compute_series").tag(tags::SERIES).summary("Compute a formula over series").not_found()
-            .description(&format!("Evaluates a formula over series ids from `search_series`, on the server, on one index and range (rows selected as `get_series` selects them). \
+            .description(&format!("Evaluates a formula over series ids from `GET /api/series/search`, on the server, on one index and range (rows selected as `GET /api/series/{{series}}/{{index}}` selects them). \
                 Row by row: numbers, `+ - * / ^`, comparisons `< > <= >= == !=` (true or false; arithmetic reads true as 1; they don't chain: `(a < x) * (x < b)` is true where both hold), `abs`, `log`, `log10`, `sqrt`, `exp`, \
                 `min(a, b)`, `max(a, b)`, `sma(x, n)`, `lag(x, n)`, `change(x, n)` (`n` rows back; earlier rows are read for them), `cumsum(x)` (from the range's start), \
                 `cummax(x)` and `cummin(x)` (the highest or lowest since the series began). \
