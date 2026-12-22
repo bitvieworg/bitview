@@ -118,7 +118,7 @@ jiff = { version = "1.0.2", features = ["perf-inline", "tz-system"], default-fea
 libc = "0.2"
 log = "0.4.34"
 lsm-tree = { package = "bitview_lsm_tree", path = "crates/lsm-tree", version = "0.14.0" }
-lz4_flex = { version = "=0.13.2", default-features = false }
+lz4_flex = { version = "0.13.2", default-features = false }
 memchr = "2.8.3"
 memmap2 = "0.9.12"
 parking_lot = "0.12.5"
