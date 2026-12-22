@@ -65,8 +65,6 @@ let names = new Map();
 const list = new Intl.ListFormat("en-GB");
 const tally = (/** @type {Counts} */ counts) => list.format(Object.entries(counts).map(([slug, [matched, held]]) => `${matched} of ${names.get(slug) ?? slug}'s ${held}`));
 
-/** The group a pool's block at a height was built in, if any. */
-export const groupAt = (/** @type {string} */ slug, /** @type {number} */ height) => GROUPS.find(({ members: { [slug]: span } }) => span && height >= span[0] && height < (span[1] ?? Infinity));
 /** The groups the table puts a pool in, each with its heights there: first the one it is in now, or was in last. */
 export const placesOf = (/** @type {string} */ slug) => GROUPS.flatMap((group) => (group.members[slug] ? [{ group, span: group.members[slug] }] : [])).sort((a, b) => b.span[0] - a.span[0]);
 /** The groups a pool is counted apart from though some of its blocks matched their jobs, each with that count. */
@@ -79,7 +77,7 @@ const below = new Map();
 async function since() {
   const marks = GROUPS.flatMap((g) => Object.entries(g.members).flatMap(([slug, span]) => span.filter(Boolean).map((height) => ({ slug, key: `${slug}@${height}`, before: `/api/series/${counted(slug)}/height?start=${/** @type {number} */ (height) - 1}&end=${height}` }))));
   const slugs = [...new Set(marks.map((m) => m.slug))];
-  const [latest, ...then] = await Promise.all([data.bulk(slugs.map(counted), "height", "&start=-1"), ...marks.map(({ key, before }) => below.get(key) ?? /** @type {Promise<number>} */ (below.set(key, data.get(before).then((r) => r.data[0])).get(key)))]);
+  const [latest, ...then] = await Promise.all([data.bulk(slugs.map(counted), "height", "&start=-1"), ...marks.map(({ key, before }) => below.get(key) ?? /** @type {Promise<number>} */ (below.set(key, data.get(before).then((r) => r.data[0]).catch((error) => (below.delete(key), Promise.reject(error)))).get(key)))]);
   const now = new Map(slugs.map((slug, i) => [slug, latest[i].data[0]])), counts = new Map(marks.map(({ slug, key }, i) => [key, now.get(slug) - then[i]]));
   return (/** @type {string} */ slug, /** @type {number | undefined} */ height) => (height === undefined ? 0 : height ? /** @type {number} */ (counts.get(`${slug}@${height}`)) : Infinity);
 }

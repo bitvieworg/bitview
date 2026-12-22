@@ -6,17 +6,19 @@ import { dayDate, get, tagText } from "./data.js";
 
 /**
  * Each pool's own colour, as its logo draws it (pools whose logo is black and white have none and stay neutral). It is
- * the colour visitors already know the pool by, so a pool and every builder that is a pool wear it everywhere. Luxor's
- * yellow is MARA's and SpiderPool's, and Braiins's teal is ViaBTC's, so both are drawn darker: they often stand side by side.
+ * the colour visitors already know the pool by, so a pool and every builder that is a pool wear it everywhere. Logos
+ * near one another in colour are told apart by lightness, since they often stand side by side: of the four ambers SpiderPool is the
+ * lightest yellow, WhitePool ivory, MARA deep gold and Luxor brown; Braiins's teal is darker than ViaBTC's, SECPOOL's violet lighter
+ * than F2Pool's blue. BTC Guild and GHash.IO left no logo: each has a colour of its own here, for the years they led.
  */
 const BRAND = {
   "1thash": "#2d5df9", antpool: "#10ac7c", arkpool: "#e9de26", binancepool: "#f0b90b", bitcoincom: "#00c58a", bitfufupool: "#f6ac00", bitfury: "#eabd26",
-  braiinspool: "#007d87", braiinssolo: "#007d87", btclab: "#fc941c", btctop: "#3490be", cloverpool: "#5e9d31", dmnd: "#ee4136", emcdpool: "#573fdd",
-  est3lar: "#ca2121", f2pool: "#4062ff", foundryusa: "#ff8200", huobipool: "#27abe0", innopolistech: "#ff3333", kucoinpool: "#54ac93", luxor: "#835b00",
-  marapool: "#f2a900", maxipool: "#f99f00", minerium: "#053ea1", miningsquared: "#ffb900", mononaut: "#22676d", neopool: "#189cd8", nicehash: "#fbc241",
+  braiinspool: "#007d87", braiinssolo: "#007d87", btcguild: "#b9aea2", btclab: "#fc941c", btctop: "#3490be", cloverpool: "#5e9d31", dmnd: "#ee4136", emcdpool: "#573fdd",
+  est3lar: "#ca2121", f2pool: "#4062ff", foundryusa: "#ff8200", ghashio: "#d8708f", huobipool: "#27abe0", innopolistech: "#ff3333", kucoinpool: "#54ac93", luxor: "#8a5a00",
+  marapool: "#cf8a00", maxipool: "#f99f00", minerium: "#053ea1", miningsquared: "#ffb900", mononaut: "#22676d", neopool: "#189cd8", nicehash: "#fbc241",
   ocean: "#72bbff", okexpool: "#003af2", okkong: "#f9c300", pegapool: "#0fcb97", phoenix: "#ca5001", poolin: "#036eb7", publicpool: "#f39951",
-  rawpool: "#004bf2", sbicrypto: "#0065f5", secpool: "#734ef7", sigmapoolcom: "#5743a5", solopoolcom: "#fa7902", spiderpool: "#ffbe1e", terrapool: "#189c49",
-  titan: "#304ffe", trustpool: "#2081ff", ultimuspool: "#1652ee", viabtc: "#52cbca", wayicn: "#0072ef", whitepool: "#eabc4c", wiz: "#3200d9",
+  rawpool: "#004bf2", sbicrypto: "#0065f5", secpool: "#9a68ff", sigmapoolcom: "#5743a5", solopoolcom: "#fa7902", spiderpool: "#ffd02e", terrapool: "#189c49",
+  titan: "#304ffe", trustpool: "#2081ff", ultimuspool: "#1652ee", viabtc: "#52cbca", wayicn: "#0072ef", whitepool: "#efe2bd", wiz: "#3200d9",
 };
 /** A pool's colour class (`--c`, and `--c-ink` for what is written on it), or "rest" for a pool without one. */
 export const tint = (/** @type {string} */ slug) => (slug in BRAND ? `c-${slug}` : "rest");
@@ -24,7 +26,7 @@ export const tint = (/** @type {string} */ slug) => (slug in BRAND ? `c-${slug}`
 // on the ground it is drawn on; ink, for the tiles it is written on, is white on a dark colour and black on a light one.)
 const tints = new CSSStyleSheet();
 tints.replaceSync(Object.entries(BRAND).map(([slug, hex]) => `.c-${slug}{--brand:${hex}}`).join("") +
-  `${Object.keys(BRAND).map((slug) => `.c-${slug}`).join(",")}{--c:light-dark(oklch(from var(--brand) clamp(.45,l,.58) max(c,.105) h),oklch(from var(--brand) clamp(.52,l,.695) max(c,.105) h));--c-ink:oklch(from var(--brand) clamp(0,(.66 - clamp(.52,l,.695)) * 1000,1) 0 0)}`);
+  `${Object.keys(BRAND).map((slug) => `.c-${slug}`).join(",")}{--c:light-dark(oklch(from var(--brand) clamp(.45,l,.58) max(c,.105) h),oklch(from var(--brand) clamp(.5,l,.9) c h));--c-ink:oklch(from var(--brand) clamp(0,(.655 - clamp(.5,l,.9)) * 1000,1) 0 0)}`);
 document.adoptedStyleSheets.push(tints);
 
 /**
@@ -60,7 +62,7 @@ export const short = (/** @type {number} */ v) => (v >= 1e6 ? `${(v / 1e6).toFix
 export const hashrate = (/** @type {number} */ v) => `${(v / 1e18).toFixed(v >= 1e20 ? 0 : 1)} EH/s`;
 const ago = (/** @type {number} */ seconds) => {
   const s = Math.max(0, Date.now() / 1000 - seconds);
-  return s < 90 ? "just now" : s < 3570 ? `${Math.round(s / 60)} min ago` : s < 172800 ? `${Math.round(s / 3600)} h ago` : `${Math.round(s / 86400)} d ago`;
+  return s < 90 ? "just now" : s < 5970 ? `${Math.round(s / 60)} min ago` : s < 172800 ? `${Math.round(s / 3600)} h ago` : `${Math.round(s / 86400)} d ago`;
 };
 export const monthYear = (/** @type {Date} */ d) => d.toLocaleDateString("en-US", { month: "short", year: "numeric", timeZone: "UTC" });
 export const fullDate = (/** @type {Date} */ d) => d.toLocaleDateString("en-US", { day: "numeric", month: "short", year: "numeric", timeZone: "UTC" });
@@ -71,59 +73,76 @@ export const poolHref = (/** @type {string} */ slug) => `/miners/${slug}/`;
 /** The pool this address names, or none on the main page. */
 export const slugHere = location.pathname.match(/^\/miners\/([a-z0-9]+)\/?$/)?.[1];
 
-/** A pool's mark: its logo for the ground it sits on, or its initials where it has none. */
-export function logo(/** @type {string} */ slug, /** @type {string} */ name, ground = /** @type {"auto" | "dark"} */ ("auto")) {
+/** Logos that fill their whole shape: cut out in one colour each would be a blob, so they keep their own colours everywhere. */
+const SOLID = new Set(["bitcoincom", "braiinspool", "braiinssolo", "f2pool", "gdpool", "marapool", "miningsquared", "mononaut", "neopool", "okkong", "poolin", "publicpool", "rawpool", "secpool", "spiderpool", "wiz"]);
+/**
+ * A pool's mark: its logo for the ground it sits on, or its initials where it has none. On the pool's own colour ("tint"), where the
+ * logo would melt into it, the logo is cut out in the ink written there.
+ */
+export function logo(/** @type {string} */ slug, /** @type {string} */ name, ground = /** @type {"auto" | "dark" | "tint"} */ ("auto")) {
   if (!LOGOS.has(slug) || slug === "unknown" || slug === "default") {
     const words = name.replace(/[^A-Za-z0-9 ]/g, "").replace(/([a-z])([A-Z])/g, "$1 $2").split(/\s+/).filter(Boolean), one = words[0] ?? "?";
-    return el("span", { className: "logo initials", ariaHidden: "true" }, (words.length > 1 ? words.map((w) => w[0]).join("") : one.slice(0, 2)).slice(0, 2).toUpperCase());
+    return el("span", { className: `logo initials${ground === "tint" ? " inked" : ""}`, ariaHidden: "true" }, (words.length > 1 ? words.map((w) => w[0]).join("") : one.slice(0, 2)).slice(0, 2).toUpperCase());
   }
   const dark = logoFile(slug, false);
+  if (ground === "tint" && !SOLID.has(slug)) return el("i", { className: "logo cut", style: { "--logo": `url("${dark}")` } });
   return el("picture", { className: "logo" }, ground === "auto" && LIGHT.has(slug) && el("source", { media: "(prefers-color-scheme: light)", srcset: logoFile(slug, true) }), el("img", { src: dark, alt: "", loading: "lazy", decoding: "async" }));
 }
+
+/**
+ * A picture whose marks are too small for a finger: whichever is under it is read out by `show` (-1: none), and stays read once the
+ * finger lifts, so its line can be pressed. A mouse reads as it moves and lets go as it leaves; the arrow keys step from `start`.
+ * `at` finds the mark at a point of the picture, in its own pixels.
+ */
+export function reads(/** @type {HTMLElement} */ node, /** @type {{ label: string, count: () => number, start: () => number, at: (x: number, y: number) => number, show: (i: number) => void, row?: () => number }} */ o) {
+  let on = -1;
+  const told = () => ((node.ariaValueNow = String((on < 0 ? o.start() : on) + 1)), (node.ariaValueMax = String(o.count())));
+  const go = (/** @type {number} */ i) => i !== on && (o.show((on = i)), told());
+  const point = (/** @type {PointerEvent} */ event) => {
+    const box = node.getBoundingClientRect(), i = o.at(event.clientX - box.left, event.clientY - box.top);
+    if (i >= 0 && i < o.count()) go(i);
+  };
+  (node.tabIndex = 0), (node.role = "slider"), (node.ariaLabel = o.label), (node.ariaValueMin = "1"), told(), node.classList.add("reads");
+  node.addEventListener("pointerdown", point), node.addEventListener("pointermove", point);
+  node.addEventListener("pointerleave", (event) => event.pointerType === "mouse" && go(-1));
+  node.addEventListener("keydown", (event) => {
+    const row = o.row?.() ?? 0, by = { ArrowLeft: -1, ArrowRight: 1, ArrowUp: -row, ArrowDown: row }[event.key];
+    if (event.key === "Escape") return go(-1);
+    if (!by) return;
+    event.preventDefault(), go(on < 0 ? o.start() : Math.max(0, Math.min(o.count() - 1, on + by)));
+  });
+  return () => ((on = -2), go(-1));
+}
+/** The line a picture is read in: its words at rest, or the mark read. */
+export const reading = (/** @type {string} */ cls = "") => el("p", { className: `reading ${cls}`, ariaLive: "polite" });
 
 /** A time as "12 min ago" (or "12 min"), kept current by `live`. */
 export const when = (/** @type {number} */ time, bare = false) => el("span", { className: "ago", "data-at": time, "data-bare": bare ? "" : null }, bare ? ago(time).replace(" ago", "") : ago(time));
 
 /**
- * Calls `onBlock` with the tip's height each time the chain grows, and keeps every `when` on the page current. A
- * failure is logged once, until a tick goes through again.
+ * Asks for the tip every five seconds and calls `onBlock` with its height each time the chain has grown, and with whether the page
+ * watched all along (not hidden, not cut off since the last answer). Keeps every `when` on the page current. A failure is logged
+ * once and told to `onLost`, until an answer comes again; a block whose reading failed, or that `onBlock` returns false for, not there yet, is asked for again.
  */
-export function live(/** @type {(height: number) => unknown} */ onBlock, /** @type {number} */ from) {
-  let tip = from, failing = false;
-  setInterval(async () => {
-    if (document.hidden) return;
+export function live(/** @type {(height: number, watched: boolean) => unknown} */ onBlock, /** @type {number} */ from, /** @type {(lost: boolean) => void} */ onLost = () => {}) {
+  let tip = from, failing = false, heard = Date.now(), asking = false;
+  const ask = async () => {
+    if (document.hidden || asking) return;
+    asking = true;
     for (const node of /** @type {NodeListOf<HTMLElement>} */ (document.querySelectorAll("[data-at]"))) node.textContent = "bare" in node.dataset ? ago(Number(node.dataset.at)).replace(" ago", "") : ago(Number(node.dataset.at));
     try {
-      const height = await get("/api/blocks/tip/height");
-      if (height > tip) await onBlock((tip = height));
-      failing = false;
+      const height = await get("/api/blocks/tip/height"), watched = Date.now() - heard < 30_000;
+      if (height > tip && (await onBlock(height, watched)) !== false) tip = height;
+      heard = Date.now();
+      if (failing) (failing = false), onLost(false);
     } catch (error) {
-      if (!failing) (failing = true), console.error(error);
+      if (!failing) (failing = true), console.error(error), onLost(true);
+    } finally {
+      asking = false;
     }
-  }, 15_000);
-}
-
-/** A sideways list of blocks, newest first, that asks for older ones as its end comes into view and takes new ones at its start. */
-export function blockRow(/** @type {string} */ cls, /** @type {string} */ label, /** @type {any[]} */ first, /** @type {(height: number) => Promise<any[]>} */ older, /** @type {(block: any) => HTMLElement} */ item, /** @type {HTMLElement} */ lead) {
-  const list = el("ol", { className: cls, tabIndex: 0, ariaLabel: label }, lead, first.map(item)), more = el("li", { className: "more", ariaHidden: "true" });
-  let newest = first[0]?.height ?? 0, oldest = first.at(-1)?.height ?? 0, busy = false;
-  list.append(more);
-  new IntersectionObserver(async ([entry]) => {
-    if (!entry.isIntersecting || busy || oldest <= 0 || list.children.length > 200) return;
-    busy = true;
-    const next = await older(oldest - 1);
-    if (next.length) more.before(...next.map(item)), (oldest = next.at(-1).height);
-    else more.remove();
-    busy = false;
-  }, { root: list, rootMargin: "0px 600px 0px 0px" }).observe(more);
-  return Object.assign(list, { add: (/** @type {any[]} */ blocks) => {
-    const fresh = blocks.filter((b) => b.height > newest);
-    if (!fresh.length) return;
-    const items = fresh.map((b) => Object.assign(item(b), { className: "new" }));
-    // (A row may open with a card of its own, the block not found yet: new blocks land after it.)
-    lead ? lead.after(...items) : list.prepend(...items);
-    newest = fresh[0].height;
-  } });
+  };
+  setInterval(ask, 5000);
+  document.addEventListener("visibilitychange", ask);
 }
 
 /** What a full block (the API's) says in a line or two. */

@@ -22,11 +22,11 @@ const quarter = (/** @type {number[]} */ ...sizes) => Math.floor(Math.min(...siz
 /**
  * The signature: a time frame's pools in a row, each falling into the builder whose templates it mines on. The
  * builders stand below as blocks as wide as their share, so pools that share one builder are seen to merge, and a new
- * block can be dropped from its pool into its builder. With `focus`, one pool's ribbon is drawn at full strength.
+ * block can be dropped from its pool into its builder. The ribbon of `focus`, the page's pool, is drawn at full strength.
  * Every drawn thing is a mark: a key, the numbers it is drawn from, and how to paint them, so a change of shares is
  * painted as a move from the numbers on screen to the new ones.
  */
-export function flow(/** @type {HTMLElement} */ host, /** @type {() => Frame} */ current, focus = "") {
+export function flow(/** @type {HTMLElement} */ host, /** @type {() => Frame} */ current, /** @type {string} */ focus) {
   // (pour: a vertical fade, for a pool's colour running on into its builder's block and mixing into it.)
   const pour = `pour-${++flows}`, fade = svg("defs", {}, svg("linearGradient", { id: `${pour}-g`, x2: 0, y2: 1 }, svg("stop", { "stop-color": "#fff" }), svg("stop", { offset: 1, "stop-color": "#000" })), svg("mask", { id: pour, maskContentUnits: "objectBoundingBox" }, svg("rect", { width: 1, height: 1, fill: `url(#${pour}-g)` })));
   const plot = svg("svg", { class: "ribbons", "aria-hidden": "true" }), cells = el("ol", { className: "cells" }), head = el("p", { className: "tier" }), base = el("p", { className: "tier base" });
@@ -68,18 +68,10 @@ export function flow(/** @type {HTMLElement} */ host, /** @type {() => Frame} */
     // means a shared template. The blocks before them share what room the gaps leave.
     const rest = groups.at(-1)?.slug === "" ? groups.at(-1) : null, merged = rest ? groups.slice(0, -1) : groups, joints = merged.reduce((n, g) => n + g.parts.length, 0);
     // (APART: the gutter before the builders apart, room for the names standing under the narrow blocks before them.)
-    // A pool on another builder's templates is drawn at least MIN wide, so its merge is seen, and stands under its own
-    // mark: its bar takes a mark's width (SLOT) in the row of pools, and its stream converges into the builder below.
-    // (extra: what those slots add to the row of pools, taken from every share alike, so all widths stay true to scale.)
-    const MIN = big ? 6 : 4, SLOT = LOGO + 6, joining = (/** @type {typeof groups[number]} */ g) => (g.by ? g.parts.filter((p) => p.slug && p.slug !== g.slug) : []);
-    // (The slots are given only where they cost no builder its name in its block.)
-    const slotted = (/** @type {typeof groups[number]} */ g, /** @type {typeof g.parts[number]} */ p) => !focus && LOGOS.has(p.slug) && joining(g).includes(p);
-    const slotsOf = (/** @type {typeof groups[number]} */ g, /** @type {number} */ k) => g.parts.reduce((sum, p) => sum + (slotted(g, p) ? Math.max(0, SLOT - Math.max(MIN, p.share * k)) : 0), 0), allSlots = (/** @type {number} */ k) => merged.reduce((sum, g) => sum + slotsOf(g, k), 0);
-    const APART = rest ? (big ? 8 : 20) : 0, row = wide - (groups.reduce((n, g) => n + g.parts.length, 0) - 1) * GAP - APART, slim = row - allSlots(row - allSlots(row));
-    const needs = (/** @type {typeof groups[number]} */ g) => Math.max(FIT, worded(g.name)), slots = merged.every((g) => needs(g) > g.share * row || needs(g) <= g.share * slim), k = slots ? slim : row, wider = row - k;
-    const marksJoin = (/** @type {typeof groups[number]} */ g, /** @type {typeof g.parts[number]} */ p) => slots && slotted(g, p), extraOf = (/** @type {typeof groups[number]} */ g) => (slots ? slotsOf(g, k) : 0);
-    // (A group's slots widen the gap after its block by as much, so every block past it lines up under its pools again.)
-    const between = rest ? (GAP * (joints - 1)) / Math.max(1, merged.length - 1) : (wide - k - wider) / Math.max(1, groups.length - 1);
+    // A pool on another builder's templates is drawn at least MIN wide, so its merge is seen.
+    const MIN = big ? 6 : 4, joining = (/** @type {typeof groups[number]} */ g) => (g.by ? g.parts.filter((p) => p.slug && p.slug !== g.slug) : []);
+    const APART = rest ? (big ? 8 : 20) : 0, k = wide - (groups.reduce((n, g) => n + g.parts.length, 0) - 1) * GAP - APART;
+    const between = rest ? (GAP * (joints - 1)) / Math.max(1, merged.length - 1) : (wide - k) / Math.max(1, groups.length - 1);
     (y1 = y0 + BAR), (tall = y1 + (roomy ? 96 : 54));
     const mid = (y1 + tall) / 2, floor = tall + CELL;
     /** Where a block's figure may stand: its width less padding and the streams of pools joining it along its right edge. */
@@ -102,16 +94,12 @@ export function flow(/** @type {HTMLElement} */ host, /** @type {() => Frame} */
       const joiners = joining(g), widths = g.parts.map((p) => (joiners.includes(p) ? Math.max(MIN, p.share * k) : p.share * k)), most = widths.indexOf(Math.max(...widths));
       widths[most] -= widths.reduce((sum, w) => sum + w, 0) - g.share * k;
       for (const [n, p] of g.parts.entries()) {
-        // (A joining pool wears its mark whatever its width, its bar centred in a mark's width.)
-        const joins = marksJoin(g, p), inset = joins ? Math.max(0, SLOT - widths[n]) / 2 : 0;
-        above += inset;
         // (A pool on another builder's templates keeps its own colour until it pours into the builder's, so the merge is seen.)
-        const own = g.by && p.slug !== g.slug && p.slug ? `${tint(p.slug)}${g.top ? " lead" : ""}` : g.cls, part = widths[n], here = focus && p.slug === focus, cls = here ? `${own} focus` : own, until = p.past;
+        const own = g.by && p.slug !== g.slug && p.slug ? `${tint(p.slug)}${g.top ? " lead" : ""}` : g.cls, part = widths[n], here = p.slug === focus, cls = here ? `${own} focus` : own, until = p.past;
         const bar = svg("rect", { class: `from ${cls}`, y: y0, height: BAR, rx: 1.5 }), band = svg("path", { class: `ribbon ${cls}` });
-        const marked = LOGOS.has(p.slug) && (focus ? here : part >= 15 || joins), size = marked ? (focus || joins ? LOGO : Math.min(LOGO, part)) : 0, mark = marked ? svg("image", { href: logoFile(p.slug, false), y: LOGO - size, width: size, height: size }) : null;
-        // A pool is named in place where its name fits beside its mark, unless its own block below names it; any pool is
-        // named above the chart when pointed at or tapped.
-        const told = p.name && !until ? wideOf(label, p.name) : 0, gap = size ? 5 : 0, text = told && (focus ? here : part >= size + gap + told + 6 && (p.slug !== g.slug || g === rest)) ? svg("text", { class: "name", y: LOGO - 5 }, p.name) : null, set = size + (text ? gap + told : 0);
+        const marked = LOGOS.has(p.slug) && here, size = marked ? LOGO : 0, mark = marked ? svg("image", { href: logoFile(p.slug, false), y: LOGO - size, width: size, height: size }) : null;
+        // The page's pool is named in place beside its mark; any pool is named above the chart when pointed at or tapped.
+        const told = p.name && !until ? wideOf(label, p.name) : 0, gap = size ? 5 : 0, text = told && here ? svg("text", { class: "name", y: LOGO - 5 }, p.name) : null, set = size + (text ? gap + told : 0);
         // (A pool on another builder's templates runs on into the builder's block, fading into its colour: it pours in.)
         const tip = own !== g.cls ? svg("path", { class: `ribbon ${cls}`, mask: `url(#${pour})` }) : null, TIP = (floor - tall) * 0.4;
         bands.push(band), over.push(bar, ...(tip ? [tip] : []), ...(mark ? [mark] : []), ...(text ? [text] : []));
@@ -130,12 +118,12 @@ export function flow(/** @type {HTMLElement} */ host, /** @type {() => Frame} */
           mark?.setAttribute("x", String(x)), text?.setAttribute("x", String(x + size + gap));
         } });
         if (!until) ways.set(p.slug, { from: above + part / 2, to: lands + part / 2, block: box ?? /** @type {SVGElement} */ (column), band });
-        (above += part + inset + GAP), (lands += part);
+        (above += part + GAP), (lands += part);
       }
     };
     for (const g of groups) {
       if (g === rest) break;
-      const width = g.share * k, mates = (g.slug ? g.parts : folded).filter((p) => p.slug !== g.slug && p.slug !== "unknown" && !p.past), others = g.slug ? mates.length : 0, share = focus && g.slug === focus && !others ? pct(g.share, 1) : (said.get(g.slug) ?? pct(g.share)), name = others ? `${g.name} +\u00a0${others}` : g.name;
+      const width = g.share * k, mates = (g.slug ? g.parts : folded).filter((p) => p.slug !== g.slug && p.slug !== "unknown" && !p.past), others = g.slug ? mates.length : 0, share = g.slug === focus && !others ? pct(g.share, 1) : (said.get(g.slug) ?? pct(g.share)), name = others ? `${g.name} +\u00a0${others}` : g.name;
       // (Which pools a block stands for, by name: those on a builder's templates, or the largest of the rest.)
       const who = g.slug ? mates.map((p) => p.name).join(", ") : `${mates.slice(0, 3).map((p) => p.name).join(", ")}${mates.length > 3 ? ` and ${mates.length - 3} more` : ""}`;
       const size = g.top && width >= FIT ? large : small, fits = room(g) >= size * em(share), worded2 = fits && worded(name) <= width, under = g.slug && g.slug !== "unknown" && !worded2, inner = under ? [] : [fits ? el("strong", { style: { "font-size": `${size}px` } }, share) : null, el("span", { className: "names" }, el("b", {}, worded2 ? name : ""), worded2 && who && width >= 84 ? el("small", {}, who) : null)];
@@ -152,7 +140,7 @@ export function flow(/** @type {HTMLElement} */ host, /** @type {() => Frame} */
       } });
       if (g.top) edge = below + width;
       fall(g, box, below);
-      below += width + between + extraOf(g);
+      below += width + between;
     }
     // Under the blocks, a bracket over the two largest builders says what they wrote: the page's sentence, read on the
     // chart; another over the builders apart says how many they are and what they wrote together.

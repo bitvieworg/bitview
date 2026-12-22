@@ -12,10 +12,8 @@
   --tile-line: rgb(255 255 255 / 0.09);
   --shared: light-dark(#cf4a0c, #ef6a1d);
   --rest: light-dark(#a39b8f, #5d564d);
-  --live: #d42c20;
   --warn: #f2c94c;
   --gutter: 16px;
-  --labels: 164px;
   --ease-out: cubic-bezier(0.23, 1, 0.32, 1);
   --display: "Bricolage Grotesque", "Bricolage Grotesque Fallback", Inter, "Inter Fallback", sans-serif;
   --display-weight: 800;
@@ -24,7 +22,6 @@
   --ui: Inter, "Inter Fallback", system-ui, sans-serif;
   @media (width >= 700px) {
     --gutter: 40px;
-    --labels: 232px;
   }
 }
 @font-face {
@@ -108,25 +105,6 @@ main {
       color: var(--ink);
     }
   }
-  .tip {
-    display: flex;
-    align-items: center;
-    gap: 6px;
-    min-height: 44px;
-    font: 500 12px var(--mono);
-    text-decoration: none;
-    color: var(--soft);
-    b {
-      font-weight: 500;
-      color: var(--ink);
-    }
-    i {
-      width: 7px;
-      height: 7px;
-      border-radius: 50%;
-      background: light-dark(#0c7642, #3ccf7c);
-    }
-  }
 }
 section {
   & + section {
@@ -143,33 +121,6 @@ section {
   gap: 6px 12px;
   min-height: 36px;
   margin-bottom: 8px;
-  h2 {
-    font: 700 20px/1.2 var(--ui);
-    letter-spacing: -0.015em;
-  }
-  .sub {
-    color: var(--soft);
-    font-size: 12.5px;
-  }
-  .live {
-    display: inline-flex;
-    align-items: center;
-    gap: 5px;
-    padding: 3px 8px 3px 7px;
-    border-radius: 6px;
-    background: var(--live);
-    color: #fff;
-    font: 700 11px/1.3 var(--ui);
-    letter-spacing: 0.04em;
-    text-transform: uppercase;
-    &::before {
-      content: "";
-      width: 6px;
-      height: 6px;
-      border-radius: 50%;
-      background: currentColor;
-    }
-  }
 }
 .label {
   font-size: 12.5px;
@@ -204,7 +155,6 @@ section {
   }
 }
 .machine,
-.board,
 .card {
   color-scheme: dark;
   background: var(--tile);
@@ -226,12 +176,20 @@ section {
     height: 100%;
     object-fit: contain;
   }
+  &.initials.inked {
+    background: color-mix(in srgb, var(--c-ink) 14%, transparent);
+    color: var(--c-ink);
+  }
+  &.cut {
+    background: var(--c-ink);
+    mask: var(--logo) center / contain no-repeat;
+  }
   &.initials {
     display: grid;
     place-items: center;
     border-radius: 26%;
     background: rgb(255 255 255 / 0.1);
-    font: 600 11px/1 var(--mono);
+    font: 600 12px/1 var(--mono);
     letter-spacing: -0.04em;
     color: var(--tile-soft);
   }
@@ -244,10 +202,6 @@ section {
     color: var(--ink);
     font-weight: 700;
   }
-}
-p.finding {
-  margin-bottom: 14px;
-  font-size: 16px;
 }
 h1.finding {
   flex: 1 1 280px;
@@ -498,114 +452,6 @@ h2 {
   }
 }
 
-.behind {
-  margin-top: 14px;
-  color: var(--soft);
-  .note {
-    margin-top: 0;
-  }
-  b,
-  a {
-    color: var(--ink);
-  }
-}
-.board {
-  padding: 8px 16px 14px;
-  border-radius: 18px;
-  .shelf-head {
-    margin-bottom: 0;
-    .sub {
-      color: var(--tile-soft);
-    }
-    h2 {
-      font-size: 14px;
-      letter-spacing: 0;
-    }
-  }
-  .note {
-    color: var(--tile-soft);
-    b {
-      color: var(--tile-ink);
-    }
-  }
-}
-.rank {
-  &.rest {
-    --c: var(--tile-soft);
-  }
-  & + .rank {
-    border-top: 1px solid var(--tile-line);
-  }
-}
-.portrait {
-  display: grid;
-  grid-template: "n logo name pct" auto "n logo sub sub" auto / 22px 28px minmax(0, 1fr) auto;
-  align-content: center;
-  align-items: center;
-  gap: 1px 10px;
-  min-height: 56px;
-  padding: 7px 0;
-  color: inherit;
-  text-decoration: none;
-  &:focus-visible {
-    outline-offset: -2px;
-  }
-  .n {
-    grid-area: n;
-    font: var(--display-weight) 20px/1 var(--display);
-    color: var(--c);
-  }
-  .logo {
-    grid-area: logo;
-    width: 28px;
-    height: 28px;
-  }
-  b {
-    grid-area: name;
-    overflow: hidden;
-    font: 600 14.5px/1.3 var(--ui);
-    white-space: nowrap;
-    text-overflow: ellipsis;
-    i {
-      font-style: normal;
-      color: var(--c);
-    }
-  }
-  strong {
-    grid-area: pct;
-    font: var(--display-weight) 19px/1.1 var(--display);
-    font-variant-numeric: tabular-nums;
-    letter-spacing: -0.02em;
-  }
-  small {
-    grid-area: sub;
-    font-size: 12px;
-    font-variant-numeric: tabular-nums;
-    color: var(--tile-soft);
-  }
-  &.plain {
-    grid-template: "name pct" auto "sub sub" auto / minmax(0, 1fr) auto;
-  }
-}
-.halfway {
-  display: flex;
-  align-items: center;
-  gap: 8px;
-  height: 26px;
-  font: 600 11.5px/1 var(--ui);
-  color: var(--tile-ink);
-  b {
-    order: 2;
-    font: 600 12px var(--mono);
-  }
-  &::after {
-    content: "";
-    flex: 1;
-    order: 1;
-    border-top: 1px solid currentColor;
-  }
-}
-
 .card {
   display: grid;
   align-content: start;
@@ -643,95 +489,14 @@ h2 {
   gap: 12px;
   @media (width >= 900px) {
     grid-template-columns: repeat(4, minmax(0, 1fr));
-    &.three {
-      grid-template-columns: repeat(3, minmax(0, 1fr));
-    }
   }
-  &.two,
-  &.three {
+  &.two {
     @media (width < 900px) {
       grid-template-columns: minmax(0, 1fr);
     }
   }
   &.two {
     grid-template-columns: repeat(auto-fit, minmax(min(100%, 420px), 1fr));
-  }
-}
-
-/* Every time frame as one bar, on a tile. */
-.lucky {
-  grid-template-rows: none;
-  strong {
-    font-size: 22px;
-    margin-bottom: 8px;
-  }
-}
-.frames-all {
-  display: grid;
-  gap: 9px;
-  .row {
-    display: grid;
-    grid-template-columns: 52px minmax(0, 1fr) 3ch;
-    min-height: 34px;
-    align-items: center;
-    gap: 8px;
-    &.scale {
-      min-height: 0;
-      margin-bottom: -6px;
-    }
-  }
-  .half {
-    justify-self: start;
-    margin-left: 50%;
-    translate: -50%;
-    font-size: 11px;
-    color: var(--tile-soft);
-  }
-  .when {
-    font-size: 12.5px;
-  }
-  /* (No gaps between the segments, so a share's length is its share of the bar: each is parted by a line drawn inside it.) */
-  .split {
-    position: relative;
-    display: flex;
-    height: 20px;
-    &::after {
-      content: "";
-      position: absolute;
-      left: 50%;
-      inset-block: -5px;
-      width: 1.5px;
-      background: var(--tile-ink);
-    }
-    i {
-      flex: 0 0 0;
-      min-width: 1px;
-      background: var(--rest);
-      box-shadow: inset -1.5px 0 0 var(--tile);
-      &:first-child {
-        border-radius: 3px 0 0 3px;
-      }
-      &:last-child {
-        border-radius: 0 3px 3px 0;
-      }
-      &.lead {
-        background: var(--tile-ink);
-      }
-      &.unknown {
-        background: repeating-linear-gradient(135deg, var(--rest) 0 2px, transparent 2px 5px);
-      }
-    }
-  }
-  .count {
-    justify-self: end;
-    font-variant-numeric: tabular-nums;
-    font-size: 12.5px;
-    line-height: 1.3;
-    color: var(--tile-soft);
-    white-space: nowrap;
-    b {
-      color: var(--tile-ink);
-    }
   }
 }
 
@@ -843,7 +608,7 @@ h2 {
   }
   .scale {
     margin-top: 16px;
-    font: 500 11px var(--mono);
+    font: 500 12px var(--mono);
     color: var(--soft);
     > :first-child {
       grid-column: span 2;
@@ -859,7 +624,7 @@ h2 {
         font-style: normal;
         /* (Narrow, every other year is named: five would run into each other.) */
         @media (width < 700px) {
-          &:nth-child(even) {
+          &:nth-child(odd) {
             display: none;
           }
         }
@@ -949,164 +714,6 @@ h2 {
     }
   }
 }
-.table {
-  grid-template-rows: none;
-  padding: 6px 16px 10px;
-  overflow-x: auto;
-  table {
-    width: 100%;
-    border-collapse: collapse;
-    font-size: 13px;
-    white-space: nowrap;
-  }
-  th,
-  td {
-    padding: 8px 14px 8px 0;
-    text-align: left;
-    border-bottom: 1px solid var(--tile-line);
-  }
-  tbody tr:last-child :is(td, th) {
-    border-bottom: 0;
-  }
-  th {
-    font-size: 12px;
-    font-weight: 600;
-    color: var(--tile-soft);
-  }
-  td {
-    font-family: var(--mono);
-    font-size: 12.5px;
-    &:last-child {
-      padding-right: 0;
-      text-align: right;
-    }
-  }
-  th:last-child {
-    padding-right: 0;
-    text-align: right;
-  }
-  small {
-    display: block;
-    margin-top: 3px;
-    font-size: 11.5px;
-    color: var(--tile-soft);
-  }
-  a {
-    color: inherit;
-  }
-  .more {
-    width: 100%;
-    margin: 6px 0 4px;
-    height: 36px;
-    padding: 0 14px;
-    border: 1px solid var(--tile-line);
-    border-radius: 10px;
-    background: none;
-    color: var(--tile-ink);
-    font: 600 13px/1 var(--ui);
-    cursor: pointer;
-  }
-}
-/* What each builder's blocks let in: a cell is as bright as the share of the builder's blocks that did the thing. */
-.habits {
-  padding-inline: 8px;
-  table {
-    table-layout: fixed;
-    font-variant-numeric: tabular-nums;
-  }
-  th,
-  td {
-    padding: 0;
-    height: 44px;
-    border-bottom: 2px solid var(--tile);
-  }
-  th:first-child {
-    width: 30%;
-    padding-left: 4px;
-    overflow: hidden;
-    text-overflow: ellipsis;
-    text-align: left;
-    color: var(--tile-ink);
-    font-size: 12.5px;
-  }
-  small {
-    font: 500 11.5px var(--mono);
-  }
-  @media (width >= 700px) {
-    th,
-    td {
-      height: 34px;
-    }
-    th:first-child {
-      width: 28%;
-    }
-    small {
-      display: inline;
-      margin-left: 8px;
-    }
-  }
-  thead th {
-    height: 30px;
-    color: var(--tile-soft);
-    font-size: 11px;
-    &:not(:first-child) {
-      text-align: right;
-      padding-right: 4px;
-    }
-  }
-  td,
-  td:last-child {
-    text-align: right;
-    padding-right: 4px;
-    font-size: 12px;
-    background: color-mix(in srgb, var(--tile-ink) calc(var(--part, 0) * 34%), transparent);
-  }
-  .member th:first-child {
-    padding-left: 16px;
-    font-weight: 500;
-    color: var(--tile-soft);
-  }
-  .all :is(th, td) {
-    color: var(--tile-soft);
-  }
-  .wide {
-    display: none;
-  }
-  @media (width >= 900px) {
-    .wide {
-      display: inline;
-    }
-    .narrow {
-      display: none;
-    }
-  }
-}
-/* Every block that left coins unclaimed: a dot by its day and its sum. */
-.dots {
-  margin: 4px 0 26px;
-  svg {
-    display: block;
-    width: 100%;
-    height: 220px;
-    overflow: visible;
-  }
-  line {
-    stroke: var(--line);
-  }
-  text {
-    fill: var(--soft);
-    font: 500 10.5px var(--mono);
-  }
-  circle {
-    fill: var(--ink);
-    fill-opacity: 0.55;
-  }
-  figcaption {
-    margin-top: 24px;
-    font-size: 12.5px;
-    color: var(--soft);
-  }
-}
 .tools {
   display: flex;
   margin-bottom: 10px;
@@ -1139,62 +746,18 @@ h2 {
   padding: 40px 0;
   color: var(--soft);
 }
-
-/* The latest blocks, each under the builder that wrote its template. */
-/* One more-button for every list that holds some back. */
-.more {
-  display: block;
-  width: 100%;
+.again {
   height: 44px;
-  margin-top: 10px;
-  border: 1px solid var(--line);
-  border-radius: 11px;
+  padding: 0;
+  border: 0;
   background: none;
   color: var(--ink);
-  font: 600 13px/1 var(--ui);
+  font: 700 15px/1 var(--ui);
+  text-decoration: underline 2px;
+  text-underline-offset: 4px;
   cursor: pointer;
-  .card & {
-    border-color: var(--tile-line);
-    color: var(--tile-ink);
-  }
 }
-/* A list kept one tap away. */
-.fold {
-  margin-top: 14px;
-  border-block: 1px solid var(--line);
-  summary {
-    display: flex;
-    align-items: center;
-    justify-content: space-between;
-    min-height: 48px;
-    font-weight: 600;
-    cursor: pointer;
-    list-style: none;
-    &::-webkit-details-marker {
-      display: none;
-    }
-    &::after {
-      content: "+";
-      font: 400 20px/1 var(--mono);
-      color: var(--soft);
-    }
-  }
-  &[open] {
-    padding-bottom: 14px;
-    summary::after {
-      content: "−";
-    }
-  }
-  .wait {
-    min-height: 120px;
-  }
-}
-.directory.capped .pools li:nth-child(n + 11) {
-  display: none;
-}
-.lucky {
-  display: block;
-}
+
 /* A pool's last blocks as bars hanging from the expected block. */
 .skyline {
   display: block;
@@ -1233,7 +796,7 @@ h2 {
     padding-bottom: 2px;
     padding-left: 5px;
     background: var(--tile);
-    font: 500 10.5px/1 var(--mono);
+    font: 500 12px/1 var(--mono);
     color: var(--tile-soft);
     pointer-events: none;
     &.end {
@@ -1298,7 +861,7 @@ section > .sheet {
     font-size: 13.5px;
   }
   .src {
-    font: 500 11px var(--mono);
+    font: 500 12px var(--mono);
     color: var(--tile-soft);
   }
   /* (What isn't published, in one line under the facts.) */
@@ -1322,235 +885,3 @@ section > .sheet {
   font-style: italic;
 }
 
-/* The opening: the latest blocks as blocks of colour, newest first, sliding sideways by touch. A block is the colour of the builder that wrote it and wears the pool that found it: mark, name and base. */
-.opening {
-  container-type: inline-size;
-  margin-top: 18px;
-  .pace {
-    display: grid;
-    gap: 6px;
-    margin-bottom: 12px;
-    color: var(--soft);
-    font: 600 13px/1.3 var(--ui);
-    /* (The page's first heading, so its largest: the headline below follows it.) */
-    h2 {
-      font: var(--display-weight) 28px/1.05 var(--display);
-      letter-spacing: var(--display-track);
-      font-variant-numeric: tabular-nums;
-      color: var(--ink);
-    }
-    .aim {
-      display: flex;
-      align-items: center;
-      gap: 8px;
-    }
-    .slots {
-      display: flex;
-      gap: 3px;
-      i {
-        width: 8px;
-        height: 8px;
-        border-radius: 2px;
-        box-shadow: inset 0 0 0 1.5px color-mix(in srgb, var(--ink) 35%, transparent);
-        &.on {
-          background: var(--ink);
-          box-shadow: none;
-        }
-      }
-    }
-    @media (width >= 700px) {
-      margin-bottom: 14px;
-    }
-    @media (width >= 1000px) {
-      font-size: 15px;
-      h2 {
-        font-size: 48px;
-      }
-      .slots i {
-        width: 11px;
-        height: 11px;
-      }
-    }
-  }
-  & + .first {
-    margin-top: 44px;
-  }
-  @media (width >= 700px) {
-    margin-top: 28px;
-    & + .first {
-      margin-top: 64px;
-    }
-  }
-}
-.belt {
-  --wide: 196px;
-  --space: 12px;
-  --text: 12.5px;
-  --name: 15px;
-  --rate: 27px;
-  display: flex;
-  gap: var(--space);
-  /* (The belt runs from one edge of the screen to the other, its blocks starting at the column's edge.) */
-  margin-inline: calc(50% - 50vw);
-  padding: 6px calc(50vw - 50%) 4px;
-  overflow-x: auto;
-  overscroll-behavior-x: contain;
-  /* (The belt holds its blocks in place itself as they come and as they resize.) */
-  overflow-anchor: none;
-  scrollbar-width: none;
-  list-style: none;
-  /* (From 700px a whole number of blocks spans the column.) */
-  @media (width >= 700px) {
-    --shown: 3;
-    --space: 16px;
-    --wide: calc((100cqi - (var(--shown) - 1) * var(--space)) / var(--shown));
-  }
-  @media (width >= 900px) {
-    --shown: 4;
-  }
-  @media (width >= 1100px) {
-    --shown: 5;
-  }
-  @media (width >= 1400px) {
-    --shown: 6;
-  }
-  /* (A wide screen's blocks are a third larger than a phone's, and their words grow with them.) */
-  @media (width >= 1000px) {
-    --text: 14px;
-    --name: min(17px, calc(var(--wide) * 0.08));
-    --rate: min(36px, calc(var(--wide) * 0.15));
-  }
-  li {
-    flex: none;
-    width: var(--wide);
-  }
-  li.more {
-    width: 1px;
-  }
-  /* A block as the chart draws one: its pool on top, the face, on the chart's dark ground; under it a body in the
-     colour of the builder that wrote it (the dark scheme's colours, as on the chart's blocks below). */
-  a,
-  .next > div {
-    color-scheme: dark;
-    display: grid;
-    grid-template-rows: auto 1fr;
-    height: 100%;
-    aspect-ratio: 1;
-    overflow: clip;
-    border-radius: 16px;
-    background: var(--tile);
-    color: var(--tile-ink);
-    text-decoration: none;
-    font: 500 var(--text)/1.35 var(--ui);
-    font-variant-numeric: tabular-nums;
-    &:focus-visible {
-      outline: none;
-    }
-  }
-  /* (The ring is the item's, in the page's scheme: the block itself wears the dark one.) */
-  li:has(> a:focus-visible) {
-    border-radius: 16px;
-    outline: 2px solid var(--ink);
-    outline-offset: 2px;
-  }
-  a.rest {
-    --c: var(--rest);
-    --c-ink: var(--tile-ink);
-  }
-  .face {
-    display: grid;
-    gap: 8px;
-    padding: 13px 14px 12px;
-  }
-  .who {
-    display: flex;
-    align-items: center;
-    gap: 8px;
-    min-height: 24px;
-    min-width: 0;
-    b {
-      /* Prefixed: Firefox has no unprefixed line-clamp yet (bugzilla 1540681), and the prefixed trio works everywhere. */
-      display: -webkit-box;
-      overflow: hidden;
-      font: 600 var(--name)/1.2 var(--ui);
-      -webkit-line-clamp: 2;
-      -webkit-box-orient: vertical;
-    }
-    .logo {
-      width: 24px;
-      height: 24px;
-    }
-  }
-  .base {
-    flex: none;
-    padding: 0 4px;
-    border: 1px solid var(--tile-line);
-    border-radius: 4px;
-    color: var(--tile-soft);
-    font-size: 12px;
-    font-weight: 600;
-    text-decoration: none;
-  }
-  .when {
-    display: flex;
-    justify-content: space-between;
-    color: var(--tile-soft);
-  }
-  /* The body fills with its builder's colour as far as the block is full; the rest of it is a tint of that colour, so
-     an empty block is an outline of its builder. */
-  .body {
-    display: grid;
-    align-content: end;
-    gap: 3px;
-    padding: 12px 14px 13px;
-    background: linear-gradient(to top, var(--c) calc(var(--full) * 100%), color-mix(in oklab, var(--c) 22%, var(--tile)) 0);
-    color: var(--c-ink);
-    &.light {
-      color: var(--tile-ink);
-    }
-    strong {
-      font: var(--display-weight) var(--rate)/1.1 var(--display);
-      letter-spacing: var(--display-track);
-      white-space: nowrap;
-    }
-  }
-  .on {
-    display: flex;
-    align-items: center;
-    gap: 6px;
-    align-self: start;
-    font-weight: 600;
-    &:empty {
-      display: none;
-    }
-    .logo {
-      width: 22px;
-      height: 22px;
-      padding: 3px;
-      border-radius: 6px;
-      background: var(--tile);
-    }
-  }
-  .row {
-    display: flex;
-    justify-content: space-between;
-    gap: 8px;
-    white-space: nowrap;
-    font-weight: 600;
-  }
-  /* The block not found yet: no colour of its own, a dashed edge, and the wait where a fee will stand. */
-  .next > div {
-    background: none;
-    outline: 1.5px dashed color-mix(in srgb, var(--ink) 35%, transparent);
-    outline-offset: -1.5px;
-    color: var(--ink);
-    color-scheme: inherit;
-    .when {
-      color: var(--soft);
-    }
-    .body {
-      background: none;
-      color: var(--ink);
-    }
-  }
-}

@@ -2,7 +2,11 @@
 // What the Miners pages read: each function asks Bitview's API and hands back plain values a page can draw. Nothing
 // here touches the document.
 
-/** @typedef {{ slug: string, name: string, link: string, blocks: number, share: number, empty: number }} Pool */
+import { json as get } from "/assets/read.js";
+export { get };
+
+/** `gap`: how far its blocks' fees fell short of the expected blocks', each block's percentage averaged.
+ * @typedef {{ slug: string, name: string, link: string, blocks: number, share: number, empty: number, gap: number | null }} Pool */
 /** @typedef {{ key: string, label: string, said: string, total: number, pools: Pool[] }} Frame */
 
 const FRAMES = /** @type {const} */ ([
@@ -17,13 +21,6 @@ const DAY0 = Date.UTC(2009, 0, 1);
 /** A `day1` index as a date. */
 export const dayDate = (/** @type {number} */ day) => new Date(DAY0 + day * 864e5);
 
-/** @returns {Promise<any>} */
-export async function get(/** @type {string} */ path) {
-  const r = await fetch(path);
-  if (!r.ok) throw new Error(`${path}: ${r.status}`);
-  return r.json();
-}
-
 /**
  * Several series at one index, as `{ start, data }` each, in the order asked.
  * @param {string[]} ids @param {string} index @param {string} [range]
@@ -37,7 +34,7 @@ export async function frames() {
   return FRAMES.map(([key, label, said], i) => {
     const total = lists[i].blockCount;
     /** @type {Pool[]} */
-    const pools = lists[i].pools.map((/** @type {any} */ p) => ({ slug: p.slug, name: p.slug === "unknown" ? "No known pool" : p.name, link: p.link, blocks: p.blockCount, share: p.blockCount / total, empty: p.emptyBlocks }));
+    const pools = lists[i].pools.map((/** @type {any} */ p) => ({ slug: p.slug, name: p.slug === "unknown" ? "No known pool" : p.name, link: p.link, blocks: p.blockCount, share: p.blockCount / total, empty: p.emptyBlocks, gap: p.avgFeeDelta == null ? null : -Number(p.avgFeeDelta) }));
     return /** @type {Frame} */ ({ key, label, said, total, pools });
   });
 }
@@ -52,22 +49,35 @@ export const blocks = (height) => get(`/api/v1/blocks${height === undefined ? ""
 export const tagText = (/** @type {string} */ raw) =>
   ((raw.match(/[\x20-\x7e]{3,}/g) ?? []).sort((a, b) => b.length - a.length)[0] ?? "").replace(/^[^/<[(]{1,3}(?=[/<[(])/, "").replace(/(?<=[/>\])])[^/>\])]{1,3}$/, "").trim();
 
+/** The last two weeks' blocks, oldest first: the pool and the time of each. (A block landing between the two lists is left for the next read.) */
+export async function lately() {
+  const [pool, time] = await bulk(["block_pool", "timestamp"], "height", "&start=-2800"), end = Math.min(pool.end, time.end);
+  return Array.from({ length: end - pool.start }, (_, i) => ({ height: pool.start + i, slug: /** @type {string} */ (pool.data[i]), time: /** @type {number} */ (time.data[pool.start + i - time.start]) }));
+}
+
+/** What a running count grew by at each step. */
+export const steps = (/** @type {(number | null)[]} */ counts) => counts.map((v, i) => (v ?? 0) - (i ? (counts[i - 1] ?? 0) : 0));
+
 /**
- * The share of each trailing 30 days' blocks found by the 2 largest pools of each day, and by the 2 largest builders:
- * one value per day from `start` (a `day1` index).
+ * Every month since January 2009: how many blocks it had, and how many each pool found. (Five asks, some 11 kB: the server would
+ * serve each month's largest pools in one.)
  */
-export async function history() {
-  const ids = ["top_2_pools_block_count", "top_2_pools_antpool_group_as_one_block_count"];
-  const [cumulative, count, ...tops] = await bulk(["block_count_cumulative", "block_count", ...ids], "day1");
-  const days = cumulative.data.length, daily = count.data.map((c) => c ?? 0);
-  const rolling = (/** @type {number[]} */ v) => {
-    const out = new Float64Array(days);
-    for (let i = 0, sum = 0; i < days; i++) sum += v[i] - (i >= 30 ? v[i - 30] : 0), out[i] = sum;
-    return out;
-  };
-  const all = rolling(daily);
-  const [top2, builders2] = tops.map((t) => Array.from(rolling(t.data), (v, i) => (all[i] ? v / all[i] : 0)));
-  return { start: cumulative.start, heights: /** @type {number[]} */ (cumulative.data), top2, builders2 };
+export async function months(/** @type {string[]} */ slugs) {
+  const ASK = 32, parts = Array.from({ length: Math.ceil(slugs.length / ASK) }, (_, i) => slugs.slice(i * ASK, (i + 1) * ASK));
+  const [[all, group], ...lists] = await Promise.all([bulk(["block_count_cumulative", "pool_antpool_group_block_count_cumulative"], "month1"), ...parts.map((part) => bulk(part.map((slug) => `pool_${slug}_block_count_cumulative`), "month1"))]);
+  // (Asked in turn, a block may land between two answers: the last month can differ by that one.)
+  return { total: steps(all.data), group: steps(group.data), pools: new Map(lists.flat().map((s, i) => [slugs[i], steps(s.data)])) };
+}
+/** The same without its last month, still being counted: a few blocks of one say nothing of who finds them. */
+export const finished = (/** @type {Awaited<ReturnType<typeof months>>} */ { total, group, pools }) => ({ total: total.slice(0, -1), group: group.slice(0, -1), pools: new Map([...pools].map(([slug, found]) => [slug, found.slice(0, -1)])) });
+/** A month of `months` as a date. */
+export const monthDate = (/** @type {number} */ month) => new Date(Date.UTC(2009, month, 1));
+
+/** What miners were paid, in dollars at each block's price: the past year, with how many payments it had, and the share from fees in each halving era. */
+export async function paid() {
+  const [[fees, coins, payments], [eraFees, eraAll]] = await Promise.all([bulk(["fees_sum_1y_usd", "subsidy_sum_1y_usd", "payment_count_sum_1y"], "height", "&start=-1"), bulk(["fees_cumulative_usd", "coinbase_cumulative_usd"], "halving_epoch")]);
+  const all = steps(eraAll.data);
+  return { fees: fees.data[0], coins: coins.data[0], payments: payments.data[0], eras: steps(eraFees.data).map((v, i) => v / all[i]) };
 }
 
 /**
@@ -78,37 +88,6 @@ export async function byHeight(id, from, to) {
   const CAP = 300_000, parts = [];
   for (let start = from; start < to; start += CAP) parts.push(get(`/api/series/${id}/height?start=${start}&end=${Math.min(start + CAP, to)}`));
   return (await Promise.all(parts)).flatMap((part) => part.data);
-}
-
-/**
- * Every pool's first and last block and the pool leading each month.
- * @param {string[]} slugs every block's pool, by height @param {number[]} heights the chain's height at each day's end, from day 0
- */
-export function lifespans(slugs, heights) {
-  /** @type {Map<string, { first: number, last: number }>} */
-  const spans = new Map();
-  /** @type {Map<string, number>[]} */
-  const months = [];
-  let day = 0, tallied = -1, tally = new Map();
-  for (let height = 0; height < slugs.length; height++) {
-    const slug = slugs[height];
-    while (heights[day] <= height) day++;
-    const span = spans.get(slug);
-    if (span) span.last = day;
-    else spans.set(slug, { first: day, last: day });
-    // (`day` only rises: its month is found once a day, not once a block.)
-    if (day !== tallied) {
-      const d = dayDate((tallied = day));
-      tally = months[(d.getUTCFullYear() - 2009) * 12 + d.getUTCMonth()] ??= new Map();
-    }
-    tally.set(slug, (tally.get(slug) ?? 0) + 1);
-  }
-  const leaders = months.map((tally) => {
-    let total = 0, top = "unknown", most = 0;
-    for (const [slug, n] of tally) total += n, n > most && ((top = slug), (most = n));
-    return { slug: top, share: most / total };
-  });
-  return { spans, leaders, days: heights.length };
 }
 
 /** One pool: what the server says of it, its last hundred blocks, and its daily series from its first block, null where a day has no value. */
