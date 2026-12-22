@@ -1088,9 +1088,10 @@ async fn on_chain(state: &Call<'_>, query: &str) -> Result<Option<Value>, Failur
     if query.contains(char::is_whitespace) {
         return Ok(None);
     }
-    // A word that isn't an address's form (a series id like `tx_count`) is a 400: no address, so series search.
-    let validity = state.found("validate_address", &object([("address", query.into())])).await?;
-    Ok(validity.filter(|validity| validity["isvalid"] == true).map(|_| {
+    // Only an address `fetch` can read: a word of another form (a series id like `tx_count`) is a 400, so series
+    // search, and so is an address of a type with no use yet.
+    let address = state.found("get_address", &object([("address", query.into())])).await?;
+    Ok(address.map(|_| {
         json!({
             "id": format!("address:{query}"),
             "title": format!("Address {query}"),

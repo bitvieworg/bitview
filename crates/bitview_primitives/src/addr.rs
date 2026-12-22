@@ -25,8 +25,8 @@ use vecdb::Formattable;
 pub struct Address(String);
 
 impl Address {
-    /// Encodes a standard address script (P2PKH, P2SH, P2WPKH, P2WSH, P2TR, P2A) without
-    /// `bitcoin::Address`, returning `None` for P2PK and non-standard scripts.
+    /// Encodes a script that has an address, as [`write_address`] does, without
+    /// `bitcoin::Address`; `None` for P2PK and the others.
     pub fn from_standard_script(script: &Script, output_type: OutputType) -> Option<Self> {
         let mut buf = [0u8; 76];
         write_address(script, output_type, &mut buf).map(|len| {
@@ -351,8 +351,9 @@ pub(crate) fn write_bech32_segwit_into(version: u8, program: &[u8], dst: &mut [u
     pos + 6
 }
 
-/// Writes the standard address string (P2PKH, P2SH, P2WPKH, P2WSH, P2TR, P2A) into `dst` (at
-/// least 76 bytes) and returns its length, or `None` for P2PK and non-address scripts.
+/// Writes the address string of a P2PKH, P2SH or witness program script (P2WPKH, P2WSH, P2TR, P2A
+/// and those of v1 to v16 with no use yet) into `dst` and returns its length, or `None` for P2PK and
+/// non-address scripts.
 pub(crate) fn write_address(
     script: &Script,
     output_type: OutputType,
@@ -377,6 +378,10 @@ pub(crate) fn write_address(
         (OutputType::P2TR, 34) | (OutputType::P2A, 4) => {
             Some(write_bech32_segwit_into(1, &bytes[2..], dst))
         }
+        (OutputType::UnknownScript, _) => match script.witness_version()?.to_num() {
+            0 => None,
+            version => Some(write_bech32_segwit_into(version, &bytes[2..], dst)),
+        },
         _ => None,
     }
 }

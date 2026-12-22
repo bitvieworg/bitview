@@ -1,4 +1,4 @@
-use bitcoin::{Address as BitcoinAddress, Script};
+use bitcoin::Script;
 use bitview_primitives::{Address, Height, Hex, OutputType, RawTx, Timestamp, Weight};
 
 /// The coinbase fields of the extended (`v1`) block rows.
@@ -21,20 +21,6 @@ pub(super) struct Coinbase {
     pub(super) lock_time: u32,
     /// The first input's sequence.
     pub(super) sequence: u32,
-}
-
-fn script_address(script: &Script) -> Option<Address> {
-    let ty = OutputType::from(script);
-    if let Some(addr) = Address::from_standard_script(script, ty) {
-        return Some(addr);
-    }
-    // Cover future witness versions that `write_address` does not encode.
-    if matches!(ty, OutputType::UnknownScript) {
-        return BitcoinAddress::from_script(script, bitview_primitives::chain().network)
-            .ok()
-            .map(|a| Address::from(a.to_string()));
-    }
-    None
 }
 
 impl Coinbase {
@@ -64,7 +50,7 @@ impl Coinbase {
             if payout_script.is_none() && !script.is_op_return() {
                 payout_script = Some(script);
             }
-            if let Some(addr) = script_address(script) {
+            if let Some(addr) = Address::from_standard_script(script, OutputType::from(script)) {
                 addresses.push(addr);
             }
         }

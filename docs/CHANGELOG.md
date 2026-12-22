@@ -134,6 +134,10 @@ All notable changes to Bitview will be documented in this file.
 - The same answer has a new field, `unchecked`: the places a key could still be on show that Bitview doesn't look in
   (`addresses`, `outputs`, `scripts`, `taproot`, `mempool`, `offchain`), empty when the key is on show or the address
   has none (`p2a`). So a `false` means "not seen where we look", never "safe".
+- Transactions left out the address of an output of witness version 1 to 16 that has no use yet, as if it had none:
+  `scriptpubkey_address` now gives it, as Bitcoin Core does, on outputs and on the outputs inputs spend, wherever a
+  transaction's JSON is served. `/api/address/{address}` still answers 400 for one, so Explorer shows it without a link
+  and says why when it's opened by hand, and MCP's `search` no longer offers it. Nothing stored is recomputed.
 - A busy server's log file keeps every line: each level may write 1,000 lines a second, where the cap of 100 dropped about
   one request in ten on a server answering more than that.
 - The pages' reader: a time limit counts only while nothing arrives, starting again at each piece of an answer. A page no
