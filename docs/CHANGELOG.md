@@ -60,6 +60,12 @@ All notable changes to Bitview will be documented in this file.
 - `get_utxo_set_latest` and `get_utxo_set` take an optional `index` (below): pass `None` for the answer they gave. The
   JavaScript client takes it in its options and the Python one as a keyword, so calls to those need no change.
 
+#### Series values
+
+- `patoshi_supply`, with its dollars and market cap (`patoshi_supply_usd`, `patoshi_market_cap`), was 50 BTC too high at
+  every block: it counted the first block's reward, which can never be spent and which the circulating and the exposed
+  supply leave out. The first block still counts as Patoshi's. Every past value is corrected.
+
 ### Website
 
 - The READMEs give today’s disk need, about 250 GiB for Bitview (they said 200), and point to /self-host/ for it;

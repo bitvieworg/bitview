@@ -2,7 +2,7 @@ use std::ops::Range;
 
 use bitview_compute::{Inputs, write_chunks, write_locked};
 use bitview_plugin::{ComputePlugin, UpdateContext, compute_items};
-use bitview_plugin_indexer::Indexer;
+use bitview_plugin_indexer::{Indexer, genesis_output};
 use bitview_plugin_mappings::HeightOfVec;
 use bitview_primitives::{TxInIndex, TxOutIndex};
 use bitview_traversable::Traversable;
@@ -151,7 +151,15 @@ impl Coinbases {
             );
         }
         let values = vecs.outputs.value.read_sorted_at(&outputs);
-        Self { mined: heights.into_iter().zip(values).collect(), outputs }
+        // The genesis output never entered the UTXO set: its block is marked and holds nothing.
+        let mined = heights
+            .into_iter()
+            .zip(values)
+            .map(|(height, value)| {
+                (height, value - genesis_output(Height::from(height)).unwrap_or(Sats::ZERO))
+            })
+            .collect();
+        Self { mined, outputs }
     }
 
     /// The outputs mined and spent in `range`, each spend at the block Outputs'
