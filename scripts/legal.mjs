@@ -5,7 +5,7 @@
 // To change a clause: change its legal text and its plain sentence in website/<page>/index.html, and the date at the top
 // to the day it will be published; run bun scripts/home.mjs; say what changed in the line it asks for; run it again. It
 // fails, and names the clause, while a legal text changed and its plain sentence didn't, a line is unsaid, or the date is
-// the published page's.
+// the published page's. If the day slips, change the date at the top and run it: every mention of that day follows.
 
 export const LEGAL = ["terms", "privacy"];
 
@@ -98,7 +98,12 @@ ${rows.map(({ section: { id, number }, say, pairs }) => `        <details data-o
  * @returns {{ page: string, problems: string[] }}
  */
 export function withLegal(name, page, published) {
-  const { date, sections } = parse(page), was = parse(published), today = date.replace(/, \d+$/, "");
+  const was = parse(published), day = (/** @type {string} */ date) => date.replace(/, \d+$/, "");
+  // (The newest version listed isn't published yet: it is of the date at the top, wherever its day is named.)
+  const { date } = parse(page), newest = /<h3>On ([^<]+)</.exec(versionsOf(page)[0] ?? "")?.[1], pending = newest !== was.date;
+  if (newest && pending && newest !== date)
+    page = page.replace(`<h3>On ${newest}<`, `<h3>On ${date}<`).replaceAll(`data-read="${newest}"`, `data-read="${date}"`).replaceAll(` ${day(newest)}</small>`, ` ${day(date)}</small>`);
+  const { sections } = parse(page), said = new Set(was.sections.flatMap(({ clauses }) => clauses.map(({ plain }) => plain)));
   /** @type {string[]} */
   const problems = [];
   /** @type {Map<Clause, string>} */
@@ -111,16 +116,17 @@ export function withLegal(name, page, published) {
   // (A published page with no clauses is the one from before the plain sentences: what changed since it is as committed.)
   const comparable = was.sections.length > 0, again = comparable && date !== was.date;
   if (again) {
-    // (The lines already said for the version being made: under another date, if its day slipped.)
-    const past = versionsOf(published), draft = versions[0] === past[0] ? "" : versions[0];
+    // (The lines already said for the version being made.)
+    const past = versionsOf(published), draft = pending ? versions[0] : "";
     const ids = [...new Set([...sections, ...was.sections].map(({ id }) => id))], of = (/** @type {Section[]} */ list, /** @type {string} */ id) => list.find((section) => section.id === id);
     const rows = ids.flatMap((id) => {
       const now = of(sections, id), old = of(was.sections, id), section = /** @type {Section} */ (now ?? old), pairs = compare(old?.clauses ?? [], now?.clauses ?? []);
       if (!pairs.length) return [];
       for (const { clause, old } of pairs) {
         if (!clause) continue;
-        marks.set(clause, `${old ? "Changed" : "New"} ${today}`);
-        if (old?.plain === clause.plain && clause.read !== date)
+        marks.set(clause, `${old ? "Changed" : "New"} ${day(date)}`);
+        // (Any published sentence: a clause rewritten whole, or moved, has no old self here.)
+        if (said.has(clause.plain) && clause.read !== date)
           problems.push(`${section.number} ${section.title}: a legal text changed and its plain sentence didn't. Read both: rewrite the sentence, or, if it still holds, give it data-read="${date}".\n      plain: ${clause.plain}\n      legal: ${clause.legal}`);
       }
       const say = new RegExp(`<details data-of="${id}">[\\s\\S]*?<span class="plain">([^<]*)</span>`).exec(draft)?.[1] ?? "";
@@ -138,7 +144,7 @@ export function withLegal(name, page, published) {
   } else if (comparable && legalOf(sections) !== legalOf(was.sections)) problems.push(`its legal text isn't the published one, and its date is, ${date}: give it the day this will be published`);
 
   const contents = [...sections.filter(({ number }) => number), { id: "what-changed", number: "", title: "What changed" }]
-    .map(({ id, number, title }) => `          <li><a href="/${name}/${id}/"><span>${number}</span>${title}</a></li>\n`).join("");
+    .map(({ id, number, title }) => `          <li><a href="#${id}"><span>${number}</span>${title}</a></li>\n`).join("");
   let at = -1;
   const now = page
     .replace(/<section id="([^"]+)">[\s\S]*?<\/section>/g, (html) => {

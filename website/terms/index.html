@@ -278,19 +278,19 @@
         <nav aria-label="Contents">
           <ol class="contents">
           <!-- contents -->
-          <li><a href="/terms/scope/"><span>1</span>What this covers</a></li>
-          <li><a href="/terms/offered/"><span>2</span>What's offered</a></li>
-          <li><a href="/terms/sources/"><span>3</span>Where the data comes from</a></li>
-          <li><a href="/terms/no-warranty/"><span>4</span>No warranty</a></li>
-          <li><a href="/terms/not-advice/"><span>5</span>Not advice</a></li>
-          <li><a href="/terms/use/"><span>6</span>Acceptable use</a></li>
-          <li><a href="/terms/licenses/"><span>7</span>Licenses</a></li>
-          <li><a href="/terms/third-parties/"><span>8</span>Third parties</a></li>
-          <li><a href="/terms/liability/"><span>9</span>Limitation of liability</a></li>
-          <li><a href="/terms/changes/"><span>10</span>Changes</a></li>
-          <li><a href="/terms/general/"><span>11</span>General</a></li>
-          <li><a href="/terms/contact/"><span>12</span>Contact</a></li>
-          <li><a href="/terms/what-changed/"><span></span>What changed</a></li>
+          <li><a href="#scope"><span>1</span>What this covers</a></li>
+          <li><a href="#offered"><span>2</span>What's offered</a></li>
+          <li><a href="#sources"><span>3</span>Where the data comes from</a></li>
+          <li><a href="#no-warranty"><span>4</span>No warranty</a></li>
+          <li><a href="#not-advice"><span>5</span>Not advice</a></li>
+          <li><a href="#use"><span>6</span>Acceptable use</a></li>
+          <li><a href="#licenses"><span>7</span>Licenses</a></li>
+          <li><a href="#third-parties"><span>8</span>Third parties</a></li>
+          <li><a href="#liability"><span>9</span>Limitation of liability</a></li>
+          <li><a href="#changes"><span>10</span>Changes</a></li>
+          <li><a href="#general"><span>11</span>General</a></li>
+          <li><a href="#contact"><span>12</span>Contact</a></li>
+          <li><a href="#what-changed"><span></span>What changed</a></li>
           <!-- /contents -->
           </ol>
         </nav>
@@ -393,6 +393,7 @@
             <summary>
               <span class="n">2.2</span>
               <span class="plain">Bitview holds no keys or funds and can't sign a transaction or move bitcoin for anyone. The API passes on to the Bitcoin network the signed ones you send it; the MCP server only reads.</span>
+              <small>Changed December 16</small>
             </summary>
             <div class="exact">
               <span class="n">2.2</span>
@@ -433,6 +434,7 @@
               <h2 data-n="3">Where the data comes from</h2>
               <span class="n">3.1</span>
               <span class="plain">Bitview's own code computes the data from its own Bitcoin node and a price history kept with that code; mining pools are recognized with the mempool.space project's public list.</span>
+              <small>Changed December 16</small>
             </summary>
             <div class="exact">
               <span class="n">3.1</span>
@@ -499,6 +501,7 @@
             <summary>
               <span class="n">4.3</span>
               <span class="plain">Transactions can carry text and images people wrote into the blockchain. Bitview doesn't review them and can't remove them from it; report anything unlawful to support.</span>
+              <small>Moved December 16</small>
             </summary>
             <div class="exact">
               <span class="n">4.3</span>
@@ -591,6 +594,7 @@
               <h2 data-n="7">Licenses</h2>
               <span class="n">7.1</span>
               <span class="plain">The code is under the MIT license, the data and charts under CC BY 4.0. Republishing charts or substantial parts of the data needs credit; smaller uses don't.</span>
+              <small>Changed December 16</small>
             </summary>
             <div class="exact">
               <span class="n">7.1</span>
@@ -609,6 +613,7 @@
             <summary>
               <span class="n">7.2</span>
               <span class="plain">You can use, change and share the code, as the MIT license says, keeping its copyright and license notice.</span>
+              <small>Changed December 16</small>
             </summary>
             <div class="exact">
               <span class="n">7.2</span>
@@ -629,6 +634,7 @@
             <summary>
               <span class="n">7.3</span>
               <span class="plain">The data, its descriptions included, and the charts are under Creative Commons Attribution 4.0 (CC BY 4.0).</span>
+              <small>Changed December 16</small>
             </summary>
             <div class="exact">
               <span class="n">7.3</span>
@@ -686,6 +692,7 @@
             <summary>
               <span class="n">7.6</span>
               <span class="plain">Anything short of republishing charts or substantial parts of the data, like quoting a few values, needs no credit; no change undoes that for past use. Single facts aren't Bitview's to license.</span>
+              <small>Changed December 16</small>
             </summary>
             <div class="exact">
               <span class="n">7.6</span>
@@ -898,7 +905,7 @@
         </details>
         <h3>On December 16, 2026</h3>
         <details data-of="offered">
-          <summary><span class="n">2</span> <span class="plain">It no longer says everything is read-only: the API relays a signed transaction you send it.</span></summary>
+          <summary><span class="n">2</span> <span class="plain">It no longer says everything is read-only: the API relays a signed transaction you send it. Published December 10.</span></summary>
           <div class="pair">
             <div><h4>Before</h4><p><del>Everything is read-only.</del> Bitview holds no <del>Bitcoin private</del> keys and no <del>funds,</del> and cannot <del>sign, send or broadcast</del> a <del>transaction,</del> or move bitcoin for anyone.</p></div>
             <div><h4>Now</h4><p>Bitview holds no keys and no <ins>funds</ins> and cannot <ins>sign</ins> a <ins>transaction</ins> or move bitcoin for anyone. <ins>The API relays a signed transaction you send it to the Bitcoin network; the MCP server is read-only.</ins></p></div>

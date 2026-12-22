@@ -50,8 +50,12 @@ for (const clause of clauses) {
   const [number, words, button] = /** @type {HTMLCollectionOf<HTMLElement>} */ (/** @type {Element} */ (clause.querySelector(".exact")).children);
   button.addEventListener("click", async () => {
     const address = new URL(`${here.getAttribute("href")}${clause.parentElement?.id}/`, site);
-    await navigator.clipboard.writeText(`${words.innerText.trim()}\n\nBitview ${here.textContent} ${number.textContent}, ${document.querySelector("time")?.textContent}. ${address}`);
-    button.textContent = "Copied";
+    try {
+      await navigator.clipboard.writeText(`${words.innerText.trim()}\n\nBitview ${here.textContent} ${number.textContent}, ${document.querySelector("time")?.textContent}. ${address}`);
+      button.textContent = "Copied";
+    } catch {
+      button.textContent = "Couldn't copy";
+    }
     setTimeout(() => (button.textContent = "Copy"), 1600);
   });
 }

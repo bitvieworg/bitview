@@ -264,7 +264,7 @@
         <!-- (Each line stands on clauses of nothing-asked and request-logs; network-providers; request-logs: when one of them changes, read its line again.) -->
         <ul class="deal">
           <li>Bitview uses no accounts, cookies or trackers, and its own logs hold no IP address.</li>
-          <li>Cloudflare handles every connection, and keeps each request with your IP address for about a month.</li>
+          <li>Cloudflare handles every connection, and keeps each request with your IP address for about a month. Bitview's operators could query those records; only one script does, for public counts.</li>
           <li>The last 1,000 requests are public: anyone can see what was asked. Bitview doesn't log who asked.</li>
         </ul>
       </div>
@@ -278,17 +278,17 @@
         <nav aria-label="Contents">
           <ol class="contents">
           <!-- contents -->
-          <li><a href="/privacy/scope/"><span>1</span>What this covers</a></li>
-          <li><a href="/privacy/nothing-asked/"><span>2</span>Using Bitview asks nothing about you</a></li>
-          <li><a href="/privacy/request-logs/"><span>3</span>Request logs</a></li>
-          <li><a href="/privacy/mcp-server/"><span>4</span>The MCP server</a></li>
-          <li><a href="/privacy/network-providers/"><span>5</span>Network providers</a></li>
-          <li><a href="/privacy/traffic-counts/"><span>6</span>Published traffic counts</a></li>
-          <li><a href="/privacy/browser/"><span>7</span>In your browser</a></li>
-          <li><a href="/privacy/email/"><span>8</span>Email</a></li>
-          <li><a href="/privacy/sharing/"><span>9</span>Sharing</a></li>
-          <li><a href="/privacy/contact/"><span>10</span>Changes and contact</a></li>
-          <li><a href="/privacy/what-changed/"><span></span>What changed</a></li>
+          <li><a href="#scope"><span>1</span>What this covers</a></li>
+          <li><a href="#nothing-asked"><span>2</span>Using Bitview asks nothing about you</a></li>
+          <li><a href="#request-logs"><span>3</span>Request logs</a></li>
+          <li><a href="#mcp-server"><span>4</span>The MCP server</a></li>
+          <li><a href="#network-providers"><span>5</span>Network providers</a></li>
+          <li><a href="#traffic-counts"><span>6</span>Published traffic counts</a></li>
+          <li><a href="#browser"><span>7</span>In your browser</a></li>
+          <li><a href="#email"><span>8</span>Email</a></li>
+          <li><a href="#sharing"><span>9</span>Sharing</a></li>
+          <li><a href="#contact"><span>10</span>Changes and contact</a></li>
+          <li><a href="#what-changed"><span></span>What changed</a></li>
           <!-- /contents -->
           </ol>
         </nav>
@@ -387,7 +387,7 @@
           <details>
             <summary>
               <span class="n">3.2</span>
-              <span class="plain">Log files older than seven days are deleted every day, except a few kept longer to find a fault. The last 1,000 lines are public on the Logs page, with anything a request asked for, such as a Bitcoin address.</span>
+              <span class="plain">Log files older than seven days are deleted every day, except some kept longer, to find a fault. The last 1,000 lines are public on the Logs page, with anything a request asked for, such as a Bitcoin address.</span>
               <small>Changed December 22</small>
             </summary>
             <div class="exact">
@@ -413,6 +413,7 @@
               <h2 data-n="4">The MCP server</h2>
               <span class="n">4.1</span>
               <span class="plain">A call to the MCP server is logged as one line, like any other request, so what it asked the API for shows on the public Logs page too. Bitview's server keeps nothing else about it.</span>
+              <small>Changed November 23</small>
             </summary>
             <div class="exact">
               <span class="n">4.1</span>
@@ -478,7 +479,7 @@
           <details>
             <summary>
               <span class="n">5.3</span>
-              <span class="plain">Until November 17, 2026, Cloudflare's script also recorded each page seen from outside the EU, and the page before it, to keep six months. It was turned off and deleted that day; its records could still be read right after, and Cloudflare doesn't say if deleting it drops them.</span>
+              <span class="plain">Until November 17, 2026, Cloudflare's analytics script also recorded each page seen from outside the EU, and the page before it, to keep six months. It was turned off and deleted that day; its records could still be read right after, and Cloudflare doesn't say if deleting it drops them.</span>
             </summary>
             <div class="exact">
               <span class="n">5.3</span>
@@ -633,14 +634,14 @@
         </details>
         <h3>On December 22, 2026</h3>
         <details data-of="nothing-asked">
-          <summary><span class="n">2</span> <span class="plain">It says who the promise is about: Bitview itself uses no cookies.</span></summary>
+          <summary><span class="n">2</span> <span class="plain">It now promises only that Bitview itself uses no cookies, and that a request's URL, not the whole request, holds nothing but what it asks for.</span></summary>
           <div class="pair">
             <div><h4>Before</h4><p><del>There are</del> no accounts, API keys, cookies, ads, trackers or analytics scripts. A <del>request carries</del> only what it asks for, in its path and query: series ids, ranges, block hashes, transaction ids or addresses.</p></div>
             <div><h4>Now</h4><p><ins>Bitview uses</ins> no accounts, API keys, cookies, ads, trackers or analytics scripts. A <ins>request's URL holds</ins> only what it asks for, in its path and query: series ids, ranges, block hashes, transaction ids or addresses.</p></div>
           </div>
         </details>
         <details data-of="request-logs">
-          <summary><span class="n">3</span> <span class="plain">New: a few log files are kept longer than seven days, to find a fault.</span></summary>
+          <summary><span class="n">3</span> <span class="plain">New: some log files are kept longer than seven days, to find a fault.</span></summary>
           <div class="pair">
             <div><h4>Before</h4><p>The lines are kept in daily files on the server, which deletes files older than seven days every day. The last 1,000 lines are also public, on the Logs page and at /api/server/logs, so anything in a path or query, an address for example, can be seen there.</p></div>
             <div><h4>Now</h4><p>The lines are kept in daily files on the server, which deletes files older than seven days every day. <ins>To find a fault, some are kept longer: those written just before a crash, and any copied out to study.</ins> The last 1,000 lines are also public, on the Logs page and at /api/server/logs, so anything in a path or query, an address for example, can be seen there.</p></div>
