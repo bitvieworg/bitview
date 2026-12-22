@@ -9,7 +9,7 @@ pub enum CohortContext {
 }
 
 impl CohortContext {
-    /// The canonical name: a cohort whose value names itself (`sth`, `p2tr`) bare, otherwise its
+    /// The canonical name: a cohort whose value names itself (`p2tr`, `op_return`) bare, otherwise its
     /// attribute and its value (`age_2y_to_3y`, `amount_1k_to_10k_sats`, `balance_1k_to_10k_sats`,
     /// `entry_discount`).
     pub fn full_name(&self, id: CohortId) -> String {
@@ -23,9 +23,6 @@ impl CohortContext {
     }
 
     pub fn metric_name(&self, id: CohortId, metric: &str) -> String {
-        match id {
-            CohortId::All => metric.to_owned(),
-            _ => format!("{}_{metric}", self.full_name(id)),
-        }
+        format!("{}_{metric}", self.full_name(id))
     }
 }

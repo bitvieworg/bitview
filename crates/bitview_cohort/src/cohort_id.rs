@@ -1,12 +1,10 @@
 use crate::{
     AgeRangeId, AmountRangeId, ENTRY_NAMES, EntryPrice, HALVING_EPOCH_NAMES, HalvingEpochId,
-    OP_RETURN, SPENDABLE_TYPE_NAMES, SpendableTypeId, TERM_NAMES, Term, VINTAGE_NAMES, VintageId,
+    OP_RETURN, SPENDABLE_TYPE_NAMES, SpendableTypeId, VINTAGE_NAMES, VintageId,
 };
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum CohortId {
-    All,
-    Term(Term),
     Age(AgeRangeId),
     Amount(AmountRangeId),
     HalvingEpoch(HalvingEpochId),
@@ -19,8 +17,6 @@ pub enum CohortId {
 impl CohortId {
     pub fn name(self) -> &'static str {
         match self {
-            Self::All => "all",
-            Self::Term(term) => TERM_NAMES.get(term).id,
             Self::Age(age) => age.name().id,
             Self::Amount(amount) => amount.name().id,
             Self::HalvingEpoch(epoch) => epoch.select(&HALVING_EPOCH_NAMES).id,

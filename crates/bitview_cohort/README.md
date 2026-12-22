@@ -16,7 +16,6 @@ Each collection holds one value per member and is built from its identifier with
 | --- | --- | --- |
 | `AgeRange` | `AgeRangeId` | 23 disjoint age buckets, `under_1h` to `over_15y` |
 | `AgeAggregate` | `AgeAggregateId` | overlapping age filters built from those buckets: all, STH, LTH, under/over 4 and 6 months |
-| `ByTerm` | `Term` | short-term and long-term holders |
 | `AmountRange` | `AmountRangeId` | 15 disjoint amount buckets, `0_sats` to `over_100k_btc` |
 | `ByHalvingEpoch` | `HalvingEpochId` | halving epochs |
 | `Vintage` | `VintageId` | creation years (vintages) |
@@ -29,16 +28,17 @@ Each collection holds one value per member and is built from its identifier with
 `AddressType` is the analytics view. The indexer's physical address slots, which keep P2PK33 and P2PK65 apart
 and include P2A, are `bitview_primitives::ByAddrType`/`AddrTypeId`.
 
+`TERM_NAMES` names the short-term and long-term holder groups.
+
 ## Identity and naming
 
 `CohortId` identifies a supported cohort and supplies its canonical name. It composes the same selectors the
 collections use; there is no separate filter representation or caller-supplied cohort name.
 
-`CohortContext` names series. A cohort whose value names itself is bare (`sth`, `p2tr`); any other is its
+`CohortContext` names series. A cohort whose value names itself is bare (`p2tr`, `op_return`); any other is its
 attribute and its value: age bands and cutoffs `age_<band>` (`age_2y_to_3y`, `age_under_4m`), `Utxo` amounts
 `amount_<band>` (`amount_1k_to_10k_sats`), `Balance` amounts `balance_<band>` (address balance cohorts use
-`AmountRange` in this context), entry prices `entry_<side>` (`entry_discount`). Durations keep their unit on both ends; amounts write theirs once. `All` adds
-nothing.
+`AmountRange` in this context), entry prices `entry_<side>` (`entry_discount`). Durations keep their unit on both ends; amounts write theirs once.
 
 ```rust,ignore
 use bitview_cohort::{AgeRange, AgeRangeId, CohortContext};

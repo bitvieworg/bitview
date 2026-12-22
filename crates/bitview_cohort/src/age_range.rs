@@ -5,7 +5,10 @@ use bitview_traversable::Traversable;
 use schemars::JsonSchema;
 use serde::{Deserialize, Serialize};
 
-use super::{Age, CohortId, CohortName, Term};
+use super::{Age, CohortId, CohortName};
+
+/// The line between short-term and long-term holders: 150 days.
+const TERM_THRESHOLD_HOURS: usize = 24 * 150;
 
 cohort_table! {
     #[derive(Debug, Default, Clone, Serialize, Deserialize, JsonSchema)]
@@ -32,7 +35,7 @@ cohort_table! {
     /// Uses UTXOs at least 90 days and less than 120 days old.
     From3MTo4M => pub _3m_to_4m("3m-4m", "3 to 4 Months Old", "Coins last moved 3 to 4 months ago.") ..24 * 120,
     /// Uses UTXOs at least 120 days and less than 150 days old.
-    From4MTo5M => pub _4m_to_5m("4m-5m", "4 to 5 Months Old", "Coins last moved 4 to 5 months ago.") ..Term::THRESHOLD_HOURS,
+    From4MTo5M => pub _4m_to_5m("4m-5m", "4 to 5 Months Old", "Coins last moved 4 to 5 months ago.") ..TERM_THRESHOLD_HOURS,
     /// Uses UTXOs at least 150 days and less than 180 days old.
     From5MTo6M => pub _5m_to_6m("5m-6m", "5 to 6 Months Old", "Coins last moved 5 to 6 months ago.") ..24 * 180,
     /// Uses UTXOs at least 180 days and less than 270 days old.
@@ -78,7 +81,7 @@ pub const AGE_RANGE_COUNT: usize = AgeRangeId::ALL.len();
 pub const AGE_RANGE_IDS: [AgeRangeId; AGE_RANGE_COUNT] = *AgeRangeId::ALL.first_chunk().unwrap();
 const STH_AGE_RANGE_COUNT: usize = AgeRangeId::From5MTo6M.index();
 // The named row is the first long-term one only while the band before it ends at the threshold.
-const _: () = assert!(AGE_BOUNDARIES[STH_AGE_RANGE_COUNT - 1] == Term::THRESHOLD_HOURS);
+const _: () = assert!(AGE_BOUNDARIES[STH_AGE_RANGE_COUNT - 1] == TERM_THRESHOLD_HOURS);
 
 pub(crate) const STH_AGE_RANGE_IDS: &[AgeRangeId] = AgeRangeId::ALL.split_at(STH_AGE_RANGE_COUNT).0;
 pub(crate) const LTH_AGE_RANGE_IDS: &[AgeRangeId] = AgeRangeId::ALL.split_at(STH_AGE_RANGE_COUNT).1;
@@ -106,14 +109,6 @@ impl AgeRangeId {
     #[inline]
     pub fn name(self) -> &'static CohortName {
         self.select(&AGE_RANGE_NAMES)
-    }
-
-    pub fn term(self) -> Term {
-        if self.bounds().end <= Term::THRESHOLD_HOURS {
-            Term::Sth
-        } else {
-            Term::Lth
-        }
     }
 }
 

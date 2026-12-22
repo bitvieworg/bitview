@@ -69,12 +69,6 @@ macro_rules! define_cohort_id {
             }
         }
 
-        impl_cohort_collection!($id for $collection { $($variant => $field),+ });
-    };
-}
-
-macro_rules! impl_cohort_collection {
-    ($id:ident for $collection:ident { $($variant:ident => $field:ident),+ $(,)? }) => {
         impl<T> $collection<T> {
             pub fn as_array(&self) -> [&T; [$($id::$variant),+].len()] {
                 [$(&self.$field),+]
