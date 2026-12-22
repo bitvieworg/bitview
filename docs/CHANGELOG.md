@@ -53,6 +53,11 @@ All notable changes to Bitview will be documented in this file.
   of its own (its title, description and canonical address are in the page as served, no script needed). An address
   written another way (`/explorer/block/0900000`, a transaction id in capitals, a slash at the end) answers 308 to the
   one way, and one that no block, transaction or address could have answers 404 (both were 200).
+- Terms and Privacy say each clause twice, side by side: in plain words and as the full legal text, which holds where the
+  two differ. On a phone the plain words come first; a press on a sentence opens its legal text, and a switch turns the
+  whole page to it. Clauses are numbered, Copy takes one with its number, date and address, and what changed since the
+  earlier versions is on the page, before and now. Links to sections renamed since November (`/terms/#offer`,
+  `/privacy/#logs`, ...) open them again.
 
 ### API
 
