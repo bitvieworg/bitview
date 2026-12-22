@@ -74,6 +74,8 @@ All notable changes to Bitview will be documented in this file.
 
 ### API
 
+- An unknown transaction's 404 says "Transaction not found: this server's node doesn't see it": another node may still have
+  it waiting. Its code stays `unknown_txid`.
 - `/api/utxo-set` and `/api/utxo-set/{point}` take `?index=`, a time period (`day1`, `week1`, `month1`, `year1`, ...),
   `halving_epoch` or `difficulty_epoch`: `origins` then has one entry per period, what is still unspent of the coins
   created in it, 0 for a period without any. Entries line up with the series at that index (`day1`'s first is 1 January
