@@ -454,6 +454,11 @@ All notable changes to Bitview will be documented in this file.
   ones step once a day, with `alpha = 2 / (days + 1)`. They averaged every block's price over the window, which weighs
   each day by how many blocks it had: on 2021-11-17 `price_sma_200d` was $46,685.37, where the 200 daily closes average
   $45,935.93 (1.6% apart, and every day of 2020 to 2022 was off by more than a cent).
+- `hashrate_ath` and `hashrate_drawdown` follow the 7-day average, `hashrate_sma_1w`. They followed the 24-hour
+  estimate, a count of the blocks found in a day, which strays from the network's rate by 8% on a typical day (one
+  standard deviation) and by 13% or more one day in ten, so the high marked a lucky day: 1,365.6 EH/s on
+  2025-09-20, where the 7-day average peaked at 1,152.5 EH/s on 2025-10-19. At block 980,728 `hashrate_ath` is
+  1,152.5 EH/s, not 1,365.6, and `hashrate_drawdown` −16.5%, not −40.7%. `hashrate` and its averages are unchanged.
 
 ## [v2026.12.2](https://github.com/bitvieworg/bitview/releases/tag/v2026.12.2) - 2026-12-21
 

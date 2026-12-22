@@ -13,13 +13,15 @@ pub struct RateVecs<M: StorageMode = Rw> {
     /// Arithmetic mean of the per-block network hash-rate estimates over a
     /// trailing duration; every block has equal weight.
     pub sma: HashRateSmaVecs<M>,
-    /// Running all-time high of the estimated network hash rate, in hashes per
-    /// second.
-    #[traversable(lead = "Hash rate record: the most computing power miners have had so far, by estimate.")]
+    /// Running all-time high of the 7-day average (hashrate_sma_1w), in hashes
+    /// per second. The 24-hour estimate counts the blocks found in a day, which
+    /// stray from the network's rate by 8% on a typical day (one standard
+    /// deviation) and by 13% or more one day in ten, so its peaks mark luck.
+    #[traversable(lead = "Hash rate record: the most computing power miners have had so far, on the 7-day average.")]
     pub ath: PerBlock<Hashrate, M>,
-    /// Estimated network hash rate divided by its running all-time high, minus
-    /// one. Zero marks an all-time high; negative values measure the drawdown
-    /// below it.
-    #[traversable(lead = "Hash rate drawdown: how far miners' estimated computing power is below the record, in percent.")]
+    /// The 7-day average (hashrate_sma_1w) divided by its running all-time high
+    /// (hashrate_ath), minus one. Zero marks an all-time high; negative values
+    /// measure the drawdown below it.
+    #[traversable(lead = "Hash rate drawdown: how far miners' computing power, on the 7-day average, is below the record, in percent.")]
     pub drawdown: PercentPerBlock<PartsPerMillionSigned32, M>,
 }

@@ -15,7 +15,9 @@ pub struct Vecs<M: StorageMode = Rw> {
     /// own price stands in for its day's close: the average of the previous days' closes and the
     /// block's price. Null until every day of the window closes at or after the first exchange
     /// price (block 74,641).
-    #[traversable(lead = "Simple moving average: the plain average of the price's daily closes over the period.")]
+    #[traversable(
+        lead = "Simple moving average: the plain average of the price's daily closes over the period."
+    )]
     pub(crate) sma: SmaVecs<M>,
     /// Philip Swift's Pi cycle top (2019), from two more simple moving averages computed as
     /// those above.

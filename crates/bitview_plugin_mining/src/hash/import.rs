@@ -11,6 +11,7 @@ use super::{
 
 impl Vecs {
     pub(crate) fn import(db: &Database, version: Version, mappings: &MappingsVecs) -> Result<Self> {
+        let v1 = Version::new(1);
         let v6 = Version::new(6);
         let v8 = Version::new(8);
         let v9 = Version::new(9);
@@ -25,8 +26,8 @@ impl Vecs {
                     _1y: PerBlock::import(db, "hashrate_sma_1y", version, mappings)?,
                     windows: Default::default(),
                 },
-                ath: PerBlock::import(db, "hashrate_ath", version, mappings)?,
-                drawdown: PercentPerBlock::import(db, "hashrate_drawdown", version, mappings)?,
+                ath: PerBlock::import(db, "hashrate_ath", version + v1, mappings)?,
+                drawdown: PercentPerBlock::import(db, "hashrate_drawdown", version + v1, mappings)?,
             },
             hash_price: HashPriceValueVecs {
                 value: PerBlock::import(db, "hash_price", version + v9, mappings)?,
