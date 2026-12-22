@@ -1,0 +1,511 @@
+// Asked once per numbered release, of the first server with the new code, before it takes visitors. Two questions:
+//
+//   Did we break a promise? Everything the last release serves is still served: each name, unit, period, address,
+//   parameter and field, and each series' past by month, by day and by block. So is each name of the releases before it.
+//   Is it right? Bitcoin Core's own blocks and coins say the same, and the sums that must be exact are.
+//
+//   bun scripts/release-check.mjs SERVER [--last URL] [--cookie FILE] [--from N]
+//
+// --last: a server still on the last release, https://bitview.space unless given, asked one thing at a time. --cookie:
+// the .cookie of a synced Bitcoin Core on this machine. --from: the blocks looked at are N, N + 10,000, ..., N random
+// unless given.
+// It only reads. It exits with 0 when all of it was compared and nothing is wrong, with 75 when nothing is wrong but a row
+// of KNOWN whose fault is gone, to be taken out, and with 1 otherwise.
+//
+// What may differ: a corrected number, when its series is named under "Series values" in the release's part of
+// docs/CHANGELOG.md. A name or an address may go only if asking for it still says what to ask instead. Anything else that
+// goes on purpose needs a row in KNOWN.
+import { mkdtempSync, readFileSync, rmSync } from "node:fs";
+import { homedir, tmpdir } from "node:os";
+import { parseArgs } from "node:util";
+import { $, sleep } from "bun";
+import { releases } from "../website/changes/changelog.js";
+
+/**
+ * What doesn't stop this release, and why: faults fixed later, breaks meant. `line` is what the check prints after "WRONG: "
+ * when the row isn't there, and `times` how often: 1 for each such line, and the N of its "and N times more". Seen any other
+ * number of times, something new is wrong; never seen, the fault is gone and its row must go.
+ * @type {{ times: number, line: RegExp, why: string }[]}
+ */
+const KNOWN = [
+  { times: 7, line: /^balance_\w+_transfer_volume_cumulative is/, why: "spending counted in the wrong balance band: deepdive/address-order" },
+  { times: 210, line: /^tx_fee_max by day1 is/, why: "a day's highest fee is its last block's: lead/period-values" },
+  { times: 459, line: /^active_address_count by day1 is/, why: "each block's addresses added up, not the day's: lead/period-values" },
+  { times: 1, line: /^patoshi_supply is 50 at block 0/, why: "the first block's 50 BTC counted: deepdive/one-order" },
+  { times: 1, line: /^GET \/health answers \.service = brk is gone/, why: "meant: the service is named bitview, said under Breaking Changes" },
+];
+
+const { values: flags, positionals: [SERVER] } = parseArgs({
+  allowPositionals: true,
+  options: { last: { type: "string" }, cookie: { type: "string" }, from: { type: "string" } },
+});
+if (!SERVER) throw new Error("name the server running the code about to be released");
+const REPO = `${import.meta.dir}/..`, LAST = flags.last ?? "https://bitview.space";
+const COOKIE = flags.cookie ?? `${homedir()}/Library/Application Support/Bitcoin/.cookie`;
+const STEP = 10_000, FROM = Number(flags.from ?? Math.floor(Math.random() * STEP));
+if (!Number.isInteger(FROM) || FROM < 0 || FROM >= STEP) throw new Error(`--from is a block under ${STEP}, not ${flags.from}`);
+/** Days are counted from this one, January 1, 2009. */
+const DAY = 86_400_000, FIRST_DAY = Date.UTC(2009, 0) / DAY;
+
+/** What is wrong, each with how it was first seen and how often. @type {Map<string, { first: string, times: number }>} */
+const wrong = new Map();
+/** How often each row of KNOWN was seen. @type {Map<typeof KNOWN[number], number>} */
+const known = new Map();
+/** @param {string} what @param {string} how */
+function report(what, how) {
+  const row = KNOWN.find(({ line }) => line.test(`${what} ${how}`));
+  if (row) return void known.set(row, (known.get(row) ?? 0) + 1);
+  const seen = wrong.get(what) ?? { first: how, times: 0 };
+  seen.times++;
+  wrong.set(what, seen);
+}
+/** @param {string} what @param {unknown} got @param {unknown} right @param {string} by */
+const equal = (what, got, right, by) => got === right || report(what, `is ${got}, not ${right} (${by})`);
+
+// ── Reading ──
+
+const side = (/** @type {string} */ url) => (url.startsWith(LAST) ? "the last release" : "the new code");
+/** An answer, or an error that says which server gave none. @param {string} url */
+async function ask(url) {
+  // (A request can be lost on the way, which is no fault of the release's: it is asked once more, and said.)
+  for (let again = true; ; again = false) {
+    const answer = await fetch(url, { signal: AbortSignal.timeout(120_000) }).catch((/** @type {Error} */ error) => error);
+    if (!(answer instanceof Error) && answer.status < 500) return answer;
+    const why = `${side(url)} didn't answer ${url}: ${answer instanceof Error ? answer.message : answer.status}`;
+    if (!again) throw new Error(why);
+    console.log(`asked again: ${why}`);
+    await sleep(5_000);
+  }
+}
+/** @param {string} url */
+async function get(url) {
+  const answer = await ask(url);
+  if (!answer.ok) throw new Error(`${side(url)} refused ${url}: ${answer.status} ${(await answer.text()).slice(0, 200)}`);
+  return answer.json();
+}
+
+/** The names, as many at a time as a request takes: 32, and 2,048 bytes. @param {string[]} names */
+function* together(names) {
+  for (let i = 0; i < names.length; ) {
+    let some = names.slice(i, i + 32);
+    while (some.join().length > 1_800) some = some.slice(0, -1);
+    i += some.length;
+    yield some;
+  }
+}
+
+/**
+ * The values of many series over the same rows, by name.
+ * @param {string} server @param {string[]} names @param {string} index @param {number} start @param {number} end
+ */
+async function values(server, names, index, start, end) {
+  /** @type {Map<string, any[]>} */
+  const read = new Map();
+  for (const some of together(names)) {
+    const url = `${server}/api/series/bulk?series=${some}&index=${index}&start=${start}&end=${end}`, answers = [await get(url)].flat();
+    // (Nothing read must never pass as nothing different.)
+    if (answers.length !== some.length || answers.some(({ data }) => !data.length)) throw new Error(`${side(url)} has no value for a series of ${url}`);
+    answers.forEach(({ data }, n) => read.set(some[n], data));
+  }
+  return read;
+}
+
+/** @param {[method: string, ...params: unknown[]][]} calls @returns {Promise<any[]>} */
+async function core(calls) {
+  const answer = await fetch("http://127.0.0.1:8332/", {
+    method: "POST",
+    headers: { authorization: `Basic ${btoa(readFileSync(COOKIE, "utf8").trim())}` },
+    body: JSON.stringify(calls.map(([method, ...params], id) => ({ id, method, params }))),
+  }).catch((error) => { throw new Error(`Bitcoin Core didn't answer: ${error.message}`); });
+  if (!answer.ok) throw new Error(`Bitcoin Core: ${answer.status}`);
+  return (await answer.json()).map((/** @type {any} */ { result, error }) => {
+    if (error) throw new Error(`Bitcoin Core: ${error.message}`);
+    return result;
+  });
+}
+/** Whole blocks, each input with the coin it spends. @param {number[]} heights */
+const blocks = async (heights) =>
+  core((await core(heights.map((height) => ["getblockhash", height]))).map((hash) => ["getblock", hash, 3]));
+
+// ── Did we break a promise? ──
+
+/** @typedef {{ name: string, kind: string, type: string, indexes: string[] }} Series */
+/** The series of a tree: the server's, or a client's. @param {any} node @param {Map<string, Series>} [found] */
+function catalog(node, found = new Map()) {
+  if (typeof node.name === "string" && node.indexes) {
+    // (A name can stand at several places, each with some of its periods.)
+    const indexes = new Set([found.get(node.name)?.indexes ?? [], node.indexes].flat());
+    found.set(node.name, { ...node, indexes: [...indexes] });
+  } else for (const child of Object.values(node)) if (child && typeof child === "object") catalog(child, found);
+  return found;
+}
+
+/** All a program may lean on, a line each, what a line belongs to before it. @param {any} api @param {Map<string, Series>} series */
+function promises(api, series) {
+  /** @type {Set<string>} */
+  const lines = new Set();
+  for (const { name, kind, type, indexes } of series.values()) {
+    lines.add(name).add(`${name} in ${kind}`).add(`${name} as ${type}`);
+    for (const index of indexes) lines.add(`${name} by ${index}`);
+  }
+  /** @param {any} shape @param {string} at @param {string[]} above @returns {void} */
+  const fields = (shape, at, above = []) => {
+    if (!shape) return;
+    lines.add(at);
+    const ref = shape.$ref?.split("/").at(-1);
+    if (above.includes(ref)) return;
+    if (ref) return fields(api.components.schemas[ref], at, [...above, ref]);
+    for (const type of [shape.type ?? []].flat()) lines.add(`${at} as ${type}`);
+    for (const value of shape.enum ?? [shape.const ?? []].flat()) lines.add(`${at} = ${value}`);
+    for (const [name, field] of Object.entries(shape.properties ?? {})) {
+      fields(field, `${at} .${name}`, above);
+      if (shape.required?.includes(name)) lines.add(`${at} .${name} always`);
+    }
+    for (const part of [shape.anyOf, shape.oneOf, shape.allOf].flat()) fields(part, at, above);
+    for (const item of [shape.items, shape.prefixItems, shape.additionalProperties].flat()) fields(item, `${at} []`, above);
+  };
+  for (const [path, methods] of Object.entries(api.paths)) {
+    for (const [method, { operationId, parameters = [], requestBody, responses }] of Object.entries(/** @type {any} */ (methods))) {
+      const address = `${method.toUpperCase()} ${path.replace(/\{\w+\}/g, "0")}`;
+      lines.add(address).add(`${address} called ${operationId}`);
+      parameters.forEach((/** @type {any} */ { name, in: where, required, schema }, /** @type {number} */ n) => {
+        // (A part of the address goes by its place: its name is only for the reader.)
+        const at = `${address} ${where === "query" ? `?${name}` : `part ${n + 1}`}`;
+        lines.add(at).add(`${at} ${required ? "needed" : "optional"}`);
+        if (schema?.default !== undefined) lines.add(`${at} default ${JSON.stringify(schema.default)}`);
+        fields(schema, at);
+      });
+      for (const [way, body] of [["takes", requestBody], ["answers", responses["200"]]]) {
+        for (const [format, { schema }] of Object.entries(/** @type {any} */ (body?.content ?? {}))) {
+          lines.add(`${address} ${way} ${format}`);
+          fields(schema, `${address} ${way}`);
+        }
+      }
+    }
+  }
+  return lines;
+}
+
+/** What is wrong with a promise gone; nothing if asking for it still leads to an answer. @param {string} line @param {Set<string>} now */
+async function broken(line, now) {
+  const path = /^\w+$/.test(line) ? `/api/series/${line}` : line.match(/^GET (\S+)$/)?.[1];
+  if (!path) return "is gone";
+  const answer = await ask(SERVER + path);
+  // (Every unknown name is told where to search, which says nothing about this one.)
+  const instead = (await answer.text()).match(/\/api\/(?!series\/search)[\w/{}-]*\w\}?/)?.[0];
+  if (answer.ok || (instead && (now.has(`GET ${instead.replace(/\{\w+\}/g, "0")}`) || (await ask(SERVER + instead)).ok))) return;
+  return "is gone, and asking for it doesn't say what to ask for instead";
+}
+
+/**
+ * The names and addresses in the clients of every release since v0.13.0, which renamed or stopped most of those before it.
+ * A renamed series still answers by its old name, and no list says so: only its old client knows to ask.
+ */
+async function past() {
+  const tags = (await $`git -C ${REPO} tag --list ${"v*"} --contains v0.13.0`.quiet().text()).trim().split("\n");
+  /** @type {Set<string>} */
+  const lines = new Set();
+  const folder = mkdtempSync(`${tmpdir()}/release-check-`);
+  for (const tag of tags) {
+    const client = `${folder}/${tag}/modules/bitview-client/index.js`;
+    await $`mkdir ${folder}/${tag} && git -C ${REPO} archive ${tag} modules/bitview-client | tar x -C ${folder}/${tag}`.quiet();
+    for (const name of catalog(new (await import(client)).BitviewClient(SERVER).series).keys()) lines.add(name);
+    for (const [, address] of readFileSync(client, "utf8").matchAll(/Endpoint: `(\w+ \/[^`?]+)/g)) lines.add(address.replace(/\{\w+\}/g, "0"));
+  }
+  rmSync(folder, { recursive: true });
+  return lines;
+}
+
+/** The series this release says it corrects, as its notes write them: `{a,b}` is either; `{word}`, `*` and `...` any. */
+function corrected() {
+  const all = releases(readFileSync(`${REPO}/docs/CHANGELOG.md`, "utf8")), last = all.findIndex(({ version }) => version === lastTag);
+  if (last < 0) throw new Error(`docs/CHANGELOG.md has no ${lastTag}, the last release`);
+  const notes = all.slice(0, last).flatMap(({ groups }) => groups).filter(({ topic }) => topic?.text.startsWith("Series values")).flatMap(({ notes }) => notes);
+  const names = notes.flatMap(({ html }) => [...html.matchAll(/<code>([\w{},*.]+)<\/code>/g)].map(([, name]) => name));
+  return names.flatMap((name) => {
+    const [any, said] = [/\{\w+\}|\*|\.{3}/g, name.replace(/\{(\w+(?:,\w+)+)\}/g, (_, words) => `(${words.replaceAll(",", "|")})`)];
+    return /\w/.test(said.replace(any, "")) ? [new RegExp(`^${said.replace(any, "\\w+")}$`)] : [];
+  });
+}
+
+/** @param {number[]} heights */
+async function promisesKept(heights) {
+  const read = async (/** @type {string} */ server) => {
+    const api = await get(`${server}/openapi.json`), series = catalog(await get(`${server}/api/series`));
+    if (series.size < 10_000) throw new Error(`${side(server)} lists ${series.size} series, too few to be all`);
+    return /** @type {const} */ ([api, series]);
+  };
+  const [[lastApi, last], [api, series], older] = await Promise.all([read(LAST), read(SERVER), past()]);
+  const was = promises(lastApi, last), now = promises(api, series);
+  for (const line of now) {
+    // (What was there and now needs a parameter, or answers with another type too.)
+    const place = line.endsWith(" needed") ? line.split(" ?")[0] : line.match(/^(.+ answers.*) as \w+$/)?.[1];
+    if (place && was.has(place) && !was.has(line)) report(line, "now, and wasn't");
+  }
+  /** @type {string[]} */
+  const gone = [];
+  for (const line of was.union(older)) {
+    // (What belongs to something gone goes with it.)
+    if (now.has(line) || line.endsWith(" optional") || line.startsWith(`${gone.at(-1)} `)) continue;
+    gone.push(line);
+    const how = await broken(line, now);
+    if (how) report(line, how);
+  }
+
+  // Each series three ways: all its months, its last 400 days, and 400 of its blocks, each request at another place in the
+  // second half of the chain (in the first, most series are still empty). A request takes 640 rows of the widest series.
+  // (A day after its end, a month or day has all its blocks, on both servers.)
+  const today = new Date(Date.now() - DAY), days = Math.floor(today.getTime() / DAY) - FIRST_DAY, late = heights.slice(heights.length / 2);
+  /** @type {Record<string, (request: number) => [start: number, end: number]>} */
+  const ROWS = {
+    month1: () => [0, (today.getUTCFullYear() - 2009) * 12 + today.getUTCMonth()],
+    day1: () => [days - 400, days],
+    height: (request) => [late[request % late.length], late[request % late.length] + 400],
+  };
+  const fine = corrected();
+  const both = [...series.values()].flatMap(({ name, indexes }) => {
+    const shared = indexes.filter((index) => last.get(name)?.indexes.includes(index)), rows = shared.filter((index) => ROWS[index]);
+    // (A series by transaction or by address has none of the three: its first rows.)
+    return (rows.length ? rows : shared.slice(0, 1)).map((index) => ({ name, index }));
+  });
+  for (const [index, some] of Map.groupBy(both, ({ index }) => index)) {
+    let request = 0;
+    for (const names of together(some.map(({ name }) => name))) {
+      const [start, end] = ROWS[index]?.(request++) ?? [0, 1_000];
+      const [before, after] = await Promise.all([values(LAST, names, index, start, end), values(SERVER, names, index, start, end)]);
+      for (const [name, was] of before) {
+        const is = after.get(name) ?? [], differs = was.flatMap((value, n) => (JSON.stringify(value) === JSON.stringify(is[n]) ? [] : [n]));
+        if (!differs.length || fine.some((pattern) => pattern.test(name))) continue;
+        const n = differs[0];
+        report(`${name} by ${index}`, `changed in ${differs.length} of ${was.length} rows, first ${start + n}: was ${JSON.stringify(was[n])}, is ${JSON.stringify(is[n])}. The changelog doesn't name it under "Series values"`);
+      }
+    }
+  }
+  return `${was.union(older).size} promises, and ${new Set(both.map(({ name }) => name)).size} series by month, day and block`;
+}
+
+// ── Is it right? ──
+
+const TYPES = { pubkey: "p2pk", pubkeyhash: "p2pkh", multisig: "p2ms", scripthash: "p2sh", witness_v0_keyhash: "p2wpkh", witness_v0_scripthash: "p2wsh", witness_v1_taproot: "p2tr", anchor: "p2a", nulldata: "op_return", nonstandard: "unknown_script", witness_unknown: "unknown_script" };
+const BANDS = ["1_to_10_sats", "10_to_100_sats", "100_to_1k_sats", "1k_to_10k_sats", "10k_to_100k_sats", "100k_to_1m_sats", "1m_to_10m_sats", "10m_to_100m_sats", "1_to_10_btc", "10_to_100_btc", "100_to_1k_btc", "1k_to_10k_btc", "10k_to_100k_btc", "over_100k_btc"];
+const FEE_RATES = ["under_0p1", "0p1_to_0p25", "0p25_to_0p5", "0p5_to_1", "1_to_2", "2_to_5", "5_to_10", "10_to_25", "25_to_50", "50_to_100", "100_to_250", "250_to_500", "500_to_1k", "over_1k"];
+
+/**
+ * Exact at every block: `parts` added up are `whole`. `within`: how far the rounding of what is served can take them apart, in
+ * the unit served. `less`: what the parts leave out on purpose.
+ * @type {{ parts: string[], whole: string, within: number, less?: number }[]}
+ */
+const SUMS = [
+  { parts: ["coinblocks_created"], whole: "circulating_supply", within: 0 },
+  { parts: ["sth_supply", "lth_supply"], whole: "circulating_supply", within: 2e-8 },
+  { parts: ["sth_utxo_count", "lth_utxo_count"], whole: "utxo_count", within: 0 },
+  { parts: ["sth_realized_cap", "lth_realized_cap"], whole: "realized_cap", within: 0.02 },
+  { parts: ["awake_supply", "dormant_supply"], whole: "circulating_supply", within: 2e-8 },
+  { parts: ["supply_in_profit", "supply_in_loss"], whole: "circulating_supply", within: 2e-8 },
+  { parts: BANDS.map((band) => `balance_${band}_supply`), whole: "address_supply", within: 1e-7 },
+  { parts: ["address_supply", "p2a_supply", "p2ms_supply", "unknown_script_supply", "empty_script_supply"], whole: "circulating_supply", within: 5e-8 },
+  // (The coinbase pays no fee and is in no band.)
+  { parts: ["zero_fee_tx_count", ...FEE_RATES.map((rate) => `fee_rate_${rate}_sat_vb_tx_count`)], whole: "tx_count", within: 0, less: 1 },
+];
+/** What a coin cost on average: the price, what all of them cost, how many they are. */
+const PRICES = [["realized_price", "realized_cap", "circulating_supply"], ["sth_realized_price", "sth_realized_cap", "sth_supply"], ["lth_realized_price", "lth_realized_cap", "lth_supply"]];
+/** @param {number} got @param {number} right @param {number} within */
+const near = (got, right, within) => Math.abs(got - right) <= within + Math.abs(right) * 1e-15;
+
+/** @param {number[]} heights */
+async function sums(heights) {
+  const names = [...new Set([...SUMS.flatMap(({ parts, whole }) => [...parts, whole]), ...PRICES.flat()])];
+  for (const start of heights) {
+    const read = await values(SERVER, names, "height", start, start + 100);
+    const at = (/** @type {string} */ name, /** @type {number} */ n) => /** @type {any[]} */ (read.get(name))[n];
+    for (let n = 0; n < 100; n++) {
+      for (const { parts, whole, within, less = 0 } of SUMS) {
+        const got = parts.reduce((sum, name) => sum + at(name, n), 0), right = at(whole, n) - less;
+        if (!near(got, right, within)) report(parts.length > 3 ? `${parts[0]} and the ${parts.length - 1} beside it` : parts.join(" + "), `is ${got} at block ${start + n}, not ${right} (${whole})`);
+      }
+      for (const [price, cap, supply] of PRICES) {
+        const right = at(cap, n) / at(supply, n);
+        if (at(supply, n) && !near(at(price, n), right, 0.0051)) report(price, `is ${at(price, n)} at block ${start + n}, not ${right} (${cap} / ${supply})`);
+      }
+    }
+  }
+  return `${SUMS.length + PRICES.length} sums at ${heights.length * 100} blocks`;
+}
+
+const sats = (/** @type {number} */ btc) => Math.round(btc * 1e8);
+const add = (/** @type {any[]} */ list, /** @type {(item: any) => number} */ of) => list.reduce((sum, item) => sum + of(item), 0);
+
+/** Whole blocks, counted from Core's own reading of them. @param {number[]} heights */
+async function sampled(heights) {
+  const kinds = [...new Set(Object.values(TYPES))];
+  /** @param {any[]} scripts @param {string} side */
+  const byKind = (scripts, side) => kinds.map((kind) => [`${kind}_${side}_count`, scripts.filter(({ scriptPubKey: { type, hex } }) => (hex ? /** @type {any} */ (TYPES)[type] : "empty_script") === kind).length]);
+  for (const height of heights) {
+    const [block] = await blocks([height]), paid = block.tx.slice(1);
+    const outs = block.tx.flatMap((/** @type {any} */ tx) => tx.vout), ins = paid.flatMap((/** @type {any} */ tx) => tx.vin.map((/** @type {any} */ input) => input.prevout));
+    const right = new Map([
+      ["tx_count", block.tx.length],
+      ["block_size", block.size],
+      ["block_weight", block.weight],
+      ["fees", add(paid, ({ fee }) => sats(fee)) / 1e8],
+      ["coinbase", add(block.tx[0].vout, ({ value }) => sats(value)) / 1e8],
+      ["tx_fee_max", paid.length ? Math.max(...paid.map((/** @type {any} */ { fee }) => sats(fee))) : undefined],
+      ...byKind(outs, "output"),
+      ...byKind(ins, "input").filter(([name]) => name !== "op_return_input_count"),
+    ].filter(([, value]) => value !== undefined));
+    const read = await values(SERVER, [...right.keys()], "height", height, height + 1);
+    for (const [name, value] of right) equal(name, read.get(name)?.[0], value, `Bitcoin Core, block ${height}`);
+
+    const page = await get(`${SERVER}/api/block/${block.hash}/txs`);
+    equal("transactions on a block's first page", page.length, Math.min(25, block.tx.length), `Bitcoin Core, block ${height}`);
+    page.forEach((/** @type {any} */ tx, /** @type {number} */ n) => {
+      const { txid, size, weight, fee = 0, vin, vout } = block.tx[n];
+      const spent = n ? tx.vin.map((/** @type {any} */ { prevout }) => prevout) : [], coins = n ? vin.map((/** @type {any} */ { prevout }) => prevout) : [];
+      const fields = { txid, size, weight, fee: sats(fee) };
+      for (const [name, value] of Object.entries(fields)) equal(`a transaction's ${name}`, tx[name], value, `Bitcoin Core, ${txid}`);
+      for (const [side, ours, theirs] of [["output", tx.vout, vout], ["input", spent, coins]]) {
+        equal(`a transaction's ${side}s`, ours.length, theirs.length, `Bitcoin Core, ${txid}`);
+        theirs.forEach((/** @type {any} */ { value, scriptPubKey: { hex, address } }, /** @type {number} */ i) => {
+          equal(`an ${side}'s value`, ours[i]?.value, sats(value), `Bitcoin Core, ${txid}:${i}`);
+          equal(`an ${side}'s script`, ours[i]?.scriptpubkey, hex, `Bitcoin Core, ${txid}:${i}`);
+          equal(`an ${side}'s address`, ours[i]?.scriptpubkey_address, address, `Bitcoin Core, ${txid}:${i}`);
+        });
+      }
+    });
+  }
+  return `${heights.length} whole blocks`;
+}
+
+/** The chain's first blocks, replayed from Core: the coins, who holds them, and each day of them. */
+async function replayed() {
+  const END = 120_000, BATCH = 100;
+  const prices = (await Promise.all(Array.from({ length: 12 }, (_, n) => values(SERVER, ["price"], "height", n * 10_000, (n + 1) * 10_000)))).flatMap((read) => read.get("price") ?? []);
+  let coins = 0, supply = 0, cap = 0n, time = 0;
+  /** Sats by script; coins by the block that made them. @type {Map<string, number>} */
+  const balances = new Map(), moved = BANDS.map(() => 0);
+  /** @type {Map<string, number>} */
+  const coinbases = new Map();
+  /** @type {{ txs: number, highest: number, active: Set<string> }[]} */
+  const days = [];
+  /** @param {any} script @param {number} value @param {number} height @param {1 | -1} sign */
+  const count = ({ type, hex }, value, height, sign) => {
+    coins += sign;
+    supply += sign * value;
+    cap += BigInt(sign * value) * BigInt(Math.round(prices[height] * 100));
+    if (type !== "multisig" && type !== "nonstandard") balances.set(hex, (balances.get(hex) ?? 0) + sign * value);
+  };
+  /** (Six batches asked for ahead, read in order.) @type {Promise<any[]>[]} */
+  const ahead = [];
+  for (let start = 1, asked = 1; start < END; start += BATCH) {
+    for (; asked < END && ahead.length < 6; asked += BATCH) {
+      const batch = blocks(Array.from({ length: Math.min(BATCH, END - asked) }, (_, n) => asked + n));
+      batch.catch(() => {}); // (Said when its turn comes: until then nobody waits for it, which would end the script.)
+      ahead.push(batch);
+    }
+    for (const block of await /** @type {Promise<any[]>} */ (ahead.shift())) {
+      time = Math.max(time, block.time);
+      const day = (days[Math.floor((time * 1_000) / DAY) - FIRST_DAY] ??= { txs: 0, highest: 0, active: new Set() });
+      for (const { txid, vin, vout, fee } of block.tx) {
+        day.txs++;
+        if (vin[0].coinbase) {
+          // (Two coinbases of 2010 were made twice: the second replaced the first, never spent.)
+          const first = coinbases.get(txid);
+          if (first) for (const { value, scriptPubKey } of vout) count(scriptPubKey, sats(value), first, -1);
+          coinbases.set(txid, block.height);
+        } else {
+          day.highest = Math.max(day.highest, sats(fee));
+          // (What an address held just before the transaction says its band, for all it spends there.)
+          for (const { prevout: { value, scriptPubKey: { hex } } } of vin) moved[Math.min(String(balances.get(hex)).length, 14) - 1] += sats(value);
+          for (const { prevout: { value, height, scriptPubKey } } of vin) {
+            count(scriptPubKey, sats(value), height, -1);
+            day.active.add(scriptPubKey.hex);
+          }
+        }
+        for (const { value, scriptPubKey } of vout) {
+          count(scriptPubKey, sats(value), block.height, 1);
+          if (balances.has(scriptPubKey.hex)) day.active.add(scriptPubKey.hex);
+        }
+      }
+    }
+  }
+  const by = "replayed from Bitcoin Core's blocks";
+  const right = new Map([
+    ["circulating_supply", supply / 1e8],
+    ["address_supply", add([...balances.values()], (value) => value) / 1e8],
+    ["utxo_count", coins],
+    ["realized_cap", Number((cap + 50_000_000n) / 100_000_000n) / 100],
+    ...BANDS.map((band, n) => /** @type {[string, number]} */ ([`balance_${band}_transfer_volume_cumulative`, moved[n] / 1e8])),
+  ]);
+  const read = await values(SERVER, [...right.keys()], "height", END - 1, END);
+  for (const [name, value] of right) equal(name, read.get(name)?.[0], value, `block ${END - 1}, ${by}`);
+
+  days.pop(); // (The last one isn't over.)
+  const daily = await values(SERVER, ["tx_count", "tx_fee_max", "active_address_count"], "day1", 0, days.length);
+  days.forEach(({ txs, highest, active }, n) => {
+    const at = (/** @type {string} */ name) => /** @type {any[]} */ (daily.get(name))[n];
+    const date = new Date((FIRST_DAY + n) * DAY).toISOString().slice(0, 10);
+    equal("tx_count by day1", at("tx_count"), txs, `${date}, ${by}`);
+    equal("tx_fee_max by day1", at("tx_fee_max") ?? 0, highest, `${date}, ${by}`);
+    equal("active_address_count by day1", at("active_address_count"), active.size, `${date}, ${by}`);
+  });
+  return `${END} blocks replayed`;
+}
+
+/** Whether the server has a block, within a minute. @param {{ height: number, bestblock: string }} block */
+async function holds({ height, bestblock }) {
+  for (let tries = 12; tries; tries--, await sleep(5_000)) {
+    const answer = await ask(`${SERVER}/api/block-height/${height}`);
+    if (answer.ok && (await answer.text()) === bestblock) return true;
+  }
+  return false;
+}
+
+/** Nothing exists after the first block, whose 50 BTC can't be spent; and today Core counts the same coins. */
+async function ends() {
+  const names = [...catalog(await get(`${SERVER}/api/series`)).values()].filter(({ name, indexes }) => /_supply$/.test(name) && name !== "unmined_supply" && indexes.includes("height")).map(({ name }) => name);
+  for (const [name, [value]] of await values(SERVER, names, "height", 0, 1)) if (value) report(name, `is ${value} at block 0, not 0: the first block's coins can't be spent`);
+  // (Core counts at its tip, for a minute: the server may be a block behind it, or on another one.)
+  let set, tries = 5;
+  do {
+    if (!tries--) throw new Error(`the new code has no block ${set.height} ${set.bestblock}, Bitcoin Core's tip`);
+    [set] = await core([["gettxoutsetinfo", "none"]]);
+  } while (!(await holds(set)));
+  const by = `Bitcoin Core's gettxoutsetinfo, block ${set.height}`;
+  const read = await values(SERVER, ["circulating_supply", "utxo_count"], "height", set.height, set.height + 1);
+  equal("circulating_supply", read.get("circulating_supply")?.[0], set.total_amount, by);
+  equal("utxo_count", read.get("utxo_count")?.[0], set.txouts, by);
+  return "the first block and today's coins";
+}
+
+// ── The code asked is the code released ──
+
+const { version: before } = await get(`${LAST}/health`), { version: running, indexed_height: tip } = await get(`${SERVER}/health`);
+/** (`v2026.12.3+a1b2c3d`; before it, `a1b2c3d`. A debug build says so after it.) @param {string} version */
+const commit = (version) => version.replace("-debug", "").split("+").at(-1) ?? "";
+const lastTag = (await $`git -C ${REPO} describe --tags --abbrev=0 --match ${"v*"} ${commit(before)}`.quiet().text()).trim();
+if ((await $`git -C ${REPO} diff --quiet ${commit(running)} HEAD -- crates Cargo.lock`.nothrow().quiet()).exitCode) report(SERVER, `runs ${running}, whose crates/ aren't the ones about to be released`);
+if (before === running) report(LAST, `runs ${before} too: it isn't on the last release any more, so nothing shows what changed`);
+
+const heights = Array.from({ length: Math.ceil((tip - 1_000 - FROM) / STEP) }, (_, n) => FROM + n * STEP);
+console.log(`${SERVER} (${running}) against ${LAST} (${before}, ${lastTag}) and Bitcoin Core, blocks ${FROM}, ${FROM + STEP}, ...`);
+const parts = await Promise.allSettled([promisesKept(heights), sums(heights), sampled(heights), replayed(), ends()].map(async (part) => {
+  const what = await part;
+  console.log(`asked: ${what}, ${(performance.now() / 1000).toFixed(0)} s`);
+}));
+const unread = parts.flatMap((part) => (part.status === "rejected" ? [part.reason] : []));
+
+/** Rows whose fault is gone. @type {string[]} */
+const stale = [];
+for (const row of KNOWN) {
+  const { times, why } = row, seen = known.get(row);
+  if (seen) console.log(`known: ${why}`);
+  // (A part that wasn't compared may be the one that shows it.)
+  if (unread.length || seen === times) continue;
+  if (seen) report(why, `was seen ${seen} times, not ${times}: something else is wrong there too, or part of it is right now`);
+  else stale.push(why);
+}
+for (const [what, { first, times }] of wrong) console.log(`WRONG: ${what} ${first}${times > 1 ? `, and ${times - 1} times more` : ""}`);
+for (const why of unread) console.log(`NOT COMPARED: ${why.message ?? why}`);
+for (const why of stale) console.log(`RIGHT NOW, take its row out of KNOWN: ${why}`);
+console.log(`release check: ${wrong.size} wrong, ${known.size} known${stale.length ? `, ${stale.length} no longer wrong` : ""}${unread.length ? `, ${unread.length} of ${parts.length} parts not compared` : ""}`);
+process.exitCode = wrong.size || unread.length ? 1 : stale.length ? 75 : 0;
