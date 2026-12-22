@@ -20,7 +20,7 @@ const CARD = document.documentElement.dataset.card !== undefined;
 /** The page, from what its worker says (`early`: what it said before this module was in). @param {Worker} worker @param {Event[]} early */
 export function start(worker, early) {
   let close = new Float64Array(0), last = 0, board = /** @type {import("./study.js").Board | null} */ (null), placed = /** @type {import("./study.js").Placed[]} */ ([]);
-  /** The closest line by day, each day's close over it, and whether it is what people paid, so said as that. @type {{ values: Float64Array, ratio: Float64Array, paid: boolean } | null} */ let line = null;
+  /** The closest line by day, each day's close over it, and whether it is the middle of the money paid, so said as that. @type {{ values: Float64Array, ratio: Float64Array, middle: boolean } | null} */ let line = null;
   let candles = /** @type {{ open: Float64Array, high: Float64Array, low: Float64Array } | null} */ (null);
   /** Every line by week: as the chart draws them, and by id. @type {import("../assets/lines/chart.js").Crowd | null} */ let crowd = null;
   const weekly = /** @type {Map<string, Float32Array>} */ (new Map());
@@ -61,8 +61,8 @@ export function start(worker, early) {
     if (missed.has("named")) return void (($("big").textContent = dollars(close[day])), fill($("what"), ...unread("named", "The line to hold it against couldn't be read.")));
     if (!(ratio > 0)) return;
     const { figure, side } = apart(ratio);
-    $("big").textContent = line?.paid && side === "the line" ? figure : `${figure} ${side}`;
-    $("what").replaceChildren(...(line?.paid ? [`what people ${resting ? "" : "had "}typically paid: `, usd, `. Its price ${resting ? "now" : "then"}: ${dollars(close[day])}.`] : [usd, resting ? ", the line its price has stayed closest to so far" : ", where the line stood that day"]));
+    $("big").textContent = line?.middle && side === "the line" ? figure : `${figure} ${side}`;
+    $("what").replaceChildren(...(line?.middle ? ["the middle price, ", usd, `. Half the money paid for coins ${resting ? "still" : "then"} in use was paid above it, half below.`] : [usd, resting ? ", the line its price has stayed closest to so far" : ", where the line stood that day"]));
   }
   function drawHero() {
     const box = $("chart"), own = /** @type {[any, any][]} */ ([]), gaps = /** @type {{ pane: any }} */ ({ pane: null });
@@ -76,7 +76,7 @@ export function start(worker, early) {
         const add = (/** @type {any} */ p, /** @type {any} */ s) => (own.push([p, s]), p.add(s));
         if (line) add(pane, new Line({ values: line.values, color: tone("line"), width: 2 }));
         add(pane, priceSeries(close, FROM, candles, tone, { tag: false }));
-        tags = [dayTags(() => [[line?.values[day] ?? NaN, "line", "Paid "], [close[day], "ink", "Price "]].map(([v, colour, name]) => ({ v: Number(v), words: (line?.paid ? name : "") + short(Number(v)), colour: tone(String(colour)) })))];
+        tags = [dayTags(() => [[line?.values[day] ?? NaN, "line", "Middle "], [close[day], "ink", "Price "]].map(([v, colour, name]) => ({ v: Number(v), words: (line?.middle ? name : "") + short(Number(v)), colour: tone(String(colour)) })))];
         add(pane, tags[0]);
         if (!gaps.pane || !gap) return;
         const { ratio } = gap.gap;
@@ -87,8 +87,8 @@ export function start(worker, early) {
       },
     });
     const { chart } = hero, pane = (gaps.pane = chart.addPane({ share: 0.86, scale: { mode: "log", inside: true, top: 0.06, bottom: CARD ? 0.1 : 0.27 }, format: () => "" }));
-    // (0%, and the doublings and halvings; over a short gap, none above.)
-    pane.setFormat(() => "", (/** @type {number[]} */ values) => values.map((v) => (Math.abs(v - 1) < 1e-9 ? "0%" : !Number.isInteger(Math.log2(v)) || (v > 1 && pane.height < 170) ? "" : `${v > 1 ? "+" : "−"}${Math.round(Math.abs(v - 1) * 100)}%`)));
+    // (0%, and the doublings and halvings; over a short gap or on the card, none above.)
+    pane.setFormat(() => "", (/** @type {number[]} */ values) => values.map((v) => (Math.abs(v - 1) < 1e-9 ? "0%" : !Number.isInteger(Math.log2(v)) || (v > 1 && (CARD || pane.height < 170)) ? "" : `${v > 1 ? "+" : "−"}${Math.round(Math.abs(v - 1) * 100)}%`)));
     if (CARD) return void ((chart.timeHeight = 0), (hero.pane.share = 0), hero.drawn());
     chart.onLayout(room);
     hero.drawn(), (inset = readable(hero, box, { last, whole: () => view === "all", told: (d) => ((day = d), tags.forEach((t) => t.changed()), tell()), label: "The day read" }));
@@ -226,7 +226,7 @@ export function start(worker, early) {
     lines({ lines: [{ id, line: values }] }) {
       const ratio = close.map((v, d) => (d < FROM ? NaN : v / values[d])), today = ratio[last], under = today < 1, far = (/** @type {number} */ d) => (under ? ratio[d] <= today : ratio[d] >= today);
       const spells = spellsOf(last, far, ratio), it = { last, ratio, under, far, spells, within: extremes(ratio) };
-      (line = { values, ratio, paid: id === HALVED }), (gap = { shape: gapView(it), gap: it });
+      (line = { values, ratio, middle: id === HALVED }), (gap = { shape: gapView(it), gap: it });
       hero?.drawn(), tell();
       painted.then(() => (field?.drawn(), speak(), own(), blocks(), drawSpells({ ...it, close, line: values })));
     },
