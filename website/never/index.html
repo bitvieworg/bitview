@@ -520,8 +520,16 @@
         }
       }
 
+      /* (The years stand on the first screen: upright, under the headline and figures; sideways, in the screen less the
+         352 px those take across the column. 360 px at least, or on a shorter screen, a phone on its side, the screen less
+         a finger to scroll it by.) */
       #chart {
-        height: clamp(360px, 62svh, 600px);
+        --least: min(360px, 100svh - 32px);
+        height: clamp(var(--least), 60svh, 600px);
+
+        @media (orientation: landscape) {
+          height: clamp(var(--least), 100svh - 352px, 600px);
+        }
       }
 
       /* (The key and a pointer's reading take the same two lines, so nothing under them moves.) */

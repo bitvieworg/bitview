@@ -73,6 +73,9 @@ All notable changes to Bitview will be documented in this file.
   on a phone, the layer names are easier to tap.
 - Oracle on a phone on its side and the open iPhone Duo: the first screen fits the screen, with its key and the
   link under the chart; the key wraps instead of ending in an ellipsis on an upright iPad.
+- Never on a phone on its side: one swipe brings the whole chart and its
+  years on screen. On an upright phone and a sideways iPad, the years show on
+  the first screen.
 
 ## [v2026.12.2](https://github.com/bitvieworg/bitview/releases/tag/v2026.12.2) - 2026-12-21
 
