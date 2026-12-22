@@ -552,7 +552,7 @@
     <header><a class="brand" href="/"><img src="/assets/logo/logo.svg" alt="" />Bitview</a></header>
     <main>
       <h1>Run your own Bitview beside your Bitcoin node.</h1>
-      <p class="needs first">You need a Mac with 16 GB of memory (Linux isn’t checked yet) and, beside Bitcoin Core, free disk for Bitview: <span id="free">…</span>.</p>
+      <p class="needs first">You need a Mac or a Linux machine with 16 GB of memory and, beside Bitcoin Core, free disk for Bitview: <span id="free">…</span>.</p>
 <!-- install -->
       <div class="term" id="cmd"><span class="p">$ </span>rustup update && \
 <span class="c">RUSTFLAGS="-C target-cpu=native" \</span>
@@ -574,11 +574,11 @@
       <section id="before-you-start">
         <h2>Before you start</h2>
         <ul>
-          <li><b>A Mac.</b> Measured on Macs so far; Linux isn’t checked yet.</li>
-          <li><b>Bitcoin Core</b>, synced, on mainnet, with <code>server=1</code> in <code>bitcoin.conf</code> and its <code>blk*.dat</code> files complete from the first block: not pruned. Bitview reads those files itself, so they must be on this machine.</li>
+          <li><b>A Mac or a Linux machine.</b> The commands are the same on both. The times on this page were measured on Macs.</li>
+          <li><b>Bitcoin Core</b>, synced, on mainnet, with <code>server=1</code> in <code>bitcoin.conf</code> and its <code>blk*.dat</code> files complete from the first block: not pruned. Bitview reads those files itself, so they must be on this machine. On Linux, run <code>bitviewd</code> as the user Bitcoin Core runs as: Core keeps its files closed to others.</li>
           <li><b>Room on disk:</b> <span id="room">…</span> for Bitview, what the server showing you this page holds today, beside Bitcoin Core’s own <span id="core">blocks</span>, and room for both to grow.</li>
           <li><b>16 GB of memory</b> recommended for the first sync.</li>
-          <li><b>Rust</b>, from <a href="https://rustup.rs">rustup.rs</a>. The first command updates it, then builds the latest release tuned to this machine’s processor.</li>
+          <li><b>Rust</b>, from <a href="https://rustup.rs">rustup.rs</a>. The first command updates it, then builds the latest release tuned to this machine’s processor. On Linux, install a C compiler first: on Debian or Ubuntu, <code>sudo apt install build-essential</code>.</li>
         </ul>
       </section>
       <section id="what-it-costs">

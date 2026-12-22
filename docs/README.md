@@ -46,16 +46,16 @@ https://bitview.space/mcp
 
 ## Run your own
 
-You can run all of bitview.space on your own Mac, beside your own Bitcoin node.
+You can run all of bitview.space on your own Mac or Linux machine, beside your own Bitcoin node.
 
 | You need | |
 |---|---|
-| **Computer** | A Mac with at least 16 GB of memory. Linux hasn't been tested yet. |
-| **Bitcoin Core** | Running on the same Mac, fully synced, not pruned, with `server=1` in `bitcoin.conf` |
+| **Computer** | A Mac or a Linux machine with at least 16 GB of memory |
+| **Bitcoin Core** | Running on the same machine, fully synced, not pruned, with `server=1` in `bitcoin.conf` |
 | **Free disk** | About 200 GiB for Bitview. Bitcoin Core takes about 850 GiB of its own. Both grow. |
-| **Time** | About half an hour for Bitview's first sync [on a fast SSD](https://bitview.space/benchmarks/) |
+| **Time** | About half an hour for Bitview's first sync on a recent Mac [with a fast SSD](https://bitview.space/benchmarks/) |
 
-Install [Rust](https://rustup.rs), then build Bitview and start it:
+Install [Rust](https://rustup.rs), then build Bitview and start it (on Linux, install a C compiler first: `sudo apt install build-essential` on Debian or Ubuntu):
 
 <!-- install -->
 ```bash
