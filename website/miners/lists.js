@@ -4,16 +4,18 @@
 import { monthDate } from "./data.js";
 import { word } from "./half.js";
 import { el, monthYear, pct, reading, reads } from "./kit.js";
+import { MEMBERS } from "./members.js";
 
 const long = new Intl.DateTimeFormat("en-US", { month: "long", year: "numeric", timeZone: "UTC" });
 
 /**
- * @param {{ total: number[], group: number[], pools: Map<string, number[]> }} read
- * @param {import("./groups.js").Frame} week @param {Map<string, string>} names
+ * @param {{ total: number[], group: number[], pools: Map<string, number[]> }} read whole months (`finished`)
+ * @param {import("./data.js").Frame} week
  */
-export function lists({ total, group, pools }, week, names) {
+export function lists({ total, group, pools }, week) {
   const own = /** @type {number[]} */ (pools.get("antpool")), listed = new Intl.ListFormat("en-GB");
-  const with_ = (week.builders.find((b) => b.group?.builder === "antpool")?.members ?? []).filter((m) => m.slug !== "antpool" && !m.past).map((m) => names.get(m.slug) ?? m.slug);
+  // (On it now: the server's table gives no height where they left.)
+  const with_ = week.pools.filter((p) => p.slug in MEMBERS.antpool && MEMBERS.antpool[p.slug][1] === undefined).map((p) => p.name);
   const joined = group.findIndex((v, i) => v > own[i]), from = joined - 6, months = Array.from({ length: total.length - from }, (_, i) => ({ month: from + i, all: group[from + i] / total[from + i], own: own[from + i] / total[from + i] }));
   const peak = months.reduce((a, m) => (m.all > a.all ? m : a)), top = Math.max(0.55, peak.all * 1.1);
   const line = reading(), bars = months.map((m) => el("i", { style: { "--all": m.all / top, "--own": m.own / top } })), plot = el("div", { className: "shared", style: { "--half": 0.5 / top } }, el("div", { className: "bars-up" }, bars), el("span", { className: "line" }, el("em", {}, "half")));

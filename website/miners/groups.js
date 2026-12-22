@@ -111,9 +111,9 @@ function regroup(/** @type {data.Frame} */ frame, /** @type {Awaited<ReturnType<
   for (const b of tops) b.top = true;
   return /** @type {Frame} */ ({ ...frame, builders, topShare: tops.reduce((sum, b) => sum + b.blocks, 0) / total });
 }
-/** Every time frame, counted by builder. (`given`: the frames, when the page has them already.) */
-export async function read(/** @type {data.Frame[] | Promise<data.Frame[]>} */ given = data.frames()) {
-  const [frames, from] = await Promise.all([given, since()]);
+/** Every time frame, counted by builder. */
+export async function read() {
+  const [frames, from] = await Promise.all([data.frames(), since()]);
   names = new Map(frames[4].pools.map((p) => [p.slug, p.name]));
   return frames.map((frame) => regroup(frame, from, frames[4].pools));
 }

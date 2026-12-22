@@ -244,9 +244,12 @@ answers it compared.
   Under it, every pool is a band as long as its share, over a day, a week, a month, a year or all time, the same drawing
   as rows or as columns when the screen turns. New: the last 144 blocks in order, each pool's week against the week
   before, who pays the miners, and one question at a time on what pools let in. Every pool there has been is still
-  listed and searched, fifteen until asked for all. A part the server doesn't answer says so, with a Try again. Gone with
-  the old page: template builders beside pools at the top (they have their own part, and stay on a pool's page), each
-  block's match on its card, and a pool's country there. Scrolled to its end, it reads 0.7 MB where it read 12.8.
+  listed and searched, fifteen until asked for all. A part the server doesn't answer says so, with a Try again. Gone
+  with the old page: template builders beside pools at the top (they have their own part, and stay on a pool's page),
+  each block's match on its card, a pool's country there, the full list of unclaimed rewards (the five largest are
+  listed, and every one is a dot to touch), the share of the two largest pools and builders over time, the match and
+  fees beside each builder in the ranking, and two questions on templates (who creates anchor outputs, who mines spends
+  of ephemeral dust). Scrolled to its end, it reads 0.7 MB where it read 12.8.
 - Each pool's place, with what says so, is one table for Globe and Miners (`assets/pools/places.js`), where they
   disagreed on AntPool and SpiderPool. Miners no longer takes an address or a registered office for where a pool is:
   F2Pool, Luxor, OCEAN, Poolin and DMND lose their country, and Braiins Pool is in Prague instead of the British Virgin

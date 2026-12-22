@@ -49,8 +49,8 @@ main.miners {
   }
 }
 @media (width >= 1900px) {
-  .bar,
-  main {
+  .bar:has(+ main.miners),
+  main.miners {
     max-width: calc(1480px + 2 * var(--gutter));
   }
 }
@@ -728,8 +728,6 @@ main.miners .panel {
   }
 }
 .panel .table {
-  padding: 0;
-  overflow: visible;
   @media (width >= 900px) {
     columns: 2;
     column-gap: 56px;
@@ -762,7 +760,6 @@ main.miners .panel {
   small {
     grid-area: sub;
     align-self: start;
-    margin: 0;
     font-size: 13px;
     color: var(--tile-soft);
   }

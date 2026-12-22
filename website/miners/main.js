@@ -5,7 +5,6 @@ import * as data from "./data.js";
 import { belt } from "./belt.js";
 import { choices } from "./choices.js";
 import { lists } from "./lists.js";
-import { read } from "./groups.js";
 import { half } from "./half.js";
 import { months } from "./months.js";
 import { order, weeks } from "./order.js";
@@ -42,11 +41,16 @@ function directory(/** @type {data.Pool[]} */ pools, /** @type {() => Promise<Aw
   /** @type {Map<string, { first: number, last: number }>} */
   const spans = new Map();
   // (The largest fifteen, until a press asks for them all; a search looks through every one.)
-  let count = 1, order = "blocks", most = 15;
-  const every = el("button", { type: "button", className: "every", onclick: () => open(true) }, `Show all ${pools.length} pools`);
-  const open = (/** @type {boolean} */ on) => ((most = Infinity), draw(), on && list.querySelectorAll("a")[15]?.focus({ preventScroll: true }));
-  // ("9 others", further up, lead to pools beyond the fifteen.)
-  addEventListener("click", (event) => /** @type {Element} */ (event.target).closest('a[href="#all"]') && open(false));
+  const FEW = 15;
+  let count = 1, order = "blocks", most = history.state?.all ? Infinity : FEW;
+  const every = el("button", { type: "button", className: "every", onclick: () => open(FEW) }, `Show all ${pools.length} pools`);
+  /** Lists them all, the keyboard on the row at `from`. (Kept with the page's place in the history, as the period is.) */
+  const open = (/** @type {number} */ from) => ((most = Infinity), history.replaceState({ ...history.state, all: true }, ""), draw(), list.querySelectorAll("a")[from]?.focus({ preventScroll: true }));
+  // ("9 others", further up, lead to pools beyond the fifteen: a step within the page, with no entry of its own in the history.)
+  addEventListener("click", (event) => {
+    if (event.metaKey || event.ctrlKey || event.shiftKey || !/** @type {Element} */ (event.target).closest('a[href="#all"]')) return;
+    event.preventDefault(), open(0), document.getElementById("all")?.scrollIntoView();
+  });
   const sorts = [{ key: "blocks", label: "Most blocks" }, { key: "first", label: "Oldest" }, { key: "name", label: "A to Z" }], pick = frameSwitch(sorts, sorts[0], (s) => ((order = s.key), draw()));
   pick.ariaLabel = "Order";
   function draw() {
@@ -54,7 +58,8 @@ function directory(/** @type {data.Pool[]} */ pools, /** @type {() => Promise<Aw
     const rows = pools.filter((p) => p.name.toLowerCase().includes(q)).sort((a, b) => (order === "name" ? a.name.localeCompare(b.name) : (order === "first" && first(a) - first(b)) || b.blocks - a.blocks));
     every.hidden = Boolean(q) || rows.length <= most;
     list.replaceChildren(...rows.slice(0, q ? Infinity : most).map((p) => {
-      const span = spans.get(p.slug), alive = span?.last === count - 1;
+      // (Still at it: a block this month or last, as this one may have only begun.)
+      const span = spans.get(p.slug), alive = span && span.last >= count - 2;
       return el("li", {}, el("a", { href: poolHref(p.slug) }, logo(p.slug, p.name), el("span", { className: "name" }, p.name),
         el("span", { className: `life${alive ? " alive" : ""}`, title: span ? `${monthYear(data.monthDate(span.first))} to ${alive ? "today" : monthYear(data.monthDate(span.last))}` : null }, span && el("i", { style: { left: `${(span.first / count) * 100}%`, width: `max(3px, ${((span.last - span.first + 1) / count) * 100}%)` } })),
         el("b", {}, short(p.blocks))));
@@ -113,7 +118,7 @@ function keepPlace(/** @type {HTMLElement} */ app) {
   addEventListener("click", (event) => {
     pressed = /** @type {Element} */ (event.target).closest("button, a, .reads"), mark();
     const part = spot && parts.findIndex((s) => s.contains(/** @type {typeof spot & {}} */ (spot).node));
-    if (pressed?.matches("a")) history.replaceState({ ...history.state, spot: spot && part !== undefined && part >= 0 ? { part, nth: [...parts[part].querySelectorAll("*")].indexOf(spot.node), within: spot.within, down: spot.down } : null }, "");
+    if (pressed?.matches('a:not([href="#all"])')) history.replaceState({ ...history.state, spot: spot && part !== undefined && part >= 0 ? { part, nth: [...parts[part].querySelectorAll("a")].indexOf(/** @type {HTMLAnchorElement} */ (spot.node)), within: spot.within, down: spot.down } : null }, "");
   });
   addEventListener("scrollend", mark);
   addEventListener("resize", () => {
@@ -121,10 +126,10 @@ function keepPlace(/** @type {HTMLElement} */ app) {
     if (turning()) put();
   });
   // (Back from a pool's page: the place the page's head keeps is a number of pixels, right for the shape the screen had and the parts read
-  // by then. It is given the new one, and lets go.)
+  // by then. It is given the new one, and lets go. The link is found again by its number among its section's: the rows' other parts come later.)
   const left = history.state?.spot;
   if (!left) return;
-  spot = { node: parts[left.part].querySelectorAll("*")[left.nth] ?? parts[left.part], within: left.within, down: left.down };
+  spot = { node: parts[left.part].querySelectorAll("a")[left.nth] ?? parts[left.part], within: left.within, down: left.down };
   turned = performance.now(), put(() => /** @type {any} */ (window).entryPlace.start(location.pathname + location.search, scrollY, { replace: true, state: { spot: null } }));
 }
 
@@ -139,11 +144,17 @@ export async function main(/** @type {HTMLElement} */ app) {
   let asked;
   // (Read once for the four parts drawn from it; a failed read is tried again by the next that needs it.)
   const monthly = () => (asked ??= data.months(slugs).catch((error) => ((asked = undefined), Promise.reject(error))));
+  const finished = () => monthly().then(data.finished);
   /** @type {Promise<ReturnType<typeof months>> | undefined} */
   let drawn;
-  const byMonth = () => (drawn ??= monthly().then((m) => months(m, names)).catch((error) => ((drawn = undefined), Promise.reject(error))));
+  const byMonth = () => (drawn ??= finished().then((m) => months(m, names)).catch((error) => ((drawn = undefined), Promise.reject(error))));
   const shareOf = (/** @type {string} */ slug) => frames[1].pools.find((p) => p.slug === slug)?.share ?? 0;
-  const count = () => (found.draw(current(), frames), day.draw(blocks, shareOf), week.draw(blocks));
+  /** Draws the counts. What the keyboard is on is drawn anew with them: the link that takes its place takes its focus. */
+  const count = () => {
+    const held = document.activeElement, within = held?.closest("section"), to = held?.getAttribute("href");
+    found.draw(current(), frames), day.draw(blocks, shareOf), week.draw(blocks);
+    if (held?.isConnected === false) [.../** @type {NodeListOf<HTMLElement>} */ (within?.querySelectorAll(`a[href="${to}"]`))].some((link) => (link.focus({ preventScroll: true }), link === document.activeElement));
+  };
   const part = (/** @type {(Node | string)[]} */ ...nodes) => el("section", {}, ...nodes);
   app.replaceChildren(
     el("header", { className: "bar" }, brand(false)),
@@ -155,7 +166,7 @@ export async function main(/** @type {HTMLElement} */ app) {
       part(later(() => byMonth().then((h) => h.history))),
       part(later(() => byMonth().then((h) => h.calls))),
       part(later(pays)),
-      part(later(() => Promise.all([monthly(), read(frames)]).then(([m, by]) => lists(m, by[1], names)))),
+      part(later(() => finished().then((m) => lists(m, frames[1])))),
       part(later(ocean)),
       part(el("h2", {}, "A pool decides what goes in its blocks."), later(() => choices(frames[2], frames[3], names))),
       el("section", { id: "unclaimed" }, later(() => unclaimed(names))),
@@ -168,11 +179,12 @@ export async function main(/** @type {HTMLElement} */ app) {
   live(async (height, watched) => {
     // (Away for most of a day: too much to put back in place, the page starts over.)
     if (height - last > 100) return location.reload();
-    const fresh = await data.blocks();
+    // (All read before any is drawn: one that fails leaves the page as it was, and the block is asked for again.)
+    const [fresh, f, b] = await Promise.all([data.blocks(), data.frames(), data.lately()]);
+    // (The height can come before the list or the counts have its block.)
+    if (fresh[0].height < height || /** @type {{ height: number }} */ (b.at(-1)).height < fresh[0].height) return false;
     while (fresh.at(-1).height > last + 1) fresh.push(...(await data.blocks(fresh.at(-1).height - 1)));
-    const counting = Promise.all([data.frames(), data.lately()]);
-    // (The row first, as soon as the block is read; the counts under it move as the block lands.)
-    await opening.add(fresh, watched, (block, seen) => counting.then(([f, b]) => ((frames = f), (blocks = b), count(), landed(block, seen)), console.error));
-    last = fresh[0].height;
+    (frames = f), (blocks = b), (last = fresh[0].height);
+    await opening.add(fresh, watched, (block, seen) => (count(), landed(block, seen)));
   }, latest[0].height, (lost) => opening.lose(lost));
 }

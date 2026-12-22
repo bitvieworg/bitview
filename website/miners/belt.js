@@ -77,7 +77,7 @@ export function belt(/** @type {any[]} */ first, /** @type {(height: number) => 
     const by = placed ? home() - was : home() - list.scrollLeft;
     if (by) list.scrollLeft += by;
     (placed = true), (start = home());
-    queued.textContent = soon ? `${grouped(soon.nTx)} tx wait` : "nothing waits";
+    queued.textContent = soon ? `${grouped(soon.nTx)} tx in it` : "nothing waits";
   }
 
   // What a finger holds never moves: a finger down, or a row still gliding from one, keeps new blocks out until it rests.

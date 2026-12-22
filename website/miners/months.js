@@ -7,10 +7,10 @@ import { el, logo, monthYear, pct, poolHref, reading, reads, tint } from "./kit.
 
 const long = new Intl.DateTimeFormat("en-US", { month: "long", year: "numeric", timeZone: "UTC" }), said = (/** @type {number} */ m) => long.format(monthDate(m));
 /** How high the drawing goes: a share no month's stack passes by much. */
-const TOP = 0.75, HALF = 0.5;
+const TOP = 0.75;
 
 /**
- * @param {{ total: number[], pools: Map<string, number[]> }} read @param {Map<string, string>} names
+ * @param {{ total: number[], pools: Map<string, number[]> }} read whole months (`finished`) @param {Map<string, string>} names
  */
 export function months({ total, pools }, names) {
   const name = (/** @type {string} */ slug) => names.get(slug) ?? slug, list = new Intl.ListFormat("en-GB");
@@ -76,7 +76,7 @@ export function months({ total, pools }, names) {
   const [a, b] = [shown[best.at].month, shown[best.at + best.n - 1].month], last = shown.at(-1), now = last?.half?.count ?? 0;
   const since = shown.findLastIndex((m) => m.half?.count !== now) + 1;
   const history = [el("h2", {}, `${least === 1 ? "One pool was" : `${word(least)} were`} enough from ${said(a)} to ${said(b)}.`), el("div", { className: "panel edge" }, line, plot, years),
-    el("p", { className: "sub" }, `Each month's largest pools, stacked until they have half of its blocks. ${now === least ? "" : `Since ${said(shown[since].month)} it takes ${word(now).toLowerCase()}. `}Before ${said(shown[0].month)}, too many blocks name no pool to say.`)];
+    el("p", { className: "sub" }, `Each full month's largest pools, stacked until they have half of its blocks. ${now === least ? "" : `Since ${said(shown[since].month)} it takes ${word(now).toLowerCase()}. `}Before ${said(shown[0].month)}, too many blocks name no pool to say.`)];
 
   // The nearest a single pool came: the three highest months, a pool each.
   /** @type {Map<string, { share: number, month: number }>} */

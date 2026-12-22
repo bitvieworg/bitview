@@ -96,12 +96,13 @@ export function logo(/** @type {string} */ slug, /** @type {string} */ name, gro
  */
 export function reads(/** @type {HTMLElement} */ node, /** @type {{ label: string, count: () => number, start: () => number, at: (x: number, y: number) => number, show: (i: number) => void, row?: () => number }} */ o) {
   let on = -1;
-  const go = (/** @type {number} */ i) => i !== on && o.show((on = i));
+  const told = () => ((node.ariaValueNow = String((on < 0 ? o.start() : on) + 1)), (node.ariaValueMax = String(o.count())));
+  const go = (/** @type {number} */ i) => i !== on && (o.show((on = i)), told());
   const point = (/** @type {PointerEvent} */ event) => {
     const box = node.getBoundingClientRect(), i = o.at(event.clientX - box.left, event.clientY - box.top);
     if (i >= 0 && i < o.count()) go(i);
   };
-  (node.tabIndex = 0), (node.role = "slider"), (node.ariaLabel = o.label), node.classList.add("reads");
+  (node.tabIndex = 0), (node.role = "slider"), (node.ariaLabel = o.label), (node.ariaValueMin = "1"), told(), node.classList.add("reads");
   node.addEventListener("pointerdown", point), node.addEventListener("pointermove", point);
   node.addEventListener("pointerleave", (event) => event.pointerType === "mouse" && go(-1));
   node.addEventListener("keydown", (event) => {
@@ -121,7 +122,7 @@ export const when = (/** @type {number} */ time, bare = false) => el("span", { c
 /**
  * Asks for the tip every five seconds and calls `onBlock` with its height each time the chain has grown, and with whether the page
  * watched all along (not hidden, not cut off since the last answer). Keeps every `when` on the page current. A failure is logged
- * once and told to `onLost`, until an answer comes again; a block whose reading failed is asked for again.
+ * once and told to `onLost`, until an answer comes again; a block whose reading failed, or that `onBlock` returns false for, not there yet, is asked for again.
  */
 export function live(/** @type {(height: number, watched: boolean) => unknown} */ onBlock, /** @type {number} */ from, /** @type {(lost: boolean) => void} */ onLost = () => {}) {
   let tip = from, failing = false, heard = Date.now(), asking = false;
@@ -131,7 +132,7 @@ export function live(/** @type {(height: number, watched: boolean) => unknown} *
     for (const node of /** @type {NodeListOf<HTMLElement>} */ (document.querySelectorAll("[data-at]"))) node.textContent = "bare" in node.dataset ? ago(Number(node.dataset.at)).replace(" ago", "") : ago(Number(node.dataset.at));
     try {
       const height = await get("/api/blocks/tip/height"), watched = Date.now() - heard < 30_000;
-      if (height > tip) await onBlock(height, watched), (tip = height);
+      if (height > tip && (await onBlock(height, watched)) !== false) tip = height;
       heard = Date.now();
       if (failing) (failing = false), onLost(false);
     } catch (error) {

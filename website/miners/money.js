@@ -14,7 +14,7 @@ export async function pays() {
   return [el("h2", {}, `Each payment pays miners about ${cents(fees / payments)}. New coins add about ${cents(coins / payments)}.`),
     el("div", { className: "panel edge" }, el("p", { className: "reading one" }, el("span", { className: "key fees" }, "paid by fees"), el("span", { className: "key coins" }, "paid in new coins")),
       el("ol", { className: "eras" }, eras.map((share, i) => row(i === eras.length - 1 ? `${ERAS[i]} to now` : `${ERAS[i]} to ${ERAS[i + 1]}`, share)), row("Past year", fees / (fees + coins), "now"))),
-    el("p", { className: "sub" }, `On average over the past year, for an estimated ${grouped(Math.round(payments / 1e6))} million payments. Every four years or so the new coins halve; each row but the last is one of those eras.`)];
+    el("p", { className: "sub" }, `On average over the past year, for an estimated ${grouped(Math.round(payments / 1e6))} million payments. Fees and new coins are both counted in dollars, at the price when each block was found. Every four years or so the new coins halve; each row but the last is one of those eras.`)];
 }
 
 /** Every block whose miner claimed less than it was owed: a dot by its day and its sum, read by touch, and the five largest. */

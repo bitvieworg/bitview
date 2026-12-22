@@ -5,7 +5,8 @@
 import { json as get } from "/assets/read.js";
 export { get };
 
-/** @typedef {{ slug: string, name: string, link: string, blocks: number, share: number, empty: number, gap: number | null }} Pool */
+/** `gap`: how far its blocks' fees fell short of the expected blocks', each block's percentage averaged.
+ * @typedef {{ slug: string, name: string, link: string, blocks: number, share: number, empty: number, gap: number | null }} Pool */
 /** @typedef {{ key: string, label: string, said: string, total: number, pools: Pool[] }} Frame */
 
 const FRAMES = /** @type {const} */ ([
@@ -67,6 +68,8 @@ export async function months(/** @type {string[]} */ slugs) {
   // (Asked in turn, a block may land between two answers: the last month can differ by that one.)
   return { total: steps(all.data), group: steps(group.data), pools: new Map(lists.flat().map((s, i) => [slugs[i], steps(s.data)])) };
 }
+/** The same without its last month, still being counted: a few blocks of one say nothing of who finds them. */
+export const finished = (/** @type {Awaited<ReturnType<typeof months>>} */ { total, group, pools }) => ({ total: total.slice(0, -1), group: group.slice(0, -1), pools: new Map([...pools].map(([slug, found]) => [slug, found.slice(0, -1)])) });
 /** A month of `months` as a date. */
 export const monthDate = (/** @type {number} */ month) => new Date(Date.UTC(2009, month, 1));
 

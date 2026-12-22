@@ -36,9 +36,3 @@ export const later = (/** @type {() => Promise<Node | (Node | string)[]>} */ loa
   near(host, "600px").then(fill);
   return host;
 };
-/** A list kept one tap away, read when first opened. */
-export const fold = (/** @type {string} */ title, /** @type {() => Promise<Node | (Node | string)[]>} */ load) => {
-  const box = el("details", { className: "fold" }, el("summary", {}, title));
-  box.addEventListener("toggle", () => box.append(later(load)), { once: true });
-  return box;
-};
