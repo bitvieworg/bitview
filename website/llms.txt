@@ -14,7 +14,7 @@
 - [Full plain-text reference](https://bitview.space/llms-full.txt)
 - [Compact API summary](https://bitview.space/api.json)
 - [Full OpenAPI](https://bitview.space/openapi.json)
-- [Interactive documentation](https://bitview.space/api)
+- [Interactive documentation](https://bitview.space/api/)
 
 Build tools from the full OpenAPI document; the compact summary is a smaller custom (non-OpenAPI) overview. Use `llms-full.txt` only when a complete readable reference is needed.
 

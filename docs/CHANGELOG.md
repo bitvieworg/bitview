@@ -62,6 +62,8 @@ All notable changes to Bitview will be documented in this file.
 
 ### Website
 
+- The READMEs give today’s disk need, about 250 GiB for Bitview (they said 200), and point to /self-host/ for it;
+  `llms.txt` links the API docs at the address that answers (`/api/`), and Glimpse’s link follows it to glimpse.markets.
 - A page that isn't found shows the address you asked for, corrected as on a proof where one of the site's pages is a letter
   or two away, with the way there; a block, transaction or address asked for at the wrong place opens in the Explorer.
 - Self-host, the developers' page and the README say a Mac or a Linux machine: they said Linux wasn't checked, and people
