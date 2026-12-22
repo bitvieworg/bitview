@@ -129,6 +129,7 @@ All notable changes to Bitview will be documented in this file.
 - Trail was a small stamp in an empty screen on upright iPads, a 13-inch split view and the open iPhone Duo held upright; they now take the phone's full-screen layout. On a phone or closed Duo on its side, the colour key and menus no longer print over the date.
 - The developer page's timing bars were a stub on an upright 11-inch iPad, and “How to set it up” was hard to tap; the bars now run the full width there.
 - On a phone on its side, the self-host page's sync chart was taller than the screen; it now fits. Its “Bitview” link and “Copy” button are easier to tap.
+- On a phone on its side or a folded Duo, Rate's “24 h” and “Live” line was cut at the foot of the screen; it now shows whole.
 
 ## [v2026.12.2](https://github.com/bitvieworg/bitview/releases/tag/v2026.12.2) - 2026-12-21
 

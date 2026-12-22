@@ -543,6 +543,12 @@
         align-self: center;
         padding: 16px 0 max(32px, 9vh);
       }
+      /* (A screen this short, a folded Duo or a phone on its side, holds the card and both corners without that room.) */
+      @media (max-height: 400px) {
+        main {
+          padding: 8px 0;
+        }
+      }
 
       /* The ground: the realized cap's whole history rising in orange from the foot, far out of focus, still. Solid and
          fixed at the screen's top edge, so iOS colours its status area from it rather than laying a blur over the header. */
