@@ -69,6 +69,7 @@ impl ComputePlugin for Vecs {
                             from..blocks.end.min(from + WRITE_INTERVAL),
                             tail,
                         )?;
+                        exit.check()?;
                     }
                 }
                 Ok(())

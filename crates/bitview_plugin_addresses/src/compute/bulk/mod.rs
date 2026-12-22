@@ -74,7 +74,7 @@ fn flush_type_vecs(type_vecs: &mut AddressVecs, exit: &Exit) -> Result<()> {
             .into_par_iter()
             .try_for_each(|v| v.write().map(drop))?;
     }
-    exit.park_if_shutting_down();
+    exit.check()?;
     Ok(())
 }
 
@@ -154,7 +154,7 @@ pub fn process_bulk_from_zero(
         // reallocating the funded sidecar during sequential bulk appends.
         vecs.state.reserve_bulk(&totals, total_addrs / 24)?;
     }
-    exit.park_if_shutting_down();
+    exit.check()?;
 
     let num_slices = end_usize.div_ceil(SLICE_LEN);
     let time_slices = TimeSliceSpools::new(vecs.db.path(), num_slices)?;
@@ -207,7 +207,7 @@ pub fn process_bulk_from_zero(
                         let _lock = exit.lock();
                         vecs.state.write_bulk_partitions(storage_id, vec![state])?;
                     }
-                    exit.park_if_shutting_down();
+                    exit.check()?;
                 }
                 continue;
             }
@@ -274,7 +274,7 @@ pub fn process_bulk_from_zero(
                             let _lock = exit.lock();
                             vecs.state.write_bulk_partitions(storage_id, ready_states)?;
                         }
-                        exit.park_if_shutting_down();
+                        exit.check()?;
                     }
                 }
                 Ok(())
@@ -363,12 +363,12 @@ pub fn process_bulk_from_zero(
             .zip(slice_shared_deltas)
             .enumerate()
         {
-            exit.park_if_shutting_down();
+            exit.check()?;
             let mut slice_exposed = match ready_rx.recv() {
                 Ok(Ok(acc)) => acc,
                 Ok(Err(err)) => return Err(err.into()),
                 Err(_) => {
-                    exit.park_if_shutting_down();
+                    exit.check()?;
                     return Err(io::Error::other("exposed slice reader exited unexpectedly").into());
                 }
             };
@@ -415,7 +415,7 @@ pub fn process_bulk_from_zero(
                             .try_for_each(|v| v.write().map(drop))?;
                     }
                     blocks_since_flush = 0;
-                    exit.park_if_shutting_down();
+                    exit.check()?;
                 }
             }
 
@@ -451,7 +451,7 @@ pub fn process_bulk_from_zero(
         pass3_started.elapsed()
     );
 
-    exit.park_if_shutting_down();
+    exit.check()?;
     let last_height = Height::from(end_usize - 1);
     let _lock = exit.lock();
     vecs.unpublished_state = Some(UnpublishedState {

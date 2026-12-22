@@ -34,6 +34,7 @@ impl ComputePlugin for Vecs {
                 // An ordinary update is one chunk, the protected tail, written with its undo.
                 for (blocks, tail) in undo_chunks(heights) {
                     block_replay.process_chunk(vecs, utxos, blocks, tail, exit)?;
+                    exit.check()?;
                 }
                 vecs.amount_gini.compute(&vecs.cohorts.amounts, from, exit)
             },

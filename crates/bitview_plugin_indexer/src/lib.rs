@@ -769,16 +769,10 @@ impl Indexer {
             self.stores.close_h2i_spool();
             drop(cuckoo_exit_lock);
             self.lengths = lengths;
-            if exit.is_shutting_down() {
-                return Ok(());
-            }
+            exit.check()?;
             let mut a2u_built = false;
             if self.stores.is_h2i_deferred() {
-                let Some(final_lengths) =
-                    self.stores.bulk_resolve_h2i(&mut self.vecs, &lengths, exit)?
-                else {
-                    return Ok(());
-                };
+                let final_lengths = self.stores.bulk_resolve_h2i(&mut self.vecs, &lengths, exit)?;
                 {
                     let _lock = exit.lock();
                     self.vecs.flush(&final_lengths)?;
@@ -789,9 +783,7 @@ impl Indexer {
                 self.lengths = final_lengths;
                 a2u_built = true;
             }
-            if exit.is_shutting_down() {
-                return Ok(());
-            }
+            exit.check()?;
             if self.stores.is_serving_deferred()
                 && self
                     .stores

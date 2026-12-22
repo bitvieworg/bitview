@@ -213,6 +213,7 @@ pub(crate) fn compute(
             }
             debug_assert_eq!(rec_idx, chunk.record_ends.len());
             debug_assert_eq!(rec_start, chunk.encoded.len());
+            exit.check()?;
             Ok(())
         },
     )

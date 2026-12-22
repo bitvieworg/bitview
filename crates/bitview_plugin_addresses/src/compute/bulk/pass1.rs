@@ -252,7 +252,7 @@ pub(super) fn run_pass1(
 
     let bounds = BlockBounds::new(indexer, 0..end_usize);
     columns.for_each_batch(&bounds, |batch, cols| {
-        exit.park_if_shutting_down();
+        exit.check()?;
 
         // Step 1a: per-block parallel grouping, direct_reuse, fresh_spends, and event encoding.
         let block_count = batch.blocks.len();
@@ -420,7 +420,7 @@ pub(super) fn run_pass1(
         Ok(ControlFlow::Continue(()))
     })?;
 
-    exit.park_if_shutting_down();
+    exit.check()?;
     let spools = writers.finish()?;
     info!(
         "Addresses bulk Pass 1 (partitioning + outflows, {total_parts} partitions) finished in {:.2?}",

@@ -27,7 +27,7 @@ use tokio::task::JoinError;
 #[cfg(feature = "vecdb")]
 use vecdb::Error as VecdbError;
 #[cfg(feature = "vecdb")]
-use vecdb::RawDBError;
+use vecdb::{RawDBError, ShuttingDown};
 
 pub type Result<T> = StdResult<T, Error>;
 
@@ -245,7 +245,26 @@ impl From<RawDBError> for Error {
     }
 }
 
+/// The end of a computation a shutdown stopped, through vecdb's error for the same reason.
+#[cfg(feature = "vecdb")]
+impl From<ShuttingDown> for Error {
+    #[inline]
+    fn from(stop: ShuttingDown) -> Self {
+        Self::VecDB(stop.into())
+    }
+}
+
 impl Error {
+    /// Whether the work was stopped by a shutdown, not by a failure: never logged as one.
+    pub fn is_shutdown(&self) -> bool {
+        match self {
+            Error::Context { source, .. } => source.is_shutdown(),
+            #[cfg(feature = "vecdb")]
+            Error::VecDB(VecdbError::ShuttingDown(_)) => true,
+            _ => false,
+        }
+    }
+
     /// Names the storage being opened while preserving the engine's recovery classification.
     pub fn opening_storage(self, path: &Path) -> Self {
         Self::OpeningStorage {

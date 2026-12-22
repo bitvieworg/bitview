@@ -64,7 +64,7 @@ impl Vecs {
         context: UpdateContext<'a>,
     ) -> Result<UrpdWalkConsumer<'a>> {
         let exit = context.exit();
-        exit.park_if_shutting_down();
+        exit.check()?;
         self.db.sync_bg_tasks()?;
         let WalkDependencies {
             urpd,
@@ -279,7 +279,7 @@ impl Vecs {
         dependencies: Dependencies<'_>,
         context: UpdateContext<'_>,
     ) -> Result<()> {
-        context.exit().park_if_shutting_down();
+        context.exit().check()?;
         self.walk_cache = None;
         let history = dependencies.history;
         let prices = &dependencies.price.spot.cents.height;

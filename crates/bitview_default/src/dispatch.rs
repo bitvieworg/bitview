@@ -10,16 +10,17 @@ use tracing::error;
 
 use crate::{STACK_SIZE, serial};
 
-/// The first error of the roots, reported once the scope ends.
+/// The first error of the roots, reported once the scope ends: a failure before a shutdown's stop.
+/// Once it holds one, no queued root starts.
 pub type Failed = Mutex<Option<Error>>;
 
 fn record(failed: &Failed, result: Result<()>) {
     if let Err(err) = result {
         let mut slot = failed.lock().unwrap();
-        if slot.is_some() {
-            error!("Additional compute branch failed: {err}");
-        } else {
+        if slot.as_ref().is_none_or(Error::is_shutdown) {
             *slot = Some(err);
+        } else if !err.is_shutdown() {
+            error!("Additional compute branch failed: {err}");
         }
     }
 }
@@ -52,14 +53,14 @@ pub fn fork_branch<'s, 'e>(
 pub type Root<'s> = Box<dyn FnOnce(&Scope<'s>) -> Result<()> + Send + 's>;
 
 /// Runs `own` on the caller and the roots on the other workers, each root taken by the first
-/// worker to come free, the caller too once `own` is done; errors from the roots go to `failed`.
+/// worker to come free, the caller too once `own` is done; every error goes to `failed`.
 /// The roots are broadcast jobs, which only their own worker runs, so no worker waiting in a join
 /// can take one and hold its own work until the root ends, as it can a whole plugin pushed by a
 /// join or a spawn; the caller's copy does nothing, or `own`'s waits would take roots. Call it with
 /// the pool otherwise idle: a worker already waiting inside another job would run roots there. In
-/// the bench's serial CPU recompute `own` runs, then the roots in order. Once a shutdown is pending, no root
-/// starts (the drainers park) and a running one parks at its next plugin: the process exits when the
-/// sections under way end.
+/// the bench's serial CPU recompute `own` runs, then the roots in order. Once a shutdown is pending
+/// or one of them failed, no root starts; a running one ends with the shutdown's error at its next
+/// check. None ever blocks on a shutdown: a root can run on top of another's guarded write.
 ///
 /// Inside a root, the same holds for every rayon join: its pushed side can be taken by a worker
 /// waiting in any other join and is run to its end first. So a root never pushes a whole plugin
@@ -71,11 +72,44 @@ pub fn spread<'s>(
     context: UpdateContext<'s>,
     roots: Vec<Root<'s>>,
     own: impl FnOnce() -> Result<()>,
-) -> Result<()> {
-    let queue = Arc::new(Mutex::new(roots.into_iter().rev().collect::<Vec<_>>()));
+) {
+    let queue = offer(scope, failed, context, roots);
+    record(failed, own());
+    drain(scope, &queue, failed, context);
+}
+
+/// Launches one root on a pool worker other than the caller, as [`spread`] does its own. Another
+/// worker waiting in a join or `par_iter` (such as addresses, transactions, or the mining chain)
+/// may still pop its broadcast copy and run this root nested, so callers should only offload
+/// shorter non-critical roots here. Runs synchronously in place in serial CPU recompute mode or on
+/// a single-thread pool.
+pub fn spawn_root<'s>(
+    scope: &Scope<'s>,
+    failed: &'s Failed,
+    context: UpdateContext<'s>,
+    root: Root<'s>,
+) {
+    let queue = offer(scope, failed, context, vec![root]);
+    if serial::enabled() || rayon::current_num_threads() <= 1 {
+        drain(scope, &queue, failed, context);
+    }
+}
+
+type Queue<'s> = Mutex<Vec<Root<'s>>>;
+
+/// Queues the roots for every worker but the caller, whose copy skips them: left to it, a later
+/// join on the caller would pick them up and nest them. Serially, nobody takes them but the caller.
+fn offer<'s>(
+    scope: &Scope<'s>,
+    failed: &'s Failed,
+    context: UpdateContext<'s>,
+    mut roots: Vec<Root<'s>>,
+) -> Arc<Queue<'s>> {
+    roots.reverse();
+    let queue = Arc::new(Mutex::new(roots));
     if !serial::enabled() {
         let caller = rayon::current_thread_index();
-        debug_assert!(caller.is_some(), "spread runs on a pool worker, or every copy drains");
+        debug_assert!(caller.is_some(), "roots start from a pool worker, or every copy drains");
         let shared = queue.clone();
         scope.spawn_broadcast(move |scope, broadcast| {
             if Some(broadcast.index()) != caller {
@@ -83,56 +117,22 @@ pub fn spread<'s>(
             }
         });
     }
-    let own = own();
-    drain(scope, &queue, failed, context);
-    own
-}
-
-/// Launches one root on a pool worker other than the caller using the same broadcast dispatch as
-/// [`spread`]: skipping the caller's copy stops a subsequent join on the caller from picking up
-/// this root and nesting it. Another worker waiting in a join or `par_iter` (such as addresses,
-/// transactions, or the mining chain) may still pop its broadcast copy and run this root nested,
-/// so callers should only offload shorter non-critical roots here. Runs synchronously in place in
-/// serial CPU recompute mode or on a single-thread pool.
-pub fn spawn_root<'s>(
-    scope: &Scope<'s>,
-    failed: &'s Failed,
-    context: UpdateContext<'s>,
-    root: Root<'s>,
-) {
-    if serial::enabled() || rayon::current_num_threads() <= 1 {
-        context.exit().park_if_shutting_down();
-        record(failed, root(scope));
-        return;
-    }
-    let caller = rayon::current_thread_index();
-    let slot = Arc::new(Mutex::new(Some(root)));
-    scope.spawn_broadcast(move |scope, broadcast| {
-        if Some(broadcast.index()) != caller {
-            // Drop the lock before running `root`: a Rust 2024 let-chain holds the temporary
-            // `MutexGuard` across the `if` body, deadlocking every other worker's broadcast copy
-            // if `root` waits on a rayon join.
-            let root = slot.lock().unwrap().take();
-            if let Some(root) = root {
-                context.exit().park_if_shutting_down();
-                record(failed, root(scope));
-            }
-        }
-    });
+    queue
 }
 
 fn drain<'s>(
     scope: &Scope<'s>,
-    queue: &Mutex<Vec<Root<'s>>>,
+    queue: &Queue<'s>,
     failed: &Failed,
     context: UpdateContext<'s>,
 ) {
-    loop {
-        context.exit().park_if_shutting_down();
+    while failed.lock().unwrap().is_none() {
+        // The queue's lock drops here, before the root runs: held while it waits on a join, every
+        // other worker's copy would wait on it, and the join on them.
         let Some(root) = queue.lock().unwrap().pop() else {
             return;
         };
-        record(failed, root(scope));
+        record(failed, context.exit().check().map_err(Error::from).and_then(|()| root(scope)));
     }
 }
 

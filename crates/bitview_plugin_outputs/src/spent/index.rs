@@ -719,7 +719,7 @@ impl SpendingIndex<Rw> {
         // Phase 1a: stream old `base` [0..old_base_len), folding in `late_map` spends < freeze_txin.
         let mut at = 0usize;
         while at < old_base_len {
-            exit.park_if_shutting_down();
+            exit.check()?;
             let chunk_end = (at + REFREEZE_CHUNK).min(old_base_len);
             raw_base.clear();
             self.writer.base.read_into_at(at, chunk_end, &mut raw_base);
@@ -756,7 +756,7 @@ impl SpendingIndex<Rw> {
 
         // Phase 1b: stream old `tail` [old_base_len..freeze_txout), baking spends < freeze_txin.
         while at < freeze_txout {
-            exit.park_if_shutting_down();
+            exit.check()?;
             let chunk_end = (at + REFREEZE_CHUNK).min(freeze_txout);
             raw_tail.clear();
             self.writer.tail.read_into_at(
@@ -802,7 +802,7 @@ impl SpendingIndex<Rw> {
         let mut next_late_map = FxHashMap::default();
         let mut tail_len = 0usize;
         for h in freeze_height..synced_height {
-            exit.park_if_shutting_down();
+            exit.check()?;
             let block_txout_end = txout_at(h + 1);
             let target_tail_len = block_txout_end - freeze_txout;
             next.tail.extend(repeat_n(

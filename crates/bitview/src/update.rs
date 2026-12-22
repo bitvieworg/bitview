@@ -60,7 +60,12 @@ where
     // swaps in this one; a failed compute leaves it. What the commit published from memory is
     // written before the next update.
     let start = Instant::now();
-    let (output, commit) = compute(plugins, context)?;
+    let (output, commit) = compute(plugins, context).inspect_err(|error| {
+        // Unwound to here, the work holds nothing the shutdown waits for: it ends the process.
+        if error.is_shutdown() {
+            context.exit().park_if_shutting_down();
+        }
+    })?;
     let Some(complete) = commit else {
         return Ok(output);
     };

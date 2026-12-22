@@ -41,8 +41,7 @@ impl<'a> UpdateContext<'a> {
                 return Ok(());
             }
             let _lock = exit.lock();
-            // Asked under the guard, so no signal slips in between. Returns, never parks:
-            // whoever joins this task may hold an exit guard.
+            // Asked under the guard, so no signal slips in between.
             if exit.is_shutting_down() {
                 return Ok(());
             }

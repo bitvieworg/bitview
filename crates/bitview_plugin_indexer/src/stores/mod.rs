@@ -419,7 +419,7 @@ impl Stores {
         vecs: &mut Vecs,
         lengths: &Lengths,
         exit: &Exit,
-    ) -> Result<Option<Lengths>> {
+    ) -> Result<Lengths> {
         deferred_h2i::bulk_resolve_h2i(self, vecs, lengths, exit)
     }
 

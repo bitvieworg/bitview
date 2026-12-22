@@ -81,6 +81,7 @@ where
                 output.write()?;
             }
         }
+        exit.check()?;
     }
     retained.keep(end, version, window);
     Ok(())

@@ -108,9 +108,12 @@ where
             min.push(V::T::from(lower));
             max.push(V::T::from(upper));
         }
-        let _lock = exit.lock();
-        min.write()?;
-        max.write()?;
+        {
+            let _lock = exit.lock();
+            min.write()?;
+            max.write()?;
+        }
+        exit.check()?;
     }
     retained.keep(end, version, window);
     Ok(())

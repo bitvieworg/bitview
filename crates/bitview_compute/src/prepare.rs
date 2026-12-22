@@ -108,15 +108,19 @@ pub fn undo_chunks(range: Range<usize>) -> impl Iterator<Item = (Range<usize>, b
 
 /// Writes a group of appended outputs under the exit lock: a soft quit never persists part of
 /// it. They resume by length and version ([`prepare_computed`]), so they carry no stamp; only a
-/// store rewritten in place writes one, with its undo.
+/// store rewritten in place writes one, with its undo. A pending shutdown then ends the
+/// computation, which a next run resumes from this write.
 pub fn write_locked<'a, V: AnyStoredVec + ?Sized + 'a>(
     outputs: impl IntoIterator<Item = &'a mut V>,
     exit: &Exit,
 ) -> Result<()> {
-    let _lock = exit.lock();
-    for vec in outputs {
-        vec.write()?;
+    {
+        let _lock = exit.lock();
+        for vec in outputs {
+            vec.write()?;
+        }
     }
+    exit.check()?;
     Ok(())
 }
 
@@ -163,7 +167,7 @@ pub fn try_join(
     b
 }
 
-/// Runs a deferred tail computation after parking on a pending shutdown, calling `compact`
+/// Runs a deferred tail computation unless a shutdown is pending, calling `compact`
 /// with `db` once `work` finishes without error.
 #[inline]
 pub fn run_tail<'a, T>(
@@ -172,7 +176,7 @@ pub fn run_tail<'a, T>(
     work: impl FnOnce() -> Result<T>,
     compact: impl FnOnce(&'a Database),
 ) -> Result<T> {
-    exit.park_if_shutting_down();
+    exit.check()?;
     let result = work()?;
     compact(db);
     Ok(result)

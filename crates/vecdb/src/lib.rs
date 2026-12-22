@@ -9,6 +9,7 @@ use base::{
 };
 use variants::*;
 
+pub use bitview_exit::ShuttingDown;
 pub use rawdb::{Database, Error as RawDBError, PAGE_SIZE, Reader, Region, set_page_cache};
 
 #[cfg(feature = "derive")]

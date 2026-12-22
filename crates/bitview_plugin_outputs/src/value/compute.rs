@@ -340,5 +340,6 @@ fn push_chunk(
             created.commit()?;
         }
     }
+    exit.check()?;
     Ok(())
 }
