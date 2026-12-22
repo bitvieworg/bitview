@@ -65,7 +65,7 @@ import {
   bandSum, FUNCTIONS, isBandSum, paneAt, parse, refsOf, renamed, seriesNamed, unfitHere, windowsOf,
 } from "/studio/formulas.js";
 import { modeOf, labelOf, paneMode, layerById, stackOf, lineLook, STACK_WIDTH, fillOf, named, bandOf, lineAt, gradientTable, titleOf, seriesMark, derivedTitle, legendEntry, levelSteps, rangeOf } from "/studio/looks.js";
-import { renderRanges, fitTitle, titleReads, typedFrom, renderInterval, renderWindow, renderChartPath } from "/studio/toolbar.js";
+import { renderRanges, titleReads, typedFrom, renderInterval, renderWindow, renderChartPath } from "/studio/toolbar.js";
 import { validate, linkLookOf, contentOf, datedView, sameChart, readChart, twinOf, keepCarriedView, fromLink, readsOf, sayScalesFor } from "/studio/charts-read.js";
 import { presetTree, presetNodeAt, presetName, placeNames, folderById, backToHome, asPlace, homeName, presetById, showAddress, prunePresets, presetChart, presetIndex, presetDoc, isLinkHash, routeOf, routeOrMoved, wherePresetsWere, BASE, presetLink, presetEdited, looksOf, aFrame, idsNow, adoptPresets, pristine, keptAsStored, presetShowing, addressesSoon, presetLook, keptPreset, presetIdOf, presetsSettled, urlNow } from "/studio/preset-charts.js";
 import { fitted, laidOver, wordsOn, dropOwnLayers, drawnReach, sketches, Sketch, ownLayers, repaintDrawings, rulerReading, tagShapes, plotBox, timeLine, onScreen, tickOn, hover } from "/studio/sketch.js";
@@ -7009,8 +7009,7 @@ $("ranges").addEventListener("click", (event) => {
   if (button?.getAttribute("aria-disabled") === "true") notice(`${button.textContent} is more than fits at ${INTERVAL_LABEL[chart.index]}`);
   else if (button) menus.setRange(/** @type {string} */ (button.dataset.range));
 });
-$("title").addEventListener("input", (event) => (fitTitle(), commit((doc) => (doc.title = event.target.value), { coalesce: "title" })));
-document.fonts.addEventListener("loadingdone", fitTitle);
+$("title").addEventListener("input", (event) => commit((doc) => (doc.title = event.target.value), { coalesce: "title" }));
 withRest(() => {
   $("title").addEventListener("blur", () => (leftWith($("title"), menus.leaveTitle) || menus.leaveTitle(), titleReads()));
 });
@@ -7926,7 +7925,6 @@ function refresh(refit = false) {
   if (document.activeElement !== $("title") || $("title").value === typedFrom.get($("title"))) typedFrom.set($("title"), ($("title").value = chart.title));
   renderChartPath();
   $("title").placeholder = derivedTitle(chart);
-  fitTitle();
   syncUndo();
   renderInterval();
   renderWindow();

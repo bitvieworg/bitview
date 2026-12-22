@@ -2,7 +2,7 @@
 // The chart's toolbar as it shows: its title field, and its interval, window and ranges.
 import { ICONS, CHEVRON } from "/studio/icons.js";
 import { focusKey, $, restoreFocus, escapeHtml } from "/studio/dom.js";
-import { chart, chartWindow, measure, phone } from "/studio/app.js";
+import { chart, chartWindow, phone } from "/studio/app.js";
 import { capitalized, windowShort, windowSaid } from "/studio/words.js";
 import { presetFits, periodOf, presetShown, shownRange } from "/studio/chart.js";
 import { RANGES, INTERVAL_LABEL, CADENCE } from "/studio/intervals.js";
@@ -31,14 +31,6 @@ function renderInterval() {
   $("interval").innerHTML = `${ICONS.recent}${INTERVAL_LABEL[chart.index] ?? chart.index}${CHEVRON}`;
   $("interval").setAttribute("aria-label", `${INTERVAL_LABEL[chart.index] ?? chart.index}, ${(CADENCE[chart.index] ?? chart.index).toLowerCase()} interval`);
 }
-// Safari and Firefox lack field-sizing.
-function fitTitle() {
-  if (CSS.supports("field-sizing", "content")) return;
-  const field = /** @type {HTMLInputElement} */ ($("title")), style = getComputedStyle(field), text = field.value || field.placeholder;
-  measure.font = `${style.fontWeight} ${style.fontSize} ${style.fontFamily}`;
-  const spacing = parseFloat(style.letterSpacing) || 0;
-  field.style.width = `${Math.ceil(measure.measureText(text).width + spacing * text.length + parseFloat(style.paddingLeft) + parseFloat(style.paddingRight)) + 2}px`;
-}
 const titleReads = () => (/** @type {HTMLInputElement} */ ($("title")).readOnly = phone.matches);
 const typedFrom = new WeakMap();
 let chartPathDrawn = "";
@@ -56,5 +48,5 @@ function renderChartPath() {
   path.hidden = !html;
   if (html !== chartPathDrawn) path.innerHTML = chartPathDrawn = html;
 }
-export { renderInterval, renderRanges, rangesShown, renderWindow, titleReads, fitTitle, typedFrom, renderChartPath, chartPathOf, chartPathDrawn
+export { renderInterval, renderRanges, rangesShown, renderWindow, titleReads, typedFrom, renderChartPath, chartPathOf, chartPathDrawn
 };

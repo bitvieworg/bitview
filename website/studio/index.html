@@ -2016,7 +2016,7 @@
       .title {
         min-width: 7rem;
         max-width: 100%;
-        width: 22rem;
+        field-sizing: content;
         height: 30px;
         border: 0;
         border-radius: var(--radius-md);
@@ -2028,11 +2028,6 @@
         line-height: 30px;
         letter-spacing: -0.015em;
         text-overflow: ellipsis;
-
-        @supports (field-sizing: content) {
-          field-sizing: content;
-          width: auto;
-        }
 
         &:hover:where(.can-hover *) {
           background: var(--hover);
