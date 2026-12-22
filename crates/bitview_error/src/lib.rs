@@ -202,10 +202,6 @@ pub enum Error {
     #[error("data unavailable at {0}")]
     DataUnavailable(&'static Location<'static>),
 
-    /// A request asking for more than one of the server's bounds serves.
-    #[error("{0}")]
-    LimitExceeded(std::borrow::Cow<'static, str>),
-
     #[error(
         "No RPC credentials: no rpcpassword is set and there's no cookie file at {cookie:?} (is bitcoind running?)"
     )]

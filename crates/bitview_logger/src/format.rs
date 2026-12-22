@@ -122,14 +122,13 @@ impl Fields {
     }
 }
 
-/// A request's line in a log file, `<time> - <level> <status> [<method>] <uri> <latency> [<name>=<value>…]`:
+/// A request's line in a log file, `<time> - <level> <status> <method> <uri> <latency> [<name>=<value>…]`:
 /// what the log file holds for the server's request events ([`Fields::text`] after the time and level).
 pub struct RequestLine<'a> {
     /// `YYYY-MM-DD HH:MM:SS`, in the logger's local time.
     pub time: &'a str,
     pub status: u16,
-    /// `None` on lines written before requests logged their method (2026-11-17).
-    pub method: Option<&'a str>,
+    pub method: &'a str,
     pub uri: &'a str,
     /// A `Duration` as `{:?}` prints it.
     pub latency: &'a str,
@@ -153,9 +152,8 @@ impl<'a> RequestLine<'a> {
             return Ok(None);
         };
         let mut word = || words.next().ok_or(MalformedRequestLine);
-        let first = word()?;
-        let (method, uri) = if first.starts_with('/') { (None, first) } else { (Some(first), word()?) };
-        Ok(Some(Self { time, status, method, uri, latency: word()? }))
+        let method = word()?;
+        Ok(Some(Self { time, status, method, uri: word()?, latency: word()? }))
     }
 }
 

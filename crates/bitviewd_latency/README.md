@@ -33,7 +33,7 @@ regenerating the API catalog. No extra fields are added to server logs.
 - Request lines are read by `bitview_logger::RequestLine`, beside the code that writes them. A line whose
   text starts with a status is a request's: one that can't be read is counted as malformed, never
   dropped silently; every other line is counted as non-access.
-- An endpoint is a method and a route. Lines written before 2026-11-17 carry no method and group apart.
+- An endpoint is a method and a route.
 - File logging caps events at 100/second/level. Filtering and rate limiting mean
   these are captured-traffic statistics, not guaranteed whole-traffic percentiles.
 - Historical 304/400 debug events may be absent from info-level logs.
