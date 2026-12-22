@@ -1918,7 +1918,7 @@
         <h2 data-say="even">&nbsp;</h2>
         <p class="text">There are <span data-say="every">&nbsp;</span> coins, and the ground holds <span data-say="play">&nbsp;</span> of them. Here is why not all: <span data-say="cheap">&nbsp;</span> last moved when bitcoin cost under $1,000. That's <span data-say="low">&nbsp;</span> of every coin, in profit whatever the price does. The picture reads across: at each price, the share of the coins that would be in profit if bitcoin were there. The line counts every coin; the colours under it, the coins in play.</p>
         <figure id="all" style="--tall: clamp(320px, 62svh, 520px)" role="img" aria-label="The share in profit at each price, for every coin and for the coins in play: every coin's starts high at $1,000 and stays over theirs"><p class="waiting">Reading the coins…</p></figure>
-        <p class="text">The price could fall by <span data-say="fall">&nbsp;</span> and those <span data-say="cheap">&nbsp;</span> would still be in profit. <span data-say="twice">&nbsp;</span> Some of those coins are lost, some are kept for good, and nobody can tell which. Counted in full, they say nothing about today, and they hide what the coins that do move are doing.</p>
+        <p class="text">The price could fall by <span data-say="fall">&nbsp;</span> and those <span data-say="cheap">&nbsp;</span> would still be in profit. <span data-say="twice">&nbsp;</span> Some of those coins are lost, others are held for years, and nobody can tell which. Counted in full, they say little about today, and they hide what the coins taking part now are doing.</p>
       </section>
 
       <section id="ages">
@@ -2009,8 +2009,8 @@
           </div>
           <div class="way" data-way="mobile">
             <h3><span class="mobile">Mobility</span> looks ahead.</h3>
-            <p>Mobility, the <span class="mobile">Mobile</span> switch, asks what will become of the coins at an age now. <span data-say="definedMobile">&nbsp;</span> That's if coins go on moving as they have so far; the others are expected never to move. So mobility counts <span data-say="mobile">&nbsp;</span> of 100 coins this old.</p>
-            <figure id="ahead" role="img" aria-label="A hundred coins that are this old today: the part expected to move again, and the part expected to stay"></figure>
+            <p>Mobility, the <span class="mobile">Mobile</span> switch, asks what will become of the coins at an age now. <span data-say="definedMobile">&nbsp;</span> That's if coins go on moving as they have so far. The others could still move tomorrow; they just weigh little on the market now. So mobility counts <span data-say="mobile">&nbsp;</span> of 100 coins this old.</p>
+            <figure id="ahead" role="img" aria-label="A hundred coins that are this old today: the part expected to move again, and the part that weighs little now"></figure>
           </div>
         </div>
       </section>
@@ -4832,7 +4832,7 @@
           words(g, `${n} ${counted}`, 0, 10, { size: 13, weight: 700, color: ink() }), words(g, `${100 - n} ${rest}`, w, 10, { align: "right", size: 13, weight: 600, color: ink(0.8) });
           words(g, "0", 0, top + tall + 17), words(g, "50", w / 2, top + tall + 17, { align: "center" }), words(g, "100 coins", w, top + tall + 17, { align: "right" });
         }, [inHand.age]);
-        bar($("back"), "awake", "have moved since", "still lie there"), bar($("ahead"), "mobile", "expected to move again", "expected to stay");
+        bar($("back"), "awake", "have moved since", "still lie there"), bar($("ahead"), "mobile", "expected to move again", "weigh little now");
         const tell = () => {
           const a = ages[inHand.age.get()], sentence = { awake: DEFINED.awake(a.name, of100(a.awake)), mobile: DEFINED.mobile(a.name, of100(a.mobile)) };
           say(scope, { awake: String(of100(a.awake)), mobile: String(of100(a.mobile)) });
