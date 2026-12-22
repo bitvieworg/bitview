@@ -941,8 +941,11 @@ h2 {
     b {
       font-weight: 600;
     }
+    /* (A coinbase can hold an address or any run of characters with no space in it: it breaks, or it pushes the card's
+       figures past its edge.) */
     q {
       display: block;
+      overflow-wrap: anywhere;
     }
   }
 }
