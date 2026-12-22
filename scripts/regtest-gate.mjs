@@ -327,13 +327,14 @@ async function known(when, tipHeight) {
     tx_count_cumulative: [{ by: "bitcoind", values: [1] }],
   };
   const [byHalvings, bySet] = answers.circulating_supply;
-  for (let height = 1; height <= tipHeight; height++) {
+  const heights = Array.from({ length: tipHeight }, (_, i) => i + 1);
+  for (const height of heights) byHalvings.values[height] = byHalvings.values[height - 1] + Math.floor(FIRST_SUBSIDY / 2 ** Math.floor(height / HALVING));
+  await pooled(heights, async (height) => {
     const set = await rpc("gettxoutsetinfo", ["none", height]);
-    byHalvings.values.push(byHalvings.values[height - 1] + Math.floor(FIRST_SUBSIDY / 2 ** Math.floor(height / HALVING)));
-    bySet.values.push(sats(set.total_amount));
-    answers.utxo_count[0].values.push(set.txouts);
-    answers.tx_count_cumulative[0].values.push((await rpc("getchaintxstats", [0, set.bestblock])).txcount);
-  }
+    bySet.values[height] = sats(set.total_amount);
+    answers.utxo_count[0].values[height] = set.txouts;
+    answers.tx_count_cumulative[0].values[height] = (await rpc("getchaintxstats", [0, set.bestblock])).txcount;
+  });
   for (const [name, sources] of Object.entries(answers)) {
     const served = (await json(`/api/series/${name}/height?start=0&limit=${tipHeight + 1}`))?.data;
     if (!served) continue;
