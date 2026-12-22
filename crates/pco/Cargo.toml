@@ -3,7 +3,6 @@ name = "bitview_pco"
 description = "Bitview-maintained fork of PCO 1.0.3, numerical sequence compression"
 version.workspace = true
 edition = "2021"
-rust-version = "1.87.0"
 authors = ["mwlon <m.w.loncaric@gmail.com>"]
 repository.workspace = true
 homepage.workspace = true

@@ -100,10 +100,7 @@ fn solve_root_by_false_position<F: Fn(f64) -> f64>(f: F, mut lb: f64, mut ub: f6
   Some((lb + ub) / 2.0)
 }
 
-fn calc_triple_gcd<L: Latent>(triple: &[L]) -> L {
-  let mut a = triple[0];
-  let mut b = triple[1];
-  let mut c = triple[2];
+fn calc_triple_gcd<L: Latent>([mut a, mut b, mut c]: [L; 3]) -> L {
   // sort a, b, c
   if a > b {
     mem::swap(&mut a, &mut b);
@@ -209,7 +206,10 @@ fn most_prominent_gcd<L: Latent>(triple_gcds: &[L], total_triples: usize) -> Opt
 
 pub fn choose_candidate_base<L: Latent>(sample: &mut [L]) -> Option<(L, f64)> {
   let triple_gcds = sample
-    .chunks_exact(3)
+    .as_chunks::<3>()
+    .0
+    .iter()
+    .copied()
     .map(calc_triple_gcd)
     .filter(|&gcd| gcd > L::ONE)
     .collect::<Vec<_>>();
