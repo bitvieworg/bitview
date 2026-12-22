@@ -80,8 +80,7 @@ impl GridCut {
         }
     }
 
-    /// Through `price`'s bucket: prices rounding to it count, like the in-profit side of
-    /// `PriceIndex::density_split`.
+    /// Through `price`'s bucket: every price rounding to it counts.
     pub fn through(price: Cents) -> Self {
         Self(cents_to_bucket(price.round_to_significant(DIGITS).inner()) + 1)
     }
@@ -99,6 +98,11 @@ impl BucketedPrice {
     #[inline]
     pub fn price(self) -> CentsCompact {
         self.price
+    }
+
+    #[inline]
+    pub(super) fn bucket(self) -> u32 {
+        self.bucket
     }
 }
 
@@ -128,7 +132,7 @@ impl<const N: usize> PriceIndex<N> {
         self.totals = PriceTotals::default();
     }
 
-    fn delta(price: CentsCompact, sats: i64, filters: [bool; N]) -> PriceTotals<N> {
+    pub(super) fn delta(price: CentsCompact, sats: i64, filters: [bool; N]) -> PriceTotals<N> {
         let cap = price.as_u128() as i128 * sats as i128;
         PriceTotals {
             sats: filters.map(|included| if included { sats } else { 0 }),
@@ -169,18 +173,18 @@ impl<const N: usize> PriceIndex<N> {
         }
     }
 
-    /// Totals within the URPD's density band, split at its spot: the buckets through the spot
-    /// bucket (in profit), then the ones above it (in loss).
-    pub fn density_split(&self, band: DensityBand) -> (PriceTotals<N>, PriceTotals<N>) {
+    /// Totals within the URPD's density band, split at its spot: `in_profit` is every coin's in
+    /// profit.
+    pub fn density_split(
+        &self,
+        band: DensityBand,
+        in_profit: PriceTotals<N>,
+    ) -> (PriceTotals<N>, PriceTotals<N>) {
         let cut = |(numer, denom)| self.before_cut(GridCut::below(numer, denom));
-        let low = cut(band.first_inside());
-        let mid = self.before_cut(GridCut::through(band.spot()));
-        let high = cut(band.first_above());
-        let between = |from: &PriceTotals<N>, to: &PriceTotals<N>| PriceTotals {
-            sats: array::from_fn(|i| to.sats[i] - from.sats[i]),
-            cap: array::from_fn(|i| to.cap[i] - from.cap[i]),
-        };
-        (between(&low, &mid), between(&mid, &high))
+        (
+            in_profit - cut(band.first_inside()),
+            cut(band.first_above()) - in_profit,
+        )
     }
 
     pub fn percentiles<const QUERIES: usize>(

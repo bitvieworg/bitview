@@ -120,6 +120,7 @@ impl Vecs {
             dependencies.urpd,
             weights,
             supplies,
+            self.aggregate.sources.weighted_supply_in_loss.as_array(),
             &dependencies.price.spot.cents.height,
             exit,
         )

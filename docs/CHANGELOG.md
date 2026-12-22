@@ -62,6 +62,11 @@ All notable changes to Bitview will be documented in this file.
 
 #### Series values
 
+- Changed definition: "in profit" and "in loss" within 5% of the price (`*_density_in_{profit,loss}`, 84 series) are
+  split at the exact price, as in each group's share of supply in profit. They were split at the price rounded to four
+  significant digits, so for coins under six months old the part just in profit could exceed all that is in profit:
+  31.5% against 24.2% of short-term holders' awake supply at block 770,241. Every past value follows the new definition;
+  the totals within 5% are unchanged.
 - `patoshi_supply`, with its dollars and market cap (`patoshi_supply_usd`, `patoshi_market_cap`), was 50 BTC too high at
   every block: it counted the first block's reward, which can never be spent and which the circulating and the exposed
   supply leave out. The first block still counts as Patoshi's. Every past value is corrected.

@@ -70,7 +70,7 @@ impl PriceOrder {
         self.0[settled..].sort();
     }
 
-    /// The origins priced over the lower of two spots and up to the higher, with their price:
+    /// The origins priced over the lower of two spots and up to the higher, from the lowest price:
     /// the ones whose coins change side of the spot when it goes from one to the other. Every
     /// origin of the walk is in the order, the ones past a reader's own block too.
     pub fn passed(

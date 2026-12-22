@@ -31,8 +31,8 @@ pub(crate) fn ranges(index: &PriceIndex<4>, spot: Cents) -> (ProfitabilityRange<
     let mut previous = PriceTotals::default();
     let mut cut = GridCut::default();
     for (i, divisor) in PROFITABILITY_EDGE_DIVISORS.into_iter().enumerate() {
-        // Break-even counts the spot's own bucket as profit, like the holders' densities. Cuts never
-        // move back: at a zero spot every edge is zero.
+        // Break-even counts the spot's own bucket as profit. Cuts never move back: at a zero spot
+        // every edge is zero.
         cut = cut.max(if divisor == BREAK_EVEN_DIVISOR {
             GridCut::through(spot)
         } else {
@@ -54,7 +54,8 @@ pub(crate) fn cost_basis(live: &AgeIndex, block: &Block<'_>) -> AgeAggregate<Cos
     let index = &live.index;
     let total = index.totals();
     // Without a positive spot there is no band, as in the URPD densities.
-    let split = DensityBand::new(block.price()).map(|band| index.density_split(band));
+    let split = DensityBand::new(block.price())
+        .map(|band| index.density_split(band, live.in_profit(block)));
     let mut percentiles = index
         .percentiles::<{ AgeAggregateId::ALL.len() }>(|q, n| {
             age_index::selected(AgeAggregateId::ALL[q], n)
