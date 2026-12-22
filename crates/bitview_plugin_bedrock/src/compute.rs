@@ -11,16 +11,18 @@ use bitview_compute::{
 };
 use bitview_plugin::{ComputePlugin, UpdateContext, compute_items};
 use bitview_primitives::{BoundedRatio, Day1, Percent, Ratio};
-use bitview_urpd::{COMPUTE_VERSION as URPD_COMPUTE_VERSION, UrpdWalkConsumer, urpd_consumer};
+use bitview_urpd::{
+    COMPUTE_VERSION as URPD_COMPUTE_VERSION, UrpdCells, UrpdConsumer, UrpdTiles, UrpdWalkConsumer,
+};
 use bitview_error::{OptionData, Result};
 use bitview_exit::Exit;
-use bitview_primitives::{Height, Sats, Version};
+use bitview_primitives::{Cents, Height, Sats, Version};
 use log::info;
 use vecdb::{AnyStoredVec, AnyVec, Cursor, ReadableBoxedVec, ReadableVec, VecIndex};
 
 use crate::{
-    BlockResult, CALIBRATION_VERSION, Calibration, Calibrations, DayRank, Dependencies, LossShares,
-    Measures, ModeVecs, Modes, Vecs, WalkDependencies,
+    BlockResult, CALIBRATION_VERSION, Calibration, Calibrations, CumulativeBucket, DayRank,
+    Dependencies, LossShares, Measures, ModeVecs, Modes, Vecs, WalkDependencies,
 };
 
 /// Transient inputs held on [`Vecs`] while a shared URPD walk runs so Bedrock releases its borrows
@@ -186,84 +188,20 @@ impl Vecs {
             coinflow: coinflow_mobility,
             calibrations,
         });
-        let cointime_wakefulness = &cache.cointime;
-        let coinflow_mobility = &cache.coinflow;
-        let calibrations = &cache.calibrations;
-
-        Ok(urpd_consumer::<false, _, _, _, _>(
+        let consumer = BedrockConsumer {
             range,
-            walk_scratch,
-            (modes, cal_slot, Some(calibration), Instant::now()),
-            move |blocks| {
-                let (from, to) = (blocks.start, blocks.end);
-                Worker {
-                    prices: prices.bounded_cursor_at(from, to),
-                    supplies: AgeRange::from_fn(|age| {
-                        (*age.select(&age_supplies)).bounded_cursor_at(from, to)
-                    }),
-                    cointime: AgeRange::from_fn(|age| {
-                        age.select(cointime_wakefulness).bounded_cursor_at(from, to)
-                    }),
-                    coinflow: AgeRange::from_fn(|age| {
-                        age.select(coinflow_mobility).bounded_cursor_at(from, to)
-                    }),
-                }
-            },
-            move |worker, scratch, height, cells, _| {
-                let index = usize::from(height);
-                let calibrations = &calibrations[index - start];
-                let mut result = BlockResult::undefined();
-                if calibrations
-                    .versions()
-                    .any(|calibrated| calibrated.thresholds.is_defined())
-                {
-                    let spot = worker.prices.get(index).expect("validated price range");
-                    let supplies = AgeRange::from_fn(|age| {
-                        age.select_mut(&mut worker.supplies)
-                            .get(index)
-                            .expect("validated age supply range")
-                    });
-                    let wakefulness = weights(index, &mut worker.cointime, &supplies);
-                    let mobility = weights(index, &mut worker.coinflow, &supplies);
-                    result.evaluate(
-                        calibrations,
-                        spot,
-                        cells,
-                        &[Some(&wakefulness), Some(&mobility)],
-                        scratch,
-                    );
-                }
-                Ok(result)
-            },
-            move |(modes, _, _, last_progress), height, result| {
-                let calibrations = &calibrations[usize::from(height) - start];
-                for ((vecs, result), calibrations) in
-                    modes.iter_mut().zip(result.iter()).zip(calibrations.iter())
-                {
-                    vecs.push(result, calibrations);
-                }
-                let end_block = usize::from(height) + 1;
-                if end_block.is_multiple_of(1_000)
-                    && last_progress.elapsed() >= Duration::from_secs(10)
-                {
-                    info!(
-                        "Computing Bedrock: block {height}/{}, {}/{} blocks",
-                        end - 1,
-                        end_block - start,
-                        end - start
-                    );
-                    *last_progress = Instant::now();
-                }
-                if end_block.is_multiple_of(WRITE_INTERVAL) || end_block == end {
-                    write_locked(modes.iter_mut().flat_map(ModeVecs::walk_stored_mut), exit)?;
-                }
-                Ok(())
-            },
-            move |(_, cal_slot, calibration, _)| {
-                **cal_slot = calibration.take();
-                Ok(())
-            },
-        ))
+            modes,
+            calibration: Some(calibration),
+            kept_calibration: cal_slot,
+            calibrations: &cache.calibrations,
+            prices,
+            supplies: age_supplies,
+            cointime: &cache.cointime,
+            coinflow: &cache.coinflow,
+            last_progress: Instant::now(),
+            exit,
+        };
+        Ok(UrpdWalkConsumer::new(consumer, walk_scratch))
     }
 
     /// Computes Bedrock's entry layers after its URPD walk has written depths and marks at spot,
@@ -416,10 +354,126 @@ fn weights<V: ReadableVec<Height, BoundedRatio>>(
     })
 }
 
-/// One segment's cursors.
-struct Worker<P, S, T, F> {
-    prices: P,
-    supplies: AgeRange<S>,
-    cointime: AgeRange<T>,
-    coinflow: AgeRange<F>,
+struct BedrockConsumer<'a, P, S> {
+    range: Range<usize>,
+    modes: &'a mut Modes<ModeVecs>,
+    /// The state after the last block, kept for the next update once the walk is done.
+    calibration: Option<Calibration>,
+    kept_calibration: &'a mut Option<Calibration>,
+    /// Each block's.
+    calibrations: &'a [Calibrations],
+    prices: &'a P,
+    supplies: AgeRange<&'a S>,
+    cointime: &'a AgeRange<ReadableBoxedVec<Height, BoundedRatio>>,
+    coinflow: &'a AgeRange<ReadableBoxedVec<Height, BoundedRatio>>,
+    last_progress: Instant,
+    exit: &'a Exit,
+}
+
+type WeightCursors<'w> =
+    AgeRange<Cursor<'w, Height, BoundedRatio, ReadableBoxedVec<Height, BoundedRatio>>>;
+
+struct Worker<'w, P: ReadableVec<Height, Cents>, S: ReadableVec<Height, Sats>> {
+    prices: Cursor<'w, Height, Cents, P>,
+    supplies: AgeRange<Cursor<'w, Height, Sats, S>>,
+    cointime: WeightCursors<'w>,
+    coinflow: WeightCursors<'w>,
+}
+
+impl<P, S> UrpdConsumer for BedrockConsumer<'_, P, S>
+where
+    P: ReadableVec<Height, Cents> + Sync,
+    S: ReadableVec<Height, Sats> + Sync,
+{
+    const TILED: bool = false;
+    type Scratch = Vec<CumulativeBucket>;
+    type Worker<'w>
+        = Worker<'w, P, S>
+    where
+        Self: 'w;
+    type Output = BlockResult;
+
+    fn range(&self) -> Range<usize> {
+        self.range.clone()
+    }
+
+    fn worker(&self, Range { start, end }: Range<usize>) -> Worker<'_, P, S> {
+        Worker {
+            prices: self.prices.bounded_cursor_at(start, end),
+            supplies: AgeRange::from_fn(|age| {
+                age.select(&self.supplies).bounded_cursor_at(start, end)
+            }),
+            cointime: AgeRange::from_fn(|age| {
+                age.select(self.cointime).bounded_cursor_at(start, end)
+            }),
+            coinflow: AgeRange::from_fn(|age| {
+                age.select(self.coinflow).bounded_cursor_at(start, end)
+            }),
+        }
+    }
+
+    fn compute(
+        &self,
+        worker: &mut Worker<'_, P, S>,
+        scratch: &mut Self::Scratch,
+        height: Height,
+        cells: &UrpdCells,
+        _: Option<&UrpdTiles>,
+    ) -> BlockResult {
+        let index = usize::from(height);
+        let calibrations = &self.calibrations[index - self.range.start];
+        let mut result = BlockResult::undefined();
+        if calibrations
+            .versions()
+            .any(|calibrated| calibrated.thresholds.is_defined())
+        {
+            let spot = worker.prices.get(index).expect("validated price range");
+            let supplies = AgeRange::from_fn(|age| {
+                age.select_mut(&mut worker.supplies)
+                    .get(index)
+                    .expect("validated age supply range")
+            });
+            let wakefulness = weights(index, &mut worker.cointime, &supplies);
+            let mobility = weights(index, &mut worker.coinflow, &supplies);
+            result.evaluate(
+                calibrations,
+                spot,
+                cells,
+                &[Some(&wakefulness), Some(&mobility)],
+                scratch,
+            );
+        }
+        result
+    }
+
+    fn consume(&mut self, height: Height, result: BlockResult) -> Result<()> {
+        let Range { start, end } = self.range;
+        let calibrations = &self.calibrations[usize::from(height) - start];
+        for ((vecs, result), calibrations) in
+            self.modes.iter_mut().zip(result.iter()).zip(calibrations.iter())
+        {
+            vecs.push(result, calibrations);
+        }
+        let end_block = usize::from(height) + 1;
+        if end_block.is_multiple_of(1_000)
+            && self.last_progress.elapsed() >= Duration::from_secs(10)
+        {
+            info!(
+                "Computing Bedrock: block {height}/{}, {}/{} blocks",
+                end - 1,
+                end_block - start,
+                end - start
+            );
+            self.last_progress = Instant::now();
+        }
+        if end_block.is_multiple_of(WRITE_INTERVAL) || end_block == end {
+            write_locked(self.modes.iter_mut().flat_map(ModeVecs::walk_stored_mut), self.exit)?;
+        }
+        Ok(())
+    }
+
+    fn finish(&mut self) -> Result<()> {
+        *self.kept_calibration = self.calibration.take();
+        Ok(())
+    }
 }
