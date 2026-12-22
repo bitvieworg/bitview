@@ -6,7 +6,7 @@ import { Line } from "../modules/bitview-charts/line.js";
 import { heroChart, priceSeries, short } from "../assets/lines/chart.js";
 import { missedNote } from "../assets/lines/missed.js";
 import { FROM, HALVED, KNOWN, NUMBERS, SCORE, WEEK, dateOf, dated, fullName, inSentence, ranking, rival, weekOf, words } from "./study.js";
-import { FONT, gapNames, gapView } from "./gap.js";
+import { FONT, extremes, gapNames, gapView } from "./gap.js";
 import { dayTags, gapTag, readable } from "./reading.js";
 import { drawBlocks } from "./blocks.js";
 import { drawSpells, spellsOf } from "./spells.js";
@@ -67,6 +67,8 @@ export function start(worker, early) {
   function drawHero() {
     const box = $("chart"), own = /** @type {[any, any][]} */ ([]), gaps = /** @type {{ pane: any }} */ ({ pane: null });
     let view = /** @type {string | null} */ ("all"), inset = () => 0, tags = /** @type {Custom[]} */ ([]);
+    /** On the side of the line the gap's words stand, the room they take and no more, whatever the height. */
+    const room = () => { const { scale, height } = gaps.pane, words = Math.min(0.4, (2 * SIZE + 22) / height), under = gap?.gap.under ?? true; (scale.top = under ? 0.06 : words), (scale.bottom = under ? words : 0.06); };
     hero = heroChart(box, {
       close, shown: FROM, font: CARD ? FONT.replace(`${SIZE}px`, "32px") : FONT, look: { top: 0.06, bottom: 0.05 }, crowd: () => null, spans: $("spans"), span: (v) => ({ from: last - Number(v), to: last }), tell: (r) => (view = r.view),
       drawn({ pane, tone }) {
@@ -80,6 +82,7 @@ export function start(worker, early) {
         const { ratio } = gap.gap;
         add(gaps.pane, gap.shape(tone));
         if (CARD) return;
+        room();
         add(gaps.pane, gapNames(gap.gap, tone, () => day, () => inset())), tags.push(dayTags(() => [{ v: ratio[day], words: gapTag(ratio[day]), colour: tone("ink") }])), add(gaps.pane, tags[1]);
       },
     });
@@ -87,8 +90,7 @@ export function start(worker, early) {
     // (0%, and the doublings and halvings; over a short gap, none above.)
     pane.setFormat(() => "", (/** @type {number[]} */ values) => values.map((v) => (Math.abs(v - 1) < 1e-9 ? "0%" : !Number.isInteger(Math.log2(v)) || (v > 1 && pane.height < 170) ? "" : `${v > 1 ? "+" : "−"}${Math.round(Math.abs(v - 1) * 100)}%`)));
     if (CARD) return void ((chart.timeHeight = 0), (hero.pane.share = 0), hero.drawn());
-    // (Under the gap, the room its words take and no more, whatever the height.)
-    chart.onLayout(() => { pane.scale.bottom = Math.min(0.4, (2 * SIZE + 22) / pane.height); });
+    chart.onLayout(room);
     hero.drawn(), (inset = readable(hero, box, { last, whole: () => view === "all", told: (d) => ((day = d), tags.forEach((t) => t.changed()), tell()), label: "The day read" }));
   }
 
@@ -223,7 +225,7 @@ export function start(worker, early) {
     },
     lines({ lines: [{ id, line: values }] }) {
       const ratio = close.map((v, d) => (d < FROM ? NaN : v / values[d])), today = ratio[last], under = today < 1, far = (/** @type {number} */ d) => (under ? ratio[d] <= today : ratio[d] >= today);
-      const spells = spellsOf(last, far, ratio), it = { last, ratio, under, far, spells };
+      const spells = spellsOf(last, far, ratio), it = { last, ratio, under, far, spells, within: extremes(ratio) };
       (line = { values, ratio, paid: id === HALVED }), (gap = { shape: gapView(it), gap: it });
       hero?.drawn(), tell();
       painted.then(() => (field?.drawn(), speak(), own(), blocks(), drawSpells({ ...it, close, line: values })));

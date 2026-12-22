@@ -6,10 +6,10 @@ import { FROM, WHOLE, dateOf } from "./study.js";
 import { SIZE } from "./parts.js";
 
 /** @typedef {(name: string) => string} Tone the page's `--name`, as its scheme resolves it */
-/** @typedef {{ last: number, ratio: Float64Array, under: boolean, far: (d: number) => boolean, spells: import("./spells.js").Spell[] }} Gap the last day, the price over the line each day, whether today is under it, the days as far from it as today, and their times */
+/** @typedef {{ last: number, ratio: Float64Array, under: boolean, far: (d: number) => boolean, spells: import("./spells.js").Spell[], within: ReturnType<typeof extremes> }} Gap the last day, the price over the line each day, whether today is under it, the days as far from it as today, their times, and a run of days' lowest and highest */
 
 /** Each power-of-two run of days' lowest and highest, so a frame costs its columns of pixels, not its days. */
-function extremes(/** @type {Float64Array} */ v) {
+export function extremes(/** @type {Float64Array} */ v) {
   const lows = [v], highs = [v];
   for (let k = 1; 1 << k <= v.length; k++) {
     const half = 1 << (k - 1), a = lows[k - 1], b = highs[k - 1], l = new Float64Array(v.length - (1 << k) + 1), h = new Float64Array(l.length);
@@ -20,8 +20,8 @@ function extremes(/** @type {Float64Array} */ v) {
 }
 
 /** The gap's shape, drawn in the colours `tone` gives: made once a line. @param {Gap} gap */
-export function gapView({ last, ratio, under, far }) {
-  const today = ratio[last], within = extremes(ratio), sums = new Float64Array(ratio.length + 1);
+export function gapView({ last, ratio, under, far, within }) {
+  const today = ratio[last], sums = new Float64Array(ratio.length + 1);
   for (let d = FROM; d <= last; d++) sums[d + 1] = sums[d] + Math.log(ratio[d]);
   return (/** @type {Tone} */ tone) => new Custom({
     // (Half and twice the line always in reach, so 0% and a level either side are read on every view.)
@@ -53,13 +53,15 @@ export function gapView({ last, ratio, under, far }) {
   });
 }
 
+/** The room between a time's words and the days beside them, in pixels. */
+const AIR = 8;
 const years = (/** @type {number} */ a, /** @type {number} */ b) => { const [y, z] = [a, b].map((d) => dateOf(d).getUTCFullYear()); return y === z ? String(y) : `${y}–${String(z).slice(2)}`; };
 /**
- * Over the shape: the day read (`day`) and the times before this one, each under its own days, its words whole and
- * `inset` in from the chart's left edge.
+ * Over the shape: the day read (`day`) and the times before this one, each past the furthest of its own days and of those
+ * its words cross, the words whole and `inset` in from the chart's left edge.
  * @param {Gap} gap @param {Tone} tone @param {() => number} day @param {() => number} inset
  */
-export const gapNames = ({ last, ratio, under, spells }, tone, day, inset) => new Custom({
+export const gapNames = ({ last, ratio, under, spells, within }, tone, day, inset) => new Custom({
   draw(g, { time, scale }) {
     const at = Math.round(time.x(day()));
     if (at >= 0 && at <= time.width) (g.strokeStyle = tone("ink")), (g.lineWidth = 3), g.beginPath(), g.moveTo(at, scale.y(1)), g.lineTo(at, scale.y(ratio[day()])), g.stroke();
@@ -70,10 +72,12 @@ export const gapNames = ({ last, ratio, under, spells }, tone, day, inset) => ne
       if (r < 0 || l > time.width) continue;
       const head = years(s.a, s.b), when = `${WHOLE.format(s.days)} ${s.days > 1 ? "days" : "day"} this ${under ? "low" : "high"}`;
       g.font = FONT;
-      const half = g.measureText(when).width / 2, x = Math.min(Math.max((Math.max(l, 0) + Math.min(r, time.width)) / 2, half + inset()), time.x(last) - 9 - half), y = scale.y(ratio[s.deep]) + (under ? SIZE + 6 : -SIZE - 12);
+      const half = g.measureText(when).width / 2, x = Math.min(Math.max((Math.max(l, 0) + Math.min(r, time.width)) / 2, half + inset()), time.x(last) - 9 - half);
       // (Two that would touch: the later one waits for a closer look.)
       if (x - half < taken) continue;
       taken = x + half;
+      const a = Math.floor(time.index(Math.max(0, Math.min(l, x - half - AIR)))), b = Math.ceil(time.index(Math.min(time.width, Math.max(r, x + half + AIR))));
+      const y = scale.y(within(Math.max(FROM, a), Math.min(last, b))[under ? 0 : 1]) + (under ? SIZE + 6 : -SIZE - 12);
       for (const [text, font, colour, dy] of /** @type {[string, string, string, number][]} */ ([[head, BOLD, "ink", 0], [when, FONT, "text", SIZE + 4]])) (g.font = font), (g.fillStyle = tone(colour)), g.fillText(text, x, y + dy);
     }
   },

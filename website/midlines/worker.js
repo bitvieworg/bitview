@@ -25,12 +25,14 @@ async function main() {
   // (Read beside the price but awaited after it: its failure is said once, where it's awaited.)
   lined.catch(() => {});
   const [price] = await read([PRICE], 0), n = price.start + price.data.length, last = n - 1;
+  /** (As a day begins, the server can name it before it has its values: unread, then.) */
+  const current = (/** @type {string} */ id, /** @type {Float64Array} */ values) => { if (!(values[last] > 0)) throw new Error(`${id}: no value for today yet`); };
   const { got, put, fill, draw } = store(n, SHOWN, (lines) => {
-    // (The few seconds a day begins in, the price can have it before the line does: unread, then, and asked for again.)
-    if (!(lines[0].line[last] > 0)) throw new Error("it has no value for today yet");
+    current(lines[0].id, lines[0].line);
     post({ type: "lines", lines }, lines.map((l) => l.line.buffer));
   });
   const close = put(PRICE, price);
+  current(PRICE, close);
   post({ type: "price", close: close.slice() });
   // (The numbers: stored, or with none stored every line read over the registered days.)
   const numbers = known.then(async (b) => {
