@@ -329,8 +329,11 @@ function made() {
   addEventListener("keydown", (event) => event.key === "Escape" && (leave(), under && (document.activeElement === under || body?.contains(document.activeElement)) && fold()));
   // (Focus going elsewhere than the card or its name lets it go, as Radix's layers do: Tab past it, or a key on another control.)
   addEventListener("focusin", (event) => { const to = /** @type {Node} */ (event.target); isOpen() && to !== at && !c.contains(to) && leave(); });
-  // (A scroll is the motion: the card goes at once, as iOS's previews drop, with no exit drawn over a moving page.)
-  addEventListener("scroll", () => ((scrolledAt = performance.now()), leave(true)), { passive: true });
+  // (A scroll is the motion: the card goes at once, as iOS's previews drop, with no exit drawn over a moving page. Not the
+  // scroll a turn or a fold brings, which keeps the reader's place: the card stays open on its name.)
+  let wide = innerWidth, turnedAt = -Infinity;
+  addEventListener("resize", () => { if (innerWidth !== wide) (wide = innerWidth), (turnedAt = performance.now()); });
+  addEventListener("scroll", () => { scrolledAt = performance.now(); if (scrolledAt - turnedAt > 500) leave(true); }, { passive: true });
 
   // A pointer that hovers (never a finger): resting on a name opens its card, moving to another moves it there, and
   // leaving both name and card lets it go, unless a press is holding it.

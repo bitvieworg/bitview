@@ -58,7 +58,7 @@ export function readable(hero, box, { last, whole, told, label }) {
     // (A date is wider than "Today": told by its observer, never read back as the chart moves.)
     new ResizeObserver(([{ borderBoxSize: [{ inlineSize }] }]) => { (half = inlineSize / 2), place(), chart.invalidate(true); }).observe(thumb);
     thumb.setAttribute("aria-valuemin", String(FROM)), thumb.setAttribute("aria-valuemax", String(last));
-    chart.onRange(settle), chart.onLayout(place), settle();
+    chart.onRange(settle), chart.onLayout(settle), settle();
   } else chart.timeHeight = 34;
   // (Laid out again with this room and height before its first frame, which would take the view they moved for the reader's own.)
   chart.layout();
