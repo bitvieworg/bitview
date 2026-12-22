@@ -60,8 +60,10 @@
          asked for is the headline, and the page proofreads it as an editor marks a proof: where it is wrong, the wrong
          letters struck through and the right ones written small above them, once; then the way there. With no likely
          place, the address stands as it was and the front page comes first. */
-      /* (Both faces' boxes stop just over their tallest letters (0.8 of the size, not Lilex's own 1.0), so a correction
-         written above the address's box sits close to its letters. home.mjs gives their local fallback the same box.) */
+      /* (Both faces' boxes are trimmed to just over their tallest letters (0.8 of the size over the baseline, not Lilex's
+         own 1.0), so the address sits close under the words above it. home.mjs gives their local fallback the same box.
+         WebKit has no such override and keeps the font's own top: what is drawn on the letters is measured from the box's
+         bottom, 0.301 under the baseline in both.) */
       @font-face {
         font-family: Lilex;
         src: url("/assets/fonts/Lilex.core.woff2") format("woff2");
@@ -192,6 +194,8 @@
         --pen-size: max(15px, var(--size) * 0.42);
         /* (The pen's stroke, struck or a caret.) */
         --bar: max(2px, 0.05em);
+        /* (The height of the letters' box where the trim holds, its two halves rounded apart as the browser rounds them.) */
+        --box: calc(round(0.8 * var(--size), 1px) + round(0.301 * var(--size), 1px));
         display: block;
         margin-top: calc(var(--pen-size) * 1.1 + 12px - var(--size) * 0.05);
         color: var(--ink);
@@ -217,7 +221,7 @@
         /* (Through the lowercase letters' middle, 0.25 of the size over the baseline, which sits 0.8 under the box's top.) */
         color: var(--soft);
         text-decoration: none;
-        background: linear-gradient(var(--pen), var(--pen)) no-repeat var(--start) calc(0.55em - var(--bar) / 2) / calc(100% - var(--start) - var(--end)) var(--bar);
+        background: linear-gradient(var(--pen), var(--pen)) no-repeat left var(--start) bottom calc(var(--box) - 0.55em - var(--bar) / 2) / calc(100% - var(--start) - var(--end)) var(--bar);
 
         &.start {
           --start: 0.08em;
@@ -242,7 +246,7 @@
          its caret.) */
       .put {
         position: absolute;
-        bottom: calc(100% + 0.05em + 2px);
+        bottom: calc(var(--box) + 0.05em + 2px);
         left: 50%;
         translate: -50%;
         color: var(--pen);
