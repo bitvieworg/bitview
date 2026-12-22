@@ -64,7 +64,7 @@ const HEAT_ABOUT = "A holder group's supply, capital or unrealized P&L by the pr
 const HEAT_SHORT = "Holder groups' cost basis, day by day";
 /** @param {Chart} doc @param {Layer} layer */
 const heatPath = (doc, layer) => `/api/urpd/${encodeURIComponent(layer.heatmap ?? "all")}?agg=${heatGrid(doc, layer)?.agg ?? `log${rowsOf(layer)}`}${layer.weight ? `&weight=${layer.weight}` : ""}`;
-const HEAT_SAYS = /** @type {Record<string, string>} */ ({ supply: "Bitcoin held, by the price it last moved at", capital: "What it cost, by that price", pnl: "Its gain or loss now, by that price", "": "Each coin counted as it is", wakefulness: "Each age band by how much of its coin days are spent (Cointime)", mobility: "Each age band by how likely its coins are to move (Coinflow)", bars: "Each price's amount", cumulative: "Summed from the close outward: at each price, all that last moved between it and the close" });
+const HEAT_SAYS = /** @type {Record<string, string>} */ ({ supply: "Bitcoin held, by the price it last moved at", capital: "What it cost, by that price", pnl: "Its gain or loss now, by that price", "": "Each coin counted as it is", wakefulness: "Each age band by its part in the economy, from its coin days spent (Cointime)", mobility: "Each age band by its part in the economy, from how often it's spent (Coinflow)", bars: "Each price's amount", cumulative: "Summed from the close outward: at each price, all that last moved between it and the close" });
 /** @param {string} id @param {string} cohort */
 function toggleCohort(id, cohort) {
   if (layerById(id)?.type !== "profile") return;

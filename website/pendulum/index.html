@@ -2186,9 +2186,9 @@
             <div>
               <p>A coin’s cost is the price it last moved at. The long-term cloud is the cost of coins held over 4, 5 and 6 months; the short-term cloud, of coins held under 4, 5 and 6 months.</p>
               <p>Each cloud spans its three groups’ 40th and 60th percentiles and average cost, by dollar. Above it, most of every group’s dollars are in profit; below it, most are at a loss.</p>
-              <p>Lost coins never move and would drag the clouds down, so coins that move count more. The whole page follows the weight chosen here.</p>
+              <p>Each coin counts by how much it takes part in the economy at the time, so coins long still barely pull the clouds, though any of them could move again. The whole page follows the weight chosen here.</p>
               <div class="coins" role="group" aria-labelledby="coins-label"><span id="coins-label">Weight</span><button type="button" data-coins="mobile" aria-pressed="true">Mobile</button><button type="button" data-coins="awake" aria-pressed="false">Awake</button></div>
-              <p><span id="weighting">Mobile counts each coin by how likely it is ever to be spent.</span><span id="coins-said" aria-live="polite"></span></p>
+              <p><span id="weighting">Mobile judges each coin’s part from how often coins of its age are spent.</span><span id="coins-said" aria-live="polite"></span></p>
             </div>
           </li>
           <li>
@@ -2273,7 +2273,7 @@
 
       /** @type {"mobile" | "awake"} */
       let coins = "mobile";
-      const WEIGHTING = { mobile: "Mobile counts each coin by how likely it is ever to be spent.", awake: "Awake counts each coin by how much of its held time has been spent." };
+      const WEIGHTING = { mobile: "Mobile judges each coin’s part from how often coins of its age are spent.", awake: "Awake judges each coin’s part from how much of its age’s held time has been spent." };
 
       /** @type {Days | null} */
       let days = null;
