@@ -1,9 +1,7 @@
 use bitview_distribution::readers::{Batch, BatchColumns};
-use bitview_primitives::Count;
 use bitview_primitives::{OutputType, Sats};
-use vecdb::VecIndex;
 
-use super::{ExposedLookup, TxCounts};
+use super::{ExposedLookup, block_txs};
 
 /// What a block spent from addresses exposed before the spending transaction, and the parts of it
 /// that landed on addresses whose key was still hidden. A transaction's outputs belong to all its
@@ -25,22 +23,11 @@ impl Outflow {
         height: usize,
         batch: &Batch<'_>,
         columns: &BatchColumns,
-        txs: &TxCounts<'_>,
         addresses: &impl ExposedLookup,
     ) -> Self {
         let mut outflow = Self::default();
-        let len = |count: Count| u64::from(count) as usize;
-        // The coinbase spends nothing: past it, its outputs included.
-        let mut input = batch.block_spends(height).start;
-        let mut output = batch.block_outputs(height).start + len(txs.outputs[0]);
-        let counts = txs.inputs.iter().zip(txs.outputs);
-        let counts = (txs.first.to_usize()..).zip(counts).skip(1);
-        for (tx_index, (&input_count, &output_count)) in counts {
-            let inputs = input..input + len(input_count);
-            input = inputs.end;
-            let outputs = output..output + len(output_count);
-            output = outputs.end;
-
+        // The coinbase spends nothing.
+        for (tx_index, inputs, outputs) in block_txs(height, batch, columns).skip(1) {
             let (mut spent, mut exposed, mut from_hidden, mut p2pk) =
                 (Sats::ZERO, Sats::ZERO, Sats::ZERO, Sats::ZERO);
             let types = &columns.input_types[inputs.clone()];
@@ -48,7 +35,7 @@ impl Outflow {
             let values = &columns.input_values[inputs];
             for ((&output_type, &type_index), &value) in types.iter().zip(indexes).zip(values) {
                 spent += value;
-                if addresses.was_exposed_before(output_type, type_index, tx_index.into()) {
+                if addresses.was_exposed_before(output_type, type_index, tx_index) {
                     exposed += value;
                 } else if output_type.pubkey_exposed_by_spending() {
                     from_hidden += value;
@@ -70,7 +57,7 @@ impl Outflow {
                 .zip(indexes)
                 .zip(values)
                 .filter(|&((&output_type, &type_index), _)| {
-                    addresses.was_hidden_after(output_type, type_index, tx_index.into())
+                    addresses.was_hidden_after(output_type, type_index, tx_index)
                 })
                 .map(|(_, &value)| value)
                 .sum::<Sats>();

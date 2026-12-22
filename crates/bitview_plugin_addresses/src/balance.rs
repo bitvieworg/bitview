@@ -133,9 +133,9 @@ impl ZeroBalanceVecs {
 #[derive(Traversable)]
 #[traversable(client = "Activity")]
 pub struct BalanceActivity<M: StorageMode = Rw> {
-    /// Value the band's addresses spent in each block, each spend attributed by its address's
-    /// balance immediately before that input is applied, so one address can contribute to
-    /// several bands within a block. BTC representations use the spent output value; USD
+    /// Value the band's addresses spent in each block, each input attributed by what its
+    /// address held just before the transaction that spends it, so one address can contribute
+    /// to several bands within a block. BTC representations use the spent output value; USD
     /// representations value it at the spending block's spot price.
     #[traversable(lead = leads::TRANSFER_VOLUME)]
     pub transfer_volume: CumulativeValue<M>,
@@ -144,14 +144,14 @@ pub struct BalanceActivity<M: StorageMode = Rw> {
 #[derive(Traversable)]
 #[traversable(client = "Realized")]
 pub struct BalanceRealized<M: StorageMode = Rw> {
-    /// Profit realized by the band's spends, each attributed by its address's balance
-    /// immediately before that input is applied: spending value minus creation-date value,
+    /// Profit realized by the band's spends, each input attributed by what its address held
+    /// just before the transaction that spends it: spending value minus creation-date value,
     /// counted only for profitable spends.
     #[traversable(lead = leads::REALIZED_PROFIT)]
     pub profit: CumulativeFiat<M>,
-    /// Loss realized by the band's spends, each attributed by its address's balance immediately
-    /// before that input is applied: creation-date value minus spending value, counted only for
-    /// losing spends.
+    /// Loss realized by the band's spends, each input attributed by what its address held
+    /// just before the transaction that spends it: creation-date value minus spending value,
+    /// counted only for losing spends.
     #[traversable(lead = leads::REALIZED_LOSS)]
     pub loss: CumulativeFiat<M>,
 }

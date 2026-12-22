@@ -1,7 +1,7 @@
 use std::sync::LazyLock;
 
-use bitview_cohort::{AddressTypeId, VintageId};
-use bitview_primitives::{Height, OutputType, Sats};
+use bitview_cohort::{AddressTypeId, AmountRangeId, VintageId};
+use bitview_primitives::{CentsSats, Height, OutputType, Sats, SupplyState};
 
 use super::{
     ExposedBalances,
@@ -9,36 +9,45 @@ use super::{
 };
 use crate::addr::{Calendar, FundedAddressData};
 
-/// Where a funded address sits in the balance tables: its balance, whether its public key is
-/// exposed, and the block it last signed. Bin and vintage year are resolved only where needed.
-#[derive(Clone, Copy, PartialEq, Eq)]
+/// A funded address in the balance bands and tables: what it holds and what that cost, whether its
+/// public key is exposed, and the block it last signed. Bin and vintage year are resolved only
+/// where needed.
+#[derive(Clone, Copy)]
 pub struct AddrPlace {
     pub(super) balance: u64,
+    pub(super) cost: CentsSats,
+    utxo_count: u32,
     last_signed: Height,
     pub(super) exposed: bool,
 }
 
 impl AddrPlace {
     #[inline]
-    pub fn new(balance: Sats, exposed: bool, last_signed: Height) -> Self {
+    pub fn of(addr_data: &FundedAddressData, output_type: OutputType) -> Self {
         Self {
-            balance: u64::from(balance),
-            last_signed,
-            exposed,
+            balance: u64::from(addr_data.balance()),
+            cost: addr_data.realized_cap_raw(),
+            utxo_count: addr_data.utxo_count(),
+            last_signed: addr_data.last_signed,
+            exposed: addr_data.is_pubkey_exposed(output_type),
         }
     }
 
     #[inline]
-    pub fn of(addr_data: &FundedAddressData, output_type: OutputType) -> Self {
-        Self::new(
-            addr_data.balance(),
-            addr_data.is_pubkey_exposed(output_type),
-            addr_data.last_signed,
-        )
+    pub(crate) fn band(&self) -> AmountRangeId {
+        Sats::from(self.balance).into()
+    }
+
+    #[inline]
+    pub(super) fn supply(&self) -> SupplyState {
+        SupplyState {
+            utxo_count: u64::from(self.utxo_count),
+            value: Sats::from(self.balance),
+        }
     }
 }
 
-/// A funded address's place before and after a change; none on a side where it isn't funded.
+/// A funded address's place before and after a block; none on a side where it isn't funded.
 #[derive(Clone, Copy)]
 pub struct AddrMove {
     pub from: Option<AddrPlace>,
@@ -73,7 +82,7 @@ fn served_bin(bin: usize) -> u16 {
 }
 
 /// Every funded address by type, exposure, the calendar year it last signed and balance bin: each
-/// cell's address count and the bitcoin they hold. Updated per address change, like
+/// cell's address count and the bitcoin they hold. Updated per address and block, like
 /// [`ExposedBalances`].
 #[derive(Clone)]
 pub struct Breakdown {
@@ -219,7 +228,7 @@ impl Breakdown {
     }
 }
 
-/// The tables every address change updates, saved and published together.
+/// The tables every active address updates, saved and published together.
 #[derive(Clone, Default)]
 pub struct BalanceTables {
     pub exposed: ExposedBalances,

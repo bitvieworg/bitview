@@ -3,7 +3,6 @@ use std::{
     result::Result as StdResult,
 };
 
-use bitview_primitives::SupplyState;
 use bitview_primitives::{Cents, CentsSats, Height, OutputType, Sats};
 use schemars::JsonSchema;
 use serde::{Deserialize, Deserializer, Serialize, Serializer, de};
@@ -199,34 +198,13 @@ impl FundedAddressData {
         }
     }
 
-    /// This address's contribution to the reused supply: its balance if reused, else 0.
-    #[inline]
-    pub fn reused_supply_contribution(&self) -> Sats {
-        if self.is_reused() {
-            self.balance()
-        } else {
-            Sats::ZERO
-        }
-    }
-
-    /// This address's contribution to the respent supply: its balance if respent, else 0.
-    #[inline]
-    pub fn respent_supply_contribution(&self) -> Sats {
-        if self.is_respent() {
-            self.balance()
-        } else {
-            Sats::ZERO
-        }
-    }
-
-    /// Applies received outputs and returns their exact realized-cap delta.
+    /// Applies received outputs.
     #[allow(clippy::assign_op_pattern, reason = "`+=` borrows the packed u64 field, which packed(4) forbids")]
-    pub fn receive_outputs(&mut self, amount: Sats, price: Cents, output_count: u32) -> CentsSats {
+    pub fn receive_outputs(&mut self, amount: Sats, price: Cents, output_count: u32) {
         self.received = self.received + amount;
         self.funded_txo_count += output_count;
-        let ps = CentsSats::from_price_sats(price, amount);
-        self.realized_cap_raw.add(ps);
-        ps
+        self.realized_cap_raw
+            .add(CentsSats::from_price_sats(price, amount));
     }
 
     /// Forgets a received output that left the set without a spend (a BIP30-overwritten
@@ -381,15 +359,5 @@ impl OverflowVecValue for FundedAddressData {
     #[inline(always)]
     fn from_overflow_index(index: usize) -> Self::Compact {
         FundedAddressDataCompact::from_overflow_index(index)
-    }
-}
-
-impl From<&FundedAddressData> for SupplyState {
-    #[inline]
-    fn from(value: &FundedAddressData) -> Self {
-        Self {
-            utxo_count: value.utxo_count() as u64,
-            value: value.balance(),
-        }
     }
 }

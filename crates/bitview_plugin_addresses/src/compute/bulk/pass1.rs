@@ -9,13 +9,13 @@ use rustc_hash::FxHashMap;
 use tracing::info;
 
 use crate::{
-    block::{ExposedLookup, GroupScratch, NONE_YET, Outflow, TxCounts, for_each_addr_in_block},
+    block::{ExposedLookup, GroupScratch, NONE_YET, Outflow, for_each_addr_in_block},
     compute::ReplayEnv,
 };
 
 use super::{
     deltas::SpoolWriter,
-    spool::{LOCAL_MASK, PART_BITS, PART_LEN, encode_block, encode_recv, encode_spend},
+    spool::{LOCAL_MASK, PART_BITS, PART_LEN, encode_block, encode_event},
 };
 
 const PART_FLUSH_THRESHOLD: usize = 64 * 1024;
@@ -203,7 +203,7 @@ impl PartitionWriterSet {
 struct BlockEncoded {
     bytes: Vec<u8>,
     part_slices: Vec<(u32, u32, u32)>,
-    fresh_spends: [Vec<(u8, u32, u32)>; SPENT_SHARDS],
+    fresh_spends: [Vec<(u8, u32, TxIndex)>; SPENT_SHARDS],
     direct_reuse: Count,
 }
 
@@ -265,12 +265,6 @@ pub(super) fn run_pass1(
             .par_iter_mut()
             .zip(batch.blocks.clone())
             .for_each_init(GroupScratch::default, |scratch, (block, height)| {
-                let (first, tx_range) = batch.block_txs(height);
-                let txs = TxCounts {
-                    first,
-                    inputs: &cols.tx_in_counts[tx_range.clone()],
-                    outputs: &cols.tx_out_counts[tx_range],
-                };
                 let estimated_bytes =
                     (batch.block_spends(height).len() + batch.block_outputs(height).len()) * 10;
 
@@ -285,14 +279,14 @@ pub(super) fn run_pass1(
                 let mut cur_start = 0usize;
 
                 let block_direct_reuse =
-                    for_each_addr_in_block(height, batch, cols, &txs, scratch, |ev| {
+                    for_each_addr_in_block(height, batch, cols, scratch, |ev| {
                         let ti = u32::from(ev.type_index);
-                        if let Some(first_spend) = ev.spends.first()
+                        if let Some(first_spend) = ev.first_spend
                             && let Some(h) = hashed_type_idx(ev.addr_type.output_type())
                         {
                             let (shard, bit) = spent_shard_and_bit(ti as usize);
                             if !spent_ref.get_raw(shard, h, bit) {
-                                block.fresh_spends[shard].push((h as u8, ti, first_spend.tx_index));
+                                block.fresh_spends[shard].push((h as u8, ti, first_spend));
                             }
                         }
                         let part_id = (part_bases_arr[ev.addr_type as usize]
@@ -311,38 +305,10 @@ pub(super) fn run_pass1(
                             encode_block(height, &mut block.bytes);
                         }
                         let local_idx = ti & LOCAL_MASK;
-                        if let Some(recv) = ev.received {
-                            encode_recv(local_idx, &recv, ev.tx_count, &mut block.bytes);
-                            for spend in ev.spends {
-                                encode_spend(
-                                    local_idx,
-                                    spend.value,
-                                    spend.creation_height,
-                                    0,
-                                    &mut block.bytes,
-                                );
-                            }
-                        } else {
-                            let (first, rest) = ev
-                                .spends
-                                .split_first()
-                                .expect("active address has recv or spends");
-                            encode_spend(
-                                local_idx,
-                                first.value,
-                                first.creation_height,
-                                ev.tx_count,
-                                &mut block.bytes,
-                            );
-                            for spend in rest {
-                                encode_spend(
-                                    local_idx,
-                                    spend.value,
-                                    spend.creation_height,
-                                    0,
-                                    &mut block.bytes,
-                                );
-                            }
+                        let mut tx_count = ev.tx_count;
+                        for &event in ev.events {
+                            encode_event(local_idx, tx_count, event, &mut block.bytes);
+                            tx_count = 0;
                         }
                     });
                 block.direct_reuse = block_direct_reuse;
@@ -368,7 +334,7 @@ pub(super) fn run_pass1(
                     bloom.fill(0);
                 }
                 for block in batch_blocks {
-                    for &(h, ti, tx_u32) in &block.fresh_spends[shard_idx] {
+                    for &(h, ti, tx_index) in &block.fresh_spends[shard_idx] {
                         let h = usize::from(h);
                         let (shard, bit) = spent_shard_and_bit(ti as usize);
                         debug_assert_eq!(shard, shard_idx);
@@ -377,7 +343,7 @@ pub(super) fn run_pass1(
                         if *word & mask == 0 {
                             *word |= mask;
                             let key = hashed_key(h, ti);
-                            first_spend.insert(key, TxIndex::new(tx_u32));
+                            first_spend.insert(key, tx_index);
                             let (bword, bmask) = bloom_slot(key);
                             bloom[bword] |= bmask;
                         }
@@ -397,15 +363,7 @@ pub(super) fn run_pass1(
                     .blocks
                     .clone()
                     .into_par_iter()
-                    .map(|height| {
-                        let (first, tx_range) = batch.block_txs(height);
-                        let txs = TxCounts {
-                            first,
-                            inputs: &cols.tx_in_counts[tx_range.clone()],
-                            outputs: &cols.tx_out_counts[tx_range],
-                        };
-                        Outflow::of_block(height, batch, cols, &txs, &lookup)
-                    })
+                    .map(|height| Outflow::of_block(height, batch, cols, &lookup))
                     .collect::<Vec<_>>()
             },
             || writers.append_batch(batch_blocks),

@@ -22,7 +22,7 @@ use crate::{
     addr::{AddressVecs, MemberState, YearSats},
     compute::{
         ReplayEnv,
-        block_loop::{collect_lost, collect_years},
+        block_loop::collect_years,
         write::{UnpublishedState, write},
     },
     state::{AddrCohortState, AddrStates, BalanceTables, Breakdown, ExposedBalances},
@@ -131,7 +131,6 @@ pub fn process_bulk_from_zero(
         };
     }
     let totals = bitview_primitives::with_address_storage_types!(end_totals);
-    let lost = collect_lost(indexer, prices, 0..end_usize)?;
     let (years, year_starts) = collect_years(mappings, 0..end_usize);
 
     // Pass 1: chronological stream -> `direct_reuse`, `outflows`, and per-partition event spools.
@@ -183,7 +182,6 @@ pub fn process_bulk_from_zero(
             slice_type_deltas: &slice_type_deltas,
             slice_shared_deltas: &slice_shared_deltas,
             time_slices: &time_slices,
-            lost: &lost,
         };
 
         for storage_id in storage_ids {

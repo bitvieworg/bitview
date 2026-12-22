@@ -66,6 +66,19 @@ All notable changes to Bitview will be documented in this file.
   $41,559.91, its MVRV 0.989, not 1.137, and it is $5.8 billion in loss, not $71.5 billion in profit. Its volume, coin
   days, outputs spent and realized profit lose those coins too, at every block. Before the first price both groups hold
   0 BTC, 0 outputs and 0 coin days, and their values in dollars are null. The premium group's numbers are unchanged.
+- The bitcoin spent by addresses of each balance, and the realized profit and loss beside it
+  (`balance_{range}_{transfer_volume,realized_profit,realized_loss}`, and over time
+  `balance_{range}_{transfer_volume,realized_profit,realized_loss}_*`), was wrong whenever an address received and spent
+  in the same block, or one transaction spent several of its coins. Over 14 blocks on 22 December, the 10 to 100 BTC
+  band showed 61% too little and the 1,000 to 10,000 BTC band 31% too much. An address's receipts were all counted
+  before its spends; they are now taken in the chain's order, transaction by transaction, and an input counts by what
+  its address held just before the transaction that spends it. Every past value is corrected.
+- Four counts change with it, and their shares. In all to block 285,000, `input_from_reused_address_*` was 3.8% too high
+  and `output_to_respent_address_*` 2.3% too low. `input_from_exposed_address_*` and `input_from_respent_address_*` were
+  too high too, by 4.5% and 5.0%: a transaction's first inputs counted as earlier spends for its later ones. By address
+  type, `{type}_input_from_{reused,respent}_address_*` and `{type}_output_to_respent_address_*` change for every type,
+  `{p2pkh,p2sh,p2wpkh,p2wsh}_input_from_exposed_address_*` for those four: the others show their key from the start.
+  Every past value is corrected.
 
 ### Website
 

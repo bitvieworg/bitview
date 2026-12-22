@@ -176,9 +176,8 @@ struct BlockAndDay<M: StorageMode = Rw> {
 #[traversable(client = "AddressesActivity")]
 pub struct ActivityVecs<M: StorageMode = Rw> {
     /// Distinct previously funded addresses that received an output in the
-    /// represented block while holding no unspent outputs immediately before
-    /// that receive was applied (an address holding only zero-value outputs
-    /// is not reactivated).
+    /// represented block and held no unspent outputs when it began (an
+    /// address holding only zero-value outputs is not reactivated).
     #[traversable(lead = "Reactivated addresses: how many emptied addresses received bitcoin again in the block.")]
     pub reactivated: AddressCount<M>,
     /// An address counts once in the block or day, however many of its outputs, zero-value ones
@@ -251,8 +250,9 @@ pub struct ReuseEvents<M: StorageMode = Rw> {
     /// there are none.
     #[traversable(lead = "Payments to a kind of address:")]
     pub outputs: EventCount<M>,
-    /// Inputs spending from an address that met that condition immediately before the input was
-    /// applied. Multiple qualifying inputs of one address count separately. Shares are of the
+    /// Inputs spending from an address that met that condition just before the transaction that
+    /// spends them, so none of a hashed address's first spend comes from an exposed one. Multiple
+    /// qualifying inputs of one address count separately. Shares are of the
     /// inputs the addresses spent; undefined (null) when there are none.
     #[traversable(lead = "Coins spent from a kind of address:")]
     pub inputs: EventCount<M>,

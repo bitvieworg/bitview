@@ -37,7 +37,7 @@ use days::Seen;
 use exposure::Exposure;
 use state::AddrStates;
 
-const STORAGE: PluginStorage = PluginStorage::new(PluginId::new("addresses"), Version::new(54));
+const STORAGE: PluginStorage = PluginStorage::new(PluginId::new("addresses"), Version::new(55));
 pub const ID: PluginId = STORAGE.id();
 const SAVED_CHECKPOINTS: u16 = UNDO_DEPTH as u16;
 const CAP_COUNT: usize = AmountRangeId::ALL.len();
