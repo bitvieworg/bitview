@@ -951,15 +951,16 @@
         font-size: 12.5px;
       }
       /* Its share card (scripts/home.mjs sets data-card): the newest release, large, with its day, and what it did to the
-         API (its notes by kind where no API comparison covers it). */
+         API (its notes by kind where no API comparison covers it). The longest version, "v2026.12", ends 50 px short of the
+         figures at 155 px. */
       [data-card] {
         --card: own;
         .bar, .lead, .answer, .body { display: none; }
         .page { position: relative; max-width: none; height: 630px; padding: 0; }
         h1 { position: absolute; top: 48px; left: 60px; margin: 0; font-size: 72px; line-height: 1; letter-spacing: -0.04em; }
-        .releases { position: absolute; top: 120px; left: 60px; margin: 0; padding: 0; overflow: visible; }
+        .releases { position: absolute; top: 242px; left: 60px; margin: 0; padding: 0; overflow: visible; }
         .releases button:not([aria-selected="true"]) { display: none; }
-        .releases button[aria-selected="true"] { padding: 0; border: 0; background: none; color: var(--accent); font-size: 240px; font-weight: 700; line-height: 1; letter-spacing: -0.06em; text-align: left; }
+        .releases button[aria-selected="true"] { padding: 0; border: 0; background: none; color: var(--accent); font-size: 155px; font-weight: 700; line-height: 1; letter-spacing: -0.06em; text-align: left; }
         .releases button[aria-selected="true"]::after { content: attr(data-date); display: block; margin-top: 8px; color: var(--ink); font-size: 44px; font-weight: 500; letter-spacing: -0.01em; }
         .figures { position: absolute; top: 150px; right: 60px; width: 380px; display: block; margin: 0; border: 0; }
         .figures div, .figures div + div { padding: 0 0 22px; border: 0; }
