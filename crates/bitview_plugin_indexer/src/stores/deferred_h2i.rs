@@ -54,7 +54,7 @@ const PASS2C2_WORKERS: usize = 7; // 7 parallel inputs.txout_index workers + 1 m
 const PASS2C3_WORKERS: usize = 3; // 3 chunk workers + 1 ordered writer; 4 x 512 MiB = 2.0 GiB pool
 const PASS2C4_WORKERS: usize = 2; // 2 scatter workers + 1 ordered PCO encoder; 3 x 512 MiB = 1.5 GiB pool
 const PCO_WRITE_BATCH: usize = 1 << 24; // 16,777,216 x 4 B = 64 MiB (512 PCO PageBlocks) per write
-const RECENT_MAINNET_BITS: u32 = 26; // 67.1M x 8 B = 512 MiB exact recent-addr cache
+const RECENT_MAINNET_BITS: u32 = 24; // 16.8M x 8 B = 128 MiB exact recent-addr cache
 const RECENT_SMALL_BITS: u32 = 16; // 64K x 8 B = 512 KiB for small/regtest syncs
 const RECENT_LARGE_BACKLOG: u32 = 100_000;
 const EXHAUSTED_KEY: u64 = u64::MAX;

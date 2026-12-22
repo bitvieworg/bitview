@@ -76,8 +76,9 @@ const STORAGE: PluginStorage = PluginStorage::new(PluginId::new("indexer"), VERS
 const EXPORT_HEIGHT_INTERVAL: usize = 100;
 const MAX_PENDING_RECORDS: usize = 20_000_000;
 /// Batch threshold while serving stores and `h2i` are deferred: only `vecs` flush periodically
-/// while `CuckooUtxos` keeps live UTXOs in RAM, so 60M records keeps flushes infrequent.
-const DEFERRED_MAX_PENDING_RECORDS: usize = 60_000_000;
+/// while `CuckooUtxos` keeps live UTXOs in RAM, so 6M records keeps flush buffers ~280 MB
+/// instead of ~2.8 GB while still flushing hundreds of full compressed pages per vec.
+const DEFERRED_MAX_PENDING_RECORDS: usize = 6_000_000;
 pub const ID: PluginId = STORAGE.id();
 /// The composition reimports after indexing more blocks than this, to release its startup memory, and the address cache
 /// holds its catch-up size through such a pass. From zero, it takes the bulk path, whose table of unspent outputs is
