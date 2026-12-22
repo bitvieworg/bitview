@@ -11,9 +11,12 @@ that monotonic age; failed cycles do not, and an explicit Core reload revokes av
 
 Audits retain only the four summary numbers and classified difference lists, never whole
 templates or matched transactions. The summary and difference share one exit-guarded ingestion;
-the first committed observation wins. Hash summaries survive reorgs. Mined differences use
-block positions, so fresh detail rendering needs a pin of the requested canonical block. Blocks
-missed during startup or catch-up stay unaudited, with no backfill.
+the first committed observation wins. An audit imported from another server's file is kept beside
+this server's own, with its observer's name, and shown for a block that has none of its own. Hash
+summaries survive reorgs. Mined differences use block positions, so fresh detail rendering needs a
+pin of the requested canonical block. Blocks missed during startup or catch-up are audited only by
+import: `AuditStore::import` takes a waiting file, whose format `bitview_query` reads and writes
+(`api/audit_file.rs`).
 
 `Mempool` is the single private writer: it polls Bitcoin Core, applies transaction additions
 and removals, resolves confirmed prevouts, rebuilds the projection, and publishes one immutable

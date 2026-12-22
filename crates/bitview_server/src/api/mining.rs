@@ -119,8 +119,8 @@ impl AppState {
     }
 
     /// [`Self::respond_history`] for an aggregate of the audits too, which land after the block
-    /// they audit: their count joins the tag. It is read before the body, and audits are only ever
-    /// added, so a body is never older than its tag.
+    /// they audit: their revision joins the tag. It is read before the body and only ever rises,
+    /// so a body is never older than its tag.
     async fn respond_audited<T: Serialize>(
         &self,
         headers: &HeaderMap,
@@ -129,7 +129,7 @@ impl AppState {
         self.respond_pinned(
             headers,
             self.history(),
-            |q, hash| format!("h{hash}-a{}", q.audit_count()),
+            |q, hash| format!("h{hash}-a{}", q.audit_revision()),
             move |q, at| Content::json(&value(q, at)?),
         )
         .await

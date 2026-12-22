@@ -53,8 +53,8 @@ pub(crate) struct QueryInner<'a> {
     #[cfg(feature = "full-api")]
     pub(crate) stale_blocks: ArcSwap<StaleBlocks>,
     #[cfg(feature = "full-api")]
-    /// Every committed audit summary, by height: replaced whole at each commit.
-    pub(crate) audits: ArcSwap<Vec<bitview_mempool::audit::Summary>>,
+    /// The audits shown, replaced whole at each commit.
+    pub(crate) audits: ArcSwap<crate::api::Audits>,
     /// Read bounds cached for the newest publication a pin asked for.
     pub(crate) bounds: ArcSwapOption<PublishedBounds>,
 }

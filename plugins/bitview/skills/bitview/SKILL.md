@@ -44,7 +44,7 @@ Traps:
 
 ## Other endpoints
 
-- Server: `/health`, `/version`, `/api.json`, `/openapi.json`, `/api/server/disk`, `/api/server/logs`, `/api/server/sync`, `/api/server/audits`, `/api/server/audit/{hash}`
+- Server: `/health`, `/version`, `/api.json`, `/openapi.json`, `/api/server/disk`, `/api/server/logs`, `/api/server/sync`, `/api/server/audits[/{start}]`
 - Series: `/api/series[/list|/count|/compute|/indexes|/{series}/{index}/len|/{series}/{index}/data|/{series}/{index}/version]`
 - General: `/api/v1/prices`, `/api/v1/historical-price`, `/api/v1/difficulty-adjustment`
 - Addresses: `/api/address/breakdown`, `/api/address/{address}[/txs|/utxo|/exposed|/txs/chain|/txs/mempool|/txs/chain/{after_txid}]`, `/api/address/exposed-balances`, `/api/v1/validate-address/{address}`, `/api/address/hash-prefix/{address_type}/{prefix}`

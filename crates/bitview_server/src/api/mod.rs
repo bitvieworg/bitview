@@ -6,10 +6,11 @@ use aide::{
 };
 use axum::{
     Extension,
-    http::HeaderMap,
+    http::{HeaderMap, StatusCode},
     response::Redirect,
     routing::{any, get},
 };
+use bitview_api::ErrorCode;
 use schemars::{SchemaGenerator, generate::SchemaSettings, transform::ReplacePrefixItems};
 use serde_json::Value;
 
@@ -143,6 +144,18 @@ impl ApiRoutes for ApiRouter<AppState> {
             .route(
                 "/.well-known/openapi.json",
                 get(|| async { Redirect::permanent("/openapi.json") }),
+            )
+            // Any method, as below. Its caller, v2026.12's `bitviewd-sync`, reads a 404 as an audit it can skip.
+            .route(
+                "/api/server/audit/{hash}",
+                any(|| async {
+                    Error::new(
+                        StatusCode::GONE,
+                        ErrorCode::NotFound,
+                        "Block audits are text files now: GET /api/server/audits/{start}, 100 blocks each. Stop \
+                         running bitviewd-sync: bitviewd's README says what replaces it",
+                    )
+                }),
             )
             // Any method: a removed endpoint's caller learns what replaced it whatever it sends (a real
             // endpoint's wrong method is its own route's 405).

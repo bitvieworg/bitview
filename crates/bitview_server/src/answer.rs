@@ -52,8 +52,7 @@ enum Kind {
     /// height), or prepared at startup from what only a release changes (catalogs,
     /// specifications): a release may reshape them, a deeper reorg replace them.
     Settled,
-    /// Bytes permanently fixed at this URL: hash-committed chain data or an immutable,
-    /// server-local observation. No release changes them.
+    /// Bytes permanently fixed at this URL: hash-committed chain data. No release changes them.
     Immutable,
 }
 
@@ -152,12 +151,6 @@ impl Answer {
         if settled {
             self.kind = Kind::Immutable;
         }
-        self
-    }
-
-    /// A server-local observation whose first committed bytes are kept permanently.
-    pub fn permanent(mut self) -> Self {
-        self.kind = Kind::Immutable;
         self
     }
 

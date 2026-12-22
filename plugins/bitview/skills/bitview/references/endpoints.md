@@ -57,7 +57,7 @@ Base URL: https://bitview.space. Every operation, with its query parameters (`*`
 - `GET /api/v1/chain-tips` Chain tips
 - `GET /api/v1/stale-tips` Stale tips
 - `GET /api/v1/stale-tips/{height}` Stale tips below a height
-- `GET /api/server/audit/{hash}` Stored block audit
+- `GET /api/server/audits/{start}` Block audits as a text file
 - `GET /api/server/audits` Audited heights
 - `GET /api/v1/block/{hash}/audit-summary` Block health of a block
 - `GET /api/v1/mining/blocks/audit/{hash}` Transactions a block left out of or added to its expected template

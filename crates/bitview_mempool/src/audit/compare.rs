@@ -142,6 +142,7 @@ pub(super) fn compare(capture: &Capture, block: &MinedBlock) -> Audit {
             similarity: if total_weight == 0 { 1.0 } else {
                 (matched_weight + coinbase) as f64 / total_weight as f64
             },
+            imported: false,
         },
         difference: diff,
     }

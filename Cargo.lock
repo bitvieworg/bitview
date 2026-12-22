@@ -1409,14 +1409,6 @@ dependencies = [
 ]
 
 [[package]]
-name = "bitviewd_sync"
-version = "0.14.0"
-dependencies = [
- "bitview_client",
- "lexopt",
-]
-
-[[package]]
 name = "blk"
 version = "0.14.0"
 dependencies = [
