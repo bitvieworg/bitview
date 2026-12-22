@@ -529,9 +529,13 @@ for (const [at, page] of sources) {
     const words = [...told(after).matchAll(/<p\b([^>]*)>([\s\S]*?)<\/p>/g)].filter(([, inside, text]) => !UNFILLED.test(inside + text)).map(([, , text]) => wordsOf(text, where)).find((text) => text.length >= 20 && !PLACEHOLDER.test(text));
     return { section, title: `${written} · ${title}`, description: words ? short(words) : description };
   });
+  // (The page's own JSON-LD, a post's, is its address's in place of a WebPage: the server writes over the slot.)
+  const own = /<script type="application\/ld\+json">([\s\S]*?)<\/script>/.exec(head)?.[1];
+  const root = entry("/", title, description, `# ${name}\n\n${description}\n\n${heads.map(({ section, title }) => `- [${title.replace(/ · Bitview$/, "")}](${ORIGIN}${base}${section}/)`).join("\n")}\n`);
+  if (own) root[1].json_ld = JSON.parse(own);
   // (Each section's card is its page's until a page styles one per section: the page's own card shows the page's top.)
   const info = JSON.stringify(Object.fromEntries([
-    entry("/", title, description, `# ${name}\n\n${description}\n\n${heads.map(({ section, title }) => `- [${title.replace(/ · Bitview$/, "")}](${ORIGIN}${base}${section}/)`).join("\n")}\n`),
+    root,
     ...heads.map(({ section, title, description }) => entry(`/${section}/`, title, description, `# ${title.replace(/ · Bitview$/, "")}\n\n${description}\n\n[${name}](${ORIGIN}${base})\n`, card)),
   ]));
   const now = new Set(Object.keys(JSON.parse(info)));
