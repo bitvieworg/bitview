@@ -240,6 +240,13 @@ answers it compared.
   gave each pool one home. It keeps the periods, the latest blocks and the share of every month (`/globe/share-by-month/`).
   Gone with the old page: Play and choosing a month to redraw the globe, the halvings and China's ban marked on the
   months, tilting the globe, and a country's pools on hover (every pool is listed under its country).
+- Miners is redrawn, one point to a screen. A block arrives in the row as the waiting card fills with its pool's colour.
+  Under it, every pool is a band as long as its share, over a day, a week, a month, a year or all time, the same drawing
+  as rows or as columns when the screen turns. New: the last 144 blocks in order, each pool's week against the week
+  before, who pays the miners, and one question at a time on what pools let in. Every pool there has been is still
+  listed and searched, fifteen until asked for all. A part the server doesn't answer says so, with a Try again. Gone with
+  the old page: template builders beside pools at the top (they have their own part, and stay on a pool's page), each
+  block's match on its card, and a pool's country there. Scrolled to its end, it reads 0.7 MB where it read 12.8.
 - Each pool's place, with what says so, is one table for Globe and Miners (`assets/pools/places.js`), where they
   disagreed on AntPool and SpiderPool. Miners no longer takes an address or a registered office for where a pool is:
   F2Pool, Luxor, OCEAN, Poolin and DMND lose their country, and Braiins Pool is in Prague instead of the British Virgin
