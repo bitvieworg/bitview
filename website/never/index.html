@@ -450,7 +450,9 @@
         grid-template-columns: repeat(3, auto);
         justify-content: start;
         gap: 0 28px;
-        margin: 18px 0 0;
+        /* (The figures may run into the right gutter; the window's edge is what they have to fit, and a fraction of a
+           pixel past it, which doesn't scroll: WebKit's run 0.3px over at 340.) */
+        margin: 18px calc(-1 * var(--gutter) - 0.4px) 0 0;
 
         dt {
           color: var(--soft);
@@ -466,12 +468,16 @@
           white-space: nowrap;
         }
 
+        /* (The dollars drop under the percentage where the two don't fit side by side.) */
         .gap dd {
+          display: flex;
+          flex-wrap: wrap;
+          align-items: baseline;
+          column-gap: 5px;
           color: var(--orange-text);
         }
 
         small {
-          margin-left: 5px;
           color: var(--soft);
           font-size: 13px;
           font-weight: 500;
