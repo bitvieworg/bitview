@@ -7,8 +7,8 @@ use schemars::JsonSchema;
 use serde::Deserialize;
 
 use crate::{
-    CheckedSub, RawLockTime, Sats, SigOpCount, SigOps, TxIn, TxIndex, TxOut, TxStatus,
-    TxVersionRaw, Txid, VSize, Weight,
+    RawLockTime, Sats, SigOpCount, SigOps, TxIn, TxIndex, TxOut, TxStatus, TxVersionRaw, Txid,
+    VSize, Weight,
 };
 
 /// Transaction information compatible with mempool.space API format
@@ -66,24 +66,10 @@ pub struct Transaction {
 }
 
 impl Transaction {
-    fn fee(tx: &Transaction) -> Option<Sats> {
-        let in_ = tx
-            .input
-            .iter()
-            .map(|txin| txin.prevout.as_ref().map(|txout| txout.value))
-            .sum::<Option<Sats>>()?;
-        let out = tx.output.iter().map(|txout| txout.value).sum::<Sats>();
-        Some(in_.checked_sub(out).unwrap())
-    }
-
     /// Whether every input's prevout is known (what its fee, sigops and spent addresses need).
     #[inline]
     pub fn is_resolved(&self) -> bool {
         self.input.iter().all(|txin| txin.prevout.is_some())
-    }
-
-    pub fn compute_fee(&mut self) {
-        self.fee = Self::fee(self).unwrap_or_default();
     }
 
     /// Canonical Bitcoin protocol bytes, via `bitcoin::Transaction`.

@@ -156,10 +156,6 @@ impl OutputType {
         )
     }
 
-    pub fn is_not_addr(&self) -> bool {
-        !self.is_addr()
-    }
-
     pub(crate) const fn normalized(self) -> OutputTypeNormalized {
         match self {
             Self::P2PK65 | Self::P2PK33 => OutputTypeNormalized::P2PK,
