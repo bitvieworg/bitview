@@ -46,8 +46,8 @@ pub fn aliases() -> Vec<SeriesAlias> {
 #[derive(Traversable)]
 pub struct Exposure<M: StorageMode = Rw> {
     /// Every spendable coin whose public key is on the chain: the exposed addresses' and bare
-    /// multisig's, whose keys its script holds, summed and stored by the exposed plugin. Its share is of all unspent
-    /// outputs; its change is over each trailing window.
+    /// multisig's, whose keys its script holds. Its share is of all unspent outputs; its change is
+    /// over each trailing window.
     #[traversable(
         wrap = "exposed",
         rename = "all",

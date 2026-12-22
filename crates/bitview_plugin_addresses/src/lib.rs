@@ -62,8 +62,8 @@ pub struct Vecs<M: StorageMode = Rw> {
     #[traversable(flatten)]
     exposure: Box<Exposure<M>>,
     balances: Box<Balances<M>>,
-    /// Outputs paying an address that an input of the same transaction spends from: under
-    /// `reused`, every address type's together.
+    /// Outputs paying an address that an input of the same transaction spends from, every address
+    /// type's together.
     #[traversable(
         wrap = "reused/direct",
         rename = "output_count",

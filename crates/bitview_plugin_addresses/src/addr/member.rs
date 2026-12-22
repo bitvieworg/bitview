@@ -148,8 +148,8 @@ pub struct AvgBalance {
 #[derive(Traversable)]
 pub struct ReuseVecs<M: StorageMode = Rw> {
     pub count: FundedTotal<M>,
-    /// Balance held at the represented block by funded addresses meeting the
-    /// predicate.
+    /// Balance held at the represented block by funded addresses meeting that
+    /// condition.
     #[traversable(lead = "The bitcoin these addresses hold.")]
     pub supply: PredicateSupply<M>,
     pub events: ReuseEvents<M>,
@@ -158,9 +158,9 @@ pub struct ReuseVecs<M: StorageMode = Rw> {
 #[derive(Traversable)]
 pub struct FundedTotal<M: StorageMode = Rw> {
     /// Addresses that hold unspent outputs at the represented block and meet
-    /// the predicate.
+    /// that condition.
     pub funded: StoredCount<M>,
-    /// Addresses that have ever met the predicate, whether or not they hold
+    /// Addresses that have ever met that condition, whether or not they hold
     /// unspent outputs at the represented block.
     #[traversable(accumulation = Cumulative)]
     pub total: StoredCount<M>,
@@ -170,14 +170,14 @@ pub struct FundedTotal<M: StorageMode = Rw> {
 pub struct PredicateSupply<M: StorageMode = Rw> {
     #[traversable(flatten)]
     pub value: Supply<M>,
-    /// The predicate's supply as a share of the supply it is part of: all the addresses hold,
+    /// Their supply as a share of the supply it is part of: all the addresses hold,
     /// unless the series says another.
     pub share: LazyPercentPerBlock<PartsPerMillion32>,
 }
 
 #[derive(Traversable)]
 pub struct ReuseEvents<M: StorageMode = Rw> {
-    /// Received outputs that leave their address meeting the predicate: for reuse, every output
+    /// Received outputs that leave their address meeting that condition: for reuse, every output
     /// after an address's first lifetime output; for respending, outputs to an address that had
     /// already spent more than one output when the receive was applied; for exposure, outputs to
     /// an address exposed when paid, in transaction order (every pay-to-key and Taproot output,
@@ -186,11 +186,11 @@ pub struct ReuseEvents<M: StorageMode = Rw> {
     /// count separately. Shares are of the outputs the addresses received; undefined (null) when
     /// there are none.
     pub outputs: EventCount<M>,
-    /// Inputs spending from an address that met the predicate immediately before the input was
+    /// Inputs spending from an address that met that condition immediately before the input was
     /// applied. Multiple qualifying inputs of one address count separately. Shares are of the
     /// inputs the addresses spent; undefined (null) when there are none.
     pub inputs: EventCount<M>,
-    /// Distinct active addresses meeting the predicate after their block's
+    /// Distinct active addresses meeting that condition after their block's
     /// events, and their share of active addresses, counted per block (an
     /// address active in two blocks counts twice); the share is undefined (null) without active
     /// addresses.

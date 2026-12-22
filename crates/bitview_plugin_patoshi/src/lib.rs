@@ -31,7 +31,7 @@ pub struct Vecs<M: StorageMode = Rw> {
     coinbases: M::WriteOnly<Option<Coinbases>>,
 
     /// Whether the block shows Sergio Demian Lerner's "Patoshi" mining pattern (bitslog.com, 2013),
-    /// as Bitview reads it from the chain (`detect`): the coinbase counter (`coinbase_extra_nonce`)
+    /// as Bitview reads it from the chain: the coinbase counter (`coinbase_extra_nonce`)
     /// climbs in steep lanes, the header nonce keeps its low byte within 0-9 or 19-58 and spreads
     /// its top byte where other miners' stay low. Lerner and others attribute the pattern to
     /// Satoshi Nakamoto; that is their claim, as the chain shows a way of mining, not who mined. An

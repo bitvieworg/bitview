@@ -29,8 +29,8 @@ pub struct TransactionsVecs<M: StorageMode = Rw> {
     /// serialization, displayed in Bitcoin's conventional hexadecimal byte
     /// order.
     pub txid: M::Stored<BytesVec<TxIndex, Txid>>,
-    /// Compact transaction-version category for the indexed transaction. Values
-    /// 1, 2, and 3 preserve those exact signed 32-bit Bitcoin transaction
+    /// The transaction's version, by category. Values
+    /// 1, 2, and 3 are those exact signed 32-bit Bitcoin transaction
     /// versions; 255 represents every other version. The series includes
     /// coinbase transactions. Use individual raw transaction data to inspect
     /// the original version when this value is 255.

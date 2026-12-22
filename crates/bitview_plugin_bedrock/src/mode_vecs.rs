@@ -27,8 +27,7 @@ pub struct MeasureVecs<M: StorageMode = Rw> {
     /// Historical share in loss that Bedrock treats as a stressed condition for this version: a
     /// nearest-rank percentile of the version's finite block shares in loss from the first
     /// halving (block 210,000) to the block before the represented one, over as many as there are:
-    /// all seven from block 210,001, while the represented block has a share. Stored as a bounded
-    /// share and exposed as a percentage. Calibration remains full precision.
+    /// all seven from block 210,001, while the represented block has a share.
     #[traversable(lead = "Stress threshold: the share in loss it calls extreme.")]
     pub in_loss_share_threshold: Percentiles<LazyPerBlock<Percent, BoundedRatio>>,
     /// The blocks from the first halving (block 210,000) to the one before the represented one

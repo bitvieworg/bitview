@@ -32,7 +32,7 @@ pub struct RangeVecs<M: StorageMode = Rw> {
     pub spending_exposure: PerBlock<Float, M>,
     /// Mobility: estimated probability that supply in the range will ever be
     /// spent, one minus exp of negative spending exposure. Nonpositive exposure
-    /// returns zero; positive results are capped below one in storage, though
+    /// returns zero; positive results are capped below one, though
     /// one this close can read as one. A value near zero identifies supply
     /// unlikely to move, while a value near one identifies supply likely to move
     /// eventually.

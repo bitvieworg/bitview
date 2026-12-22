@@ -26,8 +26,9 @@ pub struct Supply<S> {
     /// Total unspent supply.
     #[traversable(lead = "Supply: the bitcoin held.")]
     pub total: LazySpotValuePerBlock,
-    /// Supply in profit: creation price at or below the spot price. Its client type and its side's
-    /// keep the names they were first published under (named here, not by the shapes around them).
+    // `client` here and on the loss side: their types keep the names they were first published
+    // under, not one from the shapes around them.
+    /// Supply in profit: creation price at or below the spot price.
     #[traversable(priced)]
     #[traversable(
         client = "SupplyInProfit",

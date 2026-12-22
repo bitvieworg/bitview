@@ -102,6 +102,8 @@ All notable changes to Bitview will be documented in this file.
   the first), and in `/api/series` the descriptions of the 105 earlier ids of renamed series open with "Earlier id of"
   and the current one. `exposed_supply_sats`, the stored input of `exposed_supply`, still answers but is no longer
   listed, searched or counted.
+- Series descriptions no longer carry notes meant for programmers (client type names, how a value is stored, the plugin
+  computing it, "the predicate"), on 1,233 series.
 
 ## [v2026.12.2](https://github.com/bitvieworg/bitview/releases/tag/v2026.12.2) - 2026-12-21
 
