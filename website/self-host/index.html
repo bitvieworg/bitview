@@ -718,7 +718,8 @@ serverbind = "0.0.0.0"</div>
           $("read").innerHTML = `At <b>${hm(s)}</b>, the ${name(r)}: ${what}.`;
         };
       };
-      $("key").innerHTML = runs.map((r, i) => `<span><i style="background:${COLORS[i]}"></i>${name(r)}</span>`).join("") + `<p>Each Mac’s latest full sync, of commits ${new Intl.ListFormat("en-GB").format(runs.map(commit))}: <a href="/benchmarks/">every run</a>.</p>`;
+      const commits = [...new Set(runs.map(commit))];
+      $("key").innerHTML = runs.map((r, i) => `<span><i style="background:${COLORS[i]}"></i>${name(r)}</span>`).join("") + `<p>Each Mac’s latest full sync, of commit${commits.length > 1 ? "s" : ""} ${new Intl.ListFormat("en-GB").format(commits)}: <a href="/benchmarks/">every run</a>.</p>`;
       draw();
       new ResizeObserver(draw).observe(svg);
 
