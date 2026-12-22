@@ -475,11 +475,11 @@ for (const [at, was] of sources) {
 // every address it had, each opening one of its own for good, so a shared link never 404s ──
 
 const LISTED = '<meta name="routes" content="listed" />';
-/** Markup as words. @param {string} markup @param {string} where */
-const wordsOf = (markup, where) => plain(markup.replace(/<[^>]*>/g, " "), where);
-/** A section's markup without what a reader isn't told: what's aria-hidden, and what a `room` stacks, unseen, under its
- * first child to keep the tallest wording's height. @param {string} markup */
-const told = (markup) => new HTMLRewriter().on('[aria-hidden="true"], .room > :not(:first-child)', { element: (e) => void e.remove() }).transform(markup);
+/** Markup as words, as its text reads: parted by a line break, and where one element ends on the next one's start. @param {string} markup @param {string} where */
+const wordsOf = (markup, where) => plain(markup.replace(/<br\b[^>]*>|(?<=<\/\w+>)(?=<\w)/gi, " ").replace(/<[^>]*>/g, ""), where);
+/** A section's markup without what a reader isn't told: what's aria-hidden, what a `room` stacks, unseen, under its
+ * first child to keep the tallest wording's height, and the touch wording written beside the pointer's. @param {string} markup */
+const told = (markup) => new HTMLRewriter().on('[aria-hidden="true"], .room > :not(:first-child), .for-touch', { element: (e) => void e.remove() }).transform(markup);
 /** A paragraph a script has yet to finish, never a description: written live (data-say), a number's room in it unseen
  * (`unsaid`), or a dash where one goes. */
 const UNFILLED = /data-say|\bclass="[^"]*\bunsaid\b|<(\w+)\b[^>]*>\s*[–—]\s*<\/\1>/;
