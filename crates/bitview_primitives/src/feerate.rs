@@ -120,6 +120,14 @@ impl FeeRate {
         }
     }
 
+    /// What `weight` pays at this rate over its exact quarter, rounded up to a sat.
+    pub fn fee_for(self, weight: Weight) -> Sats {
+        debug_assert!(!self.is_nan(), "a defined rate");
+        let fee = (u128::from(self.0) * u128::from(u64::from(weight)))
+            .div_ceil(u128::from(4 * MILLIS_PER_SAT_VBYTE));
+        Sats::from(u64::try_from(fee).unwrap_or(u64::MAX))
+    }
+
     #[inline]
     fn from_checked(value: Option<u64>) -> Self {
         match value {

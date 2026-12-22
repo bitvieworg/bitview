@@ -123,6 +123,9 @@ All notable changes to Bitview will be documented in this file.
   blocks", not the next projected block's cheapest "getting you in": on blocks 980,014 to 981,157, a fixed
   0.2 sat/vB would have entered 31% of blocks and 1.5 sat/vB 84% (empty blocks counted as misses). A waiting
   transaction paying less than that says so, and what more it would take.
+- What more a waiting transaction needs is computed by the server: `/api/v1/cpfp/{txid}` answers `feeShortfall` for one in
+  the mempool, the sats to add for it to pay `fastestFee` with its unconfirmed ancestors. Ancestors that already pay
+  enough are left out, and it covers a replacement's own rules (the fees of the descendants it evicts).
 - Growth on a short phone screen: the caution under the chart no longer runs through the years (the chart's foot
   drops to make room), and a held read-out stays under the headline instead of covering the page's name.
 - Never: a held chart no longer puts a second price tag and a dashed line at the finger's height; the line under

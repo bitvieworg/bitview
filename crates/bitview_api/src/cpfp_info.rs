@@ -18,6 +18,12 @@ pub struct CpfpInfo {
     /// This is the seed's chunk feerate after lift-merging, i.e. the
     /// rate Core/mempool.space would surface for this tx.
     pub effective_fee_per_vsize: FeeRate,
+    /// What to add for this transaction to pay `fastestFee` of `/api/v1/fees/precise` with its
+    /// unconfirmed ancestors (sats), 0 when it does: enough for its sender's replacement, which
+    /// also pays for the descendants it evicts, or on top of its own size's fee for a child
+    /// spending it. Not in mempool.space's answer.
+    #[serde(default)]
+    pub fee_shortfall: Sats,
     /// BIP-141 sigop cost for the seed tx (witness sigops count as 1,
     /// legacy and P2SH-redeem sigops count as 4), counted from its body:
     /// at most a block's sigop budget.
@@ -42,6 +48,7 @@ impl CpfpInfo {
         weight: Weight,
         sigops: SigOps,
         (cluster, effective_fee_per_vsize): (Option<CpfpCluster>, FeeRate),
+        fee_shortfall: Sats,
     ) -> Self {
         let best_descendant = descendants
             .iter()
@@ -53,6 +60,7 @@ impl CpfpInfo {
             best_descendant,
             descendants,
             effective_fee_per_vsize,
+            fee_shortfall,
             sigops,
             fee,
             vsize,
