@@ -27,8 +27,12 @@ export async function withRoom(page, server) {
   for (const [id, longest] of Object.entries(room)) {
     const marks = new RegExp(`(<span id="${id}">[^<]*</span><!-- room -->)[\\s\\S]*?(<!-- /room -->)`);
     if (!marks.test(page)) throw new Error(`no room markers after #${id}`);
+    if (/<(?!\/?b>)\/?[a-z]/.test(longest)) throw new Error(`#${id}'s room has a tag other than <b>: ${longest}`);
     // (Drawn from data-room, as every unseen word of the page: its text and its bolds in turn.)
-    const words = longest.split(/<\/?b>/).map((text, i) => text && `<${i % 2 ? "b" : "span"} data-room="${text.replaceAll("<", "&lt;").replaceAll(">", "&gt;")}"></${i % 2 ? "b" : "span"}>`).join("");
+    const words = longest.split(/<\/?b>/).map((text, i) => {
+      const tag = i % 2 ? "b" : "span";
+      return text && `<${tag} data-room="${text.replaceAll('"', "&quot;").replaceAll("<", "&lt;").replaceAll(">", "&gt;")}"></${tag}>`;
+    }).join("");
     page = page.replace(marks, (_, open, close) => `${open}<span>${words}</span>${close}`);
   }
   return page;

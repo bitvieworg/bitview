@@ -549,7 +549,7 @@
       .room > * + * { visibility: hidden; }
       /* (Unseen words are drawn from an attribute: a reader without the script, a search engine or a link's preview, would
          read their zeros as the page's numbers.) */
-      [data-room]::before { content: attr(data-room); }
+      [data-room] { visibility: hidden; &::before { content: attr(data-room); } }
       .live + .sub { margin-top: 8px; color: var(--text); }
       .years + .sub { margin-top: 16px; }
       .top { display: grid; grid-template-columns: minmax(0, 1fr); }
@@ -680,7 +680,6 @@
       .answer { margin: 10px 0 0; color: var(--ink); font: 500 25px/1.18 Inter, "Inter Fallback", system-ui, sans-serif; letter-spacing: -0.02em; text-wrap: balance; font-variant-numeric: tabular-nums; }
       #balsec :is(.answer, .asked) b { color: var(--exposed-ink); font-weight: 700; }
       /* (Till the data comes, the sentence holds its place: its words, the number's room kept unseen.) */
-      .answer .unsaid { visibility: hidden; }
       /* A slice's answer, once one is asked; till then, how to ask. Its room is its longest wording's at each width,
          so nothing under it moves as it rewrites. */
       .asked { min-height: 4lh; margin: 10px 0 0; color: var(--ink); font: 450 16px/1.4 Inter, "Inter Fallback", system-ui, sans-serif; letter-spacing: -0.005em; max-width: 34em; text-wrap: pretty; font-variant-numeric: tabular-nums; }
@@ -1434,7 +1433,7 @@
       <section class="story" id="balsec">
         <div class="say">
           <h2 id="age-and-size">How old, and how big?</h2>
-          <p class="answer" id="answer"><b class="unsaid" data-room="00.0%"></b> of the bitcoin in addresses is exposed.</p>
+          <p class="answer" id="answer"><b data-room="00.0%"></b> of the bitcoin in addresses is exposed.</p>
           <p class="asked ask" id="asked" aria-hidden="true">&nbsp;</p>
           <p class="told" id="told" aria-live="polite"></p>
           <div class="holds">
