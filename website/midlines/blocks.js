@@ -14,13 +14,15 @@ export function drawBlocks({ edges, line, price, name }) {
   const reach = prices[19] - prices[0], step = [1e3, 2e3, 5e3, 1e4, 2e4, 5e4, 1e5].find((s) => reach / s <= 9) ?? 2e5;
   const piles = new Map();
   prices.forEach((p, k) => { const at = k < 10 ? Math.min(-1, Math.floor((p - line) / step)) : Math.max(0, Math.floor((p - line) / step)); piles.set(at, (piles.get(at) ?? 0) + 1); });
-  const keys = [...piles.keys(), Math.floor((price - line) / step)], lo = Math.min(...keys), hi = Math.max(...keys), most = Math.max(...piles.values());
+  const keys = [...piles.keys(), Math.floor((price - line) / step)], lo = Math.min(...keys), hi = Math.max(...keys), columns = hi - lo + 1, most = Math.max(...piles.values());
   const box = $("blocks");
-  box.setAttribute("role", "img"), box.setAttribute("aria-label", `Twenty equal blocks of money by the price paid: ten under ${dollars(line)}, ten over it. Bitcoin is at ${dollars(price)} today.`);
+  box.style.setProperty("--tall", String(most / columns));
+  // (Focus comes here from the button that read them again.)
+  (box.tabIndex = -1), box.setAttribute("role", "img"), box.setAttribute("aria-label", `Twenty equal blocks of money by the price paid: ten under ${dollars(line)}, ten over it. Bitcoin is at ${dollars(price)} today.`);
   drawnIn(box, () => {
     const W = box.clientWidth, H = box.clientHeight, foot = 54, head = 30;
     if (!W) return;
-    const pitch = Math.min(W / (hi - lo + 1), (H - foot - head) / most, 120), left = Math.min((W - pitch * (hi - lo + 1)) / 2, 0), gap = Math.max(2, pitch * 0.07), floor = H - foot;
+    const pitch = Math.min(W / columns, (H - foot - head) / most, 120), left = Math.min((W - pitch * columns) / 2, 0), gap = Math.max(2, pitch * 0.07), floor = H - foot;
     const X = (/** @type {number} */ v) => left + ((v - line) / step - lo) * pitch, svg = el("svg", { viewBox: `0 0 ${W} ${H}`, "aria-hidden": "true" }), at = X(line), end = X(line + (hi + 1) * step);
     for (const [pile, count] of piles) for (let k = 0; k < count; k++) svg.append(el("rect", { class: pile < 0 ? "b-under" : "b-over", x: X(line + pile * step) + gap / 2, y: floor - (k + 1) * pitch + gap / 2, width: pitch - gap, height: pitch - gap, rx: 3 }));
     const top = floor - most * pitch - 6;

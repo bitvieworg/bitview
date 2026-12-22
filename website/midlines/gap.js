@@ -68,7 +68,7 @@ export const gapNames = ({ last, ratio, under, spells }, tone, day, inset) => ne
     for (const s of spells.slice(0, -1)) {
       const l = time.x(s.a), r = time.x(s.b);
       if (r < 0 || l > time.width) continue;
-      const head = years(s.a, s.b), long = s.b - s.a + 1, when = `${WHOLE.format(long)} ${long > 1 ? "days" : "day"} this ${under ? "low" : "high"}`;
+      const head = years(s.a, s.b), when = `${WHOLE.format(s.days)} ${s.days > 1 ? "days" : "day"} this ${under ? "low" : "high"}`;
       g.font = FONT;
       const half = g.measureText(when).width / 2, x = Math.min(Math.max((Math.max(l, 0) + Math.min(r, time.width)) / 2, half + inset()), time.x(last) - 9 - half), y = scale.y(ratio[s.deep]) + (under ? SIZE + 6 : -SIZE - 12);
       // (Two that would touch: the later one waits for a closer look.)

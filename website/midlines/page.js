@@ -34,7 +34,7 @@ export function start(worker, early) {
   const missed = missedNote($("checked"), worker, {
     named: "The orange line couldn't be read, so neither it nor the gap is drawn", shares: "What the money was paid at couldn't be read, so its blocks aren't drawn",
     crowd: "Some lines couldn't be read, so they aren't drawn", candles: "The price's days couldn't be read, so it stays a line when zoomed in",
-  }, () => (tell(), field && speak(), lede(), blocks()));
+  }, () => (tell(), field && speak(), lede(), blocks(), priced(), stand()));
   const retries = /** @type {Map<string, HTMLButtonElement>} */ (new Map());
   /** `what`, and the button that reads the layer again: one a layer, kept, so focus stays on it. @returns {(string | Node)[]} */
   const unread = (/** @type {string} */ layer, /** @type {string} */ what) => {
@@ -92,6 +92,12 @@ export function start(worker, early) {
     hero.drawn(), (inset = readable(hero, box, { last, whole: () => view === "all", told: (d) => ((day = d), tags.forEach((t) => t.changed()), tell()), label: "The day read" }));
   }
 
+  /** The two parts about the orange line, there unless it couldn't be read (the blocks', only while the closest is the one they show). */
+  function stand() {
+    const gone = missed.has("named");
+    ($("this-far-before").hidden = gone), ($("orange-line").hidden = gone || (placed.length > 0 && placed[0].row.id !== HALVED));
+  }
+
   // ── What the orange line is: the money its coins cost, in twenty blocks (the closest line's alone, while it is the one they show) ──
 
   let shares = /** @type {number[]} */ ([]);
@@ -132,13 +138,13 @@ export function start(worker, early) {
   }
   /** A line's value on a day, the closest's its own and another's its week's. */
   const valueOf = (/** @type {number} */ k, /** @type {number} */ d) => (k > 0 ? at(k, weekOf(d)) : line?.values[d] ?? NaN);
+  /** What stands for a line's price where it has none (`when`): it couldn't be read, it is on its way (the line's own room kept), or it has no value then. */
+  const absent = (/** @type {number} */ k, /** @type {string} */ when) => ((k ? weekly.has(placed[k].row.id) : line) ? `No value ${when}` : missed.has(k ? "crowd" : "named") ? "Its price couldn't be read" : "\u00a0");
   function speak() {
     if (!placed.length) return;
     const k = pick, { row, rank } = placed[k], v = valueOf(k, fieldDay), when = fieldDay === last ? "today" : `on ${dated(fieldDay)}`, name = make("b", fullName(row));
     name.className = k ? "is-pick" : "is-first";
-    // (Its price still on its way: the line's own room kept.)
-    const reading = !missed.has(k ? "crowd" : "named") && !(k ? weekly.has(row.id) : line);
-    $("said").replaceChildren(make("span", `${ord(rank)} of ${placed.length}, ${SCORE.said(row)} away on average`), name, make("span", v > 0 ? `${dollars(v)} ${when}, with Bitcoin ${said(close[fieldDay] / v)}` : reading ? "\u00a0" : `No value ${when}`));
+    $("said").replaceChildren(make("span", `${ord(rank)} of ${placed.length}, ${SCORE.said(row)} away on average`), name, make("span", v > 0 ? `${dollars(v)} ${when}, with Bitcoin ${said(close[fieldDay] / v)}` : absent(k, when)));
   }
   const lede = () => fill($("field-lede"), ...(placed.length ? [`${placed.length} lines hang from Bitcoin's price, each on a string as long as its average distance from it since ${NUMBERS.from}. The closest is first.`, ...(missed.has("crowd") ? [" ", ...unread("crowd", "Some of their prices couldn't be read.")] : [])] : ["\u00a0"]));
 
@@ -164,12 +170,12 @@ export function start(worker, early) {
   /** The line the address names; one that isn't in the order, from an old link, is none. */
   const asked = () => Math.max(0, placed.findIndex((p) => p.row.id === new URLSearchParams(location.search).get("line")));
   addEventListener("popstate", () => placed.length && choose(asked()));
-  /** The strings and their chart brought into view: with their heading where one screen holds all of it. */
-  const toField = () => { const part = $("every-line"); (part.offsetHeight <= innerHeight + 1 ? part : part.querySelector(".field"))?.scrollIntoView({ block: "start" }); };
+  /** The strings and their chart, with their heading where one screen holds all of it. */
+  const strung = () => { const part = $("every-line"); return part.offsetHeight <= innerHeight + 1 ? part : /** @type {HTMLElement} */ (part.querySelector(".field")); };
 
   // ── What the ranking says: the strings, one line's figures, what the lead leaves out, the list and the method ──
 
-  const prices = /** @type {(() => void)[]} */ ([]);
+  const prices = /** @type {(() => void)[]} */ ([]), priced = () => prices.forEach((write) => write());
   function lists() {
     const b = /** @type {import("./study.js").Board} */ (board), w = words(b);
     strings = stringsIn($("strings"), { placed, known: KNOWN, choose });
@@ -179,11 +185,16 @@ export function start(worker, early) {
     sorted(placed.map(({ row, rank }, k) => {
       const li = document.createElement("li"), a = make("a", ""), rule = make("span", ""), figure = make("span", ""), name = make("span", fullName(row)), price = make("small", "\u00a0");
       (li.dataset.k = String(k)), (li.className = k ? "" : "is-first"), (rule.className = "str"), (figure.className = "at"), (name.className = "name"), name.append(price);
-      prices.push(() => { const v = valueOf(k, last); price.textContent = v > 0 ? `${dollars(v)} today, Bitcoin ${said(close[last] / v)}` : "No value today"; });
+      prices.push(() => { const v = valueOf(k, last); price.textContent = v > 0 ? `${dollars(v)} today, Bitcoin ${said(close[last] / v)}` : absent(k, "today"); });
       if (k && rival(row)) name.append(make("small", "Too close to the first to call"));
       a.href = `/midlines/every-line/?${new URLSearchParams({ line: row.id })}`;
-      // (A step in the history, so Back is the list where it was.)
-      a.addEventListener("click", (/** @type {MouseEvent} */ e) => { if (e.metaKey || e.ctrlKey || e.shiftKey) return; e.preventDefault(), /** @type {any} */ (window).entryPlace.start(undefined, scrollY), choose(k), toField(); });
+      // (A step in the history, so Back is the list where it was; at the link's own address and the strings' place at once,
+      // which the page's block would write only as the scroll ends.)
+      a.addEventListener("click", (/** @type {MouseEvent} */ e) => {
+        if (e.metaKey || e.ctrlKey || e.shiftKey) return;
+        const to = strung();
+        e.preventDefault(), /** @type {any} */ (window).entryPlace.start(a.href, Math.round(to.getBoundingClientRect().top + scrollY)), choose(k), to.scrollIntoView();
+      });
       a.append(Object.assign(make("span", String(rank)), { className: "rank" }), name, figure, rule), li.append(a);
       return { row, li, figure, rule };
     }));
@@ -207,13 +218,11 @@ export function start(worker, early) {
       painted.then(drawField);
     },
     ranked(data) {
-      (board = data), (placed = ranking(data.rows)), (pick = asked()), ($("orange-line").hidden = placed[0].row.id !== HALVED);
+      (board = data), (placed = ranking(data.rows)), (pick = asked()), stand();
       painted.then(lists);
     },
     lines({ lines: [{ line: values }] }) {
       const ratio = close.map((v, d) => (d < FROM ? NaN : v / values[d])), today = ratio[last], under = today < 1, far = (/** @type {number} */ d) => (under ? ratio[d] <= today : ratio[d] >= today);
-      // (The few seconds a day begins in, the price can have it before the line does.)
-      if (!(today > 0)) return fail("the orange line has no value for today yet");
       const spells = spellsOf(last, far, ratio), it = { last, ratio, under, far, spells };
       (line = { values, ratio }), (gap = { shape: gapView(it), gap: it });
       hero?.drawn(), tell();
@@ -230,23 +239,26 @@ export function start(worker, early) {
     missed: (data) => (missed.missed(data.layer, data.why), hero?.drawn()),
     got: (data) => {
       const focused = retries.get(data.layer) === document.activeElement;
-      if (missed.got(data.layer) && focused) /** @type {HTMLElement | null} */ (document.querySelector(data.layer === "named" ? "#chart .grip" : "#strings .grip"))?.focus({ preventScroll: true });
+      // (The button gone, focus goes to what it read.)
+      if (missed.got(data.layer) && focused) /** @type {HTMLElement | null} */ (document.querySelector({ named: "#chart .grip", shares: "#blocks", crowd: "#strings .grip" }[/** @type {"named" | "shares" | "crowd"} */ (data.layer)]))?.focus({ preventScroll: true });
       if (data.layer === "crowd") painted.then(own);
     },
     // (Drawn once every part is in or said: the place a reload or a Back puts back is one on the whole page.)
-    done: () => void painted.then(() => (prices.forEach((write) => write()), missed.done())),
+    done: () => void painted.then(() => (priced(), missed.done())),
     failed: (data) => fail(data.why),
   };
   const took = (/** @type {Event} */ event) => (event instanceof MessageEvent ? take[event.data.type](event.data) : fail(/** @type {ErrorEvent} */ (event).message || "its worker couldn't start"));
   (worker.onmessage = worker.onerror = took), early.forEach(took);
 
-  // (Turned or folded, the page keeps the part being read under the reader's eyes.)
-  const parts = /** @type {HTMLElement[]} */ ([...document.querySelectorAll("main > section, .field")]);
-  let width = innerWidth, held = /** @type {{ part: HTMLElement, share: number } | null} */ (null);
+  // (Turned or folded, the page keeps what is being read under the reader's eyes, a third of the way down the window: a
+  // screen of its own whole, else the row, the paragraph or the picture there, as a list in one column can stand in two.)
+  // (Turned again before the reader scrolls, it is still that: the scroll a turn makes holds nothing new.)
+  let width = innerWidth, put = NaN, held = /** @type {{ part: Element, share: number } | null} */ (null);
   addEventListener("scroll", () => {
-    if (innerWidth !== width) return;
-    const part = parts.findLast((p) => p.getBoundingClientRect().top <= innerHeight / 3) ?? parts[0], r = part.getBoundingClientRect();
-    held = { part, share: -r.top / r.height };
+    const there = innerWidth === width && scrollY !== put && document.elementFromPoint(innerWidth / 4, innerHeight / 3), part = there && (there.closest(".hero, .field") ?? there.closest("li, p, h2, figure, main > *"));
+    if (!part) return;
+    const r = part.getBoundingClientRect();
+    held = { part, share: (innerHeight / 3 - r.top) / r.height };
   }, { passive: true });
-  addEventListener("resize", () => { if (innerWidth === width) return; width = innerWidth; if (held) { const r = held.part.getBoundingClientRect(); scrollTo(0, r.top + scrollY + held.share * r.height); } });
+  addEventListener("resize", () => { if (innerWidth === width) return; width = innerWidth; if (held) { const r = held.part.getBoundingClientRect(); scrollTo(0, r.top + scrollY + held.share * r.height - innerHeight / 3), (put = scrollY); } });
 }

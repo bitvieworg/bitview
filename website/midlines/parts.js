@@ -28,5 +28,5 @@ export function grip(/** @type {string} */ label) {
   b.setAttribute("role", "slider"), b.setAttribute("aria-label", label);
   return /** @type {HTMLButtonElement} */ (b);
 }
-/** A picture drawn again when its width or height changes. */
-export const drawnIn = (/** @type {HTMLElement} */ box, /** @type {() => void} */ draw) => { draw(), new ResizeObserver(draw).observe(box), document.fonts.ready.then(draw); };
+/** A picture drawn once its box has a size (the observer's first word), and again when that changes or the fonts are in. */
+export const drawnIn = (/** @type {HTMLElement} */ box, /** @type {() => void} */ draw) => { new ResizeObserver(draw).observe(box), document.fonts.ready.then(draw); };

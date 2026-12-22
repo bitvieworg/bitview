@@ -25,20 +25,20 @@ const blank = (/** @type {number} */ width) => "\u2003".repeat(Math.max(0, Math.
  */
 export function readable(hero, box, { last, whole, told, label }) {
   const { chart, pane } = hero, { time } = chart, thumb = grip(label ?? "");
-  let day = last, inset = margin(box);
+  let day = last, inset = margin(box), half = 0;
   (time.reserve = (/** @type {number} */ w) => END - rightBlank(w)), (time.share = 1);
   chart.onLayout(() => { inset = margin(box); });
   /** Where the grip stands: under the day read, whole on the chart. */
-  const under = () => { const half = thumb.offsetWidth / 2 + RING; return Math.min(Math.max(Math.min(Math.max(time.x(day), 0), time.width), half), box.clientWidth - half); };
+  const under = () => Math.min(Math.max(Math.min(Math.max(time.x(day), 0), time.width), half + RING), chart.width - half - RING);
   // (Blank tags over the margin and the grip: the axis keeps its years clear of both.)
   pane.add(new Custom({ draw: () => {}, timeTags: (add) => {
-    const clear = (/** @type {number} */ l, /** @type {number} */ r) => add((l + r) / 2, blank(r - l), "transparent", "transparent"), half = thumb.offsetWidth / 2 + RING;
+    const clear = (/** @type {number} */ l, /** @type {number} */ r) => add((l + r) / 2, blank(r - l), "transparent", "transparent");
     if (inset) clear(0, inset);
-    if (label) clear(under() - half, Math.min(under() + half, time.width));
+    if (label) clear(under() - half - RING, Math.min(under() + half + RING, time.width));
   } }));
   // (The day is the grip's to say.)
   chart.crosshair.setFormat(() => "");
-  const place = () => { if (label) thumb.style.transform = `translateX(${Math.round(under() - thumb.offsetWidth / 2)}px)`; };
+  const place = () => { if (label) thumb.style.transform = `translateX(${Math.round(under() - half)}px)`; };
   const say = (/** @type {number} */ next) => {
     day = next;
     const text = day === last ? "Today" : dated(day);
@@ -52,38 +52,52 @@ export function readable(hero, box, { last, whole, told, label }) {
   const rest = () => (label ? ((resting = true), chart.holdCrosshair((held = NaN)), settle()) : chart.setCrosshair(NaN, NaN, true));
   /** Reads the day at `x` on the chart, the nearest in view. */
   const at = (/** @type {number} */ x) => chart.setCrosshair(time.index(Math.min(Math.max(x, 0, time.x(time.firstVisible)), time.width, time.x(Math.min(last, time.lastVisible)))), NaN, true);
-  chart.onCrosshair((/** @type {number} */ index, /** @type {any} */ _pane, /** @type {number} */ _y, /** @type {boolean} */ input) => { resting = !input || index !== index; const next = index === index ? Math.max(FROM, Math.min(last, Math.round(index))) : last; if (next !== day) say(next); });
+  chart.onCrosshair((/** @type {number} */ index, /** @type {any} */ _pane, /** @type {number} */ _y, /** @type {boolean} */ input) => { resting = !input || index !== index; const next = index === index ? Math.max(FROM, Math.min(last, Math.round(index))) : last; if (next !== day) say(next); if (label && resting) settle(); });
   if (label) {
-    box.append(thumb), (chart.timeHeight = Math.max(34, thumb.offsetHeight + 4));
+    box.append(thumb), (chart.timeHeight = Math.max(34, thumb.offsetHeight + 4)), (half = thumb.offsetWidth / 2);
+    // (A date is wider than "Today": told by its observer, never read back as the chart moves.)
+    new ResizeObserver(([{ borderBoxSize: [{ inlineSize }] }]) => { (half = inlineSize / 2), place(), chart.invalidate(true); }).observe(thumb);
     thumb.setAttribute("aria-valuemin", String(FROM)), thumb.setAttribute("aria-valuemax", String(last));
     chart.onRange(settle), chart.onLayout(place), settle();
   } else chart.timeHeight = 34;
+  // (Laid out again with this room and height before its first frame, which would take the view they moved for the reader's own.)
+  chart.layout();
 
-  // (The drag that reads, taken before the engine hears of it; a second finger gives the pinch back to the engine.)
-  let finger = /** @type {{ id: number, x: number, y: number, ours: boolean } | null} */ (null);
-  const drop = () => { if (finger?.ours) rest(); finger = null; };
+  /**
+   * The one hand that reads, its moves kept from the engine: a pointer on the grip, or a finger once it sets off sideways
+   * with nowhere to pan. `from`: what its x is counted from. @type {{ id: number, x: number, y: number, from: number, reads: boolean } | null}
+   */
+  let hand = null;
+  const drop = () => { if (hand?.reads) rest(); hand = null; };
+  const gripped = (/** @type {Event} */ e) => thumb.contains(/** @type {Node} */ (e.target));
   box.addEventListener("pointerdown", (e) => {
-    if (thumb.contains(/** @type {Node} */ (e.target))) return;
-    if (finger || e.pointerType === "mouse") return drop();
-    finger = { id: e.pointerId, x: e.clientX, y: e.clientY, ours: false };
+    const second = hand && !e.isPrimary;
+    // (No pinch from a hand that reads: the engine never saw it move, so its zoom would jump by all of it. A press that
+    // is the first of its kind says that hand has gone, its lift lost, as iOS can.)
+    if (second && hand?.reads) return e.stopImmediatePropagation();
+    drop();
+    const reads = gripped(e);
+    if (second || e.button || !(reads || e.pointerType === "touch")) return;
+    if (reads) thumb.setPointerCapture(e.pointerId);
+    hand = { id: e.pointerId, x: e.clientX, y: e.clientY, from: reads ? e.clientX - Math.min(Math.max(time.x(day), 0), time.width) : box.getBoundingClientRect().left, reads };
   }, true);
   box.addEventListener("pointermove", (e) => {
-    if (finger?.id !== e.pointerId) return;
-    if (!finger.ours) {
-      const dx = e.clientX - finger.x, dy = e.clientY - finger.y;
+    if (hand?.id !== e.pointerId) {
+      // (Passing over the grip, a pointer is still on the day it stands under: to the engine it has left the chart.)
+      if (gripped(e)) e.stopImmediatePropagation();
+      return;
+    }
+    if (!hand.reads) {
+      const dx = e.clientX - hand.x, dy = e.clientY - hand.y;
       if (Math.hypot(dx, dy) < SLOP) return;
       // (The engine's own hold has it, the page is scrolling, or there are days to pan to.)
-      if (!chart.holding || !sideways(dx, dy) || !whole()) return void (finger = null);
-      clearTimeout(chart.holding), (chart.holding = 0), (finger.ours = true);
+      if (!chart.holding || !sideways(dx, dy) || !whole()) return void (hand = null);
+      clearTimeout(chart.holding), (chart.holding = 0), (hand.reads = true);
     }
-    e.stopImmediatePropagation(), at(e.clientX - box.getBoundingClientRect().left);
+    e.stopImmediatePropagation(), at(e.clientX - hand.from);
   }, true);
-  for (const type of ["pointerup", "pointercancel"]) box.addEventListener(type, (e) => { if (finger?.id === /** @type {PointerEvent} */ (e).pointerId) drop(); }, true);
-
-  let from = 0;
-  thumb.addEventListener("pointerdown", (e) => { if (e.button) return; thumb.setPointerCapture(e.pointerId), (from = e.clientX - Math.min(Math.max(time.x(day), 0), time.width)); });
-  thumb.addEventListener("pointermove", (e) => { if (thumb.hasPointerCapture(e.pointerId)) at(e.clientX - from); });
-  for (const type of ["lostpointercapture", "blur"]) thumb.addEventListener(type, rest);
+  for (const type of ["pointerup", "pointercancel"]) box.addEventListener(type, (e) => { if (hand?.id === /** @type {PointerEvent} */ (e).pointerId) drop(); }, true);
+  thumb.addEventListener("blur", rest);
   thumb.addEventListener("keydown", (e) => {
     const by = { ArrowLeft: -1, ArrowDown: -1, ArrowRight: 1, ArrowUp: 1, PageDown: -30, PageUp: 30, Home: -Infinity, End: Infinity }[e.key];
     if (e.key === "Escape") return rest();

@@ -52,10 +52,11 @@ export function drawSpells({ spells, last, close, line, ratio, far, under }) {
       for (let d = s.a; d <= s.b; d++) if (far(d)) solid += `M${(X(d) - w / 2).toFixed(1)} ${Y(line[d]).toFixed(1)}h${(w + 0.6).toFixed(1)}V${Y(close[d]).toFixed(1)}h${(-w - 0.6).toFixed(1)}Z`;
       svg.append(el("path", { class: "s-gap", d: `${along(close)}${along(line, true)}Z` }), el("path", { class: "s-far", d: solid }), el("path", { class: "s-line", d: along(line) }), el("path", { class: "s-price", d: along(close) }));
       const start = dateOf(a), month0 = start.getUTCMonth(), year0 = start.getUTCFullYear();
-      svg.append(el("line", { class: "s-grid", x1: 0, x2: X(b), y1: H - 20, y2: H - 20 }));
+      // (The days run on across the width: after today, blank, still to come.)
+      svg.append(el("line", { class: "s-grid", x1: 0, x2: W, y1: H - 20, y2: H - 20 }));
       for (let k = 1, labelled = -Infinity; ; k++) {
         const t = new Date(Date.UTC(year0, month0 + k, 1)), d = a + Math.round((t.getTime() - start.getTime()) / 864e5), x = X(d);
-        if (d > b) break;
+        if (d > a + span) break;
         svg.append(el("line", { class: "s-grid", x1: x, x2: x, y1: H - 20, y2: H - 15 }));
         if (x < 34 || x > W - 34 || x - labelled < 72) continue;
         svg.append(el("text", { x, y: H - 1, "text-anchor": "middle" }, (labelled > 0 && t.getUTCMonth() ? MONTH : MONTH_YEAR).format(t)));

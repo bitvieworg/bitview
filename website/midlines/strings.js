@@ -53,7 +53,7 @@ export function stringsIn(box, { placed, known, choose }) {
   const at = (/** @type {PointerEvent} */ e) => { const r = box.getBoundingClientRect(), x = e.clientX - r.left, y = e.clientY - r.top, name = names.find((n) => x >= n.x0 && x <= n.x1 && Math.abs(y - n.y + 4) < 11); return name?.k ?? Math.max(0, Math.min(N - 1, Math.floor(x / lane))); };
   // (A finger that sets off down the page scrolls it, so a press picks once it slides or lifts; a pointer picks where it is.)
   let down = false, slid = false;
-  box.addEventListener("pointerdown", (e) => ((down = true), (slid = thumb.contains(/** @type {Node} */ (e.target))), box.setPointerCapture(e.pointerId)));
+  box.addEventListener("pointerdown", (e) => { if (!e.button) (down = true), (slid = thumb.contains(/** @type {Node} */ (e.target))), box.setPointerCapture(e.pointerId); });
   box.addEventListener("pointermove", (e) => { if (down) (slid = true), choose(Math.max(0, Math.min(N - 1, Math.floor((e.clientX - box.getBoundingClientRect().left) / lane))), false); });
   box.addEventListener("pointerup", (e) => { if (down) choose(slid ? lit : at(e)); down = false; });
   box.addEventListener("pointercancel", () => ((down = false), choose(lit)));

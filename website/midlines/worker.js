@@ -25,7 +25,11 @@ async function main() {
   // (Read beside the price but awaited after it: its failure is said once, where it's awaited.)
   lined.catch(() => {});
   const [price] = await read([PRICE], 0), n = price.start + price.data.length, last = n - 1;
-  const { got, put, fill, draw } = store(n, SHOWN, (lines) => post({ type: "lines", lines }, lines.map((l) => l.line.buffer)));
+  const { got, put, fill, draw } = store(n, SHOWN, (lines) => {
+    // (The few seconds a day begins in, the price can have it before the line does: unread, then, and asked for again.)
+    if (!(lines[0].line[last] > 0)) throw new Error("it has no value for today yet");
+    post({ type: "lines", lines }, lines.map((l) => l.line.buffer));
+  });
   const close = put(PRICE, price);
   post({ type: "price", close: close.slice() });
   // (The numbers: stored, or with none stored every line read over the registered days.)
@@ -47,8 +51,12 @@ async function main() {
     post({ type: "crowd", from, weeks, ids: some, values }, [values.buffer]);
   };
   const crowd = () => layer("crowd", lined.then((made) => read(made.filter(candidate).map((m) => m.id).filter((id) => !sent.has(id)), from, from + weeks, "week1", send)));
-  // (The last two days', the last one's kept: a server still at work on a block can hold the price's day before a line's.)
-  const split = () => layer("shares", numbers.then((b) => (ranking(b.rows)[0].row.id === HALVED ? read(TWENTIETHS, last - 1, last + 1) : [])).then((bodies) => post({ type: "shares", shares: bodies.map((body) => Number(body.data.at(-1))) })));
+  // (The last two days', the last value kept: a server still at work on a block can hold the price's day before a line's.)
+  const split = () => layer("shares", numbers.then((b) => (ranking(b.rows)[0].row.id === HALVED ? read(TWENTIETHS, last - 1, last + 1) : [])).then((bodies) => {
+    const shares = bodies.map((body) => body.data.findLast((v) => v !== null));
+    if (shares.includes(undefined)) throw new Error("some have no value yet");
+    post({ type: "shares", shares });
+  }));
   const candled = () => candles(n, SHOWN);
   heard.again((name) => void { named, shares: split, crowd, candles: candled }[/** @type {"named" | "shares" | "crowd" | "candles"} */ (name)]());
   const settled = Promise.all([named(), split(), crowd()]);
