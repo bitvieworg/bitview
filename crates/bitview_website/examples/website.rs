@@ -1,72 +1,16 @@
-use std::{io::Result, time::Duration};
-
-use axum::{
-    body::Body,
-    http::{Request, Response, StatusCode, Uri},
-    middleware::{self, Next},
-    serve,
-};
 use bitview_website::router;
-use bitview_logger::init;
 use tokio::net::TcpListener;
-use tower_http::{
-    classify::ServerErrorsFailureClass,
-    cors::CorsLayer, timeout::TimeoutLayer, trace::TraceLayer,
-};
-use tracing::{Span, error, info};
 
 #[tokio::main]
-async fn main() -> Result<()> {
-    let _ = init(None);
-
-    let response_uri_layer = middleware::from_fn(
-        async |request: Request<Body>, next: Next| -> Response<Body> {
-            let uri = request.uri().clone();
-            let mut response = next.run(request).await;
-            response.extensions_mut().insert(uri);
-            response
-        },
-    );
-
-    let trace_layer = TraceLayer::new_for_http()
-        .on_request(())
-        .on_response(|response: &Response<Body>, latency: Duration, _: &Span| {
-            let status = response.status().as_u16();
-            let Some(uri) = response.extensions().get::<Uri>() else {
-                return;
-            };
-            // (A client's mistake at info, as the server logs it.)
-            if response.status().is_server_error() {
-                error!(status, %uri, ?latency);
-            } else {
-                info!(status, %uri, ?latency);
-            }
-        })
-        .on_body_chunk(())
-        .on_failure(
-            |error: ServerErrorsFailureClass, latency: Duration, _: &Span| {
-                error!(?error, ?latency, "request failed");
-            },
-        )
-        .on_eos(());
-
-    let app = router(false, None)
-        .layer(response_uri_layer)
-        .layer(trace_layer)
-        .layer(TimeoutLayer::with_status_code(
-            StatusCode::GATEWAY_TIMEOUT,
-            Duration::from_secs(5),
-        ))
-        .layer(CorsLayer::permissive());
-
+async fn main() -> std::io::Result<()> {
+    // (3111 when 3110 is taken, so the example runs beside a local server.)
     let listener = match TcpListener::bind(("0.0.0.0", 3110)).await {
         Ok(listener) => listener,
         Err(error) => {
-            info!(?error, "port 3110 unavailable, trying 3111");
+            eprintln!("port 3110 unavailable ({error}), trying 3111");
             TcpListener::bind(("0.0.0.0", 3111)).await?
         }
     };
-    info!("website server listening on {}", listener.local_addr()?);
-
-    serve(listener, app).await
+    println!("website server listening on {}", listener.local_addr()?);
+    axum::serve(listener, router(false, None)).await
 }

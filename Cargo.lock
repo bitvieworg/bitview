@@ -1360,14 +1360,12 @@ dependencies = [
  "axum",
  "base64",
  "bitview_http",
- "bitview_logger",
  "flate2",
  "rapidhash",
  "serde",
  "serde_json",
  "sha2",
  "tokio",
- "tower-http",
  "tracing",
 ]
 
@@ -2621,10 +2619,8 @@ dependencies = [
  "http-body-util",
  "percent-encoding",
  "pin-project-lite",
- "tokio",
  "tower-layer",
  "tower-service",
- "tracing",
 ]
 
 [[package]]
