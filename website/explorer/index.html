@@ -3627,14 +3627,11 @@
 
       // An address's kind in people's words: one for every type of output that has an address.
       const SCRIPTS = { p2pk65: "Public key", p2pk33: "Public key", p2pkh: "Legacy", p2sh: "Script hash", p2wpkh: "SegWit", p2wsh: "SegWit script", p2tr: "Taproot", p2a: "Anchor" };
-      // Said only when the chain proves it, as Exposed counts: the output holds the key, or a spend has shown it, one still
-      // waiting too (an anchor has no key). The reverse can't be proven: a hashed address's key may have been paid directly.
-      const keyChip = ({ address_type: type, chain_stats: c, mempool_stats: m }) =>
-        type !== "p2a" && (["p2pk65", "p2pk33", "p2tr"].includes(type) || c.spent_txo_count + m.spent_txo_count > 0) ? `<a class="chip" href="/exposed/">Key exposed</a>` : "";
       async function viewAddress(address) {
         const v = state.view;
-        const [a, txs, listed] = await Promise.all([
+        const [a, key, txs, listed] = await Promise.all([
           get(`/address/${address}`),
+          get(`/address/${address}/exposed`),
           get(`/address/${address}/txs`),
           get(`/address/${address}/utxo`).catch((e) => (e.status === 400 ? null : Promise.reject(e))),
         ]);
@@ -3703,7 +3700,7 @@
         $("view").innerHTML = `
           <div class="focus address">
             <div class="lead">
-              <p class="lead-kicker"><span class="chip">${SCRIPTS[a.address_type] ?? a.address_type}</span>${keyChip(a)}${copyPill(address, "Copy")}</p>
+              <p class="lead-kicker"><span class="chip">${SCRIPTS[a.address_type] ?? a.address_type}</span>${/* Said only when the chain proves it: no mark is no proof the key is hidden. */ key.exposed ? `<a class="chip" href="/exposed/">Key exposed</a>` : ""}${copyPill(address, "Copy")}</p>
               <p class="lead-addr">${esc(address)}</p>
               <h2 class="lead-title" style="--chars: ${amount.length || 1}">${amount ? `Holds ${amount}` : "Holds nothing"}</h2>
               <p class="lead-lede">${balance ? `<span class="worth">Worth ${usd((balance / 1e8) * price)}.</span> ` : ""}<span class="flows">Received ${btc(c.funded_txo_sum)}\u00a0BTC and sent ${btc(c.spent_txo_sum)}\u00a0BTC over ${plural(c.tx_count, "transaction")}.</span></p>
