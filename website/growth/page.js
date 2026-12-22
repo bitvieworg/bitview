@@ -473,8 +473,9 @@ export function refitChart(box, g) {
   const canvas = /** @type {HTMLCanvasElement} */ (box.querySelector("canvas")), { moved } = g;
   const draw = () => {
     const ends = moved.map((m) => m.end), lo = Math.min(...ends), hi = Math.max(...ends), x0 = moved[0].cut, last = moved[moved.length - 1];
-    // (Room past today for its figure, over the highest for its own and under the lowest for its.)
-    const f = frame(canvas, { x0, x1: last.cut + Math.round((last.cut - x0) * 0.03), y0: lo / 2.4, y1: hi * 1.6, pad: { ...PAD, l: 6 } }), { ctx, X, Y, w, c } = f;
+    // (Room past today for its figure and under the lowest for its own. Over the highest, today's figure is written 30 px
+    // above its point and is 18 px tall: the top pad holds it in px, so no short chart cuts it.)
+    const f = frame(canvas, { x0, x1: last.cut + Math.round((last.cut - x0) * 0.03), y0: lo / 2.4, y1: hi, pad: { ...PAD, l: 6, t: 50 } }), { ctx, X, Y, w, c } = f;
     const guide = c.guide, soft = c.soft, put = writer(ctx, w, c.paper);
     ctx.font = `11px ${sans()}`, (ctx.textBaseline = "alphabetic");
     // (The dollar decades written at the right edge, where the line has settled and runs clear of them.)

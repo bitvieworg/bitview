@@ -135,6 +135,7 @@ All notable changes to Bitview will be documented in this file.
 - Pendulum's first screen showed “Fear” and a bare index without saying what either meant; it now says it in plain words, and the index reads “of 100”.
 - Exposed asks "Are your coins exposed?" on its second screen: tap how your address starts and whether it has sent. The table of every kind follows it.
 - Self-host says what your machine needs above the command: a Mac with 16 GB of memory and the free disk Bitview takes.
+- Growth's monthly refits chart: today's figure over the blue line is no longer cut in half at the chart's top.
 
 ## [v2026.12.2](https://github.com/bitvieworg/bitview/releases/tag/v2026.12.2) - 2026-12-21
 
