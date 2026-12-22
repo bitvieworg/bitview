@@ -17,8 +17,8 @@ const CONTENTS = /(<!-- contents -->\n)[\s\S]*?( *<!-- \/contents -->)/;
 
 /**
  * A page read: its date, and its sections with their clauses (`read`: the date its plain sentence was last read against
- * its legal text and kept as it is).
- * @typedef {{ plain: string, legal: string, read?: string }} Clause
+ * its legal text and kept as it is; `mark`: "Changed January 5", "New January 5").
+ * @typedef {{ plain: string, legal: string, read?: string, mark?: string }} Clause
  * @typedef {{ id: string, number: number, title: string, clauses: Clause[] }} Section
  * @param {string} page @returns {{ date: string, sections: Section[] }}
  */
@@ -32,6 +32,7 @@ function parse(page) {
       plain: words(/<span class="plain"[^>]*>([\s\S]*?)<\/span>/.exec(clause)?.[1] ?? ""),
       legal: words(/<div class="words">([\s\S]*?)<\/div>/.exec(clause)?.[1] ?? ""),
       read: /data-read="([^"]*)"/.exec(clause)?.[1],
+      mark: /<small>([^<]*)<\/small>/.exec(clause)?.[1],
     })),
   })) };
 }
@@ -100,7 +101,7 @@ export function withLegal(name, page, published) {
   const { date, sections } = parse(page), was = parse(published), today = date.replace(/, \d+$/, "");
   /** @type {string[]} */
   const problems = [];
-  /** @type {Map<Clause, string>} A clause that changed → its mark. */
+  /** @type {Map<Clause, string>} */
   const marks = new Map();
   for (const { id, clauses } of sections)
     if (!clauses.length || clauses.some(({ plain, legal }) => !plain || !legal)) problems.push(`${id}: a clause without its plain sentence (.plain) or its legal text (.words), or no clause`);
@@ -118,7 +119,7 @@ export function withLegal(name, page, published) {
       if (!pairs.length) return [];
       for (const { clause, old } of pairs) {
         if (!clause) continue;
-        marks.set(clause, old ? "Changed" : "New");
+        marks.set(clause, `${old ? "Changed" : "New"} ${today}`);
         if (old?.plain === clause.plain && clause.read !== date)
           problems.push(`${section.number} ${section.title}: a legal text changed and its plain sentence didn't. Read both: rewrite the sentence, or, if it still holds, give it data-read="${date}".\n      plain: ${clause.plain}\n      legal: ${clause.legal}`);
       }
@@ -129,6 +130,11 @@ export function withLegal(name, page, published) {
     if (!rows.length) problems.push(`dated ${date}, and no clause changed since ${was.date}`);
     // (Three versions, the newest first: every older one is in the page's public history.)
     versions = [version(date, rows), ...past].slice(0, 3);
+    // (A clause left as it was keeps its mark while the version that made it is listed.)
+    for (const clause of sections.flatMap(({ clauses }) => clauses)) {
+      const mark = was.sections.flatMap(({ clauses }) => clauses).find(({ legal }) => legal === clause.legal)?.mark;
+      if (mark && versions.some((listed) => listed.includes(`<h3>On ${mark.replace(/^\w+ /, "")},`))) marks.set(clause, mark);
+    }
   } else if (comparable && legalOf(sections) !== legalOf(was.sections)) problems.push(`its legal text isn't the published one, and its date is, ${date}: give it the day this will be published`);
 
   const contents = [...sections.filter(({ number }) => number), { id: "what-changed", number: "", title: "What changed" }]
@@ -141,7 +147,7 @@ export function withLegal(name, page, published) {
       return html.replace(CLAUSE, (article) => {
         const mark = marks.get(clauses[k++]);
         const numbered = article.replace(/<h2 data-n="[^"]*"/, `<h2 data-n="${number}"`).replace(/<span class="n">[^<]*</g, `<span class="n">${number && `${number}.${k}`}<`);
-        return again ? numbered.replace(/\n *<small>[^<]*<\/small>/, "").replace(/( *)<\/summary>/, (end, indent) => (mark ? `${indent}  <small>${mark} ${today}</small>\n${end}` : end)) : numbered;
+        return again ? numbered.replace(/\n *<small>[^<]*<\/small>/, "").replace(/( *)<\/summary>/, (end, indent) => (mark ? `${indent}  <small>${mark}</small>\n${end}` : end)) : numbered;
       });
     })
     .replace(CONTENTS, (_, open, close) => `${open}${contents}${close}`)
