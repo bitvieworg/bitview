@@ -1,14 +1,13 @@
 use bitview_primitives::leads;
-use bitview_primitives::{CostBasisByPercentile, PartsPerMillion32};
+use bitview_primitives::{CostBasisByPercentile, PartsPerMillion32, PriceRatio};
 use bitview_traversable::Traversable;
 use bitview_vecs::{
     CostBasisByCoin, CostBasisByDollar, CostBasisMeans, Density, DensityVecs, IndexSources,
     PercentilesVecs,
 };
 use bitview_error::Result;
-use bitview_exit::Exit;
 use bitview_primitives::{Cents, Dollars, Height, Version};
-use vecdb::{AnyStoredVec, Database, ReadableCloneableVec, ReadableVec, Rw, StorageMode};
+use vecdb::{AnyStoredVec, Database, ReadableCloneableVec, Rw, StorageMode};
 
 /// A weighted cohort's cost basis: its mean creation prices from raw cost-basis moments, its
 /// percentiles and densities from its URPD.
@@ -16,10 +15,10 @@ use vecdb::{AnyStoredVec, Database, ReadableCloneableVec, ReadableVec, Rw, Stora
 pub struct CostBasisVecs<M: StorageMode = Rw> {
     /// Creation prices (spot when each output was created) of the cohort's unspent outputs,
     /// weighted by the cohort's weighted satoshis.
-    pub by_coin: CostBasisByCoin<M>,
+    pub by_coin: CostBasisByCoin,
     /// Creation prices (spot when each output was created) of the cohort's unspent outputs,
     /// weighted by each output's weighted USD value at creation.
-    pub by_dollar: CostBasisByDollar<M>,
+    pub by_dollar: CostBasisByDollar,
     /// Share of the cohort's weighted supply with a creation price near spot; undefined (null)
     /// without weighted supply or a positive spot price.
     #[traversable(lead = leads::SUPPLY_NEAR_THE_PRICE)]
@@ -38,7 +37,8 @@ pub struct CostBasisVecs<M: StorageMode = Rw> {
 impl CostBasisVecs {
     /// `name` qualifies every id: `sth_awake` gives `sth_awake_cost_basis_by_coin_median`,
     /// `sth_awake_realized_price` and `sth_awake_supply_density`. The means are lazy over
-    /// `realized_price` and `capitalized_price`, and MVRV over `market_cap` and `realized_cap`.
+    /// `realized_price` and `capitalized_price`, their spot ratios and MVRV over `capitalized_ratio`,
+    /// `market_cap` and `realized_cap`.
     #[allow(clippy::too_many_arguments)]
     pub fn import(
         db: &Database,
@@ -47,6 +47,7 @@ impl CostBasisVecs {
         indexes: &IndexSources,
         realized_price: &impl ReadableCloneableVec<Height, Cents>,
         capitalized_price: &impl ReadableCloneableVec<Height, Cents>,
+        capitalized_ratio: &impl ReadableCloneableVec<Height, PriceRatio>,
         market_cap: &impl ReadableCloneableVec<Height, Dollars>,
         realized_cap: &impl ReadableCloneableVec<Height, Cents>,
     ) -> Result<Self> {
@@ -62,19 +63,19 @@ impl CostBasisVecs {
         };
         let by_coin_percentiles = percentiles("cost_basis_by_coin")?;
         let by_dollar_percentiles = percentiles("cost_basis_by_dollar")?;
-        let CostBasisMeans { by_coin, by_dollar } = CostBasisMeans::import(
-            db,
+        let CostBasisMeans { by_coin, by_dollar } = CostBasisMeans::new(
             metric,
             version,
             urpd_version,
             realized_price,
             capitalized_price,
+            capitalized_ratio,
             market_cap,
             realized_cap,
             &by_coin_percentiles,
             &by_dollar_percentiles,
             indexes,
-        )?;
+        );
         Ok(Self {
             by_coin,
             by_dollar,
@@ -83,17 +84,6 @@ impl CostBasisVecs {
             by_coin_percentiles,
             by_dollar_percentiles,
         })
-    }
-
-    /// Spot divided by each mean, stored.
-    pub(crate) fn compute_ratios(
-        &mut self,
-        max_from: Height,
-        spot: &impl ReadableVec<Height, Cents>,
-        exit: &Exit,
-    ) -> Result<()> {
-        self.by_coin.avg.compute_ratio(max_from, spot, exit)?;
-        self.by_dollar.avg.compute_ratio(max_from, spot, exit)
     }
 
     pub(super) fn push(

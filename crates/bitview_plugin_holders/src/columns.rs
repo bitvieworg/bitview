@@ -1,9 +1,9 @@
 use bitview_cohort::AgeAggregateId;
 use bitview_primitives::{CoinDays, Count};
 use bitview_traversable::Traversable;
-use bitview_vecs::{CachedSeries, IndexSources, import_cached};
+use bitview_vecs::{BY_DOLLAR_RATIO_VERSION, CachedSeries, IndexSources, import_cached};
 use bitview_error::Result;
-use bitview_primitives::{Cents, Sats, Version};
+use bitview_primitives::{Cents, PriceRatio, Sats, Version};
 use vecdb::{Database, Rw, StorageMode, WritableVec};
 
 use crate::accounting::AccountingTotals;
@@ -28,6 +28,7 @@ pub(crate) struct Columns<M: StorageMode = Rw> {
     pub supply_profit: CachedSeries<Sats, M>,
     pub price: CachedSeries<Cents, M>,
     pub capitalized_price: CachedSeries<Cents, M>,
+    pub capitalized_ratio: CachedSeries<PriceRatio, M>,
     pub peak_regret: CachedSeries<Cents, M>,
     pub cap_profit: CachedSeries<Cents, M>,
     pub cap_loss: CachedSeries<Cents, M>,
@@ -133,6 +134,12 @@ impl Columns {
                 version,
                 indexes,
             )?,
+            capitalized_ratio: import_cached(
+                db,
+                &id.metric_name("cost_basis_by_dollar_avg_ratio_ppm"),
+                version + BY_DOLLAR_RATIO_VERSION,
+                indexes,
+            )?,
             peak_regret: import_cached(
                 db,
                 &id.metric_name("realized_peak_regret_cumulative_cents"),
@@ -153,7 +160,7 @@ impl Columns {
             )?,
         })
     }
-    pub fn push(&mut self, d: &AccountingTotals) {
+    pub fn push(&mut self, d: &AccountingTotals, spot: Cents) {
         self.supply.push(d.supply);
         self.count.push(d.count);
         self.spent_count.push(d.spent_count);
@@ -175,6 +182,8 @@ impl Columns {
         self.price.push(d.cap_raw.realized_price(d.supply));
         self.capitalized_price
             .push(d.capitalized_cap_raw.capitalized_price(d.cap_raw));
+        self.capitalized_ratio
+            .push(d.capitalized_cap_raw.spot_ratio(d.cap_raw, spot));
         // The bands' capitals, each rounded once from its exact sum.
         self.cap_profit.push(d.capital_profit);
         self.cap_loss.push(d.capital_loss);

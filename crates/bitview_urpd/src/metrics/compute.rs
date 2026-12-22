@@ -20,9 +20,9 @@ const COHORTS: usize = AgeAggregateId::ALL.len();
 /// Reusable scratch buffer kept across tip updates by a cost-basis [`UrpdWalkConsumer`].
 pub type CostBasisScratch = MetricBuckets;
 
-/// Builds an [`UrpdWalkConsumer`] that walks the weighted URPD over `recompute_from..`, pushes
+/// Builds an [`UrpdWalkConsumer`] that walks the weighted URPD over `recompute_from..` and pushes
 /// every cohort's cost basis (`cohorts` and `in_loss`, their weighted supplies in loss, in
-/// `AgeAggregateId::ALL` order), and finishes by storing `spot` divided by each mean price.
+/// `AgeAggregateId::ALL` order).
 #[allow(clippy::too_many_arguments)]
 pub fn cost_basis_consumer<'a>(
     scratch: &'a mut CostBasisScratch,
@@ -50,7 +50,6 @@ pub fn cost_basis_consumer<'a>(
         exit,
     )?;
     let end = rows.end;
-    let from = Height::from(recompute_from);
     let age_ranges: [_; COHORTS] = array::from_fn(|i| AgeAggregateId::ALL[i].age_range_ids());
     Ok(urpd_consumer::<true, _, _, _, _>(
         rows,
@@ -100,11 +99,7 @@ pub fn cost_basis_consumer<'a>(
             }
             Ok(())
         },
-        move |cohorts| {
-            cohorts
-                .iter_mut()
-                .try_for_each(|cohort| cohort.compute_ratios(from, spot, exit))
-        },
+        |_| Ok(()),
     ))
 }
 

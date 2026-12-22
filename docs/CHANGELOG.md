@@ -420,6 +420,11 @@ All notable changes to Bitview will be documented in this file.
 
 - The series below are computed again once, on the first start: in 112 s on an Apple M6, at block 981,198. Bitview's data
   is then 279 MB smaller.
+- The price's ratio to the average cost of coins (`cost_basis_by_{coin,dollar}_avg_ratio`, and
+  `{group}_cost_basis_by_{coin,dollar}_avg_ratio` of every holder group, its awake and its mobile coins: 42 series)
+  divides by the exact average, not by the one rounded to the cent. At block 77,850 it was 6.0 and is 12.0. Some were
+  over 5% off until August 2011 and over 0.1% until June 2013; where the average rounded to zero cents, there was no
+  ratio at all.
 - Realized profit, realized loss and peak regret of all coins, of short- and long-term holders and of the coins under
   and over 4 and 6 months old are exact sums, rounded once to the cent. They were sums of parts each rounded at every
   block: the running totals of profit and loss were up to $31 off (on hundreds of billions), a day's sum up to $0.62.
@@ -435,6 +440,14 @@ All notable changes to Bitview will be documented in this file.
   - Profit to loss divides one by the other (`realized_profit_to_loss_*`, `{group}_realized_profit_to_loss_*`). It moves
     by less than 1%, except where a group had almost no profit or almost no loss, so that a cent counts: for any group at
     most 6 days since 2009 and 1 block in 800, there by any amount.
+- The Rarity Meter reads those ratios and flows, and moves with them: a score or a level (`rarity_meter_*`,
+  `local_rarity_meter_*`, `cycle_rarity_meter_*`) by 1, on 9 days or fewer since 2009; a band's price by at most 0.33%; a
+  band of a day's profit, loss or regret by less than a dollar.
+  - The bands of prices: `{realized,capitalized}_price_*`, `{sth,lth,awake,mobile}_{realized,capitalized}_price_*`,
+    `{sth,lth}_{awake,mobile}_{realized,capitalized}_price_*`,
+    `age_{under,over}_{4m,6m}_{realized,capitalized}_price_*` and
+    `age_{under,over}_{4m,6m}_{awake,mobile}_{realized,capitalized}_price_*`. The average prices themselves don't change.
+  - The bands of flows: `realized_{profit,loss,peak_regret}_sum_24h_rarity_*`.
 
 ## [v2026.12.2](https://github.com/bitvieworg/bitview/releases/tag/v2026.12.2) - 2026-12-21
 

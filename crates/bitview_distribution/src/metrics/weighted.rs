@@ -157,6 +157,7 @@ impl WeightedCohort {
             mappings,
             id.select(&sources.weighted_realized_price),
             id.select(&sources.weighted_capitalized_price),
+            id.select(&sources.weighted_capitalized_ratio),
             &supply.supply.total.usd.height,
             realized_cap,
         )?;

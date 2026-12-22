@@ -1,7 +1,7 @@
 use std::ops::AddAssign;
 
 use bitview_cohort::{AgeAggregate, AgeRangeId};
-use bitview_primitives::{BoundedRatio, CentsSquaredSats};
+use bitview_primitives::{BoundedRatio, CentsSquaredSats, PriceRatio};
 use bitview_primitives::{Cents, CentsSats, Sats};
 
 /// One age range's additive amounts at one height, as the age plugin stores them: what its weight
@@ -96,6 +96,11 @@ impl WeightedCohortState {
     /// The capitalized cap per cap; undefined (NaN) without cap.
     pub fn capitalized_price(&self) -> Cents {
         self.capitalized_cap.div_round_cents(self.cap)
+    }
+
+    /// `spot` over the capitalized price, that price not rounded first; undefined (NaN) without cap.
+    pub fn capitalized_ratio(&self, spot: Cents) -> PriceRatio {
+        PriceRatio::from(f64::from(spot) * self.cap.ratio(self.capitalized_cap))
     }
 
     pub fn unrealized_profit(&self) -> Cents {

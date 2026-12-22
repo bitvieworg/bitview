@@ -49,10 +49,9 @@ impl Imports<'_> {
 }
 
 /// What the holder groups compute from after the block loop.
-pub(crate) struct Rest<'a, S> {
+pub(crate) struct Rest<'a> {
     pub from: Height,
     pub columns: &'a AgeAggregate<Columns>,
-    pub spot: &'a S,
     pub exit: &'a Exit,
 }
 

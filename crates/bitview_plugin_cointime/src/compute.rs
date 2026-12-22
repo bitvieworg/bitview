@@ -49,7 +49,10 @@ impl Vecs {
                 // Age-range supply is lazy over the same cached inputs as aggregates.
                 // Adjusted and value compute independently.
                 let (aggregate, (adjusted, value)) = join(
-                    || self.aggregate.compute(indexer, age, &self.age_ranges, exit),
+                    || {
+                        let spot = &prices.spot.cents.height;
+                        self.aggregate.compute(indexer, age, &self.age_ranges, spot, exit)
+                    },
                     || {
                         join(
                             || {

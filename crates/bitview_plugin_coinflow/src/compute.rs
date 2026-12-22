@@ -1,4 +1,4 @@
-use std::{iter, mem};
+use std::mem;
 
 use bitview_cohort::AgeRange;
 use bitview_compute::{Inputs, write_chunks, write_locked};
@@ -49,9 +49,10 @@ impl Vecs {
             indexer,
             urpd: _,
             mappings,
-            price: _,
+            price,
             age,
         } = dependencies;
+        let spot = &price.spot.cents.height;
         let starting_lengths = indexer.compute_start();
         let transfer_volumes = AgeRange::from_fn(|id| {
             &id.select(&age.ranges)
@@ -69,7 +70,8 @@ impl Vecs {
         let timestamps = &mappings.timestamp.monotonic;
         let mut inputs = Inputs::new(
             accounting.version(),
-            iter::once(timestamps as &dyn AnyVec)
+            [timestamps as &dyn AnyVec, spot]
+                .into_iter()
                 .chain(transfer_volumes.iter().map(|vec| *vec as &dyn AnyVec))
                 .chain(coindays_created.iter().map(|vec| *vec as &dyn AnyVec)),
         );
@@ -97,9 +99,11 @@ impl Vecs {
                 chunk.start,
                 chunk.end,
             );
-            for values in batch.primary_values_batch(genesis_timestamp, &bounds) {
-                self.age_ranges.push(&values);
-                self.aggregate.sources.push(&values.cohorts);
+            let values = batch.primary_values_batch(genesis_timestamp, &bounds);
+            let spots = spot.collect_range_at(chunk.start, chunk.end);
+            for (values, spot) in values.iter().zip(spots) {
+                self.age_ranges.push(values);
+                self.aggregate.sources.push(&values.cohorts, spot);
             }
             write_locked(self.primary_vecs_mut(), exit)?;
         }

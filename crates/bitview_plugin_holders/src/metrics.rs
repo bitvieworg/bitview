@@ -7,8 +7,7 @@ use bitview_distribution::metrics::{
 };
 use bitview_traversable::Traversable;
 use bitview_error::{Error, Result};
-use bitview_primitives::{Cents, Height};
-use vecdb::{ReadableVec, Rw, StorageMode};
+use vecdb::{Rw, StorageMode};
 
 use crate::{
     activity::Activity,
@@ -69,7 +68,7 @@ pub struct Metrics<K: Kind, M: StorageMode = Rw> {
     pub activity: Activity<M>,
     pub realized: K::Realized<M>,
     unrealized: Unrealized,
-    pub cost_basis: CostBasis<M>,
+    pub cost_basis: CostBasis,
 }
 
 impl<K: Kind> BuildMember<Imports<'_>> for Metrics<K>
@@ -90,15 +89,14 @@ where
         } = *cx;
         let c = id.select(cx.columns);
         let supply = K::Supply::build(id, cx);
-        let cost_basis = CostBasis::import(
-            db,
+        let cost_basis = CostBasis::new(
             id,
             v,
             c,
             &supply.borrow().total.usd.height,
             mappings,
             cost_basis,
-        )?;
+        );
         Ok(Self {
             supply,
             capital: ViewSection::build(id, cx),
@@ -127,23 +125,21 @@ where
     }
 }
 
-impl<K: Kind, S: ReadableVec<Height, Cents>> UpdateMember<Rest<'_, S>> for Metrics<K>
+impl<K: Kind> UpdateMember<Rest<'_>> for Metrics<K>
 where
     K::Realized<Rw>: Section,
 {
     type Error = Error;
     /// Derives the group's series from its columns after the block loop.
-    fn update(&mut self, id: AgeAggregateId, rest: &Rest<S>) -> Result<()> {
+    fn update(&mut self, id: AgeAggregateId, rest: &Rest) -> Result<()> {
         let Rest {
             from,
             columns,
-            spot,
             exit,
         } = *rest;
         let Self {
             activity,
             realized,
-            cost_basis,
             ..
         } = self;
         activity.compute(from, exit)?;
@@ -153,7 +149,6 @@ where
             activity,
             exit,
         };
-        realized.compute(&cx)?;
-        cost_basis.compute(from, spot, exit)
+        realized.compute(&cx)
     }
 }
