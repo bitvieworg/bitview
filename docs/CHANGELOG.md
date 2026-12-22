@@ -132,6 +132,7 @@ All notable changes to Bitview will be documented in this file.
 - On a phone on its side or a folded Duo, Rate's “24 h” and “Live” line was cut at the foot of the screen; it now shows whole.
 - Growth said the floor had grown without saying what the floor is; its first screen now says so, with its price today.
 - On a touch screen, Studio's legend keys above a chart were hard to tap; each now takes a finger's height, with the chart drawn as before.
+- Pendulum's first screen showed “Fear” and a bare index without saying what either meant; it now says it in plain words, and the index reads “of 100”.
 
 ## [v2026.12.2](https://github.com/bitvieworg/bitview/releases/tag/v2026.12.2) - 2026-12-21
 
