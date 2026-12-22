@@ -1,7 +1,8 @@
+use std::hash::RandomState;
+
 use bitview_oracle::{HistogramRaw, Tally};
 use bitview_primitives::{Timestamp, Transaction, Txid};
 use bitview_api::MempoolTxSummary;
-use rapidhash::fast::RandomState;
 
 use crate::{
     state::TxEntry,

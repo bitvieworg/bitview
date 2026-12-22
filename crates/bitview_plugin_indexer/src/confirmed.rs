@@ -1,9 +1,11 @@
+// Outsiders choose txids and outpoints: maps over them take std's keyed SipHash.
+use std::collections::HashMap;
+
 use bitcoin::{Script, ScriptBuf, Transaction, Weight, consensus::deserialize};
 use bitview_primitives::{Lengths, TxOutIndex, TypeIndex};
 use bitview_error::{Error, Result};
 use bitview_reader::RawBytesBatch;
 use bitview_primitives::{AddressBytes, BlkPosition, OutputType, PrevoutScript, RawWitness, Sats, TxIndex, TxOut, Txid, TxidPrefix, Vout, hash160, sha256};
-use rapidhash::RapidHashMap;
 use vecdb::{Budgeted, PcodecStrategy, ReadOnlyCompressedVec, ReadableVec, Ro, StorageMode, VecIndex};
 
 use crate::{
@@ -103,8 +105,8 @@ impl Indexer<Ro> {
         &self,
         holes: &[(Txid, Vout)],
         safe: Lengths,
-    ) -> RapidHashMap<(Txid, Vout), TxOut> {
-        let mut resolved = RapidHashMap::default();
+    ) -> HashMap<(Txid, Vout), TxOut> {
+        let mut resolved = HashMap::new();
         if holes.is_empty() {
             return resolved;
         }
@@ -143,7 +145,7 @@ impl Indexer<Ro> {
         // The rest (unknown, unsafe or spent-above-safe parents; scripts kept only in the parent)
         // go through the parent transaction's indexed outputs, grouped so each parent decodes
         // once.
-        let mut parents: RapidHashMap<Txid, Vec<Vout>> = RapidHashMap::default();
+        let mut parents: HashMap<Txid, Vec<Vout>> = HashMap::new();
         for &(txid, vout) in holes {
             match unspent(&mut scripts, txid, vout) {
                 Some(txout) => {

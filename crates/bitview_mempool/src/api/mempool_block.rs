@@ -1,12 +1,11 @@
 //! A projected mempool block with its transactions in their light shape: whole and as a diff.
 
-use std::sync::Arc;
+use std::{collections::HashMap, sync::Arc};
 
 use bitview_error::Result;
 
 use bitview_primitives::{Transaction, Txid};
 use bitview_api::{MempoolBlockContent, MempoolBlockDiff, MempoolBlockDiffEntry, MempoolBlockHash, MempoolTxSummary, RetainedRun};
-use rapidhash::RapidHashMap;
 use serde::{Serialize, Serializer};
 
 use crate::{ReadOnlyState, ResolvedMempoolBlockDiff, Snapshot, snapshot::ServedBlock};
@@ -137,7 +136,7 @@ impl ResolvedMempoolBlockDiff {
             Vec::new()
         } else {
             let past = self.past.as_ref().map_or(&[][..], |past| past.bodies.as_ref());
-            let mut prior_index: RapidHashMap<Txid, u32> = past
+            let mut prior_index: HashMap<Txid, u32> = past
                 .iter()
                 .enumerate()
                 .map(|(idx, tx)| (tx.txid, idx as u32))

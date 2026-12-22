@@ -1,4 +1,6 @@
 use std::{
+    // Outsiders choose txids and outpoints: maps over them take std's keyed SipHash.
+    collections::HashMap,
     thread::sleep,
     time::{Duration, Instant},
 };
@@ -9,7 +11,6 @@ use bitcoin::{
 };
 use bitview_error::{Error, Result};
 use bitview_primitives::{Bitcoin, BlockHash, FeeRate, Height, MempoolEntryInfo, Sats, TxOut, Txid, Vout};
-use rapidhash::RapidHashMap;
 use serde_json::{from_str, json, value::RawValue};
 use tracing::{debug, info, warn};
 
@@ -189,7 +190,7 @@ impl Client {
             }
             Err(error) => return Err(error),
         };
-        let map: RapidHashMap<Txid, Prioritised> = from_str(raw.get())?;
+        let map: HashMap<Txid, Prioritised> = from_str(raw.get())?;
         let mut modified = Vec::new();
         for (txid, priority) in map {
             if !priority.in_mempool {
@@ -206,7 +207,7 @@ impl Client {
     /// counted): what a pending transaction's confirmed parents left it, with no `-txindex`
     /// needed. One the set doesn't hold (unknown, or spent in a block) is left out, and so is a
     /// batch that fails: the others' answers stand.
-    pub fn get_tx_outs(&self, outpoints: &[(Txid, Vout)]) -> RapidHashMap<(Txid, Vout), TxOut> {
+    pub fn get_tx_outs(&self, outpoints: &[(Txid, Vout)]) -> HashMap<(Txid, Vout), TxOut> {
         #[derive(serde::Deserialize)]
         struct Unspent {
             value: Bitcoin,
@@ -217,7 +218,7 @@ impl Client {
         struct Script {
             hex: String,
         }
-        let mut out = RapidHashMap::with_capacity_and_hasher(outpoints.len(), Default::default());
+        let mut out = HashMap::with_capacity(outpoints.len());
         for chunk in outpoints.chunks(BATCH_CHUNK) {
             let args = chunk.iter().map(|(txid, vout)| {
                 let txid: &BitcoinTxid = txid.into();

@@ -1,4 +1,5 @@
 use std::{
+    collections::HashSet,
     ops::Deref,
     sync::{
         Arc,
@@ -8,7 +9,6 @@ use std::{
 
 use bitview_primitives::{Transaction, TxOut, Txid, Vin};
 use bitview_api::MempoolTxSummary;
-use rapidhash::RapidHashSet;
 
 use crate::state::TxEntry;
 
@@ -25,7 +25,7 @@ const RECENT_CAP: usize = 10;
 #[derive(Default)]
 pub struct TxStore {
     read_only: ReadOnlyTxStore,
-    unresolved: RapidHashSet<Txid>,
+    unresolved: HashSet<Txid>,
 }
 
 impl Deref for TxStore {
@@ -76,7 +76,7 @@ impl TxStore {
     }
 
     /// The records with at least one unfilled prevout.
-    pub fn unresolved(&self) -> &RapidHashSet<Txid> {
+    pub fn unresolved(&self) -> &HashSet<Txid> {
         &self.unresolved
     }
 

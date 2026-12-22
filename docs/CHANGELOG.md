@@ -46,6 +46,10 @@ All notable changes to Bitview will be documented in this file.
 - `bitview_error`: `Error::LimitExceeded` is gone, which nothing produced (`bitview_query`'s own stays).
 - `bitview_logger`: `RequestLine::method` is `&str`, no longer `Option<&str>`. `RequestLine` no longer reads the lines
   written before 17 November 2026, which hold no method: `bitviewd_latency` counts them as malformed.
+- `bitview_mempool`, `bitview_rpc`, `bitview_query`, `bitview_plugin_indexer`: the prevout resolver
+  `Mempool::start_with` takes returns a `std::collections::HashMap` (was `RapidHashMap`), as do `rpc_resolver`,
+  `Query::indexer_prevout_resolver`, `Indexer::prevouts` and `Client::get_tx_outs`; `audit::MinedBlock::spends` is
+  one too (was `FxHashMap`).
 
 #### Server routes
 

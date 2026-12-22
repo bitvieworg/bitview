@@ -3,10 +3,12 @@
 
 use bitview_error::Error;
 use bitview_rpc::Client;
-use std::sync::Arc;
+use std::{
+    collections::{HashMap, HashSet},
+    sync::Arc,
+};
 
 use bitview_primitives::{BlockHash, Txid, Vout};
-use rapidhash::{RapidHashMap, RapidHashSet};
 use tracing::warn;
 
 use crate::state::Block;
@@ -18,11 +20,11 @@ const MAX_BLOCKS: usize = 24;
 
 #[derive(Default)]
 pub struct Confirmed {
-    txids: RapidHashSet<Txid>,
+    txids: HashSet<Txid>,
     /// Each confirmed spend's outpoint and its spender.
-    spends: RapidHashMap<(Txid, Vout), Txid>,
+    spends: HashMap<(Txid, Vout), Txid>,
     /// What the blocks a reorg took off the chain mined: the last tip's branch, back to the fork.
-    disconnected: RapidHashSet<Txid>,
+    disconnected: HashSet<Txid>,
     /// The new tip's chain back to the fork with the last tip's, the fork first (unread), the tip
     /// last, each with what it mined. Empty when the tip didn't move, on the first cycle, or when a
     /// walk stopped short.

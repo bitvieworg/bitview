@@ -1,4 +1,5 @@
 use std::{
+    collections::HashSet,
     hash::{BuildHasher, Hash, Hasher, RandomState},
     sync::{Arc, LazyLock},
 };
@@ -6,7 +7,6 @@ use std::{
 use bitview_error::Result;
 use bitview_primitives::{BlockHash, TagHasher, TxStatus, Txid, Vin, Vout};
 use bitview_api::TxOutspend;
-use rustc_hash::FxHashSet;
 use serde::Serializer;
 
 use crate::{
@@ -140,7 +140,7 @@ impl ReadOnlyState {
         outspends: &mut [TxOutspend],
         view: &PendingView,
     ) {
-        let mut scanned = FxHashSet::default();
+        let mut scanned = HashSet::new();
         for index in 0..outspends.len() {
             if outspends[index].spent {
                 continue;

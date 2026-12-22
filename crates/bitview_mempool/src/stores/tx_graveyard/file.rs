@@ -14,6 +14,7 @@
 //! and never taken from the file.
 
 use std::{
+    collections::HashSet,
     fs::{self, File},
     io::{ErrorKind, Write},
     path::{Path, PathBuf},
@@ -28,7 +29,6 @@ use bitcoin::{
 };
 use bitview_error::{Error, Result};
 use bitview_primitives::{BlockHash, FeeRate, Sats, SigOps, Timestamp, Transaction, TxIn, TxOut, TxStatus, Txid, VSize, Vout, Weight};
-use rapidhash::RapidHashSet;
 use tracing::{info, warn};
 
 use super::{Moment, TxGraveyard, TxTombstone};
@@ -378,7 +378,7 @@ fn decode(compressed: &[u8]) -> Result<(TxGraveyard, Vec<TxRecord>)> {
         0 => Vec::new(),
         1 => {
             let count = input.u64()?;
-            let mut keys = RapidHashSet::default();
+            let mut keys = HashSet::new();
             (0..count)
                 .map(|_| {
                     let record = read_record(&mut input)?;

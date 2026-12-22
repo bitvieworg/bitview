@@ -15,7 +15,7 @@
 //!
 //! [`AuditStore::import`]: bitview_mempool::audit::AuditStore::import
 
-use std::{fmt::Write, hash::Hasher, str::FromStr};
+use std::{collections::HashMap, fmt::Write, hash::Hasher, str::FromStr};
 
 use bitview_mempool::audit::{Audit, Difference, Expected, ImportedAudit, Mined, Summary};
 use bitview_primitives::{BlockHash, Height, TagHasher, Txid};
@@ -88,7 +88,8 @@ impl Query {
             .map(|summary| reader.difference(summary)?.data())
             .collect::<Result<Vec<_>>>()?;
         // One pass over the blocks after the audited ones: far cheaper than an index lookup each.
-        let mut mined_at: FxHashMap<Txid, (usize, usize)> = differences.iter()
+        // Outsiders choose txids: std's keyed SipHash.
+        let mut mined_at: HashMap<Txid, (usize, usize)> = differences.iter()
             .flat_map(|difference| &difference.expected)
             .map(|(txid, _)| (*txid, (0, 0)))
             .collect();

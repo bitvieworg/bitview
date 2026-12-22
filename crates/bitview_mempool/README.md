@@ -137,7 +137,7 @@ error; release builds ask Core nothing. Each projected member's fee statistics u
 was packed at, and every
 effective feerate is fee over the sigop-adjusted weight's exact quarter (Core's chunk feerates,
 mempool.space's effective ones); a block's `blockVSize` is its weight over 4. Maps keyed by addresses,
-txids or outpoints are seeded per process (rapidhash), so crafted keys cannot collide them.
+txids or outpoints use std's SipHash, keyed per process, so crafted keys cannot collide them.
 
 `PreciseRecommendedFees` ports mempool.space's `getPreciseRecommendedFee` over the first three
 projected blocks and Core's live `mempoolminfee`: a partially full final block tapers its tier

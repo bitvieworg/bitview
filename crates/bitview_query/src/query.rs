@@ -1,4 +1,5 @@
 use std::{
+    collections::HashMap,
     path::Path,
     sync::{
         Arc,
@@ -18,7 +19,6 @@ use bitview_mempool::ReadOnlyState;
 use bitview_reader::Reader;
 use bitview_rpc::Client;
 use bitview_primitives::{BlockHash, Height, TxOut, Txid, Vout};
-use rapidhash::RapidHashMap;
 use vecdb::{ReadOnlyClone, Ro};
 
 use crate::{
@@ -116,7 +116,7 @@ impl Query {
     /// Resolves the confirmed outputs mempool transactions spend, as published when called.
     pub fn indexer_prevout_resolver(
         &self,
-    ) -> impl Fn(&[(Txid, Vout)]) -> RapidHashMap<(Txid, Vout), TxOut> + Send + Sync + use<> {
+    ) -> impl Fn(&[(Txid, Vout)]) -> HashMap<(Txid, Vout), TxOut> + Send + Sync + use<> {
         let query = self.clone();
         // The reads check their own bounds: the pin alone, no calendar read bounds.
         move |holes| {

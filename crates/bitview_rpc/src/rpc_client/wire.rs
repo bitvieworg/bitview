@@ -1,9 +1,8 @@
 //! JSON-RPC's messages as Bitcoin Core reads and answers them, and why a call failed.
 
-use std::fmt;
+use std::{collections::HashMap, fmt};
 
 use bitview_error::{Error, RpcError};
-use rapidhash::RapidHashMap;
 use serde::{Deserialize, Serialize, de::DeserializeOwned};
 use serde_json::{Value, from_str, from_value, value::RawValue};
 
@@ -67,7 +66,7 @@ pub fn in_request_order(
     }
     // Ours are numbers. Any other id answers no request: keyed by its text, a repeat still shows.
     let key = |id: &Value| id.as_u64().ok_or_else(|| id.to_string());
-    let mut by_id = RapidHashMap::with_capacity_and_hasher(responses.len(), Default::default());
+    let mut by_id = HashMap::with_capacity(responses.len());
     for response in responses {
         if let Some(earlier) = by_id.insert(key(&response.id), response) {
             let message = format!("duplicate RPC batch response ID: {}", earlier.id);

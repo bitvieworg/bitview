@@ -1,4 +1,5 @@
 use std::{
+    collections::HashSet,
     hash::{Hash, Hasher},
     sync::Arc,
 };
@@ -6,7 +7,6 @@ use std::{
 use bitview_error::Result;
 use bitview_primitives::{AddressBytes, Sats, TagHasher, TxOut, Txid, TxidPrefix, Vout};
 use bitview_api::AddressMempoolStats;
-use rustc_hash::FxHashSet;
 
 use crate::{
     PendingView, PublishedTx, ReadOnlyState,
@@ -43,7 +43,7 @@ impl PendingUtxos {
     pub fn spends(&self) -> Spends<'_> {
         Spends {
             pending: self,
-            met: FxHashSet::default(),
+            met: HashSet::new(),
         }
     }
 }
@@ -51,7 +51,7 @@ impl PendingUtxos {
 /// The pending spenders of the outpoints asked about, met so far.
 pub struct Spends<'a> {
     pending: &'a PendingUtxos,
-    met: FxHashSet<Txid>,
+    met: HashSet<Txid>,
 }
 
 impl Spends<'_> {

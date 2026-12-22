@@ -1,12 +1,12 @@
 //! Permanent observations of the block this server expected, never reconstructed on reads.
 
 use std::{
+    collections::HashMap,
     sync::{Arc, atomic::{AtomicU64, Ordering}},
     time::{Duration, Instant},
 };
 
 use bitview_primitives::{BlockHash, Height, Sats, Timestamp, Txid, Vout, Weight};
-use rustc_hash::FxHashMap;
 
 use crate::{ReadOnlyMempool, ReadOnlyState};
 
@@ -83,7 +83,7 @@ pub struct MinedBlock {
     /// Includes coinbase at position zero; its fee is zero.
     pub transactions: Vec<MinedTransaction>,
     /// Input outpoint -> zero-based position of its mined spender (coinbase excluded).
-    pub spends: FxHashMap<(Txid, Vout), u16>,
+    pub spends: HashMap<(Txid, Vout), u16>,
 }
 
 pub struct MinedTransaction {

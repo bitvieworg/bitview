@@ -1,8 +1,7 @@
-use std::sync::Arc;
+use std::{hash::RandomState, sync::Arc};
 
 use bitview_primitives::{AddressBytes, TxOut};
 use bitview_api::AddressMempoolStats;
-use rapidhash::fast::RandomState;
 
 use crate::stores::{cow::CowMap, tx_store::TxRecord};
 

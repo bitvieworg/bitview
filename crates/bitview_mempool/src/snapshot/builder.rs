@@ -2,15 +2,14 @@
 //! its lifetime, as a component unchanged since the last rebuild keeps its linearization.
 
 use std::{
-    hash::{BuildHasher, Hash, Hasher},
+    hash::{BuildHasher, Hash, Hasher, RandomState},
     mem,
 };
 
 use bitview_cpfp::Cluster;
 use bitview_primitives::{Txid, Weight};
 use hashbrown::{HashTable, hash_table::Entry};
-use rapidhash::fast::RandomState;
-use rustc_hash::{FxBuildHasher, FxHashMap};
+use rustc_hash::FxHashMap;
 use smallvec::SmallVec;
 
 use super::{SnapTx, Snapshot, TxIndex, cluster, partition::Chunks};
@@ -30,7 +29,7 @@ type MemberId = (Txid, Weight, i64);
 #[derive(Default)]
 pub struct ChunkCache {
     entries: HashTable<CacheEntry>,
-    hasher: FxBuildHasher,
+    hasher: RandomState,
 }
 
 struct CacheEntry {

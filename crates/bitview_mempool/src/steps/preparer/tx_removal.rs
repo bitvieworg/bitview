@@ -1,6 +1,8 @@
 //! Why a tx left the mempool between two pull cycles. The diff that
 //! produces one [`TxRemoval`] per loser lives in [`super::prepare`].
 
+use std::collections::HashMap;
+
 use bitview_primitives::Txid;
 
 /// `Replaced` = a new or mined transaction conflicts with this transaction or evicted an
@@ -40,7 +42,7 @@ impl TxRemoval {
         if next.is_empty() {
             return;
         }
-        let positions: rapidhash::RapidHashMap<_, _> = removals
+        let positions: HashMap<_, _> = removals
             .iter()
             .enumerate()
             .map(|(i, (key, _))| (*key, i))
