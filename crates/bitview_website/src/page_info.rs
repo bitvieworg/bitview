@@ -56,8 +56,8 @@ pub(crate) fn twin_page(address: &str) -> Option<&str> {
 struct Source {
     title: String,
     description: String,
-    /// Its own address, which its preview and its twin go by, and its canonical unless it's a page's section.
-    canonical: String,
+    /// Its own address in full: its canonical, unless it's a section of a page.
+    address: String,
     json_ld: String,
     markdown: String,
     image: Option<String>,
@@ -84,7 +84,7 @@ impl From<Written> for Source {
         Self {
             title: written.title,
             description: written.description,
-            canonical: written.canonical,
+            address: written.canonical,
             json_ld: written.json_ld.to_string(),
             markdown: written.markdown,
             image,
@@ -452,8 +452,8 @@ impl Page {
     /// A page's content as written into its folder's index, and its validators: the page's from the index's hash and
     /// what is written in, so no page is rendered to name it. `whole` is the page it's a section of, if it is one.
     fn new(source: Source, whole: Option<&str>, template_hash: &str, image: Option<&str>) -> Self {
-        let mut head = head(&source.title, &source.description, Some(&source.canonical), whole, image);
-        let twin = escape(&twin(&source.canonical));
+        let mut head = head(&source.title, &source.description, Some(&source.address), whole, image);
+        let twin = escape(&twin(&source.address));
         // JSON inside a script is raw text: escaping '<' prevents any case of </script> ending it.
         let json = source.json_ld.replace('<', "\\u003c");
         head.push_str(&format!(
