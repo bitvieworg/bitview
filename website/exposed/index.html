@@ -1377,7 +1377,7 @@
         <div class="sea" id="sea"><div class="plot" id="env" role="img" aria-label="Every bitcoin week by week since January 2009: the bitcoin whose key or script is on the chain above the line, by kind of address, and the hidden rest below it"></div><p class="ways" aria-hidden="true"><span class="way-of">exposed</span><span class="way-of">hidden</span></p></div>
         <p class="hue" id="hue" aria-hidden="true">&nbsp;</p>
         </div>
-        <div class="after"><p class="not"><b class="x">Exposed</b> means the chain shows the coins' public key or spending script; <b class="h">hidden</b>, only a fingerprint of it. Exposed doesn't mean lost or stolen, and no machine can break a key today.</p><p class="tolist"><span class="go"><a href="/exposed/what-to-do/">What to do ↓</a><a href="#onpage">All questions ↓</a></span></p></div>
+        <div class="after"><p class="not"><b class="x">Exposed</b> means the chain shows the coins' public key or spending script; <b class="h">hidden</b>, that the address has shown only a fingerprint of it. Exposed doesn't mean lost or stolen, and no machine can break a key today.</p><p class="tolist"><span class="go"><a href="/exposed/what-to-do/">What to do ↓</a><a href="#onpage">All questions ↓</a></span></p></div>
         <!-- Yours: how the address starts and whether it has sent, answered in one sentence before the table of every
              kind. Nothing tapped leaves the page. -->
         <div class="check" id="check" role="group" aria-labelledby="check-head">
@@ -1675,7 +1675,7 @@
             <li class="x"><b>Paid.</b> The chain holds the key itself. <b class="x">Exposed</b> from the first payment.</li>
           </ol>
         </figure>
-        <p class="sub">To check an address, paste it into <a href="/explorer/">Bitview's block explorer</a>: it's marked “Key exposed” once its key is shown.</p>
+        <p class="sub">To check an address, paste it into <a href="/explorer/">Bitview's block explorer</a>. “Key exposed” there means its key is shown. No mark doesn't prove it's hidden: the key can be shown elsewhere <a href="#elsewhere">↓</a>.</p>
         <p class="sub" id="elsewhere">A key can be shown outside its address too. If the same key is behind another address that has spent, the key is public, though this page counts the address that hasn't spent as hidden. And if you gave an app your wallet's master public key (an “xpub”), for example to track your balance, that app can see the keys of every address in that account, so to that app all of those coins are exposed.</p>
       </section>
 
@@ -1691,7 +1691,7 @@
         <!-- One plan, a line a case, all three drawn alike: exposed, hidden, and the fix that lasts. -->
         <ul class="lines plan">
           <li id="advice"><b class="x">If it's exposed:</b> move all the coins to a fresh address from your wallet's Receive (not one starting bc1p; a wallet that offers only those often lets you pick another kind in its settings). Its key stays off the chain until you spend, so there's nothing to break. Send nothing more to the old one.</li>
-          <li><b class="h">If it's hidden:</b> it's safe at rest today. When you spend, move everything out at once: what stays behind is exposed.</li>
+          <li><b class="h">If its key has never been shown,</b> here or behind another address: there's nothing to break today. When you spend, move everything out at once: what stays behind is exposed.</li>
           <li><b>Later, everyone:</b> once a quantum-safe kind of address exists, every coin, hidden or not, should move into it. <a href="/exposed/fixing/">Where that stands ↓</a> <a href="/exposed/freeze/">What happens to coins left behind ↓</a></li>
         </ul>
         <p class="sub">If an exchange or a fund holds your coins, they sit at its addresses, and moving them is up to it.</p>
@@ -2049,8 +2049,8 @@
         const what = kinds === "p2pkh" ? "its key" : "its key or script", n = kinds ? held : null, at = ` at addresses starting ${STARTS[kinds]}`;
         if (kinds === "p2tr") return `<b class="x">Exposed.</b> A Taproot address holds its key itself, shown from its first payment${n ? `, as for all ${n.all} BTC${at}` : ""}.`;
         if (sent === "yes") return `<b class="x">Exposed</b>, if coins remain: sending showed ${what} for good${n ? `, as for ${n.up} of the ${n.all} BTC${at}` : ""}.`;
-        if (sent === "no") return `<b class="h">Hidden</b>${kinds ? "" : ", unless it starts with bc1p"}: never having sent, it shows only a fingerprint of ${what}${n ? `, as for ${n.down} of the ${n.all} BTC${at}` : ""}.`;
-        if (kinds) return `<b>Only if it has sent coins:</b> sending shows ${what}, being paid never does${n ? `. Of the ${n.all} BTC${at}, ${n.up} is exposed` : ""}.`;
+        if (sent === "no") return `<b class="h">Hidden</b>, unless ${kinds ? "" : "it starts with bc1p or "}its key was shown elsewhere <a href="#elsewhere">↓</a>: never having sent, the address itself shows only a fingerprint of ${what}${n ? `, as for ${n.down} of the ${n.all} BTC${at}` : ""}.`;
+        if (kinds) return `<b>Only if it has sent coins, or its key was shown elsewhere</b> <a href="#elsewhere">↓</a>: sending shows ${what}, being paid never does${n ? `. Of the ${n.all} BTC${at}, ${n.up} is exposed` : ""}.`;
         return $("yours").innerHTML;
       };
       /** @type {Record<string, { all: string, up: string, down: string }> | null} */
