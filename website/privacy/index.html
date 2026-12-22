@@ -301,8 +301,8 @@
 
       <h2 id="nothing-asked">Using Bitview asks nothing about you</h2>
       <p>
-        There are no accounts, API keys, cookies, ads, trackers or analytics scripts. A request carries only what it asks
-        for, in its path and query: series ids, ranges, block hashes, transaction ids or addresses.
+        Bitview uses no accounts, API keys, cookies, ads, trackers or analytics scripts. A request's URL holds only what it
+        asks for, in its path and query: series ids, ranges, block hashes, transaction ids or addresses.
       </p>
 
       <h2 id="request-logs">Request logs</h2>
@@ -312,7 +312,8 @@
         the request.
       </p>
       <p>
-        The lines are kept in daily files on the server, which deletes files older than seven days every day.
+        The lines are kept in daily files on the server, which deletes files older than seven days every day. To find
+        a fault, some are kept longer: those written just before a crash, and any copied out to study.
         The last 1,000 lines are also public, on the <a href="/logs/">Logs</a> page and at
         <code>/api/server/logs</code>, so anything in a path or query, an address for example, can be seen there.
       </p>
@@ -354,7 +355,7 @@
       </p>
       <ul>
         <li>A path is counted by its route, such as <code>/api/address/:address/txs</code>, never by what it holds.</li>
-        <li>Never published: IP addresses, full user agents, networks (ASNs), query strings or what anyone looked up.</li>
+        <li>The counts never include: IP addresses, full user agents, networks (ASNs), query strings or what anyone looked up.</li>
       </ul>
 
       <h2 id="browser">In your browser</h2>
@@ -374,8 +375,9 @@
 
       <h2 id="sharing">Sharing</h2>
       <p>
-        Nothing is sold. Apart from the providers and counts named above, nothing is shared, and beyond the logs and emails above,
-        nothing is kept to share.
+        Nothing is sold. Apart from the providers, public log lines and counts named above, nothing is shared. A transaction you
+        send through Bitview goes to the Bitcoin network, for everyone to see. Beyond the logs, counts and emails above,
+        Bitview keeps nothing.
       </p>
 
       <h2 id="contact">Changes and contact</h2>
