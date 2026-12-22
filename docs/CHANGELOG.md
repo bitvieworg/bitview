@@ -55,6 +55,10 @@ All notable changes to Bitview will be documented in this file.
 
 ### Fixes
 
+- The fee the front page and Explorer show is the server's recommendation (`/api/v1/fees/precise`), "likely in 1–2
+  blocks", not the next projected block's cheapest "getting you in": on blocks 980,014 to 981,157, a fixed
+  0.2 sat/vB would have entered 31% of blocks and 1.5 sat/vB 84% (empty blocks counted as misses). A waiting
+  transaction paying less than that says so, and what more it would take.
 - Growth on a short phone screen: the caution under the chart no longer runs through the years (the chart's foot
   drops to make room), and a held read-out stays under the headline instead of covering the page's name.
 - Never: a held chart no longer puts a second price tag and a dashed line at the finger's height; the line under
