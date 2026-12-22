@@ -1694,14 +1694,15 @@
             : `<input name="${name}" ${p.required ? `value="${value}" required ` : ""}placeholder="${value || escape(kind(schema))}" autocomplete="off" autocapitalize="off" spellcheck="false" />`;
           return `<label><span>${escape(p.name)}</span>${field}</label>`;
         });
-        const { type, media } = answer(operation), sample = exampleOf(media);
-        const shown = sample === undefined ? "" : type?.includes("json") ? paint(JSON.stringify(sample, null, 2)) : escape(String(sample));
+        const { type, media } = answer(operation), sample = exampleOf(media), runs = operation.method === "get";
+        // Where an example would stand, a GET that needs nothing is asked as it is drawn: the chain's answer, not a schema's.
+        const live = runs && sample !== undefined && !operation.parameters.some((p) => p.required);
+        const shown = sample === undefined ? "" : live ? "…" : type?.includes("json") ? paint(JSON.stringify(sample, null, 2)) : escape(String(sample));
         const example = media.example !== undefined || media.examples ? "An example of its answer" : `An example ${resolve(media.schema ?? {}).named ?? kind(media.schema ?? {})}`;
-        const runs = operation.method === "get";
-        return `<form class="try" data-id="${escape(operation.id)}">
+        return `<form class="try" data-id="${escape(operation.id)}"${live ? " data-live" : ""}>
           ${inputs.length ? `<div class="takes">${inputs.join("")}</div>` : ""}
           <div class="code"><pre class="command"></pre><button class="small" type="button" data-copy>Copy</button></div>
-          <div class="ran">${runs ? `<button class="small" type="submit">Run</button>` : ""}<output>${runs ? (shown ? escape(example) : "") : "Not run from this page: copy the command to send it"}</output></div>
+          <div class="ran">${runs ? `<button class="small" type="submit">Run</button>` : ""}<output>${runs ? (shown && !live ? escape(example) : "") : "Not run from this page: copy the command to send it"}</output></div>
           <div class="code"${shown ? "" : " hidden"}><pre class="answer" tabindex="0" role="group" aria-label="${escape(`The answer of ${operation.summary ?? operation.path}`)}">${shown}</pre></div>
         </form>`;
       }
@@ -1770,7 +1771,10 @@
         try {
           if (open !== drawn) {
             main.innerHTML = open ? group(open) : introduction();
-            for (const form of main.querySelectorAll("form")) command(form);
+            for (const form of main.querySelectorAll("form")) {
+              command(form);
+              if (form.hasAttribute("data-live")) form.requestSubmit();
+            }
             drawn = open;
             const target = at && document.getElementById(at);
             if (target) target.scrollIntoView();
