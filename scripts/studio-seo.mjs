@@ -171,11 +171,11 @@ const layerLine = (layer) => layer.label ?? layer.series ?? (layer.formula ? `Fo
 const pageFacts = {
   home: { address: "/", title: STUDIO_TITLE, description: STUDIO_DESCRIPTION },
   sections: [...book.sections].map(([key, address]) => {
-    const path = JSON.parse(key), info = sectionInfo(path, labels, [...children.get(key).values()]);
+    const path = JSON.parse(key), info = sectionInfo(path, labels, [...children.get(key).values()], book.sections);
     return { address, title: info.title, description: info.description, heading: path.length ? shownStep(labels, path) : "Studio presets" };
   }),
   presets: presets.map((preset, i) => {
-    const info = presetInfo(preset, labels), { index, series, urpd } = presetData(preset, client.series);
+    const info = presetInfo(preset, labels, presets), { index, series, urpd } = presetData(preset, client.series);
     return { address: book.presets[i], title: info.title, description: info.description, name: preset.t, layers: preset.c.layers.map(layerLine), index, series, urpd };
   }),
 };

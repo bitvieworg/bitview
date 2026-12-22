@@ -437,6 +437,13 @@ stopOnProblems();
 /** Whether a post has addresses of its own below its page: one for each of its parts (its h2s), or, with none now, the
  * ones it had (its page info, kept by home.mjs for them). @param {Post} post */
 const listed = (post) => post.blocks.some((b) => b.tag === "h2") || existsSync(join(REPO, "website/blog", post.slug, "page-info.json.gz"));
+/** A post as a search engine reads an article: the one JSON-LD its page has. Its image in a list, so its card stays the
+ * one bitviewd makes for the address (page_info.rs takes over one named alone). @param {Post} post @param {string} url */
+const posting = (post, url) => {
+  const bitview = { "@type": "Organization", name: "Bitview", url: ORIGIN };
+  return JSON.stringify({ "@context": "https://schema.org", "@type": "BlogPosting", headline: post.title, description: post.short, url, mainEntityOfPage: url,
+    image: [cardOf(post)], datePublished: post.published, dateModified: post.updated, author: bitview, publisher: bitview }).replaceAll("<", "\\u003c");
+};
 /**
  * A page's head: what it is, how a link to it previews, its faces and style. `image`: its share card, 1200×630.
  * A post with addresses below it (`listed`), `/blog/<slug>/<part>/`: its head's words then sit in the slot the server
@@ -456,7 +463,8 @@ ${parts ? `    <meta name="routes" content="listed" />
     <meta property="og:url" content="${url}" />
     <meta property="og:title" content="${escape(title)}" />
     <meta property="og:description" content="${escape(description)}" />
-${parts ? `    <!-- /page-info-head -->
+${post ? `    <script type="application/ld+json">${posting(post, url)}</script>
+` : ""}${parts ? `    <!-- /page-info-head -->
 ` : ""}    <meta name="color-scheme" content="light dark" />
     <meta name="theme-color" content="#ffffff" media="(prefers-color-scheme: light)" />
     <meta name="theme-color" content="#0d0e11" media="(prefers-color-scheme: dark)" />
