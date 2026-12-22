@@ -11,7 +11,6 @@ mod day_models;
 mod dependencies;
 mod import;
 mod metrics;
-mod part;
 mod realized;
 mod section;
 mod sources;

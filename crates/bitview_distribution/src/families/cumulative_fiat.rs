@@ -1,7 +1,7 @@
 use bitview_plugin_mappings::Vecs as MappingsVecs;
 use bitview_traversable::Traversable;
 use bitview_vecs::{
-    CumulativeSource, FiatType, LazyFiatPerBlockCumulativeWithSums, LazyWindowStartVec,
+    CumulativeSource, LazyFiatPerBlockCumulativeWithSums, LazyWindowStartVec,
     shapes::Windows,
 };
 use bitview_error::Result;
@@ -10,14 +10,14 @@ use vecdb::{Database, Rw, StorageMode};
 
 /// One cohort's fiat flow, stored as its running total `{name}_cumulative_cents`.
 #[derive(Traversable)]
-pub struct CumulativeFiat<C: FiatType = Cents, M: StorageMode = Rw> {
+pub struct CumulativeFiat<M: StorageMode = Rw> {
     #[traversable(flatten)]
-    value: LazyFiatPerBlockCumulativeWithSums<C>,
+    value: LazyFiatPerBlockCumulativeWithSums<Cents>,
     #[traversable(hidden)]
-    pub stored: CumulativeSource<C, M>,
+    pub stored: CumulativeSource<Cents, M>,
 }
 
-impl<C: FiatType> CumulativeFiat<C> {
+impl CumulativeFiat {
     pub fn import(
         db: &Database,
         name: &str,
@@ -42,7 +42,7 @@ impl<C: FiatType> CumulativeFiat<C> {
     }
 
     #[inline(always)]
-    pub fn push_block(&mut self, value: C) {
+    pub fn push_block(&mut self, value: Cents) {
         self.stored.push_block(value);
     }
 }

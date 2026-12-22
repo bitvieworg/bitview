@@ -14,6 +14,8 @@ mod price_times;
 pub use price_times::PriceTimesRatio;
 mod quotient;
 pub use quotient::Quotient;
+mod remainder_share;
+pub use remainder_share::RemainderShare;
 mod side_share;
 pub use side_share::SideShare;
 mod relative_change;

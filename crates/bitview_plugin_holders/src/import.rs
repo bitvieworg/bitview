@@ -36,6 +36,7 @@ impl Vecs {
             mappings,
             windows,
             spot: &spot,
+            all_supply: supply,
             cost_basis,
             under_1h_volume: under_1h.activity.transfer_volume.cents.cumulative_source(),
             under_1h_value_destroyed: under_1h.realized.value_destroyed.stored.cumulative_source(),

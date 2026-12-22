@@ -146,12 +146,12 @@ pub struct BalanceRealized<M: StorageMode = Rw> {
     /// immediately before that input is applied: spending value minus creation-date value,
     /// counted only for profitable spends.
     #[traversable(lead = leads::REALIZED_PROFIT)]
-    pub profit: CumulativeFiat<Cents, M>,
+    pub profit: CumulativeFiat<M>,
     /// Loss realized by the band's spends, each attributed by its address's balance immediately
     /// before that input is applied: creation-date value minus spending value, counted only for
     /// losing spends.
     #[traversable(lead = leads::REALIZED_LOSS)]
-    pub loss: CumulativeFiat<Cents, M>,
+    pub loss: CumulativeFiat<M>,
 }
 
 impl BalanceVecs {

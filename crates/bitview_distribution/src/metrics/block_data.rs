@@ -1,4 +1,4 @@
-use bitview_primitives::{Cents, CentsSats, CentsSigned, Sats};
+use bitview_primitives::{Cents, CentsSats, Sats};
 
 #[derive(Clone, Default)]
 pub struct RealizedBlockData {
@@ -7,7 +7,6 @@ pub struct RealizedBlockData {
     pub cap: Cents,
     pub profit: Cents,
     pub loss: Cents,
-    pub(crate) net_pnl: CentsSigned,
     pub(crate) value_destroyed: Cents,
 }
 

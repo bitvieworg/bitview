@@ -4,7 +4,7 @@ use bitview_plugin::{ComputePlugin, UpdateContext, compute_items};
 use bitview_traversable::Traversable;
 use bitview_error::Result;
 use bitview_primitives::{Height, Version};
-use vecdb::{AnyStoredVec, AnyVec, ReadableCloneableVec, ReadableVec};
+use vecdb::{AnyStoredVec, ReadableCloneableVec};
 
 use crate::{Dependencies, Vecs, day_models, section::Rest, sources::Sources};
 
@@ -15,21 +15,16 @@ impl ComputePlugin for Vecs {
         let exit = context.exit();
         let sources = Sources::new(deps.age);
         let spot = &deps.price.spot.cents.height;
-        let inputs = Inputs::new(
-            Version::ONE,
-            [spot as &dyn AnyVec].into_iter().chain(sources.vectors()),
-        );
+        let inputs = Inputs::new(Version::ONE, sources.vectors());
         let range = inputs.prepare(self.state_vecs_mut(), usize::from(deps.from), exit)?;
         let (start, end) = (range.start, range.end);
         if end == 0 {
             return Ok(());
         }
         for chunk in write_chunks(range) {
-            let rows = sources.collect(chunk.start, chunk.end);
-            let spots = spot.collect_range_at(chunk.start, chunk.end);
-            for (row, &spot) in rows.iter().zip(&spots) {
+            for row in sources.collect(chunk.start, chunk.end) {
                 for id in AgeAggregateId::ALL {
-                    id.select_mut(&mut self.columns).push(id.select(row), spot);
+                    id.select_mut(&mut self.columns).push(id.select(&row));
                 }
             }
             write_locked(self.state_vecs_mut(), exit)?;
@@ -38,12 +33,9 @@ impl ComputePlugin for Vecs {
                 self.db.flush();
             }
         }
-        let all_capital = self.columns.all.cap.read_only_boxed_clone();
         self.cohorts.par_try_update(&Rest {
             from: Height::from(start),
             columns: &self.columns,
-            all_supply: deps.all_supply,
-            all_capital: &all_capital,
             spot,
             exit,
         })?;

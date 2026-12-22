@@ -1,10 +1,10 @@
 use bitview_cohort::AgeAggregateId;
-use bitview_primitives::{CoinDays, Count, PartsPerMillionSigned32};
+use bitview_primitives::{CoinDays, Count};
 use bitview_traversable::Traversable;
-use bitview_vecs::{CachedSeries, CumulativeState, IndexSources, import_cached, ops::Quotient};
+use bitview_vecs::{CachedSeries, CumulativeState, IndexSources, import_cached};
 use bitview_error::Result;
-use bitview_primitives::{Cents, CentsSigned, Sats, Version};
-use vecdb::{AnyVec, BinaryTransform, Database, ReadableVec, Rw, StorageMode, WritableVec};
+use bitview_primitives::{Cents, Sats, Version};
+use vecdb::{AnyVec, Database, ReadableVec, Rw, StorageMode, WritableVec};
 
 use crate::accounting::AccountingTotals;
 
@@ -29,7 +29,6 @@ pub(crate) struct Columns<M: StorageMode = Rw> {
     pub price: CachedSeries<Cents, M>,
     pub capitalized_price: CachedSeries<Cents, M>,
     pub peak_regret: CachedSeries<Cents, M>,
-    pub nupl: CachedSeries<PartsPerMillionSigned32, M>,
     pub cap_profit: CachedSeries<Cents, M>,
     pub cap_loss: CachedSeries<Cents, M>,
     peak: M::WriteOnly<CumulativeState<Cents>>,
@@ -141,7 +140,6 @@ impl Columns {
                 version,
                 indexes,
             )?,
-            nupl: import_cached(db, &id.metric_name("nupl_ppm"), version + Version::ONE, indexes)?,
             cap_profit: import_cached(
                 db,
                 &id.metric_name("realized_cap_in_profit_cents"),
@@ -157,7 +155,7 @@ impl Columns {
             peak: Default::default(),
         })
     }
-    pub fn push(&mut self, d: &AccountingTotals, spot: Cents) {
+    pub fn push(&mut self, d: &AccountingTotals) {
         let peak = self.peak.accumulate(
             self.peak_regret.len(),
             || self.peak_regret.collect_last(),
@@ -184,9 +182,6 @@ impl Columns {
         self.capitalized_price
             .push(d.capitalized_cap_raw.capitalized_price(d.cap_raw));
         self.peak_regret.push(peak);
-        let net_pnl = CentsSigned::from_difference(d.unrealized_profit, d.unrealized_loss);
-        self.nupl
-            .push(Quotient::apply(net_pnl, d.supply.value_at(spot)));
         // The bands' capitals, each rounded once from its exact sum.
         self.cap_profit.push(d.capital_profit);
         self.cap_loss.push(d.capital_loss);

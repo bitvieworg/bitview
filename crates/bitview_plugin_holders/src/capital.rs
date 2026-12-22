@@ -2,117 +2,53 @@ use bitview_primitives::leads;
 use std::ops::Deref;
 
 use bitview_cohort::AgeAggregateId;
-use bitview_primitives::PartsPerMillion32;
-use bitview_distribution::metrics::holding;
+use bitview_distribution::metrics::holding::{Capital, Share};
 use bitview_traversable::Traversable;
-use bitview_vecs::{
-    LazyFiatPerBlock, LazyRollingDeltasFiatFromHeight, PercentPerBlock,
-    ops::{Quotient, SideShare},
-};
-use bitview_error::Result;
-use bitview_primitives::Version;
-use vecdb::{ComputeVec, Rw, StorageMode};
 
-use crate::{
-    part::import_part,
-    section::{CohortCompute, Imports, Section},
-};
-
-/// A holder group's capital, its parts' shares stored.
-pub type Capital<M = Rw> = holding::Capital<PercentPerBlock<PartsPerMillion32, M>>;
+use crate::section::{Imports, ViewSection};
 
 /// The capital of a cohort but all, beside its share of all capital (all's is 100%).
-#[derive(Traversable)]
-pub struct SharedCapital<M: StorageMode = Rw> {
+#[derive(Clone, Traversable)]
+pub struct SharedCapital {
     #[traversable(flatten)]
-    pub capital: Capital<M>,
+    pub capital: Capital,
     /// Share of all capital.
     #[traversable(lead = leads::CAPITAL_SHARE)]
-    pub share: PercentPerBlock<PartsPerMillion32, M>,
+    pub share: Share,
 }
 
-impl Section for Capital {
-    fn import(id: AgeAggregateId, cx: &Imports) -> Result<Self> {
-        let Imports {
-            db,
-            v,
-            mappings,
-            windows,
-            ..
-        } = *cx;
+impl ViewSection for Capital {
+    fn build(id: AgeAggregateId, cx: &Imports) -> Self {
         let c = id.select(cx.columns);
-        let fiat = |metric: &str, source| {
-            LazyFiatPerBlock::from_cents_source(&id.metric_name(metric), v, source, mappings)
-        };
-        let part = |metric: &str, source| {
-            import_part(
-                db,
-                &id.metric_name(metric),
-                v,
-                mappings,
-                fiat(metric, source),
-            )
-        };
-        Ok(Self {
-            total: fiat("capital", &c.cap),
-            realized_cap: fiat("realized_cap", &c.cap),
-            in_profit: part("capital_in_profit", &c.cap_profit)?,
-            in_loss: part("capital_in_loss", &c.cap_loss)?,
-            delta: LazyRollingDeltasFiatFromHeight::new(
-                &id.metric_name("capital_delta"),
-                v + Version::TWO,
-                &c.cap,
-                windows,
-                mappings,
-            ),
-        })
-    }
-    fn compute(&mut self, cx: &CohortCompute) -> Result<()> {
-        let CohortCompute { from, c, exit, .. } = *cx;
-        self.in_profit
-            .share
-            .fixed
-            .height
-            .compute_binary::<_, _, SideShare<PartsPerMillion32>>(from, &c.cap_profit, &c.cap_loss, exit)?;
-        self.in_loss
-            .share
-            .fixed
-            .height
-            .compute_binary::<_, _, SideShare<PartsPerMillion32>>(from, &c.cap_loss, &c.cap_profit, exit)?;
-        Ok(())
+        Capital::new(
+            |metric: &str| id.metric_name(metric),
+            cx.v,
+            &c.cap,
+            &c.cap_profit,
+            &c.cap_loss,
+            cx.mappings,
+            cx.windows,
+        )
     }
 }
 
-impl<M: StorageMode> Deref for SharedCapital<M> {
-    type Target = Capital<M>;
-    fn deref(&self) -> &Capital<M> {
+impl Deref for SharedCapital {
+    type Target = Capital;
+    fn deref(&self) -> &Capital {
         &self.capital
     }
 }
 
-impl Section for SharedCapital {
-    fn import(id: AgeAggregateId, cx: &Imports) -> Result<Self> {
-        Ok(Self {
-            capital: Capital::import(id, cx)?,
-            share: PercentPerBlock::import(
-                cx.db,
-                &id.metric_name("capital_share"),
-                cx.v,
-                cx.mappings,
-            )?,
-        })
-    }
-    fn compute(&mut self, cx: &CohortCompute) -> Result<()> {
-        self.capital.compute(cx)?;
-        self.share
-            .fixed
-            .height
-            .compute_binary::<_, _, Quotient<PartsPerMillion32>>(
-                cx.from,
-                &cx.c.cap,
-                cx.all_capital,
-                cx.exit,
-            )?;
-        Ok(())
+impl ViewSection for SharedCapital {
+    fn build(id: AgeAggregateId, cx: &Imports) -> Self {
+        Self {
+            capital: Capital::build(id, cx),
+            share: cx.share_of_all(
+                id,
+                "capital_share",
+                &id.select(cx.columns).cap,
+                &cx.columns.all.cap,
+            ),
+        }
     }
 }

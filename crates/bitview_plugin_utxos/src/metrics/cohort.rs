@@ -78,11 +78,11 @@ pub struct RealizedVecs<M: StorageMode = Rw> {
     /// Profit realized by the cohort's outputs: spending value minus
     /// creation-date value, counted only for profitable spends.
     #[traversable(lead = leads::REALIZED_PROFIT)]
-    pub profit: CumulativeFiat<Cents, M>,
+    pub profit: CumulativeFiat<M>,
     /// Loss realized by the cohort's outputs: creation-date value minus
     /// spending value, counted only for losing spends.
     #[traversable(lead = leads::REALIZED_LOSS)]
-    pub loss: CumulativeFiat<Cents, M>,
+    pub loss: CumulativeFiat<M>,
 }
 
 impl CohortVecs {

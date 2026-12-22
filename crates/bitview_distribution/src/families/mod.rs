@@ -12,7 +12,7 @@ mod supply;
 pub use count_with_deltas::CountWithDeltas;
 pub use cumulative_fiat::CumulativeFiat;
 pub use cumulative_quantity::CumulativeQuantity;
-pub use cumulative_value::CumulativeValue;
+pub use cumulative_value::{CumulativeValue, CumulativeValueCents};
 pub use fiat::Fiat;
 pub use supply::Supply;
 

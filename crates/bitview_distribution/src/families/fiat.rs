@@ -1,6 +1,6 @@
 use bitview_plugin_mappings::Vecs as MappingsVecs;
 use bitview_traversable::Traversable;
-use bitview_vecs::{CachedSeries, FiatType, LazyFiatPerBlock};
+use bitview_vecs::{CachedSeries, LazyFiatPerBlock};
 use bitview_error::Result;
 use bitview_primitives::{Cents, Version};
 use vecdb::{Database, Rw, StorageMode, WritableVec};
@@ -9,14 +9,14 @@ use super::import_stored;
 
 /// One cohort's fiat amount, stored in cents as `{name}_cents` and shown in every fiat unit.
 #[derive(Traversable)]
-pub struct Fiat<C: FiatType = Cents, M: StorageMode = Rw> {
+pub struct Fiat<M: StorageMode = Rw> {
     #[traversable(flatten)]
-    value: LazyFiatPerBlock<C>,
+    value: LazyFiatPerBlock<Cents>,
     #[traversable(hidden)]
-    pub stored: CachedSeries<C, M>,
+    pub stored: CachedSeries<Cents, M>,
 }
 
-impl<C: FiatType> Fiat<C> {
+impl Fiat {
     pub(crate) fn import(
         db: &Database,
         name: &str,
@@ -29,7 +29,7 @@ impl<C: FiatType> Fiat<C> {
     }
 
     #[inline(always)]
-    pub(crate) fn push(&mut self, value: C) {
+    pub(crate) fn push(&mut self, value: Cents) {
         self.stored.push(value);
     }
 }

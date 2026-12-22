@@ -1,12 +1,10 @@
 use bitview_cohort::AgeAggregateId;
 use bitview_plugin_mappings::Vecs as MappingsVecs;
-use bitview_primitives::{BoundedRatio, PartsPerMillion32, PartsPerMillionSigned32};
+use bitview_primitives::{BoundedRatio, PartsPerMillion32};
 use bitview_traversable::Traversable;
 use bitview_urpd::CostBasisVecs;
 use bitview_vecs::{
-    CachedSeries, LazyFiatPerBlock, LazyIndexedVec, LazyPercentPerBlock,
-    LazyRollingDeltasAmountFromHeight, LazyRollingDeltasFiatFromHeight, LazySpotValuePerBlock,
-    LazyWindowStartVec,
+    LazyIndexedVec, LazySpotValuePerBlock, LazyWindowStartVec,
     ops::{Quotient, SideShare},
     shapes::Windows,
 };
@@ -16,11 +14,8 @@ use vecdb::{
     BinaryTransform, Database, ReadableBoxedVec, ReadableCloneableVec, Rw, StorageMode,
 };
 
-use super::holding::{Capital, Part, Supply, Unrealized, net_pnl_source};
+use super::holding::{Capital, Share, StoredSide, Supply, Unrealized};
 use crate::WeightedCohortSources;
-
-/// A share, in parts per million of its whole, as a holder group's: of the same amounts, the same value.
-type Share = LazyPercentPerBlock<PartsPerMillion32>;
 
 /// A holder group's weighted coins (awake, mobile) in the group's own layout: each age range's
 /// stock amounts (supply, capital, unrealized profit and loss) weighted by its model weight,
@@ -45,7 +40,7 @@ pub struct WeightedCohort<M: StorageMode = Rw> {
 #[derive(Clone, Traversable)]
 pub struct SharedSupply {
     #[traversable(flatten)]
-    pub supply: Supply<Share>,
+    pub supply: Supply,
     /// Share of the holder group's unspent supply that the weighted coins are; undefined (null)
     /// without supply.
     #[traversable(lead = "Supply share: of the bitcoin a group holds, the part judged to take part in the economy at the time.")]
@@ -56,7 +51,7 @@ pub struct SharedSupply {
 #[derive(Clone, Traversable)]
 pub struct SharedCapital {
     #[traversable(flatten)]
-    pub capital: Capital<Share>,
+    pub capital: Capital,
     /// Share of the holder group's capital that the weighted coins' is; undefined (null)
     /// without capital.
     #[traversable(lead = "Capital share: of the money paid for the bitcoin a group holds, the part in coins judged to take part in the economy at the time.")]
@@ -94,13 +89,6 @@ impl WeightedCohort {
             mappings,
             spot,
         );
-        let profit_sats = LazyIndexedVec::new(
-            &name("supply_in_profit_sats_source"),
-            version,
-            supply_sats,
-            loss_sats,
-            |_, supply: Sats, in_loss: Sats| supply - in_loss,
-        );
         let supply_in_loss_share = LazyIndexedVec::new(
             &name("supply_in_loss_share_bounded"),
             version,
@@ -110,35 +98,18 @@ impl WeightedCohort {
         )
         .read_only_boxed_clone();
         // Each part's share of the supply, as a holder group's.
-        let spot_part = |metric: &str, sats: &ReadableBoxedVec<Height, Sats>| Part {
-            value: LazySpotValuePerBlock::from_sats_source(
-                &name(metric),
+        let supply = SharedSupply {
+            supply: Supply::new(
+                name,
                 version,
-                sats,
+                total,
+                supply_sats,
+                loss_sats,
+                StoredSide::Loss,
                 mappings,
+                window_starts,
                 spot,
             ),
-            share: Share::from_ratio::<Sats, Sats, Quotient<PartsPerMillion32>>(
-                &format!("{}_share", name(metric)),
-                version,
-                sats,
-                supply_sats,
-                mappings,
-            ),
-        };
-        let supply = SharedSupply {
-            supply: Supply {
-                total,
-                in_profit: spot_part("supply_in_profit", &profit_sats.read_only_boxed_clone()),
-                in_loss: spot_part("supply_in_loss", &loss_sats.read_only_boxed_clone()),
-                delta: LazyRollingDeltasAmountFromHeight::new(
-                    &name("supply_delta"),
-                    version,
-                    supply_sats,
-                    window_starts,
-                    mappings,
-                ),
-            },
             share: Share::from_ratio::<Sats, Sats, SideShare<PartsPerMillion32>>(
                 &name("supply_share"),
                 version,
@@ -148,21 +119,6 @@ impl WeightedCohort {
             ),
         };
 
-        let fiat = |metric: &str, source: &CachedSeries<Cents>| {
-            LazyFiatPerBlock::from_cents_source(&name(metric), version, source, mappings)
-        };
-        // Each side's share of both sides together, as a holder group's.
-        let side = |metric: &str,
-                    side: &CachedSeries<Cents>, other: &CachedSeries<Cents>| Part {
-            value: fiat(metric, side),
-            share: Share::from_ratio::<Cents, Cents, SideShare<PartsPerMillion32>>(
-                &format!("{}_share", name(metric)),
-                version,
-                side,
-                other,
-                mappings,
-            ),
-        };
         let capital_in_loss_share = LazyIndexedVec::new(
             &name("capital_in_loss_share_bounded"),
             version,
@@ -174,19 +130,15 @@ impl WeightedCohort {
         )
         .read_only_boxed_clone();
         let capital = SharedCapital {
-            capital: Capital {
-                total: fiat("capital", realized_cap),
-                realized_cap: fiat("realized_cap", realized_cap),
-                in_profit: side("capital_in_profit", capital_in_profit, capital_in_loss),
-                in_loss: side("capital_in_loss", capital_in_loss, capital_in_profit),
-                delta: LazyRollingDeltasFiatFromHeight::new(
-                    &name("capital_delta"),
-                    version,
-                    realized_cap,
-                    window_starts,
-                    mappings,
-                ),
-            },
+            capital: Capital::new(
+                name,
+                version,
+                realized_cap,
+                capital_in_profit,
+                capital_in_loss,
+                mappings,
+                window_starts,
+            ),
             share: Share::from_ratio::<Cents, Cents, Quotient<PartsPerMillion32>>(
                 &name("capital_share"),
                 version,
@@ -196,22 +148,7 @@ impl WeightedCohort {
             ),
         };
 
-        // NUPL: the net over the weighted coins' market value, as a holder group's.
-        let market_cap = LazyIndexedVec::new(
-            &name("market_cap_cents_source"),
-            version,
-            supply_sats,
-            spot,
-            |_, sats: Sats, spot: Cents| sats.value_at(spot),
-        );
-        let nupl = LazyIndexedVec::new(
-            &name("nupl_ppm_source"),
-            version,
-            &net_pnl_source(&name("nupl_net_cents_source"), version, profit, loss),
-            &market_cap,
-            |_, net, market_cap: Cents| Quotient::<PartsPerMillionSigned32>::apply(net, market_cap),
-        );
-        let unrealized = Unrealized::new(name, version, profit, loss, &nupl, mappings);
+        let unrealized = Unrealized::new(name, version, profit, loss, supply_sats, spot, mappings);
 
         let cost_basis = CostBasisVecs::import(
             db,

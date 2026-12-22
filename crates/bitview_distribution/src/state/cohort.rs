@@ -1,6 +1,6 @@
 use bitview_cohort::Age;
 use bitview_primitives::{CentsCompact, CoinDays, CostBasisSnapshot, Count, SupplyState};
-use bitview_primitives::{Bitcoin, Cents, CentsSats, CentsSigned, Sats};
+use bitview_primitives::{Bitcoin, Cents, CentsSats, Sats};
 
 use super::{
     SendPrecomputed, UnrealizedState,
@@ -37,15 +37,12 @@ impl<R: RealizedOps, C: CostBasisOps> CohortState<R, C> {
 
     #[inline(always)]
     pub fn realized_block_data(&self) -> RealizedBlockData {
-        let profit = self.realized.profit();
-        let loss = self.realized.loss();
         RealizedBlockData {
             cap_raw: self.realized.cap_raw(),
             supply: self.supply.value,
             cap: self.realized.cap(),
-            profit,
-            loss,
-            net_pnl: CentsSigned::new(profit.inner() as i64 - loss.inner() as i64),
+            profit: self.realized.profit(),
+            loss: self.realized.loss(),
             value_destroyed: self.realized.value_destroyed(),
         }
     }
