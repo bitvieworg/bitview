@@ -361,6 +361,7 @@
       svg .cursor { stroke: var(--ink); stroke-dasharray: 2 3; opacity: 0; }
       svg .cursor.on { opacity: 1; }
       .needs { margin: 12px 0 0; font-size: 15px; color: var(--soft); }
+      .needs.first { margin: 0 0 12px; color: var(--ink); }
       .key { display: flex; flex-wrap: wrap; gap: 4px 16px; margin: 10px 0 0; font-size: 14px; color: var(--soft); }
       .key p { flex-basis: 100%; margin: 0; }
       .key i { display: inline-block; width: 14px; height: 3px; border-radius: 2px; margin-right: 6px; vertical-align: 4px; }
@@ -548,6 +549,7 @@
     <header><a class="brand" href="/"><img src="/assets/logo/logo.svg" alt="" />Bitview</a></header>
     <main>
       <h1>Run your own Bitview beside your Bitcoin node.</h1>
+      <p class="needs first">You need a Mac with 16 GB of memory (Linux isn’t checked yet) and, beside Bitcoin Core, free disk for Bitview: <span id="free">…</span>.</p>
 <!-- install -->
       <div class="term" id="cmd"><span class="p">$ </span>rustup update && \
 <span class="c">RUSTFLAGS="-C target-cpu=native" \</span>
@@ -661,10 +663,10 @@ serverbind = "0.0.0.0"</div>
       // What's copied is what's shown, the prompts and the button left out.
       $("copy").onclick = () => navigator.clipboard.writeText([...$("cmd").childNodes].filter((n) => n.nodeName !== "BUTTON" && n.className !== "p").map((n) => n.textContent).join("")).then(() => ($("copy").textContent = "Copied"));
       const COLORS = ["var(--ink)", "light-dark(#2f6fb0, #7fb2ec)", "light-dark(#5b8a3a, #9ccc74)"];
-      /** This server's answer at `path`, or a line saying it failed, in the element `id`. */
-      const answer = (path, id, show) => fetch(path).then((r) => (r.ok ? r.json() : Promise.reject(new Error(`${path} answered ${r.status}`)))).then(show, (error) => ($(id).textContent = `(${error.message})`));
+      /** This server's answer at `path` given to `show`, or a line saying it failed in each element of `ids`. */
+      const answer = (path, ids, show) => fetch(path).then((r) => (r.ok ? r.json() : Promise.reject(new Error(`${path} answered ${r.status}`)))).then(show, (error) => ids.split(" ").forEach((id) => ($(id).textContent = `(${error.message})`)));
       const gibUp = (bytes) => `${Math.ceil(bytes / 2 ** 30)} GiB`;
-      answer("/api/server/disk", "room", (d) => { $("room").textContent = `about ${gibUp(d.bitview_bytes)}`; $("core").textContent = `${gibUp(d.bitcoin_bytes)} of blocks`; });
+      answer("/api/server/disk", "free room", (d) => { $("free").textContent = $("room").textContent = `about ${gibUp(d.bitview_bytes)}`; $("core").textContent = `${gibUp(d.bitcoin_bytes)} of blocks`; });
       const span = (text) => Object.assign(document.createElement("span"), { textContent: text });
       answer("/api/server/sync", "sync", (d) => $("sync").replaceChildren(...JSON.stringify(d, null, 2).split("\n").map((line) => {
         const [, key, value] = line.match(/^(\s*"[^"]*": )(.*)$/) ?? [];

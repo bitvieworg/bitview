@@ -134,6 +134,7 @@ All notable changes to Bitview will be documented in this file.
 - On a touch screen, Studio's legend keys above a chart were hard to tap; each now takes a finger's height, with the chart drawn as before.
 - Pendulum's first screen showed “Fear” and a bare index without saying what either meant; it now says it in plain words, and the index reads “of 100”.
 - Exposed asks "Are your coins exposed?" on its second screen: tap how your address starts and whether it has sent. The table of every kind follows it.
+- Self-host says what your machine needs above the command: a Mac with 16 GB of memory and the free disk Bitview takes.
 
 ## [v2026.12.2](https://github.com/bitvieworg/bitview/releases/tag/v2026.12.2) - 2026-12-21
 
