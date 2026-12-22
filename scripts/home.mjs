@@ -773,7 +773,7 @@ const PICTURES = {
   pendulum: { url: "/pendulum/", cover: [130, 60, 1088, 680], figures: true },
   bedrock: { url: "/bedrock/", cover: [660, 110, 768, 480] },
   bottoms: { url: "/bottoms/", cover: [44, 186, 992, 620] },
-  midlines: { url: "/midlines/", screen: [736, 650], hide: "text", cover: [0, 195, 664, 415] },
+  midlines: { url: "/midlines/", screen: [752, 650], hide: "text", cover: [0, 195, 648, 405] },
   growth: { url: "/growth/", cover: [528, 190, 912, 570], figures: true },
   never: { url: "/never/", cover: [360, 366, 816, 510], figures: true },
   calendar: { url: "/calendar/", cover: [105, 100, 384, 240], banner: [105, 100, 863, 400] },

@@ -20,7 +20,7 @@ const CARD = document.documentElement.dataset.card !== undefined;
 /** The page, from what its worker says (`early`: what it said before this module was in). @param {Worker} worker @param {Event[]} early */
 export function start(worker, early) {
   let close = new Float64Array(0), last = 0, board = /** @type {import("./study.js").Board | null} */ (null), placed = /** @type {import("./study.js").Placed[]} */ ([]);
-  /** The closest line by day, and each day's close over it. @type {{ values: Float64Array, ratio: Float64Array } | null} */ let line = null;
+  /** The closest line by day, each day's close over it, and whether it is what people paid, so said as that. @type {{ values: Float64Array, ratio: Float64Array, paid: boolean } | null} */ let line = null;
   let candles = /** @type {{ open: Float64Array, high: Float64Array, low: Float64Array } | null} */ (null);
   /** Every line by week: as the chart draws them, and by id. @type {import("../assets/lines/chart.js").Crowd | null} */ let crowd = null;
   const weekly = /** @type {Map<string, Float32Array>} */ (new Map());
@@ -56,13 +56,13 @@ export function start(worker, early) {
 
   function tell() {
     if (!close.length) return;
-    const ratio = line?.ratio[day] ?? NaN, resting = day === last, when = resting ? "Bitcoin is" : `On ${dated(day)}, Bitcoin was`;
+    const ratio = line?.ratio[day] ?? NaN, usd = make("b", dollars(line?.values[day] ?? NaN)), resting = day === last, when = resting ? "Bitcoin is" : `On ${dated(day)}, Bitcoin was`;
     $("lead").textContent = missed.has("named") ? `${when} at` : when;
     if (missed.has("named")) return void (($("big").textContent = dollars(close[day])), fill($("what"), ...unread("named", "The line to hold it against couldn't be read.")));
     if (!(ratio > 0)) return;
     const { figure, side } = apart(ratio);
-    $("big").textContent = `${figure} ${side}`;
-    $("what").replaceChildren(make("b", dollars(/** @type {Float64Array} */ (line?.values)[day])), resting ? ", the line its price has stayed closest to so far" : ", where the line stood that day");
+    $("big").textContent = line?.paid && side === "the line" ? figure : `${figure} ${side}`;
+    $("what").replaceChildren(...(line?.paid ? [`what people ${resting ? "" : "had "}typically paid: `, usd, `. Its price ${resting ? "now" : "then"}: ${dollars(close[day])}.`] : [usd, resting ? ", the line its price has stayed closest to so far" : ", where the line stood that day"]));
   }
   function drawHero() {
     const box = $("chart"), own = /** @type {[any, any][]} */ ([]), gaps = /** @type {{ pane: any }} */ ({ pane: null });
@@ -74,7 +74,7 @@ export function start(worker, early) {
         const add = (/** @type {any} */ p, /** @type {any} */ s) => (own.push([p, s]), p.add(s));
         if (line) add(pane, new Line({ values: line.values, color: tone("line"), width: 2 }));
         add(pane, priceSeries(close, FROM, candles, tone, { tag: false }));
-        tags = [dayTags(() => [[line?.values, "line"], [close, "ink"]].map(([values, colour]) => { const v = /** @type {Float64Array | undefined} */ (values)?.[day] ?? NaN; return { v, words: short(v), colour: tone(String(colour)) }; }))];
+        tags = [dayTags(() => [[line?.values[day] ?? NaN, "line", "Paid "], [close[day], "ink", "Price "]].map(([v, colour, name]) => ({ v: Number(v), words: (line?.paid ? name : "") + short(Number(v)), colour: tone(String(colour)) })))];
         add(pane, tags[0]);
         if (!gaps.pane || !gap) return;
         const { ratio } = gap.gap;
@@ -221,10 +221,10 @@ export function start(worker, early) {
       (board = data), (placed = ranking(data.rows)), (pick = asked()), stand();
       painted.then(lists);
     },
-    lines({ lines: [{ line: values }] }) {
+    lines({ lines: [{ id, line: values }] }) {
       const ratio = close.map((v, d) => (d < FROM ? NaN : v / values[d])), today = ratio[last], under = today < 1, far = (/** @type {number} */ d) => (under ? ratio[d] <= today : ratio[d] >= today);
       const spells = spellsOf(last, far, ratio), it = { last, ratio, under, far, spells };
-      (line = { values, ratio }), (gap = { shape: gapView(it), gap: it });
+      (line = { values, ratio, paid: id === HALVED }), (gap = { shape: gapView(it), gap: it });
       hero?.drawn(), tell();
       painted.then(() => (field?.drawn(), speak(), own(), blocks(), drawSpells({ ...it, close, line: values })));
     },

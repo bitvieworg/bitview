@@ -42,7 +42,8 @@ export function readable(hero, box, { last, whole, told, label }) {
   const say = (/** @type {number} */ next) => {
     day = next;
     const text = day === last ? "Today" : dated(day);
-    if (thumb.firstChild) thumb.firstChild.textContent = text;
+    // (On today, what it is for: a reader who has never moved it knows the day.)
+    if (thumb.firstChild) thumb.firstChild.textContent = day === last ? "Slide back in time" : text;
     thumb.setAttribute("aria-valuenow", String(day)), thumb.setAttribute("aria-valuetext", text);
     place(), told(day);
   };
@@ -55,7 +56,7 @@ export function readable(hero, box, { last, whole, told, label }) {
   chart.onCrosshair((/** @type {number} */ index, /** @type {any} */ _pane, /** @type {number} */ _y, /** @type {boolean} */ input) => { resting = !input || index !== index; const next = index === index ? Math.max(FROM, Math.min(last, Math.round(index))) : last; if (next !== day) say(next); if (label && resting) settle(); });
   if (label) {
     box.append(thumb), (chart.timeHeight = Math.max(34, thumb.offsetHeight + 4)), (half = thumb.offsetWidth / 2);
-    // (A date is wider than "Today": told by its observer, never read back as the chart moves.)
+    // (A date is narrower than today's words: told by its observer, never read back as the chart moves.)
     new ResizeObserver(([{ borderBoxSize: [{ inlineSize }] }]) => { (half = inlineSize / 2), place(), chart.invalidate(true); }).observe(thumb);
     thumb.setAttribute("aria-valuemin", String(FROM)), thumb.setAttribute("aria-valuemax", String(last));
     chart.onRange(settle), chart.onLayout(settle), settle();
