@@ -82,12 +82,11 @@ pub struct UncachedReader<'a> {
 
 impl UncachedReader<'_> {
     pub fn read(&mut self, position: BlkPosition, size: usize) -> Result<Vec<u8>> {
-        let blk_index = position.blk_index();
-        let file = match self.cached_file.take() {
-            Some((index, file)) if index == blk_index => file,
-            _ => pipeline::open_past_cache(&self.reader.0.blk_path(blk_index))?,
-        };
-        let (_, file) = self.cached_file.insert((blk_index, file));
+        let file = pipeline::blk_file_past_cache(
+            &self.reader.0,
+            position.blk_index(),
+            &mut self.cached_file,
+        )?;
         self.reader.read_raw_file(file, position, size)
     }
 }
