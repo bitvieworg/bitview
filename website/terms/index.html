@@ -274,7 +274,7 @@
       </div>
       <div class="right">
         <p class="law">Full legal text</p>
-        <p class="dated">Last updated <time>December 22, 2026</time>. Where the plain words differ, the legal text holds.</p>
+        <p class="dated">Last updated <time>December 23, 2026</time>. Where the plain words differ, the legal text holds.</p>
         <nav aria-label="Contents">
           <ol class="contents">
           <!-- contents -->
@@ -326,18 +326,19 @@
             <summary>
               <h2 data-n="1">What this covers</h2>
               <span class="n">1.1</span>
-              <span class="plain">These terms cover everything Bitview runs at bitview.space and mcp.bitview.space: the website and its apps, the API, the MCP server (for AI assistants) and their files.</span>
+              <span class="plain" data-read="December 23, 2026">These terms cover everything Bitview runs at bitview.space and mcp.bitview.space: the website and its apps, the API, the MCP server (for AI assistants) and their files.</span>
+              <small>Changed December 23</small>
             </summary>
             <div class="exact">
               <span class="n">1.1</span>
               <div class="words">
-                <p>Every Bitview service run at these two addresses:</p>
+                <p>Every service Bitview runs at these two addresses:</p>
                 <ul>
                   <li>
                     <a href="https://bitview.space/">bitview.space</a>: the website and its apps, the REST API and its
                     <a href="/openapi.json">OpenAPI description</a>, <a href="/llms.txt">llms.txt</a> and
-                    <a href="/llms-full.txt">llms-full.txt</a>, the Agent Skill, which calls the API, and the
-                    <a href="https://bitview.space/mcp">MCP server</a>, which the Claude Code plugin uses together with the skill.
+                    <a href="/llms-full.txt">llms-full.txt</a>, the Agent Skill (it calls the API) and the
+                    <a href="https://bitview.space/mcp">MCP server</a> (the Claude Code plugin uses both).
                   </li>
                   <li>mcp.bitview.space: the MCP server's older address, the same server.</li>
                 </ul>
@@ -872,6 +873,14 @@
         <h2>What changed</h2>
         <p>What each version of these terms changed, the newest first.</p>
         <!-- what changed -->
+        <h3>On December 23, 2026</h3>
+        <details data-of="scope">
+          <summary><span class="n">1</span> <span class="plain">Said more simply. It covers the same services.</span></summary>
+          <div class="pair">
+            <div><h4>Before</h4><p>Every <del>Bitview</del> service <del>run</del> at these two addresses: bitview.space: the website and its apps, the REST API and its OpenAPI description, llms.txt and llms-full.txt, the Agent <del>Skill, which</del> calls the <del>API,</del> and the MCP <del>server, which the</del> Claude Code plugin uses <del>together with the skill.</del> mcp.bitview.space: the MCP server's older address, the same server.</p></div>
+            <div><h4>Now</h4><p>Every service <ins>Bitview runs</ins> at these two addresses: bitview.space: the website and its apps, the REST API and its OpenAPI description, llms.txt and llms-full.txt, the Agent <ins>Skill (it</ins> calls the <ins>API)</ins> and the MCP <ins>server (the</ins> Claude Code plugin uses <ins>both).</ins> mcp.bitview.space: the MCP server's older address, the same server.</p></div>
+          </div>
+        </details>
         <h3>On December 22, 2026</h3>
         <details data-of="licenses">
           <summary><span class="n">7</span> <span class="plain">New: numbers you compute by running Bitview yourself are yours.</span></summary>
