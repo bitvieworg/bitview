@@ -277,7 +277,7 @@ function fromBase32(text) {
 // A "+" arrives as a space (a form's way) and is read as "+" again, as links always opened.
 function fromBase64(/** @type {string} */ text) {
   const plain = text.replace(/[- ]/g, "+").replace(/_/g, "/");
-  return /** @type {Uint8Array<ArrayBuffer>} */ (/** @type {any} */ (Uint8Array).fromBase64?.(plain) ?? Uint8Array.from(atob(plain), (char) => char.charCodeAt(0)));
+  return /** @type {any} */ (Uint8Array).fromBase64(plain);
 }
 /** @param {string} encoded */
 async function fromLink(encoded, base32 = false) {

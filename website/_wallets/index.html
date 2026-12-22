@@ -2206,8 +2206,6 @@
       const vaultCrypto = (() => {
         const ITERATIONS = 250_000;
         const encoder = new TextEncoder();
-        const toBase64 = (bytes) => btoa(Array.from(bytes, (byte) => String.fromCharCode(byte)).join(""));
-        const fromBase64 = (text) => Uint8Array.from(atob(text), (character) => character.charCodeAt(0));
         const random = (length) => crypto.getRandomValues(new Uint8Array(length));
 
         async function deriveKey(password, salt, iterations) {
@@ -2220,12 +2218,12 @@
             const salt = random(16);
             const iv = random(12);
             const ciphertext = await crypto.subtle.encrypt({ name: "AES-GCM", iv }, await deriveKey(password, salt, ITERATIONS), encoder.encode(secret));
-            return { version: 1, kdf: "PBKDF2-SHA256", iterations: ITERATIONS, cipher: "AES-GCM", salt: toBase64(salt), iv: toBase64(iv), ciphertext: toBase64(new Uint8Array(ciphertext)) };
+            return { version: 1, kdf: "PBKDF2-SHA256", iterations: ITERATIONS, cipher: "AES-GCM", salt: salt.toBase64(), iv: iv.toBase64(), ciphertext: new Uint8Array(ciphertext).toBase64() };
           },
           async decrypt(encrypted, password) {
             if (encrypted.version !== 1) throw new Error("Unsupported wallet encryption version");
-            const key = await deriveKey(password, fromBase64(encrypted.salt), encrypted.iterations);
-            return new TextDecoder().decode(await crypto.subtle.decrypt({ name: "AES-GCM", iv: fromBase64(encrypted.iv) }, key, fromBase64(encrypted.ciphertext)));
+            const key = await deriveKey(password, Uint8Array.fromBase64(encrypted.salt), encrypted.iterations);
+            return new TextDecoder().decode(await crypto.subtle.decrypt({ name: "AES-GCM", iv: Uint8Array.fromBase64(encrypted.iv) }, key, Uint8Array.fromBase64(encrypted.ciphertext)));
           },
         };
       })();
