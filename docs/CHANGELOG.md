@@ -137,6 +137,7 @@ All notable changes to Bitview will be documented in this file.
 - Self-host says what your machine needs above the command: a Mac with 16 GB of memory and the free disk Bitview takes.
 - Growth's monthly refits chart: today's figure over the blue line is no longer cut in half at the chart's top.
 - Self-host: the terminal and error boxes are as wide as the text beside them, not two thirds of it.
+- Never says its closest call, the dollars and the day, under the headline.
 
 ## [v2026.12.2](https://github.com/bitvieworg/bitview/releases/tag/v2026.12.2) - 2026-12-21
 

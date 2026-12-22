@@ -442,6 +442,10 @@
         }
       }
 
+      #closest {
+        margin-top: 4px;
+      }
+
       .open {
         margin-top: 6px;
       }
@@ -521,15 +525,15 @@
         }
       }
 
-      /* (The years stand on the first screen: upright, under the headline and figures; sideways, in the screen less the
-         352 px those take across the column. 360 px at least, or on a shorter screen, a phone on its side, the screen less
-         a finger to scroll it by.) */
+      /* (The years stand on the first screen: upright, under the headline and figures, 60% of the screen less the closest
+         call's line; sideways, in the screen less the 378 px those take across the column. 360 px at least, or on a shorter
+         screen, a phone on its side, the screen less a finger to scroll it by.) */
       #chart {
         --least: min(360px, 100svh - 32px);
-        height: clamp(var(--least), 60svh, 600px);
+        height: clamp(var(--least), 60svh - 26px, 600px);
 
         @media (orientation: landscape) {
-          height: clamp(var(--least), 100svh - 352px, 600px);
+          height: clamp(var(--least), 100svh - 378px, 600px);
         }
       }
 
@@ -587,6 +591,23 @@
 
       /* (A phone on its side: the words beside the picture, both in one screen.) */
       @media (max-height: 480px) and (min-width: 600px) {
+        /* (The gaps over the figures give the closest call its line: the figures stay on the first screen.) */
+        h1 {
+          margin-top: 4px;
+        }
+
+        .note {
+          margin-top: 6px;
+        }
+
+        #closest {
+          margin-top: 0;
+        }
+
+        .today {
+          margin-top: 8px;
+        }
+
         #longest-losing-hold {
           display: grid;
           grid: auto 1fr / 2fr 3fr;
@@ -863,6 +884,7 @@
     <main>
       <h1 id="finding"></h1>
       <p class="note" id="note"></p>
+      <p class="note said" id="closest"></p>
       <dl class="today said" id="today">
         <div><dt id="today-average">The average</dt><dd></dd></div>
         <div><dt id="today-price">The price</dt><dd></dd></div>
@@ -946,6 +968,12 @@
       $("finding").innerHTML = `Bitcoin has never<span class="star" aria-hidden="true">*</span> closed a day below its <b>${N}-week</b> average.`;
       $("note").innerHTML = `<i aria-hidden="true">*</i>Since ${dated(date[born])}, the day it got its first value.`;
 
+      // (The closest call: of the completed closes since its first value, the one the least above the average, in percent.)
+      let closest = born;
+      for (let i = born; i <= last; i++) if (days.close[i] / swept.average(N, i) < days.close[closest] / swept.average(N, closest)) closest = i;
+      const spare = usd(days.close[closest] - swept.average(N, closest), true);
+      $("closest").textContent = `Closest call: ${spare} above it, on ${dated(date[closest])}.`;
+
       // (Now: the open day's price against the average through it, while the headline and every count read completed days.
       // Past midnight, before the new day's first block, none is open: the last close, which the holder never closed under.)
       const { now } = days, latest = now ? now.close : days.close[last];
@@ -1014,12 +1042,10 @@
         ? `every average has been broken. Even the average of every close so far last broke on ${dated(date[fromStart.lastOfAll])}.`
         : `the shortest never closed under is ${fromStart.shortest > swept.longest ? "the average of every close so far" : `the ${fromStart.shortest}-week average`}.`);
 
-      let closest = born;
-      for (let i = born; i <= last; i++) if (days.close[i] / swept.average(N, i) < days.close[closest] / swept.average(N, closest)) closest = i;
       const shorter = swept.lastBreak[N - 1], weeks = (/** @type {number} */ n) => `<span class="nowrap">${n}-week</span>`;
       $("runs-note").innerHTML = `Every average by the latest day Bitcoin closed under it. On the chart, a line ends at the first. ` +
         `The ${weeks(N - 1)}, one week shorter, was last closed under on ${dated(date[shorter])}, ` +
-        `${closest === shorter ? "the day" : `and on ${dated(date[closest])}`} Bitcoin closed ${usd(days.close[closest] - swept.average(N, closest), true)} above the ${weeks(N)}: its closest call.`;
+        `${closest === shorter ? "the day" : `and on ${dated(date[closest])}`} Bitcoin closed ${spare} above the ${weeks(N)}: its closest call.`;
       const month = new Intl.DateTimeFormat("en-GB", { month: "long", year: "numeric", timeZone: "UTC" });
       let heading = "";
       $("runs").innerHTML = swept.runs.map((run, k) => {
