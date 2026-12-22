@@ -88,6 +88,9 @@ All notable changes to Bitview will be documented in this file.
 - Exposed on a phone on its side: the number and its sentences stand beside the
   chart, which was cut at its zero line under them.
 - The share card of Changes: the version no longer runs over its figures.
+- An API URL whose `%XX` escapes are all in lowercase is answered, no longer a 400: curl's `--data-urlencode` writes them
+  so (`curl -G --data-urlencode "formula=a / b" .../api/series/compute`). Escapes in both cases in one URL, and escapes
+  of a character that needs none, are still refused.
 
 ## [v2026.12.2](https://github.com/bitvieworg/bitview/releases/tag/v2026.12.2) - 2026-12-21
 
