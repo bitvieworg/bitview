@@ -1068,10 +1068,11 @@
         }
       }
 
-      /* (On a wide screen that isn't tall, the stack leaves some of it free: its line, its answer and its taps stay in sight together.) */
+      /* (On a wide screen that isn't tall, the stack leaves some of it free: its line, its answer and its taps stay in sight
+         together. At its least the picture between them keeps 140 px, so the parts' names clear the line at the top.) */
       @media (min-width: 900px) {
         .stack {
-          --tall: clamp(400px, calc(100svh - var(--bar) - 72px), 780px);
+          --tall: clamp(416px, calc(100svh - var(--bar) - 72px), 780px);
         }
       }
 
@@ -3671,8 +3672,9 @@
         };
       };
 
-      /** The room over the stack for its answer, and under it for the days and the taps. */
-      const OVER = 130, UNDER = 130;
+      /** The room over the stack for its answer, and under it for the days and the taps. (Over: the answer's 121 px, its
+       * lines never wrapping, and the 25 px the focused grip reaches above its line, so the two never meet.) */
+      const OVER = 146, UNDER = 130;
       /**
        * The stack of coins in play, standing, the cheapest at the bottom: the ground's layers are its slices, and the
        * price is a line across it that a hand pulls down: the coins over it are at a loss, and go dark. Under the
@@ -4411,7 +4413,8 @@
           // (Its rises before the compared visits, named as #visits names those years.)
           began: `Here's each layer's count week by week since ${began}, the rock on a scale of its own, and plain over the water what last moved before then.${early.some((v) => v.to >= since) ? ` The rock's rises before ${yearOf(BEARS_FROM)} came while the floors were still calibrating, and aren't compared here.` : ""} A part jumps when the price crosses layers in a week of heavy trading.`,
           stayed: `${peaks.map(({ v, most, months }) => `In ${spanned(v)} the rock's count rose to ${counted(most)}${months ? `, and ${months} month${months === 1 ? "" : "s"} later it had halved` : ""}.`).join(" ")}${peaks.length ? ` When the price left the rock, most of those coins moved again${left < today ? `: before this visit the count had fallen to ${counted(left)}` : ""}.` : ""} Today it's ${counted(today)}, of ${counted(whole)} in play.${alike ? ` That's close to the ${figure(inProfit)} in profit today, but another count: those are the ${counting().things} in play that last moved under today's price, wherever the price stood then.` : ""}`,
-          worth: `${dollars(cost)} was paid for the coins in the rock's count. At today's price they're worth ${dollars(value)}: ${off ? `${off}% ${value < cost ? "less" : "more"}` : "about the same"}.${each[dearest] > each[floor] * 1.02 ? ` A deeper floor in this table isn't a lower price: the coins under ${said(dearest)} cost ${usd(each[dearest])} each on average, those under ${said(floor)} ${usd(each[floor])}. A coin is filed by the floors of the block it moved in, and the floors stood higher on some days than on others.` : ""}`,
+          // (The table's rows are layers: what last moved before there were any is in none, so it's said.)
+          worth: `The table leaves out ${counted(unfiledNow)}${byCoins ? "" : " paid for coins"} that last moved before the floors began. ${dollars(cost)} was paid for the coins in the rock's count. At today's price they're worth ${dollars(value)}: ${off ? `${off}% ${value < cost ? "less" : "more"}` : "about the same"}.${each[dearest] > each[floor] * 1.02 ? ` A deeper floor in this table isn't a lower price: the coins under ${said(dearest)} cost ${usd(each[dearest])} each on average, those under ${said(floor)} ${usd(each[floor])}. A coin is filed by the floors of the block it moved in, and the floors stood higher on some days than on others.` : ""}`,
         });
         // The rock at the foot on a scale of its own, so its visits read first: in the ground's grain and colours, each
         // floor's upper edge the count from it down, under a line. Over it, washed out and on another scale, the context:
