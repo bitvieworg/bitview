@@ -477,6 +477,14 @@ for (const [at, was] of sources) {
 const LISTED = '<meta name="routes" content="listed" />';
 /** Markup as words. @param {string} markup @param {string} where */
 const wordsOf = (markup, where) => plain(markup.replace(/<[^>]*>/g, " "), where);
+/** A section's markup without what a reader isn't told: what's aria-hidden, and what a `room` stacks, unseen, under its
+ * first child to keep the tallest wording's height. @param {string} markup */
+const told = (markup) => new HTMLRewriter().on('[aria-hidden="true"], .room > :not(:first-child)', { element: (e) => void e.remove() }).transform(markup);
+/** A paragraph a script has yet to finish, never a description: written live (data-say), a number's room in it unseen
+ * (`unsaid`), or a dash where one goes. */
+const UNFILLED = /data-say|\bclass="[^"]*\bunsaid\b|<(\w+)\b[^>]*>\s*[–—]\s*<\/\1>/;
+/** A number not yet written, as room is kept for one (00.0%, 0.00M, 0,000, 00 Sep 0000): no true value is written so. */
+const PLACEHOLDER = /(?<![\w.,:])(?:0(?:0|,\d)(?![\d,]*:)|0\.0+(?!\d))/;
 /** A description's length at most: a search result's. A first sentence that fits, else cut at a word. @param {string} text */
 const short = (text) => {
   const sentence = /^.{20,200}?[.?!](?=\s|$)/.exec(text)?.[0];
@@ -518,7 +526,7 @@ for (const [at, page] of sources) {
   const heads = sections.map(({ name: section, heading, after }) => {
     // (A heading written live, by data-say or into an empty <data>, is a number of the day: the section's name in words stays true.)
     const said = /data-say|<data\b[^>]*><\/data>/.test(heading) ? "" : wordsOf(heading, where), written = said || section[0].toUpperCase() + section.slice(1).replaceAll("-", " ");
-    const words = [...after.matchAll(/<p\b([^>]*)>([\s\S]*?)<\/p>/g)].filter(([, inside, text]) => !/data-say/.test(inside + text)).map(([, , text]) => wordsOf(text, where)).find((text) => text.length >= 20);
+    const words = [...told(after).matchAll(/<p\b([^>]*)>([\s\S]*?)<\/p>/g)].filter(([, inside, text]) => !UNFILLED.test(inside + text)).map(([, , text]) => wordsOf(text, where)).find((text) => text.length >= 20 && !PLACEHOLDER.test(text));
     return { section, title: `${written} · ${title}`, description: words ? short(words) : description };
   });
   // (Each section's card is its page's until a page styles one per section: the page's own card shows the page's top.)
@@ -651,6 +659,17 @@ for (const file of new Bun.Glob("**/*.{html,css,js}").scanSync(SITE)) {
 
 const studioFacts = JSON.parse(gunzipSync(readFileSync(join(SITE, "studio", "studio-facts.json.gz"))).toString("utf8"));
 const studioAddresses = new Set([studioFacts.home, ...studioFacts.sections, ...studioFacts.presets].map(({ address }) => address.replace(/^\/presets\//, "")));
+// ── No description says a number not yet written: every page's, section's and Studio address's ──
+
+/** @type {[string, string][]} Where each description is, and its words. */
+const descriptions = [
+  ...[...sources].map(([at, page]) => /** @type {[string, string]} */ ([label(at), tags(page, "meta").find((tag) => tag.name === "description")?.content ?? ""])),
+  ...[...new Bun.Glob("**/page-info.json.gz").scanSync(SITE)].flatMap((file) => Object.entries(JSON.parse(gunzipSync(readFileSync(join(SITE, file))).toString("utf8")))
+    .map(([address, { description }]) => /** @type {[string, string]} */ ([`${file}: ${address}`, description]))),
+  ...[studioFacts.home, ...studioFacts.sections, ...studioFacts.presets].map(({ address, description }) => /** @type {[string, string]} */ ([`studio ${address}`, description])),
+];
+for (const [where, description] of descriptions)
+  if (PLACEHOLDER.test(description)) problems.push(`${where}: its description holds a placeholder, "${description}"`);
 const topics = [...html.matchAll(/\["([a-z0-9-]+)", "[^"]+", "#[0-9a-f]{6}"(?:, "([a-z0-9_]+)")?\]/g)];
 // (Each address whole, to its quote, space, a sentence's comma or semicolon, or the view after its "#": a chart renamed by a
 // suffix isn't taken for its former self; one made in the page from a template, as the topics' are, read from TOPICS
