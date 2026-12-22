@@ -50,6 +50,10 @@ All notable changes to Bitview will be documented in this file.
   `Mempool::start_with` takes returns a `std::collections::HashMap` (was `RapidHashMap`), as do `rpc_resolver`,
   `Query::indexer_prevout_resolver`, `Indexer::prevouts` and `Client::get_tx_outs`; `audit::MinedBlock::spends` is
   one too (was `FxHashMap`).
+- `bitview_mempool` no longer publishes what only `mmpl` used: `ReadOnlyState::txids` (use `txids_json`), `entry` and
+  `PublishedEntry` (use `transaction`), `removal` and `TxRemoval` (use `rbf_for_tx`, and the blocks for what was mined).
+- `mmpl`: a transaction that left because an ancestor was replaced leaves as `vanished` (was `replaced`, by the
+  ancestor's replacer), as does one mined more than 24 blocks back from a new tip.
 
 #### Server routes
 

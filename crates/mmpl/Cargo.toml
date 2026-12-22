@@ -13,6 +13,5 @@ bitview_mempool = { workspace = true }
 bitview_rpc = { workspace = true }
 bitview_api = { workspace = true }
 bitview_primitives = { workspace = true }
-rustc-hash = { workspace = true }
 serde = { workspace = true }
 serde_json = { workspace = true }

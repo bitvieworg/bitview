@@ -30,19 +30,20 @@ mod template;
 mod tests;
 
 pub use api::{
-    MempoolBlockSource, Mined, PendingUtxos, PendingView, Pooled, PublishedEntry, PublishedTx,
-    RbfForTx, RbfNode, ResolvedMempoolBlockDiff, Spends,
+    MempoolBlockSource, Mined, PendingUtxos, PendingView, Pooled, PublishedTx, RbfForTx, RbfNode,
+    ResolvedMempoolBlockDiff, Spends,
 };
 pub use chain_waker::ChainWaker;
 pub use json::JsonBody;
 pub use read_only::ReadOnlyMempool;
 use snapshot::Snapshot;
 pub use state::ReadOnlyState;
-pub use steps::{TxRemoval, prevouts::rpc_resolver};
+pub use steps::prevouts::rpc_resolver;
 pub use template::{DatedTemplate, TipFacts};
 
 use snapshot::Rebuilder;
 use state::State;
+use steps::TxRemoval;
 use stores::tx_graveyard::GraveyardFile;
 
 /// Saves the graveyard of the last publication, from any thread (a shutdown's).

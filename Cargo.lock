@@ -1981,7 +1981,6 @@ dependencies = [
  "bitview_mempool",
  "bitview_primitives",
  "bitview_rpc",
- "rustc-hash",
  "serde",
  "serde_json",
 ]
