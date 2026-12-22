@@ -38,7 +38,7 @@ Base URL: https://bitview.space. Every operation, with its query parameters (`*`
 - `GET /api/address/{address}/utxo` Address UTXOs
 - `GET /api/v1/validate-address/{address}` Validate address
 - `GET /api/block/{hash}` Block information
-- `GET /api/v1/block/{hash}` Block (v1)
+- `GET /api/v1/block/{hash}` Block with extras
 - `GET /api/block/{hash}/header` Block header
 - `GET /api/block-height/{height}` Block hash by height
 - `GET /api/v1/mining/blocks/timestamp/{timestamp}` Block by timestamp
