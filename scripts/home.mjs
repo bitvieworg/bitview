@@ -186,10 +186,10 @@ if (!existsSync(MINERS_INFO) || gunzipSync(readFileSync(MINERS_INFO)).toString("
 // the stored day, so what the chain did since fails nothing, and only a change a reader would see does (the code's
 // rules, the server's lines or their values). ──
 
-/** Each ranking page: its folder, how a reader tells two of its rankings apart, and what stops a release on a ranking's numbers (Midlines': a fact its words no longer hold, as telling it throws, and a description that doesn't name the method's days). */
+/** Each ranking page: its folder, how a reader tells two of its rankings apart, and what stops a release on a ranking's numbers (Midlines': a description that doesn't name the method's days). */
 const RANKED = [
   { page: "bottoms", told: bottomsTold, wrong: () => "" },
-  { page: "midlines", told: midlinesTold, wrong: (/** @type {any} */ b) => (midlinesTold(b), described(readFileSync(join(SITE, "midlines", "index.html"), "utf8"))) },
+  { page: "midlines", told: midlinesTold, wrong: () => described(readFileSync(join(SITE, "midlines", "index.html"), "utf8")) },
 ];
 /**
  * A fraction to 6 significant digits, never onto a half a coarser rounding reads: digits ending in 5 (then zeros) step
@@ -773,7 +773,7 @@ const PICTURES = {
   pendulum: { url: "/pendulum/", cover: [130, 60, 1088, 680], figures: true },
   bedrock: { url: "/bedrock/", cover: [660, 110, 768, 480] },
   bottoms: { url: "/bottoms/", cover: [44, 186, 992, 620] },
-  midlines: { url: "/midlines/", screen: [736, 900], cover: [0, 192, 672, 420] },
+  midlines: { url: "/midlines/", screen: [736, 650], hide: "text", cover: [0, 195, 664, 415] },
   growth: { url: "/growth/", cover: [528, 190, 912, 570], figures: true },
   never: { url: "/never/", cover: [360, 366, 816, 510], figures: true },
   calendar: { url: "/calendar/", cover: [105, 100, 384, 240], banner: [105, 100, 863, 400] },
