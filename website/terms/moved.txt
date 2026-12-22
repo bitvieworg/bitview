@@ -1,0 +1,3 @@
+/as-is/	/no-warranty/
+/offer/	/offered/
+/free/	/offered/

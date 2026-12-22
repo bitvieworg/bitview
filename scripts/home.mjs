@@ -10,7 +10,7 @@
 // featured app's banner with Bitview's mark and name; Bitview's icon (the touch icons at /apple-touch-icon.png and its
 // -precomposed twin, the installed app's, and the MCP server's) and the favicon at /favicon.ico; and every page's share card (assets/cards/NAME.jpg, as website/assets/cards.json makes it). Each
 // page's head checked as a link to it previews and a search engine reads it, the sitemap (sitemap.xml) written from
-// the rows, every preloaded file there, every module a page's scripts import preloaded in its head (none twice), fallback fonts kept inline in every page that uses them and the craft rules (balanced headings, pretty text, equal-width digits, a place kept while it builds) in every page, the motion curves in every page that moves on one, the reader's place put right once built in every page that builds after it loads, the stars on GitHub written into every page that counts them, and /about/'s rows of how Bitview grew written from the changelog, as is /self-host/'s and the READMEs' install command. Run it after changing an app, and
+// the rows, every preloaded file there, every module a page's scripts import preloaded in its head (none twice), fallback fonts kept inline in every page that uses them and the craft rules (balanced headings, pretty text, equal-width digits, a place kept while it builds) in every page, the motion curves in every page that moves on one, the reader's place put right once built in every page that builds after it loads, the stars on GitHub written into every page that counts them, and /about/'s rows of how Bitview grew written from the changelog, as is /self-host/'s and the READMEs' install command, and Terms' and Privacy's numbers, contents and what changed (legal.mjs says how to change a clause). Run it after changing an app, and
 // before a release:
 //
 //   bun scripts/home.mjs [server]              writes FROM_APPS, Bottoms' stored ranking and Exposed's Who'd be first room (by the server's data), then checks
@@ -33,6 +33,7 @@ import { told as bottomsTold, weekOf } from "../website/bottoms/study.js";
 import { told as midlinesTold, described } from "../website/midlines/study.js";
 import { BLOCK_NAMES, FALLBACKS, REMAKE, launchOf, movedOf, pageAddress, pageFaces, sectionsOf, tags, withBlocks, withoutFallbacks } from "./page-blocks.mjs";
 import { ROOM_PAGE, withPapers, withRoom } from "./exposed-room.mjs";
+import { LEGAL, withLegal } from "./legal.mjs";
 
 const REPO = join(dirname(fileURLToPath(import.meta.url)), "..");
 const SITE = join(REPO, "website");
@@ -126,6 +127,19 @@ if ((existsSync(SITEMAP) ? readFileSync(SITEMAP, "utf8") : "") !== sitemapXml) {
     if (check) problems.push("exposed/index.html: the papers' Sources aren't what papers.js's rows say: run bun scripts/home.mjs");
     else (writeFileSync(ROOM_PAGE, now), console.log("exposed/index.html: the papers' Sources written"));
   }
+}
+
+// ── Terms' and Privacy's numbers, contents and what changed since the published page, from their clauses (legal.mjs) ──
+
+for (const name of LEGAL) {
+  const path = `website/${name}/index.html`, file = join(REPO, path), was = readFileSync(file, "utf8");
+  const published = Bun.spawnSync(["git", "show", `origin/prod:${path}`], { cwd: REPO });
+  if (published.exitCode !== 0) { problems.push(`${path}: its published page can't be read, so what changed since isn't known: ${published.stderr.toString().trim()}`); continue; }
+  const { page: now, problems: stopped } = withLegal(name, was, published.stdout.toString());
+  problems.push(...stopped.map((what) => `${path}: ${what}`));
+  if (now === was) continue;
+  if (check) problems.push(`${path}: its numbers, contents or what changed aren't its clauses' now: run bun scripts/home.mjs`);
+  else (writeFileSync(file, now), console.log(`${path}: numbers, contents and what changed written`));
 }
 
 // ── Miners' page info (miners/page-info.json.gz): bitviewd writes each address's own head and words into the page it

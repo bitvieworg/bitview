@@ -2,7 +2,7 @@
 <html lang="en">
   <head>
     <meta charset="utf-8" />
-    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
     <meta name="routes" content="listed" />
     <!-- (What the server writes for each address, the page's and each section's, from page-info.json.gz, which scripts/home.mjs writes from these and the page's headings.) -->
     <!-- page-info-head -->
@@ -18,7 +18,7 @@
     <!-- /page-info-head -->
     <meta name="color-scheme" content="light dark" />
     <meta name="theme-color" media="(prefers-color-scheme: light)" content="#ffffff" />
-    <meta name="theme-color" media="(prefers-color-scheme: dark)" content="#08090a" />
+    <meta name="theme-color" media="(prefers-color-scheme: dark)" content="#0f0e12" />
     <meta property="og:type" content="website" />
     <meta property="og:site_name" content="Bitview" />
     <meta property="og:image" content="https://bitview.space/assets/cards/privacy.jpg" />
@@ -28,7 +28,69 @@
     <meta property="og:image:alt" content="Bitview's privacy page: what Bitview receives and keeps" />
     <meta name="twitter:card" content="summary_large_image" />
     <link rel="icon" type="image/svg+xml" href="/assets/favicon/favicon.svg" />
+    <link rel="preload" href="/assets/fonts/Literata.terms.woff2" as="font" type="font/woff2" crossorigin />
+    <link rel="stylesheet" href="/assets/legal/legal.css" />
     <style>
+      /* fallback fonts */
+      /* Written by home.mjs from scripts/fallback-fonts.json: local faces given each web face's room while it loads, digits their own. */
+      @font-face {
+        font-family: "Literata Fallback";
+        src: local("TimesNewRomanPSMT"), local("Times New Roman");
+        font-weight: 400 425;
+        size-adjust: 118.35%;
+        ascent-override: 99.45%;
+        descent-override: 26.03%;
+        line-gap-override: 0.00%;
+      }
+      @font-face {
+        font-family: "Literata Fallback";
+        src: local("TimesNewRomanPSMT"), local("Times New Roman");
+        font-weight: 400 425;
+        unicode-range: U+30-39;
+        size-adjust: 116.40%;
+        ascent-override: 101.12%;
+        descent-override: 26.46%;
+        line-gap-override: 0.00%;
+      }
+      @font-face {
+        font-family: "Literata Fallback";
+        src: local("TimesNewRomanPSMT"), local("Times New Roman");
+        font-weight: 426 475;
+        size-adjust: 119.60%;
+        ascent-override: 98.41%;
+        descent-override: 25.75%;
+        line-gap-override: 0.00%;
+      }
+      @font-face {
+        font-family: "Literata Fallback";
+        src: local("TimesNewRomanPSMT"), local("Times New Roman");
+        font-weight: 426 475;
+        unicode-range: U+30-39;
+        size-adjust: 116.40%;
+        ascent-override: 101.12%;
+        descent-override: 26.46%;
+        line-gap-override: 0.00%;
+      }
+      @font-face {
+        font-family: "Literata Fallback";
+        src: local("TimesNewRomanPSMT"), local("Times New Roman");
+        font-weight: 476 500;
+        size-adjust: 120.85%;
+        ascent-override: 97.39%;
+        descent-override: 25.49%;
+        line-gap-override: 0.00%;
+      }
+      @font-face {
+        font-family: "Literata Fallback";
+        src: local("TimesNewRomanPSMT"), local("Times New Roman");
+        font-weight: 476 500;
+        unicode-range: U+30-39;
+        size-adjust: 116.40%;
+        ascent-override: 101.12%;
+        descent-override: 26.46%;
+        line-gap-override: 0.00%;
+      }
+      /* /fallback fonts */
       /* craft rules */
       /* Written into every page by home.mjs: headings balance their lines and text pretties its last, so no one-word last
          lines (zero specificity, a page's own text-wrap wins); digits are equal width, so a number that changes never
@@ -53,96 +115,9 @@
         overflow-anchor: none;
       }
       /* /craft rules */
-      :root {
-        color-scheme: light dark;
-        --app: light-dark(#ffffff, #08090a);
-        --ink: light-dark(#0f1012, #f7f8f8);
-        --text: light-dark(#3c3f45, #c4c7cc);
-        --soft: light-dark(#5f636b, #8f949c);
-        --rule: light-dark(rgb(15 16 18 / 0.12), rgb(247 248 248 / 0.12));
-        --sans: -apple-system, system-ui, "Segoe UI", Roboto, "Helvetica Neue", sans-serif;
-        --mono: ui-monospace, "SF Mono", Menlo, Consolas, monospace;
-      }
-
-      body {
-        margin: 0;
-        color: var(--text);
-        background: var(--app);
-        font: 16px/1.65 var(--sans);
-        -webkit-font-smoothing: antialiased;
-      }
-
-      main {
-        max-width: 30em;
-        margin: 0 auto;
-        padding: 32px 16px 80px;
-      }
-
-      a {
-        color: var(--ink);
-        text-underline-offset: 0.2em;
-        text-decoration-color: var(--rule);
-
-        &:hover {
-          text-decoration-color: currentColor;
-        }
-      }
-
-      code {
-        font: 0.9em var(--mono);
-        overflow-wrap: anywhere;
-      }
-
-      .home {
-        position: relative;
-        display: inline-flex;
-        align-items: center;
-        gap: 9px;
-        font-weight: 600;
-        text-decoration: none;
-
-        img {
-          width: 18px;
-          height: 18px;
-        }
-
-        @media (pointer: coarse) {
-          &::before {
-            content: "";
-            position: absolute;
-            inset: min(0px, calc(50% - 22px)) 0;
-          }
-        }
-      }
-
-      h1 {
-        margin: 48px 0 4px;
-        color: var(--ink);
-        font-size: 32px;
-        line-height: 1.2;
-        letter-spacing: -0.02em;
-      }
-
-      h2 {
-        margin: 36px 0 8px;
-        padding-top: 24px;
-        border-top: 1px solid var(--rule);
-        color: var(--ink);
-        font-size: 18px;
-      }
-
-      .updated {
-        margin: 0;
-        color: var(--soft);
-        font-size: 14px;
-      }
-      /* Its share card (scripts/home.mjs sets data-card): its name and the promise it opens with, alone. */
+      /* Its share card is its own (scripts/home.mjs sets data-card; legal.css draws it). */
       [data-card] {
         --card: own;
-        main { max-width: none; padding: 124px 72px 0; }
-        main > :not(h1, #nothing-asked) { display: none; }
-        h1 { margin: 0; font-size: 176px; line-height: 1; letter-spacing: -0.05em; }
-        #nothing-asked { max-width: 820px; margin: 40px 0 0; padding: 0; border: 0; color: var(--text); font-size: 64px; line-height: 1.08; letter-spacing: -0.03em; }
       }
     </style>
     <!-- place -->
@@ -159,7 +134,7 @@
         const newKey = () => String(Math.random()), keyInState = !store || !nav;
         // The page's sections, in its order, each at base + its name + "/" (home.mjs reads them from the page), and the
         // names they had once, by the old one ("" for the page itself).
-        const base = "/privacy/", names = ["scope","nothing-asked","request-logs","mcp-server","network-providers","traffic-counts","browser","email","sharing","contact"], were = new Map([]), ownHash = false;
+        const base = "/privacy/", names = ["scope","nothing-asked","request-logs","mcp-server","network-providers","traffic-counts","browser","email","sharing","contact","what-changed"], were = new Map([["counts","traffic-counts"],["logs","request-logs"],["mcp","mcp-server"],["network","network-providers"]]), ownHash = false;
         // A hash the page doesn't own leaves the address while the page is still read, before the browser would scroll to
         // it on its own: one naming a section, or a name a section had (a link from before sections had addresses), for
         // the section's address; any other for the address alone, the page then going to the point it named itself.
@@ -276,118 +251,448 @@
       }
     </script>
     <!-- /place -->
+    <script type="module" src="/assets/legal/legal.js"></script>
   </head>
   <body>
+    <header>
+      <div class="left">
+        <div class="bar">
+          <a class="home" href="/"><img src="/assets/logo/logo.svg" alt="" />Bitview</a>
+          <nav aria-label="Legal pages"><a href="/terms/">Terms</a><a aria-current="page" href="/privacy/">Privacy</a></nav>
+        </div>
+        <h1>Privacy <span>in plain words</span></h1>
+        <!-- (Each line stands on clauses of nothing-asked and request-logs; network-providers; request-logs: when one of them changes, read its line again.) -->
+        <ul class="deal">
+          <li>Bitview uses no accounts, cookies or trackers, and its own logs hold no IP address.</li>
+          <li>Cloudflare handles every connection, and keeps each request with your IP address for about a month. Bitview's operators could query those records; only one script does, for public counts.</li>
+          <li>The last 1,000 requests are public: anyone can see what was asked. Bitview doesn't log who asked.</li>
+        </ul>
+      </div>
+      <div class="switch" role="group" aria-label="Which words to read">
+        <button aria-pressed="true"><b>Plain words</b> Press a clause to see its legal text.</button>
+        <button aria-pressed="false"><b>Legal text</b> Every clause, start to end.</button>
+      </div>
+      <div class="right">
+        <p class="law">Full legal text</p>
+        <p class="dated">Last updated <time>December 23, 2026</time>. Where the plain words differ, the legal text holds.</p>
+        <nav aria-label="Contents">
+          <ol class="contents">
+          <!-- contents -->
+          <li><a href="#scope"><span>1</span>What this covers</a></li>
+          <li><a href="#nothing-asked"><span>2</span>Using Bitview asks nothing about you</a></li>
+          <li><a href="#request-logs"><span>3</span>Request logs</a></li>
+          <li><a href="#mcp-server"><span>4</span>The MCP server</a></li>
+          <li><a href="#network-providers"><span>5</span>Network providers</a></li>
+          <li><a href="#traffic-counts"><span>6</span>Published traffic counts</a></li>
+          <li><a href="#browser"><span>7</span>In your browser</a></li>
+          <li><a href="#email"><span>8</span>Email</a></li>
+          <li><a href="#sharing"><span>9</span>Sharing</a></li>
+          <li><a href="#contact"><span>10</span>Changes and contact</a></li>
+          <li><a href="#what-changed"><span></span>What changed</a></li>
+          <!-- /contents -->
+          </ol>
+        </nav>
+      </div>
+    </header>
     <main>
-      <a class="home" href="/"><img src="/assets/logo/logo.svg" alt="" />Bitview</a>
+      <section id="scope">
+        <article>
+          <details>
+            <summary>
+              <h2 data-n="1">What this covers</h2>
+              <span class="n">1.1</span>
+              <span class="plain" data-read="December 23, 2026">This page covers everything Bitview runs at bitview.space and mcp.bitview.space: the website and its apps, the API, the MCP server (for AI assistants) and their files.</span>
+              <small>Changed December 23</small>
+            </summary>
+            <div class="exact">
+              <span class="n">1.1</span>
+              <div class="words">
+                <p>Every service Bitview runs at these two addresses:</p>
+                <ul>
+                  <li>
+                    <a href="https://bitview.space/">bitview.space</a>: the website and its apps, the REST API and its
+                    <a href="/openapi.json">OpenAPI description</a>, <a href="/llms.txt">llms.txt</a> and
+                    <a href="/llms-full.txt">llms-full.txt</a>, the Agent Skill (it calls the API) and the
+                    <a href="https://bitview.space/mcp">MCP server</a> (the Claude Code plugin uses both).
+                  </li>
+                  <li>mcp.bitview.space: the MCP server's older address, the same server.</li>
+                </ul>
+              </div>
+              <button class="copy">Copy</button>
+            </div>
+          </details>
+        </article>
+        <article>
+          <details>
+            <summary>
+              <span class="n">1.2</span>
+              <span class="plain">Anyone can run Bitview, which is open source; a server someone else runs is under their own policy.</span>
+            </summary>
+            <div class="exact">
+              <span class="n">1.2</span>
+              <div class="words">
+                <p>Bitview is open source, and anyone can run it. A server someone else runs is theirs, under their own policy.</p>
+              </div>
+              <button class="copy">Copy</button>
+            </div>
+          </details>
+        </article>
+      </section>
 
-      <h1>Privacy</h1>
-      <p class="updated">Last updated December 22, 2026</p>
+      <section id="nothing-asked">
+        <article>
+          <details>
+            <summary>
+              <h2 data-n="2">Using Bitview asks nothing about you</h2>
+              <span class="n">2.1</span>
+              <span class="plain">Bitview uses no accounts, API keys, cookies, ads, trackers or analytics scripts. A request's URL holds only what it asks for.</span>
+              <small>Changed December 22</small>
+            </summary>
+            <div class="exact">
+              <span class="n">2.1</span>
+              <div class="words">
+                <p>
+                  Bitview uses no accounts, API keys, cookies, ads, trackers or analytics scripts. A request's URL holds only what it
+                  asks for, in its path and query: series ids, ranges, block hashes, transaction ids or addresses.
+                </p>
+              </div>
+              <button class="copy">Copy</button>
+            </div>
+          </details>
+        </article>
+      </section>
 
-      <h2 id="scope">What this covers</h2>
-      <p>
-        Every Bitview service run at these two addresses:
-      </p>
-      <ul>
-        <li>
-          <a href="https://bitview.space/">bitview.space</a>: the website and its apps, the REST API and its
-          <a href="/openapi.json">OpenAPI description</a>, <a href="/llms.txt">llms.txt</a> and
-          <a href="/llms-full.txt">llms-full.txt</a>, the Agent Skill, which calls the API, and the
-          <a href="https://bitview.space/mcp">MCP server</a>, which the Claude Code plugin uses together with the skill.
-        </li>
-        <li>mcp.bitview.space: the MCP server's older address, the same server.</li>
-      </ul>
-      <p>Bitview is open source, and anyone can run it. A server someone else runs is theirs, under their own policy.</p>
+      <section id="request-logs">
+        <article>
+          <details>
+            <summary>
+              <h2 data-n="3">Request logs</h2>
+              <span class="n">3.1</span>
+              <span class="plain">For each request, Bitview's server logs one line: when it came, what it asked for, if it worked and how long the answer took. It logs nothing about who sent it: no IP address, no browser details.</span>
+            </summary>
+            <div class="exact">
+              <span class="n">3.1</span>
+              <div class="words">
+                <p>
+                  The bitview.space server logs one line per request: the time, the method, the status, the path with its
+                  query, and how long the answer took. It logs no IP address, no user agent and no other detail about who sent
+                  the request.
+                </p>
+              </div>
+              <button class="copy">Copy</button>
+            </div>
+          </details>
+        </article>
+        <article>
+          <details>
+            <summary>
+              <span class="n">3.2</span>
+              <span class="plain">Log files older than seven days are deleted every day, except some kept longer, to find a fault. The last 1,000 lines are public on the Logs page, with anything a request asked for, such as a Bitcoin address.</span>
+              <small>Changed December 22</small>
+            </summary>
+            <div class="exact">
+              <span class="n">3.2</span>
+              <div class="words">
+                <p>
+                  The lines are kept in daily files on the server, which deletes files older than seven days every day. To find
+                  a fault, some are kept longer: those written just before a crash, and any copied out to study.
+                  The last 1,000 lines are also public, on the <a href="/logs/">Logs</a> page and at
+                  <code>/api/server/logs</code>, so anything in a path or query, an address for example, can be seen there.
+                </p>
+              </div>
+              <button class="copy">Copy</button>
+            </div>
+          </details>
+        </article>
+      </section>
 
-      <h2 id="nothing-asked">Using Bitview asks nothing about you</h2>
-      <p>
-        Bitview uses no accounts, API keys, cookies, ads, trackers or analytics scripts. A request's URL holds only what it
-        asks for, in its path and query: series ids, ranges, block hashes, transaction ids or addresses.
-      </p>
+      <section id="mcp-server">
+        <article>
+          <details>
+            <summary>
+              <h2 data-n="4">The MCP server</h2>
+              <span class="n">4.1</span>
+              <span class="plain">A call to the MCP server is logged as one line, like any other request, so what it asked the API for shows on the public Logs page too. Bitview's server keeps nothing else about it.</span>
+              <small>Changed November 23</small>
+            </summary>
+            <div class="exact">
+              <span class="n">4.1</span>
+              <div class="words">
+                <p>
+                  The MCP server is part of the bitview.space server. Each tool call is answered by the API request it names,
+                  which is logged as one line like any other request, as above: its path and query show on the
+                  <a href="/logs/">Logs</a> page too. Nothing else about the call is logged, and the server keeps no sessions and
+                  no record of what was asked or answered.
+                </p>
+              </div>
+              <button class="copy">Copy</button>
+            </div>
+          </details>
+        </article>
+      </section>
 
-      <h2 id="request-logs">Request logs</h2>
-      <p>
-        The bitview.space server logs one line per request: the time, the method, the status, the path with its
-        query, and how long the answer took. It logs no IP address, no user agent and no other detail about who sent
-        the request.
-      </p>
-      <p>
-        The lines are kept in daily files on the server, which deletes files older than seven days every day. To find
-        a fault, some are kept longer: those written just before a crash, and any copied out to study.
-        The last 1,000 lines are also public, on the <a href="/logs/">Logs</a> page and at
-        <code>/api/server/logs</code>, so anything in a path or query, an address for example, can be seen there.
-      </p>
+      <section id="network-providers">
+        <article>
+          <details>
+            <summary>
+              <h2 data-n="5">Network providers</h2>
+              <span class="n">5.1</span>
+              <span class="plain">Cloudflare handles every connection, under its own privacy policy, and keeps a record of each request for about a month, with its IP address, browser details and what it asked for. Bitview's operators could query those records; only one script does, to make the public counts.</span>
+            </summary>
+            <div class="exact">
+              <span class="n">5.1</span>
+              <div class="words">
+                <p>
+                  Both addresses are served through Cloudflare, which handles every connection, under
+                  <a href="https://www.cloudflare.com/privacypolicy/">Cloudflare's privacy policy</a>. Cloudflare keeps a record
+                  of each request for about a month, including its IP address, full user agent, path and query. Bitview's
+                  operators could query those records. Nothing of Bitview's does, except
+                  <a href="https://github.com/bitvieworg/stats/blob/main/pull.py">one script</a> that turns them into the
+                  counts published at <a href="https://stats.bitview.space/">stats.bitview.space</a>.
+                </p>
+              </div>
+              <button class="copy">Copy</button>
+            </div>
+          </details>
+        </article>
+        <article>
+          <details>
+            <summary>
+              <span class="n">5.2</span>
+              <span class="plain">Cloudflare passes your IP address on to Bitview's servers, which neither read nor log it. It adds no cookie or script to the pages, unless it judges a connection a threat: its check then runs a script, and passing it leaves a cookie.</span>
+            </summary>
+            <div class="exact">
+              <span class="n">5.2</span>
+              <div class="words">
+                <p>
+                  Cloudflare passes each visitor's IP address on to Bitview's servers, in the <code>X-Forwarded-For</code>
+                  header, and they neither read nor log it. Cloudflare adds no cookie or script to Bitview's pages, except on a
+                  check it shows a connection it judges a threat: that page runs Cloudflare's script, and passing it leaves its
+                  <code>cf_clearance</code> cookie.
+                </p>
+              </div>
+              <button class="copy">Copy</button>
+            </div>
+          </details>
+        </article>
+        <article>
+          <details>
+            <summary>
+              <span class="n">5.3</span>
+              <span class="plain">Until November 17, 2026, Cloudflare's analytics script also recorded each page seen from outside the EU, and the page before it, to keep six months. It was turned off and deleted that day; its records could still be read right after, and Cloudflare doesn't say if deleting it drops them.</span>
+            </summary>
+            <div class="exact">
+              <span class="n">5.3</span>
+              <div class="words">
+                <p>
+                  Until November 17, 2026, Cloudflare also added its Web Analytics script to these pages for visitors outside the
+                  EU. It recorded each page view with its address and the page it came from, for Cloudflare to keep six months.
+                  It was turned off and deleted on November 17, 2026. Its records could still be read right after, and
+                  Cloudflare doesn't say whether deleting it drops them.
+                </p>
+              </div>
+              <button class="copy">Copy</button>
+            </div>
+          </details>
+        </article>
+      </section>
 
-      <h2 id="mcp-server">The MCP server</h2>
-      <p>
-        The MCP server is part of the bitview.space server. Each tool call is answered by the API request it names,
-        which is logged as one line like any other request, as above: its path and query show on the
-        <a href="/logs/">Logs</a> page too. Nothing else about the call is logged, and the server keeps no sessions and
-        no record of what was asked or answered.
-      </p>
+      <section id="traffic-counts">
+        <article>
+          <details>
+            <summary>
+              <h2 data-n="6">Published traffic counts</h2>
+              <span class="n">6.1</span>
+              <span class="plain">Request counts by day, hour, country, browser family, route and more are public, with their full history. The counts never show IP addresses, full browser details, networks, query strings or what anyone looked up.</span>
+              <small>Changed December 22</small>
+            </summary>
+            <div class="exact">
+              <span class="n">6.1</span>
+              <div class="words">
+                <p>
+                  Counts of requests per day and per hour, by country, browser family, status code, route and more, are public,
+                  with their full history in a <a href="https://github.com/bitvieworg/stats">public repository</a>.
+                </p>
+                <ul>
+                  <li>A path is counted by its route, such as <code>/api/address/:address/txs</code>, never by what it holds.</li>
+                  <li>The counts never include: IP addresses, full user agents, networks (ASNs), query strings or what anyone looked up.</li>
+                </ul>
+              </div>
+              <button class="copy">Copy</button>
+            </div>
+          </details>
+        </article>
+      </section>
 
-      <h2 id="network-providers">Network providers</h2>
-      <p>
-        Both addresses are served through Cloudflare, which handles every connection, under
-        <a href="https://www.cloudflare.com/privacypolicy/">Cloudflare's privacy policy</a>. Cloudflare keeps a record
-        of each request for about a month, including its IP address, full user agent, path and query. Bitview's
-        operators could query those records. Nothing of Bitview's does, except
-        <a href="https://github.com/bitvieworg/stats/blob/main/pull.py">one script</a> that turns them into the
-        counts published at <a href="https://stats.bitview.space/">stats.bitview.space</a>.
-      </p>
-      <p>
-        Cloudflare passes each visitor's IP address on to Bitview's servers, in the <code>X-Forwarded-For</code>
-        header, and they neither read nor log it. Cloudflare adds no cookie or script to Bitview's pages, except on a
-        check it shows a connection it judges a threat: that page runs Cloudflare's script, and passing it leaves its
-        <code>cf_clearance</code> cookie.
-      </p>
-      <p>
-        Until November 17, 2026, Cloudflare also added its Web Analytics script to these pages for visitors outside the
-        EU. It recorded each page view with its address and the page it came from, for Cloudflare to keep six months.
-        It was turned off and deleted on November 17, 2026. Its records could still be read right after, and
-        Cloudflare doesn't say whether deleting it drops them.
-      </p>
+      <section id="browser">
+        <article>
+          <details>
+            <summary>
+              <h2 data-n="7">In your browser</h2>
+              <span class="n">7.1</span>
+              <span class="plain">Some apps keep settings and recent choices in your browser's storage; they stay on your device and are never sent.</span>
+            </summary>
+            <div class="exact">
+              <span class="n">7.1</span>
+              <div class="words">
+                <p>
+                  Some apps keep settings and recent choices in your browser's storage, such as Studio's charts or when you
+                  last opened each app. They stay on your device and are never sent.
+                </p>
+              </div>
+              <button class="copy">Copy</button>
+            </div>
+          </details>
+        </article>
+      </section>
 
-      <h2 id="traffic-counts">Published traffic counts</h2>
-      <p>
-        Counts of requests per day and per hour, by country, browser family, status code, route and more, are public,
-        with their full history in a <a href="https://github.com/bitvieworg/stats">public repository</a>.
-      </p>
-      <ul>
-        <li>A path is counted by its route, such as <code>/api/address/:address/txs</code>, never by what it holds.</li>
-        <li>The counts never include: IP addresses, full user agents, networks (ASNs), query strings or what anyone looked up.</li>
-      </ul>
+      <section id="email">
+        <article>
+          <details>
+            <summary>
+              <h2 data-n="8">Email</h2>
+              <span class="n">8.1</span>
+              <span class="plain">An email to support is kept, with the address it came from, to answer it and for nothing else, until you ask support to delete it. Apple hosts the mailbox, under its own privacy policy; issues on GitHub are public, under GitHub's terms.</span>
+            </summary>
+            <div class="exact">
+              <span class="n">8.1</span>
+              <div class="words">
+                <p>
+                  An email to <a href="mailto:support@bitview.space">support@bitview.space</a> is kept, with the address it came
+                  from, to answer it and for nothing else. It stays in the mailbox until you ask support@bitview.space to delete
+                  it. The mailbox is hosted by Apple's iCloud Mail, under
+                  <a href="https://www.apple.com/legal/privacy/">Apple's privacy policy</a>. Issues on GitHub are public, under
+                  GitHub's own terms.
+                </p>
+              </div>
+              <button class="copy">Copy</button>
+            </div>
+          </details>
+        </article>
+      </section>
 
-      <h2 id="browser">In your browser</h2>
-      <p>
-        Some apps keep settings and recent choices in your browser's storage, such as Studio's charts or when you
-        last opened each app. They stay on your device and are never sent.
-      </p>
+      <section id="sharing">
+        <article>
+          <details>
+            <summary>
+              <h2 data-n="9">Sharing</h2>
+              <span class="n">9.1</span>
+              <span class="plain">Nothing is sold. Nothing is shared apart from the providers, public log lines and counts above, and a transaction you send goes to the Bitcoin network, for everyone to see. Bitview keeps nothing beyond the logs, counts and emails.</span>
+              <small>Changed December 22</small>
+            </summary>
+            <div class="exact">
+              <span class="n">9.1</span>
+              <div class="words">
+                <p>
+                  Nothing is sold. Apart from the providers, public log lines and counts named above, nothing is shared. A transaction you
+                  send through Bitview goes to the Bitcoin network, for everyone to see. Beyond the logs, counts and emails above,
+                  Bitview keeps nothing.
+                </p>
+              </div>
+              <button class="copy">Copy</button>
+            </div>
+          </details>
+        </article>
+      </section>
 
-      <h2 id="email">Email</h2>
-      <p>
-        An email to <a href="mailto:support@bitview.space">support@bitview.space</a> is kept, with the address it came
-        from, to answer it and for nothing else. It stays in the mailbox until you ask support@bitview.space to delete
-        it. The mailbox is hosted by Apple's iCloud Mail, under
-        <a href="https://www.apple.com/legal/privacy/">Apple's privacy policy</a>. Issues on GitHub are public, under
-        GitHub's own terms.
-      </p>
+      <section id="contact">
+        <article>
+          <details>
+            <summary>
+              <h2 data-n="10">Changes and contact</h2>
+              <span class="n">10.1</span>
+              <span class="plain">This page changes when the services do; its date says when it last did, and its history is public. Questions go to support@bitview.space, other ways to get help are on the support page, and the terms are on their own page.</span>
+            </summary>
+            <div class="exact">
+              <span class="n">10.1</span>
+              <div class="words">
+                <p>
+                  This page changes when the services do, and its date says when it last did. Its history is in the
+                  <a href="https://github.com/bitvieworg/bitview/commits/prod/website/privacy/index.html">source</a>.
+                  Questions: <a href="mailto:support@bitview.space">support@bitview.space</a>, and other ways to get help are on
+                  the <a href="/support/">support page</a>. The terms for using Bitview are on the
+                  <a href="/terms/">terms page</a>.
+                </p>
+              </div>
+              <button class="copy">Copy</button>
+            </div>
+          </details>
+        </article>
+      </section>
 
-      <h2 id="sharing">Sharing</h2>
-      <p>
-        Nothing is sold. Apart from the providers, public log lines and counts named above, nothing is shared. A transaction you
-        send through Bitview goes to the Bitcoin network, for everyone to see. Beyond the logs, counts and emails above,
-        Bitview keeps nothing.
-      </p>
-
-      <h2 id="contact">Changes and contact</h2>
-      <p>
-        This page changes when the services do, and its date says when it last did. Its history is in the
-        <a href="https://github.com/bitvieworg/bitview/commits/prod/website/privacy/index.html">source</a>.
-        Questions: <a href="mailto:support@bitview.space">support@bitview.space</a>, and other ways to get help are on
-        the <a href="/support/">support page</a>. The terms for using Bitview are on the
-        <a href="/terms/">terms page</a>.
-      </p>
+      <section id="what-changed" class="changes">
+        <h2>What changed</h2>
+        <p>What each version of this page changed, the newest first.</p>
+        <!-- what changed -->
+        <h3>On December 23, 2026</h3>
+        <details data-of="scope">
+          <summary><span class="n">1</span> <span class="plain">Said more simply. It covers the same services.</span></summary>
+          <div class="pair">
+            <div><h4>Before</h4><p>Every <del>Bitview</del> service <del>run</del> at these two addresses: bitview.space: the website and its apps, the REST API and its OpenAPI description, llms.txt and llms-full.txt, the Agent <del>Skill, which</del> calls the <del>API,</del> and the MCP <del>server, which the</del> Claude Code plugin uses <del>together with the skill.</del> mcp.bitview.space: the MCP server's older address, the same server.</p></div>
+            <div><h4>Now</h4><p>Every service <ins>Bitview runs</ins> at these two addresses: bitview.space: the website and its apps, the REST API and its OpenAPI description, llms.txt and llms-full.txt, the Agent <ins>Skill (it</ins> calls the <ins>API)</ins> and the MCP <ins>server (the</ins> Claude Code plugin uses <ins>both).</ins> mcp.bitview.space: the MCP server's older address, the same server.</p></div>
+          </div>
+        </details>
+        <h3>On December 22, 2026</h3>
+        <details data-of="nothing-asked">
+          <summary><span class="n">2</span> <span class="plain">It now promises only that Bitview itself uses no cookies, and that a request's URL, not the whole request, holds nothing but what it asks for.</span></summary>
+          <div class="pair">
+            <div><h4>Before</h4><p><del>There are</del> no accounts, API keys, cookies, ads, trackers or analytics scripts. A <del>request carries</del> only what it asks for, in its path and query: series ids, ranges, block hashes, transaction ids or addresses.</p></div>
+            <div><h4>Now</h4><p><ins>Bitview uses</ins> no accounts, API keys, cookies, ads, trackers or analytics scripts. A <ins>request's URL holds</ins> only what it asks for, in its path and query: series ids, ranges, block hashes, transaction ids or addresses.</p></div>
+          </div>
+        </details>
+        <details data-of="request-logs">
+          <summary><span class="n">3</span> <span class="plain">New: some log files are kept longer than seven days, to find a fault.</span></summary>
+          <div class="pair">
+            <div><h4>Before</h4><p>The lines are kept in daily files on the server, which deletes files older than seven days every day. The last 1,000 lines are also public, on the Logs page and at /api/server/logs, so anything in a path or query, an address for example, can be seen there.</p></div>
+            <div><h4>Now</h4><p>The lines are kept in daily files on the server, which deletes files older than seven days every day. <ins>To find a fault, some are kept longer: those written just before a crash, and any copied out to study.</ins> The last 1,000 lines are also public, on the Logs page and at /api/server/logs, so anything in a path or query, an address for example, can be seen there.</p></div>
+          </div>
+        </details>
+        <details data-of="traffic-counts">
+          <summary><span class="n">6</span> <span class="plain">“Never published” now says what it is about: the counts.</span></summary>
+          <div class="pair">
+            <div><h4>Before</h4><p>Counts of requests per day and per hour, by country, browser family, status code, route and more, are public, with their full history in a public repository. A path is counted by its route, such as /api/address/:address/txs, never by what it holds. <del>Never published:</del> IP addresses, full user agents, networks (ASNs), query strings or what anyone looked up.</p></div>
+            <div><h4>Now</h4><p>Counts of requests per day and per hour, by country, browser family, status code, route and more, are public, with their full history in a public repository. A path is counted by its route, such as /api/address/:address/txs, never by what it holds. <ins>The counts never include:</ins> IP addresses, full user agents, networks (ASNs), query strings or what anyone looked up.</p></div>
+          </div>
+        </details>
+        <details data-of="browser">
+          <summary><span class="n">7</span> <span class="plain">It no longer says the Benchmarks page reads its results from GitHub: it doesn't.</span></summary>
+          <div class="pair">
+            <div><h4>Before</h4><p><del>One page loads files from elsewhere: the Benchmarks page reads its results from GitHub, which receives the request as for any page it serves.</del></p></div>
+            <div><h4>Now</h4><p>Not there.</p></div>
+          </div>
+        </details>
+        <details data-of="sharing">
+          <summary><span class="n">9</span> <span class="plain">It now names the public log lines, which are shared, and the counts, which are kept. New: a transaction you send is public.</span></summary>
+          <div class="pair">
+            <div><h4>Before</h4><p>Nothing is sold. Apart from the <del>providers</del> and counts named above, nothing is <del>shared, and beyond</del> the <del>logs</del> and emails above, <del>nothing is kept to share.</del></p></div>
+            <div><h4>Now</h4><p>Nothing is sold. Apart from the <ins>providers, public log lines</ins> and counts named above, nothing is <ins>shared. A transaction you send through Bitview goes to</ins> the <ins>Bitcoin network, for everyone to see. Beyond the logs, counts</ins> and emails above, <ins>Bitview keeps nothing.</ins></p></div>
+          </div>
+        </details>
+        <h3>On November 23, 2026</h3>
+        <details data-of="scope">
+          <summary><span class="n">1</span> <span class="plain">The MCP server is now at bitview.space/mcp, and mcp.bitview.space is its older address.</span></summary>
+          <div class="pair">
+            <div><h4>Before</h4><p>Every Bitview service run at these two addresses: bitview.space: the website and its apps, the REST API and its OpenAPI description, llms.txt and llms-full.txt, <del>and</del> the Agent Skill, which calls the <del>API. mcp.bitview.space:</del> the MCP server, which the Claude Code plugin uses together with the skill.</p></div>
+            <div><h4>Now</h4><p>Every Bitview service run at these two addresses: bitview.space: the website and its apps, the REST API and its OpenAPI description, llms.txt and llms-full.txt, the Agent Skill, which calls the <ins>API, and</ins> the MCP server, which the Claude Code plugin uses together with the skill. <ins>mcp.bitview.space: the MCP server's older address, the same server.</ins></p></div>
+          </div>
+        </details>
+        <details data-of="mcp-server">
+          <summary><span class="n">4</span> <span class="plain">The MCP server is now part of the main server, and its calls are still logged like any other request.</span></summary>
+          <div class="pair">
+            <div><h4>Before</h4><p><del>At its default log level, the</del> MCP server <del>logs its start (the address it listens on and its tool count) and no tool call.</del> Each tool call <del>becomes a GET request to</del> the <del>bitview.space API, which logs</del> it like any other request, as <del>above. It</del> keeps no <del>sessions,</del> and no record of what was asked or answered.</p></div>
+            <div><h4>Now</h4><p><ins>The</ins> MCP server <ins>is part of the bitview.space server.</ins> Each tool call <ins>is answered by</ins> the <ins>API request</ins> it <ins>names, which is logged as one line</ins> like any other request, as <ins>above: its path and query show on the Logs page too. Nothing else about the call is logged, and the server</ins> keeps no <ins>sessions</ins> and no record of what was asked or answered.</p></div>
+          </div>
+        </details>
+        <details data-of="browser">
+          <summary><span class="n">7</span> <span class="plain">The MCP server's page no longer loads its fonts from another service.</span></summary>
+          <div class="pair">
+            <div><h4>Before</h4><p><del>Two pages load</del> files from elsewhere: the Benchmarks page reads its results from GitHub, <del>and the MCP server's page loads its fonts from jsDelivr. Those services receive</del> the request as for any page <del>they serve.</del></p></div>
+            <div><h4>Now</h4><p><ins>One page loads</ins> files from elsewhere: the Benchmarks page reads its results from GitHub, <ins>which receives</ins> the request as for any page <ins>it serves.</ins></p></div>
+          </div>
+        </details>
+        <!-- /what changed -->
+        <p><a href="https://github.com/bitvieworg/bitview/commits/prod/website/privacy/index.html">Every version of this page, dated, in the public source</a></p>
+      </section>
     </main>
     <noscript><!-- page-info-body --><!-- /page-info-body --></noscript>
   </body>
