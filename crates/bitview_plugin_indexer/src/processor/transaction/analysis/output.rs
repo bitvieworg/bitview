@@ -99,18 +99,10 @@ impl Scanner {
 }
 
 fn is_burn_key(bytes: &[u8]) -> bool {
-    bytes.len() == 33
-        && matches!(
-            bytes,
-            [0x02, rest @ ..]
-                if rest.iter().all(|byte| *byte == 0x02)
-                    || rest.iter().all(|byte| *byte == 0x22)
-        )
-        || bytes.len() == 33
-            && matches!(
-                bytes,
-                [0x03, rest @ ..]
-                    if rest.iter().all(|byte| *byte == 0x03)
-                        || rest.iter().all(|byte| *byte == 0x33)
-            )
+    let &[prefix @ (0x02 | 0x03), ref rest @ ..] = bytes else {
+        return false;
+    };
+    // 33 bytes: the prefix byte repeated, or its digit doubled (0x02 -> 0x22, 0x03 -> 0x33).
+    rest.len() == 32
+        && (rest.iter().all(|&byte| byte == prefix) || rest.iter().all(|&byte| byte == prefix * 0x11))
 }

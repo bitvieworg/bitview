@@ -3,8 +3,13 @@ use bitview_primitives::{OutputType, SigOpCount, SigOps32};
 
 use crate::processor::txout::ProcessedOutput;
 
-pub use super::computed_sigops::ComputedSigOps;
 use super::input;
+
+#[derive(Clone, Copy, Default)]
+pub struct ComputedSigOps {
+    pub total: SigOps32,
+    pub executed_legacy: SigOps32,
+}
 
 #[derive(Default)]
 pub struct Accumulator {
