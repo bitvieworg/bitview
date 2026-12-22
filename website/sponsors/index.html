@@ -33,6 +33,8 @@
     <link rel="preload" href="/assets/fonts/YoungSerif.sponsors.woff2" as="font" type="font/woff2" crossorigin />
     <!-- modules -->
     <link rel="modulepreload" fetchpriority="low" href="/sponsors/data.js" />
+    <link rel="modulepreload" fetchpriority="low" href="/benchmarks/data.js" />
+    <link rel="modulepreload" fetchpriority="low" href="/benchmarks/runs.js" />
     <link rel="modulepreload" fetchpriority="low" href="/assets/sponsors/list.js" />
     <link rel="modulepreload" fetchpriority="low" href="/assets/used-by/list.js" />
     <!-- /modules -->
@@ -720,6 +722,8 @@
     </main>
     <script type="module">
       import { AMOUNTS, DEVELOPER, EMAIL, END, GOAL, GOAL_TOTAL, NOTE, OLD_NAME, PERKS, PROOF, SELF, START, SUPPORT, TODAY, VOICES } from "/sponsors/data.js";
+      import BENCHMARKS from "/benchmarks/data.js";
+      import { isFull } from "/benchmarks/runs.js";
       import { SPONSORS } from "/assets/sponsors/list.js";
       import { USERS } from "/assets/used-by/list.js";
 
@@ -811,7 +815,21 @@
       $("built").textContent = `Apps, an API anyone can call and a connector that lets AI assistants read the same data, under the MIT licence. Every number computed from the raw chain by Bitview's own node, with the whole history since 2009, updated with every block. Commits on ${PROOF.commitDays} of the ${PROOF.days} days to ${PROOF.commitsTo}.`;
       $("run-your-own").textContent = SELF.point;
       $("self-more").textContent = SELF.detail;
-      $("gains").innerHTML = SELF.gains.map((g) => `<li><b><s>${g.before} →</s> ${g.after}</b><span>${g.what}</span><small>${g.when}</small></li>`).join("");
+      // The dated sync against the same Mac's latest full sync, the run /benchmarks/ heads its column with. Decimal GB, as
+      // the dated run's.
+      const then = SELF.then, now = BENCHMARKS.machines.find((m) => m.name === "apple-m6-16gb-external-tb").runs.findLast(isFull);
+      const took = (/** @type {number} */ s) => {
+        const m = Math.round(s / 60);
+        return m < 60 ? `${m} min` : `${Math.floor(m / 60)} h ${m % 60} min`;
+      };
+      const gb = (/** @type {number} */ bytes) => `${(bytes / 1e9).toFixed(1)} GB`;
+      const between = new Intl.DateTimeFormat("en-GB", { month: "long", year: "numeric", timeZone: "UTC" }).formatRange(then.started_at * 1000, now.started_at * 1000);
+      const gains = [
+        { what: "A full sync from block 0", before: took(then.duration_s), after: took(now.duration_s), when: `${between}, on the same Mac mini (M6, 16 GB)` },
+        { what: "Peak memory during that sync", before: gb(then.peak_bytes), after: gb(now.peak_memory.bytes), when: "the same two runs" },
+        SELF.packages,
+      ];
+      $("gains").innerHTML = gains.map((g) => `<li><b><s>${g.before} →</s> ${g.after}</b><span>${g.what}</span><small>${g.when}</small></li>`).join("");
       $("stops").textContent = `Without funding for development after ${longLabel(GRANT_END)}, work on Bitview stops.`;
       $("thanks").innerHTML = `Thank you, <b>${listed.name}</b>, Bitview's first sponsor: ${towards(FIRST)}, since ${longLabel(FIRST.from)}.`;
       $("renew").textContent = `${GRANT.who} currently funds ${fmt(GRANT.usd)} a month through ${longLabel(GRANT_END)}; each renewal is a new application, with no promise. Sponsors make Bitview independent of any one renewal.`;
