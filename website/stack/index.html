@@ -2946,14 +2946,16 @@
         let wins = 0, all = 0;
         for (const m of cells) if (!Number.isNaN(m)) [all, wins] = [all + 1, wins + (gained(m) ? 1 : 0)];
         const share = `<b>${Math.round((wins / all) * 100)}%</b> of the ${grouped(all)} ${every} ${kind}plans`, rows = grid.rows;
+        // The map's plans end with a whole month, so what's said of them says the last: a plan to today can have lost.
+        const to = `to ${dated(firstOf(grid.start + grid.cols) - 1).replaceAll(" ", "\u00a0")}`;
         /** @type {[string, string]} */
         let found;
         if (atlas === "edge") {
           const smarter = sureFrom(grid.smartCells, grid), plain = sureFrom(grid.cells, grid);
-          found = [`The smart plan beat the plain one in <b>${Math.round((wins / all) * 100)}%</b> of the ${grouped(all)} ${every} plans.`, smarter < rows ? `No smart plan of <b>${lasting(smarter + 1)}</b> or longer lost money (plain: ${plain < rows ? `from ${lasting(plain + 1)}` : "every length lost some"}).` : ""];
+          found = [`The smart plan beat the plain one in <b>${Math.round((wins / all) * 100)}%</b> of the ${grouped(all)} ${every} plans ${to}.`, smarter < rows ? `No smart plan of <b>${lasting(smarter + 1)}</b> or longer among them lost money (plain: ${plain < rows ? `from ${lasting(plain + 1)}` : "every length lost some"}).` : ""];
         } else {
           const sure = sureFrom(cells, grid);
-          found = [`${share[0].toUpperCase()}${share.slice(1)} ended worth more than went in.`, sure < rows ? `Every ${kind}plan of <b>${lasting(sure + 1)}</b> or longer did.` : ""];
+          found = [`${share[0].toUpperCase()}${share.slice(1)} ${to} ended worth more than went in.`, sure < rows ? `Every one of <b>${lasting(sure + 1)}</b> or longer did.` : ""];
         }
         grid.found.set(atlas, found);
         return found;
