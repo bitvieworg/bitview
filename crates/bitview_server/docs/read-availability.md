@@ -12,8 +12,8 @@ the state published when it started, or fails fast with a status the client can 
   closes it too. A slow reader's socket takes nothing while it empties a large part of its
   buffer, and this is long enough for block downloads at 16 KiB/s and faster on macOS. While a
   request waits for a body permit, a connection holding one of the same budget is closed after
-  3 s without progress instead, so clients that stop reading don't make others answer 504; a
-  reader at 256 KiB/s or slower can be cut then too. More such clients than permits, all
+  4.5 s without progress instead, so clients that stop reading don't make others answer 504; a
+  reader slower than 144 KiB/s can be cut then too. More such clients than permits, all
   asking at once, can still outlast a request's five seconds. A request's body has five
   seconds: within the request's deadline, and for `POST /mcp` on its own, past which the
   response is 408.

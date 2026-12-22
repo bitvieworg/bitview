@@ -62,8 +62,8 @@ All notable changes to Bitview will be documented in this file.
 - Large answers in flight share a 64 MiB budget counted by size, where 8 of any size filled it: fewer 504s when many are
   asked for at once.
 - Clients that stop reading a large answer no longer make other requests answer 504: while a request waits for room, a
-  connection that has taken nothing for 3 seconds is closed instead of after 45. Twelve such clients refused 5 of 560
-  requests, now none. Only then can a reader at 256 KiB/s or slower be cut too.
+  connection that has taken nothing for 4.5 seconds is closed instead of after 45. Twelve such clients refused 5 of 560
+  requests, now none. Only then can a reader slower than 144 KiB/s be cut too.
 - The server reads the finished `blk*.dat` files instead of mapping them. Bitcoin Core must still keep them all.
 
 ### Fixes

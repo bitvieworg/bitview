@@ -44,10 +44,11 @@ const HEAD_TIMEOUT: Duration = Duration::from_secs(150);
 const SEND_STALL: Duration = Duration::from_secs(45);
 
 /// The same while a request waits for the body budget this connection's answer holds a permit of,
-/// looked at again every [`STALL_CHECK`]: that request has `REQUEST_TIMEOUT` in all, its
-/// answer built after the wait. It can cut an honest reader too, for the stalls above: at 256 KiB/s
-/// and slower, measured on macOS.
-const WANTED_STALL: Duration = Duration::from_secs(3);
+/// looked at again every [`STALL_CHECK`]: that request has `REQUEST_TIMEOUT` in all, its answer
+/// built after the wait. Longer cuts fewer honest readers, for the stalls above (this cut some at
+/// 136 KiB/s, none from 144, measured on macOS), but needs a margin: at 5 s a request asked as the
+/// clients stalled had no time left, and stalls began up to 0.2 s after them.
+const WANTED_STALL: Duration = Duration::from_millis(4500);
 
 const STALL_CHECK: Duration = Duration::from_secs(1);
 
