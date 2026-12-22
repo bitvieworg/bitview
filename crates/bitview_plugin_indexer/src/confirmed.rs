@@ -290,10 +290,11 @@ impl<'a> RevealedScripts<'a> {
     /// for the types whose script commits to a hash consensus checks against the spend: the
     /// scriptSig's last push for P2PKH (the key) and P2SH (the redeem script, whatever it holds:
     /// wrapped segwit, multisig), witness item 1 for P2WPKH, the last witness item for P2WSH.
-    /// Exact for every input in the chain (3.57 billion, checked 2026-11-18), and a hash instead
-    /// of a random read of the address store. `None` for every other type (P2TR, P2A, P2PK, bare
-    /// multisig, unknown) and for a scriptSig that isn't push-only (`OP_1`-`OP_16` included) or
-    /// a witness of another shape: the caller reads those with [`OutputScripts::get`].
+    /// Exact for every input checked (3.57 billion, 2026-11-18), and a hash instead of a random
+    /// read of the address store. `None` for every other type (P2TR, P2A, P2PK, bare multisig,
+    /// unknown), for a scriptSig that isn't push-only or doesn't end in a data push (an `OP_n`
+    /// pushes none) and for a witness of another shape: the caller reads those with
+    /// [`OutputScripts::get`].
     pub fn get(
         &mut self,
         output_type: OutputType,

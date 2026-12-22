@@ -48,7 +48,7 @@ strip = false
 arc-swap = "1.9.5"
 aide = { version = "0.16.0-alpha.4", features = ["axum-json", "axum-query"] }
 axum = { version = "0.8.9", default-features = false, features = ["http1", "json", "query", "tokio", "tracing"] }
-bitcoin = { version = "0.32.102", features = ["serde"] }
+bitcoin = { version = "0.32.103", features = ["serde"] }
 bitview = { version = "0.14.0", path = "crates/bitview", default-features = false }
 bitview_bindgen = { version = "0.14.0", path = "crates/bitview_bindgen" }
 bitview_catalog = { version = "0.14.0", path = "crates/bitview_catalog" }

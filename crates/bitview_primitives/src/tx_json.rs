@@ -10,7 +10,6 @@ use crate::{
     TxStatus, Txid,
     addr::write_address,
     bytes::{push_asm, push_hex, reversed_hex, write_hex},
-    tx::p2sh_redeem_script,
 };
 
 /// Estimated JSON byte length for one transaction, to spare most buffer regrowths: hex doubles
@@ -225,7 +224,7 @@ impl TxInFields<'_> {
             && sig_bytes[1] == 0x00
             && sig_bytes[2] == 0x14;
         let redeem_script = (is_p2sh && !is_p2sh_p2wpkh)
-            .then(|| p2sh_redeem_script(self.script_sig))
+            .then(|| self.script_sig.redeem_script())
             .flatten();
         let inner_witness = prevout_script.and_then(|spk| {
             if spk.is_p2wsh() || redeem_script.is_some_and(Script::is_p2wsh) {

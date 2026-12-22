@@ -1,7 +1,6 @@
 use bitcoin::{
     Script, Transaction as BitcoinTransaction, TxIn as BitcoinTxIn, TxOut as BitcoinTxOut, Witness,
-    consensus::Encodable, constants::WITNESS_SCALE_FACTOR, opcodes::all::OP_PUSHNUM_16,
-    script::Instruction,
+    consensus::Encodable, constants::WITNESS_SCALE_FACTOR,
 };
 #[cfg(feature = "schemars")]
 use schemars::JsonSchema;
@@ -122,7 +121,7 @@ impl Transaction {
 
             let redeem_script = spk
                 .is_p2sh()
-                .then(|| p2sh_redeem_script(&input.script_sig))
+                .then(|| input.script_sig.redeem_script())
                 .flatten();
 
             if let Some(rs) = redeem_script {
@@ -146,20 +145,6 @@ impl Transaction {
 
         SigOps::from((legacy + redeem) * WITNESS_SCALE_FACTOR + witness)
     }
-}
-
-/// Core's P2SH redeem script: the last push of a push-only script sig, whose `OP_n`s push no
-/// script (rust-bitcoin's `redeem_script` rejects them, missing spends like `<sig> OP_1 <redeem>`).
-pub(crate) fn p2sh_redeem_script(script_sig: &Script) -> Option<&Script> {
-    let mut last = None;
-    for instruction in script_sig.instructions() {
-        match instruction.ok()? {
-            Instruction::PushBytes(bytes) => last = Some(bytes.as_bytes()),
-            Instruction::Op(opcode) if opcode.to_u8() <= OP_PUSHNUM_16.to_u8() => last = None,
-            Instruction::Op(_) => return None,
-        }
-    }
-    last.map(Script::from_bytes)
 }
 
 fn count_sigops_with_witness_program(witness: &Witness, witness_program: &Script) -> usize {
