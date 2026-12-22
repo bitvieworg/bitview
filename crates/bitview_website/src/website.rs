@@ -239,9 +239,9 @@ pub(crate) fn get_file(path: &str) -> Result<File, Error> {
 }
 
 /// How a page declares, in its head, that the server answers the addresses under its folder with it: `client`, it
-/// reads its own address (its page info, if it has one, lists which exist; else every one does); `listed`, its page
-/// info lists them all (`Routes`). A `<meta>`'s attributes, exactly these in this order, the content one of the two
-/// (`routes_tag`).
+/// reads its own address (its page info lists which exist, `page_info/explorer.rs` Explorer's); `listed`, its
+/// page info lists them all (`Routes`). A `<meta>`'s attributes, exactly these in this order, the content one of the
+/// two (`routes_tag`).
 const ROUTES: (&str, &str, [(&str, Routes); 2]) = ("name", "routes", [("client", Routes::Client), ("listed", Routes::Listed)]);
 
 /// `ROUTES` as a page writes it.

@@ -11,11 +11,14 @@ use flate2::read::GzDecoder;
 use serde::Deserialize;
 use tracing::info;
 
+pub(crate) mod explorer;
 mod studio;
+
+use explorer::Explorer;
 
 use crate::{
     cards,
-    website::{self, EMBEDDED, Made, hash},
+    website::{self, EMBEDDED, File, Made, hash},
 };
 
 const NAME: &str = "page-info.json.gz";
@@ -131,11 +134,14 @@ impl Form {
 
 /// What a folder's page info makes of an address its index answers.
 pub(crate) enum Listing<'a> {
-    /// The folder keeps no page info: its index as it is.
+    /// The folder keeps no page info, or the address is Explorer's home: its index as it is.
     Unlisted,
+    /// One of Explorer's places.
+    Placed(explorer::Placed<'a>),
     /// One of the folder's addresses.
     Listed(Listed<'a>),
-    /// Not one of the folder's addresses, which its page info lists in full: nothing is there.
+    /// Not one of the folder's addresses, which its page info lists in full or Explorer's places are shaped as: nothing
+    /// is there.
     Unknown,
 }
 
@@ -172,8 +178,10 @@ impl Listed<'_> {
     }
 }
 
-#[derive(Default)]
-pub(crate) struct Pages(HashMap<PathBuf, Folder>);
+pub(crate) struct Pages {
+    folders: HashMap<PathBuf, Folder>,
+    explorer: Explorer,
+}
 
 /// Every folder's page info as embedded, decoded, which needs nothing of the served site.
 pub(crate) struct Decoded(Vec<(&'static Path, Sources)>);
@@ -222,16 +230,12 @@ impl Pages {
     pub(crate) fn load(Decoded(decoded): Decoded, cards: bool) -> Result<Self> {
         let start = Instant::now();
         // The embedded site's files are what they are for good: its templates and tags are made here, once.
-        let mut pages = Self::default();
+        let explorer = Explorer::load(cards).map_err(|error| format!("{}: {error}", explorer::INDEX))?;
+        let mut folders = HashMap::with_capacity(decoded.len());
         for (path, sources) in decoded {
             let load = || -> Result<Folder> {
-                let index = path.with_file_name(INDEX);
-                let template = website::get_file(index.to_str().ok_or("Non-UTF-8 index path")?)
-                    .map_err(|_| "Cannot read page-info index.html")?;
-                let mut html = String::from_utf8(template.contents().to_vec())?;
-                if cards {
-                    html = without_image(&html)?;
-                }
+                let at = path.with_file_name(INDEX);
+                let (template, html) = index(at.to_str().ok_or("Non-UTF-8 index path")?, cards)?;
                 let slots = slots(&html)?;
                 // Kept by the address as requested: the folder's own path, then the key.
                 let folder = path
@@ -329,19 +333,19 @@ impl Pages {
             };
             let folder = load().map_err(|error| format!("{}: {error}", path.display()))?;
             info!(file = %path.display(), entries = folder.pages.len(), "Loaded website page info");
-            if pages.0.insert(path.with_file_name(INDEX), folder).is_some() {
+            if folders.insert(path.with_file_name(INDEX), folder).is_some() {
                 return Err(
                     format!("{}: a second page info for its folder", path.display()).into(),
                 );
             }
         }
         info!(elapsed = ?start.elapsed(), "Website page info ready");
-        Ok(pages)
+        Ok(Self { folders, explorer })
     }
 
     /// Every address the folder of `index` lists whose `og:image` names its card made on demand.
     pub(crate) fn carded(&self, index: &str) -> impl Iterator<Item = &str> {
-        self.0.get(Path::new(index)).into_iter().flat_map(|folder| {
+        self.folders.get(Path::new(index)).into_iter().flat_map(|folder| {
             folder
                 .pages
                 .iter()
@@ -350,26 +354,27 @@ impl Pages {
         })
     }
 
-    /// Whether the folder of `index` has page info.
-    pub(crate) fn has_info(&self, index: &Path) -> bool {
-        self.0.contains_key(index)
-    }
-
     /// Where `address` opens in the folder of `index`: itself if the folder lists it, else where the folder says it
-    /// opens now if it once was one of its addresses (`MOVED`).
-    pub(crate) fn opens<'a>(&'a self, index: &Path, address: &'a str) -> Option<&'a str> {
-        let folder = self.0.get(index)?;
+    /// opens now if it once was one of its addresses (`MOVED`). One of Explorer's, written the one way.
+    pub(crate) fn opens(&self, index: &Path, address: &str) -> Option<String> {
+        if index == Path::new(explorer::INDEX) {
+            return explorer::opens(address);
+        }
+        let folder = self.folders.get(index)?;
         if folder.pages.contains_key(address) {
-            Some(address)
+            Some(address.to_owned())
         } else {
-            folder.moved.get(address).map(String::as_str)
+            folder.moved.get(address).cloned()
         }
     }
 
     /// What the folder of `index`, the file that answers `address`, makes of it: only that folder owns the
     /// address's content.
     pub(crate) fn find(&self, index: &Path, address: &str) -> Listing<'_> {
-        let Some(folder) = self.0.get(index) else {
+        if index == Path::new(explorer::INDEX) {
+            return self.explorer.find(address);
+        }
+        let Some(folder) = self.folders.get(index) else {
             return Listing::Unlisted;
         };
         match folder.pages.get(address) {
@@ -382,6 +387,14 @@ impl Pages {
     }
 }
 
+/// The index at `path` as served, and its markup, without its `og:image` where `cards` are made.
+fn index(path: &str, cards: bool) -> Result<(File, String)> {
+    let file = website::get_file(path).map_err(|_| "Cannot read index.html")?;
+    let html = String::from_utf8(file.contents().to_vec())?;
+    let html = if cards { without_image(&html)? } else { html };
+    Ok((file, html))
+}
+
 /// A folder's index without its `og:image`, which each of its pages names in its own head instead.
 fn without_image(html: &str) -> Result<String> {
     const TAG: &str = "<meta property=\"og:image\" ";
@@ -390,43 +403,56 @@ fn without_image(html: &str) -> Result<String> {
     Ok([&html[..start], &html[end..]].concat())
 }
 
-/// The two explicit replacement slots, each exactly once, in document order.
+/// An explicit replacement slot, there exactly once.
+fn slot(html: &str, (open, close): (&str, &str)) -> Result<(usize, usize)> {
+    if html.matches(open).count() != 1 || html.matches(close).count() != 1 {
+        return Err(format!("Expected one {open} and {close}").into());
+    }
+    let start = html.find(open).unwrap() + open.len();
+    let end = html.find(close).unwrap();
+    if start > end {
+        return Err(format!("Reversed {open} slot").into());
+    }
+    Ok((start, end))
+}
+
+/// The two slots, in document order.
 fn slots(html: &str) -> Result<Slots> {
-    let slot = |(open, close): (&str, &str)| -> Result<(usize, usize)> {
-        if html.matches(open).count() != 1 || html.matches(close).count() != 1 {
-            return Err(format!("Expected one {open} and {close}").into());
-        }
-        let start = html.find(open).unwrap() + open.len();
-        let end = html.find(close).unwrap();
-        if start > end {
-            return Err(format!("Reversed {open} slot").into());
-        }
-        Ok((start, end))
-    };
-    let head = slot(HEAD)?;
-    let body = slot(BODY)?;
+    let head = slot(html, HEAD)?;
+    let body = slot(html, BODY)?;
     if head.1 >= body.0 {
         return Err("Page-info head must precede body".into());
     }
     Ok((head, body))
 }
 
+/// What a page's head says of it: its title and description, its address if it's known, and its card if it's its own.
+fn head(title: &str, description: &str, canonical: Option<&str>, image: Option<&str>) -> String {
+    let title = escape(title);
+    let description = escape(description);
+    let mut head = format!(
+        "\n<title>{title}</title>\n<meta name=\"description\" content=\"{description}\">\n<meta property=\"og:title\" content=\"{title}\">\n<meta property=\"og:description\" content=\"{description}\">\n"
+    );
+    if let Some(canonical) = canonical.map(escape) {
+        head.push_str(&format!("<link rel=\"canonical\" href=\"{canonical}\">\n<meta property=\"og:url\" content=\"{canonical}\">\n"));
+    }
+    if let Some(image) = image {
+        head.push_str(&format!("<meta property=\"og:image\" content=\"{}\">\n", escape(image)));
+    }
+    head
+}
+
 impl Page {
     /// A page's content as written into its folder's index, and its validators: the page's from the index's hash and
     /// what is written in, so no page is rendered to name it.
     fn new(source: Source, template_hash: &str, image: Option<&str>) -> Self {
-        let title = escape(&source.title);
-        let description = escape(&source.description);
-        let canonical = escape(&source.canonical);
+        let mut head = head(&source.title, &source.description, Some(&source.canonical), image);
         let twin = escape(&twin(&source.canonical));
         // JSON inside a script is raw text: escaping '<' prevents any case of </script> ending it.
         let json = source.json_ld.replace('<', "\\u003c");
-        let image = image.map_or_else(String::new, |image| {
-            format!("<meta property=\"og:image\" content=\"{}\">\n", escape(image))
-        });
-        let head = format!(
-            "\n<title>{title}</title>\n<meta name=\"description\" content=\"{description}\">\n<link rel=\"canonical\" href=\"{canonical}\">\n<link rel=\"alternate\" type=\"text/markdown\" href=\"{twin}\">\n<meta property=\"og:title\" content=\"{title}\">\n<meta property=\"og:description\" content=\"{description}\">\n<meta property=\"og:url\" content=\"{canonical}\">\n{image}<script type=\"application/ld+json\">{json}</script>\n"
-        );
+        head.push_str(&format!(
+            "<link rel=\"alternate\" type=\"text/markdown\" href=\"{twin}\">\n<script type=\"application/ld+json\">{json}</script>\n"
+        ));
         let body = markdown(&source.markdown);
         let written = [template_hash, "\0", &head, "\0", &body].concat();
         let tags = [hash(written.as_bytes()), hash(source.markdown.as_bytes())];

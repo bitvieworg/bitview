@@ -39,6 +39,13 @@ All notable changes to Bitview will be documented in this file.
 - `/api/tx/{txid}/raw` and `/hex` check the transaction's hash against the block file: a damaged file answers 500 instead
   of wrong bytes.
 
+### Website
+
+- Explorer: a shared link previews as the block, transaction or address it opens, and search engines read each as a page
+  of its own (its title, description and canonical address are in the page as served, no script needed). An address
+  written another way (`/explorer/block/0900000`, a transaction id in capitals, a slash at the end) answers 308 to the
+  one way, and one that no block, transaction or address could have answers 404 (both were 200).
+
 ### Performance
 
 - `/api/blocks`, `/api/blocks/{height}` and `/api/block/{hash}` are answered from the stored block rows and no longer read

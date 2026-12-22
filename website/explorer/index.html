@@ -14,12 +14,38 @@
     <meta name="color-scheme" content="light dark" />
     <meta name="theme-color" media="(prefers-color-scheme: light)" content="#fbfbfa" />
     <meta name="theme-color" media="(prefers-color-scheme: dark)" content="#09090b" />
+    <!-- page-info-head -->
     <title>Explorer · Bitview</title>
     <meta name="description" content="What it takes to get into the next Bitcoin block, and every block, transaction and address: where a payment is, when it gets in and what it paid, read exactly from the chain." />
-    <meta property="og:type" content="website" />
-    <meta property="og:site_name" content="Bitview" />
+    <link rel="canonical" href="https://bitview.space/explorer/" />
+    <meta property="og:url" content="https://bitview.space/explorer/" />
     <meta property="og:title" content="Explorer · Bitview" />
     <meta property="og:description" content="What it takes to get into the next Bitcoin block, and every block, transaction and address: where a payment is, when it gets in and what it paid, read exactly from the chain." />
+    <!-- /page-info-head -->
+    <!-- What each kind of place is called: the server writes it into the head of the page it serves there
+         (page_info/explorer.rs), and the script below names each place it opens by it. -->
+    <script type="application/json" id="places">
+      {
+        "block": {
+          "title": "Block {} · Explorer · Bitview",
+          "description": "Bitcoin block {}: who mined it and when, what its transactions paid to get in, what's inside, and the profit or loss of the coins it spent, read exactly from the chain."
+        },
+        "tx": {
+          "title": "Transaction {} · Explorer · Bitview",
+          "description": "Bitcoin transaction {}: where it is, when it gets in and what it pays, its coins in and out and how long they had been held, read exactly from the chain."
+        },
+        "address": {
+          "title": "Address {} · Explorer · Bitview",
+          "description": "Bitcoin address {}: what it holds, what its coins cost, and the payments it received and sent, read exactly from the chain."
+        },
+        "mempool-block": {
+          "title": "The {} block to come · Explorer · Bitview",
+          "description": "The {} Bitcoin block to come, if the mempool stays as it is: what it takes to get in, its transactions and their fees."
+        }
+      }
+    </script>
+    <meta property="og:type" content="website" />
+    <meta property="og:site_name" content="Bitview" />
     <meta property="og:image" content="https://bitview.space/assets/cards/explorer.jpg" />
     <meta property="og:image:width" content="1200" />
     <meta property="og:image:height" content="630" />
@@ -2773,16 +2799,34 @@
         tx: (txid) => `${BASE}tx/${txid}`,
         address: (a) => `${BASE}address/${encodeURIComponent(a)}`,
       };
-      // Each place names its own address (canonical and og:url) to crawlers that run scripts as it opens, and the HTML names
-      // none: Google trusts a script's canonical only where the page's first has none to contradict it.
-      const canonical = document.head.appendChild(Object.assign(document.createElement("link"), { rel: "canonical" }));
-      const ogUrl = document.head.appendChild(document.createElement("meta"));
+      const PLACES = JSON.parse($("places").textContent);
+      // A place's own address (canonical and og:url), as the server wrote it: none at a block's hash, whose block names
+      // its height's once it's read.
+      const canonical = document.querySelector('link[rel="canonical"]') ?? Object.assign(document.createElement("link"), { rel: "canonical" });
+      const ogUrl = document.querySelector('meta[property="og:url"]') ?? document.createElement("meta");
       ogUrl.setAttribute("property", "og:url");
-      const placeAt = (path) => {
-        if (path !== location.pathname) history.replaceState(history.state, "", path + location.hash);
-        ogUrl.content = canonical.href = `https://bitview.space/explorer/${path.slice(BASE.length)}`;
-      };
-      const linkTo = (r) => (r.kind === "home" ? BASE : r.kind === "tx" ? url.tx(r.txid) : r.kind === "address" ? url.address(r.address) : /^next-\d+$/.test(r.ref) ? url.ahead(Number(r.ref.slice(5))) : url.block(r.ref));
+      const nameOf = (v) =>
+        v.kind === "tx"
+          ? ["tx", v.txid]
+          : v.kind === "address"
+            ? ["address", v.address]
+            : isHeight(v.ref)
+              ? ["block", int(+v.ref)]
+              : /^next-\d+$/.test(v.ref)
+                ? ["mempool-block", nth(Number(v.ref.slice(5)) + 1)]
+                : ["block", v.ref];
+      /** The page's title and own address, those of the view `v` at the address it's at. */
+      function nameView(v) {
+        const [kind, name] = v.kind === "home" || v.kind === "missing" ? [] : nameOf(v);
+        document.title = kind ? PLACES[kind].title.replace("{}", name) : "Explorer · Bitview";
+        if (v.kind === "missing" || (kind === "block" && !isHeight(v.ref))) {
+          canonical.remove();
+          ogUrl.remove();
+          return;
+        }
+        ogUrl.content = canonical.href = `https://bitview.space/explorer/${location.pathname.slice(BASE.length)}`;
+        document.head.append(canonical, ogUrl);
+      }
 
       const fig = (name, value, note = "") => `<div><dt class="label">${name}</dt><dd>${value}</dd><small>${note || "&nbsp;"}</small></div>`;
       const copyPill = (text, label = short(text, 8)) =>
@@ -2837,8 +2881,8 @@
         const h = b.height;
         if (state.view === v && v.ref !== String(h)) {
           v.ref = String(h);
-          placeAt(url.block(h));
-          document.title = `Block ${int(h)} · Explorer · Bitview`;
+          history.replaceState(history.state, "", url.block(h) + location.hash);
+          nameView(v);
         }
         const [[profit], [loss], [destroyed], [cdd], [sv2], price, chain] = await Promise.all([
           series("realized_profit", "height", h, h + 1),
@@ -3700,37 +3744,18 @@
           .join("");
       }
 
+      /** The view the address names, written the one way: the server sends any other way of writing it there. */
       function parse() {
-        const [kind, ref, more] = location.pathname.slice(BASE.length).replace(/\/$/, "").split("/").map(decodeURIComponent);
-        const route =
-          more !== undefined
-            ? null
-            : !kind
-              ? { kind: "home" }
-              : !ref
-                ? null
-                : kind === "tx"
-                  ? { kind: "tx", txid: ref.toLowerCase() }
-                  : kind === "address"
-                    ? { kind: "address", address: addressCase(ref) }
-                    : kind === "block"
-                      ? { kind: "block", ref: isHeight(ref) ? String(Number(ref)) : ref.toLowerCase() }
-                      : kind === "mempool-block" && /^\d+$/.test(ref)
-                        ? Number(ref)
-                          ? { kind: "block", ref: `next-${Number(ref)}` }
-                          : { kind: "home" }
-                        : null;
-        if (!route) {
-          canonical.removeAttribute("href");
-          ogUrl.removeAttribute("content");
-          return { kind: "missing" };
-        }
-        placeAt(linkTo(route));
-        return route;
+        const [kind, ref, more] = location.pathname.slice(BASE.length).split("/").map(decodeURIComponent);
+        if (!kind) return { kind: "home" };
+        if (!ref || more !== undefined) return { kind: "missing" };
+        if (kind === "tx") return { kind, txid: ref };
+        if (kind === "address") return { kind, address: ref };
+        if (kind === "block") return { kind, ref };
+        if (kind === "mempool-block" && /^\d+$/.test(ref)) return { kind: "block", ref: `next-${ref}` };
+        return { kind: "missing" };
       }
       const isHeight = (r) => /^\d{1,7}$/.test(r);
-      // Bech32 is lowercase everywhere the server answers: an address typed in capitals too.
-      const addressCase = (a) => (/^(bc|tb|bcrt)1/i.test(a) || /^([0-9a-f]{66}|[0-9a-f]{130})$/i.test(a) ? a.toLowerCase() : a);
       const fail = (e) =>
         ($("view").innerHTML =
           e?.status === 404 || e?.status === 400
@@ -3747,19 +3772,7 @@
           if (state.view === v) $("view").classList.remove("busy");
         };
         $("card").hidden = true;
-        document.title = `${
-          v.kind === "home" || v.kind === "missing"
-            ? "Explorer"
-            : v.kind === "tx"
-              ? "Transaction · Explorer"
-              : v.kind === "address"
-                ? "Address · Explorer"
-                : isHeight(v.ref)
-                  ? `Block ${int(+v.ref)} · Explorer`
-                  : /^next-\d+$/.test(v.ref)
-                    ? `The ${nth(Number(v.ref.slice(5)) + 1)} block to come · Explorer`
-                    : "Block · Explorer"
-        } · Bitview`;
+        nameView(v);
         try {
           if (v.kind === "missing") throw Object.assign(new Error("No such address"), { status: 404 });
           if (v.kind === "home") await viewHome();

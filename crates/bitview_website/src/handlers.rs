@@ -10,8 +10,7 @@ use bitview_http::{CDN_CACHE_CONTROL, CachePolicy, IMMUTABLE, REVALIDATE};
 
 use crate::{
     Error,
-    cards,
-    page_info::{self, Form, Listed, Listing},
+    page_info::{self, Form, Listed, Listing, explorer::Placed},
     router::Site,
     website::{self, File, RELEASES, Routes, WORKERS},
 };
@@ -26,8 +25,8 @@ const MOVED: &[(&str, To)] = &[
     // The page's first name (29 October to 18 December 2026); its sections' addresses and its query (`?coins=awake`)
     // go along.
     ("compass", To::Under("pendulum")),
-    // The explorer's places (its routes, `parse()` in website/explorer/index.html), at the root on mempool.space and
-    // the explorers that copy its addresses.
+    // The explorer's places (`page_info/explorer.rs`), at the root on mempool.space and the explorers that copy its
+    // addresses.
     ("address", To::Under("explorer/address")),
     ("tx", To::Under("explorer/tx")),
     ("block", To::Under("explorer/block")),
@@ -237,22 +236,20 @@ fn respond(site: &Site, uri: &Uri, request_headers: &HeaderMap) -> Result<Respon
         Listing::Listed(listed) => {
             listed_answer(site, &listed, Form::Html, uri.path(), request_headers)
         }
-        Listing::Unlisted => Ok(match cards::placed(&found, uri.path()) {
-            Some(placed) => placed_answer(&placed, site.kept(kept), request_headers),
-            None => answer(found, site.kept(kept), request_headers),
-        }),
+        Listing::Placed(placed) => Ok(placed_answer(&placed, site.kept(kept), request_headers)),
+        Listing::Unlisted => Ok(answer(found, site.kept(kept), request_headers)),
         // Not one of an app's addresses. One it once had: where it opens now. One of them written the slash the other
-        // way, or under a folder that moved (`MOVED`), or both: there, the folder's old addresses too, so one answer
-        // whatever the address has been through. Else a 404 for search engines; a browser still gets an app that reads
-        // its own address, to say what's missing there (an address that never was), and the site's 404 for a page
-        // whose addresses are its sections.
+        // way (its letters or digits too, in Explorer), or under a folder that moved (`MOVED`), or both: there, the
+        // folder's old addresses too, so one answer whatever the address has been through. Else a 404 for search
+        // engines; a browser still gets an app that reads its own address, to say what's missing there (an address that
+        // never was), and the site's 404 for a page whose addresses are its sections.
         Listing::Unknown => {
             let rewritten = moved(uri.path(), None);
             let to = [Some(uri.path()), rewritten.as_deref()]
                 .into_iter()
                 .flatten()
                 .flat_map(|address| [address.to_owned(), other_spelling(address)])
-                .find_map(|address| site.pages.opens(&found.path, &address).map(str::to_owned));
+                .find_map(|address| site.pages.opens(&found.path, &address));
             match to {
                 Some(to) => Ok(permanent(&with_query(&to, uri.query()))),
                 None if found.routes == Some(Routes::Client) && wants_page(request_headers) => {
@@ -364,18 +361,16 @@ fn answer(
     tagged(response, found.hash, kept)
 }
 
-/// One of an app's places while cards are made on demand (`cards::placed`): its page, made only for a request that
-/// hasn't it.
+/// One of Explorer's places: its page, made only for a request that hasn't it.
 fn placed_answer(
-    placed: &cards::Placed<'_>,
+    placed: &Placed<'_>,
     kept: (&'static str, Option<&'static str>),
     request_headers: &HeaderMap,
 ) -> Response<Body> {
     let response = if bitview_http::if_none_match(request_headers, Some(placed.tag.as_bytes())) {
         bitview_http::not_modified()
     } else {
-        // (Only its og:image differs from the file's page: its inline scripts, and so its policy, are the same.)
-        file_response(placed.page(), placed.file.content_type, placed.file.policy.clone())
+        file_response(placed.contents(), Form::Html.content_type(), placed.policy())
     };
     tagged(response, &placed.tag, kept)
 }

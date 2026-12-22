@@ -5,6 +5,10 @@ Serves Bitview's website: the copy embedded in the build, debug builds included.
 `/` serves `index.html` and `/<path>` the file it names, else that folder's own `index.html`, else, for a path without
 an extension, the page of the nearest folder above it if that page makes the addresses under its folder: it declares
 `<meta name="routes" content="client" />` in its head, exactly so (Explorer, Studio, Miners), and reads its own address.
+Each page there is served with its own title, description, canonical address and preview: Studio's and Miners' from their
+page info, Explorer's from the address alone (`src/page_info/explorer.rs`), in the words its page keeps. An Explorer
+address written another way (leading zeros, capitals, a slash at the end) answers 308 to the one way; one no block,
+transaction or address could have is a 404.
 A folder whose page info lists addresses below it needs that declaration; one elsewhere (after `<body>`, on the root's
 page, on a page not a folder's, written another way or twice) stops router initialization with its file and line.
 An address no file answers that is served elsewhere answers 308 to the same place under its new folder (`/address/…`
