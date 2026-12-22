@@ -5,7 +5,8 @@
 // and its audit required, so audit readers run too. Then every GET route in the server's /openapi.json is asked, with
 // values from this chain, and asked again after a restart (audits reload at start), whose deterministic answers must
 // match the first walk's; a third walk runs while blocks arrive. After the reorg, the restart and those blocks, the UTXO
-// set, the wallet's balances and the tip's transaction count must be bitcoind's. Any 5xx, dropped answer, hang, changed
+// set, the wallet's balances and the tip's transaction count must be bitcoind's, and so must every height's supply, coin
+// count and transaction count, the supply also being what the halvings alone make it. Any 5xx, dropped answer, hang, changed
 // or wrong answer, or panic fails the gate, naming the route.
 //
 //   bun scripts/regtest-gate.mjs [--bitcoind BITCOIND] [--sandbox [--libs DIR]] BITVIEWD [WORKDIR]
@@ -48,9 +49,12 @@ const log = (/** @type {string} */ line) =>
  * bidi override) are spaces, and what is longer than MAX is cut. */
 const plain = (/** @type {string} */ text, max = 300) => text.replace(/[\p{Cc}\p{Cf}]/gu, " ").slice(0, max);
 
-/** Chain length before the reorg; a halving every 150 blocks on regtest. */
+/** Chain length before the reorg. */
 const BLOCKS = 500;
 const BLOCK_SPACING = 600;
+/** Regtest's subsidy: 50 BTC, halved every 150 blocks (Bitcoin Core's chainparams). */
+const FIRST_SUBSIDY = 50e8;
+const HALVING = 150;
 /** A bulk read's series list at most: the server refuses more than 32 names or 2,048 bytes joined
  * (bitview_types' SeriesList), and bedrock's long names hit the bytes first. */
 const BULK_NAMES = 32;
@@ -304,6 +308,43 @@ async function pooled(items, job, deadline = Infinity) {
   return next;
 }
 
+const sats = (/** @type {number} */ btc) => Math.round(btc * 1e8);
+
+/**
+ * Every height's supply, coins and transactions so far, against answers Bitview has no part in: the supply the halvings
+ * make (genesis's 50 BTC can't be spent, every other coinbase here claims its whole reward, and no output here burns
+ * any), and bitcoind's own counts at that height (its coinstatsindex and block index). The first wrong height of each is
+ * the failure.
+ * @param {string} when
+ * @param {number} tipHeight
+ */
+async function known(when, tipHeight) {
+  await until("bitcoind's coinstatsindex", SYNC_SECONDS, async () => (await rpc("getindexinfo", ["coinstatsindex"])).coinstatsindex?.synced);
+  /** @type {Record<string, { by: string, values: number[], read?: (value: number) => number }[]>} */
+  const answers = {
+    circulating_supply: [{ by: "the halvings", values: [0], read: sats }, { by: "bitcoind", values: [0], read: sats }],
+    utxo_count: [{ by: "bitcoind", values: [0] }],
+    tx_count_cumulative: [{ by: "bitcoind", values: [1] }],
+  };
+  const [byHalvings, bySet] = answers.circulating_supply;
+  for (let height = 1; height <= tipHeight; height++) {
+    const set = await rpc("gettxoutsetinfo", ["none", height]);
+    byHalvings.values.push(byHalvings.values[height - 1] + Math.floor(FIRST_SUBSIDY / 2 ** Math.floor(height / HALVING)));
+    bySet.values.push(sats(set.total_amount));
+    answers.utxo_count[0].values.push(set.txouts);
+    answers.tx_count_cumulative[0].values.push((await rpc("getchaintxstats", [0, set.bestblock])).txcount);
+  }
+  for (const [name, sources] of Object.entries(answers)) {
+    const served = (await json(`/api/series/${name}/height?start=0&limit=${tipHeight + 1}`))?.data;
+    if (!served) continue;
+    for (const { by, values, read = Number } of sources) {
+      const wrong = values.findIndex((value, height) => served[height] === undefined || read(served[height]) !== value);
+      if (wrong >= 0) failures.add(`${when}: ${name} at height ${wrong} is ${served[wrong]}, by ${by} ${values[wrong]}${name === "circulating_supply" ? " sats" : ""}`);
+    }
+  }
+  log(`${when}: supply, coins and transactions checked at heights 0 to ${tipHeight}`);
+}
+
 /**
  * bitviewd's values against bitcoind's at the tip, each mismatch a failure: the UTXO set's output count and supply,
  * each wallet address's confirmed balance, and the tip block's transaction count. Balances come from scantxoutset,
@@ -312,7 +353,6 @@ async function pooled(items, job, deadline = Infinity) {
  * @param {string[]} addresses
  */
 async function agreed(when, addresses) {
-  const sats = (/** @type {number} */ btc) => Math.round(btc * 1e8);
   const tip = await rpc("getbestblockhash");
   const set = await rpc("gettxoutsetinfo", ["none"]);
   /** @type {any} */
@@ -335,6 +375,7 @@ async function agreed(when, addresses) {
   const txs = (await rpc("getblock", [tip, 1])).nTx;
   const block = await json(`/api/block/${tip}`);
   if (block && block.tx_count !== txs) failures.add(`${when}: /api/block/${tip} counts ${block.tx_count} transactions, bitcoind ${txs}`);
+  await known(when, set.height);
 }
 
 /**
@@ -596,7 +637,7 @@ async function run() {
   // Knots stops working at a build-time date (-softwareexpiry), a few years on; the chain's mocked clock runs past it.
   const expiry = (await daemonOutput("-help-debug")).includes("-softwareexpiry") ? ["-softwareexpiry=4102444800"] : [];
   node = Bun.spawn(
-    [...bitcoindCommand(), "-regtest", `-datadir=${btcDir}`, `-rpcport=${rpcPort}`, `-rpcauth=${rpcAuth}`, "-connect=0", "-listen=0",
+    [...bitcoindCommand(), "-regtest", `-datadir=${btcDir}`, `-rpcport=${rpcPort}`, `-rpcauth=${rpcAuth}`, "-connect=0", "-listen=0", "-coinstatsindex=1",
       "-fallbackfee=0.0001", "-printtoconsole=0", ...expiry],
     { stdout: btcLog, stderr: btcLog, env: daemonEnv },
   );
