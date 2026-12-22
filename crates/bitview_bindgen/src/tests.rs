@@ -67,6 +67,8 @@ fn javascript_methods_forward_their_keep_rules() {
             "termsOfService": "https://example.com/terms/",
             "x-privacy-policy": "https://example.com/privacy/",
             "contact": {"url": "https://example.com/support/"},
+            "x-limits": {"bulk_series": 32},
+            "description": "### Stability\n\nStable.",
         },
         "tags": [{"name": "Series"}],
         "paths": {

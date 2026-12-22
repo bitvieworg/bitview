@@ -49,7 +49,6 @@ impl Snapshot {
     /// From this snapshot's linearization of the seed's component: a request maps its chunks
     /// onto the members' order, never linearizing again.
     pub(crate) fn cpfp_info_at(&self, seed_idx: TxIndex) -> CpfpInfo {
-        let seed = &self.txs[seed_idx.as_usize()];
         let mut graph = Cluster::default();
         let members = cluster::load(&self.txs, &cluster::walk(&self.txs, seed_idx), &mut graph);
         let local: FxHashMap<TxIndex, u32> = members
@@ -75,27 +74,12 @@ impl Snapshot {
                 }
             })
             .collect();
-        CpfpInfo::new(
-            Self::collect_cpfp_entries(&self.txs, seed_idx, |t| &t.parents, |_| true),
-            Self::collect_cpfp_entries(&self.txs, seed_idx, |t| &t.children, |_| true),
-            seed.fee,
-            seed.weight,
-            seed.sigops,
-            graph.project_from(
-                CpfpClusterTxIndex::from(seed_local),
-                |local| {
-                    let t = &self.txs[members[local].as_usize()];
-                    (t.txid, t.weight)
-                },
-                chunks,
-            ),
-        )
+        self.cpfp_info_from(seed_idx, seed_local, &graph, &members, chunks, |_| true)
     }
 
     /// [`Self::cpfp_info_at`] over the members `keep` accepts alone (what a newer block didn't
     /// settle): the piece of the seed's component left, linearized afresh.
     fn cpfp_info_within(&self, seed_idx: TxIndex, keep: impl Fn(TxIndex) -> bool) -> CpfpInfo {
-        let seed = &self.txs[seed_idx.as_usize()];
         let mut graph = Cluster::default();
         let members = cluster::load(
             &self.txs,
@@ -115,6 +99,23 @@ impl Snapshot {
                 feerate: cluster::paid_rate(&self.txs, paid),
             });
         });
+        self.cpfp_info_from(seed_idx, seed_local as u32, &graph, &members, chunks, keep)
+    }
+
+    /// The answer for the seed, `graph`'s member `seed_local`, over the component's `members`
+    /// `keep` accepts, linearized as `chunks`.
+    fn cpfp_info_from(
+        &self,
+        seed_idx: TxIndex,
+        seed_local: u32,
+        graph: &Cluster,
+        members: &[TxIndex],
+        chunks: Vec<CpfpClusterChunk>,
+        keep: impl Fn(TxIndex) -> bool,
+    ) -> CpfpInfo {
+        let seed = &self.txs[seed_idx.as_usize()];
+        let seed_local = CpfpClusterTxIndex::from(seed_local);
+        let shortfall = graph.shortfall(seed_local, &chunks, self.fees.precise.fastest_fee);
         CpfpInfo::new(
             Self::collect_cpfp_entries(&self.txs, seed_idx, |t| &t.parents, &keep),
             Self::collect_cpfp_entries(&self.txs, seed_idx, |t| &t.children, &keep),
@@ -122,13 +123,14 @@ impl Snapshot {
             seed.weight,
             seed.sigops,
             graph.project_from(
-                CpfpClusterTxIndex::from(seed_local as u32),
+                seed_local,
                 |local| {
                     let t = &self.txs[members[local].as_usize()];
                     (t.txid, t.weight)
                 },
                 chunks,
             ),
+            shortfall,
         )
     }
 

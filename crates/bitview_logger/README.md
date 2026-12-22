@@ -3,7 +3,7 @@
 Tracing setup: colorized console output with local timestamps, plus optional daily log files.
 
 With a directory, `init` also writes each day's lines to `YYYY-MM-DD.txt` in it. Each level gets at
-most 100 lines a second there, so a chatty level can neither fill the disk nor crowd out the
+most 1,000 lines a second there, so a chatty level can neither fill the disk nor crowd out the
 others. Log files modified more than seven days ago are removed at start, then once a day by a
 thread of their own, so however long a process runs, busy or quiet, it keeps about a week of them.
 

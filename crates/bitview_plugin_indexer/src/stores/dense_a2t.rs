@@ -87,7 +87,6 @@ struct OverflowIndex {
 /// - `chunks`: each decompresses to `(count: u16 LE)` followed by `count - 1` unsigned LEB128 deltas.
 pub(crate) struct DenseA2t {
     file: File,
-    file_len: u64,
     frozen_tx_end: u32,
     frozen_addr_count: u32,
     table_offset: u64,
@@ -158,7 +157,6 @@ impl DenseA2t {
 
         Ok(Self {
             file,
-            file_len,
             frozen_tx_end,
             frozen_addr_count,
             table_offset,
@@ -168,10 +166,6 @@ impl DenseA2t {
 
     pub(crate) fn frozen_tx_end(&self) -> u32 {
         self.frozen_tx_end
-    }
-
-    pub(crate) fn file_len(&self) -> u64 {
-        self.file_len
     }
 
     fn find_overflow(&self, addr_index: u32) -> Option<OverflowEntry> {

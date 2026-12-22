@@ -49,10 +49,6 @@ impl RadixTxid {
         self.0.frozen_count()
     }
 
-    pub(crate) fn file_len(&self) -> u64 {
-        self.0.file_len()
-    }
-
     #[inline]
     pub(crate) fn get(&self, prefix: &TxidPrefix) -> Result<Option<TxIndex>> {
         Ok(self

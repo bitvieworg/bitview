@@ -30,19 +30,19 @@ pub struct RangeVecs<M: StorageMode = Rw> {
     /// probability of spending.
     #[traversable(lead = "Spending exposure: how much spending these coins can expect over the rest of their life.")]
     pub spending_exposure: PerBlock<Float, M>,
-    /// Mobility: estimated probability that supply in the range will ever be
-    /// spent, one minus exp of negative spending exposure. Nonpositive exposure
-    /// returns zero; positive results are capped below one, though
-    /// one this close can read as one. A value near zero identifies supply
-    /// unlikely to move, while a value near one identifies supply likely to move
-    /// eventually.
-    #[traversable(lead = "Mobility: how likely these coins are to ever be spent.")]
+    /// Mobility: how much the range's coins count in the economy at the time.
+    /// Near one, they count almost in full; near zero, they carry little weight
+    /// then, but can still move. Computed as the estimated probability that they
+    /// are ever spent, one minus exp of negative spending exposure. Nonpositive
+    /// exposure returns zero; positive results are capped below one, though one
+    /// this close can read as one.
+    #[traversable(lead = "Mobility: how much these coins count in the economy at the time, from how often coins of their age are spent.")]
     pub mobility: LazyPerBlock<Ratio, BoundedRatio>,
     /// The range weighted by its mobility.
-    #[traversable(lead = "Mobile part: these coins, by how likely they are to be spent.")]
+    #[traversable(lead = "Mobile part: how many of these coins take part in the economy at the time, by their mobility.")]
     pub mobile: SideVecs,
     /// The range weighted by one minus its mobility.
-    #[traversable(lead = "Immobile part: these coins, by how unlikely they are to be spent.")]
+    #[traversable(lead = "Immobile part: the rest of these coins, which carry little weight at the time but can still move.")]
     pub immobile: SideVecs,
     #[traversable(hidden)]
     pub(crate) mobility_source: CachedSeries<BoundedRatio, M>,

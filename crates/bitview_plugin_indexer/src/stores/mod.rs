@@ -205,27 +205,9 @@ impl Stores {
         )
     }
 
-    /// The stores' directory and the bytes of their tables (Fjall plus static frozen serving files).
+    /// Fjall's directory and the bytes of its tables; the frozen files sit beside it, outside both.
     pub fn disk(&self) -> (&Path, u64) {
-        let frozen_txid_bytes = self
-            .frozen_txids
-            .load()
-            .as_deref()
-            .map_or(0, |f| f.file_len());
-        let frozen_h2i_bytes: u64 = self
-            .frozen_h2i
-            .values()
-            .map(|slot| slot.load().as_deref().map_or(0, |f| f.file_len()))
-            .sum();
-        let frozen_a2t_bytes: u64 = self
-            .frozen_a2t
-            .values()
-            .map(|slot| slot.load().as_deref().map_or(0, |f| f.file_len()))
-            .sum();
-        (
-            self.db.path(),
-            self.db.disk_space() + frozen_txid_bytes + frozen_h2i_bytes + frozen_a2t_bytes,
-        )
+        (self.db.path(), self.db.disk_space())
     }
 
     /// Returns once every queued or in-flight compaction of the stores has finished.

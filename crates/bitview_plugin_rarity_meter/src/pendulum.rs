@@ -83,14 +83,16 @@ pub(crate) fn aliases() -> Vec<SeriesAlias> {
 /// the days before it alone; the open day's moves with its blocks.
 #[derive(Traversable)]
 pub struct Pendulum<M: StorageMode = Rw> {
-    /// Each coin counted by how likely it is ever to be spent, so lost coins weigh little.
+    /// Each coin counted by how much it takes part in the economy at the time: its age range's
+    /// mobility, the estimated probability that its coins are ever spent.
     #[traversable(
-        lead = "Pendulum, mobile coins: each coin counted by how likely it is ever to be spent."
+        lead = "Pendulum, mobile coins: each counted by its part in the economy at the time, from how often coins of its age are spent."
     )]
     mobile: PendulumSeries<M>,
-    /// Each coin counted by how much of its holding time has been spent.
+    /// Each coin counted by how much it takes part in the economy at the time: its age range's
+    /// wakefulness, the share of its holding time that has been spent.
     #[traversable(
-        lead = "Pendulum, awake coins: each coin counted by how much of its holding time has been spent."
+        lead = "Pendulum, awake coins: each counted by its part in the economy at the time, from how much of its age's holding time has been spent."
     )]
     awake: PendulumSeries<M>,
     #[traversable(skip)]

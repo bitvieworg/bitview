@@ -624,6 +624,10 @@
  * @property {FeeRate} effectiveFeePerVsize - Effective fee rate considering CPFP relationships (sat/vB).
  *   This is the seed's chunk feerate after lift-merging, i.e. the
  *   rate Core/mempool.space would surface for this tx.
+ * @property {Sats=} feeShortfall - What to add for this transaction to pay `fastestFee` of `/api/v1/fees/precise` with its
+ *   unconfirmed ancestors (sats), 0 when it does: enough for its sender's replacement, which
+ *   also pays for the descendants it evicts, or on top of its own size's fee for a child
+ *   spending it. Not in mempool.space's answer.
  * @property {SigOps} sigops - BIP-141 sigop cost for the seed tx (witness sigops count as 1,
  *   legacy and P2SH-redeem sigops count as 4), counted from its body:
  *   at most a block's sigop budget.
@@ -1675,7 +1679,7 @@
  * Transaction information compatible with mempool.space API format
  *
  * @typedef {Object} Transaction
- * @property {?TxIndex=} index - Internal transaction index (brk-specific, not in mempool.space)
+ * @property {?TxIndex=} index - Internal transaction index (Bitview's own, not in mempool.space)
  * @property {Txid} txid
  * @property {TxVersionRaw} version - Transaction version (the protocol's 32 bits read unsigned, as Esplora reports them; may contain non-standard values in coinbase txs)
  * @property {RawLockTime} locktime
@@ -1829,10 +1833,10 @@
  * @typedef {("all"|"sth"|"lth"|"age_under_4m"|"age_under_6m"|"age_over_4m"|"age_over_6m"|"age_under_1h"|"age_1h_to_1d"|"age_1d_to_1w"|"age_1w_to_1m"|"age_1m_to_2m"|"age_2m_to_3m"|"age_3m_to_4m"|"age_4m_to_5m"|"age_5m_to_6m"|"age_6m_to_9m"|"age_9m_to_1y"|"age_1y_to_18m"|"age_18m_to_2y"|"age_2y_to_3y"|"age_3y_to_4y"|"age_4y_to_5y"|"age_5y_to_6y"|"age_6y_to_7y"|"age_7y_to_8y"|"age_8y_to_10y"|"age_10y_to_12y"|"age_12y_to_15y"|"age_over_15y")} UrpdCohort
  */
 /**
- * The weight applied to a URPD's age bands: `none` (every satoshi counts once), `wakefulness` (each band
- * weighted by the share of its coin days already consumed, Cointime's; the distribution behind the
- * `*_awake_*` series) or `mobility` (each band weighted by the estimated probability its coins are ever
- * spent, Coinflow's; behind `*_mobile_*`).
+ * The weight applied to a URPD's age bands: `none` (every satoshi counts once), or an estimate of how
+ * much each band takes part in the economy at the time: `wakefulness` (Cointime's, the share of the
+ * band's coin days already consumed; the distribution behind the `*_awake_*` series) or `mobility`
+ * (Coinflow's, the estimated probability that the band's coins are ever spent; behind `*_mobile_*`).
  *
  * @typedef {("none"|"wakefulness"|"mobility")} UrpdWeight
  */
@@ -8278,7 +8282,7 @@ class BitviewClient extends BitviewClientBase {
   VERSION = "v0.14.0";
 
   /** The client's content stamp: the SHA-256 of `core.js`, then this file with this value empty, so any other byte of either changes it. */
-  static HASH = "bdda9b8f4cad06f1a43c9901858ed92d0e27607dd4cfcf8493b1eda8cd644824";
+  static HASH = "d4a9db074032d848451c7cd6a67046d6dcc05cecbf4b6988f67f945a60b88315";
 
   INDEXES = /** @type {const} */ ([
     "minute10",
@@ -9501,7 +9505,7 @@ class BitviewClient extends BitviewClientBase {
   /**
    * Compute a formula over series
    *
-   * The result of a formula over series, such as `market_cap / realized_cap`, computed by the server: one value, or one per row. It reads the series, by their ids from `GET /api/series/search`, at one index and over one range (rows selected as `GET /api/series/{series}/{index}` selects them). Row by row: numbers, `+ - * / ^`, comparisons `< > <= >= == !=` (true or false; arithmetic reads true as 1; they don't chain: `(a < x) * (x < b)` is true where both hold), `abs`, `log`, `log10`, `sqrt`, `exp`, `min(a, b)`, `max(a, b)`, `sma(x, n)`, `lag(x, n)`, `change(x, n)` (`n` rows back; earlier rows are read for them), `cumsum(x)` (from the range's start), `cummax(x)` and `cummin(x)` (the highest or lowest since the series began). Or one value over the range: `sum`, `mean`, `median`, `min`, `max`, `first`, `last`, `count` (rows present and not false, so `count(x > 3)` counts the rows where it holds), `argmax` or `argmin` (the highest or lowest value, its row, and on a calendar index its date). Nulls stay null and are left out of reductions. Answers `{"value": …}`, or row by row `{"index", "start", "end", "data"}`. Examples: `count(price_close < realized_price)` on `day1` over 2024; `argmax(fees)` over a year of `height`; `market_cap / realized_cap` at a date; `(5896.5 - 7037.9) / 7037.9 * 100` (numbers alone need no index). Bounds: 1000 bytes, 64 terms, 10 levels of nesting, 8 series, and 2000000 units of work: rows read (earlier rows windows need included) × the formula's cost per row, where each number, series and operation costs 1 except ^ 16, exp 8, log 6, log10 6, sma 4, median 4, and each distinct series read adds 6 (40 for a series read through its decimals: 32-bit floats, and exact BTC sums).
+   * The result of a formula over series, such as `market_cap / realized_cap`, computed by the server: one value, or one per row. It reads the series, by their ids from `GET /api/series/search`, at one index and over one range (rows selected as `GET /api/series/{series}/{index}` selects them). Row by row: numbers, `+ - * / ^`, comparisons `< > <= >= == !=` (true or false; arithmetic reads true as 1; they don't chain: `(a < x) * (x < b)` is true where both hold), `abs`, `log`, `log10`, `sqrt`, `exp`, `min(a, b)`, `max(a, b)`, `sma(x, n)`, `lag(x, n)`, `change(x, n)` (`n` rows back; earlier rows are read for them), `cumsum(x)` (from the range's start), `cummax(x)` and `cummin(x)` (the highest or lowest since the series began). Or one value over the range: `sum`, `mean`, `median`, `min`, `max`, `first`, `last`, `count` (rows present and not false, so `count(x > 3)` counts the rows where it holds), `argmax` or `argmin` (the highest or lowest value, its row, and on a calendar index its date). Nulls stay null and are left out of reductions. Answers `{"value": …}`, or row by row `{"index", "start", "end", "data"}`. Examples: `count(price_close < realized_price)` on `day1` over 2024; `argmax(fees)` over a year of `height`; `market_cap / realized_cap` at a date; `(5896.5 - 7037.9) / 7037.9 * 100` (numbers alone need no index). Bounds: 1000 bytes, 64 terms, 10 levels of nesting, 8 series, and 3000000 units of work: rows read (earlier rows windows need included) × the formula's cost per row, where each number, series and operation costs 1 except ^ 16, exp 8, log 6, log10 6, sma 4, median 4, and each distinct series read adds 6 (40 for a series read through its decimals: 32-bit floats, and exact BTC sums).
    *
    * Endpoint: `GET /api/series/compute`
    *

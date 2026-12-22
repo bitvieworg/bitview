@@ -82,6 +82,8 @@ All notable changes to Bitview will be documented in this file.
 
 ### API
 
+- An unknown transaction's 404 says "Transaction not found: this server's node doesn't see it": another node may still have
+  it waiting. Its code stays `unknown_txid`.
 - `/api/utxo-set` and `/api/utxo-set/{point}` take `?index=`, a time period (`day1`, `week1`, `month1`, `year1`, ...),
   `halving_epoch` or `difficulty_epoch`: `origins` then has one entry per period, what is still unspent of the coins
   created in it, 0 for a period without any. Entries line up with the series at that index (`day1`'s first is 1 January
@@ -122,12 +124,23 @@ All notable changes to Bitview will be documented in this file.
 
 ### Fixes
 
+- `/api/series/compute` takes a year of blocks over any one series, as its MCP description says: `argmax(fees)` over a year
+  of `height` was refused. A call may do 3,000,000 units of work (was 2,000,000).
+- A busy server's log file keeps every line: each level may write 1,000 lines a second, where the cap of 100 dropped about
+  one request in ten on a server answering more than that.
 - The pages' reader: a time limit counts only while nothing arrives, starting again at each piece of an answer. A page no
   longer waits for good on an answer that stalls partway, and the error names the address.
+- An empty page of `/api/address/{address}/txs/chain/{after_txid}`, asked for while `after_txid` waits in the mempool, has
+  an ETag of its own: once `after_txid` was mined, a client could get 304 and keep the empty page.
+- `/stats` leads to [stats.bitview.space](https://stats.bitview.space/) instead of a 404.
+- `/api/server/disk` counted the indexer's lookup files twice since v2026.12.0: Bitview's data takes about 196 GiB, not 234.
 - The fee the front page and Explorer show is the server's recommendation (`/api/v1/fees/precise`), "likely in 1–2
   blocks", not the next projected block's cheapest "getting you in": on blocks 980,014 to 981,157, a fixed
   0.2 sat/vB would have entered 31% of blocks and 1.5 sat/vB 84% (empty blocks counted as misses). A waiting
   transaction paying less than that says so, and what more it would take.
+- What more a waiting transaction needs is computed by the server: `/api/v1/cpfp/{txid}` answers `feeShortfall` for one in
+  the mempool, the sats to add for it to pay `fastestFee` with its unconfirmed ancestors. Ancestors that already pay
+  enough are left out, and it covers a replacement's own rules (the fees of the descendants it evicts).
 - Growth on a short phone screen: the caution under the chart no longer runs through the years (the chart's foot
   drops to make room), and a held read-out stays under the headline instead of covering the page's name.
 - Never: a held chart no longer puts a second price tag and a dashed line at the finger's height; the line under

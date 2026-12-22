@@ -6,6 +6,9 @@ use crate::linearize::{Scratch, linearize};
 #[cfg(test)]
 use crate::linearize::ancestor_sets;
 
+/// What a replacement pays for its own relay: Core's `DEFAULT_INCREMENTAL_RELAY_FEE`.
+const INCREMENTAL_RELAY_FEE: FeeRate = FeeRate::from_milli(100);
+
 /// One member: the fee it pays (served), the fee it ranks by (Core's authoritative signed
 /// modified fee), its weight, its place in the fallback order
 /// that settles equal feerates (Core's: by txid) and its range in [`Cluster::parents`]' flat
@@ -110,6 +113,61 @@ impl Cluster {
         emit: impl FnMut(&[CpfpClusterTxIndex], FeeRate),
     ) {
         ancestor_sets(&self.nodes, &self.parents, &mut self.scratch, emit);
+    }
+
+    /// What to add for the member `seed` to be mined at `target`, enough whether a replacement of
+    /// it or a child spending it (on top of the child's own size) pays it: 0 when its chunk pays
+    /// `target` already. `chunks`: this cluster's linearization. The larger of:
+    /// - what it and its ancestors lack of `target`, those in a chunk paying it left out (they are
+    ///   mined without help). Descendants don't count: a replacement evicts them. As Core's
+    ///   `MiniMiner::CalculateBumpFees` and mempool.space's acceleration cost.
+    /// - what nodes ask of a replacement (Core's `PaysForRBF`): the fees of the descendants it
+    ///   evicts, and [`INCREMENTAL_RELAY_FEE`] over its own size.
+    pub fn shortfall(
+        &self,
+        seed: CpfpClusterTxIndex,
+        chunks: &[CpfpClusterChunk],
+        target: FeeRate,
+    ) -> Sats {
+        let seed = u32::from(seed) as usize;
+        let mut paid = vec![false; self.nodes.len()];
+        for chunk in chunks.iter().filter(|chunk| chunk.feerate >= target) {
+            for &tx in &chunk.txs {
+                paid[u32::from(tx) as usize] = true;
+            }
+        }
+        if paid[seed] {
+            return Sats::ZERO;
+        }
+        let parents = |node: &Node| {
+            self.parents[node.parents.clone()]
+                .iter()
+                .map(|&parent| u32::from(parent) as usize)
+        };
+        // Parents come before their children: one pass back finds the ancestors, one on the
+        // descendants.
+        let mut related = vec![false; self.nodes.len()];
+        related[seed] = true;
+        let (mut fee, mut weight) = (Sats::ZERO, Weight::default());
+        for (i, node) in self.nodes[..=seed].iter().enumerate().rev() {
+            if related[i] {
+                parents(node).for_each(|parent| related[parent] = true);
+                if !paid[i] {
+                    fee += node.fee;
+                    weight += node.weight;
+                }
+            }
+        }
+        related[..seed].fill(false);
+        let mut evicted = Sats::ZERO;
+        for (i, node) in self.nodes.iter().enumerate().skip(seed + 1) {
+            if parents(node).any(|parent| related[parent]) {
+                related[i] = true;
+                evicted += node.fee;
+            }
+        }
+        let replacement = evicted + INCREMENTAL_RELAY_FEE.fee_for(self.nodes[seed].weight);
+        target.fee_for(weight).max(fee + replacement) - fee
     }
 
     /// The cluster as served for the member `seed`, and the seed's effective feerate: that of

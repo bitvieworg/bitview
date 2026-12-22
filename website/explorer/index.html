@@ -2381,8 +2381,6 @@
       });
 
       const cheapest = (b) => cheapestRate(b, state.mempool);
-      // What a waiting package lacks of the recommended rate, in sats: 0 once it pays it.
-      const lacks = (rate, vsize) => Math.max(0, Math.ceil((state.fees.fastestFee - rate) * vsize - 1e-6));
       const paymentSats = (r) => Math.ceil(r * PAYMENT - 1e-9);
       const paymentCost = (r) => (state.price ? cost((paymentSats(r) / 1e8) * state.price) : `${int(paymentSats(r))} sats`);
 
@@ -3059,7 +3057,7 @@
           vsize,
           rate: tx.fee / vsize,
           effective: cpfp?.effectiveFeePerVsize ?? tx.fee / vsize,
-          package: vsize + (cpfp?.ancestors ?? []).reduce((s, a) => s + a.weight / 4, 0) + (cpfp?.bestDescendant ? cpfp.bestDescendant.weight / 4 : 0),
+          bump: cpfp?.feeShortfall ?? 0,
           price: spendPrice,
           versions,
           seen,
@@ -3151,8 +3149,7 @@
           k.stuck = !k.inNext && t.effective <= 0;
           k.eta = nowS() + (k.place + 1) * 600;
           k.settleEta = k.eta + (SETTLE - 1) * 600;
-          k.package = t.package;
-          k.bump = lacks(t.effective, t.package);
+          k.bump = t.bump;
           k.bumpUsd = usdAt(k.bump, state.price);
           // Under the recommended rate its place in the queue is its best case.
           k.low = k.bump > 0;
@@ -3392,8 +3389,9 @@
         if (v?.kind !== "tx" || k?.state !== "waiting") return;
         const inNext = !!state.next?.txs.some((x) => x.txid === k.txid);
         const place = inNext ? 0 : Math.max(1, Math.floor(aheadOf(k.effective) / 1e6));
-        const root = (await get(`/v1/tx/${k.txid}/rbf`).catch(() => null))?.replacements?.tx.txid;
-        if (state.view === v && (inNext !== k.inNext || place !== k.place || lacks(k.effective, k.package) !== k.bump || (root && root !== k.txid))) render();
+        const [rbf, cpfp] = await Promise.all([`/v1/tx/${k.txid}/rbf`, `/v1/cpfp/${k.txid}`].map((path) => get(path).catch(() => null)));
+        const root = rbf?.replacements?.tx.txid;
+        if (state.view === v && (inNext !== k.inNext || place !== k.place || (cpfp?.feeShortfall ?? k.bump) !== k.bump || (root && root !== k.txid))) render();
       }
       async function viewTx(txid) {
         const v = state.view;

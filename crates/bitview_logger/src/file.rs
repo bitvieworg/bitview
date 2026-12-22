@@ -8,7 +8,8 @@ use jiff::civil::Date;
 use parking_lot::Mutex;
 use tracing::Level;
 
-const MAX_WRITES_PER_SEC: u32 = 100;
+/// Well over a public server's own pace (about 110 requests a second in December 2026), so only a fault meets it.
+const MAX_WRITES_PER_SEC: u32 = 1_000;
 const LEVELS: usize = 5;
 /// Level names, as log lines show them.
 pub const LEVEL_NAMES: [&str; LEVELS] = ["error", "warn", "info", "debug", "trace"];

@@ -5,15 +5,17 @@ use super::{Measures, Percentiles};
 
 #[derive(Clone, Copy, Default, Traversable)]
 pub struct Modes<T> {
-    /// Bedrock's awake mode weights each UTXO age range by wakefulness—the
-    /// share of its accumulated coin days that has been consumed—and
-    /// calibrates against the resulting weighted shares in loss.
-    #[traversable(lead = "Awake mode: coins weighted by how much of their holding time has been spent.")]
+    /// Bedrock's awake mode weights each UTXO age range by how much its coins
+    /// take part in the economy at the time: its wakefulness, the share of its
+    /// accumulated coin days that has been consumed. It calibrates against the
+    /// resulting weighted shares in loss.
+    #[traversable(lead = "Awake mode: coins weighted by how much they count in the economy at the time, from how much of their age's holding time has been spent.")]
     pub awake: T,
-    /// Bedrock's mobile mode weights each UTXO age range by mobility—the
-    /// estimated probability that UTXOs of that age will ever be spent—and
-    /// calibrates against the resulting weighted shares in loss.
-    #[traversable(lead = "Mobile mode: coins weighted by how likely they are to be spent.")]
+    /// Bedrock's mobile mode weights each UTXO age range by how much its coins
+    /// take part in the economy at the time: its mobility, the estimated
+    /// probability that they are ever spent. It calibrates against the resulting
+    /// weighted shares in loss.
+    #[traversable(lead = "Mobile mode: coins weighted by how much they count in the economy at the time, from how often coins of their age are spent.")]
     pub mobile: T,
     /// Bedrock's unweighted mode gives every unspent satoshi equal weight and
     /// calibrates against the shares of all-chain supply and capital whose creation price

@@ -225,7 +225,7 @@ impl ValidateAddressParam {
 
 impl AppState {
     /// A page of an address's confirmed transactions: named by the newest block holding one of
-    /// them (`a-{block hash prefix:x}`; the tip's while it has none).
+    /// them (`a-{block hash prefix:x}`; `a-empty` while it has none).
     async fn respond_addr_chain_txs(
         &self,
         method: Method,
@@ -243,9 +243,11 @@ impl AppState {
                 page_size(max_txs, CHAIN_PAGE),
                 want_body,
             )?;
-            let anchor = BlockHashPrefix::from(&source.activity_anchor());
             let settled = source.is_settled();
-            let tag = format!("a-{:x}", *anchor);
+            let tag = source.activity_anchor().map_or_else(
+                || "a-empty".to_owned(),
+                |hash| format!("a-{:x}", *BlockHashPrefix::from(&hash)),
+            );
             Ok(Answer::new(tag, move |q| {
                 txs_page(is_head, || q.prepare_addr_chain_txs(source))
             })

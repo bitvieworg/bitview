@@ -41,7 +41,7 @@ pub enum Error {
     // Missing data.
     #[error("Address has no confirmed transactions")]
     UnknownAddress,
-    #[error("Transaction not found")]
+    #[error("Transaction not found: this server's node doesn't see it")]
     UnknownTxid,
     #[error("This mining pool does not exist: /api/v1/mining/pools lists every pool's slug")]
     UnknownPool,
