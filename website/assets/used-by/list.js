@@ -126,7 +126,7 @@ export const USERS = [
   { name: "Bitcoin Addict Thailand", url: "https://www.bitcoinaddict.com/", logo: "bitcoinaddict.png", dark: "bitcoinaddict-dark.png", scale: 1.35 },
   { name: "Blockunity", url: "https://blockunity.io/", logo: "blockunity.png", dark: "blockunity-dark.png", scale: 0.6 },
   { name: "QFI Labs", url: "https://qfilabs.substack.com/", logo: "qfilabs.png", mark: true },
-  { name: "Glimpse", url: "https://www.glimpse.trading/", logo: "glimpse.svg", dark: "glimpse-dark.svg", scale: 1.15 },
+  { name: "Glimpse", url: "https://glimpse.markets/", logo: "glimpse.svg", dark: "glimpse-dark.svg", scale: 1.15 },
   { name: "Ibis Wallet", url: "https://github.com/aeonBTC/IbisWallet", logo: "ibiswallet.png", dark: "ibiswallet-dark.png", mark: true, scale: 1.2 },
   { name: "Loop XXI", url: "https://loopxxi.com/", logo: "loopxxi.png", dark: "loopxxi-dark.png", scale: 1.3 },
   { name: "Papang Labs", url: "https://papanglabs.com/", logo: "papanglabs.svg", dark: "papanglabs-dark.svg", mark: true, scale: 0.85 },
