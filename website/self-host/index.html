@@ -369,6 +369,8 @@
       @media (min-width: 900px) { section { grid-template-columns: 280px 1fr; } }
       /* (So a terminal box scrolls its long line inside itself rather than widening the page.) */
       section > * { min-width: 0; }
+      /* One measure for a section's text and boxes: a box of its own font would else take its 60ch from the monospace. */
+      section > div { max-width: 60ch; }
       section h2 { font-size: 21px; letter-spacing: -0.02em; margin: 0; }
       section p, section li { color: var(--soft); max-width: 60ch; }
       section p { margin: 0 0 12px; }
@@ -376,7 +378,7 @@
       section ul { margin: 0 0 12px; padding-left: 20px; }
       section b, section code { color: var(--ink); }
       code { font: 0.9em Lilex, "Lilex Fallback", ui-monospace, monospace; }
-      section .term { margin: 0 0 12px; max-width: 60ch; }
+      section .term { margin: 0 0 12px; }
       section :is(p, li) code { white-space: nowrap; }
       section .term + p { margin-top: 0; }
       a { color: inherit; text-underline-offset: 3px; text-decoration-color: var(--brand); }
@@ -399,7 +401,7 @@
       .cases dt:first-child { margin-top: 0; }
       .cases dd { margin: 0; }
       .cases + p { margin-top: 24px; }
-      .said { display: block; background: var(--term); color: var(--term-ink); border-radius: 10px; padding: 10px 12px; margin: 0 0 8px; max-width: 60ch; font-size: 13px; line-height: 1.55; white-space: pre-wrap; overflow-wrap: anywhere; }
+      .said { display: block; background: var(--term); color: var(--term-ink); border-radius: 10px; padding: 10px 12px; margin: 0 0 8px; font-size: 13px; line-height: 1.55; white-space: pre-wrap; overflow-wrap: anywhere; }
       /* (A flag is never split at its hyphens.) */
       .said span { white-space: nowrap; }
       section .said { color: var(--term-ink); }
