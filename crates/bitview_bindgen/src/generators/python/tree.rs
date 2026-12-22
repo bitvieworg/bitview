@@ -58,6 +58,11 @@ class _Node:
     def __init__(self, c: BitviewClient, b: str, *f: Callable[[BitviewClient, str], Any]):
         self._c, self._b, self._f = c, b, f
 
+    def __dir__(self) -> List[str]:
+        # A child kept at its released place answers by name and is never listed, as on the server.
+        cls = type(self)
+        return [key for key in super().__dir__() if not getattr(getattr(cls, key, None), '_deprecated', None)]
+
 "#;
 
 /// One class per shape, children's shapes first: a class refers to its children's classes when

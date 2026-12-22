@@ -14,7 +14,7 @@ pub use has::HasOutputs;
 pub use spent::published_spend;
 pub use statedb::Creations;
 
-use bitview_plugin::{Plugin, PluginId, PluginStorage};
+use bitview_plugin::{Plugin, PluginId, PluginStorage, SeriesAlias};
 use bitview_primitives::{Count, Count32};
 use bitview_traversable::Traversable;
 use bitview_vecs::{
@@ -30,8 +30,18 @@ use spent::Vecs as SpentVecs;
 const STORAGE: PluginStorage = PluginStorage::new(PluginId::new("outputs"), Version::new(9));
 pub const ID: PluginId = STORAGE.id();
 
+/// v0.13.0's name of the outputs other than `op_return` ones, some of which can't be spent: the same
+/// series, renamed whole.
+fn aliases(count: &impl Traversable) -> Vec<SeriesAlias> {
+    SeriesAlias::branch(
+        &count.to_tree_node(),
+        (&["spendable_count"], "spendable_output_count"),
+        (&[], by_type::NON_OP_RETURN_OUTPUT_COUNT),
+    )
+}
+
 #[derive(Traversable, Plugin)]
-#[plugin(storage = STORAGE)]
+#[plugin(storage = STORAGE, aliases = aliases(&self.non_op_return_count))]
 pub struct Vecs<M: StorageMode = Rw> {
     #[traversable(skip)]
     db: Database,

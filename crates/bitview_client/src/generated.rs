@@ -767,12 +767,22 @@ pub mod tree {
         below_p99_9_floor: SeriesPattern1<Option<Dollars>> = "*_below_p99_9_floor",
         #[deprecated(note = "Use `../supply.entry_capital.between_p95_and_p98_floors`: the same series, by their current ids.")]
         between_p95_and_p98_floors: SeriesPattern1<Option<Dollars>> = "*_between_p95_and_p98_floors",
+        #[deprecated(note = "Use `../supply.entry_capital.between_p95_and_p98_floors`: the same series, by their current ids.")]
+        p95_to_p98: SeriesPattern1<Option<Dollars>> = "*_p95_to_p98",
         #[deprecated(note = "Use `../supply.entry_capital.between_p98_and_p99_floors`: the same series, by their current ids.")]
         between_p98_and_p99_floors: SeriesPattern1<Option<Dollars>> = "*_between_p98_and_p99_floors",
+        #[deprecated(note = "Use `../supply.entry_capital.between_p98_and_p99_floors`: the same series, by their current ids.")]
+        p98_to_p99: SeriesPattern1<Option<Dollars>> = "*_p98_to_p99",
         #[deprecated(note = "Use `../supply.entry_capital.between_p99_and_p99_5_floors`: the same series, by their current ids.")]
         between_p99_and_p99_5_floors: SeriesPattern1<Option<Dollars>> = "*_between_p99_and_p99_5_floors",
+        #[deprecated(note = "Use `../supply.entry_capital.between_p99_and_p99_5_floors`: the same series, by their current ids.")]
+        p99_to_p99_5: SeriesPattern1<Option<Dollars>> = "*_p99_to_p99_5",
         #[deprecated(note = "Use `../supply.entry_capital.between_p99_5_and_p99_9_floors`: the same series, by their current ids.")]
         between_p99_5_and_p99_9_floors: SeriesPattern1<Option<Dollars>> = "*_between_p99_5_and_p99_9_floors",
+        #[deprecated(note = "Use `../supply.entry_capital.between_p99_5_and_p99_9_floors`: the same series, by their current ids.")]
+        p99_5_to_p99_9: SeriesPattern1<Option<Dollars>> = "*_p99_5_to_p99_9",
+        #[deprecated(note = "Use `below_p99_9_floor`: the same series, by their current ids.")]
+        below_p99_9: SeriesPattern1<Option<Dollars>> = "*_below_p99_9",
     } }
     shape! { AwakeEntrySupplyBetweenP95AndP98Floors at "series().bedrock.awake.entry_supply.between_p95_and_p98_floors" {
         btc: SeriesPattern1<Option<Bitcoin>> = "bedrock_awake_entry_supply_*",
@@ -784,17 +794,6 @@ pub mod tree {
         usd: SeriesPattern1<Option<Dollars>> = "*_supply_below_p99_9_floor_usd",
         #[deprecated(note = "Use `usd`: the same series, by their current ids.")]
         market_cap: SeriesPattern1<Option<Dollars>> = "*_market_cap_below_p99_9_floor",
-    } }
-    shape! { AwakeEntrySupply<A> at "series().bedrock.awake.entry_supply" {
-        below_p99_9_floor: BelowP99_9Floor = "*",
-        #[deprecated(note = "Use `../supply.entry_supply.between_p95_and_p98_floors`: the same series, by their current ids.")]
-        between_p95_and_p98_floors: A = "between_p95_and_p98_floors",
-        #[deprecated(note = "Use `../supply.entry_supply.between_p98_and_p99_floors`: the same series, by their current ids.")]
-        between_p98_and_p99_floors: A = "between_p98_and_p99_floors",
-        #[deprecated(note = "Use `../supply.entry_supply.between_p99_and_p99_5_floors`: the same series, by their current ids.")]
-        between_p99_and_p99_5_floors: A = "between_p99_and_p99_5_floors",
-        #[deprecated(note = "Use `../supply.entry_supply.between_p99_5_and_p99_9_floors`: the same series, by their current ids.")]
-        between_p99_5_and_p99_9_floors: A = "between_p99_5_and_p99_9_floors",
     } }
     shape! { EntryLayers at "series().bedrock.awake.capital.entry_capital" {
         cost_basis_above_p95_floor_above_p90: SeriesPattern1<Option<Dollars>> = "*_cost_basis_above_p95_capital_floor_above_p90",
@@ -1316,6 +1315,27 @@ pub mod tree {
     shape! { Value at "series().addresses.avg_balance" {
         btc: SeriesPattern1<Option<Bitcoin>> = "*",
         usd: SeriesPattern1<Option<Dollars>> = "*_usd",
+    } }
+    shape! { AwakeEntrySupply<A> at "series().bedrock.awake.entry_supply" {
+        below_p99_9_floor: BelowP99_9Floor = "*",
+        #[deprecated(note = "Use `../supply.entry_supply.between_p95_and_p98_floors`: the same series, by their current ids.")]
+        between_p95_and_p98_floors: A = "between_p95_and_p98_floors",
+        #[deprecated(note = "Use `../supply.entry_supply.between_p95_and_p98_floors`: the same series, by their current ids.")]
+        p95_to_p98: Value = "*_supply_p95_to_p98",
+        #[deprecated(note = "Use `../supply.entry_supply.between_p98_and_p99_floors`: the same series, by their current ids.")]
+        between_p98_and_p99_floors: A = "between_p98_and_p99_floors",
+        #[deprecated(note = "Use `../supply.entry_supply.between_p98_and_p99_floors`: the same series, by their current ids.")]
+        p98_to_p99: Value = "*_supply_p98_to_p99",
+        #[deprecated(note = "Use `../supply.entry_supply.between_p99_and_p99_5_floors`: the same series, by their current ids.")]
+        between_p99_and_p99_5_floors: A = "between_p99_and_p99_5_floors",
+        #[deprecated(note = "Use `../supply.entry_supply.between_p99_and_p99_5_floors`: the same series, by their current ids.")]
+        p99_to_p99_5: Value = "*_supply_p99_to_p99_5",
+        #[deprecated(note = "Use `../supply.entry_supply.between_p99_5_and_p99_9_floors`: the same series, by their current ids.")]
+        between_p99_5_and_p99_9_floors: A = "between_p99_5_and_p99_9_floors",
+        #[deprecated(note = "Use `../supply.entry_supply.between_p99_5_and_p99_9_floors`: the same series, by their current ids.")]
+        p99_5_to_p99_9: Value = "*_supply_p99_5_to_p99_9",
+        #[deprecated(note = "Use `below_p99_9_floor`: the same series, by their current ids.")]
+        below_p99_9: Value = "*_supply_below_p99_9",
     } }
     shape! { CapitalEntrySupply at "series().bedrock.awake.capital.entry_supply" {
         cost_basis_above_p95_floor_above_p90: Value = "*_cost_basis_above_p95_capital_floor_above_p90",
@@ -2017,6 +2037,10 @@ pub mod tree {
         beyond_pre_v30_relay_limits: Bucket = "*_beyond_pre_v30_relay_limits",
         oversized: Bucket = "*_oversized",
         multiple: Bucket = "*_multiple",
+        #[deprecated(note = "Use `within_pre_v30_relay_limits`: the same series, by their current ids.")]
+        pre_v30_standard: Bucket = "*_pre_v30_standard",
+        #[deprecated(note = "Use `beyond_pre_v30_relay_limits`: the same series, by their current ids.")]
+        pre_v30_nonstandard: Bucket = "*_pre_v30_nonstandard",
     } }
     shape! { ByKind at "series().op_return.protocols" {
         runes: Bucket = "*_runes",
@@ -2249,6 +2273,8 @@ pub mod tree {
         op_return_value: ValueFlow = "op_return_value",
         coinbase: Coinbase = "*_count",
         pubkeys: Pubkeys = "pubkey_in_*_count",
+        #[deprecated(note = "Use `non_op_return_count`: the same series, by their current ids.")]
+        spendable_count: Flow<Count> = "spendable_*_count",
     } }
     shape! { SpendableType at "series().inputs.types" {
         p2pk: TypeSeries = "p2pk_*",
@@ -2576,6 +2602,8 @@ pub mod tree {
         top_pool: SeriesPattern10<PoolSlug> = "top_*",
         groups: Groups = "*_antpool_group_block_count",
         stratum_v2: StratumV2 = "stratum_v2_tagged_block_count",
+        #[deprecated(note = "Use `cloverpool`: the same series, by their current ids.")]
+        btccom: Pool = "*_btccom",
     } }
     shape! { Inputs at "series().inputs" {
         count: InputsFlowStats = "input_*",

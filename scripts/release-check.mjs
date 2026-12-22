@@ -136,7 +136,11 @@ function catalog(node, found = new Map()) {
     // (A name can stand at several places, each with some of its periods.)
     const indexes = new Set([found.get(node.name)?.indexes ?? [], node.indexes].flat());
     found.set(node.name, { ...node, indexes: [...indexes] });
-  } else for (const child of Object.values(node)) if (child && typeof child === "object") catalog(child, found);
+  } else for (const key of Object.getOwnPropertyNames(node)) {
+    // (A client's old names are kept but not listed: they are promises too.)
+    const child = node[key];
+    if (child && typeof child === "object") catalog(child, found);
+  }
   return found;
 }
 

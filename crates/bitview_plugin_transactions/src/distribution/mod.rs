@@ -29,7 +29,7 @@ pub enum Ranking {
 }
 
 impl Ranking {
-    fn stat_name(self, stat: &str) -> &str {
+    pub fn stat_name(self, stat: &str) -> &str {
         match (self, stat) {
             (Self::Weighted, "min") => "low_estimate",
             (Self::Weighted, "max") => "high_estimate",

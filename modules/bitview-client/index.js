@@ -2212,10 +2212,11 @@ function _seriesPattern(client, name, indexes) {
 /**
  * A series-tree node over base `b`. Each child is `[make, template]`: its series name (a leaf, made
  * from its index list) or base (a node, made by its builder) is the template with `*` replaced by
- * `b`, dropping the joining `_` when `b` is empty. Children materialize on first access.
+ * `b`, dropping the joining `_` when `b` is empty. Children materialize on first access. One marked
+ * `true`, kept at its released place, answers by name and is never listed, as on the server.
  * @param {BitviewClient} c
  * @param {string} b
- * @param {Record<string, [_Make | readonly Index[], string]>} children
+ * @param {Record<string, [_Make | readonly Index[], string, boolean?]>} children
  * @returns {any}
  */
 function _n(c, b, children) {
@@ -2223,13 +2224,13 @@ function _n(c, b, children) {
   // (By index, nothing destructured: no iterator stepped for each child, thousands of nodes on an engine without a JIT.)
   const keys = Object.keys(children);
   for (let i = 0; i < keys.length; i++) {
-    const key = keys[i], child = children[key], make = child[0], template = child[1];
+    const key = keys[i], child = children[key], make = child[0], template = child[1], enumerable = !child[2];
     Object.defineProperty(node, key, {
       get() {
         const name = template.replace(b ? '*' : /^\*_|_?\*/, b);
-        return _lazy(this, key, () => typeof make === 'function' ? make(c, name) : _seriesPattern(c, name, make));
+        return _lazy(this, key, () => typeof make === 'function' ? make(c, name) : _seriesPattern(c, name, make), enumerable);
       },
-      enumerable: true,
+      enumerable,
       configurable: true,
     });
   }
@@ -2238,7 +2239,7 @@ function _n(c, b, children) {
 
 /**
  * The builder of a node whose children are fixed.
- * @param {Record<string, [_Make | readonly Index[], string]>} children
+ * @param {Record<string, [_Make | readonly Index[], string, boolean?]>} children
  * @returns {_Make}
  */
 const _s = (children) => (c, b) => _n(c, b, children);
@@ -2844,7 +2845,7 @@ const _RarityMeter = _s({
   trend: [_i10, 'active_price_*_p5_power_law'],
   low: [_i10, 'active_price_*_p5_power_law_low'],
   high: [_i10, 'active_price_*_p5_power_law_high'],
-  compass: [(c, b) => _Pendulum(c, b, _Awake), 'compass'],
+  compass: [(c, b) => _Pendulum(c, b, _Awake), 'compass', true],
 });
 
 /**
@@ -2913,12 +2914,22 @@ const _SupplyInProfitShareThreshold = _s({
 class _AwakeEntryCapitalReleased {
   /** @deprecated Use `../supply.entryCapital.betweenP95AndP98Floors`: the same series, by their current ids. @type {SeriesPattern1<?Dollars>} */
   betweenP95AndP98Floors = /** @type {any} */ (undefined);
+  /** @deprecated Use `../supply.entryCapital.betweenP95AndP98Floors`: the same series, by their current ids. @type {SeriesPattern1<?Dollars>} */
+  p95ToP98 = /** @type {any} */ (undefined);
   /** @deprecated Use `../supply.entryCapital.betweenP98AndP99Floors`: the same series, by their current ids. @type {SeriesPattern1<?Dollars>} */
   betweenP98AndP99Floors = /** @type {any} */ (undefined);
+  /** @deprecated Use `../supply.entryCapital.betweenP98AndP99Floors`: the same series, by their current ids. @type {SeriesPattern1<?Dollars>} */
+  p98ToP99 = /** @type {any} */ (undefined);
   /** @deprecated Use `../supply.entryCapital.betweenP99AndP99_5Floors`: the same series, by their current ids. @type {SeriesPattern1<?Dollars>} */
   betweenP99AndP99_5Floors = /** @type {any} */ (undefined);
+  /** @deprecated Use `../supply.entryCapital.betweenP99AndP99_5Floors`: the same series, by their current ids. @type {SeriesPattern1<?Dollars>} */
+  p99ToP99_5 = /** @type {any} */ (undefined);
   /** @deprecated Use `../supply.entryCapital.betweenP99_5AndP99_9Floors`: the same series, by their current ids. @type {SeriesPattern1<?Dollars>} */
   betweenP99_5AndP99_9Floors = /** @type {any} */ (undefined);
+  /** @deprecated Use `../supply.entryCapital.betweenP99_5AndP99_9Floors`: the same series, by their current ids. @type {SeriesPattern1<?Dollars>} */
+  p99_5ToP99_9 = /** @type {any} */ (undefined);
+  /** @deprecated Use `belowP99_9Floor`: the same series, by their current ids. @type {SeriesPattern1<?Dollars>} */
+  belowP99_9 = /** @type {any} */ (undefined);
 }
 /**
  * @typedef {{
@@ -2927,10 +2938,15 @@ class _AwakeEntryCapitalReleased {
  */
 const _AwakeEntryCapital = _s({
   belowP99_9Floor: [_i1, '*_below_p99_9_floor'],
-  betweenP95AndP98Floors: [_i1, '*_between_p95_and_p98_floors'],
-  betweenP98AndP99Floors: [_i1, '*_between_p98_and_p99_floors'],
-  betweenP99AndP99_5Floors: [_i1, '*_between_p99_and_p99_5_floors'],
-  betweenP99_5AndP99_9Floors: [_i1, '*_between_p99_5_and_p99_9_floors'],
+  betweenP95AndP98Floors: [_i1, '*_between_p95_and_p98_floors', true],
+  p95ToP98: [_i1, '*_p95_to_p98', true],
+  betweenP98AndP99Floors: [_i1, '*_between_p98_and_p99_floors', true],
+  p98ToP99: [_i1, '*_p98_to_p99', true],
+  betweenP99AndP99_5Floors: [_i1, '*_between_p99_and_p99_5_floors', true],
+  p99ToP99_5: [_i1, '*_p99_to_p99_5', true],
+  betweenP99_5AndP99_9Floors: [_i1, '*_between_p99_5_and_p99_9_floors', true],
+  p99_5ToP99_9: [_i1, '*_p99_5_to_p99_9', true],
+  belowP99_9: [_i1, '*_below_p99_9', true],
 });
 
 /**
@@ -2961,35 +2977,7 @@ class _BelowP99_9FloorReleased {
 const _BelowP99_9Floor = _s({
   btc: [_i1, '*_supply_below_p99_9_floor'],
   usd: [_i1, '*_supply_below_p99_9_floor_usd'],
-  marketCap: [_i1, '*_market_cap_below_p99_9_floor'],
-});
-
-/**
- * @template A
- */
-class _AwakeEntrySupplyReleased {
-  /** @deprecated Use `../supply.entrySupply.betweenP95AndP98Floors`: the same series, by their current ids. @type {A} */
-  betweenP95AndP98Floors = /** @type {any} */ (undefined);
-  /** @deprecated Use `../supply.entrySupply.betweenP98AndP99Floors`: the same series, by their current ids. @type {A} */
-  betweenP98AndP99Floors = /** @type {any} */ (undefined);
-  /** @deprecated Use `../supply.entrySupply.betweenP99AndP99_5Floors`: the same series, by their current ids. @type {A} */
-  betweenP99AndP99_5Floors = /** @type {any} */ (undefined);
-  /** @deprecated Use `../supply.entrySupply.betweenP99_5AndP99_9Floors`: the same series, by their current ids. @type {A} */
-  betweenP99_5AndP99_9Floors = /** @type {any} */ (undefined);
-}
-/**
- * @template A
- * @typedef {{
- *   belowP99_9Floor: BelowP99_9Floor,
- * } & _AwakeEntrySupplyReleased<A>} AwakeEntrySupply
- */
-/** @type {_Make} */
-const _AwakeEntrySupply = (c, b, f0) => _n(c, b, {
-  belowP99_9Floor: [_BelowP99_9Floor, '*'],
-  betweenP95AndP98Floors: [f0, 'between_p95_and_p98_floors'],
-  betweenP98AndP99Floors: [f0, 'between_p98_and_p99_floors'],
-  betweenP99AndP99_5Floors: [f0, 'between_p99_and_p99_5_floors'],
-  betweenP99_5AndP99_9Floors: [f0, 'between_p99_5_and_p99_9_floors'],
+  marketCap: [_i1, '*_market_cap_below_p99_9_floor', true],
 });
 
 /**
@@ -4234,6 +4222,49 @@ const _Value = _s({
 });
 
 /**
+ * @template A
+ */
+class _AwakeEntrySupplyReleased {
+  /** @deprecated Use `../supply.entrySupply.betweenP95AndP98Floors`: the same series, by their current ids. @type {A} */
+  betweenP95AndP98Floors = /** @type {any} */ (undefined);
+  /** @deprecated Use `../supply.entrySupply.betweenP95AndP98Floors`: the same series, by their current ids. @type {Value} */
+  p95ToP98 = /** @type {any} */ (undefined);
+  /** @deprecated Use `../supply.entrySupply.betweenP98AndP99Floors`: the same series, by their current ids. @type {A} */
+  betweenP98AndP99Floors = /** @type {any} */ (undefined);
+  /** @deprecated Use `../supply.entrySupply.betweenP98AndP99Floors`: the same series, by their current ids. @type {Value} */
+  p98ToP99 = /** @type {any} */ (undefined);
+  /** @deprecated Use `../supply.entrySupply.betweenP99AndP99_5Floors`: the same series, by their current ids. @type {A} */
+  betweenP99AndP99_5Floors = /** @type {any} */ (undefined);
+  /** @deprecated Use `../supply.entrySupply.betweenP99AndP99_5Floors`: the same series, by their current ids. @type {Value} */
+  p99ToP99_5 = /** @type {any} */ (undefined);
+  /** @deprecated Use `../supply.entrySupply.betweenP99_5AndP99_9Floors`: the same series, by their current ids. @type {A} */
+  betweenP99_5AndP99_9Floors = /** @type {any} */ (undefined);
+  /** @deprecated Use `../supply.entrySupply.betweenP99_5AndP99_9Floors`: the same series, by their current ids. @type {Value} */
+  p99_5ToP99_9 = /** @type {any} */ (undefined);
+  /** @deprecated Use `belowP99_9Floor`: the same series, by their current ids. @type {Value} */
+  belowP99_9 = /** @type {any} */ (undefined);
+}
+/**
+ * @template A
+ * @typedef {{
+ *   belowP99_9Floor: BelowP99_9Floor,
+ * } & _AwakeEntrySupplyReleased<A>} AwakeEntrySupply
+ */
+/** @type {_Make} */
+const _AwakeEntrySupply = (c, b, f0) => _n(c, b, {
+  belowP99_9Floor: [_BelowP99_9Floor, '*'],
+  betweenP95AndP98Floors: [f0, 'between_p95_and_p98_floors', true],
+  p95ToP98: [_Value, '*_supply_p95_to_p98', true],
+  betweenP98AndP99Floors: [f0, 'between_p98_and_p99_floors', true],
+  p98ToP99: [_Value, '*_supply_p98_to_p99', true],
+  betweenP99AndP99_5Floors: [f0, 'between_p99_and_p99_5_floors', true],
+  p99ToP99_5: [_Value, '*_supply_p99_to_p99_5', true],
+  betweenP99_5AndP99_9Floors: [f0, 'between_p99_5_and_p99_9_floors', true],
+  p99_5ToP99_9: [_Value, '*_supply_p99_5_to_p99_9', true],
+  belowP99_9: [_Value, '*_supply_below_p99_9', true],
+});
+
+/**
  * @typedef {{
  *   costBasisAboveP95FloorAboveP90: Value,
  *   costBasisAboveP95FloorBetweenP80AndP90: Value,
@@ -4407,11 +4438,11 @@ const _Mode = (c, b, f0) => _n(c, b, {
   capital: [_BedrockCapital, '*'],
   entrySupply: [(c, b) => _AwakeEntrySupply(c, b, f0), '*_entry'],
   entryCapital: [_AwakeEntryCapital, '*_entry_capital'],
-  supplyInProfitShareThreshold: [_SupplyInProfitShareThreshold, '*_supply_in_profit_share_threshold'],
-  supplyInLossShareThreshold: [_Floor, '*_supply_in_loss_share_threshold'],
-  supplyInProfitShareRank: [_i10, '*_supply_in_profit_share_rank'],
-  floor: [_Floor, '*_floor'],
-  costBasisAboveP95Floor: [_Levels, '*_cost_basis_above_p95_floor'],
+  supplyInProfitShareThreshold: [_SupplyInProfitShareThreshold, '*_supply_in_profit_share_threshold', true],
+  supplyInLossShareThreshold: [_Floor, '*_supply_in_loss_share_threshold', true],
+  supplyInProfitShareRank: [_i10, '*_supply_in_profit_share_rank', true],
+  floor: [_Floor, '*_floor', true],
+  costBasisAboveP95Floor: [_Levels, '*_cost_basis_above_p95_floor', true],
 });
 
 /**
@@ -5905,18 +5936,28 @@ const _Bucket = _s({
 });
 
 /**
+ */
+class _PolicyReleased {
+  /** @deprecated Use `withinPreV30RelayLimits`: the same series, by their current ids. @type {Bucket} */
+  preV30Standard = /** @type {any} */ (undefined);
+  /** @deprecated Use `beyondPreV30RelayLimits`: the same series, by their current ids. @type {Bucket} */
+  preV30Nonstandard = /** @type {any} */ (undefined);
+}
+/**
  * @typedef {{
  *   withinPreV30RelayLimits: Bucket,
  *   beyondPreV30RelayLimits: Bucket,
  *   oversized: Bucket,
  *   multiple: Bucket,
- * }} Policy
+ * } & _PolicyReleased} Policy
  */
 const _Policy = _s({
   withinPreV30RelayLimits: [_Bucket, '*_within_pre_v30_relay_limits'],
   beyondPreV30RelayLimits: [_Bucket, '*_beyond_pre_v30_relay_limits'],
   oversized: [_Bucket, '*_oversized'],
   multiple: [_Bucket, '*_multiple'],
+  preV30Standard: [_Bucket, '*_pre_v30_standard', true],
+  preV30Nonstandard: [_Bucket, '*_pre_v30_nonstandard', true],
 });
 
 /**
@@ -6437,6 +6478,12 @@ const _Types = _s({
 });
 
 /**
+ */
+class _OutputsReleased {
+  /** @deprecated Use `nonOpReturnCount`: the same series, by their current ids. @type {Flow<Count>} */
+  spendableCount = /** @type {any} */ (undefined);
+}
+/**
  * @typedef {{
  *   spendingTxinIndex: SeriesPattern26<TxInIndex>,
  *   spendingTxinHeight: SeriesPattern26<Height>,
@@ -6447,7 +6494,7 @@ const _Types = _s({
  *   opReturnValue: ValueFlow,
  *   coinbase: Coinbase,
  *   pubkeys: Pubkeys,
- * }} Outputs
+ * } & _OutputsReleased} Outputs
  */
 const _Outputs = _s({
   spendingTxinIndex: [_i26, 'spending_txin_index'],
@@ -6459,6 +6506,7 @@ const _Outputs = _s({
   opReturnValue: [_ValueFlow, 'op_return_value'],
   coinbase: [_Coinbase, '*_count'],
   pubkeys: [_Pubkeys, 'pubkey_in_*_count'],
+  spendableCount: [_Flow, 'spendable_*_count', true],
 });
 
 /**
@@ -6828,6 +6876,12 @@ const _Pool = _s({
 });
 
 /**
+ */
+class _PoolsReleased {
+  /** @deprecated Use `cloverpool`: the same series, by their current ids. @type {Pool} */
+  btccom = /** @type {any} */ (undefined);
+}
+/**
  * @typedef {{
  *   blockPool: SeriesPattern20<PoolSlug>,
  *   unknown: Pool,
@@ -7003,7 +7057,7 @@ const _Pool = _s({
  *   topPool: SeriesPattern10<PoolSlug>,
  *   groups: Groups,
  *   stratumV2: StratumV2,
- * }} Pools
+ * } & _PoolsReleased} Pools
  */
 const _Pools = _s({
   blockPool: [_i20, 'block_*'],
@@ -7180,6 +7234,7 @@ const _Pools = _s({
   topPool: [_i10, 'top_*'],
   groups: [_Groups, '*_antpool_group_block_count'],
   stratumV2: [_StratumV2, 'stratum_v2_tagged_block_count'],
+  btccom: [_Pool, '*_btccom', true],
 });
 
 /**
@@ -8282,7 +8337,7 @@ class BitviewClient extends BitviewClientBase {
   VERSION = "v0.14.0";
 
   /** The client's content stamp: the SHA-256 of `core.js`, then this file with this value empty, so any other byte of either changes it. */
-  static HASH = "d4a9db074032d848451c7cd6a67046d6dcc05cecbf4b6988f67f945a60b88315";
+  static HASH = "b105cbb67da503bf8d308e521917e61159a8099e34d4d794213298a32a26fc2e";
 
   INDEXES = /** @type {const} */ ([
     "minute10",

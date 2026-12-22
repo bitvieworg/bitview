@@ -59,6 +59,11 @@ pub(crate) struct Child {
 }
 
 impl Child {
+    /// Whether it is kept only at its released place: clients don't list it among its siblings.
+    pub(crate) fn is_released(&self) -> bool {
+        self.moved_to.is_some()
+    }
+
     /// A child kept at its released place: the clients' deprecation note, with the keys to its
     /// series' place in the client's own case.
     pub(crate) fn deprecation(&self, case: impl Fn(&str) -> String) -> Option<String> {

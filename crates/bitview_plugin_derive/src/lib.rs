@@ -60,7 +60,7 @@ fn boxed_inner(ty: &Type) -> Option<&Type> {
 }
 
 /// Implements `bitview_plugin::Plugin` with the storage named by `#[plugin(storage = ..)]`, and the
-/// series aliases a function returns by `#[plugin(aliases = ..)]`.
+/// series aliases by `#[plugin(aliases = ..)]`, an expression that may read `self`.
 #[proc_macro_derive(Plugin, attributes(plugin))]
 pub fn derive_plugin(input: TokenStream) -> TokenStream {
     derive_plugin_inner(parse_macro_input!(input as DeriveInput))
@@ -94,7 +94,7 @@ fn derive_plugin_inner(mut input: DeriveInput) -> Result<ProcMacro2TokenStream> 
     let aliases = aliases.map(|aliases| {
         quote! {
             fn aliases(&self) -> ::std::vec::Vec<::bitview_plugin::SeriesAlias> {
-                #aliases()
+                #aliases
             }
         }
     });
@@ -104,7 +104,7 @@ fn derive_plugin_inner(mut input: DeriveInput) -> Result<ProcMacro2TokenStream> 
         .make_where_clause()
         .predicates
         .push(parse_quote!(
-            Self: ::bitview_plugin::PluginData + ::std::any::Any + ::std::marker::Send + ::std::marker::Sync
+            Self: ::bitview_traversable::Traversable + ::std::any::Any + ::std::marker::Send + ::std::marker::Sync
         ));
     let (impl_generics, ty_generics, where_clause) = input.generics.split_for_impl();
 

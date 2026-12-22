@@ -3354,6 +3354,11 @@ class _Node:
     def __init__(self, c: BitviewClient, b: str, *f: Callable[[BitviewClient, str], Any]):
         self._c, self._b, self._f = c, b, f
 
+    def __dir__(self) -> List[str]:
+        # A child kept at its released place answers by name and is never listed, as on the server.
+        cls = type(self)
+        return [key for key in super().__dir__() if not getattr(getattr(cls, key, None), '_deprecated', None)]
+
 A = TypeVar('A')
 B = TypeVar('B')
 C = TypeVar('C')
@@ -3676,9 +3681,14 @@ class SupplyInProfitShareThreshold(_Node):
 class AwakeEntryCapital(_Node):
     below_p99_9_floor: SeriesPattern1[Optional[Dollars]] = _at(SeriesPattern1, '*_below_p99_9_floor')
     between_p95_and_p98_floors: SeriesPattern1[Optional[Dollars]] = _at(SeriesPattern1, '*_between_p95_and_p98_floors', "Use `../supply.entry_capital.between_p95_and_p98_floors`: the same series, by their current ids.")
+    p95_to_p98: SeriesPattern1[Optional[Dollars]] = _at(SeriesPattern1, '*_p95_to_p98', "Use `../supply.entry_capital.between_p95_and_p98_floors`: the same series, by their current ids.")
     between_p98_and_p99_floors: SeriesPattern1[Optional[Dollars]] = _at(SeriesPattern1, '*_between_p98_and_p99_floors', "Use `../supply.entry_capital.between_p98_and_p99_floors`: the same series, by their current ids.")
+    p98_to_p99: SeriesPattern1[Optional[Dollars]] = _at(SeriesPattern1, '*_p98_to_p99', "Use `../supply.entry_capital.between_p98_and_p99_floors`: the same series, by their current ids.")
     between_p99_and_p99_5_floors: SeriesPattern1[Optional[Dollars]] = _at(SeriesPattern1, '*_between_p99_and_p99_5_floors', "Use `../supply.entry_capital.between_p99_and_p99_5_floors`: the same series, by their current ids.")
+    p99_to_p99_5: SeriesPattern1[Optional[Dollars]] = _at(SeriesPattern1, '*_p99_to_p99_5', "Use `../supply.entry_capital.between_p99_and_p99_5_floors`: the same series, by their current ids.")
     between_p99_5_and_p99_9_floors: SeriesPattern1[Optional[Dollars]] = _at(SeriesPattern1, '*_between_p99_5_and_p99_9_floors', "Use `../supply.entry_capital.between_p99_5_and_p99_9_floors`: the same series, by their current ids.")
+    p99_5_to_p99_9: SeriesPattern1[Optional[Dollars]] = _at(SeriesPattern1, '*_p99_5_to_p99_9', "Use `../supply.entry_capital.between_p99_5_and_p99_9_floors`: the same series, by their current ids.")
+    below_p99_9: SeriesPattern1[Optional[Dollars]] = _at(SeriesPattern1, '*_below_p99_9', "Use `below_p99_9_floor`: the same series, by their current ids.")
 
 
 class AwakeEntrySupplyBetweenP95AndP98Floors(_Node):
@@ -3691,14 +3701,6 @@ class BelowP99_9Floor(_Node):
     btc: SeriesPattern1[Optional[Bitcoin]] = _at(SeriesPattern1, '*_supply_below_p99_9_floor')
     usd: SeriesPattern1[Optional[Dollars]] = _at(SeriesPattern1, '*_supply_below_p99_9_floor_usd')
     market_cap: SeriesPattern1[Optional[Dollars]] = _at(SeriesPattern1, '*_market_cap_below_p99_9_floor', "Use `usd`: the same series, by their current ids.")
-
-
-class AwakeEntrySupply(_Node, Generic[A]):
-    below_p99_9_floor: BelowP99_9Floor = _at(BelowP99_9Floor, '*')
-    between_p95_and_p98_floors: A = _at(0, 'between_p95_and_p98_floors', "Use `../supply.entry_supply.between_p95_and_p98_floors`: the same series, by their current ids.")
-    between_p98_and_p99_floors: A = _at(0, 'between_p98_and_p99_floors', "Use `../supply.entry_supply.between_p98_and_p99_floors`: the same series, by their current ids.")
-    between_p99_and_p99_5_floors: A = _at(0, 'between_p99_and_p99_5_floors', "Use `../supply.entry_supply.between_p99_and_p99_5_floors`: the same series, by their current ids.")
-    between_p99_5_and_p99_9_floors: A = _at(0, 'between_p99_5_and_p99_9_floors', "Use `../supply.entry_supply.between_p99_5_and_p99_9_floors`: the same series, by their current ids.")
 
 
 class EntryLayers(_Node):
@@ -4285,6 +4287,19 @@ class Fee(_Node):
 class Value(_Node):
     btc: SeriesPattern1[Optional[Bitcoin]] = _at(SeriesPattern1, '*')
     usd: SeriesPattern1[Optional[Dollars]] = _at(SeriesPattern1, '*_usd')
+
+
+class AwakeEntrySupply(_Node, Generic[A]):
+    below_p99_9_floor: BelowP99_9Floor = _at(BelowP99_9Floor, '*')
+    between_p95_and_p98_floors: A = _at(0, 'between_p95_and_p98_floors', "Use `../supply.entry_supply.between_p95_and_p98_floors`: the same series, by their current ids.")
+    p95_to_p98: Value = _at(Value, '*_supply_p95_to_p98', "Use `../supply.entry_supply.between_p95_and_p98_floors`: the same series, by their current ids.")
+    between_p98_and_p99_floors: A = _at(0, 'between_p98_and_p99_floors', "Use `../supply.entry_supply.between_p98_and_p99_floors`: the same series, by their current ids.")
+    p98_to_p99: Value = _at(Value, '*_supply_p98_to_p99', "Use `../supply.entry_supply.between_p98_and_p99_floors`: the same series, by their current ids.")
+    between_p99_and_p99_5_floors: A = _at(0, 'between_p99_and_p99_5_floors', "Use `../supply.entry_supply.between_p99_and_p99_5_floors`: the same series, by their current ids.")
+    p99_to_p99_5: Value = _at(Value, '*_supply_p99_to_p99_5', "Use `../supply.entry_supply.between_p99_and_p99_5_floors`: the same series, by their current ids.")
+    between_p99_5_and_p99_9_floors: A = _at(0, 'between_p99_5_and_p99_9_floors', "Use `../supply.entry_supply.between_p99_5_and_p99_9_floors`: the same series, by their current ids.")
+    p99_5_to_p99_9: Value = _at(Value, '*_supply_p99_5_to_p99_9', "Use `../supply.entry_supply.between_p99_5_and_p99_9_floors`: the same series, by their current ids.")
+    below_p99_9: Value = _at(Value, '*_supply_below_p99_9', "Use `below_p99_9_floor`: the same series, by their current ids.")
 
 
 class CapitalEntrySupply(_Node):
@@ -5071,6 +5086,8 @@ class Policy(_Node):
     beyond_pre_v30_relay_limits: Bucket = _at(Bucket, '*_beyond_pre_v30_relay_limits')
     oversized: Bucket = _at(Bucket, '*_oversized')
     multiple: Bucket = _at(Bucket, '*_multiple')
+    pre_v30_standard: Bucket = _at(Bucket, '*_pre_v30_standard', "Use `within_pre_v30_relay_limits`: the same series, by their current ids.")
+    pre_v30_nonstandard: Bucket = _at(Bucket, '*_pre_v30_nonstandard', "Use `beyond_pre_v30_relay_limits`: the same series, by their current ids.")
 
 
 class ByKind(_Node):
@@ -5329,6 +5346,7 @@ class Outputs(_Node):
     op_return_value: ValueFlow = _at(ValueFlow, 'op_return_value')
     coinbase: Coinbase = _at(Coinbase, '*_count')
     pubkeys: Pubkeys = _at(Pubkeys, 'pubkey_in_*_count')
+    spendable_count: Flow[Count] = _at(Flow, 'spendable_*_count', "Use `non_op_return_count`: the same series, by their current ids.")
 
 
 class SpendableType(_Node):
@@ -5677,6 +5695,7 @@ class Pools(_Node):
     top_pool: SeriesPattern10[PoolSlug] = _at(SeriesPattern10, 'top_*')
     groups: Groups = _at(Groups, '*_antpool_group_block_count')
     stratum_v2: StratumV2 = _at(StratumV2, 'stratum_v2_tagged_block_count')
+    btccom: Pool = _at(Pool, '*_btccom', "Use `cloverpool`: the same series, by their current ids.")
 
 
 class Inputs(_Node):

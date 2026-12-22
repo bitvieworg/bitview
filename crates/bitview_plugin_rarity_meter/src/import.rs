@@ -7,7 +7,7 @@ use bitview_plugin_price::Vecs as PriceVecs;
 use bitview_vecs::OpenDayBook;
 use bitview_error::Result;
 
-use crate::{PowerLaw, STORAGE, Vecs, components, extremes, inner, pendulum};
+use crate::{CYCLE, FULL, LOCAL, PowerLaw, STORAGE, Vecs, components, extremes, inner, pendulum};
 
 impl Vecs {
     pub fn import(
@@ -26,9 +26,9 @@ impl Vecs {
                 &db, version, mappings, holders, cointime, coinflow, price,
             )?,
             extremes: extremes::Extremes::import(&db, version, mappings, holders)?,
-            full: inner::RarityMeterInner::import(&db, "rarity_meter", version, mappings)?,
-            local: inner::RarityMeterInner::import(&db, "local_rarity_meter", version, mappings)?,
-            cycle: inner::RarityMeterInner::import(&db, "cycle_rarity_meter", version, mappings)?,
+            full: inner::RarityMeterInner::import(&db, FULL, version, mappings)?,
+            local: inner::RarityMeterInner::import(&db, LOCAL, version, mappings)?,
+            cycle: inner::RarityMeterInner::import(&db, CYCLE, version, mappings)?,
             pendulum: pendulum::Pendulum::import(
                 &db, version, mappings, cointime, coinflow, price, open_days,
             )?,

@@ -12,9 +12,9 @@ pub use has::HasPools;
 pub use pool::PoolVecs;
 pub use template_groups::MEMBERS;
 
-use std::{collections::BTreeMap, ops::Deref};
+use std::{collections::BTreeMap, fmt::Display, ops::Deref};
 
-use bitview_plugin::{Plugin, PluginId, PluginStorage};
+use bitview_plugin::{Plugin, PluginId, PluginStorage, SeriesAlias};
 use bitview_primitives::{Count, PoolSlug, Pools};
 use bitview_traversable::{AnyExportableVec, AnyStoredVec, Traversable, TreeNode};
 use bitview_vecs::{CumulativeRolling, DayVec, PerBlockCumulativeRolling};
@@ -36,8 +36,27 @@ pub fn pools() -> &'static Pools {
     }
 }
 
+/// What a pool's series ids start with.
+fn series_prefix(slug: impl Display) -> String {
+    format!("pool_{slug}")
+}
+
+/// BTC.com's name before it became CloverPool, the same pool (v0.13.0 had it): its series, renamed
+/// whole. None off mainnet, where no pool has series.
+fn aliases(pools: &BySlug) -> Vec<SeriesAlias> {
+    let Some(pool) = pools.get(&PoolSlug::CloverPool) else {
+        return Vec::new();
+    };
+    let earlier = "btccom";
+    SeriesAlias::branch(
+        &pool.to_tree_node(),
+        (&[earlier], &series_prefix(earlier)),
+        (&[], &series_prefix(PoolSlug::CloverPool)),
+    )
+}
+
 #[derive(Traversable, Plugin)]
-#[plugin(storage = STORAGE)]
+#[plugin(storage = STORAGE, aliases = aliases(&self.by_slug))]
 pub struct Vecs<M: StorageMode = Rw> {
     #[traversable(skip)]
     db: Database,
