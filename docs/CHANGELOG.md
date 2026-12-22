@@ -74,6 +74,8 @@ All notable changes to Bitview will be documented in this file.
   of its own (its title, description and canonical address are in the page as served, no script needed). An address
   written another way (`/explorer/block/0900000`, a transaction id in capitals, a slash at the end) answers 308 to the
   one way, and one that no block, transaction or address could have answers 404 (both were 200).
+- Explorer: an address whose key Bitview hasn't seen says so, and that the key may still be shown elsewhere, with a link to
+  the places it doesn't look. It said nothing.
 - Exposed names every place a key can be shown where neither it nor the explorer looks (“Are my coins exposed?”): it named
   two of them.
 - Terms and Privacy say each clause twice, side by side: in plain words and as the full legal text, which holds where the

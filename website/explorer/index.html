@@ -467,6 +467,7 @@
       .tt-w b a,
       small a,
       .lead-kicker a,
+      .lead-note a,
       .wait a {
         text-decoration: underline;
         text-decoration-color: color-mix(in srgb, currentColor 40%, transparent);
@@ -475,6 +476,7 @@
       .tt-w b a:hover,
       small a:hover,
       .lead-kicker a:hover,
+      .lead-note a:hover,
       .wait a:hover {
         text-decoration-color: currentColor;
       }
@@ -3705,11 +3707,12 @@
         $("view").innerHTML = `
           <div class="focus address">
             <div class="lead">
-              <p class="lead-kicker"><span class="chip">${SCRIPTS[a.address_type] ?? a.address_type}</span>${/* Said only when the chain proves it: no mark is no proof the key is hidden. */ key.exposed ? `<a class="chip" href="/exposed/">Key exposed</a>` : ""}${copyPill(address, "Copy")}</p>
+              <p class="lead-kicker"><span class="chip">${SCRIPTS[a.address_type] ?? a.address_type}</span>${key.exposed ? `<a class="chip" href="/exposed/">Key exposed</a>` : ""}${copyPill(address, "Copy")}</p>
               <p class="lead-addr">${esc(address)}</p>
               <h2 class="lead-title" style="--chars: ${amount.length || 1}">${amount ? `Holds ${amount}` : "Holds nothing"}</h2>
               <p class="lead-lede">${balance ? `<span class="worth">Worth ${usd((balance / 1e8) * price)}.</span> ` : ""}<span class="flows">Received ${btc(c.funded_txo_sum)}\u00a0BTC and sent ${btc(c.spent_txo_sum)}\u00a0BTC over ${plural(c.tx_count, "transaction")}.</span></p>
               ${pending ? `<p class="lead-note"><b>${pending > 0 ? "+" : "−"}${btc(Math.abs(pending))}\u00a0BTC</b> waiting to confirm.</p>` : ""}
+              ${/* A key not seen is never called hidden. An anchor's address has no key: the server leaves nothing unchecked. An answer from before `unchecked` can't tell the two apart, so it gets no line. */ key.unchecked?.length ? `<p class="lead-note">Public key not seen. It may still be shown <a href="/exposed/#elsewhere">where Bitview doesn't look</a>.</p>` : ""}
               ${warn}
               <dl class="lead-figs">
                 ${held ? fig("Cost basis", dollars(basis), "what its coins cost, on average") : ""}
