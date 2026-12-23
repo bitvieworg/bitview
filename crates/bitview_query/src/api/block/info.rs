@@ -266,6 +266,7 @@ impl Query {
                         coinbase_lock_time,
                         coinbase_sequence,
                     ),
+                    sv2: Coinbase::sv2(&scriptsig_bytes),
                     first_seen: None,
                     orphans: Vec::new(),
                     match_rate: None,

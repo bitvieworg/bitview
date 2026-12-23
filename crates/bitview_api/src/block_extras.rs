@@ -126,6 +126,10 @@ pub struct BlockExtras {
     #[serde(rename = "coinbaseBip54")]
     pub coinbase_bip54: Option<bool>,
 
+    /// Whether the block was built with Stratum V2, as its coinbase says: the tag after the height reads
+    /// `Sv2/pool/miner/`, either name possibly empty (mempool.space's rule)
+    pub sv2: bool,
+
     /// Timestamp when the block was first seen (always null, not yet supported)
     #[serde(rename = "firstSeen")]
     pub first_seen: Option<Timestamp>,
