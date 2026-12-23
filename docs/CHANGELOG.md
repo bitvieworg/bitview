@@ -30,6 +30,7 @@ All notable changes to Bitview will be documented in this file.
   luck: over 26 weeks the mean distance from the week's own work falls from 7.4% to 0.1%.
 - `/api/v1/cpfp/{txid}` lists a confirmed transaction's ancestors in the order it had in the mempool, and no longer in the
   block's.
+- A P2SH input that pushes no redeem script has no `inner_redeemscript_asm`, as on mempool.space: it had an empty one.
 
 ## [v2026.12.3](https://github.com/bitvieworg/bitview/releases/tag/v2026.12.3) - 2026-12-24
 
