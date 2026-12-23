@@ -1,16 +1,19 @@
 //! Spot-price coverage and dollar windows. Heights before the first exchange price (block
-//! 74,641) hold zero placeholders, not prices: a dollar value there is zero. A trailing window
+//! 74,641) hold zero placeholders, not prices: a dollar value there is zero, for whatever is
+//! computed from it, and served as null ([`unpriced_rows`]). A trailing window
 //! reaching into them would read short (a sum, a change from zero), so a dollar window has no
 //! value (NaN) until it's priced ([`PricedWindow`]); a mean of per-block values is over the
 //! window's priced blocks ([`PricedRows`]), and a window may start at the first price instead
 //! ([`priced_starts`]).
 
-use bitview_traversable::State;
+use bitview_traversable::{State, Window};
 use std::{marker::PhantomData, ops::Range};
 
 use bitview_compute::{NumericValue, Quantity};
 use bitview_oracle::FIRST_PRICE_HEIGHT;
-use bitview_primitives::{Dollars, Height, Version};
+use bitview_primitives::{
+    Cents, DifficultyEpoch, Dollars, HalvingEpoch, Height, Index, Timestamp, Version,
+};
 use schemars::JsonSchema;
 use vecdb::{
     AnyVec, Convert, DeltaAvg, DeltaChange, DeltaOp, DeltaSub, LazyVec, ReadableCloneableVec,
@@ -23,9 +26,72 @@ use crate::{IndexSources, LazyDeltaFromHeight, LazyPerBlock, LazyWindowStartVec}
 /// the first price), so whatever is computed from it is again.
 const PRICED_VERSION: Version = Version::ONE;
 
+/// The first priced block, then the first whose trailing window of so many days is wholly priced
+/// (where [`PricedSum`] starts), each with its time (the latest up to it). Constants, so that what
+/// is served is known before a first sync gets there; a debug build holds them against the chain
+/// ([`check_priced_windows`]).
+const FIRST_PRICED: (usize, u32) = (FIRST_PRICE_HEIGHT, 1_281_916_887);
+const FIRST_PRICED_WINDOWS: [(u16, (usize, u32)); 4] = [
+    (1, (74_787, 1_282_003_114)),
+    (7, (75_760, 1_282_521_456)),
+    (30, (79_781, 1_284_508_776)),
+    (365, (141_122, 1_313_453_207)),
+];
+
+/// How many of the first rows of a series that rests on the price have no value: every row on a
+/// chain without one, or else those that end before the first priced block or, for one taken over
+/// a `window`, before the first block whose window is priced. A window of another length starts
+/// with the price. What needs more than its window's own blocks (a change, a ratio) holds its own
+/// nulls for longer.
+pub fn unpriced_rows(index: Index, window: Option<Window>) -> usize {
+    if first_price_height().is_none() {
+        return usize::MAX;
+    }
+    let (height, time) = FIRST_PRICED_WINDOWS
+        .iter()
+        .find(|(days, _)| window == Some(Window::Days(*days)))
+        .map_or(FIRST_PRICED, |&(_, first)| first);
+    match index {
+        Index::Height => height,
+        Index::DifficultyEpoch => DifficultyEpoch::from(Height::from(height)).into(),
+        Index::HalvingEpoch => HalvingEpoch::from(Height::from(height)).into(),
+        // (A transaction's or an address' row is no stretch of blocks: none is told here.)
+        _ => index.timestamp_to_index(Timestamp::new(time)).unwrap_or(0),
+    }
+}
+
+/// Panics if the chain, as far as it is synced, disagrees with the blocks [`unpriced_rows`] is
+/// told from. `times` are the blocks' latest times, `starts` the window starts of so many days.
+pub fn check_priced_windows<'a>(
+    times: &impl ReadableVec<Height, Timestamp>,
+    starts: impl Fn(usize) -> &'a LazyWindowStartVec,
+) {
+    let Some(first) = first_price_height() else {
+        return;
+    };
+    let time_of = |height| times.collect_one_at(height).map(|time| *time);
+    assert!(time_of(first).is_none_or(|time| time == FIRST_PRICED.1), "the first price's time");
+    for (days, (height, time)) in FIRST_PRICED_WINDOWS {
+        let start_of = |height| starts(usize::from(days)).collect_one_at(height).map(Height::to_usize);
+        if let (Some(before), Some(start)) = (start_of(height - 1), start_of(height)) {
+            assert!(
+                before < first && first <= start && time_of(height) == Some(time),
+                "block {height} is not the first whose {days} days are all priced"
+            );
+        }
+    }
+}
+
 /// Where the BTC/USD price history starts on the active chain, if it has one.
 pub fn first_price_height() -> Option<usize> {
     bitview_primitives::chain().is_mainnet().then_some(FIRST_PRICE_HEIGHT)
+}
+
+/// The price a block holds, if it had one: zero stands for none before the first price, and no value
+/// on a chain without one.
+#[inline]
+pub fn price_of(cents: Cents) -> Option<Cents> {
+    cents.finite_inner().is_some_and(|cents| cents > 0).then_some(cents)
 }
 
 /// Where priced rows start, past every height on a chain without prices: the earliest start of a

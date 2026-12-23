@@ -42,6 +42,10 @@ impl ComputePlugin for Vecs {
             .compute_monotonic(indexer, starting_height, exit)?;
 
         self.lookback.update(starting_height);
+        #[cfg(debug_assertions)]
+        bitview_vecs::check_priced_windows(&self.timestamp.monotonic, |days| {
+            self.lookback.start_vec(days)
+        });
         with_resolution_fields!(update_resolutions, self, starting_height);
 
         Ok(())

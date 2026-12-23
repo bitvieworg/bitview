@@ -16,7 +16,7 @@ pub struct Fiat<C, U> {
 #[derive(Clone, Deref, DerefMut, Traversable)]
 pub struct PricedSumUsd<U>(
     /// Undefined (null) until the window lies at or after the first exchange price (block
-    /// 74,641): blocks before it are valued at zero.
+    /// 74,641): the blocks before it have no value in dollars.
     pub U,
 );
 
@@ -24,7 +24,7 @@ pub struct PricedSumUsd<U>(
 #[derive(Clone, Deref, DerefMut, Traversable)]
 pub struct PricedDeltaUsd<U>(
     /// Undefined (null) until the window starts after the first exchange price (block 74,641):
-    /// values before it are zero.
+    /// there is no value before it to compare with.
     pub U,
 );
 

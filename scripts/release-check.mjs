@@ -293,8 +293,8 @@ const FEE_RATES = ["under_0p1", "0p1_to_0p25", "0p25_to_0p5", "0p5_to_1", "1_to_
 
 /**
  * Exact at every block: `parts` added up are `whole`. `within`: how far the rounding of what is served can take them apart, in
- * the unit served. `less`: what the parts leave out on purpose.
- * @type {{ parts: string[], whole: string, within: number, less?: number }[]}
+ * the unit served. `less`: what the parts leave out on purpose. `from`: their first block with a value.
+ * @type {{ parts: string[], whole: string, within: number, less?: number, from?: number }[]}
  */
 const SUMS = [
   { parts: ["coinblocks_created"], whole: "circulating_supply", within: 0 },
@@ -302,7 +302,7 @@ const SUMS = [
   { parts: ["sth_utxo_count", "lth_utxo_count"], whole: "utxo_count", within: 0 },
   { parts: ["sth_realized_cap", "lth_realized_cap"], whole: "realized_cap", within: 0.02 },
   { parts: ["awake_supply", "dormant_supply"], whole: "circulating_supply", within: 2e-8 },
-  { parts: ["supply_in_profit", "supply_in_loss"], whole: "circulating_supply", within: 2e-8 },
+  { parts: ["supply_in_profit", "supply_in_loss"], whole: "circulating_supply", within: 2e-8, from: 74_641 },
   { parts: BANDS.map((band) => `balance_${band}_supply`), whole: "address_supply", within: 1e-7 },
   { parts: ["address_supply", "p2a_supply", "p2ms_supply", "unknown_script_supply", "empty_script_supply"], whole: "circulating_supply", within: 5e-8 },
   // (The coinbase pays no fee and is in no band.)
@@ -320,7 +320,8 @@ async function sums(heights) {
     const read = await values(SERVER, names, "height", start, start + 100);
     const at = (/** @type {string} */ name, /** @type {number} */ n) => /** @type {any[]} */ (read.get(name))[n];
     for (let n = 0; n < 100; n++) {
-      for (const { parts, whole, within, less = 0 } of SUMS) {
+      for (const { parts, whole, within, less = 0, from = 0 } of SUMS) {
+        if (start + n < from) continue;
         const got = parts.reduce((sum, name) => sum + at(name, n), 0), right = at(whole, n) - less;
         if (!near(got, right, within)) report(parts.length > 3 ? `${parts[0]} and the ${parts.length - 1} beside it` : parts.join(" + "), `is ${got} at block ${start + n}, not ${right} (${whole})`);
       }

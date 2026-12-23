@@ -72,7 +72,6 @@ impl<'a> SeriesRegistry<'a> {
             listed.insert(leaf.leaf.name.clone());
         });
         let mut builder = Builder {
-            without_prices: bitview_vecs::first_price_height().is_none(),
             listed,
             ..Builder::default()
         };
@@ -202,6 +201,9 @@ impl<'a> SeriesRegistry<'a> {
             "published by period without saying how blocks make one (give the field a `PeriodWord`, \
              as `#[traversable(period = State)]`): {unsaid:?}"
         );
+        for series in builder.by_series.values_mut() {
+            series.leave_unpriced_out();
+        }
         catalog.set_descriptions(&descriptions);
         catalog.for_each_leaf_mut(&mut |leaf| {
             let name = leaf.leaf.name.as_str();
@@ -211,6 +213,9 @@ impl<'a> SeriesRegistry<'a> {
                 .unwrap_or_else(|| panic!("Catalog leaf {name} has no series"));
             leaf.leaf.accumulation = series.accumulation;
             leaf.leaf.unit.clone_from(&series.unit);
+            let missing = series.missing().filter(|index| leaf.leaf.indexes.contains(index)).collect::<Vec<_>>();
+            leaf.leaf.nullable.extend(&missing);
+            leaf.missing.extend(missing);
         });
         // A collision that lost the id keeps no leaf under its own plugin.
         if let TreeNode::Branch(root) = &mut catalog {
@@ -224,11 +229,6 @@ impl<'a> SeriesRegistry<'a> {
                         debug_assert!(false, "plugin {db} has no root of its own in the catalog")
                     }
                 }
-            }
-        }
-        if builder.without_prices {
-            for series in builder.by_series.values_mut() {
-                series.leave_prices_out();
             }
         }
         let Builder {
@@ -498,7 +498,6 @@ impl<'a> SeriesRegistry<'a> {
 
 #[derive(Default)]
 struct Builder<'a> {
-    without_prices: bool,
     by_series: FxHashMap<&'a str, Series<'a>>,
     /// The ids in the catalog: a plugin off it serves its own unlisted and uncounted.
     listed: FxHashSet<String>,
@@ -629,7 +628,7 @@ impl<'a> Builder<'a> {
             vec,
             index,
             available,
-            null_values: false,
+            null_rows: 0,
             is_mutable: vec.is_mutable(),
         });
         if !self.listed.contains(name) {

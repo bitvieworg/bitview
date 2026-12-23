@@ -81,7 +81,7 @@ impl SeriesRead {
             self.bounds
                 .bind(entry.vec)
                 .expect("selected series bounds were checked at construction")
-                .with_null_values(entry.null_values)
+                .with_null_rows(entry.null_rows, entry.version())
         })
     }
 }

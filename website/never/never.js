@@ -118,7 +118,7 @@ export function longestLoss(close) {
 }
 
 /**
- * The day1 series the page reads, from the first priced day (price is 0 before August 2010): the completed days, which
+ * The day1 series the page reads, from the first priced day (price is null before August 2010): the completed days, which
  * alone are counted, and `now`, the one still open, which is only shown (null: the last day served is `completed`).
  * @param {{ getJson: (path: string) => Promise<unknown> }} client a bitview-client
  */

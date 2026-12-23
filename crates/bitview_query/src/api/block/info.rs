@@ -9,6 +9,7 @@ use bitview_plugin_blocks_v1::{BlockV1Row, START_BYTES};
 use bitview_plugin_pools::pools;
 use bitview_api::{BlockExtras, BlockHeader, BlockInfo, BlockInfoV1, BlockPool};
 use bitview_primitives::{BlkPosition, BlockHash, Cents, CheckedSub, Dollars, FeeRate, Height, Hex, PoolSlug, Sats, Timestamp, TxIndex, Weight};
+use bitview_vecs::price_of;
 use vecdb::{ReadableVec, VecIndex, VecValue};
 
 use super::{
@@ -272,7 +273,9 @@ impl Query {
                     expected_weight: None,
                     similarity: None,
                     price: (row.price_cents != *Cents::NAN)
-                        .then(|| Dollars::from(Cents::from(row.price_cents))),
+                        .then(|| Cents::from(row.price_cents))
+                        .and_then(price_of)
+                        .map(Dollars::from),
                 };
 
                 let mut row = BlockInfoV1 {

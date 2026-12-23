@@ -17,7 +17,7 @@ pub struct BlockV1Row {
     pub total_outputs: u64,
     pub utxo_set_size: u64,
     pub total_input_amt: u64,
-    /// `*Cents::NAN` where the block has no price.
+    /// `*Cents::NAN` on a chain without a price, 0 before the first one.
     pub price_cents: u64,
     /// Milli-sat/vB at `[min, p10, p25, median, p75, p90, max]`; 0 where no transaction pays.
     pub fee_range: [u64; 7],

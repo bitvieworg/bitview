@@ -132,8 +132,9 @@ impl Query {
         pin: ReadPin,
         settled: bool,
     ) -> Result<ResolvedUrpd> {
-        if bitview_vecs::first_price_height().is_none() {
-            return Err(Error::NoData);
+        let first_price = bitview_vecs::first_price_height().ok_or(Error::NoData)?;
+        if usize::from(height) < first_price {
+            return Err(Error::BeforePrice(first_price));
         }
         let ages = cohort.age_range_ids();
         check_bound(&pin, height, pin.lengths().height)?;

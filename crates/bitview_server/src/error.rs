@@ -61,7 +61,7 @@ fn error_details(error: &QueryError) -> (StatusCode, ErrorCode) {
         QueryError::NotFound(_) => (StatusCode::NOT_FOUND, ErrorCode::NotFound),
         QueryError::OutOfRange(_) => (StatusCode::NOT_FOUND, ErrorCode::OutOfRange),
         QueryError::UnindexableDate => (StatusCode::NOT_FOUND, ErrorCode::UnindexableDate),
-        QueryError::NoData => (StatusCode::NOT_FOUND, ErrorCode::NoData),
+        QueryError::NoData | QueryError::BeforePrice(_) => (StatusCode::NOT_FOUND, ErrorCode::NoData),
         QueryError::SeriesNotFound(_) => (StatusCode::NOT_FOUND, ErrorCode::SeriesNotFound),
         QueryError::SeriesRetired { .. } => (StatusCode::NOT_FOUND, ErrorCode::SeriesRetired),
         QueryError::MempoolNotAvailable => (
