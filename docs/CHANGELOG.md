@@ -193,6 +193,13 @@ All notable changes to Bitview will be documented in this file.
 
 - The `compute` tool and `/api/series/compute` say how to find the last row where a condition held:
   `argmax(cumsum(condition))`.
+- An answer stays under 36,000 characters, so an assistant reads it directly: Claude Code put a longer one in a file. A
+  longer one is cut to whole rows, the newest first, and opens with `more`: which rows it holds, the call that reads the
+  next ones (`skip`, a new argument of every tool but `search` and `fetch`), and the address of the uncut answer. In an
+  answer that is cut, a string over half a page (raw hex) and the lists of a row over half a page are left out, and read
+  at that address.
+- `get_distribution`'s `address_breakdown` gives every group's totals in one answer of 12,000 characters, from 298,000.
+  Each group's table by balance is read by `read_api`, operation `get_address_breakdown`.
 - `read_api` reads the UTXO set by period (`get_utxo_set_latest` and `get_utxo_set` with an `index`), which it left out
   while the set came only by block, 12 MB at a time.
 

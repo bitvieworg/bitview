@@ -15,6 +15,7 @@ use bitview_query::Formula;
 use bitview_api::SeriesData;
 use bitview_primitives::{Timestamp, chain};
 use futures_util::future::try_join_all;
+use indexmap::IndexMap;
 use serde::{
     Deserialize, Serialize, Serializer,
     ser::{SerializeMap, SerializeSeq},
@@ -30,6 +31,7 @@ use super::{
     catalog::ManifestOperation,
     cite::{self, chart_url, grouped, scalar},
     invalid_json, too_large,
+    size::{MAX_CHARACTERS, Page},
     tools::{self, encode_component},
 };
 use crate::REQUEST_TIMEOUT;
@@ -161,6 +163,10 @@ const fn range(last_max: Option<i64>) -> [Argument; 4] {
     ]
 }
 
+/// The next rows of an answer too long for one.
+const SKIP: [Argument; 1] =
+    [optional("skip", Shape::Count(0, None), "Only as an answer's `more` gives it: the rows already read.")];
+
 /// `get_series` answers every row it reads.
 const SERIES_RANGE: [Argument; 4] = range(Some(MAX_ROWS as i64));
 /// A reduction reads more rows than an answer holds.
@@ -283,6 +289,7 @@ pub static TOOLS: [Tool; 11] = [
                 optional("index", Shape::Like("get_series_bulk", "index"), index!()).required(),
             ],
             &SERIES_RANGE,
+            &SKIP,
         ],
         example: r#"{"series": "mvrv", "index": "day1", "start": "2024-01-01", "end": "2024-02-01"}"#,
         kind: Kind::Series,
@@ -309,7 +316,7 @@ pub static TOOLS: [Tool; 11] = [
                 "With `txs`: the first transaction's index in the block, a multiple of 25.",
             )
             .passed_as("start_index"),
-        ]],
+        ], &SKIP],
         example: r#"{"block": 840000, "include": ["txs"]}"#,
         kind: Kind::Block,
     },
@@ -328,7 +335,7 @@ pub static TOOLS: [Tool; 11] = [
             optional("start", Shape::Integer, "With `kind`: first, from 0 (negative counts from the newest).")
                 .passed_as("start"),
             optional("end", Shape::Integer, "With `kind`: exclusive end.").passed_as("end"),
-        ]],
+        ], &SKIP],
         example: r#"{"txid": "f4184fc596403b9d638783cf57adfe4c75c605f6356fbc91338530e9831e9e16"}"#,
         kind: Kind::Transaction,
     },
@@ -343,7 +350,7 @@ pub static TOOLS: [Tool; 11] = [
             optional("address", Shape::Text, "").required(),
             optional("include", Shape::Include(&[&ADDRESS]), ""),
             optional("after_txid", Shape::Txid, "With `txs`: continue after this transaction.").passed_as("after_txid"),
-        ]],
+        ], &SKIP],
         example: r#"{"address": "bc1qxy2kgdygjrsqtzq2n0yrf2493p83kkfjhx0wlh"}"#,
         kind: Kind::Address,
     },
@@ -353,7 +360,7 @@ pub static TOOLS: [Tool; 11] = [
         description: "Bitcoin: The mempool now: recommended fee rates by confirmation target (sat/vB) and the backlog \
                       (count, virtual size, total fee, fee histogram) by default; `include` picks among those, the \
                       projected next blocks, the latest transactions, or recent RBF replacements.",
-        arguments: &[&[optional("include", Shape::Include(&[&MEMPOOL]), "")]],
+        arguments: &[&[optional("include", Shape::Include(&[&MEMPOOL]), "")], &SKIP],
         example: r#"{"include": ["fees"]}"#,
         kind: Kind::Mempool,
     },
@@ -375,7 +382,7 @@ pub static TOOLS: [Tool; 11] = [
             .with_default("1w")
             .passed_as("time_period"),
             optional("include", Shape::Include(&[&MINING, &POOL]), ""),
-        ]],
+        ], &SKIP],
         example: r#"{"include": ["ranking", "hashrate"], "period": "1m"}"#,
         kind: Kind::Mining,
     },
@@ -385,8 +392,9 @@ pub static TOOLS: [Tool; 11] = [
         description: "Bitcoin: How coins are spread, at the latest block or `at` one: `urpd` (supply by the price it \
                       last moved at, for an age `cohort`, in price buckets), `utxo_diff` (what a block or day changed \
                       in the UTXO set, by creation height), `address_breakdown` (funded addresses and their BTC by \
-                      type, exposure, year last signed and balance) or `exposed` (BTC at addresses whose public key \
-                      the chain shows, by balance).",
+                      type, exposure and year last signed; each group's table by balance is `read_api`'s \
+                      `get_address_breakdown`) or `exposed` (BTC at addresses whose public key the chain shows, by \
+                      balance).",
         arguments: &[&[
             optional("kind", Shape::Choice(&["urpd", "utxo_diff", "address_breakdown", "exposed"]), "").required(),
             optional(
@@ -401,13 +409,13 @@ pub static TOOLS: [Tool; 11] = [
             optional(
                 "agg",
                 Shape::Like("get_urpd", "agg"),
-                "With `urpd`: price buckets, `log100` 100 per decade; `raw` is every price, up to a megabyte.",
+                "With `urpd`: price buckets, `log100` 100 per decade; `raw` is every price, about 40 answers long.",
             )
             .with_default("log100")
             .passed_as("agg"),
             optional("weight", Shape::Like("get_urpd", "weight"), "With `urpd`: how each coin's supply is weighted.")
                 .passed_as("weight"),
-        ]],
+        ], &SKIP],
         example: r#"{"kind": "urpd", "cohort": "lth", "agg": "log100"}"#,
         kind: Kind::Distribution,
     },
@@ -446,6 +454,7 @@ pub static TOOLS: [Tool; 11] = [
                 ),
             ],
             &COMPUTE_RANGE,
+            &SKIP,
         ],
         example: r#"{"formula": "count(price_close < realized_price)", "index": "day1", "start": "2024-01-01", "end": "2025-01-01"}"#,
         kind: Kind::Compute,
@@ -457,14 +466,14 @@ pub static TOOLS: [Tool; 11] = [
                       what the other tools don't cover: chain tips, soft-fork deployments, stale blocks below a \
                       height, a series' version or length, the series count or a plain-text list of ids, BIP37 \
                       merkleblock proofs, address hash-prefix matches, sync status, a transaction's audit, a block's \
-                      txids, raw blocks and transactions as hex, the on-chain price oracle (which can trail the \
+                      txids, transactions as hex, the on-chain price oracle (which can trail the \
                       exchanges after a sudden jump), silent-payment (BlindBit) data, and more. Use the other tools \
                       first: they answer most questions in fewer calls. A call missing an argument names the \
                       operation's arguments and closes with a call that works.",
         arguments: &[&[
             optional("operation", Shape::Operation, "The operation id.").required(),
             optional("arguments", Shape::Object, "The operation's arguments by name; none for an operation that takes none."),
-        ]],
+        ], &SKIP],
         example: r#"{"operation": "get_chain_tips"}"#,
         kind: Kind::Api,
     },
@@ -586,7 +595,7 @@ impl Tool {
     /// The JSON text this call answers with, or what failed; an error the caller can fix closes with an example. Its
     /// reads take at most [`MAX_ANSWER_BYTES`] together, within [`REQUEST_TIMEOUT`].
     pub async fn call(&'static self, state: &AppState, arguments: &Map<String, Value>) -> Result<String, String> {
-        let call = Call { state, tool: self, budget: AtomicUsize::new(MAX_ANSWER_BYTES) };
+        let call = Call { state, tool: self, arguments, budget: AtomicUsize::new(MAX_ANSWER_BYTES) };
         let answer = match self.check(arguments) {
             Ok(args) => timeout(REQUEST_TIMEOUT, self.run(&call, &args)).await.unwrap_or_else(|_| {
                 Err(fix(format!(
@@ -895,7 +904,7 @@ impl Point<'_> {
 
 /// A designed data tool's answer, and what it is cited by. The answer is the API's JSON as it answered, unparsed so
 /// every number stays exact (a BTC amount past 2^53 sats has more digits than an f64), or what a tool composes of it
-/// (a table, a bundle), written once into the envelope.
+/// (a table, a bundle).
 struct Answer<A = Box<RawValue>> {
     answer: A,
     /// Each series' value type, by its id.
@@ -931,17 +940,19 @@ impl<A: Serialize> Answer<A> {
         }
     }
 
-    /// `{answer, unit?, range?, as_of: {height}, source, url, cite}`.
+    /// `{more?, answer, unit?, range?, as_of: {height}, source, url, cite}`, `more` on an answer [`Page`] cuts.
     async fn render(self, state: &Call<'_>) -> Result<String, Failure> {
         let height = match self.height {
             Some(height) => height,
             None => state.tip_height().await?,
         };
         // As the generated tools' cite does, only a series read names its block: the API dates nothing else.
-        let cited = self.subject.contains_key("series").then_some(height);
+        let series = self.subject.contains_key("series");
+        let cited = series.then_some(height);
         let cite = cite::line(state, &self.subject, &self.data, cited, self.value.as_deref()).await;
-        let envelope = Envelope {
-            answer: &self.answer,
+        let mut envelope = Envelope {
+            more: None,
+            answer: to_raw_value(&self.answer).expect("an answer serializes"),
             unit: self.unit,
             range: self.range,
             as_of: json!({ "height": height }),
@@ -949,13 +960,38 @@ impl<A: Serialize> Answer<A> {
             url: self.url,
             cite,
         };
-        Ok(serde_json::to_string(&envelope).expect("an envelope serializes"))
+        let text = envelope.text();
+        let skip = state.arguments.get("skip").and_then(Value::as_u64).unwrap_or(0) as usize;
+        if skip == 0 && text.len() < MAX_CHARACTERS {
+            return Ok(text);
+        }
+        // A series' sources are ids, read together at `data`.
+        let uncut = if series {
+            format!("{}{}", state.site_url, self.data)
+        } else {
+            envelope.source.iter().map(|path| format!("{}{path}", state.site_url)).collect::<Vec<_>>().join(" ")
+        };
+        let page = Page {
+            tool: state.tool.name,
+            arguments: state.arguments,
+            skip,
+            // Their rows all run up, by time, height, price or balance, and don't say so: they are columns or dates.
+            from_end: matches!(state.tool.kind, Kind::Series | Kind::Compute | Kind::Distribution),
+            uncut: &uncut,
+        };
+        let answer = envelope.answer.get();
+        let (more, answer) = page.of(answer, MAX_CHARACTERS.saturating_sub(text.len() - answer.len()))?;
+        envelope.more = Some(more);
+        envelope.answer = RawValue::from_string(answer).map_err(invalid_json)?;
+        Ok(envelope.text())
     }
 }
 
 #[derive(Serialize)]
-struct Envelope<'a, A> {
-    answer: &'a A,
+struct Envelope {
+    #[serde(skip_serializing_if = "Option::is_none")]
+    more: Option<String>,
+    answer: Box<RawValue>,
     #[serde(skip_serializing_if = "Option::is_none")]
     unit: Option<Map<String, Value>>,
     #[serde(skip_serializing_if = "Option::is_none")]
@@ -964,6 +1000,12 @@ struct Envelope<'a, A> {
     source: Vec<String>,
     url: String,
     cite: String,
+}
+
+impl Envelope {
+    fn text(&self) -> String {
+        serde_json::to_string(self).expect("an envelope serializes")
+    }
 }
 
 /// A bundle's parts, `{part: answer, ...}` in their order, each as the API answered it.
@@ -1188,7 +1230,21 @@ async fn fetch(state: &Call<'_>, id: &str) -> Result<String, Failure> {
             (title, text, url, json!({ "hash": hash, "height": height }), cite)
         }
         "tx" => {
-            let (text, cite) = described(state, "get_tx", "txid", key).await?;
+            let (mut text, cite) = described(state, "get_tx", "txid", key).await?;
+            // The one kind that can be long, here in a field, where a quote takes two characters. Its other pages are
+            // `get_transaction`'s.
+            let room = MAX_CHARACTERS - 2_000;
+            if Value::from(text.as_str()).to_string().len() > room {
+                let page = Page {
+                    tool: of(Kind::Transaction).name,
+                    arguments: &object([("txid", key.into())]),
+                    skip: 0,
+                    from_end: false,
+                    uncut: &format!("{site}/api/tx/{encoded}"),
+                };
+                let (more, page) = page.of(&text, room / 2)?;
+                text = format!("{more}\n\n{page}");
+            }
             let url = format!("{site}/explorer/tx/{encoded}");
             (format!("Transaction {key}"), text, url, json!({ "txid": key }), cite)
         }
@@ -1631,8 +1687,11 @@ async fn get_distribution(state: &Call<'_>, args: &Args) -> Result<String, Failu
         _ => ("get_exposed_balances", "/exposed/"),
     };
     args.read_by(state, &[operation], false)?;
-    let (path, answer) = state.read_raw(operation, &args.parameters()).await?;
+    let (path, mut answer) = state.read_raw(operation, &args.parameters()).await?;
     let height = AsOf::read(&answer);
+    if operation == "get_address_breakdown" {
+        answer = without_tables(&answer)?;
+    }
     Answer {
         height,
         url: format!("{}{page}", state.site_url),
@@ -1642,6 +1701,22 @@ async fn get_distribution(state: &Call<'_>, args: &Args) -> Result<String, Failu
     }
     .render(state)
     .await
+}
+
+/// The address breakdown with its groups' totals alone: their tables by balance (`bins`, at the balances in `edges`)
+/// are 96 % of it.
+fn without_tables(breakdown: &RawValue) -> Result<Box<RawValue>, Failure> {
+    type Fields = IndexMap<String, Box<RawValue>>;
+    let mut breakdown = from_str::<Fields>(breakdown.get()).map_err(invalid_json)?;
+    breakdown.shift_remove("edges");
+    if let Some(groups) = breakdown.get_mut("groups") {
+        let mut totals = from_str::<Vec<Fields>>(groups.get()).map_err(invalid_json)?;
+        for group in &mut totals {
+            group.shift_remove("bins");
+        }
+        *groups = to_raw_value(&totals).expect("JSON serializes");
+    }
+    Ok(to_raw_value(&breakdown).expect("JSON serializes"))
 }
 
 /// Any operation of the API by its id (all are GET reads), through its route, in the designed envelope; a binary
@@ -1835,6 +1910,8 @@ fn series_title(id: &str, kind: &str, description: &str) -> String {
 struct Call<'a> {
     state: &'a AppState,
     tool: &'static Tool,
+    /// As the caller gave them.
+    arguments: &'a Map<String, Value>,
     /// The bytes its reads may still take.
     budget: AtomicUsize,
 }
