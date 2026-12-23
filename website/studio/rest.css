@@ -4212,14 +4212,23 @@ svg.plot {
     outline-color: SelectedItemText !important;
   }
 
-  .slot-chip {
+  .color-slots .slot-chip {
     forced-color-adjust: none;
     border: 1px solid CanvasText;
   }
 
-  .slot-chip[aria-pressed="true"] {
+  .color-slots .slot-chip[aria-pressed="true"] {
     background: var(--c) !important;
     outline: 2px solid SelectedItem;
+  }
+
+  :is(.gradient-fill, .gradient-stop) {
+    forced-color-adjust: none;
+  }
+
+  /* (A stop's reach is larger than its mark: filled as chosen, it would cover the gradient.) */
+  .gradient-stop[aria-pressed="true"] {
+    background: none !important;
   }
 
   :is(.color-editor, .hex-field .hex-box) {
