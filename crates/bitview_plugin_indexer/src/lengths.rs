@@ -1,5 +1,4 @@
-use bitview_primitives::Lengths;
-use bitview_primitives::Height;
+use bitview_primitives::{Height, Lengths, OutputType, TypeIndex};
 use vecdb::{
     AnyStoredVec, CachePolicy, PcoVec, PcoVecValue, ReadableVec, VecIndex, VecValue, WritableVec,
 };
@@ -9,6 +8,8 @@ use crate::{AddrsVecs, Vecs};
 pub trait IndexerLengths: Sized {
     /// All but the addresses' ([`push_addr_first_indexes`]), which the first sync numbers later.
     fn push(&self, vecs: &mut Vecs);
+    /// Numbers one more output of a type without addresses, among those of its type.
+    fn number_output(&mut self, output_type: OutputType) -> TypeIndex;
     /// Local lengths before `height`; `None` when a boundary is missing.
     fn at(height: Height, vecs: &Vecs) -> Option<Self>;
 }
@@ -40,6 +41,17 @@ impl IndexerLengths for Lengths {
             .unknown_script
             .first_index
             .debug_checked_push(height, self.unknown_script_output_index);
+    }
+
+    #[inline]
+    fn number_output(&mut self, output_type: OutputType) -> TypeIndex {
+        match output_type {
+            OutputType::OpReturn => self.op_return_output_index.copy_then_increment(),
+            OutputType::P2MS => self.p2ms_output_index.copy_then_increment(),
+            OutputType::EmptyScript => self.empty_script_output_index.copy_then_increment(),
+            OutputType::UnknownScript => self.unknown_script_output_index.copy_then_increment(),
+            _ => unreachable!("an address is numbered by its hash"),
+        }
     }
 
     fn at(height: Height, vecs: &Vecs) -> Option<Self> {

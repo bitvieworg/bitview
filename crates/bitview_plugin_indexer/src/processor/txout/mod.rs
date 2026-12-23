@@ -8,17 +8,18 @@ pub use processed::{ProcessedOutput, ProcessedOutputData, is_single_sig};
 use bitcoin::constants::WITNESS_SCALE_FACTOR;
 use bitcoin::{Script, ScriptBuf};
 use bitview_primitives::{
-    AddrHash, Boolean, ByAddrType, TxOutIndex, TypeIndex,
+    AddrHash, ByAddrType, TxOutIndex, TypeIndex,
 };
 use bitview_error::Result;
 use bitview_store::Store;
-use bitview_primitives::{Height, OutPoint, OutputType, Sats, SigOpCount, SigOps32, TxIndex, Unit, Vout};
-use vecdb::{Budgeted, PcoVec, WritableVec, likely};
+use bitview_primitives::{Height, OutPoint, OutputType, Sats, SigOpCount, SigOps32, Unit, Vout};
+use vecdb::{PcoVec, WritableVec, likely};
 
 use super::{BlockProcessor, post_quantum, transaction::ComputedTx};
 use crate::{
-    AddrsVecs, Lengths, OpReturnVecs, OutputsVecs, ScriptsVecs,
+    AddrsVecs, Lengths,
     constants::overwritten_tx_index,
+    lengths::IndexerLengths as _,
     stores::{AddrIndexOutPoint, AddrIndexTxIndex, UtxoKey, Utxos},
 };
 
@@ -87,11 +88,8 @@ impl<'a> BlockProcessor<'a> {
 pub fn finalize_outputs(
     txs: &[ComputedTx],
     lengths: &mut Lengths,
-    first_txout_index: &mut PcoVec<TxIndex, TxOutIndex, Budgeted>,
-    outputs: &mut OutputsVecs,
+    type_indexes: &mut PcoVec<TxOutIndex, TypeIndex>,
     addrs: &mut AddrsVecs,
-    scripts: &mut ScriptsVecs,
-    op_return_vecs: &mut OpReturnVecs,
     addr_hash_stores: &mut ByAddrType<Store<AddrHash, TypeIndex>>,
     mut addr_tx_index_stores: Option<&mut ByAddrType<Store<AddrIndexTxIndex, Unit>>>,
     mut addr_outpoint_stores: Option<&mut ByAddrType<Store<AddrIndexOutPoint, Unit>>>,
@@ -105,8 +103,6 @@ pub fn finalize_outputs(
         let txid_prefix = ct.txid_prefix();
         let overwritten = overwritten_tx_index(tx_index);
         let first_txout = base_txout_index + TxOutIndex::from(ct.output_offset);
-        // Every transaction has an output.
-        first_txout_index.debug_checked_push(tx_index, first_txout);
 
         for (vout, (txout, processed)) in
             ct.tx.output.iter().zip(ct.outputs_mut(txouts)).enumerate()
@@ -116,7 +112,6 @@ pub fn finalize_outputs(
             let vout = Vout::from(vout);
             let output_type = processed.output_type;
             let unspendable = processed.is_unspendable;
-            let legacy_sigop_cost = processed.legacy_sigop_cost;
             let data = processed.data;
             let sats = Sats::from(txout.value);
 
@@ -137,68 +132,11 @@ pub fn finalize_outputs(
                         ti
                     }
                 }
-                ProcessedOutputData::OpReturn(op_return) => {
-                    let op_return_output_index = lengths.op_return_output_index;
-
-                    op_return_vecs
-                        .to_tx_index
-                        .debug_checked_push(op_return_output_index, tx_index);
-                    op_return_vecs
-                        .kind
-                        .debug_checked_push(op_return_output_index, op_return.kind);
-                    op_return_vecs
-                        .post_op_return_bytes
-                        .debug_checked_push(op_return_output_index, op_return.post_op_return_bytes);
-                    lengths.op_return_output_index.copy_then_increment()
-                }
-                ProcessedOutputData::None | ProcessedOutputData::Script { .. } => match output_type
-                {
-                    OutputType::P2MS => {
-                        let index = lengths.p2ms_output_index;
-                        scripts.p2ms.to_tx_index.debug_checked_push(index, tx_index);
-                        scripts
-                            .p2ms
-                            .legacy_sigop_cost
-                            .debug_checked_push(index, legacy_sigop_cost);
-                        lengths.p2ms_output_index.copy_then_increment()
-                    }
-                    OutputType::EmptyScript => {
-                        scripts
-                            .empty_script
-                            .to_tx_index
-                            .debug_checked_push(lengths.empty_script_output_index, tx_index);
-                        lengths.empty_script_output_index.copy_then_increment()
-                    }
-                    OutputType::UnknownScript => {
-                        let index = lengths.unknown_script_output_index;
-                        scripts
-                            .unknown_script
-                            .to_tx_index
-                            .debug_checked_push(index, tx_index);
-                        scripts
-                            .unknown_script
-                            .legacy_sigop_cost
-                            .debug_checked_push(index, legacy_sigop_cost);
-                        scripts
-                            .is_post_quantum
-                            .debug_checked_push(index, Boolean::from(processed.is_post_quantum));
-                        lengths.unknown_script_output_index.copy_then_increment()
-                    }
-                    _ => unreachable!(),
-                },
                 ProcessedOutputData::Resolved(_) => unreachable!(),
+                _ => lengths.number_output(output_type),
             };
 
-            outputs.value.debug_checked_push(txout_index, sats);
-            outputs
-                .output_type
-                .debug_checked_push(txout_index, output_type);
-            outputs
-                .type_index
-                .debug_checked_push(txout_index, type_index);
-            outputs
-                .is_unspendable
-                .debug_checked_push(txout_index, Boolean::from(unspendable));
+            type_indexes.debug_checked_push(txout_index, type_index);
             processed.data = ProcessedOutputData::Resolved(type_index);
 
             // Unspendable outputs never enter the set. A BIP30 duplicate coinbase (two, in 2010)

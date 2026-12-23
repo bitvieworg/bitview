@@ -9,10 +9,7 @@ use bitview_primitives::{
 use vecdb::{AnyStoredVec, VecIndex, VecValue, WritableVec};
 
 use super::{
-    transaction::{
-        ComputedTx,
-        analysis::{analyze_transaction, policy},
-    },
+    transaction::{ComputedTx, analysis::TransactionAnalysis},
     txin::InputSource,
     txout::{ProcessedOutput, ProcessedOutputData, op_return},
 };
@@ -62,13 +59,16 @@ pub struct Rows {
 
 impl Rows {
     /// The rows of `block`, which starts at `first`: `inputs` and `outputs` are what each of its
-    /// inputs spends and each of its outputs is, in order.
+    /// inputs spends and each of its outputs is, in order, `analyses` and `counters` what its
+    /// transactions hold.
     pub fn new(
         block: &ReadBlock,
         first: Lengths,
         txs: &[ComputedTx<'_>],
         inputs: &[InputSource],
         outputs: &[ProcessedOutput],
+        analyses: &[TransactionAnalysis],
+        counters: BlockCounters,
     ) -> Self {
         let coinbase = &block.txdata[0];
         let overhead = Header::SIZE + VarInt::from(txs.len()).size();
@@ -85,7 +85,7 @@ impl Rows {
             segwit_count: 0,
             segwit_size: 0,
             segwit_weight: Weight::ZERO,
-            counters: BlockCounters::default(),
+            counters,
             counts: TransactionCounts::default(),
             txid: Vec::with_capacity(txs.len()),
             tx_version: Vec::with_capacity(txs.len()),
@@ -105,9 +105,9 @@ impl Rows {
             empty_script: Vec::new(),
             unknown_script: Vec::new(),
         };
-        let sigops = policy::tracks_executed_legacy_sigops(block.height());
-        for (tx, position) in txs.iter().zip(block.tx_positions()) {
-            rows.add_transaction(tx, position, sigops, inputs, outputs);
+        debug_assert_eq!(txs.len(), analyses.len());
+        for ((tx, position), analysis) in txs.iter().zip(block.tx_positions()).zip(analyses) {
+            rows.add_transaction(tx, position, analysis);
             rows.add_inputs(tx, inputs, outputs);
             rows.add_outputs(tx, outputs);
         }
@@ -118,19 +118,8 @@ impl Rows {
         &mut self,
         tx: &ComputedTx<'_>,
         position: BlkPosition,
-        tracks_executed_legacy_sigops: bool,
-        inputs: &[InputSource],
-        outputs: &[ProcessedOutput],
+        analysis: &TransactionAnalysis,
     ) {
-        let analysis = analyze_transaction(
-            tx,
-            self.first.height,
-            self.first.tx_index,
-            tracks_executed_legacy_sigops,
-            inputs,
-            outputs,
-            &mut self.counters,
-        );
         let version = TxVersion::from(tx.tx.version);
         let weight = tx.weight();
         self.size += tx.total_size as usize;

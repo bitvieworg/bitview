@@ -5,23 +5,20 @@ pub use resolver::InputResolver;
 pub use source::InputSource;
 
 use bitview_primitives::{
-    ByAddrType, TxInIndex, TxOutIndex, TypeIndex,
+    ByAddrType, TxInIndex, TypeIndex,
 };
 use bitview_store::Store;
 use bitview_primitives::{OutPoint, OutputType, Sats, Txid, TxidPrefix, Unit};
-use vecdb::{WritableVec, unlikely};
+use vecdb::{PcoVec, WritableVec, unlikely};
 
 use super::{transaction::ComputedTx, txout::ProcessedOutput};
-use crate::{
-    InputRow, InputsVecs,
-    stores::{AddrIndexOutPoint, AddrIndexTxIndex, UtxoKey, Utxos},
-};
+use crate::stores::{AddrIndexOutPoint, AddrIndexTxIndex, UtxoKey, Utxos};
 
 #[allow(clippy::too_many_arguments)]
 pub fn finalize_inputs(
     txs: &[ComputedTx],
     base_txin_index: TxInIndex,
-    inputs: &mut InputsVecs,
+    type_indexes: &mut PcoVec<TxInIndex, TypeIndex>,
     mut addr_tx_index_stores: Option<&mut ByAddrType<Store<AddrIndexTxIndex, Unit>>>,
     mut addr_outpoint_stores: Option<&mut ByAddrType<Store<AddrIndexOutPoint, Unit>>>,
     utxos: &mut Utxos,
@@ -34,19 +31,16 @@ pub fn finalize_inputs(
 
         for (vin, (input_source, txin)) in ct.inputs(txins).iter().zip(&ct.tx.input).enumerate() {
             let txin_index = first_txin + TxInIndex::from(vin);
-            let (outpoint, txout_index, output_type, type_index, value) = match input_source {
+            let (outpoint, output_type, type_index, value) = match input_source {
                 InputSource::PreviousBlock {
                     outpoint,
-                    txout_index,
                     output_type,
-                    legacy_sigop_cost: _,
                     type_index,
                     value,
-                    is_post_quantum: _,
-                } => (*outpoint, *txout_index, *output_type, *type_index, *value),
+                    ..
+                } => (*outpoint, *output_type, *type_index, *value),
                 InputSource::Coinbase => (
                     OutPoint::COINBASE,
-                    TxOutIndex::COINBASE,
                     OutputType::UnknownScript,
                     TypeIndex::COINBASE,
                     Sats::MAX,
@@ -54,13 +48,12 @@ pub fn finalize_inputs(
                 InputSource::SameBlock {
                     outpoint,
                     txout_offset,
-                    txout_index,
                     value,
+                    ..
                 } => {
                     let output = &txouts[*txout_offset];
                     (
                         *outpoint,
-                        *txout_index,
                         output.output_type,
                         output.resolved_type_index(),
                         *value,
@@ -77,14 +70,7 @@ pub fn finalize_inputs(
                 );
             }
 
-            inputs.tx_index.debug_checked_push(txin_index, tx_index);
-            inputs
-                .txout_index
-                .debug_checked_push(txin_index, txout_index);
-            inputs
-                .row
-                .debug_checked_push(txin_index, InputRow::new(value, output_type));
-            inputs.type_index.debug_checked_push(txin_index, type_index);
+            type_indexes.debug_checked_push(txin_index, type_index);
 
             if unlikely(!output_type.is_addr()) {
                 continue;

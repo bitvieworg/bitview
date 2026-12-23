@@ -21,8 +21,7 @@ use bitview_error::{Error, Result};
 use bitview_exit::Exit;
 use bitview_plugin::UpdateContext;
 use bitview_primitives::{
-    Height, Lengths, OutPoint, OutputType, ReadBlock, SigOps32, TxIndex, TxOutIndex, Txid, TxidPrefix,
-    TypeIndex,
+    Height, Lengths, OutPoint, ReadBlock, SigOps32, TxIndex, TxOutIndex, Txid, TxidPrefix, TypeIndex,
 };
 use rayon::prelude::*;
 use rustc_hash::FxHashMap;
@@ -30,11 +29,15 @@ use tracing::{debug, info, warn};
 use vecdb::{ReadableVec, Stamp};
 
 use crate::{
-    CATCH_UP_BLOCKS, Indexer, Vecs, blocks_after,
+    BlockCounters, CATCH_UP_BLOCKS, Indexer, Vecs, blocks_after,
     constants::{RECHECKED_BLOCKS, overwritten_output},
+    lengths::IndexerLengths as _,
     processor::{
         rows::{Column, Rows, columns},
-        transaction::{ComputedTx, analysis::policy},
+        transaction::{
+            ComputedTx,
+            analysis::{analyze_transaction, policy},
+        },
         txin::InputSource,
         txout::{ProcessedOutput, ProcessedOutputData, process_output},
     },
@@ -197,9 +200,7 @@ impl Block {
                 let type_index = if output_type.is_addr() {
                     TypeIndex::from(0u32)
                 } else {
-                    let type_index = rows.to_type_index(output_type);
-                    count(&mut rows, output_type);
-                    type_index
+                    rows.number_output(output_type)
                 };
                 if !output.is_unspendable {
                     let key = key_of(txid, vout as u32);
@@ -285,17 +286,22 @@ impl Block {
                 is_post_quantum: coin.script.is_post_quantum,
             });
         }
-        Ok(Rows::new(read, self.first, &txs, &inputs, &self.outputs))
-    }
-}
-
-fn count(rows: &mut Lengths, output_type: OutputType) {
-    match output_type {
-        OutputType::OpReturn => _ = rows.op_return_output_index.copy_then_increment(),
-        OutputType::P2MS => _ = rows.p2ms_output_index.copy_then_increment(),
-        OutputType::EmptyScript => _ = rows.empty_script_output_index.copy_then_increment(),
-        OutputType::UnknownScript => _ = rows.unknown_script_output_index.copy_then_increment(),
-        _ => unreachable!("an address has no row of its own yet"),
+        let mut counters = BlockCounters::default();
+        let analyses: Vec<_> = txs
+            .iter()
+            .map(|tx| {
+                analyze_transaction(
+                    tx,
+                    self.first.height,
+                    self.first.tx_index,
+                    counts_sigops,
+                    &inputs,
+                    &self.outputs,
+                    &mut counters,
+                )
+            })
+            .collect();
+        Ok(Rows::new(read, self.first, &txs, &inputs, &self.outputs, &analyses, counters))
     }
 }
 

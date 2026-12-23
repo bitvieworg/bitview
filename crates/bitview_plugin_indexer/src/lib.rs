@@ -25,7 +25,7 @@ use crossbeam_channel::{Receiver, SendError, bounded};
 use tracing::{debug, error, info, warn};
 use vecdb::{
     AnyExportableVec, AnyVec, Database, ReadOnlyClone, ReadSnapshot, ReadableVec, Ro, Rw,
-    StorageMode, WritableVec, unlikely,
+    StorageMode, unlikely,
 };
 
 use constants::*;
@@ -38,8 +38,7 @@ use state::State;
 use stores::{Stores, coins::Coins};
 pub use vecs::{InputRow, TxRow};
 use vecs::{
-    AddrsVecs, BlockCounters, InputsVecs, OpReturnVecs, OutputsVecs, ScriptsVecs,
-    TransactionCounts, TxFeatureFlags, TxMetadataVecs, Vecs,
+    AddrsVecs, BlockCounters, TransactionCounts, TxFeatureFlags, Vecs,
 };
 
 #[macro_use]
@@ -663,8 +662,6 @@ impl Indexer {
                 info!("Indexing block {height}...");
             }
 
-            vecs.blocks.position.push(block.position());
-
             let mut processor = BlockProcessor {
                 block: &block,
                 height,
@@ -677,7 +674,6 @@ impl Indexer {
             processor.process_block_metadata()?;
 
             let txs = processor.compute_txids()?;
-            processor.push_block_size_and_weight(&txs);
 
             let BlockBuffers {
                 inputs,
@@ -700,7 +696,7 @@ impl Indexer {
             let output_count = outputs.len();
 
             processor.analyze_and_finalize_transactions(
-                txs,
+                &txs,
                 outputs,
                 analyzed_outputs,
                 txins,

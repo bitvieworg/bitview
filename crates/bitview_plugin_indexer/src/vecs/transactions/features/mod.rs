@@ -49,23 +49,6 @@ macro_rules! define_vecs {
                 Ok(Self { $($feature,)+ $($flag_vector,)+ one_input, one_output })
             }
 
-            pub fn push_and_count(
-                &mut self,
-                tx_index: TxIndex,
-                flags: TxFeatureFlags,
-                counts: &mut TransactionCounts,
-            ) {
-                $(
-                    let is_set = flags.is_set(TxFeatureFlags::$flag);
-                    self.$feature.flag.debug_checked_push(tx_index, Boolean::from(is_set));
-                    counts.$feature += u16::from(is_set);
-                )+
-                $(self.$flag_vector.debug_checked_push(
-                    tx_index,
-                    Boolean::from(flags.is_set(TxFeatureFlags::$flag_only)),
-                );)+
-            }
-
             /// Every flag's column, with the flag it holds.
             pub fn flags_mut(
                 &mut self,
