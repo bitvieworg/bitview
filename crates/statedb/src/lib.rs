@@ -13,6 +13,7 @@ mod history;
 mod journal;
 mod journal_reader;
 mod reader;
+mod replay;
 mod shared;
 mod snapshot;
 mod snapshots;

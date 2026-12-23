@@ -3,10 +3,8 @@ use std::{
     io::Result,
     ops::{Add, Sub},
 };
-use zerocopy::{FromBytes, Immutable, IntoBytes};
 
-#[repr(C)]
-#[derive(Clone, Copy, Default, Debug, PartialEq, Eq, FromBytes, Immutable, IntoBytes)]
+#[derive(Clone, Copy, Default, Debug, PartialEq, Eq)]
 pub struct Amount {
     pub sats: u64,
     pub count: u64,

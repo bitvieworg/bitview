@@ -37,6 +37,7 @@ mod guide;
 mod logo;
 mod page;
 mod protocol;
+mod size;
 mod tools;
 mod transport;
 
@@ -48,7 +49,7 @@ pub const PATH: &str = "/mcp";
 /// The name the server goes by on its page, its card and in its info.
 const DISPLAY_NAME: &str = "Bitview";
 /// The most a call reads from the API, all its reads together: every default answer fits (the largest, a raw URPD of
-/// all coins, is 1.3 MB), and more is past what an assistant reads.
+/// all coins, is 1.3 MB). What it answers is far less: `size` cuts it to pages.
 const MAX_ANSWER_BYTES: usize = 2 * 1024 * 1024;
 const MAX_API_ERROR_BYTES: usize = 2_048;
 /// The longest answer a citation repeats as its value: a number, a hash, a date.
@@ -181,7 +182,7 @@ struct Got {
     body: Bytes,
 }
 
-/// A text content block, taking `text` as it is: `json!` would copy it, and an answer can be 2 MiB.
+/// A text content block, taking `text` as it is: `json!` would copy it.
 fn text_block(text: String) -> Value {
     Value::Object(Map::from_iter([
         ("type".to_owned(), Value::from("text")),
@@ -237,10 +238,6 @@ impl Got {
             return RawValue::from_string(self.utf8()?).map_err(invalid_json);
         }
         if self.is_binary() {
-            // Hex doubles the bytes: the cap holds for what the model is sent.
-            if self.body.len() * 2 > MAX_ANSWER_BYTES {
-                return Err(too_large_bytes(self.body.len()));
-            }
             return Ok(to_raw_value(&self.body.to_lower_hex_string()).expect("a string serializes"));
         }
         Ok(to_raw_value(&self.text()?).expect("a string serializes"))
@@ -261,19 +258,8 @@ impl Got {
 /// Past [`MAX_ANSWER_BYTES`].
 fn too_large() -> String {
     format!(
-        "This answer is over {} MiB, the most a call returns: ask for less, with fewer parts, a shorter range, a \
+        "This answer is over {} MiB, the most a call reads: ask for less, with fewer parts, a shorter range, a \
          smaller limit or a coarser resolution",
-        MAX_ANSWER_BYTES / (1024 * 1024)
-    )
-}
-
-/// A binary answer past [`MAX_ANSWER_BYTES`] as hex: no argument makes it smaller, so this names what reads it in parts.
-fn too_large_bytes(bytes: usize) -> String {
-    format!(
-        "This answer is {:.2} MB of bytes, {:.2} MB as hex, over the {} MiB a call returns: read a block's \
-         transactions a page at a time with `get_block_txs_from_index`, or one at a time with `get_tx_hex`",
-        bytes as f64 / 1e6,
-        (bytes * 2) as f64 / 1e6,
         MAX_ANSWER_BYTES / (1024 * 1024)
     )
 }

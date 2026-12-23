@@ -47,6 +47,8 @@ operation of the catalog `cargo bindgen` writes to `mcp/manifest.json` by its id
 see [`bitview_bindgen`](../bitview_bindgen/README.md#regenerating)). Every read a
 tool makes is an API request sent to this server's own router without a socket:
 the same handler, admission and answer as over HTTP, logged as that one request.
+An answer stays under 36,000 characters (`src/mcp/size.rs`): a longer one is cut
+to whole rows and opens with `more`, the call that reads the next ones.
 
 A `GET` of `/mcp` is the server's page; `/mcp/` redirects to `/mcp`. Beside it
 are `/mcp/logo.png`, `/mcp/server-card`, and `/mcp/privacy`, `/mcp/terms` and

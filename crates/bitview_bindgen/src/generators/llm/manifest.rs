@@ -10,7 +10,7 @@ use serde_json::{Map, Value, to_string_pretty};
 use super::{SKILL, render_traps, skill};
 use crate::{Endpoint, Parameter, TypeSchemas, generators::write_if_changed};
 
-const MANIFEST_SCHEMA_VERSION: u32 = 5;
+const MANIFEST_SCHEMA_VERSION: u32 = 6;
 const COMPONENT_REF_PREFIX: &str = "#/components/schemas/";
 
 #[derive(Serialize)]
@@ -45,20 +45,7 @@ struct ManifestOperation {
 #[serde(rename_all = "camelCase")]
 struct ManifestTool {
     name: String,
-    #[serde(skip_serializing_if = "Option::is_none")]
-    title: Option<String>,
-    #[serde(skip_serializing_if = "Option::is_none")]
-    description: Option<String>,
     input_schema: Value,
-    annotations: ManifestToolAnnotations,
-}
-
-/// With `readOnlyHint` the spec gives `destructiveHint` and `idempotentHint` no meaning, and `openWorldHint` is true
-/// by default: one hint says it all, in every tool of every session's list.
-#[derive(Serialize)]
-#[serde(rename_all = "camelCase")]
-struct ManifestToolAnnotations {
-    read_only_hint: bool,
 }
 
 #[derive(Serialize)]
@@ -173,12 +160,7 @@ fn operation_from_endpoint<'a>(
     Ok(ManifestOperation {
         tool: ManifestTool {
             name: name.clone(),
-            title: endpoint.summary.clone(),
-            description: tool_description(endpoint, routes),
             input_schema,
-            annotations: ManifestToolAnnotations {
-                read_only_hint: true,
-            },
         },
         http: ManifestHttpOperation {
             method: endpoint.method.clone(),
@@ -186,19 +168,6 @@ fn operation_from_endpoint<'a>(
             parameters,
         },
     })
-}
-
-/// What a model reads to choose a tool: the domain first, since a tool list can mix servers, then
-/// the operation's own description. A paragraph that is only a link to another API's docs stays in
-/// the OpenAPI document and out of here.
-fn tool_description(endpoint: &Endpoint, routes: &BTreeMap<String, &str>) -> Option<String> {
-    let description = endpoint
-        .description
-        .as_deref()
-        .map(without_link_paragraphs)
-        .filter(|description| !description.is_empty())
-        .or_else(|| endpoint.summary.clone())?;
-    Some(format!("Bitcoin: {}", name_tools(&description, routes)))
 }
 
 /// A description with each route it mentions in backticks written as that route's tool.
@@ -214,17 +183,6 @@ fn name_tools(description: &str, routes: &BTreeMap<String, &str>) -> String {
         })
         .collect::<Vec<_>>()
         .join("`")
-}
-
-fn without_link_paragraphs(description: &str) -> String {
-    description
-        .split("\n\n")
-        .filter(|paragraph| {
-            let paragraph = paragraph.trim();
-            !(paragraph.starts_with("*[") && paragraph.ends_with(")*"))
-        })
-        .collect::<Vec<_>>()
-        .join("\n\n")
 }
 
 /// Replaces a root `$ref` with the definition it names, so the root states its own type.

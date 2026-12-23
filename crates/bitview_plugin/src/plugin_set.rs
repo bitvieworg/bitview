@@ -60,8 +60,9 @@ pub trait ComputePluginSet: PluginSet {
     /// is what advances the published lengths.
     fn commit(&mut self, complete: bool) -> Result<()>;
 
-    /// Writes what [`Self::commit`] published from memory, before the next update. Compositions
-    /// delegate it to the default composition.
+    /// Writes what [`Self::commit`] published from memory, before the next update, and hands
+    /// readers the state that waited for the publication. Compositions delegate it to the default
+    /// composition.
     fn write_published(&mut self) -> Result<()>;
 
     /// Reads what an update of a block holding `txs` would read, so that update finds it in

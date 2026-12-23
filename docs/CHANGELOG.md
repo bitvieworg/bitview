@@ -89,6 +89,8 @@ All notable changes to Bitview will be documented in this file.
 - `/api/mempool/recent`'s `value` is the sum of each transaction's inputs (outputs plus `fee`), as mempool.space and
   Esplora give it; it was the sum of the outputs, which is now `value - fee`. Projected mempool blocks keep the
   outputs' sum, as mempool.space lists them.
+- `/api/mempool-blocks/{index}/diff/{since}` diffs from a block served up to 30 seconds ago (it was two minutes). An
+  older copy is answered with the whole block, `since` `"0"`, so a client that wants differences asks every few seconds.
 
 #### Rust client
 
@@ -121,6 +123,10 @@ All notable changes to Bitview will be documented in this file.
   or two away, with the way there; a block, transaction or address asked for at the wrong place opens in the Explorer.
 - Self-host, the developers' page and the README say a Mac or a Linux machine: they said Linux wasn't checked, and people
   run Bitview there. Self-host names what differs: a C compiler to build with, and running it as Bitcoin Core's user.
+- The Docker README says how to get Bitview and update it, says before the start command that `localhost` is the
+  container itself, and on Linux gives the `bitcoin.conf` lines that let the container reach Bitcoin Core.
+  Both say Bitcoin Core's files are read only by the user
+  it runs as. bitviewd's README no longer says Linux isn't checked.
 - Self-host: “When it goes wrong” covers a start where nothing appears at all, and a first block that isn't there because Bitcoin
   Core keeps its blocks elsewhere (`blocksdir`), which needs a setting, not the second download the page asked for.
 - Explorer: a shared link previews as the block, transaction or address it opens, and search engines read each as a page
@@ -146,6 +152,17 @@ All notable changes to Bitview will be documented in this file.
 
 - The texts of `/api/server/logs` and of the block diff say how a program stays on one server: by the `bitview-origin`
   header.
+- The series texts, the JavaScript and Python READMEs and the project's README say how to get dates with values: `date`
+  and `timestamp` are series, asked beside another on `/api/series/bulk`. The client READMEs also name the methods that
+  work dates out (`dates()`, ...).
+- On a block, time or epoch index (`height`, `day1`, `halving_epoch`, ...), a `start` of 20,000,000 or more is refused
+  with a 400 naming the date form, and so is an `end` that reads as a date without dashes (20090103 to 20991231):
+  `start=20261220` and `start=1700000000` answered no rows, and `end=20240101` every row, as if it were the data.
+  Any other `end` still caps the range, so a Unix time as `end` alone still answers every row.
+- The clients' generated reference pages (`docs/bitview-client`, `packages/bitview_client/DOCS.md`) leave the
+  repository, and their READMEs link to https://bitview.space/api/, naming the clients' own methods.
+- The API's description says there is no push, and how to ask again cheaply: `If-None-Match`, answered 304 while
+  nothing changed.
 - The JavaScript client's `get` takes `within`: for how many milliseconds after the call a failed request may be
   asked again. Left out, 60,000; 0 asks once.
 - Four errors also say what would work. A page size out of range names the range (`per_page`, and the search's
@@ -176,6 +193,16 @@ All notable changes to Bitview will be documented in this file.
 
 - The `compute` tool and `/api/series/compute` say how to find the last row where a condition held:
   `argmax(cumsum(condition))`.
+- An answer stays under 36,000 characters, so an assistant reads it directly: Claude Code put a longer one in a file. A
+  longer one is cut to whole rows, the newest first, and opens with `more`: which rows it holds, the call that reads the
+  next ones (`skip`, a new argument of every tool but `search` and `fetch`), and the address of the uncut answer. In an
+  answer that is cut, a string over half a page (raw hex) and the lists of a row over half a page are left out, and read
+  at that address.
+- `get_distribution`'s `address_breakdown` gives every group's totals in one answer of 12,000 characters, from 298,000.
+  Each group's table by balance is read by `read_api`, operation `get_address_breakdown`.
+- `cite` names the page in every answer, so `url` is gone from all but `search` and `fetch`: it repeated the link.
+- `get_mining` says which of the next difficulty adjustment's times are in milliseconds. `utxo_diff` without `at` shows
+  a call that works, and an address with more than 500 unspent outputs says what still answers.
 - `read_api` reads the UTXO set by period (`get_utxo_set_latest` and `get_utxo_set` with an `index`), which it left out
   while the set came only by block, 12 MB at a time.
 
@@ -203,6 +230,8 @@ All notable changes to Bitview will be documented in this file.
 
 ### Performance
 
+- `/api/series/outpoint/txin_index` over one block's inputs (which transaction made each output it spends) no longer
+  times out when the disk is cold: the pages it needs are asked for together and decoded once. Its answers are unchanged.
 - `/api/blocks`, `/api/blocks/{height}` and `/api/block/{hash}` are answered from the stored block rows and no longer read
   the block files: about 28% faster in memory and 14-17% faster cold (medians, M4). Their answers are unchanged.
 - `/health` answers without handing over to a worker thread: its slowest 1% beside a heavy load goes from 827 to 600 µs.
@@ -220,12 +249,20 @@ All notable changes to Bitview will be documented in this file.
 - A new block's audit no longer looks up where each output the block spends came from, a read of old data that took
   0.4 s for a median block and up to 4.9, with the next update waiting. It reads only the block's transactions the
   mempool lacked. The audits are unchanged.
+- A new block's mining pool is read from the block's own coinbase. For nearly every block, the whole histories of the 220
+  known pool addresses, 944,726 transactions, were read again. The answers are unchanged.
 - A new block is answered about half a second sooner (median): Bitcoin Core now tells the server of it, where the server
   asked every second. This needs Bitcoin Core 30 or later, and `waitfornewblock` in `rpcwhitelist` if you set one;
   otherwise the server says so once in its log and asks every second, as before, until it restarts. While it waits it
   holds one of Core's RPC threads (`-rpcthreads`, 16 by default): with `-rpcthreads=1`, every other call, Bitview's own
   mempool reads included, waits up to a second, so a payment then shows after 5 to 6 s instead of under 1, and a block
   after about 2 s. Two servers sharing two threads make other calls wait up to a second too.
+- The newest UTXO set is no longer written to disk at every block, only kept in memory: 26 MB less on disk and about 1 MB
+  less written a block. A start makes it again from the last full snapshot, and removes the old files.
+- The UTXO set keeps a full snapshot every 1,000 blocks instead of 500: 1.8 GB less on disk. The first start after the
+  upgrade lays them out again before it answers, once: about 10 s on an M6, longer on an older machine. The log says so
+  first; stopped before the end, it goes on from there at the next start. The old ones are freed first, so it needs no more space.
+- `/api/utxo-set/{point}` sums the blocks since the nearest full snapshot while that snapshot is read, not after it.
 
 ### Fixes
 
@@ -241,6 +278,10 @@ All notable changes to Bitview will be documented in this file.
   address totals leave pay-to-anchor (P2A) outputs out, how payments, CoinJoins, effective fee rates and OP_RETURN
   protocols are worked out, when SOPR and the velocity in dollars begin, and no text points to a series that doesn't
   exist. Words only: no id or value changes.
+- `coinbase_tag` as CSV is one line a row: control characters and backslashes are written `\u00XX`, as in JSON. Raw,
+  nine rows in ten had a NUL, which older Pythons' `csv` refuses and SQLite cuts the cell at. Its JSON is unchanged.
+- MCP: text a miner wrote (`coinbase_tag`) is no longer repeated inside `cite` or `fetch`'s sentences, where it read as
+  our own words. It stays in the answer's rows and in `metadata.value`.
 - `bitviewd -V` names the commit it was built from after the version, `bitviewd 0.14.0+1a2b3c4`: releases share a
   version, so it couldn't tell them apart. A build with local changes names the commit they sit on. A build from a crate,
   a source archive or Docker has no commit and prints the version alone.

@@ -43,6 +43,7 @@ To answer with a metric:\n\n\
 2. `fetch` a result when its meaning, unit or indexes need reading.\n\
 3. `get_series` for its values (at a block: index `height`, `at` the block), or `compute` to combine several or reduce \
 a range.\n\n\
+An answer that opens with `more` was cut to fit: `more` says which rows it holds and the call that reads the next.\n\n\
 Anything else the API reads (chain tips, soft-fork deployments, a series' version, merkleblock proofs) is `read_api`, by \
 operation id; the other tools answer first.\n\n\
 Never invent a series id: only ids `search` returned exist.\n\n\

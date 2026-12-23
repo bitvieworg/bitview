@@ -12,7 +12,7 @@ pub struct View {
 }
 
 impl View {
-    /// `live` is the producer's ([`History::live`]): reads near the tip copy it.
+    /// `live` is the published state ([`History::live`]): reads near the tip copy it.
     pub fn open(
         history_path: &Path,
         spends_path: &Path,

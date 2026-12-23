@@ -3,8 +3,8 @@
 The durable source is `statedb`: remaining sats and UTXO counts by creation
 height, as block diffs and full snapshots. Inputs and Outputs supply their
 contributions during their existing scans. The UTXO Set plugin publishes their
-complete prefix and owns the snapshots, every 500 blocks and at the latest
-published block.
+complete prefix and owns the snapshots, every 1,000 blocks; the newest state is
+in memory.
 
 `UrpdHistory` stores sats by age range and creation-price interval. Its boundaries
 include every raw, linear, and logarithmic bucket edge, so each exact creation

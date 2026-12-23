@@ -5,6 +5,7 @@ use bitview_plugin::{ComputePlugin, UpdateContext, compute_items};
 use bitview_primitives::Count;
 use bitview_error::{Error, Result};
 use bitview_primitives::{Sats, Version};
+use tracing::info;
 use vecdb::{AnyStoredVec, WritableVec};
 
 use crate::{Dependencies, Vecs};
@@ -37,14 +38,27 @@ impl ComputePlugin for Vecs {
             context.exit(),
         )?;
         let exit = context.exit();
+        // The one long start of an upgrade that moves the snapshots, under the exit lock throughout:
+        // said first, as a silent wait reads as a hang.
+        let from = self.history.laid_out_through(start);
+        if from < start {
+            info!(
+                "UTXO set: laying out its snapshots again, once after an upgrade: {} blocks. The server \
+                 answers after it; stopped before then, it goes on at the next start",
+                start - from
+            );
+        }
         let _lock = exit.lock();
-        // From zero this takes half a minute under the guard, so each block asks: a history whose
-        // advance ends early resumes at `start` again.
+        // From zero, or laying the snapshots out again, this takes half a minute under the guard, so
+        // every block replayed asks, those below `start` too: a history whose advance ends early
+        // resumes at `start` again.
         self.history
-            .advance(start, end, spends, creations, |_, amount| {
+            .advance(start, end, spends, creations, |height, amount| {
                 exit.check().map_err(io::Error::other)?;
-                self.supply.push(Sats::new(amount.sats));
-                self.count.height.push(Count::from(amount.count));
+                if height >= start {
+                    self.supply.push(Sats::new(amount.sats));
+                    self.count.height.push(Count::from(amount.count));
+                }
                 Ok(())
             })
             .or_else(|error| {

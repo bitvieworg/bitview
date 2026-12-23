@@ -4,7 +4,8 @@ use bitview_error::Result;
 use bitview_primitives::{Height, OutPoint, OutputType, Sats, TxIndex, Version, Vout};
 use vecdb::{
     AnyStoredVec, AnyVec, Budgeted, Database, ImportableVec, LazyVec, PackedVec, PcoVec,
-    ReadableBoxedVec, ReadableCloneableVec, ReadableVec, Rw, StorageMode, UnaryTransform, VecIndex,
+    READ_CHUNK_SIZE, ReadableBoxedVec, ReadableCloneableVec, ReadableVec, Rw, StorageMode,
+    UnaryTransform, VecIndex,
 };
 
 use super::{
@@ -70,6 +71,51 @@ impl TxOutResolver {
             + self.tx_first_txout.version()
     }
 
+    /// Points `hint` at the block that made output `target`.
+    fn find_block(&self, target: usize, hint: &mut BlockHint) -> Option<()> {
+        if hint.valid && target >= hint.out_start && target < hint.out_end {
+            return Some(());
+        }
+        let blocks = self.block_first_txout.len();
+        if blocks == 0 {
+            return None;
+        }
+        let mut lo = 0usize;
+        let mut hi = blocks;
+        while lo + 1 < hi {
+            let mid = lo + ((hi - lo) >> 1);
+            if self
+                .block_first_txout
+                .collect_one_at(mid)
+                .is_some_and(|v| v.to_usize() <= target)
+            {
+                lo = mid;
+            } else {
+                hi = mid;
+            }
+        }
+        let out_start = self.block_first_txout.collect_one_at(lo)?.to_usize();
+        let out_end = if lo + 1 < blocks {
+            self.block_first_txout.collect_one_at(lo + 1)?.to_usize()
+        } else {
+            usize::MAX
+        };
+        let tx_start = self.block_first_tx.collect_one_at(lo)?.to_usize();
+        let tx_end = if lo + 1 < blocks {
+            self.block_first_tx.collect_one_at(lo + 1)?.to_usize()
+        } else {
+            self.tx_first_txout.len()
+        };
+        *hint = BlockHint {
+            valid: true,
+            out_start,
+            out_end,
+            tx_start,
+            tx_end,
+        };
+        Some(())
+    }
+
     pub(crate) fn resolve_with_hint(
         &self,
         txout: TxOutIndex,
@@ -79,55 +125,12 @@ impl TxOutResolver {
             return None;
         }
         let target = txout.to_usize();
-        let (tx_start, tx_end) = if hint.valid && target >= hint.out_start && target < hint.out_end
-        {
-            (hint.tx_start, hint.tx_end)
-        } else {
-            let blocks = self.block_first_txout.len();
-            if blocks == 0 {
-                return None;
-            }
-            let mut lo = 0usize;
-            let mut hi = blocks;
-            while lo + 1 < hi {
-                let mid = lo + ((hi - lo) >> 1);
-                if self
-                    .block_first_txout
-                    .collect_one_at(mid)
-                    .is_some_and(|v| v.to_usize() <= target)
-                {
-                    lo = mid;
-                } else {
-                    hi = mid;
-                }
-            }
-            let out_start = self.block_first_txout.collect_one_at(lo)?.to_usize();
-            let out_end = if lo + 1 < blocks {
-                self.block_first_txout.collect_one_at(lo + 1)?.to_usize()
-            } else {
-                usize::MAX
-            };
-            let tx_start = self.block_first_tx.collect_one_at(lo)?.to_usize();
-            let tx_end = if lo + 1 < blocks {
-                self.block_first_tx.collect_one_at(lo + 1)?.to_usize()
-            } else {
-                self.tx_first_txout.len()
-            };
-            *hint = BlockHint {
-                valid: true,
-                out_start,
-                out_end,
-                tx_start,
-                tx_end,
-            };
-            (tx_start, tx_end)
-        };
-
-        if tx_start >= tx_end {
+        self.find_block(target, hint)?;
+        if hint.tx_start >= hint.tx_end {
             return None;
         }
-        let mut lo = tx_start;
-        let mut hi = tx_end;
+        let mut lo = hint.tx_start;
+        let mut hi = hint.tx_end;
         while lo + 1 < hi {
             let mid = lo + ((hi - lo) >> 1);
             if self
@@ -156,14 +159,55 @@ impl ChunkMapper<TxOutIndex, Option<OutPoint>> for TxOutResolver {
         Some(self.resolve_with_hint(txout, &mut hint))
     }
 
+    /// The outputs one block spends lie in up to thousands of others. In chain order, each of those
+    /// is looked up once and its pages decoded once, all asked for together first: a search per
+    /// input waited for a cold disk page by page, past the 5 s a request has.
     fn map_batch(&self, txouts: &[TxOutIndex], out: &mut Vec<Option<OutPoint>>) -> bool {
+        let base = out.len();
+        out.resize(base + txouts.len(), None);
+
+        let mut order: Vec<usize> =
+            (0..txouts.len()).filter(|&row| !txouts[row].is_coinbase()).collect();
+        order.sort_unstable_by_key(|&row| txouts[row]);
         let mut hint = BlockHint::default();
-        out.reserve(txouts.len());
-        out.extend(
-            txouts
-                .iter()
-                .map(|&txout| self.resolve_with_hint(txout, &mut hint)),
-        );
+        let found: Vec<(usize, BlockHint)> = order
+            .into_iter()
+            .filter_map(|row| {
+                self.find_block(txouts[row].to_usize(), &mut hint)?;
+                Some((row, hint))
+            })
+            .collect();
+        let (Some((_, first)), Some((_, last))) = (found.first(), found.last()) else {
+            return true;
+        };
+        let blocks = || found.chunk_by(|(_, a), (_, b)| a.out_start == b.out_start);
+
+        let per_page = self.tx_first_txout.cursor_chunk_size();
+        let mut pages: Vec<usize> = blocks()
+            .flat_map(|block| {
+                let BlockHint { tx_start, tx_end, .. } = block[0].1;
+                (tx_start / per_page * per_page..tx_end).step_by(per_page)
+            })
+            .collect();
+        pages.dedup();
+        for batch in pages.chunks(READ_CHUNK_SIZE) {
+            self.tx_first_txout.prefetch_all_at(batch);
+        }
+
+        let mut cursor = self.tx_first_txout.bounded_cursor_at(first.tx_start, last.tx_end);
+        let mut first_txouts = Vec::new();
+        for block in blocks() {
+            let BlockHint { tx_start, tx_end, .. } = block[0].1;
+            cursor.collect_range_into_at(tx_start, tx_end, &mut first_txouts);
+            for &(row, _) in block {
+                let txout = txouts[row];
+                let after = first_txouts.partition_point(|&first| first <= txout);
+                out[base + row] = after.checked_sub(1).map(|tx| {
+                    let vout = txout.to_usize() - first_txouts[tx].to_usize();
+                    OutPoint::new(TxIndex::from(tx_start + tx), Vout::from(vout))
+                });
+            }
+        }
         true
     }
 }

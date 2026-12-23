@@ -9,7 +9,7 @@ use std::io::Result;
 /// PCO level of the per-block records (spend rows, URPD changes and checkpoints), kept for read
 /// speed. On live journals (m6-2, 2026-11-17) level 6 packs 6-9% smaller (0.50 of 6.4 GB) but
 /// decodes each record 12-14% slower (spends 6.4 -> 7.2 µs, URPD changes 2.9 -> 3.3 µs), and a
-/// utxo-set or URPD request decodes up to ~250 of them; level 8 decodes 36% slower.
+/// URPD request decodes up to 249 of them, a utxo-set one up to 500; level 8 decodes 36% slower.
 const RECORD_LEVEL: usize = 3;
 
 /// The PCO settings of every packed column: spend rows, cell records and retained snapshots (these

@@ -369,7 +369,12 @@ pub(super) fn add_routes(router: ApiRouter<AppState>) -> ApiRouter<AppState> {
                 .into_response()
         },
         |op| op.id("get_series").tag(tags::SERIES).summary("Get series data")
-            .description("The values of an on-chain metric (a series), all of them or a range, as JSON or CSV. The range is given as positions, dates or timestamps; `GET /api/series/search` finds the series' id.")
+            .description("The values of an on-chain metric (a series), all of them or a range, as JSON or CSV. The range is given as row numbers, dates (`2026-12-20`) or UTC times (`2026-12-20T00:00:00Z`), never as Unix seconds; `GET /api/series/search` finds the series' id. The values \
+                come with no dates beside them. `date` and `timestamp` are series too: ask for either one \
+                with yours through `GET /api/series/bulk`, as in \
+                `/api/series/bulk?series=date,realized_price&index=day1&start=-3&format=csv`, three days with \
+                their dates. `date` is served at `day1` and longer periods; `timestamp` (Unix seconds) also at \
+                `height` and at periods shorter than a day.")
             .json_response::<SeriesData>().csv_response().not_modified().not_found(),
     )).api_route("/api/series/{series}/{index}/data", get_with(
         async |headers: HeaderMap, uri: Uri, RequestState(state): RequestState, Path(path): Path<SeriesNameWithIndex>,
@@ -414,7 +419,9 @@ pub(super) fn add_routes(router: ApiRouter<AppState>) -> ApiRouter<AppState> {
         |op| op.id("get_series_bulk").tag(tags::SERIES).summary("Bulk series data").not_found()
             .description("The values of several series at once, read at one index and over one range. JSON answers an array with \
                 one `SeriesData` object per series, CSV one table. For a single series, use `GET \
-                /api/series/{series}/{index}`.")
+                /api/series/{series}/{index}`. For dates beside the values, ask for `date` (at `day1` and longer \
+                periods) or `timestamp` (Unix seconds; also at `height` and shorter periods) as one of the series: \
+                `?series=date,realized_price&index=day1&start=-3&format=csv`.")
             .json_response::<Vec<SeriesData>>().csv_response().not_modified(),
     )).api_route("/api/series/compute", get_with(
         async |headers: HeaderMap, uri: Uri, Query(params): Query<ComputeSelection>, RequestState(state): RequestState| -> Response {

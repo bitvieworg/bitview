@@ -13,11 +13,13 @@ use crate::{Snapshot, TipFacts, snapshot::BlockContent, template::Template};
 use super::{Pool, State};
 
 /// How long a served block stays available to diff from once newer ones replace it: a client
-/// polling every few seconds to a minute or two always diffs (blocks 1+ change on nearly every
-/// publication on mainnet; bodies are shared, so a past block costs its pointer array).
-const HISTORY_AGE: Duration = Duration::from_secs(120);
-/// A bound on past blocks however fast publications come: eight blocks a second for two minutes.
-const HISTORY_MAX: usize = 8 * 120;
+/// polling every few seconds always diffs (Explorer asks every 4), one on a slow phone link too,
+/// whose copy ages while it downloads; a slower one gets the block whole. Blocks 1+ change on
+/// nearly every publication on mainnet; bodies are shared, so a past block costs its pointer
+/// array: about 250 KB in all for each second kept.
+const HISTORY_AGE: Duration = Duration::from_secs(30);
+/// A bound on past blocks however fast publications come: eight blocks a second for the 30 seconds.
+const HISTORY_MAX: usize = 8 * 30;
 
 /// All published mempool read data. Replaced through one ArcSwap.
 ///

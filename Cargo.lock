@@ -1115,6 +1115,7 @@ dependencies = [
  "bitview_urpd",
  "bitview_vecs",
  "statedb",
+ "tracing",
  "vecdb",
 ]
 
@@ -1270,6 +1271,7 @@ dependencies = [
  "http-body-util",
  "hyper",
  "hyper-util",
+ "indexmap",
  "jiff",
  "percent-encoding",
  "schemars",
@@ -2484,7 +2486,6 @@ dependencies = [
  "bitview_exit",
  "bitview_pco",
  "rayon",
- "zerocopy",
 ]
 
 [[package]]

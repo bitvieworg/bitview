@@ -16,11 +16,12 @@ const PAGES: [(&str, &str, &str); 5] = [
 
 /// `Cite: Bitview, series mvrv (Multiple) at day1, value 0.92, as of block 980,708. Chart: <url>. Data: <url>`:
 /// the series by their current ids or the thing the call names, the answer's `value` when it is one, the block its
-/// data is `as_of`, the page showing it, and the request itself.
+/// data is `as_of`, the page showing it (`shown_at` when what the call names has none), and the request itself.
 pub async fn line(
     state: &AppState,
     arguments: &Map<String, Value>,
     path: &str,
+    shown_at: Option<&str>,
     as_of: Option<u32>,
     value: Option<&str>,
 ) -> String {
@@ -51,9 +52,11 @@ pub async fn line(
         line.push_str(&format!(", {noun} {named}"));
         let slash = if *argument == "slug" { "/" } else { "" };
         page = Some(("Page", format!("{site}{prefix}{}{slash}", encode_component(&named))));
+    } else if let Some(shown_at) = shown_at {
+        page = Some(("Page", format!("{site}{shown_at}")));
     }
     // A series' value is one of its rows, which carry the height; a count or version of it isn't one.
-    if let Some(value) = value.filter(|_| series.is_none() || as_of.is_some()) {
+    if let Some(value) = value.filter(|value| is_plain(value) && (series.is_none() || as_of.is_some())) {
         line.push_str(", value ");
         line.push_str(value);
     }
@@ -66,6 +69,13 @@ pub async fn line(
     }
     line.push_str(&format!(". Data: {site}{path}"));
     line
+}
+
+/// Whether a sentence of ours may repeat `value`: a number, a word (a slug, a date, a hash) or JSON made of them.
+/// Anything else is text somebody put on the chain (a coinbase's), which would read as our words: it stays in the
+/// answer's own field.
+pub(super) fn is_plain(value: &str) -> bool {
+    value.bytes().all(|byte| byte.is_ascii_alphanumeric() || b"{}[]\":,._+-".contains(&byte))
 }
 
 /// The series a call names, from its `series` argument: one id, several comma-separated, or a list.

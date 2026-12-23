@@ -19,31 +19,31 @@ state after block 700,000. Every history starts at genesis.
   by 128 blocks and 1 MiB per producer. Each window also holds the previous
   record, and one larger record may exceed the window limit. It reads adjacent index entries and payloads together; readers never copy
   the full producer index.
-- `BlockDiff` borrows the block's spend columns (origin, count, sats), decoded
-  into buffers the reader reuses. Its cloneable iterators expose actual `spent()`
-  rows or all `removed()` rows, including an overwrite correction, without copying
-  a row. The view remains valid until the cursor advances again.
+- `BlockDiff` borrows the block's decoded spend columns. Its cloneable iterators expose actual
+  `spent()` rows or all `removed()` rows, including an overwrite correction. No row is copied. The
+  view remains valid until the cursor advances again.
 - State application trusts rows the producers validated: removals, their recorded
   total and overflow are debug assertions. Framing, I/O and producer-identity errors
   stop a block before it touches the state. Each block must continue the state's
   chain (its spends parent hash equals the state hash, both read in one window), so
   a reader racing a rewind errors instead of applying another chain's rows. Same-block spends follow creation, and
   zero-sat outputs retain their counts.
-- Snapshot opening reads identity only. Restores pick snapshots by indexed height
-  before opening any, and readers validate tip identity once. Latest restoration reads the tip's
-  pages directly, without diff replay: in page-file order, in bounded spans across small runs of
-  stale slots (one span buffer through safe zerocopy traits), copying each page into place.
-- Warm writers retain their state. Producer versions, prefix and block hashes
-  decide whether it can be reused; failed updates discard it. No-op advances and
-  commits do not rewrite files.
+- Snapshot opening reads identity only. Restores pick snapshots by indexed height before opening
+  any, and take the nearest, below or above. The blocks between are summed per origin on two
+  threads while the snapshot decompresses, then added to it: applied to one below, taken back from
+  one above. The newest state is in memory, and serves like a snapshot; a reader at it borrows it.
+- The writer keeps its state between updates. Producer versions, prefix and block hashes decide
+  whether it can be reused; a failed update discards it, and the next one restores from the last
+  full snapshot.
+- `advance` leaves readers with the state of the last publication; `History::publish` hands them
+  the new one, once its blocks are published, and leaves the writer a copy to go on in, so that no
+  block waits for it. Two states stay in memory.
 
-`History` owns reconstruction and snapshot publication. `Reader` exposes one
-immutable published prefix, `state_at`, `cursor`, `diffs`, and identity checks
+`History` owns reconstruction and the snapshots. `Reader` exposes one
+immutable prefix, `state_at`, `cursor`, `diffs`, and identity checks
 for reusable analytical state. `View` opens read-only files for queries: retained
-snapshots are only appended and their index replaced by rename, and the tip
-snapshot (with the one it replaced, for readers of the previous publication) is
-replaced by rename too, so an open view never sees a write. The caller keeps
-producers from rewinding below what it reads. Each plugin owns its complete
+snapshots are only appended and their index replaced by rename, so an open view never sees a
+write. The caller keeps producers from rewinding below what it reads. Each plugin owns its complete
 `ComputePlugin::compute_state()` update with read-only dependencies.
 
 ## Storage
@@ -62,22 +62,15 @@ Periodic full states use `snapshots/data` plus `snapshots/pages`, like a paged
 vector with variable-size pages; the compact page index stores exclusive heights
 and offsets and is replaced by rename. Periodic snapshots are permanent (rewinds
 discard descendants) and compress dense sats and count columns separately with
-PCO at level 8. The default interval is 500 blocks.
+PCO. The interval is 1,000 blocks (`SNAPSHOT_INTERVAL`).
 
-Every update publishes its final state as the tip, raw for fast reads and writes:
-`snapshots/tip` is a page directory, replaced by rename, into the page file
-`snapshots/tips.<generation>` of immutable slots of 256 creation heights (4 KiB).
-A tip appends only the pages its update changed and points the rest at the
-previous tip's slots; once the page file would exceed four times the live pages,
-the next tip starts a fresh generation. The tip it replaced stays as
-`snapshots/prev` for readers of the previous publication, and page files neither
-uses are removed. Snapshot files of an older layout fail to open with an error
-asking for a rebuild.
+The newest state is never written: a start restores it from the last snapshot and the fewer than
+`SNAPSHOT_INTERVAL` blocks after it. The files earlier releases kept it in (`tip`, `prev`,
+`tips.<n>`) are removed when a writer opens the store.
 
-Periodic snapshots are published as they finish, followed by the tip.
-If a block or callback fails before another write, the last completed checkpoint
-remains readable and can be reopened. Failures during file modification invalidate
-the snapshot writer.
+Periodic snapshots are published as they finish. If a block or callback fails before another
+write, the last completed one remains readable and can be reopened. Failures during file
+modification invalidate the snapshot writer.
 
 All fixed-width integers are little-endian. The format has **no checksums**:
 record framing, bounds and producer identities are checked on read, while replay
@@ -85,16 +78,14 @@ arithmetic and state invariants are debug assertions.
 
 | Record | Layout |
 | --- | --- |
-| Spend | Block hash (32 bytes), total sats/count (two u64), row count u32, then PCO columns: origin gaps, count, sats, each with its u32 byte length |
+| Spend | Block hash (32 bytes), total sats/count (two u64), row count u32, then three length-prefixed PCO columns: origins (as gaps, u32), counts u64, sats u64 |
 | Creation | Block hash (32 bytes), new sats/count (two u64), optional overwrite: origin u32, sats/count u64 |
 | Producer index | Exclusive payload end u64: 8 bytes per block |
 | Commit | `ORIGIN03`, version, start height (always 0), record count, data end: 40 bytes |
 | Snapshot page index | `STAPAGE5` (snapshots at PCO level 8), one latest-retention byte, then height u32 and exclusive payload end u64 per page |
 | Periodic snapshot | `STATEP04`, exclusive height, block hash, two producer versions, compressed sats length; payload |
-| Tip directory | `STATEV05`, exclusive height, block hash, two producer versions, page file generation; then a slot u32 per 256 heights |
-| Tip page file | Slots of 256 raw `{ sats: u64, count: u64 }` amounts (a final page may be shorter) |
 
-Snapshot and tip headers occupy 72 bytes. Periodic payloads contain two dense u64
+Snapshot headers occupy 72 bytes. Periodic payloads contain two dense u64
 streams using PCO level 8, Classic mode, and no delta transform. Creation height
 is implicit.
 Spend counts are bounded by u32 per origin per block; state and aggregate counts
@@ -109,6 +100,5 @@ there is no crash-recovery protocol or compatibility reader.
 
 Stores in an unsupported format must be rebuilt.
 
-Spend rows are PCO columns at level 3, Classic mode and no delta, kept low for
-read speed: a UTXO-set or URPD request decodes up to about 250 records. Snapshot
-compression remains useful for permanent history; the latest page favors latency.
+Spend rows are packed at a lower PCO level than snapshots: a request decodes up to a few hundred
+of their records and one snapshot.

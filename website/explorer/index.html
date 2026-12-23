@@ -2362,12 +2362,15 @@
       const readNext = alone(async () => {
         if (!state.next) {
           const b = await get("/mempool-blocks/0");
-          state.next = { hash: b.hash, stats: b.stats, txs: b.transactions.map(slim) };
+          state.next = { hash: b.hash, stats: b.stats, txs: b.transactions.map(slim), read: Date.now() };
           return;
         }
         const diff = await get(`/mempool-blocks/0/diff/${state.next.hash}`);
+        const gap = Date.now() - state.next.read;
+        state.next.read += gap;
         if (diff.hash === state.next.hash) return;
-        const born = performance.now();
+        // After a gap (a hidden tab, a sleep) when a transaction came isn't known: none is called new.
+        const born = gap < 60000 ? performance.now() : 0;
         const txs = [];
         // A transaction the copy held keeps its arrival: a new body or another server's diff isn't new.
         let held;
@@ -2377,7 +2380,7 @@
             held ??= new Map(state.next.txs.map((t) => [t.txid, t.born]));
             txs.push({ ...slim(entry), born: held.get(entry.txid) ?? born });
           }
-        state.next = { hash: diff.hash, stats: diff.stats, txs };
+        state.next = { ...state.next, hash: diff.hash, stats: diff.stats, txs };
         if (state.view?.kind === "home") {
           map.set(state.next.txs);
           drawForming();
@@ -3937,7 +3940,10 @@
       });
       await ready;
       state.booted = true;
-      setInterval(() => showsNext() && readNext().catch(() => {}), 4000);
+      // The forming block is followed only while it can be seen, and asked for at once when its tab is shown again.
+      const follow = () => !document.hidden && showsNext() && readNext().catch(() => {});
+      setInterval(follow, 4000);
+      document.addEventListener("visibilitychange", follow);
       setInterval(() => readTip().catch(() => {}), 10000);
       setInterval(() => readProjected().catch(() => {}), 10000);
       setInterval(() => readPrice().catch(() => {}), 30000);

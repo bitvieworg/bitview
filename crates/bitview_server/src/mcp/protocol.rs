@@ -419,8 +419,8 @@ fn replied(id: &Value, result: Result<Reply, RpcError>, per_request: bool) -> An
     }
 }
 
-/// The result inside its envelope, written once into the reply's bytes: a tool's answer is up to 2 MiB, so it is
-/// never copied again on its way to the client.
+/// The result inside its envelope, written once into the reply's bytes: a tool's answer is long, so it is never copied
+/// again on its way to the client.
 fn envelope(id: &Value, reply: Reply) -> Vec<u8> {
     const HEAD: &[u8] = br#"{"jsonrpc":"2.0","id":"#;
     const RESULT: &[u8] = br#","result":"#;

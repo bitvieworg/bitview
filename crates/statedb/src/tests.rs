@@ -74,11 +74,10 @@ struct Model {
     versions: Versions,
     /// The UTXO Set's persisted height.
     consumer: usize,
-    /// What the history published, and the state its writer keeps warm.
-    tip: Option<Snap>,
-    prev: Option<Snap>,
+    /// The history's full snapshots, the state its writer keeps and the one its views share.
     retained: BTreeMap<usize, (Hash, Versions)>,
-    live: Option<Snap>,
+    state: Option<Snap>,
+    published: Option<Snap>,
     /// Analytical state resumed by cursor across updates, like the age and URPD consumers'.
     resident: Option<State>,
     /// Open read-only views and the ceiling each reads at.
@@ -258,7 +257,7 @@ impl Model {
     /// The UTXO Set's update through both producers, sometimes rebuilding from genesis (its own
     /// version bump), sometimes with a visit failing after a retained checkpoint was written, and
     /// sometimes over a history missing snapshots below `start`, as one laid out at another
-    /// interval is: it lays them out again from genesis, visiting only from `start`.
+    /// interval is: it lays them out again from genesis, keeping rows only from `start`.
     fn advance(&mut self, s: &mut Stores) -> Result<()> {
         let end = self.made[0].len().min(self.made[1].len());
         let start = if self.rng.chance(2) { 0 } else { self.consumer };
@@ -267,11 +266,6 @@ impl Model {
             s.history.drop_snapshots_past(len)?;
             self.views.retain(|&(_, ceiling)| ceiling <= len);
             self.retained.retain(|&retained, _| retained <= len);
-            for tip in [&mut self.tip, &mut self.prev] {
-                if tip.is_some_and(|tip| tip.0 > len) {
-                    *tip = None;
-                }
-            }
         }
         // From the last snapshot of the run at every multiple, or `start` when none is missing.
         let laid = (self.retained.range(..=start).map(|(&len, _)| len))
@@ -290,7 +284,9 @@ impl Model {
                 if Some(height) == fail {
                     return Err(Error::other("visit failed"));
                 }
-                visits.push((height, total));
+                if height >= start {
+                    visits.push((height, total));
+                }
                 Ok(())
             });
         assert_eq!(result.is_ok(), fail.is_none(), "{result:?}");
@@ -301,43 +297,16 @@ impl Model {
                 .eq((start..reached).map(|h| (h, self.totals[h]))),
             "visits {start}..{reached}"
         );
-        // What the history publishes: an unchanged state at its newest snapshot is left alone.
-        let tip = [self.tip, self.prev]
-            .into_iter()
-            .flatten()
-            .filter(|tip| tip.2 == self.versions)
-            .max_by_key(|tip| tip.0);
-        let retained = self
-            .retained
-            .last_key_value()
-            .filter(|(_, (_, versions))| *versions == self.versions)
-            .map(|(&len, &(hash, versions))| (len, hash, versions));
-        let latest = match (tip, retained) {
-            (Some(tip), Some(retained)) if retained.0 > tip.0 => Some(retained),
-            (tip, retained) => tip.or(retained),
-        };
-        if from == end && (self.live == Some(self.snap(from)) || latest == Some(self.snap(end))) {
-            self.live = Some(self.snap(end));
-            self.consumer = end;
-            return Ok(());
-        }
         self.retained.retain(|&len, _| len <= from);
-        for tip in [&mut self.tip, &mut self.prev] {
-            if tip.is_some_and(|tip| tip.0 > from) {
-                *tip = None;
-            }
-        }
         let first = from.max(1).next_multiple_of(SNAPSHOT_INTERVAL);
         for len in (first..=reached).step_by(SNAPSHOT_INTERVAL) {
             let (_, hash, versions) = self.snap(len);
             self.retained.entry(len).or_insert((hash, versions));
         }
         assert!(s.history.snapshot_heights().into_iter().eq(self.retained.keys().copied()));
-        self.live = None;
+        self.state = None;
         if fail.is_none() {
-            self.prev = self.tip.or(self.prev);
-            self.tip = Some(self.snap(end));
-            self.live = self.tip;
+            self.state = Some(self.snap(end));
             self.consumer = end;
         }
         Ok(())
@@ -350,17 +319,11 @@ impl Model {
                 .iter()
                 .all(|made| len <= made.len() && hash == self.hash(made, len))
     }
-    /// The end `History::reader` publishes: the newest carried tip, or a newer carried retained
-    /// snapshot.
+    /// The end `History::reader` reads through: the writer's state when carried, or a newer carried
+    /// retained snapshot.
     fn reader_end(&self) -> usize {
         let limit = self.made[0].len().min(self.made[1].len());
-        let tip = [self.tip, self.prev]
-            .into_iter()
-            .flatten()
-            .filter(|&tip| self.carried(tip))
-            .map(|tip| tip.0)
-            .max()
-            .unwrap_or(0);
+        let tip = self.state.filter(|&tip| self.carried(tip)).map_or(0, |tip| tip.0);
         self.retained
             .range(..=limit)
             .rev()
@@ -403,8 +366,8 @@ impl Model {
         spent.sort_unstable_by_key(|&(origin, _)| origin);
         assert!(diff.spent().eq(spent));
     }
-    /// Every read path against the model: the history's reader (tips, `prev` during a reorg,
-    /// retained snapshots, replays), a resident state's cursor, raw diffs, and the open views.
+    /// Every read path against the model: the history's reader (the state in memory, retained
+    /// snapshots, replays), a resident state's cursor, raw diffs, and the open views.
     fn check(&mut self, s: &Stores) -> Result<()> {
         assert_eq!(
             (s.spends.end(), s.creations.end()),
@@ -462,6 +425,15 @@ impl Model {
     }
 }
 
+fn view(root: &Path, s: &Stores) -> Result<View> {
+    View::open(
+        &root.join("utxo_set"),
+        &root.join("inputs"),
+        &root.join("outputs"),
+        s.history.live(),
+    )
+}
+
 /// Removes the test's directory, also when it fails.
 struct Dir(PathBuf);
 impl Drop for Dir {
@@ -490,6 +462,9 @@ fn model() -> Result<()> {
         s.creations.push([0; 32], row, Some((0, row))).is_err(),
         "overwrite of its own block"
     );
+    // As the producers do before their first block: a new journal has no version yet.
+    s.spends.validate_version(0)?;
+    s.creations.validate_version(0)?;
     // Where a relayout starts: the old interval's layout, a gap, a complete run, one cut short.
     let i = SNAPSHOT_INTERVAL;
     for (heights, len, from) in [
@@ -513,14 +488,25 @@ fn model() -> Result<()> {
             if m.sync(&mut s, p)? || m.rng.chance(5) {
                 drop(s);
                 s = Stores::open(root)?;
-                m.live = None;
+                (m.state, m.published) = (None, None);
             }
-            // Readers between the producers, and before the consumer of a reorg: they read `prev`.
+            // Readers between the producers, and before the consumer of a reorg.
             if m.rng.chance(15) || reorg && p == 1 {
                 m.check(&s)?;
             }
         }
+        let before = m.consumer;
         m.advance(&mut s)?;
+        // A request before the update is published reads at the last publication's end, and finds
+        // that publication's state in memory.
+        {
+            let view = view(root, &s)?;
+            let reader = view.reader(before)?;
+            assert!(m.published != Some(m.snap(before)) || reader.tip.is_some());
+            m.assert_state(&reader.state_at(before)?, &m.chain[..before]);
+        }
+        s.history.publish();
+        m.published = m.state.or(m.published);
         m.check(&s)?;
         if m.views.len() < 3 && m.rng.chance(15) {
             let ceiling = if m.rng.chance(50) {
@@ -528,47 +514,45 @@ fn model() -> Result<()> {
             } else {
                 m.rng.below(m.consumer + 1)
             };
-            let view = View::open(
-                &root.join("utxo_set"),
-                &root.join("inputs"),
-                &root.join("outputs"),
-                s.history.live(),
-            )?;
-            m.views.push((view, ceiling));
+            m.views.push((view(root, &s)?, ceiling));
         }
         if m.rng.chance(3) {
             m.views.pop();
         }
     }
     drop(s);
-    m.live = None;
+    m.state = None;
     m.check(&Stores::open(root)?)?;
     Ok(())
 }
 
-/// Snapshot files of an older layout fail to open, asking for a rebuild.
+/// An index of an older layout fails to open, asking for a rebuild; the newest state as earlier
+/// releases kept it on disk is removed.
 #[test]
-fn older_layouts_fail() -> Result<()> {
+fn older_layouts() -> Result<()> {
     let dir = Dir(std::env::temp_dir().join(format!("statedb-layouts-{}", std::process::id())));
     let path = dir.0.join("utxo_set");
     let _ = fs::remove_dir_all(&dir.0);
     drop(History::open(&path)?);
     let snapshots = path.join("snapshots");
-    let fails = || {
-        History::open(&path).is_err_and(|e| e.to_string().contains("layout; rebuild the state"))
-    };
     let index = fs::read(snapshots.join("pages"))?;
     // The tip kept as the last retained entry.
     let row = [1u32.to_le_bytes().as_slice(), &100u64.to_le_bytes()].concat();
     fs::write(snapshots.join("pages"), [&index[..8], &[0], row.as_slice()].concat())?;
-    assert!(fails(), "an index without retention");
+    assert!(
+        History::open(&path).is_err_and(|e| e.to_string().contains("layout; rebuild the state")),
+        "an index without retention"
+    );
     fs::write(snapshots.join("pages"), &index)?;
-    fs::write(snapshots.join("tip"), [b"STATEP04".as_slice(), &[0; 64]].concat())?;
-    assert!(fails(), "a packed tip");
-    // A current tip whose page file is gone (a reader racing the cleanup) is dropped, not refused.
-    fs::write(snapshots.join("tip"), [b"STATEV05".as_slice(), &[0; 64]].concat())?;
-    History::open(&path)?;
-    assert!(!snapshots.join("tip").exists(), "a tip without pages");
+    for name in ["tip", "prev", "tip.next", "tips.6"] {
+        fs::write(snapshots.join(name), "old")?;
+    }
+    drop(History::open(&path)?);
+    let mut left: Vec<_> = fs::read_dir(&snapshots)?
+        .map(|entry| entry.map(|entry| entry.file_name()))
+        .collect::<Result<_>>()?;
+    left.sort_unstable();
+    assert_eq!(left, ["data", "pages"]);
     Ok(())
 }
 

@@ -21,6 +21,9 @@ set -euo pipefail
 
 SCRIPT_DIR="$(cd "$(dirname "$0")" && pwd)"
 ROOT_DIR="$SCRIPT_DIR/.."
+# What a release downloads, exact. npm ships its dependencies inside and TypeScript has none, so nothing else comes along.
+NPM=npm@12.2.3
+TSC=typescript@5.9.3
 # bitview-motion before bitview-charts, which imports it: tsc reads the charts' imports of it from its declarations.
 PACKAGE_DIRS=("$ROOT_DIR/modules/bitview-client" "$ROOT_DIR/modules/quickmatch-js" "$ROOT_DIR/modules/bitview-motion" "$ROOT_DIR/modules/bitview-charts")
 REGISTRY="${npm_config_registry:-https://registry.npmjs.org}"
@@ -85,7 +88,7 @@ find_pending() {
 
 # The account: the package's one maintainer, which npm view gives without a sign-in.
 maintainer() {
-    bunx npm view "${NAMES[0]}" maintainers --json | jq -er 'if type == "array" and length == 1 then .[0] | sub(" <.*"; "") else error("not one maintainer") end' ||
+    bunx "$NPM" view "${NAMES[0]}" maintainers --json | jq -er 'if type == "array" and length == 1 then .[0] | sub(" <.*"; "") else error("not one maintainer") end' ||
         { echo "npm: no single maintainer of ${NAMES[0]}" >&2; exit 1; }
 }
 
@@ -99,7 +102,7 @@ is_new() {
 token_works() {
     local name
     for name in "${NAMES[@]}"; do
-        is_new "$name" || bunx npm stage list "$name" --json >/dev/null 2>&1 || return 1
+        is_new "$name" || bunx "$NPM" stage list "$name" --json >/dev/null 2>&1 || return 1
     done
     [ "$needs_all" = false ] || grep -qxF "$SCOPE_NOTE" "$NPMRC" 2>/dev/null
 }
@@ -121,7 +124,7 @@ set_auth() {
 # Ends the sign-in's session: its token has full power. `npm logout` has the registry revoke it and clears the config's
 # line; if the registry can't be reached the line is still removed, and the token is left to revoke by hand.
 end_session() {
-    bunx npm logout >/dev/null 2>&1 || echo "npm: the sign-in's session token was not revoked: revoke it under Access Tokens on npmjs.com" >&2
+    bunx "$NPM" logout >/dev/null 2>&1 || echo "npm: the sign-in's session token was not revoked: revoke it under Access Tokens on npmjs.com" >&2
     set_auth ""
 }
 
@@ -187,14 +190,14 @@ ensure_token() {
     esac
 
     OUT=$(mktemp -t js-publish)
-    with_link "sign-in" "" bunx npm login --auth-type=web
+    with_link "sign-in" "" bunx "$NPM" login --auth-type=web
     MINTING=true
     # Not --json: npm holds a JSON answer's 2FA link back until the command ends. Token names are unique per account.
     local scope=("${NAMES[@]/#/--packages=}")
     if [ "$needs_all" = true ]; then
         scope=(--packages-all)
     fi
-    with_link "token approval" "$password" bunx npm token create --name "release $(date +%FT%H%M%S)" \
+    with_link "token approval" "$password" bunx "$NPM" token create --name "release $(date +%FT%H%M%S)" \
         "${scope[@]}" --packages-and-scopes-permission read-write-stage-only --expires 90
 
     # Not anchored: script(1) writes ^D and backspaces ahead of the command's first byte.
@@ -285,7 +288,7 @@ else
     emit=(--declaration --emitDeclarationOnly --outDir .)
 fi
 for dir in "${TYPED_DIRS[@]}"; do
-    (cd "$dir" && bunx --bun -p typescript@5 tsc ./*.js --allowJs --checkJs --strict --target ESNext --module ESNext --skipLibCheck "${emit[@]}")
+    (cd "$dir" && bunx --bun -p "$TSC" tsc ./*.js --allowJs --checkJs --strict --target ESNext --module ESNext --skipLibCheck "${emit[@]}")
 done
 
 ensure_token
@@ -304,7 +307,7 @@ for i in "${PENDING[@]}"; do
     name="${NAMES[$i]}"
     # A resume finds the version staged by the first run: the registry refuses staging it twice.
     # (A first publish has no package to list until its version is staged.)
-    if ! staged=$(bunx npm stage list "$name" --json); then
+    if ! staged=$(bunx "$NPM" stage list "$name" --json); then
         is_new "$name" || exit 1
         staged='[]'
     fi
@@ -312,7 +315,7 @@ for i in "${PENDING[@]}"; do
         echo "$name@$VERSION already staged"
     else
         echo "Staging $name@$VERSION ($TAG)"
-        (cd "${PACKAGE_DIRS[$i]}" && bunx npm stage publish --access public --tag "$TAG")
+        (cd "${PACKAGE_DIRS[$i]}" && bunx "$NPM" stage publish --access public --tag "$TAG")
     fi
 done
 clear_declarations

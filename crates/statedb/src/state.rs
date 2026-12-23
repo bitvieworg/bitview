@@ -1,5 +1,5 @@
 use crate::{Amount, BlockDiff, util::invalid};
-use std::{io::Result, ops::Range};
+use std::io::Result;
 
 #[derive(Clone, Debug, Default)]
 pub struct State {
@@ -40,18 +40,15 @@ impl State {
         &self.counts
     }
     pub fn amount(&self, origin: usize) -> Amount {
-        self.amounts_in(origin..origin + 1).next().unwrap()
+        Amount {
+            sats: self.sats[origin],
+            count: u64::from(self.counts[origin]),
+        }
     }
     pub fn amounts(&self) -> impl ExactSizeIterator<Item = Amount> + '_ {
-        self.amounts_in(0..self.len())
-    }
-    pub(crate) fn amounts_in(
-        &self,
-        range: Range<usize>,
-    ) -> impl ExactSizeIterator<Item = Amount> + '_ {
-        self.sats[range.clone()]
+        self.sats
             .iter()
-            .zip(&self.counts[range])
+            .zip(&self.counts)
             .map(|(&sats, &count)| Amount {
                 sats,
                 count: u64::from(count),
@@ -64,29 +61,16 @@ impl State {
     pub fn total(&self) -> Amount {
         self.total
     }
-    /// Drops the origins from `end` on: the first `end` blocks' state, once `unremove` gives back
-    /// what the later blocks removed from them.
-    pub(crate) fn truncate(&mut self, end: usize, hash: [u8; 32]) {
-        let dropped = self
-            .amounts_in(end..self.len())
-            .fold(Amount::default(), |sum, amount| sum + amount);
-        self.total = self.total - dropped;
-        self.sats.truncate(end);
-        self.counts.truncate(end);
-        self.hash = hash;
-    }
-    /// Gives back what a block past the state's end removed from its origins: those past the end
-    /// left with `truncate`.
-    pub(crate) fn unremove(&mut self, diff: &BlockDiff) {
-        for (origin, removed) in diff.removed() {
-            let origin = origin as usize;
-            if origin < self.sats.len() {
-                debug_assert!(u32::try_from(removed.count).is_ok());
-                self.sats[origin] += removed.sats;
-                self.counts[origin] += removed.count as u32;
-                self.total = self.total + removed;
-            }
-        }
+    /// A copy with room for `len` blocks, so that pushing them doesn't copy it again.
+    pub(crate) fn grown(&self, len: usize) -> Self {
+        let mut grown = Self {
+            sats: Vec::with_capacity(len),
+            counts: Vec::with_capacity(len),
+            ..*self
+        };
+        grown.sats.extend_from_slice(&self.sats);
+        grown.counts.extend_from_slice(&self.counts);
+        grown
     }
     /// Applies one block of the validated producer chain: its rows were checked when produced.
     pub(crate) fn apply(&mut self, diff: &BlockDiff) {

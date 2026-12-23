@@ -119,7 +119,7 @@ fn render_indexes() -> String {
         }
     }
     format!(
-        "- Time buckets, UTC, `start`/`end` as dates or timestamps: {}.\n\
+        "- Time buckets, UTC, `start`/`end` as dates or UTC times: {}.\n\
 - Positions (block height, epoch, transaction, input, output, or address of a type), `start`/`end` as integers: {}.\n",
         buckets.join(", "),
         positions.join(", "),

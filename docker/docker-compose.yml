@@ -32,6 +32,7 @@ services:
       - /bitcoin/blocks
       - --bitviewdir
       - /home/bitview/.bitview
+      # (`localhost` is this container itself: set BTC_RPC_HOST in docker/.env, see README.md.)
       - --rpcconnect
       - "${BTC_RPC_HOST:-localhost}"
       # Bitcoin Core's cookie at /bitcoin/.cookie, or the credentials (see `secrets:` above):

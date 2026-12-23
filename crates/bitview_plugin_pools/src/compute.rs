@@ -6,7 +6,7 @@ use bitview_plugin_blocks::Vecs as BlocksVecs;
 use bitview_plugin_indexer::Indexer;
 use bitview_plugin_mining::Vecs as MiningVecs;
 use bitview_plugin_transactions::Vecs as TransactionsVecs;
-use bitview_primitives::{AddrHash, Count, Lengths, PoolSlug};
+use bitview_primitives::{AddrHash, Count, PoolSlug};
 use bitview_error::Result;
 use bitview_exit::Exit;
 use bitview_primitives::{AddressBytes, CoinbaseTag, Height, OutputType, TxIndex};
@@ -192,33 +192,16 @@ impl Vecs {
             .collect_range_at(min, len);
         let unknown = self.pools.unknown().slug;
 
-        let committed = indexer.stores_lengths()?;
-        let bulk_end = committed.height.to_usize().clamp(min, len);
-        let bulk_len = bulk_end - min;
-
-        let by_addr = match (bulk_len > 0, bulk_end < len) {
-            (false, false) => Vec::new(),
-            (false, true) => self.scan_by_addr(indexer, &first_tx_indexes)?,
-            (true, has_tail) => {
-                let mut by_addr =
-                    self.invert_by_addr(indexer, committed, &first_tx_indexes[..bulk_len])?;
-                #[cfg(debug_assertions)]
-                {
-                    let check =
-                        self.scan_by_addr(indexer, &first_tx_indexes[bulk_len - 1..bulk_len])?;
-                    debug_assert_eq!(
-                        by_addr[bulk_len - 1],
-                        check[0],
-                        "inverted pool lookup diverged at height {}",
-                        bulk_end - 1,
-                    );
-                }
-                if has_tail {
-                    by_addr.extend(self.scan_by_addr(indexer, &first_tx_indexes[bulk_len..])?);
-                }
-                by_addr
-            }
+        // From block 0 (a first sync, a changed pool list) the addresses' histories answer for the
+        // whole chain in 0.6 s, its coinbases in 16. From any later block, only the new blocks'
+        // coinbases are read, whatever the number of blocks.
+        let mut by_addr = if min == 0 {
+            self.invert_by_addr(indexer, &first_tx_indexes)?
+        } else {
+            Vec::new()
         };
+        let inverted = by_addr.len();
+        by_addr.extend(self.scan_by_addr(indexer, &first_tx_indexes[inverted..])?);
 
         let pools = self.pools;
         let coinbase_tags = indexer.vecs().blocks.coinbase_tag.reader();
@@ -255,14 +238,19 @@ impl Vecs {
     }
 
     /// Inverts the known pool payout addresses against the committed `h2i` and `a2t` stores,
-    /// returning the smallest matching pool slug for each coinbase in `first_tx_indexes`.
+    /// returning the smallest matching pool slug for each coinbase in `first_tx_indexes`, which
+    /// start at block 0, up to the blocks the stores hold.
     fn invert_by_addr(
         &self,
         indexer: &Indexer,
-        committed: Lengths,
         first_tx_indexes: &[TxIndex],
     ) -> Result<Vec<Option<PoolSlug>>> {
-        debug_assert!(!first_tx_indexes.is_empty());
+        let committed = indexer.stores_lengths()?;
+        let held = committed.height.to_usize().min(first_tx_indexes.len());
+        let first_tx_indexes = &first_tx_indexes[..held];
+        let Some(last) = held.checked_sub(1) else {
+            return Ok(Vec::new());
+        };
         let stores = indexer.stores();
         #[cfg(debug_assertions)]
         let addr_readers = indexer.vecs().addrs.addr_readers();
@@ -338,37 +326,36 @@ impl Vecs {
                 *slot = Some(slot.map_or(slug, |prev| prev.min(slug)));
             }
         }
+        debug_assert_eq!(
+            by_addr[last..],
+            self.scan_by_addr(indexer, &first_tx_indexes[last..])?,
+            "inverted pool lookup diverged at height {last}",
+        );
         Ok(by_addr)
     }
 
-    /// Resolves address-based pool slugs block-by-block from each coinbase's outputs: used past
-    /// the committed store bound (live tip updates, reorgs, and deferred-store runs).
+    /// The smallest pool slug among the known addresses each coinbase pays, read from its outputs.
     fn scan_by_addr(
         &self,
         indexer: &Indexer,
         first_tx_indexes: &[TxIndex],
     ) -> Result<Vec<Option<PoolSlug>>> {
         let pools = self.pools;
-        let mut by_addr: Vec<Option<PoolSlug>> = vec![None; first_tx_indexes.len()];
-        by_addr
-            .par_chunks_mut(4096)
-            .zip(first_tx_indexes.par_chunks(4096))
-            .try_for_each(|(out_chunk, tx_chunk)| -> Result<()> {
-                for (slot, &coinbase) in out_chunk.iter_mut().zip(tx_chunk) {
-                    let tx = indexer.read_tx(coinbase)?;
-                    *slot = tx
-                        .output
-                        .iter()
-                        .filter_map(|txout| {
-                            AddressBytes::try_from(&txout.script_pubkey)
-                                .ok()
-                                .and_then(|addr| pools.find_from_addr(&addr))
-                                .map(|pool| pool.slug)
-                        })
-                        .min();
-                }
-                Ok(())
-            })?;
-        Ok(by_addr)
+        first_tx_indexes
+            .par_iter()
+            .map(|&coinbase| -> Result<Option<PoolSlug>> {
+                let tx = indexer.read_tx(coinbase)?;
+                Ok(tx
+                    .output
+                    .iter()
+                    .filter_map(|txout| {
+                        AddressBytes::try_from(&txout.script_pubkey)
+                            .ok()
+                            .and_then(|addr| pools.find_from_addr(&addr))
+                            .map(|pool| pool.slug)
+                    })
+                    .min())
+            })
+            .collect()
     }
 }

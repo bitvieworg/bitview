@@ -13,8 +13,8 @@ pub struct Reader<'a> {
     pub(crate) spends: &'a Spends,
     pub(crate) creations: &'a Creations,
     pub(crate) end: usize,
-    /// Tip snapshots the producers carry, newest first.
-    pub(crate) tips: Vec<Snapshot>,
+    /// The state in memory, when the producers carry it.
+    pub(crate) tip: Option<Snapshot>,
     /// The last prefix found to match (length, hash): consumers resuming from one height share it.
     pub(crate) checked: Mutex<Option<(usize, [u8; 32])>>,
 }
@@ -66,15 +66,15 @@ impl Reader<'_> {
             return Err(invalid("height exceeds published origin history"));
         }
         self.history
-            .restore(end, self.end, self.spends, self.creations, &self.tips)
+            .restore(end, self.end, self.spends, self.creations, self.tip.as_ref())
     }
 
     /// Like [`Self::state_at`], borrowing the live state without cloning when `end` matches it.
     pub fn state_shared_at(&self, end: usize) -> Result<Arc<State>> {
         match self
-            .tips
-            .iter()
-            .find(|tip| tip.len == end)
+            .tip
+            .as_ref()
+            .filter(|tip| tip.len == end)
             .and_then(Snapshot::live_state)
         {
             Some(live) => Ok(live),

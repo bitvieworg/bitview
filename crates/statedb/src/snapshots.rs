@@ -1,102 +1,27 @@
 use crate::{
-    State,
-    snapshot::{self, HEADER, MAX_RECORD, PAGE, PAGE_BYTES, PAGED, Packed, Snapshot},
+    snapshot::{MAX_RECORD, Packed, Snapshot},
     util::{atomic_write, invalid},
 };
 use bitview_exit::Exit;
 use rayon::prelude::*;
 use std::{
     fs::{self, File, OpenOptions},
-    io::{Error, ErrorKind, Result, Write},
-    mem,
-    os::unix::fs::FileExt,
+    io::{Error, ErrorKind, Result},
     path::{Path, PathBuf},
 };
 /// The index of snapshots packed at `snapshot::PACKED_LEVEL`.
 const MAGIC: &[u8; 8] = b"STAPAGE5";
 const INDEX_HEADER: usize = 9;
 const ROW: usize = 12;
-const TIP: &str = "tip";
-const PREV: &str = "prev";
-const NEXT: &str = "tip.next";
-/// Tip page files are `tips.<generation>`.
-const PAGES: &str = "tips.";
-/// A tip's page file grows to this many times its live pages before the next tip starts a fresh one.
-const GARBAGE: u64 = 4;
 
-/// A published tip: its directory and the page file it points into, opened together.
-struct Tip {
-    header: [u8; HEADER],
-    dir: File,
-    pages: File,
-    len: usize,
-}
-impl Tip {
-    fn open(path: &Path, name: &str, writable: bool) -> Result<Option<Self>> {
-        let dir = match File::open(path.join(name)) {
-            Err(error) if error.kind() == ErrorKind::NotFound => return Ok(None),
-            dir => dir?,
-        };
-        let mut header = [0; HEADER];
-        dir.read_exact_at(&mut header, 0)?;
-        if &header[..8] != PAGED {
-            return Err(invalid("unsupported snapshot tip layout; rebuild the state"));
-        }
-        // A writer removes page files no tip refers to: a reader racing it reads without that tip.
-        let pages = OpenOptions::new()
-            .read(true)
-            .write(writable)
-            .open(pages_path(path, snapshot::generation(&header)));
-        let pages = match pages {
-            Err(error) if error.kind() == ErrorKind::NotFound => None,
-            pages => Some(pages?),
-        };
-        let Some(pages) = pages else {
-            if writable {
-                fs::remove_file(path.join(name))?;
-            }
-            return Ok(None);
-        };
-        let len = snapshot::len(&header)?;
-        Ok(Some(Self {
-            header,
-            dir,
-            pages,
-            len,
-        }))
-    }
-    fn generation(&self) -> u64 {
-        snapshot::generation(&self.header)
-    }
-    fn hash(&self) -> [u8; 32] {
-        snapshot::hash(&self.header)
-    }
-    fn versions(&self) -> (u64, u64) {
-        snapshot::versions(&self.header)
-    }
-}
-fn pages_path(path: &Path, generation: u64) -> PathBuf {
-    path.join(format!("{PAGES}{generation}"))
-}
-
-/// Full snapshots, published so readers never see one change. Retained snapshots are appended to
-/// `data` and listed by `pages` (replaced by rename); only a rewind truncates them. The newest
-/// snapshot is the `tip` and the one it replaced is `prev`, so a reader still at the previous
-/// publication restores from a snapshot too. A tip is a page directory (replaced by rename) into
-/// a page file of immutable slots: a tip appends only the pages it changed, and starts a fresh
-/// page file once the old one is mostly garbage. Readers keep the files they opened.
+/// Full snapshots, published so readers never see one change: appended to `data` and listed by
+/// `pages` (replaced by rename); only a rewind truncates them. Readers keep the files they opened.
 pub(crate) struct Snapshots {
     path: PathBuf,
     data: File,
     writable: bool,
     entries: Vec<(usize, u64, u64)>,
     end: u64,
-    tip: Option<Tip>,
-    prev: Option<Tip>,
-    /// The writer's next free slot in the tip's page file.
-    slots: u64,
-    /// The newest page file generation.
-    generation: u64,
     poisoned: bool,
 }
 impl Snapshots {
@@ -112,6 +37,7 @@ impl Snapshots {
             .open(path.join("data"))?;
         if writable {
             data.try_lock().map_err(Error::other)?;
+            remove_tips(path)?;
         }
         let pages_path = path.join("pages");
         let mut bytes = fs::read(&pages_path).or_else(|error| match error.kind() {
@@ -169,35 +95,17 @@ impl Snapshots {
             }
             end = entries.last().map_or(0, |&(_, at, n)| at + n);
         }
-        let tip = Tip::open(path, TIP, writable)?;
-        let prev = Tip::open(path, PREV, writable)?;
         let this = Self {
             path: path.to_owned(),
             data,
             writable,
             entries,
             end,
-            slots: match &tip {
-                Some(tip) => tip.pages.metadata()?.len().div_ceil(PAGE_BYTES),
-                None => 0,
-            },
-            generation: tip
-                .iter()
-                .chain(&prev)
-                .map(Tip::generation)
-                .max()
-                .unwrap_or(0),
-            tip,
-            prev,
             poisoned: false,
         };
-        if writable {
-            if len != end {
-                this.data.set_len(end)?;
-                atomic_write(&pages_path, &this.index())?;
-            }
-            remove_if_exists(&path.join(NEXT))?;
-            this.remove_unused_pages()?;
+        if writable && len != end {
+            this.data.set_len(end)?;
+            atomic_write(&pages_path, &this.index())?;
         }
         Ok(this)
     }
@@ -232,35 +140,11 @@ impl Snapshots {
     fn read(&self, entry: (usize, u64, u64), versions: (u64, u64)) -> Result<Option<Snapshot>> {
         self.healthy()?;
         let (h, at, n) = entry;
-        let snapshot = Snapshot::open_packed(&self.data, at, n as usize, versions)?;
+        let snapshot = Snapshot::open(&self.data, at, n as usize, versions)?;
         if snapshot.as_ref().is_some_and(|s| s.len != h) {
             return Err(invalid("snapshot page height mismatch"));
         }
         Ok(snapshot)
-    }
-    /// The newest snapshot: a tip, or the last retained snapshot.
-    pub fn latest(&self, versions: (u64, u64)) -> Result<Option<Snapshot>> {
-        let tip = self.tips(versions)?.into_iter().next();
-        let retained = self
-            .entries
-            .last()
-            .map_or(Ok(None), |&e| self.read(e, versions))?;
-        Ok(match (tip, retained) {
-            (Some(tip), Some(retained)) if retained.len > tip.len => Some(retained),
-            (tip, retained) => tip.or(retained),
-        })
-    }
-    /// The tip snapshots of these versions, newest first.
-    pub fn tips(&self, versions: (u64, u64)) -> Result<Vec<Snapshot>> {
-        self.healthy()?;
-        let mut tips = Vec::with_capacity(2);
-        for tip in self.tip.iter().chain(&self.prev) {
-            tips.extend(Snapshot::open_paged(
-                tip.header, &tip.dir, &tip.pages, versions,
-            )?);
-        }
-        tips.sort_unstable_by_key(|tip| std::cmp::Reverse(tip.len));
-        Ok(tips)
     }
     /// The retained snapshots past `after` through `end`, newest first, chosen by indexed height
     /// before any is opened.
@@ -306,18 +190,12 @@ impl Snapshots {
                 atomic_write(&this.path.join("pages"), &this.index())?;
                 this.data.set_len(this.end)?;
             }
-            for (name, tip) in [(TIP, &mut this.tip), (PREV, &mut this.prev)] {
-                if tip.as_ref().is_some_and(|tip| tip.len > start) {
-                    fs::remove_file(this.path.join(name))?;
-                    *tip = None;
-                }
-            }
             Ok(())
         })
     }
     /// Appends `state` as a retained snapshot.
     #[cfg(test)]
-    pub(crate) fn retain(&mut self, state: &State, versions: (u64, u64)) -> Result<()> {
+    pub(crate) fn retain(&mut self, state: &crate::State, versions: (u64, u64)) -> Result<()> {
         let counts: Vec<u64> = state.counts().iter().map(|&c| u64::from(c)).collect();
         self.retain_batch(&[(state.sats(), counts.as_slice(), state.hash())], versions)
     }
@@ -352,117 +230,17 @@ impl Snapshots {
             atomic_write(&this.path.join("pages"), &this.index())
         })
     }
-    /// Publishes `state` as the tip. `changed` flags the pages that differ from the state at
-    /// `from` (its length and hash): when that is the tip, only those pages are appended.
-    pub fn publish(
-        &mut self,
-        state: &State,
-        versions: (u64, u64),
-        from: (usize, [u8; 32]),
-        changed: &[bool],
-    ) -> Result<()> {
-        debug_assert_eq!(changed.len(), state.len().div_ceil(PAGE));
-        self.write(|this| {
-            let count = changed.len() as u64;
-            let appended = changed.iter().filter(|&&c| c).count() as u64;
-            let base = this.tip.as_ref().filter(|tip| {
-                (tip.len, tip.hash(), tip.versions()) == (from.0, from.1, versions)
-                    && this.slots + appended <= GARBAGE * count
-            });
-            let (generation, file, slots) = if let Some(tip) = base {
-                let mut slots = snapshot::read_slots(&tip.dir, tip.len)?;
-                slots.resize(changed.len(), 0);
-                // Changed pages land in consecutive fresh slots: one write.
-                let mut buffer = Vec::with_capacity(appended as usize * PAGE);
-                let mut next = this.slots;
-                for (page, slot) in slots.iter_mut().enumerate().filter(|(p, _)| changed[*p]) {
-                    *slot = next as u32;
-                    next += 1;
-                    let start = page * PAGE;
-                    let end = state.len().min(start + PAGE);
-                    buffer.extend(state.amounts_in(start..end));
-                }
-                snapshot::write_amounts(&tip.pages, this.slots * PAGE_BYTES, &buffer)?;
-                this.slots = next;
-                (tip.generation(), tip.pages.try_clone()?, slots)
-            } else {
-                this.generation += 1;
-                let file = OpenOptions::new()
-                    .create_new(true)
-                    .read(true)
-                    .write(true)
-                    .open(pages_path(&this.path, this.generation))?;
-                // Write in bounded chunks so compaction never allocates a full AoS copy of `state`.
-                const CHUNK: usize = PAGE * 64;
-                let mut buffer = Vec::with_capacity(state.len().min(CHUNK));
-                for start in (0..state.len()).step_by(CHUNK) {
-                    let end = state.len().min(start + CHUNK);
-                    buffer.clear();
-                    buffer.extend(state.amounts_in(start..end));
-                    snapshot::write_amounts(&file, (start / PAGE) as u64 * PAGE_BYTES, &buffer)?;
-                }
-                this.slots = count;
-                (this.generation, file, (0..count as u32).collect())
-            };
-            let fresh = base.is_none();
-            let header = snapshot::header(PAGED, state.len(), state.hash(), versions, generation);
-            let mut bytes = Vec::with_capacity(HEADER + slots.len() * 4);
-            bytes.extend_from_slice(&header);
-            slots
-                .iter()
-                .for_each(|slot| bytes.extend_from_slice(&slot.to_le_bytes()));
-            let next = this.path.join(NEXT);
-            let mut dir = OpenOptions::new()
-                .create(true)
-                .truncate(true)
-                .read(true)
-                .write(true)
-                .open(&next)?;
-            dir.write_all(&bytes)?;
-            // The `prev` this replaces may have been the last to point into its page file.
-            let mut displaced = None;
-            if this.tip.is_some() {
-                fs::rename(this.path.join(TIP), this.path.join(PREV))?;
-                displaced = mem::replace(&mut this.prev, this.tip.take()).map(|p| p.generation());
-            }
-            fs::rename(next, this.path.join(TIP))?;
-            this.tip = Some(Tip {
-                header,
-                dir,
-                pages: file,
-                len: state.len(),
-            });
-            if fresh || displaced.is_some_and(|g| !this.uses(g)) {
-                this.remove_unused_pages()?;
-            }
-            Ok(())
-        })
-    }
-    /// Whether the tip or `prev` points into page file `generation`.
-    fn uses(&self, generation: u64) -> bool {
-        [&self.tip, &self.prev]
-            .into_iter()
-            .flatten()
-            .any(|tip| tip.generation() == generation)
-    }
-    /// Removes the page files neither the tip nor `prev` points into.
-    fn remove_unused_pages(&self) -> Result<()> {
-        for entry in fs::read_dir(&self.path)? {
-            let entry = entry?;
-            let generation = entry
-                .file_name()
-                .to_str()
-                .and_then(|name| name.strip_prefix(PAGES)?.parse::<u64>().ok());
-            if generation.is_some_and(|g| !self.uses(g)) {
-                fs::remove_file(entry.path())?;
-            }
-        }
-        Ok(())
-    }
 }
-fn remove_if_exists(path: &Path) -> Result<()> {
-    match fs::remove_file(path) {
-        Err(error) if error.kind() != ErrorKind::NotFound => Err(error),
-        _ => Ok(()),
+/// Removes what earlier releases kept of the newest state on disk: `tip`, the `prev` it replaced
+/// and the page files `tips.<n>` they pointed into.
+fn remove_tips(path: &Path) -> Result<()> {
+    for entry in fs::read_dir(path)? {
+        let entry = entry?;
+        let name = entry.file_name();
+        let name = name.to_string_lossy();
+        if matches!(&*name, "tip" | "prev" | "tip.next") || name.starts_with("tips.") {
+            fs::remove_file(entry.path())?;
+        }
     }
+    Ok(())
 }
