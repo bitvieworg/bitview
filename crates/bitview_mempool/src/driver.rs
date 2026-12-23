@@ -7,7 +7,6 @@ use std::{
 };
 
 use bitview_error::{Error, Result};
-use bitview_rpc::MempoolObservation;
 use bitview_primitives::{BlockHash, Timestamp, TxOut, Txid, Vout};
 use tracing::{error, info, warn};
 
@@ -103,20 +102,17 @@ impl Mempool {
     where
         F: Fn(&[(Txid, Vout)]) -> HashMap<(Txid, Vout), TxOut>,
     {
-        let MempoolObservation {
-            state: rpc,
-            modified_fees,
-        } = self
+        let observed = self
             .client
             .fetch_mempool_state(&self.rebuilder.snapshot().modified_fees)?;
-        if !rpc.loaded {
+        if !observed.loaded {
             self.read_only.observations.clear();
             self.observed_at = None;
             return Err(Error::updating());
         }
-        let tip = rpc.tip_hash;
+        let tip = observed.tip_hash;
         let pooled = self.state.txs.len();
-        let Listing { unpooled, departed } = Listing::of(&self.state.txs, rpc.live_txids);
+        let Listing { unpooled, departed } = Listing::of(&self.state.txs, observed.live_txids);
         let listed = pooled - departed.len() + unpooled.len();
         if !self.fetched.is_empty() {
             let unpooled_set: HashSet<&Txid> = unpooled.iter().collect();
@@ -151,7 +147,7 @@ impl Mempool {
         if !diff.removed.is_empty() && self.rebuilder.snapshot().ensure_projection().is_err() {
             // A shutdown save restores transaction records; rebuild their chunks before burying them.
             self.rebuilder
-                .tick(&self.state, rpc.min_fee, rpc.incremental_fee, &modified_fees);
+                .tick(&self.state, observed.min_fee, observed.incremental_fee, &observed.modified_fees);
         }
         // Half the pool gone for no reason: the node started over without it.
         let vanished = |(_, why): &&(_, _)| matches!(why, TxRemoval::Vanished);
@@ -173,7 +169,7 @@ impl Mempool {
         let coherent = self.client.get_best_block_hash().ok() == Some(tip);
         let observed_at = Instant::now();
         self.rebuilder
-            .tick(&self.state, rpc.min_fee, rpc.incremental_fee, &modified_fees);
+            .tick(&self.state, observed.min_fee, observed.incremental_fee, &observed.modified_fees);
         if coherent {
             self.observed_at = Some(observed_at);
             let now = Timestamp::now();

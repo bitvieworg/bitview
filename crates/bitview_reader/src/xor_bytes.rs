@@ -3,7 +3,7 @@ use std::{fs, io::ErrorKind, path::Path};
 use bitview_error::{Error, IoAt, Result};
 use derive_more::Deref;
 
-pub(crate) const XOR_LEN: usize = 8;
+const XOR_LEN: usize = 8;
 
 #[derive(Debug, Default, Clone, Copy, Deref, PartialEq, Eq)]
 pub struct XORBytes([u8; XOR_LEN]);
@@ -16,10 +16,21 @@ impl From<[u8; XOR_LEN]> for XORBytes {
 }
 
 impl XORBytes {
-    /// All-zero mask: nodes without `xor.dat` need no decode.
-    #[inline]
-    pub(crate) fn is_identity(self) -> bool {
-        self.0 == [0u8; XOR_LEN]
+    /// Decodes `bytes`, read at `offset` of a block file, in place.
+    pub(crate) fn decode(self, bytes: &mut [u8], offset: usize) {
+        // The mask as one word, its low byte the one for `offset`. (As eight bytes it took twice as long.)
+        let mask = u64::from_le_bytes(self.0).rotate_right(8 * (offset % XOR_LEN) as u32);
+        // Nodes without `xor.dat` write their blocks plain.
+        if mask == 0 {
+            return;
+        }
+        let (chunks, rest) = bytes.as_chunks_mut::<XOR_LEN>();
+        for chunk in chunks {
+            *chunk = (u64::from_le_bytes(*chunk) ^ mask).to_le_bytes();
+        }
+        for (byte, mask) in rest.iter_mut().zip(mask.to_le_bytes()) {
+            *byte ^= mask;
+        }
     }
 
     /// The mask in `<dir>/xor.dat`: `None` when the file is missing, an error when it is

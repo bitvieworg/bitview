@@ -40,6 +40,33 @@ impl fmt::Debug for ConnectArgs {
 }
 
 impl ConnectArgs {
+    /// Reads one command-line flag, given without its dashes, as `name=value` or with its value the next of `args`.
+    pub fn read_flag(&mut self, flag: &str, args: &mut impl Iterator<Item = String>) -> Result<()> {
+        let (name, value) = match flag.split_once('=') {
+            Some((name, value)) => (name, value.to_owned()),
+            None => (
+                flag,
+                args.next()
+                    .ok_or_else(|| Error::Parse(format!("--{flag} requires a value")))?,
+            ),
+        };
+        match name {
+            "bitcoindir" => self.bitcoindir = Some(value.into()),
+            "blocksdir" => self.blocksdir = Some(value.into()),
+            "rpcconnect" => self.rpcconnect = Some(value),
+            "rpcport" => {
+                self.rpcport = Some(value.parse().map_err(|_| {
+                    Error::Parse(format!("--rpcport: '{value}' is not a valid port"))
+                })?);
+            }
+            "rpccookiefile" => self.rpccookiefile = Some(value.into()),
+            "rpcuser" => self.rpcuser = Some(value),
+            "rpcpassword" => self.rpcpassword = Some(value),
+            other => return Err(Error::Parse(format!("unknown flag --{other}"))),
+        }
+        Ok(())
+    }
+
     /// With what Bitcoin Core was told itself where nothing is given: the folder chosen in its Mac app, and what the
     /// `bitcoin.conf` of its folder says of its login, its port and its files. For a node that isn't found without: that
     /// file may be written for another place (a container's), or not be the one the node was started with. One on another

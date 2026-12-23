@@ -51,7 +51,7 @@ fn run() -> Result<()> {
         ));
     }
     let before = match start.decremented() {
-        Some(height) => client.get_block_hashes_range(*height, *height)?.pop(),
+        Some(height) => client.get_block_hashes_range(height, height)?.pop(),
         None => None,
     };
 

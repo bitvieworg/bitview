@@ -1,6 +1,6 @@
 use std::{fs::File, io, os::unix::fs::FileExt};
 
-use crate::{XORBytes, XORIndex};
+use crate::XORBytes;
 
 /// A frame's header: the magic, then the payload's length.
 const HEAD_LEN: usize = 8;
@@ -105,7 +105,7 @@ fn frame_at(
         Err(e) if e.kind() == io::ErrorKind::UnexpectedEof => return Ok(None),
         result => result?,
     }
-    XORIndex::at_offset(offset).bytes(&mut head, xor_bytes);
+    xor_bytes.decode(&mut head, offset);
     let len = u32::from_le_bytes([head[4], head[5], head[6], head[7]]) as usize;
     Ok((head[..4] == magic && len != 0 && offset + HEAD_LEN + len <= file_len).then_some(len))
 }

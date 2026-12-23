@@ -8,7 +8,7 @@ mod block_spends;
 mod http;
 mod inner;
 mod mempool_entry;
-mod mempool_state;
+mod mempool_observation;
 mod methods;
 mod responses;
 mod rpc_call;
@@ -17,7 +17,7 @@ mod wire;
 
 pub use block_spends::BlockSpends;
 pub use inner::ClientInner;
-pub use mempool_state::{MempoolObservation, MempoolState};
+pub use mempool_observation::MempoolObservation;
 pub use responses::{GetBlockHeaderVerbose, GetChainTip};
 
 /// The target of the lines that say what a wait is for: `bitview_logger::NOW`, whose last message the server's address

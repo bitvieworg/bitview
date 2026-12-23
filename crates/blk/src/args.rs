@@ -1,4 +1,4 @@
-use std::{collections::HashSet, path::PathBuf};
+use std::collections::HashSet;
 
 use bitview_error::{Error, Result};
 use bitview_rpc::ConnectArgs;
@@ -30,28 +30,7 @@ impl Args {
                 continue;
             }
             if let Some(rest) = a.strip_prefix("--") {
-                let (key, value) = match rest.split_once('=') {
-                    Some((k, v)) => (k, v.to_string()),
-                    None => (
-                        rest,
-                        iter.next()
-                            .ok_or_else(|| Error::Parse(format!("--{rest} requires a value")))?,
-                    ),
-                };
-                match key {
-                    "bitcoindir" => connect.bitcoindir = Some(PathBuf::from(value)),
-                    "blocksdir" => connect.blocksdir = Some(PathBuf::from(value)),
-                    "rpcconnect" => connect.rpcconnect = Some(value),
-                    "rpcport" => {
-                        connect.rpcport = Some(value.parse().map_err(|_| {
-                            Error::Parse(format!("--rpcport: '{value}' is not a valid port"))
-                        })?);
-                    }
-                    "rpccookiefile" => connect.rpccookiefile = Some(PathBuf::from(value)),
-                    "rpcuser" => connect.rpcuser = Some(value),
-                    "rpcpassword" => connect.rpcpassword = Some(value),
-                    other => return Err(Error::Parse(format!("unknown flag --{other}"))),
-                }
+                connect.read_flag(rest, &mut iter)?;
                 continue;
             }
             if a.starts_with('-') {
