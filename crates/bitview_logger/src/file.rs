@@ -60,7 +60,8 @@ struct State {
 
 impl LogFile {
     pub fn new(dir: &Path) -> io::Result<Self> {
-        create_dir_all(dir)?;
+        create_dir_all(dir)
+            .map_err(|error| io::Error::new(error.kind(), format!("{}: {error}", dir.display())))?;
         Ok(Self {
             dir: dir.to_path_buf(),
             state: Mutex::default(),

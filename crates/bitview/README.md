@@ -10,7 +10,7 @@ serving. It never selects a composition: the official one lives in
 - `bitview::run(import)` is the whole daemon for a composition's import
   function: what `bitviewd` and custom binaries call from `main`.
 - `bitview::Config` is the file/argument configuration (`~/.bitview/config.toml`);
-  `Config::import()` resolves it into a `RunConfig`.
+  `Config::connect()` waits for the node and resolves it into a `RunConfig`.
 
 ## Lifecycle
 

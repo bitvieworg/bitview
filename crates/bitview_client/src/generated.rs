@@ -3146,7 +3146,7 @@ impl BitviewClient {
 
     /// Health check
     ///
-    /// Whether the server is up, with its version, its uptime and how far its data is behind the chain. That last part is the answer of `GET /api/server/sync`. No request asks the Bitcoin node. `status` says the server answers, whatever `blocks_behind` is. While a block is being processed it reads the last published state; an empty index answers 503 `state_updating` at once. Answers are not cached.
+    /// Whether the server is up, with its version, its uptime and how far its data is behind the chain. That last part is the answer of `GET /api/server/sync`. No request asks the Bitcoin node. `status` says the server answers, whatever `blocks_behind` is and whether its node answers: `node_silent_since` says that. While a block is being processed it reads the last published state; an empty index answers 503 `state_updating` at once. Answers are not cached.
     ///
     /// Endpoint: `GET /health`
     pub fn get_health(&self) -> Result<Health> {
@@ -3164,7 +3164,7 @@ impl BitviewClient {
 
     /// Sync status
     ///
-    /// How far the server's data is behind the Bitcoin chain: the last block it has indexed and the last one its node has seen. The server looks for a new block at its node every second, and no request asks the node. The two heights differ while a new block is being indexed; the answer is one snapshot.
+    /// How far the server's data is behind the Bitcoin chain: the last block it has indexed and the last one its node has seen. The server looks for a new block at its node every second, and no request asks the node. The two heights differ while a new block is being indexed; the answer is one snapshot. `node_silent_since` says since when the node answers nothing, null while it answers.
     ///
     /// Endpoint: `GET /api/server/sync`
     pub fn get_sync_status(&self) -> Result<SyncStatus> {

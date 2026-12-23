@@ -1,6 +1,6 @@
 use std::{
-    collections::HashSet, env, fmt::Display, fs, io, net::IpAddr, path::Path, process::exit,
-    result::Result as StdResult, str::FromStr,
+    collections::HashSet, env, fmt::Display, fs, io, net::IpAddr, path::{Path, PathBuf},
+    process::exit, result::Result as StdResult, str::FromStr,
 };
 
 use bitview_server::{
@@ -8,6 +8,7 @@ use bitview_server::{
     ServerConfig, SiteUrl,
 };
 use bitview_error::{Error, IoAt, Result};
+use bitview_logger::log_to;
 use bitview_reader::Reader;
 use bitview_rpc::ConnectArgs;
 use lexopt::{
@@ -16,6 +17,7 @@ use lexopt::{
 };
 use serde::Serialize;
 use serde_json::{Value, to_value};
+use tracing::warn;
 
 use crate::{
     RunConfig,
@@ -153,7 +155,7 @@ fn setting(key: &str) -> Option<&'static Setting> {
 }
 
 impl Config {
-    pub(crate) fn import() -> Result<RunConfig> {
+    pub(crate) fn import() -> Result<Self> {
         let (config, []) = Self::import_with([])?;
         Ok(config)
     }
@@ -162,7 +164,7 @@ impl Config {
     /// `--help` line: answers which were given, in the same order.
     pub fn import_with<const N: usize>(
         switches: [(&str, &str); N],
-    ) -> Result<(RunConfig, [bool; N])> {
+    ) -> Result<(Self, [bool; N])> {
         let mut given = [false; N];
         let (flags, dump) = Self::parse_args(&switches, &mut given)?;
 
@@ -184,10 +186,7 @@ impl Config {
             config.dump()?;
             exit(0);
         }
-        let runner = config.runner()?;
-        fs::create_dir_all(&runner.server.data_path).at(&runner.server.data_path)?;
-
-        Ok((runner, given))
+        Ok((config, given))
     }
 
     /// The flags' settings as given, in order, and whether `--dumpconfig` asks for the settings to be
@@ -406,24 +405,49 @@ impl Config {
         }
     }
 
-    /// Resolve everything a runner needs: the blocks directory must exist and
-    /// [`ConnectArgs::client`] must find RPC credentials.
-    fn runner(&self) -> Result<RunConfig> {
-        let connect_args = self.connect_args();
-        let client = connect_args.client()?;
-        let reader = Reader::connect(&connect_args, &client)?;
-        let data_path = match self.bitviewdir.as_deref() {
+    /// The data directory, made if missing: `bitviewdir`, else `~/.bitview` with the chain's
+    /// subdirectory.
+    fn data_path(&self, chain_subdir: &str) -> Result<PathBuf> {
+        let path = match self.bitviewdir.as_deref() {
             // Absolute, once: every reader of the path then spells it the same way (the stores
             // keep theirs absolute, and the disk usage leaves their directory out by path).
             Some(dir) => std::path::absolute(expand_home(dir))?,
             None => default_bitview_dir()
-                .map(|dir| dir.join(reader.chain().subdir))
+                .map(|dir| dir.join(chain_subdir))
                 .ok_or_else(|| {
                     Error::NotFound(
                         "no home directory to put ~/.bitview in: set --bitviewdir".into(),
                     )
                 })?,
         };
+        fs::create_dir_all(&path).at(&path)?;
+        Ok(path)
+    }
+
+    /// The chain's own log folder.
+    fn logs_in(&self, chain_subdir: &str) -> Result<PathBuf> {
+        let data_path = self.data_path(chain_subdir)?;
+        Ok(ServerConfig { data_path, ..ServerConfig::default() }.logs_path())
+    }
+
+    /// The log's folder where the port names the chain, before the node is asked anything: its answer
+    /// can take days. With a custom port, [`Self::connect`] opens the log.
+    pub fn logs_path(&self) -> Result<Option<PathBuf>> {
+        self.connect_args().chain().map(|chain| self.logs_in(chain.subdir)).transpose()
+    }
+
+    /// Resolve everything a runner needs: the blocks directory must exist and
+    /// [`ConnectArgs::client`] must find RPC credentials. Waits for the node to answer, and logs to
+    /// its chain's folder from there on.
+    pub fn connect(&self) -> Result<RunConfig> {
+        let connect_args = self.connect_args();
+        let client = connect_args.client()?;
+        log_to(&self.logs_in(client.chain()?.subdir)?)?;
+        let reader = Reader::connect(&connect_args, &client)?;
+        let data_path = self.data_path(reader.chain().subdir)?;
+        if self.auditfrom.is_some() {
+            warn!("auditfrom: {AUDITFROM_IGNORED}");
+        }
         Ok(RunConfig {
             reader,
             server: ServerConfig {
@@ -442,7 +466,6 @@ impl Config {
                 card_browser: self.cardbrowser.as_deref().map(expand_home),
             },
             cache_budget: self.cachebudget.unwrap_or(DEFAULT_CACHE_BUDGET),
-            ignored: self.auditfrom.as_ref().map(|_| format!("auditfrom: {AUDITFROM_IGNORED}")),
         })
     }
 }

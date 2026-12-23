@@ -55,8 +55,6 @@ pub struct RunConfig {
     pub server: ServerConfig,
     /// Bytes of the shared vector cache ([`DEFAULT_CACHE_BUDGET`] unless configured).
     pub cache_budget: usize,
-    /// A setting given that does nothing now, as logged once at start.
-    ignored: Option<String>,
 }
 
 /// Runs the Bitview daemon process with the supplied composition: reads the
@@ -67,21 +65,17 @@ where
     P: ComputePluginSet + ReadOnlyClone,
     P::ReadOnly: QueryPluginSet + 'static,
 {
-    let fd_limit = raise_fd_limit();
     let config = Config::import()?;
 
-    init(Some(&config.server.logs_path()))?;
-    if let Err(error) = fd_limit {
+    init(config.logs_path()?.as_deref())?;
+    if let Err(error) = raise_fd_limit() {
         warn!("Can't raise the open-file limit: {error}");
-    }
-    if let Some(ignored) = &config.ignored {
-        warn!("{ignored}");
     }
 
     let exit = Exit::new();
     exit.install_signal_handlers();
 
-    let result = run_with(config, exit.clone(), import);
+    let result = run_with(&config, exit.clone(), import);
     // The day log and `/api/server/logs` end with what ended the run; the caller's stderr line
     // covers a failure before logging started.
     if let Err(error) = &result {
@@ -99,8 +93,7 @@ where
 /// requires `CAP_SYS_RESOURCE` and would fail on containers and unprivileged
 /// macOS processes.
 ///
-/// Called before the [`Config`] import, whose reader sizes its open files by the limit, and so
-/// before logging starts: the caller logs the error.
+/// Called before [`Config::connect`], whose reader sizes its open files by the limit.
 pub fn raise_fd_limit() -> io::Result<()> {
     const TARGET_NOFILE: libc::rlim_t = 15_000;
     let mut limit = libc::rlimit {
@@ -122,10 +115,10 @@ pub fn raise_fd_limit() -> io::Result<()> {
     Ok(())
 }
 
-/// Runs one process-lifetime plugin composition with resolved settings and a
+/// Runs one process-lifetime plugin composition with its settings and a
 /// shutdown coordinator.
 fn run_with<P>(
-    config: RunConfig,
+    config: &Config,
     exit: Exit,
     mut import: impl FnMut(ImportContext<'_>, &Reader) -> bitview_error::Result<P>,
 ) -> Result<()>
@@ -137,8 +130,7 @@ where
         reader,
         server,
         cache_budget,
-        ignored: _,
-    } = config;
+    } = config.connect()?;
     let client = reader.client().clone();
     Budgeted::init_global(cache_budget)?;
     let import_context = ImportContext::new(&server.data_path, &exit);

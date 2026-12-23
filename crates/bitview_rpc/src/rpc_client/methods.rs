@@ -10,7 +10,10 @@ use bitcoin::{
     consensus::encode,
 };
 use bitview_error::{Error, Result};
-use bitview_primitives::{Bitcoin, BlockHash, FeeRate, Height, MempoolEntryInfo, Sats, TxOut, Txid, Vout};
+use bitview_primitives::{
+    Bitcoin, BlockHash, Chain, FeeRate, Height, MempoolEntryInfo, Sats, Timestamp, TxOut, Txid,
+    Vout,
+};
 use serde_json::{from_str, json, value::RawValue};
 use tracing::{debug, info, warn};
 
@@ -346,6 +349,22 @@ impl Client {
 
     fn get_blockchain_info(&self) -> Result<GetBlockchainInfo> {
         self.0.call_with_retry("getblockchaininfo", &NO_ARGS)
+    }
+
+    /// Since when the node leaves calls unanswered, `None` while it answers: as the last call found
+    /// it, without asking.
+    pub fn silent_since(&self) -> Option<Timestamp> {
+        self.0.silent_since()
+    }
+
+    /// Whether the node deletes old block files.
+    pub fn is_pruned(&self) -> Result<bool> {
+        Ok(self.get_blockchain_info()?.pruned)
+    }
+
+    /// The chain of [`Self::get_network`].
+    pub fn chain(&self) -> Result<&'static Chain> {
+        self.get_network().map(Chain::for_network)
     }
 
     /// Bitcoin network the connected node is running on, derived from

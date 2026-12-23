@@ -5,7 +5,7 @@
 use std::{fs::File, io, mem, os::unix::fs::FileExt, path::Path, sync::Arc, thread};
 
 use bitcoin::block::Header;
-use bitview_error::{Error, Result};
+use bitview_error::{Error, IoAt, Result};
 use bitview_primitives::{BlkPosition, BlockHash, Height, ReadBlock};
 use crossbeam_channel::{Receiver, Sender, bounded};
 use rustc_hash::FxHashMap;
@@ -146,10 +146,22 @@ fn locate(
     if located.hop(files[first..].iter().chain(&files[..first]).copied(), 0)? {
         return Ok(());
     }
-    Err(Error::NotFound(format!(
-        "Block {} is in none of the blk files",
-        *canonical.start + located.next
-    )))
+    let missing = *canonical.start + located.next;
+    Err(if missing > 0 {
+        Error::NotFound(format!("Block {missing} is in none of the blk files"))
+    } else if reader.client.is_pruned()? {
+        Error::NotFound("Bitcoin Core is pruned: it has deleted the first blocks, and Bitview needs every one. Turn pruning off, in its app's options or as prune in bitcoin.conf, then start it once with -reindex (the app offers that by itself): it downloads them again".into())
+    } else {
+        not_in(&reader.blocks_dir)
+    })
+}
+
+/// The first block isn't in `dir`, of a node that keeps every one.
+pub fn not_in(dir: &Path) -> Error {
+    Error::NotFound(format!(
+        "The first block isn't in {}: Bitcoin Core keeps its block files elsewhere. Set blocksdir to the folder that holds blk00000.dat",
+        dir.display()
+    ))
 }
 
 /// Where in `files` to hop from for the blocks after one mined at `anchor_time`: a file whose
@@ -162,7 +174,7 @@ fn first_file(
     xor_bytes: XORBytes,
     magic: [u8; 4],
     anchor_time: u32,
-) -> io::Result<usize> {
+) -> Result<usize> {
     let mut low = 0;
     let mut high = files.len();
     while low < high {
@@ -179,7 +191,7 @@ fn first_file(
 }
 
 /// The header time of a blk file's first block, `None` while it holds none.
-fn first_block_time(path: &Path, xor_bytes: XORBytes, magic: [u8; 4]) -> io::Result<Option<u32>> {
+fn first_block_time(path: &Path, xor_bytes: XORBytes, magic: [u8; 4]) -> Result<Option<u32>> {
     let Some(file) = open(path)? else {
         return Ok(None);
     };
@@ -191,11 +203,10 @@ fn first_block_time(path: &Path, xor_bytes: XORBytes, magic: [u8; 4]) -> io::Res
 
 /// `None` for a file that is gone, pruned since it was listed: its blocks, if any were needed,
 /// are reported missing.
-fn open(path: &Path) -> io::Result<Option<File>> {
+fn open(path: &Path) -> Result<Option<File>> {
     match File::open(path) {
-        Ok(file) => Ok(Some(file)),
         Err(e) if e.kind() == io::ErrorKind::NotFound => Ok(None),
-        Err(e) => Err(e),
+        file => Ok(Some(file.at(path)?)),
     }
 }
 

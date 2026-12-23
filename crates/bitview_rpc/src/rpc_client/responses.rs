@@ -50,6 +50,8 @@ pub struct GetBlockchainInfo {
     pub headers: i64,
     /// The node's estimate of its block and undo files' bytes.
     pub size_on_disk: u64,
+    /// Whether the node deletes old block files.
+    pub pruned: bool,
     /// Core's own word on whether it is still in its initial block download: true while its best chain's work is below
     /// the minimum or its tip is older than `-maxtipage` (a day), and so through its headers presync, where `headers`
     /// and `blocks` are both 0. Once false it stays false until Core restarts.

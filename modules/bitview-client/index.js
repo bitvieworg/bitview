@@ -905,6 +905,9 @@
  * @property {Height} tipHeight - Height of the Bitcoin node's chain tip, as the server last saw it (it looks for a new tip
  *   every second)
  * @property {Height} blocksBehind - Number of blocks behind the tip
+ * @property {?string} nodeSilentSince - Since when the Bitcoin node answers none of the server's calls (ISO 8601): the time of the
+ *   first, once it has waited 5 seconds. Null while it answers. Until it does again, `tip_height`
+ *   and `blocks_behind` are as it last gave them
  * @property {string} lastIndexedAt - Human-readable timestamp of the last indexed block (ISO 8601)
  * @property {Timestamp} lastIndexedAtUnix - Unix timestamp of the last indexed block
  */
@@ -1664,6 +1667,9 @@
  * @property {Height} tipHeight - Height of the Bitcoin node's chain tip, as the server last saw it (it looks for a new tip
  *   every second)
  * @property {Height} blocksBehind - Number of blocks behind the tip
+ * @property {?string} nodeSilentSince - Since when the Bitcoin node answers none of the server's calls (ISO 8601): the time of the
+ *   first, once it has waited 5 seconds. Null while it answers. Until it does again, `tip_height`
+ *   and `blocks_behind` are as it last gave them
  * @property {string} lastIndexedAt - Human-readable timestamp of the last indexed block (ISO 8601)
  * @property {Timestamp} lastIndexedAtUnix - Unix timestamp of the last indexed block
  */
@@ -8344,7 +8350,7 @@ class BitviewClient extends BitviewClientBase {
   VERSION = "v0.14.0";
 
   /** The client's content stamp: the SHA-256 of `core.js`, then this file with this value empty, so any other byte of either changes it. */
-  static HASH = "d85f6870d58dcaf508f2a1fd891b51c6736ec17f1a4986b3c121ddb94e6fbdf4";
+  static HASH = "279486695bf11be945dc67eb88335e7eef24a721e785669bb8ab65d9d3c645fa";
 
   INDEXES = /** @type {const} */ ([
     "minute10",
@@ -9180,7 +9186,7 @@ class BitviewClient extends BitviewClientBase {
   /**
    * Health check
    *
-   * Whether the server is up, with its version, its uptime and how far its data is behind the chain. That last part is the answer of `GET /api/server/sync`. No request asks the Bitcoin node. `status` says the server answers, whatever `blocks_behind` is. While a block is being processed it reads the last published state; an empty index answers 503 `state_updating` at once. Answers are not cached.
+   * Whether the server is up, with its version, its uptime and how far its data is behind the chain. That last part is the answer of `GET /api/server/sync`. No request asks the Bitcoin node. `status` says the server answers, whatever `blocks_behind` is and whether its node answers: `node_silent_since` says that. While a block is being processed it reads the last published state; an empty index answers 503 `state_updating` at once. Answers are not cached.
    *
    * Endpoint: `GET /health`
    * @param {object} [options]
@@ -9216,7 +9222,7 @@ class BitviewClient extends BitviewClientBase {
   /**
    * Sync status
    *
-   * How far the server's data is behind the Bitcoin chain: the last block it has indexed and the last one its node has seen. The server looks for a new block at its node every second, and no request asks the node. The two heights differ while a new block is being indexed; the answer is one snapshot.
+   * How far the server's data is behind the Bitcoin chain: the last block it has indexed and the last one its node has seen. The server looks for a new block at its node every second, and no request asks the node. The two heights differ while a new block is being indexed; the answer is one snapshot. `node_silent_since` says since when the node answers nothing, null while it answers.
    *
    * Endpoint: `GET /api/server/sync`
    * @param {object} [options]

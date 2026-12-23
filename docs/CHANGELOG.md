@@ -123,6 +123,9 @@ All notable changes to Bitview will be documented in this file.
 
 - An unknown transaction's 404 says "Transaction not found: this server's node doesn't see it": another node may still have
   it waiting. Its code stays `unknown_txid`.
+- `/health` and `/api/server/sync` say since when Bitcoin Core answers nothing: `node_silent_since`, the time of the
+  first call it left unanswered, once that is 5 seconds ago; null while it answers. Until it does again, `tip_height` and
+  `blocks_behind` are its last known.
 - `/api/utxo-set` and `/api/utxo-set/{point}` take `?index=`, a time period (`day1`, `week1`, `month1`, `year1`, ...),
   `halving_epoch` or `difficulty_epoch`: `origins` then has one entry per period, what is still unspent of the coins
   created in it, 0 for a period without any. Entries line up with the series at that index (`day1`'s first is 1 January
@@ -193,6 +196,15 @@ All notable changes to Bitview will be documented in this file.
 - Rust client: `take(n)` sets the request’s `limit` and leaves the range’s end alone. A `skip` after it keeps its count
   (`range(0..100).take(3).skip(10)` asked for nothing and now answers 3 values), and a later `take` replaces an
   earlier one.
+- A start with nothing answering where Bitcoin Core is looked for says so after five seconds, in the terminal and the log, with the
+  address and what to set, then goes on by itself once it answers. It printed nothing, for up to 11 days.
+- A start without the first block ends with the reason: the node is pruned, or its blocks are in another folder than the
+  one it names. It ended with "bedrock compute: data unavailable" for both.
+- Bitcoin Core's folder, block files or cookie closed to the user Bitview runs as: the error names the file and says
+  "Permission denied". It said that no cookie was there, that the folder wasn't a blocks directory, or "bedrock compute:
+  data unavailable".
+- What stops a start before the server is up (no login, a login refused, no blocks folder) is in the log too. With an
+  `rpcport` of your own, the log begins once Bitcoin Core has said which chain it runs.
 - The pages' reader: a time limit counts only while nothing arrives, starting again at each piece of an answer. A page no
   longer waits for good on an answer that stalls partway, and the error names the address.
 - An empty page of `/api/address/{address}/txs/chain/{after_txid}`, asked for while `after_txid` waits in the mempool, has

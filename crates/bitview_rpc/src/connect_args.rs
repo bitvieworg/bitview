@@ -4,7 +4,7 @@ use std::{
     path::{Path, PathBuf},
 };
 
-use bitview_error::{Error, Result};
+use bitview_error::{Error, IoAt, Result};
 use bitview_primitives::Chain;
 
 use crate::{Auth, Client};
@@ -66,6 +66,12 @@ impl ConnectArgs {
         }
     }
 
+    /// The chain a default port names, before the node says its own; a custom port names none.
+    pub fn chain(&self) -> Option<&'static Chain> {
+        let port = self.rpcport.unwrap_or(Chain::MAIN.rpc_port);
+        Chain::ALL.iter().find(|chain| chain.rpc_port == port)
+    }
+
     /// Relative cookie paths are inside the chain's data directory, like `bitcoin-cli`'s. A default
     /// port names its chain; a custom one names none, so the data directory's own cookie comes
     /// first, as on mainnet, and else the one chain subdirectory holding one.
@@ -78,8 +84,7 @@ impl ConnectArgs {
             return Ok(relative.to_owned());
         }
         let base = self.bitcoin_dir()?;
-        let port = self.rpcport.unwrap_or(Chain::MAIN.rpc_port);
-        if let Some(chain) = Chain::ALL.iter().find(|chain| chain.rpc_port == port) {
+        if let Some(chain) = self.chain() {
             return Ok(base.join(chain.subdir).join(relative));
         }
         let own = base.join(relative);
@@ -108,7 +113,7 @@ impl ConnectArgs {
             )),
             _ => {
                 let cookie = self.cookie_path()?;
-                cookie.is_file().then_some(Auth::CookieFile(cookie))
+                cookie.try_exists().at(&cookie)?.then_some(Auth::CookieFile(cookie))
             }
         })
     }

@@ -45,6 +45,8 @@ pub enum HttpError {
     Malformed(&'static str),
     /// The cookie could not be re-read after the node rejected the current one.
     Cookie(io::Error),
+    /// The node took the request, and a read or write outlasted its time.
+    Late,
     Io(io::Error),
 }
 
@@ -53,6 +55,7 @@ impl fmt::Display for HttpError {
         match self {
             Self::Status(code) => write!(f, "node answered HTTP {code}"),
             Self::Malformed(what) => write!(f, "malformed node response: {what}"),
+            Self::Late => f.write_str("the node took the call but gave no answer in time"),
             Self::Cookie(error) | Self::Io(error) => error.fmt(f),
         }
     }
@@ -60,7 +63,8 @@ impl fmt::Display for HttpError {
 
 impl From<io::Error> for HttpError {
     fn from(error: io::Error) -> Self {
-        Self::Io(error)
+        // What a socket's own timeout reads as.
+        if error.kind() == ErrorKind::WouldBlock { Self::Late } else { Self::Io(error) }
     }
 }
 
@@ -87,6 +91,11 @@ impl Http {
             authorization: RwLock::new(authorization),
             idle: Mutex::new(Vec::new()),
         })
+    }
+
+    /// Where the node is asked, `host:port`.
+    pub fn address(&self) -> &str {
+        &self.endpoint.authority
     }
 
     /// Sends `payload` as JSON on a pooled socket and reads the answer's JSON.

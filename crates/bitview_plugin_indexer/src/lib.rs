@@ -659,6 +659,8 @@ impl Indexer {
             }
             let block = match block {
                 Ok(block) => block,
+                // Without a first block there is nothing to compute.
+                Err(e) if lengths.height.is_zero() => return Err(e),
                 Err(e) => {
                     // A chain break, parse failure or missing block: the blocks indexed so far
                     // are saved below and the next update resumes after them.

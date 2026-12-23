@@ -2,12 +2,10 @@
 
 use std::{backtrace::Backtrace, env, io, panic, path::Path};
 
-use file::LogFile;
 pub use file::log_file_date;
 pub use format::{MalformedRequestLine, RequestLine};
 use layer::Logger;
-pub use layer::register_hook;
-use retention::delete_old_daily;
+pub use layer::{log_to, register_hook};
 pub use tail::{Line, Recent, recent, started};
 use tracing::{error, field};
 use tracing_log::LogTracer;
@@ -25,9 +23,9 @@ mod tail;
 
 /// Initialize the global tracing subscriber, which writes colorized lines to the console.
 ///
-/// If `dir` is `Some`, it also writes each day's lines to `YYYY-MM-DD.txt` in that directory. The
-/// directory is created if it does not exist, and its log files older than 7 days are deleted at
-/// start, then once a day.
+/// If `dir` is `Some`, it also writes each day's lines to `YYYY-MM-DD.txt` in that directory; one
+/// known only later is given to [`log_to`]. The directory is created if it does not exist, and its
+/// log files older than 7 days are deleted at start, then once a day.
 pub fn init(dir: Option<&Path>) -> io::Result<()> {
     init_with_default_level(
         dir,
@@ -85,13 +83,9 @@ pub fn init_with_default_level(dir: Option<&Path>, default_level: LevelFilter) -
         }
     };
 
-    let file = dir.map(LogFile::new).transpose()?;
-    TracingSubscriberRegistry()
-        .with(filter)
-        .with(Logger { file })
-        .init();
+    TracingSubscriberRegistry().with(filter).with(Logger).init();
     if let Some(dir) = dir {
-        delete_old_daily(dir);
+        log_to(dir)?;
     }
 
     install_panic_hook();

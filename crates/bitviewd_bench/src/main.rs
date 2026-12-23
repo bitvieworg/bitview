@@ -25,24 +25,16 @@ fn main() -> ExitCode {
 }
 
 fn run() -> Result<()> {
-    let fd_limit = raise_fd_limit();
-    let (
-        RunConfig {
-            reader,
-            server,
-            cache_budget,
-            ..
-        },
-        [skip_serial_recompute],
-    ) = Config::import_with([(
+    let (config, [skip_serial_recompute]) = Config::import_with([(
         "skip-serial-recompute",
         "End after the timed sync, without the serial recompute",
     )])?;
-    Budgeted::init_global(cache_budget)?;
-    init(Some(&server.logs_path()))?;
-    if let Err(error) = fd_limit {
+    init(config.logs_path()?.as_deref())?;
+    if let Err(error) = raise_fd_limit() {
         warn!("Can't raise the open-file limit: {error}");
     }
+    let RunConfig { reader, server, cache_budget } = config.connect()?;
+    Budgeted::init_global(cache_budget)?;
     let data_path = server.data_path;
     let client = reader.client();
     client.wait_for_synced_node()?;

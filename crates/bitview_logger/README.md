@@ -9,6 +9,7 @@ thread of their own, so however long a process runs, busy or quiet, it keeps abo
 
 Default filters turn off bitcoin, tracing, aide and tower_http; fjall and lsm_tree are kept up to warnings.
 `register_hook` installs the process's single hook, which receives every event the filter admits.
+`log_to` is for a directory known only after `init`.
 
 The last 1,000 lines stay in memory: `recent` returns them, or those after a given line. Each line
 has a `seq` counting the process's lines from 0, so a reader asking again gets each line once, and

@@ -2344,7 +2344,7 @@
       "tool": {
         "name": "get_health",
         "title": "Health check",
-        "description": "Bitcoin: Whether the server is up, with its version, its uptime and how far its data is behind the chain. That last part is the answer of `get_sync_status`. No request asks the Bitcoin node. `status` says the server answers, whatever `blocks_behind` is. While a block is being processed it reads the last published state; an empty index answers 503 `state_updating` at once. Answers are not cached.",
+        "description": "Bitcoin: Whether the server is up, with its version, its uptime and how far its data is behind the chain. That last part is the answer of `get_sync_status`. No request asks the Bitcoin node. `status` says the server answers, whatever `blocks_behind` is and whether its node answers: `node_silent_since` says that. While a block is being processed it reads the last published state; an empty index answers 503 `state_updating` at once. Answers are not cached.",
         "inputSchema": {
           "type": "object",
           "properties": {},
@@ -4158,7 +4158,7 @@
       "tool": {
         "name": "get_sync_status",
         "title": "Sync status",
-        "description": "Bitcoin: How far the server's data is behind the Bitcoin chain: the last block it has indexed and the last one its node has seen. The server looks for a new block at its node every second, and no request asks the node. The two heights differ while a new block is being indexed; the answer is one snapshot.",
+        "description": "Bitcoin: How far the server's data is behind the Bitcoin chain: the last block it has indexed and the last one its node has seen. The server looks for a new block at its node every second, and no request asks the node. The two heights differ while a new block is being indexed; the answer is one snapshot. `node_silent_since` says since when the node answers nothing, null while it answers.",
         "inputSchema": {
           "type": "object",
           "properties": {},

@@ -1,5 +1,5 @@
 use std::{
-    fmt,
+    fmt, mem,
     result::Result as StdResult,
     sync::atomic::{AtomicU64, Ordering},
     thread::sleep,
@@ -7,6 +7,8 @@ use std::{
 };
 
 use bitview_error::{Error, Result, RpcError};
+use bitview_primitives::Timestamp;
+use parking_lot::Mutex;
 use serde::{Deserialize, Serialize, de::DeserializeOwned};
 use serde_json::{
     from_str,
@@ -24,6 +26,9 @@ use crate::Auth;
 /// Retries of a call or batch before it gives up: about 11.6 days at one per second.
 const MAX_RETRIES: usize = 1_000_000;
 const RETRY_DELAY: Duration = Duration::from_secs(1);
+/// How long the node leaves every call unanswered before it counts as silent: a shorter gap is a full
+/// queue or a slow call.
+const SILENCE: Duration = Duration::from_secs(5);
 /// Core's answer to every call while it loads.
 const RPC_IN_WARMUP: i32 = -28;
 
@@ -32,6 +37,24 @@ pub struct ClientInner {
     http: Http,
     /// The next request's id.
     next_id: AtomicU64,
+    answers: Mutex<Answers>,
+}
+
+/// What the node does with what it is asked, whoever asks.
+#[derive(Debug, Default)]
+struct Answers {
+    /// When it was first asked something since its last answer.
+    asked: Option<(Timestamp, Instant)>,
+    /// Whether the log says it is waited for.
+    said: bool,
+}
+
+impl Answers {
+    /// (Counted from a question, not from the last answer: a server busy computing asks nothing.)
+    fn silent_since(&self) -> Option<Timestamp> {
+        let (time, asked) = self.asked?;
+        (asked.elapsed() >= SILENCE).then_some(time)
+    }
 }
 
 impl ClientInner {
@@ -39,6 +62,7 @@ impl ClientInner {
         Ok(Self {
             http: Http::new(url, &auth)?,
             next_id: AtomicU64::new(1),
+            answers: Mutex::default(),
         })
     }
 
@@ -73,7 +97,7 @@ impl ClientInner {
         P: Serialize + ?Sized,
     {
         let raw = to_raw_value(args)?;
-        retrying(method, || self.call(method, &raw, None))
+        self.retrying(method, || self.call(method, &raw, None))
     }
 
     /// One call, never retried, given up at `deadline`.
@@ -98,7 +122,7 @@ impl ClientInner {
             .map(|(method, params)| self.request(method, params))
             .collect();
         debug_assert!(!requests.is_empty(), "an empty batch asks the node nothing");
-        retrying(format_args!("batch {label}"), || {
+        self.retrying(format_args!("batch {label}"), || {
             unless_warming_up(in_request_order(&requests, self.http.post(&requests)?)?)
         })
     }
@@ -163,6 +187,76 @@ impl ClientInner {
             .map(raw_result)
             .collect())
     }
+
+    /// Runs `op` until it answers, one second apart while it fails in a way that can pass
+    /// (`is_retriable`).
+    fn retrying<T>(
+        &self,
+        label: impl fmt::Display,
+        mut op: impl FnMut() -> StdResult<T, CallError>,
+    ) -> Result<T> {
+        let began = Instant::now();
+        let mut alone = false;
+        for attempt in 0..=MAX_RETRIES {
+            if attempt > 0 {
+                debug!("Retrying Bitcoin Core RPC {label} (attempt {attempt}/{MAX_RETRIES})");
+                sleep(RETRY_DELAY);
+            }
+            self.answers.lock().asked.get_or_insert_with(|| (Timestamp::now(), Instant::now()));
+            match op() {
+                Err(e) if is_retriable(&e) => {
+                    // (Twice the silence: a node that stopped has left everyone unanswered by then.)
+                    if !self.is_silent(&e) && !alone && began.elapsed() >= 2 * SILENCE {
+                        warn!("Bitcoin Core RPC {label} failed: {e}; retrying");
+                        alone = true;
+                    }
+                }
+                answer => {
+                    self.answered();
+                    if alone {
+                        info!("Bitcoin Core RPC {label} succeeded after {attempt} retries");
+                    }
+                    return Ok(answer?);
+                }
+            }
+        }
+        warn!("Bitcoin Core RPC {label} failed after {} attempts", MAX_RETRIES + 1);
+        Err(retries_exhausted())
+    }
+
+    /// Whether the node answers nobody, a call having failed with `error`. What is waited for is then said,
+    /// once for all callers until it answers one.
+    fn is_silent(&self, error: &CallError) -> bool {
+        let mut answers = self.answers.lock();
+        if answers.silent_since().is_none() {
+            return false;
+        }
+        if mem::replace(&mut answers.said, true) {
+            return true;
+        }
+        drop(answers);
+        let address = self.http.address();
+        match error {
+            CallError::Http(HttpError::Io(error)) => warn!(
+                "Waiting for Bitcoin Core: nothing answers at {address} ({error}). Start it with \"Enable RPC server\" turned on in its app's options, or with server=1 in bitcoin.conf; if it runs elsewhere, set rpcconnect and rpcport"
+            ),
+            CallError::Http(error) => warn!("Waiting for Bitcoin Core at {address}: {error}"),
+            CallError::Node(RpcError { message, .. }) | CallError::Answer(message) => {
+                warn!("Waiting for Bitcoin Core at {address}: {message}");
+            }
+        }
+        true
+    }
+
+    fn answered(&self) {
+        if mem::take(&mut *self.answers.lock()).said {
+            info!("Bitcoin Core answers");
+        }
+    }
+
+    pub fn silent_since(&self) -> Option<Timestamp> {
+        self.answers.lock().silent_since()
+    }
 }
 
 /// Moves one batch item's result out of its response: the raw JSON is neither parsed nor copied.
@@ -172,36 +266,6 @@ fn raw_result(response: Option<Response>) -> Result<Box<RawValue>> {
         Some(error) => Err(Error::Rpc(error)),
         None => Ok(response.result.unwrap_or_else(|| RawValue::NULL.to_owned())),
     }
-}
-
-/// Runs `op` until it answers, one second apart while it fails in a way that can pass
-/// (`is_retriable`), and logs the first failure and a late success once each.
-fn retrying<T>(
-    label: impl fmt::Display,
-    mut op: impl FnMut() -> StdResult<T, CallError>,
-) -> Result<T> {
-    for attempt in 0..=MAX_RETRIES {
-        if attempt > 0 {
-            debug!("Retrying Bitcoin Core RPC {label} (attempt {attempt}/{MAX_RETRIES})");
-            sleep(RETRY_DELAY);
-        }
-        match op() {
-            Ok(value) => {
-                if attempt > 0 {
-                    info!("Bitcoin Core RPC {label} succeeded after {attempt} retries");
-                }
-                return Ok(value);
-            }
-            Err(e) if is_retriable(&e) => {
-                if attempt == 0 {
-                    warn!("Bitcoin Core RPC {label} failed: {e}; retrying");
-                }
-            }
-            Err(e) => return Err(e.into()),
-        }
-    }
-    warn!("Bitcoin Core RPC {label} failed after {} attempts", MAX_RETRIES + 1);
-    Err(retries_exhausted())
 }
 
 /// A warming-up node answers every item with `RPC_IN_WARMUP`, which then fails the batch, to be
@@ -242,7 +306,7 @@ fn is_retriable(error: &CallError) -> bool {
         CallError::Node(error) => error.code == RPC_IN_WARMUP,
         CallError::Http(HttpError::Status(408 | 429)) => true,
         CallError::Http(HttpError::Status(code)) => !(400..500).contains(code),
-        CallError::Http(HttpError::Malformed(_) | HttpError::Io(_)) => true,
+        CallError::Http(HttpError::Malformed(_) | HttpError::Late | HttpError::Io(_)) => true,
         CallError::Http(HttpError::Cookie(_)) | CallError::Answer(_) => false,
     }
 }

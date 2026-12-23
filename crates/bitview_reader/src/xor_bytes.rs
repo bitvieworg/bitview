@@ -1,6 +1,6 @@
 use std::{fs, io::ErrorKind, path::Path};
 
-use bitview_error::{Error, Result};
+use bitview_error::{Error, IoAt, Result};
 use derive_more::Deref;
 
 pub(crate) const XOR_LEN: usize = 8;
@@ -25,10 +25,10 @@ impl XORBytes {
     /// The mask in `<dir>/xor.dat`: `None` when the file is missing, an error when it is
     /// unreadable or not `XOR_LEN` bytes long.
     pub fn read(dir: &Path) -> Result<Option<Self>> {
-        let bytes = match fs::read(dir.join("xor.dat")) {
-            Ok(bytes) => bytes,
+        let path = dir.join("xor.dat");
+        let bytes = match fs::read(&path) {
             Err(error) if error.kind() == ErrorKind::NotFound => return Ok(None),
-            Err(error) => return Err(error.into()),
+            read => read.at(&path)?,
         };
         <[u8; XOR_LEN]>::try_from(bytes)
             .map(|mask| Some(Self(mask)))

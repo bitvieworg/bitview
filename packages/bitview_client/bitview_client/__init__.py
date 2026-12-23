@@ -709,6 +709,7 @@ class SyncStatus(TypedDict):
         computed_height: Height of the last computed block (series)
         tip_height: Height of the Bitcoin node's chain tip, as the server last saw it (it looks for a new tip every second)
         blocks_behind: Number of blocks behind the tip
+        node_silent_since: Since when the Bitcoin node answers none of the server's calls (ISO 8601): the time of the first, once it has waited 5 seconds. Null while it answers. Until it does again, `tip_height` and `blocks_behind` are as it last gave them
         last_indexed_at: Human-readable timestamp of the last indexed block (ISO 8601)
         last_indexed_at_unix: Unix timestamp of the last indexed block
     """
@@ -716,6 +717,7 @@ class SyncStatus(TypedDict):
     computed_height: Height
     tip_height: Height
     blocks_behind: Height
+    node_silent_since: Optional[str]
     last_indexed_at: str
     last_indexed_at_unix: Timestamp
 
@@ -903,6 +905,7 @@ class Health(TypedDict):
         computed_height: Height of the last computed block (series)
         tip_height: Height of the Bitcoin node's chain tip, as the server last saw it (it looks for a new tip every second)
         blocks_behind: Number of blocks behind the tip
+        node_silent_since: Since when the Bitcoin node answers none of the server's calls (ISO 8601): the time of the first, once it has waited 5 seconds. Null while it answers. Until it does again, `tip_height` and `blocks_behind` are as it last gave them
         last_indexed_at: Human-readable timestamp of the last indexed block (ISO 8601)
         last_indexed_at_unix: Unix timestamp of the last indexed block
     """
@@ -916,6 +919,7 @@ class Health(TypedDict):
     computed_height: Height
     tip_height: Height
     blocks_behind: Height
+    node_silent_since: Optional[str]
     last_indexed_at: str
     last_indexed_at_unix: Timestamp
 
@@ -7017,7 +7021,7 @@ class BitviewClient(BitviewClientBase):
     def get_health(self) -> Health:
         """Health check.
 
-        Whether the server is up, with its version, its uptime and how far its data is behind the chain. That last part is the answer of `GET /api/server/sync`. No request asks the Bitcoin node. `status` says the server answers, whatever `blocks_behind` is. While a block is being processed it reads the last published state; an empty index answers 503 `state_updating` at once. Answers are not cached.
+        Whether the server is up, with its version, its uptime and how far its data is behind the chain. That last part is the answer of `GET /api/server/sync`. No request asks the Bitcoin node. `status` says the server answers, whatever `blocks_behind` is and whether its node answers: `node_silent_since` says that. While a block is being processed it reads the last published state; an empty index answers 503 `state_updating` at once. Answers are not cached.
 
         Endpoint: `GET /health`"""
         return self.get_json('/health')
@@ -7033,7 +7037,7 @@ class BitviewClient(BitviewClientBase):
     def get_sync_status(self) -> SyncStatus:
         """Sync status.
 
-        How far the server's data is behind the Bitcoin chain: the last block it has indexed and the last one its node has seen. The server looks for a new block at its node every second, and no request asks the node. The two heights differ while a new block is being indexed; the answer is one snapshot.
+        How far the server's data is behind the Bitcoin chain: the last block it has indexed and the last one its node has seen. The server looks for a new block at its node every second, and no request asks the node. The two heights differ while a new block is being indexed; the answer is one snapshot. `node_silent_since` says since when the node answers nothing, null while it answers.
 
         Endpoint: `GET /api/server/sync`"""
         return self.get_json('/api/server/sync')
