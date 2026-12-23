@@ -4,6 +4,7 @@
 import { FACE, clean, part, put as box, write } from "./canvas.js";
 import { at } from "./data.js";
 import { finger } from "./finger.js";
+import { whole } from "./story.js";
 /** @typedef {import("./data.js").Vintage} Vintage @typedef {import("./poster.js").Box} Box */
 
 const GAP = 3, FOOT = 40; // between two years’ lines, and the scale under them all
@@ -12,8 +13,8 @@ const row = (w) => Math.max(30, Math.round(w * 0.066 + Math.max(6, w * 0.01)));
 const PLAIN = `600 13px ${FACE}`;
 const EARLY = 2011; // until a year is picked, the last poster tells of the first three
 
-/** @param {{ years: Vintage[], ended: Vintage[], now: number, tint: (i: number, light: number) => string, inks: string[], percent: (part: number) => number, amount: (v: number) => string, picked: () => Vintage | undefined, dollars: (v: number) => string, unpriced: (y: Vintage) => number, ask: () => void, pick: (y: Vintage | undefined) => void }} page */
-export function lists({ years, ended, now, tint: shade, inks, percent, amount, picked, dollars, unpriced, ask, pick }) {
+/** @param {{ years: Vintage[], ended: Vintage[], now: number, tint: (i: number, light: number) => string, inks: string[], percent: (part: number) => number, amount: (v: number) => string, picked: () => Vintage | undefined, unpriced: (y: Vintage) => number, ask: () => void, pick: (y: Vintage | undefined) => void }} page */
+export function lists({ years, ended, now, tint: shade, inks, percent, amount, picked, unpriced, ask, pick }) {
   const compare = part(".compare"), prices = part(".prices"), since = part(".since"), send = /** @type {HTMLButtonElement} */ (since.el.querySelector("button"));
   const MOST = Math.min(10, Math.floor((now - ended[0].ends) / 12)); // the oldest age on the scale, in years
   let age = Math.min(24, MOST * 12); // months since a year ended
@@ -64,7 +65,7 @@ export function lists({ years, ended, now, tint: shade, inks, percent, amount, p
   }
 
   const known = years.filter((y) => y.left && y.cost && y.change !== null && !unpriced(y)), today = known.length ? Number(known[0].cost) * (1 + Number(known[0].change)) : 0;
-  const plain = (/** @type {number} */ v) => dollars(v).replace(/\.\d+$/, "");
+  const plain = (/** @type {number} */ v) => "$" + whole(v);
   let line = 30; // a row of either list, both as wide
   const none = years.filter(unpriced).map((y) => (unpriced(y) === 1 ? String(y.year) : `${unpriced(y) > 0.5 ? "most" : "part"} of ${y.year}`));
   const absent = years.filter((y) => y.left && y.cost == null).map((y) => y.year);
