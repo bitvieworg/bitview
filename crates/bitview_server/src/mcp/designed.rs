@@ -12,7 +12,7 @@ use std::{
 
 use axum::http::StatusCode;
 use bitview_primitives::{Date, Index};
-use bitview_query::{Figure, Formula, grouped, row_key, row_key_name};
+use bitview_query::{ADDRESS_HISTORY_ROWS, Figure, Formula, grouped, row_key, row_key_name};
 use bitview_api::RangeIndex;
 use bitview_primitives::{Timestamp, chain};
 use futures_util::future::try_join_all;
@@ -189,8 +189,9 @@ const TX: [Part; 8] = [
     Part { name: "first_seen", operation: "get_transaction_times", read: Read::Asked },
 ];
 
-const ADDRESS: [Part; 5] = [
+const ADDRESS: [Part; 6] = [
     Part { name: "address", operation: "get_address", read: Read::Always },
+    Part { name: "history", operation: "get_address_history", read: Read::Asked },
     Part { name: "txs", operation: "get_address_txs", read: Read::Asked },
     Part { name: "utxos", operation: "get_address_utxos", read: Read::Asked },
     Part { name: "mempool", operation: "get_address_mempool_txs", read: Read::Asked },
@@ -342,13 +343,21 @@ pub static TOOLS: [Tool; 11] = [
         name: "get_address",
         title: "Get an address",
         description: "Bitcoin: One address (or a P2PK output's hex public key): its funded and spent totals and \
-                      counts, confirmed and in the mempool. `include` adds its transactions newest first (50, then \
-                      from `after_txid`), its unspent outputs, its mempool transactions, or whether and why its \
+                      counts, confirmed and in the mempool. `include` adds its `history` (a row per payment, newest \
+                      first: when, the change, the balance after it, dollars by Bitview's own estimate), its whole \
+                      transactions newest first (50, then from `after_txid`), its unspent outputs, its mempool transactions, or whether and why its \
                       public key is exposed (when it isn't, `unchecked` names where it could still be on show).",
         arguments: &[&[
             optional("address", Shape::Text, "").required(),
             optional("include", Shape::Include(&[&ADDRESS]), ""),
-            optional("after_txid", Shape::Txid, "With `txs`: continue after this transaction.").passed_as("after_txid"),
+            optional("after_txid", Shape::Txid, "With `history` or `txs`: continue after this transaction.")
+                .passed_as("after_txid"),
+            optional("start", Shape::Point, "With `history`: from this block on, a height or a date `YYYY-MM-DD`.")
+                .passed_as("start"),
+            optional("end", Shape::Point, "With `history`: up to this block or date, not included.").passed_as("end"),
+            optional("limit", Shape::Count(1, Some(ADDRESS_HISTORY_ROWS as i64)), "With `history`: how many rows, beside payments not in a block yet.")
+                .with_default("100")
+                .passed_as("limit"),
         ], &SKIP],
         example: r#"{"address": "bc1qxy2kgdygjrsqtzq2n0yrf2493p83kkfjhx0wlh"}"#,
         kind: Kind::Address,
