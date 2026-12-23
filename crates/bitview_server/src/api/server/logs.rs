@@ -16,7 +16,7 @@ use crate::{
 #[derive(Deserialize, JsonSchema)]
 #[serde(deny_unknown_fields)]
 pub struct LogsQuery {
-    /// The last answer's `next`: only the lines since. From a process that's since restarted, or none, every kept line.
+    /// The last answer's `next`: only the lines since. With none, or one from another process, every kept line.
     after: Option<String>,
 }
 

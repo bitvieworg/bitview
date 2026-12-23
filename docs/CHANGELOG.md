@@ -113,6 +113,8 @@ All notable changes to Bitview will be documented in this file.
 
 ### Website
 
+- Logs: where two servers answer one address, the page stays on one, and no longer writes “The server restarted” when
+  only the other one answered. If the one it reads goes away, it says “Now reading another server”.
 - The READMEs give today’s disk need, about 250 GiB for Bitview (they said 200), and point to /self-host/ for it;
   `llms.txt` links the API docs at the address that answers (`/api/`), and Glimpse’s link follows it to glimpse.markets.
 - A page that isn't found shows the address you asked for, corrected as on a proof where one of the site's pages is a letter
@@ -142,6 +144,10 @@ All notable changes to Bitview will be documented in this file.
 
 ### API
 
+- The texts of `/api/server/logs` and of the block diff say how a program stays on one server: by the `bitview-origin`
+  header.
+- The JavaScript client's `get` takes `within`: for how many milliseconds after the call a failed request may be
+  asked again. Left out, 60,000; 0 asks once.
 - Four errors also say what would work. A page size out of range names the range (`per_page`, and the search's
   `limit`); an address that isn't one says why, as `/api/v1/validate-address` does; a request that weighs too much says
   how many rows fit; a height past the tip names the last block. Codes and statuses are unchanged.

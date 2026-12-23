@@ -75,7 +75,9 @@ pub(super) fn add_routes(router: ApiRouter<AppState>) -> ApiRouter<AppState> {
             .description("The server's last log lines, at most 1,000, oldest first: requests (status, method, path and duration; never who made them) \
                 and everything else it logs. To read on, send the answer's `next` back as `after`: the lines since, each once. \
                 A jump in `seq` shows lines that left memory before the next request; another `started_unix_ms` shows the \
-                server restarted (and its answer has every kept line). Answers are cached for a second.")
+                server restarted, or another server answered, and that answer has every kept line. If an answer has a \
+                `bitview-origin` header, several servers share this address: send the next requests to the URL it names to \
+                stay on one. Answers are cached for a second.")
             .json_response::<Logs>().not_modified(),
     )).api_route("/api/server/disk", get_with(
         disk::get,
