@@ -16,6 +16,7 @@ pub struct Gate<'a> {
 
 /// What bounds the bodies of 256 KiB and more a route holds until they are sent.
 pub enum Bodies {
+    #[cfg(feature = "full-api")]
     Unbounded,
     /// A budget shared with small bodies, which need none: a body takes its permit once built
     /// and found large.
@@ -31,15 +32,16 @@ pub enum Bodies {
 
 impl<'a> Gate<'a> {
     /// Waits behind nothing and bounds no body: an answer from memory.
+    #[cfg(feature = "full-api")]
     pub const OPEN: Self = Self {
         admission: None,
         bodies: Bodies::Unbounded,
     };
 
-    fn waiting(admission: &'a Arc<Semaphore>) -> Self {
+    fn waiting(admission: &'a Arc<Semaphore>, bodies: &Arc<Semaphore>) -> Self {
         Self {
             admission: Some(admission),
-            ..Self::OPEN
+            bodies: Bodies::WhenLarge(Arc::clone(bodies)),
         }
     }
 
@@ -64,47 +66,39 @@ impl<'a> Gate<'a> {
 impl AppState {
     /// Chain reads (tip, blocks, transactions, addresses).
     pub fn chain(&self) -> Gate<'_> {
-        Gate {
-            bodies: Bodies::WhenLarge(Arc::clone(&self.chain_bodies)),
-            ..Gate::waiting(&self.chain_query)
-        }
+        Gate::waiting(&self.chain_query, &self.chain_bodies)
     }
 
     /// Whole-history aggregates (the mining statistics).
     #[cfg(feature = "full-api")]
     pub fn history(&self) -> Gate<'_> {
-        Gate {
-            bodies: Bodies::WhenLarge(Arc::clone(&self.chain_bodies)),
-            ..Gate::waiting(&self.history_query)
-        }
+        Gate::waiting(&self.history_query, &self.chain_bodies)
     }
 
     /// Oracle reads (histograms and payments at a height).
     #[cfg(feature = "full-api")]
     pub fn oracle(&self) -> Gate<'_> {
-        Gate::waiting(&self.oracle_replays)
+        Gate::waiting(&self.oracle_replays, &self.chain_bodies)
     }
 
     pub fn series_data(&self) -> Gate<'_> {
-        Gate::waiting(&self.series_bodies.data_query)
+        Gate::waiting(&self.series_bodies.data_query, &self.series_bodies.bodies)
     }
 
     pub fn series_compute(&self) -> Gate<'_> {
-        Gate::waiting(&self.series_bodies.compute_query)
+        Gate::waiting(
+            &self.series_bodies.compute_query,
+            &self.series_bodies.bodies,
+        )
     }
 
     pub fn series_search(&self) -> Gate<'_> {
-        Gate::waiting(&self.series_bodies.search_query)
+        Gate::waiting(&self.series_bodies.search_query, &self.series_bodies.bodies)
     }
 
     #[cfg(feature = "full-api")]
     pub fn raw_block(&self) -> Gate<'_> {
         Gate::reserving(Some(&self.chain_query), &self.raw_block_bodies)
-    }
-
-    #[cfg(feature = "full-api")]
-    pub fn historical_price(&self) -> Gate<'_> {
-        Gate::reserving(Some(&self.chain_query), &self.historical_price_bodies)
     }
 
     /// Mempool answers built on a worker (replacements, the block template, and

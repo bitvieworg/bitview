@@ -34,8 +34,6 @@ pub struct SharedState {
     #[cfg(feature = "full-api")]
     pub raw_block_bodies: Arc<Semaphore>,
     #[cfg(feature = "full-api")]
-    pub historical_price_bodies: Arc<Semaphore>,
-    #[cfg(feature = "full-api")]
     pub all_history_bodies: Arc<crate::api::mining::AllHistoryBodies>,
     #[cfg(feature = "full-api")]
     pub mempool_txid_bodies: Arc<Semaphore>,
