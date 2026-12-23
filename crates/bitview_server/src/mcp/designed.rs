@@ -369,8 +369,9 @@ pub static TOOLS: [Tool; 11] = [
         title: "Get mining data",
         description: "Bitcoin: Mining over a lookback `period`: the pool ranking by blocks found by default; \
                       `include` picks among it, network hashrate and difficulty, each pool's hashrate, the next \
-                      difficulty adjustment, past adjustments, block rewards, fees, fee rates, sizes and weights, \
-                      block audits or the stale blocks this node saw (`forks`). With `pool` (a slug from `search`), \
+                      difficulty adjustment (`estimatedRetargetDate`, `remainingTime`, `timeAvg` and `adjustedTimeAvg` \
+                      in milliseconds, `previousTime` in seconds), past adjustments, block rewards, fees, fee rates, sizes \
+                      and weights, block audits or the stale blocks this node saw (`forks`). With `pool` (a slug from `search`), \
                       that pool: its stats by default, its hashrate or its recent blocks.",
         arguments: &[&[
             optional("pool", Shape::Text, "A pool slug (`foundryusa`)."),
@@ -915,8 +916,8 @@ struct Answer<A = Box<RawValue>> {
     height: Option<u32>,
     /// The reads it was made from.
     source: Vec<String>,
-    /// The page showing it.
-    url: String,
+    /// The page showing it, when its subject names none.
+    page: Option<&'static str>,
     /// What it reads, named as `cite::line` takes it: `series` and `index`, or a `hash`, `txid`, `address` or `slug`.
     subject: Map<String, Value>,
     /// The read the cite links.
@@ -933,14 +934,14 @@ impl<A: Serialize> Answer<A> {
             range: None,
             height: None,
             source: Vec::new(),
-            url: String::new(),
+            page: None,
             subject: Map::new(),
             data: String::new(),
             value: None,
         }
     }
 
-    /// `{more?, answer, unit?, range?, as_of: {height}, source, url, cite}`, `more` on an answer [`Page`] cuts.
+    /// `{more?, answer, unit?, range?, as_of: {height}, source, cite}`, `more` on an answer [`Page`] cuts.
     async fn render(self, state: &Call<'_>) -> Result<String, Failure> {
         let height = match self.height {
             Some(height) => height,
@@ -949,7 +950,7 @@ impl<A: Serialize> Answer<A> {
         // As the generated tools' cite does, only a series read names its block: the API dates nothing else.
         let series = self.subject.contains_key("series");
         let cited = series.then_some(height);
-        let cite = cite::line(state, &self.subject, &self.data, cited, self.value.as_deref()).await;
+        let cite = cite::line(state, &self.subject, &self.data, self.page, cited, self.value.as_deref()).await;
         let mut envelope = Envelope {
             more: None,
             answer: to_raw_value(&self.answer).expect("an answer serializes"),
@@ -957,7 +958,6 @@ impl<A: Serialize> Answer<A> {
             range: self.range,
             as_of: json!({ "height": height }),
             source: self.source,
-            url: self.url,
             cite,
         };
         let text = envelope.text();
@@ -998,7 +998,6 @@ struct Envelope {
     range: Option<String>,
     as_of: Value,
     source: Vec<String>,
-    url: String,
     cite: String,
 }
 
@@ -1207,7 +1206,7 @@ async fn fetch(state: &Call<'_>, id: &str) -> Result<String, Failure> {
                     (None, None)
                 }
             };
-            let cite = cite::line(state, &subject, &path, height, value.as_deref()).await;
+            let cite = cite::line(state, &subject, &path, None, height, value.as_deref()).await;
             let title = series_title(key, kind, description);
             (title, text, chart_url(site, &[key.to_owned()]), metadata, cite)
         }
@@ -1273,7 +1272,7 @@ async fn described(
     let subject = object([(argument, key.into())]);
     let (path, got) = state.reply(operation, &subject).await?;
     let text = got.text()?;
-    Ok((text, cite::line(state, &subject, &path, None, None).await))
+    Ok((text, cite::line(state, &subject, &path, None, None, None).await))
 }
 
 fn wrong_id(id: &str) -> Failure {
@@ -1311,7 +1310,7 @@ async fn get_series(state: &Call<'_>, args: &Args) -> Result<String, Failure> {
         range: None,
         height,
         source: ids.iter().map(|id| format!("series:{id}")).collect(),
-        url: chart_url(&state.site_url, &ids),
+        page: None,
         subject: object([("series", ids.clone().into()), ("index", index.name().into())]),
         data,
         value,
@@ -1356,15 +1355,15 @@ async fn compute(state: &Call<'_>, args: &Args) -> Result<String, Failure> {
         }
     };
     // Numbers alone read no series: the request is all there is to cite.
-    let (source, url, subject) = if ids.is_empty() {
-        (vec![data.clone()], format!("{}{data}", state.site_url), Map::new())
+    let (source, subject) = if ids.is_empty() {
+        (vec![data.clone()], Map::new())
     } else {
         let subject = object([("series", ids.clone().into()), ("index", index.map(|index| index.name()).into())]);
-        (ids.iter().map(|id| format!("series:{id}")).collect(), chart_url(&state.site_url, &ids), subject)
+        (ids.iter().map(|id| format!("series:{id}")).collect(), subject)
     };
     let unasked = if formula.is_column() { "the latest row" } else { "the whole series" };
     let range = (!ids.is_empty()).then(|| rows_asked(args, unasked));
-    Answer { range, height, source, url, subject, data, value, ..Answer::new(answer) }
+    Answer { range, height, source, subject, data, value, ..Answer::new(answer) }
         .render(state)
         .await
 }
@@ -1540,7 +1539,6 @@ async fn get_block(state: &Call<'_>, args: &Args) -> Result<String, Failure> {
     let height = answer.answer.get("block").and_then(AsOf::read);
     Answer {
         height,
-        url: format!("{}/explorer/block/{hash}", state.site_url),
         subject: object([("hash", hash.into())]),
         ..answer
     }
@@ -1586,7 +1584,6 @@ async fn block_hash(state: &Call<'_>, args: &Args) -> Result<String, Failure> {
 }
 
 async fn get_transaction(state: &Call<'_>, args: &Args) -> Result<String, Failure> {
-    let site = &state.site_url;
     let mut arguments = args.parameters();
     if let Some(kind) = args.text("kind") {
         if args.get("txid").is_some() {
@@ -1596,7 +1593,7 @@ async fn get_transaction(state: &Call<'_>, args: &Args) -> Result<String, Failur
         arguments.insert("kind".to_owned(), kind.into());
         let (path, answer) = state.read_raw("get_kind_txs", &arguments).await?;
         return Answer {
-            url: format!("{site}/explorer/"),
+            page: Some("/explorer/"),
             source: vec![path.clone()],
             data: path,
             ..Answer::new(answer)
@@ -1626,13 +1623,9 @@ async fn get_transaction(state: &Call<'_>, args: &Args) -> Result<String, Failur
         }
         outspends
     })?;
-    Answer {
-        url: format!("{site}/explorer/tx/{txid}"),
-        subject: object([("txid", txid.into())]),
-        ..answer
-    }
-    .render(state)
-    .await
+    Answer { subject: object([("txid", txid.into())]), ..answer }
+        .render(state)
+        .await
 }
 
 async fn get_address(state: &Call<'_>, args: &Args) -> Result<String, Failure> {
@@ -1640,35 +1633,29 @@ async fn get_address(state: &Call<'_>, args: &Args) -> Result<String, Failure> {
     let mut arguments = args.parameters();
     arguments.insert("address".to_owned(), address.into());
     let answer = bundle(state, args, &ADDRESS, &arguments).await?;
-    Answer {
-        url: format!("{}/explorer/address/{}", state.site_url, encode_component(address)),
-        subject: object([("address", address.into())]),
-        ..answer
-    }
-    .render(state)
-    .await
+    Answer { subject: object([("address", address.into())]), ..answer }
+        .render(state)
+        .await
 }
 
 async fn get_mempool(state: &Call<'_>, args: &Args) -> Result<String, Failure> {
     let answer = bundle(state, args, &MEMPOOL, &Map::new()).await?;
-    Answer { url: format!("{}/explorer/", state.site_url), ..answer }
+    Answer { page: Some("/explorer/"), ..answer }
         .render(state)
         .await
 }
 
 async fn get_mining(state: &Call<'_>, args: &Args) -> Result<String, Failure> {
-    let site = &state.site_url;
     let pool = args.text("pool");
     let mut arguments = args.parameters();
     arguments.insert("slug".to_owned(), pool.into());
     let answer = match pool {
         Some(slug) => Answer {
-            url: format!("{site}/miners/{}/", encode_component(slug)),
             subject: object([("slug", slug.into())]),
             ..bundle(state, args, &POOL, &arguments).await?
         },
         None => Answer {
-            url: format!("{site}/miners/"),
+            page: Some("/miners/"),
             ..bundle(state, args, &MINING, &arguments).await?
         },
     };
@@ -1681,7 +1668,12 @@ async fn get_distribution(state: &Call<'_>, args: &Args) -> Result<String, Failu
         "urpd" if at => ("get_urpd", "/studio/"),
         "urpd" => ("get_urpd_latest", "/studio/"),
         "utxo_diff" if at => ("get_utxo_set_diff", "/studio/"),
-        "utxo_diff" => return Err(fix("get_distribution's `utxo_diff` needs `at`, a block height or a date")),
+        "utxo_diff" => {
+            return Err(Failure {
+                example: Some(r#"{"kind": "utxo_diff", "at": 840000}"#.to_owned()),
+                ..fix("get_distribution's `utxo_diff` needs `at`, a block height or a date")
+            });
+        }
         "address_breakdown" => ("get_address_breakdown", "/exposed/"),
         // `exposed`, the one kind left: `check` takes only these four.
         _ => ("get_exposed_balances", "/exposed/"),
@@ -1694,7 +1686,7 @@ async fn get_distribution(state: &Call<'_>, args: &Args) -> Result<String, Failu
     }
     Answer {
         height,
-        url: format!("{}{page}", state.site_url),
+        page: Some(page),
         source: vec![path.clone()],
         data: path,
         ..Answer::new(answer)
@@ -1748,7 +1740,6 @@ async fn read_api(state: &Call<'_>, args: &Args) -> Result<String, Failure> {
         .filter(|value| value.len() <= MAX_CITED_VALUE_BYTES && !answer.get().starts_with(['{', '[']));
     Answer {
         height,
-        url: format!("{}{data}", state.site_url),
         source: vec![data.clone()],
         data,
         subject: arguments,
@@ -1855,6 +1846,13 @@ fn refused(got: Got) -> Failure {
         Some(message) => format!("Bitview API returned HTTP {}: {}", got.status.as_u16(), without_example(message)),
         None => got.success().err().unwrap_or_default(),
     };
+    // Nothing in the call is wrong, so no example would mend it.
+    if problem.is_some_and(|problem| problem["error"]["code"] == "too_many_utxos") {
+        return Failure::from(format!(
+            "{message}. `get_address` without `utxos` still answers with the address's totals, and with `txs` its \
+             transactions"
+        ));
+    }
     Failure { message, fix, example: None }
 }
 

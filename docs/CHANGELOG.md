@@ -200,6 +200,9 @@ All notable changes to Bitview will be documented in this file.
   at that address.
 - `get_distribution`'s `address_breakdown` gives every group's totals in one answer of 12,000 characters, from 298,000.
   Each group's table by balance is read by `read_api`, operation `get_address_breakdown`.
+- `cite` names the page in every answer, so `url` is gone from all but `search` and `fetch`: it repeated the link.
+- `get_mining` says which of the next difficulty adjustment's times are in milliseconds. `utxo_diff` without `at` shows
+  a call that works, and an address with more than 500 unspent outputs says what still answers.
 - `read_api` reads the UTXO set by period (`get_utxo_set_latest` and `get_utxo_set` with an `index`), which it left out
   while the set came only by block, 12 MB at a time.
 
