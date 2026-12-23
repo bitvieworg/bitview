@@ -99,14 +99,16 @@ pub(super) fn add_routes(router: ApiRouter<AppState>) -> ApiRouter<AppState> {
         |op| op.id("get_urpd").tag(tags::URPD).summary("URPD at block height or date")
             .description("How much bitcoin last moved at each price, for one group of coins (a cohort), at a block height or at \
                 the last block of a UTC day: the URPD, or UTXO realized price distribution. Returns `{ height, hash, \
-                date, cohort, weight, aggregation, close, supply, buckets }` where `buckets` is columns, `{ price, \
-                supply, realized_cap, unrealized_pnl }`, one entry per bucket in ascending price: the same block header \
-                and columnar layout as `GET /api/utxo-set/{point}`. `close`, `price`, `realized_cap`, and \
-                `unrealized_pnl` are USD; `supply` is BTC. `unrealized_pnl` can be negative. Bucket `realized_cap` and \
-                `unrealized_pnl` value each coin at its creation price on the price grid (four significant digits of the \
-                price in cents, within 0.05% of the exact price), rounded to the cent per bucket, so the buckets need \
-                not sum to the realized cap series. With a `wakefulness` or `mobility` `weight`, `supply` is the \
-                weighted supply (whole satoshis) and the bucket values follow it.")
+                date, cohort, weight, aggregation, close, supply, in_profit, in_loss, buckets }`. `buckets` is columns, \
+                `{ price, supply, realized_cap, unrealized_pnl }`, one entry per bucket in ascending price: the same \
+                block header and columnar layout as `GET /api/utxo-set/{point}`. `in_profit` and `in_loss`, each \
+                `{ supply, realized_cap, unrealized_pnl }`, are the coins created at or below `close` and those created \
+                above it: `agg` doesn't change these two, `weight` does. `close`, `price`, `realized_cap`, and \
+                `unrealized_pnl` are USD; `supply` is BTC. `unrealized_pnl` can be negative. Bucket `realized_cap` and `unrealized_pnl` value each coin at its \
+                creation price on the price grid (four significant digits of the price in cents, within 0.05% of the \
+                exact price), rounded to the cent per bucket, so the buckets need not sum to the realized cap series. \
+                With a `wakefulness` or `mobility` `weight`, `supply` is the weighted supply (whole satoshis) and the \
+                bucket values follow it.")
             .json_response::<Urpd>().not_modified().not_found(),
     ))
 }

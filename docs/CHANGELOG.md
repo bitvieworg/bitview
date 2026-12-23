@@ -8,6 +8,21 @@ All notable changes to Bitview will be documented in this file.
 
 ## Unreleased
 
+### Breaking Changes
+
+#### Crates
+
+- `bitview_api`: `Urpd` gains two required fields, `in_profit` and `in_loss` (`UrpdSide`). `bitview_plugin_cointime` and
+  `bitview_plugin_coinflow`: `Vecs::urpd_weight` returns a `BoundedRatio` (was `f64`). `bitview_query`: with `full-api`, a
+  composition also needs `HasHolders`, new in `bitview_plugin_holders`.
+
+### API
+
+- `/api/urpd/{cohort}/{point}` says what the coins hold in profit and in loss: `in_profit` and `in_loss`, each with
+  `supply`, `realized_cap` and `unrealized_pnl`, split at the exact price and the same with any `agg`. They equal the
+  series wherever one exists, and with a `weight` they also answer for a single age, which has none. Read the split
+  there, not from the buckets, whose prices are rounded.
+
 ### Fixes
 
 - `tx_effective_fee_rate_low_estimate`, and with it `feeRange[0]` on the block routes and `avgFee_0` in the block fee

@@ -71,6 +71,13 @@ impl WeightedCohortState {
         (weighted, total - weighted)
     }
 
+    /// One range's amount under `weight`, as its aggregates publish theirs.
+    #[inline]
+    pub fn weighted_cents(amount: Cents, weight: BoundedRatio) -> Cents {
+        let amount = u128::from(amount.inner());
+        Cents::from(WeightedSum::new(amount, defined(weight)).div_round(1))
+    }
+
     pub fn weighted_supply(&self) -> Sats {
         round_sats(self.supply)
     }
