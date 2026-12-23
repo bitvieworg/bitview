@@ -404,8 +404,8 @@
       .cases + p { margin-top: 24px; }
       .said { display: block; background: var(--term); color: var(--term-ink); border-radius: 10px; padding: 10px 12px; margin: 0 0 8px; font-size: 13px; line-height: 1.55; white-space: pre-wrap; overflow-wrap: anywhere; }
       /* (A flag is never split at its hyphens.) */
-      .command { white-space: normal; }
-      :is(.said, .command) span { white-space: nowrap; }
+      .wraps { white-space: normal; }
+      :is(.said, .wraps) span { white-space: nowrap; }
       section .said { color: var(--term-ink); }
       footer { height: 96px; }
       /* Its share card (scripts/home.mjs sets data-card): its name and the two commands. */
@@ -559,7 +559,7 @@
       <div class="term" id="cmd"><span class="p">$ </span>rustup update && \
 <span class="c">RUSTFLAGS="-C target-cpu=native" \</span>
 <span class="c">cargo install --locked bitviewd \</span>
-<span class="c">--tag v2026.12.2 --git \</span>
+<span class="c">--tag v2026.12.3 --git \</span>
 <span class="c">https://github.com/bitvieworg/bitview</span>
 <span class="p">$ </span>bitviewd<button type="button" id="copy">Copy</button></div>
 <!-- /install -->
@@ -580,7 +580,7 @@
           <li><b>Bitcoin Core</b>, synced, on mainnet, with <code>server=1</code> in <code>bitcoin.conf</code> and its <code>blk*.dat</code> files complete from the first block: not pruned. Bitview reads those files itself, so they must be on this machine. On Linux, run <code>bitviewd</code> as the user Bitcoin Core runs as: Core keeps its files closed to others.</li>
           <li><b>Room on disk:</b> <span id="room">…</span> for Bitview, what the server showing you this page holds today, and <span id="work">…</span> more for its work files the first time, beside Bitcoin Core’s own <span id="core">blocks</span>, and room for both to grow.</li>
           <li><b>16 GB of memory</b> recommended for the first sync.</li>
-          <li><b>Rust</b>, from <a href="https://rustup.rs">rustup.rs</a>. The first command updates it, then builds the latest release tuned to this machine’s processor. On Linux, install a C compiler and Git first: on Debian or Ubuntu, <code class="command">sudo apt install <span>build-essential</span> git</code>.</li>
+          <li><b>Rust</b>, from <a href="https://rustup.rs">rustup.rs</a>. The first command updates it, then builds the latest release tuned to this machine’s processor. On Linux, install a C compiler and Git first: on Debian or Ubuntu, <code class="wraps">sudo apt install <span>build-essential</span> git</code>.</li>
         </ul>
       </section>
       <section id="what-it-costs">
@@ -613,7 +613,7 @@
             <dt>Bitcoin Core isn’t answering</dt>
             <dd><code class="said">Waiting for Bitcoin Core: nothing answers at localhost:8332. Start it with "Enable RPC server" turned on in its app's options, or with server=1 in bitcoin.conf; if it runs elsewhere, set rpcconnect and rpcport</code><p>If Bitcoin Core was given a port on its command line, set Bitview’s <code>rpcport</code> to the same. One in its <code>bitcoin.conf</code> is found.</p></dd>
             <dt>Bitcoin Core keeps its data elsewhere</dt>
-            <dd><code class="said">Bitcoin Core runs at …, but its login isn't at …/.cookie: set bitcoindir to the folder it keeps its data in, or rpcuser and rpcpassword</code><p>It was started with a <code>-datadir</code> of its own. The blocks are in that folder too, so <code>bitcoindir</code> is the setting to give.</p></dd>
+            <dd><code class="said">Bitcoin Core runs at …, but its login isn't at …/.cookie: set bitcoindir to the folder it keeps its data in, or rpcuser and rpcpassword</code><p>Most often it was started with a <code>-datadir</code> of its own, or runs as another user. The blocks are in that folder too, so <code>bitcoindir</code> is the setting to give. If only its cookie was moved, with <code>-rpccookiefile</code>, set <code>rpccookiefile</code>.</p></dd>
             <dt>The node refuses the login</dt>
             <dd><code class="said">Bitcoin Core rejected the RPC credentials (check rpcuser and rpcpassword, or the cookie file)</code><p>Set the same <code>rpcuser</code> and <code>rpcpassword</code> as <code>bitcoin.conf</code>, or neither, to use the cookie.</p></dd>
             <dt>The blocks are in another folder</dt>
@@ -635,7 +635,7 @@
         <div>
           <p>It follows new blocks by itself, as soon as Bitcoin Core has them (a second later at most with a Core before version 30), and a reorg is followed too.</p>
           <p>To update, run the first command as <a href="https://bitview.space/self-host/">bitview.space/self-host/</a> gives it now, then restart <code>bitviewd</code>. Its data is kept, unless a release stores some of it differently: that part is rebuilt on the next start. What each release changed: <a href="/changes/">Changes</a>.</p>
-          <p>Stopping it is safe with Ctrl+C, a plain <code>kill</code>, or closing its terminal: it says <code>Signal received, shutdown pending...</code>, finishes the write in progress, and exits. The next start carries on from there.</p>
+          <p>Stopping it is safe with Ctrl+C, a plain <code>kill</code>, or closing its terminal: it says <code class="wraps">Signal received, shutdown pending...</code>, finishes the write in progress, and exits. The next start carries on from there.</p>
         </div>
       </section>
       <section id="run-it-for-good">

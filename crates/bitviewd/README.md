@@ -36,7 +36,7 @@ disk usage. Use `du -sh ~/.bitview` to see allocated space.
 
 <!-- install -->
 ```bash
-rustup update && RUSTFLAGS="-C target-cpu=native" cargo install --locked bitviewd --tag v2026.12.2 --git https://github.com/bitvieworg/bitview
+rustup update && RUSTFLAGS="-C target-cpu=native" cargo install --locked bitviewd --tag v2026.12.3 --git https://github.com/bitvieworg/bitview
 ```
 <!-- /install -->
 

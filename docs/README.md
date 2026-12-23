@@ -77,7 +77,7 @@ Install [Rust](https://rustup.rs), then build Bitview and start it (on Linux, in
 
 <!-- install -->
 ```bash
-rustup update && RUSTFLAGS="-C target-cpu=native" cargo install --locked bitviewd --tag v2026.12.2 --git https://github.com/bitvieworg/bitview
+rustup update && RUSTFLAGS="-C target-cpu=native" cargo install --locked bitviewd --tag v2026.12.3 --git https://github.com/bitvieworg/bitview
 bitviewd
 ```
 <!-- /install -->
