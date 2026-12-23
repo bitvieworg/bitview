@@ -27,6 +27,17 @@ In short, since v2026.12.2:
 
 ### Known faults in this release
 
+- What addresses of each balance spent, and their realized profit and loss, are partly counted under the wrong balance:
+  `balance_{range}_transfer_volume`, `balance_{range}_realized_profit` and `balance_{range}_realized_loss`, with their
+  dollars, running totals and sums. An address that receives and spends in the same block, or spends several coins in
+  one transaction, is taken at another balance than it had. Some balances show too little and others too much, since
+  2009; what all balances spent together is right. In the month to 23 December 2026, addresses of 10 to under 100 BTC
+  show 2.94 million BTC spent, where 4.48 million is right, and those of 1,000 to under 10,000 BTC 12.5 million, where
+  11.3 million is. Since October 2018 a typical month is off by 7 to 14% for balances from 1 to 10,000 BTC. Studio's
+  “Transfer volume” and “Profit and loss” charts by address balance show the same.
+- `input_from_reused_address_*`, `input_from_respent_address_*` and `input_from_exposed_address_*` are slightly too high
+  and `output_to_respent_address_*` slightly too low, by address type too. On 20 December 2026 the first shows 722,127,
+  where 718,507 is right, and the last 604,839, where 611,781 is. Up to February 2014 all four are 2 to 5% off in total.
 - `output_back_to_input_address_count`, its running total and its sums also count pay-to-anchor outputs, which belong to
   no address: 465,403 for 22 December 2026, where 376,293 is right. Before July 2026, a day is under 1% off. Studio's
   “Direct reuse” charts show the same.
