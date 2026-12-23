@@ -158,7 +158,10 @@ impl Display for Ty {
             Self::Number => f.write_str("number"),
             Self::String => f.write_str("string"),
             Self::Object | Self::Map(_) => f.write_str("object"),
-            Self::List(item) => write!(f, "{item}[]"),
+            Self::List(item) => match **item {
+                Self::Literals(_) | Self::Nullable(_) | Self::Union(_) => write!(f, "({item})[]"),
+                _ => write!(f, "{item}[]"),
+            },
             Self::Tuple(items) => {
                 let items: Vec<String> = items.iter().map(Self::to_string).collect();
                 write!(f, "[{}]", items.join(", "))
