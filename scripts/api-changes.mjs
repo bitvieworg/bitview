@@ -17,7 +17,7 @@
 // The series, their indexes and the addresses of every release before are read from its JavaScript client, at its tag. One
 // that SERVER no longer lists says its name now itself (Link: rel="canonical"), or is written as stopped, and said in the
 // output to be read. What a server can't say goes in BY_HAND below: a new name the old one doesn't answer by, numbers that
-// changed (or in CHANGED, for many at once). A series that changes under a name it keeps is not seen.
+// changed. A series that changes under a name it keeps is not seen.
 //
 // The release being made is the newest one docs/CHANGELOG.md dates, while nothing stands under Unreleased: rows marked `next`
 // take its number. With notes still there (a release of the pages alone), it is the newest only until it has its tag, or at its
@@ -28,22 +28,30 @@ import { fileURLToPath, pathToFileURL } from "node:url";
 import { $ } from "bun";
 import { releases } from "../website/changes/changelog.js";
 
-/** What the release after `after` did that no server says. Once that release has its tag, its names.txt holds them. @type {{ after: string, rows: [was: string, now: string, todo: string, multiply: string, note: string][] }} */
+/**
+ * What the release after `after` did that no server says; once that release has its tag, its names.txt holds it. `changed`:
+ * series that keep their name and give other numbers, by today's name, and what each is now. The page puts that note after
+ * "changed on 5 May:", "is now NAME," and "It is also", so it goes on from any of them, and has no ";".
+ * @type {{ after: string, rows: [was: string, now: string, todo: string, multiply: string, note: string][], changed: [names: RegExp, note: string][] }}
+ */
 const BY_HAND = {
   after: "2026.12.2",
   rows: [
     ["/api/mempool/recent", "/api/mempool/recent", "check", "", "value counts the fee too; what it was is value - fee"],
     ["/api/server/audit/{hash}", "-", "stopped", "", "/api/server/audits/{start} answers the audits of 100 blocks as text, a line each"],
   ],
+  changed: [
+    [/^tx_((fee|vsize)_(min|max|p10|p25|median|p75|p90)|effective_fee_rate_(p10|p25|median|p75|p90))$/, "the same by block, and over a period that of all its transactions, where it was that of its last block alone"],
+    [/^(\w+_)?(active|sending|receiving|bidirectional)_address_count$/, "the same by block, and by day the number of different addresses, where an address in three blocks counted three times"],
+    [/^hashrate$/, "0.0015% higher, and over more than a day the rate of the whole period, where it was that of its last 24 hours"],
+    [/^(hashrate_sma_(1w|1m|2m|1y)|pool_\w+_hashrate_(1w|1m|1y))$/, "all the work of its window divided by the window's length, where days with more blocks counted for more (the network's is 0.45 to 0.75% lower on average since block 400,000), and empty until the chain is as old as the window"],
+    [/^hashrate_(ath|drawdown)$/, "read from the 7-day average, which is all the week's work divided by its length, where it was read from the 24-hour estimate, whose high marks a lucky day"],
+    [/^(price_(sma|ema)_\w+|mayer_multiple|pi_cycle_top(_line)?)$/, "made from daily closes, where it was made from every block's price, which weighs a day by how many blocks it had"],
+    [/(^|_)cost_basis_by_(coin|dollar)_avg_ratio$/, "divided by the exact average cost, where that was rounded to the cent (over 5% off for some until August 2011, over 0.1% until June 2013)"],
+    [/_density_in_(profit|loss)$|(^|_)(profit|loss)_0_to_10_percent_\w+$/, "split between profit and loss at the exact price, where it was split at the price rounded to four digits"],
+    [/^patoshi_(supply(_usd)?|market_cap)$/, "without the first block's 50 BTC, which can never be spent"],
+  ],
 };
-/** Names kept while their numbers changed, many at once: each of the releases before `since` that fits. @type {{ since: string, names: RegExp, note: string }[]} */
-const CHANGED = [
-  {
-    since: "2026.12.0",
-    names: /^bedrock_(awake|mobile|unweighted)_(floor|cost_basis_above_p95_floor|entry|supply_in_(loss|profit)_share_(threshold|rank))/,
-    note: "ranked over the blocks from the first halving on, so every value moves, and empty before 28 November 2012",
-  },
-];
 /** The page lists the names of the releases after this one: this one's and those before say theirs in their notes. */
 const LISTED_AFTER = "2026.12.2";
 const REPO = join(dirname(fileURLToPath(import.meta.url)), ".."), NAMES = "website/changes/names.txt", PAGE = "website/changes/index.html";
@@ -92,11 +100,16 @@ const indexes = new Map();
 for (const { name, indexes: its } of within(await get("/api/series"))) indexes.set(name, new Set([...(indexes.get(name) ?? []), ...its]));
 const shape = (/** @type {string} */ path) => path.replace(/\{[^}]+\}/g, "{}"), served = new Set(Object.keys((await get("/openapi.json")).paths).map(shape));
 
+/** What the server says of each name it retired: why, and what to ask for instead. @type {Map<string, string>} */
+const retired = new Map();
 /** The name a series answers under now, of one that isn't listed; undefined if it doesn't answer. @param {string} name */
 async function canonical(name) {
-  const answer = await ask(`/api/series/${name}`);
-  await answer.arrayBuffer();
-  if (answer.status === 404) return;
+  const answer = await ask(`/api/series/${name}`), text = await answer.text();
+  if (answer.status === 404) {
+    const { code, message } = JSON.parse(text).error;
+    if (code === "series_retired") retired.set(name, message.slice(message.indexOf(": ") + 2).replace(/\.$/, ""));
+    return;
+  }
   const now = answer.headers.get("link")?.match(/\/api\/series\/([a-z\d_]+)[^>]*>;\s*rel="canonical"/)?.[1];
   return answer.ok && now ? now : stop(`${server}/api/series/${name}: ${answer.status}, with no name of its own in Link`);
 }
@@ -113,6 +126,7 @@ const made = !waiting || !tagged.has(`v${newest}`) || (await tags("--points-at",
 const out = made ? since.slice(0, -1) : since, last = /** @type {string} */ (out.at(-1)), untagged = out.filter((release) => !tagged.has(`v${release}`));
 if (untagged.length) stop(...untagged.map((release) => `docs/CHANGELOG.md: v${release} has a heading and no tag`));
 const next = waiting ? "next" : newest;
+if (!out.includes(BY_HAND.after)) stop(`BY_HAND is of the release after ${BY_HAND.after}: docs/CHANGELOG.md has no such release before the one being made`);
 
 /** @typedef {[was: string, now: string, todo: string, multiply: string, since: string, note: string, answers?: string]} Row */
 // (v2026.12.2 is older than names.txt: its record is the file as it was first committed.)
@@ -172,7 +186,7 @@ for (const [name, now] of answers) {
     // (Only a name whose numbers never changed asks nothing by answering again.)
     if (row[2] !== "nothing") row[6] ??= next;
     if (row[2] === "rename") row[2] = "nothing";
-  } else if (!row || row[1] === name) drop(name, "gone");
+  } else if (!row || row[1] === name) drop(name, "gone", next, retired.get(name));
   else if (row[2] === "nothing" || row[6]) {
     lost.push(`${name}: an earlier name of ${row[1]}, answers no more`);
     row.length = 6;
@@ -195,12 +209,18 @@ for (const row of [...rows.values()]) {
     row[1] = now;
   }
 }
-for (const { since: at, names, note } of CHANGED) for (const [name, { from }] of seen) {
-  if (!names.test(name) || since.indexOf(from) >= since.indexOf(at)) continue;
-  const row = rows.get(name);
-  // (Dated by the release that stopped the old name, where one did.)
-  if (row?.[2] === "check") row[5] = note;
-  else if (row?.[2] !== "stopped") rows.set(name, /** @type {Row} */ ([name, row?.[1] ?? name, "check", "", row?.[2] === "rename" ? row[4] : at, note, ...(answers.get(name) ? [row?.[6] ?? next] : [])]));
+for (const [names, note] of BY_HAND.changed) {
+  let found = false;
+  for (const [name, { from }] of seen) {
+    const row = rows.get(name), now = row?.[1] ?? name;
+    if (!names.test(now) || since.indexOf(from) > since.indexOf(BY_HAND.after)) continue;
+    found = true;
+    if (BY_HAND.after !== last) row?.[5].includes(note) || stop(`${names}: BY_HAND is of the release after ${BY_HAND.after}, the last one is ${last}, and its record doesn't say it of ${name}`);
+    else if (row?.[2] === "convert") row[5] += `; ${note}`;
+    // (An old name's line is dated by the release that stopped it.)
+    else rows.set(name, [name, now, "check", "", row && now !== name ? row[4] : next, note, ...(answers.get(name) ? [row?.[6] ?? next] : [])]);
+  }
+  if (!found) stop(`${names}: BY_HAND says it changed, and no release has such a series`);
 }
 for (const [name, { by }] of seen) {
   const now = rows.get(name)?.[1] ?? name, its = indexes.get(now);

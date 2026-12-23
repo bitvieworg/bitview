@@ -8,16 +8,17 @@ echo "=== Bitview Quick Release ==="
 echo ""
 
 if [ -z "$1" ]; then
-    echo "Usage: $0 <version|bump>"
+    echo "Usage: $0 <version|bump> <commit, in full> | <version> (to resume it from its tag)"
     echo "Examples:"
-    echo "  $0 0.1.0-alpha.3"
-    echo "  $0 patch"
-    echo "  $0 minor"
-    echo "  $0 major"
+    echo "  $0 0.1.0-alpha.3 <commit>"
+    echo "  $0 patch <commit>"
+    echo "  $0 minor <commit>"
+    echo "  $0 major <commit>"
     exit 1
 fi
 
 RELEASE_ARG="$1"
+COMMIT="$2"
 echo "Release argument: $RELEASE_ARG"
 echo ""
 
@@ -43,6 +44,20 @@ if [ "$RELEASE_ARG" = "$CURRENT_VERSION" ] &&
     fi
     echo "Resuming v$CURRENT_VERSION"
     echo ""
+fi
+
+# The commit released is the one named, in full: HEAD or a branch's name would pass whatever is checked out. Other
+# sessions commit in this checkout, so it's checked here and again after the builds, right before the tag.
+head_is_commit() {
+    local head
+    head=$(git -C "$ROOT_DIR" rev-parse HEAD)
+    if [ "$head" != "$COMMIT" ]; then
+        echo "HEAD is $head, not the commit to release (${COMMIT:-none given})"
+        exit 1
+    fi
+}
+if [ "$RESUME_RELEASE" = false ]; then
+    head_is_commit
 fi
 
 # A release commits and tags what's in the tree, and publishes what's tagged: only from a clean one
@@ -73,8 +88,14 @@ echo "--- PyPI ---"
 echo "OK"
 echo ""
 
+echo "--- crates.io ---"
+"$SCRIPT_DIR/rust-publish.sh" --check
+echo "OK"
+echo ""
+
 echo "--- MCP Registry ---"
-"$SCRIPT_DIR/mcp-publish.sh" --check
+# With the manifest as it is now: the release commit changes only its version.
+"$SCRIPT_DIR/mcp-publish.sh" --check "$CURRENT_VERSION"
 echo "OK"
 echo ""
 
@@ -92,8 +113,14 @@ if [ "$RESUME_RELEASE" = false ]; then
     echo "=== Building ==="
     echo ""
 
-    echo "--- Rust ---"
+    echo "--- Generated bindings ---"
     cd "$ROOT_DIR"
+    # Only before the tag: cargo release's hook writes them again at the new version, so stale ones would be tagged
+    # without having been read, and a tag's commit, which a resume runs from, holds what the hook wrote.
+    cargo bindgen -- --check
+    echo ""
+
+    echo "--- Rust ---"
     cargo build --workspace --release
     echo ""
 
@@ -119,7 +146,9 @@ if [ "$RESUME_RELEASE" = true ]; then
     echo "Version v$CURRENT_VERSION and its tag already exist; skipping version bump and tag"
     VERSION="$CURRENT_VERSION"
 else
-    # Version bump, commit, and tag (but don't publish yet)
+    head_is_commit
+    # Version bump, commit and tag, then one push of the branch and the tag to origin: GitHub never lets a pushed tag
+    # move or go, so what can fail is checked above. Nothing is published yet.
     cargo release "$RELEASE_ARG" --execute --no-publish --no-confirm
     VERSION=$(grep '^package.version' "$ROOT_DIR/Cargo.toml" | sed 's/.*= *"//' | sed 's/".*//')
 fi

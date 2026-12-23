@@ -6,8 +6,11 @@ ROOT_DIR="$SCRIPT_DIR/.."
 
 cd "$ROOT_DIR"
 
-echo "Verifying generated bindings..."
-cargo bindgen -- --check
+# Only that cargo has a token: crates.io documents no way to test one short of publishing, and answers this for any.
+if [ "${1:-}" = --check ]; then
+    cargo owner --list bitviewd >/dev/null
+    exit 0
+fi
 
 wait_for_crates_io_rate_limit() {
     local publish_log="$1"

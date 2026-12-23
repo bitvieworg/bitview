@@ -11,7 +11,7 @@ an existing Bitcoin Core node.
 - On Linux, Bitcoin Core running as the user with ID 1000, usually the first account
   made on the machine (`id -u` prints yours). The container reads Bitcoin Core's files
   as that user, and Core lets no other user read them
-- About 250 GiB, once synced, for the current Bitview data (December 2026;
+- About 260 GiB for the first sync, of which Bitview keeps about 200 (December 2026;
   [today's figure](https://bitview.space/self-host/)), plus Bitcoin Core storage and growth
   headroom
 - 16 GB of RAM recommended for a full sync

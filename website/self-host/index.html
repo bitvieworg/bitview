@@ -553,7 +553,7 @@
     <header><a class="brand" href="/"><img src="/assets/logo/logo.svg" alt="" />Bitview</a></header>
     <main>
       <h1>Run your own Bitview beside your Bitcoin node.</h1>
-      <p class="needs first">You need a Mac or a Linux machine with 16 GB of memory and, beside Bitcoin Core, free disk for Bitview: <span id="free">…</span>.</p>
+      <p class="needs first">You need a Mac or a Linux machine with 16 GB of memory and, beside Bitcoin Core, <span id="free">…</span> of free disk: Bitview takes that much while it first reads the chain, then keeps <span id="kept">…</span>.</p>
 <!-- install -->
       <div class="term" id="cmd"><span class="p">$ </span>rustup update && \
 <span class="c">RUSTFLAGS="-C target-cpu=native" \</span>
@@ -577,7 +577,7 @@
         <ul>
           <li><b>A Mac or a Linux machine.</b> The commands are the same on both. The times on this page were measured on Macs.</li>
           <li><b>Bitcoin Core</b>, synced, on mainnet, with <code>server=1</code> in <code>bitcoin.conf</code> and its <code>blk*.dat</code> files complete from the first block: not pruned. Bitview reads those files itself, so they must be on this machine. On Linux, run <code>bitviewd</code> as the user Bitcoin Core runs as: Core keeps its files closed to others.</li>
-          <li><b>Room on disk:</b> <span id="room">…</span> for Bitview, what the server showing you this page holds today, beside Bitcoin Core’s own <span id="core">blocks</span>, and room for both to grow.</li>
+          <li><b>Room on disk:</b> <span id="room">…</span> for Bitview, what the server showing you this page holds today, and <span id="work">…</span> more for its work files the first time, beside Bitcoin Core’s own <span id="core">blocks</span>, and room for both to grow.</li>
           <li><b>16 GB of memory</b> recommended for the first sync.</li>
           <li><b>Rust</b>, from <a href="https://rustup.rs">rustup.rs</a>. The first command updates it, then builds the latest release tuned to this machine’s processor. On Linux, install a C compiler first: on Debian or Ubuntu, <code>sudo apt install build-essential</code>.</li>
         </ul>
@@ -672,7 +672,10 @@ serverbind = "0.0.0.0"</div>
       /** This server's answer at `path` given to `show`, or a line saying it failed in each element of `ids`. */
       const answer = (path, ids, show) => fetch(path).then((r) => (r.ok ? r.json() : Promise.reject(new Error(`${path} answered ${r.status}`)))).then(show, (error) => ids.split(" ").forEach((id) => ($(id).textContent = `(${error.message})`)));
       const gibUp = (bytes) => `${Math.ceil(bytes / 2 ** 30)} GiB`;
-      answer("/api/server/disk", "free room", (d) => { $("free").textContent = $("room").textContent = `about ${gibUp(d.bitview_bytes)}`; $("core").textContent = `${gibUp(d.bitcoin_bytes)} of blocks`; });
+      // A first sync's work files at their most, about 62 GiB in December 2026: deleted as soon as they're opened, so no
+      // count of Bitview's folder shows them.
+      const WORK = 64 * 2 ** 30;
+      answer("/api/server/disk", "free kept room work", (d) => { $("free").textContent = `about ${gibUp(d.bitview_bytes + WORK)}`; $("kept").textContent = $("room").textContent = `about ${gibUp(d.bitview_bytes)}`; $("work").textContent = gibUp(WORK); $("core").textContent = `${gibUp(d.bitcoin_bytes)} of blocks`; });
       const span = (text) => Object.assign(document.createElement("span"), { textContent: text });
       answer("/api/server/sync", "sync", (d) => $("sync").replaceChildren(...JSON.stringify(d, null, 2).split("\n").map((line) => {
         const [, key, value] = line.match(/^(\s*"[^"]*": )(.*)$/) ?? [];

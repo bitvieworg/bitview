@@ -13,8 +13,8 @@ if [ "$1" = "--check" ]; then
 fi
 
 VERSION="${1:-}"
-if [ -z "$VERSION" ] && [ "$CHECK_ONLY" = false ]; then
-    echo "Usage: $0 --check [<version>] | <version>"
+if [ -z "$VERSION" ]; then
+    echo "Usage: $0 [--check] <version>"
     exit 1
 fi
 
@@ -27,16 +27,13 @@ done
 
 # The registry name space.bitview/* is the reverse of the domain it is proved with: a DNS TXT record on bitview.space's
 # apex holds the public half of an Ed25519 key, and the private half (hex, one file) signs the login. No GitHub name or
-# token is in it, so renaming the GitHub org or repo never touches it. Checked first (a release's --check, run before
-# its version is set, stops here), and before anything is validated.
+# token is in it, so renaming the GitHub org or repo never touches it. Checked first, before anything
+# is validated.
 DOMAIN="bitview.space"
 MCP_PRIVATE_KEY_FILE="${MCP_PRIVATE_KEY_FILE:-$HOME/.config/bitview/mcp-registry-key.hex}"
 if [ ! -r "$MCP_PRIVATE_KEY_FILE" ]; then
     echo "No registry key at $MCP_PRIVATE_KEY_FILE: set MCP_PRIVATE_KEY_FILE to the hex private key whose public half is the TXT record on the apex of $DOMAIN"
     exit 1
-fi
-if [ -z "$VERSION" ]; then
-    exit 0
 fi
 
 if [ ! -f "$MANIFEST" ]; then

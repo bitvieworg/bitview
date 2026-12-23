@@ -940,7 +940,7 @@
       <section class="part" id="run-your-own">
         <div class="text">
           <h2>Run your own</h2>
-          <p>Beside your Bitcoin Core node: the same API, series and MCP at <code>localhost:3110</code>, answering only you. It needs a Mac or a Linux machine, 16 GB of RAM for a full sync, and disk beside Core's own data: <span id="room">…</span> on this server today.</p>
+          <p>Beside your Bitcoin Core node: the same API, series and MCP at <code>localhost:3110</code>, answering only you. It needs a Mac or a Linux machine, and for a full sync 16 GB of RAM and <a href="/self-host/">about 260 GiB of free disk</a> beside Core's own data.</p>
         </div>
         <div class="object">
 <!-- install -->
@@ -1073,8 +1073,6 @@
       timed("/api/series/count").then(({ body }) => {
         for (const el of document.querySelectorAll("[data-count]")) el.textContent = grouped.format(body.distinct);
       }).catch((error) => console.error(error));
-      // The disk this server holds today, as /self-host/ says it.
-      timed("/api/server/disk").then(({ body }) => ($("#room").textContent = `about ${Math.ceil(body.bitview_bytes / 2 ** 30)} GiB`)).catch((error) => ($("#room").textContent = `(${error.message})`));
 
       /** SVG markup for a chart in a 1000×100 box stretched to its frame, with HTML labels placed at their points. */
       const frame = (/** @type {string} */ marks, /** @type {[number, string, string?][]} */ ticks) =>
