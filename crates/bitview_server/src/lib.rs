@@ -31,6 +31,7 @@ use state::*;
 
 mod answer;
 mod api;
+mod budget;
 mod canonical_url;
 mod cards;
 mod config;

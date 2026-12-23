@@ -10,13 +10,17 @@ the state published when it started, or fails fast with a status the client can 
   or of the last answer being written, so a silent, slow or idle connection closes then (a
   proxy in front should keep idle connections for less). A write that takes no byte for 45 s
   closes it too. A slow reader's socket takes nothing while it empties a large part of its
-  buffer, and this is long enough for block downloads at 16 KiB/s and faster on macOS. While a
-  request waits for a body permit, a connection holding one of the same budget is closed after
-  4.5 s without progress instead, so clients that stop reading don't make others answer 504; a
-  reader slower than 144 KiB/s can be cut then too. More such clients than permits, all
-  asking at once, can still outlast a request's five seconds. A request's body has five
-  seconds: within the request's deadline, and for `POST /mcp` on its own, past which the
+  buffer, and this is long enough for block downloads at 16 KiB/s and faster on macOS. While
+  someone waits for what a connection holds (a request for its body budget, or a client for its
+  place), it is closed after 4.5 s without progress instead, so clients that stop reading don't
+  make others answer 504; a reader slower than 144 KiB/s can be cut then too. More such clients
+  than permits, all asking at once, can still outlast a request's five seconds. A request's body
+  has five seconds: within the request's deadline, and for `POST /mcp` on its own, past which the
   response is 408.
+- **4,096 connections.** Past them one more client is accepted and waits for a place, the rest in
+  the kernel's queue, and the log says so once a minute at most. The connections open then have
+  1 s, not 150, to send each next request's head: idle ones close at once, one just accepted
+  is still answered. Those answering finish, unless their client stops reading as above.
 - **One pin per read.** A read pins the published lengths (`SafeLengths`): rows below them stay
   put while the pin lives, updates append past them, and a rollback or rebuild lowers the
   publication before rewriting. A read reaching rows a lowered publication is rewriting, or

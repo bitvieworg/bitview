@@ -14,6 +14,8 @@ use tokio::{
     task_local,
 };
 
+use crate::budget;
+
 task_local! {
     /// The permit of the last body this connection sent bytes of: hyper polls a connection's bodies
     /// and writes its socket in one task.
@@ -61,11 +63,7 @@ impl RawBodyPermit {
     }
 
     pub async fn acquire(budget: &Arc<Semaphore>, units: u32) -> Result<Self> {
-        // Counted by `wanted` for as long as this waits, given up included.
-        let _waiting = Arc::downgrade(budget);
-        let permit = budget
-            .clone()
-            .acquire_many_owned(units)
+        let permit = budget::acquire(budget, units)
             .await
             .map_err(|_| Error::Internal("response admission closed"))?;
         Ok(Self { permit })
@@ -77,11 +75,10 @@ impl RawBodyPermit {
     }
 
     /// Whether a request waits for the budget this connection's unsent answer holds a permit of.
-    /// Only waiting requests hold a budget weakly.
     pub fn wanted() -> bool {
         SENDING.with(|sending| {
             let held = sending.borrow().upgrade();
-            held.is_some_and(|held| Arc::weak_count(held.permit.semaphore()) > 0)
+            held.is_some_and(|held| budget::wanted(held.permit.semaphore()))
         })
     }
 
