@@ -48,6 +48,9 @@ All notable changes to Bitview will be documented in this file.
 - A P2SH input that pushes no redeem script has no `inner_redeemscript_asm`, as on mempool.space: it had an empty one.
 - `/api/deployments` is empty on testnet, signet and regtest: it gave mainnet's soft forks, with heights and thresholds
   that aren't theirs.
+- Trail showed a wrong share in profit and in loss for a single age of coins weighted by awake or mobile coins: it added up
+  prices rounded to four significant digits. On 2026-12-20, 41.9% of the awake coins under an hour old read as in loss,
+  where 19.5% were. It now shows the server's exact split in every view, without a second request for the day shown.
 
 ## [v2026.12.3](https://github.com/bitvieworg/bitview/releases/tag/v2026.12.3) - 2026-12-24
 
