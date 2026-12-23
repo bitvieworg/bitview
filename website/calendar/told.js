@@ -85,7 +85,7 @@ export function happened(/** @type {Days} */ days) {
 }
 
 // ---- The days that stand out ------------------------------------------------------------------------------------------------------
-/** The halvings and the days that still hold a record, oldest first; two on one day share it. `what` says why it's here, `text` is the thing itself. */
+/** Bitcoin's story, oldest first: the halvings and the days that still hold a record, with `what` they are and the thing itself, `text`; and the landmarks, `told` in a sentence. What fell on one day shares it. */
 export async function standOut(/** @type {Days} */ days) {
   await days.whole();
   const D = days.day,
@@ -104,7 +104,12 @@ export async function standOut(/** @type {Days} */ days) {
     { i: fees.i, what: "the most paid in fees in a day", text: `${count(fees.v)} bitcoin` },
     { i: tx.i, what: "the most transactions in a day", text: count(tx.v) },
   ];
-  return [...Map.groupBy(all.sort((a, b) => a.i - b.i), (e) => e.i)].map(([i, same]) => ({ i, what: same.map((e) => e.what).join(", "), text: same.map((e) => e.text).join(", ") }));
+  const known = new Set(all.map((e) => e.i)),
+    landmarks = days.landmarks.filter((l) => !(l.here && known.has(l.i)) && !days.halvings.some((h) => h.text === l.text)); // Said above already: a halving, a high or a low that is a record too.
+  return [...Map.groupBy([...all, ...landmarks.map((l) => ({ i: l.i, told: l.text }))].sort((a, b) => a.i - b.i), (e) => e.i)].map(([i, same]) => {
+    const join = (/** @type {"what" | "text" | "told"} */ k, by = ", ") => same.map((e) => /** @type {any} */ (e)[k]).filter(Boolean).join(by);
+    return { i, what: join("what"), text: join("text"), told: join("told", " ") };
+  });
 }
 
 // ---- One's own days ----------------------------------------------------------------------------------------------------------------

@@ -155,7 +155,7 @@ export async function show(/** @type {Days} */ days, /** @type {number} */ i) {
     hours(days, i, blocks, name);
     foundBy(days, i, blocks, name);
   } catch (e) {
-    if (mine !== turn) return;
+    if (mine !== turn || !$("#block")) return; // Closed before its blocks came.
     $("#block").replaceChildren(...failed(e, () => show(days, i), "act"));
     if (born) $("#found-by").remove();
   }
