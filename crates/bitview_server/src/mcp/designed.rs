@@ -413,14 +413,16 @@ pub static TOOLS: [Tool; 11] = [
         name: "compute",
         title: "Compute a formula over series",
         description: "Bitcoin: Evaluate a formula over series ids from `search`, on the server, on one index and \
-                      range (as `get_series` selects rows). Row by row: numbers, + - * / ^, comparisons < > <= >= == \
+                      range (as `get_series` selects rows; with no range, a row-by-row formula answers the latest row \
+                      and a reduction reads the whole series). Row by row: numbers, + - * / ^, comparisons < > <= >= == \
                       != (true or false; arithmetic reads true as 1), abs, log, log10, sqrt, exp, min(a, b), max(a, \
                       b), sma(x, n), lag(x, n), change(x, n) (n rows back; earlier rows are read for them), cumsum(x) \
                       (from the range's start), cummax(x) and cummin(x) (the highest or lowest since the series \
                       began). Or reduce the range to one value: sum, mean, median, max, min, first, last, count (rows \
                       present and not false, so `count(x > 3)` counts the rows where it holds), argmax or argmin (the \
                       highest or lowest value, its row, and on a calendar index its date). Reductions read the whole \
-                      range: a year of `height` is fine; past a bound the error names it and a call that fits. Examples: \
+                      range: a year of `height` is fine; past a bound the error names it and, where the latest rows fit, \
+                      the `start` to send. Examples: \
                       `market_cap / realized_cap` at a date; `argmax(fees)` over a year of `height`; \
                       `count(price_close < realized_price)` over 2024 on `day1`; `argmax(sma(tx_count, 7))`; \
                       `sum(tx_count * (price_close > lag(cummax(price_close), 1))) / count(price_close > \
@@ -894,6 +896,8 @@ struct Answer<A = Box<RawValue>> {
     answer: A,
     /// Each series' value type, by its id.
     unit: Option<Map<String, Value>>,
+    /// The rows `compute` read, in words.
+    range: Option<String>,
     /// The block the answer is as of; the tip when `None`.
     height: Option<u32>,
     /// The reads it was made from.
@@ -913,6 +917,7 @@ impl<A: Serialize> Answer<A> {
         Self {
             answer,
             unit: None,
+            range: None,
             height: None,
             source: Vec::new(),
             url: String::new(),
@@ -922,7 +927,7 @@ impl<A: Serialize> Answer<A> {
         }
     }
 
-    /// `{answer, unit?, as_of: {height}, source, url, cite}`.
+    /// `{answer, unit?, range?, as_of: {height}, source, url, cite}`.
     async fn render(self, state: &Call<'_>) -> Result<String, Failure> {
         let height = match self.height {
             Some(height) => height,
@@ -934,6 +939,7 @@ impl<A: Serialize> Answer<A> {
         let envelope = Envelope {
             answer: &self.answer,
             unit: self.unit,
+            range: self.range,
             as_of: json!({ "height": height }),
             source: self.source,
             url: self.url,
@@ -948,6 +954,8 @@ struct Envelope<'a, A> {
     answer: &'a A,
     #[serde(skip_serializing_if = "Option::is_none")]
     unit: Option<Map<String, Value>>,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    range: Option<String>,
     as_of: Value,
     source: Vec<String>,
     url: String,
@@ -1240,6 +1248,7 @@ async fn get_series(state: &Call<'_>, args: &Args) -> Result<String, Failure> {
     Answer {
         answer: table(index, start, &ids, columns),
         unit: Some(unit),
+        range: None,
         height,
         source: ids.iter().map(|id| format!("series:{id}")).collect(),
         url: chart_url(&state.site_url, &ids),
@@ -1293,9 +1302,30 @@ async fn compute(state: &Call<'_>, args: &Args) -> Result<String, Failure> {
         let subject = object([("series", ids.clone().into()), ("index", index.map(|index| index.name()).into())]);
         (ids.iter().map(|id| format!("series:{id}")).collect(), chart_url(&state.site_url, &ids), subject)
     };
-    Answer { height, source, url, subject, data, value, ..Answer::new(answer) }
+    let unasked = if formula.is_column() { "the latest row" } else { "the whole series" };
+    let range = (!ids.is_empty()).then(|| rows_asked(args, unasked));
+    Answer { range, height, source, url, subject, data, value, ..Answer::new(answer) }
         .render(state)
         .await
+}
+
+/// The rows a request selects, in words; `unasked` when it names none.
+fn rows_asked(args: &Args, unasked: &str) -> String {
+    let asked = |name| {
+        let point = args.get(name)?;
+        Some(point.as_str().map_or_else(|| point.to_string(), str::to_owned))
+    };
+    if let Some(at) = asked("at") {
+        return format!("the one row at {at}");
+    }
+    match (args.integer("last"), asked("start"), asked("end")) {
+        (Some(1), ..) => "the latest row".to_owned(),
+        (Some(last), ..) => format!("the last {last} rows"),
+        (_, Some(start), Some(end)) => format!("from {start} up to {end}, not included"),
+        (_, Some(start), None) => format!("from {start} to the latest row"),
+        (_, None, Some(end)) => format!("from the first row up to {end}, not included"),
+        (_, None, None) => unasked.to_owned(),
+    }
 }
 
 /// A row-by-row formula's answer, `{index, start, end, data}`.
@@ -1335,7 +1365,8 @@ fn capped(tool: &Tool, index: Index, start: usize, end: usize) -> Result<(), Fai
 }
 
 /// The `start`, `end` and `limit` selecting the rows `args` asks for: `at` one row, `last` the newest N, `start` and
-/// `end` a range, none the latest. With a `cap`, a range reads one row more, which shows it is over the cap.
+/// `end` a range. With a `cap`, a range reads one row more, which shows it is over the cap, and no range is the latest
+/// row; without one (a reduction), no range is the whole series.
 async fn selection(
     state: &Call<'_>,
     args: &Args,
@@ -1362,8 +1393,10 @@ async fn selection(
             None => Value::Null,
         };
         object([("start", start), ("end", end), ("limit", limit)])
-    } else {
+    } else if cap.is_some() {
         object([("start", (-1).into())])
+    } else {
+        Map::new()
     })
 }
 

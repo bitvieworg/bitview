@@ -237,6 +237,10 @@ All notable changes to Bitview will be documented in this file.
   data unavailable".
 - What a start lacks (a login, one that is refused, the blocks folder) is in the log too, not only in the terminal. With
   Bitcoin Core on a port of your own, the log begins once it has said which chain it runs.
+- MCP `compute` asked over all time (no range) answered from today alone: "the day with the most transactions" gave
+  today. A formula that reduces to one value now reads the whole series, as `/api/series/compute` does, and its
+  answer says which rows it covered (`range`). A call past the work limit, here or on `/api/series/compute`, names the
+  `start` to send for the latest rows that fit, when some do.
 - The pages' reader: a time limit counts only while nothing arrives, starting again at each piece of an answer. A page no
   longer waits for good on an answer that stalls partway, and the error names the address.
 - An empty page of `/api/address/{address}/txs/chain/{after_txid}`, asked for while `after_txid` waits in the mempool, has
