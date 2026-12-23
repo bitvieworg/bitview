@@ -1,4 +1,7 @@
-use std::ops::AddAssign;
+use std::{
+    array,
+    ops::{AddAssign, Sub},
+};
 
 /// Additive supply and creation-value totals for overlapping price-index filters.
 #[derive(Clone, Copy, Debug)]
@@ -24,6 +27,17 @@ impl<const N: usize> AddAssign<&Self> for PriceTotals<N> {
         }
         for (value, delta) in self.cap.iter_mut().zip(other.cap) {
             *value += delta;
+        }
+    }
+}
+
+impl<const N: usize> Sub for PriceTotals<N> {
+    type Output = Self;
+
+    fn sub(self, other: Self) -> Self {
+        Self {
+            sats: array::from_fn(|i| self.sats[i] - other.sats[i]),
+            cap: array::from_fn(|i| self.cap[i] - other.cap[i]),
         }
     }
 }

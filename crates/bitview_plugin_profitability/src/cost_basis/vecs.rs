@@ -47,7 +47,7 @@ impl CostBasisVecs {
                 DensityVecs::import(
                     db,
                     &id.metric_name(metric),
-                    aggregate_version + Version::TWO,
+                    aggregate_version + Version::new(3),
                     mappings,
                 )
             })

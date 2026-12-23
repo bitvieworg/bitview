@@ -3,7 +3,7 @@ use bitview_primitives::CentsCompact;
 use bitview_error::{Error, Result};
 use bitview_primitives::Cents;
 
-use super::{BucketedPrice, HeldExtremes, PriceIndex, PriceTotals};
+use super::{BucketedPrice, GridCut, HeldExtremes, PriceIndex, PriceTotals};
 use crate::walk::{Block, Origins};
 
 /// The sats and capital held at each price under four age filters (all, under four, five and
@@ -68,6 +68,25 @@ impl AgeIndex {
             }
         }
         Ok(())
+    }
+
+    /// Totals of the coins in profit at `block`, created at its price or under: the price grid
+    /// through that price's bucket, less what the bucket holds from over the price itself.
+    pub fn in_profit(&self, block: &Block<'_>) -> PriceTotals<4> {
+        let spot = self.prices[block.height];
+        let cuts = cuts(block.age_positions);
+        let mut over = PriceTotals::default();
+        // Every origin priced over the spot: `NAN` sorts after all prices.
+        for (price, origin) in block.order.passed(spot.price(), CentsCompact::NAN) {
+            if self.prices[origin].bucket() != spot.bucket() {
+                break;
+            }
+            // The order holds the walk's later blocks too.
+            if let Some(&sats) = block.sats.get(origin) {
+                over += &PriceIndex::delta(price, sats as i64, filters(origin, cuts));
+            }
+        }
+        self.index.before_cut(GridCut::through(block.price())) - over
     }
 
     /// The lowest and highest cost basis of a cohort's held origins at this block.

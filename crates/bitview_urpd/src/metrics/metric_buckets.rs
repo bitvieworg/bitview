@@ -1,4 +1,4 @@
-use std::array;
+use std::{array, cmp::Ordering};
 
 use bitview_cohort::{
     AGE_RANGE_COUNT, AGE_RANGE_IDS, AgeAggregate, AgeAggregateId, AgeRange, AgeRangeId,
@@ -8,7 +8,7 @@ use bitview_primitives::{
     PartsPerMillion32,
 };
 use bitview_vecs::Density;
-use bitview_primitives::Cents;
+use bitview_primitives::{Cents, Sats};
 
 use crate::{
     COST_BASIS_PRICE_DIGITS, DensityBand, UrpdCells, price_place::TILE_SHIFT,
@@ -37,6 +37,31 @@ pub struct MetricBuckets {
 struct Totals {
     sats: u128,
     value: u128,
+}
+
+impl Totals {
+    fn add(&mut self, price: u128, sats: u128) {
+        self.sats += sats;
+        self.value += price * sats;
+    }
+}
+
+/// The part of a row's `sats` in profit. The rows hold creation prices rounded to the grid, so the
+/// spot's own row, at `mid`, holds coins from both sides of the spot: its part is what the cohort
+/// has in profit at the exact price, less the coins of the rows before it.
+fn row_in_profit(price: u128, mid: u128, sats: u128, in_profit: u128, before: u128) -> u128 {
+    match price.cmp(&mid) {
+        Ordering::Less => sats,
+        Ordering::Equal => {
+            // The supply in loss comes from another series, rounded to a whole satoshi.
+            debug_assert!(
+                before <= in_profit + SCALE && in_profit <= before + sats + SCALE,
+                "{in_profit} in profit, but {before} before the spot's row and {sats} in it"
+            );
+            in_profit.saturating_sub(before).min(sats)
+        }
+        Ordering::Greater => 0,
+    }
 }
 
 #[derive(Default)]
@@ -93,6 +118,7 @@ impl TileCache {
 impl MetricBuckets {
     /// Computes every cohort's exact end-floor percentiles and densities from `tiles`'s 64-row
     /// integer summaries, expanding only the tiles containing a percentile or the `±5%` band.
+    /// `in_loss` is each cohort's weighted supply in loss, at the exact price.
     pub(super) fn compute(
         &mut self,
         cells: &UrpdCells,
@@ -100,12 +126,13 @@ impl MetricBuckets {
         weights: &AgeRange<BoundedRatio>,
         age_ranges: [&[AgeRangeId]; COHORTS],
         spot: Cents,
+        in_loss: [Sats; COHORTS],
     ) -> AgeAggregate<CohortBlock> {
-        let result = self.compute_inner(cells, tiles, weights, age_ranges, spot);
+        let result = self.compute_inner(cells, tiles, weights, age_ranges, spot, in_loss);
         #[cfg(debug_assertions)]
         debug_assert_eq!(
             result,
-            full_scan_reference(cells, weights, age_ranges, spot),
+            full_scan_reference(cells, weights, age_ranges, spot, in_loss),
             "tiled end-floor metrics must match independent full-scan end-floor"
         );
         result
@@ -118,6 +145,7 @@ impl MetricBuckets {
         weights: &AgeRange<BoundedRatio>,
         age_ranges: [&[AgeRangeId]; COHORTS],
         spot: Cents,
+        in_loss: [Sats; COHORTS],
     ) -> AgeAggregate<CohortBlock> {
         let w_u32 = AGE_RANGE_IDS.map(|age| age.select(weights).inner());
         let cohorts = age_ranges.map(age_mask);
@@ -178,6 +206,10 @@ impl MetricBuckets {
             let mut above = [Totals::default(); COHORTS];
             if r_lower < r_upper {
                 let t_start = r_lower >> TILE_SHIFT;
+                let in_profit: [u128; COHORTS] = array::from_fn(|c| {
+                    running[c].sats.saturating_sub(in_loss[c].as_u128() * SCALE)
+                });
+                let mut before = self.prefix[t_start].map(|totals| totals.sats);
                 let t_end = (r_upper - 1) >> TILE_SHIFT;
                 debug_assert!(t_end < num_tiles);
                 for (offset, &tile_ages) in tiles.ages[t_start..=t_end].iter().enumerate() {
@@ -186,17 +218,18 @@ impl MetricBuckets {
                     }
                     let tile = t_start + offset;
                     for &(raw_row, price, row_sats) in self.cache.rows_for(&inputs, tile) {
-                        if raw_row < r_lower {
-                            continue;
-                        }
                         if raw_row >= r_upper {
                             break;
                         }
-                        let price_u128 = price.as_u128();
-                        let target = if price_u128 <= mid { &mut below } else { &mut above };
-                        for (dst, &s) in target.iter_mut().zip(&row_sats) {
-                            dst.sats += s;
-                            dst.value += price_u128 * s;
+                        let price = price.as_u128();
+                        for (c, &sats) in row_sats.iter().enumerate() {
+                            if raw_row >= r_lower {
+                                let part =
+                                    row_in_profit(price, mid, sats, in_profit[c], before[c]);
+                                below[c].add(price, part);
+                                above[c].add(price, sats - part);
+                            }
+                            before[c] += sats;
                         }
                     }
                 }
@@ -280,6 +313,7 @@ fn full_scan_reference(
     weights: &AgeRange<BoundedRatio>,
     age_ranges: [&[AgeRangeId]; COHORTS],
     spot: Cents,
+    in_loss: [Sats; COHORTS],
 ) -> AgeAggregate<CohortBlock> {
     let w_u32 = AGE_RANGE_IDS.map(|age| age.select(weights).inner());
     let cohorts = age_ranges.map(age_mask);
@@ -294,8 +328,7 @@ fn full_scan_reference(
         |_, price, row_sats| {
             let price_u128 = price.as_u128();
             for (tot, &s) in totals.iter_mut().zip(&row_sats) {
-                tot.sats += s;
-                tot.value += price_u128 * s;
+                tot.add(price_u128, s);
             }
             rows.push((price, row_sats));
         },
@@ -316,16 +349,25 @@ fn full_scan_reference(
     });
     let mut below = [Totals::default(); COHORTS];
     let mut above = [Totals::default(); COHORTS];
+    // The coins under the band, and in the spot's own row.
+    let mut under = [0; COHORTS];
+    let mut at_spot = [0; COHORTS];
     let mut running = [Totals::default(); COHORTS];
     for &(price, row_sats) in &rows {
         let price_u128 = price.as_u128();
-        let in_band = band.and_then(|((n_in, d_in), mid, (n_ab, d_ab))| {
-            (price_u128 * d_in >= n_in && price_u128 * d_ab < n_ab).then_some(price_u128 <= mid)
-        });
         for (c, &s) in row_sats.iter().enumerate() {
-            let v = price_u128 * s;
-            running[c].sats += s;
-            running[c].value += v;
+            if let Some(((n_in, d_in), mid, (n_ab, d_ab))) = band {
+                if price_u128 * d_in < n_in {
+                    under[c] += s;
+                } else if price_u128 == mid {
+                    at_spot[c] += s;
+                } else if price_u128 < mid {
+                    below[c].add(price_u128, s);
+                } else if price_u128 * d_ab < n_ab {
+                    above[c].add(price_u128, s);
+                }
+            }
+            running[c].add(price_u128, s);
             while coin_idx[c] < PERCENTILES_LEN
                 && running[c].sats >= coin_thresholds[c][coin_idx[c]]
             {
@@ -338,22 +380,17 @@ fn full_scan_reference(
                 by_dollar[c][dollar_idx[c]] = price.into();
                 dollar_idx[c] += 1;
             }
-            match in_band {
-                Some(true) => {
-                    below[c].sats += s;
-                    below[c].value += v;
-                }
-                Some(false) => {
-                    above[c].sats += s;
-                    above[c].value += v;
-                }
-                None => {}
-            }
         }
     }
     AgeAggregate::from_fn(|id| {
         let c = id.index();
-        let (supply_density, capital_density) = if band.is_some() {
+        let (supply_density, capital_density) = if let Some((_, mid, _)) = band {
+            // All in profit, less what is under the band and what the rows before the spot's hold.
+            let part = (totals[c].sats)
+                .saturating_sub(in_loss[c].as_u128() * SCALE + under[c] + below[c].sats)
+                .min(at_spot[c]);
+            below[c].add(mid, part);
+            above[c].add(mid, at_spot[c] - part);
             (
                 Density::from_sums(
                     totals[c].sats / SCALE,

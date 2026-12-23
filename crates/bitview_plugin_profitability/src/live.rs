@@ -21,8 +21,13 @@ pub(crate) struct LiveState {
     pub version: Version,
 }
 
-/// Each band's supply and capital at `spot`, and the filters' totals.
-pub(crate) fn ranges(index: &PriceIndex<4>, spot: Cents) -> (ProfitabilityRange<Bucket>, Bucket) {
+/// Each band's supply and capital at `spot`, where `in_profit` is every coin's in profit, and the
+/// filters' totals.
+pub(crate) fn ranges(
+    index: &PriceIndex<4>,
+    spot: Cents,
+    in_profit: PriceTotals<4>,
+) -> (ProfitabilityRange<Bucket>, Bucket) {
     let mut result = ProfitabilityRange::default();
     let total = index.totals();
     if total.sats[0] <= 0 {
@@ -31,14 +36,14 @@ pub(crate) fn ranges(index: &PriceIndex<4>, spot: Cents) -> (ProfitabilityRange<
     let mut previous = PriceTotals::default();
     let mut cut = GridCut::default();
     for (i, divisor) in PROFITABILITY_EDGE_DIVISORS.into_iter().enumerate() {
-        // Break-even counts the spot's own bucket as profit, like the holders' densities. Cuts never
-        // move back: at a zero spot every edge is zero.
-        cut = cut.max(if divisor == BREAK_EVEN_DIVISOR {
-            GridCut::through(spot)
+        let current = if divisor == BREAK_EVEN_DIVISOR {
+            // Later edges lie past the spot's bucket, except at a zero spot, where every edge is zero.
+            cut = GridCut::through(spot);
+            in_profit
         } else {
-            GridCut::below(spot.as_u128() * 100, u128::from(divisor))
-        });
-        let current = index.before_cut(cut);
+            cut = cut.max(GridCut::below(spot.as_u128() * 100, u128::from(divisor)));
+            index.before_cut(cut)
+        };
         *ProfitabilityRangeId::ALL[i].select_mut(&mut result) = Bucket::between(previous, current);
         previous = current;
     }
@@ -49,12 +54,18 @@ pub(crate) fn ranges(index: &PriceIndex<4>, spot: Cents) -> (ProfitabilityRange<
     (result, Bucket::between(PriceTotals::default(), total))
 }
 
-/// Every holder group's cost basis after `block`: its percentiles, extremes and densities.
-pub(crate) fn cost_basis(live: &AgeIndex, block: &Block<'_>) -> AgeAggregate<CostBasisBlockData> {
+/// Every holder group's cost basis after `block`, where `in_profit` is every coin's in profit: its
+/// percentiles, extremes and densities.
+pub(crate) fn cost_basis(
+    live: &AgeIndex,
+    block: &Block<'_>,
+    in_profit: PriceTotals<4>,
+) -> AgeAggregate<CostBasisBlockData> {
     let index = &live.index;
     let total = index.totals();
     // Without a positive spot there is no band, as in the URPD densities.
-    let split = DensityBand::new(block.price()).map(|band| index.density_split(band));
+    let split =
+        DensityBand::new(block.price()).map(|band| index.density_split(band, in_profit));
     let mut percentiles = index
         .percentiles::<{ AgeAggregateId::ALL.len() }>(|q, n| {
             age_index::selected(AgeAggregateId::ALL[q], n)

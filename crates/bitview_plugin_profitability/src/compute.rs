@@ -78,9 +78,10 @@ impl Consumer for ProfitabilityConsumer<'_> {
     fn apply(&mut self, block: &Block<'_>) -> Result<()> {
         let index = &mut self.live.index;
         index.apply(block)?;
-        let (bands, totals) = ranges(&index.index, block.price());
+        let in_profit = index.in_profit(block);
+        let (bands, totals) = ranges(&index.index, block.price(), in_profit);
         self.vecs.metrics.push(&bands, &totals);
-        self.vecs.cost_basis.push(cost_basis(index, block));
+        self.vecs.cost_basis.push(cost_basis(index, block, in_profit));
         Ok(())
     }
 

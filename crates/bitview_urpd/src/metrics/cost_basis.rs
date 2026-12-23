@@ -52,8 +52,8 @@ impl CostBasisVecs {
     ) -> Result<Self> {
         let metric = |metric: &str| format!("{name}_{metric}");
         let urpd_version = version + Version::new(4);
-        // Exact rational band edges.
-        let density_version = urpd_version + Version::ONE;
+        // Exact rational band edges, and the band split at the exact spot.
+        let density_version = urpd_version + Version::TWO;
         let percentiles = |metric: &str| {
             PercentilesVecs::import(db, &format!("{name}_{metric}"), urpd_version, indexes)
         };

@@ -18,9 +18,10 @@ use bitview_primitives::{Height, Version};
 use vecdb::{Database, PcoVec, Rw, StorageMode, UnaryTransform};
 
 /// Mainnet only, as the pattern is a mainnet miner's: on another chain the plugin computes
-/// nothing and its series serve no rows. Its version moves with any change to `detect`.
+/// nothing and its series serve no rows. Its version moves with any change to `detect` or to what
+/// its series count.
 const STORAGE: PluginStorage =
-    PluginStorage::new(PluginId::new("patoshi"), Version::new(3)).mainnet_only();
+    PluginStorage::new(PluginId::new("patoshi"), Version::new(4)).mainnet_only();
 pub const ID: PluginId = STORAGE.id();
 
 #[derive(Traversable, Plugin)]
@@ -54,7 +55,8 @@ pub struct Vecs<M: StorageMode = Rw> {
     /// The bitcoin the coinbase outputs of the blocks `is_patoshi` marks hold unspent at the end
     /// of each block: an output counts from the block that mined it until the block that spends
     /// it, so each value reads the chain only up to its block; which blocks are marked is fixed,
-    /// decided with hindsight up to block 70,000.
+    /// decided with hindsight up to block 70,000. The first block is marked, but its 50 BTC can
+    /// never be spent and are in no supply, this one included.
     /// Every one of those outputs pays to a public key (pay-to-public-key), so all of this
     /// supply is exposed: part of `exposed_supply`.
     #[traversable(lead = "Patoshi supply: the bitcoin the blocks is_patoshi marks mined, unspent at each block; an estimate.")]

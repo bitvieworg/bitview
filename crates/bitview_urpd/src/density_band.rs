@@ -1,8 +1,7 @@
 use bitview_primitives::Cents;
 
 /// The density band: creation prices within 5% of spot, as exact rational edges on grid prices.
-/// A grid price `p` (cents) is inside when `spot * 95 / 100 <= p <= spot * 105 / 100`, and in
-/// profit through the spot's own grid price.
+/// A grid price `p` (cents) is inside when `spot * 95 / 100 <= p <= spot * 105 / 100`.
 #[derive(Clone, Copy)]
 pub struct DensityBand {
     spot: Cents,
@@ -16,7 +15,7 @@ impl DensityBand {
             .then_some(Self { spot })
     }
 
-    pub fn spot(self) -> Cents {
+    pub(crate) fn spot(self) -> Cents {
         self.spot
     }
 

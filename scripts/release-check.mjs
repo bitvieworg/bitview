@@ -31,7 +31,6 @@ const KNOWN = [
   { times: 7, line: /^balance_\w+_transfer_volume_cumulative is/, why: "spending counted in the wrong balance band: deepdive/address-order" },
   { times: 210, line: /^tx_fee_max by day1 is/, why: "a day's highest fee is its last block's: lead/period-values" },
   { times: 459, line: /^active_address_count by day1 is/, why: "each block's addresses added up, not the day's: lead/period-values" },
-  { times: 1, line: /^patoshi_supply is 50 at block 0/, why: "the first block's 50 BTC counted: deepdive/one-order" },
   { times: 1, line: /^GET \/health answers \.service = brk is gone/, why: "meant: the service is named bitview, said under Breaking Changes" },
 ];
 
