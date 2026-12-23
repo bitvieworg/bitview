@@ -26,6 +26,8 @@ Base URL: https://bitview.space. Every operation, with its query parameters (`*`
 - `GET /api/v1/difficulty-adjustment` Difficulty adjustment
 - `GET /api/v1/prices` Current BTC price
 - `GET /api/v1/historical-price` Historical price. Query: `timestamp`, `currency`
+- `GET /api/address/balances` Latest addresses by balance
+- `GET /api/address/balances/{point}` Addresses by balance at block height or date
 - `GET /api/address/breakdown` Funded addresses by type, exposure, last signed year and balance
 - `GET /api/address/exposed-balances` Exposed addresses by balance
 - `GET /api/address/hash-prefix/{address_type}/{prefix}` Address hash-prefix matches
