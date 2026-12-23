@@ -1,5 +1,5 @@
 use bitview_compute::{ComputedVecValue, NumericValue};
-use bitview_traversable::Traversable;
+use bitview_traversable::{State, Traversable};
 use bitview_error::Result;
 use bitview_primitives::Version;
 use derive_more::{Deref, DerefMut};
@@ -9,7 +9,7 @@ use vecdb::{Database, Rw, StorageMode};
 use crate::{IndexSources, PerBlock, shapes::Windows};
 
 #[derive(Deref, DerefMut, Traversable)]
-pub struct RollingWindows<T, M: StorageMode = Rw>(pub Windows<PerBlock<T, M>>)
+pub struct RollingWindows<T, M: StorageMode = Rw>(pub Windows<PerBlock<T, State, M>>)
 where
     T: ComputedVecValue + PartialOrd + JsonSchema;
 

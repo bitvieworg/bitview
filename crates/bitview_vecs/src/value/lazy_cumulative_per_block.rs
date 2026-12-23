@@ -1,13 +1,14 @@
+use bitview_traversable::RunningTotal;
 use bitview_primitives::{Cents, Dollars, ExactBitcoin, Height, Sats, Version};
 use vecdb::{Convert, Ident, ReadableCloneableVec};
 
 use crate::{IndexSources, LazyPerBlock, Resolutions, Value};
 
 pub type LazyCumulativeValuePerBlock = Value<
-    LazyPerBlock<Sats>,
-    LazyPerBlock<Cents>,
-    LazyPerBlock<ExactBitcoin, Sats>,
-    LazyPerBlock<Dollars, Cents>,
+    LazyPerBlock<Sats, RunningTotal>,
+    LazyPerBlock<Cents, RunningTotal>,
+    LazyPerBlock<ExactBitcoin, RunningTotal, Sats>,
+    LazyPerBlock<Dollars, RunningTotal, Cents>,
 >;
 
 impl LazyCumulativeValuePerBlock {
@@ -30,8 +31,8 @@ impl LazyCumulativeValuePerBlock {
     pub(crate) fn from_resolutions(
         name: &str,
         version: Version,
-        cumulative_sats: &Resolutions<Sats>,
-        cumulative_cents: &Resolutions<Cents>,
+        cumulative_sats: &Resolutions<Sats, RunningTotal>,
+        cumulative_cents: &Resolutions<Cents, RunningTotal>,
     ) -> Self {
         let sats = LazyPerBlock::from_resolutions::<Ident>(
             &format!("{name}_sats"),

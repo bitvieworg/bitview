@@ -1,6 +1,6 @@
 use bitview_primitives::leads;
 use bitview_primitives::{Multiple, PriceRatio};
-use bitview_traversable::Traversable;
+use bitview_traversable::{State, Traversable};
 use bitview_vecs::{IndexSources, LazyPerBlock, LazyRatioPerBlock, Price, ops::Quotient};
 use bitview_error::Result;
 use bitview_primitives::{Cents, Height, Version};
@@ -14,12 +14,12 @@ use crate::Component;
 #[derive(Traversable)]
 pub struct LazyComponent<M: StorageMode = Rw> {
     #[traversable(flatten, rename = "value")]
-    price: Price<LazyPerBlock<Cents>>,
+    price: Price<LazyPerBlock<Cents, State>>,
     /// Spot price divided by the price described above, computed from cent-precision prices:
     /// null while that price rounds to zero (2010), approximate while prices are a few cents.
     #[traversable(flatten, rename = "ratio")]
     #[traversable(lead = leads::PRICE_RATIO)]
-    ratio: LazyRatioPerBlock<PriceRatio, Multiple>,
+    ratio: LazyRatioPerBlock<PriceRatio, State, Multiple>,
     #[traversable(flatten)]
     pub component: Component<M>,
 }

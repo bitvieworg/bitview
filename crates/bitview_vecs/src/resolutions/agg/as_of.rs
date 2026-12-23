@@ -1,3 +1,6 @@
+use std::marker::PhantomData;
+
+use bitview_traversable::AtLastBlock;
 use rangeindex::RangeMap;
 
 use vecdb::{ReadableVec, VecIndex, VecValue, Version};
@@ -7,9 +10,9 @@ use super::{AggFold, read_sorted_optional};
 /// A period's value as of its end: the source's value at the last height at or before the
 /// period's end, so a period without a block carries the previous block's. `None` before the
 /// first block and for a period starting at or past the source's end.
-pub struct AsOf;
+pub struct AsOf<W>(PhantomData<W>);
 
-impl AsOf {
+impl<W: AtLastBlock> AsOf<W> {
     /// Added to the periods' versions: from this one on, a period without a block carries the
     /// previous block's value instead of none.
     pub(crate) const VERSION: Version = Version::ONE;
@@ -28,7 +31,7 @@ impl AsOf {
     }
 }
 
-impl<T: VecValue, SI: VecIndex> AggFold<Option<T>, SI, T> for AsOf {
+impl<T: VecValue, SI: VecIndex, W: AtLastBlock> AggFold<Option<T>, SI, T> for AsOf<W> {
     #[inline]
     fn try_fold<
         MI: VecIndex,

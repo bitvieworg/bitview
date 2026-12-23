@@ -18,8 +18,7 @@ where
 {
     #[traversable(lead = "one figure each.")]
     pub tx: M::Stored<PcoVec<TxIndex, T>>,
-    // A block's statistics are read at a point, whatever the transactions' own values are.
-    #[traversable(flatten, accumulation = Level)]
+    #[traversable(flatten)]
     pub distribution: TxDistribution<T, M>,
 }
 

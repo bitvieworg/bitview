@@ -1,3 +1,4 @@
+use bitview_traversable::State;
 use bitview_distribution::AllChainSources;
 use bitview_plugin_mappings::Vecs as MappingsVecs;
 use bitview_primitives::{Float64, PriceRatio, genesis_day};
@@ -155,7 +156,7 @@ fn per_coin(
     times: f64,
     supply: &ReadableBoxedVec<Height, Sats>,
     mappings: &MappingsVecs,
-) -> Price<LazyPerBlock<Cents>> {
+) -> Price<LazyPerBlock<Cents, State>> {
     let source = LazyIndexedVec::new(
         &format!("{name}_cents_source"),
         version,

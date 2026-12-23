@@ -1,6 +1,6 @@
 use bitview_compute::FixedRatio;
 use bitview_primitives::Ratio;
-use bitview_traversable::Traversable;
+use bitview_traversable::{AtLastBlock, Traversable};
 use bitview_error::Result;
 use bitview_primitives::Version;
 use vecdb::{Database, Rw, StorageMode};
@@ -11,17 +11,17 @@ use crate::{IndexSources, LazyPerBlock, PerBlock, RatioValue, ops::FixedToRatio}
 /// or a [`bitview_primitives::Multiple`].
 #[derive(Traversable)]
 #[traversable(merge)]
-pub struct RatioPerBlock<R: FixedRatio, M: StorageMode = Rw, O: RatioValue = Ratio> {
+pub struct RatioPerBlock<R: FixedRatio, W: AtLastBlock, M: StorageMode = Rw, O: RatioValue = Ratio> {
     /// Fixed-point ratio in parts per million; 1,000,000 represents 1.0.
     #[traversable(hidden)]
-    pub fixed: PerBlock<R, M>,
+    pub fixed: PerBlock<R, W, M>,
     /// As a ratio.
-    pub ratio: LazyPerBlock<O, R>,
+    pub ratio: LazyPerBlock<O, W, R>,
 }
 
 const VERSION: Version = Version::new(3);
 
-impl<R: FixedRatio, O: RatioValue> RatioPerBlock<R, Rw, O> {
+impl<R: FixedRatio, W: AtLastBlock, O: RatioValue> RatioPerBlock<R, W, Rw, O> {
     pub(crate) fn import(
         db: &Database,
         name: &str,

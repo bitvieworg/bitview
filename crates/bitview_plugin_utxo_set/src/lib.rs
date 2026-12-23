@@ -16,7 +16,7 @@ use std::path::PathBuf;
 use bitview_distribution::walk::Walk;
 use bitview_plugin::{Plugin, PluginId, PluginStorage};
 use bitview_primitives::Count;
-use bitview_traversable::Traversable;
+use bitview_traversable::{State, Traversable};
 use bitview_urpd::SharedUrpd;
 use bitview_vecs::{CachedSeries, LazyPerBlock, PerBlock};
 use bitview_error::Result;
@@ -59,12 +59,12 @@ pub struct Vecs<M: StorageMode = Rw> {
     /// Reported in BTC; one BTC equals 100,000,000 satoshis.
     #[traversable(rename = "supply")]
     #[traversable(lead = leads::CIRCULATING_SUPPLY)]
-    circulating_supply: LazyPerBlock<Bitcoin, Sats>,
+    circulating_supply: LazyPerBlock<Bitcoin, State, Sats>,
     /// Remaining UTXO count after each block, including zero-value outputs, as Bitcoin Core's
     /// `gettxoutsetinfo` `txouts`: outputs Core leaves out as unspendable (`OP_RETURN`, or a
     /// script over 10,000 bytes) are left out.
     #[traversable(lead = "UTXO count: how many unspent outputs (separate coins) exist.")]
-    pub count: PerBlock<Count, M>,
+    pub count: PerBlock<Count, State, M>,
 }
 
 impl Vecs {

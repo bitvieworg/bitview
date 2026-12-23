@@ -1,6 +1,6 @@
 use bitview_compute::{ComputeRollingStats, ComputedVecValue};
 use bitview_primitives::PartsPerMillionSigned32;
-use bitview_traversable::Traversable;
+use bitview_traversable::{State, Traversable};
 use bitview_vecs::{PerBlock, PercentPerBlock, ops::RelativeChange};
 use bitview_error::Result;
 use bitview_exit::Exit;
@@ -14,16 +14,16 @@ where
     T: ComputedVecValue + JsonSchema,
 {
     /// Per PH/s of hash rate per day, where one PH/s is 10^15 hashes per second.
-    pub value: PerBlock<T, M>,
+    pub value: PerBlock<T, State, M>,
     /// Running all-time low of the per-PH/s series, skipping zero and null values;
     /// null until the first positive value exists.
     #[traversable(lead = "All-time low: the least a unit of computing power has earned miners in a day so far.")]
-    pub atl: PerBlock<T, M>,
+    pub atl: PerBlock<T, State, M>,
     /// Per-PH/s value at the represented block divided by its running all-time
     /// low, minus one. Zero marks the historical floor and positive values
     /// measure the rebound above it. Undefined (null) before a nonzero low exists.
     #[traversable(lead = "Rise from the all-time low: what a unit of computing power earns in a day, in percent above the least so far.")]
-    pub rebound: PercentPerBlock<PartsPerMillionSigned32, M>,
+    pub rebound: PercentPerBlock<PartsPerMillionSigned32, State, M>,
 }
 
 impl<T> HashPriceValueVecs<T>

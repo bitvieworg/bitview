@@ -2,7 +2,7 @@ use bitview_primitives::leads;
 use crate::{families::Fiat, metrics::derived::net_pnl};
 use bitview_cohort::{CohortContext, CohortId};
 use bitview_plugin_mappings::Vecs as MappingsVecs;
-use bitview_traversable::Traversable;
+use bitview_traversable::{State, Traversable};
 use bitview_vecs::{LazyFiatPerBlock, LazyIndexedVec};
 use bitview_error::Result;
 use bitview_primitives::{CentsSigned, Version};
@@ -29,7 +29,7 @@ pub struct CreationUnrealized<M: StorageMode = Rw> {
     /// Net unrealized profit and loss of the cohort: unrealized profit minus
     /// unrealized loss.
     #[traversable(lead = leads::NET_UNREALIZED_PNL)]
-    net_pnl: LazyFiatPerBlock<CentsSigned>,
+    net_pnl: LazyFiatPerBlock<CentsSigned, State>,
 }
 
 impl CreationUnrealized {

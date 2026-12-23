@@ -1,7 +1,7 @@
 use bitview_primitives::leads;
 use bitview_plugin_mappings::Vecs as MappingsVecs;
 use bitview_primitives::{PartsPerMillion32, PartsPerMillionSigned64};
-use bitview_traversable::Traversable;
+use bitview_traversable::{State, Traversable};
 use bitview_vecs::{
     LazyIndexedVec, LazyPercentPerBlock, LazyRollingDeltasAmountFromHeight, LazySpotValuePerBlock,
     LazyWindowStartVec, ops::Quotient, shapes::Windows,
@@ -19,7 +19,7 @@ pub struct SupplyChange {
     /// balance bands, all addresses'. Across UTXO age ranges, these shares are the HODL waves.
     /// Undefined (null) while that supply is zero.
     #[traversable(lead = leads::SUPPLY_SHARE)]
-    share: LazyPercentPerBlock<PartsPerMillion32>,
+    share: LazyPercentPerBlock<PartsPerMillion32, State>,
 }
 
 impl SupplyChange {

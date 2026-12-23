@@ -2,7 +2,7 @@
 //! reads the difference between cumulative values.
 
 use bitview_compute::{NumericValue, Quantity};
-use bitview_traversable::Traversable;
+use bitview_traversable::{Total, Traversable};
 use bitview_error::Result;
 use bitview_primitives::{Height, Version};
 use derive_more::{Deref, DerefMut};
@@ -27,7 +27,6 @@ pub struct PerBlockCumulativeRolling<
     H: Clone + Traversable,
 {
     /// Value for the represented block.
-    #[traversable(accumulation = Flow)]
     pub block: LazyFlow<T, H>,
     #[deref]
     #[deref_mut]
@@ -101,7 +100,7 @@ where
 {
     // The total over each time period (time-period indexes only); undocumented, so a per-item
     // flow of the same name (`tx_vsize` at `tx_index`) shares its description.
-    #[traversable(accumulation = Flow)]
+    #[traversable(period = Total)]
     block: PeriodSums<T>,
     #[deref]
     #[deref_mut]

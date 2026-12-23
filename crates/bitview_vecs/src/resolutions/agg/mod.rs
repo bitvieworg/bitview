@@ -18,7 +18,7 @@ use crate::RangeMapVec;
 /// Lazy aggregation vector that maps coarser output indices to ranges in a finer source.
 ///
 /// Values are computed on demand from a readable source and resident boundaries.
-pub struct LazyAggVec<I, O, S1I, S1T = O, Strat = AsOf>
+pub struct LazyAggVec<I, O, S1I, S1T, Strat>
 where
     I: VecIndex,
     O: VecValue,

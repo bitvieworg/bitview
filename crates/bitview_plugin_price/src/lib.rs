@@ -17,7 +17,7 @@ use arc_swap::ArcSwapOption;
 
 use bitview_plugin::{Plugin, PluginId, PluginStorage};
 use bitview_primitives::Float64;
-use bitview_traversable::Traversable;
+use bitview_traversable::{State, Traversable, Whole};
 use bitview_vecs::{LazyPerBlock, PerBlock, Price};
 use bitview_oracle::{Oracle, START_HEIGHT_FAST, VERSION as ORACLE_VERSION};
 use bitview_primitives::{Cents, Height, Sats, Version};
@@ -49,7 +49,7 @@ pub struct Vecs<M: StorageMode = Rw> {
     /// periods carry the previous close as all four candle values. Blocks before
     /// the first price (block 74,641) are left out: the period holding it starts
     /// there, and earlier periods are flat zero candles.
-    #[traversable(lead = "Candles: each period's opening, highest, lowest and closing prices.")]
+    #[traversable(lead = "Candles: each period's opening, highest, lowest and closing prices.", period = Whole)]
     ohlc: OhlcPrice,
     /// Bitview's block-level Bitcoin (BTC/USD) spot-price estimate. Heights before
     /// 340,000 use baked historical exchange prices; later heights use an on-chain oracle
@@ -62,14 +62,13 @@ pub struct Vecs<M: StorageMode = Rw> {
     /// model-derived block price, not a contemporaneous exchange ticker. It follows
     /// payments on the chain, so after a sudden jump it can trail the exchanges for 20 minutes or
     /// more. Before the first exchange price (block 74,641, August 2010), this price and USD
-    /// amounts valued with it are zero. At time-period indexes, the value is taken at the last
-    /// block at or before the period's end.
+    /// amounts valued with it are zero.
     #[traversable(lead = "Bitcoin's price in US dollars, block by block: from exchanges' history at first, then estimated from the chain itself.")]
-    pub spot: Price<PerBlock<Cents, M>>,
+    pub spot: Price<PerBlock<Cents, State, M>>,
     /// Whole satoshis one US dollar buys at the spot price, rounded down: 100,000,000 divided
     /// by the price in USD per BTC. Null while the spot price is zero.
     #[traversable(lead = "Sats per dollar: how many satoshis one US dollar buys.")]
-    sats_per_dollar: LazyPerBlock<Option<Sats>, Cents>,
+    sats_per_dollar: LazyPerBlock<Option<Sats>, State, Cents>,
     /// The oracle's exact reference bin at each height (the spot price before rounding to
     /// cents), so an update resumes the oracle where the previous one left it.
     #[traversable(hidden)]

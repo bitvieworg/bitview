@@ -1,7 +1,7 @@
 //! Stored cumulative source and rolling statistics for externally supplied block values.
 
 use bitview_compute::{DistributionStats, NumericValue, Quantity};
-use bitview_traversable::Traversable;
+use bitview_traversable::{RunningTotal, Traversable};
 use bitview_error::Result;
 use bitview_exit::Exit;
 use bitview_primitives::{Height, Version};
@@ -22,8 +22,7 @@ where
     T: NumericValue + JsonSchema + Quantity,
 {
     /// Cumulative value through the represented block.
-    #[traversable(accumulation = Cumulative)]
-    pub cumulative: PerBlock<T::Sum, M>,
+    pub cumulative: PerBlock<T::Sum, RunningTotal, M>,
     #[traversable(flatten)]
     rolling: RollingComplete<T, M>,
 }

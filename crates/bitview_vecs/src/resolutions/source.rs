@@ -1,4 +1,4 @@
-use bitview_traversable::Traversable;
+use bitview_traversable::{AtLastBlock, Traversable};
 use bitview_primitives::{Height, Version};
 use derive_more::{Deref, DerefMut};
 use schemars::JsonSchema;
@@ -15,19 +15,23 @@ macro_rules! define_resolutions {
     ) => {
         use bitview_primitives::{$($index,)* $($epoch_index,)*};
 
+        /// A per-block source's period views, each the value at the period's last block: a
+        /// [`State`](bitview_traversable::State) or a [`RunningTotal`](bitview_traversable::RunningTotal).
         #[derive(Clone, Deref, DerefMut, Traversable)]
-        pub struct Resolutions<T>(
+        pub struct Resolutions<T, W>(
             pub PerResolution<
-                $(LazyAggVec<$index, Option<T>, Height, T>,)*
+                $(LazyAggVec<$index, Option<T>, Height, T, AsOf<W>>,)*
                 $(LazyAggVec<$epoch_index, T, Height, T, CoarserIndex<$epoch_index>>,)*
             >,
         )
         where
-            T: VecValue + PartialOrd + JsonSchema;
+            T: VecValue + PartialOrd + JsonSchema,
+            W: AtLastBlock;
 
-        impl<T> Resolutions<T>
+        impl<T, W> Resolutions<T, W>
         where
             T: VecValue + PartialOrd + JsonSchema + 'static,
+            W: AtLastBlock,
         {
             /// Build uncached views sharing the reader supplied by the source owner.
             pub fn from_source(
@@ -41,7 +45,7 @@ macro_rules! define_resolutions {
                 Self(PerResolution {
                     $($field: LazyAggVec::new(
                         name,
-                        version + AsOf::VERSION,
+                        version + AsOf::<W>::VERSION,
                         height_source.clone(),
                         &indexes.first_height.$field,
                     ),)*
@@ -85,9 +89,10 @@ macro_rules! define_resolutions {
 
 with_resolution_fields!(define_resolutions);
 
-impl<T> ReadOnlyClone for Resolutions<T>
+impl<T, W> ReadOnlyClone for Resolutions<T, W>
 where
     T: VecValue + PartialOrd + JsonSchema,
+    W: AtLastBlock,
 {
     type ReadOnly = Self;
 
@@ -96,12 +101,13 @@ where
     }
 }
 
-impl<T> Resolutions<T>
+impl<T, W> Resolutions<T, W>
 where
     T: VecValue + PartialOrd + JsonSchema + 'static,
+    W: AtLastBlock,
 {
     /// Reuse the same height source (and cache) as every resolution.
-    pub fn height_source(&self) -> &(impl ReadableCloneableVec<Height, T> + use<T>) {
+    pub fn height_source(&self) -> &(impl ReadableCloneableVec<Height, T> + use<T, W>) {
         self.day1.source()
     }
 }

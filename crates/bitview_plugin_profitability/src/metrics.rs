@@ -2,7 +2,7 @@ use bitview_primitives::leads;
 use bitview_cohort::{PROFITABILITY_RANGE_NAMES, ProfitabilityRange, ProfitabilityRangeId};
 use bitview_plugin_mappings::Vecs as Mappings;
 use bitview_primitives::PartsPerMillion32;
-use bitview_traversable::Traversable;
+use bitview_traversable::{State, Traversable};
 use bitview_vecs::{
     CachedSeries, IndexSources, LazyFiatPerBlock, LazyPercentPerBlock, LazySpotValuePerBlock,
     import_cached, ops::Quotient,
@@ -58,7 +58,7 @@ struct BandSupply {
     #[traversable(
         lead = "Supply share of a profit band: of the bitcoin a group holds (all coins, or short- or long-term holders'), the part in one profit or loss band."
     )]
-    share: LazyPercentPerBlock<PartsPerMillion32>,
+    share: LazyPercentPerBlock<PartsPerMillion32, State>,
 }
 
 #[derive(Clone, Traversable)]
@@ -67,18 +67,18 @@ struct BandCapital {
     #[traversable(
         lead = leads::CAPITAL
     )]
-    total: LazyFiatPerBlock<Cents>,
+    total: LazyFiatPerBlock<Cents, State>,
     /// Realized cap: the sum of each unspent output's BTC value times the spot price when it was
     /// created.
     #[traversable(
         lead = leads::REALIZED_CAP
     )]
-    realized_cap: LazyFiatPerBlock<Cents>,
+    realized_cap: LazyFiatPerBlock<Cents, State>,
     /// The band's share of its age filter's capital; undefined (null) when that capital is zero.
     #[traversable(
         lead = "Capital share of a profit band: of the money paid for the bitcoin a group holds (all coins, or short- or long-term holders'), the part in one profit or loss band."
     )]
-    share: LazyPercentPerBlock<PartsPerMillion32>,
+    share: LazyPercentPerBlock<PartsPerMillion32, State>,
 }
 
 /// A band's stored series and its filter's totals.

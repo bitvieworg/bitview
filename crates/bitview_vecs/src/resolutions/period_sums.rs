@@ -1,4 +1,4 @@
-use bitview_traversable::Traversable;
+use bitview_traversable::{RunningTotal, Traversable};
 use bitview_primitives::Version;
 use derive_more::{Deref, DerefMut};
 use schemars::JsonSchema;
@@ -32,7 +32,7 @@ macro_rules! define_period_sums {
             T: VecValue + CheckedSub + Default + Formattable + PartialOrd + JsonSchema + 'static,
         {
             /// Over a running total's period views, each the value at the period's last block.
-            pub fn from_cumulative(name: &str, version: Version, cumulative: &Resolutions<T>) -> Self {
+            pub fn from_cumulative(name: &str, version: Version, cumulative: &Resolutions<T, RunningTotal>) -> Self {
                 Self(PerResolution {
                     $($field: LazyPreviousDeltaVec::new(name, version, &cumulative.$field),)*
                     $($epoch: LazyPreviousDeltaVec::new(name, version, &cumulative.$epoch),)*

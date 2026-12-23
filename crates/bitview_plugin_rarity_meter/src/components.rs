@@ -6,7 +6,7 @@ use bitview_plugin_holders::Vecs as HoldersVecs;
 use bitview_plugin_mappings::Vecs as MappingsVecs;
 use bitview_plugin_price::Vecs as PriceVecs;
 use bitview_primitives::Lengths;
-use bitview_traversable::Traversable;
+use bitview_traversable::{State, Traversable};
 use bitview_vecs::{CostBasisByCoin, CostBasisByDollar, LazyPerBlock, Price, PriceWithRatio};
 use bitview_error::{Error, Result};
 use bitview_exit::Exit;
@@ -104,7 +104,7 @@ impl Imports<'_> {
     fn mean(
         &self,
         name: &str,
-        price: &Price<LazyPerBlock<Cents>>,
+        price: &Price<LazyPerBlock<Cents, State>>,
         ratio: &impl ReadableCloneableVec<Height, PriceRatio>,
     ) -> Result<Component> {
         Component::import(
@@ -118,7 +118,7 @@ impl Imports<'_> {
     }
 
     /// The component of a price with no stored spot ratio, with a lazy one.
-    fn lazy(&self, name: &str, price: &Price<LazyPerBlock<Cents>>) -> Result<LazyComponent> {
+    fn lazy(&self, name: &str, price: &Price<LazyPerBlock<Cents, State>>) -> Result<LazyComponent> {
         LazyComponent::import(
             self.db,
             name,

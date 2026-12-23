@@ -2,7 +2,7 @@ use bitview_cohort::Vintage;
 use bitview_distribution::families::{CountWithDeltas, Supply};
 use bitview_plugin_mappings::Vecs as MappingsVecs;
 use bitview_primitives::{Count, PartsPerMillion32};
-use bitview_traversable::Traversable;
+use bitview_traversable::{AtLastBlock, RunningTotal, State, Traversable};
 use bitview_vecs::{
     CachedSeries, CumulativeSource, LazyFlow, LazyIndexedVec, LazyPerBlock,
     LazyPercentCumulativeRolling, LazyPercentPerBlock, LazyRollingSumsFromHeight,
@@ -38,10 +38,10 @@ pub struct AddressVecs<M: StorageMode = Rw> {
     /// Previously seen addresses that hold no unspent outputs at the represented
     /// block.
     #[traversable(lead = "Empty addresses: used before, holding nothing now.")]
-    pub empty: StoredCount<M>,
+    pub empty: StoredCount<State, M>,
     /// All previously seen addresses, funded or empty.
-    #[traversable(lead = "Addresses: all ever used, funded or empty.", accumulation = Cumulative)]
-    pub total: LazyPerBlock<Count>,
+    #[traversable(lead = "Addresses: all ever used, funded or empty.")]
+    pub total: LazyPerBlock<Count, RunningTotal>,
     /// Addresses first observed in each block: the increase in the total address
     /// count.
     #[traversable(lead = "New addresses: seen for the first time.")]
@@ -91,9 +91,9 @@ pub struct AddressVecs<M: StorageMode = Rw> {
 }
 
 #[derive(Traversable)]
-pub struct StoredCount<M: StorageMode = Rw> {
+pub struct StoredCount<W: AtLastBlock, M: StorageMode = Rw> {
     #[traversable(flatten)]
-    pub value: LazyPerBlock<Count>,
+    pub value: LazyPerBlock<Count, W>,
     #[traversable(hidden)]
     pub stored: CachedSeries<Count, M>,
 }
@@ -101,7 +101,6 @@ pub struct StoredCount<M: StorageMode = Rw> {
 #[derive(Clone, Traversable)]
 pub struct NewAddressCount {
     /// Value for the represented block.
-    #[traversable(accumulation = Flow)]
     pub block: LazyFlow<Count>,
     /// The running total of new addresses is the address count of the same kind
     /// (`total_address_count`), not a `_cumulative` series.
@@ -147,9 +146,9 @@ pub struct ActivityVecs<M: StorageMode = Rw> {
 #[traversable(client = "Value")]
 pub struct AvgBalance {
     /// Reported in BTC.
-    pub btc: LazyPerBlock<Bitcoin>,
+    pub btc: LazyPerBlock<Bitcoin, State>,
     /// Reported in US dollars: the BTC mean at the spot price.
-    pub usd: LazyPerBlock<Dollars>,
+    pub usd: LazyPerBlock<Dollars, State>,
 }
 
 /// Addresses meeting a predicate: receive-based reuse (more than one lifetime receive),
@@ -168,11 +167,10 @@ pub struct ReuseVecs<M: StorageMode = Rw> {
 pub struct FundedTotal<M: StorageMode = Rw> {
     /// Addresses that hold unspent outputs at the represented block and meet
     /// that condition.
-    pub funded: StoredCount<M>,
+    pub funded: StoredCount<State, M>,
     /// Addresses that have ever met that condition, whether or not they hold
     /// unspent outputs at the represented block.
-    #[traversable(accumulation = Cumulative)]
-    pub total: StoredCount<M>,
+    pub total: StoredCount<RunningTotal, M>,
 }
 
 #[derive(Traversable)]
@@ -182,7 +180,7 @@ pub struct PredicateSupply<M: StorageMode = Rw> {
     /// Their supply as a share of the supply it is part of: all the addresses hold,
     /// unless the series says another.
     #[traversable(lead = "Supply share: how much of a larger group's bitcoin addresses of one kind hold, in percent.")]
-    pub share: LazyPercentPerBlock<PartsPerMillion32>,
+    pub share: LazyPercentPerBlock<PartsPerMillion32, State>,
 }
 
 #[derive(Traversable)]
@@ -375,7 +373,7 @@ impl AddressVecs {
     }
 }
 
-impl StoredCount {
+impl<W: AtLastBlock> StoredCount<W> {
     pub(crate) fn import(ctx: &ImportContext<'_>, name: &str, version: Version) -> Result<Self> {
         let stored = import_cached(ctx.db, name, version, ctx.mappings)?;
         let value = LazyPerBlock::from_height_source::<Ident>(name, version, &stored, ctx.mappings);
@@ -393,7 +391,7 @@ impl NewAddressCount {
         ctx: &ImportContext<'_>,
         name: &str,
         total: &impl ReadableCloneableVec<Height, Count>,
-        total_periods: &Resolutions<Count>,
+        total_periods: &Resolutions<Count, RunningTotal>,
     ) -> Self {
         Self {
             block: LazyFlow::new(name, ctx.version, total_periods),

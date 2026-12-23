@@ -29,7 +29,7 @@ use bitview_plugin_transactions::Vecs as Transactions;
 use bitview_plugin_utxo_set::{UrpdWalk, Vecs as UtxoSet};
 use bitview_plugin_utxos::Vecs as Utxos;
 use bitview_traversable::Traversable;
-use bitview_vecs::OpenDayBook;
+use bitview_vecs::OpenPeriods;
 use vecdb::{Rw, StorageMode};
 
 #[cfg(feature = "bench-cpu")]
@@ -111,9 +111,9 @@ pub struct DefaultPlugins<M: StorageMode = Rw> {
     coinflow: Box<Coinflow<M>>,
     bedrock: Box<Bedrock<M>>,
     rarity_meter: Box<RarityMeter<M>>,
-    /// The day series' open days, published with each commit.
+    /// The day, week, month and year each such series has open, published with each commit.
     #[plugin_set(skip)]
-    open_days: M::WriteOnly<OpenDayBook>,
+    open_periods: M::WriteOnly<OpenPeriods>,
     /// Shared URPD walk reused across every URPD-walking plugin in the default schedule.
     #[plugin_set(skip)]
     urpd_walk: M::WriteOnly<UrpdWalk>,

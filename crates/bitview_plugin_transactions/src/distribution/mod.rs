@@ -3,7 +3,7 @@ mod per_tx;
 pub use per_tx::PerTxDistribution;
 
 use bitview_compute::{ComputedVecValue, DistributionStats, NumericValue};
-use bitview_traversable::Traversable;
+use bitview_traversable::{State, Traversable};
 use bitview_vecs::{IndexSources, PerBlock};
 use bitview_error::Result;
 use bitview_primitives::{VSize, weighted_percentiles};
@@ -50,7 +50,7 @@ where
         flatten,
         lead = "as one figure for a block's transactions (by day or longer, the last block's, not the whole period's)."
     )]
-    pub stats: DistributionStats<PerBlock<T, M>>,
+    pub stats: DistributionStats<PerBlock<T, State, M>>,
 }
 
 impl<T> TxDistribution<T>

@@ -16,7 +16,7 @@ use bitview_cohort::{AgeRange, ByHalvingEpoch, Vintage};
 use bitview_distribution::metrics::CreationCohort;
 use bitview_plugin::{Plugin, PluginId, PluginStorage};
 use bitview_primitives::{CoinBlocks, Ratio};
-use bitview_traversable::Traversable;
+use bitview_traversable::{State, Traversable};
 use bitview_vecs::{CachedSeries, LazyPerBlock, PerBlockCumulativeRolling};
 use bitview_primitives::{Cents, Height, Sats, Version};
 use vecdb::{Database, ReadableBoxedVec, ReadableVec, Rw, StorageMode};
@@ -48,7 +48,7 @@ pub struct Vecs<M: StorageMode = Rw> {
     /// Coin ages use monotonic block time, and 1y–2y means 365–730 days.
     /// Null when the older band's realized cap is zero.
     #[traversable(lead = "RHODL ratio: young coins' realized value against older coins', weighted by the market's age.")]
-    rhodl_ratio: LazyPerBlock<Ratio>,
+    rhodl_ratio: LazyPerBlock<Ratio, State>,
     halving_epochs: Box<ByHalvingEpoch<CreationCohort<M>>>,
     /// Years are UTC calendar years of the creation block's monotonic time, the running maximum of
     /// block-header times.

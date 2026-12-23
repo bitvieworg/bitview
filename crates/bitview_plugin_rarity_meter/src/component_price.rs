@@ -1,3 +1,4 @@
+use bitview_traversable::State;
 use bitview_primitives::{PartsPerMillion32, PriceRatio};
 use bitview_vecs::{IndexSources, LazyIndexedVec, LazyPerBlock, Price, ops::PriceTimesRatio};
 use bitview_primitives::{Cents, Height, Version};
@@ -27,7 +28,7 @@ impl ComponentPrice {
         version: Version,
         ratio: &impl ReadableCloneableVec<Height, PartsPerMillion32>,
         mappings: &IndexSources,
-    ) -> Price<LazyPerBlock<Cents>> {
+    ) -> Price<LazyPerBlock<Cents, State>> {
         let source = LazyIndexedVec::new(
             &format!("{name}_cents_source"),
             version,

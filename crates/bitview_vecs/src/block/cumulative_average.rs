@@ -19,7 +19,6 @@ where
     T: NumericValue + JsonSchema + Quantity<Sum = T>,
 {
     /// Value for the represented block.
-    #[traversable(accumulation = Flow)]
     block: LazyFlow<T>,
     #[deref]
     #[deref_mut]

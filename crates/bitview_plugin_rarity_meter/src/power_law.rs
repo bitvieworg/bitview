@@ -3,8 +3,8 @@ use std::cell::OnceCell;
 use bitview_compute::{prepare_days, write_locked};
 use bitview_plugin_mappings::Vecs as MappingsVecs;
 use bitview_primitives::{Date, Day1, genesis_day};
-use bitview_traversable::Traversable;
-use bitview_vecs::{DayVec, OpenDayBook};
+use bitview_traversable::{State, Traversable};
+use bitview_vecs::{DayVec, OpenPeriods};
 use bitview_error::Result;
 use bitview_exit::Exit;
 use bitview_primitives::{Dollars, Height, Version};
@@ -45,26 +45,26 @@ struct Lines<M: StorageMode = Rw> {
     #[traversable(
         lead = "The active price's 5% rarity band, fitted as a power law of Bitcoin's age."
     )]
-    trend: M::Stored<DayVec<Dollars>>,
+    trend: M::Stored<DayVec<Dollars, State>>,
     /// The lower edge of the tunnel around `active_price_rarity_p5_power_law`: the law moved by
     /// the 5th percentile of the band's distance from it (in ln) over the fitted days, each day
     /// weighted by half for every two years before the month. Refitted monthly with the law.
     #[traversable(
         lead = "The lower edge of the active price's 5% rarity band's power-law tunnel."
     )]
-    low: M::Stored<DayVec<Dollars>>,
+    low: M::Stored<DayVec<Dollars, State>>,
     /// The upper edge of the tunnel around `active_price_rarity_p5_power_law`: the law moved by
     /// the 95th percentile of the band's distance from it (in ln) over the fitted days, each day
     /// weighted by half for every two years before the month. Refitted monthly with the law.
     #[traversable(
         lead = "The upper edge of the active price's 5% rarity band's power-law tunnel."
     )]
-    high: M::Stored<DayVec<Dollars>>,
+    high: M::Stored<DayVec<Dollars, State>>,
 }
 
 impl Lines {
     /// Each line with the edge it draws.
-    fn each(&mut self) -> [(&mut DayVec<Dollars>, Edge); 3] {
+    fn each(&mut self) -> [(&mut DayVec<Dollars, State>, Edge); 3] {
         [
             (&mut self.trend, Edge::Trend),
             (&mut self.low, Edge::Low),
@@ -78,7 +78,7 @@ impl PowerLaw {
         db: &Database,
         version: Version,
         mappings: &MappingsVecs,
-        open_days: &OpenDayBook,
+        open_days: &OpenPeriods,
     ) -> Result<Self> {
         let version = version + VERSION;
         let name = "active_price_rarity_p5_power_law";
@@ -128,7 +128,7 @@ impl PowerLaw {
             let day = Day1::from(day);
             let law = self.laws.at(day, fitted);
             for (line, edge) in self.lines.each() {
-                line.push_day(law.map_or(Dollars::NAN, |law| law.value(day, edge)), open);
+                line.push_period(law.map_or(Dollars::NAN, |law| law.value(day, edge)), open);
             }
         }
         write_locked(self.lines.each().map(|(line, _)| line), exit)

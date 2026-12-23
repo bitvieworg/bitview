@@ -1,3 +1,4 @@
+use bitview_traversable::{RunningTotal, Total};
 use bitview_primitives::{Cents, Dollars, ExactBitcoin, Sats, Version};
 use vecdb::Convert;
 
@@ -7,8 +8,8 @@ use crate::{LazyFlow, LazyPerBlock, Resolutions, Value};
 pub type LazyValueBlock = Value<
     LazyFlow<Sats>,
     LazyFlow<Cents>,
-    LazyPerBlock<ExactBitcoin, Sats>,
-    LazyPerBlock<Dollars, Cents>,
+    LazyPerBlock<ExactBitcoin, Total, Sats>,
+    LazyPerBlock<Dollars, Total, Cents>,
 >;
 
 impl LazyValueBlock {
@@ -16,8 +17,8 @@ impl LazyValueBlock {
     pub(crate) fn from_cumulative(
         name: &str,
         version: Version,
-        cumulative_sats: &Resolutions<Sats>,
-        cumulative_cents: &Resolutions<Cents>,
+        cumulative_sats: &Resolutions<Sats, RunningTotal>,
+        cumulative_cents: &Resolutions<Cents, RunningTotal>,
     ) -> Self {
         let sats = LazyFlow::new(&format!("{name}_sats"), version, cumulative_sats);
         let btc = LazyPerBlock::from_flow::<Convert>(name, version, &sats);

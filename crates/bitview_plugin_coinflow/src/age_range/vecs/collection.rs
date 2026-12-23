@@ -1,6 +1,6 @@
 use bitview_cohort::AgeRange;
 use bitview_primitives::{BoundedRatio, Float, PerDay, Ratio};
-use bitview_traversable::Traversable;
+use bitview_traversable::{State, Traversable};
 use bitview_vecs::{CachedSeries, LazyPerBlock, PerBlock};
 use bitview_primitives::Height;
 use vecdb::{ReadableBoxedVec, ReadableCloneableVec, ReadableVec, Rw, StorageMode};
@@ -20,7 +20,7 @@ pub struct RangeVecs<M: StorageMode = Rw> {
     /// fraction of the range's supply spent per day; higher values indicate
     /// faster turnover. Undefined (null) when cumulative coin days created is zero.
     #[traversable(lead = "Spending rate: the part of the coins of an age that is spent per day, on average since the start.")]
-    pub spending_rate: PerBlock<PerDay, M>,
+    pub spending_rate: PerBlock<PerDay, State, M>,
     /// Estimated remaining-lifetime spending exposure, dimensionless. Integration starts at the
     /// midpoint of the currently occupied portion of a finite age range; for the open-ended
     /// over-15-year range, it starts at 15 years. It integrates observed spending hazards (zero
@@ -30,14 +30,14 @@ pub struct RangeVecs<M: StorageMode = Rw> {
     /// once some have been spent. Returns zero when a decreasing finite tail cannot be fitted. A
     /// larger exposure gives a higher mobility.
     #[traversable(lead = "Spending exposure: the daily rate at which coins of each age are spent, added up day by day from one age through all older ages. Mobility is worked out from it.")]
-    pub spending_exposure: PerBlock<Float, M>,
+    pub spending_exposure: PerBlock<Float, State, M>,
     /// Mobility: how much the range's coins count in the economy at the time.
     /// Near one, they count almost in full; near zero, they carry little weight
     /// then, but can still move. Nonpositive spending exposure returns zero;
     /// positive results are capped below one, though one this close can read as
     /// one.
     #[traversable(lead = "Mobility: how much of the bitcoin of one age takes part in the economy at the time, from 0 (none) to 1 (all), estimated from how often coins of each age had been spent.")]
-    pub mobility: LazyPerBlock<Ratio, BoundedRatio>,
+    pub mobility: LazyPerBlock<Ratio, State, BoundedRatio>,
     /// The range weighted by its mobility.
     #[traversable(lead = "Mobile part: how much of the bitcoin of one age is estimated to take part in the economy at the time.")]
     pub mobile: SideVecs,

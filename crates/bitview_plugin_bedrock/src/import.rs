@@ -1,7 +1,7 @@
 use bitview_plugin::ImportContext;
 use bitview_plugin_mappings::Vecs as MappingsVecs;
 use bitview_vecs::{
-    DayVec, IndexSources, LazyPerBlock, OpenDayBook, Price, import_cached, ops::BoundedToPercent,
+    DayVec, IndexSources, LazyPerBlock, OpenPeriods, Price, import_cached, ops::BoundedToPercent,
 };
 use bitview_error::Result;
 use bitview_primitives::{Cents, Height, Version};
@@ -19,7 +19,7 @@ impl ModeVecs {
         version: Version,
         mappings: &IndexSources,
         spot_price: &ReadableBoxedVec<Height, Cents>,
-        open_days: &OpenDayBook,
+        open_days: &OpenPeriods,
     ) -> Result<Self> {
         let version = version + Version::new(4);
         let name = &mode.id();
@@ -39,7 +39,7 @@ impl MeasureVecs {
         version: Version,
         mappings: &IndexSources,
         spot_price: &ReadableBoxedVec<Height, Cents>,
-        open_days: &OpenDayBook,
+        open_days: &OpenPeriods,
     ) -> Result<Self> {
         let named = format!("{name}_{}", measure.name());
         let in_loss_share_threshold_stored = Percentiles::try_from_fn(|id| {
@@ -144,7 +144,7 @@ impl Vecs {
         context: ImportContext<'_>,
         mappings: &MappingsVecs,
         spot_price: &ReadableBoxedVec<Height, Cents>,
-        open_days: &OpenDayBook,
+        open_days: &OpenPeriods,
     ) -> Result<Self> {
         let db = STORAGE.open_database(context, 100_000)?;
         let version = STORAGE.schema_version();

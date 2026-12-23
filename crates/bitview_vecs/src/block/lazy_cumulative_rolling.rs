@@ -1,5 +1,5 @@
 use bitview_compute::{NumericValue, Quantity};
-use bitview_traversable::Traversable;
+use bitview_traversable::{RunningTotal, Total, Traversable};
 use bitview_primitives::{Height, Version};
 use schemars::JsonSchema;
 use vecdb::{Ident, ReadableCloneableVec};
@@ -16,11 +16,9 @@ where
     T: NumericValue + JsonSchema + Quantity<Sum = T>,
 {
     /// Value for the represented block.
-    #[traversable(accumulation = Flow)]
     pub block: LazyFlow<T>,
     /// Cumulative value through the represented block.
-    #[traversable(accumulation = Cumulative)]
-    pub cumulative: LazyPerBlock<T>,
+    pub cumulative: LazyPerBlock<T, RunningTotal>,
     pub sum: LazyRollingSumsFromHeight<T>,
 }
 
@@ -34,11 +32,10 @@ where
 {
     // The total over each time period (time-period indexes only); undocumented, so a per-item
     // flow of the same name (`tx_vsize` at `tx_index`) shares its description.
-    #[traversable(accumulation = Flow)]
+    #[traversable(period = Total)]
     block: PeriodSums<T>,
     /// Cumulative value through the represented block.
-    #[traversable(accumulation = Cumulative)]
-    pub cumulative: LazyPerBlock<T>,
+    pub cumulative: LazyPerBlock<T, RunningTotal>,
     pub sum: LazyRollingSumsFromHeight<T>,
 }
 

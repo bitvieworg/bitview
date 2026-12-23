@@ -2,8 +2,8 @@ use std::collections::VecDeque;
 
 use bitview_compute::{Retained, day_closes, prepare_days, write_locked};
 use bitview_primitives::{Day1, Float};
-use bitview_traversable::Traversable;
-use bitview_vecs::{DayVec, OpenDayBook};
+use bitview_traversable::{State, Traversable};
+use bitview_vecs::{DayVec, OpenPeriods};
 use bitview_error::{OptionData, Result};
 use bitview_exit::Exit;
 use bitview_primitives::{Cents, Height, Sats, Version};
@@ -26,7 +26,7 @@ pub struct DayModels<M: StorageMode = Rw> {
     #[traversable(
         lead = "MVRV Z-score: market cap less realized cap, in standard deviations of the market cap so far."
     )]
-    mvrv_z: M::Stored<DayVec<Float>>,
+    mvrv_z: M::Stored<DayVec<Float, State>>,
     /// Seller exhaustion constant (ARK Invest, 2021): the share of supply in profit (as a
     /// fraction) times the price's 30-day volatility, the sample standard deviation of the
     /// day's and the 29 days before's daily log returns (drift removed) scaled by √30. Null
@@ -34,7 +34,7 @@ pub struct DayModels<M: StorageMode = Rw> {
     #[traversable(
         lead = "Seller exhaustion: the share of coins in profit times the price's 30-day volatility; low marks capitulation."
     )]
-    seller_exhaustion: M::Stored<DayVec<Float>>,
+    seller_exhaustion: M::Stored<DayVec<Float, State>>,
     #[traversable(skip)]
     day_of_height: ReadableBoxedVec<Height, Day1>,
     #[traversable(skip)]
@@ -131,7 +131,7 @@ impl DayModels {
         version: Version,
         day_of_height: ReadableBoxedVec<Height, Day1>,
         first_height: ReadableBoxedVec<Day1, Height>,
-        open_days: &OpenDayBook,
+        open_days: &OpenPeriods,
     ) -> Result<Self> {
         Ok(Self {
             mvrv_z: DayVec::import(db, "mvrv_z", version, open_days)?,
@@ -209,9 +209,9 @@ impl DayModels {
                     || (Float::from(f64::NAN), Float::from(f64::NAN)),
                     |close| folded.models(close),
                 );
-                self.mvrv_z.push_day(mvrv_z, day == last_day);
+                self.mvrv_z.push_period(mvrv_z, day == last_day);
                 self.seller_exhaustion
-                    .push_day(seller_exhaustion, day == last_day);
+                    .push_period(seller_exhaustion, day == last_day);
             }
             // The last day may have more blocks to come: published, not folded.
             if day < last_day

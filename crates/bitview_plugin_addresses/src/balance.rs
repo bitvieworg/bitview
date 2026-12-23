@@ -5,7 +5,7 @@ use bitview_distribution::{
     metrics::{CohortCapital, CohortSupply, ShareTotals},
 };
 use bitview_primitives::Count;
-use bitview_traversable::Traversable;
+use bitview_traversable::{State, Traversable};
 use bitview_vecs::{CachedSeries, import_cached};
 use bitview_error::Result;
 use bitview_primitives::{Cents, CentsSats, Height, Sats, Version};
@@ -40,7 +40,7 @@ pub struct BalanceExposed<M: StorageMode = Rw> {
     /// Counted per address: a key made public by another address of the same key isn't counted;
     /// across all bands that was 2,832 BTC (0.04% more exposed) at block 979,786.
     #[traversable(lead = leads::EXPOSED_ADDRESSES_IN_A_BAND)]
-    pub count: StoredCount<M>,
+    pub count: StoredCount<State, M>,
     /// Balance the band's exposed addresses hold; the share is of the band's supply.
     /// Counted per address: a key made public by another address of the same key isn't counted;
     /// across all bands that was 2,832 BTC (0.04% more exposed) at block 979,786.
@@ -56,7 +56,7 @@ pub struct ZeroBalanceExposed<M: StorageMode = Rw> {
     /// Counted per address: an address whose key another address of the same key made public
     /// isn't counted.
     #[traversable(lead = leads::EXPOSED_ADDRESSES_IN_A_BAND)]
-    pub count: StoredCount<M>,
+    pub count: StoredCount<State, M>,
 }
 
 #[derive(Traversable)]

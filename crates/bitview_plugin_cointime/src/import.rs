@@ -1,3 +1,4 @@
+use bitview_traversable::RunningTotal;
 use bitview_cohort::AgeAggregate;
 use bitview_distribution::AllChainSources;
 use bitview_plugin::ImportContext;
@@ -21,7 +22,7 @@ impl Vecs {
         mappings: &MappingsVecs,
         window_starts: &Windows<&LazyWindowStartVec>,
         prices: &PriceVecs,
-        subsidy_cents: &PerBlock<Cents>,
+        subsidy_cents: &PerBlock<Cents, RunningTotal>,
         all_chain: &AllChainSources,
         group_caps: &AgeAggregate<ReadableBoxedVec<Height, Cents>>,
         age: &AgeVecs,

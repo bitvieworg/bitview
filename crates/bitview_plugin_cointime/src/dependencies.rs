@@ -1,3 +1,4 @@
+use bitview_traversable::State;
 use bitview_plugin_age::Vecs as AgeVecs;
 use bitview_plugin_holders::Vecs as HoldersVecs;
 use bitview_plugin_indexer::Indexer;
@@ -13,7 +14,7 @@ pub struct Dependencies<'a> {
     pub indexer: &'a Indexer,
     pub mappings: &'a MappingsVecs,
     pub price: &'a PriceVecs,
-    pub inflation_rate: &'a LazyPercentPerBlock<PartsPerMillionSigned64>,
+    pub inflation_rate: &'a LazyPercentPerBlock<PartsPerMillionSigned64, State>,
     /// The year's transfer volume, the cointime-adjusted velocity's numerator.
     pub volume_1y: &'a LazyRollingSumAmountFromHeight,
     /// Mining's running total of the claimed subsidy: thermo capitalization.

@@ -1,5 +1,5 @@
 use bitview_primitives::PartsPerMillion32;
-use bitview_traversable::Traversable;
+use bitview_traversable::{State, Traversable};
 use bitview_error::Result;
 use bitview_primitives::Version;
 use vecdb::{AnyStoredVec, Database, Rw, StorageMode, WritableVec};
@@ -66,7 +66,7 @@ impl Density<PartsPerMillion32> {
 #[derive(Traversable)]
 pub struct DensityVecs<M: StorageMode = Rw> {
     #[traversable(flatten)]
-    pub series: Density<LazyPercentPerBlock<PartsPerMillion32>>,
+    pub series: Density<LazyPercentPerBlock<PartsPerMillion32, State>>,
     #[traversable(hidden)]
     stored: Density<CachedSeries<PartsPerMillion32, M>>,
 }

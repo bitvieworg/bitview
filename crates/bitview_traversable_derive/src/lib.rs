@@ -4,7 +4,7 @@ use proc_macro::TokenStream;
 use proc_macro2::{Group, Spacing, Span, TokenStream as ProcMacro2TokenStream, TokenTree};
 use quote::quote;
 use syn::{
-    Attribute, Data, DeriveInput, Error, Expr, ExprLit, Field, Fields, GenericArgument,
+    Attribute, Data, DeriveInput, Error, Expr, ExprLit, ExprPath, Field, Fields, GenericArgument,
     GenericParam, Generics, Ident, Index, Lit, LitStr, Member, Meta, MetaNameValue, PathArguments,
     Result, Token, Type, TypeParam, WherePredicate, parse_macro_input, parse_quote,
     punctuated::Punctuated,
@@ -28,6 +28,8 @@ struct FieldModel<'a> {
     lead: Option<Expr>,
     /// The accumulation of every series under the field, unless one nearer them declares its own.
     accumulation: Option<Ident>,
+    /// How the blocks of every series under the field make a period: a `PeriodWord`.
+    period: Option<ExprPath>,
     /// What every series under the field measures, unless one nearer them declares its own.
     unit: Option<String>,
     /// Every series under the field depends on the BTC/USD price.
@@ -149,6 +151,7 @@ fn parse_field(index: usize, field: &Field) -> Result<FieldModel<'_>> {
         client: None,
         lead: None,
         accumulation: None,
+        period: None,
         unit: None,
         priced: false,
         description: doc_comment(field),
@@ -161,6 +164,15 @@ fn parse_field(index: usize, field: &Field) -> Result<FieldModel<'_>> {
             Meta::Path(path) if path.is_ident("priced") => model.priced = true,
             Meta::NameValue(name_value) if name_value.path.is_ident("accumulation") => {
                 set_once(&mut model.accumulation, declared_accumulation(&name_value.value)?, name_value)?;
+            }
+            Meta::NameValue(name_value) if name_value.path.is_ident("period") => {
+                let Expr::Path(word) = ungrouped(&name_value.value) else {
+                    return Err(Error::new_spanned(&name_value.value, "expected a `PeriodWord`, such as `State`"));
+                };
+                set_once(&mut model.period, word.clone(), name_value)?;
+            }
+            Meta::NameValue(name_value) if name_value.path.is_ident("lead") => {
+                set_once(&mut model.lead, name_value.value.clone(), name_value)?;
             }
             Meta::NameValue(name_value) if name_value.path.is_ident("client") => {
                 let Expr::Lit(ExprLit {
@@ -203,7 +215,7 @@ fn parse_field(index: usize, field: &Field) -> Result<FieldModel<'_>> {
             _ => {
                 return Err(Error::new_spanned(
                     meta,
-                    "expected `skip`, `flatten`, `hidden`, `priced`, `rename = \"..\"`, `wrap = \"..\"`, `client = \"..\"`, `lead = \"..\"` or a constant, `unit = \"..\"` or `accumulation = Variant`",
+                    "expected `skip`, `flatten`, `hidden`, `priced`, `rename = \"..\"`, `wrap = \"..\"`, `client = \"..\"`, `lead = \"..\"` or a constant, `unit = \"..\"`, `period = Word` or `accumulation = Variant`",
                 ));
             }
         }
@@ -322,7 +334,7 @@ fn starts_block(text: &str) -> bool {
 }
 
 /// `collect` with the field's metadata fragments on the path, its lead's, its doc comment's,
-/// its accumulation's, its unit's and whether it's priced, as long as it runs.
+/// its period word's, its accumulation's, its unit's and whether it's priced, as long as it runs.
 fn with_metadata_fragments(field: &FieldModel, collect: ProcMacro2TokenStream) -> ProcMacro2TokenStream {
     let fragments = field
         .lead
@@ -331,6 +343,11 @@ fn with_metadata_fragments(field: &FieldModel, collect: ProcMacro2TokenStream) -
         .into_iter()
         .chain(field.description.as_deref().map(|detail| quote! { ::bitview_traversable::Fragment::Detail(#detail) }))
         .map(|fragment| quote! { ::bitview_traversable::MetadataFragment::Description(#fragment) })
+        .chain(field.period.as_ref().map(|word| {
+            quote! {
+                ::bitview_traversable::MetadataFragment::Period(<#word as ::bitview_traversable::PeriodWord>::RULE)
+            }
+        }))
         .chain(field.accumulation.as_ref().map(|accumulation| {
             quote! {
                 ::bitview_traversable::MetadataFragment::Accumulation(::bitview_traversable::Accumulation::#accumulation)

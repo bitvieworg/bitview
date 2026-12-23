@@ -29,7 +29,7 @@ use bitview_plugin_supply::{ID as SUPPLY_ID, Vecs as Supply};
 use bitview_plugin_transactions::{ID as TRANSACTIONS_ID, Vecs as Transactions};
 use bitview_plugin_utxo_set::{ID as UTXO_SET_ID, Vecs as UtxoSet};
 use bitview_plugin_utxos::{ID as UTXOS_ID, Vecs as Utxos};
-use bitview_vecs::{OpenDayBook, shapes::Windows};
+use bitview_vecs::{OpenPeriods, shapes::Windows};
 use bitview_error::Result;
 use bitview_reader::Reader;
 use tracing::info;
@@ -41,7 +41,7 @@ impl DefaultPlugins {
     pub fn import(context: ImportContext<'_>, reader: &Reader) -> Result<Self> {
         let import_start = Instant::now();
         let indexer = timed_import(INDEXER_ID, || Indexer::import(context, reader))?;
-        let open_days = OpenDayBook::default();
+        let open_periods = OpenPeriods::default();
 
         let large_stack_thread = || thread::Builder::new().stack_size(STACK_SIZE);
 
@@ -113,7 +113,7 @@ impl DefaultPlugins {
                         _1m: &rate.sma._1m.height,
                         _1y: &rate.sma._1y.height,
                     };
-                    Pools::import(context, &mappings, &window_starts, &network, &open_days)
+                    Pools::import(context, &mappings, &window_starts, &network, &open_periods)
                 })?;
                 let inputs = inputs_handle.join().unwrap()?;
                 let outputs = outputs_handle.join().unwrap()?;
@@ -164,7 +164,7 @@ impl DefaultPlugins {
             capital: &all_capital,
         };
         let utxos = timed_import(UTXOS_ID, || {
-            Utxos::import(context, &mappings, &window_starts, &price, totals, &open_days)
+            Utxos::import(context, &mappings, &window_starts, &price, totals, &open_periods)
         })?;
 
         let addresses = timed_import(ADDRESSES_ID, || {
@@ -195,7 +195,7 @@ impl DefaultPlugins {
                 &utxo_set.supply.read_only_boxed_clone(),
                 &age,
                 &profitability.cost_basis,
-                &open_days,
+                &open_periods,
             )
         })?;
         let all_chain = holders.all_chain_sources();
@@ -235,7 +235,7 @@ impl DefaultPlugins {
                             context,
                             &mappings,
                             &price.spot.cents.height.read_only_boxed_clone(),
-                            &open_days,
+                            &open_periods,
                         )
                     })
                 })?;
@@ -280,7 +280,7 @@ impl DefaultPlugins {
                         &cointime,
                         &coinflow,
                         &price,
-                        &open_days,
+                        &open_periods,
                     )
                 })
             })?;
@@ -317,7 +317,7 @@ impl DefaultPlugins {
             utxo_set,
             op_return,
             silent_payments,
-            open_days,
+            open_periods,
             urpd_walk: Default::default(),
         })
     }

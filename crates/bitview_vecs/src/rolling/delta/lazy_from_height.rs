@@ -1,5 +1,5 @@
 use bitview_compute::NumericValue;
-use bitview_traversable::Traversable;
+use bitview_traversable::{State, Traversable};
 use bitview_primitives::{Height, Version};
 use schemars::JsonSchema;
 use vecdb::{DeltaOp, LazyDeltaVec, ReadableCloneableVec, VecValue};
@@ -13,9 +13,10 @@ where
     S: VecValue,
     T: NumericValue + JsonSchema,
 {
+    #[traversable(period = State)]
     pub height: LazyDeltaVec<Height, S, T, Op>,
-    #[traversable(flatten)]
-    pub(crate) resolutions: Box<Resolutions<T>>,
+    #[traversable(flatten, period = State)]
+    pub(crate) resolutions: Box<Resolutions<T, State>>,
 }
 
 impl<S, T, Op> LazyDeltaFromHeight<S, T, Op>

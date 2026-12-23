@@ -1,5 +1,5 @@
 use bitview_compute::FixedRatio;
-use bitview_traversable::Traversable;
+use bitview_traversable::{State, Traversable};
 use bitview_error::Result;
 use bitview_primitives::Version;
 use derive_more::{Deref, DerefMut};
@@ -9,7 +9,7 @@ use crate::{IndexSources, RatioPerBlock, shapes::Windows};
 
 #[derive(Deref, DerefMut, Traversable)]
 pub struct RatioRollingWindows<R: FixedRatio, M: StorageMode = Rw>(
-    pub Windows<RatioPerBlock<R, M>>,
+    pub Windows<RatioPerBlock<R, State, M>>,
 );
 
 impl<R: FixedRatio> RatioRollingWindows<R> {

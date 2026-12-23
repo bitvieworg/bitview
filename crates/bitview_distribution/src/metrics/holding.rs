@@ -6,7 +6,7 @@ use bitview_primitives::leads;
 use bitview_compute::NumericValue;
 use bitview_plugin_mappings::Vecs as MappingsVecs;
 use bitview_primitives::{PartsPerMillion32, PartsPerMillionSigned32, PartsPerMillionSigned64};
-use bitview_traversable::Traversable;
+use bitview_traversable::{State, Traversable};
 use bitview_vecs::{
     LazyFiatPerBlock, LazyIndexedVec, LazyPercentPerBlock, LazyRatioPerBlock,
     LazyRollingDeltasAmountFromHeight, LazyRollingDeltasFiatFromHeight, LazySpotValuePerBlock,
@@ -20,7 +20,7 @@ use vecdb::{BinaryTransform, ReadableCloneableVec};
 use super::derived::{gross_pnl, net_pnl, remainder};
 
 /// A share, in parts per million of its whole.
-pub type Share = LazyPercentPerBlock<PartsPerMillion32>;
+pub type Share = LazyPercentPerBlock<PartsPerMillion32, State>;
 
 /// A part of a cohort quantity and its share of the cohort's whole.
 #[derive(Clone, Traversable)]
@@ -157,21 +157,21 @@ pub struct Capital {
     #[traversable(
         lead = leads::CAPITAL
     )]
-    pub total: LazyFiatPerBlock<Cents>,
+    pub total: LazyFiatPerBlock<Cents, State>,
     /// Realized cap: the sum of each unspent output's BTC value times the spot price when it was
     /// created.
     #[traversable(
         lead = leads::REALIZED_CAP
     )]
-    realized_cap: LazyFiatPerBlock<Cents>,
+    realized_cap: LazyFiatPerBlock<Cents, State>,
     /// Capital in profit: creation-date USD value of the outputs whose creation price is at or
     /// below the current spot price.
     #[traversable(lead = leads::CAPITAL_IN_PROFIT)]
-    in_profit: Part<LazyFiatPerBlock<Cents>>,
+    in_profit: Part<LazyFiatPerBlock<Cents, State>>,
     /// Capital in loss: creation-date USD value of the outputs whose creation price is above the
     /// current spot price.
     #[traversable(lead = leads::CAPITAL_IN_LOSS)]
-    pub in_loss: Part<LazyFiatPerBlock<Cents>>,
+    pub in_loss: Part<LazyFiatPerBlock<Cents, State>>,
     /// Change in the cohort's capital over a trailing window.
     #[traversable(lead = leads::CAPITAL_CHANGE)]
     delta: LazyRollingDeltasFiatFromHeight<Cents, CentsSigned, PartsPerMillionSigned64>,
@@ -228,21 +228,21 @@ pub struct Unrealized {
     #[traversable(
         lead = leads::UNREALIZED_PROFIT
     )]
-    pub profit: LazyFiatPerBlock<Cents>,
+    pub profit: LazyFiatPerBlock<Cents, State>,
     /// Unrealized loss of the cohort's unspent outputs: creation-date value
     /// minus market value at the represented block, summed where spot is below
     /// creation price.
     #[traversable(
         lead = leads::UNREALIZED_LOSS
     )]
-    pub loss: LazyFiatPerBlock<Cents>,
+    pub loss: LazyFiatPerBlock<Cents, State>,
     /// Net unrealized profit and loss of the cohort: unrealized profit minus
     /// unrealized loss.
     #[traversable(lead = leads::NET_UNREALIZED_PNL)]
-    pub net_pnl: LazyFiatPerBlock<CentsSigned>,
+    pub net_pnl: LazyFiatPerBlock<CentsSigned, State>,
     /// Gross unrealized profit and loss: unrealized profit plus unrealized loss.
     #[traversable(lead = "Gross unrealized profit and loss: the gains plus the losses on all the bitcoin held, on paper. It is high when the price is far from what holders paid, above or below.")]
-    pub gross_pnl: LazyFiatPerBlock<Cents>,
+    pub gross_pnl: LazyFiatPerBlock<Cents, State>,
     /// Net unrealized profit/loss (NUPL): net unrealized profit and loss divided by the
     /// cohort's market cap: at most 1, with no lower bound (1 - 1/MVRV in exact arithmetic,
     /// though the two round and are undefined apart); undefined (null) when that market cap is
@@ -250,7 +250,7 @@ pub struct Unrealized {
     #[traversable(
         lead = "NUPL (net unrealized profit and loss): holders' gains minus losses on paper, as a share of what their bitcoin is worth. At 0.5, half of its worth is gain; below 0, holders are behind overall."
     )]
-    pub nupl: LazyRatioPerBlock<PartsPerMillionSigned32>,
+    pub nupl: LazyRatioPerBlock<PartsPerMillionSigned32, State>,
 }
 
 impl Unrealized {

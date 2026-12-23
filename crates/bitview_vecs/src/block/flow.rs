@@ -1,4 +1,4 @@
-use bitview_traversable::Traversable;
+use bitview_traversable::{RunningTotal, Total, Traversable};
 use bitview_primitives::{Height, Version};
 use derive_more::Deref;
 use schemars::JsonSchema;
@@ -17,8 +17,9 @@ where
     H: Clone + Traversable,
 {
     #[deref]
+    #[traversable(period = Total)]
     pub height: H,
-    #[traversable(flatten)]
+    #[traversable(flatten, period = Total)]
     pub(crate) periods: Box<PeriodSums<T>>,
 }
 
@@ -27,7 +28,7 @@ where
     T: VecValue + CheckedSub + Default + Formattable + PartialOrd + JsonSchema + 'static,
 {
     /// Over the running total's period views, shared with its other readers.
-    pub fn new(name: &str, version: Version, cumulative: &Resolutions<T>) -> Self {
+    pub fn new(name: &str, version: Version, cumulative: &Resolutions<T, RunningTotal>) -> Self {
         Self::with_height(
             LazyPreviousDeltaVec::new(name, version, cumulative.height_source()),
             name,
@@ -44,7 +45,7 @@ where
 {
     /// A block value read another way (as coinblocks created, from the supply), beside the
     /// running total's period totals.
-    pub(crate) fn with_height(height: H, name: &str, version: Version, cumulative: &Resolutions<T>) -> Self {
+    pub(crate) fn with_height(height: H, name: &str, version: Version, cumulative: &Resolutions<T, RunningTotal>) -> Self {
         Self {
             height,
             periods: Box::new(PeriodSums::from_cumulative(name, version, cumulative)),

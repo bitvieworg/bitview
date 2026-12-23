@@ -3,7 +3,7 @@ use bitview_cohort::AgeAggregateId;
 use bitview_plugin_mappings::Vecs as Mappings;
 use bitview_plugin_profitability::CostBasisVecs;
 use bitview_primitives::PartsPerMillion32;
-use bitview_traversable::Traversable;
+use bitview_traversable::{State, Traversable};
 use bitview_vecs::{
     CostBasisByCoin, CostBasisByDollar, CostBasisMeans, Density, LazyPerBlock, LazyPercentPerBlock,
     PerBlock, Price,
@@ -27,24 +27,24 @@ pub struct CostBasis {
     /// price), exactly, not on the price grid (a price over $42,949,672.94 held there). Undefined
     /// (null) without supply.
     #[traversable(lead = "Lowest cost basis: the lowest price paid for any coin held. One coin is enough to set it, however small.")]
-    pub min: Price<LazyPerBlock<Cents>>,
+    pub min: Price<LazyPerBlock<Cents, State>>,
     /// The highest price any of the cohort's unspent outputs was created at (its origin block's
     /// price), exactly, not on the price grid (a price over $42,949,672.94 held there). Undefined
     /// (null) without supply.
     #[traversable(lead = "Highest cost basis: the highest price paid for any coin held. One coin is enough to set it, however small.")]
-    pub max: Price<LazyPerBlock<Cents>>,
+    pub max: Price<LazyPerBlock<Cents, State>>,
     /// Share of the cohort's unspent supply with a creation price near spot; undefined (null)
     /// without supply or a positive spot price.
     #[traversable(
         lead = leads::SUPPLY_NEAR_THE_PRICE
     )]
-    pub supply_density: Density<LazyPercentPerBlock<PartsPerMillion32>>,
+    pub supply_density: Density<LazyPercentPerBlock<PartsPerMillion32, State>>,
     /// Share of the cohort's capital (satoshis times creation price) with a creation
     /// price near spot; undefined (null) without capital or a positive spot price.
     #[traversable(
         lead = leads::CAPITAL_NEAR_THE_PRICE
     )]
-    pub capital_density: Density<LazyPercentPerBlock<PartsPerMillion32>>,
+    pub capital_density: Density<LazyPercentPerBlock<PartsPerMillion32, State>>,
 }
 
 impl CostBasis {
@@ -60,7 +60,7 @@ impl CostBasis {
     ) -> Self {
         let name = |metric: &str| id.metric_name(metric);
         let sources_v = CostBasisVecs::version(v);
-        let price = |metric, source: &Price<PerBlock<Cents>>| {
+        let price = |metric, source: &Price<PerBlock<Cents, State>>| {
             Price::from_height_source(&name(metric), sources_v, &source.cents.height, mappings)
         };
         let CostBasisMeans { by_coin, by_dollar } = CostBasisMeans::new(

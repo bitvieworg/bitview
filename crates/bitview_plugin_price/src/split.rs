@@ -1,5 +1,5 @@
 use bitview_primitives::OHLCCents;
-use bitview_traversable::Traversable;
+use bitview_traversable::{Highest, Lowest, Start, State, Traversable};
 use bitview_vecs::{IndexSources, LazyIndexes, Price};
 use bitview_primitives::{Cents, Dollars, Height, Version};
 use vecdb::{Convert, ReadableBoxedVec, UnaryTransform};
@@ -36,20 +36,20 @@ pub(crate) struct SplitPrice {
     /// Opening price for each supported period. A populated period uses its
     /// first priced block-level price (zero before the first price, block
     /// 74,641); an empty period carries the previous close.
-    #[traversable(lead = "Opening price: the price at the start of each period.")]
+    #[traversable(lead = "Opening price: the price at the start of each period.", period = Start)]
     open: EndpointPrice<false>,
     /// Highest price for each supported period. A populated period uses its
     /// maximum block-level price; an empty period carries the previous close.
-    #[traversable(lead = "Highest price in each period.")]
+    #[traversable(lead = "Highest price in each period.", period = Highest)]
     high: ExtremePrice,
     /// Lowest price for each supported period. A populated period uses its
     /// minimum priced block-level price (zero before the first price, block
     /// 74,641); an empty period carries the previous close.
-    #[traversable(lead = "Lowest price in each period.")]
+    #[traversable(lead = "Lowest price in each period.", period = Lowest)]
     low: ExtremePrice,
     /// Closing price for each supported period. A populated period uses its
     /// final block-level price; an empty period carries the previous close.
-    #[traversable(lead = "Closing price: the price at the end of each period.")]
+    #[traversable(lead = "Closing price: the price at the end of each period.", period = State)]
     close: EndpointPrice<true>,
 }
 

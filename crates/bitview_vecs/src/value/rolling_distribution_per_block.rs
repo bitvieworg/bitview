@@ -1,7 +1,7 @@
 use bitview_compute::{
     DistributionStats, Retained, SortedWindow, compute_rolling_distribution_from_starts,
 };
-use bitview_traversable::Traversable;
+use bitview_traversable::{State, Traversable};
 use bitview_error::Result;
 use bitview_exit::Exit;
 use bitview_oracle::FIRST_PRICE_HEIGHT;
@@ -19,7 +19,7 @@ pub struct RollingDistributionValuePerBlock<M: StorageMode = Rw> {
     #[deref]
     #[deref_mut]
     #[traversable(flatten)]
-    stats: DistributionStats<Windows<ValuePerBlock<M>>>,
+    stats: DistributionStats<Windows<ValuePerBlock<State, M>>>,
     /// The kept sats and cents windows of each rolling window, in `Windows` order.
     retained: M::WriteOnly<[[Retained<SortedWindow>; 2]; 4]>,
 }

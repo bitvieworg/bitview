@@ -1,5 +1,5 @@
 use bitview_primitives::{Multiple, PriceRatio};
-use bitview_traversable::Traversable;
+use bitview_traversable::{State, Traversable};
 use bitview_error::Result;
 use bitview_primitives::{Cents, Height, Version};
 use derive_more::{Deref, DerefMut};
@@ -18,7 +18,7 @@ pub struct PriceWithMvrv<M: StorageMode = Rw> {
     /// the same values as that price's `_ratio` series; computed from cent-precision prices: null
     /// while that price rounds to zero (2010), approximate while prices are a few cents.
     #[traversable(lead = "MVRV (market value to realized value): the price divided by a reference price, above 1 while the price is higher.")]
-    mvrv: LazyPerBlock<Multiple>,
+    mvrv: LazyPerBlock<Multiple, State>,
 }
 
 impl PriceWithMvrv {

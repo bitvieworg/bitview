@@ -1,3 +1,4 @@
+use bitview_traversable::AtLastBlock;
 use bitview_compute::{NumericValue, Quantity};
 use bitview_primitives::CentsFract;
 use bitview_error::Result;
@@ -18,9 +19,9 @@ impl FiatType for Cents {}
 impl FiatType for CentsSigned {}
 
 /// Stored cents with their lazy USD view.
-pub type FiatPerBlock<C, M = Rw> = Fiat<PerBlock<C, M>, LazyPerBlock<Dollars, C>>;
+pub type FiatPerBlock<C, W, M = Rw> = Fiat<PerBlock<C, W, M>, LazyPerBlock<Dollars, W, C>>;
 
-impl<C: FiatType> FiatPerBlock<C> {
+impl<C: FiatType, W: AtLastBlock> FiatPerBlock<C, W> {
     pub fn import(
         db: &Database,
         name: &str,

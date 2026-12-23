@@ -30,11 +30,15 @@ use vecdb::{PackedPageValue, PackedVec};
 use vecdb::ZstdVec;
 
 mod compact;
+mod period;
 
 pub use bitview_catalog::{SeriesAlias, SeriesLeaf, SeriesLeafWithSchema, TreeBranch, TreeNode};
 pub use bitview_primitives::{Accumulation, Index};
 pub use compact::Compact;
 pub use indexmap::IndexMap;
+pub use period::{
+    AtLastBlock, Highest, Lowest, PeriodRule, PeriodWord, RunningTotal, Start, State, Total, Whole,
+};
 pub use vecdb::{AnyExportableVec, AnyStoredVec, ReadOnlyClone, Ro, Rw, StorageMode};
 
 #[cfg(feature = "derive")]
@@ -48,13 +52,15 @@ pub enum Fragment {
     Detail(&'static str),
 }
 
-/// A piece of a series' metadata, from a field on its path: a piece of its description, an
-/// accumulation (`#[traversable(accumulation = Flow)]`) or a unit (`#[traversable(unit = "..")]`),
-/// for each the nearest one on its path the series' own, or `Priced` (`#[traversable(priced)]`):
+/// A piece of a series' metadata, from a field on its path: a piece of its description, how its
+/// blocks make a period (`#[traversable(period = State)]`), a unit (`#[traversable(unit = "..")]`)
+/// or, for a series without periods, an accumulation (`#[traversable(accumulation = Flow)]`), for
+/// each the nearest one on its path the series' own, or `Priced` (`#[traversable(priced)]`):
 /// its values depend on the BTC/USD price, whatever its type.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum MetadataFragment {
     Description(Fragment),
+    Period(PeriodRule),
     Accumulation(Accumulation),
     /// What the series' values measure, in place of its value type's unit: a type can hold more
     /// than one kind of quantity (dollars are an amount, or a price per bitcoin).
@@ -67,7 +73,10 @@ pub enum MetadataFragment {
 pub struct Metadata {
     /// Its description's fragments, in path order.
     pub description: Vec<Fragment>,
-    /// The one declared nearest it ([`Accumulation::UNDECLARED`] if none is).
+    /// How its blocks make a period: a series published by period always says.
+    pub period: Option<PeriodRule>,
+    /// Its period rule's; for a series without periods the one declared nearest it
+    /// ([`Accumulation::UNDECLARED`] if none is).
     pub accumulation: Accumulation,
     /// The one declared nearest it, if any: its value type's otherwise.
     pub unit: Option<&'static str>,
@@ -78,6 +87,7 @@ pub struct Metadata {
 pub fn split_metadata(fragments: &[MetadataFragment]) -> Metadata {
     let mut metadata = Metadata {
         description: Vec::with_capacity(fragments.len()),
+        period: None,
         accumulation: Accumulation::UNDECLARED,
         unit: None,
         priced: false,
@@ -85,18 +95,30 @@ pub fn split_metadata(fragments: &[MetadataFragment]) -> Metadata {
     for &fragment in fragments {
         match fragment {
             MetadataFragment::Description(fragment) => metadata.description.push(fragment),
+            MetadataFragment::Period(rule) => metadata.period = Some(rule),
             MetadataFragment::Accumulation(declared) => metadata.accumulation = declared,
             MetadataFragment::Unit(declared) => metadata.unit = Some(declared),
             MetadataFragment::Priced => metadata.priced = true,
         }
     }
+    if let Some(rule) = metadata.period {
+        metadata.accumulation = rule.accumulation;
+    }
     metadata
 }
 
-/// Whether two paths give a series the same metadata: the same accumulation or unit may be
-/// declared at another depth, or the accumulation be the undeclared one by name.
-pub fn same_metadata(a: &[MetadataFragment], b: &[MetadataFragment]) -> bool {
-    split_metadata(a) == split_metadata(b)
+/// Whether `other`, from another path to the same series, says what `kept` does: the same
+/// accumulation or unit may be declared at another depth, or the accumulation be the undeclared one
+/// by name. A path to its blocks alone doesn't say how they make a period, so `kept` becomes the one
+/// that does.
+pub fn join_metadata(kept: &mut Vec<MetadataFragment>, other: &[MetadataFragment]) -> bool {
+    let (mut a, mut b) = (split_metadata(kept), split_metadata(other));
+    if a.period.is_none() && b.period.is_some() {
+        *kept = other.to_vec();
+    }
+    let period = a.period.or(b.period);
+    (a.period, b.period) = (a.period.or(period), b.period.or(period));
+    a == b
 }
 
 /// Whether Markdown text starts a block of its own (a list's item, a quote, a table's row, a
@@ -172,29 +194,34 @@ pub trait Traversable {
         iter::empty()
     }
 
-    /// Collects each public series' metadata fragments (its description's and accumulation) from
-    /// its field path.
+    /// Collects each public series' metadata fragments from its field path.
     fn collect_series_metadata<'a>(
         &'a self,
         path_fragments: &mut Vec<MetadataFragment>,
         metadata: &mut BTreeMap<&'a str, Vec<MetadataFragment>>,
     ) {
-        if path_fragments.is_empty() {
-            return;
-        }
+        collect_visible(self, path_fragments, metadata);
+    }
+}
 
-        for vec in self.iter_any_visible() {
-            match metadata.entry(vec.name()) {
-                Entry::Vacant(entry) => {
-                    entry.insert(path_fragments.clone());
-                }
-                Entry::Occupied(entry) => {
-                    debug_assert!(
-                        same_metadata(entry.get(), path_fragments),
-                        "Conflicting metadata for series {}",
-                        entry.key()
-                    );
-                }
+/// Gives every public series of `node` its path's fragments.
+pub fn collect_visible<'a>(
+    node: &'a (impl Traversable + ?Sized),
+    path_fragments: &[MetadataFragment],
+    metadata: &mut BTreeMap<&'a str, Vec<MetadataFragment>>,
+) {
+    if path_fragments.is_empty() {
+        return;
+    }
+
+    for vec in node.iter_any_visible() {
+        match metadata.entry(vec.name()) {
+            Entry::Vacant(entry) => {
+                entry.insert(path_fragments.to_vec());
+            }
+            Entry::Occupied(mut entry) => {
+                let same = join_metadata(entry.get_mut(), path_fragments);
+                debug_assert!(same, "Conflicting metadata for series {}", entry.key());
             }
         }
     }
@@ -247,10 +274,11 @@ fn value_schema<T: JsonSchema + 'static>() -> Arc<Value> {
         .clone()
 }
 
-/// A vec published as one series leaf. `stored` vecs also yield themselves for writes.
+/// A vec published as one series leaf. `stored` vecs also yield themselves for writes; a vec by
+/// `period` carries its [`PeriodWord`].
 #[macro_export]
 macro_rules! leaf {
-    (@ {$($stored:tt)*} [$($g:tt)*] $ty:ty $(where $($bounds:tt)+)?) => {
+    (@ {$($methods:tt)*} [$($g:tt)*] $ty:ty $(where $($bounds:tt)+)?) => {
         impl<$($g)*> $crate::Traversable for $ty
         $(where
             $($bounds)+)?
@@ -261,15 +289,36 @@ macro_rules! leaf {
                 ::std::iter::once(self as &dyn $crate::AnyExportableVec)
             }
 
-            $($stored)*
+            $($methods)*
 
             fn to_tree_node(&self) -> $crate::TreeNode {
                 $crate::make_leaf(self)
             }
         }
     };
+    (stored period $word:ident $($rest:tt)+) => {
+        $crate::leaf!(@stored {$crate::leaf!(@collect $word);} $($rest)+);
+    };
+    (period $word:ident $($rest:tt)+) => {
+        $crate::leaf!(@ {$crate::leaf!(@collect $word);} $($rest)+);
+    };
+    (@collect $word:ident) => {
+        fn collect_series_metadata<'a>(
+            &'a self,
+            path_fragments: &mut ::std::vec::Vec<$crate::MetadataFragment>,
+            metadata: &mut ::std::collections::BTreeMap<&'a str, ::std::vec::Vec<$crate::MetadataFragment>>,
+        ) {
+            path_fragments.push($crate::MetadataFragment::Period(<$word as $crate::PeriodWord>::RULE));
+            $crate::collect_visible(self, path_fragments, metadata);
+            path_fragments.pop();
+        }
+    };
     (stored $($rest:tt)+) => {
+        $crate::leaf!(@stored {} $($rest)+);
+    };
+    (@stored {$($methods:tt)*} $($rest:tt)+) => {
         $crate::leaf!(@ {
+            $($methods)*
             fn iter_any_stored_mut(
                 &mut self,
             ) -> impl Iterator<Item = &mut dyn $crate::AnyStoredVec> {

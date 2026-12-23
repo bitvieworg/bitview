@@ -1,5 +1,5 @@
 use bitview_plugin::SeriesAlias;
-use bitview_traversable::Traversable;
+use bitview_traversable::{State, Traversable};
 use bitview_vecs::{IndexSources, LazyFiatPerBlock, LazySpotValuePerBlock};
 use bitview_primitives::{Cents, Height, Version};
 use vecdb::ReadableBoxedVec;
@@ -47,7 +47,7 @@ pub struct Earlier {
         rename = "below_p99_9_floor",
         lead = "Entry capital: what was paid for bitcoin held that last moved at a block with the price below Bedrock's 99.9% floor."
     )]
-    pub entry_capital_below_p99_9_floor: LazyFiatPerBlock<Cents>,
+    pub entry_capital_below_p99_9_floor: LazyFiatPerBlock<Cents, State>,
 }
 
 impl Earlier {

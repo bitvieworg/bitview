@@ -1,6 +1,6 @@
 use bitview_cohort::{AgeAggregate, AgeAggregateId};
 use bitview_plugin_mappings::Vecs as MappingsVecs;
-use bitview_traversable::Traversable;
+use bitview_traversable::{State, Traversable};
 use bitview_vecs::{DensityVecs, PerBlock, PercentilesVecs, Price};
 use bitview_error::Result;
 use bitview_primitives::{Cents, Version};
@@ -11,8 +11,8 @@ use super::CostBasisBlockData;
 /// The stored cost-basis sources of every aggregate cohort, pushed together.
 #[derive(Traversable)]
 pub struct CostBasisVecs<M: StorageMode = Rw> {
-    pub min: AgeAggregate<Price<PerBlock<Cents, M>>>,
-    pub max: AgeAggregate<Price<PerBlock<Cents, M>>>,
+    pub min: AgeAggregate<Price<PerBlock<Cents, State, M>>>,
+    pub max: AgeAggregate<Price<PerBlock<Cents, State, M>>>,
     pub by_coin: AgeAggregate<PercentilesVecs<M>>,
     pub by_dollar: AgeAggregate<PercentilesVecs<M>>,
     pub supply_density: AgeAggregate<DensityVecs<M>>,

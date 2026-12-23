@@ -1,48 +1,50 @@
 use std::{
     any::Any,
     collections::BTreeMap,
+    marker::PhantomData,
     path::PathBuf,
     sync::{Arc, Mutex, PoisonError},
 };
 
 use bitview_primitives::Day1;
+use bitview_traversable::PeriodWord;
 use bitview_error::Result;
 use bitview_primitives::Version;
 use schemars::JsonSchema;
 use vecdb::{
     AnyStoredVec, AnyVec, Database, Formattable, Header, ImportableVec, PcoVec, PcoVecValue,
     ReadSnapshot, ReadableBoxedVec, ReadableCloneableVec, ReadableVec, Region,
-    Stamp, StoredVec, TypedVec, WritableVec, read_scope,
+    Stamp, StoredVec, TypedVec, VecIndex, WritableVec, read_scope,
 };
 
-type Closed<T> = PcoVec<Day1, T>;
+type Closed<I, T> = PcoVec<I, T>;
 
-/// One [`DayVec`]'s open day as its last compute left it: `(day, value)`.
+/// One [`PeriodVec`]'s open period as its last compute left it: `(period, value)`.
 type Staged<T> = Mutex<Option<(usize, T)>>;
 
-/// The open day of every [`DayVec`] of one composition, each staged by its compute and published
-/// with the lengths ([`OpenDayBook::snapshot`]): a reader takes the open day of the publication
-/// it pinned, whatever was computed since.
+/// The open period of every [`PeriodVec`] of one composition, each staged by its compute and
+/// published with the lengths ([`OpenPeriods::snapshot`]): a reader takes the open period of the
+/// publication it pinned, whatever was computed since.
 #[derive(Default)]
-pub struct OpenDayBook(Mutex<Vec<Arc<dyn Stage>>>);
+pub struct OpenPeriods(Mutex<Vec<Arc<dyn Stage>>>);
 
-/// A staged open day, its value type erased: the day series hold different types.
+/// A staged open period, its value type erased: the series hold different types.
 trait Stage: Send + Sync {
-    fn open_day(&self) -> Option<Box<dyn Any + Send + Sync>>;
+    fn open_period(&self) -> Option<Box<dyn Any + Send + Sync>>;
 }
 
 impl<T: PcoVecValue> Stage for Staged<T> {
-    fn open_day(&self) -> Option<Box<dyn Any + Send + Sync>> {
+    fn open_period(&self) -> Option<Box<dyn Any + Send + Sync>> {
         let open = *self.lock().unwrap_or_else(PoisonError::into_inner);
         open.map(|open| Box::new(open) as _)
     }
 }
 
-/// Each [`DayVec`]'s open day at one publication, by slot: a `(day, value)`, typed as its
+/// Each [`PeriodVec`]'s open period at one publication, by slot: a `(period, value)`, typed as its
 /// [`Stage`].
-struct OpenDays(Box<[Option<Box<dyn Any + Send + Sync>>]>);
+struct Published(Box<[Option<Box<dyn Any + Send + Sync>>]>);
 
-impl OpenDayBook {
+impl OpenPeriods {
     fn register<T: PcoVecValue>(&self) -> (usize, Arc<Staged<T>>) {
         let staged = Arc::new(Staged::<T>::default());
         let mut stages = self.0.lock().unwrap_or_else(PoisonError::into_inner);
@@ -50,40 +52,45 @@ impl OpenDayBook {
         (stages.len() - 1, staged)
     }
 
-    /// The open days staged now, for the publication of what was computed.
+    /// The open periods staged now, for the publication of what was computed.
     pub fn snapshot(&self) -> ReadSnapshot {
         let stages = self.0.lock().unwrap_or_else(PoisonError::into_inner);
-        Arc::new(OpenDays(stages.iter().map(|stage| stage.open_day()).collect()))
+        Arc::new(Published(stages.iter().map(|stage| stage.open_period()).collect()))
     }
 }
 
-/// A day-level series whose last day is open: read at each day's close (its last block, UTC),
-/// the open day at the published tip.
+/// A series with one value a period, the last period open: `W` says what its value is of the
+/// period's blocks, up to the published tip for the open one.
 ///
-/// Disk holds the closed days, written once and never rewritten by an update: a reader pinned to
-/// an earlier publication reads them while later updates append. The open day changes with every
-/// block, so it is never written: its compute stages it ([`Self::push_day`]), the commit
+/// Disk holds the closed periods, written once and never rewritten by an update: a reader pinned to
+/// an earlier publication reads them while later updates append. The open one changes with every
+/// block, so it is never written: its compute stages it ([`Self::push_period`]), the commit
 /// publishes it with the lengths, and each reader takes its own publication's
-/// ([`DayVecReader`]).
-pub struct DayVec<T: PcoVecValue> {
-    closed: Closed<T>,
+/// ([`PeriodVecReader`]).
+pub struct PeriodVec<I: VecIndex, T: PcoVecValue, W> {
+    closed: Closed<I, T>,
     open: Arc<Staged<T>>,
     slot: usize,
+    word: PhantomData<W>,
 }
 
-impl<T: PcoVecValue> DayVec<T> {
-    pub fn import(db: &Database, name: &str, version: Version, book: &OpenDayBook) -> Result<Self> {
+/// A [`PeriodVec`] by day.
+pub type DayVec<T, W> = PeriodVec<Day1, T, W>;
+
+impl<I: VecIndex, T: PcoVecValue, W: PeriodWord> PeriodVec<I, T, W> {
+    pub fn import(db: &Database, name: &str, version: Version, book: &OpenPeriods) -> Result<Self> {
         let (slot, open) = book.register();
         Ok(Self {
             closed: PcoVec::import(db, name, version)?,
             open,
             slot,
+            word: PhantomData,
         })
     }
 
-    /// Pushes the next day's `value`: a closed day, or the `open` one, the tip's, staged for
-    /// the next publication. The open day comes last, after every closed day pushed.
-    pub fn push_day(&mut self, value: T, open: bool) {
+    /// Pushes the next period's `value`: a closed period, or the `open` one, the tip's, staged for
+    /// the next publication. The open period comes last, after every closed one pushed.
+    pub fn push_period(&mut self, value: T, open: bool) {
         if open {
             *self.staged() = Some((self.closed.len(), value));
         } else {
@@ -95,16 +102,16 @@ impl<T: PcoVecValue> DayVec<T> {
         self.open.lock().unwrap_or_else(PoisonError::into_inner)
     }
 
-    /// Drops the open day where the closed days end at or before it.
-    fn drop_open_from(&self, day: usize) {
+    /// Drops the open period where the closed ones end at or before it.
+    fn drop_open_from(&self, period: usize) {
         let mut staged = self.staged();
-        if staged.is_some_and(|(open, _)| open >= day) {
+        if staged.is_some_and(|(open, _)| open >= period) {
             *staged = None;
         }
     }
 }
 
-impl<T: PcoVecValue> AnyVec for DayVec<T> {
+impl<I: VecIndex, T: PcoVecValue, W: PeriodWord> AnyVec for PeriodVec<I, T, W> {
     fn version(&self) -> Version {
         self.closed.version()
     }
@@ -125,15 +132,15 @@ impl<T: PcoVecValue> AnyVec for DayVec<T> {
         self.closed.region_names()
     }
 
-    vecdb::any_vec_type_methods!(Day1, T);
+    vecdb::any_vec_type_methods!(I, T);
 }
 
-impl<T: PcoVecValue> TypedVec for DayVec<T> {
-    type I = Day1;
+impl<I: VecIndex, T: PcoVecValue, W: PeriodWord> TypedVec for PeriodVec<I, T, W> {
+    type I = I;
     type T = T;
 }
 
-impl<T: PcoVecValue> AnyStoredVec for DayVec<T> {
+impl<I: VecIndex, T: PcoVecValue, W: PeriodWord> AnyStoredVec for PeriodVec<I, T, W> {
     fn db_path(&self) -> PathBuf {
         self.closed.db_path()
     }
@@ -199,8 +206,8 @@ impl<T: PcoVecValue> AnyStoredVec for DayVec<T> {
     }
 }
 
-impl<T: PcoVecValue> WritableVec<Day1, T> for DayVec<T> {
-    /// A closed day.
+impl<I: VecIndex, T: PcoVecValue, W: PeriodWord> WritableVec<I, T> for PeriodVec<I, T, W> {
+    /// A closed period.
     #[inline]
     fn push(&mut self, value: T) {
         self.closed.push(value);
@@ -242,8 +249,8 @@ impl<T: PcoVecValue> WritableVec<Day1, T> for DayVec<T> {
     }
 }
 
-/// The writer reads the closed days alone.
-impl<T: PcoVecValue> ReadableVec<Day1, T> for DayVec<T> {
+/// The writer reads the closed periods alone.
+impl<I: VecIndex, T: PcoVecValue, W: PeriodWord> ReadableVec<I, T> for PeriodVec<I, T, W> {
     #[inline]
     fn cursor_chunk_size(&self) -> usize {
         self.closed.cursor_chunk_size()
@@ -284,71 +291,79 @@ impl<T: PcoVecValue> ReadableVec<Day1, T> for DayVec<T> {
     }
 }
 
-impl<T: PcoVecValue> ReadableCloneableVec<Day1, T> for DayVec<T> {
-    fn read_only_boxed_clone(&self) -> ReadableBoxedVec<Day1, T> {
+impl<I: VecIndex, T: PcoVecValue, W: PeriodWord> ReadableCloneableVec<I, T> for PeriodVec<I, T, W> {
+    fn read_only_boxed_clone(&self) -> ReadableBoxedVec<I, T> {
         StoredVec::read_only_clone(self).into_read_only_boxed()
     }
 }
 
-impl<T: PcoVecValue> StoredVec for DayVec<T> {
-    type ReadOnly = DayVecReader<T>;
+impl<I: VecIndex, T: PcoVecValue, W: PeriodWord> StoredVec for PeriodVec<I, T, W> {
+    type ReadOnly = PeriodVecReader<I, T, W>;
 
-    fn read_only_clone(&self) -> DayVecReader<T> {
-        DayVecReader {
+    fn read_only_clone(&self) -> PeriodVecReader<I, T, W> {
+        PeriodVecReader {
             closed: StoredVec::read_only_clone(&self.closed),
             slot: self.slot,
+            word: PhantomData,
         }
     }
 }
 
-/// Reads a [`DayVec`] as the publication this thread's [`vecdb::ReadScope`] pins: its closed
-/// days, then its open day. Outside a scope, the closed days alone.
+/// Reads a [`PeriodVec`] as the publication this thread's [`vecdb::ReadScope`] pins: its closed
+/// periods, then its open one. Outside a scope, the closed periods alone.
 #[derive(Clone)]
-pub struct DayVecReader<T: PcoVecValue> {
-    closed: <Closed<T> as StoredVec>::ReadOnly,
+pub struct PeriodVecReader<I: VecIndex, T: PcoVecValue, W> {
+    closed: <Closed<I, T> as StoredVec>::ReadOnly,
     slot: usize,
+    word: PhantomData<W>,
 }
 
-impl<T: PcoVecValue> DayVecReader<T> {
-    /// What this read sees: the closed days below the first value, then the open day's value
-    /// where its publication has one. A lowered publication (a rollback rewriting the days past
-    /// its tip's) has none and shows the days before its tip's.
+impl<I: VecIndex, T: PcoVecValue, W: PeriodWord> PeriodVecReader<I, T, W> {
+    /// What this read sees: the closed periods below the first value, then the open period's value
+    /// where its publication has one. A lowered publication (a rollback rewriting the periods past
+    /// its tip's) has none and shows the periods before its tip's.
     fn view(&self) -> (usize, Option<T>) {
         let closed = self.closed.len();
         // Copied out of the scope's borrow before any read.
         let (bound, open) = read_scope(self.index_type_name(), |bound, snapshot| {
-            (bound, snapshot.map(|snapshot| self.open_day(snapshot, bound)))
+            (bound, snapshot.map(|snapshot| self.open_period(snapshot, bound)))
         });
         match (bound, open) {
             (None, _) => (closed, None),
             (Some(0), _) => (0, None),
-            (Some(bound), Some(Some((day, value)))) if day < bound => {
-                debug_assert!(day <= closed, "{}: open day {day} past the closed days", self.name());
-                (day.min(closed), Some(value))
+            (Some(bound), Some(Some((period, value)))) if period < bound => {
+                debug_assert!(
+                    period <= closed,
+                    "{}: open period {period} past the closed ones",
+                    self.name()
+                );
+                (period.min(closed), Some(value))
             }
             (Some(bound), _) => (closed.min(bound - 1), None),
         }
     }
 
-    /// This vector's open day in a publication whose day bound is `bound`: one for each available
-    /// series (a bound above 0), its tip's day.
-    fn open_day(&self, snapshot: &ReadSnapshot, bound: Option<usize>) -> Option<(usize, T)> {
+    /// This vector's open period in a publication whose bound is `bound`: one for each available
+    /// series (a bound above 0), its tip's period.
+    fn open_period(&self, snapshot: &ReadSnapshot, bound: Option<usize>) -> Option<(usize, T)> {
         let open = snapshot
-            .downcast_ref::<OpenDays>()
-            .and_then(|days| days.0.get(self.slot)?.as_ref())
+            .downcast_ref::<Published>()
+            .and_then(|published| published.0.get(self.slot)?.as_ref())
             .and_then(|open| open.downcast_ref::<(usize, T)>())
             .copied();
         debug_assert!(
-            bound.is_none_or(|bound| bound == 0 || open.is_some_and(|(day, _)| day + 1 == bound)),
-            "{}: the publication's open day {:?} isn't its tip's day {bound:?}",
+            bound.is_none_or(|bound| {
+                bound == 0 || open.is_some_and(|(period, _)| period + 1 == bound)
+            }),
+            "{}: the publication's open period {:?} isn't its tip's, bound {bound:?}",
             self.name(),
-            open.map(|(day, _)| day),
+            open.map(|(period, _)| period),
         );
         open
     }
 }
 
-impl<T: PcoVecValue> AnyVec for DayVecReader<T> {
+impl<I: VecIndex, T: PcoVecValue, W: PeriodWord> AnyVec for PeriodVecReader<I, T, W> {
     fn version(&self) -> Version {
         self.closed.version()
     }
@@ -362,7 +377,7 @@ impl<T: PcoVecValue> AnyVec for DayVecReader<T> {
         closed + usize::from(open.is_some())
     }
 
-    /// Closed days never change, and no settled range reaches the open day.
+    /// Closed periods never change, and no settled range reaches the open one.
     fn is_mutable(&self) -> bool {
         self.closed.is_mutable()
     }
@@ -371,18 +386,18 @@ impl<T: PcoVecValue> AnyVec for DayVecReader<T> {
         self.closed.region_names()
     }
 
-    vecdb::any_vec_type_methods!(Day1, T);
+    vecdb::any_vec_type_methods!(I, T);
 }
 
-impl<T: PcoVecValue> TypedVec for DayVecReader<T> {
-    type I = Day1;
+impl<I: VecIndex, T: PcoVecValue, W: PeriodWord> TypedVec for PeriodVecReader<I, T, W> {
+    type I = I;
     type T = T;
 }
 
-/// Each read takes `[from, to)` of the closed days, then the open day where it reaches it.
+/// Each read takes `[from, to)` of the closed periods, then the open one where it reaches it.
 /// `read_cached_into_at` keeps its default: a cache of the closed vector doesn't know a pin's open
-/// day.
-impl<T: PcoVecValue> ReadableVec<Day1, T> for DayVecReader<T> {
+/// period.
+impl<I: VecIndex, T: PcoVecValue, W: PeriodWord> ReadableVec<I, T> for PeriodVecReader<I, T, W> {
     #[inline]
     fn cursor_chunk_size(&self) -> usize {
         self.closed.cursor_chunk_size()
@@ -457,10 +472,14 @@ impl<T: PcoVecValue> ReadableVec<Day1, T> for DayVecReader<T> {
     }
 }
 
-bitview_traversable::leaf!(stored [T] DayVec<T> where
+bitview_traversable::leaf!(stored period W [I, T, W] PeriodVec<I, T, W> where
+    I: VecIndex,
     T: PcoVecValue + Formattable + JsonSchema,
+    W: PeriodWord,
 );
 
-bitview_traversable::leaf!([T] DayVecReader<T> where
+bitview_traversable::leaf!(period W [I, T, W] PeriodVecReader<I, T, W> where
+    I: VecIndex,
     T: PcoVecValue + Formattable + JsonSchema,
+    W: PeriodWord,
 );

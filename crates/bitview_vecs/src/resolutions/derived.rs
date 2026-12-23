@@ -1,5 +1,5 @@
 use bitview_compute::ComputedVecValue;
-use bitview_traversable::Traversable;
+use bitview_traversable::{AtLastBlock, Traversable};
 use bitview_primitives::Version;
 use derive_more::{Deref, DerefMut};
 use schemars::JsonSchema;
@@ -38,7 +38,7 @@ macro_rules! define_derived_resolutions {
             pub fn from_resolutions<F: UnaryTransform<S1T, T>>(
                 name: &str,
                 version: Version,
-                source: &Resolutions<S1T>,
+                source: &Resolutions<S1T, impl AtLastBlock>,
             ) -> Self {
                 Self::from_sources::<F>(
                     name, version,

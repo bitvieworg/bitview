@@ -1,7 +1,7 @@
 use bitview_primitives::leads;
 use bitview_cohort::AgeRange;
 use bitview_primitives::{BoundedRatio, CoinDays, Multiple, Ratio};
-use bitview_traversable::Traversable;
+use bitview_traversable::{State, Traversable};
 use bitview_vecs::{
     CachedSeries, LazyPerBlock, LazyPerBlockCumulativeRolling, PerBlockCumulativeRolling,
 };
@@ -39,11 +39,11 @@ pub struct RangeVecs<M: StorageMode = Rw> {
     /// Undefined (null) while the range has no coin days created, its coins
     /// then counting as dormant.
     #[traversable(lead = "Wakefulness: how much coins of an age count in the economy at the time, from how much of the holding time built up at that age has been spent.")]
-    pub wakefulness: LazyPerBlock<Ratio, BoundedRatio>,
+    pub wakefulness: LazyPerBlock<Ratio, State, BoundedRatio>,
     /// Awake supply divided by dormant supply, `wakefulness / (1 - wakefulness)`:
     /// above one, more of the range's holding time was consumed than stored.
     #[traversable(lead = "Awake against dormant: holding time spent, for each unit still stored.")]
-    pub awake_to_dormant: LazyPerBlock<Multiple, BoundedRatio>,
+    pub awake_to_dormant: LazyPerBlock<Multiple, State, BoundedRatio>,
     /// The range weighted by its wakefulness.
     #[traversable(lead = "Awake part: how many coins of an age take part in the economy at the time, by the wakefulness of that age.")]
     pub awake: SideVecs,

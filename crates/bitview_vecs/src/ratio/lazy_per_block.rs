@@ -1,6 +1,6 @@
 use bitview_compute::{FixedRatio, NumericValue};
 use bitview_primitives::Ratio;
-use bitview_traversable::Traversable;
+use bitview_traversable::{AtLastBlock, Traversable};
 use bitview_primitives::{Height, Version};
 use vecdb::{BinaryTransform, Ident, ReadableCloneableVec};
 
@@ -10,15 +10,15 @@ use crate::{IndexSources, LazyIndexedVec, LazyPerBlock, RatioValue, ops::FixedTo
 /// [`Ratio`] or a [`bitview_primitives::Multiple`].
 #[derive(Clone, Traversable)]
 #[traversable(merge)]
-pub struct LazyRatioPerBlock<R: FixedRatio, O: RatioValue = Ratio> {
+pub struct LazyRatioPerBlock<R: FixedRatio, W: AtLastBlock, O: RatioValue = Ratio> {
     /// Fixed-point ratio in parts per million; 1,000,000 represents 1.0.
     #[traversable(hidden)]
-    pub fixed: LazyPerBlock<R>,
+    pub fixed: LazyPerBlock<R, W>,
     /// As a ratio.
-    ratio: LazyPerBlock<O, R>,
+    ratio: LazyPerBlock<O, W, R>,
 }
 
-impl<R: FixedRatio, O: RatioValue> LazyRatioPerBlock<R, O> {
+impl<R: FixedRatio, W: AtLastBlock, O: RatioValue> LazyRatioPerBlock<R, W, O> {
     /// `F` of two per-block sources; they own their caches, the views retain no history.
     pub fn from_ratio<S, D, F>(
         name: &str,

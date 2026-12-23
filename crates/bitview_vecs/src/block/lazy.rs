@@ -1,4 +1,6 @@
-use bitview_traversable::Traversable;
+use std::marker::PhantomData;
+
+use bitview_traversable::{AtLastBlock, PeriodWord, Total, Traversable};
 use bitview_primitives::{Height, Version};
 use derive_more::{Deref, DerefMut};
 use schemars::JsonSchema;
@@ -10,30 +12,36 @@ use vecdb::{
 use crate::{DerivedResolutions, IndexSources, LazyFlow, Resolutions};
 use bitview_compute::ComputedVecValue;
 
+/// A value per block read from another and its period views, `W` saying how blocks make a period.
 #[derive(Clone, Deref, DerefMut, Traversable)]
 #[traversable(merge)]
-pub struct LazyPerBlock<T, S1T = T>
+pub struct LazyPerBlock<T, W, S1T = T>
 where
     T: VecValue + PartialOrd + JsonSchema,
+    W: PeriodWord,
     S1T: VecValue,
 {
+    #[traversable(period = W)]
     pub height: LazyVec<Height, T, S1T>,
     #[deref]
     #[deref_mut]
-    #[traversable(flatten)]
+    #[traversable(flatten, period = W)]
     resolutions: Box<DerivedResolutions<T, S1T>>,
+    #[traversable(skip)]
+    word: PhantomData<W>,
 }
 
-impl<T, S1T> LazyPerBlock<T, S1T>
+impl<T, W, S1T> LazyPerBlock<T, W, S1T>
 where
     T: VecValue + PartialOrd + JsonSchema + 'static,
+    W: AtLastBlock,
     S1T: VecValue + PartialOrd + JsonSchema,
 {
     /// Reuse the resolutions' source and cache for the height view as well.
     pub fn from_resolutions<F: UnaryTransform<S1T, T>>(
         name: &str,
         version: Version,
-        resolutions: &Resolutions<S1T>,
+        resolutions: &Resolutions<S1T, W>,
     ) -> Self {
         Self {
             height: LazyVec::transformed::<F>(
@@ -46,6 +54,7 @@ where
                 version,
                 resolutions,
             )),
+            word: PhantomData,
         }
     }
 
@@ -60,6 +69,13 @@ where
         Self::from_resolutions::<F>(name, version, &resolutions)
     }
 
+}
+
+impl<T, S1T> LazyPerBlock<T, Total, S1T>
+where
+    T: VecValue + PartialOrd + JsonSchema + 'static,
+    S1T: VecValue + PartialOrd + JsonSchema,
+{
     /// A flow in other units: each block's value and each period's total, transformed.
     pub(crate) fn from_flow<F: UnaryTransform<S1T, T>>(
         name: &str,
@@ -76,10 +92,18 @@ where
                 version,
                 &flow.periods,
             )),
+            word: PhantomData,
         }
     }
+}
 
-    pub fn from_lazy<F, S2T>(name: &str, version: Version, source: &LazyPerBlock<S1T, S2T>) -> Self
+impl<T, W, S1T> LazyPerBlock<T, W, S1T>
+where
+    T: VecValue + PartialOrd + JsonSchema + 'static,
+    W: PeriodWord,
+    S1T: VecValue + PartialOrd + JsonSchema,
+{
+    pub fn from_lazy<F, S2T>(name: &str, version: Version, source: &LazyPerBlock<S1T, W, S2T>) -> Self
     where
         F: UnaryTransform<S1T, T>,
         S2T: ComputedVecValue + JsonSchema,
@@ -95,13 +119,15 @@ where
                 version,
                 &source.resolutions,
             )),
+            word: PhantomData,
         }
     }
 }
 
-impl<T, S1T> ReadOnlyClone for LazyPerBlock<T, S1T>
+impl<T, W, S1T> ReadOnlyClone for LazyPerBlock<T, W, S1T>
 where
     T: VecValue + PartialOrd + JsonSchema,
+    W: PeriodWord,
     S1T: VecValue,
 {
     type ReadOnly = Self;

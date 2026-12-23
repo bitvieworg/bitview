@@ -395,6 +395,11 @@ All notable changes to Bitview will be documented in this file.
 - MCP: `search` and `fetch` title a series with what its number is and whose. `age_10y_to_12y_awake_supply` was titled "Coins
   last moved 10 to 12 years ago.", which reads as all of those coins, not their awake part.
 - `price` says how close its estimates are to exchange prices, for a block and for a day's close.
+- Every series that answers by period says how its blocks make one: their total, the last block's value, the highest or
+  lowest of them, or a count over the whole period. A trailing window says so too: `sopr_24h` by month is the last 24
+  hours at the month's end.
+- The largest pools' block counts (`top_{1..6}_pools_block_count` and `top_{1..6}_pools_antpool_group_as_one_block_count`)
+  have the `accumulation` `level`, not `flow`: each day ranks its pools anew, so the days don't add up. No value changes.
 - The statistics of a block's transactions (`tx_fee_median`, `tx_vsize_max`, `tx_effective_fee_rate_p90` and 18 more) say
   in their first sentence that by day or longer they are the last block's, not the whole period's. No value changes.
 - About's links that stand alone were hard to tap on a phone; each now takes a finger's height, with the page looking as before.

@@ -1,3 +1,4 @@
+use bitview_traversable::State;
 use bitview_cohort::AgeRange;
 use bitview_plugin_mappings::Vecs as MappingsVecs;
 use bitview_primitives::{Ratio, genesis_day};
@@ -11,7 +12,7 @@ pub(crate) fn new(
     version: Version,
     ranges: &AgeRange<RangeVecs>,
     mappings: &MappingsVecs,
-) -> LazyPerBlock<Ratio> {
+) -> LazyPerBlock<Ratio, State> {
     let old = LazyIndexedVec::new(
         "rhodl_old_capital_source",
         version,

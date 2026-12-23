@@ -1,4 +1,4 @@
-use bitview_traversable::Traversable;
+use bitview_traversable::{RunningTotal, Traversable};
 use bitview_primitives::{Height, Version};
 use vecdb::{Ident, ReadableCloneableVec};
 
@@ -11,11 +11,9 @@ use crate::{
 #[traversable(client = "Flow")]
 pub struct LazyFiatPerBlockCumulativeWithSums<C: FiatType> {
     /// Value for the represented block.
-    #[traversable(accumulation = Flow)]
     block: LazyFiatBlock<C>,
     /// Cumulative value through the represented block.
-    #[traversable(accumulation = Cumulative)]
-    cumulative: LazyFiatPerBlock<C>,
+    cumulative: LazyFiatPerBlock<C, RunningTotal>,
     pub sum: LazyRollingSumsFiatFromHeight<C>,
 }
 

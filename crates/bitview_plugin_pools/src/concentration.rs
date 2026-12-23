@@ -1,10 +1,10 @@
 use bitview_compute::{prepare_days, write_locked};
 use bitview_plugin_mappings::Vecs as MappingsVecs;
 use bitview_primitives::{Count32, Day1, PoolSlug};
-use bitview_vecs::{DayVec, OpenDayBook};
+use bitview_vecs::{DayVec, OpenPeriods};
 
 use crate::template_groups::{MEMBERS_VERSION, builder};
-use bitview_traversable::Traversable;
+use bitview_traversable::{Traversable, Whole};
 use bitview_error::{OptionData, Result};
 use bitview_exit::Exit;
 use bitview_primitives::{Height, Version};
@@ -17,23 +17,23 @@ const CONCENTRATION_VERSION: Version = Version::new(1);
 #[derive(Traversable)]
 pub(crate) struct Concentration<M: StorageMode = Rw> {
     /// Blocks found that day by its largest pool.
-    #[traversable(lead = "Blocks of the largest pool: how many of the day's blocks the largest mining pool found.", accumulation = Flow)]
-    top1: M::Stored<DayVec<Count32>>,
+    #[traversable(lead = "Blocks of the largest pool: how many of the day's blocks the largest mining pool found.")]
+    top1: M::Stored<DayVec<Count32, Whole>>,
     /// Blocks found that day by its 2 largest pools.
-    #[traversable(lead = "Blocks of the largest pools: how many of the day's blocks the 2 largest mining pools found.", accumulation = Flow)]
-    top2: M::Stored<DayVec<Count32>>,
+    #[traversable(lead = "Blocks of the largest pools: how many of the day's blocks the 2 largest mining pools found.")]
+    top2: M::Stored<DayVec<Count32, Whole>>,
     /// Blocks found that day by its 3 largest pools.
-    #[traversable(lead = "Blocks of the largest pools: how many of the day's blocks the 3 largest mining pools found.", accumulation = Flow)]
-    top3: M::Stored<DayVec<Count32>>,
+    #[traversable(lead = "Blocks of the largest pools: how many of the day's blocks the 3 largest mining pools found.")]
+    top3: M::Stored<DayVec<Count32, Whole>>,
     /// Blocks found that day by its 4 largest pools.
-    #[traversable(lead = "Blocks of the largest pools: how many of the day's blocks the 4 largest mining pools found.", accumulation = Flow)]
-    top4: M::Stored<DayVec<Count32>>,
+    #[traversable(lead = "Blocks of the largest pools: how many of the day's blocks the 4 largest mining pools found.")]
+    top4: M::Stored<DayVec<Count32, Whole>>,
     /// Blocks found that day by its 5 largest pools.
-    #[traversable(lead = "Blocks of the largest pools: how many of the day's blocks the 5 largest mining pools found.", accumulation = Flow)]
-    top5: M::Stored<DayVec<Count32>>,
+    #[traversable(lead = "Blocks of the largest pools: how many of the day's blocks the 5 largest mining pools found.")]
+    top5: M::Stored<DayVec<Count32, Whole>>,
     /// Blocks found that day by its 6 largest pools.
-    #[traversable(lead = "Blocks of the largest pools: how many of the day's blocks the 6 largest mining pools found.", accumulation = Flow)]
-    top6: M::Stored<DayVec<Count32>>,
+    #[traversable(lead = "Blocks of the largest pools: how many of the day's blocks the 6 largest mining pools found.")]
+    top6: M::Stored<DayVec<Count32, Whole>>,
 }
 
 impl Concentration {
@@ -41,7 +41,7 @@ impl Concentration {
         db: &Database,
         suffix: &str,
         version: Version,
-        open_days: &OpenDayBook,
+        open_days: &OpenPeriods,
     ) -> Result<Self> {
         let top = |n| {
             let name = format!("top_{n}_pools{suffix}_block_count");
@@ -57,7 +57,7 @@ impl Concentration {
         })
     }
 
-    fn all_mut(&mut self) -> [&mut DayVec<Count32>; 6] {
+    fn all_mut(&mut self) -> [&mut DayVec<Count32, Whole>; 6] {
         [
             &mut self.top1,
             &mut self.top2,
@@ -69,12 +69,12 @@ impl Concentration {
     }
 
     /// Appends one day from its blocks per pool, `open` for the tip's.
-    fn push_day(&mut self, blocks: &mut [u32], open: bool) {
+    fn push_period(&mut self, blocks: &mut [u32], open: bool) {
         blocks.sort_unstable_by(|a, b| b.cmp(a));
         let mut total = 0;
         for (top, column) in self.all_mut().into_iter().enumerate() {
             total += blocks.get(top).copied().unwrap_or(0);
-            column.push_day(Count32::from(total), open);
+            column.push_period(Count32::from(total), open);
         }
     }
 }
@@ -84,7 +84,7 @@ impl Concentration {
 pub(crate) fn compute(
     plain: &mut Concentration,
     grouped: &mut Concentration,
-    top_pool: &mut DayVec<PoolSlug>,
+    top_pool: &mut DayVec<PoolSlug, Whole>,
     block_pool: &BytesVec<Height, PoolSlug>,
     mappings: &MappingsVecs,
     from: Height,
@@ -148,11 +148,11 @@ pub(crate) fn compute(
             grouped_counts[builder(slug, height) as usize] += 1;
         }
         let open = day == last_day;
-        top_pool.push_day(leader, open);
+        top_pool.push_period(leader, open);
         collect_counts(&mut counts, &mut blocks);
-        plain.push_day(&mut blocks, open);
+        plain.push_period(&mut blocks, open);
         collect_counts(&mut grouped_counts, &mut blocks);
-        grouped.push_day(&mut blocks, open);
+        grouped.push_period(&mut blocks, open);
         start = next;
     }
     write_locked(
