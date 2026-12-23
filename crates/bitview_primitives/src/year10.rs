@@ -52,11 +52,6 @@ impl TryFrom<Date> for Year10 {
 impl From<Year1> for Year10 {
     #[inline]
     fn from(value: Year1) -> Self {
-        let v = usize::from(value);
-        if v == 0 {
-            Self(0)
-        } else {
-            Self((((v - 1) / 10) + 1) as u8)
-        }
+        Self(usize::from(value).div_ceil(10) as u8)
     }
 }

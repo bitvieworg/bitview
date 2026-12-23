@@ -25,7 +25,7 @@ impl Vecs {
         exit: &Exit,
     ) -> Result<()> {
         let accounting = age.accounting_sources();
-        let weights = age_range.wakefulness_sources();
+        let weights = age_range.urpd_weight_sources();
         let mut inputs = Inputs::new(
             accounting.version(),
             iter::once(spot as &dyn AnyVec).chain(weights.iter().map(|vec| *vec as &dyn AnyVec)),

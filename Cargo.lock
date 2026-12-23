@@ -599,7 +599,6 @@ dependencies = [
  "bitview_vecs",
  "derive_more",
  "rayon",
- "statedb",
  "tracing",
  "vecdb",
 ]
@@ -736,7 +735,6 @@ dependencies = [
  "bitview_primitives",
  "bitview_traversable",
  "bitview_vecs",
- "statedb",
  "vecdb",
 ]
 

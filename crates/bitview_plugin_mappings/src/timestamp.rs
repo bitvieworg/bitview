@@ -89,13 +89,9 @@ impl Timestamps {
             starting_height,
             &indexer.vecs().blocks.timestamp,
             |(h, timestamp, this)| {
-                if prev.is_none()
-                    && let Some(prev_h) = h.decremented()
-                {
-                    prev.replace(this.collect_one(prev_h).unwrap());
-                }
-                let monotonic = prev.map_or(timestamp, |p| p.max(timestamp));
-                prev.replace(monotonic);
+                let last = prev.or_else(|| h.decremented().map(|h| this.collect_one(h).unwrap()));
+                let monotonic = last.map_or(timestamp, |last| last.max(timestamp));
+                prev = Some(monotonic);
                 monotonic
             },
             exit,
