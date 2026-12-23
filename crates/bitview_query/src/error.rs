@@ -72,6 +72,9 @@ pub enum Error {
     MempoolNotAvailable,
     #[error("State is updating")]
     StateUpdating(Updating),
+    /// Data prepared after the server opens, with how much of it is done.
+    #[error("{what} are still being prepared: {percent}% done")]
+    Preparing { what: &'static str, percent: usize },
     #[error("Read exceeded its time limit")]
     ReadTimeout,
 

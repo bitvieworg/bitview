@@ -24,7 +24,8 @@ pub use tweak::is_on_curve;
 use bitview_plugin::{Plugin, PluginId, PluginStorage};
 use bitview_traversable::Traversable;
 use bitview_primitives::{Height, TweakX, TxIndex, Version};
-use vecdb::{AnyStoredVec, BytesVec, Database, PcoVec, Rw, StorageMode};
+use compute::Run;
+use vecdb::{AnyStoredVec, AnyVec, BytesVec, Database, PcoVec, Rw, StorageMode};
 
 pub const STORAGE: PluginStorage =
     PluginStorage::new(PluginId::new("silent_payments"), Version::new(10)).mainnet_only();
@@ -43,6 +44,10 @@ pub fn silent_payments_available() -> bool {
 pub struct Vecs<M: StorageMode = Rw> {
     #[traversable(skip)]
     db: Database,
+    /// Whether blocks are left for `catch_up`.
+    left: M::WriteOnly<bool>,
+    /// What the batches of one run share, kept between two of `catch_up`'s.
+    run: M::WriteOnly<Option<Run>>,
     /// Each block's end among the eligible transactions: how many it and the blocks before hold.
     /// Ends, not firsts: a block's rows are read from its height and the one before alone, never
     /// from a column's length, which a block being appended or rolled back may have moved.
@@ -74,6 +79,22 @@ pub struct Vecs<M: StorageMode = Rw> {
     /// The filters of each block's spends of Taproot outputs, end to end.
     #[traversable(hidden)]
     pub spent_outputs_filter: M::Stored<BytesVec<FilterByteIndex, u8>>,
+}
+
+impl<M: StorageMode> Vecs<M> {
+    /// How many blocks are prepared: the column written last holds them.
+    fn prepared(&self) -> usize {
+        self.end_spent_outputs_filter_index.len()
+    }
+
+    /// While some of the first `blocks` are still to prepare, how many percent of those since Taproot's activation are
+    /// done. Nothing may be answered from the columns then, not even a block they hold: a wallet walking the chain can't
+    /// tell a block without payments from one not reached yet.
+    pub fn preparing(&self, blocks: usize) -> Option<usize> {
+        let since = |height: usize| height.saturating_sub(TAPROOT_ACTIVATION);
+        let prepared = self.prepared();
+        (prepared < blocks).then(|| 100 * since(prepared) / since(blocks).max(1))
+    }
 }
 
 impl Vecs {
