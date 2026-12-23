@@ -203,9 +203,9 @@ plugin APIs are experimental.
 ## Custom plugins
 
 The [custom plugin example](https://github.com/bitvieworg/bitview/tree/main/examples/custom_plugin)
-is a complete, runnable template. Custom binaries call
-[`bitview::run`](https://crates.io/crates/bitview) with their own composition
-(extending `bitview_default` or not); see the `bitview` README for features.
+is a complete, runnable template: a program that calls
+[`bitview::run`](https://crates.io/crates/bitview) with the default plugins and one more. See the
+`bitview` README for other compositions and features.
 
 ## License
 
