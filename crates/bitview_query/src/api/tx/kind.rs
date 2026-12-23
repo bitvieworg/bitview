@@ -108,8 +108,14 @@ impl Query {
         let pin = self.pin_tip()?;
         let tip = pin.height.to_usize();
         let total = kind.through(tip)?;
-        if let Some(start) = start.and_then(|start| usize::try_from(start).ok()) {
-            check_bound(&pin.pin, start, total)?;
+        // The last number the range names, unless it counts from the end.
+        let last = match (start, end) {
+            (_, Some(end)) => Some(end.saturating_sub(1)),
+            (Some(start @ 0..), None) => Some(start.saturating_add(KIND_TXS_PER_REQUEST as i64 - 1)),
+            _ => None,
+        };
+        if let Some(last) = last.and_then(|last| usize::try_from(last).ok()) {
+            check_bound(&pin.pin, last, total)?;
         }
         let [from, to] = [start, end].map(|bound| bound.map(|bound| i64_to_usize(bound, total)));
         let to = to.unwrap_or_else(|| from.map_or(total, |from| (from + KIND_TXS_PER_REQUEST).min(total)));

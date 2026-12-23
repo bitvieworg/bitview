@@ -18,6 +18,9 @@ All notable changes to Bitview will be documented in this file.
 - After a reorg, a stop during the next update could leave the replaced block's rows in the series for good: they were cut
   in memory, and the next start no longer knew to work them out again. On a test chain 266 of 115,760 series reads were
   wrong, one showing 300 BTC moved in a block that moved none.
+- While a reorg replaces blocks, a page of a transaction kind, an address prefix, a block by timestamp, a pool's blocks,
+  the oracle's payments and a price in the past answer 503 (`state_updating`, ask again) where they gave fewer rows, or
+  "not found", as if that were the whole truth.
 
 ## [v2026.12.3](https://github.com/bitvieworg/bitview/releases/tag/v2026.12.3) - 2026-12-24
 
