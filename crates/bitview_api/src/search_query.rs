@@ -12,7 +12,7 @@ pub struct SearchQuery {
     /// Maximum number of results, 1 to 1,000 (default: 100)
     #[serde(
         default = "SearchQuery::default_limit",
-        deserialize_with = "crate::de_plain"
+        deserialize_with = "PageSize::from_url"
     )]
     #[schemars(extend("examples" = [10, 100]))]
     pub limit: PageSize,

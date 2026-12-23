@@ -9,6 +9,9 @@
     <meta name="apple-mobile-web-app-title" content="Bitview" />
     <meta name="apple-mobile-web-app-capable" content="yes" />
     <!-- /launch -->
+    <!-- modules -->
+    <link rel="modulepreload" fetchpriority="low" href="/modules/bitview-client/core.js" />
+    <!-- /modules -->
     <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
     <meta name="color-scheme" content="light dark" />
     <meta name="theme-color" media="(prefers-color-scheme: light)" content="#f6f7f9" />
@@ -1527,7 +1530,11 @@
 
     <footer>Everything this server logs, every request with its status, method, path and time; never who made it. <a href="/api#tag/server/GET/api/server/logs"><code>GET /api/server/logs</code></a></footer>
 
-    <script>
+    <script type="module">
+      import { BitviewClientBase } from "/modules/bitview-client/core.js";
+      // Reads stay on the server that answered: `after` and the line numbers are its own.
+      const client = new BitviewClientBase({ baseUrl: location.origin, memCache: false, browserCache: false });
+
       const REQUEST = /^(\d{3}) ([A-Z]+) (\S+)(?: (\S+))?$/;
       const BLOCK = /^Updated to block (\d+) \S+ in ([\d.]+(?:ns|µs|ms|s))$/;
       const DURATION = /^([\d.]+)(ns|µs|ms|s)$/;
@@ -1586,7 +1593,7 @@
       }
 
       let lines = [];
-      let started = null, lastSeq = null, cursor = null, online = null;
+      let started = null, server = null, lastSeq = null, cursor = null, online = null;
       const view = { levels: new Set(), kinds: new Set(), statuses: new Set(), routes: new Set(), slow: null, text: "", paused: false };
       let pending = [], frame = 0, selected = null;
 
@@ -1925,14 +1932,15 @@
 
       async function poll() {
         try {
-          // (A stalled read would stop the polling for good.)
-          const response = await fetch(`/api/server/logs${cursor === null ? "" : `?after=${encodeURIComponent(cursor)}`}`, { cache: "no-store", signal: AbortSignal.timeout(30_000) });
-          if (!response.ok) throw new Error(`${response.status}`);
+          // (One try: the next poll asks again, so a server that is gone shows at once. The client's time limit ends a stalled read.)
+          const response = await client.get(`/api/server/logs${cursor === null ? "" : `?after=${encodeURIComponent(cursor)}`}`, { cache: false, within: 0 });
           const logs = await response.json();
+          const answered = response.headers.get("bitview-origin");
           if (started !== null && logs.started_unix_ms !== started) {
-            queue(noteRow("The server restarted"));
+            queue(noteRow(answered === server ? "The server restarted" : "Now reading another server"));
             lastSeq = null;
           }
+          server = answered;
           started = logs.started_unix_ms;
           cursor = logs.next;
           for (const line of logs.lines) take(line);

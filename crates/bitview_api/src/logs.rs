@@ -4,8 +4,8 @@ use serde::{Deserialize, Serialize};
 /// The server's last log lines, oldest first.
 #[derive(Debug, Serialize, Deserialize, JsonSchema)]
 pub struct Logs {
-    /// When this server process began its log, in Unix milliseconds: another than the last answer's shows the
-    /// server restarted.
+    /// When this server process began its log, in Unix milliseconds: another than the last answer's is another
+    /// process, this server restarted or another server.
     pub started_unix_ms: i64,
     pub lines: Vec<LogLine>,
     /// Where this answer ends: sent back as `after`, the lines since. `{started_unix_ms}-{seq}`, the process and the

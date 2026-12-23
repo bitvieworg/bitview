@@ -73,7 +73,7 @@ impl ReadOnlyMempool {
 }
 
 /// Contiguous indexed non-coinbase rows and the indexed coinbase weight. The production caller
-/// constructs this under one chain pin, without decoding a block or calling Core.
+/// constructs this under one chain pin, without calling Core.
 pub struct MinedBlock {
     pub hash: BlockHash,
     pub parent: BlockHash,
@@ -82,8 +82,10 @@ pub struct MinedBlock {
     pub weight: Weight,
     /// Includes coinbase at position zero; its fee is zero.
     pub transactions: Vec<MinedTransaction>,
-    /// Input outpoint -> zero-based position of its mined spender (coinbase excluded).
-    pub spends: HashMap<(Txid, Vout), u16>,
+    /// What the transactions the captured pool lacks (coinbase excluded) spend -> zero-based
+    /// position of the spender. Only they can conflict an expected one
+    /// ([`crate::Mined::unpooled_spends`] says why).
+    pub unpooled_spends: HashMap<(Txid, Vout), u16>,
 }
 
 pub struct MinedTransaction {
@@ -95,6 +97,11 @@ pub struct MinedTransaction {
 impl Capture {
     fn anchor(&self) -> BlockHash {
         self.state.tip().expect("a capture has a loaded pool")
+    }
+
+    /// Whether the captured pool holds `txid`: what left it for a replacement, it lacks.
+    pub fn holds(&self, txid: &Txid) -> bool {
+        self.state.pool.as_ref().expect("a capture has a pool").txs.contains(txid)
     }
 
     /// A later chain publication cannot supply a missing or differently anchored capture.

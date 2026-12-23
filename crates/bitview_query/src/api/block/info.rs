@@ -1,6 +1,6 @@
 use std::{io::Read, sync::Arc};
 
-use crate::{ReadPin, check_bound};
+use crate::ReadPin;
 use bitcoin::{
     consensus::{Decodable, encode::VarInt},
     io::FromStd,
@@ -12,7 +12,7 @@ use bitview_primitives::{BlkPosition, BlockHash, Cents, CheckedSub, Dollars, Fee
 use vecdb::{ReadableVec, VecIndex, VecValue};
 
 use super::{
-    StaleBlocks,
+    StaleBlocks, check_height,
     coinbase::Coinbase,
     header::{HEADER_SIZE, stored_header},
 };
@@ -97,10 +97,7 @@ impl Query {
         height: Height,
         guard: &ReadPin,
     ) -> Result<BlockHash> {
-        check_bound(guard, height, guard.lengths().height)?;
-        if height >= guard.lengths().height {
-            return Err(Error::OutOfRange("Block height out of range".into()));
-        }
+        check_height(guard, height)?;
         self.indexer()
             .vecs()
             .blocks

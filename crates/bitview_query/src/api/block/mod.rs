@@ -1,4 +1,5 @@
 use crate::{ReadPin, check_bound};
+use bitview_plugin_indexer::SafeLengths;
 use bitview_primitives::BlockHashPrefix;
 use bitview_primitives::{BlockHash, Height};
 use vecdb::ReadableVec;
@@ -22,6 +23,20 @@ pub use range_v1::ResolvedBlocksV1;
 pub(crate) use stale::StaleBlocks;
 pub use timestamp::ResolvedBlockTimestamp;
 pub(crate) use txs::PreparedConfirmedTxs;
+
+/// `OutOfRange` for a height past the last block `pin` holds, naming that block; first
+/// [`check_bound`]: while the pin is lowered a block there is being rewritten, not missing.
+fn check_height(pin: &SafeLengths, height: Height) -> Result<()> {
+    let blocks = pin.lengths().height;
+    check_bound(pin, height, blocks)?;
+    if height < blocks {
+        return Ok(());
+    }
+    Err(Error::OutOfRange(match blocks.decremented() {
+        Some(last) => format!("Block height out of range: the last block is at height {}", *last).into(),
+        None => "Block height out of range".into(),
+    }))
+}
 
 /// Sorted unique row indexes expanded with each row's successor (`row + 1 < len`) so a monotonic
 /// `first_*_index` column yields every requested `(first, next)` span in one sorted batch read.

@@ -197,17 +197,6 @@ impl LazyOutPointVec {
         let txout = self.source().collect_one_at(index)?;
         self.resolve_txout(txout)
     }
-
-    /// Collects raw `OutPoint`s across `[from, to)` (`OutPoint::COINBASE` for coinbase),
-    /// returning `None` if any non-coinbase input cannot be resolved.
-    pub fn collect_raw_range_at(&self, from: usize, to: usize) -> Option<Vec<OutPoint>> {
-        let txouts = self.source().collect_range_at(from, to);
-        let mut hint = BlockHint::default();
-        txouts
-            .into_iter()
-            .map(|txout| self.resolve_txout_with_hint(txout, &mut hint))
-            .collect()
-    }
 }
 
 #[derive(Traversable)]

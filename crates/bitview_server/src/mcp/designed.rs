@@ -422,7 +422,8 @@ pub static TOOLS: [Tool; 11] = [
                       (from the range's start), cummax(x) and cummin(x) (the highest or lowest since the series \
                       began). Or reduce the range to one value: sum, mean, median, max, min, first, last, count (rows \
                       present and not false, so `count(x > 3)` counts the rows where it holds), argmax or argmin (the \
-                      highest or lowest value, its row, and on a calendar index its date). Reductions read the whole \
+                      highest or lowest value, its row, and on a calendar index its date). The last row where a \
+                      condition held: `argmax(cumsum(x > 3))`; its value is how many rows did, 0 for none. Reductions read the whole \
                       range: a year of `height` is fine; past a bound the error names it and, where the latest rows fit, \
                       the `start` to send. Examples: \
                       `market_cap / realized_cap` at a date; `argmax(fees)` over a year of `height`; \

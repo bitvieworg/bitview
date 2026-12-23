@@ -630,7 +630,7 @@
       <section id="keep-it-current">
         <h2>Keeping it current</h2>
         <div>
-          <p>It follows new blocks by itself: it asks Bitcoin Core for a new tip every second, and a reorg is followed too.</p>
+          <p>It follows new blocks by itself, as soon as Bitcoin Core has them (a second later at most with a Core before version 30), and a reorg is followed too.</p>
           <p>To update, run the first command as <a href="https://bitview.space/self-host/">bitview.space/self-host/</a> gives it now, then restart <code>bitviewd</code>. Its data is kept, unless a release stores some of it differently: that part is rebuilt on the next start. What each release changed: <a href="/changes/">Changes</a>.</p>
           <p>Stopping it is safe with Ctrl+C, a plain <code>kill</code>, or closing its terminal: it says <code>Signal received, shutdown pending...</code>, finishes the write in progress, and exits. The next start carries on from there.</p>
         </div>

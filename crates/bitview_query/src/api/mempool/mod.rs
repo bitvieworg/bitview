@@ -107,8 +107,7 @@ impl Query {
             return Ok(None);
         }
         // What the pin's blocks past the common one mined: their txids as one contiguous tip
-        // read, and for the unpooled non-coinbase transactions only, their spent outpoints from
-        // Core's `.blk` files via one batched read rather than random seeks into `txid`.
+        // read, and what the unpooled non-coinbase transactions spend.
         let mined = |pooled: Pooled<'_>| -> Result<Mined> {
             let start_h = height.incremented().to_usize();
             let end_h = lengths.height.to_usize();
@@ -155,31 +154,34 @@ impl Query {
                     }
                 }
             }
-            let mut unpooled_spends = Vec::new();
-            if !unpooled.is_empty() {
-                let rows = read_sorted(&vecs.transactions.row, &unpooled)?;
-                let places: Vec<(BlkPosition, usize)> = rows
-                    .into_iter()
-                    .map(|row| (row.position, *row.total_size as usize))
-                    .collect();
-                let raw_txs = self.indexer().read_tx_bytes_batch(&places)?;
-                for raw in raw_txs.iter() {
-                    let tx = deserialize::<Transaction>(raw)
-                        .map_err(|_| Error::Internal("Invalid raw transaction payload"))?;
-                    for input in tx.input {
-                        unpooled_spends.push((
-                            Txid::from(input.previous_output.txid),
-                            Vout::from(input.previous_output.vout),
-                        ));
-                    }
-                }
-            }
+            let spends = self.spends_of(&unpooled)?;
             Ok(Mined {
                 txids,
-                unpooled_spends,
+                unpooled_spends: spends.into_iter().map(|(outpoint, _)| outpoint).collect(),
             })
         };
         Ok(Some((mempool, mempool.view_behind(tip, left, mined)?)))
+    }
+
+    /// Each outpoint the transactions at `indexes` (ascending) spend, with its spender's index:
+    /// from Core's `.blk` files via one batched read, rather than random seeks into `txid`.
+    pub(crate) fn spends_of(&self, indexes: &[usize]) -> Result<Vec<((Txid, Vout), usize)>> {
+        let rows = read_sorted(&self.indexer().vecs().transactions.row, indexes)?;
+        let places: Vec<(BlkPosition, usize)> = rows
+            .into_iter()
+            .map(|row| (row.position, *row.total_size as usize))
+            .collect();
+        let raw_txs = self.indexer().read_tx_bytes_batch(&places)?;
+        let mut spends = Vec::new();
+        for (raw, &index) in raw_txs.iter().zip(indexes) {
+            let tx = deserialize::<Transaction>(raw)
+                .map_err(|_| Error::Internal("Invalid raw transaction payload"))?;
+            spends.extend(tx.input.into_iter().map(|input| {
+                let spent = input.previous_output;
+                ((Txid::from(spent.txid), Vout::from(spent.vout)), index)
+            }));
+        }
+        Ok(spends)
     }
 
     /// Builds the pool's view at the chain's tip now, for the publication step: the chain

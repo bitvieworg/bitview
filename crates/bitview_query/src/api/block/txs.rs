@@ -1,4 +1,4 @@
-use crate::{ReadPin, block_span, check_bound};
+use crate::{ReadPin, block_span};
 use bitview_plugin_indexer::{
     BlockHint, Indexer, InputRow, RevealedScripts, SafeLengths, script_in_parent,
     spend_reveals_script,
@@ -9,7 +9,7 @@ use bitview_reader::RawBytesBatch;
 use bitview_primitives::{AddressBytes, BlockHash, Height, OutputType, PrevoutScript, RawPrevout, RawTx, RawTxLayout, Sats, SigOps, SigOps32, TxIndex, TxStatus, Txid, VSize, Vout, Weight, tx_json_capacity, write_confirmed_tx_json};
 use vecdb::{ReadableVec, VecIndex};
 
-use super::AdjacentRows;
+use super::{AdjacentRows, check_height};
 use crate::{Error, OptionData, Query, ResolvedConfirmedTx, Result, read_sorted};
 
 /// Optional pre-resolved transaction statuses for [`Query::prepare_confirmed_txs_with_statuses`].
@@ -553,10 +553,7 @@ impl Query {
         pin: &SafeLengths,
     ) -> Result<(usize, usize)> {
         let safe = pin.lengths();
-        check_bound(pin, height, safe.height)?;
-        if height >= safe.height {
-            return Err(Error::OutOfRange("Block height out of range".into()));
-        }
+        check_height(pin, height)?;
         let txs = block_span(
             &self.indexer().vecs().transactions.first_tx_index,
             height,

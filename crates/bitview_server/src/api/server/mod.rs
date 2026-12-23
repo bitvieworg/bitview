@@ -65,8 +65,8 @@ pub(super) fn add_routes(router: ApiRouter<AppState>) -> ApiRouter<AppState> {
         },
         |op| op.id("get_sync_status").tag(tags::SERVER).summary("Sync status")
             .description("How far the server's data is behind the Bitcoin chain: the last block it has indexed and the last one \
-                its node has seen. The server looks for a new block at its node every second, and no request asks the \
-                node. The two heights differ while a new block is being indexed; the answer is one snapshot. \
+                its node has seen. The server follows its node's tip by itself, and no request asks the node. The two \
+                heights differ while a new block is being indexed; the answer is one snapshot. \
                 `node_silent_since` says since when the node answers nothing, null while it answers.")
             .json_response::<SyncStatus>().not_modified(),
     )).api_route("/api/server/logs", get_with(
@@ -75,7 +75,9 @@ pub(super) fn add_routes(router: ApiRouter<AppState>) -> ApiRouter<AppState> {
             .description("The server's last log lines, at most 1,000, oldest first: requests (status, method, path and duration; never who made them) \
                 and everything else it logs. To read on, send the answer's `next` back as `after`: the lines since, each once. \
                 A jump in `seq` shows lines that left memory before the next request; another `started_unix_ms` shows the \
-                server restarted (and its answer has every kept line). Answers are cached for a second.")
+                server restarted, or another server answered, and that answer has every kept line. If an answer has a \
+                `bitview-origin` header, several servers share this address: send the next requests to the URL it names to \
+                stay on one. Answers are cached for a second.")
             .json_response::<Logs>().not_modified(),
     )).api_route("/api/server/disk", get_with(
         disk::get,

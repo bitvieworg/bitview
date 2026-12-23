@@ -1,12 +1,12 @@
 use std::{ops::Deref, sync::Arc};
 
 use bitview_api::{AuditDetail, AuditScore, AuditSummary, TimePeriod, TxAudit};
-use bitview_mempool::audit::{Difference, Expected, Mined, MinedBlock, MinedTransaction, Summary};
+use bitview_mempool::audit::{Capture, Difference, Expected, Mined, MinedBlock, MinedTransaction, Summary};
 use bitview_primitives::{BlockHash, Height, Timestamp, Txid};
 use rustc_hash::FxHashMap;
-use vecdb::{ReadableVec, VecIndex};
+use vecdb::ReadableVec;
 
-use crate::{Error, OptionData, Query, ReadPin, Result, block_span, check_bound};
+use crate::{Error, OptionData, Query, ReadPin, Result, check_bound};
 
 impl Query {
     /// Loads every committed audit summary, once at startup.
@@ -201,8 +201,9 @@ impl Query {
         heights.into_iter().zip(audits).all(|(height, audit)| audit.is_some() || height < first)
     }
 
-    /// The exact live candidate from indexed contiguous transaction and input ranges.
-    pub fn indexed_audit_block(&self, hash: BlockHash) -> Result<MinedBlock> {
+    /// The exact live candidate `capture` is compared with, from indexed contiguous transaction
+    /// ranges and the bytes of the transactions `capture` lacks.
+    pub fn indexed_audit_block(&self, hash: BlockHash, capture: &Capture) -> Result<MinedBlock> {
         let pin = self.pin_safe_lengths()?;
         let height = self.height_by_hash_at(&hash, &pin)?;
         let parent = self.block_hash_by_height(height.decremented().ok_or(Error::Internal("Genesis has no live audit parent"))?, &pin)?;
@@ -215,32 +216,14 @@ impl Query {
         if txids.len() != count || weights.len() != count || fees.len() != count {
             return Err(Error::Internal("Incomplete indexed audit transactions"));
         }
+        let unpooled: Vec<_> = (1..count).filter(|&i| !capture.holds(&txids[i])).map(|i| first + i).collect();
+        let unpooled_spends = self.spends_of(&unpooled)?.into_iter()
+            .map(|(outpoint, spender)| (outpoint, (spender - first) as u16)).collect();
         let transactions = txids.into_iter().zip(weights).zip(fees).map(|((txid, weight), fee)| {
             MinedTransaction { txid, weight: weight.into(), fee }
         }).collect();
-        let lengths = pin.lengths();
-        let inputs = block_span(&vecs.inputs.first_txin_index, height, lengths, lengths.txin_index.to_usize())?;
-        let outpoints = vecs
-            .inputs
-            .outpoint
-            .collect_raw_range_at(inputs.start, inputs.end)
-            .ok_or(Error::Internal("Incomplete indexed audit inputs"))?;
-        let spenders = vecs.inputs.tx_index.collect_range_at(inputs.start, inputs.end);
-        if outpoints.len() != inputs.len() || spenders.len() != outpoints.len() {
-            return Err(Error::Internal("Incomplete indexed audit inputs"));
-        }
-        let mut parents: Vec<_> = outpoints.iter().filter(|o| o.is_not_coinbase()).map(|o| usize::from(o.tx_index())).collect();
-        parents.sort_unstable();
-        parents.dedup();
-        let mut ids = Vec::with_capacity(parents.len());
-        vecs.transactions.txid.read_sorted_into_at(&parents, &mut ids);
-        if ids.len() != parents.len() { return Err(Error::Internal("Incomplete audit input txids")); }
-        let ids: FxHashMap<_, _> = parents.into_iter().zip(ids).collect();
-        let spends = outpoints.into_iter().zip(spenders).filter(|(o, _)| o.is_not_coinbase()).map(|(outpoint, spender)| {
-            ((ids[&usize::from(outpoint.tx_index())], outpoint.vout()), (usize::from(spender) - first) as u16)
-        }).collect();
         Ok(MinedBlock {
-            hash, parent, height, transactions, spends,
+            hash, parent, height, transactions, unpooled_spends,
             timestamp: vecs.blocks.timestamp.collect_one(height).data()?,
             weight: vecs.blocks.weight.collect_one(height).data()?.into(),
         })

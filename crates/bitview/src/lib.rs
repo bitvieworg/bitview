@@ -46,6 +46,9 @@ pub use config::{Config, DEFAULT_CACHE_BUDGET};
 use bitview_plugin::ComputePluginSet;
 use update::update;
 
+/// How long an idle server waits for a new block before it does its idle work and asks again.
+const TIP_INTERVAL: Duration = Duration::from_secs(1);
+
 /// How often an idle server reads what the next update will: an update a minute after the last
 /// still finds it in memory, one ten minutes after mostly on disk.
 #[cfg(feature = "full-api")]
@@ -273,13 +276,32 @@ where
     let mut warmed = Instant::now();
     // The node's tip the last update ran for: retrying it logs nothing new.
     let mut updating_to = None;
+    // Whether the node answers as soon as its tip changes.
+    let mut tells = true;
     #[cfg(feature = "full-api")]
     let mut capture = None;
     loop {
+        let asked = Instant::now();
         // Compare against published state, not a cached node observation: a
         // reorg can replace the tip without changing its height.
-        let best = client.get_best_block_hash()?;
-        if query.sync(|q| q.tip_blockhash()) != best {
+        let published_tip = query.sync(|q| q.tip_blockhash());
+        let best = if tells {
+            match client.wait_for_tip_change(&published_tip, TIP_INTERVAL) {
+                Ok(tip) => tip,
+                Err(error) => {
+                    info!(
+                        "Bitcoin Core refused waitfornewblock, so it is asked for new blocks every second: the call \
+                         needs version 30 or later, and to be in rpcwhitelist if you set one"
+                    );
+                    debug!("waitfornewblock: {error}");
+                    tells = false;
+                    continue;
+                }
+            }
+        } else {
+            client.get_best_block_hash()?
+        };
+        if published_tip != best {
             if updating_to.replace(best) != Some(best) {
                 #[cfg(feature = "full-api")]
                 { capture = pool.capture_audit(); }
@@ -303,7 +325,7 @@ where
                 }
             };
             // One that moves nothing (a block the reader can't read yet, or ever: it logged why)
-            // retries after the idle wait.
+            // retries after a pause, however long it took.
             if update(&mut plugins, update_context, on_publish)? {
                 let (height, hash) = query
                     .sync(|q| q.tip_block())
@@ -321,7 +343,7 @@ where
                     let audit_start = Instant::now();
                     if let Some(capture) = capture.take() {
                         let age = capture.age;
-                        match query.sync(|q| q.indexed_audit_block(best)) {
+                        match query.sync(|q| q.indexed_audit_block(best, &capture)) {
                             Ok(block) => if let Some(audit) = capture.compare(&block) {
                                 let committed = audits.commit(&audit).or_else(|error| {
                                     warn!(%error, hash = %best, "block audit write failed; verifying pair before retry");
@@ -350,6 +372,7 @@ where
                 }
                 continue;
             }
+            sleep(TIP_INTERVAL);
         } else {
             updating_to = None;
             #[cfg(feature = "full-api")]
@@ -364,8 +387,9 @@ where
                 plugins.warm(&pool.load().template_transactions());
                 warmed = Instant::now();
             }
+            // Nothing left when the node held its answer that long.
+            sleep(TIP_INTERVAL.saturating_sub(asked.elapsed()));
         }
-        sleep(Duration::from_secs(1));
     }
 }
 

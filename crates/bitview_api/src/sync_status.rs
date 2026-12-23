@@ -9,8 +9,7 @@ pub struct SyncStatus {
     pub indexed_height: Height,
     /// Height of the last computed block (series)
     pub computed_height: Height,
-    /// Height of the Bitcoin node's chain tip, as the server last saw it (it looks for a new tip
-    /// every second)
+    /// Height of the Bitcoin node's chain tip, as the server last saw it
     pub tip_height: Height,
     /// Number of blocks behind the tip
     pub blocks_behind: Height,

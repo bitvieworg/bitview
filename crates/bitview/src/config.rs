@@ -5,7 +5,7 @@ use std::{
 
 use bitview_server::{
     CdnCacheMode, DEFAULT_BIND, DEFAULT_MAX_UTXOS, DEFAULT_MAX_WEIGHT, Port, PublicUrl,
-    ServerConfig, SiteUrl,
+    ServerConfig, SiteUrl, build_version,
 };
 use bitview_error::{Error, IoAt, Result};
 use bitview_logger::log_to;
@@ -207,7 +207,14 @@ impl Config {
                     exit(0);
                 }
                 Short('V') | Long("version") => {
-                    println!("{command} {}", env!("CARGO_PKG_VERSION"));
+                    let version = env!("CARGO_PKG_VERSION");
+                    let build = build_version();
+                    // A build without a commit has only its version.
+                    if build.starts_with('v') {
+                        println!("{command} {version}");
+                    } else {
+                        println!("{command} {version}+{build}");
+                    }
                     exit(0);
                 }
                 Long("dumpconfig") => dump = true,

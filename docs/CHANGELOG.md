@@ -51,6 +51,8 @@ All notable changes to Bitview will be documented in this file.
   `Error::NodeNotReady` for one that is loading or syncing). `Client::insist` has it ask again until the node answers, as
   it always did. `Error::NoRpcCredentials` is gone: without a login the node is asked too, and the error says whether one
   is there. `bitview`: `Config::connect` looks once and no longer waits.
+- `bitview_query`: `Error::InvalidAddress` carries what is wrong with the address, and `Error::WeightExceeded` gains
+  `max_rows`, the rows that fit.
 - The clients lose `getBlockAuditRecord` (`get_block_audit_record` in Python and Rust), whose route is gone, and gain
   `getBlockAuditFile` (`get_block_audit_file`).
 - `bitview_query`: `Query::audit_record` is gone, and `audit_count` is `audit_revision`. `bitview_mempool`:
@@ -63,12 +65,16 @@ All notable changes to Bitview will be documented in this file.
   written before 17 November 2026, which hold no method: `bitviewd_latency` counts them as malformed.
 - `bitview_mempool`, `bitview_rpc`, `bitview_query`, `bitview_plugin_indexer`: the prevout resolver
   `Mempool::start_with` takes returns a `std::collections::HashMap` (was `RapidHashMap`), as do `rpc_resolver`,
-  `Query::indexer_prevout_resolver`, `Indexer::prevouts` and `Client::get_tx_outs`; `audit::MinedBlock::spends` is
-  one too (was `FxHashMap`).
+  `Query::indexer_prevout_resolver`, `Indexer::prevouts` and `Client::get_tx_outs`.
 - `bitview_mempool` no longer publishes what only `mmpl` used: `ReadOnlyState::txids` (use `txids_json`), `entry` and
   `PublishedEntry` (use `transaction`), `removal` and `TxRemoval` (use `rbf_for_tx`, and the blocks for what was mined).
 - `mmpl`: a transaction that left because an ancestor was replaced leaves as `vanished` (was `replaced`, by the
   ancestor's replacer), as does one mined more than 24 blocks back from a new tip.
+- `bitview_query`: `Query::indexed_audit_block` takes the capture it is compared with. `bitview_mempool`:
+  `MinedBlock::spends` is `unpooled_spends`, a `std::collections::HashMap` of only what the transactions the captured
+  pool lacks spend. Gone, unused:
+  `LazyOutPointVec::collect_raw_range_at` (`bitview_plugin_indexer`) and `OutPoint::is_not_coinbase`
+  (`bitview_primitives`).
 
 #### Server routes
 
@@ -107,6 +113,8 @@ All notable changes to Bitview will be documented in this file.
 
 ### Website
 
+- Logs: where two servers answer one address, the page stays on one, and no longer writes “The server restarted” when
+  only the other one answered. If the one it reads goes away, it says “Now reading another server”.
 - The READMEs give today’s disk need, about 250 GiB for Bitview (they said 200), and point to /self-host/ for it;
   `llms.txt` links the API docs at the address that answers (`/api/`), and Glimpse’s link follows it to glimpse.markets.
 - A page that isn't found shows the address you asked for, corrected as on a proof where one of the site's pages is a letter
@@ -136,6 +144,13 @@ All notable changes to Bitview will be documented in this file.
 
 ### API
 
+- The texts of `/api/server/logs` and of the block diff say how a program stays on one server: by the `bitview-origin`
+  header.
+- The JavaScript client's `get` takes `within`: for how many milliseconds after the call a failed request may be
+  asked again. Left out, 60,000; 0 asks once.
+- Four errors also say what would work. A page size out of range names the range (`per_page`, and the search's
+  `limit`); an address that isn't one says why, as `/api/v1/validate-address` does; a request that weighs too much says
+  how many rows fit; a height past the tip names the last block. Codes and statuses are unchanged.
 - An unknown transaction's 404 says "Transaction not found: this server's node doesn't see it": another node may still have
   it waiting. Its code stays `unknown_txid`.
 - `/health` and `/api/server/sync` say since when Bitcoin Core answers nothing: `node_silent_since`, the time of the
@@ -149,9 +164,18 @@ All notable changes to Bitview will be documented in this file.
 - The API description lists as required the fields that are always sent, `null` where there is no value, in the
   answers about blocks, pools, deployments, replacements, CPFP, transactions, series and address exposure, so the
   generated clients no longer type them as possibly missing. The answers are unchanged.
+- A request written for v0.11 or v0.12 is answered again when only the name of its index or of a parameter changed since;
+  it got a 400 from v0.13.0 on. An index may have any name those releases listed for it (`date`, `day`, `1d`,
+  `dateindex`, `10mn`, `halving`, ...), and a parameter its former one (`from`, `to`, `count`, `metrics`, `bucket`, and
+  short forms such as `s` and `e`). The answer is the same as under today's names, and its header
+  `Link: <...>; rel="canonical"` gives today's address. `m` and `1m` are still refused, with `month1` named as the
+  fix: they meant a month and look like a minute. So is a parameter given under both its names. `count` beside `end` was
+  ignored in v0.12; now the tighter of the two applies, as for `limit`.
 
 ### MCP
 
+- The `compute` tool and `/api/series/compute` say how to find the last row where a condition held:
+  `argmax(cumsum(condition))`.
 - `read_api` reads the UTXO set by period (`get_utxo_set_latest` and `get_utxo_set` with an `index`), which it left out
   while the set came only by block, 12 MB at a time.
 
@@ -193,6 +217,15 @@ All notable changes to Bitview will be documented in this file.
   connection that has taken nothing for 4.5 seconds is closed instead of after 45. Twelve such clients refused 5 of 560
   requests, now none. Only then can a reader slower than 144 KiB/s be cut too.
 - The server reads the finished `blk*.dat` files instead of mapping them. Bitcoin Core must still keep them all.
+- A new block's audit no longer looks up where each output the block spends came from, a read of old data that took
+  0.4 s for a median block and up to 4.9, with the next update waiting. It reads only the block's transactions the
+  mempool lacked. The audits are unchanged.
+- A new block is answered about half a second sooner (median): Bitcoin Core now tells the server of it, where the server
+  asked every second. This needs Bitcoin Core 30 or later, and `waitfornewblock` in `rpcwhitelist` if you set one;
+  otherwise the server says so once in its log and asks every second, as before, until it restarts. While it waits it
+  holds one of Core's RPC threads (`-rpcthreads`, 16 by default): with `-rpcthreads=1`, every other call, Bitview's own
+  mempool reads included, waits up to a second, so a payment then shows after 5 to 6 s instead of under 1, and a block
+  after about 2 s. Two servers sharing two threads make other calls wait up to a second too.
 
 ### Fixes
 
@@ -208,6 +241,11 @@ All notable changes to Bitview will be documented in this file.
   address totals leave pay-to-anchor (P2A) outputs out, how payments, CoinJoins, effective fee rates and OP_RETURN
   protocols are worked out, when SOPR and the velocity in dollars begin, and no text points to a series that doesn't
   exist. Words only: no id or value changes.
+- `bitviewd -V` names the commit it was built from after the version, `bitviewd 0.14.0+1a2b3c4`: releases share a
+  version, so it couldn't tell them apart. A build with local changes names the commit they sit on. A build from a crate,
+  a source archive or Docker has no commit and prints the version alone.
+- A start no longer writes about 98 lines, one for each series two plugins publish, to say the first serves it. A copy
+  of another value type is still named.
 - `/api/series/compute` takes a year of blocks over any one series, as its MCP description says: `argmax(fees)` over a year
   of `height` was refused. A call may do 3,000,000 units of work (was 2,000,000).
 - **A changed answer:** `GET /api/address/{address}/exposed` now says `true`, `by` `sibling`, for addresses it called

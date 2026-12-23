@@ -270,9 +270,11 @@ impl Query {
         let end = end.max(start);
         let weight = Self::weight(&read, Some(start as i64), Some(end as i64));
         if weight > max_weight {
+            // A row weighs the same wherever it is, so the rows that fit are a share of those asked.
             return Err(Error::WeightExceeded {
                 requested: weight,
                 max: max_weight,
+                max_rows: max_weight / (weight / (end - start)),
             });
         }
 

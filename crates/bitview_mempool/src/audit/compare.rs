@@ -63,7 +63,7 @@ pub(super) fn compare(capture: &Capture, block: &MinedBlock) -> Audit {
         }
         let mut conflict = false;
         for input in &record.tx.input {
-            if let Some(&position) = block.spends.get(&(input.txid, input.vout)) {
+            if let Some(&position) = block.unpooled_spends.get(&(input.txid, input.vout)) {
                 conflict = true;
                 replacers.insert(position);
             }

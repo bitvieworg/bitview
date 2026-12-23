@@ -2,7 +2,9 @@ use std::borrow::Cow;
 
 use derive_more::{Deref, Into};
 use schemars::{JsonSchema, Schema, SchemaGenerator, json_schema};
-use serde::{Deserialize, Serialize};
+use serde::{Deserialize, Deserializer, Serialize, de::Error as _};
+
+use crate::de_plain;
 
 /// How many results one response holds: 1 to 1,000. Parsing anything else fails, naming the
 /// range.
@@ -18,6 +20,12 @@ impl PageSize {
     pub const fn new(size: usize) -> Self {
         assert!(size >= Self::MIN && size <= Self::MAX);
         Self(size)
+    }
+
+    /// A URL's page size, in a number's one spelling ([`de_plain`]). Read as a number first, so
+    /// that one out of range is refused with the range, not as no number at all.
+    pub fn from_url<'de, D: Deserializer<'de>>(deserializer: D) -> Result<Self, D::Error> {
+        Self::try_from(de_plain::<_, usize>(deserializer)?).map_err(D::Error::custom)
     }
 }
 

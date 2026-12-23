@@ -14,7 +14,7 @@ pub struct SeriesListQuery {
     /// Results per page, 1 to 1,000 (default: 1000)
     #[serde(
         default = "SeriesListQuery::default_per_page",
-        deserialize_with = "crate::de_plain"
+        deserialize_with = "PageSize::from_url"
     )]
     #[schemars(extend("examples" = [100, 1000]))]
     pub per_page: PageSize,

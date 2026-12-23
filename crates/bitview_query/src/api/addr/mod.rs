@@ -7,6 +7,7 @@ pub mod stats;
 pub mod txs;
 pub mod utxos;
 
+use bitview_api::AddressValidation;
 use bitview_primitives::{AddressBytes, OutputType};
 
 use crate::{Error, Result};
@@ -24,6 +25,9 @@ pub(crate) fn parse_addr(addr: &str) -> Result<AddressBytes> {
         bitview_error::Error::WrongAddrType => {
             Error::UnsupportedType(OutputType::UnknownScript.to_string())
         }
-        _ => Error::InvalidAddress,
+        // The reason `/api/v1/validate-address` gives.
+        _ => Error::InvalidAddress(
+            AddressValidation::from_addr(addr).error.unwrap_or_else(|| "Invalid address".into()),
+        ),
     })
 }

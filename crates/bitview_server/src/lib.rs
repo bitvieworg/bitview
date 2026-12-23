@@ -38,6 +38,7 @@ mod connection;
 mod error;
 mod etag;
 mod extended;
+mod former_names;
 mod gates;
 mod json_error;
 #[cfg(feature = "full-api")]
@@ -80,7 +81,9 @@ pub fn set_build(version: &'static str, tag: &'static str) {
     etag::set_build_tag(tag);
 }
 
-fn build_version() -> &'static str {
+/// What `/version` answers: the commit this binary was built from, or `v` and the release's
+/// version where the build had no repository to read it from; either with `-debug` on a debug build.
+pub fn build_version() -> &'static str {
     VERSION.get().copied().unwrap_or(concat!("v", env!("CARGO_PKG_VERSION")))
 }
 
@@ -223,6 +226,7 @@ pub async fn app(query: &AsyncQuery, config: ServerConfig) -> Result<Router> {
     let router = ApiRouter::new()
         .add_api_routes()
         .route_layer(from_fn(canonical_url::refuse_respelled))
+        .route_layer(from_fn(former_names::answer))
         .with_state(state)
         .merge(bitview_website::router(cdn_purged, cards.as_ref().map(|_| card_site.as_str())))
         .merge(cards.map_or_else(Router::new, |cards| cards.router(query.clone())))
@@ -263,16 +267,12 @@ pub fn finish_openapi<S: Clone + Send + Sync + 'static>(
     (router, openapi)
 }
 
-/// A composition may publish one id from several plugins: say which plugin serves it.
+/// A composition may publish one id from several plugins, and the first serves it: that is how one
+/// plugin shows another's numbers under its own tree, so only a copy that is left out is named.
 fn log_shared_series(shared: &[SharedSeries], value_type_conflicts: &[&str]) {
     for series in shared {
         for (plugin, matches) in &series.also {
-            if *matches {
-                info!(
-                    "Series {} is published by {} and {plugin}; {} serves it",
-                    series.name, series.served_by, series.served_by
-                );
-            } else {
+            if !matches {
                 tracing::warn!(
                     "Series {} from {plugin} has another value type than {}'s and is left out",
                     series.name,

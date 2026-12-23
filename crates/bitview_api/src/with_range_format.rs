@@ -12,7 +12,7 @@ macro_rules! bound_forms {
 /// then the fields of an optional trailing block. Used to keep `DataRangeFormat`,
 /// `SeriesSelection` and `ComputeSelection` in sync without `#[serde(flatten)]`, since
 /// `deny_unknown_fields` is silently inert through any flatten chain. A renamed field's former
-/// name goes in the server's `FORMER_PARAMS` (`json_error.rs`), so its 400 names the fix.
+/// name goes in the server's `former_names.rs`, so it still answers.
 macro_rules! with_range {
     (
         $(#[$attr:meta])*
