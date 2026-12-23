@@ -40,13 +40,13 @@ pub(crate) fn check_height(pin: &SafeLengths, height: Height) -> Result<()> {
 
 /// Sorted unique row indexes expanded with each row's successor (`row + 1 < len`) so a monotonic
 /// `first_*_index` column yields every requested `(first, next)` span in one sorted batch read.
-struct AdjacentRows {
+pub(crate) struct AdjacentRows {
     rows: Vec<usize>,
     len: usize,
 }
 
 impl AdjacentRows {
-    fn new(indices: &[usize], len: usize) -> Self {
+    pub(crate) fn new(indices: &[usize], len: usize) -> Self {
         debug_assert!(
             indices.windows(2).all(|w| w[0] < w[1]),
             "AdjacentRows requires strictly ascending indices"
@@ -63,13 +63,13 @@ impl AdjacentRows {
         Self { rows, len }
     }
 
-    fn as_slice(&self) -> &[usize] {
+    pub(crate) fn as_slice(&self) -> &[usize] {
         &self.rows
     }
 
     /// Pairs each requested `row` (the sorted slice passed to [`Self::new`]) with
     /// `(values[row], values[row + 1] or end)`.
-    fn spans<'a, T: Copy>(
+    pub(crate) fn spans<'a, T: Copy>(
         &'a self,
         indices: &'a [usize],
         values: &'a [T],

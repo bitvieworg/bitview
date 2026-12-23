@@ -15,12 +15,14 @@ use crate::{
 /// A confirmed address transaction page resolved against one best-chain view.
 pub struct ResolvedAddrChainTxs {
     guard: Option<SafeLengths>,
-    txindices: Vec<TxIndex>,
+    /// Newest first.
+    pub(super) txindices: Vec<TxIndex>,
     /// The newest block holding one of them.
     activity_anchor: Option<BlockHash>,
     settled: bool,
-    prefetched_statuses: Option<Vec<TxStatus>>,
-    queried_addr: Option<(OutputType, TypeIndex, AddressBytes)>,
+    /// Oldest first.
+    pub(super) prefetched_statuses: Option<Vec<TxStatus>>,
+    pub(super) queried_addr: Option<(OutputType, TypeIndex, AddressBytes)>,
 }
 
 impl ResolvedAddrChainTxs {
@@ -97,16 +99,21 @@ impl Query {
         Ok(resolved)
     }
 
+    /// The pin `resolved` was selected under, to read its page.
+    pub(super) fn page_pin(&self, resolved: &mut ResolvedAddrChainTxs) -> Result<ReadPin> {
+        match resolved.guard.take() {
+            Some(guard) => Ok(self.read_pin(guard)),
+            None => self.pin_safe_lengths(),
+        }
+    }
+
     /// Loads and validates a resolved confirmed page under its read pin, then drops the pin so
     /// formatting or streaming holds no storage guard.
     pub fn prepare_addr_chain_txs(
         &self,
         mut resolved: ResolvedAddrChainTxs,
     ) -> Result<PreparedAddrTxs> {
-        let pin = match resolved.guard.take() {
-            Some(guard) => self.read_pin(guard),
-            None => self.pin_safe_lengths()?,
-        };
+        let pin = self.page_pin(&mut resolved)?;
         let confirmed = self.prepare_addr_txs_chain_pinned(resolved, &pin)?;
         drop(pin);
         Ok(PreparedAddrTxs::new(Vec::new(), confirmed))

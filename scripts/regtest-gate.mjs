@@ -875,6 +875,8 @@ async function run() {
       max_txs: [1, 100],
       // Several at once: spent and unspent, pending, unknown, and not a txid.
       txids: [[paid.txid, tipBlock.tx[0].txid, pending, tip, "nonsense"].join(",")],
+      // On the chain, pending, unknown, and not a txid.
+      last_seen_txid: [paid.txid, pending, tip, "nonsense"],
       q: ["price", "fee rate"],
       kind: ["p2pk", "coinjoin", "post_quantum_script", "nonsense"],
       // /api/txs/kind/{kind}'s positions; negative ones count from the end.

@@ -26,8 +26,9 @@ pub struct SharedState {
     /// Mempool reads that take a worker: as many, apart, so neither kind waits behind the other.
     #[cfg(feature = "full-api")]
     pub mempool_query: Arc<Semaphore>,
-    /// Whole-history aggregates (the mining statistics): a few at once, apart from chain reads,
-    /// so a client looping on them waits behind itself, not ahead of every point read.
+    /// Reads across the whole history (the mining statistics, an address's summary): a few at once,
+    /// apart from chain reads, so a client looping on them waits behind itself, not ahead of every
+    /// point read.
     #[cfg(feature = "full-api")]
     pub history_query: Arc<Semaphore>,
     /// Oracle reads (searches, histograms at a height or a day), which read every output of their

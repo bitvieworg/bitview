@@ -11,10 +11,12 @@ use axum::{
     response::Response,
 };
 use bitview_primitives::BlockHashPrefix;
-use bitview_query::{PreparedAddrTxs, Query as BitviewQuery, ReadMode, Result as QueryResult};
+use bitview_query::{
+    PreparedAddrTxs, Query as BitviewQuery, ReadMode, ResolvedAddrChainTxs, Result as QueryResult,
+};
 use bitview_api::{
-    AddressBalances, AddressBreakdown, AddressExposed, AddressHashPrefixMatches, AddressStats, AddressValidation,
-    ErrorCode, ExposedBalances, HeightOrDate, Utxo,
+    AddressBalances, AddressBreakdown, AddressExposed, AddressHashPrefixMatches, AddressStats, AddressTxSummary,
+    AddressValidation, ErrorCode, ExposedBalances, HeightOrDate, Utxo,
 };
 use bitview_primitives::{Address, Transaction, Txid};
 use bitview_api::AddressOutputType;
@@ -32,15 +34,17 @@ use crate::{
     api::tags,
     etag::Etag,
     extended::TransformResponseExtended,
+    gates::Gate,
     params::{Empty, HeightOrDateParam},
     request_state::RequestState,
 };
 
 /// Esplora's page sizes, defaults and maxima of `max_txs`, as mempool.space's: `/txs` and
 /// `/txs/mempool` return up to `TXS_PAGE` (on `/txs` mempool entries first, the chain filling
-/// the rest), `/txs/chain` up to `CHAIN_PAGE`.
+/// the rest), `/txs/chain` up to `CHAIN_PAGE`, `/txs/summary` up to `SUMMARY_PAGE`.
 const TXS_PAGE: usize = 50;
 const CHAIN_PAGE: usize = 25;
+const SUMMARY_PAGE: usize = 5_000;
 
 /// Pages whose JSON is estimated past this are written as the client reads them, so a slow
 /// reader holds what its page is built from, not the page's JSON.
@@ -187,6 +191,27 @@ struct AddressMempoolTxsQuery {
     max_txs: Option<usize>,
 }
 
+/// The transactions before one to summarise.
+#[derive(Deserialize, JsonSchema)]
+struct AddressSummaryAfterParam {
+    #[serde(rename = "address")]
+    addr: Address,
+
+    /// Last txid from the previous page (return transactions strictly older than this). A value
+    /// that isn't a txid is ignored, as mempool.space does.
+    #[schemars(example = &"4a5e1e4baab89f3a32518a88c31bc87f618f76673e2cc77ab2127b7afdeda33b")]
+    last_seen_txid: String,
+}
+
+/// How many of an address's confirmed transactions to summarise.
+#[derive(Deserialize, JsonSchema)]
+#[serde(deny_unknown_fields)]
+struct AddressSummaryQuery {
+    /// Transactions to return, at most 5000 (the default); larger values return 5000, as does
+    /// anything but a whole number, as mempool.space answers.
+    max_txs: Option<String>,
+}
+
 /// `max_txs` within `page`, the route's default and maximum, as mempool.space's Esplora caps it.
 fn page_size(max_txs: Option<usize>, page: usize) -> usize {
     max_txs.map_or(page, |max_txs| max_txs.min(page))
@@ -232,8 +257,7 @@ impl AppState {
         .await
     }
 
-    /// A page of an address's confirmed transactions: named by the newest block holding one of
-    /// them (`a-{block hash prefix:x}`; `a-empty` while it has none).
+    /// A page of an address's confirmed transactions.
     async fn respond_addr_chain_txs(
         &self,
         method: Method,
@@ -244,22 +268,60 @@ impl AppState {
     ) -> Response {
         let is_head = method == Method::HEAD;
         let want_body = !is_head && !headers.contains_key(header::IF_NONE_MATCH);
-        self.respond(headers, self.chain(), move |q| {
-            let source = q.resolve_addr_chain_txs(
-                &addr,
-                after_txid,
-                page_size(max_txs, CHAIN_PAGE),
-                want_body,
-            )?;
-            let settled = source.is_settled();
-            let tag = source.activity_anchor().map_or_else(
+        let limit = page_size(max_txs, CHAIN_PAGE);
+        self.respond_addr_history(
+            headers,
+            self.chain(),
+            move |q| q.resolve_addr_chain_txs(&addr, after_txid, limit, want_body),
+            move |q, page| txs_page(is_head, || q.prepare_addr_chain_txs(page)),
+        )
+        .await
+    }
+
+    /// A summary of an address's confirmed transactions, among the long reads: a page of 5,000 can
+    /// take tenths of a second.
+    async fn respond_addr_summary(
+        &self,
+        headers: &HeaderMap,
+        addr: Address,
+        last_seen: Option<Txid>,
+        query: AddressSummaryQuery,
+    ) -> Response {
+        let want_body = !headers.contains_key(header::IF_NONE_MATCH);
+        let max_txs = query.max_txs.and_then(|max_txs| max_txs.parse().ok());
+        let limit = page_size(max_txs, SUMMARY_PAGE);
+        self.respond_addr_history(
+            headers,
+            self.history(),
+            move |q| q.resolve_addr_summary(&addr, last_seen, limit, want_body),
+            |q, page| Ok(Content::json(&q.addr_txs_summary(page)?)?.into()),
+        )
+        .await
+    }
+
+    /// What `build` makes of the page of confirmed transactions `resolve` selects: named by the
+    /// newest block holding one of them (`a-{block hash prefix:x}`; `a-empty` while it has none).
+    async fn respond_addr_history(
+        &self,
+        headers: &HeaderMap,
+        gate: Gate<'_>,
+        resolve: impl FnOnce(&BitviewQuery) -> QueryResult<ResolvedAddrChainTxs>
+        + Clone
+        + Send
+        + 'static,
+        build: impl FnOnce(&BitviewQuery, ResolvedAddrChainTxs) -> QueryResult<Built>
+        + Clone
+        + Send
+        + 'static,
+    ) -> Response {
+        self.respond(headers, gate, move |q| {
+            let page = resolve(q)?;
+            let settled = page.is_settled();
+            let tag = page.activity_anchor().map_or_else(
                 || "a-empty".to_owned(),
                 |hash| format!("a-{:x}", *BlockHashPrefix::from(&hash)),
             );
-            Ok(Answer::new(tag, move |q| {
-                txs_page(is_head, || q.prepare_addr_chain_txs(source))
-            })
-            .settled(settled))
+            Ok(Answer::new(tag, move |q| build(q, page)).settled(settled))
         })
         .await
     }
@@ -410,6 +472,23 @@ pub(super) fn add_routes(router: ApiRouter<AppState>) -> ApiRouter<AppState> {
         |op| op.id("get_address_confirmed_txs_after").tag(tags::ADDRESSES).summary("Address confirmed transactions (paginated)")
             .description("An address's confirmed transactions older than `after_txid`, newest first: the next page of `GET /api/address/{address}/txs/chain`. Up to `max_txs` are answered (25 by default and at most); a txid outside the address's history answers `[]`. Esplora and mempool.space page the same way.\n\n*[Mempool.space docs](https://mempool.space/docs/api/rest#get-address-transactions-chain)*")
             .json_response::<Vec<Transaction>>().not_modified(),
+    )).api_route("/api/address/{address}/txs/summary", get_with(
+        async |headers: HeaderMap, Path(path): Path<AddressParam>, Query(query): Query<AddressSummaryQuery>,
+               RequestState(state): RequestState| {
+            state.respond_addr_summary(&headers, path.addr, None, query).await
+        },
+        |op| op.id("get_address_txs_summary").tag(tags::ADDRESSES).summary("Address transaction summary")
+            .description("What each of an address's confirmed transactions did to its balance, newest first: the transaction's ID, its block's height and time, its place in the block, and `value`, the satoshis the address received less those it spent. Up to `max_txs` are answered (5,000 by default and at most). For the next page, request `GET /api/address/{address}/txs/summary/{last_seen_txid}` with the last returned txid.\n\n*[Mempool.space docs](https://mempool.space/docs/api/rest#get-address-transactions-summary)*")
+            .json_response::<Vec<AddressTxSummary>>().not_modified(),
+    )).api_route("/api/address/{address}/txs/summary/{last_seen_txid}", get_with(
+        async |headers: HeaderMap, Path(path): Path<AddressSummaryAfterParam>, Query(query): Query<AddressSummaryQuery>,
+               RequestState(state): RequestState| {
+            let last_seen = path.last_seen_txid.parse().ok();
+            state.respond_addr_summary(&headers, path.addr, last_seen, query).await
+        },
+        |op| op.id("get_address_txs_summary_after").tag(tags::ADDRESSES).summary("Address transaction summary (paginated)")
+            .description("What each of an address's confirmed transactions older than `last_seen_txid` did to its balance: the next page of `GET /api/address/{address}/txs/summary`. Up to `max_txs` are answered (5,000 by default and at most). A txid outside the address's history, or one waiting in the mempool, answers `[]`; one the server doesn't know answers 422.\n\n*[Mempool.space docs](https://mempool.space/docs/api/rest#get-address-transactions-summary)*")
+            .json_response::<Vec<AddressTxSummary>>().not_modified().unknown_cursor(),
     )).api_route("/api/address/{address}/txs/mempool", get_with(
         async |method: Method, headers: HeaderMap, Path(path): Path<AddressParam>, Query(query): Query<AddressMempoolTxsQuery>,
                RequestState(state): RequestState| {
