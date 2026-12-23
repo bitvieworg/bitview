@@ -563,6 +563,7 @@ impl Tool {
                 "additionalProperties": false,
                 "required": required,
             },
+            // With it the spec gives the destructive and idempotent hints no meaning, and the open-world one is true.
             "annotations": { "readOnlyHint": true },
         })
     }

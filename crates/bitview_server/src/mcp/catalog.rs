@@ -33,7 +33,7 @@ struct Manifest {
 
 #[derive(Debug, Deserialize)]
 pub struct ManifestOperation {
-    /// The tool generated for it: its name, description and argument schemas.
+    /// The tool generated for it: its name and argument schemas.
     pub tool: Map<String, Value>,
     pub http: HttpOperation,
 }
@@ -58,7 +58,7 @@ impl Catalog {
     pub fn embedded(site_url: &str) -> Self {
         let manifest: Manifest =
             from_str(MANIFEST_JSON).expect("generated LLM manifest is valid; run `cargo bindgen`");
-        debug_assert_eq!(manifest.schema_version, 5);
+        debug_assert_eq!(manifest.schema_version, 6);
         debug_assert!(!manifest.operations.is_empty());
 
         // `Mcp-Param-*` headers are not checked: no tool may ask for one.
