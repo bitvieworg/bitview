@@ -7261,7 +7261,7 @@ class BitviewClient(BitviewClientBase):
     def get_prices(self) -> PricePoint:
         """Current BTC price.
 
-        The current price of one bitcoin in US dollars with the time it dates from, derived from the chain itself. No other currency is served; `USD` is null on a chain without prices, as off mainnet.
+        The current price of one bitcoin in US dollars, derived from the chain itself. It rests on the payments of the last 12 blocks, the newest counting most (the mempool's waiting ones take the oldest block's place), so after a sudden jump it can trail the exchanges by a few percent for 20 minutes or more. `time` is when the mempool was last read (without one, the tip block's time), not the age of those payments. No other currency is served; `USD` is null on a chain without prices, as off mainnet.
 
         *[Mempool.space docs](https://mempool.space/docs/api/rest#get-price)*
 
@@ -8236,7 +8236,7 @@ class BitviewClient(BitviewClientBase):
     def get_live_price(self) -> Optional[Dollars]:
         """Live BTC/USD price.
 
-        The current price of one bitcoin in US dollars, as a number alone, derived from the chain's own payments with no exchange data. It comes from the round-dollar amounts among the outputs of the oracle's recent blocks, with the mempool's outputs blended in when available, to the cent: `price` of `GET /api/oracle/live`. Confirmed per-height history is available at `GET /api/series/price/height`. Not found before the oracle's first prices; null on a chain without prices, as off mainnet.
+        The current price of one bitcoin in US dollars, as a number alone, derived from the chain's own payments with no exchange data. It comes from the round-dollar amounts among the outputs of the oracle's recent blocks, with the mempool's outputs blended in when available, to the cent: `price` of `GET /api/oracle/live`. Confirmed per-height history is available at `GET /api/series/price/height`. Not found before the oracle's first prices; null on a chain without prices, as off mainnet. It rests on the payments of the last 12 blocks, the newest counting most (the mempool's waiting ones take the oldest block's place), so after a sudden jump it can trail the exchanges by a few percent for 20 minutes or more.
 
         Endpoint: `GET /api/oracle/price`"""
         return self.get_json('/api/oracle/price')
@@ -8244,7 +8244,7 @@ class BitviewClient(BitviewClientBase):
     def get_oracle_live(self) -> OracleBlock:
         """The oracle now.
 
-        How Bitview's price oracle reads the chain right now: the payments it counts, the prices it considers and the one it picks. It reads as `GET /api/oracle/blocks/{height}` reads a block: with the mempool's outputs blended in as the next block (`mempool` true, `height` the next block's, `outputs` the mempool's), its search from the tip's answer, `price` the live price; without a mempool at the tip, the tip block's own. One snapshot: its parts never from two moments, `hash` the confirmed tip it was read at. Not found before the oracle's first prices, nor until the chain is past height 508,000.
+        How Bitview's price oracle reads the chain right now: the payments it counts, the prices it considers and the one it picks. It reads as `GET /api/oracle/blocks/{height}` reads a block: with the mempool's outputs blended in as the next block (`mempool` true, `height` the next block's, `outputs` the mempool's), its search from the tip's answer, `price` the live price; without a mempool at the tip, the tip block's own. One snapshot: its parts never from two moments, `hash` the confirmed tip it was read at. Its `price` rests on payments made over several blocks, so after a sudden jump it can trail the exchanges by a few percent for 20 minutes or more. Not found before the oracle's first prices, nor until the chain is past height 508,000.
 
         Endpoint: `GET /api/oracle/live`"""
         return self.get_json('/api/oracle/live')

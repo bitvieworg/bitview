@@ -237,6 +237,8 @@ All notable changes to Bitview will be documented in this file.
   data unavailable".
 - What a start lacks (a login, one that is refused, the blocks folder) is in the log too, not only in the terminal. With
   Bitcoin Core on a port of your own, the log begins once it has said which chain it runs.
+- The current price (`/api/v1/prices`, `/api/oracle/price`, `/api/oracle/live`, the `price` series and the MCP tools)
+  now says it can trail the exchanges after a sudden jump, and what `time` in `/api/v1/prices` is.
 - MCP `compute` asked over all time (no range) answered from today alone: "the day with the most transactions" gave
   today. A formula that reduces to one value now reads the whole series, as `/api/series/compute` does, and its
   answer says which rows it covered (`range`). A call past the work limit, here or on `/api/series/compute`, names the

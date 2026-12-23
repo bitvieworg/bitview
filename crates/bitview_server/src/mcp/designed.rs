@@ -252,7 +252,8 @@ pub static TOOLS: [Tool; 11] = [
         title: "Fetch a search result",
         description: "Bitcoin: Read one result `search` returned, by its id: a series' meaning, unit, indexes and \
                       latest value with the block it is as of, or a block, transaction, address or pool. Each result \
-                      has a bitview.space `url` to cite. For a series at other rows, use `get_series`.",
+                      has a bitview.space `url` to cite. For a series at other rows, use `get_series`. The latest \
+                      `price` follows payments on the chain and can trail the exchanges after a sudden jump.",
         arguments: &[&[optional(
             "id",
             Shape::Text,
@@ -269,7 +270,8 @@ pub static TOOLS: [Tool; 11] = [
         description: "Bitcoin: Values of one or more on-chain metrics by their ids from `search`, on one index: the \
                       row `at` a block or date, a `start`/`end` range, the `last` N rows, or the latest row when none \
                       is given. Returns columns and rows, one row per block, period or epoch, keyed by its date or \
-                      height, with each series' unit, the block the values are as of and a chart link.",
+                      height, with each series' unit, the block the values are as of and a chart link. The latest \
+                      `price` follows payments on the chain and can trail the exchanges after a sudden jump.",
         arguments: &[
             &[
                 optional(
@@ -454,9 +456,10 @@ pub static TOOLS: [Tool; 11] = [
                       what the other tools don't cover: chain tips, soft-fork deployments, stale blocks below a \
                       height, a series' version or length, the series count or a plain-text list of ids, BIP37 \
                       merkleblock proofs, address hash-prefix matches, sync status, a transaction's audit, a block's \
-                      txids, raw blocks and transactions as hex, the on-chain price oracle, silent-payment (BlindBit) \
-                      data, and more. Use the other tools first: they answer most questions in fewer calls. A call \
-                      missing an argument names the operation's arguments and closes with a call that works.",
+                      txids, raw blocks and transactions as hex, the on-chain price oracle (which can trail the \
+                      exchanges after a sudden jump), silent-payment (BlindBit) data, and more. Use the other tools \
+                      first: they answer most questions in fewer calls. A call missing an argument names the \
+                      operation's arguments and closes with a call that works.",
         arguments: &[&[
             optional("operation", Shape::Operation, "The operation id.").required(),
             optional("arguments", Shape::Object, "The operation's arguments by name; none for an operation that takes none."),
