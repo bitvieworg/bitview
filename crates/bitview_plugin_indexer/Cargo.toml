@@ -24,7 +24,7 @@ bitview_exit = { workspace = true }
 bitview_reader = { workspace = true }
 bitview_store = { workspace = true }
 bitview_traversable = { workspace = true }
-crossbeam-channel = "0.5.17"
+crossbeam-channel = { workspace = true }
 fjall = { workspace = true }
 lz4_flex = { workspace = true, features = ["checked-decode"] }
 memchr = { workspace = true }

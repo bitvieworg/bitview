@@ -15,7 +15,7 @@ bitcoin = { workspace = true }
 bitview_error = { workspace = true }
 bitview_rpc = { workspace = true }
 bitview_primitives = { workspace = true }
-crossbeam-channel = "0.5.17"
+crossbeam-channel = { workspace = true }
 derive_more = { workspace = true }
 libc = { workspace = true }
 rawdb = { workspace = true }

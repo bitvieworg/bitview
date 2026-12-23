@@ -48,6 +48,7 @@ strip = false
 arc-swap = "1.9.5"
 aide = { version = "0.16.0-alpha.4", features = ["axum-json", "axum-query"] }
 axum = { version = "0.8.9", default-features = false, features = ["http1", "json", "query", "tokio", "tracing"] }
+base64 = "0.23.1"
 bitcoin = { version = "0.32.103", features = ["serde"] }
 bitview = { version = "0.14.0", path = "crates/bitview", default-features = false }
 bitview_bindgen = { version = "0.14.0", path = "crates/bitview_bindgen" }
@@ -107,6 +108,8 @@ bitview_rpc = { version = "0.14.0", path = "crates/bitview_rpc" }
 bitview_secp256k1_sys = { version = "0.14.0", path = "crates/bitview_secp256k1_sys" }
 bitview_store = { version = "0.14.0", path = "crates/bitview_store" }
 byteview = { package = "bitview_byteview", version = "0.14.0", path = "crates/byteview" }
+cc = "1.2"
+crossbeam-channel = "0.5.17"
 derive_more = { version = "2.1.1", features = ["add_assign", "deref", "deref_mut"] }
 fjall = { package = "bitview_fjall", path = "crates/fjall", version = "0.14.0" }
 flate2 = "1.1.10"
@@ -123,7 +126,10 @@ memchr = "2.8.3"
 memmap2 = "0.9.12"
 parking_lot = "0.12.5"
 pco = { package = "bitview_pco", path = "crates/pco", version = "0.14.0" }
+percent-encoding = "2.3.2"
+proc-macro2 = "1.0.107"
 quickmatch = { path = "crates/quickmatch", version = "0.14.0" }
+quote = "1.0"
 rangeindex = { version = "0.14.0", path = "crates/rangeindex" }
 rawdb = { path = "crates/rawdb", version = "0.14.0" }
 rayon = "1.12.0"
@@ -137,6 +143,7 @@ serde_json = { version = "1.0.157", features = ["float_roundtrip", "preserve_ord
 sha2 = "0.11"
 smallvec = "1.16.3"
 statedb = { path = "crates/statedb", version = "0.14.0" }
+syn = "3.0"
 tempfile = "3.27.0"
 thiserror = "2.0.21"
 tokio = "1.54.1"
@@ -148,6 +155,7 @@ tracing = { version = "0.1", default-features = false, features = ["std"] }
 ureq = { version = "3.5.0", default-features = false, features = ["gzip", "rustls-no-provider", "rustls-webpki-roots"] }
 vecdb = { path = "crates/vecdb", version = "0.14.0" }
 vecdb_derive = { path = "crates/vecdb_derive", version = "0.14.0" }
+zerocopy = "0.8.63"
 
 
 [workspace.metadata.release]

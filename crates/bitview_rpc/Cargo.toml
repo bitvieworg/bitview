@@ -8,7 +8,7 @@ homepage.workspace = true
 repository.workspace = true
 
 [dependencies]
-base64 = "0.23"
+base64 = { workspace = true }
 bitcoin = { workspace = true }
 bitview_error = { workspace = true, features = ["rpc", "serde_json"] }
 bitview_primitives = { workspace = true }

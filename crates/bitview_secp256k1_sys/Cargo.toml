@@ -10,7 +10,7 @@ readme = "UPSTREAM.md"
 links = "brksecp256k1"
 
 [build-dependencies]
-cc = "1.2"
+cc = { workspace = true }
 
 # build.rs compiles the vendored libsecp256k1 with cc; cargo machete --with-metadata still reports it unused.
 [package.metadata.cargo-machete]
