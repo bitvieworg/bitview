@@ -777,7 +777,7 @@ const PICTURES = {
   midlines: { url: "/midlines/", screen: [752, 662], hide: "text", cover: [0, 211, 632, 395] },
   growth: { url: "/growth/", cover: [528, 190, 912, 570], figures: true },
   never: { url: "/never/", cover: [360, 366, 816, 510], figures: true },
-  calendar: { url: "/calendar/", cover: [105, 100, 384, 240], banner: [105, 100, 863, 400] },
+  calendar: { url: "/calendar/", cover: [513, 47, 927, 579], banner: [513, 47, 927, 430] },
   miners: { url: "/miners/", cover: [68, 44, 960, 600], figures: true },
   exposed: { url: "/exposed/", blank: ".herokey", cover: [66, 0, 1200, 750], figures: true },
   // The newest post's chart (the pane's layer; the stream opens on a month's divider), on the page's own narrow layout (under 900 px: its chart 190 pt tall).

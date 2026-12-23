@@ -2755,7 +2755,7 @@
         { id: "midlines", kind: "Market", line: "The price line Bitcoin has stayed closest to, and its gap today.", href: "/midlines/", made: "The daily price and the lines drawn with it, each held against every day since 2017" },
         { id: "never", kind: "Floors", line: "The shortest weekly average Bitcoin has never closed a day below.", href: "/never/", made: "The daily price, and every weekly average of it" },
         { id: "growth", kind: "Floors", line: "How fast Bitcoin's floor has grown a year, and how that has slowed.", href: "/growth/", made: "The daily price, Bottoms' #1 floor line and the published power laws" },
-        { id: "calendar", kind: "Mining", line: "Every day's leading pool, every block of any day.", href: "/calendar/", live: true, made: "Each block's mining pool" },
+        { id: "calendar", kind: "Price", line: "Every day of Bitcoin, by how near its price stood to the highest so far.", href: "/calendar/", made: "The daily price, and every block of any day you open" },
         { id: "miners", kind: "Mining", line: "Who finds the blocks, and who pays the miners.", href: "/miners/", made: "Each block's mining pool, the mempool and the jobs pools send their miners" },
         { id: "exposed", kind: "Supply", line: "How much bitcoin is first in line if anyone breaks Bitcoin's signatures.", href: "/exposed/", made: "Every unspent coin, by whether its public key is already on the chain, and when the oldest ones move" },
         { id: "blog", kind: "Journal", line: "What the chain did, and what it did since.", href: "/blog/", made: "Bitview's served series, every number checked against its day" },
@@ -2787,7 +2787,7 @@
         "/midlines/": { "name": "Midlines", "about": "How far Bitcoin is today from the line its price has stayed closest to since 2017, when it was last this far, and where every other line stands: what holders paid, coins 150 days old or more, published models and long averages." },
         "/never/": { "name": "Never", "about": "The shortest weekly average Bitcoin has never closed a day below, how far the price is from it now, and every average that held the title before." },
         "/growth/": { "name": "Growth", "about": "How fast Bitcoin's on-chain floor has grown a year, where its trend points as a rough guide, and how far the published Bitcoin power laws, and each refit of them, disagree." },
-        "/calendar/": { "name": "Calendar", "about": "Every day of every year since 2009, the mining pool that found the most Bitcoin blocks, and every block of any day." },
+        "/calendar/": { "name": "Calendar", "about": "Every day of Bitcoin in one picture, a strip a year, coloured by how near its price stood to the highest so far. Open any day to see its blocks and its price." },
         "/miners/": { "name": "Miners", "about": "Who finds Bitcoin's blocks: the latest ones as they are found, how few pools have half of them, who pays the miners, and every pool there has been." },
         "/exposed/": { "name": "Exposed", "about": "The bitcoin whose public key is already on the chain, first in line if a quantum computer or a classical attack breaks its signatures: by kind, since 2009." },
         "/blog/": { "name": "Blog", "about": "What's new or unusual on the Bitcoin chain, every number a live series." },
@@ -3344,10 +3344,7 @@
           read(early.blocks).then((list) => {
             drawBlocks(list);
             answered("blocks-title", blocks, true);
-            const b = list[0];
-            if (b) facts.calendar = `Block <b>${grouped(b.height)}</b> by ${b.extras?.pool?.name ?? "an unknown pool"}, ${ago(b.timestamp)}`;
-            refresh("calendar");
-          }, () => (answered("blocks-title", blocks, false), forget("calendar"))),
+          }, () => answered("blocks-title", blocks, false)),
           rounds % 10 ? null : read(early.pools).then((d) => (drawPools(d), answered("pools-title", pools, true)), () => (answered("pools-title", pools, false), forget("globe"))),
           rounds % 10 ? null : read(early.inProfit).then(([share, supply]) => {
             const pct = share.data.at(-1), coins = supply.data.at(-1);
