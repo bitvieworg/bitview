@@ -1,5 +1,3 @@
-use std::cmp::Ordering;
-
 use bitview_compute::{prepare_computed, write_chunks};
 use bitview_plugin::{ComputePlugin, UpdateContext, compute_items};
 use bitview_plugin_blocks::Vecs as BlocksVecs;
@@ -10,17 +8,14 @@ use bitview_primitives::{AddrHash, Count, PoolSlug};
 use bitview_error::Result;
 use bitview_exit::Exit;
 use bitview_primitives::{AddressBytes, CoinbaseTag, Height, OutputType, TxIndex};
-use rayon::prelude::{
-    IndexedParallelIterator, IntoParallelRefIterator, ParallelIterator, ParallelSlice,
-    ParallelSliceMut,
-};
+use rayon::prelude::{IndexedParallelIterator, IntoParallelRefIterator, ParallelIterator};
 use vecdb::{
     AnyStoredVec, AnyVec, ReadMode, ReadableVec, TypedVec, VecIndex, Version, WritableVec,
 };
 
 use crate::{
     Dependencies, Vecs,
-    pool_heights::{Column, PoolSnapshot, TOTALS},
+    pool_heights::{Column, TOTALS},
 };
 
 impl ComputePlugin for Vecs {
@@ -40,11 +35,8 @@ impl ComputePlugin for Vecs {
         } = dependencies;
         let exit = context.exit();
 
-        // Blocks and their totals publish together, once both are complete.
-        let mut snapshot = self.heights.stage();
-        self.compute_pool(indexer, exit, &mut snapshot)?;
-        self.fill_totals(blocks, transactions, mining, &mut snapshot);
-        self.heights.publish(snapshot);
+        let changed = self.compute_pool(indexer, exit)?;
+        self.fill_heights(changed, blocks, transactions, mining);
         let from = indexer.compute_start().height;
         crate::concentration::compute(
             &mut self.concentration,
@@ -99,14 +91,13 @@ where
 }
 
 impl Vecs {
-    /// Folds every new block's value of each chain-wide series in `Totals` into its pool's
-    /// running totals.
-    fn fill_totals(
+    /// Adds the blocks from `changed` on, and each one's value of every [`Column`], to their pools.
+    fn fill_heights(
         &self,
+        changed: usize,
         blocks: &BlocksVecs,
         transactions: &TransactionsVecs,
         mining: &MiningVecs,
-        snapshot: &mut PoolSnapshot,
     ) {
         let (coinbase, fees) = (
             &mining.rewards.coinbase.cumulative,
@@ -116,7 +107,6 @@ impl Vecs {
         // Dynamic dispatch is once per source per chunk, not per block.
         let source = |column| -> &dyn Running {
             match column {
-                Column::Blocks => unreachable!("block counts are not summed from a source"),
                 Column::CoinbaseSats => &coinbase.sats.height,
                 Column::CoinbaseCents => &coinbase.cents.height,
                 Column::FeeSats => &fees.sats.height,
@@ -135,17 +125,16 @@ impl Vecs {
                 }
             }
         };
-        let version = Column::SUMMED
+        let version = Column::ALL
             .iter()
             .map(|&column| source(column).version())
-            .sum();
-        let to = Column::SUMMED
-            .iter()
-            .fold(self.block_pool.len(), |to, &column| {
-                to.min(source(column).len())
-            });
+            .fold(self.block_pool.version(), |sum, version| sum + version);
         // A shorter source re-fills from its end, so no stale total survives.
-        let from = snapshot.resume_totals(version, to);
+        let to = Column::ALL
+            .iter()
+            .fold(self.block_pool.len(), |to, &column| to.min(source(column).len()));
+        let mut snapshot = self.heights.stage();
+        let from = snapshot.resume(version, to.min(changed));
         let mut slugs = Vec::new();
         let mut columns: [Vec<u64>; TOTALS] = Default::default();
         // Bounded chunks: long refills keep little scratch.
@@ -153,23 +142,18 @@ impl Vecs {
             let (start, end) = (chunk.start, chunk.end);
             self.block_pool
                 .collect_range_into_at(start, end, &mut slugs);
-            // The column selects the reader's slot; a missing or duplicate entry leaves one
-            // empty and indexing it below panics.
-            for column in Column::SUMMED {
-                source(column).block_values_into(start, end, &mut columns[column as usize - 1]);
+            for column in Column::ALL {
+                source(column).block_values_into(start, end, &mut columns[column as usize]);
             }
-            let blocks = (0..end - start)
-                .map(|i| (slugs[i], std::array::from_fn(|column| columns[column][i])));
-            snapshot.append_totals(blocks);
+            for (i, &slug) in slugs.iter().enumerate() {
+                snapshot.push(slug, std::array::from_fn(|column| columns[column][i]));
+            }
         }
+        self.heights.publish(snapshot);
     }
 
-    fn compute_pool(
-        &mut self,
-        indexer: &Indexer,
-        exit: &Exit,
-        snapshot: &mut PoolSnapshot,
-    ) -> Result<()> {
+    /// Names each new block's pool, and returns the first height it named.
+    fn compute_pool(&mut self, indexer: &Indexer, exit: &Exit) -> Result<usize> {
         let dep_version: Version = [
             indexer.vecs().blocks.coinbase_tag.version(),
             indexer.vecs().transactions.first_tx_index.version(),
@@ -205,36 +189,27 @@ impl Vecs {
 
         let pools = self.pools;
         let coinbase_tags = indexer.vecs().blocks.coinbase_tag.reader();
-        let mut pool_slugs = vec![unknown; len - min];
         // mempool.space's order: the first pool in the list that matches, by one of the
         // coinbase's addresses or by its tag.
-        pool_slugs
-            .par_chunks_mut(4096)
-            .zip(by_addr.par_chunks(4096))
+        let slugs: Vec<_> = by_addr
+            .par_iter()
             .enumerate()
-            .for_each(|(chunk_idx, (out, addr_chunk))| {
-                let base = min + chunk_idx * 4096;
-                for (local, (slot, &addr_slug)) in out.iter_mut().zip(addr_chunk).enumerate() {
-                    let coinbase_tag = coinbase_tags.get_at(base + local);
-                    let tag_slug = pools
-                        .find_from_coinbase_tag(coinbase_tag.as_bytes())
-                        .map(|pool| pool.slug);
-                    *slot = addr_slug
-                        .into_iter()
-                        .chain(tag_slug)
-                        .min()
-                        .unwrap_or(unknown);
-                }
-            });
+            .with_min_len(4096)
+            .map(|(offset, &by_addr)| {
+                let by_tag = pools
+                    .find_from_coinbase_tag(coinbase_tags.get_at(min + offset).as_bytes())
+                    .map(|pool| pool.slug);
+                by_addr.into_iter().chain(by_tag).min().unwrap_or(unknown)
+            })
+            .collect();
 
-        for &slug in &pool_slugs {
+        for slug in slugs {
             self.block_pool.push(slug);
         }
 
         let _lock = exit.lock();
         self.block_pool.write()?;
-        snapshot.update(min, self.block_pool.version(), &pool_slugs);
-        Ok(())
+        Ok(min)
     }
 
     /// Inverts the known pool payout addresses against the committed `h2i` and `a2t` stores,
@@ -252,8 +227,6 @@ impl Vecs {
             return Ok(Vec::new());
         };
         let stores = indexer.stores();
-        #[cfg(debug_assertions)]
-        let addr_readers = indexer.vecs().addrs.addr_readers();
         let known: Vec<_> = self.pools.addr_slugs().collect();
         let hits = known
             .par_iter()
@@ -268,61 +241,22 @@ impl Vecs {
                 if type_index >= committed.to_type_index(output_type) {
                     return Ok((slug, Vec::new()));
                 }
-                #[cfg(debug_assertions)]
-                debug_assert_eq!(
-                    addr_readers.get(output_type, type_index).as_ref(),
-                    Some(addr),
-                    "addr hash collision in h2i for {output_type:?} {type_index:?}",
-                );
-                let mut offsets = Vec::new();
-                let mut cursor = 0usize;
-                #[cfg(debug_assertions)]
-                let mut prev_tx: Option<TxIndex> = None;
-                for tx_index in stores.addr_tx_indexes_before(
-                    output_type,
-                    type_index,
-                    committed.tx_index,
-                )? {
-                    let tx_index = tx_index?;
-                    #[cfg(debug_assertions)]
-                    {
-                        debug_assert!(
-                            prev_tx.is_none_or(|prev| tx_index > prev),
-                            "a2t postings must be strictly ascending"
-                        );
-                        prev_tx = Some(tx_index);
-                    }
-                    match tx_index.cmp(&first_tx_indexes[cursor]) {
-                        Ordering::Less => {}
-                        Ordering::Equal => {
-                            offsets.push(cursor);
-                            cursor += 1;
-                        }
-                        Ordering::Greater => {
-                            match first_tx_indexes[cursor + 1..].binary_search(&tx_index) {
-                                Ok(rel) => {
-                                    let offset = cursor + 1 + rel;
-                                    offsets.push(offset);
-                                    cursor = offset + 1;
-                                }
-                                Err(rel) => {
-                                    cursor += 1 + rel;
-                                }
-                            }
-                        }
-                    }
-                    if cursor >= first_tx_indexes.len() {
-                        break;
-                    }
-                }
-                Ok((slug, offsets))
+                let blocks = stores
+                    .addr_tx_indexes_before(output_type, type_index, committed.tx_index)?
+                    .filter_map(|tx_index| {
+                        tx_index
+                            .map(|tx_index| first_tx_indexes.binary_search(&tx_index).ok())
+                            .transpose()
+                    })
+                    .collect::<Result<_>>()?;
+                Ok((slug, blocks))
             })
             .collect::<Result<Vec<_>>>()?;
 
         let mut by_addr: Vec<Option<PoolSlug>> = vec![None; first_tx_indexes.len()];
-        for (slug, offsets) in hits {
-            for offset in offsets {
-                let slot = &mut by_addr[offset];
+        for (slug, blocks) in hits {
+            for block in blocks {
+                let slot = &mut by_addr[block];
                 *slot = Some(slot.map_or(slug, |prev| prev.min(slug)));
             }
         }
