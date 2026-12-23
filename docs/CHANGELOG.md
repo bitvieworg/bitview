@@ -166,8 +166,9 @@ period is gone).
   container itself, and on Linux gives the `bitcoin.conf` lines that let the container reach Bitcoin Core.
   Both say Bitcoin Core's files are read only by the user
   it runs as. bitviewd's README no longer says Linux isn't checked.
-- Self-host: “When it goes wrong” covers a start where nothing appears at all, and a first block that isn't there because Bitcoin
-  Core keeps its blocks elsewhere (`blocksdir`), which needs a setting, not the second download the page asked for.
+- Self-host: “When it goes wrong” has the server's new words for a node that doesn't answer, one that is pruned, one whose
+  files belong to another user, and one that keeps its blocks elsewhere (`blocksdir`), which needs a setting, not the
+  second download the page asked for.
 - Explorer: a shared link previews as the block, transaction or address it opens, and search engines read each as a page
   of its own (its title, description and canonical address are in the page as served, no script needed). An address
   written another way (`/explorer/block/0900000`, a transaction id in capitals, a slash at the end) answers 308 to the

@@ -82,7 +82,7 @@ bitviewd
 ```
 <!-- /install -->
 
-After the first sync, open [localhost:3110](http://localhost:3110). [Full guide](https://bitview.space/self-host/) ·
+Then open [localhost:3110](http://localhost:3110): it says what Bitview is doing, then becomes the site. [Full guide](https://bitview.space/self-host/) ·
 [Settings](../crates/bitviewd) · [Paid hosting](./PROFESSIONAL_HOSTING.md)
 
 ## Who uses it, who pays for it
