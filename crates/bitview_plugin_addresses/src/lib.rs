@@ -70,7 +70,8 @@ pub struct Vecs<M: StorageMode = Rw> {
     exposure: Box<Exposure<M>>,
     balances: Box<Balances<M>>,
     /// Outputs paying an address that an input of the same transaction spends from, every address
-    /// type's together.
+    /// type's together. Pay-to-anchor, which has no address type and which anyone can spend, is left
+    /// out.
     #[traversable(
         wrap = "reused/direct",
         rename = "output_count",

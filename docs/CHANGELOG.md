@@ -79,6 +79,10 @@ All notable changes to Bitview will be documented in this file.
   type, `{type}_input_from_{reused,respent}_address_*` and `{type}_output_to_respent_address_*` change for every type,
   `{p2pkh,p2sh,p2wpkh,p2wsh}_input_from_exposed_address_*` for those four: the others show their key from the start.
   Every past value is corrected.
+- Direct address reuse, outputs paying back an address being spent (`output_back_to_input_address_count`, and over time
+  `output_back_to_input_address_count_{cumulative,sum_24h,sum_1w,sum_1m,sum_1y}`), counted pay-to-anchor outputs too.
+  They have no address type, anyone can spend them, and every other address count leaves them out. It mattered from July
+  2026 on: 20 December has 422,152, not 577,216. Every past value is corrected.
 
 ### Website
 

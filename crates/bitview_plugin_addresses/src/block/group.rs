@@ -1,3 +1,4 @@
+use bitview_cohort::AddressTypeId;
 use bitview_distribution::readers::{Batch, BatchColumns};
 use bitview_plugin_indexer::overwritten_output;
 use bitview_primitives::{AddrTypeId, Count, Height, OutputType, TxIndex, TypeIndex};
@@ -46,7 +47,8 @@ pub(crate) struct GroupScratch {
 
 /// Groups one block's address inputs and outputs in ascending `(AddrTypeId, TypeIndex)` order,
 /// calling `on_addr` once per active address. Returns the block's `direct_reuse` count (outputs
-/// paying an address an input of the same transaction spends from).
+/// paying an address an input of the same transaction spends from; pay-to-anchor, which has no
+/// address type, is left out).
 pub(crate) fn for_each_addr_in_block(
     height: usize,
     batch: &Batch<'_>,
@@ -103,6 +105,8 @@ pub(crate) fn for_each_addr_in_block(
 
     let mut direct_reuse = 0u64;
     for addr in keys.chunk_by(|a, b| a >> POSITION_BITS == b >> POSITION_BITS) {
+        let addr_type = AddrTypeId::ALL[(addr[0] >> ADDR_TYPE_SHIFT) as usize];
+        let has_address_type = AddressTypeId::from_output_type(addr_type.output_type()).is_some();
         events.clear();
         let mut tx_count = 0;
         let (mut last_tx, mut first_spend, mut last_spend) = (None, None, None);
@@ -116,7 +120,7 @@ pub(crate) fn for_each_addr_in_block(
                 *same_tx = last_spend == Some(tx);
                 first_spend.get_or_insert(tx);
                 last_spend = Some(tx);
-            } else if last_spend == Some(tx) {
+            } else if has_address_type && last_spend == Some(tx) {
                 direct_reuse += 1;
             }
             match (event, events.last_mut()) {
@@ -134,7 +138,7 @@ pub(crate) fn for_each_addr_in_block(
             }
         }
         on_addr(AddrBlockEvents {
-            addr_type: AddrTypeId::ALL[(addr[0] >> ADDR_TYPE_SHIFT) as usize],
+            addr_type,
             type_index: TypeIndex::from((addr[0] >> POSITION_BITS) as u32),
             tx_count,
             first_spend,
