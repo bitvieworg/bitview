@@ -12,7 +12,7 @@ pub struct SeriesCount {
     /// Number of lazy (computed on-the-fly) series-index combinations
     #[schemars(example = 5000)]
     pub lazy: usize,
-    /// Number of eager (stored on disk) series-index combinations
+    /// Number of series-index combinations with a table of their own on disk; the others are computed when read
     #[schemars(example = 16000)]
     pub stored: usize,
 }

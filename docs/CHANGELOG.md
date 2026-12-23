@@ -241,6 +241,8 @@ All notable changes to Bitview will be documented in this file.
   today. A formula that reduces to one value now reads the whole series, as `/api/series/compute` does, and its
   answer says which rows it covered (`range`). A call past the work limit, here or on `/api/series/compute`, names the
   `start` to send for the latest rows that fit, when some do.
+- `/api/series/count` counted too few series as stored on disk (`stored`): it missed those read straight from their
+  own table through a view, running totals among them. The number rises and `lazy` falls by as much.
 - The pages' reader: a time limit counts only while nothing arrives, starting again at each piece of an answer. A page no
   longer waits for good on an answer that stalls partway, and the error names the address.
 - An empty page of `/api/address/{address}/txs/chain/{after_txid}`, asked for while `after_txid` waits in the mempool, has

@@ -433,7 +433,7 @@ class SeriesCount(TypedDict):
         distinct: Number of series: each current id once, earlier ids (aliases) left out
         total: Total number of series-index combinations across all timeframes
         lazy: Number of lazy (computed on-the-fly) series-index combinations
-        stored: Number of eager (stored on disk) series-index combinations
+        stored: Number of series-index combinations with a table of their own on disk; the others are computed when read
     """
     distinct: int
     total: int
@@ -448,7 +448,7 @@ class DetailedSeriesCount(TypedDict):
         distinct: Number of series: each current id once, earlier ids (aliases) left out
         total: Total number of series-index combinations across all timeframes
         lazy: Number of lazy (computed on-the-fly) series-index combinations
-        stored: Number of eager (stored on disk) series-index combinations
+        stored: Number of series-index combinations with a table of their own on disk; the others are computed when read
         by_db: The same by group, the catalog's top level. A series several groups list counts as distinct in the first alone, so the groups' `distinct` add up to the total's
     """
     distinct: int

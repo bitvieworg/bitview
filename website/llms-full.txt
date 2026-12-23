@@ -1824,7 +1824,7 @@ Returns: JSON `BlindbitUtxo[]`
 - `distinct`: `integer` (required) — Number of series: each current id once, earlier ids (aliases) left out
 - `total`: `integer` (required) — Total number of series-index combinations across all timeframes
 - `lazy`: `integer` (required) — Number of lazy (computed on-the-fly) series-index combinations
-- `stored`: `integer` (required) — Number of eager (stored on disk) series-index combinations
+- `stored`: `integer` (required) — Number of series-index combinations with a table of their own on disk; the others are computed when read
 - `by_db`: `object` (required) — The same by group, the catalog's top level. A series several groups list counts as distinct in the first alone, so the groups' `distinct` add up to the total's
 
 ### `DifficultyAdjustment`
@@ -2261,7 +2261,7 @@ Returns: JSON `BlindbitUtxo[]`
 - `distinct`: `integer` (required) — Number of series: each current id once, earlier ids (aliases) left out
 - `total`: `integer` (required) — Total number of series-index combinations across all timeframes
 - `lazy`: `integer` (required) — Number of lazy (computed on-the-fly) series-index combinations
-- `stored`: `integer` (required) — Number of eager (stored on disk) series-index combinations
+- `stored`: `integer` (required) — Number of series-index combinations with a table of their own on disk; the others are computed when read
 
 ### `SeriesData`
 

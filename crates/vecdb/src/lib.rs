@@ -5,7 +5,7 @@ use std::mem;
 
 use base::{
     ChangeCursor, ChangeData, ReadOnlyBaseVec, ReadWriteBaseVec, SharedLen, WithPrev,
-    log_reset, reset_vec_with, vec_region_name, vec_region_name_with,
+    log_reset, reset_vec_with, vec_region_name_with,
 };
 use variants::*;
 
@@ -35,7 +35,7 @@ mod version;
 mod window_read;
 
 pub(crate) use base::HEADER_OFFSET;
-pub use base::{Format, Header, ImportOptions};
+pub use base::{Format, Header, ImportOptions, vec_region_name};
 pub use bytes::Bytes;
 
 pub use cursor::Cursor;

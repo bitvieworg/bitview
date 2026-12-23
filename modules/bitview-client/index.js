@@ -690,7 +690,7 @@
  * @property {number} distinct - Number of series: each current id once, earlier ids (aliases) left out
  * @property {number} total - Total number of series-index combinations across all timeframes
  * @property {number} lazy - Number of lazy (computed on-the-fly) series-index combinations
- * @property {number} stored - Number of eager (stored on disk) series-index combinations
+ * @property {number} stored - Number of series-index combinations with a table of their own on disk; the others are computed when read
  * @property {{ [key: string]: SeriesCount }} byDb - The same by group, the catalog's top level. A series several groups list counts as distinct in the first alone, so the groups' `distinct` add up to the total's
  */
 /**
@@ -1596,7 +1596,7 @@
  * @property {number} distinct - Number of series: each current id once, earlier ids (aliases) left out
  * @property {number} total - Total number of series-index combinations across all timeframes
  * @property {number} lazy - Number of lazy (computed on-the-fly) series-index combinations
- * @property {number} stored - Number of eager (stored on disk) series-index combinations
+ * @property {number} stored - Number of series-index combinations with a table of their own on disk; the others are computed when read
  */
 /**
  * @typedef {Object} SeriesInfo
@@ -8350,7 +8350,7 @@ class BitviewClient extends BitviewClientBase {
   VERSION = "v0.14.0";
 
   /** The client's content stamp: the SHA-256 of `core.js`, then this file with this value empty, so any other byte of either changes it. */
-  static HASH = "279486695bf11be945dc67eb88335e7eef24a721e785669bb8ab65d9d3c645fa";
+  static HASH = "b63a9647284ead3749b0d11f6bc2c308a30a59b3557c4f4228bd645a4f156816";
 
   INDEXES = /** @type {const} */ ([
     "minute10",
