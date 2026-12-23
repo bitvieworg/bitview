@@ -413,7 +413,7 @@ fn connect(exit: &Exit) -> RunConfig {
         });
         match ready {
             Ok(run) => return run,
-            Err(error) if error.to_string() == now() => {}
+            Err(error) if error.to_string() == now().text => {}
             // A node that loads or syncs needs no hand, and how far it is differs at each pass, for days.
             Err(bitview_error::Error::NodeNotReady(progress)) => {
                 if told.is_none_or(|at| at.elapsed() >= SAY_EVERY) {

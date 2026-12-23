@@ -80,7 +80,7 @@ impl<S: Subscriber> Layer<S> for Logger {
                 file.write(now.as_second(), &time[..10], *meta.level(), &line),
             );
         }
-        tail::push(now, *meta.level(), meta.target() == NOW, text);
+        tail::push(now, *meta.level(), meta.target() == NOW, fields.share, text);
     }
 }
 

@@ -20,7 +20,7 @@ const RECORDED: &str = include_str!("whole_chain.csv");
 const SETTLED: f64 = 15.0;
 
 /// Says how far the walk is, then that the rest computes, until the start is over or the run is to end; on mainnet, whose
-/// walks are the recorded ones, how long it still takes too.
+/// walks are the recorded ones, how long it still takes too, with the share of the recorded one that is behind it.
 pub fn tell(progress: &Progress, is_mainnet: bool, over: &Receiver<()>, exit: &Exit) {
     let mut recorded: Vec<(f64, f64)> = RECORDED
         .lines()
@@ -43,29 +43,31 @@ pub fn tell(progress: &Progress, is_mainnet: bool, over: &Receiver<()>, exit: &E
         let Some((height, end)) = progress.get() else {
             continue;
         };
-        let now = at(height);
+        let mut now = at(height);
         if from < SETTLED {
             (from, since) = (now, Instant::now());
         }
-        let (left, then) = read.unwrap_or_else(|| {
-            let pace = since.elapsed().as_secs_f64() / (now - from);
-            ((total - now) * pace, Instant::now())
-        });
-        let about = match ((left - then.elapsed().as_secs_f64()) / 60.0).ceil() {
+        let settled = now - from >= SETTLED;
+        let (pace, then) = read.unwrap_or_else(|| (since.elapsed().as_secs_f64() / (now - from), Instant::now()));
+        // After the last block the recorded walk goes on with the clock, at this machine's pace.
+        now += then.elapsed().as_secs_f64() / pace;
+        let about = match ((total - now) * pace / 60.0).ceil() {
             _ if !is_mainnet => String::new(),
-            _ if now - from < SETTLED && height < end => ", working out how long it takes".to_owned(),
-            _ if now - from < SETTLED => String::new(),
+            _ if !settled && height < end => ", working out how long it takes".to_owned(),
+            _ if !settled => String::new(),
             1.0 => ", about a minute left".to_owned(),
             minutes @ 1.0..100.0 => format!(", about {minutes} minutes left"),
             minutes @ 100.0.. => format!(", about {:.1} hours left", minutes / 60.0),
             // It has run out.
             _ => String::new(),
         };
+        // Without the pace, so no new estimate moves it back; full is the site itself.
+        let share = (is_mainnet && settled).then(|| (now / total).min(0.99));
         if height < end {
-            info!(target: NOW, "Reading the whole chain{about}: at block {} of {}", grouped(height), grouped(end));
+            info!(target: NOW, { internal.share = share }, "Reading the whole chain{about}: at block {} of {}", grouped(height), grouped(end));
         } else {
-            read = Some((left, then));
-            info!(target: NOW, "The whole chain is read, computing every chart{about}");
+            read = Some((pace, then));
+            info!(target: NOW, { internal.share = share }, "The whole chain is read, computing every chart{about}");
         }
     }
 }

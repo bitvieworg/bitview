@@ -9,6 +9,8 @@ use axum::{
     response::{Html, IntoResponse, Response},
 };
 use bitview_api::ErrorCode;
+use bitview_logger::Now;
+use bitview_website::LOGO;
 
 use crate::error::Error;
 
@@ -21,7 +23,7 @@ pub fn app() -> Router {
 
 async fn answer(headers: HeaderMap) -> Response {
     // Whoever reaches the address reads it: the home folder is often its owner's name.
-    let mut now = bitview_logger::now();
+    let Now { text: mut now, share } = bitview_logger::now();
     // (A service's may be `/`.)
     if let Some(home) = home_dir().as_deref().and_then(Path::to_str).filter(|home| home.len() > 1) {
         now = now.replace(home, "~");
@@ -31,7 +33,11 @@ async fn answer(headers: HeaderMap) -> Response {
         .is_some_and(|accept| accept.to_str().is_ok_and(|accept| accept.contains("text/html")));
     let mut response = if browser {
         let now = now.replace('&', "&amp;").replace('<', "&lt;");
-        (StatusCode::SERVICE_UNAVAILABLE, Html(PAGE.replace("{now}", &now))).into_response()
+        let bar = share.map_or_else(String::new, |share| {
+            format!(r#"<progress value="{share:.4}" aria-label="Done so far"></progress>"#)
+        });
+        let page = PAGE.replace("{logo}", LOGO).replace("{bar}", &bar).replace("{now}", &now);
+        (StatusCode::SERVICE_UNAVAILABLE, Html(page)).into_response()
     } else {
         Error::new(StatusCode::SERVICE_UNAVAILABLE, ErrorCode::StateUpdating, now).into_response()
     };
