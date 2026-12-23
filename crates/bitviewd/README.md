@@ -20,7 +20,7 @@ arguments, configuration files, logging, signal handling, and serving.
   mainnet and regtest.
 - Access to `blk*.dat` files, complete from genesis, always (no pruned
   node)
-- About 250 GiB of disk space, once synced, for the current default composition (December 2026;
+- About 260 GiB of free disk for the first sync, of which Bitview keeps about 200 (December 2026;
   [today's figure](https://bitview.space/self-host/)), plus Bitcoin Core storage and growth
   headroom (see [Disk usage](#disk-usage))
 - 16 GB of RAM recommended for a full sync (see [bitview.space/benchmarks](https://bitview.space/benchmarks/)

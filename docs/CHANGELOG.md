@@ -155,7 +155,8 @@ period is gone).
 
 - Logs: where two servers answer one address, the page stays on one, and no longer writes “The server restarted” when
   only the other one answered. If the one it reads goes away, it says “Now reading another server”.
-- The READMEs give today’s disk need, about 250 GiB for Bitview (they said 200), and point to /self-host/ for it;
+- Self-host and the READMEs give the free disk a first sync needs, about 260 GiB, beside the about 200 Bitview keeps:
+  its work files, some 62 GiB at their most, were in no figure (the READMEs said 200, Self-host 235);
   `llms.txt` links the API docs at the address that answers (`/api/`), and Glimpse’s link follows it to glimpse.markets.
 - A page that isn't found shows the address you asked for, corrected as on a proof where one of the site's pages is a letter
   or two away, with the way there; a block, transaction or address asked for at the wrong place opens in the Explorer.
