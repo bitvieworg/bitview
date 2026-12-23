@@ -63,6 +63,9 @@ pub enum Error {
     NoData,
     #[error("{0}")]
     SeriesNotFound(SeriesNotFound),
+    /// A released id no longer served: what became of it and what to ask for instead.
+    #[error("'{series}' {answer}")]
+    SeriesRetired { series: String, answer: &'static str },
 
     // Temporarily unavailable.
     #[error("Mempool data is not available")]

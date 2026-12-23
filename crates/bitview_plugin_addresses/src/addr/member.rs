@@ -8,7 +8,7 @@ use bitview_vecs::{
     CachedSeries, CumulativeSource, DayVec, LazyFlow, LazyIndexedVec, LazyPerBlock,
     LazyPercentCumulativeRolling, LazyPercentPerBlock, LazyPreviousDeltaVec,
     LazyRollingAvgsFromHeight, LazyRollingSumsFromHeight, LazyWindowStartVec, OpenPeriods,
-    PerBlockCumulative, PerBlockCumulativeRolling, Resolutions, import_cached,
+    PerBlockCumulativeRolling, Resolutions, import_cached,
     ops::Quotient, shapes::Windows,
 };
 use bitview_error::Result;
@@ -21,23 +21,44 @@ use vecdb::{
 use super::{BlockActivityCounts, MemberState, ReuseState, YearSats};
 use crate::days::KINDS;
 
-/// The periods of the kinds without a day's own count, served until they were seen to count an
-/// address once for every block it was in.
+/// The sums of the blocks' counts of different addresses, served until they were seen to count an
+/// address once for every block it was in; and the periods of the kinds without a day's own count.
 pub fn retired() -> Vec<Retired> {
     let types = AddressTypeId::ALL.iter().map(|id| format!("{}_", id.key()));
+    let kinds = [
+        ("sending", true),
+        ("receiving", true),
+        ("bidirectional", true),
+        ("active", true),
+        ("reactivated", false),
+        ("active_reused", false),
+        ("active_respent", false),
+        ("active_exposed", false),
+    ];
     std::iter::once(String::new())
         .chain(types)
-        .flat_map(|prefix| {
-            ["reactivated", "active_reused", "active_respent", "active_exposed"]
-                .map(|kind| format!("{prefix}{kind}_address_count"))
-        })
-        .map(|count| Retired {
-            name: count.clone(),
-            what: "is by block only: added up over a longer period, an address used in three blocks would count three times",
-            instead: vec![
-                ("the average per block", format!("{count}_avg_24h"), Index::Day1),
-                ("each block's own", count, Index::Height),
-            ],
+        .flat_map(|prefix| kinds.map(|(kind, by_day)| (format!("{prefix}{kind}_address_count"), by_day)))
+        .flat_map(|(count, by_day)| {
+            let average = |window| ("the average per block", format!("{count}_avg_{window}"), Index::Day1);
+            let day = by_day.then(|| ("the day's different addresses", count.clone(), Index::Day1));
+            let sums = [
+                ("cumulative", "24h"),
+                ("sum_24h", "24h"),
+                ("sum_1w", "1w"),
+                ("sum_1m", "1m"),
+                ("sum_1y", "1y"),
+            ]
+            .map(|(suffix, window)| Retired {
+                name: format!("{count}_{suffix}"),
+                what: "is gone: it added up the blocks' counts, so an address used in three blocks counted three times",
+                instead: day.clone().into_iter().chain([average(window)]).collect(),
+            });
+            let periods = (!by_day).then(|| Retired {
+                name: count.clone(),
+                what: "is by block only: added up over a longer period, an address used in three blocks would count three times",
+                instead: vec![average("24h"), ("each block's own", count.clone(), Index::Height)],
+            });
+            sums.into_iter().chain(periods).collect::<Vec<_>>()
         })
         .collect()
 }
@@ -130,20 +151,16 @@ pub struct NewAddressCount {
     pub sum: LazyRollingSumsFromHeight<Count>,
 }
 
-/// Different addresses counted in each block, their average per block, and the blocks' counts added
-/// up. A kind that a day's blocks give again (`day1`) has the day's own count too.
+/// Different addresses counted in each block, and their average per block. Blocks aren't added up:
+/// an address in three of them would count three times. A kind that a day's blocks give again
+/// (`day1`) has the day's own count too.
 #[derive(Traversable)]
 #[traversable(client = "AddressCount")]
 pub struct AddressCount<M: StorageMode = Rw> {
     #[traversable(accumulation = Level, unit = "A number of different addresses.")]
     block: BlockAndDay<M>,
-    #[traversable(
-        flatten,
-        lead = "Each block's count added up: an address active in ten blocks counts ten times."
-    )]
-    running: PerBlockCumulative<Count, M>,
-    #[traversable(lead = "Each block's count added up: an address active in ten blocks counts ten times.")]
-    sum: LazyRollingSumsFromHeight<Count>,
+    #[traversable(hidden)]
+    running: CumulativeSource<Count, M>,
     avg: LazyRollingAvgsFromHeight<Count>,
 }
 
@@ -453,15 +470,13 @@ impl NewAddressCount {
 impl AddressCount {
     fn import(ctx: &ImportContext<'_>, name: &str, version: Version, by_day: bool) -> Result<Self> {
         let running_version = version + Version::TWO;
-        let running = PerBlockCumulative::import(ctx.db, name, running_version, ctx.mappings)?;
-        let source = running.cumulative_source();
-        let sum = LazyRollingSumsFromHeight::new(
-            &format!("{name}_sum"),
+        let running = CumulativeSource::import(
+            ctx.db,
+            &format!("{name}_cumulative"),
             running_version,
-            source,
-            ctx.windows,
             ctx.mappings,
-        );
+        )?;
+        let source = running.cumulative_source();
         let avg = LazyRollingAvgsFromHeight::new(
             &format!("{name}_avg"),
             running_version,
@@ -478,7 +493,6 @@ impl AddressCount {
         Ok(Self {
             block,
             running,
-            sum,
             avg,
         })
     }

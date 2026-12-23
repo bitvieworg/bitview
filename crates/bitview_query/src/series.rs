@@ -70,13 +70,18 @@ impl Query {
         self.registry().matches(&query.q, *query.limit)
     }
 
-    /// The not-found error for a name no series has, with its nearest names: read from the
-    /// names alone, so it needs no pin and waits behind no read.
+    /// The error for a name no series has: what became of it, or else the nearest names. Read from
+    /// the names alone, so it needs no pin and waits behind no read.
     pub fn missing_series_error(&self, series: &SeriesName) -> Error {
-        Error::SeriesNotFound(SeriesNotFound::new(
-            series.to_string(),
-            self.registry().nearest_names(series),
-        ))
+        let registry = self.registry();
+        let series = series.to_string();
+        match registry.retired(&series) {
+            Some(answer) => Error::SeriesRetired { series, answer },
+            None => {
+                let nearest = registry.nearest_names(&series);
+                Error::SeriesNotFound(SeriesNotFound::new(series, nearest))
+            }
+        }
     }
 
     /// The columns under the names they were asked by (an alias names its column, as the id it

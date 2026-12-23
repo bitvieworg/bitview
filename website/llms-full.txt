@@ -11,7 +11,7 @@
 - Privacy policy: https://bitview.space/privacy/
 - Support: https://bitview.space/support/
 - Data and charts: CC BY 4.0; republishing charts or substantial data needs credit to "Bitview (bitview.space)", quoting a few numbers doesn't. Code: MIT.
-- Metrics: 34484
+- Metrics: 34204
 - Operations: 124
 
 For machine-readable tool construction, use [https://bitview.space/openapi.json](https://bitview.space/openapi.json).
@@ -29,7 +29,7 @@ Caps a request is refused over, at their defaults (a server serves its own in `x
 - `kind_txs_per_request`: 25
 - `broadcast_body_bytes`: 800000
 
-From v2026.12.0, a series renamed in a release keeps answering at its earlier id, with a `Link: <…>; rel="canonical"` header naming the same request by its current id; a series removed in a release is listed in [/changes/](https://bitview.space/changes/) as no longer served.
+From v2026.12.0, a series renamed in a release keeps answering at its earlier id, with a `Link: <…>; rel="canonical"` header naming the same request by its current id; a series removed in a release is listed in [/changes/](https://bitview.space/changes/) as no longer served, and where another answers the same question, its error (`series_retired`) says which to ask for.
 
 ## Operations
 

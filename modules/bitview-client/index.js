@@ -781,7 +781,7 @@
  * @typedef {Object} ErrorBody
  * @property {ErrorDetail} error
  */
-/** @typedef {("not_found"|"invalid_address"|"invalid_network"|"unsupported_type"|"no_series"|"series_unsupported_index"|"weight_exceeded"|"too_many_utxos"|"limit_exceeded"|"unknown_after_txid"|"unknown_address"|"unknown_txid"|"unknown_pool"|"out_of_range"|"unindexable_date"|"no_data"|"series_not_found"|"mempool_not_available"|"state_updating"|"internal_error"|"bad_request"|"overloaded"|"timeout"|"method_not_allowed")} ErrorCode */
+/** @typedef {("not_found"|"invalid_address"|"invalid_network"|"unsupported_type"|"no_series"|"series_unsupported_index"|"weight_exceeded"|"too_many_utxos"|"limit_exceeded"|"unknown_after_txid"|"unknown_address"|"unknown_txid"|"unknown_pool"|"out_of_range"|"unindexable_date"|"no_data"|"series_not_found"|"series_retired"|"mempool_not_available"|"state_updating"|"internal_error"|"bad_request"|"overloaded"|"timeout"|"method_not_allowed")} ErrorCode */
 /**
  * @typedef {Object} ErrorDetail
  * @property {ErrorType} type - Error category, following the HTTP status
@@ -4742,30 +4742,22 @@ const _Windows = _s({
 /**
  * @typedef {{
  *   block: SeriesPattern7<Count>,
- *   cumulative: SeriesPattern1<Count>,
- *   sum: Windows<Count>,
  *   avg: Windows<?CountFract>,
  * }} AddressCount
  */
 const _AddressCount = _s({
   block: [_i7, '*'],
-  cumulative: [_i1, '*_cumulative'],
-  sum: [_Windows, '*_sum'],
   avg: [_Windows, '*_avg'],
 });
 
 /**
  * @typedef {{
  *   block: SeriesPattern23<Count>,
- *   cumulative: SeriesPattern1<Count>,
- *   sum: Windows<Count>,
  *   avg: Windows<?CountFract>,
  * }} AddressesAddressCount
  */
 const _AddressesAddressCount = _s({
   block: [_i23, '*'],
-  cumulative: [_i1, '*_cumulative'],
-  sum: [_Windows, '*_sum'],
   avg: [_Windows, '*_avg'],
 });
 
@@ -8383,7 +8375,7 @@ class BitviewClient extends BitviewClientBase {
   VERSION = "v0.14.0";
 
   /** The client's content stamp: the SHA-256 of `core.js`, then this file with this value empty, so any other byte of either changes it. */
-  static HASH = "7e5256a9c0c7da0e2435b28587947395355b98e420731667ad62bd284ff2b09f";
+  static HASH = "a881ff91421ed8b06eaa54f088ba8fe36cb0f120965885e661533b73603af4e0";
 
   INDEXES = /** @type {const} */ ([
     "minute10",

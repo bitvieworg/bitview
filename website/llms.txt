@@ -1,6 +1,6 @@
 # Bitview
 
-> Bitview is a free, open-source Bitcoin data server: on-chain metrics, blocks, mempool and mining data, with charts and an API, at bitview.space or beside your own Bitcoin Core node. 34484 on-chain time-series and 124 API operations.
+> Bitview is a free, open-source Bitcoin data server: on-chain metrics, blocks, mempool and mining data, with charts and an API, at bitview.space or beside your own Bitcoin Core node. 34204 on-chain time-series and 124 API operations.
 
 ## API
 
@@ -31,7 +31,7 @@ Caps a request is refused over, at their defaults (a server serves its own in `x
 - `kind_txs_per_request`: 25
 - `broadcast_body_bytes`: 800000
 
-From v2026.12.0, a series renamed in a release keeps answering at its earlier id, with a `Link: <…>; rel="canonical"` header naming the same request by its current id; a series removed in a release is listed in [/changes/](https://bitview.space/changes/) as no longer served.
+From v2026.12.0, a series renamed in a release keeps answering at its earlier id, with a `Link: <…>; rel="canonical"` header naming the same request by its current id; a series removed in a release is listed in [/changes/](https://bitview.space/changes/) as no longer served, and where another answers the same question, its error (`series_retired`) says which to ask for.
 
 ## Series workflow
 

@@ -100,7 +100,8 @@ All notable changes to Bitview will be documented in this file.
 #### Series values
 
 A value offered for a day, a week, a month or a year is now true for it, or it isn't offered. Whoever asks for something
-that is gone reads in the error what to ask for instead.
+that is gone reads in the error what to ask for instead (`series_retired`, or `series_unsupported_index` where only a
+period is gone).
 
 - `active_address_count`, `sending_address_count`, `receiving_address_count` and `bidirectional_address_count`, and
   each address type's (`{type}_{active,sending,receiving,bidirectional}_address_count`), are by `day1` the number of
@@ -109,10 +110,15 @@ that is gone reads in the error what to ask for instead.
   gone.
 - Four other counts of different addresses made the same mistake and answer by block only:
   `{reactivated,active_reused,active_respent,active_exposed}_address_count`, and each address type's
-  (`{type}_{reactivated,active_reused,active_respent,active_exposed}_address_count`). The averages per block of all
-  eight are unchanged, and so are their running totals and window sums, which now say what they are: each block's count
-  added up, so an address active in ten blocks counts ten times. The counts themselves have the `accumulation` `level`,
-  not `flow`: they don't add up.
+  (`{type}_{reactivated,active_reused,active_respent,active_exposed}_address_count`).
+- The running totals of these eight counts, and their sums over a day, a week, a month and a year, made it too and are
+  gone, 280 series: `{active,sending,receiving,bidirectional}_address_count_{cumulative,sum_24h,sum_1w,sum_1m,sum_1y}`,
+  `{reactivated,active_reused,active_respent,active_exposed}_address_count_{cumulative,sum_24h,sum_1w,sum_1m,sum_1y}`
+  and each address type's
+  (`{type}_{active,sending,receiving,bidirectional}_address_count_{cumulative,sum_24h,sum_1w,sum_1m,sum_1y}`,
+  `{type}_{reactivated,active_reused,active_respent,active_exposed}_address_count_{cumulative,sum_24h,sum_1w,sum_1m,sum_1y}`).
+  The averages per block are unchanged. The counts themselves have the `accumulation` `level`, not `flow`: they don't
+  add up.
 - `tx_fee_min`, `tx_fee_max`, `tx_vsize_min` and `tx_vsize_max` are the lowest and highest of all the period's
   transactions, at every period. They were the last block's alone: on 23 November 2023 the highest fee reads
   8,365,497,568 sats, not 2,269,760. A block with only its coinbase has no fee and is left out; a period without a

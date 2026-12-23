@@ -1587,14 +1587,10 @@ pub mod tree {
     } }
     shape! { AddressCount at "series().addresses.activity.active" {
         block: SeriesPattern7<Count> = "*",
-        cumulative: SeriesPattern1<Count> = "*_cumulative",
-        sum: Windows<Count> = "*_sum",
         avg: Windows<Option<CountFract>> = "*_avg",
     } }
     shape! { AddressesAddressCount at "series().addresses.activity.reactivated" {
         block: SeriesPattern23<Count> = "*",
-        cumulative: SeriesPattern1<Count> = "*_cumulative",
-        sum: Windows<Count> = "*_sum",
         avg: Windows<Option<CountFract>> = "*_avg",
     } }
     shape! { AddressesActivity at "series().addresses.activity" {

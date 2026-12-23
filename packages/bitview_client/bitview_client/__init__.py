@@ -259,7 +259,7 @@ ExchangeRates = dict
 # `not_found` (404), `unavailable` (503; `Retry-After` when transient), `timeout` (504), `internal`
 # (other 5xx).
 ErrorType = Literal["invalid_request", "not_found", "unavailable", "timeout", "internal"]
-ErrorCode = Literal["not_found", "invalid_address", "invalid_network", "unsupported_type", "no_series", "series_unsupported_index", "weight_exceeded", "too_many_utxos", "limit_exceeded", "unknown_after_txid", "unknown_address", "unknown_txid", "unknown_pool", "out_of_range", "unindexable_date", "no_data", "series_not_found", "mempool_not_available", "state_updating", "internal_error", "bad_request", "overloaded", "timeout", "method_not_allowed"]
+ErrorCode = Literal["not_found", "invalid_address", "invalid_network", "unsupported_type", "no_series", "series_unsupported_index", "weight_exceeded", "too_many_utxos", "limit_exceeded", "unknown_after_txid", "unknown_address", "unknown_txid", "unknown_pool", "out_of_range", "unindexable_date", "no_data", "series_not_found", "series_retired", "mempool_not_available", "state_updating", "internal_error", "bad_request", "overloaded", "timeout", "method_not_allowed"]
 # An amount in US dollars.
 Dollars = float
 # Open, high, low and close prices in US dollars per bitcoin: [open, high, low, close].
@@ -4564,15 +4564,11 @@ class Windows(_Node, Generic[A]):
 
 class AddressCount(_Node):
     block: SeriesPattern7[Count] = _at(SeriesPattern7, '*')
-    cumulative: SeriesPattern1[Count] = _at(SeriesPattern1, '*_cumulative')
-    sum: Windows[Count] = _at(Windows, '*_sum')
     avg: Windows[Optional[CountFract]] = _at(Windows, '*_avg')
 
 
 class AddressesAddressCount(_Node):
     block: SeriesPattern23[Count] = _at(SeriesPattern23, '*')
-    cumulative: SeriesPattern1[Count] = _at(SeriesPattern1, '*_cumulative')
-    sum: Windows[Count] = _at(Windows, '*_sum')
     avg: Windows[Optional[CountFract]] = _at(Windows, '*_avg')
 
 

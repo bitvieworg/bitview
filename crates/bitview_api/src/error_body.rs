@@ -66,6 +66,7 @@ pub enum ErrorCode {
     UnindexableDate,
     NoData,
     SeriesNotFound,
+    SeriesRetired,
     MempoolNotAvailable,
     StateUpdating,
     InternalError,
