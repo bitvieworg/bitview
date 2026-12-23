@@ -31,12 +31,12 @@ the state published when it started, or fails fast with a status the client can 
 - **Admission.** A read waits for a permit of its family before it runs on a blocking worker
   (`gates.rs` is the one place that hands them out): chain reads (the tip, blocks,
   transactions, addresses), the whole-history mining statistics, oracle replays, series
-  search, series data, the UTXO set and URPD. A request queues for its permit within the
-  deadline; series data is further bounded by its weight limit. Two kinds of answer wait for
-  none: the mempool's (fees, statistics, recent transactions and replacements, the block
-  template, its txids and projected blocks), built once per publication and read from memory,
-  and those made as the server starts or of values it holds (the series catalog, list and
-  versions, the API specifications, the pool list), answered on the request's own thread.
+  search, series data, the mempool's larger answers (replacements, the block template, its
+  txids and projected blocks), the UTXO set and URPD. A request queues for its permit within the
+  deadline; series data is further bounded by its weight limit. Answers from memory wait for
+  none, on the request's own thread: the mempool's small ones (fees, statistics, recent
+  transactions) and those made as the server starts or of values it holds (the series catalog,
+  list and versions, the API specifications, the pool list).
 - **Response bodies.** A body of at least 256 KiB holds a body permit to the last frame sent,
   so slow clients bound memory. Chain, oracle and mempool answers share one budget, series,
   formulas and searches another, and take the permit once the body is built and found that

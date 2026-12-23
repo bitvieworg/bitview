@@ -12,6 +12,8 @@ All notable changes to Bitview will be documented in this file.
 
 - Large answers of series, formulas and searches share a budget of 64 MiB of their own, where any number could be in
   flight at once. The oracle's now count in the chain's, and so do historical prices, instead of two at a time.
+- The mempool's larger answers (replacements, the block template, its transaction ids, projected blocks and their
+  changes) are built as many at once as there are cores, apart from chain reads, where any number could be.
 - At most 4,096 connections are served at once, so the block and database files keep their share of the process's open
   files. When a client waits for a place, idle connections close to make room, and so do those that take nothing of
   their answer for 4.5 seconds.

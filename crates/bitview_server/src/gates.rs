@@ -9,8 +9,8 @@ use crate::AppState;
 
 /// What a read passes before it runs, and before its body is kept in memory.
 pub struct Gate<'a> {
-    /// Bounds how many resolve and build at once; `None` for a read that waits behind nothing.
-    pub admission: Option<&'a Arc<Semaphore>>,
+    /// Bounds how many resolve and build at once.
+    pub admission: &'a Arc<Semaphore>,
     pub bodies: Bodies,
 }
 
@@ -31,22 +31,15 @@ pub enum Bodies {
 }
 
 impl<'a> Gate<'a> {
-    /// Waits behind nothing and bounds no body: an answer from memory.
-    #[cfg(feature = "full-api")]
-    pub const OPEN: Self = Self {
-        admission: None,
-        bodies: Bodies::Unbounded,
-    };
-
     fn waiting(admission: &'a Arc<Semaphore>, bodies: &Arc<Semaphore>) -> Self {
         Self {
-            admission: Some(admission),
+            admission,
             bodies: Bodies::WhenLarge(Arc::clone(bodies)),
         }
     }
 
     #[cfg(feature = "full-api")]
-    fn reserving(admission: Option<&'a Arc<Semaphore>>, bodies: &'a Arc<Semaphore>) -> Self {
+    fn reserving(admission: &'a Arc<Semaphore>, bodies: &'a Arc<Semaphore>) -> Self {
         Self {
             admission,
             bodies: Bodies::Reserved(Arc::clone(bodies)),
@@ -98,44 +91,40 @@ impl AppState {
 
     #[cfg(feature = "full-api")]
     pub fn raw_block(&self) -> Gate<'_> {
-        Gate::reserving(Some(&self.chain_query), &self.raw_block_bodies)
+        Gate::reserving(&self.chain_query, &self.raw_block_bodies)
     }
 
     /// Mempool answers built on a worker (replacements, the block template, and
-    /// `/api/v1/transaction-times`): no chain admission gate, and one grown large shares the
-    /// chain's body budget.
+    /// `/api/v1/transaction-times`): admitted apart from chain reads, and one grown large shares
+    /// the chain's body budget.
     #[cfg(feature = "full-api")]
     pub fn mempool(&self) -> Gate<'_> {
-        Gate {
-            bodies: Bodies::WhenLarge(Arc::clone(&self.chain_bodies)),
-            ..Gate::OPEN
-        }
+        Gate::waiting(&self.mempool_query, &self.chain_bodies)
     }
 
-    /// The mempool's large answers read no chain data either: their own budgets alone bound how
-    /// many build at once.
+    /// The mempool's large answers, with a budget each.
     #[cfg(feature = "full-api")]
     pub fn mempool_txids(&self) -> Gate<'_> {
-        Gate::reserving(None, &self.mempool_txid_bodies)
+        Gate::reserving(&self.mempool_query, &self.mempool_txid_bodies)
     }
 
     #[cfg(feature = "full-api")]
     pub fn mempool_block(&self) -> Gate<'_> {
-        Gate::reserving(None, &self.mempool_block_bodies)
+        Gate::reserving(&self.mempool_query, &self.mempool_block_bodies)
     }
 
     #[cfg(feature = "full-api")]
     pub fn mempool_block_diff(&self) -> Gate<'_> {
-        Gate::reserving(None, &self.mempool_block_diff_bodies)
+        Gate::reserving(&self.mempool_query, &self.mempool_block_diff_bodies)
     }
 
     #[cfg(feature = "full-api")]
     pub fn utxo_set(&self) -> Gate<'_> {
-        Gate::reserving(Some(&self.utxo_set_query), &self.utxo_set_bodies)
+        Gate::reserving(&self.utxo_set_query, &self.utxo_set_bodies)
     }
 
     #[cfg(feature = "full-api")]
     pub fn urpd(&self) -> Gate<'_> {
-        Gate::reserving(Some(&self.urpd_query), &self.urpd_bodies)
+        Gate::reserving(&self.urpd_query, &self.urpd_bodies)
     }
 }

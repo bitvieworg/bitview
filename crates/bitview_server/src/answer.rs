@@ -413,7 +413,7 @@ impl AppState {
         loop {
             let (asked, resolve) = (Arc::clone(&asked), resolve.clone());
             let attempt = query
-                .read(gate.admission, move |q| {
+                .read(Some(gate.admission), move |q| {
                     let (asked, bodies) = &*asked;
                     let answer = resolve(q)?;
                     Ok(asked.respond(answer, |build| bodies.send(q, build, held)))
