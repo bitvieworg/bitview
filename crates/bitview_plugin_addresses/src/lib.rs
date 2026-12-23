@@ -5,6 +5,7 @@ mod balance;
 mod block;
 mod checkpoint;
 mod compute;
+mod days;
 mod dependencies;
 mod exposure;
 mod has;
@@ -24,7 +25,7 @@ use bitview_distribution::{RealizedCaps, StampedArray, replay::LiveState};
 use bitview_plugin::{Plugin, PluginId, PluginStorage};
 use bitview_primitives::{Count, TypeIndex};
 use bitview_traversable::Traversable;
-use bitview_vecs::{CachedSeries, PerBlockCumulativeRolling};
+use bitview_vecs::{CachedSeries, Open, PerBlockCumulativeRolling};
 use bitview_primitives::{OutputType, Sats, UNDO_DEPTH, Version};
 use rayon::prelude::*;
 use vecdb::{Database, ReadMode, Rw, StorageMode};
@@ -32,6 +33,7 @@ use vecdb::{Database, ReadMode, Rw, StorageMode};
 use addr::{AddrStateVecs, AddressVecs};
 use balance::Balances;
 use compute::UnpublishedState;
+use days::Seen;
 use exposure::Exposure;
 use state::AddrStates;
 
@@ -42,13 +44,15 @@ const CAP_COUNT: usize = AmountRangeId::ALL.len();
 
 /// P2A has address-state lookups through [`Self::read_state`] but no metrics cohort.
 #[derive(Traversable, Plugin)]
-#[plugin(storage = STORAGE, aliases = exposure::aliases())]
+#[plugin(storage = STORAGE, aliases = exposure::aliases(), retired = addr::retired())]
 pub struct Vecs<M: StorageMode = Rw> {
     #[traversable(skip)]
     db: Database,
     live: M::WriteOnly<Option<LiveState<AddrStates>>>,
     unpublished_state: M::WriteOnly<Option<UnpublishedState>>,
     caps: M::WriteOnly<RealizedCaps<CAP_COUNT>>,
+    /// The addresses of the day open at the tip.
+    open_day: M::WriteOnly<Open<Seen>>,
     /// The balance tables, saved with the caps.
     tables: M::WriteOnly<StampedArray<u64, { state::TABLE_VALUES }>>,
     /// Two kinds of output are left out: P2A, which anyone can spend and so isn't counted as an

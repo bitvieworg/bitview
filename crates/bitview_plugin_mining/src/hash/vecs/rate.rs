@@ -1,15 +1,15 @@
 use bitview_primitives::{Hashrate, PartsPerMillionSigned32};
-use bitview_traversable::Traversable;
+use bitview_traversable::{State, Traversable};
 use bitview_vecs::{PerBlock, PercentPerBlock};
 use vecdb::{Rw, StorageMode};
 
-use super::HashRateSmaVecs;
+use super::{HashRateSmaVecs, NetworkRate};
 
 #[derive(Traversable)]
 pub struct RateVecs<M: StorageMode = Rw> {
     /// Network hash-rate estimate for the represented block, in hashes per
     /// second.
-    pub value: PerBlock<Hashrate, M>,
+    pub value: NetworkRate<M>,
     /// Arithmetic mean of the per-block network hash-rate estimates over a
     /// trailing duration; every block has equal weight.
     pub sma: HashRateSmaVecs<M>,
@@ -18,10 +18,10 @@ pub struct RateVecs<M: StorageMode = Rw> {
     /// stray from the network's rate by 8% on a typical day (one standard
     /// deviation) and by 13% or more one day in ten, so its peaks mark luck.
     #[traversable(lead = "Hash rate record: the most computing power miners have had so far, on the 7-day average.")]
-    pub ath: PerBlock<Hashrate, M>,
+    pub ath: PerBlock<Hashrate, State, M>,
     /// The 7-day average (hashrate_sma_1w) divided by its running all-time high
     /// (hashrate_ath), minus one. Zero marks an all-time high; negative values
     /// measure the drawdown below it.
     #[traversable(lead = "Hash rate drawdown: how far miners' computing power, on the 7-day average, is below the record, in percent.")]
-    pub drawdown: PercentPerBlock<PartsPerMillionSigned32, M>,
+    pub drawdown: PercentPerBlock<PartsPerMillionSigned32, State, M>,
 }

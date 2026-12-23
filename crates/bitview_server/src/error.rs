@@ -63,6 +63,7 @@ fn error_details(error: &QueryError) -> (StatusCode, ErrorCode) {
         QueryError::UnindexableDate => (StatusCode::NOT_FOUND, ErrorCode::UnindexableDate),
         QueryError::NoData => (StatusCode::NOT_FOUND, ErrorCode::NoData),
         QueryError::SeriesNotFound(_) => (StatusCode::NOT_FOUND, ErrorCode::SeriesNotFound),
+        QueryError::SeriesRetired { .. } => (StatusCode::NOT_FOUND, ErrorCode::SeriesRetired),
         QueryError::MempoolNotAvailable => (
             StatusCode::SERVICE_UNAVAILABLE,
             ErrorCode::MempoolNotAvailable,

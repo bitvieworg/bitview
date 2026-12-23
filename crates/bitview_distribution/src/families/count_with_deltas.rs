@@ -1,6 +1,6 @@
 use bitview_plugin_mappings::Vecs as MappingsVecs;
 use bitview_primitives::{Count, CountSigned, PartsPerMillionSigned64};
-use bitview_traversable::Traversable;
+use bitview_traversable::{State, Traversable};
 use bitview_vecs::{CachedSeries, LazyPerBlockWithDeltas, LazyWindowStartVec, shapes::Windows};
 use bitview_error::Result;
 use bitview_primitives::Version;
@@ -12,7 +12,7 @@ use super::import_stored;
 #[derive(Traversable)]
 pub struct CountWithDeltas<M: StorageMode = Rw> {
     #[traversable(flatten)]
-    count: LazyPerBlockWithDeltas<Count, CountSigned, PartsPerMillionSigned64>,
+    count: LazyPerBlockWithDeltas<Count, State, CountSigned, PartsPerMillionSigned64>,
     #[traversable(hidden)]
     pub stored: CachedSeries<Count, M>,
 }

@@ -12,7 +12,7 @@ pub use dependencies::Dependencies;
 use bitview_distribution::families::{CumulativeValue, Supply};
 use bitview_plugin::{Plugin, PluginId, PluginStorage};
 use bitview_primitives::Boolean;
-use bitview_traversable::Traversable;
+use bitview_traversable::{State, Traversable};
 use bitview_vecs::LazyPerBlock;
 use bitview_primitives::{Height, Version};
 use vecdb::{Database, PcoVec, Rw, StorageMode, UnaryTransform};
@@ -73,7 +73,7 @@ pub struct Vecs<M: StorageMode = Rw> {
     /// coinbase outputs of the blocks `is_patoshi` marks (`patoshi_outflow` above zero): until
     /// then, the last time any of that bitcoin moved. Null before the first such spend.
     #[traversable(lead = "Patoshi last outflow height: the last block, so far, that spent bitcoin the blocks is_patoshi marks mined; an estimate.")]
-    last_outflow_height: LazyPerBlock<Option<Height>, Height>,
+    last_outflow_height: LazyPerBlock<Option<Height>, State, Height>,
 }
 
 /// Reads the stored zero, never an outflow height, as none.

@@ -1,3 +1,4 @@
+use bitview_traversable::RunningTotal;
 use bitview_plugin_mappings::Vecs as MappingsVecs;
 use bitview_primitives::{PartsPerMillion32, PartsPerMillionSigned32};
 use bitview_vecs::{
@@ -14,7 +15,7 @@ impl Vecs {
         db: &Database,
         version: Version,
         mappings: &MappingsVecs,
-        subsidy_cents: &PerBlock<Cents>,
+        subsidy_cents: &PerBlock<Cents, RunningTotal>,
         supply: &supply::Vecs,
         realized_cap: &impl ReadableCloneableVec<Height, Cents>,
     ) -> Result<Self> {

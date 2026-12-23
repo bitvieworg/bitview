@@ -1,6 +1,6 @@
 use bitview_compute::{FixedRatio, NumericValue};
 use bitview_primitives::Percent;
-use bitview_traversable::Traversable;
+use bitview_traversable::{State, Traversable};
 use bitview_primitives::{Height, Version};
 use derive_more::{Deref, DerefMut};
 use vecdb::{DeltaRate, ReadableCloneableVec, VecValue};
@@ -11,7 +11,7 @@ use crate::{
 
 #[derive(Clone, Deref, DerefMut, Traversable)]
 pub struct LazyDeltaPercentFromHeight<S, B>(
-    pub PercentViews<LazyDeltaFromHeight<S, B, DeltaRate>, LazyPerBlock<Percent, B>>,
+    pub PercentViews<LazyDeltaFromHeight<S, B, DeltaRate>, LazyPerBlock<Percent, State, B>>,
 )
 where
     S: VecValue,

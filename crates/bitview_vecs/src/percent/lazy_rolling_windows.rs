@@ -1,5 +1,5 @@
 use bitview_compute::{FixedRatio, NumericValue};
-use bitview_traversable::Traversable;
+use bitview_traversable::{State, Traversable};
 use bitview_primitives::{Height, Version};
 use derive_more::{Deref, DerefMut};
 use schemars::JsonSchema;
@@ -10,7 +10,7 @@ use crate::{IndexSources, LazyPercentPerBlock, LazyRollingRatioVec, shapes::Wind
 /// Rolling-window percentage views: window ratios of cumulative numerator and denominator
 /// sources, or window averages of one cumulative source.
 #[derive(Clone, Deref, DerefMut, Traversable)]
-pub struct LazyPercentRollingWindows<B: FixedRatio>(pub Windows<LazyPercentPerBlock<B>>);
+pub struct LazyPercentRollingWindows<B: FixedRatio>(pub Windows<LazyPercentPerBlock<B, State>>);
 
 impl<B: FixedRatio> LazyPercentRollingWindows<B> {
     pub(crate) fn from_cumulative_ratio<S, D, F>(

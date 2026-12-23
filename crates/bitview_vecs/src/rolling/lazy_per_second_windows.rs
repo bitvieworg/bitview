@@ -1,5 +1,5 @@
 use bitview_primitives::{Count, PerSecond};
-use bitview_traversable::Traversable;
+use bitview_traversable::{State, Traversable};
 use bitview_primitives::Version;
 use derive_more::{Deref, DerefMut};
 
@@ -12,9 +12,8 @@ use crate::{
 pub struct LazyPerSecondWindows(
     /// Per-second average over a trailing window: the window's total
     /// count divided by its fixed duration in seconds. The divisor remains the
-    /// full duration before enough history exists. At time-period indexes, the
-    /// value is taken at the last block at or before the period's end.
-    pub Windows<LazyPerBlock<PerSecond, Count>>,
+    /// full duration before enough history exists.
+    pub Windows<LazyPerBlock<PerSecond, State, Count>>,
 );
 
 impl LazyPerSecondWindows {
@@ -23,7 +22,7 @@ impl LazyPerSecondWindows {
             name: &str,
             version: Version,
             source: &LazyRollingSumFromHeight<Count>,
-        ) -> LazyPerBlock<PerSecond, Count> {
+        ) -> LazyPerBlock<PerSecond, State, Count> {
             LazyPerBlock::from_resolutions::<CountPerSecond<SECONDS>>(
                 name,
                 version,

@@ -1,13 +1,19 @@
 use bitview_plugin_indexer::Indexer;
 use bitview_primitives::Count;
-use bitview_vecs::{IndexSources, LazyIndexedVec, LazyWindowStartVec, import_cached, shapes::Windows};
+use bitview_plugin_mappings::Vecs as MappingsVecs;
+use bitview_vecs::{LazyIndexedVec, LazyWindowStartVec, OpenPeriods, import_cached, shapes::Windows};
 use bitview_error::Result;
 use bitview_primitives::{FeeRate, Height, Sats, VSize, Version};
 use vecdb::{Database, ImportableVec, PcoVec, ReadableCloneableVec};
 
-use super::{EFFECTIVE_FEE_RATE, Vecs, ranges::Ranges};
+use super::{
+    EFFECTIVE_FEE_RATE,
+    Vecs,
+    ranges::Ranges,
+    vecs::{EffectiveFeeRate, Fee},
+};
 use crate::{
-    distribution::{PerTxDistribution, Ranking},
+    distribution::{CountedDistribution, RateDistribution},
     flagged::{Classified, Totals},
 };
 
@@ -22,13 +28,14 @@ impl Vecs {
         db: &Database,
         version: Version,
         indexer: &Indexer,
-        mappings: &IndexSources,
+        mappings: &MappingsVecs,
         window_starts: &Windows<&LazyWindowStartVec>,
         totals: Totals<
             '_,
             impl ReadableCloneableVec<Height, Count>,
             impl ReadableCloneableVec<Height, Sats>,
         >,
+        book: &OpenPeriods,
     ) -> Result<Self> {
         let fee_version = version + VERSION;
         let cpfp_role = |flag, kind| {
@@ -43,13 +50,29 @@ impl Vecs {
             )
         };
 
-        let fee = PerTxDistribution::import(
-            db,
-            "tx_fee",
-            fee_version,
-            mappings,
-            Ranking::Counted,
-        )?;
+        let fee = Fee {
+            tx: PcoVec::import(db, "tx_fee", fee_version)?,
+            distribution: CountedDistribution::import(
+                db,
+                "tx_fee",
+                fee_version,
+                mappings,
+                &mappings.height.tx_index_count,
+                // A block's coinbase pays no fee.
+                |_, fee, txs| (u64::from(txs) > 1).then_some(fee),
+                book,
+            )?,
+        };
+        let rate_version = fee_version + CHUNK_VERSION;
+        let effective_fee_rate = EffectiveFeeRate {
+            tx: PcoVec::import(db, EFFECTIVE_FEE_RATE, rate_version)?,
+            distribution: RateDistribution::import(
+                db,
+                EFFECTIVE_FEE_RATE,
+                rate_version,
+                book,
+            )?,
+        };
         let fee_rate = LazyIndexedVec::new(
             "tx_fee_rate",
             fee_version,
@@ -64,16 +87,10 @@ impl Vecs {
             coinbase_value: PcoVec::import(db, "coinbase_value", fee_version)?,
             fee,
             fee_rate,
-            effective_fee_rate: PerTxDistribution::import(
-                db,
-                EFFECTIVE_FEE_RATE,
-                fee_version + CHUNK_VERSION,
-                mappings,
-                Ranking::Weighted,
-            )?,
+            effective_fee_rate,
             cpfp_parent: cpfp_role("is_cpfp_parent", "cpfp_parent_tx")?,
             cpfp_child: cpfp_role("is_cpfp_child", "cpfp_child_tx")?,
-            ranges: Ranges::import(db, fee_version + CHUNK_VERSION, mappings, window_starts)?,
+            ranges: Ranges::import(db, rate_version, mappings, window_starts)?,
         })
     }
 }

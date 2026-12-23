@@ -2,8 +2,8 @@ use bitview_cohort::AmountRange;
 use bitview_compute::{day_closes, prepare_days, write_locked};
 use bitview_plugin_mappings::Vecs as MappingsVecs;
 use bitview_primitives::{Day1, Float};
-use bitview_traversable::Traversable;
-use bitview_vecs::{DayVec, OpenDayBook};
+use bitview_traversable::{State, Traversable};
+use bitview_vecs::{DayVec, OpenPeriods};
 use bitview_error::{OptionData, Result};
 use bitview_exit::Exit;
 use bitview_primitives::{Height, Version};
@@ -26,7 +26,7 @@ pub struct AmountGini<M: StorageMode = Rw> {
     #[traversable(
         lead = "Gini coefficient of UTXO amounts: how unevenly bitcoin is split among unspent outputs, from 0 (evenly) to 1 (a few hold nearly all)."
     )]
-    amount_gini: M::Stored<DayVec<Float>>,
+    amount_gini: M::Stored<DayVec<Float, State>>,
     #[traversable(skip)]
     day_of_height: ReadableBoxedVec<Height, Day1>,
     #[traversable(skip)]
@@ -38,7 +38,7 @@ impl AmountGini {
         db: &Database,
         version: Version,
         mappings: &MappingsVecs,
-        open_days: &OpenDayBook,
+        open_days: &OpenPeriods,
     ) -> Result<Self> {
         Ok(Self {
             amount_gini: DayVec::import(db, "utxo_amount_gini", version, open_days)?,
@@ -111,7 +111,7 @@ impl AmountGini {
         });
         for (day, close) in (first_day..).zip(closes) {
             let value = close.map_or(f64::NAN, |_| values.next().unwrap());
-            self.amount_gini.push_day(Float::from(value), day == last_day);
+            self.amount_gini.push_period(Float::from(value), day == last_day);
         }
         write_locked([&mut self.amount_gini], exit)
     }

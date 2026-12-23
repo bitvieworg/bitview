@@ -135,13 +135,13 @@ impl Query {
             .distribution;
 
         let means = |vec| bw.means(vec, FeeRate::or_zero);
-        let min = means(&frd.min.height)?;
+        let min = means(&frd.min)?;
         let p10 = means(&frd.p10.height)?;
         let p25 = means(&frd.p25.height)?;
         let median = means(&frd.median.height)?;
         let p75 = means(&frd.p75.height)?;
         let p90 = means(&frd.p90.height)?;
-        let max = means(&frd.max.height)?;
+        let max = means(&frd.max)?;
 
         Ok(bw
             .buckets

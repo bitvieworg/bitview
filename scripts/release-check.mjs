@@ -2,7 +2,8 @@
 //
 //   Did we break a promise? Everything the last release serves is still served: each name, unit, period, address,
 //   parameter and field, and each series' past by month, by day and by block. So is each name of the releases before it.
-//   Is it right? Bitcoin Core's own blocks and coins say the same, and the sums that must be exact are.
+//   Is it right? Bitcoin Core's own blocks and coins say the same, the sums that must be exact are, and no day answers with
+//   its last block's own number.
 //
 //   bun scripts/release-check.mjs SERVER [--last URL] [--cookie FILE] [--from N]
 //
@@ -17,7 +18,7 @@
 // goes on purpose needs a row in KNOWN.
 import { mkdtempSync, readFileSync, rmSync } from "node:fs";
 import { homedir, tmpdir } from "node:os";
-import { parseArgs } from "node:util";
+import { isDeepStrictEqual, parseArgs } from "node:util";
 import { $, sleep } from "bun";
 import { releases } from "../website/changes/changelog.js";
 
@@ -29,8 +30,6 @@ import { releases } from "../website/changes/changelog.js";
  */
 const KNOWN = [
   { times: 7, line: /^balance_\w+_transfer_volume_cumulative is/, why: "spending counted in the wrong balance band: deepdive/address-order" },
-  { times: 210, line: /^tx_fee_max by day1 is/, why: "a day's highest fee is its last block's: lead/period-values" },
-  { times: 459, line: /^active_address_count by day1 is/, why: "each block's addresses added up, not the day's: lead/period-values" },
   { times: 1, line: /^GET \/health answers \.service = brk is gone/, why: "meant: the service is named bitview, said under Breaking Changes" },
 ];
 
@@ -128,7 +127,7 @@ const blocks = async (heights) =>
 
 // ── Did we break a promise? ──
 
-/** @typedef {{ name: string, kind: string, type: string, indexes: string[] }} Series */
+/** @typedef {{ name: string, kind: string, type: string, accumulation: string, indexes: string[] }} Series */
 /** The series of a tree: the server's, or a client's. @param {any} node @param {Map<string, Series>} [found] */
 function catalog(node, found = new Map()) {
   if (typeof node.name === "string" && node.indexes) {
@@ -480,6 +479,54 @@ async function ends() {
   return "the first block and today's coins";
 }
 
+/** A day whose fees moved, its blocks, and how much of the usual distance is a jump. */
+const JUMPY = { date: "2023-11-23", first: 818_020, last: 818_166, jump: 0.5 };
+/** States that jump that day: they hold coins under an hour old, or stand on a price step between two prices. */
+const STATES = new Set([
+  "active_price_ratio_rarity_p80",
+  "age_over_4m_mobile_cost_basis_by_coin_p90",
+  "age_over_6m_cost_basis_by_coin_p40",
+  "age_over_6m_median_realized_price_ratio_rarity_p40",
+  "age_under_1h_capital_in_profit",
+  "age_under_1h_market_cap_in_profit",
+  "age_under_1h_supply_in_profit",
+  "age_under_1h_supply_in_profit_usd",
+  "age_under_4m_awake_realized_price_ratio_rarity_p90",
+  "age_under_4m_mobile_cost_basis_by_dollar_p20",
+  "awake_cost_basis_by_coin_p35",
+  "bedrock_awake_capital_floor_p99_5",
+  "cost_basis_by_dollar_p45",
+  "lth_awake_cost_basis_by_dollar_p60",
+  "lth_mobile_median_realized_price_rarity_p40",
+  "lth_mobile_median_realized_price_ratio_rarity_p40",
+  "realized_price_ratio_rarity_p80",
+]);
+/** How far it moves between neighbours, over how far between any two blocks. @param {number[]} row */
+function jump(row) {
+  let close = 0, any = 0;
+  for (let i = 1; i < row.length; i++) close += Math.abs(row[i] - row[i - 1]);
+  for (let i = 0; i < row.length; i++) for (let j = i + 1; j < row.length; j++) any += Math.abs(row[i] - row[j]);
+  return any && close / (row.length - 1) / (any / ((row.length * (row.length - 1)) / 2));
+}
+
+/**
+ * A series that answers a day with its last block's value says it is a state: something that lasts from one block to the
+ * next, like a supply. A number about one block only (its median fee) isn't. The compiler makes each series say how its
+ * blocks make a day (`PeriodWord`), but can't tell when it says wrong; the values can. On one day's blocks a state moves less
+ * between neighbours than between any two blocks, and a number about one block as much.
+ */
+async function states() {
+  const { date, first, last } = JUMPY, day = Date.parse(date) / DAY - FIRST_DAY;
+  // (A trailing window is left out: it says it ends at the day's last block, and its edge can jump.)
+  const levels = [...catalog(await get(`${SERVER}/api/series`)).values()].filter(({ name, accumulation, indexes }) => accumulation === "level" && !/_(24h|1w|1m|1y)(_|$)/.test(name) && indexes.includes("height") && indexes.includes("day1")).map(({ name }) => name);
+  const read = await values(SERVER, levels, "height", first, last + 1);
+  const jumps = levels.filter((name) => !STATES.has(name) && jump((read.get(name) ?? []).filter((value) => typeof value === "number")) > JUMPY.jump);
+  // (A count over the whole day jumps from block to block too, and rightly: its day isn't its last block.)
+  const days = await values(SERVER, jumps, "day1", day, day + 1);
+  for (const name of jumps) if (isDeepStrictEqual(read.get(name)?.at(-1), days.get(name)?.[0])) report(`${name} by day1`, `answers ${date} with its last block, and jumps from block to block: say how its blocks make a day, or add it to STATES if it is one`);
+  return `${levels.length} states on a day's blocks`;
+}
+
 // ── The code asked is the code released ──
 
 const { version: before } = await get(`${LAST}/health`), { version: running, indexed_height: tip } = await get(`${SERVER}/health`);
@@ -491,7 +538,7 @@ if (before === running) report(LAST, `runs ${before} too: it isn't on the last r
 
 const heights = Array.from({ length: Math.ceil((tip - 1_000 - FROM) / STEP) }, (_, n) => FROM + n * STEP);
 console.log(`${SERVER} (${running}) against ${LAST} (${before}, ${lastTag}) and Bitcoin Core, blocks ${FROM}, ${FROM + STEP}, ...`);
-const parts = await Promise.allSettled([promisesKept(heights), sums(heights), sampled(heights), replayed(), ends()].map(async (part) => {
+const parts = await Promise.allSettled([promisesKept(heights), sums(heights), sampled(heights), replayed(), ends(), states()].map(async (part) => {
   const what = await part;
   console.log(`asked: ${what}, ${(performance.now() / 1000).toFixed(0)} s`);
 }));

@@ -1,6 +1,6 @@
 use bitview_plugin_mappings::Vecs as MappingsVecs;
 use bitview_primitives::{Count, Float64, Hashrate, PartsPerMillion32, PoolSlug};
-use bitview_traversable::Traversable;
+use bitview_traversable::{State, Traversable};
 use bitview_vecs::{
     LazyCumulativeRolling, LazyCumulativeValuePerBlock, LazyIndexedVec, LazyPerBlock,
     LazyPercentPerBlock, LazyPercentRollingWindows, LazyRollingSumsAmountFromHeight,
@@ -48,13 +48,13 @@ pub struct PoolVecs {
     /// Estimated hash rate over a trailing window, in hashes per second: the pool's share of the
     /// window's blocks times the network hash-rate estimate for the same window.
     #[traversable(lead = "A pool's hash rate: a mining pool's computing power, estimated from the pool's share of blocks.")]
-    hashrate: Windows<LazyPerBlock<Hashrate>>,
+    hashrate: Windows<LazyPerBlock<Hashrate, State>>,
 }
 
 #[derive(Clone, Traversable)]
 #[traversable(client = "Share")]
 pub struct BlockShare {
-    pub cumulative: LazyPercentPerBlock<PartsPerMillion32>,
+    pub cumulative: LazyPercentPerBlock<PartsPerMillion32, State>,
     #[traversable(flatten)]
     pub windows: LazyPercentRollingWindows<PartsPerMillion32>,
 }
@@ -62,7 +62,6 @@ pub struct BlockShare {
 #[derive(Clone, Traversable)]
 pub struct Amount {
     /// Through the represented block, from genesis.
-    #[traversable(accumulation = Cumulative)]
     pub cumulative: LazyCumulativeValuePerBlock,
     pub sum: LazyRollingSumsAmountFromHeight,
 }
@@ -81,10 +80,10 @@ pub struct PoolFees {
 #[traversable(client = "Value")]
 pub struct FeesAvg {
     /// In BTC.
-    pub btc: LazyPerBlock<Bitcoin>,
+    pub btc: LazyPerBlock<Bitcoin, State>,
     /// In US dollars, each block's fees valued at its spot price: over the window's blocks from
     /// the first exchange price (block 74,641) on, undefined (null) before it.
-    pub usd: LazyPerBlock<Dollars>,
+    pub usd: LazyPerBlock<Dollars, State>,
 }
 
 fn share_from_genesis(height: Height, blocks: Count) -> PartsPerMillion32 {

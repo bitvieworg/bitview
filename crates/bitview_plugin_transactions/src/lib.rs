@@ -41,7 +41,7 @@ const STORAGE: PluginStorage = PluginStorage::new(PluginId::new("transactions"),
 pub const ID: PluginId = STORAGE.id();
 
 #[derive(Traversable, Plugin)]
-#[plugin(storage = STORAGE, aliases = fees::aliases())]
+#[plugin(storage = STORAGE, aliases = fees::aliases(), retired = distribution::retired())]
 pub struct Vecs<M: StorageMode = Rw> {
     #[traversable(skip)]
     db: Database,
@@ -51,7 +51,6 @@ pub struct Vecs<M: StorageMode = Rw> {
     pub count: PerBlockFullFromCumulative<Count16, M>,
     features: FeaturesVecs<M>,
     /// Transaction virtual size in vbytes: BIP-141 weight divided by four, rounded up.
-    #[traversable(lead = "Transaction size, in virtual bytes: the space a transaction takes in a block,")]
     vsize: VSizeVecs<M>,
     pub fees: FeesVecs<M>,
     inscription: InscriptionVecs<M>,

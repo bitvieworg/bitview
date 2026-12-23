@@ -1,6 +1,6 @@
 use bitview_compute::FixedRatio;
 use bitview_primitives::Percent;
-use bitview_traversable::Traversable;
+use bitview_traversable::{AtLastBlock, Traversable};
 use bitview_error::Result;
 use bitview_primitives::Version;
 use derive_more::{Deref, DerefMut};
@@ -10,11 +10,11 @@ use crate::{IndexSources, LazyPerBlock, PerBlock, ops::FixedToPercent, shapes::P
 
 /// Fixed-point storage and its one public view, as a percentage.
 #[derive(Deref, DerefMut, Traversable)]
-pub struct PercentPerBlock<B: FixedRatio, M: StorageMode = Rw>(
-    pub PercentViews<PerBlock<B, M>, LazyPerBlock<Percent, B>>,
+pub struct PercentPerBlock<B: FixedRatio, W: AtLastBlock, M: StorageMode = Rw>(
+    pub PercentViews<PerBlock<B, W, M>, LazyPerBlock<Percent, W, B>>,
 );
 
-impl<B: FixedRatio> PercentPerBlock<B> {
+impl<B: FixedRatio, W: AtLastBlock> PercentPerBlock<B, W> {
     pub fn import(
         db: &Database,
         name: &str,

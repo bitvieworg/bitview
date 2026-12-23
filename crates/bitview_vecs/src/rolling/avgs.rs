@@ -1,6 +1,6 @@
 use bitview_compute::{NumericValue, Quantity};
 use bitview_primitives::{CentsFract, SatsFract};
-use bitview_traversable::Traversable;
+use bitview_traversable::{State, Traversable};
 use bitview_primitives::{Bitcoin, Cents, Dollars, Height, Sats, Version};
 use derive_more::{Deref, DerefMut};
 use schemars::JsonSchema;
@@ -18,8 +18,7 @@ const VERSION: Version = Version::ONE;
 #[derive(Clone, Deref, DerefMut, Traversable)]
 pub struct RollingAvgs<A>(
     /// Arithmetic mean of the per-block values over the trailing window ending
-    /// at the represented block; each block has equal weight. At time-period
-    /// indexes, the value is taken at the last block at or before the period's end.
+    /// at the represented block; each block has equal weight.
     pub Windows<A>,
 );
 
@@ -30,8 +29,8 @@ pub type LazyRollingAvgFromHeight<T> = LazyDeltaFromHeight<T, <T as Quantity>::F
 pub type LazyRollingAvgAmountFromHeight = Value<
     LazyRollingAvgFromHeight<Sats>,
     PricedRollingAvgFromHeight<Cents>,
-    LazyPerBlock<Bitcoin, SatsFract>,
-    PricedAvgUsd<LazyPerBlock<Dollars, CentsFract>>,
+    LazyPerBlock<Bitcoin, State, SatsFract>,
+    PricedAvgUsd<LazyPerBlock<Dollars, State, CentsFract>>,
 >;
 
 pub type LazyRollingAvgsFromHeight<T> = RollingAvgs<LazyRollingAvgFromHeight<T>>;
@@ -41,7 +40,7 @@ impl<T> LazyRollingAvgsFromHeight<T>
 where
     T: NumericValue + JsonSchema + Quantity,
 {
-    pub(crate) fn new(
+    pub fn new(
         name: &str,
         version: Version,
         cumulative: &impl ReadableCloneableVec<Height, T>,

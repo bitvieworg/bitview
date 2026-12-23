@@ -1,4 +1,4 @@
-use bitview_traversable::Traversable;
+use bitview_traversable::{RunningTotal, Traversable};
 use bitview_error::Result;
 use bitview_exit::Exit;
 use bitview_primitives::{Cents, Height, Sats, Version};
@@ -9,11 +9,9 @@ use crate::{CumulativeState, IndexSources, LazyValueBlock, ValuePerBlock};
 #[derive(Traversable)]
 pub struct ValuePerBlockCumulative<M: StorageMode = Rw> {
     /// Value for the represented block.
-    #[traversable(accumulation = Flow)]
     pub block: LazyValueBlock,
     /// Cumulative value through the represented block.
-    #[traversable(accumulation = Cumulative)]
-    pub cumulative: ValuePerBlock<M>,
+    pub cumulative: ValuePerBlock<RunningTotal, M>,
     last_sats: M::WriteOnly<CumulativeState<Sats>>,
     last_cents: M::WriteOnly<CumulativeState<Cents>>,
 }

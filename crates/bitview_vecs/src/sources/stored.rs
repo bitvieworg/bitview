@@ -16,6 +16,10 @@ use crate::{IndexSources, RangeMapVec, read_sorted_optional};
 type HeightVec<T> = PcoVec<Height, T, Budgeted>;
 type DayCloses<T> = PcoVec<Day1, T>;
 
+/// A stored per-block series without day closes, for one whose periods aren't its last blocks'
+/// values: its day file is free for the day's own ([`crate::PeriodVec`]).
+pub type BlockSeries<T, M = Rw> = <M as StorageMode>::Stored<HeightVec<T>>;
+
 /// One stored per-block series and its shared, budgeted cache.
 pub type CachedSeries<T, M = Rw> = <M as StorageMode>::Stored<StoredSeries<T>>;
 

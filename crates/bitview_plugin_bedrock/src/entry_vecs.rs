@@ -1,5 +1,5 @@
 use bitview_plugin::SeriesAlias;
-use bitview_traversable::Traversable;
+use bitview_traversable::{State, Traversable};
 use bitview_vecs::{
     CachedSeries, IndexSources, LazyFiatPerBlock, LazyIndexedVec, LazyPerBlock,
     LazySpotValuePerBlock, SpotValue, import_cached,
@@ -28,7 +28,7 @@ pub struct EntryVecs<M: StorageMode = Rw> {
     /// of it weighted as the mode weighs it (all of it unweighted). With the remainder, the layers
     /// add up to the mode's capital. Null until a coin can be placed in the layer.
     #[traversable(lead = "Entry capital: what was paid for bitcoin held that last moved at a block")]
-    pub entry_capital: EntryLayers<LazyFiatPerBlock<Cents>>,
+    pub entry_capital: EntryLayers<LazyFiatPerBlock<Cents, State>>,
     #[traversable(hidden)]
     supply_stored: EntryLayers<CachedSeries<Sats, M>>,
     #[traversable(hidden)]
@@ -96,7 +96,7 @@ impl EntryVecs {
         version: Version,
         mappings: &IndexSources,
         spot_price: &ReadableBoxedVec<Height, Cents>,
-    ) -> (LazySpotValuePerBlock, LazyFiatPerBlock<Cents>) {
+    ) -> (LazySpotValuePerBlock, LazyFiatPerBlock<Cents, State>) {
         let version = version + ENTRY_VERSION;
         let sats = sum(
             &format!("{}_sum", supply_id(name, layer)),
@@ -221,7 +221,7 @@ fn capital_view(
     version: Version,
     source: &impl ReadableCloneableVec<Height, Cents>,
     mappings: &IndexSources,
-) -> LazyFiatPerBlock<Cents> {
+) -> LazyFiatPerBlock<Cents, State> {
     LazyFiatPerBlock::from_cents_source(
         &format!("{name}_entry_capital_{layer}"),
         version,

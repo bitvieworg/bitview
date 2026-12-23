@@ -4,7 +4,7 @@ use std::{
     sync::Arc,
 };
 
-use bitview_catalog::{SeriesAlias, TreeNode};
+use bitview_catalog::{Retired, SeriesAlias, TreeNode};
 use bitview_plugin::PluginSet;
 use bitview_primitives::{Accumulation, Index, SeriesName};
 use bitview_traversable::Traversable;
@@ -57,6 +57,8 @@ pub struct SeriesRegistry<'a> {
     aliases: FxHashMap<Box<str>, &'a str>,
     /// Every alias, its path from the catalog's root.
     alias_places: Vec<SeriesAlias>,
+    /// What each retired id or period answers, by the id asked for (see [`Retired`]).
+    retired: FxHashMap<Box<str>, Box<str>>,
 }
 
 impl<'a> SeriesRegistry<'a> {
@@ -76,6 +78,7 @@ impl<'a> SeriesRegistry<'a> {
         };
         let mut metadata = Vec::new();
         let mut aliases = Vec::new();
+        let mut retired = Vec::new();
         plugins.for_each_plugin(&mut |plugin| {
             // Hidden vecs too: a series served through a view over one, a running total's say, is stored in its table.
             plugin.for_each_exportable(&mut |vec| builder.tables.extend(vec.region_names()));
@@ -91,9 +94,12 @@ impl<'a> SeriesRegistry<'a> {
                 }
                 alias
             }));
+            retired.extend(plugin.retired());
         });
 
-        Self::finish_build(builder, catalog, metadata, aliases)
+        let mut registry = Self::finish_build(builder, catalog, metadata, aliases);
+        registry.retired = registry.retired_answers(&retired);
+        registry
     }
 
     fn finish_build(
@@ -113,30 +119,49 @@ impl<'a> SeriesRegistry<'a> {
         } = builder.resolve();
         // An id two plugins publish at one index takes its metadata (description, accumulation
         // and unit) from the plugin serving it alone, its fields saying nothing included: a
-        // copy elsewhere documents nothing. An id spanning plugins through different indexes must
-        // carry the same.
+        // copy elsewhere documents nothing, but how it makes the periods it alone serves. An id
+        // spanning plugins through different indexes must carry the same.
         let mut series_metadata = BTreeMap::new();
+        let mut copies_periods = BTreeMap::new();
         for (db, plugin_metadata) in metadata_by_plugin {
             for (series, fragments) in plugin_metadata {
                 if collided.get(series).is_some_and(|&served_by| served_by != db) {
+                    if !excluded.contains(&(series, db))
+                        && let Some(rule) = bitview_traversable::split_metadata(&fragments).period
+                    {
+                        copies_periods.insert(series, rule);
+                    }
                     continue;
                 }
                 match series_metadata.entry(series) {
                     btree_map::Entry::Vacant(entry) => {
                         entry.insert(fragments);
                     }
-                    btree_map::Entry::Occupied(entry) => {
+                    btree_map::Entry::Occupied(mut entry) => {
+                        let same = bitview_traversable::join_metadata(entry.get_mut(), &fragments);
                         debug_assert!(
-                            bitview_traversable::same_metadata(entry.get(), &fragments),
+                            same,
                             "Conflicting descriptions, accumulations or units for series {series}"
                         );
                     }
                 }
             }
         }
+        for (series, rule) in copies_periods {
+            if let Some(fragments) = series_metadata.get_mut(series)
+                && bitview_traversable::split_metadata(fragments).period.is_none()
+            {
+                fragments.push(bitview_traversable::MetadataFragment::Period(rule));
+            }
+        }
         let mut interned_descriptions = BTreeMap::<_, Arc<str>>::new();
         let mut interned_units = BTreeMap::<_, Arc<str>>::new();
         let mut descriptions = BTreeMap::new();
+        // The series published by period, until each says how its blocks make one.
+        let mut unsaid = (builder.by_series.iter())
+            .filter(|(_, series)| series.indexes().any(|index| index.is_period()))
+            .map(|(&name, _)| name)
+            .collect::<BTreeSet<_>>();
         for (series, fragments) in series_metadata {
             let Some(entry) = builder.by_series.get_mut(series) else {
                 debug_assert!(false, "Metadata references unknown series: {series}");
@@ -144,14 +169,15 @@ impl<'a> SeriesRegistry<'a> {
             };
             let bitview_traversable::Metadata {
                 description: mut fragments,
+                period,
                 accumulation,
                 unit,
                 priced,
             } = bitview_traversable::split_metadata(&fragments);
-            if let Some(at_periods) = accumulation.at_periods()
-                && entry.indexes().any(|index| index.is_period())
+            if let Some(rule) = period
+                && unsaid.remove(series)
             {
-                fragments.push(bitview_traversable::Fragment::Detail(at_periods));
+                fragments.push(bitview_traversable::Fragment::Detail(rule.sentence));
             }
             entry.accumulation = accumulation;
             entry.unit = unit.map(|unit| interned_units.entry(unit).or_insert_with(|| Arc::from(unit)).clone());
@@ -166,6 +192,11 @@ impl<'a> SeriesRegistry<'a> {
                 .clone();
             descriptions.insert(series, description);
         }
+        debug_assert!(
+            unsaid.is_empty(),
+            "published by period without saying how blocks make one (give the field a `PeriodWord`, \
+             as `#[traversable(period = State)]`): {unsaid:?}"
+        );
         catalog.set_descriptions(&descriptions);
         catalog.for_each_leaf_mut(&mut |leaf| {
             let name = leaf.leaf.name.as_str();
@@ -276,7 +307,33 @@ impl<'a> SeriesRegistry<'a> {
             alias_places: (alias_places.into_iter())
                 .filter(|alias| !alias.path.is_empty())
                 .collect(),
+            retired: FxHashMap::default(),
         }
+    }
+
+    /// Each retired id's answer, checked: what it says to ask for instead is served.
+    fn retired_answers(&self, retired: &[Retired]) -> FxHashMap<Box<str>, Box<str>> {
+        let mut answers = FxHashMap::default();
+        for entry in retired {
+            let name = entry.name.as_str();
+            for (_, series, index) in &entry.instead {
+                debug_assert!(
+                    self.series(series).is_some_and(|series| series.indexes().any(|at| at == *index)),
+                    "retired series {name} names {series} by {}, which isn't served",
+                    index.name()
+                );
+            }
+            let earlier = answers.insert(Box::from(name), entry.answer().into_boxed_str());
+            debug_assert!(earlier.is_none(), "retired series {name} is declared twice");
+        }
+        answers
+    }
+
+    /// What became of a released id, or of a series' periods (asked by an alias too), the words
+    /// after it: `None` for any other name.
+    pub(crate) fn retired(&self, name: &str) -> Option<&str> {
+        let name = self.canonical(name).unwrap_or(name);
+        self.retired.get(name).map(AsRef::as_ref)
     }
 
     /// Each alias's id with its target's, checked: an alias is one step from a served series. Its

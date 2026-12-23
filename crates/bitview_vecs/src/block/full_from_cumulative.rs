@@ -1,5 +1,5 @@
 use bitview_compute::{NumericValue, Quantity};
-use bitview_traversable::Traversable;
+use bitview_traversable::{RunningTotal, Traversable};
 use bitview_error::Result;
 use bitview_exit::Exit;
 use bitview_primitives::{Height, Version};
@@ -19,11 +19,9 @@ where
     T: NumericValue + JsonSchema + Quantity,
 {
     /// Value for the represented block.
-    #[traversable(accumulation = Flow)]
     pub block: LazyFlow<T::Sum>,
     /// Cumulative value through the represented block.
-    #[traversable(accumulation = Cumulative)]
-    pub cumulative: LazyPerBlock<T::Sum>,
+    pub cumulative: LazyPerBlock<T::Sum, RunningTotal>,
     #[traversable(flatten)]
     pub rolling: RollingComplete<T, M>,
 }

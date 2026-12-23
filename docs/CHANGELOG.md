@@ -99,6 +99,43 @@ All notable changes to Bitview will be documented in this file.
 
 #### Series values
 
+A value offered for a day, a week, a month or a year is now true for it, or it isn't offered. Whoever asks for something
+that is gone reads in the error what to ask for instead (`series_retired`, or `series_unsupported_index` where only a
+period is gone).
+
+- `active_address_count`, `sending_address_count`, `receiving_address_count` and `bidirectional_address_count`, and
+  each address type's (`{type}_{active,sending,receiving,bidirectional}_address_count`), are by `day1` the number of
+  different addresses of the day. They added up the blocks' counts, so an address used in three blocks counted three
+  times: 21 December 2026 reads 599,225 active addresses, not 937,743. By block they are unchanged; the other periods are
+  gone.
+- Four other counts of different addresses made the same mistake and answer by block only:
+  `{reactivated,active_reused,active_respent,active_exposed}_address_count`, and each address type's
+  (`{type}_{reactivated,active_reused,active_respent,active_exposed}_address_count`).
+- The running totals of these eight counts, and their sums over a day, a week, a month and a year, made it too and are
+  gone, 280 series: `{active,sending,receiving,bidirectional}_address_count_{cumulative,sum_24h,sum_1w,sum_1m,sum_1y}`,
+  `{reactivated,active_reused,active_respent,active_exposed}_address_count_{cumulative,sum_24h,sum_1w,sum_1m,sum_1y}`
+  and each address type's
+  (`{type}_{active,sending,receiving,bidirectional}_address_count_{cumulative,sum_24h,sum_1w,sum_1m,sum_1y}`,
+  `{type}_{reactivated,active_reused,active_respent,active_exposed}_address_count_{cumulative,sum_24h,sum_1w,sum_1m,sum_1y}`).
+  The averages per block are unchanged. The counts themselves have the `accumulation` `level`, not `flow`: they don't
+  add up.
+- `tx_fee_min`, `tx_fee_max`, `tx_vsize_min` and `tx_vsize_max` are the lowest and highest of all the period's
+  transactions, at every period. They were the last block's alone: on 23 November 2023 the highest fee reads
+  8,365,497,568 sats, not 2,269,760. A block with only its coinbase has no fee and is left out; a period without a
+  transaction, or for fees without a payment, reads null. By block they are unchanged.
+- The 10th, 25th, 50th (median), 75th and 90th percentiles of fees, sizes and fee rates
+  (`tx_fee_{p10,p25,median,p75,p90}`, `tx_vsize_{p10,p25,median,p75,p90}` and
+  `tx_effective_fee_rate_{p10,p25,median,p75,p90}`) are counted over every transaction of the day, week, month or year,
+  exactly. They too were the last block's alone. A period without a payment reads 0 for those of fees and null for those
+  of fee rates, as a block without one does. By block they are unchanged; the other periods are gone.
+- `tx_effective_fee_rate_low_estimate` and `tx_effective_fee_rate_high_estimate` answer by block only: they are read
+  from the order of one block's transactions.
+- `block_interval` answers by block only: over a day the times between blocks added up to the day itself. Its averages
+  over a day, a week, a month or a year are unchanged.
+- `hashrate` by a period longer than a day, or by epoch, is the rate over the whole period: the work done between the
+  last block before it and its last block, divided by the time between them. It was the last 24 hours' alone: 2021 reads
+  145.2 EH/s, not 179.8. A period younger than a day still shows the last 24 hours. By block and by period up to a day,
+  it is unchanged, and so are its averages, the hash price and the pools' hash rates.
 - Changed definition: "in profit" and "in loss" within 5% of the price (`*_density_in_{profit,loss}`, 84 series) are
   split at the exact price, as in each group's share of supply in profit. They were split at the price rounded to four
   significant digits, so for coins under six months old the part just in profit could exceed all that is in profit:
@@ -208,6 +245,10 @@ All notable changes to Bitview will be documented in this file.
 
 ### New Features
 
+- Studio: each day's different active addresses, for all addresses and by type (Addresses, Count, Active).
+- Studio: the charts of fees, transaction sizes and fee rates show every transaction of the day, week, month or year,
+  where they showed its last block's alone, and start with the median. The fee rates' lowest and highest are no longer
+  drawn: they are estimates, made for one block at a time.
 - Block audits as text files: `GET /api/server/audits/{start}` gives the audits a server recorded itself of 100 blocks,
   one tab-separated line each, with the server that observed them. Put such a file in another server's
   `<bitviewdir>/mempool/audit-imports/`, or back in the same one after losing its data, and it takes the audits it lacks:
@@ -388,15 +429,15 @@ All notable changes to Bitview will be documented in this file.
 - Series search: a word typed in full finds the series whose description holds it before the names it only starts.
   "transaction", "transaction count" and "transaction fees" answered with one mining pool, Transaction Coin Mining; they
   answer with the whole chain's series. A word typed partway ("diff") answers as before. Studio's search does the same.
-- Address activity counts (active, sending, receiving, both, reactivated, and active addresses that are reused, respent or
-  exposed; each address type's too) say in their first sentence that a daily or longer total counts an address once for
-  every block it was active in, not unique addresses. No value changes. "daily active addresses" and "unique active
-  addresses" find `active_address_count`.
+- "daily active addresses" and "unique active addresses" find `active_address_count`.
 - MCP: `search` and `fetch` title a series with what its number is and whose. `age_10y_to_12y_awake_supply` was titled "Coins
   last moved 10 to 12 years ago.", which reads as all of those coins, not their awake part.
 - `price` says how close its estimates are to exchange prices, for a block and for a day's close.
-- The statistics of a block's transactions (`tx_fee_median`, `tx_vsize_max`, `tx_effective_fee_rate_p90` and 18 more) say
-  in their first sentence that by day or longer they are the last block's, not the whole period's. No value changes.
+- Every series that answers by period says how its blocks make one: their total, the last block's value, the highest or
+  lowest of them, or a count over the whole period. A trailing window says so too: `sopr_24h` by month is the last 24
+  hours at the month's end.
+- The largest pools' block counts (`top_{1..6}_pools_block_count` and `top_{1..6}_pools_antpool_group_as_one_block_count`)
+  have the `accumulation` `level`, not `flow`: each day ranks its pools anew, so the days don't add up. No value changes.
 - About's links that stand alone were hard to tap on a phone; each now takes a finger's height, with the page looking as before.
 - Sponsors' “X” link was one letter wide and hard to tap; the sign-off's links now take a finger's size, with the line looking as before.
 - Trail was a small stamp in an empty screen on upright iPads, a 13-inch split view and the open iPhone Duo held upright; they now take the phone's full-screen layout. On a phone or closed Duo on its side, the colour key and menus no longer print over the date.
@@ -458,7 +499,7 @@ All notable changes to Bitview will be documented in this file.
   estimate, a count of the blocks found in a day, which strays from the network's rate by 8% on a typical day (one
   standard deviation) and by 13% or more one day in ten, so the high marked a lucky day: 1,365.6 EH/s on
   2025-09-20, where the 7-day average peaked at 1,152.5 EH/s on 2025-10-19. At block 980,728 `hashrate_ath` is
-  1,152.5 EH/s, not 1,365.6, and `hashrate_drawdown` −16.5%, not −40.7%. `hashrate` and its averages are unchanged.
+  1,152.5 EH/s, not 1,365.6, and `hashrate_drawdown` −16.5%, not −40.7%. The averages of `hashrate` are unchanged.
 
 ## [v2026.12.2](https://github.com/bitvieworg/bitview/releases/tag/v2026.12.2) - 2026-12-21
 

@@ -1,6 +1,6 @@
 use bitview_compute::{FixedRatio, NumericValue};
 use bitview_primitives::{Count, PartsPerMillion32};
-use bitview_traversable::Traversable;
+use bitview_traversable::{State, Traversable};
 use bitview_primitives::{Height, Version};
 use vecdb::{BinaryTransform, ReadableCloneableVec, UnaryTransform};
 
@@ -52,7 +52,7 @@ pub struct LazyPercentCumulativeRolling<B: FixedRatio> {
     /// Numerator and denominator accumulated from the first block through the
     /// represented block.
     #[traversable(flatten)]
-    cumulative: LazyPercentPerBlock<B>,
+    cumulative: LazyPercentPerBlock<B, State>,
     #[traversable(flatten)]
     rolling: LazyPercentRollingWindows<B>,
 }

@@ -1,5 +1,5 @@
 use bitview_primitives::{BoundedRatio, NullableCount, Percent, Ratio};
-use bitview_traversable::Traversable;
+use bitview_traversable::{Lowest, State, Traversable, Whole};
 use bitview_vecs::{CachedSeries, DayVec, LazyPerBlock, Price};
 use bitview_primitives::Cents;
 use vecdb::{AnyStoredVec, Rw, StorageMode, WritableVec};
@@ -23,43 +23,43 @@ pub struct MeasureVecs<M: StorageMode = Rw> {
     /// are the high tail of its shares in loss: each is the complement of the loss threshold at
     /// the matching rank (95th is 5th), over the same history (the represented block excluded).
     #[traversable(lead = "Thin-profit threshold: the share of holdings in profit that few earlier blocks were below,")]
-    pub in_profit_share_threshold: ProfitPercentiles<LazyPerBlock<Percent, BoundedRatio>>,
+    pub in_profit_share_threshold: ProfitPercentiles<LazyPerBlock<Percent, State, BoundedRatio>>,
     /// Historical share in loss that Bedrock treats as a stressed condition for this version: a
     /// nearest-rank percentile of the version's finite block shares in loss from the first
     /// halving (block 210,000) to the block before the represented one, over as many as there are:
     /// all seven from block 210,001, while the represented block has a share.
     #[traversable(lead = "Loss threshold: the share of holdings in loss that most earlier blocks were below,")]
-    pub in_loss_share_threshold: Percentiles<LazyPerBlock<Percent, BoundedRatio>>,
+    pub in_loss_share_threshold: Percentiles<LazyPerBlock<Percent, State, BoundedRatio>>,
     /// The blocks from the first halving (block 210,000) to the one before the represented one
     /// whose share in loss was at or beyond the threshold, as it stands at the represented block.
     /// Null where the threshold is.
     #[traversable(lead = "Blocks beyond the loss threshold: how many earlier blocks had a share of holdings in loss at or above the level most blocks stayed under,")]
-    pub in_loss_share_threshold_block_count: Percentiles<LazyPerBlock<NullableCount>>,
+    pub in_loss_share_threshold_block_count: Percentiles<LazyPerBlock<NullableCount, State>>,
     /// How many of the version's thresholds the block's share in loss is at or beyond, 0 to 7:
     /// in the rock from 1. Null where the 95th-percentile threshold is.
     #[traversable(lead = "Bedrock depth: how many of Bedrock's seven loss thresholds the share in loss has reached. At 0, losses are within the usual.")]
-    pub in_loss_share_depth: LazyPerBlock<NullableCount>,
+    pub in_loss_share_depth: LazyPerBlock<NullableCount, State>,
     /// The part of the version's prior finite block shares in loss at or beyond the day's close
     /// (its last block, UTC), over the history the thresholds use: at most 0.01 when the close's
     /// share in loss is at or beyond the 99th-percentile threshold; so for the others. Null until
     /// that history holds a block before the close.
     #[traversable(lead = "Profit rank: the part of earlier blocks with a share of holdings in profit as small as at the day's last block, or smaller.")]
-    pub in_profit_share_rank: M::Stored<DayVec<Ratio>>,
+    pub in_profit_share_rank: M::Stored<DayVec<Ratio, State>>,
     /// The day's lowest share in profit: 100% less the highest share in loss among its blocks
     /// (UTC), at the first block to reach it. Null on a day without a share.
     #[traversable(lead = "Profit low: the day's lowest share of holdings in profit.")]
-    pub in_profit_share_low: M::Stored<DayVec<Percent>>,
+    pub in_profit_share_low: M::Stored<DayVec<Percent, Lowest>>,
     /// The day's deepest block's profit rank, as it stood at that block: the part of the version's
     /// prior finite block shares in loss, over the history the thresholds use, at or beyond that
     /// block's. Null until that history holds a block before it.
     #[traversable(lead = "Profit low rank: the part of earlier blocks with a share of holdings in profit as small as the day's lowest, or smaller.")]
-    pub in_profit_share_low_rank: M::Stored<DayVec<Ratio>>,
+    pub in_profit_share_low_rank: M::Stored<DayVec<Ratio, Whole>>,
     #[traversable(flatten)]
     /// Bedrock maps the version's historically stressed shares in loss onto the represented
     /// block's UTXO creation prices, weighted by the mode and counted in the version's measure,
     /// to estimate lower price bands. A UTXO's creation price is Bitcoin's spot price when that
     /// output was created.
-    pub prices: PriceBands<Price<LazyPerBlock<Cents>>>,
+    pub prices: PriceBands<Price<LazyPerBlock<Cents, State>>>,
     #[traversable(flatten)]
     pub entry: EntryVecs<M>,
     #[traversable(hidden)]

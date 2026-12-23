@@ -6,7 +6,7 @@ use bitview_distribution::{
 use bitview_plugin::ImportContext as PluginImportContext;
 use bitview_plugin_mappings::Vecs as MappingsVecs;
 use bitview_plugin_price::Vecs as PriceVecs;
-use bitview_vecs::{LazyWindowStartVec, PerBlockCumulativeRolling, shapes::Windows};
+use bitview_vecs::{LazyWindowStartVec, Open, OpenPeriods, PerBlockCumulativeRolling, shapes::Windows};
 use bitview_error::Result;
 use bitview_primitives::{Height, Sats, Version};
 use vecdb::ReadableCloneableVec;
@@ -26,9 +26,18 @@ impl Vecs {
         prices: &PriceVecs,
         totals: ShareTotals<'_>,
         exposed_supply: &impl ReadableCloneableVec<Height, Sats>,
+        open_periods: &OpenPeriods,
     ) -> Result<Self> {
         STORAGE.import_with_recovery(context, || {
-            Self::import_inner(context, mappings, windows, prices, totals, exposed_supply)
+            Self::import_inner(
+                context,
+                mappings,
+                windows,
+                prices,
+                totals,
+                exposed_supply,
+                open_periods,
+            )
         })
     }
 
@@ -39,6 +48,7 @@ impl Vecs {
         prices: &PriceVecs,
         totals: ShareTotals<'_>,
         exposed_supply: &impl ReadableCloneableVec<Height, Sats>,
+        open_periods: &OpenPeriods,
     ) -> Result<Self> {
         let db = STORAGE.open_database(context, 20_000_000)?;
         let caps = RealizedCaps::import_caps(&db, SAVED_CHECKPOINTS)?;
@@ -52,6 +62,7 @@ impl Vecs {
             mappings,
             windows,
             spot: &spot,
+            open_periods,
         };
         let all = Box::new(AddressVecs::import(&ctx, "")?);
         let types = Box::new(AddressType::try_from_fn(|id| {
@@ -96,6 +107,7 @@ impl Vecs {
             live: None,
             unpublished_state: None,
             caps,
+            open_day: Open::default(),
             tables,
             all,
             supply,

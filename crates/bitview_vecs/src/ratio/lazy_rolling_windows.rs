@@ -1,5 +1,5 @@
 use bitview_compute::{FixedRatio, NumericValue};
-use bitview_traversable::Traversable;
+use bitview_traversable::{State, Traversable};
 use bitview_primitives::{Height, Version};
 use derive_more::{Deref, DerefMut};
 use vecdb::{BinaryTransform, ReadableCloneableVec};
@@ -7,7 +7,7 @@ use vecdb::{BinaryTransform, ReadableCloneableVec};
 use crate::{IndexSources, LazyRatioPerBlock, LazyRollingRatioVec, shapes::Windows};
 
 #[derive(Clone, Deref, DerefMut, Traversable)]
-pub struct LazyRatioRollingWindows<R: FixedRatio>(pub Windows<LazyRatioPerBlock<R>>);
+pub struct LazyRatioRollingWindows<R: FixedRatio>(pub Windows<LazyRatioPerBlock<R, State>>);
 
 impl<R: FixedRatio> LazyRatioRollingWindows<R> {
     /// `F(source, operand)` of two cumulative sources' window totals; `source` is read first.

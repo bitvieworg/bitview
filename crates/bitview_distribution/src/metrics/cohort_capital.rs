@@ -1,7 +1,7 @@
 use bitview_primitives::leads;
 use bitview_plugin_mappings::Vecs as MappingsVecs;
 use bitview_primitives::{PartsPerMillion32, PartsPerMillionSigned64};
-use bitview_traversable::Traversable;
+use bitview_traversable::{State, Traversable};
 use bitview_vecs::{
     CachedSeries, LazyFiatPerBlock, LazyIndexedVec, LazyPercentPerBlock,
     LazyRollingDeltasFiatFromHeight, LazyWindowStartVec, ops::Quotient, shapes::Windows,
@@ -23,13 +23,13 @@ pub struct CapitalViews {
     #[traversable(
         lead = leads::CAPITAL
     )]
-    total: LazyFiatPerBlock<Cents>,
+    total: LazyFiatPerBlock<Cents, State>,
     /// Realized cap: the sum of each unspent output's BTC value times the spot price when it was
     /// created.
     #[traversable(
         lead = leads::REALIZED_CAP
     )]
-    realized_cap: LazyFiatPerBlock<Cents>,
+    realized_cap: LazyFiatPerBlock<Cents, State>,
     /// Change in the cohort's capital over a trailing window.
     #[traversable(lead = leads::CAPITAL_CHANGE)]
     delta: LazyRollingDeltasFiatFromHeight<Cents, CentsSigned, PartsPerMillionSigned64>,
@@ -37,7 +37,7 @@ pub struct CapitalViews {
     /// balance bands, all addresses'. Across UTXO age ranges, these shares are the realized cap
     /// HODL waves. Undefined (null) while that capital is zero.
     #[traversable(lead = leads::CAPITAL_SHARE)]
-    share: LazyPercentPerBlock<PartsPerMillion32>,
+    share: LazyPercentPerBlock<PartsPerMillion32, State>,
 }
 
 impl CapitalViews {

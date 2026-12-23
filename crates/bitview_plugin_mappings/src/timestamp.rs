@@ -3,7 +3,7 @@ use bitview_primitives::{
     Day1, Day3, DifficultyEpoch, HalvingEpoch, Hour1, Hour4, Hour12, Minute10, Minute30, Month1,
     Month3, Month6, Week1, Year1, Year10, with_resolution_fields,
 };
-use bitview_traversable::Traversable;
+use bitview_traversable::{Start, Traversable};
 use bitview_vecs::{IndexSources, RangeMapVec, shapes::PerResolution};
 use bitview_error::Result;
 use bitview_exit::Exit;
@@ -37,7 +37,7 @@ macro_rules! define_timestamps {
             /// difficulty epoch, its first block's header time.
             #[deref]
             #[deref_mut]
-            #[traversable(flatten)]
+            #[traversable(flatten, period = Start)]
             pub period_start: PerResolution<
                 $(IndexVec<$index, Timestamp, RangeMapVec<$index, Height>>,)*
                 $(BoundaryTimestampVec<$epoch_index>,)*

@@ -1,6 +1,6 @@
 use bitview_compute::{Retained, SortedWindow};
 use bitview_primitives::{DollarDaysPerCoin, Float, Float64};
-use bitview_traversable::Traversable;
+use bitview_traversable::{RunningTotal, State, Traversable};
 use bitview_vecs::{LazyPerBlock, PerBlock, PricedPerBlockCumulativeRolling};
 use bitview_primitives::Height;
 use vecdb::{PcoVec, Rw, StorageMode};
@@ -12,20 +12,19 @@ pub struct Vecs<M: StorageMode = Rw> {
     /// higher values mean it is more expensive. Undefined (null) when the HODL
     /// bank is zero.
     #[traversable(lead = "Reserve Risk: the price divided by what holders have passed up by not selling, as a model counts it. Low when the price is low for how long coins have been kept.")]
-    pub value: LazyPerBlock<Float, Float64>,
+    pub value: LazyPerBlock<Float, State, Float64>,
     /// HODL bank: for each block, spot price in USD minus the median of `vocdd_sum_24h` over the
     /// blocks of the last 30 days, times the days since the previous block (on monotonic
     /// timestamps), added up since the start. VOCDD is coin days destroyed, at the price of the
     /// day, per bitcoin in circulation. The bank represents the model's accumulated holder reserve
     /// and is the denominator of Reserve Risk.
     #[traversable(
-        lead = "HODL bank: what long-term holders have given up, in all, by not spending.",
-        accumulation = Cumulative
+        lead = "HODL bank: what long-term holders have given up, in all, by not spending."
     )]
-    pub hodl_bank: LazyPerBlock<Float, Float64>,
+    pub hodl_bank: LazyPerBlock<Float, RunningTotal, Float64>,
     /// The HODL bank's running sum at double precision, continued block after block.
     #[traversable(hidden)]
-    pub(crate) hodl_bank_sum: PerBlock<Float64, M>,
+    pub(crate) hodl_bank_sum: PerBlock<Float64, RunningTotal, M>,
     /// Supply-adjusted value of coin days destroyed (VOCDD): spot price in USD
     /// multiplied by the block's coin days destroyed and divided by circulating
     /// supply in BTC. Reported in USD-days per BTC of circulating supply. Returns

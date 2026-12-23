@@ -41,13 +41,13 @@ impl ComputePlugin for Vecs {
         let prices = &price.spot.cents.height;
         let rates = &transactions.fees.effective_fee_rate.distribution;
         let rates = [
-            &rates.min.height,
+            &rates.min,
             &rates.p10.height,
             &rates.p25.height,
             &rates.median.height,
             &rates.p75.height,
             &rates.p90.height,
-            &rates.max.height,
+            &rates.max,
         ];
         let amounts = &transactions.fees.fee.distribution;
         let amounts = [

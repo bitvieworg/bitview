@@ -259,7 +259,7 @@ ExchangeRates = dict
 # `not_found` (404), `unavailable` (503; `Retry-After` when transient), `timeout` (504), `internal`
 # (other 5xx).
 ErrorType = Literal["invalid_request", "not_found", "unavailable", "timeout", "internal"]
-ErrorCode = Literal["not_found", "invalid_address", "invalid_network", "unsupported_type", "no_series", "series_unsupported_index", "weight_exceeded", "too_many_utxos", "limit_exceeded", "unknown_after_txid", "unknown_address", "unknown_txid", "unknown_pool", "out_of_range", "unindexable_date", "no_data", "series_not_found", "mempool_not_available", "state_updating", "internal_error", "bad_request", "overloaded", "timeout", "method_not_allowed"]
+ErrorCode = Literal["not_found", "invalid_address", "invalid_network", "unsupported_type", "no_series", "series_unsupported_index", "weight_exceeded", "too_many_utxos", "limit_exceeded", "unknown_after_txid", "unknown_address", "unknown_txid", "unknown_pool", "out_of_range", "unindexable_date", "no_data", "series_not_found", "series_retired", "mempool_not_available", "state_updating", "internal_error", "bad_request", "overloaded", "timeout", "method_not_allowed"]
 # An amount in US dollars.
 Dollars = float
 # Open, high, low and close prices in US dollars per bitcoin: [open, high, low, close].
@@ -2739,42 +2739,45 @@ class SeriesPattern(Protocol[T]):
 
 _i1 = ('minute10', 'minute30', 'hour1', 'hour4', 'hour12', 'day1', 'day3', 'week1', 'month1', 'month3', 'month6', 'year1', 'year10', 'halving_epoch', 'difficulty_epoch', 'height')
 _i2 = ('minute10', 'minute30', 'hour1', 'hour4', 'hour12', 'day1', 'day3', 'week1', 'month1', 'month3', 'month6', 'year1', 'year10', 'halving_epoch', 'difficulty_epoch', 'height')
-_i3 = ('minute10', 'minute30', 'hour1', 'hour4', 'hour12', 'day1', 'day3', 'week1', 'month1', 'month3', 'month6', 'year1', 'year10', 'halving_epoch', 'difficulty_epoch')
+_i3 = ('minute10', 'minute30', 'hour1', 'hour4', 'hour12', 'day1', 'day3', 'week1', 'month1', 'month3', 'month6', 'year1', 'year10', 'halving_epoch', 'difficulty_epoch', 'height')
 _i4 = ('minute10', 'minute30', 'hour1', 'hour4', 'hour12', 'day1', 'day3', 'week1', 'month1', 'month3', 'month6', 'year1', 'year10', 'halving_epoch', 'difficulty_epoch')
-_i5 = ('minute10',)
-_i6 = ('minute30',)
-_i7 = ('hour1',)
-_i8 = ('hour4',)
-_i9 = ('hour12',)
-_i10 = ('day1',)
-_i11 = ('day3',)
-_i12 = ('week1',)
-_i13 = ('month1',)
-_i14 = ('month3',)
-_i15 = ('month6',)
-_i16 = ('year1',)
-_i17 = ('year10',)
-_i18 = ('halving_epoch',)
-_i19 = ('difficulty_epoch',)
-_i20 = ('height',)
-_i21 = ('height',)
-_i22 = ('tx_index',)
-_i23 = ('txin_index',)
-_i24 = ('txin_index',)
-_i25 = ('txout_index',)
-_i26 = ('txout_index',)
-_i27 = ('empty_script_output_index',)
-_i28 = ('op_return_output_index',)
-_i29 = ('p2a_address_index',)
-_i30 = ('p2ms_output_index',)
-_i31 = ('p2pk33_address_index',)
-_i32 = ('p2pk65_address_index',)
-_i33 = ('p2pkh_address_index',)
-_i34 = ('p2sh_address_index',)
-_i35 = ('p2tr_address_index',)
-_i36 = ('p2wpkh_address_index',)
-_i37 = ('p2wsh_address_index',)
-_i38 = ('unknown_script_output_index',)
+_i5 = ('minute10', 'minute30', 'hour1', 'hour4', 'hour12', 'day1', 'day3', 'week1', 'month1', 'month3', 'month6', 'year1', 'year10', 'halving_epoch', 'difficulty_epoch')
+_i6 = ('day1', 'week1', 'month1', 'year1', 'height')
+_i7 = ('day1', 'height')
+_i8 = ('minute10',)
+_i9 = ('minute30',)
+_i10 = ('hour1',)
+_i11 = ('hour4',)
+_i12 = ('hour12',)
+_i13 = ('day1',)
+_i14 = ('day3',)
+_i15 = ('week1',)
+_i16 = ('month1',)
+_i17 = ('month3',)
+_i18 = ('month6',)
+_i19 = ('year1',)
+_i20 = ('year10',)
+_i21 = ('halving_epoch',)
+_i22 = ('difficulty_epoch',)
+_i23 = ('height',)
+_i24 = ('height',)
+_i25 = ('tx_index',)
+_i26 = ('txin_index',)
+_i27 = ('txin_index',)
+_i28 = ('txout_index',)
+_i29 = ('txout_index',)
+_i30 = ('empty_script_output_index',)
+_i31 = ('op_return_output_index',)
+_i32 = ('p2a_address_index',)
+_i33 = ('p2ms_output_index',)
+_i34 = ('p2pk33_address_index',)
+_i35 = ('p2pk65_address_index',)
+_i36 = ('p2pkh_address_index',)
+_i37 = ('p2sh_address_index',)
+_i38 = ('p2tr_address_index',)
+_i39 = ('p2wpkh_address_index',)
+_i40 = ('p2wsh_address_index',)
+_i41 = ('unknown_script_output_index',)
 
 def _endpoint(c: BitviewClient, n: str, i: Index) -> Union[SeriesEndpoint[Any], DateSeriesEndpoint[Any]]:
     """The endpoint for any index: with date helpers for a date-based one."""
@@ -2824,7 +2827,7 @@ class _SeriesPattern2By(Generic[T]):
     def year10(self) -> DateSeriesEndpoint[Optional[T]]: return DateSeriesEndpoint(self._c, self._n, 'year10')
     def halving_epoch(self) -> SeriesEndpoint[Optional[T]]: return SeriesEndpoint(self._c, self._n, 'halving_epoch')
     def difficulty_epoch(self) -> SeriesEndpoint[Optional[T]]: return SeriesEndpoint(self._c, self._n, 'difficulty_epoch')
-    def height(self) -> SeriesEndpoint[Optional[T]]: return SeriesEndpoint(self._c, self._n, 'height')
+    def height(self) -> SeriesEndpoint[T]: return SeriesEndpoint(self._c, self._n, 'height')
 
 class SeriesPattern2(Generic[T]):
     by: _SeriesPattern2By[T]
@@ -2835,6 +2838,33 @@ class SeriesPattern2(Generic[T]):
     def get(self, index: Index) -> Optional[Union[SeriesEndpoint[Optional[T]], DateSeriesEndpoint[Optional[T]]]]: return _endpoint(self.by._c, self._n, index) if index in _i2 else None
 
 class _SeriesPattern3By(Generic[T]):
+    def __init__(self, c: BitviewClient, n: str): self._c, self._n = c, n
+    def minute10(self) -> DateSeriesEndpoint[Optional[T]]: return DateSeriesEndpoint(self._c, self._n, 'minute10')
+    def minute30(self) -> DateSeriesEndpoint[Optional[T]]: return DateSeriesEndpoint(self._c, self._n, 'minute30')
+    def hour1(self) -> DateSeriesEndpoint[Optional[T]]: return DateSeriesEndpoint(self._c, self._n, 'hour1')
+    def hour4(self) -> DateSeriesEndpoint[Optional[T]]: return DateSeriesEndpoint(self._c, self._n, 'hour4')
+    def hour12(self) -> DateSeriesEndpoint[Optional[T]]: return DateSeriesEndpoint(self._c, self._n, 'hour12')
+    def day1(self) -> DateSeriesEndpoint[Optional[T]]: return DateSeriesEndpoint(self._c, self._n, 'day1')
+    def day3(self) -> DateSeriesEndpoint[Optional[T]]: return DateSeriesEndpoint(self._c, self._n, 'day3')
+    def week1(self) -> DateSeriesEndpoint[Optional[T]]: return DateSeriesEndpoint(self._c, self._n, 'week1')
+    def month1(self) -> DateSeriesEndpoint[Optional[T]]: return DateSeriesEndpoint(self._c, self._n, 'month1')
+    def month3(self) -> DateSeriesEndpoint[Optional[T]]: return DateSeriesEndpoint(self._c, self._n, 'month3')
+    def month6(self) -> DateSeriesEndpoint[Optional[T]]: return DateSeriesEndpoint(self._c, self._n, 'month6')
+    def year1(self) -> DateSeriesEndpoint[Optional[T]]: return DateSeriesEndpoint(self._c, self._n, 'year1')
+    def year10(self) -> DateSeriesEndpoint[Optional[T]]: return DateSeriesEndpoint(self._c, self._n, 'year10')
+    def halving_epoch(self) -> SeriesEndpoint[Optional[T]]: return SeriesEndpoint(self._c, self._n, 'halving_epoch')
+    def difficulty_epoch(self) -> SeriesEndpoint[Optional[T]]: return SeriesEndpoint(self._c, self._n, 'difficulty_epoch')
+    def height(self) -> SeriesEndpoint[Optional[T]]: return SeriesEndpoint(self._c, self._n, 'height')
+
+class SeriesPattern3(Generic[T]):
+    by: _SeriesPattern3By[T]
+    def __init__(self, c: BitviewClient, n: str): self._n, self.by = n, _SeriesPattern3By(c, n)
+    @property
+    def name(self) -> str: return self._n
+    def indexes(self) -> List[str]: return list(_i3)
+    def get(self, index: Index) -> Optional[Union[SeriesEndpoint[Optional[T]], DateSeriesEndpoint[Optional[T]]]]: return _endpoint(self.by._c, self._n, index) if index in _i3 else None
+
+class _SeriesPattern4By(Generic[T]):
     def __init__(self, c: BitviewClient, n: str): self._c, self._n = c, n
     def minute10(self) -> DateSeriesEndpoint[T]: return DateSeriesEndpoint(self._c, self._n, 'minute10')
     def minute30(self) -> DateSeriesEndpoint[T]: return DateSeriesEndpoint(self._c, self._n, 'minute30')
@@ -2852,15 +2882,15 @@ class _SeriesPattern3By(Generic[T]):
     def halving_epoch(self) -> SeriesEndpoint[T]: return SeriesEndpoint(self._c, self._n, 'halving_epoch')
     def difficulty_epoch(self) -> SeriesEndpoint[T]: return SeriesEndpoint(self._c, self._n, 'difficulty_epoch')
 
-class SeriesPattern3(Generic[T]):
-    by: _SeriesPattern3By[T]
-    def __init__(self, c: BitviewClient, n: str): self._n, self.by = n, _SeriesPattern3By(c, n)
+class SeriesPattern4(Generic[T]):
+    by: _SeriesPattern4By[T]
+    def __init__(self, c: BitviewClient, n: str): self._n, self.by = n, _SeriesPattern4By(c, n)
     @property
     def name(self) -> str: return self._n
-    def indexes(self) -> List[str]: return list(_i3)
-    def get(self, index: Index) -> Optional[Union[SeriesEndpoint[T], DateSeriesEndpoint[T]]]: return _endpoint(self.by._c, self._n, index) if index in _i3 else None
+    def indexes(self) -> List[str]: return list(_i4)
+    def get(self, index: Index) -> Optional[Union[SeriesEndpoint[T], DateSeriesEndpoint[T]]]: return _endpoint(self.by._c, self._n, index) if index in _i4 else None
 
-class _SeriesPattern4By(Generic[T]):
+class _SeriesPattern5By(Generic[T]):
     def __init__(self, c: BitviewClient, n: str): self._c, self._n = c, n
     def minute10(self) -> DateSeriesEndpoint[Optional[T]]: return DateSeriesEndpoint(self._c, self._n, 'minute10')
     def minute30(self) -> DateSeriesEndpoint[Optional[T]]: return DateSeriesEndpoint(self._c, self._n, 'minute30')
@@ -2878,29 +2908,21 @@ class _SeriesPattern4By(Generic[T]):
     def halving_epoch(self) -> SeriesEndpoint[T]: return SeriesEndpoint(self._c, self._n, 'halving_epoch')
     def difficulty_epoch(self) -> SeriesEndpoint[T]: return SeriesEndpoint(self._c, self._n, 'difficulty_epoch')
 
-class SeriesPattern4(Generic[T]):
-    by: _SeriesPattern4By[T]
-    def __init__(self, c: BitviewClient, n: str): self._n, self.by = n, _SeriesPattern4By(c, n)
-    @property
-    def name(self) -> str: return self._n
-    def indexes(self) -> List[str]: return list(_i4)
-    def get(self, index: Index) -> Optional[Union[SeriesEndpoint[Optional[T]], DateSeriesEndpoint[Optional[T]]]]: return _endpoint(self.by._c, self._n, index) if index in _i4 else None
-
-class _SeriesPattern5By(Generic[T]):
-    def __init__(self, c: BitviewClient, n: str): self._c, self._n = c, n
-    def minute10(self) -> DateSeriesEndpoint[T]: return DateSeriesEndpoint(self._c, self._n, 'minute10')
-
 class SeriesPattern5(Generic[T]):
     by: _SeriesPattern5By[T]
     def __init__(self, c: BitviewClient, n: str): self._n, self.by = n, _SeriesPattern5By(c, n)
     @property
     def name(self) -> str: return self._n
     def indexes(self) -> List[str]: return list(_i5)
-    def get(self, index: Index) -> Optional[Union[SeriesEndpoint[T], DateSeriesEndpoint[T]]]: return _endpoint(self.by._c, self._n, index) if index in _i5 else None
+    def get(self, index: Index) -> Optional[Union[SeriesEndpoint[Optional[T]], DateSeriesEndpoint[Optional[T]]]]: return _endpoint(self.by._c, self._n, index) if index in _i5 else None
 
 class _SeriesPattern6By(Generic[T]):
     def __init__(self, c: BitviewClient, n: str): self._c, self._n = c, n
-    def minute30(self) -> DateSeriesEndpoint[T]: return DateSeriesEndpoint(self._c, self._n, 'minute30')
+    def day1(self) -> DateSeriesEndpoint[T]: return DateSeriesEndpoint(self._c, self._n, 'day1')
+    def week1(self) -> DateSeriesEndpoint[T]: return DateSeriesEndpoint(self._c, self._n, 'week1')
+    def month1(self) -> DateSeriesEndpoint[T]: return DateSeriesEndpoint(self._c, self._n, 'month1')
+    def year1(self) -> DateSeriesEndpoint[T]: return DateSeriesEndpoint(self._c, self._n, 'year1')
+    def height(self) -> SeriesEndpoint[T]: return SeriesEndpoint(self._c, self._n, 'height')
 
 class SeriesPattern6(Generic[T]):
     by: _SeriesPattern6By[T]
@@ -2912,7 +2934,8 @@ class SeriesPattern6(Generic[T]):
 
 class _SeriesPattern7By(Generic[T]):
     def __init__(self, c: BitviewClient, n: str): self._c, self._n = c, n
-    def hour1(self) -> DateSeriesEndpoint[T]: return DateSeriesEndpoint(self._c, self._n, 'hour1')
+    def day1(self) -> DateSeriesEndpoint[T]: return DateSeriesEndpoint(self._c, self._n, 'day1')
+    def height(self) -> SeriesEndpoint[T]: return SeriesEndpoint(self._c, self._n, 'height')
 
 class SeriesPattern7(Generic[T]):
     by: _SeriesPattern7By[T]
@@ -2924,7 +2947,7 @@ class SeriesPattern7(Generic[T]):
 
 class _SeriesPattern8By(Generic[T]):
     def __init__(self, c: BitviewClient, n: str): self._c, self._n = c, n
-    def hour4(self) -> DateSeriesEndpoint[T]: return DateSeriesEndpoint(self._c, self._n, 'hour4')
+    def minute10(self) -> DateSeriesEndpoint[T]: return DateSeriesEndpoint(self._c, self._n, 'minute10')
 
 class SeriesPattern8(Generic[T]):
     by: _SeriesPattern8By[T]
@@ -2936,7 +2959,7 @@ class SeriesPattern8(Generic[T]):
 
 class _SeriesPattern9By(Generic[T]):
     def __init__(self, c: BitviewClient, n: str): self._c, self._n = c, n
-    def hour12(self) -> DateSeriesEndpoint[T]: return DateSeriesEndpoint(self._c, self._n, 'hour12')
+    def minute30(self) -> DateSeriesEndpoint[T]: return DateSeriesEndpoint(self._c, self._n, 'minute30')
 
 class SeriesPattern9(Generic[T]):
     by: _SeriesPattern9By[T]
@@ -2948,7 +2971,7 @@ class SeriesPattern9(Generic[T]):
 
 class _SeriesPattern10By(Generic[T]):
     def __init__(self, c: BitviewClient, n: str): self._c, self._n = c, n
-    def day1(self) -> DateSeriesEndpoint[T]: return DateSeriesEndpoint(self._c, self._n, 'day1')
+    def hour1(self) -> DateSeriesEndpoint[T]: return DateSeriesEndpoint(self._c, self._n, 'hour1')
 
 class SeriesPattern10(Generic[T]):
     by: _SeriesPattern10By[T]
@@ -2960,7 +2983,7 @@ class SeriesPattern10(Generic[T]):
 
 class _SeriesPattern11By(Generic[T]):
     def __init__(self, c: BitviewClient, n: str): self._c, self._n = c, n
-    def day3(self) -> DateSeriesEndpoint[T]: return DateSeriesEndpoint(self._c, self._n, 'day3')
+    def hour4(self) -> DateSeriesEndpoint[T]: return DateSeriesEndpoint(self._c, self._n, 'hour4')
 
 class SeriesPattern11(Generic[T]):
     by: _SeriesPattern11By[T]
@@ -2972,7 +2995,7 @@ class SeriesPattern11(Generic[T]):
 
 class _SeriesPattern12By(Generic[T]):
     def __init__(self, c: BitviewClient, n: str): self._c, self._n = c, n
-    def week1(self) -> DateSeriesEndpoint[T]: return DateSeriesEndpoint(self._c, self._n, 'week1')
+    def hour12(self) -> DateSeriesEndpoint[T]: return DateSeriesEndpoint(self._c, self._n, 'hour12')
 
 class SeriesPattern12(Generic[T]):
     by: _SeriesPattern12By[T]
@@ -2984,7 +3007,7 @@ class SeriesPattern12(Generic[T]):
 
 class _SeriesPattern13By(Generic[T]):
     def __init__(self, c: BitviewClient, n: str): self._c, self._n = c, n
-    def month1(self) -> DateSeriesEndpoint[T]: return DateSeriesEndpoint(self._c, self._n, 'month1')
+    def day1(self) -> DateSeriesEndpoint[T]: return DateSeriesEndpoint(self._c, self._n, 'day1')
 
 class SeriesPattern13(Generic[T]):
     by: _SeriesPattern13By[T]
@@ -2996,7 +3019,7 @@ class SeriesPattern13(Generic[T]):
 
 class _SeriesPattern14By(Generic[T]):
     def __init__(self, c: BitviewClient, n: str): self._c, self._n = c, n
-    def month3(self) -> DateSeriesEndpoint[T]: return DateSeriesEndpoint(self._c, self._n, 'month3')
+    def day3(self) -> DateSeriesEndpoint[T]: return DateSeriesEndpoint(self._c, self._n, 'day3')
 
 class SeriesPattern14(Generic[T]):
     by: _SeriesPattern14By[T]
@@ -3008,7 +3031,7 @@ class SeriesPattern14(Generic[T]):
 
 class _SeriesPattern15By(Generic[T]):
     def __init__(self, c: BitviewClient, n: str): self._c, self._n = c, n
-    def month6(self) -> DateSeriesEndpoint[T]: return DateSeriesEndpoint(self._c, self._n, 'month6')
+    def week1(self) -> DateSeriesEndpoint[T]: return DateSeriesEndpoint(self._c, self._n, 'week1')
 
 class SeriesPattern15(Generic[T]):
     by: _SeriesPattern15By[T]
@@ -3020,7 +3043,7 @@ class SeriesPattern15(Generic[T]):
 
 class _SeriesPattern16By(Generic[T]):
     def __init__(self, c: BitviewClient, n: str): self._c, self._n = c, n
-    def year1(self) -> DateSeriesEndpoint[T]: return DateSeriesEndpoint(self._c, self._n, 'year1')
+    def month1(self) -> DateSeriesEndpoint[T]: return DateSeriesEndpoint(self._c, self._n, 'month1')
 
 class SeriesPattern16(Generic[T]):
     by: _SeriesPattern16By[T]
@@ -3032,7 +3055,7 @@ class SeriesPattern16(Generic[T]):
 
 class _SeriesPattern17By(Generic[T]):
     def __init__(self, c: BitviewClient, n: str): self._c, self._n = c, n
-    def year10(self) -> DateSeriesEndpoint[T]: return DateSeriesEndpoint(self._c, self._n, 'year10')
+    def month3(self) -> DateSeriesEndpoint[T]: return DateSeriesEndpoint(self._c, self._n, 'month3')
 
 class SeriesPattern17(Generic[T]):
     by: _SeriesPattern17By[T]
@@ -3044,7 +3067,7 @@ class SeriesPattern17(Generic[T]):
 
 class _SeriesPattern18By(Generic[T]):
     def __init__(self, c: BitviewClient, n: str): self._c, self._n = c, n
-    def halving_epoch(self) -> SeriesEndpoint[T]: return SeriesEndpoint(self._c, self._n, 'halving_epoch')
+    def month6(self) -> DateSeriesEndpoint[T]: return DateSeriesEndpoint(self._c, self._n, 'month6')
 
 class SeriesPattern18(Generic[T]):
     by: _SeriesPattern18By[T]
@@ -3056,7 +3079,7 @@ class SeriesPattern18(Generic[T]):
 
 class _SeriesPattern19By(Generic[T]):
     def __init__(self, c: BitviewClient, n: str): self._c, self._n = c, n
-    def difficulty_epoch(self) -> SeriesEndpoint[T]: return SeriesEndpoint(self._c, self._n, 'difficulty_epoch')
+    def year1(self) -> DateSeriesEndpoint[T]: return DateSeriesEndpoint(self._c, self._n, 'year1')
 
 class SeriesPattern19(Generic[T]):
     by: _SeriesPattern19By[T]
@@ -3068,7 +3091,7 @@ class SeriesPattern19(Generic[T]):
 
 class _SeriesPattern20By(Generic[T]):
     def __init__(self, c: BitviewClient, n: str): self._c, self._n = c, n
-    def height(self) -> SeriesEndpoint[T]: return SeriesEndpoint(self._c, self._n, 'height')
+    def year10(self) -> DateSeriesEndpoint[T]: return DateSeriesEndpoint(self._c, self._n, 'year10')
 
 class SeriesPattern20(Generic[T]):
     by: _SeriesPattern20By[T]
@@ -3080,7 +3103,7 @@ class SeriesPattern20(Generic[T]):
 
 class _SeriesPattern21By(Generic[T]):
     def __init__(self, c: BitviewClient, n: str): self._c, self._n = c, n
-    def height(self) -> SeriesEndpoint[Optional[T]]: return SeriesEndpoint(self._c, self._n, 'height')
+    def halving_epoch(self) -> SeriesEndpoint[T]: return SeriesEndpoint(self._c, self._n, 'halving_epoch')
 
 class SeriesPattern21(Generic[T]):
     by: _SeriesPattern21By[T]
@@ -3088,11 +3111,11 @@ class SeriesPattern21(Generic[T]):
     @property
     def name(self) -> str: return self._n
     def indexes(self) -> List[str]: return list(_i21)
-    def get(self, index: Index) -> Optional[Union[SeriesEndpoint[Optional[T]], DateSeriesEndpoint[Optional[T]]]]: return _endpoint(self.by._c, self._n, index) if index in _i21 else None
+    def get(self, index: Index) -> Optional[Union[SeriesEndpoint[T], DateSeriesEndpoint[T]]]: return _endpoint(self.by._c, self._n, index) if index in _i21 else None
 
 class _SeriesPattern22By(Generic[T]):
     def __init__(self, c: BitviewClient, n: str): self._c, self._n = c, n
-    def tx_index(self) -> SeriesEndpoint[T]: return SeriesEndpoint(self._c, self._n, 'tx_index')
+    def difficulty_epoch(self) -> SeriesEndpoint[T]: return SeriesEndpoint(self._c, self._n, 'difficulty_epoch')
 
 class SeriesPattern22(Generic[T]):
     by: _SeriesPattern22By[T]
@@ -3104,7 +3127,7 @@ class SeriesPattern22(Generic[T]):
 
 class _SeriesPattern23By(Generic[T]):
     def __init__(self, c: BitviewClient, n: str): self._c, self._n = c, n
-    def txin_index(self) -> SeriesEndpoint[T]: return SeriesEndpoint(self._c, self._n, 'txin_index')
+    def height(self) -> SeriesEndpoint[T]: return SeriesEndpoint(self._c, self._n, 'height')
 
 class SeriesPattern23(Generic[T]):
     by: _SeriesPattern23By[T]
@@ -3116,7 +3139,7 @@ class SeriesPattern23(Generic[T]):
 
 class _SeriesPattern24By(Generic[T]):
     def __init__(self, c: BitviewClient, n: str): self._c, self._n = c, n
-    def txin_index(self) -> SeriesEndpoint[Optional[T]]: return SeriesEndpoint(self._c, self._n, 'txin_index')
+    def height(self) -> SeriesEndpoint[Optional[T]]: return SeriesEndpoint(self._c, self._n, 'height')
 
 class SeriesPattern24(Generic[T]):
     by: _SeriesPattern24By[T]
@@ -3128,7 +3151,7 @@ class SeriesPattern24(Generic[T]):
 
 class _SeriesPattern25By(Generic[T]):
     def __init__(self, c: BitviewClient, n: str): self._c, self._n = c, n
-    def txout_index(self) -> SeriesEndpoint[T]: return SeriesEndpoint(self._c, self._n, 'txout_index')
+    def tx_index(self) -> SeriesEndpoint[T]: return SeriesEndpoint(self._c, self._n, 'tx_index')
 
 class SeriesPattern25(Generic[T]):
     by: _SeriesPattern25By[T]
@@ -3140,7 +3163,7 @@ class SeriesPattern25(Generic[T]):
 
 class _SeriesPattern26By(Generic[T]):
     def __init__(self, c: BitviewClient, n: str): self._c, self._n = c, n
-    def txout_index(self) -> SeriesEndpoint[Optional[T]]: return SeriesEndpoint(self._c, self._n, 'txout_index')
+    def txin_index(self) -> SeriesEndpoint[T]: return SeriesEndpoint(self._c, self._n, 'txin_index')
 
 class SeriesPattern26(Generic[T]):
     by: _SeriesPattern26By[T]
@@ -3148,11 +3171,11 @@ class SeriesPattern26(Generic[T]):
     @property
     def name(self) -> str: return self._n
     def indexes(self) -> List[str]: return list(_i26)
-    def get(self, index: Index) -> Optional[Union[SeriesEndpoint[Optional[T]], DateSeriesEndpoint[Optional[T]]]]: return _endpoint(self.by._c, self._n, index) if index in _i26 else None
+    def get(self, index: Index) -> Optional[Union[SeriesEndpoint[T], DateSeriesEndpoint[T]]]: return _endpoint(self.by._c, self._n, index) if index in _i26 else None
 
 class _SeriesPattern27By(Generic[T]):
     def __init__(self, c: BitviewClient, n: str): self._c, self._n = c, n
-    def empty_script_output_index(self) -> SeriesEndpoint[T]: return SeriesEndpoint(self._c, self._n, 'empty_script_output_index')
+    def txin_index(self) -> SeriesEndpoint[Optional[T]]: return SeriesEndpoint(self._c, self._n, 'txin_index')
 
 class SeriesPattern27(Generic[T]):
     by: _SeriesPattern27By[T]
@@ -3160,11 +3183,11 @@ class SeriesPattern27(Generic[T]):
     @property
     def name(self) -> str: return self._n
     def indexes(self) -> List[str]: return list(_i27)
-    def get(self, index: Index) -> Optional[Union[SeriesEndpoint[T], DateSeriesEndpoint[T]]]: return _endpoint(self.by._c, self._n, index) if index in _i27 else None
+    def get(self, index: Index) -> Optional[Union[SeriesEndpoint[Optional[T]], DateSeriesEndpoint[Optional[T]]]]: return _endpoint(self.by._c, self._n, index) if index in _i27 else None
 
 class _SeriesPattern28By(Generic[T]):
     def __init__(self, c: BitviewClient, n: str): self._c, self._n = c, n
-    def op_return_output_index(self) -> SeriesEndpoint[T]: return SeriesEndpoint(self._c, self._n, 'op_return_output_index')
+    def txout_index(self) -> SeriesEndpoint[T]: return SeriesEndpoint(self._c, self._n, 'txout_index')
 
 class SeriesPattern28(Generic[T]):
     by: _SeriesPattern28By[T]
@@ -3176,7 +3199,7 @@ class SeriesPattern28(Generic[T]):
 
 class _SeriesPattern29By(Generic[T]):
     def __init__(self, c: BitviewClient, n: str): self._c, self._n = c, n
-    def p2a_address_index(self) -> SeriesEndpoint[T]: return SeriesEndpoint(self._c, self._n, 'p2a_address_index')
+    def txout_index(self) -> SeriesEndpoint[Optional[T]]: return SeriesEndpoint(self._c, self._n, 'txout_index')
 
 class SeriesPattern29(Generic[T]):
     by: _SeriesPattern29By[T]
@@ -3184,11 +3207,11 @@ class SeriesPattern29(Generic[T]):
     @property
     def name(self) -> str: return self._n
     def indexes(self) -> List[str]: return list(_i29)
-    def get(self, index: Index) -> Optional[Union[SeriesEndpoint[T], DateSeriesEndpoint[T]]]: return _endpoint(self.by._c, self._n, index) if index in _i29 else None
+    def get(self, index: Index) -> Optional[Union[SeriesEndpoint[Optional[T]], DateSeriesEndpoint[Optional[T]]]]: return _endpoint(self.by._c, self._n, index) if index in _i29 else None
 
 class _SeriesPattern30By(Generic[T]):
     def __init__(self, c: BitviewClient, n: str): self._c, self._n = c, n
-    def p2ms_output_index(self) -> SeriesEndpoint[T]: return SeriesEndpoint(self._c, self._n, 'p2ms_output_index')
+    def empty_script_output_index(self) -> SeriesEndpoint[T]: return SeriesEndpoint(self._c, self._n, 'empty_script_output_index')
 
 class SeriesPattern30(Generic[T]):
     by: _SeriesPattern30By[T]
@@ -3200,7 +3223,7 @@ class SeriesPattern30(Generic[T]):
 
 class _SeriesPattern31By(Generic[T]):
     def __init__(self, c: BitviewClient, n: str): self._c, self._n = c, n
-    def p2pk33_address_index(self) -> SeriesEndpoint[T]: return SeriesEndpoint(self._c, self._n, 'p2pk33_address_index')
+    def op_return_output_index(self) -> SeriesEndpoint[T]: return SeriesEndpoint(self._c, self._n, 'op_return_output_index')
 
 class SeriesPattern31(Generic[T]):
     by: _SeriesPattern31By[T]
@@ -3212,7 +3235,7 @@ class SeriesPattern31(Generic[T]):
 
 class _SeriesPattern32By(Generic[T]):
     def __init__(self, c: BitviewClient, n: str): self._c, self._n = c, n
-    def p2pk65_address_index(self) -> SeriesEndpoint[T]: return SeriesEndpoint(self._c, self._n, 'p2pk65_address_index')
+    def p2a_address_index(self) -> SeriesEndpoint[T]: return SeriesEndpoint(self._c, self._n, 'p2a_address_index')
 
 class SeriesPattern32(Generic[T]):
     by: _SeriesPattern32By[T]
@@ -3224,7 +3247,7 @@ class SeriesPattern32(Generic[T]):
 
 class _SeriesPattern33By(Generic[T]):
     def __init__(self, c: BitviewClient, n: str): self._c, self._n = c, n
-    def p2pkh_address_index(self) -> SeriesEndpoint[T]: return SeriesEndpoint(self._c, self._n, 'p2pkh_address_index')
+    def p2ms_output_index(self) -> SeriesEndpoint[T]: return SeriesEndpoint(self._c, self._n, 'p2ms_output_index')
 
 class SeriesPattern33(Generic[T]):
     by: _SeriesPattern33By[T]
@@ -3236,7 +3259,7 @@ class SeriesPattern33(Generic[T]):
 
 class _SeriesPattern34By(Generic[T]):
     def __init__(self, c: BitviewClient, n: str): self._c, self._n = c, n
-    def p2sh_address_index(self) -> SeriesEndpoint[T]: return SeriesEndpoint(self._c, self._n, 'p2sh_address_index')
+    def p2pk33_address_index(self) -> SeriesEndpoint[T]: return SeriesEndpoint(self._c, self._n, 'p2pk33_address_index')
 
 class SeriesPattern34(Generic[T]):
     by: _SeriesPattern34By[T]
@@ -3248,7 +3271,7 @@ class SeriesPattern34(Generic[T]):
 
 class _SeriesPattern35By(Generic[T]):
     def __init__(self, c: BitviewClient, n: str): self._c, self._n = c, n
-    def p2tr_address_index(self) -> SeriesEndpoint[T]: return SeriesEndpoint(self._c, self._n, 'p2tr_address_index')
+    def p2pk65_address_index(self) -> SeriesEndpoint[T]: return SeriesEndpoint(self._c, self._n, 'p2pk65_address_index')
 
 class SeriesPattern35(Generic[T]):
     by: _SeriesPattern35By[T]
@@ -3260,7 +3283,7 @@ class SeriesPattern35(Generic[T]):
 
 class _SeriesPattern36By(Generic[T]):
     def __init__(self, c: BitviewClient, n: str): self._c, self._n = c, n
-    def p2wpkh_address_index(self) -> SeriesEndpoint[T]: return SeriesEndpoint(self._c, self._n, 'p2wpkh_address_index')
+    def p2pkh_address_index(self) -> SeriesEndpoint[T]: return SeriesEndpoint(self._c, self._n, 'p2pkh_address_index')
 
 class SeriesPattern36(Generic[T]):
     by: _SeriesPattern36By[T]
@@ -3272,7 +3295,7 @@ class SeriesPattern36(Generic[T]):
 
 class _SeriesPattern37By(Generic[T]):
     def __init__(self, c: BitviewClient, n: str): self._c, self._n = c, n
-    def p2wsh_address_index(self) -> SeriesEndpoint[T]: return SeriesEndpoint(self._c, self._n, 'p2wsh_address_index')
+    def p2sh_address_index(self) -> SeriesEndpoint[T]: return SeriesEndpoint(self._c, self._n, 'p2sh_address_index')
 
 class SeriesPattern37(Generic[T]):
     by: _SeriesPattern37By[T]
@@ -3284,7 +3307,7 @@ class SeriesPattern37(Generic[T]):
 
 class _SeriesPattern38By(Generic[T]):
     def __init__(self, c: BitviewClient, n: str): self._c, self._n = c, n
-    def unknown_script_output_index(self) -> SeriesEndpoint[T]: return SeriesEndpoint(self._c, self._n, 'unknown_script_output_index')
+    def p2tr_address_index(self) -> SeriesEndpoint[T]: return SeriesEndpoint(self._c, self._n, 'p2tr_address_index')
 
 class SeriesPattern38(Generic[T]):
     by: _SeriesPattern38By[T]
@@ -3293,6 +3316,42 @@ class SeriesPattern38(Generic[T]):
     def name(self) -> str: return self._n
     def indexes(self) -> List[str]: return list(_i38)
     def get(self, index: Index) -> Optional[Union[SeriesEndpoint[T], DateSeriesEndpoint[T]]]: return _endpoint(self.by._c, self._n, index) if index in _i38 else None
+
+class _SeriesPattern39By(Generic[T]):
+    def __init__(self, c: BitviewClient, n: str): self._c, self._n = c, n
+    def p2wpkh_address_index(self) -> SeriesEndpoint[T]: return SeriesEndpoint(self._c, self._n, 'p2wpkh_address_index')
+
+class SeriesPattern39(Generic[T]):
+    by: _SeriesPattern39By[T]
+    def __init__(self, c: BitviewClient, n: str): self._n, self.by = n, _SeriesPattern39By(c, n)
+    @property
+    def name(self) -> str: return self._n
+    def indexes(self) -> List[str]: return list(_i39)
+    def get(self, index: Index) -> Optional[Union[SeriesEndpoint[T], DateSeriesEndpoint[T]]]: return _endpoint(self.by._c, self._n, index) if index in _i39 else None
+
+class _SeriesPattern40By(Generic[T]):
+    def __init__(self, c: BitviewClient, n: str): self._c, self._n = c, n
+    def p2wsh_address_index(self) -> SeriesEndpoint[T]: return SeriesEndpoint(self._c, self._n, 'p2wsh_address_index')
+
+class SeriesPattern40(Generic[T]):
+    by: _SeriesPattern40By[T]
+    def __init__(self, c: BitviewClient, n: str): self._n, self.by = n, _SeriesPattern40By(c, n)
+    @property
+    def name(self) -> str: return self._n
+    def indexes(self) -> List[str]: return list(_i40)
+    def get(self, index: Index) -> Optional[Union[SeriesEndpoint[T], DateSeriesEndpoint[T]]]: return _endpoint(self.by._c, self._n, index) if index in _i40 else None
+
+class _SeriesPattern41By(Generic[T]):
+    def __init__(self, c: BitviewClient, n: str): self._c, self._n = c, n
+    def unknown_script_output_index(self) -> SeriesEndpoint[T]: return SeriesEndpoint(self._c, self._n, 'unknown_script_output_index')
+
+class SeriesPattern41(Generic[T]):
+    by: _SeriesPattern41By[T]
+    def __init__(self, c: BitviewClient, n: str): self._n, self.by = n, _SeriesPattern41By(c, n)
+    @property
+    def name(self) -> str: return self._n
+    def indexes(self) -> List[str]: return list(_i41)
+    def get(self, index: Index) -> Optional[Union[SeriesEndpoint[T], DateSeriesEndpoint[T]]]: return _endpoint(self.by._c, self._n, index) if index in _i41 else None
 
 class _Child:
     """A series-tree child, materialized on first access. Its series name (a leaf) or base (a node)
@@ -3359,29 +3418,29 @@ G = TypeVar('G')
 H = TypeVar('H')
 
 class Awake(_Node):
-    index: SeriesPattern10[Optional[Float]] = _at(SeriesPattern10, '*_index')
-    short_term_cloud_position: SeriesPattern10[Optional[Float]] = _at(SeriesPattern10, '*_short_term_cloud_position')
-    long_term_cloud_position: SeriesPattern10[Optional[Float]] = _at(SeriesPattern10, '*_long_term_cloud_position')
-    mood: SeriesPattern10[Optional[Mood]] = _at(SeriesPattern10, '*_mood')
-    extreme: SeriesPattern10[Optional[Flag]] = _at(SeriesPattern10, '*_extreme')
-    mood_days: SeriesPattern10[Optional[Days]] = _at(SeriesPattern10, '*_mood_days')
+    index: SeriesPattern13[Optional[Float]] = _at(SeriesPattern13, '*_index')
+    short_term_cloud_position: SeriesPattern13[Optional[Float]] = _at(SeriesPattern13, '*_short_term_cloud_position')
+    long_term_cloud_position: SeriesPattern13[Optional[Float]] = _at(SeriesPattern13, '*_long_term_cloud_position')
+    mood: SeriesPattern13[Optional[Mood]] = _at(SeriesPattern13, '*_mood')
+    extreme: SeriesPattern13[Optional[Flag]] = _at(SeriesPattern13, '*_extreme')
+    mood_days: SeriesPattern13[Optional[Days]] = _at(SeriesPattern13, '*_mood_days')
 
 
 class PendulumSeries(_Node):
-    index: SeriesPattern10[Optional[Float]] = _at(SeriesPattern10, '*_index')
-    short_term_cloud_position: SeriesPattern10[Optional[Float]] = _at(SeriesPattern10, '*_short_term_cloud_position')
-    long_term_cloud_position: SeriesPattern10[Optional[Float]] = _at(SeriesPattern10, '*_long_term_cloud_position')
-    short_term_cloud_low_price: SeriesPattern10[Optional[Dollars]] = _at(SeriesPattern10, '*_short_term_cloud_low_price')
-    short_term_cloud_high_price: SeriesPattern10[Optional[Dollars]] = _at(SeriesPattern10, '*_short_term_cloud_high_price')
-    long_term_cloud_low_price: SeriesPattern10[Optional[Dollars]] = _at(SeriesPattern10, '*_long_term_cloud_low_price')
-    long_term_cloud_high_price: SeriesPattern10[Optional[Dollars]] = _at(SeriesPattern10, '*_long_term_cloud_high_price')
-    mood: SeriesPattern10[Optional[Mood]] = _at(SeriesPattern10, '*_mood')
-    extreme: SeriesPattern10[Optional[Flag]] = _at(SeriesPattern10, '*_extreme')
-    extreme_low_price: SeriesPattern10[Optional[Dollars]] = _at(SeriesPattern10, '*_extreme_low_price')
-    extreme_high_price: SeriesPattern10[Optional[Dollars]] = _at(SeriesPattern10, '*_extreme_high_price')
-    index_at_extreme_low: SeriesPattern10[Optional[Float]] = _at(SeriesPattern10, '*_index_at_extreme_low')
-    index_at_extreme_high: SeriesPattern10[Optional[Float]] = _at(SeriesPattern10, '*_index_at_extreme_high')
-    mood_days: SeriesPattern10[Optional[Days]] = _at(SeriesPattern10, '*_mood_days')
+    index: SeriesPattern13[Optional[Float]] = _at(SeriesPattern13, '*_index')
+    short_term_cloud_position: SeriesPattern13[Optional[Float]] = _at(SeriesPattern13, '*_short_term_cloud_position')
+    long_term_cloud_position: SeriesPattern13[Optional[Float]] = _at(SeriesPattern13, '*_long_term_cloud_position')
+    short_term_cloud_low_price: SeriesPattern13[Optional[Dollars]] = _at(SeriesPattern13, '*_short_term_cloud_low_price')
+    short_term_cloud_high_price: SeriesPattern13[Optional[Dollars]] = _at(SeriesPattern13, '*_short_term_cloud_high_price')
+    long_term_cloud_low_price: SeriesPattern13[Optional[Dollars]] = _at(SeriesPattern13, '*_long_term_cloud_low_price')
+    long_term_cloud_high_price: SeriesPattern13[Optional[Dollars]] = _at(SeriesPattern13, '*_long_term_cloud_high_price')
+    mood: SeriesPattern13[Optional[Mood]] = _at(SeriesPattern13, '*_mood')
+    extreme: SeriesPattern13[Optional[Flag]] = _at(SeriesPattern13, '*_extreme')
+    extreme_low_price: SeriesPattern13[Optional[Dollars]] = _at(SeriesPattern13, '*_extreme_low_price')
+    extreme_high_price: SeriesPattern13[Optional[Dollars]] = _at(SeriesPattern13, '*_extreme_high_price')
+    index_at_extreme_low: SeriesPattern13[Optional[Float]] = _at(SeriesPattern13, '*_index_at_extreme_low')
+    index_at_extreme_high: SeriesPattern13[Optional[Float]] = _at(SeriesPattern13, '*_index_at_extreme_high')
+    mood_days: SeriesPattern13[Optional[Days]] = _at(SeriesPattern13, '*_mood_days')
 
 
 class Pendulum(_Node, Generic[A]):
@@ -3634,9 +3693,9 @@ class RarityMeter(_Node):
     local: Meter = _at(Meter, 'local_*_meter')
     cycle: Meter = _at(Meter, 'cycle_*_meter')
     pendulum: Pendulum[PendulumSeries] = _at((Pendulum, PendulumSeries), 'pendulum')
-    trend: SeriesPattern10[Optional[Dollars]] = _at(SeriesPattern10, 'active_price_*_p5_power_law')
-    low: SeriesPattern10[Optional[Dollars]] = _at(SeriesPattern10, 'active_price_*_p5_power_law_low')
-    high: SeriesPattern10[Optional[Dollars]] = _at(SeriesPattern10, 'active_price_*_p5_power_law_high')
+    trend: SeriesPattern13[Optional[Dollars]] = _at(SeriesPattern13, 'active_price_*_p5_power_law')
+    low: SeriesPattern13[Optional[Dollars]] = _at(SeriesPattern13, 'active_price_*_p5_power_law_low')
+    high: SeriesPattern13[Optional[Dollars]] = _at(SeriesPattern13, 'active_price_*_p5_power_law_high')
     compass: Pendulum[Awake] = _at((Pendulum, Awake), 'compass', "Use `pendulum`: the same series, by their current ids.")
 
 
@@ -4224,12 +4283,12 @@ class NeverSpent(_Node):
 
 
 class Concentration(_Node):
-    top1: SeriesPattern10[Count32] = _at(SeriesPattern10, 'top_1_*')
-    top2: SeriesPattern10[Count32] = _at(SeriesPattern10, 'top_2_*')
-    top3: SeriesPattern10[Count32] = _at(SeriesPattern10, 'top_3_*')
-    top4: SeriesPattern10[Count32] = _at(SeriesPattern10, 'top_4_*')
-    top5: SeriesPattern10[Count32] = _at(SeriesPattern10, 'top_5_*')
-    top6: SeriesPattern10[Count32] = _at(SeriesPattern10, 'top_6_*')
+    top1: SeriesPattern13[Count32] = _at(SeriesPattern13, 'top_1_*')
+    top2: SeriesPattern13[Count32] = _at(SeriesPattern13, 'top_2_*')
+    top3: SeriesPattern13[Count32] = _at(SeriesPattern13, 'top_3_*')
+    top4: SeriesPattern13[Count32] = _at(SeriesPattern13, 'top_4_*')
+    top5: SeriesPattern13[Count32] = _at(SeriesPattern13, 'top_5_*')
+    top6: SeriesPattern13[Count32] = _at(SeriesPattern13, 'top_6_*')
 
 
 class HashPriceValue(_Node, Generic[A]):
@@ -4253,25 +4312,25 @@ class Rate(_Node):
 
 
 class EffectiveFeeRate(_Node):
-    tx: SeriesPattern22[Optional[FeeRate]] = _at(SeriesPattern22, '*')
-    min: SeriesPattern1[Optional[FeeRate]] = _at(SeriesPattern1, '*_low_estimate')
-    max: SeriesPattern1[Optional[FeeRate]] = _at(SeriesPattern1, '*_high_estimate')
-    p10: SeriesPattern1[Optional[FeeRate]] = _at(SeriesPattern1, '*_p10')
-    p25: SeriesPattern1[Optional[FeeRate]] = _at(SeriesPattern1, '*_p25')
-    median: SeriesPattern1[Optional[FeeRate]] = _at(SeriesPattern1, '*_median')
-    p75: SeriesPattern1[Optional[FeeRate]] = _at(SeriesPattern1, '*_p75')
-    p90: SeriesPattern1[Optional[FeeRate]] = _at(SeriesPattern1, '*_p90')
+    tx: SeriesPattern25[Optional[FeeRate]] = _at(SeriesPattern25, '*')
+    min: SeriesPattern23[Optional[FeeRate]] = _at(SeriesPattern23, '*_low_estimate')
+    max: SeriesPattern23[Optional[FeeRate]] = _at(SeriesPattern23, '*_high_estimate')
+    p10: SeriesPattern6[Optional[FeeRate]] = _at(SeriesPattern6, '*_p10')
+    p25: SeriesPattern6[Optional[FeeRate]] = _at(SeriesPattern6, '*_p25')
+    median: SeriesPattern6[Optional[FeeRate]] = _at(SeriesPattern6, '*_median')
+    p75: SeriesPattern6[Optional[FeeRate]] = _at(SeriesPattern6, '*_p75')
+    p90: SeriesPattern6[Optional[FeeRate]] = _at(SeriesPattern6, '*_p90')
 
 
 class Fee(_Node):
-    tx: SeriesPattern22[Sats] = _at(SeriesPattern22, '*')
-    min: SeriesPattern1[Sats] = _at(SeriesPattern1, '*_min')
-    max: SeriesPattern1[Sats] = _at(SeriesPattern1, '*_max')
-    p10: SeriesPattern1[Sats] = _at(SeriesPattern1, '*_p10')
-    p25: SeriesPattern1[Sats] = _at(SeriesPattern1, '*_p25')
-    median: SeriesPattern1[Sats] = _at(SeriesPattern1, '*_median')
-    p75: SeriesPattern1[Sats] = _at(SeriesPattern1, '*_p75')
-    p90: SeriesPattern1[Sats] = _at(SeriesPattern1, '*_p90')
+    tx: SeriesPattern25[Sats] = _at(SeriesPattern25, '*')
+    min: SeriesPattern2[Sats] = _at(SeriesPattern2, '*_min')
+    max: SeriesPattern2[Sats] = _at(SeriesPattern2, '*_max')
+    p10: SeriesPattern6[Sats] = _at(SeriesPattern6, '*_p10')
+    p25: SeriesPattern6[Sats] = _at(SeriesPattern6, '*_p25')
+    median: SeriesPattern6[Sats] = _at(SeriesPattern6, '*_median')
+    p75: SeriesPattern6[Sats] = _at(SeriesPattern6, '*_p75')
+    p90: SeriesPattern6[Sats] = _at(SeriesPattern6, '*_p90')
 
 
 class Value(_Node):
@@ -4318,9 +4377,9 @@ class BedrockCapital(_Node):
     in_loss_share_threshold: Percentiles[Optional[Percent]] = _at(Percentiles, '*_capital_in_loss_share_threshold')
     in_loss_share_threshold_block_count: BedrockPercentiles = _at(BedrockPercentiles, '*_capital_in_loss_share_threshold')
     in_loss_share_depth: SeriesPattern1[Optional[NullableCount]] = _at(SeriesPattern1, '*_capital_in_loss_share_depth')
-    in_profit_share_rank: SeriesPattern10[Optional[Ratio]] = _at(SeriesPattern10, '*_capital_in_profit_share_rank')
-    in_profit_share_low: SeriesPattern10[Optional[Percent]] = _at(SeriesPattern10, '*_capital_in_profit_share_low')
-    in_profit_share_low_rank: SeriesPattern10[Optional[Ratio]] = _at(SeriesPattern10, '*_capital_in_profit_share_low_rank')
+    in_profit_share_rank: SeriesPattern13[Optional[Ratio]] = _at(SeriesPattern13, '*_capital_in_profit_share_rank')
+    in_profit_share_low: SeriesPattern13[Optional[Percent]] = _at(SeriesPattern13, '*_capital_in_profit_share_low')
+    in_profit_share_low_rank: SeriesPattern13[Optional[Ratio]] = _at(SeriesPattern13, '*_capital_in_profit_share_low_rank')
     floor: Percentiles[Optional[Dollars]] = _at(Percentiles, '*_capital_floor')
     cost_basis_above_p95_floor: Levels = _at(Levels, '*_cost_basis_above_p95_capital_floor')
     entry_supply: CapitalEntrySupply = _at(CapitalEntrySupply, '*_entry_supply')
@@ -4353,9 +4412,9 @@ class BedrockSupply(_Node):
     in_loss_share_threshold: Percentiles[Optional[Percent]] = _at(Percentiles, '*_supply_in_loss_share_threshold')
     in_loss_share_threshold_block_count: BedrockPercentiles = _at(BedrockPercentiles, '*_supply_in_loss_share_threshold')
     in_loss_share_depth: SeriesPattern1[Optional[NullableCount]] = _at(SeriesPattern1, '*_supply_in_loss_share_depth')
-    in_profit_share_rank: SeriesPattern10[Optional[Ratio]] = _at(SeriesPattern10, '*_supply_in_profit_share_rank')
-    in_profit_share_low: SeriesPattern10[Optional[Percent]] = _at(SeriesPattern10, '*_supply_in_profit_share_low')
-    in_profit_share_low_rank: SeriesPattern10[Optional[Ratio]] = _at(SeriesPattern10, '*_supply_in_profit_share_low_rank')
+    in_profit_share_rank: SeriesPattern13[Optional[Ratio]] = _at(SeriesPattern13, '*_supply_in_profit_share_rank')
+    in_profit_share_low: SeriesPattern13[Optional[Percent]] = _at(SeriesPattern13, '*_supply_in_profit_share_low')
+    in_profit_share_low_rank: SeriesPattern13[Optional[Ratio]] = _at(SeriesPattern13, '*_supply_in_profit_share_low_rank')
     floor: Percentiles[Optional[Dollars]] = _at(Percentiles, '*_supply_floor')
     cost_basis_above_p95_floor: Levels = _at(Levels, '*_cost_basis_above_p95_supply_floor')
     entry_supply: SupplyEntrySupply = _at(SupplyEntrySupply, '*_entry_supply')
@@ -4369,7 +4428,7 @@ class Mode(_Node, Generic[A]):
     entry_capital: AwakeEntryCapital = _at(AwakeEntryCapital, '*_entry_capital')
     supply_in_profit_share_threshold: SupplyInProfitShareThreshold = _at(SupplyInProfitShareThreshold, '*_supply_in_profit_share_threshold', "Use `supply.in_profit_share_threshold`: the same series, by their current ids.")
     supply_in_loss_share_threshold: Floor[Optional[Percent]] = _at(Floor, '*_supply_in_loss_share_threshold', "Use `supply.in_loss_share_threshold`: the same series, by their current ids.")
-    supply_in_profit_share_rank: SeriesPattern10[Optional[Ratio]] = _at(SeriesPattern10, '*_supply_in_profit_share_rank', "Use `supply.in_profit_share_rank`: the same series, by their current ids.")
+    supply_in_profit_share_rank: SeriesPattern13[Optional[Ratio]] = _at(SeriesPattern13, '*_supply_in_profit_share_rank', "Use `supply.in_profit_share_rank`: the same series, by their current ids.")
     floor: Floor[Optional[Dollars]] = _at(Floor, '*_floor', "Use `supply.floor`: the same series, by their current ids.")
     cost_basis_above_p95_floor: Levels = _at(Levels, '*_cost_basis_above_p95_floor', "Use `supply.cost_basis_above_p95_floor`: the same series, by their current ids.")
 
@@ -4421,10 +4480,10 @@ class HoldersValueFlow(_Node):
 
 
 class Patoshi(_Node):
-    is_patoshi: SeriesPattern20[Boolean] = _at(SeriesPattern20, 'is_*')
+    is_patoshi: SeriesPattern23[Boolean] = _at(SeriesPattern23, 'is_*')
     supply: SpotValue = _at(SpotValue, '*')
     outflow: ValueFlow = _at(ValueFlow, '*_outflow')
-    last_outflow_height: SeriesPattern2[Height] = _at(SeriesPattern2, '*_last_outflow_height')
+    last_outflow_height: SeriesPattern3[Height] = _at(SeriesPattern3, '*_last_outflow_height')
 
 
 class Share(_Node):
@@ -4501,6 +4560,24 @@ class Windows(_Node, Generic[A]):
     _1w: SeriesPattern1[A] = _at(SeriesPattern1, '*_1w')
     _1m: SeriesPattern1[A] = _at(SeriesPattern1, '*_1m')
     _1y: SeriesPattern1[A] = _at(SeriesPattern1, '*_1y')
+
+
+class AddressCount(_Node):
+    block: SeriesPattern7[Count] = _at(SeriesPattern7, '*')
+    avg: Windows[Optional[CountFract]] = _at(Windows, '*_avg')
+
+
+class AddressesAddressCount(_Node):
+    block: SeriesPattern23[Count] = _at(SeriesPattern23, '*')
+    avg: Windows[Optional[CountFract]] = _at(Windows, '*_avg')
+
+
+class AddressesActivity(_Node):
+    reactivated: AddressesAddressCount = _at(AddressesAddressCount, '*_reactivated_address_count')
+    sending: AddressCount = _at(AddressCount, '*_sending_address_count')
+    receiving: AddressCount = _at(AddressCount, '*_receiving_address_count')
+    bidirectional: AddressCount = _at(AddressCount, '*_bidirectional_address_count')
+    active: AddressCount = _at(AddressCount, '*_active_address_count')
 
 
 class NewAddressCount(_Node):
@@ -4651,7 +4728,7 @@ class DataBytesSeries(_Node):
 
 
 class Inscription(_Node):
-    flag: SeriesPattern22[Boolean] = _at(SeriesPattern22, 'has_*')
+    flag: SeriesPattern25[Boolean] = _at(SeriesPattern25, 'has_*')
     block: SeriesPattern1[Count] = _at(SeriesPattern1, '*_tx_count')
     cumulative: SeriesPattern1[Count] = _at(SeriesPattern1, '*_tx_count_cumulative')
     sum: Windows[Count] = _at(Windows, '*_tx_count_sum')
@@ -4661,21 +4738,21 @@ class Inscription(_Node):
 
 
 class Vsize(_Node):
-    tx: SeriesPattern22[VSize] = _at(SeriesPattern22, '*')
-    min: SeriesPattern1[VSize] = _at(SeriesPattern1, '*_min')
-    max: SeriesPattern1[VSize] = _at(SeriesPattern1, '*_max')
-    p10: SeriesPattern1[VSize] = _at(SeriesPattern1, '*_p10')
-    p25: SeriesPattern1[VSize] = _at(SeriesPattern1, '*_p25')
-    median: SeriesPattern1[VSize] = _at(SeriesPattern1, '*_median')
-    p75: SeriesPattern1[VSize] = _at(SeriesPattern1, '*_p75')
-    p90: SeriesPattern1[VSize] = _at(SeriesPattern1, '*_p90')
-    block: SeriesPattern4[VSize] = _at(SeriesPattern4, '*')
+    tx: SeriesPattern25[VSize] = _at(SeriesPattern25, '*')
+    min: SeriesPattern2[VSize] = _at(SeriesPattern2, '*_min')
+    max: SeriesPattern2[VSize] = _at(SeriesPattern2, '*_max')
+    p10: SeriesPattern6[VSize] = _at(SeriesPattern6, '*_p10')
+    p25: SeriesPattern6[VSize] = _at(SeriesPattern6, '*_p25')
+    median: SeriesPattern6[VSize] = _at(SeriesPattern6, '*_median')
+    p75: SeriesPattern6[VSize] = _at(SeriesPattern6, '*_p75')
+    p90: SeriesPattern6[VSize] = _at(SeriesPattern6, '*_p90')
+    block: SeriesPattern5[VSize] = _at(SeriesPattern5, '*')
     cumulative: SeriesPattern1[VSize] = _at(SeriesPattern1, '*_cumulative')
     sum: Windows[VSize] = _at(Windows, '*_sum')
 
 
 class TransactionsFlagged(_Node):
-    flag: SeriesPattern22[Boolean] = _at(SeriesPattern22, 'is_*')
+    flag: SeriesPattern25[Boolean] = _at(SeriesPattern25, 'is_*')
     block: SeriesPattern1[Count] = _at(SeriesPattern1, '*_tx_count')
     cumulative: SeriesPattern1[Count] = _at(SeriesPattern1, '*_tx_count_cumulative')
     sum: Windows[Count] = _at(Windows, '*_tx_count_sum')
@@ -4698,7 +4775,7 @@ class TxCount(_Node):
 
 
 class Flagged(_Node):
-    flag: SeriesPattern22[Boolean] = _at(SeriesPattern22, 'has_*')
+    flag: SeriesPattern25[Boolean] = _at(SeriesPattern25, 'has_*')
     block: SeriesPattern1[Count] = _at(SeriesPattern1, '*_tx_count')
     cumulative: SeriesPattern1[Count] = _at(SeriesPattern1, '*_tx_count_cumulative')
     sum: Windows[Count] = _at(Windows, '*_tx_count_sum')
@@ -4746,7 +4823,7 @@ class InputsFlowStats(_Node):
 
 
 class Fullness(_Node):
-    block: SeriesPattern20[Optional[Percent]] = _at(SeriesPattern20, '*')
+    block: SeriesPattern23[Optional[Percent]] = _at(SeriesPattern23, '*')
     avg: Windows[Optional[Percent]] = _at(Windows, '*_avg')
     min: Windows[Optional[Percent]] = _at(Windows, '*_min')
     max: Windows[Optional[Percent]] = _at(Windows, '*_max')
@@ -4832,6 +4909,85 @@ class HoldersActivity(_Node):
     transfer_volume: HoldersValueFlow = _at(HoldersValueFlow, '*_transfer_volume')
     coindays_destroyed: Flow[Optional[CoinDays]] = _at(Flow, '*_coindays_destroyed')
     dormancy: Windows[Optional[Days]] = _at(Windows, '*_dormancy')
+
+
+class EventCount(_Node, Generic[A]):
+    count: A = _at(0, '*_count')
+    share: Share = _at(Share, '*_share')
+
+
+class ReuseEvents(_Node):
+    outputs: EventCount[Flow[Count]] = _at((EventCount, Flow), '*_output_to_exposed_address')
+    inputs: EventCount[Flow[Count]] = _at((EventCount, Flow), '*_input_from_exposed_address')
+    active: EventCount[AddressesAddressCount] = _at((EventCount, AddressesAddressCount), '*_active_exposed_address')
+
+
+class AddressesReuse(_Node):
+    count: FundedTotal = _at(FundedTotal, '*')
+    supply: PredicateSupply = _at(PredicateSupply, '*_exposed_address')
+    events: ReuseEvents = _at(ReuseEvents, '*')
+    last_signed: LastSigned = _at(LastSigned, '*_last_signed')
+
+
+class Reuse(_Node):
+    count: FundedTotal = _at(FundedTotal, '')
+    supply: PredicateSupply = _at(PredicateSupply, '*_address')
+    events: ReuseEvents = _at(ReuseEvents, '')
+    last_signed: LastSigned = _at(LastSigned, 'last_signed')
+    all: CohortSupply = _at(CohortSupply, '*')
+    inflow: ValueFlow = _at(ValueFlow, '*_address_inflow')
+    revealed: ValueFlow = _at(ValueFlow, '*_address_revealed')
+    outflow: ValueFlow = _at(ValueFlow, '*_address_outflow')
+    top: TopExposed = _at(TopExposed, '*_address')
+    half_address_count: SeriesPattern1[Count] = _at(SeriesPattern1, '*_address_supply_half_address_count')
+    outflow_to_hidden_address: ValueFlow = _at(ValueFlow, '*_address_outflow_to_hidden_address')
+    p2pk_outflow_to_hidden_address: ValueFlow = _at(ValueFlow, 'p2pk_*_address_outflow_to_hidden_address')
+    never_spent: NeverSpent = _at(NeverSpent, 'never_spent_*_address')
+
+
+class RespentEvents(_Node):
+    outputs: EventCount[Flow[Count]] = _at((EventCount, Flow), '*_output_to_respent_address')
+    inputs: EventCount[Flow[Count]] = _at((EventCount, Flow), '*_input_from_respent_address')
+    active: EventCount[AddressesAddressCount] = _at((EventCount, AddressesAddressCount), '*_active_respent_address')
+
+
+class Respent(_Node):
+    count: RespentCount = _at(RespentCount, '*')
+    supply: PredicateSupply = _at(PredicateSupply, '*_respent_address')
+    events: RespentEvents = _at(RespentEvents, '*')
+
+
+class ReusedEvents(_Node):
+    outputs: EventCount[Flow[Count]] = _at((EventCount, Flow), '*_output_to_reused_address')
+    inputs: EventCount[Flow[Count]] = _at((EventCount, Flow), '*_input_from_reused_address')
+    active: EventCount[AddressesAddressCount] = _at((EventCount, AddressesAddressCount), '*_active_reused_address')
+
+
+class AddressesReused(_Node):
+    count: ReusedCount = _at(ReusedCount, '*')
+    supply: PredicateSupply = _at(PredicateSupply, '*_reused_address')
+    events: ReusedEvents = _at(ReusedEvents, '*')
+
+
+class AddressSeries(_Node):
+    funded: WithDelta[Count, CountSigned] = _at(WithDelta, '*_funded_address_count')
+    empty: SeriesPattern1[Count] = _at(SeriesPattern1, '*_empty_address_count')
+    total: SeriesPattern1[Count] = _at(SeriesPattern1, '*_total_address_count')
+    new: NewAddressCount = _at(NewAddressCount, '*_new_address_count')
+    activity: AddressesActivity = _at(AddressesActivity, '*')
+    avg_balance: Value = _at(Value, '*_address_balance_avg')
+    reused: AddressesReused = _at(AddressesReused, '*')
+    respent: Respent = _at(Respent, '*')
+    exposed: AddressesReuse = _at(AddressesReuse, '*')
+
+
+class AddressType(_Node):
+    p2pk: AddressSeries = _at(AddressSeries, '*')
+    p2pkh: AddressSeries = _at(AddressSeries, 'p2pkh')
+    p2sh: AddressSeries = _at(AddressSeries, 'p2sh')
+    p2wpkh: AddressSeries = _at(AddressSeries, 'p2wpkh')
+    p2wsh: AddressSeries = _at(AddressSeries, 'p2wsh')
+    p2tr: AddressSeries = _at(AddressSeries, 'p2tr')
 
 
 class Realized(_Node):
@@ -4936,7 +5092,7 @@ class Utxos(_Node):
     amounts: AmountRange[Zero, Cohort] = _at((AmountRange, Zero, Cohort), '*')
     types: UtxosSpendableType = _at(UtxosSpendableType, 'script')
     post_quantum_script: PostQuantum = _at(PostQuantum, 'post_quantum_script')
-    amount_gini: SeriesPattern10[Optional[Float]] = _at(SeriesPattern10, 'utxo_*_gini')
+    amount_gini: SeriesPattern13[Optional[Float]] = _at(SeriesPattern13, 'utxo_*_gini')
 
 
 class CreationCohort(_Node, Generic[A, B, C, D, E, F]):
@@ -4962,8 +5118,8 @@ class Holders(_Node):
     under_6m: CreationCohort[SharedSupply, SharedCapital, HoldersActivity, AdjustedRealized, Unrealized, HoldersCostBasis] = _at((CreationCohort, SharedSupply, SharedCapital, HoldersActivity, AdjustedRealized, Unrealized, HoldersCostBasis), '*_under_6m')
     over_4m: CreationCohort[SharedSupply, SharedCapital, HoldersActivity, HoldersRealized, Unrealized, HoldersCostBasis] = _at((CreationCohort, SharedSupply, SharedCapital, HoldersActivity, HoldersRealized, Unrealized, HoldersCostBasis), '*_over_4m')
     over_6m: CreationCohort[SharedSupply, SharedCapital, HoldersActivity, HoldersRealized, Unrealized, HoldersCostBasis] = _at((CreationCohort, SharedSupply, SharedCapital, HoldersActivity, HoldersRealized, Unrealized, HoldersCostBasis), '*_over_6m')
-    mvrv_z: SeriesPattern10[Optional[Float]] = _at(SeriesPattern10, 'mvrv_z')
-    seller_exhaustion: SeriesPattern10[Optional[Float]] = _at(SeriesPattern10, 'seller_exhaustion')
+    mvrv_z: SeriesPattern13[Optional[Float]] = _at(SeriesPattern13, 'mvrv_z')
+    seller_exhaustion: SeriesPattern13[Optional[Float]] = _at(SeriesPattern13, 'seller_exhaustion')
 
 
 class Vintage(_Node):
@@ -5056,6 +5212,30 @@ class OutputCount(_Node):
     output_count: Flow[Count] = _at(Flow, '*')
 
 
+class Reused(_Node):
+    count: ReusedCount = _at(ReusedCount, '')
+    supply: PredicateSupply = _at(PredicateSupply, 'reused_*')
+    events: ReusedEvents = _at(ReusedEvents, '')
+    direct: OutputCount = _at(OutputCount, 'output_back_to_input_*_count')
+
+
+class Addresses(_Node):
+    funded: WithDelta[Count, CountSigned] = _at(WithDelta, 'funded_*_count')
+    empty: SeriesPattern1[Count] = _at(SeriesPattern1, 'empty_*_count')
+    total: SeriesPattern1[Count] = _at(SeriesPattern1, 'total_*_count')
+    new: NewAddressCount = _at(NewAddressCount, 'new_*_count')
+    activity: AddressesActivity = _at(AddressesActivity, '')
+    avg_balance: Value = _at(Value, '*_balance_avg')
+    reused: Reused = _at(Reused, '*')
+    respent: Respent = _at(Respent, '')
+    exposed: Reuse = _at(Reuse, 'exposed')
+    supply: CohortSupply = _at(CohortSupply, '*')
+    capital: CapitalViews = _at(CapitalViews, '*')
+    types: AddressType = _at(AddressType, 'p2pk')
+    hidden: Hidden = _at(Hidden, 'hidden_*_outflow')
+    balances: AmountRange[ZeroBalance, Balance] = _at((AmountRange, ZeroBalance, Balance), 'balance')
+
+
 class Sizes(_Node):
     over_42_bytes: OutputCount = _at(OutputCount, '*_42_bytes_output_count')
     over_520_bytes: OutputCount = _at(OutputCount, '*_520_bytes_output_count')
@@ -5107,7 +5287,7 @@ class ByKind(_Node):
 
 
 class OpReturn(_Node):
-    flag: SeriesPattern22[Boolean] = _at(SeriesPattern22, 'has_*')
+    flag: SeriesPattern25[Boolean] = _at(SeriesPattern25, 'has_*')
     output_count: Flow[Count] = _at(Flow, '*_output_count')
     data_bytes: DataBytesSeries = _at(DataBytesSeries, '*_data')
     tx_count: Flow[Count] = _at(Flow, '*_tx_count')
@@ -5179,7 +5359,7 @@ class ZeroFee(_Node):
 
 class Fees(_Node):
     fee: Fee = _at(Fee, '*_fee')
-    fee_rate: SeriesPattern22[Optional[FeeRate]] = _at(SeriesPattern22, '*_fee_rate')
+    fee_rate: SeriesPattern25[Optional[FeeRate]] = _at(SeriesPattern25, '*_fee_rate')
     effective_fee_rate: EffectiveFeeRate = _at(EffectiveFeeRate, '*_effective_fee_rate')
     cpfp_parent: TransactionsFlagged = _at(TransactionsFlagged, 'cpfp_parent')
     cpfp_child: TransactionsFlagged = _at(TransactionsFlagged, 'cpfp_child')
@@ -5327,8 +5507,8 @@ class Types(_Node):
 
 
 class Outputs(_Node):
-    spending_txin_index: SeriesPattern26[TxInIndex] = _at(SeriesPattern26, 'spending_txin_index')
-    spending_txin_height: SeriesPattern26[Height] = _at(SeriesPattern26, 'spending_txin_height')
+    spending_txin_index: SeriesPattern29[TxInIndex] = _at(SeriesPattern29, 'spending_txin_index')
+    spending_txin_height: SeriesPattern29[Height] = _at(SeriesPattern29, 'spending_txin_height')
     count: InputsFlowStats = _at(InputsFlowStats, '*_count')
     per_second: Windows[Optional[PerSecond]] = _at(Windows, 'outputs_per_second')
     non_op_return_count: Flow[Count] = _at(Flow, 'non_op_return_*_count')
@@ -5353,7 +5533,7 @@ class SpendableType(_Node):
 
 
 class FlowStats(_Node, Generic[A, B]):
-    block: SeriesPattern20[A] = _at(SeriesPattern20, '*')
+    block: SeriesPattern23[A] = _at(SeriesPattern23, '*')
     cumulative: SeriesPattern1[A] = _at(SeriesPattern1, '*_cumulative')
     sum: Windows[A] = _at(Windows, '*_sum')
     avg: Windows[B] = _at(Windows, '*_avg')
@@ -5366,126 +5546,15 @@ class FlowStats(_Node, Generic[A, B]):
     p90: Windows[A] = _at(Windows, '*_p90')
 
 
-class Averaged(_Node, Generic[A, B]):
-    block: SeriesPattern1[A] = _at(SeriesPattern1, '*')
-    cumulative: SeriesPattern1[A] = _at(SeriesPattern1, '*_cumulative')
-    sum: Windows[A] = _at(Windows, '*_sum')
-    avg: Windows[B] = _at(Windows, '*_avg')
-
-
-class EventCount(_Node, Generic[A]):
-    count: A = _at(0, '*_count')
-    share: Share = _at(Share, '*_share')
-
-
-class ReuseEvents(_Node):
-    outputs: EventCount[Flow[Count]] = _at((EventCount, Flow), '*_output_to_exposed_address')
-    inputs: EventCount[Flow[Count]] = _at((EventCount, Flow), '*_input_from_exposed_address')
-    active: EventCount[Averaged[Count, Optional[CountFract]]] = _at((EventCount, Averaged), '*_active_exposed_address')
-
-
-class AddressesReuse(_Node):
-    count: FundedTotal = _at(FundedTotal, '*')
-    supply: PredicateSupply = _at(PredicateSupply, '*_exposed_address')
-    events: ReuseEvents = _at(ReuseEvents, '*')
-    last_signed: LastSigned = _at(LastSigned, '*_last_signed')
-
-
-class Reuse(_Node):
-    count: FundedTotal = _at(FundedTotal, '')
-    supply: PredicateSupply = _at(PredicateSupply, '*_address')
-    events: ReuseEvents = _at(ReuseEvents, '')
-    last_signed: LastSigned = _at(LastSigned, 'last_signed')
-    all: CohortSupply = _at(CohortSupply, '*')
-    inflow: ValueFlow = _at(ValueFlow, '*_address_inflow')
-    revealed: ValueFlow = _at(ValueFlow, '*_address_revealed')
-    outflow: ValueFlow = _at(ValueFlow, '*_address_outflow')
-    top: TopExposed = _at(TopExposed, '*_address')
-    half_address_count: SeriesPattern1[Count] = _at(SeriesPattern1, '*_address_supply_half_address_count')
-    outflow_to_hidden_address: ValueFlow = _at(ValueFlow, '*_address_outflow_to_hidden_address')
-    p2pk_outflow_to_hidden_address: ValueFlow = _at(ValueFlow, 'p2pk_*_address_outflow_to_hidden_address')
-    never_spent: NeverSpent = _at(NeverSpent, 'never_spent_*_address')
-
-
-class RespentEvents(_Node):
-    outputs: EventCount[Flow[Count]] = _at((EventCount, Flow), '*_output_to_respent_address')
-    inputs: EventCount[Flow[Count]] = _at((EventCount, Flow), '*_input_from_respent_address')
-    active: EventCount[Averaged[Count, Optional[CountFract]]] = _at((EventCount, Averaged), '*_active_respent_address')
-
-
-class Respent(_Node):
-    count: RespentCount = _at(RespentCount, '*')
-    supply: PredicateSupply = _at(PredicateSupply, '*_respent_address')
-    events: RespentEvents = _at(RespentEvents, '*')
-
-
-class ReusedEvents(_Node):
-    outputs: EventCount[Flow[Count]] = _at((EventCount, Flow), '*_output_to_reused_address')
-    inputs: EventCount[Flow[Count]] = _at((EventCount, Flow), '*_input_from_reused_address')
-    active: EventCount[Averaged[Count, Optional[CountFract]]] = _at((EventCount, Averaged), '*_active_reused_address')
-
-
-class AddressesReused(_Node):
-    count: ReusedCount = _at(ReusedCount, '*')
-    supply: PredicateSupply = _at(PredicateSupply, '*_reused_address')
-    events: ReusedEvents = _at(ReusedEvents, '*')
-
-
-class Reused(_Node):
-    count: ReusedCount = _at(ReusedCount, '')
-    supply: PredicateSupply = _at(PredicateSupply, 'reused_*')
-    events: ReusedEvents = _at(ReusedEvents, '')
-    direct: OutputCount = _at(OutputCount, 'output_back_to_input_*_count')
-
-
-class AddressesActivity(_Node):
-    reactivated: Averaged[Count, Optional[CountFract]] = _at(Averaged, '*_reactivated_address_count')
-    sending: Averaged[Count, Optional[CountFract]] = _at(Averaged, '*_sending_address_count')
-    receiving: Averaged[Count, Optional[CountFract]] = _at(Averaged, '*_receiving_address_count')
-    bidirectional: Averaged[Count, Optional[CountFract]] = _at(Averaged, '*_bidirectional_address_count')
-    active: Averaged[Count, Optional[CountFract]] = _at(Averaged, '*_active_address_count')
-
-
-class AddressSeries(_Node):
-    funded: WithDelta[Count, CountSigned] = _at(WithDelta, '*_funded_address_count')
-    empty: SeriesPattern1[Count] = _at(SeriesPattern1, '*_empty_address_count')
-    total: SeriesPattern1[Count] = _at(SeriesPattern1, '*_total_address_count')
-    new: NewAddressCount = _at(NewAddressCount, '*_new_address_count')
-    activity: AddressesActivity = _at(AddressesActivity, '*')
-    avg_balance: Value = _at(Value, '*_address_balance_avg')
-    reused: AddressesReused = _at(AddressesReused, '*')
-    respent: Respent = _at(Respent, '*')
-    exposed: AddressesReuse = _at(AddressesReuse, '*')
-
-
-class AddressType(_Node):
-    p2pk: AddressSeries = _at(AddressSeries, '*')
-    p2pkh: AddressSeries = _at(AddressSeries, 'p2pkh')
-    p2sh: AddressSeries = _at(AddressSeries, 'p2sh')
-    p2wpkh: AddressSeries = _at(AddressSeries, 'p2wpkh')
-    p2wsh: AddressSeries = _at(AddressSeries, 'p2wsh')
-    p2tr: AddressSeries = _at(AddressSeries, 'p2tr')
-
-
-class Addresses(_Node):
-    funded: WithDelta[Count, CountSigned] = _at(WithDelta, 'funded_*_count')
-    empty: SeriesPattern1[Count] = _at(SeriesPattern1, 'empty_*_count')
-    total: SeriesPattern1[Count] = _at(SeriesPattern1, 'total_*_count')
-    new: NewAddressCount = _at(NewAddressCount, 'new_*_count')
-    activity: AddressesActivity = _at(AddressesActivity, '')
-    avg_balance: Value = _at(Value, '*_balance_avg')
-    reused: Reused = _at(Reused, '*')
-    respent: Respent = _at(Respent, '')
-    exposed: Reuse = _at(Reuse, 'exposed')
-    supply: CohortSupply = _at(CohortSupply, '*')
-    capital: CapitalViews = _at(CapitalViews, '*')
-    types: AddressType = _at(AddressType, 'p2pk')
-    hidden: Hidden = _at(Hidden, 'hidden_*_outflow')
-    balances: AmountRange[ZeroBalance, Balance] = _at((AmountRange, ZeroBalance, Balance), 'balance')
+class Averaged(_Node):
+    block: SeriesPattern23[Seconds] = _at(SeriesPattern23, '*')
+    cumulative: SeriesPattern1[Seconds] = _at(SeriesPattern1, '*_cumulative')
+    sum: Windows[Seconds] = _at(Windows, '*_sum')
+    avg: Windows[Optional[SecondsFract]] = _at(Windows, '*_avg')
 
 
 class CumulativeFlow(_Node):
-    block: SeriesPattern4[Count] = _at(SeriesPattern4, '*')
+    block: SeriesPattern5[Count] = _at(SeriesPattern5, '*')
     cumulative: SeriesPattern1[Count] = _at(SeriesPattern1, '*_cumulative')
     sum: Windows[Count] = _at(Windows, '*_sum')
 
@@ -5511,7 +5580,7 @@ class Pool(_Node):
 
 
 class Pools(_Node):
-    block_pool: SeriesPattern20[PoolSlug] = _at(SeriesPattern20, 'block_*')
+    block_pool: SeriesPattern23[PoolSlug] = _at(SeriesPattern23, 'block_*')
     unknown: Pool = _at(Pool, '*_unknown')
     blockfills: Pool = _at(Pool, '*_blockfills')
     ultimuspool: Pool = _at(Pool, '*_ultimuspool')
@@ -5682,7 +5751,7 @@ class Pools(_Node):
     _2miners: Pool = _at(Pool, '*_2miners')
     concentration: Concentration = _at(Concentration, 'pools_block_count')
     concentration_grouped: Concentration = _at(Concentration, 'pools_antpool_group_as_one_block_count')
-    top_pool: SeriesPattern10[PoolSlug] = _at(SeriesPattern10, 'top_*')
+    top_pool: SeriesPattern13[PoolSlug] = _at(SeriesPattern13, 'top_*')
     groups: Groups = _at(Groups, '*_antpool_group_block_count')
     stratum_v2: StratumV2 = _at(StratumV2, 'stratum_v2_tagged_block_count')
     btccom: Pool = _at(Pool, '*_btccom', "Use `cloverpool`: the same series, by their current ids.")
@@ -5702,7 +5771,7 @@ class Inputs(_Node):
     spent_within: SpentWithin = _at(SpentWithin, 'spent_utxo_*')
     same_block: Flow[Count] = _at(Flow, 'same_block_spent_utxo_*')
     coinbase_witness: CumulativeFlow = _at(CumulativeFlow, 'coinbase_witness_block_*')
-    spent_txout_height: SeriesPattern24[Height] = _at(SeriesPattern24, 'spent_txout_height')
+    spent_txout_height: SeriesPattern27[Height] = _at(SeriesPattern27, 'spent_txout_height')
 
 
 class CoinbaseLocktime(_Node):
@@ -5734,7 +5803,7 @@ class VersionBits(_Node):
 
 class Blocks(_Node):
     count: CumulativeFlow = _at(CumulativeFlow, '*_count')
-    interval: Averaged[Seconds, Optional[SecondsFract]] = _at(Averaged, '*_interval')
+    interval: Averaged = _at(Averaged, '*_interval')
     size: FlowStats[Bytes, Optional[BytesFract]] = _at(FlowStats, '*_size')
     weight: FlowStats[Weight, Optional[WeightFract]] = _at(FlowStats, '*_weight')
     sigop_cost: Flow[SigOps] = _at(Flow, '*_sigop_cost')
@@ -5746,138 +5815,138 @@ class Blocks(_Node):
     version_bits: VersionBits = _at(VersionBits, 'version_bit')
     version_numbers: VersionNumbers = _at(VersionNumbers, 'or_higher_*_count')
     coinbase_locktime: CoinbaseLocktime = _at(CoinbaseLocktime, 'coinbase_locktime_*_count')
-    coinbase_extra_nonce: SeriesPattern21[Count] = _at(SeriesPattern21, 'coinbase_extra_nonce')
+    coinbase_extra_nonce: SeriesPattern24[Count] = _at(SeriesPattern24, 'coinbase_extra_nonce')
 
 
 class Price(_Node):
-    open: SeriesPattern3[Optional[Dollars]] = _at(SeriesPattern3, '*_open')
-    high: SeriesPattern3[Optional[Dollars]] = _at(SeriesPattern3, '*_high')
-    low: SeriesPattern3[Optional[Dollars]] = _at(SeriesPattern3, '*_low')
-    close: SeriesPattern3[Optional[Dollars]] = _at(SeriesPattern3, '*_close')
-    ohlc: SeriesPattern3[OHLCDollars] = _at(SeriesPattern3, '*_ohlc')
+    open: SeriesPattern4[Optional[Dollars]] = _at(SeriesPattern4, '*_open')
+    high: SeriesPattern4[Optional[Dollars]] = _at(SeriesPattern4, '*_high')
+    low: SeriesPattern4[Optional[Dollars]] = _at(SeriesPattern4, '*_low')
+    close: SeriesPattern4[Optional[Dollars]] = _at(SeriesPattern4, '*_close')
+    ohlc: SeriesPattern4[OHLCDollars] = _at(SeriesPattern4, '*_ohlc')
     spot: SeriesPattern1[Optional[Dollars]] = _at(SeriesPattern1, '*')
-    sats_per_dollar: SeriesPattern2[Sats] = _at(SeriesPattern2, 'sats_per_dollar')
+    sats_per_dollar: SeriesPattern3[Sats] = _at(SeriesPattern3, 'sats_per_dollar')
 
 
 class Timestamps(_Node):
-    monotonic: SeriesPattern20[Timestamp] = _at(SeriesPattern20, '*_monotonic')
-    period_start: SeriesPattern3[Timestamp] = _at(SeriesPattern3, '*')
+    monotonic: SeriesPattern23[Timestamp] = _at(SeriesPattern23, '*_monotonic')
+    period_start: SeriesPattern4[Timestamp] = _at(SeriesPattern4, '*')
 
 
 class TxoutIndex(_Node):
-    identity: SeriesPattern25[TxOutIndex] = _at(SeriesPattern25, '*')
+    identity: SeriesPattern28[TxOutIndex] = _at(SeriesPattern28, '*')
 
 
 class TxinIndex(_Node):
-    identity: SeriesPattern23[TxInIndex] = _at(SeriesPattern23, '*')
+    identity: SeriesPattern26[TxInIndex] = _at(SeriesPattern26, '*')
 
 
 class MappingsTxIndex(_Node):
-    identity: SeriesPattern22[TxIndex] = _at(SeriesPattern22, '*_index')
-    input_count: SeriesPattern22[Count] = _at(SeriesPattern22, '*_input_count')
-    output_count: SeriesPattern22[Count] = _at(SeriesPattern22, '*_output_count')
+    identity: SeriesPattern25[TxIndex] = _at(SeriesPattern25, '*_index')
+    input_count: SeriesPattern25[Count] = _at(SeriesPattern25, '*_input_count')
+    output_count: SeriesPattern25[Count] = _at(SeriesPattern25, '*_output_count')
 
 
 class MappingsYear10(_Node):
+    date: SeriesPattern20[Date] = _at(SeriesPattern20, '*')
+    first_height: SeriesPattern20[Height] = _at(SeriesPattern20, 'first_height')
+
+
+class MappingsYear1(_Node):
+    date: SeriesPattern19[Date] = _at(SeriesPattern19, '*')
+    first_height: SeriesPattern19[Height] = _at(SeriesPattern19, 'first_height')
+
+
+class MappingsMonth6(_Node):
+    date: SeriesPattern18[Date] = _at(SeriesPattern18, '*')
+    first_height: SeriesPattern18[Height] = _at(SeriesPattern18, 'first_height')
+
+
+class MappingsMonth3(_Node):
     date: SeriesPattern17[Date] = _at(SeriesPattern17, '*')
     first_height: SeriesPattern17[Height] = _at(SeriesPattern17, 'first_height')
 
 
-class MappingsYear1(_Node):
+class MappingsMonth1(_Node):
     date: SeriesPattern16[Date] = _at(SeriesPattern16, '*')
     first_height: SeriesPattern16[Height] = _at(SeriesPattern16, 'first_height')
 
 
-class MappingsMonth6(_Node):
+class MappingsWeek1(_Node):
     date: SeriesPattern15[Date] = _at(SeriesPattern15, '*')
     first_height: SeriesPattern15[Height] = _at(SeriesPattern15, 'first_height')
 
 
-class MappingsMonth3(_Node):
+class MappingsDay3(_Node):
     date: SeriesPattern14[Date] = _at(SeriesPattern14, '*')
     first_height: SeriesPattern14[Height] = _at(SeriesPattern14, 'first_height')
 
 
-class MappingsMonth1(_Node):
+class MappingsDay1(_Node):
     date: SeriesPattern13[Date] = _at(SeriesPattern13, '*')
     first_height: SeriesPattern13[Height] = _at(SeriesPattern13, 'first_height')
 
 
-class MappingsWeek1(_Node):
-    date: SeriesPattern12[Date] = _at(SeriesPattern12, '*')
-    first_height: SeriesPattern12[Height] = _at(SeriesPattern12, 'first_height')
-
-
-class MappingsDay3(_Node):
-    date: SeriesPattern11[Date] = _at(SeriesPattern11, '*')
-    first_height: SeriesPattern11[Height] = _at(SeriesPattern11, 'first_height')
-
-
-class MappingsDay1(_Node):
-    date: SeriesPattern10[Date] = _at(SeriesPattern10, '*')
-    first_height: SeriesPattern10[Height] = _at(SeriesPattern10, 'first_height')
-
-
 class MappingsHour12(_Node):
-    first_height: SeriesPattern9[Height] = _at(SeriesPattern9, '*')
+    first_height: SeriesPattern12[Height] = _at(SeriesPattern12, '*')
 
 
 class MappingsHour4(_Node):
-    first_height: SeriesPattern8[Height] = _at(SeriesPattern8, '*')
+    first_height: SeriesPattern11[Height] = _at(SeriesPattern11, '*')
 
 
 class MappingsHour1(_Node):
-    first_height: SeriesPattern7[Height] = _at(SeriesPattern7, '*')
+    first_height: SeriesPattern10[Height] = _at(SeriesPattern10, '*')
 
 
 class MappingsMinute30(_Node):
-    first_height: SeriesPattern6[Height] = _at(SeriesPattern6, '*')
+    first_height: SeriesPattern9[Height] = _at(SeriesPattern9, '*')
 
 
 class MappingsMinute10(_Node):
-    first_height: SeriesPattern5[Height] = _at(SeriesPattern5, '*')
+    first_height: SeriesPattern8[Height] = _at(SeriesPattern8, '*')
 
 
 class MappingsHalvingEpoch(_Node):
-    first_height: SeriesPattern18[Height] = _at(SeriesPattern18, '*')
+    first_height: SeriesPattern21[Height] = _at(SeriesPattern21, '*')
 
 
 class MappingsDifficultyEpoch(_Node):
-    first_height: SeriesPattern19[Height] = _at(SeriesPattern19, '*')
+    first_height: SeriesPattern22[Height] = _at(SeriesPattern22, '*')
 
 
 class MappingsHeight(_Node):
-    minute10: SeriesPattern20[Minute10] = _at(SeriesPattern20, '*_minute10')
-    minute30: SeriesPattern20[Minute30] = _at(SeriesPattern20, '*_minute30')
-    hour1: SeriesPattern20[Hour1] = _at(SeriesPattern20, '*_hour1')
-    hour4: SeriesPattern20[Hour4] = _at(SeriesPattern20, '*_hour4')
-    hour12: SeriesPattern20[Hour12] = _at(SeriesPattern20, '*_hour12')
-    day1: SeriesPattern20[Day1] = _at(SeriesPattern20, '*_day1')
-    day3: SeriesPattern20[Day3] = _at(SeriesPattern20, '*_day3')
-    difficulty_epoch: SeriesPattern20[DifficultyEpoch] = _at(SeriesPattern20, 'difficulty_epoch')
-    halving_epoch: SeriesPattern20[HalvingEpoch] = _at(SeriesPattern20, 'halving_epoch')
-    week1: SeriesPattern20[Week1] = _at(SeriesPattern20, '*_week1')
-    month1: SeriesPattern20[Month1] = _at(SeriesPattern20, '*_month1')
-    month3: SeriesPattern20[Month3] = _at(SeriesPattern20, '*_month3')
-    month6: SeriesPattern20[Month6] = _at(SeriesPattern20, '*_month6')
-    year1: SeriesPattern20[Year1] = _at(SeriesPattern20, '*_year1')
-    year10: SeriesPattern20[Year10] = _at(SeriesPattern20, '*_year10')
+    minute10: SeriesPattern23[Minute10] = _at(SeriesPattern23, '*_minute10')
+    minute30: SeriesPattern23[Minute30] = _at(SeriesPattern23, '*_minute30')
+    hour1: SeriesPattern23[Hour1] = _at(SeriesPattern23, '*_hour1')
+    hour4: SeriesPattern23[Hour4] = _at(SeriesPattern23, '*_hour4')
+    hour12: SeriesPattern23[Hour12] = _at(SeriesPattern23, '*_hour12')
+    day1: SeriesPattern23[Day1] = _at(SeriesPattern23, '*_day1')
+    day3: SeriesPattern23[Day3] = _at(SeriesPattern23, '*_day3')
+    difficulty_epoch: SeriesPattern23[DifficultyEpoch] = _at(SeriesPattern23, 'difficulty_epoch')
+    halving_epoch: SeriesPattern23[HalvingEpoch] = _at(SeriesPattern23, 'halving_epoch')
+    week1: SeriesPattern23[Week1] = _at(SeriesPattern23, '*_week1')
+    month1: SeriesPattern23[Month1] = _at(SeriesPattern23, '*_month1')
+    month3: SeriesPattern23[Month3] = _at(SeriesPattern23, '*_month3')
+    month6: SeriesPattern23[Month6] = _at(SeriesPattern23, '*_month6')
+    year1: SeriesPattern23[Year1] = _at(SeriesPattern23, '*_year1')
+    year10: SeriesPattern23[Year10] = _at(SeriesPattern23, '*_year10')
 
 
 class MappingsOpReturn(_Node):
-    identity: SeriesPattern28[OpReturnOutputIndex] = _at(SeriesPattern28, '*')
+    identity: SeriesPattern31[OpReturnOutputIndex] = _at(SeriesPattern31, '*')
 
 
 class MappingsUnknownScript(_Node):
-    identity: SeriesPattern38[UnknownScriptOutputIndex] = _at(SeriesPattern38, '*')
+    identity: SeriesPattern41[UnknownScriptOutputIndex] = _at(SeriesPattern41, '*')
 
 
 class EmptyScript(_Node):
-    identity: SeriesPattern27[EmptyScriptOutputIndex] = _at(SeriesPattern27, '*')
+    identity: SeriesPattern30[EmptyScriptOutputIndex] = _at(SeriesPattern30, '*')
 
 
 class MappingsP2ms(_Node):
-    identity: SeriesPattern30[P2MSOutputIndex] = _at(SeriesPattern30, '*')
+    identity: SeriesPattern33[P2MSOutputIndex] = _at(SeriesPattern33, '*')
 
 
 class Script(_Node):
@@ -5888,67 +5957,67 @@ class Script(_Node):
 
 
 class MappingsP2a(_Node):
-    identity: SeriesPattern29[P2AAddressIndex] = _at(SeriesPattern29, '*_index')
-    address: SeriesPattern29[Address] = _at(SeriesPattern29, '*')
-
-
-class MappingsP2tr(_Node):
-    identity: SeriesPattern35[P2TRAddressIndex] = _at(SeriesPattern35, '*_index')
-    address: SeriesPattern35[Address] = _at(SeriesPattern35, '*')
-
-
-class MappingsP2wsh(_Node):
-    identity: SeriesPattern37[P2WSHAddressIndex] = _at(SeriesPattern37, '*_index')
-    address: SeriesPattern37[Address] = _at(SeriesPattern37, '*')
-
-
-class MappingsP2wpkh(_Node):
-    identity: SeriesPattern36[P2WPKHAddressIndex] = _at(SeriesPattern36, '*_index')
-    address: SeriesPattern36[Address] = _at(SeriesPattern36, '*')
-
-
-class MappingsP2sh(_Node):
-    identity: SeriesPattern34[P2SHAddressIndex] = _at(SeriesPattern34, '*_index')
-    address: SeriesPattern34[Address] = _at(SeriesPattern34, '*')
-
-
-class MappingsP2pkh(_Node):
-    identity: SeriesPattern33[P2PKHAddressIndex] = _at(SeriesPattern33, '*_index')
-    address: SeriesPattern33[Address] = _at(SeriesPattern33, '*')
-
-
-class MappingsP2pk33(_Node):
-    identity: SeriesPattern31[P2PK33AddressIndex] = _at(SeriesPattern31, '*_index')
-    address: SeriesPattern31[Address] = _at(SeriesPattern31, '*')
-
-
-class MappingsP2pk65(_Node):
-    identity: SeriesPattern32[P2PK65AddressIndex] = _at(SeriesPattern32, '*_index')
+    identity: SeriesPattern32[P2AAddressIndex] = _at(SeriesPattern32, '*_index')
     address: SeriesPattern32[Address] = _at(SeriesPattern32, '*')
 
 
+class MappingsP2tr(_Node):
+    identity: SeriesPattern38[P2TRAddressIndex] = _at(SeriesPattern38, '*_index')
+    address: SeriesPattern38[Address] = _at(SeriesPattern38, '*')
+
+
+class MappingsP2wsh(_Node):
+    identity: SeriesPattern40[P2WSHAddressIndex] = _at(SeriesPattern40, '*_index')
+    address: SeriesPattern40[Address] = _at(SeriesPattern40, '*')
+
+
+class MappingsP2wpkh(_Node):
+    identity: SeriesPattern39[P2WPKHAddressIndex] = _at(SeriesPattern39, '*_index')
+    address: SeriesPattern39[Address] = _at(SeriesPattern39, '*')
+
+
+class MappingsP2sh(_Node):
+    identity: SeriesPattern37[P2SHAddressIndex] = _at(SeriesPattern37, '*_index')
+    address: SeriesPattern37[Address] = _at(SeriesPattern37, '*')
+
+
+class MappingsP2pkh(_Node):
+    identity: SeriesPattern36[P2PKHAddressIndex] = _at(SeriesPattern36, '*_index')
+    address: SeriesPattern36[Address] = _at(SeriesPattern36, '*')
+
+
+class MappingsP2pk33(_Node):
+    identity: SeriesPattern34[P2PK33AddressIndex] = _at(SeriesPattern34, '*_index')
+    address: SeriesPattern34[Address] = _at(SeriesPattern34, '*')
+
+
+class MappingsP2pk65(_Node):
+    identity: SeriesPattern35[P2PK65AddressIndex] = _at(SeriesPattern35, '*_index')
+    address: SeriesPattern35[Address] = _at(SeriesPattern35, '*')
+
+
 class IndexerOpReturn(_Node):
-    first_index: SeriesPattern20[OpReturnOutputIndex] = _at(SeriesPattern20, 'first_*_output_index')
-    tx_index: SeriesPattern28[TxIndex] = _at(SeriesPattern28, '*_output_tx_index')
-    protocol: SeriesPattern28[OpReturnKind] = _at(SeriesPattern28, '*_protocol')
-    post_op_return_bytes: SeriesPattern28[Bytes] = _at(SeriesPattern28, 'post_*_bytes')
+    first_index: SeriesPattern23[OpReturnOutputIndex] = _at(SeriesPattern23, 'first_*_output_index')
+    tx_index: SeriesPattern31[TxIndex] = _at(SeriesPattern31, '*_output_tx_index')
+    protocol: SeriesPattern31[OpReturnKind] = _at(SeriesPattern31, '*_protocol')
+    post_op_return_bytes: SeriesPattern31[Bytes] = _at(SeriesPattern31, 'post_*_bytes')
 
 
 class IndexerUnknownScript(_Node):
-    first_index: SeriesPattern20[UnknownScriptOutputIndex] = _at(SeriesPattern20, 'first_*_output_index')
-    tx_index: SeriesPattern38[TxIndex] = _at(SeriesPattern38, '*_output_tx_index')
-    legacy_sigop_cost: SeriesPattern38[SigOps] = _at(SeriesPattern38, '*_legacy_sigop_cost')
+    first_index: SeriesPattern23[UnknownScriptOutputIndex] = _at(SeriesPattern23, 'first_*_output_index')
+    tx_index: SeriesPattern41[TxIndex] = _at(SeriesPattern41, '*_output_tx_index')
+    legacy_sigop_cost: SeriesPattern41[SigOps] = _at(SeriesPattern41, '*_legacy_sigop_cost')
 
 
 class ScriptType(_Node):
-    first_index: SeriesPattern20[EmptyScriptOutputIndex] = _at(SeriesPattern20, 'first_*_index')
-    tx_index: SeriesPattern27[TxIndex] = _at(SeriesPattern27, '*_tx_index')
+    first_index: SeriesPattern23[EmptyScriptOutputIndex] = _at(SeriesPattern23, 'first_*_index')
+    tx_index: SeriesPattern30[TxIndex] = _at(SeriesPattern30, '*_tx_index')
 
 
 class IndexerP2ms(_Node):
-    first_index: SeriesPattern20[P2MSOutputIndex] = _at(SeriesPattern20, 'first_*_output_index')
-    tx_index: SeriesPattern30[TxIndex] = _at(SeriesPattern30, '*_output_tx_index')
-    legacy_sigop_cost: SeriesPattern30[SigOps] = _at(SeriesPattern30, '*_legacy_sigop_cost')
+    first_index: SeriesPattern23[P2MSOutputIndex] = _at(SeriesPattern23, 'first_*_output_index')
+    tx_index: SeriesPattern33[TxIndex] = _at(SeriesPattern33, '*_output_tx_index')
+    legacy_sigop_cost: SeriesPattern33[SigOps] = _at(SeriesPattern33, '*_legacy_sigop_cost')
 
 
 class Scripts(_Node):
@@ -5958,43 +6027,43 @@ class Scripts(_Node):
 
 
 class IndexerP2a(_Node):
-    first_index: SeriesPattern20[P2AAddressIndex] = _at(SeriesPattern20, 'first_*_address_index')
-    bytes: SeriesPattern29[P2ABytes] = _at(SeriesPattern29, '*_bytes')
+    first_index: SeriesPattern23[P2AAddressIndex] = _at(SeriesPattern23, 'first_*_address_index')
+    bytes: SeriesPattern32[P2ABytes] = _at(SeriesPattern32, '*_bytes')
 
 
 class IndexerP2tr(_Node):
-    first_index: SeriesPattern20[P2TRAddressIndex] = _at(SeriesPattern20, 'first_*_address_index')
-    bytes: SeriesPattern35[P2TRBytes] = _at(SeriesPattern35, '*_bytes')
+    first_index: SeriesPattern23[P2TRAddressIndex] = _at(SeriesPattern23, 'first_*_address_index')
+    bytes: SeriesPattern38[P2TRBytes] = _at(SeriesPattern38, '*_bytes')
 
 
 class IndexerP2wsh(_Node):
-    first_index: SeriesPattern20[P2WSHAddressIndex] = _at(SeriesPattern20, 'first_*_address_index')
-    bytes: SeriesPattern37[P2WSHBytes] = _at(SeriesPattern37, '*_bytes')
+    first_index: SeriesPattern23[P2WSHAddressIndex] = _at(SeriesPattern23, 'first_*_address_index')
+    bytes: SeriesPattern40[P2WSHBytes] = _at(SeriesPattern40, '*_bytes')
 
 
 class IndexerP2wpkh(_Node):
-    first_index: SeriesPattern20[P2WPKHAddressIndex] = _at(SeriesPattern20, 'first_*_address_index')
-    bytes: SeriesPattern36[P2WPKHBytes] = _at(SeriesPattern36, '*_bytes')
+    first_index: SeriesPattern23[P2WPKHAddressIndex] = _at(SeriesPattern23, 'first_*_address_index')
+    bytes: SeriesPattern39[P2WPKHBytes] = _at(SeriesPattern39, '*_bytes')
 
 
 class IndexerP2sh(_Node):
-    first_index: SeriesPattern20[P2SHAddressIndex] = _at(SeriesPattern20, 'first_*_address_index')
-    bytes: SeriesPattern34[P2SHBytes] = _at(SeriesPattern34, '*_bytes')
+    first_index: SeriesPattern23[P2SHAddressIndex] = _at(SeriesPattern23, 'first_*_address_index')
+    bytes: SeriesPattern37[P2SHBytes] = _at(SeriesPattern37, '*_bytes')
 
 
 class IndexerP2pkh(_Node):
-    first_index: SeriesPattern20[P2PKHAddressIndex] = _at(SeriesPattern20, 'first_*_address_index')
-    bytes: SeriesPattern33[P2PKHBytes] = _at(SeriesPattern33, '*_bytes')
+    first_index: SeriesPattern23[P2PKHAddressIndex] = _at(SeriesPattern23, 'first_*_address_index')
+    bytes: SeriesPattern36[P2PKHBytes] = _at(SeriesPattern36, '*_bytes')
 
 
 class IndexerP2pk33(_Node):
-    first_index: SeriesPattern20[P2PK33AddressIndex] = _at(SeriesPattern20, 'first_*_address_index')
-    bytes: SeriesPattern31[P2PK33Bytes] = _at(SeriesPattern31, '*_bytes')
+    first_index: SeriesPattern23[P2PK33AddressIndex] = _at(SeriesPattern23, 'first_*_address_index')
+    bytes: SeriesPattern34[P2PK33Bytes] = _at(SeriesPattern34, '*_bytes')
 
 
 class IndexerP2pk65(_Node):
-    first_index: SeriesPattern20[P2PK65AddressIndex] = _at(SeriesPattern20, 'first_*_address_index')
-    bytes: SeriesPattern32[P2PK65Bytes] = _at(SeriesPattern32, '*_bytes')
+    first_index: SeriesPattern23[P2PK65AddressIndex] = _at(SeriesPattern23, 'first_*_address_index')
+    bytes: SeriesPattern35[P2PK65Bytes] = _at(SeriesPattern35, '*_bytes')
 
 
 class Addrs(_Node, Generic[A, B, C, D, E, F, G, H]):
@@ -6034,24 +6103,24 @@ class Mappings(_Node):
 
 
 class IndexerOutputs(_Node):
-    first_txout_index: SeriesPattern20[TxOutIndex] = _at(SeriesPattern20, 'first_txout_index')
-    value: SeriesPattern25[Sats] = _at(SeriesPattern25, '*_value')
-    output_type: SeriesPattern25[OutputType] = _at(SeriesPattern25, '*_type')
-    type_index: SeriesPattern25[TypeIndex] = _at(SeriesPattern25, 'type_index')
+    first_txout_index: SeriesPattern23[TxOutIndex] = _at(SeriesPattern23, 'first_txout_index')
+    value: SeriesPattern28[Sats] = _at(SeriesPattern28, '*_value')
+    output_type: SeriesPattern28[OutputType] = _at(SeriesPattern28, '*_type')
+    type_index: SeriesPattern28[TypeIndex] = _at(SeriesPattern28, 'type_index')
 
 
 class IndexerInputs(_Node):
-    first_txin_index: SeriesPattern20[TxInIndex] = _at(SeriesPattern20, 'first_txin_*')
-    outpoint: SeriesPattern24[OutPoint] = _at(SeriesPattern24, 'outpoint')
-    txout_index: SeriesPattern24[TxOutIndex] = _at(SeriesPattern24, 'spent_txout_*')
-    tx_index: SeriesPattern23[TxIndex] = _at(SeriesPattern23, 'input_tx_*')
-    output_type: SeriesPattern23[OutputType] = _at(SeriesPattern23, 'output_type')
-    type_index: SeriesPattern24[TypeIndex] = _at(SeriesPattern24, 'type_*')
-    value: SeriesPattern23[Sats] = _at(SeriesPattern23, 'input_value')
+    first_txin_index: SeriesPattern23[TxInIndex] = _at(SeriesPattern23, 'first_txin_*')
+    outpoint: SeriesPattern27[OutPoint] = _at(SeriesPattern27, 'outpoint')
+    txout_index: SeriesPattern27[TxOutIndex] = _at(SeriesPattern27, 'spent_txout_*')
+    tx_index: SeriesPattern26[TxIndex] = _at(SeriesPattern26, 'input_tx_*')
+    output_type: SeriesPattern26[OutputType] = _at(SeriesPattern26, 'output_type')
+    type_index: SeriesPattern27[TypeIndex] = _at(SeriesPattern27, 'type_*')
+    value: SeriesPattern26[Sats] = _at(SeriesPattern26, 'input_value')
 
 
 class CountSeries(_Node):
-    block: SeriesPattern20[Count] = _at(SeriesPattern20, '*')
+    block: SeriesPattern23[Count] = _at(SeriesPattern23, '*')
 
 
 class VersionCount(_Node, Generic[A]):
@@ -6080,13 +6149,13 @@ class Transactions(_Node):
 
 
 class IndexerFeature(_Node):
-    flag: SeriesPattern22[Boolean] = _at(SeriesPattern22, 'is_*')
-    block: SeriesPattern20[Count] = _at(SeriesPattern20, '*_tx_count')
+    flag: SeriesPattern25[Boolean] = _at(SeriesPattern25, 'is_*')
+    block: SeriesPattern23[Count] = _at(SeriesPattern23, '*_tx_count')
 
 
 class Feature(_Node):
-    flag: SeriesPattern22[Boolean] = _at(SeriesPattern22, 'has_*')
-    block: SeriesPattern20[Count] = _at(SeriesPattern20, '*_tx_count')
+    flag: SeriesPattern25[Boolean] = _at(SeriesPattern25, 'has_*')
+    block: SeriesPattern23[Count] = _at(SeriesPattern23, '*_tx_count')
 
 
 class TransactionFeatures(_Node):
@@ -6119,29 +6188,29 @@ class TransactionFeatures(_Node):
 
 
 class IndexerTransactions(_Node):
-    first_tx_index: SeriesPattern20[TxIndex] = _at(SeriesPattern20, 'first_*_index')
-    txid: SeriesPattern22[Txid] = _at(SeriesPattern22, 'txid')
-    version: SeriesPattern22[TxVersion] = _at(SeriesPattern22, '*_version')
-    locktime: SeriesPattern22[RawLockTime] = _at(SeriesPattern22, '*_locktime')
-    weight: SeriesPattern22[Weight] = _at(SeriesPattern22, '*_weight')
-    size: SeriesPattern22[Bytes] = _at(SeriesPattern22, '*_size')
-    sigop_cost: SeriesPattern22[SigOps] = _at(SeriesPattern22, '*_sigop_cost')
-    first_txin_index: SeriesPattern22[TxInIndex] = _at(SeriesPattern22, 'first_txin_index')
-    first_txout_index: SeriesPattern22[TxOutIndex] = _at(SeriesPattern22, 'first_txout_index')
+    first_tx_index: SeriesPattern23[TxIndex] = _at(SeriesPattern23, 'first_*_index')
+    txid: SeriesPattern25[Txid] = _at(SeriesPattern25, 'txid')
+    version: SeriesPattern25[TxVersion] = _at(SeriesPattern25, '*_version')
+    locktime: SeriesPattern25[RawLockTime] = _at(SeriesPattern25, '*_locktime')
+    weight: SeriesPattern25[Weight] = _at(SeriesPattern25, '*_weight')
+    size: SeriesPattern25[Bytes] = _at(SeriesPattern25, '*_size')
+    sigop_cost: SeriesPattern25[SigOps] = _at(SeriesPattern25, '*_sigop_cost')
+    first_txin_index: SeriesPattern25[TxInIndex] = _at(SeriesPattern25, 'first_txin_index')
+    first_txout_index: SeriesPattern25[TxOutIndex] = _at(SeriesPattern25, 'first_txout_index')
     features: TransactionFeatures = _at(TransactionFeatures, 'sighash')
     versions: VersionCount[CountSeries] = _at((VersionCount, CountSeries), '*_count')
 
 
 class IndexerBlocks(_Node):
-    blockhash: SeriesPattern20[BlockHash] = _at(SeriesPattern20, 'blockhash')
-    coinbase_tag: SeriesPattern20[CoinbaseTag] = _at(SeriesPattern20, 'coinbase_tag')
-    timestamp: SeriesPattern20[Timestamp] = _at(SeriesPattern20, 'timestamp')
-    median_time: SeriesPattern20[Timestamp] = _at(SeriesPattern20, 'median_time')
-    size: SeriesPattern20[Bytes] = _at(SeriesPattern20, 'block_size')
-    weight: SeriesPattern20[Weight] = _at(SeriesPattern20, 'block_weight')
-    segwit_tx_count: SeriesPattern20[Count] = _at(SeriesPattern20, '*_count')
-    segwit_tx_size: SeriesPattern20[Bytes] = _at(SeriesPattern20, '*_size')
-    segwit_tx_weight: SeriesPattern20[Weight] = _at(SeriesPattern20, '*_weight')
+    blockhash: SeriesPattern23[BlockHash] = _at(SeriesPattern23, 'blockhash')
+    coinbase_tag: SeriesPattern23[CoinbaseTag] = _at(SeriesPattern23, 'coinbase_tag')
+    timestamp: SeriesPattern23[Timestamp] = _at(SeriesPattern23, 'timestamp')
+    median_time: SeriesPattern23[Timestamp] = _at(SeriesPattern23, 'median_time')
+    size: SeriesPattern23[Bytes] = _at(SeriesPattern23, 'block_size')
+    weight: SeriesPattern23[Weight] = _at(SeriesPattern23, 'block_weight')
+    segwit_tx_count: SeriesPattern23[Count] = _at(SeriesPattern23, '*_count')
+    segwit_tx_size: SeriesPattern23[Bytes] = _at(SeriesPattern23, '*_size')
+    segwit_tx_weight: SeriesPattern23[Weight] = _at(SeriesPattern23, '*_weight')
 
 
 class Indexer(_Node):

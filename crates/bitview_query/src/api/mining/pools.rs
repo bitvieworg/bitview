@@ -280,6 +280,7 @@ impl Query {
             .hash
             .hashrate
             .value
+            .periods
             .day1
             .read_sorted_at(&days);
         let first_height = &plugins.mappings.day1.first_height;

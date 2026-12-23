@@ -2,10 +2,12 @@ use bitview_plugin::{ComputePlugin, UpdateContext, compute_items};
 use bitview_primitives::Count;
 use bitview_error::Result;
 use rayon::{join, prelude::*};
+use vecdb::{AnyVec, VecIndex};
 
 use super::Vecs;
 use crate::{
     Dependencies,
+    distribution::Rows,
     fees::{Tallied, Valued},
     flagged::TxValue,
 };
@@ -95,6 +97,24 @@ impl ComputePlugin for Vecs {
             },
         );
         fees_done.and(counts_done)?;
+        // Every transaction's fee, size and rate are in: the whole periods'.
+        let first_tx = &indexer.vecs().transactions.first_tx_index;
+        let blocks = start.to_usize()..first_tx.len();
+        let rows = Rows {
+            first_tx,
+            values: &vsize.tx,
+            vsizes: None,
+            skipped: 0,
+        };
+        let (sizes, fees_and_rates) = join(
+            || {
+                vsize
+                    .distribution
+                    .compute_periods(&rows, mappings, &blocks, exit)
+            },
+            || fees.compute_periods(indexer, mappings, &vsize.tx, &blocks, exit),
+        );
+        sizes.and(fees_and_rates)?;
         // Each block's dollars, its sats at its price, every kind's at once.
         let mut values: Vec<&mut TxValue> = valued.values_mut().map(|(_, value)| value).collect();
         values.extend([

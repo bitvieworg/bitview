@@ -3,7 +3,7 @@
 
 use bitview_compute::{NumericValue, Quantity};
 use bitview_primitives::Count32;
-use bitview_traversable::Traversable;
+use bitview_traversable::{RunningTotal, Traversable};
 use bitview_error::Result;
 use bitview_exit::Exit;
 use bitview_primitives::{Height, Version};
@@ -21,8 +21,7 @@ where
     T: NumericValue + JsonSchema + Quantity<Sum = T>,
 {
     /// Cumulative value through the represented block.
-    #[traversable(accumulation = Cumulative)]
-    pub cumulative: PerBlock<T, M>,
+    pub cumulative: PerBlock<T, RunningTotal, M>,
     last: M::WriteOnly<CumulativeState<T>>,
 }
 

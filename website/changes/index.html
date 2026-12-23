@@ -1675,6 +1675,13 @@
         if (!ok && status !== 404) throw new Error(`The server answered ${status}.`);
         return ok;
       }
+      /** What the server says to ask for instead of an id it retired, its paths linked; empty for any other id. @param {string} id */
+      async function instead(id) {
+        const response = await answered(`/api/series/${encodeURIComponent(id)}`);
+        const error = response.status === 404 && (await response.json()).error;
+        if (error?.code !== "series_retired") return "";
+        return escape(error.message).replace(/\/api\/series\/[a-z0-9_]+\/[a-z0-9_]+/g, (/** @type {string} */ path) => `<a href="${path}">${path}</a>`);
+      }
       /** Gone ids Studio still computes from the served series. @type {Record<string, string>} */
       const IN_STUDIO = {
         puell_multiple: "/studio/presets/mining/rewards/puell-multiple",
@@ -1695,6 +1702,8 @@
           const is = found?.todo ?? (served ? "works" : "unknown"), [says, then] = about({ text: id, row: found, is, start: 0, end: 0 }, dayOf);
           const told = `<p class="now">${says}</p><p class="why">${then}</p>`;
           if (is !== "stopped" && is !== "unknown") return told;
+          const words = await instead(id);
+          if (words) return `<p class="now">${words}</p>`;
           const near = await json(`/api/series/search?q=${encodeURIComponent(id)}&limit=5`).catch(() => null);
           const computed = [id, id.replace(/_(?:cents|ratio|sats|ppm)$/, "")].find((it) => Object.hasOwn(IN_STUDIO, it));
           return (

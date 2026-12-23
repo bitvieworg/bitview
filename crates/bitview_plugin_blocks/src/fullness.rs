@@ -1,6 +1,6 @@
 use bitview_compute::DistributionStats;
 use bitview_primitives::{PartsPerMillion32, WeightFract};
-use bitview_traversable::Traversable;
+use bitview_traversable::{State, Traversable};
 use bitview_vecs::{
     IndexSources, LazyPercentPerBlock, LazyPercentVec, LazyRollingAvgsFromHeight, RollingWindows,
     shapes::Windows,
@@ -27,7 +27,7 @@ fn share_of<S: VecValue>(
     source: &impl ReadableCloneableVec<Height, S>,
     compute: fn(Height, S) -> PartsPerMillion32,
     indexes: &IndexSources,
-) -> LazyPercentPerBlock<PartsPerMillion32> {
+) -> LazyPercentPerBlock<PartsPerMillion32, State> {
     let fixed = LazyVec::new(
         &format!("{name}_ppm_source"),
         version,
@@ -45,16 +45,14 @@ pub struct Fullness {
     #[traversable(lead = "Block fullness: how full each block is, against the weight limit.")]
     block: LazyPercentVec<PartsPerMillion32, Weight32>,
     /// Mean fullness (block weight as a share of the 4,000,000-weight-unit consensus limit) of
-    /// the blocks in a trailing window, each block weighted equally. At time-period indexes,
-    /// the value is taken at the last block at or before the period's end.
+    /// the blocks in a trailing window, each block weighted equally.
     #[traversable(lead = "Block fullness: how full blocks were, on average.")]
-    avg: Windows<LazyPercentPerBlock<PartsPerMillion32>>,
+    avg: Windows<LazyPercentPerBlock<PartsPerMillion32, State>>,
     /// Fullness (block weight as a share of the 4,000,000-weight-unit consensus limit) of the
-    /// blocks in a trailing window. At time-period indexes, the value is taken at the last
-    /// block at or before the period's end.
+    /// blocks in a trailing window.
     #[traversable(flatten)]
     #[traversable(lead = "Block fullness: how full blocks were, from the emptiest to the fullest.")]
-    distribution: DistributionStats<Windows<LazyPercentPerBlock<PartsPerMillion32>>>,
+    distribution: DistributionStats<Windows<LazyPercentPerBlock<PartsPerMillion32, State>>>,
 }
 
 impl Fullness {

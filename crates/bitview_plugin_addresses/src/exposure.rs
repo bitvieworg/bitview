@@ -4,7 +4,7 @@ use bitview_distribution::{
     metrics::SupplyViews,
 };
 use bitview_plugin::SeriesAlias;
-use bitview_traversable::Traversable;
+use bitview_traversable::{State, Traversable};
 use bitview_vecs::CachedSeries;
 use bitview_error::Result;
 use bitview_primitives::{Cents, Height, Sats, Version};
@@ -121,7 +121,7 @@ pub struct Exposure<M: StorageMode = Rw> {
         rename = "half_address_count",
         lead = "Exposed addresses holding half: how few of the largest exposed addresses hold half the bitcoin at exposed addresses."
     )]
-    pub half_address_count: StoredCount<M>,
+    pub half_address_count: StoredCount<State, M>,
     /// The part of the exposed outflow paid to addresses whose public key isn't shown yet, which a
     /// quantum computer can't attack from the chain alone: hashed addresses (P2PKH, P2SH, P2WPKH,
     /// P2WSH) that had not spent, in the paying transaction included. Change sent to a new address

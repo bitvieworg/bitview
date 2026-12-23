@@ -1,6 +1,6 @@
 use bitview_compute::{FixedRatio, NumericValue};
 use bitview_primitives::Percent;
-use bitview_traversable::Traversable;
+use bitview_traversable::{AtLastBlock, Traversable};
 use bitview_primitives::{Height, Version};
 use derive_more::{Deref, DerefMut};
 use vecdb::{BinaryTransform, Ident, ReadableCloneableVec, UnaryTransform};
@@ -11,11 +11,11 @@ use crate::{
 
 /// A fixed-point view and the percentage view derived from it.
 #[derive(Clone, Deref, DerefMut, Traversable)]
-pub struct LazyPercentPerBlock<B: FixedRatio>(
-    pub PercentViews<LazyPerBlock<B, B>, LazyPerBlock<Percent, B>>,
+pub struct LazyPercentPerBlock<B: FixedRatio, W: AtLastBlock>(
+    pub PercentViews<LazyPerBlock<B, W, B>, LazyPerBlock<Percent, W, B>>,
 );
 
-impl<B: FixedRatio> LazyPercentPerBlock<B> {
+impl<B: FixedRatio, W: AtLastBlock> LazyPercentPerBlock<B, W> {
     /// Inputs own their caches; the fixed-point and percent views retain no history.
     pub fn from_ratio<S, D, F>(
         name: &str,
@@ -67,7 +67,7 @@ impl<B: FixedRatio> LazyPercentPerBlock<B> {
         Self::from_fixed(name, version, fixed)
     }
 
-    fn from_fixed(name: &str, version: Version, fixed: LazyPerBlock<B, B>) -> Self {
+    fn from_fixed(name: &str, version: Version, fixed: LazyPerBlock<B, W, B>) -> Self {
         let percent = LazyPerBlock::from_lazy::<FixedToPercent, B>(name, version, &fixed);
         Self(PercentViews { fixed, percent })
     }

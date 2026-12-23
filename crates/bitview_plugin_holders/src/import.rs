@@ -5,7 +5,7 @@ use bitview_plugin_age::Vecs as Age;
 use bitview_plugin_mappings::Vecs as Mappings;
 use bitview_plugin_price::Vecs as Price;
 use bitview_plugin_profitability::CostBasisVecs;
-use bitview_vecs::{LazyIndexedVec, LazyWindowStartVec, OpenDayBook, shapes::Windows};
+use bitview_vecs::{LazyIndexedVec, LazyWindowStartVec, OpenPeriods, shapes::Windows};
 use bitview_error::Result;
 use bitview_primitives::{Cents, Height, Sats};
 use vecdb::{ReadableBoxedVec, ReadableCloneableVec};
@@ -22,7 +22,7 @@ impl Vecs {
         supply: &ReadableBoxedVec<Height, Sats>,
         age: &Age,
         cost_basis: &CostBasisVecs,
-        open_days: &OpenDayBook,
+        open_days: &OpenPeriods,
     ) -> Result<Self> {
         let under_1h = &age.ranges.under_1h;
         let db = STORAGE.open_database(context, 20_000_000)?;

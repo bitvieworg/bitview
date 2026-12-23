@@ -1,4 +1,4 @@
-use bitview_traversable::Traversable;
+use bitview_traversable::{State, Traversable};
 use bitview_error::Result;
 use bitview_primitives::{Cents, Dollars, Height, Version};
 use vecdb::{Convert, Database, Ident, ReadableCloneableVec};
@@ -9,7 +9,7 @@ use crate::{IndexSources, LazyPerBlock, PerBlock};
 /// rounding policy.
 #[derive(Clone, Traversable)]
 #[traversable(merge)]
-pub struct Price<C, U = LazyPerBlock<Dollars, Cents>> {
+pub struct Price<C, U = LazyPerBlock<Dollars, State, Cents>> {
     #[traversable(unit = "A price in US dollars per bitcoin.")]
     pub usd: U,
     /// Reported in cents per BTC.
@@ -17,7 +17,7 @@ pub struct Price<C, U = LazyPerBlock<Dollars, Cents>> {
     pub cents: C,
 }
 
-impl Price<PerBlock<Cents>> {
+impl Price<PerBlock<Cents, State>> {
     pub fn import(
         db: &Database,
         name: &str,
@@ -30,11 +30,11 @@ impl Price<PerBlock<Cents>> {
     }
 }
 
-impl Price<LazyPerBlock<Cents>> {
+impl Price<LazyPerBlock<Cents, State>> {
     pub(crate) fn from_lazy_cents_source(
         name: &str,
         version: Version,
-        source: &LazyPerBlock<Cents>,
+        source: &LazyPerBlock<Cents, State>,
     ) -> Self {
         let cents =
             LazyPerBlock::from_lazy::<Ident, Cents>(&format!("{name}_cents"), version, source);

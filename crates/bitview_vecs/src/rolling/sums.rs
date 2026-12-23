@@ -1,5 +1,5 @@
 use bitview_compute::NumericValue;
-use bitview_traversable::Traversable;
+use bitview_traversable::{State, Traversable};
 use bitview_primitives::{Cents, Dollars, ExactBitcoin, Height, Sats, Version};
 use derive_more::{Deref, DerefMut};
 use schemars::JsonSchema;
@@ -14,8 +14,7 @@ use crate::{
 #[derive(Clone, Deref, DerefMut, Traversable)]
 pub struct RollingSums<A>(
     /// Total of the per-block values over the trailing window ending at the
-    /// represented block. At time-period indexes, the value is taken at the last block at or
-    /// before the period's end. These values don't add up over a span (windows overlap, or
+    /// represented block. These values don't add up over a span (windows overlap, or
     /// leave gaps between the points read): a calendar period's total is the per-block series
     /// itself, read at that period's index; any other span's is the difference of the running
     /// total (the `_cumulative` series, where there is one) at its two ends.
@@ -29,12 +28,12 @@ pub type LazyRollingSumFromHeight<T> = LazyDeltaFromHeight<T, T, DeltaSub>;
 pub type LazyRollingSumAmountFromHeight = Value<
     LazyRollingSumFromHeight<Sats>,
     PricedRollingSumFromHeight<Cents>,
-    LazyPerBlock<ExactBitcoin, Sats>,
-    PricedSumUsd<LazyPerBlock<Dollars, Cents>>,
+    LazyPerBlock<ExactBitcoin, State, Sats>,
+    PricedSumUsd<LazyPerBlock<Dollars, State, Cents>>,
 >;
 /// A dollar value's sum over a window, in USD and cents.
 pub type LazyRollingSumFiatFromHeight<C> =
-    Fiat<PricedRollingSumFromHeight<C>, PricedSumUsd<LazyPerBlock<Dollars, C>>>;
+    Fiat<PricedRollingSumFromHeight<C>, PricedSumUsd<LazyPerBlock<Dollars, State, C>>>;
 
 /// Window sums in a value's plain units; `Op` the sum's (a dollar one's: [`crate::PricedSum`]).
 pub type LazyRollingSumsFromHeight<T, Op = DeltaSub> = RollingSums<LazyDeltaFromHeight<T, T, Op>>;

@@ -1,5 +1,5 @@
 use bitview_primitives::PERCENTILES_LEN;
-use bitview_traversable::Traversable;
+use bitview_traversable::{State, Traversable};
 use bitview_error::Result;
 use bitview_primitives::{Cents, Version};
 use derive_more::{Deref, DerefMut};
@@ -12,7 +12,7 @@ pub struct PercentilesVecs<M: StorageMode = Rw> {
     #[deref]
     #[deref_mut]
     #[traversable(flatten)]
-    pub(crate) prices: ByPercentile<Price<LazyPerBlock<Cents>>>,
+    pub(crate) prices: ByPercentile<Price<LazyPerBlock<Cents, State>>>,
     #[traversable(hidden)]
     stored: ByPercentile<CachedSeries<Cents, M>>,
 }

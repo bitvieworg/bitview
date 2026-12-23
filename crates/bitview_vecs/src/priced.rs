@@ -5,6 +5,7 @@
 //! window's priced blocks ([`PricedRows`]), and a window may start at the first price instead
 //! ([`priced_starts`]).
 
+use bitview_traversable::State;
 use std::{marker::PhantomData, ops::Range};
 
 use bitview_compute::{NumericValue, Quantity};
@@ -143,7 +144,7 @@ pub(crate) fn priced_window<S, T, Op>(
     source: &impl ReadableCloneableVec<Height, S>,
     window_start: &impl ReadableCloneableVec<Height, Height>,
     indexes: &IndexSources,
-) -> (LazyDeltaFromHeight<S, T, Op>, LazyPerBlock<Dollars, T>)
+) -> (LazyDeltaFromHeight<S, T, Op>, LazyPerBlock<Dollars, State, T>)
 where
     S: VecValue + Default,
     T: NumericValue + JsonSchema + Into<Dollars>,

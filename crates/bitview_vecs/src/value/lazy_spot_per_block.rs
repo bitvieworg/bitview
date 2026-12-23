@@ -1,3 +1,4 @@
+use bitview_traversable::State;
 use bitview_compute::WeightedCohortState;
 use bitview_primitives::BoundedRatio;
 use bitview_primitives::{Bitcoin, Cents, Dollars, Height, Sats, Version};
@@ -7,7 +8,7 @@ use crate::{IndexSources, LazyIndexedVec, LazyPerBlock, SpotValue};
 
 /// Point-in-time value of one sats source; USD is the sats at the spot price.
 pub type LazySpotValuePerBlock =
-    SpotValue<LazyPerBlock<Sats>, LazyPerBlock<Bitcoin, Sats>, LazyPerBlock<Dollars>>;
+    SpotValue<LazyPerBlock<Sats, State>, LazyPerBlock<Bitcoin, State, Sats>, LazyPerBlock<Dollars, State>>;
 
 impl LazySpotValuePerBlock {
     /// A lazy weighted stock from shared age-cohort inputs, split as the stored aggregates are

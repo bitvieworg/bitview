@@ -1,3 +1,4 @@
+use bitview_traversable::State;
 use bitview_plugin_mappings::Vecs as MappingsVecs;
 use bitview_plugin_price::Vecs as PriceVecs;
 use bitview_primitives::PartsPerMillionSigned64;
@@ -5,7 +6,7 @@ use bitview_vecs::{LazyPercentPerBlock, ops::RelativeChange, shapes::ByLookbackP
 use bitview_primitives::{Dollars, Height, Version};
 use vecdb::{LazyDeltaVec, ReadableCloneableVec};
 
-pub type Returns = ByLookbackPeriod<LazyPercentPerBlock<PartsPerMillionSigned64>>;
+pub type Returns = ByLookbackPeriod<LazyPercentPerBlock<PartsPerMillionSigned64, State>>;
 
 pub(crate) fn import(version: Version, mappings: &MappingsVecs, prices: &PriceVecs) -> Returns {
     let version = version + Version::ONE;

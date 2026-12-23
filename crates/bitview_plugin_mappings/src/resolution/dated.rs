@@ -1,5 +1,5 @@
 use bitview_primitives::Date;
-use bitview_traversable::Traversable;
+use bitview_traversable::{Start, Traversable};
 use bitview_vecs::RangeMapVec;
 use bitview_primitives::{Height, Version};
 use derive_more::{Deref, DerefMut};
@@ -18,6 +18,7 @@ pub struct DatedResolutionVecs<I: VecIndex, M: StorageMode = Rw> {
     /// `day1`, this is the represented calendar day; at coarser indexes, the
     /// period's first day, whether or not a block falls on it. At `day3`, the
     /// first period starts on 31 December 2008.
+    #[traversable(period = Start)]
     pub date: RangeMapVec<I, Date>,
     dates: M::WriteOnly<RangeMapWriter<Date, I>>,
     #[deref]

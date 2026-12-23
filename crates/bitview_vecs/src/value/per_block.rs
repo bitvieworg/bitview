@@ -1,3 +1,4 @@
+use bitview_traversable::AtLastBlock;
 use bitview_compute::NumericValue;
 use bitview_error::Result;
 use bitview_primitives::{Bitcoin, Cents, Dollars, ExactBitcoin, Sats, SatsSigned, Version};
@@ -14,14 +15,14 @@ impl AmountType for Sats {}
 impl AmountType for SatsSigned {}
 
 /// Sats and cents each own one shared source cache.
-pub type ValuePerBlock<M = Rw> = Value<
-    PerBlock<Sats, M>,
-    PerBlock<Cents, M>,
-    LazyPerBlock<ExactBitcoin, Sats>,
-    LazyPerBlock<Dollars, Cents>,
+pub type ValuePerBlock<W, M = Rw> = Value<
+    PerBlock<Sats, W, M>,
+    PerBlock<Cents, W, M>,
+    LazyPerBlock<ExactBitcoin, W, Sats>,
+    LazyPerBlock<Dollars, W, Cents>,
 >;
 
-impl ValuePerBlock {
+impl<W: AtLastBlock> ValuePerBlock<W> {
     pub(crate) fn import(
         db: &Database,
         name: &str,

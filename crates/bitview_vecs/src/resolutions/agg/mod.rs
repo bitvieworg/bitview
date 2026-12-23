@@ -3,13 +3,17 @@ use std::{marker::PhantomData, sync::Arc};
 pub mod any_vec;
 pub mod as_of;
 pub mod clone;
+pub mod extreme;
 pub mod fold;
+pub mod rate;
 pub mod readable;
 mod traversable;
 pub mod typed;
 
 pub use as_of::AsOf;
+pub use extreme::{Among, OfBlocks};
 pub use fold::*;
+pub use rate::PerDay;
 
 use vecdb::{ReadableBoxedVec, VecIndex, VecValue, Version};
 
@@ -18,7 +22,7 @@ use crate::RangeMapVec;
 /// Lazy aggregation vector that maps coarser output indices to ranges in a finer source.
 ///
 /// Values are computed on demand from a readable source and resident boundaries.
-pub struct LazyAggVec<I, O, S1I, S1T = O, Strat = AsOf>
+pub struct LazyAggVec<I, O, S1I, S1T, Strat>
 where
     I: VecIndex,
     O: VecValue,

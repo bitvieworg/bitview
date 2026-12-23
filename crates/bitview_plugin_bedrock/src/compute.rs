@@ -383,11 +383,11 @@ impl Vecs {
                 .zip(ranks.versions())
             {
                 vecs.in_profit_share_rank
-                    .push_day(Ratio::from(rank.close), open);
+                    .push_period(Ratio::from(rank.close), open);
                 vecs.in_profit_share_low
-                    .push_day(Percent::from(rank.low * 100.0), open);
+                    .push_period(Percent::from(rank.low * 100.0), open);
                 vecs.in_profit_share_low_rank
-                    .push_day(Ratio::from(rank.low_rank), open);
+                    .push_period(Ratio::from(rank.low_rank), open);
             }
         }
         write_locked(day_vecs(&mut self.modes), exit)

@@ -4,7 +4,27 @@ use bitview_primitives::{FeeRate, Height, Sats, TxIndex, Weight32};
 use vecdb::{PcoVec, Rw, StorageMode};
 
 use super::ranges::Ranges;
-use crate::{distribution::PerTxDistribution, flagged::Classified};
+use crate::{
+    distribution::{CountedDistribution, Fees, RateDistribution},
+    flagged::Classified,
+};
+
+/// Every transaction's fee beside its distribution.
+#[derive(Traversable)]
+pub struct Fee<M: StorageMode = Rw> {
+    #[traversable(accumulation = Flow)]
+    pub tx: M::Stored<PcoVec<TxIndex, Sats>>,
+    #[traversable(flatten)]
+    pub distribution: CountedDistribution<Sats, Fees, M>,
+}
+
+/// Every transaction's effective fee rate beside its distribution.
+#[derive(Traversable)]
+pub struct EffectiveFeeRate<M: StorageMode = Rw> {
+    pub tx: M::Stored<PcoVec<TxIndex, FeeRate>>,
+    #[traversable(flatten)]
+    pub distribution: RateDistribution<M>,
+}
 
 #[derive(Traversable)]
 pub struct Vecs<M: StorageMode = Rw> {
@@ -12,15 +32,13 @@ pub struct Vecs<M: StorageMode = Rw> {
     #[traversable(hidden)]
     pub coinbase_value: M::Stored<PcoVec<Height, Sats>>,
     /// Transaction fee in satoshis: input value minus output value; coinbase is
-    /// zero. The statistics count each of the block's non-coinbase transactions
-    /// equally, zero fees included, as mempool.space's fee percentiles: sorted,
-    /// min the first, max the last and percentile `p` at
-    /// `sorted[max(0, floor(n * p) - 1)]`; zero for a block without them.
-    #[traversable(
-        lead = "Transaction fee: what a transaction paid miners,",
-        accumulation = Flow
-    )]
-    pub fee: PerTxDistribution<Sats, M>,
+    /// zero. The statistics count each non-coinbase transaction of the block or
+    /// period equally, zero fees included, as mempool.space's fee percentiles:
+    /// sorted, min the first, max the last and percentile `p` at
+    /// `sorted[max(0, floor(n * p) - 1)]`. Without such a transaction, they are
+    /// zero, but a period's min and max null.
+    #[traversable(lead = "Transaction fee: what a transaction paid miners.")]
+    pub fee: Fee<M>,
     /// Canonical block fee total: the sum of the block's transaction fees.
     #[traversable(hidden)]
     #[traversable(lead = "Fees: what a block's transactions paid miners, in all.")]
@@ -47,18 +65,18 @@ pub struct Vecs<M: StorageMode = Rw> {
     /// four times the chunk's combined fees divided by combined policy-adjusted weight:
     /// each transaction contributes max(weight, 20 * sigop cost). Rates use the exact
     /// quarter of that weight (no per-transaction vsize rounding), rounded upward to the
-    /// nearest 0.001 sat/vB. The statistics weight the block's
-    /// non-coinbase transactions, zero rates included, by virtual size, with
+    /// nearest 0.001 sat/vB. The percentiles weight the non-coinbase transactions
+    /// of the block or period, zero rates included, by virtual size, with
     /// Bitcoin Core's `getblockstats` rank rule (the first rate whose cumulative
-    /// vsize reaches the percentile); min is the lower of the 1st percentile and
-    /// the lowest rate among the transactions overlapping the block's last 2% of
-    /// vsize, max the higher of the 99th percentile and the highest among those
-    /// overlapping its first 2% (mempool.space's heuristic); null for a block
-    /// without them.
+    /// vsize reaches the percentile). A block's low estimate is the lower of its
+    /// 1st percentile and the lowest rate among the transactions overlapping its
+    /// last 2% of vsize, its high estimate the higher of its 99th percentile and
+    /// the highest among those overlapping its first 2% (mempool.space's
+    /// heuristic). Null without a non-coinbase transaction.
     #[traversable(
-        lead = "Effective fee rate: what a transaction paid for each unit of size, linked ones confirmed together as one,"
+        lead = "Effective fee rate: what a transaction paid for each unit of size, linked ones confirmed together as one."
     )]
-    pub effective_fee_rate: PerTxDistribution<FeeRate, M>,
+    pub effective_fee_rate: EffectiveFeeRate<M>,
     /// Child-pays-for-parent (CPFP) parents: transactions whose effective (chunk) fee rate is
     /// higher than their own rate over the same policy-adjusted weight because same-block
     /// descendants raise their chunk's rate. This comparison uses 4 * fee / max(weight,

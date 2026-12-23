@@ -2,7 +2,7 @@ use std::collections::VecDeque;
 
 use bitview_compute::{ExactOrderStats, NumericValue, prepare_computed, write_chunks, write_locked};
 use bitview_primitives::{RARITY_PERCENTILES, RARITY_PERCENTILES_LEN};
-use bitview_traversable::Traversable;
+use bitview_traversable::{State, Traversable};
 use bitview_vecs::{IndexSources, LazyPerBlock, PerBlock, shapes::RarityPercentiles};
 use bitview_error::Result;
 use bitview_exit::Exit;
@@ -55,7 +55,7 @@ where
     T: NumericValue + JsonSchema,
 {
     /// The metric itself, under its own id.
-    pub value: LazyPerBlock<T>,
+    pub value: LazyPerBlock<T, State>,
     /// The source value at this percentile of the accepted observations before the represented
     /// one (the series' model sets the history).
     #[traversable(flatten)]

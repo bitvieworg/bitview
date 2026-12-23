@@ -2,7 +2,7 @@ use bitview_distribution::{RealizedCaps, metrics::ShareTotals};
 use bitview_plugin::ImportContext;
 use bitview_plugin_mappings::Vecs as MappingsVecs;
 use bitview_plugin_price::Vecs as PriceVecs;
-use bitview_vecs::{LazyWindowStartVec, OpenDayBook, shapes::Windows};
+use bitview_vecs::{LazyWindowStartVec, OpenPeriods, shapes::Windows};
 use bitview_error::Result;
 use vecdb::ReadableCloneableVec;
 
@@ -14,7 +14,7 @@ impl Vecs {
         windows: &Windows<&LazyWindowStartVec>,
         prices: &PriceVecs,
         totals: ShareTotals<'_>,
-        open_days: &OpenDayBook,
+        open_days: &OpenPeriods,
     ) -> Result<Self> {
         let db = STORAGE.open_database(context, 20_000_000)?;
         let caps = RealizedCaps::import_caps(&db, SAVED_CHECKPOINTS)?;

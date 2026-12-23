@@ -4,7 +4,7 @@ use bitview_plugin::ImportContext;
 use bitview_plugin_mappings::Vecs as MappingsVecs;
 use bitview_primitives::{Hashrate, POOL_ATTRIBUTION_VERSION};
 use bitview_vecs::{
-    CumulativeRolling, DayVec, LazyWindowStartVec, OpenDayBook, PerBlockCumulativeRolling,
+    CumulativeRolling, DayVec, LazyWindowStartVec, OpenPeriods, PerBlockCumulativeRolling,
     shapes::Windows,
 };
 use bitview_error::Result;
@@ -21,7 +21,7 @@ impl Vecs {
         mappings: &MappingsVecs,
         window_starts: &Windows<&LazyWindowStartVec>,
         network: &Windows<&impl ReadableCloneableVec<Height, Hashrate>>,
-        open_days: &OpenDayBook,
+        open_days: &OpenPeriods,
     ) -> Result<Self> {
         let db = STORAGE.open_database(context, 100_000)?;
         let pools = pools();

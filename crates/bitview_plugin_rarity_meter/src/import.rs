@@ -4,7 +4,7 @@ use bitview_plugin_cointime::Vecs as CointimeVecs;
 use bitview_plugin_holders::Vecs as HoldersVecs;
 use bitview_plugin_mappings::Vecs as MappingsVecs;
 use bitview_plugin_price::Vecs as PriceVecs;
-use bitview_vecs::OpenDayBook;
+use bitview_vecs::OpenPeriods;
 use bitview_error::Result;
 
 use crate::{CYCLE, FULL, LOCAL, PowerLaw, STORAGE, Vecs, components, extremes, inner, pendulum};
@@ -17,7 +17,7 @@ impl Vecs {
         cointime: &CointimeVecs,
         coinflow: &CoinflowVecs,
         price: &PriceVecs,
-        open_days: &OpenDayBook,
+        open_days: &OpenPeriods,
     ) -> Result<Self> {
         let db = STORAGE.open_database(context, 100_000)?;
         let version = STORAGE.schema_version();

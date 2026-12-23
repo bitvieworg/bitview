@@ -1,3 +1,4 @@
+use bitview_plugin_blocks::DifficultyVecs;
 use bitview_plugin_mappings::Vecs as MappingsVecs;
 use bitview_vecs::{PerBlock, PercentPerBlock};
 use bitview_error::Result;
@@ -6,11 +7,16 @@ use vecdb::Database;
 
 use super::{
     Vecs,
-    vecs::{HashPriceValueVecs, HashRateSmaVecs, RateVecs},
+    vecs::{HashPriceValueVecs, HashRateSmaVecs, NetworkRate, RateVecs},
 };
 
 impl Vecs {
-    pub(crate) fn import(db: &Database, version: Version, mappings: &MappingsVecs) -> Result<Self> {
+    pub(crate) fn import(
+        db: &Database,
+        version: Version,
+        mappings: &MappingsVecs,
+        difficulty: &DifficultyVecs,
+    ) -> Result<Self> {
         let v1 = Version::new(1);
         let v6 = Version::new(6);
         let v8 = Version::new(8);
@@ -18,7 +24,7 @@ impl Vecs {
 
         Ok(Vecs {
             hashrate: RateVecs {
-                value: PerBlock::import(db, "hashrate", version + v6, mappings)?,
+                value: NetworkRate::import(db, "hashrate", version + v6, mappings, difficulty)?,
                 sma: HashRateSmaVecs {
                     _1w: PerBlock::import(db, "hashrate_sma_1w", version, mappings)?,
                     _1m: PerBlock::import(db, "hashrate_sma_1m", version, mappings)?,

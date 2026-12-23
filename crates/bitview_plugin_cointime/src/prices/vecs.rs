@@ -1,6 +1,6 @@
 use bitview_primitives::leads;
 use bitview_primitives::{Float64, Multiple, PartsPerMillionSigned32};
-use bitview_traversable::Traversable;
+use bitview_traversable::{State, Traversable};
 use bitview_vecs::{
     CachedSeries, LazyPerBlock, LazyRatioPerBlock, Price, PriceWithMvrv, PriceWithRatio,
 };
@@ -39,14 +39,14 @@ pub struct Vecs<M: StorageMode = Rw> {
     /// investor capitalization is positive.
     #[traversable(wrap = "true_market_mean", rename = "aviv")]
     #[traversable(lead = "AVIV: the price against the true market mean.")]
-    pub(super) aviv: LazyPerBlock<Multiple>,
+    pub(super) aviv: LazyPerBlock<Multiple, State>,
     /// AVIV NUPL: active capitalization minus investor capitalization, divided by
     /// active capitalization (one minus one over AVIV where AVIV is defined). It
     /// exceeds one while investor capitalization is negative, including periods
     /// when AVIV is null. Undefined (null) while active capitalization is zero.
     #[traversable(wrap = "true_market_mean", rename = "aviv_nupl")]
     #[traversable(lead = "AVIV NUPL: the active cap above the investor cap, as a share of the active cap.")]
-    pub(super) aviv_nupl: LazyRatioPerBlock<PartsPerMillionSigned32>,
+    pub(super) aviv_nupl: LazyRatioPerBlock<PartsPerMillionSigned32, State>,
     /// Cumulative cointime value destroyed divided by cumulative coinblocks
     /// stored, expressed as a price per BTC. It represents the average value
     /// destroyed for each unit of holding time that remains stored.
@@ -60,25 +60,25 @@ pub struct Vecs<M: StorageMode = Rw> {
     /// market's age: it is counted from the genesis block's day (2009-01-03), the start that
     /// reproduces the published CVDD.
     #[traversable(lead = "Transferred price: the value of all coin days destroyed, per coin and per day of the market's age.")]
-    pub transferred: Price<LazyPerBlock<Cents>>,
+    pub transferred: Price<LazyPerBlock<Cents, State>>,
     /// Balanced price (David Puell, same article): `realized price − transferred price`, here as
     /// realized capitalization less the transferred price's capitalization, divided by
     /// circulating supply in BTC. Undefined (null) where the difference is negative.
     #[traversable(lead = leads::BALANCED_PRICE)]
-    pub balanced: Price<LazyPerBlock<Cents>>,
+    pub balanced: Price<LazyPerBlock<Cents, State>>,
     /// Terminal price (Checkmate): the transferred price times 21, as read in David Puell's thread
     /// of 2021-11-05 through a Thread Reader copy (read 2026-11-26,
     /// https://threadreaderapp.com/thread/1456748037364240396.html): "terminal price = transferred
     /// price * 21". A model of tops: it runs far above the price at the lows.
     #[traversable(lead = "Terminal price: the transferred price times 21.")]
-    pub terminal: Price<LazyPerBlock<Cents>>,
+    pub terminal: Price<LazyPerBlock<Cents, State>>,
     /// CVDD, cumulative value-days destroyed (Willy Woo, "Experiments on Cumulative
     /// Destruction", 2019): `sum(coin days destroyed × price) / (days × 6000000)`, the 6 million
     /// being the source's own calibration. Each block's coin days destroyed are valued at its
     /// spot price in USD and summed from genesis; the market's age is in days from the genesis
     /// block's day (2009-01-03).
     #[traversable(lead = leads::CVDD)]
-    pub cvdd: Price<LazyPerBlock<Cents>>,
+    pub cvdd: Price<LazyPerBlock<Cents, State>>,
     /// Delta price: David Puell's Delta Cap (realized capitalization minus average
     /// capitalization) divided by circulating supply in BTC. Average capitalization is market
     /// capitalization's life-to-date mean from the first exchange price (2010), over time: each
@@ -86,7 +86,7 @@ pub struct Vecs<M: StorageMode = Rw> {
     /// minus the life-to-date mean price) runs a few percent lower. Undefined (null) where the
     /// difference is negative.
     #[traversable(lead = leads::DELTA_PRICE)]
-    pub delta: Price<LazyPerBlock<Cents>>,
+    pub delta: Price<LazyPerBlock<Cents, State>>,
     /// Running sum of coin days destroyed times spot price in USD, in USD-days.
     #[traversable(hidden)]
     pub(crate) value_days_destroyed_sum: CachedSeries<Float64, M>,

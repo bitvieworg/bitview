@@ -1,3 +1,4 @@
+use bitview_traversable::AtLastBlock;
 use bitview_compute::NumericValue;
 use bitview_primitives::{Dollars, Height, Version};
 use vecdb::{Convert, Ident, ReadableCloneableVec};
@@ -5,10 +6,10 @@ use vecdb::{Convert, Ident, ReadableCloneableVec};
 use crate::{Fiat, FiatType, IndexSources, LazyPerBlock};
 
 /// Cents and USD views over one cents source.
-pub type LazyFiatPerBlock<C> = Fiat<LazyPerBlock<C>, LazyPerBlock<Dollars, C>>;
+pub type LazyFiatPerBlock<C, W> = Fiat<LazyPerBlock<C, W>, LazyPerBlock<Dollars, W, C>>;
 
-impl<C: FiatType> LazyFiatPerBlock<C> {
-    pub(crate) fn from_lazy(name: &str, version: Version, source: &LazyPerBlock<C>) -> Self
+impl<C: FiatType, W: AtLastBlock> LazyFiatPerBlock<C, W> {
+    pub(crate) fn from_lazy(name: &str, version: Version, source: &LazyPerBlock<C, W>) -> Self
     where
         C: NumericValue,
     {

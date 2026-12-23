@@ -39,7 +39,7 @@ impl Query {
             .checked_sub(start_day1.to_usize())
             .ok_or(Error::Internal("Reversed hashrate day window"))?;
 
-        let mut hr_cursor = plugins.mining.hash.hashrate.value.day1.cursor();
+        let mut hr_cursor = plugins.mining.hash.hashrate.value.periods.day1.cursor();
         let mut ts_cursor = plugins.mappings.timestamp.day1.cursor();
         let mut first_height_cursor = plugins.mappings.day1.first_height.cursor();
         let mut first_height = first_height_cursor.get(start_day1.to_usize()).data()?;

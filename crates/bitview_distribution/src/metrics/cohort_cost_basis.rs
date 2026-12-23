@@ -1,6 +1,6 @@
 use bitview_primitives::leads;
 use bitview_plugin_mappings::Vecs as MappingsVecs;
-use bitview_traversable::Traversable;
+use bitview_traversable::{State, Traversable};
 use bitview_vecs::{CachedSeries, LazyPerBlock, Price, import_cached};
 use bitview_error::Result;
 use bitview_primitives::{Cents, Version};
@@ -23,12 +23,12 @@ struct ByCoin {
     #[traversable(
         lead = leads::REALIZED_PRICE
     )]
-    avg: Price<LazyPerBlock<Cents>>,
+    avg: Price<LazyPerBlock<Cents, State>>,
     /// The price is undefined (null) while the cohort holds no supply.
     #[traversable(
         lead = leads::REALIZED_PRICE
     )]
-    realized_price: Price<LazyPerBlock<Cents>>,
+    realized_price: Price<LazyPerBlock<Cents, State>>,
 }
 
 impl CohortCostBasis {
