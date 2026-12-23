@@ -4,10 +4,12 @@ use vecdb::{Rw, StorageMode};
 
 mod hash_price_value;
 mod hash_rate_sma;
+mod network_rate;
 mod rate;
 
 pub use hash_price_value::HashPriceValueVecs;
 pub use hash_rate_sma::HashRateSmaVecs;
+pub use network_rate::NetworkRate;
 pub use rate::RateVecs;
 
 #[derive(Traversable)]

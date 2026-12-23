@@ -73,7 +73,7 @@ impl DefaultPlugins {
 
                 let mining_handle = large_stack_thread().spawn_scoped(scope, || {
                     timed_import(MINING_ID, || {
-                        Mining::import(context, &mappings, &window_starts)
+                        Mining::import(context, &mappings, &window_starts, &blocks.difficulty)
                     })
                 })?;
 

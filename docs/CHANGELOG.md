@@ -126,6 +126,10 @@ that is gone reads in the error what to ask for instead.
   from the order of one block's transactions.
 - `block_interval` answers by block only: over a day the times between blocks added up to the day itself. Its averages
   over a day, a week, a month or a year are unchanged.
+- `hashrate` by a period longer than a day, or by epoch, is the rate over the whole period: the work done between the
+  last block before it and its last block, divided by the time between them. It was the last 24 hours' alone: 2021 reads
+  145.2 EH/s, not 179.8. A period younger than a day still shows the last 24 hours. By block and by period up to a day,
+  it is unchanged, and so are its averages, the hash price and the pools' hash rates.
 - Changed definition: "in profit" and "in loss" within 5% of the price (`*_density_in_{profit,loss}`, 84 series) are
   split at the exact price, as in each group's share of supply in profit. They were split at the price rounded to four
   significant digits, so for coins under six months old the part just in profit could exceed all that is in profit:
@@ -489,7 +493,7 @@ that is gone reads in the error what to ask for instead.
   estimate, a count of the blocks found in a day, which strays from the network's rate by 8% on a typical day (one
   standard deviation) and by 13% or more one day in ten, so the high marked a lucky day: 1,365.6 EH/s on
   2025-09-20, where the 7-day average peaked at 1,152.5 EH/s on 2025-10-19. At block 980,728 `hashrate_ath` is
-  1,152.5 EH/s, not 1,365.6, and `hashrate_drawdown` −16.5%, not −40.7%. `hashrate` and its averages are unchanged.
+  1,152.5 EH/s, not 1,365.6, and `hashrate_drawdown` −16.5%, not −40.7%. The averages of `hashrate` are unchanged.
 
 ## [v2026.12.2](https://github.com/bitvieworg/bitview/releases/tag/v2026.12.2) - 2026-12-21
 

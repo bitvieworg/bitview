@@ -3,13 +3,13 @@ use bitview_traversable::{State, Traversable};
 use bitview_vecs::{PerBlock, PercentPerBlock};
 use vecdb::{Rw, StorageMode};
 
-use super::HashRateSmaVecs;
+use super::{HashRateSmaVecs, NetworkRate};
 
 #[derive(Traversable)]
 pub struct RateVecs<M: StorageMode = Rw> {
     /// Network hash-rate estimate for the represented block, in hashes per
     /// second.
-    pub value: PerBlock<Hashrate, State, M>,
+    pub value: NetworkRate<M>,
     /// Arithmetic mean of the per-block network hash-rate estimates over a
     /// trailing duration; every block has equal weight.
     pub sma: HashRateSmaVecs<M>,

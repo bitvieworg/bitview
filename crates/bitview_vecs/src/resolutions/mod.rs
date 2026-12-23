@@ -5,7 +5,7 @@ mod lazy_indexes;
 mod period_sums;
 mod source;
 
-pub use agg::{AggFold, Among, AsOf, LazyAggVec, OfBlocks, fold_blocks, read_sorted_optional};
+pub use agg::{AggFold, Among, AsOf, LazyAggVec, OfBlocks, PerDay, fold_blocks, read_sorted_optional};
 pub use coarser_index::CoarserIndex;
 pub use derived::DerivedResolutions;
 pub use lazy_indexes::LazyIndexes;

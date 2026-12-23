@@ -5,6 +5,7 @@ pub mod as_of;
 pub mod clone;
 pub mod extreme;
 pub mod fold;
+pub mod rate;
 pub mod readable;
 mod traversable;
 pub mod typed;
@@ -12,6 +13,7 @@ pub mod typed;
 pub use as_of::AsOf;
 pub use extreme::{Among, OfBlocks};
 pub use fold::*;
+pub use rate::PerDay;
 
 use vecdb::{ReadableBoxedVec, VecIndex, VecValue, Version};
 
