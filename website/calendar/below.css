@@ -1,0 +1,74 @@
+/* ---- Below the picture: a sentence and its picture, four times ---- */
+#picture > section:not(.first) { position: relative; padding-top: clamp(110px, 12vw, 170px); }
+#picture button { font: inherit; border: 0; color: inherit; cursor: pointer; text-align: inherit; }
+#picture .tell { font-size: clamp(34px, min(9.6vw, 8.8px + 7.2vw), 60px); color: var(--ink); max-width: 17em; text-wrap: balance; }
+:is(.strip, .shape) { position: relative; touch-action: pan-y; user-select: none; -webkit-user-select: none; -webkit-touch-callout: none; cursor: crosshair; }
+:is(.strip, .shape) canvas { position: absolute; inset: 0; width: 100%; height: 100%; }
+.tag { position: absolute; left: 0; top: 0; z-index: 3; width: max-content; padding: 8px 12px; border-radius: 10px; font-size: 15px; line-height: 1.3; background: var(--ground); color: var(--ink); box-shadow: 0 0 0 1px color-mix(in srgb, var(--ink) 22%, transparent), 0 6px 22px rgb(0 0 0 / 0.28); pointer-events: none; b { display: block; font-weight: 640; } }
+
+/* The waits: this one tall, the ones before it low, all on one scale of days. */
+.hint { font-size: 16px; line-height: 22px; margin-top: 18px; color: var(--soft); max-width: 21em; }
+#falls > .strip { height: clamp(210px, 32svh, 320px); margin: 8px calc(-1 * var(--right)) 0 0; }
+#falls .peak { margin-top: 26px; }
+#falls .before { margin-top: 72px; }
+#picture #falls h3 { font-size: 21px; line-height: 1.2; letter-spacing: -0.02em; }
+.waits { margin-top: 24px; display: grid; gap: 22px; }
+:is(.waits p, #falls .peak) { font-size: 16px; line-height: 24px; color: var(--soft); b { font-size: 19px; font-weight: 600; color: var(--ink); margin-right: 4px; } }
+.waits .strip { height: clamp(52px, 6vw, 88px); margin: 4px calc(-1 * var(--right)) 0 0; }
+
+/* The years: a down year is a grey band, the rest are numbers on the ground. */
+.ended { margin: 24px calc(-1 * var(--right)) 0 calc(-1 * var(--left)); }
+#picture .ended button { display: grid; grid-template-columns: 74px minmax(0, 1fr) auto; align-items: baseline; width: 100%; height: 42px; line-height: 42px; padding: 0 var(--right) 0 var(--left); background: none; font-size: 21px; font-variant-numeric: tabular-nums; }
+#picture .ended .fell { background: color-mix(in srgb, var(--ink) 13%, transparent); }
+.ended b { font-weight: 500; }
+.ended i { font-style: normal; font-size: 17px; font-weight: 560; }
+.ended em { font-style: normal; font-weight: 600; }
+
+/* The days that stand out: low bands, and between them every other day, 40 to a pixel. */
+.stood { margin: 24px calc(-1 * var(--right)) 0 calc(-1 * var(--left)); display: grid; gap: 2px; }
+.stood .days { height: calc(var(--n) / 40 * 1px); position: relative; canvas { position: absolute; inset: 0; width: 100%; height: 100%; } }
+#picture .stood button { display: block; width: 100%; padding: 7px var(--right) 9px var(--left); font-size: 15px; line-height: 18px; letter-spacing: -0.012em; b { font-weight: 640; margin-right: 3px; } span { display: block; font-size: clamp(22px, 6vw, 32px); line-height: 1.15; font-weight: 600; letter-spacing: -0.03em; margin-top: 2px; } }
+
+/* One's own day: the whole screen. */
+#picture > section#yours { display: grid; grid-template: auto minmax(0, 1fr) auto auto / minmax(0, 1fr); height: 100svh; min-height: 500px; padding: 26px 0 0 !important; margin-top: clamp(110px, 12vw, 170px); }
+#picture #yours .tell { font-size: clamp(30px, min(9.6vw, 7svh), 60px); padding: 0 var(--right) 0 var(--left); b { display: block; font-weight: inherit; font-size: 1.4em; line-height: 1; margin-top: 0.16em; color: light-dark(#c04c04, #f9a043); &:empty { display: none; } } }
+#yours .shape { margin: 24px 0 0 var(--left); min-height: 0; }
+#yours .acts { display: grid; gap: 10px; align-items: end; padding: 16px var(--right) 0 var(--left); grid-template-columns: 1fr 1fr; max-width: 520px; }
+#yours .go { font-size: 16px; font-weight: 600; text-align: center; }
+#picture > section#yours:not(.given) { height: auto; min-height: 0; padding-bottom: 40px !important; .shape { display: none; } .acts { padding-top: 26px; grid-template-columns: 1fr; } #send { display: none; } .since { background: var(--ink); color: var(--ground); } }
+#yours #send { background: var(--ink); color: var(--ground); }
+#picture .how-link { background: none; padding: 0 var(--left); height: 48px; font-size: 15px; color: var(--soft); text-decoration: underline; text-underline-offset: 4px; text-decoration-thickness: 1px; }
+.since { position: relative; cursor: pointer; input { position: absolute; inset: 0; width: 100%; height: 100%; opacity: 0; cursor: pointer; } }
+.since input::-webkit-calendar-picker-indicator { position: absolute; inset: 0; width: 100%; height: 100%; cursor: pointer; }
+
+/* Wide: the sentence and its buttons in the words' column, the picture from where the days begin. */
+@media (min-width: 560px) and (min-aspect-ratio: 5/4) {
+  #picture :is(.strip, .ended, .stood) { margin-right: 0; } /* their section has no right margin here */
+  #picture #years > .ended { margin: 0 0 0 calc(var(--split) - var(--left)); } /* each year where its row's name stood */
+  #picture .ended button, #picture .stood button { padding-left: 10px; }
+  #picture .tell { font-size: clamp(27px, 3.2vw, 60px); }
+  #picture > section#yours { grid-template: minmax(0, 1fr) auto auto / var(--split) minmax(0, 1fr); padding-bottom: 8px !important; }
+  #picture #yours .tell { font-size: clamp(27px, 3.2vw, 60px); grid-area: 1 / 1; align-self: end; padding-right: 12px; }
+  #yours .acts { grid-area: 2 / 1; padding-right: 12px; grid-template-columns: 1fr; }
+  #picture #yours .how-link { grid-area: 3 / 1; text-align: left; }
+  #yours .shape { grid-area: 1 / 2 / 4 / 3; margin: 0 0 0 38px; }
+}
+
+/* ---- A sheet over the page ---- */
+.sheet {
+  border: 0; padding: 0; margin: 0; width: 100%; max-width: 100%; height: 100%; max-height: 100%; overflow: auto; overscroll-behavior: contain;
+  background: var(--ground); color: var(--ink);
+  .in { padding: 0 var(--right) max(28px, env(safe-area-inset-bottom)) var(--left); outline: none; }
+  .bar { position: sticky; top: 0; z-index: 1; display: flex; align-items: center; gap: 14px; height: var(--bar); margin-bottom: 8px; background: var(--ground); }
+  .shut { height: 44px; padding: 0; border: 0; background: none; color: inherit; font-weight: 600; cursor: pointer; }
+  .whole { display: block; width: calc(100% + var(--right)); height: 96px; margin: 14px calc(-1 * var(--right)) 0 0; }
+  .four { grid-template: repeat(4, auto) / 1fr 1fr; grid-auto-flow: column; gap: 2px 18px; min-height: 118px; }
+  .four dt { font-weight: 500; font-size: 15px; color: var(--soft); }
+  .four dd { color: var(--ink); font-size: 26px; line-height: 1.15; font-weight: 520; margin-bottom: 8px; }
+  .list { margin-top: 18px; }
+  .list :is(.on, p) { font-size: 16px; line-height: 21px; }
+  .list li { grid-template-columns: 12px 62px minmax(0, 1fr); }
+  .how { font-size: 16px; line-height: 22px; }
+}
+.sheet .sent { display: block; height: min(62svh, 640px); margin: 26px auto 18px; border-radius: 10px; box-shadow: 0 0 0 1px color-mix(in srgb, var(--ink) 18%, transparent); }
+.sheet .in > .go { width: 100%; background: var(--ink); color: var(--ground); font-size: 16px; font-weight: 600; text-align: center; }
