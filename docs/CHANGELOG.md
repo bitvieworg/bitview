@@ -23,7 +23,7 @@ In short, since v2026.12.2:
 - **If you ask whether an address is exposed:** some answers go from `false` to `true`. Ask again for any `false` you kept.
 - **New:** `localhost:3110` answers as soon as Bitview starts and, in a first sync that runs without a stop, says how long
   it still takes. A new block is answered about half a second sooner with Bitcoin Core 30 or later.
-- **Packages:** crates.io, npm and PyPI go from 0.14.0 straight to this release.
+- **Packages:** the packages on crates.io, npm and PyPI stay at 0.14.0 for now and follow with a later release.
 
 ### Known faults in this release
 
