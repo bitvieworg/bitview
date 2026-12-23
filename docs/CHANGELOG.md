@@ -10,6 +10,8 @@ All notable changes to Bitview will be documented in this file.
 
 ### Performance
 
+- The pages that follow an address's first (`/txs/chain/{after_txid}`, `/txs?after_txid=`) look its history up once, not
+  twice.
 - Large answers of series, formulas and searches share a budget of 64 MiB of their own, where any number could be in
   flight at once. The oracle's now count in the chain's, and so do historical prices, instead of two at a time.
 - The mempool's larger answers (replacements, the block template, its transaction ids, projected blocks and their

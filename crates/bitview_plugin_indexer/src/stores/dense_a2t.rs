@@ -295,28 +295,6 @@ impl DenseA2t {
         self.file.read_exact_at(slice, pos)?;
         decode_overflow_chunk(index.first_txs[chunk], slice)
     }
-
-    pub(crate) fn has_tx(&self, addr_index: u32, tx_index: u32) -> Result<bool> {
-        if tx_index >= self.frozen_tx_end || addr_index >= self.frozen_addr_count {
-            return Ok(false);
-        }
-        // Check the in-memory whale directory first so whales never read or decompress a 512-addr block.
-        if let Some(entry) = self.find_overflow(addr_index) {
-            let index = self.load_overflow_index(entry)?;
-            let pos = index.first_txs.partition_point(|&t| t <= tx_index);
-            if pos == 0 {
-                return Ok(false);
-            }
-            let chunk = pos - 1;
-            if index.first_txs[chunk] == tx_index {
-                return Ok(true);
-            }
-            let txs = self.read_overflow_chunk(entry, &index, chunk)?;
-            return Ok(txs.binary_search(&tx_index).is_ok());
-        }
-        let txs = self.get_inline_txs(addr_index)?;
-        Ok(txs.binary_search(&tx_index).is_ok())
-    }
 }
 
 #[derive(Default)]

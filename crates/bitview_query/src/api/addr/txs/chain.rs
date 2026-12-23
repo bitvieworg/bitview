@@ -40,36 +40,18 @@ impl ResolvedAddrChainTxs {
     }
 }
 
-/// Cursor state handed into [`Query::resolve_addr_chain_txs_with_cursor`].
-pub(super) enum ChainCursor {
-    /// No `after_txid` filter (first page).
-    None,
-    /// `after_txid` was given, and its verified position in this address's history is
-    /// `Option<TxIndex>` (`None` means outside this address's history -> empty page).
-    Resolved(Option<TxIndex>),
-}
-
 impl Query {
-    /// Where the confirmed `after_txid` lies: its index and whether it is in the history of
-    /// `found_addr`; `None` when it isn't confirmed.
+    /// Where the confirmed `after_txid` lies; `None` when it isn't confirmed.
     pub(super) fn confirmed_cursor(
         &self,
-        found_addr: Option<(OutputType, TypeIndex)>,
         after_txid: &Txid,
         pin: &SafeLengths,
-    ) -> Result<Option<(TxIndex, bool)>> {
-        let tx_index = match self.resolve_tx_index_bounded(after_txid, pin) {
-            Ok(tx_index) => tx_index,
-            Err(Error::UnknownTxid) => return Ok(None),
-            Err(error) => return Err(error),
-        };
-        let has_tx = match found_addr {
-            Some((output_type, type_index)) => {
-                self.indexer().stores().addr_has_tx(output_type, type_index, tx_index)?
-            }
-            None => false,
-        };
-        Ok(Some((tx_index, has_tx)))
+    ) -> Result<Option<TxIndex>> {
+        match self.resolve_tx_index_bounded(after_txid, pin) {
+            Ok(tx_index) => Ok(Some(tx_index)),
+            Err(Error::UnknownTxid) => Ok(None),
+            Err(error) => Err(error),
+        }
     }
 
     /// Resolve an address page once before body loading. A never-confirmed address has an
@@ -84,29 +66,29 @@ impl Query {
     ) -> Result<ResolvedAddrChainTxs> {
         let bytes = parse_addr(addr)?;
         let pin = self.pin_safe_lengths()?;
-        // An address never confirmed has an empty page, whatever it continues from.
         let found_addr = self.find_addr_bytes(&bytes, &pin, ReadMode::Blocking)?;
-        let Some((_, type_index)) = found_addr else {
-            return Ok(ResolvedAddrChainTxs {
-                guard: Some(pin.into_inner()),
-                txindices: Vec::new(),
-                activity_anchor: None,
-                settled: false,
-                prefetched_statuses: None,
-                queried_addr: None,
-            });
+        let after = match (found_addr, after_txid) {
+            (Some(_), Some(txid)) => self.confirmed_cursor(&txid, &pin)?,
+            _ => None,
         };
-        let cursor = match after_txid {
-            None => ChainCursor::None,
-            Some(txid) => ChainCursor::Resolved(
-                self.confirmed_cursor(found_addr, &txid, &pin)?
-                    .and_then(|(tx_index, has_tx)| has_tx.then_some(tx_index)),
-            ),
+        let type_index = match found_addr {
+            Some((_, type_index)) if after_txid.is_none() || after.is_some() => type_index,
+            // An address never confirmed, or a page continued from a transaction that isn't.
+            _ => {
+                return Ok(ResolvedAddrChainTxs {
+                    guard: Some(pin.into_inner()),
+                    txindices: Vec::new(),
+                    activity_anchor: None,
+                    settled: false,
+                    prefetched_statuses: None,
+                    queried_addr: None,
+                });
+            }
         };
         let mut resolved = self.resolve_addr_chain_txs_with_cursor(
             type_index,
             bytes,
-            cursor,
+            after,
             limit,
             want_body,
             &pin,
@@ -150,33 +132,32 @@ impl Query {
         )?)
     }
 
+    /// The page of an address `pin` holds: its latest transactions, or those before `after`.
     pub(super) fn resolve_addr_chain_txs_with_cursor(
         &self,
         type_index: TypeIndex,
         addr_bytes: AddressBytes,
-        cursor: ChainCursor,
+        after: Option<TxIndex>,
         limit: usize,
         want_body: bool,
         pin: &ReadPin,
     ) -> Result<ResolvedAddrChainTxs> {
         let output_type = OutputType::from(&addr_bytes);
         let published = pin.lengths();
-        let (before, settled) = match cursor {
-            ChainCursor::None => (None, false),
-            ChainCursor::Resolved(Some(tx_index)) => (
-                Some(tx_index),
-                published.is_settled(self.confirmed_status_height_bounded(tx_index, published)?),
+        let mut history = self
+            .addr_tx_history(output_type, type_index, after.map(TxIndex::incremented), pin)?
+            .rev();
+        let (txindices, settled) = match after {
+            // Read first, it's in the history; one outside has nothing before it, as Esplora pages.
+            Some(after) if history.next().transpose()? != Some(after) => (Vec::new(), false),
+            _ => (
+                history.take(limit).collect::<bitview_error::Result<Vec<_>>>()?,
+                match after {
+                    Some(after) => published
+                        .is_settled(self.confirmed_status_height_bounded(after, published)?),
+                    None => false,
+                },
             ),
-            // A cursor outside the history has nothing before it, as Esplora pages.
-            ChainCursor::Resolved(None) => (Some(TxIndex::ZERO), false),
-        };
-        let txindices = if limit == 0 || before == Some(TxIndex::ZERO) {
-            Vec::new()
-        } else {
-            self.addr_tx_history(output_type, type_index, before, pin)?
-                .rev()
-                .take(limit)
-                .collect::<bitview_error::Result<Vec<_>>>()?
         };
 
         let (activity_anchor, prefetched_statuses) = if txindices.is_empty() {
