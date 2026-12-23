@@ -1,9 +1,10 @@
 use std::fmt;
 
-use bitview_primitives::CentsCompact;
-use bitview_primitives::Cents;
+#[cfg(feature = "schemars")]
 use schemars::JsonSchema;
 use serde::{Deserialize, Serialize};
+
+use crate::{Cents, CentsCompact};
 
 /// Significant digits of the raw cost-basis price in cents. Exact below $100. Five digits made the models'
 /// full recompute 3.3× slower because early blocks each occupied their own price slot.
@@ -12,7 +13,8 @@ pub const COST_BASIS_PRICE_DIGITS: u32 = 4;
 /// Aggregation strategy for URPD buckets.
 /// Options: raw (no aggregation), lin200/lin500/lin1000 (linear $200/$500/$1000),
 /// log10/log50/log100/log200/log500/log1000/log2000 (logarithmic, that many buckets per decade).
-#[derive(Debug, Clone, Copy, Default, PartialEq, Eq, Hash, Deserialize, Serialize, JsonSchema)]
+#[derive(Debug, Clone, Copy, Default, PartialEq, Eq, Hash, Deserialize, Serialize)]
+#[cfg_attr(feature = "schemars", derive(JsonSchema))]
 #[serde(rename_all = "lowercase")]
 pub enum UrpdAggregation {
     #[default]

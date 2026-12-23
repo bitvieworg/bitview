@@ -1,8 +1,6 @@
 use std::{array, sync::LazyLock};
 
-use bitview_primitives::CentsCompact;
-use bitview_api::UrpdAggregation;
-use bitview_primitives::Cents;
+use bitview_primitives::{Cents, CentsCompact, UrpdAggregation};
 
 /// The union of all interval boundaries is the coarsest grid that can answer every request.
 /// The ordinal of a boundary is the price part of a persisted cell key. Changing these

@@ -1309,7 +1309,6 @@ dependencies = [
 name = "bitview_urpd"
 version = "2026.12.3"
 dependencies = [
- "bitview_api",
  "bitview_cohort",
  "bitview_compute",
  "bitview_error",

@@ -1,9 +1,8 @@
-use bitview_primitives::Date;
-use bitview_primitives::{Bitcoin, BlockHash, Dollars, Height};
+use bitview_primitives::{Bitcoin, BlockHash, Date, Dollars, Height, UrpdAggregation};
 use schemars::JsonSchema;
 use serde::{Deserialize, Serialize};
 
-use crate::{UrpdAggregation, UrpdBuckets, UrpdCohort, UrpdSide, UrpdWeight};
+use crate::{UrpdBuckets, UrpdCohort, UrpdSide, UrpdWeight};
 
 /// UTXO Realized Price Distribution for a cohort at a specific block.
 ///
