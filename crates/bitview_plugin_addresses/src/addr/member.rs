@@ -12,6 +12,7 @@ use bitview_vecs::{
 };
 use bitview_error::Result;
 use bitview_primitives::{Bitcoin, Cents, Dollars, Height, Sats, Version};
+use derive_more::{Deref, DerefMut};
 use vecdb::{
     BinaryTransform, Database, Ident, ReadableBoxedVec, ReadableCloneableVec, ReadableVec, Rw,
     StorageMode, WritableVec,
@@ -107,6 +108,14 @@ pub struct NewAddressCount {
     pub sum: LazyRollingSumsFromHeight<Count>,
 }
 
+/// Different addresses counted in each block, then added up over blocks. A measure's lead ends
+/// at "in each block," and runs on into this one, so each says what a longer total counts.
+#[derive(Deref, DerefMut, Traversable)]
+pub struct AddressesPerBlock<M: StorageMode = Rw> {
+    #[traversable(flatten, lead = "so a daily or longer total counts an address once for every such block: it isn't the number of unique addresses.")]
+    count: PerBlockCumulativeAverage<Count, M>,
+}
+
 #[derive(Traversable)]
 #[traversable(client = "AddressesActivity")]
 pub struct ActivityVecs<M: StorageMode = Rw> {
@@ -114,24 +123,24 @@ pub struct ActivityVecs<M: StorageMode = Rw> {
     /// represented block while holding no unspent outputs immediately before
     /// that receive was applied (an address holding only zero-value outputs
     /// is not reactivated).
-    #[traversable(lead = "Reactivated addresses: empty ones that received again.")]
-    pub reactivated: PerBlockCumulativeAverage<Count, M>,
+    #[traversable(lead = "Reactivated addresses: how many empty ones received again in each block,")]
+    pub reactivated: AddressesPerBlock<M>,
     /// Distinct addresses with at least one output spent in the represented block, zero-value
     /// outputs included.
-    #[traversable(lead = "Sending addresses: how many spent in each block.")]
-    pub sending: PerBlockCumulativeAverage<Count, M>,
+    #[traversable(lead = "Sending addresses: how many spent in each block,")]
+    pub sending: AddressesPerBlock<M>,
     /// Distinct addresses that received at least one output in the represented block,
     /// zero-value outputs included.
-    #[traversable(lead = "Receiving addresses: how many received in each block.")]
-    pub receiving: PerBlockCumulativeAverage<Count, M>,
+    #[traversable(lead = "Receiving addresses: how many received in each block,")]
+    pub receiving: AddressesPerBlock<M>,
     /// Distinct addresses that both spent and received outputs in the
     /// represented block.
-    #[traversable(lead = "Addresses that both sent and received in each block.")]
-    pub bidirectional: PerBlockCumulativeAverage<Count, M>,
+    #[traversable(lead = "Sending and receiving addresses: how many did both in each block,")]
+    pub bidirectional: AddressesPerBlock<M>,
     /// Distinct addresses active in the represented block: sending plus
     /// receiving minus bidirectional addresses.
-    #[traversable(lead = "Active addresses: how many sent or received in each block.")]
-    pub active: PerBlockCumulativeAverage<Count, M>,
+    #[traversable(lead = "Active addresses: how many sent or received in each block,")]
+    pub active: AddressesPerBlock<M>,
 }
 
 #[derive(Clone, Traversable)]
@@ -206,7 +215,9 @@ pub struct EventCount<M: StorageMode = Rw> {
 #[derive(Traversable)]
 #[traversable(client = "EventCount")]
 pub struct ActiveEvents<M: StorageMode = Rw> {
-    pub count: PerBlockCumulativeAverage<Count, M>,
+    #[traversable(lead = "Active addresses of one kind: how many sent or received in each block,")]
+    pub count: AddressesPerBlock<M>,
+    #[traversable(lead = "The share of active addresses that are of one kind, counted block by block.")]
     pub share: LazyPercentCumulativeRolling<PartsPerMillion32>,
 }
 
@@ -391,15 +402,21 @@ impl NewAddressCount {
     }
 }
 
+impl AddressesPerBlock {
+    fn import(ctx: &ImportContext<'_>, name: &str, version: Version) -> Result<Self> {
+        let count =
+            PerBlockCumulativeAverage::import(ctx.db, name, version, ctx.mappings, ctx.windows)?;
+        Ok(Self { count })
+    }
+}
+
 impl ActivityVecs {
     fn import(ctx: &ImportContext<'_>, prefix: &str) -> Result<Self> {
         let import = |kind: &str| {
-            PerBlockCumulativeAverage::import(
-                ctx.db,
+            AddressesPerBlock::import(
+                ctx,
                 &format!("{prefix}{kind}_address_count"),
                 ctx.version + Version::TWO,
-                ctx.mappings,
-                ctx.windows,
             )
         };
         Ok(Self {
@@ -499,12 +516,10 @@ impl ReuseVecs {
             input_count.cumulative_source(),
             inputs,
         );
-        let active_count = PerBlockCumulativeAverage::import(
-            ctx.db,
+        let active_count = AddressesPerBlock::import(
+            ctx,
             &name(&format!("active_{predicate}_address_count")),
             ctx.version,
-            ctx.mappings,
-            ctx.windows,
         )?;
         let active_share = event_share(
             ctx,

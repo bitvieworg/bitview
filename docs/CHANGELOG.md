@@ -225,6 +225,13 @@ All notable changes to Bitview will be documented in this file.
 - Series search: a word typed in full finds the series whose description holds it before the names it only starts.
   "transaction", "transaction count" and "transaction fees" answered with one mining pool, Transaction Coin Mining; they
   answer with the whole chain's series. A word typed partway ("diff") answers as before.
+- Address activity counts (active, sending, receiving, both, reactivated, and active addresses that are reused, respent or
+  exposed; each address type's too) say in their first sentence that a daily or longer total counts an address once for
+  every block it was active in, not unique addresses. No value changes. "daily active addresses" and "unique active
+  addresses" find `active_address_count`.
+- `price` says how close its estimates are to exchange prices, for a block and for a day's close.
+- The statistics of a block's transactions (`tx_fee_median`, `tx_vsize_max`, `tx_effective_fee_rate_p90` and 18 more) say
+  first that by day or longer they are the last block's, not the whole period's. No value changes.
 - About's links that stand alone were hard to tap on a phone; each now takes a finger's height, with the page looking as before.
 - Sponsors' “X” link was one letter wide and hard to tap; the sign-off's links now take a finger's size, with the line looking as before.
 - Trail was a small stamp in an empty screen on upright iPads, a 13-inch split view and the open iPhone Duo held upright; they now take the phone's full-screen layout. On a phone or closed Duo on its side, the colour key and menus no longer print over the date.
