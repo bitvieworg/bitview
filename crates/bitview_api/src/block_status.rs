@@ -3,6 +3,7 @@ use schemars::JsonSchema;
 use serde::{Deserialize, Serialize};
 
 #[derive(Debug, Clone, Serialize, Deserialize, JsonSchema)]
+#[schemars(transform = bitview_primitives::every_key_required)]
 pub struct BlockStatus {
     #[schemars(example = true)]
     pub in_best_chain: bool,

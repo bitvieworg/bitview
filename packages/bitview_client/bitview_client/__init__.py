@@ -349,15 +349,7 @@ Address = str
 # How a series' values combine over time.
 Accumulation = Union[Literal["flow"], Literal["level"], Literal["cumulative"]]
 TreeNode = Union[dict[str, "TreeNode"], "SeriesLeafWithSchema"]
-class _DeploymentRequired(TypedDict):
-    id: str
-    name: str
-    signal: VersionSignal
-    window: int
-    threshold: int
-    source: str
-
-class Deployment(_DeploymentRequired, total=False):
+class Deployment(TypedDict):
     """
     A soft-fork deployment that miners signalled for in block versions, with the parameters its
     deployment published.
@@ -373,9 +365,15 @@ class Deployment(_DeploymentRequired, total=False):
         activation_height: The first height its rules applied at, as its deployment or Bitcoin Core publishes it; null where none does.
         source: Where each value comes from.
     """
+    id: str
+    name: str
+    signal: VersionSignal
+    window: int
+    threshold: int
     start_time: Optional[int]
     timeout: Optional[int]
     activation_height: Optional[int]
+    source: str
 
 class OutPoint(TypedDict):
     """
@@ -561,18 +559,7 @@ class RecommendedFees(TypedDict):
     economyFee: int
     minimumFee: int
 
-class _PoolStatsRequired(TypedDict):
-    poolId: int
-    name: str
-    link: str
-    blockCount: int
-    rank: int
-    emptyBlocks: int
-    slug: PoolSlug
-    poolUniqueId: int
-    share: float
-
-class PoolStats(_PoolStatsRequired, total=False):
+class PoolStats(TypedDict):
     """
     Mining pool with block statistics for a time period
 
@@ -587,8 +574,17 @@ class PoolStats(_PoolStatsRequired, total=False):
         poolUniqueId: Zero-based pool ID, matching mempool.space's `unique_id`
         share: Pool's share of total blocks (0.0 - 1.0)
     """
+    poolId: int
+    name: str
+    link: str
+    blockCount: int
+    rank: int
+    emptyBlocks: int
+    slug: PoolSlug
     avgMatchRate: Optional[float]
     avgFeeDelta: Optional[str]
+    poolUniqueId: int
+    share: float
 
 class PoolsSummary(TypedDict):
     """
@@ -615,13 +611,7 @@ class PoolInfo(TypedDict):
     slug: PoolSlug
     unique_id: int
 
-class _BlockPoolRequired(TypedDict):
-    id: int
-    name: str
-    slug: PoolSlug
-    blockNumber: int
-
-class BlockPool(_BlockPoolRequired, total=False):
+class BlockPool(TypedDict):
     """
     Attributes:
         id: Zero-based pool ID, matching mempool.space's `unique_id`
@@ -629,6 +619,10 @@ class BlockPool(_BlockPoolRequired, total=False):
         blockNumber: This block's ordinal among blocks attributed to this pool
         minerNames: Miner name tags found in coinbase scriptsig
     """
+    id: int
+    name: str
+    slug: PoolSlug
+    blockNumber: int
     minerNames: Optional[List[str]]
 
 # Pool's share of total blocks for different time periods
@@ -980,7 +974,7 @@ class ReplacementNode(_ReplacementNodeRequired, total=False):
     mined: Optional[bool]
     truncated: Optional[bool]
 
-class RbfResponse(TypedDict, total=False):
+class RbfResponse(TypedDict):
     """
     Response body for `GET /api/v1/tx/{txid}/rbf`. Both fields are null
     when the tx has no known RBF history within the mempool monitor's
@@ -1090,11 +1084,7 @@ class BlockFeeRatesPreciseEntry(TypedDict):
     avgFee_90: FeeRate
     avgFee_100: FeeRate
 
-class _AddressExposedRequired(TypedDict):
-    exposed: bool
-    unchecked: List[Unchecked]
-
-class AddressExposed(_AddressExposedRequired, total=False):
+class AddressExposed(TypedDict):
     """
     Whether an address's public key is on show, and the first reason it is.
 
@@ -1103,7 +1093,9 @@ class AddressExposed(_AddressExposedRequired, total=False):
         by: The first reason that applies, `null` when not exposed.
         unchecked: Where the key could be on show without this answer knowing. Empty when `exposed` is `true` (nothing left to find) and for a `p2a` address (it has no key).
     """
+    exposed: bool
     by: Optional[ExposedBy]
+    unchecked: List[Unchecked]
 
 class ErrorDetail(TypedDict):
     """
@@ -1251,8 +1243,10 @@ class CpfpCluster(TypedDict):
 
 class _CpfpInfoRequired(TypedDict):
     ancestors: List[CpfpEntry]
+    bestDescendant: Optional[CpfpEntry]
     descendants: List[CpfpEntry]
     effectiveFeePerVsize: FeeRate
+    feeShortfall: Sats
     sigops: SigOps
     fee: Sats
     vsize: VSize
@@ -1272,8 +1266,6 @@ class CpfpInfo(_CpfpInfoRequired, total=False):
         adjustedVsize: Policy-adjusted virtual size: `max(vsize, sigops * 5)`.
         cluster: Cluster the seed belongs to; omitted when the seed has no ancestors and no descendants (matches mempool.space).
     """
-    bestDescendant: Optional[CpfpEntry]
-    feeShortfall: Sats
     cluster: Optional[CpfpCluster]
 
 class ConfirmedCpfp(TypedDict):
@@ -1451,15 +1443,13 @@ class BlockTemplate(TypedDict):
     height: Height
     default_witness_commitment: str
 
-class _BlockStatusRequired(TypedDict):
-    in_best_chain: bool
-
-class BlockStatus(_BlockStatusRequired, total=False):
+class BlockStatus(TypedDict):
     """
     Attributes:
         height: Block height (null unless in the best chain)
         next_best: Hash of the next block in the best chain (null if tip)
     """
+    in_best_chain: bool
     height: Optional[Height]
     next_best: Optional[BlockHash]
 
@@ -1478,21 +1468,7 @@ class BlockOrphan(TypedDict):
     status: BlockOrphanStatus
     prevhash: BlockHash
 
-class _BlockInfoRequired(TypedDict):
-    id: BlockHash
-    height: Height
-    version: int
-    timestamp: Timestamp
-    bits: int
-    nonce: int
-    difficulty: float
-    merkle_root: MerkleNode
-    tx_count: int
-    size: int
-    weight: Weight
-    mediantime: Timestamp
-
-class BlockInfo(_BlockInfoRequired, total=False):
+class BlockInfo(TypedDict):
     """
     Block information matching mempool.space /api/block/{hash}
 
@@ -1505,7 +1481,19 @@ class BlockInfo(_BlockInfoRequired, total=False):
         previousblockhash: Hash of the previous block (null for the genesis block)
         mediantime: Median time of the last 11 blocks
     """
+    id: BlockHash
+    height: Height
+    version: int
+    timestamp: Timestamp
+    bits: int
+    nonce: int
+    difficulty: float
+    merkle_root: MerkleNode
+    tx_count: int
+    size: int
+    weight: Weight
     previousblockhash: Optional[BlockHash]
+    mediantime: Timestamp
 
 class BlindbitUtxo(TypedDict):
     """
@@ -1830,19 +1818,7 @@ class TxIn(_TxInRequired, total=False):
     inner_redeemscript_asm: str
     inner_witnessscript_asm: str
 
-class _TransactionRequired(TypedDict):
-    txid: Txid
-    version: TxVersionRaw
-    locktime: RawLockTime
-    vin: List[TxIn]
-    vout: List[TxOut]
-    size: int
-    weight: Weight
-    sigops: SigOps
-    fee: Sats
-    status: TxStatus
-
-class Transaction(_TransactionRequired, total=False):
+class Transaction(TypedDict):
     """
     Transaction information compatible with mempool.space API format
 
@@ -1856,6 +1832,16 @@ class Transaction(_TransactionRequired, total=False):
         fee: Transaction fee in satoshis
     """
     index: Optional[TxIndex]
+    txid: Txid
+    version: TxVersionRaw
+    locktime: RawLockTime
+    vin: List[TxIn]
+    vout: List[TxOut]
+    size: int
+    weight: Weight
+    sigops: SigOps
+    fee: Sats
+    status: TxStatus
 
 class KindTxs(TypedDict):
     """
@@ -1888,14 +1874,7 @@ class PoolDetailInfo(TypedDict):
     slug: PoolSlug
     unique_id: int
 
-class _PoolDetailRequired(TypedDict):
-    pool: PoolDetailInfo
-    blockCount: PoolBlockCounts
-    blockShare: PoolBlockShares
-    estimatedHashrate: int
-    totalReward: str
-
-class PoolDetail(_PoolDetailRequired, total=False):
+class PoolDetail(TypedDict):
     """
     Attributes:
         estimatedHashrate: Estimated hashrate based on blocks mined (H/s)
@@ -1903,8 +1882,13 @@ class PoolDetail(_PoolDetailRequired, total=False):
         avgBlockHealth: Mean match rate (percent) of all the pool's blocks this server holds an audit of; null when it holds none. Blocks without one are left out: audits start when the server first ran with them.
         totalReward: Total reward earned by this pool: coinbase output value of every block it mined (sats), as a decimal string
     """
+    pool: PoolDetailInfo
+    blockCount: PoolBlockCounts
+    blockShare: PoolBlockShares
+    estimatedHashrate: int
     reportedHashrate: Optional[int]
     avgBlockHealth: Optional[float]
+    totalReward: str
 
 class BlockExtras(TypedDict):
     """
@@ -1977,22 +1961,7 @@ class BlockExtras(TypedDict):
     similarity: Optional[float]
     price: Optional[Dollars]
 
-class _BlockInfoV1Required(TypedDict):
-    id: BlockHash
-    height: Height
-    version: int
-    timestamp: Timestamp
-    bits: int
-    nonce: int
-    difficulty: float
-    merkle_root: MerkleNode
-    tx_count: int
-    size: int
-    weight: Weight
-    mediantime: Timestamp
-    extras: BlockExtras
-
-class BlockInfoV1(_BlockInfoV1Required, total=False):
+class BlockInfoV1(TypedDict):
     """
     Block information with extras, matching mempool.space /api/v1/blocks
 
@@ -2006,8 +1975,21 @@ class BlockInfoV1(_BlockInfoV1Required, total=False):
         mediantime: Median time of the last 11 blocks
         stale: Whether this block has been replaced by a longer chain
     """
+    id: BlockHash
+    height: Height
+    version: int
+    timestamp: Timestamp
+    bits: int
+    nonce: int
+    difficulty: float
+    merkle_root: MerkleNode
+    tx_count: int
+    size: int
+    weight: Weight
     previousblockhash: Optional[BlockHash]
+    mediantime: Timestamp
     stale: bool
+    extras: BlockExtras
 
 class _AddressValidationRequired(TypedDict):
     isvalid: bool

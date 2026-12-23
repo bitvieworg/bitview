@@ -7,6 +7,7 @@ use serde::{Deserialize, Serialize};
 /// A soft-fork deployment that miners signalled for in block versions, with the parameters its
 /// deployment published.
 #[derive(Debug, Serialize, Deserialize, JsonSchema)]
+#[schemars(transform = bitview_primitives::every_key_required)]
 pub struct Deployment {
     /// Its deployment name: Bitcoin Core's where Core deployed it, else its BIP's.
     #[schemars(example = &"taproot")]

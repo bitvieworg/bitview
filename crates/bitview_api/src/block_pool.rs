@@ -3,6 +3,7 @@ use schemars::JsonSchema;
 use serde::{Deserialize, Serialize};
 
 #[derive(Debug, Clone, Serialize, Deserialize, JsonSchema)]
+#[schemars(transform = bitview_primitives::every_key_required)]
 #[serde(rename_all = "camelCase")]
 pub struct BlockPool {
     /// Zero-based pool ID, matching mempool.space's `unique_id`

@@ -1402,7 +1402,7 @@ Returns: JSON `BlindbitUtxo[]`
 ### `AddressExposed`
 
 - `exposed`: `boolean` (required) — `true` when Bitview finds the key shown on the chain or in the mempool. `false` says only that it isn't in the places Bitview looks: `unchecked` names the others.
-- `by`: `ExposedBy | null` — The first reason that applies, `null` when not exposed.
+- `by`: `ExposedBy | null` (required) — The first reason that applies, `null` when not exposed.
 - `unchecked`: `Unchecked[]` (required) — Where the key could be on show without this answer knowing. Empty when `exposed` is `true` (nothing left to find) and for a `p2a` address (it has no key).
 
 ### `AddressHashPrefixMatches`
@@ -1623,7 +1623,7 @@ Returns: JSON `BlindbitUtxo[]`
 - `tx_count`: `integer` (required)
 - `size`: `integer` (required) — Block size in bytes
 - `weight`: `Weight` (required) — Block weight in weight units
-- `previousblockhash`: `BlockHash | null` — Hash of the previous block (null for the genesis block)
+- `previousblockhash`: `BlockHash | null` (required) — Hash of the previous block (null for the genesis block)
 - `mediantime`: `Timestamp` (required) — Median time of the last 11 blocks
 
 ### `BlockInfoV1`
@@ -1639,9 +1639,9 @@ Returns: JSON `BlindbitUtxo[]`
 - `tx_count`: `integer` (required)
 - `size`: `integer` (required) — Block size in bytes
 - `weight`: `Weight` (required) — Block weight in weight units
-- `previousblockhash`: `BlockHash | null` — Hash of the previous block (null for the genesis block)
+- `previousblockhash`: `BlockHash | null` (required) — Hash of the previous block (null for the genesis block)
 - `mediantime`: `Timestamp` (required) — Median time of the last 11 blocks
-- `stale`: `boolean` — Whether this block has been replaced by a longer chain
+- `stale`: `boolean` (required) — Whether this block has been replaced by a longer chain
 - `extras`: `BlockExtras` (required)
 
 ### `BlockOrphan`
@@ -1662,7 +1662,7 @@ Returns: JSON `BlindbitUtxo[]`
 - `name`: `string` (required)
 - `slug`: `PoolSlug` (required) — URL-friendly pool identifier
 - `blockNumber`: `integer` (required) — This block's ordinal among blocks attributed to this pool
-- `minerNames`: `string[] | null` — Miner name tags found in coinbase scriptsig
+- `minerNames`: `string[] | null` (required) — Miner name tags found in coinbase scriptsig
 
 ### `BlockRewardsEntry`
 
@@ -1685,8 +1685,8 @@ Returns: JSON `BlindbitUtxo[]`
 ### `BlockStatus`
 
 - `in_best_chain`: `boolean` (required)
-- `height`: `Height | null` — Block height (null unless in the best chain)
-- `next_best`: `BlockHash | null` — Hash of the next block in the best chain (null if tip)
+- `height`: `Height | null` (required) — Block height (null unless in the best chain)
+- `next_best`: `BlockHash | null` (required) — Hash of the next block in the best chain (null if tip)
 
 ### `BlockTemplate`
 
@@ -1789,10 +1789,10 @@ Returns: JSON `BlindbitUtxo[]`
 ### `CpfpInfo`
 
 - `ancestors`: `CpfpEntry[]` (required)
-- `bestDescendant`: `CpfpEntry | null` — Best (highest fee rate) descendant, if any.
+- `bestDescendant`: `CpfpEntry | null` (required) — Best (highest fee rate) descendant, if any.
 - `descendants`: `CpfpEntry[]` (required)
 - `effectiveFeePerVsize`: `FeeRate` (required) — Effective fee rate considering CPFP relationships (sat/vB). This is the seed's chunk feerate after lift-merging, i.e. the rate Core/mempool.space would surface for this tx.
-- `feeShortfall`: `Sats` — What to add for this transaction to pay `fastestFee` of `/api/v1/fees/precise` with its unconfirmed ancestors (sats), 0 when it does: enough for its sender's replacement, which also pays for the descendants it evicts, or on top of its own size's fee for a child spending it. Not in mempool.space's answer.
+- `feeShortfall`: `Sats` (required) — What to add for this transaction to pay `fastestFee` of `/api/v1/fees/precise` with its unconfirmed ancestors (sats), 0 when it does: enough for its sender's replacement, which also pays for the descendants it evicts, or on top of its own size's fee for a child spending it. Not in mempool.space's answer.
 - `sigops`: `SigOps` (required) — BIP-141 sigop cost for the seed tx (witness sigops count as 1, legacy and P2SH-redeem sigops count as 4), counted from its body: at most a block's sigop budget.
 - `fee`: `Sats` (required) — Transaction fee (sats).
 - `vsize`: `VSize` (required) — Virtual size of the seed tx (vbytes).
@@ -1814,9 +1814,9 @@ Returns: JSON `BlindbitUtxo[]`
 - `signal`: `VersionSignal` (required) — What a block sets in its version to signal for it.
 - `window`: `integer` (required) — The blocks a count covers: for a version number, the `window` blocks before each block; for a bit, each run of `window` blocks from a height that is a multiple of `window`.
 - `threshold`: `integer` (required) — The signalling blocks in a window that lock it in (for a version number: that activate it by rejecting blocks of a lower version).
-- `start_time`: `integer | null` — Median time past, in Unix seconds, from which signalling counts; null for a version number.
-- `timeout`: `integer | null` — Median time past, in Unix seconds, after which it fails if not locked in; null when it has none.
-- `activation_height`: `integer | null` — The first height its rules applied at, as its deployment or Bitcoin Core publishes it; null where none does.
+- `start_time`: `integer | null` (required) — Median time past, in Unix seconds, from which signalling counts; null for a version number.
+- `timeout`: `integer | null` (required) — Median time past, in Unix seconds, after which it fails if not locked in; null when it has none.
+- `activation_height`: `integer | null` (required) — The first height its rules applied at, as its deployment or Bitcoin Core publishes it; null where none does.
 - `source`: `string` (required) — Where each value comes from.
 
 ### `DetailedSeriesCount`
@@ -2126,8 +2126,8 @@ Returns: JSON `BlindbitUtxo[]`
 - `blockCount`: `PoolBlockCounts` (required)
 - `blockShare`: `PoolBlockShares` (required)
 - `estimatedHashrate`: `integer` (required) — Estimated hashrate based on blocks mined (H/s)
-- `reportedHashrate`: `integer | null` — Self-reported hashrate (if available, H/s)
-- `avgBlockHealth`: `number | null` — Mean match rate (percent) of all the pool's blocks this server holds an audit of; null when it holds none. Blocks without one are left out: audits start when the server first ran with them.
+- `reportedHashrate`: `integer | null` (required) — Self-reported hashrate (if available, H/s)
+- `avgBlockHealth`: `number | null` (required) — Mean match rate (percent) of all the pool's blocks this server holds an audit of; null when it holds none. Blocks without one are left out: audits start when the server first ran with them.
 - `totalReward`: `string` (required) — Total reward earned by this pool: coinbase output value of every block it mined (sats), as a decimal string
 
 ### `PoolDetailInfo`
@@ -2166,8 +2166,8 @@ Returns: JSON `BlindbitUtxo[]`
 - `rank`: `integer` (required) — Pool ranking by block count (1 = most blocks)
 - `emptyBlocks`: `integer` (required) — Number of empty (coinbase-only) blocks mined in the time period
 - `slug`: `PoolSlug` (required) — URL-friendly pool identifier
-- `avgMatchRate`: `number | null` — Mean match rate (percent) of the pool's blocks in the period that this server holds an audit of; null when it holds none. Blocks without one are left out: audits start when the server first ran with them, so a period reaching further back averages only the audited part.
-- `avgFeeDelta`: `string | null` — Mean of `(fees - expectedFees) / expectedFees` over the same audited blocks (those expecting fees), a decimal string as mempool.space writes it; null when there are none.
+- `avgMatchRate`: `number | null` (required) — Mean match rate (percent) of the pool's blocks in the period that this server holds an audit of; null when it holds none. Blocks without one are left out: audits start when the server first ran with them, so a period reaching further back averages only the audited part.
+- `avgFeeDelta`: `string | null` (required) — Mean of `(fees - expectedFees) / expectedFees` over the same audited blocks (those expecting fees), a decimal string as mempool.space writes it; null when there are none.
 - `poolUniqueId`: `integer` (required) — Zero-based pool ID, matching mempool.space's `unique_id`
 - `share`: `number` (required) — Pool's share of total blocks (0.0 - 1.0)
 
@@ -2202,8 +2202,8 @@ Returns: JSON `BlindbitUtxo[]`
 
 ### `RbfResponse`
 
-- `replacements`: `ReplacementNode | null`
-- `replaces`: `Txid[] | null`
+- `replacements`: `ReplacementNode | null` (required)
+- `replaces`: `Txid[] | null` (required)
 
 ### `RbfTx`
 
@@ -2266,7 +2266,7 @@ Returns: JSON `BlindbitUtxo[]`
 
 - `version`: `integer` (required)
 - `index`: `Index` (required)
-- `type`: `string` — Value type (e.g. "Ratio", "Sats", "Cents")
+- `type`: `string` (required) — Value type (e.g. "Ratio", "Sats", "Cents")
 - `start`: `integer` (required) — Start index (inclusive) of the returned range
 - `end`: `integer` (required) — End index (exclusive) of the returned range
 - `data`: `value[]` (required) — The series data. A value is `null` where it is missing (a period before the first block) or undefined (e.g. NaN, a ratio over zero); CSV leaves such a cell empty.
@@ -2331,7 +2331,7 @@ Returns: JSON `BlindbitUtxo[]`
 
 ### `Transaction`
 
-- `index`: `TxIndex | null` — Internal transaction index (Bitview's own, not in mempool.space)
+- `index`: `TxIndex | null` (required) — Internal transaction index (Bitview's own, not in mempool.space)
 - `txid`: `Txid` (required)
 - `version`: `TxVersionRaw` (required) — Transaction version (the protocol's 32 bits read unsigned, as Esplora reports them; may contain non-standard values in coinbase txs)
 - `locktime`: `RawLockTime` (required)

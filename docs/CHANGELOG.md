@@ -112,6 +112,9 @@ All notable changes to Bitview will be documented in this file.
   created in it, 0 for a period without any. Entries line up with the series at that index (`day1`'s first is 1 January
   2009). At `day1` the latest set is 118 KB instead of 12.7 MB (56 KB against 5.3 MB gzipped), built in 0.4 ms instead
   of 2.9. Without `index` the answers are unchanged.
+- The API description lists as required the fields that are always sent, `null` where there is no value, in the
+  answers about blocks, pools, deployments, replacements, CPFP, transactions, series and address exposure, so the
+  generated clients no longer type them as possibly missing. The answers are unchanged.
 
 ### MCP
 
