@@ -7,7 +7,7 @@ use std::{
 use axum::{
     body::Bytes,
     extract::{Path, Query},
-    http::{HeaderMap, HeaderName, HeaderValue, Method, header},
+    http::{HeaderMap, HeaderName, HeaderValue, Method},
     response::Response,
 };
 use bitview_primitives::BlockHashPrefix;
@@ -292,12 +292,11 @@ impl AppState {
         max_txs: Option<usize>,
     ) -> Response {
         let is_head = method == Method::HEAD;
-        let want_body = !is_head && !headers.contains_key(header::IF_NONE_MATCH);
         let limit = page_size(max_txs, CHAIN_PAGE);
         self.respond_addr_history(
             headers,
             self.chain(),
-            move |q| q.resolve_addr_chain_txs(&addr, after_txid, limit, want_body),
+            move |q| q.resolve_addr_chain_txs(&addr, after_txid, limit),
             move |q, page| txs_page(is_head, || q.prepare_addr_chain_txs(page)),
         )
         .await
@@ -312,13 +311,12 @@ impl AppState {
         last_seen: Option<Txid>,
         query: AddressSummaryQuery,
     ) -> Response {
-        let want_body = !headers.contains_key(header::IF_NONE_MATCH);
         let max_txs = query.max_txs.and_then(|max_txs| max_txs.parse().ok());
         let limit = page_size(max_txs, SUMMARY_PAGE);
         self.respond_addr_history(
             headers,
             self.history(),
-            move |q| q.resolve_addr_summary(&addr, last_seen, limit, want_body),
+            move |q| q.resolve_addr_summary(&addr, last_seen, limit),
             |q, page| Ok(Content::json(&q.addr_txs_summary(page)?)?.into()),
         )
         .await
@@ -596,14 +594,12 @@ async fn serve_txs(
     query: AddressTxsQuery,
 ) -> Response {
     let is_head = method == Method::HEAD;
-    let want_body = !is_head && !headers.contains_key(header::IF_NONE_MATCH);
     state
         .respond(headers, state.chain(), move |q| {
             let resolved = q.resolve_addr_txs(
                 &addr,
                 query.after_txid,
                 page_size(query.max_txs, TXS_PAGE),
-                want_body,
             )?;
             let (identity, settled) = (resolved.identity(), resolved.is_settled());
             Ok(Answer::new(Etag::representation(identity), move |q| {

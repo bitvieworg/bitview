@@ -168,7 +168,7 @@ impl Query {
         }
         let mut out =
             format!("{{\"start\":{},\"end\":{},\"txs\":[", range.start, range.end).into_bytes();
-        self.write_transactions_json_at_indices(&indexes, &pin.pin, &mut out, false)?;
+        self.write_transactions_json(&indexes, &pin.pin, &mut out)?;
         out.extend_from_slice(b"]}");
         Ok(out)
     }

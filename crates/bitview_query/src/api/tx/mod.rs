@@ -84,7 +84,7 @@ impl Query {
         let ResolvedConfirmedTx { pin, txid, height, .. } = tx;
         let pin = self.read_pin(pin);
         let header = self.read_block_header_at(height, &pin)?;
-        let txids = self.block_txids_by_height(height, None, &pin)?;
+        let txids = self.block_txids_by_height(height, &pin)?;
         drop(pin);
 
         let target: BitcoinTxid = (&txid).into();
@@ -109,7 +109,7 @@ impl Query {
         // The transaction is in its block.
         debug_assert!(tx_index >= first_tx);
         let pos = tx_index.to_usize() - first_tx.to_usize();
-        let txids = self.block_txids_by_height(height, None, &pin)?;
+        let txids = self.block_txids_by_height(height, &pin)?;
         drop(pin);
         debug_assert!(pos < txids.len());
 
@@ -219,6 +219,13 @@ impl Query {
             return Err(Error::UnknownTxid);
         }
         self.plugins().mappings.tx_heights.get(tx_index).data()
+    }
+
+    /// The height of the block of each of `txs`, which ascend.
+    pub(crate) fn confirmed_heights(&self, txs: &[TxIndex]) -> Result<Vec<Height>> {
+        let tx_heights = self.plugins().mappings.tx_heights.load();
+        let mut tx_heights = tx_heights.cursor();
+        txs.iter().map(|&tx| tx_heights.get(tx).data()).collect()
     }
 
     fn confirmed_status_at_bounded(

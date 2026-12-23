@@ -1,10 +1,9 @@
 use bitview_plugin_indexer::SafeLengths;
 use bitview_api::{BlockInfo, BlockNotes, BlockSent, BlockTxIndex, BlockTxSummary};
-use bitview_primitives::{BlockHash, Height, Timestamp, TxStatus, Txid};
+use bitview_primitives::{BlockHash, Height, Txid};
 use vecdb::{ReadableVec, VecIndex};
 
-use super::AdjacentRows;
-use crate::{Error, OptionData, Query, ReadPin, Result, read_sorted};
+use crate::{Error, OptionData, Query, ReadPin, Result};
 
 /// An immutable block range pinned at the published safe lengths.
 pub struct ResolvedBlocks {
@@ -12,8 +11,6 @@ pub struct ResolvedBlocks {
     begin: usize,
     end: usize,
     anchor: Option<BlockHash>,
-    anchor_tx_range: Option<(usize, usize)>,
-    anchor_timestamp: Option<Timestamp>,
 }
 
 impl ResolvedBlocks {
@@ -53,10 +50,7 @@ impl ResolvedBlocks {
 
     /// Validate an in-block offset before HTTP conditional short-circuiting.
     pub fn validate_tx_index(&self, query: &Query, index: BlockTxIndex) -> Result<()> {
-        let (_, count) = match self.anchor_tx_range {
-            Some(range) => range,
-            None => query.block_tx_range(self.anchor_height()?, &self.read_pin(query))?,
-        };
+        let (_, count) = query.block_tx_range(self.anchor_height()?, &self.read_pin(query))?;
         if usize::from(index) >= count {
             return Err(Error::OutOfRange("Transaction index out of range".into()));
         }
@@ -66,7 +60,6 @@ impl ResolvedBlocks {
     pub fn anchor_txids(self, query: &Query) -> Result<Vec<Txid>> {
         query.block_txids_by_height(
             self.anchor_height()?,
-            self.anchor_tx_range,
             &self.read_pin(query),
         )
     }
@@ -74,7 +67,6 @@ impl ResolvedBlocks {
     pub fn anchor_txid(self, query: &Query, index: BlockTxIndex) -> Result<Txid> {
         query.block_txid_at_index_by_height(
             self.anchor_height()?,
-            self.anchor_tx_range,
             index.into(),
             &self.read_pin(query),
         )
@@ -108,15 +100,8 @@ impl ResolvedBlocks {
         start: BlockTxIndex,
         count: u32,
     ) -> Result<Vec<u8>> {
-        let height = self.anchor_height()?;
-        let status = self
-            .anchor
-            .zip(self.anchor_timestamp)
-            .map(|(hash, time)| TxStatus::confirmed(height, hash, time));
         query.block_txs_json_at_height(
-            height,
-            self.anchor_tx_range,
-            status,
+            self.anchor_height()?,
             start,
             count,
             &self.read_pin(query),
@@ -165,56 +150,6 @@ impl Query {
             begin: h,
             end: h + 1,
             anchor: Some(*hash),
-            anchor_tx_range: None,
-            anchor_timestamp: None,
-        })
-    }
-
-    /// Resolve a canonical block hash for transaction routes (`/txs`, `/txid`, `/txids`),
-    /// overlapping `blockhash`, `first_tx_index[h..=h+1]`, and optional `timestamp` in one wave.
-    pub fn resolve_block_tx_snapshot(
-        &self,
-        hash: &BlockHash,
-        want_timestamp: bool,
-    ) -> Result<ResolvedBlocks> {
-        let guard = self.pin_safe_lengths()?;
-        let safe = guard.lengths();
-        let vecs = self.indexer().vecs();
-        let mut tx_rows = None;
-        let height = self.height_by_hash_then(hash, &guard, |height| {
-            let h = height.to_usize();
-            let rows = AdjacentRows::new(&[h], safe.height.to_usize());
-            vecs.blocks.blockhash.prefetch_all_at(&[h]);
-            vecs.transactions
-                .first_tx_index
-                .prefetch_all_at(rows.as_slice());
-            if want_timestamp {
-                vecs.blocks.timestamp.prefetch_all_at(&[h]);
-            }
-            tx_rows = Some(rows);
-        })?;
-
-        let h = height.to_usize();
-        let tx_rows = tx_rows.expect("prefetch ran before hash validation");
-        let first_vals = read_sorted(&vecs.transactions.first_tx_index, tx_rows.as_slice())?;
-        let (first, next) = tx_rows
-            .spans(&[h], &first_vals, safe.tx_index)
-            .next()
-            .expect("single height span");
-        let count = Self::block_tx_count(first, next, safe.tx_index)? as usize;
-        let anchor_timestamp = if want_timestamp {
-            Some(vecs.blocks.timestamp.collect_one(height).data()?)
-        } else {
-            None
-        };
-
-        Ok(ResolvedBlocks {
-            guard: guard.into_inner(),
-            begin: h,
-            end: h + 1,
-            anchor: Some(*hash),
-            anchor_tx_range: Some((first.to_usize(), count)),
-            anchor_timestamp,
         })
     }
 
@@ -268,8 +203,6 @@ impl Query {
             begin,
             end,
             anchor,
-            anchor_tx_range: None,
-            anchor_timestamp: None,
         })
     }
 }

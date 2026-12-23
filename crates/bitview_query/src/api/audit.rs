@@ -108,7 +108,7 @@ impl Query {
         let pin = self.pin_safe_lengths()?;
         self.validate_block_at_height(&hash, summary.height, &pin)?;
         let diff = self.audit_reader().data()?.difference(&summary)?.data()?;
-        let txids = self.block_txids_by_height(summary.height, None, &pin)?;
+        let txids = self.block_txids_by_height(summary.height, &pin)?;
         Ok(Some(detail_body(summary, observer, &diff, &txids)?))
     }
 

@@ -146,7 +146,6 @@ impl Query {
         addr: &Address,
         after_txid: Option<Txid>,
         limit: usize,
-        want_body: bool,
     ) -> Result<ResolvedAddrTxs> {
         let addr = parse_addr(addr)?;
         let (mempool, guard) = self.mempool_then_pin()?;
@@ -194,7 +193,6 @@ impl Query {
                     addr,
                     confirmed_cursor,
                     chain_limit,
-                    want_body,
                     &guard,
                 )
             })

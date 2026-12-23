@@ -2,24 +2,14 @@ use crate::{ReadPin, block_span};
 use bitview_plugin_indexer::{
     Indexer, InputRow, RevealedScripts, SafeLengths, script_in_parent, spend_reveals_script,
 };
-use bitview_primitives::{Lengths, TypeIndex};
+use bitview_primitives::TypeIndex;
 use bitview_api::BlockTxIndex;
 use bitview_reader::RawBytesBatch;
-use bitview_primitives::{AddressBytes, BlockHash, Height, OutputType, PrevoutScript, RawPrevout, RawTx, RawTxLayout, Sats, SigOps, SigOps32, TxIndex, TxStatus, Txid, VSize, Vout, Weight, tx_json_capacity, write_confirmed_tx_json};
+use bitview_primitives::{AddressBytes, BlkPosition, Height, OutputType, PrevoutScript, RawPrevout, RawTx, RawTxLayout, Sats, SigOps, SigOps32, TxIndex, TxStatus, Txid, VSize, Vout, Weight, tx_json_capacity, write_confirmed_tx_json};
 use vecdb::{ReadableVec, VecIndex};
 
 use super::{AdjacentRows, check_height};
 use crate::{Error, OptionData, Query, ResolvedConfirmedTx, Result, read_sorted};
-
-/// Optional pre-resolved transaction statuses for [`Query::prepare_confirmed_txs_with_statuses`].
-pub(crate) enum PreResolvedStatuses {
-    /// Resolve heights from `tx_heights` and fetch `blockhash` + `timestamp` in Wave 1.
-    Fetch,
-    /// Every transaction in the batch shares one already-fetched block status (`/block/txs`).
-    Uniform(TxStatus),
-    /// Pre-fetched statuses aligned with strictly ascending sorted `TxIndex` order.
-    Sorted(Vec<TxStatus>),
-}
 
 /// Scalar facts for a confirmed transaction used when enriching unseen RBF roots.
 pub(crate) struct TransactionRbfFacts {
@@ -29,22 +19,22 @@ pub(crate) struct TransactionRbfFacts {
     pub rbf: bool,
 }
 
-/// Raw transaction size above which reading the stored `transactions.txid` in Wave 2 beats
-/// hashing the base serialization via double-SHA256 (`0` extra I/O on ordinary `< 64 KiB` txs).
+/// Raw transaction size above which reading the stored `transactions.txid` beats hashing the
+/// base serialization via double-SHA256 (`0` extra I/O on ordinary `< 64 KiB` txs).
 const STORED_TXID_MIN_BYTES: usize = 64 * 1024;
 
-struct ConfirmedTxBatch {
+/// What the columns say of some confirmed transactions, in ascending order: where their bytes
+/// lie, and the rows of their inputs, one after the other.
+struct ConfirmedTxRows {
     sigops: Vec<SigOps32>,
+    places: Vec<(BlkPosition, usize)>,
     input_offsets: Vec<(usize, usize)>,
     input_rows: Vec<usize>,
-    raw_bytes: RawBytesBatch,
-    input_vals: Vec<InputRow>,
-    stored_txids: Vec<Option<Txid>>,
 }
 
-impl ConfirmedTxBatch {
-    fn parse_raw_txs(&self) -> Result<Vec<RawTx<'_>>> {
-        let raw_txs = self.raw_bytes.iter();
+impl ConfirmedTxRows {
+    fn parse<'a>(&self, raw_bytes: &'a RawBytesBatch) -> Result<Vec<RawTx<'a>>> {
+        let raw_txs = raw_bytes.iter();
         let mut parsed = Vec::with_capacity(raw_txs.len());
         for (k, bytes) in raw_txs.enumerate() {
             let raw_tx = RawTx::parse(bytes)
@@ -65,9 +55,12 @@ impl ConfirmedTxBatch {
 pub(crate) struct PreparedConfirmedTxs {
     sorted: Vec<TxIndex>,
     pos_to_sorted: Vec<usize>,
-    /// In `sorted` order.
+    /// In `sorted` order, as all below.
     statuses: Vec<TxStatus>,
-    batch: ConfirmedTxBatch,
+    rows: ConfirmedTxRows,
+    raw_bytes: RawBytesBatch,
+    /// Those known without hashing.
+    txids: Vec<Option<Txid>>,
     layouts: Vec<RawTxLayout>,
     prevouts: Vec<Option<RawPrevout>>,
 }
@@ -87,10 +80,9 @@ impl PreparedConfirmedTxs {
     }
 
     pub(crate) fn working_set_bytes(&self) -> usize {
-        let raw = self.batch.raw_bytes.total_bytes();
+        let raw = self.raw_bytes.total_bytes();
         let prevouts = self.prevouts.len() * size_of::<Option<RawPrevout>>();
-        let inputs = self.batch.input_vals.len() * size_of::<InputRow>();
-        raw + prevouts + inputs
+        raw + prevouts
     }
 
     pub(crate) fn len(&self) -> usize {
@@ -100,21 +92,15 @@ impl PreparedConfirmedTxs {
     /// The JSON of the transaction at `pos` in the caller's order.
     pub(crate) fn write_tx(&self, pos: usize, out: &mut Vec<u8>) {
         let k = self.pos_to_sorted[pos];
-        let raw_tx = RawTx::from_layout(&self.batch.raw_bytes[k], self.layouts[k]);
-        let txid = self
-            .batch
-            .stored_txids
-            .get(k)
-            .copied()
-            .flatten()
-            .unwrap_or_else(|| raw_tx.txid());
-        debug_assert_eq!(txid, raw_tx.txid(), "stored txid matches raw transaction");
-        let (at, count) = self.batch.input_offsets[k];
+        let raw_tx = RawTx::from_layout(&self.raw_bytes[k], self.layouts[k]);
+        let txid = self.txids[k].unwrap_or_else(|| raw_tx.txid());
+        debug_assert_eq!(txid, raw_tx.txid(), "known txid matches raw transaction");
+        let (at, count) = self.rows.input_offsets[k];
         write_confirmed_tx_json(
             &raw_tx,
             self.sorted[k],
             &txid,
-            self.batch.sigops[k],
+            self.rows.sigops[k],
             &self.statuses[k],
             &self.prevouts[at..at + count],
             out,
@@ -126,16 +112,11 @@ impl Query {
     pub(crate) fn block_txs_json_at_height(
         &self,
         height: Height,
-        tx_range: Option<(usize, usize)>,
-        status: Option<TxStatus>,
         start_index: BlockTxIndex,
         count: u32,
         guard: &ReadPin,
     ) -> Result<Vec<u8>> {
-        let (first, tx_count) = match tx_range {
-            Some(range) => range,
-            None => self.block_tx_range(height, guard)?,
-        };
+        let (first, tx_count) = self.block_tx_range(height, guard)?;
         let start: usize = start_index.into();
         if start >= tx_count {
             return Err(Error::OutOfRange(
@@ -146,14 +127,8 @@ impl Query {
         let indices: Vec<TxIndex> = (first + start..first + start + count)
             .map(TxIndex::from)
             .collect();
-        let statuses = match status {
-            Some(status) => PreResolvedStatuses::Uniform(status),
-            None => PreResolvedStatuses::Fetch,
-        };
         let mut out = vec![b'['];
-        self.write_transactions_json_with_statuses(
-            &indices, statuses, None, guard, &mut out, false,
-        )?;
+        self.write_transactions_json(&indices, guard, &mut out)?;
         out.push(b']');
         Ok(out)
     }
@@ -162,13 +137,9 @@ impl Query {
     pub(crate) fn block_txids_by_height(
         &self,
         height: Height,
-        tx_range: Option<(usize, usize)>,
         guard: &ReadPin,
     ) -> Result<Vec<Txid>> {
-        let (first, tx_count) = match tx_range {
-            Some(range) => range,
-            None => self.block_tx_range(height, guard)?,
-        };
+        let (first, tx_count) = self.block_tx_range(height, guard)?;
         let txids = self
             .indexer()
             .vecs()
@@ -186,14 +157,10 @@ impl Query {
     pub(crate) fn block_txid_at_index_by_height(
         &self,
         height: Height,
-        tx_range: Option<(usize, usize)>,
         index: usize,
         guard: &ReadPin,
     ) -> Result<Txid> {
-        let (first, tx_count) = match tx_range {
-            Some(range) => range,
-            None => self.block_tx_range(height, guard)?,
-        };
+        let (first, tx_count) = self.block_tx_range(height, guard)?;
         if index >= tx_count {
             return Err(Error::OutOfRange("Transaction index out of range".into()));
         }
@@ -213,25 +180,25 @@ impl Query {
         tx_index: TxIndex,
         guard: &ReadPin,
     ) -> Result<TransactionRbfFacts> {
-        let safe = guard.lengths();
-        if tx_index >= safe.tx_index {
+        if tx_index >= guard.lengths().tx_index {
             return Err(Error::UnknownTxid);
         }
-        let (batch, _) = self.load_confirmed_txs(&[tx_index], None, false, false, safe, None)?;
-        let parsed = batch.parse_raw_txs()?;
-        let raw_tx = parsed[0];
+        let rows = self.confirmed_tx_rows(&[tx_index], guard)?;
+        let raw_bytes = self.indexer().read_tx_bytes_batch(&rows.places)?;
+        let input_vals = read_sorted(&self.indexer().vecs().inputs.row, &rows.input_rows)?;
+        let raw_tx = rows.parse(&raw_bytes)?[0];
         let value = Sats::from(raw_tx.total_output_value());
         let fee = if raw_tx.is_coinbase() {
             Sats::ZERO
         } else {
-            let total_in: u64 = batch.input_vals.iter().map(|r| *r.value).sum();
+            let total_in: u64 = input_vals.iter().map(|r| *r.value).sum();
             Sats::from(
                 total_in
                     .checked_sub(raw_tx.total_output_value())
                     .ok_or(Error::Internal("Transaction output exceeds input value"))?,
             )
         };
-        let vsize = SigOps::from(batch.sigops[0])
+        let vsize = SigOps::from(rows.sigops[0])
             .adjust_vsize(VSize::from(Weight::from(raw_tx.weight())));
         let rbf = raw_tx.vins().any(|vin| vin.sequence < 0xffff_fffe);
         Ok(TransactionRbfFacts {
@@ -249,107 +216,38 @@ impl Query {
         tx: ResolvedConfirmedTx,
         bytes: Vec<u8>,
     ) -> Result<Vec<u8>> {
-        let ResolvedConfirmedTx { pin, txid, index: tx_index, height, .. } = tx;
-        let pin = self.read_pin(pin);
-        let (batch, statuses) = self.load_confirmed_txs(
-            &[tx_index],
-            Some(&[height]),
-            true,
-            false,
-            pin.lengths(),
-            Some(RawBytesBatch::from(bytes)),
-        )?;
-        let raw_tx = batch.parse_raw_txs()?[0];
-        let prevouts = resolve_batch_prevouts(self.indexer(), &batch, &[raw_tx], None)?;
+        let pin = self.read_pin(tx.pin);
+        let prepared = self
+            .prepare_confirmed_txs(&[tx.index], None, Some((tx.txid, bytes)), &pin)?
+            .data()?;
         drop(pin);
         let mut out = Vec::new();
-        let (at, count) = batch.input_offsets[0];
-        write_confirmed_tx_json(
-            &raw_tx,
-            tx_index,
-            &txid,
-            batch.sigops[0],
-            &statuses[0],
-            &prevouts[at..at + count],
-            &mut out,
-        );
+        prepared.write_tx(0, &mut out);
         Ok(out)
     }
 
-    /// Overlaps Wave-1 `TxRow` prefetch with reading confirmed statuses for `indices`, returning
-    /// the statuses in sorted `TxIndex` order and the block hash of `indices[0]`.
-    pub(crate) fn prefetch_tx_rows_and_statuses(
-        &self,
-        indices: &[TxIndex],
-        safe: Lengths,
-    ) -> Result<(Vec<TxStatus>, BlockHash)> {
-        debug_assert!(!indices.is_empty());
-        let mut sorted = indices.to_vec();
-        sorted.sort_unstable();
-        let tx_heights = self.plugins().mappings.tx_heights.load();
-        let mut tx_heights = tx_heights.cursor();
-        let heights = sorted
-            .iter()
-            .map(|&tx| tx_heights.get(tx).data())
-            .collect::<Result<Vec<Height>>>()?;
+    /// Reads the `TxRow`s of strictly ascending `sorted` indices that `pin` holds, and asks for
+    /// their `InputRow`s, which the caller reads.
+    fn confirmed_tx_rows(&self, sorted: &[TxIndex], pin: &ReadPin) -> Result<ConfirmedTxRows> {
+        let safe = pin.lengths();
+        let vecs = self.indexer().vecs();
         let rows: Vec<usize> = sorted.iter().map(|tx| tx.to_usize()).collect();
         let first_input_rows = AdjacentRows::new(&rows, safe.tx_index.to_usize());
-        self.indexer()
-            .vecs()
-            .transactions
-            .row
-            .prefetch_all_at(first_input_rows.as_slice());
-        self.prefetch_confirmed_statuses(&heights);
-        let statuses = self.confirmed_statuses_bounded(&heights, safe)?;
-        let anchor_k = sorted
-            .binary_search(&indices[0])
-            .expect("anchor index is in sorted slice");
-        let anchor_hash = statuses[anchor_k].block_hash.data()?;
-        Ok((statuses, anchor_hash))
-    }
-
-    /// Reads `TxRow`, `InputRow`, raw `.blk` bytes, optional stored `txid`s for large
-    /// (`>= 64 KiB`) transactions, and optional confirmed statuses for strictly ascending
-    /// `sorted` indices within `safe` in two overlapped I/O waves. When `prefetch_unrevealed` is
-    /// set, reads `InputRow` before most `.blk` bytes to issue predictive `inputs.type_index` /
-    /// `inputs.txout_index` advisories while those `pread`s run.
-    fn load_confirmed_txs(
-        &self,
-        sorted: &[TxIndex],
-        heights: Option<&[Height]>,
-        prefetch_unrevealed: bool,
-        load_large_txids: bool,
-        safe: Lengths,
-        raw_bytes: Option<RawBytesBatch>,
-    ) -> Result<(ConfirmedTxBatch, Vec<TxStatus>)> {
-        let indexer = self.indexer();
-        let rows: Vec<usize> = sorted.iter().map(|tx| tx.to_usize()).collect();
-        let first_input_rows = AdjacentRows::new(&rows, safe.tx_index.to_usize());
-
-        // Wave 1: advise the single co-located `TxRow` file plus optional confirmed block headers.
-        let columns = &indexer.vecs().transactions;
-        columns.row.prefetch_all_at(first_input_rows.as_slice());
-        if let Some(heights) = heights {
-            self.prefetch_confirmed_statuses(heights);
-        }
-
-        let fetched_tx_rows = read_sorted(&columns.row, first_input_rows.as_slice())?;
-        let statuses = match heights {
-            Some(heights) => self.confirmed_statuses_bounded(heights, safe)?,
-            None => Vec::new(),
-        };
+        let column = &vecs.transactions.row;
+        column.prefetch_all_at(first_input_rows.as_slice());
+        let fetched_tx_rows = read_sorted(column, first_input_rows.as_slice())?;
 
         let first_input_vals: Vec<_> = fetched_tx_rows.iter().map(|r| r.first_txin_index).collect();
         let mut fetched = first_input_rows.as_slice().iter().zip(&fetched_tx_rows);
-        let tx_rows: Vec<_> = rows
+        let (places, sigops) = rows
             .iter()
             .map(|&r| {
-                *fetched
+                let (_, row) = fetched
                     .find(|&(&q, _)| q == r)
-                    .expect("requested row fetched")
-                    .1
+                    .expect("requested row fetched");
+                ((row.position, *row.total_size as usize), row.total_sigop_cost)
             })
-            .collect();
+            .unzip();
 
         let mut input_offsets = Vec::with_capacity(sorted.len());
         let mut input_rows = Vec::new();
@@ -357,91 +255,45 @@ impl Query {
             input_offsets.push((input_rows.len(), next.to_usize() - first.to_usize()));
             input_rows.extend(first.to_usize()..next.to_usize());
         }
-
-        // Wave 2: advise `InputRow` (full range, chunked by vecdb) and (only for `>= 64 KiB` txs)
-        // stored `transactions.txid`, then read the first transaction's `.blk` bytes: if they had to
-        // wait, all the others are asked for too and arrive while `InputRow` is read. That comes
-        // before the other bytes, so predictive Wave-3 `inputs.type_index` advisories overlap them.
-        let mut large_slots = Vec::new();
-        let mut large_rows = Vec::new();
-        if load_large_txids {
-            for (k, row) in tx_rows.iter().enumerate() {
-                if (*row.total_size as usize) >= STORED_TXID_MIN_BYTES {
-                    large_slots.push(k);
-                    large_rows.push(rows[k]);
-                }
-            }
-            if !large_rows.is_empty() {
-                columns.txid.prefetch_all_at(&large_rows);
-            }
-        }
-
-        let inputs = &indexer.vecs().inputs;
-        let places: Vec<_> = tx_rows
-            .iter()
-            .map(|r| (r.position, *r.total_size as usize))
-            .collect();
-        inputs.row.prefetch_all_at(&input_rows);
-        let bytes_read = match raw_bytes {
-            Some(raw_bytes) => raw_bytes.into(),
-            None => indexer.start_tx_bytes_batch(&places)?,
-        };
-
-        let input_vals = read_sorted(&inputs.row, &input_rows)?;
-        if prefetch_unrevealed {
-            let mut unrevealed_rows = Vec::new();
-            let mut parent_rows = Vec::new();
-            for (&row, &input) in input_rows.iter().zip(&input_vals) {
-                // Skip coinbase inputs (`Sats::MAX` sentinel, no prevout to resolve).
-                if input.value.is_max() {
-                    continue;
-                }
-                if !spend_reveals_script(input.output_type) {
-                    unrevealed_rows.push(row);
-                    if script_in_parent(input.output_type) {
-                        parent_rows.push(row);
-                    }
-                }
-            }
-            if !unrevealed_rows.is_empty() {
-                inputs.type_index.prefetch_all_at(&unrevealed_rows);
-            }
-            if !parent_rows.is_empty() {
-                inputs.txout_index.prefetch_all_at(&parent_rows);
-            }
-        }
-
-        let raw_bytes = bytes_read.finish()?;
-        let mut stored_txids = Vec::new();
-        if !large_rows.is_empty() {
-            let fetched = read_sorted(&columns.txid, &large_rows)?;
-            stored_txids.resize(sorted.len(), None);
-            for (slot, txid) in large_slots.into_iter().zip(fetched) {
-                stored_txids[slot] = Some(txid);
-            }
-        }
-        let sigops = tx_rows.iter().map(|r| r.total_sigop_cost).collect();
-
-        Ok((
-            ConfirmedTxBatch {
-                sigops,
-                input_offsets,
-                input_rows,
-                raw_bytes,
-                input_vals,
-                stored_txids,
-            },
-            statuses,
-        ))
+        vecs.inputs.row.prefetch_all_at(&input_rows);
+        Ok(ConfirmedTxRows { sigops, places, input_offsets, input_rows })
     }
 
-    /// Loads and validates confirmed transactions in `indices` order under `guard`, returning an
-    /// owned batch detached from storage pins so JSON formatting or streaming cannot pin rollbacks.
-    pub(crate) fn prepare_confirmed_txs_with_statuses(
+    /// Asks for the `inputs` rows of the prevouts whose script their spend doesn't reveal, which
+    /// [`resolve_unrevealed_prevouts`] reads.
+    fn prefetch_unrevealed(&self, input_rows: &[usize], input_vals: &[InputRow]) {
+        let mut unrevealed_rows = Vec::new();
+        let mut parent_rows = Vec::new();
+        for (&row, input) in input_rows.iter().zip(input_vals) {
+            // Skip coinbase inputs (`Sats::MAX` sentinel, no prevout to resolve).
+            if input.value.is_max() {
+                continue;
+            }
+            if !spend_reveals_script(input.output_type) {
+                unrevealed_rows.push(row);
+                if script_in_parent(input.output_type) {
+                    parent_rows.push(row);
+                }
+            }
+        }
+        let inputs = &self.indexer().vecs().inputs;
+        if !unrevealed_rows.is_empty() {
+            inputs.type_index.prefetch_all_at(&unrevealed_rows);
+        }
+        if !parent_rows.is_empty() {
+            inputs.txout_index.prefetch_all_at(&parent_rows);
+        }
+    }
+
+    /// The one way a page's confirmed transactions are loaded, in `indices` order under `guard`:
+    /// an address's, a block's, a kind's, or one whose txid and verified `.blk` bytes are
+    /// `verified`. What it returns holds no storage pin, so JSON formatting or streaming cannot
+    /// pin rollbacks.
+    pub(crate) fn prepare_confirmed_txs(
         &self,
         indices: &[TxIndex],
-        statuses: PreResolvedStatuses,
         queried_addr: Option<(OutputType, TypeIndex, &AddressBytes)>,
+        verified: Option<(Txid, Vec<u8>)>,
         guard: &ReadPin,
     ) -> Result<Option<PreparedConfirmedTxs>> {
         if indices.is_empty() {
@@ -458,29 +310,38 @@ impl Query {
 
         let sorted: Vec<TxIndex> = order.iter().map(|&pos| indices[pos]).collect();
 
-        let heights = match statuses {
-            PreResolvedStatuses::Fetch => {
-                let tx_heights = self.plugins().mappings.tx_heights.load();
-                let mut tx_heights = tx_heights.cursor();
-                Some(
-                    sorted
-                        .iter()
-                        .map(|&tx| tx_heights.get(tx).data())
-                        .collect::<Result<Vec<Height>>>()?,
-                )
+        // What is asked for early arrives while something else is read: the blocks' hashes and times
+        // during the rows, the inputs during the first transaction's `.blk` bytes, the unrevealed
+        // prevouts and the large txids during the other bytes. If the first bytes had to wait, those
+        // others are asked for there, and arrive during the inputs.
+        let heights = self.confirmed_heights(&sorted)?;
+        self.prefetch_confirmed_statuses(&heights);
+        let rows = self.confirmed_tx_rows(&sorted, guard)?;
+        let vecs = self.indexer().vecs();
+        let large: Vec<usize> = (0..len)
+            .filter(|&k| verified.is_none() && rows.places[k].1 >= STORED_TXID_MIN_BYTES)
+            .collect();
+        let large_rows: Vec<usize> = large.iter().map(|&k| sorted[k].to_usize()).collect();
+        vecs.transactions.txid.prefetch_all_at(&large_rows);
+        let mut txids = vec![None; len];
+        let bytes_read = match verified {
+            Some((txid, bytes)) => {
+                txids[0] = Some(txid);
+                RawBytesBatch::from(bytes).into()
             }
-            _ => None,
+            None => self.indexer().start_tx_bytes_batch(&rows.places)?,
         };
-        let (batch, fetched) =
-            self.load_confirmed_txs(&sorted, heights.as_deref(), true, true, safe, None)?;
-        let statuses = match statuses {
-            PreResolvedStatuses::Fetch => fetched,
-            PreResolvedStatuses::Uniform(status) => vec![status; len],
-            PreResolvedStatuses::Sorted(statuses) => statuses,
-        };
+        let input_vals = read_sorted(&vecs.inputs.row, &rows.input_rows)?;
+        let statuses = self.confirmed_statuses_bounded(&heights, safe)?;
+        self.prefetch_unrevealed(&rows.input_rows, &input_vals);
+        let raw_bytes = bytes_read.finish()?;
+        for (k, txid) in large.into_iter().zip(read_sorted(&vecs.transactions.txid, &large_rows)?) {
+            txids[k] = Some(txid);
+        }
         let (layouts, prevouts) = {
-            let parsed_txs = batch.parse_raw_txs()?;
-            let prevouts = resolve_batch_prevouts(self.indexer(), &batch, &parsed_txs, queried_addr)?;
+            let parsed_txs = rows.parse(&raw_bytes)?;
+            let prevouts =
+                resolve_batch_prevouts(self.indexer(), &rows, &input_vals, &parsed_txs, queried_addr)?;
             let layouts = parsed_txs.iter().map(RawTx::layout).collect();
             (layouts, prevouts)
         };
@@ -495,46 +356,27 @@ impl Query {
             sorted,
             pos_to_sorted,
             statuses,
-            batch,
+            rows,
+            raw_bytes,
+            txids,
             layouts,
             prevouts,
         }))
     }
 
-    /// Zero-copy wire-to-JSON streaming directly into `out`, in the caller's `indices` order.
-    /// Skips `bitcoin::Transaction` and `bitview_primitives::Transaction` heap AST construction.
-    pub(crate) fn write_transactions_json_at_indices(
+    /// Zero-copy wire-to-JSON streaming directly into `out`, comma-separated in the caller's
+    /// `indices` order. Skips `bitcoin::Transaction` and `bitview_primitives::Transaction` heap
+    /// AST construction.
+    pub(crate) fn write_transactions_json(
         &self,
         indices: &[TxIndex],
         guard: &ReadPin,
         out: &mut Vec<u8>,
-        leading_comma: bool,
     ) -> Result<()> {
-        self.write_transactions_json_with_statuses(
-            indices,
-            PreResolvedStatuses::Fetch,
-            None,
-            guard,
-            out,
-            leading_comma,
-        )
-    }
-
-    fn write_transactions_json_with_statuses(
-        &self,
-        indices: &[TxIndex],
-        statuses: PreResolvedStatuses,
-        queried_addr: Option<(OutputType, TypeIndex, &AddressBytes)>,
-        guard: &ReadPin,
-        out: &mut Vec<u8>,
-        leading_comma: bool,
-    ) -> Result<()> {
-        if let Some(prepared) =
-            self.prepare_confirmed_txs_with_statuses(indices, statuses, queried_addr, guard)?
-        {
+        if let Some(prepared) = self.prepare_confirmed_txs(indices, None, None, guard)? {
             out.reserve(prepared.estimated_json_bytes());
             for pos in 0..prepared.len() {
-                if leading_comma || pos > 0 {
+                if pos > 0 {
                     out.push(b',');
                 }
                 prepared.write_tx(pos, out);
@@ -574,28 +416,29 @@ impl Query {
 /// `queried_addr` short-circuit) for unrevealed types.
 fn resolve_batch_prevouts(
     indexer: &Indexer<vecdb::Ro>,
-    batch: &ConfirmedTxBatch,
+    rows: &ConfirmedTxRows,
+    input_vals: &[InputRow],
     parsed_txs: &[RawTx<'_>],
     queried_addr: Option<(OutputType, TypeIndex, &AddressBytes)>,
 ) -> Result<Vec<Option<RawPrevout>>> {
-    let mut prevouts: Vec<Option<RawPrevout>> = vec![None; batch.input_rows.len()];
+    let mut prevouts: Vec<Option<RawPrevout>> = vec![None; rows.input_rows.len()];
     let mut unrevealed = Vec::new();
     let mut revealed = RevealedScripts::default();
     for (t, raw_tx) in parsed_txs.iter().enumerate() {
         if raw_tx.is_coinbase() {
             continue;
         }
-        let at = batch.input_offsets[t].0;
+        let at = rows.input_offsets[t].0;
         for (j, (vin, witness)) in raw_tx.vins().zip(raw_tx.witnesses()).enumerate() {
             let k = at + j;
-            let input = batch.input_vals[k];
+            let input = input_vals[k];
             if let Some(script) = revealed.get(input.output_type, vin.script_sig, witness) {
                 prevouts[k] = Some(RawPrevout {
                     script,
                     value: input.value,
                 });
             } else {
-                unrevealed.push((k, batch.input_rows[k]));
+                unrevealed.push((k, rows.input_rows[k]));
             }
         }
     }
@@ -604,7 +447,7 @@ fn resolve_batch_prevouts(
         resolve_unrevealed_prevouts(
             indexer,
             &unrevealed,
-            &batch.input_vals,
+            input_vals,
             queried_addr,
             &mut prevouts,
         )?;
@@ -616,7 +459,7 @@ fn resolve_batch_prevouts(
 /// sorted `(output_type, type_index)` order for sequential address-store reads. Inputs matching
 /// the exact `(output_type, type_index)` of `queried_addr` short-circuit directly from its
 /// already-parsed bytes without reading `addrs.*.bytes`. Their `inputs` rows were advised as
-/// their `InputRow`s were read ([`Query::load_confirmed_txs`]).
+/// their `InputRow`s were read ([`Query::prefetch_unrevealed`]).
 fn resolve_unrevealed_prevouts(
     indexer: &Indexer<vecdb::Ro>,
     unrevealed: &[(usize, usize)],

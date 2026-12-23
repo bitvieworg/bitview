@@ -97,7 +97,7 @@ impl Query {
         let first = summaries.first().map_or(0, |summary| usize::from(summary.height));
         let last = summaries.last().map_or(0, |summary| usize::from(summary.height));
         for height in first + 1..=last + MINED_WITHIN {
-            for (position, txid) in self.block_txids_by_height(height.into(), None, &pin)?.iter().enumerate() {
+            for (position, txid) in self.block_txids_by_height(height.into(), &pin)?.iter().enumerate() {
                 if let Some(at) = mined_at.get_mut(txid) {
                     *at = (height, position);
                 }

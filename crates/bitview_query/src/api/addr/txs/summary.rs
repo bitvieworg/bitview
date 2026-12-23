@@ -14,9 +14,8 @@ impl Query {
         addr: &Address,
         last_seen: Option<Txid>,
         limit: usize,
-        want_body: bool,
     ) -> Result<ResolvedAddrChainTxs> {
-        let resolved = self.resolve_addr_chain_txs(addr, last_seen, limit, want_body)?;
+        let resolved = self.resolve_addr_chain_txs(addr, last_seen, limit)?;
         if let Some(txid) = last_seen
             && resolved.txindices.is_empty()
         {
@@ -50,7 +49,6 @@ impl Query {
         let pin = self.page_pin(&mut resolved)?;
         let ResolvedAddrChainTxs {
             mut txindices,
-            prefetched_statuses,
             queried_addr: Some((output_type, type_index, _)),
             ..
         } = resolved
@@ -61,27 +59,24 @@ impl Query {
             return Ok(Vec::new());
         }
         let safe = pin.lengths();
-        let statuses = match prefetched_statuses {
-            Some(statuses) => statuses,
-            None => self.prefetch_tx_rows_and_statuses(&txindices, safe)?.0,
-        };
         // Oldest first, as the columns read.
         txindices.reverse();
         let txs: Vec<usize> = txindices.iter().map(|tx| tx.to_usize()).collect();
         let transactions = &self.indexer().vecs().transactions;
+        let heights = self.confirmed_heights(&txindices)?;
+        self.prefetch_confirmed_statuses(&heights);
         transactions.txid.prefetch_all_at(&txs);
         let changes = self.addr_changes((output_type, type_index), &txindices, safe)?;
+        let statuses = self.confirmed_statuses_bounded(&heights, safe)?;
         let txids = read_sorted(&transactions.txid, &txs)?;
 
-        let heights = (statuses.iter())
-            .map(|status| Ok(status.block_height.data()?.to_usize()))
-            .collect::<Result<Vec<_>>>()?;
-        let first_txs: Vec<TxIndex> = read_sorted(&transactions.first_tx_index, &heights)?;
+        let blocks: Vec<usize> = heights.iter().map(|height| height.to_usize()).collect();
+        let first_txs: Vec<TxIndex> = read_sorted(&transactions.first_tx_index, &blocks)?;
         let mut summaries = (statuses.iter().enumerate())
             .map(|(i, status)| {
                 Ok(AddressTxSummary {
                     txid: txids[i],
-                    height: status.block_height.data()?,
+                    height: heights[i],
                     value: changes[i],
                     time: status.block_time.data()?,
                     tx_position: BlockTxIndex::from((txs[i] - first_txs[i].to_usize()) as u32),

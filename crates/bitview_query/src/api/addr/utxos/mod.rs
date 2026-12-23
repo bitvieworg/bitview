@@ -2,10 +2,10 @@ use bitview_plugin_indexer::SafeLengths;
 use bitview_primitives::{TxOutIndex, TypeIndex};
 use bitview_api::Utxo;
 use bitview_mempool::PendingUtxos;
-use bitview_primitives::{Address, BlockHash, Height, OutputType, TxIndex, TxStatus, Txid, Vout};
+use bitview_primitives::{Address, BlockHash, OutputType, TxIndex, TxStatus, Txid, Vout};
 use vecdb::{ReadMode, VecIndex};
 
-use crate::{Error, OptionData, Query, Result, api::addr::parse_addr, read_sorted};
+use crate::{Error, Query, Result, api::addr::parse_addr, read_sorted};
 
 enum ConfirmedUtxos {
     /// Confirmed count verified from address state with no pending confirmed spends;
@@ -234,21 +234,16 @@ impl Query {
 
         let lengths = pin.lengths();
         let indexer_vecs = self.indexer().vecs();
-        let tx_heights = self.plugins().mappings.tx_heights.load();
-        let mut tx_heights = tx_heights.cursor();
-        let heights = outpoints
-            .iter()
-            .map(|&(tx, _)| tx_heights.get(tx).data())
-            .collect::<Result<Vec<Height>>>()?;
-        let ranges = self.indexer().output_ranges(lengths);
         let txs: Vec<TxIndex> = outpoints.iter().map(|&(tx, _)| tx).collect();
+        let heights = self.confirmed_heights(&txs)?;
+        let ranges = self.indexer().output_ranges(lengths);
         ranges.prefetch_all(&txs);
         self.prefetch_confirmed_statuses(&heights);
 
         let txids = match txids {
             Some(txids) => txids,
             None => {
-                let rows: Vec<usize> = outpoints.iter().map(|&(tx, _)| tx.to_usize()).collect();
+                let rows: Vec<usize> = txs.iter().map(|tx| tx.to_usize()).collect();
                 read_sorted(&indexer_vecs.transactions.txid, &rows)?
             }
         };
