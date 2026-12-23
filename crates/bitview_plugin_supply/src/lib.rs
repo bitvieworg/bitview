@@ -33,7 +33,13 @@ pub struct Vecs<M: StorageMode = Rw> {
     /// Bitcoin Core leaves out of its UTXO set (`OP_RETURN`, or a locking script over
     /// 10,000 bytes), unclaimed block rewards and the two coinbase outputs that BIP30
     /// duplicates overwrote (blocks 91812 and 91722, at 91842 and 91880).
-    #[traversable(lead = "Burned: bitcoin made unspendable for good.")]
+    #[traversable(
+        lead = "Burned: bitcoin made unspendable for good.",
+        also(
+            "burned_cumulative",
+            "What some sites call provably lost supply is far more bitcoin: it includes what was sent to addresses that no one is thought to hold a key for. Those aren't counted here, as nothing on the chain proves that no key exists."
+        )
+    )]
     burned: ValuePerBlockCumulativeRolling<M>,
     /// Scheduled annual issuance over the circulating supply: the represented
     /// block's scheduled subsidy times 52,560 blocks, divided by the supply. Null
@@ -60,7 +66,9 @@ pub struct Vecs<M: StorageMode = Rw> {
     /// transfer volume in USD. Volume is non-coinbase transaction input value,
     /// valued at each spending block's price; it includes change and self-transfers,
     /// so this is unadjusted on-chain volume, not economic or entity-adjusted volume.
-    /// Null without a wholly priced volume window or when volume is zero.
+    /// Null without a wholly priced volume window or when volume is zero. Some sites leave out
+    /// change, the bitcoin that comes back to its sender, so their volume is lower and their NVT
+    /// higher.
     #[traversable(lead = "NVT: the network's market value against a day's unadjusted transfer value.")]
     nvt: LazyPerBlock<Multiple, State>,
     /// NVT signal (Dmitry Kalichkin, 2018): market cap divided by the mean daily transfer volume

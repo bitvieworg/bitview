@@ -53,7 +53,7 @@ pub struct Vecs<M: StorageMode = Rw> {
     #[traversable(client = "CointimePriceWithMvrv")]
     #[traversable(lead = leads::COINTIME_PRICE)]
     pub cointime: PriceWithMvrv<M>,
-    /// Transferred price (David Puell, in Willy Woo's "Experiments on Cumulative Destruction",
+    /// Transferred price, or transfer price (David Puell, in Willy Woo's "Experiments on Cumulative Destruction",
     /// 2019): `sum(coin days destroyed × price) / (days × supply)`. Each block's coin days
     /// destroyed are valued at its spot price in USD, summed from genesis, and divided by the
     /// market's age in days and by circulating supply in BTC. The source names no start for the

@@ -6,7 +6,7 @@ use vecdb::{Rw, StorageMode};
 
 #[derive(Traversable)]
 pub struct Vecs<M: StorageMode = Rw> {
-    #[traversable(flatten)]
+    #[traversable(flatten, also("p2tr_input_tx_share", "Also called Taproot adoption."))]
     pub(crate) types: SpendableType<InputTypeVecs>,
     #[traversable(hidden)]
     pub(crate) count_stored: SpendableType<CumulativeSource<Count, M>>,

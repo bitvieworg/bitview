@@ -36,11 +36,14 @@ pub struct Activity<M: StorageMode = Rw> {
     /// Coin days destroyed (CDD) sums each spent output's coin amount times its age in
     /// fractional days. The clock is the running maximum of block-header times.
     #[traversable(
-        lead = leads::COIN_DAYS_DESTROYED
+        lead = leads::COIN_DAYS_DESTROYED,
+        also("destroyed_sum_1y", "A year's total is what other sites call coin years destroyed (CYD); despite the name, it is counted in coin days.")
     )]
     pub coindays_destroyed: LazyPerBlockCumulativeRolling<CoinDays>,
     /// Dormancy is coin days destroyed per spent coin over the window. It uses the running
-    /// maximum of block-header times and is undefined (null) when transfer volume is zero.
+    /// maximum of block-header times and is undefined (null) when transfer volume is zero. The
+    /// bitcoin spent includes change, which comes back to its sender: sites that leave it out show
+    /// more days.
     #[traversable(lead = "Dormancy: how many days the bitcoin spent had been held, on average.")]
     pub dormancy: RollingWindows<Days, M>,
 }

@@ -59,7 +59,10 @@ pub struct Vecs<M: StorageMode = Rw> {
     interval: IntervalVecs<M>,
     /// Serialized block size in bytes, including witness data: its 80-byte header,
     /// transaction-count CompactSize, and every serialized transaction.
-    #[traversable(lead = leads::BLOCK_SIZE)]
+    #[traversable(
+        lead = leads::BLOCK_SIZE,
+        also("block_size_cumulative", "This running total is the blockchain size: the bytes of every block so far.")
+    )]
     pub size: BlockRolling<Bytes32, M>,
     /// BIP-141 block weight in weight units: non-witness bytes count as four
     /// weight units and witness bytes count as one.

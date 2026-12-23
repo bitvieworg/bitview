@@ -34,8 +34,7 @@ pub struct CapitalViews {
     #[traversable(lead = leads::CAPITAL_CHANGE)]
     delta: LazyRollingDeltasFiatFromHeight<Cents, CentsSigned, PartsPerMillionSigned64>,
     /// The cohort's share of the capital it is part of: all unspent outputs', or for address
-    /// balance bands, all addresses'. Across UTXO age ranges, these shares are the realized cap
-    /// HODL waves. Undefined (null) while that capital is zero.
+    /// balance bands, all addresses'. Undefined (null) while that capital is zero.
     #[traversable(lead = leads::CAPITAL_SHARE)]
     share: LazyPercentPerBlock<PartsPerMillion32, State>,
 }

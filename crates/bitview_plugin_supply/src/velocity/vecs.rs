@@ -5,7 +5,9 @@ use bitview_vecs::LazyPerBlock;
 #[derive(Clone, Traversable)]
 pub struct Vecs {
     /// Trailing 365-day transfer volume in BTC divided by the all-chain supply
-    /// at the represented block; undefined (null) when supply is zero.
+    /// at the represented block; undefined (null) when supply is zero. This is one
+    /// kind of monetary velocity: other sites' figures may cover another span of time or leave
+    /// change out.
     #[traversable(lead = "Velocity: the bitcoin spent over the past year, as a multiple of the supply. Change paid back to the spender counts too.")]
     pub btc: LazyPerBlock<Ratio, State>,
     /// Trailing 365-day transfer volume valued in US dollars divided by the

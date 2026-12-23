@@ -432,6 +432,10 @@ period is gone).
   "transaction", "transaction count" and "transaction fees" answered with one mining pool, Transaction Coin Mining; they
   answer with the whole chain's series. A word typed partway ("diff") answers as before. Studio's search does the same.
 - "daily active addresses" and "unique active addresses" find `active_address_count`.
+- Series descriptions give the names other sites use, and say where their figure differs. The search finds them there:
+  "S2F" is `stock_to_flow`, "blockchain size" `block_size_cumulative`, "URPD" the cost basis percentiles, which point to
+  `/api/urpd`. "HODL waves" finds the age ranges, no longer shares by script type. NVT and dormancy say why some sites
+  show higher figures: they leave change out. Words only: no id or value changes.
 - MCP: `search` and `fetch` title a series with what its number is and whose. `age_10y_to_12y_awake_supply` was titled "Coins
   last moved 10 to 12 years ago.", which reads as all of those coins, not their awake part.
 - `price` says how close its estimates are to exchange prices, for a block and for a day's close.

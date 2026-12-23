@@ -84,7 +84,7 @@ pub struct AddressVecs<M: StorageMode = Rw> {
     #[traversable(lead = "Empty addresses: used before, holding nothing now.")]
     pub empty: StoredCount<State, M>,
     /// All previously seen addresses, funded or empty.
-    #[traversable(lead = "Addresses: all ever used, funded or empty.")]
+    #[traversable(lead = "Total addresses: all ever used, funded or empty.")]
     pub total: LazyPerBlock<Count, RunningTotal>,
     /// Addresses first observed in each block: the increase in the total address
     /// count.
