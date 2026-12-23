@@ -1,6 +1,6 @@
 use crate::{
     Amount, Creations, Cursor, Diffs, Reader, Shared, Spends, State,
-    snapshot::{PAGE, Snapshot},
+    snapshot::Snapshot,
     snapshots::Snapshots,
     util::invalid,
 };
@@ -58,14 +58,19 @@ impl PendingBatch {
     }
 }
 
-/// The producer's state after its last advance and the producers' versions it was made from,
-/// shared with the views of its history: a read near the tip copies it instead of reading the
-/// tip snapshot.
+/// A state and the producers' versions it was made from.
+type Made = (Arc<State>, (u64, u64));
+
+/// The state of the last publication, shared with the views of its history: a read near the tip
+/// copies it instead of replaying the blocks since a full snapshot.
 pub type SharedState = Shared<State, (u64, u64)>;
 
 /// Owns full snapshots. Spends and creations remain their sole, separately produced diff columns.
 pub struct History {
     snapshots: Snapshots,
+    /// The producer's state after its last advance, or a view's as it was opened.
+    state: Option<Made>,
+    /// The state of the last [`Self::publish`].
     live: SharedState,
 }
 impl History {
@@ -73,28 +78,40 @@ impl History {
         fs::create_dir_all(path)?;
         Ok(Self {
             snapshots: Snapshots::open(&path.join("snapshots"), true)?,
+            state: None,
             live: SharedState::default(),
         })
     }
     pub(crate) fn open_reader(path: &Path, live: SharedState) -> Result<Self> {
         Ok(Self {
             snapshots: Snapshots::open(&path.join("snapshots"), false)?,
+            state: live.get(),
             live,
         })
     }
-    /// The producer's state, for the views of this history.
+    /// The published state, for the views of this history.
     pub fn live(&self) -> SharedState {
         self.live.clone()
     }
-    /// A reader of the published history: as far as its newest snapshot the producers carry.
+    /// Shares the producer's state with the views: called once its blocks are published. Before,
+    /// readers are still a block behind it, and need the state shared until then. The producer goes
+    /// on in a copy, made here so that no block waits for it.
+    pub fn publish(&mut self) {
+        if let Some((state, versions)) = &mut self.state {
+            self.live.set(Arc::clone(state), *versions);
+            *state = Arc::new(state.grown(state.len() + 1));
+        }
+    }
+    /// A reader of the producer's history: through its state, or the newest snapshot the producers
+    /// carry when it has none.
     pub fn reader<'a>(
         &'a self,
         spends: &'a Spends,
         creations: &'a Creations,
     ) -> Result<Reader<'a>> {
         let limit = spends.end().min(creations.end());
-        let tips = self.tips_within(spends, creations, limit)?;
-        let mut end = tips.first().map_or(0, |tip| tip.len);
+        let tip = self.tip_within(spends, creations, limit)?;
+        let mut end = tip.as_ref().map_or(0, |tip| tip.len);
         let versions = (spends.version(), creations.version());
         for snapshot in self.snapshots.between(end, limit, versions) {
             if let Some(snapshot) = snapshot?
@@ -109,7 +126,7 @@ impl History {
             spends,
             creations,
             end,
-            tips,
+            tip,
             checked: Default::default(),
         })
     }
@@ -122,69 +139,60 @@ impl History {
         creations: &'a Creations,
         end: usize,
     ) -> Result<Reader<'a>> {
-        let tips = self.tips_within(spends, creations, end)?;
+        let tip = self.tip_within(spends, creations, end)?;
         Ok(Reader {
             history: self,
             spends,
             creations,
             end,
-            tips,
+            tip,
             checked: Default::default(),
         })
     }
-    /// The tip snapshots the producers carry within `limit`, newest first: a rewind in progress
-    /// can leave a newer one behind. The live state stands in for those it is as new as: copying
-    /// it and taking a block or two back beats reading one from disk.
-    fn tips_within(
+    /// The state in memory, when the producers carry it within `limit`.
+    fn tip_within(
         &self,
         spends: &Spends,
         creations: &Creations,
         limit: usize,
-    ) -> Result<Vec<Snapshot>> {
-        let mut tips = Vec::new();
-        for tip in self
-            .snapshots
-            .tips((spends.version(), creations.version()))?
-        {
-            if tip.len <= limit && Self::matches(&tip, spends, creations)? {
-                tips.push(tip);
-            }
-        }
-        if let Some((state, versions)) = self.live.get()
-            && versions == (spends.version(), creations.version())
+    ) -> Result<Option<Snapshot>> {
+        if let Some((state, versions)) = &self.state
+            && *versions == (spends.version(), creations.version())
             && state.len() <= limit
             && continues(state.len(), state.hash(), spends, creations)?
         {
-            tips.retain(|tip| tip.len > state.len());
-            tips.push(Snapshot::live(state, versions));
+            return Ok(Some(Snapshot::live(Arc::clone(state))));
         }
-        Ok(tips)
+        Ok(None)
     }
     fn matches(snapshot: &Snapshot, spends: &Spends, creations: &Creations) -> Result<bool> {
-        continues(snapshot.len, snapshot.hash(), spends, creations)
+        continues(snapshot.len, snapshot.hash, spends, creations)
     }
     /// The state of the first `end` blocks, from the nearest snapshot within `limit` blocks: one
     /// at or below `end` replays the blocks up to it, one above takes the blocks past it back.
-    /// `tips` are the validated tips of `tips_within`, newest first.
+    /// `tip` is the validated state of `tip_within`.
     pub(crate) fn restore(
         &self,
         end: usize,
         limit: usize,
         spends: &Spends,
         created: &Creations,
-        tips: &[Snapshot],
+        tip: Option<&Snapshot>,
     ) -> Result<State> {
         debug_assert!(end <= limit && limit <= spends.end().min(created.end()));
         let versions = (spends.version(), created.version());
-        let tip = tips.iter().find(|tip| tip.len <= end);
-        let floor = tip.map_or(0, |tip| tip.len);
+        let (under, over) = match tip {
+            Some(tip) if tip.len <= end => (Some(tip), None),
+            tip => (None, tip),
+        };
+        let floor = under.map_or(0, |tip| tip.len);
         let retained =
             Self::first_matching(self.snapshots.between(floor, end, versions), spends, created)?;
-        let below = retained.as_ref().or(tip);
+        let below = retained.as_ref().or(under);
         let replay = end - below.map_or(0, |snapshot| snapshot.len);
         // One above serves only when strictly nearer.
         let bound = limit.min(end + replay.saturating_sub(1));
-        if let Some(mut state) = self.state_above(end, bound, spends, created, tips)? {
+        if let Some(mut state) = self.state_above(end, bound, spends, created, over)? {
             Self::undo(&mut state, end, spends, created)?;
             return Ok(state);
         }
@@ -203,7 +211,8 @@ impl History {
         created: &Creations,
         mut visit: impl FnMut(usize, Amount) -> Result<()>,
     ) -> Result<()> {
-        let live = self.live.take();
+        // Taken while it advances: a failed update leaves none.
+        let state = self.state.take();
         if start > end || end > spends.end().min(created.end()) {
             return Err(invalid("invalid origin range"));
         }
@@ -213,47 +222,29 @@ impl History {
         // rewrites snapshots below open views' ceilings, so it runs before any reader opens a view:
         // the first advance after the interval changes is bitview's bootstrap, before it serves.
         let from = self.snapshots.laid_out_through(SNAPSHOT_INTERVAL, start);
-        let warm = live.filter(|(state, old)| {
-            *old == versions
+        let warm = state.filter(|(state, made)| {
+            *made == versions
                 && state.len() == from
                 && continues(from, state.hash(), spends, created).is_ok_and(|ok| ok)
         });
-        let (mut state, warm) = match warm {
-            Some((state, _)) => (Arc::unwrap_or_clone(state), true),
-            None => {
-                let tips = self.tips_within(spends, created, from)?;
-                (self.restore(from, from, spends, created, &tips)?, false)
-            }
+        let mut state = match warm {
+            // The producer's alone since `publish`: nothing is copied.
+            Some((state, _)) => Arc::unwrap_or_clone(state),
+            None => self.restore(from, from, spends, created, None)?,
         };
-        if from == end
-            && (warm
-                || self
-                    .snapshots
-                    .latest(versions)?
-                    .is_some_and(|s| s.len == end && s.hash() == state.hash()))
-        {
-            self.live.set(Arc::new(state), versions);
-            return Ok(());
-        }
-        let base = (from, state.hash());
         self.snapshots.truncate(from)?;
         debug_assert!(
             from == 0
                 || !from.is_multiple_of(SNAPSHOT_INTERVAL)
                 || self.snapshots.last_height() == Some(from)
         );
-        // Pages of the tip that differ from the state at `from`: grown ones and spent ones.
-        let mut changed = vec![false; end.div_ceil(PAGE)];
-        changed[from / PAGE..].fill(true);
         let mut visit = |height, amount| {
             if height < start { Ok(()) } else { visit(height, amount) }
         };
         let mut pending = PendingBatch::default();
         let replayed = (|| -> Result<()> {
             let mut cursor = Cursor::new(&mut state, end, spends, created)?;
-            while let Some((diff, state)) = cursor.advance()? {
-                diff.removed()
-                    .for_each(|(origin, _)| changed[origin as usize / PAGE] = true);
+            while let Some((_, state)) = cursor.advance()? {
                 visit(state.len() - 1, state.total())?;
                 if state.len().is_multiple_of(SNAPSHOT_INTERVAL) {
                     pending.push(state, end);
@@ -267,8 +258,7 @@ impl History {
         let flushed = pending.flush(&mut self.snapshots, versions);
         replayed?;
         flushed?;
-        self.snapshots.publish(&state, versions, base, &changed)?;
-        self.live.set(Arc::new(state), versions);
+        self.state = Some((Arc::new(state), versions));
         Ok(())
     }
     /// Drops the snapshots past `len`, as a history laid out at another interval lacks some.
@@ -280,19 +270,19 @@ impl History {
     pub(crate) fn snapshot_heights(&self) -> Vec<usize> {
         self.snapshots.heights()
     }
-    /// The state of the nearest snapshot past `end` through `bound`, tip or retained.
+    /// The state of the nearest snapshot past `end` through `bound`, the tip or a retained one.
     fn state_above(
         &self,
         end: usize,
         bound: usize,
         spends: &Spends,
         created: &Creations,
-        tips: &[Snapshot],
+        tip: Option<&Snapshot>,
     ) -> Result<Option<State>> {
         if bound <= end {
             return Ok(None);
         }
-        let tip = tips.iter().rev().find(|tip| tip.len > end && tip.len <= bound);
+        let tip = tip.filter(|tip| tip.len <= bound);
         let upto = tip.map_or(bound, |tip| tip.len);
         // `between` runs newest first.
         let above = self.snapshots.between(end, upto, (spends.version(), created.version()));

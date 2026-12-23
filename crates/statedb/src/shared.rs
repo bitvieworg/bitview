@@ -1,8 +1,7 @@
 use std::sync::{Arc, Mutex};
 
-/// A producer's state after its last commit and the version tag it was made at, shared with
-/// its readers: a read at that point uses it instead of restoring one from disk. The producer
-/// takes it before it moves on, so it copies the state only while a reader still holds it.
+/// A producer's state and the version tag it was made at, shared with its readers: a read at that
+/// point uses it instead of restoring one from disk.
 pub struct Shared<T, V>(Arc<Mutex<Option<Tagged<T, V>>>>);
 /// A state and its version tag.
 type Tagged<T, V> = (Arc<T>, V);

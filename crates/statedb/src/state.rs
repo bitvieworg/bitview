@@ -64,6 +64,17 @@ impl State {
     pub fn total(&self) -> Amount {
         self.total
     }
+    /// A copy with room for `len` blocks, so that pushing them doesn't copy it again.
+    pub(crate) fn grown(&self, len: usize) -> Self {
+        let mut grown = Self {
+            sats: Vec::with_capacity(len),
+            counts: Vec::with_capacity(len),
+            ..*self
+        };
+        grown.sats.extend_from_slice(&self.sats);
+        grown.counts.extend_from_slice(&self.counts);
+        grown
+    }
     /// Drops the origins from `end` on: the first `end` blocks' state, once `unremove` gives back
     /// what the later blocks removed from them.
     pub(crate) fn truncate(&mut self, end: usize, hash: [u8; 32]) {

@@ -67,9 +67,7 @@ impl UtxoSetPoint {
     /// The set after block `last`, as the JSON of `UtxoSet`: its origins by creation height, or
     /// summed by the period of `index` (one `Index::is_period` holds for) that height is in.
     pub fn set_json(&self, q: &Query, index: Option<Index>) -> Result<Bytes> {
-        // Borrows the producer's live Arc<State> rather than cloning at the tip; the producer
-        // pays one copy-on-write only if it advances during a borrow (intentionally reversing
-        // da9fa36a66).
+        // At the tip, borrows the published state rather than cloning it.
         let state = self.reader()?.state_shared_at(usize::from(self.last) + 1)?;
         if state.hash() != *self.hash {
             return Err(Error::updating());

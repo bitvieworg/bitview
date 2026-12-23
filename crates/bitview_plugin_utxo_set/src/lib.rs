@@ -39,7 +39,7 @@ pub struct Vecs<M: StorageMode = Rw> {
     spends_path: PathBuf,
     #[traversable(skip)]
     creations_path: PathBuf,
-    /// The history's live state, shared with the read-only clone's views.
+    /// The history's published state, shared with the read-only clone's views.
     #[traversable(skip)]
     live: SharedState,
     /// The URPD history's shared cells, for the read-only clone's readers.
@@ -80,6 +80,11 @@ impl Vecs {
             &mut self.walk,
             &mut self.urpd,
         ))
+    }
+
+    /// Hands the history's newest state to its views, after the update has published.
+    pub fn publish_state(&mut self) {
+        self.history.publish();
     }
 }
 

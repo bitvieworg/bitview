@@ -668,6 +668,7 @@ impl ComputePluginSet for DefaultPlugins {
     }
 
     fn write_published(&mut self) -> Result<()> {
+        self.utxo_set.publish_state();
         let (addresses, outputs) = serial::join(
             || {
                 let _step = serial::step(bitview_plugin_addresses::ID);

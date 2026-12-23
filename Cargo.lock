@@ -2484,7 +2484,6 @@ dependencies = [
  "bitview_exit",
  "bitview_pco",
  "rayon",
- "zerocopy",
 ]
 
 [[package]]

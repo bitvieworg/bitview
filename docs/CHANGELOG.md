@@ -228,6 +228,8 @@ All notable changes to Bitview will be documented in this file.
   holds one of Core's RPC threads (`-rpcthreads`, 16 by default): with `-rpcthreads=1`, every other call, Bitview's own
   mempool reads included, waits up to a second, so a payment then shows after 5 to 6 s instead of under 1, and a block
   after about 2 s. Two servers sharing two threads make other calls wait up to a second too.
+- The newest UTXO set is no longer written to disk at every block, only kept in memory: 26 MB less on disk and about 1 MB
+  less written a block. A start makes it again from the last full snapshot, and removes the old files.
 
 ### Fixes
 

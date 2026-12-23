@@ -34,7 +34,8 @@ The default composition lives in
 adds its typed compute schedule (`bootstrap_compute`, which returns a
 `BootstrapAction`, and `compute`, which returns whether the chain moved),
 `commit`, which publishes the computed state, and `write_published`, which
-persists what the publication served from memory: the runner calls it after
+persists what the publication served from memory and hands readers the state
+that waited for it: the runner calls it after
 publication, under the exit guard, before the next update.
 A composition extending `DefaultPlugins` delegates `commit` and `write_published`
 to it. `bitview` drives the lifecycle (bootstrap, then one update per new tip).
