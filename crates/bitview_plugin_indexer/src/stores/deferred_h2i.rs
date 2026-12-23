@@ -222,40 +222,31 @@ impl DeferredH2iSpool {
         stores_dir.join("h2i_spool_lens.dat")
     }
 
-    /// Whether every partition spool recorded at `committed` is present and at least its
-    /// checkpointed length (turns a partition-count change or missing/truncated spool into a
-    /// clean genesis reset).
-    pub(super) fn has_intact_spools(stores_dir: &Path, committed: &Lengths) -> Result<bool> {
-        if committed.height.is_zero() {
-            return Ok(true);
-        }
-        let bytes = match fs::read(Self::lens_path(stores_dir)) {
-            Ok(b) => b,
-            Err(err) if err.kind() == io::ErrorKind::NotFound => {
-                return Ok(committed.txout_index.to_usize() == 0);
-            }
-            Err(err) => return Err(err.into()),
-        };
-        if bytes.len() != PARTITIONS * 8 {
-            return Ok(false);
-        }
-        for (p, chunk) in bytes.as_chunks::<8>().0.iter().enumerate() {
-            let saved_len = u64::from_le_bytes(*chunk);
-            if saved_len == 0 {
-                continue;
-            }
-            match fs::metadata(Self::spool_path(stores_dir, p)) {
-                Ok(meta) if meta.len() >= saved_len => {}
-                Ok(_) => return Ok(false),
-                Err(err) if err.kind() == io::ErrorKind::NotFound => return Ok(false),
-                Err(err) => return Err(err.into()),
+    /// Fails with [`Error::InvalidData`], which rebuilds the indexer, unless each partition's spool
+    /// holds what a checkpoint past genesis saved with it. Asked at the import: an update couldn't
+    /// rebuild.
+    pub(super) fn check_saved(stores_dir: &Path) -> Result<()> {
+        let lens = read_spool_lens(stores_dir)?
+            .ok_or(Error::InvalidData("h2i_spool_lens.dat is missing"))?;
+        for (p, &saved_len) in lens.iter().enumerate() {
+            let len = match fs::metadata(Self::spool_path(stores_dir, p)) {
+                Ok(metadata) => metadata.len(),
+                Err(error) if error.kind() == io::ErrorKind::NotFound => 0,
+                Err(error) => return Err(error.into()),
+            };
+            if len < saved_len {
+                return Err(Error::InvalidData(
+                    "deferred h2i spool shorter than its saved length",
+                ));
             }
         }
-        Ok(true)
+        Ok(())
     }
 
+    /// Each spool cut back to its saved length, or to nothing without one: what a sync wrote after
+    /// its last checkpoint is indexed again.
     pub(super) fn open_resumed(stores_dir: &Path, remaining: u32) -> Result<Self> {
-        let lens = read_spool_lens(stores_dir)?;
+        let lens = read_spool_lens(stores_dir)?.unwrap_or([0; PARTITIONS]);
         let mut files = Vec::with_capacity(PARTITIONS);
         let mut bufs = Vec::with_capacity(PARTITIONS);
         for (p, &saved_len) in lens.iter().enumerate() {
@@ -267,15 +258,7 @@ impl DeferredH2iSpool {
                 .write(true)
                 .open(&path)?;
             set_nocache(&file);
-            let actual_len = file.metadata()?.len();
-            if actual_len < saved_len {
-                return Err(Error::InvalidData(
-                    "deferred h2i spool shorter than its saved length",
-                ));
-            }
-            if actual_len > saved_len {
-                file.set_len(saved_len)?;
-            }
+            file.set_len(saved_len)?;
             file.seek(SeekFrom::Start(saved_len))?;
             files.push(file);
             bufs.push(Vec::with_capacity(SPOOL_BUF_BYTES + 128));
@@ -351,11 +334,12 @@ impl DeferredH2iSpool {
     }
 }
 
-fn read_spool_lens(stores_dir: &Path) -> Result<[u64; PARTITIONS]> {
+/// The lengths saved with the last checkpoint, none before the first.
+fn read_spool_lens(stores_dir: &Path) -> Result<Option<[u64; PARTITIONS]>> {
     let path = DeferredH2iSpool::lens_path(stores_dir);
     let bytes = match fs::read(&path) {
         Ok(b) => b,
-        Err(err) if err.kind() == io::ErrorKind::NotFound => return Ok([0u64; PARTITIONS]),
+        Err(err) if err.kind() == io::ErrorKind::NotFound => return Ok(None),
         Err(err) => return Err(err.into()),
     };
     if bytes.len() != PARTITIONS * 8 {
@@ -365,7 +349,7 @@ fn read_spool_lens(stores_dir: &Path) -> Result<[u64; PARTITIONS]> {
     for (slot, chunk) in lens.iter_mut().zip(bytes.as_chunks::<8>().0) {
         *slot = u64::from_le_bytes(*chunk);
     }
-    Ok(lens)
+    Ok(Some(lens))
 }
 
 fn write_spool_lens(stores_dir: &Path, lens: &[u64; PARTITIONS]) -> Result<()> {

@@ -302,18 +302,18 @@ impl Indexer {
         let h2i_deferred = self.stores.is_h2i_deferred();
         if h2i_deferred {
             self.vecs.reset_deferred_h2i_vecs()?;
+            if !committed.height.is_zero() {
+                self.stores.check_saved_h2i_spools()?;
+            }
         }
-        if self.vecs.holds_for(&committed, h2i_deferred)
-            && (!h2i_deferred || self.stores.has_intact_h2i_spools(&committed)?)
-        {
+        if self.vecs.holds_for(&committed, h2i_deferred) {
             return Ok(committed);
         }
         if h2i_deferred {
-            // An interrupted Stage 1 write (or incompatible/missing spools) while `h2i` is
-            // deferred: reset cleanly to genesis so all 128 h2i spools and vectors restart in
-            // lockstep.
+            // An interrupted Stage 1 write while `h2i` is deferred: reset cleanly to genesis so
+            // all 128 h2i spools and vectors restart in lockstep.
             warn!(
-                "Indexer vectors or spools out of step with checkpoint at {} while h2i_deferred: resetting to genesis",
+                "Indexer vectors out of step with checkpoint at {} while h2i_deferred: resetting to genesis",
                 committed.height
             );
             let genesis = Lengths::default();
