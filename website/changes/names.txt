@@ -3,13 +3,13 @@ was	now	do	multiply	since	note	answers
 /api/mempool/hash	-	stopped		0.13.0	send If-None-Match to /api/mempool-blocks/0: 304 says nothing changed
 /api/mempool/price	/api/oracle/price	rename		0.13.0	
 /api/metric/{metric}	/api/series/{metric}	rename		0.13.0	
-/api/metric/{metric}/{index}	/api/series/{metric}/{index}	rename		0.13.0	
+/api/metric/{metric}/{index}	/api/series/{metric}/{index}/data	check		0.13.0	the values alone, as before, where /api/series/{metric}/{index} answers an object around them
 /api/metric/{metric}/{index}/data	/api/series/{metric}/{index}/data	rename		0.13.0	
 /api/metric/{metric}/{index}/latest	/api/series/{metric}/{index}/latest	rename		0.13.0	
 /api/metric/{metric}/{index}/len	/api/series/{metric}/{index}/len	rename		0.13.0	
 /api/metric/{metric}/{index}/version	/api/series/{metric}/{index}/version	rename		0.13.0	
 /api/metrics	/api/series	rename		0.13.0	
-/api/metrics/bulk	/api/series/bulk	rename		0.13.0	
+/api/metrics/bulk	/api/series/bulk	check		0.13.0	an object for each series, its values in data, where there was a list of values
 /api/metrics/count	/api/series/count	rename		0.13.0	
 /api/metrics/indexes	/api/series/indexes	check		0.13.0	a plain list of names where there were objects
 /api/metrics/list	/api/series/list	rename		0.13.0	
@@ -28,8 +28,8 @@ was	now	do	multiply	since	note	answers
 /api/v1/mempool/block-template	/api/mempool-blocks/0	check		0.13.0	its hash is text where it was a number
 /api/v1/mempool/block-template/diff/{hash}	/api/mempool-blocks/0/diff/{hash}	check		0.13.0	hashes are text where they were numbers, and the transactions kept come as runs: [start, count]
 /api/v1/mining/pool/{slug}	/api/v1/mining/pool/{slug}	check		0.13.0	totalReward is text where it was a number
-/api/vecs/query	-	stopped		0.13.0	ask /api/series/bulk
-/api/vecs/{variant}	-	stopped		0.13.0	ask /api/series/{series}/{index}
+/api/vecs/query	/api/series/bulk	check		0.13.0	an object for each series, its values in data, where there was a list of values; one series alone is /api/series/{series}/{index}/data
+/api/vecs/{variant}	/api/series/{series}/{index}/data	check		0.13.0	the series first and the index after it, where it was {index}-to-{series}
 aaopool_blocks_mined	-	stopped		0.13.0	
 aaopool_blocks_mined_cumulative	pool_aaopool_block_count_cumulative	rename		0.13.0	
 aaopool_blocks_mined_sum_1m	pool_aaopool_block_count_sum_1m	rename		0.13.0	

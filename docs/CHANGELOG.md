@@ -8,6 +8,20 @@ All notable changes to Bitview will be documented in this file.
 
 ## Unreleased
 
+### API
+
+- Addresses gone since v0.13.0 answer again where today's answer has the form theirs had: `/api/metric/{metric}` with its
+  `/{index}`, `/data`, `/latest`, `/len` and `/version`; `/api/metrics` with its `/count`, `/list` and `/search`;
+  `/api/vecs/{index}-to-{series}`; `/api/metrics/bulk` and `/api/vecs/query` for one series, or for several as CSV. They
+  answer as `/api/series/...`, and a header `Link: <...>; rel="canonical"` gives that address. Beside an `end`, they
+  ignore `limit`, as they did. Where the form differs (several series in one JSON answer, `/api/metrics/indexes`, or a
+  request for one row: the last, a limit of 1, or whole numbers one apart), the 404 names the request to make instead. A
+  range of dates that turns out to hold one row answers it in a list, where v0.12.2 gave the value alone. Programs written
+  for them still asked about 10,000 times on 22 December, and got a 404 that named nothing.
+- The [Changes page](https://bitview.space/changes/) sends `/api/metric/{metric}/{index}` and `/api/vecs/{variant}` to
+  `/api/series/{series}/{index}/data`, whose answer is the plain list they gave, and says that `/api/series/bulk` answers
+  objects.
+
 ### Performance
 
 - The pages that follow an address's first (`/txs/chain/{after_txid}`, `/txs?after_txid=`) look its history up once, not

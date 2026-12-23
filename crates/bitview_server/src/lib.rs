@@ -40,6 +40,7 @@ mod error;
 mod etag;
 mod extended;
 mod former_names;
+mod former_routes;
 mod gates;
 mod json_error;
 #[cfg(feature = "full-api")]
@@ -51,7 +52,6 @@ mod raw_body;
 mod request_deadline;
 mod request_state;
 mod response_time;
-#[cfg(feature = "full-api")]
 mod route_alias;
 mod series_bodies;
 mod starting;
@@ -254,7 +254,7 @@ pub async fn app(query: &AsyncQuery, config: ServerConfig) -> Result<Router> {
     #[cfg(feature = "full-api")]
     let router = route_alias::answer(router, mcp::ROUTE_ALIASES);
 
-    Ok(router)
+    Ok(route_alias::answer(router, former_routes::ROUTE_ALIASES))
 }
 
 pub fn finish_openapi<S: Clone + Send + Sync + 'static>(
