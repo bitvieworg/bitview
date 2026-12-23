@@ -3594,7 +3594,7 @@ impl BitviewClient {
 
     /// URPD at block height or date
     ///
-    /// How much bitcoin last moved at each price, for one group of coins (a cohort), at a block height or at the last block of a UTC day: the URPD, or UTXO realized price distribution. Returns `{ height, hash, date, cohort, weight, aggregation, close, supply, buckets }` where `buckets` is columns, `{ price, supply, realized_cap, unrealized_pnl }`, one entry per bucket in ascending price: the same block header and columnar layout as `GET /api/utxo-set/{point}`. `close`, `price`, `realized_cap`, and `unrealized_pnl` are USD; `supply` is BTC. `unrealized_pnl` can be negative. Bucket `realized_cap` and `unrealized_pnl` value each coin at its creation price on the price grid (four significant digits of the price in cents, within 0.05% of the exact price), rounded to the cent per bucket, so the buckets need not sum to the realized cap series. With a `wakefulness` or `mobility` `weight`, `supply` is the weighted supply (whole satoshis) and the bucket values follow it.
+    /// How much bitcoin last moved at each price, for one group of coins (a cohort), at a block height or at the last block of a UTC day: the URPD, or UTXO realized price distribution. Returns `{ height, hash, date, cohort, weight, aggregation, close, supply, in_profit, in_loss, buckets }`. `buckets` is columns, `{ price, supply, realized_cap, unrealized_pnl }`, one entry per bucket in ascending price: the same block header and columnar layout as `GET /api/utxo-set/{point}`. `in_profit` and `in_loss`, each `{ supply, realized_cap, unrealized_pnl }`, are the coins created at or below `close` and those created above it: `agg` doesn't change these two, `weight` does. `close`, `price`, `realized_cap`, and `unrealized_pnl` are USD; `supply` is BTC. `unrealized_pnl` can be negative. Bucket `realized_cap` and `unrealized_pnl` value each coin at its creation price on the price grid (four significant digits of the price in cents, within 0.05% of the exact price), rounded to the cent per bucket, so the buckets need not sum to the realized cap series. With a `wakefulness` or `mobility` `weight`, `supply` is the weighted supply (whole satoshis) and the bucket values follow it.
     ///
     /// Endpoint: `GET /api/urpd/{cohort}/{point}`
     pub fn get_urpd(
@@ -4246,7 +4246,7 @@ impl BitviewClient {
 
     /// Soft-fork deployments
     ///
-    /// Every soft fork (a tightening of Bitcoin's rules) that miners signalled for in the blocks they mined, oldest first. Each has its signal (a block version number, or one of version bits 0 to 12), counting window, threshold, start and timeout, activation height and the source of each value. The series `version_bit_{bit}_block_count_*` and `version_{number}_or_higher_block_count_*` count the blocks signalling each.
+    /// Every soft fork (a tightening of Bitcoin's rules) that mainnet's miners signalled for in the blocks they mined, oldest first. Each has its signal (a block version number, or one of version bits 0 to 12), counting window, threshold, start and timeout, activation height and the source of each value. Empty on other chains, whose heights and thresholds differ. The series `version_bit_{bit}_block_count_*` and `version_{number}_or_higher_block_count_*` count the blocks signalling each.
     ///
     /// Endpoint: `GET /api/deployments`
     pub fn get_deployments(&self) -> Result<Vec<Deployment>> {
@@ -4255,7 +4255,7 @@ impl BitviewClient {
 
     /// List all mining pools
     ///
-    /// Every known mining pool.
+    /// Every known mining pool, by today's name, with the names it had before.
     ///
     /// *[Mempool.space docs](https://mempool.space/docs/api/rest#get-mining-pools)*
     ///
@@ -4292,7 +4292,7 @@ impl BitviewClient {
 
     /// All pools hashrate (all time)
     ///
-    /// Each mining pool's estimated hashrate (the computing power it mines with), week by week over the whole chain. Only the pools that mined in the last week are listed, by time and then by their rank over that last week. `share` is the pool's part of a week's blocks, `avgHashrate` that part of the network's hashrate on the week's last day. Weeks end on Mondays at 00:00 UTC.
+    /// Each mining pool's estimated hashrate (the computing power it mines with), week by week over the whole chain. Only the pools that mined in the last week are listed, by time and then by their rank over that last week. `share` is the pool's part of a week's blocks, `avgHashrate` that part of the network's hashrate over the week. Weeks end on Mondays at 00:00 UTC.
     ///
     /// *[Mempool.space docs](https://mempool.space/docs/api/rest#get-mining-pool-hashrates)*
     ///

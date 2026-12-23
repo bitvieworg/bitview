@@ -250,8 +250,9 @@
  *   0.25% of a 4M WU block instead)
  * @property {FeeRate[]} feeRange - Effective (CPFP) fee rate range in sat/vB: [min, 10%, 25%, 50%, 75%, 90%, max], the
  *   percentiles of block space (vsize-weighted, as `medianFee`; mempool.space ranks
- *   transactions by count), min and max the lower/higher of the 1st/99th percentile and the
- *   extreme rate in the block's last/first 2% of vsize
+ *   transactions by count), max the higher of the 99th percentile and the highest rate in the
+ *   block's first 2% of vsize, min the lower of the 1st percentile and the lowest rate in the
+ *   last 2%, both among the transactions that paid (0 only when nobody paid)
  * @property {Sats} reward - Total block reward (subsidy + fees) in satoshis
  * @property {?BlockPool} pool
  * @property {Sats} avgFee - Mean fee per non-coinbase transaction in satoshis, rounded down (0 without any)
@@ -390,8 +391,8 @@
  */
 /**
  * @typedef {Object} BlockPool
- * @property {number} id - Zero-based pool ID, matching mempool.space's `unique_id`
- * @property {string} name
+ * @property {number} id - Zero-based pool ID, matching mempool.space's `unique_id`: no change of name moves it
+ * @property {string} name - The name the pool went by on the block's day (mempool.space gives today's): match on `id`
  * @property {PoolSlug} slug - URL-friendly pool identifier
  * @property {number} blockNumber - This block's ordinal among blocks attributed to this pool
  * @property {?string[]} minerNames - Miner name tags found in coinbase scriptsig
@@ -853,6 +854,14 @@
  * How the answer is written: `json` (the default) or `csv`.
  *
  * @typedef {("json"|"csv")} Format
+ */
+/**
+ * A name a pool went by, up to a block.
+ *
+ * @typedef {Object} FormerPoolName
+ * @property {string} name
+ * @property {Height} lastHeight - The last block the pool signed as that, or the last before the day it `announced` its next name
+ * @property {?PoolAnnouncement=} announced - The pool's announcement of its next name, where its blocks' own text doesn't date the change
  */
 /**
  * BlindBit's transaction submission body.
@@ -1377,6 +1386,13 @@
  * @typedef {number} Percent
  */
 /**
+ * Where a pool announced its new name.
+ *
+ * @typedef {Object} PoolAnnouncement
+ * @property {Date} date - The day it did, in UTC
+ * @property {string} source
+ */
+/**
  * Block counts for different time periods
  *
  * - `all`: Total blocks mined (all time)
@@ -1397,7 +1413,7 @@
  * @property {PoolDetailInfo} pool
  * @property {PoolBlockCounts} blockCount
  * @property {PoolBlockShares} blockShare
- * @property {number} estimatedHashrate - Estimated hashrate based on blocks mined (H/s)
+ * @property {number} estimatedHashrate - Estimated hashrate over the last 24 hours, from the blocks mined (H/s)
  * @property {?number} reportedHashrate - Self-reported hashrate (if available, H/s)
  * @property {?number} avgBlockHealth - Mean match rate (percent) of all the pool's blocks this server holds an audit of; null when
  *   it holds none. Blocks without one are left out: audits start when the server first ran with
@@ -1427,6 +1443,7 @@
  * @property {string} name
  * @property {PoolSlug} slug - URL-friendly pool identifier
  * @property {number} uniqueId - Zero-based pool ID, matching mempool.space's `unique_id`
+ * @property {FormerPoolName[]} formerNames - The names it had before, oldest first: a block up to `last_height` is that name's
  */
 /**
  * A mining pool's slug, as written in URLs: `GET /api/v1/mining/pools` lists them.
@@ -1449,6 +1466,12 @@
  *   first ran with them, so a period reaching further back averages only the audited part.
  * @property {?string} avgFeeDelta - Mean of `(fees - expectedFees) / expectedFees` over the same audited blocks (those expecting
  *   fees), a decimal string as mempool.space writes it; null when there are none.
+ * @property {number} auditedBlocks - How many of the pool's blocks in the period this server holds an audit of. Not in
+ *   mempool.space's answer, nor are the two sums over them.
+ * @property {Sats} auditedFees - What the audited blocks held in fees, in sats. Set against `auditedExpectedFees` it says what
+ *   share of the money was missed; `avgFeeDelta` counts a block with few fees as much as one with
+ *   many.
+ * @property {Sats} auditedExpectedFees - What this server's node expected the audited blocks to hold in fees when each was found, in sats
  * @property {number} poolUniqueId - Zero-based pool ID, matching mempool.space's `unique_id`
  * @property {number} share - Pool's share of total blocks (0.0 - 1.0)
  */
@@ -1456,7 +1479,7 @@
  * @typedef {Object} PoolsSummary
  * @property {PoolStats[]} pools - List of pools sorted by block count descending
  * @property {number} blockCount - Total blocks in the time period
- * @property {number} lastEstimatedHashrate - Estimated network hashrate (H/s)
+ * @property {number} lastEstimatedHashrate - Estimated network hashrate over the last 24 hours (H/s)
  * @property {number} lastEstimatedHashrate3d - Estimated network hashrate over last 3 days (H/s)
  * @property {number} lastEstimatedHashrate1w - Estimated network hashrate over last 1 week (H/s)
  */
@@ -1813,7 +1836,10 @@
  * @property {UrpdWeight} weight
  * @property {UrpdAggregation} aggregation
  * @property {Dollars} close - Price at `height`, in USD. Anchor for `unrealized_pnl`.
- * @property {Bitcoin} supply - Sum of `buckets.supply`, in BTC.
+ * @property {Bitcoin} supply - Sum of `buckets.supply`, in BTC. Under a `weight`, up to a satoshi less for each rounded
+ *   price than both sides together, floored there.
+ * @property {UrpdSide} inProfit - The coins created at or below `close`: the same with any `agg`.
+ * @property {UrpdSide} inLoss - The coins created above `close`: the same with any `agg`.
  * @property {UrpdBuckets} buckets
  */
 /**
@@ -1842,6 +1868,16 @@
  * A URPD cohort, by its series' prefix: an age aggregate (`all`, `sth`, `lth`, `age_under_4m`, ...) or an age band (`age_under_1h`, `age_1h_to_1d`, ...).
  *
  * @typedef {("all"|"sth"|"lth"|"age_under_4m"|"age_under_6m"|"age_over_4m"|"age_over_6m"|"age_under_1h"|"age_1h_to_1d"|"age_1d_to_1w"|"age_1w_to_1m"|"age_1m_to_2m"|"age_2m_to_3m"|"age_3m_to_4m"|"age_4m_to_5m"|"age_5m_to_6m"|"age_6m_to_9m"|"age_9m_to_1y"|"age_1y_to_18m"|"age_18m_to_2y"|"age_2y_to_3y"|"age_3y_to_4y"|"age_4y_to_5y"|"age_5y_to_6y"|"age_6y_to_7y"|"age_7y_to_8y"|"age_8y_to_10y"|"age_10y_to_12y"|"age_12y_to_15y"|"age_over_15y")} UrpdCohort
+ */
+/**
+ * The coins of a URPD on one side of `close`, in profit or in loss. Each coin counts at its exact
+ * creation price, as in the series: the buckets' prices are rounded, so a split made from them
+ * puts coins created near `close` on the wrong side.
+ *
+ * @typedef {Object} UrpdSide
+ * @property {Bitcoin} supply - Their supply, in BTC, the weighted one under a `weight`.
+ * @property {Dollars} realizedCap - Their realized cap in USD: what they were worth when each last moved.
+ * @property {Dollars} unrealizedPnl - Their unrealized P&L in USD at `close`: zero or more in profit, zero or less in loss.
  */
 /**
  * The weight applied to a URPD's age bands: `none` (every satoshi counts once), or an estimate of how
@@ -8375,7 +8411,7 @@ class BitviewClient extends BitviewClientBase {
   VERSION = "v0.14.0";
 
   /** The client's content stamp: the SHA-256 of `core.js`, then this file with this value empty, so any other byte of either changes it. */
-  static HASH = "a881ff91421ed8b06eaa54f088ba8fe36cb0f120965885e661533b73603af4e0";
+  static HASH = "190f24d149f225c5d2b4f2b0fe1ac86101e4495da25032a6f51e55dab114b06d";
 
   INDEXES = /** @type {const} */ ([
     "minute10",
@@ -9676,7 +9712,7 @@ class BitviewClient extends BitviewClientBase {
   /**
    * URPD at block height or date
    *
-   * How much bitcoin last moved at each price, for one group of coins (a cohort), at a block height or at the last block of a UTC day: the URPD, or UTXO realized price distribution. Returns `{ height, hash, date, cohort, weight, aggregation, close, supply, buckets }` where `buckets` is columns, `{ price, supply, realized_cap, unrealized_pnl }`, one entry per bucket in ascending price: the same block header and columnar layout as `GET /api/utxo-set/{point}`. `close`, `price`, `realized_cap`, and `unrealized_pnl` are USD; `supply` is BTC. `unrealized_pnl` can be negative. Bucket `realized_cap` and `unrealized_pnl` value each coin at its creation price on the price grid (four significant digits of the price in cents, within 0.05% of the exact price), rounded to the cent per bucket, so the buckets need not sum to the realized cap series. With a `wakefulness` or `mobility` `weight`, `supply` is the weighted supply (whole satoshis) and the bucket values follow it.
+   * How much bitcoin last moved at each price, for one group of coins (a cohort), at a block height or at the last block of a UTC day: the URPD, or UTXO realized price distribution. Returns `{ height, hash, date, cohort, weight, aggregation, close, supply, in_profit, in_loss, buckets }`. `buckets` is columns, `{ price, supply, realized_cap, unrealized_pnl }`, one entry per bucket in ascending price: the same block header and columnar layout as `GET /api/utxo-set/{point}`. `in_profit` and `in_loss`, each `{ supply, realized_cap, unrealized_pnl }`, are the coins created at or below `close` and those created above it: `agg` doesn't change these two, `weight` does. `close`, `price`, `realized_cap`, and `unrealized_pnl` are USD; `supply` is BTC. `unrealized_pnl` can be negative. Bucket `realized_cap` and `unrealized_pnl` value each coin at its creation price on the price grid (four significant digits of the price in cents, within 0.05% of the exact price), rounded to the cent per bucket, so the buckets need not sum to the realized cap series. With a `wakefulness` or `mobility` `weight`, `supply` is the weighted supply (whole satoshis) and the bucket values follow it.
    *
    * Endpoint: `GET /api/urpd/{cohort}/{point}`
    *
@@ -10650,7 +10686,7 @@ class BitviewClient extends BitviewClientBase {
   /**
    * Soft-fork deployments
    *
-   * Every soft fork (a tightening of Bitcoin's rules) that miners signalled for in the blocks they mined, oldest first. Each has its signal (a block version number, or one of version bits 0 to 12), counting window, threshold, start and timeout, activation height and the source of each value. The series `version_bit_{bit}_block_count_*` and `version_{number}_or_higher_block_count_*` count the blocks signalling each.
+   * Every soft fork (a tightening of Bitcoin's rules) that mainnet's miners signalled for in the blocks they mined, oldest first. Each has its signal (a block version number, or one of version bits 0 to 12), counting window, threshold, start and timeout, activation height and the source of each value. Empty on other chains, whose heights and thresholds differ. The series `version_bit_{bit}_block_count_*` and `version_{number}_or_higher_block_count_*` count the blocks signalling each.
    *
    * Endpoint: `GET /api/deployments`
    * @param {object} [options]
@@ -10668,7 +10704,7 @@ class BitviewClient extends BitviewClientBase {
   /**
    * List all mining pools
    *
-   * Every known mining pool.
+   * Every known mining pool, by today's name, with the names it had before.
    *
    * *[Mempool.space docs](https://mempool.space/docs/api/rest#get-mining-pools)*
    *
@@ -10732,7 +10768,7 @@ class BitviewClient extends BitviewClientBase {
   /**
    * All pools hashrate (all time)
    *
-   * Each mining pool's estimated hashrate (the computing power it mines with), week by week over the whole chain. Only the pools that mined in the last week are listed, by time and then by their rank over that last week. `share` is the pool's part of a week's blocks, `avgHashrate` that part of the network's hashrate on the week's last day. Weeks end on Mondays at 00:00 UTC.
+   * Each mining pool's estimated hashrate (the computing power it mines with), week by week over the whole chain. Only the pools that mined in the last week are listed, by time and then by their rank over that last week. `share` is the pool's part of a week's blocks, `avgHashrate` that part of the network's hashrate over the week. Weeks end on Mondays at 00:00 UTC.
    *
    * *[Mempool.space docs](https://mempool.space/docs/api/rest#get-mining-pool-hashrates)*
    *
