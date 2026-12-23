@@ -32,8 +32,8 @@ struct FieldModel<'a> {
     period: Option<ExprPath>,
     /// What every series under the field measures, unless one nearer them declares its own.
     unit: Option<String>,
-    /// Every series under the field depends on the BTC/USD price.
-    priced: bool,
+    /// Whether every series under the field rests on the BTC/USD price, unless one nearer them says otherwise.
+    priced: Option<bool>,
     /// A last sentence for each series under the field whose id holds the first string.
     also: Vec<(LitStr, LitStr)>,
     description: Option<String>,
@@ -155,7 +155,7 @@ fn parse_field(index: usize, field: &Field) -> Result<FieldModel<'_>> {
         accumulation: None,
         period: None,
         unit: None,
-        priced: false,
+        priced: None,
         also: Vec::new(),
         description: doc_comment(field),
     };
@@ -164,7 +164,17 @@ fn parse_field(index: usize, field: &Field) -> Result<FieldModel<'_>> {
             Meta::Path(path) if path.is_ident("skip") => model.skipped = true,
             Meta::Path(path) if path.is_ident("flatten") => model.flatten = true,
             Meta::Path(path) if path.is_ident("hidden") => model.hidden = true,
-            Meta::Path(path) if path.is_ident("priced") => model.priced = true,
+            Meta::Path(path) if path.is_ident("priced") => model.priced = Some(true),
+            Meta::NameValue(name_value) if name_value.path.is_ident("priced") => {
+                let Expr::Lit(ExprLit {
+                    lit: Lit::Bool(value),
+                    ..
+                }) = &name_value.value
+                else {
+                    return Err(Error::new_spanned(&name_value.value, "expected `true` or `false`"));
+                };
+                set_once(&mut model.priced, value.value, name_value)?;
+            }
             Meta::List(list) if list.path.is_ident("also") => {
                 let strings = list.parse_args_with(Punctuated::<LitStr, Token![,]>::parse_terminated)?;
                 let mut strings = strings.into_iter();
@@ -226,7 +236,7 @@ fn parse_field(index: usize, field: &Field) -> Result<FieldModel<'_>> {
             _ => {
                 return Err(Error::new_spanned(
                     meta,
-                    "expected `skip`, `flatten`, `hidden`, `priced`, `also(\"..\", \"..\")`, `rename = \"..\"`, `wrap = \"..\"`, `client = \"..\"`, `lead = \"..\"` or a constant, `unit = \"..\"`, `period = Word` or `accumulation = Variant`",
+                    "expected `skip`, `flatten`, `hidden`, `priced`, `priced = false`, `also(\"..\", \"..\")`, `rename = \"..\"`, `wrap = \"..\"`, `client = \"..\"`, `lead = \"..\"` or a constant, `unit = \"..\"`, `period = Word` or `accumulation = Variant`",
                 ));
             }
         }
@@ -366,7 +376,7 @@ fn with_metadata_fragments(field: &FieldModel, collect: ProcMacro2TokenStream) -
             }
         }))
         .chain(field.unit.as_deref().map(|unit| quote! { ::bitview_traversable::MetadataFragment::Unit(#unit) }))
-        .chain(field.priced.then(|| quote! { ::bitview_traversable::MetadataFragment::Priced }))
+        .chain(field.priced.map(|priced| quote! { ::bitview_traversable::MetadataFragment::Priced(#priced) }))
         .chain(field.also.iter().map(|(id, text)| {
             quote! { ::bitview_traversable::MetadataFragment::Also { id: #id, text: #text } }
         }))

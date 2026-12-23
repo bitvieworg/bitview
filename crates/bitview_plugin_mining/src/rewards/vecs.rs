@@ -39,6 +39,7 @@ pub struct Vecs<M: StorageMode = Rw> {
     /// PlanB's stock-to-flow model price (PlanB, 2019, "Modeling Bitcoin Value with Scarcity"):
     /// market value `exp(14.6) · SF^3.3` in dollars, divided by the bitcoin mined so far. His
     /// published coefficients, never refitted, so each value depends only on the blocks up to it.
+    #[traversable(priced = false)]
     #[traversable(lead = "Stock-to-flow model price: PlanB's price for the stock-to-flow of the day.")]
     pub stock_to_flow_price: Price<LazyPerBlock<Cents, State>>,
     /// Sum of input value minus output value across the block's non-coinbase

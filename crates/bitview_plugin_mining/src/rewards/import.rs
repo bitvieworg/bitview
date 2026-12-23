@@ -124,8 +124,10 @@ fn stock_to_flow(stock: Sats, flow: Sats) -> f64 {
 }
 
 /// PlanB's model price in cents (PlanB, 2019, "Modeling Bitcoin Value with Scarcity"): market value
-/// `exp(14.6) · SF^3.3` dollars, his published coefficients, over the stock.
+/// `exp(14.6) · SF^3.3` dollars, his published coefficients, over the stock. NaN where that passes
+/// what [`Cents`] hold (testnet3 mines a few hundred sats a block): their cap would read as a price.
 fn planb_price_cents(stock: Sats, flow: Sats) -> f64 {
     let market_value = 14.6f64.exp() * stock_to_flow(stock, flow).powf(3.3);
-    market_value / (f64::from(stock) / 100_000_000.0) * 100.0
+    let cents = market_value / (f64::from(stock) / 100_000_000.0) * 100.0;
+    if cents < f64::from(Cents::MAX_FINITE) { cents } else { f64::NAN }
 }

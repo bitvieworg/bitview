@@ -53,10 +53,11 @@ pub enum Fragment {
 }
 
 /// A piece of a series' metadata, from a field on its path: a piece of its description, how its
-/// blocks make a period (`#[traversable(period = State)]`), a unit (`#[traversable(unit = "..")]`)
-/// or, for a series without periods, an accumulation (`#[traversable(accumulation = Flow)]`), for
-/// each the nearest one on its path the series' own, or `Priced` (`#[traversable(priced)]`):
-/// its values depend on the BTC/USD price, whatever its type.
+/// blocks make a period (`#[traversable(period = State)]`), a unit (`#[traversable(unit = "..")]`),
+/// for a series without periods an accumulation (`#[traversable(accumulation = Flow)]`), or
+/// `Priced`, where its value type is wrong about it: whether its values rest on the BTC/USD price
+/// (`#[traversable(priced)]`, `#[traversable(priced = false)]`). Of each but the description, the
+/// nearest one on its path is the series' own.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum MetadataFragment {
     Description(Fragment),
@@ -65,7 +66,7 @@ pub enum MetadataFragment {
     /// What the series' values measure, in place of its value type's unit: a type can hold more
     /// than one kind of quantity (dollars are an amount, or a price per bitcoin).
     Unit(&'static str),
-    Priced,
+    Priced(bool),
     /// A last sentence for each series under the field whose id holds `id`
     /// (`#[traversable(also("supply_share", ".."))]`): what is true of one measure of one group.
     Also { id: &'static str, text: &'static str },
@@ -96,8 +97,8 @@ pub struct Metadata {
     pub accumulation: Accumulation,
     /// The one declared nearest it, if any: its value type's otherwise.
     pub unit: Option<&'static str>,
-    /// Whether a field on its path is priced.
-    pub priced: bool,
+    /// The one declared nearest it, if any: its value type says it otherwise.
+    pub priced: Option<bool>,
 }
 
 pub fn split_metadata(fragments: &[MetadataFragment]) -> Metadata {
@@ -106,7 +107,7 @@ pub fn split_metadata(fragments: &[MetadataFragment]) -> Metadata {
         period: None,
         accumulation: Accumulation::UNDECLARED,
         unit: None,
-        priced: false,
+        priced: None,
     };
     for &fragment in fragments {
         match fragment {
@@ -114,7 +115,7 @@ pub fn split_metadata(fragments: &[MetadataFragment]) -> Metadata {
             MetadataFragment::Period(rule) => metadata.period = Some(rule),
             MetadataFragment::Accumulation(declared) => metadata.accumulation = declared,
             MetadataFragment::Unit(declared) => metadata.unit = Some(declared),
-            MetadataFragment::Priced => metadata.priced = true,
+            MetadataFragment::Priced(priced) => metadata.priced = Some(priced),
             MetadataFragment::Also { .. } => debug_assert!(false, "a series' fragments are its own"),
         }
     }

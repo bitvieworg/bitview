@@ -36,6 +36,10 @@ All notable changes to Bitview will be documented in this file.
   other period, and answered fewer values than it said by block. Both now answer an internal error, and the log names the
   series and the row. So do `p2pkh_bytes`, `p2sh_bytes`, `p2wpkh_bytes` and `p2wsh_bytes` when one of Bitcoin Core's block
   files can't be read: they answered 200 with those rows missing.
+- On a chain without prices (testnet, signet, regtest), five published formulas in dollars that don't use the price are
+  served, not null: Burger's power law and its floor, Mooij's floor, the Rainbow chart's lowest band and PlanB's
+  stock-to-flow price, null where it passes what a price can hold. Burger's and Mooij's count their days from
+  2009-01-03, as on mainnet.
 - Before a long step that logged nothing until its end, the log says what is computed and for how many blocks ("Ages:
   computing 981262 blocks"): on a first sync, and on a start that computes something again after an upgrade. The longest
   silent one, Silent payments, took 12 minutes on a laptop. A normal update adds no line.
