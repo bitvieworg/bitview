@@ -262,7 +262,7 @@ const touched = (canvas, hit, axis = () => false) => {
   finger(canvas, { slide, tap: (x, y) => (axis(y) ? slide(x, true) : pick(years[hit(x, y)])) });
 };
 /** @type {ReturnType<typeof first.early> | undefined} */ let early;
-const under = lists({ years, ended, now, tint, inks, percent, amount, picked, dollars, unpriced, ask, pick });
+const under = lists({ years, ended, now, tint, inks, percent, amount, picked, unpriced, ask, pick });
 measure();
 touched(room.first.canvas, (x, y) => boxes.findIndex((b) => x >= b.x && x < b.x + b.w && y >= b.y && y < b.y + b.h));
 touched(room.second.canvas, (x, y) => room.bands.hit(x, y), (y) => { const down = y - room.second.sheet.y - room.second.sheet.h; return down > 0 && down < 40; });
