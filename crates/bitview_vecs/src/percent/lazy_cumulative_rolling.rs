@@ -51,7 +51,7 @@ pub fn count_and_share(
 pub struct LazyPercentCumulativeRolling<B: FixedRatio> {
     /// Numerator and denominator accumulated from the first block through the
     /// represented block.
-    #[traversable(flatten)]
+    #[traversable(flatten, window = Chain)]
     cumulative: LazyPercentPerBlock<B, State>,
     #[traversable(flatten)]
     rolling: LazyPercentRollingWindows<B>,

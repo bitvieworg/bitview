@@ -37,7 +37,7 @@ pub use bitview_primitives::{Accumulation, Index};
 pub use compact::Compact;
 pub use indexmap::IndexMap;
 pub use period::{
-    AtLastBlock, Highest, Lowest, PeriodRule, PeriodWord, RunningTotal, Start, State, Total, Whole,
+    AtLastBlock, Blocks, Highest, Lowest, PeriodRule, PeriodWord, RunningTotal, Start, State, Total, Whole,
 };
 pub use vecdb::{AnyExportableVec, AnyStoredVec, ReadOnlyClone, Ro, Rw, StorageMode};
 
@@ -52,10 +52,36 @@ pub enum Fragment {
     Detail(&'static str),
 }
 
+/// What each of a series' values is taken over, up to its row's last block: a sum, an average, a
+/// change, a share or a high of that stretch of the chain. One that is of its period's blocks all
+/// together ([`Blocks::All`]) is taken over the window by block, and by period until the period is
+/// longer.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum Window {
+    /// The trailing days.
+    Days(u16),
+    /// All blocks so far.
+    Chain,
+}
+
+/// Which figure of its window's blocks each of a series' values is, where it is one block's or an
+/// average, not what they make together (a sum, a change, a share, a ratio of sums).
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum Statistic {
+    Lowest,
+    Highest,
+    Median,
+    Percentile(u8),
+    /// Each block counted once.
+    Average,
+}
+
 /// A piece of a series' metadata, from a field on its path: a piece of its description, how its
 /// blocks make a period (`#[traversable(period = State)]`), a unit (`#[traversable(unit = "..")]`),
-/// for a series without periods an accumulation (`#[traversable(accumulation = Flow)]`), or
-/// `Priced`, where its value type is wrong about it: whether its values rest on the BTC/USD price
+/// for a series without periods an accumulation (`#[traversable(accumulation = Flow)]`), a window
+/// (`#[traversable(window = Days(365))]`, or `window = None` where a field under one with a window
+/// is of its row's block alone), a statistic (`#[traversable(statistic = Median)]`), or `Priced`,
+/// where its value type is wrong about it: whether its values rest on the BTC/USD price
 /// (`#[traversable(priced)]`, `#[traversable(priced = false)]`). Of each but the description, the
 /// nearest one on its path is the series' own.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
@@ -66,6 +92,10 @@ pub enum MetadataFragment {
     /// What the series' values measure, in place of its value type's unit: a type can hold more
     /// than one kind of quantity (dollars are an amount, or a price per bitcoin).
     Unit(&'static str),
+    Window(Option<Window>),
+    Statistic(Statistic),
+    /// No type and no build can tell that a new series forgot it: `priced-check` can (every series,
+    /// synced with two made-up prices; one that differs rests on the price).
     Priced(bool),
     /// A last sentence for each series under the field whose id holds `id`
     /// (`#[traversable(also("supply_share", ".."))]`): what is true of one measure of one group.
@@ -97,6 +127,10 @@ pub struct Metadata {
     pub accumulation: Accumulation,
     /// The one declared nearest it, if any: its value type's otherwise.
     pub unit: Option<&'static str>,
+    /// The one declared nearest it, if any.
+    pub window: Option<Window>,
+    /// The one declared nearest it, if any.
+    pub statistic: Option<Statistic>,
     /// The one declared nearest it, if any: its value type says it otherwise.
     pub priced: Option<bool>,
 }
@@ -107,6 +141,8 @@ pub fn split_metadata(fragments: &[MetadataFragment]) -> Metadata {
         period: None,
         accumulation: Accumulation::UNDECLARED,
         unit: None,
+        window: None,
+        statistic: None,
         priced: None,
     };
     for &fragment in fragments {
@@ -115,6 +151,8 @@ pub fn split_metadata(fragments: &[MetadataFragment]) -> Metadata {
             MetadataFragment::Period(rule) => metadata.period = Some(rule),
             MetadataFragment::Accumulation(declared) => metadata.accumulation = declared,
             MetadataFragment::Unit(declared) => metadata.unit = Some(declared),
+            MetadataFragment::Window(declared) => metadata.window = declared,
+            MetadataFragment::Statistic(declared) => metadata.statistic = Some(declared),
             MetadataFragment::Priced(priced) => metadata.priced = Some(priced),
             MetadataFragment::Also { .. } => debug_assert!(false, "a series' fragments are its own"),
         }

@@ -22,8 +22,11 @@ All notable changes to Bitview will be documented in this file.
   share of the supply that is, at the latest block, a height or a date.
 - One value of a series is said in a sentence that can be repeated as it is, in `fetch`'s text and in the `cite` of a
   `get_series` that answers one row: the value with its unit, the day and block it holds for, what it means and, when it
-  rests on Bitview's price, how far off that price was at the worst block of the year. The cite was the id, its value
-  type, the index and the bare number.
+  rests on Bitview's price, how far off that price was at its worst block and at the year's. A sum, an average or a
+  change of a window says its length ("over the 365 days to block 981,279"), an average, a median, a percentile, a lowest
+  or a highest of one which it is ("4,601 for the median block over the 24 hours to"), a running total that it is one ("in
+  all from the first block to block 981,279"), and a period that isn't over that its total, its median or its highest is
+  the one "so far". The cite was the id, its value type, the index and the bare number.
 
 ### New Features
 

@@ -7,8 +7,9 @@ use std::{
 };
 
 use bitview_api::RangeIndex;
-use bitview_oracle::{MEASURED_TO, WorstError, worst_error};
-use bitview_primitives::{Accumulation, Calendar, Date, Height, Index, SeriesName, Timestamp};
+use bitview_oracle::{MEASURED_TO, worst_errors};
+use bitview_primitives::{Calendar, Date, Height, Index, SeriesName, Timestamp};
+use bitview_traversable::{Blocks, Statistic, Window};
 use bitview_vecs::first_price_height;
 use jiff::Timestamp as JiffTimestamp;
 use serde_json::{Number, Value};
@@ -35,8 +36,12 @@ pub struct Figure {
     row: usize,
     /// The time of the block at `height`; `None` without the mappings plugin.
     time: Option<Timestamp>,
-    /// Counted over a period or a block, rather than read at it.
-    is_flow: bool,
+    /// What it is taken over, up to `height`; `None` when `blocks` alone says it.
+    window: Option<Window>,
+    /// Which figure of its window's blocks it is.
+    statistic: Option<Statistic>,
+    /// Which of its row's blocks it is of.
+    blocks: Blocks,
     /// The row is the last: the next block can still be in its period.
     is_open: bool,
     is_priced: bool,
@@ -47,7 +52,8 @@ impl Query {
     pub fn figure(&self, series: &SeriesName, index: Index, at: RangeIndex) -> Result<Figure> {
         let entry = self.get_entry(series, index)?;
         let resolved = self.resolve_series_info(series).ok_or_else(|| self.missing_series_error(series))?;
-        let is_priced = resolved.is_priced();
+        let (is_priced, blocks) = (resolved.is_priced(), resolved.blocks());
+        let (window, statistic) = (resolved.window(), resolved.statistic());
         let info = resolved.into_info();
 
         let read = SeriesRead::new(self, vec![entry])?;
@@ -63,7 +69,21 @@ impl Query {
             return Err(Error::NoData);
         }
         let height = self.as_of(&read, index, row, row + 1, total).ok_or(Error::NoData)?;
-        let time = self.plugins().series_mappings.and_then(|mappings| mappings.timestamp.monotonic.collect_one(height));
+        let time_of = |height| self.plugins().series_mappings?.timestamp.monotonic.collect_one(height);
+        let time = time_of(height);
+        // Whether the row, from the last block before it, is at least that long.
+        let spans = |days: u16| {
+            let before = match row.checked_sub(1) {
+                Some(row) => self.last_height_through(index, row, height)?,
+                None => Height::ZERO,
+            };
+            Some(time?.days_since(time_of(before)?) >= f64::from(days))
+        };
+        // What is of all of a period's blocks is the window's only while the period is shorter.
+        let window = window.filter(|window| match window {
+            Window::Days(days) if blocks == Blocks::All && !is_within_a_day(index) => spans(*days) != Some(true),
+            _ => true,
+        });
         Ok(Figure {
             series: self.canonical_series(series).unwrap_or(series).to_owned(),
             parsed: serde_json::from_slice(&value)?,
@@ -75,7 +95,9 @@ impl Query {
             index,
             row,
             time,
-            is_flow: info.accumulation == Accumulation::Flow,
+            window,
+            statistic,
+            blocks,
             is_open: row + 1 == total,
             is_priced,
         })
@@ -85,19 +107,35 @@ impl Query {
 impl Display for Figure {
     fn fmt(&self, f: &mut Formatter<'_>) -> fmt::Result {
         let height = usize::from(self.height);
-        // Before the first price, the API answers what rests on it with 0 or null.
-        let first_price = first_price_height().filter(|first| {
-            self.is_priced && height < *first && self.parsed.as_f64().is_none_or(|value| value == 0.0)
-        });
-        let written =
-            (first_price.is_none() && !self.parsed.is_null()).then(|| worded(&self.parsed, &self.value_type));
+        let first_price = first_price_height().filter(|first| self.is_priced && height < *first);
+        // Before the first price, the API answers most of what rests on it with 0 or null.
+        let is_early = first_price.is_some() && self.parsed.as_f64().is_none_or(|value| value == 0.0);
+        let written = (!is_early && !self.parsed.is_null()).then(|| worded(&self.parsed, &self.value_type));
         f.write_str(&self.series)?;
         match &written {
             Some((value, _)) => write!(f, " was {value}")?,
-            None => f.write_str(if first_price.is_some() { " had no value yet" } else { " had no value" })?,
+            None => f.write_str(if is_early { " had no value yet" } else { " had no value" })?,
         }
-        if written.is_some() && self.is_flow && self.is_open && self.index.is_period() {
-            f.write_str(" so far")?;
+        if written.is_some()
+            && let Some(statistic) = self.statistic
+        {
+            match statistic {
+                Statistic::Lowest => f.write_str(" per block at its lowest"),
+                Statistic::Highest => f.write_str(" per block at its highest"),
+                Statistic::Median => f.write_str(" for the median block"),
+                Statistic::Percentile(percent) => write!(f, " for the block at the {percent}th percentile"),
+                Statistic::Average => f.write_str(" per block on average"),
+            }?;
+        }
+        if written.is_some() && self.window.is_none() && self.index.is_period() {
+            f.write_str(match self.blocks {
+                Blocks::Highest => " at its highest",
+                Blocks::Lowest => " at its lowest",
+                Blocks::First | Blocks::Last | Blocks::All => "",
+            })?;
+            if self.is_open && self.is_of_all_blocks() {
+                f.write_str(" so far")?;
+            }
         }
         self.write_when(f)?;
         f.write_str(".")?;
@@ -114,12 +152,15 @@ impl Display for Figure {
         } else if written.is_some()
             && self.is_priced
             && let Some(time) = self.time
-            && let Some(WorstError { year, percent }) = worst_error(height, Date::from(time).year())
+            && let Some([worst, latest]) = worst_errors(height, Date::from(time).year())
         {
-            f.write_str(" Rests on Bitview's price, estimated from the chain: ")?;
-            write!(f, "up to {percent}% off exchanges' prices in {year}")?;
+            f.write_str(" Made with Bitview's own price, estimated from the chain since 2015.")?;
+            write!(f, " At its worst block that price was {}% off exchanges', in {}", worst.percent, worst.year)?;
+            if latest != worst {
+                write!(f, "; in {}, {}%", latest.year, latest.percent)?;
+            }
             if height > MEASURED_TO {
-                write!(f, ", measured up to block {}", grouped(MEASURED_TO))?;
+                write!(f, " (checked up to block {})", grouped(MEASURED_TO))?;
             }
             f.write_str(".")?;
         }
@@ -128,17 +169,37 @@ impl Display for Figure {
 }
 
 impl Figure {
+    /// Whether every block of its row counts, so that the next one can still change it.
+    fn is_of_all_blocks(&self) -> bool {
+        !matches!(self.blocks, Blocks::First | Blocks::Last)
+    }
+
     /// ` on 22 December 2026 (block 981,244)`: the row's day or period, and the block its value holds for, with its
-    /// day unless the row names it.
+    /// day unless the row names it. ` over the 365 days to block 981,244 (22 December 2026)`: what a window's value is
+    /// taken over ends at that block, whatever the row.
     fn write_when(&self, f: &mut Formatter<'_>) -> fmt::Result {
         let block = grouped(self.height);
+        let block_day = self.time.map(|time| day(time.into()));
+        let over = match self.window {
+            Some(Window::Days(1)) => Some("over the 24 hours to".into()),
+            Some(Window::Days(days)) => Some(format!("over the {} days to", grouped(days))),
+            Some(Window::Chain) => Some("in all from the first block to".into()),
+            None => (self.index == Index::Height && self.is_of_all_blocks()).then(|| "in".into()),
+        };
+        if let Some(over) = over {
+            write!(f, " {over} block {block}")?;
+            return block_day.map_or(Ok(()), |day| write!(f, " ({day})"));
+        }
         if self.index == Index::Height {
-            return match self.time.map(|time| day(time.into())) {
-                Some(day) if self.is_flow => write!(f, " in block {block} ({day})"),
+            return match block_day {
                 Some(day) => write!(f, " on {day} (block {block})"),
                 None => write!(f, " at block {block}"),
             };
         }
+        let (within, on) = match self.blocks {
+            Blocks::First => ("at the start of", "at the start of"),
+            _ => ("in", "on"),
+        };
         let from = self.index.index_to_timestamp(self.row).map(JiffTimestamp::from);
         match (self.index.calendar(), from) {
             (Some(Calendar::Seconds(seconds)), Some(from)) => {
@@ -147,34 +208,38 @@ impl Figure {
                     minutes @ ..60 => format!("{minutes} minutes"),
                     minutes => format!("{} hours", minutes / 60),
                 };
-                write!(f, " in the {length} from {} UTC on {}", from.strftime("%H:%M"), day(from))?;
+                write!(f, " {within} the {length} from {} UTC on {}", from.strftime("%H:%M"), day(from))?;
             }
-            (Some(Calendar::Days { size: 1, .. }), Some(from)) => write!(f, " on {}", day(from))?,
-            (Some(Calendar::Days { size, .. }), Some(from)) => write!(f, " in the {size} days from {}", day(from))?,
-            (Some(Calendar::Months { size: 1, .. }), Some(from)) => write!(f, " in {}", from.strftime("%B %Y"))?,
-            (Some(Calendar::Months { size: 12, .. }), Some(from)) => write!(f, " in {}", from.strftime("%Y"))?,
+            (Some(Calendar::Days { size: 1, .. }), Some(from)) => write!(f, " {on} {}", day(from))?,
+            (Some(Calendar::Days { size, .. }), Some(from)) => write!(f, " {within} the {size} days from {}", day(from))?,
+            (Some(Calendar::Months { size: 1, .. }), Some(from)) => write!(f, " {within} {}", from.strftime("%B %Y"))?,
+            (Some(Calendar::Months { size: 12, .. }), Some(from)) => write!(f, " {within} {}", from.strftime("%Y"))?,
             // The first decade starts in 2009: its year's last digit is dropped.
             (Some(Calendar::Months { size: 120, .. }), Some(from)) => {
-                write!(f, " in the {:.3}0s", from.strftime("%Y").to_string())?;
+                write!(f, " {within} the {:.3}0s", from.strftime("%Y").to_string())?;
             }
             (Some(Calendar::Months { size, .. }), Some(from)) => {
-                write!(f, " in the {size} months from {}", from.strftime("%B %Y"))?;
+                write!(f, " {within} the {size} months from {}", from.strftime("%B %Y"))?;
             }
             // A difficulty or halving epoch, or else a transaction, an output, an address.
             _ => {
-                let at = if self.index.is_period() { "in" } else { "at" };
+                let at = if self.index.is_period() { within } else { "at" };
                 write!(f, " {at} {} {}", self.index.name().replace('_', " "), grouped(self.row))?;
             }
         }
         write!(f, " (as of block {block}")?;
         // (A day without a block holds an earlier one's.)
-        let names_day = matches!(self.index.calendar(), Some(Calendar::Seconds(_) | Calendar::Days { size: 1, .. }));
-        let named = from.filter(|_| names_day).map(day);
-        if let Some(block_day) = self.time.map(|time| day(time.into())).filter(|day| named.as_ref() != Some(day)) {
+        let named = from.filter(|_| is_within_a_day(self.index)).map(day);
+        if let Some(block_day) = block_day.filter(|day| named.as_ref() != Some(day)) {
             write!(f, ", on {block_day}")?;
         }
         f.write_str(")")
     }
+}
+
+/// Whether a row of `index` is a block or a period no longer than a day.
+fn is_within_a_day(index: Index) -> bool {
+    index == Index::Height || matches!(index.calendar(), Some(Calendar::Seconds(_) | Calendar::Days { size: 1, .. }))
 }
 
 /// `22 December 2026`.
@@ -277,9 +342,11 @@ fn quantity(number: &Number, before: &str, after: &str) -> String {
             }
             1e12.. => format!("{} trillion", rounded(size / 1e12)),
             1e9.. => format!("{} billion", rounded(size / 1e9)),
-            0.01..1e3 if before == "$" => format!("{size:.2}"),
+            0.01..1e3 if before == "$" => grouped(format!("{size:.2}")),
             _ => rounded(size),
         };
+        // (1 day, not 1 days. "hashes" would lose too little, but no block's work is 1.)
+        let after = if written == "1" { after.strip_suffix('s').unwrap_or(after) } else { after };
         format!("{before}{written}{after}")
     })
 }

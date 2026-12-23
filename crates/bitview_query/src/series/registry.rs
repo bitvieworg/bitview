@@ -172,6 +172,8 @@ impl<'a> SeriesRegistry<'a> {
                 period,
                 accumulation,
                 unit,
+                window,
+                statistic,
                 priced,
             } = bitview_traversable::split_metadata(&fragments);
             if let Some(rule) = period
@@ -179,8 +181,11 @@ impl<'a> SeriesRegistry<'a> {
             {
                 fragments.push(bitview_traversable::Fragment::Detail(rule.sentence));
             }
+            entry.period = period;
             entry.accumulation = accumulation;
             entry.unit = unit.map(|unit| interned_units.entry(unit).or_insert_with(|| Arc::from(unit)).clone());
+            entry.window = window;
+            entry.statistic = statistic;
             entry.priced = priced;
             if fragments.is_empty() {
                 continue;

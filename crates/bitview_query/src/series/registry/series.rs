@@ -1,6 +1,7 @@
 use std::sync::Arc;
 
 use bitview_primitives::{Accumulation, Index, SeriesName};
+use bitview_traversable::{PeriodRule, Statistic, Window};
 
 use super::SeriesEntry;
 
@@ -9,8 +10,14 @@ pub(super) struct Series<'a> {
     pub(super) description: Option<Arc<str>>,
     /// Its metadata's, set at the registry's build.
     pub(super) accumulation: Accumulation,
+    /// Its metadata's ([`ResolvedSeriesInfo::blocks`](super::ResolvedSeriesInfo::blocks)).
+    pub(super) period: Option<PeriodRule>,
     /// Its metadata's unit, in place of its value type's.
     pub(super) unit: Option<Arc<str>>,
+    /// Its metadata's ([`ResolvedSeriesInfo::window`](super::ResolvedSeriesInfo::window)).
+    pub(super) window: Option<Window>,
+    /// Its metadata's.
+    pub(super) statistic: Option<Statistic>,
     /// Whether its metadata says its values rest on the price, or don't ([`Self::is_priced`]).
     pub(super) priced: Option<bool>,
     /// The aliases answering as this id, sorted, set at the registry's build.
@@ -24,7 +31,10 @@ impl Default for Series<'_> {
             entries: Vec::new(),
             description: None,
             accumulation: Accumulation::UNDECLARED,
+            period: None,
             unit: None,
+            window: None,
+            statistic: None,
             priced: None,
             aliases: Box::default(),
         }

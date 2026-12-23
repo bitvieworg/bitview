@@ -14,6 +14,7 @@ where
     T: ComputedVecValue + JsonSchema,
 {
     /// Per PH/s of hash rate per day, where one PH/s is 10^15 hashes per second.
+    #[traversable(window = Days(1))]
     pub value: PerBlock<T, State, M>,
     /// Running all-time low of the per-PH/s series, skipping zero and null values;
     /// null until the first positive value exists.

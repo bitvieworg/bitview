@@ -13,15 +13,27 @@ pub trait PeriodWord: Clone + Copy + Send + Sync + 'static {
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub struct PeriodRule {
     pub accumulation: Accumulation,
+    pub blocks: Blocks,
     /// Ends the description of every series the word is given to.
     pub sentence: &'static str,
+}
+
+/// Which of its blocks a period's value is of.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum Blocks {
+    First,
+    Last,
+    Highest,
+    Lowest,
+    /// All of them together: their sum, their median, their rate.
+    All,
 }
 
 /// A word whose value for a period is the one at the period's last block.
 pub trait AtLastBlock: PeriodWord {}
 
 macro_rules! words {
-    ($($(#[$doc:meta])* $word:ident: $accumulation:ident, $sentence:literal;)+) => {
+    ($($(#[$doc:meta])* $word:ident: $accumulation:ident, $blocks:ident, $sentence:literal;)+) => {
         $(
             $(#[$doc])*
             #[derive(Clone, Copy, Debug)]
@@ -30,6 +42,7 @@ macro_rules! words {
             impl PeriodWord for $word {
                 const RULE: PeriodRule = PeriodRule {
                     accumulation: Accumulation::$accumulation,
+                    blocks: Blocks::$blocks,
                     sentence: $sentence,
                 };
             }
@@ -39,22 +52,22 @@ macro_rules! words {
 
 words! {
     /// Amounts that add up: a period is the sum of its blocks.
-    Total: Flow, "At time-period indexes, the total over the period.";
+    Total: Flow, All, "At time-period indexes, the total over the period.";
     /// Something that holds at each block (a price, a supply, a ratio, a trailing window): a period
     /// is its last block. Never a figure of one block's own contents: the last block's median isn't
     /// the day's.
-    State: Level, "At time-period indexes, the value at the last block at or before the period's end.";
+    State: Level, Last, "At time-period indexes, the value at the last block at or before the period's end.";
     /// A running total since the start of the chain: a state whose differences are amounts.
-    RunningTotal: Cumulative, "At time-period indexes, the value at the last block at or before the period's end.";
+    RunningTotal: Cumulative, Last, "At time-period indexes, the value at the last block at or before the period's end.";
     /// A period is the highest of its blocks.
-    Highest: Level, "At time-period indexes, the highest of the period's blocks.";
+    Highest: Level, Highest, "At time-period indexes, the highest of the period's blocks.";
     /// A period is the lowest of its blocks.
-    Lowest: Level, "At time-period indexes, the lowest of the period's blocks.";
+    Lowest: Level, Lowest, "At time-period indexes, the lowest of the period's blocks.";
     /// Where a period begins: its opening price, its date, its first block.
-    Start: Level, "At time-period indexes, the value at the period's start.";
+    Start: Level, First, "At time-period indexes, the value at the period's start.";
     /// What the blocks' values don't give (a median, different addresses): each period is worked out
     /// over everything in it, and only the periods worked out are published.
-    Whole: Level, "At time-period indexes, worked out over the whole period.";
+    Whole: Level, All, "At time-period indexes, worked out over the whole period.";
 }
 
 impl AtLastBlock for State {}

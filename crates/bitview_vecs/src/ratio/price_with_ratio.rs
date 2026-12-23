@@ -19,7 +19,8 @@ pub struct PriceWithRatio<M: StorageMode = Rw> {
     /// Spot price divided by the price described above. Unless that description says otherwise, it is
     /// computed from cent-precision prices: null while that price rounds to zero (2010), approximate
     /// while prices are a few cents.
-    #[traversable(priced)]
+    // (The block's own price over it, whatever that price is averaged over.)
+    #[traversable(priced, window = None)]
     #[traversable(flatten, rename = "ratio")]
     #[traversable(lead = leads::PRICE_RATIO)]
     pub relative: RatioPerBlock<PriceRatio, State, M, Multiple>,

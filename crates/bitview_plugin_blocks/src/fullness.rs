@@ -47,6 +47,7 @@ pub struct Fullness {
     /// Mean fullness (block weight as a share of the 4,000,000-weight-unit consensus limit) of
     /// the blocks in a trailing window, each block weighted equally.
     #[traversable(lead = "Block fullness: how full blocks were, on average.")]
+    #[traversable(statistic = Average)]
     avg: Windows<LazyPercentPerBlock<PartsPerMillion32, State>>,
     /// Fullness (block weight as a share of the 4,000,000-weight-unit consensus limit) of the
     /// blocks in a trailing window.

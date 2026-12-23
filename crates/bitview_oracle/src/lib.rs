@@ -31,7 +31,7 @@ mod stencil;
 mod tests;
 mod window;
 
-pub use accuracy::{MEASURED_TO, WorstError, worst_error};
+pub use accuracy::{MEASURED_TO, WorstError, worst_errors};
 pub use config::{Config, START_HEIGHT_FAST, START_HEIGHT_SLOW};
 pub use filter::{PaymentFilter, Skip, Tally};
 pub use histogram::Histogram;
