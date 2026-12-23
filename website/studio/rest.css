@@ -4124,7 +4124,7 @@ svg.plot {
 }
 
 @media (hover: none) {
-  .shelf-more,
+  .shelf-head .shelf-more,
   .tile .tile-more {
     opacity: 1;
   }
