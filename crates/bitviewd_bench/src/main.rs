@@ -1,9 +1,9 @@
 use benchmark::Benchmark;
-use bitview::{Config, ImportContext, RunConfig, UpdateContext, raise_fd_limit};
+use bitview::{Config, ImportContext, Progress, RunConfig, UpdateContext, raise_fd_limit};
 use bitview_default::DefaultPlugins;
 use bitview_error::Result;
 use bitview_exit::Exit;
-use bitview_logger::init;
+use bitview_logger::{LevelFilter, init_with_default_level};
 use std::process::ExitCode;
 use tracing::{info, warn};
 use vecdb::Budgeted;
@@ -29,7 +29,8 @@ fn run() -> Result<()> {
         "skip-serial-recompute",
         "End after the timed sync, without the serial recompute",
     )])?;
-    init(config.logs_path()?.as_deref())?;
+    // The indexer's line every 100 blocks, which `progress.csv` keeps.
+    init_with_default_level(config.logs_path()?.as_deref(), LevelFilter::DEBUG)?;
     if let Err(error) = raise_fd_limit() {
         warn!("Can't raise the open-file limit: {error}");
     }
@@ -60,7 +61,7 @@ fn run() -> Result<()> {
 
     benchmark.measure(
         ImportContext::new(&data_path, &exit),
-        UpdateContext::new(&exit),
+        UpdateContext::new(&exit, &Progress::default()),
         !skip_serial_recompute,
         |context| DefaultPlugins::import(context, &reader),
     )?;

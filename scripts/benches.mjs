@@ -1,16 +1,17 @@
 #!/usr/bin/env bun
 // Reads benches/ and writes website/benchmarks/data.js, what the Benchmarks page shows of it, baked into the site so the
 // page reads nothing else: each run's figures, and only the runs it opens on (one a machine) with their curves and disk
-// breakdown, within BUDGET gzipped.
-//   bun scripts/benches.mjs [DIR]           rewrites it from DIR (DIR: a repo's benches/, by default this one's)
-//   bun scripts/benches.mjs --check [DIR]   exits 1 when it isn't what DIR's recordings give, or is over BUDGET
+// breakdown, within BUDGET gzipped. And crates/bitview/src/whole_chain.csv, what a first sync's "minutes left" is
+// measured against.
+//   bun scripts/benches.mjs [DIR]           rewrites both from DIR (DIR: a repo's benches/, by default this one's)
+//   bun scripts/benches.mjs --check [DIR]   exits 1 when one isn't what DIR's recordings give, or is over BUDGET
 // The posting step (brain bench-20261120/post.mjs) runs it on every post; anything else that changes benches/ runs it
 // too, the pre-commit hook checks it, and so does each landing. A run's version is its commit's release tag and a
 // counted run's build order its commit's time, both read from the repo's git (GIT_DIR, in a tree without .git): a
 // counted run of a commit the repo lacks fails the run, and a new release tag leaves data.js stale until this runs.
 // post.mjs imports how a recording is read (`read`, `partial`, RUN_FILES), so the file is written only when this is the
 // script run.
-import { existsSync, readdirSync, readFileSync, writeFileSync } from "node:fs";
+import { existsSync, readdirSync, readFileSync } from "node:fs";
 import { join, relative } from "node:path";
 import { isFull, indexedAt, lastIndexed, order, poolOf, reached, round, shown, thin } from "../website/benchmarks/runs.js";
 
@@ -341,14 +342,27 @@ const shownCapacity = (r) => ({ label: r.label, revision: r.revision, dirty: r.d
 /** website/benchmarks/data.js's text: a module, so the page's modules block preloads it in every browser. */
 const dataText = ({ capacityOnly, machines, ...git }) =>
   `// Written by scripts/benches.mjs from benches/: run it, never edit this.\nexport default {"capacity_only":${JSON.stringify(capacityOnly)},"machines":[${machines.map((m) => `\n{"name":${JSON.stringify(m.name)},"skipped":${JSON.stringify(m.skipped)},"capacity":${list(m.capacity.map(shownCapacity))},"runs":${list(m.runs.map((r) => shownRun(r, r === shown(m.runs), git)))}}`).join(",")}\n]};\n`;
+/** The newest full sync, `height,seconds` every 20,000 blocks to the last it indexed, then `0,` and its end. */
+function wholeChain(machines) {
+  const run = machines.flatMap((m) => m.runs.filter(isFull)).sort(byTime).at(-1), { times, values } = run.samples.height;
+  const last = times.findLastIndex((t) => t < run.indexingEnd_s);
+  const rows = times.map((t, i) => [values[i], t]).filter(([height], i) => i === last || (i < last && height % 20_000 === 0));
+  return [...rows, [0, run.duration_s]].map(([height, t]) => `${height},${t.toFixed(1)}\n`).join("");
+}
 
 if (import.meta.main) {
   const args = process.argv.slice(2), check = args.includes("--check");
   const root = args.find((a) => a !== "--check") ?? join(import.meta.dir, "../benches");
   const benches = build(root), data = dataText(benches), gzipped = Bun.gzipSync(data, { level: 9 }).length, size = (n) => `${n.toLocaleString("en-US")} B`;
-  const path = join(root, "../website/benchmarks/data.js"), stale = check && (!existsSync(path) || readFileSync(path, "utf8") !== data);
-  if (!check) writeFileSync(path, data);
-  if (stale) console.error(`${path} is stale: run bun scripts/benches.mjs`);
+  let stale = false;
+  for (const [name, text] of [["website/benchmarks/data.js", data], ["crates/bitview/src/whole_chain.csv", wholeChain(benches.machines)]]) {
+    const path = join(root, "..", name);
+    if (!check) await Bun.write(path, text);
+    else if (!existsSync(path) || readFileSync(path, "utf8") !== text) {
+      stale = true;
+      console.error(`${path} is stale: run bun scripts/benches.mjs`);
+    }
+  }
   console.log(`website/benchmarks/data.js: ${size(data.length)}, ${size(gzipped)} gzipped (budget ${size(BUDGET)})`);
   if (gzipped > BUDGET) console.error(`website/benchmarks/data.js is ${size(gzipped - BUDGET)} over its gzipped budget: bake less of each run (dataText)`);
   if (stale || gzipped > BUDGET) process.exit(1);

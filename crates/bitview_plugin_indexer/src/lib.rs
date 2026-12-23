@@ -545,7 +545,8 @@ impl Indexer {
         self.stores.wait_for_compaction()
     }
 
-    fn index_inner(&mut self, exit: &Exit) -> Result<()> {
+    fn index_inner(&mut self, context: UpdateContext<'_>) -> Result<()> {
+        let exit = context.exit();
         let reader = self.reader.clone();
         reader.check_source()?;
 
@@ -658,6 +659,7 @@ impl Indexer {
         // and final drain+checkpoint so Ctrl+C breaks cleanly and persists live UTXOs instead of
         // letting the shutdown thread exit before drain runs (which would lose checkpoint progress).
         let cuckoo_exit_lock = stores.has_cuckoo_utxos().then(|| exit.lock());
+        let h2i_deferred = stores.is_h2i_deferred();
 
         for block in blocks {
             if cuckoo_exit_lock.is_some() && exit.is_shutting_down() {
@@ -677,8 +679,16 @@ impl Indexer {
             let height = block.height();
             debug_assert_eq!(lengths.height, height);
 
+            if h2i_deferred {
+                context.progress().set(*height, *end);
+            }
             if unlikely(height.is_multiple_of(100)) {
-                info!("Indexing block {height}...");
+                // (A walk over the whole chain has its own line every ten seconds, not 9,000 of these.)
+                if h2i_deferred {
+                    debug!("Indexing block {height}...");
+                } else {
+                    info!("Indexing block {height}...");
+                }
             }
 
             vecs.blocks.position.push(block.position());
@@ -754,6 +764,11 @@ impl Indexer {
         }
 
         drop(readers);
+
+        // (Every start then says that it computes, not only one that read the whole chain.)
+        if lengths.height > end {
+            context.progress().set(*end, *end);
+        }
 
         if pending_blocks == 0
             && !self.stores.is_serving_deferred()
@@ -921,6 +936,6 @@ impl ComputePlugin for Indexer {
         (): Self::Dependencies<'_>,
         context: UpdateContext<'_>,
     ) -> Result<()> {
-        self.index_inner(context.exit())
+        self.index_inner(context)
     }
 }

@@ -1,13 +1,14 @@
 #![doc = include_str!("../README.md")]
 
+#[cfg(feature = "full-api")]
+use std::sync::mpsc::sync_channel;
 use std::{
     io,
     path::Path,
-    thread::sleep,
+    sync::mpsc::channel,
+    thread::{self, sleep},
     time::{Duration, Instant},
 };
-#[cfg(feature = "full-api")]
-use std::{sync::mpsc::sync_channel, thread};
 
 use bitview_query::AsyncQuery;
 use bitview_server::{Server, ServerConfig};
@@ -34,8 +35,9 @@ mod bootstrap;
 mod config;
 mod paths;
 mod update;
+mod whole_chain;
 
-pub use bitview_plugin::{ImportContext, UpdateContext};
+pub use bitview_plugin::{ImportContext, Progress, UpdateContext};
 pub use bitview_query::{Error, QueryPluginSet, Result};
 pub use bitview_server::set_build;
 pub use bootstrap::bootstrap;
@@ -148,14 +150,21 @@ where
     client.insist();
     Budgeted::init_global(cache_budget)?;
     let import_context = ImportContext::new(&server.data_path, &exit);
-    let update_context = UpdateContext::new(&exit);
+    let progress = Progress::default();
+    let update_context = UpdateContext::new(&exit, &progress);
 
-    info!(target: NOW, "Loading the data, then the blocks since the last run");
-    let mut plugins = bootstrap(
-        import_context,
-        |context| import(context, &reader),
-        update_context,
-    )?;
+    info!(target: NOW, "Loading the data, then reading the blocks it doesn't have yet");
+    let mut plugins = thread::scope(|scope| {
+        // Dropped with the bootstrap's end, which ends the telling.
+        let (_running, over) = channel::<()>();
+        let (progress, exit, is_mainnet) = (&progress, &exit, reader.chain().is_mainnet());
+        scope.spawn(move || whole_chain::tell(progress, is_mainnet, &over, exit));
+        bootstrap(
+            import_context,
+            |context| import(context, &reader),
+            update_context,
+        )
+    })?;
 
     // Only the chain and price reads use the mempool: without them no driver runs.
     #[cfg(feature = "full-api")]

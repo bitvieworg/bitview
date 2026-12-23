@@ -6,6 +6,7 @@ mod plugin;
 mod plugin_data;
 mod plugin_id;
 mod plugin_set;
+mod progress;
 mod storage;
 mod update_context;
 
@@ -18,6 +19,7 @@ pub use plugin::Plugin;
 pub use plugin_data::PluginData;
 pub use plugin_id::PluginId;
 pub use plugin_set::{BootstrapAction, ComputePluginSet, PluginSet};
+pub use progress::Progress;
 pub use storage::PluginStorage;
 pub use update_context::UpdateContext;
 
