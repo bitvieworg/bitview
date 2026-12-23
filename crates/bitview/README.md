@@ -16,7 +16,7 @@ serving. It never selects a composition: the official one lives in
 ## Lifecycle
 
 The server's address opens before anything that can take long or fail. Until the site is
-there it answers with the last line logged to the target `bitview_logger::NOW`, which says
+there it answers with the last message logged to the target `bitview_logger::NOW`, which says
 what the start waits for or does: a page to a browser, the API's 503 `state_updating` to a
 program. The same listener then serves the site. A node, a login or block files that aren't
 there are looked for again every five seconds, by settings read anew each time. What ends the

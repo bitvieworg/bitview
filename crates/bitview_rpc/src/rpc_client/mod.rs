@@ -20,7 +20,7 @@ pub use inner::ClientInner;
 pub use mempool_state::{MempoolObservation, MempoolState};
 pub use responses::{GetBlockHeaderVerbose, GetChainTip};
 
-/// The target of the lines that say what a wait is for: `bitview_logger::NOW`, whose last line the server's address
+/// The target of the lines that say what a wait is for: `bitview_logger::NOW`, whose last message the server's address
 /// answers with while it starts.
 const NOW: &str = "now";
 

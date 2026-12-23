@@ -53,6 +53,7 @@ pub fn recent(from: Option<u64>) -> Recent {
 /// What the server waits for or is busy with.
 #[derive(Clone)]
 pub struct Now {
+    /// The line's message: the log shows its fields after it.
     pub text: String,
     /// How much of it is done, from 0 to 1, where the line says so.
     pub share: Option<f64>,
@@ -79,15 +80,15 @@ static TAIL: LazyLock<Mutex<Tail>> = LazyLock::new(|| {
     })
 });
 
-/// Keeps a line just logged, its text cut to `MAX_TEXT`.
-pub fn push(time: Timestamp, level: Level, is_now: bool, share: Option<f64>, mut text: String) {
+/// Keeps a line just logged, its text cut to `MAX_TEXT`, and what it says the server is busy with, if it does.
+pub fn push(time: Timestamp, level: Level, mut text: String, now: Option<Now>) {
     if text.len() > MAX_TEXT {
         text.truncate(text.floor_char_boundary(MAX_TEXT - '…'.len_utf8()));
         text.push('…');
     }
     let mut tail = TAIL.lock();
-    if is_now {
-        tail.now = Now { text: text.clone(), share };
+    if let Some(now) = now {
+        tail.now = now;
     }
     let seq = tail.next;
     tail.next += 1;

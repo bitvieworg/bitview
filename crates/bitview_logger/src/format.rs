@@ -57,7 +57,7 @@ const fn status_color(status: u64) -> &'static str {
 /// An event's fields, read once for every place the event is written.
 #[derive(Default)]
 pub struct Fields {
-    message: String,
+    pub message: String,
     fields: String,
     method: Option<String>,
     status: Option<u64>,

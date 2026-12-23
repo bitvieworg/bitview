@@ -660,6 +660,9 @@ impl Indexer {
         // letting the shutdown thread exit before drain runs (which would lose checkpoint progress).
         let cuckoo_exit_lock = stores.has_cuckoo_utxos().then(|| exit.lock());
         let h2i_deferred = stores.is_h2i_deferred();
+        if h2i_deferred {
+            context.progress().begin(*starting_lengths.height);
+        }
 
         for block in blocks {
             if cuckoo_exit_lock.is_some() && exit.is_shutting_down() {

@@ -20,8 +20,8 @@ a jump in `seq` shows lines that left memory before it asked.
 ## Environment variables
 
 - `LOG` - log level (default: `info` in release, `debug` in dev). Example: `LOG=debug bitviewd`. The
-  lines of the target `NOW` stay at every level: `now` gives the last, which the server's address
-  answers with while it starts
+  lines of the target `NOW` stay at every level: `now` gives the last one's message, which the
+  server's address answers with while it starts
 - `RUST_LOG` - comma-separated `target=level` directives with an optional default level; replaces
   `LOG` and every default filter
 

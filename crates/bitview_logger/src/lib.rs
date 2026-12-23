@@ -15,8 +15,8 @@ use tracing_subscriber::{
     util::SubscriberInitExt,
 };
 
-/// The target of a line that says what the server waits for or is busy with: [`now`] keeps the last, with how much of it
-/// is done where the line has that as `internal.share` (0 to 1), which its text leaves out.
+/// The target of a line that says what the server waits for or is busy with: [`now`] keeps the last one's message, without
+/// the fields the log shows after it, and how much of it is done where the line has that as `internal.share` (0 to 1).
 pub const NOW: &str = "now";
 
 mod file;

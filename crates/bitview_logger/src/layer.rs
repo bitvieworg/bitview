@@ -13,7 +13,7 @@ use crate::{
     file::LogFile,
     format::{Fields, GRAY, WITH_TARGET, level_color, level_str, paint},
     retention::delete_old_daily,
-    tail,
+    tail::{self, Now},
 };
 
 type Hook = dyn for<'a> Fn(&Event<'a>) + Send + Sync;
@@ -80,7 +80,8 @@ impl<S: Subscriber> Layer<S> for Logger {
                 file.write(now.as_second(), &time[..10], *meta.level(), &line),
             );
         }
-        tail::push(now, *meta.level(), meta.target() == NOW, fields.share, text);
+        let busy = (meta.target() == NOW).then_some(Now { text: fields.message, share: fields.share });
+        tail::push(now, *meta.level(), text, busy);
     }
 }
 
