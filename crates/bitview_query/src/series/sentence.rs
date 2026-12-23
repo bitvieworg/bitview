@@ -28,7 +28,7 @@ pub struct Figure {
     /// The last block it holds data of.
     pub height: Height,
     /// What it is: the first paragraph of the series' description.
-    pub meaning: Option<Arc<str>>,
+    meaning: Option<Arc<str>>,
     parsed: Value,
     value_type: Cow<'static, str>,
     unit: Option<Arc<str>>,
