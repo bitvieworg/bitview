@@ -52,9 +52,8 @@ const _REFUSE_MS = 600_000;
 /** A cache may reuse an `immutable` answer unasked: its server's name is neither followed nor expected. */
 const _cacheKeeps = (/** @type {Headers} */ headers) =>
   !!(headers.get('CDN-Cache-Control') ?? headers.get('Cache-Control'))?.includes('immutable');
-/** A failed GET's first wait before it's asked again (doubling after), and how long after the call a retry may start. */
+/** A failed GET's first wait before it's asked again (doubling after). */
 const _RETRY_FIRST_MS = 1_000;
-const _RETRY_WITHIN_MS = 60_000;
 
 /**
  * Resolves after `ms` or as the device comes back online, whichever is first, or rejects with the signal's reason
@@ -495,20 +494,20 @@ class BitviewClientBase {
   /**
    * A failure from 502 up, or no answer, is asked again: after 1 s, doubling and jittered so pages that met one outage
    * come back apart, never sooner than the server's `Retry-After` (in seconds), at once when the device comes back
-   * online, while the next try starts within 60 s of the call.
+   * online, while the next try starts `within` ms of the call (0: asked once, default 60,000).
    * Then the last failure is thrown.
    * @param {string} path
-   * @param {{ signal?: AbortSignal, cache?: boolean, etag?: string | null }} [options]
+   * @param {{ signal?: AbortSignal, cache?: boolean, etag?: string | null, within?: number }} [options]
    * @returns {Promise<Response>}
    */
-  async get(path, { signal, cache = true, etag } = {}) {
+  async get(path, { signal, cache = true, etag, within = 60_000 } = {}) {
     /** @type {RequestInit} */
     const init = {};
     // Let browsers manage HTTP revalidation; explicit validators bypass their HTTP cache.
     const revalidate = cache && etag && typeof location === 'undefined';
     if (revalidate) init.headers = { 'If-None-Match': etag };
     if (!cache) init.cache = 'no-store';
-    const last = performance.now() + _RETRY_WITHIN_MS;
+    const last = performance.now() + within;
     for (let wait = _RETRY_FIRST_MS; ; wait *= 2) {
       /** @type {Response | undefined} */
       let res;

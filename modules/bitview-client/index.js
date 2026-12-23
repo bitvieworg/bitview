@@ -902,8 +902,7 @@
  * @property {number} uptimeSeconds - Uptime in seconds
  * @property {Height} indexedHeight - Height of the last indexed block
  * @property {Height} computedHeight - Height of the last computed block (series)
- * @property {Height} tipHeight - Height of the Bitcoin node's chain tip, as the server last saw it (it looks for a new tip
- *   every second)
+ * @property {Height} tipHeight - Height of the Bitcoin node's chain tip, as the server last saw it
  * @property {Height} blocksBehind - Number of blocks behind the tip
  * @property {?string} nodeSilentSince - Since when the Bitcoin node answers none of the server's calls (ISO 8601): the time of the
  *   first, once it has waited 5 seconds. Null while it answers. Until it does again, `tip_height`
@@ -988,8 +987,8 @@
  * The server's last log lines, oldest first.
  *
  * @typedef {Object} Logs
- * @property {number} startedUnixMs - When this server process began its log, in Unix milliseconds: another than the last answer's shows the
- *   server restarted.
+ * @property {number} startedUnixMs - When this server process began its log, in Unix milliseconds: another than the last answer's is another
+ *   process, this server restarted or another server.
  * @property {LogLine[]} lines
  * @property {string} next - Where this answer ends: sent back as `after`, the lines since. `{started_unix_ms}-{seq}`, the process and the
  *   `seq` of the next line it will log; to pass back as it is, not to read.
@@ -1664,8 +1663,7 @@
  * @typedef {Object} SyncStatus
  * @property {Height} indexedHeight - Height of the last indexed block
  * @property {Height} computedHeight - Height of the last computed block (series)
- * @property {Height} tipHeight - Height of the Bitcoin node's chain tip, as the server last saw it (it looks for a new tip
- *   every second)
+ * @property {Height} tipHeight - Height of the Bitcoin node's chain tip, as the server last saw it
  * @property {Height} blocksBehind - Number of blocks behind the tip
  * @property {?string} nodeSilentSince - Since when the Bitcoin node answers none of the server's calls (ISO 8601): the time of the
  *   first, once it has waited 5 seconds. Null while it answers. Until it does again, `tip_height`
@@ -8350,7 +8348,7 @@ class BitviewClient extends BitviewClientBase {
   VERSION = "v0.14.0";
 
   /** The client's content stamp: the SHA-256 of `core.js`, then this file with this value empty, so any other byte of either changes it. */
-  static HASH = "f345649f531a9cacda0bff2eae13c4f4a9de8a67ced406c7d6af9e97380b7fb0";
+  static HASH = "35dfffb241f7762059ad87a423d106238eee6632bdee74b7b7ea79db4c120724";
 
   INDEXES = /** @type {const} */ ([
     "minute10",
@@ -9222,7 +9220,7 @@ class BitviewClient extends BitviewClientBase {
   /**
    * Sync status
    *
-   * How far the server's data is behind the Bitcoin chain: the last block it has indexed and the last one its node has seen. The server looks for a new block at its node every second, and no request asks the node. The two heights differ while a new block is being indexed; the answer is one snapshot. `node_silent_since` says since when the node answers nothing, null while it answers.
+   * How far the server's data is behind the Bitcoin chain: the last block it has indexed and the last one its node has seen. The server follows its node's tip by itself, and no request asks the node. The two heights differ while a new block is being indexed; the answer is one snapshot. `node_silent_since` says since when the node answers nothing, null while it answers.
    *
    * Endpoint: `GET /api/server/sync`
    * @param {object} [options]
@@ -9240,12 +9238,12 @@ class BitviewClient extends BitviewClientBase {
   /**
    * Logs
    *
-   * The server's last log lines, at most 1,000, oldest first: requests (status, method, path and duration; never who made them) and everything else it logs. To read on, send the answer's `next` back as `after`: the lines since, each once. A jump in `seq` shows lines that left memory before the next request; another `started_unix_ms` shows the server restarted (and its answer has every kept line). Answers are cached for a second.
+   * The server's last log lines, at most 1,000, oldest first: requests (status, method, path and duration; never who made them) and everything else it logs. To read on, send the answer's `next` back as `after`: the lines since, each once. A jump in `seq` shows lines that left memory before the next request; another `started_unix_ms` shows the server restarted, or another server answered, and that answer has every kept line. If an answer has a `bitview-origin` header, several servers share this address: send the next requests to the URL it names to stay on one. Answers are cached for a second.
    *
    * Endpoint: `GET /api/server/logs`
    *
    * @param {object} [options]
-   * @param {string} [options.after] - The last answer's `next`: only the lines since. From a process that's since restarted, or none, every kept line.
+   * @param {string} [options.after] - The last answer's `next`: only the lines since. With none, or one from another process, every kept line.
    * @param {AbortSignal} [options.signal]
    * @param {(value: Frozen<Logs>) => void} [options.onValue]
    * @param {boolean} [options.cache]
@@ -9573,7 +9571,7 @@ class BitviewClient extends BitviewClientBase {
   /**
    * Compute a formula over series
    *
-   * The result of a formula over series, such as `market_cap / realized_cap`, computed by the server: one value, or one per row. It reads the series, by their ids from `GET /api/series/search`, at one index and over one range (rows selected as `GET /api/series/{series}/{index}` selects them). Row by row: numbers, `+ - * / ^`, comparisons `< > <= >= == !=` (true or false; arithmetic reads true as 1; they don't chain: `(a < x) * (x < b)` is true where both hold), `abs`, `log`, `log10`, `sqrt`, `exp`, `min(a, b)`, `max(a, b)`, `sma(x, n)`, `lag(x, n)`, `change(x, n)` (`n` rows back; earlier rows are read for them), `cumsum(x)` (from the range's start), `cummax(x)` and `cummin(x)` (the highest or lowest since the series began). Or one value over the range: `sum`, `mean`, `median`, `min`, `max`, `first`, `last`, `count` (rows present and not false, so `count(x > 3)` counts the rows where it holds), `argmax` or `argmin` (the highest or lowest value, its row, and on a calendar index its date). Nulls stay null and are left out of reductions. Answers `{"value": …}`, or row by row `{"index", "start", "end", "data"}`. Examples: `count(price_close < realized_price)` on `day1` over 2024; `argmax(fees)` over a year of `height`; `market_cap / realized_cap` at a date; `(5896.5 - 7037.9) / 7037.9 * 100` (numbers alone need no index). Bounds: 1000 bytes, 64 terms, 10 levels of nesting, 8 series, and 3000000 units of work: rows read (earlier rows windows need included) × the formula's cost per row, where each number, series and operation costs 1 except ^ 16, exp 8, log 6, log10 6, sma 4, median 4, and each distinct series read adds 6 (40 for a series read through its decimals: 32-bit floats, and exact BTC sums).
+   * The result of a formula over series, such as `market_cap / realized_cap`, computed by the server: one value, or one per row. It reads the series, by their ids from `GET /api/series/search`, at one index and over one range (rows selected as `GET /api/series/{series}/{index}` selects them). Row by row: numbers, `+ - * / ^`, comparisons `< > <= >= == !=` (true or false; arithmetic reads true as 1; they don't chain: `(a < x) * (x < b)` is true where both hold), `abs`, `log`, `log10`, `sqrt`, `exp`, `min(a, b)`, `max(a, b)`, `sma(x, n)`, `lag(x, n)`, `change(x, n)` (`n` rows back; earlier rows are read for them), `cumsum(x)` (from the range's start), `cummax(x)` and `cummin(x)` (the highest or lowest since the series began). Or one value over the range: `sum`, `mean`, `median`, `min`, `max`, `first`, `last`, `count` (rows present and not false, so `count(x > 3)` counts the rows where it holds), `argmax` or `argmin` (the highest or lowest value, its row, and on a calendar index its date). The last row where a condition held: `argmax(cumsum(x > 3))`; its value is how many rows did, 0 for none. Nulls stay null and are left out of reductions. Answers `{"value": …}`, or row by row `{"index", "start", "end", "data"}`. Examples: `count(price_close < realized_price)` on `day1` over 2024; `argmax(fees)` over a year of `height`; `market_cap / realized_cap` at a date; `(5896.5 - 7037.9) / 7037.9 * 100` (numbers alone need no index). Bounds: 1000 bytes, 64 terms, 10 levels of nesting, 8 series, and 3000000 units of work: rows read (earlier rows windows need included) × the formula's cost per row, where each number, series and operation costs 1 except ^ 16, exp 8, log 6, log10 6, sma 4, median 4, and each distinct series read adds 6 (40 for a series read through its decimals: 32-bit floats, and exact BTC sums).
    *
    * Endpoint: `GET /api/series/compute`
    *
@@ -11212,7 +11210,7 @@ class BitviewClient extends BitviewClientBase {
   /**
    * Projected mempool block changes
    *
-   * What changed in one of the next blocks projected from the mempool since the copy you hold, whose `hash` you pass as `since`. `order` is the new block in order: each entry is either `[start, count]`, the client's transactions `start..start + count` kept in order, or a transaction in the same light shape as the block's, to place there, replacing what was known of its txid. Walk `order` once to rebuild, replace the cached `stats` with the response's, and evict what was cached for the txids in `removed`. Use the response `hash` as the next `since`; with `If-None-Match` an unchanged block answers 304. A `since` this server doesn't hold (aged out, another server's, or from before a restart) is answered from no copy, with `since` `"0"`: every entry is new and `removed` is empty, so replace the copy and drop what was cached for txids not in `order`.
+   * What changed in one of the next blocks projected from the mempool since the copy you hold, whose `hash` you pass as `since`. `order` is the new block in order: each entry is either `[start, count]`, the client's transactions `start..start + count` kept in order, or a transaction in the same light shape as the block's, to place there, replacing what was known of its txid. Walk `order` once to rebuild, replace the cached `stats` with the response's, and evict what was cached for the txids in `removed`. Use the response `hash` as the next `since`; with `If-None-Match` an unchanged block answers 304. A `since` this server doesn't hold (aged out, another server's, or from before a restart) is answered from no copy, with `since` `"0"`: every entry is new and `removed` is empty, so replace the copy and drop what was cached for txids not in `order`. If the block's answer had a `bitview-origin` header, several servers share this address: ask for the changes at the URL it names, the server that holds your copy.
    *
    * Endpoint: `GET /api/mempool-blocks/{index}/diff/{since}`
    *
