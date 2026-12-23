@@ -23,6 +23,7 @@ mod progress;
 
 pub use confirmed::ResolvedConfirmedTx;
 pub use info::ResolvedTransaction;
+pub use outspend::BATCH_OUTSPENDS;
 pub use kind::{KIND_TXS_PER_REQUEST, ResolvedKindTxs};
 
 impl Query {
@@ -123,6 +124,26 @@ impl Query {
             merkle: merkle_path(&txids, pos),
             pos,
         })
+    }
+
+    /// [`Self::resolve_tx_outputs`] of each, their pages asked for together first.
+    fn resolve_txs_outputs(
+        &self,
+        txids: &[Txid],
+        pin: &SafeLengths,
+    ) -> Result<Vec<Result<OutputRange>>> {
+        if txids.len() > 1 {
+            let (stores, vecs) = (self.indexer().stores(), self.indexer().vecs());
+            let mut found = Vec::with_capacity(txids.len());
+            for txid in txids {
+                found.extend(stores.tx_index(&TxidPrefix::from(txid))?);
+            }
+            found.sort_unstable();
+            let rows: Vec<usize> = found.iter().map(|tx| tx.to_usize()).collect();
+            vecs.transactions.txid.prefetch_all_at(&rows);
+            self.indexer().output_ranges(pin.lengths()).prefetch_all(found);
+        }
+        Ok(txids.iter().map(|txid| self.resolve_tx_outputs(txid, pin)).collect())
     }
 
     /// Verifies that the `.blk` transaction hash matches `requested`. On mismatch, checks

@@ -184,6 +184,8 @@ fn limits(
     for (key, cap) in [
         ("address_unspent_outputs", max_utxos),
         ("txids_per_request", crate::params::MAX_TXIDS),
+        ("outspends_txids_per_request", super::transactions::MAX_OUTSPENDS_TXIDS),
+        ("outspends_per_request", bitview_query::BATCH_OUTSPENDS),
         ("kind_txs_per_request", bitview_query::KIND_TXS_PER_REQUEST),
         ("broadcast_body_bytes", super::broadcast::MAX_BODY_BYTES),
     ] {

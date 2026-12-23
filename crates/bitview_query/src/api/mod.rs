@@ -36,6 +36,9 @@ pub use mining::ResolvedPoolBlocks;
 pub use oracle::{ORACLE_PAYMENTS_CHUNK, ResolvedOracleBlocks};
 pub use price::ResolvedHistoricalPrice;
 pub use silent_payments::{BlindbitBlock, BlindbitOutputs};
-pub use tx::{KIND_TXS_PER_REQUEST, ResolvedConfirmedTx, ResolvedKindTxs, ResolvedTransaction};
+pub use tx::{
+    BATCH_OUTSPENDS, KIND_TXS_PER_REQUEST, ResolvedConfirmedTx, ResolvedKindTxs,
+    ResolvedTransaction,
+};
 pub use urpd::ResolvedUrpd;
 pub use utxo_set::UtxoSetPoint;

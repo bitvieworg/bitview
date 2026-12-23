@@ -873,6 +873,8 @@ async function run() {
       prefix: [..."0123456789abcdef"],
       block_count: [1, 144],
       max_txs: [1, 100],
+      // Several at once: spent and unspent, pending, unknown, and not a txid.
+      txids: [[paid.txid, tipBlock.tx[0].txid, pending, tip, "nonsense"].join(",")],
       q: ["price", "fee rate"],
       kind: ["p2pk", "coinjoin", "post_quantum_script", "nonsense"],
       // /api/txs/kind/{kind}'s positions; negative ones count from the end.
