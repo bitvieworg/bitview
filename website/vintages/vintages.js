@@ -269,6 +269,7 @@ touched(room.second.canvas, (x, y) => room.bands.hit(x, y), (y) => { const down 
 const along = (/** @type {number} */ x, /** @type {boolean} */ first) => told && go(Math.max(told.year === running ? told.year.begins : told.year.ends, clock(story.scale(curve, told.days).time(x))), first);
 finger(curve, { slide: along, tap: (x) => along(x, true) });
 document.querySelectorAll(".today").forEach((b) => b.addEventListener("click", () => go(now, true)));
+addEventListener("touchstart", () => {}, { passive: true }); // Safari takes a button that appears under a slide (Today) for a hover and swallows the next tap, but not on a page that hears touches
 
 // The same years as links, for the keyboard and screen readers
 $(".years").innerHTML = years.map((y) => `<a href="?year=${y.year}">${y.year}</a>`).join("");
