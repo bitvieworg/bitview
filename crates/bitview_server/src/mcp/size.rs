@@ -2,7 +2,7 @@
 //! that reads the next ones.
 //!
 //! The rows are the entries of an answer's outermost lists. A page holds the same rows of each, as many as fit, so
-//! lists side by side still match. A list of a few small entries (a table's column names) is on every page.
+//! lists side by side still match. A table's `columns` are on every page, and so is a list of a few small entries.
 
 use std::borrow::Cow;
 
@@ -95,7 +95,13 @@ impl<'a> Node<'a> {
         match json.as_bytes()[0] {
             b'{' => {
                 let fields = parsed::<IndexMap<String, &RawValue>>(json).into_iter();
-                Self::Object(fields.map(|(name, value)| (name, Self::open(value.get(), room, from_end))).collect())
+                let opened = |(name, value): (String, &'a RawValue)| {
+                    // (Rows without their columns' names say nothing.)
+                    let is_whole = name == "columns";
+                    let part = if is_whole { Self::Text(value.get().into()) } else { Self::open(value.get(), room, from_end) };
+                    (name, part)
+                };
+                Self::Object(fields.map(opened).collect())
             }
             b'[' => {
                 let rows = parsed::<Vec<&RawValue>>(json);

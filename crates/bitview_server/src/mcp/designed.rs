@@ -12,15 +12,12 @@ use std::{
 
 use axum::http::StatusCode;
 use bitview_primitives::{Date, Index};
-use bitview_query::{Figure, Formula, grouped};
-use bitview_api::SeriesData;
+use bitview_query::{Figure, Formula, grouped, row_key, row_key_name};
+use bitview_api::RangeIndex;
 use bitview_primitives::{Timestamp, chain};
 use futures_util::future::try_join_all;
 use indexmap::IndexMap;
-use serde::{
-    Deserialize, Serialize, Serializer,
-    ser::{SerializeMap, SerializeSeq},
-};
+use serde::{Deserialize, Serialize, Serializer};
 use serde_json::{
     Map, Value, from_str, json,
     value::{RawValue, to_raw_value},
@@ -277,7 +274,8 @@ pub static TOOLS: [Tool; 11] = [
         description: "Bitcoin: Values of one or more on-chain metrics by their ids from `search`, on one index: the \
                       row `at` a block or date, a `start`/`end` range, the `last` N rows, or the latest row when none \
                       is given. Returns columns and rows, one row per block, period or epoch, keyed by its date or \
-                      height, with each series' unit, the block the values are as of and a chart link. The latest \
+                      height, with what each series measures, the last row when it isn't over yet (`unfinished`), the block \
+                      the values are as of and a chart link. The latest \
                       `price` follows payments on the chain and can trail the exchanges after a sudden jump.",
         arguments: &[
             &[
@@ -912,7 +910,7 @@ impl Point<'_> {
 /// (a table, a bundle).
 struct Answer<A = Box<RawValue>> {
     answer: A,
-    /// Each series' value type, by its id.
+    /// What each column of a table holds, by its name.
     unit: Option<Map<String, Value>>,
     /// The rows `compute` read, in words.
     range: Option<String>,
@@ -1198,7 +1196,7 @@ async fn fetch(state: &Call<'_>, id: &str) -> Result<String, Failure> {
                 "accumulation": accumulation,
             });
             let latest = match Index::try_from(index) {
-                Ok(index) => state.figure(key, index, -1).await,
+                Ok(index) => state.figure(key, index, RangeIndex::Int(-1)).await,
                 Err(error) => Err(error.to_string()),
             };
             let (text, cite) = match &latest {
@@ -1298,25 +1296,22 @@ async fn get_series(state: &Call<'_>, args: &Args) -> Result<String, Failure> {
     let mut query = selection(state, args, index, Some(MAX_ROWS)).await?;
     query.insert("series".to_owned(), ids.join(",").into());
     query.insert("index".to_owned(), index.name().into());
-    let (path, got) = state.reply("get_series_bulk", &query).await?;
+    let (path, got) = state.reply("get_series_table", &query).await?;
     let height = got.as_of;
     let data = got.canonical.clone().unwrap_or(path);
-    let answers = serde_json::from_slice::<Vec<SeriesData<&RawValue>>>(&got.body).map_err(invalid_json)?;
-    let (start, end) = answers.first().map_or((0, 0), |answer| (answer.start, answer.end));
-    capped(args.tool, index, start, end)?;
-    let unit = ids
-        .iter()
-        .zip(&answers)
-        .map(|(id, answer)| (id.clone(), Value::from(answer.value_type.clone())))
-        .collect::<Map<_, _>>();
-    let figure = match ids.as_slice() {
+    let mut table = serde_json::from_slice::<Table>(&got.body).map_err(invalid_json)?;
+    capped(args.tool, index, table.rows.len())?;
+    let figure = match (ids.as_slice(), table.rows.as_slice()) {
         // The call itself answered, so a failed read only leaves the cite without the value's sentence.
-        [id] if end - start == 1 => state.figure(id, index, start as i64).await.ok(),
+        ([id], [row]) => match first_cell(row) {
+            Some(at) => state.figure(id, index, at).await.ok(),
+            None => None,
+        },
         _ => None,
     };
-    let columns = answers.into_iter().map(|answer| answer.data).collect();
+    let unit = mem::take(&mut table.unit);
     Answer {
-        answer: table(index, start, &ids, columns),
+        answer: table,
         unit: Some(unit),
         range: None,
         height,
@@ -1353,12 +1348,12 @@ async fn compute(state: &Call<'_>, args: &Args) -> Result<String, Failure> {
     let (path, got) = state.reply("compute_series", &query).await?;
     let height = got.as_of;
     let data = got.canonical.clone().unwrap_or(path);
-    let names = ["value".to_owned()];
     let (answer, value) = match index.filter(|_| formula.is_column()) {
         Some(index) => {
             let column = serde_json::from_slice::<Column>(&got.body).map_err(invalid_json)?;
-            capped(args.tool, index, column.start, column.end)?;
-            (Computed::Column(table(index, column.start, &names, vec![column.data])), None)
+            capped(args.tool, index, column.data.len())?;
+            let rows = (column.start..).map(|row| row_key(index, row)).zip(column.data).collect();
+            (Computed::Column { columns: [row_key_name(index), "value"], rows }, None)
         }
         None => {
             let answer = got.json()?;
@@ -1399,11 +1394,30 @@ fn rows_asked(args: &Args, unasked: &str) -> String {
     }
 }
 
+/// The table the API answers, passed on but for its `unit`, which the envelope carries.
+#[derive(Deserialize, Serialize)]
+struct Table<'a> {
+    #[serde(borrow)]
+    columns: &'a RawValue,
+    rows: Vec<&'a RawValue>,
+    #[serde(skip_serializing)]
+    unit: Map<String, Value>,
+    unfinished: &'a RawValue,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    note: Option<String>,
+}
+
+/// The point a table's row is named by.
+fn first_cell(row: &RawValue) -> Option<RangeIndex> {
+    let cells = from_str::<Vec<&RawValue>>(row.get()).ok()?;
+    let name = cells.first()?.get().trim_matches('"');
+    serde_json::from_value(name.into()).ok()
+}
+
 /// A row-by-row formula's answer, `{index, start, end, data}`.
 #[derive(Deserialize)]
 struct Column<'a> {
     start: usize,
-    end: usize,
     #[serde(borrow)]
     data: Vec<&'a RawValue>,
 }
@@ -1419,13 +1433,13 @@ struct Single<'a> {
 #[derive(Serialize)]
 #[serde(untagged)]
 enum Computed<'a> {
-    Column(Table<'a>),
+    Column { columns: [&'static str; 2], rows: Vec<(Value, &'a RawValue)> },
     Whole(Box<RawValue>),
 }
 
-/// Refuses rows `start..end` past [`MAX_ROWS`], which a capped [`selection`] shows by reading one row more.
-fn capped(tool: &Tool, index: Index, start: usize, end: usize) -> Result<(), Failure> {
-    if end.saturating_sub(start) <= MAX_ROWS {
+/// Refuses more than [`MAX_ROWS`] rows, which a capped [`selection`] shows by reading one more.
+fn capped(tool: &Tool, index: Index, rows: usize) -> Result<(), Failure> {
+    if rows <= MAX_ROWS {
         return Ok(());
     }
     let reduce = if matches!(tool.kind, Kind::Compute) { "reduce it (count, max, mean, last, ...), " } else { "" };
@@ -1469,76 +1483,6 @@ async fn selection(
     } else {
         Map::new()
     })
-}
-
-/// `{columns: [key, ...names], rows: [[key, ...values]]}`: `columns` from row `start`, each row keyed by its date or
-/// number on `index`.
-fn table<'a>(index: Index, start: usize, names: &'a [String], columns: Vec<Vec<&'a RawValue>>) -> Table<'a> {
-    Table { index, start, names, columns }
-}
-
-/// [`table`]'s answer, written straight from the API's cells.
-struct Table<'a> {
-    index: Index,
-    start: usize,
-    names: &'a [String],
-    columns: Vec<Vec<&'a RawValue>>,
-}
-
-impl Serialize for Table<'_> {
-    fn serialize<S: Serializer>(&self, serializer: S) -> Result<S::Ok, S::Error> {
-        let mut header = vec![key_name(self.index)];
-        header.extend(self.names.iter().map(String::as_str));
-        let mut table = serializer.serialize_map(Some(2))?;
-        table.serialize_entry("columns", &header)?;
-        table.serialize_entry("rows", &Rows(self))?;
-        table.end()
-    }
-}
-
-struct Rows<'a>(&'a Table<'a>);
-
-impl Serialize for Rows<'_> {
-    fn serialize<S: Serializer>(&self, serializer: S) -> Result<S::Ok, S::Error> {
-        let table = self.0;
-        let count = table.columns.first().map_or(0, Vec::len);
-        serializer.collect_seq((0..count).map(|row| Row(table, row)))
-    }
-}
-
-/// `[key, ...values]`, a missing cell `null`.
-struct Row<'a>(&'a Table<'a>, usize);
-
-impl Serialize for Row<'_> {
-    fn serialize<S: Serializer>(&self, serializer: S) -> Result<S::Ok, S::Error> {
-        let Row(table, row) = *self;
-        let mut cells = serializer.serialize_seq(Some(1 + table.columns.len()))?;
-        cells.serialize_element(&row_key(table.index, table.start + row))?;
-        for column in &table.columns {
-            cells.serialize_element(&column.get(row))?;
-        }
-        cells.end()
-    }
-}
-
-/// A row's date on a calendar index (its UTC time on one finer than a day), else its number.
-fn row_key(index: Index, row: usize) -> Value {
-    if let Some(date) = index.index_to_date(row) {
-        return date.to_string().into();
-    }
-    if let Some(time) = index.index_to_timestamp(row) {
-        return time.to_iso8601().into();
-    }
-    row.into()
-}
-
-fn key_name(index: Index) -> &'static str {
-    match index {
-        Index::Height => "height",
-        Index::HalvingEpoch | Index::DifficultyEpoch => "epoch",
-        _ if index.is_date_based() => "date",
-        _ => "row",
-    }
 }
 
 async fn get_block(state: &Call<'_>, args: &Args) -> Result<String, Failure> {
