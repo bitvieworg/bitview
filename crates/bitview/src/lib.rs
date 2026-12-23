@@ -181,11 +181,12 @@ where
     )?;
     #[cfg(feature = "full-api")]
     let audit_imports = server.data_path.join(audit_imports!());
-    // The RBF trees, removal reasons and first sightings outlive restarts: saved every few
-    // minutes, and the last publication's at shutdown.
+    // The RBF trees, removal reasons and first sightings outlive restarts: the last
+    // publication's are saved at shutdown.
     #[cfg(feature = "full-api")]
     {
-        let graveyard = mempool.keep_graveyard(server.data_path.join("mempool").join("graveyard"));
+        let path = server.data_path.join("mempool").join("graveyard");
+        let graveyard = mempool.keep_graveyard(path, &exit);
         exit.register_cleanup(move || graveyard.save());
     }
     #[cfg(feature = "full-api")]

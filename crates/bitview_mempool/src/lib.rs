@@ -12,6 +12,7 @@
 use std::{collections::HashMap, path::PathBuf, sync::Arc, time::Instant};
 
 use arc_swap::ArcSwap;
+use bitview_exit::Exit;
 use bitview_rpc::Client;
 use bitview_primitives::{MempoolEntryInfo, Txid};
 
@@ -49,7 +50,7 @@ use stores::tx_graveyard::GraveyardFile;
 /// Saves the graveyard of the last publication, from any thread (a shutdown's).
 #[derive(Clone)]
 pub struct GraveyardSaver {
-    file: Arc<GraveyardFile>,
+    file: GraveyardFile,
     read_only: ReadOnlyMempool,
 }
 
@@ -60,12 +61,7 @@ impl GraveyardSaver {
         let Some(pool) = published.pool.as_deref() else {
             return;
         };
-        match self.file.save(
-            &pool.graveyard,
-            |txid| pool.pending_head(txid),
-            Some(&pool.txs),
-            pool.published_at,
-        ) {
+        match self.file.save(&pool.graveyard, &pool.txs) {
             Ok(()) => tracing::info!(
                 "Saved mempool graveyard and pool to {}",
                 self.file.path().display()
@@ -97,8 +93,8 @@ pub struct Mempool {
     /// Debug builds' check of each published template against Core, once driven.
     #[cfg(debug_assertions)]
     checker: Option<template::Checker>,
-    /// Where the graveyard is kept, and when a save was last tried.
-    graveyard_file: Option<(Arc<GraveyardFile>, Instant)>,
+    /// The last run's saved graveyard, until this run's first publication ends it.
+    last_save: Option<(GraveyardFile, Exit)>,
 }
 
 impl Mempool {
@@ -121,7 +117,7 @@ impl Mempool {
             observed_at: None,
             #[cfg(debug_assertions)]
             checker: None,
-            graveyard_file: None,
+            last_save: None,
         }
     }
 
@@ -134,15 +130,15 @@ impl Mempool {
         Ok(audits)
     }
 
-    /// Keeps the graveyard (RBF trees, removal reasons, first sightings) at `path` across
-    /// restarts: read back now, the last publication's saved every few minutes while it
-    /// changes. Save it at shutdown with the returned handle, which saves the pool with it: a
-    /// restart then reuses the saved bodies for txids Core still lists.
-    pub fn keep_graveyard(&mut self, path: PathBuf) -> GraveyardSaver {
+    /// Keeps the graveyard (RBF trees, removal reasons, first sightings) at `path` across clean
+    /// restarts: read back now, its file gone with this run's first publication. Save it at
+    /// shutdown with the returned handle, once `exit` is closed, and the pool with it: a restart
+    /// then reuses the saved bodies for txids Core still lists.
+    pub fn keep_graveyard(&mut self, path: PathBuf, exit: &Exit) -> GraveyardSaver {
         let file = GraveyardFile::new(path);
         let (graveyard, pool) = file.load();
         self.state = State::restored(graveyard, pool);
-        self.graveyard_file = Some((file.clone(), Instant::now()));
+        self.last_save = Some((file.clone(), exit.clone()));
         GraveyardSaver {
             file,
             read_only: self.read_only.clone(),

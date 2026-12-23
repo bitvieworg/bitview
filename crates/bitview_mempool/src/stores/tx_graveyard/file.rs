@@ -1,24 +1,21 @@
 //! The graveyard on disk, so RBF trees, removal reasons and first sightings outlive a restart.
 //!
 //! The file holds every tombstone: its body with resolved prevouts, fee, first sighting, chunk
-//! rate, removal and burial [`Moment`]. It also holds the confirmed tip and when it was set. On a
-//! clean shutdown it holds the pool's records too, so a restart publishes after one cycle instead
-//! of reloading the pool from Core. Periodic saves carry no pool.
+//! rate, removal and burial [`Moment`]. It also holds the confirmed tip and when it was set, and
+//! the pool's records, so a restart publishes after one cycle instead of reloading the pool from
+//! Core.
 //!
-//! The file is one lz4-compressed image, written whole to a temporary file and renamed over the
-//! old one, so a crashed process mid-save leaves the last complete save. It is not flushed to the
-//! drive: a power cut or kernel crash can leave a file that doesn't read, which loading sets aside
-//! (an empty graveyard, as before the first save); on macOS each flush is a full drive-cache
-//! flush, two per save. Whatever a body determines
+//! The file is one lz4-compressed image, written at a clean shutdown. One that doesn't read is set
+//! aside (an empty graveyard, as before the first save). Whatever a body determines
 //! (txid, wtxid, size, weight, sigops, policy vsize, its own RBF signaling) is derived on reading
 //! and never taken from the file.
 
 use std::{
     collections::HashSet,
-    fs::{self, File},
-    io::{ErrorKind, Write},
+    fs,
+    io::ErrorKind,
     path::{Path, PathBuf},
-    sync::{Arc, Mutex},
+    sync::Arc,
     time::{Duration, Instant},
 };
 
@@ -47,28 +44,15 @@ const MAX_AHEAD: Duration = Duration::from_hours(1);
 /// corrupt one allocates nothing past it.
 const MAX_FILE_BYTES: usize = 1 << 30;
 
-/// Where the graveyard is kept, and what the last save wrote.
+/// Where the graveyard is kept.
+#[derive(Clone)]
 pub struct GraveyardFile {
     path: PathBuf,
-    saved: Mutex<Saved>,
-}
-
-#[derive(Default)]
-struct Saved {
-    /// When the graveyard last written was taken: an older one without the pool is never
-    /// written over it.
-    taken: Option<Instant>,
-    revision: Option<u64>,
-    /// Whether the last save carried the pool: the shutdown's, the last one.
-    pool: bool,
 }
 
 impl GraveyardFile {
-    pub fn new(path: PathBuf) -> Arc<Self> {
-        Arc::new(Self {
-            path,
-            saved: Mutex::default(),
-        })
+    pub fn new(path: PathBuf) -> Self {
+        Self { path }
     }
 
     /// The graveyard last saved, its tombstones buried when they were, and the pool a
@@ -110,47 +94,21 @@ impl GraveyardFile {
         }
     }
 
-    /// Writes `graveyard`, taken at `taken`, whole, then renamed over the last save.
-    /// `pending` gives the pool's record of a pending replacer, and its chunk rate: one is saved
-    /// as a tombstone taken now (its tree's head), so a restart finds its tree whether it's still
-    /// pending (it comes back, exhumed), confirmed meanwhile (the blocks since tell it mined) or
-    /// gone. `pool`: the same publication's records, on a clean shutdown: that save always
-    /// writes, and none without the pool writes after it. Any other writes nothing when a
-    /// graveyard taken as late is already written.
-    pub fn save<'a>(
-        &self,
-        graveyard: &TxGraveyard,
-        pending: impl Fn(&Txid) -> Option<(&'a TxRecord, FeeRate)>,
-        pool: Option<&ReadOnlyTxStore>,
-        taken: Instant,
-    ) -> Result<()> {
-        let mut saved = self
-            .saved
-            .lock()
-            .unwrap_or_else(|poisoned| poisoned.into_inner());
-        if pool.is_none() && (saved.pool || saved.taken.is_some_and(|last| last >= taken)) {
-            return Ok(());
-        }
-        let bytes = encode(graveyard, pending, pool);
-        let dir = self.path.parent().unwrap_or(Path::new("."));
-        fs::create_dir_all(dir)?;
-        let temporary = self.path.with_extension("saving");
-        File::create(&temporary)?.write_all(&bytes)?;
-        fs::rename(&temporary, &self.path)?;
-        *saved = Saved {
-            taken: Some(taken),
-            revision: Some(graveyard.revision()),
-            pool: pool.is_some(),
-        };
+    /// Writes `graveyard` and the `pool` published with it.
+    pub fn save(&self, graveyard: &TxGraveyard, pool: &ReadOnlyTxStore) -> Result<()> {
+        fs::create_dir_all(self.path.parent().unwrap_or(Path::new(".")))?;
+        fs::write(&self.path, encode(graveyard, pool))?;
         Ok(())
     }
 
-    /// The revision the last save wrote: a failed one leaves it, so the next try writes again.
-    pub fn saved_revision(&self) -> Option<u64> {
-        self.saved
-            .lock()
-            .unwrap_or_else(|poisoned| poisoned.into_inner())
-            .revision
+    /// Ends the last run's save: from its first publication on, this run's stands or none does.
+    pub fn remove(&self) {
+        match fs::remove_file(&self.path) {
+            Err(error) if error.kind() != ErrorKind::NotFound => {
+                warn!(%error, path = %self.path.display(), "mempool graveyard: the last save stays");
+            }
+            _ => {}
+        }
     }
 
     pub fn path(&self) -> &Path {
@@ -158,37 +116,11 @@ impl GraveyardFile {
     }
 }
 
-fn encode<'a>(
-    graveyard: &TxGraveyard,
-    pending: impl Fn(&Txid) -> Option<(&'a TxRecord, FeeRate)>,
-    pool: Option<&ReadOnlyTxStore>,
-) -> Vec<u8> {
-    let now = Moment::now();
-    // Oldest first: loading buries them back in order. The pending heads of replacement trees
-    // last, taken now (vanished, as far as a restart knows).
-    let mut tombstones: Vec<TxTombstone> = graveyard
-        .tombstones
-        .iter()
-        .map(|(_, tomb)| tomb.clone())
-        .collect();
+fn encode(graveyard: &TxGraveyard, pool: &ReadOnlyTxStore) -> Vec<u8> {
+    // Oldest first, whatever the clock did: loading buries them back in order, and checks it.
+    let mut tombstones: Vec<&TxTombstone> =
+        graveyard.tombstones.iter().map(|(_, tomb)| tomb).collect();
     tombstones.sort_unstable_by_key(|tomb| tomb.removed_at);
-    let mut heads: Vec<Txid> = tombstones
-        .iter()
-        .filter_map(|tomb| tomb.replaced_by().copied())
-        .filter(|by| pending(by).is_some())
-        .collect();
-    heads.sort_unstable_by_key(|txid| bitcoin::Txid::from(*txid));
-    heads.dedup();
-    tombstones.extend(heads.iter().filter_map(|txid| {
-        pending(txid).map(|(record, chunk_rate)| TxTombstone {
-            record: record.clone(),
-            chunk_rate,
-            removal: TxRemoval::Vanished,
-            removed_at: now,
-        })
-    }));
-    // In order whatever the clock did: loading checks it.
-    tombstones.sort_by_key(|tomb| tomb.removed_at);
     let mut out = Writer::default();
     out.bytes(MAGIC);
     match graveyard.confirmed_tip() {
@@ -196,7 +128,7 @@ fn encode<'a>(
             out.u8(1);
             out.bytes(&bitcoin::BlockHash::from(tip).to_byte_array());
             // When: what was buried before, the blocks since didn't displace.
-            out.u64(graveyard.confirmed_at().unwrap_or(now).unix_nanos());
+            out.u64(graveyard.confirmed_at().unwrap_or(Moment::now()).unix_nanos());
         }
         None => out.u8(0),
     }
@@ -214,15 +146,10 @@ fn encode<'a>(
         out.u64(tomb.chunk_rate.milli());
         write_record(&mut out, &tomb.record);
     }
-    match pool {
-        Some(pool) => {
-            out.u8(1);
-            out.u64(pool.len() as u64);
-            for (_, record) in pool.records() {
-                write_record(&mut out, record);
-            }
-        }
-        None => out.u8(0),
+    out.u8(1);
+    out.u64(pool.len() as u64);
+    for (_, record) in pool.records() {
+        write_record(&mut out, record);
     }
     lz4_flex::compress_prepend_size(&out.0)
 }
@@ -324,7 +251,7 @@ fn read_record(input: &mut Reader) -> Result<TxRecord> {
     Ok(TxRecord::new(Arc::new(tx), entry))
 }
 
-/// The graveyard, and the pool a clean shutdown saved with it (none from a periodic save).
+/// The graveyard, and the pool saved with it.
 fn decode(compressed: &[u8]) -> Result<(TxGraveyard, Vec<TxRecord>)> {
     let claimed = compressed
         .first_chunk::<4>()
@@ -369,6 +296,7 @@ fn decode(compressed: &[u8]) -> Result<(TxGraveyard, Vec<TxRecord>)> {
         graveyard.restore(record, chunk_rate, removal, removed_at);
     }
     let pool = match input.u8()? {
+        // A periodic save, which earlier releases made.
         0 => Vec::new(),
         1 => {
             let count = input.u64()?;
