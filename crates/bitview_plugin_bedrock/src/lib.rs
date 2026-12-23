@@ -24,9 +24,8 @@ pub use dependencies::{Dependencies, WalkDependencies};
 use bitview_plugin::{Plugin, PluginId, PluginStorage, SeriesAlias};
 use bitview_traversable::Traversable;
 use bitview_urpd::UrpdWalk;
-use bitview_primitives::Day1;
-use bitview_primitives::{Height, Timestamp, Version};
-use vecdb::{Database, ReadableBoxedVec, Rw, StorageMode};
+use bitview_primitives::Version;
+use vecdb::{Database, Rw, StorageMode};
 
 use block_result::{BlockResult, Evaluated};
 use calibration::{Calibration, DayRank, LossShares, VERSION as CALIBRATION_VERSION};
@@ -64,12 +63,6 @@ fn aliases() -> Vec<SeriesAlias> {
 pub struct Vecs<M: StorageMode = Rw> {
     #[traversable(skip)]
     db: Database,
-    #[traversable(skip)]
-    day_of_height: ReadableBoxedVec<Height, Day1>,
-    #[traversable(skip)]
-    first_height: ReadableBoxedVec<Day1, Height>,
-    #[traversable(skip)]
-    timestamps: ReadableBoxedVec<Height, Timestamp>,
     calibration: M::WriteOnly<Option<Calibration>>,
     walk: M::WriteOnly<UrpdWalk>,
     walk_scratch: M::WriteOnly<Vec<CumulativeBucket>>,

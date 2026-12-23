@@ -227,6 +227,7 @@ impl DefaultPlugins {
                                 urpd,
                                 price,
                                 indexer,
+                                mappings,
                                 age,
                                 holders,
                                 cointime,
@@ -275,6 +276,7 @@ impl DefaultPlugins {
                                 history: &history,
                                 price,
                                 indexer,
+                                mappings,
                                 age,
                                 holders,
                                 cointime,
@@ -323,6 +325,8 @@ impl DefaultPlugins {
                     context,
                 )?;
 
+                let all_supply = utxo_set.supply.read_only_boxed_clone();
+
                 // One walk of the history computes everything that follows the coins block by
                 // block.
                 let walk_step = serial::step(WALK);
@@ -360,7 +364,7 @@ impl DefaultPlugins {
 
                 timed_compute(
                     &mut *holders,
-                    HoldersDependencies { from, age, price },
+                    HoldersDependencies { from, age, price, all_supply: &all_supply },
                     context,
                 )?;
                 let holders: &'t _ = holders;

@@ -42,7 +42,7 @@ impl ComputePlugin for Vecs {
         self.cohorts.par_try_update(&Rest {
             from: Height::from(start),
             columns: &self.columns,
-            all_supply: &self.all_supply,
+            all_supply: deps.all_supply,
             all_capital: &all_capital,
             spot,
             exit,
