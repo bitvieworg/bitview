@@ -151,6 +151,9 @@ struct Candidate {
     sigops: SigOps,
     /// At or above the default mining floor: 1 sat/kvB over rounded-up policy vsize.
     mineable: bool,
+    /// Whether a parent outside it was still to be placed when it was made. Without one it is
+    /// ready for good: only this block's own chunks are ever taken back.
+    waits: bool,
 }
 
 impl Candidate {
@@ -170,7 +173,12 @@ impl Candidate {
 }
 
 /// Appends the candidates of the chunks pushed since the last, component by component.
-fn push_candidates(txs: &[SnapTx], chunks: &Chunks, cands: &mut Vec<Candidate>) {
+fn push_candidates(
+    txs: &[SnapTx],
+    chunks: &Chunks,
+    consumed: &[bool],
+    cands: &mut Vec<Candidate>,
+) {
     let first = chunks
         .components
         .partition_point(|&end| end as usize <= cands.len());
@@ -204,30 +212,29 @@ fn push_candidates(txs: &[SnapTx], chunks: &Chunks, cands: &mut Vec<Candidate>) 
                     (1, Weight::from(1_000u64)),
                 )
                 .is_ge(),
+                waits: !ready(txs, chunks.members(c), consumed),
             });
         }
     }
 }
 
-/// Splits each `touched` component (some members consumed) into the components its other members
-/// form, each linearized again and appended to `chunks` with its candidates. `pending` drops the
-/// touched components' candidates, takes the new ones and comes back in mining order; untouched
-/// components keep their chunks, candidates and places.
+/// Splits each `selected` component (the block took from it) into the components its other members
+/// form, if any are left, each linearized again and appended to `chunks` with its candidates.
+/// `pending`, in mining order, drops the selected components' candidates and takes the new ones in
+/// their places; other components keep their chunks, candidates and places.
 fn split(
     txs: &[SnapTx],
     chunks: &mut Chunks,
     cands: &mut Vec<Candidate>,
     pending: &mut Vec<usize>,
-    touched: &[usize],
+    selected: &[bool],
     consumed: &[bool],
     cache: &mut ChunkCache,
 ) {
-    let mut is_touched = vec![false; chunks.components.len()];
     let mut graph = Cluster::default();
     let mut ids = Vec::new();
     let mut rest = Vec::new();
-    for &component in touched {
-        is_touched[component] = true;
+    for component in (0..selected.len()).filter(|&c| selected[c]) {
         rest.clear();
         rest.extend(
             chunks
@@ -245,10 +252,10 @@ fn split(
         }
     }
     let new = cands.len();
-    push_candidates(txs, chunks, cands);
-    pending.retain(|&i| !is_touched[cands[i].component as usize]);
+    push_candidates(txs, chunks, consumed, cands);
+    pending.retain(|&i| !selected[cands[i].component as usize]);
     pending.extend(new..cands.len());
-    // Stable: a run already in order merges with the new candidates in linear time.
+    // Stable: what was pending is one run in order, which merges with the few new in linear time.
     pending.sort_by(|&a, &b| cands[a].order(&cands[b]));
 }
 
@@ -262,11 +269,10 @@ fn pack(
     let mut blocks = Vec::new();
     let mut overflow = false;
     let mut cands = Vec::with_capacity(chunks.chunks.len());
-    push_candidates(txs, &chunks, &mut cands);
     let mut consumed = vec![false; txs.len()];
+    push_candidates(txs, &chunks, &consumed, &mut cands);
     let mut pending: Vec<_> = (0..cands.len()).collect();
     pending.sort_unstable_by(|&a, &b| cands[a].order(&cands[b]));
-    let mut deferred = Vec::new();
     while !pending.is_empty() {
         let last = blocks.len() + 1 == num_blocks;
         // The chunks taken, in order, the block's weight, sigops and modified fee before each and
@@ -274,17 +280,15 @@ fn pack(
         let mut taken = Vec::new();
         let mut sums = vec![(Weight::ZERO, SigOps::ZERO, 0i128)];
         let mut missed = Vec::new();
-        for (position, &index) in pending.iter().enumerate() {
+        for &index in &pending {
             let cand = &cands[index];
             // Below Core's floor: it and all after it wait for the last block.
             if !cand.mineable {
-                deferred.extend_from_slice(&pending[position..]);
                 break;
             }
             // Ready once every parent is placed: what an earlier chunk that missed holds back is
             // only what depends on it.
-            if !ready(txs, chunks.members(index), &consumed) {
-                deferred.push(index);
+            if cand.waits && !ready(txs, chunks.members(index), &consumed) {
                 continue;
             }
             let (weight, sigops, fee) = sums[taken.len()];
@@ -307,12 +311,11 @@ fn pack(
         for index in missed {
             let cand = &cands[index];
             // The longest prefix of the take order it fits after: past it, it fits after none.
-            let cut = sums
+            let Some(cut) = sums
                 .partition_point(|&(weight, sigops, _)| cand.fits(weight, sigops))
                 .checked_sub(1)
-                .filter(|&cut| sums[taken.len()].2 - sums[cut].2 < cand.fee);
-            let Some(cut) = cut else {
-                deferred.push(index);
+                .filter(|&cut| sums[taken.len()].2 - sums[cut].2 < cand.fee)
+            else {
                 continue;
             };
             for &dropped in &taken[cut..] {
@@ -321,16 +324,14 @@ fn pack(
                 }
             }
             // A swap before it may have dropped one of its parents.
-            if !ready(txs, chunks.members(index), &consumed) {
+            if cand.waits && !ready(txs, chunks.members(index), &consumed) {
                 for &kept in &taken[cut..] {
                     for &member in chunks.members(kept) {
                         consumed[member.as_usize()] = true;
                     }
                 }
-                deferred.push(index);
                 continue;
             }
-            deferred.extend_from_slice(&taken[cut..]);
             taken.truncate(cut);
             sums.truncate(cut + 1);
             let (weight, sigops, fee) = sums[cut];
@@ -350,12 +351,6 @@ fn pack(
                     .map(move |&member| (member, rate))
             })
             .collect();
-        let mut selected = vec![false; chunks.components.len()];
-        let mut selected_components: Vec<usize> = taken
-            .iter()
-            .map(|&index| cands[index].component as usize)
-            .filter(|&component| !std::mem::replace(&mut selected[component], true))
-            .collect();
         if last || block.is_empty() {
             // The last slot, or a pool no finite block can take: preserve the backlog contract.
             for &index in &pending {
@@ -371,21 +366,17 @@ fn pack(
             break;
         }
         blocks.push(block);
-        std::mem::swap(&mut pending, &mut deferred);
-        deferred.clear();
         // What the block took part of splits; the equal-rate prefixes of its pieces start anew.
-        selected_components.retain(|&component| {
-            chunks
-                .span(chunks.component(component))
-                .iter()
-                .any(|m| !consumed[m.as_usize()])
-        });
+        let mut selected = vec![false; chunks.components.len()];
+        for &index in &taken {
+            selected[cands[index].component as usize] = true;
+        }
         split(
             txs,
             &mut chunks,
             &mut cands,
             &mut pending,
-            &selected_components,
+            &selected,
             &consumed,
             cache,
         );
