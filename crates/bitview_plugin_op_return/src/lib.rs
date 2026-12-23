@@ -1,3 +1,5 @@
+#![doc = env!("CARGO_PKG_DESCRIPTION")]
+
 mod batch;
 mod breakdown;
 mod by_kind;

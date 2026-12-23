@@ -1,3 +1,5 @@
+#![doc = env!("CARGO_PKG_DESCRIPTION")]
+
 mod compute;
 mod dependencies;
 mod import;

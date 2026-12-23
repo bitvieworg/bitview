@@ -1,3 +1,5 @@
+#![doc = env!("CARGO_PKG_DESCRIPTION")]
+
 mod age_range;
 mod aggregate;
 mod compute;

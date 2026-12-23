@@ -1,3 +1,5 @@
+#![doc = include_str!("../README.md")]
+
 mod accounting_sources;
 mod compute;
 mod has;

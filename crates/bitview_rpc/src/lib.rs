@@ -1,3 +1,5 @@
+#![doc = include_str!("../README.md")]
+
 mod auth;
 mod connect_args;
 mod endpoint;

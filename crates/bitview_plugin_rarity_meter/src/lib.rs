@@ -1,3 +1,5 @@
+#![doc = env!("CARGO_PKG_DESCRIPTION")]
+
 mod band;
 mod block_decay_percentiles;
 mod component;
