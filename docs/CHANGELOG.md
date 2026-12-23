@@ -10,8 +10,9 @@ All notable changes to Bitview will be documented in this file.
 
 In short, since v2026.12.2:
 
-- **If you run Bitview:** the first start computes a part of the series again, once. Until it is ready every request gets
-  503: a script or a load balancer waits for `/health` to answer 200. `bitviewd-sync` is gone.
+- **If you run Bitview:** the first start computes a part of the series again, once: about 3 minutes and 15 seconds on
+  an Apple M6, with no extra disk space. Until it is ready every request gets 503: a script or a load balancer waits for
+  `/health` to answer 200. `bitviewd-sync` is gone.
 - **If you keep values:** a value by day, week, month or year is now true for that period, or it isn't offered. Fetch again
   the fees, sizes and fee rates by period, the different addresses of a day, `hashrate` over more than a day and its
   averages, the price's moving averages, and what is in profit and in loss near the price. Both parts named "Series values"
@@ -23,6 +24,14 @@ In short, since v2026.12.2:
 - **New:** `localhost:3110` answers as soon as Bitview starts and, in a first sync that runs without a stop, says how long
   it still takes. A new block is answered about half a second sooner with Bitcoin Core 30 or later.
 - **Packages:** crates.io, npm and PyPI go from 0.14.0 straight to this release.
+
+### Known faults in this release
+
+- `output_back_to_input_address_count`, its running total and its sums also count pay-to-anchor outputs, which belong to
+  no address: 465,403 for 22 December 2026, where 376,293 is right. Before July 2026, a day is under 1% off. Studio's
+  “Direct reuse” charts show the same.
+- Trail shows wrong shares in profit and in loss for coins at most an hour old when only awake or only mobile coins are
+  chosen: 41.9% in loss on 20 December 2026, where 19.5% is right.
 
 ### Breaking Changes
 
@@ -489,8 +498,8 @@ period is gone).
 
 #### Series values (recomputed on upgrade)
 
-- The series below are computed again once, on the first start: in 112 s on an Apple M6, at block 981,198. Bitview's data
-  is then 279 MB smaller.
+- The series below are computed again once, on the first start: in 190 and 195 s on an Apple M6 with 16 GB, two
+  runs at block 981,315. It needs no extra disk space, and Bitview's data is about 2 GB smaller afterwards.
 - The price's ratio to the average cost of coins (`cost_basis_by_{coin,dollar}_avg_ratio`, and
   `{group}_cost_basis_by_{coin,dollar}_avg_ratio` of every holder group, its awake and its mobile coins: 42 series)
   divides by the exact average, not by the one rounded to the cent. At block 77,850 it was 6.0 and is 12.0. Some were
