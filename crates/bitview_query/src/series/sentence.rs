@@ -15,7 +15,7 @@ use jiff::Timestamp as JiffTimestamp;
 use serde_json::{Number, Value};
 use vecdb::{ReadableVec, i64_to_usize};
 
-use super::SeriesRead;
+use super::{SeriesRead, table::hours_or_minutes};
 use crate::{Error, Query, Result, check_bound};
 
 /// One value of a series, with all it takes to repeat it rightly. `Display` says it: the value and its unit, the day
@@ -50,6 +50,35 @@ pub struct Figure {
 }
 
 impl Query {
+    /// `price, mvrv: made with Bitview's own price, …`: how far off those of `series` that rest on the price can be, from
+    /// row `start` of `index` to block `height`, and where they have no price yet; `None` when none does, or on
+    /// exchanges' own prices alone.
+    pub(super) fn price_note(
+        &self,
+        series: &[SeriesName],
+        index: Index,
+        start: usize,
+        height: Height,
+    ) -> Option<String> {
+        let priced = series
+            .iter()
+            .filter(|name| self.resolve_series_info(name).is_some_and(|info| info.is_priced()))
+            .map(|name| name.as_str())
+            .collect::<Vec<_>>();
+        if priced.is_empty() {
+            return None;
+        }
+        let mappings = self.plugins().series_mappings?;
+        let time = mappings.timestamp.monotonic.collect_one(height)?;
+        let accuracy = price_accuracy(usize::from(height), time).map(|accuracy| format!("made with {accuracy}"));
+        let from = if index == Index::Height { Some(Height::from(start)) } else { mappings.first_height_at(index, start) };
+        let early = first_price_height()
+            .filter(|&first| from.is_some_and(|from| usize::from(from) < first))
+            .map(|first| format!("There is no price before block {}, in August 2010.", grouped(first)));
+        let said = [accuracy, early].into_iter().flatten().collect::<Vec<_>>();
+        (!said.is_empty()).then(|| format!("{}: {}", priced.join(", "), said.join(" ")))
+    }
+
     /// The value of `series` in the row of `index` that `at` names.
     pub fn figure(&self, series: &SeriesName, index: Index, at: RangeIndex) -> Result<Figure> {
         let entry = self.get_entry(series, index)?;
@@ -155,20 +184,31 @@ impl Display for Figure {
         } else if written.is_some()
             && self.is_priced
             && let Some(time) = self.time
-            && let Some([worst, latest]) = worst_errors(height, Date::from(time).year())
+            && let Some(accuracy) = price_accuracy(height, time)
         {
-            f.write_str(" Made with Bitview's own price, estimated from the chain since 2015.")?;
-            write!(f, " At its worst block that price was {}% off exchanges', in {}", worst.percent, worst.year)?;
-            if latest != worst {
-                write!(f, "; in {}, {}%", latest.year, latest.percent)?;
-            }
-            if height > MEASURED_TO {
-                write!(f, " (checked up to block {})", grouped(MEASURED_TO))?;
-            }
-            f.write_str(".")?;
+            write!(f, " Made with {accuracy}")?;
         }
         Ok(())
     }
+}
+
+/// `Bitview's own price, estimated from the chain since 2015. At its worst block…`: how far off exchanges' the prices
+/// that a figure of block `height`, at `time`, rests on can be; `None` where they are exchanges' own.
+fn price_accuracy(height: usize, time: Timestamp) -> Option<String> {
+    let [worst, latest] = worst_errors(height, Date::from(time).year())?;
+    let mut text = format!(
+        "Bitview's own price, estimated from the chain since 2015. At its worst block that price was {}% off \
+         exchanges', in {}",
+        worst.percent, worst.year
+    );
+    if latest != worst {
+        text.push_str(&format!("; in {}, {}%", latest.year, latest.percent));
+    }
+    if height > MEASURED_TO {
+        text.push_str(&format!(" (checked up to block {})", grouped(MEASURED_TO)));
+    }
+    text.push('.');
+    Some(text)
 }
 
 impl Figure {
@@ -207,11 +247,7 @@ impl Figure {
         let from = self.index.index_to_timestamp(self.row).map(JiffTimestamp::from);
         match (self.index.calendar(), from) {
             (Some(Calendar::Seconds(seconds)), Some(from)) => {
-                let length = match seconds / 60 {
-                    60 => "hour".to_owned(),
-                    minutes @ ..60 => format!("{minutes} minutes"),
-                    minutes => format!("{} hours", minutes / 60),
-                };
+                let length = if seconds == 3600 { "hour".to_owned() } else { hours_or_minutes(seconds) };
                 write!(f, " {within} the {length} from {} UTC on {}", from.strftime("%H:%M"), day(from))?;
             }
             (Some(Calendar::Days { size: 1, .. }), Some(from)) => write!(f, " {on} {}", day(from))?,

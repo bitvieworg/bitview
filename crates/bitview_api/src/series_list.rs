@@ -15,9 +15,9 @@ use bitview_primitives::SeriesName;
 #[derive(Clone, Debug, Deref, JsonSchema)]
 #[schemars(
     with = "String",
-    example = &"date,price_close",
-    example = &"price_close",
-    example = &"price_close,market_cap",
+    example = &"price,mvrv",
+    example = &"price",
+    example = &"price,market_cap",
     example = &"realized_price,market_cap,mvrv",
     extend("maxLength" = MAX_BULK_NAME_BYTES)
 )]

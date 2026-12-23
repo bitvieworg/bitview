@@ -13,10 +13,11 @@ use bitview_catalog::TreeNode;
 use bitview_primitives::{Index, SeriesName};
 use bitview_query::{
     Error as QueryError, Formula, Output, Query as BrkQuery, ResolvedQuery, SeriesAnchor,
+    WeightLimit, row_key_weight,
 };
 use bitview_api::{
     ComputeSelection, DataRangeFormat, DetailedSeriesCount, Format, PaginatedSeries, SearchQuery, SeriesData,
-    SeriesInfo, SeriesListQuery, SeriesNameWithIndex, SeriesSelection,
+    SeriesInfo, SeriesList, SeriesListQuery, SeriesNameWithIndex, SeriesSelection, SeriesTable,
 };
 use bitview_primitives::Version;
 use schemars::JsonSchema;
@@ -38,6 +39,13 @@ use crate::{
 #[derive(Deserialize, JsonSchema)]
 struct SeriesParam {
     series: SeriesName,
+}
+
+#[derive(Deserialize, JsonSchema)]
+struct SeriesNamesWithIndex {
+    series: SeriesList,
+    #[serde(deserialize_with = "Index::deserialize_requested")]
+    index: Index,
 }
 
 /// A page of the names, at most a thousand of them, from the registry in memory: settled, as only
@@ -258,7 +266,7 @@ pub async fn serve(
     uri: &Uri,
     gate: Gate<'_>,
     params: SeriesSelection,
-    max_weight: usize,
+    limit: WeightLimit,
     to_bytes: impl FnOnce(&BrkQuery, ResolvedQuery) -> StdResult<Bytes, QueryError>
     + Clone
     + Send
@@ -268,7 +276,7 @@ pub async fn serve(
     let link = canonical_link(state, uri, &params.series);
     let response = state
         .respond(headers, gate, move |q| {
-            let resolved = q.resolve(params, max_weight)?;
+            let resolved = q.resolve(params, limit)?;
             let (tag, settled) = series_tag(&resolved);
             let as_of = resolved.as_of();
             let answer = Answer::new(tag, move |q| {
@@ -302,7 +310,7 @@ async fn serve_compute(
         let answer = Answer::built(Content::new(JSON, body)).settled(true);
         return Ok(state.respond_now(headers, answer));
     };
-    serve(&state, headers, uri, state.series_compute(), selection, usize::MAX, move |q, r| {
+    serve(&state, headers, uri, state.series_compute(), selection, usize::MAX.into(), move |q, r| {
         q.compute(&formula, Some(r), max_rows).map(Bytes::from)
     })
     .await
@@ -364,23 +372,38 @@ pub(super) fn add_routes(router: ApiRouter<AppState>) -> ApiRouter<AppState> {
         async |headers: HeaderMap, uri: Uri, RequestState(state): RequestState, Path(path): Path<SeriesNameWithIndex>,
                Query(range): Query<DataRangeFormat>| -> Response {
             let params = SeriesSelection::from((path.index, path.series, range));
-            serve(&state, &headers, &uri, state.series_data(), params, state.max_weight, |q, r| q.format(r).map(output_to_bytes))
+            serve(&state, &headers, &uri, state.series_data(), params, state.max_weight.into(), |q, r| q.format(r).map(output_to_bytes))
                 .await
                 .into_response()
         },
         |op| op.id("get_series").tag(tags::SERIES).summary("Get series data")
             .description("The values of an on-chain metric (a series), all of them or a range, as JSON or CSV. The range is given as row numbers, dates (`2026-12-20`) or UTC times (`2026-12-20T00:00:00Z`), never as Unix seconds; `GET /api/series/search` finds the series' id. The values \
-                come with no dates beside them. `date` and `timestamp` are series too: ask for either one \
-                with yours through `GET /api/series/bulk`, as in \
-                `/api/series/bulk?series=date,realized_price&index=day1&start=-3&format=csv`, three days with \
-                their dates. `date` is served at `day1` and longer periods; `timestamp` (Unix seconds) also at \
-                `height` and at periods shorter than a day.")
+                come with no dates beside them: `GET /api/series/{series}/{index}/table` answers the same rows, \
+                each with its date, and what the values measure.")
             .json_response::<SeriesData>().csv_response().not_modified().not_found(),
+    )).api_route("/api/series/{series}/{index}/table", get_with(
+        async |headers: HeaderMap, uri: Uri, RequestState(state): RequestState, Path(path): Path<SeriesNamesWithIndex>,
+               Query(range): Query<DataRangeFormat>| -> Response {
+            let params = SeriesSelection::from((path.index, path.series, range));
+            let limit = WeightLimit { max: state.max_weight, beside_values: row_key_weight(path.index) };
+            serve(&state, &headers, &uri, state.series_data(), params, limit, |q, r| q.format_table(r).map(output_to_bytes))
+                .await
+                .into_response()
+        },
+        |op| op.id("get_series_table").tag(tags::SERIES).summary("Get series as a table")
+            .description("One or more series (comma-separated) as rows that can be read alone, each with its date: \
+                `/api/series/price,mvrv/day1/table?start=-7` is the last seven days of both. Beside the rows, JSON says \
+                what each column holds, which row isn't over yet (a week's total on its third day is not a fall), and, \
+                for values made with Bitview's own price, how far off that can be. CSV is the columns and rows alone. \
+                The range is given as row numbers, dates (`2026-12-20`) or UTC times (`2026-12-20T00:00:00Z`), `end` \
+                not included; `GET /api/series/search` finds a series' id. `date` and `timestamp` needn't be asked for: \
+                every row says its own.")
+            .json_response::<SeriesTable>().csv_response().not_modified().not_found(),
     )).api_route("/api/series/{series}/{index}/data", get_with(
         async |headers: HeaderMap, uri: Uri, RequestState(state): RequestState, Path(path): Path<SeriesNameWithIndex>,
                Query(range): Query<DataRangeFormat>| -> Response {
             let params = SeriesSelection::from((path.index, path.series, range));
-            serve(&state, &headers, &uri, state.series_data(), params, state.max_weight, |q, r| q.format_raw(r).map(output_to_bytes))
+            serve(&state, &headers, &uri, state.series_data(), params, state.max_weight.into(), |q, r| q.format_raw(r).map(output_to_bytes))
                 .await
                 .into_response()
         },
@@ -412,16 +435,15 @@ pub(super) fn add_routes(router: ApiRouter<AppState>) -> ApiRouter<AppState> {
             .json_response::<Version>().not_modified().not_found(),
     )).api_route("/api/series/bulk", get_with(
         async |headers: HeaderMap, uri: Uri, Query(params): Query<SeriesSelection>, RequestState(state): RequestState| -> Response {
-            serve(&state, &headers, &uri, state.series_data(), params, state.max_weight, |q, r| q.format_bulk(r).map(output_to_bytes))
+            serve(&state, &headers, &uri, state.series_data(), params, state.max_weight.into(), |q, r| q.format_bulk(r).map(output_to_bytes))
                 .await
                 .into_response()
         },
         |op| op.id("get_series_bulk").tag(tags::SERIES).summary("Bulk series data").not_found()
             .description("The values of several series at once, read at one index and over one range. JSON answers an array with \
                 one `SeriesData` object per series, CSV one table. For a single series, use `GET \
-                /api/series/{series}/{index}`. For dates beside the values, ask for `date` (at `day1` and longer \
-                periods) or `timestamp` (Unix seconds; also at `height` and shorter periods) as one of the series: \
-                `?series=date,realized_price&index=day1&start=-3&format=csv`.")
+                /api/series/{series}/{index}`. For rows with their dates, use `GET \
+                /api/series/{series}/{index}/table`, which takes several series too.")
             .json_response::<Vec<SeriesData>>().csv_response().not_modified(),
     )).api_route("/api/series/compute", get_with(
         async |headers: HeaderMap, uri: Uri, Query(params): Query<ComputeSelection>, RequestState(state): RequestState| -> Response {

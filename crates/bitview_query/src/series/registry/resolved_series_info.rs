@@ -3,7 +3,7 @@ use std::sync::Arc;
 use bitview_api::SeriesInfo;
 #[cfg(feature = "full-api")]
 use bitview_primitives::Accumulation;
-use bitview_primitives::SeriesName;
+use bitview_primitives::{Index, SeriesName};
 #[cfg(feature = "full-api")]
 use bitview_traversable::{Blocks, Statistic, Window};
 
@@ -58,6 +58,13 @@ impl ResolvedSeriesInfo<'_> {
 }
 
 impl ResolvedSeriesInfo<'_> {
+    /// What its values measure and, in a row of a period, how the period's blocks make one.
+    pub(crate) fn row_unit(&self, index: Index) -> String {
+        let rule = self.series.period.filter(|_| index.is_period()).map(|rule| rule.row_sentence());
+        let parts = [self.unit.map(ToString::to_string), rule];
+        parts.into_iter().flatten().collect::<Vec<_>>().join(" ")
+    }
+
     pub fn into_info(self) -> SeriesInfo {
         SeriesInfo {
             description: self.series.description.clone(),

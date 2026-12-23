@@ -24,6 +24,7 @@ mod read;
 mod registry;
 #[cfg(feature = "full-api")]
 mod sentence;
+mod table;
 
 pub use compute::Formula;
 pub use read::SeriesRead;
@@ -31,6 +32,7 @@ pub use registry::{FormerSeries, ResolvedSeriesInfo, SeriesEntry, SeriesRegistry
 #[cfg(feature = "full-api")]
 pub use sentence::{Figure, grouped, is_plain};
 pub(crate) use registry::SeriesEntryLookup;
+pub use table::{row_key, row_key_name, row_key_weight};
 
 // Buffer-capacity estimates, in bytes.
 const CSV_HEADER_BYTES_PER_COL: usize = 10;
@@ -41,6 +43,21 @@ enum JsonShape {
     Single,
     Bulk,
     Raw,
+}
+
+/// How much a range may weigh, in bytes.
+#[derive(Clone, Copy)]
+pub struct WeightLimit {
+    pub max: usize,
+    /// What a row weighs beside its series' values.
+    pub beside_values: usize,
+}
+
+impl From<usize> for WeightLimit {
+    /// `max` for the values alone.
+    fn from(max: usize) -> Self {
+        Self { max, beside_values: 0 }
+    }
 }
 
 impl Query {
@@ -233,7 +250,7 @@ impl Query {
 
     /// Resolve query metadata without formatting (cheap), so callers can
     /// decide whether the representation body is needed before formatting.
-    pub fn resolve(&self, params: SeriesSelection, max_weight: usize) -> Result<ResolvedQuery> {
+    pub fn resolve(&self, params: SeriesSelection, limit: WeightLimit) -> Result<ResolvedQuery> {
         let read = SeriesRead::new(self, self.search_entries(&params)?)?;
         let index = params.index;
 
@@ -290,13 +307,14 @@ impl Query {
         };
 
         let end = end.max(start);
-        let weight = Self::weight(&read, Some(start as i64), Some(end as i64));
-        if weight > max_weight {
+        let weight = Self::weight(&read, Some(start as i64), Some(end as i64))
+            .saturating_add((end - start) * limit.beside_values);
+        if weight > limit.max {
             // A row weighs the same wherever it is, so the rows that fit are a share of those asked.
             return Err(Error::WeightExceeded {
                 requested: weight,
-                max: max_weight,
-                max_rows: max_weight / (weight / (end - start)),
+                max: limit.max,
+                max_rows: limit.max / (weight / (end - start)),
             });
         }
 

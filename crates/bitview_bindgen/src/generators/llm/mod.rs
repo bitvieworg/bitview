@@ -36,8 +36,8 @@ const SERIES_FLOW: [(&str, &[&str]); 3] = [
         &["get_series_info"],
     ),
     (
-        "pick one of those indexes and fetch its values (`start` inclusive, `end` exclusive), the latest value alone, or several comma-separated series at once",
-        &["get_series", "get_series_latest", "get_series_bulk"],
+        "pick one of those indexes and fetch its rows (`start` inclusive, `end` exclusive), of one or several comma-separated series: as a table, each row with its date, what the values measure and which row isn't over yet beside them; or the values alone, the latest alone, or several series' values",
+        &["get_series_table", "get_series", "get_series_latest", "get_series_bulk"],
     ),
 ];
 const SERIES_RULE: &str = "Never invent a series id: only ids the API returned exist.";

@@ -52,7 +52,8 @@ const TAGS: [(&str, &str); 13] = [
         or CSV. An alias, a renamed series' earlier id, answers with the series' current values, \
         corrections included; the series' info lists its aliases. A request may read at most \
         `series_value_bytes` of values (`x-limits` in `info`), counted as rows times series times \
-        each value's size in bytes, before any formatting: past it the request is refused with 400 \
+        each value's size in bytes, before any formatting (a table's row counts 8 bytes more, 16 by \
+        block or epoch, for its name and time): past it the request is refused with 400 \
         `weight_exceeded`.",
     ),
     (

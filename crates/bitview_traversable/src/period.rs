@@ -18,6 +18,13 @@ pub struct PeriodRule {
     pub sentence: &'static str,
 }
 
+impl PeriodRule {
+    /// Its sentence, beside rows that are periods: `Each row: the total over the period.`
+    pub fn row_sentence(&self) -> String {
+        self.sentence.replacen("At time-period indexes, ", "Each row: ", 1)
+    }
+}
+
 /// Which of its blocks a period's value is of.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum Blocks {
