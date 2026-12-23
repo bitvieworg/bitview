@@ -48,7 +48,7 @@ where
     #[deref_mut]
     #[traversable(
         flatten,
-        lead = "A figure for one block's transactions: by day or longer, the last block's, not the whole period's."
+        lead = "as one figure for a block's transactions (by day or longer, the last block's, not the whole period's)."
     )]
     pub stats: DistributionStats<PerBlock<T, M>>,
 }

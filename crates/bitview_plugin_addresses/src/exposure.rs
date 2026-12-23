@@ -75,7 +75,7 @@ pub struct Exposure<M: StorageMode = Rw> {
     #[traversable(
         wrap = "exposed",
         rename = "revealed",
-        lead = "Exposed revealed: bitcoin newly exposed, left unspent at addresses by the spend that revealed their keys."
+        lead = "Exposed revealed: bitcoin left at addresses by the first spend that showed the public key."
     )]
     pub revealed: CumulativeValue<M>,
     /// Bitcoin spent in each block from addresses exposed before the spending transaction.

@@ -1,3 +1,4 @@
+use bitview_primitives::leads;
 use bitview_cohort::{AgeAggregate, AgeAggregateId};
 use bitview_plugin_coinflow::Vecs as CoinflowVecs;
 use bitview_plugin_cointime::Vecs as CointimeVecs;
@@ -35,30 +36,30 @@ pub struct AllComponents<M: StorageMode = Rw> {
     /// Cointime vaulted price: realized price divided by one minus liveliness,
     /// where liveliness is cumulative coinblocks destroyed divided by
     /// cumulative coinblocks created.
-    #[traversable(lead = "Vaulted price: the realized price, scaled up by how much of the supply sits unmoved.")]
+    #[traversable(lead = leads::VAULTED_PRICE)]
     vaulted_price: Component<M>,
     /// Cointime True Market Mean: realized capitalization minus cumulative
     /// issuance-date subsidy value, divided by active supply; active supply is
     /// circulating supply multiplied by liveliness.
-    #[traversable(lead = "True market mean: the realized cap without what miners received, per coin of the supply in use.")]
+    #[traversable(lead = leads::TRUE_MARKET_MEAN)]
     true_market_mean: Component<M>,
     /// Cointime price: cumulative cointime value destroyed divided by cumulative coinblocks
     /// stored, as a price per BTC.
-    #[traversable(lead = "Cointime price: the value of the holding time spent, for each unit stored.")]
+    #[traversable(lead = leads::COINTIME_PRICE)]
     cointime_price: Component<M>,
     /// Active price: realized price divided by liveliness, cumulative coinblocks destroyed over
     /// cumulative coinblocks created.
-    #[traversable(lead = "Active price: the realized price, scaled by how much of the supply is in use.")]
+    #[traversable(lead = leads::ACTIVE_PRICE)]
     active_price: Component<M>,
     /// CVDD: coin days destroyed valued at spot and summed, over the market's age in days and
     /// 6 million.
-    #[traversable(lead = "CVDD: the value of all coin days destroyed, over the market's age in days and 6 million.")]
+    #[traversable(lead = leads::CVDD)]
     cvdd: LazyComponent<M>,
     /// Balanced price: the realized price less the transferred price.
-    #[traversable(lead = "Balanced price: the realized price less the transferred price.")]
+    #[traversable(lead = leads::BALANCED_PRICE)]
     balanced_price: LazyComponent<M>,
     /// Delta price: realized capitalization less average capitalization, per coin.
-    #[traversable(lead = "Delta price: the realized cap less the average cap, per coin.")]
+    #[traversable(lead = leads::DELTA_PRICE)]
     delta_price: LazyComponent<M>,
 }
 
@@ -78,16 +79,16 @@ pub struct BySupply<M: StorageMode = Rw> {
 /// A supply's means and medians.
 #[derive(Traversable)]
 pub struct CohortComponents<M: StorageMode = Rw> {
-    #[traversable(lead = "Realized price: the average price at which the coins now held last moved (realized cap divided by supply).")]
+    #[traversable(lead = leads::REALIZED_PRICE)]
     realized_price: Component<M>,
     /// Capitalized price: the mean creation price weighted by value at creation.
-    #[traversable(lead = "Capitalized price: what the bitcoin held cost, on average, each coin weighted by the dollars it cost.")]
+    #[traversable(lead = leads::CAPITALIZED_PRICE)]
     capitalized_price: Component<M>,
     /// The median creation price, weighted by BTC supply.
-    #[traversable(lead = "Median realized price: about half the coins last moved below it, half above.")]
+    #[traversable(lead = leads::MEDIAN_REALIZED_PRICE)]
     median_realized_price: LazyComponent<M>,
     /// The median creation price, weighted by creation-date USD value.
-    #[traversable(lead = "Median capitalized price: about half the coins, by the dollars they cost, last moved below it.")]
+    #[traversable(lead = leads::MEDIAN_CAPITALIZED_PRICE)]
     median_capitalized_price: LazyComponent<M>,
 }
 

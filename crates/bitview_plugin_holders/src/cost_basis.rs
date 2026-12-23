@@ -1,3 +1,4 @@
+use bitview_primitives::leads;
 use bitview_cohort::AgeAggregateId;
 use bitview_plugin_mappings::Vecs as Mappings;
 use bitview_plugin_profitability::CostBasisVecs;
@@ -27,23 +28,23 @@ pub struct CostBasis<M: StorageMode = Rw> {
     /// The lowest price any of the cohort's unspent outputs was created at (its origin block's
     /// price), exactly, not on the price grid (a price over $42,949,672.94 held there). Undefined
     /// (null) without supply.
-    #[traversable(lead = "Lowest cost basis: the lowest price any coin held last moved at.")]
+    #[traversable(lead = "Lowest cost basis: the lowest price paid for any coin held. One coin is enough to set it, however small.")]
     pub min: Price<LazyPerBlock<Cents>>,
     /// The highest price any of the cohort's unspent outputs was created at (its origin block's
     /// price), exactly, not on the price grid (a price over $42,949,672.94 held there). Undefined
     /// (null) without supply.
-    #[traversable(lead = "Highest cost basis: the highest price any coin held last moved at.")]
+    #[traversable(lead = "Highest cost basis: the highest price paid for any coin held. One coin is enough to set it, however small.")]
     pub max: Price<LazyPerBlock<Cents>>,
     /// Share of the cohort's unspent supply with a creation price near spot; undefined (null)
     /// without supply or a positive spot price.
     #[traversable(
-        lead = "Supply near the price: the share of coins that last moved within 5% of the price of the day."
+        lead = leads::SUPPLY_NEAR_THE_PRICE
     )]
     pub supply_density: Density<LazyPercentPerBlock<PartsPerMillion32>>,
     /// Share of the cohort's capital (satoshis times creation price) with a creation
     /// price near spot; undefined (null) without capital or a positive spot price.
     #[traversable(
-        lead = "Capital near the price: the share of the capital whose coins last moved within 5% of the price of the day."
+        lead = leads::CAPITAL_NEAR_THE_PRICE
     )]
     pub capital_density: Density<LazyPercentPerBlock<PartsPerMillion32>>,
 }

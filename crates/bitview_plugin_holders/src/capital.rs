@@ -1,3 +1,4 @@
+use bitview_primitives::leads;
 use std::ops::Deref;
 
 use bitview_cohort::AgeAggregateId;
@@ -26,7 +27,7 @@ pub struct SharedCapital<M: StorageMode = Rw> {
     #[traversable(flatten)]
     pub capital: Capital<M>,
     /// Share of all capital.
-    #[traversable(lead = "Capital share: their part of all the capital.")]
+    #[traversable(lead = leads::CAPITAL_SHARE)]
     pub share: PercentPerBlock<PartsPerMillion32, M>,
 }
 

@@ -1,3 +1,4 @@
+use bitview_primitives::leads;
 use bitview_cohort::AgeAggregateId;
 use bitview_plugin_mappings::Vecs as Mappings;
 use bitview_primitives::{CoinDays, Days};
@@ -19,27 +20,27 @@ pub struct Activity<M: StorageMode = Rw> {
     /// Value of the cohort's outputs spent in each block. BTC representations use
     /// the spent output value; USD representations value it at the spending
     /// block's spot price.
-    #[traversable(lead = "Transfer volume: the bitcoin spent.")]
+    #[traversable(lead = leads::TRANSFER_VOLUME)]
     pub transfer_volume: LazyValuePerBlockCumulativeRolling,
     /// Value of the outputs spent in each block whose spending price is greater than or equal to
     /// their creation price; USD at the spending block's spot price.
     #[traversable(wrap = "transfer_volume", rename = "in_profit", priced)]
-    #[traversable(lead = "Transfer volume in profit: the bitcoin spent at or above its cost.")]
+    #[traversable(lead = leads::TRANSFER_VOLUME_IN_PROFIT)]
     pub transfer_volume_in_profit: LazyValuePerBlockCumulativeRolling,
     /// Value of the outputs spent in each block whose spending price is below their creation
     /// price; USD at the spending block's spot price.
     #[traversable(wrap = "transfer_volume", rename = "in_loss", priced)]
-    #[traversable(lead = "Transfer volume in loss: the bitcoin spent below its cost.")]
+    #[traversable(lead = leads::TRANSFER_VOLUME_IN_LOSS)]
     pub transfer_volume_in_loss: LazyValuePerBlockCumulativeRolling,
     /// Coin days destroyed (CDD) sums each spent output's coin amount times its age in
     /// fractional days. The clock is the running maximum of block-header times.
     #[traversable(
-        lead = "Coin days destroyed (CDD): coins spent, each times the days it was held, so old coins moving count most."
+        lead = leads::COIN_DAYS_DESTROYED
     )]
     pub coindays_destroyed: LazyPerBlockCumulativeRolling<CoinDays>,
     /// Dormancy is coin days destroyed per spent coin over the window. It uses the running
     /// maximum of block-header times and is undefined (null) when transfer volume is zero.
-    #[traversable(lead = "Dormancy: how long the coins spent had been held, on average, in days.")]
+    #[traversable(lead = "Dormancy: how many days the bitcoin spent had been held, on average.")]
     pub dormancy: RollingWindows<Days, M>,
 }
 impl Activity {

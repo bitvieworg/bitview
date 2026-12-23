@@ -1,3 +1,4 @@
+use bitview_primitives::leads;
 use bitview_plugin_mappings::Vecs as MappingsVecs;
 use bitview_traversable::Traversable;
 use bitview_vecs::{LazyWindowStartVec, shapes::Windows};
@@ -13,7 +14,7 @@ use crate::families::Supply;
 #[derive(Traversable)]
 pub struct CohortSupply<M: StorageMode = Rw> {
     /// Supply: amount of bitcoin held in the cohort's unspent transaction outputs.
-    #[traversable(lead = "Supply: the bitcoin held.")]
+    #[traversable(lead = leads::SUPPLY)]
     pub total: Supply<M>,
     #[traversable(flatten)]
     change: SupplyChange,

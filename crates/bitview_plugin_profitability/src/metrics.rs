@@ -1,3 +1,4 @@
+use bitview_primitives::leads;
 use bitview_cohort::{PROFITABILITY_RANGE_NAMES, ProfitabilityRange, ProfitabilityRangeId};
 use bitview_plugin_mappings::Vecs as Mappings;
 use bitview_primitives::PartsPerMillion32;
@@ -51,11 +52,11 @@ struct Band {
 #[derive(Clone, Traversable)]
 struct BandSupply {
     /// Supply: amount of bitcoin held in the band's unspent transaction outputs.
-    #[traversable(lead = "Supply: the bitcoin held.")]
+    #[traversable(lead = leads::SUPPLY)]
     total: LazySpotValuePerBlock,
     /// The band's share of its age filter's supply; undefined (null) when that supply is zero.
     #[traversable(
-        lead = "Supply share: their part of their group's supply (all coins, or short- or long-term holders')."
+        lead = "Supply share of a profit band: of the bitcoin a group holds (all coins, or short- or long-term holders'), the part in one profit or loss band."
     )]
     share: LazyPercentPerBlock<PartsPerMillion32>,
 }
@@ -64,18 +65,18 @@ struct BandSupply {
 struct BandCapital {
     /// Capital: the band's unspent outputs valued at Bitcoin's spot price when each was created.
     #[traversable(
-        lead = "Capital: what these coins cost, in all, each at the price it last moved at."
+        lead = leads::CAPITAL
     )]
     total: LazyFiatPerBlock<Cents>,
     /// Realized cap: the sum of each unspent output's BTC value times the spot price when it was
     /// created.
     #[traversable(
-        lead = "Realized cap: what the bitcoin held cost, in all, each coin at the price it last moved at."
+        lead = leads::REALIZED_CAP
     )]
     realized_cap: LazyFiatPerBlock<Cents>,
     /// The band's share of its age filter's capital; undefined (null) when that capital is zero.
     #[traversable(
-        lead = "Capital share: their part of their group's capital (all coins, or short- or long-term holders')."
+        lead = "Capital share of a profit band: of the money paid for the bitcoin a group holds (all coins, or short- or long-term holders'), the part in one profit or loss band."
     )]
     share: LazyPercentPerBlock<PartsPerMillion32>,
 }

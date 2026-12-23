@@ -11,5 +11,6 @@ pub struct Vecs<M: StorageMode = Rw>(
     /// Nonnegative difference in seconds between this block's header timestamp
     /// and the previous block's. Genesis is zero, and a timestamp earlier than
     /// its predecessor is clamped to zero.
+    #[traversable(lead = "Block interval: the time between one block and the next, in seconds.")]
     pub PerBlockCumulativeAverage<Seconds, M>,
 );

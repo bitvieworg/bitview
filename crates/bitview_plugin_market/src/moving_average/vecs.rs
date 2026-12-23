@@ -13,7 +13,7 @@ pub struct Vecs<M: StorageMode = Rw> {
     /// Simple moving average of block-level Bitcoin spot prices over a trailing
     /// monotonic-time window, including the represented block; null until the whole
     /// window lies at or after the first exchange price (block 74,641).
-    #[traversable(lead = "Simple moving average: the price, averaged over the window.")]
+    #[traversable(lead = "Simple moving average: the plain average of the price over the period.")]
     pub(crate) sma: SmaVecs<M>,
     /// Philip Swift's Pi cycle top (2019), from two more simple moving averages computed as
     /// those above.
@@ -25,7 +25,7 @@ pub struct Vecs<M: StorageMode = Rw> {
     /// through the represented block. Windows start no earlier than the first
     /// exchange price (block 74,641), which seeds the average; null before it.
     #[traversable(
-        lead = "Exponential moving average: the price, averaged over the window, recent blocks weighing most."
+        lead = "Exponential moving average: an average of past prices in which recent ones count the most."
     )]
     #[traversable(client = "Ema")]
     pub(crate) ema: Periods<PriceWithRatio<M>>,

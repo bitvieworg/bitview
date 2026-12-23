@@ -15,7 +15,8 @@ Field attributes:
 - `client = "Name"` names, in the generated clients, the branch holding the
   field's series: the one its `wrap` makes around it, else its own in place of
   its type's name.
-- `lead = "..."` opens the description of every series under the field.
+- `lead = "..."`, or `lead = leads::SUPPLY` for a text several fields share, opens the
+  description of every series under the field.
 - `accumulation = Flow | Level | Cumulative` sets how every series under
   the field combines over time (`Accumulation`); the innermost declaration
   wins, and a series with none is a level.

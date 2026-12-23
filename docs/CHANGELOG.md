@@ -220,8 +220,10 @@ All notable changes to Bitview will be documented in this file.
   listed, searched or counted.
 - Series descriptions no longer carry notes meant for programmers (client type names, how a value is stored, the plugin
   computing it, "the predicate"), on 1,233 series.
-- A series' description opens with what its own number is, then says whose: `sth_supply` starts with "Supply: the bitcoin
-  held", then names short-term holders, where it opened with the holders.
+- A series' description opens with what its own number is, then says whose: `sth_supply` starts with "Supply: how much
+  bitcoin a group of holders has", then names short-term holders, where it opened with the holders.
+- A series' first sentence reads alone: it names what it counts, where many leaned on words found elsewhere.
+  `pool_antpool_fees_sum_1y` starts with "Fees in a pool's blocks: the transaction fees in a mining pool's blocks, added up."
 - Series search: a word typed in full finds the series whose description holds it before the names it only starts.
   "transaction", "transaction count" and "transaction fees" answered with one mining pool, Transaction Coin Mining; they
   answer with the whole chain's series. A word typed partway ("diff") answers as before.
@@ -233,7 +235,7 @@ All notable changes to Bitview will be documented in this file.
   last moved 10 to 12 years ago.", which reads as all of those coins, not their awake part.
 - `price` says how close its estimates are to exchange prices, for a block and for a day's close.
 - The statistics of a block's transactions (`tx_fee_median`, `tx_vsize_max`, `tx_effective_fee_rate_p90` and 18 more) say
-  first that by day or longer they are the last block's, not the whole period's. No value changes.
+  in their first sentence that by day or longer they are the last block's, not the whole period's. No value changes.
 - About's links that stand alone were hard to tap on a phone; each now takes a finger's height, with the page looking as before.
 - Sponsors' “X” link was one letter wide and hard to tap; the sign-off's links now take a finger's size, with the line looking as before.
 - Trail was a small stamp in an empty screen on upright iPads, a 13-inch split view and the open iPhone Duo held upright; they now take the phone's full-screen layout. On a phone or closed Duo on its side, the colour key and menus no longer print over the date.

@@ -1,3 +1,4 @@
+use bitview_primitives::leads;
 use std::{borrow::Borrow, ops::Deref};
 
 use bitview_cohort::AgeAggregateId;
@@ -26,7 +27,7 @@ pub struct SharedSupply<M: StorageMode = Rw> {
     #[traversable(flatten)]
     pub supply: Supply<M>,
     /// Share of all unspent supply.
-    #[traversable(lead = "Supply share: their part of all the supply.")]
+    #[traversable(lead = leads::SUPPLY_SHARE)]
     pub share: PercentPerBlock<PartsPerMillion32, M>,
 }
 

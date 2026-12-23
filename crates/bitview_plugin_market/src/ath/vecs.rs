@@ -13,7 +13,7 @@ pub struct Vecs<M: StorageMode = Rw> {
     /// Bitcoin spot price divided by its running all-time high, minus one. Zero
     /// marks an all-time high; negative values measure the drawdown below it.
     /// Null while the all-time high is zero.
-    #[traversable(lead = "Drawdown: how far the price is below its all-time high.")]
+    #[traversable(lead = "Drawdown from the all-time high: how far the price is below the all-time high, in percent. At 0%, the price is at a record.")]
     pub drawdown: LazyPercentPerBlock<PartsPerMillionSigned32>,
     /// Exact elapsed seconds preserve the ATH timestamp across incremental updates.
     #[traversable(hidden)]
@@ -21,7 +21,7 @@ pub struct Vecs<M: StorageMode = Rw> {
     /// Fractional days, using monotonic block time, since the latest block whose
     /// spot price equaled the running all-time high. Resets to zero at equality.
     /// Null before the first price.
-    #[traversable(lead = "Days since the price was last at its all-time high.")]
+    #[traversable(lead = "Days since the all-time high: how many days ago the price last set or matched the record.")]
     pub days_since: LazyPerBlock<Days, Seconds>,
     /// Longest fractional-day interval between consecutive Bitcoin spot-price
     /// all-time highs through the represented block, including the ongoing

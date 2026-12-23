@@ -1,3 +1,4 @@
+use bitview_primitives::leads;
 use bitview_cohort::{AmountRange, AmountRangeId, CohortContext, CohortId};
 use bitview_distribution::{
     families::{CountWithDeltas, CumulativeFiat, CumulativeValue},
@@ -21,7 +22,7 @@ use crate::{
 pub struct BalanceVecs<M: StorageMode = Rw> {
     /// Funded addresses whose balance falls in the band.
     #[traversable(rename = "funded")]
-    #[traversable(lead = "Addresses: how many hold a balance in the band.")]
+    #[traversable(lead = leads::ADDRESSES_IN_A_BAND)]
     pub address_count: CountWithDeltas<M>,
     pub supply: CohortSupply<M>,
     pub capital: CohortCapital<M>,
@@ -38,12 +39,12 @@ pub struct BalanceExposed<M: StorageMode = Rw> {
     /// Funded exposed addresses whose balance falls in the band.
     /// Counted per address: a key made public by another address of the same key isn't counted;
     /// across all bands that was 2,832 BTC (0.04% more exposed) at block 979,786.
-    #[traversable(lead = "Exposed addresses: how many hold a balance in the band.")]
+    #[traversable(lead = leads::EXPOSED_ADDRESSES_IN_A_BAND)]
     pub count: StoredCount<M>,
     /// Balance the band's exposed addresses hold; the share is of the band's supply.
     /// Counted per address: a key made public by another address of the same key isn't counted;
     /// across all bands that was 2,832 BTC (0.04% more exposed) at block 979,786.
-    #[traversable(lead = "The bitcoin exposed addresses hold.")]
+    #[traversable(lead = "Exposed supply: how much bitcoin exposed addresses hold.")]
     pub supply: PredicateSupply<M>,
 }
 
@@ -54,14 +55,14 @@ pub struct ZeroBalanceExposed<M: StorageMode = Rw> {
     /// Funded exposed addresses holding only zero-value outputs.
     /// Counted per address: an address whose key another address of the same key made public
     /// isn't counted.
-    #[traversable(lead = "Exposed addresses: how many hold a balance in the band.")]
+    #[traversable(lead = leads::EXPOSED_ADDRESSES_IN_A_BAND)]
     pub count: StoredCount<M>,
 }
 
 #[derive(Traversable)]
 pub struct BalanceUtxos<M: StorageMode = Rw> {
     /// Number of unspent outputs the band's addresses hold.
-    #[traversable(lead = "Unspent outputs these addresses hold.")]
+    #[traversable(lead = "UTXO count: how many separate coins sit at addresses, each one an unspent output.")]
     pub count: CountWithDeltas<M>,
 }
 
@@ -71,7 +72,7 @@ pub struct BalanceUtxos<M: StorageMode = Rw> {
 pub struct ZeroBalanceVecs<M: StorageMode = Rw> {
     /// Funded addresses whose balance falls in the band.
     #[traversable(rename = "funded")]
-    #[traversable(lead = "Addresses: how many hold a balance in the band.")]
+    #[traversable(lead = leads::ADDRESSES_IN_A_BAND)]
     pub address_count: CountWithDeltas<M>,
     pub utxos: BalanceUtxos<M>,
     pub exposed: ZeroBalanceExposed<M>,
@@ -134,7 +135,7 @@ pub struct BalanceActivity<M: StorageMode = Rw> {
     /// balance immediately before that input is applied, so one address can contribute to
     /// several bands within a block. BTC representations use the spent output value; USD
     /// representations value it at the spending block's spot price.
-    #[traversable(lead = "Transfer volume: the bitcoin these addresses spent.")]
+    #[traversable(lead = leads::TRANSFER_VOLUME)]
     pub transfer_volume: CumulativeValue<M>,
 }
 
@@ -144,12 +145,12 @@ pub struct BalanceRealized<M: StorageMode = Rw> {
     /// Profit realized by the band's spends, each attributed by its address's balance
     /// immediately before that input is applied: spending value minus creation-date value,
     /// counted only for profitable spends.
-    #[traversable(lead = "Realized profit: what these addresses' spends gained over what the coins cost.")]
+    #[traversable(lead = leads::REALIZED_PROFIT)]
     pub profit: CumulativeFiat<Cents, M>,
     /// Loss realized by the band's spends, each attributed by its address's balance immediately
     /// before that input is applied: creation-date value minus spending value, counted only for
     /// losing spends.
-    #[traversable(lead = "Realized loss: what these addresses' spends lost against what the coins cost.")]
+    #[traversable(lead = leads::REALIZED_LOSS)]
     pub loss: CumulativeFiat<Cents, M>,
 }
 

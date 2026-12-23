@@ -4,25 +4,25 @@ use bitview_traversable::Traversable;
 #[derive(Clone, Copy, Traversable)]
 pub struct Percentiles<T> {
     /// Uses the 95th percentile of the version's loss-share history.
-    #[traversable(lead = "At its 95th percentile: losses as heavy as in the worst 5% of its history.")]
+    #[traversable(lead = "95% of them.")]
     pub p95: T,
     /// Uses the 98th percentile of the version's loss-share history.
-    #[traversable(lead = "At its 98th percentile: losses as heavy as in the worst 2% of its history.")]
+    #[traversable(lead = "98% of them.")]
     pub p98: T,
     /// Uses the 99th percentile of the version's loss-share history.
-    #[traversable(lead = "At its 99th percentile: losses as heavy as in the worst 1% of its history.")]
+    #[traversable(lead = "99% of them.")]
     pub p99: T,
     /// Uses the 99.5th percentile of the version's loss-share history.
-    #[traversable(lead = "At its 99.5th percentile: losses as heavy as in the worst 0.5% of its history.")]
+    #[traversable(lead = "99.5% of them.")]
     pub p99_5: T,
     /// Uses the 99.9th percentile of the version's loss-share history.
-    #[traversable(lead = "At its 99.9th percentile: losses as heavy as in the worst 0.1% of its history.")]
+    #[traversable(lead = "99.9% of them.")]
     pub p99_9: T,
     /// Uses the 99.99th percentile of the version's loss-share history.
-    #[traversable(lead = "At its 99.99th percentile: losses as heavy as in the worst 0.01% of its history.")]
+    #[traversable(lead = "99.99% of them.")]
     pub p99_99: T,
     /// Uses the 99.999th percentile of the version's loss-share history.
-    #[traversable(lead = "At its 99.999th percentile: losses as heavy as in the worst 0.001% of its history.")]
+    #[traversable(lead = "99.999% of them.")]
     pub p99_999: T,
 }
 
@@ -53,25 +53,25 @@ impl Percentiles<BoundedRatio> {
 #[derive(Clone, Traversable)]
 pub struct ProfitPercentiles<T> {
     /// The complement of the 95th-percentile loss-share threshold.
-    #[traversable(lead = "At its 5% mark: profits as thin as in the thinnest 5% of its history.")]
+    #[traversable(lead = "5% of them.")]
     pub p5: T,
     /// The complement of the 98th-percentile loss-share threshold.
-    #[traversable(lead = "At its 2% mark: profits as thin as in the thinnest 2% of its history.")]
+    #[traversable(lead = "2% of them.")]
     pub p2: T,
     /// The complement of the 99th-percentile loss-share threshold.
-    #[traversable(lead = "At its 1% mark: profits as thin as in the thinnest 1% of its history.")]
+    #[traversable(lead = "1% of them.")]
     pub p1: T,
     /// The complement of the 99.5th-percentile loss-share threshold.
-    #[traversable(lead = "At its 0.5% mark: profits as thin as in the thinnest 0.5% of its history.")]
+    #[traversable(lead = "0.5% of them.")]
     pub p0_5: T,
     /// The complement of the 99.9th-percentile loss-share threshold.
-    #[traversable(lead = "At its 0.1% mark: profits as thin as in the thinnest 0.1% of its history.")]
+    #[traversable(lead = "0.1% of them.")]
     pub p0_1: T,
     /// The complement of the 99.99th-percentile loss-share threshold.
-    #[traversable(lead = "At its 0.01% mark: profits as thin as in the thinnest 0.01% of its history.")]
+    #[traversable(lead = "0.01% of them.")]
     pub p0_01: T,
     /// The complement of the 99.999th-percentile loss-share threshold.
-    #[traversable(lead = "At its 0.001% mark: profits as thin as in the thinnest 0.001% of its history.")]
+    #[traversable(lead = "0.001% of them.")]
     pub p0_001: T,
 }
 

@@ -29,7 +29,7 @@ pub struct Vecs<M: StorageMode = Rw> {
     /// period's end, which can precede that boundary. Windows use monotonic
     /// block time; null until the whole
     /// year has exchange prices, or when its issuance value is zero.
-    #[traversable(lead = "Puell Multiple: miners' daily issuance value against its yearly average.")]
+    #[traversable(lead = "Puell Multiple: the dollar value of the day's new bitcoin, divided by the average over the past year.")]
     pub puell_multiple: LazyPerBlock<Multiple>,
     /// Stock-to-flow (PlanB, 2019): the bitcoin mined so far (the claimed subsidy's running
     /// total) divided by the past year's (its trailing-365-day sum), so in years of issuance.

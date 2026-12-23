@@ -27,11 +27,11 @@ pub struct SpotValue<S, B, U> {
     pub sats: S,
     /// Reported in US dollars: the amount at the spot price (its market cap), zero before the
     /// first exchange price (block 74,641, August 2010).
-    #[traversable(lead = "Its market value: valued at the price of the day.")]
+    #[traversable(lead = "Market value: the bitcoin held, valued at the price of the day, in US dollars.")]
     pub usd: U,
     /// Reported in US dollars: the amount at the spot price as its market cap, the same values
     /// as its USD series, zero before the first exchange price (block 74,641, August 2010).
     /// `None` where the amount is listed in dollars under its USD id only.
-    #[traversable(flatten, lead = "Its market cap: valued at the price of the day.")]
+    #[traversable(flatten, lead = "Market cap: the bitcoin held, valued at the price of the day.")]
     pub market_cap: Option<U>,
 }

@@ -1,3 +1,4 @@
+use bitview_primitives::leads;
 use bitview_cohort::AgeRange;
 use bitview_primitives::{BoundedRatio, CoinDays, Multiple, Ratio};
 use bitview_traversable::Traversable;
@@ -19,7 +20,7 @@ pub struct Vecs<M: StorageMode = Rw> {
 pub struct RangeVecs<M: StorageMode = Rw> {
     /// Coin days created in the range: its supply held for the block's
     /// duration, supply crossing into an older range counted in each range for its time there.
-    #[traversable(lead = "Coin days created: holding time added, one per bitcoin per day.")]
+    #[traversable(lead = leads::COIN_DAYS_CREATED)]
     pub coindays_created: LazyPerBlockCumulativeRolling<CoinDays>,
     /// Coin days destroyed by spent outputs, allocated across every age range
     /// the outputs traversed. The portion above a spent output's age-range
@@ -29,7 +30,7 @@ pub struct RangeVecs<M: StorageMode = Rw> {
     /// destroyed, which credit a spent output's whole age to the range it was
     /// spent from, this takes coin days from the ranges where they were
     /// created, so consumption never exceeds creation in any range.
-    #[traversable(lead = "Coin days consumed: holding time spent as these coins move.")]
+    #[traversable(lead = "Coin days consumed: holding time used up by spending, counted at the age when it was built up.")]
     pub coindays_consumed: PerBlockCumulativeRolling<CoinDays, M>,
     /// Wakefulness: how much the range's coins count in the economy at the time.
     /// Computed as cumulative coin days consumed from the range divided by
@@ -37,17 +38,17 @@ pub struct RangeVecs<M: StorageMode = Rw> {
     /// holding time accumulated in the range has been consumed by spending.
     /// Undefined (null) while the range has no coin days created, its coins
     /// then counting as dormant.
-    #[traversable(lead = "Wakefulness: how much these coins count in the economy at the time, from how much of their age's holding time has been spent.")]
+    #[traversable(lead = "Wakefulness: how much coins of an age count in the economy at the time, from how much of the holding time built up at that age has been spent.")]
     pub wakefulness: LazyPerBlock<Ratio, BoundedRatio>,
     /// Awake supply divided by dormant supply, `wakefulness / (1 - wakefulness)`:
     /// above one, more of the range's holding time was consumed than stored.
     #[traversable(lead = "Awake against dormant: holding time spent, for each unit still stored.")]
     pub awake_to_dormant: LazyPerBlock<Multiple, BoundedRatio>,
     /// The range weighted by its wakefulness.
-    #[traversable(lead = "Awake part: how many of these coins take part in the economy at the time, by their wakefulness.")]
+    #[traversable(lead = "Awake part: how many coins of an age take part in the economy at the time, by the wakefulness of that age.")]
     pub awake: SideVecs,
     /// The range weighted by one minus its wakefulness.
-    #[traversable(lead = "Dormant part: the rest of these coins, which carry little weight at the time but can still move.")]
+    #[traversable(lead = "Dormant part: the coins of an age outside the awake part, which carry little weight at the time but can still move.")]
     pub dormant: SideVecs,
     #[traversable(hidden)]
     pub(crate) wakefulness_source: CachedSeries<BoundedRatio, M>,

@@ -48,6 +48,7 @@ pub struct TxCount<M: StorageMode = Rw> {
     #[traversable(flatten)]
     pub count: PerBlockCumulativeRolling<Count, M>,
     /// Their share of all transactions, coinbase included.
+    #[traversable(lead = "Transactions of one kind, share: the share of all transactions that are of one kind.")]
     pub share: LazyPercentCumulativeRolling<PartsPerMillion32>,
     pub value: TxValue<M>,
 }
@@ -59,9 +60,15 @@ pub struct TxCount<M: StorageMode = Rw> {
 pub struct TxValue<M: StorageMode = Rw> {
     #[deref]
     #[deref_mut]
-    #[traversable(flatten)]
+    #[traversable(
+        flatten,
+        lead = "Value moved by one kind: how much bitcoin transactions of one kind moved, change included."
+    )]
     pub value: ValuePerBlockCumulativeRolling<M>,
     /// Their share of transfer volume.
+    #[traversable(
+        lead = "Value moved by one kind, share: the share of all bitcoin moved that was moved by transactions of one kind."
+    )]
     pub share: LazyPercentCumulativeRolling<PartsPerMillion32>,
 }
 

@@ -17,27 +17,27 @@ use crate::{by_kind::ByKind, policy::Policy};
 #[derive(Traversable)]
 pub struct BucketVecs<M: StorageMode = Rw> {
     /// Number of the outputs.
-    #[traversable(lead = "Outputs: how many were made.")]
+    #[traversable(lead = "OP_RETURN outputs: how many were made, each one only writing data on the chain.")]
     pub output_count: PerBlockCumulativeRolling<Count, M>,
     /// Script bytes following the `OP_RETURN` opcode, push opcodes and push-length prefixes
     /// included, summed over the outputs.
-    #[traversable(lead = "Data: the bytes they carry.")]
+    #[traversable(lead = "OP_RETURN data: how much data was written on the chain in OP_RETURN outputs, in bytes.")]
     pub data_bytes: DataBytesSeries<M>,
     /// Number of transactions creating at least one of the outputs; each
     /// transaction counts once.
-    #[traversable(lead = "Transactions making them.")]
+    #[traversable(lead = "OP_RETURN transactions: how many transactions wrote data on the chain in an OP_RETURN output.")]
     pub tx_count: PerBlockCumulativeRolling<Count, M>,
     /// Transactions creating at least one of the outputs, as a share of all transactions,
     /// coinbase included.
-    #[traversable(lead = "Transactions making them, as a share of all transactions.")]
+    #[traversable(lead = "OP_RETURN transactions, share: the share of all transactions that wrote data in an OP_RETURN output.")]
     pub tx_share: LazyPercentCumulativeRolling<PartsPerMillion32>,
     /// Full virtual sizes of the transactions creating the outputs, in vbytes;
     /// each transaction is included once.
-    #[traversable(lead = "The space taken by the transactions making them, in virtual bytes.")]
+    #[traversable(lead = "Size of OP_RETURN transactions: the block space taken by transactions with an OP_RETURN output, in virtual bytes.")]
     pub tx_vsize: PerBlockCumulativeRolling<VSize, M>,
     /// Full fees of the transactions creating the outputs; each transaction is
     /// included once.
-    #[traversable(lead = "Fees paid by the transactions making them.")]
+    #[traversable(lead = "Fees of OP_RETURN transactions: the fees paid by transactions with an OP_RETURN output, added up.")]
     pub fees: FeesSeries<M>,
 }
 

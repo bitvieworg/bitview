@@ -1,3 +1,4 @@
+use bitview_primitives::leads;
 use crate::families::Fiat;
 use bitview_cohort::{CohortContext, CohortId};
 use bitview_plugin_mappings::Vecs as MappingsVecs;
@@ -14,19 +15,19 @@ pub struct CreationUnrealized<M: StorageMode = Rw> {
     /// represented block minus creation-date value, summed where spot is above
     /// creation price.
     #[traversable(
-        lead = "Unrealized profit: holders' paper gains, on coins worth more than they cost."
+        lead = leads::UNREALIZED_PROFIT
     )]
     pub profit: Fiat<Cents, M>,
     /// Unrealized loss of the cohort's unspent outputs: creation-date value
     /// minus market value at the represented block, summed where spot is below
     /// creation price.
     #[traversable(
-        lead = "Unrealized loss: holders' paper losses, on coins worth less than they cost."
+        lead = leads::UNREALIZED_LOSS
     )]
     pub loss: Fiat<Cents, M>,
     /// Net unrealized profit and loss of the cohort: unrealized profit minus
     /// unrealized loss.
-    #[traversable(lead = "Net unrealized profit and loss: paper gains minus paper losses.")]
+    #[traversable(lead = leads::NET_UNREALIZED_PNL)]
     net_pnl: Fiat<CentsSigned, M>,
 }
 

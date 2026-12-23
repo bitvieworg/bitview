@@ -1,3 +1,4 @@
+use bitview_primitives::leads;
 use bitview_cohort::{AmountRangeId, CohortContext, CohortId};
 use bitview_distribution::{
     families::{CumulativeFiat, CumulativeValue},
@@ -68,7 +69,7 @@ pub struct ActivityVecs<M: StorageMode = Rw> {
     /// Value of the cohort's outputs spent in each block. BTC representations use
     /// the spent output value; USD representations value it at the spending
     /// block's spot price.
-    #[traversable(lead = "Transfer volume: the bitcoin spent.")]
+    #[traversable(lead = leads::TRANSFER_VOLUME)]
     pub transfer_volume: CumulativeValue<M>,
 }
 
@@ -76,11 +77,11 @@ pub struct ActivityVecs<M: StorageMode = Rw> {
 pub struct RealizedVecs<M: StorageMode = Rw> {
     /// Profit realized by the cohort's outputs: spending value minus
     /// creation-date value, counted only for profitable spends.
-    #[traversable(lead = "Realized profit: what spent coins were worth above what they cost.")]
+    #[traversable(lead = leads::REALIZED_PROFIT)]
     pub profit: CumulativeFiat<Cents, M>,
     /// Loss realized by the cohort's outputs: creation-date value minus
     /// spending value, counted only for losing spends.
-    #[traversable(lead = "Realized loss: what spent coins were worth below what they cost.")]
+    #[traversable(lead = leads::REALIZED_LOSS)]
     pub loss: CumulativeFiat<Cents, M>,
 }
 

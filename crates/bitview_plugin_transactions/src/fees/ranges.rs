@@ -108,11 +108,11 @@ pub struct Ranges<M: StorageMode = Rw> {
     pub zero_fee: PerBlockCumulativeRolling<Count, M>,
     /// Non-coinbase transactions paying a fee whose own fee divided by their virtual size falls in
     /// each range (zero-fee ones are counted apart).
-    #[traversable(lead = "Transactions by the fee rate they paid themselves.")]
+    #[traversable(lead = "Transactions by fee rate: how many transactions paid a fee rate within one range. The fee rate is the fee for each unit of size, in sats per virtual byte.")]
     pub tx_count_by_fee_rate: ByRange<PerBlockCumulativeRolling<Count, M>>,
     /// The virtual size of non-coinbase transactions whose effective fee rate falls in each range,
     /// the lowest range holding those at zero.
-    #[traversable(lead = "Block space by effective fee rate.")]
+    #[traversable(lead = "Block space by fee rate: the block space of transactions whose effective fee rate is within one range. Effective counts linked transactions confirmed together as one.")]
     pub vsize_by_effective_fee_rate: ByRange<PerBlockCumulativeRolling<VSize, M>>,
 }
 

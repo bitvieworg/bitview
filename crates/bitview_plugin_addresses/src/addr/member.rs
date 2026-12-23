@@ -112,7 +112,7 @@ pub struct NewAddressCount {
 /// at "in each block," and runs on into this one, so each says what a longer total counts.
 #[derive(Deref, DerefMut, Traversable)]
 pub struct AddressesPerBlock<M: StorageMode = Rw> {
-    #[traversable(flatten, lead = "so a daily or longer total counts an address once for every such block: it isn't the number of unique addresses.")]
+    #[traversable(flatten, lead = "so a daily or longer total counts an address once for every such block and isn't a number of unique addresses.")]
     count: PerBlockCumulativeAverage<Count, M>,
 }
 
@@ -123,23 +123,23 @@ pub struct ActivityVecs<M: StorageMode = Rw> {
     /// represented block while holding no unspent outputs immediately before
     /// that receive was applied (an address holding only zero-value outputs
     /// is not reactivated).
-    #[traversable(lead = "Reactivated addresses: how many empty ones received again in each block,")]
+    #[traversable(lead = "Reactivated addresses: how many emptied addresses received bitcoin again in each block,")]
     pub reactivated: AddressesPerBlock<M>,
     /// Distinct addresses with at least one output spent in the represented block, zero-value
     /// outputs included.
-    #[traversable(lead = "Sending addresses: how many spent in each block,")]
+    #[traversable(lead = "Sending addresses: how many addresses spent bitcoin in each block,")]
     pub sending: AddressesPerBlock<M>,
     /// Distinct addresses that received at least one output in the represented block,
     /// zero-value outputs included.
-    #[traversable(lead = "Receiving addresses: how many received in each block,")]
+    #[traversable(lead = "Receiving addresses: how many addresses received bitcoin in each block,")]
     pub receiving: AddressesPerBlock<M>,
     /// Distinct addresses that both spent and received outputs in the
     /// represented block.
-    #[traversable(lead = "Sending and receiving addresses: how many did both in each block,")]
+    #[traversable(lead = "Sending and receiving addresses: how many addresses both spent and received in each block,")]
     pub bidirectional: AddressesPerBlock<M>,
     /// Distinct addresses active in the represented block: sending plus
     /// receiving minus bidirectional addresses.
-    #[traversable(lead = "Active addresses: how many sent or received in each block,")]
+    #[traversable(lead = "Active addresses: how many addresses sent or received bitcoin in each block,")]
     pub active: AddressesPerBlock<M>,
 }
 
@@ -159,7 +159,7 @@ pub struct ReuseVecs<M: StorageMode = Rw> {
     pub count: FundedTotal<M>,
     /// Balance held at the represented block by funded addresses meeting that
     /// condition.
-    #[traversable(lead = "The bitcoin these addresses hold.")]
+    #[traversable(lead = "Supply: how much bitcoin addresses of one kind hold.")]
     pub supply: PredicateSupply<M>,
     pub events: ReuseEvents<M>,
 }
@@ -194,10 +194,12 @@ pub struct ReuseEvents<M: StorageMode = Rw> {
     /// change back from its first spend counts). Multiple qualifying outputs to one address
     /// count separately. Shares are of the outputs the addresses received; undefined (null) when
     /// there are none.
+    #[traversable(lead = "Payments to a kind of address:")]
     pub outputs: EventCount<M>,
     /// Inputs spending from an address that met that condition immediately before the input was
     /// applied. Multiple qualifying inputs of one address count separately. Shares are of the
     /// inputs the addresses spent; undefined (null) when there are none.
+    #[traversable(lead = "Coins spent from a kind of address:")]
     pub inputs: EventCount<M>,
     /// Distinct active addresses meeting that condition after their block's
     /// events, and their share of active addresses, counted per block (an
@@ -206,18 +208,21 @@ pub struct ReuseEvents<M: StorageMode = Rw> {
     pub active: ActiveEvents<M>,
 }
 
+/// Each lead ends its holder's, which says of what: "Payments to a kind of address:".
 #[derive(Traversable)]
 pub struct EventCount<M: StorageMode = Rw> {
+    #[traversable(lead = "how many there were.")]
     pub count: PerBlockCumulativeRolling<Count, M>,
+    #[traversable(lead = "the share among all addresses, or all of one type.")]
     pub share: LazyPercentCumulativeRolling<PartsPerMillion32>,
 }
 
 #[derive(Traversable)]
 #[traversable(client = "EventCount")]
 pub struct ActiveEvents<M: StorageMode = Rw> {
-    #[traversable(lead = "Active addresses of one kind: how many sent or received in each block,")]
+    #[traversable(lead = "Active addresses of a kind: how many addresses of one kind sent or received bitcoin in each block,")]
     pub count: AddressesPerBlock<M>,
-    #[traversable(lead = "The share of active addresses that are of one kind, counted block by block.")]
+    #[traversable(lead = "Active addresses of a kind, share: the share of active addresses that are of one kind, counted block by block.")]
     pub share: LazyPercentCumulativeRolling<PartsPerMillion32>,
 }
 

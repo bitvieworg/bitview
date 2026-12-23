@@ -17,6 +17,7 @@ pub use difficulty::Vecs as DifficultyVecs;
 pub use extra_nonce::read as read_extra_nonce;
 pub use has::HasBlocks;
 
+use bitview_primitives::leads;
 use bitview_plugin::{Plugin, PluginId, PluginStorage};
 use bitview_primitives::{Bytes32, Count, Difficulty, Work};
 use bitview_traversable::Traversable;
@@ -58,11 +59,11 @@ pub struct Vecs<M: StorageMode = Rw> {
     interval: IntervalVecs<M>,
     /// Serialized block size in bytes, including witness data: its 80-byte header,
     /// transaction-count CompactSize, and every serialized transaction.
-    #[traversable(lead = "Block size: the bytes each block takes, witness data included.")]
+    #[traversable(lead = leads::BLOCK_SIZE)]
     pub size: BlockRolling<Bytes32, M>,
     /// BIP-141 block weight in weight units: non-witness bytes count as four
     /// weight units and witness bytes count as one.
-    #[traversable(lead = "Block weight: each block measured against the limit of 4 million weight units.")]
+    #[traversable(lead = leads::BLOCK_WEIGHT)]
     pub weight: BlockRolling<Weight32, M>,
     /// Block total of BIP-141 signature-operation cost, including coinbase:
     /// legacy scriptPubKey, scriptSig, and P2SH redeem-script sigops cost four

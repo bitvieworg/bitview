@@ -1,3 +1,4 @@
+use bitview_primitives::leads;
 use bitview_cohort::AgeAggregateId;
 use bitview_primitives::{Multiple, PartsPerMillion32};
 use bitview_traversable::Traversable;
@@ -16,46 +17,46 @@ use crate::section::{CohortCompute, Imports, Section};
 pub struct Realized<M: StorageMode = Rw> {
     /// Profit realized by the cohort's outputs: spending value minus
     /// creation-date value, counted only for profitable spends.
-    #[traversable(lead = "Realized profit: what spent coins were worth above what they cost.")]
+    #[traversable(lead = leads::REALIZED_PROFIT)]
     pub profit: LazyFiatPerBlockCumulativeWithSums<Cents>,
     /// Loss realized by the cohort's outputs: creation-date value minus
     /// spending value, counted only for losing spends.
-    #[traversable(lead = "Realized loss: what spent coins were worth below what they cost.")]
+    #[traversable(lead = leads::REALIZED_LOSS)]
     pub loss: LazyFiatPerBlockCumulativeWithSums<Cents>,
     /// Net realized profit and loss of the cohort's outputs when spent:
     /// realized profit minus realized loss.
-    #[traversable(lead = "Net realized profit and loss: realized profit minus realized loss.")]
+    #[traversable(lead = leads::NET_REALIZED_PNL)]
     pub net_pnl: LazyFiatPerBlockCumulativeWithSums<CentsSigned>,
     /// Gross realized profit and loss: realized profit plus realized loss.
-    #[traversable(lead = "Gross realized profit and loss: realized profit plus realized loss.")]
+    #[traversable(lead = "Gross realized profit and loss: the gains plus the losses on the coins spent. It is high when coins are spent far from the price paid for them, above or below.")]
     pub gross_pnl: LazyFiatPerBlockCumulativeWithSums<Cents>,
     /// Realized profit divided by realized loss over the window; undefined (null) when that
     /// realized loss is zero.
     #[traversable(
-        lead = "Realized profit to loss: dollars of profit taken for each dollar of loss."
+        lead = "Realized profit to loss: the gains on the coins spent, divided by the losses. At 3, three dollars were gained for each one lost."
     )]
     pub profit_to_loss: RollingWindows<Multiple, M>,
     /// Creation-time value of the outputs spent.
-    #[traversable(lead = "Value destroyed: what the coins spent had cost their holders.")]
+    #[traversable(lead = leads::VALUE_DESTROYED)]
     pub value_destroyed: LazyFiatPerBlockCumulativeWithSums<Cents>,
     /// Peak regret: how much more each spent output was worth at its highest spot price from
     /// its creation block through its spending block than when it was spent.
     #[traversable(
-        lead = "Peak regret: how much more spent coins were worth at the highest price they saw since they last moved."
+        lead = "Realized peak regret: how much more spent coins were worth at their highest price while held than when spent."
     )]
     pub peak_regret: LazyFiatPerBlockCumulativeWithSums<Cents>,
     /// Spent output profit ratio (SOPR): spend-time value in US dollars of the outputs spent
     /// over the window divided by their creation-time value (value destroyed); undefined (null)
     /// when that value is zero.
     #[traversable(
-        lead = "SOPR (spent output profit ratio): what spent coins were worth against what they cost. Above 1, coins are spent at a profit; below 1, at a loss."
+        lead = "SOPR (spent output profit ratio): what spent coins were worth when spent, divided by what was paid for them. Above 1, coins were spent at a gain overall; below 1, at a loss."
     )]
     pub sopr: RollingWindows<Multiple, M>,
     /// Gross realized profit and loss over the window divided by the realized cap; undefined
     /// (null) when the realized cap is zero or the window reaches before the first exchange price
     /// (block 74,641).
     #[traversable(
-        lead = "Sell-side risk: realized profit and loss together, against the realized cap."
+        lead = "Sell-side risk ratio: the gains plus the losses on spent coins, divided by what all coins held cost. Low when coins are spent near the price paid for them."
     )]
     pub sell_side_risk_ratio: RatioRollingWindows<PartsPerMillion32, M>,
 }

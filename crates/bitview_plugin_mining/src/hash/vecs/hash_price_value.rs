@@ -17,12 +17,12 @@ where
     pub value: PerBlock<T, M>,
     /// Running all-time low of the per-PH/s series, skipping zero and null values;
     /// null until the first positive value exists.
-    #[traversable(lead = "Its all-time low.")]
+    #[traversable(lead = "All-time low: the least a unit of computing power has earned miners in a day so far.")]
     pub atl: PerBlock<T, M>,
     /// Per-PH/s value at the represented block divided by its running all-time
     /// low, minus one. Zero marks the historical floor and positive values
     /// measure the rebound above it. Undefined (null) before a nonzero low exists.
-    #[traversable(lead = "How far above its all-time low it is.")]
+    #[traversable(lead = "Rise from the all-time low: what a unit of computing power earns in a day, in percent above the least so far.")]
     pub rebound: PercentPerBlock<PartsPerMillionSigned32, M>,
 }
 

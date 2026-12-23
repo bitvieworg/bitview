@@ -15,10 +15,10 @@ use crate::families::{CountWithDeltas, CumulativeQuantity};
 #[derive(Clone, Traversable)]
 pub struct CohortUtxos<U, S> {
     /// Number of transaction outputs that are unspent at the represented block.
-    #[traversable(lead = "UTXO count: how many unspent outputs (separate coins) there are.")]
+    #[traversable(lead = "UTXO count: how many separate coins are held, each one an unspent output, of any size, like a note in a wallet.")]
     pub count: U,
     /// Number of the cohort's outputs spent in each block.
-    #[traversable(lead = "Outputs spent: how many were spent in each block.")]
+    #[traversable(lead = "Spent UTXO count: how many separate coins were spent, whatever their size.")]
     pub spent_count: S,
 }
 

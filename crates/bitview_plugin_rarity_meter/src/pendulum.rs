@@ -107,7 +107,7 @@ pub struct PendulumSeries<M: StorageMode = Rw> {
     /// Where the day sits on the compass, from its two cloud positions: 0 is its Fear corner, 100
     /// its Optimism corner. Null for the first year, ranked against too few days.
     #[traversable(
-        lead = "Pendulum index: 0 is the compass's Fear corner, 100 its Optimism corner."
+        lead = "Pendulum index: the price against what young and old coins cost, from 0 (Fear) to 100 (Optimism)."
     )]
     index: M::Stored<DayVec<Float>>,
     /// The price against the short-term cloud (coins held under 4, 5 and 6 months), -1 to 1:
@@ -168,14 +168,14 @@ pub struct PendulumSeries<M: StorageMode = Rw> {
     /// earlier days as they are: the higher of the two clouds' own. Null for the first year, or
     /// when no price would be. The open day's moves with its blocks, as the clouds do.
     #[traversable(
-        lead = "Pendulum extreme low price: the day turns extreme at or under this close.",
+        lead = "Pendulum extreme low price: the highest closing price that would count as extremely low against what coins cost.",
         unit = "A price in US dollars per bitcoin."
     )]
     extreme_low_price: M::Stored<DayVec<Dollars>>,
     /// The lowest close at or over which the day would be extreme high, as the low price: the
     /// lower of the two clouds' own.
     #[traversable(
-        lead = "Pendulum extreme high price: the day turns extreme at or over this close.",
+        lead = "Pendulum extreme high price: the lowest closing price that would count as extremely high against what coins cost.",
         unit = "A price in US dollars per bitcoin."
     )]
     extreme_high_price: M::Stored<DayVec<Dollars>>,
@@ -187,7 +187,7 @@ pub struct PendulumSeries<M: StorageMode = Rw> {
     index_at_extreme_high: M::Stored<DayVec<Float>>,
     /// Days into the mood's current run so far, the day itself included; never the run's final
     /// length.
-    #[traversable(lead = "Days in the mood so far: the current run's days up to the day.")]
+    #[traversable(lead = "Days in the mood: how many days in a row the Pendulum's mood has been the same.")]
     mood_days: M::Stored<DayVec<Days>>,
     /// The short-term cloud's nine lines, then the long-term cloud's.
     #[traversable(skip)]

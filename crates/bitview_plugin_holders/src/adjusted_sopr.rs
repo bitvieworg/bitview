@@ -24,7 +24,7 @@ pub struct AdjustedRealized<M: StorageMode = Rw> {
     pub realized: Realized<M>,
     /// Adjusted SOPR (aSOPR): SOPR without the outputs spent within an hour of their creation.
     #[traversable(
-        lead = "Adjusted SOPR (aSOPR): SOPR without the coins that moved again within an hour."
+        lead = "Adjusted SOPR (aSOPR): what spent coins were worth, divided by what was paid for them, for coins held an hour or more. Coins that are only passing through are left out."
     )]
     pub adjusted_sopr: AdjustedSopr<M>,
 }
@@ -56,8 +56,10 @@ pub struct AdjustedSopr<M: StorageMode = Rw> {
     #[traversable(flatten)]
     pub ratio: RollingWindows<Multiple, M>,
     /// Spend-time value of the outputs it keeps (spent an hour or more after creation).
+    #[traversable(lead = "Adjusted value created: what the coins spent were worth when spent, those held under an hour left out.")]
     pub value_created: LazyFiatPerBlockCumulativeWithSums<Cents>,
     /// Creation-time value of the outputs it keeps (spent an hour or more after creation).
+    #[traversable(lead = "Adjusted value destroyed: what was paid for the coins that were spent, those held under an hour left out.")]
     pub value_destroyed: LazyFiatPerBlockCumulativeWithSums<Cents>,
 }
 impl AdjustedSopr {

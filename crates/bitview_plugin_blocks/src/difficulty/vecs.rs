@@ -1,3 +1,4 @@
+use bitview_primitives::leads;
 use bitview_primitives::{Count, Days, Difficulty, DifficultyEpoch, Hashrate, PartsPerMillionSigned32};
 use bitview_traversable::Traversable;
 use bitview_vecs::{LazyPerBlock, LazyPercentPerBlock, Resolutions};
@@ -8,13 +9,13 @@ use vecdb::LazyVec;
 pub struct Vecs {
     /// Mining difficulty encoded by the block header: Bitcoin's maximum target
     /// divided by the block's proof-of-work target.
-    #[traversable(lead = "Difficulty: how hard it is to find a block, adjusted every 2,016 blocks to keep them ten minutes apart.")]
+    #[traversable(lead = leads::DIFFICULTY)]
     pub value: Resolutions<Difficulty>,
     // The indexer's per-block difficulty: the height index of `value`, one series.
     /// Mining difficulty encoded by the block header: Bitcoin's maximum target
     /// divided by the block's proof-of-work target.
     #[traversable(rename = "value")]
-    #[traversable(lead = "Difficulty: how hard it is to find a block, adjusted every 2,016 blocks to keep them ten minutes apart.")]
+    #[traversable(lead = leads::DIFFICULTY)]
     pub(crate) block_height: LazyVec<Height, Difficulty, Difficulty>,
     /// Theoretical hash rate implied by difficulty at the ten-minute target:
     /// difficulty multiplied by 2^32 and divided by 600, in hashes per second.

@@ -17,7 +17,7 @@ pub struct Vecs<M: StorageMode = Rw> {
     /// min the first, max the last and percentile `p` at
     /// `sorted[max(0, floor(n * p) - 1)]`; zero for a block without them.
     #[traversable(
-        lead = "Transaction fee: what each transaction paid miners.",
+        lead = "Transaction fee: what a transaction paid miners,",
         accumulation = Flow
     )]
     pub fee: PerTxDistribution<Sats, M>,
@@ -54,7 +54,7 @@ pub struct Vecs<M: StorageMode = Rw> {
     /// overlapping its first 2% (mempool.space's heuristic); null for a block
     /// without them.
     #[traversable(
-        lead = "Effective fee rate: what transactions paid per sigop-adjusted virtual byte, with the related transactions they confirm with."
+        lead = "Effective fee rate: what a transaction paid for each unit of size, linked ones confirmed together as one,"
     )]
     pub effective_fee_rate: PerTxDistribution<FeeRate, M>,
     /// Child-pays-for-parent (CPFP) parents: transactions whose effective (chunk) fee rate is

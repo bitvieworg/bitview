@@ -1,3 +1,4 @@
+use bitview_primitives::leads;
 use crate::families::{CumulativeQuantity, CumulativeValue};
 use bitview_cohort::{CohortContext, CohortId};
 use bitview_plugin_mappings::Vecs as MappingsVecs;
@@ -13,12 +14,12 @@ pub struct CreationActivity<M: StorageMode = Rw> {
     /// Value of outputs spent in each block. BTC representations use the spent
     /// output value; USD representations value it at the spending block's spot
     /// price.
-    #[traversable(lead = "Transfer volume: the bitcoin spent.")]
+    #[traversable(lead = leads::TRANSFER_VOLUME)]
     pub transfer_volume: CumulativeValue<M>,
     /// Coin days destroyed (CDD) sums each spent output's BTC value times its age in fractional
     /// days. The clock is the running maximum of block-header times.
     #[traversable(
-        lead = "Coin days destroyed (CDD): coins spent, each times the days it was held, so old coins moving count most."
+        lead = leads::COIN_DAYS_DESTROYED
     )]
     pub coindays_destroyed: CumulativeQuantity<CoinDays, M>,
 }
