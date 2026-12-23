@@ -13,7 +13,7 @@ use std::{
 
 pub use bitcoin::Network;
 use bitcoin::{BlockHash as BitcoinBlockHash, hashes::Hash};
-use bitview_error::{Error, Result};
+use bitview_error::{Error, IoAt, Result};
 use bitview_rpc::{Client, ConnectArgs};
 use bitview_primitives::{BlkPosition, BlockHash, Chain, Height, sha256d};
 use canonical::CanonicalRange;
@@ -101,11 +101,10 @@ impl Reader {
     pub fn connect(connect: &ConnectArgs, client: &Client) -> Result<Self> {
         let network = client.get_network()?;
         let blocks_dir = connect.blocks_dir(Chain::for_network(network))?;
-        if !blocks_dir.is_dir() {
-            return Err(Error::NotFound(format!(
-                "{} isn't a valid blocks directory; set --blocksdir or --bitcoindir",
-                blocks_dir.display()
-            )));
+        let is_folder = blocks_dir.try_exists().at(&blocks_dir)? && blocks_dir.is_dir();
+        // (With a `blocksdir` of its own, Core still keeps a `blocks` in its data folder, without a block in it.)
+        if !is_folder || BlkIndexToBlkPath::scan(&blocks_dir)?.is_empty() {
+            return Err(pipeline::not_in(&blocks_dir));
         }
         Self::with_network(blocks_dir, client, network)
     }
@@ -275,6 +274,11 @@ impl Reader {
         let mut buffer = pread_exact_uninit(file, u64::from(position.offset()), size)?;
         XORIndex::at_offset(position.offset() as usize).bytes(&mut buffer, self.0.xor_bytes);
         Ok(buffer)
+    }
+
+    /// Reads the first block: without it there is nothing to index, and the error says why it isn't there.
+    pub fn read_first_block(&self) -> Result<()> {
+        self.after(None, Height::ZERO)?.next().transpose().map(|_| ())
     }
 
     /// Streams every canonical block strictly after `hash` (or from

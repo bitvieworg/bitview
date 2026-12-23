@@ -162,10 +162,11 @@ impl Query {
         let row_work = formula.row_work + reads;
         let work = rows.saturating_mul(row_work);
         if work > MAX_WORK {
-            return Err(over(format!(
-                "The formula reads {rows} rows (earlier rows its windows need included) × {} (its cost per row) = {work} units of work, over the {MAX_WORK} one call works through: narrow the range, use a coarser index, read fewer series, or shorten the formula (cummax and cummin read the whole history)",
-                row_work
-            )));
+            let narrow = fitting(resolved, formula.look_back, MAX_WORK / row_work)
+                .map_or_else(|| "Narrow the range".to_owned(), |range| format!("Send `{range}` for a range that fits"));
+            return Err(Error::LimitExceeded(format!(
+                "The formula reads {rows} rows (earlier rows its windows need included) × {row_work} (its cost per row) = {work} units of work, over the {MAX_WORK} one call works through. {narrow}, or use a coarser index, read fewer series, or shorten the formula (cummax and cummin read the whole history)"
+            ).into()));
         }
         let columns = (resolved.read.columns())
             .zip(&formula.series)
@@ -240,6 +241,20 @@ impl Query {
             }
         })
     }
+}
+
+/// The latest rows of a refused range that a call reading `most` rows takes, as the `start` to send;
+/// none where the windows alone reach that far back.
+fn fitting(resolved: &ResolvedQuery, look_back: usize, most: usize) -> Option<String> {
+    let rows = most.checked_sub(look_back).filter(|&rows| rows > 0)?;
+    let (index, row) = (resolved.index, resolved.end - rows);
+    // As `start` reads it.
+    let point = match (index.index_to_date(row), index.index_to_timestamp(row)) {
+        (Some(date), _) => date.to_string(),
+        (None, Some(time)) => time.to_iso8601(),
+        (None, None) => row.to_string(),
+    };
+    Some(format!("start={point}"))
 }
 
 /// Rows `from..` of each series, the range starting `skip` rows in.

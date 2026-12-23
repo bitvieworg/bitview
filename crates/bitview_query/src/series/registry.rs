@@ -11,7 +11,7 @@ use bitview_traversable::Traversable;
 use bitview_api::{DetailedSeriesCount, PaginatedSeries, SeriesCount, SeriesInfo, SeriesListQuery};
 use quickmatch::QuickMatch;
 use rustc_hash::{FxHashMap, FxHashSet};
-use vecdb::AnyExportableVec;
+use vecdb::{AnyExportableVec, vec_region_name};
 
 pub mod normalize;
 pub mod resolved_series_info;
@@ -77,6 +77,8 @@ impl<'a> SeriesRegistry<'a> {
         let mut metadata = Vec::new();
         let mut aliases = Vec::new();
         plugins.for_each_plugin(&mut |plugin| {
+            // Hidden vecs too: a series served through a view over one, a running total's say, is stored in its table.
+            plugin.for_each_exportable(&mut |vec| builder.tables.extend(vec.region_names()));
             let db = plugin.id().as_str();
             let available = plugin.storage().available();
             plugin.for_each_visible(&mut |vec| builder.push(vec, db, available));
@@ -442,6 +444,8 @@ struct Builder<'a> {
     counts_by_db: BTreeMap<String, SeriesCount>,
     /// Every visible vec, in composition order.
     registrations: Vec<Registration<'a>>,
+    /// Every table on disk, by its region's name, `{series}/{index}`.
+    tables: FxHashSet<String>,
 }
 
 #[derive(Default)]
@@ -569,7 +573,7 @@ impl<'a> Builder<'a> {
         if !self.listed.contains(name) {
             return;
         }
-        let is_lazy = vec.region_names().is_empty();
+        let is_lazy = !self.tables.contains(&vec_region_name(name, vec.index_type_name()));
         for counts in [&mut self.counts, self.counts_by_db.entry(db.to_string()).or_default()] {
             counts.distinct += usize::from(first);
             counts.total += 1;

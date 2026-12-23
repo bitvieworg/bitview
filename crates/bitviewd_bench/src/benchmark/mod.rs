@@ -91,9 +91,11 @@ impl Benchmark {
         cache_budget: usize,
     ) -> Result<Self> {
         // The recordings are log events: a filter dropping them would leave the report empty.
-        if !tracing::enabled!(target: "bitview::plugin_timing", Level::INFO) {
+        if !tracing::enabled!(target: "bitview::plugin_timing", Level::INFO)
+            || !tracing::enabled!(target: "bitview_plugin_indexer", Level::DEBUG)
+        {
             return Err(Error::Internal(
-                "LOG/RUST_LOG filters out the INFO events the benchmark records",
+                "LOG/RUST_LOG filters out events the benchmark records: the plugins' times (info), the indexer's blocks (debug)",
             ));
         }
         // Read once now, so a platform without the counters fails before the run, not after its hours.

@@ -50,6 +50,8 @@ pub struct GetBlockchainInfo {
     pub headers: i64,
     /// The node's estimate of its block and undo files' bytes.
     pub size_on_disk: u64,
+    /// Whether the node deletes old block files.
+    pub pruned: bool,
     /// Core's own word on whether it is still in its initial block download: true while its best chain's work is below
     /// the minimum or its tip is older than `-maxtipage` (a day), and so through its headers presync, where `headers`
     /// and `blocks` are both 0. Once false it stays false until Core restarts.
@@ -62,5 +64,19 @@ impl GetBlockchainInfo {
     /// whenever its tip is over a day old, so there only the headers count.
     pub(super) fn synced(&self) -> bool {
         self.headers == self.blocks && (!self.initialblockdownload || self.chain == "regtest")
+    }
+
+    /// How far a node that isn't synced is.
+    pub(super) fn progress(&self) -> String {
+        let (at, alone) = match (self.blocks, self.headers) {
+            // Before its first header, or while it checks how much work all of them hold.
+            (0, 0) => ("it has just begun".to_owned(), ""),
+            (blocks, headers) if blocks == headers => (
+                format!("block {blocks} of {headers}"),
+                " (with no peer and a last block over a day old it stays so: connect it, or start it with -maxtipage)",
+            ),
+            (blocks, headers) => (format!("block {blocks} of {headers}"), ""),
+        };
+        format!("Bitcoin Core is still syncing: {at}. Bitview goes on once it's done{alone}")
     }
 }

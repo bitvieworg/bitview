@@ -200,6 +200,7 @@ impl Query {
             computed_height: indexed_height,
             tip_height,
             blocks_behind,
+            node_silent_since: self.client().silent_since().map(|since| since.to_iso8601()),
             last_indexed_at: last_indexed_at_unix.to_iso8601(),
             last_indexed_at_unix,
         })

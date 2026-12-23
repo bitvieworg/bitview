@@ -4,7 +4,7 @@ use std::{
     path::{Path, PathBuf},
 };
 
-use bitview_error::{Error, Result};
+use bitview_error::{Error, IoAt, Result};
 use derive_more::Deref;
 
 #[derive(Debug, Default, Clone, Deref)]
@@ -17,7 +17,7 @@ impl BlkIndexToBlkPath {
     pub(crate) fn scan(blocks_dir: &Path) -> Result<Self> {
         let mut map = BTreeMap::new();
 
-        for entry in fs::read_dir(blocks_dir)? {
+        for entry in fs::read_dir(blocks_dir).at(blocks_dir)? {
             let entry = entry?;
             let file_name = entry.file_name();
             let Some(file_name) = file_name.to_str() else {

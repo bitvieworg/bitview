@@ -42,7 +42,7 @@ pub(super) fn add_routes(router: ApiRouter<AppState>) -> ApiRouter<AppState> {
             }).await
         },
         |op| op.id("get_prices").tag(tags::GENERAL).summary("Current BTC price")
-            .description("The current price of one bitcoin in US dollars with the time it dates from, derived from the chain itself. No other currency is served; `USD` is null on a chain without prices, as off mainnet.\n\n*[Mempool.space docs](https://mempool.space/docs/api/rest#get-price)*")
+            .description("The current price of one bitcoin in US dollars, derived from the chain itself. It rests on the payments of the last 12 blocks, the newest counting most (the mempool's waiting ones take the oldest block's place), so after a sudden jump it can trail the exchanges by a few percent for 20 minutes or more. `time` is when the mempool was last read (without one, the tip block's time), not the age of those payments. No other currency is served; `USD` is null on a chain without prices, as off mainnet.\n\n*[Mempool.space docs](https://mempool.space/docs/api/rest#get-price)*")
             .json_response::<PricePoint>().not_modified(),
     )).api_route("/api/v1/historical-price", get_with(
         async |headers: HeaderMap, Query(params): Query<HistoricalPriceParam>, RequestState(state): RequestState| {

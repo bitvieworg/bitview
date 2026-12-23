@@ -12,15 +12,11 @@ This crate does not depend on the official Bitview composition.
 ## Usage
 
 ```rust,ignore
-let server = Server::bind(
-    &async_query,
-    ServerConfig {
-        data_path,
-        ..Default::default()
-    },
-)
-.await?;
-server.serve().await;
+// First: the address says what the start waits for or is busy with (`bitview_logger::NOW`).
+let config = ServerConfig { data_path, ..Default::default() };
+let server = Server::open(config.bind, config.port).await?;
+// Once the data is there, the address is the site.
+server.serve(&async_query, config).await?;
 ```
 
 ## Endpoints

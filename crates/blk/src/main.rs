@@ -43,6 +43,8 @@ fn run() -> Result<()> {
     let client = args.connect.client()?;
     let (start, end) = selector::parse(&args.selector, &client)?;
     let tip = client.get_last_height()?;
+    // (The node is there: from here on its restart, or a full queue, doesn't end the run.)
+    client.insist();
     if end > tip {
         return Err(Error::OutOfRange(
             format!("range end {end} is past current tip {tip}").into(),

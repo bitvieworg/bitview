@@ -3,6 +3,8 @@ use std::time::Duration;
 use bitview_exit::Exit;
 use vecdb::Database;
 
+use crate::Progress;
+
 /// How long compaction waits after an update, off its save path: the next block often lands
 /// first and reuses the freed space.
 const COMPACTION_DELAY: Duration = Duration::from_secs(5);
@@ -11,15 +13,20 @@ const COMPACTION_DELAY: Duration = Duration::from_secs(5);
 #[derive(Clone, Copy)]
 pub struct UpdateContext<'a> {
     exit: &'a Exit,
+    progress: &'a Progress,
 }
 
 impl<'a> UpdateContext<'a> {
-    pub const fn new(exit: &'a Exit) -> Self {
-        Self { exit }
+    pub const fn new(exit: &'a Exit, progress: &'a Progress) -> Self {
+        Self { exit, progress }
     }
 
     pub const fn exit(self) -> &'a Exit {
         self.exit
+    }
+
+    pub const fn progress(self) -> &'a Progress {
+        self.progress
     }
 
     /// Schedules deferred compaction as a background task, unless the database has nothing to

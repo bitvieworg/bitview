@@ -1,20 +1,22 @@
 #![doc = include_str!("../README.md")]
 
+#[cfg(feature = "full-api")]
+use std::sync::mpsc::sync_channel;
 use std::{
     io,
     path::Path,
-    thread::sleep,
+    sync::mpsc::channel,
+    thread::{self, sleep},
     time::{Duration, Instant},
 };
-#[cfg(feature = "full-api")]
-use std::{sync::mpsc::sync_channel, thread};
 
 use bitview_query::AsyncQuery;
 use bitview_server::{Server, ServerConfig};
 use bitview_exit::Exit;
-use bitview_logger::init;
+use bitview_logger::{NOW, init, log_to, now};
 #[cfg(feature = "full-api")]
 use bitview_mempool::{Mempool, audit::AuditStore};
+use bitview_plugin_indexer::Indexer;
 use bitview_reader::Reader;
 use bitview_rpc::Client;
 use tokio::runtime::Builder;
@@ -33,8 +35,9 @@ mod bootstrap;
 mod config;
 mod paths;
 mod update;
+mod whole_chain;
 
-pub use bitview_plugin::{ImportContext, UpdateContext};
+pub use bitview_plugin::{ImportContext, Progress, UpdateContext};
 pub use bitview_query::{Error, QueryPluginSet, Result};
 pub use bitview_server::set_build;
 pub use bootstrap::bootstrap;
@@ -48,6 +51,9 @@ use update::update;
 #[cfg(feature = "full-api")]
 const WARM_INTERVAL: Duration = Duration::from_secs(30);
 
+/// How often a start says how far something is.
+const SAY_EVERY: Duration = Duration::from_secs(10);
+
 /// Fully resolved settings for one Bitview runner.
 pub struct RunConfig {
     pub reader: Reader,
@@ -55,8 +61,6 @@ pub struct RunConfig {
     pub server: ServerConfig,
     /// Bytes of the shared vector cache ([`DEFAULT_CACHE_BUDGET`] unless configured).
     pub cache_budget: usize,
-    /// A setting given that does nothing now, as logged once at start.
-    ignored: Option<String>,
 }
 
 /// Runs the Bitview daemon process with the supplied composition: reads the
@@ -67,21 +71,22 @@ where
     P: ComputePluginSet + ReadOnlyClone,
     P::ReadOnly: QueryPluginSet + 'static,
 {
-    let fd_limit = raise_fd_limit();
     let config = Config::import()?;
 
-    init(Some(&config.server.logs_path()))?;
-    if let Err(error) = fd_limit {
-        warn!("Can't raise the open-file limit: {error}");
+    init(None)?;
+    // (A folder that can't be made yet is said, and waited for, once the node has named its chain.)
+    if let Ok(Some(dir)) = config.logs_path() {
+        let _ = log_to(&dir);
     }
-    if let Some(ignored) = &config.ignored {
-        warn!("{ignored}");
+    config.warn_ignored();
+    if let Err(error) = raise_fd_limit() {
+        warn!("Can't raise the open-file limit: {error}");
     }
 
     let exit = Exit::new();
     exit.install_signal_handlers();
 
-    let result = run_with(config, exit.clone(), import);
+    let result = run_with(&config, exit.clone(), import);
     // The day log and `/api/server/logs` end with what ended the run; the caller's stderr line
     // covers a failure before logging started.
     if let Err(error) = &result {
@@ -99,8 +104,7 @@ where
 /// requires `CAP_SYS_RESOURCE` and would fail on containers and unprivileged
 /// macOS processes.
 ///
-/// Called before the [`Config`] import, whose reader sizes its open files by the limit, and so
-/// before logging starts: the caller logs the error.
+/// Called before [`Config::connect`], whose reader sizes its open files by the limit.
 pub fn raise_fd_limit() -> io::Result<()> {
     const TARGET_NOFILE: libc::rlim_t = 15_000;
     let mut limit = libc::rlimit {
@@ -122,10 +126,10 @@ pub fn raise_fd_limit() -> io::Result<()> {
     Ok(())
 }
 
-/// Runs one process-lifetime plugin composition with resolved settings and a
+/// Runs one process-lifetime plugin composition with its settings and a
 /// shutdown coordinator.
 fn run_with<P>(
-    config: RunConfig,
+    config: &Config,
     exit: Exit,
     mut import: impl FnMut(ImportContext<'_>, &Reader) -> bitview_error::Result<P>,
 ) -> Result<()>
@@ -133,25 +137,34 @@ where
     P: ComputePluginSet + ReadOnlyClone,
     P::ReadOnly: QueryPluginSet + 'static,
 {
+    let runtime = Builder::new_multi_thread().enable_all().build()?;
+    let (bind, port) = config.address();
+    let site = runtime.block_on(Server::open(bind, port))?;
+
     let RunConfig {
         reader,
         server,
         cache_budget,
-        ignored: _,
-    } = config;
+    } = connect(&exit);
     let client = reader.client().clone();
+    client.insist();
     Budgeted::init_global(cache_budget)?;
     let import_context = ImportContext::new(&server.data_path, &exit);
-    let update_context = UpdateContext::new(&exit);
+    let progress = Progress::default();
+    let update_context = UpdateContext::new(&exit, &progress);
 
-    // Outside the import lock; bootstrap measures its backlog against the synced tip.
-    client.wait_for_synced_node()?;
-
-    let mut plugins = bootstrap(
-        import_context,
-        |context| import(context, &reader),
-        update_context,
-    )?;
+    info!(target: NOW, "Loading the data, then reading the blocks it doesn't have yet");
+    let mut plugins = thread::scope(|scope| {
+        // Dropped with the bootstrap's end, which ends the telling.
+        let (_running, over) = channel::<()>();
+        let (progress, exit, is_mainnet) = (&progress, &exit, reader.chain().is_mainnet());
+        scope.spawn(move || whole_chain::tell(progress, is_mainnet, &over, exit));
+        bootstrap(
+            import_context,
+            |context| import(context, &reader),
+            update_context,
+        )
+    })?;
 
     // Only the chain and price reads use the mempool: without them no driver runs.
     #[cfg(feature = "full-api")]
@@ -203,9 +216,7 @@ where
         info!("Live oracle warmed in {:.2?}", start.elapsed());
     }
 
-    let runtime = Builder::new_multi_thread().enable_all().build()?;
-    let server = runtime.block_on(Server::bind(&query, server))?;
-    runtime.spawn(server.serve());
+    runtime.block_on(site.serve(&query, server))?;
 
     #[cfg(feature = "full-api")]
     let pool = mempool.read_only_clone();
@@ -355,6 +366,40 @@ where
             }
         }
         sleep(Duration::from_secs(1));
+    }
+}
+
+/// The node, its login and its files, once they are all there and the node is synced. What is missing may come right by
+/// itself or by a hand elsewhere, on Bitview's own settings too: each pass begins from nothing, and says what it lacks.
+fn connect(exit: &Exit) -> RunConfig {
+    // (Core writes a line in its own log at each login it refuses.)
+    const RETRY: Duration = Duration::from_secs(5);
+
+    info!(target: NOW, "Looking for Bitcoin Core");
+    let mut told = None::<Instant>;
+    loop {
+        let ready = Config::import().and_then(|config| config.connect()).and_then(|run| {
+            // (Without one there is nothing to index; an index that holds blocks can do without.)
+            if !Indexer::has_blocks(ImportContext::new(&run.server.data_path, exit)) {
+                run.reader.read_first_block()?;
+            }
+            // Bootstrap measures its backlog against the synced tip.
+            run.reader.client().check_synced()?;
+            Ok(run)
+        });
+        match ready {
+            Ok(run) => return run,
+            Err(error) if error.to_string() == now() => {}
+            // A node that loads or syncs needs no hand, and how far it is differs at each pass, for days.
+            Err(bitview_error::Error::NodeNotReady(progress)) => {
+                if told.is_none_or(|at| at.elapsed() >= SAY_EVERY) {
+                    info!(target: NOW, "{progress}");
+                    told = Some(Instant::now());
+                }
+            }
+            Err(error) => warn!(target: NOW, "{error}"),
+        }
+        sleep(RETRY);
     }
 }
 

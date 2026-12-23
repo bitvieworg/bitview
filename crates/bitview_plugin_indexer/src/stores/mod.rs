@@ -233,8 +233,17 @@ impl Stores {
         self.utxos.drain_cuckoo(&self.stores_dir, vecs, lengths)
     }
 
+    fn path(parent: &Path) -> PathBuf {
+        parent.join("stores")
+    }
+
+    pub(crate) fn has_blocks(parent: &Path) -> bool {
+        let checkpoint = StoresCheckpoint::new(&Self::path(parent)).read();
+        matches!(checkpoint, Ok(Some(lengths)) if !lengths.height.is_zero())
+    }
+
     pub(crate) fn import(parent: &Path, version: Version) -> Result<Self> {
-        let pathbuf = parent.join("stores");
+        let pathbuf = Self::path(parent);
         let path = pathbuf.as_path();
 
         let database = open_database(path)?;

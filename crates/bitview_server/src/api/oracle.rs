@@ -43,7 +43,10 @@ pub(super) fn add_routes(router: ApiRouter<AppState>) -> ApiRouter<AppState> {
                 with no exchange data. It comes from the round-dollar amounts among the outputs of the oracle's recent \
                 blocks, with the mempool's outputs blended in when available, to the cent: `price` of `GET \
                 /api/oracle/live`. Confirmed per-height history is available at `GET /api/series/price/height`. Not \
-                found before the oracle's first prices; null on a chain without prices, as off mainnet.")
+                found before the oracle's first prices; null on a chain without prices, as off mainnet. It rests on \
+                the payments of the last 12 blocks, the newest counting most (the mempool's waiting ones take the \
+                oldest block's place), so after a sudden jump it can trail the exchanges by a few percent for 20 \
+                minutes or more.")
             .json_response::<Option<Dollars>>().not_modified().not_found(),
     )).api_route("/api/oracle/live", get_with(
         async |headers: HeaderMap, _: Empty, RequestState(state): RequestState| {
@@ -57,7 +60,9 @@ pub(super) fn add_routes(router: ApiRouter<AppState>) -> ApiRouter<AppState> {
                 outputs blended in as the next block (`mempool` true, `height` the next block's, `outputs` the \
                 mempool's), its search from the tip's answer, `price` the live price; without a mempool at the tip, the \
                 tip block's own. One snapshot: its parts never from two moments, `hash` the confirmed tip it was read \
-                at. Not found before the oracle's first prices, nor until the chain is past height 508,000.")
+                at. Its `price` rests on payments made over several blocks, so after a sudden jump it can trail the \
+                exchanges by a few percent for 20 minutes or more. Not found before the oracle's first prices, nor \
+                until the chain is past height 508,000.")
             .json_response::<OracleBlock>().not_modified().not_found(),
     )).api_route("/api/oracle/blocks/{height}", get_with(
         async |headers: HeaderMap, Path(path): Path<HeightParam>, _: Empty, RequestState(state): RequestState| {

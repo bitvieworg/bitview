@@ -1,5 +1,6 @@
 use std::{
     io::{self, Write},
+    path::Path,
     sync::OnceLock,
 };
 
@@ -8,8 +9,10 @@ use tracing::{Event, Subscriber};
 use tracing_subscriber::{Layer, layer::Context};
 
 use crate::{
+    NOW,
     file::LogFile,
     format::{Fields, GRAY, WITH_TARGET, level_color, level_str, paint},
+    retention::delete_old_daily,
     tail,
 };
 
@@ -27,11 +30,20 @@ where
         .map_err(|_| "Hook already registered")
 }
 
+/// The day's log file, once there is one.
+static FILE: OnceLock<LogFile> = OnceLock::new();
+
+/// Writes to the day's files of `dir` too from here on. Once a process; again, it does nothing.
+pub fn log_to(dir: &Path) -> io::Result<()> {
+    if FILE.get().is_none() && FILE.set(LogFile::new(dir)?).is_ok() {
+        delete_old_daily(dir);
+    }
+    Ok(())
+}
+
 /// Writes each event the filter admits to the console, to the day's log file when there is one, and
 /// to the tail kept in memory, after the hook has seen it.
-pub struct Logger {
-    pub file: Option<LogFile>,
-}
+pub struct Logger;
 
 impl<S: Subscriber> Layer<S> for Logger {
     /// Runs on the thread that logs, a request's own for its line: the clock and the event's fields
@@ -61,14 +73,14 @@ impl<S: Subscriber> Layer<S> for Logger {
             fields.text(true)
         );
         report("console", io::stdout().lock().write_all(console.as_bytes()));
-        if let Some(file) = &self.file {
+        if let Some(file) = FILE.get() {
             let line = format!("{time} {target}{gap}- {level} {text}\n");
             report(
                 "log file",
                 file.write(now.as_second(), &time[..10], *meta.level(), &line),
             );
         }
-        tail::push(now, *meta.level(), text);
+        tail::push(now, *meta.level(), meta.target() == NOW, text);
     }
 }
 

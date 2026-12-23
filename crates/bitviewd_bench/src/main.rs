@@ -1,9 +1,9 @@
 use benchmark::Benchmark;
-use bitview::{Config, ImportContext, RunConfig, UpdateContext, raise_fd_limit};
+use bitview::{Config, ImportContext, Progress, RunConfig, UpdateContext, raise_fd_limit};
 use bitview_default::DefaultPlugins;
 use bitview_error::Result;
 use bitview_exit::Exit;
-use bitview_logger::init;
+use bitview_logger::{LevelFilter, init_with_default_level};
 use std::process::ExitCode;
 use tracing::{info, warn};
 use vecdb::Budgeted;
@@ -25,26 +25,20 @@ fn main() -> ExitCode {
 }
 
 fn run() -> Result<()> {
-    let fd_limit = raise_fd_limit();
-    let (
-        RunConfig {
-            reader,
-            server,
-            cache_budget,
-            ..
-        },
-        [skip_serial_recompute],
-    ) = Config::import_with([(
+    let (config, [skip_serial_recompute]) = Config::import_with([(
         "skip-serial-recompute",
         "End after the timed sync, without the serial recompute",
     )])?;
-    Budgeted::init_global(cache_budget)?;
-    init(Some(&server.logs_path()))?;
-    if let Err(error) = fd_limit {
+    // The indexer's line every 100 blocks, which `progress.csv` keeps.
+    init_with_default_level(config.logs_path()?.as_deref(), LevelFilter::DEBUG)?;
+    if let Err(error) = raise_fd_limit() {
         warn!("Can't raise the open-file limit: {error}");
     }
+    let RunConfig { reader, server, cache_budget } = config.connect()?;
+    Budgeted::init_global(cache_budget)?;
     let data_path = server.data_path;
     let client = reader.client();
+    client.insist();
     client.wait_for_synced_node()?;
 
     let chain_height = client.get_last_height()?;
@@ -67,7 +61,7 @@ fn run() -> Result<()> {
 
     benchmark.measure(
         ImportContext::new(&data_path, &exit),
-        UpdateContext::new(&exit),
+        UpdateContext::new(&exit, &Progress::default()),
         !skip_serial_recompute,
         |context| DefaultPlugins::import(context, &reader),
     )?;

@@ -1,6 +1,6 @@
 use std::{
-    collections::HashSet, env, fmt::Display, fs, io, net::IpAddr, path::Path, process::exit,
-    result::Result as StdResult, str::FromStr,
+    collections::HashSet, env, fmt::Display, fs, io, net::IpAddr, path::{Path, PathBuf},
+    process::exit, result::Result as StdResult, str::FromStr,
 };
 
 use bitview_server::{
@@ -8,6 +8,7 @@ use bitview_server::{
     ServerConfig, SiteUrl,
 };
 use bitview_error::{Error, IoAt, Result};
+use bitview_logger::log_to;
 use bitview_reader::Reader;
 use bitview_rpc::ConnectArgs;
 use lexopt::{
@@ -16,6 +17,7 @@ use lexopt::{
 };
 use serde::Serialize;
 use serde_json::{Value, to_value};
+use tracing::warn;
 
 use crate::{
     RunConfig,
@@ -153,7 +155,7 @@ fn setting(key: &str) -> Option<&'static Setting> {
 }
 
 impl Config {
-    pub(crate) fn import() -> Result<RunConfig> {
+    pub(crate) fn import() -> Result<Self> {
         let (config, []) = Self::import_with([])?;
         Ok(config)
     }
@@ -162,7 +164,7 @@ impl Config {
     /// `--help` line: answers which were given, in the same order.
     pub fn import_with<const N: usize>(
         switches: [(&str, &str); N],
-    ) -> Result<(RunConfig, [bool; N])> {
+    ) -> Result<(Self, [bool; N])> {
         let mut given = [false; N];
         let (flags, dump) = Self::parse_args(&switches, &mut given)?;
 
@@ -184,10 +186,7 @@ impl Config {
             config.dump()?;
             exit(0);
         }
-        let runner = config.runner()?;
-        fs::create_dir_all(&runner.server.data_path).at(&runner.server.data_path)?;
-
-        Ok((runner, given))
+        Ok((config, given))
     }
 
     /// The flags' settings as given, in order, and whether `--dumpconfig` asks for the settings to be
@@ -371,6 +370,7 @@ impl Config {
             "    {}",
             gray("bitcoindir = \"/path/to/.bitcoin\"")
         );
+        println!("    Where that finds no Bitcoin Core, what isn't set is taken from its own settings: bitcoin.conf, its Mac app");
     }
 
     fn read(path: &Path) -> io::Result<Self> {
@@ -392,10 +392,10 @@ impl Config {
         })
     }
 
-    /// Node connection settings, with `~` expanded.
-    fn connect_args(&self) -> ConnectArgs {
+    /// How to reach the node: as set, with `~` expanded, then with what Bitcoin Core was told itself.
+    fn connect_args(&self) -> [ConnectArgs; 2] {
         let path = |value: &Option<String>| value.as_deref().map(expand_home);
-        ConnectArgs {
+        let set = ConnectArgs {
             bitcoindir: path(&self.bitcoindir),
             blocksdir: path(&self.blocksdir),
             rpcconnect: self.rpcconnect.clone(),
@@ -403,32 +403,79 @@ impl Config {
             rpccookiefile: path(&self.rpccookiefile),
             rpcuser: self.rpcuser.clone(),
             rpcpassword: self.rpcpassword.clone(),
-        }
+        };
+        [set.clone(), set.with_core_settings()]
     }
 
-    /// Resolve everything a runner needs: the blocks directory must exist and
-    /// [`ConnectArgs::client`] must find RPC credentials.
-    fn runner(&self) -> Result<RunConfig> {
-        let connect_args = self.connect_args();
-        let client = connect_args.client()?;
-        let reader = Reader::connect(&connect_args, &client)?;
-        let data_path = match self.bitviewdir.as_deref() {
+    /// The data directory, made if missing: `bitviewdir`, else `~/.bitview` with the chain's
+    /// subdirectory.
+    fn data_path(&self, chain_subdir: &str) -> Result<PathBuf> {
+        let path = match self.bitviewdir.as_deref() {
             // Absolute, once: every reader of the path then spells it the same way (the stores
             // keep theirs absolute, and the disk usage leaves their directory out by path).
             Some(dir) => std::path::absolute(expand_home(dir))?,
             None => default_bitview_dir()
-                .map(|dir| dir.join(reader.chain().subdir))
+                .map(|dir| dir.join(chain_subdir))
                 .ok_or_else(|| {
                     Error::NotFound(
                         "no home directory to put ~/.bitview in: set --bitviewdir".into(),
                     )
                 })?,
         };
+        fs::create_dir_all(&path).at(&path)?;
+        Ok(path)
+    }
+
+    /// The chain's own log folder.
+    fn logs_in(&self, chain_subdir: &str) -> Result<PathBuf> {
+        let data_path = self.data_path(chain_subdir)?;
+        Ok(ServerConfig { data_path, ..ServerConfig::default() }.logs_path())
+    }
+
+    /// The log's folder where the port names the chain, before the node is asked anything: its answer
+    /// can take days. With a custom port, or another chain in `bitcoin.conf`, [`Self::connect`] opens the log.
+    pub fn logs_path(&self) -> Result<Option<PathBuf>> {
+        let [set, core] = self.connect_args().map(|args| args.chain());
+        set.filter(|set| core.is_some_and(|core| core.network == set.network))
+            .map(|chain| self.logs_in(chain.subdir))
+            .transpose()
+    }
+
+    /// Names a setting that is accepted and does nothing.
+    pub(crate) fn warn_ignored(&self) {
+        if self.auditfrom.is_some() {
+            warn!("auditfrom: {AUDITFROM_IGNORED}");
+        }
+    }
+
+    /// Where the server answers.
+    pub(crate) fn address(&self) -> (IpAddr, Port) {
+        (self.serverbind.unwrap_or(DEFAULT_BIND), self.serverport.unwrap_or_default())
+    }
+
+    /// Everything a runner needs, or what is missing right now: a node that answers, its login and its blocks. As set
+    /// first, so that no `bitcoin.conf` changes what works without it.
+    pub fn connect(&self) -> Result<RunConfig> {
+        let [set, core] = self.connect_args();
+        match self.connect_with(&set) {
+            // (One that is there and not ready is found.)
+            Err(error) if set != core && !matches!(error, Error::NodeNotReady(_)) => self.connect_with(&core),
+            tried => tried,
+        }
+    }
+
+    /// Logs to the chain's folder once the node has named its chain.
+    fn connect_with(&self, connect_args: &ConnectArgs) -> Result<RunConfig> {
+        let client = connect_args.client()?;
+        log_to(&self.logs_in(client.chain()?.subdir)?)?;
+        let reader = Reader::connect(connect_args, &client)?;
+        let data_path = self.data_path(reader.chain().subdir)?;
+        let (bind, port) = self.address();
         Ok(RunConfig {
             reader,
             server: ServerConfig {
-                bind: self.serverbind.unwrap_or(DEFAULT_BIND),
-                port: self.serverport.unwrap_or_default(),
+                bind,
+                port,
                 data_path,
                 cdn_cache_mode: if self.cdn.unwrap_or(false) {
                     CdnCacheMode::Aggressive
@@ -442,7 +489,6 @@ impl Config {
                 card_browser: self.cardbrowser.as_deref().map(expand_home),
             },
             cache_budget: self.cachebudget.unwrap_or(DEFAULT_CACHE_BUDGET),
-            ignored: self.auditfrom.as_ref().map(|_| format!("auditfrom: {AUDITFROM_IGNORED}")),
         })
     }
 }

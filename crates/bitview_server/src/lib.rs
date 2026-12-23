@@ -1,7 +1,9 @@
 #![doc = include_str!("../README.md")]
 
 use std::{
-    net::SocketAddr,
+    io::{Error as IoError, ErrorKind},
+    mem,
+    net::{IpAddr, SocketAddr},
     num::NonZero,
     sync::{Arc, OnceLock},
     thread,
@@ -17,8 +19,9 @@ use axum::{
 use bitview_query::{AsyncQuery, Result, SharedSeries};
 use jiff::Timestamp;
 use tokio::{
-    net::{TcpListener, TcpSocket},
-    sync::Semaphore,
+    net::TcpSocket,
+    sync::{Semaphore, oneshot},
+    time::sleep,
 };
 use tower_http::cors::CorsLayer;
 use tracing::{info, warn};
@@ -49,6 +52,7 @@ mod response_time;
 #[cfg(feature = "full-api")]
 mod route_alias;
 mod series_bodies;
+mod starting;
 mod state;
 
 pub use answer::CdnCacheMode;
@@ -92,15 +96,16 @@ const PREFLIGHT_MAX_AGE: Duration = Duration::from_secs(24 * 60 * 60);
 const ACCEPT_QUEUE: u32 = 4096;
 
 pub struct Server {
-    app: Router,
-    listener: TcpListener,
+    address: SocketAddr,
+    site: oneshot::Sender<Router>,
 }
 
 impl Server {
-    /// Binds the HTTP listener so startup failures are reported before the
-    /// caller launches the long-running server task.
-    pub async fn bind(query: &AsyncQuery, config: ServerConfig) -> Result<Self> {
-        let address = SocketAddr::new(config.bind, config.port.into());
+    /// Opens the address before anything that can take long or fail: until [`Self::serve`] brings the site, it
+    /// answers with what the server waits for or is busy with ([`starting`]). One this machine doesn't have yet, as at
+    /// boot, is waited for.
+    pub async fn open(bind: IpAddr, port: Port) -> Result<Self> {
+        let address = SocketAddr::new(bind, port.into());
         let socket = match address {
             SocketAddr::V4(_) => TcpSocket::new_v4()?,
             SocketAddr::V6(_) => TcpSocket::new_v6()?,
@@ -108,20 +113,41 @@ impl Server {
         // As `TcpListener::bind`: on Windows this would let another process take the port.
         #[cfg(not(windows))]
         socket.set_reuseaddr(true)?;
-        socket.bind(address)?;
+        let mut said = false;
+        while let Err(error) = socket.bind(address) {
+            match error.kind() {
+                ErrorKind::AddrNotAvailable => {
+                    if !mem::replace(&mut said, true) {
+                        warn!("This machine doesn't have the address {bind} yet: Bitview starts once it does. To give it another one, set serverbind");
+                    }
+                    sleep(Duration::from_secs(5)).await;
+                }
+                ErrorKind::AddrInUse => return Err(IoError::new(ErrorKind::AddrInUse, format!(
+                    "Port {port} is taken: Bitview may already run (http://localhost:{port}), or another program has it. To give Bitview another one, set serverport"
+                )).into()),
+                _ => return Err(error.into()),
+            }
+        }
         let listener = socket.listen(ACCEPT_QUEUE)?;
+        let address = listener.local_addr()?;
+        let (site, ready) = oneshot::channel();
+        tokio::spawn(connection::serve(listener, starting::app(), ready));
+        info!("http://localhost:{} is open: it says how the start goes, then becomes the site", address.port());
+        Ok(Self { address, site })
+    }
 
+    /// Serves the site of `query` at the address from here on, whatever `config` says of it by now.
+    pub async fn serve(self, query: &AsyncQuery, config: ServerConfig) -> Result<()> {
         query.sync(|q| {
             log_shared_series(q.registry().shared_series(), q.registry().value_type_conflicts())
         });
 
-        let app = app(query, config).await?;
-        info!("Server listening on http://{}", listener.local_addr()?);
-        Ok(Self { app, listener })
-    }
-
-    pub async fn serve(self) -> ! {
-        connection::serve(self.listener, self.app).await
+        let (bind, port) = (self.address.ip(), self.address.port().into());
+        let app = app(query, ServerConfig { bind, port, ..config }).await?;
+        info!("Server listening on http://{}", self.address);
+        // (Nobody takes it only where the runtime is shutting down.)
+        let _ = self.site.send(app);
+        Ok(())
     }
 }
 

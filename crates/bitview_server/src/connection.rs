@@ -19,6 +19,8 @@ use hyper_util::{
 use tokio::{
     io::{AsyncRead, AsyncWrite, ReadBuf},
     net::{TcpListener, TcpStream},
+    select,
+    sync::oneshot::Receiver,
     time::{Instant, Sleep, sleep},
 };
 
@@ -52,9 +54,21 @@ const WANTED_STALL: Duration = Duration::from_millis(4500);
 
 const STALL_CHECK: Duration = Duration::from_secs(1);
 
-/// Serves `app` over HTTP/1 on every connection `listener` accepts, for as long as it runs.
+/// Serves `starting` until the `site` is there, then the site for as long as it runs: the connections accepted
+/// before keep the first, which closes each after its answer.
+pub async fn serve(mut listener: TcpListener, starting: Router, site: Receiver<Router>) {
+    let site = select! {
+        site = site => site,
+        never = accept(&mut listener, starting) => never,
+    };
+    if let Ok(site) = site {
+        accept(&mut listener, site).await
+    }
+}
+
+/// Serves `app` over HTTP/1 on every connection `listener` accepts.
 /// (`axum::serve` gives hyper no timer, without which hyper times nothing.)
-pub async fn serve(mut listener: TcpListener, app: Router) -> ! {
+async fn accept(listener: &mut TcpListener, app: Router) -> ! {
     let mut http = http1::Builder::new();
     http.timer(TokioTimer::new())
         .header_read_timeout(HEAD_TIMEOUT);
@@ -62,7 +76,7 @@ pub async fn serve(mut listener: TcpListener, app: Router) -> ! {
     let app: Router = app.with_state(());
     loop {
         // axum's accept: a failure is logged and retried, after a second when out of files.
-        let (stream, _) = Listener::accept(&mut listener).await;
+        let (stream, _) = Listener::accept(listener).await;
         let connection = http.serve_connection(
             TokioIo::new(StallLimited::new(stream)),
             TowerToHyperService::new(app.clone()),

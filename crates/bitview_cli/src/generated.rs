@@ -787,7 +787,7 @@ pub static COMMANDS: &[Command] = &[
         method: "GET",
         path: "/health",
         summary: "Health check",
-        description: "Whether the server is up, with its version, its uptime and how far its data is behind the chain. That last part is the answer of `GET /api/server/sync`. No request asks the Bitcoin node. `status` says the server answers, whatever `blocks_behind` is. While a block is being processed it reads the last published state; an empty index answers 503 `state_updating` at once. Answers are not cached.",
+        description: "Whether the server is up, with its version, its uptime and how far its data is behind the chain. That last part is the answer of `GET /api/server/sync`. No request asks the Bitcoin node. `status` says the server answers, whatever `blocks_behind` is and whether its node answers: `node_silent_since` says that. While a block is being processed it reads the last published state; an empty index answers 503 `state_updating` at once. Answers are not cached.",
         path_parameters: &[
         ],
         query_parameters: &[
@@ -828,7 +828,7 @@ pub static COMMANDS: &[Command] = &[
         method: "GET",
         path: "/api/oracle/price",
         summary: "Live BTC/USD price",
-        description: "The current price of one bitcoin in US dollars, as a number alone, derived from the chain's own payments with no exchange data. It comes from the round-dollar amounts among the outputs of the oracle's recent blocks, with the mempool's outputs blended in when available, to the cent: `price` of `GET /api/oracle/live`. Confirmed per-height history is available at `GET /api/series/price/height`. Not found before the oracle's first prices; null on a chain without prices, as off mainnet.",
+        description: "The current price of one bitcoin in US dollars, as a number alone, derived from the chain's own payments with no exchange data. It comes from the round-dollar amounts among the outputs of the oracle's recent blocks, with the mempool's outputs blended in when available, to the cent: `price` of `GET /api/oracle/live`. Confirmed per-height history is available at `GET /api/series/price/height`. Not found before the oracle's first prices; null on a chain without prices, as off mainnet. It rests on the payments of the last 12 blocks, the newest counting most (the mempool's waiting ones take the oldest block's place), so after a sudden jump it can trail the exchanges by a few percent for 20 minutes or more.",
         path_parameters: &[
         ],
         query_parameters: &[
@@ -953,7 +953,7 @@ pub static COMMANDS: &[Command] = &[
         method: "GET",
         path: "/api/oracle/live",
         summary: "The oracle now",
-        description: "How Bitview's price oracle reads the chain right now: the payments it counts, the prices it considers and the one it picks. It reads as `GET /api/oracle/blocks/{height}` reads a block: with the mempool's outputs blended in as the next block (`mempool` true, `height` the next block's, `outputs` the mempool's), its search from the tip's answer, `price` the live price; without a mempool at the tip, the tip block's own. One snapshot: its parts never from two moments, `hash` the confirmed tip it was read at. Not found before the oracle's first prices, nor until the chain is past height 508,000.",
+        description: "How Bitview's price oracle reads the chain right now: the payments it counts, the prices it considers and the one it picks. It reads as `GET /api/oracle/blocks/{height}` reads a block: with the mempool's outputs blended in as the next block (`mempool` true, `height` the next block's, `outputs` the mempool's), its search from the tip's answer, `price` the live price; without a mempool at the tip, the tip block's own. One snapshot: its parts never from two moments, `hash` the confirmed tip it was read at. Its `price` rests on payments made over several blocks, so after a sudden jump it can trail the exchanges by a few percent for 20 minutes or more. Not found before the oracle's first prices, nor until the chain is past height 508,000.",
         path_parameters: &[
         ],
         query_parameters: &[
@@ -1093,7 +1093,7 @@ pub static COMMANDS: &[Command] = &[
         method: "GET",
         path: "/api/v1/prices",
         summary: "Current BTC price",
-        description: "The current price of one bitcoin in US dollars with the time it dates from, derived from the chain itself. No other currency is served; `USD` is null on a chain without prices, as off mainnet.\n\n*[Mempool.space docs](https://mempool.space/docs/api/rest#get-price)*",
+        description: "The current price of one bitcoin in US dollars, derived from the chain itself. It rests on the payments of the last 12 blocks, the newest counting most (the mempool's waiting ones take the oldest block's place), so after a sudden jump it can trail the exchanges by a few percent for 20 minutes or more. `time` is when the mempool was last read (without one, the tip block's time), not the age of those payments. No other currency is served; `USD` is null on a chain without prices, as off mainnet.\n\n*[Mempool.space docs](https://mempool.space/docs/api/rest#get-price)*",
         path_parameters: &[
         ],
         query_parameters: &[
@@ -1312,7 +1312,7 @@ pub static COMMANDS: &[Command] = &[
         method: "GET",
         path: "/api/server/sync",
         summary: "Sync status",
-        description: "How far the server's data is behind the Bitcoin chain: the last block it has indexed and the last one its node has seen. The server looks for a new block at its node every second, and no request asks the node. The two heights differ while a new block is being indexed; the answer is one snapshot.",
+        description: "How far the server's data is behind the Bitcoin chain: the last block it has indexed and the last one its node has seen. The server looks for a new block at its node every second, and no request asks the node. The two heights differ while a new block is being indexed; the answer is one snapshot. `node_silent_since` says since when the node answers nothing, null while it answers.",
         path_parameters: &[
         ],
         query_parameters: &[
