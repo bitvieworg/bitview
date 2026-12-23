@@ -27,7 +27,7 @@ python3 -c 'import json, urllib.request as r; q = r.Request("https://bitview.spa
 
 Indexes:
 
-- Time buckets, UTC, `start`/`end` as dates or timestamps: `minute10` (10 minutes), `minute30` (30 minutes), `hour1` (1 hour), `hour4` (4 hours), `hour12` (12 hours), `day1` (1 day), `day3` (3 days), `week1` (1 week), `month1` (1 month), `month3` (3 months), `month6` (6 months), `year1` (1 year), `year10` (10 years).
+- Time buckets, UTC, `start`/`end` as dates or UTC times: `minute10` (10 minutes), `minute30` (30 minutes), `hour1` (1 hour), `hour4` (4 hours), `hour12` (12 hours), `day1` (1 day), `day3` (3 days), `week1` (1 week), `month1` (1 month), `month3` (3 months), `month6` (6 months), `year1` (1 year), `year10` (10 years).
 - Positions (block height, epoch, transaction, input, output, or address of a type), `start`/`end` as integers: `halving_epoch`, `difficulty_epoch`, `height`, `tx_index`, `txin_index`, `txout_index`, `empty_script_output_index`, `op_return_output_index`, `p2a_address_index`, `p2ms_output_index`, `p2pk33_address_index`, `p2pk65_address_index`, `p2pkh_address_index`, `p2sh_address_index`, `p2tr_address_index`, `p2wpkh_address_index`, `p2wsh_address_index`, `unknown_script_output_index`.
 
 Traps:

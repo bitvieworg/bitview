@@ -8348,7 +8348,7 @@ class BitviewClient extends BitviewClientBase {
   VERSION = "v0.14.0";
 
   /** The client's content stamp: the SHA-256 of `core.js`, then this file with this value empty, so any other byte of either changes it. */
-  static HASH = "35dfffb241f7762059ad87a423d106238eee6632bdee74b7b7ea79db4c120724";
+  static HASH = "5621cf14b01f1deb6649f7bd53001478bf46b3024088b14624c9587de6f6d8ca";
 
   INDEXES = /** @type {const} */ ([
     "minute10",
@@ -9407,7 +9407,7 @@ class BitviewClient extends BitviewClientBase {
   /**
    * Get series data
    *
-   * The values of an on-chain metric (a series), all of them or a range, as JSON or CSV. The range is given as positions, dates or timestamps; `GET /api/series/search` finds the series' id.
+   * The values of an on-chain metric (a series), all of them or a range, as JSON or CSV. The range is given as row numbers, dates (`2026-12-20`) or UTC times (`2026-12-20T00:00:00Z`), never as Unix seconds; `GET /api/series/search` finds the series' id. The values come with no dates beside them. `date` and `timestamp` are series too: ask for either one with yours through `GET /api/series/bulk`, as in `/api/series/bulk?series=date,realized_price&index=day1&start=-3&format=csv`, three days with their dates. `date` is served at `day1` and longer periods; `timestamp` (Unix seconds) also at `height` and at periods shorter than a day.
    *
    * Endpoint: `GET /api/series/{series}/{index}`
    *
@@ -9534,7 +9534,7 @@ class BitviewClient extends BitviewClientBase {
   /**
    * Bulk series data
    *
-   * The values of several series at once, read at one index and over one range. JSON answers an array with one `SeriesData` object per series, CSV one table. For a single series, use `GET /api/series/{series}/{index}`.
+   * The values of several series at once, read at one index and over one range. JSON answers an array with one `SeriesData` object per series, CSV one table. For a single series, use `GET /api/series/{series}/{index}`. For dates beside the values, ask for `date` (at `day1` and longer periods) or `timestamp` (Unix seconds; also at `height` and shorter periods) as one of the series: `?series=date,realized_price&index=day1&start=-3&format=csv`.
    *
    * Endpoint: `GET /api/series/bulk`
    *
