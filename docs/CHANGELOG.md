@@ -74,6 +74,10 @@ All notable changes to Bitview will be documented in this file.
   of its own (its title, description and canonical address are in the page as served, no script needed). An address
   written another way (`/explorer/block/0900000`, a transaction id in capitals, a slash at the end) answers 308 to the
   one way, and one that no block, transaction or address could have answers 404 (both were 200).
+- Explorer: an address whose key Bitview hasn't seen says so, and that the key may still be shown elsewhere, with a link to
+  the places it doesn't look. It said nothing.
+- Exposed names every place a key can be shown where neither it nor the explorer looks (“Are my coins exposed?”): it named
+  two of them.
 - Terms and Privacy say each clause twice, side by side: in plain words and as the full legal text, which holds where the
   two differ. On a phone the plain words come first; a press on a sentence opens its legal text, and a switch turns the
   whole page to it. Clauses are numbered, Copy takes one with its number, date and address, and what changed since the
@@ -130,6 +134,18 @@ All notable changes to Bitview will be documented in this file.
   answers, and the next start goes on from there. Nothing stored is recomputed after the upgrade.
 - `/api/series/compute` takes a year of blocks over any one series, as its MCP description says: `argmax(fees)` over a year
   of `height` was refused. A call may do 3,000,000 units of work (was 2,000,000).
+- **A changed answer:** `GET /api/address/{address}/exposed` now says `true`, `by` `sibling`, for addresses it called
+  `false` although their public key was already on the chain, shown by another address made from the same key or script:
+  a `p2pkh` or `p2wpkh` address whose key was spent from its nested SegWit address (`3...`) or from its `p2pkh` script
+  inside a `p2sh` or `p2wsh`, and a `p2wsh` address whose script was spent from a `p2sh` address. Pending spends count.
+  Ask again for any address you kept a `false` for. `exposed` and `by` keep their meaning. Nothing stored is recomputed.
+- The same answer has a new field, `unchecked`: the places a key could still be on show that Bitview doesn't look in
+  (`addresses`, `outputs`, `scripts`, `taproot`, `mempool`, `offchain`), empty when the key is on show or the address
+  has none (`p2a`). So a `false` means "not seen where we look", never "safe".
+- Transactions left out the address of an output of witness version 1 to 16 that has no use yet, as if it had none:
+  `scriptpubkey_address` now gives it, as Bitcoin Core does, on outputs and on the outputs inputs spend, wherever a
+  transaction's JSON is served. `/api/address/{address}` still answers 400 for one, so Explorer shows it without a link
+  and says why when it's opened by hand, and MCP's `search` no longer offers it. Nothing stored is recomputed.
 - A busy server's log file keeps every line: each level may write 1,000 lines a second, where the cap of 100 dropped about
   one request in ten on a server answering more than that.
 - The pages' reader: a time limit counts only while nothing arrives, starting again at each piece of an answer. A page no

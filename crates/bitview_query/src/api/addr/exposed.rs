@@ -1,12 +1,13 @@
-use std::sync::Arc;
+use std::{iter, result::Result as StdResult, sync::Arc};
 
 use bitcoin::{
-    hashes::{Hash, hash160},
+    ScriptBuf, ScriptHash,
+    hashes::{Hash, hash160, ripemd160},
     secp256k1,
 };
 use bitview_primitives::{AddrHash, Lengths};
 use bitview_api::{AddressExposed, ExposedBy};
-use bitview_primitives::{Address, AddressBytes, BlockHash, Height, OutputType, P2PKHBytes, P2WPKHBytes};
+use bitview_primitives::{Address, AddressBytes, BlockHash, Height, OutputType, P2PKHBytes};
 use vecdb::{ReadMode, ReadableVec};
 
 use bitview_plugin_indexer::SafeLengths;
@@ -24,9 +25,9 @@ impl Query {
             return Ok(AddressExposed::by(ExposedBy::Type));
         }
         if !output_type.pubkey_exposed_by_spending() {
-            return Ok(AddressExposed::HIDDEN);
+            return Ok(AddressExposed::KEYLESS);
         }
-        let sibling = sibling_of(&bytes);
+        let siblings = siblings_of(&bytes)?;
 
         // The mempool first, then the address state with the pin: as `Query::addr` reads them.
         let mempool = self.mempool();
@@ -45,55 +46,73 @@ impl Query {
             };
             Ok(state.addr_data(output_type, index, ReadMode::Blocking)?.0.is_pubkey_exposed(output_type))
         };
-        let confirmed = spent(&bytes)?;
-        let sibling_confirmed = match &sibling {
-            Some(sibling) if !confirmed => spent(sibling)?,
-            _ => false,
-        };
-        drop(state);
-        if confirmed {
+        if spent(&bytes)? {
             return Ok(AddressExposed::by(ExposedBy::Spent));
         }
+        let sibling_spent = any(&siblings, spent)?;
+        drop(state);
 
         let (pending, sibling_pending) = self.with_pending(mempool.as_deref(), &pin, |mempool, view| {
             let spends = |bytes: &AddressBytes| -> bitview_error::Result<bool> {
                 Ok(mempool.addr_stats(bytes, view)?.spent_txo_count > 0)
             };
-            Ok((
-                spends(&bytes)?,
-                match &sibling {
-                    Some(sibling) => spends(sibling)?,
-                    None => false,
-                },
-            ))
+            Ok((spends(&bytes)?, any(&siblings, spends)?))
         })?;
         if pending {
             return Ok(AddressExposed::by(ExposedBy::Pending));
         }
-        // The pay-to-key set holds each key's `p2pkh` form: the address itself or its sibling.
-        let p2pkh = match &bytes {
-            AddressBytes::P2PKH(_) => Some(&bytes),
-            _ => sibling.as_ref(),
-        };
-        if let Some(p2pkh) = p2pkh
-            && (sibling_confirmed
-                || sibling_pending
-                || self.p2pk_keys(&pin)?.hashes.binary_search(&*AddrHash::from(p2pkh)).is_ok())
-        {
+        if sibling_spent || sibling_pending {
             return Ok(AddressExposed::by(ExposedBy::Sibling));
         }
-        Ok(AddressExposed::HIDDEN)
+        // The pay-to-key set holds each key's `p2pkh` form: the address itself or a sibling.
+        let p2pkh = iter::once(&bytes)
+            .chain(&siblings)
+            .find(|address| matches!(address, AddressBytes::P2PKH(_)));
+        Ok(match p2pkh {
+            Some(p2pkh) if self.p2pk_keys(&pin)?.hashes.binary_search(&*AddrHash::from(p2pkh)).is_ok() => {
+                AddressExposed::by(ExposedBy::Sibling)
+            }
+            _ => AddressExposed::hidden(),
+        })
     }
 }
 
-/// The address of the other kind that shares this one's 20 bytes: a `p2pkh` address's `p2wpkh`
-/// and back. `None` for the other kinds.
-fn sibling_of(bytes: &AddressBytes) -> Option<AddressBytes> {
-    match bytes {
-        AddressBytes::P2PKH(hash) => Some(P2WPKHBytes::from(&hash[..]).into()),
-        AddressBytes::P2WPKH(hash) => Some(P2PKHBytes::from(&hash[..]).into()),
-        _ => None,
+/// Whether `is` holds for any of `addresses`, asked in order up to the first.
+fn any<E>(addresses: &[AddressBytes], is: impl Fn(&AddressBytes) -> StdResult<bool, E>) -> StdResult<bool, E> {
+    for address in addresses {
+        if is(address)? {
+            return Ok(true);
+        }
     }
+    Ok(false)
+}
+
+/// The other addresses that show this one's key or script when they spend, as far as its own bytes
+/// give them. A key's hash gives its `p2pkh` and `p2wpkh` addresses, the `p2sh` one around the
+/// second, and those of the first's script (`p2sh`, `p2wsh`, `p2wsh` inside `p2sh`). A `p2wsh`
+/// program gives the script's two `p2sh` addresses. A `p2sh` address gives none: its hash can't be
+/// turned back.
+fn siblings_of(bytes: &AddressBytes) -> Result<Vec<AddressBytes>> {
+    let scripts = match bytes {
+        AddressBytes::P2PKH(_) | AddressBytes::P2WPKH(_) => {
+            let hash = hash160::Hash::from_slice(bytes.as_slice()).expect("20 bytes");
+            let p2pkh = ScriptBuf::new_p2pkh(&hash.into());
+            let p2wpkh = ScriptBuf::new_p2wpkh(&hash.into());
+            let p2wsh = p2pkh.to_p2wsh();
+            vec![p2wpkh.to_p2sh(), p2pkh.to_p2sh(), p2wsh.to_p2sh(), p2wsh, p2pkh, p2wpkh]
+        }
+        AddressBytes::P2WSH(program) => {
+            // `p2sh` hashes the script with SHA-256, as the program does, then with RIPEMD-160.
+            let script = ripemd160::Hash::hash(&program[..]).to_byte_array();
+            vec![
+                bytes.to_script_pubkey().to_p2sh(),
+                ScriptBuf::new_p2sh(&ScriptHash::from_byte_array(script)),
+            ]
+        }
+        _ => Vec::new(),
+    };
+    let addresses = scripts.iter().map(AddressBytes::try_from);
+    Ok(addresses.filter(|address| address.as_ref().ok() != Some(bytes)).collect::<StdResult<_, _>>()?)
 }
 
 /// The public keys the chain shows in pay-to-key outputs, as the `AddrHash` of each key's `p2pkh`

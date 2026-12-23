@@ -711,6 +711,16 @@ for (const path of studioPaths) if (!studioAddresses.has(path)) problems.push(`/
   if (files.symmetricDifference(listed).size) problems.push("assets/pools/logos.js isn't the folder's logos: run crates/bitview_primitives/pools.sh");
 }
 
+// ── The places Exposed says Bitview doesn't look for a key, against the server's own list (`unchecked` in its answer) ──
+
+{
+  const [, places = ""] = /pub enum Unchecked \{([\s\S]*?)\n\}/.exec(readFileSync(join(REPO, "crates", "bitview_api", "src", "addr_exposed.rs"), "utf8")) ?? [];
+  const served = new Set([...places.matchAll(/^ {4}(\w+),$/gm)].map(([, name]) => name.toLowerCase()));
+  const named = new Set([...readFileSync(ROOM_PAGE, "utf8").matchAll(/data-unchecked="(\w+)"/g)].map(([, name]) => name));
+  if (!served.size) problems.push("addr_exposed.rs: no Unchecked places read (this script reads them)");
+  for (const name of served.symmetricDifference(named)) problems.push(`exposed/index.html: ${name}, a place the server ${served.has(name) ? "doesn't check and the page doesn't name" : "doesn't give and the page names"} (Unchecked in addr_exposed.rs)`);
+}
+
 // ── The sponsors page's data (website/sponsors/data.js) against the two lists, which its script takes on trust ──
 
 {

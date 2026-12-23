@@ -1677,8 +1677,18 @@
             <li class="x"><b>Paid.</b> The chain holds the key itself. <b class="x">Exposed</b> from the first payment.</li>
           </ol>
         </figure>
-        <p class="sub">To check an address, paste it into <a href="/explorer/">Bitview's block explorer</a>. “Key exposed” there means its key is shown. No mark doesn't prove it's hidden: the key can be shown elsewhere <a href="#elsewhere">↓</a>.</p>
-        <p class="sub" id="elsewhere">A key can be shown outside its address too. If the same key is behind another address that has spent, the key is public, though this page counts the address that hasn't spent as hidden. And if you gave an app your wallet's master public key (an “xpub”), for example to track your balance, that app can see the keys of every address in that account, so to that app all of those coins are exposed.</p>
+        <p class="sub">To check an address, paste it into <a href="/explorer/">Bitview's block explorer</a>. “Key exposed” there means its key is shown. Without that mark, the key may still be shown somewhere Bitview doesn't look <a href="#elsewhere">↓</a>.</p>
+        <p class="sub" id="elsewhere">A key can be shown outside its address too: once another address made from the same key spends, the key is public. This page still counts the address that hasn't spent as hidden. The explorer also checks every address it can work out from yours. Neither looks in these places:</p>
+        <!-- Every place the server's /api/address/{address}/exposed says it doesn't look (`unchecked`), by its name there:
+             scripts/home.mjs fails when the two lists differ. -->
+        <ul class="lines">
+          <li data-unchecked="addresses"><b>Other addresses of the same key,</b> when they can't be worked out from yours.</li>
+          <li data-unchecked="outputs"><b>Payments that write keys openly:</b> to a bare multisig, which lists its keys, or, if yours is the address of a script (it starts with 3, or is a long one starting bc1q), to the key itself.</li>
+          <li data-unchecked="scripts"><b>Scripts of other addresses,</b> such as a multisig's or a Lightning channel's, which show every key in them when they spend.</li>
+          <li data-unchecked="taproot"><b>Taproot</b> addresses (bc1p) and spends that use the same key.</li>
+          <li data-unchecked="mempool"><b>Payments that never confirmed,</b> replaced or dropped before a block took them, and keys written inside those still waiting.</li>
+          <li data-unchecked="offchain"><b>Anywhere outside Bitcoin's chain:</b> a message you signed, the same key used on another chain, a Lightning node's announcements. And if you gave an app your wallet's master public key (an “xpub”), for example to track your balance, that app can see the keys of every address in that account, so to that app all of those coins are exposed.</li>
+        </ul>
       </section>
 
       <section class="story" id="taproot">

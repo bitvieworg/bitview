@@ -335,8 +335,8 @@ pub static TOOLS: [Tool; 11] = [
         title: "Get an address",
         description: "Bitcoin: One address (or a P2PK output's hex public key): its funded and spent totals and \
                       counts, confirmed and in the mempool. `include` adds its transactions newest first (50, then \
-                      from `after_txid`), its unspent outputs, its mempool transactions, or whether and since when \
-                      its public key is exposed.",
+                      from `after_txid`), its unspent outputs, its mempool transactions, or whether and why its \
+                      public key is exposed (when it isn't, `unchecked` names where it could still be on show).",
         arguments: &[&[
             optional("address", Shape::Text, "").required(),
             optional("include", Shape::Include(&[&ADDRESS]), ""),
@@ -1088,9 +1088,10 @@ async fn on_chain(state: &Call<'_>, query: &str) -> Result<Option<Value>, Failur
     if query.contains(char::is_whitespace) {
         return Ok(None);
     }
-    // A word that isn't an address's form (a series id like `tx_count`) is a 400: no address, so series search.
-    let validity = state.found("validate_address", &object([("address", query.into())])).await?;
-    Ok(validity.filter(|validity| validity["isvalid"] == true).map(|_| {
+    // Only an address `fetch` can read: a word of another form (a series id like `tx_count`) is a 400, so series
+    // search, and so is an address of a type with no use yet.
+    let address = state.found("get_address", &object([("address", query.into())])).await?;
+    Ok(address.map(|_| {
         json!({
             "id": format!("address:{query}"),
             "title": format!("Address {query}"),

@@ -71,9 +71,11 @@
  * Whether an address's public key is on show, and the first reason it is.
  *
  * @typedef {Object} AddressExposed
- * @property {boolean} exposed - `true` when the chain or the mempool shows the key. `false` says only that they don't: not
- *   that the key is safe, which no address can promise.
+ * @property {boolean} exposed - `true` when Bitview finds the key shown on the chain or in the mempool. `false` says only
+ *   that it isn't in the places Bitview looks: `unchecked` names the others.
  * @property {?ExposedBy=} by - The first reason that applies, `null` when not exposed.
+ * @property {Unchecked[]} unchecked - Where the key could be on show without this answer knowing. Empty when `exposed` is `true`
+ *   (nothing left to find) and for a `p2a` address (it has no key).
  */
 /**
  * @typedef {Object} AddressHashPrefixMatches
@@ -1781,6 +1783,11 @@
  * An index within its type (0 for the first P2WPKH address).
  *
  * @typedef {number} TypeIndex
+ */
+/**
+ * A place an address's public key could be on show that Bitview doesn't look in.
+ *
+ * @typedef {(("addresses")|("outputs")|("scripts")|("taproot")|("mempool")|("offchain"))} Unchecked
  */
 /**
  * Index of an output with an unrecognized script.
@@ -8337,7 +8344,7 @@ class BitviewClient extends BitviewClientBase {
   VERSION = "v0.14.0";
 
   /** The client's content stamp: the SHA-256 of `core.js`, then this file with this value empty, so any other byte of either changes it. */
-  static HASH = "b105cbb67da503bf8d308e521917e61159a8099e34d4d794213298a32a26fc2e";
+  static HASH = "3c8907e5a9c02dd1272678c836c9782c12daff0f6724bf22067609a041381c34";
 
   INDEXES = /** @type {const} */ ([
     "minute10",
@@ -9812,7 +9819,9 @@ class BitviewClient extends BitviewClientBase {
   /**
    * Address exposure
    *
-   * Whether an address's public key has been shown, on the chain or in the mempool, and why. The answer is `{"exposed": true, "by": "type"}`, or `{"exposed": false, "by": null}`. `by` is the first reason that applies, in this order: `type`, the address holds the key (`p2pk33`, `p2pk65` and `p2tr`); `spent`, a confirmed transaction spent from it (`p2pkh`, `p2sh`, `p2wpkh` and `p2wsh` show their key, or script, when they spend); `pending`, a transaction in the mempool spends from it; `sibling`, another address of the same key shows it. A `p2pkh` and a `p2wpkh` address of one compressed key share their 20 bytes, so a spend from either, confirmed or pending, shows both; and either is shown by a confirmed `p2pk33` or `p2pk65` output of that key (in its compressed or its uncompressed form). A `p2a` address has no key. `exposed: false` says only that the chain and the mempool don't show the key, never that it is safe. An address that isn't valid answers as it does for `GET /api/address/{address}`.
+   * Whether an address's public key has been shown, on the chain or in the mempool, and why. The answer is `{"exposed": true, "by": "type", "unchecked": []}`, or `{"exposed": false, "by": null, "unchecked": ["addresses", ...]}`. `by` is the first reason that applies, in this order: `type`, the address holds the key (`p2pk33`, `p2pk65` and `p2tr`); `spent`, a confirmed transaction spent from it (`p2pkh`, `p2sh`, `p2wpkh` and `p2wsh` show their key, or script, when they spend); `pending`, a transaction in the mempool spends from it; `sibling`, another address of the same key or script shows it. Siblings are every address that can be worked out from this one. For `p2pkh` and `p2wpkh`, which share their 20 bytes: each other, the `p2sh` address around the `p2wpkh` one (a "nested SegWit" address, starting with 3), the `p2sh` and `p2wsh` addresses of the `p2pkh` script, and a confirmed `p2pk33` or `p2pk65` output of the key, compressed or uncompressed. For `p2wsh`: the two `p2sh` addresses of its script. A `p2sh` address gives no other. A sibling's spend counts confirmed or pending.
+   *
+   * `exposed: false` is never a promise that the key is secret: it says Bitview found it in none of the places it looks. `unchecked` names the places it doesn't look, where the key may be on show all the same: `addresses`, spends from an address of the key that can't be worked out from this one (its other encoding's or, for `p2sh` and `p2wsh`, any other address of the key); `outputs`, bare multisig outputs listing the key and, for `p2sh` and `p2wsh`, pay-to-key ones; `scripts`, a multisig, Lightning or other script holding the key, shown by another address's spend; `taproot`, a Taproot address or spend using the key; `mempool`, transactions replaced or dropped before they confirmed, and keys in the outputs and scripts of waiting ones; `offchain`, an extended public key given to an app, a signed message, another chain, Lightning announcements. The list is empty when `exposed` is `true`, and for a `p2a` address, which has no key. An address that isn't valid answers as it does for `GET /api/address/{address}`.
    *
    * Endpoint: `GET /api/address/{address}/exposed`
    *
