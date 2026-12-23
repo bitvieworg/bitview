@@ -76,7 +76,8 @@ function picture(on, year, days, { colour, ground, ink }, d) {
   const figures = [...String(year.year)], long = (w - SPLIT * (figures.length - 1)) / figures.length, pen = Math.min(h * 0.09, long * 0.09);
   const name = (/** @type {string} */ ink, /** @type {string} */ cut) => figures.forEach((figure, i) => stamp(c, figure, { x: i * (long + SPLIT), y: TOP, w: long, h }, { ink, cut, pen }));
   name(mixed(20), ground);
-  c.save(); c.beginPath(); c.moveTo(0, base); for (const day of days) c.lineTo(x(day.time), y(day.left)); c.lineTo(w, base); c.closePath(); c.clip();
+  // (Level to the right edge: a year's first day is its only one)
+  c.save(); c.beginPath(); c.moveTo(0, base); for (const day of days) c.lineTo(x(day.time), y(day.left)); c.lineTo(w, y(days[last].left)); c.lineTo(w, base); c.closePath(); c.clip();
   c.fillStyle = mixed(45); c.fillRect(0, TOP, w, h); name(colour, mixed(45)); c.restore();
   c.font = `500 13px ${FACE}`; c.fillStyle = ink; c.textBaseline = "alphabetic";
   c.textAlign = "left"; c.fillText(date(days[0].time), 0, base + 19); c.textAlign = "right"; c.fillText("Today", w, base + 19);

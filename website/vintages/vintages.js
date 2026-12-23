@@ -262,13 +262,14 @@ const touched = (canvas, hit, axis = () => false) => {
   finger(canvas, { slide, tap: (x, y) => (axis(y) ? slide(x, true) : pick(years[hit(x, y)])) });
 };
 /** @type {ReturnType<typeof first.early> | undefined} */ let early;
-const under = lists({ years, ended, now, tint, inks, percent, amount, picked, dollars, unpriced, ask, pick });
+const under = lists({ years, ended, now, tint, inks, percent, amount, picked, unpriced, ask, pick });
 measure();
 touched(room.first.canvas, (x, y) => boxes.findIndex((b) => x >= b.x && x < b.x + b.w && y >= b.y && y < b.y + b.h));
 touched(room.second.canvas, (x, y) => room.bands.hit(x, y), (y) => { const down = y - room.second.sheet.y - room.second.sheet.h; return down > 0 && down < 40; });
 const along = (/** @type {number} */ x, /** @type {boolean} */ first) => told && go(Math.max(told.year === running ? told.year.begins : told.year.ends, clock(story.scale(curve, told.days).time(x))), first);
 finger(curve, { slide: along, tap: (x) => along(x, true) });
 document.querySelectorAll(".today").forEach((b) => b.addEventListener("click", () => go(now, true)));
+addEventListener("touchstart", () => {}, { passive: true }); // Safari takes a button that appears under a slide (Today) for a hover and swallows the next tap, but not on a page that hears touches
 
 // The same years as links, for the keyboard and screen readers
 $(".years").innerHTML = years.map((y) => `<a href="?year=${y.year}">${y.year}</a>`).join("");
