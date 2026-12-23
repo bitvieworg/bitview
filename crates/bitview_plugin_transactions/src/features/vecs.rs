@@ -27,7 +27,10 @@ pub struct Vecs<M: StorageMode = Rw> {
     // By their signatures' hash types, and the Taproot annex.
     pub signatures: Signatures<M>,
     /// Non-coinbase transactions using SegWit serialization.
-    #[traversable(lead = "SegWit transactions.")]
+    #[traversable(
+        lead = "SegWit transactions.",
+        also("segwit_tx_share", "Also called SegWit adoption.")
+    )]
     pub segwit: Windowed<M>,
     /// Transactions with at least one input sequence number below `0xfffffffe`, the explicit opt-in RBF signal
     /// defined by BIP 125. This is a mechanical sequence signal: it does not prove the transaction was replaceable or

@@ -33,7 +33,7 @@ pub struct Vecs<M: StorageMode = Rw> {
     /// total) divided by the past year's (its trailing-365-day sum), so in years of issuance.
     /// Both end at the represented block. Null while the year reaches back to the first block
     /// (until early January 2010), whose flow would be every coin mined.
-    #[traversable(lead = "Stock-to-flow: the bitcoin mined so far against the past year's.")]
+    #[traversable(lead = "Stock-to-flow (S2F): the bitcoin mined so far against the past year's.")]
     pub stock_to_flow: LazyPerBlock<Float, State>,
     /// PlanB's stock-to-flow model price (PlanB, 2019, "Modeling Bitcoin Value with Scarcity"):
     /// market value `exp(14.6) · SF^3.3` in dollars, divided by the bitcoin mined so far. His

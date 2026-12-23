@@ -72,7 +72,9 @@ pub struct Vecs<M: StorageMode = Rw> {
     // Each known mining pool, plus `unknown` for unattributed blocks.
     #[traversable(flatten)]
     pub by_slug: BySlug,
-    /// What the largest pools of each day found, ranked by that day's blocks.
+    /// What the largest pools of each day found, ranked by that day's blocks: how concentrated
+    /// mining is. Divided by the day's blocks, counts like these make what is called a mining
+    /// centralization index. The hashrate distribution, each pool's own share, is in the `pool_<name>_block_share_1m` series.
     concentration: Concentration<M>,
     /// The same, with AntPool and the pools sharing its block templates counted as one:
     /// `pool_antpool_group_block_count_cumulative` says which, from which heights and on what evidence.

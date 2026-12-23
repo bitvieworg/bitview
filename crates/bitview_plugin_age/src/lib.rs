@@ -40,6 +40,21 @@ pub struct Vecs<M: StorageMode = Rw> {
     #[traversable(hidden)]
     all_capital: CachedSeries<Cents, M>,
     /// Ages run on monotonic block time, the running maximum of block-header times.
+    #[traversable(
+        also("_supply_share", "The supply shares of all the age ranges together are the HODL waves."),
+        also(
+            "_capital_share",
+            "The capital shares of all the age ranges together are the realized cap HODL waves, also called RHODL waves."
+        ),
+        also(
+            "_transfer_volume",
+            "Other sites' spent volume age bands (SVAB) split volume by age too, as shares of the total and often leaving out change, the bitcoin that comes back to its sender."
+        ),
+        also(
+            "_spent_utxo_count",
+            "Other sites' spent output age bands (SOAB) show these counts as shares of all spent outputs, or show the bitcoin in those outputs instead."
+        )
+    )]
     pub ranges: Box<AgeRange<RangeVecs<M>>>,
     /// Realized HODL (RHODL) ratio: realized cap of the 1d–1w band divided by
     /// realized cap of the 1y–2y band (1y–18m plus 18m–2y), weighted by market

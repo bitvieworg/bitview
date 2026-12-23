@@ -13,10 +13,10 @@ pub struct AgeAggregate<T, All = T, Old = T> {
     /// Uses all UTXOs.
     pub all: All,
     /// Uses short-term-holder UTXOs younger than 150 days.
-    #[cfg_attr(feature = "storage", traversable(lead = "Short-term holders: coins that moved within the last 150 days."))]
+    #[cfg_attr(feature = "storage", traversable(lead = "Short-term holders (STH): coins that moved within the last 150 days."))]
     pub sth: T,
     /// Uses long-term-holder UTXOs at least 150 days old.
-    #[cfg_attr(feature = "storage", traversable(lead = "Long-term holders: coins unmoved for 150 days or more."))]
+    #[cfg_attr(feature = "storage", traversable(lead = "Long-term holders (LTH): coins unmoved for 150 days or more."))]
     pub lth: Old,
     /// Younger than 120 days.
     #[cfg_attr(feature = "storage", traversable(lead = "Coins that moved within the last 4 months (120 days)."))]

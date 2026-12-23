@@ -59,21 +59,24 @@ pub struct Supply {
     pub total: LazySpotValuePerBlock,
     // `client` here and on the loss side: their types keep the names they were first published
     // under, not one from the shapes around them.
-    /// Supply in profit: creation price at or below the spot price.
+    /// Supply in profit: creation price at or below the spot price. This is about coins,
+    /// not addresses: Bitview doesn't count the addresses in profit.
     #[traversable(priced)]
     #[traversable(
         client = "SupplyInProfit",
         lead = leads::SUPPLY_IN_PROFIT
     )]
     in_profit: Part<LazySpotValuePerBlock>,
-    /// Supply in loss: creation price above the spot price.
+    /// Supply in loss: creation price above the spot price. This is about coins, not addresses:
+    /// Bitview doesn't count the addresses in loss.
     #[traversable(priced)]
     #[traversable(
         client = "AllSupplyInLoss",
         lead = leads::SUPPLY_IN_LOSS
     )]
     pub in_loss: Part<LazySpotValuePerBlock>,
-    /// Change in the cohort's supply over a trailing window.
+    /// Change in the cohort's supply over a trailing window. Other sites call the change in a
+    /// group's bitcoin over 30 days its net position change.
     #[traversable(lead = leads::SUPPLY_CHANGE)]
     delta: LazyRollingDeltasAmountFromHeight<Sats, SatsSigned, PartsPerMillionSigned64>,
 }
@@ -172,7 +175,8 @@ pub struct Capital {
     /// current spot price.
     #[traversable(lead = leads::CAPITAL_IN_LOSS)]
     pub in_loss: Part<LazyFiatPerBlock<Cents, State>>,
-    /// Change in the cohort's capital over a trailing window.
+    /// Change in the cohort's capital over a trailing window. Realized cap is the capital of
+    /// all coins; some sites call its change net capital flow.
     #[traversable(lead = leads::CAPITAL_CHANGE)]
     delta: LazyRollingDeltasFiatFromHeight<Cents, CentsSigned, PartsPerMillionSigned64>,
 }
