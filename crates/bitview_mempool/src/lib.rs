@@ -107,7 +107,7 @@ impl Mempool {
             state: State::default(),
             rebuilder: Rebuilder::default(),
             read_only: ReadOnlyMempool {
-                observations: first.observations.clone(),
+                observed: first.observed.clone(),
                 current: Arc::new(ArcSwap::from_pointee(first)),
                 audits: Arc::default(),
             },

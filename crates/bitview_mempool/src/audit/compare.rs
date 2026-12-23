@@ -1,7 +1,6 @@
-use std::{
-    cmp::Ordering,
-    collections::HashSet,
-};
+use std::collections::HashSet;
+
+use bitview_cpfp::compare_feerates;
 use bitview_primitives::{Sats, Txid, Weight};
 use rustc_hash::{FxHashMap, FxHashSet};
 
@@ -13,17 +12,11 @@ use super::{Audit, Capture, Difference, Expected, Mined, MinedBlock, Summary};
 /// (mempool.space's `PROPAGATION_MARGIN`): a younger omission is fresh, not missing.
 const PROPAGATION_MARGIN: u32 = 180;
 
-/// Sats per policy weight unit; the common factor of four cancels in comparisons.
-#[derive(Clone, Copy)]
-struct Rate { fee: u64, weight: u64 }
+/// A fee over its policy weight, as `compare_feerates` takes them.
+type Rate = (i128, Weight);
 
-impl Rate {
-    fn from_totals((fee, weight): (Sats, Weight)) -> Self { Self { fee: fee.into(), weight: weight.into() } }
-
-    fn compare(self, other: Self) -> Ordering {
-        (u128::from(self.fee) * u128::from(other.weight))
-            .cmp(&(u128::from(other.fee) * u128::from(self.weight)))
-    }
+fn rate((fee, weight): (Sats, Weight)) -> Rate {
+    (i128::from(u64::from(fee)), weight)
 }
 
 struct Chunk { newest: u32, rate: Rate }
@@ -33,7 +26,7 @@ fn chunk<'a>(chunks: &'a mut FxHashMap<u32, Chunk>, pool: &Pool, txid: &Txid) ->
     let index = pool.graph.audit_chunk(txid);
     chunks.entry(index).or_insert_with(|| {
         let members = pool.graph.audit_chunk_members(index);
-        let rate = Rate::from_totals(paid_totals(members.clone()));
+        let rate = rate(paid_totals(members.clone()));
         let newest = members.map(|tx| *pool.txs.entry(&tx.txid)
             .expect("a captured chunk's members are in its pool").first_seen).max()
             .expect("a captured chunk has members");
@@ -77,7 +70,7 @@ pub(super) fn compare(capture: &Capture, block: &MinedBlock) -> Audit {
             // Mempool's censor policy excludes sub-1 sat/vB omissions, even on a sparse block.
             if (*capture.receipt).saturating_sub(chunk.newest) <= PROPAGATION_MARGIN {
                 diff.expected.push((txid, Expected::Fresh));
-            } else if chunk.rate.compare(Rate { fee: 1, weight: 4 }).is_ge() {
+            } else if compare_feerates(chunk.rate, (1, Weight::from(4u64))).is_ge() {
                 omissions.push(Omission { txid, weight: entry.weight.into(), rate: chunk.rate });
             }
         }
@@ -93,14 +86,14 @@ pub(super) fn compare(capture: &Capture, block: &MinedBlock) -> Audit {
         let rate = if in_pool {
             chunk(&mut chunks, pool, &tx.txid).rate
         } else {
-            Rate { fee: tx.fee.into(), weight: u64::from(tx.weight).div_ceil(4) * 4 }
+            rate((tx.fee, Weight::from(u64::from(tx.weight).div_ceil(4) * 4)))
         };
         let flags = if known { Mined::ADDED } else { Mined::UNSEEN }
             | if replacers.contains(&position) { Mined::CONFLICT } else { 0 };
         diff.mined.push(Mined { position, flags });
         extras.push(Omission { txid: tx.txid, weight: tx.weight.into(), rate });
     }
-    let order = |a: &Omission, b: &Omission| a.rate.compare(b.rate).then(a.txid.cmp(&b.txid));
+    let order = |a: &Omission, b: &Omission| compare_feerates(a.rate, b.rate).then(a.txid.cmp(&b.txid));
     omissions.sort_unstable_by(order);
     extras.sort_unstable_by(order);
     // Both sides use the packer's non-coinbase transaction budget, not consensus headroom.
@@ -110,7 +103,7 @@ pub(super) fn compare(capture: &Capture, block: &MinedBlock) -> Audit {
     let mut extras = extras.into_iter().peekable();
     let mut missing = 0u64;
     for omission in omissions {
-        while extras.peek().is_some_and(|tx| tx.rate.compare(omission.rate).is_lt()) {
+        while extras.peek().is_some_and(|tx| compare_feerates(tx.rate, omission.rate).is_lt()) {
             credit -= extras.next().unwrap().weight;
         }
         let need = omission.weight.min(forced);

@@ -138,7 +138,7 @@ impl ReadOnlyState {
         } else {
             entry
                 .txs
-                .iter()
+                .newest()
                 .filter(|tx| !view.pending(&tx.txid))
                 .filter_map(|tx| state.txs.record(&tx.txid))
                 .for_each(&mut take_out);
@@ -170,7 +170,7 @@ impl ReadOnlyState {
         pending.max_confirmed_spends = pending.max_confirmed_spends.saturating_add(spent_bound);
         let pays = |txout: &TxOut| txout.addr_bytes().as_ref() == Some(addr);
         let enough = max.saturating_add(spent_bound);
-        for at in entry.txs.iter().filter(|tx| view.pending(&tx.txid)) {
+        for at in entry.txs.newest().filter(|tx| view.pending(&tx.txid)) {
             if pending.created.len() > enough {
                 break;
             }
@@ -242,14 +242,13 @@ impl ReadOnlyState {
         let Some(entry) = state.addrs.get(addr) else {
             return Ok(Vec::new());
         };
-        let cursor = match after {
-            None => None,
-            Some(txid) => match state.txs.record(txid).filter(|_| view.pending(txid)) {
-                Some(record) => Some(AddrTx::from(record)),
-                None => return Ok(Vec::new()),
-            },
+        let newest = match after {
+            None => Some(entry.txs.newest()),
+            Some(txid) => (state.txs.record(txid))
+                .filter(|_| view.pending(txid))
+                .and_then(|record| entry.txs.newest_before(&AddrTx::from(record))),
         };
-        let Some(newest) = entry.txs.newest_before(cursor.as_ref()) else {
+        let Some(newest) = newest else {
             return Ok(Vec::new());
         };
         Ok(newest

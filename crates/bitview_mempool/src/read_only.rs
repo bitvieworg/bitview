@@ -1,4 +1,4 @@
-use std::sync::Arc;
+use std::{sync::Arc, time::Instant};
 
 use arc_swap::{ArcSwap, ArcSwapOption};
 
@@ -8,7 +8,9 @@ use crate::ReadOnlyState;
 #[derive(Clone)]
 pub struct ReadOnlyMempool {
     pub(crate) audits: Arc<ArcSwapOption<crate::audit::AuditReader>>,
-    pub(crate) observations: Arc<crate::audit::Observations>,
+    /// When the pool was last observed, apart from its publication: unchanged successful cycles
+    /// refresh it, failed cycles do not, and an explicit Core reload revokes it.
+    pub(crate) observed: Arc<ArcSwapOption<Instant>>,
     pub(crate) current: Arc<ArcSwap<ReadOnlyState>>,
 }
 

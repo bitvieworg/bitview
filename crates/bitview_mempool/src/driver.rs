@@ -106,7 +106,7 @@ impl Mempool {
             .client
             .fetch_mempool_state(&self.rebuilder.snapshot().modified_fees)?;
         if !observed.loaded {
-            self.read_only.observations.clear();
+            self.read_only.observed.store(None);
             self.observed_at = None;
             return Err(Error::updating());
         }
@@ -296,7 +296,7 @@ impl Mempool {
             }
         }
         if let Some(at) = self.observed_at {
-            self.read_only.observations.publish(at);
+            self.read_only.observed.store(Some(Arc::new(at)));
         }
         #[cfg(debug_assertions)]
         if let Some(checker) = &self.checker
