@@ -46,7 +46,7 @@ type ExtraNonce = LazyIndexedVec<
 >;
 
 #[derive(Traversable, Plugin)]
-#[plugin(storage = STORAGE)]
+#[plugin(storage = STORAGE, retired = interval::retired())]
 pub struct Vecs<M: StorageMode = Rw> {
     #[traversable(skip)]
     db: Database,

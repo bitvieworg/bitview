@@ -124,6 +124,8 @@ that is gone reads in the error what to ask for instead.
   of fee rates, as a block without one does. By block they are unchanged; the other periods are gone.
 - `tx_effective_fee_rate_low_estimate` and `tx_effective_fee_rate_high_estimate` answer by block only: they are read
   from the order of one block's transactions.
+- `block_interval` answers by block only: over a day the times between blocks added up to the day itself. Its averages
+  over a day, a week, a month or a year are unchanged.
 - Changed definition: "in profit" and "in loss" within 5% of the price (`*_density_in_{profit,loss}`, 84 series) are
   split at the exact price, as in each group's share of supply in profit. They were split at the price rounded to four
   significant digits, so for coins under six months old the part just in profit could exceed all that is in profit:
