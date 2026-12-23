@@ -4454,16 +4454,12 @@
           let upper = length;
           while (lower < upper) {
             const middle = (lower + upper) >> 1;
-            if (prices[middle] <= targetPrice) lower = middle + 1;
+            if (prices[middle] < targetPrice) lower = middle + 1;
             else upper = middle;
           }
-          const index = lower - 1;
-          if (cache.cumulativeLoss && !lossSide) {
-            const below = index > 0 ? cumulative[index - 1] : 0;
-            return ((total - below) / total) * 100;
-          }
-          if (index < 0) return 0;
-          return (cumulative[index] / total) * 100;
+          // (A step is named by its lowest price: the one that starts here isn't below.)
+          const below = lower ? cumulative[lower - 1] : 0;
+          return (100 * (cache.cumulativeLoss && !lossSide ? total - below : below)) / total;
         }
 
         // P&L's profit side counts from a price up to the day's: its share is of the profit above that price.

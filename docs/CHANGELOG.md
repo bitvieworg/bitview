@@ -161,7 +161,7 @@ period is gone).
 - A page that isn't found shows the address you asked for, corrected as on a proof where one of the site's pages is a letter
   or two away, with the way there; a block, transaction or address asked for at the wrong place opens in the Explorer.
 - Self-host, the developers' page and the README say a Mac or a Linux machine: they said Linux wasn't checked, and people
-  run Bitview there. Self-host names what differs: a C compiler to build with, and running it as Bitcoin Core's user.
+  run Bitview there. Self-host names what differs: a C compiler and Git to build with, and running it as Bitcoin Core's user.
 - The Docker README says how to get Bitview and update it, says before the start command that `localhost` is the
   container itself, and on Linux gives the `bitcoin.conf` lines that let the container reach Bitcoin Core.
   Both say Bitcoin Core's files are read only by the user
@@ -440,6 +440,10 @@ period is gone).
   hours at the month's end.
 - The largest pools' block counts (`top_{1..6}_pools_block_count` and `top_{1..6}_pools_antpool_group_as_one_block_count`)
   have the `accumulation` `level`, not `flow`: each day ranks its pools anew, so the days don't add up. No value changes.
+- Trail's label counted the step at the price it names as below that price: “$45K, 26% of supply below” for short-term coins on
+  22 December 2026 is 13%. In all coins the whole percent was wrong at 65 of 125 prices.
+- Explorer told a mined transaction that also paid for one it spends from that far too little would have done ($0.10 where the two
+  together needed about $1.38), and one carried by its child that it paid the least of its block. Each now says who paid for whom.
 - About's links that stand alone were hard to tap on a phone; each now takes a finger's height, with the page looking as before.
 - Sponsors' “X” link was one letter wide and hard to tap; the sign-off's links now take a finger's size, with the line looking as before.
 - Trail was a small stamp in an empty screen on upright iPads, a 13-inch split view and the open iPhone Duo held upright; they now take the phone's full-screen layout. On a phone or closed Duo on its side, the colour key and menus no longer print over the date.

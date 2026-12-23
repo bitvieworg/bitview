@@ -3026,7 +3026,7 @@
         const [outspends, spendPrice, cpfp, versions, seen, tip, blocks, births] = await Promise.all([
           get(`/tx/${txid}/outspends`),
           confirmed ? priceAt(height) : ready.then(() => state.price ?? get("/oracle/price").then(Number)),
-          confirmed ? null : get(`/v1/cpfp/${txid}`).catch(() => null),
+          coinbase ? null : get(`/v1/cpfp/${txid}`).catch(() => null),
           versionsOf(txid),
           confirmed ? 0 : get(`/v1/transaction-times?txId[]=${txid}`).then(([s]) => s, () => 0),
           tipRead,
@@ -3063,7 +3063,8 @@
           time,
           vsize,
           rate: tx.fee / vsize,
-          effective: cpfp?.effectiveFeePerVsize ?? tx.fee / vsize,
+          cpfp,
+          effective: (confirmed ? null : cpfp?.effectiveFeePerVsize) ?? tx.fee / vsize,
           bump: cpfp?.feeShortfall ?? 0,
           price: spendPrice,
           versions,
@@ -3186,6 +3187,13 @@
         const floor = block?.extras.feeRange[0];
         const times = floor > 0 && !k.coinbase ? t.effective / floor : null;
         const floorSats = Math.ceil(floor * t.vsize);
+        // Below the block's cheapest (an estimate, so by over 1%), a transaction got in on what one spending it paid.
+        const under = (rate) => rate < floor * 0.99;
+        const carried = under(t.effective) && t.cpfp?.effectiveFeePerVsize > t.effective;
+        // (Mined as one with it: an earlier transaction may already have been paid for by another that spends it.)
+        const { txs, chunks, chunkIndex } = t.cpfp?.cluster ?? {};
+        const mates = new Set(chunks?.[chunkIndex].txs.map((i) => txs[i].txid));
+        const carries = t.cpfp?.ancestors.some((a) => mates.has(a.txid) && under(a.fee / (a.weight / 4)));
         k.title = k.state === "settled" ? "Settled" : "Confirmed";
         k.lede =
           k.state === "settled"
@@ -3197,9 +3205,13 @@
             ? ""
             : times === null
               ? `It paid ${btc(k.paid)}\u00a0BTC in fees.`
-              : times < 1.05
-                ? `It paid ${rate(t.effective)}, the least of any transaction in its block${block.weight < 3.6e6 ? ", which had room to spare" : ""}.`
-                : `It paid ${rate(t.effective)}, ${nf(times < 10 ? 1 : 0).format(times)} times the ${rate(floor)} the cheapest in its block paid: ${t.price ? cost(usdAt(floorSats, t.price)) : `${int(floorSats)} sats`} would have done.`;
+              : carried
+                ? `It paid ${rate(t.effective)}, and a transaction spending it paid more, so both got in.`
+                : carries
+                  ? `It paid ${rate(t.effective)}, enough to also pay for a transaction it spends from, so both got in.`
+                  : times < 1.05
+                    ? `It paid ${rate(t.effective)}, the least of any transaction in its block${block.weight < 3.6e6 ? ", which had room to spare" : ""}.`
+                    : `It paid ${rate(t.effective)}, ${nf(times < 10 ? 1 : 0).format(times)} times the ${rate(floor)} the cheapest in its block paid: ${t.price ? cost(usdAt(floorSats, t.price)) : `${int(floorSats)} sats`} would have done.`;
         return k;
       }
 
