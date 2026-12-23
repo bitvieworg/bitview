@@ -50,8 +50,11 @@ const log = (/** @type {string} */ line) =>
  * bidi override) are spaces, and what is longer than MAX is cut. */
 const plain = (/** @type {string} */ text, max = 300) => text.replace(/[\p{Cc}\p{Cf}]/gu, " ").slice(0, max);
 
-/** Chain length before the reorg. */
+/** Chain length before the reorg: past the blocks from which a build with debug assertions syncs from zero by the bulk
+ * path (bitview_plugin_indexer's CATCH_UP_BLOCKS), as mainnet does. */
 const BLOCKS = 500;
+/** What bitviewd logs when a sync takes it. */
+const BULK_PATH = "Indexer deferring serving stores + h2i for from-zero catch-up";
 const BLOCK_SPACING = 600;
 /** Regtest's subsidy: 50 BTC, halved every 150 blocks (Bitcoin Core's chainparams). */
 const FIRST_SUBSIDY = 50e8;
@@ -780,9 +783,14 @@ async function run() {
   await stop(/** @type {Bun.Subprocess} */ (server), "bitviewd (two-leg leg 2)");
   rmSync(bvTwoLegDir, { recursive: true, force: true });
 
+  // Only the sync from zero may take the bulk path: with both sides on one path, the comparison says nothing.
+  const twoLegLog = readFileSync(bvLogPath, "utf8");
   startServer();
   await until("bitviewd's /health", SYNC_SECONDS, () => ok("/health"));
   await synced();
+  if (twoLegLog.includes(BULK_PATH)) failures.add("the two-leg sync took the bulk path");
+  if (!readFileSync(bvLogPath, "utf8").slice(twoLegLog.length).includes(BULK_PATH))
+    failures.add(`the sync from zero of ${BLOCKS} blocks didn't take the bulk path: its log lacks "${BULK_PATH}"`);
   log("bitviewd synced from zero");
   await complete("from zero");
   const fromZero = await ask("from-zero bulk walk", parityUrls, true);
