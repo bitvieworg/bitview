@@ -124,12 +124,12 @@ fn requests() -> Vec<(&'static str, Method, String, Vec<u8>)> {
             "/api/series/difficulty/notanindex".into(),
         ),
         get(
-            "request: former index spelling in series path",
-            "/api/series/difficulty/day".into(),
+            "request: former index name that reads two ways",
+            "/api/series/difficulty/m".into(),
         ),
         get(
-            "request: former query parameter name",
-            "/api/series/difficulty/day1?from=-14".into(),
+            "request: query parameter under its former and its current name",
+            "/api/series/difficulty/day1?from=-14&start=-7".into(),
         ),
         get(
             "request: invalid timestamp parameter",

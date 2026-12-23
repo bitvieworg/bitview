@@ -7,5 +7,6 @@ use bitview_primitives::SeriesName;
 #[derive(Clone, Debug, Deserialize, Serialize, JsonSchema)]
 pub struct SeriesNameWithIndex {
     pub series: SeriesName,
+    #[serde(deserialize_with = "Index::deserialize_requested")]
     pub index: Index,
 }

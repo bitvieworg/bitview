@@ -3,7 +3,8 @@
 //! separate, a `%XX` written where it needn't be or in another case than the URL's others, and a hash
 //! or key that isn't in lowercase. Escapes all in lowercase pass, as curl writes them: one spelling
 //! more, never one per escape. Numbers and lists hold to one spelling in their own types. A released
-//! name that keeps answering (a series alias, a route alias) answers as the current one and links it.
+//! name that keeps answering (a series alias, a route alias, a former name of an index or a
+//! parameter) answers as the current one and links it.
 
 use std::iter;
 
@@ -78,14 +79,15 @@ pub fn canonical(url: &str) -> axum::http::HeaderValue {
 }
 
 /// The answer to a request by a released name, with `link` ([`canonical`]) to the same request by
-/// the current one. An error names no canonical URL: only an answer does, its 304 included.
+/// the current one. An error names no canonical URL: only an answer does, its 304 included. A link
+/// the answer already has stays: it was made last, from an address with the other names current.
 pub fn linked(mut response: Response, link: Option<axum::http::HeaderValue>) -> Response {
     let status = response.status();
     if let Some(link) = link
         && !status.is_client_error()
         && !status.is_server_error()
     {
-        response.headers_mut().insert(axum::http::header::LINK, link);
+        response.headers_mut().entry(axum::http::header::LINK).or_insert(link);
     }
     response
 }

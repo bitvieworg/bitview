@@ -174,7 +174,7 @@ impl AppState {
 struct Got {
     status: StatusCode,
     content_type: String,
-    /// The same request by current series ids, when it named an earlier one.
+    /// The same request by current names, when it used an earlier one.
     canonical: Option<String>,
     /// The last block a series answer holds data of.
     as_of: Option<u32>,

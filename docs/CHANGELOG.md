@@ -164,6 +164,13 @@ All notable changes to Bitview will be documented in this file.
 - The API description lists as required the fields that are always sent, `null` where there is no value, in the
   answers about blocks, pools, deployments, replacements, CPFP, transactions, series and address exposure, so the
   generated clients no longer type them as possibly missing. The answers are unchanged.
+- A request written for v0.11 or v0.12 is answered again when only the name of its index or of a parameter changed since;
+  it got a 400 from v0.13.0 on. An index may have any name those releases listed for it (`date`, `day`, `1d`,
+  `dateindex`, `10mn`, `halving`, ...), and a parameter its former one (`from`, `to`, `count`, `metrics`, `bucket`, and
+  short forms such as `s` and `e`). The answer is the same as under today's names, and its header
+  `Link: <...>; rel="canonical"` gives today's address. `m` and `1m` are still refused, with `month1` named as the
+  fix: they meant a month and look like a minute. So is a parameter given under both its names. `count` beside `end` was
+  ignored in v0.12; now the tighter of the two applies, as for `limit`.
 
 ### MCP
 

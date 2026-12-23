@@ -159,8 +159,8 @@ with_resolution_fields!(indexes, calendars {
 ]);
 
 impl Index {
-    /// The other spellings v0.11 and v0.12 read this index by (in any case), kept only so an
-    /// error can name the fix: an index is read by its name alone.
+    /// The other names v0.11 and v0.12 listed for this index: a request may still use them (see
+    /// [`Self::from_former`]), and an error names the fix elsewhere.
     const fn former_names(self) -> &'static [&'static str] {
         match self {
             Self::Minute10 => &["10mn"],
@@ -195,6 +195,20 @@ impl Index {
             Self::P2WSHAddressIndex => &["wshaddr", "p2wshaddr", "p2wsh_addr_index"],
             Self::UnknownScriptOutputIndex => &["unknownout", "unknown_output_index"],
         }
+    }
+
+    /// The index a request means by a former name; `None` for any other name. `m` and `1m` were
+    /// `month1`, and read as a minute today: refused, with the fix.
+    pub fn from_former(name: &str) -> Option<Self> {
+        if matches!(name, "m" | "1m") {
+            return None;
+        }
+        Self::all().into_iter().find(|index| index.former_names().contains(&name))
+    }
+
+    /// [`Deserialize`] for a request's index, which may have a former name.
+    pub fn deserialize_requested<'de, D: Deserializer<'de>>(deserializer: D) -> Result<Self, D::Error> {
+        deserializer.deserialize_str(IndexVisitor { former: true })
     }
 
     /// Convert an index value to a timestamp for time-based indexes.
@@ -320,23 +334,26 @@ impl<'de> Deserialize<'de> for Index {
     where
         D: Deserializer<'de>,
     {
-        struct IndexVisitor;
+        deserializer.deserialize_str(IndexVisitor { former: false })
+    }
+}
 
-        impl Visitor<'_> for IndexVisitor {
-            type Value = Index;
+struct IndexVisitor {
+    /// Whether a former name is read too.
+    former: bool,
+}
 
-            fn expecting(&self, formatter: &mut fmt::Formatter) -> fmt::Result {
-                formatter.write_str("an index name")
-            }
+impl Visitor<'_> for IndexVisitor {
+    type Value = Index;
 
-            fn visit_str<E>(self, v: &str) -> Result<Self::Value, E>
-            where
-                E: DeError,
-            {
-                Index::try_from(v).map_err(E::custom)
-            }
+    fn expecting(&self, formatter: &mut fmt::Formatter) -> fmt::Result {
+        formatter.write_str("an index name")
+    }
+
+    fn visit_str<E: DeError>(self, name: &str) -> Result<Index, E> {
+        if self.former && let Some(index) = Index::from_former(name) {
+            return Ok(index);
         }
-
-        deserializer.deserialize_str(IndexVisitor)
+        Index::try_from(name).map_err(E::custom)
     }
 }

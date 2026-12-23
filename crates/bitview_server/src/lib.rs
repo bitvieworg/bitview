@@ -38,6 +38,7 @@ mod connection;
 mod error;
 mod etag;
 mod extended;
+mod former_names;
 mod gates;
 mod json_error;
 #[cfg(feature = "full-api")]
@@ -225,6 +226,7 @@ pub async fn app(query: &AsyncQuery, config: ServerConfig) -> Result<Router> {
     let router = ApiRouter::new()
         .add_api_routes()
         .route_layer(from_fn(canonical_url::refuse_respelled))
+        .route_layer(from_fn(former_names::answer))
         .with_state(state)
         .merge(bitview_website::router(cdn_purged, cards.as_ref().map(|_| card_site.as_str())))
         .merge(cards.map_or_else(Router::new, |cards| cards.router(query.clone())))
