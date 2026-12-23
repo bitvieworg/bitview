@@ -148,7 +148,7 @@ impl Mempool {
         if !diff.removed.is_empty() && self.rebuilder.snapshot().ensure_projection().is_err() {
             // A shutdown save restores transaction records; rebuild their chunks before burying them.
             self.rebuilder
-                .tick(&self.state, rpc.min_fee, &modified_fees);
+                .tick(&self.state, rpc.min_fee, rpc.incremental_fee, &modified_fees);
         }
         let state = &mut self.state;
         let snapshot = self.rebuilder.snapshot();
@@ -165,7 +165,7 @@ impl Mempool {
         let coherent = self.client.get_best_block_hash().ok() == Some(tip);
         let observed_at = Instant::now();
         self.rebuilder
-            .tick(&self.state, rpc.min_fee, &modified_fees);
+            .tick(&self.state, rpc.min_fee, rpc.incremental_fee, &modified_fees);
         if coherent {
             self.observed_at = Some(observed_at);
             if gate().is_none_or(|published| published == tip) {

@@ -37,6 +37,8 @@ pub struct Snapshot {
     pub(crate) block_stats: Vec<BlockStats>,
     pub(crate) fees: fees::FeeView,
     min_fee: FeeRate,
+    /// bitcoind's live `incrementalrelayfee`: what a replacement pays on top.
+    incremental_fee: FeeRate,
     txid_to_idx: TxidIndex,
     /// Every component's chunks as linearized for this snapshot, and each transaction's chunk:
     /// CPFP answers read them instead of linearizing again.
@@ -102,6 +104,7 @@ impl Snapshot {
             block_stats,
             fees,
             min_fee,
+            incremental_fee: FeeRate::ZERO,
             txid_to_idx,
             chunks,
             chunk_of,

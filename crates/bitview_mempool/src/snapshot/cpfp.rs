@@ -8,7 +8,7 @@
 
 use bitview_cpfp::Cluster;
 use bitview_error::{Error, Result};
-use bitview_primitives::{CpfpClusterChunk, CpfpClusterTxIndex, Txid};
+use bitview_primitives::{CpfpClusterChunk, CpfpClusterTxIndex, Txid, Weight};
 use bitview_api::{CpfpEntry, CpfpInfo};
 use rustc_hash::{FxHashMap, FxHashSet};
 
@@ -115,7 +115,13 @@ impl Snapshot {
     ) -> CpfpInfo {
         let seed = &self.txs[seed_idx.as_usize()];
         let seed_local = CpfpClusterTxIndex::from(seed_local);
-        let shortfall = graph.shortfall(seed_local, &chunks, self.fees.precise.fastest_fee);
+        let shortfall = graph.shortfall(
+            seed_local,
+            &chunks,
+            self.fees.precise.fastest_fee,
+            self.incremental_fee,
+            Weight::default(),
+        );
         CpfpInfo::new(
             Self::collect_cpfp_entries(&self.txs, seed_idx, |t| &t.parents, &keep),
             Self::collect_cpfp_entries(&self.txs, seed_idx, |t| &t.children, &keep),

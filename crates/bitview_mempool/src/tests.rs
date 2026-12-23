@@ -345,7 +345,7 @@ fn pending_views_settle_what_newer_blocks_mined_or_conflicted() {
         .ancestry
         .follow(tip, &[Block::unread(hash(4)), tip_block]);
     let mut publish = |state: &State, previous: &ReadOnlyState| {
-        rebuilder.tick(state, FeeRate::default(), &[]);
+        rebuilder.tick(state, FeeRate::default(), FeeRate::default(), &[]);
         previous
             .updated(state, tip, rebuilder.snapshot().clone(), |_| None)
             .expect("published")

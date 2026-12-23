@@ -114,6 +114,11 @@ impl FeeRate {
         Sats::from(u64::try_from(fee).unwrap_or(u64::MAX))
     }
 
+    /// What Core asks for `vsize` at this rate (`CFeeRate::GetFee`), rounded up to a sat.
+    pub fn fee_for_vsize(self, vsize: VSize) -> Sats {
+        self.fee_for(Weight::from(vsize))
+    }
+
     #[inline]
     fn from_checked(value: Option<u64>) -> Self {
         match value {
