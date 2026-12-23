@@ -1,6 +1,3 @@
-mod price_range_max;
-pub use price_range_max::PriceRangeMax;
-
 use bitview_distribution::{
     state::RealizedOps,
     walk::{Block, Consumer, Origins, Sources},
@@ -65,7 +62,6 @@ impl Vecs {
             kept: live.is_some(),
             live: live.unwrap_or_else(|| LiveState {
                 states: UTXOStates::new(),
-                max: PriceRangeMax::default(),
                 version: inputs.version,
             }),
             tip: None,
@@ -84,17 +80,13 @@ impl Consumer for AgeConsumer<'_> {
     }
 
     fn restore(&mut self, origins: &Origins<'_>) -> Result<()> {
-        // The price maxima too: a kept table can hold prices of blocks since replaced.
-        self.live.max = PriceRangeMax::default();
         self.live.states = UTXOStates::new();
         self.live.states.restore_origins(origins);
         Ok(())
     }
 
     fn apply(&mut self, block: &Block<'_>) -> Result<()> {
-        let LiveState { states, max, .. } = &mut self.live;
-        // Every price of the walk at once: a no-op from its second block on.
-        max.extend(block.prices);
+        let states = &mut self.live.states;
         let height = Height::from(block.height);
         let (timestamp, price) = (block.timestamp(), block.price());
         let vecs = &mut *self.vecs;
@@ -109,7 +101,7 @@ impl Consumer for AgeConsumer<'_> {
             range.push_tick(aged_out, coindays_created, price);
         }
         states.receive_origins(supply(block.diff.created), height, timestamp, price);
-        let satblocks = states.send_origins(block, max);
+        let satblocks = states.send_origins(block);
         vecs.coinblocks_destroyed.push_block(CoinBlocks::from(
             satblocks as f64 / Sats::ONE_BTC_U128 as f64,
         ));

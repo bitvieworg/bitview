@@ -1,7 +1,7 @@
 use bitview_cohort::{Age, AgeRange, ByHalvingEpoch, Vintage};
 use bitview_distribution::walk::{Block, Origins};
 use bitview_primitives::{CentsCompact, CostBasisSnapshot};
-use bitview_primitives::{Height, Sats};
+use bitview_primitives::{Cents, Height, Sats};
 
 use super::UTXOCohortState;
 use crate::state::{CoreRealizedState, RealizedState, supply};
@@ -12,6 +12,10 @@ pub struct UTXOStates {
     pub vintage: Vintage<UTXOCohortState<CoreRealizedState>>,
     /// The spot every cohort's split stands at: zero until the first block applied.
     spot: CentsCompact,
+    /// The blocks priced above every later one, by ascending height: the first at or after a
+    /// block has the highest price since it. A reorg rebuilds them, never cuts them back: a
+    /// replaced block may have dropped some that stand again.
+    pub(super) highs: Vec<usize>,
 }
 
 impl UTXOStates {
@@ -21,6 +25,7 @@ impl UTXOStates {
             halving_epoch: ByHalvingEpoch::from_fn(|_| UTXOCohortState::default()),
             vintage: Vintage::from_fn(|_| UTXOCohortState::default()),
             spot: CentsCompact::ZERO,
+            highs: Vec::new(),
         }
     }
 
@@ -33,6 +38,7 @@ impl UTXOStates {
         };
         let timestamp = origins.timestamps[last];
         for (h, amount) in origins.state.amounts().enumerate() {
+            self.push_high(h, origins.prices);
             let origin_timestamp = origins.timestamps[h];
             let snapshot = CostBasisSnapshot::from_utxo(origins.prices[h], &supply(amount));
             self.age_range
@@ -45,6 +51,14 @@ impl UTXOStates {
                 state.increment_snapshot(&snapshot);
             }
         }
+    }
+
+    /// Adds the next block, at `height`, to the highs and drops those it is priced at or above.
+    /// `prices` is every block's, later ones too.
+    pub(super) fn push_high(&mut self, height: usize, prices: &[Cents]) {
+        let price = prices[height];
+        while self.highs.pop_if(|high| prices[*high] <= price).is_some() {}
+        self.highs.push(height);
     }
 
     /// Moves the spot to `block`'s, once the block's own changes are applied: what each origin

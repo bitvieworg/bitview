@@ -1,23 +1,21 @@
 use bitview_cohort::Age;
 use bitview_distribution::walk::Block;
 use bitview_primitives::{CostBasisSnapshot, SupplyState};
-use bitview_primitives::{Cents, Height, Sats, Timestamp};
+use bitview_primitives::{Cents, Height, Timestamp};
 use tracing::error;
 
-use crate::{
-    compute::PriceRangeMax,
-    state::{SendPrecomputed, UTXOStates, supply},
-};
+use crate::state::{SendPrecomputed, UTXOStates, supply};
 
 impl UTXOStates {
     /// Applies what `block` spent from each origin; returns the satoshi-blocks destroyed.
-    pub fn send_origins(&mut self, block: &Block<'_>, price_range_max: &PriceRangeMax) -> u128 {
+    pub fn send_origins(&mut self, block: &Block<'_>) -> u128 {
         let mut satblocks = 0;
         let send = block.height;
-        let send_height = Height::from(send);
+        self.push_high(send, block.prices);
         let last_timestamp = block.timestamp();
         let current_price = block.price();
 
+        let mut next = 0;
         for (origin, sent) in block.diff.spent() {
             let (receive_height, sent) = (Height::new(origin), supply(sent));
             let origin = origin as usize;
@@ -26,15 +24,11 @@ impl UTXOStates {
             let origin_timestamp = block.timestamps[origin];
             let age = Age::new(last_timestamp, origin_timestamp);
 
-            // The table holds prices over `CentsCompact`'s ceiling at it, as the cohorts' splits
-            // do: the peak is never below the send's own price, so the regret never goes negative.
-            let peak_price = if sent.value == Sats::ZERO {
-                Cents::ZERO
-            } else {
-                price_range_max
-                    .range_max(receive_height, send_height)
-                    .max(current_price)
-            };
+            // Origins ascend, so one pass over the highs serves them all; it ends at this block.
+            while self.highs[next] < origin {
+                next += 1;
+            }
+            let peak_price = block.prices[self.highs[next]];
 
             // Pre-compute once for cohorts sharing the sent supply.
             if let Some(pre) =
