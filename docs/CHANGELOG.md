@@ -25,6 +25,9 @@ All notable changes to Bitview will be documented in this file.
   chain the transaction was found in, where they could say it doesn't exist.
 - `coinbaseAddresses` on the block routes lists each payout address once, in output order: an address paid by two outputs
   that aren't neighbours came twice.
+- The pools' hash rates over time (`/api/v1/mining/hashrate/pools`, `/api/v1/mining/pool/{slug}/hashrate`) share out the
+  network's rate over the same week as the blocks they count. They took its last day's, up to 22% off with that day's
+  luck: over 26 weeks the mean distance from the week's own work falls from 7.4% to 0.1%.
 
 ## [v2026.12.3](https://github.com/bitvieworg/bitview/releases/tag/v2026.12.3) - 2026-12-24
 

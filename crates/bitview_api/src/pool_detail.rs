@@ -16,7 +16,7 @@ pub struct PoolDetail {
     #[serde(rename = "blockShare")]
     pub block_share: PoolBlockShares,
 
-    /// Estimated hashrate based on blocks mined (H/s)
+    /// Estimated hashrate over the last 24 hours, from the blocks mined (H/s)
     #[serde(rename = "estimatedHashrate")]
     #[schemars(example = 200_000_000_000_000_000_000_u128)]
     pub estimated_hashrate: u128,

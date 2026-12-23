@@ -256,7 +256,7 @@ pub(super) fn add_routes(router: ApiRouter<AppState>) -> ApiRouter<AppState> {
             state.respond_history(&headers, |q, at| q.pools_hashrate(at, None)).await
         },
         |op| op.id("get_pools_hashrate").tag(tags::MINING).summary("All pools hashrate (all time)")
-            .description("Each mining pool's estimated hashrate (the computing power it mines with), week by week over the whole chain. Only the pools that mined in the last week are listed, by time and then by their rank over that last week. `share` is the pool's part of a week's blocks, `avgHashrate` that part of the network's hashrate on the week's last day. Weeks end on Mondays at 00:00 UTC.\n\n*[Mempool.space docs](https://mempool.space/docs/api/rest#get-mining-pool-hashrates)*")
+            .description("Each mining pool's estimated hashrate (the computing power it mines with), week by week over the whole chain. Only the pools that mined in the last week are listed, by time and then by their rank over that last week. `share` is the pool's part of a week's blocks, `avgHashrate` that part of the network's hashrate over the week. Weeks end on Mondays at 00:00 UTC.\n\n*[Mempool.space docs](https://mempool.space/docs/api/rest#get-mining-pool-hashrates)*")
             .json_response::<Vec<PoolHashrateEntry>>().not_modified(),
     )).api_route("/api/v1/mining/hashrate/pools/{time_period}", get_with(
         async |headers: HeaderMap, Path(path): Path<TimePeriodParam>, _: Empty, RequestState(state): RequestState| {

@@ -20,7 +20,7 @@ const SAMPLE_DAYS: usize = 7;
 struct HashrateSamples {
     /// Weeks' last days (Sundays), oldest first; the first only opens the second's window.
     days: Vec<usize>,
-    daily_hashrate: Vec<Option<Hashrate>>,
+    weekly_hashrate: Vec<Option<Hashrate>>,
     /// Each sample day's closing boundary: the first height after it (the tip's successor today).
     day_ends: Vec<Height>,
 }
@@ -215,7 +215,7 @@ impl Query {
     }
 
     /// Weekly-sampled hashrate series for a single pool over the full chain.
-    /// Each point's hashrate is `network_hashrate(day) * pool_share_over_7d`,
+    /// Each point's hashrate is `network_hashrate_over_7d * pool_share_over_7d`,
     /// where the share is the pool's last-7-days block count divided by the
     /// network's last-7-days block count.
     pub fn pool_hashrate(
@@ -275,12 +275,12 @@ impl Query {
             }
             None => Vec::new(),
         };
-        let daily_hashrate = plugins
+        let weekly_hashrate = plugins
             .mining
             .hash
             .hashrate
-            .value
-            .periods
+            .sma
+            ._1w
             .day1
             .read_sorted_at(&days);
         let first_height = &plugins.mappings.day1.first_height;
@@ -288,13 +288,13 @@ impl Query {
             .iter()
             .map(|&day| first_height.collect_one_at(day + 1).data())
             .collect::<Result<Vec<_>>>()?;
-        if daily_hashrate.len() != days.len() {
+        if weekly_hashrate.len() != days.len() {
             return Err(Error::Internal("Incomplete pool hashrate window"));
         }
 
         Ok(HashrateSamples {
             days,
-            daily_hashrate,
+            weekly_hashrate,
             day_ends,
         })
     }
@@ -329,10 +329,10 @@ impl Query {
     ///   pool_blocks  = pool_cum[k] - pool_cum[k - 1]
     ///   total_blocks = day_ends[k] - day_ends[k - 1]
     ///   share        = pool_blocks / total_blocks
-    ///   avg_hashrate = daily_hashrate[k] * share
+    ///   avg_hashrate = weekly_hashrate[k] * share
     /// Both counts cover the same closing-day window. Skips samples where
     /// either cumulative value is `None`, where `pool_blocks == 0`, where
-    /// `total_blocks == 0`, or where the network hashrate for that day is
+    /// `total_blocks == 0`, or where the network hashrate for that week is
     /// unavailable.
     fn hashrate_entries<'a>(
         samples: &'a HashrateSamples,
@@ -342,7 +342,7 @@ impl Query {
         (1..samples.days.len()).filter_map(move |k| {
             let cum_now = pool_cum[k]?;
             let cum_prev = pool_cum[k - 1]?;
-            let hr = samples.daily_hashrate[k]?;
+            let hr = samples.weekly_hashrate[k]?;
             let pool_blocks = *cum_now - *cum_prev;
             let total_blocks = samples.day_ends[k].to_usize() - samples.day_ends[k - 1].to_usize();
             if pool_blocks == 0 || total_blocks == 0 {
