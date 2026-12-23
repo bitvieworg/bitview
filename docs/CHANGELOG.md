@@ -21,6 +21,8 @@ All notable changes to Bitview will be documented in this file.
 - While a reorg replaces blocks, a page of a transaction kind, an address prefix, a block by timestamp, a pool's blocks,
   the oracle's payments and a price in the past answer 503 (`state_updating`, ask again) where they gave fewer rows, or
   "not found", as if that were the whole truth.
+- `/api/tx/{txid}/merkle-proof` and `/merkleblock-proof`, asked for while their block is being replaced, answer from the
+  chain the transaction was found in, where they could say it doesn't exist.
 
 ## [v2026.12.3](https://github.com/bitvieworg/bitview/releases/tag/v2026.12.3) - 2026-12-24
 

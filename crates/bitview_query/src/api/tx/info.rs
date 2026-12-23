@@ -41,7 +41,7 @@ impl Query {
     pub fn transaction_json_resolved(&self, transaction: ResolvedTransaction) -> Result<Vec<u8>> {
         match transaction.source {
             ResolvedTxBody::Memory { value: tx, .. } => Ok(tx.to_json()),
-            ResolvedTxBody::Chain { tx, read, pin } => self.confirmed_tx_json(tx, read, pin),
+            ResolvedTxBody::Chain { tx, read } => self.confirmed_tx_json(tx, read),
         }
     }
 
