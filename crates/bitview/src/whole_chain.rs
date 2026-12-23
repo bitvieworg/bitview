@@ -63,11 +63,15 @@ pub fn tell(progress: &Progress, is_mainnet: bool, over: &Receiver<()>, exit: &E
         };
         // Without the pace, so no new estimate moves it back; full is the site itself.
         let share = (is_mainnet && settled).then(|| (now / total).min(0.99));
-        if height < end {
-            info!(target: NOW, { internal.share = share }, "Reading the whole chain{about}: at block {} of {}", grouped(height), grouped(end));
-        } else {
+        let block = format!("{} of {}", grouped(height), grouped(end));
+        if height == end {
             read = Some((pace, then));
             info!(target: NOW, { internal.share = share }, "The whole chain is read, computing every chart{about}");
+        } else if is_mainnet {
+            info!(target: NOW, { internal.share = share, block }, "Reading the whole chain{about}");
+        } else {
+            // Without a bar, the blocks are all that shows it moves.
+            info!(target: NOW, "Reading the whole chain: at block {block}");
         }
     }
 }

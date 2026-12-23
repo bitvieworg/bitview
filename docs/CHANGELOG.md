@@ -259,11 +259,11 @@ period is gone).
 - `http://localhost:3110` opens as soon as `bitviewd` starts and says in a sentence what it waits for or does, the one in
   the terminal and the log, with a bar for how far a first sync of mainnet is; once the data is ready it becomes the site
   by itself. Until now nothing answered there before the end of the first sync, about half an hour.
-- A first sync of mainnet says every ten seconds how long it still takes: "Reading the whole chain, about 24 minutes left:
-  at block 310,000 of 981,206". That is what a recorded sync still had to do at the same block, scaled by how fast this
-  machine has been since the first years' small blocks. It begins after about 40 seconds, later on a slower machine; on
-  six first syncs recorded on three Macs it was within 10% while it read the chain. The line every 100 blocks is gone
-  from a first sync (`LOG=debug` keeps it).
+- A first sync of mainnet says every ten seconds how long it still takes: "Reading the whole chain, about 24 minutes
+  left"; the terminal and the log add the block, `block=310,000 of 981,206`. The minutes are what a recorded sync still
+  had to do at the same block, scaled by how fast this machine has been since the first years' small blocks. They begin
+  after about 40 seconds, later on a slower machine; on six first syncs recorded on three Macs they were at most 12% off
+  while it read the chain. The line every 100 blocks is gone from a first sync (`LOG=debug` keeps it).
 - `bitviewd` finds Bitcoin Core on another port, on another disk or with a login of its own without being told. It looks
   where it did before; if no node or no blocks are there, what its own settings leave out comes from `bitcoin.conf`
   (`datadir`, `blocksdir`, `rpcport`, `rpccookiefile`, `rpcuser`, `rpcpassword`) and from the folder chosen in Bitcoin
