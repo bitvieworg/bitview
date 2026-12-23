@@ -230,6 +230,8 @@ All notable changes to Bitview will be documented in this file.
 
 ### Performance
 
+- `/api/series/outpoint/txin_index` over one block's inputs (which transaction made each output it spends) no longer
+  times out when the disk is cold: the pages it needs are asked for together and decoded once. Its answers are unchanged.
 - `/api/blocks`, `/api/blocks/{height}` and `/api/block/{hash}` are answered from the stored block rows and no longer read
   the block files: about 28% faster in memory and 14-17% faster cold (medians, M4). Their answers are unchanged.
 - `/health` answers without handing over to a worker thread: its slowest 1% beside a heavy load goes from 827 to 600 µs.
