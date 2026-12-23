@@ -55,7 +55,7 @@ You can run all of bitview.space on your own Mac or Linux machine, beside your o
 | **Free disk** | About 250 GiB for Bitview and 850 GiB for Bitcoin Core (December 2026). Both grow: [today's figures](https://bitview.space/self-host/). |
 | **Time** | About half an hour for Bitview's first sync on a recent Mac [with a fast SSD](https://bitview.space/benchmarks/) |
 
-Install [Rust](https://rustup.rs), then build Bitview and start it (on Linux, install a C compiler first: `sudo apt install build-essential` on Debian or Ubuntu):
+Install [Rust](https://rustup.rs), then build Bitview and start it (on Linux, install a C compiler and Git first: `sudo apt install build-essential git` on Debian or Ubuntu):
 
 <!-- install -->
 ```bash
