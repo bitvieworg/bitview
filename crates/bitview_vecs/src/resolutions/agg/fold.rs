@@ -83,7 +83,8 @@ const BATCH_BLOCKS: usize = 1 << 16;
 /// Folds what `of` makes of each period, its blocks given by `blocks`: it gets the values read, the
 /// one before the period's first among them (where there is one), and where the period's own are.
 /// Adjacent periods share one read, in groups of about `BATCH_BLOCKS` (at least one period): a page
-/// they share is decoded once, and the buffer stays bounded.
+/// they share is decoded once, and the buffer stays bounded. Ends where the values do, as
+/// [`read_sorted_optional`].
 pub fn fold_blocks<SI: VecIndex, S: VecValue, O, B, E>(
     source: &(impl ReadableVec<SI, S> + ?Sized),
     periods: Range<usize>,
@@ -105,6 +106,9 @@ pub fn fold_blocks<SI: VecIndex, S: VecValue, O, B, E>(
         source.read_into_at(from, blocks(group_end - 1).end, &mut values);
         for period in period..group_end {
             let blocks = blocks(period);
+            if values.len() < blocks.end - from {
+                return Ok(acc);
+            }
             acc = f(acc, of(&values, blocks.start - from..blocks.end - from))?;
         }
         period = group_end;
@@ -114,7 +118,8 @@ pub fn fold_blocks<SI: VecIndex, S: VecValue, O, B, E>(
 
 /// One sorted read of `source` at ascending `positions` (`None` reads nothing), yielding each
 /// position's value in order. With `repeats`, equal adjacent positions may occur and share one
-/// read; strictly increasing positions pass `false` and skip that check.
+/// read; strictly increasing positions pass `false` and skip that check. Ends where the values do:
+/// a `source` shorter than the positions gives fewer, for the caller that knows how many to refuse.
 #[inline]
 pub fn read_sorted_optional<I, T, S>(
     source: &S,
@@ -140,5 +145,8 @@ where
     let values = source.read_sorted_at(&requested);
     slots
         .into_iter()
-        .map(move |slot| slot.map(|slot| values[slot as usize].clone()))
+        .map_while(move |slot| match slot {
+            Some(slot) => values.get(slot as usize).cloned().map(Some),
+            None => Some(None),
+        })
 }

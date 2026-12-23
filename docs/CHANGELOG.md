@@ -12,12 +12,17 @@ All notable changes to Bitview will be documented in this file.
 
 #### Crates
 
+- `vecdb`: `AnyExportableVec::read_f64` and `BoundedVec::read_f64` answer a `Result`, an error when the column ends early.
 - `bitview_plugin_utxo_set`: `UrpdConsumer::new` takes the `UpdateContext`, no longer its `Exit`.
 
 ### Fixes
 
 - A disk error met while `bitviewd` was stopping could pass for the stop itself: the process ended without a word of it.
   It is said as itself now, whichever came first, and with its folder when the UTXO set's history can't be written.
+- A series whose stored rows end before the length it was published with stopped the server when read by day, week or any
+  other period, and answered fewer values than it said by block. Both now answer an internal error, and the log names the
+  series and the row. So do `p2pkh_bytes`, `p2sh_bytes`, `p2wpkh_bytes` and `p2wsh_bytes` when one of Bitcoin Core's block
+  files can't be read: they answered 200 with those rows missing.
 - Before a long step that logged nothing until its end, the log says what is computed and for how many blocks ("Ages:
   computing 981262 blocks"): on a first sync, and on a start that computes something again after an upgrade. The longest
   silent one, Silent payments, took 12 minutes on a laptop. A normal update adds no line.

@@ -13,10 +13,11 @@ pub trait AnyExportableVec: AnyVec + Any {
     /// Whether JSON values can be `null`: missing or undefined (see [`Formattable`]).
     fn nullable(&self) -> bool;
 
-    /// Write JSON array to output buffer
+    /// Write JSON array to output buffer. Like every write here, a column that ends before the
+    /// range does fails ([`Error::short_read`]).
     fn write_json(&self, from: Option<usize>, to: Option<usize>, buf: &mut Vec<u8>) -> Result<()>;
 
-    /// Write one value as raw JSON, if the index is in bounds.
+    /// Write one value as raw JSON.
     fn write_json_value_at(&self, index: usize, buf: &mut Vec<u8>) -> Result<()>;
 
     /// Write the range as CSV cells, one per line, an empty one as [`EMPTY_CSV_CELL`].
@@ -31,7 +32,7 @@ pub trait AnyExportableVec: AnyVec + Any {
 
     /// Appends rows `from..to` as numbers, `null` as NaN, to `out`; `false`, reading nothing,
     /// when the values aren't numbers ([`Formattable::NUMBER`]).
-    fn read_f64(&self, from: usize, to: usize, out: &mut Vec<f64>) -> bool;
+    fn read_f64(&self, from: usize, to: usize, out: &mut Vec<f64>) -> Result<bool>;
 
     /// Whether [`Self::read_f64`] goes through each value's decimal
     /// ([`Formattable::DECIMAL_F64`]).
@@ -57,7 +58,7 @@ where
         buf.reserve(count * 20 + 2);
 
         buf.push(b'[');
-        self.for_each_range_at(from_idx, to_idx, |value: V::T| {
+        for_each_row(self, from_idx, to_idx, |value| {
             value.fmt_json(buf);
             // Clients type `null` only where a type declares it.
             debug_assert!(
@@ -65,7 +66,7 @@ where
                 "a JSON `null` from a type that declares neither `MISSING` nor `UNDEFINED`"
             );
             buf.push(b',');
-        });
+        })?;
         if buf.last() == Some(&b',') {
             buf.pop();
         }
@@ -75,9 +76,9 @@ where
     }
 
     fn write_json_value_at(&self, index: usize, buf: &mut Vec<u8>) -> Result<()> {
-        if let Some(value) = self.collect_one_at(index) {
-            value.fmt_json(buf);
-        }
+        self.collect_one_at(index)
+            .ok_or_else(|| Error::short_read(self, index))?
+            .fmt_json(buf);
         Ok(())
     }
 
@@ -94,15 +95,14 @@ where
         let count = to_idx.saturating_sub(from_idx);
         buf.reserve(count * 20);
 
-        self.for_each_range_at(from_idx, to_idx, |value: V::T| {
+        for_each_row(self, from_idx, to_idx, |value| {
             let start = buf.len();
             value.fmt_csv(buf);
             if buf.len() == start {
                 buf.extend_from_slice(EMPTY_CSV_CELL);
             }
             buf.push(b'\n');
-        });
-        Ok(())
+        })
     }
 
     fn create_writer(&self, from: Option<i64>, to: Option<i64>) -> Box<dyn ValueWriter + '_> {
@@ -120,21 +120,39 @@ where
             next: 0,
         })
     }
-    fn read_f64(&self, from: usize, to: usize, out: &mut Vec<f64>) -> bool {
+
+    fn read_f64(&self, from: usize, to: usize, out: &mut Vec<f64>) -> Result<bool> {
         if !V::T::NUMBER {
-            return false;
+            return Ok(false);
         }
         let to = to.min(self.len());
         out.reserve(to.saturating_sub(from));
-        self.for_each_range_at(from, to, |value: V::T| {
+        for_each_row(self, from, to, |value| {
             out.push(if value.is_undefined() { f64::NAN } else { value.to_f64() });
-        });
-        true
+        })?;
+        Ok(true)
     }
 
     fn decimal_f64(&self) -> bool {
         V::T::DECIMAL_F64
     }
+}
+
+/// Each of the rows `from..to`; fails with the first one missing when the column ends before.
+#[inline]
+fn for_each_row<V>(vec: &V, from: usize, to: usize, mut each: impl FnMut(V::T)) -> Result<()>
+where
+    V: TypedVec + ReadableVec<V::I, V::T>,
+{
+    let mut row = from;
+    vec.for_each_range_at(from, to, |value: V::T| {
+        each(value);
+        row += 1;
+    });
+    if row < to {
+        return Err(Error::short_read(vec, row));
+    }
+    Ok(())
 }
 
 /// Streams a range through one reusable chunk buffer.
@@ -161,6 +179,10 @@ where
             self.values.clear();
             self.next = 0;
             self.vec.read_into_at(self.at, end, &mut self.values);
+            let read = self.at + self.values.len();
+            if read < end {
+                return Err(Error::short_read(self.vec, read));
+            }
             self.at = end;
         }
         let value = &self.values[self.next];

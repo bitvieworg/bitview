@@ -65,10 +65,10 @@ impl<T: VecValue, SI: VecIndex, W: AtLastBlock> AggFold<Option<T>, SI, T> for As
         if index >= mapping.len() {
             return None;
         }
-        Some(
-            Self::height(mapping, index, source.visible_len())
-                .and_then(|height| source.collect_one_at(height)),
-        )
+        match Self::height(mapping, index, source.visible_len()) {
+            Some(height) => source.collect_one_at(height).map(Some),
+            None => Some(None),
+        }
     }
 
     fn read_sorted_into<MI: VecIndex, S: ReadableVec<SI, T> + ?Sized>(
@@ -78,7 +78,7 @@ impl<T: VecValue, SI: VecIndex, W: AtLastBlock> AggFold<Option<T>, SI, T> for As
         out: &mut Vec<Option<T>>,
     ) {
         if let &[index] = indices {
-            out.push(Self::collect_one(source, mapping, index).unwrap());
+            out.extend(Self::collect_one(source, mapping, index));
             return;
         }
         let source_len = source.visible_len();
