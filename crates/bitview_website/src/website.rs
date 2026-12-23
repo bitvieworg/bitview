@@ -315,43 +315,29 @@ impl Served {
                 file.raw_bytes()
             };
             let (body, file_hash) = match kind {
-                "text/html" => {
+                "text/html" | "application/javascript" | "text/css" => {
                     let text = std::str::from_utf8(raw).map_err(|e| e.to_string());
                     let Some(text) = kept(&mut errors, path, text) else {
                         continue;
                     };
                     // The pages that make the addresses under their folder, read as written, so an
                     // error names the line there.
-                    if let Some(Some(declared)) = kept(&mut errors, path, routes(path, text)) {
+                    if kind == "text/html"
+                        && let Some(Some(declared)) = kept(&mut errors, path, routes(path, text))
+                    {
                         routing.insert(path, declared);
                     }
-                    let Some(minified) = kept(&mut errors, path, minify::html(text)) else {
+                    let minified = match kind {
+                        "text/html" => minify::html(text),
+                        "text/css" => minify::css(text),
+                        _ => minify::js(text),
+                    };
+                    let Some(minified) = kept(&mut errors, path, minified) else {
                         continue;
                     };
+                    // (A style is hashed again below, once its files' versions are written in it.)
                     let file_hash = hash(minified.as_bytes());
                     (EntryBody::Ready(Bytes::from(minified)), file_hash)
-                }
-                "application/javascript" => {
-                    let text = std::str::from_utf8(raw).map_err(|e| e.to_string());
-                    let Some(text) = kept(&mut errors, path, text) else {
-                        continue;
-                    };
-                    let Some(minified) = kept(&mut errors, path, minify::js(text)) else {
-                        continue;
-                    };
-                    let file_hash = hash(minified.as_bytes());
-                    (EntryBody::Ready(Bytes::from(minified)), file_hash)
-                }
-                "text/css" => {
-                    let text = std::str::from_utf8(raw).map_err(|e| e.to_string());
-                    let Some(text) = kept(&mut errors, path, text) else {
-                        continue;
-                    };
-                    let Some(minified) = kept(&mut errors, path, minify::css(text)) else {
-                        continue;
-                    };
-                    // Rewritten with asset versions below; hashed after that.
-                    (EntryBody::Ready(Bytes::from(minified)), String::new())
                 }
                 _ => {
                     let file_hash = hash(raw);

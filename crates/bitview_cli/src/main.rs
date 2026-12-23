@@ -44,46 +44,23 @@ fn main() -> ExitCode {
 
 fn run() -> Result<(), Box<dyn Error>> {
     let raw = env::args().skip(1).collect::<Vec<_>>();
-    match raw.as_slice() {
-        [] => {
-            command::print_help(COMMANDS)?;
-            return Ok(());
-        }
-        [flag] if matches!(flag.as_str(), "-h" | "--help" | "help") => {
-            command::print_help(COMMANDS)?;
-            return Ok(());
-        }
-        [flag] if matches!(flag.as_str(), "-V" | "--version") => {
+    let words = raw.iter().map(String::as_str).collect::<Vec<_>>();
+    let raw = match words[..] {
+        [] | ["-h" | "--help" | "help"] => return Ok(command::print_help(COMMANDS)?),
+        ["-V" | "--version"] => {
             println!("{PROGRAM_NAME} {}", env!("CARGO_PKG_VERSION"));
             return Ok(());
         }
-        [help, name] if help == "help" => {
-            print_command_help(name)?;
-            return Ok(());
-        }
-        [name, help] if help == "help" => {
-            print_command_help(name)?;
-            return Ok(());
-        }
-        _ => {}
-    }
+        ["help", name] | [name, "help"] => vec![name.to_owned(), "--help".to_owned()],
+        _ => raw,
+    };
 
     let args = Args::parse(raw, COMMANDS)?;
     if args.help {
-        args.command.print_help()?;
-        return Ok(());
+        return Ok(args.command.print_help()?);
     }
 
     execute(args)
-}
-
-fn print_command_help(name: &str) -> Result<(), Box<dyn Error>> {
-    let command = COMMANDS
-        .iter()
-        .find(|command| command.name == name)
-        .ok_or_else(|| format!("unknown command {name:?}"))?;
-    command.print_help()?;
-    Ok(())
 }
 
 fn execute(args: Args) -> Result<(), Box<dyn Error>> {
