@@ -5,7 +5,7 @@ use bitview_error::Result;
 use bitview_primitives::{FeeRate, Height, Sats, VSize, Version};
 use vecdb::{Database, ImportableVec, PcoVec, ReadableCloneableVec};
 
-use super::{Vecs, ranges::Ranges};
+use super::{EFFECTIVE_FEE_RATE, Vecs, ranges::Ranges};
 use crate::{
     distribution::{PerTxDistribution, Ranking},
     flagged::{Classified, Totals},
@@ -66,7 +66,7 @@ impl Vecs {
             fee_rate,
             effective_fee_rate: PerTxDistribution::import(
                 db,
-                "tx_effective_fee_rate",
+                EFFECTIVE_FEE_RATE,
                 fee_version + CHUNK_VERSION,
                 mappings,
                 Ranking::Weighted,

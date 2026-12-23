@@ -1,4 +1,5 @@
 use bitview_compute::{prepare_computed, write_chunks, write_locked};
+use bitview_plugin::SeriesAlias;
 use bitview_primitives::{RARITY_PERCENTILES_LEN, RarityPercentileId, Score};
 use bitview_traversable::Traversable;
 use bitview_vecs::{IndexSources, PerBlock, Price, shapes::RarityPercentiles};
@@ -53,6 +54,17 @@ fn price_name(prefix: &str, id: RarityPercentileId) -> String {
         RarityPercentileId::Median => format!("{prefix}_interpolated_midpoint"),
         _ => format!("{prefix}_interpolated_{}", id.suffix()),
     }
+}
+
+/// v0.13.0's ids of the interior bands, named as the boundaries are: the same series, still at the
+/// places it had them.
+pub(crate) fn aliases(prefix: &str) -> impl Iterator<Item = SeriesAlias> {
+    RarityPercentileId::ALL
+        .into_iter()
+        .filter(|id| id.boundary_index().is_none())
+        .map(move |id| {
+            SeriesAlias::server_only(format!("{prefix}_{}", id.suffix()), price_name(prefix, id))
+        })
 }
 
 impl RarityMeterInner {

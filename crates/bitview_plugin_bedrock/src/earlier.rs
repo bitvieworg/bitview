@@ -11,6 +11,8 @@ use super::{
 
 /// The key of v0.14.0's lowest entry band, which v2026.12.0 split in three.
 const BELOW_P99_9_FLOOR: &str = "below_p99_9_floor";
+/// The same band's key in v0.13.0.
+const BELOW_P99_9: &str = "below_p99_9";
 
 /// The mode's word in v0.14.0's ids and places; a new mode has none to keep and needs its own arm.
 fn released_word(mode: ModeId) -> &'static str {
@@ -84,7 +86,8 @@ impl Earlier {
 /// under `supply`. The released words are written out, since they keep answering as aliases whatever the
 /// fields are called later; each is paired with the id whose current name the target is built
 /// from, so renaming a field re-points its aliases. The registry stops the start if a target is
-/// missing.
+/// missing. The entry bands also answer to v0.13.0's names, which didn't say they lie between floors
+/// (it had no market caps).
 pub fn aliases() -> Vec<SeriesAlias> {
     const PROFIT_THRESHOLDS: [(&str, ProfitPercentileId); 5] = [
         ("p5", ProfitPercentileId::P5),
@@ -111,21 +114,25 @@ pub fn aliases() -> Vec<SeriesAlias> {
         ("p80", LevelId::P80),
         ("p90", LevelId::P90),
     ];
-    const BANDS: [(&str, EntryLayerId); 4] = [
+    const BANDS: [(&str, &str, EntryLayerId); 4] = [
         (
             "between_p95_and_p98_floors",
+            "p95_to_p98",
             EntryLayerId::BetweenP95AndP98Floors,
         ),
         (
             "between_p98_and_p99_floors",
+            "p98_to_p99",
             EntryLayerId::BetweenP98AndP99Floors,
         ),
         (
             "between_p99_and_p99_5_floors",
+            "p99_to_p99_5",
             EntryLayerId::BetweenP99AndP99_5Floors,
         ),
         (
             "between_p99_5_and_p99_9_floors",
+            "p99_5_to_p99_9",
             EntryLayerId::BetweenP99_5AndP99_9Floors,
         ),
     ];
@@ -180,29 +187,31 @@ pub fn aliases() -> Vec<SeriesAlias> {
                 format!("{current}_{}", PriceBandId::AboveFloor(id).suffix(supply)),
             );
         }
-        for (band, id) in BANDS {
+        for (band, v0_13_band, id) in BANDS {
             let layer = id.name_in(supply);
             let btc = format!("{current}_entry_supply_{layer}");
             let usd = format!("{btc}_usd");
-            alias(
-                &["entry_supply", band, "btc"],
-                format!("{released}_entry_supply_{band}"),
-                btc,
-            );
-            alias(
-                &["entry_supply", band, "usd"],
-                format!("{released}_entry_supply_{band}_usd"),
-                usd.clone(),
-            );
+            for band in [band, v0_13_band] {
+                alias(
+                    &["entry_supply", band, "btc"],
+                    format!("{released}_entry_supply_{band}"),
+                    btc.clone(),
+                );
+                alias(
+                    &["entry_supply", band, "usd"],
+                    format!("{released}_entry_supply_{band}_usd"),
+                    usd.clone(),
+                );
+                alias(
+                    &["entry_capital", band],
+                    format!("{released}_entry_capital_{band}"),
+                    format!("{current}_entry_capital_{layer}"),
+                );
+            }
             alias(
                 &["entry_supply", band, "market_cap"],
                 format!("{released}_entry_market_cap_{band}"),
                 usd,
-            );
-            alias(
-                &["entry_capital", band],
-                format!("{released}_entry_capital_{band}"),
-                format!("{current}_entry_capital_{layer}"),
             );
         }
         // The band itself is served at its place again under its released ids (`Earlier`), its
@@ -212,6 +221,17 @@ pub fn aliases() -> Vec<SeriesAlias> {
             format!("{released}_entry_market_cap_{BELOW_P99_9_FLOOR}"),
             format!("{released}_entry_supply_{BELOW_P99_9_FLOOR}_usd"),
         );
+        for (path, metric, unit) in [
+            (&["entry_supply", BELOW_P99_9, "btc"][..], "supply", ""),
+            (&["entry_supply", BELOW_P99_9, "usd"][..], "supply", "_usd"),
+            (&["entry_capital", BELOW_P99_9][..], "capital", ""),
+        ] {
+            alias(
+                path,
+                format!("{released}_entry_{metric}_{BELOW_P99_9}{unit}"),
+                format!("{released}_entry_{metric}_{BELOW_P99_9_FLOOR}{unit}"),
+            );
+        }
     }
     aliases
 }

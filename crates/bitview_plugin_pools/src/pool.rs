@@ -11,7 +11,10 @@ use vecdb::{
     BinaryTransform, DeltaSub, Ident, LazyDeltaVec, LazyVec, ReadableCloneableVec, Version,
 };
 
-use crate::pool_heights::{Column, PoolCumulativeVec, PoolHeights};
+use crate::{
+    pool_heights::{Column, PoolCumulativeVec, PoolHeights},
+    series_prefix,
+};
 
 #[derive(Clone, Traversable)]
 pub struct PoolVecs {
@@ -98,7 +101,7 @@ impl PoolVecs {
         window_starts: &Windows<&LazyWindowStartVec>,
         network: &Windows<&impl ReadableCloneableVec<Height, Hashrate>>,
     ) -> Self {
-        let name = |suffix: &str| format!("pool_{slug}_{suffix}");
+        let name = |suffix: &str| format!("{}_{suffix}", series_prefix(slug));
         let blocks = PoolCumulativeVec::<Count>::new(
             &name("block_count_cumulative_source"),
             slug,

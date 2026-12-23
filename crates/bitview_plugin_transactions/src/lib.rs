@@ -41,7 +41,7 @@ const STORAGE: PluginStorage = PluginStorage::new(PluginId::new("transactions"),
 pub const ID: PluginId = STORAGE.id();
 
 #[derive(Traversable, Plugin)]
-#[plugin(storage = STORAGE)]
+#[plugin(storage = STORAGE, aliases = fees::aliases())]
 pub struct Vecs<M: StorageMode = Rw> {
     #[traversable(skip)]
     db: Database,

@@ -15,7 +15,7 @@ mod power_law;
 
 pub use dependencies::Dependencies;
 
-use bitview_plugin::{Plugin, PluginId, PluginStorage};
+use bitview_plugin::{Plugin, PluginId, PluginStorage, SeriesAlias};
 use bitview_traversable::Traversable;
 use bitview_primitives::Version;
 use vecdb::{Database, Rw, StorageMode};
@@ -32,8 +32,20 @@ use power_law::PowerLaw;
 const STORAGE: PluginStorage = PluginStorage::new(PluginId::new("rarity_meter"), Version::new(19));
 pub const ID: PluginId = STORAGE.id();
 
+/// The three meters' ids.
+const FULL: &str = "rarity_meter";
+const LOCAL: &str = "local_rarity_meter";
+const CYCLE: &str = "cycle_rarity_meter";
+
+/// The ids the plugin's series answer to besides their own.
+fn aliases() -> Vec<SeriesAlias> {
+    let mut aliases = pendulum::aliases();
+    aliases.extend([FULL, LOCAL, CYCLE].into_iter().flat_map(inner::aliases));
+    aliases
+}
+
 #[derive(Traversable, Plugin)]
-#[plugin(storage = STORAGE, aliases = pendulum::aliases)]
+#[plugin(storage = STORAGE, aliases = aliases())]
 pub struct Vecs<M: StorageMode = Rw> {
     #[traversable(skip)]
     db: Database,

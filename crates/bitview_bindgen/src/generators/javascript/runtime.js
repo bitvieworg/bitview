@@ -730,11 +730,12 @@ class BitviewClientBase {
  * @param {object} owner
  * @param {string} name
  * @param {() => T} init
+ * @param {boolean} [enumerable]
  * @returns {T}
  */
-function _lazy(owner, name, init) {
+function _lazy(owner, name, init, enumerable = true) {
   const value = init();
-  Object.defineProperty(owner, name, { value, writable: true, enumerable: true, configurable: true });
+  Object.defineProperty(owner, name, { value, writable: true, enumerable, configurable: true });
   return value;
 }
 

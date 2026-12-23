@@ -17,10 +17,11 @@ const RUNTIME: &str = r#"/**
 /**
  * A series-tree node over base `b`. Each child is `[make, template]`: its series name (a leaf, made
  * from its index list) or base (a node, made by its builder) is the template with `*` replaced by
- * `b`, dropping the joining `_` when `b` is empty. Children materialize on first access.
+ * `b`, dropping the joining `_` when `b` is empty. Children materialize on first access. One marked
+ * `true`, kept at its released place, answers by name and is never listed, as on the server.
  * @param {BitviewClient} c
  * @param {string} b
- * @param {Record<string, [_Make | readonly Index[], string]>} children
+ * @param {Record<string, [_Make | readonly Index[], string, boolean?]>} children
  * @returns {any}
  */
 function _n(c, b, children) {
@@ -28,13 +29,13 @@ function _n(c, b, children) {
   // (By index, nothing destructured: no iterator stepped for each child, thousands of nodes on an engine without a JIT.)
   const keys = Object.keys(children);
   for (let i = 0; i < keys.length; i++) {
-    const key = keys[i], child = children[key], make = child[0], template = child[1];
+    const key = keys[i], child = children[key], make = child[0], template = child[1], enumerable = !child[2];
     Object.defineProperty(node, key, {
       get() {
         const name = template.replace(b ? '*' : /^\*_|_?\*/, b);
-        return _lazy(this, key, () => typeof make === 'function' ? make(c, name) : _seriesPattern(c, name, make));
+        return _lazy(this, key, () => typeof make === 'function' ? make(c, name) : _seriesPattern(c, name, make), enumerable);
       },
-      enumerable: true,
+      enumerable,
       configurable: true,
     });
   }
@@ -43,7 +44,7 @@ function _n(c, b, children) {
 
 /**
  * The builder of a node whose children are fixed.
- * @param {Record<string, [_Make | readonly Index[], string]>} children
+ * @param {Record<string, [_Make | readonly Index[], string, boolean?]>} children
  * @returns {_Make}
  */
 const _s = (children) => (c, b) => _n(c, b, children);
@@ -191,9 +192,10 @@ impl Tree<'_> {
                 ChildKind::Leaf(access) => format!("_i{}", accessor_of(self.accessors, access) + 1),
                 ChildKind::Branch => self.make(shape, expr),
             };
+            let released = if field.is_released() { ", true" } else { "" };
             writeln!(
                 output,
-                "  {}: [{make}, '{}'],",
+                "  {}: [{make}, '{}'{released}],",
                 js_field_name(&field.key),
                 rule.template()
             )

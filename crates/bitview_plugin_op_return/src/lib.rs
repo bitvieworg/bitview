@@ -8,7 +8,7 @@ mod policy;
 
 pub use dependencies::Dependencies;
 
-use bitview_plugin::{Plugin, PluginId, PluginStorage};
+use bitview_plugin::{Plugin, PluginId, PluginStorage, SeriesAlias};
 use bitview_plugin_indexer::FlagView;
 use bitview_traversable::Traversable;
 use bitview_error::Result;
@@ -22,8 +22,27 @@ use breakdown::{BucketVecs, KindBreakdownVecs, PolicyBreakdownVecs};
 const STORAGE: PluginStorage = PluginStorage::new(PluginId::new("op_return"), Version::new(11));
 pub const ID: PluginId = STORAGE.id();
 
+/// v0.13.0's names of the two relay-limit categories, which read as full standardness: the same
+/// series, each renamed whole.
+fn aliases(vecs: &impl Traversable) -> Vec<SeriesAlias> {
+    let tree = vecs.to_tree_node();
+    [
+        ("pre_v30_standard", "within_pre_v30_relay_limits"),
+        ("pre_v30_nonstandard", "beyond_pre_v30_relay_limits"),
+    ]
+    .into_iter()
+    .flat_map(|(earlier, current)| {
+        SeriesAlias::branch(
+            &tree,
+            (&["policies", earlier], &format!("op_return_{earlier}")),
+            (&["policies", current], &format!("op_return_{current}")),
+        )
+    })
+    .collect()
+}
+
 #[derive(Traversable, Plugin)]
-#[plugin(storage = STORAGE)]
+#[plugin(storage = STORAGE, aliases = aliases(self))]
 pub struct Vecs<M: StorageMode = Rw> {
     #[traversable(skip)]
     db: Database,

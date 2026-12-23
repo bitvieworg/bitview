@@ -163,6 +163,14 @@ All notable changes to Bitview will be documented in this file.
 - Exposed on a phone on its side: the number and its sentences stand beside the
   chart, which was cut at its zero line under them.
 - The share card of Changes: the version no longer runs over its figures.
+- The 214 series ids v0.14.0 renamed without keeping them (they answered 404) answer again, with the values of the
+  series each is now: `op_return_pre_v30_standard_*` and `_nonstandard_*` (102), Bedrock's
+  `*_entry_supply_*` and `*_entry_capital_*` bands (45), `pool_btccom_*` (32), the rarity meters' (`rarity_meter`,
+  `local_`, `cycle_`) `_p10` to `_p90` and `_median` (27), `spendable_output_count*` (6), and
+  `tx_effective_fee_rate_min` and `_max` (2). An answer's `Link` header names today's id. The clients have the 185
+  whose old place is free, deprecated; none is listed, searched or counted.
+- In the JavaScript and Python clients an old name answers when read and is no longer among its branch's children
+  (`Object.keys`, `Object.entries`, `for…in`; `dir`), so a loop over a branch meets each series once.
 - An API URL whose `%XX` escapes are all in lowercase is answered, no longer a 400: curl's `--data-urlencode` writes them
   so (`curl -G --data-urlencode "formula=a / b" .../api/series/compute`). Escapes in both cases in one URL, and escapes
   of a character that needs none, are still refused.
