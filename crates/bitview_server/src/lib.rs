@@ -263,16 +263,12 @@ pub fn finish_openapi<S: Clone + Send + Sync + 'static>(
     (router, openapi)
 }
 
-/// A composition may publish one id from several plugins: say which plugin serves it.
+/// A composition may publish one id from several plugins, and the first serves it: that is how one
+/// plugin shows another's numbers under its own tree, so only a copy that is left out is named.
 fn log_shared_series(shared: &[SharedSeries], value_type_conflicts: &[&str]) {
     for series in shared {
         for (plugin, matches) in &series.also {
-            if *matches {
-                info!(
-                    "Series {} is published by {} and {plugin}; {} serves it",
-                    series.name, series.served_by, series.served_by
-                );
-            } else {
+            if !matches {
                 tracing::warn!(
                     "Series {} from {plugin} has another value type than {}'s and is left out",
                     series.name,
