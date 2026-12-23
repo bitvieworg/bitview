@@ -226,7 +226,7 @@ All notable changes to Bitview will be documented in this file.
   `pool_antpool_fees_sum_1y` starts with "Fees in a pool's blocks: the transaction fees in a mining pool's blocks, added up."
 - Series search: a word typed in full finds the series whose description holds it before the names it only starts.
   "transaction", "transaction count" and "transaction fees" answered with one mining pool, Transaction Coin Mining; they
-  answer with the whole chain's series. A word typed partway ("diff") answers as before.
+  answer with the whole chain's series. A word typed partway ("diff") answers as before. Studio's search does the same.
 - Address activity counts (active, sending, receiving, both, reactivated, and active addresses that are reused, respent or
   exposed; each address type's too) say in their first sentence that a daily or longer total counts an address once for
   every block it was active in, not unique addresses. No value changes. "daily active addresses" and "unique active

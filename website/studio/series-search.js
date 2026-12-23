@@ -50,6 +50,8 @@ export async function seriesSearch(catalog, dated) {
       if (text) (byDescription.get(text) ?? byDescription.set(text, []).get(text))?.push(id);
     });
     const descriptions = [...byDescription.keys()].sort(byBytes), nameInitials = names.map((name) => initialsOf([name])), descriptionInitials = descriptions.map((text) => initialsOf([text]));
+    const descriptionOf = /** @type {number[]} */ ([]);
+    descriptions.forEach((text, i) => byDescription.get(text)?.forEach((id) => (descriptionOf[id] = i)));
     const grouped = (/** @type {string[]} */ initials) => {
       const groups = /** @type {Map<string, number[]>} */ (new Map());
       initials.forEach((text, id) => (groups.get(text) ?? groups.set(text, []).get(text))?.push(id));
@@ -63,7 +65,7 @@ export async function seriesSearch(catalog, dated) {
       descriptionInitials,
       byDescriptionInitials: grouped(descriptionInitials),
       wordCounts: names.map((name) => name.split("_").length),
-      seriesOf: descriptions.map((text) => /** @type {number[]} */ (byDescription.get(text))),
+      descriptionOf,
       matcher: new QuickMatch(names),
       descriptionMatcher: new QuickMatch(descriptions),
       blocked: names.map((name) => byBlock.has(name)),
@@ -98,28 +100,39 @@ export async function seriesSearch(catalog, dated) {
     return [...result, ...last].slice(0, limit).map((id) => found.names[id]);
   }
   /** @param {Awaited<typeof index>} found @param {string} query @param {number} limit @returns {(() => number[])[]} */
-  function stages({ names, nameInitials, byNameInitials, descriptionInitials, byDescriptionInitials, wordCounts, seriesOf, matcher, descriptionMatcher }, query, limit) {
+  function stages({ names, nameInitials, byNameInitials, descriptionInitials, byDescriptionInitials, wordCounts, descriptionOf, matcher, descriptionMatcher }, query, limit) {
     const room = Math.min(names.length, limit * 3), config = new QuickMatchConfig().withLimit(room).withUnionFallback(false);
-    // As the server orders them: the larger share of a name's words in the query first, then by id.
-    /** @param {number[]} descriptions @param {Map<number, number>} nameWords */
-    const ranked = (descriptions, nameWords) => descriptions
-      .flatMap((description) => seriesOf[description].map((id) => [id, nameWords.get(id) ?? 0, wordCounts[id]]))
-      .sort((a, b) => b[1] * a[2] - a[1] * b[2] || a[0] - b[0])
-      .slice(0, room)
-      .map(([id]) => id);
+    const count = new Set(query.split(/[_\-\s:/]+/).filter(Boolean)).size, exact = matcher.matchesExactWithIdsAndMatchedWords(query, config);
     /** @type {Map<number, number> | null} */
     let nameWords = null;
-    const words = () => (nameWords ??= new Map(matcher.matchesExactWithIdsAndMatchedWords(query, new QuickMatchConfig().withLimit(names.length))));
-    // Counted as the matcher splits them: a name matching all of them, by word, is a whole match.
-    const count = new Set(query.split(/[_\-\s:/]+/).filter(Boolean)).size;
-    /** @type {[number, number][] | null} */
-    let fuzzy = null;
-    const slips = () => (fuzzy ??= matcher.matchesWithIdsAndMatchedWords(query, config));
+    // (One word's are the exact matches, when those weren't cut.)
+    const words = () => (nameWords ??= new Map(count < 2 && exact.length < room ? exact : matcher.matchesExactWithIdsAndMatchedWords(query, new QuickMatchConfig().withLimit(names.length))));
+    // As the server orders them: the larger share of a name's words in the query first, then by id. Most names hold none:
+    // walked in id order until there are enough, never sorted.
+    const ranked = (/** @type {Iterable<number>} */ descriptions) => {
+      const held = new Uint8Array(names.length), inName = words();
+      for (const description of descriptions) held[description] = 1;
+      const order = [...inName].filter(([id]) => held[descriptionOf[id]]).sort((a, b) => b[1] * wordCounts[a[0]] - a[1] * wordCounts[b[0]] || a[0] - b[0]).map(([id]) => id);
+      for (let id = 0; id < names.length && order.length < room; id++) if (held[descriptionOf[id]] && !inName.has(id)) order.push(id);
+      return order.slice(0, room);
+    };
+    // As on the server, a name holding every word whole, singular, plural or joined, comes before the descriptions; one a
+    // word only starts ("transaction" a mining pool's), then one a typo matches, after them.
+    /** @type {{ whole?: number[], started?: number[], typo?: number[] } | null} */
+    let split = null;
+    const named = () => {
+      if (split) return split;
+      const matches = matcher.matchesWithIdsAndMatchedWords(query, config), hits = matches.length ? matcher.wordHits(query).map((held) => new Set(held)) : [];
+      const joined = query.includes(" ") ? query.replaceAll(" ", "") : "";
+      const isWhole = (/** @type {number} */ id) => (hits.length > 0 && hits.every((held) => held.has(id))) || (joined !== "" && names[id].split("_").some((word) => word.startsWith(joined)));
+      const groups = Object.groupBy(matches, ([id, matched]) => isWhole(id) ? "whole" : matched >= count ? "started" : "typo");
+      return (split = { whole: groups.whole?.map(([id]) => id), started: groups.started?.map(([id]) => id), typo: groups.typo?.map(([id]) => id) });
+    };
     // A description is found by whole words only, singular or plural, as on the server.
     const described = () => {
       const [first, ...rest] = descriptionMatcher.wordHits(query);
       const others = rest.map((ids) => new Set(ids));
-      return Array.from(first ?? []).filter((id) => others.every((ids) => ids.has(id)));
+      return (first ?? new Uint32Array()).filter((id) => others.every((ids) => ids.has(id)));
     };
     const typed = query.split(/[_\-\s:/]+/).filter(Boolean), initialWords = typed.map((word) => initialsWord(word) ? word : "\0");
     const initialMatches = (/** @type {string[]} */ initials, /** @type {Map<string, number[]>} */ groups, /** @type {(id: number, word: number) => boolean} */ holds) => {
@@ -144,12 +157,13 @@ export async function seriesSearch(catalog, dated) {
       return initialMatches(descriptionInitials, byDescriptionInitials, (i, k) => (held ??= typed.map((word) => new Set(descriptionMatcher.wordHits(word)[0])))[k].has(i));
     };
     return [
-      () => matcher.matchesExactWithIdsAndMatchedWords(query, config).map(([id]) => id),
+      () => exact.map(([id]) => id),
       () => initialsWord(query) ? byNameInitials.get(query) ?? [] : [],
-      () => slips().filter(([, matched]) => matched >= count).map(([id]) => id),
-      () => ranked(described(), words()),
-      () => [...nameInitialMatches(), ...ranked(descriptionInitialMatches(), words())],
-      () => slips().filter(([, matched]) => matched < count).map(([id]) => id),
+      () => named().whole ?? [],
+      () => ranked(described()),
+      () => named().started ?? [],
+      () => [...nameInitialMatches(), ...ranked(descriptionInitialMatches())],
+      () => named().typo ?? [],
     ];
   }
   const found = await index;
