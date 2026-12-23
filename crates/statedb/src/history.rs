@@ -1,10 +1,11 @@
 use crate::{
-    Amount, Creations, Cursor, Diffs, Reader, Shared, Spends, State,
+    Amount, Creations, Cursor, Reader, Shared, Spends, State,
+    replay::Changes,
     snapshot::Snapshot,
     snapshots::Snapshots,
     util::invalid,
 };
-use std::{fs, io::Result, path::Path, sync::Arc};
+use std::{fs, io::Result, path::Path, sync::Arc, thread};
 
 /// Blocks between full snapshots: a restore loads the nearest one and replays fewer than this many
 /// diffs. A history laid out at another interval lays its snapshots out again on its next advance.
@@ -168,9 +169,10 @@ impl History {
     fn matches(snapshot: &Snapshot, spends: &Spends, creations: &Creations) -> Result<bool> {
         continues(snapshot.len, snapshot.hash, spends, creations)
     }
-    /// The state of the first `end` blocks, from the nearest snapshot within `limit` blocks: one
-    /// at or below `end` replays the blocks up to it, one above takes the blocks past it back.
-    /// `tip` is the validated state of `tip_within`.
+    /// The state of the first `end` blocks, from the nearest snapshot within `limit` blocks and the
+    /// blocks between: applied to one at or below `end`, taken back from one above. `tip` is the
+    /// validated state of `tip_within`. The blocks are summed on two threads while this one
+    /// decompresses the snapshot: neither waits for the other, and a request waits for the longest.
     pub(crate) fn restore(
         &self,
         end: usize,
@@ -192,16 +194,37 @@ impl History {
         let replay = end - below.map_or(0, |snapshot| snapshot.len);
         // One above serves only when strictly nearer.
         let bound = limit.min(end + replay.saturating_sub(1));
-        if let Some(mut state) = self.state_above(end, bound, spends, created, over)? {
-            Self::undo(&mut state, end, spends, created)?;
-            return Ok(state);
+        let over = over.filter(|tip| tip.len <= bound);
+        let ceiling = over.map_or(bound, |tip| tip.len);
+        // `between` runs newest first.
+        let above = self.snapshots.between(end, ceiling, versions).rev();
+        let retained_above = Self::first_matching(above, spends, created)?;
+        let base = retained_above.as_ref().or(over).or(below);
+
+        let (len, hash) = base.map_or((0, [0; 32]), |base| (base.len, base.hash));
+        let (first, last) = (len.min(end), len.max(end));
+        let middle = first.midpoint(last);
+        let (columns, older, newer) = thread::scope(|scope| {
+            let older = scope.spawn(|| Changes::read(first..middle, end, spends, created));
+            let newer = scope.spawn(|| Changes::read(middle..last, end, spends, created));
+            let columns = base.map_or_else(|| Ok(Default::default()), |base| base.columns(end));
+            (columns, older.join().unwrap(), newer.join().unwrap())
+        });
+        let ((mut sats, mut counts), older, newer) = (columns?, older?, newer?);
+        let (from, to) = if len > end {
+            (newer.hash, older.parent)
+        } else {
+            (older.parent, newer.hash)
+        };
+        // A rewind racing this read can hand it blocks of two chains.
+        if from != hash || older.hash != newer.parent {
+            return Err(invalid("snapshot does not continue the producer chain"));
         }
-        let mut state = below.map_or(Ok(State::default()), Snapshot::state)?;
-        if state.len() < end {
-            let mut cursor = Cursor::new(&mut state, end, spends, created)?;
-            while cursor.advance()?.is_some() {}
-        }
-        Ok(state)
+        sats.resize(end, 0);
+        counts.resize(end, 0);
+        older.add_to(&mut sats, &mut counts);
+        newer.add_to(&mut sats, &mut counts);
+        State::new(sats, counts, to)
     }
     pub fn advance(
         &mut self,
@@ -270,25 +293,6 @@ impl History {
     pub(crate) fn snapshot_heights(&self) -> Vec<usize> {
         self.snapshots.heights()
     }
-    /// The state of the nearest snapshot past `end` through `bound`, the tip or a retained one.
-    fn state_above(
-        &self,
-        end: usize,
-        bound: usize,
-        spends: &Spends,
-        created: &Creations,
-        tip: Option<&Snapshot>,
-    ) -> Result<Option<State>> {
-        if bound <= end {
-            return Ok(None);
-        }
-        let tip = tip.filter(|tip| tip.len <= bound);
-        let upto = tip.map_or(bound, |tip| tip.len);
-        // `between` runs newest first.
-        let above = self.snapshots.between(end, upto, (spends.version(), created.version()));
-        let retained = Self::first_matching(above.rev(), spends, created)?;
-        retained.as_ref().or(tip).map(Snapshot::state).transpose()
-    }
     /// The first of `snapshots` on the producers' chain.
     fn first_matching(
         snapshots: impl Iterator<Item = Result<Option<Snapshot>>>,
@@ -304,24 +308,17 @@ impl History {
         }
         Ok(None)
     }
-    /// Takes `state`, a snapshot of the producer chain, back to its first `end` blocks: the later
-    /// blocks' origins leave, and what they removed from the earlier ones returns.
-    fn undo(state: &mut State, end: usize, spends: &Spends, created: &Creations) -> Result<()> {
-        let (len, hash) = (state.len(), state.hash());
-        let parent = spends.hash(end - 1)?;
-        if created.hash(end - 1)? != parent {
-            return Err(invalid("origin producer chain mismatch"));
-        }
-        state.truncate(end, parent);
-        let mut diffs = Diffs::new(end, Some(parent), len, spends, created)?;
-        while let Some(diff) = diffs.advance()? {
-            state.unremove(&diff);
-        }
-        if diffs.hash() != Some(hash) {
-            return Err(invalid("snapshot does not continue the producer chain"));
-        }
-        Ok(())
+}
+/// The hash the first `len` blocks end in, zeros before genesis.
+pub(crate) fn hash_at(len: usize, spends: &Spends, creations: &Creations) -> Result<[u8; 32]> {
+    let Some(last) = len.checked_sub(1) else {
+        return Ok([0; 32]);
+    };
+    let hash = spends.hash(last)?;
+    if creations.hash(last)? != hash {
+        return Err(invalid("origin producer chain mismatch"));
     }
+    Ok(hash)
 }
 /// Whether the state of `len` blocks ending in `hash` is a prefix of both producers' chain.
 pub(crate) fn continues(

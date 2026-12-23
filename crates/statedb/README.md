@@ -29,8 +29,9 @@ state after block 700,000. Every history starts at genesis.
   a reader racing a rewind errors instead of applying another chain's rows. Same-block spends follow creation, and
   zero-sat outputs retain their counts.
 - Snapshot opening reads identity only. Restores pick snapshots by indexed height before opening
-  any. The newest state is in memory: a reader at it borrows it, one a few blocks below copies it
-  and takes those blocks back.
+  any, and take the nearest, below or above. The blocks between are summed per origin on two
+  threads while the snapshot decompresses, then added to it: applied to one below, taken back from
+  one above. The newest state is in memory, and serves like a snapshot; a reader at it borrows it.
 - The writer keeps its state between updates. Producer versions, prefix and block hashes decide
   whether it can be reused; a failed update discards it, and the next one restores from the last
   full snapshot.

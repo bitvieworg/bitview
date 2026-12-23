@@ -145,21 +145,25 @@ impl Snapshot {
             Body::Packed { .. } => None,
         }
     }
-    pub fn state(&self) -> Result<State> {
+    /// The sats and counts of its origins, with room for `len` of them.
+    pub fn columns(&self, len: usize) -> Result<(Vec<u64>, Vec<u32>)> {
         let (file, offset, bytes, end) = match &self.body {
-            Body::Live(state) => return Ok(State::clone(state)),
+            Body::Live(state) => return Ok((state.sats().to_vec(), state.counts().to_vec())),
             Body::Packed { file, offset, bytes, sats } => (file, *offset, *bytes, *sats),
         };
+        let room = len.max(self.len);
         let mut bytes = vec![0; bytes];
         file.read_exact_at(&mut bytes, offset)?;
-        let mut sats = vec![0u64; self.len];
+        let mut sats = vec![0u64; room];
+        sats.truncate(self.len);
         let progress = simple_decompress_into(&bytes[..end], &mut sats)
             .map_err(|_| invalid("invalid snapshot compression"))?;
         if progress.n_processed != self.len || !progress.finished {
             return Err(invalid("invalid snapshot length"));
         }
-        let counts = decompress_counts(&bytes[end..], self.len)?;
-        State::new(sats, counts, self.hash)
+        let mut counts = Vec::with_capacity(room);
+        decompress_counts(&bytes[end..], self.len, &mut counts)?;
+        Ok((sats, counts))
     }
 }
 
@@ -171,12 +175,11 @@ fn check_counts_u32(or: u64) -> Result<()> {
     Ok(())
 }
 
-/// Decompresses a `u64` PCO counts stream straight into `Vec<u32>` through a small stack batch,
+/// Decompresses a `u64` PCO stream of `len` counts straight into the empty `counts` through a small stack batch,
 /// avoiding a full-length `Vec<u64>` while keeping the `STATEP04` on-disk format unchanged.
-fn decompress_counts(input: &[u8], len: usize) -> Result<Vec<u32>> {
+fn decompress_counts(input: &[u8], len: usize, counts: &mut Vec<u32>) -> Result<()> {
     let (file, mut src) =
         FileDecompressor::new(input).map_err(|_| invalid("invalid snapshot compression"))?;
-    let mut counts = Vec::with_capacity(len);
     let mut batch = [0u64; FULL_BATCH_N * 4];
     while let DecompressorItem::Chunk(mut chunk) = file
         .chunk_decompressor::<u64, _>(src)
@@ -201,5 +204,5 @@ fn decompress_counts(input: &[u8], len: usize) -> Result<Vec<u32>> {
     if counts.len() != len {
         return Err(invalid("invalid snapshot length"));
     }
-    Ok(counts)
+    Ok(())
 }
