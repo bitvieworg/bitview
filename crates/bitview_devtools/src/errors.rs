@@ -311,6 +311,7 @@ fn errors() -> Vec<(&'static str, ServerError)> {
             QueryError::WeightExceeded {
                 requested: 10,
                 max: 5,
+                max_rows: 1,
             },
         ),
         query(

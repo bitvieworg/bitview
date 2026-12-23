@@ -51,6 +51,8 @@ All notable changes to Bitview will be documented in this file.
   `Error::NodeNotReady` for one that is loading or syncing). `Client::insist` has it ask again until the node answers, as
   it always did. `Error::NoRpcCredentials` is gone: without a login the node is asked too, and the error says whether one
   is there. `bitview`: `Config::connect` looks once and no longer waits.
+- `bitview_query`: `Error::InvalidAddress` carries what is wrong with the address, and `Error::WeightExceeded` gains
+  `max_rows`, the rows that fit.
 - The clients lose `getBlockAuditRecord` (`get_block_audit_record` in Python and Rust), whose route is gone, and gain
   `getBlockAuditFile` (`get_block_audit_file`).
 - `bitview_query`: `Query::audit_record` is gone, and `audit_count` is `audit_revision`. `bitview_mempool`:
@@ -140,6 +142,9 @@ All notable changes to Bitview will be documented in this file.
 
 ### API
 
+- Four errors also say what would work. A page size out of range names the range (`per_page`, and the search's
+  `limit`); an address that isn't one says why, as `/api/v1/validate-address` does; a request that weighs too much says
+  how many rows fit; a height past the tip names the last block. Codes and statuses are unchanged.
 - An unknown transaction's 404 says "Transaction not found: this server's node doesn't see it": another node may still have
   it waiting. Its code stays `unknown_txid`.
 - `/health` and `/api/server/sync` say since when Bitcoin Core answers nothing: `node_silent_since`, the time of the

@@ -205,6 +205,12 @@ fn decode(s: &str) -> Result<Destination, Invalid> {
 }
 
 fn decode_base58(s: &str) -> Result<Destination, Invalid> {
+    const UNREADABLE: &str = "Invalid or unsupported Segwit (Bech32) or Base58 encoding.";
+    // No string past 137 characters decodes to 100 bytes or fewer, and the decoding slows with
+    // the square of the length.
+    if s.len() > 137 {
+        return Err(invalid(UNREADABLE));
+    }
     // Core reads a payload of at most 21 bytes with its checksum, and otherwise tries again
     // without one, at most 100 bytes, only to word the error.
     let (pubkey, script_hash) = bitview_primitives::chain().base58;
@@ -236,9 +242,7 @@ fn decode_base58(s: &str) -> Result<Destination, Invalid> {
         _ if base58::decode(s).is_ok_and(|data| data.len() <= 100) => Err(invalid(
             "Invalid checksum or length of Base58 address (P2PKH or P2SH)",
         )),
-        _ => Err(invalid(
-            "Invalid or unsupported Segwit (Bech32) or Base58 encoding.",
-        )),
+        _ => Err(invalid(UNREADABLE)),
     }
 }
 

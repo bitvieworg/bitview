@@ -40,7 +40,7 @@ fn error_type(status: StatusCode) -> ErrorType {
 /// Every query error has a deliberate status: a new variant does not compile until it gets one.
 fn error_details(error: &QueryError) -> (StatusCode, ErrorCode) {
     match error {
-        QueryError::InvalidAddress => (StatusCode::BAD_REQUEST, ErrorCode::InvalidAddress),
+        QueryError::InvalidAddress(_) => (StatusCode::BAD_REQUEST, ErrorCode::InvalidAddress),
         QueryError::InvalidNetwork => (StatusCode::BAD_REQUEST, ErrorCode::InvalidNetwork),
         QueryError::InvalidParam(_) => (StatusCode::BAD_REQUEST, ErrorCode::BadRequest),
         QueryError::UnsupportedType(_) => (StatusCode::BAD_REQUEST, ErrorCode::UnsupportedType),

@@ -17,8 +17,9 @@ pub type Result<T> = StdResult<T, Error>;
 #[derive(Debug, ThisError)]
 pub enum Error {
     // Invalid requests.
-    #[error("Invalid address")]
-    InvalidAddress,
+    /// With what is wrong with it.
+    #[error("{0}")]
+    InvalidAddress(String),
     #[error("Invalid network")]
     InvalidNetwork,
     #[error("{0}")]
@@ -29,8 +30,15 @@ pub enum Error {
     NoSeries,
     #[error("'{series}' doesn't support the requested index. Try: {supported}")]
     SeriesUnsupportedIndex { series: String, supported: String },
-    #[error("Request weight {requested} exceeds maximum {max}")]
-    WeightExceeded { requested: usize, max: usize },
+    #[error(
+        "Request weight {requested} exceeds maximum {max}: ask for at most {max_rows} rows of \
+         this, with start, end or limit, or use a coarser index where it has one"
+    )]
+    WeightExceeded {
+        requested: usize,
+        max: usize,
+        max_rows: usize,
+    },
     #[error("Too many unspent transaction outputs (more than {max})")]
     TooManyUtxos { max: usize },
     #[error("{0}")]
@@ -90,7 +98,7 @@ impl From<bitview_error::Error> for Error {
         use bitview_error::Error as Lower;
         match error {
             Lower::StateUpdating(at) => Self::StateUpdating(at),
-            Lower::InvalidAddress => Self::InvalidAddress,
+            Lower::InvalidAddress => Self::InvalidAddress("Invalid address".into()),
             Lower::InvalidNetwork => Self::InvalidNetwork,
             Lower::UnindexableDate => Self::UnindexableDate,
             error => Self::Lower(error),
