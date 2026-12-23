@@ -979,11 +979,6 @@
           width: 24px;
           height: 24px;
           border-radius: var(--radius-sm);
-
-          svg {
-            width: 16px;
-            height: 16px;
-          }
         }
 
         &.words {
@@ -1063,7 +1058,6 @@
       .shimmer {
         color: transparent;
         background: linear-gradient(90deg, var(--muted) 0%, var(--muted) 35%, var(--ink) 50%, var(--muted) 65%, var(--muted) 100%) 0 0 / 250% 100%;
-        -webkit-background-clip: text;
         background-clip: text;
         animation: shimmer var(--dur-sweep) linear infinite;
       }
@@ -1408,12 +1402,6 @@
         grid-column: 2 / 3;
       }
 
-      @keyframes bar {
-        to {
-          background-position: -200% 0;
-        }
-      }
-
       .side-foot {
         display: flex;
         flex-direction: column;
@@ -1448,16 +1436,6 @@
         background: var(--faint);
         box-shadow: none;
         animation: none;
-      }
-
-      @keyframes block {
-        from {
-          box-shadow: 0 0 0 0 var(--live), 0 0 8px var(--live);
-        }
-
-        to {
-          box-shadow: 0 0 0 7px transparent, 0 0 8px var(--live);
-        }
       }
 
       .sheet-close {
@@ -1994,10 +1972,6 @@
         line-height: 30px;
         white-space: nowrap;
 
-        &[hidden] {
-          display: none;
-        }
-
         > button {
           height: 30px;
           border-radius: var(--radius-md);
@@ -2278,10 +2252,6 @@
         overflow: auto hidden;
         overscroll-behavior-x: contain;
         scrollbar-width: none;
-
-        &::-webkit-scrollbar {
-          display: none;
-        }
       }
 
       /* (A strip's faded edges, set by script as it scrolls: not inherited, or each change restyled all it holds.) */
@@ -3934,11 +3904,10 @@
           -webkit-user-select: text;
           user-select: text;
         }
-      }
 
-      /* Touch has no keys: every key shown, and the hint about them, goes; the buttons stay. The shortcuts sheet, opened
-         from a keyboard, keeps them: they're what it says. (Over every rule that places a key, hence the weight.) */
-      @media (hover: none) {
+        /* Touch has no keys: every key shown, and the hint about them, goes; the buttons stay. The shortcuts sheet,
+           opened from a keyboard, keeps them: they're what it says. (Over every rule that places a key, hence the
+           weight.) */
         :root:not([data-keyboard]) :is(kbd:not(.shortcuts kbd), .sequence:not(.shortcuts *)) {
           display: none !important;
         }
@@ -4784,16 +4753,6 @@
         }
       }
 
-      @keyframes sweep {
-        from {
-          transform: translateX(-75%);
-        }
-
-        to {
-          transform: translateX(25%);
-        }
-      }
-
       .tile:is(:hover:where(.can-hover *), :has(:focus-visible)) .tile-check,
       .home.picking .tile-check {
         opacity: 1;
@@ -5389,7 +5348,6 @@
           border-radius: 999px;
           background: color-mix(in srgb, var(--raise) 78%, transparent);
           box-shadow: var(--pop);
-          -webkit-backdrop-filter: blur(24px) saturate(1.6);
           backdrop-filter: blur(24px) saturate(1.6);
         }
 
@@ -5553,10 +5511,6 @@
         body[data-sheet="panel"][data-layers-picked]:not([data-inspect]) .mobile-bar {
           visibility: hidden;
           opacity: 0;
-        }
-
-        .app[data-full] .card-inner {
-          padding: env(safe-area-inset-top) 0 env(safe-area-inset-bottom);
         }
 
         @media (max-height: 500px) and (min-width: 568px) {
@@ -6160,7 +6114,7 @@
         }
       }
 
-      /* Windows' high contrast (forced colors): last in the sheet, over the rules it overrides. */
+      /* Windows' high contrast (forced colors): last in this sheet; rest.css, after it, has its own at its end. */
       @media (forced-colors: active) {
         :is([aria-pressed="true"], [aria-checked="true"], [aria-current]:not([aria-current="false"])) {
           forced-color-adjust: none;
