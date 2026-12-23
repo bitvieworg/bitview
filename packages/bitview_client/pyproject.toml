@@ -1,6 +1,6 @@
 [project]
 name = "bitview-client"
-version = "0.14.0"
+version = "2026.12.3"
 description = "Python client for Bitview's free Bitcoin data API, no key needed: on-chain metric time series (realized price, MVRV, SOPR, supply by coin age), blocks, transactions, addresses, mempool, fees and mining. Works with bitview.space or your own server. Formerly brk-client."
 readme = "README.md"
 requires-python = ">=3.9"

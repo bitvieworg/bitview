@@ -55,8 +55,9 @@ All notable changes to Bitview will be documented in this file.
 
 In short, since v2026.12.2:
 
-- **If you run Bitview:** the first start computes a part of the series again, once. Until it is ready every request gets
-  503: a script or a load balancer waits for `/health` to answer 200. `bitviewd-sync` is gone.
+- **If you run Bitview:** the first start computes a part of the series again, once: about 3 minutes and 15 seconds on
+  an Apple M6, with no extra disk space. Until it is ready every request gets 503: a script or a load balancer waits for
+  `/health` to answer 200. `bitviewd-sync` is gone.
 - **If you keep values:** a value by day, week, month or year is now true for that period, or it isn't offered. Fetch again
   the fees, sizes and fee rates by period, the different addresses of a day, `hashrate` over more than a day and its
   averages, the price's moving averages, and what is in profit and in loss near the price. Both parts named "Series values"
@@ -67,7 +68,26 @@ In short, since v2026.12.2:
 - **If you ask whether an address is exposed:** some answers go from `false` to `true`. Ask again for any `false` you kept.
 - **New:** `localhost:3110` answers as soon as Bitview starts and, in a first sync that runs without a stop, says how long
   it still takes. A new block is answered about half a second sooner with Bitcoin Core 30 or later.
-- **Packages:** crates.io, npm and PyPI go from 0.14.0 straight to this release.
+- **Packages:** the packages on crates.io, npm and PyPI stay at 0.14.0 for now and follow with a later release.
+
+### Known faults in this release
+
+- What addresses of each balance spent, and their realized profit and loss, are partly counted under the wrong balance:
+  `balance_{range}_transfer_volume`, `balance_{range}_realized_profit` and `balance_{range}_realized_loss`, with their
+  dollars, running totals and sums. An address that receives and spends in the same block, or spends several coins in
+  one transaction, is taken at another balance than it had. Some balances show too little and others too much, since
+  2009; what all balances spent together is right. In the month to 23 December 2026, addresses of 10 to under 100 BTC
+  show 2.94 million BTC spent, where 4.48 million is right, and those of 1,000 to under 10,000 BTC 12.5 million, where
+  11.3 million is. Since October 2018 a typical month is off by 7 to 14% for balances from 1 to 10,000 BTC. Studio's
+  “Transfer volume” and “Profit and loss” charts by address balance show the same.
+- `input_from_reused_address_*`, `input_from_respent_address_*` and `input_from_exposed_address_*` are slightly too high
+  and `output_to_respent_address_*` slightly too low, by address type too. On 20 December 2026 the first shows 722,127,
+  where 718,507 is right, and the last 604,839, where 611,781 is. Up to February 2014 all four are 2 to 5% off in total.
+- `output_back_to_input_address_count`, its running total and its sums also count pay-to-anchor outputs, which belong to
+  no address: 465,403 for 22 December 2026, where 376,293 is right. Before July 2026, a day is under 1% off. Studio's
+  “Direct reuse” charts show the same.
+- Trail shows wrong shares in profit and in loss for coins at most an hour old when only awake or only mobile coins are
+  chosen: 41.9% in loss on 20 December 2026, where 19.5% is right.
 
 ### Breaking Changes
 
@@ -214,6 +234,12 @@ period is gone).
 
 ### Website
 
+- Vintages, a new page (`/vintages/`): how much of all bitcoin last moved in each year since 2009, each year written as
+  large as its bitcoin. Pick a year to see how much of it is still there and whether the price is higher or lower since;
+  slide sideways to go back in time. Live since 23 December.
+- Calendar is a new page (`/calendar/`): every day of Bitcoin in one picture, a strip a year, coloured by how near its
+  price stood to the highest so far. Open any day to see its price, its blocks and the same date in other years. It
+  takes the place of the month grid of each day's leading pool; `?date=` opens its day as before. Live since 23 December.
 - Logs: where two servers answer one address, the page stays on one, and no longer writes “The server restarted” when
   only the other one answered. If the one it reads goes away, it says “Now reading another server”.
 - Self-host and the READMEs give the free disk a first sync needs, about 260 GiB, beside the about 200 Bitview keeps:
@@ -534,8 +560,8 @@ period is gone).
 
 #### Series values (recomputed on upgrade)
 
-- The series below are computed again once, on the first start: in 112 s on an Apple M6, at block 981,198. Bitview's data
-  is then 279 MB smaller.
+- The series below are computed again once, on the first start: in 190 and 195 s on an Apple M6 with 16 GB, two
+  runs at block 981,315. It needs no extra disk space, and Bitview's data is about 2 GB smaller afterwards.
 - The price's ratio to the average cost of coins (`cost_basis_by_{coin,dollar}_avg_ratio`, and
   `{group}_cost_basis_by_{coin,dollar}_avg_ratio` of every holder group, its awake and its mobile coins: 42 series)
   divides by the exact average, not by the one rounded to the cent. At block 77,850 it was 6.0 and is 12.0. Some were
@@ -574,15 +600,16 @@ period is gone).
   figure is right, since it is all the proof of work of the 30 days divided by their length, where the old one averaged
   a figure per block and so let days with more blocks count for more, and it now matches the 30-day means of
   mempool.space's and blockchain.com's daily hash rates within 0.03% (over the last 124 and 25 days).
-  - The averages over a week, two months and a year follow the same rule: 865.1 to 867.5 EH/s, 993.0 to 982.0 and 974.5
-    to 965.9 at the same block. Since block 400,000 the four were 0.45 to 0.75% too high on average, and a week up to 12%
-    off (November 2017). Each pool's `hashrate_1w`, `_1m` and `_1y` move with them, and so do Studio's Hash ribbons,
-    which said the opposite on 59 of 3,954 days.
+  - The averages over a week, two months and a year (`hashrate_sma_{1w,2m,1y}`) follow the same rule: 865.1 to 867.5
+    EH/s, 993.0 to 982.0 and 974.5 to 965.9 at the same block. Since block 400,000 the four were 0.45 to 0.75% too high
+    on average, and a week up to 12% off (November 2017). Each pool's (`pool_{slug}_hashrate_{1w,1m,1y}`) move with
+    them, and so do Studio's Hash ribbons, which said the opposite on 59 of 3,954 days.
   - An average is null until the chain is as old as its window: a week from block 46, a year from block 32,880. It
     divided what there was by the number of blocks.
-  - `hashrate`, `difficulty_hashrate` and the hash rates under `/api/v1/mining/` are 0.0015% higher, `hash_price`,
-    `hash_value` and their lows as much lower: a unit of difficulty counts for 2^48 / 65,535 hashes, as in Bitcoin Core
-    and `block_work`, not 2^32.
+  - `hashrate`, `difficulty_hashrate`, each pool's `pool_{slug}_hashrate_24h` and the hash rates under
+    `/api/v1/mining/` are 0.0015% higher, `hash_price`, `hash_value` and their lows (`{hash_price,hash_value}_atl`) as
+    much lower: a unit of difficulty counts for 2^48 / 65,535 hashes, as in Bitcoin Core and `block_work`, not 2^32. The
+    rebounds from those lows (`{hash_price,hash_value}_rebound`) differ by rounding only.
 - `hashrate_ath` and `hashrate_drawdown` follow the 7-day average, `hashrate_sma_1w`. They followed the 24-hour
   estimate, a count of the blocks found in a day, which strays from the network's rate by 8% on a typical day (one
   standard deviation) and by 13% or more one day in ten, so the high marked a lucky day: 1,365.6 EH/s on

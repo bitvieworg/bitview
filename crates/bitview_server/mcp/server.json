@@ -3,7 +3,7 @@
   "name": "space.bitview/bitview",
   "title": "Bitview",
   "description": "Bitcoin on-chain metrics (MVRV, realized price), blocks, mempool, fees and mining. Free, no API key.",
-  "version": "0.14.0",
+  "version": "2026.12.3",
   "websiteUrl": "https://bitview.space/mcp",
   "icons": [
     {

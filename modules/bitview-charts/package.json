@@ -3,7 +3,7 @@
     "url": "https://github.com/bitvieworg/bitview/issues"
   },
   "dependencies": {
-    "bitview-motion": "0.14.0"
+    "bitview-motion": "2026.12.3"
   },
   "description": "Time series charts for the browser, drawn from columns: panes stacked over one time axis, built for many series of thousands of points on a phone. Source modules, no build, typed by JSDoc.",
   "exports": {
@@ -39,5 +39,5 @@
   },
   "type": "module",
   "types": "index.d.ts",
-  "version": "0.14.0"
+  "version": "2026.12.3"
 }
