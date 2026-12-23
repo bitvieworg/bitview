@@ -1,13 +1,9 @@
 use bitview_api::{AddressTxSummary, BlockTxIndex};
-use bitview_primitives::{Address, OutputType, Sats, TxIndex, Txid, TypeIndex};
+use bitview_primitives::{Address, TxIndex, Txid};
 use vecdb::{ReadableVec, VecIndex};
 
 use super::ResolvedAddrChainTxs;
-use crate::{Error, OptionData, Query, Result, api::block::AdjacentRows, read_sorted};
-
-/// The inputs or outputs read at once, about 1 MB of them: a page of huge transactions keeps to it
-/// (one with more is read alone) and stops at its deadline.
-const ROWS_PER_PASS: usize = 65_536;
+use crate::{Error, OptionData, Query, Result, read_sorted};
 
 impl Query {
     /// The address's newest `limit` confirmed transactions, or those before `last_seen`, to
@@ -72,29 +68,10 @@ impl Query {
         // Oldest first, as the columns read.
         txindices.reverse();
         let txs: Vec<usize> = txindices.iter().map(|tx| tx.to_usize()).collect();
-        let bounds = AdjacentRows::new(&txs, safe.tx_index.to_usize());
-        let vecs = self.indexer().vecs();
-        let (transactions, inputs, outputs) = (&vecs.transactions, &vecs.inputs, &vecs.outputs);
+        let transactions = &self.indexer().vecs().transactions;
         transactions.txid.prefetch_all_at(&txs);
-        transactions.first_txout_index.prefetch_all_at(bounds.as_slice());
-        let first_inputs = read_sorted(&transactions.first_txin_index, bounds.as_slice())?;
-        let first_outputs = read_sorted(&transactions.first_txout_index, bounds.as_slice())?;
+        let changes = self.addr_changes((output_type, type_index), &txindices, safe)?;
         let txids = read_sorted(&transactions.txid, &txs)?;
-
-        let mut received = vec![Sats::ZERO; txs.len()];
-        self.sum_addr_values(
-            bounds.spans(&txs, &first_outputs, safe.txout_index),
-            (&outputs.output_type, &outputs.type_index, &outputs.value),
-            (output_type, type_index),
-            &mut received,
-        )?;
-        let mut spent = vec![Sats::ZERO; txs.len()];
-        self.sum_addr_values(
-            bounds.spans(&txs, &first_inputs, safe.txin_index),
-            (&inputs.output_type, &*inputs.type_index, &inputs.value),
-            (output_type, type_index),
-            &mut spent,
-        )?;
 
         // Each block once: a page often holds several transactions of one.
         let mut blocks: Vec<usize> = Vec::new();
@@ -115,7 +92,7 @@ impl Query {
             summaries.push(AddressTxSummary {
                 txid: txids[i],
                 height,
-                value: u64::from(received[i]).cast_signed() - u64::from(spent[i]).cast_signed(),
+                value: changes[i],
                 time: status.block_time.data()?,
                 tx_position: BlockTxIndex::from((txs[i] - first_txs[block].to_usize()) as u32),
             });
@@ -123,51 +100,4 @@ impl Query {
         summaries.reverse();
         Ok(summaries)
     }
-
-    /// Adds to each transaction's entry of `sums` the values of the rows of its span that are the
-    /// address's: a row's type is read first, its index where the type is the address's, its value
-    /// where both are.
-    fn sum_addr_values<I: VecIndex>(
-        &self,
-        spans: impl Iterator<Item = (I, I)>,
-        (output_type, type_index, value): (
-            &impl ReadableVec<I, OutputType>,
-            &impl ReadableVec<I, TypeIndex>,
-            &impl ReadableVec<I, Sats>,
-        ),
-        addr: (OutputType, TypeIndex),
-        sums: &mut [Sats],
-    ) -> Result<()> {
-        let mut rows = Vec::new();
-        let mut spans = spans.enumerate().peekable();
-        while let Some((tx, (first, next))) = spans.next() {
-            rows.extend((first.to_usize()..next.to_usize()).map(|row| (row, tx)));
-            if rows.len() < ROWS_PER_PASS && spans.peek().is_some() {
-                continue;
-            }
-            self.check_deadline()?;
-            retain_equal(&mut rows, output_type, addr.0)?;
-            retain_equal(&mut rows, type_index, addr.1)?;
-            for (&(_, tx), value) in rows.iter().zip(read_sorted(value, &places(&rows))?) {
-                sums[tx] += value;
-            }
-            rows.clear();
-        }
-        Ok(())
-    }
-}
-
-/// Keeps the `rows` (a column's row, and its transaction's place) whose value is `wanted`.
-fn retain_equal<I: VecIndex, T: vecdb::VecValue + PartialEq>(
-    rows: &mut Vec<(usize, usize)>,
-    column: &impl ReadableVec<I, T>,
-    wanted: T,
-) -> Result<()> {
-    let mut values = read_sorted(column, &places(rows))?.into_iter();
-    rows.retain(|_| values.next().as_ref() == Some(&wanted));
-    Ok(())
-}
-
-fn places(rows: &[(usize, usize)]) -> Vec<usize> {
-    rows.iter().map(|&(row, _)| row).collect()
 }
