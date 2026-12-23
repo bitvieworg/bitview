@@ -263,7 +263,9 @@ period is gone).
   left"; the terminal and the log add the block, `block=310,000 of 981,206`. The minutes are what a recorded sync still
   had to do at the same block, scaled by how fast this machine has been since the first years' small blocks. They begin
   after about 40 seconds, later on a slower machine; on six first syncs recorded on three Macs they were at most 12% off
-  while it read the chain. The line every 100 blocks is gone from a first sync (`LOG=debug` keeps it).
+  while it read the chain. The line every 100 blocks is gone from a first sync (`LOG=debug` keeps it). One that was
+  stopped goes on with "Reading the rest of the chain" and the bar at once, without minutes: from there it looks up what
+  each input spends on disk, not in memory, so its pace doesn't tell how long the rest takes.
 - `bitviewd` finds Bitcoin Core on another port, on another disk or with a login of its own without being told. It looks
   where it did before; if no node or no blocks are there, what its own settings leave out comes from `bitcoin.conf`
   (`datadir`, `blocksdir`, `rpcport`, `rpccookiefile`, `rpcuser`, `rpcpassword`) and from the folder chosen in Bitcoin

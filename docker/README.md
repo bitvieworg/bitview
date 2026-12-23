@@ -42,8 +42,8 @@ docker compose -f docker/docker-compose.yml up -d --build
 This builds Bitview and starts it. The first start then reads the whole blockchain.
 That takes about half an hour on a recent Mac with a fast SSD
 ([measured runs](https://bitview.space/benchmarks/), made without Docker) and longer
-on slower machines. Until it is done, <http://localhost:7070> says how far it is and
-how long it still takes. To follow its log:
+on slower machines. Until it is done, <http://localhost:7070> says how far it is and,
+unless it was stopped on the way, how long it still takes. To follow its log:
 
 ```bash
 docker compose -f docker/docker-compose.yml logs -f
