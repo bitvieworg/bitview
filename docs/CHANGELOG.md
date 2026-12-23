@@ -161,7 +161,7 @@ period is gone).
 - A page that isn't found shows the address you asked for, corrected as on a proof where one of the site's pages is a letter
   or two away, with the way there; a block, transaction or address asked for at the wrong place opens in the Explorer.
 - Self-host, the developers' page and the README say a Mac or a Linux machine: they said Linux wasn't checked, and people
-  run Bitview there. Self-host names what differs: a C compiler to build with, and running it as Bitcoin Core's user.
+  run Bitview there. Self-host names what differs: a C compiler and Git to build with, and running it as Bitcoin Core's user.
 - The Docker README says how to get Bitview and update it, says before the start command that `localhost` is the
   container itself, and on Linux gives the `bitcoin.conf` lines that let the container reach Bitcoin Core.
   Both say Bitcoin Core's files are read only by the user

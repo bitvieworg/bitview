@@ -13,7 +13,7 @@ arguments, configuration files, logging, signal handling, and serving.
 
 - macOS or Linux, with `bitviewd` run as the same user as Bitcoin Core: Core lets no other user
   read its files
-- On Linux, a C compiler (`sudo apt install build-essential` on Debian or Ubuntu)
+- On Linux, a C compiler and Git (`sudo apt install build-essential git` on Debian or Ubuntu)
 - Rust, from [rustup.rs](https://rustup.rs)
 - Bitcoin Core on mainnet, testnet3, testnet4, public signet or regtest with
   `server=1` in `bitcoin.conf`. Bitview's mining templates are available on
