@@ -23,6 +23,7 @@ use super::{
     mempool_state::{MempoolObservation, MempoolState},
     responses::{
         GetBlockCount, GetBlockHeaderVerbose, GetBlockchainInfo, GetChainTip, GetMempoolInfo,
+        WaitForNewBlock,
     },
     rpc_call::RpcCall,
     txid_array_parser::parse_txid_array,
@@ -48,6 +49,17 @@ impl Client {
     pub fn get_best_block_hash(&self) -> Result<BlockHash> {
         let hash: BitcoinBlockHash = self.0.call_with_retry("getbestblockhash", &NO_ARGS)?;
         Ok(hash.into())
+    }
+
+    /// The node's tip once it isn't `from`, at once if it already isn't, or after `timeout` whatever
+    /// it is (under the client's own 60 s for a read). Holds one of the node's RPC threads meanwhile.
+    /// Needs Bitcoin Core 30: older ones take no `from` and refuse the call.
+    pub fn wait_for_tip_change(&self, from: &BlockHash, timeout: Duration) -> Result<BlockHash> {
+        let from: &BitcoinBlockHash = from.into();
+        let tip: WaitForNewBlock = self
+            .0
+            .call_with_retry("waitfornewblock", &(timeout.as_millis() as u64, from))?;
+        Ok(tip.hash.into())
     }
 
     /// Convert bitcoind's `mempoolminfee` (BTC/kvB f64) to sat/vB. Round-trip

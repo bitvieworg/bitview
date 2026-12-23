@@ -65,8 +65,8 @@ pub(super) fn add_routes(router: ApiRouter<AppState>) -> ApiRouter<AppState> {
         },
         |op| op.id("get_sync_status").tag(tags::SERVER).summary("Sync status")
             .description("How far the server's data is behind the Bitcoin chain: the last block it has indexed and the last one \
-                its node has seen. The server looks for a new block at its node every second, and no request asks the \
-                node. The two heights differ while a new block is being indexed; the answer is one snapshot. \
+                its node has seen. The server follows its node's tip by itself, and no request asks the node. The two \
+                heights differ while a new block is being indexed; the answer is one snapshot. \
                 `node_silent_since` says since when the node answers nothing, null while it answers.")
             .json_response::<SyncStatus>().not_modified(),
     )).api_route("/api/server/logs", get_with(

@@ -200,6 +200,12 @@ All notable changes to Bitview will be documented in this file.
 - A new block's audit no longer looks up where each output the block spends came from, a read of old data that took
   0.4 s for a median block and up to 4.9, with the next update waiting. It reads only the block's transactions the
   mempool lacked. The audits are unchanged.
+- A new block is answered about half a second sooner (median): Bitcoin Core now tells the server of it, where the server
+  asked every second. This needs Bitcoin Core 30 or later, and `waitfornewblock` in `rpcwhitelist` if you set one;
+  otherwise the server says so once in its log and asks every second, as before, until it restarts. While it waits it
+  holds one of Core's RPC threads (`-rpcthreads`, 16 by default): with `-rpcthreads=1`, every other call, Bitview's own
+  mempool reads included, waits up to a second, so a payment then shows after 5 to 6 s instead of under 1, and a block
+  after about 2 s. Two servers sharing two threads make other calls wait up to a second too.
 
 ### Fixes
 

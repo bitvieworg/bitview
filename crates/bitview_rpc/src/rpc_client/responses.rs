@@ -8,6 +8,12 @@ use serde::Deserialize;
 #[derive(Deserialize)]
 pub struct GetBlockCount(pub u64);
 
+/// `waitfornewblock`: the tip when it answered.
+#[derive(Deserialize)]
+pub struct WaitForNewBlock {
+    pub hash: BlockHash,
+}
+
 /// `getblockheader`, verbose.
 #[derive(Debug, Clone, PartialEq, Deserialize)]
 pub struct GetBlockHeaderVerbose {
