@@ -17,6 +17,8 @@ All notable changes to Bitview will be documented in this file.
 - At most 4,096 connections are served at once, so the block and database files keep their share of the process's open
   files. When a client waits for a place, idle connections close to make room, and so do those that take nothing of
   their answer for 4.5 seconds.
+- The browser that makes share cards (`cardbrowser`) stops after ten minutes without a card, which frees 220 to 250 MB,
+  and starts again with the next card.
 
 ## [v2026.12.3](https://github.com/bitvieworg/bitview/releases/tag/v2026.12.3) - 2026-12-24
 
