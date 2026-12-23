@@ -751,6 +751,14 @@
         }
         .near ol {
           height: clamp(50px, 11svh, 96px);
+          @media (max-width: 840px) {
+            grid-template-columns: none; /* a small phone turned: room for three days, the day and those beside it */
+            grid-auto-columns: minmax(0, 1fr);
+            grid-auto-flow: column;
+            li:not(:has(> [aria-current]), :has(+ li > [aria-current]), :has(> [aria-current]) + li) {
+              display: none;
+            }
+          }
         }
         .near .step {
           height: 100%;
