@@ -16,6 +16,7 @@ use vecdb::{AnyVec, Database, ReadableVec, Rw, StorageMode, VecIndex};
 /// more than one. A heuristic.
 #[derive(Traversable)]
 pub(crate) struct Payments<M: StorageMode = Rw> {
+    /// The miner's reward transaction counts like any other.
     #[traversable(lead = "Payments, estimated from transaction outputs.")]
     pub(crate) count: PerBlockCumulativeRolling<Count, M>,
     /// Payments of transactions with any input spending SegWit.

@@ -31,7 +31,8 @@ pub struct Realized<M: StorageMode = Rw> {
     #[traversable(lead = "Gross realized profit and loss: the gains plus the losses on the coins spent. It is high when coins are spent far from the price paid for them, above or below.")]
     pub gross_pnl: LazyFiatPerBlockCumulativeWithSums<Cents>,
     /// Realized profit divided by realized loss over the window; undefined (null) when that
-    /// realized loss is zero.
+    /// realized loss is zero, or while the window reaches before the first exchange price (block
+    /// 74,641, August 2010).
     #[traversable(
         lead = "Realized profit to loss: the gains on the coins spent, divided by the losses. At 3, three dollars were gained for each one lost."
     )]
@@ -47,7 +48,8 @@ pub struct Realized<M: StorageMode = Rw> {
     pub peak_regret: LazyFiatPerBlockCumulativeWithSums<Cents>,
     /// Spent output profit ratio (SOPR): spend-time value in US dollars of the outputs spent
     /// over the window divided by their creation-time value (value destroyed); undefined (null)
-    /// when that value is zero.
+    /// when that value is zero, or while the window reaches before the first exchange price (block
+    /// 74,641, August 2010).
     #[traversable(
         lead = "SOPR (spent output profit ratio): what spent coins were worth when spent, divided by what was paid for them. Above 1, coins were spent at a gain overall; below 1, at a loss."
     )]

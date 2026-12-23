@@ -16,7 +16,8 @@ const DATE_VERSION: Version = Version::ONE;
 pub struct DatedResolutionVecs<I: VecIndex, M: StorageMode = Rw> {
     /// UTC calendar date in `YYYY-MM-DD` format of the time period's start. At
     /// `day1`, this is the represented calendar day; at coarser indexes, the
-    /// period's first day, whether or not a block falls on it.
+    /// period's first day, whether or not a block falls on it. At `day3`, the
+    /// first period starts on 31 December 2008.
     pub date: RangeMapVec<I, Date>,
     dates: M::WriteOnly<RangeMapWriter<Date, I>>,
     #[deref]

@@ -204,6 +204,10 @@ All notable changes to Bitview will be documented in this file.
   being spent, the discount and premium groups name the price they are split at (the capitalized price), a change, a
   share or a velocity opens by saying so, and market caps lose a note meant for programmers. The JavaScript and Python
   clients' text on the URPD weight changes with it. Words only: no id or value changes.
+- More series descriptions say what a reader needs: a coin spent at exactly its cost counts as spent in profit, the
+  address totals leave pay-to-anchor (P2A) outputs out, how payments, CoinJoins, effective fee rates and OP_RETURN
+  protocols are worked out, when SOPR and the velocity in dollars begin, and no text points to a series that doesn't
+  exist. Words only: no id or value changes.
 - `/api/series/compute` takes a year of blocks over any one series, as its MCP description says: `argmax(fees)` over a year
   of `height` was refused. A call may do 3,000,000 units of work (was 2,000,000).
 - **A changed answer:** `GET /api/address/{address}/exposed` now says `true`, `by` `sibling`, for addresses it called
