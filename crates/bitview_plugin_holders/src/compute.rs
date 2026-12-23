@@ -24,6 +24,7 @@ impl ComputePlugin for Vecs {
         if end == 0 {
             return Ok(());
         }
+        context.announce("Holders", start..end);
         for chunk in write_chunks(range) {
             let rows = sources.collect(chunk.start, chunk.end);
             let spots = spot.collect_range_at(chunk.start, chunk.end);

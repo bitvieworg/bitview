@@ -1,6 +1,7 @@
-use std::time::Duration;
+use std::{ops::Range, time::Duration};
 
 use bitview_exit::Exit;
+use tracing::info;
 use vecdb::Database;
 
 use crate::Progress;
@@ -8,6 +9,10 @@ use crate::Progress;
 /// How long compaction waits after an update, off its save path: the next block often lands
 /// first and reuses the freed space.
 const COMPACTION_DELAY: Duration = Duration::from_secs(5);
+
+/// An update with more blocks than this to compute is catching up. Low with debug assertions, so that the regtest gate's
+/// short chain goes the way mainnet does.
+pub const CATCH_UP_BLOCKS: u32 = if cfg!(debug_assertions) { 400 } else { 10_000 };
 
 /// Shared control state for one complete plugin-composition update.
 #[derive(Clone, Copy)]
@@ -27,6 +32,14 @@ impl<'a> UpdateContext<'a> {
 
     pub const fn progress(self) -> &'a Progress {
         self.progress
+    }
+
+    /// Says what is about to be computed, for a step that logs nothing until its end: from zero it takes up to minutes,
+    /// and a silent wait reads as a hang. Nothing is said of the few blocks of a normal update.
+    pub fn announce(self, what: &str, blocks: Range<usize>) {
+        if blocks.len() > CATCH_UP_BLOCKS as usize {
+            info!("{what}: computing {} blocks", blocks.len());
+        }
     }
 
     /// Schedules deferred compaction as a background task, unless the database has nothing to

@@ -21,7 +21,7 @@ pub use plugin_id::PluginId;
 pub use plugin_set::{BootstrapAction, ComputePluginSet, PluginSet};
 pub use progress::Progress;
 pub use storage::PluginStorage;
-pub use update_context::UpdateContext;
+pub use update_context::{CATCH_UP_BLOCKS, UpdateContext};
 
 /// The [`ComputePlugin`] items every database-backed plugin repeats: its `Dependencies` type and
 /// the database its computation syncs and compacts (`self.$db`).

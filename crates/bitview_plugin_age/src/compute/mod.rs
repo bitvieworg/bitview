@@ -55,6 +55,7 @@ impl Vecs {
                 context.exit(),
             )?
             .start;
+        context.announce("Ages", start..inputs.len);
         let live = live.filter(|live| live.version == inputs.version);
         Ok(AgeConsumer {
             context,

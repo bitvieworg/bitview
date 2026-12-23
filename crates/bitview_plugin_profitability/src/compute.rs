@@ -48,6 +48,7 @@ impl Vecs {
                 context.exit(),
             )?
             .start;
+        context.announce("Profitability", start..inputs.len);
         let live = live.filter(|live| live.version == inputs.version);
         Ok(ProfitabilityConsumer {
             context,

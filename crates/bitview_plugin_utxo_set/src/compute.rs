@@ -47,6 +47,8 @@ impl ComputePlugin for Vecs {
                  answers after it; stopped before then, it goes on at the next start",
                 start - from
             );
+        } else {
+            context.announce("UTXO set", start..end);
         }
         let _lock = exit.lock();
         // From zero, or laying the snapshots out again, this takes half a minute under the guard, so

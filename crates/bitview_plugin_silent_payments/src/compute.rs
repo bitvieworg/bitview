@@ -44,6 +44,7 @@ impl ComputePlugin for Vecs {
             return Ok(());
         }
         let scan_start = start.max(TAPROOT_ACTIVATION);
+        context.announce("Silent payments", scan_start..end);
         let (txin_start, key_hint) = if scan_start < end {
             let txin_start = inputs
                 .first_txin_index

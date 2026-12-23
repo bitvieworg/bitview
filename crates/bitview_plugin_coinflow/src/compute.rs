@@ -85,6 +85,8 @@ impl Vecs {
             return Ok(());
         }
 
+        context.announce("Coinflow", range.clone());
+
         let genesis_timestamp = timestamps
             .collect_one(Height::ZERO)
             .expect("timestamps cover the nonempty range");
