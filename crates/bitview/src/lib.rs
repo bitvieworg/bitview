@@ -321,7 +321,7 @@ where
                     let audit_start = Instant::now();
                     if let Some(capture) = capture.take() {
                         let age = capture.age;
-                        match query.sync(|q| q.indexed_audit_block(best)) {
+                        match query.sync(|q| q.indexed_audit_block(best, &capture)) {
                             Ok(block) => if let Some(audit) = capture.compare(&block) {
                                 let committed = audits.commit(&audit).or_else(|error| {
                                     warn!(%error, hash = %best, "block audit write failed; verifying pair before retry");

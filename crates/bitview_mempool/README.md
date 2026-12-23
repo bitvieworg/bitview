@@ -4,10 +4,12 @@ Live Bitcoin mempool state, projected blocks, and fee recommendations.
 
 `audit` records this server's live block expectation. Pin `ReadOnlyMempool::capture_audit` when
 the node first reports a new tip; publish the chain update before comparing with the exact
-candidate's indexed rows and committing through `AuditStore`. Capture and comparison use no
-Bitcoin RPC, template checker, or block decode. A capture must extend its published anchor and
-come from a successful observation at most 15 seconds old. Unchanged successful cycles refresh
-that monotonic age; failed cycles do not, and an explicit Core reload revokes availability.
+candidate and committing through `AuditStore`. The candidate is the block's indexed rows, with
+what the transactions the captured pool lacks spend, read from their bytes. Capture and
+comparison use no Bitcoin RPC or template checker. A capture must extend its published anchor
+and come from a successful observation at most 15 seconds old. Unchanged successful cycles
+refresh that monotonic age; failed cycles do not, and an explicit Core reload revokes
+availability.
 
 Audits retain only the four summary numbers and classified difference lists, never whole
 templates or matched transactions. The summary and difference share one exit-guarded ingestion;

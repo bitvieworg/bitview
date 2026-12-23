@@ -63,12 +63,16 @@ All notable changes to Bitview will be documented in this file.
   written before 17 November 2026, which hold no method: `bitviewd_latency` counts them as malformed.
 - `bitview_mempool`, `bitview_rpc`, `bitview_query`, `bitview_plugin_indexer`: the prevout resolver
   `Mempool::start_with` takes returns a `std::collections::HashMap` (was `RapidHashMap`), as do `rpc_resolver`,
-  `Query::indexer_prevout_resolver`, `Indexer::prevouts` and `Client::get_tx_outs`; `audit::MinedBlock::spends` is
-  one too (was `FxHashMap`).
+  `Query::indexer_prevout_resolver`, `Indexer::prevouts` and `Client::get_tx_outs`.
 - `bitview_mempool` no longer publishes what only `mmpl` used: `ReadOnlyState::txids` (use `txids_json`), `entry` and
   `PublishedEntry` (use `transaction`), `removal` and `TxRemoval` (use `rbf_for_tx`, and the blocks for what was mined).
 - `mmpl`: a transaction that left because an ancestor was replaced leaves as `vanished` (was `replaced`, by the
   ancestor's replacer), as does one mined more than 24 blocks back from a new tip.
+- `bitview_query`: `Query::indexed_audit_block` takes the capture it is compared with. `bitview_mempool`:
+  `MinedBlock::spends` is `unpooled_spends`, a `std::collections::HashMap` of only what the transactions the captured
+  pool lacks spend. Gone, unused:
+  `LazyOutPointVec::collect_raw_range_at` (`bitview_plugin_indexer`) and `OutPoint::is_not_coinbase`
+  (`bitview_primitives`).
 
 #### Server routes
 
@@ -193,6 +197,9 @@ All notable changes to Bitview will be documented in this file.
   connection that has taken nothing for 4.5 seconds is closed instead of after 45. Twelve such clients refused 5 of 560
   requests, now none. Only then can a reader slower than 144 KiB/s be cut too.
 - The server reads the finished `blk*.dat` files instead of mapping them. Bitcoin Core must still keep them all.
+- A new block's audit no longer looks up where each output the block spends came from, a read of old data that took
+  0.4 s for a median block and up to 4.9, with the next update waiting. It reads only the block's transactions the
+  mempool lacked. The audits are unchanged.
 
 ### Fixes
 
