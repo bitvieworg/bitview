@@ -1,10 +1,10 @@
-use std::ops::Deref;
+use std::{ops::Deref, sync::Arc};
 
 use bitview_api::{HeightOrDate, TimePeriod, UtxoChanges, UtxoOrigins, UtxoSet, UtxoSetDiff};
 use bitview_primitives::{Bitcoin, Date, Height, Index, Sats};
 use bytes::Bytes;
 use serde_json::to_writer;
-use statedb::{Amount, BlockDiff, Reader, View};
+use statedb::{Amount, BlockDiff, Reader, State, View};
 
 use super::{ResolvedPoint, json, mining::start_height};
 use crate::{Error, OptionData, Query, Result};
@@ -104,14 +104,20 @@ impl UtxoSetPoint {
         Ok(self.view.reader(usize::from(self.pin.lengths().height))?)
     }
 
-    /// The set after block `last`, as the JSON of `UtxoSet`: its origins by creation height, or
-    /// summed by the period of `index` (one `Index::is_period` holds for) that height is in.
-    pub fn set_json(&self, q: &Query, index: Option<Index>) -> Result<Bytes> {
+    /// The set after block `last`.
+    pub(super) fn state(&self) -> Result<Arc<State>> {
         // At the tip, borrows the published state rather than cloning it.
         let state = self.reader()?.state_shared_at(usize::from(self.last) + 1)?;
         if state.hash() != *self.hash {
             return Err(Error::updating());
         }
+        Ok(state)
+    }
+
+    /// The set after block `last`, as the JSON of `UtxoSet`: its origins by creation height, or
+    /// summed by the period of `index` (one `Index::is_period` holds for) that height is in.
+    pub fn set_json(&self, q: &Query, index: Option<Index>) -> Result<Bytes> {
+        let state = self.state()?;
         let (counts, sats, total) = (state.counts(), state.sats(), state.total());
         let Some(index) = index else {
             return self.set_body(total, None, counts, sats);

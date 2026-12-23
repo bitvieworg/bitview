@@ -12,12 +12,13 @@ In short, since v2026.12.4:
 
 - **If you only visit the site:** the pages look the same. Studio can chart the new series, and the Changes page
   ([/changes/](https://bitview.space/changes/)) says what to ask instead of more former series names.
-- **New, in the API (no page shows the new routes yet):** what each payment in a block sent, and what kinds of notes the
-  block carried; what to pay now to be in a block within the hour or within the day, and how soon each of many fee rates
-  would get in; where the coins of a block or a day went, by type of output; a series' highest and lowest rows; an
-  address's history from its first payment on. New series, which you can chart in Studio: the longest wait for a block,
-  the profit and the loss taken on bitcoin that had not moved for a year or longer, and, day by day, the Stack page's
-  buying rule and the lows of the 2018, 2022 and 2026 bear markets (worked out with hindsight, not advice).
+- **New, in the API (no page shows the new routes yet):** how much bitcoin matches a rule of your own, by when it last
+  moved and the price then; what each payment in a block sent, and what kinds of notes the block carried; what to pay
+  now to be in a block within the hour or within the day, and how soon each of many fee rates would get in; where the
+  coins of a block or a day went, by type of output; a series' highest and lowest rows; an address's history from its
+  first payment on. New series, which you can chart in Studio: the longest wait for a block, the profit and the loss
+  taken on bitcoin that had not moved for a year or longer, and, day by day, the Stack page's buying rule and the lows
+  of the 2018, 2022 and 2026 bear markets (worked out with hindsight, not advice).
 - **Better and faster:** more older series names and links say what to ask instead, an AI assistant whose answer is too
   large is told what else to ask, and long address histories, price distributions and new blocks make you wait less.
 - **If your program reads the API,** these change without an error:
@@ -72,6 +73,14 @@ In short, since v2026.12.4:
 
 ### API
 
+- `GET /api/coins?where=age >= 210 and paid > 2 * price&at=2022-06-18` (escaped, as `curl --data-urlencode` does) adds
+  up every bitcoin unspent after a block or a day that matches a rule of your own: over `age` (days since the coin last
+  moved), `paid` (the dollar price then), `price` (the price at the block asked about) and `block` (the height it last
+  moved at). It answers the matching BTC, its share of all bitcoin, the average price paid, and its cost, worth and
+  profit. Exact, from the list of unspent outputs, at any block since the first; no age or price band has to exist
+  beforehand. `paid` is 0 for coins that last moved before the first price, 16 August 2010: what a rule has no answer
+  for, such as `price / paid` there, is in none of the sums and is given as `undecided_btc`. Asked at a block before
+  that day, its dollar values are null.
 - `GET /api/fees/now`: for a payment of 140 vbytes (a small one) made now, at each of a few dozen fee rates at most: the
   projected block it would be in, what is ahead of it and, for the next three blocks only, in how many minutes it should
   be in one. For a payment already waiting, ask `GET /api/tx/{txid}/progress`. For a moment after a new block it answers
@@ -118,6 +127,11 @@ In short, since v2026.12.4:
   it picks out days of the week or hours of the day. On periods shorter than a day, `argmax` and `argmin` give the row's
   `time`, as on days they give its `date`. A formula refused for its many rows is told how to read them in several
   calls, and that a series' highest or lowest rows ever are at `/api/series/{series}/{index}/ranking`.
+- Formulas (`/api/series/compute`, the `compute` tool) take `and` and `or` between comparisons:
+  `count(price_close > 50000 and tx_count > 500000)`. The products written until now mean the same. With a null on one
+  side, `or` is true where the other side is, and `and` false where the other side is false.
+- A formula with a date in it, such as `2020-05-11`, is refused, in `/api/series/compute` too: it was read as a
+  subtraction, 2004. For a day, write its first block's height. With spaces (`2020 - 5 - 11`) it still subtracts.
 - A range that starts after the latest block says so: `/api/series/{series}/{index}/table` and `/api/series/compute` add a
   `note` with that block's height and time. Before, they answered no rows, `null` or 0, and nothing else.
 - `/api/mempool/price`, gone since v0.13.0, answers again, the same as `/api/oracle/price`: Bitview's own estimate of
@@ -185,6 +199,8 @@ In short, since v2026.12.4:
 
 The tools an AI assistant uses to read Bitview.
 
+- A new tool, `coins`, answers the same as `/api/coins` above: how much bitcoin matches a rule on age and price paid. It
+  takes no `skip`: its answer is never cut.
 - `get_address` takes `order`, as the address's history above. Its `limit` now applies to whole transactions too (`txs`
   and `mempool`, up to 50), not only to `history`: 50 transactions of a busy address can be more than the 2 MiB one call
   reads. An address with too many unspent outputs to list is answered with a pointer to `history`. `order` is for

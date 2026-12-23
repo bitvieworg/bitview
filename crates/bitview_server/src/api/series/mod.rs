@@ -603,8 +603,8 @@ pub(super) fn add_routes(router: ApiRouter<AppState>) -> ApiRouter<AppState> {
             .description(&format!("The result of a formula over series, such as `market_cap / realized_cap`, computed by the server: one \
                 value, or one per row. It reads the series, by their ids from `GET /api/series/search`, at one index and \
                 over one range (rows selected as `GET /api/series/{{series}}/{{index}}` selects them). Row by row: \
-                numbers, `+ - * / ^`, comparisons `< > <= >= == !=` (true or false; arithmetic reads true as 1; they \
-                don't chain: `(a < x) * (x < b)` is true where both hold), `abs`, `log`, `log10`, `sqrt`, `exp`, `min(a, \
+                numbers, `+ - * / ^`, comparisons `< > <= >= == !=` (true or false; arithmetic reads true as 1) \
+                joined by `and` and `or`, `abs`, `log`, `log10`, `sqrt`, `exp`, `min(a, \
                 b)`, `max(a, b)`, `mod(a, b)` (what is left of `a` divided by `b`), `sma(x, n)`, `lag(x, n)`, `change(x, n)` (`n` rows back; earlier rows are read for \
                 them), `cumsum(x)` (from the range's start), `cummax(x)` and `cummin(x)` (the highest or lowest since \
                 the series began). Or one value over the range: `sum`, `mean`, `median`, `min`, `max`, `first`, `last`, \

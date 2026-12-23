@@ -100,6 +100,17 @@ impl Error {
         Self::StateUpdating(Updating::here())
     }
 
+    /// A request the caller can fix, closed with one that works.
+    pub(crate) fn with_example(self, example: &str) -> Self {
+        match self {
+            Self::InvalidParam(message) => Self::InvalidParam(format!("{message}. Example: {example}")),
+            Self::LimitExceeded(message) => {
+                Self::LimitExceeded(format!("{message}. Example: {example}").into())
+            }
+            error => error,
+        }
+    }
+
     /// Another process holds the database open: transient, never a reason to delete data.
     pub fn is_lock_error(&self) -> bool {
         matches!(self, Self::Lower(error) if error.is_lock_error())

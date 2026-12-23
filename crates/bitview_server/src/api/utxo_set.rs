@@ -6,8 +6,8 @@ use axum::{
     response::{IntoResponse, Response},
 };
 use bitview_primitives::{BlockHashPrefix, Index};
-use bitview_query::{Result as QueryResult, UtxoSetPoint};
-use bitview_api::{HeightOrDate, UtxoSet, UtxoSetDiff, UtxoSetFlows};
+use bitview_query::{CoinRule, Formula, Result as QueryResult, UtxoSetPoint};
+use bitview_api::{Coins, CoinsSelection, HeightOrDate, UtxoSet, UtxoSetDiff, UtxoSetFlows};
 use schemars::JsonSchema;
 use serde::Deserialize;
 use serde_json::to_vec;
@@ -17,6 +17,7 @@ use crate::{
     Error,
     answer::{Answer, Content, JSON},
     api::tags,
+    error::Result,
     extended::TransformResponseExtended,
     gates::Gate,
     params::{Empty, HeightOrDateParam},
@@ -72,6 +73,13 @@ impl AppState {
     }
 }
 
+/// A wrong rule is refused before it waits.
+async fn serve_coins(state: AppState, headers: &HeaderMap, params: CoinsSelection) -> Result<Response> {
+    let rule = state.query.sync(|q| CoinRule::parse(q, params.rule))?;
+    let build = move |q: &bitview_query::Query, point: &UtxoSetPoint| point.coins_json(q, rule);
+    Ok(state.respond_utxo_set_point(headers, state.utxo_set(), params.at, "a".to_owned(), build).await)
+}
+
 pub(super) fn add_routes(router: ApiRouter<AppState>) -> ApiRouter<AppState> {
     router.api_route("/api/utxo-set", get_with(
         async |headers: HeaderMap, Query(query): Query<UtxoSetQuery>, RequestState(state): RequestState| {
@@ -124,5 +132,21 @@ pub(super) fn add_routes(router: ApiRouter<AppState>) -> ApiRouter<AppState> {
                 own `returned`, plus every type's `to` for it, plus `coinbase` for it (`op_return_value` for `op_return`). A closed \
                 day always gives the same answer; the last day is its blocks so far.")
             .json_response::<UtxoSetFlows>().not_modified().not_found(),
+    )).api_route("/api/coins", get_with(
+        async |headers: HeaderMap, Query(params): Query<CoinsSelection>, RequestState(state): RequestState| -> Response {
+            serve_coins(state, &headers, params).await.into_response()
+        },
+        |op| op.id("get_coins").tag(tags::UTXO_SET).summary("Coins that match a rule")
+            .description(&format!("How much bitcoin matches a rule of your own, by when it last moved and the price then, at any block or \
+                day. A rule compares, for each coin still unspent, {}. `age >= 210 and paid > 2 * price` is the coins \
+                that haven't moved for 210 days and are worth less than half of what was paid. In profit is `paid < \
+                price`, in loss `paid > price`, every coin `age >= 0`. `paid` is 0 for coins that last moved before \
+                the first price, 16 August 2010. It is a formula as `GET /api/series/compute` \
+                takes: numbers, `+ - * / ^`, comparisons `< > <= >= == !=`, `and`, `or`, parentheses, `abs`, `log`, \
+                `log10`, `sqrt`, `exp`, `min(a, b)`, `max(a, b)` and `mod(a, b)`. Returns the rule and the block with the matching \
+                BTC, its share of all bitcoin, the average price paid, its cost, worth and profit in dollars, the number \
+                of outputs, and `undecided_btc`: the BTC the rule has no answer for, such as where it divides by a \
+                price of 0, in none of the sums. For a share of a group, ask twice and divide. A rule takes {}.", CoinRule::fields(), Formula::rule_bounds()))
+            .json_response::<Coins>().not_modified().not_found(),
     ))
 }

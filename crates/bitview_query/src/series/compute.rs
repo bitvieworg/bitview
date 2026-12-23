@@ -1,6 +1,6 @@
-//! Formulas over series (`/api/series/compute`): a Pratt parser into a small tree, evaluated a
-//! column at a time over the rows a [`ResolvedQuery`] pins, each bound a public server needs
-//! checked before the work it bounds.
+//! Formulas over named columns: a Pratt parser into a small tree, evaluated a column at a time, each
+//! bound a public server needs checked before the work it bounds. The names are series ids, over the
+//! rows a [`ResolvedQuery`] pins (`/api/series/compute`), or a coin's fields ([`Formula::rule`]).
 
 use std::fmt;
 
@@ -30,16 +30,21 @@ const DECIMAL_SERIES_READ: usize = 40;
 /// at most `rows × (series + depth)` f64 are held, and `series + depth` is at most `terms + 1`,
 /// each term costing at least one.
 const MAX_WORK: usize = 3_000_000;
+/// What a rule may cost a coin, in [`row_cost`] units. It runs over every block, close to a million,
+/// whatever it costs, and only this bounds the total: 32 is 3.5 times the example in the docs (9) and
+/// still takes one `^`.
+const MAX_RULE_COST: usize = 32;
 
+/// A call of `/api/series/compute` that works.
 const EXAMPLE: &str =
     "formula=count(price_close < realized_price)&index=day1&start=2024-01-01&end=2025-01-01";
 
 fn invalid(message: impl fmt::Display) -> Error {
-    Error::InvalidParam(format!("{message}. Example: {EXAMPLE}"))
+    Error::InvalidParam(message.to_string())
 }
 
 fn over(message: impl fmt::Display) -> Error {
-    Error::LimitExceeded(format!("{message}. Example: {EXAMPLE}").into())
+    Error::LimitExceeded(message.to_string().into())
 }
 
 /// A parsed formula: what it reads and how far back.
@@ -54,7 +59,13 @@ pub struct Formula {
 }
 
 impl Formula {
+    /// A formula over series.
     pub fn parse(text: &str) -> Result<Self> {
+        Self::read(text).map_err(|error| error.with_example(EXAMPLE))
+    }
+
+    /// Its errors close with no example: the caller knows what the names stand for.
+    fn read(text: &str) -> Result<Self> {
         if text.len() > MAX_FORMULA_BYTES {
             return Err(over(format!(
                 "The formula is {} bytes, over the {MAX_FORMULA_BYTES} one call takes",
@@ -87,10 +98,38 @@ impl Formula {
         })
     }
 
+    /// A formula evaluated a chunk of rows at a time ([`Query::holds`]): each row by itself, at no
+    /// more than [`MAX_RULE_COST`] a row. Its errors close with no example.
+    #[cfg(feature = "full-api")]
+    pub(crate) fn rule(text: &str) -> Result<Self> {
+        let rule = Self::read(text)?;
+        if let Some(name) = rule.root.across_rows() {
+            return Err(invalid(format!(
+                "`{name}` looks across rows, and a rule at one coin at a time, with + - * / ^, comparisons, `and`, `or`, abs, log, log10, sqrt, exp, min(a, b), max(a, b) and mod(a, b)"
+            )));
+        }
+        if rule.row_work > MAX_RULE_COST {
+            return Err(over(format!(
+                "The rule costs {} a coin, over the {MAX_RULE_COST} one call takes: each number, field and operation costs 1 except {}",
+                rule.row_work,
+                costs()
+            )));
+        }
+        Ok(rule)
+    }
+
+    /// The bounds one rule takes, as the coins route's description states them.
+    pub fn rule_bounds() -> String {
+        let costs = costs();
+        format!(
+            "{MAX_FORMULA_BYTES} bytes, {MAX_DEPTH} levels of nesting and a cost of {MAX_RULE_COST} a coin, where each \
+             number, field and operation costs 1 except {costs}"
+        )
+    }
+
     /// The bounds one call takes, as the route's description states them.
     pub fn bounds() -> String {
-        let costs: Vec<_> = ROW_COSTS.iter().map(|(op, cost)| format!("{op} {cost}")).collect();
-        let costs = costs.join(", ");
+        let costs = costs();
         format!(
             "{MAX_FORMULA_BYTES} bytes, {MAX_NODES} terms, {MAX_DEPTH} levels of nesting, {MAX_SERIES} series, \
              and {MAX_WORK} units of work: rows read (earlier rows windows need included) × the formula's cost per row, \
@@ -116,7 +155,7 @@ impl Formula {
         }
         let index = params
             .index
-            .ok_or_else(|| invalid("`index` is needed when the formula names a series"))?;
+            .ok_or_else(|| invalid("`index` is needed when the formula names a series").with_example(EXAMPLE))?;
         let names: Vec<&str> = self.series.iter().map(|name| name.as_str()).collect();
         Ok(Some(SeriesSelection {
             series: SeriesList::from(names),
@@ -146,8 +185,19 @@ impl Query {
             ),
             None => (Frame::default(), None, None),
         };
-        let value = self.eval(&formula.root, &frame)?;
+        let value = self.eval(&formula.root, &frame).map_err(|error| error.with_example(EXAMPLE))?;
         write_answer(value, &frame, index, note)
+    }
+
+    /// `rule` over rows whose `columns` are its names', in its order: 1 where it holds, 0 where it
+    /// doesn't, NaN where a value it reads is missing.
+    #[cfg(feature = "full-api")]
+    pub(crate) fn holds(&self, rule: &Formula, columns: Vec<Vec<f64>>) -> Result<Vec<f64>> {
+        let frame = Frame { columns, ..Frame::default() };
+        match self.eval(&rule.root, &frame)? {
+            Value::Column(holds, true) => Ok(holds),
+            _ => Err(invalid("A rule is true or false for each coin: compare a field, as in `paid > price`")),
+        }
     }
 
     /// Each bound checked before the read: the answer's rows, then the work.
@@ -157,7 +207,8 @@ impl Query {
             return Err(over(format!(
                 "The answer has {} rows, over the {max_rows} a call returns: reduce it (count, max, mean, last, ...), narrow the range or use a coarser index",
                 end - start
-            )));
+            ))
+            .with_example(EXAMPLE));
         }
         let from = start.saturating_sub(formula.look_back);
         let rows = end - from;
@@ -291,15 +342,21 @@ fn defined(x: f64) -> f64 {
     if x.is_finite() { x } else { f64::NAN }
 }
 
-/// `f` row by row, in place, null where either side is.
+/// `f` row by row, in place, null where either side is, but for `and` and `or`.
 fn zip(left: Value, right: Value, f: impl Fn(f64, f64) -> f64, typing: Typing) -> Result<Value> {
     let bool = match typing {
         Typing::Number => false,
         Typing::Compare => true,
         Typing::Logical => left.is_bool() && right.is_bool(),
+        Typing::Joined if left.is_bool() && right.is_bool() => true,
+        Typing::Joined => {
+            return Err(invalid("`and` and `or` join comparisons, as in `a > 1 and b < 2`"));
+        }
     };
+    // `and` and `or` settle a null themselves: one side can decide.
+    let settles = matches!(typing, Typing::Joined);
     let f = |a: f64, b: f64| {
-        if a.is_nan() || b.is_nan() {
+        if !settles && (a.is_nan() || b.is_nan()) {
             f64::NAN
         } else {
             defined(f(a, b))
@@ -325,6 +382,16 @@ fn zip(left: Value, right: Value, f: impl Fn(f64, f64) -> f64, typing: Typing) -
             ));
         }
     })
+}
+
+/// True where either side is, whatever the other; null where neither is and one is missing.
+fn or(a: f64, b: f64) -> f64 {
+    if a == 1.0 || b == 1.0 { 1.0 } else { a + b }
+}
+
+/// False where either side is, whatever the other; null where neither is and one is missing.
+fn and(a: f64, b: f64) -> f64 {
+    if a == 0.0 || b == 0.0 { 0.0 } else { a * b }
 }
 
 /// The mean of each row's last `n`, null until `n` rows are present.
@@ -406,6 +473,7 @@ fn read_column(vec: &BoundedVec, name: &SeriesName, from: usize, to: usize) -> R
             "`{name}` holds {} values, not numbers: a formula reads numbers only",
             vec.value_type_name()
         ))
+        .with_example(EXAMPLE)
     })
 }
 
@@ -515,6 +583,16 @@ impl Node {
         own + self.args().iter().map(Node::row_work).sum::<usize>()
     }
 
+    /// The first operation reading other rows than the one it answers for.
+    #[cfg(feature = "full-api")]
+    fn across_rows(&self) -> Option<&'static str> {
+        match self {
+            Node::Call { func: Func::Map(_) | Func::Zip(..), args, .. } => args.iter().find_map(Node::across_rows),
+            Node::Call { name, .. } => Some(*name),
+            _ => None,
+        }
+    }
+
     /// Windows' lengths along the deepest path: more than any row needs, never less.
     fn look_back(&self) -> usize {
         let own = match self {
@@ -541,12 +619,13 @@ enum Func {
 }
 
 /// What a row-by-row operation gives: a comparison booleans; `*`, `min` and `max` of two booleans
-/// a boolean (and, and, or), so `count((a > 1) * (b > 2))` counts the rows where both hold.
+/// a boolean (and, and, or), a number otherwise; `and` and `or` a boolean, of booleans only.
 #[derive(Clone, Copy)]
 enum Typing {
     Number,
     Compare,
     Logical,
+    Joined,
 }
 
 #[derive(Clone, Copy, PartialEq)]
@@ -586,6 +665,12 @@ fn modulo(a: f64, b: f64) -> f64 {
     if (a / b).abs() < 2f64.powi(53) { a.rem_euclid(b) } else { f64::NAN }
 }
 
+/// As a bound's text lists them.
+fn costs() -> String {
+    let costs: Vec<_> = ROW_COSTS.iter().map(|(op, cost)| format!("{op} {cost}")).collect();
+    costs.join(", ")
+}
+
 const FUNCTIONS: &[(&str, Func)] = &[
     ("abs", Func::Map(f64::abs)),
     ("log", Func::Map(f64::ln)),
@@ -616,21 +701,23 @@ const FUNCTIONS: &[(&str, Func)] = &[
 fn binary(symbol: &str) -> Option<(u8, u8, fn(f64, f64) -> f64, Typing)> {
     use Typing::*;
     Some(match symbol {
-        "<" => (1, 2, |a, b| f64::from(a < b), Compare),
-        ">" => (1, 2, |a, b| f64::from(a > b), Compare),
-        "<=" => (1, 2, |a, b| f64::from(a <= b), Compare),
-        ">=" => (1, 2, |a, b| f64::from(a >= b), Compare),
-        "==" => (1, 2, |a, b| f64::from(a == b), Compare),
-        "!=" => (1, 2, |a, b| f64::from(a != b), Compare),
-        "+" => (3, 4, |a, b| a + b, Number),
-        "-" => (3, 4, |a, b| a - b, Number),
-        "*" => (5, 6, |a, b| a * b, Logical),
-        "/" => (5, 6, |a, b| a / b, Number),
-        "^" => (9, 8, f64::powf, Number),
+        "or" => (1, 2, or, Joined),
+        "and" => (3, 4, and, Joined),
+        "<" => (5, 6, |a, b| f64::from(a < b), Compare),
+        ">" => (5, 6, |a, b| f64::from(a > b), Compare),
+        "<=" => (5, 6, |a, b| f64::from(a <= b), Compare),
+        ">=" => (5, 6, |a, b| f64::from(a >= b), Compare),
+        "==" => (5, 6, |a, b| f64::from(a == b), Compare),
+        "!=" => (5, 6, |a, b| f64::from(a != b), Compare),
+        "+" => (7, 8, |a, b| a + b, Number),
+        "-" => (7, 8, |a, b| a - b, Number),
+        "*" => (9, 10, |a, b| a * b, Logical),
+        "/" => (9, 10, |a, b| a / b, Number),
+        "^" => (13, 12, f64::powf, Number),
         _ => return None,
     })
 }
-const PREFIX_BP: u8 = 7;
+const PREFIX_BP: u8 = 11;
 
 #[derive(Clone, Copy, PartialEq)]
 enum Token<'a> {
@@ -649,6 +736,8 @@ impl fmt::Display for Token<'_> {
     }
 }
 
+/// Operators spelled as words, in either case.
+const WORDS: [&str; 2] = ["and", "or"];
 const SYMBOLS: [&str; 14] = ["<=", ">=", "==", "!=", "<", ">", "+", "-", "*", "/", "^", "(", ")", ","];
 
 fn tokenize(text: &str) -> Result<Vec<Token<'_>>> {
@@ -659,6 +748,15 @@ fn tokenize(text: &str) -> Result<Vec<Token<'_>>> {
         let len = if byte.is_ascii_whitespace() {
             1
         } else if byte.is_ascii_digit() || byte == b'.' {
+            // It would be read as a subtraction: `2020-05-11` is 2004.
+            if let [a, b, c, d, b'-', e, f, b'-', g, h, ..] = *rest.as_bytes()
+                && [a, b, c, d, e, f, g, h].iter().all(u8::is_ascii_digit)
+            {
+                return Err(invalid(format!(
+                    "`{}` is a date, and a formula takes numbers: for a day, its first block's height",
+                    &rest[..10]
+                )));
+            }
             let len = number_len(rest.as_bytes());
             let number = &rest[..len];
             let x = number.parse().map_err(|_| invalid(format!("`{number}` is not a number")))?;
@@ -666,7 +764,9 @@ fn tokenize(text: &str) -> Result<Vec<Token<'_>>> {
             len
         } else if byte.is_ascii_alphabetic() || byte == b'_' {
             let len = rest.bytes().take_while(|b| b.is_ascii_alphanumeric() || *b == b'_').count();
-            tokens.push(Token::Name(&rest[..len]));
+            let name = &rest[..len];
+            let word = WORDS.into_iter().find(|word| name.eq_ignore_ascii_case(word));
+            tokens.push(word.map_or(Token::Name(name), Token::Symbol));
             len
         } else if let Some(symbol) = SYMBOLS.into_iter().find(|symbol| rest.starts_with(symbol)) {
             tokens.push(Token::Symbol(symbol));
@@ -674,7 +774,7 @@ fn tokenize(text: &str) -> Result<Vec<Token<'_>>> {
         } else {
             let character = rest.chars().next().expect("a byte is left");
             return Err(invalid(format!(
-                "`{character}` (character {at}) has no meaning in a formula, which takes numbers, series ids, + - * / ^, comparisons < > <= >= == != and function calls"
+                "`{character}` (character {at}) has no meaning in a formula, which takes numbers, names, + - * / ^, comparisons < > <= >= == !=, `and`, `or` and function calls"
             )));
         };
         at += len;
@@ -740,7 +840,7 @@ impl<'a> Parser<'a> {
             if matches!(typing, Typing::Compare) {
                 if compared {
                     return Err(invalid(format!(
-                        "Comparisons don't chain: for `a < x {symbol} b` write `(a < x) * (x {symbol} b)`, true where both hold"
+                        "Comparisons don't chain: for `a < x {symbol} b` write `a < x and x {symbol} b`"
                     )));
                 }
                 compared = true;

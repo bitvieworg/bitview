@@ -56,6 +56,7 @@ pub(super) enum Kind {
     Mempool,
     Mining,
     Distribution,
+    Coins,
     Compute,
     Api,
 }
@@ -231,7 +232,7 @@ const POOL: [Part; 3] = [
 ];
 
 /// As `tools/list` sends them.
-pub static TOOLS: [Tool; 11] = [
+pub static TOOLS: [Tool; 12] = [
     Tool {
         name: "search",
         title: "Search Bitview",
@@ -454,13 +455,40 @@ pub static TOOLS: [Tool; 11] = [
         kind: Kind::Distribution,
     },
     Tool {
+        name: "coins",
+        title: "Add up the coins that match a rule",
+        description: "Bitcoin: Add up all bitcoin unspent `at` a block or at the end of a UTC day that match a rule you \
+                      write, over when each coin last moved and the market price then. The rule's fields: `age` (days \
+                      since the coin last moved), `paid` (dollar price when it last moved), `price` (dollar price `at` \
+                      the moment asked about) and `block` (the height it last moved at). Join comparisons with `and`, \
+                      `or` and parentheses; + - * / work on fields. In profit is `paid < price`, in loss `paid > \
+                      price`, every coin `age >= 0`. `paid` is 0 for coins that last moved before the first price, \
+                      16 August 2010. Returns the matching bitcoin, its share of all bitcoin, the \
+                      average price paid, and its cost, worth and profit in dollars. Any age or price bound works, so \
+                      use it whenever a question's group isn't a ready-made series. For a share of a group, ask twice \
+                      and divide.",
+        arguments: &[&[
+            optional("where", Shape::Text, "The rule, e.g. `age >= 210 and paid > 2 * price`.")
+                .required()
+                .passed_as(&["where"]),
+            optional(
+                "at",
+                Shape::Point,
+                "A block height, or a date `YYYY-MM-DD` (the day's last block). The latest block when absent.",
+            )
+            .passed_as(&["at"]),
+        ]],
+        example: r#"{"where": "age >= 210 and paid > 2 * price", "at": "2022-06-18"}"#,
+        kind: Kind::Coins,
+    },
+    Tool {
         name: "compute",
         title: "Compute a formula over series",
         description: "Bitcoin: Evaluate a formula over series ids from `search`, on the server, on one index and \
                       range (as `get_series` selects rows; with no range, a row-by-row formula answers the latest row \
                       and a reduction reads the whole series). Row by row: numbers, + - * / ^, comparisons < > <= >= == \
-                      != (true or false; arithmetic reads true as 1), abs, log, log10, sqrt, exp, min(a, b), max(a, \
-                      b), mod(a, b) (what is left of a divided by b, never negative), sma(x, n), lag(x, n), change(x, n) (n rows back; earlier rows are read for them), cumsum(x) \
+                      != (true or false; arithmetic reads true as 1) joined by `and` and `or`, abs, log, log10, sqrt, exp, \
+                      min(a, b), max(a, b), mod(a, b) (what is left of a divided by b, never negative), sma(x, n), lag(x, n), change(x, n) (n rows back; earlier rows are read for them), cumsum(x) \
                       (from the range's start), cummax(x) and cummin(x) (the highest or lowest since the series \
                       began). Or reduce the range to one value: sum, mean, median, max, min, first, last, count (rows \
                       present and not false, so `count(x > 3)` counts the rows where it holds), argmax or argmin (the \
@@ -631,7 +659,7 @@ impl Tool {
             Kind::Block | Kind::Transaction | Kind::Address | Kind::Mempool | Kind::Mining => {
                 format!("{} {UNITS}", self.description)
             }
-            Kind::Fetch | Kind::Distribution | Kind::Api => self.description.to_owned(),
+            Kind::Fetch | Kind::Distribution | Kind::Coins | Kind::Api => self.description.to_owned(),
         }
     }
 
@@ -716,7 +744,7 @@ impl Tool {
             Kind::Mempool => "`include` one part at a time",
             Kind::Mining => "`include` one part at a time, or take a shorter `period`",
             Kind::Distribution => "take `agg` `log100`, or `at` one block in place of a day",
-            Kind::Api => "narrow its arguments, where it has any that do",
+            Kind::Coins | Kind::Api => "narrow its arguments, where it has any that do",
         }
     }
 
@@ -745,6 +773,7 @@ impl Tool {
             Kind::Mempool => get_mempool(state, args).await,
             Kind::Mining => get_mining(state, args).await,
             Kind::Distribution => get_distribution(state, args).await,
+            Kind::Coins => coins(state, args).await,
             Kind::Compute => compute(state, args).await,
             Kind::Api => read_api(state, args).await,
         }
@@ -1777,6 +1806,18 @@ async fn get_distribution(state: &Call<'_>, args: &Args) -> Result<String, Failu
         page: Some(page),
         source: vec![path.clone()],
         data: path,
+        ..Answer::new(answer)
+    }
+    .render(state)
+    .await
+}
+
+async fn coins(state: &Call<'_>, args: &Args) -> Result<String, Failure> {
+    let (data, answer) = state.read_raw("get_coins", &args.parameters()).await?;
+    Answer {
+        height: AsOf::read(&answer),
+        source: vec![data.clone()],
+        data,
         ..Answer::new(answer)
     }
     .render(state)
