@@ -4,7 +4,7 @@ Zero-dependency JavaScript/TypeScript client for the [Bitview](https://bitview.s
 
 Bitview is a free, open-source Bitcoin data server: on-chain metrics, blocks, mempool and mining data, with charts and an API, at [bitview.space](https://bitview.space) or beside your own Bitcoin Core node.
 
-[npm](https://www.npmjs.com/package/bitview-client) | [API Reference](https://github.com/bitvieworg/bitview/blob/main/docs/bitview-client/globals.md) | [Source](https://github.com/bitvieworg/bitview/tree/main/modules/bitview-client)
+[npm](https://www.npmjs.com/package/bitview-client) | [HTTP API](https://bitview.space/api/) | [Source](https://github.com/bitvieworg/bitview/tree/main/modules/bitview-client)
 
 AI clients can use the same API through the official stateless, read-only MCP
 endpoint at [bitview.space/mcp](https://bitview.space/mcp). No authentication
@@ -77,6 +77,18 @@ const csv = await client.getSeriesBulk({
 
 `date` is served at `day1` and longer periods; `timestamp` (Unix seconds) also
 at `height` and at periods shorter than a day.
+
+Every answer also has `indexes()`, `entries()` and `toMap()`, and iterates as
+`[position, value]` pairs. `client.indexToDate(index, i)` and
+`client.dateToIndex(index, date)` turn a position into a date and back.
+
+`client.getAddressPayloadHashPrefixMatches(type, payload, nibbles)` looks up an
+address without telling the server which one it is. `type` is the address's kind and
+`payload` the bytes it encodes. The method hashes those bytes on your side and sends
+only the first `nibbles` hex digits of the hash. The answer lists up to 100 addresses
+whose hash starts with those digits, and `truncated` says whether there are more.
+
+A failed request throws a `BitviewError`, with the server's `status` and `code`.
 
 A value is `null` where it is missing (mostly a period before the first block) or
 undefined (a NaN, or a ratio over zero). The types say exactly where:

@@ -159,6 +159,8 @@ All notable changes to Bitview will be documented in this file.
   with a 400 naming the date form, and so is an `end` that reads as a date without dashes (20090103 to 20991231):
   `start=20261220` and `start=1700000000` answered no rows, and `end=20240101` every row, as if it were the data.
   Any other `end` still caps the range, so a Unix time as `end` alone still answers every row.
+- The clients' generated reference pages (`docs/bitview-client`, `packages/bitview_client/DOCS.md`) leave the
+  repository, and their READMEs link to https://bitview.space/api/, naming the clients' own methods.
 - The API's description says there is no push, and how to ask again cheaply: `If-None-Match`, answered 304 while
   nothing changed.
 - The JavaScript client's `get` takes `within`: for how many milliseconds after the call a failed request may be

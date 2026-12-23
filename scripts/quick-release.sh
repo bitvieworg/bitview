@@ -110,23 +110,6 @@ if [ "$RESUME_RELEASE" = false ]; then
     cd "$ROOT_DIR/packages/bitview_client"
     uv build
     echo ""
-
-    echo "=== Generating docs ==="
-    echo ""
-
-    echo "--- JavaScript ---"
-    "$SCRIPT_DIR/js-docs.sh"
-    echo ""
-
-    echo "--- Python ---"
-    "$SCRIPT_DIR/python-docs.sh"
-    echo ""
-
-    cd "$ROOT_DIR"
-    DOCS=(docs/bitview-client packages/bitview_client/DOCS.md)
-    git add -- "${DOCS[@]}"
-    git commit -m "docs: update generated docs" -- "${DOCS[@]}" || echo "No doc changes to commit"
-    echo ""
 fi
 
 echo "=== Rust release ==="

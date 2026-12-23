@@ -6,7 +6,7 @@ Bitview is a free, open-source Bitcoin data server: on-chain metrics, blocks, me
 
 Requires Python 3.9+.
 
-[PyPI](https://pypi.org/project/bitview-client/) | [API Reference](https://github.com/bitvieworg/bitview/blob/main/packages/bitview_client/DOCS.md) | [Source](https://github.com/bitvieworg/bitview/tree/main/packages/bitview_client)
+[PyPI](https://pypi.org/project/bitview-client/) | [HTTP API](https://bitview.space/api/) | [Source](https://github.com/bitvieworg/bitview/tree/main/packages/bitview_client)
 
 AI clients can use the same API through the official stateless, read-only MCP
 endpoint at [bitview.space/mcp](https://bitview.space/mcp). No authentication
@@ -70,6 +70,19 @@ print(csv)
 
 `date` is served at `day1` and longer periods; `timestamp` (Unix seconds) also
 at `height` and at periods shorter than a day.
+
+Every answer also has `indexes()`, `items()` and `to_dict()`, iterates as
+`(position, value)` pairs, and converts with `to_pandas()` or `to_polars()`.
+`client.index_to_date(index, i)` and `client.date_to_index(index, date)` turn a
+position into a date and back.
+
+`client.get_address_payload_hash_prefix_matches(type, payload, nibbles)` looks up an
+address without telling the server which one it is. `type` is the address's kind and
+`payload` the bytes it encodes. The method hashes those bytes on your side and sends
+only the first `nibbles` hex digits of the hash. The answer lists up to 100 addresses
+whose hash starts with those digits, and `truncated` says whether there are more.
+
+A failed request raises a `BitviewError`, with the server's `status` and `code`.
 
 A value is `None` where it is missing (mostly a period before the first block) or
 undefined (a NaN, or a ratio over zero). The type hints say exactly where:
