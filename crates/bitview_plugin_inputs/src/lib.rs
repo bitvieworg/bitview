@@ -36,7 +36,7 @@ pub struct Vecs<M: StorageMode = Rw> {
     spends: M::WriteOnly<Spends>,
 
     /// Number of transaction inputs, excluding coinbase inputs.
-    #[traversable(lead = "Inputs: how many coins were spent.")]
+    #[traversable(lead = "Inputs: how many coins were spent.", unit = "Transaction inputs, without the miners' reward transactions.")]
     pub count: PerBlockFullFromCumulative<Count16, M>,
     /// Transaction-input rate, excluding coinbase inputs.
     #[traversable(lead = "Inputs per second.")]

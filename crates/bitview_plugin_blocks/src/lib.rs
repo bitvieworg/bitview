@@ -54,7 +54,7 @@ pub struct Vecs<M: StorageMode = Rw> {
     /// Number of indexed blocks: the cumulative count is height plus one because
     /// genesis is included, and rolling sums count the blocks in each supported
     /// trailing window.
-    #[traversable(lead = "Blocks: how many were mined.")]
+    #[traversable(lead = "Blocks: how many were mined.", unit = "Blocks.")]
     count: LazyCumulativeRolling<Count>,
     interval: IntervalVecs<M>,
     /// Serialized block size in bytes, including witness data: its 80-byte header,

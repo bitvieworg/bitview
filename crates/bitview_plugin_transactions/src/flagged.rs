@@ -45,7 +45,7 @@ impl<T, V> Copy for Totals<'_, T, V> {}
 pub struct TxCount<M: StorageMode = Rw> {
     #[deref]
     #[deref_mut]
-    #[traversable(flatten)]
+    #[traversable(flatten, unit = "Transactions.")]
     pub count: PerBlockCumulativeRolling<Count, M>,
     /// Their share of all transactions, coinbase included.
     #[traversable(lead = "Transactions of one kind, share: the share of all transactions that are of one kind.")]

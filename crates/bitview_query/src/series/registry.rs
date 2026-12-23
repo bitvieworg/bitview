@@ -196,6 +196,8 @@ impl<'a> SeriesRegistry<'a> {
             }
             entry.period = period;
             entry.accumulation = accumulation;
+            // A percentage is one, whatever it's a share or a change of.
+            let unit = unit.filter(|_| entry.first().is_none_or(|entry| entry.vec.value_type_name() != "Percent"));
             entry.unit = unit.map(|unit| interned_units.entry(unit).or_insert_with(|| Arc::from(unit)).clone());
             entry.window = window;
             entry.statistic = statistic;

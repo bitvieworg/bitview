@@ -19,7 +19,7 @@ use crate::{
 #[derive(Clone, Traversable)]
 pub struct PoolVecs {
     /// Blocks attributed to the pool.
-    #[traversable(lead = "Blocks found by a pool: how many blocks a mining pool found.")]
+    #[traversable(lead = "Blocks found by a pool: how many blocks a mining pool found.", unit = "Blocks.")]
     pub block_count: LazyCumulativeRolling<Count>,
     /// Share of all blocks attributed to the pool: from genesis through the represented block
     /// (`cumulative`) or over a trailing window.

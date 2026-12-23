@@ -77,18 +77,18 @@ pub struct ImportContext<'a> {
 #[derive(Traversable)]
 pub struct AddressVecs<M: StorageMode = Rw> {
     /// Addresses that hold at least one unspent output at the represented block.
-    #[traversable(lead = "Funded addresses: how many hold bitcoin.")]
+    #[traversable(lead = "Funded addresses: how many hold bitcoin.", unit = "Addresses.")]
     pub funded: CountWithDeltas<M>,
     /// Previously seen addresses that hold no unspent outputs at the represented
     /// block.
-    #[traversable(lead = "Empty addresses: used before, holding nothing now.")]
+    #[traversable(lead = "Empty addresses: used before, holding nothing now.", unit = "Addresses.")]
     pub empty: StoredCount<State, M>,
     /// All previously seen addresses, funded or empty.
-    #[traversable(lead = "Total addresses: all ever used, funded or empty.")]
+    #[traversable(lead = "Total addresses: all ever used, funded or empty.", unit = "Addresses.")]
     pub total: LazyPerBlock<Count, RunningTotal>,
     /// Addresses first observed in each block: the increase in the total address
     /// count.
-    #[traversable(lead = "New addresses: seen for the first time.")]
+    #[traversable(lead = "New addresses: seen for the first time.", unit = "Addresses.")]
     pub new: NewAddressCount,
     pub activity: ActivityVecs<M>,
     /// Mean balance of a funded address: the supply held by the addresses divided

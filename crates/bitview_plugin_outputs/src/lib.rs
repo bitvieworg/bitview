@@ -50,7 +50,7 @@ pub struct Vecs<M: StorageMode = Rw> {
     #[traversable(flatten)]
     pub spent: SpentVecs<M>,
     /// Number of transaction outputs, including coinbase outputs.
-    #[traversable(lead = "Outputs: how many were created.")]
+    #[traversable(lead = "Outputs: how many were created.", unit = "Transaction outputs, the miners' reward transactions included.")]
     pub count: PerBlockFullFromCumulative<Count32, M>,
     /// Transaction-output rate, including coinbase outputs.
     #[traversable(lead = "Outputs per second.")]
