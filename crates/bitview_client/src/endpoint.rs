@@ -68,13 +68,7 @@ impl<T, D: DeserializeOwned> SeriesEndpoint<T, D> {
 
     /// Take n items from the selected start (the first n without one).
     pub fn take(mut self, n: usize) -> Self {
-        match self.end {
-            // The server gives `end` precedence over `limit`: narrow the end instead.
-            Some(end) => {
-                self.end = Some(end.min(self.start.unwrap_or(0).saturating_add(signed(n))))
-            }
-            None => self.limit = Some(n),
-        }
+        self.limit = Some(n);
         self
     }
 

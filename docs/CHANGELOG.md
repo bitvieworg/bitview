@@ -171,6 +171,9 @@ All notable changes to Bitview will be documented in this file.
   and says why when it's opened by hand, and MCP's `search` no longer offers it. Nothing stored is recomputed.
 - A busy server's log file keeps every line: each level may write 1,000 lines a second, where the cap of 100 dropped about
   one request in ten on a server answering more than that.
+- Rust client: `take(n)` sets the request’s `limit` and leaves the range’s end alone. A `skip` after it keeps its count
+  (`range(0..100).take(3).skip(10)` asked for nothing and now answers 3 values), and a later `take` replaces an
+  earlier one.
 - The pages' reader: a time limit counts only while nothing arrives, starting again at each piece of an answer. A page no
   longer waits for good on an answer that stalls partway, and the error names the address.
 - An empty page of `/api/address/{address}/txs/chain/{after_txid}`, asked for while `after_txid` waits in the mempool, has
