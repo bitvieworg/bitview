@@ -103,7 +103,8 @@ pub struct Vecs<M: StorageMode = Rw> {
     #[traversable(
         wrap = "groups/antpool",
         rename = "block_count",
-        lead = "Blocks of AntPool's group: how many blocks were found by AntPool and the pools that share AntPool's block templates."
+        lead = "Blocks of AntPool's group: how many blocks were found by AntPool and the pools that share AntPool's block templates.",
+        unit = "Blocks."
     )]
     antpool_group: CumulativeRolling<Count, M>,
     /// Blocks whose coinbase tag holds `Sv2/` in any letter case, as MARA Pool's first did at height
@@ -112,7 +113,8 @@ pub struct Vecs<M: StorageMode = Rw> {
     #[traversable(
         wrap = "stratum_v2",
         rename = "tagged_block_count",
-        lead = "Stratum V2 blocks: how many blocks were tagged by a pool as mined over Stratum V2."
+        lead = "Stratum V2 blocks: how many blocks were tagged by a pool as mined over Stratum V2.",
+        unit = "Blocks."
     )]
     stratum_v2_tagged: PerBlockCumulativeRolling<Count, M>,
 }

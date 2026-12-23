@@ -32,18 +32,18 @@ pub struct PoolVecs {
     /// Transaction fees of the pool's blocks.
     fees: PoolFees,
     /// The pool's blocks holding only their coinbase transaction.
-    #[traversable(lead = "A pool's empty blocks: how many blocks a mining pool found that hold no transaction but the one paying the pool.")]
+    #[traversable(lead = "A pool's empty blocks: how many blocks a mining pool found that hold no transaction but the one paying the pool.", unit = "Blocks.")]
     pub empty_block_count: LazyCumulativeRolling<Count>,
     /// The pool's blocks whose coinbase nLockTime is the height minus 1 and whose sequence isn't
     /// final: BIP-54's rule.
-    #[traversable(lead = "A pool's blocks following BIP-54: how many of a mining pool's blocks follow BIP-54's rule on the coinbase locktime.")]
+    #[traversable(lead = "A pool's blocks following BIP-54: how many of a mining pool's blocks follow BIP-54's rule on the coinbase locktime.", unit = "Blocks.")]
     bip54_coinbase_locktime_block_count: LazyCumulativeRolling<Count>,
     /// The pool's blocks whose coinbase has a nonzero nLockTime.
-    #[traversable(lead = "A pool's blocks with a coinbase locktime: how many of a mining pool's blocks set a locktime on the coinbase transaction.")]
+    #[traversable(lead = "A pool's blocks with a coinbase locktime: how many of a mining pool's blocks set a locktime on the coinbase transaction.", unit = "Blocks.")]
     nonzero_coinbase_locktime_block_count: LazyCumulativeRolling<Count>,
     /// Non-coinbase transactions in the pool's blocks paying a fee whose own fee divided by their
     /// virtual size is under 0.1 sat/vB (zero-fee ones are not counted).
-    #[traversable(lead = "A pool's lowest-fee transactions: how many transactions paying under 0.1 sat/vB a mining pool put in blocks.")]
+    #[traversable(lead = "A pool's lowest-fee transactions: how many transactions paying under 0.1 sat/vB a mining pool put in blocks.", unit = "Transactions.")]
     fee_rate_under_0p1_sat_vb_tx_count: LazyCumulativeRolling<Count>,
     /// Estimated hash rate over a trailing window, in hashes per second: the pool's share of the
     /// window's blocks times the network hash-rate estimate for the same window.

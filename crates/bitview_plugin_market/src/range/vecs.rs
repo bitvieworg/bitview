@@ -11,11 +11,13 @@ pub struct Vecs<M: StorageMode = Rw> {
     /// window, including the represented block. Windows start no earlier than the
     /// first exchange price (block 74,641); null before it.
     #[traversable(lead = "Lowest price of a period: the lowest price bitcoin fell to within the period, in US dollars.")]
+    #[traversable(statistic = Said("The lowest"))]
     pub min: PriceMinMaxVecs<M>,
     /// Maximum block-level Bitcoin spot price in a trailing monotonic-time
     /// window, including the represented block. Windows start no earlier than the
     /// first exchange price (block 74,641); null before it.
     #[traversable(lead = "Highest price of a period: the highest price bitcoin reached within the period, in US dollars.")]
+    #[traversable(statistic = Said("The highest"))]
     pub max: PriceMinMaxVecs<M>,
     pub(super) extrema: M::WriteOnly<[Retained<ExtremaWindow<Cents>>; 3]>,
 }

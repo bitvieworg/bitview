@@ -1,11 +1,10 @@
 use std::sync::Arc;
 
 use bitview_api::SeriesInfo;
-#[cfg(feature = "full-api")]
-use bitview_primitives::Accumulation;
 use bitview_primitives::{Index, SeriesName};
 #[cfg(feature = "full-api")]
-use bitview_traversable::{Blocks, Statistic, Window};
+use bitview_traversable::Statistic;
+use bitview_traversable::{Blocks, Window};
 
 use super::{SeriesRegistry, series::Series};
 
@@ -13,7 +12,8 @@ use super::{SeriesRegistry, series::Series};
 pub struct ResolvedSeriesInfo<'a> {
     series: &'a Series<'a>,
     value_type: &'static str,
-    unit: Option<&'a Arc<str>>,
+    /// What is measured, before [`Self::unit`] says how.
+    measure: Option<&'a Arc<str>>,
 }
 
 impl SeriesRegistry<'_> {
@@ -23,11 +23,11 @@ impl SeriesRegistry<'_> {
     ) -> Option<ResolvedSeriesInfo<'_>> {
         let series = self.series(series.as_str())?;
         let value_type = series.first()?.vec.value_type_name();
-        let unit = series.unit.as_ref().or_else(|| self.units.get(value_type));
+        let measure = series.unit.as_ref().or_else(|| self.units.get(value_type));
         Some(ResolvedSeriesInfo {
             series,
             value_type,
-            unit,
+            measure,
         })
     }
 }
@@ -45,10 +45,9 @@ impl ResolvedSeriesInfo<'_> {
         self.series.period.map_or(Blocks::All, |rule| rule.blocks)
     }
 
-    /// What each of its values is taken over; `None` for one that [`Self::blocks`] alone says.
-    pub(crate) fn window(&self) -> Option<Window> {
-        let is_total = self.series.accumulation == Accumulation::Cumulative;
-        self.series.window.or(is_total.then_some(Window::Chain))
+    /// What its values measure, by itself, for a text that says the rest.
+    pub(crate) fn measure(&self) -> Option<&Arc<str>> {
+        self.measure
     }
 
     /// Which figure of its window's blocks each of its values is; `None` for what they make together.
@@ -58,10 +57,28 @@ impl ResolvedSeriesInfo<'_> {
 }
 
 impl ResolvedSeriesInfo<'_> {
-    /// What its values measure and, in a row of a period, how the period's blocks make one.
+    /// What each of its values is taken over; `None` for one that its rows' own blocks say.
+    pub(crate) fn window(&self) -> Option<Window> {
+        self.series.window()
+    }
+
+    /// What its values measure and, for a figure of several blocks, which one: `Transactions. Change over 30 days.`
+    fn unit(&self) -> Option<String> {
+        Some(self.series.unit(self.measure?))
+    }
+
+    /// Its unit and what a row of `index` holds: how a period's blocks make one, or that a block's is its own. One served by
+    /// block alone has no period's rule to tell it by, and a block's median time is of eleven: its unit says all there is.
     pub(crate) fn row_unit(&self, index: Index) -> String {
-        let rule = self.series.period.filter(|_| index.is_period()).map(|rule| rule.row_sentence());
-        let parts = [self.unit.map(ToString::to_string), rule];
+        let rule = if index == Index::Height {
+            self.series.period.map(|rule| {
+                let is_its_own = self.window().is_none() && rule.blocks == Blocks::All;
+                if is_its_own { "Each row: that block alone." } else { "Each row: the value at that block." }.to_owned()
+            })
+        } else {
+            self.series.period.filter(|_| index.is_period()).map(|rule| rule.row_sentence())
+        };
+        let parts = [self.unit(), rule];
         parts.into_iter().flatten().collect::<Vec<_>>().join(" ")
     }
 
@@ -71,7 +88,7 @@ impl ResolvedSeriesInfo<'_> {
             indexes: self.series.indexes().collect(),
             nullable: self.series.nullable().collect(),
             value_type: self.value_type.into(),
-            unit: self.unit.cloned(),
+            unit: self.unit().map(Arc::from),
             accumulation: self.series.accumulation,
             aliases: self.series.aliases.to_vec(),
         }

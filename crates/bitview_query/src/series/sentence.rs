@@ -85,6 +85,7 @@ impl Query {
         let resolved = self.resolve_series_info(series).ok_or_else(|| self.missing_series_error(series))?;
         let (is_priced, blocks) = (resolved.is_priced(), resolved.blocks());
         let (window, statistic) = (resolved.window(), resolved.statistic());
+        let measure = resolved.measure().cloned();
         let info = resolved.into_info();
         let null_rows = entry.null_rows;
 
@@ -123,7 +124,7 @@ impl Query {
             height,
             meaning: info.description.map(|text| text.split("\n\n").next().unwrap_or_default().into()),
             value_type: info.value_type,
-            unit: info.unit,
+            unit: measure,
             index,
             row,
             time,
@@ -157,6 +158,8 @@ impl Display for Figure {
                 Statistic::Median => f.write_str(" for the median block"),
                 Statistic::Percentile(percent) => write!(f, " for the block at the {percent}th percentile"),
                 Statistic::Average => f.write_str(" per block on average"),
+                // (Its meaning says so.)
+                Statistic::Change | Statistic::Said(_) => Ok(()),
             }?;
         }
         if written.is_some() && self.window.is_none() && self.index.is_period() {

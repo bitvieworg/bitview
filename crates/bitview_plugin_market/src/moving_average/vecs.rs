@@ -41,7 +41,7 @@ pub struct Vecs<M: StorageMode = Rw> {
     #[traversable(
         lead = "Exponential moving average: an average of past daily closes in which recent ones count the most."
     )]
-    #[traversable(client = "Ema")]
+    #[traversable(client = "Ema", statistic = Said("The exponential average of the daily closes"))]
     pub(crate) ema: Periods<StoredAverage<M>>,
 }
 

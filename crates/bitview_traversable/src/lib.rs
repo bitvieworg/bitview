@@ -64,8 +64,8 @@ pub enum Window {
     Chain,
 }
 
-/// Which figure of its window's blocks each of a series' values is, where it is one block's or an
-/// average, not what they make together (a sum, a change, a share, a ratio of sums).
+/// Which figure of its window's blocks each of a series' values is, where it is one block's, an
+/// average or a change, not what they make together (a sum, a share, a ratio of sums).
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum Statistic {
     Lowest,
@@ -74,13 +74,17 @@ pub enum Statistic {
     Percentile(u8),
     /// Each block counted once.
     Average,
+    /// The last block's, less the one just before the window.
+    Change,
+    /// Another, in words that a unit can end with (`"The lowest"`); its description says it whole.
+    Said(&'static str),
 }
 
 /// A piece of a series' metadata, from a field on its path: a piece of its description, how its
 /// blocks make a period (`#[traversable(period = State)]`), a unit (`#[traversable(unit = "..")]`),
 /// for a series without periods an accumulation (`#[traversable(accumulation = Flow)]`), a window
 /// (`#[traversable(window = Days(365))]`, or `window = None` where a field under one with a window
-/// is of its row's block alone), a statistic (`#[traversable(statistic = Median)]`), or `Priced`,
+/// is of its row's block alone), a statistic (`#[traversable(statistic = Median)]`, or `None` likewise), or `Priced`,
 /// where its value type is wrong about it: whether its values rest on the BTC/USD price
 /// (`#[traversable(priced)]`, `#[traversable(priced = false)]`). Of each but the description, the
 /// nearest one on its path is the series' own.
@@ -93,7 +97,7 @@ pub enum MetadataFragment {
     /// than one kind of quantity (dollars are an amount, or a price per bitcoin).
     Unit(&'static str),
     Window(Option<Window>),
-    Statistic(Statistic),
+    Statistic(Option<Statistic>),
     /// No type and no build can tell that a new series forgot it: `priced-check` can (every series,
     /// synced with two made-up prices; one that differs rests on the price).
     Priced(bool),
@@ -152,7 +156,7 @@ pub fn split_metadata(fragments: &[MetadataFragment]) -> Metadata {
             MetadataFragment::Accumulation(declared) => metadata.accumulation = declared,
             MetadataFragment::Unit(declared) => metadata.unit = Some(declared),
             MetadataFragment::Window(declared) => metadata.window = declared,
-            MetadataFragment::Statistic(declared) => metadata.statistic = Some(declared),
+            MetadataFragment::Statistic(declared) => metadata.statistic = declared,
             MetadataFragment::Priced(priced) => metadata.priced = Some(priced),
             MetadataFragment::Also { .. } => debug_assert!(false, "a series' fragments are its own"),
         }

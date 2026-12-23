@@ -8,7 +8,7 @@ use vecdb::{Rw, StorageMode};
 pub struct Vecs<M: StorageMode = Rw> {
     /// Running all-time high of the Bitcoin spot price through the represented
     /// block. Null before the first exchange price (block 74,641, August 2010).
-    #[traversable(lead = "All-time high: the highest price yet.")]
+    #[traversable(lead = "All-time high: the highest price yet.", statistic = Said("The highest yet"))]
     pub high: Price<PerBlock<Cents, State, M>>,
     /// Bitcoin spot price divided by its running all-time high, minus one. Zero
     /// marks an all-time high; negative values measure the drawdown below it.

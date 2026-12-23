@@ -36,7 +36,7 @@ struct FieldModel<'a> {
     window: Option<ProcMacro2TokenStream>,
     /// Which figure of its window's blocks every value under the field is, a `Statistic`, unless one nearer them
     /// declares its own.
-    statistic: Option<Expr>,
+    statistic: Option<ProcMacro2TokenStream>,
     /// Whether every series under the field rests on the BTC/USD price, unless one nearer them says otherwise.
     priced: Option<bool>,
     /// A last sentence for each series under the field whose id holds the first string.
@@ -132,12 +132,13 @@ fn declared_variant(value: &Expr, expected: &str) -> Result<Expr> {
     }
 }
 
-/// A declared window: a `Window`, or `None`.
-fn declared_window(value: &Expr) -> Result<ProcMacro2TokenStream> {
-    let window = declared_variant(value, "expected a `Window`, such as `Days(365)`, or `None`")?;
-    Ok(match &window {
+/// A declared variant of `kind`, a type of `bitview_traversable`, or `None`.
+fn declared_or_none(value: &Expr, kind: &str, example: &str) -> Result<ProcMacro2TokenStream> {
+    let variant = declared_variant(value, &format!("expected a `{kind}`, such as `{example}`, or `None`"))?;
+    let kind = Ident::new(kind, Span::call_site());
+    Ok(match &variant {
         Expr::Path(path) if path.path.is_ident("None") => quote! { ::std::option::Option::None },
-        _ => quote! { ::std::option::Option::Some(::bitview_traversable::Window::#window) },
+        _ => quote! { ::std::option::Option::Some(::bitview_traversable::#kind::#variant) },
     })
 }
 
@@ -200,10 +201,11 @@ fn parse_field(index: usize, field: &Field) -> Result<FieldModel<'_>> {
                 set_once(&mut model.priced, value.value, &name_value.path)?;
             }
             Meta::NameValue(name_value) if name_value.path.is_ident("window") => {
-                set_once(&mut model.window, declared_window(&name_value.value)?, &name_value.path)?;
+                let window = declared_or_none(&name_value.value, "Window", "Days(365)")?;
+                set_once(&mut model.window, window, &name_value.path)?;
             }
             Meta::NameValue(name_value) if name_value.path.is_ident("statistic") => {
-                let statistic = declared_variant(&name_value.value, "expected a `Statistic`, such as `Median`")?;
+                let statistic = declared_or_none(&name_value.value, "Statistic", "Median")?;
                 set_once(&mut model.statistic, statistic, &name_value.path)?;
             }
             Meta::List(list) if list.path.is_ident("also") => {
@@ -267,7 +269,7 @@ fn parse_field(index: usize, field: &Field) -> Result<FieldModel<'_>> {
             _ => {
                 return Err(Error::new_spanned(
                     meta,
-                    "expected `skip`, `flatten`, `hidden`, `priced`, `priced = false`, `also(\"..\", \"..\")`, `rename = \"..\"`, `wrap = \"..\"`, `client = \"..\"`, `lead = \"..\"` or a constant, `unit = \"..\"`, `period = Word`, `window = Days(..)`, `window = Chain`, `window = None`, `statistic = Variant` or `accumulation = Variant`",
+                    "expected `skip`, `flatten`, `hidden`, `priced`, `priced = false`, `also(\"..\", \"..\")`, `rename = \"..\"`, `wrap = \"..\"`, `client = \"..\"`, `lead = \"..\"` or a constant, `unit = \"..\"`, `period = Word`, `window = Days(..)`, `window = Chain`, `window = None`, `statistic = Variant`, `statistic = None` or `accumulation = Variant`",
                 ));
             }
         }
@@ -411,9 +413,7 @@ fn with_metadata_fragments(field: &FieldModel, collect: ProcMacro2TokenStream) -
             quote! { ::bitview_traversable::MetadataFragment::Window(#window) }
         }))
         .chain(field.statistic.as_ref().map(|statistic| {
-            quote! {
-                ::bitview_traversable::MetadataFragment::Statistic(::bitview_traversable::Statistic::#statistic)
-            }
+            quote! { ::bitview_traversable::MetadataFragment::Statistic(#statistic) }
         }))
         .chain(field.priced.map(|priced| quote! { ::bitview_traversable::MetadataFragment::Priced(#priced) }))
         .chain(field.also.iter().map(|(id, text)| {

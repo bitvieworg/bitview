@@ -198,7 +198,9 @@ impl<'a> SeriesRegistry<'a> {
             entry.accumulation = accumulation;
             // A percentage is one, whatever it's a share or a change of.
             let unit = unit.filter(|_| entry.first().is_none_or(|entry| entry.vec.value_type_name() != "Percent"));
-            entry.unit = unit.map(|unit| interned_units.entry(unit).or_insert_with(|| Arc::from(unit)).clone());
+            entry.unit = unit.map(|unit| {
+                interned_units.entry(unit.to_owned()).or_insert_with(|| Arc::from(unit)).clone()
+            });
             entry.window = window;
             entry.statistic = statistic;
             entry.priced = priced;
@@ -228,7 +230,10 @@ impl<'a> SeriesRegistry<'a> {
                 .get(name)
                 .unwrap_or_else(|| panic!("Catalog leaf {name} has no series"));
             leaf.leaf.accumulation = series.accumulation;
-            leaf.leaf.unit.clone_from(&series.unit);
+            leaf.leaf.unit = series.unit.as_ref().map(|measure| {
+                let unit = series.unit(measure);
+                interned_units.entry(unit).or_insert_with_key(|unit| Arc::from(unit.as_str())).clone()
+            });
             let missing = series.missing().filter(|index| leaf.leaf.indexes.contains(index)).collect::<Vec<_>>();
             leaf.leaf.nullable.extend(&missing);
             leaf.missing.extend(missing);

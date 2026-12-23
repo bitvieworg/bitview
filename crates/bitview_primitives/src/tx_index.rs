@@ -6,8 +6,8 @@ use serde::{Deserialize, Serialize};
 #[cfg(feature = "storage")]
 use vecdb::Pco;
 
-/// Chain-wide transaction index (0 = the genesis coinbase). For an
-/// in-block position, use `BlockTxIndex` instead.
+/// Chain-wide transaction index (0 = the genesis coinbase).
+// `BlockTxIndex` is the position in a block.
 #[derive(
     Debug,
     PartialEq,

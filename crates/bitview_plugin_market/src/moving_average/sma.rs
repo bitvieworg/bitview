@@ -11,7 +11,7 @@ use super::{periods::SmaPeriods, vecs::StoredAverage};
 #[derive(Traversable)]
 #[traversable(client = "Ema")]
 pub(crate) struct SmaVecs<M: StorageMode = Rw> {
-    #[traversable(flatten)]
+    #[traversable(flatten, statistic = Said("The average of the daily closes"))]
     pub periods: SmaPeriods<StoredAverage<M>>,
     /// Mayer Multiple: Bitcoin spot price divided by its 200-day simple moving
     /// average, computed from cent-precision prices; null until the average's 200 days
@@ -28,6 +28,7 @@ pub(crate) struct SmaVecs<M: StorageMode = Rw> {
 pub(crate) struct PiCycle {
     /// The 111-day simple moving average, as the other averages are computed.
     #[traversable(lead = "111-day average: the price, averaged over 111 days.")]
+    #[traversable(window = Days(111), statistic = Said("The average of the daily closes"))]
     pub sma_111d: Price<LazyPerBlock<Cents, State>>,
     /// Spot price divided by the 111-day average, computed from cent-precision prices: null where
     /// the average is.
@@ -35,6 +36,7 @@ pub(crate) struct PiCycle {
     pub sma_111d_ratio: LazyPerBlock<Multiple, State, PriceRatio>,
     /// The 350-day simple moving average, as the other averages are computed.
     #[traversable(lead = "350-day average: the price, averaged over 350 days.")]
+    #[traversable(window = Days(350), statistic = Said("The average of the daily closes"))]
     pub sma_350d: Price<LazyPerBlock<Cents, State>>,
     /// Spot price divided by the 350-day average, computed from cent-precision prices: null where
     /// the average is.

@@ -29,10 +29,12 @@ where
 {
     /// Absolute change through the represented block from the value just
     /// before a trailing window (zero for a window from genesis).
+    #[traversable(statistic = Change)]
     absolute: Windows<A>,
     /// Relative change through the represented block from the value just
     /// before a trailing window, divided by that value. Undefined (null) when
     /// it is zero, as for a window from genesis.
+    #[traversable(statistic = Change)]
     percent: Windows<LazyDeltaPercentFromHeight<S, B>>,
 }
 
