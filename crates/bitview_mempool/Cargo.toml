@@ -19,8 +19,8 @@ bitview_rpc = { workspace = true }
 bitview_api = { workspace = true }
 bitview_primitives = { workspace = true }
 tracing = { workspace = true }
+hashbrown = { workspace = true }
 lz4_flex = { workspace = true, features = ["checked-decode"] }
-rapidhash = { workspace = true }
 rustc-hash = { workspace = true }
 smallvec = { workspace = true }
 serde = { workspace = true }

@@ -64,13 +64,13 @@ ETag on every `HEAD` request too, but keeps the server's own headers (`Bitview-V
 ```rust,ignore
 use bitview_website::router;
 
-let website_router = router(false);
+let website_router = router(false, None);
 let app = your_api_router.merge(website_router);
 ```
 
 ## Standalone Server
 
-See the `website` example for a complete standalone server with tracing, and other middleware.
+See the `website` example for a standalone server: the router served on port 3110, or 3111 if that is taken, with none of the daemon's middleware.
 
 ```sh
 cargo run -p bitview_website --example website

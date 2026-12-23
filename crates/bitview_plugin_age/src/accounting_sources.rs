@@ -3,7 +3,6 @@ use bitview_compute::{CohortAccounting, collect_age_range};
 use bitview_primitives::CentsSquaredSats;
 use bitview_vecs::CachedSeries;
 use bitview_primitives::{Cents, CentsSats, Height, Sats, Version};
-use rayon::join;
 use vecdb::{AnyVec, LazyVec, ZstdVec};
 
 use crate::Vecs;
@@ -77,74 +76,21 @@ impl AccountingSources<'_> {
             capitals_in_profit,
             capitals_in_loss,
         } = target;
-        join(
-            || {
-                join(
-                    || {
-                        join(
-                            || collect_age_range(&self.supplies, supplies, start, end),
-                            || collect_age_range(&self.loss_supplies, loss_supplies, start, end),
-                        )
-                    },
-                    || {
-                        join(
-                            || collect_age_range(&self.cap_raw, cap_raw, start, end),
-                            || {
-                                collect_age_range(
-                                    &self.capitalized_cap_raw,
-                                    capitalized_cap_raw,
-                                    start,
-                                    end,
-                                )
-                            },
-                        )
-                    },
-                )
-            },
-            || {
-                join(
-                    || {
-                        join(
-                            || {
-                                collect_age_range(
-                                    &self.unrealized_profits,
-                                    unrealized_profits,
-                                    start,
-                                    end,
-                                )
-                            },
-                            || {
-                                collect_age_range(
-                                    &self.unrealized_losses,
-                                    unrealized_losses,
-                                    start,
-                                    end,
-                                )
-                            },
-                        )
-                    },
-                    || {
-                        join(
-                            || {
-                                collect_age_range(
-                                    &self.capitals_in_profit,
-                                    capitals_in_profit,
-                                    start,
-                                    end,
-                                )
-                            },
-                            || {
-                                collect_age_range(
-                                    &self.capitals_in_loss,
-                                    capitals_in_loss,
-                                    start,
-                                    end,
-                                )
-                            },
-                        )
-                    },
-                )
-            },
-        );
+        rayon::scope(|s| {
+            s.spawn(|_| collect_age_range(&self.supplies, supplies, start, end));
+            s.spawn(|_| collect_age_range(&self.loss_supplies, loss_supplies, start, end));
+            s.spawn(|_| collect_age_range(&self.cap_raw, cap_raw, start, end));
+            s.spawn(|_| {
+                collect_age_range(&self.capitalized_cap_raw, capitalized_cap_raw, start, end)
+            });
+            s.spawn(|_| {
+                collect_age_range(&self.unrealized_profits, unrealized_profits, start, end)
+            });
+            s.spawn(|_| collect_age_range(&self.unrealized_losses, unrealized_losses, start, end));
+            s.spawn(|_| {
+                collect_age_range(&self.capitals_in_profit, capitals_in_profit, start, end)
+            });
+            s.spawn(|_| collect_age_range(&self.capitals_in_loss, capitals_in_loss, start, end));
+        });
     }
 }

@@ -526,8 +526,8 @@ dependencies = [
  "bitview_primitives",
  "bitview_rpc",
  "bitview_store",
+ "hashbrown",
  "lz4_flex",
- "rapidhash",
  "rustc-hash",
  "serde",
  "serde_json",
@@ -804,7 +804,6 @@ dependencies = [
  "lz4_flex",
  "memchr",
  "memmap2",
- "rapidhash",
  "rawdb",
  "rayon",
  "rustc-hash",
@@ -1199,7 +1198,6 @@ dependencies = [
  "memchr",
  "parking_lot",
  "quickmatch",
- "rapidhash",
  "rustc-hash",
  "serde",
  "serde_json",
@@ -1236,7 +1234,6 @@ dependencies = [
  "bitview_error",
  "bitview_primitives",
  "parking_lot",
- "rapidhash",
  "serde",
  "serde_json",
  "tracing",
@@ -1360,14 +1357,12 @@ dependencies = [
  "axum",
  "base64",
  "bitview_http",
- "bitview_logger",
  "flate2",
  "rapidhash",
  "serde",
  "serde_json",
  "sha2",
  "tokio",
- "tower-http",
  "tracing",
 ]
 
@@ -1986,7 +1981,6 @@ dependencies = [
  "bitview_mempool",
  "bitview_primitives",
  "bitview_rpc",
- "rustc-hash",
  "serde",
  "serde_json",
 ]
@@ -2621,10 +2615,8 @@ dependencies = [
  "http-body-util",
  "percent-encoding",
  "pin-project-lite",
- "tokio",
  "tower-layer",
  "tower-service",
- "tracing",
 ]
 
 [[package]]

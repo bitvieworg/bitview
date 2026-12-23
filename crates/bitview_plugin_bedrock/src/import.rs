@@ -5,7 +5,7 @@ use bitview_vecs::{
 };
 use bitview_error::Result;
 use bitview_primitives::{Cents, Height, Version};
-use vecdb::{Database, Ident, ReadableBoxedVec, ReadableCloneableVec};
+use vecdb::{Database, Ident, ReadableBoxedVec};
 
 use crate::{
     Earlier, EntryVecs, MeasureId, MeasureVecs, Measures, ModeId, ModeVecs, Modes, Percentiles,
@@ -162,9 +162,6 @@ impl Vecs {
         let this = Self {
             db,
             modes,
-            day_of_height: mappings.height.day1.read_only_boxed_clone(),
-            first_height: mappings.day1.first_height.read_only_boxed_clone(),
-            timestamps: mappings.timestamp.monotonic.read_only_boxed_clone(),
             calibration: None,
             walk: Default::default(),
             walk_scratch: Default::default(),

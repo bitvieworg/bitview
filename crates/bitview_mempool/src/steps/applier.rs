@@ -1,7 +1,6 @@
-use std::sync::Arc;
+use std::{collections::HashSet, sync::Arc};
 
 use bitview_primitives::Txid;
-use rapidhash::RapidHashSet;
 
 use crate::{
     Snapshot, TxRemoval,
@@ -21,7 +20,7 @@ pub fn apply(
     prev_snapshot: &Snapshot,
     diff: PoolDiff,
     confirmed: &Confirmed,
-    held_back: &RapidHashSet<Txid>,
+    held_back: &HashSet<Txid>,
 ) {
     let revision = state.graveyard.revision();
     let PoolDiff { added, removed } = diff;

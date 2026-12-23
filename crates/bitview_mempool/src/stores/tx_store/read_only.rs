@@ -1,11 +1,12 @@
+use std::hash::RandomState;
+
 use bitview_oracle::{HistogramRaw, Tally};
 use bitview_primitives::{Timestamp, Transaction, Txid};
 use bitview_api::MempoolTxSummary;
-use rapidhash::fast::RandomState;
 
 use crate::{
     state::TxEntry,
-    stores::{LivePayments, cow::CowIndexMap},
+    stores::{LivePayments, cow::{CowIndexMap, CowMap}},
 };
 
 use super::TxRecord;
@@ -49,6 +50,12 @@ impl ReadOnlyTxStore {
     /// `txid`'s position in [`Self::records`]'s order, if pooled.
     pub fn position(&self, txid: &Txid) -> Option<usize> {
         self.records.position(txid)
+    }
+
+    /// Every pooled txid's position in [`Self::records`]'s order, shared until either side
+    /// writes.
+    pub fn positions(&self) -> &CowMap<Txid, u32, RandomState> {
+        self.records.positions()
     }
 
     /// The record at `index` in dense storage order, [`Self::records`]'s.

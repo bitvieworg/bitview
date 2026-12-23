@@ -18,7 +18,7 @@ impl Age {
         }
     }
 
-    /// Hours old (for cohort bucket lookup via HOURS_* boundaries)
+    /// Hours old, what the age bands' edges ([`crate::AGE_BOUNDARIES`]) count.
     #[inline]
     pub fn hours(&self) -> usize {
         self.hours

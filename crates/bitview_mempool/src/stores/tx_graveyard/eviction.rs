@@ -1,7 +1,8 @@
 //! Letting go of tombstones: past their retention, then past the memory cap.
 
+use std::collections::HashSet;
+
 use bitview_primitives::Txid;
-use rapidhash::RapidHashSet;
 
 use super::{Kind, Moment, TxGraveyard, TxTombstone, Upkeep};
 
@@ -51,7 +52,7 @@ impl TxGraveyard {
                         .then_some(listed + predecessors.len())
                 });
         let retention = &upkeep.retention;
-        let expected: RapidHashSet<&Txid> = self
+        let expected: HashSet<&Txid> = self
             .tombstones
             .iter()
             .map(|(txid, _)| txid)

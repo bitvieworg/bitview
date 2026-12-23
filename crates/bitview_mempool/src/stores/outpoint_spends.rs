@@ -1,5 +1,6 @@
+use std::hash::RandomState;
+
 use bitview_primitives::{Transaction, Txid, Vin, Vout};
-use rapidhash::fast::RandomState;
 use smallvec::SmallVec;
 
 use crate::stores::{ReadOnlyTxStore, cow::CowMap, tx_store::TxRecord};

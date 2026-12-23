@@ -1,4 +1,7 @@
-use std::cmp::Ordering;
+use std::{
+    cmp::Ordering,
+    collections::HashSet,
+};
 use bitview_primitives::{Sats, Txid, Weight};
 use rustc_hash::{FxHashMap, FxHashSet};
 
@@ -41,11 +44,11 @@ fn chunk<'a>(chunks: &'a mut FxHashMap<u32, Chunk>, pool: &Pool, txid: &Txid) ->
 pub(super) fn compare(capture: &Capture, block: &MinedBlock) -> Audit {
     let pool = capture.state.pool.as_ref().expect("a capture has a pool");
     let graph = &pool.graph;
-    let expected: FxHashSet<_> = graph.block0.iter().map(|r| r.entry.txid).collect();
-    let mined: FxHashSet<_> = block.transactions.iter().skip(1).map(|t| t.txid).collect();
+    let expected: HashSet<_> = graph.block0.iter().map(|r| r.entry.txid).collect();
+    let mined: HashSet<_> = block.transactions.iter().skip(1).map(|t| t.txid).collect();
     let mut chunks = FxHashMap::default();
     let mut diff = Difference::default();
-    let mut conflicts = FxHashSet::default();
+    let mut conflicts = HashSet::new();
     let mut replacers = FxHashSet::default();
     let mut omissions = Vec::new();
     let mut matched = 0u64;

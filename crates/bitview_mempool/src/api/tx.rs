@@ -1,18 +1,15 @@
 use std::{
+    collections::HashSet,
     hash::{BuildHasher, Hash, Hasher, RandomState},
     sync::{Arc, LazyLock},
 };
 
 use bitview_error::Result;
-use bitview_primitives::{BlockHash, TagHasher, TxStatus, Txid, Vin, Vout};
+use bitview_primitives::{TagHasher, TxStatus, Txid, Vin, Vout};
 use bitview_api::TxOutspend;
-use rustc_hash::FxHashSet;
 use serde::Serializer;
 
-use crate::{
-    JsonBody, PendingView, PublishedEntry, PublishedTx, ReadOnlyState, TxRemoval, json,
-    state::Pool,
-};
+use crate::{JsonBody, PendingView, PublishedTx, ReadOnlyState, json, state::Pool};
 
 /// Random per process, mixed into a validator made from a revision counted since start: the
 /// counter restarts from zero, and another server counts its own, so without it a revision could
@@ -20,29 +17,6 @@ use crate::{
 static PROCESS_NONCE: LazyLock<u64> = LazyLock::new(|| RandomState::new().hash_one(0u8));
 
 impl ReadOnlyState {
-    /// Why a transaction left the pool at `tip`, while the graveyard remembers it: `None` for one
-    /// pending or unknown.
-    pub fn removal(&self, txid: &Txid, tip: &BlockHash) -> Result<Option<TxRemoval>> {
-        let state = self.pool()?.at(tip)?;
-        Ok(state.graveyard.get(txid).map(|tomb| tomb.removal))
-    }
-
-    /// A pending transaction's entry facts at `tip` (Core's fee, vsize and first sighting): what
-    /// needs no input resolved.
-    pub fn entry(&self, txid: &Txid, tip: &BlockHash) -> Result<Option<PublishedEntry>> {
-        let state = self.pool()?.at(tip)?;
-        Ok(state.txs.entry(txid).map(|entry| PublishedEntry {
-            fee: entry.fee,
-            vsize: entry.vsize,
-            first_seen: entry.first_seen,
-        }))
-    }
-
-    /// The txid array [`Self::txids_hash`] validates.
-    pub fn txids(&self) -> Result<impl Iterator<Item = &Txid>> {
-        Ok(self.pool()?.txs.txids())
-    }
-
     /// A transaction pending in `view`, from one completed publication: none for one that left
     /// (mined ones the chain answers; evicted, expired or replaced ones are gone). An input not
     /// resolved yet serves its prevout as null (Esplora's form for a coinbase input), as address
@@ -140,7 +114,7 @@ impl ReadOnlyState {
         outspends: &mut [TxOutspend],
         view: &PendingView,
     ) {
-        let mut scanned = FxHashSet::default();
+        let mut scanned = HashSet::new();
         for index in 0..outspends.len() {
             if outspends[index].spent {
                 continue;

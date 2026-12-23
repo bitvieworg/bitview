@@ -6,7 +6,8 @@
 // values from this chain, and asked again after a restart (audits reload at start), whose deterministic answers must
 // match the first walk's; a third walk runs while blocks arrive. After the reorg, the restart and those blocks, the UTXO
 // set, the wallet's balances and the tip's transaction count must be bitcoind's, and so must every height's supply, coin
-// count and transaction count, the supply also being what the halvings alone make it. Any 5xx, dropped answer, hang, changed
+// count and transaction count, the supply also being what the halvings alone make it. After the sync from zero and at each
+// of those three points every series at height must end at the tip. Any 5xx, dropped answer, hang, changed
 // or wrong answer, or panic fails the gate, naming the route.
 //
 //   bun scripts/regtest-gate.mjs [--bitcoind BITCOIND] [--sandbox [--libs DIR]] BITVIEWD [WORKDIR]
@@ -49,8 +50,11 @@ const log = (/** @type {string} */ line) =>
  * bidi override) are spaces, and what is longer than MAX is cut. */
 const plain = (/** @type {string} */ text, max = 300) => text.replace(/[\p{Cc}\p{Cf}]/gu, " ").slice(0, max);
 
-/** Chain length before the reorg. */
+/** Chain length before the reorg: past the blocks from which a build with debug assertions syncs from zero by the bulk
+ * path (bitview_plugin_indexer's CATCH_UP_BLOCKS), as mainnet does. */
 const BLOCKS = 500;
+/** What bitviewd logs when a sync takes it. */
+const BULK_PATH = "Indexer deferring serving stores + h2i for from-zero catch-up";
 const BLOCK_SPACING = 600;
 /** Regtest's subsidy: 50 BTC, halved every 150 blocks (Bitcoin Core's chainparams). */
 const FIRST_SUBSIDY = 50e8;
@@ -92,6 +96,15 @@ function unlistedYear() {
   if (!years.length) throw new Error("no vintage years found in crates/bitview_cohort/src/vintage.rs");
   return Math.max(...years) + 1;
 }
+
+/** `SETTLED_DEPTH`, the deepest reorg the server answers for as built, read from its one definition. */
+function readSettledDepth() {
+  const source = readFileSync(join(repo, "crates/bitview_primitives/src/reorg.rs"), "utf8");
+  const depth = source.match(/^pub const SETTLED_DEPTH: u32 = (\d+);$/m)?.[1];
+  if (!depth) throw new Error("no SETTLED_DEPTH found in crates/bitview_primitives/src/reorg.rs");
+  return Number(depth);
+}
+const settledDepth = readSettledDepth();
 
 const btcDir = join(work, "bitcoind");
 const bvDir = join(work, "bitview");
@@ -346,6 +359,27 @@ async function known(when, tipHeight) {
   log(`${when}: supply, coins and transactions checked at heights 0 to ${tipHeight}`);
 }
 
+/** Series that may hold no row on this chain, by design: no pool is known off mainnet, coins sorted by their price at entry
+ * have none, and Patoshi's blocks are told apart once mainnet's first 70,000 are all there. */
+const NO_ROW_OFF_MAINNET = /^(block_pool$|pool_|stratum_v2_tagged_|entry_|is_patoshi$|patoshi_)/;
+
+/**
+ * Every series at height ends at the tip. A plugin computed before one it reads leaves its series short, and the next
+ * update fills them: only a check made before that update names them. A series in dollars whose plugin has no row says null
+ * for each, and counts as whole: the plugin's counts tell.
+ * @param {string} when
+ */
+async function complete(when) {
+  const rows = (await rpc("getblockcount")) + 1;
+  const leaves = await heightLeaves();
+  await pooled(leaves, async ({ name }) => {
+    const held = await json(`/api/series/${name}/height/len`);
+    if (held !== undefined && held !== rows && !(held === 0 && NO_ROW_OFF_MAINNET.test(name)))
+      failures.add(`${when}: ${name} holds ${held} of ${rows} heights`);
+  });
+  log(`${when}: ${leaves.length} series at height checked to end at the tip`);
+}
+
 /**
  * bitviewd's values against bitcoind's at the tip, each mismatch a failure: the UTXO set's output count and supply,
  * each wallet address's confirmed balance, and the tip block's transaction count. Balances come from scantxoutset,
@@ -377,6 +411,7 @@ async function agreed(when, addresses) {
   const block = await json(`/api/block/${tip}`);
   if (block && block.tx_count !== txs) failures.add(`${when}: /api/block/${tip} counts ${block.tx_count} transactions, bitcoind ${txs}`);
   await known(when, set.height);
+  await complete(when);
 }
 
 /**
@@ -502,6 +537,10 @@ async function seriesLeaves() {
   if (!leaves.length) throw new Error("the series catalog at /api/series has no leaves");
   return leaves;
 }
+
+/** Every series at height, with that index alone. */
+const heightLeaves = async () =>
+  (await seriesLeaves()).filter(({ indexes }) => indexes.includes("height")).map(({ name }) => ({ name, indexes: ["height"] }));
 
 /**
  * Every series at every index it lists, through the bulk route in chunks the server takes (BULK_NAMES, BULK_BYTES):
@@ -734,23 +773,26 @@ async function run() {
   startServer(bvTwoLegDir);
   await until("two-leg bitviewd's /health (leg 2)", SYNC_SECONDS, () => ok("/health"));
   await synced();
-  const heightLeaves = (await seriesLeaves())
-    .filter(({ indexes }) => indexes.includes("height"))
-    .map(({ name }) => ({ name, indexes: ["height"] }));
   const checkedAddresses = [...addresses, ...reuseAddresses];
   /** @type {Request[]} */
   const parityUrls = [
-    ...(await bulkRequests(heightLeaves, times)).map((url) => /** @type {Request} */ (["/api/series/bulk", url, true])),
+    ...(await bulkRequests(await heightLeaves(), times)).map((url) => /** @type {Request} */ (["/api/series/bulk", url, true])),
     ...checkedAddresses.map((addr) => /** @type {Request} */ (["/api/address/{address}", `/api/address/${addr}`, true])),
   ];
   const twoLeg = await ask("two-leg incremental walk", parityUrls, true);
   await stop(/** @type {Bun.Subprocess} */ (server), "bitviewd (two-leg leg 2)");
   rmSync(bvTwoLegDir, { recursive: true, force: true });
 
+  // Only the sync from zero may take the bulk path: with both sides on one path, the comparison says nothing.
+  const twoLegLog = readFileSync(bvLogPath, "utf8");
   startServer();
   await until("bitviewd's /health", SYNC_SECONDS, () => ok("/health"));
   await synced();
+  if (twoLegLog.includes(BULK_PATH)) failures.add("the two-leg sync took the bulk path");
+  if (!readFileSync(bvLogPath, "utf8").slice(twoLegLog.length).includes(BULK_PATH))
+    failures.add(`the sync from zero of ${BLOCKS} blocks didn't take the bulk path: its log lacks "${BULK_PATH}"`);
   log("bitviewd synced from zero");
+  await complete("from zero");
   const fromZero = await ask("from-zero bulk walk", parityUrls, true);
   let parityDiffs = 0;
   for (const url of new Set([...twoLeg.keys(), ...fromZero.keys()])) {
@@ -761,15 +803,15 @@ async function run() {
   }
   log(`${fromZero.size} bulk-vs-two-leg answers compared, ${parityDiffs} differ`);
 
-  // A reorg: the last 6 blocks replaced by 7 others, with payments of their own.
+  // A reorg: the last SETTLED_DEPTH blocks replaced by one more, with payments of their own.
   const height = await rpc("getblockcount");
-  const orphan = await rpc("getblockhash", [height - 5]);
+  const orphan = await rpc("getblockhash", [height - (settledDepth - 1)]);
   await rpc("invalidateblock", [orphan]);
   await spend();
-  for (let i = 0; i < 7; i++) await mine();
+  for (let i = 0; i <= settledDepth; i++) await mine();
   await synced();
   await agreed("after the reorg", checkedAddresses);
-  log(`followed a reorg replacing 6 blocks from ${height - 5}`);
+  log(`followed a reorg replacing ${settledDepth} blocks from ${height - (settledDepth - 1)}`);
   await settleWallet();
 
   // One block mined with the mempool published, in a call of its own (two in one call make no audit), and its audit

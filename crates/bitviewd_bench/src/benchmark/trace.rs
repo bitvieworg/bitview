@@ -12,7 +12,7 @@ use tracing::{
     field::{Field, Visit},
 };
 
-const PROGRESS_PATTERNS: [&str; 2] = ["block ", "chain at "];
+const PROGRESS_PATTERN: &str = "block ";
 
 pub struct TraceMonitor(Mutex<State>);
 
@@ -135,12 +135,10 @@ fn source(target: &str) -> &str {
 }
 
 fn progress(message: &str) -> Option<u64> {
-    PROGRESS_PATTERNS.iter().find_map(|pattern| {
-        let start = message.find(pattern)? + pattern.len();
-        let value = &message[start..];
-        let end = value
-            .find(|character: char| !character.is_ascii_digit())
-            .unwrap_or(value.len());
-        value[..end].parse().ok()
-    })
+    let start = message.find(PROGRESS_PATTERN)? + PROGRESS_PATTERN.len();
+    let value = &message[start..];
+    let end = value
+        .find(|character: char| !character.is_ascii_digit())
+        .unwrap_or(value.len());
+    value[..end].parse().ok()
 }

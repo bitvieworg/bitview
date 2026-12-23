@@ -70,12 +70,15 @@ impl Vecs {
             urpd,
             price,
             indexer,
+            mappings,
             age,
             holders,
             cointime,
             coinflow,
         } = dependencies;
         let prices = &price.spot.cents.height;
+        let day_of_height = &mappings.height.day1;
+        let first_height = &mappings.day1.first_height;
         let cointime_wakefulness = cointime.age_ranges.urpd_weight_readers();
         let age_supplies = age.age_supplies();
         let coinflow_mobility = coinflow.age_ranges.urpd_weight_readers();
@@ -107,8 +110,8 @@ impl Vecs {
         let source_version = inputs.version;
         let rank_version = Version::ONE
             + source_version
-            + self.day_of_height.version()
-            + self.first_height.version();
+            + day_of_height.version()
+            + first_height.version();
         let ranked_days =
             prepare_computed(day_vecs(&mut self.modes), rank_version, usize::MAX, exit)?;
         let range = inputs.prepare(
@@ -130,18 +133,17 @@ impl Vecs {
         // The ranks resume on their own: with the walk, or before it where they are behind (new
         // or reset), observing those blocks without thresholds. They hold every closed day, and
         // the open day's blocks are observed: they're behind only before the day after them.
-        let observed = self
-            .first_height
+        let observed = first_height
             .collect_one(Day1::from(ranked_days + 1))
             .map_or(start, usize::from)
             .min(start);
-        let days = self.prepare_days(observed, end, rank_version, exit)?;
+        let days = self.prepare_days(day_of_height, observed, end, rank_version, exit)?;
         // A day's low needs every block of it observed in turn: the calibration kept from the
         // last update holds the open day's ranks so far, or it starts again at the day's first block.
         let mut calibration = match self.calibration.take() {
             Some(c) if c.end == observed && c.version == source_version && c.day == days.start => c,
             _ => {
-                let day_start = self.first_height.collect_one_at(days.start).data()?;
+                let day_start = first_height.collect_one_at(days.start).data()?;
                 Calibration::from_sources(
                     &loss_shares,
                     day_start.into(),
@@ -152,7 +154,7 @@ impl Vecs {
         };
         // The calibrations follow the stored loss shares alone, so one sequential pass fixes them
         // and the URPD evaluation can walk in parallel.
-        let mut closes = day_closes(&self.first_height, days.clone(), end)
+        let mut closes = day_closes(first_height, days.clone(), end)
             .into_iter()
             .peekable();
         let mut day_ranks = Vec::with_capacity(days.len());
@@ -283,6 +285,7 @@ impl Vecs {
         self.walk_cache = None;
         let history = dependencies.history;
         let prices = &dependencies.price.spot.cents.height;
+        let timestamps = &dependencies.mappings.timestamp.monotonic;
         let supplies = dependencies.age.age_supplies();
         let wakefulness = dependencies.cointime.age_ranges.urpd_weight_sources();
         let mobility = dependencies.coinflow.age_ranges.urpd_weight_sources();
@@ -297,7 +300,7 @@ impl Vecs {
                         &vecs.marks_at_spot_stored,
                     ]
                 })
-                .chain([prices as &dyn AnyVec, &self.timestamps])
+                .chain([prices as &dyn AnyVec, timestamps])
                 .chain(supplies.iter().map(|vec| *vec as &dyn AnyVec))
                 .chain(wakefulness.iter().map(|vec| *vec as &dyn AnyVec))
                 .chain(mobility.iter().map(|vec| *vec as &dyn AnyVec)),
@@ -311,7 +314,7 @@ impl Vecs {
             context.exit(),
         )?;
         let mut entry_supply = mem::take(&mut self.entry_supply);
-        entry_supply.resume(&range, &self.modes, history, prices, &self.timestamps)?;
+        entry_supply.resume(&range, &self.modes, history, prices, timestamps)?;
         let (from, to) = (range.start, range.end);
         let mut supplies =
             AgeRange::from_fn(|age| (*age.select(&supplies)).bounded_cursor_at(from, to));
@@ -340,6 +343,7 @@ impl Vecs {
     /// from the day of the block before `changed` through the open day.
     fn prepare_days(
         &mut self,
+        day_of_height: &impl ReadableVec<Height, Day1>,
         changed: usize,
         end: usize,
         version: Version,
@@ -347,13 +351,13 @@ impl Vecs {
     ) -> Result<Range<usize>> {
         let days = end
             .checked_sub(1)
-            .map(|last| self.day_of_height.collect_one_at(last).data())
+            .map(|last| day_of_height.collect_one_at(last).data())
             .transpose()?
             .map_or(0, |day| day.to_usize() + 1);
         let first_day = prepare_days(
             day_vecs(&mut self.modes),
             version,
-            &self.day_of_height,
+            day_of_height,
             Height::from(changed),
             days,
             exit,

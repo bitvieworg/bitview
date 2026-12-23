@@ -7,9 +7,10 @@
 
 #![allow(clippy::type_complexity)]
 
+use std::collections::HashMap;
+
 use bitview_rpc::Client;
 use bitview_primitives::{Transaction, TxOut, Txid, Vin, Vout};
-use rapidhash::RapidHashMap;
 
 use crate::{state::State, stores::tx_store::TxRecord};
 
@@ -17,7 +18,7 @@ use crate::{state::State, stores::tx_store::TxRecord};
 /// retained) are filled directly. The remainder go through `resolver` in one batched call.
 pub fn fill<F>(state: &mut State, resolver: F)
 where
-    F: Fn(&[(Txid, Vout)]) -> RapidHashMap<(Txid, Vout), TxOut>,
+    F: Fn(&[(Txid, Vout)]) -> HashMap<(Txid, Vout), TxOut>,
 {
     let unresolved = state.txs.unresolved().iter().map(|txid| {
         let record = state.txs.record(txid).expect("unresolved tx is pooled");
@@ -46,10 +47,10 @@ where
 /// transaction's confirmed parents' outputs still are: no `-txindex` needed.
 pub fn rpc_resolver(
     client: Client,
-) -> impl Fn(&[(Txid, Vout)]) -> RapidHashMap<(Txid, Vout), TxOut> {
+) -> impl Fn(&[(Txid, Vout)]) -> HashMap<(Txid, Vout), TxOut> {
     move |holes: &[(Txid, Vout)]| {
         if holes.is_empty() {
-            return RapidHashMap::default();
+            return HashMap::new();
         }
         client.get_tx_outs(holes)
     }
@@ -102,7 +103,7 @@ fn resolve_external<F>(
     resolver: F,
 ) -> Vec<(Txid, Vec<(Vin, TxOut)>)>
 where
-    F: Fn(&[(Txid, Vout)]) -> RapidHashMap<(Txid, Vout), TxOut>,
+    F: Fn(&[(Txid, Vout)]) -> HashMap<(Txid, Vout), TxOut>,
 {
     let total: usize = holes.iter().map(|(_, tx_holes)| tx_holes.len()).sum();
     let mut flat: Vec<(Txid, Vout)> = Vec::with_capacity(total);

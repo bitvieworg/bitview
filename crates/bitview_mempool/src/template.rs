@@ -6,14 +6,13 @@
 #[cfg(debug_assertions)]
 mod check;
 
-use std::{io::Write, sync::Arc};
+use std::{collections::HashMap, io::Write, sync::Arc};
 
 use bitcoin::{
     Block, CompactTarget, Target, WitnessMerkleNode, Wtxid, block::Header, hashes::Hash,
     hex::DisplayHex,
 };
 use bitview_primitives::{Height, Sats, Timestamp, Txid, merkle_root, push_hex, reversed_hex, tag_hash};
-use rapidhash::RapidHashMap;
 
 #[cfg(debug_assertions)]
 pub(crate) use check::Checker;
@@ -88,7 +87,7 @@ impl Template {
         let mintime = tip.next_mintime();
         let bits = tip.next_bits();
         let fees: Sats = block0.iter().map(|record| record.entry.fee).sum();
-        let position: RapidHashMap<Txid, u32> =
+        let position: HashMap<Txid, u32> =
             block0.iter().enumerate().map(|(i, record)| (record.entry.txid, i as u32 + 1)).collect();
         let body: usize = block0.iter().map(|record| record.tx.total_size).sum();
         let mut json = Vec::with_capacity(2 * body + 300 * block0.len() + 1_000);

@@ -3,6 +3,7 @@ use bitview_plugin_coinflow::Vecs as CoinflowVecs;
 use bitview_plugin_cointime::Vecs as CointimeVecs;
 use bitview_plugin_holders::Vecs as HoldersVecs;
 use bitview_plugin_indexer::Indexer;
+use bitview_plugin_mappings::Vecs as MappingsVecs;
 use bitview_plugin_price::Vecs as PriceVecs;
 use bitview_urpd::UrpdHistory;
 use statedb::Reader;
@@ -13,6 +14,7 @@ pub struct Dependencies<'a> {
     pub history: &'a Reader<'a>,
     pub price: &'a PriceVecs,
     pub indexer: &'a Indexer,
+    pub mappings: &'a MappingsVecs,
     pub holders: &'a HoldersVecs,
     pub age: &'a AgeVecs,
     pub cointime: &'a CointimeVecs,
@@ -27,6 +29,7 @@ pub struct WalkDependencies<'a, 'b> {
     pub urpd: &'b UrpdHistory,
     pub price: &'a PriceVecs,
     pub indexer: &'b Indexer,
+    pub mappings: &'b MappingsVecs,
     pub age: &'a AgeVecs,
     pub holders: &'b HoldersVecs,
     pub cointime: &'b CointimeVecs,
@@ -39,6 +42,7 @@ impl<'a> Dependencies<'a> {
             urpd: self.urpd,
             price: self.price,
             indexer: self.indexer,
+            mappings: self.mappings,
             age: self.age,
             holders: self.holders,
             cointime: self.cointime,

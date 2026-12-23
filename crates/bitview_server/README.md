@@ -85,7 +85,7 @@ at the URL stay what they are.
 | the answer | browser (`Cache-Control`) | CDN (`CDN-Cache-Control`) |
 |---|---|---|
 | live: changes at any time | 1 s, then revalidate | 1 s, then revalidate |
-| settled: the server shapes it (JSON, CSV, the hash at a height) from chain data the URL pins wholly below the six-block reorg window | 1 s, then revalidate | immutable under `--cdn`, else 1 s |
+| settled: the server shapes it (JSON, CSV, the hash at a height) from chain data the URL pins wholly below the reorg window of six blocks (`SETTLED_DEPTH`) | 1 s, then revalidate | immutable under `--cdn`, else 1 s |
 | committed: the hash in the URL commits to its every byte, in a block below the reorg window | immutable | immutable |
 
 One second is `public, max-age=1, must-revalidate`, which lets readers polling
@@ -101,7 +101,8 @@ shape. A settled answer the server shapes can change
 shape with a code change. A browser revalidates it against the build-tagged
 validator and gets `304` while the tag matches. The CDN
 of a server run with `--cdn` (`CdnCacheMode::Aggressive`) is purged by its
-operator on every release and on a reorg deeper than six blocks, so it keeps
+operator on every release and on a reorg deeper than six blocks
+([`SETTLED_DEPTH`](../bitview_primitives/src/reorg.rs)), so it keeps
 every settled answer until then; `CdnCacheMode::Live` gives it the one-second
 policy instead. No address carries a version: the paths stay mempool.space's
 and Esplora's.

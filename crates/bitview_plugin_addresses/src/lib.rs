@@ -25,7 +25,7 @@ use bitview_plugin::{Plugin, PluginId, PluginStorage};
 use bitview_primitives::{Count, TypeIndex};
 use bitview_traversable::Traversable;
 use bitview_vecs::{CachedSeries, PerBlockCumulativeRolling};
-use bitview_primitives::{OutputType, Sats, Version};
+use bitview_primitives::{OutputType, Sats, UNDO_DEPTH, Version};
 use rayon::prelude::*;
 use vecdb::{Database, ReadMode, Rw, StorageMode};
 
@@ -37,7 +37,7 @@ use state::AddrStates;
 
 const STORAGE: PluginStorage = PluginStorage::new(PluginId::new("addresses"), Version::new(54));
 pub const ID: PluginId = STORAGE.id();
-const SAVED_CHECKPOINTS: u16 = 10;
+const SAVED_CHECKPOINTS: u16 = UNDO_DEPTH as u16;
 const CAP_COUNT: usize = AmountRangeId::ALL.len();
 
 /// P2A has address-state lookups through [`Self::read_state`] but no metrics cohort.

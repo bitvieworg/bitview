@@ -19,10 +19,10 @@ state after block 700,000. Every history starts at genesis.
   by 128 blocks and 1 MiB per producer. Each window also holds the previous
   record, and one larger record may exceed the window limit. It reads adjacent index entries and payloads together; readers never copy
   the full producer index.
-- `BlockDiff` borrows fixed-width spend rows directly from the read window. Its
-  cloneable iterators expose actual `spent()` rows or all `removed()` rows,
-  including an overwrite correction. No decoded row vector or extra row copy is
-  needed. The view remains valid until the cursor advances again.
+- `BlockDiff` borrows the block's spend columns (origin, count, sats), decoded
+  into buffers the reader reuses. Its cloneable iterators expose actual `spent()`
+  rows or all `removed()` rows, including an overwrite correction, without copying
+  a row. The view remains valid until the cursor advances again.
 - State application trusts rows the producers validated: removals, their recorded
   total and overflow are debug assertions. Framing, I/O and producer-identity errors
   stop a block before it touches the state. Each block must continue the state's
@@ -62,7 +62,7 @@ Periodic full states use `snapshots/data` plus `snapshots/pages`, like a paged
 vector with variable-size pages; the compact page index stores exclusive heights
 and offsets and is replaced by rename. Periodic snapshots are permanent (rewinds
 discard descendants) and compress dense sats and count columns separately with
-PCO. The default interval is 5,000 blocks.
+PCO at level 8. The default interval is 500 blocks.
 
 Every update publishes its final state as the tip, raw for fast reads and writes:
 `snapshots/tip` is a page directory, replaced by rename, into the page file
@@ -85,7 +85,7 @@ arithmetic and state invariants are debug assertions.
 
 | Record | Layout |
 | --- | --- |
-| Spend | Block hash (32 bytes), total sats/count (two u64), then 16-byte rows: origin u32, count u32, sats u64 |
+| Spend | Block hash (32 bytes), total sats/count (two u64), row count u32, then PCO columns: origin gaps, count, sats, each with its u32 byte length |
 | Creation | Block hash (32 bytes), new sats/count (two u64), optional overwrite: origin u32, sats/count u64 |
 | Producer index | Exclusive payload end u64: 8 bytes per block |
 | Commit | `ORIGIN03`, version, start height (always 0), record count, data end: 40 bytes |
@@ -95,7 +95,7 @@ arithmetic and state invariants are debug assertions.
 | Tip page file | Slots of 256 raw `{ sats: u64, count: u64 }` amounts (a final page may be shorter) |
 
 Snapshot and tip headers occupy 72 bytes. Periodic payloads contain two dense u64
-streams using PCO level 3, Classic mode, and no delta transform. Creation height
+streams using PCO level 8, Classic mode, and no delta transform. Creation height
 is implicit.
 Spend counts are bounded by u32 per origin per block; state and aggregate counts
 remain u64.
@@ -109,8 +109,6 @@ there is no crash-recovery protocol or compatibility reader.
 
 Stores in an unsupported format must be rebuilt.
 
-Fixed-width diffs deliberately favor sequential throughput over disk size. The
-measured spend payloads are about 2.2–2.3 times larger than the earlier varints.
-Compressed diff pages and packed rows were tested and rejected for slower reads.
-Snapshot compression remains useful for permanent history; the latest page favors
-latency. These are component measurements, not an end-to-end daemon speedup.
+Spend rows are PCO columns at level 3, Classic mode and no delta, kept low for
+read speed: a UTXO-set or URPD request decodes up to about 250 records. Snapshot
+compression remains useful for permanent history; the latest page favors latency.

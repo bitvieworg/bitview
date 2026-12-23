@@ -297,10 +297,10 @@ impl Query {
     }
 
     /// What rows `..end` of a range its URL pins are tied to. Rows wholly below the first height
-    /// a six-block reorg replaces are historical: anchored to the last block they depend on,
-    /// which appends never change and any deeper reorg replacing those rows does. Anything
-    /// else, and any series rewriting existing rows, is tied to the published tip, as is a
-    /// range the chain's length or a replaceable block decides (see [`Query::resolve`]).
+    /// a reorg of `SETTLED_DEPTH` blocks replaces are historical: anchored to the last block they
+    /// depend on, which appends never change and any deeper reorg replacing those rows does.
+    /// Anything else, and any series rewriting existing rows, is tied to the published tip, as is
+    /// a range the chain's length or a replaceable block decides (see [`Query::resolve`]).
     fn series_anchor(
         &self,
         read: &SeriesRead,
@@ -671,8 +671,8 @@ fn check_row(index: Index, start: i64, total: usize) -> Result<()> {
 /// What a series representation is tied to (see [`Query::resolve`]).
 #[derive(Clone, Copy)]
 pub enum SeriesAnchor {
-    /// Every row lies below the six-block reorg window: the last block the rows depend on (for
-    /// calendar indexes, the next period's first block).
+    /// Every row lies below the reorg window of `SETTLED_DEPTH` blocks: the last block the rows
+    /// depend on (for calendar indexes, the next period's first block).
     Historical(BlockHashPrefix),
     /// The range depends on the chain's length, reaches the reorg window, has a bound a block in
     /// it decides, or a series rewrites existing rows: the published tip.

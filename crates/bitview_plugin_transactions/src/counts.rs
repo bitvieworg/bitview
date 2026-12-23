@@ -33,28 +33,13 @@ impl Payments {
         indexes: &IndexSources,
         window_starts: &Windows<&LazyWindowStartVec>,
     ) -> Result<Self> {
+        let count = |name: &str| {
+            PerBlockCumulativeRolling::import(db, name, version, indexes, window_starts)
+        };
         Ok(Self {
-            count: PerBlockCumulativeRolling::import(
-                db,
-                "payment_count",
-                version,
-                indexes,
-                window_starts,
-            )?,
-            segwit_spending: PerBlockCumulativeRolling::import(
-                db,
-                "segwit_spending_payment_count",
-                version,
-                indexes,
-                window_starts,
-            )?,
-            rbf_signaling: PerBlockCumulativeRolling::import(
-                db,
-                "rbf_signaling_payment_count",
-                version,
-                indexes,
-                window_starts,
-            )?,
+            count: count("payment_count")?,
+            segwit_spending: count("segwit_spending_payment_count")?,
+            rbf_signaling: count("rbf_signaling_payment_count")?,
         })
     }
 }
@@ -85,42 +70,15 @@ impl Timelocks {
         indexes: &IndexSources,
         window_starts: &Windows<&LazyWindowStartVec>,
     ) -> Result<Self> {
+        let count = |name: &str| {
+            PerBlockCumulativeRolling::import(db, name, version, indexes, window_starts)
+        };
         Ok(Self {
-            height: PerBlockCumulativeRolling::import(
-                db,
-                "height_locktime_tx_count",
-                version,
-                indexes,
-                window_starts,
-            )?,
-            time: PerBlockCumulativeRolling::import(
-                db,
-                "time_locktime_tx_count",
-                version,
-                indexes,
-                window_starts,
-            )?,
-            unenforced: PerBlockCumulativeRolling::import(
-                db,
-                "unenforced_locktime_tx_count",
-                version,
-                indexes,
-                window_starts,
-            )?,
-            relative_height: PerBlockCumulativeRolling::import(
-                db,
-                "relative_height_locktime_tx_count",
-                version,
-                indexes,
-                window_starts,
-            )?,
-            relative_time: PerBlockCumulativeRolling::import(
-                db,
-                "relative_time_locktime_tx_count",
-                version,
-                indexes,
-                window_starts,
-            )?,
+            height: count("height_locktime_tx_count")?,
+            time: count("time_locktime_tx_count")?,
+            unenforced: count("unenforced_locktime_tx_count")?,
+            relative_height: count("relative_height_locktime_tx_count")?,
+            relative_time: count("relative_time_locktime_tx_count")?,
         })
     }
 

@@ -126,7 +126,6 @@ fn walk_tapscript(script: &Script, scan: &mut TxScan<'_>) -> bool {
         }
         state = match (state, instruction) {
             (3, _) => 3,
-            (0, Instruction::PushBytes(bytes)) if bytes.is_empty() => 1,
             (1, Instruction::Op(OP_IF)) => 2,
             (2, Instruction::PushBytes(bytes)) if bytes.as_bytes() == b"ord" => 3,
             (_, Instruction::PushBytes(bytes)) if bytes.is_empty() => 1,

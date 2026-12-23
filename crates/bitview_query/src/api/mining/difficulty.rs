@@ -1,13 +1,10 @@
 use bitview_primitives::DifficultyEpoch;
 use bitview_api::{DifficultyAdjustment, DifficultyAdjustmentEntry, TimePeriod};
-use bitview_primitives::Height;
+use bitview_primitives::{Height, TARGET_BLOCK_SECONDS};
 use vecdb::{ReadableVec, VecIndex};
 
 use super::{epochs::difficulty_epochs, start_height};
 use crate::{OptionData, Query, Result, TipPin};
-
-/// Target block time in seconds (10 minutes)
-const TARGET_BLOCK_TIME: u64 = 600;
 
 impl Query {
     /// The current epoch's difficulty-adjustment snapshot, as mempool.space computes it on
@@ -57,7 +54,7 @@ impl Query {
         let time_avg_ms = if observed {
             elapsed_time * 1000 / blocks_into_epoch as u64
         } else {
-            TARGET_BLOCK_TIME * 1000
+            TARGET_BLOCK_SECONDS * 1000
         };
 
         let previous_retarget = if epoch_start_u32 > 0 {
@@ -105,7 +102,7 @@ impl Query {
         } else {
             None
         };
-        let (span_ms, span_blocks) = projection.unwrap_or((TARGET_BLOCK_TIME * 1000, 1));
+        let (span_ms, span_blocks) = projection.unwrap_or((TARGET_BLOCK_SECONDS * 1000, 1));
         let adjusted_time_avg_ms = span_ms / span_blocks;
         let remaining_time_ms = span_ms * u64::from(remaining_blocks) / span_blocks;
         let estimated_retarget_date_ms = u64::from(*current_timestamp) * 1000 + remaining_time_ms;
@@ -118,11 +115,11 @@ impl Query {
                 !bitcoin::params::Params::new(bitview_primitives::chain().network).no_pow_retargeting
             })
             .map_or(0.0, |(span_ms, span_blocks)| {
-                let target_ms = TARGET_BLOCK_TIME * 1000 * (span_blocks + 1);
+                let target_ms = TARGET_BLOCK_SECONDS * 1000 * (span_blocks + 1);
                 ((target_ms as f64 / span_ms as f64 - 1.0) * 100.0).clamp(-75.0, 300.0)
             });
 
-        let expected_blocks = elapsed_time as f64 / TARGET_BLOCK_TIME as f64;
+        let expected_blocks = elapsed_time as f64 / TARGET_BLOCK_SECONDS as f64;
 
         Ok(DifficultyAdjustment {
             progress_percent,

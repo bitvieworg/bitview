@@ -211,7 +211,9 @@ static OPCODE_NAMES: LazyLock<[Box<str>; 256]> = LazyLock::new(|| {
 
 /// The impls a 32-byte hash newtype (`struct $t([u8; 32])`) shares with its rust-bitcoin
 /// counterpart `$bitcoin`: owned and zero-cost reference conversions both ways, and Bitcoin's
-/// reversed-hex text for `Display`, serde (parsed by the type's `FromStr`) and vector output.
+/// reversed-hex text for `Display`, serde (parsed by the type's `FromStr`) and vector output. Its
+/// `Hash` writes the 32 bytes at once, without the length an array's hash leads with: the mempool
+/// hashes every listed txid each cycle, and the length would cost a write more.
 macro_rules! impl_hash32 {
     ($t:ident, $bitcoin:ty, expecting: $expecting:literal) => {
         // The reference casts between the two types rely on this. A rust-bitcoin hash wraps
@@ -267,6 +269,12 @@ macro_rules! impl_hash32 {
             fn from(value: &$t) -> Self {
                 // SAFETY: same layout (see the layout assertion).
                 unsafe { ::std::mem::transmute(value) }
+            }
+        }
+
+        impl ::std::hash::Hash for $t {
+            fn hash<H: ::std::hash::Hasher>(&self, state: &mut H) {
+                state.write(&self.0);
             }
         }
 

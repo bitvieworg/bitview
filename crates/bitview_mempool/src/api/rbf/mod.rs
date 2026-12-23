@@ -4,11 +4,13 @@ use crate::{
     state::{Pool, signals_rbf},
     stores::tx_store::TxRecord,
 };
-use std::sync::{Mutex, OnceLock};
+use std::{
+    collections::{HashMap, HashSet},
+    sync::{Mutex, OnceLock},
+};
 
 use bitview_error::Result;
 use bitview_primitives::{BlockHash, FeeRate, Sats, Timestamp, Txid, VSize};
-use rapidhash::{RapidHashMap, RapidHashSet};
 use serde::Serialize;
 
 pub mod for_tx;
@@ -60,7 +62,7 @@ impl ReadOnlyState {
         }
         let mut budget = MAX_RBF_WORK;
         let (root, mut truncated) =
-            match tree_root(state, *txid, &mut budget, &mut RapidHashMap::default()) {
+            match tree_root(state, *txid, &mut budget, &mut HashMap::new()) {
                 Ok(root) => (root, false),
                 Err(root) => (root, true),
             };
@@ -163,7 +165,7 @@ fn tree_root(
     state: &Pool,
     txid: Txid,
     remaining: &mut usize,
-    roots: &mut RapidHashMap<Txid, Txid>,
+    roots: &mut HashMap<Txid, Txid>,
 ) -> std::result::Result<Txid, Txid> {
     let mut path = Vec::new();
     let mut at = txid;
@@ -190,8 +192,8 @@ fn tree_root(
 }
 
 fn recent_trees(state: &Pool, full_rbf_only: bool) -> Vec<RbfNode> {
-    let mut seen = RapidHashSet::default();
-    let mut roots = RapidHashMap::default();
+    let mut seen = HashSet::new();
+    let mut roots = HashMap::new();
     let mut remaining = MAX_RBF_WORK * (RECENT_WALKED + 1);
     let mut trees = Vec::new();
     for candidate in state.graveyard.replacements_recent_first() {

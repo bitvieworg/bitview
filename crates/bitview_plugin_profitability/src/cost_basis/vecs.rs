@@ -62,7 +62,6 @@ impl CostBasisVecs {
         }))
     }
 
-    #[inline(always)]
     pub(crate) fn push(&mut self, cohort_values: AgeAggregate<CostBasisBlockData>) {
         for id in AgeAggregateId::ALL {
             let values = id.select(&cohort_values);

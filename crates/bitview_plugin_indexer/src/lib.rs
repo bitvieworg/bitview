@@ -79,8 +79,10 @@ const MAX_PENDING_RECORDS: usize = 20_000_000;
 const DEFERRED_MAX_PENDING_RECORDS: usize = 60_000_000;
 pub const ID: PluginId = STORAGE.id();
 /// A pass with more blocks than this to index is catching up: the composition reimports after it to release its
-/// startup memory, and the address cache holds its catch-up size through it.
-pub const CATCH_UP_BLOCKS: u32 = 10_000;
+/// startup memory, and the address cache holds its catch-up size through it. From zero, it takes the bulk path, whose
+/// table of unspent outputs is 4 GiB whatever the chain. Low with debug assertions, so that the regtest gate's short
+/// chain goes the way mainnet does.
+pub const CATCH_UP_BLOCKS: u32 = if cfg!(debug_assertions) { 400 } else { 10_000 };
 
 pub struct Indexer<M: StorageMode = Rw> {
     reader: Reader,

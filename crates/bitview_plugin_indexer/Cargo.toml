@@ -31,7 +31,6 @@ memchr = { workspace = true }
 memmap2 = { workspace = true }
 rawdb = { workspace = true }
 rayon = { workspace = true }
-rapidhash = { workspace = true }
 rustc-hash = { workspace = true }
 schemars = { workspace = true }
 serde = { workspace = true }

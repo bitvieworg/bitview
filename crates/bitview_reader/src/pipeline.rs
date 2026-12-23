@@ -305,12 +305,7 @@ fn read_block(
     found: &Found,
     last: &mut Option<(u16, File)>,
 ) -> Result<ReadBlock> {
-    let blk_index = found.position.blk_index();
-    let file = match last.take() {
-        Some((index, file)) if index == blk_index => file,
-        _ => open_past_cache(&reader.blk_path(blk_index))?,
-    };
-    let (_, file) = last.insert((blk_index, file));
+    let file = blk_file_past_cache(reader, found.position.blk_index(), last)?;
     let offset = found.position.offset();
     let mut bytes = vec![0u8; found.len];
     file.read_exact_at(&mut bytes, u64::from(offset))?;
@@ -324,13 +319,21 @@ fn read_block(
     )
 }
 
-/// A blk file for reading blocks' bodies. On macOS its reads leave the OS page cache alone: a
-/// sync reads each block once, and caching them all would evict the data its consumer looks up
-/// while indexing. A block already cached (the tip's, just written by Core) is still served from
-/// there. Elsewhere the cache keeps what it reads: dropping each block after its read would
-/// also drop the tip's block, which its other readers want next.
-pub(crate) fn open_past_cache(path: &Path) -> io::Result<File> {
-    let file = File::open(path)?;
-    rawdb::set_page_cache(&file, false);
-    Ok(file)
+/// Blk file `blk_index` for reading blocks' bodies: `last`'s if the last read used it, else opened
+/// and kept there. On macOS its reads leave the OS page cache alone: a sync reads each block once,
+/// and caching them all would evict the data its consumer looks up while indexing. A block already
+/// cached (the tip's, just written by Core) is still served from there. Elsewhere the cache keeps
+/// what it reads: dropping each block after its read would also drop the tip's block, which its
+/// other readers want next.
+pub(crate) fn blk_file_past_cache<'a>(
+    reader: &ReaderInner,
+    blk_index: u16,
+    last: &'a mut Option<(u16, File)>,
+) -> io::Result<&'a File> {
+    let file = match last.take() {
+        Some((index, file)) if index == blk_index => file,
+        _ => File::open(reader.blk_path(blk_index))
+            .inspect(|file| rawdb::set_page_cache(file, false))?,
+    };
+    Ok(&last.insert((blk_index, file)).1)
 }

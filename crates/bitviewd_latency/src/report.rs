@@ -62,7 +62,7 @@ pub fn render(analysis: &Analysis) -> Result<String> {
             "Captured range: **{first} to {last}**, in the logger's local time.\n"
         )?;
     }
-    out.push_str("This measures server response preparation, excluding complete body transfer and network latency. File logging is capped at 100 events/second/level; dropped or filtered events cannot be recovered. Requests logged before 2026-11-17 carry no method and group apart from the same route's later ones. Historical 304/400 requests may be missing at info level. Percentiles describe captured traffic, not a controlled benchmark.\n\n");
+    out.push_str("This measures server response preparation, excluding complete body transfer and network latency. File logging is capped at 100 events/second/level; dropped or filtered events cannot be recovered. Historical 304/400 requests may be missing at info level. Percentiles describe captured traffic, not a controlled benchmark.\n\n");
     writeln!(
         out,
         "{unmatched} requests did not match the compiled API catalog; their paths are kept verbatim (query strings removed). Catalog changes can affect historical grouping.\n"

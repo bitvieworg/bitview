@@ -1,6 +1,7 @@
 //! The sole update owner prepares data privately and publishes once per cycle.
 
 use std::{
+    collections::{HashMap, HashSet},
     sync::Arc,
     thread,
     time::{Duration, Instant},
@@ -9,7 +10,6 @@ use std::{
 use bitview_error::{Error, Result};
 use bitview_rpc::MempoolObservation;
 use bitview_primitives::{BlockHash, TxOut, Txid, Vout};
-use rapidhash::{RapidHashMap, RapidHashSet};
 use tracing::{error, info, warn};
 
 use crate::{
@@ -43,7 +43,7 @@ impl Mempool {
         published_tip: impl Fn() -> BlockHash,
         tip_facts: impl Fn(&BlockHash) -> Option<TipFacts>,
     ) where
-        F: Fn(&[(Txid, Vout)]) -> RapidHashMap<(Txid, Vout), TxOut> + Send,
+        F: Fn(&[(Txid, Vout)]) -> HashMap<(Txid, Vout), TxOut> + Send,
     {
         #[cfg(debug_assertions)]
         {
@@ -103,7 +103,7 @@ impl Mempool {
         tip_facts: impl Fn(&BlockHash) -> Option<TipFacts>,
     ) -> Result<()>
     where
-        F: Fn(&[(Txid, Vout)]) -> RapidHashMap<(Txid, Vout), TxOut>,
+        F: Fn(&[(Txid, Vout)]) -> HashMap<(Txid, Vout), TxOut>,
     {
         let MempoolObservation {
             state: rpc,
@@ -121,7 +121,7 @@ impl Mempool {
         let Listing { unpooled, departed } = Listing::of(&self.state.txs, rpc.live_txids);
         let listed = pooled - departed.len() + unpooled.len();
         if !self.fetched.is_empty() {
-            let unpooled_set: RapidHashSet<&Txid> = unpooled.iter().collect();
+            let unpooled_set: HashSet<&Txid> = unpooled.iter().collect();
             self.fetched.retain(|txid, _| unpooled_set.contains(txid));
         }
         let confirmed = self.confirmed(tip)?;
@@ -248,12 +248,12 @@ impl Mempool {
     /// This cycle's misses and their descendants, to leave out of it. Only held pairs are
     /// walked: a pooled transaction is already published and stays, whatever its parent; a held
     /// child of a miss waits with its pair, to enter once the parent pairs.
-    fn omit_missed(&self, missed: &[Txid]) -> RapidHashSet<Txid> {
-        let mut omitted = RapidHashSet::default();
+    fn omit_missed(&self, missed: &[Txid]) -> HashSet<Txid> {
+        let mut omitted = HashSet::new();
         if missed.is_empty() {
             return omitted;
         }
-        let mut children: RapidHashMap<Txid, Vec<Txid>> = RapidHashMap::default();
+        let mut children: HashMap<Txid, Vec<Txid>> = HashMap::new();
         for (txid, (_, tx)) in &self.fetched {
             for input in &tx.input {
                 children

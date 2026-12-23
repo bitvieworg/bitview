@@ -8,9 +8,10 @@
 //! Still-live entries keep their first sighting. Departures are classified from
 //! confirmed conflicts and the inputs of newly admitted transactions.
 
+use std::collections::HashMap;
+
 use bitcoin::Transaction as BitcoinTransaction;
 use bitview_primitives::{MempoolEntryInfo, Transaction, Txid, Vout};
-use rapidhash::RapidHashMap;
 
 use super::Confirmed;
 use crate::{State, stores::ReadOnlyTxStore};
@@ -100,7 +101,7 @@ fn classify_removals(
 /// pool is conflict-free: no other pooled tx can spend what a leaver spends.
 fn removal_reason(
     tx: &Transaction,
-    spent_by: &RapidHashMap<(Txid, Vout), Txid>,
+    spent_by: &HashMap<(Txid, Vout), Txid>,
     confirmed: &Confirmed,
 ) -> TxRemoval {
     if confirmed.mined(&tx.txid) {
@@ -120,8 +121,8 @@ fn removal_reason(
 
 /// The outpoints this cycle's arrivals spend, revived txs included (one can
 /// replace what entered while it was gone).
-fn build_spent_by(added: &[TxAddition]) -> RapidHashMap<(Txid, Vout), Txid> {
-    let mut spent_by: RapidHashMap<(Txid, Vout), Txid> = RapidHashMap::default();
+fn build_spent_by(added: &[TxAddition]) -> HashMap<(Txid, Vout), Txid> {
+    let mut spent_by: HashMap<(Txid, Vout), Txid> = HashMap::new();
     for tx in added.iter().map(|addition| &addition.tx) {
         for txin in &tx.input {
             spent_by.insert((txin.txid, txin.vout), tx.txid);

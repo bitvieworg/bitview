@@ -5,14 +5,15 @@
 //! its successor. The stores are copy-on-write (sharded maps, chunked vectors and queues): a
 //! publication shares them, and a write copies only the shard or chunk it lands in, so one costs
 //! what changed since the last. Transaction bodies are shared and use copy-on-write for fills.
+//!
+//! Maps keyed by txids, outpoints or addresses hash with std's `RandomState`: outsiders choose
+//! those keys, and SipHash's per-process key stops crafted ones from colliding (HashDoS).
 
-use std::{path::PathBuf, sync::Arc, time::Instant};
+use std::{collections::HashMap, path::PathBuf, sync::Arc, time::Instant};
 
 use arc_swap::ArcSwap;
 use bitview_rpc::Client;
 use bitview_primitives::{MempoolEntryInfo, Txid};
-use rapidhash::RapidHashMap;
-use rustc_hash::FxHashMap;
 
 mod api;
 pub mod audit;
@@ -29,19 +30,20 @@ mod template;
 mod tests;
 
 pub use api::{
-    MempoolBlockSource, Mined, PendingUtxos, PendingView, Pooled, PublishedEntry, PublishedTx,
-    RbfForTx, RbfNode, ResolvedMempoolBlockDiff, Spends,
+    MempoolBlockSource, Mined, PendingUtxos, PendingView, Pooled, PublishedTx, RbfForTx, RbfNode,
+    ResolvedMempoolBlockDiff, Spends,
 };
 pub use chain_waker::ChainWaker;
 pub use json::JsonBody;
 pub use read_only::ReadOnlyMempool;
 use snapshot::Snapshot;
 pub use state::ReadOnlyState;
-pub use steps::{TxRemoval, prevouts::rpc_resolver};
+pub use steps::prevouts::rpc_resolver;
 pub use template::{DatedTemplate, TipFacts};
 
 use snapshot::Rebuilder;
 use state::State;
+use steps::TxRemoval;
 use stores::tx_graveyard::GraveyardFile;
 
 /// Saves the graveyard of the last publication, from any thread (a shutdown's).
@@ -81,10 +83,10 @@ pub struct Mempool {
     read_only: ReadOnlyMempool,
     unread_cycles: u8,
     /// Completed pairs held until a coherent listing can apply them.
-    fetched: RapidHashMap<Txid, (MempoolEntryInfo, bitcoin::Transaction)>,
+    fetched: HashMap<Txid, (MempoolEntryInfo, bitcoin::Transaction)>,
     /// The last deciding cycle's listed transactions without a matching entry and body, each
     /// with whether it was logged as missed twice in a row.
-    missed: FxHashMap<Txid, bool>,
+    missed: HashMap<Txid, bool>,
     /// Whether that cycle held its publication back for them.
     held_back: bool,
     chain: ChainWaker,
@@ -111,8 +113,8 @@ impl Mempool {
                 audits: Arc::default(),
             },
             unread_cycles: 0,
-            fetched: RapidHashMap::default(),
-            missed: FxHashMap::default(),
+            fetched: HashMap::new(),
+            missed: HashMap::new(),
             held_back: false,
             chain: ChainWaker::default(),
             withheld: None,

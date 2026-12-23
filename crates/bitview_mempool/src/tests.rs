@@ -1,11 +1,13 @@
-use std::sync::Arc;
+use std::{
+    collections::{HashMap, HashSet},
+    sync::Arc,
+};
 
 use bitcoin::hashes::Hash;
 use bitcoin::{ScriptBuf, Witness};
 use bitview_cpfp::Cluster;
 use bitview_primitives::{BlockHash, Chain, CpfpClusterTxIndex, FeeRate, MempoolEntryInfo, Sats, SigOps, Timestamp, Transaction, TxIn, TxOut, TxStatus, Txid, VSize, Vout, Weight};
 use bitview_api::MempoolTxSummary;
-use rapidhash::{RapidHashMap, RapidHashSet};
 use serde_json::{Value, to_value};
 use smallvec::SmallVec;
 
@@ -319,7 +321,7 @@ fn pending_views_settle_what_newer_blocks_mined_or_conflicted() {
         &Snapshot::default(),
         diff,
         &Confirmed::default(),
-        &RapidHashSet::default(),
+        &HashSet::new(),
     );
     let funding = TxOut::from((script.clone(), Sats::from(5_000u64)));
     let addr = funding.addr_bytes().unwrap();
@@ -328,7 +330,7 @@ fn pending_views_settle_what_newer_blocks_mined_or_conflicted() {
             .iter()
             .filter(|(txid, _)| *txid != Txid::from(confirmed(83).txid))
             .map(|&hole| (hole, funding.clone()))
-            .collect::<RapidHashMap<_, _>>()
+            .collect::<HashMap<_, _>>()
     });
     let mut rebuilder = Rebuilder::default();
     let tip = BlockHash::default();
@@ -404,7 +406,7 @@ fn pending_views_settle_what_newer_blocks_mined_or_conflicted() {
         1_000 + 5_000,
         "m's output, u's input"
     );
-    let page: RapidHashSet<Txid> = read
+    let page: HashSet<Txid> = read
         .addr_txs(&addr, None, 10, &behind)
         .unwrap()
         .iter()
@@ -472,7 +474,7 @@ fn pending_views_settle_what_newer_blocks_mined_or_conflicted() {
         holes
             .iter()
             .map(|&hole| (hole, funding.clone()))
-            .collect::<RapidHashMap<_, _>>()
+            .collect::<HashMap<_, _>>()
     });
     let read = publish(&state, &read);
     let at = read.view_at(&tip).unwrap();

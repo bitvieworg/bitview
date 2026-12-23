@@ -40,6 +40,20 @@ All notable changes to Bitview will be documented in this file.
   `getBlockAuditFile` (`get_block_audit_file`).
 - `bitview_query`: `Query::audit_record` is gone, and `audit_count` is `audit_revision`. `bitview_mempool`:
   `Mempool::keep_audits` takes the server's name as an observer, and `AuditStore::import` a reader of the files.
+- `bitview_cohort`: `HOURS_4M`, `HOURS_5M`, `HOURS_6M`, `Term`, `AgeRangeId::term`, `CohortId::All` and
+  `CohortId::Term` are gone, and `ByTerm` loses its methods and every derive but `Serialize`. Nothing in Bitview
+  used them.
+- `bitview_error`: `Error::LimitExceeded` is gone, which nothing produced (`bitview_query`'s own stays).
+- `bitview_logger`: `RequestLine::method` is `&str`, no longer `Option<&str>`. `RequestLine` no longer reads the lines
+  written before 17 November 2026, which hold no method: `bitviewd_latency` counts them as malformed.
+- `bitview_mempool`, `bitview_rpc`, `bitview_query`, `bitview_plugin_indexer`: the prevout resolver
+  `Mempool::start_with` takes returns a `std::collections::HashMap` (was `RapidHashMap`), as do `rpc_resolver`,
+  `Query::indexer_prevout_resolver`, `Indexer::prevouts` and `Client::get_tx_outs`; `audit::MinedBlock::spends` is
+  one too (was `FxHashMap`).
+- `bitview_mempool` no longer publishes what only `mmpl` used: `ReadOnlyState::txids` (use `txids_json`), `entry` and
+  `PublishedEntry` (use `transaction`), `removal` and `TxRemoval` (use `rbf_for_tx`, and the blocks for what was mined).
+- `mmpl`: a transaction that left because an ancestor was replaced leaves as `vanished` (was `replaced`, by the
+  ancestor's replacer), as does one mined more than 24 blocks back from a new tip.
 
 #### Server routes
 

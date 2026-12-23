@@ -14,7 +14,7 @@ use bitview_distribution::{RealizedCaps, replay::LiveState};
 use bitview_plugin::{Plugin, PluginId, PluginStorage};
 use bitview_traversable::Traversable;
 use bitview_vecs::CachedSeries;
-use bitview_primitives::{Sats, Version};
+use bitview_primitives::{Sats, UNDO_DEPTH, Version};
 use vecdb::{Database, Rw, StorageMode};
 
 use gini::AmountGini;
@@ -23,7 +23,7 @@ use state::UTXOStates;
 
 const STORAGE: PluginStorage = PluginStorage::new(PluginId::new("utxos"), Version::new(52));
 pub const ID: PluginId = STORAGE.id();
-const SAVED_CHECKPOINTS: u16 = 10;
+const SAVED_CHECKPOINTS: u16 = UNDO_DEPTH as u16;
 pub(crate) const AMOUNT_COUNT: usize = AmountRangeId::ALL.len();
 pub(crate) const TYPE_COUNT: usize = SpendableTypeId::ALL.len();
 const CAP_COUNT: usize = AMOUNT_COUNT + TYPE_COUNT;

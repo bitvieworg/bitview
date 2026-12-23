@@ -17,7 +17,6 @@ mod cohort_name;
 mod halving_epoch;
 mod profitability_range;
 mod spendable_type;
-mod term;
 mod unspendable_type;
 mod vintage;
 
@@ -35,7 +34,6 @@ pub use cohort_name::*;
 pub use halving_epoch::*;
 pub use profitability_range::*;
 pub use spendable_type::*;
-pub use term::Term;
 pub use unspendable_type::*;
 pub use vintage::*;
 

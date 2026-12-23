@@ -2,7 +2,7 @@ use std::{iter, ops::Range};
 
 use bitview_error::Result;
 use bitview_exit::Exit;
-use bitview_primitives::Version;
+use bitview_primitives::{UNDO_DEPTH, Version};
 use rayon::prelude::*;
 use vecdb::{AnyStoredVec, AnyVec, Database};
 
@@ -83,13 +83,11 @@ pub fn write_chunks(range: Range<usize>) -> impl Iterator<Item = Range<usize>> {
     })
 }
 
-/// Blocks at the end of every update written with undo: a reorg removing at most this many
-/// blocks rolls back to at or before its start, however long the update was.
-const UNDO_TAIL: usize = 10;
-
-/// Where the protected tail of an update over `range` starts: its last [`UNDO_TAIL`] blocks.
+/// Where the protected tail of an update over `range` starts: its last [`UNDO_DEPTH`] blocks,
+/// written with undo: a reorg removing at most that many rolls back to at or before its start,
+/// however long the update was.
 pub fn undo_tail_start(range: &Range<usize>) -> usize {
-    range.end.saturating_sub(UNDO_TAIL).max(range.start)
+    range.end.saturating_sub(UNDO_DEPTH as usize).max(range.start)
 }
 
 /// `range` in the writes of a computation that keeps undo, each with whether it does:
@@ -97,7 +95,7 @@ pub fn undo_tail_start(range: &Range<usize>) -> usize {
 /// undo lands on), then the protected tail ([`undo_tail_start`]), the only write with undo
 /// unless it is genesis alone: that is the initial baseline, at a fresh vector's stamp, and no
 /// rollback reaches before it (its undo would link the stamp to itself). An update of at most
-/// [`UNDO_TAIL`] blocks is that one write.
+/// [`UNDO_DEPTH`] blocks is that one write.
 pub fn undo_chunks(range: Range<usize>) -> impl Iterator<Item = (Range<usize>, bool)> {
     let tail = undo_tail_start(&range);
     (range.start..tail)

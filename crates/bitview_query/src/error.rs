@@ -93,7 +93,6 @@ impl From<bitview_error::Error> for Error {
             Lower::InvalidAddress => Self::InvalidAddress,
             Lower::InvalidNetwork => Self::InvalidNetwork,
             Lower::UnindexableDate => Self::UnindexableDate,
-            Lower::LimitExceeded(limit) => Self::LimitExceeded(limit),
             error => Self::Lower(error),
         }
     }

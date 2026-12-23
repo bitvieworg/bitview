@@ -76,7 +76,7 @@ during downtime is accepted without refreshing the restored body.
 
 On a loaded `ReadOnlyState`:
 
-- `info_json`, `txids`/`txids_hash`, `recent_json` and `transaction_times_with_hash` need a
+- `info_json`, `txids_json`/`txids_hash`, `recent_json` and `transaction_times_with_hash` need a
   completed pool observation and return `StateUpdating` before the first one.
 - `fees_json`, `precise_fees`/`precise_fees_json`, `block_stats` and `mempool_blocks_json` expose
   recommendations and projected-block statistics; the JSON bodies are serialized once per
@@ -86,7 +86,7 @@ On a loaded `ReadOnlyState`:
   changes since a recent hash of it. Both build serializable views over the shared bodies,
   without copying them. Every projected block is served but a last one holding more than a block
   (what's left of a busy mempool, mempool.space's catch-all): that one has only its statistics.
-- `transaction`, `entry` and the outspend reads take the caller's full chain-tip hash and require
+- `transaction` and the outspend reads take the caller's full chain-tip hash and require
   a publication at that tip. `transaction` shares an immutable pending body; an input not
   resolved yet has a null prevout (Esplora's form for a coinbase input) until a later
   publication fills it.
@@ -137,7 +137,7 @@ error; release builds ask Core nothing. Each projected member's fee statistics u
 was packed at, and every
 effective feerate is fee over the sigop-adjusted weight's exact quarter (Core's chunk feerates,
 mempool.space's effective ones); a block's `blockVSize` is its weight over 4. Maps keyed by addresses,
-txids or outpoints are seeded per process (rapidhash), so crafted keys cannot collide them.
+txids or outpoints use std's SipHash, keyed per process, so crafted keys cannot collide them.
 
 `PreciseRecommendedFees` ports mempool.space's `getPreciseRecommendedFee` over the first three
 projected blocks and Core's live `mempoolminfee`: a partially full final block tapers its tier

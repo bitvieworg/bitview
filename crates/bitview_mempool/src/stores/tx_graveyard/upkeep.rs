@@ -1,10 +1,12 @@
 //! What only the writer keeps about the graveyard: when each tombstone is due ([`Retention`]), and
 //! which pending heads a restart must settle. Publications never copy it.
 
-use std::{collections::BTreeMap, time::Duration};
+use std::{
+    collections::{BTreeMap, HashMap},
+    time::Duration,
+};
 
 use bitview_primitives::Txid;
-use rustc_hash::FxHashMap;
 
 use super::{Moment, TxGraveyard, TxTombstone};
 
@@ -72,7 +74,7 @@ impl Kind {
 /// When each lone tombstone and root is due. Holds exactly those, each once.
 #[derive(Default)]
 pub(super) struct Retention {
-    scheduled: FxHashMap<Txid, (Kind, Moment)>,
+    scheduled: HashMap<Txid, (Kind, Moment)>,
     /// The same entries ordered by due time, one queue per kind.
     lone: BTreeMap<(Moment, [u8; 32]), Txid>,
     roots: BTreeMap<(Moment, [u8; 32]), Txid>,

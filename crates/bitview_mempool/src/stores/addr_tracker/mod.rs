@@ -1,8 +1,7 @@
-use std::{collections::hash_map::Entry as MapEntry, sync::Arc};
+use std::{hash::RandomState, sync::Arc};
 
 use bitview_primitives::{AddressBytes, TxOut};
 use bitview_api::AddressMempoolStats;
-use rapidhash::fast::RandomState;
 
 use crate::stores::{cow::CowMap, tx_store::TxRecord};
 
@@ -73,7 +72,7 @@ impl AddrTracker {
         tx: AddrTx,
         update_stats: impl FnOnce(&mut AddressMempoolStats),
     ) {
-        let entry = Arc::make_mut(self.addrs.shard_mut(&bytes).entry(bytes).or_default());
+        let entry = Arc::make_mut(self.addrs.get_or_insert_default(bytes));
         entry.txs.insert(tx);
         update_stats(&mut entry.stats);
         entry.stats.tx_count = entry.txs.len() as u32;
@@ -85,18 +84,15 @@ impl AddrTracker {
         tx: &AddrTx,
         update_stats: impl FnOnce(&mut AddressMempoolStats),
     ) {
-        if !self.addrs.contains_key(&bytes) {
-            return;
-        }
-        let MapEntry::Occupied(mut occupied) = self.addrs.shard_mut(&bytes).entry(bytes) else {
+        let Some(entry) = self.addrs.get_mut(&bytes) else {
             return;
         };
-        let entry = Arc::make_mut(occupied.get_mut());
+        let entry = Arc::make_mut(entry);
         entry.txs.remove(tx);
         update_stats(&mut entry.stats);
         let len = entry.txs.len();
         if len == 0 {
-            occupied.remove_entry();
+            self.addrs.remove(&bytes);
         } else {
             entry.stats.tx_count = len as u32;
         }

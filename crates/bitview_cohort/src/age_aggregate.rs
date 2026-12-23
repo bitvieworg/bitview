@@ -1,4 +1,4 @@
-use crate::{AgeRangeId, LTH_AGE_RANGE_IDS, STH_AGE_RANGE_IDS};
+use crate::{AgeRangeId, LTH_AGE_RANGE_IDS, STH_AGE_RANGE_IDS, TERM_NAMES};
 
 #[cfg(feature = "storage")]
 use bitview_traversable::Traversable;
@@ -65,8 +65,8 @@ impl AgeAggregateId {
     pub const fn name(self) -> &'static str {
         match self {
             Self::All => "all",
-            Self::Sth => "sth",
-            Self::Lth => "lth",
+            Self::Sth => TERM_NAMES.short.id,
+            Self::Lth => TERM_NAMES.long.id,
             Self::Under4M => "under_4m",
             Self::Under6M => "under_6m",
             Self::Over4M => "over_4m",

@@ -12,13 +12,15 @@ use bitview_vecs::{
     ops::Quotient, shapes::Windows,
 };
 use bitview_error::Result;
-use bitview_primitives::{Cents, Height, Sats, Version};
+use bitview_primitives::{Cents, Height, Sats, TARGET_BLOCKS_PER_DAY_F64, Version};
 use vecdb::{
     BinaryTransform, Convert, Ident, IndexVec, LazyDeltaVec, LazyVec, ReadOnlyClone,
     ReadableCloneableVec,
 };
 
 use crate::{STORAGE, Vecs, velocity};
+
+const TARGET_BLOCKS_PER_YEAR: f64 = TARGET_BLOCKS_PER_DAY_F64 * 365.0;
 
 impl Vecs {
     pub fn import(
@@ -56,7 +58,7 @@ impl Vecs {
                 PartsPerMillionSigned64::from(if supply.is_zero() {
                     f64::NAN
                 } else {
-                    height.subsidy().as_u128() as f64 * 52_560.0 / supply.as_u128() as f64
+                    height.subsidy().as_u128() as f64 * TARGET_BLOCKS_PER_YEAR / supply.as_u128() as f64
                 })
             },
         );

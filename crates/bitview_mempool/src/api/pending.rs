@@ -1,11 +1,11 @@
 use std::{
+    collections::HashSet,
     hash::{Hash, Hasher},
     sync::Arc,
 };
 
 use bitview_error::{Error, Result};
 use bitview_primitives::{BlockHash, TagHasher, Txid, Vout};
-use rustc_hash::FxHashSet;
 
 use crate::{
     ReadOnlyState,
@@ -33,9 +33,9 @@ pub struct PendingView {
     /// The tip the reader is pinned at.
     reader: BlockHash,
     /// Pooled transactions hidden from this reader.
-    settled: FxHashSet<Txid>,
+    settled: HashSet<Txid>,
     /// Transactions whose fate this reader can't know yet.
-    limbo: FxHashSet<Txid>,
+    limbo: HashSet<Txid>,
 }
 
 impl PendingView {
@@ -47,7 +47,7 @@ impl PendingView {
         self.settled.is_empty()
     }
 
-    pub(crate) fn settled(&self) -> &FxHashSet<Txid> {
+    pub(crate) fn settled(&self) -> &HashSet<Txid> {
         &self.settled
     }
 
@@ -85,8 +85,8 @@ impl ReadOnlyState {
         Ok(Arc::new(PendingView {
             tip: *tip,
             reader: *tip,
-            settled: FxHashSet::default(),
-            limbo: FxHashSet::default(),
+            settled: HashSet::new(),
+            limbo: HashSet::new(),
         }))
     }
 
@@ -120,14 +120,14 @@ impl ReadOnlyState {
             PendingView {
                 tip: pool.tip,
                 reader,
-                settled: FxHashSet::default(),
-                limbo: FxHashSet::default(),
+                settled: HashSet::new(),
+                limbo: HashSet::new(),
             }
         } else {
             let mined = mined(Pooled(&pool.txs))?;
             let mut settled = settled_by(pool, &mined);
             let limbo = if left == 0 {
-                FxHashSet::default()
+                HashSet::new()
             } else {
                 limbo(pool, left, &mined.txids, &mut settled)
             };
@@ -183,8 +183,8 @@ fn slot_for(pool: &Pool, reader: BlockHash) -> BehindSlot {
 /// outpoint a transaction the pool lacks spent. Whatever spends from a conflicted one can't
 /// confirm either, so its descendants are settled too. A mined transaction's children stay
 /// pending.
-fn settled_by(pool: &Pool, mined: &Mined) -> FxHashSet<Txid> {
-    let mut settled: FxHashSet<Txid> = mined
+fn settled_by(pool: &Pool, mined: &Mined) -> HashSet<Txid> {
+    let mut settled: HashSet<Txid> = mined
         .txids
         .iter()
         .filter(|txid| pool.txs.contains(txid))
@@ -217,12 +217,12 @@ fn limbo(
     pool: &Pool,
     left: usize,
     mined: &[Txid],
-    settled: &mut FxHashSet<Txid>,
-) -> FxHashSet<Txid> {
+    settled: &mut HashSet<Txid>,
+) -> HashSet<Txid> {
     let blocks = pool.ancestry.blocks();
     debug_assert!(left < blocks.len(), "the common block is one of the pool's");
-    let reader_mined: FxHashSet<&Txid> = mined.iter().collect();
-    let mut limbo: FxHashSet<Txid> = blocks[blocks.len().saturating_sub(left)..]
+    let reader_mined: HashSet<&Txid> = mined.iter().collect();
+    let mut limbo: HashSet<Txid> = blocks[blocks.len().saturating_sub(left)..]
         .iter()
         .flat_map(|block| block.txids.iter().skip(1))
         .filter(|txid| !reader_mined.contains(txid))

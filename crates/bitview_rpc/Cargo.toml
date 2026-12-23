@@ -13,7 +13,6 @@ bitcoin = { workspace = true }
 bitview_error = { workspace = true, features = ["rpc", "serde_json"] }
 bitview_primitives = { workspace = true }
 parking_lot = { workspace = true }
-rapidhash = { workspace = true }
 serde = { workspace = true, features = ["derive"] }
 serde_json = { workspace = true, features = ["raw_value"] }
 tracing = { workspace = true }

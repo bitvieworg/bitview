@@ -4,26 +4,30 @@
 //! views.
 
 use std::{
-    collections::{HashMap, VecDeque},
+    collections::VecDeque,
     hash::{BuildHasher, Hash},
     sync::Arc,
 };
 
+use hashbrown::{HashTable, hash_table::Entry};
+
 /// Shards a [`CowMap`] splits into: at 300k entries, about 75 each. Measured at 300k transactions,
-/// with 400 changing a cycle: 4,096 shards and 64-element chunks publish in ~0.4 ms, write the
-/// cycle in ~3.7 ms and free an old publication in ~1 ms (2,048 or 8,192 shards, or 256-element
-/// chunks, cost more), against 18, 0 and 7 ms copying whole maps.
+/// with 400 changing a cycle, when a shard was a std map: 4,096 shards and 64-element chunks cost
+/// the least (2,048 or 8,192 shards, or 256-element chunks, cost more), and publish in ~0.4 ms
+/// against 18 copying whole maps.
 const SHARD_BITS: u32 = 12;
 const SHARDS: usize = 1 << SHARD_BITS;
 /// Elements a [`CowVec`] or [`CowQueue`] chunk holds.
 const CHUNK: usize = 64;
 
-/// A hash map in [`SHARDS`] shards behind `Arc`s, picked by middle bits of the key's hash, its
-/// halves folded (each shard's own table keeps the low bits for buckets and the top ones for its
-/// tags). A lookup is
-/// the shard's one probe; a write copies its shard if a clone shares it.
+/// One [`CowMap`] shard: shared by clones until one writes.
+type Shard<K, V> = Arc<HashTable<(K, V)>>;
+
+/// A hash map in [`SHARDS`] shards behind `Arc`s. Each operation hashes its key once: middle bits
+/// of that hash, its halves folded, pick the shard, whose table keeps the low bits for buckets and
+/// the top ones for its tags. A write copies its shard if a clone shares it.
 pub struct CowMap<K, V, S> {
-    shards: Box<[Arc<HashMap<K, V, S>>]>,
+    shards: Box<[Shard<K, V>]>,
     hasher: S,
 }
 
@@ -36,56 +40,92 @@ impl<K, V, S: Clone> Clone for CowMap<K, V, S> {
     }
 }
 
-impl<K, V, S: BuildHasher + Clone + Default> Default for CowMap<K, V, S> {
+impl<K, V, S: Default> Default for CowMap<K, V, S> {
     fn default() -> Self {
-        let hasher = S::default();
         Self {
-            shards: (0..SHARDS)
-                .map(|_| Arc::new(HashMap::with_hasher(hasher.clone())))
-                .collect(),
-            hasher,
+            shards: (0..SHARDS).map(|_| Arc::new(HashTable::new())).collect(),
+            hasher: S::default(),
         }
     }
 }
 
-impl<K: Hash + Eq + Clone, V: Clone, S: BuildHasher + Clone> CowMap<K, V, S> {
-    fn shard(&self, key: &K) -> usize {
-        // The halves folded, then middle bits: a 32-bit hasher's (zero-extended) still spreads.
+impl<K: Hash + Eq + Clone, V: Clone, S: BuildHasher> CowMap<K, V, S> {
+    /// `key`'s hash and shard.
+    fn locate(&self, key: &K) -> (u64, usize) {
         let hash = self.hasher.hash_one(key);
-        ((hash ^ (hash >> 32)) >> 16) as usize & (SHARDS - 1)
+        // The halves folded, then middle bits: a 32-bit hasher's (zero-extended) still spreads.
+        (hash, ((hash ^ (hash >> 32)) >> 16) as usize & (SHARDS - 1))
+    }
+
+    /// `key`'s hash, shard and value.
+    fn lookup(&self, key: &K) -> (u64, usize, Option<&V>) {
+        let (hash, shard) = self.locate(key);
+        let value = self.shards[shard]
+            .find(hash, |(k, _)| k == key)
+            .map(|(_, v)| v);
+        (hash, shard, value)
     }
 
     pub fn get(&self, key: &K) -> Option<&V> {
-        self.shards[self.shard(key)].get(key)
+        self.lookup(key).2
     }
 
     pub fn contains_key(&self, key: &K) -> bool {
         self.get(key).is_some()
     }
 
-    /// `key`'s shard, to write: copied first if a clone shares it.
-    pub fn shard_mut(&mut self, key: &K) -> &mut HashMap<K, V, S> {
-        let shard = self.shard(key);
+    /// Only a present key's shard is copied.
+    pub fn get_mut(&mut self, key: &K) -> Option<&mut V> {
+        let (hash, shard, value) = self.lookup(key);
+        value?;
         Arc::make_mut(&mut self.shards[shard])
+            .find_mut(hash, |(k, _)| k == key)
+            .map(|(_, v)| v)
     }
 
-    pub fn get_mut(&mut self, key: &K) -> Option<&mut V> {
-        // Only a present key's shard is copied.
-        if !self.contains_key(key) {
-            return None;
-        }
-        self.shard_mut(key).get_mut(key)
+    /// `key`'s value, inserted as the default if absent.
+    pub fn get_or_insert_default(&mut self, key: K) -> &mut V
+    where
+        V: Default,
+    {
+        &mut self
+            .entry(&key)
+            .or_insert_with(|| (key, V::default()))
+            .into_mut()
+            .1
     }
 
     pub fn insert(&mut self, key: K, value: V) -> Option<V> {
-        self.shard_mut(&key).insert(key, value)
+        match self.entry(&key) {
+            Entry::Occupied(mut occupied) => {
+                Some(std::mem::replace(&mut occupied.get_mut().1, value))
+            }
+            Entry::Vacant(vacant) => {
+                vacant.insert((key, value));
+                None
+            }
+        }
     }
 
+    /// `key`'s slot in its shard, which is copied if shared.
+    fn entry(&mut self, key: &K) -> Entry<'_, (K, V)> {
+        let (hash, shard) = self.locate(key);
+        let hasher = &self.hasher;
+        Arc::make_mut(&mut self.shards[shard]).entry(
+            hash,
+            |(k, _)| k == key,
+            |(k, _)| hasher.hash_one(k),
+        )
+    }
+
+    /// Only a present key's shard is copied.
     pub fn remove(&mut self, key: &K) -> Option<V> {
-        if !self.contains_key(key) {
-            return None;
-        }
-        self.shard_mut(key).remove(key)
+        let (hash, shard, value) = self.lookup(key);
+        value?;
+        let occupied = Arc::make_mut(&mut self.shards[shard])
+            .find_entry(hash, |(k, _)| k == key)
+            .ok()?;
+        Some(occupied.remove().0.1)
     }
 
     /// O(shards).
@@ -94,7 +134,9 @@ impl<K: Hash + Eq + Clone, V: Clone, S: BuildHasher + Clone> CowMap<K, V, S> {
     }
 
     pub fn iter(&self) -> impl Iterator<Item = (&K, &V)> {
-        self.shards.iter().flat_map(|shard| shard.iter())
+        self.shards
+            .iter()
+            .flat_map(|shard| shard.iter().map(|(k, v)| (k, v)))
     }
 }
 
@@ -178,7 +220,7 @@ impl<K: Clone, V: Clone, S: Clone> Clone for CowIndexMap<K, V, S> {
     }
 }
 
-impl<K, V, S: BuildHasher + Clone + Default> Default for CowIndexMap<K, V, S> {
+impl<K, V, S: Default> Default for CowIndexMap<K, V, S> {
     fn default() -> Self {
         Self {
             positions: CowMap::default(),
@@ -187,7 +229,7 @@ impl<K, V, S: BuildHasher + Clone + Default> Default for CowIndexMap<K, V, S> {
     }
 }
 
-impl<K: Hash + Eq + Clone, V: Clone, S: BuildHasher + Clone> CowIndexMap<K, V, S> {
+impl<K: Hash + Eq + Clone, V: Clone, S: BuildHasher> CowIndexMap<K, V, S> {
     pub fn len(&self) -> usize {
         self.entries.len()
     }
@@ -204,6 +246,11 @@ impl<K: Hash + Eq + Clone, V: Clone, S: BuildHasher + Clone> CowIndexMap<K, V, S
     /// `key`'s position in dense order.
     pub fn position(&self, key: &K) -> Option<usize> {
         self.positions.get(key).map(|&position| position as usize)
+    }
+
+    /// Every key's position in dense order, shared until either side writes.
+    pub fn positions(&self) -> &CowMap<K, u32, S> {
+        &self.positions
     }
 
     pub fn get_mut(&mut self, key: &K) -> Option<&mut V> {

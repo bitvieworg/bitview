@@ -32,8 +32,12 @@
 //! Complete observations classify replacements before burial. After a restart, saved pending
 //! heads (stored as vanished) can still be settled by the blocks since the saved tip.
 
+use std::{
+    collections::{HashMap, HashSet},
+    hash::RandomState,
+};
+
 use bitview_primitives::{BlockHash, FeeRate, Txid};
-use rapidhash::{RapidHashMap, RapidHashSet, fast::RandomState};
 use smallvec::SmallVec;
 
 mod eviction;
@@ -253,11 +257,7 @@ impl TxGraveyard {
     /// Adds `txid` to `by`'s predecessors. If those were empty, `by` becomes a root scheduled from
     /// `at`, unless `by` is itself a version (its tree's root is the one scheduled).
     fn list(&mut self, txid: Txid, by: Txid, at: Moment, retention: &mut Retention) {
-        let predecessors = self
-            .predecessors_by_replacer
-            .shard_mut(&by)
-            .entry(by)
-            .or_default();
+        let predecessors = self.predecessors_by_replacer.get_or_insert_default(by);
         let first = predecessors.is_empty();
         predecessors.push(txid);
         if first
@@ -415,7 +415,7 @@ impl TxGraveyard {
         }
         // A disconnected unseen root can leave a whole package to reclassify. Use the same
         // descendant rule as live removals, including when its new conflict is only in a block.
-        let mut children: RapidHashMap<Txid, Vec<Txid>> = RapidHashMap::default();
+        let mut children: HashMap<Txid, Vec<Txid>> = HashMap::new();
         for (txid, _) in &changes {
             if let Some(tombstone) = self.get(txid) {
                 for input in &tombstone.record.tx.input {
@@ -449,9 +449,9 @@ impl TxGraveyard {
 
     /// Whether no chain of `Replaced { by }` links returns to where it started. O(tombstones).
     fn acyclic(&self) -> bool {
-        let mut done: RapidHashSet<Txid> = RapidHashSet::default();
+        let mut done: HashSet<Txid> = HashSet::new();
         for (start, _) in self.tombstones.iter() {
-            let mut path: RapidHashSet<Txid> = RapidHashSet::default();
+            let mut path: HashSet<Txid> = HashSet::new();
             let mut at = *start;
             while !done.contains(&at) {
                 if !path.insert(at) {
