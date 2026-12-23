@@ -52,6 +52,25 @@ same_prices = client.series_endpoint("price_close", "day1").tail(30).fetch()
 Series endpoints support integer and date slices, `head(n)`, `tail(n)`,
 `skip(n).take(m)`, `fetch_csv()`, `len()`, and `version()`.
 
+The server sends values without their dates. At a calendar index (`minute10` to
+`year10`), an answer works them out for you: `dates()`, `date_items()`,
+`to_date_dict()`, and a `date` column from `to_pandas()` and `to_polars()`. To
+get dates from the server, in a CSV file for instance, ask for `date` or
+`timestamp` as a series beside yours:
+
+```python
+csv = client.get_series_bulk(
+    series="date,realized_price", index="day1", start=-3, format="csv"
+)
+print(csv)
+# date,realized_price
+# 2026-12-21,49735.82
+# ...
+```
+
+`date` is served at `day1` and longer periods; `timestamp` (Unix seconds) also
+at `height` and at periods shorter than a day.
+
 A value is `None` where it is missing (mostly a period before the first block) or
 undefined (a NaN, or a ratio over zero). The type hints say exactly where:
 `Optional` at the indexes where a value can be missing, and everywhere for value

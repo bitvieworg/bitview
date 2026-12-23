@@ -22,15 +22,33 @@ curl https://bitview.space/api/series/realized_price/day1/latest
 ```
 
 ```json
-49743.24
+49741.06
 ```
 
-This is the realized price: the average price at which the coins now held last moved. On 22 December 2026 it was
-$49,743.24.
+This is the realized price: the average price at which the coins now held last moved. At the end of 22 December
+2026 it was $49,741.06.
 
 Over 34,000 on-chain metrics come with their whole history, as JSON or CSV. They include metrics that Glassnode and
 CryptoQuant sell, such as MVRV and SOPR. Blocks, transactions, addresses, fees and the mempool use the same paths as
 mempool.space's API. There is no key and no rate limit.
+
+A metric's values come with no dates beside them. The dates are a metric of their own, `date`: ask for both at once.
+
+```bash
+curl 'https://bitview.space/api/series/bulk?series=date,realized_price&index=day1&start=-3&format=csv'
+```
+
+```text
+date,realized_price
+2026-12-21,49735.82
+2026-12-22,49741.06
+2026-12-23,49679.27
+```
+
+The last row is today so far.
+
+`timestamp` gives the time in Unix seconds instead. It also works by the hour (`index=hour1`) and by block
+(`index=height`).
 
 [API docs](https://bitview.space/api/) · [Every metric](https://bitview.space/catalog/) ·
 [OpenAPI](https://bitview.space/openapi.json) · [llms.txt](https://bitview.space/llms.txt)

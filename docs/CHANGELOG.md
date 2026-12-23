@@ -148,6 +148,9 @@ All notable changes to Bitview will be documented in this file.
 
 - The texts of `/api/server/logs` and of the block diff say how a program stays on one server: by the `bitview-origin`
   header.
+- The series texts, the JavaScript and Python READMEs and the project's README say how to get dates with values: `date`
+  and `timestamp` are series, asked beside another on `/api/series/bulk`. The client READMEs also name the methods that
+  work dates out (`dates()`, ...).
 - The JavaScript client's `get` takes `within`: for how many milliseconds after the call a failed request may be
   asked again. Left out, 60,000; 0 asks once.
 - Four errors also say what would work. A page size out of range names the range (`per_page`, and the search's
