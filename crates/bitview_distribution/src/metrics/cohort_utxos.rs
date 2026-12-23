@@ -1,6 +1,6 @@
 use bitview_plugin_mappings::Vecs as MappingsVecs;
-use bitview_primitives::{Count, CountSigned, PartsPerMillionSigned64};
-use bitview_traversable::{State, Traversable};
+use bitview_primitives::Count;
+use bitview_traversable::Traversable;
 use bitview_vecs::{
     LazyPerBlockCumulativeRolling, LazyPerBlockWithDeltas, LazyWindowStartVec, shapes::Windows,
 };
@@ -27,7 +27,7 @@ pub type StoredUtxos<M = Rw> = CohortUtxos<CountWithDeltas<M>, CumulativeQuantit
 
 /// Views over counts another plugin stores.
 pub type UtxoViews = CohortUtxos<
-    LazyPerBlockWithDeltas<Count, State, CountSigned, PartsPerMillionSigned64>,
+    LazyPerBlockWithDeltas,
     LazyPerBlockCumulativeRolling<Count>,
 >;
 

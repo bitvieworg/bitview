@@ -10,7 +10,7 @@ use bitview_primitives::{CentsSquaredSats, CoinDays};
 use bitview_traversable::Traversable;
 use bitview_vecs::{
     CumulativeState, LazyIndexedVec, LazyValuePerBlockCumulativeRolling, LazyWindowStartVec,
-    PerBlockCumulativeRolling, SatsCents, shapes::Windows,
+    PerBlockCumulativeRolling, shapes::Windows,
 };
 use bitview_error::Result;
 use bitview_primitives::{Cents, CentsSats, Height, Sats, Version};
@@ -38,8 +38,9 @@ pub struct RangeVecs<M: StorageMode = Rw> {
     #[traversable(lead = "Aged out: bitcoin that left an age range by growing older, unspent.")]
     aged_out: LazyValuePerBlockCumulativeRolling,
     #[traversable(hidden)]
-    aged_out_sources:
-        SatsCents<PerBlockCumulativeRolling<Sats, M>, PerBlockCumulativeRolling<Cents, M>>,
+    aged_out_sats: PerBlockCumulativeRolling<Sats, M>,
+    #[traversable(hidden)]
+    aged_out_cents: PerBlockCumulativeRolling<Cents, M>,
     /// Coin days created in the range: its supply held for the block's
     /// duration, supply crossing into an older range counted in each range for its time there,
     /// one coin day per BTC per day.
@@ -98,27 +99,25 @@ impl RangeVecs {
         let full_name = CohortContext::Utxo.full_name(cohort);
         let aged_out_version = version + AGED_OUT_VERSION;
         let aged_out_name = format!("{full_name}_aged_out_supply");
-        let aged_out_sources = SatsCents {
-            sats: PerBlockCumulativeRolling::import(
-                db,
-                &format!("{aged_out_name}_raw_sats"),
-                aged_out_version + Version::ONE,
-                mappings,
-                window_starts,
-            )?,
-            cents: PerBlockCumulativeRolling::import(
-                db,
-                &format!("{aged_out_name}_raw_cents"),
-                aged_out_version + Version::ONE,
-                mappings,
-                window_starts,
-            )?,
-        };
+        let aged_out_sats = PerBlockCumulativeRolling::import(
+            db,
+            &format!("{aged_out_name}_raw_sats"),
+            aged_out_version + Version::ONE,
+            mappings,
+            window_starts,
+        )?;
+        let aged_out_cents = PerBlockCumulativeRolling::import(
+            db,
+            &format!("{aged_out_name}_raw_cents"),
+            aged_out_version + Version::ONE,
+            mappings,
+            window_starts,
+        )?;
         let aged_out = LazyValuePerBlockCumulativeRolling::from_cumulative_sources(
             &aged_out_name,
             aged_out_version,
-            &aged_out_sources.sats.cumulative.height,
-            &aged_out_sources.cents.cumulative.height,
+            &aged_out_sats.cumulative.height,
+            &aged_out_cents.cumulative.height,
             mappings,
             window_starts,
         );
@@ -174,7 +173,8 @@ impl RangeVecs {
         Ok(Self {
             cohort: creation,
             aged_out,
-            aged_out_sources,
+            aged_out_sats,
+            aged_out_cents,
             coindays_created,
             transfer_volume_in_profit,
             transfer_volume_in_loss,
@@ -186,10 +186,8 @@ impl RangeVecs {
     #[inline(always)]
     pub(crate) fn push_tick(&mut self, aged_out: Sats, coindays_created: CoinDays, price: Cents) {
         debug_assert!(!price.is_nan(), "NaN spot price");
-        self.aged_out_sources.sats.push_block(aged_out);
-        self.aged_out_sources
-            .cents
-            .push_block(aged_out.value_at(price));
+        self.aged_out_sats.push_block(aged_out);
+        self.aged_out_cents.push_block(aged_out.value_at(price));
         self.coindays_created.push_block(coindays_created);
     }
 

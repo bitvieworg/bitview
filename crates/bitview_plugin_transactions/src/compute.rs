@@ -89,10 +89,10 @@ impl ComputePlugin for Vecs {
                 count.compute(start, &mappings.lookback.window_starts(), exit)?;
                 feature_counts.compute(indexer, exit)?;
                 version_counts.compute(indexer, exit)?;
-                inscription.count.count.compute_cumulative_transformed(
+                inscription.count.count.compute_from(
                     start,
                     &*indexer.vecs().transactions.features.inscription.block,
-                    Count::from,
+                    |_, count| Count::from(count),
                     exit,
                 )
             },

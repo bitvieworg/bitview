@@ -57,18 +57,18 @@ impl ComputePlugin for Vecs {
             },
         )?;
 
-        empty_count.compute_cumulative_transformed(
+        empty_count.compute_from(
             starting_height,
             &mappings.height.tx_index_count,
-            |txs| Count::from(u64::from(txs) == 1),
+            |_, txs| Count::from(u64::from(txs) == 1),
             exit,
         )?;
         version_signals.compute(indexer, starting_height, exit)?;
         coinbase_locktime.compute(indexer, starting_height, exit)?;
-        work.compute_cumulative_transformed(
+        work.compute_from(
             starting_height,
             &blocks.difficulty,
-            |difficulty| Work::from(f64::from(difficulty) * HASHES_PER_DIFFICULTY),
+            |_, difficulty| Work::from(f64::from(difficulty) * HASHES_PER_DIFFICULTY),
             exit,
         )?;
         Ok(())

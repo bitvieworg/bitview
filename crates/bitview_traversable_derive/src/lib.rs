@@ -223,9 +223,6 @@ fn parse_field(index: usize, field: &Field) -> Result<FieldModel<'_>> {
                 };
                 set_once(&mut model.period, word.clone(), &name_value.path)?;
             }
-            Meta::NameValue(name_value) if name_value.path.is_ident("lead") => {
-                set_once(&mut model.lead, name_value.value.clone(), &name_value.path)?;
-            }
             Meta::NameValue(name_value) if name_value.path.is_ident("client") => {
                 let Expr::Lit(ExprLit {
                     lit: Lit::Str(value),
@@ -237,11 +234,7 @@ fn parse_field(index: usize, field: &Field) -> Result<FieldModel<'_>> {
                 set_once(&mut model.client, declared_client(value)?, &name_value.path)?;
             }
             Meta::NameValue(name_value) if name_value.path.is_ident("lead") => {
-                let value = ungrouped(&name_value.value);
-                if !matches!(value, Expr::Path(_) | Expr::Lit(ExprLit { lit: Lit::Str(_), .. })) {
-                    return Err(Error::new_spanned(value, "expected a string or a constant"));
-                }
-                set_once(&mut model.lead, value.clone(), &name_value.path)?;
+                set_once(&mut model.lead, name_value.value.clone(), &name_value.path)?;
             }
             Meta::NameValue(name_value)
                 if name_value.path.is_ident("rename")
@@ -465,15 +458,6 @@ fn extract_box_inner(ty: &Type) -> Option<&Type> {
         }),
         _ => None,
     }
-}
-
-fn is_box_type(ty: &Type) -> bool {
-    matches!(
-        ty,
-        Type::Path(type_path)
-        if type_path.path.segments.last()
-            .is_some_and(|seg| seg.ident == "Box")
-    )
 }
 
 fn type_contains_ident(ty: &Type, ident: &Ident) -> bool {
@@ -1022,7 +1006,7 @@ fn gen_read_only_clone_field_value(
     if field.skipped || !is_relevant(ty) {
         return quote! { ::std::clone::Clone::clone(&self.#member) };
     }
-    if is_box_type(ty) {
+    if extract_box_inner(ty).is_some() {
         quote! { ::std::boxed::Box::new(::bitview_traversable::ReadOnlyClone::read_only_clone(&*self.#member)) }
     } else {
         quote! { ::bitview_traversable::ReadOnlyClone::read_only_clone(&self.#member) }
