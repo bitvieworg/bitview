@@ -138,6 +138,11 @@ impl AmountRangeId {
     pub(crate) fn name(self) -> &'static CohortName {
         self.select(&AMOUNT_RANGE_NAMES)
     }
+
+    /// The band's lowest amount.
+    pub fn floor(self) -> Sats {
+        Sats::new(self.index().checked_sub(1).map_or(0, |below| AMOUNT_RANGE_MAX[below] + 1))
+    }
 }
 
 /// Inclusive upper bound of each `AmountRangeId` bucket, in sats.

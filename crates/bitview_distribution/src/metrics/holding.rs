@@ -169,14 +169,17 @@ pub struct Capital {
     realized_cap: LazyFiatPerBlock<Cents, State>,
     /// Capital in profit: creation-date USD value of the outputs whose creation price is at or
     /// below the current spot price.
+    #[traversable(priced)]
     #[traversable(lead = leads::CAPITAL_IN_PROFIT)]
     in_profit: Part<LazyFiatPerBlock<Cents, State>>,
     /// Capital in loss: creation-date USD value of the outputs whose creation price is above the
     /// current spot price.
+    #[traversable(priced)]
     #[traversable(lead = leads::CAPITAL_IN_LOSS)]
     pub in_loss: Part<LazyFiatPerBlock<Cents, State>>,
     /// Change in the cohort's capital over a trailing window. Realized cap is the capital of
     /// all coins; some sites call its change net capital flow.
+    #[traversable(priced)]
     #[traversable(lead = leads::CAPITAL_CHANGE)]
     delta: LazyRollingDeltasFiatFromHeight<Cents, CentsSigned, PartsPerMillionSigned64>,
 }
@@ -251,6 +254,7 @@ pub struct Unrealized {
     /// cohort's market cap: at most 1, with no lower bound (1 - 1/MVRV in exact arithmetic,
     /// though the two round and are undefined apart); undefined (null) when that market cap is
     /// zero.
+    #[traversable(priced)]
     #[traversable(
         lead = "NUPL (net unrealized profit and loss): holders' gains minus losses on paper, as a share of what their bitcoin is worth. At 0.5, half of its worth is gain; below 0, holders are behind overall."
     )]

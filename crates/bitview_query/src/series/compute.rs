@@ -394,7 +394,7 @@ fn reduce(reduction: Reduction, xs: &[f64], bool: bool, frame: &Frame) -> Value 
 }
 
 fn read_column(vec: &BoundedVec, name: &SeriesName, from: usize, to: usize) -> Result<Vec<f64>> {
-    vec.read_f64(from, to).ok_or_else(|| {
+    vec.read_f64(from, to)?.ok_or_else(|| {
         invalid(format!(
             "`{name}` holds {} values, not numbers: a formula reads numbers only",
             vec.value_type_name()

@@ -35,6 +35,31 @@ pub static COMMANDS: &[Command] = &[
         request_body: None,
     },
     Command {
+        name: "get-address-balances",
+        method: "GET",
+        path: "/api/address/balances/{point}",
+        summary: "Addresses by balance at block height or date",
+        description: "How many addresses held 1 BTC or more, or any other power of ten, how much bitcoin that was and what share of the supply, after a block (`840000`) or the last block of a UTC day (`YYYY-MM-DD`). Returns `{ height, hash, date, count, supply, bands }`: `count` funded addresses hold `supply`, and `bands` has a row per band of balances, `{ min, max, within, at_least }`, from the lowest. `within` is the addresses holding `min` up to, not including, `max`; `at_least` those holding `min` or more, so the row whose `min` is 1 answers for 1 BTC or more. Each is `{ count, count_share, supply, supply_share }`, the shares in percent of all funded addresses and of what they hold. That is a little less than the circulating supply (99.99% of it at block 981,000): coins in outputs without an address, and pay-to-anchor ones, are left out. Pay-to-key outputs are counted, each public key as an address. The first row, `min` 0, is the addresses holding only zero-value outputs. Amounts are BTC. An address isn't a person: an exchange keeps many people's coins at one address, and one person can use many. Each band's history is in the series `balance_1_to_10_btc_address_count`, `balance_1_to_10_btc_supply` and so on.",
+        path_parameters: &[
+            Parameter { api_name: "point", name: "point", required: true, value_name: "HeightOrDate", repeatable: false, description: Some("Confirmed block height (`840000`) or UTC calendar day (`YYYY-MM-DD`)") },
+        ],
+        query_parameters: &[
+        ],
+        request_body: None,
+    },
+    Command {
+        name: "get-address-balances-latest",
+        method: "GET",
+        path: "/api/address/balances",
+        summary: "Latest addresses by balance",
+        description: "How many addresses hold 1 BTC or more, or 0.1, 10, 100 or any power of ten, how much bitcoin that is and what share of the supply, as of the latest block. The layout is that of `GET /api/address/balances/{point}`.",
+        path_parameters: &[
+        ],
+        query_parameters: &[
+        ],
+        request_body: None,
+    },
+    Command {
         name: "get-address-breakdown",
         method: "GET",
         path: "/api/address/breakdown",

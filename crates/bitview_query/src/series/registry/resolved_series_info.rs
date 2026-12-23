@@ -1,7 +1,11 @@
 use std::sync::Arc;
 
-use bitview_primitives::SeriesName;
 use bitview_api::SeriesInfo;
+#[cfg(feature = "full-api")]
+use bitview_primitives::Accumulation;
+use bitview_primitives::SeriesName;
+#[cfg(feature = "full-api")]
+use bitview_traversable::{Blocks, Statistic, Window};
 
 use super::{SeriesRegistry, series::Series};
 
@@ -25,6 +29,31 @@ impl SeriesRegistry<'_> {
             value_type,
             unit,
         })
+    }
+}
+
+/// What a sentence of one of its values says of the series.
+#[cfg(feature = "full-api")]
+impl ResolvedSeriesInfo<'_> {
+    /// Whether its values rest on the BTC/USD price.
+    pub(crate) fn is_priced(&self) -> bool {
+        self.series.is_priced()
+    }
+
+    /// Which of its row's blocks each of its values is of: without periods, a row is one block, all of it.
+    pub(crate) fn blocks(&self) -> Blocks {
+        self.series.period.map_or(Blocks::All, |rule| rule.blocks)
+    }
+
+    /// What each of its values is taken over; `None` for one that [`Self::blocks`] alone says.
+    pub(crate) fn window(&self) -> Option<Window> {
+        let is_total = self.series.accumulation == Accumulation::Cumulative;
+        self.series.window.or(is_total.then_some(Window::Chain))
+    }
+
+    /// Which figure of its window's blocks each of its values is; `None` for what they make together.
+    pub(crate) fn statistic(&self) -> Option<Statistic> {
+        self.series.statistic
     }
 }
 

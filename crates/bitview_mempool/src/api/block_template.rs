@@ -1,13 +1,13 @@
 //! The next block's template, built for the first request of each projection.
 
-use crate::{DatedTemplate, ReadOnlyState};
+use crate::{JsonBody, ReadOnlyState};
 use bitview_primitives::BlockHash;
 
 impl ReadOnlyState {
     /// The next block's template (BIP 22) after `tip`, dated now: the published block 0, when it
     /// was packed at `tip`. Core never checked the block it describes (debug builds check every
     /// published one).
-    pub fn block_template(&self, tip: &BlockHash) -> Option<DatedTemplate> {
+    pub fn block_template(&self, tip: &BlockHash) -> Option<JsonBody> {
         if self.tip() != Some(*tip) {
             return None;
         }

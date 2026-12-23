@@ -7,7 +7,7 @@ use std::{
     time::{Duration, Instant},
 };
 
-use bitview_compute::write_locked;
+use bitview_compute::{try_join, write_locked};
 use bitview_plugin_indexer::{Indexer, InputRow};
 use bitview_plugin_mappings::Vecs as MappingsVecs;
 use bitview_primitives::{Boolean, Count, ExpectedCount, TxInIndex, TxOutIndex, TypeIndex};
@@ -15,7 +15,7 @@ use bitview_vecs::{BlockSeries, CachedSeries};
 use bitview_error::{OptionData, Result};
 use bitview_exit::Exit;
 use bitview_primitives::{FeeRate, Height, OutputType, Sats, SigOps, TxIndex, VSize};
-use rayon::{join, prelude::*};
+use rayon::prelude::*;
 use tracing::info;
 use vecdb::{
     AnyStoredVec, AnyVec, BytesVecReader, ComputeVec, Cursor, PcoVec, PcoVecValue, ReadableVec,
@@ -426,7 +426,7 @@ impl Vecs {
         exit: &Exit,
     ) -> Result<()> {
         let first_tx = &indexer.vecs().transactions.first_tx_index;
-        let (fees, rates) = join(
+        try_join(
             || {
                 let rows = Rows {
                     first_tx,
@@ -449,8 +449,7 @@ impl Vecs {
                     .distribution
                     .compute_periods(&rows, mappings, blocks, exit)
             },
-        );
-        fees.and(rates)
+        )
     }
 
     /// The fee pass's outputs, one restart group: per transaction, then per block.

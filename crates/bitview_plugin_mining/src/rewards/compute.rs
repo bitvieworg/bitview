@@ -1,3 +1,4 @@
+use bitview_compute::try_join;
 use bitview_plugin_indexer::Indexer;
 use bitview_plugin_mappings::LookbackVecs;
 use bitview_plugin_price::Vecs as PriceVecs;
@@ -5,7 +6,6 @@ use bitview_plugin_transactions::Vecs as TransactionsVecs;
 use bitview_error::Result;
 use bitview_exit::Exit;
 use bitview_primitives::{CheckedSub, Height, Sats};
-use rayon::join;
 
 use super::Vecs;
 
@@ -32,7 +32,7 @@ impl Vecs {
 
         // coinbase and fees are independent — parallelize
         let window_starts = lookback.window_starts();
-        let (r_coinbase, r_fees) = join(
+        try_join(
             || {
                 self.coinbase.compute_from(
                     starting_height,
@@ -51,9 +51,7 @@ impl Vecs {
                     exit,
                 )
             },
-        );
-        r_coinbase?;
-        r_fees?;
+        )?;
 
         self.subsidy.compute_from_pair(
             starting_height,

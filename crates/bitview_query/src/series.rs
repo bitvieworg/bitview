@@ -19,10 +19,14 @@ use crate::{Error, Output, Query, Result, SeriesNotFound, check_bound, error::tr
 mod compute;
 mod read;
 mod registry;
+#[cfg(feature = "full-api")]
+mod sentence;
 
 pub use compute::Formula;
 pub use read::SeriesRead;
 pub use registry::{ResolvedSeriesInfo, SeriesEntry, SeriesRegistry, SharedSeries};
+#[cfg(feature = "full-api")]
+pub use sentence::{Figure, grouped, is_plain};
 pub(crate) use registry::SeriesEntryLookup;
 
 // Buffer-capacity estimates, in bytes.

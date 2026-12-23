@@ -18,7 +18,8 @@ pub struct Gate<'a> {
 pub enum Bodies {
     Unbounded,
     /// A budget shared with small bodies, which need none: a body takes its permit once built
-    /// and found large.
+    /// and found large. One that finds too little free is built twice, which is rare: at least
+    /// eight large bodies are being sent then.
     WhenLarge(Arc<Semaphore>),
     /// A budget the route has to itself, its bodies being large: the permit is taken before the
     /// answer's `build` runs. What its `resolve` reads or builds to name it comes before that.
@@ -109,7 +110,8 @@ impl AppState {
 
     /// Mempool answers built on a worker (replacements, the block template, and
     /// `/api/v1/transaction-times`): no chain admission gate, and one grown large shares the
-    /// chain's body budget.
+    /// chain's body budget. Nothing bounds how many build at once, so a large one is a body the
+    /// pool shares, never a request's own copy.
     #[cfg(feature = "full-api")]
     pub fn mempool(&self) -> Gate<'_> {
         Gate {

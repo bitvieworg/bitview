@@ -1,6 +1,6 @@
 use std::{iter, ops::Range};
 
-use bitview_error::Result;
+use bitview_error::{Result, both};
 use bitview_exit::Exit;
 use bitview_primitives::{UNDO_DEPTH, Version};
 use rayon::prelude::*;
@@ -154,15 +154,14 @@ pub fn par_waves<T: Send>(
     Ok(())
 }
 
-/// Runs `left` and `right` in parallel via [`rayon::join`] and propagates the first error.
+/// Runs `left` and `right` in parallel via [`rayon::join`]; [`both`] picks the error.
 #[inline]
 pub fn try_join(
     left: impl FnOnce() -> Result<()> + Send,
     right: impl FnOnce() -> Result<()> + Send,
 ) -> Result<()> {
-    let (a, b) = rayon::join(left, right);
-    a?;
-    b
+    let (left, right) = rayon::join(left, right);
+    both(left, right).map(drop)
 }
 
 /// Runs a deferred tail computation unless a shutdown is pending, calling `compact`

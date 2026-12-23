@@ -1729,6 +1729,57 @@ class ExposedBalances(TypedDict):
     supply: Bitcoin
     bins: ExposedBalanceBins
 
+class _AddressHoldingsRequired(TypedDict):
+    count: int
+    supply: Bitcoin
+
+class AddressHoldings(_AddressHoldingsRequired, total=False):
+    """
+    Some of the funded addresses, and what they hold together.
+
+    Attributes:
+        count: Number of addresses.
+        count_share: Their part of all funded addresses, in percent. `null` while there is none.
+        supply: BTC they hold.
+        supply_share: Its part of what all addresses hold, in percent. `null` while they hold nothing.
+    """
+    count_share: Optional[Percent]
+    supply_share: Optional[Percent]
+
+class AddressBalanceBand(TypedDict):
+    """
+    The addresses whose balance falls in one band, and those holding its lowest balance or more.
+
+    Attributes:
+        min: The band's lowest balance, in BTC: 0 for addresses holding only zero-value outputs, then 1 satoshi and each power of ten.
+        max: The next band's lowest balance, which this band's balances stay under, in BTC. The last band's is the 21M BTC cap.
+        within: The addresses holding `min` up to, not including, `max`.
+        at_least: The addresses holding `min` or more.
+    """
+    min: Bitcoin
+    max: Bitcoin
+    within: AddressHoldings
+    at_least: AddressHoldings
+
+class AddressBalances(TypedDict):
+    """
+    Every funded address after a block, by balance: each band of balances, and all addresses from
+    its lowest balance up. An address isn't a person: an exchange keeps many people's coins at one,
+    and one person can use many.
+
+    Attributes:
+        date: UTC date of the represented block's monotonic timestamp (the running maximum of block times).
+        count: Number of funded addresses.
+        supply: BTC they hold.
+        bands: The 15 bands, from the lowest balances.
+    """
+    height: Height
+    hash: BlockHash
+    date: Date
+    count: int
+    supply: Bitcoin
+    bands: List[AddressBalanceBand]
+
 class AddressBreakdownBins(TypedDict):
     """
     Columnar balance bins of a group.
@@ -7351,6 +7402,22 @@ class BitviewClient(BitviewClientBase):
         query = urlencode(params)
         path = f'/api/v1/historical-price{"?" + query if query else ""}'
         return self.get_json(path)
+
+    def get_address_balances_latest(self) -> AddressBalances:
+        """Latest addresses by balance.
+
+        How many addresses hold 1 BTC or more, or 0.1, 10, 100 or any power of ten, how much bitcoin that is and what share of the supply, as of the latest block. The layout is that of `GET /api/address/balances/{point}`.
+
+        Endpoint: `GET /api/address/balances`"""
+        return self.get_json('/api/address/balances')
+
+    def get_address_balances(self, point: HeightOrDate) -> AddressBalances:
+        """Addresses by balance at block height or date.
+
+        How many addresses held 1 BTC or more, or any other power of ten, how much bitcoin that was and what share of the supply, after a block (`840000`) or the last block of a UTC day (`YYYY-MM-DD`). Returns `{ height, hash, date, count, supply, bands }`: `count` funded addresses hold `supply`, and `bands` has a row per band of balances, `{ min, max, within, at_least }`, from the lowest. `within` is the addresses holding `min` up to, not including, `max`; `at_least` those holding `min` or more, so the row whose `min` is 1 answers for 1 BTC or more. Each is `{ count, count_share, supply, supply_share }`, the shares in percent of all funded addresses and of what they hold. That is a little less than the circulating supply (99.99% of it at block 981,000): coins in outputs without an address, and pay-to-anchor ones, are left out. Pay-to-key outputs are counted, each public key as an address. The first row, `min` 0, is the addresses holding only zero-value outputs. Amounts are BTC. An address isn't a person: an exchange keeps many people's coins at one address, and one person can use many. Each band's history is in the series `balance_1_to_10_btc_address_count`, `balance_1_to_10_btc_supply` and so on.
+
+        Endpoint: `GET /api/address/balances/{point}`"""
+        return self.get_json(f'/api/address/balances/{_segment(point)}')
 
     def get_address_breakdown(self) -> AddressBreakdown:
         """Funded addresses by type, exposure, last signed year and balance.

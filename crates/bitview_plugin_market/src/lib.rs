@@ -28,15 +28,18 @@ pub const ID: PluginId = STORAGE.id();
 pub struct Vecs<M: StorageMode = Rw> {
     #[traversable(skip)]
     db: Database,
+    #[traversable(priced)]
     ath: AthVecs<M>,
     /// Bitcoin spot-price return over a trailing monotonic-time window: the
     /// represented block's price divided by the last price before the window,
     /// minus one. Positive values mean price increased and negative values mean
     /// it decreased. Null when that price is zero (before the first price) or
     /// the window starts at genesis.
+    #[traversable(priced)]
     #[traversable(lead = "Price return: how much the price changed over the period, in percent.")]
     returns: Returns,
     range: RangeVecs<M>,
+    #[traversable(priced)]
     #[traversable(flatten)]
     moving_average: MovingAverageVecs<M>,
     #[traversable(lead = "Power-law floors: published long-term lines of the price, and Sminston With's refit each day.")]

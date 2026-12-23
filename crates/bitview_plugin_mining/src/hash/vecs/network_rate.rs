@@ -6,7 +6,7 @@ use bitview_primitives::{
     Hour12, Minute10, Minute30, Month1, Month3, Month6, TARGET_BLOCKS_PER_DAY_F64, Timestamp,
     Version, Week1, Year1, Year10,
 };
-use bitview_traversable::{PeriodRule, PeriodWord, State, Traversable};
+use bitview_traversable::{Blocks, PeriodRule, PeriodWord, State, Traversable};
 use bitview_vecs::{
     AggResolutions, AsOf, CachedSeries, LazyAggVec, LazyIndexedVec, PerDay, Resolutions,
     import_cached, shapes::PerResolution,
@@ -20,6 +20,7 @@ pub struct WorkOverTime;
 impl PeriodWord for WorkOverTime {
     const RULE: PeriodRule = PeriodRule {
         accumulation: Accumulation::Level,
+        blocks: Blocks::All,
         sentence: "By period up to a day, the 24 hours before the period's last block. By longer period or epoch, the whole period: from the last block before it to its last one, or those 24 hours while it is younger than a day.",
     };
 }

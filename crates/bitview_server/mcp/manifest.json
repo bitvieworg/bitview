@@ -204,6 +204,83 @@
     },
     {
       "tool": {
+        "name": "get_address_balances",
+        "inputSchema": {
+          "type": "object",
+          "properties": {
+            "point": {
+              "description": "Confirmed block height (`840000`) or UTC calendar day (`YYYY-MM-DD`)",
+              "anyOf": [
+                {
+                  "$ref": "#/$defs/Height"
+                },
+                {
+                  "$ref": "#/$defs/Date"
+                }
+              ],
+              "examples": [
+                840000
+              ],
+              "type": [
+                "integer",
+                "string"
+              ]
+            }
+          },
+          "additionalProperties": false,
+          "required": [
+            "point"
+          ],
+          "$defs": {
+            "Date": {
+              "description": "Calendar date in YYYY-MM-DD format.",
+              "type": "string",
+              "format": "date",
+              "pattern": "^\\d{4}-\\d{2}-\\d{2}$",
+              "examples": [
+                "2009-01-03"
+              ]
+            },
+            "Height": {
+              "description": "A block height: how many blocks came before it.",
+              "type": "integer",
+              "examples": [
+                0
+              ],
+              "minimum": 0
+            }
+          }
+        }
+      },
+      "http": {
+        "method": "GET",
+        "path": "/api/address/balances/{point}",
+        "parameters": [
+          {
+            "name": "point",
+            "argument": "point",
+            "location": "path"
+          }
+        ]
+      }
+    },
+    {
+      "tool": {
+        "name": "get_address_balances_latest",
+        "inputSchema": {
+          "type": "object",
+          "properties": {},
+          "additionalProperties": false
+        }
+      },
+      "http": {
+        "method": "GET",
+        "path": "/api/address/balances",
+        "parameters": []
+      }
+    },
+    {
+      "tool": {
         "name": "get_address_breakdown",
         "inputSchema": {
           "type": "object",

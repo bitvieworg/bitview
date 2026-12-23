@@ -123,13 +123,7 @@ impl Vecs {
             exit,
         )?;
         let (start, end) = (range.start, range.end);
-        if end - start >= WRITE_INTERVAL {
-            info!(
-                "Computing Bedrock for {} blocks ({start}..={})...",
-                end - start,
-                end - 1
-            );
-        }
+        context.announce("Bedrock", start..end);
         // The ranks resume on their own: with the walk, or before it where they are behind (new
         // or reset), observing those blocks without thresholds. They hold every closed day, and
         // the open day's blocks are observed: they're behind only before the day after them.

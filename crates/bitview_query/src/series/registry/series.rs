@@ -1,6 +1,7 @@
 use std::sync::Arc;
 
 use bitview_primitives::{Accumulation, Index, SeriesName};
+use bitview_traversable::{PeriodRule, Statistic, Window};
 
 use super::SeriesEntry;
 
@@ -9,10 +10,16 @@ pub(super) struct Series<'a> {
     pub(super) description: Option<Arc<str>>,
     /// Its metadata's, set at the registry's build.
     pub(super) accumulation: Accumulation,
+    /// Its metadata's ([`ResolvedSeriesInfo::blocks`](super::ResolvedSeriesInfo::blocks)).
+    pub(super) period: Option<PeriodRule>,
     /// Its metadata's unit, in place of its value type's.
     pub(super) unit: Option<Arc<str>>,
-    /// Whether its metadata says its values depend on the price, whatever their type.
-    pub(super) priced: bool,
+    /// Its metadata's ([`ResolvedSeriesInfo::window`](super::ResolvedSeriesInfo::window)).
+    pub(super) window: Option<Window>,
+    /// Its metadata's.
+    pub(super) statistic: Option<Statistic>,
+    /// Whether its metadata says its values rest on the price, or don't ([`Self::is_priced`]).
+    pub(super) priced: Option<bool>,
     /// The aliases answering as this id, sorted, set at the registry's build.
     pub(super) aliases: Box<[SeriesName]>,
 }
@@ -24,8 +31,11 @@ impl Default for Series<'_> {
             entries: Vec::new(),
             description: None,
             accumulation: Accumulation::UNDECLARED,
+            period: None,
             unit: None,
-            priced: false,
+            window: None,
+            statistic: None,
+            priced: None,
             aliases: Box::default(),
         }
     }
@@ -45,19 +55,28 @@ impl<'a> Series<'a> {
         self.entries.insert(position, entry);
     }
 
-    /// On a chain without a price, every value that depends on it is null, never made up from
-    /// the missing price (a fiat type always does; others say so in their metadata). An index
-    /// whose type has no null serves no rows.
+    /// Whether its values rest on the BTC/USD price: a dollar type's do and no other's, unless its metadata says
+    /// otherwise.
+    pub(super) fn is_priced(&self) -> bool {
+        self.priced.unwrap_or_else(|| {
+            self.entries.iter().any(|entry| {
+                matches!(
+                    entry.vec.value_type_name(),
+                    "Dollars" | "Cents" | "CentsSigned" | "CentsFract" | "OHLCDollars" | "OHLCCents"
+                )
+            })
+        })
+    }
+
+    /// On a chain without a price, every value that rests on it is null, never made up from the
+    /// missing price. An index whose type has no null serves no rows.
     pub(super) fn leave_prices_out(&mut self) {
+        if !self.is_priced() {
+            return;
+        }
         for entry in &mut self.entries {
-            let fiat = matches!(
-                entry.vec.value_type_name(),
-                "Dollars" | "Cents" | "CentsSigned" | "CentsFract" | "OHLCDollars" | "OHLCCents"
-            );
-            if self.priced || fiat {
-                entry.null_values = entry.vec.nullable();
-                entry.available &= entry.null_values;
-            }
+            entry.null_values = entry.vec.nullable();
+            entry.available &= entry.null_values;
         }
     }
 

@@ -212,6 +212,8 @@ pub async fn app(query: &AsyncQuery, config: ServerConfig) -> Result<Router> {
         cdn_cache_mode: config.cdn_cache_mode,
     };
     let state = AppState::new(query.clone(), shared);
+    #[cfg(feature = "full-api")]
+    let mcp_state = state.clone();
 
     let cdn_purged = state.cdn_cache_mode == CdnCacheMode::Aggressive;
     // (Its pages' og:image name cards made on demand, at the site's public URL, only once their browser answers.)
@@ -250,7 +252,7 @@ pub async fn app(query: &AsyncQuery, config: ServerConfig) -> Result<Router> {
     let router = router.layer(Extension(Arc::new(OpenApiBodies::new(&openapi))));
     // Beside the API's layers, not under them: a tool call logs the API requests it makes, a line each, and none of its own.
     #[cfg(feature = "full-api")]
-    let router = router.clone().merge(mcp::router(router, &site_url));
+    let router = router.clone().merge(mcp::router(router, mcp_state, &site_url));
     #[cfg(feature = "full-api")]
     let router = route_alias::answer(router, mcp::ROUTE_ALIASES);
 

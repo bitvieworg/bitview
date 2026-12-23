@@ -204,6 +204,8 @@ Oracle daily OHLC built from per-block prices vs exchange daily OHLC:
 | 2025 | 53,082 | 0.11% | 0.25% | 5.5% | 3 | 0 | 0 | $74,409–$126,198 |
 | 2026 | 44,462 | 0.11% | 0.25% | 3.5% | 0 | 0 | 0 | $57,800–$97,900 |
 
+`src/accuracy.rs` holds the Max column: a figure that rests on the price says the worst year's so far and its own.
+
 The largest errors cluster in the early cold-start, where thin 2015 on-chain volume gives a weaker round-dollar pattern: the 33.8% max error sits at height 341,498 (oracle ~$287 vs exchange ~$213) during the first weeks of warm-up. A second cluster sits just below the 508,000 regime switch, where the slow EMA lagged the fast early-2018 rally (24.0% at height 507,278, oracle ~$6,685 vs exchange ~$8,800) before handing off to the fast default; the fast EMA's worst is the November 2018 crash (28.8% at height 550,890, oracle ~$5,564 vs exchange ~$4,310). The thin pre-2018 mix means 2015, 2017, and 2018 carry the bulk of the error (1.73%, 2.07%, and 1.27% RMSE). From 2019 the signal strengthens: by 2020 the oracle reaches 0.1% median accuracy, and since 2022 no block exceeds 10% error.
 
 ### Why no outlier smoothing?

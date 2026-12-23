@@ -94,12 +94,18 @@ impl<T: PcoVecValue> StoredSeries<T> {
         let (stored_blocks, pushed_blocks) = last_blocks.split_at(on_disk);
         // One sorted read, whatever the number of days: the first write over existing data
         // closes every day of its history.
+        let closed = self.day_closes.len();
         for value in read_sorted_optional(
             &self.height,
             stored_blocks.iter().map(|&block| Some(block)),
             true,
-        ) {
-            self.day_closes.push(value.unwrap());
+        )
+        .flatten()
+        {
+            self.day_closes.push(value);
+        }
+        if let Some(&block) = stored_blocks.get(self.day_closes.len() - closed) {
+            return Err(vecdb::Error::short_read(&self.height, block));
         }
         for &block in pushed_blocks {
             self.day_closes.push(pushed[block - stored]);
@@ -240,10 +246,6 @@ impl<T: PcoVecValue> WritableVec<Height, T> for StoredSeries<T> {
 
     fn reset(&mut self) -> vecdb::Result<()> {
         self.height.reset()
-    }
-
-    fn reset_unsaved(&mut self) {
-        self.height.reset_unsaved();
     }
 
     fn is_dirty(&self) -> bool {

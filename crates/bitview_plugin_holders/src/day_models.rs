@@ -23,6 +23,7 @@ pub struct DayModels<M: StorageMode = Rw> {
     /// day, never over all history, so early values differ from sites that recompute it over
     /// every day.
     /// Null before two priced days.
+    #[traversable(priced)]
     #[traversable(
         lead = "MVRV Z-score: market cap less realized cap, in standard deviations of the market cap so far."
     )]
@@ -31,6 +32,7 @@ pub struct DayModels<M: StorageMode = Rw> {
     /// fraction) times the price's 30-day volatility, the sample standard deviation of the
     /// day's and the 29 days before's daily log returns (drift removed) scaled by √30. Null
     /// until 31 consecutive priced daily closes.
+    #[traversable(priced)]
     #[traversable(
         lead = "Seller exhaustion: the share of coins in profit times the price's 30-day volatility; low marks capitulation."
     )]

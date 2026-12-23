@@ -17,15 +17,9 @@ use crate::{
     answer::{Answer, Content, JSON},
     api::tags,
     extended::TransformResponseExtended,
-    params::Empty,
+    params::{Empty, HeightOrDateParam},
     request_state::RequestState,
 };
-
-#[derive(Deserialize, JsonSchema)]
-struct HeightOrDateParam {
-    /// Confirmed block height (`840000`) or UTC calendar day (`YYYY-MM-DD`)
-    point: HeightOrDate,
-}
 
 #[derive(Deserialize, JsonSchema)]
 #[serde(deny_unknown_fields)]

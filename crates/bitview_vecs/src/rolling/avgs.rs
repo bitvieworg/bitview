@@ -19,6 +19,7 @@ const VERSION: Version = Version::ONE;
 pub struct RollingAvgs<A>(
     /// Arithmetic mean of the per-block values over the trailing window ending
     /// at the represented block; each block has equal weight.
+    #[traversable(statistic = Average)]
     pub Windows<A>,
 );
 

@@ -25,8 +25,6 @@ where
 
     fn reset(&mut self) -> Result<()>;
 
-    fn reset_unsaved(&mut self);
-
     /// Returns true if there are uncommitted changes.
     fn is_dirty(&self) -> bool;
 

@@ -1,7 +1,7 @@
 //! Bitview's MCP server at `/mcp`: stateless and read-only. `tools/list` names the designed tools, one per kind of
 //! question, and `read_api`, which reaches every GET operation of the API by its id, but those marked out with a
 //! reason. Each call reads the API from this server's own router: the same handlers, admission and answers as over
-//! HTTP, without a socket.
+//! HTTP, without a socket. The sentence saying one value of a series is the query's, which no route answers.
 
 use std::{future::ready, sync::Arc, time::Duration};
 
@@ -17,7 +17,10 @@ use axum::{
     routing::{any, get, post},
 };
 use bitcoin::hex::DisplayHex;
+use bitview_api::RangeIndex;
 use bitview_http::BITVIEW_HEIGHT;
+use bitview_primitives::{Index, SeriesName};
+use bitview_query::Figure;
 use serde_json::{
     Map, Value, json,
     value::{RawValue, to_raw_value},
@@ -28,6 +31,8 @@ use tower_http::cors::CorsLayer;
 use catalog::Catalog;
 use protocol::{Results, ToolResult, server_meta};
 use transport::{BodyError, read_capped};
+
+use crate::AppState as ServerState;
 
 mod catalog;
 mod cite;
@@ -65,10 +70,12 @@ pub struct AppState {
     site_url: String,
     server_meta: Map<String, Value>,
     results: Results,
+    /// The server's own state, for the one thing no route answers: a figure's sentence.
+    server: ServerState,
 }
 
 /// The MCP routes, for `site_url` (the public origin, no trailing slash), calling `api`.
-pub fn router(api: Router, site_url: &str) -> Router {
+pub fn router(api: Router, server: ServerState, site_url: &str) -> Router {
     let catalog = Catalog::embedded(site_url);
     let public_url = format!("{site_url}{PATH}");
     let logo_url = format!("{public_url}/{}", logo::PATH);
@@ -96,6 +103,7 @@ pub fn router(api: Router, site_url: &str) -> Router {
         site_url: site_url.to_owned(),
         server_meta,
         results,
+        server,
     });
 
     Router::new()
@@ -110,6 +118,17 @@ pub fn router(api: Router, site_url: &str) -> Router {
 }
 
 impl AppState {
+    /// The value of `series` in row `row` of `index` (from the end when negative), and its sentence.
+    async fn figure(&self, series: &str, index: Index, row: i64) -> Result<Figure, String> {
+        let series = SeriesName::from(series);
+        let admission = self.server.series_data().admission;
+        self.server
+            .query
+            .read(admission, move |query| query.figure(&series, index, RangeIndex::Int(row)))
+            .await
+            .map_err(|error| error.to_string())
+    }
+
     /// Calls a tool; `None` for a name `tools/list` doesn't have.
     async fn call(&self, name: &str, arguments: &Map<String, Value>) -> Option<ToolResult> {
         let tool = designed::find(name)?;

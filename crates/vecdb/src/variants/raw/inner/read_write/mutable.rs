@@ -42,11 +42,6 @@ where
     }
 
     #[inline]
-    fn unwritten_baseline(&self) -> bool {
-        self.base.unwritten_baseline
-    }
-
-    #[inline]
     fn pushed_mut(&mut self) -> &mut Vec<T> {
         self.base.mut_pushed()
     }

@@ -133,12 +133,7 @@ pub(crate) fn read_sorted<I: VecIndex, T: VecValue>(
     let values = column.read_sorted_at(rows);
     match rows.get(values.len()) {
         None => Ok(values),
-        Some(&index) => Err(vecdb::Error::IndexTooHigh {
-            index,
-            len: column.len(),
-            name: column.name().to_owned(),
-        }
-        .into()),
+        Some(&index) => Err(vecdb::Error::short_read(column, index).into()),
     }
 }
 

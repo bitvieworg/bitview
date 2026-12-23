@@ -267,11 +267,6 @@ impl<V: Variant> Subject<V> {
                     model.rollback_to(landing);
                 }
             }
-            81..=83 => {
-                vec.reset_unsaved();
-                model.cur = model.cancel.clone();
-                model.truncated = false;
-            }
             84 if rng.chance(2) => {
                 let dependency = 1 + u32::from(rng.chance(6));
                 let changed = model.dependency != Some(dependency);
@@ -371,8 +366,6 @@ fn checkpoint<V: Variant>(vec: &mut V, model: &mut Model, rng: &mut Rng) {
 #[derive(Default)]
 struct Model {
     cur: Vec<Option<u64>>,
-    /// What cancelling unsaved changes returns to.
-    cancel: Vec<Option<u64>>,
     /// The state at the last checkpoint or rollback: the next undo record returns to it.
     base: Vec<Option<u64>>,
     disk: Vec<Option<u64>>,
@@ -396,7 +389,6 @@ impl Model {
             self.disk_base = self.base.clone();
         }
         self.disk = self.cur.clone();
-        self.cancel = self.cur.clone();
         self.disk_stamp = self.stamp;
         self.disk_dependency = self.dependency;
         self.unwritten = false;
@@ -442,7 +434,6 @@ impl Model {
             self.cur = state;
         }
         self.base = self.cur.clone();
-        self.cancel = self.cur.clone();
         self.unwritten = true;
         self.truncated = false;
     }
@@ -450,7 +441,6 @@ impl Model {
     /// Empty now, on disk once written; the undo records are gone at once.
     fn reset(&mut self) {
         self.cur.clear();
-        self.cancel.clear();
         self.base.clear();
         self.stamp = 0;
         self.undo.clear();
@@ -465,7 +455,6 @@ impl Model {
             return;
         }
         self.cur = self.disk.clone();
-        self.cancel = self.disk.clone();
         self.base = self.disk.clone();
         self.stamp = self.disk_stamp;
         self.dependency = self.disk_dependency;

@@ -31,10 +31,12 @@ pub struct CapitalViews {
     )]
     realized_cap: LazyFiatPerBlock<Cents, State>,
     /// Change in the cohort's capital over a trailing window.
+    #[traversable(priced)]
     #[traversable(lead = leads::CAPITAL_CHANGE)]
     delta: LazyRollingDeltasFiatFromHeight<Cents, CentsSigned, PartsPerMillionSigned64>,
     /// The cohort's share of the capital it is part of: all unspent outputs', or for address
     /// balance bands, all addresses'. Undefined (null) while that capital is zero.
+    #[traversable(priced)]
     #[traversable(lead = leads::CAPITAL_SHARE)]
     share: LazyPercentPerBlock<PartsPerMillion32, State>,
 }

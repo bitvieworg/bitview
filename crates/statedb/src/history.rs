@@ -283,8 +283,9 @@ impl History {
             Ok(())
         })();
         let flushed = pending.flush(&mut self.snapshots, versions);
-        replayed?;
+        // The failed write first: the replay may only have been stopped.
         flushed?;
+        replayed?;
         self.state = Some((Arc::new(state), versions));
         Ok(())
     }

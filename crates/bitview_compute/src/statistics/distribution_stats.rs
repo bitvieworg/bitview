@@ -5,18 +5,25 @@ use bitview_traversable::Traversable;
 #[derive(Clone, Traversable)]
 pub struct DistributionStats<A> {
     /// Minimum value in the represented distribution.
+    #[traversable(statistic = Lowest)]
     pub min: A,
     /// Maximum value in the represented distribution.
+    #[traversable(statistic = Highest)]
     pub max: A,
     /// 10th percentile of the represented distribution.
+    #[traversable(statistic = Percentile(10))]
     pub p10: A,
     /// 25th percentile of the represented distribution.
+    #[traversable(statistic = Percentile(25))]
     pub p25: A,
     /// Median of the represented distribution.
+    #[traversable(statistic = Median)]
     pub median: A,
     /// 75th percentile of the represented distribution.
+    #[traversable(statistic = Percentile(75))]
     pub p75: A,
     /// 90th percentile of the represented distribution.
+    #[traversable(statistic = Percentile(90))]
     pub p90: A,
 }
 

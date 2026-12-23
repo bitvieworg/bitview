@@ -1,8 +1,8 @@
+use bitview_compute::try_join;
 use bitview_plugin::{ComputePlugin, UpdateContext, compute_items};
 use bitview_primitives::{Count, HASHES_PER_DIFFICULTY, Work};
 use bitview_error::Result;
 use bitview_primitives::SigOps;
-use rayon::join;
 
 use super::Vecs;
 use crate::Dependencies;
@@ -33,9 +33,9 @@ impl ComputePlugin for Vecs {
             coinbase_locktime,
             ..
         } = self;
-        let ((interval, sigop_cost), (size, weight)) = join(
+        try_join(
             || {
-                join(
+                try_join(
                     || interval.compute(indexer, exit),
                     || {
                         sigop_cost.compute_cumulative_sum_from_indexes(
@@ -50,16 +50,12 @@ impl ComputePlugin for Vecs {
                 )
             },
             || {
-                join(
+                try_join(
                     || size.compute(starting_height, &window_starts, &*blocks.size, exit),
                     || weight.compute(starting_height, &window_starts, &*blocks.weight, exit),
                 )
             },
-        );
-        interval?;
-        sigop_cost?;
-        size?;
-        weight?;
+        )?;
 
         empty_count.compute_cumulative_transformed(
             starting_height,

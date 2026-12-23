@@ -76,7 +76,7 @@ where
     updated: WithPrev<BTreeMap<usize, V::T>>,
     has_stored_holes: bool,
     published: Arc<RwLock<PublishedState<V::T>>>,
-    /// Lets `len()` avoid locking when no overlay is installed, and skips locking in `clear_pending`.
+    /// Lets `len()` avoid locking when no overlay is installed.
     has_pending: Arc<AtomicBool>,
 }
 
@@ -313,14 +313,6 @@ where
         Ok(())
     }
 
-    fn clear_pending(&self) {
-        if self.has_pending.load(Ordering::Relaxed) {
-            let mut published = self.published.write();
-            published.pending = None;
-            self.has_pending.store(false, Ordering::Release);
-        }
-    }
-
     fn write_inner(&mut self, preserve_rollback_values: bool) -> Result<bool> {
         let guard = self.header().begin_write()?;
         let unread = self.has_pending.load(Ordering::Relaxed);
@@ -346,7 +338,9 @@ where
         if unread {
             // Appended rows and updated slots are now in the mapping; readers can leave the
             // overlay before header write and flush.
-            self.clear_pending();
+            let mut published = self.published.write();
+            published.pending = None;
+            self.has_pending.store(false, Ordering::Release);
         }
 
         if self.holes_changed() {

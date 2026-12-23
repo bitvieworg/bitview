@@ -8,7 +8,7 @@ use bitview_exit::ShuttingDown;
 use rawdb::Error as RawdbError;
 use thiserror::Error;
 
-use crate::{Format, Stamp, Version};
+use crate::{AnyVec, Format, Stamp, Version};
 
 pub type Result<T> = StdResult<T, Error>;
 
@@ -40,6 +40,13 @@ pub enum Error {
     },
     #[error("Index {index} out of bounds for {name} (len {len})")]
     IndexTooHigh {
+        index: usize,
+        len: usize,
+        name: String,
+    },
+    /// See [`Error::short_read`].
+    #[error("{name} holds no value at row {index}, though its length is {len}")]
+    ShortRead {
         index: usize,
         len: usize,
         name: String,
@@ -84,6 +91,17 @@ pub enum Error {
 }
 
 impl Error {
+    /// `vec` holds no value at `index`, a row its published length covers: what a reader that
+    /// knows how many values it asked for says when fewer came.
+    #[cold]
+    pub fn short_read(vec: &(impl AnyVec + ?Sized), index: usize) -> Self {
+        Self::ShortRead {
+            index,
+            len: vec.len(),
+            name: vec.name().to_owned(),
+        }
+    }
+
     /// The stored vector has another schema (version, format, value size or a length it cannot
     /// hold): import deletes it and starts over.
     pub(crate) fn is_schema_mismatch(&self) -> bool {

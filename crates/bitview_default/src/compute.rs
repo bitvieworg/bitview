@@ -256,6 +256,7 @@ impl DefaultPlugins {
                         cointime.cost_basis_consumer(cointime_deps, context.exit())
                     })?;
 
+                context.announce("Cointime", cointime_walk.range());
                 let walk_step = serial::step(URPD_WALK);
                 let walk_start = Instant::now();
                 urpd_walk.run(urpd, &mut [coinflow_walk, cointime_walk, bedrock_walk])?;
@@ -339,7 +340,7 @@ impl DefaultPlugins {
                     timestamps: &timestamps,
                 };
                 let mut cells = Timed::new(URPD, || {
-                    UrpdConsumer::new(urpd, sources, from, context.exit())
+                    UrpdConsumer::new(urpd, sources, from, context)
                 })?;
                 let mut age_walk = Timed::new(AGE_ID, || age.consumer(sources, from, context))?;
                 let mut profitability_walk = Timed::new(PROFITABILITY_ID, || {

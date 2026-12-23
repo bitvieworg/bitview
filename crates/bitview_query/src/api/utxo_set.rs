@@ -5,7 +5,6 @@ use bitview_primitives::{Bitcoin, BlockHash, Height, Index, Sats};
 use bytes::Bytes;
 use rustc_hash::FxHashMap;
 use statedb::{Amount, Reader, View};
-use vecdb::ReadableVec;
 
 use super::json;
 use crate::{Error, OptionData, Query, ReadPin, Result, check_bound};
@@ -236,27 +235,14 @@ impl Query {
         last: Height,
         settled: bool,
     ) -> Result<UtxoSetPoint> {
-        let hash = self
-            .indexer()
-            .vecs()
-            .blocks
-            .blockhash
-            .collect_one(last)
-            .data()?;
-        let timestamp = self
-            .plugins()
-            .mappings
-            .timestamp
-            .monotonic
-            .collect_one(last)
-            .data()?;
+        let (hash, date) = self.block_hash_and_date(last)?;
         Ok(UtxoSetPoint {
             pin: pin.into_inner(),
             view,
             first,
             last,
             hash,
-            date: Date::from(timestamp),
+            date,
             settled,
         })
     }

@@ -228,10 +228,6 @@ impl<I: VecIndex, T: PcoVecValue, W: PeriodWord> WritableVec<I, T> for PeriodVec
         self.closed.reset()
     }
 
-    fn reset_unsaved(&mut self) {
-        self.closed.reset_unsaved();
-    }
-
     fn is_dirty(&self) -> bool {
         self.closed.is_dirty()
     }

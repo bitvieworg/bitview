@@ -51,6 +51,7 @@ impl ComputePlugin for Vecs {
         if end == 0 {
             return Ok(());
         }
+        context.announce("Coins by entry price", start..end);
         let (prices, timestamps) = (walk.prices(), walk.timestamps());
         if prices.len() < end || timestamps.len() < end {
             return Err(Error::Internal("entry ahead of the walk's prices and times"));

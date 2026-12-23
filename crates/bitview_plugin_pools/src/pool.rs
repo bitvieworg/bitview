@@ -54,6 +54,7 @@ pub struct PoolVecs {
 #[derive(Clone, Traversable)]
 #[traversable(client = "Share")]
 pub struct BlockShare {
+    #[traversable(window = Chain)]
     pub cumulative: LazyPercentPerBlock<PartsPerMillion32, State>,
     #[traversable(flatten)]
     pub windows: LazyPercentRollingWindows<PartsPerMillion32>,
@@ -73,6 +74,7 @@ pub struct PoolFees {
     /// Average transaction fees of the pool's blocks over a trailing window: the fees of its
     /// blocks in the window divided by their number; null when it mined none.
     #[traversable(lead = "A pool's fees per block: the transaction fees in a mining pool's blocks, on average per block.")]
+    #[traversable(statistic = Average)]
     pub avg: Windows<FeesAvg>,
 }
 

@@ -139,13 +139,6 @@ macro_rules! addr_state_vecs {
                 ])
             }
 
-            /// Drops staged changes that were never written.
-            pub fn reset_unsaved(&mut self) {
-                $(self.$field.reset_unsaved();)+
-                self.funded.reset_unsaved();
-                self.extended_empty.reset_unsaved();
-            }
-
             pub fn reset(&mut self) -> Result<()> {
                 let stable = Arc::clone(&self.stable);
                 let mut stable = stable.write();

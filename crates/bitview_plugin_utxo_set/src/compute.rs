@@ -1,9 +1,7 @@
-use std::io;
-
 use bitview_compute::prepare_computed;
 use bitview_plugin::{ComputePlugin, UpdateContext, compute_items};
 use bitview_primitives::Count;
-use bitview_error::{Error, Result};
+use bitview_error::{IoAt, Result};
 use bitview_primitives::{Sats, Version};
 use tracing::info;
 use vecdb::{AnyStoredVec, WritableVec};
@@ -47,6 +45,8 @@ impl ComputePlugin for Vecs {
                  answers after it; stopped before then, it goes on at the next start",
                 start - from
             );
+        } else {
+            context.announce("UTXO set", start..end);
         }
         let _lock = exit.lock();
         // From zero, or laying the snapshots out again, this takes half a minute under the guard, so
@@ -54,17 +54,14 @@ impl ComputePlugin for Vecs {
         // resumes at `start` again.
         self.history
             .advance(start, end, spends, creations, |height, amount| {
-                exit.check().map_err(io::Error::other)?;
+                exit.check()?;
                 if height >= start {
                     self.supply.push(Sats::new(amount.sats));
                     self.count.height.push(Count::from(amount.count));
                 }
                 Ok(())
             })
-            .or_else(|error| {
-                exit.check()?;
-                Err(Error::from(error))
-            })?;
+            .at(self.db.path())?;
         self.supply.write()?;
         self.count.height.write()?;
         self.db.flush();

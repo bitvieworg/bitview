@@ -59,6 +59,7 @@ pub struct Vecs<M: StorageMode = Rw> {
     market_cap: LazyFiatPerBlock<Cents, State>,
     /// Absolute and relative change in market capitalization from the last
     /// block before each supported trailing monotonic-time window.
+    #[traversable(priced)]
     #[traversable(wrap = "market_cap", rename = "delta")]
     #[traversable(lead = "Market cap change: how much the market cap changed.")]
     market_cap_delta: LazyRollingDeltasFiatFromHeight<Cents, CentsSigned, PartsPerMillionSigned64>,
@@ -69,12 +70,14 @@ pub struct Vecs<M: StorageMode = Rw> {
     /// Null without a wholly priced volume window or when volume is zero. Some sites leave out
     /// change, the bitcoin that comes back to its sender, so their volume is lower and their NVT
     /// higher.
+    #[traversable(priced)]
     #[traversable(lead = "NVT: the network's market value against a day's unadjusted transfer value.")]
     nvt: LazyPerBlock<Multiple, State>,
     /// NVT signal (Dmitry Kalichkin, 2018): market cap divided by the mean daily transfer volume
     /// in USD over the trailing 90 days (the 90-day sum over 90), the volume `nvt` uses. The
     /// window ends at the represented block, so each value reads only what came before it. Null
     /// without a wholly priced 90-day window or when volume is zero.
+    #[traversable(priced)]
     #[traversable(lead = "NVT signal: the market cap against 90 days of transfer volume, Kalichkin's smoothed NVT.")]
     nvt_signal: LazyPerBlock<Multiple, State>,
 }

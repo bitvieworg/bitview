@@ -1,6 +1,6 @@
+use bitview_compute::try_join;
 use bitview_plugin::{ComputePlugin, UpdateContext, compute_items};
 use bitview_error::Result;
-use rayon::join;
 
 use super::Vecs;
 use crate::Dependencies;
@@ -20,10 +20,10 @@ impl ComputePlugin for Vecs {
         } = dependencies;
         let exit = context.exit();
 
-        let (ath, (range, moving_average)) = join(
+        try_join(
             || self.ath.compute(indexer, prices, mappings, exit),
             || {
-                join(
+                try_join(
                     || {
                         self.range
                             .compute(indexer, prices, &mappings.lookback, exit)
@@ -34,10 +34,7 @@ impl ComputePlugin for Vecs {
                     },
                 )
             },
-        );
-        ath?;
-        range?;
-        moving_average?;
+        )?;
         self.power_law.compute(indexer, prices, mappings, exit)
     }
 }

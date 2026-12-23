@@ -41,20 +41,6 @@ where
         guard.finish(Ok(()))
     }
 
-    fn reset_unsaved(&mut self) {
-        self.clear_pending();
-        if self.vec.unwritten_baseline() {
-            // Back to what the rollback restored (saved as the undo baseline), or to a reset's
-            // empty state.
-            self.holes.restore();
-            self.updated.restore();
-        } else {
-            self.holes.current = Arc::clone(&self.published.read().holes);
-            self.updated.current.clear();
-        }
-        self.vec.reset_unsaved();
-    }
-
     #[inline]
     fn is_dirty(&self) -> bool {
         self.vec.is_dirty() || self.holes_changed() || !self.updated.current.is_empty()

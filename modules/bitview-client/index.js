@@ -12,6 +12,31 @@
  * @typedef {string} Address
  */
 /**
+ * The addresses whose balance falls in one band, and those holding its lowest balance or more.
+ *
+ * @typedef {Object} AddressBalanceBand
+ * @property {Bitcoin} min - The band's lowest balance, in BTC: 0 for addresses holding only zero-value outputs, then 1
+ *   satoshi and each power of ten.
+ * @property {Bitcoin} max - The next band's lowest balance, which this band's balances stay under, in BTC. The last
+ *   band's is the 21M BTC cap.
+ * @property {AddressHoldings} within - The addresses holding `min` up to, not including, `max`.
+ * @property {AddressHoldings} atLeast - The addresses holding `min` or more.
+ */
+/**
+ * Every funded address after a block, by balance: each band of balances, and all addresses from
+ * its lowest balance up. An address isn't a person: an exchange keeps many people's coins at one,
+ * and one person can use many.
+ *
+ * @typedef {Object} AddressBalances
+ * @property {Height} height
+ * @property {BlockHash} hash
+ * @property {Date} date - UTC date of the represented block's monotonic timestamp (the running maximum of block
+ *   times).
+ * @property {number} count - Number of funded addresses.
+ * @property {Bitcoin} supply - BTC they hold.
+ * @property {AddressBalanceBand[]} bands - The 15 bands, from the lowest balances.
+ */
+/**
  * Every funded address after a block, by address type, exposure, the calendar year it last
  * signed and balance.
  *
@@ -83,6 +108,15 @@
  * @property {string} prefix - The requested prefix, lowercased.
  * @property {boolean} truncated
  * @property {Address[]} addresses
+ */
+/**
+ * Some of the funded addresses, and what they hold together.
+ *
+ * @typedef {Object} AddressHoldings
+ * @property {number} count - Number of addresses.
+ * @property {?Percent=} countShare - Their part of all funded addresses, in percent. `null` while there is none.
+ * @property {Bitcoin} supply - BTC they hold.
+ * @property {?Percent=} supplyShare - Its part of what all addresses hold, in percent. `null` while they hold nothing.
  */
 /**
  * Address statistics in the mempool (unconfirmed transactions only), in mempool.space's format.
@@ -8375,7 +8409,7 @@ class BitviewClient extends BitviewClientBase {
   VERSION = "v0.14.0";
 
   /** The client's content stamp: the SHA-256 of `core.js`, then this file with this value empty, so any other byte of either changes it. */
-  static HASH = "a881ff91421ed8b06eaa54f088ba8fe36cb0f120965885e661533b73603af4e0";
+  static HASH = "24cac834cab93d67a01bd0c8061c18f7f705b2962c893cad5eac91384e24ea5f";
 
   INDEXES = /** @type {const} */ ([
     "minute10",
@@ -9765,6 +9799,44 @@ class BitviewClient extends BitviewClientBase {
     const query = params.toString();
     const path = `/api/v1/historical-price${query ? '?' + query : ''}`;
     return this.getJson(path, { signal, onValue, cache, memCache }, { "exchangeRates": true });
+  }
+
+  /**
+   * Latest addresses by balance
+   *
+   * How many addresses hold 1 BTC or more, or 0.1, 10, 100 or any power of ten, how much bitcoin that is and what share of the supply, as of the latest block. The layout is that of `GET /api/address/balances/{point}`.
+   *
+   * Endpoint: `GET /api/address/balances`
+   * @param {object} [options]
+   * @param {AbortSignal} [options.signal]
+   * @param {(value: Frozen<AddressBalances>) => void} [options.onValue]
+   * @param {boolean} [options.cache]
+   * @param {boolean} [options.memCache]
+   * @returns {Promise<Frozen<AddressBalances>>}
+   */
+  async getAddressBalancesLatest({ signal, onValue, cache, memCache } = {}) {
+    const path = `/api/address/balances`;
+    return this.getJson(path, { signal, onValue, cache, memCache });
+  }
+
+  /**
+   * Addresses by balance at block height or date
+   *
+   * How many addresses held 1 BTC or more, or any other power of ten, how much bitcoin that was and what share of the supply, after a block (`840000`) or the last block of a UTC day (`YYYY-MM-DD`). Returns `{ height, hash, date, count, supply, bands }`: `count` funded addresses hold `supply`, and `bands` has a row per band of balances, `{ min, max, within, at_least }`, from the lowest. `within` is the addresses holding `min` up to, not including, `max`; `at_least` those holding `min` or more, so the row whose `min` is 1 answers for 1 BTC or more. Each is `{ count, count_share, supply, supply_share }`, the shares in percent of all funded addresses and of what they hold. That is a little less than the circulating supply (99.99% of it at block 981,000): coins in outputs without an address, and pay-to-anchor ones, are left out. Pay-to-key outputs are counted, each public key as an address. The first row, `min` 0, is the addresses holding only zero-value outputs. Amounts are BTC. An address isn't a person: an exchange keeps many people's coins at one address, and one person can use many. Each band's history is in the series `balance_1_to_10_btc_address_count`, `balance_1_to_10_btc_supply` and so on.
+   *
+   * Endpoint: `GET /api/address/balances/{point}`
+   *
+   * @param {HeightOrDate} point - Confirmed block height (`840000`) or UTC calendar day (`YYYY-MM-DD`)
+   * @param {object} [options]
+   * @param {AbortSignal} [options.signal]
+   * @param {(value: Frozen<AddressBalances>) => void} [options.onValue]
+   * @param {boolean} [options.cache]
+   * @param {boolean} [options.memCache]
+   * @returns {Promise<Frozen<AddressBalances>>}
+   */
+  async getAddressBalances(point, { signal, onValue, cache, memCache } = {}) {
+    const path = `/api/address/balances/${encodeURIComponent(point)}`;
+    return this.getJson(path, { signal, onValue, cache, memCache });
   }
 
   /**

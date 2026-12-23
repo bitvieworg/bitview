@@ -1,5 +1,8 @@
 //! The line every answer carries as `cite`: what to cite it by, and where a person sees it.
 
+use std::slice;
+
+use bitview_query::{Figure, grouped, is_plain};
 use serde_json::{Map, Value, json};
 
 use super::{AppState, tools::encode_component};
@@ -13,6 +16,13 @@ const PAGES: [(&str, &str, &str); 5] = [
     ("hash", "block", "/explorer/block/"),
     ("height", "block", "/explorer/block/"),
 ];
+
+/// `Cite: Bitview. <the figure's sentence> Chart: <url>. Data: <url>`, for an answer that is one value of a series.
+pub fn figure(state: &AppState, figure: &Figure, path: &str) -> String {
+    let site = &state.site_url;
+    let chart = chart_url(site, slice::from_ref(&figure.series));
+    format!("Cite: Bitview. {figure} Chart: {chart}. Data: {site}{path}")
+}
 
 /// `Cite: Bitview, series mvrv (Multiple) at day1, value 0.92, as of block 980,708. Chart: <url>. Data: <url>`:
 /// the series by their current ids or the thing the call names, the answer's `value` when it is one, the block its
@@ -71,13 +81,6 @@ pub async fn line(
     line
 }
 
-/// Whether a sentence of ours may repeat `value`: a number, a word (a slug, a date, a hash) or JSON made of them.
-/// Anything else is text somebody put on the chain (a coinbase's), which would read as our words: it stays in the
-/// answer's own field.
-pub(super) fn is_plain(value: &str) -> bool {
-    value.bytes().all(|byte| byte.is_ascii_alphanumeric() || b"{}[]\":,._+-".contains(&byte))
-}
-
 /// The series a call names, from its `series` argument: one id, several comma-separated, or a list.
 fn series_ids(arguments: &Map<String, Value>) -> Option<Vec<String>> {
     let ids = match arguments.get("series")? {
@@ -100,17 +103,4 @@ pub fn chart_url(site: &str, ids: &[String]) -> String {
     let layers = ids.iter().map(|id| json!({ "series": id })).collect::<Vec<_>>();
     let chart = json!({ "layers": layers }).to_string();
     format!("{site}/studio/#chart={}", encode_component(&chart))
-}
-
-/// `980708` as `980,708`.
-pub fn grouped(number: u32) -> String {
-    let digits = number.to_string();
-    let mut grouped = String::with_capacity(digits.len() + digits.len() / 3);
-    for (position, digit) in digits.chars().enumerate() {
-        if position > 0 && (digits.len() - position).is_multiple_of(3) {
-            grouped.push(',');
-        }
-        grouped.push(digit);
-    }
-    grouped
 }

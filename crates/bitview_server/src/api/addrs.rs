@@ -13,8 +13,8 @@ use axum::{
 use bitview_primitives::BlockHashPrefix;
 use bitview_query::{PreparedAddrTxs, Query as BitviewQuery, ReadMode, Result as QueryResult};
 use bitview_api::{
-    AddressBreakdown, AddressExposed, AddressHashPrefixMatches, AddressStats, AddressValidation, ErrorCode,
-    ExposedBalances, Utxo,
+    AddressBalances, AddressBreakdown, AddressExposed, AddressHashPrefixMatches, AddressStats, AddressValidation,
+    ErrorCode, ExposedBalances, HeightOrDate, Utxo,
 };
 use bitview_primitives::{Address, Transaction, Txid};
 use bitview_api::AddressOutputType;
@@ -32,7 +32,7 @@ use crate::{
     api::tags,
     etag::Etag,
     extended::TransformResponseExtended,
-    params::Empty,
+    params::{Empty, HeightOrDateParam},
     request_state::RequestState,
 };
 
@@ -224,6 +224,14 @@ impl ValidateAddressParam {
 }
 
 impl AppState {
+    async fn respond_address_balances(&self, headers: &HeaderMap, point: Option<HeightOrDate>) -> Response {
+        self.respond(headers, self.chain(), move |q| {
+            let (json, identity, settled) = q.address_balances(point)?;
+            Ok(Answer::identified(json, identity).settled(settled))
+        })
+        .await
+    }
+
     /// A page of an address's confirmed transactions: named by the newest block holding one of
     /// them (`a-{block hash prefix:x}`; `a-empty` while it has none).
     async fn respond_addr_chain_txs(
@@ -258,7 +266,34 @@ impl AppState {
 }
 
 pub(super) fn add_routes(router: ApiRouter<AppState>) -> ApiRouter<AppState> {
-    router.api_route("/api/address/breakdown", get_with(
+    router.api_route("/api/address/balances", get_with(
+        async |headers: HeaderMap, _: Empty, RequestState(state): RequestState| {
+            state.respond_address_balances(&headers, None).await
+        },
+        |op| op.id("get_address_balances_latest").tag(tags::ADDRESSES).summary("Latest addresses by balance")
+            .description("How many addresses hold 1 BTC or more, or 0.1, 10, 100 or any power of ten, how much bitcoin that is \
+                and what share of the supply, as of the latest block. The layout is that of \
+                `GET /api/address/balances/{point}`.")
+            .json_response::<AddressBalances>().not_modified().not_found(),
+    )).api_route("/api/address/balances/{point}", get_with(
+        async |headers: HeaderMap, Path(path): Path<HeightOrDateParam>, _: Empty, RequestState(state): RequestState| {
+            state.respond_address_balances(&headers, Some(path.point)).await
+        },
+        |op| op.id("get_address_balances").tag(tags::ADDRESSES).summary("Addresses by balance at block height or date")
+            .description("How many addresses held 1 BTC or more, or any other power of ten, how much bitcoin that was and what \
+                share of the supply, after a block (`840000`) or the last block of a UTC day (`YYYY-MM-DD`). Returns \
+                `{ height, hash, date, count, supply, bands }`: `count` funded addresses hold `supply`, and `bands` has a \
+                row per band of balances, `{ min, max, within, at_least }`, from the lowest. `within` is the addresses \
+                holding `min` up to, not including, `max`; `at_least` those holding `min` or more, so the row whose `min` \
+                is 1 answers for 1 BTC or more. Each is `{ count, count_share, supply, supply_share }`, the shares in \
+                percent of all funded addresses and of what they hold. That is a little less than the circulating \
+                supply (99.99% of it at block 981,000): coins in outputs without an address, and pay-to-anchor ones, are \
+                left out. Pay-to-key outputs are counted, each public key as an address. The first row, `min` 0, is the \
+                addresses holding only zero-value outputs. Amounts are BTC. An address isn't a person: an exchange keeps \
+                many people's coins at one address, and one person can use many. Each band's history is in the series \
+                `balance_1_to_10_btc_address_count`, `balance_1_to_10_btc_supply` and so on.")
+            .json_response::<AddressBalances>().not_modified().not_found(),
+    )).api_route("/api/address/breakdown", get_with(
         async |headers: HeaderMap, _: Empty, RequestState(state): RequestState| {
             state.respond_built(&headers, state.chain(), |q| q.address_breakdown()).await
         },

@@ -1,0 +1,376 @@
+//! One value of a series, said in words.
+
+use std::{
+    borrow::Cow,
+    fmt::{self, Display, Formatter},
+    sync::Arc,
+};
+
+use bitview_api::RangeIndex;
+use bitview_oracle::{MEASURED_TO, worst_errors};
+use bitview_primitives::{Calendar, Date, Height, Index, SeriesName, Timestamp};
+use bitview_traversable::{Blocks, Statistic, Window};
+use bitview_vecs::first_price_height;
+use jiff::Timestamp as JiffTimestamp;
+use serde_json::{Number, Value};
+use vecdb::{ReadableVec, i64_to_usize};
+
+use super::SeriesRead;
+use crate::{Error, Query, Result, check_bound};
+
+/// One value of a series, with all it takes to repeat it rightly. `Display` says it: the value and its unit, the day
+/// and block it holds for, what it means and, when it rests on the price, how far off that can be.
+pub struct Figure {
+    /// The id of the series, its current one.
+    pub series: String,
+    /// The value, as the API writes it.
+    pub value: String,
+    /// The last block it holds data of.
+    pub height: Height,
+    /// What it is: the first paragraph of the series' description.
+    meaning: Option<Arc<str>>,
+    parsed: Value,
+    value_type: Cow<'static, str>,
+    unit: Option<Arc<str>>,
+    index: Index,
+    row: usize,
+    /// The time of the block at `height`; `None` without the mappings plugin.
+    time: Option<Timestamp>,
+    /// What it is taken over, up to `height`; `None` when `blocks` alone says it.
+    window: Option<Window>,
+    /// Which figure of its window's blocks it is.
+    statistic: Option<Statistic>,
+    /// Which of its row's blocks it is of.
+    blocks: Blocks,
+    /// The row is the last: the next block can still be in its period.
+    is_open: bool,
+    is_priced: bool,
+}
+
+impl Query {
+    /// The value of `series` in the row of `index` that `at` names.
+    pub fn figure(&self, series: &SeriesName, index: Index, at: RangeIndex) -> Result<Figure> {
+        let entry = self.get_entry(series, index)?;
+        let resolved = self.resolve_series_info(series).ok_or_else(|| self.missing_series_error(series))?;
+        let (is_priced, blocks) = (resolved.is_priced(), resolved.blocks());
+        let (window, statistic) = (resolved.window(), resolved.statistic());
+        let info = resolved.into_info();
+
+        let read = SeriesRead::new(self, vec![entry])?;
+        let total = read.rows()?;
+        let row = i64_to_usize(self.range_index_to_i64(at, index, &read)?.0, total);
+        check_bound(read.pin(), row, total)?;
+        if row >= total {
+            return Err(Error::NoData);
+        }
+        let mut value = Vec::new();
+        read.columns().next().expect("one series was selected").write_json_value_at(row, &mut value)?;
+        if value.is_empty() {
+            return Err(Error::NoData);
+        }
+        let height = self.as_of(&read, index, row, row + 1, total).ok_or(Error::NoData)?;
+        let time_of = |height| self.plugins().series_mappings?.timestamp.monotonic.collect_one(height);
+        let time = time_of(height);
+        // Whether the row, from the last block before it, is at least that long.
+        let spans = |days: u16| {
+            let before = match row.checked_sub(1) {
+                Some(row) => self.last_height_through(index, row, height)?,
+                None => Height::ZERO,
+            };
+            Some(time?.days_since(time_of(before)?) >= f64::from(days))
+        };
+        // What is of all of a period's blocks is the window's only while the period is shorter.
+        let window = window.filter(|window| match window {
+            Window::Days(days) if blocks == Blocks::All && !is_within_a_day(index) => spans(*days) != Some(true),
+            _ => true,
+        });
+        Ok(Figure {
+            series: self.canonical_series(series).unwrap_or(series).to_owned(),
+            parsed: serde_json::from_slice(&value)?,
+            value: String::from_utf8(value).map_err(|_| Error::Internal("a series value isn't UTF-8"))?,
+            height,
+            meaning: info.description.map(|text| text.split("\n\n").next().unwrap_or_default().into()),
+            value_type: info.value_type,
+            unit: info.unit,
+            index,
+            row,
+            time,
+            window,
+            statistic,
+            blocks,
+            is_open: row + 1 == total,
+            is_priced,
+        })
+    }
+}
+
+impl Display for Figure {
+    fn fmt(&self, f: &mut Formatter<'_>) -> fmt::Result {
+        let height = usize::from(self.height);
+        let first_price = first_price_height().filter(|first| self.is_priced && height < *first);
+        // Before the first price, the API answers most of what rests on it with 0 or null.
+        let is_early = first_price.is_some() && self.parsed.as_f64().is_none_or(|value| value == 0.0);
+        let written = (!is_early && !self.parsed.is_null()).then(|| worded(&self.parsed, &self.value_type));
+        f.write_str(&self.series)?;
+        match &written {
+            Some((value, _)) => write!(f, " was {value}")?,
+            None => f.write_str(if is_early { " had no value yet" } else { " had no value" })?,
+        }
+        if written.is_some()
+            && let Some(statistic) = self.statistic
+        {
+            match statistic {
+                Statistic::Lowest => f.write_str(" per block at its lowest"),
+                Statistic::Highest => f.write_str(" per block at its highest"),
+                Statistic::Median => f.write_str(" for the median block"),
+                Statistic::Percentile(percent) => write!(f, " for the block at the {percent}th percentile"),
+                Statistic::Average => f.write_str(" per block on average"),
+            }?;
+        }
+        if written.is_some() && self.window.is_none() && self.index.is_period() {
+            f.write_str(match self.blocks {
+                Blocks::Highest => " at its highest",
+                Blocks::Lowest => " at its lowest",
+                Blocks::First | Blocks::Last | Blocks::All => "",
+            })?;
+            if self.is_open && self.is_of_all_blocks() {
+                f.write_str(" so far")?;
+            }
+        }
+        self.write_when(f)?;
+        f.write_str(".")?;
+        if let Some(meaning) = &self.meaning {
+            write!(f, " {meaning}")?;
+        }
+        if let Some((_, false)) = written
+            && let Some(unit) = &self.unit
+        {
+            write!(f, " Unit: {unit}")?;
+        }
+        if let Some(first) = first_price {
+            write!(f, " Bitview's price starts at block {}, in August 2010.", grouped(first))?;
+        } else if written.is_some()
+            && self.is_priced
+            && let Some(time) = self.time
+            && let Some([worst, latest]) = worst_errors(height, Date::from(time).year())
+        {
+            f.write_str(" Made with Bitview's own price, estimated from the chain since 2015.")?;
+            write!(f, " At its worst block that price was {}% off exchanges', in {}", worst.percent, worst.year)?;
+            if latest != worst {
+                write!(f, "; in {}, {}%", latest.year, latest.percent)?;
+            }
+            if height > MEASURED_TO {
+                write!(f, " (checked up to block {})", grouped(MEASURED_TO))?;
+            }
+            f.write_str(".")?;
+        }
+        Ok(())
+    }
+}
+
+impl Figure {
+    /// Whether every block of its row counts, so that the next one can still change it.
+    fn is_of_all_blocks(&self) -> bool {
+        !matches!(self.blocks, Blocks::First | Blocks::Last)
+    }
+
+    /// ` on 22 December 2026 (block 981,244)`: the row's day or period, and the block its value holds for, with its
+    /// day unless the row names it. ` over the 365 days to block 981,244 (22 December 2026)`: what a window's value is
+    /// taken over ends at that block, whatever the row.
+    fn write_when(&self, f: &mut Formatter<'_>) -> fmt::Result {
+        let block = grouped(self.height);
+        let block_day = self.time.map(|time| day(time.into()));
+        let over = match self.window {
+            Some(Window::Days(1)) => Some("over the 24 hours to".into()),
+            Some(Window::Days(days)) => Some(format!("over the {} days to", grouped(days))),
+            Some(Window::Chain) => Some("in all from the first block to".into()),
+            None => (self.index == Index::Height && self.is_of_all_blocks()).then(|| "in".into()),
+        };
+        if let Some(over) = over {
+            write!(f, " {over} block {block}")?;
+            return block_day.map_or(Ok(()), |day| write!(f, " ({day})"));
+        }
+        if self.index == Index::Height {
+            return match block_day {
+                Some(day) => write!(f, " on {day} (block {block})"),
+                None => write!(f, " at block {block}"),
+            };
+        }
+        let (within, on) = match self.blocks {
+            Blocks::First => ("at the start of", "at the start of"),
+            _ => ("in", "on"),
+        };
+        let from = self.index.index_to_timestamp(self.row).map(JiffTimestamp::from);
+        match (self.index.calendar(), from) {
+            (Some(Calendar::Seconds(seconds)), Some(from)) => {
+                let length = match seconds / 60 {
+                    60 => "hour".to_owned(),
+                    minutes @ ..60 => format!("{minutes} minutes"),
+                    minutes => format!("{} hours", minutes / 60),
+                };
+                write!(f, " {within} the {length} from {} UTC on {}", from.strftime("%H:%M"), day(from))?;
+            }
+            (Some(Calendar::Days { size: 1, .. }), Some(from)) => write!(f, " {on} {}", day(from))?,
+            (Some(Calendar::Days { size, .. }), Some(from)) => write!(f, " {within} the {size} days from {}", day(from))?,
+            (Some(Calendar::Months { size: 1, .. }), Some(from)) => write!(f, " {within} {}", from.strftime("%B %Y"))?,
+            (Some(Calendar::Months { size: 12, .. }), Some(from)) => write!(f, " {within} {}", from.strftime("%Y"))?,
+            // The first decade starts in 2009: its year's last digit is dropped.
+            (Some(Calendar::Months { size: 120, .. }), Some(from)) => {
+                write!(f, " {within} the {:.3}0s", from.strftime("%Y").to_string())?;
+            }
+            (Some(Calendar::Months { size, .. }), Some(from)) => {
+                write!(f, " {within} the {size} months from {}", from.strftime("%B %Y"))?;
+            }
+            // A difficulty or halving epoch, or else a transaction, an output, an address.
+            _ => {
+                let at = if self.index.is_period() { within } else { "at" };
+                write!(f, " {at} {} {}", self.index.name().replace('_', " "), grouped(self.row))?;
+            }
+        }
+        write!(f, " (as of block {block}")?;
+        // (A day without a block holds an earlier one's.)
+        let named = from.filter(|_| is_within_a_day(self.index)).map(day);
+        if let Some(block_day) = block_day.filter(|day| named.as_ref() != Some(day)) {
+            write!(f, ", on {block_day}")?;
+        }
+        f.write_str(")")
+    }
+}
+
+/// Whether a row of `index` is a block or a period no longer than a day.
+fn is_within_a_day(index: Index) -> bool {
+    index == Index::Height || matches!(index.calendar(), Some(Calendar::Seconds(_) | Calendar::Days { size: 1, .. }))
+}
+
+/// `22 December 2026`.
+fn day(time: JiffTimestamp) -> String {
+    time.strftime("%-d %B %Y").to_string()
+}
+
+/// A value of `value_type` as a sentence writes it, and whether that says what the number measures: the unit's own words
+/// are for one left as the API writes it.
+fn worded(value: &Value, value_type: &str) -> (String, bool) {
+    let written = match (value_type, value) {
+        ("Date", Value::String(date)) => {
+            date.parse::<Date>().map_or_else(|_| date.clone(), |date| day(Timestamp::from(date).into()))
+        }
+        ("Timestamp", Value::Number(seconds)) => seconds
+            .as_u64()
+            .and_then(|seconds| u32::try_from(seconds).ok())
+            .map(|seconds| JiffTimestamp::from(Timestamp::new(seconds)))
+            .map_or_else(|| seconds.to_string(), |time| format!("{}, {} UTC", day(time), time.strftime("%H:%M"))),
+        ("Hashrate", Value::Number(rate)) => hashrate(rate.as_f64().unwrap_or_default()),
+        ("OHLCDollars", Value::Array(prices)) => {
+            let [open, high, low, close] = prices.as_slice() else {
+                return (value.to_string(), false);
+            };
+            let price = |price| worded(price, "Dollars").0;
+            format!(
+                "{} at the open, {} at the highest, {} at the lowest and {} at the close",
+                price(open),
+                price(high),
+                price(low),
+                price(close)
+            )
+        }
+        (_, Value::Number(number)) => match affixes(value_type) {
+            Some((before, after)) => quantity(number, before, after),
+            None if number.is_f64() => return (quantity(number, "", ""), false),
+            // An index or a code: every digit counts.
+            None => return (signed(number, |digits| grouped(digits)), false),
+        },
+        _ => {
+            let text = value.to_string();
+            if is_plain(&text) { text } else { "a text from the chain (not repeated here)".to_owned() }
+        }
+    };
+    (written, true)
+}
+
+/// Whether a sentence of ours may repeat `value`: a number, a word (a slug, a date, a hash) or JSON made of them.
+/// Anything else is text somebody put on the chain (a coinbase's), which would read as our words: it stays in the
+/// answer's own field.
+pub fn is_plain(value: &str) -> bool {
+    value.bytes().all(|byte| byte.is_ascii_alphanumeric() || b"{}[]\":,._+-".contains(&byte))
+}
+
+/// What a value type's number is written between. `None` for one that needs its unit's own words: an index, a mood,
+/// a type of somebody else's plugin.
+fn affixes(value_type: &str) -> Option<(&'static str, &'static str)> {
+    Some(match value_type {
+        "Count" | "Count32" | "CountFract" | "CountSigned" | "NullableCount" | "ExpectedCount" | "Difficulty"
+        | "Float" | "Multiple" | "Ratio" | "Score" => ("", ""),
+        "Dollars" => ("$", ""),
+        "Percent" => ("", "%"),
+        "Bitcoin" => ("", " BTC"),
+        "Sats" => ("", " sats"),
+        "FeeRate" => ("", " sat/vB"),
+        "Bytes" | "BytesFract" => ("", " bytes"),
+        "VSize" => ("", " vbytes"),
+        "Weight" | "WeightFract" => ("", " weight units"),
+        "Seconds" | "SecondsFract" => ("", " seconds"),
+        "Days" => ("", " days"),
+        "PerSecond" => ("", " per second"),
+        "PerDay" => ("", " per day"),
+        "CoinDays" => ("", " coin days"),
+        "CoinBlocks" => ("", " coinblocks"),
+        "Work" => ("", " hashes"),
+        "HashPrice" => ("$", " per PH/s per day"),
+        "HashValue" => ("", " sats per PH/s per day"),
+        "Height" => ("block ", ""),
+        _ => return None,
+    })
+}
+
+/// `937.4 EH/s`.
+fn hashrate(rate: f64) -> String {
+    const UNITS: [&str; 7] = ["H/s", "kH/s", "MH/s", "GH/s", "TH/s", "PH/s", "EH/s"];
+    let step = (rate.max(1.0).log10() / 3.0).min(6.0) as usize;
+    format!("{} {}", rounded(rate / 1000_f64.powi(step as i32)), UNITS[step])
+}
+
+/// `-$45.2 billion`: a number a reader can hold, between what goes before and after it. Four digits, or all of a
+/// whole part under a billion; cents for dollars.
+fn quantity(number: &Number, before: &str, after: &str) -> String {
+    signed(number, |size| {
+        let size = size.parse::<f64>().unwrap_or_default();
+        let written = match size {
+            1e15.. => {
+                let scientific = format!("{size:.3e}");
+                let (digits, power) = scientific.split_once('e').unwrap_or((scientific.as_str(), "0"));
+                format!("{digits} × 10^{power}")
+            }
+            1e12.. => format!("{} trillion", rounded(size / 1e12)),
+            1e9.. => format!("{} billion", rounded(size / 1e9)),
+            0.01..1e3 if before == "$" => grouped(format!("{size:.2}")),
+            _ => rounded(size),
+        };
+        // (1 day, not 1 days. "hashes" would lose too little, but no block's work is 1.)
+        let after = if written == "1" { after.strip_suffix('s').unwrap_or(after) } else { after };
+        format!("{before}{written}{after}")
+    })
+}
+
+/// `number` with its sign, zero without one, ahead of what `write` makes of the rest.
+fn signed(number: &Number, write: impl FnOnce(&str) -> String) -> String {
+    let sign = if number.as_f64().is_some_and(|number| number < 0.0) { "-" } else { "" };
+    format!("{sign}{}", write(number.to_string().trim_start_matches('-')))
+}
+
+/// Four digits, or all of a longer whole part: `0.9712`, `41.83`, `161,003,121`.
+fn rounded(size: f64) -> String {
+    let decimals = if size > 0.0 { (3.0 - size.log10().floor()).clamp(0.0, 12.0) as usize } else { 0 };
+    let written = format!("{size:.decimals$}");
+    grouped(if decimals > 0 { written.trim_end_matches('0').trim_end_matches('.') } else { &written })
+}
+
+/// A number's text with its thousands apart: `981,244`.
+pub fn grouped(number: impl ToString) -> String {
+    let mut text = number.to_string();
+    let mut at = text.find('.').unwrap_or(text.len());
+    while at > 3 {
+        at -= 3;
+        text.insert(at, ',');
+    }
+    text
+}

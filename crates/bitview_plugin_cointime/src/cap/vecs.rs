@@ -36,10 +36,12 @@ pub struct Vecs<M: StorageMode = Rw> {
     pub cointime: FiatPerBlock<Cents, State, M>,
     /// Investor capitalization's share of realized capitalization, negative while investor
     /// capitalization is. Undefined (null) while realized capitalization is zero.
+    #[traversable(priced)]
     #[traversable(lead = "The investor cap's share of the realized cap.")]
     pub investorness: LazyPercentPerBlock<PartsPerMillionSigned32, State>,
     /// Thermo capitalization's share of realized capitalization, above 100% while investor
     /// capitalization is negative. Undefined (null) while realized capitalization is zero.
+    #[traversable(priced)]
     #[traversable(lead = "Miners' share of the realized cap.")]
     pub producerness: LazyPercentPerBlock<PartsPerMillion32, State>,
 }

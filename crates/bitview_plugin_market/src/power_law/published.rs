@@ -1,15 +1,18 @@
 //! The published lines, each a closed formula of the block's day (UTC) with its author's constants.
 
-use bitview_primitives::{Day1, genesis_day};
-use bitview_primitives::{Cents, Height};
+use bitview_primitives::{Cents, Day1, Height};
 
 /// 2012-01-01, where the Rainbow chart's days start.
 const RAINBOW_START: u16 = 1095;
 
-/// Whole days from the genesis block's day to `day`, as the authors count them (on mainnet from
-/// 2009-01-03).
+/// 2009-01-03, the day of mainnet's genesis block, as a `Day1` (which counts from 2009-01-01). The
+/// authors fitted their constants to days counted from it: it is part of each formula, on every
+/// chain, unlike the age of a chain's own market (`genesis_day`).
+const GENESIS: u16 = 2;
+
+/// Whole days from 2009-01-03 to `day`, as the authors count them.
 pub(super) fn days_since_genesis(day: Day1) -> f64 {
-    u64::from(day) as f64 - u64::from(genesis_day()) as f64
+    u64::from(day) as f64 - f64::from(GENESIS)
 }
 
 /// `log10(price in dollars)` of a power law in days since genesis, in cents; null on and before

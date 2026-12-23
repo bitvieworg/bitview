@@ -39,7 +39,7 @@ pub use read_only::ReadOnlyMempool;
 use snapshot::Snapshot;
 pub use state::ReadOnlyState;
 pub use steps::prevouts::rpc_resolver;
-pub use template::{DatedTemplate, TipFacts};
+pub use template::TipFacts;
 
 use snapshot::Rebuilder;
 use state::State;

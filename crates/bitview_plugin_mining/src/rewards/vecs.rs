@@ -27,6 +27,7 @@ pub struct Vecs<M: StorageMode = Rw> {
     /// the sum of 365 daily issuances, so this is daily issuance / its 365-day
     /// moving average; a period's last block can precede that boundary. Windows
     /// use monotonic block time; null until the whole year has exchange prices, or when its issuance value is zero.
+    #[traversable(priced)]
     #[traversable(lead = "Puell Multiple: the dollar value of the day's new bitcoin, divided by the average over the past year.")]
     pub puell_multiple: LazyPerBlock<Multiple, State>,
     /// Stock-to-flow (PlanB, 2019): the bitcoin mined so far (the claimed subsidy's running
@@ -38,6 +39,7 @@ pub struct Vecs<M: StorageMode = Rw> {
     /// PlanB's stock-to-flow model price (PlanB, 2019, "Modeling Bitcoin Value with Scarcity"):
     /// market value `exp(14.6) · SF^3.3` in dollars, divided by the bitcoin mined so far. His
     /// published coefficients, never refitted, so each value depends only on the blocks up to it.
+    #[traversable(priced = false)]
     #[traversable(lead = "Stock-to-flow model price: PlanB's price for the stock-to-flow of the day.")]
     pub stock_to_flow_price: Price<LazyPerBlock<Cents, State>>,
     /// Sum of input value minus output value across the block's non-coinbase

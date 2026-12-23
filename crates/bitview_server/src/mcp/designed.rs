@@ -1,7 +1,8 @@
 //! The tools `tools/list` names: `search` and `fetch`, in the shape ChatGPT cites from (it links a source only from
 //! the `url` these two return), and one tool per kind of question, each answered in one envelope that carries its
-//! `cite`. All are read from this server's own API by operation id, through the routes the manifest names; a call's
-//! reads share one deadline and one byte budget, and those that don't wait on each other run at once.
+//! `cite`. All are read from this server's own API by operation id, through the routes the manifest names, but the
+//! sentence saying one value, which no route answers; a call's reads share one deadline and one byte budget, and those
+//! that don't wait on each other run at once.
 
 use std::{
     iter, mem,
@@ -11,7 +12,7 @@ use std::{
 
 use axum::http::StatusCode;
 use bitview_primitives::{Date, Index};
-use bitview_query::Formula;
+use bitview_query::{Figure, Formula, grouped};
 use bitview_api::SeriesData;
 use bitview_primitives::{Timestamp, chain};
 use futures_util::future::try_join_all;
@@ -29,7 +30,7 @@ use tokio::time::timeout;
 use super::{
     AppState, Got, MAX_ANSWER_BYTES, MAX_CITED_VALUE_BYTES,
     catalog::ManifestOperation,
-    cite::{self, chart_url, grouped, scalar},
+    cite::{self, chart_url, scalar},
     invalid_json, too_large,
     size::{MAX_CHARACTERS, Page},
     tools::{self, encode_component},
@@ -392,16 +393,18 @@ pub static TOOLS: [Tool; 11] = [
         title: "Get a coin distribution",
         description: "Bitcoin: How coins are spread, at the latest block or `at` one: `urpd` (supply by the price it \
                       last moved at, for an age `cohort`, in price buckets), `utxo_diff` (what a block or day changed \
-                      in the UTXO set, by creation height), `address_breakdown` (funded addresses and their BTC by \
-                      type, exposure and year last signed; each group's table by balance is `read_api`'s \
-                      `get_address_breakdown`) or `exposed` (BTC at addresses whose public key the chain shows, by \
-                      balance).",
+                      in the UTXO set, by creation height), `balances` (how many addresses hold 1 BTC or more, or any \
+                      power of ten, and their share of the supply; an address isn't a person), `address_breakdown` \
+                      (funded addresses and their BTC by type, exposure and year last signed; each group's table by \
+                      balance is `read_api`'s `get_address_breakdown`) or `exposed` (BTC at addresses whose public key \
+                      the chain shows, by balance).",
         arguments: &[&[
-            optional("kind", Shape::Choice(&["urpd", "utxo_diff", "address_breakdown", "exposed"]), "").required(),
+            optional("kind", Shape::Choice(&["urpd", "utxo_diff", "balances", "address_breakdown", "exposed"]), "")
+                .required(),
             optional(
                 "at",
                 Shape::Point,
-                "With `urpd` or `utxo_diff`: a block height or a date `YYYY-MM-DD` (the day's last block).",
+                "With `urpd`, `utxo_diff` or `balances`: a block height or a date `YYYY-MM-DD` (the day's last block).",
             )
             .passed_as("point"),
             optional("cohort", Shape::Like("get_urpd", "cohort"), "With `urpd`: the age cohort.")
@@ -923,7 +926,9 @@ struct Answer<A = Box<RawValue>> {
     subject: Map<String, Value>,
     /// The read the cite links.
     data: String,
-    /// The answer, when it is one value.
+    /// The answer, when it is one value of a series.
+    figure: Option<Figure>,
+    /// The answer, when it is one value of anything else.
     value: Option<String>,
 }
 
@@ -938,6 +943,7 @@ impl<A: Serialize> Answer<A> {
             page: None,
             subject: Map::new(),
             data: String::new(),
+            figure: None,
             value: None,
         }
     }
@@ -948,10 +954,15 @@ impl<A: Serialize> Answer<A> {
             Some(height) => height,
             None => state.tip_height().await?,
         };
-        // As the generated tools' cite does, only a series read names its block: the API dates nothing else.
         let series = self.subject.contains_key("series");
-        let cited = series.then_some(height);
-        let cite = cite::line(state, &self.subject, &self.data, self.page, cited, self.value.as_deref()).await;
+        let cite = match &self.figure {
+            Some(figure) => cite::figure(state, figure, &self.data),
+            None => {
+                // As the generated tools' cite does, only a series read names its block: the API dates nothing else.
+                let cited = series.then_some(height);
+                cite::line(state, &self.subject, &self.data, self.page, cited, self.value.as_deref()).await
+            }
+        };
         let mut envelope = Envelope {
             more: None,
             answer: to_raw_value(&self.answer).expect("an answer serializes"),
@@ -1178,7 +1189,6 @@ async fn fetch(state: &Call<'_>, id: &str) -> Result<String, Failure> {
             let subject = object([("series", key.into()), ("index", index.into())]);
             let path = state.route("get_series_latest", &subject)?;
             let accumulation = info["accumulation"].as_str().unwrap_or("");
-            let mut text = format!("{description}\n\nUnit: {unit}\n\nAccumulation: {accumulation}");
             let mut metadata = json!({
                 "type": kind,
                 "unit": unit,
@@ -1186,29 +1196,26 @@ async fn fetch(state: &Call<'_>, id: &str) -> Result<String, Failure> {
                 "nullable": info["nullable"],
                 "accumulation": accumulation,
             });
-            let (height, value) = match state.answered(&path).await {
-                Ok(got) => {
-                    let height = got.as_of;
-                    // As written, so every digit stays.
-                    let value = got.text()?;
-                    let shown = if cite::is_plain(&value) { value.as_str() } else { "text, in `metadata.value`" };
-                    text.push_str(&format!("\n\nLatest value: {shown} ({kind}), at {index}"));
-                    if let Some(height) = height {
-                        text.push_str(&format!(", as of block {}", grouped(height)));
-                        metadata["height"] = height.into();
-                    }
-                    text.push('.');
-                    metadata["value"] = value.as_str().into();
+            let latest = match Index::try_from(index) {
+                Ok(index) => state.figure(key, index, -1).await,
+                Err(error) => Err(error.to_string()),
+            };
+            let (text, cite) = match &latest {
+                Ok(figure) => {
+                    metadata["height"] = (*figure.height).into();
+                    metadata["value"] = figure.value.as_str().into();
                     metadata["index"] = index.into();
                     metadata["data"] = format!("{site}{path}").into();
-                    (height, Some(value))
+                    // The sentence says the value's unit and the description's first paragraph.
+                    let rest = description.split_once("\n\n").map_or("", |(_, rest)| rest);
+                    (format!("{figure}\n\n{rest}"), cite::figure(state, figure, &path))
                 }
-                Err(failure) => {
-                    text.push_str(&format!("\n\nNo latest value: {}", failure.message));
-                    (None, None)
-                }
+                Err(error) => (
+                    format!("{description}\n\nNo latest value: {error}\n\nUnit: {unit}"),
+                    cite::line(state, &subject, &path, None, None, None).await,
+                ),
             };
-            let cite = cite::line(state, &subject, &path, None, height, value.as_deref()).await;
+            let text = format!("{}\n\nAccumulation: {accumulation}", text.trim_end());
             let title = series_title(key, kind, description);
             (title, text, chart_url(site, &[key.to_owned()]), metadata, cite)
         }
@@ -1301,8 +1308,9 @@ async fn get_series(state: &Call<'_>, args: &Args) -> Result<String, Failure> {
         .zip(&answers)
         .map(|(id, answer)| (id.clone(), Value::from(answer.value_type.clone())))
         .collect::<Map<_, _>>();
-    let value = match (ids.as_slice(), answers.as_slice()) {
-        ([_], [answer]) if end - start == 1 => answer.data.first().and_then(|value| cited(value)),
+    let figure = match ids.as_slice() {
+        // The call itself answered, so a failed read only leaves the cite without the value's sentence.
+        [id] if end - start == 1 => state.figure(id, index, start as i64).await.ok(),
         _ => None,
     };
     let columns = answers.into_iter().map(|answer| answer.data).collect();
@@ -1315,7 +1323,8 @@ async fn get_series(state: &Call<'_>, args: &Args) -> Result<String, Failure> {
         page: None,
         subject: object([("series", ids.clone().into()), ("index", index.name().into())]),
         data,
-        value,
+        figure,
+        value: None,
     }
     .render(state)
     .await
@@ -1676,8 +1685,10 @@ async fn get_distribution(state: &Call<'_>, args: &Args) -> Result<String, Failu
                 ..fix("get_distribution's `utxo_diff` needs `at`, a block height or a date")
             });
         }
+        "balances" if at => ("get_address_balances", "/studio/"),
+        "balances" => ("get_address_balances_latest", "/studio/"),
         "address_breakdown" => ("get_address_breakdown", "/exposed/"),
-        // `exposed`, the one kind left: `check` takes only these four.
+        // `exposed`, the one kind left: `check` takes only these five.
         _ => ("get_exposed_balances", "/exposed/"),
     };
     args.read_by(state, &[operation], false)?;

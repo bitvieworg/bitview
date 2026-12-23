@@ -1,10 +1,10 @@
 use std::ops::Range;
 
 use bitview_plugin_indexer::SafeLengths;
-use bitview_primitives::{Date, Day1};
+use bitview_primitives::{BlockHash, Date, Day1, Height};
 use vecdb::ReadableVec;
 
-use crate::{Error, Query, Result, check_bound};
+use crate::{Error, OptionData, Query, Result, check_bound};
 
 impl Query {
     /// The block heights `[first, end)` of calendar `day`, clamped to `end`, and whether the day
@@ -32,5 +32,12 @@ impl Query {
             )));
         }
         Ok((first..next, settled))
+    }
+
+    /// A published block's hash, and the UTC date of its monotonic timestamp.
+    pub(super) fn block_hash_and_date(&self, height: Height) -> Result<(BlockHash, Date)> {
+        let hash = self.indexer().vecs().blocks.blockhash.collect_one(height).data()?;
+        let timestamp = self.plugins().mappings.timestamp.monotonic.collect_one(height).data()?;
+        Ok((hash, Date::from(timestamp)))
     }
 }

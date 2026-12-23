@@ -46,7 +46,7 @@ pub fn write(
 }
 
 /// Address state changed in its buffers but not yet written: staged for the update's publication,
-/// published from memory and waiting for its write, or left by a failed write.
+/// or published from memory and waiting for its write.
 pub(crate) struct UnpublishedState {
     pub stamp: Stamp,
     pub with_changes: bool,

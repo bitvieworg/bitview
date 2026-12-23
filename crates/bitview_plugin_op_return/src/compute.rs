@@ -39,6 +39,7 @@ impl ComputePlugin for Vecs {
             exit,
         )?;
         let end = raw.first_index.len();
+        context.announce("OP_RETURN data", skip..end);
         for chunk in write_chunks(skip..end) {
             Batch::collect(indexer, fees, chunk).push_into(self);
             write_locked(self.stored_mut(), exit)?;

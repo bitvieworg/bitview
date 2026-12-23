@@ -67,6 +67,7 @@ pub struct Vecs<M: StorageMode = Rw> {
     /// coinblocks created, destroyed, or stored. One coinblock is one BTC held
     /// for one block interval; spending destroys the coinblocks accumulated by
     /// the spent outputs.
+    #[traversable(priced)]
     value: ValueVecs<M>,
     /// Cointime capitalizations split Bitcoin's capitalization by economic
     /// activity: market capitalization into active and vaulted, and realized

@@ -12,9 +12,10 @@ macro_rules! periods {
             /// The exponential averages' periods.
             Periods { $($(#[$doc])* $field: $suffix = $days,)* }
         );
+        // (Only a simple average is over its days: an exponential one's weights reach back to the first price.)
         table!(
             /// The simple averages' periods: [`Periods`]' and the Pi cycle top's.
-            SmaPeriods { $($(#[$doc])* $field: $suffix = $days,)* $($only)* }
+            SmaPeriods { $($(#[$doc])* #[traversable(window = Days($days))] $field: $suffix = $days,)* $($only)* }
         );
     };
 }

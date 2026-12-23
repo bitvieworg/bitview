@@ -117,13 +117,6 @@ impl Vecs {
             ])
     }
 
-    /// Drops the address state an update that failed before publishing left staged.
-    pub(crate) fn discard_unpublished_state(&mut self) {
-        if self.unpublished_state.take().is_some() {
-            self.state.reset_unsaved();
-        }
-    }
-
     /// Rolls the address state (rewritten in place) and the caps back below `start`, to the
     /// newest saved change under it, and writes the state. The publication is lowered to the
     /// landing first; the state's lock (`stable`, which readers take before they pin) is held
@@ -133,7 +126,6 @@ impl Vecs {
     /// not reach below it (a reorg deeper than the protected tail): nothing is rolled back, and
     /// the caller's reset rebuilds the plugin.
     pub fn roll_back_to(&mut self, start: usize, indexer: &Indexer) -> Result<usize> {
-        self.discard_unpublished_state();
         let current = usize::from(self.state.max_stamped_len())
             .max(self.caps.end())
             .max(self.tables.end());

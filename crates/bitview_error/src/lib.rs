@@ -60,6 +60,16 @@ impl<T> IoAt<T> for io::Result<T> {
     }
 }
 
+/// Joins what two sides of parallel work answered. When both ended early, the left one's error,
+/// unless that is a shutdown's stop and the right side failed: a stop never hides a failure.
+pub fn both<A, B>(left: Result<A>, right: Result<B>) -> Result<(A, B)> {
+    match (left, right) {
+        (Ok(left), Ok(right)) => Ok((left, right)),
+        (Err(stop), Err(error)) if stop.is_shutdown() => Err(error),
+        (Err(error), _) | (_, Err(error)) => Err(error),
+    }
+}
+
 /// The error object of a node's JSON-RPC answer.
 #[cfg(feature = "rpc")]
 #[derive(Debug, Deserialize)]
@@ -254,6 +264,8 @@ impl Error {
     pub fn is_shutdown(&self) -> bool {
         match self {
             Error::Context { source, .. } => source.is_shutdown(),
+            #[cfg(feature = "vecdb")]
+            Error::IO(error) => error.get_ref().is_some_and(|inner| inner.is::<ShuttingDown>()),
             #[cfg(feature = "vecdb")]
             Error::VecDB(VecdbError::ShuttingDown(_)) => true,
             _ => false,

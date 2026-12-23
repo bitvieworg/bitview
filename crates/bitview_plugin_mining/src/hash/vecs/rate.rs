@@ -9,6 +9,7 @@ use super::{HashRateSmaVecs, NetworkRate};
 pub struct RateVecs<M: StorageMode = Rw> {
     /// Network hash-rate estimate for the represented block, in hashes per
     /// second.
+    #[traversable(window = Days(1))]
     pub value: NetworkRate<M>,
     /// Average hash rate over a trailing duration: the proof of work of its
     /// blocks (`block_work`) divided by its length in seconds, so a day counts

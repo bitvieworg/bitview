@@ -1,4 +1,5 @@
 use bitview_distribution::walk::{Block, Consumer, Origins, Sources};
+use bitview_plugin::UpdateContext;
 use bitview_urpd::UrpdHistory;
 use bitview_error::Result;
 use bitview_exit::Exit;
@@ -19,9 +20,10 @@ impl<'a> UrpdConsumer<'a> {
         urpd: &'a mut UrpdHistory,
         sources: Sources<'_>,
         from: Height,
-        exit: &'a Exit,
+        context: UpdateContext<'a>,
     ) -> Result<Self> {
         let end = sources.inputs(Version::ZERO).len;
+        let exit = context.exit();
         let _lock = exit.lock();
         let start = urpd.begin(
             usize::from(from).min(end),
@@ -29,6 +31,7 @@ impl<'a> UrpdConsumer<'a> {
             sources.timestamps.version(),
             sources.history.versions(),
         )?;
+        context.announce("Coins by price", start..end);
         Ok(Self { urpd, exit, start })
     }
 }

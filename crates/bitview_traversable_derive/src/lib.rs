@@ -5,8 +5,8 @@ use proc_macro2::{Group, Spacing, Span, TokenStream as ProcMacro2TokenStream, To
 use quote::quote;
 use syn::{
     Attribute, Data, DeriveInput, Error, Expr, ExprLit, ExprPath, Field, Fields, GenericArgument,
-    GenericParam, Generics, Ident, Index, Lit, LitStr, Member, Meta, MetaNameValue, PathArguments,
-    Result, Token, Type, TypeParam, WherePredicate, parse_macro_input, parse_quote,
+    GenericParam, Generics, Ident, Index, Lit, LitStr, Member, Meta, Path, PathArguments, Result,
+    Token, Type, TypeParam, WherePredicate, parse_macro_input, parse_quote,
     punctuated::Punctuated,
 };
 
@@ -32,8 +32,13 @@ struct FieldModel<'a> {
     period: Option<ExprPath>,
     /// What every series under the field measures, unless one nearer them declares its own.
     unit: Option<String>,
-    /// Every series under the field depends on the BTC/USD price.
-    priced: bool,
+    /// What every value under the field is taken over, an `Option<Window>`, unless one nearer them declares its own.
+    window: Option<ProcMacro2TokenStream>,
+    /// Which figure of its window's blocks every value under the field is, a `Statistic`, unless one nearer them
+    /// declares its own.
+    statistic: Option<Expr>,
+    /// Whether every series under the field rests on the BTC/USD price, unless one nearer them says otherwise.
+    priced: Option<bool>,
     /// A last sentence for each series under the field whose id holds the first string.
     also: Vec<(LitStr, LitStr)>,
     description: Option<String>,
@@ -94,9 +99,9 @@ fn parse_struct_options(attrs: &[Attribute]) -> Result<(bool, Option<ProcMacro2T
 
 /// Sets a field's option, declared once: a second declaration of it is an error, not a silent
 /// override.
-fn set_once<T>(slot: &mut Option<T>, value: T, declared: &MetaNameValue) -> Result<()> {
+fn set_once<T>(slot: &mut Option<T>, value: T, declared: &Path) -> Result<()> {
     if slot.is_some() {
-        return Err(Error::new_spanned(&declared.path, "declared twice"));
+        return Err(Error::new_spanned(declared, "declared twice"));
     }
     *slot = Some(value);
     Ok(())
@@ -117,6 +122,23 @@ fn declared_accumulation(value: &Expr) -> Result<Ident> {
         _ => None,
     }
     .ok_or_else(|| Error::new_spanned(value, "expected an `Accumulation` variant, such as `Flow`"))
+}
+
+/// A declared variant, such as `Days(365)` or `Median`, which the compiler checks.
+fn declared_variant(value: &Expr, expected: &str) -> Result<Expr> {
+    match ungrouped(value) {
+        variant @ (Expr::Call(_) | Expr::Path(_)) => Ok(variant.clone()),
+        value => Err(Error::new_spanned(value, expected)),
+    }
+}
+
+/// A declared window: a `Window`, or `None`.
+fn declared_window(value: &Expr) -> Result<ProcMacro2TokenStream> {
+    let window = declared_variant(value, "expected a `Window`, such as `Days(365)`, or `None`")?;
+    Ok(match &window {
+        Expr::Path(path) if path.path.is_ident("None") => quote! { ::std::option::Option::None },
+        _ => quote! { ::std::option::Option::Some(::bitview_traversable::Window::#window) },
+    })
 }
 
 /// ASCII letters and digits, an uppercase first: valid in every client language, and clear of
@@ -155,7 +177,9 @@ fn parse_field(index: usize, field: &Field) -> Result<FieldModel<'_>> {
         accumulation: None,
         period: None,
         unit: None,
-        priced: false,
+        window: None,
+        statistic: None,
+        priced: None,
         also: Vec::new(),
         description: doc_comment(field),
     };
@@ -164,7 +188,24 @@ fn parse_field(index: usize, field: &Field) -> Result<FieldModel<'_>> {
             Meta::Path(path) if path.is_ident("skip") => model.skipped = true,
             Meta::Path(path) if path.is_ident("flatten") => model.flatten = true,
             Meta::Path(path) if path.is_ident("hidden") => model.hidden = true,
-            Meta::Path(path) if path.is_ident("priced") => model.priced = true,
+            Meta::Path(path) if path.is_ident("priced") => set_once(&mut model.priced, true, path)?,
+            Meta::NameValue(name_value) if name_value.path.is_ident("priced") => {
+                let Expr::Lit(ExprLit {
+                    lit: Lit::Bool(value),
+                    ..
+                }) = &name_value.value
+                else {
+                    return Err(Error::new_spanned(&name_value.value, "expected `true` or `false`"));
+                };
+                set_once(&mut model.priced, value.value, &name_value.path)?;
+            }
+            Meta::NameValue(name_value) if name_value.path.is_ident("window") => {
+                set_once(&mut model.window, declared_window(&name_value.value)?, &name_value.path)?;
+            }
+            Meta::NameValue(name_value) if name_value.path.is_ident("statistic") => {
+                let statistic = declared_variant(&name_value.value, "expected a `Statistic`, such as `Median`")?;
+                set_once(&mut model.statistic, statistic, &name_value.path)?;
+            }
             Meta::List(list) if list.path.is_ident("also") => {
                 let strings = list.parse_args_with(Punctuated::<LitStr, Token![,]>::parse_terminated)?;
                 let mut strings = strings.into_iter();
@@ -174,16 +215,16 @@ fn parse_field(index: usize, field: &Field) -> Result<FieldModel<'_>> {
                 model.also.push((id, text));
             }
             Meta::NameValue(name_value) if name_value.path.is_ident("accumulation") => {
-                set_once(&mut model.accumulation, declared_accumulation(&name_value.value)?, name_value)?;
+                set_once(&mut model.accumulation, declared_accumulation(&name_value.value)?, &name_value.path)?;
             }
             Meta::NameValue(name_value) if name_value.path.is_ident("period") => {
                 let Expr::Path(word) = ungrouped(&name_value.value) else {
                     return Err(Error::new_spanned(&name_value.value, "expected a `PeriodWord`, such as `State`"));
                 };
-                set_once(&mut model.period, word.clone(), name_value)?;
+                set_once(&mut model.period, word.clone(), &name_value.path)?;
             }
             Meta::NameValue(name_value) if name_value.path.is_ident("lead") => {
-                set_once(&mut model.lead, name_value.value.clone(), name_value)?;
+                set_once(&mut model.lead, name_value.value.clone(), &name_value.path)?;
             }
             Meta::NameValue(name_value) if name_value.path.is_ident("client") => {
                 let Expr::Lit(ExprLit {
@@ -193,14 +234,14 @@ fn parse_field(index: usize, field: &Field) -> Result<FieldModel<'_>> {
                 else {
                     return Err(Error::new_spanned(&name_value.value, "expected a string"));
                 };
-                set_once(&mut model.client, declared_client(value)?, name_value)?;
+                set_once(&mut model.client, declared_client(value)?, &name_value.path)?;
             }
             Meta::NameValue(name_value) if name_value.path.is_ident("lead") => {
                 let value = ungrouped(&name_value.value);
                 if !matches!(value, Expr::Path(_) | Expr::Lit(ExprLit { lit: Lit::Str(_), .. })) {
                     return Err(Error::new_spanned(value, "expected a string or a constant"));
                 }
-                set_once(&mut model.lead, value.clone(), name_value)?;
+                set_once(&mut model.lead, value.clone(), &name_value.path)?;
             }
             Meta::NameValue(name_value)
                 if name_value.path.is_ident("rename")
@@ -221,12 +262,12 @@ fn parse_field(index: usize, field: &Field) -> Result<FieldModel<'_>> {
                 } else {
                     &mut model.unit
                 };
-                set_once(slot, value.value(), name_value)?;
+                set_once(slot, value.value(), &name_value.path)?;
             }
             _ => {
                 return Err(Error::new_spanned(
                     meta,
-                    "expected `skip`, `flatten`, `hidden`, `priced`, `also(\"..\", \"..\")`, `rename = \"..\"`, `wrap = \"..\"`, `client = \"..\"`, `lead = \"..\"` or a constant, `unit = \"..\"`, `period = Word` or `accumulation = Variant`",
+                    "expected `skip`, `flatten`, `hidden`, `priced`, `priced = false`, `also(\"..\", \"..\")`, `rename = \"..\"`, `wrap = \"..\"`, `client = \"..\"`, `lead = \"..\"` or a constant, `unit = \"..\"`, `period = Word`, `window = Days(..)`, `window = Chain`, `window = None`, `statistic = Variant` or `accumulation = Variant`",
                 ));
             }
         }
@@ -345,8 +386,8 @@ fn starts_block(text: &str) -> bool {
 }
 
 /// `collect` with the field's metadata fragments on the path, its lead's, its doc comment's,
-/// its period word's, its accumulation's, its unit's, whether it's priced and
-/// its `also` sentences, as long as it runs.
+/// its period word's, its accumulation's, its unit's, its window's, its statistic's, whether
+/// it's priced and its `also` sentences, as long as it runs.
 fn with_metadata_fragments(field: &FieldModel, collect: ProcMacro2TokenStream) -> ProcMacro2TokenStream {
     let fragments = field
         .lead
@@ -366,7 +407,15 @@ fn with_metadata_fragments(field: &FieldModel, collect: ProcMacro2TokenStream) -
             }
         }))
         .chain(field.unit.as_deref().map(|unit| quote! { ::bitview_traversable::MetadataFragment::Unit(#unit) }))
-        .chain(field.priced.then(|| quote! { ::bitview_traversable::MetadataFragment::Priced }))
+        .chain(field.window.as_ref().map(|window| {
+            quote! { ::bitview_traversable::MetadataFragment::Window(#window) }
+        }))
+        .chain(field.statistic.as_ref().map(|statistic| {
+            quote! {
+                ::bitview_traversable::MetadataFragment::Statistic(::bitview_traversable::Statistic::#statistic)
+            }
+        }))
+        .chain(field.priced.map(|priced| quote! { ::bitview_traversable::MetadataFragment::Priced(#priced) }))
         .chain(field.also.iter().map(|(id, text)| {
             quote! { ::bitview_traversable::MetadataFragment::Also { id: #id, text: #text } }
         }))
