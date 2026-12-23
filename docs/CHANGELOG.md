@@ -123,6 +123,10 @@ All notable changes to Bitview will be documented in this file.
   or two away, with the way there; a block, transaction or address asked for at the wrong place opens in the Explorer.
 - Self-host, the developers' page and the README say a Mac or a Linux machine: they said Linux wasn't checked, and people
   run Bitview there. Self-host names what differs: a C compiler to build with, and running it as Bitcoin Core's user.
+- The Docker README says how to get Bitview and update it, says before the start command that `localhost` is the
+  container itself, and on Linux gives the `bitcoin.conf` lines that let the container reach Bitcoin Core.
+  Both say Bitcoin Core's files are read only by the user
+  it runs as. bitviewd's README no longer says Linux isn't checked.
 - Self-host: “When it goes wrong” covers a start where nothing appears at all, and a first block that isn't there because Bitcoin
   Core keeps its blocks elsewhere (`blocksdir`), which needs a setting, not the second download the page asked for.
 - Explorer: a shared link previews as the block, transaction or address it opens, and search engines read each as a page
@@ -151,6 +155,8 @@ All notable changes to Bitview will be documented in this file.
 - The series texts, the JavaScript and Python READMEs and the project's README say how to get dates with values: `date`
   and `timestamp` are series, asked beside another on `/api/series/bulk`. The client READMEs also name the methods that
   work dates out (`dates()`, ...).
+- The API's description says there is no push, and how to ask again cheaply: `If-None-Match`, answered 304 while
+  nothing changed.
 - The JavaScript client's `get` takes `within`: for how many milliseconds after the call a failed request may be
   asked again. Left out, 60,000; 0 asks once.
 - Four errors also say what would work. A page size out of range names the range (`per_page`, and the search's

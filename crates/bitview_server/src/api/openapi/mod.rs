@@ -213,6 +213,10 @@ curl -s https://bitview.space/api/mempool
 curl -s https://bitview.space/api/series/search?q=price
 ```
 
+### Following the chain
+
+There is no WebSocket. To follow the chain or the mempool, ask again with the last answer's `ETag` in `If-None-Match`: while nothing has changed, the answer is an empty `304`.
+
 ### Errors
 
 Errors use `application/problem+json`:

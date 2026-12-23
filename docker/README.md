@@ -5,9 +5,12 @@ an existing Bitcoin Core node.
 
 ## Requirements
 
-- Docker Engine with Buildx and Docker Compose v2
-- Bitcoin Core with RPC enabled
+- Docker Engine with Buildx and Docker Compose v2 or later
+- Bitcoin Core, fully synced, not pruned, with `server=1` in `bitcoin.conf`
 - A readable Bitcoin Core data directory containing `blocks/`
+- On Linux, Bitcoin Core running as the user with ID 1000, usually the first account
+  made on the machine (`id -u` prints yours). The container reads Bitcoin Core's files
+  as that user, and Core lets no other user read them
 - About 250 GiB, once synced, for the current Bitview data (December 2026;
   [today's figure](https://bitview.space/self-host/)), plus Bitcoin Core storage and growth
   headroom
@@ -15,14 +18,39 @@ an existing Bitcoin Core node.
 
 ## Start
 
+Get the code, then copy the example settings:
+
 ```bash
+git clone https://github.com/bitvieworg/bitview
+cd bitview
 cp docker/.env.example docker/.env
-docker compose -f docker/docker-compose.yml up -d
 ```
 
-Set `BITCOIN_DATA_DIR` and a `BTC_RPC_HOST` reachable from the container in
-`docker/.env` before starting. The Compose file maps host port 7070, on this
-machine only, to Bitview's port 3110 inside the container:
+Before you start the container, set two values in `docker/.env`:
+
+- `BITCOIN_DATA_DIR`: Bitcoin Core's data directory on this machine.
+- `BTC_RPC_HOST`: Bitcoin Core's address as the container sees it. The example's
+  `localhost` means the container itself, where there is no Bitcoin Core:
+  [Reach Bitcoin Core](#reach-bitcoin-core) says what to put instead.
+
+Then build the image and start it, from the `bitview` directory:
+
+```bash
+docker compose -f docker/docker-compose.yml up -d --build
+```
+
+This builds Bitview and starts it. The first start then reads the whole blockchain.
+That takes about half an hour on a recent Mac with a fast SSD
+([measured runs](https://bitview.space/benchmarks/), made without Docker) and longer
+on slower machines. Until it is done, the addresses below don't answer. Follow it
+with:
+
+```bash
+docker compose -f docker/docker-compose.yml logs -f
+```
+
+Once the log says `Waiting for new blocks...`, open Bitview. It is on port 7070, on
+this machine only (port 3110 inside the container):
 
 - Website: <http://localhost:7070>
 - Interactive API: <http://localhost:7070/api>
@@ -49,23 +77,48 @@ other `bitviewd` options.
 
 ### Reach Bitcoin Core
 
-- Bitcoin Core on the Docker host: use `host.docker.internal` on macOS and
-  Windows. On Linux, use an address reachable from the container.
+- Bitcoin Core on the same machine, macOS or Windows: set
+  `BTC_RPC_HOST=host.docker.internal`.
+- Bitcoin Core on the same machine, Linux: [see below](#bitcoin-core-on-the-same-linux-machine).
 - Bitcoin Core in another container: use its service name on a shared Docker
   network.
 - Remote Bitcoin Core: use its reachable hostname or IP address.
 
-Bitview authenticates with Bitcoin Core's cookie by default. For a username and
+Bitview authenticates with Bitcoin Core's cookie by default, and there is
+nothing to set: it reads `.cookie` in `BITCOIN_DATA_DIR`. For a username and
 password instead, write `user:password` to `docker/rpc-credentials` (the
 cookie's format, readable by UID 1000; git ignores it) and uncomment the
 `secrets` lines and the `--rpccookiefile` lines in `docker-compose.yml`: the
 credentials reach the container as a mounted secret, never on its command line,
-where `ps` would show them. For cookie authentication, Bitcoin Core's `.cookie`
-in `BITCOIN_DATA_DIR` must be readable by the container user (UID 1000).
-bitcoind rewrites the cookie with owner-only permissions on every start, so
-either run bitcoind as UID 1000, or start it with `-rpccookieperms=group`
-(Bitcoin Core 28+) and add its group to the container with `group_add` in
-`docker-compose.yml`.
+where `ps` would show them.
+
+#### Bitcoin Core on the same Linux machine
+
+By default Bitcoin Core answers only programs on the machine itself, and a
+container counts as another computer. Let it also listen on Docker's bridge, the
+private network between the machine and its containers. Add to `bitcoin.conf`,
+then restart Bitcoin Core:
+
+```ini
+rpcbind=127.0.0.1
+rpcbind=172.17.0.1
+rpcallowip=172.16.0.0/12
+```
+
+and set this in `docker/.env`:
+
+```bash
+BTC_RPC_HOST=172.17.0.1
+```
+
+`172.17.0.1` is the machine's address on that bridge unless you changed Docker's
+settings; `ip -4 addr show docker0` prints it. Never write `rpcbind=0.0.0.0`
+instead: that opens Bitcoin Core's RPC to every network the machine is on. The
+address exists only once Docker has started, so if Bitcoin Core started first,
+restart it. This can happen at every reboot: if systemd starts Bitcoin Core, add
+`After=docker.service` to the `[Unit]` section of its service file. If a
+firewall such as `ufw` is on, let the containers through:
+`sudo ufw allow from 172.16.0.0/12 to 172.17.0.1 port 8332 proto tcp`.
 
 ## Data storage
 
@@ -82,10 +135,23 @@ For a bind mount:
 Bitview uses sparse files. Docker volume inspection may report logical sizes
 above 1 TiB; use `du -sh` on the volume mount point to see allocated space.
 
+## Update
+
+```bash
+git pull --autostash
+docker compose -f docker/docker-compose.yml up -d --build
+```
+
+Run them from the `bitview` directory. The first line gets the latest code, the same
+that bitview.space runs, often newer than the last numbered release. It keeps your
+edits to `docker-compose.yml` and never touches `docker/.env`. The second builds it
+and restarts the container. Your data stays in its volume.
+[Changes](https://bitview.space/changes/) says what changed and whether anything is
+computed again.
+
 ## Operate
 
 ```bash
-docker compose -f docker/docker-compose.yml build
 docker compose -f docker/docker-compose.yml ps
 docker compose -f docker/docker-compose.yml logs -f
 docker compose -f docker/docker-compose.yml stop
@@ -96,5 +162,5 @@ during the first sync. Compose gives it 30 minutes (`stop_grace_period`) before
 it kills the process, which would cut that write.
 
 The Bitcoin directory is mounted read-only and `bitviewd` runs as the non-root
-`bitview` user (UID 1000). If startup reports a permission error, make the
-Bitcoin data directory readable by that user.
+`bitview` user (UID 1000). If startup reports a permission error on Linux, check which
+user runs Bitcoin Core ([Requirements](#requirements)).
