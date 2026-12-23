@@ -31,20 +31,9 @@ pub enum TimePeriod {
     All,
 }
 
+/// Its name on the wire.
 impl fmt::Display for TimePeriod {
-    fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
-        match self {
-            TimePeriod::Day => write!(f, "24h"),
-            TimePeriod::ThreeDays => write!(f, "3d"),
-            TimePeriod::Week => write!(f, "1w"),
-            TimePeriod::Month => write!(f, "1m"),
-            TimePeriod::ThreeMonths => write!(f, "3m"),
-            TimePeriod::SixMonths => write!(f, "6m"),
-            TimePeriod::Year => write!(f, "1y"),
-            TimePeriod::TwoYears => write!(f, "2y"),
-            TimePeriod::ThreeYears => write!(f, "3y"),
-            TimePeriod::FourYears => write!(f, "4y"),
-            TimePeriod::All => write!(f, "all"),
-        }
+    fn fmt(&self, f: &mut fmt::Formatter) -> fmt::Result {
+        self.serialize(f)
     }
 }

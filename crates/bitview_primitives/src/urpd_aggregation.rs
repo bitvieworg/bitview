@@ -31,24 +31,10 @@ pub enum UrpdAggregation {
     Log2000,
 }
 
+/// Its name on the wire.
 impl fmt::Display for UrpdAggregation {
     fn fmt(&self, f: &mut fmt::Formatter) -> fmt::Result {
-        fmt::Display::fmt(
-            match self {
-                Self::Raw => "raw",
-                Self::Lin200 => "lin200",
-                Self::Lin500 => "lin500",
-                Self::Lin1000 => "lin1000",
-                Self::Log10 => "log10",
-                Self::Log50 => "log50",
-                Self::Log100 => "log100",
-                Self::Log200 => "log200",
-                Self::Log500 => "log500",
-                Self::Log1000 => "log1000",
-                Self::Log2000 => "log2000",
-            },
-            f,
-        )
+        self.serialize(f)
     }
 }
 

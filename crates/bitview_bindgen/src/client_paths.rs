@@ -20,7 +20,10 @@ pub struct ClientPath {
 /// in the clients), named exactly as the generators name fields.
 pub fn client_paths(catalog: &TreeNode, aliases: &[SeriesAlias]) -> Vec<ClientPath> {
     let mut paths = Vec::new();
-    collect(catalog, &mut Vec::new(), &mut paths);
+    catalog.for_each_leaf_at(&mut Vec::new(), &mut |keys, leaf| {
+        let indexes = leaf.leaf.indexes.iter().copied().collect();
+        paths.push(ClientPath::new(leaf.leaf.name.clone(), indexes, keys));
+    });
     for alias in aliases {
         let target = (paths.iter().find(|path| path.series == alias.target))
             .unwrap_or_else(|| panic!("series alias {}: no series {}", alias.name, alias.target));
@@ -32,23 +35,6 @@ pub fn client_paths(catalog: &TreeNode, aliases: &[SeriesAlias]) -> Vec<ClientPa
         ));
     }
     paths
-}
-
-fn collect<'a>(node: &'a TreeNode, keys: &mut Vec<&'a str>, paths: &mut Vec<ClientPath>) {
-    match node {
-        TreeNode::Branch(branch) => {
-            for (key, child) in branch.iter() {
-                keys.push(key);
-                collect(child, keys, paths);
-                keys.pop();
-            }
-        }
-        TreeNode::Leaf(leaf) => paths.push(ClientPath::new(
-            leaf.leaf.name.clone(),
-            leaf.leaf.indexes.iter().copied().collect(),
-            keys,
-        )),
-    }
 }
 
 impl ClientPath {

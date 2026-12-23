@@ -35,39 +35,22 @@ impl SeriesAlias {
         earlier: (&[&str], &str),
         current: (&[&str], &str),
     ) -> Vec<Self> {
-        fn collect(
-            node: &TreeNode,
-            path: &mut Vec<String>,
-            earlier: &str,
-            current: &str,
-            aliases: &mut Vec<SeriesAlias>,
-        ) {
-            match node {
-                TreeNode::Branch(branch) => {
-                    for (key, child) in branch.iter() {
-                        path.push(key.clone());
-                        collect(child, path, earlier, current, aliases);
-                        path.pop();
-                    }
-                }
-                TreeNode::Leaf(leaf) => {
-                    let target = leaf.leaf.name.clone();
-                    let rest = target
-                        .strip_prefix(current)
-                        .unwrap_or_else(|| panic!("series {target} doesn't start with {current}"));
-                    let name = format!("{earlier}{rest}");
-                    aliases.push(SeriesAlias { path: path.clone(), name, target });
-                }
-            }
-        }
-
         let node = current.0.iter().fold(tree, |node, key| match node {
             TreeNode::Branch(branch) if branch.contains_key(*key) => &branch[*key],
             _ => panic!("no branch {} for the series aliases {}", current.0.join("."), earlier.1),
         });
-        let mut path = earlier.0.iter().map(|key| (*key).to_owned()).collect();
+        let (earlier_place, earlier) = earlier;
+        let current = current.1;
         let mut aliases = Vec::new();
-        collect(node, &mut path, earlier.1, current.1, &mut aliases);
+        node.for_each_leaf_at(&mut earlier_place.to_vec(), &mut |path, leaf| {
+            let target = leaf.leaf.name.clone();
+            let rest = target
+                .strip_prefix(current)
+                .unwrap_or_else(|| panic!("series {target} doesn't start with {current}"));
+            let name = format!("{earlier}{rest}");
+            let path = path.iter().map(|&key| key.to_owned()).collect();
+            aliases.push(Self { path, name, target });
+        });
         aliases
     }
 }
