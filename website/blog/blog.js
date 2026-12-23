@@ -12,6 +12,9 @@ import { LINES, format, minus, parseValueOf, sinceNow, written } from "/blog/for
 
 // (Chart text in the body face, Literata at its text size.)
 const FONT = `500 12px Literata, Georgia, serif`;
+// (Canvas words and a note's room are measured as they're drawn, so their faces come first: the italic only where a chart
+// has a note. One that fails is reported, and Georgia stands in.)
+const faces = Promise.all((document.querySelector("figure[data-note]") ? [FONT, `italic ${FONT}`] : [FONT]).map((face) => document.fonts.load(face).catch(reportError)));
 const client = new BitviewClientBase({ baseUrl: location.origin, memCache: false, browserCache: false });
 const cache = new Map();
 /**
@@ -70,7 +73,7 @@ addEventListener("resize", () => innerWidth !== wide && ((wide = innerWidth), re
  * @param {Element} root @param {Look} look
  */
 async function charts(root, look) {
-  await document.fonts.load(FONT);
+  await faces;
   const figures = /** @type {HTMLElement[]} */ ([...root.querySelectorAll("figure.chart")]);
   // (A number belongs to the chart before it in the text, when that chart draws its series; a lead's figure, over its
   // chart, to the first.)
@@ -84,13 +87,18 @@ async function charts(root, look) {
       if (!span && current.dataset.series?.split(" ").includes(id)) numbers.get(current)?.push(el);
     }
   }
-  await Promise.all(figures.map((f) => draw(f, numbers.get(f) ?? [], look)));
+  // (A chart that fails says why in its own plot; the others draw.)
+  await Promise.all(figures.map((f) => draw(f, numbers.get(f) ?? [], look).catch((/** @type {Error} */ error) => {
+    const plot = /** @type {HTMLElement} */ (f.querySelector(".plot"));
+    (plot.textContent = `This chart didn't load (${error.message}).`), plot.classList.add("failed");
+    throw error;
+  })));
   return figures;
 }
 
 /**
  * A page's drawing, said on its root (data-drawing, from its markup): cleared once all of it is drawn, else the reason
- * it failed, which each chart left empty says too, and thrown on.
+ * it failed, and thrown on.
  * @param {Promise<unknown>} work
  */
 async function drawing(work) {
@@ -101,7 +109,6 @@ async function drawing(work) {
   } catch (error) {
     const reason = error instanceof Error ? error.message : String(error);
     root.dataset.drawing = `failed: ${reason}`;
-    for (const plot of document.querySelectorAll(".plot:empty")) (plot.textContent = `This chart didn't load (${reason}).`), plot.classList.add("failed");
     throw error;
   }
 }
@@ -144,7 +151,8 @@ async function draw(figure, numbers, look) {
   const place = () => marks.forEach((m, k) => m.set(shown < 0 || points[shown].k !== k ? [] : points[shown].at.map((at) => ({ at, position: /** @type {const} */ ("on"), color: color(LINES[k].line, box), size: 1.3, text: points[shown].el.textContent ?? "", priority: 2 }))));
   const show = () => {
     shown = aimed >= 0 ? aimed : held;
-    place(), c?.holdCrosshair(shown >= 0 ? points[shown].at.at(-1) : NaN), figure.classList.toggle("pointed", shown >= 0);
+    // (Marks set ask for no frame, and holding may move no crosshair.)
+    place(), c?.holdCrosshair(shown >= 0 ? points[shown].at.at(-1) : NaN), c?.invalidate();
     points.forEach((p, j) => (p.el.classList.toggle("on", j === shown), (p.el.ariaPressed = String(j === held))));
   };
   /** A click, tap, Enter or Space on a number: holds it, or lets it go when it is the one held. The
@@ -152,6 +160,8 @@ async function draw(figure, numbers, look) {
   const press = (j) => ((aimed = -1), (held = held === j ? -1 : j), show());
   const release = () => ((held = -1), show());
   const redraw = () => {
+    // (Drawn anew for a scheme or a width, on the days it showed.)
+    const view = c?.time.bound;
     c?.destroy(), box.replaceChildren();
     const text = color("--soft", box), ink = color("--ink", box);
     c = createChart(box, {
@@ -169,7 +179,7 @@ async function draw(figure, numbers, look) {
       pane.add(m);
       return m;
     });
-    c.setRange(0, n - 1);
+    c.setRange(view?.from ?? 0, view?.to ?? n - 1);
     show();
     // (Its note ends at its day, its leader marking where the change starts; each line named at its end in its colour,
     // so no colour needs a key.)
@@ -187,7 +197,7 @@ async function draw(figure, numbers, look) {
     el.tabIndex = 0, el.setAttribute("role", "button"), el.setAttribute("aria-label", `${el.textContent}: show on the chart`);
     // (A mouse shows it while over the number, the keyboard while focused; a click or tap holds it till the same number, another or the chart is pressed.)
     el.addEventListener("pointerenter", (e) => e.pointerType === "mouse" && ((aimed = j), show()));
-    el.addEventListener("pointerleave", (e) => e.pointerType === "mouse" && aimed === j && ((aimed = -1), show()));
+    el.addEventListener("pointerleave", (e) => e.pointerType === "mouse" && aimed === j && ((aimed = points.findIndex((q) => q.el.matches(":focus-visible"))), show()));
     el.addEventListener("focus", () => el.matches(":focus-visible") && ((aimed = j), show()));
     el.addEventListener("blur", () => aimed === j && ((aimed = -1), show()));
     el.addEventListener("click", () => press(j));
