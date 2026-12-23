@@ -115,6 +115,14 @@ fn push_latin1(buf: &mut Vec<u8>, byte: u8) {
     }
 }
 
+/// Writes `byte` as JSON's `\u00XX`.
+#[cfg(feature = "storage")]
+fn push_escaped(buf: &mut Vec<u8>, byte: u8) {
+    buf.extend_from_slice(b"\\u00");
+    buf.push(b"0123456789abcdef"[(byte >> 4) as usize]);
+    buf.push(b"0123456789abcdef"[(byte & 0xf) as usize]);
+}
+
 #[cfg(feature = "storage")]
 impl Formattable for CoinbaseTag {
     fn write_to(&self, buf: &mut Vec<u8>) {
@@ -123,9 +131,17 @@ impl Formattable for CoinbaseTag {
         }
     }
 
+    /// One line a row, whatever the miner wrote: control characters are escaped as in JSON, and
+    /// backslashes too so the text reads back. Raw, nearly every tag has a NUL, which Python 3.9's
+    /// `csv` refuses and SQLite ends the cell at.
     fn fmt_csv(&self, buf: &mut Vec<u8>) {
         let start = buf.len();
-        self.write_to(buf);
+        for &b in self.as_bytes() {
+            match b {
+                b'\\' | 0x00..=0x1f | 0x7f..=0x9f => push_escaped(buf, b),
+                _ => push_latin1(buf, b),
+            }
+        }
         vecdb::escape_csv_cell(buf, start);
     }
 
@@ -138,11 +154,7 @@ impl Formattable for CoinbaseTag {
                 b'\n' => buf.extend_from_slice(b"\\n"),
                 b'\r' => buf.extend_from_slice(b"\\r"),
                 b'\t' => buf.extend_from_slice(b"\\t"),
-                0x00..=0x1f => {
-                    buf.extend_from_slice(b"\\u00");
-                    buf.push(b"0123456789abcdef"[(b >> 4) as usize]);
-                    buf.push(b"0123456789abcdef"[(b & 0xf) as usize]);
-                }
+                0x00..=0x1f => push_escaped(buf, b),
                 _ => push_latin1(buf, b),
             }
         }

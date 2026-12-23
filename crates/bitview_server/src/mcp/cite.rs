@@ -56,7 +56,7 @@ pub async fn line(
         page = Some(("Page", format!("{site}{shown_at}")));
     }
     // A series' value is one of its rows, which carry the height; a count or version of it isn't one.
-    if let Some(value) = value.filter(|_| series.is_none() || as_of.is_some()) {
+    if let Some(value) = value.filter(|value| is_plain(value) && (series.is_none() || as_of.is_some())) {
         line.push_str(", value ");
         line.push_str(value);
     }
@@ -69,6 +69,13 @@ pub async fn line(
     }
     line.push_str(&format!(". Data: {site}{path}"));
     line
+}
+
+/// Whether a sentence of ours may repeat `value`: a number, a word (a slug, a date, a hash) or JSON made of them.
+/// Anything else is text somebody put on the chain (a coinbase's), which would read as our words: it stays in the
+/// answer's own field.
+pub(super) fn is_plain(value: &str) -> bool {
+    value.bytes().all(|byte| byte.is_ascii_alphanumeric() || b"{}[]\":,._+-".contains(&byte))
 }
 
 /// The series a call names, from its `series` argument: one id, several comma-separated, or a list.

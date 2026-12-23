@@ -1191,7 +1191,8 @@ async fn fetch(state: &Call<'_>, id: &str) -> Result<String, Failure> {
                     let height = got.as_of;
                     // As written, so every digit stays.
                     let value = got.text()?;
-                    text.push_str(&format!("\n\nLatest value: {value} ({kind}), at {index}"));
+                    let shown = if cite::is_plain(&value) { value.as_str() } else { "text, in `metadata.value`" };
+                    text.push_str(&format!("\n\nLatest value: {shown} ({kind}), at {index}"));
                     if let Some(height) = height {
                         text.push_str(&format!(", as of block {}", grouped(height)));
                         metadata["height"] = height.into();

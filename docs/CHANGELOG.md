@@ -278,6 +278,10 @@ All notable changes to Bitview will be documented in this file.
   address totals leave pay-to-anchor (P2A) outputs out, how payments, CoinJoins, effective fee rates and OP_RETURN
   protocols are worked out, when SOPR and the velocity in dollars begin, and no text points to a series that doesn't
   exist. Words only: no id or value changes.
+- `coinbase_tag` as CSV is one line a row: control characters and backslashes are written `\u00XX`, as in JSON. Raw,
+  nine rows in ten had a NUL, which older Pythons' `csv` refuses and SQLite cuts the cell at. Its JSON is unchanged.
+- MCP: text a miner wrote (`coinbase_tag`) is no longer repeated inside `cite` or `fetch`'s sentences, where it read as
+  our own words. It stays in the answer's rows and in `metadata.value`.
 - `bitviewd -V` names the commit it was built from after the version, `bitviewd 0.14.0+1a2b3c4`: releases share a
   version, so it couldn't tell them apart. A build with local changes names the commit they sit on. A build from a crate,
   a source archive or Docker has no commit and prints the version alone.
