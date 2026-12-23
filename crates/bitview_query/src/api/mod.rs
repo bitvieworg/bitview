@@ -17,8 +17,8 @@ mod utxo_set;
 
 pub(crate) use addr::exposed::P2pkKeys;
 pub use addr::{
-    PreparedAddrTxs, ResolvedAddrChainTxs, ResolvedAddrMempoolTxs, ResolvedAddrTxs,
-    ResolvedAddrUtxos,
+    ADDRESS_HISTORY_ROWS, AddrHistory, AddrHistoryRange, PreparedAddrTxs, ResolvedAddrChainTxs,
+    ResolvedAddrMempoolTxs, ResolvedAddrTxs, ResolvedAddrUtxos,
 };
 pub(crate) use audit::Audits;
 pub use audit_file::ResolvedAuditFile;

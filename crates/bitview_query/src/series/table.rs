@@ -84,7 +84,7 @@ fn row_key_unit(index: Index) -> String {
 
 /// A JSON cell, or its CSV: a string without its quotes, nothing for null. (Dates, times and numbers: none needs
 /// quoting.)
-fn write_cell(out: &mut Vec<u8>, cell: &Value, format: Format) -> Result<()> {
+pub(crate) fn write_cell(out: &mut Vec<u8>, cell: &Value, format: Format) -> Result<()> {
     match (format, cell) {
         (Format::CSV, Value::Null) => {}
         (Format::CSV, Value::String(text)) => out.extend_from_slice(text.as_bytes()),

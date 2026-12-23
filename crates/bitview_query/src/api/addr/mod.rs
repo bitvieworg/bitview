@@ -1,6 +1,7 @@
 mod changes;
 mod tables;
 pub mod exposed;
+pub mod history;
 pub mod hash_prefix;
 pub mod mempool;
 pub mod resolve;
@@ -13,6 +14,7 @@ use bitview_primitives::{AddressBytes, OutputType};
 
 use crate::{Error, Result};
 
+pub use history::{ADDRESS_HISTORY_ROWS, AddrHistory, AddrHistoryRange};
 pub use mempool::ResolvedAddrMempoolTxs;
 pub use txs::{PreparedAddrTxs, ResolvedAddrChainTxs, ResolvedAddrTxs};
 pub use utxos::ResolvedAddrUtxos;

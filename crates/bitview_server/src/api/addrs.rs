@@ -7,18 +7,19 @@ use std::{
 use axum::{
     body::Bytes,
     extract::{Path, Query},
-    http::{HeaderMap, Method, header},
+    http::{HeaderMap, HeaderName, HeaderValue, Method, header},
     response::Response,
 };
 use bitview_primitives::BlockHashPrefix;
 use bitview_query::{
-    PreparedAddrTxs, Query as BitviewQuery, ReadMode, ResolvedAddrChainTxs, Result as QueryResult,
+    AddrHistoryRange, Output, PreparedAddrTxs, Query as BitviewQuery, ReadMode, ResolvedAddrChainTxs,
+    Result as QueryResult,
 };
 use bitview_api::{
-    AddressBalances, AddressBreakdown, AddressExposed, AddressHashPrefixMatches, AddressStats, AddressTxSummary,
-    AddressValidation, ErrorCode, ExposedBalances, HeightOrDate, Utxo,
+    AddressBalances, AddressBreakdown, AddressExposed, AddressHashPrefixMatches, AddressHistory, AddressStats,
+    AddressTxSummary, AddressValidation, ErrorCode, ExposedBalances, Format, HeightOrDate, RangeIndex, Utxo,
 };
-use bitview_primitives::{Address, Transaction, Txid};
+use bitview_primitives::{Address, Transaction, Txid, tag_hash};
 use bitview_api::AddressOutputType;
 use http_body::Frame;
 use schemars::JsonSchema;
@@ -45,6 +46,9 @@ use crate::{
 const TXS_PAGE: usize = 50;
 const CHAIN_PAGE: usize = 25;
 const SUMMARY_PAGE: usize = 5_000;
+
+/// How many payments not in a block yet a history leaves out, when it does.
+const WAITING_LEFT_OUT: HeaderName = HeaderName::from_static("bitview-waiting-left-out");
 
 /// Pages whose JSON is estimated past this are written as the client reads them, so a slow
 /// reader holds what its page is built from, not the page's JSON.
@@ -210,6 +214,27 @@ struct AddressSummaryQuery {
     /// Transactions to return, at most 5000 (the default); larger values return 5000, as does
     /// anything but a whole number, as mempool.space answers.
     max_txs: Option<String>,
+}
+
+/// What to read of an address's history.
+#[derive(Deserialize, JsonSchema)]
+#[serde(deny_unknown_fields)]
+struct AddressHistoryQuery {
+    /// From this block on: a height, a date (its first block, UTC) or a UTC time; a negative number counts back from the
+    /// last block.
+    start: Option<RangeIndex>,
+    /// Up to this block, not included, written as `start`: `end=2026-01-01` ends with the last block of 2025. Payments not
+    /// in a block yet are then left out.
+    end: Option<RangeIndex>,
+    /// Only the payments older than this transaction, one of the address's in a block: the last row's `txid`, for the next
+    /// page. Any other answers 422.
+    after_txid: Option<Txid>,
+    /// Rows to return, the newest first, at most 100, beside those of payments not in a block yet. Without it, everything
+    /// asked for has to fit in 100, or the request is refused.
+    #[serde(default, deserialize_with = "bitview_api::de_plain")]
+    limit: Option<usize>,
+    #[serde(default)]
+    format: Format,
 }
 
 /// `max_txs` within `page`, the route's default and maximum, as mempool.space's Esplora caps it.
@@ -448,6 +473,43 @@ pub(super) fn add_routes(router: ApiRouter<AppState>) -> ApiRouter<AppState> {
                 `p2a` address, which has no key. An address that isn't valid answers as it does for \
                 `GET /api/address/{address}`.")
             .json_response::<AddressExposed>().not_modified(),
+    )).api_route("/api/address/{address}/history", get_with(
+        async |headers: HeaderMap, Path(path): Path<AddressParam>, Query(query): Query<AddressHistoryQuery>,
+               RequestState(state): RequestState| {
+            let AddressHistoryQuery { start, end, after_txid, limit, format } = query;
+            state.respond(&headers, state.chain(), move |q| {
+                let history = q.addr_history(path.addr, AddrHistoryRange { start, end, after_txid, limit }, format)?;
+                let (kind, bytes) = match history.output {
+                    Output::Json(json) => (JSON, json),
+                    Output::CSV(csv) => ("text/csv", csv),
+                };
+                // (In the tag too: a CSV's bytes don't change with it.)
+                let left_out = history.waiting_left_out;
+                let tag = format!("h-{left_out}-{:x}", tag_hash(&bytes));
+                let mut content = Content::new(kind, bytes);
+                if left_out > 0 {
+                    content = content.with(WAITING_LEFT_OUT, HeaderValue::from(left_out));
+                }
+                Ok(Answer::ready(tag, content).settled(history.settled).at_height(Some(history.height)))
+            }).await
+        },
+        |op| op.id("get_address_history").tag(tags::ADDRESSES).summary("Address history")
+            .description("Every payment to and from an address, newest first, a row each: when, by which transaction, how much \
+                its balance changed, the balance after it, and what that change was worth in dollars by Bitview's own \
+                estimate of the price. For a year: `?start=2025-01-01&end=2026-01-01`; for a spreadsheet: `format=csv`, the \
+                columns and rows alone. `opening_sat` plus every `change_sat` is `closing_sat`. An answer holds at most 100 \
+                rows in blocks; more are read page by page with `limit=100`, then `after_txid`, the last row's `txid`, while `more` is \
+                `true`. The balance after a row is the balance after the row above it, less the change of that row above: \
+                further than about 200 payments from both ends of a long history, `balance_sat`, `opening_sat` and \
+                `closing_sat` are `null`, which is not zero, and whoever reads from the newest page goes on from the last \
+                balance they had by that sum. Payments not in a block yet come first, all on the first page, without a time, \
+                a height or dollars, and `unfinished` says how many; while what one of them spends is still being looked up, \
+                its change and the balances from it on are `null`. Asking with an `end` leaves them out, and more than 100 \
+                of them are left out too: `waiting_left_out` says how many, and beside a CSV the header \
+                `Bitview-Waiting-Left-Out`. Dates pick blocks as they do in a \
+                series, so a block's own time can lie a little outside them. An address never used answers no rows and a \
+                balance of 0. Blockchain data only: which payments belong to one person, or what tax is due, it can't say.")
+            .json_response::<AddressHistory>().csv_response().not_modified().unknown_cursor(),
     )).api_route("/api/address/{address}/txs", get_with(
         async |method: Method, headers: HeaderMap, Path(path): Path<AddressParam>, Query(query): Query<AddressTxsQuery>,
                RequestState(state): RequestState| {

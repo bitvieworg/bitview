@@ -437,9 +437,9 @@ async function settleWallet() {
 /**
  * Values from this chain for a parameter, by the schema it names (its `$ref`, or its items'), else by its own name.
  * They come before the schema's enum or examples, which are mainnet's; a parameter with none of these fails the gate,
- * so a new route gets its values here rather than going unasked.
+ * so a new route gets its values here rather than going unasked. One path's own, by name, come before all of them.
  * @typedef {Record<string, (string | number)[]>} Values
- * @typedef {{ byType: Values, byName: Values, times: { genesis: string, first: string } }} ChainValues
+ * @typedef {{ byType: Values, byName: Values, byPath: Record<string, Values>, times: { genesis: string, first: string } }} ChainValues
  * @typedef {[path: string, url: string, sure: boolean]} Request
  */
 
@@ -601,7 +601,7 @@ async function bulkRequests(leaves, { genesis, first }) {
  * @param {ChainValues} values
  * @returns {Promise<Request[]>}
  */
-async function plan({ spec, leaves }, { byType, byName, times }) {
+async function plan({ spec, leaves }, { byType, byName, byPath, times }) {
   const schemas = spec.components?.schemas ?? {};
   /** @param {any} param */
   const resolve = (param) => (param.$ref ? spec.components.parameters[refName(param)] : param);
@@ -621,7 +621,7 @@ async function plan({ spec, leaves }, { byType, byName, times }) {
       path === "/api/series/bulk" ? (await bulkRequests(leaves, times)).map((url) => /** @type {const} */ ([url, true]))
       : path.includes("{series}")
         ? kinds.flatMap((leaf) => requests(operation, { series: [leaf.name], index: leaf.indexes })).map(([url]) => /** @type {const} */ ([url, false]))
-      : requests(operation);
+      : requests(operation, byPath[path]);
     for (const [url, sure] of made) urls.push([path, url, sure && !NO_DATA_OFF_MAINNET.has(path)]);
   }
   if (missing.size) return fail(`no value for:\n  ${[...missing].join("\n  ")}\n(add each to the values in scripts/regtest-gate.mjs)`);
@@ -884,6 +884,14 @@ async function run() {
       end: [5, -1],
       // A `next` this process gave: any other value is a 400 by design.
       after: [await logsCursor()],
+      limit: [100, 1],
+    },
+    byPath: {
+      // Asked without a limit, a history has to fit in one answer, and it goes on from the address's own payments alone.
+      "/api/address/{address}/history": {
+        address: reuseAddresses,
+        after_txid: ((await json(`/api/address/${reuseSingle}/txs/chain`)) ?? []).slice(0, 1).map((/** @type {any} */ tx) => tx.txid),
+      },
     },
   });
 

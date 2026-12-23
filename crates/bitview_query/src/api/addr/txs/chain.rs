@@ -44,7 +44,7 @@ impl ResolvedAddrChainTxs {
 
 impl Query {
     /// Where the confirmed `after_txid` lies; `None` when it isn't confirmed.
-    pub(super) fn confirmed_cursor(
+    pub(in crate::api::addr) fn confirmed_cursor(
         &self,
         after_txid: &Txid,
         pin: &SafeLengths,

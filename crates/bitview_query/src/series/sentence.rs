@@ -70,13 +70,8 @@ impl Query {
         }
         let mappings = self.plugins().series_mappings?;
         let time = mappings.timestamp.monotonic.collect_one(height)?;
-        let accuracy = price_accuracy(usize::from(height), time).map(|accuracy| format!("made with {accuracy}"));
         let from = if index == Index::Height { Some(Height::from(start)) } else { mappings.first_height_at(index, start) };
-        let early = first_price_height()
-            .filter(|&first| from.is_some_and(|from| usize::from(from) < first))
-            .map(|first| format!("There is no price before block {}, in August 2010.", grouped(first)));
-        let said = [accuracy, early].into_iter().flatten().collect::<Vec<_>>();
-        (!said.is_empty()).then(|| format!("{}: {}", priced.join(", "), said.join(" ")))
+        Some(format!("{}: {}", priced.join(", "), price_words(from, height, time)?))
     }
 
     /// The value of `series` in the row of `index` that `at` names.
@@ -91,7 +86,7 @@ impl Query {
 
         let read = SeriesRead::new(self, vec![entry])?;
         let total = read.rows()?;
-        let row = i64_to_usize(self.range_index_to_i64(at, index, &read)?.0, total);
+        let row = i64_to_usize(self.range_index_to_i64(at, index, read.pin())?.0, total);
         check_bound(read.pin(), row, total)?;
         if row >= total {
             return Err(Error::NoData);
@@ -193,6 +188,17 @@ impl Display for Figure {
         }
         Ok(())
     }
+}
+
+/// What to know of the prices from block `from` to block `height`, at `time`: how far off they can be, and where there
+/// are none yet; `None` when they are all exchanges' own.
+pub(crate) fn price_words(from: Option<Height>, height: Height, time: Timestamp) -> Option<String> {
+    let accuracy = price_accuracy(usize::from(height), time).map(|accuracy| format!("made with {accuracy}"));
+    let early = first_price_height()
+        .filter(|&first| from.is_some_and(|from| usize::from(from) < first))
+        .map(|first| format!("There is no price before block {}, in August 2010.", grouped(first)));
+    let said = [accuracy, early].into_iter().flatten().collect::<Vec<_>>();
+    (!said.is_empty()).then(|| said.join(" "))
 }
 
 /// `Bitview's own price, estimated from the chain since 2015. At its worst block…`: how far off exchanges' the prices

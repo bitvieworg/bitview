@@ -1,7 +1,7 @@
 use bitview_plugin_indexer::SafeLengths;
 use bitview_primitives::BlockHashPrefix;
 use bitview_primitives::Height;
-use vecdb::{AnyExportableVec, BoundedVec, ReadBounds};
+use vecdb::{BoundedVec, ReadBounds};
 
 use super::SeriesAnchor;
 use crate::{Error, Query, Result, SeriesEntry};
@@ -68,12 +68,6 @@ impl SeriesRead {
     /// The published tip's height; none before genesis.
     pub(super) fn tip_height(&self) -> Option<Height> {
         self.pin.lengths().last_height()
-    }
-
-    pub(super) fn bind<'a>(&'a self, vec: &'a dyn AnyExportableVec) -> Result<BoundedVec<'a>> {
-        self.bounds
-            .bind(vec)
-            .ok_or(Error::Internal("Missing published series bound"))
     }
 
     pub(crate) fn columns(&self) -> impl ExactSizeIterator<Item = BoundedVec<'_>> + '_ {

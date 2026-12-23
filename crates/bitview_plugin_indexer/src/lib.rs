@@ -36,6 +36,7 @@ use readers::Readers;
 use rollback_floor::RollbackFloor;
 use state::State;
 use stores::{PARTITIONS, Stores, coins::Coins};
+pub use constants::overwritten_tx_index;
 pub use vecs::{InputRow, TxRow};
 use vecs::{
     AddrsVecs, BlockCounters, TransactionCounts, TxFeatureFlags, Vecs,

@@ -47,6 +47,8 @@ pub enum Error {
     LimitExceeded(Cow<'static, str>),
     #[error("after_txid not found")]
     UnknownAfterTxid,
+    #[error("after_txid is not in a block yet: ask with the last row that is in a block, or without it for the first page")]
+    WaitingAfterTxid,
 
     // Missing data.
     #[error("Address has no confirmed transactions")]

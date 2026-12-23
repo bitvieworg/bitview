@@ -184,6 +184,7 @@ fn limits(
     #[cfg(feature = "full-api")]
     for (key, cap) in [
         ("address_unspent_outputs", max_utxos),
+        ("address_history_rows", bitview_query::ADDRESS_HISTORY_ROWS),
         ("txids_per_request", crate::params::MAX_TXIDS),
         ("outspends_txids_per_request", super::transactions::MAX_OUTSPENDS_TXIDS),
         ("outspends_per_request", bitview_query::BATCH_OUTSPENDS),
