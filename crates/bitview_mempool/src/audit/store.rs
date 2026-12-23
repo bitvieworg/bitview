@@ -11,7 +11,9 @@ use tracing::warn;
 
 use super::{Audit, Difference, Summary};
 
-/// The daemon's sole audit writer, outside chain checkpoint and rollback ownership.
+/// The daemon's sole audit writer, outside chain checkpoint and rollback ownership. The update
+/// loop's own thread opens it and writes, between updates and holding no guard, so a stop parks it
+/// there: returned as an error, it would be logged as a failed write and tried again.
 pub struct AuditStore {
     reader: AuditReader,
     exit: Exit,

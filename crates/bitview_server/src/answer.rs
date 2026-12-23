@@ -386,8 +386,9 @@ impl Bodies {
 impl AppState {
     /// Answers a read. `resolve` runs on a worker once admitted by `gate` and within the read
     /// deadline, and whatever it pins, the answer's `build` reads under. An answer whose body
-    /// finds no permit free waits for one off the worker, then is resolved again: nothing
-    /// resolved before the wait is sent after it.
+    /// finds no permit free is dropped, waits for one off the worker, then is resolved again: any
+    /// number can wait, so none holds a body meanwhile, and nothing resolved before the wait is
+    /// sent after it.
     pub async fn respond(
         &self,
         headers: &HeaderMap,

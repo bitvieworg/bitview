@@ -18,7 +18,8 @@ pub struct Gate<'a> {
 pub enum Bodies {
     Unbounded,
     /// A budget shared with small bodies, which need none: a body takes its permit once built
-    /// and found large.
+    /// and found large. One that finds too little free is built twice, which is rare: at least
+    /// eight large bodies are being sent then.
     WhenLarge(Arc<Semaphore>),
     /// A budget the route has to itself, its bodies being large: the permit is taken before the
     /// answer's `build` runs. What its `resolve` reads or builds to name it comes before that.
