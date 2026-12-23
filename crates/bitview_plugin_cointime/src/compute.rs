@@ -29,6 +29,7 @@ impl Vecs {
             price: prices,
             inflation_rate,
             volume_1y,
+            subsidy_cents,
             age,
             holders,
         } = dependencies;
@@ -78,7 +79,7 @@ impl Vecs {
 
                 // Cap depends on activity + value, pricing on cap.
                 self.caps
-                    .compute(indexer, holders, &self.activity, &self.value, exit)?;
+                    .compute(indexer, holders, subsidy_cents, &self.activity, &self.value, exit)?;
                 let from = indexer.compute_start().height;
                 self.prices
                     .compute(from, holders, &self.supply, &self.caps, exit)?;

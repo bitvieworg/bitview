@@ -211,6 +211,7 @@ impl DefaultPlugins {
                     price,
                     inflation_rate: &supply.inflation_rate,
                     volume_1y: &transactions.transfer_volume.sum._1y,
+                    subsidy_cents: &mining.rewards.subsidy.cumulative.cents.height,
                     age,
                     holders,
                 };
