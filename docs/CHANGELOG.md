@@ -222,6 +222,8 @@ All notable changes to Bitview will be documented in this file.
 - A new block's audit no longer looks up where each output the block spends came from, a read of old data that took
   0.4 s for a median block and up to 4.9, with the next update waiting. It reads only the block's transactions the
   mempool lacked. The audits are unchanged.
+- A new block's mining pool is read from the block's own coinbase. For nearly every block, the whole histories of the 220
+  known pool addresses, 944,726 transactions, were read again. The answers are unchanged.
 - A new block is answered about half a second sooner (median): Bitcoin Core now tells the server of it, where the server
   asked every second. This needs Bitcoin Core 30 or later, and `waitfornewblock` in `rpcwhitelist` if you set one;
   otherwise the server says so once in its log and asks every second, as before, until it restarts. While it waits it
