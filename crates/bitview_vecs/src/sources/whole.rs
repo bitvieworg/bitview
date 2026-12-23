@@ -35,8 +35,8 @@ pub struct Open<G> {
 
 impl<G: Gather> Open<G> {
     /// Gathers the period's blocks from `start` to `end`, the ones before `changed` being those of
-    /// the last update. What is held serves when it is exactly those; a new period, a restart, a
-    /// reorg and several periods at once all fail that one check, and it starts over.
+    /// the last update. What is held serves when it is exactly those; after a new period, a restart
+    /// or a reorg into them it isn't, and it starts over.
     fn reach(
         &mut self,
         start: usize,
@@ -57,8 +57,9 @@ impl<G: Gather> Open<G> {
 }
 
 /// Appends each period's value to `outputs`, from the first period `blocks` (those new or changed
-/// in this update, up to the tip) reach: `read` gathers a range of one period's blocks. A closed
-/// period is worked out once, from its first block, several side by side; the last one is `open`.
+/// in this update, up to the tip) reach: `read` gathers a range of one period's blocks. The first
+/// goes on from what `open` holds, those that closed after it are worked out side by side, and the
+/// last is `open`.
 pub fn compute_whole<I, T, G, const N: usize>(
     mut outputs: [&mut PeriodVec<I, T, Whole>; N],
     open: &mut Open<G>,
@@ -85,15 +86,7 @@ where
         periods.reached(changed).saturating_sub(1),
         exit,
     )?;
-    for wave in (first..last).step_by(WAVE) {
-        let closed = (wave..last.min(wave + WAVE))
-            .into_par_iter()
-            .map_init(G::default, |gathered, period| {
-                gathered.clear();
-                read(gathered, periods.range(period, end))?;
-                Ok(gathered.value())
-            })
-            .collect::<Result<Vec<_>>>()?;
+    let mut close = |closed: Vec<[T; N]>| -> Result<()> {
         for values in closed {
             for (output, value) in outputs.iter_mut().zip(values) {
                 output.push_period(value, false);
@@ -102,11 +95,26 @@ where
         write_locked(
             outputs.iter_mut().map(|output| &mut **output as &mut dyn AnyStoredVec),
             exit,
-        )?;
-        exit.check()?;
+        )
+    };
+    if first < last {
+        // As a rule the period open until this update, held but for its last blocks.
+        let blocks = periods.range(first, end);
+        close(vec![open.reach(blocks.start, changed, blocks.end, &read)?])?;
+    }
+    for wave in (first + 1..last).step_by(WAVE) {
+        let closed = (wave..last.min(wave + WAVE))
+            .into_par_iter()
+            .map_init(G::default, |gathered, period| {
+                gathered.clear();
+                read(gathered, periods.range(period, end))?;
+                Ok(gathered.value())
+            })
+            .collect::<Result<Vec<_>>>()?;
+        close(closed)?;
     }
     let start = periods.range(last, end).start;
-    for (output, value) in outputs.iter_mut().zip(open.reach(start, changed, end, read)?) {
+    for (output, value) in outputs.iter_mut().zip(open.reach(start, changed, end, &read)?) {
         output.push_period(value, true);
     }
     Ok(())
