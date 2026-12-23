@@ -36,6 +36,10 @@ All notable changes to Bitview will be documented in this file.
 - `bitview_primitives`: `Sats::_1` to `Sats::_100K_BTC`, `CostBasisByPercentile::NAN`, `Transaction::compute_fee`,
   `OutputType::is_not_addr`, `TxInIndex::is_unspent` and `FeeRate::round_to` are gone.
 
+#### Rust client
+
+- `price.ohlc` answers `Option` values: there is none before the first price.
+
 #### Series values
 
 - Changed definition: before bitcoin's first price (block 74,641, 16 August 2010) a series that rests on the price has no
