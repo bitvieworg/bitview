@@ -66,17 +66,14 @@ impl Query {
         pin: &ReadPin,
     ) -> Result<BlockTxSummary> {
         let (first, count) = self.block_tx_range(height, pin)?;
-        let missing = || Error::NotFound("Transaction not found in summary".into());
-        let tx = match self.resolve_tx_index_bounded(txid, pin) {
-            Err(Error::UnknownTxid) => Err(missing()),
-            tx => tx,
-        }?;
-        let place = tx
-            .to_usize()
-            .checked_sub(first)
-            .filter(|&place| place < count)
-            .ok_or_else(missing)?;
-        self.block_summaries(height, first..first + count, place..place + 1, pin)?.pop().data()
+        let block = first..first + count;
+        // Among the block's own: the txid index keeps the first of two alike, and the coinbases of
+        // blocks 91,842 and 91,880 repeat earlier ones.
+        let place = read_range(&self.indexer().vecs().transactions.txid, block.clone())?
+            .iter()
+            .position(|own| own == txid)
+            .ok_or_else(|| Error::NotFound("Transaction not found in summary".into()))?;
+        self.block_summaries(height, block, place..place + 1, pin)?.pop().data()
     }
 
     /// The summaries of the transactions at `asked` among a block's, `block` being its rows.

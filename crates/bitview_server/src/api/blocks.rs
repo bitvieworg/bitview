@@ -51,9 +51,6 @@ struct TimestampParam {
     timestamp: Timestamp,
 }
 
-/// One way a block is sent by its hash: the name its tag carries and its kind once settled. The
-/// hash commits to every byte of a header, of the raw block and of a txid; the JSON forms are the
-/// server's.
 /// What a block summary holds, and where it parts from mempool.space's on purpose.
 const SUMMARY: &str = "Every transaction of a block, in block order, as mempool.space summarises them.\n\n\
 `vsize` is the weight / 4, unrounded, and `value` the sum of the outputs. `rate` is the effective feerate, unrounded: \
@@ -63,17 +60,21 @@ with, where the group changes its rate. mempool.space's rates can differ: in man
 rounded up, which makes most of them slightly lower, and it groups transactions by a quicker approximation.\n\n\
 `flags` takes mempool.space's bits. Some follow Bitview's own definition:\n\
 - `nonstandard`: Bitcoin Core's default policy at the block's height, as far as one transaction shows.\n\
+- `p2pk`: only when the key's first byte fits its length; mempool.space goes by the script's shape.\n\
 - `cpfp_parent`, `cpfp_child`: only where the group changes the rate, so they always agree with `rate`; \
 mempool.space marks any relative in the block.\n\
 - `op_return`: only when nothing but data follows `OP_RETURN`.\n\
 - `inscription`: Ordinals envelopes only, not other protocols'.\n\
 - `fake_scripthash`: data that fills its scripts exactly counts only over two outputs or more, the last of at most \
 10,000 sats.\n\
-- `coinjoin`: stricter, with no address used twice, no `OP_RETURN` and no inscription.\n\
+- `coinjoin`: no address may repeat, even among the inputs alone, which mempool.space allows.\n\
 - `batch_payout`: never the coinbase.\n\
 - `sighash_*`: from signatures read as a node reads them, where mempool.space goes by their sizes.\n\
 - `replacement`: never set, as the chain doesn't tell.";
 
+/// One way a block is sent by its hash: the name its tag carries and its kind once settled. The
+/// hash commits to every byte of a header, of the raw block and of a txid; the JSON forms are the
+/// server's.
 #[derive(Clone, Copy)]
 struct BlockForm {
     name: &'static str,
