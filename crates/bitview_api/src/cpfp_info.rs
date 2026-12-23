@@ -1,7 +1,8 @@
-use schemars::JsonSchema;
+use schemars::{JsonSchema, Schema};
 use serde::{Deserialize, Serialize};
+use serde_json::Value;
 
-use bitview_primitives::{FeeRate, Sats, SigOps, VSize, Weight};
+use bitview_primitives::{FeeRate, Sats, SigOps, VSize, Weight, every_key_required};
 
 use bitview_primitives::CpfpCluster;
 use crate::CpfpEntry;
@@ -9,6 +10,7 @@ use crate::CpfpEntry;
 /// CPFP (Child Pays For Parent) information for a mempool transaction.
 #[derive(Debug, Serialize, Deserialize, JsonSchema)]
 #[serde(rename_all = "camelCase")]
+#[schemars(transform = every_key_but_cluster_required)]
 pub struct CpfpInfo {
     pub ancestors: Vec<CpfpEntry>,
     /// Best (highest fee rate) descendant, if any.
@@ -38,6 +40,13 @@ pub struct CpfpInfo {
     /// (matches mempool.space).
     #[serde(skip_serializing_if = "Option::is_none")]
     pub cluster: Option<CpfpCluster>,
+}
+
+fn every_key_but_cluster_required(schema: &mut Schema) {
+    every_key_required(schema);
+    if let Some(Value::Array(required)) = schema.ensure_object().get_mut("required") {
+        required.retain(|key| key != "cluster");
+    }
 }
 
 impl CpfpInfo {

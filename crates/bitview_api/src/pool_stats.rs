@@ -6,6 +6,7 @@ use serde::{Deserialize, Serialize};
 
 /// Mining pool with block statistics for a time period
 #[derive(Debug, Serialize, Deserialize, JsonSchema)]
+#[schemars(transform = bitview_primitives::every_key_required)]
 pub struct PoolStats {
     /// One-based pool ID, matching mempool.space's `id`
     #[serde(rename = "poolId")]

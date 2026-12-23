@@ -20,4 +20,4 @@ bench-cpu = []
 [dependencies]
 lsm-tree = { workspace = true }
 log = { workspace = true }
-crossbeam-channel = "0.5.17"
+crossbeam-channel = { workspace = true }

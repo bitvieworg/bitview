@@ -56,6 +56,7 @@ pub struct ReplacementNode {
 /// when the tx has no known RBF history within the mempool monitor's
 /// graveyard retention window.
 #[derive(Debug, Clone, Serialize, Deserialize, JsonSchema)]
+#[schemars(transform = bitview_primitives::every_key_required)]
 pub struct RbfResponse {
     pub replacements: Option<ReplacementNode>,
     pub replaces: Option<Vec<Txid>>,

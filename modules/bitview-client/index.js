@@ -73,7 +73,7 @@
  * @typedef {Object} AddressExposed
  * @property {boolean} exposed - `true` when Bitview finds the key shown on the chain or in the mempool. `false` says only
  *   that it isn't in the places Bitview looks: `unchecked` names the others.
- * @property {?ExposedBy=} by - The first reason that applies, `null` when not exposed.
+ * @property {?ExposedBy} by - The first reason that applies, `null` when not exposed.
  * @property {Unchecked[]} unchecked - Where the key could be on show without this answer knowing. Empty when `exposed` is `true`
  *   (nothing left to find) and for a `p2a` address (it has no key).
  */
@@ -348,7 +348,7 @@
  * @property {number} txCount
  * @property {number} size - Block size in bytes
  * @property {Weight} weight - Block weight in weight units
- * @property {?BlockHash=} previousblockhash - Hash of the previous block (null for the genesis block)
+ * @property {?BlockHash} previousblockhash - Hash of the previous block (null for the genesis block)
  * @property {Timestamp} mediantime - Median time of the last 11 blocks
  */
 /**
@@ -366,9 +366,9 @@
  * @property {number} txCount
  * @property {number} size - Block size in bytes
  * @property {Weight} weight - Block weight in weight units
- * @property {?BlockHash=} previousblockhash - Hash of the previous block (null for the genesis block)
+ * @property {?BlockHash} previousblockhash - Hash of the previous block (null for the genesis block)
  * @property {Timestamp} mediantime - Median time of the last 11 blocks
- * @property {boolean=} stale - Whether this block has been replaced by a longer chain
+ * @property {boolean} stale - Whether this block has been replaced by a longer chain
  * @property {BlockExtras} extras
  */
 /**
@@ -394,7 +394,7 @@
  * @property {string} name
  * @property {PoolSlug} slug - URL-friendly pool identifier
  * @property {number} blockNumber - This block's ordinal among blocks attributed to this pool
- * @property {?string[]=} minerNames - Miner name tags found in coinbase scriptsig
+ * @property {?string[]} minerNames - Miner name tags found in coinbase scriptsig
  */
 /**
  * One time bucket of blocks.
@@ -421,8 +421,8 @@
 /**
  * @typedef {Object} BlockStatus
  * @property {boolean} inBestChain
- * @property {?Height=} height - Block height (null unless in the best chain)
- * @property {?BlockHash=} nextBest - Hash of the next block in the best chain (null if tip)
+ * @property {?Height} height - Block height (null unless in the best chain)
+ * @property {?BlockHash} nextBest - Hash of the next block in the best chain (null if tip)
  */
 /**
  * The next block's template in BIP 22/23 form, as Bitcoin Core's `getblocktemplate` answers
@@ -621,12 +621,12 @@
  *
  * @typedef {Object} CpfpInfo
  * @property {CpfpEntry[]} ancestors
- * @property {?CpfpEntry=} bestDescendant - Best (highest fee rate) descendant, if any.
+ * @property {?CpfpEntry} bestDescendant - Best (highest fee rate) descendant, if any.
  * @property {CpfpEntry[]} descendants
  * @property {FeeRate} effectiveFeePerVsize - Effective fee rate considering CPFP relationships (sat/vB).
  *   This is the seed's chunk feerate after lift-merging, i.e. the
  *   rate Core/mempool.space would surface for this tx.
- * @property {Sats=} feeShortfall - What to add for this transaction to pay `fastestFee` of `/api/v1/fees/precise` with its
+ * @property {Sats} feeShortfall - What to add for this transaction to pay `fastestFee` of `/api/v1/fees/precise` with its
  *   unconfirmed ancestors (sats), 0 when it does: enough for its sender's replacement, which
  *   also pays for the descendants it evicts, or on top of its own size's fee for a child
  *   spending it. Not in mempool.space's answer.
@@ -676,10 +676,10 @@
  *   a bit, each run of `window` blocks from a height that is a multiple of `window`.
  * @property {number} threshold - The signalling blocks in a window that lock it in (for a version number: that activate it
  *   by rejecting blocks of a lower version).
- * @property {?number=} startTime - Median time past, in Unix seconds, from which signalling counts; null for a version number.
- * @property {?number=} timeout - Median time past, in Unix seconds, after which it fails if not locked in; null when it has
+ * @property {?number} startTime - Median time past, in Unix seconds, from which signalling counts; null for a version number.
+ * @property {?number} timeout - Median time past, in Unix seconds, after which it fails if not locked in; null when it has
  *   none.
- * @property {?number=} activationHeight - The first height its rules applied at, as its deployment or Bitcoin Core publishes it; null
+ * @property {?number} activationHeight - The first height its rules applied at, as its deployment or Bitcoin Core publishes it; null
  *   where none does.
  * @property {string} source - Where each value comes from.
  */
@@ -1396,8 +1396,8 @@
  * @property {PoolBlockCounts} blockCount
  * @property {PoolBlockShares} blockShare
  * @property {number} estimatedHashrate - Estimated hashrate based on blocks mined (H/s)
- * @property {?number=} reportedHashrate - Self-reported hashrate (if available, H/s)
- * @property {?number=} avgBlockHealth - Mean match rate (percent) of all the pool's blocks this server holds an audit of; null when
+ * @property {?number} reportedHashrate - Self-reported hashrate (if available, H/s)
+ * @property {?number} avgBlockHealth - Mean match rate (percent) of all the pool's blocks this server holds an audit of; null when
  *   it holds none. Blocks without one are left out: audits start when the server first ran with
  *   them.
  * @property {string} totalReward - Total reward earned by this pool: coinbase output value of every block it mined (sats),
@@ -1442,10 +1442,10 @@
  * @property {number} rank - Pool ranking by block count (1 = most blocks)
  * @property {number} emptyBlocks - Number of empty (coinbase-only) blocks mined in the time period
  * @property {PoolSlug} slug - URL-friendly pool identifier
- * @property {?number=} avgMatchRate - Mean match rate (percent) of the pool's blocks in the period that this server holds an audit
+ * @property {?number} avgMatchRate - Mean match rate (percent) of the pool's blocks in the period that this server holds an audit
  *   of; null when it holds none. Blocks without one are left out: audits start when the server
  *   first ran with them, so a period reaching further back averages only the audited part.
- * @property {?string=} avgFeeDelta - Mean of `(fees - expectedFees) / expectedFees` over the same audited blocks (those expecting
+ * @property {?string} avgFeeDelta - Mean of `(fees - expectedFees) / expectedFees` over the same audited blocks (those expecting
  *   fees), a decimal string as mempool.space writes it; null when there are none.
  * @property {number} poolUniqueId - Zero-based pool ID, matching mempool.space's `unique_id`
  * @property {number} share - Pool's share of total blocks (0.0 - 1.0)
@@ -1498,8 +1498,8 @@
  * graveyard retention window.
  *
  * @typedef {Object} RbfResponse
- * @property {?ReplacementNode=} replacements
- * @property {?Txid[]=} replaces
+ * @property {?ReplacementNode} replacements
+ * @property {?Txid[]} replaces
  */
 /**
  * Transaction summary carried inside an RBF replacement node. Shape
@@ -1681,7 +1681,7 @@
  * Transaction information compatible with mempool.space API format
  *
  * @typedef {Object} Transaction
- * @property {?TxIndex=} index - Internal transaction index (Bitview's own, not in mempool.space)
+ * @property {?TxIndex} index - Internal transaction index (Bitview's own, not in mempool.space)
  * @property {Txid} txid
  * @property {TxVersionRaw} version - Transaction version (the protocol's 32 bits read unsigned, as Esplora reports them; may contain non-standard values in coinbase txs)
  * @property {RawLockTime} locktime
@@ -8344,7 +8344,7 @@ class BitviewClient extends BitviewClientBase {
   VERSION = "v0.14.0";
 
   /** The client's content stamp: the SHA-256 of `core.js`, then this file with this value empty, so any other byte of either changes it. */
-  static HASH = "087780d177bbc2be720caff2ff2ae5c1fb09a9c1e332a21ee6289562110e7e41";
+  static HASH = "d85f6870d58dcaf508f2a1fd891b51c6736ec17f1a4986b3c121ddb94e6fbdf4";
 
   INDEXES = /** @type {const} */ ([
     "minute10",

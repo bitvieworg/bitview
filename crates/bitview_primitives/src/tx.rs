@@ -13,7 +13,11 @@ use crate::{
 
 /// Transaction information compatible with mempool.space API format
 #[derive(Debug, Clone, Deserialize)]
-#[cfg_attr(feature = "schemars", derive(JsonSchema))]
+#[cfg_attr(
+    feature = "schemars",
+    derive(JsonSchema),
+    schemars(transform = crate::every_key_required)
+)]
 pub struct Transaction {
     /// Internal transaction index (Bitview's own, not in mempool.space)
     #[cfg_attr(feature = "schemars", schemars(example = TxIndex::new(0)))]

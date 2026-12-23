@@ -6,6 +6,7 @@ use serde_json::Value;
 
 /// JSON response of `GET /api/series/{series}/{index}`; bulk queries return an array of these.
 #[derive(Debug, JsonSchema, Deserialize)]
+#[schemars(transform = bitview_primitives::every_key_required)]
 pub struct SeriesData<T = Value> {
     pub version: u32,
     pub index: Index,

@@ -11,7 +11,7 @@ repository.workspace = true
 bitview_exit = { workspace = true }
 pco = { workspace = true }
 rayon = { workspace = true }
-zerocopy = { version = "0.8.63", features = ["derive"] }
+zerocopy = { workspace = true, features = ["derive"] }
 
 [package.metadata.bitview]
 standalone = true

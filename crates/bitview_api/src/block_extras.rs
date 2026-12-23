@@ -6,7 +6,7 @@ use crate::{BlockOrphan, BlockPool};
 
 /// Extended block data matching mempool.space /api/v1/blocks extras
 #[derive(Debug, Clone, Serialize, Deserialize, JsonSchema)]
-#[schemars(transform = crate::emitted::every_key_required)]
+#[schemars(transform = bitview_primitives::every_key_required)]
 pub struct BlockExtras {
     /// Total fees in satoshis
     #[serde(rename = "totalFees")]

@@ -112,6 +112,9 @@ All notable changes to Bitview will be documented in this file.
   created in it, 0 for a period without any. Entries line up with the series at that index (`day1`'s first is 1 January
   2009). At `day1` the latest set is 118 KB instead of 12.7 MB (56 KB against 5.3 MB gzipped), built in 0.4 ms instead
   of 2.9. Without `index` the answers are unchanged.
+- The API description lists as required the fields that are always sent, `null` where there is no value, in the
+  answers about blocks, pools, deployments, replacements, CPFP, transactions, series and address exposure, so the
+  generated clients no longer type them as possibly missing. The answers are unchanged.
 
 ### MCP
 
@@ -171,6 +174,9 @@ All notable changes to Bitview will be documented in this file.
   and says why when it's opened by hand, and MCP's `search` no longer offers it. Nothing stored is recomputed.
 - A busy server's log file keeps every line: each level may write 1,000 lines a second, where the cap of 100 dropped about
   one request in ten on a server answering more than that.
+- Rust client: `take(n)` sets the request’s `limit` and leaves the range’s end alone. A `skip` after it keeps its count
+  (`range(0..100).take(3).skip(10)` asked for nothing and now answers 3 values), and a later `take` replaces an
+  earlier one.
 - The pages' reader: a time limit counts only while nothing arrives, starting again at each piece of an answer. A page no
   longer waits for good on an answer that stalls partway, and the error names the address.
 - An empty page of `/api/address/{address}/txs/chain/{after_txid}`, asked for while `after_txid` waits in the mempool, has

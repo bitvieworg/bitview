@@ -11,7 +11,7 @@ include = ["build.rs", "src/**/*", "website/**/*", "!website/_city/**", "!websit
 
 [dependencies]
 axum = { workspace = true }
-base64 = "0.23.1"
+base64 = { workspace = true }
 bitview_http = { workspace = true }
 flate2 = { workspace = true }
 rapidhash = { workspace = true }

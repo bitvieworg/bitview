@@ -107,8 +107,12 @@ mod year1;
 mod year10;
 #[cfg(test)]
 mod tests;
+#[cfg(feature = "schemars")]
+mod emitted;
 
 pub use accumulation::*;
+#[cfg(feature = "schemars")]
+pub use emitted::*;
 pub use addr::*;
 pub use addr_bytes::*;
 pub use addr_hash::*;

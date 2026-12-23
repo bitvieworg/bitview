@@ -5,6 +5,7 @@ use crate::{BlockExtras, BlockInfo};
 
 /// Block information with extras, matching mempool.space /api/v1/blocks
 #[derive(Debug, Clone, Serialize, Deserialize, JsonSchema)]
+#[schemars(transform = bitview_primitives::every_key_required)]
 pub struct BlockInfoV1 {
     #[serde(flatten)]
     pub info: BlockInfo,

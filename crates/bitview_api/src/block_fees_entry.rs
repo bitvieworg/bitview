@@ -4,7 +4,7 @@ use serde::{Deserialize, Serialize};
 
 /// One time bucket of blocks.
 #[derive(Debug, Serialize, Deserialize, JsonSchema)]
-#[schemars(transform = crate::emitted::every_key_required)]
+#[schemars(transform = bitview_primitives::every_key_required)]
 #[serde(rename_all = "camelCase")]
 pub struct BlockFeesEntry {
     /// Average block height in this bucket

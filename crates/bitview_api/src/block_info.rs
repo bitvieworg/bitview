@@ -6,6 +6,7 @@ use crate::MerkleNode;
 
 /// Block information matching mempool.space /api/block/{hash}
 #[derive(Debug, Clone, Serialize, Deserialize, JsonSchema)]
+#[schemars(transform = bitview_primitives::every_key_required)]
 pub struct BlockInfo {
     /// Block hash
     pub id: BlockHash,

@@ -3,6 +3,7 @@ use serde::{Deserialize, Serialize};
 
 /// Whether an address's public key is on show, and the first reason it is.
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize, JsonSchema)]
+#[schemars(transform = bitview_primitives::every_key_required)]
 pub struct AddressExposed {
     /// `true` when Bitview finds the key shown on the chain or in the mempool. `false` says only
     /// that it isn't in the places Bitview looks: `unchecked` names the others.

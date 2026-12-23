@@ -9,7 +9,7 @@ repository.workspace = true
 links = "mimalloc"
 
 [build-dependencies]
-cc = "1.2"
+cc = { workspace = true }
 
 # build.rs compiles the vendored mimalloc with cc; cargo machete --with-metadata still reports it unused.
 [package.metadata.cargo-machete]

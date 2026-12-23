@@ -4,7 +4,7 @@ use serde_json::Value;
 /// A response struct's schema transform, for one that serializes every field, `None` as null:
 /// every key is required, and an `Option` one stays nullable. Schemars' deserialize contract,
 /// which the OpenAPI document uses, would leave an `Option` field optional.
-pub(crate) fn every_key_required(schema: &mut Schema) {
+pub fn every_key_required(schema: &mut Schema) {
     let object = schema.ensure_object();
     let names = object
         .get("properties")

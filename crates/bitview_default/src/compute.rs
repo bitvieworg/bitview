@@ -595,9 +595,7 @@ impl DefaultPlugins {
                 context,
             )
         });
-        // Longest path first (from zero on m6-2: Addresses 1188 s, Transactions to the tail's end
-        // 830 s, UTXOs 769 s, Outputs 540 s and Inputs 516 s to the tail's end, Silent payments
-        // 488 s), so a pool with fewer workers than roots leaves the shorter ones waiting.
+        // Longest path first, so a pool with fewer workers than roots leaves the shorter ones waiting.
         let market = &mut *self.market;
         spread(
             scope,

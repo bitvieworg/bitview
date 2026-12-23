@@ -18,7 +18,6 @@ mod block_template;
 mod cpfp_entry;
 mod cpfp_info;
 mod cpfp_response;
-mod emitted;
 mod addr_chain_stats;
 mod addr_exposed;
 mod addr_hash_prefix_matches;
