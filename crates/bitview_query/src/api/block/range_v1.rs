@@ -6,7 +6,7 @@ use bitview_primitives::{BlockHash, Height, TagHasher};
 use vecdb::VecIndex;
 
 use super::{ResolvedBlocks, StaleBlocks};
-use crate::{Error, Query, Result};
+use crate::{Query, Result};
 
 /// Blocks resolved for extended rows, held by the blocks' pin.
 pub struct ResolvedBlocksV1 {
@@ -59,24 +59,6 @@ pub(crate) fn blocks_v1_identity<'a>(
 }
 
 impl ResolvedBlocksV1 {
-    fn new(
-        blocks: ResolvedBlocks,
-        stale: Arc<StaleBlocks>,
-        audits: Vec<Option<Summary>>,
-        audits_final: bool,
-    ) -> Result<Self> {
-        let (begin, end) = blocks.range();
-        if audits.len() != end - begin {
-            return Err(Error::Internal("Incomplete block audits"));
-        }
-        Ok(Self {
-            blocks,
-            stale,
-            audits,
-            audits_final,
-        })
-    }
-
     pub fn anchor(&self) -> Option<BlockHash> {
         self.blocks.anchor()
     }
@@ -128,7 +110,12 @@ impl Query {
         let (begin, end) = blocks.range();
         let audits = self.audit_range(begin, end, &blocks.read_pin(self))?;
         let audits_final = self.audits_final((begin..end).map(Height::from), &audits);
-        ResolvedBlocksV1::new(blocks, self.stale_blocks(), audits, audits_final)
+        Ok(ResolvedBlocksV1 {
+            blocks,
+            stale: self.stale_blocks(),
+            audits,
+            audits_final,
+        })
     }
 }
 
