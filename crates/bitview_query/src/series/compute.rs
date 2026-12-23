@@ -18,7 +18,8 @@ const MAX_NODES: usize = 64;
 const MAX_DEPTH: usize = 10;
 const MAX_SERIES: usize = 8;
 /// What reading a series costs per row, in passes of `+` over a row (~0.85 ns): a cast, ~5 ns a
-/// value.
+/// value. These costs and [`ROW_COSTS`] were measured on 19 December 2026, when each pass called its
+/// operation through a pointer: a pass is faster since, so a bound in these units still holds.
 const SERIES_READ: usize = 6;
 /// A series whose values are read through their decimal ([`vecdb::Formattable::DECIMAL_F64`]:
 /// an f32's, ~34 ns a value).
@@ -258,9 +259,8 @@ impl Query {
             _ => Err(invalid(format!("{name} needs a series, not one value"))),
         };
         Ok(match func {
-            // A map is a zip with a constant.
-            Func::Map(f) => zip(last, Value::One(0.0, false), |x, _| f(x), Typing::Number)?,
-            Func::Zip(f, typing) => zip(values.pop().expect("two arguments"), last, f, typing)?,
+            Func::Map(map) => map(last)?,
+            Func::Zip(zip, typing) => zip(values.pop().expect("two arguments"), last, typing)?,
             Func::Window(window, n) => {
                 let (xs, bool) = column(last)?;
                 let back = |i: usize| i.checked_sub(n).map_or(f64::NAN, |j| xs[j]);
@@ -342,7 +342,7 @@ fn defined(x: f64) -> f64 {
     if x.is_finite() { x } else { f64::NAN }
 }
 
-/// `f` row by row, in place, null where either side is, but for `and` and `or`.
+/// `f` row by row, in place, null where `f` gives no finite number.
 fn zip(left: Value, right: Value, f: impl Fn(f64, f64) -> f64, typing: Typing) -> Result<Value> {
     let bool = match typing {
         Typing::Number => false,
@@ -353,15 +353,7 @@ fn zip(left: Value, right: Value, f: impl Fn(f64, f64) -> f64, typing: Typing) -
             return Err(invalid("`and` and `or` join comparisons, as in `a > 1 and b < 2`"));
         }
     };
-    // `and` and `or` settle a null themselves: one side can decide.
-    let settles = matches!(typing, Typing::Joined);
-    let f = |a: f64, b: f64| {
-        if !settles && (a.is_nan() || b.is_nan()) {
-            f64::NAN
-        } else {
-            defined(f(a, b))
-        }
-    };
+    let f = |a: f64, b: f64| defined(f(a, b));
     Ok(match (left, right) {
         (Value::One(a, _), Value::One(b, _)) => Value::One(f(a, b), bool),
         (Value::Column(mut xs, _), Value::One(b, _)) => {
@@ -384,6 +376,12 @@ fn zip(left: Value, right: Value, f: impl Fn(f64, f64) -> f64, typing: Typing) -
     })
 }
 
+/// `f`, null where either side is: a comparison, `min`, `max` and `powf(null, 0)` would answer all
+/// the same.
+fn keeping_null(f: impl Fn(f64, f64) -> f64) -> impl Fn(f64, f64) -> f64 {
+    move |a, b| if a.is_nan() || b.is_nan() { f64::NAN } else { f(a, b) }
+}
+
 /// True where either side is, whatever the other; null where neither is and one is missing.
 fn or(a: f64, b: f64) -> f64 {
     if a == 1.0 || b == 1.0 { 1.0 } else { a + b }
@@ -392,6 +390,31 @@ fn or(a: f64, b: f64) -> f64 {
 /// False where either side is, whatever the other; null where neither is and one is missing.
 fn and(a: f64, b: f64) -> f64 {
     if a == 0.0 || b == 0.0 { 0.0 } else { a * b }
+}
+
+/// [`zip`] for one operation.
+type Zip = fn(Value, Value, Typing) -> Result<Value>;
+
+/// `zip` compiled for `f` alone, so its loop works on several rows at once: half the time of calling
+/// `f` through a pointer at each row.
+macro_rules! zip {
+    // `and` and `or` say themselves what a null gives.
+    (settles $f:expr) => {
+        |left: Value, right: Value, typing: Typing| zip(left, right, $f, typing)
+    };
+    ($f:expr) => {
+        zip!(settles keeping_null($f))
+    };
+}
+
+/// A function of one value.
+type Map = fn(Value) -> Result<Value>;
+
+/// [`zip`] with a constant, compiled for `f` the same way. A null passes through `f` by itself.
+macro_rules! map {
+    ($f:expr) => {
+        |value: Value| zip(value, Value::One(0.0, false), |x, _| $f(x), Typing::Number)
+    };
 }
 
 /// The mean of each row's last `n`, null until `n` rows are present.
@@ -606,9 +629,9 @@ impl Node {
 
 #[derive(Clone, Copy)]
 enum Func {
-    Map(fn(f64) -> f64),
+    Map(Map),
     /// Row by row.
-    Zip(fn(f64, f64) -> f64, Typing),
+    Zip(Zip, Typing),
     /// `n` rows back.
     Window(Window, usize),
     /// From the range's start.
@@ -649,9 +672,10 @@ enum Reduction {
     Argmin,
 }
 
-/// What an operation costs a row (1 unless listed), in passes of `+` over a row, measured on a
-/// release build: `^` (powf) ~15, `exp` ~7, `log` and `log10` ~5, `sma` ~4, `median` (a copy and
-/// a selection) ~3, rounded up; `mod` (a C remainder) a quarter over `^`, timed apart; the rest about one.
+/// What an operation costs a row (1 unless listed), in passes of `+` over a row: `^` (powf) ~15,
+/// `exp` ~7, `log` and `log10` ~5, `sma` ~4, `median` (a copy and a selection) ~3, rounded up; the
+/// rest about one. Measured with [`SERIES_READ`]. `mod` (a C remainder), a quarter over `^`, was
+/// timed apart.
 const ROW_COSTS: &[(&str, usize)] =
     &[("^", 16), ("mod", 20), ("exp", 8), ("log", 6), ("log10", 6), ("sma", 4), ("median", 4)];
 
@@ -672,12 +696,12 @@ fn costs() -> String {
 }
 
 const FUNCTIONS: &[(&str, Func)] = &[
-    ("abs", Func::Map(f64::abs)),
-    ("log", Func::Map(f64::ln)),
-    ("log10", Func::Map(f64::log10)),
-    ("sqrt", Func::Map(f64::sqrt)),
-    ("exp", Func::Map(f64::exp)),
-    ("mod", Func::Zip(modulo, Typing::Number)),
+    ("abs", Func::Map(map!(f64::abs))),
+    ("log", Func::Map(map!(f64::ln))),
+    ("log10", Func::Map(map!(f64::log10))),
+    ("sqrt", Func::Map(map!(f64::sqrt))),
+    ("exp", Func::Map(map!(f64::exp))),
+    ("mod", Func::Zip(zip!(modulo), Typing::Number)),
     ("sma", Func::Window(Window::Sma, 0)),
     ("lag", Func::Window(Window::Lag, 0)),
     ("change", Func::Window(Window::Change, 0)),
@@ -698,22 +722,22 @@ const FUNCTIONS: &[(&str, Func)] = &[
 
 /// Binding powers (left, right), the operation, and its typing. `^` binds right to left; a
 /// prefix minus binds between `*` and `^`, so `-x^2` is `-(x^2)`.
-fn binary(symbol: &str) -> Option<(u8, u8, fn(f64, f64) -> f64, Typing)> {
+fn binary(symbol: &str) -> Option<(u8, u8, Zip, Typing)> {
     use Typing::*;
     Some(match symbol {
-        "or" => (1, 2, or, Joined),
-        "and" => (3, 4, and, Joined),
-        "<" => (5, 6, |a, b| f64::from(a < b), Compare),
-        ">" => (5, 6, |a, b| f64::from(a > b), Compare),
-        "<=" => (5, 6, |a, b| f64::from(a <= b), Compare),
-        ">=" => (5, 6, |a, b| f64::from(a >= b), Compare),
-        "==" => (5, 6, |a, b| f64::from(a == b), Compare),
-        "!=" => (5, 6, |a, b| f64::from(a != b), Compare),
-        "+" => (7, 8, |a, b| a + b, Number),
-        "-" => (7, 8, |a, b| a - b, Number),
-        "*" => (9, 10, |a, b| a * b, Logical),
-        "/" => (9, 10, |a, b| a / b, Number),
-        "^" => (13, 12, f64::powf, Number),
+        "or" => (1, 2, zip!(settles or), Joined),
+        "and" => (3, 4, zip!(settles and), Joined),
+        "<" => (5, 6, zip!(|a, b| f64::from(a < b)), Compare),
+        ">" => (5, 6, zip!(|a, b| f64::from(a > b)), Compare),
+        "<=" => (5, 6, zip!(|a, b| f64::from(a <= b)), Compare),
+        ">=" => (5, 6, zip!(|a, b| f64::from(a >= b)), Compare),
+        "==" => (5, 6, zip!(|a, b| f64::from(a == b)), Compare),
+        "!=" => (5, 6, zip!(|a, b| f64::from(a != b)), Compare),
+        "+" => (7, 8, zip!(|a, b| a + b), Number),
+        "-" => (7, 8, zip!(|a, b| a - b), Number),
+        "*" => (9, 10, zip!(|a, b| a * b), Logical),
+        "/" => (9, 10, zip!(|a, b| a / b), Number),
+        "^" => (13, 12, zip!(f64::powf), Number),
         _ => return None,
     })
 }
@@ -865,7 +889,7 @@ impl<'a> Parser<'a> {
             }
             Some(Token::Symbol("-")) => {
                 let arg = self.expr(PREFIX_BP)?;
-                let func = Func::Map(|x| -x);
+                let func = Func::Map(map!(|x: f64| -x));
                 self.node(Node::Call { name: "-", func, args: vec![arg] })
             }
             Some(Token::Name(name)) => {
@@ -907,8 +931,8 @@ impl<'a> Parser<'a> {
             return Err(invalid(format!("`{name}` is no function; there are {}", names.join(", "))));
         };
         let func = match (func, args.as_slice()) {
-            (Func::Reduce(Reduction::Min), [_, _]) => Func::Zip(f64::min, Typing::Logical),
-            (Func::Reduce(Reduction::Max), [_, _]) => Func::Zip(f64::max, Typing::Logical),
+            (Func::Reduce(Reduction::Min), [_, _]) => Func::Zip(zip!(f64::min), Typing::Logical),
+            (Func::Reduce(Reduction::Max), [_, _]) => Func::Zip(zip!(f64::max), Typing::Logical),
             (Func::Window(window, _), [_, Node::Number(n)]) if n.fract() == 0.0 && *n >= 1.0 => {
                 let n = *n as usize;
                 args.pop();
