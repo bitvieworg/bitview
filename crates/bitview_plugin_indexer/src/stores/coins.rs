@@ -1,16 +1,30 @@
 //! Every unspent output, in memory, while the first sync reads the chain: what an input needs to
 //! know about the output it spends, at 16 bytes an output.
 //!
-//! A two-choice cuckoo table of 128-byte buckets, one cache line of an Apple core, in [`SHARDS`] parts that threads fill side by
-//! side. A bucket's number holds part of its keys, so a slot stores only the rest, and any table
-//! of [`FIRST_STRIPES`] stripes or more keeps every key whole.
+//! A two-choice cuckoo table of 128-byte buckets, one cache line of an Apple core, in [`SHARDS`]
+//! parts that threads fill side by side. A bucket's number holds part of its keys, so a slot stores
+//! only the rest, and any table of [`FIRST_STRIPES`] stripes or more keeps every key whole.
+
+use std::{
+    array,
+    fs::{self, File},
+    io::{self, BufReader, BufWriter, ErrorKind, Read, Write},
+    path::Path,
+    slice,
+};
 
 use bitcoin::constants::WITNESS_SCALE_FACTOR;
-use bitview_primitives::{OutputType, Sats, SigOps32, TxOutIndex, TypeIndex};
+use bitview_error::Result;
+use bitview_exit::Exit;
+use bitview_primitives::{Lengths, OutputType, Sats, SigOps32, StoreValue, TxOutIndex, TypeIndex};
+use bitview_store::set_nocache;
 use rustc_hash::FxHashMap;
 use vecdb::{Bytes, OverflowVecValue};
 
-use super::utxo::{LARGE, UtxoKey};
+use super::{
+    checkpoint::{FILE_LEN, decode, encode},
+    utxo::{LARGE, UtxoKey},
+};
 use crate::processor::txout::is_single_sig;
 
 /// Several times the cores, whose speeds differ: a slow one then holds up the rest by one small
@@ -110,6 +124,20 @@ impl Slot {
 
     fn compact_value(self) -> u32 {
         (self.high >> 32) as u32
+    }
+
+    /// The slot's coin; `large` and `script` tell what it can't hold.
+    fn coin(self, large: impl FnOnce() -> Sats, script: impl FnOnce() -> Script) -> Coin {
+        let output_type = self.output_type();
+        Coin {
+            txout_index: self.txout_index(),
+            value: match self.compact_value() {
+                LARGE => large(),
+                value => Sats::from_compact(value),
+            },
+            output_type,
+            script: if output_type.is_addr() { Script::of_address(output_type) } else { script() },
+        }
     }
 }
 
@@ -265,17 +293,22 @@ impl Table {
         false
     }
 
+    /// The occupied slots, each with its bucket.
+    fn slots(&self) -> impl Iterator<Item = (usize, Slot)> {
+        self.buckets.iter().enumerate().flat_map(|(bucket, slots)| {
+            slots.0.into_iter().filter(|slot| slot.is_occupied()).map(move |slot| (bucket, slot))
+        })
+    }
+
     /// The table a quarter larger, `homeless` coins included. Both are held meanwhile.
     fn grown(&self, homeless: &[(u64, u16, Slot)]) -> Self {
         let mut stripes = self.stripes;
         loop {
             stripes += stripes / 4;
             let mut grown = Self::new(stripes);
-            let coins = self.buckets.iter().enumerate().flat_map(|(bucket, slots)| {
-                slots.0.into_iter().filter(|slot| slot.is_occupied()).map(move |slot| {
-                    let (key, vout) = self.key(bucket, slot);
-                    (key, vout, slot)
-                })
+            let coins = self.slots().map(|(bucket, slot)| {
+                let (key, vout) = self.key(bucket, slot);
+                (key, vout, slot)
             });
             if grown.fill(&mut homeless.iter().copied().chain(coins)).is_empty() {
                 return grown;
@@ -325,19 +358,19 @@ impl Shard {
     fn take(&mut self, key: UtxoKey) -> Option<Coin> {
         let (_, bits, vout) = route(key);
         let slot = self.table.take(bits, vout)?;
-        let output_type = slot.output_type();
-        Some(Coin {
-            txout_index: slot.txout_index(),
-            value: match slot.compact_value() {
-                LARGE => self.large.remove(&key).expect("a large coin's value"),
-                value => Sats::from_compact(value),
-            },
-            output_type,
-            script: if output_type.is_addr() {
-                Script::of_address(output_type)
-            } else {
-                self.scripts.remove(&key).expect("a script coin's facts")
-            },
+        Some(slot.coin(
+            || self.large.remove(&key).expect("a large coin's value"),
+            || self.scripts.remove(&key).expect("a script coin's facts"),
+        ))
+    }
+
+    /// The shard's coins; `s` is its number.
+    pub fn coins(&self, s: usize) -> impl Iterator<Item = (UtxoKey, Coin)> {
+        self.table.slots().map(move |(bucket, slot)| {
+            let (bits, vout) = self.table.key(bucket, slot);
+            let mixed = ((s as u64) << KEY_BITS) | bits;
+            let key = UtxoKey::from_parts(mixed ^ spread(vout), vout);
+            (key, slot.coin(|| self.large[&key], || self.scripts[&key]))
         })
     }
 
@@ -375,13 +408,108 @@ impl Shard {
 
 pub struct Coins(pub [Shard; SHARDS]);
 
+/// The saved coins: what follows and what they are the unspent outputs of, then every shard's
+/// buckets, then what their slots can't hold.
+const FILE: &str = "coins.bin";
+/// One page, so that the buckets after it are written in whole pages.
+const HEADER: usize = 4096;
+/// A shard's stripes, coins, large values and scripts.
+const COUNTS: usize = 4;
+const _: () = assert!(FILE_LEN + SHARDS * COUNTS * size_of::<u64>() <= HEADER);
+
 impl Coins {
     pub fn new() -> Self {
-        Self(std::array::from_fn(|_| Shard {
+        Self(array::from_fn(|_| Shard {
             table: Table::new(FIRST_STRIPES),
             large: FxHashMap::default(),
             scripts: FxHashMap::default(),
         }))
+    }
+
+    /// Writes the coins to `dir`, in place of those saved before: the unspent outputs of the
+    /// blocks `lengths` covers.
+    pub fn save(&self, dir: &Path, lengths: &Lengths) -> Result<()> {
+        debug_assert!(Exit::is_locked(), "coins saved outside the exit lock");
+        let path = dir.join(FILE);
+        let pending = path.with_extension("pending");
+        let mut header = encode(lengths);
+        for Shard { table, large, scripts } in &self.0 {
+            let counts: [u64; COUNTS] =
+                [table.stripes, table.live as u64, large.len() as u64, scripts.len() as u64];
+            header.extend(counts.into_iter().flat_map(u64::to_le_bytes));
+        }
+        header.resize(HEADER, 0);
+        let mut file = File::create(&pending)?;
+        set_nocache(&file);
+        file.write_all(&header)?;
+        for shard in &self.0 {
+            file.write_all(bytes(&shard.table.buckets))?;
+        }
+        let mut file = BufWriter::new(file);
+        for shard in &self.0 {
+            for (key, &value) in &shard.large {
+                file.write_all(&key.to_store_bytes())?;
+                file.write_all(&u64::from(value).to_le_bytes())?;
+            }
+            for (key, script) in &shard.scripts {
+                file.write_all(&key.to_store_bytes())?;
+                file.write_all(&u32::from(script.type_index).to_le_bytes())?;
+                file.write_all(&u32::from(script.legacy_sigop_cost).to_le_bytes())?;
+                file.write_all(&[u8::from(script.is_post_quantum)])?;
+            }
+        }
+        file.flush()?;
+        drop(file);
+        fs::rename(&pending, &path)?;
+        Ok(())
+    }
+
+    /// The blocks whose coins `dir` holds, `None` without saved coins.
+    pub fn saved(dir: &Path) -> Result<Option<Lengths>> {
+        match File::open(dir.join(FILE)) {
+            Ok(mut file) => Ok(decode(&read::<FILE_LEN>(&mut file)?)),
+            Err(error) if error.kind() == ErrorKind::NotFound => Ok(None),
+            Err(error) => Err(error.into()),
+        }
+    }
+
+    /// The coins `dir` holds.
+    pub fn load(dir: &Path) -> Result<Self> {
+        let mut file = File::open(dir.join(FILE))?;
+        set_nocache(&file);
+        let header = read::<HEADER>(&mut file)?;
+        let counts = header[FILE_LEN..].as_chunks::<{ size_of::<u64>() }>().0;
+        let count = |s: usize, at: usize| u64::from_le_bytes(counts[s * COUNTS + at]);
+        let mut coins = Self(array::from_fn(|s| Shard {
+            table: Table { live: count(s, 1) as usize, ..Table::new(count(s, 0)) },
+            large: FxHashMap::default(),
+            scripts: FxHashMap::default(),
+        }));
+        for shard in &mut coins.0 {
+            file.read_exact(bytes_mut(&mut shard.table.buckets))?;
+        }
+        let mut file = BufReader::new(file);
+        for (s, shard) in coins.0.iter_mut().enumerate() {
+            for _ in 0..count(s, 2) {
+                let key = UtxoKey::from_store_bytes(read(&mut file)?);
+                shard.large.insert(key, Sats::from(u64::from_le_bytes(read(&mut file)?)));
+            }
+            for _ in 0..count(s, 3) {
+                let key = UtxoKey::from_store_bytes(read(&mut file)?);
+                let script = Script {
+                    type_index: TypeIndex::from(u32::from_le_bytes(read(&mut file)?)),
+                    legacy_sigop_cost: SigOps32::new(u32::from_le_bytes(read(&mut file)?)),
+                    is_post_quantum: read::<1>(&mut file)? != [0],
+                };
+                shard.scripts.insert(key, script);
+            }
+        }
+        Ok(coins)
+    }
+
+    /// Removes the coins `dir` holds.
+    pub fn forget(dir: &Path) -> io::Result<()> {
+        super::bulk::remove_if_exists(&dir.join(FILE))
     }
 
     /// Grows each shard that `more` coins of its own would fill, one after the other: only one
@@ -402,4 +530,20 @@ impl Coins {
     pub fn table_bytes(&self) -> usize {
         self.0.iter().map(|shard| size_of_val(&shard.table.buckets[..])).sum()
     }
+}
+
+fn read<const N: usize>(file: &mut impl Read) -> io::Result<[u8; N]> {
+    let mut bytes = [0; N];
+    file.read_exact(&mut bytes)?;
+    Ok(bytes)
+}
+
+fn bytes(buckets: &[Bucket]) -> &[u8] {
+    // SAFETY: a bucket is sixteen `u64`s without padding.
+    unsafe { slice::from_raw_parts(buckets.as_ptr().cast(), size_of_val(buckets)) }
+}
+
+fn bytes_mut(buckets: &mut [Bucket]) -> &mut [u8] {
+    // SAFETY: as above, and any bytes make a bucket.
+    unsafe { slice::from_raw_parts_mut(buckets.as_mut_ptr().cast(), size_of_val(buckets)) }
 }

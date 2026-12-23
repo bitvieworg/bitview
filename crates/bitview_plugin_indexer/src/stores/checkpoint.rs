@@ -94,16 +94,16 @@ impl StoresCheckpoint {
 /// The file: every length as a little-endian u64, in this order.
 macro_rules! lengths_file {
     ($($field:ident),+ $(,)?) => {
-        const FILE_LEN: usize = [$(stringify!($field)),+].len() * size_of::<u64>();
+        pub(super) const FILE_LEN: usize = [$(stringify!($field)),+].len() * size_of::<u64>();
 
-        fn encode(lengths: &Lengths) -> Vec<u8> {
+        pub(super) fn encode(lengths: &Lengths) -> Vec<u8> {
             [$(usize::from(lengths.$field) as u64),+]
                 .into_iter()
                 .flat_map(u64::to_le_bytes)
                 .collect()
         }
 
-        fn decode(bytes: &[u8]) -> Option<Lengths> {
+        pub(super) fn decode(bytes: &[u8]) -> Option<Lengths> {
             if bytes.len() != FILE_LEN {
                 return None;
             }
