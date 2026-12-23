@@ -430,7 +430,8 @@ pub(super) fn add_routes(router: ApiRouter<AppState>) -> ApiRouter<AppState> {
                 them), `cumsum(x)` (from the range's start), `cummax(x)` and `cummin(x)` (the highest or lowest since \
                 the series began). Or one value over the range: `sum`, `mean`, `median`, `min`, `max`, `first`, `last`, \
                 `count` (rows present and not false, so `count(x > 3)` counts the rows where it holds), `argmax` or \
-                `argmin` (the highest or lowest value, its row, and on a calendar index its date). Nulls stay null and \
+                `argmin` (the highest or lowest value, its row, and on a calendar index its date). The last row where \
+                a condition held: `argmax(cumsum(x > 3))`; its value is how many rows did, 0 for none. Nulls stay null and \
                 are left out of reductions. Answers `{{\"value\": …}}`, or row by row `{{\"index\", \"start\", \"end\", \
                 \"data\"}}`. Examples: `count(price_close < realized_price)` on `day1` over 2024; `argmax(fees)` over a \
                 year of `height`; `market_cap / realized_cap` at a date; `(5896.5 - 7037.9) / 7037.9 * 100` (numbers \

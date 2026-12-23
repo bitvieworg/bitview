@@ -161,6 +161,8 @@ All notable changes to Bitview will be documented in this file.
 
 ### MCP
 
+- The `compute` tool and `/api/series/compute` say how to find the last row where a condition held:
+  `argmax(cumsum(condition))`.
 - `read_api` reads the UTXO set by period (`get_utxo_set_latest` and `get_utxo_set` with an `index`), which it left out
   while the set came only by block, 12 MB at a time.
 
