@@ -41,7 +41,7 @@ mod transaction;
 mod utxo;
 
 pub(crate) use addr_keys::{AddrIndexOutPoint, AddrIndexTxIndex};
-pub(crate) use deferred_h2i::DeferredH2iSpool;
+pub(crate) use deferred_h2i::{DeferredH2iSpool, PARTITIONS, SpoolLens};
 use dense_a2t::{DenseA2t, LazyFrozenAddrTxIter};
 use radix_h2i::{MergedAddrHashRange, RadixH2i};
 use radix_txid::RadixTxid;
@@ -175,15 +175,17 @@ impl Stores {
         &self.utxos
     }
 
-    /// Puts the first sync's coins, those of `lengths`, in the unspent outputs' stores.
+    /// Puts the first sync's coins, those of `lengths`, in the unspent outputs' stores, and brings
+    /// the checkpoint there.
     pub(crate) fn store_coins(
         &self,
         coins: Coins,
+        spools: &SpoolLens,
         vecs: &Vecs,
         lengths: &Lengths,
         exit: &Exit,
     ) -> Result<()> {
-        coin_store::store(coins, &self.stores_dir, vecs, lengths, &self.utxos, exit)
+        coin_store::store(coins, spools, self, vecs, lengths, exit)
     }
 
     fn path(parent: &Path) -> PathBuf {
@@ -358,8 +360,13 @@ impl Stores {
         deferred_h2i::bulk_resolve_h2i(self, vecs, lengths, exit)
     }
 
-    pub(crate) fn check_saved_h2i_spools(&self) -> Result<()> {
-        DeferredH2iSpool::check_saved(&self.stores_dir)
+    /// The spools' lengths the checkpoint of an unfinished first sync goes with.
+    pub(crate) fn spool_lens(&self) -> Result<Option<SpoolLens>> {
+        deferred_h2i::read_spool_lens(&self.stores_dir)
+    }
+
+    pub(crate) fn are_spools_whole(&self, lens: &SpoolLens) -> Result<bool> {
+        DeferredH2iSpool::are_whole(&self.stores_dir, lens)
     }
 
     pub(crate) fn reset_deferred_h2i_state(&mut self) -> Result<()> {

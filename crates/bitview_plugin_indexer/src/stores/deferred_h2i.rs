@@ -34,7 +34,9 @@ use super::{
 };
 use crate::{Lengths, Vecs};
 
-const PARTITIONS: usize = 128;
+pub(crate) const PARTITIONS: usize = 128;
+/// The bytes of each partition's spool.
+pub(crate) type SpoolLens = [u64; PARTITIONS];
 const PARTITION_SHIFT: u32 = 57; // top 7 bits of AddrHash -> exact MSB radix order
 const SPOOL_BUF_BYTES: usize = 64 * 1024; // 128 × 64 KiB = 8 MiB aligned F_NOCACHE write buffers
 const SPOOL_READ_CHUNK: usize = 1024 * 1024; // 1 MiB aligned F_NOCACHE read chunks
@@ -204,12 +206,12 @@ impl ExactRecentAddrSet {
 /// 128-way radix-partitioned spool written sequentially during Stage 1 (`h2i_deferred == true`).
 ///
 /// Each partition `p = (addr_hash >> 57)` holds records in strict ascending `txout_index` order.
-/// Flushed atomically alongside `stores/lengths` via `h2i_spool_lens.dat` for clean Ctrl+C resume.
+/// Their lengths go with each save: in the coins' file while the chain is read, in
+/// `h2i_spool_lens.dat` beside the stores' checkpoint from then on.
 pub(crate) struct DeferredH2iSpool {
-    stores_dir: PathBuf,
     files: Vec<File>,
     bufs: Vec<Vec<u8>>,
-    lens: [u64; PARTITIONS],
+    lens: SpoolLens,
     recent: ExactRecentAddrSet,
 }
 
@@ -222,31 +224,24 @@ impl DeferredH2iSpool {
         stores_dir.join("h2i_spool_lens.dat")
     }
 
-    /// Fails with [`Error::InvalidData`], which rebuilds the indexer, unless each partition's spool
-    /// holds what a checkpoint past genesis saved with it. Asked at the import: an update couldn't
-    /// rebuild.
-    pub(super) fn check_saved(stores_dir: &Path) -> Result<()> {
-        let lens = read_spool_lens(stores_dir)?
-            .ok_or(Error::InvalidData("h2i_spool_lens.dat is missing"))?;
+    /// Whether every partition's spool holds at least its saved length.
+    pub(super) fn are_whole(stores_dir: &Path, lens: &SpoolLens) -> Result<bool> {
         for (p, &saved_len) in lens.iter().enumerate() {
-            let len = match fs::metadata(Self::spool_path(stores_dir, p)) {
-                Ok(metadata) => metadata.len(),
-                Err(error) if error.kind() == io::ErrorKind::NotFound => 0,
-                Err(error) => return Err(error.into()),
-            };
-            if len < saved_len {
-                return Err(Error::InvalidData(
-                    "deferred h2i spool shorter than its saved length",
-                ));
+            if saved_len == 0 {
+                continue;
+            }
+            match fs::metadata(Self::spool_path(stores_dir, p)) {
+                Ok(meta) if meta.len() >= saved_len => {}
+                Ok(_) => return Ok(false),
+                Err(err) if err.kind() == io::ErrorKind::NotFound => return Ok(false),
+                Err(err) => return Err(err.into()),
             }
         }
-        Ok(())
+        Ok(true)
     }
 
-    /// Each spool cut back to its saved length, or to nothing without one: what a sync wrote after
-    /// its last checkpoint is indexed again.
-    pub(crate) fn open_resumed(stores_dir: &Path, remaining: u32) -> Result<Self> {
-        let lens = read_spool_lens(stores_dir)?.unwrap_or([0; PARTITIONS]);
+    /// The spools as they were at `lens`: what a stopped sync wrote after its save goes.
+    pub(crate) fn open_resumed(stores_dir: &Path, lens: SpoolLens, remaining: u32) -> Result<Self> {
         let mut files = Vec::with_capacity(PARTITIONS);
         let mut bufs = Vec::with_capacity(PARTITIONS);
         for (p, &saved_len) in lens.iter().enumerate() {
@@ -264,7 +259,6 @@ impl DeferredH2iSpool {
             bufs.push(Vec::with_capacity(SPOOL_BUF_BYTES + 128));
         }
         Ok(Self {
-            stores_dir: stores_dir.to_path_buf(),
             files,
             bufs,
             lens,
@@ -310,7 +304,8 @@ impl DeferredH2iSpool {
         Ok(())
     }
 
-    pub(crate) fn flush_and_save_lens(&mut self) -> Result<()> {
+    /// Writes all that was recorded; the spools' lengths then.
+    pub(crate) fn flush(&mut self) -> io::Result<&SpoolLens> {
         for p in 0..PARTITIONS {
             if !self.bufs[p].is_empty() {
                 self.files[p].write_all(&self.bufs[p])?;
@@ -318,7 +313,7 @@ impl DeferredH2iSpool {
                 self.bufs[p].clear();
             }
         }
-        write_spool_lens(&self.stores_dir, &self.lens)
+        Ok(&self.lens)
     }
 
     pub(crate) fn remove_all(stores_dir: &Path) -> Result<()> {
@@ -330,25 +325,16 @@ impl DeferredH2iSpool {
     }
 }
 
-/// The lengths saved with the last checkpoint, none before the first.
-fn read_spool_lens(stores_dir: &Path) -> Result<Option<[u64; PARTITIONS]>> {
-    let path = DeferredH2iSpool::lens_path(stores_dir);
-    let bytes = match fs::read(&path) {
-        Ok(b) => b,
-        Err(err) if err.kind() == io::ErrorKind::NotFound => return Ok(None),
-        Err(err) => return Err(err.into()),
-    };
-    if bytes.len() != PARTITIONS * 8 {
-        return Err(Error::InvalidData("h2i_spool_lens.dat length mismatch"));
+/// The spools' lengths that go with the stores' checkpoint, `None` without any.
+pub(super) fn read_spool_lens(stores_dir: &Path) -> Result<Option<SpoolLens>> {
+    match fs::read(DeferredH2iSpool::lens_path(stores_dir)) {
+        Ok(bytes) => Ok(bytes.as_chunks().0.try_into().ok().map(|lens: [_; PARTITIONS]| lens.map(u64::from_le_bytes))),
+        Err(err) if err.kind() == io::ErrorKind::NotFound => Ok(None),
+        Err(err) => Err(err.into()),
     }
-    let mut lens = [0u64; PARTITIONS];
-    for (slot, chunk) in lens.iter_mut().zip(bytes.as_chunks::<8>().0) {
-        *slot = u64::from_le_bytes(*chunk);
-    }
-    Ok(Some(lens))
 }
 
-fn write_spool_lens(stores_dir: &Path, lens: &[u64; PARTITIONS]) -> Result<()> {
+pub(super) fn write_spool_lens(stores_dir: &Path, lens: &SpoolLens) -> Result<()> {
     debug_assert!(
         Exit::is_locked(),
         "h2i spool lengths written outside the exit lock"

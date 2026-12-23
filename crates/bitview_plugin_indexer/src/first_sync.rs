@@ -42,7 +42,7 @@ use crate::{
         txout::{ProcessedOutput, ProcessedOutputData, process_output},
     },
     stores::{
-        DeferredH2iSpool, UtxoKey,
+        DeferredH2iSpool, PARTITIONS, UtxoKey,
         coins::{Coin, Coins, SHARDS, Script, Shard, shard_of},
     },
 };
@@ -106,10 +106,17 @@ impl Indexer {
         let exit = context.exit();
         let last = Height::from(tip.saturating_sub(RECHECKED_BLOCKS as u32));
         let stores_dir = self.stores.stores_dir();
+        let (coins, spools) = match Coins::saved(stores_dir)? {
+            Some((lengths, spools)) if lengths == self.lengths => (Coins::load(stores_dir)?, spools),
+            _ => {
+                debug_assert!(self.lengths.height.is_zero(), "a sync goes on without its coins");
+                (Coins::new(), [0; PARTITIONS])
+            }
+        };
         let mut pass = FirstSync {
-            coins: if self.lengths.height.is_zero() { Coins::new() } else { Coins::load(stores_dir)? },
+            coins,
             lengths: self.lengths,
-            addresses: DeferredH2iSpool::open_resumed(stores_dir, blocks_after(&self.lengths, last))?,
+            addresses: DeferredH2iSpool::open_resumed(stores_dir, spools, blocks_after(&self.lengths, last))?,
             clocks: Clocks::default(),
         };
         context.progress().begin(*self.lengths.height);
@@ -146,17 +153,17 @@ impl Indexer {
         }
         exit.check()?;
         info!("First sync: read the chain up to block {last}: {:.2?}", pass.clocks);
+        let spools = *pass.addresses.flush()?;
         drop(pass.addresses);
-        self.stores.store_coins(pass.coins, &self.vecs, &self.lengths, exit)
+        self.stores.store_coins(pass.coins, &spools, &self.vecs, &self.lengths, exit)
     }
 
-    /// Saves the pass, whose columns are written. The coins name their blocks and come first, the
-    /// checkpoint last: a save cut in between shows at the next start.
+    /// Saves the pass, whose columns are written, in the coins' file alone: it names their blocks.
+    /// The stores hold nothing yet, so their checkpoint stays at genesis, where an older version
+    /// starts again.
     fn save(&mut self, pass: &mut FirstSync) -> Result<()> {
         let start = Instant::now();
-        pass.coins.save(self.stores.stores_dir(), &pass.lengths)?;
-        pass.addresses.flush_and_save_lens()?;
-        self.stores.checkpoint(&pass.lengths)?;
+        pass.coins.save(self.stores.stores_dir(), &pass.lengths, pass.addresses.flush()?)?;
         self.lengths = pass.lengths;
         info!("Saved indexer data in {:.2?}", start.elapsed());
         Ok(())

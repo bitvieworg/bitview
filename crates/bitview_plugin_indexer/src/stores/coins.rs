@@ -23,6 +23,7 @@ use vecdb::{Bytes, OverflowVecValue};
 
 use super::{
     checkpoint::{FILE_LEN, decode, encode},
+    deferred_h2i::{PARTITIONS, SpoolLens},
     utxo::{LARGE, UtxoKey},
 };
 use crate::processor::txout::is_single_sig;
@@ -410,14 +411,21 @@ impl Shard {
 
 pub struct Coins(pub [Shard; SHARDS]);
 
-/// The saved coins: what follows and what they are the unspent outputs of, then every shard's
-/// buckets, then what their slots can't hold.
+/// The first sync's save, one file and so one step: what the coins are the unspent outputs of, the
+/// lengths of the address spools and of what follows, then every shard's buckets, then what their
+/// slots can't hold.
 const FILE: &str = "coins.bin";
+/// Raise it when a slot's bits, a key's way to its bucket or this file change: a save of another
+/// layout is no save, and the first sync starts again.
+const LAYOUT: u64 = 1;
 /// One page, so that the buckets after it are written in whole pages.
 const HEADER: usize = 4096;
+const LENGTHS_AT: usize = size_of::<u64>();
+const SPOOLS_AT: usize = LENGTHS_AT + FILE_LEN;
+const COUNTS_AT: usize = SPOOLS_AT + PARTITIONS * size_of::<u64>();
 /// A shard's stripes, coins, large values and scripts.
 const COUNTS: usize = 4;
-const _: () = assert!(FILE_LEN + SHARDS * COUNTS * size_of::<u64>() <= HEADER);
+const _: () = assert!(COUNTS_AT + SHARDS * COUNTS * size_of::<u64>() <= HEADER);
 
 impl Coins {
     pub fn new() -> Self {
@@ -429,12 +437,14 @@ impl Coins {
     }
 
     /// Writes the coins to `dir`, in place of those saved before: the unspent outputs of the
-    /// blocks `lengths` covers.
-    pub fn save(&self, dir: &Path, lengths: &Lengths) -> Result<()> {
+    /// blocks `lengths` covers, whose addresses fill `spools`.
+    pub fn save(&self, dir: &Path, lengths: &Lengths, spools: &SpoolLens) -> Result<()> {
         debug_assert!(Exit::is_locked(), "coins saved outside the exit lock");
         let path = dir.join(FILE);
         let pending = path.with_extension("pending");
-        let mut header = encode(lengths);
+        let mut header = LAYOUT.to_le_bytes().to_vec();
+        header.extend(encode(lengths));
+        header.extend(spools.iter().flat_map(|len| len.to_le_bytes()));
         for Shard { table, large, scripts } in &self.0 {
             let counts: [u64; COUNTS] =
                 [table.stripes, table.live as u64, large.len() as u64, scripts.len() as u64];
@@ -466,13 +476,20 @@ impl Coins {
         Ok(())
     }
 
-    /// The blocks whose coins `dir` holds, `None` without saved coins.
-    pub fn saved(dir: &Path) -> Result<Option<Lengths>> {
-        match File::open(dir.join(FILE)) {
-            Ok(mut file) => Ok(decode(&read::<FILE_LEN>(&mut file)?)),
-            Err(error) if error.kind() == ErrorKind::NotFound => Ok(None),
-            Err(error) => Err(error.into()),
+    /// The blocks whose coins `dir` holds and the address spools' lengths then, `None` without a
+    /// save this build can read.
+    pub fn saved(dir: &Path) -> Result<Option<(Lengths, SpoolLens)>> {
+        let mut file = match File::open(dir.join(FILE)) {
+            Ok(file) => file,
+            Err(error) if error.kind() == ErrorKind::NotFound => return Ok(None),
+            Err(error) => return Err(error.into()),
+        };
+        let header = read::<HEADER>(&mut file)?;
+        if number(&header, 0) != LAYOUT {
+            return Ok(None);
         }
+        let lengths = decode(&header[LENGTHS_AT..SPOOLS_AT]).expect("its length");
+        Ok(Some((lengths, array::from_fn(|p| number(&header[SPOOLS_AT..], p)))))
     }
 
     /// The coins `dir` holds.
@@ -480,8 +497,7 @@ impl Coins {
         let mut file = File::open(dir.join(FILE))?;
         set_nocache(&file);
         let header = read::<HEADER>(&mut file)?;
-        let counts = header[FILE_LEN..].as_chunks::<{ size_of::<u64>() }>().0;
-        let count = |s: usize, at: usize| u64::from_le_bytes(counts[s * COUNTS + at]);
+        let count = |s: usize, at: usize| number(&header[COUNTS_AT..], s * COUNTS + at);
         let mut coins = Self(array::from_fn(|s| Shard {
             table: Table { live: count(s, 1) as usize, ..Table::new(count(s, 0)) },
             large: FxHashMap::default(),
@@ -527,6 +543,11 @@ impl Coins {
     pub fn len(&self) -> usize {
         self.0.iter().map(|shard| shard.table.live).sum()
     }
+}
+
+/// The `at`-th number of `bytes`.
+fn number(bytes: &[u8], at: usize) -> u64 {
+    u64::from_le_bytes(bytes.as_chunks().0[at])
 }
 
 fn read<const N: usize>(file: &mut impl Read) -> io::Result<[u8; N]> {

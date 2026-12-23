@@ -35,7 +35,7 @@ use read_pool::join as join_reads;
 use readers::Readers;
 use rollback_floor::RollbackFloor;
 use state::State;
-use stores::{Stores, coins::Coins};
+use stores::{PARTITIONS, Stores, coins::Coins};
 pub use vecs::{InputRow, TxRow};
 use vecs::{
     AddrsVecs, BlockCounters, TransactionCounts, TxFeatureFlags, Vecs,
@@ -301,7 +301,13 @@ impl Indexer {
     /// dependents recompute too.
     fn recover(&mut self) -> Result<Lengths> {
         let committed = self.stores.committed()?;
-        if self.stores.is_h2i_deferred() {
+        let deferred = self.stores.is_h2i_deferred();
+        if !deferred || !committed.height.is_zero() {
+            // Coins saved before the checkpoint moved: a kill came before their removal, or an older
+            // version, which doesn't know them, indexed again from genesis.
+            Coins::forget(self.stores.stores_dir())?;
+        }
+        if deferred {
             return self.recover_first_sync(committed);
         }
         if self.vecs.holds(&committed) {
@@ -337,26 +343,30 @@ impl Indexer {
         Ok(committed)
     }
 
-    /// Brings an unfinished first sync to its last save, `committed`: from genesis when what it
-    /// needs isn't there whole.
+    /// Brings an unfinished first sync to its last save: from genesis when what it needs isn't
+    /// there whole. While it reads the chain, `committed` is genesis and its coins' file is the
+    /// save; then it is the checkpoint.
     fn recover_first_sync(&mut self, committed: Lengths) -> Result<Lengths> {
         self.vecs.reset_deferred_h2i_vecs()?;
-        let saved = Coins::saved(self.stores.stores_dir())?;
-        // Pass 1 saves its coins before the checkpoint, and writes vectors between two saves.
-        let reading = saved == Some(committed) || (saved.is_none() && committed.height.is_zero());
-        if reading {
-            self.vecs.rollback_if_needed(&committed)?;
-            self.vecs.write_for(&committed, true)?;
-        }
-        if (reading || saved.is_none()) && self.vecs.holds_for(&committed, true) {
-            if !committed.height.is_zero() {
-                self.stores.check_saved_h2i_spools()?;
-            }
-            return Ok(committed);
+        let (lengths, spools) = if committed.height.is_zero() {
+            let saved = Coins::saved(self.stores.stores_dir())?;
+            let (lengths, spools) = saved.unwrap_or((committed, [0; PARTITIONS]));
+            // Vectors are written between two saves.
+            self.vecs.rollback_if_needed(&lengths)?;
+            self.vecs.write_for(&lengths, true)?;
+            (lengths, Some(spools))
+        } else {
+            (committed, self.stores.spool_lens()?)
+        };
+        if let Some(spools) = spools
+            && self.vecs.holds_for(&lengths, true)
+            && self.stores.are_spools_whole(&spools)?
+        {
+            return Ok(lengths);
         }
         warn!(
             "The first sync's files don't match its save at {}: starting again from genesis",
-            committed.height
+            lengths.height
         );
         let genesis = Lengths::default();
         self.floor.lower_to(genesis.height)?;

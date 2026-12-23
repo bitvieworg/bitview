@@ -16,9 +16,11 @@ use tracing::info;
 use vecdb::{ReadableVec, VecIndex};
 
 use super::{
+    Stores,
     bulk::{TempDirGuard, open_nocache_rw, remove_if_exists, stream_fixed_records},
     coins::Coins,
-    utxo::{Utxo, UtxoKey, Utxos},
+    deferred_h2i::{SpoolLens, write_spool_lens},
+    utxo::{Utxo, UtxoKey},
 };
 use crate::Vecs;
 
@@ -74,17 +76,19 @@ impl Parts {
     }
 }
 
-/// Puts `coins`, the unspent outputs of the blocks `lengths` covers, in `utxos` as all it holds,
-/// and removes the saved ones from `dir` in the same step. A stop before it changes nothing.
+/// Puts `coins`, the unspent outputs of the blocks `lengths` covers, in their stores as all these
+/// hold. In the same step the checkpoint comes to these blocks, with the lengths of their address
+/// `spools`, and the saved coins go: a stop before it changes nothing.
 pub(super) fn store(
     coins: Coins,
-    dir: &Path,
+    spools: &SpoolLens,
+    stores: &Stores,
     vecs: &Vecs,
     lengths: &Lengths,
-    utxos: &Utxos,
     exit: &Exit,
 ) -> Result<()> {
     let start = Instant::now();
+    let (dir, utxos) = (stores.stores_dir.as_path(), &stores.utxos);
     let count = coins.len();
     // The name older versions gave it, so that what one of them left behind goes too.
     let tmp = TempDirGuard::create(dir, "cuckoo_drain_tmp")?;
@@ -150,6 +154,8 @@ pub(super) fn store(
     let _lock = exit.lock();
     entries.finish()?;
     large_values.finish()?;
+    write_spool_lens(dir, spools)?;
+    stores.checkpoint(lengths)?;
     Coins::forget(dir)?;
     info!("Stored {count} unspent outputs in {:.2?}", start.elapsed());
     Ok(())
