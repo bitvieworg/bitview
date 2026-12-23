@@ -6,7 +6,7 @@
  * @typedef {{ version?: string, date?: string, said: string[], groups: Group[] }} Release
  */
 
-const escape = (/** @type {string} */ text) =>
+export const escape = (/** @type {string} */ text) =>
   text.replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" })[c] ?? c);
 
 export function inline(/** @type {string} */ text) {

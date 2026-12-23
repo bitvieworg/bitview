@@ -79,6 +79,11 @@ All notable changes to Bitview will be documented in this file.
   whole page to it. Clauses are numbered, Copy takes one with its number, date and address, and what changed since the
   earlier versions is on the page, before and now. Links to sections renamed since November (`/terms/#offer`,
   `/privacy/#logs`, ...) open them again.
+- Changes takes your code: paste it under the version buttons and see the lines a release changed since 0.12.2, with what to
+  write instead, and copy the whole of it corrected. A name whose numbers changed too isn't replaced: a comment above it says
+  what to do. The code stays in the page. The search reads the same list
+  ([names.txt](https://bitview.space/changes/names.txt), one name a line), so it no longer gives a wrong factor or a series
+  that isn't the same one.
 
 ### API
 
