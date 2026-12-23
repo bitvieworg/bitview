@@ -525,11 +525,6 @@ impl Coins {
     pub fn len(&self) -> usize {
         self.0.iter().map(|shard| shard.table.live).sum()
     }
-
-    /// The bytes of the tables alone.
-    pub fn table_bytes(&self) -> usize {
-        self.0.iter().map(|shard| size_of_val(&shard.table.buckets[..])).sum()
-    }
 }
 
 fn read<const N: usize>(file: &mut impl Read) -> io::Result<[u8; N]> {

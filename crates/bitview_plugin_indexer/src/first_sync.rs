@@ -307,19 +307,19 @@ impl Block {
 
 /// Where the pass's time goes, on the thread that leads it.
 #[derive(Debug, Default)]
-pub struct Clocks {
-    pub blocks: Duration,
-    pub outputs: Duration,
-    pub growing: Duration,
-    pub coins: Duration,
-    pub rows: Duration,
+struct Clocks {
+    blocks: Duration,
+    outputs: Duration,
+    growing: Duration,
+    coins: Duration,
+    rows: Duration,
     /// Within `rows`, on its own thread.
-    pub addresses: Duration,
-    pub freeing: Duration,
+    addresses: Duration,
+    freeing: Duration,
     /// For the writer to take a full batch.
-    pub writer: Duration,
+    writer: Duration,
     /// The writer's own work, beside all of the above.
-    pub writing: Duration,
+    writing: Duration,
 }
 
 fn timed<T>(clock: &mut Duration, work: impl FnOnce() -> T) -> T {
@@ -329,17 +329,17 @@ fn timed<T>(clock: &mut Duration, work: impl FnOnce() -> T) -> T {
     made
 }
 
-pub struct FirstSync {
-    pub coins: Coins,
-    pub lengths: Lengths,
-    pub addresses: DeferredH2iSpool,
-    pub clocks: Clocks,
+struct FirstSync {
+    coins: Coins,
+    lengths: Lengths,
+    addresses: DeferredH2iSpool,
+    clocks: Clocks,
 }
 
 impl FirstSync {
     /// Indexes `blocks`, the chain's from `lengths` on, into `vecs`, until they end, one can't be
     /// read (returned) or a shutdown waits: the pass then holds every block before.
-    pub fn run(
+    fn run(
         &mut self,
         blocks: impl Iterator<Item = Result<ReadBlock>>,
         vecs: &mut Vecs,
@@ -471,15 +471,10 @@ fn trade(shard: &mut Shard, s: usize, blocks: &[Block]) -> Vec<Vec<Option<Coin>>
     coins
 }
 
-/// Whether a group of so many blocks, transactions and bytes takes no other block.
-pub fn is_full(blocks: usize, txs: usize, bytes: usize) -> bool {
-    blocks >= GROUP_BLOCKS || txs >= GROUP_TXS || bytes >= GROUP_BYTES
-}
-
 fn next_group(blocks: &mut impl Iterator<Item = ReadBlock>) -> Vec<ReadBlock> {
     let mut group = Vec::with_capacity(GROUP_BLOCKS);
     let (mut txs, mut bytes) = (0, 0);
-    while !is_full(group.len(), txs, bytes) {
+    while group.len() < GROUP_BLOCKS && txs < GROUP_TXS && bytes < GROUP_BYTES {
         let Some(block) = blocks.next() else {
             break;
         };
