@@ -189,8 +189,8 @@ All notable changes to Bitview will be documented in this file.
 - A block's audit says who observed it: `observer` in `/api/v1/block/{hash}/audit-summary` and
   `/api/v1/mining/blocks/audit/{hash}`, the server's `--publicurl`, or `local` without one.
 - `http://localhost:3110` opens as soon as `bitviewd` starts and says in a sentence what it waits for or does, the one in
-  the terminal and the log; once the data is ready it becomes the site by itself. Until now nothing answered there before
-  the end of the first sync, about half an hour.
+  the terminal and the log, with a bar for how far a first sync of mainnet is; once the data is ready it becomes the site
+  by itself. Until now nothing answered there before the end of the first sync, about half an hour.
 - A first sync of mainnet says every ten seconds how long it still takes: "Reading the whole chain, about 24 minutes left:
   at block 310,000 of 981,206". That is what a recorded sync still had to do at the same block, scaled by how fast this
   machine has been since the first years' small blocks. It begins after about 40 seconds, later on a slower machine; on

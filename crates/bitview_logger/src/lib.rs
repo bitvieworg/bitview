@@ -6,7 +6,7 @@ pub use file::log_file_date;
 pub use format::{MalformedRequestLine, RequestLine};
 use layer::Logger;
 pub use layer::{log_to, register_hook};
-pub use tail::{Line, Recent, now, recent, started};
+pub use tail::{Line, Now, Recent, now, recent, started};
 use tracing::{error, field};
 use tracing_log::LogTracer;
 pub use tracing_subscriber::filter::LevelFilter;
@@ -15,7 +15,8 @@ use tracing_subscriber::{
     util::SubscriberInitExt,
 };
 
-/// The target of a line that says what the server waits for or is busy with: [`now`] keeps the last.
+/// The target of a line that says what the server waits for or is busy with: [`now`] keeps the last, with how much of it
+/// is done where the line has that as `internal.share` (0 to 1), which its text leaves out.
 pub const NOW: &str = "now";
 
 mod file;

@@ -63,6 +63,8 @@ pub struct Fields {
     status: Option<u64>,
     uri: Option<String>,
     latency: Option<String>,
+    /// `internal.share` ([`crate::NOW`]).
+    pub share: Option<f64>,
 }
 
 impl Fields {
@@ -171,6 +173,14 @@ impl Visit for Fields {
         let name = field.name();
         if !is_internal(name) {
             self.record_field(name, value);
+        }
+    }
+
+    fn record_f64(&mut self, field: &Field, value: f64) {
+        if field.name() == "internal.share" {
+            self.share = Some(value);
+        } else {
+            self.record_debug(field, &value);
         }
     }
 

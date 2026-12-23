@@ -7,12 +7,20 @@
   <title>Bitview is starting</title>
   <style>
     html { background: light-dark(#f4f2ec, #0e0d0b); color: light-dark(#14130f, #f4f2ec); font: 1.25rem/1.45 system-ui }
-    body { max-width: 34rem; margin: 20vh auto; padding: 0 1.5rem }
+    /* The logo and as much above it as beside it, where 20vh is less: a phone held sideways. */
+    body { max-width: 34rem; margin: max(20vh, 4.5rem) auto; padding: 0 1.5rem }
+    svg { display: block; height: 2rem; margin: -3rem 0 1rem }
     h1 { font-size: 1rem; font-weight: 600 }
     p, small { overflow-wrap: anywhere; text-wrap: pretty }
     small { font-size: 1rem; opacity: 0.65 }
+    /* In the gap under the sentence, so nothing moves when it comes or goes. */
+    progress { appearance: none; display: block; width: 100%; height: 0.15rem; margin: -0.6rem 0 0.45rem; border: 0; border-radius: 1rem; background: color-mix(in srgb, currentColor 30%, transparent) }
+    progress::-webkit-progress-bar { background: none }
+    progress::-webkit-progress-value { border-radius: 1rem; background: currentColor }
+    progress::-moz-progress-bar { border-radius: 1rem; background: currentColor }
   </style>
+  <div aria-hidden="true">{logo}</div>
   <h1>Bitview is starting</h1>
-  <p>{now}</p>
+  <p>{now}</p>{bar}
   <small>This page becomes the site as soon as it’s ready. You can close it meanwhile.</small>
 </html>
