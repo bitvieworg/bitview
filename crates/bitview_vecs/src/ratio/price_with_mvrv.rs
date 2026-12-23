@@ -15,8 +15,8 @@ pub struct PriceWithMvrv<M: StorageMode = Rw> {
     #[traversable(flatten)]
     price: PriceWithRatio<M>,
     /// MVRV (market value to realized value): spot price divided by the price described above,
-    /// the same values as its `_ratio` series; computed from cent-precision prices: null while
-    /// that price rounds to zero (2010), approximate while prices are a few cents.
+    /// the same values as that price's `_ratio` series; computed from cent-precision prices: null
+    /// while that price rounds to zero (2010), approximate while prices are a few cents.
     #[traversable(lead = "MVRV (market value to realized value): the price divided by a reference price, above 1 while the price is higher.")]
     mvrv: LazyPerBlock<Multiple>,
 }

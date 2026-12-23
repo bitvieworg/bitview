@@ -77,7 +77,8 @@ pub struct Vecs<M: StorageMode = Rw> {
     /// economic payment volume.
     #[traversable(lead = "Transfer volume: the bitcoin transactions moved, change included.")]
     pub transfer_volume: ValuePerBlockCumulativeRolling<M>,
-    /// Payments estimated from outputs.
+    /// An estimate: one payment for each output of a transaction, leaving out those that only carry
+    /// data (OP_RETURN) and, when two or more remain, one taken to be the change.
     payments: Payments<M>,
     /// Transactions by their timelocks.
     timelocks: Timelocks<M>,

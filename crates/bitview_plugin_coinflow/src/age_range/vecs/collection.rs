@@ -25,8 +25,10 @@ pub struct RangeVecs<M: StorageMode = Rw> {
     /// midpoint of the currently occupied portion of a finite age range; for the open-ended
     /// over-15-year range, it starts at 15 years. It integrates observed spending hazards (zero
     /// where nothing moved) through subsequent complete, non-empty ranges, then an exponential
-    /// tail fitted by duration-weighted regression of log hazard on age. Returns zero when a
-    /// decreasing finite tail cannot be fitted. A larger exposure gives a higher mobility.
+    /// tail fitted by duration-weighted regression of log hazard on age. The tail starts from the
+    /// spending rate of the oldest complete range with any spending, or of coins over 15 years old
+    /// once some have been spent. Returns zero when a decreasing finite tail cannot be fitted. A
+    /// larger exposure gives a higher mobility.
     #[traversable(lead = "Spending exposure: the daily rate at which coins of each age are spent, added up day by day from one age through all older ages. Mobility is worked out from it.")]
     pub spending_exposure: PerBlock<Float, M>,
     /// Mobility: how much the range's coins count in the economy at the time.

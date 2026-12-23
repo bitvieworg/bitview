@@ -51,12 +51,15 @@ pub struct Vecs<M: StorageMode = Rw> {
     caps: M::WriteOnly<RealizedCaps<CAP_COUNT>>,
     /// The balance tables, saved with the caps.
     tables: M::WriteOnly<StampedArray<u64, { state::TABLE_VALUES }>>,
+    /// Two kinds of output are left out: P2A, which anyone can spend and so isn't counted as an
+    /// address, and the first block's, which can never be spent.
     #[traversable(flatten)]
     all: Box<AddressVecs<M>>,
-    /// All addresses together. The genesis output, which Bitcoin Core leaves out of the UTXO set,
-    /// is in no address.
+    /// All addresses together. P2A outputs, which anyone can spend, aren't counted as addresses
+    /// here. The genesis output, which Bitcoin Core leaves out of the UTXO set, is in no address.
     supply: SupplyViews,
-    /// All addresses together.
+    /// All addresses together. P2A outputs, which anyone can spend, aren't counted as addresses
+    /// here, and the genesis output is in no address.
     capital: CapitalViews,
     types: Box<AddressType<AddressVecs<M>>>,
     #[traversable(flatten)]

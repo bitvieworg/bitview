@@ -6,9 +6,11 @@ use crate::flagged::Classified;
 /// Transactions by detected structural pattern: heuristic classifications, not protocol labels.
 #[derive(Traversable)]
 pub struct Vecs<M: StorageMode = Rw> {
-    /// Transactions heuristically classified as CoinJoin candidates: at least five inputs and
-    /// outputs, neither count five times the other, sufficiently repeated input/output values, no
-    /// recognized address reuse, and no detected `OP_RETURN` or inscription.
+    /// Transactions heuristically classified as CoinJoin candidates. They have at least five
+    /// inputs and five outputs, and neither count is five times the other or more. There are at
+    /// most half as many different amounts as inputs and outputs together, each zero counting as
+    /// its own. No address appears twice, bare public keys and P2A included. No `OP_RETURN` or
+    /// inscription was detected.
     #[traversable(
         client = "TransactionsFlagged",
         lead = "CoinJoins: transactions that look like many people mixing their coins together."

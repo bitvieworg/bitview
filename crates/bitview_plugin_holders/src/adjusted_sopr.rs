@@ -52,7 +52,8 @@ impl Section for AdjustedRealized {
 #[derive(Traversable)]
 pub struct AdjustedSopr<M: StorageMode = Rw> {
     /// Spend-time value in US dollars of the outputs it keeps over the window divided by their
-    /// creation-time value; undefined (null) when that value is zero.
+    /// creation-time value; undefined (null) when that value is zero, or while the window reaches
+    /// before the first exchange price (block 74,641, August 2010).
     #[traversable(flatten)]
     pub ratio: RollingWindows<Multiple, M>,
     /// Spend-time value of the outputs it keeps (spent an hour or more after creation).

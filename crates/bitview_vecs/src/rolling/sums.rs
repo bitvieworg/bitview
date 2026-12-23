@@ -18,7 +18,7 @@ pub struct RollingSums<A>(
     /// before the period's end. These values don't add up over a span (windows overlap, or
     /// leave gaps between the points read): a calendar period's total is the per-block series
     /// itself, read at that period's index; any other span's is the difference of the running
-    /// total (the `_cumulative` series) at its two ends.
+    /// total (the `_cumulative` series, where there is one) at its two ends.
     pub Windows<A>,
 );
 

@@ -39,9 +39,11 @@ pub struct Vecs<M: StorageMode = Rw> {
         FeeRate,
         fn(TxIndex, Sats, Weight32) -> FeeRate,
     >,
-    /// Effective transaction fee rate in sat/vB after linearizing each same-block
-    /// dependency component by ancestor set and chunking it so chunk feerates never
-    /// increase. Every transaction in a chunk receives
+    /// Effective transaction fee rate in sat/vB. Transactions of one block linked by spending one
+    /// another's outputs are put in the order that pays most first, parents before children: the
+    /// best one for up to 64 of them, an approximation by ancestor set up to 4,096, the block's own
+    /// order beyond. That order is cut into chunks, none paying a higher rate than the one before.
+    /// Every transaction in a chunk receives
     /// four times the chunk's combined fees divided by combined policy-adjusted weight:
     /// each transaction contributes max(weight, 20 * sigop cost). Rates use the exact
     /// quarter of that weight (no per-transaction vsize rounding), rounded upward to the
