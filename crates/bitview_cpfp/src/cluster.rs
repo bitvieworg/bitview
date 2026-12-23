@@ -8,6 +8,12 @@ use crate::linearize::{Scratch, linearize};
 #[cfg(test)]
 use crate::linearize::ancestor_sets;
 
+/// A served CPFP feerate in sat/vB, unrounded: what the members pay over their weight / 4, as
+/// mempool.space serves it (one division of exact integers, so the same double as theirs).
+pub fn served_rate(fee: Sats, weight: Weight) -> f64 {
+    u64::from(fee) as f64 * 4.0 / u64::from(weight) as f64
+}
+
 /// One member: the fee it pays (served), the fee it ranks by (Core's authoritative signed
 /// modified fee), its weight, its place in the fallback order
 /// that settles equal feerates (Core's: by txid) and its range in [`Cluster::parents`]' flat

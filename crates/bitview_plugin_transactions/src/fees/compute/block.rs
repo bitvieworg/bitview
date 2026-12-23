@@ -82,7 +82,7 @@ impl Block {
     #[allow(clippy::too_many_arguments)]
     pub fn compute(
         &mut self,
-        components: &mut Components,
+        components: &mut BlockComponents,
         bits: &[Vec<u64>; READ],
         txin_starts: &[TxInIndex],
         output_starts: &[TxOutIndex],
@@ -266,15 +266,16 @@ pub fn is(mask: u64, bit: usize) -> bool {
 
 /// A block's same-block dependency components, linearized one at a time.
 #[derive(Default)]
-pub struct Components {
+pub struct BlockComponents {
     parents: Vec<SmallVec<[usize; 2]>>,
     roots: Vec<usize>,
     members: Vec<(usize, usize)>,
     local_index: Vec<u32>,
+    chunk: Vec<usize>,
     cluster: Cluster,
 }
 
-impl Components {
+impl BlockComponents {
     /// Computes chunk rates for each same-block dependency component.
     #[allow(clippy::too_many_arguments)]
     fn compute(
@@ -288,11 +289,6 @@ impl Components {
         weights: &[Weight],
         effective_fee_rates: &mut Vec<FeeRate>,
     ) {
-        let n = fees.len();
-        debug_assert_eq!(weights.len(), n);
-        debug_assert_eq!(txin_starts.len(), n);
-        debug_assert_eq!(output_starts.len(), n);
-
         // Alone, a transaction's effective feerate is its own, over the same exact measure.
         effective_fee_rates.clear();
         effective_fee_rates.extend(
@@ -300,6 +296,48 @@ impl Components {
                 .zip(weights)
                 .map(|(&fee, &weight)| FeeRate::from((fee, weight))),
         );
+        self.chunks(
+            txin_starts,
+            spent_txouts,
+            input_base,
+            output_starts,
+            output_end,
+            fees,
+            weights,
+            |_| true,
+            |txs, feerate| {
+                for &tx in txs {
+                    effective_fee_rates[tx] = feerate;
+                }
+            },
+        );
+    }
+
+    /// Links a block's transactions to the outputs of their own block they spend and linearizes
+    /// each dependency component holding a `wanted` one, passing each chunk's members (places in
+    /// the block) and feerate to `emit`, component by component in chunk order. A transaction with
+    /// neither parents nor children in the block is in no chunk. `txin_starts` and
+    /// `output_starts`: each transaction's first input and output; `spent_txouts`: the block's
+    /// inputs' spent outputs, from input `input_base`; `output_end`: the block's end of outputs;
+    /// `weights`: what feerates are measured over.
+    #[allow(clippy::too_many_arguments)]
+    pub fn chunks(
+        &mut self,
+        txin_starts: &[TxInIndex],
+        spent_txouts: &[TxOutIndex],
+        input_base: usize,
+        output_starts: &[TxOutIndex],
+        output_end: TxOutIndex,
+        fees: &[Sats],
+        weights: &[Weight],
+        wanted: impl Fn(usize) -> bool,
+        mut emit: impl FnMut(&[usize], FeeRate),
+    ) {
+        let n = fees.len();
+        debug_assert_eq!(weights.len(), n);
+        debug_assert_eq!(txin_starts.len(), n);
+        debug_assert_eq!(output_starts.len(), n);
+
         self.parents.clear();
         self.parents.resize_with(n, SmallVec::new);
         self.roots.clear();
@@ -325,7 +363,6 @@ impl Components {
         }
 
         // Union attaches parent roots to children, so connected roots have parents.
-        // Transactions with neither parents nor children keep their raw rate.
         for tx in 0..n {
             if !self.parents[tx].is_empty() || self.roots[tx] != tx {
                 self.members.push((Self::root(&mut self.roots, tx), tx));
@@ -340,15 +377,19 @@ impl Components {
             let end = self.members[start..]
                 .partition_point(|&(candidate, _)| candidate == component_root)
                 + start;
-            Self::linearize_component(
-                &self.members[start..end],
-                &self.parents,
-                fees,
-                weights,
-                effective_fee_rates,
-                &mut self.local_index,
-                &mut self.cluster,
-            );
+            let members = &self.members[start..end];
+            if members.iter().any(|&(_, tx)| wanted(tx)) {
+                Self::linearize_component(
+                    members,
+                    &self.parents,
+                    fees,
+                    weights,
+                    &mut self.local_index,
+                    &mut self.chunk,
+                    &mut self.cluster,
+                    &mut emit,
+                );
+            }
             start = end;
         }
     }
@@ -359,9 +400,10 @@ impl Components {
         parents: &[SmallVec<[usize; 2]>],
         fees: &[Sats],
         weights: &[Weight],
-        rates: &mut [FeeRate],
         local_index: &mut [u32],
+        chunk: &mut Vec<usize>,
         cluster: &mut Cluster,
+        emit: &mut impl FnMut(&[usize], FeeRate),
     ) {
         for (local, &(_, tx)) in members.iter().enumerate() {
             local_index[tx] = local as u32;
@@ -379,9 +421,9 @@ impl Components {
         }
 
         cluster.linearize(|txs, feerate| {
-            for &local in txs {
-                rates[members[u32::from(local) as usize].1] = feerate;
-            }
+            chunk.clear();
+            chunk.extend(txs.iter().map(|&local| members[u32::from(local) as usize].1));
+            emit(chunk, feerate);
         });
     }
 

@@ -13,6 +13,7 @@ pub mod range;
 pub mod range_v1;
 pub mod raw;
 mod stale;
+mod summary;
 pub mod status;
 pub mod timestamp;
 pub mod txs;

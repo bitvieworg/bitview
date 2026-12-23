@@ -1,3 +1,5 @@
+#[cfg(feature = "full-api")]
+use std::ops::Range;
 use std::{borrow::Cow, fmt, result::Result as StdResult, sync::Arc};
 
 use bitview_error::Updating;
@@ -140,6 +142,25 @@ pub(crate) fn read_sorted<I: VecIndex, T: VecValue>(
         None => Ok(values),
         Some(&index) => Err(vecdb::Error::short_read(column, index).into()),
     }
+}
+
+/// The values of `rows`, read as one range; a short read fails naming the column and the row
+/// where it stopped.
+#[cfg(feature = "full-api")]
+pub(crate) fn read_range<I: VecIndex, T: VecValue>(
+    column: &impl ReadableVec<I, T>,
+    rows: Range<usize>,
+) -> Result<Vec<T>> {
+    let values = column.collect_range_at(rows.start, rows.end);
+    if values.len() == rows.len() {
+        return Ok(values);
+    }
+    Err(vecdb::Error::IndexTooHigh {
+        index: rows.start + values.len(),
+        len: column.len(),
+        name: column.name().to_owned(),
+    }
+    .into())
 }
 
 /// Lower-layer error types the query propagates with `?`; all are internal failures.

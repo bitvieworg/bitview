@@ -30,7 +30,8 @@ use crate::{
     patterns::Candidate,
     resume::prepare_blocks,
 };
-use block::{Block, Components, is};
+pub use block::BlockComponents;
+use block::{Block, is};
 use kinds::{
     BATCH_PAYOUT, COINJOIN, CONSOLIDATION, CPFP_CHILD, CPFP_PARENT, Columns, INSCRIPTION,
     NONSTANDARD, ONE_INPUT, ONE_OUTPUT, READ, SEGWIT, Tally, VERSIONS,
@@ -153,7 +154,7 @@ struct ComputedBlock {
 }
 
 /// Reads and computes `heights` independently on one worker thread, keeping one reused `Block` and
-/// `Components` scratch across the task and dropping transient buffers before returning.
+/// `BlockComponents` scratch across the task and dropping transient buffers before returning.
 fn compute_task(
     indexer: &Indexer,
     tx_counts_vec: &impl ReadableVec<Height, Count>,
@@ -241,7 +242,7 @@ fn compute_task(
 
     let mut block = Block::default();
     let mut block_txin_starts = Vec::new();
-    let mut components = Components::default();
+    let mut components = BlockComponents::default();
     let mut coinjoin_reader = None;
     let mut computed = Vec::with_capacity(task_len);
     let mut first_tx = task_first_tx;

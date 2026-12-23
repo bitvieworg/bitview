@@ -16,7 +16,7 @@ mod versions;
 mod vsize;
 
 pub use dependencies::Dependencies;
-pub use fees::Vecs as FeesVecs;
+pub use fees::{BlockComponents, Vecs as FeesVecs};
 pub use has::HasTransactions;
 
 use bitview_plugin::{Plugin, PluginId, PluginStorage};
@@ -54,7 +54,7 @@ pub struct Vecs<M: StorageMode = Rw> {
     vsize: VSizeVecs<M>,
     pub fees: FeesVecs<M>,
     inscription: InscriptionVecs<M>,
-    patterns: PatternsVecs<M>,
+    pub patterns: PatternsVecs<M>,
     /// Transactions nonstandard under Bitview's transaction-local approximation of
     /// default Bitcoin Core relay standardness at the represented block height.
     /// It checks version, size and weight, scripts and witnesses,
@@ -67,7 +67,7 @@ pub struct Vecs<M: StorageMode = Rw> {
         client = "TransactionsFlagged",
         lead = "Nonstandard transactions: ones Bitcoin Core's default policy likely wouldn't relay, as far as one transaction shows."
     )]
-    nonstandard: Classified<M>,
+    pub nonstandard: Classified<M>,
     /// Counts every transaction, including coinbase, by its signed 32-bit
     /// Bitcoin transaction version.
     versions: VersionsVecs<M>,

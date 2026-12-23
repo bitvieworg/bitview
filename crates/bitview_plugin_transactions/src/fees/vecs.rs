@@ -85,7 +85,7 @@ pub struct Vecs<M: StorageMode = Rw> {
         client = "TransactionsFlagged",
         lead = "CPFP parents: transactions a later one paid to confirm (child pays for parent)."
     )]
-    pub(crate) cpfp_parent: Classified<M>,
+    pub cpfp_parent: Classified<M>,
     /// Child-pays-for-parent (CPFP) children: transactions whose effective (chunk) fee rate is
     /// lower than their own rate over the same policy-adjusted weight because their fee
     /// raises a same-block chunk's rate. This comparison uses 4 * fee / max(weight,
@@ -94,7 +94,7 @@ pub struct Vecs<M: StorageMode = Rw> {
         client = "TransactionsFlagged",
         lead = "CPFP children: transactions paying extra to confirm the ones before them (child pays for parent)."
     )]
-    pub(crate) cpfp_child: Classified<M>,
+    pub cpfp_child: Classified<M>,
     #[traversable(flatten)]
     pub ranges: Ranges<M>,
 }
