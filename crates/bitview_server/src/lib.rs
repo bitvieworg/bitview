@@ -80,7 +80,9 @@ pub fn set_build(version: &'static str, tag: &'static str) {
     etag::set_build_tag(tag);
 }
 
-fn build_version() -> &'static str {
+/// What `/version` answers: the commit this binary was built from, or `v` and the release's
+/// version where the build had no repository to read it from; either with `-debug` on a debug build.
+pub fn build_version() -> &'static str {
     VERSION.get().copied().unwrap_or(concat!("v", env!("CARGO_PKG_VERSION")))
 }
 
