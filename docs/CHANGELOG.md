@@ -54,6 +54,12 @@ All notable changes to Bitview will be documented in this file.
   the year 2010 read 18,098,484 BTC, not 10,762,108. The totals in profit and in loss together are now that much less
   than `transfer_volume_cumulative`. Totals in dollars and what each block, day or window from the first price on adds
   are unchanged.
+- Changed definition: bitcoin that last moved before the first price is in neither `entry_discount_*` nor
+  `entry_premium_*`. It counted as bought at a discount, though it had no price to compare. At block 981,304 the discount
+  group holds 10,947,215 BTC, not 12,582,904 (54.39% of all, not 62.51%), its average cost is $47,769.63, not
+  $41,559.91, its MVRV 0.989, not 1.137, and it is $5.8 billion in loss, not $71.5 billion in profit. Its volume, coin
+  days, outputs spent and realized profit lose those coins too, at every block. Before the first price both groups hold
+  0 BTC, 0 outputs and 0 coin days, and their values in dollars are null. The premium group's numbers are unchanged.
 
 ### Website
 

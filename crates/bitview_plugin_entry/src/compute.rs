@@ -4,6 +4,7 @@ use bitview_plugin::{ComputePlugin, UpdateContext, compute_items};
 use bitview_primitives::{CentsCompact, CostBasisSnapshot, SupplyState};
 use bitview_traversable::Traversable;
 use bitview_error::{Error, Result};
+use bitview_vecs::priced_from;
 use bitview_primitives::{Cents, Sats, Version};
 use statedb::Amount;
 use vecdb::{AnyVec, ReadableVec};
@@ -20,8 +21,8 @@ fn supply(amount: Amount) -> SupplyState {
     }
 }
 
-/// Discount at or below the previous block's capitalized price, and while it is undefined (no
-/// priced capital yet).
+/// Discount at or below the previous block's capitalized price, and at the first priced block,
+/// which has none before it.
 fn classify(price: Cents, previous: Cents) -> EntryPrice {
     EntryPrice::from_is_discount(previous.is_nan() || price <= previous)
 }
@@ -81,19 +82,20 @@ impl ComputePlugin for Vecs {
         let anchor_start = data_start.saturating_sub(1);
         let anchors = capitalized_price.collect_range_at(anchor_start, end - 1);
         debug_assert_eq!(anchors.len(), end - 1 - anchor_start);
+        let first_price = usize::from(priced_from());
         live.entries.extend((data_start..end).map(|h| {
-            classify(
-                prices[h],
-                h.checked_sub(1)
-                    .map_or(Cents::NAN, |p| anchors[p - anchor_start]),
-            )
+            (h >= first_price).then(|| {
+                let previous = h.checked_sub(1).map_or(Cents::NAN, |p| anchors[p - anchor_start]);
+                classify(prices[h], previous)
+            })
         }));
         if !reuse {
             let origins = history.state_at(start)?;
             for (h, amount) in origins.amounts().enumerate() {
-                live.cohorts
-                    .get_mut(live.entries[h])
-                    .increment_snapshot(&CostBasisSnapshot::from_utxo(prices[h], &supply(amount)));
+                if let Some(entry) = live.entries[h] {
+                    let snapshot = CostBasisSnapshot::from_utxo(prices[h], &supply(amount));
+                    live.cohorts.get_mut(entry).increment_snapshot(&snapshot);
+                }
                 live.sats.push(Sats::new(amount.sats));
             }
             live.hash = origins.hash();
@@ -103,17 +105,20 @@ impl ComputePlugin for Vecs {
             for h in chunk.clone() {
                 let price = prices[h];
                 let diff = (diffs.advance()?).ok_or(Error::Internal("history short of entry"))?;
-                live.cohorts
-                    .get_mut(live.entries[h])
-                    .receive_utxo(&supply(diff.created), price);
+                if let Some(entry) = live.entries[h] {
+                    live.cohorts.get_mut(entry).receive_utxo(&supply(diff.created), price);
+                }
                 live.sats.push(Sats::new(diff.created.sats));
                 for (origin, amount) in diff.removed() {
                     live.sats[origin as usize] -= Sats::new(amount.sats);
                 }
                 for (origin, amount) in diff.spent() {
                     let origin = origin as usize;
+                    let Some(entry) = live.entries[origin] else {
+                        continue;
+                    };
                     let age = Age::new(timestamps[h], timestamps[origin]);
-                    live.cohorts.get_mut(live.entries[origin]).send_utxo(
+                    live.cohorts.get_mut(entry).send_utxo(
                         &supply(amount),
                         price,
                         prices[origin],
@@ -122,14 +127,12 @@ impl ComputePlugin for Vecs {
                     );
                 }
                 // A BIP30-overwritten coinbase leaves the set without being spent.
-                if let Some((origin, amount)) = diff.correction() {
-                    let origin = origin as usize;
-                    live.cohorts
-                        .get_mut(live.entries[origin])
-                        .decrement_snapshot(&CostBasisSnapshot::from_utxo(
-                            prices[origin],
-                            &supply(amount),
-                        ));
+                if let Some((origin, amount)) = diff.correction()
+                    && let Some(entry) = live.entries[origin as usize]
+                {
+                    let price = prices[origin as usize];
+                    let snapshot = CostBasisSnapshot::from_utxo(price, &supply(amount));
+                    live.cohorts.get_mut(entry).decrement_snapshot(&snapshot);
                 }
                 // The spot moves to the block's: what each origin it passed holds after the block
                 // changes side in its cohort. The walk's order runs past this block, to origins
@@ -138,8 +141,9 @@ impl ComputePlugin for Vecs {
                 for (cost, origin) in walk.order().passed(live.spot, spot) {
                     if let Some(&sats) = live.sats.get(origin)
                         && sats != Sats::ZERO
+                        && let Some(entry) = live.entries[origin]
                     {
-                        live.cohorts.get_mut(live.entries[origin]).cross(cost, sats);
+                        live.cohorts.get_mut(entry).cross(cost, sats);
                     }
                 }
                 live.spot = spot;

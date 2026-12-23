@@ -639,10 +639,11 @@ export function studioPresets(client, facts, report = (problem) => console.error
    * (all coins aside) split the whole: their supply profiles stack in one chart. `inTime`: members are times (halving
    * epochs, years), oldest first, colored as halving cycles and years are (recencyColor). `wholeAbove`: all coins compared,
    * their own charts placed elsewhere (see market). `more`: comparisons and members' activity measured elsewhere (age
-   * bands' Cointime and Coinflow), after the family's own.
+   * bands' Cointime and Coinflow), after the family's own. `rest`: what the members leave of the whole, by the whole's own
+   * nodes: a part more where the amounts also show as shares.
    * @param {[string, any][]} all
    * @param {(key: string) => Naming | undefined} naming
-   * @param {{ each: string, more?: { compare: ChartNode[], activity: Map<string, ChartNode[]> }, within?: string, disjoint?: boolean, profile?: boolean, wholeAbove?: boolean, inTime?: boolean, of?: Whole, known?: Record<string, string>, weight?: string, lookOf?: (key: string) => { color: string, opacity?: number } | undefined, urpd?: (key: string) => string | undefined }} options
+   * @param {{ each: string, more?: { compare: ChartNode[], activity: Map<string, ChartNode[]> }, within?: string, disjoint?: boolean, rest?: { name: string, whole: any }, profile?: boolean, wholeAbove?: boolean, inTime?: boolean, of?: Whole, known?: Record<string, string>, weight?: string, lookOf?: (key: string) => { color: string, opacity?: number } | undefined, urpd?: (key: string) => string | undefined }} options
    * @returns {(ChartNode | SectionNode)[]}
    */
   const family = (all, naming, options) => {
@@ -674,7 +675,8 @@ export function studioPresets(client, facts, report = (problem) => console.error
       if (!layers.length) return [];
       const measure = shownOf(name), title = compared(measure, { whole: o.whole }), { window, windows } = o;
       if (options.disjoint && o.additive) {
-        const known = options.known?.[placeOf(name)];
+        const known = options.known?.[placeOf(name)], all = o.shares === false ? undefined : pick(options.rest?.whole ?? {});
+        if (options.rest && isLeaf(all)) layers.push({ formula: [all, ...members.map(([, c]) => pick(c))].map((node) => node.name).join(" - "), label: options.rest.name, type: "line", color: "gray" });
         return parts([name, title], [extended(name, " share"), compared(`${measure} share`, { after: known ? ` (${known})` : "" })], layers, window, windows, o.log).slice(0, o.shares === false ? 1 : 2);
       }
       if (o.price) return [chart(name, title, [price(), ...layers], { window, windows })];
@@ -1136,7 +1138,7 @@ export function studioPresets(client, facts, report = (problem) => console.error
       ((awake, mobile) => section("Age bands", family(entries(t.age.ranges).map(([key, c], i, all) => /** @type {[string, any]} */ (i === all.length - 1 ? [key, { ...c, supply: { ...c.supply, agedOut: undefined } }] : [key, c])), ageBand, { each: "by age band", disjoint: true, profile: true, urpd: (key) => `age_${client.AGE_RANGE_NAMES[key]?.id ?? key}`, known: { Supply: "HODL waves", "Realized cap": "realized cap HODL waves" }, more: { compare: [...awake.compare, ...mobile.compare], activity: new Map([...awake.activity].map(([key, charts]) => [key, [...charts, ...(mobile.activity.get(key) ?? [])]])) } })))(cointimeBands(ct.ageRanges), coinflowBands(cf.ageRanges)),
       section("Vintages", family(members(t.age.vintages), (key) => ({ name: key.slice(1), who: `Coins last moved in ${key.slice(1)}` }), { each: "by vintage", disjoint: true, inTime: true })),
       section("Halving epochs", family(members(t.age.halvingEpochs), (key) => ({ name: `Epoch ${key.slice(1)}`, who: `Coins last moved in halving epoch ${key.slice(1)}` }), { each: "by halving epoch last moved", disjoint: true, inTime: true })),
-      section("Bought at a discount or premium", family(entries(t.entry), (key) => ({ name: named(client.ENTRY_NAMES, key), who: `Coins ${named(client.ENTRY_NAMES, key).toLowerCase()}` }), { each: "bought at a discount or premium", disjoint: true, lookOf: (key) => (key === "discount" ? { color: "green" } : key === "premium" ? { color: "red" } : undefined) })),
+      section("Bought at a discount or premium", family(entries(t.entry), (key) => ({ name: named(client.ENTRY_NAMES, key), who: `Coins ${named(client.ENTRY_NAMES, key).toLowerCase()}` }), { each: "bought at a discount or premium", disjoint: true, rest: { name: "Moved before a price", whole: ((all) => ({ supply: all.supply, utxos: all.utxos, activity: all.activity }))(t.holders.all) }, lookOf: (key) => (key === "discount" ? { color: "green" } : key === "premium" ? { color: "red" } : undefined) })),
       section("Profit bands", holderSets(entries(t.profitability), (groups) => groups.map(([key, bands]) => {
         const sides = profitsOf(key), d = sides.bands;
         return holderSection(key, [...profitCutoffs(bands, sides), ...family(entries(bands), bandMember(client.PROFITABILITY_RANGE_NAMES, d), { each: "by profit band", disjoint: true, ...sides.kin })]);

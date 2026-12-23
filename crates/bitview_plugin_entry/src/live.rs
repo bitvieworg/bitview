@@ -8,8 +8,8 @@ pub(crate) type CohortState = SplitCohortState<CoreRealizedState>;
 /// Retained only after all entry metrics have completed successfully.
 pub(crate) struct LiveState {
     pub(crate) cohorts: ByEntry<CohortState>,
-    /// Each block's class, through the last one computed.
-    pub(crate) entries: Vec<EntryPrice>,
+    /// Each block's class, through the last one computed: none before the first price.
+    pub(crate) entries: Vec<Option<EntryPrice>>,
     /// What each origin holds after the last block computed: the coins that change side when
     /// the spot passes its price.
     pub(crate) sats: Vec<Sats>,
