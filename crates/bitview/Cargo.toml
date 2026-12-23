@@ -24,6 +24,7 @@ bitview_server = { workspace = true }
 bitview_error = { workspace = true, features = ["tokio", "vecdb"] }
 bitview_logger = { workspace = true }
 bitview_mempool = { workspace = true, optional = true }
+bitview_plugin_indexer = { workspace = true }
 bitview_reader = { workspace = true }
 bitview_rpc = { workspace = true }
 lexopt = "0.3"

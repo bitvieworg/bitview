@@ -37,6 +37,7 @@ fn run() -> Result<()> {
     Budgeted::init_global(cache_budget)?;
     let data_path = server.data_path;
     let client = reader.client();
+    client.insist();
     client.wait_for_synced_node()?;
 
     let chain_height = client.get_last_height()?;

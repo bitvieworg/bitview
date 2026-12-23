@@ -112,9 +112,10 @@ impl Chain {
     /// immutable chain for its lifetime.
     pub fn activate(&'static self) -> Result<()> {
         if ACTIVE.get_or_init(|| self).network != self.network {
-            return Err(Error::Internal(
-                "a different Bitcoin network is already active",
-            ));
+            return Err(Error::Parse(format!(
+                "Bitcoin Core runs the chain {} now, not the one Bitview started with: restart Bitview",
+                self.network.to_core_arg()
+            )));
         }
         Ok(())
     }

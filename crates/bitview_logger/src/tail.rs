@@ -50,9 +50,15 @@ pub fn recent(from: Option<u64>) -> Recent {
     }
 }
 
+/// What the server waits for or is busy with, as its last line about it says.
+pub fn now() -> String {
+    TAIL.lock().now.clone()
+}
+
 struct Tail {
     started: Timestamp,
     next: u64,
+    now: String,
     lines: VecDeque<Line>,
 }
 
@@ -60,17 +66,21 @@ static TAIL: LazyLock<Mutex<Tail>> = LazyLock::new(|| {
     Mutex::new(Tail {
         started: Timestamp::now(),
         next: 0,
+        now: "Starting".into(),
         lines: VecDeque::with_capacity(KEPT),
     })
 });
 
 /// Keeps a line just logged, its text cut to `MAX_TEXT`.
-pub fn push(time: Timestamp, level: Level, mut text: String) {
+pub fn push(time: Timestamp, level: Level, is_now: bool, mut text: String) {
     if text.len() > MAX_TEXT {
         text.truncate(text.floor_char_boundary(MAX_TEXT - '…'.len_utf8()));
         text.push('…');
     }
     let mut tail = TAIL.lock();
+    if is_now {
+        tail.now.clone_from(&text);
+    }
     let seq = tail.next;
     tail.next += 1;
     if tail.lines.len() == KEPT {

@@ -276,6 +276,11 @@ impl Reader {
         Ok(buffer)
     }
 
+    /// Reads the first block: without it there is nothing to index, and the error says why it isn't there.
+    pub fn read_first_block(&self) -> Result<()> {
+        self.after(None, Height::ZERO)?.next().transpose().map(|_| ())
+    }
+
     /// Streams every canonical block strictly after `hash` (or from
     /// genesis when `None`) up to the height `end`, the chain tip for a sync.
     pub fn after(&self, hash: Option<BlockHash>, end: Height) -> Result<BlockReceiver> {

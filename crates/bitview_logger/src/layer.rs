@@ -9,6 +9,7 @@ use tracing::{Event, Subscriber};
 use tracing_subscriber::{Layer, layer::Context};
 
 use crate::{
+    NOW,
     file::LogFile,
     format::{Fields, GRAY, WITH_TARGET, level_color, level_str, paint},
     retention::delete_old_daily,
@@ -79,7 +80,7 @@ impl<S: Subscriber> Layer<S> for Logger {
                 file.write(now.as_second(), &time[..10], *meta.level(), &line),
             );
         }
-        tail::push(now, *meta.level(), text);
+        tail::push(now, *meta.level(), meta.target() == NOW, text);
     }
 }
 

@@ -55,14 +55,14 @@ impl ConnectArgs {
         }
     }
 
-    fn url(&self) -> String {
+    fn address(&self) -> String {
         let host = self.rpcconnect.as_deref().unwrap_or("localhost");
         let port = self.rpcport.unwrap_or(Chain::MAIN.rpc_port);
         // An IPv6 address (`::1`) needs brackets before the port.
         if host.parse::<Ipv6Addr>().is_ok() {
-            format!("http://[{host}]:{port}")
+            format!("[{host}]:{port}")
         } else {
-            format!("http://{host}:{port}")
+            format!("{host}:{port}")
         }
     }
 
@@ -118,12 +118,22 @@ impl ConnectArgs {
         })
     }
 
-    /// A client for the node, or [`Error::NoRpcCredentials`] when [`Self::auth`] finds none.
+    /// A client for the node. Where there is no login for it, the node is asked without: its refusal tells one whose
+    /// files are elsewhere from one that isn't there.
     pub fn client(&self) -> Result<Client> {
-        let auth = self.auth()?.ok_or_else(|| Error::NoRpcCredentials {
-            cookie: self.cookie_path().unwrap_or_default(),
-        })?;
-        Client::new(&self.url(), auth)
+        let address = self.address();
+        let url = format!("http://{address}");
+        if let Some(auth) = self.auth()? {
+            return Client::new(&url, auth);
+        }
+        let client = Client::new(&url, Auth::None)?;
+        match client.chain() {
+            Err(Error::RpcAuthFailed) => Err(Error::NotFound(format!(
+                "Bitcoin Core runs at {address}, but its login isn't at {}: set bitcoindir to the folder it keeps its data in, or rpcuser and rpcpassword",
+                self.cookie_path()?.display()
+            ))),
+            asked => asked.map(|_| client),
+        }
     }
 }
 

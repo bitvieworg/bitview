@@ -209,6 +209,7 @@ dependencies = [
  "bitview_logger",
  "bitview_mempool",
  "bitview_plugin",
+ "bitview_plugin_indexer",
  "bitview_query",
  "bitview_reader",
  "bitview_rpc",

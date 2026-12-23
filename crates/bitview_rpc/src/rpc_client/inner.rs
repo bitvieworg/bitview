@@ -1,7 +1,9 @@
 use std::{
-    fmt, mem,
+    fmt,
+    io::ErrorKind,
+    mem,
     result::Result as StdResult,
-    sync::atomic::{AtomicU64, Ordering},
+    sync::atomic::{AtomicBool, AtomicU64, Ordering},
     thread::sleep,
     time::{Duration, Instant},
 };
@@ -17,6 +19,7 @@ use serde_json::{
 use tracing::{debug, info, warn};
 
 use super::{
+    NOW,
     http::{Http, HttpError},
     rpc_call::RpcCall,
     wire::{CallError, Request, Response, in_request_order},
@@ -37,6 +40,8 @@ pub struct ClientInner {
     http: Http,
     /// The next request's id.
     next_id: AtomicU64,
+    /// Whether a call that gets no answer is made again ([`super::Client::insist`]).
+    insists: AtomicBool,
     answers: Mutex<Answers>,
 }
 
@@ -62,8 +67,13 @@ impl ClientInner {
         Ok(Self {
             http: Http::new(url, &auth)?,
             next_id: AtomicU64::new(1),
+            insists: AtomicBool::new(false),
             answers: Mutex::default(),
         })
+    }
+
+    pub fn insist(&self) {
+        self.insists.store(true, Ordering::Relaxed);
     }
 
     fn request<'a>(&self, method: &'a str, params: &'a RawValue) -> Request<'a> {
@@ -189,7 +199,7 @@ impl ClientInner {
     }
 
     /// Runs `op` until it answers, one second apart while it fails in a way that can pass
-    /// (`is_retriable`).
+    /// (`is_retriable`); once, as long as the client doesn't insist.
     fn retrying<T>(
         &self,
         label: impl fmt::Display,
@@ -205,6 +215,9 @@ impl ClientInner {
             self.answers.lock().asked.get_or_insert_with(|| (Timestamp::now(), Instant::now()));
             match op() {
                 Err(e) if is_retriable(&e) => {
+                    if !self.insists.load(Ordering::Relaxed) {
+                        return Err(self.unanswered(&e));
+                    }
                     // (Twice the silence: a node that stopped has left everyone unanswered by then.)
                     if !self.is_silent(&e) && !alone && began.elapsed() >= 2 * SILENCE {
                         warn!("Bitcoin Core RPC {label} failed: {e}; retrying");
@@ -224,33 +237,49 @@ impl ClientInner {
         Err(retries_exhausted())
     }
 
-    /// Whether the node answers nobody, a call having failed with `error`. What is waited for is then said,
-    /// once for all callers until it answers one.
+    /// Whether the node answers nobody, a call having failed with `error`. What is waited for is then said, once for
+    /// all callers until it answers one.
     fn is_silent(&self, error: &CallError) -> bool {
         let mut answers = self.answers.lock();
         if answers.silent_since().is_none() {
             return false;
         }
-        if mem::replace(&mut answers.said, true) {
-            return true;
-        }
-        drop(answers);
-        let address = self.http.address();
-        match error {
-            CallError::Http(HttpError::Io(error)) => warn!(
-                "Waiting for Bitcoin Core: nothing answers at {address} ({error}). Start it with \"Enable RPC server\" turned on in its app's options, or with server=1 in bitcoin.conf; if it runs elsewhere, set rpcconnect and rpcport"
-            ),
-            CallError::Http(error) => warn!("Waiting for Bitcoin Core at {address}: {error}"),
-            CallError::Node(RpcError { message, .. }) | CallError::Answer(message) => {
-                warn!("Waiting for Bitcoin Core at {address}: {message}");
-            }
+        if !mem::replace(&mut answers.said, true) {
+            drop(answers);
+            warn!(target: NOW, "{}", self.unanswered(error));
         }
         true
     }
 
+    /// What is waited for, a call having failed with `error`: a node that isn't at the address, or one that is and
+    /// isn't ready.
+    fn unanswered(&self, error: &CallError) -> Error {
+        let address = self.http.address();
+        let said = match error {
+            CallError::Http(HttpError::Io(error)) => {
+                // (A refused connection says no more than that nothing answers.)
+                let why = match error.kind() {
+                    ErrorKind::ConnectionRefused => String::new(),
+                    _ => format!(" ({error})"),
+                };
+                format!(
+                    "Waiting for Bitcoin Core: nothing answers at {address}{why}. Start it with \"Enable RPC server\" turned on in its app's options, or with server=1 in bitcoin.conf; if it runs elsewhere, set rpcconnect and rpcport"
+                )
+            }
+            CallError::Http(error) => format!("Waiting for Bitcoin Core at {address}: {error}"),
+            CallError::Node(RpcError { message, .. }) | CallError::Answer(message) => {
+                format!("Waiting for Bitcoin Core at {address}: {message}")
+            }
+        };
+        match error {
+            CallError::Http(HttpError::Io(_) | HttpError::Malformed(_)) => Error::NotFound(said),
+            _ => Error::NodeNotReady(said),
+        }
+    }
+
     fn answered(&self) {
         if mem::take(&mut *self.answers.lock()).said {
-            info!("Bitcoin Core answers");
+            info!(target: NOW, "Bitcoin Core answers again: Bitview goes on");
         }
     }
 

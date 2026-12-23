@@ -436,23 +436,32 @@ impl Config {
         self.connect_args().chain().map(|chain| self.logs_in(chain.subdir)).transpose()
     }
 
-    /// Resolve everything a runner needs: the blocks directory must exist and
-    /// [`ConnectArgs::client`] must find RPC credentials. Waits for the node to answer, and logs to
-    /// its chain's folder from there on.
+    /// Names a setting that is accepted and does nothing.
+    pub(crate) fn warn_ignored(&self) {
+        if self.auditfrom.is_some() {
+            warn!("auditfrom: {AUDITFROM_IGNORED}");
+        }
+    }
+
+    /// Where the server answers.
+    pub(crate) fn address(&self) -> (IpAddr, Port) {
+        (self.serverbind.unwrap_or(DEFAULT_BIND), self.serverport.unwrap_or_default())
+    }
+
+    /// Everything a runner needs, or what is missing right now: a node that answers, its login and its blocks. Logs to
+    /// the chain's folder once the node has named its chain.
     pub fn connect(&self) -> Result<RunConfig> {
         let connect_args = self.connect_args();
         let client = connect_args.client()?;
         log_to(&self.logs_in(client.chain()?.subdir)?)?;
         let reader = Reader::connect(&connect_args, &client)?;
         let data_path = self.data_path(reader.chain().subdir)?;
-        if self.auditfrom.is_some() {
-            warn!("auditfrom: {AUDITFROM_IGNORED}");
-        }
+        let (bind, port) = self.address();
         Ok(RunConfig {
             reader,
             server: ServerConfig {
-                bind: self.serverbind.unwrap_or(DEFAULT_BIND),
-                port: self.serverport.unwrap_or_default(),
+                bind,
+                port,
                 data_path,
                 cdn_cache_mode: if self.cdn.unwrap_or(false) {
                     CdnCacheMode::Aggressive

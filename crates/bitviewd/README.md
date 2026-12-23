@@ -53,10 +53,10 @@ run.
 bitviewd
 ```
 
-Bitview indexes the blockchain, computes datasets, starts the server (at
-`http://localhost:3110`, this machine only: set `serverbind = "0.0.0.0"` to serve
-your network, behind access control, since it has no authentication), and waits for
-new blocks.
+Bitview opens its address (`http://localhost:3110`, this machine only: set
+`serverbind = "0.0.0.0"` to serve your network, behind access control, since it has
+no authentication), indexes the blockchain, computes datasets, serves them there, and
+waits for new blocks.
 
 ## Generating clients during development
 
@@ -69,9 +69,9 @@ Regenerating section of [`bitview_bindgen`](https://crates.io/crates/bitview_bin
 The initial sync processes the entire blockchain: about half an hour on a 16 GB
 Mac mini (M4 or M6) with a fast SSD, longer on slower disks and CPUs. Every measured run, with its
 memory, disk and CPU, is at [bitview.space/benchmarks](https://bitview.space/benchmarks/).
-While more than 10,000 blocks behind, indexing completes before the server
-starts to reduce memory use. The web interface at `localhost:3110` becomes
-available after the sync finishes.
+Until it's done, `localhost:3110` says what Bitview is doing, then becomes the site. A
+program asking meanwhile gets the API's 503 `state_updating` with the same sentence. So it is at every start: what Bitview waits for (Bitcoin Core, its
+login, its files) is said there, and it goes on by itself once that is there.
 
 ## Options
 
@@ -89,6 +89,9 @@ bitcoindir = "/path/to/.bitcoin"
 ```
 
 All fields are optional. See `bitviewd -h` for the full list.
+
+While Bitview waits for Bitcoin Core, it reads this file again every five seconds: a correction
+needs no restart, except of `serverbind` and `serverport`.
 
 ## Several servers behind one URL
 

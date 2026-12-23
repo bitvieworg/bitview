@@ -12,7 +12,9 @@ pub(crate) struct Endpoint {
 
 impl Endpoint {
     pub fn parse(url: &str) -> Result<Self> {
-        let invalid = || Error::Internal("invalid node RPC URL");
+        let invalid = || Error::Parse(format!(
+            "{url} isn't where a node answers: rpcconnect takes a host name or an IP address alone, without http:// and without the port, which is rpcport"
+        ));
         let rest = url
             .strip_prefix("http://")
             .ok_or(Error::Internal("node RPC requires an HTTP URL"))?;

@@ -208,6 +208,12 @@ where
 }
 
 impl Indexer {
+    /// Whether the data of `context` holds a block, by its last checkpoint: a start that ended before its first one left
+    /// folders and none. Opens nothing.
+    pub fn has_blocks(context: ImportContext<'_>) -> bool {
+        Stores::has_blocks(&STORAGE.path(context))
+    }
+
     /// Imports and validates an indexer for writing against `reader`, without contacting the
     /// node: the first index run reconciles the local tip with the active chain.
     ///

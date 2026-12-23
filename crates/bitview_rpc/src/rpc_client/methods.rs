@@ -18,7 +18,7 @@ use serde_json::{from_str, json, value::RawValue};
 use tracing::{debug, info, warn};
 
 use super::{
-    BlockSpends, Client,
+    BlockSpends, Client, NOW,
     mempool_entry::MempoolEntry,
     mempool_state::{MempoolObservation, MempoolState},
     responses::{
@@ -33,6 +33,8 @@ use super::{
 /// mempool fetcher tolerates these per-item failures silently.
 const RPC_NOT_FOUND: i32 = -5;
 const NO_ARGS: [(); 0] = [];
+/// How often a wait for the node's own sync says how far it is.
+const SAY_EVERY: Duration = Duration::from_secs(10);
 
 /// Per-batch request count for `get_block_hashes_range`,
 /// `fetch_new_pool_data`, and `get_tx_outs`. Sized so the JSON
@@ -375,6 +377,12 @@ impl Client {
             .map_err(|e| Error::Parse(format!("getblockchaininfo.chain '{chain}': {e}")))
     }
 
+    /// Errs with how far the node is while it isn't [`GetBlockchainInfo::synced`].
+    pub fn check_synced(&self) -> Result<()> {
+        let info = self.get_blockchain_info()?;
+        if info.synced() { Ok(()) } else { Err(Error::NodeNotReady(info.progress())) }
+    }
+
     /// Waits until the node is [`GetBlockchainInfo::synced`]: a new node answers 0 headers and 0 blocks before it has
     /// synced a header, which is no chain to index.
     pub fn wait_for_synced_node(&self) -> Result<()> {
@@ -415,19 +423,15 @@ impl Client {
     ) -> Result<Height> {
         let mut info = self.get_blockchain_info()?;
         let mut lowest = info.blocks;
-        if !done(&info)? {
-            info!(
-                "Waiting for node to sync: {} blocks, {} headers, initial block download {} (a node with no peer and a tip over a day old stays in it: connect peers or start it with -maxtipage)",
-                info.blocks, info.headers, info.initialblockdownload
-            );
-            loop {
-                sleep(Duration::from_secs(1));
-                info = self.get_blockchain_info()?;
-                lowest = lowest.min(info.blocks);
-                if done(&info)? {
-                    break;
-                }
+        let mut said = None;
+        while !done(&info)? {
+            if said.is_none_or(|(at, blocks): (Instant, _)| blocks != info.blocks && at.elapsed() >= SAY_EVERY) {
+                info!(target: NOW, "{}", info.progress());
+                said = Some((Instant::now(), info.blocks));
             }
+            sleep(Duration::from_secs(1));
+            info = self.get_blockchain_info()?;
+            lowest = lowest.min(info.blocks);
         }
         Ok(Height::from(lowest as u64))
     }

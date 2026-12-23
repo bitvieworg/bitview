@@ -12,9 +12,10 @@ use std::{sync::mpsc::sync_channel, thread};
 use bitview_query::AsyncQuery;
 use bitview_server::{Server, ServerConfig};
 use bitview_exit::Exit;
-use bitview_logger::init;
+use bitview_logger::{NOW, init, log_to, now};
 #[cfg(feature = "full-api")]
 use bitview_mempool::{Mempool, audit::AuditStore};
+use bitview_plugin_indexer::Indexer;
 use bitview_reader::Reader;
 use bitview_rpc::Client;
 use tokio::runtime::Builder;
@@ -48,6 +49,9 @@ use update::update;
 #[cfg(feature = "full-api")]
 const WARM_INTERVAL: Duration = Duration::from_secs(30);
 
+/// How often a start says how far something is.
+const SAY_EVERY: Duration = Duration::from_secs(10);
+
 /// Fully resolved settings for one Bitview runner.
 pub struct RunConfig {
     pub reader: Reader,
@@ -67,7 +71,12 @@ where
 {
     let config = Config::import()?;
 
-    init(config.logs_path()?.as_deref())?;
+    init(None)?;
+    // (A folder that can't be made yet is said, and waited for, once the node has named its chain.)
+    if let Ok(Some(dir)) = config.logs_path() {
+        let _ = log_to(&dir);
+    }
+    config.warn_ignored();
     if let Err(error) = raise_fd_limit() {
         warn!("Can't raise the open-file limit: {error}");
     }
@@ -126,19 +135,22 @@ where
     P: ComputePluginSet + ReadOnlyClone,
     P::ReadOnly: QueryPluginSet + 'static,
 {
+    let runtime = Builder::new_multi_thread().enable_all().build()?;
+    let (bind, port) = config.address();
+    let site = runtime.block_on(Server::open(bind, port))?;
+
     let RunConfig {
         reader,
         server,
         cache_budget,
-    } = config.connect()?;
+    } = connect(&exit);
     let client = reader.client().clone();
+    client.insist();
     Budgeted::init_global(cache_budget)?;
     let import_context = ImportContext::new(&server.data_path, &exit);
     let update_context = UpdateContext::new(&exit);
 
-    // Outside the import lock; bootstrap measures its backlog against the synced tip.
-    client.wait_for_synced_node()?;
-
+    info!(target: NOW, "Loading the data, then the blocks since the last run");
     let mut plugins = bootstrap(
         import_context,
         |context| import(context, &reader),
@@ -195,9 +207,7 @@ where
         info!("Live oracle warmed in {:.2?}", start.elapsed());
     }
 
-    let runtime = Builder::new_multi_thread().enable_all().build()?;
-    let server = runtime.block_on(Server::bind(&query, server))?;
-    runtime.spawn(server.serve());
+    runtime.block_on(site.serve(&query, server))?;
 
     #[cfg(feature = "full-api")]
     let pool = mempool.read_only_clone();
@@ -347,6 +357,40 @@ where
             }
         }
         sleep(Duration::from_secs(1));
+    }
+}
+
+/// The node, its login and its files, once they are all there and the node is synced. What is missing may come right by
+/// itself or by a hand elsewhere, on Bitview's own settings too: each pass begins from nothing, and says what it lacks.
+fn connect(exit: &Exit) -> RunConfig {
+    // (Core writes a line in its own log at each login it refuses.)
+    const RETRY: Duration = Duration::from_secs(5);
+
+    info!(target: NOW, "Looking for Bitcoin Core");
+    let mut told = None::<Instant>;
+    loop {
+        let ready = Config::import().and_then(|config| config.connect()).and_then(|run| {
+            // (Without one there is nothing to index; an index that holds blocks can do without.)
+            if !Indexer::has_blocks(ImportContext::new(&run.server.data_path, exit)) {
+                run.reader.read_first_block()?;
+            }
+            // Bootstrap measures its backlog against the synced tip.
+            run.reader.client().check_synced()?;
+            Ok(run)
+        });
+        match ready {
+            Ok(run) => return run,
+            Err(error) if error.to_string() == now() => {}
+            // A node that loads or syncs needs no hand, and how far it is differs at each pass, for days.
+            Err(bitview_error::Error::NodeNotReady(progress)) => {
+                if told.is_none_or(|at| at.elapsed() >= SAY_EVERY) {
+                    info!(target: NOW, "{progress}");
+                    told = Some(Instant::now());
+                }
+            }
+            Err(error) => warn!(target: NOW, "{error}"),
+        }
+        sleep(RETRY);
     }
 }
 

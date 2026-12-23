@@ -10,9 +10,17 @@ serving. It never selects a composition: the official one lives in
 - `bitview::run(import)` is the whole daemon for a composition's import
   function: what `bitviewd` and custom binaries call from `main`.
 - `bitview::Config` is the file/argument configuration (`~/.bitview/config.toml`);
-  `Config::connect()` waits for the node and resolves it into a `RunConfig`.
+  `Config::connect()` looks for the node once and resolves it into a `RunConfig`, or says what
+  is missing.
 
 ## Lifecycle
+
+The server's address opens before anything that can take long or fail. Until the site is
+there it answers with the last line logged to the target `bitview_logger::NOW`, which says
+what the start waits for or does: a page to a browser, the API's 503 `state_updating` to a
+program. The same listener then serves the site. A node, a login or block files that aren't
+there are looked for again every five seconds, by settings read anew each time. What ends the
+run: settings that can't be read when it starts, a taken port, or data another process holds.
 
 `bitview::bootstrap` imports the composition (each import under the shutdown
 lock), creates each active plugin's root, rejects duplicate plugin IDs, and fully

@@ -18,6 +18,17 @@ All notable changes to Bitview will be documented in this file.
   `curl -f https://b.example.com/api/server/audits/981000 -o .b-981000 && mv .b-981000 b-981000`.
   Its source, `GET /api/server/audit/{hash}`, answers 410 and says the same, and the record files it wrote are refused.
   Audits it already brought stay, as the server's own.
+- `bitviewd` answers at its address as soon as it starts, before its data is ready: until then every request gets 503 with
+  the code `state_updating` and a sentence that says what it waits for or does. A script that waited for the port to open
+  now waits for `/health` to answer 200, and so does a load balancer that passed over a server whose port was closed.
+- A start that lacks something waits for it, and no longer ends with an error: Bitcoin Core isn't there, its login is
+  missing or refused, it is pruned, its files are elsewhere or closed, the address in `serverbind` isn't up yet. Every
+  five seconds it reads `config.toml` again and looks again, so a correction needs no restart
+  (except of `serverbind` and `serverport`). A `config.toml` it can't read when it starts, a port that is taken or a
+  second `bitviewd` on the same data still ends it.
+- `blk` and `mmpl` say why and end where Bitcoin Core isn't there, or still loads, when they start: with a login, they
+  waited for it without a word. A script that relied on that runs `bitcoin-cli -rpcwait getblockcount` before them. Once
+  it has answered them, they go on through a restart of it, as before.
 
 #### Crate names
 
@@ -36,6 +47,10 @@ All notable changes to Bitview will be documented in this file.
 
 - `bitview_query`: `AsyncQuery::read` takes the semaphore to wait for first, or `None`, and `read_with_admission` is gone:
   `read(f)` becomes `read(None, f)`.
+- `bitview_rpc`: a new `Client` asks once, and a node that doesn't answer is an error (`Error::NotFound`, or the new
+  `Error::NodeNotReady` for one that is loading or syncing). `Client::insist` has it ask again until the node answers, as
+  it always did. `Error::NoRpcCredentials` is gone: without a login the node is asked too, and the error says whether one
+  is there. `bitview`: `Config::connect` looks once and no longer waits.
 - The clients lose `getBlockAuditRecord` (`get_block_audit_record` in Python and Rust), whose route is gone, and gain
   `getBlockAuditFile` (`get_block_audit_file`).
 - `bitview_query`: `Query::audit_record` is gone, and `audit_count` is `audit_revision`. `bitview_mempool`:
@@ -149,6 +164,9 @@ All notable changes to Bitview will be documented in this file.
   another's. About 1 KB a block, 53 MB a year.
 - A block's audit says who observed it: `observer` in `/api/v1/block/{hash}/audit-summary` and
   `/api/v1/mining/blocks/audit/{hash}`, the server's `--publicurl`, or `local` without one.
+- `http://localhost:3110` opens as soon as `bitviewd` starts and says in a sentence what it waits for or does, the one in
+  the terminal and the log; once the data is ready it becomes the site by itself. Until now nothing answered there before
+  the end of the first sync, about half an hour.
 
 ### Performance
 
@@ -196,15 +214,20 @@ All notable changes to Bitview will be documented in this file.
 - Rust client: `take(n)` sets the request’s `limit` and leaves the range’s end alone. A `skip` after it keeps its count
   (`range(0..100).take(3).skip(10)` asked for nothing and now answers 3 values), and a later `take` replaces an
   earlier one.
-- A start with nothing answering where Bitcoin Core is looked for says so after five seconds, in the terminal and the log, with the
+- A start with nothing answering where Bitcoin Core is looked for says so at once, in the terminal and the log, with the
   address and what to set, then goes on by itself once it answers. It printed nothing, for up to 11 days.
-- A start without the first block ends with the reason: the node is pruned, or its blocks are in another folder than the
+- `mmpl` writes its `stall` line, with the reason, for as long as Bitcoin Core is away, as its help says: its stream only
+  went quiet.
+- A start without the first block says the reason: the node is pruned, or its blocks are in another folder than the
   one it names. It ended with "bedrock compute: data unavailable" for both.
+- Bitcoin Core runs but its login isn't where Bitview looks: it says so, with the folder. It asked whether Bitcoin Core was
+  running.
+- A port that is taken is said at once, with what to do. It was found out at the end of the first sync.
 - Bitcoin Core's folder, block files or cookie closed to the user Bitview runs as: the error names the file and says
   "Permission denied". It said that no cookie was there, that the folder wasn't a blocks directory, or "bedrock compute:
   data unavailable".
-- What stops a start before the server is up (no login, a login refused, no blocks folder) is in the log too. With an
-  `rpcport` of your own, the log begins once Bitcoin Core has said which chain it runs.
+- What a start lacks (a login, one that is refused, the blocks folder) is in the log too, not only in the terminal. With
+  Bitcoin Core on a port of your own, the log begins once it has said which chain it runs.
 - The pages' reader: a time limit counts only while nothing arrives, starting again at each piece of an answer. A page no
   longer waits for good on an answer that stalls partway, and the error names the address.
 - An empty page of `/api/address/{address}/txs/chain/{after_txid}`, asked for while `after_txid` waits in the mempool, has

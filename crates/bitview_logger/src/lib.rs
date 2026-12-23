@@ -6,7 +6,7 @@ pub use file::log_file_date;
 pub use format::{MalformedRequestLine, RequestLine};
 use layer::Logger;
 pub use layer::{log_to, register_hook};
-pub use tail::{Line, Recent, recent, started};
+pub use tail::{Line, Recent, now, recent, started};
 use tracing::{error, field};
 use tracing_log::LogTracer;
 pub use tracing_subscriber::filter::LevelFilter;
@@ -14,6 +14,9 @@ use tracing_subscriber::{
     filter::Targets, layer::SubscriberExt, registry as TracingSubscriberRegistry,
     util::SubscriberInitExt,
 };
+
+/// The target of a line that says what the server waits for or is busy with: [`now`] keeps the last.
+pub const NOW: &str = "now";
 
 mod file;
 mod format;
@@ -75,8 +78,10 @@ pub fn init_with_default_level(dir: Option<&Path>, default_level: LevelFilter) -
             // The two storage crates emit four warnings and errors: stray files, table cleanup,
             // compaction failures and lock failures.
             let storage = level.min(LevelFilter::WARN);
+            // Whoever wants a quiet log still finds at the address what the server waits for.
+            let now = level.max(LevelFilter::INFO);
             format!(
-                "{level},bitcoin=off,tracing=off,aide=off,fjall={storage},lsm_tree={storage},tower_http=off"
+                "{level},{NOW}={now},bitcoin=off,tracing=off,aide=off,fjall={storage},lsm_tree={storage},tower_http=off"
             )
             .parse()
             .expect("the default filter parses")

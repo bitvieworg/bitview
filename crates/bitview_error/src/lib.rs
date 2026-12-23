@@ -202,10 +202,9 @@ pub enum Error {
     #[error("data unavailable at {0}")]
     DataUnavailable(&'static Location<'static>),
 
-    #[error(
-        "No RPC credentials: no rpcpassword is set and there's no cookie file at {cookie:?} (is bitcoind running?)"
-    )]
-    NoRpcCredentials { cookie: PathBuf },
+    /// The node is there and doesn't serve yet: it loads, syncs or has too much to answer.
+    #[error("{0}")]
+    NodeNotReady(String),
 
     #[error(
         "Bitcoin Core rejected the RPC credentials (check rpcuser and rpcpassword, or the cookie file)"
