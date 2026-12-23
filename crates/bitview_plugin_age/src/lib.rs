@@ -62,6 +62,7 @@ pub struct Vecs<M: StorageMode = Rw> {
     /// market days and the older band's weight is 1; no band-width weighting.
     /// Coin ages use monotonic block time, and 1y–2y means 365–730 days.
     /// Null when the older band's realized cap is zero.
+    #[traversable(priced)]
     #[traversable(lead = "RHODL ratio: young coins' realized value against older coins', weighted by the market's age.")]
     rhodl_ratio: LazyPerBlock<Ratio, State>,
     halving_epochs: Box<ByHalvingEpoch<CreationCohort<M>>>,

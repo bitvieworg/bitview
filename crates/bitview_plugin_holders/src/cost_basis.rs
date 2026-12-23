@@ -40,12 +40,14 @@ pub struct CostBasis {
     /// Share of the cohort's unspent supply with a creation price near spot; undefined (null)
     /// without supply or a positive spot price. Other sites call the whole share, in
     /// profit and in loss, realized supply density, and also count it within 10% or 15%.
+    #[traversable(priced)]
     #[traversable(
         lead = leads::SUPPLY_NEAR_THE_PRICE
     )]
     pub supply_density: Density<LazyPercentPerBlock<PartsPerMillion32, State>>,
     /// Share of the cohort's capital (satoshis times creation price) with a creation
     /// price near spot; undefined (null) without capital or a positive spot price.
+    #[traversable(priced)]
     #[traversable(
         lead = leads::CAPITAL_NEAR_THE_PRICE
     )]

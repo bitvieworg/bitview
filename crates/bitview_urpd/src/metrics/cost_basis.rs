@@ -21,11 +21,13 @@ pub struct CostBasisVecs<M: StorageMode = Rw> {
     pub by_dollar: CostBasisByDollar,
     /// Share of the cohort's weighted supply with a creation price near spot; undefined (null)
     /// without weighted supply or a positive spot price.
+    #[traversable(priced)]
     #[traversable(lead = leads::SUPPLY_NEAR_THE_PRICE)]
     supply_density: DensityVecs<M>,
     /// Share of the cohort's weighted capital (satoshis times creation
     /// price) with a creation price near spot; undefined (null) without weighted capital or a
     /// positive spot price.
+    #[traversable(priced)]
     #[traversable(lead = leads::CAPITAL_NEAR_THE_PRICE)]
     capital_density: DensityVecs<M>,
     #[traversable(hidden)]

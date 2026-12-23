@@ -25,6 +25,7 @@ pub struct Vecs<M: StorageMode = Rw> {
     /// represented block's estimated network hash rate. It estimates daily USD
     /// revenue per PH/s of mining hash rate, before costs. Null until the window
     /// is fully priced (it starts at or after the first exchange price, block 74,641).
+    #[traversable(priced)]
     #[traversable(lead = "Hashprice: what a unit of hash rate earns miners in a day, in dollars.")]
     pub hash_price: HashPriceValueVecs<HashPrice, M>,
     /// Coinbase output value in satoshis over the trailing 24-hour window,

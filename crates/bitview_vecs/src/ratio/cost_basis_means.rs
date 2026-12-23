@@ -54,10 +54,12 @@ pub struct RealizedPriceWithMvrv {
     /// Spot price divided by the price described above, taken before that price is rounded to the
     /// cent: the cohort's market cap divided by its realized cap, the same values as its MVRV.
     /// Undefined (null) while realized cap is zero.
+    #[traversable(priced)]
     #[traversable(lead = leads::PRICE_RATIO)]
     ratio: LazyPerBlock<Multiple, State>,
     /// MVRV (market value to realized value) divides the cohort's market cap by its realized cap.
     /// It is undefined (null) while realized cap is zero.
+    #[traversable(priced)]
     #[traversable(lead = "MVRV (market value to realized value): the price divided by what holders paid on average. Above 1, holders are ahead overall; below 1, behind.")]
     mvrv: LazyPerBlock<Multiple, State>,
     /// The ratio as the Rarity Meter ranks it, which caps early blocks (see [`PriceRatio`]).
@@ -75,6 +77,7 @@ pub struct CapitalizedPriceWithRatio {
     price: Price<LazyPerBlock<Cents, State>>,
     /// Spot price divided by the price described above, taken before that price is rounded to the
     /// cent; undefined (null) while the coins' creation value is zero.
+    #[traversable(priced)]
     #[traversable(flatten, rename = "ratio")]
     #[traversable(lead = leads::PRICE_RATIO)]
     pub relative: LazyRatioPerBlock<PriceRatio, State, Multiple>,

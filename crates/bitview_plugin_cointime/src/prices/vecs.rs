@@ -37,6 +37,7 @@ pub struct Vecs<M: StorageMode = Rw> {
     /// `true_market_mean_ratio`). Computed from the two capitalizations, so True
     /// Market Mean in whole cents does not round it. Undefined (null) unless
     /// investor capitalization is positive.
+    #[traversable(priced)]
     #[traversable(wrap = "true_market_mean", rename = "aviv")]
     #[traversable(lead = "AVIV: the price against the true market mean.")]
     pub(super) aviv: LazyPerBlock<Multiple, State>,
@@ -44,6 +45,7 @@ pub struct Vecs<M: StorageMode = Rw> {
     /// active capitalization (one minus one over AVIV where AVIV is defined). It
     /// exceeds one while investor capitalization is negative, including periods
     /// when AVIV is null. Undefined (null) while active capitalization is zero.
+    #[traversable(priced)]
     #[traversable(wrap = "true_market_mean", rename = "aviv_nupl")]
     #[traversable(lead = "AVIV NUPL: the active cap above the investor cap, as a share of the active cap.")]
     pub(super) aviv_nupl: LazyRatioPerBlock<PartsPerMillionSigned32, State>,

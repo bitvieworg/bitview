@@ -14,6 +14,7 @@ pub struct Vecs {
     /// all-chain market capitalization at the represented block; undefined (null)
     /// when market capitalization is zero, or while the 365 days reach before the first exchange
     /// price (block 74,641, August 2010).
+    #[traversable(priced)]
     #[traversable(lead = "Velocity, in dollars: the past year's spending, at the price when each coin was spent, as a multiple of the market cap of the day. Change paid back to the spender counts too.")]
     pub usd: LazyPerBlock<Ratio, State>,
 }

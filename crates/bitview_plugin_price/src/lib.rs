@@ -67,6 +67,7 @@ pub struct Vecs<M: StorageMode = Rw> {
     pub spot: Price<PerBlock<Cents, State, M>>,
     /// Whole satoshis one US dollar buys at the spot price, rounded down: 100,000,000 divided
     /// by the price in USD per BTC. Null while the spot price is zero.
+    #[traversable(priced)]
     #[traversable(lead = "Sats per dollar: how many satoshis one US dollar buys.")]
     sats_per_dollar: LazyPerBlock<Option<Sats>, State, Cents>,
     /// The oracle's exact reference bin at each height (the spot price before rounding to

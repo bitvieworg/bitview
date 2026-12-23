@@ -13,6 +13,7 @@ pub struct SharedCapital {
     #[traversable(flatten)]
     pub capital: Capital,
     /// Share of all capital.
+    #[traversable(priced)]
     #[traversable(lead = leads::CAPITAL_SHARE)]
     pub share: Share,
 }

@@ -22,6 +22,7 @@ pub struct Velocity<M: StorageMode = Rw> {
     #[traversable(lead = "Cointime-adjusted velocity: the bitcoin spent over the past year, as a multiple of the supply in use. Change paid back to the spender counts too.")]
     pub btc: PerBlock<Ratio, State, M>,
     /// Trailing 365-day transfer volume in USD over the active capitalization.
+    #[traversable(priced)]
     #[traversable(lead = "Cointime-adjusted velocity, in dollars: the past year's spending, at the price when each coin was spent, as a multiple of what the supply in use is worth that day. Change paid back to the spender counts too.")]
     pub usd: PerBlock<Ratio, State, M>,
 }

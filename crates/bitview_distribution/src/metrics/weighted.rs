@@ -54,6 +54,7 @@ pub struct SharedCapital {
     pub capital: Capital,
     /// Share of the holder group's capital that the weighted coins' is; undefined (null)
     /// without capital.
+    #[traversable(priced)]
     #[traversable(lead = "Capital share: of the money paid for the bitcoin a group holds, the part in coins judged to take part in the economy at the time.")]
     pub share: Share,
 }
