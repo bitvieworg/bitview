@@ -36,7 +36,7 @@ disk usage. Use `du -sh ~/.bitview` to see allocated space.
 
 <!-- install -->
 ```bash
-rustup update && RUSTFLAGS="-C target-cpu=native" cargo install --locked bitviewd --tag v2026.12.2 --git https://github.com/bitvieworg/bitview
+rustup update && RUSTFLAGS="-C target-cpu=native" cargo install --locked bitviewd --tag v2026.12.3 --git https://github.com/bitvieworg/bitview
 ```
 <!-- /install -->
 
@@ -72,11 +72,11 @@ Regenerating section of [`bitview_bindgen`](https://crates.io/crates/bitview_bin
 The initial sync processes the entire blockchain: about half an hour on a 16 GB
 Mac mini (M4 or M6) with a fast SSD, longer on slower disks and CPUs. Every measured run, with its
 memory, disk and CPU, is at [bitview.space/benchmarks](https://bitview.space/benchmarks/).
-Until it's done, `localhost:3110` says how far it is and, unless it was stopped on the
-way, how long it still takes, then becomes the site. A program asking meanwhile gets the
-API's 503 `state_updating` with the same sentence. So it is at every start: what Bitview
-waits for (Bitcoin Core, its login, its files) is said there, and it goes on by itself
-once that is there.
+Until it's done, `localhost:3110` says what Bitview is doing and, in a sync that runs
+without a stop, how far it is and how long it still takes; then it becomes the site. A
+program asking meanwhile gets the API's 503 `state_updating` with the same sentence. So
+it is at every start: what Bitview waits for (Bitcoin Core, its login, its files) is said
+there, and it goes on by itself once that is there.
 
 ## Options
 

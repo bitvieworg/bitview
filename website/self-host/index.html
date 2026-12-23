@@ -404,8 +404,8 @@
       .cases + p { margin-top: 24px; }
       .said { display: block; background: var(--term); color: var(--term-ink); border-radius: 10px; padding: 10px 12px; margin: 0 0 8px; font-size: 13px; line-height: 1.55; white-space: pre-wrap; overflow-wrap: anywhere; }
       /* (A flag is never split at its hyphens.) */
-      .command { white-space: normal; }
-      :is(.said, .command) span { white-space: nowrap; }
+      .wraps { white-space: normal; }
+      :is(.said, .wraps) span { white-space: nowrap; }
       section .said { color: var(--term-ink); }
       footer { height: 96px; }
       /* Its share card (scripts/home.mjs sets data-card): its name and the two commands. */
@@ -559,7 +559,7 @@
       <div class="term" id="cmd"><span class="p">$ </span>rustup update && \
 <span class="c">RUSTFLAGS="-C target-cpu=native" \</span>
 <span class="c">cargo install --locked bitviewd \</span>
-<span class="c">--tag v2026.12.2 --git \</span>
+<span class="c">--tag v2026.12.3 --git \</span>
 <span class="c">https://github.com/bitvieworg/bitview</span>
 <span class="p">$ </span>bitviewd<button type="button" id="copy">Copy</button></div>
 <!-- /install -->
@@ -580,7 +580,7 @@
           <li><b>Bitcoin Core</b>, synced, on mainnet, with <code>server=1</code> in <code>bitcoin.conf</code> and its <code>blk*.dat</code> files complete from the first block: not pruned. Bitview reads those files itself, so they must be on this machine. On Linux, run <code>bitviewd</code> as the user Bitcoin Core runs as: Core keeps its files closed to others.</li>
           <li><b>Room on disk:</b> <span id="room">…</span> for Bitview, what the server showing you this page holds today, and <span id="work">…</span> more for its work files the first time, beside Bitcoin Core’s own <span id="core">blocks</span>, and room for both to grow.</li>
           <li><b>16 GB of memory</b> recommended for the first sync.</li>
-          <li><b>Rust</b>, from <a href="https://rustup.rs">rustup.rs</a>. The first command updates it, then builds the latest release tuned to this machine’s processor. On Linux, install a C compiler and Git first: on Debian or Ubuntu, <code class="command">sudo apt install <span>build-essential</span> git</code>.</li>
+          <li><b>Rust</b>, from <a href="https://rustup.rs">rustup.rs</a>. The first command updates it, then builds the latest release tuned to this machine’s processor. On Linux, install a C compiler and Git first: on Debian or Ubuntu, <code class="wraps">sudo apt install <span>build-essential</span> git</code>.</li>
         </ul>
       </section>
       <section id="what-it-costs">
@@ -599,7 +599,7 @@
         <h2>What you get once it runs</h2>
         <div>
           <p>Everything this site has, at <a href="http://localhost:3110">localhost:3110</a>: the charts, the apps and the API, read from your own node. An AI app connects to <code>localhost:3110/mcp</code>.</p>
-          <p>The pages open once the first sync is done; until then the terminal says each step, and so does a log file a day in <code>~/.bitview/logs/</code>, each kept a week. Once it serves, it says how far it is; here is what the server showing you this page answers right now:</p>
+          <p>That address answers from the start: it says what Bitview is waiting for or doing. In a first sync that runs without a stop, it also shows how far it is and how long is left. Once the data is ready, it becomes the site. The terminal says the same, and so does a log file a day in <code>~/.bitview/logs/</code>, each kept a week. From then on the server says how far it is; here is what the one showing you this page answers right now:</p>
           <div class="term"><span class="p">$ </span>curl localhost:3110/api/server/sync
 <span id="sync">&nbsp;</span></div>
           <p>How to use the API, the clients and the MCP: <a href="/dev/">the developers’ page</a>.</p>
@@ -608,22 +608,24 @@
       <section id="when-it-goes-wrong">
         <h2>When it goes wrong</h2>
         <div>
-          <p>All but the first show in the terminal and the log in these words, with “…” for what varies. The line that names the fault may not be the last:</p>
+          <p>All but the last show at <a href="http://localhost:3110">localhost:3110</a>, in the terminal and in the log, in these words, with “…” for what varies. Bitview waits: every five seconds it reads its settings and Bitcoin Core’s again and looks again, so it goes on by itself once it’s put right. With an <code>rpcport</code> of your own, the log begins once Bitcoin Core has answered.</p>
           <dl class="cases">
-            <dt>Nothing appears at all</dt>
-            <dd><p>Nothing answers where Bitview looks for Bitcoin Core, and it keeps trying. Start Bitcoin Core, or set <code>rpcport</code> (and <code>rpcconnect</code>, on another address) to where it answers.</p></dd>
             <dt>Bitcoin Core isn’t answering</dt>
-            <dd><code class="said">Error: No RPC credentials: no rpcpassword is set and there's no cookie file at "…/.cookie" (is bitcoind running?)</code><p>Start Bitcoin Core with <code>server=1</code>. If it keeps its cookie elsewhere, set <code>rpccookiefile</code>, or <code>rpcuser</code> and <code>rpcpassword</code>.</p></dd>
+            <dd><code class="said">Waiting for Bitcoin Core: nothing answers at localhost:8332. Start it with "Enable RPC server" turned on in its app's options, or with server=1 in bitcoin.conf; if it runs elsewhere, set rpcconnect and rpcport</code><p>If Bitcoin Core was given a port on its command line, set Bitview’s <code>rpcport</code> to the same. One in its <code>bitcoin.conf</code> is found.</p></dd>
+            <dt>Bitcoin Core keeps its data elsewhere</dt>
+            <dd><code class="said">Bitcoin Core runs at …, but its login isn't at …/.cookie: set bitcoindir to the folder it keeps its data in, or rpcuser and rpcpassword</code><p>Most often it was started with a <code>-datadir</code> of its own, or runs as another user. The blocks are in that folder too, so <code>bitcoindir</code> is the setting to give. If only its cookie was moved, with <code>-rpccookiefile</code>, set <code>rpccookiefile</code>.</p></dd>
             <dt>The node refuses the login</dt>
-            <dd><code class="said">Error: Bitcoin Core rejected the RPC credentials (check rpcuser and rpcpassword, or the cookie file)</code><p>Set the same <code>rpcuser</code> and <code>rpcpassword</code> as <code>bitcoin.conf</code>, or neither, to use the cookie.</p></dd>
-            <dt>The block files aren’t where it looks</dt>
-            <dd><code class="said">Error: …/blocks isn't a valid blocks directory; set <span>--blocksdir</span> or <span>--bitcoindir</span></code><p>Set <code>bitcoindir</code> to Bitcoin Core’s folder, or <code>blocksdir</code> to the folder that holds its <code>blk*.dat</code> files, if they live apart.</p></dd>
-            <dt>The first block isn’t there</dt>
-            <dd><code class="said">Reader stream stopped early: Block 0 is in none of the blk files</code><p>Look in <code>bitcoin.conf</code> first. If it has <code>blocksdir</code>, the blocks live there: set Bitview’s <code>blocksdir</code> to the <code>blocks</code> folder inside it, and there’s nothing to download. If it has <code>prune</code>, the node has deleted the old block files Bitview reads: take <code>prune</code> out, and start Bitcoin Core once with <code>-reindex</code>, which downloads every block again.</p></dd>
-            <dt>It waits and does nothing</dt>
-            <dd><code class="said">Waiting for node to sync: … blocks, … headers, initial block download … (a node with no peer and a tip over a day old stays in it: connect peers or start it with -maxtipage)</code><p>Bitcoin Core is still syncing. Bitview starts by itself once it’s done.</p></dd>
+            <dd><code class="said">Bitcoin Core rejected the RPC credentials (check rpcuser and rpcpassword, or the cookie file)</code><p>Set the same <code>rpcuser</code> and <code>rpcpassword</code> as <code>bitcoin.conf</code>, or neither, to use the cookie.</p></dd>
+            <dt>The blocks are in another folder</dt>
+            <dd><code class="said">The first block isn't in …: Bitcoin Core keeps its block files elsewhere. Set blocksdir to the folder that holds blk00000.dat</code><p>If Bitcoin Core was given a <code>-blocksdir</code> on its command line, it’s the <code>blocks</code> folder inside that one. There’s nothing to download.</p></dd>
+            <dt>Bitcoin Core’s files are closed to you</dt>
+            <dd><code class="said">…/.cookie: Permission denied (os error 13)</code><p>Or the same for its <code>blocks</code> folder or a file in it. Bitcoin Core opens them to the user it runs as and nobody else, and a service often has a user of its own, such as <code>bitcoin</code>: run <code>bitviewd</code> as that user.</p></dd>
+            <dt>The node is pruned</dt>
+            <dd><code class="said">Bitcoin Core is pruned: it has deleted the first blocks, and Bitview needs every one. Turn pruning off, in its app's options or as prune in bitcoin.conf, then start it once with -reindex (the app offers that by itself): it downloads them again</code><p>That is Bitcoin Core’s whole first sync again.</p></dd>
+            <dt>Bitcoin Core isn’t done itself</dt>
+            <dd><code class="said">Bitcoin Core is still syncing: block … of …. Bitview goes on once it's done</code><p>If the two numbers are the same and stay so, Bitcoin Core has no peer and its last block is over a day old: connect it, or start it with <code>-maxtipage</code>.</p></dd>
             <dt>It’s already running</dt>
-            <dd><code class="said">If another bitviewd instance holds the lock, stop it and try again.</code><p>One <code>bitviewd</code> per data folder: stop the other, or give this one its own <code>bitviewdir</code>.</p></dd>
+            <dd><code class="said">Error: Port 3110 is taken: Bitview may already run (http://localhost:3110), or another program has it. To give Bitview another one, set serverport</code><p>This one ends <code>bitviewd</code>. A second one beside the first needs a <code>bitviewdir</code> of its own too: one <code>bitviewd</code> per data folder.</p></dd>
           </dl>
           <p>Anything else: open an <a href="https://github.com/bitvieworg/bitview/issues">issue</a> with the log’s last lines.</p>
         </div>
@@ -633,7 +635,7 @@
         <div>
           <p>It follows new blocks by itself, as soon as Bitcoin Core has them (a second later at most with a Core before version 30), and a reorg is followed too.</p>
           <p>To update, run the first command as <a href="https://bitview.space/self-host/">bitview.space/self-host/</a> gives it now, then restart <code>bitviewd</code>. Its data is kept, unless a release stores some of it differently: that part is rebuilt on the next start. What each release changed: <a href="/changes/">Changes</a>.</p>
-          <p>Stopping it is safe with Ctrl+C, a plain <code>kill</code>, or closing its terminal: it says <code>Signal received, shutdown pending...</code>, finishes the write in progress, and exits. The next start carries on from there.</p>
+          <p>Stopping it is safe with Ctrl+C, a plain <code>kill</code>, or closing its terminal: it says <code class="wraps">Signal received, shutdown pending...</code>, finishes the write in progress, and exits. The next start carries on from there.</p>
         </div>
       </section>
       <section id="run-it-for-good">
@@ -646,7 +648,7 @@ serverbind = "0.0.0.0"</div>
           <ul>
             <li><b>Data folder:</b> <code>~/.bitview</code> unless <code>bitviewdir</code> says otherwise. <code>config.toml</code> stays in <code>~/.bitview</code> either way. Keep nothing else in its <code>plugins</code> folder: Bitview removes what it doesn’t use there at each start.</li>
             <li><b>Port and network:</b> port 3110, this machine only. <code>serverbind = "0.0.0.0"</code> serves your network, behind your own access control: Bitview has no logins.</li>
-            <li><b>The node:</b> it finds Bitcoin Core in its usual folder and reads its cookie. Core in another folder: <code>bitcoindir</code> (<code>blocksdir</code> if its blocks live apart). Its RPC on another address or port: <code>rpcconnect</code>, <code>rpcport</code>. Its cookie elsewhere: <code>rpccookiefile</code>, or log in with <code>rpcuser</code> and <code>rpcpassword</code>.</li>
+            <li><b>The node:</b> it finds Bitcoin Core in its usual folder, at its usual port. Where it isn’t there, Bitview goes by Bitcoin Core’s own settings: the folder chosen in its Mac app, and the folders, the port and the login in the <code>bitcoin.conf</code> there. What Bitcoin Core was told on its command line, tell Bitview too: <code>bitcoindir</code> for its <code>-datadir</code>, <code>blocksdir</code> (the <code>blocks</code> folder itself), <code>rpcport</code>, <code>rpccookiefile</code>, or <code>rpcuser</code> and <code>rpcpassword</code>. Its RPC on another address: <code>rpcconnect</code>.</li>
             <li><b>As a service:</b> it stops cleanly on the signal a service manager sends to stop it (SIGTERM). Give it time to finish a write before a forced kill. Started with <code>nohup</code>, it outlives its terminal.</li>
           </ul>
           <p>Every setting: <code>bitviewd -h</code>. What it reads from the file and flags together: <code>bitviewd --dumpconfig</code>.</p>
