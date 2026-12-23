@@ -1843,7 +1843,7 @@
  * The weight applied to a URPD's age bands: `none` (every satoshi counts once), or an estimate of how
  * much each band takes part in the economy at the time: `wakefulness` (Cointime's, the share of the
  * band's coin days already consumed; the distribution behind the `*_awake_*` series) or `mobility`
- * (Coinflow's, the estimated probability that the band's coins are ever spent; behind `*_mobile_*`).
+ * (Coinflow's, estimated from how often coins of the band's age have been spent; behind `*_mobile_*`).
  *
  * @typedef {("none"|"wakefulness"|"mobility")} UrpdWeight
  */
@@ -8344,7 +8344,7 @@ class BitviewClient extends BitviewClientBase {
   VERSION = "v0.14.0";
 
   /** The client's content stamp: the SHA-256 of `core.js`, then this file with this value empty, so any other byte of either changes it. */
-  static HASH = "4fb2bf8b14167a04459c77092766f310761d04070ec425967c34283b306a22b5";
+  static HASH = "087780d177bbc2be720caff2ff2ae5c1fb09a9c1e332a21ee6289562110e7e41";
 
   INDEXES = /** @type {const} */ ([
     "minute10",

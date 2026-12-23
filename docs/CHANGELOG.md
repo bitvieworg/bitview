@@ -151,6 +151,10 @@ All notable changes to Bitview will be documented in this file.
   and only a forced kill ended it: during a first sync, at its start too when Bitcoin Core was not answering, and during
   the update that follows a chain reorganization. A stop now ends once the write under way is saved, whether or not Core
   answers, and the next start goes on from there. Nothing stored is recomputed after the upgrade.
+- Series descriptions say what the series holds, on about 4,100 series: mobile coins no longer read as a chance of ever
+  being spent, the discount and premium groups name the price they are split at (the capitalized price), a change, a
+  share or a velocity opens by saying so, and market caps lose a note meant for programmers. The JavaScript and Python
+  clients' text on the URPD weight changes with it. Words only: no id or value changes.
 - `/api/series/compute` takes a year of blocks over any one series, as its MCP description says: `argmax(fees)` over a year
   of `height` was refused. A call may do 3,000,000 units of work (was 2,000,000).
 - **A changed answer:** `GET /api/address/{address}/exposed` now says `true`, `by` `sibling`, for addresses it called

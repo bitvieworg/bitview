@@ -18,6 +18,7 @@ where
     #[deref]
     #[deref_mut]
     value: LazyPerBlock<S>,
+    #[traversable(lead = "Change in a count: how much the number of coins or addresses changed over the period. Above 0, there are more than when it began; below 0, fewer.")]
     delta: LazyRollingDeltasFromHeight<S, C, B>,
 }
 

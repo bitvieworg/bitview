@@ -26,23 +26,21 @@ pub struct RangeVecs<M: StorageMode = Rw> {
     /// over-15-year range, it starts at 15 years. It integrates observed spending hazards (zero
     /// where nothing moved) through subsequent complete, non-empty ranges, then an exponential
     /// tail fitted by duration-weighted regression of log hazard on age. Returns zero when a
-    /// decreasing finite tail cannot be fitted. Larger exposure implies a greater eventual
-    /// probability of spending.
-    #[traversable(lead = "Spending exposure: how much spending these coins can expect over the rest of their life.")]
+    /// decreasing finite tail cannot be fitted. A larger exposure gives a higher mobility.
+    #[traversable(lead = "Spending exposure: the daily rate at which coins of each age are spent, added up day by day from one age through all older ages. Mobility is worked out from it.")]
     pub spending_exposure: PerBlock<Float, M>,
     /// Mobility: how much the range's coins count in the economy at the time.
     /// Near one, they count almost in full; near zero, they carry little weight
-    /// then, but can still move. Computed as the estimated probability that they
-    /// are ever spent, one minus exp of negative spending exposure. Nonpositive
-    /// exposure returns zero; positive results are capped below one, though one
-    /// this close can read as one.
-    #[traversable(lead = "Mobility: how much these coins count in the economy at the time, from how often coins of their age are spent.")]
+    /// then, but can still move. Nonpositive spending exposure returns zero;
+    /// positive results are capped below one, though one this close can read as
+    /// one.
+    #[traversable(lead = "Mobility: how much of the bitcoin of one age takes part in the economy at the time, from 0 (none) to 1 (all), estimated from how often coins of each age had been spent.")]
     pub mobility: LazyPerBlock<Ratio, BoundedRatio>,
     /// The range weighted by its mobility.
-    #[traversable(lead = "Mobile part: how many of these coins take part in the economy at the time, by their mobility.")]
+    #[traversable(lead = "Mobile part: how much of the bitcoin of one age is estimated to take part in the economy at the time.")]
     pub mobile: SideVecs,
     /// The range weighted by one minus its mobility.
-    #[traversable(lead = "Immobile part: the rest of these coins, which carry little weight at the time but can still move.")]
+    #[traversable(lead = "Immobile part: what the mobile part leaves out of the bitcoin of one age, estimated to take little part in the economy at the time, though it can still move.")]
     pub immobile: SideVecs,
     #[traversable(hidden)]
     pub(crate) mobility_source: CachedSeries<BoundedRatio, M>,

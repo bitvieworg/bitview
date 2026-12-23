@@ -31,7 +31,7 @@ pub struct SpotValue<S, B, U> {
     pub usd: U,
     /// Reported in US dollars: the amount at the spot price as its market cap, the same values
     /// as its USD series, zero before the first exchange price (block 74,641, August 2010).
-    /// `None` where the amount is listed in dollars under its USD id only.
+    // `None` where the amount is listed in dollars under its USD id only.
     #[traversable(flatten, lead = "Market cap: the bitcoin held, valued at the price of the day.")]
     pub market_cap: Option<U>,
 }

@@ -29,13 +29,13 @@ pub struct ByEntry<T> {
     /// outputs weighted by each output's creation-date USD value. An undefined
     /// capitalized price (no priced capital yet) also selects this cohort. Membership is set at
     /// creation and kept until the output is spent.
-    #[cfg_attr(feature = "storage", traversable(priced, lead = "Coins that last moved at a discount: at or below the market's average cost."))]
+    #[cfg_attr(feature = "storage", traversable(priced, lead = "Coins that last moved at a discount: the price then was at or below the capitalized price, the average of what holders had paid in which each dollar counts the same, not each coin."))]
     pub discount: T,
     /// Uses UTXOs created when spot price was above the previous block's all-chain
     /// capitalized price, the mean creation price of all unspent outputs
     /// weighted by each output's creation-date USD value. Membership is set at creation and kept
     /// until the output is spent.
-    #[cfg_attr(feature = "storage", traversable(priced, lead = "Coins that last moved at a premium: above the market's average cost."))]
+    #[cfg_attr(feature = "storage", traversable(priced, lead = "Coins that last moved at a premium: the price then was above the capitalized price, the average of what holders had paid in which each dollar counts the same, not each coin."))]
     pub premium: T,
 }
 
