@@ -47,7 +47,9 @@ pub struct RangeVecs<M: StorageMode = Rw> {
     #[traversable(lead = leads::COIN_DAYS_CREATED)]
     pub coindays_created: PerBlockCumulativeRolling<CoinDays, M>,
     /// Value of the outputs spent in each block whose spending price is greater than or equal to
-    /// their creation price; USD at the spending block's spot price.
+    /// their creation price; USD at the spending block's spot price. Counted from the first price
+    /// on (block 74,641): with the volume in loss, the running total is less than the whole by what
+    /// moved before.
     #[traversable(wrap = "activity/transfer_volume", rename = "in_profit", priced)]
     #[traversable(lead = leads::TRANSFER_VOLUME_IN_PROFIT)]
     pub transfer_volume_in_profit: CumulativeValue<M>,
@@ -146,14 +148,15 @@ impl RangeVecs {
             spot_price,
             totals,
         )?;
-        let transfer_volume_in_profit = CumulativeValue::import(
+        let transfer_volume_in_profit = CumulativeValue::import_from_first_price(
             db,
             &name("transfer_volume_in_profit"),
             volume_version,
             mappings,
             window_starts,
         )?;
-        // Every spent coin is in profit or in loss: the loss side's sats are what profit leaves.
+        // Every spent coin is stored in profit or in loss, before the first price in profit: the
+        // loss side's sats are what the stored profit leaves.
         let transfer_volume_in_loss = CumulativeValueCents::import(
             db,
             &name("transfer_volume_in_loss"),

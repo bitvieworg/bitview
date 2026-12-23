@@ -186,6 +186,7 @@ impl Figure {
         let over = match self.window {
             Some(Window::Days(1)) => Some("over the 24 hours to".into()),
             Some(Window::Days(days)) => Some(format!("over the {} days to", grouped(days))),
+            Some(Window::Chain) if self.is_priced => Some("in all from the first price to".into()),
             Some(Window::Chain) => Some("in all from the first block to".into()),
             None => (self.index == Index::Height && self.is_of_all_blocks()).then(|| "in".into()),
         };

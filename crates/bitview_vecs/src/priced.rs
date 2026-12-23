@@ -3,8 +3,8 @@
 //! computed from it, and served as null ([`unpriced_rows`]). A trailing window
 //! reaching into them would read short (a sum, a change from zero), so a dollar window has no
 //! value (NaN) until it's priced ([`PricedWindow`]); a mean of per-block values is over the
-//! window's priced blocks ([`PricedRows`]), and a window may start at the first price instead
-//! ([`priced_starts`]).
+//! window's priced blocks ([`PricedRows`]), and a window or a running total may start at the first
+//! price instead ([`priced_starts`], [`total_from_first_price`]).
 
 use bitview_traversable::{State, Window};
 use std::{marker::PhantomData, ops::Range};
@@ -16,7 +16,7 @@ use bitview_primitives::{
 };
 use schemars::JsonSchema;
 use vecdb::{
-    AnyVec, Convert, DeltaAvg, DeltaChange, DeltaOp, DeltaSub, LazyVec, ReadableCloneableVec,
+    AnyVec, CheckedSub, Convert, DeltaAvg, DeltaChange, DeltaOp, DeltaSub, LazyDeltaVec, LazyVec, ReadableCloneableVec,
     ReadableVec, VecIndex, VecValue,
 };
 
@@ -231,6 +231,34 @@ pub fn priced_starts(starts: &LazyWindowStartVec) -> LazyVec<Height, Height, Hei
         &format!("{}_priced", starts.name()),
         PRICED_VERSION,
         starts.read_only_boxed_clone(),
-        |height, start| Height::from(first_priced(start.to_usize()).min(height.to_usize() + 1)),
+        |height, start| priced_start(height, start.to_usize()),
+    )
+}
+
+#[inline]
+fn priced_start(height: Height, start: usize) -> Height {
+    Height::from(first_priced(start).min(height.to_usize() + 1))
+}
+
+/// The running total `total` counted from the first price on: less all it held before (zero until
+/// then). For a flow told apart by its price, which the blocks without one can't tell.
+pub fn total_from_first_price<T>(
+    name: &str,
+    total: &impl ReadableCloneableVec<Height, T>,
+) -> LazyDeltaVec<Height, T, T, DeltaSub>
+where
+    T: VecValue + Default + CheckedSub,
+{
+    let starts = LazyVec::new(
+        &format!("{name}_start"),
+        PRICED_VERSION,
+        total.read_only_boxed_clone(),
+        |height, _| priced_start(height, 0),
+    );
+    LazyDeltaVec::new(
+        name,
+        Version::ZERO,
+        total.read_only_boxed_clone(),
+        starts.read_only_boxed_clone(),
     )
 }

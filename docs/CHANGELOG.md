@@ -48,6 +48,12 @@ All notable changes to Bitview will be documented in this file.
   `USD` of `/api/v1/mining/blocks/fees` and `/api/v1/mining/blocks/rewards` is null, or the mean over the priced blocks
   of a stretch that holds some. A block's `extras.price` (`/api/v1/blocks`, `/api/v1/block/{hash}`) is null too. They
   read 0.
+- Changed definition: bitcoin spent in profit (`transfer_volume_in_profit`, and each group's) is counted from the
+  first price on. What moved before it, 7,689,008.79 BTC, counted as in profit, so the running totals in bitcoin
+  (`*transfer_volume_in_profit_cumulative`) were that much too high at every block, 0.12% of all holders' today, and
+  the year 2010 read 18,098,484 BTC, not 10,762,108. The totals in profit and in loss together are now that much less
+  than `transfer_volume_cumulative`. Totals in dollars and what each block, day or window from the first price on adds
+  are unchanged.
 
 ### Website
 
