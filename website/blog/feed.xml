@@ -5,8 +5,16 @@
 <id>https://bitview.space/blog/</id>
 <link rel="alternate" type="text/html" href="https://bitview.space/blog/" />
 <link rel="self" type="application/atom+xml" href="https://bitview.space/blog/feed.xml" />
-<updated>2026-12-21T00:00:00Z</updated>
+<updated>2026-12-22T00:00:00Z</updated>
 <author><name>Bitview</name></author>
+<entry>
+<title>How a Bitcoin seller signs a sale before there's a buyer</title>
+<id>https://bitview.space/blog/sighash-single/</id>
+<link rel="alternate" type="text/html" href="https://bitview.space/blog/sighash-single/" />
+<published>2026-12-22T00:00:00Z</published>
+<updated>2026-12-22T00:00:00Z</updated>
+<summary>A kind of signature that locks only the seller's coin and price makes it work. It was in 4.9% of transactions in April 2024, 0.2% now.</summary>
+</entry>
 <entry>
 <title>Bitcoin's unspent outputs are down 14.5% from their December 2024 peak</title>
 <id>https://bitview.space/blog/unspent-outputs-down/</id>
