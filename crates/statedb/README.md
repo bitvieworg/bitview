@@ -62,7 +62,7 @@ Periodic full states use `snapshots/data` plus `snapshots/pages`, like a paged
 vector with variable-size pages; the compact page index stores exclusive heights
 and offsets and is replaced by rename. Periodic snapshots are permanent (rewinds
 discard descendants) and compress dense sats and count columns separately with
-PCO. The interval is 500 blocks (`SNAPSHOT_INTERVAL`).
+PCO. The interval is 1,000 blocks (`SNAPSHOT_INTERVAL`).
 
 The newest state is never written: a start restores it from the last snapshot and the fewer than
 `SNAPSHOT_INTERVAL` blocks after it. The files earlier releases kept it in (`tip`, `prev`,

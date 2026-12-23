@@ -257,7 +257,7 @@ impl Model {
     /// The UTXO Set's update through both producers, sometimes rebuilding from genesis (its own
     /// version bump), sometimes with a visit failing after a retained checkpoint was written, and
     /// sometimes over a history missing snapshots below `start`, as one laid out at another
-    /// interval is: it lays them out again from genesis, visiting only from `start`.
+    /// interval is: it lays them out again from genesis, keeping rows only from `start`.
     fn advance(&mut self, s: &mut Stores) -> Result<()> {
         let end = self.made[0].len().min(self.made[1].len());
         let start = if self.rng.chance(2) { 0 } else { self.consumer };
@@ -284,7 +284,9 @@ impl Model {
                 if Some(height) == fail {
                     return Err(Error::other("visit failed"));
                 }
-                visits.push((height, total));
+                if height >= start {
+                    visits.push((height, total));
+                }
                 Ok(())
             });
         assert_eq!(result.is_ok(), fail.is_none(), "{result:?}");
@@ -460,6 +462,9 @@ fn model() -> Result<()> {
         s.creations.push([0; 32], row, Some((0, row))).is_err(),
         "overwrite of its own block"
     );
+    // As the producers do before their first block: a new journal has no version yet.
+    s.spends.validate_version(0)?;
+    s.creations.validate_version(0)?;
     // Where a relayout starts: the old interval's layout, a gap, a complete run, one cut short.
     let i = SNAPSHOT_INTERVAL;
     for (heights, len, from) in [

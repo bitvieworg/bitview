@@ -1115,6 +1115,7 @@ dependencies = [
  "bitview_urpd",
  "bitview_vecs",
  "statedb",
+ "tracing",
  "vecdb",
 ]
 

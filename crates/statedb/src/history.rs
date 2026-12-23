@@ -7,9 +7,10 @@ use crate::{
 };
 use std::{fs, io::Result, path::Path, sync::Arc, thread};
 
-/// Blocks between full snapshots: a restore loads the nearest one and replays fewer than this many
-/// diffs. A history laid out at another interval lays its snapshots out again on its next advance.
-pub const SNAPSHOT_INTERVAL: usize = 500;
+/// Blocks between full snapshots. A restore loads the nearest one and sums the blocks between: at
+/// most half this many, or up to all of them past the last snapshot. A history laid out at another
+/// interval lays its snapshots out again on its next advance.
+pub const SNAPSHOT_INTERVAL: usize = 1_000;
 
 /// Retained snapshots compressed in parallel per batch before one `pages` index write.
 /// Sized for 12-core parallelism while bounding transient column buffers (~188 MiB at 980k blocks).
@@ -226,6 +227,11 @@ impl History {
         newer.add_to(&mut sats, &mut counts);
         State::new(sats, counts, to)
     }
+    /// Where the snapshots through `start` stop being one per [`SNAPSHOT_INTERVAL`]: `start` when
+    /// none is missing, else where the next [`Self::advance`] replays from to lay them out again.
+    pub fn laid_out_through(&self, start: usize) -> usize {
+        self.snapshots.laid_out_through(SNAPSHOT_INTERVAL, start)
+    }
     pub fn advance(
         &mut self,
         start: usize,
@@ -241,10 +247,11 @@ impl History {
         }
         let versions = (spends.version(), created.version());
         // Snapshots missing below `start` (another interval's layout, or a relayout cut short) are
-        // laid out again by a replay from the last one in place that visits only `start..end`. It
-        // rewrites snapshots below open views' ceilings, so it runs before any reader opens a view:
-        // the first advance after the interval changes is bitview's bootstrap, before it serves.
-        let from = self.snapshots.laid_out_through(SNAPSHOT_INTERVAL, start);
+        // laid out again by a replay from the last one in place. `visit` sees every block replayed,
+        // so a caller skips the rows below `start` and can stop a long relayout. The replay rewrites
+        // snapshots below open views' ceilings, so it runs before any reader opens a view: the first
+        // advance after the interval changes is bitview's bootstrap, before it serves.
+        let from = self.laid_out_through(start);
         let warm = state.filter(|(state, made)| {
             *made == versions
                 && state.len() == from
@@ -261,9 +268,6 @@ impl History {
                 || !from.is_multiple_of(SNAPSHOT_INTERVAL)
                 || self.snapshots.last_height() == Some(from)
         );
-        let mut visit = |height, amount| {
-            if height < start { Ok(()) } else { visit(height, amount) }
-        };
         let mut pending = PendingBatch::default();
         let replayed = (|| -> Result<()> {
             let mut cursor = Cursor::new(&mut state, end, spends, created)?;

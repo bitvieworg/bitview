@@ -230,6 +230,9 @@ All notable changes to Bitview will be documented in this file.
   after about 2 s. Two servers sharing two threads make other calls wait up to a second too.
 - The newest UTXO set is no longer written to disk at every block, only kept in memory: 26 MB less on disk and about 1 MB
   less written a block. A start makes it again from the last full snapshot, and removes the old files.
+- The UTXO set keeps a full snapshot every 1,000 blocks instead of 500: 1.8 GB less on disk. The first start after the
+  upgrade lays them out again before it answers, once: about 10 s on an M6, longer on an older machine. The log says so
+  first; stopped before the end, it goes on from there at the next start. The old ones are freed first, so it needs no more space.
 - `/api/utxo-set/{point}` sums the blocks since the nearest full snapshot while that snapshot is read, not after it.
 
 ### Fixes
