@@ -354,7 +354,7 @@
       #how-long data:empty::before { content: "0 h 00 min" / ""; color: transparent; background: var(--faint); border-radius: 4px; }
       #how-long #years:empty::before { content: "00" / ""; }
       figure .read b { color: var(--ink); font-weight: 600; }
-      svg { display: block; width: 100%; height: clamp(240px, min(42vw, 100svh - 64px), 420px); touch-action: pan-y; overflow: visible; }
+      svg { display: block; width: 100%; height: clamp(240px, min(42vw, 100svh - 64px), 420px); touch-action: pan-y; -webkit-user-select: none; user-select: none; overflow: visible; }
       svg text { font: 12px Inter, "Inter Fallback", sans-serif; fill: var(--soft); }
       svg .grid { stroke: var(--faint); }
       svg .run { fill: none; stroke-width: 2; stroke-linejoin: round; }
@@ -387,7 +387,8 @@
       .tabs { display: flex; gap: 4px; margin: 0 0 12px; }
       .tabs button { flex: 1; display: flex; align-items: center; justify-content: center; gap: 6px; min-height: 44px; border: 1px solid var(--faint); background: none; color: var(--ink); border-radius: 8px; padding: 0 4px; font: 500 14px Inter, "Inter Fallback", sans-serif; cursor: pointer; }
       .tabs button i { width: 10px; height: 3px; border-radius: 2px; }
-      .tabs button[aria-pressed="true"] { background: var(--ink); color: var(--paper); border-color: var(--ink); }
+      /* (A heavier edge, not a fill: the M6’s line is the ink colour. The second pixel is a shadow, so nothing moves.) */
+      .tabs button[aria-pressed="true"] { border-color: var(--ink); box-shadow: inset 0 0 0 1px var(--ink); }
       .tabs button:focus-visible { outline: 2px solid var(--brand); outline-offset: 2px; }
       .receipt .machine { font: 13px/1.4 Inter, "Inter Fallback", sans-serif; color: var(--soft); margin: 0 0 8px; min-height: 2.8em; }
       .receipt dl { margin: 0; }
@@ -718,7 +719,8 @@ serverbind = "0.0.0.0"</div>
           $("read").innerHTML = `At <b>${hm(s)}</b>, the ${name(r)}: ${what}.`;
         };
       };
-      $("key").innerHTML = runs.map((r, i) => `<span><i style="background:${COLORS[i]}"></i>${name(r)}</span>`).join("") + `<p>Each Mac’s latest full sync, of commits ${new Intl.ListFormat("en-GB").format(runs.map(commit))}: <a href="/benchmarks/">every run</a>.</p>`;
+      const commits = [...new Set(runs.map(commit))];
+      $("key").innerHTML = runs.map((r, i) => `<span><i style="background:${COLORS[i]}"></i>${name(r)}</span>`).join("") + `<p>Each Mac’s latest full sync, of commit${commits.length > 1 ? "s" : ""} ${new Intl.ListFormat("en-GB").format(commits)}: <a href="/benchmarks/">every run</a>.</p>`;
       draw();
       new ResizeObserver(draw).observe(svg);
 
