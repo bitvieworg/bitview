@@ -165,7 +165,7 @@ pub fn shard_of(key: UtxoKey) -> usize {
     route(key).0
 }
 
-/// Asks for the cache line at `bucket`, without waiting for it.
+/// Asks for `bucket`, without waiting for it.
 #[inline(always)]
 fn prefetch(bucket: &Bucket) {
     let at = std::ptr::from_ref(bucket);
@@ -174,10 +174,12 @@ fn prefetch(bucket: &Bucket) {
     unsafe {
         std::arch::asm!("prfm pldl1keep, [{at}]", at = in(reg) at, options(nostack, preserves_flags, readonly));
     }
-    // SAFETY: as above.
+    // SAFETY: as above. Its lines are 64 bytes, so a bucket is two of them.
     #[cfg(target_arch = "x86_64")]
     unsafe {
-        std::arch::x86_64::_mm_prefetch::<{ std::arch::x86_64::_MM_HINT_T0 }>(at.cast());
+        use std::arch::x86_64::{_MM_HINT_T0, _mm_prefetch};
+        _mm_prefetch::<_MM_HINT_T0>(at.cast());
+        _mm_prefetch::<_MM_HINT_T0>(at.cast::<i8>().add(64));
     }
 }
 
