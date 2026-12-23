@@ -3116,7 +3116,8 @@
 
       const SETTLE = 6;
       const STRIP = 14;
-      const aheadOf = (r) => (state.mempool?.fee_histogram ?? []).reduce((s, [rr, vs]) => (rr > r ? s + vs : s), 0);
+      // (The histogram's rates are rounded up to thousandths: within one, it's the payment's own.)
+      const aheadOf = (r) => (state.mempool?.fee_histogram ?? []).reduce((s, [rr, vs]) => (rr > r + 0.001 ? s + vs : s), 0);
       function takesFrom() {
         const queue = [...(state.mempool?.fee_histogram ?? [])].sort((a, b) => b[0] - a[0]);
         const cut = [];

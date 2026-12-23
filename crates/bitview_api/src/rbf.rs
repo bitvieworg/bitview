@@ -12,6 +12,7 @@ pub struct RbfTx {
     pub vsize: VSize,
     /// Sum of output amounts.
     pub value: Sats,
+    /// Effective fee rate in sat/vB, rounded up to a thousandth: `GET /api/v1/cpfp/{txid}` gives it unrounded
     pub rate: FeeRate,
     pub time: Timestamp,
     /// BIP-125 signaling: at least one input has sequence < 0xffffffff-1.

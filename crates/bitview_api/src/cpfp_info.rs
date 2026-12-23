@@ -16,10 +16,11 @@ pub struct CpfpInfo {
     /// Best (highest fee rate) descendant, if any.
     pub best_descendant: Option<CpfpEntry>,
     pub descendants: Vec<CpfpEntry>,
-    /// Effective fee rate considering CPFP relationships (sat/vB).
+    /// Effective fee rate considering CPFP relationships (sat/vB), unrounded.
     /// This is the seed's chunk feerate after lift-merging, i.e. the
     /// rate Core/mempool.space would surface for this tx.
-    pub effective_fee_per_vsize: FeeRate,
+    #[schemars(example = 2.4097646033129902)]
+    pub effective_fee_per_vsize: f64,
     /// What to add for this transaction to pay `fastestFee` of `/api/v1/fees/precise` with its
     /// unconfirmed ancestors (sats), 0 when it does: enough for its sender's replacement, which
     /// also pays for the descendants it evicts, or on top of its own size's fee for a child
@@ -56,7 +57,7 @@ impl CpfpInfo {
         fee: Sats,
         weight: Weight,
         sigops: SigOps,
-        (cluster, effective_fee_per_vsize): (Option<CpfpCluster>, FeeRate),
+        (cluster, effective_fee_per_vsize): (Option<CpfpCluster>, f64),
         fee_shortfall: Sats,
     ) -> Self {
         let best_descendant = descendants

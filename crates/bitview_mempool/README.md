@@ -127,8 +127,8 @@ On a loaded `ReadOnlyState`:
 
 Every projected block, block 0 included, comes from one packer. Every dependency component (edges
 from each body's inputs as the pool stands at each rebuild) is linearized once, whole, in one order
-whichever member a walk starts from (`bitview_cpfp`: optimal up to 64 members); its chunk feerates
-are the members' CPFP rates. Blocks are packed ranked by the node's signed modified fees
+whichever member a walk starts from (`bitview_cpfp`: optimal up to 64 members); its chunks are the
+members' CPFP chunks, whose feerates CPFP serves unrounded and the packer keeps in milli-sat/vB. Blocks are packed ranked by the node's signed modified fees
 (`getprioritisedtransactions`): whole chunks by descending feerate, in dependency order, within
 Core's default weight and sigop budgets (3,992,000 WU and 79,600 sigops of transactions; a
 candidate tested at its actual weight, the block counting actual weight); after every virtual
