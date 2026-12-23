@@ -16,6 +16,18 @@ All notable changes to Bitview will be documented in this file.
   `WritableVec::reset_unsaved` is gone, which nothing in Bitview called any more.
 - `bitview_plugin_utxo_set`: `UrpdConsumer::new` takes the `UpdateContext`, no longer its `Exit`.
 
+### MCP
+
+- `get_distribution` has a new kind, `balances`: how many addresses hold 1 BTC or more, or any power of ten, and what
+  share of the supply that is, at the latest block, a height or a date.
+
+### New Features
+
+- `GET /api/address/balances`, and `/api/address/balances/{point}` at a block or a day: every funded address by balance,
+  a row for each power of ten, with the addresses in that band and those holding its lowest balance or more: how many,
+  how much bitcoin, and what share of each. At block 981,000, 979,131 addresses held 1 BTC or more, 93.03% of what
+  addresses hold. The series of the bands gave it only after adding up twelve of them.
+
 ### Fixes
 
 - A disk error met while `bitviewd` was stopping could pass for the stop itself: the process ended without a word of it.

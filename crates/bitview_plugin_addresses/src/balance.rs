@@ -20,7 +20,8 @@ use crate::{
 /// `balance_<band>_...`.
 #[derive(Traversable)]
 pub struct BalanceVecs<M: StorageMode = Rw> {
-    /// Funded addresses whose balance falls in the band.
+    /// Funded addresses whose balance falls in the band. All bands in one table, added up from the
+    /// top (1 BTC or more): `GET /api/address/balances`.
     #[traversable(rename = "funded")]
     #[traversable(lead = leads::ADDRESSES_IN_A_BAND)]
     pub address_count: CountWithDeltas<M>,
@@ -70,7 +71,8 @@ pub struct BalanceUtxos<M: StorageMode = Rw> {
 /// values all zero.
 #[derive(Traversable)]
 pub struct ZeroBalanceVecs<M: StorageMode = Rw> {
-    /// Funded addresses whose balance falls in the band.
+    /// Funded addresses whose balance falls in the band. All bands in one table, added up from the
+    /// top (1 BTC or more): `GET /api/address/balances`.
     #[traversable(rename = "funded")]
     #[traversable(lead = leads::ADDRESSES_IN_A_BAND)]
     pub address_count: CountWithDeltas<M>,

@@ -17,7 +17,7 @@ pub use dependencies::Dependencies;
 pub use has::HasAddresses;
 pub use state::{BalanceTables, Breakdown};
 
-use std::hint::black_box;
+use std::{hint::black_box, iter};
 
 use bitview_cohort::{AddressType, AmountRangeId};
 use bitview_distribution::metrics::{CapitalViews, SupplyViews};
@@ -26,9 +26,9 @@ use bitview_plugin::{Plugin, PluginId, PluginStorage};
 use bitview_primitives::{Count, TypeIndex};
 use bitview_traversable::Traversable;
 use bitview_vecs::{CachedSeries, Open, PerBlockCumulativeRolling};
-use bitview_primitives::{OutputType, Sats, UNDO_DEPTH, Version};
+use bitview_primitives::{Height, OutputType, Sats, UNDO_DEPTH, Version};
 use rayon::prelude::*;
-use vecdb::{Database, ReadMode, Rw, StorageMode};
+use vecdb::{Database, ReadMode, ReadableVec, Rw, StorageMode};
 
 use addr::{AddrStateVecs, AddressVecs};
 use balance::Balances;
@@ -87,6 +87,17 @@ impl<M: StorageMode> Vecs<M> {
     /// The exposed addresses' supply, in sats.
     pub fn exposed_address_supply(&self) -> &CachedSeries<Sats, M> {
         &self.all.exposed.supply.value.stored
+    }
+
+    /// Each balance band after block `height`, from the empty one up: how many addresses are in it, and what they
+    /// hold together. `None` without that block.
+    pub fn balance_bands(&self, height: Height) -> Option<Vec<(Count, Sats)>> {
+        let (zero, bands) = self.balances.bands.split();
+        let zero = zero.address_count.stored.collect_one(height).map(|count| (count, Sats::ZERO));
+        let bands = bands.into_iter().map(|band| {
+            Some((band.address_count.stored.collect_one(height)?, band.supply.total.stored.collect_one(height)?))
+        });
+        iter::once(zero).chain(bands).collect()
     }
 
     /// The address state of the latest publication, under its lock: take it before pinning the

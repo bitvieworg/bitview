@@ -392,16 +392,18 @@ pub static TOOLS: [Tool; 11] = [
         title: "Get a coin distribution",
         description: "Bitcoin: How coins are spread, at the latest block or `at` one: `urpd` (supply by the price it \
                       last moved at, for an age `cohort`, in price buckets), `utxo_diff` (what a block or day changed \
-                      in the UTXO set, by creation height), `address_breakdown` (funded addresses and their BTC by \
-                      type, exposure and year last signed; each group's table by balance is `read_api`'s \
-                      `get_address_breakdown`) or `exposed` (BTC at addresses whose public key the chain shows, by \
-                      balance).",
+                      in the UTXO set, by creation height), `balances` (how many addresses hold 1 BTC or more, or any \
+                      power of ten, and their share of the supply; an address isn't a person), `address_breakdown` \
+                      (funded addresses and their BTC by type, exposure and year last signed; each group's table by \
+                      balance is `read_api`'s `get_address_breakdown`) or `exposed` (BTC at addresses whose public key \
+                      the chain shows, by balance).",
         arguments: &[&[
-            optional("kind", Shape::Choice(&["urpd", "utxo_diff", "address_breakdown", "exposed"]), "").required(),
+            optional("kind", Shape::Choice(&["urpd", "utxo_diff", "balances", "address_breakdown", "exposed"]), "")
+                .required(),
             optional(
                 "at",
                 Shape::Point,
-                "With `urpd` or `utxo_diff`: a block height or a date `YYYY-MM-DD` (the day's last block).",
+                "With `urpd`, `utxo_diff` or `balances`: a block height or a date `YYYY-MM-DD` (the day's last block).",
             )
             .passed_as("point"),
             optional("cohort", Shape::Like("get_urpd", "cohort"), "With `urpd`: the age cohort.")
@@ -1676,8 +1678,10 @@ async fn get_distribution(state: &Call<'_>, args: &Args) -> Result<String, Failu
                 ..fix("get_distribution's `utxo_diff` needs `at`, a block height or a date")
             });
         }
+        "balances" if at => ("get_address_balances", "/studio/"),
+        "balances" => ("get_address_balances_latest", "/studio/"),
         "address_breakdown" => ("get_address_breakdown", "/exposed/"),
-        // `exposed`, the one kind left: `check` takes only these four.
+        // `exposed`, the one kind left: `check` takes only these five.
         _ => ("get_exposed_balances", "/exposed/"),
     };
     args.read_by(state, &[operation], false)?;

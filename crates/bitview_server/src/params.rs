@@ -13,7 +13,7 @@ use {
         operation::{ParamLocation, add_parameters, parameters_from_schema},
     },
     axum::{extract::Query, http::Uri},
-    bitview_api::TimePeriod,
+    bitview_api::{HeightOrDate, TimePeriod},
     bitview_primitives::{BlockHash, Height, Txid},
     schemars::JsonSchema,
     serde::Deserialize,
@@ -47,6 +47,13 @@ impl OperationInput for Empty {}
 #[derive(Deserialize, JsonSchema)]
 pub struct BlockHashParam {
     pub hash: BlockHash,
+}
+
+#[cfg(feature = "full-api")]
+#[derive(Deserialize, JsonSchema)]
+pub struct HeightOrDateParam {
+    /// Confirmed block height (`840000`) or UTC calendar day (`YYYY-MM-DD`)
+    pub point: HeightOrDate,
 }
 
 #[cfg(feature = "full-api")]
