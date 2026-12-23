@@ -77,7 +77,7 @@ impl Query {
             let position = tx.to_usize();
             let first = usize::from(tx_row.get(position).data()?.first_txin_index);
             let count = u64::from(input_count.get(position).data()?) as usize;
-            let mut parents = SmallVec::new();
+            let mut parents = SmallVec::<[TxIndex; 2]>::new();
             for input in first..first + count {
                 let spent = spent_txout.get(input).data()?;
                 if !spent.is_coinbase() && block_outputs.contains(&usize::from(spent)) {
@@ -88,11 +88,12 @@ impl Query {
                         .resolve_txout_with_hint(spent, &mut block_hint)
                         .data()?
                         .tx_index();
-                    parents.push(parent);
+                    // In input order, as the pool lists them.
+                    if !parents.contains(&parent) {
+                        parents.push(parent);
+                    }
                 }
             }
-            parents.sort_unstable();
-            parents.dedup();
             Ok(parents)
         };
 

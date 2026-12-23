@@ -28,6 +28,8 @@ All notable changes to Bitview will be documented in this file.
 - The pools' hash rates over time (`/api/v1/mining/hashrate/pools`, `/api/v1/mining/pool/{slug}/hashrate`) share out the
   network's rate over the same week as the blocks they count. They took its last day's, up to 22% off with that day's
   luck: over 26 weeks the mean distance from the week's own work falls from 7.4% to 0.1%.
+- `/api/v1/cpfp/{txid}` lists a confirmed transaction's ancestors in the order it had in the mempool, and no longer in the
+  block's.
 
 ## [v2026.12.3](https://github.com/bitvieworg/bitview/releases/tag/v2026.12.3) - 2026-12-24
 
