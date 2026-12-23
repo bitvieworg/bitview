@@ -254,7 +254,7 @@
 
 Each member holds the family's series, its ids built on the member's base (`key → base`).
 
-- `addresses.activity` (10 series each): `reactivated` → `reactivated_address_count`, `sending` → `sending_address_count`, `receiving` → `receiving_address_count`, `bidirectional` → `bidirectional_address_count`, `active` → `active_address_count`
+- `addresses.activity` (10 series each): `sending` → `sending_address_count`, `receiving` → `receiving_address_count`, `bidirectional` → `bidirectional_address_count`, `active` → `active_address_count`
 - `addresses.balances` (70 series each): `1_to_10_sats` → `balance_1_to_10_sats`, `10_to_100_sats` → `balance_10_to_100_sats`, `100_to_1k_sats` → `balance_100_to_1k_sats`, `1k_to_10k_sats` → `balance_1k_to_10k_sats`, `10k_to_100k_sats` → `balance_10k_to_100k_sats`, `100k_to_1m_sats` → `balance_100k_to_1m_sats`, `1m_to_10m_sats` → `balance_1m_to_10m_sats`, `10m_to_100m_sats` → `balance_10m_to_100m_sats`, `1_to_10_btc` → `balance_1_to_10_btc`, `10_to_100_btc` → `balance_10_to_100_btc`, `100_to_1k_btc` → `balance_100_to_1k_btc`, `1k_to_10k_btc` → `balance_1k_to_10k_btc`, `10k_to_100k_btc` → `balance_10k_to_100k_btc`, `over_100k_btc` → `balance_over_100k_btc`
 - `addresses.exposed` (12 series each): `inflow` → `exposed_address_inflow`, `revealed` → `exposed_address_revealed`, `outflow` → `exposed_address_outflow`, `outflow_to_hidden_address` → `exposed_address_outflow_to_hidden_address`, `p2pk_outflow_to_hidden_address` → `p2pk_exposed_address_outflow_to_hidden_address`
 - `addresses.exposed.events` (11 series each): `outputs` → `output_to_exposed_address`, `inputs` → `input_from_exposed_address`, `active` → `active_exposed_address`
