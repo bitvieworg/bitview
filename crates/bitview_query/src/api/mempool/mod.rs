@@ -1,7 +1,7 @@
 use std::sync::Arc;
 
 use bitcoin::{Transaction, consensus::deserialize};
-use bitview_mempool::{DatedTemplate, JsonBody, Mined, PendingView, Pooled, ReadOnlyState, TipFacts};
+use bitview_mempool::{JsonBody, Mined, PendingView, Pooled, ReadOnlyState, TipFacts};
 pub use bitview_mempool::{MempoolBlockSource, ResolvedMempoolBlockDiff};
 use bitview_primitives::{BlkPosition, BlockHash, Height, Txid, Vout};
 use bitview_api::{MempoolBlockHash, MempoolBlockIndex};
@@ -260,10 +260,11 @@ impl Query {
         Ok(self.require_mempool()?.transaction_times_with_hash(txids)?)
     }
 
-    /// The next block's template (BIP 22), the pool's published block 0 dated now.
+    /// The next block's template (BIP 22), the pool's published block 0 dated now, with its
+    /// identity. A second's requests share one body.
     /// `StateUpdating` before the pool's first projection, and for the moment the pool is behind
     /// the chain's tip: never a template on an older tip.
-    pub fn block_template(&self) -> Result<DatedTemplate> {
+    pub fn block_template_json(&self) -> Result<(Arc<[u8]>, RepresentationId)> {
         if !self.reader().chain().supports_block_template() {
             return Err(Error::NotFound(
                 "Block templates are available only on mainnet and regtest".into(),
@@ -271,7 +272,7 @@ impl Query {
         }
         // The pool, then the chain's tip: a template at that tip is on the tip as read.
         let mempool = self.require_mempool()?;
-        mempool.block_template(&self.tip_blockhash()).ok_or_else(|| Error::updating())
+        published_json(mempool.block_template(&self.tip_blockhash()).ok_or_else(|| Error::updating())?)
     }
 
     /// What the next block's template needs of the indexed chain at its tip: its height and

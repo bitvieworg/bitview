@@ -9,9 +9,7 @@ use serde::Deserialize;
 use super::{mempool_block, mempool_txids};
 use crate::{
     AppState,
-    answer::{Answer, Content, JSON},
     api::tags,
-    etag::Etag,
     extended::TransformResponseExtended,
     params::Empty,
     request_state::RequestState,
@@ -88,14 +86,7 @@ pub(super) fn add_routes(router: ApiRouter<AppState>) -> ApiRouter<AppState> {
             .json_response::<MempoolBlockDiff>().not_modified().not_found(),
     )).api_route("/api/block-template", get_with(
         async |headers: HeaderMap, _: Empty, RequestState(state): RequestState| {
-            // Named before it's copied: a `304` costs no copy of the template.
-            state.respond(&headers, state.mempool(), |q| {
-                let template = q.block_template()?;
-                let tag = Etag::content(template.identity());
-                Ok(Answer::new(tag, move |_| {
-                    Ok(Content::new(JSON, template.json()))
-                }))
-            }).await
+            state.respond_built(&headers, state.mempool(), |q| q.block_template_json()).await
         },
         |op| op.id("get_block_template").tag(tags::MEMPOOL).summary("Next block template")
             .description("A template for the next block, ready for a miner to complete (BIP 22), built by Bitview from the mempool. Its transactions are projected block 0's in its order, as `GET /api/mempool-blocks/0` serves them, every parent before its children. It holds `version`, `previousblockhash`, `transactions` (each with `data`, `txid`, `hash`, `depends`, `fee`, `sigops`, `weight`), `coinbasevalue` (the subsidy plus the transactions' fees), `target`, `bits`, `curtime`, `mintime` (the tip's median time past plus one, raised by BIP 94 and BIP 54 at a retarget's edges, as Bitcoin Core computes it), `height`, `default_witness_commitment` and the rest, the format pools and mining software read. A complete block once a miner adds a coinbase paying `coinbasevalue` and carrying `default_witness_commitment`. Built once per projection of block 0 and dated as the request arrives (`curtime`), always on the current tip: `503` for the moment after a new block, until block 0 is projected on it. Bitcoin Core doesn't validate it first: check it as any template from a third party. Only on mainnet and regtest: 404 elsewhere.\n\n*[BIP 22](https://github.com/bitcoin/bips/blob/master/bip-0022.mediawiki)*")

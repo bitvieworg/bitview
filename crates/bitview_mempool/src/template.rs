@@ -1,12 +1,16 @@
 //! The next block's template (BIP 22): projected block 0 at the tip it extends, built as JSON
-//! by the first request for each projection, each request refreshing only its `curtime`, as
+//! by the first request for each projection, later ones refreshing only its `curtime`, as
 //! Core's `getblocktemplate` reuses its block and refreshes the time. Core isn't asked whether its
 //! block is valid, except by debug builds, which check each published one ([`check`]).
 
 #[cfg(debug_assertions)]
 mod check;
 
-use std::{collections::HashMap, io::Write, sync::Arc};
+use std::{
+    collections::HashMap,
+    io::Write,
+    sync::{Arc, Mutex},
+};
 
 use bitcoin::{
     Block, CompactTarget, Target, WitnessMerkleNode, Wtxid, block::Header, hashes::Hash,
@@ -17,7 +21,7 @@ use bitview_primitives::{Height, Sats, Timestamp, Txid, merkle_root, push_hex, r
 #[cfg(debug_assertions)]
 pub(crate) use check::Checker;
 
-use crate::stores::tx_store::TxRecord;
+use crate::{JsonBody, stores::tx_store::TxRecord};
 
 /// BIP 9 version bits with nothing signaled, as Core sets it with no deployment in progress.
 const VERSION: i32 = 0x2000_0000;
@@ -68,12 +72,13 @@ impl TipFacts {
 
 /// One projection's block 0 as a template, at the tip it was packed at.
 pub(crate) struct Template {
-    /// Undated: `curtime`'s slot holds spaces until [`DatedTemplate::json`] writes a copy's.
-    json: Box<[u8]>,
+    /// The body last served, shared by those still sending it; `curtime`'s slot holds spaces
+    /// until the first.
+    json: Mutex<Arc<[u8]>>,
     /// Where `curtime`'s [`CURTIME_WIDTH`] bytes start in `json`.
     curtime_at: usize,
     mintime: Timestamp,
-    /// `json`'s content hash, its date apart: the date joins it per request.
+    /// The undated bytes' hash: the date joins it in what names a served body.
     hash: u64,
 }
 
@@ -142,38 +147,25 @@ impl Template {
         )
         .expect("writes to memory");
         let hash = tag_hash(&json);
-        Self { json: json.into(), curtime_at, mintime, hash }
+        Self { json: Mutex::new(json.into()), curtime_at, mintime, hash }
     }
 
-    /// The template as a request gets it: dated now, or `mintime` if later.
-    pub fn dated(self: &Arc<Self>) -> DatedTemplate {
-        DatedTemplate { curtime: *Timestamp::now().max(self.mintime), template: Arc::clone(self) }
-    }
-}
-
-/// A template with its date, named before its bytes are copied: a request whose validator
-/// matches costs no copy.
-pub struct DatedTemplate {
-    template: Arc<Template>,
-    curtime: u32,
-}
-
-impl DatedTemplate {
-    /// What names the bytes: the undated bytes' hash with the date.
-    pub fn identity(&self) -> u64 {
+    /// The template as a request gets it, dated now, or `mintime` if later, and what names it:
+    /// the undated bytes' hash with the date. A second's requests share one body: its date is
+    /// written in place, or into a copy while an earlier body is still being sent.
+    pub fn dated(&self) -> JsonBody {
+        let mut json = self.json.lock().unwrap_or_else(|poisoned| poisoned.into_inner());
+        // Read under the lock, so requests waiting for it can't take turns between two dates.
+        let curtime = *Timestamp::now().max(self.mintime);
+        let date = format!("{curtime:>CURTIME_WIDTH$}");
+        let slot = self.curtime_at..self.curtime_at + CURTIME_WIDTH;
+        if json[slot.clone()] != *date.as_bytes() {
+            Arc::make_mut(&mut json)[slot].copy_from_slice(date.as_bytes());
+        }
         let mut identity = [0; 12];
-        identity[..8].copy_from_slice(&self.template.hash.to_le_bytes());
-        identity[8..].copy_from_slice(&self.curtime.to_le_bytes());
-        tag_hash(&identity)
-    }
-
-    /// The stored bytes copied, the date written into `curtime`'s slot.
-    pub fn json(&self) -> Vec<u8> {
-        let Template { json, curtime_at, .. } = &*self.template;
-        let mut json = json.to_vec();
-        let slot = &mut json[*curtime_at..][..CURTIME_WIDTH];
-        write!(&mut *slot, "{:>CURTIME_WIDTH$}", self.curtime).expect("a u32 fits its slot");
-        json
+        identity[..8].copy_from_slice(&self.hash.to_le_bytes());
+        identity[8..].copy_from_slice(&curtime.to_le_bytes());
+        (Arc::clone(&json), tag_hash(&identity))
     }
 }
 

@@ -110,7 +110,8 @@ impl AppState {
 
     /// Mempool answers built on a worker (replacements, the block template, and
     /// `/api/v1/transaction-times`): no chain admission gate, and one grown large shares the
-    /// chain's body budget.
+    /// chain's body budget. Nothing bounds how many build at once, so a large one is a body the
+    /// pool shares, never a request's own copy.
     #[cfg(feature = "full-api")]
     pub fn mempool(&self) -> Gate<'_> {
         Gate {

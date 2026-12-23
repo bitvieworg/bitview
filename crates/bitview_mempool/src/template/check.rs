@@ -78,7 +78,7 @@ impl Checker {
 /// block, are logged as errors for each template, and checking goes on.
 fn judged_by_core(template: &Arc<Template>, client: &Client) -> bool {
     let started = Instant::now();
-    let json = template.dated().json();
+    let (json, _) = template.dated();
     let template: BlockTemplate = match serde_json::from_slice(&json) {
         Ok(template) => template,
         Err(reason) => {
