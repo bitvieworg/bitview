@@ -31,6 +31,8 @@ All notable changes to Bitview will be documented in this file.
 - `/api/v1/cpfp/{txid}` lists a confirmed transaction's ancestors in the order it had in the mempool, and no longer in the
   block's.
 - A P2SH input that pushes no redeem script has no `inner_redeemscript_asm`, as on mempool.space: it had an empty one.
+- `/api/deployments` is empty on testnet, signet and regtest: it gave mainnet's soft forks, with heights and thresholds
+  that aren't theirs.
 
 ## [v2026.12.3](https://github.com/bitvieworg/bitview/releases/tag/v2026.12.3) - 2026-12-24
 
