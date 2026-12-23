@@ -2,16 +2,19 @@ use std::ops::Range;
 
 use bitview_compute::write_locked;
 use bitview_plugin_indexer::{BlockCounterVecs, Indexer};
-use bitview_primitives::{Bytes32, Count};
-use bitview_traversable::Traversable;
+use bitview_plugin_mappings::{HeightOfVec, Vecs as MappingsVecs};
+use bitview_primitives::{Bytes32, Count, TxOutIndex};
+use bitview_traversable::{Compact, Traversable};
 use bitview_vecs::{
-    CumulativeRolling, IndexSources, LazyWindowStartVec, PerBlockCumulativeRolling, counter_group,
+    CumulativeRolling, LazyWindowStartVec, PerBlockCumulativeRolling, counter_group,
     shapes::Windows,
 };
 use bitview_error::Result;
 use bitview_exit::Exit;
 use bitview_primitives::{Height, Version, Weight32};
-use vecdb::{AnyVec, Database, ReadableVec, Rw, StorageMode, VecIndex};
+use vecdb::{
+    AnyVec, Database, ImportableVec, PcoVec, ReadableVec, Rw, StorageMode, UnaryTransform, VecIndex, WritableVec,
+};
 
 /// What inputs reveal when they spend: signatures, keys, scripts, how old the coins are.
 #[derive(Traversable)]
@@ -19,7 +22,7 @@ pub(crate) struct Counts<M: StorageMode = Rw> {
     #[traversable(flatten)]
     revealed: Revealed<M>,
     #[traversable(flatten)]
-    ages: SpendAges<M>,
+    pub(crate) ages: SpendAges<M>,
     /// Coinbase transactions with a witness.
     #[traversable(lead = "Coinbase inputs with a witness.")]
     coinbase_witness: CumulativeRolling<Count, M>,
@@ -43,17 +46,17 @@ impl Counts {
     pub(crate) fn import(
         db: &Database,
         version: Version,
-        indexes: &IndexSources,
+        mappings: &MappingsVecs,
         window_starts: &Windows<&LazyWindowStartVec>,
     ) -> Result<Self> {
         Ok(Self {
-            revealed: Revealed::import(db, version, indexes, window_starts)?,
-            ages: SpendAges::import(db, version, indexes, window_starts)?,
+            revealed: Revealed::import(db, version, mappings, window_starts)?,
+            ages: SpendAges::import(db, version, mappings, window_starts)?,
             coinbase_witness: CumulativeRolling::import(
                 db,
                 "coinbase_witness_block_count",
                 version,
-                indexes,
+                mappings,
                 window_starts,
             )?,
         })
@@ -266,13 +269,32 @@ fn compute_coinbase_witness(
     write_locked([total.stored_mut()], exit)
 }
 
-/// How young the coins spent were, which the spends walk fills a block at a time.
+/// How old the coins spent were, which the spends walk fills a block at a time.
 #[derive(Traversable)]
 pub(crate) struct SpendAges<M: StorageMode = Rw> {
     /// Inputs by how many blocks before them the output they spend was created.
     spent_within: SpentWithin<M>,
     #[traversable(lead = "Inputs spending an output made in the same block.")]
     same_block: PerBlockCumulativeRolling<Count, M>,
+    /// The oldest output each block spends, the first created of them; null for a block that
+    /// spends nothing.
+    // Stored as `u64::MAX` for a block that spends nothing.
+    #[traversable(lead = "Oldest spent output: the first created of those each block spends.")]
+    pub(crate) oldest_output: Compact<PcoVec<Height, TxOutIndex>, Option<TxOutIndex>, M>,
+    /// Height of the block that created the oldest output each block spends: when its oldest
+    /// coin last moved, or was mined. Null for a block that spends nothing.
+    #[traversable(lead = "Oldest spent output height: the block in which the oldest coin each block spends last moved.")]
+    oldest_output_height: HeightOfVec<Height, TxOutIndex>,
+}
+
+/// Reads the marker of a block that spends nothing as none.
+struct NoneAtCoinbase;
+
+impl UnaryTransform<TxOutIndex, Option<TxOutIndex>> for NoneAtCoinbase {
+    #[inline]
+    fn apply(output: TxOutIndex) -> Option<TxOutIndex> {
+        (output != TxOutIndex::COINBASE).then_some(output)
+    }
 }
 
 #[derive(Traversable)]
@@ -294,16 +316,22 @@ impl SpendAges {
     fn import(
         db: &Database,
         version: Version,
-        indexes: &IndexSources,
+        mappings: &MappingsVecs,
         window_starts: &Windows<&LazyWindowStartVec>,
     ) -> Result<Self> {
         let count = |name: &str| {
-            PerBlockCumulativeRolling::import(db, name, version, indexes, window_starts)
+            PerBlockCumulativeRolling::import(db, name, version, mappings, window_starts)
         };
         let within = |blocks: u32| {
             let unit = if blocks == 1 { "block" } else { "blocks" };
             count(&format!("within_{blocks}_{unit}_spent_utxo_count"))
         };
+        let oldest_output = Compact::named_with::<NoneAtCoinbase>(
+            PcoVec::import(db, "oldest_spent_txout_index", version)?,
+            "oldest_spent_txout_index",
+        );
+        let oldest_output_height =
+            HeightOfVec::new("oldest_spent_txout_height", oldest_output.view(), &mappings.output_heights);
         let [_1_block, _6_blocks, _144_blocks, _2016_blocks] = Self::AGES.map(within);
         Ok(Self {
             spent_within: SpentWithin {
@@ -313,12 +341,20 @@ impl SpendAges {
                 _2016_blocks: _2016_blocks?,
             },
             same_block: count("same_block_spent_utxo_count")?,
+            oldest_output,
+            oldest_output_height,
         })
     }
 
-    /// Appends one block's pre-aggregated counts: those at most each of [`Self::AGES`] old, and
-    /// those spending an output of the block itself.
-    pub(crate) fn push_counts(&mut self, within: [u64; Self::AGES.len()], same_block: u64) {
+    /// Appends one block's pre-aggregated counts, those at most each of [`Self::AGES`] old and those
+    /// spending an output of the block itself, and the oldest output it spends.
+    pub(crate) fn push_block(
+        &mut self,
+        within: [u64; Self::AGES.len()],
+        same_block: u64,
+        oldest: TxOutIndex,
+    ) {
+        self.oldest_output.push(oldest);
         let w = &mut self.spent_within;
         for (total, count) in [
             &mut w._1_block,

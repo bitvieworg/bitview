@@ -101,6 +101,13 @@ impl AgeRangeId {
         Self::ALL.iter().copied().find(|id| id.name().id == name)
     }
 
+    /// The age the range starts at, as its id spells it: `12y` of `12y_to_15y`, `15y` of
+    /// `over_15y`, `0` of the youngest.
+    pub fn start_name(self) -> &'static str {
+        let id = self.name().id;
+        id.strip_prefix("over_").or_else(|| id.split_once("_to_").map(|(start, _)| start)).unwrap_or("0")
+    }
+
     #[inline]
     pub fn bounds(self) -> &'static Range<usize> {
         &AGE_RANGE_BOUNDS[self.index()]

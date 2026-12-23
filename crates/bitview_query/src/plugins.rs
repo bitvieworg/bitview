@@ -87,6 +87,7 @@ query_plugins! {
     coinflow: bitview_plugin_coinflow::HasCoinflow,
     cointime: bitview_plugin_cointime::HasCointime,
     holders: bitview_plugin_holders::HasHolders,
+    inputs: bitview_plugin_inputs::HasInputs,
     mining: bitview_plugin_mining::HasMining,
     outputs: bitview_plugin_outputs::HasOutputs,
     patoshi: bitview_plugin_patoshi::HasPatoshi,

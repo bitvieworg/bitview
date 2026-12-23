@@ -44,6 +44,8 @@ mod mempool_block;
 mod mempool_txids;
 #[cfg(feature = "full-api")]
 pub(crate) mod mining;
+#[cfg(feature = "full-api")]
+mod old_coins;
 mod openapi;
 #[cfg(feature = "full-api")]
 mod oracle;
@@ -92,6 +94,7 @@ impl ApiRoutes for ApiRouter<AppState> {
             fees::add_routes,
             mempool::add_routes,
             transactions::add_routes,
+            old_coins::add_routes,
             utxo_set::add_routes,
             blindbit::add_routes,
         ]

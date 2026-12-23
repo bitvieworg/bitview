@@ -1167,6 +1167,7 @@ dependencies = [
  "bitview_plugin_cointime",
  "bitview_plugin_holders",
  "bitview_plugin_indexer",
+ "bitview_plugin_inputs",
  "bitview_plugin_mappings",
  "bitview_plugin_mining",
  "bitview_plugin_outputs",

@@ -17,8 +17,8 @@ use bitview_plugin_mappings::HeightOfVec;
 use bitview_primitives::{Count16, TxInIndex, TxOutIndex};
 use bitview_traversable::Traversable;
 use bitview_vecs::{LazyPerSecondWindows, PerBlockFullFromCumulative};
-use bitview_primitives::Version;
-use vecdb::{Database, Rw, StorageMode};
+use bitview_primitives::{Height, Version};
+use vecdb::{Database, ReadableVec, Ro, Rw, StorageMode};
 
 use counts::Counts;
 
@@ -50,4 +50,12 @@ pub struct Vecs<M: StorageMode = Rw> {
     /// a coinbase input.
     #[traversable(lead = "The block each input's coin was born in.")]
     spent_txout_height: HeightOfVec<TxInIndex, TxOutIndex>,
+}
+
+impl Vecs<Ro> {
+    /// The oldest output each block spends, `TxOutIndex::COINBASE` (past every output) for one
+    /// that spends none.
+    pub fn oldest_spent(&self) -> &impl ReadableVec<Height, TxOutIndex> {
+        &*self.counts.ages.oldest_output
+    }
 }
