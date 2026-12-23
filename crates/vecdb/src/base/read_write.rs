@@ -92,11 +92,6 @@ where
 
     #[inline]
     pub fn mut_pushed(&mut self) -> &mut Vec<T> {
-        // Every push lands here: a failed write already stopped the caller with an error.
-        debug_assert!(
-            self.header.check_writable().is_ok(),
-            "vector cannot continue after a failed write"
-        );
         &mut self.pushed.current
     }
 
@@ -166,7 +161,6 @@ where
     /// Empties the vec until written, its change files with it: no rollback brings back the rows
     /// still on disk (a version reset must not resurrect them).
     pub fn reset_base(&mut self) -> Result<()> {
-        self.header.check_writable()?;
         self.pushed.clear();
         self.read_only.stored_len.set(0);
         self.previous_stored_len = 0;

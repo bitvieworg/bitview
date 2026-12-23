@@ -107,7 +107,6 @@ where
     /// The undo record is saved or discarded already: the updated values' previous ones are not
     /// read back.
     fn any_write_checkpoint(&mut self, stamp: Stamp) -> Result<()> {
-        let guard = self.header().begin_write()?;
         self.write_inner(false)?;
         self.update_stamp(stamp);
         self.write_header()?;
@@ -116,7 +115,7 @@ where
             self.holes.save();
             self.updated.previous.clear();
         }
-        guard.finish(Ok(()))
+        Ok(())
     }
 
     fn any_remove_changes_above(&self, stamp: Stamp) -> Result<()> {

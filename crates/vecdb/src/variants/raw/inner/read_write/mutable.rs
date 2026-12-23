@@ -2,6 +2,8 @@
 
 use std::collections::{BTreeMap, BTreeSet};
 
+use bitview_exit::Exit;
+
 use super::{super::RawStrategy, ReadWriteRawVec};
 use crate::{
     AnyStoredVec, Bytes, ChangeCursor, ChangeData, HEADER_OFFSET, ReadWriteBaseVec, Result,
@@ -29,9 +31,9 @@ where
         updated: BTreeMap<usize, T>,
         unread: bool,
     ) -> Result<()> {
-        let guard = self.header().begin_write()?;
+        debug_assert!(Exit::is_locked(), "vecdb write outside the exit lock");
         let region = self.region();
-        let result = if self.base.unread_updates || unread {
+        if self.base.unread_updates || unread {
             // SAFETY: either the importer vouched for its readers
             // (`ImportOptions::with_unread_updates`), or `MutableVec::publish_pending`
             // installed `PublishedPending` so concurrent readers never touch updated slots.
@@ -46,8 +48,7 @@ where
         } else {
             region.write_indexed(updated, Self::SIZE_OF_T, HEADER_OFFSET, S::write_to_slice)
         }
-        .map_err(Into::into);
-        guard.finish(result)
+        .map_err(Into::into)
     }
 
     /// Serializes the value each index held before its pending update: from `previous` when

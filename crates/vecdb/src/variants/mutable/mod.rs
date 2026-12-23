@@ -191,7 +191,6 @@ where
     #[inline]
     pub(crate) fn delete_at(&mut self, index: usize) {
         self.debug_assert_not_published();
-        self.header().assert_writable();
         if index >= self.vec.len() {
             return;
         }
@@ -202,7 +201,6 @@ where
     #[inline]
     pub(crate) fn fill_first_hole_or_push(&mut self, value: T) -> Result<I> {
         self.debug_assert_not_published();
-        self.header().check_writable()?;
         if let Some(index) = self.mut_holes().pop_first() {
             self.update_at(index, value)?;
             return Ok(I::from(index));
@@ -283,7 +281,6 @@ where
         updates: impl IntoIterator<Item = (I, T)>,
     ) -> Result<BTreeMap<usize, T>> {
         self.debug_assert_not_published();
-        self.header().check_writable()?;
         let updates: BTreeMap<_, _> = updates
             .into_iter()
             .map(|(index, value)| (index.to_usize(), value))
@@ -318,7 +315,6 @@ where
         mut values: impl ExactSizeIterator<Item = T>,
     ) -> Vec<I> {
         self.debug_assert_not_published();
-        self.header().assert_writable();
         let hole_count = self.holes().len().min(values.len());
         let mut indices = Vec::with_capacity(values.len());
         if hole_count > 0 {
@@ -378,7 +374,6 @@ where
     }
 
     fn write_inner(&mut self, preserve_rollback_values: bool) -> Result<bool> {
-        let guard = self.header().begin_write()?;
         let unread = self.has_pending.load(Ordering::Relaxed);
         let mut changed = self.vec.write()?;
 
@@ -431,12 +426,11 @@ where
             self.publish_holes();
         }
 
-        guard.finish(Ok(changed))
+        Ok(changed)
     }
 
     pub(crate) fn update_at(&mut self, index: usize, value: T) -> Result<()> {
         self.debug_assert_not_published();
-        self.header().check_writable()?;
         let stored_len = self.vec.stored_len();
         if index >= stored_len {
             let Some(slot) = self.vec.pushed_mut().get_mut(index - stored_len) else {

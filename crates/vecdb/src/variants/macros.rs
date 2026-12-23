@@ -50,12 +50,13 @@ macro_rules! impl_read_write_storage {
             }
 
             fn write(&mut self) -> $crate::Result<bool> {
-                let guard = self.header().begin_write()?;
-                let result = self.write_pushed();
-                if result.is_ok() {
-                    self.base.unwritten_baseline = false;
-                }
-                guard.finish(result)
+                debug_assert!(
+                    ::bitview_exit::Exit::is_locked(),
+                    "vecdb write outside the exit lock"
+                );
+                let wrote = self.write_pushed()?;
+                self.base.unwritten_baseline = false;
+                Ok(wrote)
             }
 
             fn any_save_changes(&self, stamp: $crate::Stamp) -> $crate::Result<()> {
@@ -105,7 +106,6 @@ macro_rules! impl_read_write_storage {
             }
 
             fn truncate_if_needed_at(&mut self, index: usize) -> $crate::Result<()> {
-                self.header().check_writable()?;
                 self.with_cache_update(index, |this| {
                     if this.base.truncate_pushed(index) {
                         this.base.stored_len.set(index);
@@ -115,13 +115,15 @@ macro_rules! impl_read_write_storage {
             }
 
             fn reset(&mut self) -> $crate::Result<()> {
-                let guard = self.header().begin_write()?;
-                let result = self.with_cache_update(0, |this| {
+                debug_assert!(
+                    ::bitview_exit::Exit::is_locked(),
+                    "vecdb reset outside the exit lock"
+                );
+                self.with_cache_update(0, |this| {
                     this.base.truncate_pushed(0);
                     this.base.stored_len.set(0);
                     this.base.reset_base()
-                });
-                guard.finish(result)
+                })
             }
 
             fn is_dirty(&self) -> bool {
@@ -131,7 +133,6 @@ macro_rules! impl_read_write_storage {
             }
 
             fn rollback(&mut self) -> $crate::Result<()> {
-                self.header().check_writable()?;
                 let bytes = self.base.read_current_change_file()?;
                 let change = $crate::ReadWriteBaseVec::<I, T>::parse_change_data::<S>(
                     &mut $crate::ChangeCursor::new(&bytes),
@@ -147,7 +148,6 @@ macro_rules! impl_read_write_storage {
             }
 
             fn save_rollback_state(&mut self) {
-                self.header().assert_writable();
                 self.base.save_prev_for_rollback();
             }
         }
@@ -183,8 +183,8 @@ macro_rules! impl_read_write_storage {
                 })
             }
 
-            /// Flushes any staged `pushed` rows, then runs `write_inner` inside the header write
-            /// guard and clears `unwritten_baseline` on success.
+            /// Flushes any staged `pushed` rows, then runs `write_inner` and clears
+            /// `unwritten_baseline`.
             #[inline]
             pub(super) fn write_direct(
                 &mut self,
@@ -195,12 +195,9 @@ macro_rules! impl_read_write_storage {
                 } else {
                     false
                 };
-                let guard = $crate::AnyStoredVec::header(self).begin_write()?;
-                let result = write_inner(self);
-                if result.is_ok() {
-                    self.base.unwritten_baseline = false;
-                }
-                guard.finish(result.map(|wrote| flushed || wrote))
+                let wrote = write_inner(self)?;
+                self.base.unwritten_baseline = false;
+                Ok(flushed || wrote)
             }
         }
     };

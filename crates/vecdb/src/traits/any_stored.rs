@@ -61,11 +61,9 @@ pub trait AnyStoredVec: AnyVec {
     /// Writes the data, then the header with its new stamp.
     #[inline]
     fn stamped_write(&mut self, stamp: Stamp) -> Result<()> {
-        let guard = self.header().begin_write()?;
         self.write()?;
         self.update_stamp(stamp);
-        self.write_header()?;
-        guard.finish(Ok(()))
+        self.write_header()
     }
 
     /// Saves the undo record at `stamp` of everything since the last checkpoint. Only called
@@ -93,12 +91,10 @@ pub trait AnyStoredVec: AnyVec {
         if !with_changes {
             self.any_remove_changes_above(self.stamp())?;
         }
-        let guard = self.header().begin_write()?;
         if with_changes && self.saved_stamped_changes() > 0 {
             self.any_save_changes(stamp)?;
         }
-        self.any_write_checkpoint(stamp)?;
-        guard.finish(Ok(()))
+        self.any_write_checkpoint(stamp)
     }
 
     /// Removes this vector's storage regions from the database.

@@ -75,7 +75,6 @@ where
     /// write persists the restored state; until then read-only clones see the reduced length over
     /// the written bytes (see [`StoredVec::read_only_clone`](crate::StoredVec::read_only_clone)).
     fn rollback_before(&mut self, stamp: Stamp) -> Result<Stamp> {
-        self.header().check_writable()?;
         let files = self.find_rollback_files()?;
 
         // Walk change files newest-first. Each rollback decrements the vec
