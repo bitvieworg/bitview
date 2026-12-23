@@ -3,6 +3,7 @@
 // pool, fact by fact, and what isn't.
 import * as data from "./data.js";
 import { flow } from "./flow.js";
+import { namedPools } from "/assets/pools/names.js";
 import { POOLS } from "/assets/pools/places.js";
 import { apartOf, blocksOf, evidence, kinds, listed, mates, partOf, placesOf, read, reading, templatesOf, under, whose } from "./groups.js";
 import { audit, faces, matchText, part, signed } from "./parts.js";
@@ -44,10 +45,24 @@ function skyline(/** @type {any[]} */ found) {
 
 /** What each pool says of itself and what is reported of it, each fact with its source, kept beside the page until the server holds it. (Where it is based is assets/pools/places.js's, for every page.) */
 const profile = (/** @type {string} */ slug) => data.get("/miners/pools.json").then((all) => all[slug] ?? {});
+/**
+ * A pool's changes of name, as its history tells them: on the day it announced one, or that of the last block it signed with the old name.
+ * @returns {Promise<{ date: string, text: string, source?: string }[]>}
+ */
+const renamed = async (/** @type {string} */ slug) => {
+  const pool = (await namedPools()).get(slug), former = pool?.former_names ?? [];
+  const told = await Promise.all(former.map(async ({ name, last_height, announced }, i) => {
+    if (announced) return { date: announced.date, text: `${name} is renamed ${former[i + 1]?.name ?? pool?.name}.`, source: announced.source };
+    const [time] = await data.byHeight("timestamp", last_height, last_height + 1);
+    // (None on a server whose first sync hasn't come that far.)
+    return time === undefined ? null : { date: new Date(time * 1000).toISOString().slice(0, 10), text: `Signs a block as ${name} for the last time: ${grouped(last_height)}.` };
+  }));
+  return told.filter((x) => x !== null);
+};
 /** @typedef {{ value: string, source?: string, date?: string } | null | undefined} Told a fact someone published, or nothing */
 
 export async function pool(/** @type {HTMLElement} */ app, /** @type {string} */ slug) {
-  let [p, frames, r, tip, told] = await Promise.all([data.pool(slug), read(), data.runs(slug), data.get("/api/blocks/tip/height"), profile(slug), faces()]);
+  let [p, frames, r, tip, told, renames] = await Promise.all([data.pool(slug), read(), data.runs(slug), data.get("/api/blocks/tip/height"), profile(slug), renamed(slug), faces()]);
   let key = "1w", newest = p.found[0]?.height ?? 0;
   const { office, began } = POOLS[slug] ?? {}, f = poolFacts(p), current = () => /** @type {Frame} */ (frames.find((x) => x.key === key)), say = el("h1", { className: "finding" }), flowHost = el("div", {}), shareHost = el("div", {}), paidHost = el("div", {}), against = el("div", {});
   const figure = flow(flowHost, current, slug), a = audit(p.found);
@@ -82,7 +97,7 @@ export async function pool(/** @type {HTMLElement} */ app, /** @type {string} */
   };
   const h2 = (/** @type {(string | Node)[]} */ ...kids) => el("h2", {}, ...kids), lower = (/** @type {string} */ text) => text.replace(/\.$/, "");
   /** @type {{ date: string, text: string, source?: string }[]} */
-  const story = told.history ?? [];
+  const story = [...(told.history ?? []), ...renames].sort((a, b) => (a.date < b.date ? -1 : 1));
   app.replaceChildren(
     el("header", { className: "bar" }, brand(true)),
     el("main", { className: "pool" },

@@ -7,6 +7,7 @@ import { choices } from "./choices.js";
 import { lists } from "./lists.js";
 import { half } from "./half.js";
 import { months } from "./months.js";
+import { namedPools, poolNames } from "/assets/pools/names.js";
 import { order, weeks } from "./order.js";
 import { pays, unclaimed } from "./money.js";
 import { faces, later, near } from "./parts.js";
@@ -40,6 +41,8 @@ function directory(/** @type {data.Pool[]} */ pools, /** @type {() => Promise<Aw
   const list = el("ol", { className: "pools" }), find = el("input", { type: "search", placeholder: `Find one of ${pools.length} pools`, ariaLabel: "Find a pool", autocomplete: "off" });
   /** @type {Map<string, { first: number, last: number }>} */
   const spans = new Map();
+  /** The names a pool had before, once read. @type {(slug: string) => string[]} */
+  let formerly = () => [];
   // (The largest fifteen, until a press asks for them all; a search looks through every one.)
   const FEW = 15;
   let count = 1, order = "blocks", most = history.state?.all ? Infinity : FEW;
@@ -55,12 +58,13 @@ function directory(/** @type {data.Pool[]} */ pools, /** @type {() => Promise<Aw
   pick.ariaLabel = "Order";
   function draw() {
     const q = find.value.trim().toLowerCase(), first = (/** @type {data.Pool} */ p) => spans.get(p.slug)?.first ?? Infinity;
-    const rows = pools.filter((p) => p.name.toLowerCase().includes(q)).sort((a, b) => (order === "name" ? a.name.localeCompare(b.name) : (order === "first" && first(a) - first(b)) || b.blocks - a.blocks));
+    const was = (/** @type {data.Pool} */ p) => (p.name.toLowerCase().includes(q) ? undefined : formerly(p.slug).find((name) => name.toLowerCase().includes(q)));
+    const rows = pools.filter((p) => p.name.toLowerCase().includes(q) || was(p)).sort((a, b) => (order === "name" ? a.name.localeCompare(b.name) : (order === "first" && first(a) - first(b)) || b.blocks - a.blocks));
     every.hidden = Boolean(q) || rows.length <= most;
     list.replaceChildren(...rows.slice(0, q ? Infinity : most).map((p) => {
       // (Still at it: a block this month or last, as this one may have only begun.)
-      const span = spans.get(p.slug), alive = span && span.last >= count - 2;
-      return el("li", {}, el("a", { href: poolHref(p.slug) }, logo(p.slug, p.name), el("span", { className: "name" }, p.name),
+      const span = spans.get(p.slug), old = was(p), alive = span && span.last >= count - 2;
+      return el("li", {}, el("a", { href: poolHref(p.slug) }, logo(p.slug, p.name), el("span", { className: "name" }, old ? `${p.name}, once ${old}` : p.name),
         el("span", { className: `life${alive ? " alive" : ""}`, title: span ? `${monthYear(data.monthDate(span.first))} to ${alive ? "today" : monthYear(data.monthDate(span.last))}` : null }, span && el("i", { style: { left: `${(span.first / count) * 100}%`, width: `max(3px, ${((span.last - span.first + 1) / count) * 100}%)` } })),
         el("b", {}, short(p.blocks))));
     }));
@@ -68,7 +72,9 @@ function directory(/** @type {data.Pool[]} */ pools, /** @type {() => Promise<Aw
   }
   find.addEventListener("input", draw);
   draw();
-  near(list, "100% 0px").then(read).then(({ total, pools: found }) => {
+  const close = near(list, "100% 0px");
+  close.then(namedPools).then((named) => ((formerly = (slug) => (named.get(slug)?.former_names ?? []).map(({ name }) => name)), draw()), console.error);
+  close.then(read).then(({ total, pools: found }) => {
     count = total.length;
     for (const [slug, months] of found) spans.set(slug, { first: months.findIndex((n) => n > 0), last: months.findLastIndex((n) => n > 0) });
     draw();
@@ -147,7 +153,7 @@ export async function main(/** @type {HTMLElement} */ app) {
   const finished = () => monthly().then(data.finished);
   /** @type {Promise<ReturnType<typeof months>> | undefined} */
   let drawn;
-  const byMonth = () => (drawn ??= finished().then((m) => months(m, names)).catch((error) => ((drawn = undefined), Promise.reject(error))));
+  const byMonth = () => (drawn ??= Promise.all([finished(), poolNames()]).then(([m, nameOf]) => months(m, nameOf)).catch((error) => ((drawn = undefined), Promise.reject(error))));
   const shareOf = (/** @type {string} */ slug) => frames[1].pools.find((p) => p.slug === slug)?.share ?? 0;
   /** Draws the counts. What the keyboard is on is drawn anew with them: the link that takes its place takes its focus. */
   const count = () => {
@@ -168,8 +174,8 @@ export async function main(/** @type {HTMLElement} */ app) {
       part(later(pays)),
       part(later(() => finished().then((m) => lists(m, frames[1])))),
       part(later(ocean)),
-      part(el("h2", {}, "A pool decides what goes in its blocks."), later(() => choices(frames[2], frames[3], names))),
-      el("section", { id: "unclaimed" }, later(() => unclaimed(names))),
+      part(el("h2", {}, "A pool decides what goes in its blocks."), later(() => choices(frames[2], frames[3]))),
+      el("section", { id: "unclaimed" }, later(unclaimed)),
       el("section", { id: "all" }, el("h2", {}, `${grouped(all.length)} pools have found a block.`), directory(all, monthly)),
     ),
   );

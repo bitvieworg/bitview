@@ -35,6 +35,7 @@
     <link rel="preload" href="/assets/fonts/InstrumentSerif-Italic.woff2" as="font" type="font/woff2" crossorigin />
     <!-- modules -->
     <link rel="modulepreload" fetchpriority="low" href="/assets/pools/logos.js" />
+    <link rel="modulepreload" fetchpriority="low" href="/assets/pools/names.js" />
     <link rel="modulepreload" fetchpriority="low" href="/assets/read.js" />
     <!-- /modules -->
     <style>
@@ -1347,6 +1348,7 @@
     <script type="module">
       // @ts-check
       import { LOGOS, logo as poolLogo } from "/assets/pools/logos.js";
+      import { poolNames } from "/assets/pools/names.js";
       import { failed, json as asked } from "/assets/read.js";
       const $ = (/** @type {string} */ id) => /** @type {HTMLElement} */ (document.getElementById(id));
       const DAY = 86_400_000, GENESIS = "2009-01-03";
@@ -1378,8 +1380,8 @@
 
       /** @typedef {{ height: number, day: string, at: number, pool: string, time?: number, nth?: number, ever?: number }} Block */
 
-      const names = new Map([["unknown", "Unknown"]]);
-      const name = (/** @type {string} */ slug) => names.get(slug) ?? slug;
+      /** What a pool was called at a height: a day's or a year's last block for theirs, so one that saw a new name says the new; on a day's page, the pool's own last. @type {import("/assets/pools/names.js").NameOf} */
+      let name = (slug) => slug;
       // One element with its picture as background, by a rule per pool: an img per tile made a year's layout and paint slower.
       const logoRules = /** @type {CSSStyleSheet} */ (document.head.appendChild(document.createElement("style")).sheet);
       /** @type {Set<string>} */
@@ -1565,8 +1567,9 @@
         const known = again || !fresh(key) ? undefined : kept.get(key);
         if (again ? loaded !== key : !known) placeholder();
         try {
-          const [{ read, at: asked }] = await Promise.all([known ?? fetchView(key, signal), poolNames()]);
+          const [{ read, at: asked }, named] = await Promise.all([known ?? fetchView(key, signal), poolNames()]);
           if (signal.aborted) return;
+          name = named;
           const focused = again ? /** @type {HTMLElement | null} */ (document.activeElement?.closest("[data-date], [data-leader], [data-note], [data-height]") ?? null) : null;
           if (at.view === "year") drawYear(/** @type {Year} */ (read));
           else drawDay(/** @type {Block[]} */ (read));
@@ -1600,15 +1603,15 @@
         if (kept.size > 6) kept.delete(/** @type {string} */ (kept.keys().next().value));
         return view;
       }
-      /** @typedef {{ total: number, pools: string[], count: number }} Day a day's blocks, its leading pools (by name on a tie) and each one's count
+      /** @typedef {{ total: number, last: number, pools: string[], count: number }} Day a day's blocks, the last one's height, its leading pools (by name on a tie) and each one's count
        * @typedef {{ days: Map<string, Day>, blocks: number, halvings: { epoch: number, height: number, day: string }[], share: Map<string, number> }} Year */
       /** A year's days as the server counts them; only a tied day's blocks are read, for its other leaders. @returns {Promise<Year>} */
       async function yearOf(/** @type {number} */ y, /** @type {AbortSignal} */ signal) {
         const from = `${y}-01-01` < GENESIS ? GENESIS : `${y}-01-01`, to = `${y + 1}-01-01`;
-        const query = new URLSearchParams({ series: "date,block_count,top_pool,top_1_pools_block_count,top_2_pools_block_count", index: "day1", start: from, end: to });
+        const query = new URLSearchParams({ series: "date,block_count,block_count_cumulative,top_pool,top_1_pools_block_count,top_2_pools_block_count", index: "day1", start: from, end: to });
         // Each halving epoch's first block, the halving that began it (epoch 0 began at genesis).
         const epochs = new URLSearchParams({ series: "halving_epoch,first_height,timestamp", index: "halving_epoch", start: "1" });
-        const [[dates, totals, tops, firsts, seconds], [numbers, heights, times]] = /** @type {{ data: any[] }[][]} */ (await Promise.all([json(`/api/series/bulk?${query}`, signal), json(`/api/series/bulk?${epochs}`, signal)]));
+        const [[dates, totals, ends, tops, firsts, seconds], [numbers, heights, times]] = /** @type {{ data: any[] }[][]} */ (await Promise.all([json(`/api/series/bulk?${query}`, signal), json(`/api/series/bulk?${epochs}`, signal)]));
         const halvings = numbers.data.map((epoch, i) => ({ epoch, height: heights.data[i], day: iso(times.data[i] * 1000) })).filter(({ day }) => day >= from && day < to);
         /** @type {Map<string, Day>} */
         const days = new Map(), tied = [];
@@ -1617,7 +1620,7 @@
           const total = totals.data[i] ?? 0, count = firsts.data[i] ?? 0;
           if (!total) return;
           blocks += total;
-          days.set(date, { total, pools: count ? [tops.data[i]] : [], count });
+          days.set(date, { total, last: ends.data[i] - 1, pools: count ? [tops.data[i]] : [], count });
           // (A day is tied exactly when its two largest pools found twice the largest's count.)
           if (count && seconds.data[i] === 2 * count) tied.push(date);
         });
@@ -1642,16 +1645,6 @@
           thatDay.set(block.pool, (thatDay.get(block.pool) ?? 0) + 1);
           return { ...block, nth: thatDay.get(block.pool), ever: /** @type {number[]} */ (ever.get(block.pool))[i] };
         });
-      }
-      let namesLoaded = /** @type {Promise<void> | null} */ (null);
-      function poolNames() {
-        namesLoaded ??= json("/api/v1/mining/pools", new AbortController().signal).then((pools) => {
-          for (const pool of pools) names.set(pool.slug, pool.name);
-        }, (error) => {
-          namesLoaded = null;
-          throw error;
-        });
-        return namesLoaded;
       }
       // A block's time can fall a little before it's found: a year is read again until an hour after it ends.
       const settles = () => (at.view === "year" ? Date.UTC(year() + 1, 0, 1) : Date.parse(`${shift(at.date, 1)}T00:00:00Z`)) + 3_600_000;
@@ -1697,7 +1690,8 @@
         }
       }
 
-      /** @typedef {{ day: string, months: HTMLElement, notes: { when: string, text: string, open?: string, key?: string }[], pairs: [string, string][], leaders: { pool: string, label: string, share: number }[] }} Drawn
+      /** @typedef {{ pool: string, name: string, label: string, share: number }} Leader */
+      /** @typedef {{ day: string, months: HTMLElement, notes: { when: string, text: string, open?: string, key?: string }[], pairs: [string, string][], leaders: Leader[] }} Drawn
        * @type {WeakMap<Year, Drawn>} */
       const drawnYears = new WeakMap();
       function showYear(/** @type {Drawn} */ { months, notes, pairs, leaders }) {
@@ -1737,7 +1731,7 @@
           for (let i = 0; i < offset; i++) days.append(Object.assign(document.createElement("span"), { className: "gap" }));
           for (let d = 1; d <= length; d++) {
             const date = iso(Date.UTC(y, month, d)), outside = date > now || date < GENESIS;
-            const lead = counted?.days.get(date) ?? { total: 0, pools: [], count: 0 };
+            const lead = counted?.days.get(date) ?? { total: 0, last: 0, pools: [], count: 0 };
             if (lead.total) leads.set(date, lead);
             const tile = Object.assign(document.createElement("button"), { type: "button", className: `day${date === now ? " today" : ""}`, disabled: outside || !counted, tabIndex: -1 });
             tile.dataset.date = date;
@@ -1747,7 +1741,7 @@
               for (const pool of lead.pools) led.set(pool, (led.get(pool) ?? 0) + 1);
               leaderOf.set(date, lead.pools);
               tile.dataset.pool = lead.pools.join(" ");
-              tile.dataset.tip = `${when}${date === now ? " (so far)" : ""}\n${lead.pools.map(name).join(" and ")}: ${lead.count} of ${lead.total} blocks${lead.pools.length > 1 ? " each, tied" : ""}`;
+              tile.dataset.tip = `${when}${date === now ? " (so far)" : ""}\n${lead.pools.map((pool) => name(pool, lead.last)).join(" and ")}: ${lead.count} of ${lead.total} blocks${lead.pools.length > 1 ? " each, tied" : ""}`;
               tile.classList.toggle("tied", lead.pools.length > 1);
               tile.style.setProperty("--won", (lead.count / lead.total).toFixed(3));
               tile.append(...lead.pools.slice(0, 2).map(logo));
@@ -1768,7 +1762,7 @@
           const date = /** @type {HTMLElement} */ (tile).dataset.date ?? "";
           tile.classList.toggle("noted", noted.has(date));
         }
-        const { share } = counted;
+        const { share } = counted, yearEnd = [...counted.days.values()].at(-1)?.last;
         const daysLed = [...led.values()].reduce((a, b) => a + b, 0) || 1;
         /** @type {Drawn} */
         const made = {
@@ -1776,7 +1770,7 @@
           months,
           notes: notes.map((note) => ({ ...note, when: shortDate(note.date), open: note.date })),
           pairs: [["Blocks", grouped(counted.blocks)], ["Day leaders", grouped(led.size)]],
-          leaders: [...led].sort((a, b) => b[1] - a[1] || (share.get(b[0]) ?? 0) - (share.get(a[0]) ?? 0)).slice(0, 12).map(([pool, days]) => ({ pool, share: days / daysLed, label: `${days} ${days === 1 ? "day" : "days"} · ${((share.get(pool) ?? 0) * 100).toFixed(1)}% of blocks` })),
+          leaders: [...led].sort((a, b) => b[1] - a[1] || (share.get(b[0]) ?? 0) - (share.get(a[0]) ?? 0)).slice(0, 12).map(([pool, days]) => ({ pool, name: name(pool, yearEnd), share: days / daysLed, label: `${days} ${days === 1 ? "day" : "days"} · ${((share.get(pool) ?? 0) * 100).toFixed(1)}% of blocks` })),
         };
         drawnYears.set(counted, made);
         showYear(made);
@@ -1813,11 +1807,11 @@
         if (best && best.days > 1) {
           const first = best.start === `${y}-01-01` && y > 2009, last = best.end === `${y}-12-31`;
           const text = first && last ? "led every day of the year" : first ? `led the year's first ${best.days} days, to ${shortDate(best.end)}` : last ? `led the year's last ${best.days} days` : `led ${best.days} days in a row, to ${shortDate(best.end)}`;
-          notes.push({ key: "run", date: best.start, text: `${name(best.pool)} ${text}` });
+          notes.push({ key: "run", date: best.start, text: `${name(best.pool, leads.get(best.end)?.last)} ${text}` });
         }
-        let biggest = { date: "", pools: /** @type {string[]} */ ([]), count: 0, total: 0 };
-        for (const [date, lead] of leads) if (lead.count > biggest.count) biggest = { date, pools: lead.pools, count: lead.count, total: lead.total };
-        if (biggest.count) notes.push({ key: "most", date: biggest.date, text: `The most by one pool in a day: ${biggest.pools.map(name).join(" and ")}, ${biggest.count} of ${biggest.total} blocks${biggest.pools.length > 1 ? " each" : ""}` });
+        let biggest = { date: "", pools: /** @type {string[]} */ ([]), count: 0, total: 0, last: 0 };
+        for (const [date, lead] of leads) if (lead.count > biggest.count) biggest = { date, ...lead };
+        if (biggest.count) notes.push({ key: "most", date: biggest.date, text: `The most by one pool in a day: ${biggest.pools.map((pool) => name(pool, biggest.last)).join(" and ")}, ${biggest.count} of ${biggest.total} blocks${biggest.pools.length > 1 ? " each" : ""}` });
         return notes.sort((a, b) => (a.date < b.date ? -1 : a.date > b.date ? 1 : 0));
       }
       /** @param {{ when: string, text: string, open?: string, key?: string }[]} notes */
@@ -1841,17 +1835,17 @@
       }
 
       let picked = "";
-      function drawLeaders(/** @type {{ pool: string, label: string, share: number }[]} */ leaders) {
+      function drawLeaders(/** @type {Leader[]} */ leaders) {
         const light = (/** @type {string} */ pool) => {
           $("view").classList.toggle("lit", Boolean(pool));
           for (const mark of $("view").querySelectorAll("[data-pool]")) mark.classList.toggle("led", Boolean(pool) && (/** @type {HTMLElement} */ (mark).dataset.pool ?? "").split(" ").includes(pool));
         };
-        $("leaders").replaceChildren(...leaders.map(({ pool, label, share }) => {
+        $("leaders").replaceChildren(...leaders.map(({ pool, name, label, share }) => {
           const item = document.createElement("li"), button = Object.assign(document.createElement("button"), { type: "button" });
           button.dataset.leader = pool;
           button.style.setProperty("--share", `${(share * 100).toFixed(2)}%`);
           button.setAttribute("aria-pressed", String(pool === picked));
-          button.append(logo(pool), Object.assign(document.createElement("b"), { textContent: name(pool) }), document.createElement("i"), Object.assign(document.createElement("small"), { textContent: CARD === undefined ? label : label.split(" · ")[0] }));
+          button.append(logo(pool), Object.assign(document.createElement("b"), { textContent: name }), document.createElement("i"), Object.assign(document.createElement("small"), { textContent: CARD === undefined ? label : label.split(" · ")[0] }));
           button.addEventListener("pointerenter", (event) => event.pointerType === "mouse" && light(pool));
           button.addEventListener("pointerleave", (event) => event.pointerType === "mouse" && light(picked));
           button.addEventListener("click", () => {
@@ -1914,7 +1908,7 @@
         const arc = longest ? `<path class="wait" d="M${point(longest.after.at, inner - 12)} A${inner - 12},${inner - 12} 0 ${longest.gap > 43_200 ? 1 : 0} 1 ${point(longest.block.at, inner - 12)}"/>` : "";
         const ticks = blocks.map((block) => {
           const [x1, y1] = point(block.at, inner).split(","), [x2, y2] = point(block.at, outer).split(",");
-          const tip = `Block ${grouped(block.height)}\n${name(block.pool)}, its ${ordinal(/** @type {number} */ (block.nth))} that day and ${ordinal(/** @type {number} */ (block.ever))} ever\nOn the chain at ${clock(block.at)} UTC`;
+          const tip = `Block ${grouped(block.height)}\n${name(block.pool, block.height)}, its ${ordinal(/** @type {number} */ (block.nth))} that day and ${ordinal(/** @type {number} */ (block.ever))} ever\nOn the chain at ${clock(block.at)} UTC`;
           return `<g data-tip="${escape(tip)}" data-pool="${escape(block.pool)}"><line class="hit" x1="${x1}" y1="${y1}" x2="${x2}" y2="${y2}"/><line class="tick" x1="${x1}" y1="${y1}" x2="${x2}" y2="${y2}"/></g>`;
         }).join("");
         const dial = Object.assign(document.createElement("div"), { className: "dial" });
@@ -1930,13 +1924,13 @@
           tile.dataset.height = String(block.height);
           const minerAt = /** @type {number} */ (block.time), minerDay = new Date(minerAt * 1000).toISOString().slice(0, 10);
           const wrote = Math.floor(minerAt / 60) === Math.floor(block.at / 60) ? time : `${minerDay === block.day ? "" : `${shortDate(minerDay)} `}${clock(minerAt)}`;
-          tile.dataset.tip = `Block ${grouped(block.height)}\n${block.pool === "unknown" ? "Unknown pools'" : `${name(block.pool)}'s`} ${ordinal(/** @type {number} */ (block.nth))} that day, ${ordinal(/** @type {number} */ (block.ever))} ever\n${wrote === time ? `At ${time} UTC` : `At ${time} UTC by the chain's clock, ${wrote} by its miner's`}`;
+          tile.dataset.tip = `Block ${grouped(block.height)}\n${block.pool === "unknown" ? "Unknown pools'" : `${name(block.pool, block.height)}'s`} ${ordinal(/** @type {number} */ (block.nth))} that day, ${ordinal(/** @type {number} */ (block.ever))} ever\n${wrote === time ? `At ${time} UTC` : `At ${time} UTC by the chain's clock, ${wrote} by its miner's`}`;
           tile.setAttribute("aria-label", tile.dataset.tip.replaceAll("\n", ". "));
           tile.append(logo(block.pool), Object.assign(document.createElement("span"), { className: "num", textContent: time }));
           return tile;
         }));
         $("view").replaceChildren(dial, list);
-        drawLeaders(pools.map(({ pool, count }) => ({ pool, share: count / blocks.length, label: `${count} · ${((count / blocks.length) * 100).toFixed(1)}%` })));
+        drawLeaders(pools.map(({ pool, count }) => ({ pool, name: name(pool, blocks.findLast((block) => block.pool === pool)?.height), share: count / blocks.length, label: `${count} · ${((count / blocks.length) * 100).toFixed(1)}%` })));
       }
 
       load();

@@ -1,5 +1,6 @@
 // @ts-check
 // What a pool decides about the blocks it makes, one question at a time: a bar a pool, largest pools first.
+import { poolNames } from "/assets/pools/names.js";
 import * as data from "./data.js";
 import { el, frameSwitch, grouped, logo, monthYear, pct, poolHref, tint } from "./kit.js";
 
@@ -22,8 +23,8 @@ const QUESTIONS = [
   { key: "anchors", label: "Anchors", ask: "Who takes payments that raise their fee by an anchor?", told: `${WHEN} An anchor is a tiny output left on a payment so that anyone can raise its fee later.`, first: "First to take one", digits: 0, wide: 1 },
 ];
 
-/** @param {import("./data.js").Frame} month @param {import("./data.js").Frame} year @param {Map<string, string>} names */
-export async function choices(month, year, names) {
+/** @param {import("./data.js").Frame} month @param {import("./data.js").Frame} year */
+export async function choices(month, year) {
   const keys = /** @type {(keyof typeof READ)[]} */ (Object.keys(READ)), [pool, ...columns] = await data.bulk(["block_pool", ...keys.map((k) => READ[k].id)], "height", `&start=-${RECENT + 1}`);
   /** @type {Map<string, { blocks: number, did: Record<string, number> }>} */
   const tally = new Map();
@@ -48,12 +49,12 @@ export async function choices(month, year, names) {
   const firsts = new Map();
   /** The first block to do a thing, and the pool that found it. */
   async function firstOf(/** @type {keyof typeof READ} */ key) {
-    const { id, count, steps, from: day } = READ[key], [counts, heights] = await Promise.all([data.get(`/api/series/${count}/day1`), data.get("/api/series/block_count_cumulative/day1")]), start = Math.max(0, day - counts.start), before = start ? counts.data[start - 1] : 0;
+    const { id, count, steps, from: day } = READ[key], [nameOf, counts, heights] = await Promise.all([poolNames(), data.get(`/api/series/${count}/day1`), data.get("/api/series/block_count_cumulative/day1")]), start = Math.max(0, day - counts.start), before = start ? counts.data[start - 1] : 0;
     const at = counts.data.findIndex((/** @type {number} */ v, /** @type {number} */ i) => i >= start && v > before);
     if (at < 0) return [el("span", {}, "No block has yet.")];
     const [low, high] = [heights.data[counts.start + at - heights.start - 1] ?? 1, heights.data[counts.start + at - heights.start]], [pools, series] = await data.bulk(["block_pool", id], "height", `&start=${low - 1}&end=${high}`);
-    const i = series.data.findIndex((v, j) => j > 0 && (steps ? v - series.data[j - 1] : v) > 0), slug = pools.data[i];
-    return [slug === "unknown" ? el("span", {}, "a miner with no known pool") : el("a", { href: poolHref(slug) }, names.get(slug) ?? slug), ", block ", el("a", { className: "go", href: `/explorer/block/${low - 1 + i}` }, grouped(low - 1 + i)), `, ${monthYear(data.dayDate(counts.start + at))}`];
+    const i = series.data.findIndex((v, j) => j > 0 && (steps ? v - series.data[j - 1] : v) > 0), slug = pools.data[i], height = low - 1 + i;
+    return [slug === "unknown" ? el("span", {}, "a miner with no known pool") : el("a", { href: poolHref(slug) }, nameOf(slug, height)), ", block ", el("a", { className: "go", href: `/explorer/block/${height}` }, grouped(height)), `, ${monthYear(data.dayDate(counts.start + at))}`];
   }
   async function draw() {
     const { key, digits, wide } = now, list = shown.map((p) => ({ p, v: valueOf(key, p) })), most = wide ?? Math.max(...list.map((x) => x.v ?? 0));

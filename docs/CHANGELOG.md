@@ -22,6 +22,19 @@ All notable changes to Bitview will be documented in this file.
   `supply`, `realized_cap` and `unrealized_pnl`, split at the exact price and the same with any `agg`. They equal the
   series wherever one exists, and with a `weight` they also answer for a single age, which has none. Read the split
   there, not from the buckets, whose prices are rounded.
+- A block names its pool as it was called on that day, so an old block may show another name than on mempool.space, which
+  gives today's: `extras.pool.name` of block 588,493 (4 August 2019) is `BTC.com` here and `CloverPool` there. `slug` and
+  `id` are the same on all of a pool's blocks: match on `id`, which no change of name moves.
+  - Four pools changed the text in their blocks with their name, and keep the old name up to the last block signed with it:
+    `BTCChina` before `BTCC` (374,859), `HaoBTC` before `Bixin` (463,566), `Buffett` before `Lubian.com` (629,649) and
+    `Lucky pool` before `GDPool` (905,542).
+  - Two kept their old text, and keep the old name up to the day they announced the new one: `Slush Pool` before
+    `Braiins Pool` (13 September 2022, after block 753,865) and `BTC.com` before `CloverPool` (23 September 2024, after
+    862,442).
+  - `/api/v1/mining/pools` lists these in `former_names`, with the date and address of an announcement. Answers about a
+    period say today's name.
+  - Calendar, Ledger, Miners, Explorer and the home page follow. The MCP server's `search` and Miners' list find a pool by
+    a name it had.
 
 ### Fixes
 

@@ -1,5 +1,6 @@
 // @ts-check
 // The money: who pays the miners, the coins made with each block or the people who send payments; and what some miners never claimed.
+import { poolNames } from "/assets/pools/names.js";
 import * as data from "./data.js";
 import { el, fullDate, grouped, pct, plural, poolHref, reading, reads } from "./kit.js";
 
@@ -18,8 +19,8 @@ export async function pays() {
 }
 
 /** Every block whose miner claimed less than it was owed: a dot by its day and its sum, read by touch, and the five largest. */
-export async function unclaimed(/** @type {Map<string, string>} */ names) {
-  const [lostOn, lost, counts] = await Promise.all([data.get("/api/series/unclaimed_rewards/day1"), data.get("/api/series/unclaimed_rewards_cumulative/height/latest"), data.get("/api/series/block_count_cumulative/day1")]), heights = /** @type {number[]} */ (counts.data), tip = /** @type {number} */ (heights.at(-1));
+export async function unclaimed() {
+  const [nameOf, lostOn, lost, counts] = await Promise.all([poolNames(), data.get("/api/series/unclaimed_rewards/day1"), data.get("/api/series/unclaimed_rewards_cumulative/height/latest"), data.get("/api/series/block_count_cumulative/day1")]), heights = /** @type {number[]} */ (counts.data), tip = /** @type {number} */ (heights.at(-1));
   const dayStart = (/** @type {number} */ d) => (d <= counts.start ? 0 : (heights[d - 1 - counts.start] ?? tip));
   // (Only the days with a reward left unclaimed are read block by block; days less than a difficulty period apart are read together.)
   /** @type {[number, number][]} */
@@ -39,7 +40,7 @@ export async function unclaimed(/** @type {Map<string, string>} */ names) {
   /** @type {Map<number, Promise<string>>} */
   const finders = new Map();
   const finder = (/** @type {number} */ height) => finders.get(height) ?? /** @type {Promise<string>} */ (finders.set(height, data.get(`/api/series/block_pool/height?start=${height}&end=${height + 1}`).then((r) => r.data[0])).get(height));
-  const by = (/** @type {string} */ slug) => (slug === "unknown" ? "no known pool" : el("a", { href: poolHref(slug) }, names.get(slug) ?? slug));
+  const by = (/** @type {string} */ slug, /** @type {number} */ height) => (slug === "unknown" ? "no known pool" : el("a", { href: poolHref(slug) }, nameOf(slug, height)));
   const dayOf = (/** @type {number} */ height) => {
     let low = 0, high = heights.length - 1;
     while (low < high) {
@@ -69,11 +70,11 @@ export async function unclaimed(/** @type {Map<string, string>} */ names) {
       const s = spots[i], words = (/** @type {Node | string} */ who) => line.replaceChildren(el("a", { className: "go", href: `/explorer/block/${s.height}` }, grouped(s.height)), ` left ${s.btc.toFixed(8)} BTC, ${fullDate(data.dayDate(s.day))}`, who ? ", " : "", who);
       (ring.style.left = `${s.x * 100}%`), (ring.style.top = `${s.y * 100}%`), (plot.dataset.on = String(i)), words("");
       const slug = await finder(s.height).catch(() => "");
-      if (slug && plot.dataset.on === String(i) && !ring.hidden) words(by(slug));
+      if (slug && plot.dataset.on === String(i) && !ring.hidden) words(by(slug, s.height));
     } });
   const top = [...spots].sort((a, b) => b.btc - a.btc || b.height - a.height).slice(0, 5), found = await Promise.all(top.map((s) => finder(s.height)));
   return [el("h2", {}, `${lost.toFixed(2)} BTC was never claimed.`),
     el("div", { className: "panel edge" }, line, plot, el("div", { className: "years", ariaHidden: "true" }, [2010, 2014, 2018, 2022, 2026].map((y) => el("i", { style: { "--at": `${((Date.UTC(y, 0, 1) - Date.UTC(2009, 0, 1)) / 864e5 / days) * 100}%` } }, String(y))))),
     el("p", { className: "sub" }, `A miner may claim less than it's owed, and what's left is gone for good. ${plural(blocks.length, "block")} did.`),
-    el("h3", {}, "The five largest"), el("ol", { className: "rows" }, top.map((s, i) => el("li", {}, el("a", { href: `/explorer/block/${s.height}` }, el("b", {}, el("span", { className: "go" }, grouped(s.height)), el("small", {}, `${fullDate(data.dayDate(s.day))}, ${found[i] === "unknown" ? "no known pool" : (names.get(found[i]) ?? found[i])}`)), el("strong", {}, `${s.btc.toFixed(s.btc < 0.01 ? 8 : 2)} BTC`)))))];
+    el("h3", {}, "The five largest"), el("ol", { className: "rows" }, top.map((s, i) => el("li", {}, el("a", { href: `/explorer/block/${s.height}` }, el("b", {}, el("span", { className: "go" }, grouped(s.height)), el("small", {}, `${fullDate(data.dayDate(s.day))}, ${found[i] === "unknown" ? "no known pool" : nameOf(found[i], s.height)}`)), el("strong", {}, `${s.btc.toFixed(s.btc < 0.01 ? 8 : 2)} BTC`)))))];
 }

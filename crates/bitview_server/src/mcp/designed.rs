@@ -1128,8 +1128,9 @@ async fn on_chain(state: &Call<'_>, query: &str) -> Result<Option<Value>, Failur
     }
     let words = normalized(query);
     let (_, pools) = state.read("get_pools", &Map::new()).await?;
+    let named = |of: &Value| of["name"].as_str().is_some_and(|name| normalized(name) == words);
     if let Some(pool) = pools.as_array().into_iter().flatten().find(|pool| {
-        pool["slug"] == words.as_str() || pool["name"].as_str().is_some_and(|name| normalized(name) == words)
+        pool["slug"] == words.as_str() || named(pool) || pool["former_names"].as_array().into_iter().flatten().any(named)
     }) {
         let slug = pool["slug"].as_str().unwrap_or_default();
         let name = pool["name"].as_str().unwrap_or(slug);

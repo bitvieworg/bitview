@@ -6,10 +6,11 @@ use serde::{Deserialize, Serialize};
 #[schemars(transform = bitview_primitives::every_key_required)]
 #[serde(rename_all = "camelCase")]
 pub struct BlockPool {
-    /// Zero-based pool ID, matching mempool.space's `unique_id`
+    /// Zero-based pool ID, matching mempool.space's `unique_id`: no change of name moves it
     #[schemars(example = 44)]
     pub id: u8,
 
+    /// The name the pool went by on the block's day (mempool.space gives today's): match on `id`
     #[schemars(example = &"Foundry USA")]
     pub name: String,
 

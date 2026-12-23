@@ -66,6 +66,7 @@
   {
     "id": 6,
     "name": "CloverPool",
+    "former_names": [{ "name": "BTC.com", "last_height": 862442, "announced": { "date": "2024-09-23", "source": "https://medium.com/@btc_com/9-year-old-crypto-service-provider-btc-com-rebranded-to-clover-pool-7e3ee2df3a90" } }],
     "addresses": [
       "1Bf9sZvBHPFGVPX71WX2njhd1NXKv5y7v5",
       "34qkc2iac6RsyxZVfyE2S5U5WcRsbg2dpK",
@@ -453,6 +454,7 @@
   {
     "id": 43,
     "name": "Braiins Pool",
+    "former_names": [{ "name": "Slush Pool", "last_height": 753865, "announced": { "date": "2022-09-13", "source": "https://www.linkedin.com/posts/braiins_slushpool-is-now-braiins-pool-activity-6975436586612076544-CEup" } }],
     "addresses": [
       "1AqTMY7kmHZxBuLUR5wJjPFUvqGs23sesr",
       "1CK6KHY6MHgYvmRQ4PAafKYDrg1ejbH1cE"
@@ -601,6 +603,7 @@
   {
     "id": 54,
     "name": "BTCC",
+    "former_names": [{ "name": "BTCChina", "last_height": 374859 }],
     "addresses": [
       "152f1muMCNa7goXYhYAQC61hxEgGacmncB"
     ],
@@ -788,6 +791,7 @@
   {
     "id": 71,
     "name": "Bixin",
+    "former_names": [{ "name": "HaoBTC", "last_height": 463566 }],
     "addresses": [
       "13hQVEstgo4iPQZv9C7VELnLWF7UWtF4Q3",
       "1KsFhYKLs8qb1GHqrPxHoywNQpet2CtP9t"
@@ -1185,6 +1189,7 @@
   {
     "id": 107,
     "name": "Lubian.com",
+    "former_names": [{ "name": "Buffett", "last_height": 629649 }],
     "addresses": [
       "34Jpa4Eu3ApoPVUKNTN2WeuXVVq1jzxgPi"
     ],
@@ -1725,6 +1730,7 @@
   {
     "id": 158,
     "name": "GDPool",
+    "former_names": [{ "name": "Lucky pool", "last_height": 905542 }],
     "addresses": [
       "1DnPPFQPrfyNTiHPXhDFyqNnW9T62GEhB1"
     ],

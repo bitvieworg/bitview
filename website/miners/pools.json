@@ -799,11 +799,6 @@
         "source": "https://academy.braiins.com/braiins-pool/about"
       },
       {
-        "date": "2022",
-        "text": "Slush Pool is renamed Braiins Pool.",
-        "source": "https://academy.braiins.com/braiins-pool/about"
-      },
-      {
         "date": "2026-06-30",
         "text": "From block 956,057, an independent observer sees Braiins' job templates part from the shared AntPool group.",
         "source": "https://github.com/0xB10C/mainnet-observer/issues/186"
@@ -879,14 +874,14 @@
         "source": "https://www.nasdaq.com/press-release/bit-mining-limited-completes-sale-of-its-mining-pool-business-2024-03-04"
       },
       {
-        "date": "2024-09",
-        "text": "BTC.com rebrands as CloverPool.",
-        "source": "https://help.cloverpool.com/hc/en-us/articles/37617380694425"
-      },
-      {
         "date": "2024-10-31",
         "text": "The btc.com domain and its mining addresses stop working.",
         "source": "https://help.cloverpool.com/hc/en-us/articles/39476639365913"
+      },
+      {
+        "date": "2026-11-01",
+        "text": "Its blocks carry the text btccom, of its old name, for the last time.",
+        "source": "https://bitview.space/api/v1/mining/pool/cloverpool/blocks/974124"
       }
     ],
     "website": {

@@ -232,7 +232,7 @@ pub(super) fn add_routes(router: ApiRouter<AppState>) -> ApiRouter<AppState> {
             state.respond_now(&headers, state.mining_pools_body.answer())
         },
         |op| op.id("get_pools").tag(tags::MINING).summary("List all mining pools")
-            .description("Every known mining pool.\n\n*[Mempool.space docs](https://mempool.space/docs/api/rest#get-mining-pools)*")
+            .description("Every known mining pool, by today's name, with the names it had before.\n\n*[Mempool.space docs](https://mempool.space/docs/api/rest#get-mining-pools)*")
             .json_response::<Vec<PoolInfo>>().not_modified(),
     )).api_route("/api/v1/mining/pools/{time_period}", get_with(
         async |headers: HeaderMap, Path(path): Path<TimePeriodParam>, _: Empty, RequestState(state): RequestState| {

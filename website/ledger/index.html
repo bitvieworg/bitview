@@ -36,7 +36,9 @@
     <link rel="preload" href="/assets/fonts/InstrumentSerif-Regular.woff2" as="font" type="font/woff2" crossorigin />
     <link rel="preload" href="/assets/fonts/InstrumentSerif-Italic.woff2" as="font" type="font/woff2" crossorigin />
     <!-- modules -->
+    <link rel="modulepreload" fetchpriority="low" href="/assets/pools/names.js" />
     <link rel="modulepreload" fetchpriority="low" href="/modules/bitview-motion/reduced.js" />
+    <link rel="modulepreload" fetchpriority="low" href="/assets/read.js" />
     <!-- /modules -->
     <style>
       /* craft rules */
@@ -1142,6 +1144,7 @@
       <div class="hint"><span class="pointer">Turn a page by its corner, or click it · ← → to turn, Home and End</span><span class="finger">Swipe a page from its edge, or tap it</span></div>
     </footer>
     <script type="module">
+      import { poolNames } from "/assets/pools/names.js";
       import { reduced } from "/modules/bitview-motion/reduced.js";
       const get = async (path) => {
         // A request that never answers would hold its read (the refresh, a day) open for good: it fails instead, and is asked again.
@@ -1191,7 +1194,7 @@
       let lastDay = today();
       const clampDay = (d) => Math.max(FIRST, Math.min(lastDay, d));
       let tip = 0;
-      let pools = {};
+      let nameOf = (slug, height) => slug;
 
       const SERIES = ["timestamp", "block_pool", "tx_count", "transfer_volume", "fees", "subsidy", "realized_profit", "realized_loss", "coindays_destroyed"];
       const days = new Map();
@@ -1226,7 +1229,7 @@
           day.blocks = time.map((t, i) => ({
             height: h0 + i,
             time: t,
-            pool: pools[pool[i]] ?? pool[i],
+            pool: nameOf(pool[i], h0 + i),
             txs: txs[i],
             moved: moved[i],
             fees: fees[i],
@@ -1950,12 +1953,9 @@
       let tipHash;
       while (!opened) {
         try {
-          [tip, pools] = await Promise.all([
+          [tip, nameOf] = await Promise.all([
             get("/blocks/tip/height").then(Number),
-            get("/v1/mining/pools").then(
-              (list) => Object.fromEntries(list.map((p) => [p.slug, p.name])),
-              () => ({}),
-            ),
+            poolNames().catch(() => (slug) => slug),
           ]);
           tipHash = await get("/blocks/tip/hash").catch(() => null);
           await resolve(first);

@@ -6,7 +6,7 @@ use rustc_hash::FxHashMap;
 use serde::Deserialize;
 use serde_json::from_str;
 
-use crate::{Pool, PoolSlug};
+use crate::{FormerPoolName, Pool, PoolSlug};
 
 #[cfg(feature = "storage")]
 use vecdb::Version;
@@ -22,6 +22,9 @@ const TESTNET_IDS: &[u16] = &[145, 146, 149, 150, 156, 163];
 struct JsonPoolEntry {
     id: u16,
     name: String,
+    /// Ours, not in mempool.space's list: pools.sh keeps it.
+    #[serde(default)]
+    former_names: Box<[FormerPoolName]>,
     #[serde(rename = "addresses")]
     addrs: Vec<String>,
     tags: Vec<String>,
@@ -36,6 +39,7 @@ fn empty_pool(id: usize) -> Pool {
     Pool {
         slug: PoolSlug::from(id as u8),
         name: "",
+        former_names: Box::new([]),
         lead: "",
         addrs: Box::new([]),
         tags: Box::new([]),
@@ -141,6 +145,7 @@ pub fn mainnet_pools() -> &'static Pools {
                     if entry.name.ends_with('.') { "" } else { "." }
                 )),
                 name: leak_str(entry.name),
+                former_names: entry.former_names,
                 link: leak_str(entry.link),
                 addrs: entry
                     .addrs
