@@ -178,6 +178,9 @@ period is gone).
 
 ### Website
 
+- Vintages, a new page (`/vintages/`): how much of all bitcoin last moved in each year since 2009, each year written as
+  large as its bitcoin. Pick a year to see how much of it is still there and whether the price is higher or lower since;
+  slide sideways to go back in time. Live since 23 December.
 - Logs: where two servers answer one address, the page stays on one, and no longer writes “The server restarted” when
   only the other one answered. If the one it reads goes away, it says “Now reading another server”.
 - Self-host and the READMEs give the free disk a first sync needs, about 260 GiB, beside the about 200 Bitview keeps:
