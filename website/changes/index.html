@@ -10,8 +10,8 @@
     <meta name="apple-mobile-web-app-capable" content="yes" />
     <!-- /launch -->
     <!-- modules -->
-    <link rel="modulepreload" fetchpriority="low" href="/changes/rules.js" />
     <link rel="modulepreload" fetchpriority="low" href="/changes/changelog.js" />
+    <link rel="modulepreload" fetchpriority="low" href="/changes/box.js" />
     <link rel="modulepreload" fetchpriority="low" href="/assets/read.js" />
     <!-- /modules -->
     <meta name="viewport" content="width=device-width, initial-scale=1" />
@@ -600,6 +600,121 @@
         font-size: 15px;
       }
 
+      /* Code pasted in, and beneath it what changes. Its height never follows what it holds: only what comes after it moves. */
+      .box {
+        max-width: 760px;
+        margin: 24px 0 0;
+
+        label {
+          display: block;
+          font-size: 15px;
+          font-weight: 600;
+          text-wrap: balance;
+        }
+
+        textarea {
+          display: block;
+          width: 100%;
+          height: calc(4lh + 22px);
+          margin: 8px 0 6px;
+          padding: 10px 12px;
+          border: 1px solid var(--line);
+          border-radius: 9px;
+          background: var(--well);
+          color: inherit;
+          font: 13px/1.6 var(--mono);
+          resize: vertical;
+          outline: none;
+
+          /* (Smaller, iOS zooms the page into it.) */
+          @media (pointer: coarse) {
+            font-size: 16px;
+          }
+
+          &::placeholder {
+            color: var(--faint);
+          }
+
+          &:focus {
+            border-color: var(--accent);
+            background: var(--pane);
+          }
+        }
+
+        > p {
+          margin: 0;
+          color: var(--faint);
+          font-size: 12.5px;
+        }
+
+        .answer {
+          margin-top: 16px;
+          max-width: none;
+
+          .more {
+            background: var(--pane);
+            color: var(--ink);
+          }
+        }
+      }
+
+      .lines {
+        margin-top: 10px;
+        padding: 8px 0;
+        border: 1px solid var(--line);
+        border-radius: 9px;
+        background: var(--pane);
+        font: 13px/1.7 var(--mono);
+        overflow: clip;
+        overflow-wrap: anywhere;
+        white-space: pre-wrap;
+        tab-size: 2;
+
+        .line {
+          --on: calc((min(var(--in, 0), 12) + 2) * 1ch);
+          position: relative;
+          padding-inline: calc(48px + var(--on)) 12px;
+          text-indent: calc(-1 * var(--on));
+
+          &::before {
+            content: attr(data-n);
+            position: absolute;
+            left: 0;
+            width: 36px;
+            text-indent: 0;
+            color: var(--faint);
+            text-align: right;
+            -webkit-user-select: none;
+            user-select: none;
+          }
+        }
+
+        .asks {
+          box-shadow: inset 3px 0 var(--gone);
+        }
+
+        .note,
+        .left {
+          color: var(--gone);
+        }
+
+        del {
+          margin-right: 5px;
+          color: var(--faint);
+        }
+
+        ins {
+          padding: 1px 3px;
+          margin: 0 -1px;
+          border-radius: 4px;
+          background: var(--pick);
+          color: var(--accent-ink);
+          text-decoration: none;
+          box-decoration-break: clone;
+          -webkit-box-decoration-break: clone;
+        }
+      }
+
       .figures {
         display: grid;
         grid-template-columns: repeat(auto-fit, minmax(150px, 1fr));
@@ -955,7 +1070,7 @@
          figures at 155 px. */
       [data-card] {
         --card: own;
-        .bar, .lead, .answer, .body { display: none; }
+        .bar, .lead, .box, .answer, .body { display: none; }
         .page { position: relative; max-width: none; height: 630px; padding: 0; }
         h1 { position: absolute; top: 48px; left: 60px; margin: 0; font-size: 72px; line-height: 1; letter-spacing: -0.04em; }
         .releases { position: absolute; top: 242px; left: 60px; margin: 0; padding: 0; overflow: visible; }
@@ -1115,6 +1230,20 @@
       <h1>Changes</h1>
       <div class="releases" id="releases" role="tablist" aria-label="Releases"></div>
       <p class="lead" id="lead">Reading what changed…</p>
+      <div class="box">
+        <label for="code">Paste your code. It comes back with today’s names.</label>
+        <textarea id="code" wrap="off" placeholder="Code, a link or a series id" aria-describedby="promise" autocomplete="off" autocapitalize="off" autocorrect="off" spellcheck="false"></textarea>
+        <p id="promise">Any language. Your code never leaves this page.</p>
+        <div class="answer" id="told" hidden>
+          <div aria-live="polite">
+            <p class="now" id="says"></p>
+            <p class="why" id="then"></p>
+          </div>
+          <button class="more" id="copy" type="button" hidden></button>
+        </div>
+        <div class="lines" id="lines" hidden></div>
+        <button class="more" id="more" type="button" hidden></button>
+      </div>
       <div class="figures" id="figures"></div>
       <div class="answer" id="answer" aria-live="polite" hidden></div>
       <div class="body">
@@ -1124,12 +1253,15 @@
     </div>
 
     <script type="module">
-      import { index, read } from "./rules.js";
-      import { releases } from "./changelog.js";
+      import { escape, releases } from "./changelog.js";
+      import { box, record } from "./box.js";
       import { answered, json } from "/assets/read.js";
 
-      // `<from>.json` beside this page, written by scripts/api-changes.mjs.
+      // The two compared, series by series: `<from>.json` beside this page.
       const RELEASES = [["v0.12.2","v0.13.0"]];
+      // The series each release since 2026.12.2 renamed, removed or changed, from names.txt: written by scripts/api-changes.mjs.
+      /** @type {Record<string, [was: string, now: string, multiply: number, note: string, answers: 0 | 1][]>} `answers`: the old id still does */
+      const NAMES = {};
       /** @type {Map<string, Promise<any>>} */
       const comparisons = new Map();
 
@@ -1147,8 +1279,6 @@
       }
 
       const $ = (/** @type {string} */ id) => /** @type {HTMLElement} */ (document.getElementById(id));
-      const escape = (/** @type {unknown} */ text) =>
-        String(text).replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" })[c] ?? c);
       const code = (/** @type {string} */ text) => `<code>${escape(text)}</code>`;
       const marked = (/** @type {string} */ text) => escape(text).replace(/`([^`]+)`/g, "<code>$1</code>");
       const grouped = new Intl.NumberFormat("en-US");
@@ -1156,6 +1286,12 @@
       const CARD = document.documentElement.dataset.card !== undefined;
       /** A release's day as the card says it, "3 Dec 2026". */
       const released = new Intl.DateTimeFormat("en-GB", { day: "numeric", month: "short", year: "numeric", timeZone: "UTC" });
+      const inFull = new Intl.DateTimeFormat("en-GB", { day: "numeric", month: "long", year: "numeric", timeZone: "UTC" });
+      /** A release's day in full; its number where the notes can't be read. @param {string} version */
+      const dayOf = (version) => {
+        const day = tabs.flatMap((tab) => tab.notes).find((release) => release.version === `v${version}`)?.date;
+        return day ? inFull.format(new Date(day)) : version;
+      };
       /** @param {number} count @param {string} said */
       const figure = (count, said) => `<div><strong>${grouped.format(count)}</strong><span>${said}</span></div>`;
       const factor = (/** @type {number} */ f) =>
@@ -1186,6 +1322,11 @@
         `<span>${from}</span><span class="to" aria-label="now">→</span><span>${to}</span><span class="factor">${said}</span><span class="count">${count}</span>`;
       /** @param {string} from @param {string} to */
       const rename = (from, to, said = "", count = "") => `<li>${cells(from, to, said, count)}</li>`;
+      /** A row of NAMES that has a new id, with what else changed. @param {typeof NAMES[string][number]} row @returns {Row} */
+      const renamed = ([was, now, multiply, note]) => {
+        const line = cells(code(was), code(now), factor(multiply));
+        return { html: note ? `<li class="whole"><div class="line">${line}</div><ul class="notes"><li>${escape(note)}</li></ul></li>` : `<li>${line}</li>`, text: `${was} ${now} ${note}` };
+      };
       /** @param {string} text */
       const dropped = (text) => (text ? code(text) : `<span class="gone">dropped</span>`);
 
@@ -1261,10 +1402,6 @@
        */
       /** @type {Tab[]} */
       let tabs = [];
-      /** @type {ReturnType<typeof index>} */
-      let rules;
-      /** @type {Set<string>} */
-      let different = new Set();
       /** @type {any} */
       let changes;
 
@@ -1344,8 +1481,8 @@
               : `What each ${escape(tab.name)} release changed, ${version(/** @type {Release} */ (released.at(-1)))} to ${version(released[0])}`;
         // Without a changelog no tab has notes, which is said at once.
         const unread = changelog === null ? "The release notes couldn't be read: reload to try again. " : "";
-        if (!changes) return notes ? `${notes}.` : unread;
         if (!tab.api) return `${notes}. Type an old series id above to see where it went.`;
+        if (!changes) return notes ? `${notes}.` : unread;
         const [from, to] = versions(changes.from, changes.to);
         const api = `what ${escape(to)} changes of ${escape(from)}'s API. Type an id from ${escape(from)} above to see where it went.`;
         if (notes) return `${notes}: its notes, then ${api}`;
@@ -1363,13 +1500,19 @@
             rows: group.notes.map((note) => ({ html: `<li class="whole prose">${note.html}</li>`, text: `${note.text} ${group.kind} ${group.topic?.text ?? ""}` })),
           }));
           addSection(release.version ?? "unreleased", title, release.said.join("</p><p>"), lists, release.version ? version(release) : "Unreleased");
+          const names = NAMES[release.version ? version(release) : "next"] ?? [], label = `Series${release.version ? ` of ${version(release)}` : ""}`;
+          addSection(`${release.version ?? "unreleased"}-series`, label, "Those whose id or numbers changed. Paste your code above to see what to write instead.", [
+            { title: "Removed", list: "ids", rows: names.filter(([, now]) => now === "-").map(([was]) => ({ html: `<li>${code(was)}</li>`, text: was })) },
+            { title: "Renamed", rows: names.filter(([was, now, , , answers]) => now !== "-" && now !== was && !answers).map(renamed) },
+            { title: "Renamed, the old id still answers", rows: names.filter(([was, now, , , answers]) => now !== was && answers).map(renamed) },
+            { title: "Other numbers", rows: names.filter(([was, now]) => now === was).map(([was, , , note]) => ({ html: `<li class="said"><span>${code(was)}</span><span>${escape(note)}</span></li>`, text: `${was} ${note}` })) },
+          ]);
         }
       }
 
       /** @param {Tab} tab @param {number} request */
       async function load(tab, request) {
         changes = undefined;
-        different = new Set();
         ++asked;
         $("answer").hidden = true;
         sections.length = 0;
@@ -1380,18 +1523,9 @@
         $("lead").innerHTML = leadOf(tab);
         addNotes(tab);
         render();
-        const data = await comparison((tab.api ?? RELEASES[0])?.[0]);
+        const data = await comparison(tab.api?.[0]);
         if (request !== opening) return;
         changes = data;
-        if (changes) {
-          const ids = tab.notes.flatMap((release) => release.groups.flatMap((group) => group.notes.flatMap((note) => {
-            const [heading] = note.html.split('<ul class="subs">');
-            if (!/\bseries ids?\b/i.test(heading)) return [];
-            return [...note.html.matchAll(/<code>([a-z0-9_]+)<\/code>\s*→\s*<code>([a-z0-9_]+)<\/code>/g)].map((match) => [match[1], match[2], 1]);
-          })));
-          rules = index({ ...changes.rules, ids: [...changes.rules.ids, ...ids] });
-          different = new Set(changes.different);
-        }
         $("lead").innerHTML = leadOf(tab);
         // (The share card of a release no API comparison covers says its notes, counted by kind.)
         if (CARD && !tab.api) {
@@ -1480,7 +1614,7 @@
         ]);
 
         addSection("units", "Units", "An id's last word, its unit, renamed or dropped, its values multiplied as said. Where a unit reads two ways, the first is tried first: `_cents` is `_usd` where the measure counts bitcoin and has its dollars apart, dropped where it counts dollars.".replace(/`([^`]+)`/g, "<code>$1</code>"), [
-          { rows: rules.suffixes.map(([was, now, f, count]) => ({ html: rename(code(`_${was}`), now ? code(`_${now}`) : dropped(""), factor(f), grouped.format(count)), text: `${was} ${now}` })) },
+          { rows: changes.rules.suffixes.map(([was, now, f, count]) => ({ html: rename(code(`_${was}`), now ? code(`_${now}`) : dropped(""), factor(f), grouped.format(count)), text: `${was} ${now}` })) },
         ]);
 
         addSection("ids", "One by one", "Ids renamed that no rule above explains, each found by its values.", [
@@ -1535,24 +1669,12 @@
         return { key: `${outer(a, best.i)}\t${outer(b, best.j)}`, from: outer(a, best.i), to: outer(b, best.j), member: join(a.slice(best.i, best.i + best.length)), whole: [from, to] };
       }
 
-      /** @type {Map<string, Promise<boolean>>} */
-      const served = new Map();
-      class Unanswered extends Error {}
-      /**
-       * A 404 says no; any other failure is `Unanswered` and asked again next time.
-       * @param {string} id
-       */
-      function serves(id) {
-        if (!served.has(id)) {
-          const unanswered = () => {
-            served.delete(id);
-            throw new Unanswered();
-          };
-          served.set(id, answered(`/api/series/${encodeURIComponent(id)}`).then((r) => (r.ok || r.status === 404 ? r.ok : unanswered()), unanswered));
-        }
-        return /** @type {Promise<boolean>} */ (served.get(id));
+      /** Whether the server has a series under that id. @param {string} id */
+      async function serves(id) {
+        const { ok, status } = await answered(`/api/series/${encodeURIComponent(id)}`);
+        if (!ok && status !== 404) throw new Error(`The server answered ${status}.`);
+        return ok;
       }
-      const seriesLink = (/** @type {string} */ id) => `<a href="/catalog/?series=${encodeURIComponent(id)}">${code(id)}</a>`;
       /** Gone ids Studio still computes from the served series. @type {Record<string, string>} */
       const IN_STUDIO = {
         puell_multiple: "/studio/presets/mining/rewards/puell-multiple",
@@ -1566,49 +1688,22 @@
       async function lookUp() {
         const id = /** @type {HTMLInputElement} */ ($("q")).value.trim();
         const answer = $("answer"), ask = ++asked, linked = id === asked0;
-        if (!changes || !(linked ? /^[a-z0-9_]+$/ : /^[a-z0-9_]{3,}$/).test(id)) return void (answer.hidden = true);
-        const readings = read(id, rules);
+        if (!(linked ? /^[a-z0-9_]+$/ : /^[a-z0-9_]{3,}$/).test(id)) return void (answer.hidden = true);
         const said = await (async () => {
-          if (!readings[0]?.exact && (await serves(id))) {
-            const changed = changes.changed.some((/** @type {string[]} */ row) => row[0] === id);
-            return `<p class="now">${code(id)} is served as it was.</p>` + (changed ? `<p class="why">Its values changed under it.</p>` : "");
-          }
-          for (const reading of readings) {
-            if (reading.id === id || !(await serves(reading.id))) continue;
-            /** @type {string[]} */
-            const why = [];
-            if (reading.exact) why.push("renamed one by one");
-            if (reading.cohort) why.push(`cohort ${code(reading.cohort[0])} → ${code(reading.cohort[1])}`);
-            if (reading.measure) why.push(`measure ${code(reading.measure[0])} → ${code(reading.measure[1])}`);
-            for (const [was, now] of reading.words ?? []) why.push(`${code(was)} → ${now ? code(now) : "dropped"}`);
-            if (reading.suffix) why.push(`unit ${code(`_${reading.suffix[0]}`)} → ${reading.suffix[1] ? code(`_${reading.suffix[1]}`) : "dropped"}`);
-            const values = factor(reading.factor);
-            return (
-              `<p class="now">${code(id)} is now ${seriesLink(reading.id)}</p>` +
-              `<p class="why">${why.join(", ")}${values ? `; its values ${values}` : ""}.</p>` +
-              (different.has(id) ? `<p class="why">Its values aren't the same as they were: computed anew.</p>` : "")
-            );
-          }
-          const cohort = changes.removed.cohorts.find((/** @type {[string, number]} */ [prefix]) => id.startsWith(prefix));
-          const measure = !cohort && changes.removed.measures.find((/** @type {[string, number]} */ [name]) => id.endsWith(`_${name}`));
-          const removed = cohort || measure || changes.removed.ids.includes(id);
-          if (!removed && !linked) return "";
+          const { row, rows, about, link } = await record(), found = row(rows, id), served = !found && (await serves(id));
+          if (!found && !served && !linked) return "";
+          const is = found?.todo ?? (served ? "works" : "unknown"), [says, then] = about({ text: id, row: found, is, start: 0, end: 0 }, dayOf);
+          const told = `<p class="now">${says}</p><p class="why">${then}</p>`;
+          if (is !== "stopped" && is !== "unknown") return told;
           const near = await json(`/api/series/search?q=${encodeURIComponent(id)}&limit=5`).catch(() => null);
-          const [from, to] = versions(changes.from, changes.to);
-          const computed = [id, ...rules.suffixes.map(([unit]) => id.endsWith(`_${unit}`) && id.slice(0, -unit.length - 1))].find(
-            (it) => it && Object.hasOwn(IN_STUDIO, it),
-          );
+          const computed = [id, id.replace(/_(?:cents|ratio|sats|ppm)$/, "")].find((it) => Object.hasOwn(IN_STUDIO, it));
           return (
-            (removed
-              ? `<p class="now">${code(id)} <span class="gone">isn't served</span> under any id we could find.</p>`
-              : `<p class="now">${code(id)} <span class="gone">isn't served</span>, and ${escape(to)} didn't rename or remove it from ${escape(from)}: if it was an id before that, check the earlier releases' notes.</p>`) +
-            (cohort ? `<p class="why">Its cohort, ${code(`${cohort[0]}…`)}, is gone, all ${grouped.format(cohort[1])} of its ids.</p>` : "") +
-            (measure ? `<p class="why">Its measure, ${code(`…_${measure[0]}`)}, is gone from ${grouped.format(measure[1])} cohorts.</p>` : "") +
+            told +
             (computed ? `<p class="why">Studio computes ${computed === id ? "it" : code(computed)} from the series served now: <a href="${IN_STUDIO[computed]}">its chart</a>, with its formula.</p>` : "") +
-            (!near ? `<p class="why">The closest ids couldn't be read: try again.</p>` : near.length ? `<p class="why">Closest now: ${near.map(seriesLink).join(", ")}</p>` : "")
+            (!near ? `<p class="why">The closest ids couldn't be read: try again.</p>` : near.length ? `<p class="why">Closest now: ${near.map(link).join(", ")}</p>` : "")
           );
         })().catch((error) => {
-          if (!(error instanceof Unanswered)) throw error;
+          console.error(error);
           return `<p class="now">The server didn't answer: try again.</p>`;
         });
         if (ask !== asked) return;
@@ -1623,6 +1718,7 @@
         typing = setTimeout(lookUp, 250);
       });
       $("search-form").addEventListener("submit", (event) => (event.preventDefault(), lookUp()));
+      box(dayOf);
       const params = new URLSearchParams(location.search), asked0 = params.get("id"), wanted = params.get("release");
       if (asked0) /** @type {HTMLInputElement} */ ($("q")).value = asked0;
       const changelog = await answered("./CHANGELOG.md").then((response) => (response.ok ? response.text() : null)).catch(() => null);
