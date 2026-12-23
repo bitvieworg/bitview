@@ -8,10 +8,12 @@ instead.
 Install [Rust](https://rustup.rs), then:
 
 ```bash
-git clone --branch next https://github.com/bitvieworg/bitview
+git clone --branch next --filter=blob:none https://github.com/bitvieworg/bitview
 cd bitview
 cargo check --workspace
 ```
+
+`--filter=blob:none` leaves out old versions of files until you ask for one: a much smaller download.
 
 [How it fits together](./ARCHITECTURE.md) shows what each part does. The check below needs no synced node. To run
 Bitview on the real chain, see what it needs in [Run your own](./README.md#run-your-own), then start your copy with
@@ -33,7 +35,47 @@ bun scripts/regtest-gate.mjs target/regtest/bitviewd
 It ends with `PASS`, or names what failed and keeps the logs. The test chain has no prices, so say how you checked a
 change to a price or to anything computed from one.
 
-If you changed the API or a metric, also run `cargo api` and `cargo bindgen`, and commit the files they rewrite.
+## What else a change must bring
+
+| If you changed | Also |
+|---|---|
+| Anything a user can notice | Add a line to [the changelog](./CHANGELOG.md), under Unreleased. A public name of a crate that goes is named there, with what replaces it |
+| A series, a route or an answer's fields | Run `cargo bindgen` and commit what it rewrites: the clients, the command line, the assistants' guides. Never edit those files by hand; the list is `GENERATED_OUTPUTS` in [`bindgen.rs`](../crates/bitview_devtools/src/bin/bindgen.rs) |
+| What an answer holds | Check [how long it may be cached](../crates/bitview_server/README.md#caching): one declared settled stays in a CDN until the next release |
+| What a plugin stores, or how it computes it | Raise the version its `import` gives that series, so that old data is computed again. The version in `STORAGE` (`lib.rs`) does it for the whole plugin |
+
+### Adding a series
+
+1. Look for it first: `https://bitview.space/api/series/search?q=price`.
+2. Choose the plugin that already reads what you need. Each plugin crate is laid out [the same way](../crates/bitview_plugin/README.md#plugin-layout).
+3. Take a shape from [`bitview_vecs`](../crates/bitview_vecs/README.md#layout). What can be read from stored data is computed when it's asked for, and not stored too.
+4. A day's or a month's value covers that whole period. Amounts add up. A ratio of two amounts is the period's total over
+   its other total, never the mean of its blocks' ratios
+   ([`network_rate.rs`](../crates/bitview_plugin_mining/src/hash/vecs/network_rate.rs) is an example). What simply holds
+   at a block (a price, a supply, a trailing window) is the value at the period's last block.
+5. Say in the field's doc comment what the number is. How blocks make a day is a word such as `State` or `Total`: most
+   shapes take it in their type (`PerBlock<T, State, M>`), and a field without such a shape takes
+   `#[traversable(period = State)]`. [The `Traversable` derive](../crates/bitview_traversable_derive/README.md) turns the
+   field into the series and its description.
+6. Run `cargo bindgen`.
+7. If it can be drawn by date, put it in one of Studio's charts (`website/studio/presets.js`), then run
+   `bun scripts/studio-seo.mjs` with your copy running and synced on the real chain. If you have none, say so in the pull
+   request.
+
+### Finding where a number is computed
+
+Most series' names are put together when Bitview starts, so searching the code for one often finds nothing. Run
+`cargo api`, which needs no node, then:
+
+```bash
+grep '^lth_sopr_24h' snapshots/client-paths.tsv
+```
+
+The second column is its place in the tree of series. The first word is the plugin: `holders.lth.realized.sopr._24h` is in
+`bitview_plugin_holders`. The others are mostly its fields: search that crate for `sopr`.
+
+`snapshots/` stays on your computer. With one made before your change, `cargo api -- --check` after it prints which
+series and routes you added, moved or removed.
 
 ## What makes a change easy to accept
 

@@ -19,9 +19,21 @@ Field attributes:
   description of every series under the field.
 - `also("supply_share", "...")` ends the description of each series under the field whose id
   holds the first string, for what is true of one measure of one group.
-- `accumulation = Flow | Level | Cumulative` sets how every series under
-  the field combines over time (`Accumulation`); the innermost declaration
-  wins, and a series with none is a level.
+- `period = Total` says how a series' blocks make a day, a month or any other
+  period. A series published by period must have one: `Total`, `State`,
+  `RunningTotal`, `Highest`, `Lowest`, `Start`, `Whole`, or a `PeriodWord` of
+  your own (`bitview_traversable`'s `period.rs` says what each means). A shape
+  of `bitview_vecs` usually sets it from the word in its type.
+- `accumulation = Flow | Level | Cumulative` says it for a series without
+  periods (`Accumulation`); the innermost declaration wins, and a series with
+  none is a level.
+- `unit = "..."` replaces the unit of the value's type for every series under
+  the field, unless one nearer says its own.
+- `window = Days(365)` says what each value is taken over (a `Window`), and `None` that
+  it is its row's block alone; `statistic = Median` says which figure of that window's
+  blocks it is (a `Statistic`). The nearest one wins.
+- `priced` marks series whose values depend on the BTC/USD price where their type doesn't
+  say so; `priced = false` says they don't where it does.
 
 Struct attributes: `merge`, and `client = "Name"`, the name client types take
 for the struct's branch where its Rust name describes storage. Single-field

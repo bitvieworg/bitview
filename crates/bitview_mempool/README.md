@@ -35,7 +35,7 @@ exit.register_cleanup(move || graveyard.save());
 let reader = mempool.read_only_clone();
 let chain = mempool.chain_waker();
 
-std::thread::spawn(move || mempool.start_with(resolver, published_tip));
+std::thread::spawn(move || mempool.start_with(resolver, published_tip, tip_facts));
 
 // Per query: one publication, kept for the whole read.
 let state = reader.load();
@@ -45,7 +45,8 @@ let projected_blocks = state.block_stats()?;
 
 `start_with` runs one update cycle per second and does not return. `resolver` supplies
 confirmed prevouts (Bitview resolves them from its own indexer), and `published_tip` the chain
-tip readers pair the pool with: a pool is published only at that tip. A cycle at a tip the chain
+tip readers pair the pool with: a pool is published only at that tip. `tip_facts` says what the
+next block's template needs of a published tip (its height, header and times). A cycle at a tip the chain
 hasn't published yet is withheld, and goes out the moment the chain publishes it and calls
 `chain.published()` (a cycle starts at once if none was).
 
