@@ -109,15 +109,26 @@ fn starts_block(text: &str) -> bool {
     ordered || text.starts_with("    ") || ["- ", "* ", "+ ", "> ", "|", "#", "```"].iter().any(|start| line.starts_with(start))
 }
 
-/// A series' description, Markdown, from its path's fragments: the leads, one paragraph, then
-/// the details, each in the path's order (a cohort's words before its measure's, a measure's
-/// before its window's). Fragments of one paragraph each run on in one; one of several, or one
-/// that's a block (a list, a heading, a fenced block), stands apart, a blank line around it.
+/// A series' description, Markdown, from its path's fragments: the leads, one paragraph, from the
+/// series' own to the widest (what its number is, then whose: a measure's words before its
+/// cohort's), then the details, in the path's order. A lead that doesn't end its sentence runs on
+/// into the next one down the path ("Coins last moved in" "2009."), and the two stay together.
+/// Fragments of one paragraph each run on in one; one of several, or one that's a block (a list,
+/// a heading, a fenced block), stands apart, a blank line around it.
 pub fn describe(fragments: &[Fragment]) -> String {
-    let leads = fragments.iter().filter_map(|fragment| match fragment {
-        Fragment::Lead(text) => Some(*text),
-        Fragment::Detail(_) => None,
-    });
+    let mut leads: Vec<String> = Vec::new();
+    for fragment in fragments {
+        let Fragment::Lead(text) = fragment else {
+            continue;
+        };
+        match leads.last_mut() {
+            Some(lead) if !lead.ends_with(['.', '!', '?']) => {
+                lead.push(' ');
+                lead.push_str(text);
+            }
+            _ => leads.push((*text).to_owned()),
+        }
+    }
     let details = fragments.iter().filter_map(|fragment| match fragment {
         Fragment::Detail(text) => Some(*text),
         Fragment::Lead(_) => None,
@@ -135,7 +146,10 @@ pub fn describe(fragments: &[Fragment]) -> String {
         }
         markdown
     };
-    let (leads, details) = (paragraph(&mut leads.into_iter()), paragraph(&mut details.into_iter()));
+    let (leads, details) = (
+        paragraph(&mut leads.iter().rev().map(String::as_str)),
+        paragraph(&mut details.into_iter()),
+    );
     match (leads.is_empty(), details.is_empty()) {
         (false, false) => format!("{leads}\n\n{details}"),
         (true, _) => details,
