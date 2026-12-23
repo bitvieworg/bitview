@@ -29,6 +29,12 @@ impl SeriesRegistry<'_> {
 }
 
 impl ResolvedSeriesInfo<'_> {
+    /// Whether its values rest on the BTC/USD price.
+    #[cfg(feature = "full-api")]
+    pub(crate) fn is_priced(&self) -> bool {
+        self.series.is_priced()
+    }
+
     pub fn into_info(self) -> SeriesInfo {
         SeriesInfo {
             description: self.series.description.clone(),

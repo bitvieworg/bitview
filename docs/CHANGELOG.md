@@ -20,6 +20,10 @@ All notable changes to Bitview will be documented in this file.
 
 - `get_distribution` has a new kind, `balances`: how many addresses hold 1 BTC or more, or any power of ten, and what
   share of the supply that is, at the latest block, a height or a date.
+- One value of a series is said in a sentence that can be repeated as it is, in `fetch`'s text and in the `cite` of a
+  `get_series` that answers one row: the value with its unit, the day and block it holds for, what it means and, when it
+  rests on Bitview's price, how far off that price was at the worst block of the year. The cite was the id, its value
+  type, the index and the bare number.
 
 ### New Features
 
