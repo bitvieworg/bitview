@@ -268,7 +268,7 @@ impl FirstSync<'_> {
     fn group(&mut self, group: Vec<ReadBlock>) -> Result<Vec<Rows>> {
         let Self { coins, lengths, addresses, clocks } = self;
         let mut group: Vec<_> =
-            timed(&mut clocks.outputs, || group.into_par_iter().map(Block::new).collect());
+            timed(&mut clocks.outputs, || group.into_par_iter().with_max_len(1).map(Block::new).collect());
         for block in &mut group {
             block.start_at(lengths);
         }
@@ -280,19 +280,21 @@ impl FirstSync<'_> {
         // All the group's outputs, then all its inputs: an output is spent once, so the order
         // within the group changes nothing, and no input needs to know where its output was made.
         timed(&mut clocks.made, || {
-            coins.0.par_iter_mut().enumerate().for_each(|(s, shard)| {
-                for block in blocks {
-                    let made = &block.made[s];
-                    if overwritten_output(block.first.height).is_some() {
-                        let again: Vec<_> = made.iter().map(|&(key, _)| key).collect();
+            coins.0.par_iter_mut().enumerate().with_max_len(1).for_each(|(s, shard)| {
+                // A repeated coinbase takes the older one's place: its block starts a run.
+                for run in blocks.chunk_by(|_, block| overwritten_output(block.first.height).is_none()) {
+                    if overwritten_output(run[0].first.height).is_some() {
+                        let again: Vec<_> = run[0].made[s].iter().map(|&(key, _)| key).collect();
                         shard.take_all(&again);
                     }
-                    shard.insert_all(made.iter().map(|&(key, coin)| (key, block.numbered(coin))));
+                    shard.insert_all(run.iter().flat_map(|block| {
+                        block.made[s].iter().map(move |&(key, coin)| (key, block.numbered(coin)))
+                    }));
                 }
             });
         });
         let spent: Vec<Vec<_>> = timed(&mut clocks.spent, || {
-            let shards = coins.0.par_iter_mut().enumerate();
+            let shards = coins.0.par_iter_mut().enumerate().with_max_len(1);
             shards.map(|(s, shard)| blocks.iter().map(|block| shard.take_all(&block.spent[s])).collect()).collect()
         });
 
@@ -300,7 +302,7 @@ impl FirstSync<'_> {
         let (rows, spooled) = timed(&mut clocks.rows, || {
             rayon::join(
                 || {
-                    let numbered = blocks.par_iter().enumerate();
+                    let numbered = blocks.par_iter().enumerate().with_max_len(1);
                     numbered
                         .map(|(b, block)| block.rows(array::from_fn(|s| &spent[s][b][..])))
                         .collect::<Result<Vec<_>>>()

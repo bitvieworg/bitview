@@ -1,7 +1,7 @@
 //! Every unspent output, in memory, while the first sync reads the chain: what an input needs to
 //! know about the output it spends, at 16 bytes an output.
 //!
-//! A two-choice cuckoo table of 64-byte buckets, in [`SHARDS`] parts that threads fill side by
+//! A two-choice cuckoo table of 128-byte buckets, one cache line of an Apple core, in [`SHARDS`] parts that threads fill side by
 //! side. A bucket's number holds part of its keys, so a slot stores only the rest, and any table
 //! of [`FIRST_STRIPES`] stripes or more keeps every key whole.
 
@@ -13,37 +13,40 @@ use vecdb::{Bytes, OverflowVecValue};
 use super::utxo::{LARGE, UtxoKey};
 use crate::processor::txout::is_single_sig;
 
-const SHARD_BITS: u32 = 3;
+/// Several times the cores, whose speeds differ: a slow one then holds up the rest by one small
+/// shard at most.
+const SHARD_BITS: u32 = 6;
 pub const SHARDS: usize = 1 << SHARD_BITS;
 /// The bits of a key left once its shard is known, beside its 16-bit vout.
 const KEY_BITS: u32 = 64 - SHARD_BITS;
-const WAYS: usize = 4;
-/// A shard is so many stripes of 2^18 buckets: 16 MB each, any number of them.
-const STRIPE_BITS: u32 = 18;
+/// 8 fill a cache line, and at 89% full an insert then visits about 2 buckets where 4 made it 3.
+const WAYS: usize = 8;
+/// A shard is so many stripes of 2^14 buckets: 2 MB each, any number of them.
+const STRIPE_BITS: u32 = 14;
 const STRIPE_MASK: u64 = (1 << STRIPE_BITS) - 1;
-/// 2.15 GB for the eight shards: the fewest stripes that leave a key's rest its 39 bits. Pages
+/// 2.15 GB for all the shards: the fewest stripes that leave a key's rest its 40 bits. Pages
 /// never touched take no memory.
 const FIRST_STRIPES: u64 = 16;
-/// A shard grows once this full. The table's own limit is near 97%.
+/// A shard grows once this full. The table's own limit is past 99%.
 const FULL_PERCENT: usize = 93;
-/// Moves of one batch before the shard is taken to be too full. Under [`FULL_PERCENT`] a few
-/// dozen settle it.
+/// Rounds without a coin finding its place before a table counts as too full. Under
+/// [`FULL_PERCENT`] a few dozen do it.
 const MAX_ROUNDS: usize = 512;
 /// How many lookups have their buckets on the way from memory at once.
 const AHEAD: usize = 16;
 
-const REST_BITS: u32 = 39;
+const REST_BITS: u32 = 40;
 const REST_MASK: u64 = (1 << REST_BITS) - 1;
 const _: () = assert!(FIRST_STRIPES << REST_BITS >= 1 << (KEY_BITS - STRIPE_BITS));
 /// Set when the slot sits in its key's second bucket.
 const SECOND: u64 = 1 << REST_BITS;
-const VOUT_SHIFT: u32 = 40;
+const VOUT_SHIFT: u32 = 41;
 /// The output's type plus one, so an occupied slot is never 0 here.
-const TYPE_SHIFT: u32 = 56;
+const TYPE_SHIFT: u32 = 57;
 const TYPE_MASK: u64 = 0xF << TYPE_SHIFT;
 /// The output number's bits past 32, its low ones being in `high`.
-const TXOUT_SHIFT: u32 = 60;
-const MAX_TXOUT: u64 = 1 << 36;
+const TXOUT_SHIFT: u32 = 61;
+const MAX_TXOUT: u64 = 1 << 35;
 /// The bits that tell a key from the others of its bucket.
 const TAG_MASK: u64 = REST_MASK | SECOND | (0xFFFF << VOUT_SHIFT);
 
@@ -111,10 +114,10 @@ impl Slot {
 }
 
 #[derive(Clone, Copy)]
-#[repr(C, align(64))]
+#[repr(C, align(128))]
 struct Bucket([Slot; WAYS]);
 
-const _: () = assert!(size_of::<Bucket>() == 64);
+const _: () = assert!(size_of::<Bucket>() == 128);
 
 /// The shard a key belongs to, and its bits there.
 #[inline]
@@ -216,45 +219,75 @@ impl Table {
         None
     }
 
-    /// A coin whose key isn't there on its way to its first bucket, `coin` being its slot without
-    /// the key.
-    fn arriving(&self, key: u64, vout: u16, coin: Slot) -> (usize, Slot) {
-        let (first, tag) = self.first(key, vout);
-        prefetch(&self.buckets[first]);
-        (first, Slot { low: coin.low & !TAG_MASK | tag, high: coin.high })
+    /// Puts in `coins`, keys that aren't there, each slot without its key. A coin that finds its
+    /// bucket full takes a slot's place, and that slot moves on to its own other bucket.
+    /// [`AHEAD`] of them are under way at once, so no move waits for memory alone. When none of
+    /// those finds a place any more, they come back.
+    fn fill(&mut self, coins: &mut impl Iterator<Item = (u64, u16, Slot)>) -> Vec<(u64, u16, Slot)> {
+        let mut moving = Vec::with_capacity(AHEAD);
+        let mut rounds = 0;
+        while rounds < MAX_ROUNDS {
+            for (key, vout, coin) in coins.by_ref().take(AHEAD - moving.len()) {
+                let (first, tag) = self.first(key, vout);
+                prefetch(&self.buckets[first]);
+                moving.push((first, Slot { low: coin.low & !TAG_MASK | tag, high: coin.high }));
+            }
+            if moving.is_empty() {
+                break;
+            }
+            let before = moving.len();
+            moving.retain_mut(|(bucket, slot)| !self.place(bucket, slot));
+            self.live += before - moving.len();
+            rounds = if moving.len() < before { 0 } else { rounds + 1 };
+        }
+        let homeless = moving.into_iter();
+        homeless
+            .map(|(bucket, slot)| {
+                let (key, vout) = self.key(bucket, slot);
+                (key, vout, slot)
+            })
+            .collect()
     }
 
-    /// Lets every slot of `moving` into the bucket it comes with. One that finds it full takes a
-    /// slot's place, and that slot moves on to its own other bucket. All take a step in turn, so
-    /// the next buckets come from memory together. Those still moving at the end are left there.
-    fn settle(&mut self, moving: &mut Vec<(usize, Slot)>) {
-        self.live += moving.len();
-        for _ in 0..MAX_ROUNDS {
-            moving.retain_mut(|(bucket, slot)| {
-                let slots = &mut self.buckets[*bucket].0;
-                if let Some(free) = slots.iter_mut().find(|slot| !slot.is_occupied()) {
-                    *free = *slot;
-                    return false;
-                }
-                self.turn = self.turn.wrapping_mul(6_364_136_223_846_793_005).wrapping_add(1_442_695_040_888_963_407);
-                std::mem::swap(&mut slots[(self.turn >> 62) as usize], slot);
-                *bucket = other(self.stripes, *bucket, slot.low);
-                slot.low ^= SECOND;
-                prefetch(&self.buckets[*bucket]);
-                true
+    /// Puts `slot` in `bucket`, or swaps it for one there that has to go on: `slot` and `bucket`
+    /// are then that one and where it goes.
+    fn place(&mut self, bucket: &mut usize, slot: &mut Slot) -> bool {
+        let slots = &mut self.buckets[*bucket].0;
+        if let Some(free) = slots.iter_mut().find(|slot| !slot.is_occupied()) {
+            *free = *slot;
+            return true;
+        }
+        self.turn = self.turn.wrapping_mul(6_364_136_223_846_793_005).wrapping_add(1_442_695_040_888_963_407);
+        std::mem::swap(&mut slots[(self.turn >> 61) as usize], slot);
+        *bucket = other(self.stripes, *bucket, slot.low);
+        slot.low ^= SECOND;
+        prefetch(&self.buckets[*bucket]);
+        false
+    }
+
+    /// The table a quarter larger, `homeless` coins included. Both are held meanwhile.
+    fn grown(&self, homeless: &[(u64, u16, Slot)]) -> Self {
+        let mut stripes = self.stripes;
+        loop {
+            stripes += stripes / 4;
+            let mut grown = Self::new(stripes);
+            let coins = self.buckets.iter().enumerate().flat_map(|(bucket, slots)| {
+                slots.0.into_iter().filter(|slot| slot.is_occupied()).map(move |slot| {
+                    let (key, vout) = self.key(bucket, slot);
+                    (key, vout, slot)
+                })
             });
-            if moving.is_empty() {
-                return;
+            if grown.fill(&mut homeless.iter().copied().chain(coins)).is_empty() {
+                return grown;
             }
         }
-        self.live -= moving.len();
     }
 }
 
 /// `len` empty buckets, straight from zeroed pages: they take memory as they are first written.
 fn zeroed(len: usize) -> Vec<Bucket> {
     let layout = std::alloc::Layout::array::<Bucket>(len).expect("a table's size");
-    // SAFETY: `len` is never 0; an all-zero bucket is four empty slots; the vector owns exactly
+    // SAFETY: `len` is never 0; an all-zero bucket is eight empty slots; the vector owns exactly
     // the allocation, made with the layout it frees it with.
     unsafe {
         let at = std::alloc::alloc_zeroed(layout);
@@ -309,62 +342,34 @@ impl Shard {
     }
 
     /// Puts in `made`: outputs whose keys aren't there.
-    pub fn insert_all(&mut self, mut made: impl ExactSizeIterator<Item = (UtxoKey, Coin)>) {
-        let mut moving = Vec::with_capacity(AHEAD);
-        while made.len() > 0 {
-            for (key, coin) in made.by_ref().take(AHEAD) {
+    pub fn insert_all(&mut self, made: impl Iterator<Item = (UtxoKey, Coin)>) {
+        let Self { table, large, scripts } = self;
+        let mut coins = made
+            .map(|(key, coin)| {
                 let (_, bits, vout) = route(key);
-                let slot = self.slot(key, coin);
-                moving.push(self.table.arriving(bits, vout, slot));
+                let txout_index = u64::from(coin.txout_index);
+                assert!(txout_index < MAX_TXOUT, "output number past 2^35");
+                let value = coin.value.to_compact().unwrap_or_else(|| {
+                    large.insert(key, coin.value);
+                    LARGE
+                });
+                if !coin.output_type.is_addr() {
+                    scripts.insert(key, coin.script);
+                }
+                let slot = Slot {
+                    low: ((coin.output_type as u64 + 1) << TYPE_SHIFT) | ((txout_index >> 32) << TXOUT_SHIFT),
+                    high: (txout_index & 0xFFFF_FFFF) | (u64::from(value) << 32),
+                };
+                (bits, vout, slot)
+            })
+            .fuse();
+        loop {
+            let homeless = table.fill(&mut coins);
+            if homeless.is_empty() {
+                return;
             }
-            self.settle(&mut moving);
+            *table = table.grown(&homeless);
         }
-    }
-
-    /// `coin`'s slot without its key; what the slot can't hold goes beside the table.
-    fn slot(&mut self, key: UtxoKey, coin: Coin) -> Slot {
-        let txout_index = u64::from(coin.txout_index);
-        assert!(txout_index < MAX_TXOUT, "output number past 2^36");
-        let value = coin.value.to_compact().unwrap_or_else(|| {
-            self.large.insert(key, coin.value);
-            LARGE
-        });
-        if !coin.output_type.is_addr() {
-            self.scripts.insert(key, coin.script);
-        }
-        Slot {
-            low: ((coin.output_type as u64 + 1) << TYPE_SHIFT) | ((txout_index >> 32) << TXOUT_SHIFT),
-            high: (txout_index & 0xFFFF_FFFF) | (u64::from(value) << 32),
-        }
-    }
-
-    /// Settles `moving`, in a larger table if this one is too full for it.
-    fn settle(&mut self, moving: &mut Vec<(usize, Slot)>) {
-        self.table.settle(moving);
-        while !moving.is_empty() {
-            let homeless: Vec<_> =
-                moving.drain(..).map(|(bucket, slot)| (self.table.key(bucket, slot), slot)).collect();
-            self.grow();
-            moving.extend(homeless.into_iter().map(|((key, vout), slot)| self.table.arriving(key, vout, slot)));
-            self.table.settle(moving);
-        }
-    }
-
-    /// Moves the coins to a table a quarter larger. Both are held meanwhile.
-    fn grow(&mut self) {
-        let stripes = self.table.stripes + self.table.stripes / 4;
-        let old = std::mem::replace(&mut self.table, Table::new(stripes));
-        let mut moving = Vec::with_capacity(AHEAD + WAYS);
-        for (bucket, slots) in old.buckets.iter().enumerate() {
-            for &slot in slots.0.iter().filter(|slot| slot.is_occupied()) {
-                let (key, vout) = old.key(bucket, slot);
-                moving.push(self.table.arriving(key, vout, slot));
-            }
-            if moving.len() >= AHEAD {
-                self.settle(&mut moving);
-            }
-        }
-        self.settle(&mut moving);
     }
 }
 
@@ -384,7 +389,7 @@ impl Coins {
     pub fn make_room(&mut self, more: [usize; SHARDS]) {
         for (shard, more) in self.0.iter_mut().zip(more) {
             while shard.table.is_full_with(more) {
-                shard.grow();
+                shard.table = shard.table.grown(&[]);
             }
         }
     }
