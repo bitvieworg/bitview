@@ -17,7 +17,7 @@ pub use prepare::{
     undo_tail_start, write_chunks, write_locked,
 };
 pub use statistics::{
-    AverageWindow, ComputeRollingMedianFromStarts, ComputeRollingStats, DistributionStats,
+    ComputeRollingMedianFromStarts, ComputeRollingStats, DistributionStats,
     ExactOrderStats, ExtremaWindow, FenwickTree, Retained, SortedWindow,
     compute_rolling_distribution_from_starts, compute_rolling_extrema_from_starts,
 };

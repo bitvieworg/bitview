@@ -27,7 +27,7 @@ impl ComputePlugin for Vecs {
         self.hash.compute(
             indexer,
             &mappings.lookback,
-            &blocks.difficulty,
+            &blocks.work,
             &self.rewards.coinbase.sum._24h.sats.height,
             &self.rewards.coinbase.sum._24h.usd.height,
             exit,

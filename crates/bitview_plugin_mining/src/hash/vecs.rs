@@ -15,10 +15,9 @@ pub use rate::RateVecs;
 #[derive(Traversable)]
 pub struct Vecs<M: StorageMode = Rw> {
     /// Network hash-rate estimates derived from block production. The base
-    /// estimate sums each block's difficulty-implied hash rate (the work it
-    /// proved per ten-minute target) over the trailing 24 hours and divides by
-    /// the 144 blocks expected at Bitcoin's ten-minute target, so a window
-    /// spanning a difficulty adjustment weighs each block by its own difficulty.
+    /// estimate divides the proof of work of the trailing 24 hours' blocks
+    /// (`block_work`) by the 86,400 seconds of a day, so a window spanning a
+    /// difficulty adjustment weighs each block by its own difficulty.
     #[traversable(lead = "Hash rate: the computing power securing Bitcoin, estimated from how fast blocks are found.")]
     pub hashrate: RateVecs<M>,
     /// Hashprice: estimated miner revenue over the trailing 24-hour window, with each

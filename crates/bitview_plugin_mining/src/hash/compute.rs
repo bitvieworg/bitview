@@ -1,12 +1,12 @@
 use bitview_compute::ComputeRollingStats;
-use bitview_plugin_blocks::DifficultyVecs;
 use bitview_plugin_indexer::Indexer;
 use bitview_plugin_mappings::LookbackVecs;
-use bitview_primitives::{HashPrice, HashValue, Hashrate, PartsPerMillionSigned32};
+use bitview_primitives::{HashPrice, HashValue, Hashrate, PartsPerMillionSigned32, Work};
+use bitview_vecs::PerBlockCumulativeRolling;
 use bitview_error::Result;
 use bitview_exit::Exit;
-use bitview_primitives::{Dollars, Height, Sats, TARGET_BLOCKS_PER_DAY_F64};
-use vecdb::{AnyVec, ComputeVec, LazyVec, ReadableCloneableVec, ReadableVec};
+use bitview_primitives::{Dollars, Height, ONE_DAY_IN_SEC_F64, Sats, Version};
+use vecdb::{ComputeVec, DeltaSub, LazyDeltaVec, ReadableCloneableVec, ReadableVec};
 
 use super::Vecs;
 
@@ -23,41 +23,47 @@ impl Vecs {
         &mut self,
         indexer: &Indexer,
         lookback: &LookbackVecs,
-        difficulty_vecs: &DifficultyVecs,
+        work: &PerBlockCumulativeRolling<Work>,
         coinbase_sats_24h_sum: &impl ReadableVec<Height, Sats>,
         coinbase_usd_24h_sum: &impl ReadableVec<Height, Dollars>,
         exit: &Exit,
     ) -> Result<()> {
         let starting_height = indexer.compute_start().height;
 
-        // Each block's share of a day's work at the ten-minute target, summed over 24 hours.
-        let daily_share = LazyVec::new(
-            "difficulty_hashrate_daily_share",
-            difficulty_vecs.hashrate.height.version(),
-            difficulty_vecs.hashrate.height.read_only_boxed_clone(),
-            |_, hashrate: Hashrate| Hashrate::from(f64::from(hashrate) / TARGET_BLOCKS_PER_DAY_F64),
-        );
-        self.hashrate.value.height.compute_rolling_sum(
+        self.hashrate.value.height.compute_transform(
             starting_height,
-            lookback.start_vec(1),
-            &daily_share,
+            &work.sum._24h.height,
+            |(_, work, ..)| Hashrate::from(f64::from(work) / ONE_DAY_IN_SEC_F64),
             exit,
         )?;
 
-        let hash_rate = &self.hashrate.value.height;
         let sma = &mut self.hashrate.sma;
-        let [week, month, two_months, year] = &mut sma.windows;
-        for (sma, window, retained) in [
-            (&mut sma._1w.height, lookback.start_vec(7), week),
-            (&mut sma._1m.height, lookback.start_vec(30), month),
-            (&mut sma._2m.height, lookback.start_vec(60), two_months),
-            (&mut sma._1y.height, lookback.start_vec(365), year),
+        for (sma, days) in [
+            (&mut sma._1w.height, 7),
+            (&mut sma._1m.height, 30),
+            (&mut sma._2m.height, 60),
+            (&mut sma._1y.height, 365),
         ] {
-            sma.compute_rolling_average(
+            let starts = lookback.start_vec(days);
+            let window_work = LazyDeltaVec::<Height, Work, Work, DeltaSub>::new(
+                "block_work_window_sum",
+                Version::ZERO,
+                work.cumulative_source().read_only_boxed_clone(),
+                starts.read_only_boxed_clone(),
+            );
+            let seconds = days as f64 * ONE_DAY_IN_SEC_F64;
+            sma.compute_transform2(
                 starting_height,
-                window,
-                hash_rate,
-                retained,
+                &window_work,
+                starts,
+                // A window that still holds genesis is longer than the chain is old.
+                |(_, work, start, ..)| {
+                    Hashrate::from(if start == Height::ZERO {
+                        f64::NAN
+                    } else {
+                        f64::from(work) / seconds
+                    })
+                },
                 exit,
             )?;
         }

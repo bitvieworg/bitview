@@ -1,4 +1,3 @@
-use bitview_compute::{AverageWindow, Retained};
 use bitview_primitives::Hashrate;
 use bitview_traversable::{State, Traversable};
 use bitview_vecs::PerBlock;
@@ -14,5 +13,4 @@ pub struct HashRateSmaVecs<M: StorageMode = Rw> {
     pub _2m: PerBlock<Hashrate, State, M>,
     /// Uses a trailing 365-day duration.
     pub _1y: PerBlock<Hashrate, State, M>,
-    pub(crate) windows: M::WriteOnly<[Retained<AverageWindow>; 4]>,
 }

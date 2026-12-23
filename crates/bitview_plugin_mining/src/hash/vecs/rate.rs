@@ -10,8 +10,10 @@ pub struct RateVecs<M: StorageMode = Rw> {
     /// Network hash-rate estimate for the represented block, in hashes per
     /// second.
     pub value: NetworkRate<M>,
-    /// Arithmetic mean of the per-block network hash-rate estimates over a
-    /// trailing duration; every block has equal weight.
+    /// Average hash rate over a trailing duration: the proof of work of its
+    /// blocks (`block_work`) divided by its length in seconds, so a day counts
+    /// the same however many blocks it had. Null while the chain is younger
+    /// than the duration.
     pub sma: HashRateSmaVecs<M>,
     /// Running all-time high of the 7-day average (hashrate_sma_1w), in hashes
     /// per second. The 24-hour estimate counts the blocks found in a day, which

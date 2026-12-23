@@ -53,6 +53,7 @@ All notable changes to Bitview will be documented in this file.
   is there. `bitview`: `Config::connect` looks once and no longer waits.
 - `bitview_query`: `Error::InvalidAddress` carries what is wrong with the address, and `Error::WeightExceeded` gains
   `max_rows`, the rows that fit.
+- `bitview_compute`: `compute_rolling_sum`, `compute_rolling_average` and `AverageWindow` are gone, unused.
 - The clients lose `getBlockAuditRecord` (`get_block_audit_record` in Python and Rust), whose route is gone, and gain
   `getBlockAuditFile` (`get_block_audit_file`).
 - `bitview_query`: `Query::audit_record` is gone, and `audit_count` is `audit_revision`. `bitview_mempool`:
@@ -134,8 +135,8 @@ period is gone).
   over a day, a week, a month or a year are unchanged.
 - `hashrate` by a period longer than a day, or by epoch, is the rate over the whole period: the work done between the
   last block before it and its last block, divided by the time between them. It was the last 24 hours' alone: 2021 reads
-  145.2 EH/s, not 179.8. A period younger than a day still shows the last 24 hours. By block and by period up to a day,
-  it is unchanged, and so are its averages, the hash price and the pools' hash rates.
+  145.2 EH/s, not 179.8. By block, by period up to a day and in a period younger than a day it is still the last
+  24 hours. Its averages changed too: see Fixes.
 - Changed definition: "in profit" and "in loss" within 5% of the price (`*_density_in_{profit,loss}`, 84 series) are
   split at the exact price, as in each group's share of supply in profit. They were split at the price rounded to four
   significant digits, so for coins under six months old the part just in profit could exceed all that is in profit:
@@ -495,11 +496,24 @@ period is gone).
   ones step once a day, with `alpha = 2 / (days + 1)`. They averaged every block's price over the window, which weighs
   each day by how many blocks it had: on 2021-11-17 `price_sma_200d` was $46,685.37, where the 200 daily closes average
   $45,935.93 (1.6% apart, and every day of 2020 to 2022 was off by more than a cent).
+- The hash rate's average over 30 days, `hashrate_sma_1m`, is 955.0 EH/s at block 981,249 where it said 963.9: the new
+  figure is right, since it is all the proof of work of the 30 days divided by their length, where the old one averaged
+  a figure per block and so let days with more blocks count for more, and it now matches the 30-day means of
+  mempool.space's and blockchain.com's daily hash rates within 0.03% (over the last 124 and 25 days).
+  - The averages over a week, two months and a year follow the same rule: 865.1 to 867.5 EH/s, 993.0 to 982.0 and 974.5
+    to 965.9 at the same block. Since block 400,000 the four were 0.45 to 0.75% too high on average, and a week up to 12%
+    off (November 2017). Each pool's `hashrate_1w`, `_1m` and `_1y` move with them, and so do Studio's Hash ribbons,
+    which said the opposite on 59 of 3,954 days.
+  - An average is null until the chain is as old as its window: a week from block 46, a year from block 32,880. It
+    divided what there was by the number of blocks.
+  - `hashrate`, `difficulty_hashrate` and the hash rates under `/api/v1/mining/` are 0.0015% higher, `hash_price`,
+    `hash_value` and their lows as much lower: a unit of difficulty counts for 2^48 / 65,535 hashes, as in Bitcoin Core
+    and `block_work`, not 2^32.
 - `hashrate_ath` and `hashrate_drawdown` follow the 7-day average, `hashrate_sma_1w`. They followed the 24-hour
   estimate, a count of the blocks found in a day, which strays from the network's rate by 8% on a typical day (one
   standard deviation) and by 13% or more one day in ten, so the high marked a lucky day: 1,365.6 EH/s on
-  2025-09-20, where the 7-day average peaked at 1,152.5 EH/s on 2025-10-19. At block 980,728 `hashrate_ath` is
-  1,152.5 EH/s, not 1,365.6, and `hashrate_drawdown` −16.5%, not −40.7%. The averages of `hashrate` are unchanged.
+  2025-09-20, where the 7-day average peaked at 1,157.5 EH/s on 2025-10-18. At block 980,728 `hashrate_ath` is
+  1,157.5 EH/s, not 1,365.6, and `hashrate_drawdown` −17.9%, not −40.7%.
 
 ## [v2026.12.2](https://github.com/bitvieworg/bitview/releases/tag/v2026.12.2) - 2026-12-21
 
