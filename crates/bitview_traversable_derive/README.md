@@ -17,6 +17,8 @@ Field attributes:
   its type's name.
 - `lead = "..."`, or `lead = leads::SUPPLY` for a text several fields share, opens the
   description of every series under the field.
+- `also("supply_share", "...")` ends the description of each series under the field whose id
+  holds the first string, for what is true of one measure of one group.
 - `accumulation = Flow | Level | Cumulative` sets how every series under
   the field combines over time (`Accumulation`); the innermost declaration
   wins, and a series with none is a level.

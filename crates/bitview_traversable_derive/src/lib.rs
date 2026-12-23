@@ -34,6 +34,8 @@ struct FieldModel<'a> {
     unit: Option<String>,
     /// Every series under the field depends on the BTC/USD price.
     priced: bool,
+    /// A last sentence for each series under the field whose id holds the first string.
+    also: Vec<(LitStr, LitStr)>,
     description: Option<String>,
 }
 
@@ -154,6 +156,7 @@ fn parse_field(index: usize, field: &Field) -> Result<FieldModel<'_>> {
         period: None,
         unit: None,
         priced: false,
+        also: Vec::new(),
         description: doc_comment(field),
     };
     for meta in traversable_metas(&field.attrs)? {
@@ -162,6 +165,14 @@ fn parse_field(index: usize, field: &Field) -> Result<FieldModel<'_>> {
             Meta::Path(path) if path.is_ident("flatten") => model.flatten = true,
             Meta::Path(path) if path.is_ident("hidden") => model.hidden = true,
             Meta::Path(path) if path.is_ident("priced") => model.priced = true,
+            Meta::List(list) if list.path.is_ident("also") => {
+                let strings = list.parse_args_with(Punctuated::<LitStr, Token![,]>::parse_terminated)?;
+                let mut strings = strings.into_iter();
+                let (Some(id), Some(text), None) = (strings.next(), strings.next(), strings.next()) else {
+                    return Err(Error::new_spanned(list, "expected a part of the ids and a sentence"));
+                };
+                model.also.push((id, text));
+            }
             Meta::NameValue(name_value) if name_value.path.is_ident("accumulation") => {
                 set_once(&mut model.accumulation, declared_accumulation(&name_value.value)?, name_value)?;
             }
@@ -215,7 +226,7 @@ fn parse_field(index: usize, field: &Field) -> Result<FieldModel<'_>> {
             _ => {
                 return Err(Error::new_spanned(
                     meta,
-                    "expected `skip`, `flatten`, `hidden`, `priced`, `rename = \"..\"`, `wrap = \"..\"`, `client = \"..\"`, `lead = \"..\"` or a constant, `unit = \"..\"`, `period = Word` or `accumulation = Variant`",
+                    "expected `skip`, `flatten`, `hidden`, `priced`, `also(\"..\", \"..\")`, `rename = \"..\"`, `wrap = \"..\"`, `client = \"..\"`, `lead = \"..\"` or a constant, `unit = \"..\"`, `period = Word` or `accumulation = Variant`",
                 ));
             }
         }
@@ -334,7 +345,8 @@ fn starts_block(text: &str) -> bool {
 }
 
 /// `collect` with the field's metadata fragments on the path, its lead's, its doc comment's,
-/// its period word's, its accumulation's, its unit's and whether it's priced, as long as it runs.
+/// its period word's, its accumulation's, its unit's, whether it's priced and
+/// its `also` sentences, as long as it runs.
 fn with_metadata_fragments(field: &FieldModel, collect: ProcMacro2TokenStream) -> ProcMacro2TokenStream {
     let fragments = field
         .lead
@@ -355,6 +367,9 @@ fn with_metadata_fragments(field: &FieldModel, collect: ProcMacro2TokenStream) -
         }))
         .chain(field.unit.as_deref().map(|unit| quote! { ::bitview_traversable::MetadataFragment::Unit(#unit) }))
         .chain(field.priced.then(|| quote! { ::bitview_traversable::MetadataFragment::Priced }))
+        .chain(field.also.iter().map(|(id, text)| {
+            quote! { ::bitview_traversable::MetadataFragment::Also { id: #id, text: #text } }
+        }))
         .collect::<Vec<_>>();
     if fragments.is_empty() {
         return collect;

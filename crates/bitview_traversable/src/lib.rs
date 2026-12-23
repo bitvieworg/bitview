@@ -66,6 +66,22 @@ pub enum MetadataFragment {
     /// than one kind of quantity (dollars are an amount, or a price per bitcoin).
     Unit(&'static str),
     Priced,
+    /// A last sentence for each series under the field whose id holds `id`
+    /// (`#[traversable(also("supply_share", ".."))]`): what is true of one measure of one group.
+    Also { id: &'static str, text: &'static str },
+}
+
+/// `path_fragments` as the series `name` has them: the `Also` sentences that are its own, last.
+fn own_fragments(path_fragments: &[MetadataFragment], name: &str) -> Vec<MetadataFragment> {
+    let (also, mut own): (Vec<_>, Vec<_>) =
+        path_fragments.iter().copied().partition(|fragment| matches!(fragment, MetadataFragment::Also { .. }));
+    own.extend(also.into_iter().filter_map(|fragment| match fragment {
+        MetadataFragment::Also { id, text } if name.contains(id) => {
+            Some(MetadataFragment::Description(Fragment::Detail(text)))
+        }
+        _ => None,
+    }));
+    own
 }
 
 /// A series' metadata, from its path's fragments.
@@ -99,6 +115,7 @@ pub fn split_metadata(fragments: &[MetadataFragment]) -> Metadata {
             MetadataFragment::Accumulation(declared) => metadata.accumulation = declared,
             MetadataFragment::Unit(declared) => metadata.unit = Some(declared),
             MetadataFragment::Priced => metadata.priced = true,
+            MetadataFragment::Also { .. } => debug_assert!(false, "a series' fragments are its own"),
         }
     }
     if let Some(rule) = metadata.period {
@@ -215,12 +232,13 @@ pub fn collect_visible<'a>(
     }
 
     for vec in node.iter_any_visible() {
+        let own = own_fragments(path_fragments, vec.name());
         match metadata.entry(vec.name()) {
             Entry::Vacant(entry) => {
-                entry.insert(path_fragments.to_vec());
+                entry.insert(own);
             }
             Entry::Occupied(mut entry) => {
-                let same = join_metadata(entry.get_mut(), path_fragments);
+                let same = join_metadata(entry.get_mut(), &own);
                 debug_assert!(same, "Conflicting metadata for series {}", entry.key());
             }
         }
