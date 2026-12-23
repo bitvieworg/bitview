@@ -233,7 +233,7 @@ impl Query {
         let (start, start_pinned) = match params.start {
             Some(ri) => {
                 if let RangeIndex::Int(row) = ri {
-                    check_row(index, row, total)?;
+                    check_start(index, row, total)?;
                 }
                 let (start, settled) = resolve_bound(ri)?;
                 // A start past a lowered publication targets rows being rewritten, not missing;
@@ -248,6 +248,9 @@ impl Query {
 
         let (end, end_pinned) = match params.end {
             Some(ri) => {
+                if let RangeIndex::Int(row) = ri {
+                    check_end(index, row)?;
+                }
                 let (end, settled) = resolve_bound(ri)?;
                 (i64_to_usize(end, total), pinned((end, settled)))
             }
@@ -650,11 +653,29 @@ impl Query {
     }
 }
 
-/// Refuses a `start` that is a year written as a row position (`2024` on `year1`), which would answer
-/// nothing, as if the year had no data. The year is past the rows held and every row the calendar has
-/// reached, so a server catching up refuses nothing a synced one answers. Any other start past the
-/// rows keeps its empty answer, where a client reading page by page stops.
-fn check_row(index: Index, start: i64, total: usize) -> Result<()> {
+/// Whether no row of `index` comes near 20 million for centuries, so that a number that high is no
+/// position anyone holds: block and time indexes, not those of transactions and what they carry.
+fn rows_stay_low(index: Index) -> bool {
+    index.is_date_based()
+        || matches!(index, Index::Height | Index::DifficultyEpoch | Index::HalvingEpoch)
+}
+
+fn past_any_row(name: &str, row: i64, index: Index) -> Error {
+    Error::InvalidParam(format!(
+        "{name}={row} is a row number, past any row of {index}: write a date as YYYY-MM-DD, or a \
+         time as YYYY-MM-DDTHH:MM:SSZ"
+    ))
+}
+
+/// Refuses a `start` that is a date read as a row position, which would answer nothing, as if there
+/// were no data: a date without its dashes or a Unix time, or a year on a date index (`2024` on
+/// `year1`). A year counts only past the rows held and every row the calendar has reached, so a
+/// server catching up refuses nothing a synced one answers. Any other start past the rows keeps its
+/// empty answer, where a client reading page by page stops.
+fn check_start(index: Index, start: i64, total: usize) -> Result<()> {
+    if start >= 20_000_000 && rows_stay_low(index) {
+        return Err(past_any_row("start", start, index));
+    }
     if start <= total as i64 || !index.is_date_based() {
         return Ok(());
     }
@@ -668,6 +689,15 @@ fn check_row(index: Index, start: i64, total: usize) -> Result<()> {
     Err(Error::InvalidParam(format!(
         "start={start} is a row position, and {index} has {total} rows. For the year use start={start}-01-01"
     )))
+}
+
+/// Refuses an `end` that reads as a date without its dashes, which would answer every row. Any other
+/// end past the rows is a cap: how programs say "to the last row".
+fn check_end(index: Index, end: i64) -> Result<()> {
+    if (20_090_103..=20_991_231).contains(&end) && rows_stay_low(index) {
+        return Err(past_any_row("end", end, index));
+    }
+    Ok(())
 }
 
 /// What a series representation is tied to (see [`Query::resolve`]).
