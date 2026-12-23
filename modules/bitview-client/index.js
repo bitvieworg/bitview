@@ -8372,7 +8372,7 @@ const _SeriesTree = _s({
  * @extends BitviewClientBase
  */
 class BitviewClient extends BitviewClientBase {
-  VERSION = "v0.14.0";
+  VERSION = "v2026.12.3";
 
   /** The client's content stamp: the SHA-256 of `core.js`, then this file with this value empty, so any other byte of either changes it. */
   static HASH = "a881ff91421ed8b06eaa54f088ba8fe36cb0f120965885e661533b73603af4e0";
