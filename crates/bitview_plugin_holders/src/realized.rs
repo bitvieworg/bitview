@@ -1,10 +1,11 @@
 use bitview_primitives::leads;
 use bitview_cohort::AgeAggregateId;
+use bitview_distribution::metrics::derived::{gross_pnl, net_pnl};
 use bitview_primitives::{Multiple, PartsPerMillion32};
 use bitview_traversable::Traversable;
 use bitview_vecs::{
-    LazyFiatPerBlockCumulativeWithSums, LazyIndexedVec, RatioRollingWindows, RollingWindows,
-    ops::Quotient,
+    FiatType, LazyFiatPerBlockCumulativeWithSums, LazyIndexedVec, RatioRollingWindows,
+    RollingWindows, ops::Quotient,
 };
 use bitview_error::Result;
 use bitview_primitives::{Cents, CentsSigned, Height};
@@ -69,31 +70,25 @@ impl Section for Realized {
         } = *cx;
         let c = id.select(cx.columns);
         // Net and gross are the running totals' difference and sum: read, not stored.
-        let net_pnl = LazyIndexedVec::new(
-            &id.metric_name("net_realized_pnl_cumulative_cents_source"),
-            v,
-            &c.profit,
-            &c.loss,
-            |_, profit: Cents, loss: Cents| CentsSigned::from_difference(profit, loss),
-        );
-        let gross_pnl = LazyIndexedVec::new(
+        let gross = LazyIndexedVec::new(
             &id.metric_name("gross_realized_pnl_cumulative_cents_source"),
             v,
             &c.profit,
             &c.loss,
-            |_, profit: Cents, loss: Cents| profit + loss,
+            gross_pnl,
+        );
+        let net = LazyIndexedVec::new(
+            &id.metric_name("net_realized_pnl_cumulative_cents_source"),
+            v,
+            &c.profit,
+            &c.loss,
+            net_pnl,
         );
         Ok(Self {
             profit: flow(cx, &id.metric_name("realized_profit"), &c.profit),
             loss: flow(cx, &id.metric_name("realized_loss"), &c.loss),
-            net_pnl: LazyFiatPerBlockCumulativeWithSums::from_cumulative_cents_source(
-                &id.metric_name("net_realized_pnl"),
-                v,
-                &net_pnl,
-                mappings,
-                cx.windows,
-            ),
-            gross_pnl: flow(cx, &id.metric_name("gross_realized_pnl"), &gross_pnl),
+            net_pnl: flow(cx, &id.metric_name("net_realized_pnl"), &net),
+            gross_pnl: flow(cx, &id.metric_name("gross_realized_pnl"), &gross),
             profit_to_loss: RollingWindows::import(
                 db,
                 &id.metric_name("realized_profit_to_loss"),
@@ -167,11 +162,11 @@ impl Section for Realized {
     }
 }
 
-fn flow(
+fn flow<C: FiatType>(
     cx: &Imports,
     name: &str,
-    source: &impl ReadableCloneableVec<Height, Cents>,
-) -> LazyFiatPerBlockCumulativeWithSums<Cents> {
+    source: &impl ReadableCloneableVec<Height, C>,
+) -> LazyFiatPerBlockCumulativeWithSums<C> {
     LazyFiatPerBlockCumulativeWithSums::from_cumulative_cents_source(
         name,
         cx.v,

@@ -1,9 +1,9 @@
 use bitview_cohort::{AgeAggregate, AgeAggregateId};
 use bitview_compute::WeightedCohortState;
 use bitview_traversable::Traversable;
-use bitview_vecs::{CachedSeries, IndexSources, import_cached};
+use bitview_vecs::{BY_DOLLAR_RATIO_VERSION, CachedSeries, IndexSources, import_cached};
 use bitview_error::Result;
-use bitview_primitives::{Cents, Sats, Version};
+use bitview_primitives::{Cents, PriceRatio, Sats, Version};
 use vecdb::{Database, PcoVecValue, Rw, StorageMode, WritableVec};
 
 /// Height-indexed sources of every aggregate cohort split by a weighted model: its weighted side
@@ -17,6 +17,7 @@ pub struct WeightedCohortSources<M: StorageMode = Rw> {
     pub weighted_realized_cap: AgeAggregate<CachedSeries<Cents, M>>,
     pub weighted_realized_price: AgeAggregate<CachedSeries<Cents, M>>,
     pub weighted_capitalized_price: AgeAggregate<CachedSeries<Cents, M>>,
+    pub(crate) weighted_capitalized_ratio: AgeAggregate<CachedSeries<PriceRatio, M>>,
     pub weighted_capital_in_profit: AgeAggregate<CachedSeries<Cents, M>>,
     pub weighted_capital_in_loss: AgeAggregate<CachedSeries<Cents, M>>,
     pub weighted_unrealized_profit: AgeAggregate<CachedSeries<Cents, M>>,
@@ -65,6 +66,12 @@ impl WeightedCohortSources {
                 version,
                 indexes,
             )?,
+            weighted_capitalized_ratio: import_aggregate(
+                db,
+                &side("cost_basis_by_dollar_avg_ratio_ppm"),
+                version + BY_DOLLAR_RATIO_VERSION,
+                indexes,
+            )?,
             weighted_capital_in_profit: import_aggregate(
                 db,
                 &side("capital_in_profit_cents"),
@@ -92,7 +99,7 @@ impl WeightedCohortSources {
         })
     }
 
-    pub fn push(&mut self, states: &AgeAggregate<WeightedCohortState>) {
+    pub fn push(&mut self, states: &AgeAggregate<WeightedCohortState>, spot: Cents) {
         for &id in AgeAggregateId::ALL {
             let state = id.select(states);
             id.select_mut(&mut self.weighted_supply)
@@ -107,6 +114,8 @@ impl WeightedCohortSources {
                 .push(state.realized_price());
             id.select_mut(&mut self.weighted_capitalized_price)
                 .push(state.capitalized_price());
+            id.select_mut(&mut self.weighted_capitalized_ratio)
+                .push(state.capitalized_ratio(spot));
             id.select_mut(&mut self.weighted_capital_in_profit)
                 .push(state.capital_in_profit());
             id.select_mut(&mut self.weighted_capital_in_loss)

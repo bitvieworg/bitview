@@ -19,11 +19,11 @@ pub struct CreationCapital<M: StorageMode = Rw> {
     /// Capital in profit: creation-date USD value of the cohort's outputs whose creation price is
     /// at or below the represented block's spot price.
     #[traversable(lead = leads::CAPITAL_IN_PROFIT)]
-    pub in_profit: Fiat<Cents, M>,
+    pub in_profit: Fiat<M>,
     /// Capital in loss: creation-date USD value of the cohort's outputs whose creation price is
     /// above the represented block's spot price.
     #[traversable(lead = leads::CAPITAL_IN_LOSS)]
-    pub in_loss: Fiat<Cents, M>,
+    pub in_loss: Fiat<M>,
 }
 
 impl CreationCapital {

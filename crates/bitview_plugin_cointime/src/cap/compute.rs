@@ -2,7 +2,8 @@ use bitview_plugin_holders::Vecs as HoldersVecs;
 use bitview_plugin_indexer::Indexer;
 use bitview_error::Result;
 use bitview_exit::Exit;
-use bitview_primitives::{CentsSigned, Dollars};
+use bitview_primitives::{Cents, CentsSigned, Dollars};
+use bitview_vecs::CachedSeries;
 use vecdb::ComputeVec;
 
 use super::{
@@ -15,6 +16,7 @@ impl Vecs {
         &mut self,
         indexer: &Indexer,
         holders: &HoldersVecs,
+        subsidy_cents: &CachedSeries<Cents>,
         activity: &activity::Vecs,
         value: &value::Vecs,
         exit: &Exit,
@@ -26,8 +28,8 @@ impl Vecs {
         self.investor.cents.height.compute_transform2(
             starting_lengths.height,
             realized_cap_cents,
-            &self.thermo.cents.height,
-            |(_, realized, thermo, ..)| CentsSigned::from_difference(realized, thermo),
+            subsidy_cents,
+            |(_, realized, subsidy, ..)| CentsSigned::from_difference(realized, subsidy),
             exit,
         )?;
 

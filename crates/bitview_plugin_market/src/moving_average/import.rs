@@ -1,30 +1,40 @@
 use bitview_plugin_mappings::Vecs as MappingsVecs;
-use bitview_primitives::{CentsFract, PriceRatio};
+use bitview_primitives::PriceRatio;
 use bitview_vecs::{LazyPerBlock, PriceWithRatio, import_cached};
 use bitview_error::Result;
-use bitview_primitives::{Cents, Height, Version};
-use vecdb::{Convert, Database, Ident, LazyVec, ReadableCloneableVec};
+use bitview_primitives::Version;
+use vecdb::{Database, Ident};
 
 use super::{
     Vecs,
     periods::{Periods, SmaPeriods},
-    sma::{PiCycle, SmaVecs, StoredSma},
+    sma::{PiCycle, SmaVecs},
+    vecs::StoredAverage,
 };
 
-const SMA_VERSION: Version = Version::new(3);
-const EMA_VERSION: Version = Version::new(3);
+const SMA_VERSION: Version = Version::new(4);
+const EMA_VERSION: Version = Version::new(4);
+
+impl StoredAverage {
+    fn import(
+        db: &Database,
+        name: &str,
+        version: Version,
+        mappings: &MappingsVecs,
+    ) -> Result<Self> {
+        let cents = import_cached(db, &format!("{name}_cents_source"), version, mappings)?;
+        Ok(Self {
+            price: PriceWithRatio::import(db, name, version, &cents, mappings)?,
+            cents,
+        })
+    }
+}
 
 impl Vecs {
     pub(crate) fn import(db: &Database, version: Version, mappings: &MappingsVecs) -> Result<Self> {
         let sma_version = version + SMA_VERSION;
-        let periods = SmaPeriods::try_from_fn(|suffix, _| -> Result<_> {
-            let name = format!("price_sma_{suffix}");
-            let cents = import_cached(db, &format!("{name}_cents_source"), sma_version, mappings)?;
-            Ok(StoredSma {
-                price: PriceWithRatio::import(db, &name, sma_version, &cents, mappings)?,
-                cents,
-                window: Default::default(),
-            })
+        let periods = SmaPeriods::try_from_fn(|suffix, _| {
+            StoredAverage::import(db, &format!("price_sma_{suffix}"), sma_version, mappings)
         })?;
         let mayer_multiple = LazyPerBlock::from_lazy::<Ident, PriceRatio>(
             "mayer_multiple",
@@ -33,18 +43,8 @@ impl Vecs {
         );
         let pi_cycle = PiCycle::new(sma_version, &periods, mappings);
         let ema_version = version + EMA_VERSION;
-        let ema_stored = Periods::try_from_fn(|suffix, _| {
-            import_cached(db, &format!("price_ema_{suffix}_state"), ema_version, mappings)
-        })?;
-        let ema = ema_stored.try_map(|suffix, stored| {
-            let name = format!("price_ema_{suffix}");
-            // Whole cents for the price family; the stored state keeps the exact average.
-            let cents = LazyVec::<Height, Cents, CentsFract>::transformed::<Convert>(
-                &format!("{name}_cents"),
-                ema_version,
-                stored.read_only_boxed_clone(),
-            );
-            PriceWithRatio::import(db, &name, ema_version, &cents, mappings)
+        let ema = Periods::try_from_fn(|suffix, _| {
+            StoredAverage::import(db, &format!("price_ema_{suffix}"), ema_version, mappings)
         })?;
         Ok(Vecs {
             sma: SmaVecs {
@@ -53,7 +53,6 @@ impl Vecs {
             },
             pi_cycle,
             ema,
-            ema_stored,
         })
     }
 }

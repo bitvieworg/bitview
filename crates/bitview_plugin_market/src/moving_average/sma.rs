@@ -1,34 +1,24 @@
-use bitview_compute::{AverageWindow, Retained};
 use bitview_primitives::{Multiple, PriceRatio};
 use bitview_traversable::Traversable;
-use bitview_vecs::{CachedSeries, LazyIndexedVec, LazyPerBlock, Price, PriceWithRatio};
+use bitview_vecs::{LazyIndexedVec, LazyPerBlock, Price};
 use bitview_primitives::{Cents, Version};
 use vecdb::{Ident, LazyVec, ReadableCloneableVec, Rw, StorageMode};
 
 use bitview_plugin_mappings::Vecs as MappingsVecs;
 
-use super::periods::SmaPeriods;
+use super::{periods::SmaPeriods, vecs::StoredAverage};
 
 #[derive(Traversable)]
 #[traversable(client = "Ema")]
 pub(crate) struct SmaVecs<M: StorageMode = Rw> {
     #[traversable(flatten)]
-    pub periods: SmaPeriods<StoredSma<M>>,
+    pub periods: SmaPeriods<StoredAverage<M>>,
     /// Mayer Multiple: Bitcoin spot price divided by its 200-day simple moving
-    /// average, computed from cent-precision prices; null until 200 days of priced
-    /// blocks (from the first exchange price, block 74,641) fill its window.
+    /// average, computed from cent-precision prices; null until the average's 200 days
+    /// all close at or after the first exchange price (block 74,641).
     #[traversable(wrap = "200d", rename = "mayer_multiple")]
     #[traversable(lead = "Mayer Multiple: the price divided by the average price of the past 200 days.")]
     pub mayer_multiple: LazyPerBlock<Multiple>,
-}
-
-#[derive(Traversable)]
-pub(crate) struct StoredSma<M: StorageMode = Rw> {
-    #[traversable(flatten)]
-    pub price: PriceWithRatio<M>,
-    #[traversable(hidden)]
-    pub cents: CachedSeries<Cents, M>,
-    pub window: M::WriteOnly<Retained<AverageWindow>>,
 }
 
 /// Philip Swift's Pi cycle top (2019): the price's 111-day simple moving average against twice
@@ -65,7 +55,7 @@ pub(crate) struct PiCycle {
 impl PiCycle {
     pub(crate) fn new(
         version: Version,
-        periods: &SmaPeriods<StoredSma>,
+        periods: &SmaPeriods<StoredAverage>,
         mappings: &MappingsVecs,
     ) -> Self {
         let (short, long) = (&periods._111d.cents, &periods._350d.cents);

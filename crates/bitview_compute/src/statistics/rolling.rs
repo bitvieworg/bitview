@@ -3,7 +3,6 @@ use std::{
     ops::{AddAssign, SubAssign},
 };
 
-use bitview_primitives::F64Backed;
 use bitview_exit::Exit;
 use vecdb::{ComputeVec, Formattable, ReadableVec, Result, StoredVec, VecIndex, VecValue, Version};
 
@@ -32,15 +31,13 @@ pub trait ComputeRollingStats {
     /// undefined value counts as zero. Every 1,024th row rebuilds its window's f64 sum from the
     /// values and the rows after continue from it, so a row's value depends on its position
     /// alone: a resumed run matches an uninterrupted one bit for bit, and rounding never builds
-    /// up past one stride. A window starting after its row is empty: NaN, and so is one starting
-    /// before `earliest_start`, which reaches rows the caller has no values for. The `retained`
-    /// window continues the previous update when current.
+    /// up past one stride. A window starting after its row is empty: NaN. The `retained` window
+    /// continues the previous update when current.
     fn compute_rolling_average<A>(
         &mut self,
         max_from: Self::I,
         window_starts: &impl ReadableVec<Self::I, Self::I>,
         values: &impl ReadableVec<Self::I, A>,
-        earliest_start: Self::I,
         retained: &mut Retained<AverageWindow>,
         exit: &Exit,
     ) -> Result<()>
@@ -48,22 +45,6 @@ pub trait ComputeRollingStats {
         A: VecValue,
         f64: From<A> + From<Self::T>,
         Self::T: From<f64> + Default;
-
-    /// For each index `i`, computes an exponential moving average with
-    /// `α = 2/(span+1)` where `span = i - window_starts[i] + 1`. A one-row window seeds the
-    /// average with its value; a window starting after its row is empty: NaN. The stored output
-    /// is the whole state, so it holds an `f64` exactly.
-    fn compute_rolling_ema<A>(
-        &mut self,
-        max_from: Self::I,
-        window_starts: &impl ReadableVec<Self::I, Self::I>,
-        values: &impl ReadableVec<Self::I, A>,
-        exit: &Exit,
-    ) -> Result<()>
-    where
-        A: VecValue,
-        f64: From<A>,
-        Self::T: F64Backed;
 
     /// Computes the all time high of a source's values: undefined values are skipped, and the
     /// high stays at the first value until a defined one arrives.
@@ -252,7 +233,6 @@ where
         max_from: V::I,
         window_starts: &impl ReadableVec<V::I, V::I>,
         values: &impl ReadableVec<V::I, A>,
-        earliest_start: V::I,
         retained: &mut Retained<AverageWindow>,
         exit: &Exit,
     ) -> Result<()>
@@ -281,61 +261,10 @@ where
                 for (index, (start, value)) in (from..end).zip(starts.into_iter().zip(entering)) {
                     let average = window.push(index, f64::from(value), start.to_usize());
                     if index >= skip {
-                        let defined = start >= earliest_start;
-                        this.push(V::T::from(if defined { average } else { f64::NAN }));
+                        this.push(V::T::from(average));
                     }
                 }
                 retained.keep(end, version, window);
-                Ok(())
-            },
-            exit,
-        )
-    }
-
-    fn compute_rolling_ema<A>(
-        &mut self,
-        max_from: V::I,
-        window_starts: &impl ReadableVec<V::I, V::I>,
-        values: &impl ReadableVec<V::I, A>,
-        exit: &Exit,
-    ) -> Result<()>
-    where
-        A: VecValue,
-        f64: From<A>,
-        V::T: F64Backed,
-    {
-        // The stored output is the whole state (`F64Backed` holds `prev` exactly), so a resume
-        // continues bit for bit where an uninterrupted run would be.
-        self.compute_to(
-            max_from,
-            window_starts.len().min(values.len()),
-            Version::new(4) + window_starts.version() + values.version(),
-            |this, range| {
-                let (skip, end) = (range.start, range.end);
-
-                let mut prev = if skip > 0 {
-                    this.collect_one_at(skip - 1).unwrap().into()
-                } else {
-                    0.0_f64
-                };
-
-                let starts_batch = window_starts.collect_range_at(skip, end);
-                let values_batch = values.collect_range_at(skip, end);
-
-                for (i, (start, value)) in (skip..).zip(starts_batch.into_iter().zip(values_batch))
-                {
-                    let value = f64::from(value);
-                    prev = match (i + 1).saturating_sub(start.to_usize()) {
-                        0 => f64::NAN,
-                        1 => value,
-                        span => {
-                            let alpha = 2.0 / (span as f64 + 1.0);
-                            alpha * value + (1.0 - alpha) * prev
-                        }
-                    };
-                    this.push(V::T::from(prev));
-                }
-
                 Ok(())
             },
             exit,

@@ -3,14 +3,14 @@ use bitview_compute::{CohortAccounting, collect_age_range};
 use bitview_primitives::CentsSquaredSats;
 use bitview_vecs::CachedSeries;
 use bitview_primitives::{Cents, CentsSats, Height, Sats, Version};
-use vecdb::{AnyVec, LazyVec, ZstdVec};
+use vecdb::{AnyVec, ZstdVec};
 
 use crate::Vecs;
 
 /// Read-only accounting inputs for weighted consumers; no cloned source or result cache.
 pub struct AccountingSources<'a> {
-    supplies: AgeRange<&'a SupplySource>,
-    loss_supplies: AgeRange<&'a SupplySource>,
+    supplies: AgeRange<&'a CachedSeries<Sats>>,
+    profit_supplies: AgeRange<&'a CachedSeries<Sats>>,
     cap_raw: AgeRange<&'a ZstdVec<Height, CentsSats>>,
     capitalized_cap_raw: AgeRange<&'a ZstdVec<Height, CentsSquaredSats>>,
     unrealized_profits: AgeRange<&'a CachedSeries<Cents>>,
@@ -19,16 +19,12 @@ pub struct AccountingSources<'a> {
     capitals_in_loss: AgeRange<&'a CachedSeries<Cents>>,
 }
 
-type SupplySource = LazyVec<Height, Sats, Sats>;
-
 impl Vecs {
     pub fn accounting_sources(&self) -> AccountingSources<'_> {
         let ranges = &self.ranges;
         AccountingSources {
-            supplies: AgeRange::from_fn(|id| &id.select(ranges).supply.total.value.sats.height),
-            loss_supplies: AgeRange::from_fn(|id| {
-                &id.select(ranges).supply.in_loss.value.sats.height
-            }),
+            supplies: AgeRange::from_fn(|id| &id.select(ranges).supply.total.stored),
+            profit_supplies: AgeRange::from_fn(|id| &id.select(ranges).supply.in_profit.stored),
             cap_raw: AgeRange::from_fn(|id| &id.select(ranges).raw.cap),
             capitalized_cap_raw: AgeRange::from_fn(|id| &id.select(ranges).raw.capitalized_cap),
             unrealized_profits: AgeRange::from_fn(|id| &id.select(ranges).unrealized.profit.stored),
@@ -45,7 +41,7 @@ impl AccountingSources<'_> {
         self.supplies
             .iter()
             .map(|v| *v as &dyn AnyVec)
-            .chain(self.loss_supplies.iter().map(|v| *v as &dyn AnyVec))
+            .chain(self.profit_supplies.iter().map(|v| *v as &dyn AnyVec))
             .chain(self.cap_raw.iter().map(|v| *v as &dyn AnyVec))
             .chain(self.capitalized_cap_raw.iter().map(|v| *v as &dyn AnyVec))
             .chain(self.unrealized_profits.iter().map(|v| *v as &dyn AnyVec))
@@ -68,7 +64,7 @@ impl AccountingSources<'_> {
     pub fn collect_into(&self, start: usize, end: usize, target: &mut CohortAccounting) {
         let CohortAccounting {
             supplies,
-            loss_supplies,
+            profit_supplies,
             cap_raw,
             capitalized_cap_raw,
             unrealized_profits,
@@ -78,7 +74,7 @@ impl AccountingSources<'_> {
         } = target;
         rayon::scope(|s| {
             s.spawn(|_| collect_age_range(&self.supplies, supplies, start, end));
-            s.spawn(|_| collect_age_range(&self.loss_supplies, loss_supplies, start, end));
+            s.spawn(|_| collect_age_range(&self.profit_supplies, profit_supplies, start, end));
             s.spawn(|_| collect_age_range(&self.cap_raw, cap_raw, start, end));
             s.spawn(|_| {
                 collect_age_range(&self.capitalized_cap_raw, capitalized_cap_raw, start, end)

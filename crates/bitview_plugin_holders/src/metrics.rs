@@ -1,20 +1,22 @@
 use std::borrow::Borrow;
 
 use bitview_cohort::{AgeAggregateId, BuildMember, UpdateMember};
-use bitview_distribution::metrics::{UtxoViews, holding::Unrealized};
+use bitview_distribution::metrics::{
+    UtxoViews,
+    holding::{Capital, Supply, Unrealized},
+};
 use bitview_traversable::Traversable;
 use bitview_error::{Error, Result};
-use bitview_primitives::{Cents, Height};
-use vecdb::{ReadableVec, Rw, StorageMode};
+use vecdb::{Rw, StorageMode};
 
 use crate::{
     activity::Activity,
     adjusted_sopr::AdjustedRealized,
-    capital::{Capital, SharedCapital},
+    capital::SharedCapital,
     cost_basis::CostBasis,
     realized::Realized,
-    section::{CohortCompute, Imports, Rest, Section},
-    supply::{SharedSupply, Supply},
+    section::{CohortCompute, Imports, Rest, Section, ViewSection},
+    supply::SharedSupply,
 };
 
 /// The sections that differ by holder group: what [`Metrics`] holds as its supply, capital and
@@ -23,8 +25,8 @@ pub trait Kind {
     /// The client type name of its metrics, published so: all coins' own, the others' the creation
     /// cohort's they share a shape with.
     const CLIENT: &'static str;
-    type Supply<M: StorageMode>;
-    type Capital<M: StorageMode>;
+    type Supply;
+    type Capital;
     type Realized<M: StorageMode>;
 }
 
@@ -39,20 +41,20 @@ pub struct Old;
 
 impl Kind for All {
     const CLIENT: &'static str = "Metrics";
-    type Supply<M: StorageMode> = Supply<M>;
-    type Capital<M: StorageMode> = Capital<M>;
+    type Supply = Supply;
+    type Capital = Capital;
     type Realized<M: StorageMode> = AdjustedRealized<M>;
 }
 impl Kind for Young {
     const CLIENT: &'static str = "CreationCohort";
-    type Supply<M: StorageMode> = SharedSupply<M>;
-    type Capital<M: StorageMode> = SharedCapital<M>;
+    type Supply = SharedSupply;
+    type Capital = SharedCapital;
     type Realized<M: StorageMode> = AdjustedRealized<M>;
 }
 impl Kind for Old {
     const CLIENT: &'static str = "CreationCohort";
-    type Supply<M: StorageMode> = SharedSupply<M>;
-    type Capital<M: StorageMode> = SharedCapital<M>;
+    type Supply = SharedSupply;
+    type Capital = SharedCapital;
     type Realized<M: StorageMode> = Realized<M>;
 }
 
@@ -60,19 +62,19 @@ impl Kind for Old {
 #[derive(Traversable)]
 #[traversable(client = K::CLIENT)]
 pub struct Metrics<K: Kind, M: StorageMode = Rw> {
-    pub supply: K::Supply<M>,
-    pub capital: K::Capital<M>,
+    pub supply: K::Supply,
+    pub capital: K::Capital,
     utxos: UtxoViews,
     pub activity: Activity<M>,
     pub realized: K::Realized<M>,
     unrealized: Unrealized,
-    pub cost_basis: CostBasis<M>,
+    pub cost_basis: CostBasis,
 }
 
 impl<K: Kind> BuildMember<Imports<'_>> for Metrics<K>
 where
-    K::Supply<Rw>: Section + Borrow<Supply>,
-    K::Capital<Rw>: Section,
+    K::Supply: ViewSection + Borrow<Supply>,
+    K::Capital: ViewSection,
     K::Realized<Rw>: Section,
 {
     type Error = Error;
@@ -86,19 +88,18 @@ where
             ..
         } = *cx;
         let c = id.select(cx.columns);
-        let supply = K::Supply::import(id, cx)?;
-        let cost_basis = CostBasis::import(
-            db,
+        let supply = K::Supply::build(id, cx);
+        let cost_basis = CostBasis::new(
             id,
             v,
             c,
             &supply.borrow().total.usd.height,
             mappings,
             cost_basis,
-        )?;
+        );
         Ok(Self {
             supply,
-            capital: Section::import(id, cx)?,
+            capital: ViewSection::build(id, cx),
             utxos: UtxoViews::new(
                 |metric| id.metric_name(metric),
                 v,
@@ -115,7 +116,8 @@ where
                 v,
                 &c.unrealized_profit,
                 &c.unrealized_loss,
-                &c.nupl,
+                &c.supply,
+                cx.spot,
                 mappings,
             ),
             cost_basis,
@@ -123,43 +125,30 @@ where
     }
 }
 
-impl<K: Kind, S: ReadableVec<Height, Cents>> UpdateMember<Rest<'_, S>> for Metrics<K>
+impl<K: Kind> UpdateMember<Rest<'_>> for Metrics<K>
 where
-    K::Supply<Rw>: Section,
-    K::Capital<Rw>: Section,
     K::Realized<Rw>: Section,
 {
     type Error = Error;
     /// Derives the group's series from its columns after the block loop.
-    fn update(&mut self, id: AgeAggregateId, rest: &Rest<S>) -> Result<()> {
+    fn update(&mut self, id: AgeAggregateId, rest: &Rest) -> Result<()> {
         let Rest {
             from,
             columns,
-            all_supply,
-            all_capital,
-            spot,
             exit,
         } = *rest;
         let Self {
-            supply,
-            capital,
             activity,
             realized,
-            cost_basis,
             ..
         } = self;
         activity.compute(from, exit)?;
         let cx = CohortCompute {
             from,
             c: id.select(columns),
-            all_supply,
-            all_capital,
             activity,
             exit,
         };
-        supply.compute(&cx)?;
-        capital.compute(&cx)?;
-        realized.compute(&cx)?;
-        cost_basis.compute(from, spot, exit)
+        realized.compute(&cx)
     }
 }

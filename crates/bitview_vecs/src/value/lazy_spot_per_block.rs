@@ -1,7 +1,7 @@
 use bitview_compute::WeightedCohortState;
 use bitview_primitives::BoundedRatio;
 use bitview_primitives::{Bitcoin, Cents, Dollars, Height, Sats, Version};
-use vecdb::{Convert, Ident, ReadableCloneableVec};
+use vecdb::{Convert, Ident, ReadableCloneableVec, VecValue};
 
 use crate::{IndexSources, LazyIndexedVec, LazyPerBlock, SpotValue};
 
@@ -20,8 +20,8 @@ impl LazySpotValuePerBlock {
         indexes: &IndexSources,
         spot: &impl ReadableCloneableVec<Height, Cents>,
     ) -> Self {
-        let source = LazyIndexedVec::new(
-            &format!("{name}_sats"),
+        Self::from_combined(
+            name,
             version,
             supply,
             weight,
@@ -29,7 +29,22 @@ impl LazySpotValuePerBlock {
                 let (weighted, complement) = WeightedCohortState::split_supply(supply, weight);
                 if COMPLEMENT { complement } else { weighted }
             },
-        );
+            indexes,
+            spot,
+        )
+    }
+
+    /// The sats `combine` reads from `a` and `b`, valued at `spot`.
+    pub fn from_combined<A: VecValue, B: VecValue>(
+        name: &str,
+        version: Version,
+        a: &impl ReadableCloneableVec<Height, A>,
+        b: &impl ReadableCloneableVec<Height, B>,
+        combine: impl Fn(Height, A, B) -> Sats + Clone + Send + Sync + 'static,
+        indexes: &IndexSources,
+        spot: &impl ReadableCloneableVec<Height, Cents>,
+    ) -> Self {
+        let source = LazyIndexedVec::new(&format!("{name}_sats"), version, a, b, combine);
         Self::from_sats_source(name, version, &source, indexes, spot)
     }
 

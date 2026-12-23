@@ -10,7 +10,7 @@ use crate::{WeightedCohortState, weighted::BandAmounts};
 #[derive(Default)]
 pub struct CohortAccounting {
     pub supplies: AgeRange<Vec<Sats>>,
-    pub loss_supplies: AgeRange<Vec<Sats>>,
+    pub profit_supplies: AgeRange<Vec<Sats>>,
     pub cap_raw: AgeRange<Vec<CentsSats>>,
     pub capitalized_cap_raw: AgeRange<Vec<CentsSquaredSats>>,
     pub unrealized_profits: AgeRange<Vec<Cents>>,
@@ -27,10 +27,12 @@ impl CohortAccounting {
         offset: usize,
         weight: BoundedRatio,
     ) -> WeightedCohortState {
+        let supply = age.select(&self.supplies)[offset];
         WeightedCohortState::new(
             BandAmounts {
-                supply: age.select(&self.supplies)[offset],
-                loss_supply: age.select(&self.loss_supplies)[offset],
+                supply,
+                // Profit and loss split the band's coins: the loss side is what profit leaves.
+                loss_supply: supply - age.select(&self.profit_supplies)[offset],
                 cap: age.select(&self.cap_raw)[offset],
                 capitalized_cap: age.select(&self.capitalized_cap_raw)[offset],
                 unrealized_profit: age.select(&self.unrealized_profits)[offset],

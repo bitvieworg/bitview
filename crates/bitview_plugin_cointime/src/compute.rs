@@ -29,6 +29,7 @@ impl Vecs {
             price: prices,
             inflation_rate,
             volume_1y,
+            subsidy_cents,
             age,
             holders,
         } = dependencies;
@@ -49,7 +50,10 @@ impl Vecs {
                 // Age-range supply is lazy over the same cached inputs as aggregates.
                 // Adjusted and value compute independently.
                 let (aggregate, (adjusted, value)) = join(
-                    || self.aggregate.compute(indexer, age, &self.age_ranges, exit),
+                    || {
+                        let spot = &prices.spot.cents.height;
+                        self.aggregate.compute(indexer, age, &self.age_ranges, spot, exit)
+                    },
                     || {
                         join(
                             || {
@@ -75,7 +79,7 @@ impl Vecs {
 
                 // Cap depends on activity + value, pricing on cap.
                 self.caps
-                    .compute(indexer, holders, &self.activity, &self.value, exit)?;
+                    .compute(indexer, holders, subsidy_cents, &self.activity, &self.value, exit)?;
                 let from = indexer.compute_start().height;
                 self.prices
                     .compute(from, holders, &self.supply, &self.caps, exit)?;

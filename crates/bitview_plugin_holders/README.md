@@ -9,8 +9,9 @@ and over-six-month cohorts no aSOPR (they hold no output under an hour old, so
 it equals their SOPR).
 
 Accounting totals are collected in batches from Age's completed disjoint bands.
-Exact raw capital products are summed before computing weighted prices. They
-are consumed during calculation rather than copied into this database.
+Exact raw capital products are summed before computing weighted prices, and exact
+running totals of realized profit, realized loss and peak regret before rounding
+to cents. They are consumed during calculation rather than copied into this database.
 Percentiles, density and price extremes for all seven filters are read from the
 Profitability plugin, which computes them from the one price index.
 
@@ -23,7 +24,7 @@ bands live in the Profitability plugin. Downstream plugins, including Rarity
 Meter, read these completed aggregate metrics instead of computing their own
 raw threshold prices.
 
-The realized price and MVRV are second ids for `cost_basis.by_coin.avg` and its spot ratio. NUPL
-has one stored fixed-point source, computed alongside the block's P&L from net
-unrealized profit/loss divided by the cohort market cap. Zero market cap leaves it
+The realized price and MVRV are second ids for `cost_basis.by_coin.avg` and its spot ratio. NUPL,
+the shares and the net and gross P&L are views read from the stored columns, not stored: NUPL is
+net unrealized profit/loss divided by the cohort market cap, and zero market cap leaves it
 undefined (null).

@@ -1,6 +1,6 @@
 use std::ops::{Add, AddAssign, Sub, SubAssign};
 
-use crate::{Cents, CentsSats};
+use crate::{Cents, CentsSats, PriceRatio};
 #[cfg(feature = "schemars")]
 use schemars::JsonSchema;
 use serde::{Deserialize, Serialize};
@@ -44,6 +44,13 @@ impl CentsSquaredSats {
             return Cents::NAN;
         }
         Cents::from((self.0 + cap / 2) / cap)
+    }
+
+    /// `spot` over the capitalized price given the realized cap, that price not rounded first;
+    /// undefined (NaN) without cap.
+    #[inline(always)]
+    pub fn spot_ratio(self, cap: CentsSats, spot: Cents) -> PriceRatio {
+        PriceRatio::from(f64::from(spot) * cap.inner() as f64 / self.0 as f64)
     }
 }
 

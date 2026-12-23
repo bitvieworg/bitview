@@ -8,23 +8,21 @@ use bitview_vecs::{
     CostBasisByCoin, CostBasisByDollar, CostBasisMeans, Density, LazyPerBlock, LazyPercentPerBlock,
     PerBlock, Price,
 };
-use bitview_error::Result;
-use bitview_exit::Exit;
 use bitview_primitives::{Cents, Dollars, Height, Version};
-use vecdb::{Database, ReadableCloneableVec, ReadableVec, Rw, StorageMode};
+use vecdb::ReadableCloneableVec;
 
 use crate::columns::Columns;
 
 /// Creation-price statistics of the cohort's unspent outputs.
-#[derive(Traversable)]
+#[derive(Clone, Traversable)]
 #[traversable(client = "HoldersCostBasis")]
-pub struct CostBasis<M: StorageMode = Rw> {
+pub struct CostBasis {
     /// Creation prices (spot when each output was created) of the cohort's unspent outputs,
     /// weighted by satoshis.
-    pub by_coin: CostBasisByCoin<M>,
+    pub by_coin: CostBasisByCoin,
     /// Creation prices (spot when each output was created) of the cohort's unspent outputs,
     /// weighted by each output's USD value at creation.
-    pub by_dollar: CostBasisByDollar<M>,
+    pub by_dollar: CostBasisByDollar,
     /// The lowest price any of the cohort's unspent outputs was created at (its origin block's
     /// price), exactly, not on the price grid (a price over $42,949,672.94 held there). Undefined
     /// (null) without supply.
@@ -50,52 +48,41 @@ pub struct CostBasis<M: StorageMode = Rw> {
 }
 
 impl CostBasis {
-    /// The means are lazy over the cohort's columns and MVRV over `market_cap` and the realized
-    /// cap column, the rest over `sources`.
-    pub(crate) fn import(
-        db: &Database,
+    /// The means are lazy over the cohort's columns, MVRV and the realized price's ratio over
+    /// `market_cap` and the realized cap column, the rest over `sources`.
+    pub(crate) fn new(
         id: AgeAggregateId,
         v: Version,
         c: &Columns,
         market_cap: &impl ReadableCloneableVec<Height, Dollars>,
         mappings: &Mappings,
         sources: &CostBasisVecs,
-    ) -> Result<Self> {
+    ) -> Self {
         let name = |metric: &str| id.metric_name(metric);
         let sources_v = CostBasisVecs::version(v);
         let price = |metric, source: &Price<PerBlock<Cents>>| {
             Price::from_height_source(&name(metric), sources_v, &source.cents.height, mappings)
         };
-        let CostBasisMeans { by_coin, by_dollar } = CostBasisMeans::import(
-            db,
+        let CostBasisMeans { by_coin, by_dollar } = CostBasisMeans::new(
             name,
             v,
             v,
             &c.price,
             &c.capitalized_price,
+            &c.capitalized_ratio,
             market_cap,
             &c.cap,
             id.select(&sources.by_coin),
             id.select(&sources.by_dollar),
             mappings,
-        )?;
-        Ok(Self {
+        );
+        Self {
             by_coin,
             by_dollar,
             min: price("cost_basis_min", id.select(&sources.min)),
             max: price("cost_basis_max", id.select(&sources.max)),
             supply_density: id.select(&sources.supply_density).series.clone(),
             capital_density: id.select(&sources.capital_density).series.clone(),
-        })
-    }
-
-    pub(crate) fn compute(
-        &mut self,
-        from: Height,
-        spot: &impl ReadableVec<Height, Cents>,
-        exit: &Exit,
-    ) -> Result<()> {
-        self.by_coin.avg.compute_ratio(from, spot, exit)?;
-        self.by_dollar.avg.compute_ratio(from, spot, exit)
+        }
     }
 }

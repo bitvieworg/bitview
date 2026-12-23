@@ -21,8 +21,8 @@ fn rank_start() -> usize {
 /// as the share does, so the histories hold those and compare them exactly.
 pub type Shares = Modes<Measures<Option<u32>>>;
 
-/// Each version's loss shares, the ranked inputs: the unweighted mode's are the holders' stored
-/// shares, the weighted modes' bounded ratios.
+/// Each version's loss shares, the ranked inputs: the unweighted mode's are the holders' shares,
+/// the weighted modes' bounded ratios.
 pub struct LossShares<'a, U, W> {
     pub awake: Measures<&'a W>,
     pub mobile: Measures<&'a W>,

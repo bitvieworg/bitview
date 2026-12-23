@@ -1,6 +1,6 @@
-use bitview_primitives::CentsFract;
 use bitview_traversable::Traversable;
 use bitview_vecs::{CachedSeries, PriceWithRatio};
+use bitview_primitives::Cents;
 use vecdb::{Rw, StorageMode};
 
 use super::{
@@ -10,26 +10,36 @@ use super::{
 
 #[derive(Traversable)]
 pub struct Vecs<M: StorageMode = Rw> {
-    /// Simple moving average of block-level Bitcoin spot prices over a trailing
-    /// monotonic-time window, including the represented block; null until the whole
-    /// window lies at or after the first exchange price (block 74,641).
-    #[traversable(lead = "Simple moving average: the plain average of the price over the period.")]
+    /// Simple moving average of Bitcoin's daily closes (UTC days, each closing at its last
+    /// block's price; a day without a block carries the previous close). At a block, the block's
+    /// own price stands in for its day's close: the average of the previous days' closes and the
+    /// block's price. Null until every day of the window closes at or after the first exchange
+    /// price (block 74,641).
+    #[traversable(
+        lead = "Simple moving average: the plain average of the price's daily closes over the period."
+    )]
     pub(crate) sma: SmaVecs<M>,
     /// Philip Swift's Pi cycle top (2019), from two more simple moving averages computed as
     /// those above.
     #[traversable(lead = "Pi cycle top: Philip Swift's top signal from two of the price's averages.")]
     pub(crate) pi_cycle: PiCycle,
-    /// Exponential moving average of block-level Bitcoin spot price. At each
-    /// block it recursively applies `alpha = 2 / (span + 1)`, where `span` is
-    /// the number of blocks from the trailing period's monotonic-time start
-    /// through the represented block. Windows start no earlier than the first
-    /// exchange price (block 74,641), which seeds the average; null before it.
+    /// Exponential moving average of Bitcoin's daily closes (UTC days, each closing at its last
+    /// block's price; a day without a block carries the previous close), with
+    /// `alpha = 2 / (days + 1)`: each day's average is `alpha` times its close plus `1 - alpha`
+    /// times the previous day's. At a block, the block's own price stands in for its day's close.
+    /// It starts at the first exchange price (block 74,641), at that price; null before.
     #[traversable(
-        lead = "Exponential moving average: an average of past prices in which recent ones count the most."
+        lead = "Exponential moving average: an average of past daily closes in which recent ones count the most."
     )]
     #[traversable(client = "Ema")]
-    pub(crate) ema: Periods<PriceWithRatio<M>>,
+    pub(crate) ema: Periods<StoredAverage<M>>,
+}
+
+/// A moving average's price family and the whole cents it is computed into.
+#[derive(Traversable)]
+pub(crate) struct StoredAverage<M: StorageMode = Rw> {
+    #[traversable(flatten)]
+    pub price: PriceWithRatio<M>,
     #[traversable(hidden)]
-    /// Exact exponential-average state in fractional cents; the views round it to whole cents.
-    pub(crate) ema_stored: Periods<CachedSeries<CentsFract, M>>,
+    pub cents: CachedSeries<Cents, M>,
 }

@@ -1,5 +1,6 @@
 use bitview_primitives::leads;
 use bitview_cohort::AgeAggregateId;
+use bitview_distribution::metrics::derived::remainder;
 use bitview_plugin_mappings::Vecs as Mappings;
 use bitview_primitives::{CoinDays, Days};
 use bitview_traversable::Traversable;
@@ -9,7 +10,7 @@ use bitview_vecs::{
 };
 use bitview_error::Result;
 use bitview_exit::Exit;
-use bitview_primitives::{Height, Sats, Version};
+use bitview_primitives::{Height, Version};
 use vecdb::{ComputeVec, Database, Rw, StorageMode};
 
 use crate::columns::Columns;
@@ -66,7 +67,7 @@ impl Activity {
             v,
             &c.volume_sats,
             &c.volume_profit_sats,
-            |_, volume: Sats, in_profit: Sats| volume - in_profit,
+            remainder,
         );
         Ok(Self {
             transfer_volume: LazyValuePerBlockCumulativeRolling::from_cumulative_sources(

@@ -16,18 +16,6 @@ macro_rules! periods {
             /// The simple averages' periods: [`Periods`]' and the Pi cycle top's.
             SmaPeriods { $($(#[$doc])* $field: $suffix = $days,)* $($only)* }
         );
-
-        impl<T> Periods<T> {
-            /// One value per period from its id suffix and this period's value.
-            pub fn try_map<U, E>(
-                &self,
-                mut map: impl FnMut(&'static str, &T) -> Result<U, E>,
-            ) -> Result<Periods<U>, E> {
-                Ok(Periods {
-                    $($field: map($suffix, &self.$field)?,)*
-                })
-            }
-        }
     };
 }
 

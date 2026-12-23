@@ -38,13 +38,9 @@ impl ComputePlugin for Vecs {
                 self.db.flush();
             }
         }
-        let all_capital = self.columns.all.cap.read_only_boxed_clone();
         self.cohorts.par_try_update(&Rest {
             from: Height::from(start),
             columns: &self.columns,
-            all_supply: deps.all_supply,
-            all_capital: &all_capital,
-            spot,
             exit,
         })?;
         write_locked(self.cohorts.iter_any_stored_mut(), exit)?;

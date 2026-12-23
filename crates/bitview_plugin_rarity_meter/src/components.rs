@@ -10,9 +10,9 @@ use bitview_traversable::Traversable;
 use bitview_vecs::{CostBasisByCoin, CostBasisByDollar, LazyPerBlock, Price, PriceWithRatio};
 use bitview_error::{Error, Result};
 use bitview_exit::Exit;
-use bitview_primitives::{Cents, Version};
+use bitview_primitives::{Cents, Height, PriceRatio, Version};
 use rayon::prelude::*;
-use vecdb::{Database, Rw, StorageMode};
+use vecdb::{Database, ReadableCloneableVec, Rw, StorageMode};
 
 use super::{Component, lazy_component::LazyComponent};
 
@@ -100,15 +100,20 @@ struct Imports<'a> {
 }
 
 impl Imports<'_> {
-    /// A mean's component over its owner's price and stored spot ratio.
-    fn mean(&self, name: &str, price: &PriceWithRatio) -> Result<Component> {
+    /// The component of a price whose owner has its spot ratio.
+    fn mean(
+        &self,
+        name: &str,
+        price: &Price<LazyPerBlock<Cents>>,
+        ratio: &impl ReadableCloneableVec<Height, PriceRatio>,
+    ) -> Result<Component> {
         Component::import(
             self.db,
             name,
             self.version,
             self.mappings,
             &price.cents.height,
-            &price.relative.fixed.height,
+            ratio,
         )
     }
 
@@ -133,8 +138,16 @@ impl Imports<'_> {
         let cohort = |supply: &str, (by_coin, by_dollar): (&CostBasisByCoin, &CostBasisByDollar)| {
             let name = |basis: &str| id.metric_name(&format!("{supply}{basis}"));
             Ok::<_, Error>(CohortComponents {
-                realized_price: self.mean(&name("realized_price"), &by_coin.avg)?,
-                capitalized_price: self.mean(&name("capitalized_price"), &by_dollar.avg)?,
+                realized_price: self.mean(
+                    &name("realized_price"),
+                    &by_coin.avg,
+                    &by_coin.avg.price_ratio,
+                )?,
+                capitalized_price: self.mean(
+                    &name("capitalized_price"),
+                    &by_dollar.avg,
+                    &by_dollar.avg.relative.fixed.height,
+                )?,
                 median_realized_price: self
                     .lazy(&name("median_realized_price"), &by_coin.percentiles.median)?,
                 median_capitalized_price: self
@@ -187,15 +200,20 @@ impl Components {
                 )?
             };
         }
+        let from_cointime = |name: &str, price: &PriceWithRatio| {
+            imports.mean(name, price, &price.relative.fixed.height)
+        };
         Ok(Self {
             cohorts: AgeAggregate {
                 all: AllComponents {
                     cohort: by_supply!(All, all),
-                    vaulted_price: imports.mean("vaulted_price", &cointime.prices.vaulted)?,
-                    true_market_mean: imports
-                        .mean("true_market_mean", &cointime.prices.true_market_mean)?,
-                    cointime_price: imports.mean("cointime_price", &cointime.prices.cointime)?,
-                    active_price: imports.mean("active_price", &cointime.prices.active)?,
+                    vaulted_price: from_cointime("vaulted_price", &cointime.prices.vaulted)?,
+                    true_market_mean: from_cointime(
+                        "true_market_mean",
+                        &cointime.prices.true_market_mean,
+                    )?,
+                    cointime_price: from_cointime("cointime_price", &cointime.prices.cointime)?,
+                    active_price: from_cointime("active_price", &cointime.prices.active)?,
                     cvdd: imports.lazy("cvdd", &cointime.prices.cvdd)?,
                     balanced_price: imports.lazy("balanced_price", &cointime.prices.balanced)?,
                     delta_price: imports.lazy("delta_price", &cointime.prices.delta)?,

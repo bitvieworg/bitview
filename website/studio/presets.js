@@ -1146,8 +1146,8 @@ export function studioPresets(client, facts, report = (problem) => console.error
     ], { icon: "people" }),
     section("Mining", [
       section("Hashing", [
-        chart("Hash rate", "Hash rate", [series(own(mining.hashrate), "Hash rate", { color: "orange", width: 1, opacity: 0.4 }), ...windows(mining.hashrate.sma, "Average", { extra: { width: 2 } }), series(mining.hashrate.ath, "All-time high", { color: "green", dash: 3 }), series(blocks.difficulty.hashrate, "From difficulty", { color: "gray" })], { log: [1] }),
-        chart("Hash rate drawdown", "Hash rate drawdown from its all-time high", [series(mining.hashrate.drawdown, "Drawdown", { color: "red", type: "area" })]),
+        chart("Hash rate", "Hash rate", [series(own(mining.hashrate), "Hash rate", { color: "orange", width: 1, opacity: 0.4 }), ...windows(mining.hashrate.sma, "Average", { extra: { width: 2 } }), series(mining.hashrate.ath, "All-time high, 1-week average", { color: "green", dash: 3 }), series(blocks.difficulty.hashrate, "From difficulty", { color: "gray" })], { log: [1] }),
+        chart("Hash rate drawdown", "Hash rate drawdown from its all-time high, on the 1-week average", [series(mining.hashrate.drawdown, "Drawdown", { color: "red", type: "area" })]),
         // On a log scale: it has grown by decades with the hash rate.
         chart("Block work", "Block work, the hashes expected to find the blocks", windows(blocks.work.sum, ""), { log: [1], was: allTimeWas("Block work") }),
         // The two averages sit too close to read apart, so the ribbon is their ratio. No marks where it crosses back: it

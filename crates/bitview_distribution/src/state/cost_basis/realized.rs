@@ -9,8 +9,18 @@ pub trait RealizedOps: Default + Clone + Send + Sync + 'static {
     fn cap(&self) -> Cents {
         self.cap_raw().to_cents()
     }
-    fn profit(&self) -> Cents;
-    fn loss(&self) -> Cents;
+    /// The block's realized profit, exact: cents per BTC times satoshis.
+    fn profit_raw(&self) -> CentsSats;
+    /// The block's realized loss, exact.
+    fn loss_raw(&self) -> CentsSats;
+    #[inline]
+    fn profit(&self) -> Cents {
+        self.profit_raw().to_cents()
+    }
+    #[inline]
+    fn loss(&self) -> Cents {
+        self.loss_raw().to_cents()
+    }
     fn value_destroyed(&self) -> Cents {
         Cents::ZERO
     }

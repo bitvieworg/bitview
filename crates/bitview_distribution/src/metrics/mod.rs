@@ -4,6 +4,7 @@ mod cohort_cost_basis;
 mod cohort_supply;
 mod cohort_utxos;
 pub mod creation;
+pub mod derived;
 pub mod holding;
 mod weighted;
 mod share_totals;

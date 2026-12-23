@@ -57,21 +57,18 @@ impl Vecs {
                 starting_height,
                 window,
                 hash_rate,
-                Height::ZERO,
                 retained,
                 exit,
             )?;
         }
 
-        self.hashrate.ath.height.compute_all_time_high(
-            starting_height,
-            &self.hashrate.value.height,
-            exit,
-        )?;
+        // On the 7-day average, not the 24-hour estimate: see `RateVecs::ath`.
+        let sma_1w = &self.hashrate.sma._1w.height;
+        self.hashrate.ath.height.compute_all_time_high(starting_height, sma_1w, exit)?;
 
         self.hashrate.drawdown.fixed.height.compute_transform2(
             starting_height,
-            &self.hashrate.value.height,
+            sma_1w,
             &self.hashrate.ath.height,
             |(_, current, ath, ..)| {
                 let ath = f64::from(ath);
@@ -80,8 +77,8 @@ impl Vecs {
             exit,
         )?;
 
-        // (NaN until the 24-hour window is fully priced, as its dollar sum: a partly priced sum would
-        // set a false low.)
+        // The 24-hour rate, unlike the high: it shares the coinbase sums' window, so luck cancels
+        // into reward per unit of difficulty. NaN until that window is priced (no false low).
         self.hash_price.value.height.compute_transform2(
             starting_height,
             coinbase_usd_24h_sum,
