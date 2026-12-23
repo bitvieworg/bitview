@@ -1,15 +1,14 @@
 use bitview_error::Result;
-use bitview_plugin_blocks::DifficultyVecs;
 use bitview_plugin_mappings::Vecs as MappingsVecs;
 use bitview_primitives::{
     Accumulation, Day1, Day3, DifficultyEpoch, HalvingEpoch, Hashrate, Height, Hour1, Hour4,
-    Hour12, Minute10, Minute30, Month1, Month3, Month6, TARGET_BLOCKS_PER_DAY_F64, Timestamp,
-    Version, Week1, Year1, Year10,
+    Hour12, Minute10, Minute30, Month1, Month3, Month6, ONE_DAY_IN_SEC_F64, Timestamp, Version,
+    Week1, Work, Year1, Year10,
 };
 use bitview_traversable::{Blocks, PeriodRule, PeriodWord, State, Traversable};
 use bitview_vecs::{
-    AggResolutions, AsOf, CachedSeries, LazyAggVec, LazyIndexedVec, PerDay, Resolutions,
-    import_cached, shapes::PerResolution,
+    AggResolutions, AsOf, CachedSeries, LazyAggVec, LazyIndexedVec, PerBlockCumulativeRolling,
+    PerDay, Resolutions, import_cached, shapes::PerResolution,
 };
 use vecdb::{Database, ReadableCloneableVec, Rw, StorageMode};
 
@@ -65,18 +64,16 @@ impl NetworkRate {
         name: &str,
         version: Version,
         mappings: &MappingsVecs,
-        difficulty: &DifficultyVecs,
+        work: &PerBlockCumulativeRolling<Work>,
     ) -> Result<Self> {
         let height = import_cached(db, name, version, mappings)?;
-        // Each block's share of a day's work at the ten-minute target.
+        // (By the day, as `PerDay` divides; in hashes per second, as the rate is.)
         let work = LazyIndexedVec::new(
-            "hashrate_daily_share",
+            "hashrate_work",
             version,
-            &difficulty.hashrate.height,
+            work.cumulative_source(),
             &mappings.timestamp.monotonic,
-            |_: Height, rate: Hashrate, time: Timestamp| {
-                (f64::from(rate) / TARGET_BLOCKS_PER_DAY_F64, time)
-            },
+            |_: Height, work: Work, time: Timestamp| (f64::from(work) / ONE_DAY_IN_SEC_F64, time),
         );
         let whole = AggResolutions::<Option<Hashrate>, _, PerDay>::aggregate(
             name,
