@@ -14,7 +14,7 @@ use std::{
         mpsc::{Receiver, sync_channel},
     },
     thread,
-    time::{Duration, Instant},
+    time::Instant,
 };
 
 use bitview_error::{Error, Result};
@@ -117,7 +117,6 @@ impl Indexer {
             coins,
             lengths: self.lengths,
             addresses: DeferredH2iSpool::open_resumed(stores_dir, spools, blocks_after(&self.lengths, last))?,
-            clocks: Clocks::default(),
         };
         context.progress().begin(*self.lengths.height);
         let mut failed_at = None;
@@ -152,7 +151,7 @@ impl Indexer {
             }
         }
         exit.check()?;
-        info!("First sync: read the chain up to block {last}: {:.2?}", pass.clocks);
+        info!("First sync: read the chain up to block {last}");
         let spools = *pass.addresses.flush()?;
         drop(pass.addresses);
         self.stores.store_coins(pass.coins, &spools, &self.vecs, &self.lengths, exit)
@@ -312,35 +311,10 @@ impl Block {
     }
 }
 
-/// Where the pass's time goes, on the thread that leads it.
-#[derive(Debug, Default)]
-struct Clocks {
-    blocks: Duration,
-    outputs: Duration,
-    growing: Duration,
-    coins: Duration,
-    rows: Duration,
-    /// Within `rows`, on its own thread.
-    addresses: Duration,
-    freeing: Duration,
-    /// For the writer to take a full batch.
-    writer: Duration,
-    /// The writer's own work, beside all of the above.
-    writing: Duration,
-}
-
-fn timed<T>(clock: &mut Duration, work: impl FnOnce() -> T) -> T {
-    let start = Instant::now();
-    let made = work();
-    *clock += start.elapsed();
-    made
-}
-
 struct FirstSync {
     coins: Coins,
     lengths: Lengths,
     addresses: DeferredH2iSpool,
-    clocks: Clocks,
 }
 
 impl FirstSync {
@@ -368,7 +342,7 @@ impl FirstSync {
             let read = self.read(&mut blocks, |batch| send.send(batch).is_ok());
             drop(send);
             // The writer's error comes first: it is why the reading stopped.
-            self.clocks.writing += writer.join().unwrap()?;
+            writer.join().unwrap()?;
             read
         })?;
         drop(blocks);
@@ -383,7 +357,7 @@ impl FirstSync {
         let mut batch = Vec::new();
         let mut rows = 0;
         loop {
-            let group = timed(&mut self.clocks.blocks, || next_group(blocks));
+            let group = next_group(blocks);
             let ended = group.is_empty();
             if !ended {
                 let made = self.group(group)?;
@@ -393,7 +367,7 @@ impl FirstSync {
             if rows >= BATCH_ROWS || batch.len() >= BATCH_BLOCKS || (ended && !batch.is_empty()) {
                 rows = 0;
                 let full = (mem::take(&mut batch), self.lengths);
-                if !timed(&mut self.clocks.writer, || send(full)) {
+                if !send(full) {
                     return Ok(());
                 }
             }
@@ -404,37 +378,28 @@ impl FirstSync {
     }
 
     fn group(&mut self, group: Vec<ReadBlock>) -> Result<Vec<Rows>> {
-        let Self { coins, lengths, addresses, clocks } = self;
-        let mut group: Vec<_> =
-            timed(&mut clocks.outputs, || group.into_par_iter().with_max_len(1).map(Block::new).collect());
+        let Self { coins, lengths, addresses } = self;
+        let mut group: Vec<_> = group.into_par_iter().with_max_len(1).map(Block::new).collect();
         for block in &mut group {
             block.start_at(lengths);
         }
         let blocks = &group;
 
-        timed(&mut clocks.growing, || {
-            coins.make_room(array::from_fn(|s| blocks.iter().map(|block| block.made[s].len()).sum()));
-        });
-        let spent: Vec<Vec<_>> = timed(&mut clocks.coins, || {
-            let shards = coins.0.par_iter_mut().enumerate().with_max_len(1);
-            shards.map(|(s, shard)| trade(shard, s, blocks)).collect()
-        });
+        coins.make_room(array::from_fn(|s| blocks.iter().map(|block| block.made[s].len()).sum()));
+        let shards = coins.0.par_iter_mut().enumerate().with_max_len(1);
+        let spent: Vec<Vec<_>> = shards.map(|(s, shard)| trade(shard, s, blocks)).collect();
 
-        let mut spooling = Duration::ZERO;
-        let (rows, spooled) = timed(&mut clocks.rows, || {
-            rayon::join(
-                || {
-                    let numbered = blocks.par_iter().enumerate().with_max_len(1);
-                    numbered
-                        .map(|(b, block)| block.rows(array::from_fn(|s| &spent[s][b][..])))
-                        .collect::<Result<Vec<_>>>()
-                },
-                || timed(&mut spooling, || spool(addresses, blocks)),
-            )
-        });
-        clocks.addresses += spooling;
+        let (rows, spooled) = rayon::join(
+            || {
+                let numbered = blocks.par_iter().enumerate().with_max_len(1);
+                numbered
+                    .map(|(b, block)| block.rows(array::from_fn(|s| &spent[s][b][..])))
+                    .collect::<Result<Vec<_>>>()
+            },
+            || spool(addresses, blocks),
+        );
         // The reader's threads allocated them: freed on one thread, they would hold up the next group.
-        timed(&mut clocks.freeing, || group.into_par_iter().for_each(drop));
+        group.into_par_iter().for_each(drop);
         spooled?;
         rows
     }
@@ -506,12 +471,11 @@ fn spool(addresses: &mut DeferredH2iSpool, group: &[Block]) -> Result<()> {
     Ok(())
 }
 
-fn write_all(vecs: &mut Vecs, batches: Receiver<(Vec<Rows>, Lengths)>) -> Result<Duration> {
-    let mut writing = Duration::ZERO;
+fn write_all(vecs: &mut Vecs, batches: Receiver<(Vec<Rows>, Lengths)>) -> Result<()> {
     for (rows, lengths) in batches {
-        timed(&mut writing, || write(vecs, &rows, &lengths))?;
+        write(vecs, &rows, &lengths)?;
     }
-    Ok(writing)
+    Ok(())
 }
 
 /// Appends `rows` to the columns, which then hold `lengths`.
