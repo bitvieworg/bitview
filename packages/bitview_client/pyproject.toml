@@ -9,7 +9,6 @@ keywords = ["bitcoin", "bitcoin-api", "blockchain", "on-chain", "onchain-analyti
 classifiers = [
     "Development Status :: 5 - Production/Stable",
     "Intended Audience :: Developers",
-    "License :: OSI Approved :: MIT License",
     "Programming Language :: Python :: 3",
     "Programming Language :: Python :: 3.9",
     "Programming Language :: Python :: 3.10",
@@ -23,9 +22,15 @@ classifiers = [
 Homepage = "https://bitview.space/dev/"
 Repository = "https://github.com/bitvieworg/bitview"
 
+# Built into uv. While this is uv's own version nothing is fetched; a newer uv downloads this one, which has no
+# dependencies. Raise it to `uv --version`.
 [build-system]
-requires = ["hatchling"]
-build-backend = "hatchling.build"
+requires = ["uv_build==0.14.0"]
+build-backend = "uv_build"
+
+# The package sits beside this file, not under src/.
+[tool.uv.build-backend]
+module-root = ""
 
 [tool.ruff.lint]
 ignore = ["E701"]

@@ -99,10 +99,8 @@ if [ "$RESUME_RELEASE" = false ]; then
 
     echo "--- JavaScript ---"
     cd "$ROOT_DIR/modules/bitview-client"
-    # JavaScript needs no build step; importing checks the generated module, tsc its types (the
-    # declarations published from them).
+    # JavaScript needs no build step; importing checks the generated module (its types: js-publish.sh --check, above).
     bun -e "await import('./index.js')"
-    bunx --bun -p typescript@5 tsc -p tsconfig.json --noEmit
     echo "OK"
     echo ""
 

@@ -1,5 +1,5 @@
 # Types
 
 ```sh
-bunx --bun -p typescript@5 tsc -p tsconfig.json --noEmit
+bunx --bun -p "$(sed -n 's/^TSC=//p' ../../scripts/js-publish.sh)" tsc -p tsconfig.json --noEmit
 ```
