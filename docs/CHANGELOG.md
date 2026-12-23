@@ -222,6 +222,9 @@ All notable changes to Bitview will be documented in this file.
   computing it, "the predicate"), on 1,233 series.
 - A series' description opens with what its own number is, then says whose: `sth_supply` starts with "Supply: the bitcoin
   held", then names short-term holders, where it opened with the holders.
+- Series search: a word typed in full finds the series whose description holds it before the names it only starts.
+  "transaction", "transaction count" and "transaction fees" answered with one mining pool, Transaction Coin Mining; they
+  answer with the whole chain's series. A word typed partway ("diff") answers as before.
 - About's links that stand alone were hard to tap on a phone; each now takes a finger's height, with the page looking as before.
 - Sponsors' “X” link was one letter wide and hard to tap; the sign-off's links now take a finger's size, with the line looking as before.
 - Trail was a small stamp in an empty screen on upright iPads, a 13-inch split view and the open iPhone Duo held upright; they now take the phone's full-screen layout. On a phone or closed Duo on its side, the colour key and menus no longer print over the date.

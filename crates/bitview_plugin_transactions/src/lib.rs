@@ -47,7 +47,7 @@ pub struct Vecs<M: StorageMode = Rw> {
     db: Database,
 
     /// Number of transactions, including the coinbase transaction.
-    #[traversable(lead = "Transactions: how many were confirmed.")]
+    #[traversable(lead = "Transaction count: how many transactions were confirmed.")]
     pub count: PerBlockFullFromCumulative<Count16, M>,
     features: FeaturesVecs<M>,
     /// Transaction virtual size in vbytes: BIP-141 weight divided by four, rounded up.
