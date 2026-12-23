@@ -105,6 +105,7 @@ mod urpd_aggregation;
 mod urpd_bucket;
 mod urpd_cohort;
 mod urpd_weight;
+mod usual_fees;
 mod utxo;
 mod utxo_set;
 
@@ -193,5 +194,6 @@ pub use urpd_aggregation::*;
 pub use urpd_bucket::*;
 pub use urpd_cohort::*;
 pub use urpd_weight::*;
+pub use usual_fees::*;
 pub use utxo::*;
 pub use utxo_set::*;
