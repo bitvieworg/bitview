@@ -14,7 +14,7 @@ use std::{
 
 use bitview_primitives::{AddrHash, AddrTypeId, ByAddrType, TxOutIndex, TypeIndex};
 use bitview_error::{Error, Result};
-use bitview_exit::Exit;
+use bitview_exit::{Exit, ShuttingDown};
 use bitview_store::set_nocache;
 use bitview_primitives::{AddressBytes, OutputType};
 use crossbeam_channel::{Sender, bounded};
@@ -159,15 +159,6 @@ fn decode_uvarint64_slow(data: &[u8], pos: &mut usize) -> io::Result<u64> {
             ));
         }
     }
-}
-
-fn park_if_shutdown(exit: &Exit, tmp: &mut Option<TempDirGuard>) -> bool {
-    if exit.is_shutting_down() {
-        tmp.take();
-        exit.park_if_shutting_down();
-        return true;
-    }
-    false
 }
 
 /// Zero-false-positive direct-mapped cache of recently seen `(addr_type, addr_hash)` pairs.
@@ -1162,25 +1153,23 @@ fn write_pass2b_results(
 /// - `vecs.outputs.type_index` & `vecs.inputs.type_index`
 /// - patched `stores.utxos` (bottom-level clean rewrite) & `a2u0..7`
 ///
-/// Returns `Ok(Some(final_lengths))` on completion, or `Ok(None)` if `exit` triggered early.
+/// Returns the final lengths, or the shutdown's error if one stopped it.
 pub(super) fn bulk_resolve_h2i(
     stores: &mut Stores,
     vecs: &mut Vecs,
     lengths: &Lengths,
     exit: &Exit,
-) -> Result<Option<Lengths>> {
+) -> Result<Lengths> {
     let total_start = Instant::now();
-    let mut tmp = Some(TempDirGuard::create(stores.stores_dir(), "h2i_bulk_tmp")?);
-    let tmp_dir = tmp.as_ref().unwrap().path().to_path_buf();
+    let tmp = TempDirGuard::create(stores.stores_dir(), "h2i_bulk_tmp")?;
+    let tmp_dir = tmp.path().to_path_buf();
     let stores_dir = stores.stores_dir().to_path_buf();
     let total_outputs = lengths.txout_index.to_usize();
     let total_inputs = lengths.txin_index.to_usize();
     let total_heights = lengths.height.to_usize();
 
     // --- Pass 2A: Deduplicate all 128 partitions across 8 work-stealing workers ---
-    if park_if_shutdown(exit, &mut tmp) {
-        return Ok(None);
-    }
+    exit.check()?;
     let t2a = Instant::now();
     let mut uniq_counts = [0usize; PARTITIONS];
     let mut part_at_counts = [[0usize; 8]; PARTITIONS];
@@ -1297,9 +1286,7 @@ pub(super) fn bulk_resolve_h2i(
             }
         }
     }
-    if park_if_shutdown(exit, &mut tmp) {
-        return Ok(None);
-    }
+    exit.check()?;
     let total_unique: usize = uniq_counts.iter().sum();
     info!(
         "Deferred h2i Pass 2A: deduplicated {total_unique} unique addresses across {PARTITIONS} partitions in {:.2?}",
@@ -1488,9 +1475,7 @@ pub(super) fn bulk_resolve_h2i(
         });
         merge_res?;
     }
-    if park_if_shutdown(exit, &mut tmp) {
-        return Ok(None);
-    }
+    exit.check()?;
 
     if !frozen_captured {
         frozen_addr_counts = next_ti;
@@ -1516,9 +1501,7 @@ pub(super) fn bulk_resolve_h2i(
     );
 
     // --- Pass 2B: lockstep parallel waves overlapped with in-order RadixH2i writer ---
-    if park_if_shutdown(exit, &mut tmp) {
-        return Ok(None);
-    }
+    exit.check()?;
     let t2b = Instant::now();
 
     let mut radix_writers: Vec<Option<RadixH2iWriter>> = Vec::with_capacity(8);
@@ -1627,11 +1610,7 @@ pub(super) fn bulk_resolve_h2i(
     drop(addr_bytes_files);
     drop(out_ti_files);
 
-    if exit.is_shutting_down() {
-        drop(radix_writers);
-        let _ = park_if_shutdown(exit, &mut tmp);
-        return Ok(None);
-    }
+    exit.check()?;
 
     // Finish static RadixH2i files under exit lock, then bulk-ingest live tail h2i0..7 in parallel.
     {
@@ -1647,13 +1626,10 @@ pub(super) fn bulk_resolve_h2i(
             }
         }
     }
-    if park_if_shutdown(exit, &mut tmp) {
-        return Ok(None);
-    }
+    exit.check()?;
     let live_by_type = ByAddrType::from_fn(|id| mem::take(&mut all_live_h2i[id as usize]));
     if !stores.bulk_ingest_live_h2i(live_by_type, exit)? {
-        let _ = park_if_shutdown(exit, &mut tmp);
-        return Ok(None);
+        return Err(ShuttingDown.into());
     }
 
     info!(
@@ -1662,15 +1638,12 @@ pub(super) fn bulk_resolve_h2i(
     );
 
     // --- Pass 2C-1: Assemble vecs.addrs.<type>.bytes ---
-    if park_if_shutdown(exit, &mut tmp) {
-        return Ok(None);
-    }
+    exit.check()?;
     let t2c1 = Instant::now();
-    if !assemble_all_addr_bytes(vecs, &next_ti, &addr_chunk_addrs, &tmp_dir, exit)?
-        || park_if_shutdown(exit, &mut tmp)
-    {
-        return Ok(None);
+    if !assemble_all_addr_bytes(vecs, &next_ti, &addr_chunk_addrs, &tmp_dir, exit)? {
+        return Err(ShuttingDown.into());
     }
+    exit.check()?;
     info!(
         "Deferred h2i Pass 2C-1: assembled all addrs.*.bytes in {:.2?}",
         t2c1.elapsed()
@@ -1681,12 +1654,9 @@ pub(super) fn bulk_resolve_h2i(
     let Some(live_addr_utxos) =
         bucket_inputs_and_utxos(stores, vecs, total_inputs, num_out_chunks, &tmp_dir, exit)?
     else {
-        let _ = park_if_shutdown(exit, &mut tmp);
-        return Ok(None);
+        return Err(ShuttingDown.into());
     };
-    if park_if_shutdown(exit, &mut tmp) {
-        return Ok(None);
-    }
+    exit.check()?;
     info!(
         "Deferred h2i Pass 2C-2: bucketed {total_inputs} inputs & {live_addr_utxos} addr UTXOs in {:.2?}",
         t2c2.elapsed()
@@ -1704,12 +1674,9 @@ pub(super) fn bulk_resolve_h2i(
         exit,
     )?
     else {
-        let _ = park_if_shutdown(exit, &mut tmp);
-        return Ok(None);
+        return Err(ShuttingDown.into());
     };
-    if park_if_shutdown(exit, &mut tmp) {
-        return Ok(None);
-    }
+    exit.check()?;
     info!(
         "Deferred h2i Pass 2C-3: wrote outputs.type_index + resolved inputs/UTXOs in {:.2?}",
         t2c3.elapsed()
@@ -1718,12 +1685,9 @@ pub(super) fn bulk_resolve_h2i(
     // --- Pass 2C-4: Pipelined scatter + Classic+NoOp PCO inputs.type_index ---
     let t2c4 = Instant::now();
     if !assemble_inputs_type_index(vecs, total_inputs, num_in_chunks, &tmp_dir, exit)? {
-        let _ = park_if_shutdown(exit, &mut tmp);
-        return Ok(None);
+        return Err(ShuttingDown.into());
     }
-    if park_if_shutdown(exit, &mut tmp) {
-        return Ok(None);
-    }
+    exit.check()?;
     info!(
         "Deferred h2i Pass 2C-4: wrote inputs.type_index ({total_inputs} rows) in {:.2?}",
         t2c4.elapsed()
@@ -1732,19 +1696,15 @@ pub(super) fn bulk_resolve_h2i(
     // --- Pass 2C-5: Patch live utxos in-place and bulk-build a2u0..7 in one scan ---
     let t2c5 = Instant::now();
     let Some(big_txs) = collect_big_txs(vecs, lengths, exit) else {
-        let _ = park_if_shutdown(exit, &mut tmp);
-        return Ok(None);
+        return Err(ShuttingDown.into());
     };
     let mut a2u = A2uSpooler::new(&tmp_dir, &final_lengths)?;
     {
         let mut ing = stores.utxos().entries.start_bulk_ingestion()?;
         let mut seq = 0usize;
         for (seen, item) in stores.utxos().entries.range::<UtxoKey>(..).enumerate() {
-            if (seen & EXIT_CHECK_MASK) == 0 && exit.is_shutting_down() {
-                drop(ing);
-                drop(a2u);
-                let _ = park_if_shutdown(exit, &mut tmp);
-                return Ok(None);
+            if (seen & EXIT_CHECK_MASK) == 0 {
+                exit.check()?;
             }
             let (key, mut utxo) = item?;
             let output_type = utxo.output_type();
@@ -1763,12 +1723,7 @@ pub(super) fn bulk_resolve_h2i(
             ing.write(key, utxo)?;
         }
         debug_assert_eq!(seq, utxo_ti.len());
-        if exit.is_shutting_down() {
-            drop(ing);
-            drop(a2u);
-            let _ = park_if_shutdown(exit, &mut tmp);
-            return Ok(None);
-        }
+        exit.check()?;
         let _lock = exit.lock();
         ing.finish()?;
     }
@@ -1776,8 +1731,7 @@ pub(super) fn bulk_resolve_h2i(
     drop(big_txs);
     debug_assert_eq!(a2u.live_count(), live_addr_utxos as usize);
     if !a2u.finish(stores, exit)? {
-        let _ = park_if_shutdown(exit, &mut tmp);
-        return Ok(None);
+        return Err(ShuttingDown.into());
     }
     info!(
         "Deferred h2i Pass 2C-5: patched live utxos + bulk-built a2u0..7 ({live_addr_utxos} addr UTXOs) in {:.2?}; total Pass 2 = {:.2?}",
@@ -1785,7 +1739,7 @@ pub(super) fn bulk_resolve_h2i(
         total_start.elapsed()
     );
 
-    Ok(Some(final_lengths))
+    Ok(final_lengths)
 }
 
 fn bucket_inputs_and_utxos(

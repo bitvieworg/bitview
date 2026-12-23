@@ -124,6 +124,10 @@ All notable changes to Bitview will be documented in this file.
 
 ### Fixes
 
+- Stopping `bitviewd` (Ctrl+C, or the SIGTERM a service manager sends) could hang for good in v2026.12.0 to v2026.12.2,
+  and only a forced kill ended it: during the update that follows a chain reorganization, and at the start of a first
+  sync while Bitcoin Core was not answering. A stop now ends once the write under way is saved, whether or not Core
+  answers, and the next start goes on from there. Nothing stored is recomputed after the upgrade.
 - `/api/series/compute` takes a year of blocks over any one series, as its MCP description says: `argmax(fees)` over a year
   of `height` was refused. A call may do 3,000,000 units of work (was 2,000,000).
 - A busy server's log file keeps every line: each level may write 1,000 lines a second, where the cap of 100 dropped about

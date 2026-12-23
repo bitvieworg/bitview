@@ -541,7 +541,7 @@ impl Vecs {
             pushed_txs += wave_txs;
             self.write_fees(vsize, transfer_volume, valued, wave_txs, exit)?;
             height = wave_end;
-            exit.park_if_shutting_down();
+            exit.check()?;
             if height < max_height && last_progress.elapsed() >= Duration::from_secs(10) {
                 info!(
                     "Computing transaction fees: block {}/{}, transactions {}/{}",

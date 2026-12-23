@@ -43,7 +43,7 @@ impl Vecs {
         context: UpdateContext<'_>,
     ) -> Result<()> {
         let exit = context.exit();
-        exit.park_if_shutting_down();
+        exit.check()?;
         self.db.sync_bg_tasks()?;
         let Dependencies {
             indexer,

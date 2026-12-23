@@ -611,7 +611,8 @@ impl DefaultPlugins {
                     context,
                 )
             },
-        )
+        );
+        Ok(())
     }
 }
 

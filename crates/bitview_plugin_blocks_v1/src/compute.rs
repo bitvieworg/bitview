@@ -194,7 +194,7 @@ impl ComputePlugin for Vecs {
                     .collect()
             },
             |rows: Vec<BlockV1Row>| {
-                exit.park_if_shutting_down();
+                exit.check()?;
                 let _lock = exit.lock();
                 self.rows.write_slice(&rows)?;
                 Ok(())

@@ -4,6 +4,7 @@ use lz4_flex::block::DecompressError;
 use pco::errors::PcoError;
 use std::{io, result::Result as StdResult};
 
+use bitview_exit::ShuttingDown;
 use rawdb::Error as RawdbError;
 use thiserror::Error;
 
@@ -78,6 +79,8 @@ pub enum Error {
     PendingWithHoles(String),
     #[error("The read would wait for a lock or the disk")]
     WouldBlock,
+    #[error(transparent)]
+    ShuttingDown(#[from] ShuttingDown),
 }
 
 impl Error {

@@ -200,13 +200,16 @@ impl Vecs {
                 continue;
             }
 
-            let _lock = exit.lock();
-            self.spending_txin_index.commit_chunk(
-                &late_updates,
-                stored_tail_updates,
-                stamp,
-                with_changes,
-            )?;
+            {
+                let _lock = exit.lock();
+                self.spending_txin_index.commit_chunk(
+                    &late_updates,
+                    stored_tail_updates,
+                    stamp,
+                    with_changes,
+                )?;
+            }
+            exit.check()?;
             if !with_changes {
                 info!(
                     "Indexing spent outputs: {:.0}%",

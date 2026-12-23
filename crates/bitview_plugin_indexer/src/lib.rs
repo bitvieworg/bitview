@@ -642,12 +642,16 @@ impl Indexer {
         let stores = &mut self.stores;
         let buffers = &mut self.buffers;
 
+        // Asks Core for the chain, which waits as long as Core is away: before the guard below, so
+        // a stop never waits for it.
+        let blocks = reader.after(prev_hash, end)?;
+
         // While CuckooUtxos holds all live UTXOs in RAM, keep an ExitGuard across the block loop
         // and final drain+checkpoint so Ctrl+C breaks cleanly and persists live UTXOs instead of
         // letting the shutdown thread exit before drain runs (which would lose checkpoint progress).
         let cuckoo_exit_lock = stores.has_cuckoo_utxos().then(|| exit.lock());
 
-        for block in reader.after(prev_hash, end)? {
+        for block in blocks {
             if cuckoo_exit_lock.is_some() && exit.is_shutting_down() {
                 break;
             }
@@ -769,16 +773,10 @@ impl Indexer {
             self.stores.close_h2i_spool();
             drop(cuckoo_exit_lock);
             self.lengths = lengths;
-            if exit.is_shutting_down() {
-                return Ok(());
-            }
+            exit.check()?;
             let mut a2u_built = false;
             if self.stores.is_h2i_deferred() {
-                let Some(final_lengths) =
-                    self.stores.bulk_resolve_h2i(&mut self.vecs, &lengths, exit)?
-                else {
-                    return Ok(());
-                };
+                let final_lengths = self.stores.bulk_resolve_h2i(&mut self.vecs, &lengths, exit)?;
                 {
                     let _lock = exit.lock();
                     self.vecs.flush(&final_lengths)?;
@@ -789,9 +787,7 @@ impl Indexer {
                 self.lengths = final_lengths;
                 a2u_built = true;
             }
-            if exit.is_shutting_down() {
-                return Ok(());
-            }
+            exit.check()?;
             if self.stores.is_serving_deferred()
                 && self
                     .stores

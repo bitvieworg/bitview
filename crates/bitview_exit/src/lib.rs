@@ -1,7 +1,8 @@
 //! Graceful process shutdown coordination for Bitview.
 
 use std::{
-    mem,
+    error::Error,
+    fmt, mem,
     process::exit,
     ptr,
     sync::{
@@ -26,6 +27,19 @@ pub use guard::ExitGuard;
 static INSTALLED: OnceLock<Arc<RwLock<()>>> = OnceLock::new();
 static SIGNAL_RECEIVED: AtomicBool = AtomicBool::new(false);
 static SIGNAL_PIPE: AtomicI32 = AtomicI32::new(-1);
+
+/// A shutdown signal arrived: [`Exit::check`]'s answer from then on. It unwinds the work under way
+/// as a failure does, and is none: whoever logs or reports errors leaves it out.
+#[derive(Debug, Clone, Copy)]
+pub struct ShuttingDown;
+
+impl fmt::Display for ShuttingDown {
+    fn fmt(&self, f: &mut fmt::Formatter) -> fmt::Result {
+        f.write_str("Shutting down")
+    }
+}
+
+impl Error for ShuttingDown {}
 
 type CleanupCallback = Box<dyn Fn() + Send + Sync>;
 
@@ -67,10 +81,20 @@ impl Exit {
         SIGNAL_RECEIVED.load(Ordering::Relaxed)
     }
 
-    /// Blocks the calling thread for good once a shutdown signal arrived, so it starts no new
-    /// critical section: back-to-back work would otherwise keep the shutdown thread waiting.
-    /// The shutdown thread exits the process when the current sections end, so only a thread
-    /// that none of them waits on may park here.
+    /// Fails once a shutdown signal arrived. Long work asks this between its critical sections and
+    /// returns the error, so it starts no new one (back-to-back sections would keep the shutdown
+    /// waiting) and frees its thread, which a section under way may be waiting on.
+    pub fn check(&self) -> Result<(), ShuttingDown> {
+        if self.is_shutting_down() {
+            return Err(ShuttingDown);
+        }
+        Ok(())
+    }
+
+    /// Blocks the calling thread for good once a shutdown signal arrived: the shutdown thread
+    /// ends the process. For the update loop's own thread alone, holding no guard: a guard under
+    /// a parked thread, or one that waits for it, would never drop. All other work returns
+    /// [`Self::check`]'s error.
     pub fn park_if_shutting_down(&self) {
         while self.is_shutting_down() {
             thread::park();

@@ -61,7 +61,10 @@ pub(super) fn build(
     info!("Partitioning spent outputs...");
     let mut input = 0_u64;
     inputs.try_for_each_range_at(0, input_end, |output| -> Result<()> {
-        if !output.is_coinbase() {
+        if output.is_coinbase() {
+            // Once a block: this pass over every input writes nothing that outlives it.
+            exit.check()?;
+        } else {
             let index = output.to_usize();
             // The baseline's inputs spend only outputs created before its end.
             debug_assert!(index < output_end, "spent output {index} past {output_end}");
@@ -99,12 +102,15 @@ pub(super) fn build(
 
         vecs.spending_txin_index
             .extend_base(values[..len].iter().copied());
-        let _lock = exit.lock();
-        if range == last {
-            vecs.spending_txin_index.finish_base(stamp)?;
-        } else {
-            vecs.spending_txin_index.flush_base()?;
+        {
+            let _lock = exit.lock();
+            if range == last {
+                vecs.spending_txin_index.finish_base(stamp)?;
+            } else {
+                vecs.spending_txin_index.flush_base()?;
+            }
         }
+        exit.check()?;
         info!(
             "Building spent outputs: {:.0}%",
             (range_start + len) as f64 / output_end as f64 * 100.0

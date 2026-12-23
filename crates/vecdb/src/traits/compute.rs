@@ -16,7 +16,7 @@ pub trait ComputeVec: StoredVec {
     /// Validates `version`, truncates to `max_from` (capped at `to`), then computes the missing
     /// values up to `to` in batches as large as the write cache allows, writing after each batch
     /// (or once, when nothing is missing). The callback must append exactly one value per index
-    /// in its range.
+    /// in its range. A pending shutdown ends it after a write.
     fn compute_to<F>(
         &mut self,
         max_from: Self::I,
@@ -49,8 +49,11 @@ pub trait ComputeVec: StoredVec {
                 }
             }
 
-            let _lock = exit.lock();
-            self.write()?;
+            {
+                let _lock = exit.lock();
+                self.write()?;
+            }
+            exit.check()?;
             if end >= to {
                 return Ok(());
             }
