@@ -1,0 +1,720 @@
+<!doctype html>
+<!-- (data-drawing until every picture is drawn: shots wait on it, and the reader's place is kept till then.) -->
+<html lang="en" data-drawing>
+  <head>
+    <meta charset="utf-8" />
+    <script src="/assets/launch/launch.js" data-app="Vintages" data-wait></script>
+    <!-- launch -->
+    <link rel="manifest" href="/manifest.webmanifest" />
+    <meta name="apple-mobile-web-app-title" content="Bitview" />
+    <meta name="apple-mobile-web-app-capable" content="yes" />
+    <!-- /launch -->
+    <!-- modules -->
+    <link rel="modulepreload" fetchpriority="low" href="/assets/read.js" />
+    <link rel="modulepreload" fetchpriority="low" href="/modules/bitview-motion/reduced.js" />
+    <link rel="modulepreload" fetchpriority="low" href="/vintages/2009.js" />
+    <link rel="modulepreload" fetchpriority="low" href="/vintages/bands.js" />
+    <link rel="modulepreload" fetchpriority="low" href="/vintages/canvas.js" />
+    <link rel="modulepreload" fetchpriority="low" href="/vintages/data.js" />
+    <link rel="modulepreload" fetchpriority="low" href="/vintages/finger.js" />
+    <link rel="modulepreload" fetchpriority="low" href="/vintages/letters.js" />
+    <link rel="modulepreload" fetchpriority="low" href="/vintages/lists.js" />
+    <link rel="modulepreload" fetchpriority="low" href="/vintages/poster.js" />
+    <link rel="modulepreload" fetchpriority="low" href="/vintages/story.js" />
+    <link rel="modulepreload" fetchpriority="low" href="/modules/bitview-client/core.js" />
+    <!-- /modules -->
+    <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
+    <meta name="routes" content="listed" />
+    <!-- (What the server writes for each address, the page's and each section's, from page-info.json.gz, which scripts/home.mjs writes from these and the page's headings.) -->
+    <!-- page-info-head -->
+    <title>Vintages · Bitview</title>
+    <meta name="description" content="How much of all bitcoin last moved in each year since 2009, each year as large as its bitcoin. Pick one: how much of it is still there, and whether the price is higher or lower since." />
+    <link rel="canonical" href="https://bitview.space/vintages/" />
+    <meta property="og:url" content="https://bitview.space/vintages/" />
+    <meta property="og:title" content="Vintages · Bitview" />
+    <meta property="og:description" content="How much of all bitcoin last moved in each year since 2009, each year as large as its bitcoin. Pick one: how much of it is still there, and whether the price is higher or lower since." />
+    <!-- /page-info-head -->
+    <meta name="color-scheme" content="light dark" />
+    <meta name="theme-color" content="#ffffff" media="(prefers-color-scheme: light)" />
+    <meta name="theme-color" content="#000000" media="(prefers-color-scheme: dark)" />
+    <meta property="og:type" content="website" />
+    <meta property="og:site_name" content="Bitview" />
+    <meta property="og:image" content="https://bitview.space/assets/cards/vintages.jpg" />
+    <meta property="og:image:width" content="1200" />
+    <meta property="og:image:height" content="630" />
+    <meta property="og:image:type" content="image/jpeg" />
+    <meta property="og:image:alt" content="Vintages: every year since 2009 written as large as the bitcoin that last moved in it, blue where the price was higher then, warm where it was lower" />
+    <meta name="twitter:card" content="summary_large_image" />
+    <link rel="icon" type="image/svg+xml" href="/assets/favicon/favicon.svg" />
+    <style>
+      /* craft rules */
+      /* Written into every page by home.mjs: headings balance their lines and text pretties its last, so no one-word last
+         lines (zero specificity, a page's own text-wrap wins); digits are equal width, so a number that changes never
+         shifts what sits beside it (a face without equal-width digits, like Instrument Serif, can't: its box is fixed). */
+      :where(h1, h2, h3, h4, h5, h6) {
+        text-wrap: balance;
+      }
+      :where(p, li, dd, blockquote, figcaption) {
+        text-wrap: pretty;
+      }
+      html body {
+        font-variant-numeric: tabular-nums;
+      }
+      :where(button, [role="button"], [role="tab"], [role="slider"], [role="switch"], summary, select) {
+        -webkit-user-select: none;
+        user-select: none;
+      }
+      /* While a page builds (data-drawing on its root, until what it reads is drawn), the place put back on a reload or a
+         Back holds by the pixel: what lands above it a moment later would carry it down the page through scroll anchoring,
+         and the built page is laid out as the one the reader left, so the same pixel is the same place. */
+      html[data-drawing] {
+        overflow-anchor: none;
+      }
+      /* /craft rules */
+      * {
+        box-sizing: border-box;
+        margin: 0;
+      }
+      @property --quiet {
+        syntax: "<color>";
+        inherits: true;
+        initial-value: #000;
+      } /* the years that aren't picked; registered, so that the canvas reads a colour */
+      :root {
+        --quiet: light-dark(#d1d1d6, #3a3a3c);
+        color-scheme: light dark;
+        --ground: light-dark(#fff, #000);
+        --ink: light-dark(#000, #fff);
+      }
+      body {
+        background: var(--ground);
+        color: var(--ink);
+        font:
+          500 17px/1.4 -apple-system,
+          system-ui,
+          sans-serif;
+        -webkit-text-size-adjust: 100%;
+      }
+      h1,
+      .unseen {
+        position: absolute;
+        width: 1px;
+        height: 1px;
+        overflow: hidden;
+        clip-path: inset(50%);
+      }
+      .under {
+        color: light-dark(#1a45e8, #6fb4ff);
+      }
+      .over {
+        color: light-dark(#c8321a, #ff8a1f);
+      }
+
+      /* A picture and its two lines fill a screen */
+      .screen {
+        position: relative;
+        height: 100svh;
+        overflow: hidden;
+        user-select: none;
+        -webkit-user-select: none;
+        -webkit-touch-callout: none;
+      }
+      .screen canvas {
+        position: absolute;
+        inset: 0;
+        width: 100%;
+        height: 100%;
+        cursor: pointer;
+        touch-action: pan-y;
+      }
+      .over-time {
+        margin-top: 40px;
+      }
+      /* The logo, and right after it the way out of an opened year or a past date: "‹" and where it leads, one at a time, on screen wherever one is */
+      .bar {
+        position: absolute;
+        z-index: 2;
+        inset: 0 0 auto;
+        display: flex;
+        align-items: center;
+        gap: 12px;
+        height: 46px;
+        padding: 6px 16px 0;
+        pointer-events: none;
+      }
+      .bar:has(button:not([hidden])) {
+        position: fixed;
+        background: var(--ground);
+      }
+      .bar > * {
+        pointer-events: auto;
+      }
+      .brand {
+        display: flex;
+        gap: 8px;
+        align-items: center;
+        color: inherit;
+        text-decoration: none;
+        font-weight: 600;
+      }
+      .brand img {
+        width: 20px;
+      }
+      .bar button {
+        position: relative;
+        display: flex;
+        align-items: center;
+        padding: 0;
+        border: 0;
+        font: inherit;
+        font-weight: 600;
+        color: inherit;
+        background: none;
+        cursor: pointer;
+      }
+      .bar button[hidden],
+      .today:not([hidden]) ~ .all {
+        display: none;
+      }
+      .bar button::before {
+        content: "";
+        width: 9px;
+        height: 9px;
+        margin: 0 6px 0 3px;
+        border: solid;
+        border-width: 0 0 2.4px 2.4px;
+        rotate: 45deg;
+      }
+      .bar button::after {
+        content: "";
+        position: absolute;
+        inset: -11px -8px;
+      }
+      .words {
+        position: absolute;
+        left: 16px;
+        right: 16px;
+        bottom: 18px;
+        pointer-events: none;
+        font-size: 16px;
+      }
+      .left {
+        font-size: 22px;
+        font-weight: 700;
+        line-height: 1.1;
+        letter-spacing: -0.03em;
+        min-height: 1.1em;
+      }
+      .of {
+        margin-top: 5px;
+        min-height: 1.4em;
+        letter-spacing: -0.01em;
+        text-wrap: balance;
+      }
+      @media (max-width: 390px) {
+        .of {
+          font-size: 15px;
+        }
+      }
+      .poster .words {
+        display: flex;
+        flex-direction: column;
+        justify-content: flex-end;
+        min-height: 76px;
+      } /* three lines, or two with the dates over them while a finger slides */
+      @media (min-aspect-ratio: 115/100) and (min-height: 421px) {
+        .words {
+          right: auto;
+          align-items: start;
+          width: calc(34% - 46px);
+        }
+        .left {
+          font-size: max(23px, 1.7vw);
+        }
+      }
+      @media (max-height: 420px) {
+        .of,
+        .brand {
+          display: none;
+        }
+        .bar {
+          height: 34px;
+          padding-top: 0;
+        }
+        .poster .words {
+          min-height: 0;
+        }
+        .words {
+          bottom: 8px;
+        }
+        .left {
+          font-size: 19px;
+        }
+      }
+
+      main {
+        padding: 28px 16px 32px;
+      }
+      main p {
+        max-width: 680px;
+      }
+      main section + section {
+        margin-top: 72px;
+      }
+      main section {
+        scroll-margin-top: 54px;
+      }
+      /* Its numbers stand in sentences, never under one another: digits at their own widths */
+      p,
+      canvas {
+        font-variant-numeric: normal;
+      }
+      p + p {
+        margin-top: 12px;
+      }
+      h2 {
+        font-size: 30px;
+        line-height: 1.05;
+        letter-spacing: -0.04em;
+        font-weight: 800;
+        margin-bottom: 16px;
+      }
+      .years {
+        display: flex;
+        flex-wrap: wrap;
+        gap: 12px;
+        margin-top: 40px;
+      }
+      .years a {
+        color: inherit;
+      }
+      .years:not(:focus-within) {
+        position: absolute;
+        width: 1px;
+        height: 1px;
+        overflow: hidden;
+        clip-path: inset(50%);
+      } /* for the keyboard and for screen readers: by hand a year is picked on any picture */
+      .curve {
+        display: block;
+        width: 100%;
+        height: clamp(286px, 100svh - 244px, 404px);
+        touch-action: pan-y;
+        user-select: none;
+        -webkit-user-select: none;
+      }
+      main h2 {
+        font-size: 0;
+      }
+      main h2 canvas {
+        display: block;
+        width: 100%;
+      }
+      .strong {
+        font-size: clamp(18px, 5.7vw, 30px);
+        line-height: 1.16;
+        font-weight: 800;
+        letter-spacing: -0.04em;
+      }
+      .told span {
+        display: block;
+        min-height: 1.2em;
+      }
+      .told .much {
+        font-size: 0.92em;
+      }
+      .told .then {
+        font-size: 0.78em;
+        letter-spacing: -0.02em;
+        margin-top: 3px;
+        min-height: 2.32em;
+        text-wrap: balance;
+      }
+      .about {
+        margin-top: 14px;
+      }
+      .about:empty {
+        display: none;
+      }
+      /* The pictures under the story: full width, in the poster's letters */
+      main section > canvas {
+        display: block;
+        width: 100%;
+        user-select: none;
+        -webkit-user-select: none;
+      }
+      .compare > canvas,
+      .prices > canvas {
+        touch-action: pan-y;
+        cursor: pointer;
+      }
+      main section > canvas + p {
+        margin-top: 18px;
+      }
+      .since .strong {
+        text-wrap: balance;
+      }
+      .week > canvas + p {
+        margin-top: 0;
+      }
+      .week h2 {
+        margin-bottom: 8px;
+      }
+      .week .when {
+        margin-bottom: 4px;
+      }
+      .prices .strong,
+      .inside .strong,
+      .week .strong {
+        margin-bottom: 16px;
+      }
+      .inside > canvas {
+        touch-action: pan-y;
+        cursor: pointer;
+      }
+      .inside .strong {
+        min-height: 2.32em;
+      }
+      @media (max-width: 360px) {
+        .inside .strong {
+          min-height: 3.48em;
+        }
+      }
+      .inside a {
+        color: inherit;
+        text-underline-offset: 3px;
+      }
+      /* A list as long as its rows need: its last words stand under it, or on a wide screen beside it, where they stay as it goes by */
+      .compare,
+      .prices {
+        display: flex;
+        flex-direction: column;
+      }
+      .said {
+        display: contents;
+      }
+      .said .more {
+        order: 1;
+        margin-top: 18px;
+      }
+      .compare .strong {
+        margin-bottom: 14px;
+        min-height: 3.48em;
+      } /* room for the longest age, so nothing moves under the finger */
+      .failure {
+        position: absolute;
+        inset: 0;
+        display: grid;
+        place-content: center;
+        justify-items: center;
+        padding: 16px;
+        text-align: center;
+      }
+      .failure:empty,
+      body:has(.failure:not(:empty)) :is(.over-time, main, footer) {
+        display: none;
+      }
+      .since button,
+      .failure button,
+      .about button {
+        margin-top: 20px;
+        padding: 12px 20px;
+        border: 0;
+        border-radius: 99px;
+        font: inherit;
+        font-weight: 600;
+        color: var(--ground);
+        background: var(--ink);
+        cursor: pointer;
+      }
+      /* On a wide screen, a phone on its side too, every part stands as the first screen does: its words at the left, its picture beside them, a third of the way across (vintages.js, `measured`) */
+      @media (min-aspect-ratio: 115/100) and (min-width: 600px) {
+        main section:not(.since, [hidden]) {
+          display: grid;
+          grid-template: max-content max-content max-content 1fr / calc(34% - 35px) minmax(0, 1fr);
+          column-gap: 30px;
+        }
+        main section:not(.since) > * {
+          grid-column: 1;
+          margin-block: 0;
+        }
+        main section:not(.since) > h2 {
+          grid-row: 1;
+          margin-bottom: 14px;
+        }
+        main section > .strong {
+          grid-row: 3;
+        }
+        main .week > .when {
+          grid-row: 2;
+          margin: -4px 0 8px;
+        }
+        main section:not(.since) > canvas + p {
+          grid-row: 4;
+          align-self: end;
+          margin-top: 18px;
+        }
+        .said {
+          position: sticky;
+          top: 54px;
+          align-self: start;
+          grid-row: 1 / -1;
+          display: flex;
+          flex-direction: column;
+          min-height: min(100%, 100svh - 70px);
+        }
+        .said h2 {
+          margin-bottom: 14px;
+        }
+        .said .strong {
+          margin: 0;
+        }
+        .said .more {
+          margin-top: auto;
+        }
+        main section:not(.since) > canvas {
+          grid-column: 2;
+          grid-row: 1 / -1;
+        }
+        .curve {
+          height: min(560px, 100svh - 62px);
+        }
+      }
+      /* The page ends on its name, as wide as the page, in the poster's letters */
+      /* On a wide screen the word keeps the width and gives up height, so that it stays the last poster's imprint; its cuts stay as thin both ways */
+      .sign {
+        display: block;
+        width: calc(100% - 32px);
+        height: min((100vw - 32px) / 4.4, 22svh);
+        margin: 0 auto calc(16px + env(safe-area-inset-bottom));
+        fill: currentColor;
+      }
+      .sign .cuts {
+        stroke: var(--ground);
+        stroke-width: max(2px, 0.8vmin);
+        vector-effect: non-scaling-stroke;
+      }
+
+      /* Its share picture (scripts/home.mjs sets data-card): the first screen with the page's name over its question, both in the poster's letters; the words lie under them unseen, for who checks their size and place */
+      [data-card] {
+        --card: own;
+        --card-dated: yes;
+      }
+      [data-card] :is(.bar, .words) {
+        visibility: hidden;
+      }
+      [data-card] h1 {
+        left: 60px;
+        top: 64px;
+        width: 318px;
+        height: auto;
+        clip-path: none;
+        color: transparent;
+        font-size: 40px;
+        line-height: 1.2;
+      }
+      [data-card] h1::before {
+        content: "Vintages";
+        display: block;
+        font-size: 84px;
+        line-height: 1.2;
+      }
+    </style>
+    <!-- place -->
+    <script>
+      // Written into the page by home.mjs. The page puts the reader's place back itself, kept for each history entry as a
+      // scroll ends and as the page is hidden. While it builds it holds that place (else the section its address names) on
+      // each change of its size, until the reader moves or the page, built, has stood still.
+      {
+        // (Storage refused, as Chromium does when site data is blocked: the place is kept in the entry's own state, and the
+        // browser's own restore stays on beside the hold, for a Back WebKit gives no state at first.)
+        let store;
+        try { store = sessionStorage; history.scrollRestoration = "manual"; } catch {}
+        const root = document.documentElement, building = () => root.hasAttribute("data-drawing"), nav = window.navigation;
+        const newKey = () => String(Math.random()), keyInState = !store || !nav;
+        // The page's sections, in its order, each at base + its name + "/" (home.mjs reads them from the page), and the
+        // names they had once, by the old one ("" for the page itself).
+        const base = "/vintages/", names = ["over-time","inside","week","story","compare","prices","since"], were = new Map([]), ownHash = false;
+        // A hash the page doesn't own leaves the address while the page is still read, before the browser would scroll to
+        // it on its own: one naming a section, or a name a section had (a link from before sections had addresses), for
+        // the section's address; any other for the address alone, the page then going to the point it named itself.
+        // (Compared as written: a name is lowercase words, which no escape spells.)
+        const hashed = ownHash ? "" : location.hash.slice(1), was = names.includes(hashed) ? hashed : were.get(hashed);
+        let point;
+        if (hashed) {
+          if (was === undefined) point = hashed;
+          history.replaceState(history.state, "", (was === undefined ? location.pathname : base + (was && was + "/")) + location.search);
+        }
+        // The section the address names, if one; and what the page goes to with no place kept: the point, else that section.
+        const addressed = () => names.find((name) => location.pathname === base + name + "/"), named = () => point ?? addressed();
+        const entryKey = () => (!keyInState && nav.currentEntry?.key) || history.state?.placeKey || (history.replaceState({ ...history.state, placeKey: newKey() }, ""), history.state.placeKey);
+        // (The entry last arrived at, not the one current when hidden: WebKit hides a page a Back leaves with the next one current.)
+        let key = entryKey(), heldAt, holding, quiet;
+        const kept = () => { const n = store ? store.getItem("place " + key) : history.state?.place; return n == null ? undefined : +n; };
+        const keep = (top) => (store ? store.setItem("place " + key, top) : history.state?.place === top || history.replaceState({ ...history.state, place: top }, ""));
+        const target = () => document.querySelector(":target") ?? (named() && document.getElementById(named()));
+        const aim = () => (heldAt === undefined ? target()?.scrollIntoView({ behavior: "instant" }) : scrollTo({ top: heldAt, behavior: "instant" }));
+        const release = () => { holding?.abort(); holding = undefined; sized.disconnect(); clearTimeout(quiet); };
+        // (Let go once built and a second at its place with no change of size, or 30 s short of it: a read that's slow.)
+        const settle = () => { clearTimeout(quiet); quiet = setTimeout(() => (building() ? settle() : release()), heldAt === undefined || Math.abs(scrollY - heldAt) < 1 ? 1000 : 30_000); };
+        const sized = new ResizeObserver(() => (aim(), settle()));
+        const hold = (at) => {
+          release();
+          heldAt = at;
+          if (at === undefined && !location.hash && !named()) return;
+          holding = new AbortController();
+          for (const type of ["wheel", "touchstart", "keydown", "pointerdown"]) addEventListener(type, release, { passive: true, signal: holding.signal });
+          sized.observe(root);
+        };
+        // (A link to the address the page has, or to the section it names already, replaces its entry and keeps its key and
+        // state: the place kept is the replaced one's.)
+        const forget = () => (store ? store.removeItem("place " + key) : history.replaceState({ ...history.state, place: undefined }, ""));
+        if (nav?.activation?.navigationType === "replace") forget();
+        hold(kept());
+        // An entry arrived at, by a step or a link of the page's own (popstate is fired for both): its place, else its section,
+        // else its top (nothing kept: it was never scrolled). Held while the page builds; else put back once, in the frame after
+        // its listeners drew it, as the browser would, so a page's own frame after that still wins (choice.js).
+        addEventListener("popstate", () => {
+          // (The same key: a replace, as above. A step always arrives at another entry, and the point was the first one's.)
+          const left = key;
+          point = undefined;
+          key = entryKey();
+          if (key === left) forget();
+          const at = kept() ?? (location.hash || addressed() ? undefined : 0);
+          if (building()) return hold(at);
+          heldAt = at;
+          requestAnimationFrame(aim);
+        });
+        // (Shown again from the back-forward cache: held too, so the scroll end iOS fires then, reading 0 for a moment, keeps nothing.)
+        addEventListener("pageshow", (event) => event.persisted && hold(kept()));
+        // (Not while it holds: what it holds is the place. Nor hidden while it builds: WebKit hides it after failing its cancelled
+        // reads; nor, storage refused, into the next entry's state, current in WebKit's hide above.)
+        // The address follows the section read, as a scroll ends: the first whose top sits at its scroll-margin-top (within
+        // 1 px), where a link or a scroll to it lands it (a short one leaves the next heading in the top third); else the
+        // last whose heading is in the window's top third or above (at the page's end, anywhere in the window: a short last
+        // section's never reaches the top third); else the page's own, above the first. Its limit: a section the page ends
+        // before it reaches its margin is named by the second rule, so a link to it can show one below. A section not shown
+        // (hidden, so no box) is none. Written only when it changes (Safari limits how often), into the same entry: its key
+        // and state, so its kept place, stay.
+        const follow = () => {
+          const line = scrollY + innerHeight < root.scrollHeight - 1 ? innerHeight / 3 : innerHeight;
+          let at = base;
+          for (const name of names) {
+            const element = document.getElementById(name), top = element?.getClientRects()[0]?.top;
+            if (top > line) break;
+            if (top === undefined) continue;
+            at = base + name + "/";
+            // (Its style read only from the window's top down: a section above it can't sit at a margin of 0 or more, and
+            // reading every one took follow() 1.3 to 1.7 times as long.)
+            if (top >= -1 && Math.abs(top - parseFloat(getComputedStyle(element).scrollMarginTop)) <= 1) break;
+          }
+          if (at !== location.pathname) history.replaceState(history.state, "", at + location.search);
+        };
+        addEventListener("scrollend", () => holding || (keep(scrollY), names.length && follow()));
+        document.addEventListener("visibilitychange", () => document.hidden && !holding && !building() && (store || history.state?.placeKey === key) && keep(scrollY));
+        // A link to one of the page's sections, or to the page, from the page: a step within it, as a hash link's was, with
+        // no load; to the address it has, no step. A link to a point in it that's no section (#id) is the browser's, its
+        // hash then taken off the address, unless the page owns it.
+        addEventListener("click", (event) => {
+          const link = event.target.closest?.("a[href]");
+          if (!names.length || !link || event.defaultPrevented || event.button || event.metaKey || event.ctrlKey || event.shiftKey || event.altKey || ![null, "", "_self"].includes(link.getAttribute("target"))) return;
+          // (Its attributes: an SVG link's href and target are no strings.)
+          const url = new URL(link.getAttribute("href"), location.href), name = names.find((name) => url.pathname === base + name + "/");
+          if (url.origin !== location.origin || url.search !== location.search || url.hash || (url.pathname !== base && !name)) return;
+          event.preventDefault();
+          const section = name && document.getElementById(name);
+          if (url.pathname !== location.pathname) window.entryPlace.start(url.pathname + url.search, section ? Math.round(section.getBoundingClientRect().top + scrollY) : 0);
+          section ? section.scrollIntoView() : scrollTo({ top: 0 });
+        });
+        addEventListener("hashchange", () => ownHash || history.replaceState(history.state, "", location.pathname + location.search));
+        window.entryPlace = {
+          // An entry the page makes (at url, else the address it has) that starts at the place top, pushed, or with replace the
+          // current one, its state kept, and state added.
+          start(url, top, { replace = false, state = {} } = {}) {
+            // (The entry left keeps where the reader is: a scroll stopped by the page's end can end with no scrollend.)
+            if (!replace && !holding) keep(scrollY);
+            release();
+            // (Storage refused, the place goes in the state the one write makes.)
+            history[replace ? "replaceState" : "pushState"]({ ...(replace && history.state), ...state, ...(keyInState && !replace && { placeKey: newKey() }), ...(!store && { place: top }) }, "", url);
+            key = entryKey();
+            store?.setItem("place " + key, top);
+          },
+          // A step Back to a view the page draws again, called from its popstate listener: the page is building again, held at
+          // the entry's place as on a first build until the page takes data-drawing off. The place, 0 for an entry never
+          // scrolled, or undefined for the section its address names.
+          back() {
+            hold(heldAt);
+            if (heldAt !== undefined) root.setAttribute("data-drawing", "");
+            return heldAt;
+          },
+        };
+      }
+    </script>
+    <!-- /place -->
+  </head>
+  <body>
+    <header class="bar">
+      <a class="brand" href="/"><img src="/assets/logo/logo.svg" alt="" />Bitview</a>
+      <button class="today" hidden>Today</button>
+      <button class="all" hidden>All years</button>
+    </header>
+    <section class="screen poster">
+      <h1>How much bitcoin last moved in each year</h1>
+      <canvas></canvas>
+      <div class="words"><p class="left"></p><p class="of"></p></div>
+      <div class="failure" role="alert"></div>
+    </section>
+    <section class="screen over-time" id="over-time">
+      <h2 class="unseen">The years over time</h2>
+      <canvas></canvas>
+      <div class="words"><p class="left"></p><p class="of"></p></div>
+    </section>
+    <main>
+      <section class="inside" id="inside">
+        <h2>Inside 2009</h2>
+        <p class="strong"></p>
+        <canvas></canvas>
+        <p class="more"></p>
+      </section>
+      <section class="week" id="week">
+        <h2>The week 2009’s bitcoin moved</h2>
+        <p class="when"></p>
+        <p class="strong"></p>
+        <canvas></canvas>
+        <p class="more"></p>
+      </section>
+      <section id="story">
+        <h2 class="lettered">What became of each year</h2>
+        <p class="strong told"><span class="much"></span><span class="then"></span></p>
+        <canvas class="curve"></canvas>
+        <p class="about"></p>
+      </section>
+      <section class="compare" id="compare">
+        <div class="said">
+          <h2>How the years compare</h2>
+          <p class="strong"></p>
+          <p class="more">Older years have had more time for their bitcoin to move, so each is shown here at the same age. Slide sideways to change it.</p>
+        </div>
+        <canvas></canvas>
+      </section>
+      <section class="prices" id="prices">
+        <div class="said">
+          <h2>The price then and now</h2>
+          <p class="strong"></p>
+          <p class="more"></p>
+        </div>
+        <canvas></canvas>
+      </section>
+      <section class="since" id="since">
+        <h2 class="unseen">The bitcoin that hasn’t moved since</h2>
+        <canvas role="img"></canvas>
+        <p class="strong"></p>
+        <button hidden>Send this picture</button>
+      </section>
+      <nav class="years" aria-label="Pick a year"></nav>
+    </main>
+    <footer><svg class="sign" viewBox="0 0 4400 1000" preserveAspectRatio="none" aria-hidden="true"><path d="M0 0L363 0L484 4L528 11L563 21L589 37L607 60L620 89L628 127L632 230L632 383L629 447L625 467L609 499L612 505L639 526L649 541L657 590L659 650L658 827L654 873L646 911L633 940L613 963L586 979L550 989L504 996L377 1000L0 1000ZM706 0L1002 0L1002 1000L706 1000ZM1050 0L1655 0L1655 360L1507 360L1507 1000L1198 1000L1198 360L1050 360ZM1702 0L2402 0L2242 904L2224 955L2212 972L2198 984L2181 992L2161 997L2136 999L1998 1000L1943 997L1923 992L1906 984L1892 972L1880 955L1862 904L1855 869ZM2449 0L2745 0L2745 1000L2449 1000ZM2792 0L3384 0L3384 1000L2792 1000ZM3431 0L4400 0L4315 896L4307 946L4293 977L4283 987L4270 994L4254 998L4212 1000L3620 1000L3577 998L3561 994L3549 987L3539 977L3531 964L3525 946L3520 924L3512 861Z"/><path d="M242 320L390 320M242 680L390 680M2052 -40L2052 580M3411 330L3075 330M3411 670L3075 670M3916 1040L3916 520M3741 -40L3741 580M4091 -40L4091 580" class="cuts"/></svg></footer>
+    <script type="module" src="/vintages/vintages.js"></script>
+    <noscript><!-- page-info-body --><!-- /page-info-body --></noscript>
+  </body>
+</html>

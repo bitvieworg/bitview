@@ -11,6 +11,7 @@
     "rate": { "url": "/rate/", "own": true },
     "explorer": { "url": "/explorer/", "own": true },
     "globe": { "url": "/globe/", "own": true },
+    "vintages": { "url": "/vintages/", "own": true },
     "stack": { "url": "/stack/", "own": true },
     "pendulum": { "url": "/pendulum/", "own": true },
     "bedrock": { "url": "/bedrock/", "own": true },
