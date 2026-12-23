@@ -16,6 +16,12 @@ All notable changes to Bitview will be documented in this file.
   `bitview_plugin_coinflow`: `Vecs::urpd_weight` returns a `BoundedRatio` (was `f64`). `bitview_query`: with `full-api`, a
   composition also needs `HasHolders`, new in `bitview_plugin_holders`.
 
+### Website
+
+- Miners: the list and a pool's own page say one figure for the fees a pool missed, the past month's blocks added up.
+  The list averaged each block's percentage and the pool's page added up its last 100 blocks: OCEAN read 12.4% short in
+  one and 7.5% in the other over the same 73 audited blocks, and reads 7.5% in both.
+
 ### API
 
 - `/api/urpd/{cohort}/{point}` says what the coins hold in profit and in loss: `in_profit` and `in_loss`, each with
@@ -35,6 +41,10 @@ All notable changes to Bitview will be documented in this file.
     period say today's name.
   - Calendar, Ledger, Miners, Explorer and the home page follow. The MCP server's `search` and Miners' list find a pool by
     a name it had.
+- A pool in `/api/v1/mining/pools/{time_period}` gains `auditedBlocks`, `auditedFees` and `auditedExpectedFees`: how many of
+  its blocks this server holds an audit of, what they held in fees, and what its node expected of them. The last two give
+  the share of the money a pool missed; `avgFeeDelta`, unchanged, averages each block's percentage, so a block with few
+  fees weighs as much as one with many.
 
 ### Fixes
 

@@ -16,7 +16,7 @@ const READ = {
 const WHEN = "Its share of the blocks each pool found among the last 2,016, about two weeks.";
 /** @type {{ key: string, label: string, ask: string, told: string, first?: string, digits: number, wide?: number }[]} */
 const QUESTIONS = [
-  { key: "fees", label: "Fees missed", ask: "How far short on fees does each pool's block fall, on average?", told: "How much less each block held in fees than the one Bitview's node expected when it was found, averaged over the past month's blocks, small and large alike. Some of it is only a delay of a few seconds, so read one pool against the others.", digits: 1 },
+  { key: "fees", label: "Fees missed", ask: "How much of the fees they could have held do each pool's blocks miss?", told: "The past month's blocks added up: how much less they held in fees than the ones Bitview's node expected when each was found. Some of it is only a delay of a few seconds, so read one pool against the others.", digits: 1 },
   { key: "empty", label: "Empty blocks", ask: "Who finds blocks with no payment in them?", told: "The share of each pool's blocks over the past year. A pool that starts on a new block before it has chosen its payments can find it empty.", digits: 1 },
   { key: "bip54", label: "BIP 54", ask: "Who already follows BIP 54?", told: `${WHEN} BIP 54 is a proposal to close four old weak spots in Bitcoin's rules. A pool can follow one of its rules ahead of time.`, first: "First to do it", digits: 0, wide: 1 },
   { key: "bip110", label: "BIP 110", ask: "Who signals for BIP 110?", told: `${WHEN} BIP 110 is a proposal to limit, for a time, how much data a payment can carry. A pool signals for it in the blocks it finds.`, first: "First to signal", digits: 0, wide: 1 },

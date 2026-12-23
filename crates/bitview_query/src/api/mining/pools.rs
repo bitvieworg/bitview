@@ -1,7 +1,7 @@
 use std::{borrow::Cow, cmp::Reverse};
 
 use bitview_plugin_pools::pools;
-use bitview_primitives::{Count, Day1, Hashrate, Pool, PoolSlug};
+use bitview_primitives::{Count, Day1, Hashrate, Pool, PoolSlug, Sats};
 use bitview_api::{
     PoolBlockCounts, PoolBlockShares, PoolDetail, PoolDetailInfo, PoolHashrateEntry, PoolInfo,
     PoolStats, PoolsSummary, TimePeriod,
@@ -35,6 +35,8 @@ struct AuditSums {
     /// The blocks with expected fees: only they have a fee delta.
     fee_blocks: u32,
     fee_delta: f64,
+    fees: Sats,
+    expected_fees: Sats,
 }
 
 impl AuditSums {
@@ -57,7 +59,7 @@ impl Query {
         let tip = at.height;
         let start = start_height(self, time_period, tip)?;
         let pool_data = self.ranked_pools(start, tip)?;
-        let audits = self.pool_audits(start, tip)?;
+        let mut audits = self.pool_audits(start, tip)?;
 
         let last_estimated_hashrate = self.hashrate_at(tip)?;
         let last_estimated_hashrate3d = self.trailing_hashrate(tip, 3)?;
@@ -73,16 +75,23 @@ impl Query {
                 let share = block_count as f64 / total_blocks as f64;
                 let cumulative = &pools[&pool.slug].empty_block_count.cumulative.height;
                 let empty_blocks = *cumulative_delta(cumulative, start, tip)?;
-                let audit = audits.get(&pool.slug);
-                Ok(PoolStats::new(
-                    pool,
+                let audit = audits.remove(&pool.slug).unwrap_or_default();
+                Ok(PoolStats {
+                    pool_id: pool.mempool_id(),
+                    name: Cow::Borrowed(pool.name),
+                    link: Cow::Borrowed(pool.link()),
                     block_count,
+                    rank: (idx + 1) as u32,
                     empty_blocks,
-                    (idx + 1) as u32,
+                    slug: pool.slug,
+                    avg_match_rate: audit.avg_match_rate(),
+                    avg_fee_delta: audit.avg_fee_delta(),
+                    audited_blocks: audit.blocks,
+                    audited_fees: audit.fees,
+                    audited_expected_fees: audit.expected_fees,
+                    pool_unique_id: pool.mempool_unique_id(),
                     share,
-                    audit.and_then(AuditSums::avg_match_rate),
-                    audit.and_then(AuditSums::avg_fee_delta),
-                ))
+                })
             })
             .collect::<Result<_>>()?;
 
@@ -119,6 +128,8 @@ impl Query {
             let sum = sums.entry(slugs[i]).or_default();
             sum.blocks += 1;
             sum.match_rate += u64::from(audit.match_rate);
+            sum.fees += fees[i];
+            sum.expected_fees += audit.expected_fees;
             let expected = u64::from(audit.expected_fees);
             if expected > 0 {
                 sum.fee_blocks += 1;
