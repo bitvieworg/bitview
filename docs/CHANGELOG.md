@@ -23,6 +23,8 @@ All notable changes to Bitview will be documented in this file.
   "not found", as if that were the whole truth.
 - `/api/tx/{txid}/merkle-proof` and `/merkleblock-proof`, asked for while their block is being replaced, answer from the
   chain the transaction was found in, where they could say it doesn't exist.
+- `coinbaseAddresses` on the block routes lists each payout address once, in output order: an address paid by two outputs
+  that aren't neighbours came twice.
 
 ## [v2026.12.3](https://github.com/bitvieworg/bitview/releases/tag/v2026.12.3) - 2026-12-24
 
