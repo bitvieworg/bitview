@@ -15,6 +15,9 @@ All notable changes to Bitview will be documented in this file.
   980112 goes from 0 to 0.152 sat/vB. It is 0 only when nobody paid: 3 of the last 52,560 blocks, was 377. The other
   fee statistics, by block and by period, count free transactions as before. The first start after the upgrade works out
   the fee statistics and the stored block rows again, about a minute and a half on an M6.
+- After a reorg, a stop during the next update could leave the replaced block's rows in the series for good: they were cut
+  in memory, and the next start no longer knew to work them out again. On a test chain 266 of 115,760 series reads were
+  wrong, one showing 300 BTC moved in a block that moved none.
 
 ## [v2026.12.3](https://github.com/bitvieworg/bitview/releases/tag/v2026.12.3) - 2026-12-24
 
