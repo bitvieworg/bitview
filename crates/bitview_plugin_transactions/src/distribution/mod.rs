@@ -40,9 +40,18 @@ impl Ranking {
 
 /// Per-block distributions of a per-transaction value, statistic first, ids `{name}_{stat}`.
 #[derive(Deref, DerefMut, Traversable)]
-pub struct TxDistribution<T, M: StorageMode = Rw>(pub DistributionStats<PerBlock<T, M>>)
+pub struct TxDistribution<T, M: StorageMode = Rw>
 where
-    T: ComputedVecValue + PartialOrd + JsonSchema;
+    T: ComputedVecValue + PartialOrd + JsonSchema,
+{
+    #[deref]
+    #[deref_mut]
+    #[traversable(
+        flatten,
+        lead = "as one figure for a block's transactions (by day or longer, the last block's, not the whole period's)."
+    )]
+    pub stats: DistributionStats<PerBlock<T, M>>,
+}
 
 impl<T> TxDistribution<T>
 where
@@ -55,14 +64,16 @@ where
         indexes: &IndexSources,
         ranking: Ranking,
     ) -> Result<Self> {
-        Ok(Self(DistributionStats::try_from_fn(|stat| {
-            let stat = ranking.stat_name(stat);
-            PerBlock::import(db, &format!("{name}_{stat}"), version, indexes)
-        })?))
+        Ok(Self {
+            stats: DistributionStats::try_from_fn(|stat| {
+                let stat = ranking.stat_name(stat);
+                PerBlock::import(db, &format!("{name}_{stat}"), version, indexes)
+            })?,
+        })
     }
 
     pub fn push(&mut self, stats: Stats<T>) {
-        for (stat, value) in self.0.as_mut_array().into_iter().zip(stats) {
+        for (stat, value) in self.stats.as_mut_array().into_iter().zip(stats) {
             stat.height.push(value);
         }
     }

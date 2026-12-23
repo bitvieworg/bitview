@@ -18,7 +18,7 @@ pub(crate) struct SmaVecs<M: StorageMode = Rw> {
     /// average, computed from cent-precision prices; null until 200 days of priced
     /// blocks (from the first exchange price, block 74,641) fill its window.
     #[traversable(wrap = "200d", rename = "mayer_multiple")]
-    #[traversable(lead = "Mayer Multiple: the price against its 200-day average.")]
+    #[traversable(lead = "Mayer Multiple: the price divided by the average price of the past 200 days.")]
     pub mayer_multiple: LazyPerBlock<Multiple>,
 }
 
@@ -41,24 +41,24 @@ pub(crate) struct PiCycle {
     pub sma_111d: Price<LazyPerBlock<Cents>>,
     /// Spot price divided by the 111-day average, computed from cent-precision prices: null where
     /// the average is.
-    #[traversable(lead = "111-day ratio: the price divided by its 111-day average.")]
+    #[traversable(lead = "111-day ratio: the price divided by the average price of the past 111 days.")]
     pub sma_111d_ratio: LazyPerBlock<Multiple, PriceRatio>,
     /// The 350-day simple moving average, as the other averages are computed.
     #[traversable(lead = "350-day average: the price, averaged over 350 days.")]
     pub sma_350d: Price<LazyPerBlock<Cents>>,
     /// Spot price divided by the 350-day average, computed from cent-precision prices: null where
     /// the average is.
-    #[traversable(lead = "350-day ratio: the price divided by its 350-day average.")]
+    #[traversable(lead = "350-day ratio: the price divided by the average price of the past 350 days.")]
     pub sma_350d_ratio: LazyPerBlock<Multiple, PriceRatio>,
     /// Twice the 350-day simple moving average: the line the 111-day one crosses at a top in
     /// Philip Swift's Pi cycle top (2019). Null until the 350-day window is wholly priced.
     #[traversable(lead = "Pi cycle top line: twice the price's 350-day average.")]
     pub line: Price<LazyPerBlock<Cents>>,
     /// Philip Swift's Pi cycle top (2019): the 111-day simple moving average divided by twice the
-    /// 350-day one. At or above 1, the 111-day average is at or above the line: his top signal.
+    /// 350-day one. At or above 1, the 111-day average is at or above the line: the top signal.
     /// Null until the 350-day window is wholly priced (from the first exchange price, block
     /// 74,641).
-    #[traversable(lead = "Pi cycle top: the price's 111-day average against twice its 350-day one; 1 or more signals a top.")]
+    #[traversable(lead = "Pi cycle top: the average price of the past 111 days, divided by twice that of the past 350. Philip Swift, the author, takes 1 or more as the mark of a high.")]
     pub top: LazyPerBlock<Multiple>,
 }
 

@@ -20,7 +20,7 @@ pub struct PostQuantumVecs<M: StorageMode = Rw> {
     pub supply: CohortSupply<M>,
     pub utxos: StoredUtxos<M>,
     /// Number of post-quantum script outputs created in each block.
-    #[traversable(lead = "Outputs of this kind: how many were made in each block.")]
+    #[traversable(lead = "Post-quantum outputs made: how many outputs were locked by a script meant to resist quantum computers.")]
     pub outputs: CumulativeQuantity<Count, M>,
 }
 

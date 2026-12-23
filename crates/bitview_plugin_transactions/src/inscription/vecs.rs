@@ -1,3 +1,4 @@
+use bitview_primitives::leads;
 use bitview_primitives::PartsPerMillion32;
 use bitview_traversable::Traversable;
 use bitview_vecs::{LazyPercentCumulativeRolling, ValuePerBlockCumulativeRolling};
@@ -15,7 +16,7 @@ pub struct Vecs<M: StorageMode = Rw> {
     /// Transactions where at least one Taproot script-path input contains the Ordinals envelope
     /// prefix `OP_0 OP_IF PUSH 'ord'` in its tapscript.
     #[traversable(flatten)]
-    #[traversable(lead = "Inscriptions: transactions carrying Ordinals inscriptions.")]
+    #[traversable(lead = leads::INSCRIPTION_TRANSACTIONS)]
     pub count: TxCount<M>,
     /// Sum of the full transaction fees for transactions whose
     /// Taproot scripts contain a detected Ordinals envelope. Each transaction

@@ -19,36 +19,35 @@ use crate::{
 #[derive(Clone, Traversable)]
 pub struct PoolVecs {
     /// Blocks attributed to the pool.
-    #[traversable(lead = "Blocks the pool mined.")]
+    #[traversable(lead = "Blocks found by a pool: how many blocks a mining pool found.")]
     pub block_count: LazyCumulativeRolling<Count>,
     /// Share of all blocks attributed to the pool: from genesis through the represented block
     /// (`cumulative`) or over a trailing window.
-    #[traversable(lead = "The pool's share of all blocks mined.")]
+    #[traversable(lead = "A pool's share of blocks: a mining pool's share of all the blocks found. Over a month or more it is close to the pool's share of all mining power.")]
     block_share: BlockShare,
     /// Coinbase output value of the pool's blocks, with USD valuing each block's coinbase at its
     /// spot price.
-    #[traversable(lead = "What the pool's blocks paid it, new coins and fees together.")]
+    #[traversable(lead = "A pool's revenue: what a mining pool's blocks paid, in new bitcoin and fees.")]
     pub coinbase: Amount,
     /// Transaction fees of the pool's blocks.
-    #[traversable(lead = "Fees in the pool's blocks.")]
     fees: PoolFees,
     /// The pool's blocks holding only their coinbase transaction.
-    #[traversable(lead = "Empty blocks the pool mined: ones with nothing but the coinbase.")]
+    #[traversable(lead = "A pool's empty blocks: how many blocks a mining pool found that hold no transaction but the one paying the pool.")]
     pub empty_block_count: LazyCumulativeRolling<Count>,
     /// The pool's blocks whose coinbase nLockTime is the height minus 1 and whose sequence isn't
     /// final: BIP-54's rule.
-    #[traversable(lead = "The pool's blocks following BIP-54's coinbase locktime rule.")]
+    #[traversable(lead = "A pool's blocks following BIP-54: how many of a mining pool's blocks follow BIP-54's rule on the coinbase locktime.")]
     bip54_coinbase_locktime_block_count: LazyCumulativeRolling<Count>,
     /// The pool's blocks whose coinbase has a nonzero nLockTime.
-    #[traversable(lead = "The pool's blocks with a locktime set on the coinbase.")]
+    #[traversable(lead = "A pool's blocks with a coinbase locktime: how many of a mining pool's blocks set a locktime on the coinbase transaction.")]
     nonzero_coinbase_locktime_block_count: LazyCumulativeRolling<Count>,
     /// Non-coinbase transactions in the pool's blocks paying a fee whose own fee divided by their
     /// virtual size is under 0.1 sat/vB (zero-fee ones are not counted).
-    #[traversable(lead = "Transactions under 0.1 sat/vB in the pool's blocks.")]
+    #[traversable(lead = "A pool's lowest-fee transactions: how many transactions paying under 0.1 sat/vB a mining pool put in blocks.")]
     fee_rate_under_0p1_sat_vb_tx_count: LazyCumulativeRolling<Count>,
     /// Estimated hash rate over a trailing window, in hashes per second: the pool's share of the
     /// window's blocks times the network hash-rate estimate for the same window.
-    #[traversable(lead = "The pool's hash rate, estimated from its share of the blocks.")]
+    #[traversable(lead = "A pool's hash rate: a mining pool's computing power, estimated from the pool's share of blocks.")]
     hashrate: Windows<LazyPerBlock<Hashrate>>,
 }
 
@@ -70,11 +69,11 @@ pub struct Amount {
 
 #[derive(Clone, Traversable)]
 pub struct PoolFees {
-    #[traversable(flatten)]
+    #[traversable(flatten, lead = "Fees in a pool's blocks: the transaction fees in a mining pool's blocks, added up.")]
     pub total: Amount,
     /// Average transaction fees of the pool's blocks over a trailing window: the fees of its
     /// blocks in the window divided by their number; null when it mined none.
-    #[traversable(lead = "On average, per block.")]
+    #[traversable(lead = "A pool's fees per block: the transaction fees in a mining pool's blocks, on average per block.")]
     pub avg: Windows<FeesAvg>,
 }
 

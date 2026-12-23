@@ -37,7 +37,7 @@ pub struct Earlier {
     #[traversable(
         wrap = "entry_supply",
         rename = "below_p99_9_floor",
-        lead = "Entry supply: the bitcoin that last moved while the price sat below the 99.9th-percentile floor."
+        lead = "Entry supply: bitcoin held that last moved at a block with the price below Bedrock's 99.9% floor."
     )]
     pub entry_supply_below_p99_9_floor: LazySpotValuePerBlock,
     /// Capital of that supply: each unspent output at its creation price, each age range of it
@@ -45,7 +45,7 @@ pub struct Earlier {
     #[traversable(
         wrap = "entry_capital",
         rename = "below_p99_9_floor",
-        lead = "Entry capital: what that bitcoin cost."
+        lead = "Entry capital: what was paid for bitcoin held that last moved at a block with the price below Bedrock's 99.9% floor."
     )]
     pub entry_capital_below_p99_9_floor: LazyFiatPerBlock<Cents>,
 }

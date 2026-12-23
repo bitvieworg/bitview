@@ -1,3 +1,4 @@
+use bitview_primitives::leads;
 use bitview_primitives::Multiple;
 use bitview_traversable::Traversable;
 use bitview_error::Result;
@@ -21,21 +22,21 @@ pub struct CostBasisMeans<M: StorageMode = Rw> {
 #[derive(Traversable)]
 pub struct CostBasisByCoin<M: StorageMode = Rw> {
     /// The price is undefined (null) while the cohort holds no supply.
-    #[traversable(lead = "Realized price: the average price at which the coins now held last moved (realized cap divided by supply).")]
+    #[traversable(lead = leads::REALIZED_PRICE)]
     pub avg: RealizedPriceWithMvrv<M>,
     /// The price is undefined (null) while the cohort holds no supply.
-    #[traversable(lead = "Realized price: the average price at which the coins now held last moved (realized cap divided by supply).")]
+    #[traversable(lead = leads::REALIZED_PRICE)]
     realized_price: Price<LazyPerBlock<Cents>>,
     /// On the price grid: creation prices rounded to four significant digits of the price in cents
     /// (exact cents under $100, then steps of at most 0.1% up to $42,949,672.94, where higher
     /// prices cap). Undefined (null) without supply.
     #[traversable(flatten)]
-    #[traversable(lead = "Cost basis percentile: the price that about a share of the coins last moved below, as its name says (for p25, a quarter of them).")]
+    #[traversable(lead = "Cost basis percentile, by coin: the price that part of the bitcoin held was bought below, about")]
     pub percentiles: ByPercentile<Price<LazyPerBlock<Cents>>>,
     /// Median realized price: the weighted median, on the price grid: creation prices rounded to
     /// four significant digits of the price in cents (exact cents under $100, then steps of at
     /// most 0.1% up to $42,949,672.94, where higher prices cap). Undefined (null) without supply.
-    #[traversable(lead = "Median realized price: about half the coins last moved below it, half above.")]
+    #[traversable(lead = leads::MEDIAN_REALIZED_PRICE)]
     median_realized_price: Price<LazyPerBlock<Cents>>,
 }
 
@@ -50,30 +51,30 @@ pub struct RealizedPriceWithMvrv<M: StorageMode = Rw> {
     price: PriceWithRatio<M>,
     /// MVRV (market value to realized value) divides the cohort's market cap by its realized cap.
     /// It is undefined (null) while realized cap is zero.
-    #[traversable(lead = "MVRV is the cohort's market cap divided by its realized cap.")]
+    #[traversable(lead = "MVRV (market value to realized value): the price divided by what holders paid on average. Above 1, holders are ahead overall; below 1, behind.")]
     mvrv: LazyPerBlock<Multiple>,
 }
 
 #[derive(Traversable)]
 pub struct CostBasisByDollar<M: StorageMode = Rw> {
     /// The weighted mean; undefined (null) while the cohort's USD value at creation is zero.
-    #[traversable(lead = "Capitalized price: what the bitcoin held cost, on average, each coin weighted by the dollars it cost.")]
+    #[traversable(lead = leads::CAPITALIZED_PRICE)]
     pub avg: PriceWithRatio<M>,
     /// Capitalized price: the weighted mean; undefined (null) while the cohort's USD value at
     /// creation is zero.
-    #[traversable(lead = "Capitalized price: what the bitcoin held cost, on average, each coin weighted by the dollars it cost.")]
+    #[traversable(lead = leads::CAPITALIZED_PRICE)]
     capitalized_price: Price<LazyPerBlock<Cents>>,
     /// On the price grid: creation prices rounded to four significant digits of the price in cents
     /// (exact cents under $100, then steps of at most 0.1% up to $42,949,672.94, where higher
     /// prices cap). Undefined (null) while the cohort's capital is zero.
     #[traversable(flatten)]
-    #[traversable(lead = "Cost basis percentile, by dollars: the price that about a share of the coins, by the dollars they cost, last moved below, as its name says (for p25, a quarter of them).")]
+    #[traversable(lead = "Cost basis percentile, by dollar: the price that part of the money paid for the bitcoin held was paid below, about")]
     pub percentiles: ByPercentile<Price<LazyPerBlock<Cents>>>,
     /// Median capitalized price: the weighted median, on the price grid: creation prices rounded to
     /// four significant digits of the price in cents (exact cents under $100, then steps of at most
     /// 0.1% up to $42,949,672.94, where higher prices cap). Undefined (null) while the cohort's
     /// capital is zero.
-    #[traversable(lead = "Median capitalized price: about half the coins, by the dollars they cost, last moved below it.")]
+    #[traversable(lead = leads::MEDIAN_CAPITALIZED_PRICE)]
     median_capitalized_price: Price<LazyPerBlock<Cents>>,
 }
 

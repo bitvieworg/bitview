@@ -16,9 +16,8 @@ pub struct Vecs<M: StorageMode = Rw> {
     /// equally, zero fees included, as mempool.space's fee percentiles: sorted,
     /// min the first, max the last and percentile `p` at
     /// `sorted[max(0, floor(n * p) - 1)]`; zero for a block without them.
-    /// Time-period indexes take the last block at or before the period's end.
     #[traversable(
-        lead = "Transaction fee: what each transaction paid miners.",
+        lead = "Transaction fee: what a transaction paid miners,",
         accumulation = Flow
     )]
     pub fee: PerTxDistribution<Sats, M>,
@@ -53,9 +52,9 @@ pub struct Vecs<M: StorageMode = Rw> {
     /// the lowest rate among the transactions overlapping the block's last 2% of
     /// vsize, max the higher of the 99th percentile and the highest among those
     /// overlapping its first 2% (mempool.space's heuristic); null for a block
-    /// without them. Time-period indexes take the last block at or before the period's end.
+    /// without them.
     #[traversable(
-        lead = "Effective fee rate: what transactions paid per sigop-adjusted virtual byte, with the related transactions they confirm with."
+        lead = "Effective fee rate: what a transaction paid for each unit of size, linked ones confirmed together as one,"
     )]
     pub effective_fee_rate: PerTxDistribution<FeeRate, M>,
     /// Child-pays-for-parent (CPFP) parents: transactions whose effective (chunk) fee rate is

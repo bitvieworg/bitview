@@ -1,3 +1,4 @@
+use bitview_primitives::leads;
 use bitview_primitives::{Float64, Multiple, PartsPerMillionSigned32};
 use bitview_traversable::Traversable;
 use bitview_vecs::{
@@ -13,14 +14,14 @@ pub struct Vecs<M: StorageMode = Rw> {
     /// created. This raises realized price as a larger share of accumulated
     /// holding time is consumed rather than stored.
     #[traversable(client = "CointimePriceWithMvrv")]
-    #[traversable(lead = "Vaulted price: the realized price, scaled up by how much of the supply sits unmoved.")]
+    #[traversable(lead = leads::VAULTED_PRICE)]
     pub vaulted: PriceWithMvrv<M>,
     /// Realized price divided by liveliness, where liveliness is cumulative
     /// coinblocks destroyed divided by cumulative coinblocks created.
     /// This raises realized price when little accumulated holding time has been
     /// consumed.
     #[traversable(client = "CointimePriceWithMvrv")]
-    #[traversable(lead = "Active price: the realized price, scaled by how much of the supply is in use.")]
+    #[traversable(lead = leads::ACTIVE_PRICE)]
     pub active: PriceWithMvrv<M>,
     /// Investor capitalization, equal to realized capitalization minus the
     /// cumulative issuance-date USD value of the derived block-subsidy
@@ -29,7 +30,7 @@ pub struct Vecs<M: StorageMode = Rw> {
     /// capitalization and active supply are positive. Its spot ratio is AVIV,
     /// computed from the two capitalizations rather than from this price in cents.
     #[traversable(client = "CointimePriceWithRatio")]
-    #[traversable(lead = "True market mean: the realized cap without what miners received, per coin of the supply in use.")]
+    #[traversable(lead = leads::TRUE_MARKET_MEAN)]
     pub true_market_mean: PriceWithRatio<M>,
     /// AVIV: active capitalization divided by investor capitalization, which
     /// equals spot price divided by True Market Mean (the same series as
@@ -50,7 +51,7 @@ pub struct Vecs<M: StorageMode = Rw> {
     /// stored, expressed as a price per BTC. It represents the average value
     /// destroyed for each unit of holding time that remains stored.
     #[traversable(client = "CointimePriceWithMvrv")]
-    #[traversable(lead = "Cointime price: the value of the holding time spent, for each unit stored.")]
+    #[traversable(lead = leads::COINTIME_PRICE)]
     pub cointime: PriceWithMvrv<M>,
     /// Transferred price (David Puell, in Willy Woo's "Experiments on Cumulative Destruction",
     /// 2019): `sum(coin days destroyed × price) / (days × supply)`. Each block's coin days
@@ -63,7 +64,7 @@ pub struct Vecs<M: StorageMode = Rw> {
     /// Balanced price (David Puell, same article): `realized price − transferred price`, here as
     /// realized capitalization less the transferred price's capitalization, divided by
     /// circulating supply in BTC. Undefined (null) where the difference is negative.
-    #[traversable(lead = "Balanced price: the realized price less the transferred price.")]
+    #[traversable(lead = leads::BALANCED_PRICE)]
     pub balanced: Price<LazyPerBlock<Cents>>,
     /// Terminal price (Checkmate): the transferred price times 21, as read in David Puell's thread
     /// of 2021-11-05 through a Thread Reader copy (read 2026-11-26,
@@ -76,7 +77,7 @@ pub struct Vecs<M: StorageMode = Rw> {
     /// being the source's own calibration. Each block's coin days destroyed are valued at its
     /// spot price in USD and summed from genesis; the market's age is in days from the genesis
     /// block's day (2009-01-03).
-    #[traversable(lead = "CVDD: the value of all coin days destroyed, over the market's age in days and 6 million.")]
+    #[traversable(lead = leads::CVDD)]
     pub cvdd: Price<LazyPerBlock<Cents>>,
     /// Delta price: David Puell's Delta Cap (realized capitalization minus average
     /// capitalization) divided by circulating supply in BTC. Average capitalization is market
@@ -84,7 +85,7 @@ pub struct Vecs<M: StorageMode = Rw> {
     /// block's cap held until the next. A second per-coin wording in circulation (realized price
     /// minus the life-to-date mean price) runs a few percent lower. Undefined (null) where the
     /// difference is negative.
-    #[traversable(lead = "Delta price: the realized cap less the average cap, per coin.")]
+    #[traversable(lead = leads::DELTA_PRICE)]
     pub delta: Price<LazyPerBlock<Cents>>,
     /// Running sum of coin days destroyed times spot price in USD, in USD-days.
     #[traversable(hidden)]

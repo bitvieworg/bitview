@@ -21,13 +21,13 @@ pub struct EntryVecs<M: StorageMode = Rw> {
     /// less what has been spent since, each age range of it weighted as the mode weighs it (all of
     /// it unweighted). With the remainder, the supply created before the floors existed, the
     /// layers add up to the mode's supply. Null until a coin can be placed in the layer.
-    #[traversable(lead = "Entry supply: the bitcoin that last moved while the price sat in this layer.")]
+    #[traversable(lead = "Entry supply: bitcoin held that last moved at a block")]
     pub entry_supply: EntryLayers<LazySpotValuePerBlock>,
     /// Capital of the supply created at a block the version placed in this layer and not spent
     /// since: each unspent output at its creation price (the layer's realized cap), each age range
     /// of it weighted as the mode weighs it (all of it unweighted). With the remainder, the layers
     /// add up to the mode's capital. Null until a coin can be placed in the layer.
-    #[traversable(lead = "Entry capital: what that bitcoin cost.")]
+    #[traversable(lead = "Entry capital: what was paid for bitcoin held that last moved at a block")]
     pub entry_capital: EntryLayers<LazyFiatPerBlock<Cents>>,
     #[traversable(hidden)]
     supply_stored: EntryLayers<CachedSeries<Sats, M>>,

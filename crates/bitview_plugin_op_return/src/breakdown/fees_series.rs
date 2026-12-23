@@ -15,7 +15,7 @@ pub struct FeesSeries<M: StorageMode = Rw> {
     pub fees: ValuePerBlockCumulativeRolling<M>,
     /// These fees divided by all transaction fees in the chain over the same
     /// cumulative or trailing window; undefined (null) when those fees are zero.
-    #[traversable(lead = "Their share of all fees.")]
+    #[traversable(lead = "Fees of OP_RETURN transactions, share: the share of all transaction fees paid by transactions with an OP_RETURN output.")]
     pub chain_share: LazyPercentCumulativeRolling<PartsPerMillion32>,
 }
 

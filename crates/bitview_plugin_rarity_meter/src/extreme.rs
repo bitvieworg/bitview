@@ -13,6 +13,8 @@ use vecdb::{
     WritableVec,
 };
 
+use crate::MeasureBand;
+
 const MIN_HISTORY_BLOCKS: usize = 210_000;
 
 /// Which observations an extreme's history keeps: all prior ones or only the latest `window`,
@@ -57,8 +59,7 @@ where
     /// The source value at this percentile of the accepted observations before the represented
     /// one (the series' model sets the history).
     #[traversable(flatten)]
-    #[traversable(lead = "Its rarity bands: the values as rare as each percentile of its history.")]
-    pub bands: RarityPercentiles<PerBlock<T, M>>,
+    pub bands: RarityPercentiles<MeasureBand<T, M>>,
 
     history: M::WriteOnly<History>,
 }
@@ -85,6 +86,7 @@ where
             ),
             bands: RarityPercentiles::try_from_fn(|id| {
                 PerBlock::import(db, &format!("{name}_{}", id.suffix()), version, mappings)
+                    .map(|value| MeasureBand { value })
             })?,
             history: History::new(config),
         })
@@ -123,7 +125,7 @@ where
             for value in pending.by_ref().take(chunk.len()) {
                 let bands = self.history.bands();
                 for (vec, band) in self.bands.iter_mut().zip(bands) {
-                    vec.height.push(T::from(band));
+                    vec.value.height.push(T::from(band));
                 }
                 self.history.observe(value);
             }

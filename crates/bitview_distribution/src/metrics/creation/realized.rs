@@ -1,3 +1,4 @@
+use bitview_primitives::leads;
 use crate::{families::CumulativeFiat, metrics::RealizedBlockData};
 use bitview_cohort::{CohortContext, CohortId};
 use bitview_plugin_mappings::Vecs as MappingsVecs;
@@ -11,19 +12,19 @@ use vecdb::{Database, Rw, StorageMode};
 pub struct CreationRealized<M: StorageMode = Rw> {
     /// Profit realized by the cohort's outputs: spending value minus
     /// creation-date value, counted only for profitable spends.
-    #[traversable(lead = "Realized profit: what spent coins were worth above what they cost.")]
+    #[traversable(lead = leads::REALIZED_PROFIT)]
     pub profit: CumulativeFiat<Cents, M>,
     /// Loss realized by the cohort's outputs: creation-date value minus
     /// spending value, counted only for losing spends.
-    #[traversable(lead = "Realized loss: what spent coins were worth below what they cost.")]
+    #[traversable(lead = leads::REALIZED_LOSS)]
     pub loss: CumulativeFiat<Cents, M>,
     /// Net realized profit and loss of the cohort's outputs when spent:
     /// realized profit minus realized loss.
-    #[traversable(lead = "Net realized profit and loss: realized profit minus realized loss.")]
+    #[traversable(lead = leads::NET_REALIZED_PNL)]
     pub net_pnl: CumulativeFiat<CentsSigned, M>,
     /// Creation-date value destroyed by the cohort's spent outputs: the sum of
     /// each spent output's creation price multiplied by its BTC value.
-    #[traversable(lead = "Value destroyed: what the coins spent had cost their holders.")]
+    #[traversable(lead = leads::VALUE_DESTROYED)]
     pub value_destroyed: CumulativeFiat<Cents, M>,
 }
 

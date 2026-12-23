@@ -11,7 +11,7 @@ pub struct Vecs<M: StorageMode = Rw> {
     /// value minus transaction fees, floored at zero. It estimates the historical value assigned
     /// to miners through issuance, rather than valuing subsidies at current spot.
     #[traversable(
-        lead = "Thermo cap: what miners were paid in new coins, each at the price of its day.",
+        lead = "Thermo cap: all the new bitcoin miners were ever paid, each coin valued at the price when mined.",
         accumulation = Cumulative
     )]
     pub thermo: LazyFiatPerBlock<Cents>,

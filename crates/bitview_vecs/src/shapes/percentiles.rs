@@ -6,11 +6,11 @@ use bitview_traversable::Traversable;
 macro_rules! percentile_collection {
     (
         [$name:ident] $id:ident, $values:ident: [$ty:ty; $len:ident];
-        $($variant:ident => $field:ident, $value:expr, $doc:literal;)*
+        $($variant:ident => $field:ident, $value:expr, $doc:literal, $lead:literal;)*
     ) => {
         #[derive(Clone, Traversable)]
         pub struct $name<T> {
-            $(#[doc = $doc] pub $field: T,)*
+            $(#[doc = $doc] #[traversable(lead = $lead)] pub $field: T,)*
         }
 
         impl<T> $name<T> {

@@ -23,8 +23,9 @@ struct FieldModel<'a> {
     /// The client name of the branch holding the field's series: the one `wrap` makes around it,
     /// else its own, in place of its type's.
     client: Option<LitStr>,
-    /// A few plain words for anyone, opening the description of every series under the field.
-    lead: Option<String>,
+    /// A few plain words for anyone, opening the description of every series under the field: a
+    /// string, or a constant holding one that several fields share.
+    lead: Option<Expr>,
     /// The accumulation of every series under the field, unless one nearer them declares its own.
     accumulation: Option<Ident>,
     /// What every series under the field measures, unless one nearer them declares its own.
@@ -171,10 +172,16 @@ fn parse_field(index: usize, field: &Field) -> Result<FieldModel<'_>> {
                 };
                 set_once(&mut model.client, declared_client(value)?, name_value)?;
             }
+            Meta::NameValue(name_value) if name_value.path.is_ident("lead") => {
+                let value = ungrouped(&name_value.value);
+                if !matches!(value, Expr::Path(_) | Expr::Lit(ExprLit { lit: Lit::Str(_), .. })) {
+                    return Err(Error::new_spanned(value, "expected a string or a constant"));
+                }
+                set_once(&mut model.lead, value.clone(), name_value)?;
+            }
             Meta::NameValue(name_value)
                 if name_value.path.is_ident("rename")
                     || name_value.path.is_ident("wrap")
-                    || name_value.path.is_ident("lead")
                     || name_value.path.is_ident("unit") =>
             {
                 let Expr::Lit(ExprLit {
@@ -188,8 +195,6 @@ fn parse_field(index: usize, field: &Field) -> Result<FieldModel<'_>> {
                     &mut model.rename
                 } else if name_value.path.is_ident("wrap") {
                     &mut model.wrap
-                } else if name_value.path.is_ident("lead") {
-                    &mut model.lead
                 } else {
                     &mut model.unit
                 };
@@ -198,7 +203,7 @@ fn parse_field(index: usize, field: &Field) -> Result<FieldModel<'_>> {
             _ => {
                 return Err(Error::new_spanned(
                     meta,
-                    "expected `skip`, `flatten`, `hidden`, `priced`, `rename = \"..\"`, `wrap = \"..\"`, `client = \"..\"`, `lead = \"..\"`, `unit = \"..\"` or `accumulation = Variant`",
+                    "expected `skip`, `flatten`, `hidden`, `priced`, `rename = \"..\"`, `wrap = \"..\"`, `client = \"..\"`, `lead = \"..\"` or a constant, `unit = \"..\"` or `accumulation = Variant`",
                 ));
             }
         }
@@ -321,7 +326,7 @@ fn starts_block(text: &str) -> bool {
 fn with_metadata_fragments(field: &FieldModel, collect: ProcMacro2TokenStream) -> ProcMacro2TokenStream {
     let fragments = field
         .lead
-        .as_deref()
+        .as_ref()
         .map(|lead| quote! { ::bitview_traversable::Fragment::Lead(#lead) })
         .into_iter()
         .chain(field.description.as_deref().map(|detail| quote! { ::bitview_traversable::Fragment::Detail(#detail) }))

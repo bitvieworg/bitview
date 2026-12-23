@@ -1,3 +1,4 @@
+use bitview_primitives::leads;
 use bitview_primitives::{Multiple, PriceRatio};
 use bitview_traversable::Traversable;
 use bitview_error::Result;
@@ -19,7 +20,7 @@ pub struct PriceWithRatio<M: StorageMode = Rw> {
     /// computed from cent-precision prices: null while that price rounds to zero (2010), approximate
     /// while prices are a few cents.
     #[traversable(flatten, rename = "ratio")]
-    #[traversable(lead = "Its ratio: the price divided by it.")]
+    #[traversable(lead = leads::PRICE_RATIO)]
     pub relative: RatioPerBlock<PriceRatio, M, Multiple>,
 }
 

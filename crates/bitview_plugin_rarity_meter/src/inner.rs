@@ -8,7 +8,7 @@ use bitview_exit::Exit;
 use bitview_primitives::{Cents, Height, Version};
 use vecdb::{AnyVec, Database, ReadableVec, Rw, StorageMode, WritableVec};
 
-use super::{Component, START_HEIGHT, component};
+use super::{Component, MeterBand, START_HEIGHT, component};
 
 #[derive(Traversable)]
 #[traversable(client = "Meter")]
@@ -26,8 +26,7 @@ pub struct RarityMeterInner<M: StorageMode = Rw> {
     /// 90th percentiles are logarithmically interpolated between the combined 5th and 95th
     /// boundaries when both are positive, otherwise linearly interpolated. Null before
     /// height 210,000, where calibration starts.
-    #[traversable(lead = "Rarity bands: the prices any of its references calls rare.")]
-    pub prices: RarityPercentiles<Price<PerBlock<Cents, M>>>,
+    pub prices: RarityPercentiles<MeterBand<M>>,
     /// Signed count of combined extreme boundaries crossed by spot price.
     /// Negative values mean spot is below lower bands and therefore unusually
     /// low; positive values mean it is above upper bands and unusually high;
@@ -40,7 +39,7 @@ pub struct RarityMeterInner<M: StorageMode = Rw> {
     /// values mean more models identify a rare low valuation; more positive
     /// values mean more models identify a rare high valuation. It sums each
     /// component's rarity level, from -5 through 5. Null before height 210,000.
-    #[traversable(lead = "Rarity score: its references' rarity levels added up, below 0 when they find the price rarely low, above when rarely high.")]
+    #[traversable(lead = "Rarity score: the rarity levels of several reference prices, each from -5 to 5, added up. Below 0, more of them find the price unusually low; above 0, unusually high.")]
     pub score: PerBlock<Score, M>,
 }
 
@@ -77,6 +76,7 @@ impl RarityMeterInner {
         let version = version + VERSION;
         let prices = RarityPercentiles::try_from_fn(|id| {
             Price::import(db, &price_name(prefix, id), version, mappings)
+                .map(|price| MeterBand { price })
         })?;
 
         Ok(RarityMeterInner {
@@ -137,8 +137,8 @@ impl RarityMeterInner {
             let calibrated = chunk.start.max(START_HEIGHT).min(chunk.end);
             for height in chunk.start..calibrated {
                 if height >= prices_start {
-                    for price in self.prices.iter_mut() {
-                        price.cents.height.push(Cents::NAN);
+                    for band in self.prices.iter_mut() {
+                        band.price.cents.height.push(Cents::NAN);
                     }
                 }
                 if levels.contains(&height) {
@@ -160,8 +160,8 @@ impl RarityMeterInner {
                 for (offset, height) in (calibrated..chunk.end).enumerate() {
                     let values = Self::combine_percentiles(&bands, offset);
                     if height >= prices_start {
-                        for (price, value) in self.prices.iter_mut().zip(values) {
-                            price.cents.height.push(value);
+                        for (band, value) in self.prices.iter_mut().zip(values) {
+                            band.price.cents.height.push(value);
                         }
                     }
                     if levels.contains(&height) {
@@ -182,7 +182,7 @@ impl RarityMeterInner {
     }
 
     fn prices_version(&self) -> Version {
-        self.prices.iter().map(|p| p.cents.height.version()).sum()
+        self.prices.iter().map(|band| band.price.cents.height.version()).sum()
     }
 
     fn level(close: Cents, values: &[Cents; RARITY_PERCENTILES_LEN]) -> Score {

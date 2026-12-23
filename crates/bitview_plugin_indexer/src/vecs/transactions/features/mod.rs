@@ -9,6 +9,7 @@ pub use feature::{BlockCount, CountVecs, FeatureVecs, FlagView};
 pub use flags::TxFeatureFlags;
 pub use transaction_counts::TransactionCounts;
 
+use bitview_primitives::leads;
 use bitview_primitives::Boolean;
 use bitview_traversable::Traversable;
 use bitview_error::Result;
@@ -25,10 +26,10 @@ macro_rules! define_vecs {
             $($(#[$doc])* pub $feature: FeatureVecs<M>,)+
             $($(#[$flag_attribute])* pub $flag_vector: M::Stored<PcoVec<TxIndex, Boolean>>,)+
             /// Transactions with exactly one input, including the coinbase transaction.
-            #[traversable(lead = "Transactions with a single input.")]
+            #[traversable(lead = leads::ONE_INPUT_TRANSACTIONS)]
             pub one_input: CountVecs<M>,
             /// Transactions with exactly one output, including the coinbase transaction.
-            #[traversable(lead = "Transactions with a single output.")]
+            #[traversable(lead = leads::ONE_OUTPUT_TRANSACTIONS)]
             pub one_output: CountVecs<M>,
         }
 

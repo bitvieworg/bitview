@@ -1,3 +1,4 @@
+use bitview_primitives::leads;
 use bitview_cohort::{CohortContext, CohortId};
 use bitview_distribution::{
     families::CumulativeValue,
@@ -34,7 +35,7 @@ pub struct RangeVecs<M: StorageMode = Rw> {
     /// Amount of unspent bitcoin that ages out of the range during the
     /// represented block interval.
     #[traversable(wrap = "supply", rename = "aged_out")]
-    #[traversable(lead = "Aged out: the bitcoin growing older than the range, leaving it.")]
+    #[traversable(lead = "Aged out: bitcoin that left an age range by growing older, unspent.")]
     aged_out: LazyValuePerBlockCumulativeRolling,
     #[traversable(hidden)]
     aged_out_sources:
@@ -43,17 +44,17 @@ pub struct RangeVecs<M: StorageMode = Rw> {
     /// duration, supply crossing into an older range counted in each range for its time there,
     /// one coin day per BTC per day.
     #[traversable(wrap = "activity", rename = "coindays_created")]
-    #[traversable(lead = "Coin days created: holding time added, one per bitcoin per day.")]
+    #[traversable(lead = leads::COIN_DAYS_CREATED)]
     pub coindays_created: PerBlockCumulativeRolling<CoinDays, M>,
     /// Value of the outputs spent in each block whose spending price is greater than or equal to
     /// their creation price; USD at the spending block's spot price.
     #[traversable(wrap = "activity/transfer_volume", rename = "in_profit", priced)]
-    #[traversable(lead = "Transfer volume in profit: the bitcoin spent at or above its cost.")]
+    #[traversable(lead = leads::TRANSFER_VOLUME_IN_PROFIT)]
     pub transfer_volume_in_profit: CumulativeValue<M>,
     /// Value of the outputs spent in each block whose spending price is below their creation
     /// price; USD at the spending block's spot price.
     #[traversable(wrap = "activity/transfer_volume", rename = "in_loss", priced)]
-    #[traversable(lead = "Transfer volume in loss: the bitcoin spent below its cost.")]
+    #[traversable(lead = leads::TRANSFER_VOLUME_IN_LOSS)]
     pub transfer_volume_in_loss: CumulativeValue<M>,
     #[traversable(hidden)]
     pub raw: RawSources<M>,

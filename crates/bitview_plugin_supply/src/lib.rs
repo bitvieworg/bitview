@@ -5,6 +5,7 @@ mod velocity;
 
 pub use dependencies::Dependencies;
 
+use bitview_primitives::leads;
 use bitview_plugin::{Plugin, PluginId, PluginStorage};
 use bitview_primitives::{Multiple, PartsPerMillionSigned64};
 use bitview_traversable::Traversable;
@@ -26,7 +27,7 @@ pub struct Vecs<M: StorageMode = Rw> {
 
     /// Total value of all unspent transaction outputs in the UTXO set; its USD
     /// value is the market cap.
-    #[traversable(lead = "Circulating supply: all the bitcoin in existence, unspent.")]
+    #[traversable(lead = leads::CIRCULATING_SUPPLY)]
     circulating: LazyPerBlock<Bitcoin, Bitcoin>,
     /// Value made provably unspendable: the genesis subsidy, the values of outputs
     /// Bitcoin Core leaves out of its UTXO set (`OP_RETURN`, or a locking script over

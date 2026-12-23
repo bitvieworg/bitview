@@ -1,3 +1,4 @@
+use bitview_primitives::leads;
 use bitview_plugin_mappings::Vecs as MappingsVecs;
 use bitview_traversable::Traversable;
 use bitview_vecs::{LazySpotValuePerBlock, LazyWindowStartVec, shapes::Windows};
@@ -12,7 +13,7 @@ use super::SupplyChange;
 #[traversable(client = "CohortSupply")]
 pub struct SupplyViews {
     /// Supply: amount of bitcoin held in the cohort's unspent transaction outputs.
-    #[traversable(lead = "Supply: the bitcoin held.")]
+    #[traversable(lead = leads::SUPPLY)]
     total: LazySpotValuePerBlock,
     #[traversable(flatten)]
     change: SupplyChange,

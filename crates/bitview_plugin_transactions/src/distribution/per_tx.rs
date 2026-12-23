@@ -9,12 +9,14 @@ use bitview_vecs::IndexSources;
 
 use super::{Ranking, TxDistribution};
 
-/// A stored per-transaction value (`tx`) beside its per-block distribution.
+/// A stored per-transaction value (`tx`) beside its per-block distribution. Its lead is left open, and ends in the
+/// leads of the two: "Transaction fee: what a transaction paid miners,".
 #[derive(Traversable)]
 pub struct PerTxDistribution<T, M: StorageMode = Rw>
 where
     T: ComputedVecValue + PartialOrd + JsonSchema,
 {
+    #[traversable(lead = "one figure each.")]
     pub tx: M::Stored<PcoVec<TxIndex, T>>,
     // A block's statistics are read at a point, whatever the transactions' own values are.
     #[traversable(flatten, accumulation = Level)]

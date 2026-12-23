@@ -8,6 +8,7 @@ mod policy;
 
 pub use dependencies::Dependencies;
 
+use bitview_primitives::leads;
 use bitview_plugin::{Plugin, PluginId, PluginStorage, SeriesAlias};
 use bitview_plugin_indexer::FlagView;
 use bitview_traversable::Traversable;
@@ -52,7 +53,7 @@ pub struct Vecs<M: StorageMode = Rw> {
     flag: FlagView,
     /// Metrics across every `op_return` output and every transaction creating at least one.
     #[traversable(flatten)]
-    #[traversable(lead = "OP_RETURN outputs: data written on the chain, never spendable.")]
+    #[traversable(lead = leads::OP_RETURN_OUTPUTS)]
     total: BucketVecs<M>,
     /// Metrics by detected `OP_RETURN` payload protocol. Output bytes belong
     /// to one protocol, while transaction counts, full virtual sizes, and full

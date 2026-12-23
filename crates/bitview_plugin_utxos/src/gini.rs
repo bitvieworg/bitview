@@ -24,7 +24,7 @@ pub struct AmountGini<M: StorageMode = Rw> {
     /// its supply, so it is a floor under the coefficient of the outputs one by one. Null without
     /// outputs.
     #[traversable(
-        lead = "Gini coefficient of UTXO amounts: 0 when every unspent output holds the same, toward 1 as a few hold it all."
+        lead = "Gini coefficient of UTXO amounts: how unevenly bitcoin is split among unspent outputs, from 0 (evenly) to 1 (a few hold nearly all)."
     )]
     amount_gini: M::Stored<DayVec<Float>>,
     #[traversable(skip)]

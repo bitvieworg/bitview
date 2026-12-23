@@ -1,3 +1,4 @@
+use bitview_primitives::leads;
 use bitview_plugin_mappings::Vecs as MappingsVecs;
 use bitview_traversable::Traversable;
 use bitview_vecs::{CachedSeries, LazyPerBlock, Price, import_cached};
@@ -20,12 +21,12 @@ pub struct CohortCostBasis<M: StorageMode = Rw> {
 struct ByCoin {
     /// The price is undefined (null) while the cohort holds no supply.
     #[traversable(
-        lead = "Realized price: the average price at which the coins now held last moved (realized cap divided by supply)."
+        lead = leads::REALIZED_PRICE
     )]
     avg: Price<LazyPerBlock<Cents>>,
     /// The price is undefined (null) while the cohort holds no supply.
     #[traversable(
-        lead = "Realized price: the average price at which the coins now held last moved (realized cap divided by supply)."
+        lead = leads::REALIZED_PRICE
     )]
     realized_price: Price<LazyPerBlock<Cents>>,
 }

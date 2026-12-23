@@ -20,7 +20,7 @@ use bitview_traversable::Traversable;
 use bitview_primitives::Version;
 use vecdb::{Database, Rw, StorageMode};
 
-use band::Band;
+use band::{Band, MeasureBand, MeterBand};
 use block_decay_percentiles::{BlockDecayPercentiles, START_HEIGHT};
 use component::Component;
 use components::Components;

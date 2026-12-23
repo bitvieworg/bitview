@@ -28,7 +28,7 @@ pub struct Vecs<M: StorageMode = Rw> {
 #[traversable(client = "OutputType")]
 pub(crate) struct OutputValue<M: StorageMode = Rw> {
     /// All outputs of the type ever created, in bitcoin.
-    #[traversable(lead = "Value sent to outputs of this type.")]
+    #[traversable(lead = "Value of outputs of a type: how much bitcoin was paid into outputs of one type, change included.")]
     pub(crate) value: ValuePerBlockCumulativeRolling<M>,
 }
 
@@ -58,17 +58,17 @@ impl OutputValue {
 #[traversable(client = "TypeSeries")]
 pub struct OutputTypeVecs {
     /// Number of outputs of the type.
-    #[traversable(lead = "Outputs of this type.")]
+    #[traversable(lead = "Outputs of a type: how many outputs of one type were made. An output is what a transaction pays out, a separate coin of any size.")]
     pub(crate) count: LazyPerBlockCumulativeRolling<Count>,
     /// Outputs of the type divided by all outputs over the same cumulative or
     /// trailing window.
-    #[traversable(lead = "This type's share of outputs.")]
+    #[traversable(lead = "Outputs of a type, share: the share of all outputs made that are of one type.")]
     pub(crate) share: LazyPercentCumulativeRolling<PartsPerMillion32>,
     /// Number of transactions with at least one output of the type.
-    #[traversable(lead = "Transactions creating this type.")]
+    #[traversable(lead = "Transactions making a type: how many transactions made at least one output of one type.")]
     pub(crate) tx_count: LazyPerBlockCumulativeRolling<Count>,
     /// Transactions with at least one output of the type divided by all
     /// transactions over the same cumulative or trailing window.
-    #[traversable(lead = "Transactions creating this type, as a share of all transactions.")]
+    #[traversable(lead = "Transactions making a type, share: the share of all transactions that made at least one output of one type.")]
     pub(crate) tx_share: LazyPercentCumulativeRolling<PartsPerMillion32>,
 }

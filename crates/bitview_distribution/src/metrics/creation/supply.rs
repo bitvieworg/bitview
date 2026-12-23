@@ -1,3 +1,4 @@
+use bitview_primitives::leads;
 use bitview_cohort::{CohortContext, CohortId};
 use bitview_plugin_mappings::Vecs as MappingsVecs;
 use bitview_traversable::Traversable;
@@ -20,14 +21,14 @@ pub struct CreationSupply<M: StorageMode = Rw> {
     /// less than or equal to the represented block's spot price.
     #[traversable(priced)]
     #[traversable(
-        lead = "Supply in profit: coins whose price now is at or above the one they last moved at."
+        lead = leads::SUPPLY_IN_PROFIT
     )]
     pub in_profit: Supply<M>,
     /// Unspent supply in loss: the cohort's outputs whose creation price is
     /// greater than the represented block's spot price.
     #[traversable(priced)]
     #[traversable(
-        lead = "Supply in loss: coins whose price now is below the one they last moved at."
+        lead = leads::SUPPLY_IN_LOSS
     )]
     pub in_loss: Supply<M>,
 }

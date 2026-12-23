@@ -11,7 +11,7 @@ pub struct Vecs<M: StorageMode = Rw> {
     /// values mean spot is cheaper relative to the accumulated holder reserve;
     /// higher values mean it is more expensive. Undefined (null) when the HODL
     /// bank is zero.
-    #[traversable(lead = "Reserve Risk: the price against long-term holders' conviction, lowest when they're confident and the price is low.")]
+    #[traversable(lead = "Reserve Risk: the price divided by what holders have passed up by not selling, as a model counts it. Low when the price is low for how long coins have been kept.")]
     pub value: LazyPerBlock<Float, Float64>,
     /// HODL bank: running sum of spot price in USD minus the 30-day VOCDD
     /// median, each block weighted by the time since the previous block in days

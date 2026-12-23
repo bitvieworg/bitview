@@ -19,7 +19,7 @@ pub struct RangeVecs<M: StorageMode = Rw> {
     /// divided by cumulative coin days created in the range. It estimates the
     /// fraction of the range's supply spent per day; higher values indicate
     /// faster turnover. Undefined (null) when cumulative coin days created is zero.
-    #[traversable(lead = "Spending rate: how fast coins of this age get spent, per day.")]
+    #[traversable(lead = "Spending rate: the part of the coins of an age that is spent per day, on average since the start.")]
     pub spending_rate: PerBlock<PerDay, M>,
     /// Estimated remaining-lifetime spending exposure, dimensionless. Integration starts at the
     /// midpoint of the currently occupied portion of a finite age range; for the open-ended

@@ -53,11 +53,16 @@ pub struct Vecs<M: StorageMode = Rw> {
     ohlc: OhlcPrice,
     /// Bitview's block-level Bitcoin (BTC/USD) spot-price estimate. Heights before
     /// 340,000 use baked historical exchange prices; later heights use an on-chain oracle
-    /// that estimates price from round-USD transaction-output patterns. This is
-    /// a model-derived block price, not a contemporaneous exchange ticker. Before
-    /// the first exchange price (block 74,641, August 2010), this price and USD
-    /// amounts valued with it are zero. At time-period indexes, the value is taken
-    /// at the last block at or before the period's end.
+    /// that estimates price from round-USD transaction-output patterns. Against
+    /// exchanges' price range at each block, half the blocks are within 0.14% and the worst
+    /// was 33.8% off, in 2015; from 2022 on, no block has been 10% off. Against Coinbase's
+    /// daily close since August 2015, half the days are within 0.27%, 99% within 3.7%, and
+    /// the worst was 19.6% off; from 2021 on, no day has been 10% off. Part of a day's gap is
+    /// that its close here is the price at its last block, not at midnight. This is a
+    /// model-derived block price, not a contemporaneous exchange ticker. Before the first
+    /// exchange price (block 74,641, August 2010), this price and USD amounts valued with it
+    /// are zero. At time-period indexes, the value is taken at the last block at or before
+    /// the period's end.
     #[traversable(lead = "Bitcoin's price in US dollars, block by block: from exchanges' history at first, then estimated from the chain itself.")]
     pub spot: Price<PerBlock<Cents, M>>,
     /// Whole satoshis one US dollar buys at the spot price, rounded down: 100,000,000 divided

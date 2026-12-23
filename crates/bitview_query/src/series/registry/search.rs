@@ -33,12 +33,12 @@ fn matches<'a>(
     let mut result = Vec::with_capacity(limit);
     let mut seen = FxHashSet::default();
 
-    // Four tiers: a name's whole words; a name every word of which matches
-    // (its starts, joined words, a plural); a description's whole words,
-    // singular or plural; a name some word of which only a typo matches. What
-    // a series' name says comes first, unless it takes a typo to. Descriptions
-    // take no other start nor a typo: those answered with series nobody asked
-    // for.
+    // Five tiers: a name's whole words; those singular, plural or joined; a
+    // description's, likewise; a name a typed word only starts a longer word
+    // of; a name only a typo matches. What a series' name says comes first,
+    // unless it says it in part: "transaction" starts a mining pool's name.
+    // Descriptions take no start nor a typo: those answered with series nobody
+    // asked for.
     append(
         matcher
             .matches_exact_with_ids_and_matched_words(&query, &config)
@@ -48,25 +48,31 @@ fn matches<'a>(
         &mut seen,
         limit,
     );
-    if result.len() >= limit {
-        return result.into_iter().map(|id| names[id as usize]).collect();
-    }
-    // Normalization leaves a single space between words.
-    let count = query
-        .split_ascii_whitespace()
-        .collect::<FxHashSet<_>>()
-        .len();
-    let (whole, typos): (Vec<_>, Vec<_>) = matcher
-        .matches_with_ids_and_matched_words(&query, &config)
-        .into_iter()
-        .partition(|&(_, matched)| matched as usize >= count);
-    append(
-        whole.into_iter().map(|(id, _)| id),
-        &mut result,
-        &mut seen,
-        limit,
-    );
     if result.len() < limit {
+        let named = matcher
+            .matches_with_ids_and_matched_words(&query, &config)
+            .into_iter()
+            .map(|(id, _)| id)
+            .filter(|id| !seen.contains(id))
+            .collect::<Vec<_>>();
+        // As long to find as the descriptions' for common words: only when there are names to tell apart.
+        let hits = if named.is_empty() {
+            Vec::new()
+        } else {
+            matcher.word_hits(&query)
+        };
+        // Words that start a name's word together ("transaction coin") name it.
+        let joined = query.contains(' ').then(|| query.replace(' ', ""));
+        let (whole, partial): (Vec<_>, Vec<_>) =
+            named.into_iter().partition(|id| {
+                !hits.is_empty() && hits.iter().all(|ids| ids.binary_search(id).is_ok())
+                    || joined.as_deref().is_some_and(|joined| {
+                        names[*id as usize]
+                            .split('_')
+                            .any(|word| word.starts_with(joined))
+                    })
+            });
+        append(whole, &mut result, &mut seen, limit);
         let name_words = matcher.words_held(&query);
         append(
             sentences.ranked(&query, names, &name_words, limit),
@@ -74,12 +80,7 @@ fn matches<'a>(
             &mut seen,
             limit,
         );
-        append(
-            typos.into_iter().map(|(id, _)| id),
-            &mut result,
-            &mut seen,
-            limit,
-        );
+        append(partial, &mut result, &mut seen, limit);
     }
     result.into_iter().map(|id| names[id as usize]).collect()
 }

@@ -10,6 +10,7 @@ pub use dependencies::Dependencies;
 pub use has::HasUtxoSet;
 pub use urpd::UrpdConsumer;
 
+use bitview_primitives::leads;
 use std::path::PathBuf;
 
 use bitview_distribution::walk::Walk;
@@ -57,7 +58,7 @@ pub struct Vecs<M: StorageMode = Rw> {
     /// script over 10,000 bytes) are left out.
     /// Reported in BTC; one BTC equals 100,000,000 satoshis.
     #[traversable(rename = "supply")]
-    #[traversable(lead = "Circulating supply: all the bitcoin in existence, unspent.")]
+    #[traversable(lead = leads::CIRCULATING_SUPPLY)]
     circulating_supply: LazyPerBlock<Bitcoin, Sats>,
     /// Remaining UTXO count after each block, including zero-value outputs, as Bitcoin Core's
     /// `gettxoutsetinfo` `txouts`: outputs Core leaves out as unspendable (`OP_RETURN`, or a

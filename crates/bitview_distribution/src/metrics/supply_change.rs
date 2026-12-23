@@ -1,3 +1,4 @@
+use bitview_primitives::leads;
 use bitview_plugin_mappings::Vecs as MappingsVecs;
 use bitview_primitives::{PartsPerMillion32, PartsPerMillionSigned64};
 use bitview_traversable::Traversable;
@@ -12,12 +13,12 @@ use vecdb::{BinaryTransform, ReadableCloneableVec};
 #[derive(Clone, Traversable)]
 pub struct SupplyChange {
     /// Change in the cohort's supply over a trailing window.
-    #[traversable(lead = "Supply change: how much the bitcoin held changed.")]
+    #[traversable(lead = leads::SUPPLY_CHANGE)]
     delta: LazyRollingDeltasAmountFromHeight<Sats, SatsSigned, PartsPerMillionSigned64>,
     /// The cohort's share of the supply it is part of: all unspent outputs', or for address
     /// balance bands, all addresses'. Across UTXO age ranges, these shares are the HODL waves.
     /// Undefined (null) while that supply is zero.
-    #[traversable(lead = "Supply share: their part of all the supply.")]
+    #[traversable(lead = leads::SUPPLY_SHARE)]
     share: LazyPercentPerBlock<PartsPerMillion32>,
 }
 

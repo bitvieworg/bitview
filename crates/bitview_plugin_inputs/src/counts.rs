@@ -271,7 +271,7 @@ fn compute_coinbase_witness(
 pub(crate) struct SpendAges<M: StorageMode = Rw> {
     /// Inputs by how many blocks before them the output they spend was created.
     spent_within: SpentWithin<M>,
-    #[traversable(lead = "Inputs spending an output of their own block.")]
+    #[traversable(lead = "Inputs spending an output made in the same block.")]
     same_block: PerBlockCumulativeRolling<Count, M>,
 }
 

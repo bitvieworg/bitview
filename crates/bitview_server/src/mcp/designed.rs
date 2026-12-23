@@ -473,8 +473,8 @@ const SEARCH_IDS: [(&str, &str); 5] =
 const SERIES_RESULTS: usize = 8;
 /// The most series a word search returns: each result costs a series info read.
 const MAX_SERIES_RESULTS: usize = 50;
-/// The longest title a result carries.
-const MAX_TITLE_CHARS: usize = 160;
+/// The most of a caller's value an error repeats.
+const MAX_ECHO_CHARS: usize = 160;
 
 pub fn find(name: &str) -> Option<&'static Tool> {
     TOOLS.iter().find(|tool| tool.name == name)
@@ -1026,10 +1026,10 @@ async fn search(state: &Call<'_>, query: &str, limit: usize) -> Result<String, F
         .zip(infos)
         .map(|(id, info)| {
             let kind = info["type"].as_str().unwrap_or("");
-            let gist = info["description"].as_str().map_or("", first_sentence);
+            let description = info["description"].as_str().unwrap_or("");
             json!({
                 "id": format!("series:{id}"),
-                "title": clipped(&format!("{id} ({kind}): {gist}")),
+                "title": series_title(id, kind, description),
                 "url": chart_url(&state.site_url, &[(*id).to_owned()]),
             })
         })
@@ -1154,7 +1154,7 @@ async fn fetch(state: &Call<'_>, id: &str) -> Result<String, Failure> {
                 }
             };
             let cite = cite::line(state, &subject, &path, height, value.as_deref()).await;
-            let title = clipped(&format!("{key} ({kind}): {}", first_sentence(description)));
+            let title = series_title(key, kind, description);
             (title, text, chart_url(site, &[key.to_owned()]), metadata, cite)
         }
         "block" => {
@@ -1780,11 +1780,18 @@ fn first_sentence(text: &str) -> &str {
     text[..end].lines().next().unwrap_or("")
 }
 
-fn clipped(title: &str) -> String {
-    match title.char_indices().nth(MAX_TITLE_CHARS) {
-        Some((end, _)) => format!("{}…", &title[..end]),
-        None => title.to_owned(),
+fn clipped(value: &str) -> String {
+    match value.char_indices().nth(MAX_ECHO_CHARS) {
+        Some((end, _)) => format!("{}…", &value[..end]),
+        None => value.to_owned(),
     }
+}
+
+/// A series' id, value type and its description's first paragraph: what the number is, then whose
+/// (a group of coins, a pool), which one sentence alone can leave out.
+fn series_title(id: &str, kind: &str, description: &str) -> String {
+    let gist = description.split("\n\n").next().unwrap_or("");
+    format!("{id} ({kind}): {gist}")
 }
 
 /// One designed call: the API reads it makes take their bytes from one budget.

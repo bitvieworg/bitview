@@ -48,7 +48,7 @@ pub struct SharedSupply {
     pub supply: Supply<Share>,
     /// Share of the holder group's unspent supply that the weighted coins are; undefined (null)
     /// without supply.
-    #[traversable(lead = "Supply share: their part of the group's supply.")]
+    #[traversable(lead = "Supply share: of the bitcoin a group holds, the part judged to take part in the economy at the time.")]
     pub share: Share,
 }
 
@@ -59,7 +59,7 @@ pub struct SharedCapital {
     pub capital: Capital<Share>,
     /// Share of the holder group's capital that the weighted coins' is; undefined (null)
     /// without capital.
-    #[traversable(lead = "Capital share: their part of the group's capital.")]
+    #[traversable(lead = "Capital share: of the money paid for the bitcoin a group holds, the part in coins judged to take part in the economy at the time.")]
     pub share: Share,
 }
 

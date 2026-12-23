@@ -1,3 +1,4 @@
+use bitview_primitives::leads;
 use bitview_primitives::{CostBasisByPercentile, PartsPerMillion32};
 use bitview_traversable::Traversable;
 use bitview_vecs::{
@@ -21,12 +22,12 @@ pub struct CostBasisVecs<M: StorageMode = Rw> {
     pub by_dollar: CostBasisByDollar<M>,
     /// Share of the cohort's weighted supply with a creation price near spot; undefined (null)
     /// without weighted supply or a positive spot price.
-    #[traversable(lead = "Supply near the price: the share of coins that last moved within 5% of the price of the day.")]
+    #[traversable(lead = leads::SUPPLY_NEAR_THE_PRICE)]
     supply_density: DensityVecs<M>,
     /// Share of the cohort's weighted capital (satoshis times creation
     /// price) with a creation price near spot; undefined (null) without weighted capital or a
     /// positive spot price.
-    #[traversable(lead = "Capital near the price: the share of the capital whose coins last moved within 5% of the price of the day.")]
+    #[traversable(lead = leads::CAPITAL_NEAR_THE_PRICE)]
     capital_density: DensityVecs<M>,
     #[traversable(hidden)]
     by_coin_percentiles: PercentilesVecs<M>,
