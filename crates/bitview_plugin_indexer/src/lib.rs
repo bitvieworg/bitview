@@ -360,7 +360,7 @@ impl Indexer {
         };
         if let Some(spools) = spools
             && self.vecs.holds_for(&lengths, true)
-            && self.stores.are_spools_whole(&spools)?
+            && self.stores.cut_spools(&spools)?
         {
             return Ok(lengths);
         }

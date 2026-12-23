@@ -1,4 +1,5 @@
 use std::{
+    cmp,
     collections::BTreeMap,
     fs::{self, File, OpenOptions},
     io::{self, BufWriter, Read, Seek, SeekFrom, Write},
@@ -224,15 +225,17 @@ impl DeferredH2iSpool {
         stores_dir.join("h2i_spool_lens.dat")
     }
 
-    /// Whether every partition's spool holds at least its saved length.
-    pub(super) fn are_whole(stores_dir: &Path, lens: &SpoolLens) -> Result<bool> {
+    /// Brings every partition's spool back to its saved length, as pass 2 reads each to its end: what a stopped sync
+    /// wrote after its save goes. False when one holds less.
+    pub(super) fn cut(stores_dir: &Path, lens: &SpoolLens) -> Result<bool> {
         for (p, &saved_len) in lens.iter().enumerate() {
-            if saved_len == 0 {
-                continue;
-            }
-            match fs::metadata(Self::spool_path(stores_dir, p)) {
-                Ok(meta) if meta.len() >= saved_len => {}
-                Ok(_) => return Ok(false),
+            match OpenOptions::new().write(true).open(Self::spool_path(stores_dir, p)) {
+                Ok(file) => match file.metadata()?.len().cmp(&saved_len) {
+                    cmp::Ordering::Less => return Ok(false),
+                    cmp::Ordering::Equal => {}
+                    cmp::Ordering::Greater => file.set_len(saved_len)?,
+                },
+                Err(err) if err.kind() == io::ErrorKind::NotFound && saved_len == 0 => {}
                 Err(err) if err.kind() == io::ErrorKind::NotFound => return Ok(false),
                 Err(err) => return Err(err.into()),
             }
@@ -240,7 +243,7 @@ impl DeferredH2iSpool {
         Ok(true)
     }
 
-    /// The spools as they were at `lens`: what a stopped sync wrote after its save goes.
+    /// The spools, which end at `lens`, to go on from there.
     pub(crate) fn open_resumed(stores_dir: &Path, lens: SpoolLens, remaining: u32) -> Result<Self> {
         let mut files = Vec::with_capacity(PARTITIONS);
         let mut bufs = Vec::with_capacity(PARTITIONS);
@@ -253,8 +256,9 @@ impl DeferredH2iSpool {
                 .write(true)
                 .open(&path)?;
             set_nocache(&file);
-            file.set_len(saved_len)?;
-            file.seek(SeekFrom::Start(saved_len))?;
+            if file.seek(SeekFrom::End(0))? != saved_len {
+                return Err(Error::InvalidData("deferred h2i spool doesn't end at its saved length"));
+            }
             files.push(file);
             bufs.push(Vec::with_capacity(SPOOL_BUF_BYTES + 128));
         }

@@ -365,8 +365,10 @@ impl Stores {
         deferred_h2i::read_spool_lens(&self.stores_dir)
     }
 
-    pub(crate) fn are_spools_whole(&self, lens: &SpoolLens) -> Result<bool> {
-        DeferredH2iSpool::are_whole(&self.stores_dir, lens)
+    /// Brings the spools back to their save; false when they don't hold it whole.
+    pub(crate) fn cut_spools(&self, lens: &SpoolLens) -> Result<bool> {
+        debug_assert!(Exit::is_locked(), "h2i spools cut outside the exit lock");
+        DeferredH2iSpool::cut(&self.stores_dir, lens)
     }
 
     pub(crate) fn reset_deferred_h2i_state(&mut self) -> Result<()> {
