@@ -1,3 +1,13 @@
+/// The forms a range bound is written in: the one text its schema, its docs and every refusal to
+/// parse one name.
+macro_rules! bound_forms {
+    () => {
+        "a row position (an integer; negative counts from the end), a date (YYYY-MM-DD), or a UTC \
+         timestamp (YYYY-MM-DDTHH:MM:SSZ, with an optional fraction of 1 to 9 digits before the Z, no \
+         UTC offset)"
+    };
+}
+
 /// Expands a struct definition by appending the shared range fields (`start`, `end`, `limit`),
 /// then the fields of an optional trailing block. Used to keep `DataRangeFormat`,
 /// `SeriesSelection` and `ComputeSelection` in sync without `#[serde(flatten)]`, since
@@ -14,11 +24,11 @@ macro_rules! with_range {
         $(#[$attr])*
         pub struct $name {
             $($body)*
-            /// Inclusive start: integer index, date (YYYY-MM-DD), or UTC timestamp (YYYY-MM-DDTHH:MM:SSZ, optionally with a fraction of 1 to 9 digits before the Z). Negative integers count from end. A date or timestamp selects the time bucket that holds it; on `height`, the first block at or after it (a date is midnight UTC) by the running maximum of block times, so a block in range can be stamped a little before it; on `difficulty_epoch` and `halving_epoch`, the epoch holding that block.
+            #[doc = concat!("Inclusive start: ", bound_forms!(), ". On a date index, a year written as a position past the rows (`2024` on `year1`) is refused: write `2024-01-01`. A date or timestamp selects the time bucket that holds it; on `height`, the first block at or after it (a date is midnight UTC) by the running maximum of block times, so a block in range can be stamped a little before it; on `difficulty_epoch` and `halving_epoch`, the epoch holding that block.")]
             #[serde(default)]
             pub start: Option<$crate::RangeIndex>,
 
-            /// Exclusive end: integer index, date (YYYY-MM-DD), or UTC timestamp (YYYY-MM-DDTHH:MM:SSZ, optionally with a fraction of 1 to 9 digits before the Z). Negative integers count from end. A date or timestamp selects a row as `start` does, and that row is left out: on `month1`, `end=2025-02-28` still falls in February, so with `start=2025-02-01` nothing returns; `end=2025-03-01` includes February.
+            #[doc = concat!("Exclusive end: ", bound_forms!(), ". A date or timestamp selects a row as `start` does, and that row is left out: on `month1`, `end=2025-02-28` still falls in February, so with `start=2025-02-01` nothing returns; `end=2025-03-01` includes February.")]
             #[serde(default)]
             pub end: Option<$crate::RangeIndex>,
 
