@@ -671,6 +671,24 @@ impl SpoolWriter {
     }
 }
 
+/// Fails unless the spool just read to its end holds the `written` bytes, `carry` of them in no
+/// record. A file cut between two records leaves no carry: only its length shows it.
+pub(super) fn check_read_whole(
+    name: &str,
+    file: &mut File,
+    written: u64,
+    carry: usize,
+) -> io::Result<()> {
+    let read = file.stream_position()?;
+    if (read, carry) == (written, 0) {
+        return Ok(());
+    }
+    Err(io::Error::new(
+        io::ErrorKind::UnexpectedEof,
+        format!("{name} spool cut short: {read} of {written} bytes, {carry} in no record"),
+    ))
+}
+
 /// One unlinked `F_NOCACHE` temporary file per `SLICE_LEN`-block time slice, accumulating Pass 2
 /// cross-partition exposed-balance bin deltas (block-framed `8 B` compact / `16 B` escape records)
 /// for Pass 3's sequential emission.
@@ -737,12 +755,7 @@ pub(super) fn read_exposed_file(
     loop {
         let n = file.read(&mut read_buf[carry..])?;
         if n == 0 {
-            if carry != 0 {
-                return Err(io::Error::new(
-                    io::ErrorKind::UnexpectedEof,
-                    format!("exposed slice spool truncated ({carry} trailing bytes)"),
-                ));
-            }
+            check_read_whole("exposed slice", &mut file, len, carry)?;
             if remaining_in_block != 0 {
                 return Err(io::Error::new(
                     io::ErrorKind::UnexpectedEof,

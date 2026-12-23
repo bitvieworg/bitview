@@ -105,7 +105,12 @@ pub(super) fn stream_fixed_records(
 ) -> io::Result<()> {
     let mut file = open_nocache_read(path)?;
     let mut remaining = file.metadata()?.len() as usize;
-    debug_assert_eq!(remaining % rec_size, 0);
+    if !remaining.is_multiple_of(rec_size) {
+        return Err(io::Error::new(
+            io::ErrorKind::UnexpectedEof,
+            format!("{} ends mid-record", path.display()),
+        ));
+    }
     let step = (buf.len() / rec_size) * rec_size;
     debug_assert!(step > 0);
     while remaining > 0 {

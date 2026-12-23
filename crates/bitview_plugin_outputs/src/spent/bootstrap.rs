@@ -80,8 +80,9 @@ pub(super) fn build(
     let last = ranges.len() - 1;
     for (range, file) in ranges.into_iter().enumerate() {
         let mut file = file.into_inner().map_err(|error| error.into_error())?;
+        // What was written, not the file's own length: one cut short fails to fill the reads.
+        let mut remaining = file.stream_position()? as usize;
         file.rewind()?;
-        let mut remaining = file.metadata()?.len() as usize;
         let range_start = range * range_len;
         let len = range_len.min(output_end - range_start);
         values[..len].fill(BASE_UNSPENT);
