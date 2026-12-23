@@ -47,6 +47,8 @@ pub(crate) mod mining;
 mod openapi;
 #[cfg(feature = "full-api")]
 mod oracle;
+#[cfg(feature = "full-api")]
+mod patoshi;
 mod series;
 pub(crate) mod server;
 #[cfg(feature = "full-api")]
@@ -84,6 +86,7 @@ impl ApiRoutes for ApiRouter<AppState> {
             general::add_routes,
             addrs::add_routes,
             blocks::add_routes,
+            patoshi::add_routes,
             audits::add_routes,
             mining::add_routes,
             fees::add_routes,

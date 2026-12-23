@@ -89,6 +89,7 @@ query_plugins! {
     holders: bitview_plugin_holders::HasHolders,
     mining: bitview_plugin_mining::HasMining,
     outputs: bitview_plugin_outputs::HasOutputs,
+    patoshi: bitview_plugin_patoshi::HasPatoshi,
     pools: bitview_plugin_pools::HasPools,
     price: bitview_plugin_price::HasPrice,
     silent_payments: bitview_plugin_silent_payments::HasSilentPayments,

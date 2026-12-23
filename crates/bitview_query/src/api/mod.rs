@@ -9,6 +9,7 @@ mod json;
 mod mempool;
 mod mining;
 mod oracle;
+mod patoshi;
 mod price;
 mod silent_payments;
 mod tx;
@@ -34,6 +35,7 @@ pub use facts::{AddressFacts, BlockFacts, BlockName, TxFacts};
 pub use mempool::{MempoolBlockSource, MempoolTxids, ResolvedMempoolBlockDiff, ResolvedRbf};
 pub use mining::ResolvedPoolBlocks;
 pub use oracle::{ORACLE_PAYMENTS_CHUNK, ResolvedOracleBlocks};
+pub use patoshi::ResolvedPatoshiBlocks;
 pub use price::ResolvedHistoricalPrice;
 pub use silent_payments::{BlindbitBlock, BlindbitOutputs};
 pub use tx::{

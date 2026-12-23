@@ -91,6 +91,7 @@ pub struct DefaultPlugins<M: StorageMode = Rw> {
     #[plugin_set(has = bitview_plugin_blocks_v1::HasBlocksV1<M>)]
     #[traversable(hidden)]
     blocks_v1: Box<BlocksV1<M>>,
+    #[plugin_set(has = bitview_plugin_patoshi::HasPatoshi<M>)]
     patoshi: Box<Patoshi<M>>,
     // A stored input of the addresses' exposed series, not a series of its own: off the tree.
     #[traversable(hidden)]
