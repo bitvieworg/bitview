@@ -11,21 +11,21 @@ use bitview_compute::write_locked;
 use bitview_plugin_indexer::{Indexer, InputRow};
 use bitview_plugin_mappings::Vecs as MappingsVecs;
 use bitview_primitives::{Boolean, Count, ExpectedCount, TxInIndex, TxOutIndex, TypeIndex};
-use bitview_traversable::Traversable;
-use bitview_vecs::CachedSeries;
+use bitview_vecs::{BlockSeries, CachedSeries};
 use bitview_error::{OptionData, Result};
 use bitview_exit::Exit;
-use bitview_primitives::{FeeRate, Height, OutputType, Sats, SigOps, VSize};
-use rayon::prelude::*;
+use bitview_primitives::{FeeRate, Height, OutputType, Sats, SigOps, TxIndex, VSize};
+use rayon::{join, prelude::*};
 use tracing::info;
 use vecdb::{
-    AnyStoredVec, AnyVec, BytesVecReader, ComputeVec, Cursor, PcoVec, ReadableVec, VecIndex,
+    AnyStoredVec, AnyVec, BytesVecReader, ComputeVec, Cursor, PcoVec, PcoVecValue, ReadableVec,
+    VecIndex,
     WritableVec,
 };
 
 use super::Vecs;
 use crate::{
-    distribution::{Stats, TxDistribution},
+    distribution::{CountedDistribution, Rows, Sizes, Stats},
     fees::ranges::BlockRanges,
     patterns::Candidate,
     resume::prepare_blocks,
@@ -382,6 +382,15 @@ fn compute_task(
     Ok(computed)
 }
 
+fn push<'a, T: PcoVecValue>(
+    heights: impl Iterator<Item = &'a mut BlockSeries<T>>,
+    values: impl IntoIterator<Item = T>,
+) {
+    for (height, value) in heights.zip(values) {
+        height.push(value);
+    }
+}
+
 impl Vecs {
     /// The fee pass: the one walk of every transaction with its inputs' values, so all that needs
     /// them is computed in it: the per-block fee, effective fee rate and `vsize` distributions,
@@ -393,7 +402,7 @@ impl Vecs {
         &mut self,
         indexer: &Indexer,
         mappings: &MappingsVecs,
-        vsize: &mut TxDistribution<VSize>,
+        vsize: &mut CountedDistribution<VSize, Sizes>,
         transfer_volume: &mut CachedSeries<Sats>,
         valued: &mut Valued<'_>,
         exit: &Exit,
@@ -407,10 +416,47 @@ impl Vecs {
         Ok(())
     }
 
+    /// The fees' and effective fee rates' percentiles over whole periods.
+    pub(crate) fn compute_periods(
+        &mut self,
+        indexer: &Indexer,
+        mappings: &MappingsVecs,
+        vsizes: &impl ReadableVec<TxIndex, VSize>,
+        blocks: &Range<usize>,
+        exit: &Exit,
+    ) -> Result<()> {
+        let first_tx = &indexer.vecs().transactions.first_tx_index;
+        let (fees, rates) = join(
+            || {
+                let rows = Rows {
+                    first_tx,
+                    values: &self.fee.tx,
+                    vsizes: None,
+                    skipped: 1,
+                };
+                self.fee
+                    .distribution
+                    .compute_periods(&rows, mappings, blocks, exit)
+            },
+            || {
+                let rows = Rows {
+                    first_tx,
+                    values: &self.effective_fee_rate.tx,
+                    vsizes: Some(vsizes),
+                    skipped: 1,
+                };
+                self.effective_fee_rate
+                    .distribution
+                    .compute_periods(&rows, mappings, blocks, exit)
+            },
+        );
+        fees.and(rates)
+    }
+
     /// The fee pass's outputs, one restart group: per transaction, then per block.
     fn outputs_mut<'a>(
         &'a mut self,
-        vsize: &'a mut TxDistribution<VSize>,
+        vsize: &'a mut CountedDistribution<VSize, Sizes>,
         transfer_volume: &'a mut CachedSeries<Sats>,
         valued: &'a mut Valued<'_>,
     ) -> ([&'a mut dyn AnyStoredVec; 8], Vec<&'a mut dyn AnyStoredVec>) {
@@ -435,9 +481,12 @@ impl Vecs {
             child_value,
         ];
         blocks.extend(valued_blocks);
-        blocks.extend(self.fee.distribution.iter_any_stored_mut());
-        blocks.extend(self.effective_fee_rate.distribution.iter_any_stored_mut());
-        blocks.extend(vsize.iter_any_stored_mut());
+        fn stored(height: &mut (impl AnyStoredVec + 'static)) -> &mut dyn AnyStoredVec {
+            height
+        }
+        blocks.extend(self.fee.distribution.heights_mut().map(stored));
+        blocks.extend(self.effective_fee_rate.distribution.heights_mut().map(stored));
+        blocks.extend(vsize.heights_mut().map(stored));
         blocks.extend(self.ranges.stored_mut());
         (
             [
@@ -458,7 +507,7 @@ impl Vecs {
         &mut self,
         indexer: &Indexer,
         mappings: &MappingsVecs,
-        vsize: &mut TxDistribution<VSize>,
+        vsize: &mut CountedDistribution<VSize, Sizes>,
         transfer_volume: &mut CachedSeries<Sats>,
         valued: &mut Valued<'_>,
         exit: &Exit,
@@ -555,7 +604,7 @@ impl Vecs {
     fn push_block(
         &mut self,
         block: ComputedBlock,
-        vsize: &mut TxDistribution<VSize>,
+        vsize: &mut CountedDistribution<VSize, Sizes>,
         transfer_volume: &mut CachedSeries<Sats>,
         valued: &mut Valued<'_>,
         cumulative: &mut (Sats, Sats),
@@ -638,9 +687,12 @@ impl Vecs {
             .push_block(ExpectedCount::from(block.bip69_expected));
         cumulative.1 += block.inscription_fees;
         valued.inscription_fees.push(cumulative.1);
-        self.fee.distribution.push(block.fee_stats);
-        self.effective_fee_rate.distribution.push(block.rate_stats);
-        vsize.push(block.vsize_stats);
+        push(self.fee.distribution.heights_mut(), block.fee_stats);
+        push(
+            self.effective_fee_rate.distribution.heights_mut(),
+            block.rate_stats,
+        );
+        push(vsize.heights_mut(), block.vsize_stats);
         self.coinbase_value.push(block.coinbase_value);
         self.total.push(block.total_fee);
         cumulative.0 += block.transfer_volume;
@@ -649,7 +701,7 @@ impl Vecs {
 
     fn write_fees(
         &mut self,
-        vsize: &mut TxDistribution<VSize>,
+        vsize: &mut CountedDistribution<VSize, Sizes>,
         transfer_volume: &mut CachedSeries<Sats>,
         valued: &mut Valued<'_>,
         wave_txs: usize,

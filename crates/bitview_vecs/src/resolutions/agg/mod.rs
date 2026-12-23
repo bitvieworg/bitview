@@ -3,12 +3,14 @@ use std::{marker::PhantomData, sync::Arc};
 pub mod any_vec;
 pub mod as_of;
 pub mod clone;
+pub mod extreme;
 pub mod fold;
 pub mod readable;
 mod traversable;
 pub mod typed;
 
 pub use as_of::AsOf;
+pub use extreme::{Among, OfBlocks};
 pub use fold::*;
 
 use vecdb::{ReadableBoxedVec, VecIndex, VecValue, Version};

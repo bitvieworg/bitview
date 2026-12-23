@@ -79,7 +79,13 @@ impl DefaultPlugins {
 
                 let transactions_handle = large_stack_thread().spawn_scoped(scope, || {
                     timed_import(TRANSACTIONS_ID, || {
-                        Transactions::import(context, &indexer, &mappings, &window_starts)
+                        Transactions::import(
+                            context,
+                            &indexer,
+                            &mappings,
+                            &window_starts,
+                            &open_periods,
+                        )
                     })
                 })?;
 

@@ -1190,7 +1190,7 @@ export function studioPresets(client, facts, report = (problem) => console.error
       ...flow(mining.rewards.fees, "Fees paid", "Transaction fees"),
       ...perBlockFan(mining.rewards.fees, "Fees per block", "Fees per block", true, btc),
       ...perBlockFan(mining.rewards.fees, "Fees per block, in dollars", "Fees per block, in dollars", true, usd),
-      ...spread(tx.fees.effectiveFeeRate, "Fee rate", "transactions' effective fee rates", "orange", true),
+      ...spread(tx.fees.effectiveFeeRate, "Fee rate", "transactions' effective fee rates", "orange"),
       ...(isLeaf(tx.fees.effectiveFeeRate?.median) && blocks.fullness?.avg?._1m ? [chart("Fee rate and fullness", "Transaction fee rates and block fullness", [
         { formula: tx.fees.effectiveFeeRate.p25.name, label: "25th", color: "orange", width: 1, opacity: 0.5 },
         { formula: tx.fees.effectiveFeeRate.median.name, label: "Median fee rate", color: "orange", width: 2 },
@@ -1346,10 +1346,15 @@ export function studioPresets(client, facts, report = (problem) => console.error
     const keys = ["min", "p10", "p25", "median", "p75", "p90", "max", "avg"].filter((key) => isLeaf(pick(node?.[key]?._1m)));
     return fan(name, `${title}, median and percentiles`, keys.map((key) => [key, series(pick(node[key]._1m), `${statLabel(key)}, ${windowSaid("_1m")}`, {})]), PER_BLOCK_COLOR, { log, window: "_1m" });
   }
-  /** @param {any} node @param {string} name @param {string} what @param {string} color @param {boolean} [estimated] */
-  function spread(node, name, what, color, estimated = false) {
-    const keys = ["min", "p10", "p25", "median", "p75", "p90", "max"].filter((key) => isLeaf(node?.[key]));
-    return fan(name, `Median and percentiles of ${what} in each block, ${adjective(windowSaid("_1w"))} average`, keys.map((key) => [key, series(node[key], statLabel(key, estimated))]), color, { average: "7d" });
+  /**
+   * Of all the block's, day's, week's, month's or year's transactions. The median leads, what the legend and the strip
+   * below show: the lowest fee of a day is 0, nothing on a log scale. (A line without a day, a block's estimate, would
+   * keep the whole chart to blocks.)
+   * @param {any} node @param {string} name @param {string} what @param {string} color
+   */
+  function spread(node, name, what, color) {
+    const keys = ["median", "min", "p10", "p25", "p75", "p90", "max"].filter((key) => byDate(node?.[key]));
+    return fan(name, `Median and percentiles of ${what}, ${adjective(windowSaid("_1w"))} average`, keys.map((key) => [key, series(node[key], statLabel(key))]), color, { average: "7d" });
   }
   /**
    * On a log scale (they span orders of magnitude; `log` false, a share's, linear), where tails decades past the middle
@@ -1369,8 +1374,8 @@ export function studioPresets(client, facts, report = (problem) => console.error
     const band = (/** @type {string} */ low, /** @type {string} */ high, /** @type {string} */ label, /** @type {number} */ opacity) => (keys.includes(low) && keys.includes(high) ? [{ cloud: [at(low), at(high)], label, color, opacity, ...tail(low) }] : []);
     return [chart(name, title, [...layers, ...band("p10", "p90", "10th to 90th", 0.15), ...band("p25", "p75", "25th to 75th", 0.25)], { log: log ? [1] : [], ...(average ? { average: { 1: average } } : {}), window, unpriced: true })];
   }
-  function statLabel(/** @type {string} */ key, estimated = false) {
-    return key === "avg" ? "Average" : key === "min" ? (estimated ? "Low estimate" : "Lowest") : key === "max" ? (estimated ? "High estimate" : "Highest") : percentileLabel(percentile(key));
+  function statLabel(/** @type {string} */ key) {
+    return key === "avg" ? "Average" : key === "min" ? "Lowest" : key === "max" ? "Highest" : percentileLabel(percentile(key));
   }
   /** @param {string} key */
   function featureName(key) {

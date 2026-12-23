@@ -24,7 +24,7 @@ impl<A> DistributionStats<A> {
     const SUFFIXES: [&'static str; 7] =
         ["min", "max", "p10", "p25", "median", "p75", "p90"];
 
-    pub fn as_mut_array(&mut self) -> [&mut A; 7] {
+    pub(crate) fn as_mut_array(&mut self) -> [&mut A; 7] {
         [
             &mut self.min,
             &mut self.max,

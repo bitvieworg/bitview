@@ -1,3 +1,5 @@
+use std::ops::Range;
+
 use rangeindex::RangeMap;
 
 use vecdb::{ReadableVec, VecIndex, VecValue};
@@ -73,6 +75,41 @@ pub trait AggFold<O: VecValue, S1I: VecIndex, S1T: VecValue>: 'static {
             }
         }
     }
+}
+
+/// Blocks read at once for a group of adjacent periods.
+const BATCH_BLOCKS: usize = 1 << 16;
+
+/// Folds what `of` makes of each period, its blocks given by `blocks`: it gets the values read, the
+/// one before the period's first among them (where there is one), and where the period's own are.
+/// Adjacent periods share one read, in groups of about `BATCH_BLOCKS` (at least one period): a page
+/// they share is decoded once, and the buffer stays bounded.
+pub fn fold_blocks<SI: VecIndex, S: VecValue, O, B, E>(
+    source: &(impl ReadableVec<SI, S> + ?Sized),
+    periods: Range<usize>,
+    blocks: impl Fn(usize) -> Range<usize>,
+    init: B,
+    mut f: impl FnMut(B, O) -> Result<B, E>,
+    of: impl Fn(&[S], Range<usize>) -> O,
+) -> Result<B, E> {
+    let mut acc = init;
+    let mut values = Vec::new();
+    let mut period = periods.start;
+    while period < periods.end {
+        let from = blocks(period).start.saturating_sub(1);
+        let mut group_end = period + 1;
+        while group_end < periods.end && blocks(group_end).end - from <= BATCH_BLOCKS {
+            group_end += 1;
+        }
+        values.clear();
+        source.read_into_at(from, blocks(group_end - 1).end, &mut values);
+        for period in period..group_end {
+            let blocks = blocks(period);
+            acc = f(acc, of(&values, blocks.start - from..blocks.end - from))?;
+        }
+        period = group_end;
+    }
+    Ok(acc)
 }
 
 /// One sorted read of `source` at ascending `positions` (`None` reads nothing), yielding each

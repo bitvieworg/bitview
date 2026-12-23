@@ -2,7 +2,7 @@ use bitview_plugin::ImportContext;
 use bitview_plugin_indexer::Indexer;
 use bitview_plugin_mappings::Vecs as MappingsVecs;
 use bitview_vecs::{
-    LazyPerSecondWindows, LazyWindowStartVec, PerBlockCumulativeRolling,
+    LazyPerSecondWindows, LazyWindowStartVec, OpenPeriods, PerBlockCumulativeRolling,
     PerBlockFullFromCumulative, ValuePerBlockCumulativeRolling, shapes::Windows,
 };
 use bitview_error::Result;
@@ -20,6 +20,7 @@ impl Vecs {
         indexer: &Indexer,
         mappings: &MappingsVecs,
         window_starts: &Windows<&LazyWindowStartVec>,
+        open_periods: &OpenPeriods,
     ) -> Result<Self> {
         let db = STORAGE.open_database(context, 10_000_000)?;
         let version = STORAGE.schema_version();
@@ -45,8 +46,16 @@ impl Vecs {
         };
         let features =
             features::Vecs::import(&db, version, indexer, mappings, window_starts, totals)?;
-        let vsize = vsize::Vecs::import(&db, version, indexer, mappings, window_starts)?;
-        let fees = fees::Vecs::import(&db, version, indexer, mappings, window_starts, totals)?;
+        let vsize = vsize::Vecs::import(&db, version, indexer, mappings, window_starts, open_periods)?;
+        let fees = fees::Vecs::import(
+            &db,
+            version,
+            indexer,
+            mappings,
+            window_starts,
+            totals,
+            open_periods,
+        )?;
         let inscription = inscription::Vecs::import(
             &db,
             version,
