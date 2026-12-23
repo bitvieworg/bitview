@@ -1,8 +1,8 @@
 use std::fmt::Write;
 
 use crate::{
-    Endpoint, Parameter, ResponseKind, Ty, VERSION, client_methods, generators::write_description,
-    to_pascal_case, to_snake_case,
+    Endpoint, Parameter, ResponseKind, Ty, VERSION, client_methods, escape_rust_keyword,
+    generators::write_description, to_pascal_case, to_snake_case,
 };
 
 use super::types::{rust_param_type, rust_type};
@@ -118,7 +118,7 @@ fn generate_method(output: &mut String, endpoint: &Endpoint) {
     )
     .unwrap();
     if let Some(name) = options_name(endpoint) {
-        let fields: Vec<_> = optional_params(endpoint).map(|param| param.arg.as_str()).collect();
+        let fields: Vec<_> = optional_params(endpoint).map(|param| escape_rust_keyword(&param.arg)).collect();
         writeln!(output, "        let {name} {{ {} }} = options;", fields.join(", ")).unwrap();
     }
 
@@ -213,7 +213,7 @@ fn write_method_doc(output: &mut String, endpoint: &Endpoint) {
 fn write_query_assembly(output: &mut String, endpoint: &Endpoint, path: &str, path_args: &str) {
     writeln!(output, "        let mut query = Vec::new();").unwrap();
     for param in &endpoint.query_params {
-        let ident = &param.arg;
+        let ident = &escape_rust_keyword(&param.arg);
         let name = &param.name;
         let (list, item) = match &param.ty {
             Ty::List(item) => (true, &**item),
@@ -278,7 +278,7 @@ fn write_options(output: &mut String, endpoint: &Endpoint, name: &str) {
     writeln!(output, "/// The optional parameters of [`BitviewClient::{method}`].\n{head} {name} {{").unwrap();
     for param in optional_params(endpoint) {
         write_description(output, param.description.as_deref().unwrap_or_default(), "    /// ", "    ///");
-        writeln!(output, "    pub {}: Option<{}>,", param.arg, rust_param_type(&param.ty)).unwrap();
+        writeln!(output, "    pub {}: Option<{}>,", escape_rust_keyword(&param.arg), rust_param_type(&param.ty)).unwrap();
     }
     writeln!(output, "}}\n").unwrap();
 }
@@ -287,11 +287,17 @@ fn build_method_params(endpoint: &Endpoint) -> String {
     let mut params = String::new();
     for param in &endpoint.path_params {
         let rust_type = rust_param_type(&param.ty);
-        write!(params, ", {}: {}", param.arg, rust_type).unwrap();
+        write!(
+            params,
+            ", {}: {}",
+            escape_rust_keyword(&param.arg),
+            rust_type
+        )
+        .unwrap();
     }
     for param in &endpoint.query_params {
         let rust_type = rust_param_type(&param.ty);
-        let name = &param.arg;
+        let name = escape_rust_keyword(&param.arg);
         if param.required {
             write!(params, ", {}: {}", name, rust_type).unwrap();
         } else if options_name(endpoint).is_none() {
@@ -316,7 +322,7 @@ fn build_path_template(endpoint: &Endpoint) -> (String, String) {
             .iter()
             .find(|param| param.name == name)
             .expect("undeclared path parameter");
-        let ident = &param.arg;
+        let ident = &escape_rust_keyword(&param.arg);
         if param.ty.is_ref("Index") {
             write!(args, ", {ident}.name()").unwrap();
         } else {
