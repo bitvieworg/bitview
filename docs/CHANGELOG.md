@@ -89,6 +89,8 @@ All notable changes to Bitview will be documented in this file.
 - `/api/mempool/recent`'s `value` is the sum of each transaction's inputs (outputs plus `fee`), as mempool.space and
   Esplora give it; it was the sum of the outputs, which is now `value - fee`. Projected mempool blocks keep the
   outputs' sum, as mempool.space lists them.
+- `/api/mempool-blocks/{index}/diff/{since}` diffs from a block served up to 30 seconds ago (it was two minutes). An
+  older copy is answered with the whole block, `since` `"0"`, so a client that wants differences asks every few seconds.
 
 #### Rust client
 
