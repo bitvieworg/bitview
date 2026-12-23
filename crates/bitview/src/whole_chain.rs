@@ -73,13 +73,16 @@ pub fn tell(progress: &Progress, is_mainnet: bool, over: &Receiver<()>, exit: &E
         let block = format!("{} of {}", grouped(height), grouped(end));
         if height == end {
             read = Some((pace, then));
-            info!(target: NOW, { internal.share = share }, "The whole chain is read, computing every chart{about}");
+            info!(target: NOW, { internal.share = share }, "Every transaction is read, computing the charts{about}");
         } else if is_mainnet {
-            let reading = if first == Some(0) { "Reading the whole chain" } else { "Reading the rest of the chain" };
+            let reading = match first {
+                Some(0) => "Reading every bitcoin transaction",
+                _ => "Reading the rest of the transactions",
+            };
             info!(target: NOW, { internal.share = share, block }, "{reading}{about}");
         } else {
             // Without a bar, the blocks are all that shows it moves.
-            info!(target: NOW, "Reading the whole chain: at block {block}");
+            info!(target: NOW, "Reading every transaction: at block {block}");
         }
     }
 }
