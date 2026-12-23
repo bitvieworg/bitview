@@ -28,7 +28,7 @@ impl Vecs {
         let difficulty_source = indexer.vecs().blocks.difficulty.read_only_clone();
         let hashrate = LazyPerBlock::from_height_source::<DifficultyToHashrate>(
             "difficulty_hashrate",
-            version,
+            version + Version::ONE,
             &difficulty_source,
             mappings,
         );

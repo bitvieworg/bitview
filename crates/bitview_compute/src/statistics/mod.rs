@@ -15,5 +15,5 @@ pub use fenwick::FenwickTree;
 pub use median::ComputeRollingMedianFromStarts;
 pub use order::ExactOrderStats;
 pub use retained::Retained;
-pub use rolling::{AverageWindow, ComputeRollingStats};
+pub use rolling::ComputeRollingStats;
 pub use window::SortedWindow;

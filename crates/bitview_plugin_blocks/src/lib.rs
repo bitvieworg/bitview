@@ -83,7 +83,7 @@ pub struct Vecs<M: StorageMode = Rw> {
     /// it. Its running total is the chain work, a floating-point sum rather than Bitcoin Core's
     /// exact integer one.
     #[traversable(lead = "Proof of work: the hashes expected to find the blocks.")]
-    work: PerBlockCumulativeRolling<Work, M>,
+    pub work: PerBlockCumulativeRolling<Work, M>,
     #[traversable(flatten)]
     version_signals: VersionSignals<M>,
     pub coinbase_locktime: CoinbaseLocktime<M>,

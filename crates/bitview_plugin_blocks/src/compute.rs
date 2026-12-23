@@ -1,14 +1,11 @@
 use bitview_plugin::{ComputePlugin, UpdateContext, compute_items};
-use bitview_primitives::{Count, Work};
+use bitview_primitives::{Count, HASHES_PER_DIFFICULTY, Work};
 use bitview_error::Result;
 use bitview_primitives::SigOps;
 use rayon::join;
 
 use super::Vecs;
 use crate::Dependencies;
-
-/// The hashes expected to find a block of difficulty 1: 2^48 / 0xFFFF.
-const HASHES_PER_DIFFICULTY: f64 = 281_474_976_710_656.0 / 65_535.0;
 
 impl ComputePlugin for Vecs {
     compute_items!(Dependencies, db);

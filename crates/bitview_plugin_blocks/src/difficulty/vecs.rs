@@ -19,7 +19,8 @@ pub struct Vecs {
     #[traversable(lead = leads::DIFFICULTY)]
     pub(crate) block_height: LazyVec<Height, Difficulty, Difficulty>,
     /// Theoretical hash rate implied by difficulty at the ten-minute target:
-    /// difficulty multiplied by 2^32 and divided by 600, in hashes per second.
+    /// the hashes expected to find a block (difficulty times 2^48 / 0xFFFF, as
+    /// `block_work` counts them) divided by 600, in hashes per second.
     /// This is the rate expected to find one block every ten minutes at that
     /// difficulty, not an estimate from observed block production.
     #[traversable(lead = "Hash rate implied by difficulty: the computing power difficulty is set for.")]

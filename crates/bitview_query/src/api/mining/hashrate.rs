@@ -1,8 +1,8 @@
 use bitview_api::{DifficultyEntry, HashrateEntry, HashrateSummary, TimePeriod};
-use bitview_primitives::{Height, TARGET_BLOCKS_PER_DAY_F64};
+use bitview_primitives::{Height, ONE_DAY_IN_SEC_F64};
 use vecdb::{ReadableVec, VecIndex};
 
-use super::{epochs::difficulty_epochs, start_height};
+use super::{cumulative_delta, epochs::difficulty_epochs, start_height};
 use crate::{Error, OptionData, Query, Result, TipPin};
 
 impl Query {
@@ -87,7 +87,7 @@ impl Query {
     }
 
     /// Network hashrate over the `days` days ending at `height`: the work its blocks proved per
-    /// second of the window, as the one-day [`Self::hashrate_at`] measures it.
+    /// second of the window, as [`Self::hashrate_at`] measures one day.
     pub(crate) fn trailing_hashrate(&self, height: Height, days: usize) -> Result<u128> {
         let plugins = self.plugins();
         let start = plugins
@@ -96,15 +96,7 @@ impl Query {
             .start_vec(days)
             .collect_one(height)
             .data()?;
-        let mut daily_work = 0.0;
-        plugins
-            .blocks
-            .difficulty
-            .hashrate
-            .height
-            .for_each_range_dyn(start, height.incremented(), &mut |hashrate| {
-                daily_work += f64::from(hashrate)
-            });
-        Ok((daily_work / (days as f64 * TARGET_BLOCKS_PER_DAY_F64)) as u128)
+        let work = cumulative_delta(&plugins.blocks.work.cumulative.height, start, height)?;
+        Ok((f64::from(work) / (days as f64 * ONE_DAY_IN_SEC_F64)) as u128)
     }
 }

@@ -70,6 +70,9 @@ scalar! {
     float Difficulty(f64)
 }
 
+/// The hashes expected to find a block of difficulty 1: 2^48 / 0xFFFF.
+pub const HASHES_PER_DIFFICULTY: f64 = 281_474_976_710_656.0 / 65_535.0;
+
 scalar! {
     /// A block header's version field, bit for bit.
     int BlockVersion(u32)
