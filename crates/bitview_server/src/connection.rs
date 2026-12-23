@@ -34,6 +34,10 @@ use crate::{budget, raw_body::RawBodyPermit};
 /// kernel's queue.
 const MAX_CONNECTIONS: usize = 4_096;
 
+/// The most of a request's head kept while the rest of it arrives, past which it is refused: hyper's own limit lets
+/// each slow client hold about 400 KB. (A URL can't be longer anyway: the `http` crate takes none past 65,534 bytes.)
+const MAX_HEAD_BYTES: usize = 64 * 1024;
+
 /// How often the log says the server is full, at most.
 const FULL_LOG: Duration = Duration::from_secs(60);
 
@@ -100,6 +104,7 @@ pub async fn serve(mut listener: TcpListener, starting: Router, mut site: Receiv
         let connection = http1::Builder::new()
             .timer(HeadTimer(Arc::clone(&round)))
             .header_read_timeout(HEAD_TIMEOUT)
+            .max_header_size(MAX_HEAD_BYTES)
             .serve_connection(
                 TokioIo::new(StallLimited::new(stream, Arc::clone(&places))),
                 TowerToHyperService::new(app.clone()),
