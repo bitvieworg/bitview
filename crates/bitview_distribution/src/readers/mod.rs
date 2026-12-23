@@ -7,7 +7,7 @@ use std::{
 use bitview_plugin_indexer::Indexer;
 use bitview_plugin_mappings::{HeightMap, Vecs as MappingsVecs};
 use bitview_primitives::{Count, TxInIndex, TxOutIndex, TypeIndex};
-use bitview_error::{Error, Result};
+use bitview_error::{Error, Result, both};
 use bitview_primitives::{Height, OutputType, Sats, TxIndex};
 use rayon::join;
 use vecdb::{AnyVec, ReadableVec, VecIndex};
@@ -204,8 +204,7 @@ impl<'a> ColumnReaders<'a> {
                 || process(&batch, &columns),
                 || self.collect(&next, &mut next_columns),
             );
-            let flow = processed?;
-            read?;
+            let (flow, ()) = both(processed, read)?;
             if flow.is_break() {
                 return Ok(());
             }

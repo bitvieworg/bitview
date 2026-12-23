@@ -1,7 +1,8 @@
+use bitview_compute::try_join;
 use bitview_plugin::{ComputePlugin, UpdateContext, compute_items};
 use bitview_primitives::RarityPercentileId;
 use bitview_error::Result;
-use rayon::{join, prelude::*};
+use rayon::prelude::*;
 
 use crate::{Dependencies, Vecs, component::Component, inner::RarityMeterInner};
 
@@ -18,12 +19,10 @@ impl ComputePlugin for Vecs {
 
         let spot = &price.spot.cents.height;
         let starting_lengths = indexer.compute_start();
-        let (components_result, extremes_result) = join(
+        try_join(
             || self.components.compute(&starting_lengths, exit),
             || self.extremes.compute(indexer, exit),
-        );
-        components_result?;
-        extremes_result?;
+        )?;
 
         let starting_height = starting_lengths.height;
         let local = self.components.local();

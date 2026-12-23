@@ -10,17 +10,20 @@ use tracing::error;
 
 use crate::{STACK_SIZE, serial};
 
-/// The first error of the roots, reported once the scope ends: a failure before a shutdown's stop.
+/// The first error of the roots, returned once the scope ends: a failure before a shutdown's stop.
 /// Once it holds one, no queued root starts.
 pub type Failed = Mutex<Option<Error>>;
 
+/// Logs a failure at once: the roots still running can take minutes to end, and a pending shutdown
+/// may end the process before the error returned gets anywhere.
 fn record(failed: &Failed, result: Result<()>) {
     if let Err(err) = result {
+        if !err.is_shutdown() {
+            error!("Compute failed, the process ends once the plugins still running do: {err}");
+        }
         let mut slot = failed.lock().unwrap();
         if slot.as_ref().is_none_or(Error::is_shutdown) {
             *slot = Some(err);
-        } else if !err.is_shutdown() {
-            error!("Additional compute branch failed: {err}");
         }
     }
 }

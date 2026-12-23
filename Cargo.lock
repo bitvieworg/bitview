@@ -655,7 +655,6 @@ dependencies = [
  "bitview_traversable",
  "bitview_vecs",
  "derive_more",
- "rayon",
  "schemars",
  "vecdb",
 ]
@@ -723,7 +722,6 @@ dependencies = [
  "bitview_urpd",
  "bitview_vecs",
  "derive_more",
- "rayon",
  "vecdb",
 ]
 
@@ -865,7 +863,6 @@ dependencies = [
  "bitview_primitives",
  "bitview_traversable",
  "bitview_vecs",
- "rayon",
  "vecdb",
 ]
 
@@ -885,7 +882,6 @@ dependencies = [
  "bitview_primitives",
  "bitview_traversable",
  "bitview_vecs",
- "rayon",
  "schemars",
  "vecdb",
 ]

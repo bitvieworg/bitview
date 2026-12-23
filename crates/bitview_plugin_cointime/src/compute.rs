@@ -1,10 +1,10 @@
 use std::mem;
 
+use bitview_compute::try_join;
 use bitview_plugin::{ComputePlugin, UpdateContext, compute_items};
 use bitview_urpd::{UrpdWalkConsumer, cost_basis_consumer};
 use bitview_error::Result;
 use bitview_exit::Exit;
-use rayon::join;
 use vecdb::AnyVec;
 
 use super::Vecs;
@@ -37,25 +37,23 @@ impl Vecs {
         let all_chain = holders.all_chain_sources();
 
         // Reserve risk reads only dependencies: it runs beside the whole chain below.
-        let (primary, reserve_risk) = join(
-            || -> Result<()> {
+        try_join(
+            || {
                 // Activity (liveliness, vaultedness, etc.) and the age ranges are independent.
-                let (activity, age_ranges) = join(
+                try_join(
                     || self.activity.compute(indexer, age, &all_chain.supply, exit),
                     || self.age_ranges.compute(indexer, age, exit),
-                );
-                activity?;
-                age_ranges?;
+                )?;
 
                 // Age-range supply is lazy over the same cached inputs as aggregates.
                 // Adjusted and value compute independently.
-                let (aggregate, (adjusted, value)) = join(
+                try_join(
                     || {
                         let spot = &prices.spot.cents.height;
                         self.aggregate.compute(indexer, age, &self.age_ranges, spot, exit)
                     },
                     || {
-                        join(
+                        try_join(
                             || {
                                 self.adjusted.compute(
                                     indexer,
@@ -72,10 +70,7 @@ impl Vecs {
                             },
                         )
                     },
-                );
-                aggregate?;
-                adjusted?;
-                value?;
+                )?;
 
                 // Cap depends on activity + value, pricing on cap.
                 self.caps
@@ -98,11 +93,7 @@ impl Vecs {
                 self.reserve_risk
                     .compute(indexer, mappings, prices, holders, exit)
             },
-        );
-        primary?;
-        reserve_risk?;
-
-        Ok(())
+        )
     }
 
     /// Readies the awake cost-basis consumer for a shared [`bitview_urpd::UrpdWalk`].

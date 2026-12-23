@@ -24,5 +24,4 @@ bitview_error = { workspace = true, features = ["vecdb"] }
 bitview_plugin_indexer = { workspace = true }
 bitview_traversable = { workspace = true }
 derive_more = { workspace = true }
-rayon = { workspace = true }
 vecdb = { workspace = true, features = ["pco"] }

@@ -1,7 +1,8 @@
+use bitview_compute::try_join;
 use bitview_plugin::{ComputePlugin, UpdateContext, compute_items};
 use bitview_primitives::Count;
 use bitview_error::Result;
-use rayon::{join, prelude::*};
+use rayon::prelude::*;
 use vecdb::{AnyVec, VecIndex};
 
 use super::Vecs;
@@ -73,7 +74,7 @@ impl ComputePlugin for Vecs {
                 same_block_spending,
             },
         };
-        let (fees_done, counts_done) = join(
+        try_join(
             || {
                 fees.compute(
                     indexer,
@@ -95,8 +96,7 @@ impl ComputePlugin for Vecs {
                     exit,
                 )
             },
-        );
-        fees_done.and(counts_done)?;
+        )?;
         // Every transaction's fee, size and rate are in: the whole periods'.
         let first_tx = &indexer.vecs().transactions.first_tx_index;
         let blocks = start.to_usize()..first_tx.len();
@@ -106,30 +106,28 @@ impl ComputePlugin for Vecs {
             vsizes: None,
             skipped: 0,
         };
-        let (sizes, fees_and_rates) = join(
+        try_join(
             || {
                 vsize
                     .distribution
                     .compute_periods(&rows, mappings, &blocks, exit)
             },
             || fees.compute_periods(indexer, mappings, &vsize.tx, &blocks, exit),
-        );
-        sizes.and(fees_and_rates)?;
+        )?;
         // Each block's dollars, its sats at its price, every kind's at once.
         let mut values: Vec<&mut TxValue> = valued.values_mut().map(|(_, value)| value).collect();
         values.extend([
             &mut fees.cpfp_parent.count.value,
             &mut fees.cpfp_child.count.value,
         ]);
-        let (kinds, volume) = join(
+        try_join(
             || {
                 values
                     .par_iter_mut()
                     .try_for_each(|value| value.compute_cents(start, price, exit))
             },
             || transfer_volume.compute_cents(start, price, exit),
-        );
-        kinds.and(volume)?;
+        )?;
         inscription.fees.compute_cents(start, price, exit)?;
 
         let counters = &indexer.vecs().transactions.counters;

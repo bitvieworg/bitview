@@ -2,7 +2,7 @@ use std::time::Instant;
 
 use bitview_plugin::{BootstrapAction, ComputePluginSet, UpdateContext};
 use bitview_error::Result;
-use tracing::info;
+use tracing::{error, info};
 
 /// Performs one complete steady-state update and publishes it, unless its chain did not move:
 /// returns whether it published. `on_publish` runs as readers first see the publication.
@@ -61,9 +61,12 @@ where
     // written before the next update.
     let start = Instant::now();
     let (output, commit) = compute(plugins, context).inspect_err(|error| {
-        // Unwound to here, the work holds nothing the shutdown waits for: it ends the process.
+        // Unwound to here, the work holds nothing the shutdown waits for: it ends the process,
+        // perhaps before a failure returned from here is logged.
         if error.is_shutdown() {
             context.exit().park_if_shutting_down();
+        } else if context.exit().is_shutting_down() {
+            error!(%error, "Update failed");
         }
     })?;
     let Some(complete) = commit else {

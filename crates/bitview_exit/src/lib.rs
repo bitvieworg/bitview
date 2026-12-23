@@ -2,7 +2,7 @@
 
 use std::{
     error::Error,
-    fmt, mem,
+    fmt, io, mem,
     process::exit,
     ptr,
     sync::{
@@ -40,6 +40,13 @@ impl fmt::Display for ShuttingDown {
 }
 
 impl Error for ShuttingDown {}
+
+/// Work that answers I/O errors alone passes a stop on inside one.
+impl From<ShuttingDown> for io::Error {
+    fn from(stop: ShuttingDown) -> Self {
+        Self::other(stop)
+    }
+}
 
 type CleanupCallback = Box<dyn Fn() + Send + Sync>;
 

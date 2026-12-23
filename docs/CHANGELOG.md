@@ -16,6 +16,8 @@ All notable changes to Bitview will be documented in this file.
 
 ### Fixes
 
+- A disk error met while `bitviewd` was stopping could pass for the stop itself: the process ended without a word of it.
+  It is said as itself now, whichever came first, and with its folder when the UTXO set's history can't be written.
 - Before a long step that logged nothing until its end, the log says what is computed and for how many blocks ("Ages:
   computing 981262 blocks"): on a first sync, and on a start that computes something again after an upgrade. The longest
   silent one, Silent payments, took 12 minutes on a laptop. A normal update adds no line.
