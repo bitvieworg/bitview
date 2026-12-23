@@ -9,6 +9,7 @@ mod import;
 
 use compute::Coinbases;
 pub use dependencies::Dependencies;
+pub use detect::END;
 pub use has::HasPatoshi;
 
 use bitview_distribution::families::{CumulativeValue, Supply};
@@ -17,7 +18,7 @@ use bitview_primitives::Boolean;
 use bitview_traversable::{State, Traversable};
 use bitview_vecs::LazyPerBlock;
 use bitview_primitives::{Height, Version};
-use vecdb::{Database, PcoVec, ReadableVec, Ro, Rw, StorageMode, UnaryTransform};
+use vecdb::{AnyVec, Database, PcoVec, ReadableVec, Ro, Rw, StorageMode, UnaryTransform};
 
 /// Mainnet only, as the pattern is a mainnet miner's: on another chain the plugin computes
 /// nothing and its series serve no rows. Its version moves with any change to `detect` or to what
@@ -79,16 +80,15 @@ pub struct Vecs<M: StorageMode = Rw> {
 }
 
 impl Vecs<Ro> {
+    /// Whether the marks are there: on mainnet, once the chain holds every block below [`END`].
+    pub fn is_decided(&self) -> bool {
+        self.is_patoshi.len() >= END
+    }
+
     /// The heights of the marked blocks, ascending.
     pub fn marked_heights(&self) -> Vec<usize> {
         let marks = self.is_patoshi.collect_range_at(0, detect::END);
         (0..).zip(marks).filter_map(|(height, mark)| bool::from(mark).then_some(height)).collect()
-    }
-
-    /// The last block, at or before `height`, that spent one of the marked blocks' coins: 0
-    /// before the first such spend. `None` where no row exists.
-    pub fn last_outflow_height(&self, height: Height) -> Option<Height> {
-        self.last_outflow_height_or_zero.collect_one(height)
     }
 }
 

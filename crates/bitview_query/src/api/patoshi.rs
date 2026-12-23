@@ -1,6 +1,7 @@
 use bitview_api::{PatoshiBlocks, PatoshiDay, PatoshiMove, PatoshiValue};
 use bitview_plugin_indexer::genesis_output;
-use bitview_primitives::{BlockHash, Date, Height, Sats};
+use bitview_plugin_patoshi as patoshi;
+use bitview_primitives::{BlockHash, Date, Height, Sats, TxOutIndex};
 use vecdb::{ReadableVec, VecIndex};
 
 use crate::{Error, OptionData, Query, Result, TipPin, read_range, read_sorted};
@@ -10,6 +11,9 @@ const ABOUT: &str = "Likely Satoshi's blocks, an estimate: they share one early 
 
 /// What nearly every one of these blocks mined.
 const VALUE: Sats = Sats::FIFTY_BTC;
+
+/// Blocks read at a time when looking for the last early coin that moved: two weeks of them.
+const LOOK_BACK: usize = 2_016;
 
 /// The Patoshi blocks as of a published tip, with what names the answer.
 pub struct ResolvedPatoshiBlocks {
@@ -22,9 +26,9 @@ impl ResolvedPatoshiBlocks {
         self.tip.height
     }
 
-    /// The hash of the last block that spent one of their coins (the first block's before any
-    /// did): it commits to every block before it, so to every earlier spend, and the answer
-    /// changes with it alone.
+    /// The hash of the last block that spent an output of the early blocks, those below
+    /// `patoshi::END`: it commits to every block before it, so to every earlier spend, and the
+    /// answer changes with it alone.
     pub fn last_move(&self) -> BlockHash {
         self.last_move
     }
@@ -33,25 +37,44 @@ impl ResolvedPatoshiBlocks {
 impl Query {
     pub fn resolve_patoshi_blocks(&self) -> Result<ResolvedPatoshiBlocks> {
         let tip = self.pin_tip()?;
-        let last_move = self.plugins().patoshi.last_outflow_height(tip.height).ok_or_else(|| {
-            Error::NotFound("The Patoshi blocks are read on mainnet, once the chain holds block 70,000".into())
-        })?;
-        let last_move = self.indexer().vecs().blocks.blockhash.collect_one(last_move).data()?;
+        let (vecs, plugins) = (self.indexer().vecs(), self.plugins());
+        if !plugins.patoshi.is_decided() {
+            return Err(Error::NotFound(
+                "The Patoshi blocks are read on mainnet, once the chain holds block 70,000".into(),
+            ));
+        }
+        // Looked for from the tip back: there is one about every day.
+        let later = vecs.outputs.first_txout_index.collect_one_at(patoshi::END).unwrap_or(TxOutIndex::COINBASE);
+        let mut end = usize::from(tip.height) + 1;
+        let last_move = loop {
+            let start = end.saturating_sub(LOOK_BACK);
+            let oldest = read_range(plugins.inputs.oldest_spent(), start..end)?;
+            if let Some(at) = oldest.iter().rposition(|&output| output < later) {
+                break start + at;
+            }
+            if start == 0 {
+                break 0;
+            }
+            end = start;
+        };
+        let last_move = vecs.blocks.blockhash.collect_one_at(last_move).data()?;
         Ok(ResolvedPatoshiBlocks { tip, last_move })
     }
 
     /// `_resolved` holds the pin every read here is under.
     pub fn patoshi_blocks(&self, _resolved: &ResolvedPatoshiBlocks) -> Result<PatoshiBlocks> {
         let (vecs, plugins) = (self.indexer().vecs(), self.plugins());
-        let heights = plugins.patoshi.marked_heights();
-        let end = heights.last().map_or(0, |last| last + 1);
-
-        // Every one of these coinbases has a single output, the first of its block: read so, they hold
-        // `patoshi_supply` to the sat at each of the 981,361 heights there were on 24 December 2026.
-        let first_outputs = read_range(&vecs.outputs.first_txout_index, 0..end)?;
-        let outputs: Vec<_> = heights.iter().map(|&height| first_outputs[height].to_usize()).collect();
-        let values = read_sorted(&vecs.outputs.value, &outputs)?;
+        let marked = plugins.patoshi.marked_heights();
+        let end = marked.last().map_or(0, |last| last + 1);
+        // Each of these 54,317 blocks mined a single output, its first (counted on 24 December 2026). Read
+        // so, the marked ones hold `patoshi_supply` to the sat at each of the 981,361 heights there were.
+        let outputs: Vec<_> = read_range(&vecs.outputs.first_txout_index, 0..end)?
+            .into_iter()
+            .map(|output| output.to_usize())
+            .collect();
         let spent_at = read_sorted(plugins.outputs.spent.spending_txin_height(), &outputs)?;
+        let marked_outputs: Vec<_> = marked.iter().map(|&height| outputs[height]).collect();
+        let values = read_sorted(&vecs.outputs.value, &marked_outputs)?;
         let times = read_range(&plugins.mappings.timestamp.monotonic, 0..end)?;
 
         let mut blocks = PatoshiBlocks {
@@ -61,8 +84,11 @@ impl Query {
             other_values: Vec::new(),
             days: Vec::new(),
             moved: Vec::new(),
+            unmarked_blocks: end - marked.len(),
+            unmarked_unmoved_blocks: spent_at.iter().filter(|spent| spent.is_none()).count()
+                - marked.iter().filter(|&&height| spent_at[height].is_none()).count(),
         };
-        for ((at, value), moved_height) in heights.into_iter().zip(values).zip(spent_at) {
+        for (&at, value) in marked.iter().zip(values) {
             let height = Height::from(at);
             let value = value - genesis_output(height).unwrap_or(Sats::ZERO);
             if value != VALUE {
@@ -73,7 +99,7 @@ impl Query {
                 Some(day) if day.date == date => day.heights.push(height),
                 _ => blocks.days.push(PatoshiDay { date, heights: vec![height] }),
             }
-            match moved_height {
+            match spent_at[at] {
                 None => blocks.unmoved += value,
                 Some(moved_height) => blocks.moved.push(PatoshiMove {
                     height,

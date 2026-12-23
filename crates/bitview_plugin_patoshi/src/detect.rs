@@ -57,7 +57,7 @@ use bitview_primitives::{BlockHash, Height};
 use vecdb::ReadableVec;
 
 /// The blocks classified: those below it.
-pub(crate) const END: usize = 70_000;
+pub const END: usize = 70_000;
 
 const REACH: usize = 100;
 const RISE: i64 = 20;

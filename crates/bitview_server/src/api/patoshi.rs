@@ -27,7 +27,11 @@ pub(super) fn add_routes(router: ApiRouter<AppState>) -> ApiRouter<AppState> {
                 Amounts are in sats. Each block mined `value`, except those in `other_values`; block 0 is there at 0, as \
                 its 50 BTC can never be spent. The blocks' amounts less those in `moved` add up to `unmoved`, which is \
                 `patoshi_supply` at the latest block.\n\n\
-                The answer changes only when one of these coins moves, so a client that has it gets 304. The \
+                Beside them, `unmarked_blocks` counts the other blocks up to the last marked one, and \
+                `unmarked_unmoved_blocks` those whose coins have never moved. Nearly all are other miners', but the \
+                method leaves out about 930 blocks of the pattern, which are among them.\n\n\
+                The answer changes only when coins of the chain's first 70,000 blocks move, about once a day: a client \
+                that has it gets 304 until then. The \
                 `Bitview-Height` header, sent with the 304 too, is the latest block it was checked against. About 136 KB. \
                 404 off mainnet, and until the chain holds block 70,000.")
             .json_response::<PatoshiBlocks>().not_modified().not_found(),
