@@ -6,7 +6,7 @@ use tracing::error;
 use vecdb::WritableVec;
 
 use super::{BlockProcessor, transaction::ComputedTx};
-use crate::lengths::IndexerLengths as _;
+use crate::lengths::{IndexerLengths as _, push_addr_first_indexes};
 
 impl BlockProcessor<'_> {
     pub fn process_block_metadata(&mut self) -> Result<()> {
@@ -24,7 +24,8 @@ impl BlockProcessor<'_> {
             return Err(Error::Internal("BlockHash prefix collision"));
         }
 
-        self.lengths.push(self.vecs, self.stores.is_h2i_deferred());
+        self.lengths.push(self.vecs);
+        push_addr_first_indexes(self.lengths, &mut self.vecs.addrs);
 
         self.stores.insert_block_height(blockhash_prefix, height);
 

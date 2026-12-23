@@ -27,8 +27,8 @@ use vecdb::{AnyStoredVec, BytesVec, PcoVec, ReadableVec, VecIndex, WritableVec};
 use super::{
     Stores, UtxoKey,
     bulk::{
-        A2uSpooler, TempDirGuard, collect_big_txs, frozen_height, open_nocache_rw,
-        remove_if_exists, stream_fixed_records,
+        A2uSpooler, TempDirGuard, collect_big_txs, open_nocache_rw, remove_if_exists,
+        stream_fixed_records,
     },
     radix_h2i::{self, RadixH2i, RadixH2iWriter},
 };
@@ -319,10 +319,6 @@ impl DeferredH2iSpool {
             }
         }
         write_spool_lens(&self.stores_dir, &self.lens)
-    }
-
-    pub(crate) fn is_flushed(&self) -> bool {
-        self.bufs.iter().all(Vec::is_empty)
     }
 
     pub(crate) fn remove_all(stores_dir: &Path) -> Result<()> {
@@ -1279,7 +1275,8 @@ pub(super) fn bulk_resolve_h2i(
 
     // --- Pass 2-Merge: 128-leaf Loser Tree + slice varints + async PCO first_txout ---
     let t2m = Instant::now();
-    let frozen_h = frozen_height(total_heights);
+    // The first sync ends below the blocks a reorg may replace: all it holds is frozen.
+    let frozen_h = total_heights;
     let first_txout_by_height: Vec<u64> = vecs
         .outputs
         .first_txout_index

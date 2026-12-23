@@ -38,9 +38,9 @@ const WAYS: usize = 8;
 /// A shard is so many stripes of 2^14 buckets: 2 MB each, any number of them.
 const STRIPE_BITS: u32 = 14;
 const STRIPE_MASK: u64 = (1 << STRIPE_BITS) - 1;
-/// 2.15 GB for all the shards: the fewest stripes that leave a key's rest its 40 bits. Pages
-/// never touched take no memory.
-const FIRST_STRIPES: u64 = 16;
+/// 3.36 GB for all the shards: room for 195 million coins, past the most the chain has had (186
+/// million), so a first sync never stops to grow them. Under 16, a key's rest passes its 40 bits.
+const FIRST_STRIPES: u64 = 25;
 /// A shard grows once this full. The table's own limit is past 99%.
 const FULL_PERCENT: usize = 93;
 /// Rounds without a coin finding its place before a table counts as too full. Under

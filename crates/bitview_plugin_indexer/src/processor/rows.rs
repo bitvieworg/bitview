@@ -201,7 +201,7 @@ impl Rows {
     /// Appends the block's own row to the columns that hold one a block.
     pub fn push_block(&self, vecs: &mut Vecs) {
         let height = self.first.height;
-        self.first.push(vecs, true);
+        self.first.push(vecs);
         let blocks = &mut vecs.blocks;
         blocks.blockhash.debug_checked_push(height, self.hash);
         blocks.coinbase_tag.debug_checked_push(height, self.coinbase_tag.clone());

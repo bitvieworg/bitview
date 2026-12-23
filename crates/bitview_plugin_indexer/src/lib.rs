@@ -35,7 +35,7 @@ use read_pool::join as join_reads;
 use readers::Readers;
 use rollback_floor::RollbackFloor;
 use state::State;
-use stores::Stores;
+use stores::{Stores, coins::Coins};
 pub use vecs::{InputRow, TxRow};
 use vecs::{
     AddrsVecs, BlockCounters, InputsVecs, OpReturnVecs, OutputsVecs, ScriptsVecs,
@@ -76,14 +76,10 @@ pub use vecs::{BlockCount, BlockCounterVecs, BlockHint, FeatureVecs, FlagView};
 const STORAGE: PluginStorage = PluginStorage::new(PluginId::new("indexer"), VERSION);
 const EXPORT_HEIGHT_INTERVAL: usize = 100;
 const MAX_PENDING_RECORDS: usize = 20_000_000;
-/// Batch threshold while serving stores and `h2i` are deferred: only `vecs` flush periodically
-/// while `CuckooUtxos` keeps live UTXOs in RAM, so 6M records keeps flush buffers ~280 MB
-/// instead of ~2.8 GB while still flushing hundreds of full compressed pages per vec.
-const DEFERRED_MAX_PENDING_RECORDS: usize = 6_000_000;
 pub const ID: PluginId = STORAGE.id();
 /// The composition reimports after indexing more blocks than this, to release its startup memory, and the address cache
-/// holds its catch-up size through such a pass. From zero, it takes the bulk path, whose table of unspent outputs is
-/// 4 GiB whatever the chain.
+/// holds its catch-up size through such a pass. From zero, it is the first sync (first_sync.rs), whose table of unspent
+/// outputs is 3.4 GB whatever the chain.
 pub use bitview_plugin::CATCH_UP_BLOCKS;
 
 pub struct Indexer<M: StorageMode = Rw> {
@@ -111,6 +107,11 @@ pub struct Indexer<M: StorageMode = Rw> {
 struct ResumePoint {
     lengths: Lengths,
     prev_hash: Option<BlockHash>,
+}
+
+/// How many blocks up to `end` come after `lengths`.
+fn blocks_after(lengths: &Lengths, end: Height) -> u32 {
+    (*end).saturating_add(1).saturating_sub(*lengths.height)
 }
 
 fn write_xor_marker(path: &Path, source_xor: XORBytes) -> Result<()> {
@@ -301,30 +302,11 @@ impl Indexer {
     /// dependents recompute too.
     fn recover(&mut self) -> Result<Lengths> {
         let committed = self.stores.committed()?;
-        let h2i_deferred = self.stores.is_h2i_deferred();
-        if h2i_deferred {
-            self.vecs.reset_deferred_h2i_vecs()?;
-            if !committed.height.is_zero() {
-                self.stores.check_saved_h2i_spools()?;
-            }
+        if self.stores.is_h2i_deferred() {
+            return self.recover_first_sync(committed);
         }
-        if self.vecs.holds_for(&committed, h2i_deferred) {
+        if self.vecs.holds(&committed) {
             return Ok(committed);
-        }
-        if h2i_deferred {
-            // An interrupted Stage 1 write while `h2i` is deferred: reset cleanly to genesis so
-            // all 128 h2i spools and vectors restart in lockstep.
-            warn!(
-                "Indexer vectors out of step with checkpoint at {} while h2i_deferred: resetting to genesis",
-                committed.height
-            );
-            let genesis = Lengths::default();
-            self.floor.lower_to(genesis.height)?;
-            self.stores.reset_deferred_h2i_state()?;
-            self.stores.checkpoint(&genesis)?;
-            self.vecs.rollback_if_needed(&genesis)?;
-            self.vecs.write(&genesis)?;
-            return Ok(genesis);
         }
         let height = self.vecs.next_height();
         warn!(
@@ -354,6 +336,36 @@ impl Indexer {
             ));
         }
         Ok(committed)
+    }
+
+    /// Brings an unfinished first sync to its last save, `committed`: from genesis when what it
+    /// needs isn't there whole.
+    fn recover_first_sync(&mut self, committed: Lengths) -> Result<Lengths> {
+        self.vecs.reset_deferred_h2i_vecs()?;
+        let saved = Coins::saved(self.stores.stores_dir())?;
+        // Pass 1 saves its coins before the checkpoint, and writes vectors between two saves.
+        let reading = saved == Some(committed) || (saved.is_none() && committed.height.is_zero());
+        if reading {
+            self.vecs.rollback_if_needed(&committed)?;
+            self.vecs.write_for(&committed, true)?;
+        }
+        if (reading || saved.is_none()) && self.vecs.holds_for(&committed, true) {
+            if !committed.height.is_zero() {
+                self.stores.check_saved_h2i_spools()?;
+            }
+            return Ok(committed);
+        }
+        warn!(
+            "The first sync's files don't match its save at {}: starting again from genesis",
+            committed.height
+        );
+        let genesis = Lengths::default();
+        self.floor.lower_to(genesis.height)?;
+        self.stores.reset_deferred_h2i_state()?;
+        self.stores.checkpoint(&genesis)?;
+        self.vecs.rollback_if_needed(&genesis)?;
+        self.vecs.write(&genesis)?;
+        Ok(genesis)
     }
 
     /// Checks the data that holds `lengths` against the node; or [`Error::InvalidData`] naming
@@ -557,17 +569,12 @@ impl Indexer {
         reader.check_source()?;
 
         let ResumePoint {
-            lengths: starting_lengths,
+            lengths: mut starting_lengths,
             prev_hash,
         } = match self.resume.take() {
             Some(resume) => resume,
             None => self.resume_point()?,
         };
-
-        let lock = exit.lock();
-        self.roll_back_to(&starting_lengths)?;
-        drop(lock);
-        self.compute_start = self.floored(starting_lengths);
 
         let end = reader.client().get_last_height()?;
         let last = HalvingEpoch::last_height();
@@ -580,56 +587,38 @@ impl Indexer {
                 .into(),
             ));
         }
-        let remaining = (*end).saturating_sub(*starting_lengths.height);
-
-        // Defer the 18 write-only serving stores AND `h2i0..7` address resolution on from-zero
-        // catch-ups: Stage 1 spools `(addr_hash, txout_index, payload)` into 128 radix partitions
-        // with zero `h2i` lookups/compactions, then Pass 2 resolves canonical TypeIndexes and
-        // builds static `h2i_frozen_{0..7}.bin` in one sequential pass before Pass 3 builds serving.
-        if (!self.stores.is_serving_deferred() || !self.stores.is_h2i_deferred())
-            && starting_lengths.height.is_zero()
-            && remaining >= CATCH_UP_BLOCKS
-        {
-            let _lock = exit.lock();
-            if !self.stores.is_serving_deferred() {
-                self.stores.set_serving_deferred(true)?;
-            }
-            if !self.stores.is_h2i_deferred() {
-                self.stores.set_h2i_deferred(true)?;
-            }
-            info!(
-                "Indexer deferring serving stores + h2i for from-zero catch-up ({remaining} blocks)"
+        if !self.first_sync_holds(&starting_lengths, end)? {
+            warn!(
+                "An older version left the first sync unfinished at {}: starting again from genesis",
+                starting_lengths.height
             );
+            starting_lengths = Lengths::default();
         }
 
-        if self.stores.is_h2i_deferred() && starting_lengths.height.is_zero() {
-            self.stores.enable_cuckoo_utxos();
-        }
+        let lock = exit.lock();
+        self.roll_back_to(&starting_lengths)?;
+        drop(lock);
+        self.compute_start = self.floored(starting_lengths);
 
-        if self.stores.is_h2i_deferred() {
-            self.stores.open_h2i_spool(remaining)?;
-            // `h2i` is deferred: skip allocating the 512 MiB catch-up `AddressCache`.
-            self.buffers.continue_from(prev_hash, 0);
-        } else {
-            self.buffers.continue_from(prev_hash, remaining);
+        let remaining = blocks_after(&starting_lengths, end);
+        if self.stores.is_h2i_deferred()
+            || (starting_lengths.height.is_zero() && remaining >= CATCH_UP_BLOCKS)
+        {
+            return self.first_sync(end, context);
         }
+        self.buffers.continue_from(prev_hash, remaining);
 
         let mut lengths = starting_lengths;
         let mut pending_blocks = 0;
         let mut pending_records = 0;
 
-        let export = move |stores: &mut Stores,
-                           vecs: &mut Vecs,
-                           lengths: &Lengths,
-                           write_checkpoint: bool|
-              -> Result<()> {
+        let export = move |stores: &mut Stores, vecs: &mut Vecs, lengths: &Lengths| -> Result<()> {
             let i = Instant::now();
             let _lock = exit.lock();
             // The stores write their tables beside the vectors and publish them only once the
             // vectors hold every row they come from, the order a start's recovery relies on.
             let vectors = RwLock::new(false);
             let mut written = vectors.write().unwrap();
-            let h2i_deferred = stores.is_h2i_deferred();
             thread::scope(|s| -> Result<()> {
                 let stores_res = s.spawn(|| {
                     stores.ingest(&|| match vectors.read() {
@@ -637,16 +626,14 @@ impl Indexer {
                         _ => Err(Error::Internal("Indexer vectors failed to write")),
                     })
                 });
-                let vecs_res = vecs.write_for(lengths, h2i_deferred);
+                let vecs_res = vecs.write(lengths);
                 *written = vecs_res.is_ok();
                 drop(written);
                 debug!("Vecs exported in {:?}", i.elapsed());
                 let stores_res = stores_res.join().unwrap();
                 vecs_res.and(stores_res)
             })?;
-            if write_checkpoint {
-                stores.checkpoint(lengths)?;
-            }
+            stores.checkpoint(lengths)?;
             info!("Saved indexer data in {:.2?}", i.elapsed());
             Ok(())
         };
@@ -657,23 +644,7 @@ impl Indexer {
         let stores = &mut self.stores;
         let buffers = &mut self.buffers;
 
-        // Asks Core for the chain, which waits as long as Core is away: before the guard below, so
-        // a stop never waits for it.
-        let blocks = reader.after(prev_hash, end)?;
-
-        // While CuckooUtxos holds all live UTXOs in RAM, keep an ExitGuard across the block loop
-        // and final drain+checkpoint so Ctrl+C breaks cleanly and persists live UTXOs instead of
-        // letting the shutdown thread exit before drain runs (which would lose checkpoint progress).
-        let cuckoo_exit_lock = stores.has_cuckoo_utxos().then(|| exit.lock());
-        let h2i_deferred = stores.is_h2i_deferred();
-        if h2i_deferred {
-            context.progress().begin(*starting_lengths.height);
-        }
-
-        for block in blocks {
-            if cuckoo_exit_lock.is_some() && exit.is_shutting_down() {
-                break;
-            }
+        for block in reader.after(prev_hash, end)? {
             let block = match block {
                 Ok(block) => block,
                 // Without a first block there is nothing to compute.
@@ -688,16 +659,8 @@ impl Indexer {
             let height = block.height();
             debug_assert_eq!(lengths.height, height);
 
-            if h2i_deferred {
-                context.progress().set(*height, *end);
-            }
             if unlikely(height.is_multiple_of(100)) {
-                // (A walk over the whole chain has its own line every ten seconds, not 9,000 of these.)
-                if h2i_deferred {
-                    debug!("Indexing block {height}...");
-                } else {
-                    info!("Indexing block {height}...");
-                }
+                info!("Indexing block {height}...");
             }
 
             vecs.blocks.position.push(block.position());
@@ -743,7 +706,7 @@ impl Indexer {
                 txins,
                 addresses,
                 analyses,
-            )?;
+            );
 
             processor
                 .lengths
@@ -753,19 +716,13 @@ impl Indexer {
             pending_blocks += 1;
             pending_records += tx_count + input_count + output_count;
 
-            let max_pending = if stores.has_cuckoo_utxos() {
-                DEFERRED_MAX_PENDING_RECORDS
-            } else {
-                MAX_PENDING_RECORDS
-            };
             if height != 0
                 && height % EXPORT_HEIGHT_INTERVAL == 0
-                && pending_records >= max_pending
+                && pending_records >= MAX_PENDING_RECORDS
             {
                 debug!("Export batch: {pending_blocks} blocks, {pending_records} records");
                 drop(readers);
-                let write_checkpoint = !stores.has_cuckoo_utxos();
-                export(stores, vecs, &lengths, write_checkpoint)?;
+                export(stores, vecs, &lengths)?;
                 readers = Readers::new(vecs);
                 pending_blocks = 0;
                 pending_records = 0;
@@ -779,57 +736,17 @@ impl Indexer {
             context.progress().set(*end, *end);
         }
 
-        if pending_blocks == 0
-            && !self.stores.is_serving_deferred()
-            && !self.stores.is_h2i_deferred()
-        {
+        if self.stores.is_serving_deferred() {
+            if pending_blocks > 0 {
+                export(&mut self.stores, &mut self.vecs, &lengths)?;
+            }
             self.lengths = lengths;
-            return Ok(());
+            exit.check()?;
+            let frozen = Height::from(lengths.height.saturating_sub(RECHECKED_BLOCKS as u32));
+            return self.build_serving(frozen, false, exit);
         }
-
-        if self.stores.is_serving_deferred() || self.stores.is_h2i_deferred() {
-            let had_cuckoo = self.stores.has_cuckoo_utxos();
-            if pending_blocks > 0 || had_cuckoo {
-                if had_cuckoo {
-                    debug_assert!(cuckoo_exit_lock.is_some());
-                    let t = Instant::now();
-                    // Every other store is deferred while CuckooUtxos is active (checked in drain).
-                    // `cuckoo_exit_lock` stays held from before the block loop through checkpoint,
-                    // flushing `h2i_spool_lens.dat` atomically alongside `stores/lengths`.
-                    self.vecs.write_for(&lengths, self.stores.is_h2i_deferred())?;
-                    self.stores.drain_cuckoo_utxos(&self.vecs, &lengths)?;
-                    self.stores.checkpoint(&lengths)?;
-                    info!("Saved indexer data + drained CuckooUtxos in {:.2?}", t.elapsed());
-                } else {
-                    export(&mut self.stores, &mut self.vecs, &lengths, true)?;
-                }
-            }
-            self.stores.close_h2i_spool();
-            drop(cuckoo_exit_lock);
+        if pending_blocks == 0 {
             self.lengths = lengths;
-            exit.check()?;
-            let mut a2u_built = false;
-            if self.stores.is_h2i_deferred() {
-                let final_lengths = self.stores.bulk_resolve_h2i(&mut self.vecs, &lengths, exit)?;
-                {
-                    let _lock = exit.lock();
-                    self.vecs.write(&final_lengths)?;
-                    self.stores.checkpoint(&final_lengths)?;
-                    self.stores.set_h2i_deferred(false)?;
-                }
-                lengths = final_lengths;
-                self.lengths = final_lengths;
-                a2u_built = true;
-            }
-            exit.check()?;
-            if self.stores.is_serving_deferred()
-                && self
-                    .stores
-                    .bulk_build_serving(&self.vecs, &lengths, a2u_built, exit)?
-            {
-                let _lock = exit.lock();
-                self.stores.set_serving_deferred(false)?;
-            }
             return Ok(());
         }
 
@@ -857,6 +774,18 @@ impl Indexer {
             Ok(())
         });
 
+        Ok(())
+    }
+
+    /// Builds the serving stores the pass left out, the static ones for the blocks below `frozen`.
+    fn build_serving(&mut self, frozen: Height, a2u_built: bool, exit: &Exit) -> Result<()> {
+        if self
+            .stores
+            .bulk_build_serving(&self.vecs, &self.lengths, frozen, a2u_built, exit)?
+        {
+            let _lock = exit.lock();
+            self.stores.set_serving_deferred(false)?;
+        }
         Ok(())
     }
 

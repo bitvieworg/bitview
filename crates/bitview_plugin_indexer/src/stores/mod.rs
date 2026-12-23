@@ -25,12 +25,13 @@ use vecdb::{AnyVec, ReadMode, ReadableVec, VecIndex};
 use super::Vecs;
 use crate::{BlockHint, Lengths, constants::overwritten_tx_index};
 use checkpoint::StoresCheckpoint;
+use coins::Coins;
 
 mod addr_keys;
 mod bulk;
 mod checkpoint;
+mod coin_store;
 pub(crate) mod coins;
-mod cuckoo_utxo;
 mod deferred_h2i;
 mod dense_a2t;
 mod radix_file;
@@ -50,14 +51,13 @@ pub use utxo::{UtxoKey, Utxos};
 /// The eight address-unspent stores, pinned as ingested.
 pub(crate) type AddrUnspentViews = ByAddrType<StoreView<AddrIndexOutPoint, Unit>>;
 
+#[derive(Clone)]
 pub struct Stores {
     db: Database,
     stores_dir: PathBuf,
     checkpoint: StoresCheckpoint,
     serving_deferred: bool,
     h2i_deferred: bool,
-    /// Active 128-way radix spool while `h2i_deferred`, writer-only (cloned as `None`).
-    h2i_spool: Option<Box<DeferredH2iSpool>>,
 
     addr_type_to_addr_hash_to_addr_index: ByAddrType<Store<AddrHash, TypeIndex>>,
     frozen_h2i: ByAddrType<Arc<ArcSwapOption<RadixH2i>>>,
@@ -68,30 +68,6 @@ pub struct Stores {
     txid_prefix_to_tx_index: Store<TxidPrefix, TxIndex>,
     frozen_txids: Arc<ArcSwapOption<RadixTxid>>,
     utxos: Utxos,
-}
-
-impl Clone for Stores {
-    fn clone(&self) -> Self {
-        Self {
-            db: self.db.clone(),
-            stores_dir: self.stores_dir.clone(),
-            checkpoint: self.checkpoint.clone(),
-            serving_deferred: self.serving_deferred,
-            h2i_deferred: self.h2i_deferred,
-            h2i_spool: None,
-            addr_type_to_addr_hash_to_addr_index: self.addr_type_to_addr_hash_to_addr_index.clone(),
-            frozen_h2i: self.frozen_h2i.clone(),
-            addr_type_to_addr_index_and_tx_index: self.addr_type_to_addr_index_and_tx_index.clone(),
-            frozen_a2t: self.frozen_a2t.clone(),
-            addr_type_to_addr_index_and_unspent_outpoint: self
-                .addr_type_to_addr_index_and_unspent_outpoint
-                .clone(),
-            blockhash_prefix_to_height: self.blockhash_prefix_to_height.clone(),
-            txid_prefix_to_tx_index: self.txid_prefix_to_tx_index.clone(),
-            frozen_txids: self.frozen_txids.clone(),
-            utxos: self.utxos.clone(),
-        }
-    }
 }
 
 impl Stores {
@@ -199,16 +175,15 @@ impl Stores {
         &self.utxos
     }
 
-    pub(crate) fn enable_cuckoo_utxos(&mut self) {
-        self.utxos.enable_cuckoo();
-    }
-
-    pub(crate) fn has_cuckoo_utxos(&self) -> bool {
-        self.utxos.has_cuckoo()
-    }
-
-    pub(crate) fn drain_cuckoo_utxos(&mut self, vecs: &Vecs, lengths: &Lengths) -> Result<()> {
-        self.utxos.drain_cuckoo(&self.stores_dir, vecs, lengths)
+    /// Puts the first sync's coins, those of `lengths`, in the unspent outputs' stores.
+    pub(crate) fn store_coins(
+        &self,
+        coins: Coins,
+        vecs: &Vecs,
+        lengths: &Lengths,
+        exit: &Exit,
+    ) -> Result<()> {
+        coin_store::store(coins, &self.stores_dir, vecs, lengths, &self.utxos, exit)
     }
 
     fn path(parent: &Path) -> PathBuf {
@@ -276,7 +251,6 @@ impl Stores {
             checkpoint,
             serving_deferred,
             h2i_deferred,
-            h2i_spool: None,
             addr_type_to_addr_hash_to_addr_index: addr_hashes,
             frozen_h2i,
             addr_type_to_addr_index_and_tx_index: addr_tx_indexes,
@@ -288,7 +262,6 @@ impl Stores {
             utxos: Utxos {
                 entries: utxos,
                 large_values: utxo_values,
-                cuckoo: None,
             },
         })
     }
@@ -319,14 +292,11 @@ impl Stores {
 
     /// Records that the stores hold `lengths`: after their ingestion in a commit, before it in a
     /// rollback.
-    pub(crate) fn checkpoint(&mut self, lengths: &Lengths) -> Result<()> {
-        if let Some(spool) = self.h2i_spool.as_deref_mut() {
-            spool.flush_and_save_lens()?;
-        }
+    pub(crate) fn checkpoint(&self, lengths: &Lengths) -> Result<()> {
         self.checkpoint.write(lengths)
     }
 
-    fn stores_dir(&self) -> &Path {
+    pub(crate) fn stores_dir(&self) -> &Path {
         &self.stores_dir
     }
 
@@ -337,32 +307,10 @@ impl Stores {
     pub(crate) fn set_h2i_deferred(&mut self, deferred: bool) -> Result<()> {
         self.checkpoint.set_h2i_deferred(deferred)?;
         self.h2i_deferred = deferred;
-        self.h2i_spool = None;
         if !deferred {
             DeferredH2iSpool::remove_all(&self.stores_dir)?;
         }
         Ok(())
-    }
-
-    pub(crate) fn open_h2i_spool(&mut self, remaining: u32) -> Result<()> {
-        if self.h2i_deferred && self.h2i_spool.is_none() {
-            self.h2i_spool = Some(Box::new(DeferredH2iSpool::open_resumed(
-                &self.stores_dir,
-                remaining,
-            )?));
-        }
-        Ok(())
-    }
-
-    /// Drops the open `h2i` spool handles and in-memory recent-address cache after `checkpoint()`
-    /// has already flushed and persisted `h2i_spool_lens.dat` atomically with `stores/lengths`.
-    pub(crate) fn close_h2i_spool(&mut self) {
-        if let Some(spool) = self.h2i_spool.take() {
-            debug_assert!(
-                spool.is_flushed(),
-                "h2i spool closed with unflushed records"
-            );
-        }
     }
 
     fn set_frozen_h2i(&self, id: AddrTypeId, table: Option<Arc<RadixH2i>>) {
@@ -419,7 +367,7 @@ impl Stores {
             Exit::is_locked(),
             "deferred h2i state reset outside the exit lock"
         );
-        self.h2i_spool = None;
+        Coins::forget(&self.stores_dir)?;
         DeferredH2iSpool::remove_all(&self.stores_dir)?;
         for tmp_name in ["h2i_bulk_tmp", "cuckoo_drain_tmp", "bulk_tmp"] {
             let tmp_path = self.stores_dir.join(tmp_name);
@@ -427,7 +375,6 @@ impl Stores {
                 fs::remove_dir_all(&tmp_path)?;
             }
         }
-        self.utxos.discard_cuckoo();
         self.utxos.entries.start_bulk_ingestion()?.finish()?;
         self.utxos.large_values.start_bulk_ingestion()?.finish()?;
         for &id in AddrTypeId::ALL {
@@ -558,7 +505,6 @@ impl Stores {
         vecs: &Vecs,
         starting_lengths: &Lengths,
     ) -> Result<()> {
-        self.utxos.discard_cuckoo();
         if self.h2i_deferred {
             if !starting_lengths.height.is_zero() {
                 return Err(Error::Internal(
@@ -874,7 +820,6 @@ impl Stores {
         let deferred = self.serving_deferred;
         TransactionStoresMut {
             addr_hashes: &mut self.addr_type_to_addr_hash_to_addr_index,
-            h2i_spool: self.h2i_spool.as_deref_mut(),
             addr_tx_indexes: (!deferred).then_some(&mut self.addr_type_to_addr_index_and_tx_index),
             addr_unspent_outpoints: (!deferred)
                 .then_some(&mut self.addr_type_to_addr_index_and_unspent_outpoint),

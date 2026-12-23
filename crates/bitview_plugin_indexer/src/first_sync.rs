@@ -1,6 +1,11 @@
-//! Pass 1 of the first sync: the whole chain from the node's block files into the columns, a group
-//! of blocks at a time. Every step of a group runs on all cores but the numbering, and the
-//! columns are written on a thread of their own while the next groups are worked.
+//! The first sync: the chain from genesis in three passes. The first reads it from the node's block
+//! files into the columns, with every unspent output in memory; the second numbers the addresses;
+//! the third builds the serving stores. It ends [`RECHECKED_BLOCKS`] below the tip, so no reorg
+//! reaches what it holds: the next update adds the rest the normal way.
+//!
+//! Pass 1 works a group of blocks at a time. Every step of a group runs on all cores but the
+//! numbering, and the columns are written on a thread of their own while the next groups are
+//! worked.
 
 use std::{
     array, mem,
@@ -13,17 +18,20 @@ use std::{
 };
 
 use bitview_error::{Error, Result};
+use bitview_exit::Exit;
+use bitview_plugin::UpdateContext;
 use bitview_primitives::{
-    Lengths, OutPoint, OutputType, ReadBlock, SigOps32, TxIndex, TxOutIndex, Txid, TxidPrefix,
+    Height, Lengths, OutPoint, OutputType, ReadBlock, SigOps32, TxIndex, TxOutIndex, Txid, TxidPrefix,
     TypeIndex,
 };
 use rayon::prelude::*;
 use rustc_hash::FxHashMap;
-use vecdb::Stamp;
+use tracing::{debug, info, warn};
+use vecdb::{ReadableVec, Stamp};
 
 use crate::{
-    Vecs,
-    constants::overwritten_output,
+    CATCH_UP_BLOCKS, Indexer, Vecs, blocks_after,
+    constants::{RECHECKED_BLOCKS, overwritten_output},
     processor::{
         rows::{Column, Rows, columns},
         transaction::{ComputedTx, analysis::policy},
@@ -46,6 +54,111 @@ const BATCH_ROWS: usize = 6_000_000;
 const BATCH_BLOCKS: usize = 10_000;
 /// Columns encoded at once: each one's encoding already spreads over the cores.
 const WRITERS: usize = 4;
+
+impl Indexer {
+    /// Whether what the indexer holds up to `lengths` can go on as it is. An unfinished first sync
+    /// without saved coins is past its reading, which ends well below the tip. An older version
+    /// stopped anywhere: too close to the tip for what the next passes freeze, or so far below
+    /// that starting again is faster than adding the rest the normal way.
+    pub(crate) fn first_sync_holds(&self, lengths: &Lengths, tip: Height) -> Result<bool> {
+        let settled = RECHECKED_BLOCKS as u32 / 2..=CATCH_UP_BLOCKS;
+        Ok(!self.stores.is_h2i_deferred()
+            || lengths.height.is_zero()
+            || Coins::saved(self.stores.stores_dir())?.is_some()
+            || settled.contains(&blocks_after(lengths, tip)))
+    }
+
+    /// Starts the first sync, or takes it up where the last save left it.
+    pub(crate) fn first_sync(&mut self, tip: Height, context: UpdateContext<'_>) -> Result<()> {
+        let exit = context.exit();
+        if !self.stores.is_h2i_deferred() {
+            // The regtest gate looks for this line.
+            info!("Indexer deferring serving stores + h2i for from-zero catch-up ({} blocks)", *tip + 1);
+            let _lock = exit.lock();
+            self.stores.set_serving_deferred(true)?;
+            self.stores.set_h2i_deferred(true)?;
+        }
+        if self.lengths.height.is_zero() || Coins::saved(self.stores.stores_dir())?.is_some() {
+            self.read_chain(tip, context)?;
+        }
+        context.progress().set(*tip, *tip);
+
+        exit.check()?;
+        let lengths = self.stores.bulk_resolve_h2i(&mut self.vecs, &self.lengths, exit)?;
+        {
+            let _lock = exit.lock();
+            self.vecs.write(&lengths)?;
+            self.stores.checkpoint(&lengths)?;
+            self.stores.set_h2i_deferred(false)?;
+        }
+        self.lengths = lengths;
+
+        exit.check()?;
+        self.build_serving(lengths.height, true, exit)
+    }
+
+    /// Pass 1, up to [`RECHECKED_BLOCKS`] below `tip`. It ends as a stop does, with a save; only then do the coins
+    /// move to their stores, which takes longer than a stop may wait.
+    fn read_chain(&mut self, tip: Height, context: UpdateContext<'_>) -> Result<()> {
+        let exit = context.exit();
+        let last = Height::from(tip.saturating_sub(RECHECKED_BLOCKS as u32));
+        let stores_dir = self.stores.stores_dir();
+        let mut pass = FirstSync {
+            coins: if self.lengths.height.is_zero() { Coins::new() } else { Coins::load(stores_dir)? },
+            lengths: self.lengths,
+            addresses: DeferredH2iSpool::open_resumed(stores_dir, blocks_after(&self.lengths, last))?,
+            clocks: Clocks::default(),
+        };
+        context.progress().begin(*self.lengths.height);
+        let mut failed_at = None;
+        while pass.lengths.height <= last {
+            exit.check()?;
+            let parent = pass.lengths.last_height().map(|height| {
+                self.vecs.blocks.blockhash.collect_one(height).expect("indexed height")
+            });
+            // Asks Core for the chain, which waits as long as Core is away: with all saved and no
+            // guard held, so a stop never waits for it.
+            let blocks = self.reader.after(parent, last)?.inspect(|block| {
+                if let Ok(block) = block {
+                    let height = block.height();
+                    context.progress().set(*height, *tip);
+                    if height.is_multiple_of(100) {
+                        debug!("Indexing block {height}...");
+                    }
+                }
+            });
+            // Until the save, what is read is in memory alone.
+            let _lock = exit.lock();
+            let unread = pass.run(blocks, &mut self.vecs, exit)?;
+            if pass.lengths != self.lengths {
+                self.save(&mut pass)?;
+            }
+            if let Some(error) = unread {
+                let height = pass.lengths.height;
+                if failed_at.replace(height) == Some(height) {
+                    return Err(error);
+                }
+                warn!("Reading again from block {height}: {error}");
+            }
+        }
+        exit.check()?;
+        info!("First sync: read the chain up to block {last}: {:.2?}", pass.clocks);
+        drop(pass.addresses);
+        self.stores.store_coins(pass.coins, &self.vecs, &self.lengths, exit)
+    }
+
+    /// Saves the pass, whose columns are written. The coins name their blocks and come first, the
+    /// checkpoint last: a save cut in between shows at the next start.
+    fn save(&mut self, pass: &mut FirstSync) -> Result<()> {
+        let start = Instant::now();
+        pass.coins.save(self.stores.stores_dir(), &pass.lengths)?;
+        pass.addresses.flush_and_save_lens()?;
+        self.stores.checkpoint(&pass.lengths)?;
+        self.lengths = pass.lengths;
+        info!("Saved indexer data in {:.2?}", start.elapsed());
+        Ok(())
+    }
+}
 
 /// A block, what its outputs are, and its business with the coin table by shard. Every number in
 /// it counts from the block's start until `first` is known.
@@ -210,20 +323,31 @@ fn timed<T>(clock: &mut Duration, work: impl FnOnce() -> T) -> T {
     made
 }
 
-pub struct FirstSync<'a> {
+pub struct FirstSync {
     pub coins: Coins,
     pub lengths: Lengths,
-    pub addresses: &'a mut DeferredH2iSpool,
+    pub addresses: DeferredH2iSpool,
     pub clocks: Clocks,
 }
 
-impl FirstSync<'_> {
-    /// Indexes `blocks`, the chain's from `lengths` on, into `vecs`.
+impl FirstSync {
+    /// Indexes `blocks`, the chain's from `lengths` on, into `vecs`, until they end, one can't be
+    /// read (returned) or a shutdown waits: the pass then holds every block before.
     pub fn run(
         &mut self,
-        mut blocks: impl Iterator<Item = Result<ReadBlock>>,
+        blocks: impl Iterator<Item = Result<ReadBlock>>,
         vecs: &mut Vecs,
-    ) -> Result<()> {
+        exit: &Exit,
+    ) -> Result<Option<Error>> {
+        let mut unread = None;
+        let mut blocks = blocks
+            .map_while(|block| {
+                if exit.is_shutting_down() {
+                    return None;
+                }
+                block.map_err(|error| unread = Some(error)).ok()
+            })
+            .fuse();
         thread::scope(|s| {
             // Holds nothing: one batch is written while the next fills, and no third waits.
             let (send, batches) = sync_channel(0);
@@ -231,20 +355,22 @@ impl FirstSync<'_> {
             let read = self.read(&mut blocks, |batch| send.send(batch).is_ok());
             drop(send);
             // The writer's error comes first: it is why the reading stopped.
-            self.clocks.writing = writer.join().unwrap()?;
+            self.clocks.writing += writer.join().unwrap()?;
             read
-        })
+        })?;
+        drop(blocks);
+        Ok(unread)
     }
 
     fn read(
         &mut self,
-        blocks: &mut impl Iterator<Item = Result<ReadBlock>>,
+        blocks: &mut impl Iterator<Item = ReadBlock>,
         send: impl Fn((Vec<Rows>, Lengths)) -> bool,
     ) -> Result<()> {
         let mut batch = Vec::new();
         let mut rows = 0;
         loop {
-            let group = timed(&mut self.clocks.blocks, || next_group(blocks))?;
+            let group = timed(&mut self.clocks.blocks, || next_group(blocks));
             let ended = group.is_empty();
             if !ended {
                 let made = self.group(group)?;
@@ -344,18 +470,18 @@ pub fn is_full(blocks: usize, txs: usize, bytes: usize) -> bool {
     blocks >= GROUP_BLOCKS || txs >= GROUP_TXS || bytes >= GROUP_BYTES
 }
 
-fn next_group(blocks: &mut impl Iterator<Item = Result<ReadBlock>>) -> Result<Vec<ReadBlock>> {
+fn next_group(blocks: &mut impl Iterator<Item = ReadBlock>) -> Vec<ReadBlock> {
     let mut group = Vec::with_capacity(GROUP_BLOCKS);
     let (mut txs, mut bytes) = (0, 0);
     while !is_full(group.len(), txs, bytes) {
-        let Some(block) = blocks.next().transpose()? else {
+        let Some(block) = blocks.next() else {
             break;
         };
         txs += block.txdata.len();
         bytes += block.bytes_len();
         group.push(block);
     }
-    Ok(group)
+    group
 }
 
 /// Spools the group's addresses, in the order of its outputs.

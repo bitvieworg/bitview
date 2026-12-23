@@ -22,7 +22,6 @@ pub fn finalize_inputs(
     txs: &[ComputedTx],
     base_txin_index: TxInIndex,
     inputs: &mut InputsVecs,
-    h2i_deferred: bool,
     mut addr_tx_index_stores: Option<&mut ByAddrType<Store<AddrIndexTxIndex, Unit>>>,
     mut addr_outpoint_stores: Option<&mut ByAddrType<Store<AddrIndexOutPoint, Unit>>>,
     utxos: &mut Utxos,
@@ -85,9 +84,7 @@ pub fn finalize_inputs(
             inputs
                 .row
                 .debug_checked_push(txin_index, InputRow::new(value, output_type));
-            if !h2i_deferred {
-                inputs.type_index.debug_checked_push(txin_index, type_index);
-            }
+            inputs.type_index.debug_checked_push(txin_index, type_index);
 
             if unlikely(!output_type.is_addr()) {
                 continue;
