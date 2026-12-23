@@ -84,9 +84,9 @@ pub(crate) fn aliases() -> Vec<SeriesAlias> {
 #[derive(Traversable)]
 pub struct Pendulum<M: StorageMode = Rw> {
     /// Each coin counted by how much it takes part in the economy at the time: its age range's
-    /// mobility, the estimated probability that its coins are ever spent.
+    /// mobility, estimated from how often coins of that age have been spent.
     #[traversable(
-        lead = "Pendulum, mobile coins: each counted by its part in the economy at the time, from how often coins of its age are spent."
+        lead = "Pendulum, mobile coins: each coin counted by how big a part coins of its age play in the economy at the time."
     )]
     mobile: PendulumSeries<M>,
     /// Each coin counted by how much it takes part in the economy at the time: its age range's

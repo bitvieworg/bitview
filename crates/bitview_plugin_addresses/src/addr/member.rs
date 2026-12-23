@@ -181,6 +181,7 @@ pub struct PredicateSupply<M: StorageMode = Rw> {
     pub value: Supply<M>,
     /// Their supply as a share of the supply it is part of: all the addresses hold,
     /// unless the series says another.
+    #[traversable(lead = "Supply share: how much of a larger group's bitcoin addresses of one kind hold, in percent.")]
     pub share: LazyPercentPerBlock<PartsPerMillion32>,
 }
 

@@ -6,11 +6,11 @@ use bitview_vecs::LazyPerBlock;
 pub struct Vecs {
     /// Trailing 365-day transfer volume in BTC divided by the all-chain supply
     /// at the represented block; undefined (null) when supply is zero.
-    #[traversable(lead = "Velocity: how many times the supply changed hands over the past year.")]
+    #[traversable(lead = "Velocity: the bitcoin spent over the past year, as a multiple of the supply. Change paid back to the spender counts too.")]
     pub btc: LazyPerBlock<Ratio>,
     /// Trailing 365-day transfer volume valued in US dollars divided by the
     /// all-chain market capitalization at the represented block; undefined (null)
     /// when market capitalization is zero.
-    #[traversable(lead = "Velocity, in dollars: how many times the market cap changed hands over the past year.")]
+    #[traversable(lead = "Velocity, in dollars: the past year's spending, at the price when each coin was spent, as a multiple of the market cap of the day. Change paid back to the spender counts too.")]
     pub usd: LazyPerBlock<Ratio>,
 }

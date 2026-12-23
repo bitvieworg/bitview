@@ -13,14 +13,15 @@ pub struct Vecs<M: StorageMode = Rw> {
     /// Cointime-adjusted transaction velocity: velocity divided by liveliness,
     /// the turnover of the active supply rather than of all supply. Null until
     /// the first coins are spent (liveliness zero).
-    #[traversable(lead = "Cointime-adjusted velocity: how many times the supply in use changed hands over the past year.")]
     pub velocity: Velocity<M>,
 }
 
 #[derive(Traversable)]
 pub struct Velocity<M: StorageMode = Rw> {
     /// Trailing 365-day transfer volume in BTC over the active supply.
+    #[traversable(lead = "Cointime-adjusted velocity: the bitcoin spent over the past year, as a multiple of the supply in use. Change paid back to the spender counts too.")]
     pub btc: PerBlock<Ratio, M>,
     /// Trailing 365-day transfer volume in USD over the active capitalization.
+    #[traversable(lead = "Cointime-adjusted velocity, in dollars: the past year's spending, at the price when each coin was spent, as a multiple of what the supply in use is worth that day. Change paid back to the spender counts too.")]
     pub usd: PerBlock<Ratio, M>,
 }

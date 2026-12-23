@@ -12,10 +12,12 @@ pub struct Modes<T> {
     #[traversable(lead = "Awake mode: coins weighted by how much they count in the economy at the time, from how much of their age's holding time has been spent.")]
     pub awake: T,
     /// Bedrock's mobile mode weights each UTXO age range by how much its coins
-    /// take part in the economy at the time: its mobility, the estimated
-    /// probability that they are ever spent. It calibrates against the resulting
-    /// weighted shares in loss.
-    #[traversable(lead = "Mobile mode: coins weighted by how much they count in the economy at the time, from how often coins of their age are spent.")]
+    /// take part in the economy at the time: its mobility, the chance of being
+    /// spent if coins of each age went on moving at their average rate so far. A
+    /// weight for each moment, not a forecast: over all bitcoin, in most years so
+    /// far, more was spent afterwards than it said. It calibrates against the
+    /// resulting weighted shares in loss.
+    #[traversable(lead = "Mobile mode: each coin counted by how big a part coins of its age play in the economy at the time.")]
     pub mobile: T,
     /// Bedrock's unweighted mode gives every unspent satoshi equal weight and
     /// calibrates against the shares of all-chain supply and capital whose creation price

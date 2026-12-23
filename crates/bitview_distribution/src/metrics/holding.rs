@@ -19,6 +19,7 @@ pub struct Part<T, S> {
     pub value: T,
     /// Share of the cohort's total (for capital, of the in-profit and in-loss sides together,
     /// which keeps each within 100%); undefined (null) when that total is zero.
+    #[traversable(lead = "Share in profit or in loss: the part of a group's bitcoin, or of what was paid for it, that is in profit or in loss, in percent.")]
     pub share: S,
 }
 
