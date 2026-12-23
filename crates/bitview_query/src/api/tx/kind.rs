@@ -108,11 +108,10 @@ impl Query {
         let pin = self.pin_tip()?;
         let tip = pin.height.to_usize();
         let total = kind.through(tip)?;
-        // The last number the range names, unless it counts from the end.
-        let last = match (start, end) {
-            (_, Some(end)) => Some(end.saturating_sub(1)),
-            (Some(start @ 0..), None) => Some(start.saturating_add(KIND_TXS_PER_REQUEST as i64 - 1)),
-            _ => None,
+        // The highest number the range names. A bound counted from the end is below 0 here and names none.
+        let last = match end {
+            Some(end) => start.max(Some(end.saturating_sub(1))),
+            None => start.filter(|start| *start >= 0).map(|start| start.saturating_add(KIND_TXS_PER_REQUEST as i64 - 1)),
         };
         if let Some(last) = last.and_then(|last| usize::try_from(last).ok()) {
             check_bound(&pin.pin, last, total)?;
