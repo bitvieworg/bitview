@@ -18,6 +18,7 @@ use bitview_primitives::{
     TypeIndex,
 };
 use rayon::prelude::*;
+use rustc_hash::FxHashMap;
 use vecdb::Stamp;
 
 use crate::{
@@ -31,7 +32,7 @@ use crate::{
     },
     stores::{
         DeferredH2iSpool, UtxoKey,
-        coins::{Coin, Coins, SHARDS, Script, shard_of},
+        coins::{Coin, Coins, SHARDS, Script, Shard, shard_of},
     },
 };
 
@@ -191,9 +192,7 @@ pub struct Clocks {
     pub blocks: Duration,
     pub outputs: Duration,
     pub growing: Duration,
-    /// Outputs into the coin table, then inputs out of it.
-    pub made: Duration,
-    pub spent: Duration,
+    pub coins: Duration,
     pub rows: Duration,
     /// Within `rows`, on its own thread.
     pub addresses: Duration,
@@ -277,25 +276,9 @@ impl FirstSync<'_> {
         timed(&mut clocks.growing, || {
             coins.make_room(array::from_fn(|s| blocks.iter().map(|block| block.made[s].len()).sum()));
         });
-        // All the group's outputs, then all its inputs: an output is spent once, so the order
-        // within the group changes nothing, and no input needs to know where its output was made.
-        timed(&mut clocks.made, || {
-            coins.0.par_iter_mut().enumerate().with_max_len(1).for_each(|(s, shard)| {
-                // A repeated coinbase takes the older one's place: its block starts a run.
-                for run in blocks.chunk_by(|_, block| overwritten_output(block.first.height).is_none()) {
-                    if overwritten_output(run[0].first.height).is_some() {
-                        let again: Vec<_> = run[0].made[s].iter().map(|&(key, _)| key).collect();
-                        shard.take_all(&again);
-                    }
-                    shard.insert_all(run.iter().flat_map(|block| {
-                        block.made[s].iter().map(move |&(key, coin)| (key, block.numbered(coin)))
-                    }));
-                }
-            });
-        });
-        let spent: Vec<Vec<_>> = timed(&mut clocks.spent, || {
+        let spent: Vec<Vec<_>> = timed(&mut clocks.coins, || {
             let shards = coins.0.par_iter_mut().enumerate().with_max_len(1);
-            shards.map(|(s, shard)| blocks.iter().map(|block| shard.take_all(&block.spent[s])).collect()).collect()
+            shards.map(|(s, shard)| trade(shard, s, blocks)).collect()
         });
 
         let mut spooling = Duration::ZERO;
@@ -316,6 +299,44 @@ impl FirstSync<'_> {
         spooled?;
         rows
     }
+}
+
+/// What `blocks` spend of shard `s`, by block, in the order of `spent`. All their outputs come
+/// first, then their inputs: an output is spent once, so the order within the group changes
+/// nothing. A coin the group both makes and spends never enters the table: half of them today.
+fn trade(shard: &mut Shard, s: usize, blocks: &[Block]) -> Vec<Vec<Option<Coin>>> {
+    let mut coins: Vec<_> = blocks.iter().map(|block| vec![None; block.spent[s].len()]).collect();
+    let mut wanted = FxHashMap::default();
+    wanted.reserve(coins.iter().map(Vec::len).sum());
+    for (b, block) in blocks.iter().enumerate() {
+        wanted.extend(block.spent[s].iter().enumerate().map(|(i, &key)| (key, (b, i))));
+    }
+    // A repeated coinbase takes the older one's place: its block starts a run.
+    for run in blocks.chunk_by(|_, block| overwritten_output(block.first.height).is_none()) {
+        if overwritten_output(run[0].first.height).is_some() {
+            let again: Vec<_> = run[0].made[s].iter().map(|&(key, _)| key).collect();
+            shard.take_all(&again);
+        }
+        let made = run.iter().flat_map(|block| {
+            block.made[s].iter().map(move |&(key, coin)| (key, block.numbered(coin)))
+        });
+        shard.insert_all(made.filter(|&(key, coin)| {
+            let spend = wanted.remove(&key);
+            if let Some((b, i)) = spend {
+                coins[b][i] = Some(coin);
+            }
+            spend.is_none()
+        }));
+    }
+    for (block, coins) in blocks.iter().zip(&mut coins) {
+        let older = |&(i, _): &(usize, UtxoKey)| coins[i].is_none();
+        let (at, keys): (Vec<_>, Vec<_>) =
+            block.spent[s].iter().copied().enumerate().filter(older).unzip();
+        for (i, coin) in at.into_iter().zip(shard.take_all(&keys)) {
+            coins[i] = coin;
+        }
+    }
+    coins
 }
 
 /// Whether a group of so many blocks, transactions and bytes takes no other block.
