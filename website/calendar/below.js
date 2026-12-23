@@ -1,10 +1,11 @@
 // @ts-check
 // Below the picture: the waits for a higher close, the years, the days that stand out, and one's own days.
-import { YEAR, css, inkOn, inks, mean, openHow, openYear, paint, reading, reads, SHARES, send, shade, threads, write } from "./draw.js";
-import { dark } from "./colour.js";
-import { dayMonth, indexOf, isoOf, longDate, many, shortDate, usd } from "./days.js";
+import { BORN, YEAR, css, inkOn, inks, mean, openHow, openYear, paint, reading, reads, SHARES, send, shade, threads, write } from "./draw.js";
+import { AT } from "./cloth.js";
+import { bareOn, dark } from "./colour.js";
+import { dayMonth, indexOf, isoOf, many, shortDate, usd } from "./days.js";
 import { hill } from "./last.js";
-import { keepSince, mine, since, standOut, waits, waitsBefore, waitsNow, waitsSay, word, years, yearsSay } from "./told.js";
+import { keepSince, mine, since, standOut, waits, waitsBefore, waitsNow, waitsSay, years, yearsSay } from "./told.js";
 
 /** @typedef {import("./told.js").Days} Days */
 /** @typedef {CanvasRenderingContext2D} Pen */
@@ -89,21 +90,30 @@ function ended() {
   all.forEach((y, k) => box.children[k].addEventListener("click", () => openYear(days, y.y)));
 }
 
-/** The days that stand out, each a band in its own colour; between two, every day there was, so the way down is time. */
+/** Bitcoin's story: its days, each a band in its own colour, under their years; between two, every day there was, so the way down is time. */
 async function stood() {
   try {
     const all = await standOut(days),
       gap = (/** @type {number} */ a, /** @type {number} */ b) => (b > a ? `<li class="days" style="--n:${b - a}" data-from="${a}" data-to="${b - 1}">${canvas}</li>` : "");
-    q("#days .hint").textContent = `The ${word(days.halvings.length)} times the new bitcoin in each block was halved, and the days whose record still stands. Colours show the price, as above. The thin stripes are the days between.`;
-    q("#days ol").innerHTML =
-      all
-        .map(({ i, what, text }, k) => {
-          const c = /** @type {any} */ (shade(days, i));
-          return `${gap(k ? all[k - 1].i + 1 : days.priced, i)}<li><button data-day="${i}" style="background:${css(c)};color:${css(inkOn(c))}"><b>${longDate(i)}</b> ${what}<span>${text}</span></button></li>`;
-        })
-        .join("") + gap(all[all.length - 1].i + 1, days.n);
-    for (const li of /** @type {NodeListOf<HTMLElement>} */ (document.querySelectorAll("#days .days")))
-      paint(/** @type {HTMLCanvasElement} */ (li.firstElementChild), (c, w, h) => threads(c, days, Number(li.dataset.from), Number(li.dataset.to), [0, 0, w, h], true));
+    q("#days h2").textContent = `Bitcoin’s story in ${all.length} days`;
+    q("#days .hint").textContent = "The days that changed Bitcoin or still hold a record, each in the colour of its price, as above, or grey before it had one. A close is the price at the end of a day. The thin stripes are the days between. Press a day to open it.";
+    q("#days ol").innerHTML = AT.map((strip, y) => {
+      let from = Math.max(BORN, strip[0]);
+      const end = Math.min(days.n, strip[strip.length - 1] + 1),
+        rows = all
+          .filter(({ i }) => YEAR[i] === y)
+          .map(({ i, what, text, told }) => {
+            const c = shade(days, i),
+              before = gap(from, i);
+            from = i + 1;
+            return `${before}<li><button data-day="${i}"${c ? ` style="background:${css(c)};color:${css(inkOn(c))}"` : ""}><b>${dayMonth(i)}</b> ${what}${text && `<span>${text}</span>`}${told && `<em>${told}</em>`}</button></li>`;
+          });
+      return `<li><h3>${2009 + y}</h3><ol>${rows.join("")}${gap(from, end)}</ol></li>`;
+    }).join("");
+    for (const li of /** @type {NodeListOf<HTMLElement>} */ (document.querySelectorAll("#days .days"))) {
+      const band = /** @type {HTMLCanvasElement} */ (li.firstElementChild);
+      paint(band, (c, w, h) => threads(c, days, Number(li.dataset.from), Number(li.dataset.to), [0, 0, w, h], true, bareOn(band)));
+    }
   } catch {
     q("#days .hint").textContent = "They could not be read. Load the page again to retry.";
   }

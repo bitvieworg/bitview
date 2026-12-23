@@ -74,10 +74,12 @@ const reading = /** @type {Map<string, { row: Element, into: number, wide: numbe
 const width = () => document.documentElement.clientWidth;
 let wide = width(),
   put = -1;
+/** How far down the screen a reader's row is looked for: under a day's bar and the year that stays in sight. */
+const READ = 60;
 /** Puts what was being read back at the top of the screen; `put` tells this scroll from the reader's own, so turning back finds the same row again. */
 function putBack(/** @type {{ row: Element, into: number, wide: number }} */ was) {
   const r = was.row.getBoundingClientRect();
-  scrollTo(0, Math.round(scrollY + r.top + was.into * r.height));
+  scrollTo(0, Math.round(scrollY + r.top + was.into * r.height - READ));
   put = scrollY;
   was.wide = wide;
 }
@@ -132,7 +134,8 @@ function change(/** @type {() => void} */ step, /** @type {HTMLElement | null} *
       if (r.bottom > 0 && r.top < innerHeight) cell.style.viewTransitionName = "day";
     }
   });
-  t.finished.finally(() => {
+  t.ready.catch(() => {}); // Skipped by the next press: the view has changed all the same.
+  t.finished.catch(() => {}).finally(() => {
     cell.style.viewTransitionName = "";
     cell.classList.remove("flying");
   });
@@ -296,10 +299,10 @@ addEventListener(
   () => {
     if (scrollY === put || width() !== wide || location.search !== shown) return;
     put = -1;
-    const row = document.elementFromPoint(wide / 4, OPEN.yes ? 60 : 2)?.closest("li, figure, main > section");
+    const row = document.elementFromPoint(wide * 0.7, READ)?.closest("li, figure, main > section");
     if (!row) return;
     const r = row.getBoundingClientRect();
-    reading.set(shown, { row, into: -r.top / r.height, wide });
+    reading.set(shown, { row, into: (READ - r.top) / r.height, wide });
   },
   { passive: true },
 );
