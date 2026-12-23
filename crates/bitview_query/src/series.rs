@@ -151,14 +151,20 @@ impl Query {
         match self.registry().lookup_entry(series, index) {
             SeriesEntryLookup::Found(entry) => Ok(Some(entry)),
             SeriesEntryLookup::Unsupported(indexes) => {
-                let supported = indexes
-                    .iter()
-                    .map(|index| format!("/api/series/{series}/{}", index.name()))
-                    .collect::<Vec<_>>()
-                    .join(", ");
+                let answer = self.registry().retired(series).map_or_else(
+                    || {
+                        let supported = indexes
+                            .iter()
+                            .map(|index| format!("/api/series/{series}/{}", index.name()))
+                            .collect::<Vec<_>>()
+                            .join(", ");
+                        format!("doesn't support the requested index. Try: {supported}")
+                    },
+                    str::to_owned,
+                );
                 Err(Error::SeriesUnsupportedIndex {
                     series: truncate_series_name(series.to_string()),
-                    supported,
+                    answer,
                 })
             }
             SeriesEntryLookup::Missing => Ok(None),

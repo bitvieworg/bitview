@@ -28,8 +28,8 @@ pub enum Error {
     UnsupportedType(String),
     #[error("No series specified")]
     NoSeries,
-    #[error("'{series}' doesn't support the requested index. Try: {supported}")]
-    SeriesUnsupportedIndex { series: String, supported: String },
+    #[error("'{series}' {answer}")]
+    SeriesUnsupportedIndex { series: String, answer: String },
     #[error(
         "Request weight {requested} exceeds maximum {max}: ask for at most {max_rows} rows of \
          this, with start, end or limit, or use a coarser index where it has one"

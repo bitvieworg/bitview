@@ -4,7 +4,7 @@ use std::{
     sync::Arc,
 };
 
-use bitview_catalog::{SeriesAlias, TreeNode};
+use bitview_catalog::{Retired, SeriesAlias, TreeNode};
 use bitview_plugin::PluginSet;
 use bitview_primitives::{Accumulation, Index, SeriesName};
 use bitview_traversable::Traversable;
@@ -57,6 +57,8 @@ pub struct SeriesRegistry<'a> {
     aliases: FxHashMap<Box<str>, &'a str>,
     /// Every alias, its path from the catalog's root.
     alias_places: Vec<SeriesAlias>,
+    /// What each retired id or period answers, by the id asked for (see [`Retired`]).
+    retired: FxHashMap<Box<str>, Box<str>>,
 }
 
 impl<'a> SeriesRegistry<'a> {
@@ -76,6 +78,7 @@ impl<'a> SeriesRegistry<'a> {
         };
         let mut metadata = Vec::new();
         let mut aliases = Vec::new();
+        let mut retired = Vec::new();
         plugins.for_each_plugin(&mut |plugin| {
             // Hidden vecs too: a series served through a view over one, a running total's say, is stored in its table.
             plugin.for_each_exportable(&mut |vec| builder.tables.extend(vec.region_names()));
@@ -91,9 +94,12 @@ impl<'a> SeriesRegistry<'a> {
                 }
                 alias
             }));
+            retired.extend(plugin.retired());
         });
 
-        Self::finish_build(builder, catalog, metadata, aliases)
+        let mut registry = Self::finish_build(builder, catalog, metadata, aliases);
+        registry.retired = registry.retired_answers(&retired);
+        registry
     }
 
     fn finish_build(
@@ -301,7 +307,33 @@ impl<'a> SeriesRegistry<'a> {
             alias_places: (alias_places.into_iter())
                 .filter(|alias| !alias.path.is_empty())
                 .collect(),
+            retired: FxHashMap::default(),
         }
+    }
+
+    /// Each retired id's answer, checked: what it says to ask for instead is served.
+    fn retired_answers(&self, retired: &[Retired]) -> FxHashMap<Box<str>, Box<str>> {
+        let mut answers = FxHashMap::default();
+        for entry in retired {
+            let name = entry.name.as_str();
+            for (_, series, index) in &entry.instead {
+                debug_assert!(
+                    self.series(series).is_some_and(|series| series.indexes().any(|at| at == *index)),
+                    "retired series {name} names {series} by {}, which isn't served",
+                    index.name()
+                );
+            }
+            let earlier = answers.insert(Box::from(name), entry.answer().into_boxed_str());
+            debug_assert!(earlier.is_none(), "retired series {name} is declared twice");
+        }
+        answers
+    }
+
+    /// What became of a released id, or of a series' periods (asked by an alias too), the words
+    /// after it: `None` for any other name.
+    pub(crate) fn retired(&self, name: &str) -> Option<&str> {
+        let name = self.canonical(name).unwrap_or(name);
+        self.retired.get(name).map(AsRef::as_ref)
     }
 
     /// Each alias's id with its target's, checked: an alias is one step from a served series. Its
