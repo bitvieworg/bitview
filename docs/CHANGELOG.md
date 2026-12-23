@@ -538,15 +538,16 @@ period is gone).
   figure is right, since it is all the proof of work of the 30 days divided by their length, where the old one averaged
   a figure per block and so let days with more blocks count for more, and it now matches the 30-day means of
   mempool.space's and blockchain.com's daily hash rates within 0.03% (over the last 124 and 25 days).
-  - The averages over a week, two months and a year follow the same rule: 865.1 to 867.5 EH/s, 993.0 to 982.0 and 974.5
-    to 965.9 at the same block. Since block 400,000 the four were 0.45 to 0.75% too high on average, and a week up to 12%
-    off (November 2017). Each pool's `hashrate_1w`, `_1m` and `_1y` move with them, and so do Studio's Hash ribbons,
-    which said the opposite on 59 of 3,954 days.
+  - The averages over a week, two months and a year (`hashrate_sma_{1w,2m,1y}`) follow the same rule: 865.1 to 867.5
+    EH/s, 993.0 to 982.0 and 974.5 to 965.9 at the same block. Since block 400,000 the four were 0.45 to 0.75% too high
+    on average, and a week up to 12% off (November 2017). Each pool's (`pool_{slug}_hashrate_{1w,1m,1y}`) move with
+    them, and so do Studio's Hash ribbons, which said the opposite on 59 of 3,954 days.
   - An average is null until the chain is as old as its window: a week from block 46, a year from block 32,880. It
     divided what there was by the number of blocks.
-  - `hashrate`, `difficulty_hashrate` and the hash rates under `/api/v1/mining/` are 0.0015% higher, `hash_price`,
-    `hash_value` and their lows as much lower: a unit of difficulty counts for 2^48 / 65,535 hashes, as in Bitcoin Core
-    and `block_work`, not 2^32.
+  - `hashrate`, `difficulty_hashrate`, each pool's `pool_{slug}_hashrate_24h` and the hash rates under
+    `/api/v1/mining/` are 0.0015% higher, `hash_price`, `hash_value` and their lows (`{hash_price,hash_value}_atl`) as
+    much lower: a unit of difficulty counts for 2^48 / 65,535 hashes, as in Bitcoin Core and `block_work`, not 2^32. The
+    rebounds from those lows (`{hash_price,hash_value}_rebound`) differ by rounding only.
 - `hashrate_ath` and `hashrate_drawdown` follow the 7-day average, `hashrate_sma_1w`. They followed the 24-hour
   estimate, a count of the blocks found in a day, which strays from the network's rate by 8% on a typical day (one
   standard deviation) and by 13% or more one day in ten, so the high marked a lucky day: 1,365.6 EH/s on
