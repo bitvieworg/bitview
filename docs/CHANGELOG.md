@@ -229,6 +229,8 @@ All notable changes to Bitview will be documented in this file.
   exposed; each address type's too) say in their first sentence that a daily or longer total counts an address once for
   every block it was active in, not unique addresses. No value changes. "daily active addresses" and "unique active
   addresses" find `active_address_count`.
+- MCP: `search` and `fetch` title a series with what its number is and whose. `age_10y_to_12y_awake_supply` was titled "Coins
+  last moved 10 to 12 years ago.", which reads as all of those coins, not their awake part.
 - `price` says how close its estimates are to exchange prices, for a block and for a day's close.
 - The statistics of a block's transactions (`tx_fee_median`, `tx_vsize_max`, `tx_effective_fee_rate_p90` and 18 more) say
   first that by day or longer they are the last block's, not the whole period's. No value changes.
