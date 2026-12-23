@@ -404,7 +404,8 @@
       .cases + p { margin-top: 24px; }
       .said { display: block; background: var(--term); color: var(--term-ink); border-radius: 10px; padding: 10px 12px; margin: 0 0 8px; font-size: 13px; line-height: 1.55; white-space: pre-wrap; overflow-wrap: anywhere; }
       /* (A flag is never split at its hyphens.) */
-      .said span { white-space: nowrap; }
+      .command { white-space: normal; }
+      :is(.said, .command) span { white-space: nowrap; }
       section .said { color: var(--term-ink); }
       footer { height: 96px; }
       /* Its share card (scripts/home.mjs sets data-card): its name and the two commands. */
@@ -579,7 +580,7 @@
           <li><b>Bitcoin Core</b>, synced, on mainnet, with <code>server=1</code> in <code>bitcoin.conf</code> and its <code>blk*.dat</code> files complete from the first block: not pruned. Bitview reads those files itself, so they must be on this machine. On Linux, run <code>bitviewd</code> as the user Bitcoin Core runs as: Core keeps its files closed to others.</li>
           <li><b>Room on disk:</b> <span id="room">…</span> for Bitview, what the server showing you this page holds today, and <span id="work">…</span> more for its work files the first time, beside Bitcoin Core’s own <span id="core">blocks</span>, and room for both to grow.</li>
           <li><b>16 GB of memory</b> recommended for the first sync.</li>
-          <li><b>Rust</b>, from <a href="https://rustup.rs">rustup.rs</a>. The first command updates it, then builds the latest release tuned to this machine’s processor. On Linux, install a C compiler and Git first: on Debian or Ubuntu, <code>sudo apt install build-essential git</code>.</li>
+          <li><b>Rust</b>, from <a href="https://rustup.rs">rustup.rs</a>. The first command updates it, then builds the latest release tuned to this machine’s processor. On Linux, install a C compiler and Git first: on Debian or Ubuntu, <code class="command">sudo apt install <span>build-essential</span> git</code>.</li>
         </ul>
       </section>
       <section id="what-it-costs">
