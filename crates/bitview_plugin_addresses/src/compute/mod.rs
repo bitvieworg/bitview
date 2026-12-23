@@ -18,7 +18,10 @@ impl ComputePlugin for Vecs {
     compute_items!(Dependencies, db);
 
     fn compute_state(&mut self, deps: Dependencies<'_>, context: UpdateContext<'_>) -> Result<()> {
-        self.discard_unpublished_state();
+        debug_assert!(
+            self.unpublished_state.is_none(),
+            "every update writes the state it staged; one that fails ends the process"
+        );
         let version = deps.version();
         let Dependencies {
             indexer,

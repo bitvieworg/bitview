@@ -131,8 +131,8 @@ pub trait AnyStoredVec: AnyVec {
             return Ok(false);
         }
         self.mut_header().update_computed_version(version);
-        // Even when it looks empty: a pending truncation hides rows still on disk, and only the
-        // reset's empty baseline keeps a cancel from bringing them back under the new version.
+        // Even when it looks empty: a pending truncation hides rows still on disk, and only a reset
+        // keeps a rollback from bringing them back under the new version.
         self.any_reset()?;
         Ok(true)
     }

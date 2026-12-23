@@ -473,7 +473,6 @@ pub fn process_chunk(
     let last_height = Height::from(next - 1);
     let _lock = exit.lock();
     let finished = tail && next == end_usize;
-    // A failure before the state is written leaves its changed buffers for the next update to discard.
     let unpublished = vecs.unpublished_state.insert(UnpublishedState {
         stamp: Stamp::from(last_height),
         with_changes: tail,

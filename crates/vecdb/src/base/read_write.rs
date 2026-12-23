@@ -19,8 +19,7 @@ pub struct ReadWriteBaseVec<I, T> {
     pub saved_stamped_changes: u16,
     /// See [`crate::ImportOptions::with_unread_updates`].
     pub unread_updates: bool,
-    /// A rollback's or a reset's state is not written yet: unsaved changes cancel back to it
-    /// (`previous_stored_len` and the previous pushed values), not to the disk.
+    /// A rollback's or a reset's state is not written yet: the vec is dirty, even with nothing pushed.
     pub unwritten_baseline: bool,
     /// Sorted stamps of the change files, once listed: `None` until then or after an error.
     pub(super) change_stamps: Mutex<Option<Vec<Stamp>>>,
@@ -164,7 +163,7 @@ where
         index < stored_len
     }
 
-    /// Empties the vec until written: unsaved changes cancel back to empty, never to the rows
+    /// Empties the vec until written, its change files with it: no rollback brings back the rows
     /// still on disk (a version reset must not resurrect them).
     pub fn reset_base(&mut self) -> Result<()> {
         self.header.check_writable()?;
@@ -175,19 +174,6 @@ where
         self.read_only.header.update_stamp(Stamp::default());
         self.forget_change_files();
         remove_changes_with::<I>(&self.db(), &self.name)
-    }
-
-    /// Drops unsaved changes: back to an unwritten rollback's or reset's state, else to the
-    /// `written_len` rows on disk.
-    pub fn reset_unsaved_base(&mut self, written_len: usize) {
-        self.header.assert_writable();
-        if self.unwritten_baseline {
-            self.pushed.restore();
-            self.read_only.stored_len.set(self.previous_stored_len);
-        } else {
-            self.pushed.current.clear();
-            self.read_only.stored_len.set(written_len);
-        }
     }
 }
 

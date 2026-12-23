@@ -248,10 +248,6 @@ impl<T: PcoVecValue> WritableVec<Height, T> for StoredSeries<T> {
         self.height.reset()
     }
 
-    fn reset_unsaved(&mut self) {
-        self.height.reset_unsaved();
-    }
-
     fn is_dirty(&self) -> bool {
         self.height.is_dirty()
     }

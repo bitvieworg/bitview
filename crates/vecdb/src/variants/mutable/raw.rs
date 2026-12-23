@@ -16,8 +16,6 @@ pub trait MutableRawVec: StoredVec + ImportableVec {
     fn reader_len(reader: &Self::Reader) -> usize;
     fn read_stored(reader: &Self::Reader, index: usize) -> Self::T;
     fn rollback_len(&self) -> usize;
-    /// See [`crate::ReadWriteBaseVec::unwritten_baseline`].
-    fn unwritten_baseline(&self) -> bool;
     fn pushed_mut(&mut self) -> &mut Vec<Self::T>;
     fn reserve_pushed(&mut self, additional: usize);
     fn write_updates(&mut self, updated: BTreeMap<usize, Self::T>, unread: bool) -> Result<()>;

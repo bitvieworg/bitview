@@ -129,17 +129,6 @@ macro_rules! impl_read_write_storage {
                 guard.finish(result)
             }
 
-            /// Drops pushed values and a pending truncation: back to the written state, or to an
-            /// unwritten rollback's or reset's.
-            fn reset_unsaved(&mut self) {
-                self.with_cache_update(0, |this| {
-                    let written_len = $crate::AnyStoredVec::real_stored_len(this);
-                    this.base.reset_unsaved_base(written_len);
-                    Ok(())
-                })
-                .expect("resetting unsaved state cannot fail");
-            }
-
             fn is_dirty(&self) -> bool {
                 self.base.unwritten_baseline
                     || !self.base.pushed().is_empty()

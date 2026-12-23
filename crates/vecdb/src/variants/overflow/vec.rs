@@ -219,9 +219,8 @@ where
         self.visible_len.set(self.compact.stored_len());
     }
 
-    /// After both halves rolled back or dropped their unsaved changes: the pushed values follow
-    /// the compact half's (a rollback may restore rows past its stored length), readers see the
-    /// stored length.
+    /// After both halves rolled back: the pushed values follow the compact half's (a rollback may
+    /// restore rows past its stored length), readers see the stored length.
     fn restore_pushed(&mut self) {
         let stored_len = self.compact.stored_len();
         let holes = self.compact.holes();
@@ -479,15 +478,6 @@ where
         self.pushed = Vec::new();
         self.visible_len.set(0);
         write_guard.finish(Ok(()))
-    }
-
-    fn reset_unsaved(&mut self) {
-        self.header().assert_writable();
-        let gate = Arc::clone(&self.gate);
-        let _guard = gate.write();
-        self.overflow.reset_unsaved();
-        self.compact.reset_unsaved();
-        self.restore_pushed();
     }
 
     fn is_dirty(&self) -> bool {
