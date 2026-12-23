@@ -91,8 +91,17 @@ bitcoindir = "/path/to/.bitcoin"
 
 All fields are optional. See `bitviewd -h` for the full list.
 
-While Bitview waits for Bitcoin Core, it reads this file again every five seconds: a correction
-needs no restart, except of `serverbind` and `serverport`.
+Bitcoin Core is looked for as set here and, where nothing is set, in its usual folder and at its
+usual port. If it isn't there, or its blocks aren't, what isn't set is taken from Bitcoin Core's
+own settings: the folder chosen in its Mac app, and `datadir`, `blocksdir`, `rpcport`,
+`rpccookiefile`, `rpcuser` and `rpcpassword` in the `bitcoin.conf` of its folder (with `rpcconnect`
+set they aren't read: that Bitcoin Core may be on another machine). What it was told on its command
+line, set here too. (`blocksdir` here is the folder that holds the `blk*.dat` files: the `blocks`
+folder inside Bitcoin Core's `-blocksdir`.)
+
+Until Bitcoin Core is found and synced, with its login and its files, both files are read again every
+five seconds: a correction needs no restart, except of `serverbind` and `serverport`. From then on it
+does.
 
 ## Several servers behind one URL
 

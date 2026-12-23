@@ -370,6 +370,7 @@ impl Config {
             "    {}",
             gray("bitcoindir = \"/path/to/.bitcoin\"")
         );
+        println!("    Where that finds no Bitcoin Core, what isn't set is taken from its own settings: bitcoin.conf, its Mac app");
     }
 
     fn read(path: &Path) -> io::Result<Self> {
@@ -391,10 +392,10 @@ impl Config {
         })
     }
 
-    /// Node connection settings, with `~` expanded.
-    fn connect_args(&self) -> ConnectArgs {
+    /// How to reach the node: as set, with `~` expanded, then with what Bitcoin Core was told itself.
+    fn connect_args(&self) -> [ConnectArgs; 2] {
         let path = |value: &Option<String>| value.as_deref().map(expand_home);
-        ConnectArgs {
+        let set = ConnectArgs {
             bitcoindir: path(&self.bitcoindir),
             blocksdir: path(&self.blocksdir),
             rpcconnect: self.rpcconnect.clone(),
@@ -402,7 +403,8 @@ impl Config {
             rpccookiefile: path(&self.rpccookiefile),
             rpcuser: self.rpcuser.clone(),
             rpcpassword: self.rpcpassword.clone(),
-        }
+        };
+        [set.clone(), set.with_core_settings()]
     }
 
     /// The data directory, made if missing: `bitviewdir`, else `~/.bitview` with the chain's
@@ -431,9 +433,12 @@ impl Config {
     }
 
     /// The log's folder where the port names the chain, before the node is asked anything: its answer
-    /// can take days. With a custom port, [`Self::connect`] opens the log.
+    /// can take days. With a custom port, or another chain in `bitcoin.conf`, [`Self::connect`] opens the log.
     pub fn logs_path(&self) -> Result<Option<PathBuf>> {
-        self.connect_args().chain().map(|chain| self.logs_in(chain.subdir)).transpose()
+        let [set, core] = self.connect_args().map(|args| args.chain());
+        set.filter(|set| core.is_some_and(|core| core.network == set.network))
+            .map(|chain| self.logs_in(chain.subdir))
+            .transpose()
     }
 
     /// Names a setting that is accepted and does nothing.
@@ -448,13 +453,22 @@ impl Config {
         (self.serverbind.unwrap_or(DEFAULT_BIND), self.serverport.unwrap_or_default())
     }
 
-    /// Everything a runner needs, or what is missing right now: a node that answers, its login and its blocks. Logs to
-    /// the chain's folder once the node has named its chain.
+    /// Everything a runner needs, or what is missing right now: a node that answers, its login and its blocks. As set
+    /// first, so that no `bitcoin.conf` changes what works without it.
     pub fn connect(&self) -> Result<RunConfig> {
-        let connect_args = self.connect_args();
+        let [set, core] = self.connect_args();
+        match self.connect_with(&set) {
+            // (One that is there and not ready is found.)
+            Err(error) if set != core && !matches!(error, Error::NodeNotReady(_)) => self.connect_with(&core),
+            tried => tried,
+        }
+    }
+
+    /// Logs to the chain's folder once the node has named its chain.
+    fn connect_with(&self, connect_args: &ConnectArgs) -> Result<RunConfig> {
         let client = connect_args.client()?;
         log_to(&self.logs_in(client.chain()?.subdir)?)?;
-        let reader = Reader::connect(&connect_args, &client)?;
+        let reader = Reader::connect(connect_args, &client)?;
         let data_path = self.data_path(reader.chain().subdir)?;
         let (bind, port) = self.address();
         Ok(RunConfig {

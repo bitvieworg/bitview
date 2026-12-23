@@ -23,7 +23,7 @@ All notable changes to Bitview will be documented in this file.
   now waits for `/health` to answer 200, and so does a load balancer that passed over a server whose port was closed.
 - A start that lacks something waits for it, and no longer ends with an error: Bitcoin Core isn't there, its login is
   missing or refused, it is pruned, its files are elsewhere or closed, the address in `serverbind` isn't up yet. Every
-  five seconds it reads `config.toml` again and looks again, so a correction needs no restart
+  five seconds it reads `config.toml` and `bitcoin.conf` again and looks again, so a correction needs no restart
   (except of `serverbind` and `serverport`). A `config.toml` it can't read when it starts, a port that is taken or a
   second `bitviewd` on the same data still ends it.
 - `blk` and `mmpl` say why and end where Bitcoin Core isn't there, or still loads, when they start: with a login, they
@@ -172,6 +172,10 @@ All notable changes to Bitview will be documented in this file.
   machine has been since the first years' small blocks. It begins after about 40 seconds, later on a slower machine; on
   six first syncs recorded on three Macs it was within 10% while it read the chain. The line every 100 blocks is gone
   from a first sync (`LOG=debug` keeps it).
+- `bitviewd` finds Bitcoin Core on another port, on another disk or with a login of its own without being told. It looks
+  where it did before; if no node or no blocks are there, what its own settings leave out comes from `bitcoin.conf`
+  (`datadir`, `blocksdir`, `rpcport`, `rpccookiefile`, `rpcuser`, `rpcpassword`) and from the folder chosen in Bitcoin
+  Core's Mac app.
 
 ### Performance
 
