@@ -9,7 +9,7 @@ use rayon::prelude::*;
 use vecdb::{AnyStoredVec, Stamp};
 
 use crate::{
-    Vecs,
+    AddressVecs, Vecs,
     addr::Stable,
     state::{AddrStates, BalanceTables, MinimalRealizedState, RealizedOps},
 };
@@ -89,7 +89,7 @@ impl Vecs {
         Ok(())
     }
 
-    /// Every height-indexed vec the block loop writes: all the members' and bands' stored vecs,
+    /// Every height-indexed vec the block loop writes: all the members' and bands' vecs,
     /// the root's exposure and the direct reuse total.
     pub(crate) fn loop_vecs_mut(&mut self) -> impl ParallelIterator<Item = &mut dyn AnyStoredVec> {
         let Self {
@@ -103,7 +103,7 @@ impl Vecs {
         let (zero, bands) = balances.bands.split_mut();
         rayon::iter::once(&mut **all)
             .chain(types.par_iter_mut())
-            .flat_map_iter(|member| member.iter_any_stored_mut())
+            .flat_map_iter(AddressVecs::block_vecs_mut)
             .chain(
                 bands
                     .into_par_iter()

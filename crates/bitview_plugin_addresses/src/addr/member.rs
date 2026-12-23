@@ -1,24 +1,46 @@
-use bitview_cohort::Vintage;
+use bitview_cohort::{AddressTypeId, Vintage};
 use bitview_distribution::families::{CountWithDeltas, Supply};
+use bitview_plugin::Retired;
 use bitview_plugin_mappings::Vecs as MappingsVecs;
-use bitview_primitives::{Count, PartsPerMillion32};
-use bitview_traversable::{AtLastBlock, RunningTotal, State, Traversable};
+use bitview_primitives::{Count, Index, PartsPerMillion32};
+use bitview_traversable::{AtLastBlock, RunningTotal, State, Traversable, Whole};
 use bitview_vecs::{
-    CachedSeries, CumulativeSource, LazyFlow, LazyIndexedVec, LazyPerBlock,
-    LazyPercentCumulativeRolling, LazyPercentPerBlock, LazyRollingSumsFromHeight,
-    LazyWindowStartVec, PerBlockCumulativeAverage, PerBlockCumulativeRolling, Resolutions,
-    import_cached,
+    CachedSeries, CumulativeSource, DayVec, LazyFlow, LazyIndexedVec, LazyPerBlock,
+    LazyPercentCumulativeRolling, LazyPercentPerBlock, LazyPreviousDeltaVec,
+    LazyRollingAvgsFromHeight, LazyRollingSumsFromHeight, LazyWindowStartVec, OpenPeriods,
+    PerBlockCumulative, PerBlockCumulativeRolling, Resolutions, import_cached,
     ops::Quotient, shapes::Windows,
 };
 use bitview_error::Result;
 use bitview_primitives::{Bitcoin, Cents, Dollars, Height, Sats, Version};
-use derive_more::{Deref, DerefMut};
 use vecdb::{
-    BinaryTransform, Database, Ident, ReadableBoxedVec, ReadableCloneableVec, ReadableVec, Rw,
-    StorageMode, WritableVec,
+    AnyStoredVec, BinaryTransform, Database, Ident, PrintableIndex, ReadableBoxedVec, ReadableCloneableVec, ReadableVec,
+    Rw, StorageMode, WritableVec,
 };
 
 use super::{BlockActivityCounts, MemberState, ReuseState, YearSats};
+use crate::days::KINDS;
+
+/// The periods of the kinds without a day's own count, served until they were seen to count an
+/// address once for every block it was in.
+pub fn retired() -> Vec<Retired> {
+    let types = AddressTypeId::ALL.iter().map(|id| format!("{}_", id.key()));
+    std::iter::once(String::new())
+        .chain(types)
+        .flat_map(|prefix| {
+            ["reactivated", "active_reused", "active_respent", "active_exposed"]
+                .map(|kind| format!("{prefix}{kind}_address_count"))
+        })
+        .map(|count| Retired {
+            name: count.clone(),
+            what: "is by block only: added up over a longer period, an address used in three blocks would count three times",
+            instead: vec![
+                ("the average per block", format!("{count}_avg_24h"), Index::Day1),
+                ("each block's own", count, Index::Height),
+            ],
+        })
+        .collect()
+}
 
 pub struct ImportContext<'a> {
     pub db: &'a Database,
@@ -26,6 +48,7 @@ pub struct ImportContext<'a> {
     pub mappings: &'a MappingsVecs,
     pub windows: &'a Windows<&'a LazyWindowStartVec>,
     pub spot: &'a ReadableBoxedVec<Height, Cents>,
+    pub open_periods: &'a OpenPeriods,
 }
 
 /// One address type's series, or every type's together (the root). A type's ids start with
@@ -107,12 +130,29 @@ pub struct NewAddressCount {
     pub sum: LazyRollingSumsFromHeight<Count>,
 }
 
-/// Different addresses counted in each block, then added up over blocks. A measure's lead ends
-/// at "in each block," and runs on into this one, so each says what a longer total counts.
-#[derive(Deref, DerefMut, Traversable)]
-pub struct AddressesPerBlock<M: StorageMode = Rw> {
-    #[traversable(flatten, lead = "so a daily or longer total counts an address once for every such block and isn't a number of unique addresses.")]
-    count: PerBlockCumulativeAverage<Count, M>,
+/// Different addresses counted in each block, their average per block, and the blocks' counts added
+/// up. A kind that a day's blocks give again (`day1`) has the day's own count too.
+#[derive(Traversable)]
+#[traversable(client = "AddressCount")]
+pub struct AddressCount<M: StorageMode = Rw> {
+    #[traversable(accumulation = Level, unit = "A number of different addresses.")]
+    block: BlockAndDay<M>,
+    #[traversable(
+        flatten,
+        lead = "Each block's count added up: an address active in ten blocks counts ten times."
+    )]
+    running: PerBlockCumulative<Count, M>,
+    #[traversable(lead = "Each block's count added up: an address active in ten blocks counts ten times.")]
+    sum: LazyRollingSumsFromHeight<Count>,
+    avg: LazyRollingAvgsFromHeight<Count>,
+}
+
+#[derive(Traversable)]
+#[traversable(merge)]
+struct BlockAndDay<M: StorageMode = Rw> {
+    height: LazyPreviousDeltaVec<Height, Count>,
+    #[traversable(flatten)]
+    day1: Option<M::Stored<DayVec<Count, Whole>>>,
 }
 
 #[derive(Traversable)]
@@ -122,24 +162,23 @@ pub struct ActivityVecs<M: StorageMode = Rw> {
     /// represented block while holding no unspent outputs immediately before
     /// that receive was applied (an address holding only zero-value outputs
     /// is not reactivated).
-    #[traversable(lead = "Reactivated addresses: how many emptied addresses received bitcoin again in each block,")]
-    pub reactivated: AddressesPerBlock<M>,
-    /// Distinct addresses with at least one output spent in the represented block, zero-value
-    /// outputs included.
-    #[traversable(lead = "Sending addresses: how many addresses spent bitcoin in each block,")]
-    pub sending: AddressesPerBlock<M>,
-    /// Distinct addresses that received at least one output in the represented block,
-    /// zero-value outputs included.
-    #[traversable(lead = "Receiving addresses: how many addresses received bitcoin in each block,")]
-    pub receiving: AddressesPerBlock<M>,
-    /// Distinct addresses that both spent and received outputs in the
-    /// represented block.
-    #[traversable(lead = "Sending and receiving addresses: how many addresses both spent and received in each block,")]
-    pub bidirectional: AddressesPerBlock<M>,
-    /// Distinct addresses active in the represented block: sending plus
+    #[traversable(lead = "Reactivated addresses: how many emptied addresses received bitcoin again in the block.")]
+    pub reactivated: AddressCount<M>,
+    /// An address counts once in the block or day, however many of its outputs, zero-value ones
+    /// included, were spent.
+    #[traversable(lead = "Sending addresses: how many different addresses were spent from, in the block or over the whole day.")]
+    pub sending: AddressCount<M>,
+    /// An address counts once in the block or day, however many outputs, zero-value ones and
+    /// change included, paid it.
+    #[traversable(lead = "Receiving addresses: how many different addresses were paid, in the block or over the whole day.")]
+    pub receiving: AddressCount<M>,
+    /// By day, the payment and the spend can be in different blocks.
+    #[traversable(lead = "Sending and receiving addresses: how many different addresses were both paid and spent from, in the block or over the whole day.")]
+    pub bidirectional: AddressCount<M>,
+    /// An address counts once in the block or day, however often it was used: sending plus
     /// receiving minus bidirectional addresses.
-    #[traversable(lead = "Active addresses: how many addresses sent or received bitcoin in each block,")]
-    pub active: AddressesPerBlock<M>,
+    #[traversable(lead = "Active addresses: how many different addresses were paid or spent from, in the block or over the whole day.")]
+    pub active: AddressCount<M>,
 }
 
 #[derive(Clone, Traversable)]
@@ -200,10 +239,9 @@ pub struct ReuseEvents<M: StorageMode = Rw> {
     /// inputs the addresses spent; undefined (null) when there are none.
     #[traversable(lead = "Coins spent from a kind of address:")]
     pub inputs: EventCount<M>,
-    /// Distinct active addresses meeting that condition after their block's
-    /// events, and their share of active addresses, counted per block (an
-    /// address active in two blocks counts twice); the share is undefined (null) without active
-    /// addresses.
+    /// Active addresses meeting that condition after their block's events, and their share of
+    /// active addresses, each block's added up (an address active in two blocks counts twice in
+    /// the share); the share is undefined (null) without active addresses.
     pub active: ActiveEvents<M>,
 }
 
@@ -219,8 +257,8 @@ pub struct EventCount<M: StorageMode = Rw> {
 #[derive(Traversable)]
 #[traversable(client = "EventCount")]
 pub struct ActiveEvents<M: StorageMode = Rw> {
-    #[traversable(lead = "Active addresses of a kind: how many addresses of one kind sent or received bitcoin in each block,")]
-    pub count: AddressesPerBlock<M>,
+    #[traversable(lead = "Active addresses of a kind: how many different addresses of one kind were paid or spent from in the block.")]
+    pub count: AddressCount<M>,
     #[traversable(lead = "Active addresses of a kind, share: the share of active addresses that are of one kind, counted block by block.")]
     pub share: LazyPercentCumulativeRolling<PartsPerMillion32>,
 }
@@ -328,6 +366,12 @@ impl AddressVecs {
         })
     }
 
+    /// Every stored vec by block: the whole days' counts, by day, are written on their own.
+    pub fn block_vecs_mut(&mut self) -> impl Iterator<Item = &mut dyn AnyStoredVec> {
+        self.iter_any_stored_mut()
+            .filter(|vec| vec.index_type_name() == <Height as PrintableIndex>::to_string())
+    }
+
     #[inline(always)]
     pub fn push(&mut self, state: &MemberState) {
         self.funded.push(Count::from(state.funded));
@@ -406,43 +450,87 @@ impl NewAddressCount {
     }
 }
 
-impl AddressesPerBlock {
-    fn import(ctx: &ImportContext<'_>, name: &str, version: Version) -> Result<Self> {
-        let count =
-            PerBlockCumulativeAverage::import(ctx.db, name, version, ctx.mappings, ctx.windows)?;
-        Ok(Self { count })
+impl AddressCount {
+    fn import(ctx: &ImportContext<'_>, name: &str, version: Version, by_day: bool) -> Result<Self> {
+        let running_version = version + Version::TWO;
+        let running = PerBlockCumulative::import(ctx.db, name, running_version, ctx.mappings)?;
+        let source = running.cumulative_source();
+        let sum = LazyRollingSumsFromHeight::new(
+            &format!("{name}_sum"),
+            running_version,
+            source,
+            ctx.windows,
+            ctx.mappings,
+        );
+        let avg = LazyRollingAvgsFromHeight::new(
+            &format!("{name}_avg"),
+            running_version,
+            source,
+            ctx.windows,
+            ctx.mappings,
+        );
+        let block = BlockAndDay {
+            height: LazyPreviousDeltaVec::new(name, version, source),
+            day1: by_day
+                .then(|| DayVec::import(ctx.db, name, version, ctx.open_periods))
+                .transpose()?,
+        };
+        Ok(Self {
+            block,
+            running,
+            sum,
+            avg,
+        })
     }
 }
 
 impl ActivityVecs {
     fn import(ctx: &ImportContext<'_>, prefix: &str) -> Result<Self> {
-        let import = |kind: &str| {
-            AddressesPerBlock::import(
+        let import = |kind: &str, by_day| {
+            AddressCount::import(
                 ctx,
                 &format!("{prefix}{kind}_address_count"),
                 ctx.version + Version::TWO,
+                by_day,
             )
         };
         Ok(Self {
-            reactivated: import("reactivated")?,
-            sending: import("sending")?,
-            receiving: import("receiving")?,
-            bidirectional: import("bidirectional")?,
-            active: import("active")?,
+            // Whether an address was empty when paid can't be read again from the day's blocks.
+            reactivated: import("reactivated", false)?,
+            sending: import("sending", true)?,
+            receiving: import("receiving", true)?,
+            bidirectional: import("bidirectional", true)?,
+            active: import("active", true)?,
         })
+    }
+
+    /// The day's own counts: sending, receiving, both and either.
+    pub fn days_mut(&mut self) -> [&mut DayVec<Count, Whole>; KINDS] {
+        [
+            &mut self.sending,
+            &mut self.receiving,
+            &mut self.bidirectional,
+            &mut self.active,
+        ]
+        .map(|count| count.block.day1.as_mut().expect("imported by day"))
     }
 
     #[inline(always)]
     fn push(&mut self, counts: &BlockActivityCounts) {
         self.reactivated
+            .running
             .push_block(Count::from(u64::from(counts.reactivated)));
         self.sending
+            .running
             .push_block(Count::from(u64::from(counts.sending)));
         self.receiving
+            .running
             .push_block(Count::from(u64::from(counts.receiving)));
         self.bidirectional
+            .running
             .push_block(Count::from(u64::from(counts.bidirectional)));
         self.active
+            .running
             .push_block(Count::from(u64::from(counts.active())));
     }
 }
@@ -520,16 +608,17 @@ impl ReuseVecs {
             input_count.cumulative_source(),
             inputs,
         );
-        let active_count = AddressesPerBlock::import(
+        let active_count = AddressCount::import(
             ctx,
             &name(&format!("active_{predicate}_address_count")),
             ctx.version,
+            false,
         )?;
         let active_share = event_share(
             ctx,
             &name(&format!("active_{predicate}_address_share")),
-            active_count.cumulative_source(),
-            activity.active.cumulative_source(),
+            active_count.running.cumulative_source(),
+            activity.active.running.cumulative_source(),
         );
         Ok(Self {
             count: FundedTotal::import(ctx, prefix, predicate)?,
@@ -568,7 +657,7 @@ impl ReuseVecs {
             .inputs
             .count
             .push_block(Count::from(state.input_events));
-        events.active.count.push_block(Count::from(state.active));
+        events.active.count.running.push_block(Count::from(state.active));
     }
 }
 

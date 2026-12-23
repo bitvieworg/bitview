@@ -5,7 +5,7 @@ mod sourced_data;
 mod state;
 mod state_vecs;
 
-pub use member::{AddressVecs, ImportContext, PredicateSupply, StoredCount};
+pub use member::{AddressVecs, ImportContext, PredicateSupply, StoredCount, retired};
 pub use record::{AddressState, DecodedAddrState, EmptyAddressData, FundedAddressData};
 pub(crate) use record::FundedAddressDataCompact;
 pub use shard::{SHARDS, shard_of};

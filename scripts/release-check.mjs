@@ -29,7 +29,6 @@ import { releases } from "../website/changes/changelog.js";
  */
 const KNOWN = [
   { times: 7, line: /^balance_\w+_transfer_volume_cumulative is/, why: "spending counted in the wrong balance band: deepdive/address-order" },
-  { times: 459, line: /^active_address_count by day1 is/, why: "each block's addresses added up, not the day's: lead/period-values" },
   { times: 1, line: /^GET \/health answers \.service = brk is gone/, why: "meant: the service is named bitview, said under Breaking Changes" },
 ];
 

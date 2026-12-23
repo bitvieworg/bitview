@@ -181,6 +181,7 @@ impl DefaultPlugins {
                 &price,
                 totals,
                 exposed.supply(),
+                &open_periods,
             )
         })?;
 

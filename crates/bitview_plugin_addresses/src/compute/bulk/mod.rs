@@ -9,7 +9,6 @@ use bitview_cohort::{AddressTypeId, AmountRange};
 use bitview_compute::WRITE_INTERVAL;
 use bitview_distribution::readers::ColumnReaders;
 use bitview_primitives::{AddrTypeId, ByAddrType};
-use bitview_traversable::Traversable;
 use bitview_error::Result;
 use bitview_exit::Exit;
 use bitview_primitives::{Height, Sats};
@@ -69,7 +68,7 @@ fn flush_type_vecs(type_vecs: &mut AddressVecs, exit: &Exit) -> Result<()> {
     {
         let _lock = exit.lock();
         type_vecs
-            .iter_any_stored_mut()
+            .block_vecs_mut()
             .collect::<Vec<_>>()
             .into_par_iter()
             .try_for_each(|v| v.write().map(drop))?;

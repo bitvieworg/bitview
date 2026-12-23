@@ -74,6 +74,7 @@ impl ComputePlugin for Vecs {
                 }
                 Ok(())
             },
-        )
+        )?;
+        self.compute_days(indexer, mappings, exit)
     }
 }

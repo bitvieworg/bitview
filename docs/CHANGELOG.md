@@ -102,6 +102,17 @@ All notable changes to Bitview will be documented in this file.
 A value offered for a day, a week, a month or a year is now true for it, or it isn't offered. Whoever asks for something
 that is gone reads in the error what to ask for instead.
 
+- `active_address_count`, `sending_address_count`, `receiving_address_count` and `bidirectional_address_count`, and
+  each address type's (`{type}_{active,sending,receiving,bidirectional}_address_count`), are by `day1` the number of
+  different addresses of the day. They added up the blocks' counts, so an address used in three blocks counted three
+  times: 21 December 2026 reads 599,225 active addresses, not 937,743. By block they are unchanged; the other periods are
+  gone.
+- Four other counts of different addresses made the same mistake and answer by block only:
+  `{reactivated,active_reused,active_respent,active_exposed}_address_count`, and each address type's
+  (`{type}_{reactivated,active_reused,active_respent,active_exposed}_address_count`). The averages per block of all
+  eight are unchanged, and so are their running totals and window sums, which now say what they are: each block's count
+  added up, so an address active in ten blocks counts ten times. The counts themselves have the `accumulation` `level`,
+  not `flow`: they don't add up.
 - `tx_fee_min`, `tx_fee_max`, `tx_vsize_min` and `tx_vsize_max` are the lowest and highest of all the period's
   transactions, at every period. They were the last block's alone: on 23 November 2023 the highest fee reads
   8,365,497,568 sats, not 2,269,760. A block with only its coinbase has no fee and is left out; a period without a
@@ -222,6 +233,7 @@ that is gone reads in the error what to ask for instead.
 
 ### New Features
 
+- Studio: each day's different active addresses, for all addresses and by type (Addresses, Count, Active).
 - Studio: the charts of fees, transaction sizes and fee rates show every transaction of the day, week, month or year,
   where they showed its last block's alone, and start with the median. The fee rates' lowest and highest are no longer
   drawn: they are estimates, made for one block at a time.
@@ -405,10 +417,7 @@ that is gone reads in the error what to ask for instead.
 - Series search: a word typed in full finds the series whose description holds it before the names it only starts.
   "transaction", "transaction count" and "transaction fees" answered with one mining pool, Transaction Coin Mining; they
   answer with the whole chain's series. A word typed partway ("diff") answers as before. Studio's search does the same.
-- Address activity counts (active, sending, receiving, both, reactivated, and active addresses that are reused, respent or
-  exposed; each address type's too) say in their first sentence that a daily or longer total counts an address once for
-  every block it was active in, not unique addresses. No value changes. "daily active addresses" and "unique active
-  addresses" find `active_address_count`.
+- "daily active addresses" and "unique active addresses" find `active_address_count`.
 - MCP: `search` and `fetch` title a series with what its number is and whose. `age_10y_to_12y_awake_supply` was titled "Coins
   last moved 10 to 12 years ago.", which reads as all of those coins, not their awake part.
 - `price` says how close its estimates are to exchange prices, for a block and for a day's close.

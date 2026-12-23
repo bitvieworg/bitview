@@ -40,7 +40,7 @@ impl<T> LazyRollingAvgsFromHeight<T>
 where
     T: NumericValue + JsonSchema + Quantity,
 {
-    pub(crate) fn new(
+    pub fn new(
         name: &str,
         version: Version,
         cumulative: &impl ReadableCloneableVec<Height, T>,
