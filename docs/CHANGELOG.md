@@ -103,6 +103,8 @@ All notable changes to Bitview will be documented in this file.
 - Globe is rebuilt around where each mining pool was founded: one Earth with a pin for each hundredth of the blocks, a line of
   years from now back to 2009, and under it the newest block, China and America month by month, and the largest pools ever.
   Its old addresses lead on. Gone: the pins at pools' head offices and the list of every pool.
+- Size, a new page (`/size/`): how big one bitcoin is. A dot is $10, and the rings around it grow, true to scale, to one
+  bitcoin, to all 21 million, and back down to one satoshi. Any other amount can be typed in. Live since 24 December.
 - Studio and the other pages with a chart load 4 kB less: a texture no chart drew any more came with each.
 - On Studio's price axis, the values of drawn lines, of levels and of a profile's shares no longer cover those of the
   chart's lines: all stand in one stack. The line you drag or select keeps its value at its exact height.

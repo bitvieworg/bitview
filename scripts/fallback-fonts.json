@@ -238,6 +238,20 @@
     400
    ]
   },
+  "assets/fonts/Gabarito-600.size.woff2": {
+   "sha256": "bcab5ff7ae3bec0136ead0ce6325e9221241c929fda6484e13b3caef02f4997c",
+   "weights": [
+    600,
+    600
+   ]
+  },
+  "assets/fonts/Gabarito-800.size.woff2": {
+   "sha256": "3ba1e269a16537b027168d04aecb6bc965417fee54a8b51ef972bc3785b5e94b",
+   "weights": [
+    800,
+    800
+   ]
+  },
   "assets/fonts/YoungSerif.sponsors.woff2": {
    "sha256": "3c6cf7e7e5edee7f87a97e5400a3d29417234eebe57a5cb9d7c01770b37e28eb",
    "weights": [
@@ -1957,6 +1971,53 @@
     }
    ]
   },
+  "assets/fonts/Gabarito-600.size.woff2 600 600 100 100 normal": {
+   "vertical": [
+    0.94,
+    0.26,
+    0.0
+   ],
+   "bands": [
+    {
+     "weight": [
+      600.0,
+      600.0
+     ],
+     "local": [
+      "Verdana-Bold",
+      "Verdana Bold"
+     ],
+     "size": 0.78529,
+     "glyphs": {
+      "U+25": 0.59671,
+      "U+30-39": 0.77925
+     }
+    }
+   ]
+  },
+  "assets/fonts/Gabarito-800.size.woff2 800 800 100 100 normal": {
+   "vertical": [
+    0.94,
+    0.26,
+    0.0
+   ],
+   "bands": [
+    {
+     "weight": [
+      800.0,
+      800.0
+     ],
+     "local": [
+      "Verdana-Bold",
+      "Verdana Bold"
+     ],
+     "size": 0.7958,
+     "glyphs": {
+      "U+25": 0.62816
+     }
+    }
+   ]
+  },
   "assets/fonts/YoungSerif.sponsors.woff2 400 400 100 100 normal": {
    "vertical": [
     1.046,
@@ -2186,6 +2247,8 @@
   "assets/fonts/Literata.terms.woff2 in assets/fonts/Literata.terms.woff2": "U+20-A0, U+2013-2014, U+2018-2019, U+201C-201D, U+2026",
   "assets/fonts/SpaceGrotesk-400.rate.woff2 in assets/fonts/SpaceGrotesk-400.rate.woff2 assets/fonts/SpaceGrotesk-500.rate.woff2": "U+20-A0, U+2019, U+201C-201D",
   "assets/fonts/SpaceGrotesk-500.rate.woff2 in assets/fonts/SpaceGrotesk-400.rate.woff2 assets/fonts/SpaceGrotesk-500.rate.woff2": "U+20-A0, U+2019, U+201C-201D",
+  "assets/fonts/Gabarito-600.size.woff2 in assets/fonts/Gabarito-600.size.woff2 assets/fonts/Gabarito-800.size.woff2": "U+20-A0, U+2019, U+2039-203A",
+  "assets/fonts/Gabarito-800.size.woff2 in assets/fonts/Gabarito-600.size.woff2 assets/fonts/Gabarito-800.size.woff2": "U+20-A0, U+2019, U+2039-203A",
   "assets/fonts/YoungSerif.sponsors.woff2 in assets/fonts/YoungSerif.sponsors.woff2": "U+20-AC, U+AE-FF, U+2013-2014, U+2018-2019, U+201C-201D, U+2026",
   "assets/fonts/InterVariable.core.woff2 in assets/fonts/InterVariable.core.woff2 assets/fonts/InterVariable.first.woff2 assets/fonts/InterVariable.rest.woff2": "U+20-AC, U+AE-148, U+14A-1C3, U+1C5-254, U+256-27B, U+27E-284, U+286-290, U+292-2A4, U+2A6-304, U+306-30A, U+30C, U+30F, U+313, U+315, U+31B, U+323, U+326-328, U+32C, U+337-338, U+342-343, U+346-3D7, U+3DC-3DD, U+3F0-3F6, U+3F9-3FA, U+3FC-479, U+480-49D, U+4A0-4FF, U+1D00, U+1D0D, U+1D1B, U+1D43, U+1D47-1D49, U+1D4D, U+1D4F-1D50, U+1D52, U+1D56-1D58, U+1D5B, U+1D62-1D65, U+1D9C, U+1DA0, U+1DBB, U+1DBF-200B, U+2012-2026, U+2030-2044, U+207F-20AF, U+20B1-214D, U+2153-2195, U+2202-2212, U+221A-221E, U+222B-2260, U+2264-2265, U+25A0-25AA, U+25B2-25CB, U+25CF, U+25E6, U+263C, U+2665, U+266A-266B",
   "assets/fonts/InterVariable.first.woff2 in assets/fonts/InterVariable.core.woff2 assets/fonts/InterVariable.first.woff2 assets/fonts/InterVariable.rest.woff2": "U+20-AC, U+AE-148, U+14A-1C3, U+1C5-254, U+256-27B, U+27E-284, U+286-290, U+292-2A4, U+2A6-304, U+306-30A, U+30C, U+30F, U+313, U+315, U+31B, U+323, U+326-328, U+32C, U+337-338, U+342-343, U+346-3D7, U+3DC-3DD, U+3F0-3F6, U+3F9-3FA, U+3FC-479, U+480-49D, U+4A0-4FF, U+1D00, U+1D0D, U+1D1B, U+1D43, U+1D47-1D49, U+1D4D, U+1D4F-1D50, U+1D52, U+1D56-1D58, U+1D5B, U+1D62-1D65, U+1D9C, U+1DA0, U+1DBB, U+1DBF-200B, U+2012-2026, U+2030-2044, U+207F-20AF, U+20B1-214D, U+2153-2195, U+2202-2212, U+221A-221E, U+222B-2260, U+2264-2265, U+25A0-25AA, U+25B2-25CB, U+25CF, U+25E6, U+263C, U+2665, U+266A-266B"
