@@ -2,10 +2,9 @@ use std::ops::Range;
 
 use bitview_plugin_indexer::{FIRST_V29_POLICY_HEIGHT, Indexer, InputRow};
 use bitview_primitives::{TxInIndex, TxOutIndex};
-use bitview_cpfp::{Cluster, Role, role};
+use bitview_cpfp::{ANCESTOR_MAX, Cluster, Role, compare_feerates, role};
 use bitview_error::Result;
 use bitview_primitives::{CpfpClusterTxIndex, FeeRate, OutputType, Sats, TxIndex, VSize, Weight};
-use smallvec::SmallVec;
 use vecdb::VecIndex;
 
 use super::kinds::{
@@ -264,9 +263,17 @@ pub fn is(mask: u64, bit: usize) -> bool {
 /// A block's same-block dependency components, linearized one at a time.
 #[derive(Default)]
 pub struct BlockComponents {
-    parents: Vec<SmallVec<[usize; 2]>>,
+    /// Each transaction's parents, one transaction after the other, and where its own end.
+    parents: Vec<usize>,
+    ends: Vec<usize>,
+    /// Transactions with a parent.
+    spending: u64,
+    /// The first transaction of each one's component, and its component's next one (itself: none).
     roots: Vec<usize>,
-    members: Vec<(usize, usize)>,
+    next: Vec<usize>,
+    /// By first transaction: whether one of the component pays more than a parent.
+    lifts: Vec<bool>,
+    members: Vec<usize>,
     local_index: Vec<u32>,
     chunk: Vec<usize>,
     cluster: Cluster,
@@ -303,7 +310,7 @@ impl BlockComponents {
             output_end,
             fees,
             weights,
-            |_| true,
+            0..fees.len(),
             |txs, chunk| {
                 let feerate = FeeRate::from(chunk);
                 for &tx in txs {
@@ -319,9 +326,10 @@ impl BlockComponents {
     }
 
     /// Links a block's transactions to the outputs of their own block they spend and linearizes
-    /// each dependency component holding a `wanted` one, passing each chunk's members (places in
+    /// each dependency component holding an `asked` one, passing each chunk's members (places in
     /// the block), and their fee and weight in all, to `emit`, component by component in chunk
-    /// order. A transaction with neither parents nor children in the block is in no chunk.
+    /// order. In no chunk: a transaction whose chunk pays its own feerate because none of its
+    /// component pays more than a parent, as when it has neither parents nor children.
     /// `txin_starts` and `output_starts`: each transaction's first input and output;
     /// `spent_txouts`: the block's inputs' spent outputs, from input `input_base`; `output_end`:
     /// the block's end of outputs; `weights`: what feerates are measured over.
@@ -335,7 +343,7 @@ impl BlockComponents {
         output_end: TxOutIndex,
         fees: &[Sats],
         weights: &[Weight],
-        wanted: impl Fn(usize) -> bool,
+        asked: Range<usize>,
         mut emit: impl FnMut(&[usize], (Sats, Weight)),
     ) {
         let n = fees.len();
@@ -344,82 +352,121 @@ impl BlockComponents {
         debug_assert_eq!(output_starts.len(), n);
 
         self.parents.clear();
-        self.parents.resize_with(n, SmallVec::new);
+        self.ends.clear();
+        self.spending = 0;
         self.roots.clear();
         self.roots.extend(0..n);
-        self.members.clear();
+        self.next.clear();
+        self.next.extend(0..n);
+        self.lifts.clear();
+        self.lifts.resize(n, false);
+        self.local_index.resize(n, 0);
 
+        let paid = |tx: usize| (i128::from(u64::from(fees[tx])), weights[tx]);
+        let inputs_of = |txs: Range<usize>| {
+            let first = |tx| {
+                txin_starts
+                    .get(tx)
+                    .map_or(spent_txouts.len(), |index: &TxInIndex| {
+                        index.to_usize() - input_base
+                    })
+            };
+            &spent_txouts[first(txs.start)..first(txs.end)]
+        };
+        // (A coinbase's input is past every output.)
+        let block = output_starts[0]..output_end;
+        let own =
+            output_starts[asked.start]..output_starts.get(asked.end).copied().unwrap_or(output_end);
+        if !inputs_of(asked.clone())
+            .iter()
+            .any(|spent| block.contains(spent))
+            && !spent_txouts.iter().any(|spent| own.contains(spent))
+        {
+            return;
+        }
+
+        let mut parents = Vec::new();
         for child in 0..n {
-            let mut parents: SmallVec<[usize; 2]> = Self::same_block_parents(
-                child,
-                txin_starts,
-                spent_txouts,
-                input_base,
-                output_starts,
-                output_end,
-            )
-            .collect();
+            parents.clear();
+            parents.extend(
+                inputs_of(child..child + 1)
+                    .iter()
+                    .filter(|spent| block.contains(spent))
+                    .map(|&spent| output_starts.partition_point(|&s| s <= spent) - 1),
+            );
             parents.sort_unstable();
             parents.dedup();
             for &parent in &parents {
+                self.lifts[child] |= compare_feerates(paid(child), paid(parent)).is_gt();
                 Self::union(&mut self.roots, child, parent);
             }
-            self.parents[child] = parents;
+            self.spending += u64::from(!parents.is_empty());
+            self.parents.extend_from_slice(&parents);
+            self.ends.push(self.parents.len());
         }
 
-        // Union attaches parent roots to children, so connected roots have parents.
+        // A root is its component's first transaction, so those before are settled. `local_index`
+        // holds each component's latest member meanwhile.
         for tx in 0..n {
-            if !self.parents[tx].is_empty() || self.roots[tx] != tx {
-                self.members.push((Self::root(&mut self.roots, tx), tx));
+            let root = self.roots[self.roots[tx]];
+            self.roots[tx] = root;
+            if root != tx {
+                self.next[self.local_index[root] as usize] = tx;
+                self.lifts[root] |= self.lifts[tx];
             }
+            self.local_index[root] = tx as u32;
         }
-        self.local_index.resize(n, 0);
-        self.members.sort_unstable();
 
-        let mut start = 0;
-        while start < self.members.len() {
-            let component_root = self.members[start].0;
-            let end = self.members[start..]
-                .partition_point(|&(candidate, _)| candidate == component_root)
-                + start;
-            let members = &self.members[start..end];
-            if members.iter().any(|&(_, tx)| wanted(tx)) {
-                Self::linearize_component(
-                    members,
-                    &self.parents,
-                    fees,
-                    weights,
-                    &mut self.local_index,
-                    &mut self.chunk,
-                    &mut self.cluster,
-                    &mut emit,
-                );
+        for root in 0..n {
+            if self.roots[root] != root || self.next[root] == root {
+                continue;
             }
-            start = end;
+            self.members.clear();
+            let mut tx = root;
+            loop {
+                self.members.push(tx);
+                if self.next[tx] == tx {
+                    break;
+                }
+                tx = self.next[tx];
+            }
+            // Where nobody pays more than a parent, the best order is by feerate and each is a
+            // chunk; components too large for the best order keep the one they are given.
+            if (self.lifts[root] || self.members.len() > ANCESTOR_MAX)
+                && self.members.iter().any(|tx| asked.contains(tx))
+            {
+                self.linearize_component(fees, weights, &mut emit);
+            }
         }
     }
 
-    #[allow(clippy::too_many_arguments)]
+    /// The chunks of the component in `members`.
     fn linearize_component(
-        members: &[(usize, usize)],
-        parents: &[SmallVec<[usize; 2]>],
+        &mut self,
         fees: &[Sats],
         weights: &[Weight],
-        local_index: &mut [u32],
-        chunk: &mut Vec<usize>,
-        cluster: &mut Cluster,
         emit: &mut impl FnMut(&[usize], (Sats, Weight)),
     ) {
-        for (local, &(_, tx)) in members.iter().enumerate() {
+        let Self {
+            parents,
+            ends,
+            members,
+            local_index,
+            chunk,
+            cluster,
+            ..
+        } = self;
+        for (local, &tx) in members.iter().enumerate() {
             local_index[tx] = local as u32;
         }
 
         cluster.clear();
-        for &(_, tx) in members {
+        for &tx in &*members {
+            let first = if tx == 0 { 0 } else { ends[tx - 1] };
             cluster.push(
                 fees[tx],
                 weights[tx],
-                parents[tx]
+                parents[first..ends[tx]]
                     .iter()
                     .map(|&parent| CpfpClusterTxIndex::from(local_index[parent])),
             );
@@ -427,7 +474,7 @@ impl BlockComponents {
 
         cluster.linearize(|txs, _| {
             chunk.clear();
-            chunk.extend(txs.iter().map(|&local| members[u32::from(local) as usize].1));
+            chunk.extend(txs.iter().map(|&local| members[u32::from(local) as usize]));
             let fee = chunk.iter().map(|&tx| fees[tx]).sum();
             let weight = chunk.iter().map(|&tx| weights[tx]).sum();
             emit(chunk, (fee, weight));
@@ -436,18 +483,14 @@ impl BlockComponents {
 
     /// The transactions spending an output of their own block, once computed.
     fn spending_in_block(&self) -> u64 {
-        self.parents
-            .iter()
-            .filter(|parents| !parents.is_empty())
-            .count() as u64
+        self.spending
     }
 
+    /// Joins two components under the first transaction of both.
     fn union(roots: &mut [usize], left: usize, right: usize) {
         let left = Self::root(roots, left);
         let right = Self::root(roots, right);
-        if left != right {
-            roots[right] = left;
-        }
+        roots[left.max(right)] = left.min(right);
     }
 
     fn root(roots: &mut [usize], node: usize) -> usize {
@@ -463,27 +506,5 @@ impl BlockComponents {
             current = next;
         }
         root
-    }
-
-    fn same_block_parents<'a>(
-        tx: usize,
-        txin_starts: &'a [TxInIndex],
-        spent_txouts: &'a [TxOutIndex],
-        input_base: usize,
-        output_starts: &'a [TxOutIndex],
-        output_end: TxOutIndex,
-    ) -> impl Iterator<Item = usize> + 'a {
-        let start = txin_starts[tx].to_usize() - input_base;
-        let end = txin_starts
-            .get(tx + 1)
-            .map_or(spent_txouts.len(), |index| index.to_usize() - input_base);
-        let block_first_out = output_starts[0];
-
-        spent_txouts[start..end]
-            .iter()
-            .filter(move |&&spent| {
-                spent != TxOutIndex::COINBASE && spent >= block_first_out && spent < output_end
-            })
-            .map(move |&spent| output_starts.partition_point(|&s| s <= spent) - 1)
     }
 }

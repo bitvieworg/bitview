@@ -8,5 +8,5 @@ mod tests;
 
 pub use cluster::{Cluster, served_rate};
 
-pub use linearize::compare_feerates;
+pub use linearize::{ANCESTOR_MAX, compare_feerates};
 pub use role::{Role, role};

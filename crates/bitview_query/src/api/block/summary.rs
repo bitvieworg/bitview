@@ -186,7 +186,7 @@ impl Query {
             TxOutIndex::from(outputs_end),
             &fees,
             &adjusted,
-            |tx| asked.contains(&tx),
+            asked.clone(),
             |chunk, (fee, weight)| {
                 let rate = served_rate(fee, weight);
                 for &tx in chunk.iter().filter(|&tx| asked.contains(tx)) {
