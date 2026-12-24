@@ -263,6 +263,7 @@ main.miners .panel {
     outline: none;
   }
   .lid {
+    container-type: inline-size;
     position: relative;
     display: grid;
     align-content: space-between;
@@ -284,9 +285,36 @@ main.miners .panel {
       -webkit-line-clamp: 2;
       -webkit-box-orient: vertical;
     }
+    .by {
+      min-width: 0;
+    }
+    /* (With its country under it a name has one line. The two stand a pixel past the logo's height each way: a tighter
+       line cuts the tails of g and p.) */
+    b:has(+ small) {
+      line-height: 19px;
+      -webkit-line-clamp: 1;
+    }
+    small {
+      display: block;
+      overflow: hidden;
+      color: var(--tile-soft);
+      font: 500 13px/15px var(--ui);
+      text-overflow: ellipsis;
+      white-space: nowrap;
+    }
     .logo {
       width: 30px;
       height: 30px;
+    }
+  }
+  /* (Where three cards share a narrow screen, a smaller logo leaves a pool's name its one line.) */
+  @container (width < 145px) {
+    .who {
+      gap: 6px;
+      .logo {
+        width: 24px;
+        height: 24px;
+      }
     }
   }
   .row {
