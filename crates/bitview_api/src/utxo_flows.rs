@@ -3,7 +3,7 @@ use bitview_primitives::{Bitcoin, BlockHash, Date, Height};
 use schemars::JsonSchema;
 use serde::{Deserialize, Serialize};
 
-/// Where the coins spent in blocks `first` through `last` went: which types of output they left and which they reached, the same type included, in BTC.
+/// Where the coins spent in blocks `first` through `last` went: which types of output they were spent from and which they were paid to, the same type included, in BTC.
 ///
 /// A payment of several types of input doesn't say which of them paid which output: what each type gives is shared among
 /// all that the payment pays, in proportion.

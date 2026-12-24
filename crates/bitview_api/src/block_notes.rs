@@ -11,8 +11,8 @@ pub struct BlockNotes {
     pub height: Height,
     /// How many transactions carry a note
     pub notes: usize,
-    /// Notes that mint a token: they ask for one more unit of a Runes token (Runes is a way of putting tokens on Bitcoin),
-    /// whether or not any were left
+    /// Notes that ask to mint a Runes token (Runes is a way of putting tokens on Bitcoin), whether or not the mint
+    /// succeeded
     pub rune_mint: usize,
     /// Other notes of the Runes protocol: tokens sent or created
     pub rune: usize,
