@@ -9,7 +9,7 @@ pub struct Value<S, C, B, U> {
     /// Reported in satoshis.
     #[traversable(hidden)]
     pub sats: S,
-    /// Reported in US dollars, each block's amount valued at that block's spot price (zero before
+    /// Reported in US dollars, each block's amount valued at that block's spot price (null before
     /// the first exchange price, block 74,641).
     pub usd: U,
     /// Reported in US cents; 100 cents equal one US dollar.
@@ -25,12 +25,12 @@ pub struct SpotValue<S, B, U> {
     /// Reported in satoshis.
     #[traversable(hidden)]
     pub sats: S,
-    /// Reported in US dollars: the amount at the spot price (its market cap), zero before the
+    /// Reported in US dollars: the amount at the spot price (its market cap), null before the
     /// first exchange price (block 74,641, August 2010).
     #[traversable(lead = "Market value: the bitcoin held, valued at the price of the day, in US dollars.")]
     pub usd: U,
     /// Reported in US dollars: the amount at the spot price as its market cap, the same values
-    /// as its USD series, zero before the first exchange price (block 74,641, August 2010).
+    /// as its USD series, null before the first exchange price (block 74,641, August 2010).
     // `None` where the amount is listed in dollars under its USD id only.
     #[traversable(flatten, lead = "Market cap: the bitcoin held, valued at the price of the day.")]
     pub market_cap: Option<U>,

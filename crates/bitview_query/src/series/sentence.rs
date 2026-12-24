@@ -45,6 +45,8 @@ pub struct Figure {
     /// The row is the last: the next block can still be in its period.
     is_open: bool,
     is_priced: bool,
+    /// The row ends before the price it rests on starts, or before its window is priced.
+    is_early: bool,
 }
 
 impl Query {
@@ -55,6 +57,7 @@ impl Query {
         let (is_priced, blocks) = (resolved.is_priced(), resolved.blocks());
         let (window, statistic) = (resolved.window(), resolved.statistic());
         let info = resolved.into_info();
+        let null_rows = entry.null_rows;
 
         let read = SeriesRead::new(self, vec![entry])?;
         let total = read.rows()?;
@@ -100,6 +103,7 @@ impl Query {
             blocks,
             is_open: row + 1 == total,
             is_priced,
+            is_early: row < null_rows,
         })
     }
 }
@@ -107,14 +111,13 @@ impl Query {
 impl Display for Figure {
     fn fmt(&self, f: &mut Formatter<'_>) -> fmt::Result {
         let height = usize::from(self.height);
-        let first_price = first_price_height().filter(|first| self.is_priced && height < *first);
-        // Before the first price, the API answers most of what rests on it with 0 or null.
-        let is_early = first_price.is_some() && self.parsed.as_f64().is_none_or(|value| value == 0.0);
-        let written = (!is_early && !self.parsed.is_null()).then(|| worded(&self.parsed, &self.value_type));
+        // (On a chain without a price, it never starts.)
+        let first_price = first_price_height().filter(|_| self.is_early);
+        let written = (!self.parsed.is_null()).then(|| worded(&self.parsed, &self.value_type));
         f.write_str(&self.series)?;
         match &written {
             Some((value, _)) => write!(f, " was {value}")?,
-            None => f.write_str(if is_early { " had no value yet" } else { " had no value" })?,
+            None => f.write_str(if first_price.is_some() { " had no value yet" } else { " had no value" })?,
         }
         if written.is_some()
             && let Some(statistic) = self.statistic
@@ -183,6 +186,7 @@ impl Figure {
         let over = match self.window {
             Some(Window::Days(1)) => Some("over the 24 hours to".into()),
             Some(Window::Days(days)) => Some(format!("over the {} days to", grouped(days))),
+            Some(Window::Chain) if self.is_priced => Some("in all from the first price to".into()),
             Some(Window::Chain) => Some("in all from the first block to".into()),
             None => (self.index == Index::Height && self.is_of_all_blocks()).then(|| "in".into()),
         };

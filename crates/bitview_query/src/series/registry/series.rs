@@ -58,25 +58,30 @@ impl<'a> Series<'a> {
     /// Whether its values rest on the BTC/USD price: a dollar type's do and no other's, unless its metadata says
     /// otherwise.
     pub(super) fn is_priced(&self) -> bool {
-        self.priced.unwrap_or_else(|| {
-            self.entries.iter().any(|entry| {
-                matches!(
-                    entry.vec.value_type_name(),
-                    "Dollars" | "Cents" | "CentsSigned" | "CentsFract" | "OHLCDollars" | "OHLCCents"
-                )
-            })
+        self.priced.unwrap_or_else(|| self.is_in_dollars())
+    }
+
+    fn is_in_dollars(&self) -> bool {
+        self.entries.iter().any(|entry| {
+            matches!(
+                entry.vec.value_type_name(),
+                "Dollars" | "Cents" | "CentsSigned" | "CentsFract" | "OHLCDollars" | "OHLCCents"
+            )
         })
     }
 
-    /// On a chain without a price, every value that rests on it is null, never made up from the
-    /// missing price. An index whose type has no null serves no rows.
-    pub(super) fn leave_prices_out(&mut self) {
+    /// What rests on the price is null in the rows without one, never made up from the missing
+    /// price.
+    pub(super) fn leave_unpriced_out(&mut self) {
         if !self.is_priced() {
             return;
         }
+        // A dollar value over a window is null by itself until the window is priced, to the block.
+        // Some are for sooner, on purpose: the lowest, highest and average over the priced blocks
+        // there are.
+        let window = self.window.filter(|_| !self.is_in_dollars());
         for entry in &mut self.entries {
-            entry.null_values = entry.vec.nullable();
-            entry.available &= entry.null_values;
+            entry.null_rows = bitview_vecs::unpriced_rows(entry.index, window);
         }
     }
 
@@ -95,7 +100,15 @@ impl<'a> Series<'a> {
     pub(super) fn nullable(&self) -> impl Iterator<Item = Index> + '_ {
         self.entries
             .iter()
-            .filter(|entry| entry.vec.nullable())
+            .filter(|entry| entry.vec.nullable() || entry.null_rows > 0)
+            .map(|entry| entry.index)
+    }
+
+    /// The indexes with null rows that their value type doesn't tell of.
+    pub(super) fn missing(&self) -> impl Iterator<Item = Index> + '_ {
+        self.entries
+            .iter()
+            .filter(|entry| entry.null_rows > 0 && !entry.vec.nullable())
             .map(|entry| entry.index)
     }
 

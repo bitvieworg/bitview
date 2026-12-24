@@ -2458,8 +2458,7 @@ function rescan(/** @type {ArrayLike<number>} */ values, /** @type {number} */ a
   for (let i = at; i < values.length; i++) scan.below[i + 1] = scan.below[i] + (Number.isFinite(values[i]) && values[i] < 0 ? 1 : 0);
 }
 /**
- * From the view's first value; relatively from its first non-zero one when the series stays positive across the view
- * (the price before 2010 starts at zero).
+ * From the view's first value; relatively from its first non-zero one when the series stays positive across the view.
  */
 function changeWindow(layer) {
   const range = shownSpan();

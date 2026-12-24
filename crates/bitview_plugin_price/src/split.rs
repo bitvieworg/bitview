@@ -34,7 +34,7 @@ type ExtremePrice = Price<LazyIndexes<Cents, OHLCCents>, LazyIndexes<Dollars, Ce
 #[derive(Clone, Traversable)]
 pub(crate) struct SplitPrice {
     /// Opening price for each supported period. A populated period uses its
-    /// first priced block-level price (zero before the first price, block
+    /// first priced block-level price (null before the first price, block
     /// 74,641); an empty period carries the previous close.
     #[traversable(lead = "Opening price: the price at the start of each period.", period = Start)]
     open: EndpointPrice<false>,
@@ -43,7 +43,7 @@ pub(crate) struct SplitPrice {
     #[traversable(lead = "Highest price in each period.", period = Highest)]
     high: ExtremePrice,
     /// Lowest price for each supported period. A populated period uses its
-    /// minimum priced block-level price (zero before the first price, block
+    /// minimum priced block-level price (null before the first price, block
     /// 74,641); an empty period carries the previous close.
     #[traversable(lead = "Lowest price in each period.", period = Lowest)]
     low: ExtremePrice,

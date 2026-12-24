@@ -6,7 +6,7 @@ use bitview_primitives::{CoinDays, Days};
 use bitview_traversable::Traversable;
 use bitview_vecs::{
     LazyIndexedVec, LazyPerBlockCumulativeRolling, LazyValuePerBlockCumulativeRolling,
-    LazyWindowStartVec, RollingWindows, shapes::Windows,
+    LazyWindowStartVec, RollingWindows, shapes::Windows, total_from_first_price,
 };
 use bitview_error::Result;
 use bitview_exit::Exit;
@@ -24,7 +24,9 @@ pub struct Activity<M: StorageMode = Rw> {
     #[traversable(lead = leads::TRANSFER_VOLUME)]
     pub transfer_volume: LazyValuePerBlockCumulativeRolling,
     /// Value of the outputs spent in each block whose spending price is greater than or equal to
-    /// their creation price; USD at the spending block's spot price.
+    /// their creation price; USD at the spending block's spot price. Counted from the first price
+    /// on (block 74,641): with the volume in loss, the running total is less than the whole by what
+    /// moved before.
     #[traversable(wrap = "transfer_volume", rename = "in_profit", priced)]
     #[traversable(lead = leads::TRANSFER_VOLUME_IN_PROFIT)]
     pub transfer_volume_in_profit: LazyValuePerBlockCumulativeRolling,
@@ -63,8 +65,9 @@ impl Activity {
             windows,
             mappings,
         );
-        // Every spent coin is in profit or in loss: the loss side's sats are what profit leaves.
-        // Their cents are rounded per side, so they stay stored.
+        // Every spent coin is stored in profit or in loss, before the first price in profit: the
+        // loss side's sats are what the stored profit leaves. Their cents are rounded per side,
+        // so they stay stored.
         let volume_loss_sats = LazyIndexedVec::new(
             &id.metric_name("transfer_volume_in_loss_cumulative_sats_source"),
             v,
@@ -84,7 +87,10 @@ impl Activity {
             transfer_volume_in_profit: LazyValuePerBlockCumulativeRolling::from_cumulative_sources(
                 &id.metric_name("transfer_volume_in_profit"),
                 v,
-                &c.volume_profit_sats,
+                &total_from_first_price(
+                    &id.metric_name("transfer_volume_in_profit_cumulative_sats_source"),
+                    &c.volume_profit_sats,
+                ),
                 &c.volume_profit_cents,
                 mappings,
                 windows,

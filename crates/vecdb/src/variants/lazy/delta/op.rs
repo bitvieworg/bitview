@@ -3,10 +3,11 @@
 ///
 /// `S` is the source type read from the vec, `T` the output type produced.
 pub trait DeltaOp<S, T>: Send + Sync + 'static {
-    /// The count passed to `combine`; by default the window length `h - start + 1`.
+    /// The count passed to `combine`; by default the window's length, 0 for an empty one (it
+    /// starts just past `h`).
     #[inline]
     fn count(h: usize, start: usize) -> usize {
-        h - start + 1
+        h + 1 - start
     }
 
     fn combine(current: S, before: S, count: usize) -> T;

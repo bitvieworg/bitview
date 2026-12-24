@@ -16,7 +16,7 @@ use vecdb::{Database, Rw, StorageMode};
 
 use live::LiveState;
 
-const STORAGE: PluginStorage = PluginStorage::new(PluginId::new("entry"), Version::new(5));
+const STORAGE: PluginStorage = PluginStorage::new(PluginId::new("entry"), Version::new(6));
 pub const ID: PluginId = STORAGE.id();
 
 #[derive(Traversable, Plugin)]

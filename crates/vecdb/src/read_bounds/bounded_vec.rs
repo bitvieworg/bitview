@@ -1,5 +1,5 @@
 use crate::{
-    AnyExportableVec, Error, Result, ValueWriter, Version, i64_to_usize,
+    AnyExportableVec, Result, ValueWriter, Version, i64_to_usize,
     traits::formattable::EMPTY_CSV_CELL,
 };
 
@@ -15,7 +15,8 @@ pub struct BoundedVec<'a> {
     source: &'a dyn AnyExportableVec,
     bounds: &'a ReadBounds,
     limit: usize,
-    null_values: bool,
+    null_rows: usize,
+    version: Version,
 }
 
 impl<'a> BoundedVec<'a> {
@@ -28,12 +29,16 @@ impl<'a> BoundedVec<'a> {
             source,
             bounds,
             limit,
-            null_values: false,
+            null_rows: 0,
+            version: source.version(),
         }
     }
 
-    pub fn with_null_values(mut self, null_values: bool) -> Self {
-        self.null_values = null_values;
+    /// The first `null_rows` rows read as null whatever the vector holds there, and `version` says
+    /// it for these answers.
+    pub fn with_null_rows(mut self, null_rows: usize, version: Version) -> Self {
+        self.null_rows = null_rows;
+        self.version = version;
         self
     }
 
@@ -48,7 +53,7 @@ impl<'a> BoundedVec<'a> {
     }
 
     pub fn version(&self) -> Version {
-        self.source.version()
+        self.version
     }
 
     pub fn value_type_name(&self) -> &'static str {
@@ -78,6 +83,11 @@ impl<'a> BoundedVec<'a> {
         (from.min(to), to)
     }
 
+    /// The first of rows `from..to` that isn't null by [`Self::with_null_rows`].
+    fn first_read(&self, from: usize, to: usize) -> usize {
+        self.null_rows.clamp(from, to)
+    }
+
     fn range_count(&self, from: Option<i64>, to: Option<i64>) -> usize {
         let (from, to) = self.signed_range(from, to);
         to - from
@@ -95,19 +105,24 @@ impl<'a> BoundedVec<'a> {
         buf: &mut Vec<u8>,
     ) -> Result<()> {
         let (from, to) = self.range(from, to);
-        if self.null_values {
-            buf.push(b'[');
-            for row in from..to {
-                if row > from {
-                    buf.push(b',');
-                }
-                buf.extend_from_slice(b"null");
-            }
-            buf.push(b']');
-            return Ok(());
+        let read = self.first_read(from, to);
+        let array = buf.len();
+        for _ in from..read {
+            buf.extend_from_slice(b",null");
         }
+        let values = buf.len();
         self.bounds
-            .scope(|| self.source.write_json(Some(from), Some(to), buf))
+            .scope(|| self.source.write_json(Some(read), Some(to), buf))?;
+        // The nulls and the values are one array: its bracket goes before the first null.
+        if from < read {
+            buf[array] = b'[';
+            if read < to {
+                buf[values] = b',';
+            } else {
+                buf.remove(values);
+            }
+        }
+        Ok(())
     }
 
     /// Whether [`Self::read_f64`] goes through each value's decimal.
@@ -118,21 +133,19 @@ impl<'a> BoundedVec<'a> {
     /// Rows `from..to` as numbers, `null` as NaN; `None` when the values aren't numbers.
     pub fn read_f64(&self, from: usize, to: usize) -> Result<Option<Vec<f64>>> {
         let (from, to) = self.range(Some(from), Some(to));
+        let read = self.first_read(from, to);
         let mut out = Vec::with_capacity(to - from);
-        // Null values read no row, only whether the type is a number.
-        let read_to = if self.null_values { from } else { to };
-        if !self.bounds.scope(|| self.source.read_f64(from, read_to, &mut out))? {
-            return Ok(None);
-        }
-        out.resize(to - from, f64::NAN);
-        Ok(Some(out))
+        out.resize(read - from, f64::NAN);
+        // (All null, no row is read, only whether the type is a number.)
+        let is_number = self.bounds.scope(|| self.source.read_f64(read, to, &mut out))?;
+        Ok(is_number.then_some(out))
     }
 
     pub fn write_json_value_at(&self, index: usize, buf: &mut Vec<u8>) -> Result<()> {
         if index >= self.visible_len() {
             return Ok(());
         }
-        if self.null_values {
+        if index < self.null_rows {
             buf.extend_from_slice(b"null");
             return Ok(());
         }
@@ -147,33 +160,39 @@ impl<'a> BoundedVec<'a> {
         buf: &mut Vec<u8>,
     ) -> Result<()> {
         let (from, to) = self.range(from, to);
-        if self.null_values {
-            for _ in from..to {
-                buf.extend_from_slice(EMPTY_CSV_CELL);
-                buf.push(b'\n');
-            }
-            return Ok(());
+        let read = self.first_read(from, to);
+        for _ in from..read {
+            buf.extend_from_slice(EMPTY_CSV_CELL);
+            buf.push(b'\n');
         }
         self.bounds
-            .scope(|| self.source.write_csv_column(Some(from), Some(to), buf))
+            .scope(|| self.source.write_csv_column(Some(read), Some(to), buf))
     }
 
     pub fn create_writer(&self, from: Option<i64>, to: Option<i64>) -> BoundedWriter<'a> {
         let (from, to) = self.signed_range(from, to);
-        let writer = if self.null_values {
-            Box::new(NullWriter(to - from))
+        let read = self.first_read(from, to);
+        let values = self
+            .bounds
+            .scope(|| self.source.create_writer(Some(read as i64), Some(to as i64)));
+        let writer = if from < read {
+            Box::new(NullsThen(read - from, values))
         } else {
-            self.bounds.scope(|| self.source.create_writer(Some(from as i64), Some(to as i64)))
+            values
         };
         BoundedWriter::new(writer, self.bounds)
     }
 }
 
-struct NullWriter(usize);
+/// So many nulls, each an empty cell within a row, then the values.
+struct NullsThen<'a>(usize, Box<dyn ValueWriter + 'a>);
 
-impl ValueWriter for NullWriter {
-    fn write_next(&mut self, _: &mut Vec<u8>) -> Result<()> {
-        self.0 = self.0.checked_sub(1).ok_or(Error::IteratorEnded)?;
+impl ValueWriter for NullsThen<'_> {
+    fn write_next(&mut self, buf: &mut Vec<u8>) -> Result<()> {
+        if self.0 == 0 {
+            return self.1.write_next(buf);
+        }
+        self.0 -= 1;
         Ok(())
     }
 }

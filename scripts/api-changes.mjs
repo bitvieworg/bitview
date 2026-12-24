@@ -35,21 +35,11 @@ import { releases } from "../website/changes/changelog.js";
  * @type {{ after: string, rows: [was: string, now: string, todo: string, multiply: string, note: string][], changed: [names: RegExp, note: string][] }}
  */
 const BY_HAND = {
-  after: "2026.12.2",
-  rows: [
-    ["/api/mempool/recent", "/api/mempool/recent", "check", "", "value counts the fee too; what it was is value - fee"],
-    ["/api/server/audit/{hash}", "-", "stopped", "", "/api/server/audits/{start} answers the audits of 100 blocks as text, a line each"],
-  ],
+  after: "2026.12.3",
+  rows: [],
   changed: [
-    [/^tx_((fee|vsize)_(min|max|p10|p25|median|p75|p90)|effective_fee_rate_(p10|p25|median|p75|p90))$/, "the same by block, and over a period that of all its transactions, where it was that of its last block alone"],
-    [/^(\w+_)?(active|sending|receiving|bidirectional)_address_count$/, "the same by block, and by day the number of different addresses, where an address in three blocks counted three times"],
-    [/^hashrate$/, "0.0015% higher, and over more than a day the rate of the whole period, where it was that of its last 24 hours"],
-    [/^(hashrate_sma_(1w|1m|2m|1y)|pool_\w+_hashrate_(1w|1m|1y))$/, "all the work of its window divided by the window's length, where days with more blocks counted for more (the network's is 0.45 to 0.75% lower on average since block 400,000), and empty until the chain is as old as the window"],
-    [/^hashrate_(ath|drawdown)$/, "read from the 7-day average, which is all the week's work divided by its length, where it was read from the 24-hour estimate, whose high marks a lucky day"],
-    [/^(price_(sma|ema)_\w+|mayer_multiple|pi_cycle_top(_line)?)$/, "made from daily closes, where it was made from every block's price, which weighs a day by how many blocks it had"],
-    [/(^|_)cost_basis_by_(coin|dollar)_avg_ratio$/, "divided by the exact average cost, where that was rounded to the cent (over 5% off for some until August 2011, over 0.1% until June 2013)"],
-    [/_density_in_(profit|loss)$|(^|_)(profit|loss)_0_to_10_percent_\w+$/, "split between profit and loss at the exact price, where it was split at the price rounded to four digits"],
-    [/^patoshi_(supply(_usd)?|market_cap)$/, "without the first block's 50 BTC, which can never be spent"],
+    [/^(?!age_(18m|\d+y_to_\d+y|over_15y)_)(\w+_)?transfer_volume_in_profit_cumulative$/, "counted from the first price on, in August 2010, where what moved before it counted as in profit"],
+    [/^entry_discount_(?!capital|realized_cap|(un)?realized_loss|value_destroyed|supply_in_loss|market_cap_in_loss)/, "without the coins that last moved before the first price, in August 2010, which had no price to compare"],
   ],
 };
 /** Rows that correct the record of a release already out, set at each run: one that holds them already stays as it is. @type {Row[]} */
