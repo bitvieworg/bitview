@@ -19,8 +19,8 @@ export class PointsAxis extends TimeAxis {
     this.label = label;
   }
 
-  /** @param {import("./timeline.js").Timeline} time @param {number} plot @param {import("./tags.js").Tags} page */
-  layout(time, plot, page) {
+  /** @param {import("./timeline.js").Timeline} time @param {number} plot */
+  layout(time, plot) {
     const a = Math.max(0, Math.ceil(time.from)), b = Math.min(time.length - 1, Math.floor(time.to));
     for (let j = 0, n = 1; n <= time.length; n = EVERY_NTH[++j % 3] * 10 ** Math.floor(j / 3)) {
       let k = 0, right = -Infinity, fits = true;
@@ -29,7 +29,7 @@ export class PointsAxis extends TimeAxis {
         const text = this.label(i);
         if (!text || k++ % n) continue;
         const x = time.x(i), half = this.half(text);
-        if (x < half || x + half > plot || this.covered(x, page, half)) continue;
+        if (x - half < this.inset || x + half > plot) continue;
         if (x - half < right + GAP) fits = false;
         else this.add(text, x, half), (right = x + half);
       }

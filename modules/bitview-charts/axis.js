@@ -78,6 +78,8 @@ export class TimeAxis {
      * @type {((t: number, kind: string, unit: string) => string | null) | null}
      */
     this.format = null;
+    /** Pixels at its left no label starts in: a page's margin, where its plot runs to the screen's edge. */
+    this.inset = 0;
     this.page = new Tags();
     this.halves = new Float64Array(8);
   }
@@ -146,7 +148,7 @@ export class TimeAxis {
     for (const pane of panes) for (let k = 0; k < pane.series.length; k++) if (!pane.series[k].hidden && !pane.series[k].faint) pane.series[k].timeTags?.(page.add);
     if (this.halves.length < page.count) this.halves = new Float64Array(page.count * 2);
     for (let k = 0; k < page.count; k++) (this.halves[k] = this.half(page.texts[k]) + 6), (page.at[k] = Math.min(Math.max(page.at[k], this.halves[k]), plot - this.halves[k]));
-    this.layout(time, plot, page, ahead);
+    this.layout(time, plot, ahead);
     this.#paint(theme, dpr);
   }
 
@@ -160,17 +162,11 @@ export class TimeAxis {
     return room;
   }
 
-  /** Whether a label there would touch a tag. @param {number} x @param {Tags} page @param {number} half */
-  covered(x, page, half) {
-    for (let k = 0; k < page.count; k++) if (Math.abs(page.at[k] - x) < this.halves[k] + half + 4) return true;
-    return false;
-  }
-
   /**
-   * Lays out the labels (`add`), the tags placed: what PointsAxis replaces.
-   * @param {import("./timeline.js").Timeline} time @param {number} plot @param {Tags} page @param {boolean} ahead
+   * Lays out the labels (`add`), the tags drawn over them: what PointsAxis replaces.
+   * @param {import("./timeline.js").Timeline} time @param {number} plot @param {boolean} ahead
    */
-  layout(time, plot, page, ahead) {
+  layout(time, plot, ahead) {
     if (time.length < 2) return;
     // (Time's labels, not the data's: with ahead, the room past the last point is named by the same rule; without, a
     // date there would read as one the data reaches.)
@@ -179,7 +175,7 @@ export class TimeAxis {
     const span = time.x(b) - time.x(a), perPx = (time.timeAt(b) - time.timeAt(a)) / Math.max(1, span);
     let k = 0;
     while (k < STEPS.length - 1 && STEPS[k][0] / perPx < this.#room(STEPS[k][2])) k++;
-    if (this.#row(time, plot, page, a, b, STEPS[k]) >= 2) return;
+    if (this.#row(time, plot, a, b, STEPS[k]) >= 2) return;
     // (Two dates at least, to show which way time runs: finer steps, down to the data's spacing, till a row holds two,
     // else the fullest. With one held, a row too roomy for two is skipped.)
     let best = k, most = this.drawnCount, gap = Infinity, i = a;
@@ -188,11 +184,11 @@ export class TimeAxis {
       while (i < b && gap > STEPS[k][0]) gap = Math.min(gap, time.timeAt(++i) - time.timeAt(i - 1));
       if (gap > STEPS[k][0]) break;
       this.drawnCount = 0;
-      const drawn = this.#row(time, plot, page, a, b, STEPS[k]);
+      const drawn = this.#row(time, plot, a, b, STEPS[k]);
       if (drawn >= 2) return;
       if (drawn > most) (best = k), (most = drawn);
     }
-    if (best !== k) (this.drawnCount = 0), this.#row(time, plot, page, a, b, STEPS[best]);
+    if (best !== k) (this.drawnCount = 0), this.#row(time, plot, a, b, STEPS[best]);
   }
 
   /** A label to draw, its centre at x. @param {string} text @param {number} x @param {number} half */
@@ -203,10 +199,10 @@ export class TimeAxis {
 
   /**
    * Returns how many it laid out.
-   * @param {import("./timeline.js").Timeline} time @param {number} plot @param {Tags} page
+   * @param {import("./timeline.js").Timeline} time @param {number} plot
    * @param {number} a @param {number} b @param {(typeof STEPS)[number]} step
    */
-  #row(time, plot, page, a, b, step) {
+  #row(time, plot, a, b, step) {
     const first = time.timeAt(a), end = time.timeAt(b), [seconds, size, unit] = step, label = this.labels[unit], room = this.#room(unit);
     let drawn = 0;
     civil(first);
@@ -226,7 +222,7 @@ export class TimeAxis {
         const named = calendar || unit === "day" ? t : when, words = x - last < room ? "" : this.format ? this.format(named, kindOf(named), unit) : null;
         if (words !== "") {
           const text = words ?? label(named), half = this.half(text);
-          if (x < half || x + half > plot || x - half < lastRight + 4 || this.covered(x, page, half)) { t = next; continue; }
+          if (x - half < this.inset || x + half > plot || x - half < lastRight + 4) { t = next; continue; }
           this.add(text, x, half), (last = x), (lastRight = x + half), drawn++;
         }
       }

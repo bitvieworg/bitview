@@ -75,13 +75,6 @@ const TAG = PILL;
 /** By original pane indices. @typedef {{ scale: Scale, side: number, indices: number[] }} ScaleGroup */
 
 export class Pane {
-  /** How far an axis label's digits stand above and under its line, in the font the axis writes in (a 12px label's
-   * about 4.5px): a tag whose pill reaches into them hides the label, and only then. On a linear scale labels stand
-   * EVERY (28px) apart at least, more than a pill and a label together, so a tag hides one at most, the nearest. */
-  #above = 4.5;
-  #below = 4.5;
-  #coverFont = "";
-
   /**
    * @param {{ share?: number, scale?: import("./scale.js").Look, left?: import("./scale.js").Look, format?: (v: number, step?: number) => string }} [options]
    */
@@ -178,7 +171,6 @@ export class Pane {
     this.drawnTags = [{ lines: [], at: new Float64Array(8) }, { lines: [], at: new Float64Array(8) }];
     /** Each side's lines with a tag as its axis last chose them, and the point each read. */
     this.placed = [{ lines: /** @type {Series[]} */ ([]), index: new Int32Array(8) }, { lines: /** @type {Series[]} */ ([]), index: new Int32Array(8) }];
-    this.drawnLabels = [{ at: new Float64Array(16), count: 0 }, { at: new Float64Array(16), count: 0 }];
     this.axisNeed = [0, 0];
     this.tagY = new Float64Array(8);
     this.tagPlace = new Float64Array(8);
@@ -829,7 +821,7 @@ export class Pane {
 
   /**
    * Whether a side's tags are of other lines or read other points than its axis chose: with its scale and labels the
-   * same, all that moves where the tags stand, and so which labels they leave.
+   * same, all that moves where the tags stand.
    * @param {import("./timeline.js").Timeline} time
    */
   #tagsMoved(time) {
@@ -855,67 +847,33 @@ export class Pane {
     g.font = theme.font;
     g.textBaseline = "middle";
     g.textAlign = side ? "right" : "left";
-    if (theme.font !== this.#coverFont) {
-      const digits = g.measureText("0123456789");
-      (this.#above = digits.actualBoundingBoxAscent), (this.#below = digits.actualBoundingBoxDescent), (this.#coverFont = theme.font);
-    }
-    // (A tag at a label's line hides it from `up` above the line to `down` under it.)
-    const up = TAG / 2 + this.#above, down = TAG / 2 + this.#below;
-    let need = 0;
     const count = scale.ticks(this.axisTicks), at = side ? x + width - 8 : x + 8, slot = this.#slot(scale), texts = this.tickWriters[slot] ? this.#tickTexts(slot, count) : null;
     if (this.drawnTicks[slot].length < count) this.drawnTicks[slot] = new Float64Array(this.axisTicks.length);
     this.drawnTicks[slot].set(this.axisTicks.subarray(0, count));
     this.drawnTickCounts[slot] = count;
-    const stepAt = (/** @type {number} */ v) => this.stepAt(v, scale);
-    // (Tags placed first: a label a tag reaches into is dropped.)
-    const page = this.pageTags[side], labels = this.drawnLabels[side];
+    // (Every label on its gridline, a tag over it or not: the tags, drawn after, lie on them like paper.)
+    let need = 0;
+    for (let k = 0; k < count; k++) {
+      const y = scale.own(this.axisTicks[k]);
+      if (!(y > 6 && y < this.height - 6)) continue;
+      const words = texts ? (texts[k] ?? "") : this.axisLabel(this.axisTicks[k], scale);
+      if (!words) continue;
+      g.fillText(words, at, y);
+      need = Math.max(need, g.measureText(words).width + 16);
+    }
+    this.axisNeed[side] = need;
+    const stepAt = (/** @type {number} */ v) => this.stepAt(v, scale), page = this.pageTags[side];
     (page.count = 0), (page.length = this.height);
     for (let k = 0; k < this.series.length; k++) if (!this.series[k].hidden && !this.series[k].faint) this.series[k].axisTags?.(side, page.add, scale, stepAt);
     for (let k = 0; k < page.count; k++) page.at[k] = Math.min(Math.max(page.at[k], TAG / 2), this.height - TAG / 2);
-    const fits = (/** @type {number} */ y) => y > 6 && y < this.height - 6 && !page.covers(y, up, down);
-    const tagged = (/** @type {number} */ y, /** @type {number} */ n) => {
-      // (Read after placing: #placeTags may have grown it.)
-      for (let t = 0, place = this.tagPlace; t < n; t++) if (place[t] > y - up && place[t] < y + down) return true;
-      return false;
-    };
     const tags = this.#placeTags(scale, time, side);
     const placed = this.placed[side], n = this.tagSeries.length;
     if (placed.index.length < n) placed.index = new Int32Array(n * 2);
     placed.lines.length = n;
     for (let k = 0; k < n; k++) (placed.lines[k] = this.tagSeries[k]), (placed.index[k] = this.tagIndex[k]);
-    const free = (/** @type {number} */ y) => fits(y) && !tagged(y, tags);
-    // (Each label on its gridline, or none: never moved off the line it names.)
-    if (labels.at.length < count) labels.at = new Float64Array(count * 2);
-    labels.count = 0;
-    for (let k = 0; k < count; k++) {
-      const y = scale.own(this.axisTicks[k]);
-      if (!free(y)) continue;
-      // (A tick its writer leaves blank has no label: nothing to draw, measure or keep clear of the crosshair.)
-      const words = texts ? (texts[k] ?? "") : this.axisLabel(this.axisTicks[k], scale);
-      if (!words) continue;
-      labels.at[labels.count++] = y;
-      g.fillText(words, at, y);
-      need = Math.max(need, g.measureText(words).width + 16);
-    }
-    this.axisNeed[side] = need;
     this.#tags(g, scale, time, theme, x, width, side, tags);
     for (let k = 0; k < page.count; k++) this.axisNeed[side] = Math.max(this.axisNeed[side], pill(g, page.texts[k], page.colors[k], page.inks[k], side ? x + width : x, page.at[k], side ? "right" : "left") + 4);
     if (this.separated) this.#separator(g, theme, dpr, x, x + width);
-  }
-
-  /**
-     * Labels under the crosshair's tag at `y` painted over, never past the pane.
-     * @param {CanvasRenderingContext2D} g @param {number} side @param {number} y @param {number} top @param {number} x @param {number} width @param {Theme} theme
-     */
-  cover(g, side, y, top, x, width, theme) {
-    const labels = this.drawnLabels[side], above = this.#above + 1, below = this.#below + 1;
-    g.fillStyle = theme.background;
-    for (let k = 0; k < labels.count; k++) {
-      // (Its digits, a pixel round for their edges' blend, where the tag reaches into them.)
-      if (!(y > labels.at[k] - TAG / 2 - above && y < labels.at[k] + TAG / 2 + below)) continue;
-      const from = Math.max(0, labels.at[k] - above), to = Math.min(this.height, labels.at[k] + below);
-      g.fillRect(x, top + from, width, to - from);
-    }
   }
 
   /** The scale its gridlines are drawn on, at `ticks` (`tickCount` of them, as last drawn): its right one's, unless only left series are shown. */
