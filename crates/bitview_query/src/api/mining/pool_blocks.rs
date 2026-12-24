@@ -8,7 +8,6 @@ use vecdb::ReadableVec;
 use crate::{
     Error, OptionData, Query, ResolvedBlocks, Result,
     api::{StaleBlocks, block::blocks_v1_identity},
-    check_bound,
 };
 
 /// A pool-block page resolved against one exact published chain view.
@@ -64,7 +63,7 @@ impl Query {
         let settled = before_height.is_some() && through.is_none_or(|last| chain.settles(last));
         let pin = chain.read_pin(self);
         if let Some(through) = through {
-            check_bound(&pin, through, pin.lengths().height)?;
+            self.check_clamped(&pin, through, pin.lengths().height)?;
         }
         let heights = through.map_or_else(Vec::new, |through| {
             self.plugins()

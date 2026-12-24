@@ -4,7 +4,7 @@ use bitview_primitives::{BlockHash, Height, Timestamp, TxStatus, Txid};
 use vecdb::{ReadableVec, VecIndex};
 
 use super::AdjacentRows;
-use crate::{Error, OptionData, Query, ReadPin, Result, check_bound, read_sorted};
+use crate::{Error, OptionData, Query, ReadPin, Result, read_sorted};
 
 /// An immutable block range pinned at the published safe lengths.
 pub struct ResolvedBlocks {
@@ -238,7 +238,7 @@ impl Query {
         guard: ReadPin,
     ) -> Result<ResolvedBlocks> {
         if let Some(start) = start_height {
-            check_bound(&guard, start, guard.lengths().height)?;
+            self.check_clamped(&guard, start, guard.lengths().height)?;
         }
         let (begin, end) = Self::resolve_block_range(start_height, count, guard.lengths().height);
         let anchor = end

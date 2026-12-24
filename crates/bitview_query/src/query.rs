@@ -12,6 +12,8 @@ use std::{
 use arc_swap::ArcSwap;
 use arc_swap::ArcSwapOption;
 use bitview_plugin_indexer::Indexer;
+#[cfg(feature = "full-api")]
+use bitview_plugin_indexer::SafeLengths;
 use bitview_api::SyncStatus;
 use bitview_mempool::ReadOnlyMempool;
 #[cfg(feature = "full-api")]
@@ -29,6 +31,7 @@ use crate::{
 use crate::{
     PublicationCache, ReadPin,
     api::{P2pkKeys, StaleBlocks},
+    check_bound,
 };
 
 /// Read-only queries whose resolved chain views pin the published prefix.
@@ -255,8 +258,19 @@ impl Query {
     /// [`Self::check_present`] while the node has blocks past `pin`: what the last block answers rightly at the tip, with
     /// or without a mempool.
     #[cfg(feature = "full-api")]
-    pub(crate) fn check_caught_up(&self, pin: &ReadPin) -> Result<()> {
+    pub(crate) fn check_caught_up(&self, pin: &SafeLengths) -> Result<()> {
         if self.is_behind(pin.lengths().height) { self.check_present() } else { Ok(()) }
+    }
+
+    /// [`check_bound`] for a list or a value that ends at the last published one when `index` lies past `bound`: right at
+    /// the tip, but short while blocks up to `index` may be missing, so there [`Self::check_caught_up`] too.
+    #[cfg(feature = "full-api")]
+    pub(crate) fn check_clamped<T: PartialOrd>(&self, pin: &SafeLengths, index: T, bound: T) -> Result<()> {
+        if index < bound {
+            return Ok(());
+        }
+        check_bound(pin, index, bound)?;
+        self.check_caught_up(pin)
     }
 
     /// The error for a day, block or transaction the published chain doesn't hold: until [`Self::check_present`] passes, the
