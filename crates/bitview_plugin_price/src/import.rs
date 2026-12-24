@@ -14,7 +14,7 @@ impl Vecs {
     pub fn import(context: ImportContext<'_>, mappings: &MappingsVecs) -> Result<Self> {
         let db = STORAGE.open_database(context, 100_000)?;
         let version = STORAGE.schema_version();
-        let spot = Price::import(&db, "price", version, mappings)?;
+        let spot = Price::import_windowed(&db, "price", version, mappings)?;
         let prices = spot.cents.height.read_only_boxed_clone();
         let ohlc = OhlcPrice::new("price_ohlc", version, mappings, &prices);
         let split = SplitPrice::new("price", version, mappings, &prices, &ohlc);

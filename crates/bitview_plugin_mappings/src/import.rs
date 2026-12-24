@@ -1,6 +1,6 @@
 use bitview_plugin::ImportContext;
 use bitview_plugin_indexer::Indexer;
-use bitview_vecs::{BlockTimes, IndexSources, LazyPreviousDeltaVec, shapes::PerResolution};
+use bitview_vecs::{BlockTimes, IndexSources, LazyPreviousDeltaVec, Midnights, shapes::PerResolution};
 use bitview_error::Result;
 use bitview_primitives::{DifficultyEpoch, HalvingEpoch, Height, Timestamp, Version};
 use vecdb::{Budgeted, ImportableVec, IndexVec, PcoVec, ReadableCloneableVec};
@@ -31,6 +31,7 @@ impl Vecs {
         let monotonic_source = monotonic.read_only_boxed_clone();
         let block_times = BlockTimes::default();
         block_times.update(&monotonic_source, Height::ZERO);
+        let midnights = Midnights::new(&block_times);
         let lookback = LookbackVecs::new(version, &monotonic_source, &block_times);
         let epoch_source = IndexVec::new(
             "difficulty_epoch",
@@ -134,6 +135,7 @@ impl Vecs {
                 halving_epoch: halving.first_height.clone(),
                 difficulty_epoch: epoch.first_height.clone(),
             },
+            midnights: midnights.starts(),
         };
         let timestamp = Timestamps::new(
             version,
@@ -171,6 +173,7 @@ impl Vecs {
             txout_index,
             timestamp,
             block_times,
+            midnights,
             lookback,
             db,
         };

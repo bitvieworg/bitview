@@ -30,19 +30,36 @@ impl<W: AtLastBlock> ValuePerBlock<W> {
         indexes: &IndexSources,
     ) -> Result<Self> {
         let sats = PerBlock::import(db, &format!("{name}_sats"), version, indexes)?;
-
-        let btc = LazyPerBlock::from_resolutions::<Convert>(name, version, &sats);
-
         let cents = PerBlock::import(db, &format!("{name}_cents"), version, indexes)?;
+        Ok(Self::from_stored(name, version, sats, cents))
+    }
 
+    /// [`Self::import`] for a series trailing windows are made from ([`crate::import_windowed`]).
+    pub(crate) fn import_windowed(
+        db: &Database,
+        name: &str,
+        version: Version,
+        indexes: &IndexSources,
+    ) -> Result<Self> {
+        let sats = PerBlock::import_windowed(db, &format!("{name}_sats"), version, indexes)?;
+        let cents = PerBlock::import_windowed(db, &format!("{name}_cents"), version, indexes)?;
+        Ok(Self::from_stored(name, version, sats, cents))
+    }
+
+    fn from_stored(
+        name: &str,
+        version: Version,
+        sats: PerBlock<Sats, W>,
+        cents: PerBlock<Cents, W>,
+    ) -> Self {
+        let btc = LazyPerBlock::from_resolutions::<Convert>(name, version, &sats);
         let usd =
             LazyPerBlock::from_resolutions::<Convert>(&format!("{name}_usd"), version, &cents);
-
-        Ok(Self {
+        Self {
             btc,
             sats,
             usd,
             cents,
-        })
+        }
     }
 }

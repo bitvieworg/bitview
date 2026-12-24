@@ -689,7 +689,7 @@ impl ComputePluginSet for DefaultPlugins {
         );
         addresses?;
         outputs?;
-        // What the update's writes held back until it was published (a day's closes).
+        // What the update's writes held back until it was published (a midnight's rows).
         let start = Instant::now();
         let mut wrote = false;
         for vec in self.iter_any_stored_mut() {

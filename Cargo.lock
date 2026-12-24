@@ -1336,6 +1336,7 @@ dependencies = [
  "rangeindex",
  "rayon",
  "schemars",
+ "tracing",
  "vecdb",
 ]
 

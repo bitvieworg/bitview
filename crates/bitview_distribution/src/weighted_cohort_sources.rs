@@ -1,7 +1,7 @@
 use bitview_cohort::{AgeAggregate, AgeAggregateId};
 use bitview_compute::WeightedCohortState;
 use bitview_traversable::Traversable;
-use bitview_vecs::{BY_DOLLAR_RATIO_VERSION, CachedSeries, IndexSources, import_cached};
+use bitview_vecs::{BY_DOLLAR_RATIO_VERSION, CachedSeries, IndexSources, import_cached, import_windowed};
 use bitview_error::Result;
 use bitview_primitives::{Cents, PriceRatio, Sats, Version};
 use vecdb::{Database, PcoVecValue, Rw, StorageMode, WritableVec};
@@ -56,14 +56,19 @@ impl WeightedCohortSources {
     ) -> Result<Self> {
         let side = |metric: &str| format!("{weighted}_{metric}");
         Ok(Self {
-            weighted_supply: import_aggregate(db, &side("supply_sats"), version, indexes)?,
+            weighted_supply: import_windowed_aggregate(
+                db,
+                &side("supply_sats"),
+                version,
+                indexes,
+            )?,
             weighted_supply_in_loss: import_aggregate(
                 db,
                 &side("supply_in_loss_sats"),
                 version,
                 indexes,
             )?,
-            weighted_realized_cap: import_aggregate(
+            weighted_realized_cap: import_windowed_aggregate(
                 db,
                 &side("realized_cap_cents"),
                 version,
@@ -148,4 +153,14 @@ fn import_aggregate<T: PcoVecValue>(
     indexes: &IndexSources,
 ) -> Result<AgeAggregate<CachedSeries<T>>> {
     AgeAggregate::try_from_fn(|id| import_cached(db, &id.metric_name(metric), version, indexes))
+}
+
+/// [`import_aggregate`] for a metric trailing windows are made from.
+fn import_windowed_aggregate<T: PcoVecValue>(
+    db: &Database,
+    metric: &str,
+    version: Version,
+    indexes: &IndexSources,
+) -> Result<AgeAggregate<CachedSeries<T>>> {
+    AgeAggregate::try_from_fn(|id| import_windowed(db, &id.metric_name(metric), version, indexes))
 }

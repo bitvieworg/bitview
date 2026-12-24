@@ -32,7 +32,7 @@ use bitview_primitives::{
     Month3, Month6, TxInIndex, TxOutIndex, Week1, Year1, Year10,
 };
 use bitview_traversable::Traversable;
-use bitview_vecs::{BlockTimes, IndexSources};
+use bitview_vecs::{BlockTimes, IndexSources, Midnights};
 use bitview_primitives::{Height, OutputType, TxIndex, Version};
 use vecdb::{Database, Rw, StorageMode};
 
@@ -98,6 +98,7 @@ pub struct Vecs<M: StorageMode = Rw> {
     txout_index: IdentityVecs<TxOutIndex, OutputType>,
     pub timestamp: Timestamps<M>,
     block_times: M::WriteOnly<BlockTimes>,
+    midnights: M::WriteOnly<Midnights>,
     // First block height inside each trailing duration (from the monotonic timestamps):
     // window starts for other plugins, not a public series.
     #[traversable(hidden)]

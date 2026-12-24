@@ -60,6 +60,13 @@ impl<I: Copy + Into<usize>, V> RangeMap<I, V> {
         self.first_indexes
             .partition_point(|&first| first.into() < len)
     }
+
+    /// Number of ranges whose last index is known in a source of `len` indexes: those it reaches
+    /// but the last, as a range ends where the next one starts.
+    #[inline]
+    pub fn closed(&self, len: usize) -> usize {
+        self.reached(len).saturating_sub(1)
+    }
 }
 
 impl<I: Ord + Copy, V> RangeMap<I, V> {

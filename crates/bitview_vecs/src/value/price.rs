@@ -25,8 +25,24 @@ impl Price<PerBlock<Cents, State>> {
         indexes: &IndexSources,
     ) -> Result<Self> {
         let cents = PerBlock::import(db, &format!("{name}_cents"), version, indexes)?;
+        Ok(Self::from_stored(name, version, cents))
+    }
+
+    /// [`Self::import`] for a price whose changes over trailing windows are served
+    /// ([`crate::import_windowed`]).
+    pub fn import_windowed(
+        db: &Database,
+        name: &str,
+        version: Version,
+        indexes: &IndexSources,
+    ) -> Result<Self> {
+        let cents = PerBlock::import_windowed(db, &format!("{name}_cents"), version, indexes)?;
+        Ok(Self::from_stored(name, version, cents))
+    }
+
+    fn from_stored(name: &str, version: Version, cents: PerBlock<Cents, State>) -> Self {
         let usd = LazyPerBlock::from_resolutions::<Convert>(name, version, &cents);
-        Ok(Self { usd, cents })
+        Self { usd, cents }
     }
 }
 

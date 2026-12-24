@@ -7,7 +7,7 @@ use bitview_plugin::{
 };
 use bitview_plugin_mappings::Vecs as MappingsVecs;
 use bitview_traversable::Traversable;
-use bitview_vecs::{CachedSeries, import_cached};
+use bitview_vecs::{CachedSeries, import_windowed};
 use bitview_error::Result;
 use bitview_primitives::{Height, Sats, Version};
 use vecdb::{ComputeVec, Database, Rw, StorageMode};
@@ -40,7 +40,7 @@ impl Vecs {
     pub fn import(context: ImportContext<'_>, mappings: &MappingsVecs) -> Result<Self> {
         let db = STORAGE.open_database(context, 100_000)?;
         let this = Self {
-            supply: import_cached(
+            supply: import_windowed(
                 &db,
                 "exposed_supply_sats",
                 STORAGE.schema_version(),

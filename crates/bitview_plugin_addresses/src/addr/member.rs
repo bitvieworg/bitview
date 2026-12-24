@@ -9,7 +9,7 @@ use bitview_vecs::{
     CachedSeries, CumulativeSource, DayVec, LazyFlow, LazyIndexedVec, LazyPerBlock,
     LazyPercentCumulativeRolling, LazyPercentPerBlock, LazyPreviousDeltaVec,
     LazyRollingAvgsFromHeight, LazyRollingSumsFromHeight, LazyWindowStartVec, OpenPeriods,
-    PerBlockCumulativeRolling, Resolutions, import_cached,
+    PerBlockCumulativeRolling, Resolutions, import_cached, import_windowed,
     ops::Quotient, shapes::Windows,
 };
 use bitview_error::Result;
@@ -318,7 +318,7 @@ impl AddressVecs {
     pub fn import(ctx: &ImportContext<'_>, prefix: &str) -> Result<Self> {
         let name = |metric: &str| format!("{prefix}{metric}");
         let count_version = ctx.version + Version::ONE;
-        let supply = import_cached(
+        let supply = import_windowed(
             ctx.db,
             &name("address_supply_sats"),
             count_version,
@@ -343,7 +343,10 @@ impl AddressVecs {
             ctx.mappings,
             ctx.windows,
         )?;
-        let empty = StoredCount::import(ctx, &name("empty_address_count"), count_version)?;
+        // The total, whose windows are the new addresses, is this count and the funded one.
+        let empty_name = name("empty_address_count");
+        let empty = import_windowed(ctx.db, &empty_name, count_version, ctx.mappings)?;
+        let empty = StoredCount::from_stored(ctx, &empty_name, count_version, empty);
         let total_name = name("total_address_count");
         let total_source = LazyIndexedVec::new(
             &format!("{total_name}_source"),
@@ -470,8 +473,17 @@ impl AddressVecs {
 impl<W: AtLastBlock> StoredCount<W> {
     pub(crate) fn import(ctx: &ImportContext<'_>, name: &str, version: Version) -> Result<Self> {
         let stored = import_cached(ctx.db, name, version, ctx.mappings)?;
+        Ok(Self::from_stored(ctx, name, version, stored))
+    }
+
+    fn from_stored(
+        ctx: &ImportContext<'_>,
+        name: &str,
+        version: Version,
+        stored: CachedSeries<Count>,
+    ) -> Self {
         let value = LazyPerBlock::from_height_source::<Ident>(name, version, &stored, ctx.mappings);
-        Ok(Self { value, stored })
+        Self { value, stored }
     }
 
     #[inline(always)]

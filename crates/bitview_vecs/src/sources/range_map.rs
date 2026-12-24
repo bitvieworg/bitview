@@ -33,6 +33,12 @@ impl<I: VecIndex, T: VecValue> RangeMapVec<I, T> {
         }
     }
 
+    /// The map itself, for a reader of its ranges alone.
+    #[inline]
+    pub(crate) fn shared(&self) -> SharedRangeMap<T, I> {
+        self.mapping.clone()
+    }
+
     /// The latest published map; load it once per read.
     #[inline]
     pub fn load(&self) -> Guard<Arc<RangeMap<T, I>>> {

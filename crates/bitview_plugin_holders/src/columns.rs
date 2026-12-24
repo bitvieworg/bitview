@@ -1,7 +1,7 @@
 use bitview_cohort::AgeAggregateId;
 use bitview_primitives::{CoinDays, Count};
 use bitview_traversable::Traversable;
-use bitview_vecs::{BY_DOLLAR_RATIO_VERSION, CachedSeries, IndexSources, import_cached};
+use bitview_vecs::{BY_DOLLAR_RATIO_VERSION, CachedSeries, IndexSources, import_cached, import_windowed};
 use bitview_error::Result;
 use bitview_primitives::{Cents, PriceRatio, Sats, Version};
 use vecdb::{Database, Rw, StorageMode, WritableVec};
@@ -41,64 +41,64 @@ impl Columns {
         indexes: &IndexSources,
     ) -> Result<Self> {
         Ok(Self {
-            supply: import_cached(db, &id.metric_name("supply_sats"), version, indexes)?,
-            count: import_cached(db, &id.metric_name("utxo_count"), version, indexes)?,
-            spent_count: import_cached(
+            supply: import_windowed(db, &id.metric_name("supply_sats"), version, indexes)?,
+            count: import_windowed(db, &id.metric_name("utxo_count"), version, indexes)?,
+            spent_count: import_windowed(
                 db,
                 &id.metric_name("spent_utxo_count_cumulative"),
                 version,
                 indexes,
             )?,
-            volume_sats: import_cached(
+            volume_sats: import_windowed(
                 db,
                 &id.metric_name("transfer_volume_cumulative_sats"),
                 version,
                 indexes,
             )?,
-            volume_cents: import_cached(
+            volume_cents: import_windowed(
                 db,
                 &id.metric_name("transfer_volume_cumulative_cents"),
                 version,
                 indexes,
             )?,
-            volume_profit_sats: import_cached(
+            volume_profit_sats: import_windowed(
                 db,
                 &id.metric_name("transfer_volume_in_profit_cumulative_sats"),
                 version,
                 indexes,
             )?,
-            volume_profit_cents: import_cached(
+            volume_profit_cents: import_windowed(
                 db,
                 &id.metric_name("transfer_volume_in_profit_cumulative_cents"),
                 version,
                 indexes,
             )?,
-            volume_loss_cents: import_cached(
+            volume_loss_cents: import_windowed(
                 db,
                 &id.metric_name("transfer_volume_in_loss_cumulative_cents"),
                 version,
                 indexes,
             )?,
-            cdd: import_cached(
+            cdd: import_windowed(
                 db,
                 &id.metric_name("coindays_destroyed_cumulative"),
                 version,
                 indexes,
             )?,
-            cap: import_cached(db, &id.metric_name("realized_cap_cents"), version, indexes)?,
-            profit: import_cached(
+            cap: import_windowed(db, &id.metric_name("realized_cap_cents"), version, indexes)?,
+            profit: import_windowed(
                 db,
                 &id.metric_name("realized_profit_cumulative_cents"),
                 version + Version::ONE,
                 indexes,
             )?,
-            loss: import_cached(
+            loss: import_windowed(
                 db,
                 &id.metric_name("realized_loss_cumulative_cents"),
                 version + Version::ONE,
                 indexes,
             )?,
-            value_destroyed: import_cached(
+            value_destroyed: import_windowed(
                 db,
                 &id.metric_name("value_destroyed_cumulative_cents"),
                 version,
@@ -140,7 +140,7 @@ impl Columns {
                 version + BY_DOLLAR_RATIO_VERSION,
                 indexes,
             )?,
-            peak_regret: import_cached(
+            peak_regret: import_windowed(
                 db,
                 &id.metric_name("realized_peak_regret_cumulative_cents"),
                 version + Version::ONE,

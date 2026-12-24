@@ -848,7 +848,8 @@ fn build_where_clause(generics: &Generics, traversed_types: &[&Type]) -> ProcMac
 
 /// The fields' vecs, collected into one `Vec`: compiles faster than iterator chains (boxed or
 /// not) and keeps each node's iterator small, as deep trees need. These walks only serve
-/// startup, the catalog and exports. A single field passes through unchanged.
+/// startup, the catalog, exports and what waits for a block to be published. A single field passes
+/// through unchanged.
 fn collect_iters(
     fields: &[&FieldModel],
     method: &str,
