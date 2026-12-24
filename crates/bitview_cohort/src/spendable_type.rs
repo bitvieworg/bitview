@@ -4,7 +4,7 @@ use bitview_primitives::OutputType;
 use schemars::JsonSchema;
 use serde::{Deserialize, Serialize};
 
-use super::{CohortId, CohortName};
+use super::CohortId;
 
 impl SpendableTypeId {
     /// `None` for OP_RETURN, the one type that is unspendable as a whole.
@@ -28,18 +28,7 @@ impl SpendableTypeId {
     /// The type's member key, the word its series ids build on (`p2pk_output_count`,
     /// `empty_script_output_count`, `empty_script_supply`).
     pub const fn key(self) -> &'static str {
-        match self {
-            Self::P2PK => "p2pk",
-            Self::P2PKH => "p2pkh",
-            Self::P2MS => "p2ms",
-            Self::P2SH => "p2sh",
-            Self::P2WPKH => "p2wpkh",
-            Self::P2WSH => "p2wsh",
-            Self::P2TR => "p2tr",
-            Self::P2A => "p2a",
-            Self::EmptyScript => "empty_script",
-            Self::UnknownScript => "unknown_script",
-        }
+        self.select(&SPENDABLE_TYPE_NAMES).id
     }
 
     pub const fn cohort(self) -> CohortId {
@@ -47,69 +36,36 @@ impl SpendableTypeId {
     }
 }
 
-pub const SPENDABLE_TYPE_NAMES: SpendableType<CohortName> = SpendableType {
-    p2pk: CohortName::new("p2pk", "P2PK", "Pay to Public Key"),
-    p2pkh: CohortName::new("p2pkh", "P2PKH", "Pay to Public Key Hash"),
-    p2ms: CohortName::new("p2ms", "P2MS", "Pay to Multisig"),
-    p2sh: CohortName::new("p2sh", "P2SH", "Pay to Script Hash"),
-    p2wpkh: CohortName::new("p2wpkh", "P2WPKH", "Pay to Witness Public Key Hash"),
-    p2wsh: CohortName::new("p2wsh", "P2WSH", "Pay to Witness Script Hash"),
-    p2tr: CohortName::new("p2tr", "P2TR", "Pay to Taproot"),
-    p2a: CohortName::new("p2a", "P2A", "Pay to Anchor"),
-    empty_script: CohortName::new("empty_script", "Empty", "Empty Script"),
-    unknown_script: CohortName::new("unknown_script", "Unknown", "Unknown Script"),
-};
-
-#[derive(Default, Clone, Debug, Serialize, Deserialize, JsonSchema)]
-#[cfg_attr(feature = "storage", derive(Traversable))]
-#[cfg_attr(feature = "storage", traversable(choice = "Kind of output", opens = p2wpkh))]
-pub struct SpendableType<T> {
-    /// Uses pay-to-public-key outputs, with a 33- or 65-byte key.
-    #[cfg_attr(feature = "storage", traversable(lead = "Pay-to-public-key (P2PK) outputs, the oldest kind.", choice = SPENDABLE_TYPE_NAMES.p2pk.short))]
-    pub(crate) p2pk: T,
-    /// Uses pay-to-public-key-hash outputs.
-    #[cfg_attr(feature = "storage", traversable(lead = "Pay-to-public-key-hash (P2PKH) outputs: legacy addresses, starting with 1.", choice = SPENDABLE_TYPE_NAMES.p2pkh.short))]
-    pub(crate) p2pkh: T,
-    /// Uses bare pay-to-multisig outputs.
-    #[cfg_attr(feature = "storage", traversable(lead = bitview_primitives::leads::P2MS_OUTPUTS, choice = SPENDABLE_TYPE_NAMES.p2ms.short))]
-    pub(crate) p2ms: T,
-    /// Uses pay-to-script-hash outputs.
-    #[cfg_attr(feature = "storage", traversable(lead = "Pay-to-script-hash (P2SH) outputs: addresses starting with 3.", choice = SPENDABLE_TYPE_NAMES.p2sh.short))]
-    pub(crate) p2sh: T,
-    /// Uses version-0 pay-to-witness-public-key-hash outputs.
-    #[cfg_attr(feature = "storage", traversable(lead = "SegWit pay-to-witness-public-key-hash (P2WPKH) outputs: addresses starting with bc1q.", choice = SPENDABLE_TYPE_NAMES.p2wpkh.short))]
-    pub(crate) p2wpkh: T,
-    /// Uses version-0 pay-to-witness-script-hash outputs.
-    #[cfg_attr(feature = "storage", traversable(lead = "SegWit pay-to-witness-script-hash (P2WSH) outputs: long addresses starting with bc1q.", choice = SPENDABLE_TYPE_NAMES.p2wsh.short))]
-    pub(crate) p2wsh: T,
-    /// Uses pay-to-Taproot outputs.
-    #[cfg_attr(feature = "storage", traversable(lead = "Taproot (P2TR) outputs: addresses starting with bc1p.", choice = SPENDABLE_TYPE_NAMES.p2tr.short))]
-    pub(crate) p2tr: T,
-    /// Uses pay-to-Anchor outputs.
-    #[cfg_attr(feature = "storage", traversable(lead = "Pay-to-anchor (P2A) outputs, which let a transaction's fee be raised later.", choice = SPENDABLE_TYPE_NAMES.p2a.short))]
-    pub(crate) p2a: T,
-    /// Uses outputs with an empty locking script.
-    #[cfg_attr(feature = "storage", traversable(lead = bitview_primitives::leads::EMPTY_SCRIPT_OUTPUTS, choice = SPENDABLE_TYPE_NAMES.empty_script.short))]
-    pub(crate) empty_script: T,
-    /// Uses outputs that do not match another recognized locking-script type.
-    #[cfg_attr(feature = "storage", traversable(lead = bitview_primitives::leads::UNKNOWN_SCRIPT_OUTPUTS, choice = SPENDABLE_TYPE_NAMES.unknown_script.short))]
-    pub(crate) unknown_script: T,
-}
-
 // Spendable output types as analytics count them: P2PK is one type whatever its key's size
 // (the indexer stores 33- and 65-byte keys apart).
-define_cohort_id!(SpendableTypeId for SpendableType {
-    P2PK => p2pk,
-    P2PKH => p2pkh,
-    P2MS => p2ms,
-    P2SH => p2sh,
-    P2WPKH => p2wpkh,
-    P2WSH => p2wsh,
-    P2TR => p2tr,
-    P2A => p2a,
-    EmptyScript => empty_script,
-    UnknownScript => unknown_script,
-});
+cohort_table! {
+    #[derive(Default, Clone, Debug, Serialize, Deserialize, JsonSchema)]
+    #[cfg_attr(feature = "storage", derive(Traversable))]
+    pub struct SpendableType<T> as SpendableTypeId;
+    choice "Kind of output", opens p2wpkh;
+    names SPENDABLE_TYPE_NAMES;
+
+    /// Uses pay-to-public-key outputs, with a 33- or 65-byte key.
+    P2PK => pub(crate) p2pk("P2PK", "Pay to Public Key", "Pay-to-public-key (P2PK) outputs, the oldest kind."),
+    /// Uses pay-to-public-key-hash outputs.
+    P2PKH => pub(crate) p2pkh("P2PKH", "Pay to Public Key Hash", "Pay-to-public-key-hash (P2PKH) outputs: legacy addresses, starting with 1."),
+    /// Uses bare pay-to-multisig outputs.
+    P2MS => pub(crate) p2ms("P2MS", "Pay to Multisig", bitview_primitives::leads::P2MS_OUTPUTS),
+    /// Uses pay-to-script-hash outputs.
+    P2SH => pub(crate) p2sh("P2SH", "Pay to Script Hash", "Pay-to-script-hash (P2SH) outputs: addresses starting with 3."),
+    /// Uses version-0 pay-to-witness-public-key-hash outputs.
+    P2WPKH => pub(crate) p2wpkh("P2WPKH", "Pay to Witness Public Key Hash", "SegWit pay-to-witness-public-key-hash (P2WPKH) outputs: addresses starting with bc1q."),
+    /// Uses version-0 pay-to-witness-script-hash outputs.
+    P2WSH => pub(crate) p2wsh("P2WSH", "Pay to Witness Script Hash", "SegWit pay-to-witness-script-hash (P2WSH) outputs: long addresses starting with bc1q."),
+    /// Uses pay-to-Taproot outputs.
+    P2TR => pub(crate) p2tr("P2TR", "Pay to Taproot", "Taproot (P2TR) outputs: addresses starting with bc1p."),
+    /// Uses pay-to-Anchor outputs.
+    P2A => pub(crate) p2a("P2A", "Pay to Anchor", "Pay-to-anchor (P2A) outputs, which let a transaction's fee be raised later."),
+    /// Uses outputs with an empty locking script.
+    EmptyScript => pub(crate) empty_script("Empty", "Empty Script", bitview_primitives::leads::EMPTY_SCRIPT_OUTPUTS),
+    /// Uses outputs that do not match another recognized locking-script type.
+    UnknownScript => pub(crate) unknown_script("Unknown", "Unknown Script", bitview_primitives::leads::UNKNOWN_SCRIPT_OUTPUTS),
+}
 
 impl<T> SpendableType<T> {
     /// The member holding `output_type`; P2PK's 33- and 65-byte keys share one.

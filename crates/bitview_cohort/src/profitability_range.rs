@@ -12,11 +12,11 @@ cohort_table! {
     #[cfg_attr(feature = "storage", derive(Traversable))]
     pub struct ProfitabilityRange<T> as ProfitabilityRangeId;
     choice "Gain or loss since they moved";
-    names PROFITABILITY_RANGE_NAMES;
     /// The 24 band edges, ascending, as divisors of the spot price: a band's edge is the creation
     /// price `spot × 100 / divisor` at which the profit or loss reaches its bound (`100 + P` for P%
     /// profit, `100 - L` for L% loss). The break-even edge (divisor 100, spot itself) counts as profit.
     edges PROFITABILITY_EDGE_DIVISORS: u64;
+    names PROFITABILITY_RANGE_NAMES;
 
     /// Uses UTXOs whose represented-block spot price is more than 1,000% above
     /// creation price.

@@ -92,7 +92,7 @@ function freePorts(/** @type {number} */ count) {
  */
 function unlistedYear() {
   const source = readFileSync(join(repo, "crates/bitview_cohort/src/vintage.rs"), "utf8");
-  const years = [...source.matchAll(/CohortName::new\("vintage_(\d{4})"/g)].map((m) => Number(m[1]));
+  const years = [...source.matchAll(/"vintage_(\d{4})"/g)].map((m) => Number(m[1]));
   if (!years.length) throw new Error("no vintage years found in crates/bitview_cohort/src/vintage.rs");
   return Math.max(...years) + 1;
 }
