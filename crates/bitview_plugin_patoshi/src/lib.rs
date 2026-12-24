@@ -50,10 +50,11 @@ pub struct Vecs<M: StorageMode = Rw> {
     /// agree, though counts this small can't rule out a few more: a miner spends only its own
     /// coinbases, so a marked block spent in a transaction that also spends another miner's
     /// coinbase is likely theirs; the test's rate predicts 2.1 such blocks, and there are 2, left
-    /// marked since the method is set against the null, never against spends. That leaves out about
-    /// 930 of the pattern's blocks to keep out about 240 of theirs, so the pattern's totals read
-    /// about 4% low. It marks 21,373 blocks: 95.5% of Jameson Lopp's published list and 96.8% of
-    /// GPoet's attribution, and 98.1% and 91.3% of what it marks is on them.
+    /// marked since the method is set against the null, never against spends. That rule leaves out
+    /// about 930 of the pattern's blocks to keep out about 240 of theirs; with those found on no
+    /// counter line about 1,100 are missing, so the pattern's totals read about 5% low. It marks
+    /// 21,373 blocks: 95.5% of Jameson Lopp's published list and 96.8% of GPoet's attribution, and
+    /// 98.1% and 91.3% of what it marks is on them.
     #[traversable(lead = "The first miner's blocks: whether a block bears the pattern of one early miner, called Patoshi and likely Satoshi, an estimate. Sergio Lerner found the pattern in how the coinbase's extra nonce grows; Bitview reads it from the chain, with hindsight, up to block 70,000.")]
     is_patoshi: M::Stored<PcoVec<Height, Boolean>>,
     /// The bitcoin the coinbase outputs of the blocks `is_patoshi` marks hold unspent at the end
