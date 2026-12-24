@@ -41,7 +41,7 @@ change to a price or to anything computed from one.
 |---|---|
 | Anything a user can notice | Add a line to [the changelog](./CHANGELOG.md), under Unreleased. A public name of a crate that goes is named there, with what replaces it |
 | A series, a route or an answer's fields | Run `cargo bindgen` and commit what it rewrites: the clients, the command line, the assistants' guides. Never edit those files by hand; the list is `GENERATED_OUTPUTS` in [`bindgen.rs`](../crates/bitview_devtools/src/bin/bindgen.rs) |
-| What an answer holds | Check [how long it may be cached](../crates/bitview_server/README.md#caching): one declared settled stays in a CDN until the next release |
+| What an answer holds | Check [how long it may be cached](../crates/bitview_server/README.md#caching): one declared settled stays in a CDN until the next release. If an assistant's tool gives that answer, update its description in [`designed.rs`](../crates/bitview_server/src/mcp/designed.rs) by hand |
 | What a plugin stores, or how it computes it | Raise the version its `import` gives that series, so that old data is computed again. The version in `STORAGE` (`lib.rs`) does it for the whole plugin |
 
 ### Adding a series
@@ -50,29 +50,36 @@ change to a price or to anything computed from one.
 2. Choose the plugin that already reads what you need. Each plugin crate is laid out [the same way](../crates/bitview_plugin/README.md#plugin-layout).
 3. Take a shape from [`bitview_vecs`](../crates/bitview_vecs/README.md#layout). What can be read from stored data is computed when it's asked for, and not stored too.
 4. A day's or a month's value covers that whole period. Amounts add up. A ratio of two amounts is the period's total over
-   its other total, never the mean of its blocks' ratios
-   ([`network_rate.rs`](../crates/bitview_plugin_mining/src/hash/vecs/network_rate.rs) is an example). What simply holds
-   at a block (a price, a supply, a trailing window) is the value at the period's last block.
-5. Say in the field's doc comment what the number is. How blocks make a day is a word such as `State` or `Total`: most
-   shapes take it in their type (`PerBlock<T, State, M>`), and a field without such a shape takes
-   `#[traversable(period = State)]`. [The `Traversable` derive](../crates/bitview_traversable_derive/README.md) turns the
-   field into the series and its description.
+   its other total, never the mean of its blocks' ratios: `PeriodSums` in `bitview_vecs` gives each total by period. What
+   simply holds at a block (a price, a supply, a trailing window) is the value at the period's last block.
+5. Say in the field's doc comment what the number is. How blocks make a day is a word
+   ([all seven](../crates/bitview_traversable/src/period.rs)): `Total` for amounts that add up, `State` for what holds
+   at a block, `Whole` for what is worked out over the whole period, such as a ratio or a median. Most shapes take it in
+   their type (`PerBlock<T, State, M>`), and a field without such a shape takes `#[traversable(period = State)]`.
+   [The `Traversable` derive](../crates/bitview_traversable_derive/README.md) turns the field into the series and its
+   description.
 6. Run `cargo bindgen`.
-7. If it can be drawn by date, put it in one of Studio's charts (`website/studio/presets.js`), then run
+7. If it can be drawn by date, put it in one of Studio's charts (`website/studio/presets.js`). If `chain-statistics.js`
+   beside it already works the number out from others, your series takes that formula's place. Then run
    `bun scripts/studio-seo.mjs` with your copy running and synced on the real chain. If you have none, say so in the pull
    request.
 
 ### Finding where a number is computed
 
-Most series' names are put together when Bitview starts, so searching the code for one often finds nothing. Run
-`cargo api`, which needs no node, then:
+Most series' names are put together when Bitview starts, so searching the code for one often finds nothing. The
+repository has a list to browse:
 
 ```bash
-grep '^lth_sopr_24h' snapshots/client-paths.tsv
+grep sopr plugins/bitview/skills/bitview/references/series.md
 ```
 
-The second column is its place in the tree of series. The first word is the plugin: `holders.lth.realized.sopr._24h` is in
-`bitview_plugin_holders`. The others are mostly its fields: search that crate for `sopr`.
+`holders.all.realized` is a place in the tree of series. The first word is the plugin, `bitview_plugin_holders`, and the
+others are mostly its fields: search that crate for `sopr`. Endings such as `_24h` and `_delta` come from the shapes in
+`bitview_vecs`.
+
+The list is partial: a branch shows its first five series, a family its first member. For the exact place of any series,
+run `cargo api`, which needs no node, then `grep '^lth_sopr_24h' snapshots/client-paths.tsv`: the second column is its
+place in the tree.
 
 `snapshots/` stays on your computer. With one made before your change, `cargo api -- --check` after it prints which
 series and routes you added, moved or removed.

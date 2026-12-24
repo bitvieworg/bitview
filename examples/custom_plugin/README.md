@@ -37,9 +37,19 @@ To add a second plugin, extend the `Extended`.
 Copy this folder next to a clone of Bitview, then:
 
 1. In `Cargo.toml`, point each `path` at the clone and add an empty `[workspace]` table.
-2. Copy the clone's `[profile.dev]` and `[profile.release]` into it. Cargo ignores the profiles of dependencies.
+2. Copy the clone's `[profile.dev]`, `[profile.regtest]` and `[profile.release]` into it. Cargo ignores the profiles of
+   dependencies.
 3. Copy `Cargo.lock`, `rust-toolchain.toml` and `.cargo/config.toml` from the clone, for the same versions,
    compiler and processor instructions as the server you compare with. Copy them again when you update the
-   clone.
+   clone. The `[alias]` commands work in the clone only: leave them out.
+
+Bitview's own check takes your program too. On a private test chain, it syncs from zero, goes through a reorg and a
+restart, and requires each series by block to end at the tip. Whether your numbers are right is yours to check. It needs
+[bun](https://bun.sh) and `bitcoind` on your `PATH`:
+
+```bash
+cargo build --profile regtest
+bun ../bitview/scripts/regtest-gate.mjs target/regtest/bitview-custom-plugin-example
+```
 
 The plugin API is experimental: an update can stop your plugin compiling.

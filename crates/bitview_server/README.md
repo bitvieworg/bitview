@@ -106,9 +106,9 @@ policy instead. No address carries a version: the paths stay mempool.space's
 and Esplora's.
 
 Settled once below the reorg window: blocks by hash or height, by timestamp, and
-fixed block windows; confirmed transactions (bodies, proofs, CPFP, status, by
-index) and their outspends once every output is spent; an address's history
-page after a cursor; a pool's blocks before a height; height or date points
+fixed block windows; a block's status, once the next block is; confirmed
+transactions (bodies, proofs, CPFP, status, by index) and their outspends once
+every output is spent; an address's history page after a cursor; a pool's blocks before a height; height or date points
 (UTXO set and its diff, URPD, oracle histograms and payments), settled by their
 block, for a date by the next day's first block; a timestamp's historical price
 by the first block of the timestamp's four-hour bucket, which closes every

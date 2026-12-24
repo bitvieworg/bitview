@@ -15,7 +15,7 @@ MCP clients --> REST server (/mcp)
 
 | You want to | Start at |
 |---|---|
-| Follow a block from the node to a series | `index` and `compute_dependents` in [`bitview_default/src/compute.rs`](../crates/bitview_default/src/compute.rs) |
+| Follow a block from the node to a series | `index_inner` in [`bitview_plugin_indexer/src/lib.rs`](../crates/bitview_plugin_indexer/src/lib.rs) stores each block. `compute_dependents` in [`bitview_default/src/compute.rs`](../crates/bitview_default/src/compute.rs) then runs the other plugins |
 | Follow a request to its answer | [`bitview_server/src/api`](../crates/bitview_server/src/api), a file or a folder for each family of routes. The method a route calls is in [`bitview_query/src/api`](../crates/bitview_query/src/api), or in `src/series.rs` for series: search for its name. The answer's fields are a type in [`bitview_api`](../crates/bitview_api) |
 | Find where a served series is computed | [Contributing](./CONTRIBUTING.md#finding-where-a-number-is-computed) |
 | Add a series | [Contributing](./CONTRIBUTING.md#adding-a-series) |
