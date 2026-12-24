@@ -2143,6 +2143,24 @@ function movingSide(/** @type {() => void} */ change) {
     sideMoved = false;
   }
 }
+/** Scrolls a list to the last of `rows`, where none of them is wholly in sight. */
+function bringIn(/** @type {HTMLElement} */ list, /** @type {HTMLElement[]} */ rows, /** @type {ScrollLogicalPosition} */ block = "center") {
+  const seen = list.getBoundingClientRect();
+  if (rows.map((row) => row.getBoundingClientRect()).every((box) => box.bottom > seen.bottom || box.top < seen.top)) rows.at(-1)?.scrollIntoView({ block });
+}
+/** The open chart's rows in the sidebar, or the ones holding it where it's folded away. */
+const openRows = () => all$(":scope > :is(.active, .holds)", $("chart-list"));
+let rowShown = "";
+/**
+ * The open chart's row brought into sight once, as it opens, so the list stays where a person then scrolls it.
+ * @param {Chart | null} current
+ */
+function showOpenRow(current) {
+  const id = current?.id ?? "", rows = openRows();
+  if (id === rowShown || phone.matches || (id && !rows.length)) return;
+  rowShown = id;
+  bringIn($("chart-list"), rows);
+}
 const shortCount = (/** @type {number} */ n) => (n < 1000 ? String(n) : n < 1e6 ? `${Math.floor(n / 1000)}k` : `${Math.floor(n / 1e6)}m`);
 /** @param {Group} group */
 const groupShut = (group) => !prefs.groupsOpen.includes(group);
@@ -3000,7 +3018,7 @@ function retryPlots() {
   void drawGallery();
 }
 export {
-  allShelfSteps, areaUnder, arrive, batch, beginOnTime, besideItem, bubblesAt, cancelPendingOpen, cardOf,
+  allShelfSteps, areaUnder, arrive, batch, beginOnTime, besideItem, bringIn, bubblesAt, cancelPendingOpen, cardOf,
   cardQueue, CARDS, chartCounts, chartKeys, chartLabel, chartMark, chartMenu, chartPathRows, chartPick, childrenOf,
   clearPicks, closeDialogs, depthOf, dialogOpeners, dialogScrims, dragSheet, drawPreview, drawThumb, fadeDef,
   duplicateCharts, fillRow, fillSlot, folderActions, folderChoices, folderPath, folderRow, folderRows,
@@ -3016,7 +3034,7 @@ export {
   renderGallery, renderHomeHead, renderHorizon, renderPicked, renderRecommended, renderSideNav, renderTheme,
   renderYours, reorderable, restOf, retryFailed, retryPlots, roveList, sampleable, sampleIndex, savePreviews,
   saveThumbs, searchNow, sectionKeys, sectionRows, seePaletteMarks, setChildren, setParent,
-  setTheme, sheetGoes, sheetTaken, shelfSteps, shortCount, showDialog, shownCharts, showPick, sideHead,
+  setTheme, sheetGoes, sheetTaken, shelfSteps, shortCount, showDialog, shownCharts, showOpenRow, showPick, openRows, sideHead,
   sideId, sideKey, sideMoved, sideTree, sizeSheet, slide, slideAway, slides, speedOf, startGalleryRest, startListKeys,
   stepChart, stepShelf, stillness, stretched, themeMenu, thumbKey, tileOpen, toggleFolder, toggleGroup,
   toggleSection, treeOf, unstretched, updateMark, 

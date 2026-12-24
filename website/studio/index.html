@@ -1106,7 +1106,7 @@
         flex-direction: column;
         width: var(--side);
         min-height: 0;
-        overflow: hidden;
+        overflow: clip;
         padding: 10px 8px 8px;
         transition: width var(--quick), margin-left var(--quick), visibility 0s;
 
@@ -1116,8 +1116,9 @@
       }
 
       @media (min-width: 761px) and (min-height: 501px) {
+        /* (The logo's middle level with the title's.) */
         .sidebar {
-          padding-top: 20px;
+          padding-top: 16px;
           padding-bottom: 16px;
         }
       }
@@ -1733,11 +1734,12 @@
         display: grid;
         grid-template-columns: minmax(0, 1fr) auto;
         grid-template-areas: "title actions";
+        grid-template-rows: 50px;
         align-items: center;
         gap: 16px;
         flex-shrink: 0;
         border-bottom: 1px solid var(--line);
-        padding: 14px;
+        padding: 0 14px;
         transition: margin-top var(--quick), visibility 0s;
       }
 
@@ -1819,7 +1821,7 @@
         }
 
         .card-head {
-          margin-top: calc(-1 * var(--head-height, 59px));
+          margin-top: calc(-1 * var(--head-height, 51px));
           visibility: hidden;
           transition-delay: 0s, var(--dur-small);
         }
@@ -5983,8 +5985,9 @@
           z-index: 1;
         }
 
+        /* (The rail's rows and the open sidebar's one height and gap: no icon moves between them.) */
         .chart-list {
-          --row-gap: 8px;
+          --row-gap: 12px;
           padding-top: 8px;
 
           .list-head-name {
@@ -5992,24 +5995,12 @@
           }
         }
 
-        body[data-sidebar="collapsed"] .sidebar {
-          .chart-list {
-            --row-gap: 12px;
-          }
+        .sidebar .nav-item {
+          height: 32px;
+        }
 
-          .nav-item {
-            height: 32px;
-          }
-
-          :is(.chart-row, .folder-row) > .nav-item {
-            position: relative;
-
-            &::before {
-              content: "";
-              position: absolute;
-              inset: -6px -14px;
-            }
-          }
+        body[data-sidebar="collapsed"] .sidebar :is(.chart-row, .folder-row) > .nav-item::before {
+          inset: -6px -14px;
         }
 
         .head-actions,
