@@ -76,10 +76,17 @@ pub struct SeriesRegistry<'a> {
 /// A series' id in an earlier release.
 pub struct FormerSeries {
     pub was: Box<str>,
-    /// An id the series has now, its own or an alias.
-    pub now: Box<str>,
-    /// What sets today's series apart, written after "X is now Y, ". Without it `was` answers as an alias.
-    pub change: Option<Arc<str>>,
+    pub is: FormerIs,
+}
+
+/// What became of it.
+pub enum FormerIs {
+    /// The same series under an id it has now, its own or an alias: the former one answers as an alias.
+    Renamed(Box<str>),
+    /// Another series now, by its id, and what sets it apart, written after "X is now Y, ".
+    Changed(Box<str>, Arc<str>),
+    /// None, and what to ask for instead, written after "X is gone: ".
+    Gone(Box<str>),
 }
 
 impl<'a> SeriesRegistry<'a> {
@@ -129,7 +136,9 @@ impl<'a> SeriesRegistry<'a> {
         });
 
         let mut registry = Self::finish_build(builder, catalog, metadata, also, aliases, former_series);
-        registry.retired = registry.retired_answers(&retired);
+        // (A plugin's own words stand over the record's.)
+        let own = registry.retired_answers(&retired);
+        registry.retired.extend(own);
         registry
     }
 
@@ -320,17 +329,19 @@ impl<'a> SeriesRegistry<'a> {
             );
         }
         let mut aliases = Self::resolve_aliases(&by_series, &alias_places);
-        // An id in use stays what it is, and a series this composition leaves out has no former ids.
+        // An id in use stays what it is, and a series this composition leaves out has no former ids. (What a gone one says to
+        // ask is the record's, for every series: a composition without them all can be told to ask for one it leaves out.)
         let mut changed = FxHashMap::default();
-        for FormerSeries { was, now, change } in former_series {
-            let target = (by_series.get_key_value(&*now).map(|(&id, _)| id)).or_else(|| aliases.get(&now).copied());
-            let Some(target) = target else { continue };
+        let mut retired = FxHashMap::<Box<str>, Box<str>>::default();
+        for FormerSeries { was, is } in former_series {
             if by_series.contains_key(&*was) || aliases.contains_key(&was) {
                 continue;
             }
-            match change {
-                None => drop(aliases.insert(was, target)),
-                Some(change) => drop(changed.insert(was, (target, change))),
+            let target = |now: &str| (by_series.get_key_value(now).map(|(&id, _)| id)).or_else(|| aliases.get(now).copied());
+            match is {
+                FormerIs::Renamed(now) => drop(target(&now).map(|target| aliases.insert(was, target))),
+                FormerIs::Changed(now, change) => drop(target(&now).map(|target| changed.insert(was, (target, change)))),
+                FormerIs::Gone(instead) => drop(retired.insert(was, format!("is gone: {instead}.").into())),
             }
         }
         let mut by_target = (aliases.iter())
@@ -400,7 +411,7 @@ impl<'a> SeriesRegistry<'a> {
             alias_places: (alias_places.into_iter())
                 .filter(|alias| !alias.path.is_empty())
                 .collect(),
-            retired: FxHashMap::default(),
+            retired,
             #[cfg(feature = "full-api")]
             ranges,
         }

@@ -34,7 +34,7 @@ mod table;
 
 pub use compute::Formula;
 pub use read::SeriesRead;
-pub use registry::{Answer, FormerSeries, ResolvedSeriesInfo, SeriesEntry, SeriesRegistry, SharedSeries};
+pub use registry::{Answer, FormerIs, FormerSeries, ResolvedSeriesInfo, SeriesEntry, SeriesRegistry, SharedSeries};
 #[cfg(feature = "full-api")]
 pub use sentence::{Figure, grouped, is_plain};
 #[cfg(feature = "full-api")]

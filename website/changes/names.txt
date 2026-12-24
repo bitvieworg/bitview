@@ -3080,7 +3080,7 @@ addrs_over_10k_btc_addr_count_delta_24h	-	stopped		0.13.0
 addrs_over_10k_btc_addr_count_delta_24h_rate	-	stopped		0.13.0	
 addrs_over_10k_btc_addr_count_delta_24h_rate_ppm	-	stopped		0.13.0	
 addrs_over_10k_btc_addr_count_delta_24h_rate_ratio	-	stopped		0.13.0	
-addrs_over_10k_btc_realized_cap	-	stopped		0.13.0	
+addrs_over_10k_btc_realized_cap	-	stopped		0.13.0	one request computes it, `/api/series/compute?formula=balance_10k_to_100k_btc_realized_cap%2Bbalance_over_100k_btc_realized_cap&index=day1`
 addrs_over_10k_btc_realized_cap_cents	-	stopped		0.13.0	
 addrs_over_10k_btc_realized_cap_delta_1m	-	stopped		0.13.0	
 addrs_over_10k_btc_realized_cap_delta_1m_cents	-	stopped		0.13.0	
@@ -3126,7 +3126,7 @@ addrs_over_10k_btc_realized_profit_sum_1y	-	stopped		0.13.0
 addrs_over_10k_btc_realized_profit_sum_1y_cents	-	stopped		0.13.0	
 addrs_over_10k_btc_realized_profit_sum_24h	-	stopped		0.13.0	
 addrs_over_10k_btc_realized_profit_sum_24h_cents	-	stopped		0.13.0	
-addrs_over_10k_btc_supply	-	stopped		0.13.0	
+addrs_over_10k_btc_supply	-	stopped		0.13.0	one request computes it, `/api/series/compute?formula=balance_10k_to_100k_btc_supply%2Bbalance_over_100k_btc_supply&index=day1`
 addrs_over_10k_btc_supply_cents	-	stopped		0.13.0	
 addrs_over_10k_btc_supply_delta_1m	-	stopped		0.13.0	
 addrs_over_10k_btc_supply_delta_1m_rate	-	stopped		0.13.0	
@@ -8586,7 +8586,7 @@ class_2009_realized_profit_sum_1y	vintage_2009_realized_profit_sum_1y	nothing		0
 class_2009_realized_profit_sum_1y_cents	vintage_2009_realized_profit_sum_1y	convert	0.01	0.13.0	cents to dollars
 class_2009_realized_profit_sum_24h	vintage_2009_realized_profit_sum_24h	nothing		0.13.0		2026.12.4
 class_2009_realized_profit_sum_24h_cents	vintage_2009_realized_profit_sum_24h	convert	0.01	0.13.0	cents to dollars
-class_2009_sopr_24h	-	stopped		0.13.0	
+class_2009_sopr_24h	-	stopped		0.13.0	one request computes it, `/api/series/compute?formula=vintage_2009_transfer_volume_sum_24h_usd/vintage_2009_value_destroyed_sum_24h&index=day1`
 class_2009_spent_utxo_count	vintage_2009_spent_utxo_count	nothing		0.13.0		2026.12.4
 class_2009_spent_utxo_count_average_1m	-	stopped		0.13.0	
 class_2009_spent_utxo_count_average_1w	-	stopped		0.13.0	
@@ -8901,7 +8901,7 @@ class_2010_realized_profit_sum_1y	vintage_2010_realized_profit_sum_1y	nothing		0
 class_2010_realized_profit_sum_1y_cents	vintage_2010_realized_profit_sum_1y	convert	0.01	0.13.0	cents to dollars
 class_2010_realized_profit_sum_24h	vintage_2010_realized_profit_sum_24h	nothing		0.13.0		2026.12.4
 class_2010_realized_profit_sum_24h_cents	vintage_2010_realized_profit_sum_24h	convert	0.01	0.13.0	cents to dollars
-class_2010_sopr_24h	-	stopped		0.13.0	
+class_2010_sopr_24h	-	stopped		0.13.0	one request computes it, `/api/series/compute?formula=vintage_2010_transfer_volume_sum_24h_usd/vintage_2010_value_destroyed_sum_24h&index=day1`
 class_2010_spent_utxo_count	vintage_2010_spent_utxo_count	nothing		0.13.0		2026.12.4
 class_2010_spent_utxo_count_average_1m	-	stopped		0.13.0	
 class_2010_spent_utxo_count_average_1w	-	stopped		0.13.0	
@@ -9216,7 +9216,7 @@ class_2011_realized_profit_sum_1y	vintage_2011_realized_profit_sum_1y	nothing		0
 class_2011_realized_profit_sum_1y_cents	vintage_2011_realized_profit_sum_1y	convert	0.01	0.13.0	cents to dollars
 class_2011_realized_profit_sum_24h	vintage_2011_realized_profit_sum_24h	nothing		0.13.0		2026.12.4
 class_2011_realized_profit_sum_24h_cents	vintage_2011_realized_profit_sum_24h	convert	0.01	0.13.0	cents to dollars
-class_2011_sopr_24h	-	stopped		0.13.0	
+class_2011_sopr_24h	-	stopped		0.13.0	one request computes it, `/api/series/compute?formula=vintage_2011_transfer_volume_sum_24h_usd/vintage_2011_value_destroyed_sum_24h&index=day1`
 class_2011_spent_utxo_count	vintage_2011_spent_utxo_count	nothing		0.13.0		2026.12.4
 class_2011_spent_utxo_count_average_1m	-	stopped		0.13.0	
 class_2011_spent_utxo_count_average_1w	-	stopped		0.13.0	
@@ -9531,7 +9531,7 @@ class_2012_realized_profit_sum_1y	vintage_2012_realized_profit_sum_1y	nothing		0
 class_2012_realized_profit_sum_1y_cents	vintage_2012_realized_profit_sum_1y	convert	0.01	0.13.0	cents to dollars
 class_2012_realized_profit_sum_24h	vintage_2012_realized_profit_sum_24h	nothing		0.13.0		2026.12.4
 class_2012_realized_profit_sum_24h_cents	vintage_2012_realized_profit_sum_24h	convert	0.01	0.13.0	cents to dollars
-class_2012_sopr_24h	-	stopped		0.13.0	
+class_2012_sopr_24h	-	stopped		0.13.0	one request computes it, `/api/series/compute?formula=vintage_2012_transfer_volume_sum_24h_usd/vintage_2012_value_destroyed_sum_24h&index=day1`
 class_2012_spent_utxo_count	vintage_2012_spent_utxo_count	nothing		0.13.0		2026.12.4
 class_2012_spent_utxo_count_average_1m	-	stopped		0.13.0	
 class_2012_spent_utxo_count_average_1w	-	stopped		0.13.0	
@@ -9846,7 +9846,7 @@ class_2013_realized_profit_sum_1y	vintage_2013_realized_profit_sum_1y	nothing		0
 class_2013_realized_profit_sum_1y_cents	vintage_2013_realized_profit_sum_1y	convert	0.01	0.13.0	cents to dollars
 class_2013_realized_profit_sum_24h	vintage_2013_realized_profit_sum_24h	nothing		0.13.0		2026.12.4
 class_2013_realized_profit_sum_24h_cents	vintage_2013_realized_profit_sum_24h	convert	0.01	0.13.0	cents to dollars
-class_2013_sopr_24h	-	stopped		0.13.0	
+class_2013_sopr_24h	-	stopped		0.13.0	one request computes it, `/api/series/compute?formula=vintage_2013_transfer_volume_sum_24h_usd/vintage_2013_value_destroyed_sum_24h&index=day1`
 class_2013_spent_utxo_count	vintage_2013_spent_utxo_count	nothing		0.13.0		2026.12.4
 class_2013_spent_utxo_count_average_1m	-	stopped		0.13.0	
 class_2013_spent_utxo_count_average_1w	-	stopped		0.13.0	
@@ -10161,7 +10161,7 @@ class_2014_realized_profit_sum_1y	vintage_2014_realized_profit_sum_1y	nothing		0
 class_2014_realized_profit_sum_1y_cents	vintage_2014_realized_profit_sum_1y	convert	0.01	0.13.0	cents to dollars
 class_2014_realized_profit_sum_24h	vintage_2014_realized_profit_sum_24h	nothing		0.13.0		2026.12.4
 class_2014_realized_profit_sum_24h_cents	vintage_2014_realized_profit_sum_24h	convert	0.01	0.13.0	cents to dollars
-class_2014_sopr_24h	-	stopped		0.13.0	
+class_2014_sopr_24h	-	stopped		0.13.0	one request computes it, `/api/series/compute?formula=vintage_2014_transfer_volume_sum_24h_usd/vintage_2014_value_destroyed_sum_24h&index=day1`
 class_2014_spent_utxo_count	vintage_2014_spent_utxo_count	nothing		0.13.0		2026.12.4
 class_2014_spent_utxo_count_average_1m	-	stopped		0.13.0	
 class_2014_spent_utxo_count_average_1w	-	stopped		0.13.0	
@@ -10476,7 +10476,7 @@ class_2015_realized_profit_sum_1y	vintage_2015_realized_profit_sum_1y	nothing		0
 class_2015_realized_profit_sum_1y_cents	vintage_2015_realized_profit_sum_1y	convert	0.01	0.13.0	cents to dollars
 class_2015_realized_profit_sum_24h	vintage_2015_realized_profit_sum_24h	nothing		0.13.0		2026.12.4
 class_2015_realized_profit_sum_24h_cents	vintage_2015_realized_profit_sum_24h	convert	0.01	0.13.0	cents to dollars
-class_2015_sopr_24h	-	stopped		0.13.0	
+class_2015_sopr_24h	-	stopped		0.13.0	one request computes it, `/api/series/compute?formula=vintage_2015_transfer_volume_sum_24h_usd/vintage_2015_value_destroyed_sum_24h&index=day1`
 class_2015_spent_utxo_count	vintage_2015_spent_utxo_count	nothing		0.13.0		2026.12.4
 class_2015_spent_utxo_count_average_1m	-	stopped		0.13.0	
 class_2015_spent_utxo_count_average_1w	-	stopped		0.13.0	
@@ -10791,7 +10791,7 @@ class_2016_realized_profit_sum_1y	vintage_2016_realized_profit_sum_1y	nothing		0
 class_2016_realized_profit_sum_1y_cents	vintage_2016_realized_profit_sum_1y	convert	0.01	0.13.0	cents to dollars
 class_2016_realized_profit_sum_24h	vintage_2016_realized_profit_sum_24h	nothing		0.13.0		2026.12.4
 class_2016_realized_profit_sum_24h_cents	vintage_2016_realized_profit_sum_24h	convert	0.01	0.13.0	cents to dollars
-class_2016_sopr_24h	-	stopped		0.13.0	
+class_2016_sopr_24h	-	stopped		0.13.0	one request computes it, `/api/series/compute?formula=vintage_2016_transfer_volume_sum_24h_usd/vintage_2016_value_destroyed_sum_24h&index=day1`
 class_2016_spent_utxo_count	vintage_2016_spent_utxo_count	nothing		0.13.0		2026.12.4
 class_2016_spent_utxo_count_average_1m	-	stopped		0.13.0	
 class_2016_spent_utxo_count_average_1w	-	stopped		0.13.0	
@@ -11106,7 +11106,7 @@ class_2017_realized_profit_sum_1y	vintage_2017_realized_profit_sum_1y	nothing		0
 class_2017_realized_profit_sum_1y_cents	vintage_2017_realized_profit_sum_1y	convert	0.01	0.13.0	cents to dollars
 class_2017_realized_profit_sum_24h	vintage_2017_realized_profit_sum_24h	nothing		0.13.0		2026.12.4
 class_2017_realized_profit_sum_24h_cents	vintage_2017_realized_profit_sum_24h	convert	0.01	0.13.0	cents to dollars
-class_2017_sopr_24h	-	stopped		0.13.0	
+class_2017_sopr_24h	-	stopped		0.13.0	one request computes it, `/api/series/compute?formula=vintage_2017_transfer_volume_sum_24h_usd/vintage_2017_value_destroyed_sum_24h&index=day1`
 class_2017_spent_utxo_count	vintage_2017_spent_utxo_count	nothing		0.13.0		2026.12.4
 class_2017_spent_utxo_count_average_1m	-	stopped		0.13.0	
 class_2017_spent_utxo_count_average_1w	-	stopped		0.13.0	
@@ -11421,7 +11421,7 @@ class_2018_realized_profit_sum_1y	vintage_2018_realized_profit_sum_1y	nothing		0
 class_2018_realized_profit_sum_1y_cents	vintage_2018_realized_profit_sum_1y	convert	0.01	0.13.0	cents to dollars
 class_2018_realized_profit_sum_24h	vintage_2018_realized_profit_sum_24h	nothing		0.13.0		2026.12.4
 class_2018_realized_profit_sum_24h_cents	vintage_2018_realized_profit_sum_24h	convert	0.01	0.13.0	cents to dollars
-class_2018_sopr_24h	-	stopped		0.13.0	
+class_2018_sopr_24h	-	stopped		0.13.0	one request computes it, `/api/series/compute?formula=vintage_2018_transfer_volume_sum_24h_usd/vintage_2018_value_destroyed_sum_24h&index=day1`
 class_2018_spent_utxo_count	vintage_2018_spent_utxo_count	nothing		0.13.0		2026.12.4
 class_2018_spent_utxo_count_average_1m	-	stopped		0.13.0	
 class_2018_spent_utxo_count_average_1w	-	stopped		0.13.0	
@@ -11736,7 +11736,7 @@ class_2019_realized_profit_sum_1y	vintage_2019_realized_profit_sum_1y	nothing		0
 class_2019_realized_profit_sum_1y_cents	vintage_2019_realized_profit_sum_1y	convert	0.01	0.13.0	cents to dollars
 class_2019_realized_profit_sum_24h	vintage_2019_realized_profit_sum_24h	nothing		0.13.0		2026.12.4
 class_2019_realized_profit_sum_24h_cents	vintage_2019_realized_profit_sum_24h	convert	0.01	0.13.0	cents to dollars
-class_2019_sopr_24h	-	stopped		0.13.0	
+class_2019_sopr_24h	-	stopped		0.13.0	one request computes it, `/api/series/compute?formula=vintage_2019_transfer_volume_sum_24h_usd/vintage_2019_value_destroyed_sum_24h&index=day1`
 class_2019_spent_utxo_count	vintage_2019_spent_utxo_count	nothing		0.13.0		2026.12.4
 class_2019_spent_utxo_count_average_1m	-	stopped		0.13.0	
 class_2019_spent_utxo_count_average_1w	-	stopped		0.13.0	
@@ -12051,7 +12051,7 @@ class_2020_realized_profit_sum_1y	vintage_2020_realized_profit_sum_1y	nothing		0
 class_2020_realized_profit_sum_1y_cents	vintage_2020_realized_profit_sum_1y	convert	0.01	0.13.0	cents to dollars
 class_2020_realized_profit_sum_24h	vintage_2020_realized_profit_sum_24h	nothing		0.13.0		2026.12.4
 class_2020_realized_profit_sum_24h_cents	vintage_2020_realized_profit_sum_24h	convert	0.01	0.13.0	cents to dollars
-class_2020_sopr_24h	-	stopped		0.13.0	
+class_2020_sopr_24h	-	stopped		0.13.0	one request computes it, `/api/series/compute?formula=vintage_2020_transfer_volume_sum_24h_usd/vintage_2020_value_destroyed_sum_24h&index=day1`
 class_2020_spent_utxo_count	vintage_2020_spent_utxo_count	nothing		0.13.0		2026.12.4
 class_2020_spent_utxo_count_average_1m	-	stopped		0.13.0	
 class_2020_spent_utxo_count_average_1w	-	stopped		0.13.0	
@@ -12366,7 +12366,7 @@ class_2021_realized_profit_sum_1y	vintage_2021_realized_profit_sum_1y	nothing		0
 class_2021_realized_profit_sum_1y_cents	vintage_2021_realized_profit_sum_1y	convert	0.01	0.13.0	cents to dollars
 class_2021_realized_profit_sum_24h	vintage_2021_realized_profit_sum_24h	nothing		0.13.0		2026.12.4
 class_2021_realized_profit_sum_24h_cents	vintage_2021_realized_profit_sum_24h	convert	0.01	0.13.0	cents to dollars
-class_2021_sopr_24h	-	stopped		0.13.0	
+class_2021_sopr_24h	-	stopped		0.13.0	one request computes it, `/api/series/compute?formula=vintage_2021_transfer_volume_sum_24h_usd/vintage_2021_value_destroyed_sum_24h&index=day1`
 class_2021_spent_utxo_count	vintage_2021_spent_utxo_count	nothing		0.13.0		2026.12.4
 class_2021_spent_utxo_count_average_1m	-	stopped		0.13.0	
 class_2021_spent_utxo_count_average_1w	-	stopped		0.13.0	
@@ -12681,7 +12681,7 @@ class_2022_realized_profit_sum_1y	vintage_2022_realized_profit_sum_1y	nothing		0
 class_2022_realized_profit_sum_1y_cents	vintage_2022_realized_profit_sum_1y	convert	0.01	0.13.0	cents to dollars
 class_2022_realized_profit_sum_24h	vintage_2022_realized_profit_sum_24h	nothing		0.13.0		2026.12.4
 class_2022_realized_profit_sum_24h_cents	vintage_2022_realized_profit_sum_24h	convert	0.01	0.13.0	cents to dollars
-class_2022_sopr_24h	-	stopped		0.13.0	
+class_2022_sopr_24h	-	stopped		0.13.0	one request computes it, `/api/series/compute?formula=vintage_2022_transfer_volume_sum_24h_usd/vintage_2022_value_destroyed_sum_24h&index=day1`
 class_2022_spent_utxo_count	vintage_2022_spent_utxo_count	nothing		0.13.0		2026.12.4
 class_2022_spent_utxo_count_average_1m	-	stopped		0.13.0	
 class_2022_spent_utxo_count_average_1w	-	stopped		0.13.0	
@@ -12996,7 +12996,7 @@ class_2023_realized_profit_sum_1y	vintage_2023_realized_profit_sum_1y	nothing		0
 class_2023_realized_profit_sum_1y_cents	vintage_2023_realized_profit_sum_1y	convert	0.01	0.13.0	cents to dollars
 class_2023_realized_profit_sum_24h	vintage_2023_realized_profit_sum_24h	nothing		0.13.0		2026.12.4
 class_2023_realized_profit_sum_24h_cents	vintage_2023_realized_profit_sum_24h	convert	0.01	0.13.0	cents to dollars
-class_2023_sopr_24h	-	stopped		0.13.0	
+class_2023_sopr_24h	-	stopped		0.13.0	one request computes it, `/api/series/compute?formula=vintage_2023_transfer_volume_sum_24h_usd/vintage_2023_value_destroyed_sum_24h&index=day1`
 class_2023_spent_utxo_count	vintage_2023_spent_utxo_count	nothing		0.13.0		2026.12.4
 class_2023_spent_utxo_count_average_1m	-	stopped		0.13.0	
 class_2023_spent_utxo_count_average_1w	-	stopped		0.13.0	
@@ -13311,7 +13311,7 @@ class_2024_realized_profit_sum_1y	vintage_2024_realized_profit_sum_1y	nothing		0
 class_2024_realized_profit_sum_1y_cents	vintage_2024_realized_profit_sum_1y	convert	0.01	0.13.0	cents to dollars
 class_2024_realized_profit_sum_24h	vintage_2024_realized_profit_sum_24h	nothing		0.13.0		2026.12.4
 class_2024_realized_profit_sum_24h_cents	vintage_2024_realized_profit_sum_24h	convert	0.01	0.13.0	cents to dollars
-class_2024_sopr_24h	-	stopped		0.13.0	
+class_2024_sopr_24h	-	stopped		0.13.0	one request computes it, `/api/series/compute?formula=vintage_2024_transfer_volume_sum_24h_usd/vintage_2024_value_destroyed_sum_24h&index=day1`
 class_2024_spent_utxo_count	vintage_2024_spent_utxo_count	nothing		0.13.0		2026.12.4
 class_2024_spent_utxo_count_average_1m	-	stopped		0.13.0	
 class_2024_spent_utxo_count_average_1w	-	stopped		0.13.0	
@@ -13626,7 +13626,7 @@ class_2025_realized_profit_sum_1y	vintage_2025_realized_profit_sum_1y	nothing		0
 class_2025_realized_profit_sum_1y_cents	vintage_2025_realized_profit_sum_1y	convert	0.01	0.13.0	cents to dollars
 class_2025_realized_profit_sum_24h	vintage_2025_realized_profit_sum_24h	nothing		0.13.0		2026.12.4
 class_2025_realized_profit_sum_24h_cents	vintage_2025_realized_profit_sum_24h	convert	0.01	0.13.0	cents to dollars
-class_2025_sopr_24h	-	stopped		0.13.0	
+class_2025_sopr_24h	-	stopped		0.13.0	one request computes it, `/api/series/compute?formula=vintage_2025_transfer_volume_sum_24h_usd/vintage_2025_value_destroyed_sum_24h&index=day1`
 class_2025_spent_utxo_count	vintage_2025_spent_utxo_count	nothing		0.13.0		2026.12.4
 class_2025_spent_utxo_count_average_1m	-	stopped		0.13.0	
 class_2025_spent_utxo_count_average_1w	-	stopped		0.13.0	
@@ -13941,7 +13941,7 @@ class_2026_realized_profit_sum_1y	vintage_2026_realized_profit_sum_1y	nothing		0
 class_2026_realized_profit_sum_1y_cents	vintage_2026_realized_profit_sum_1y	convert	0.01	0.13.0	cents to dollars
 class_2026_realized_profit_sum_24h	vintage_2026_realized_profit_sum_24h	nothing		0.13.0		2026.12.4
 class_2026_realized_profit_sum_24h_cents	vintage_2026_realized_profit_sum_24h	convert	0.01	0.13.0	cents to dollars
-class_2026_sopr_24h	-	stopped		0.13.0	
+class_2026_sopr_24h	-	stopped		0.13.0	one request computes it, `/api/series/compute?formula=vintage_2026_transfer_volume_sum_24h_usd/vintage_2026_value_destroyed_sum_24h&index=day1`
 class_2026_spent_utxo_count	vintage_2026_spent_utxo_count	nothing		0.13.0		2026.12.4
 class_2026_spent_utxo_count_average_1m	-	stopped		0.13.0	
 class_2026_spent_utxo_count_average_1w	-	stopped		0.13.0	
@@ -15120,12 +15120,12 @@ effective_fee_rate_6b_pct25	-	stopped		0.13.0
 effective_fee_rate_6b_pct75	-	stopped		0.13.0	
 effective_fee_rate_6b_pct90	-	stopped		0.13.0	
 effective_fee_rate_max	-	stopped		0.13.0	
-effective_fee_rate_median	-	stopped		0.13.0	
+effective_fee_rate_median	tx_effective_fee_rate_median	check		0.13.0	ranked another way; for a day or longer, taken over all the period's transactions, no longer its last block's
 effective_fee_rate_min	-	stopped		0.13.0	
-effective_fee_rate_pct10	-	stopped		0.13.0	
-effective_fee_rate_pct25	-	stopped		0.13.0	
-effective_fee_rate_pct75	-	stopped		0.13.0	
-effective_fee_rate_pct90	-	stopped		0.13.0	
+effective_fee_rate_pct10	tx_effective_fee_rate_p10	check		0.13.0	ranked another way; for a day or longer, taken over all the period's transactions, no longer its last block's
+effective_fee_rate_pct25	tx_effective_fee_rate_p25	check		0.13.0	ranked another way; for a day or longer, taken over all the period's transactions, no longer its last block's
+effective_fee_rate_pct75	tx_effective_fee_rate_p75	check		0.13.0	ranked another way; for a day or longer, taken over all the period's transactions, no longer its last block's
+effective_fee_rate_pct90	tx_effective_fee_rate_p90	check		0.13.0	ranked another way; for a day or longer, taken over all the period's transactions, no longer its last block's
 eightbaochi_blocks_mined	-	stopped		0.13.0	
 eightbaochi_blocks_mined_cumulative	pool_8baochi_block_count_cumulative	nothing		0.13.0		2026.12.4
 eightbaochi_blocks_mined_sum_1m	pool_8baochi_block_count_sum_1m	nothing		0.13.0		2026.12.4
@@ -15618,7 +15618,7 @@ epoch_0_realized_profit_sum_1y	halving_epoch_0_realized_profit_sum_1y	nothing		0
 epoch_0_realized_profit_sum_1y_cents	halving_epoch_0_realized_profit_sum_1y	convert	0.01	0.13.0	cents to dollars
 epoch_0_realized_profit_sum_24h	halving_epoch_0_realized_profit_sum_24h	nothing		0.13.0		2026.12.4
 epoch_0_realized_profit_sum_24h_cents	halving_epoch_0_realized_profit_sum_24h	convert	0.01	0.13.0	cents to dollars
-epoch_0_sopr_24h	-	stopped		0.13.0	
+epoch_0_sopr_24h	-	stopped		0.13.0	one request computes it, `/api/series/compute?formula=halving_epoch_0_transfer_volume_sum_24h_usd/halving_epoch_0_value_destroyed_sum_24h&index=day1`
 epoch_0_spent_utxo_count	halving_epoch_0_spent_utxo_count	nothing		0.13.0		2026.12.4
 epoch_0_spent_utxo_count_average_1m	-	stopped		0.13.0	
 epoch_0_spent_utxo_count_average_1w	-	stopped		0.13.0	
@@ -15933,7 +15933,7 @@ epoch_1_realized_profit_sum_1y	halving_epoch_1_realized_profit_sum_1y	nothing		0
 epoch_1_realized_profit_sum_1y_cents	halving_epoch_1_realized_profit_sum_1y	convert	0.01	0.13.0	cents to dollars
 epoch_1_realized_profit_sum_24h	halving_epoch_1_realized_profit_sum_24h	nothing		0.13.0		2026.12.4
 epoch_1_realized_profit_sum_24h_cents	halving_epoch_1_realized_profit_sum_24h	convert	0.01	0.13.0	cents to dollars
-epoch_1_sopr_24h	-	stopped		0.13.0	
+epoch_1_sopr_24h	-	stopped		0.13.0	one request computes it, `/api/series/compute?formula=halving_epoch_1_transfer_volume_sum_24h_usd/halving_epoch_1_value_destroyed_sum_24h&index=day1`
 epoch_1_spent_utxo_count	halving_epoch_1_spent_utxo_count	nothing		0.13.0		2026.12.4
 epoch_1_spent_utxo_count_average_1m	-	stopped		0.13.0	
 epoch_1_spent_utxo_count_average_1w	-	stopped		0.13.0	
@@ -16248,7 +16248,7 @@ epoch_2_realized_profit_sum_1y	halving_epoch_2_realized_profit_sum_1y	nothing		0
 epoch_2_realized_profit_sum_1y_cents	halving_epoch_2_realized_profit_sum_1y	convert	0.01	0.13.0	cents to dollars
 epoch_2_realized_profit_sum_24h	halving_epoch_2_realized_profit_sum_24h	nothing		0.13.0		2026.12.4
 epoch_2_realized_profit_sum_24h_cents	halving_epoch_2_realized_profit_sum_24h	convert	0.01	0.13.0	cents to dollars
-epoch_2_sopr_24h	-	stopped		0.13.0	
+epoch_2_sopr_24h	-	stopped		0.13.0	one request computes it, `/api/series/compute?formula=halving_epoch_2_transfer_volume_sum_24h_usd/halving_epoch_2_value_destroyed_sum_24h&index=day1`
 epoch_2_spent_utxo_count	halving_epoch_2_spent_utxo_count	nothing		0.13.0		2026.12.4
 epoch_2_spent_utxo_count_average_1m	-	stopped		0.13.0	
 epoch_2_spent_utxo_count_average_1w	-	stopped		0.13.0	
@@ -16563,7 +16563,7 @@ epoch_3_realized_profit_sum_1y	halving_epoch_3_realized_profit_sum_1y	nothing		0
 epoch_3_realized_profit_sum_1y_cents	halving_epoch_3_realized_profit_sum_1y	convert	0.01	0.13.0	cents to dollars
 epoch_3_realized_profit_sum_24h	halving_epoch_3_realized_profit_sum_24h	nothing		0.13.0		2026.12.4
 epoch_3_realized_profit_sum_24h_cents	halving_epoch_3_realized_profit_sum_24h	convert	0.01	0.13.0	cents to dollars
-epoch_3_sopr_24h	-	stopped		0.13.0	
+epoch_3_sopr_24h	-	stopped		0.13.0	one request computes it, `/api/series/compute?formula=halving_epoch_3_transfer_volume_sum_24h_usd/halving_epoch_3_value_destroyed_sum_24h&index=day1`
 epoch_3_spent_utxo_count	halving_epoch_3_spent_utxo_count	nothing		0.13.0		2026.12.4
 epoch_3_spent_utxo_count_average_1m	-	stopped		0.13.0	
 epoch_3_spent_utxo_count_average_1w	-	stopped		0.13.0	
@@ -16878,7 +16878,7 @@ epoch_4_realized_profit_sum_1y	halving_epoch_4_realized_profit_sum_1y	nothing		0
 epoch_4_realized_profit_sum_1y_cents	halving_epoch_4_realized_profit_sum_1y	convert	0.01	0.13.0	cents to dollars
 epoch_4_realized_profit_sum_24h	halving_epoch_4_realized_profit_sum_24h	nothing		0.13.0		2026.12.4
 epoch_4_realized_profit_sum_24h_cents	halving_epoch_4_realized_profit_sum_24h	convert	0.01	0.13.0	cents to dollars
-epoch_4_sopr_24h	-	stopped		0.13.0	
+epoch_4_sopr_24h	-	stopped		0.13.0	one request computes it, `/api/series/compute?formula=halving_epoch_4_transfer_volume_sum_24h_usd/halving_epoch_4_value_destroyed_sum_24h&index=day1`
 epoch_4_spent_utxo_count	halving_epoch_4_spent_utxo_count	nothing		0.13.0		2026.12.4
 epoch_4_spent_utxo_count_average_1m	-	stopped		0.13.0	
 epoch_4_spent_utxo_count_average_1w	-	stopped		0.13.0	
@@ -17205,12 +17205,12 @@ fee_dominance_24h_ratio	fee_share_24h	convert	100	0.13.0	ratio to percent
 fee_dominance_ppm	fee_share_cumulative	convert	0.0001	0.13.0	parts per million to percent
 fee_dominance_ratio	fee_share_cumulative	convert	100	0.13.0	ratio to percent
 fee_max	tx_fee_max	check		0.13.0	the same by block, and over a period that of all its transactions, where it was that of its last block alone
-fee_median	-	stopped		0.13.0	
+fee_median	tx_fee_median	check		0.13.0	ranked another way; for a day or longer, taken over all the period's transactions, no longer its last block's
 fee_min	-	stopped		0.13.0	
-fee_pct10	-	stopped		0.13.0	
-fee_pct25	-	stopped		0.13.0	
-fee_pct75	-	stopped		0.13.0	
-fee_pct90	-	stopped		0.13.0	
+fee_pct10	tx_fee_p10	check		0.13.0	ranked another way; for a day or longer, taken over all the period's transactions, no longer its last block's
+fee_pct25	tx_fee_p25	check		0.13.0	ranked another way; for a day or longer, taken over all the period's transactions, no longer its last block's
+fee_pct75	tx_fee_p75	check		0.13.0	ranked another way; for a day or longer, taken over all the period's transactions, no longer its last block's
+fee_pct90	tx_fee_p90	check		0.13.0	ranked another way; for a day or longer, taken over all the period's transactions, no longer its last block's
 fee_rate	-	stopped		0.13.0	
 fee_to_subsidy_1m	-	stopped		0.13.0	
 fee_to_subsidy_1m_ppm	-	stopped		0.13.0	
@@ -17513,28 +17513,28 @@ haozhuzhu_dominance_ppm	pool_haozhuzhu_block_share_cumulative	convert	0.0001	0.1
 haozhuzhu_dominance_ratio	pool_haozhuzhu_block_share_cumulative	convert	100	0.13.0	ratio to percent
 has_empty	-	stopped		0.13.0	
 has_unknown	-	stopped		0.13.0	
-hash_price_phs	-	stopped		0.13.0	
+hash_price_phs	hash_price	check		0.13.0	each block of the last 24 hours counted at its own difficulty, no longer all at the newest one's: the same but for a day after each difficulty change, 7 blocks in 100, which differ by up to the size of that change (28% in July 2021)
 hash_price_phs_min	-	stopped		0.13.0	
 hash_price_rebound	hash_price_rebound	check		0.13.0	computed another way
 hash_price_rebound_ppm	hash_price_rebound	convert	0.0001	0.13.0	parts per million to percent; computed another way
 hash_price_rebound_ratio	hash_price_rebound	convert	100	0.13.0	ratio to percent; computed another way
-hash_price_ths	-	stopped		0.13.0	
+hash_price_ths	hash_price	convert	1000	0.13.0	dollars per TH/s to dollars per PH/s; each block of the last 24 hours counted at its own difficulty, no longer all at the newest one's: the same but for a day after each difficulty change, 7 blocks in 100, which differ by up to the size of that change (28% in July 2021)
 hash_price_ths_min	-	stopped		0.13.0	
-hash_rate	-	stopped		0.13.0	
-hash_rate_ath	-	stopped		0.13.0	
-hash_rate_drawdown	-	stopped		0.13.0	
+hash_rate	hashrate	check		0.13.0	each block of the last 24 hours counted at its own difficulty, no longer all at the newest one's: the same but for a day after each difficulty change, 7 blocks in 100, which differ by up to the size of that change (28% in July 2021)
+hash_rate_ath	hashrate_ath	check		0.13.0	each block of the last 24 hours counted at its own difficulty, no longer all at the newest one's: the two differ a little
+hash_rate_drawdown	hashrate_drawdown	check		0.13.0	each block of the last 24 hours counted at its own difficulty, no longer all at the newest one's: the two differ a little
 hash_rate_drawdown_ppm	-	stopped		0.13.0	
 hash_rate_drawdown_ratio	-	stopped		0.13.0	
-hash_rate_sma_1m	-	stopped		0.13.0	
-hash_rate_sma_1w	-	stopped		0.13.0	
-hash_rate_sma_1y	-	stopped		0.13.0	
-hash_rate_sma_2m	-	stopped		0.13.0	
-hash_value_phs	-	stopped		0.13.0	
+hash_rate_sma_1m	hashrate_sma_1m	check		0.13.0	each block of the last 24 hours counted at its own difficulty, no longer all at the newest one's: the two differ a little
+hash_rate_sma_1w	hashrate_sma_1w	check		0.13.0	each block of the last 24 hours counted at its own difficulty, no longer all at the newest one's: the two differ a little
+hash_rate_sma_1y	hashrate_sma_1y	check		0.13.0	each block of the last 24 hours counted at its own difficulty, no longer all at the newest one's: the two differ a little
+hash_rate_sma_2m	hashrate_sma_2m	check		0.13.0	each block of the last 24 hours counted at its own difficulty, no longer all at the newest one's: the two differ a little
+hash_value_phs	hash_value	check		0.13.0	each block of the last 24 hours counted at its own difficulty, no longer all at the newest one's: the same but for a day after each difficulty change, 7 blocks in 100, which differ by up to the size of that change (28% in July 2021)
 hash_value_phs_min	-	stopped		0.13.0	
 hash_value_rebound	hash_value_rebound	check		0.13.0	computed another way
 hash_value_rebound_ppm	hash_value_rebound	convert	0.0001	0.13.0	parts per million to percent; computed another way
 hash_value_rebound_ratio	hash_value_rebound	convert	100	0.13.0	ratio to percent; computed another way
-hash_value_ths	-	stopped		0.13.0	
+hash_value_ths	hash_value	convert	1000	0.13.0	satoshis per TH/s to satoshis per PH/s; each block of the last 24 hours counted at its own difficulty, no longer all at the newest one's: the same but for a day after each difficulty change, 7 blocks in 100, which differ by up to the size of that change (28% in July 2021)
 hash_value_ths_min	-	stopped		0.13.0	
 hashbx_blocks_mined	-	stopped		0.13.0	
 hashbx_blocks_mined_cumulative	pool_hashbx_block_count_cumulative	nothing		0.13.0		2026.12.4
@@ -26216,25 +26216,25 @@ portlandhodl_dominance_ratio	pool_portlandhodl_block_share_cumulative	convert	10
 prevout_count_by_type	-	stopped		0.13.0	
 price_ath_cents	price_ath	convert	0.01	0.13.0	cents to dollars
 price_ath_sats	-	stopped		0.13.0	the same price in dollars is price_ath
-price_cagr_10y	-	stopped		0.13.0	
+price_cagr_10y	-	stopped		0.13.0	one request computes it, `/api/series/compute?formula=((1%2Bprice_return_10y/100)^(1/10)-1)*100&index=day1`: its return is from the last price before the period, no longer the first one in it. In the last two years the two are a few hundredths of a point apart on most days, 2 at most
 price_cagr_10y_ppm	-	stopped		0.13.0	
 price_cagr_10y_ratio	-	stopped		0.13.0	
-price_cagr_2y	-	stopped		0.13.0	
+price_cagr_2y	-	stopped		0.13.0	one request computes it, `/api/series/compute?formula=((1%2Bprice_return_2y/100)^(1/2)-1)*100&index=day1`: its return is from the last price before the period, no longer the first one in it. In the last two years the two are a few hundredths of a point apart on most days, 2 at most
 price_cagr_2y_ppm	-	stopped		0.13.0	
 price_cagr_2y_ratio	-	stopped		0.13.0	
-price_cagr_3y	-	stopped		0.13.0	
+price_cagr_3y	-	stopped		0.13.0	one request computes it, `/api/series/compute?formula=((1%2Bprice_return_3y/100)^(1/3)-1)*100&index=day1`: its return is from the last price before the period, no longer the first one in it. In the last two years the two are a few hundredths of a point apart on most days, 2 at most
 price_cagr_3y_ppm	-	stopped		0.13.0	
 price_cagr_3y_ratio	-	stopped		0.13.0	
-price_cagr_4y	-	stopped		0.13.0	
+price_cagr_4y	-	stopped		0.13.0	one request computes it, `/api/series/compute?formula=((1%2Bprice_return_4y/100)^(1/4)-1)*100&index=day1`: its return is from the last price before the period, no longer the first one in it. In the last two years the two are a few hundredths of a point apart on most days, 2 at most
 price_cagr_4y_ppm	-	stopped		0.13.0	
 price_cagr_4y_ratio	-	stopped		0.13.0	
-price_cagr_5y	-	stopped		0.13.0	
+price_cagr_5y	-	stopped		0.13.0	one request computes it, `/api/series/compute?formula=((1%2Bprice_return_5y/100)^(1/5)-1)*100&index=day1`: its return is from the last price before the period, no longer the first one in it. In the last two years the two are a few hundredths of a point apart on most days, 2 at most
 price_cagr_5y_ppm	-	stopped		0.13.0	
 price_cagr_5y_ratio	-	stopped		0.13.0	
-price_cagr_6y	-	stopped		0.13.0	
+price_cagr_6y	-	stopped		0.13.0	one request computes it, `/api/series/compute?formula=((1%2Bprice_return_6y/100)^(1/6)-1)*100&index=day1`: its return is from the last price before the period, no longer the first one in it. In the last two years the two are a few hundredths of a point apart on most days, 2 at most
 price_cagr_6y_ppm	-	stopped		0.13.0	
 price_cagr_6y_ratio	-	stopped		0.13.0	
-price_cagr_8y	-	stopped		0.13.0	
+price_cagr_8y	-	stopped		0.13.0	one request computes it, `/api/series/compute?formula=((1%2Bprice_return_8y/100)^(1/8)-1)*100&index=day1`: its return is from the last price before the period, no longer the first one in it. In the last two years the two are a few hundredths of a point apart on most days, 2 at most
 price_cagr_8y_ppm	-	stopped		0.13.0	
 price_cagr_8y_ratio	-	stopped		0.13.0	
 price_cents	price	convert	0.01	0.13.0	cents to dollars
@@ -28591,7 +28591,7 @@ terrapool_dominance	pool_terrapool_block_share_cumulative	nothing		0.13.0		2026.
 terrapool_dominance_ppm	pool_terrapool_block_share_cumulative	convert	0.0001	0.13.0	parts per million to percent
 terrapool_dominance_ratio	pool_terrapool_block_share_cumulative	convert	100	0.13.0	ratio to percent
 thermo_cap_cents	thermo_cap	convert	0.01	0.13.0	cents to dollars
-thermo_cap_multiple	-	stopped		0.13.0	
+thermo_cap_multiple	-	stopped		0.13.0	one request computes it, `/api/series/compute?formula=market_cap/thermo_cap&index=day1`
 thermo_cap_multiple_ppm	-	stopped		0.13.0	
 tiger_blocks_mined	-	stopped		0.13.0	
 tiger_blocks_mined_cumulative	pool_tiger_block_count_cumulative	nothing		0.13.0		2026.12.4

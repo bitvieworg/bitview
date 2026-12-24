@@ -15,7 +15,7 @@ use axum::{
     response::Response,
 };
 use bitview_primitives::Index;
-use bitview_query::{Error as QueryError, FormerSeries};
+use bitview_query::{Error as QueryError, FormerIs, FormerSeries};
 
 use crate::canonical_url::{canonical, linked};
 
@@ -37,7 +37,8 @@ fn former_params(area: &str) -> &'static [(&'static str, &'static str)] {
 }
 
 /// The series ids of the releases since v0.12.2 that are another id now, from the record the Changes page reads: one with
-/// the same unit and calculation answers, the others are refused with today's id and what changed.
+/// the same unit and calculation answers, the others are refused with today's id and what changed, or with the request that
+/// computes one that is gone.
 pub fn former_series() -> Vec<FormerSeries> {
     let is_id = |name: &str| name.bytes().all(|byte| byte.is_ascii_lowercase() || byte.is_ascii_digit() || byte == b'_');
     let record = bitview_website::former_names();
@@ -48,13 +49,21 @@ pub fn former_series() -> Vec<FormerSeries> {
             let mut columns = line.split('\t');
             let mut next = || columns.next();
             let (was, now, todo, multiply, _since, note) = (next()?, next()?, next()?, next()?, next()?, next()?);
-            // (`now` is `-` for one that is gone; the record holds addresses and parameters too.)
-            if was == now || !is_id(was) || !is_id(now) {
+            // (The record holds addresses and parameters too.)
+            if was == now || !is_id(was) {
                 return None;
             }
-            let answers = multiply.is_empty() && matches!(todo, "rename" | "nothing");
-            let change = (!answers).then(|| changes.entry((multiply, note)).or_insert_with(|| change_in_words(multiply, note)).clone());
-            Some(FormerSeries { was: was.into(), now: now.into(), change })
+            let is = if now == "-" {
+                (!note.is_empty()).then(|| FormerIs::Gone(note.into()))?
+            } else if !is_id(now) {
+                return None;
+            } else if multiply.is_empty() && matches!(todo, "rename" | "nothing") {
+                FormerIs::Renamed(now.into())
+            } else {
+                let change = changes.entry((multiply, note)).or_insert_with(|| change_in_words(multiply, note));
+                FormerIs::Changed(now.into(), change.clone())
+            };
+            Some(FormerSeries { was: was.into(), is })
         })
         .collect()
 }

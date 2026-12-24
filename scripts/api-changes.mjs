@@ -54,7 +54,7 @@ const CHANGED = [
   { names: /^(nonstandard_count|tx_count_(sighash_\w+|inscription|fake_\w+|p2ms))(_|$)/, suspected: "scripts are read by stricter rules" },
   { names: /_delta_(24h|1w|1m|1y)(_|$)/, note: "counted from the value before the window, so its first block is in it" },
   { names: /(^|_)(pct|p)\d+(_|$)|_median(_|$)/, note: "ranked another way, or over prices rounded another way" },
-  { names: /^(block_(size|vbytes|weight)|fees|\w+_count|tx_vsize)_(median|pct\d+)(?!.*_(usd|cents)$)/, note: "ranked another way" },
+  { names: /^(block_(size|vbytes|weight)|fees?|effective_fee_rate|\w+_count|tx_vsize)_(median|pct\d+)(?!.*_(usd|cents)$)/, note: "ranked another way" },
   { names: /rarity_meter/, note: "read from other models, its percentiles at their outer edge" },
   { names: /^addrs_\w+_(transfer_volume|realized_(profit|loss)|net_realized_pnl)(_|$)/, note: "computed with an address's spends in their order, so some count in another balance band" },
   { names: /_in_(loss|profit)_(lth_)?(supply|realized_cap)(_|$)/, note: "computed with its edges placed exactly" },
@@ -73,6 +73,32 @@ const CORRECTED = [
   ["/api/vecs/query", "/api/series/bulk", "check", "", "0.13.0", "an object for each series, its values in data, where there was a list of values; one series alone is /api/series/{series}/{index}/data"],
   ["/api/vecs/{variant}", "/api/series/{series}/{index}/data", "check", "", "0.13.0", "the series first and the index after it, where it was {index}-to-{series}"],
 ];
+const HASHRATE = "each block of the last 24 hours counted at its own difficulty, no longer all at the newest one's";
+/** `HASHRATE` in a block's own figure (40,000 blocks compared), and in what is made from many. */
+const FOR_A_DAY = `${HASHRATE}: the same but for a day after each difficulty change, 7 blocks in 100, which differ by up to the size of that change (28% in July 2021)`, A_LITTLE = `${HASHRATE}: the two differ a little`;
+const BY_PERIOD = "for a day or longer, taken over all the period's transactions, no longer its last block's";
+/**
+ * What a series the first record says stopped is today, by its name then: a series, or what one request computes from today's.
+ * @type {[was: RegExp, now: string, todo: string, multiply: string, note: string][]}
+ */
+const FOUND = [
+  [/^hash_rate$/, "hashrate", "check", "", FOR_A_DAY],
+  [/^hash_rate(_sma_\w+|_ath|_drawdown)$/, "hashrate$1", "check", "", A_LITTLE],
+  [/^hash_(price|value)_phs$/, "hash_$1", "check", "", FOR_A_DAY],
+  [/^hash_price_ths$/, "hash_price", "convert", "1000", `dollars per TH/s to dollars per PH/s; ${FOR_A_DAY}`],
+  [/^hash_value_ths$/, "hash_value", "convert", "1000", `satoshis per TH/s to satoshis per PH/s; ${FOR_A_DAY}`],
+  [/^(fee|effective_fee_rate)_median$/, "tx_$1_median", "check", "", BY_PERIOD],
+  [/^(fee|effective_fee_rate)_pct(\d+)$/, "tx_$1_p$2", "check", "", BY_PERIOD],
+  [/^price_cagr_(\d+)y$/, "-", "stopped", "", `${computed("((1+price_return_$1y/100)^(1/$1)-1)*100")}: its return is from the last price before the period, no longer the first one in it. In the last two years the two are a few hundredths of a point apart on most days, 2 at most`],
+  [/^class_(\d+)_sopr_24h$/, "-", "stopped", "", computed("vintage_$1_transfer_volume_sum_24h_usd/vintage_$1_value_destroyed_sum_24h")],
+  [/^epoch_(\d+)_sopr_24h$/, "-", "stopped", "", computed("halving_epoch_$1_transfer_volume_sum_24h_usd/halving_epoch_$1_value_destroyed_sum_24h")],
+  [/^thermo_cap_multiple$/, "-", "stopped", "", computed("market_cap/thermo_cap")],
+  [/^addrs_over_10k_btc_(supply|realized_cap)$/, "-", "stopped", "", computed("balance_10k_to_100k_btc_$1+balance_over_100k_btc_$1")],
+];
+/** @param {string} formula */
+function computed(formula) {
+  return `one request computes it, \`/api/series/compute?formula=${formula.replaceAll("+", "%2B")}&index=day1\``;
+}
 /** The page lists the names of the releases after this one: this one's and those before say theirs in their notes. */
 const LISTED_AFTER = "2026.12.2";
 const REPO = join(dirname(fileURLToPath(import.meta.url)), ".."), NAMES = "website/changes/names.txt", PAGE = "website/changes/index.html";
@@ -163,6 +189,10 @@ for (const [was, now, todo, multiply, note] of BY_HAND.rows) {
   else if (!rows.has(was)) stop(`${was}: BY_HAND is of the release after ${BY_HAND.after}, and the last one is ${last}`);
 }
 for (const row of CORRECTED) rows.set(row[0], row);
+for (const [was, , todo] of rows.values()) {
+  const found = todo === "stopped" && FOUND.find(([names]) => names.test(was));
+  if (found) rows.set(was, [was, was.replace(found[0], found[1]), found[2], found[3], "0.13.0", was.replace(found[0], found[4])]);
+}
 
 const KINDS = ["nothing", "rename", "convert", "check", "stopped"], ANOTHER = "computed another way";
 for (const row of rows.values()) {

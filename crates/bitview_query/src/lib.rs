@@ -33,7 +33,7 @@ pub use representation_id::RepresentationId;
 #[cfg(feature = "full-api")]
 pub use series::{Figure, grouped, is_plain};
 pub use series::{
-    FormerSeries, Formula, ResolvedQuery, ResolvedSeriesInfo, SeriesAnchor, SeriesEntry, SeriesRead, SeriesRegistry,
-    SharedSeries, WeightLimit, row_key, row_key_name, row_key_weight,
+    FormerIs, FormerSeries, Formula, ResolvedQuery, ResolvedSeriesInfo, SeriesAnchor, SeriesEntry, SeriesRead,
+    SeriesRegistry, SharedSeries, WeightLimit, row_key, row_key_name, row_key_weight,
 };
 pub use vecdb::ReadMode;

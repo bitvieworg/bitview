@@ -268,6 +268,13 @@ async function promisesKept(heights) {
   for (const [name, today] of record) {
     if (/^\w+(\/\w+)?$/.test(today) && !now.has(today.replace("/", " by "))) report(`${today} in names.txt`, `is what ${name} is said to be now, and isn't served: ${again}`);
   }
+  // (A note can hold the request to make instead: a formula's in backquotes, any other bare. With a `{` it is a form of one.)
+  const told = record.flatMap(([, , , , , note]) => note.match(/\/api\/[^\s{`]+(?=[\s`]|$)/g) ?? []).map((request) => request.replace(/[.,:;)]+$/, ""));
+  if (!told.length) throw new Error("no note of names.txt holds a request, and dozens do");
+  for (const address of new Set(told)) {
+    const answer = await ask(SERVER + address);
+    if (!answer.ok) report(`${address} in names.txt`, `is what to ask instead of a series that is gone, and is refused (${answer.status}): ${again}`);
+  }
   for (const line of now) {
     // (What was there and now needs a parameter, or answers with another type too.)
     const place = line.endsWith(" needed") ? line.split(" ?")[0] : line.match(/^(.+ answers.*) as \w+$/)?.[1];
