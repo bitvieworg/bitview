@@ -170,8 +170,9 @@ format) are refused and logged, the rest taken, and the file is kept as `.<name>
 bitviewd can't check who wrote a file, and an audit once taken stays: use only files from
 servers you trust.
 
-With `--cdn`, purge the CDN's cache after an import or a change of `publicurl`: what it already
-keeps doesn't show the new audits or the new name.
+With `--cdn`, purge the CDN's cache after an import, or a change of `publicurl`, `siteurl`,
+`maxweight` or `maxutxos`: what it already keeps doesn't show the new audits or names, and its
+copy of `/openapi.json` goes on giving the old address and limits.
 
 ## Environment variables
 
