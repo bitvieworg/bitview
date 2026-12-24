@@ -7,7 +7,7 @@ use rustc_hash::{FxHashMap, FxHashSet};
 use super::{
     ASIDE, Entry, Figure, HAS, Held, Holding, LEAD, Listed, Mark, NAME, REST, SAYS, Search, Sentence,
     question::Written,
-    words::{abbreviated, asking, spelled, stem, window, words},
+    words::{Period, abbreviated, asking, chosen_period, spelled, stem, window, words},
 };
 
 /// A word of the rest of a description, in how many figures say a word.
@@ -60,11 +60,15 @@ impl<'a> Search<'a> {
         let asked = shares(asked);
         for sheet in sheets {
             let whose = reader.whose(sheet);
+            let choices = sheet.choices.iter().flat_map(|choice| choice.words.iter().map(move |word| (&*choice.name, word)));
+            let periods: Vec<_> = choices.map(|(family, word)| chosen_period(word).filter(|_| family == TIME)).collect();
             for figure in sheet.groups.iter().flat_map(|group| &group.figures) {
                 let series = figure.series.iter().map(|(id, own)| {
                     let whose = own.iter().flat_map(|&word| whose[usize::from(word)].iter().copied()).collect();
+                    let period = own.iter().find_map(|&word| periods[usize::from(word)]);
+                    let choices = own.iter().copied().filter(|&word| periods[usize::from(word)].is_none()).collect();
                     let (id, listed) = listed(id);
-                    (id, listed, whose)
+                    (id, listed, whose, period, choices)
                 });
                 reader.figure(&figure.name, series, &asked);
             }
@@ -212,7 +216,7 @@ impl<'a> Reader<'a> {
     fn figure<'t>(
         &mut self,
         name: &str,
-        series: impl Iterator<Item = (&'a str, Listed<'t>, Vec<u32>)>,
+        series: impl Iterator<Item = (&'a str, Listed<'t>, Vec<u32>, Option<Period>, Box<[u16]>)>,
         asked: &FxHashMap<&str, f32>,
     ) {
         let named = self.search.places_of(&words(name));
@@ -220,7 +224,7 @@ impl<'a> Reader<'a> {
         let (mut held, mut said) = (Marks::default(), Marks::default());
         let mut plain = FxHashSet::default();
         let mut kinds = Vec::new();
-        for (id, listed, whose) in series {
+        for (id, listed, whose, period, choices) in series {
             let number = self.search.series.len() as u32;
             let mut words = self.series(&listed, number, &mut said);
             for &place in &named {
@@ -255,6 +259,8 @@ impl<'a> Reader<'a> {
                 value_type: listed.value_type,
                 daily: listed.daily,
                 whose,
+                period,
+                choices,
             });
         }
         // (Where all are somebody's, the figure's name says whose, not theirs: "pool".)

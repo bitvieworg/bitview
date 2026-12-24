@@ -11,6 +11,7 @@ mod words;
 use rustc_hash::{FxHashMap, FxHashSet};
 
 use question::{Asked, Question, Written, asks_for_no_number};
+use words::Period;
 
 /// What a word is worth where it stands: in the rest of a description; in its first paragraph; where an `also` says what a
 /// series isn't, which is looked for like a name and proves nothing; in a name, an id or an `also`.
@@ -25,7 +26,8 @@ const NAMED: f32 = 0.3;
 const ASKED: f32 = 0.25;
 /// The kind of number asked for.
 const KIND: f32 = 0.2;
-/// The words of the question together: in its order, in one sentence; in any order, where a series is named; in the rest.
+/// The words of the question together: in one sentence, in its order, or over a period where it asks for one; in any order, where
+/// a series is named; in the rest.
 const TOGETHER: [f32; 4] = [0.0, 0.1, 0.2, 0.5];
 const IN_ORDER: u8 = 3;
 const NAMED_TOGETHER: u8 = 2;
@@ -33,7 +35,7 @@ const NAMED_TOGETHER: u8 = 2;
 const IN_ID: f32 = 0.1;
 /// Somebody's (a band, a pool, long-term holders) when nobody asked whose.
 const UNASKED_WHOSE: f32 = 0.25;
-/// No value a day: one a transaction, one an output.
+/// No value a day: one a transaction, one an output. Or none over the period asked for.
 const NOT_DAILY: f32 = 0.3;
 /// Two scores this near are the same: the shorter id comes first.
 const SAME: f32 = 0.005;
@@ -100,6 +102,9 @@ struct Entry<'a> {
     daily: bool,
     /// The words that say whose it is, empty when it is everybody's.
     whose: Vec<u32>,
+    /// The period its values are taken over, and what else it is a choice of, by its sheet's words.
+    period: Option<Period>,
+    choices: Box<[u16]>,
 }
 
 struct Figure {
@@ -170,6 +175,8 @@ struct Sentence {
 struct Told<'s> {
     holding: &'s Holding,
     in_order: bool,
+    /// Over a period, where the question asks for one: our texts say "a day", whatever the figure's other periods.
+    over: bool,
     /// "Bitcoin" too.
     whole: bool,
 }
@@ -216,7 +223,8 @@ impl<'a> Search<'a> {
             let number = self.series[hit.series as usize].figure;
             let shared = self.count(&question, &told, number, &mut tally);
             let figure = &self.figures[number as usize];
-            let mut others = (0..figure.len).filter(|&at| question.is_met(&shared.and(tally.of(at))));
+            let mut others = (0..figure.len)
+                .filter(|&at| question.is_met(&shared.and(tally.of(at))) && self.is_over(&question, figure.first + at));
             if !others.all(|at| answer(id(figure.first + at), 1.0, true)) {
                 break;
             }
@@ -237,7 +245,7 @@ impl<'a> Search<'a> {
             }
         }
         for told in told {
-            most[told.holding.figure as usize].say(told.holding.best, told.in_order, told.whole);
+            most[told.holding.figure as usize].tell(told.holding.best, told);
         }
         for most in &mut most {
             if question.id_run.is_some() && most.says_id as usize >= question.need.len() {
@@ -272,19 +280,22 @@ impl<'a> Search<'a> {
         hits
     }
 
-    /// Who says all the needed words of the question in one sentence, by figure. (One word alone is said wherever it is held.)
+    /// Who says all the needed words of the question in one sentence, by figure. (One word alone is said wherever it is held: only
+    /// its period is left to say.)
     fn told(&self, question: &Question) -> Vec<Told<'_>> {
         let words = &question.need;
+        let day = question.period.and_then(|_| self.places.get("24h"));
         let rarest = words.iter().map(|&word| &self.held[word as usize].sentences).min_by_key(|sentences| sentences.len());
         let mut told: Vec<_> = (rarest.into_iter().flatten())
-            .filter(|_| question.together.len() > 1)
+            .filter(|_| question.together.len() > 1 || question.period.is_some())
             .map(|&sentence| &self.sentences[sentence as usize])
             .filter(|sentence| words.iter().all(|word| sentence.words.binary_search(word).is_ok()))
             .flat_map(|sentence| {
-                let in_order =
-                    question.run.as_ref().is_some_and(|run| sentence.run.windows(run.len()).any(|at| at == run.as_slice()));
+                let in_order = question.together.len() > 1
+                    && question.run.as_ref().is_some_and(|run| sentence.run.windows(run.len()).any(|at| at == run.as_slice()));
+                let over = day.is_some_and(|day| sentence.words.binary_search(day).is_ok());
                 let whole = question.together.iter().all(|word| sentence.words.binary_search(word).is_ok());
-                sentence.figures.iter().map(move |holding| Told { holding, in_order, whole })
+                sentence.figures.iter().map(move |holding| Told { holding, in_order, over, whole })
             })
             .collect();
         told.sort_unstable_by_key(|told| told.holding.figure);
@@ -306,7 +317,7 @@ impl<'a> Search<'a> {
         }
         let told = &told[told.partition_point(|told| told.holding.figure < number)..];
         for told in told.iter().take_while(|told| told.holding.figure == number) {
-            self.each(told.holding, &mut shared, tally, |count, mark| count.say(mark, told.in_order, told.whole));
+            self.each(told.holding, &mut shared, tally, |count, mark| count.tell(mark, told));
         }
         shared
     }
@@ -361,7 +372,57 @@ impl<'a> Search<'a> {
                 best = Some(Hit { score, series, met: count.met, full: is_full });
             }
         }
-        best
+        let mut hit = best?;
+        if let Some(period) = question.period {
+            if let Some(at) = self.sibling(hit.series, figure, period) {
+                hit.series = figure.first + at;
+                hit.full = question.is_met(&shared.and(tally.of(at)));
+            } else {
+                if !self.of(figure).iter().any(|entry| entry.period == Some(period)) {
+                    hit.score -= NOT_DAILY;
+                }
+                hit.full &= self.is_over(question, hit.series);
+            }
+        }
+        (hit.full || !full).then_some(hit)
+    }
+
+    /// The place in its figure of what `series` is, over a period: the series that shares the most of its choices and has none
+    /// it lacks (a block's average over a day isn't the day's count).
+    fn sibling(&self, series: u32, figure: &Figure, period: Period) -> Option<u32> {
+        let choices = &self.series[series as usize].choices;
+        (0..).zip(self.of(figure))
+            .filter(|(_, entry)| entry.period == Some(period) && entry.choices.iter().all(|choice| choices.contains(choice)))
+            .min_by_key(|(_, entry)| choices.len() - entry.choices.len())
+            .map(|(at, _)| at)
+    }
+
+    /// The series of a figure.
+    fn of(&self, figure: &Figure) -> &[Entry<'a>] {
+        &self.series[figure.first as usize..(figure.first + figure.len) as usize]
+    }
+
+    /// Whether a series is over the period asked for, if any: its own, else one its text says, or a day, as a daily one has.
+    fn is_over(&self, question: &Question, series: u32) -> bool {
+        let entry = &self.series[series as usize];
+        question.period.is_none_or(|period| match entry.period {
+            Some(own) => own == period,
+            None => period == "d" && entry.daily || self.says_length(question, series),
+        })
+    }
+
+    /// Whether what tells what a series is says the length of the period asked for ("growth in a year").
+    fn says_length(&self, question: &Question, series: u32) -> bool {
+        let number = self.series[series as usize].figure;
+        let at = series - self.figures[number as usize].first;
+        question.length.is_some_and(|length| {
+            let figures = &self.held[length as usize].figures;
+            figures.binary_search_by_key(&number, |holding| holding.figure).is_ok_and(|holding| {
+                let Holding { alike, marks, .. } = &figures[holding];
+                let own = self.marks[marks.0 as usize..marks.1 as usize].iter().find(|(other, _)| u32::from(*other) == at);
+                alike.as_ref().or(own.map(|(_, mark)| mark)).is_some_and(|mark| mark.tells)
+            })
+        })
     }
 
     /// Whether an id says the question in its order. The end of a band alone doesn't: `8y_to_10y_supply` isn't "10y supply".
@@ -469,6 +530,12 @@ impl Count {
             self.said = self.said.max(if in_order { IN_ORDER } else { 1 + u8::from(mark.field > REST) });
         }
         self.near |= mark.tells;
+    }
+
+    /// Counts a sentence that says the question. Over its period where it names the series, nothing says it better.
+    fn tell(&mut self, mark: Mark, told: &Told) {
+        let over = told.over && mark.field > REST;
+        self.say(mark, told.in_order || over, told.whole || over);
     }
 
     fn say_in_id(&mut self, question: &Question) {

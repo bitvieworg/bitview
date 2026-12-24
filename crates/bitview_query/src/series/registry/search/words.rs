@@ -1,5 +1,7 @@
 //! A text's words as the search compares them: the same for a series' texts and for what someone types.
 
+use std::ops::Range;
+
 /// What an id's parts also stand for, the usual word first.
 const ABBREVIATIONS: [(&str, &[&str]); 8] = [
     ("avg", &["average"]),
@@ -36,6 +38,10 @@ pub(super) struct Word {
     pub(super) typed: Option<String>,
 }
 
+/// The length of time a figure is asked for over, by its unit: "per day" and "daily" are `d`. It chooses among a figure's series,
+/// and isn't one of the words that find the figure: nearly every text of ours has a day in it.
+pub(super) type Period = &'static str;
+
 /// The words that ask rather than say, as they are written.
 pub(super) fn asking() -> impl Iterator<Item = &'static str> {
     ASKING.into_iter()
@@ -64,9 +70,10 @@ pub(super) fn words(text: &str) -> Vec<String> {
     said(spans(tokens(text))).into_iter().map(|word| word.said).collect()
 }
 
-/// The words of what someone typed, and whether it had a date, which says when, not what, and is left out. Bitcoins that are
-/// counted are a size, and an amount typed with its unit ("1btc") is two words.
-pub(super) fn asked(text: &str) -> (Vec<Word>, bool) {
+/// The words of what someone typed; the period it asks for, left out of them unless it is all there is; and whether it had a
+/// date, which says when, not what, and is left out. Bitcoins that are counted are a size, and an amount typed with its unit
+/// ("1btc") is two words.
+pub(super) fn asked(text: &str) -> (Vec<Word>, Option<Period>, bool) {
     let mut typed = Vec::new();
     for token in tokens(text) {
         match ["btc", "sat", "sats"].iter().find_map(|unit| Some((token.strip_suffix(unit).filter(|of| is_amount(of))?, *unit))) {
@@ -87,7 +94,38 @@ pub(super) fn asked(text: &str) -> (Vec<Word>, bool) {
         }
         at += 1;
     }
-    (said(spans(tokens)), dated)
+    let rate = rate(&tokens).filter(|(rate, _)| {
+        (tokens.iter().enumerate()).any(|(at, token)| !rate.contains(&at) && !ASKING.contains(&token.as_str()))
+    });
+    let period = rate.map(|(rate, period)| {
+        tokens.drain(rate);
+        period
+    });
+    (said(spans(tokens)), period, dated)
+}
+
+/// Where `tokens` ask for something over a period, "per day" or "monthly", and which. "For a year" and "a year old" are ages.
+fn rate(tokens: &[String]) -> Option<(Range<usize>, Period)> {
+    let word = |at: Option<usize>| at.and_then(|at| tokens.get(at)).map_or("", String::as_str);
+    (tokens.iter().enumerate()).find_map(|(at, token)| {
+        let each = match word(at.checked_sub(1)) {
+            "per" | "each" | "every" => true,
+            "a" => {
+                !matches!(word(at.checked_sub(2)), "for" | "over" | "than" | "within" | "under" | "least" | "after" | "to")
+                    && !matches!(word(Some(at + 1)), "ago" | "old" | "or")
+            }
+            _ => false,
+        };
+        match unit(token) {
+            Some(period) if each => Some((at - 1..at + 1, period)),
+            _ => Some((at..at + 1, adverb(token)?)),
+        }
+    })
+}
+
+/// The period a choice of the Catalog is: "a day".
+pub(super) fn chosen_period(choice: &str) -> Option<Period> {
+    choice.strip_prefix("a ").and_then(unit)
 }
 
 /// One word for a word's forms: a plural, -ing, -ed.
@@ -217,7 +255,18 @@ fn spans(tokens: Vec<String>) -> Vec<String> {
     spans
 }
 
-fn unit(word: &str) -> Option<&'static str> {
+fn adverb(word: &str) -> Option<Period> {
+    Some(match word {
+        "hourly" => "h",
+        "daily" => "d",
+        "weekly" => "w",
+        "monthly" => "m",
+        "yearly" | "annual" | "annually" => "y",
+        _ => return None,
+    })
+}
+
+fn unit(word: &str) -> Option<Period> {
     Some(match word.strip_suffix('s').unwrap_or(word) {
         "hour" | "hr" => "h",
         "day" => "d",
@@ -231,18 +280,19 @@ fn unit(word: &str) -> Option<&'static str> {
 /// A length of time as our ids write it, from the other ways to say it: "daily", `7d`, "a month".
 pub(super) fn window(word: &str) -> Option<String> {
     Some(match word {
-        "hourly" => "1h".to_owned(),
-        "daily" | "today" | "yesterday" | "1d" => "24h".to_owned(),
-        "weekly" | "7d" => "1w".to_owned(),
-        "monthly" | "30d" => "1m".to_owned(),
-        "yearly" | "annual" | "annually" | "365d" | "12m" | "52w" => "1y".to_owned(),
+        "today" | "yesterday" | "1d" => "24h".to_owned(),
+        "7d" => "1w".to_owned(),
+        "30d" => "1m".to_owned(),
+        "365d" | "12m" | "52w" => "1y".to_owned(),
         // (One of them: "coin days", "days left" and "weeks" say no length.)
         _ if word.ends_with('s') => return None,
-        _ => match unit(word)? {
-            "d" => "24h".to_owned(),
-            unit => format!("1{unit}"),
-        },
+        _ => length(adverb(word).or_else(|| unit(word))?),
     })
+}
+
+/// A period as our ids write it.
+pub(super) fn length(period: Period) -> String {
+    if period == "d" { "24h".to_owned() } else { format!("1{period}") }
 }
 
 fn said(tokens: Vec<String>) -> Vec<Word> {

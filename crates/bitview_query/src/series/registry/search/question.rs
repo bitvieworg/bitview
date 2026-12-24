@@ -2,7 +2,7 @@
 
 use rustc_hash::FxHashSet;
 
-use super::{Search, index::rarity, words::{Word, asked, asking, stem}};
+use super::{Search, index::rarity, words::{Period, Word, asked, asking, length, stem}};
 
 /// What turns a question round: no series says it answers one of these.
 const TURNS: [&str; 5] = ["not", "no", "isnt", "arent", "without"];
@@ -20,7 +20,10 @@ pub(super) struct Question {
     /// changed, or a last one of a letter, which is only begun and left out.
     pub(super) exact: bool,
     pub(super) dated: bool,
-    /// The question whole, small words included; `None` when we don't hold one of them.
+    pub(super) period: Option<Period>,
+    /// The word our texts say it by.
+    pub(super) length: Option<u32>,
+    /// The question whole, small words included, but for its period; `None` when we don't hold one of them.
     pub(super) run: Option<Vec<u32>>,
     /// The same as an id would have it, without a "bitcoin" that isn't needed.
     pub(super) id_run: Option<Vec<u32>>,
@@ -58,13 +61,15 @@ pub(super) enum Kind {
 impl Search<'_> {
     /// Reads a question: its words as ours, a half-typed last one finished, one that nothing holds read as the nearest.
     pub(super) fn read(&self, query: &str) -> Question {
-        let (mut asked, dated) = asked(query);
+        let (mut asked, period, dated) = asked(query);
         let mut question = Question {
             words: Vec::new(),
             together: Vec::new(),
             need: Vec::new(),
             exact: !query.contains(is_foreign) && !asked.iter().any(|word| TURNS.contains(&word.said.as_str())),
             dated,
+            period,
+            length: period.and_then(|period| self.places.get(length(period).as_str()).copied()),
             run: None,
             id_run: None,
             all: 0.0,
