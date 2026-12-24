@@ -1,4 +1,4 @@
-use crate::START_HEIGHT_SLOW;
+use crate::START_HEIGHT;
 
 /// The first year the oracle priced a block.
 const FIRST_YEAR: u16 = 2015;
@@ -18,9 +18,9 @@ pub struct WorstError {
 
 /// How far from exchanges' the prices were that a figure of block `height`, in `year`, can rest on: the worst of all
 /// years up to it, since what holders paid is made of old prices too, then its own year's, or the last measured one's.
-/// `None` below [`START_HEIGHT_SLOW`], where the prices are exchanges' own.
+/// `None` below [`START_HEIGHT`], where the prices are exchanges' own.
 pub fn worst_errors(height: usize, year: u16) -> Option<[WorstError; 2]> {
-    if height < START_HEIGHT_SLOW {
+    if height < START_HEIGHT {
         return None;
     }
     let last = usize::from(year.saturating_sub(FIRST_YEAR)).min(WORST.len() - 1);

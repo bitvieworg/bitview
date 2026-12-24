@@ -1,10 +1,12 @@
+use std::ops::Range;
+
 use bitview_plugin_price::{block_payments, block_tally, warm_oracle};
 use bitview_primitives::Lengths;
 use bitview_api::{
     OracleAmount, OracleBlock, OracleBlockPayments, OracleFit, OraclePayments, PricePoint,
 };
 use bitview_oracle::{
-    Config, Oracle, ROUND_DOLLARS, START_HEIGHT_FAST, Tally, bin_to_cents, dollars_bin_offset,
+    Oracle, ROUND_DOLLARS, START_HEIGHT, Tally, bin_to_cents, dollars_bin_offset,
     one_dollar_bin, one_dollar_bin_sats,
 };
 use bitview_primitives::{BlockHash, Height, Timestamp};
@@ -43,12 +45,12 @@ impl ResolvedOracleBlocks {
 }
 
 impl Query {
-    /// Confirmed block `height`, for [`Self::oracle_block`]: after [`START_HEIGHT_FAST`] (before,
-    /// the slow regime's shape profile learns from each pick), and within the oracle's prices.
+    /// Confirmed block `height`, for [`Self::oracle_block`]: from the one after
+    /// [`START_HEIGHT`] on, and within the oracle's prices.
     pub fn resolve_oracle_block(&self, height: usize) -> Result<ResolvedOracleBlocks> {
-        if height <= START_HEIGHT_FAST {
+        if height <= START_HEIGHT {
             return Err(Error::OutOfRange(
-                format!("the oracle's blocks: after height {START_HEIGHT_FAST}").into(),
+                format!("the oracle's blocks: after height {START_HEIGHT}, from 340,001").into(),
             ));
         }
         let pin = self.pin_safe_lengths()?;
@@ -63,34 +65,37 @@ impl Query {
         })
     }
 
-    /// The oracle at a confirmed block: every candidate bin it scored from the block before's
-    /// answer, the bin it picked (the block's price), the smoothed histogram it scored and the
-    /// block's outputs as its filter judged them.
+    /// The oracle at a confirmed block: how each price stood, the bin it picked (the block's
+    /// price), the smoothed histogram it read that on and the block's outputs as its filter judged
+    /// them.
     pub fn oracle_block(&self, block: ResolvedOracleBlocks) -> Result<OracleBlock> {
         let (height, safe) = (block.start, block.pin.lengths());
-        // (The window's histogram doesn't depend on the seed: the answers do, read as stored.)
-        let prev = self.seed_bin_at(height - 1)?;
-        let oracle = warm_oracle(self.indexer(), prev, height + 1, Some(&safe))?;
-        let bin = self.seed_bin_at(height)?;
+        let prev = self.bin_at(height - 1)?;
+        let oracle = warm_oracle(
+            self.indexer(),
+            &self.plugins().price.oracle_bin,
+            height + 1,
+            Some(&safe),
+        )?;
         let tally = block_tally(self.indexer(), height, Some(&safe))?;
-        reading(height, block.hash, prev, bin, &oracle, tally, false)
+        reading(height, block.hash, prev, &oracle, tally, false)
     }
 
     /// The payments chunk from `start` (a multiple of [`ORACLE_PAYMENTS_CHUNK`] past
-    /// [`START_HEIGHT_FAST`], else an invalid request), for [`Self::oracle_payments_chunk`]. The
+    /// [`START_HEIGHT`], else an invalid request), for [`Self::oracle_payments_chunk`]. The
     /// chunk at the tip holds the blocks so far.
     pub fn resolve_oracle_payments(&self, start: usize) -> Result<ResolvedOracleBlocks> {
         if !start.is_multiple_of(ORACLE_PAYMENTS_CHUNK) {
-            let first = START_HEIGHT_FAST / ORACLE_PAYMENTS_CHUNK * ORACLE_PAYMENTS_CHUNK
+            let first = START_HEIGHT / ORACLE_PAYMENTS_CHUNK * ORACLE_PAYMENTS_CHUNK
                 + ORACLE_PAYMENTS_CHUNK;
             return Err(Error::InvalidParam(format!(
                 "the oracle's payments: `start` is a multiple of {ORACLE_PAYMENTS_CHUNK}, as {}",
                 (start / ORACLE_PAYMENTS_CHUNK * ORACLE_PAYMENTS_CHUNK).max(first)
             )));
         }
-        if start <= START_HEIGHT_FAST {
+        if start <= START_HEIGHT {
             return Err(Error::OutOfRange(
-                format!("the oracle's payments: after height {START_HEIGHT_FAST}, from 508,032")
+                format!("the oracle's payments: after height {START_HEIGHT}, from 340,128")
                     .into(),
             ));
         }
@@ -116,7 +121,7 @@ impl Query {
 
     /// A chunk's blocks' payments, each read as each of the oracle's round-dollar amounts at its
     /// exact amount in sats, counted by the price each reading implies, in buckets of
-    /// [`PAYMENT_STEP`] bins over the block's search window.
+    /// [`PAYMENT_STEP`] bins around the block before's answer.
     pub fn oracle_payments_chunk(&self, chunk: ResolvedOracleBlocks) -> Result<OraclePayments> {
         let ResolvedOracleBlocks {
             pin,
@@ -126,7 +131,7 @@ impl Query {
             settled: _,
         } = chunk;
         let safe = pin.lengths();
-        // (Each block's answer before, as stored: where its search window lies.)
+        // (Each block's answer before, as stored: where its buckets lie.)
         let prevs = self
             .plugins()
             .price
@@ -146,9 +151,7 @@ impl Query {
             Some(&safe),
             |height, payments| {
                 let prev = f64::from(prevs[height - start]);
-                let Some(window) = Config::for_height(height).search_range(prev) else {
-                    return;
-                };
+                let window = shown_around(prev);
                 // (A bin spans half a bin either side of it: the window's first bucket starts there.)
                 let first = window.start as i64 * per_bin - per_bin / 2;
                 let mut counts = vec![0u32; window.len() * per_bin as usize];
@@ -219,35 +222,32 @@ impl Query {
     fn tip_oracle(&self, pin: &ReadPin) -> Result<(usize, Oracle)> {
         let safe = pin.lengths();
         let height = safe.height.to_usize();
-        let last = height.checked_sub(1).ok_or_else(no_oracle_prices)?;
+        if height == 0 {
+            return Err(no_oracle_prices());
+        }
         let oracle = self.0.live_oracle.get_or_try_init(pin.revision(), || {
-            self.build_live_oracle(height, last, &safe)
+            self.build_live_oracle(height, &safe)
         })?;
         Ok((height, oracle))
     }
 
-    fn build_live_oracle(
-        &self,
-        height: usize,
-        last: usize,
-        cap: &Lengths,
-    ) -> Result<Oracle> {
+    fn build_live_oracle(&self, height: usize, cap: &Lengths) -> Result<Oracle> {
         if let Some(oracle) = self.plugins().price.oracle_at(height) {
             debug_assert_eq!(
                 oracle.ref_bin().to_bits(),
-                self.seed_bin_at(last)?.to_bits(),
+                self.bin_at(height - 1)?.to_bits(),
                 "retained oracle ref_bin disagreed with stored oracle_bin"
             );
             return Ok(oracle);
         }
-        let seed_bin = self.seed_bin_at(last)?;
-        Ok(warm_oracle(self.indexer(), seed_bin, height, Some(cap))?)
+        let bins = &self.plugins().price.oracle_bin;
+        Ok(warm_oracle(self.indexer(), bins, height, Some(cap))?)
     }
 
     /// The oracle now, from the live oracle the server keeps warm (no replay): with the mempool's
     /// outputs blended in as the next block, its reading of it from the tip's answer; without a
     /// mempool publication at this tip, the tip block's own. One snapshot. After
-    /// [`START_HEIGHT_FAST`], as [`Self::oracle_block`].
+    /// [`START_HEIGHT`], as [`Self::oracle_block`].
     pub fn live_block(&self) -> Result<OracleBlock> {
         let live = self.live_oracle()?;
         let (oracle, height, prev) = match live.blended_from {
@@ -255,7 +255,7 @@ impl Query {
             None => {
                 let last = live.next - 1;
                 // (Under the same pin as the oracle: a reorganization can't put another fork's answer here.)
-                let tip_prev = self.seed_bin_at(last.saturating_sub(1))?;
+                let tip_prev = self.bin_at(last.saturating_sub(1))?;
                 (live.oracle, last, tip_prev)
             }
         };
@@ -264,9 +264,9 @@ impl Query {
             Some(tally) => tally,
             None => block_tally(self.indexer(), height, Some(&live.pin.lengths()))?,
         };
-        if height <= START_HEIGHT_FAST {
+        if height <= START_HEIGHT {
             return Err(Error::OutOfRange(
-                format!("the oracle's blocks: after height {START_HEIGHT_FAST}").into(),
+                format!("the oracle's blocks: after height {START_HEIGHT}, from 340,001").into(),
             ));
         }
         let hash = live.pin.tip();
@@ -274,7 +274,6 @@ impl Query {
             height,
             hash,
             prev,
-            oracle.ref_bin(),
             &oracle,
             tally,
             live.mempool.is_some(),
@@ -332,7 +331,7 @@ impl Query {
         let (blended_from, mempool) = live
             .map(|(histogram, tally, _)| {
                 let from = oracle.ref_bin();
-                oracle.process_histogram(&histogram);
+                oracle.process(&histogram);
                 (from, tally)
             })
             .unzip();
@@ -346,9 +345,8 @@ impl Query {
         })
     }
 
-    /// Seed bin for an oracle warm-up: the oracle's exact reference bin at `height`; `NotFound`
-    /// before the oracle reaches it.
-    fn seed_bin_at(&self, height: usize) -> Result<f64> {
+    /// The oracle's exact answer at `height`; `NotFound` before the oracle reaches it.
+    fn bin_at(&self, height: usize) -> Result<f64> {
         self.plugins()
             .price
             .oracle_bin
@@ -391,37 +389,48 @@ fn no_oracle_prices() -> Error {
     Error::NotFound("oracle prices not yet computed".to_string())
 }
 
-/// How far the fit reaches from the answer, in bins: a factor of about 4 (10^(120/200)) either way.
-const FIT_REACH: usize = 120;
+/// Bins shown either side of the block before's answer: a block's price is almost always there.
+const SHOWN: (usize, usize) = (12, 11);
 
-/// A block's reading, for the wire: its search from `prev` (the block before's answer), the
-/// histogram `oracle` scored, how well the stencil fits around `bin` (the answer) and the block's
-/// outputs as the filter judged them.
+/// The bins shown around `prev`, the block before's answer.
+fn shown_around(prev: f64) -> Range<usize> {
+    let prev = prev.round() as usize;
+    prev.saturating_sub(SHOWN.0)..prev + SHOWN.1 + 1
+}
+
+/// A block's reading, for the wire: how each price stood when `oracle` had read it, those around
+/// `prev` (the block before's answer) and its whole decade, the histogram it read its answer on
+/// and the block's outputs as the filter judged them.
 fn reading(
     height: usize,
     hash: BlockHash,
     prev: f64,
-    bin: f64,
     oracle: &Oracle,
     tally: Tally,
     mempool: bool,
 ) -> Result<OracleBlock> {
-    let missing = || Error::NotFound(format!("no oracle reading at height {height}"));
-    let search = oracle.search(prev).ok_or_else(missing)?;
-    let fit = oracle.fit(bin, FIT_REACH).ok_or_else(missing)?;
+    let search = oracle.search();
+    let shown = shown_around(prev);
+    let bin = oracle.ref_bin();
     Ok(OracleBlock {
         height: Height::from(height),
         hash,
         mempool,
         price: bin_to_cents(bin).into(),
         bin,
-        first_bin: search.first_bin as u16,
-        scores: search.scores,
-        histogram: oracle.ema().clone(),
+        first_bin: shown.start as u16,
+        scores: search
+            .scores
+            .iter()
+            .skip(shown.start - search.first_bin)
+            .take(shown.len())
+            .copied()
+            .collect(),
+        histogram: oracle.ema(),
         outputs: tally.into(),
         fit: OracleFit {
-            first_bin: fit.first_bin as u16,
-            scores: fit.scores,
+            first_bin: search.first_bin as u16,
+            scores: search.scores,
         },
         stencil: OracleAmount::stencil(),
     })

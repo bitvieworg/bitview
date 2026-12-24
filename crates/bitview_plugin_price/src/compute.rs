@@ -4,17 +4,16 @@ use bitview_compute::{WRITE_INTERVAL, prepare_computed, write_chunks, write_lock
 use bitview_plugin::{ComputePlugin, UpdateContext, compute_items};
 use bitview_primitives::Float64;
 use bitview_vecs::first_price_height;
-use bitview_error::{OptionData, Result};
+use bitview_error::Result;
 use bitview_exit::Exit;
 use bitview_oracle::{
-    Config, START_HEIGHT_FAST, START_HEIGHT_SLOW, bin_to_cents, cents_to_bin,
-    pre_oracle_prices_from,
+    START_HEIGHT, bin_to_cents, cents_to_bin, pre_oracle_prices_from,
 };
-use bitview_primitives::{Cents, Height, Version};
+use bitview_primitives::{Cents, Version};
 use tracing::info;
-use vecdb::{AnyStoredVec, AnyVec, ReadableVec, VecIndex, WritableVec};
+use vecdb::{AnyStoredVec, AnyVec, VecIndex, WritableVec};
 
-use crate::{Dependencies, Vecs, feed_blocks_with, warm_oracle};
+use crate::{Dependencies, Vecs, feed_blocks, warm_oracle};
 
 impl Vecs {
     fn compute_prices(&mut self, dependencies: Dependencies<'_>, exit: &Exit) -> Result<()> {
@@ -49,7 +48,7 @@ impl Vecs {
             }
             return Ok(());
         }
-        let committed = prepare_computed(
+        let start = prepare_computed(
             [
                 &mut self.spot.cents.height as &mut dyn AnyStoredVec,
                 &mut self.oracle_bin,
@@ -58,27 +57,8 @@ impl Vecs {
             starting_height.to_usize(),
             exit,
         )?;
-        // The slow regime's shape profile is not stored, so resuming inside that regime
-        // replays it from its start, once readers have left the rows it rewrites.
-        if (START_HEIGHT_SLOW + 1..START_HEIGHT_FAST).contains(&committed) {
-            indexer.rewrite_from(Height::from(START_HEIGHT_SLOW), || {
-                let _lock = exit.lock();
-                self.spot
-                    .cents
-                    .height
-                    .truncate_if_needed_at(START_HEIGHT_SLOW)?;
-                self.oracle_bin.truncate_if_needed_at(START_HEIGHT_SLOW)?;
-                Ok(())
-            })?;
-        }
-
-        // Saved every WRITE_INTERVAL heights and at each regime's end, so a stopped pass resumes
-        // from its last save, but from START_HEIGHT_SLOW when it stopped inside the slow regime
-        // (above). Each chunk lies in one regime: the table before the oracle, or one EMA.
-        let start = self.spot.cents.height.len();
         // The retained oracle continues exactly where the stored prices end; otherwise it is
-        // rebuilt from the last stored bin and its warmup blocks (the same state: the EMA is a
-        // fold of the window, newest first).
+        // rebuilt from the stored answers and the blocks it still weighs (the same state).
         let mut oracle = self
             .oracle
             .take()
@@ -86,8 +66,11 @@ impl Vecs {
         // Unpacked from its first line, so read through once for all its chunks.
         let mut table = None;
         let mut logged = 0;
-        for chunk in Config::segments_for_range(start..total_heights).flat_map(write_chunks) {
-            if chunk.start < START_HEIGHT_SLOW {
+        // Saved every WRITE_INTERVAL heights and where the table ends, so a stopped pass resumes from
+        // its last save.
+        let table_end = START_HEIGHT.clamp(start, total_heights);
+        for chunk in write_chunks(start..table_end).chain(write_chunks(table_end..total_heights)) {
+            if chunk.start < START_HEIGHT {
                 let table = table.get_or_insert_with(|| pre_oracle_prices_from(chunk.start));
                 for cents in table.take(chunk.len()) {
                     self.spot.cents.height.push(cents);
@@ -98,19 +81,13 @@ impl Vecs {
                 let oracle = match &mut oracle {
                     Some(oracle) => oracle,
                     None => {
-                        let ref_bin =
-                            f64::from(self.oracle_bin.collect_one_at(chunk.start - 1).data()?);
-                        oracle.insert(warm_oracle(indexer, ref_bin, chunk.start, None)?)
+                        oracle.insert(warm_oracle(indexer, &self.oracle_bin, chunk.start, None)?)
                     }
                 };
-                feed_blocks_with(oracle, indexer, chunk.clone(), None, |_, _, ref_bin| {
+                feed_blocks(oracle, indexer, chunk.clone(), |_, ref_bin| {
                     self.spot.cents.height.push(bin_to_cents(ref_bin));
                     self.oracle_bin.push(Float64::from(ref_bin));
                 })?;
-                // Slow cold-start EMA up to START_HEIGHT_FAST, then the fast mature-market one.
-                if chunk.end == START_HEIGHT_FAST {
-                    oracle.reconfigure(Config::default());
-                }
                 let tenths = (chunk.end - start) * 10 / (total_heights - start);
                 if total_heights - start > WRITE_INTERVAL && tenths > logged {
                     logged = tenths;

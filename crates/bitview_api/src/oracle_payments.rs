@@ -20,11 +20,11 @@ pub struct OraclePayments {
     pub blocks: Vec<OracleBlockPayments>,
 }
 
-/// One block's payments read as round dollars, over the oracle's search window for it.
+/// One block's payments read as round dollars, over the 24 bins around the block before's answer.
 #[derive(Debug, Clone, Serialize, Deserialize, JsonSchema)]
 pub struct OracleBlockPayments {
     pub height: Height,
-    /// The first bucket's index: the window's first bin's lower edge (half a bin under it) over
+    /// The first bucket's index: the first of those bins' lower edge (half a bin under it) over
     /// `step`.
     pub first_bucket: u32,
     /// The readings in each bucket from `first_bucket` on: bucket `first_bucket + k` at index `k`.

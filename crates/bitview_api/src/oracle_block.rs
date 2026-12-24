@@ -1,14 +1,15 @@
-use bitview_oracle::{HistogramEma, ROUND_DOLLARS, STENCIL_OFFSETS, Tally};
+use bitview_oracle::{HistogramEma, ROUND_DOLLARS, Tally, offset_from_100};
 use bitview_primitives::{BlockHash, Dollars, Height};
 use schemars::JsonSchema;
 use serde::{Deserialize, Serialize};
 
-/// The oracle at one block: what it counted (`histogram`, `outputs`), where it looked (`first_bin`,
-/// `scores`), what it found (`bin`, `price`) and how well its stencil fits around that (`fit`,
-/// `stencil`).
+/// The oracle at one block: what it counted (`histogram`, `outputs`), what it found (`bin`, `price`)
+/// and how every price stood against that (`scores`, `fit`), by the amounts it listens to
+/// (`stencil`).
 ///
-/// Bins are the oracle's log scale of amounts in sats, 200 a decade: amount `sats` is in bin
-/// `round(log10(sats) * 200)`, bin 0 at 1 sat to bin 2399 just under 10^12. Read as where $100
+/// Bins are the oracle's log scale of amounts in sats, 200 a decade: amount `sats` is at bin
+/// `log10(sats) * 200`, bin 0 at 1 sat to bin 2399 just under 10^12, shared between the two bins it
+/// lies between. Read as where $100
 /// lands, a bin is a price: `10^(10 - bin / 200)` dollars, higher bins lower prices.
 #[derive(Debug, Serialize, Deserialize, JsonSchema)]
 pub struct OracleBlock {
@@ -22,32 +23,29 @@ pub struct OracleBlock {
     pub mempool: bool,
     /// The price it found, in dollars: `bin` as a price, to the cent.
     pub price: Dollars,
-    /// The bin it picked, refined between bins by a parabola through its score and its neighbours'
-    /// when it's their local maximum.
+    /// The bin it picked, with where in the bin the payments around it lie.
     pub bin: f64,
-    /// The search window's first candidate bin: 12 below the block before's answer, rounded, 24
-    /// candidates in all.
+    /// The first bin of `scores`: 12 below the block before's answer, rounded, 24 in all.
     pub first_bin: u16,
-    /// Each candidate's score, from `first_bin` on, unitless: for each of the 19 round-dollar
-    /// amounts ($1, 2, 3, 5, 10, 15, 20, 25, 30, 50, 100, 150, 200, 300, 500, 1k, 2k, 5k, 10k),
-    /// the histogram's count where that amount lands if $100 is at the candidate, over that
-    /// amount's peak in the window, summed. The pick is the highest of the candidates with counts on
-    /// at least two amounts; without one, or with all zero (no payments in the window), the oracle
-    /// kept the block before's answer.
+    /// Each bin's score, from `first_bin` on, unitless: `fit` around the block before's answer.
     pub scores: Vec<f64>,
-    /// The smoothed histogram it scored, 2,400 bins: the block's payments and the 11 blocks'
-    /// before it (live, the mempool's as the next block's), each block's counts weighted
-    /// `(2/7) * (5/7)^age`, the newest at age 0.
+    /// The smoothed histogram it read the answer on, 2,400 bins: the block's payments and the 11
+    /// blocks' before it (live, the mempool's as the next block's), each block's counts weighted
+    /// `(1/2)^(age + 1)`, the newest at age 0.
     pub histogram: HistogramEma,
     /// The block's own outputs (live, the mempool's) as the oracle's filter judged them.
     pub outputs: OracleOutputs,
-    /// How well the stencil fits around the answer: every bin within 120 of `bin` (rounded),
-    /// scored as `scores` scores a candidate, with each amount's peak taken over this wider
-    /// window. It peaks at the price and echoes where other amounts pass for $100, as at double
-    /// and half.
+    /// How each price stood once the block was read, the 200 bins of a decade around the block
+    /// before's answer (round dollar amounts repeat at ten times the price). Each of the last 12
+    /// blocks adds, for each of the 19 amounts, how far its payments there stand over what is usual
+    /// around that amount, to a limit; each bin moved costs a point, any number of them from the
+    /// answer before those blocks to the first of them, at most 3 from each block to the next. The
+    /// lowest reads 0. The bin it picks is the highest once its two neighbours are counted half and
+    /// a quarter point is taken off for each bin from the block before's answer; `bin` is where the
+    /// payments lie around that one, at most 1.5 bins from it.
     pub fit: OracleFit,
-    /// The stencil it scores with: each round-dollar amount and where it lands from $100's bin.
-    pub stencil: [OracleAmount; STENCIL_OFFSETS.len()],
+    /// The amounts it listens to: each round-dollar amount and where it lands from $100's bin.
+    pub stencil: [OracleAmount; ROUND_DOLLARS.len()],
 }
 
 /// Scores over a run of bins.
@@ -70,10 +68,10 @@ pub struct OracleAmount {
 
 impl OracleAmount {
     /// The stencil's amounts, smallest first.
-    pub fn stencil() -> [Self; STENCIL_OFFSETS.len()] {
-        std::array::from_fn(|i| Self {
-            dollars: ROUND_DOLLARS[i] as u16,
-            offset: STENCIL_OFFSETS[i] as i16,
+    pub fn stencil() -> [Self; ROUND_DOLLARS.len()] {
+        ROUND_DOLLARS.map(|dollars| Self {
+            dollars: dollars as u16,
+            offset: offset_from_100(dollars).round() as i16,
         })
     }
 }
@@ -94,7 +92,8 @@ pub struct OracleOutputs {
     pub taproot: u32,
     /// Under 1,000 sats.
     pub dust: u32,
-    /// Round amounts in bitcoin (within 0.1% of 1, 2, 3, 5 or 6 times a power of ten sats).
+    /// Round amounts in bitcoin: three digits or fewer and then zeros, or within 0.1% of 1, 2, 3, 5
+    /// or 6 times a power of ten sats.
     pub round_btc: u32,
     /// The rest: the payments it counted.
     pub payments: u32,
