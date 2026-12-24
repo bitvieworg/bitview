@@ -14,7 +14,7 @@ an existing Bitcoin Core node.
 - About 260 GiB for the first sync, of which Bitview keeps about 200 (December 2026;
   [today's figure](https://bitview.space/self-host/)), plus Bitcoin Core storage and growth
   headroom
-- 16 GB of RAM recommended for a full sync
+- 16 GB of RAM at least, for the build as much as for a full sync
 
 ## Start
 

@@ -40,6 +40,7 @@ const BY_HAND = {
   changed: [
     [/^(?!age_(18m|\d+y_to_\d+y|over_15y)_)(\w+_)?transfer_volume_in_profit_cumulative$/, "counted from the first price on, in August 2010, where what moved before it counted as in profit"],
     [/^entry_discount_(?!capital|realized_cap|(un)?realized_loss|value_destroyed|supply_in_loss|market_cap_in_loss)/, "without the coins that last moved before the first price, in August 2010, which had no price to compare"],
+    [/^age_\w+_mobility$/, "null until the first coin was that old, where it had a weight before there was any"],
   ],
 };
 /**

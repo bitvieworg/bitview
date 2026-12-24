@@ -12,7 +12,7 @@ arguments, configuration files, logging, signal handling, and serving.
 ## Requirements
 
 - macOS or Linux, with `bitviewd` run as the same user as Bitcoin Core: Core lets no other user
-  read its files
+  read its files, [unless you open them](https://bitview.space/self-host/when-it-goes-wrong/)
 - On Linux, a C compiler and Git (`sudo apt install build-essential git` on Debian or Ubuntu)
 - Rust, from [rustup.rs](https://rustup.rs)
 - Bitcoin Core on mainnet, testnet3, testnet4, public signet or regtest with
@@ -23,8 +23,8 @@ arguments, configuration files, logging, signal handling, and serving.
 - About 260 GiB of free disk for the first sync, of which Bitview keeps about 200 (December 2026;
   [today's figure](https://bitview.space/self-host/)), plus Bitcoin Core storage and growth
   headroom (see [Disk usage](#disk-usage))
-- 16 GB of RAM recommended for a full sync (see [bitview.space/benchmarks](https://bitview.space/benchmarks/)
-  for what each measured run used).
+- 16 GB of RAM at least, for the build (nearly 13 GB on a 4-core Linux machine) as much as for a full
+  sync (see [bitview.space/benchmarks](https://bitview.space/benchmarks/) for what each measured run used)
 
 ## Disk usage
 
