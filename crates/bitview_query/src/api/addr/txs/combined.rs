@@ -107,9 +107,9 @@ impl PreparedAddrTxs {
 
 /// One address page with frozen mempool bodies and a guarded confirmed selection.
 pub struct ResolvedAddrTxs {
-    guard: SafeLengths,
-    mempool: Vec<PublishedTx>,
-    chain: Option<ResolvedAddrChainTxs>,
+    pub(super) guard: SafeLengths,
+    pub(super) mempool: Vec<PublishedTx>,
+    pub(super) chain: Option<ResolvedAddrChainTxs>,
 }
 
 impl ResolvedAddrTxs {

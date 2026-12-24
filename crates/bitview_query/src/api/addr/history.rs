@@ -10,7 +10,7 @@ use rustc_hash::FxHashMap;
 use serde_json::{Value, to_writer};
 use vecdb::{ReadMode, ReadableVec, VecIndex};
 
-use super::{changes::sats, parse_addr};
+use super::{changes::{sats, waiting_change}, parse_addr};
 use crate::{
     Error, OptionData, Query, ReadPin, Result,
     block_span, read_sorted,
@@ -387,7 +387,7 @@ impl Query {
             return Ok((Vec::new(), mempool.addr_stats(addr, &view)?.tx_count as usize));
         }
         children_first(&mut txs);
-        let rows = txs.iter().map(|tx| Row { txid: tx.tx.txid, change: waiting_change(tx, addr), block: None });
+        let rows = txs.iter().map(|tx| Row { txid: tx.tx.txid, change: waiting_change(&tx.tx, addr), block: None });
         Ok((rows.collect(), 0))
     }
 }
@@ -412,16 +412,6 @@ fn children_first(txs: &mut [PublishedTx]) {
         }) {}
         second.sort_by_key(|tx| Reverse(depths[at[&tx.tx.txid]]));
     }
-}
-
-/// What a waiting transaction pays `addr` less what it spends from it, once all it spends is known.
-fn waiting_change(tx: &PublishedTx, addr: &AddressBytes) -> Option<i64> {
-    let of_addr = |output: &bitview_primitives::TxOut| {
-        if output.addr_bytes().as_ref() == Some(addr) { sats(output.value) } else { 0 }
-    };
-    let paid = tx.tx.output.iter().map(of_addr).sum::<i64>();
-    let spent = tx.tx.input.iter().map(|input| input.prevout.as_ref().map(of_addr)).sum::<Option<i64>>()?;
-    Some(paid - spent)
 }
 
 /// What the address holds after each of `rows`, from what it held before the last, the oldest: unknown from a row whose

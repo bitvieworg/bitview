@@ -1,4 +1,5 @@
 use crate::{ReadPin, block_span};
+use bitcoin::Script;
 use bitview_plugin_indexer::{
     Indexer, InputRow, RevealedScripts, SafeLengths, script_in_parent, spend_reveals_script,
 };
@@ -87,6 +88,15 @@ impl PreparedConfirmedTxs {
 
     pub(crate) fn len(&self) -> usize {
         self.pos_to_sorted.len()
+    }
+
+    /// The scripts the transaction at `pos` in the caller's order spends, then those it pays.
+    pub(crate) fn scripts(&self, pos: usize) -> impl Iterator<Item = &Script> {
+        let k = self.pos_to_sorted[pos];
+        let (at, count) = self.rows.input_offsets[k];
+        let spent = self.prevouts[at..at + count].iter().flatten().map(|prevout| prevout.script.as_script());
+        let paid = RawTx::from_layout(&self.raw_bytes[k], self.layouts[k]).vouts();
+        spent.chain(paid.map(|vout| Script::from_bytes(vout.script_pubkey)))
     }
 
     /// The JSON of the transaction at `pos` in the caller's order.

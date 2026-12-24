@@ -3,7 +3,7 @@
 use std::ops::Range;
 
 use bitview_plugin_indexer::overwritten_tx_index;
-use bitview_primitives::{Lengths, OutputType, Sats, TxIndex, TypeIndex};
+use bitview_primitives::{AddressBytes, Lengths, OutputType, Sats, Transaction, TxIndex, TxOut, TypeIndex};
 use vecdb::{ReadableVec, VecIndex};
 
 use crate::{Query, Result, api::block::AdjacentRows, read_sorted};
@@ -102,6 +102,14 @@ impl Query {
         }
         Ok(changes)
     }
+}
+
+/// What a waiting transaction pays `addr` less what it spends from it, once all it spends is known.
+pub(super) fn waiting_change(tx: &Transaction, addr: &AddressBytes) -> Option<i64> {
+    let of_addr = |output: &TxOut| if output.addr_bytes().as_ref() == Some(addr) { sats(output.value) } else { 0 };
+    let paid = tx.output.iter().map(of_addr).sum::<i64>();
+    let spent = tx.input.iter().map(|input| input.prevout.as_ref().map(of_addr)).sum::<Option<i64>>()?;
+    Some(paid - spent)
 }
 
 fn flat(spans: &[Range<usize>]) -> Vec<usize> {

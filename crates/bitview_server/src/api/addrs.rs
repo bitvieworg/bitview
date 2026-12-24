@@ -17,7 +17,7 @@ use bitview_query::{
 };
 use bitview_api::{
     AddressBalances, AddressBreakdown, AddressExposed, AddressHashPrefixMatches, AddressHistory, AddressStats,
-    AddressTxSummary, AddressValidation, ErrorCode, ExposedBalances, Format, HeightOrDate, HistoryOrder, RangeIndex, Utxo,
+    AddressTxBrief, AddressTxSummary, AddressValidation, ErrorCode, ExposedBalances, Format, HeightOrDate, HistoryOrder, RangeIndex, Utxo,
 };
 use bitview_primitives::{Address, Transaction, Txid, notes::PER_ADDRESS, tag_hash};
 use bitview_api::AddressOutputType;
@@ -43,7 +43,7 @@ use crate::{
 
 /// Esplora's page sizes, defaults and maxima of `max_txs`, as mempool.space's: `/txs` and
 /// `/txs/mempool` return up to `TXS_PAGE` (on `/txs` mempool entries first, the chain filling
-/// the rest), `/txs/chain` up to `CHAIN_PAGE`, `/txs/summary` up to `SUMMARY_PAGE`.
+/// the rest), as does our own `/txs/brief`, `/txs/chain` up to `CHAIN_PAGE`, `/txs/summary` up to `SUMMARY_PAGE`.
 const TXS_PAGE: usize = 50;
 const CHAIN_PAGE: usize = 25;
 const SUMMARY_PAGE: usize = 5_000;
@@ -581,6 +581,13 @@ pub(super) fn add_routes(router: ApiRouter<AppState>) -> ApiRouter<AppState> {
         |op| op.id("get_address_txs_summary_after").tag(tags::ADDRESSES).summary("Address transaction summary (paginated)")
             .description("What each of an address's confirmed transactions older than `last_seen_txid` did to its balance: the next page of `GET /api/address/{address}/txs/summary`. Up to `max_txs` are answered (5,000 by default and at most). A txid outside the address's history, or one waiting in the mempool, answers `[]`; one the server doesn't know answers 422.\n\n*[Mempool.space docs](https://mempool.space/docs/api/rest#get-address-transactions-summary)*")
             .json_response::<Vec<AddressTxSummary>>().not_modified().unknown_cursor(),
+    )).api_route("/api/address/{address}/txs/brief", get_with(
+        async |headers: HeaderMap, Path(path): Path<AddressParam>, _: Empty, RequestState(state): RequestState| {
+            serve_txs_brief(state, &headers, path.addr).await
+        },
+        |op| op.id("get_address_txs_brief").tag(tags::ADDRESSES).summary("Address transactions in brief")
+            .description("An address's latest 50 transactions in a few KB, those `GET /api/address/{address}/txs` answers whole: the ones waiting in the mempool, then the confirmed ones, newest first. Each has its ID, its block's height and time, and `value`, the satoshis the address received less those it spent, as `GET /api/address/{address}/txs/summary` counts them, which pages through the whole confirmed history.\n\n`look_alikes` names what address poisoning leaves in a history, a small payment sent so that a look-alike is copied by mistake; it is mostly `[]`. Two addresses look alike when their last 4 characters agree and so do the first ones, past what every address of their type begins with (`1`, `3`, `bc1q`, `bc1p`): 2 of them against the address asked for, 3 against one that another of the transactions names. Upper and lower case count as the same. A look-alike can be there by chance, and one further back in the history isn't looked for.")
+            .json_response::<Vec<AddressTxBrief>>().not_modified(),
     )).api_route("/api/address/{address}/txs/mempool", get_with(
         async |method: Method, headers: HeaderMap, Path(path): Path<AddressParam>, Query(query): Query<AddressMempoolTxsQuery>,
                RequestState(state): RequestState| {
@@ -647,6 +654,17 @@ async fn serve_txs(
                 })
             })
             .settled(settled))
+        })
+        .await
+}
+
+/// Named as the page of whole transactions it reads is.
+async fn serve_txs_brief(state: AppState, headers: &HeaderMap, addr: Address) -> Response {
+    state
+        .respond(headers, state.chain(), move |q| {
+            let resolved = q.resolve_addr_txs(&addr, None, TXS_PAGE)?;
+            let tag = Etag::representation(resolved.identity());
+            Ok(Answer::json(tag, move |q| q.addr_txs_brief(&addr, resolved)))
         })
         .await
 }
