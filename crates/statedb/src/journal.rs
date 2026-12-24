@@ -2,7 +2,7 @@ use crate::util::{atomic_write, invalid};
 use bitview_exit::Exit;
 use std::{
     fs::{self, File, OpenOptions},
-    io::{BufWriter, Error, Read, Result, Seek, SeekFrom, Write},
+    io::{BufWriter, Error, Result, Seek, SeekFrom, Write},
     os::unix::fs::FileExt,
     path::{Path, PathBuf},
 };
@@ -12,13 +12,18 @@ const INDEX_BYTES: usize = 8;
 const MAX_RECORD: usize = 128 * 1024 * 1024;
 
 /// A single writer; readers borrow the published prefix. Unpublished tails are discarded on reopen.
+/// Where each published record ends is read from the index file, by the writer too: in memory it
+/// would be 8 bytes a block, for each journal.
 pub(crate) struct Journal {
     path: PathBuf,
-    read_end: u64,
     data: BufWriter<File>,
-    index_file: File,
-    index: Vec<u64>,
+    /// Where each published record ends.
+    index: File,
+    /// The records published, and where the last ends.
     committed: usize,
+    committed_end: u64,
+    /// Where each record pushed since the last commit ends.
+    pending: Vec<u64>,
     pub version: u64,
     /// Declared last: fields drop in order, so the writer lock outlives `data`'s final flush.
     writer_lock: Option<File>,
@@ -55,7 +60,7 @@ impl Journal {
             .read(true)
             .write(writable)
             .open(path.join("data"))?;
-        let mut index_file = OpenOptions::new()
+        let index = OpenOptions::new()
             .create(writable)
             .truncate(false)
             .read(true)
@@ -78,7 +83,7 @@ impl Journal {
             if !writable {
                 return Err(invalid("missing published journal"));
             }
-            if data.metadata()?.len() != 0 || index_file.metadata()?.len() != 0 {
+            if data.metadata()?.len() != 0 || index.metadata()?.len() != 0 {
                 return Err(invalid("missing commit for nonempty origin journal"));
             }
             (0, 0, 0)
@@ -89,42 +94,33 @@ impl Journal {
         // A reader only reads below its ceiling: a rewind may be truncating the rest.
         if count > u32::MAX as usize
             || writable
-                && (index_file.metadata()?.len() < index_len as u64 || data.metadata()?.len() < end)
+                && (index.metadata()?.len() < index_len as u64 || data.metadata()?.len() < end)
         {
             return Err(invalid("incomplete committed journal"));
         }
-        let mut index = Vec::new();
+        if count == 0 && end != 0 {
+            return Err(invalid("empty journal has data"));
+        }
         if writable {
-            let mut bytes = vec![0; index_len];
-            index_file.read_exact(&mut bytes)?;
-            index.reserve(count);
-            let mut previous = 0;
-            for chunk in bytes.as_chunks::<INDEX_BYTES>().0 {
-                let next = u64::from_le_bytes(chunk[..8].try_into().unwrap());
-                if next < previous || next - previous > MAX_RECORD as u64 {
-                    return Err(invalid("invalid journal offset"));
+            if count > 0 {
+                let mut last = [0; INDEX_BYTES];
+                index.read_exact_at(&mut last, (index_len - INDEX_BYTES) as u64)?;
+                if u64::from_le_bytes(last) != end {
+                    return Err(invalid("journal index does not match commit"));
                 }
-                index.push(next);
-                previous = next;
-            }
-            if previous != end {
-                return Err(invalid("journal index does not match commit"));
             }
             data.set_len(end)?;
             data.seek(SeekFrom::Start(end))?;
-            index_file.set_len(index_len as u64)?;
-            index_file.seek(SeekFrom::Start(index_len as u64))?;
-        } else if count == 0 && end != 0 {
-            return Err(invalid("empty journal has data"));
+            index.set_len(index_len as u64)?;
         }
         let mut this = Self {
             path: path.to_owned(),
             writer_lock: lock,
-            read_end: end,
             data: BufWriter::with_capacity(if writable { 1024 * 1024 } else { 0 }, data),
-            index_file,
             index,
             committed: count,
+            committed_end: end,
+            pending: Vec::new(),
             version,
         };
         if !published {
@@ -133,11 +129,11 @@ impl Journal {
         Ok(this)
     }
     pub fn len(&self) -> usize {
-        if self.writer_lock.is_some() {
-            self.index.len()
-        } else {
-            self.committed
-        }
+        self.committed + self.pending.len()
+    }
+    /// Where the last record ends, published or not.
+    fn end(&self) -> u64 {
+        self.pending.last().copied().unwrap_or(self.committed_end)
     }
     fn write(&mut self, f: impl FnOnce(&mut Self) -> Result<()>) -> Result<()> {
         debug_assert!(self.writer_lock.is_some());
@@ -147,10 +143,10 @@ impl Journal {
         if bytes.len() > MAX_RECORD || self.len() >= u32::MAX as usize {
             return Err(invalid("origin record exceeds limits"));
         }
-        let end = self.index.last().map_or(0, |&v| v) + bytes.len() as u64;
+        let end = self.end() + bytes.len() as u64;
         self.write(|this| {
             this.data.write_all(bytes)?;
-            this.index.push(end);
+            this.pending.push(end);
             Ok(())
         })
     }
@@ -158,38 +154,13 @@ impl Journal {
         if height >= self.committed {
             return Err(invalid("height outside published origin history"));
         }
-        let (start, end) = if self.writer_lock.is_some() {
-            (
-                if height == 0 {
-                    0
-                } else {
-                    self.index[height - 1]
-                },
-                self.index[height],
-            )
-        } else {
-            let mut offsets = [0; 2 * INDEX_BYTES];
-            let first = height.saturating_sub(1);
-            let n = if height == 0 {
-                INDEX_BYTES
-            } else {
-                2 * INDEX_BYTES
-            };
-            self.index_file
-                .read_exact_at(&mut offsets[..n], (first * INDEX_BYTES) as u64)?;
-            (
-                if height == 0 {
-                    0
-                } else {
-                    u64::from_le_bytes(offsets[..8].try_into().unwrap())
-                },
-                u64::from_le_bytes(offsets[n - 8..n].try_into().unwrap()),
-            )
-        };
-        if end < start
-            || end - start > MAX_RECORD as u64
-            || self.writer_lock.is_none() && end > self.read_end
-        {
+        // The index leaves out where genesis starts, 0.
+        let mut offsets = [[0; INDEX_BYTES]; 2];
+        let read = &mut offsets.as_flattened_mut()[if height == 0 { INDEX_BYTES } else { 0 }..];
+        self.index
+            .read_exact_at(read, (height.saturating_sub(1) * INDEX_BYTES) as u64)?;
+        let [start, end] = offsets.map(u64::from_le_bytes);
+        if end < start || end - start > MAX_RECORD as u64 || end > self.committed_end {
             return Err(invalid("invalid published journal offset"));
         }
         Ok((start, end))
@@ -214,31 +185,19 @@ impl Journal {
         }
         let n = end - height;
         let first = height.saturating_sub(1);
-        if self.writer_lock.is_none() {
-            index_bytes.resize((n + usize::from(height > 0)) * INDEX_BYTES, 0);
-            self.index_file
-                .read_exact_at(index_bytes, (first * INDEX_BYTES) as u64)?;
-        }
+        index_bytes.resize((n + usize::from(height > 0)) * INDEX_BYTES, 0);
+        self.index
+            .read_exact_at(index_bytes, (first * INDEX_BYTES) as u64)?;
         let offset = |entry: usize| {
-            if self.writer_lock.is_some() {
-                self.index[entry]
-            } else {
-                let at = (entry - first) * INDEX_BYTES;
-                let v = &index_bytes[at..at + INDEX_BYTES];
-                u64::from_le_bytes(v.try_into().unwrap())
-            }
+            let at = (entry - first) * INDEX_BYTES;
+            u64::from_le_bytes(index_bytes[at..at + INDEX_BYTES].try_into().unwrap())
         };
         let start = if height == 0 { 0 } else { offset(height - 1) };
-        let published_end = if self.writer_lock.is_some() {
-            self.index[self.committed - 1]
-        } else {
-            self.read_end
-        };
         let mut previous = start;
         records.clear();
         for entry in height..end {
             let next = offset(entry);
-            if next < previous || next > published_end || next - previous > MAX_RECORD as u64 {
+            if next < previous || next > self.committed_end || next - previous > MAX_RECORD as u64 {
                 return Err(invalid("invalid published journal offset"));
             }
             // A window holds a record and its successor, so large records remain readable;
@@ -258,42 +217,34 @@ impl Journal {
     }
     fn commit_inner(&mut self, force: bool) -> Result<()> {
         self.write(|this| {
-            if !force && this.index.len() == this.committed {
+            if !force && this.pending.is_empty() {
                 return Ok(());
             }
             this.data.flush()?;
-            let mut bytes = Vec::with_capacity((this.index.len() - this.committed) * INDEX_BYTES);
-            for &end in &this.index[this.committed..] {
-                bytes.extend_from_slice(&end.to_le_bytes());
-            }
-            this.index_file
-                .seek(SeekFrom::Start((this.committed * INDEX_BYTES) as u64))?;
-            this.index_file.write_all(&bytes)?;
-            this.publish(this.index.len())?;
-            this.committed = this.index.len();
-            Ok(())
+            let bytes: Vec<u8> = this.pending.iter().flat_map(|end| end.to_le_bytes()).collect();
+            this.index
+                .write_all_at(&bytes, (this.committed * INDEX_BYTES) as u64)?;
+            this.publish(this.len(), this.end())
         })
     }
     /// The commit: the manifest says how much of the files counts.
-    fn publish(&self, count: usize) -> Result<()> {
+    fn publish(&mut self, count: usize, end: u64) -> Result<()> {
         debug_assert!(Exit::is_locked(), "journal commit outside the exit lock");
         let mut bytes = MAGIC.to_vec();
-        for n in [
-            self.version,
-            0,
-            count as u64,
-            if count == 0 { 0 } else { self.index[count - 1] },
-        ] {
+        for n in [self.version, 0, count as u64, end] {
             bytes.extend_from_slice(&n.to_le_bytes());
         }
-        atomic_write(&self.path.join("commit"), &bytes)
+        atomic_write(&self.path.join("commit"), &bytes)?;
+        (self.committed, self.committed_end) = (count, end);
+        self.pending.clear();
+        Ok(())
     }
     pub fn truncate(&mut self, height: usize) -> Result<()> {
-        if height > self.index.len() {
+        if height > self.len() {
             return Err(invalid("invalid origin truncate"));
         }
         // Truncating at the end (the common update) only publishes an uncommitted tail.
-        if height == self.index.len() {
+        if height == self.len() {
             return self.commit();
         }
         if height > self.committed {
@@ -301,20 +252,14 @@ impl Journal {
         }
         self.write(|this| {
             this.data.flush()?;
-            this.publish(height)?;
-            let end = if height == 0 {
-                0
-            } else {
-                this.index[height - 1]
+            let end = match height.checked_sub(1) {
+                Some(last) => this.bounds(last)?.1,
+                None => 0,
             };
+            this.publish(height, end)?;
             this.data.get_mut().set_len(end)?;
             this.data.get_mut().seek(SeekFrom::Start(end))?;
-            this.index_file.set_len((height * INDEX_BYTES) as u64)?;
-            this.index_file
-                .seek(SeekFrom::Start((height * INDEX_BYTES) as u64))?;
-            this.index.truncate(height);
-            this.committed = height;
-            Ok(())
+            this.index.set_len((height * INDEX_BYTES) as u64)
         })
     }
     pub fn validate_version(&mut self, version: u64) -> Result<()> {
