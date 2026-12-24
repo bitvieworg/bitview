@@ -1,8 +1,8 @@
 // @ts-check
 // A country's card, or a pool's: its share, its pools, its years, and what its place rests on.
 import { kindOf, lacquerOf, paint } from "./colours.js";
-import { FIRST, inside, nameOf, offGlobe, shareOf, unknownIn } from "./data.js";
-import { countryOf, POOLS } from "/assets/pools/places.js";
+import { FIRST, countryOf, inside, nameOf, offGlobe, shareOf, unknownIn } from "./data.js";
+import { POOLS } from "/assets/pools/places.js";
 import { drawLand, drawSea, sized } from "./relief.js";
 import { OTHERS, count, escaped, percent } from "./words.js";
 

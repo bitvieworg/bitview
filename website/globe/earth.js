@@ -45,4 +45,15 @@ export const seen = (/** @type {Vector[]} */ [right, up, toward], /** @type {Vec
 // ── The pins ──
 
 /** A pin's length and its head's radius, in globe radii. */
-export const LONG = 0.17, HEAD = 0.0205;
+export const LONG = 0.1, HEAD = 0.0205;
+/**
+ * Where a country's bunch has its foot. We look from over the equator, so a pin's head is seen north of its foot: the foot
+ * stands as far south of the middle of the country's places as brings the heads over that middle, at every turn, and never
+ * more than half way to the southernmost of them.
+ * @returns {Vector}
+ */
+export function footOf(/** @type {Vector[]} */ places) {
+  const { up } = AXIS, middle = normal(sum(places)), high = dot(up, middle), low = Math.max(high / (1 + LONG), (high + Math.min(...places.map((v) => dot(up, v)))) / 2);
+  const k = Math.sqrt((1 - low * low) / (1 - high * high));
+  return /** @type {Vector} */ (middle.map((n, i) => (n - up[i] * high) * k + up[i] * low));
+}

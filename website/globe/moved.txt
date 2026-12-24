@@ -1,4 +1,7 @@
-/every-pool/	/largest-pools/
+/every-pool/	/more-than-half/
+/largest-pools/	/more-than-half/
+/earned-since-2009/	/
+/countries/	/
 /no-head-office/	/how-this-is-known/
 /what-a-pin-marks/	/
 /where-they-began/	/

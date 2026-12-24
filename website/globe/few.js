@@ -19,10 +19,10 @@ export function fewest(/** @type {import("./data.js").Frame} */ { blocks, total 
   return { all, some, share: sum / total };
 }
 /** Whether one pool alone ever had half. Counted from every block to 23 December 2026, over every 24 hours and every 7 days: the day to 3 May 2013 (BTC Guild, 53.0%) and to 13 June 2014 (GHash.IO, 51.3%); the most over 7 days is GHash.IO's 42.9%, and no other pool passed 48% of a day. A month with this much of one pool since then may hold such a week: the sentence goes until it is counted again. */
-const EVER = "Only two pools have ever found more than half of the blocks within 24 hours: BTC Guild in May 2013 and GHash.IO in June 2014. Over a whole week, none has.", COUNTED = (2026 - 2009) * 12 + 11, DOUBT = 0.42;
+const EVER = "Only two pools ever had half a day’s blocks alone: BTC Guild in May 2013, GHash.IO in June 2014. None held it for a week.", COUNTED = (2026 - 2009) * 12 + 11, DOUBT = 0.42;
 export const ever = (/** @type {import("./data.js").Years} */ { pool }, /** @type {import("./data.js").Frame} */ week) => ([...pool.values()].some((shares) => shares.slice(COUNTED).some((share) => share > DOUBT)) || fewest(week).some === 1 ? "" : EVER);
 /** What pools with more than half could do, and couldn't: the sources are under "How this is known". */
-export const power = (/** @type {number} */ some) => `${some === 1 ? "It" : "Acting as one, they"} could refuse any payment and undo the newest blocks. ${some === 1 ? "It" : "They"} couldn’t take anyone’s bitcoin, and their miners can leave for another pool.`;
+export const power = (/** @type {number} */ some) => (some === 1 ? "It could refuse payments or undo recent ones of its own. It couldn’t spend others’ bitcoin, and miners can change pools." : "Together they could refuse payments or undo recent ones of their own. They couldn’t spend others’ bitcoin, and miners can change pools.");
 /** How far apart two names are (parts of their size), and what is seen of the globe under the stem (px). */
 const LINE = 1.72, GROUND = 84;
 /** The size of the names (px). */

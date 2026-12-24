@@ -100,9 +100,11 @@ All notable changes to Bitview will be documented in this file.
 - Miners, Sponsors and Never keep their charts' lettering on machines without Arial, Menlo or Trebuchet.
 - When a proxy answers with an error page of its own, a page says the status ("HTTP 502"), no longer that page's source.
   The JavaScript client does the same for whoever uses it.
-- Globe is rebuilt around where each mining pool was founded: one Earth with a pin for each hundredth of the blocks, a line of
-  years from now back to 2009, and under it the newest block, China and America month by month, and the largest pools ever.
-  Its old addresses lead on. Gone: the pins at pools' head offices and the list of every pool.
+- Globe is rebuilt around where each mining pool was founded: one Earth with a pin for each hundredth of the blocks, and a line
+  of years from now back to 2009. Under it, each with its picture: the past day's blocks, China and America month by month,
+  the slowest day since 2009, China's pools a year after its ban, a winter storm seen in America's blocks, where China's
+  pools say they are now, the blocks found by miners on their own, and the few pools that find more than half. Its old
+  addresses lead on. Gone: the pins at pools' head offices and the list of every pool.
 - Size, a new page (`/size/`): how big one bitcoin is. A dot is $10, and the rings around it grow, true to scale, to one
   bitcoin, to all 21 million, and back down to one satoshi. Any other amount can be typed in. Live since 24 December.
 - Hourglass, a new page (`/hourglass/`): how many bitcoin exist and how many are still to come, as sand in a glass. Turn it

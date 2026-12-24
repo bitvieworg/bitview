@@ -1,7 +1,7 @@
 // @ts-check
 // What the page knows: every pool's blocks by month since 2009 and in the past week, and from both what the globe stands on:
 // a frame a year, then now. Now is the past week everywhere: the month that isn't over counts in its year and nowhere else.
-import { COUNTRIES, countryOf, placeOf } from "/assets/pools/places.js";
+import { COUNTRIES, PLACES, POOLS } from "/assets/pools/places.js";
 import { BitviewClientBase, BitviewError } from "/modules/bitview-client/core.js";
 
 /** @typedef {{ label: string, total: number, blocks: Map<string, number>, nameless: number }} Frame  blocks: by pool, the named ones; nameless: the share that carries no pool's name */
@@ -27,8 +27,18 @@ const NAMED = new Set(["US", "CN", "JP"]);
 const LEAST = 0.03;
 /** The most series one request may ask for. */
 const ASK = 32;
+/** Where a pool began, or says it is. */
+const placeOf = (/** @type {string} */ slug, /** @type {"began" | "office"} */ which) => {
+  const place = POOLS[slug]?.[which]?.place;
+  return place && PLACES[place];
+};
 /** The country a pool began in, by its letters. */
 export const codeOf = (/** @type {string} */ slug) => placeOf(slug, "began")?.country;
+/** @returns {string | undefined} */
+export const countryOf = (/** @type {string} */ slug, /** @type {"began" | "office"} */ which) => {
+  const place = placeOf(slug, which);
+  return place && COUNTRIES[place.country];
+};
 /** "in the United States", but "in China". */
 export const inside = (/** @type {string} */ country) => (country === COUNTRIES.US ? `the ${country}` : country);
 

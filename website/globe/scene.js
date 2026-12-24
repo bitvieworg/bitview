@@ -6,7 +6,7 @@
 import { FLICK_LEAST, FLICK_RATE, spring, thrown, velocityTracker } from "/modules/bitview-motion/physics.js";
 import { reduced } from "/modules/bitview-motion/reduced.js";
 import { lacquerOf, paint as tint } from "./colours.js";
-import { AXIS, GOLDEN, HEAD, LONG, dot, normal, seen, sum, view } from "./earth.js";
+import { AXIS, GOLDEN, HEAD, LONG, dot, footOf, normal, seen, sum, view } from "./earth.js";
 import { grown, inks } from "./inks.js";
 import { drawEarth, drawOutline, drawPins, drawShade } from "./light.js";
 import { APART, outlineOf } from "./pins.js";
@@ -40,7 +40,7 @@ const RISE = 0.4;
 /** Room over the stage for the air at the globe's rim (px; the canvas's own `top` in the styles). */
 const SKY = 24;
 /** How far past a country in front the globe is turned at most, so that its pins stand at the left and its name has the sea at their right. */
-const PAST = 0.4;
+const PAST = 0.2;
 /** How close the heads of a bunch lie: the square root of a pin's place in it, times this many heads' radii, is how far out it is. */
 const CLOSE = 1.5;
 
@@ -58,7 +58,7 @@ export function globe(scene, earth, tell) {
   let stands = /** @type {Record<string, Vector[]>} */ ({}), spots = /** @type {Spot[]} */ ([]);
   const outlines = /** @type {Record<string, Vector[]>} */ ({});
   /** Where a country's bunch has its foot, and east and north there. */
-  const bunches = /** @type {Record<string, { middle: Vector, east: Vector, north: Vector }>} */ ({});
+  const bunches = /** @type {Record<string, { middle: Vector, east: Vector, north: Vector, wide: number }>} */ ({});
   let opened = false, open = 0, turn = 0, t = 0, at = -1;
   // Its size and place in the stage, and where it begins to darken toward its foot; how much of the right side a camera covers; the size of its names, and how far down there is room for them: to the labels; and where the line of years begins.
   let aside = false, width = 0, height = 0, R = 0, x = 0, y = 0, covered = 0, size = 14, floor = 0, base = 0, shade = 0, over = earth.light.over;
@@ -81,7 +81,7 @@ export function globe(scene, earth, tell) {
     const top = all.reduce((most, [, b]) => Math.max(most, b * (1 + LONG * Math.min(1, Math.sqrt(1 - b * b) / LOW))), 0.8) + HEAD;
     const low = Object.values(outlines).flat().reduce((least, v) => Math.min(least, seen(opening, v)[1]), 1);
     // (Two labels are 25 letters' heights wide, and one is 4.2 high; a very small window has none. A name on the globe with its share is 3.1 high and 7 px, 9 under its coast, and as it's written on a slant its end is some 12 px lower: `beside`. The room is a few pixels more than that, or a fraction of one would decide where it stands.)
-    const under = years.offsetHeight, least = CARD ? 32 : Math.min(14, Math.max(11, width * 0.034)), room = labels.offsetHeight && !aside ? 4.2 : 0, tall = () => (room ? size * (room + 3.1) + 40 + CLEAR : 20) + under;
+    const under = years.offsetHeight, least = CARD ? 32 : Math.min(14, Math.max(12, width * 0.034)), room = labels.offsetHeight && !aside ? 4.2 : 0, tall = () => (room ? size * (room + 3.1) + 40 + CLEAR : 20) + under;
     for (R = Math.round(Math.max(width * 0.62, height / 1.5)); R > 60; R--) {
       size = Math.max(Math.min(R * 0.042, (width - 50) / 25), least);
       x = aside ? Math.max(R * (1.02 + LONG), width / 2) : width / 2;
@@ -279,10 +279,10 @@ export function globe(scene, earth, tell) {
       const [a, b] = [before.pins[name] ?? 0, after.pins[name] ?? 0], [low, high] = a < b ? [a, b] : [b, a], gone = a < b ? part : 1 - part;
       const up = k < low ? 1 : k >= high ? 0 : Math.min(1, Math.max(0, (gone * (1 + RISE) - (k - low) / (high - low)) / RISE));
       if (!up) continue;
-      // From one foot, in the country's middle, the heads held close together in a round: a bunch is a country's, and no pin says where in it.
-      const { middle, east, north } = bunches[name], foot = seen(facing, middle), stands = up * Math.min(1, foot[2] / LOW, (base - y + foot[1] * R) / (LONG * R)), far = CLOSE * HEAD * Math.sqrt(k) * stands, round = k * GOLDEN;
+      // From one foot (footOf), the heads held close together in a round: a bunch is a country's, and no pin says where in it.
+      const { middle, east, north, wide } = bunches[name], foot = seen(facing, middle), stands = up * Math.min(1, foot[2] / LOW, (base - y + foot[1] * R) / (LONG * R)), far = CLOSE * HEAD * Math.sqrt(k) * stands, round = k * GOLDEN;
       if (foot[2] <= RIM || stands <= 0) continue;
-      const head = seen(facing, /** @type {Vector} */ (middle.map((n, i) => n * (1 + LONG * stands) + (east[i] * Math.cos(round) + north[i] * Math.sin(round)) * far)));
+      const head = seen(facing, /** @type {Vector} */ (middle.map((n, i) => n * (1 + LONG * stands) + (east[i] * Math.cos(round) * wide + (north[i] * Math.sin(round)) / wide) * far)));
       drawn.push({ name, up, lacquer: lacquerOf(name), foot: [x + foot[0] * R, y - foot[1] * R], head: [x + head[0] * R, y - head[1] * R], z: head[2], stands });
     }
     drawn.sort((a, b) => a.z - b.z);
@@ -433,8 +433,11 @@ export function globe(scene, earth, tell) {
       ({ stands, plans } = all);
       for (const name of new Set(plans.flatMap(({ countries }) => countries.map(({ name }) => name)))) outlines[name] = outlineOf(name);
       for (const [name, places] of Object.entries(stands)) {
-        const middle = normal(sum(outlines[name] ?? places)), east = normal([-middle[1], middle[0], 0]);
-        bunches[name] = { middle, east, north: [-middle[2] * east[1], middle[2] * east[0], middle[0] * east[1] - middle[1] * east[0]] };
+        const middle = footOf(places), east = normal([-middle[1], middle[0], 0]);
+        const north = /** @type {Vector} */ ([-middle[2] * east[1], middle[2] * east[0], middle[0] * east[1] - middle[1] * east[0]]), land = normal(sum(places));
+        const reach = (/** @type {Vector} */ way) => Math.sqrt(places.reduce((all, v) => all + dot(way, v.map((n, i) => n - land[i])) ** 2, 0) / places.length);
+        const ratio = Math.sqrt(reach(east) / reach(north));
+        bunches[name] = { middle, east, north, wide: Math.min(1.25, Math.max(0.8, ratio || 1)) };
       }
       spots = Object.entries(stands).flatMap(([name, places]) => places.map((at, k) => ({ name, k, at })));
       if (first) t = last();

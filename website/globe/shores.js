@@ -43,8 +43,8 @@ export function lead(/** @type {Years} */ { countries }, /** @type {Frame} */ we
   const china = level ? wins * 2 >= ahead.length : now[0] > now[1], [first, second] = china ? ["China’s", "America’s"] : ["America’s", "China’s"], month = (/** @type {number} */ m) => monthName(from + m);
   // Since when the first of them leads: always, but for one stretch of months, or since the last month it didn't. Months in which both were level are nobody's.
   const lost = ahead.flatMap((/** @type {number} */ won, m) => (won === (china ? 1 : -1) ? [] : [m])), start = lost[0], end = lost[lost.length - 1], last = ahead.length - 1;
-  const since = level || end === last ? ahead[last] ? `${ahead[last] > 0 ? "China’s" : "America’s"} pools still led in ${month(last)}.` : `They were level in ${month(last)}.` : !lost.length ? `${first} pools have led since their first block, in ${month(0)}.` : end - start === lost.length - 1 && start ? `${first} pools have led since their first block, in ${month(0)}, except ${start === end ? `in ${month(end)}` : `from ${span(from + start, from + end)}`}.` : `${first} pools have led since ${month(end + 1)}.`;
-  return { title: level ? `${first} pools and ${second} are level` : `${first} pools lead ${second}`, line: `China comes in from the left and America from the right, each as wide as the share of blocks its pools find. All others are between them. ${since}` };
+  const since = level || end === last ? ahead[last] ? `${ahead[last] > 0 ? "China’s" : "America’s"} pools still led in ${month(last)}.` : `They were level in ${month(last)}.` : !lost.length ? `${first} pools have led ${second} since ${month(0)}.` : end - start === lost.length - 1 && start ? `${first} pools have led ${second} since ${month(0)}, except ${start === end ? `in ${month(end)}` : `from ${span(from + start, from + end)}`}.` : `${first} pools have led since ${month(end + 1)}.`;
+  return { title: level ? `${first} pools and ${second} are level` : `${first} pools lead ${second}`, line: `The wider a colour, the more blocks those pools found. ${since}` };
 }
 
 /** @param {HTMLElement} box @param {Years} years @param {() => Frame} week */

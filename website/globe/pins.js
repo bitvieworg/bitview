@@ -13,7 +13,7 @@ import { COUNTRIES } from "/assets/pools/places.js";
 /** @typedef {import("./earth.js").Vector} Vector */
 
 /** A country's largest piece of land, as longitudes and latitudes. */
-export const mainland = (/** @type {string} */ code) => (OUTLINES[code]?.toSorted((a, b) => b.length - a.length)[0] ?? []).map((tenth) => tenth / 10);
+const mainland = (/** @type {string} */ code) => (OUTLINES[code]?.toSorted((a, b) => b.length - a.length)[0] ?? []).map((tenth) => tenth / 10);
 
 /** Taiwan, and how near to it no country's name comes (a cosine), or it would be read as the island's. */
 export const APART = { at: unit(121, 23.7), near: Math.cos((7 * Math.PI) / 180) };

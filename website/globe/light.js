@@ -154,7 +154,7 @@ function drawLand(/** @type {CanvasRenderingContext2D} */ context, /** @type {Su
 
 /** @typedef {{ up: number, foot: [number, number], head: [number, number], z: number, stands: number, lacquer?: Lacquer }} Pin  up: how far it has risen, 0 to 1; stands: how much of its length shows, less near the rim */
 /** Lacquers, each: where the light falls, its own colour, its shade, and the far side. */
-export const LACQUER = { orange: ["#ffd9a0", "#ff9420", "#d9560a", "#7a2602"], blue: ["#cdeeff", "#3aa5dd", "#0f6da8", "#06304f"], green: ["#e4f7c4", "#7fbf3f", "#3f8420", "#173c0c"], stone: ["#f1f3ee", "#a9b3ae", "#74807b", "#39423f"] };
+export const LACQUER = { orange: ["#ffd9a0", "#ff9420", "#d9560a", "#7a2602"], blue: ["#cdeeff", "#3aa5dd", "#0f6da8", "#06304f"], green: ["#e4f7c4", "#7fbf3f", "#3f8420", "#173c0c"], gold: ["#fff6cf", "#f6cf4a", "#b98410", "#5c3c04"], stone: ["#f1f3ee", "#a9b3ae", "#74807b", "#39423f"] };
 /** @typedef {string[]} Lacquer */
 const beads = /** @type {Map<string, HTMLCanvasElement>} */ (new Map());
 /** Everything stamped is drawn again: the browser may have emptied it (WebKit, when its graphics process ends). */
@@ -218,14 +218,14 @@ export function drawOutline(/** @type {CanvasRenderingContext2D} */ context, /**
 /** A stem's width, in heads' radii. */
 const STEM = 0.55;
 /** Pins, in the order given, each in its own lacquer or all in one. */
-export function drawPins(/** @type {CanvasRenderingContext2D} */ context, /** @type {Pin[]} */ pins, /** @type {number} */ r, /** @type {string} */ stem, lacquer = LACQUER.orange) {
+export function drawPins(/** @type {CanvasRenderingContext2D} */ context, /** @type {Pin[]} */ pins, /** @type {number} */ r, /** @type {string} */ stem, lacquer = LACQUER.orange, wide = Math.max(0.6, r * STEM)) {
   const stems = new Path2D();
   for (const { foot, head } of pins) {
     stems.moveTo(...foot);
     stems.lineTo(...head);
   }
   context.lineCap = "round";
-  context.lineWidth = Math.max(0.6, r * STEM);
+  context.lineWidth = wide;
   context.strokeStyle = stem;
   context.stroke(stems);
   const density = context.getTransform().a;

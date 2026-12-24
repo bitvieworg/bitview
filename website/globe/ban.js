@@ -14,7 +14,10 @@ const HEAD = 0.0118;
 const monthOf = (/** @type {number} */ year, /** @type {number} */ month) => (year - FIRST) * 12 + month - 1;
 const [BEFORE, AFTER] = [monthOf(2021, 5), monthOf(2022, 5)];
 const hundredths = (/** @type {import("./data.js").Years} */ { countries }, /** @type {number} */ month) => Math.round(countries[COUNTRIES.CN][month] * 100);
-export const banLine = (/** @type {import("./data.js").Years} */ years) => `In May 2021, as the ban began, China’s pools found ${hundredths(years, BEFORE)}% of all blocks. That July, Cambridge University counted no mining machines there, though it thinks some ran on unseen. In May 2022, China’s pools still found ${hundredths(years, AFTER)}%. Each pin is 1% of a month’s blocks, and the ${hundredths(years, BEFORE) - hundredths(years, AFTER)} empty rings are what was gone a year later.`;
+export const banWords = (/** @type {import("./data.js").Years} */ years) => ({
+  line: `They found ${hundredths(years, BEFORE)}% of all blocks in May 2021, as China began to ban mining, and still ${hundredths(years, AFTER)}% a year later.`,
+  rest: "Each pin is 1% of a month’s blocks, each ring one gone a year later. A pool’s machines can be anywhere: in July 2021 Cambridge University counted none in China.",
+});
 
 /** @param {HTMLElement} box @param {import("./data.js").Years} years @param {Record<string, import("./earth.js").Vector[]>} stands @param {import("./light.js").Surface} earth */
 export const drawBan = (box, years, stands, earth) => picture(box, (pen, width, height) => {
@@ -37,5 +40,5 @@ export const drawBan = (box, years, stands, earth) => picture(box, (pen, width, 
     return { up: 1, stands: 1, z, foot: /** @type {[number, number]} */ ([x, y]), head: /** @type {[number, number]} */ ([hx, hy]) };
   }).sort((a, b) => a.foot[1] - b.foot[1]);
   drawPins(pen, pins, r, inks.stem);
-  return word(0, height - 50, `<b>${before}%</b>of blocks, May 2021`, "sum from") + word(width, height - 50, `<b>${after}%</b>of blocks, May 2022`, "sum to");
+  return word(0, height - 14, `<b>${before}%</b>of blocks, May 2021`, "sum from") + word(width, height - 14, `<b>${after}%</b>of blocks, May 2022`, "sum to");
 });
