@@ -41,7 +41,14 @@ where
 
     #[inline]
     fn read(&self, stored: usize, from: usize, to: usize, out: &mut Vec<T>) {
-        let to = to.min(stored);
+        if from >= to.min(stored) {
+            return;
+        }
+        // Bounded again by what the region holds, under its lock until the values are copied:
+        // `stored` may predate a truncation.
+        let _access = self.region.read_lock();
+        let held = (self.region.meta().byte_len() - HEADER_OFFSET) / size_of::<T>();
+        let to = to.min(stored).min(held);
         if from >= to {
             return;
         }
