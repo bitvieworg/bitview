@@ -12,6 +12,8 @@ All notable changes to Bitview will be documented in this file.
 
 #### Crates
 
+- `bitview_plugin`: `ComputePluginSet` gains a required method, `catch_up`, called between updates for work left until after
+  the site has opened. A composition hands it on to the default one (`self.defaults.catch_up(context)`).
 - `vecdb`: `AnyExportableVec::read_f64` and `BoundedVec::read_f64` answer a `Result`, an error when the column ends early.
   `WritableVec::reset_unsaved` is gone, which nothing in Bitview called any more.
 - `bitview_plugin_utxo_set`: `UrpdConsumer::new` takes the `UpdateContext`, no longer its `Exit`.
@@ -86,6 +88,11 @@ All notable changes to Bitview will be documented in this file.
   objects.
 - `GET /api/fees/usual`: when blocks have usually been cheaper to get into. The low end of what they took over the last
   8 weeks, by hour of the day (UTC), and on Sunday against the other days. It ranks the hours; it isn't a rate to pay.
+- BlindBit's routes (`/blindbit/mainnet/...`) answer 503 with the code `state_updating` while a server that has just opened
+  still prepares the silent payments of more than 10,000 blocks: on a first sync, and after an upgrade that changes this
+  data. The message says how far it is ("Silent payments are still being prepared: 40% done"). They answer so for blocks
+  already prepared too, since a wallet can't tell an empty block from one not reached yet. Sending a transaction works from
+  the start.
 
 ### MCP
 
@@ -127,6 +134,19 @@ All notable changes to Bitview will be documented in this file.
   and starts again with the next card.
 - The list of transactions that left the mempool, with their replacements, is saved when Bitview stops, no longer every
   five minutes: about 21 MB each time, some 5.8 GB a day. After a crash or a power cut that list starts empty.
+- A first sync reads the chain in 38% less time: 685 s where it took 1,104, for everything up to the metrics (blocks,
+  transactions, addresses and unspent outputs), on a 16 GB Mac mini M6 with nothing beside it, one run each. Blocks are
+  taken in groups, with every unspent output in memory. The most memory that part holds is about the same, 5.67 GB where
+  it was 5.73.
+- After a first sync the site opens before the silent payments are ready, and prepares them between new blocks. Everything
+  else is there from the moment it opens.
+- A server with nothing to do holds less memory after a start: 905 MB where it held 2,458, on the same Mac. The tables that
+  say where each compressed page of a column lies are kept packed.
+- **If you upgrade:** a finished index is taken as it is, and nothing is computed again for these changes. A first sync that an
+  older version left unfinished starts again from the first block, unless what it had read ends 72 to 10,000 blocks before
+  the chain's end: then it goes on from there.
+- **If you go back to v2026.12.3:** a finished index is taken as it is. A first sync stopped while it was still reading the
+  chain starts again from the first block.
 
 ### Fixes
 

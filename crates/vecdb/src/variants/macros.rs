@@ -100,6 +100,12 @@ macro_rules! impl_read_write_storage {
                 self.base.mut_pushed().push(value);
             }
 
+            fn push_all(&mut self, len: usize, values: impl Iterator<Item = T>) {
+                let pushed = self.base.mut_pushed();
+                pushed.reserve(len);
+                values.for_each(|value| pushed.push(value));
+            }
+
             #[inline]
             fn pushed(&self) -> &[T] {
                 self.base.pushed()

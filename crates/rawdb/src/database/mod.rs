@@ -13,7 +13,8 @@ pub(crate) mod weak;
 use std::{
     fmt,
     fs::{self, File},
-    path::Path,
+    io,
+    path::{Path, PathBuf},
     sync::{
         Arc,
         atomic::{AtomicBool, Ordering},
@@ -31,6 +32,21 @@ use self::{
     owner::DatabaseOwner, regions::Regions,
 };
 
+const COMPACTED_MARKER: &str = ".compacted";
+
+fn read_compacted_stamp(path: &Path) -> Option<[u64; 3]> {
+    let bytes = fs::read(path).ok()?;
+    let bytes: [u8; 24] = bytes.try_into().ok()?;
+    let ([a, b, c], []) = bytes.as_chunks::<8>() else {
+        return None;
+    };
+    Some([
+        u64::from_le_bytes(*a),
+        u64::from_le_bytes(*b),
+        u64::from_le_bytes(*c),
+    ])
+}
+
 /// Memory-mapped database with region-based storage and hole punching.
 #[derive(Clone)]
 #[must_use]
@@ -43,7 +59,17 @@ impl Database {
     pub fn open(path: &Path) -> Result<Self> {
         fs::create_dir_all(path)?;
         let data = DataFile::open(&path.join("data"))?;
-        let regions = Regions::open(path)?;
+        let mut regions = Regions::open(path)?;
+        let current_stamp = [
+            regions.content_hash(),
+            data.len() as u64,
+            data.allocated_blocks()?,
+        ];
+        let needs_punch = !read_compacted_stamp(&path.join(COMPACTED_MARKER)).is_some_and(
+            |[hash, len, blocks]| {
+                hash == current_stamp[0] && len == current_stamp[1] && current_stamp[2] <= blocks
+            },
+        );
 
         let owner = Arc::new_cyclic(|foreground| {
             let storage = Arc::new(DatabaseInner {
@@ -54,8 +80,10 @@ impl Database {
                 regions: RwLock::new(regions),
                 data,
                 tasks: BackgroundTasks::default(),
-                // The file past the layout and its gaps may hold data from before opening.
-                reclaim_pending: AtomicBool::new(true),
+                // Without a matching marker, the file past the layout and its gaps may hold data
+                // from before opening (including after a rollback or a non-sparse copy).
+                reclaim_pending: AtomicBool::new(needs_punch),
+                compacted_dirty: AtomicBool::new(false),
             });
             let background = Arc::new(DatabaseOwner {
                 storage: storage.clone(),
@@ -68,8 +96,8 @@ impl Database {
         });
         let db = Self { inner: owner };
 
-        let imported = db.regions_mut().fill(&db)?;
-        *db.layout_mut() = Layout::try_from(imported)?;
+        let imported = db.regions_mut().fill(&db, needs_punch)?;
+        *db.layout_mut() = Layout::from_regions(imported, needs_punch)?;
 
         debug!("{}: opened with {} regions", db, db.regions().len());
 
@@ -167,6 +195,7 @@ impl Database {
         }
         let _writes = self.inner.exclusive_mutation();
         self.regions_mut().shrink_to_fit()?;
+        self.inner.compacted_dirty.store(true, Ordering::Relaxed);
         Ok(())
     }
 
@@ -186,20 +215,58 @@ impl Database {
         self.inner.reclaim_pending.load(Ordering::Relaxed)
     }
 
+    fn compacted_marker_path(&self) -> PathBuf {
+        self.inner.path.join(COMPACTED_MARKER)
+    }
+
+    fn remove_compacted_marker(&self) {
+        if let Err(err) = fs::remove_file(self.compacted_marker_path())
+            && err.kind() != io::ErrorKind::NotFound
+        {
+            log::warn!("{self}: failed to remove {COMPACTED_MARKER}: {err}");
+        }
+    }
+
     /// Callers hold the mutation barrier.
     pub(crate) fn mark_reclaim_pending(&self) {
-        self.inner.reclaim_pending.store(true, Ordering::Relaxed);
+        if !self.inner.reclaim_pending.swap(true, Ordering::Relaxed) {
+            self.remove_compacted_marker();
+        }
+    }
+
+    fn write_compacted_stamp(&self) -> Result<()> {
+        let stamp = [
+            self.regions_mut().content_hash(),
+            self.inner.data.len() as u64,
+            self.inner.data.allocated_blocks()?,
+        ];
+        let mut bytes = [0u8; 24];
+        for (slot, value) in bytes.as_chunks_mut::<8>().0.iter_mut().zip(stamp) {
+            *slot = value.to_le_bytes();
+        }
+        fs::write(self.compacted_marker_path(), bytes)?;
+        Ok(())
     }
 
     /// Punches holes to reclaim disk space.
     pub fn compact(&self) -> Result<()> {
         let _writes = self.inner.exclusive_mutation();
+        if !self.inner.reclaim_pending.load(Ordering::Relaxed) {
+            #[cfg(debug_assertions)]
+            debug_assert!(self.inner.layout.read().is_clean());
+            if self.inner.compacted_dirty.swap(false, Ordering::Relaxed) {
+                self.write_compacted_stamp()?;
+            }
+            return Ok(());
+        }
         let i = Instant::now();
         let r = self.punch_holes(&_writes);
         // A failed punch keeps its marks: the next compaction retries.
-        self.inner
-            .reclaim_pending
-            .store(r.is_err(), Ordering::Relaxed);
+        if r.is_ok() {
+            self.write_compacted_stamp()?;
+            self.inner.reclaim_pending.store(false, Ordering::Relaxed);
+            self.inner.compacted_dirty.store(false, Ordering::Relaxed);
+        }
         debug!("{}: compact in {:?}", self, i.elapsed());
         r
     }

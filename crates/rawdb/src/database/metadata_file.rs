@@ -1,6 +1,7 @@
-use std::{fs::File, path::Path, slice};
+use std::{fs::File, hash::Hasher, path::Path, slice};
 
 use memmap2::{MmapOptions, MmapRaw};
+use rustc_hash::FxHasher;
 
 use crate::{Error, RegionMetadata, Result, region::metadata::SIZE_OF_REGION_METADATA};
 
@@ -36,6 +37,16 @@ impl MetadataFile {
             .0
             .iter()
             .map(RegionMetadata::from_bytes)
+    }
+
+    /// Deterministic content hash of the metadata file, used to tie `.compacted` to the exact
+    /// region table state so writes by an older binary invalidate a stale marker.
+    pub(crate) fn content_hash(&mut self) -> u64 {
+        // SAFETY: exclusive access prevents concurrent writes while hashing.
+        let bytes = unsafe { slice::from_raw_parts(self.mmap.as_ptr(), self.mmap.len()) };
+        let mut hasher = FxHasher::default();
+        hasher.write(bytes);
+        hasher.finish()
     }
 
     pub(crate) fn reserve(&mut self, slots: usize) -> Result<()> {

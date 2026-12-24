@@ -42,7 +42,15 @@ impl Regions {
         self.by_id.len()
     }
 
-    pub(crate) fn fill(&mut self, db: &Database) -> Result<Vec<(usize, Region)>> {
+    pub(crate) fn content_hash(&mut self) -> u64 {
+        self.metadata.content_hash()
+    }
+
+    pub(crate) fn fill(
+        &mut self,
+        db: &Database,
+        needs_punch: bool,
+    ) -> Result<Vec<(usize, Region)>> {
         let data_len = db.file_len();
         let slots = self.metadata.slots();
         self.by_id.reserve(slots.len());
@@ -72,7 +80,9 @@ impl Regions {
             };
             let start = meta.start();
             let region = Region::new(db, index, meta);
-            region.0.tail_needs_punch.store(true, Ordering::Relaxed);
+            if needs_punch {
+                region.0.tail_needs_punch.store(true, Ordering::Relaxed);
+            }
             entry.insert(region.clone());
             imported.push((start, region));
         }

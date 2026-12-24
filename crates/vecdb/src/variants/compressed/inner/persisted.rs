@@ -3,11 +3,11 @@ use std::{marker::PhantomData, ops::Range, result::Result, sync::Arc};
 use parking_lot::RwLock;
 use rawdb::Region;
 
-use super::{CompressionStrategy, Pages, ReadWriteCompressedVec};
-use crate::{
-    CompressedIoSource, CompressedMmapSource, CompressedRangeCursor, VecValue,
-    variants::stored_reads::PersistedReads,
+use super::{
+    super::sources::{CompressedIoSource, CompressedMmapSource},
+    CompressionStrategy, Pages, ReadWriteCompressedVec,
 };
+use crate::{CompressedRangeCursor, VecValue, variants::stored_reads::PersistedReads};
 
 /// A compressed vector's persisted values: its region and page table. Each read takes the
 /// pages before the region (the writer holds the pages while it rewrites the region), mapped
@@ -45,12 +45,12 @@ where
         &self,
         stored: usize,
         indices: impl Iterator<Item = usize>,
-        advise: impl FnOnce(&rawdb::Reader, &mut dyn Iterator<Item = std::ops::Range<usize>>),
+        include_lone: bool,
     ) {
-        let pages = self.pages.read_recursive();
+        let pages = Pages::read(self.pages);
         let mut last_page = None;
         let mut last_chunk = None;
-        let mut ranges = indices
+        let ranges = indices
             .filter(|&index| index < stored)
             .map(|index| index / Self::PER_PAGE)
             .filter(|&number| last_page.replace(number) != Some(number))
@@ -64,7 +64,11 @@ where
             });
         // The page table before the region's reader: the lock order every read uses.
         let reader = self.region.create_reader();
-        advise(&reader, &mut ranges);
+        if include_lone {
+            reader.prefetch_all(ranges);
+        } else {
+            reader.prefetch(ranges);
+        }
     }
 }
 
@@ -156,11 +160,11 @@ where
     /// sorted: two ranges per index cost ~30 µs more per 4,096 dense indices (measured
     /// 2026-11-20).
     fn prefetch(&self, stored: usize, indices: impl Iterator<Item = usize>) {
-        self.with_page_ranges(stored, indices, |reader, ranges| reader.prefetch(ranges));
+        self.with_page_ranges(stored, indices, false);
     }
 
     fn prefetch_all(&self, stored: usize, indices: impl Iterator<Item = usize>) {
-        self.with_page_ranges(stored, indices, |reader, ranges| reader.prefetch_all(ranges));
+        self.with_page_ranges(stored, indices, true);
     }
 
     /// One decoded page at a time, through one decoder.

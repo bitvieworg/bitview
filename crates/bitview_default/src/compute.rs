@@ -1,4 +1,5 @@
 use std::{
+    mem,
     sync::Arc,
     thread,
     time::{Duration, Instant},
@@ -587,7 +588,8 @@ impl DefaultPlugins {
             )?;
             exposed_meet.right(utxos)
         });
-        // Silent payments read only the indexer and Core's block files.
+        // Silent payments read only the indexer and Core's block files, and leave a long run for
+        // `catch_up`: nothing here reads them.
         let silent_payments: Root<'r> = Box::new(move |_| {
             timed_compute(
                 silent_payments,
@@ -649,6 +651,19 @@ impl ComputePluginSet for DefaultPlugins {
         }
         self.compute_dependents(context)?;
         Ok(true)
+    }
+
+    fn catch_up(&mut self, context: UpdateContext<'_>) -> Result<bool> {
+        let (indexer, silent_payments) = (&*self.indexer, &mut *self.silent_payments);
+        let (elapsed, left) = timed_phase(bitview_plugin_silent_payments::ID, || {
+            silent_payments.catch_up(SilentPaymentsDependencies { indexer }, context)
+        })?;
+        if left {
+            self.caught_up += elapsed;
+        } else if !self.caught_up.is_zero() {
+            finish_phased(silent_payments, mem::take(&mut self.caught_up), context)?;
+        }
+        Ok(left)
     }
 
     fn commit(&mut self, complete: bool) -> Result<()> {

@@ -4,17 +4,23 @@ use parking_lot::RwLock;
 use rawdb::{Reader, Region};
 
 use super::{
-    super::inner::{CompressionStrategy, Page},
+    super::inner::{CompressionStrategy, Page, Pages, pages::PagesReader},
     CompressedSource, PageBytes,
 };
-use crate::{Pages, VecValue};
+use crate::VecValue;
 
 /// Page bytes read in place from the mapping.
-pub struct Mapped(Reader);
+pub(crate) struct Mapped(Reader);
 
 impl PageBytes for Mapped {
     #[inline(always)]
-    fn page(&mut self, _: &Pages, _: usize, page: Page, _: usize) -> Option<(&[u8], &[u8])> {
+    fn page(
+        &mut self,
+        _: &PagesReader<'_>,
+        _: usize,
+        page: Page,
+        _: usize,
+    ) -> Option<(&[u8], &[u8])> {
         Some((
             self.0.read(page.header_start as usize, page.header_len()),
             self.0.read(page.start as usize, page.bytes as usize),
@@ -23,14 +29,14 @@ impl PageBytes for Mapped {
 }
 
 /// Mmap-backed [`CompressedSource`].
-pub type CompressedMmapSource<'a, T, S> = CompressedSource<'a, T, S, Mapped>;
+pub(crate) type CompressedMmapSource<'a, T, S> = CompressedSource<'a, T, S, Mapped>;
 
 impl<'a, T, S> CompressedMmapSource<'a, T, S>
 where
     T: VecValue,
     S: CompressionStrategy<T>,
 {
-    pub fn new_from_parts(
+    pub(crate) fn new_from_parts(
         region: &Region,
         pages: &'a Arc<RwLock<Pages>>,
         stored_len: usize,
