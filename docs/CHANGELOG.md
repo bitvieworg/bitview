@@ -196,6 +196,8 @@ period is gone).
   bitcoin, to all 21 million, and back down to one satoshi. Any other amount can be typed in. Live since 24 December.
 - Hourglass, a new page (`/hourglass/`): how many bitcoin exist and how many are still to come, as sand in a glass. Turn it
   over and it runs from 2009 to today. Below it, the next halving and the last bitcoin. Live since 24 December.
+- Satoshi, a new page (`/satoshi/`): the 1,067,502 bitcoin one early miner left, likely Bitcoin's maker, as blocks of gold
+  around an empty desk. How anybody can tell, what they're worth, and whether any has moved: it checks every new block.
 - Any second now, a new page (`/any-second-now/`): how long the latest wait for a block has lasted, and why ten more minutes
   are left on average however long it has been. It can ring when the block comes, or stay on as a clock. Below it, whether
   a payment's fee gets it into the next blocks, and the longest wait of every year.

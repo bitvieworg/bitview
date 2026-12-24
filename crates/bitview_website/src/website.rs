@@ -493,8 +493,9 @@ impl Served {
 /// A page's content security policy: no page may frame it, and scripts are the site's files and the page's own inline
 /// ones, by hash (every inline script: its import map's, and data's too, one rule rather than a list of the types that
 /// run), so an injected one never runs. Styles may be inline, images are the site's and those the page draws (`data:`,
-/// `blob:`), and fetches go anywhere: pages read GitHub (Benchmarks) and a reader's own node at any address (Wallets'
-/// `?server=`), which no source list can name.
+/// `blob:`), films are the site's and those a page has read itself (`blob:`: Satoshi reads its film whole before it plays),
+/// and fetches go anywhere: pages read GitHub (Benchmarks) and a reader's own node at any address (Wallets' `?server=`),
+/// which no source list can name.
 fn policy(page: &str) -> Result<HeaderValue, String> {
     let mut scripts = String::new();
     minify::raw_texts(page, |name, _, text| {
@@ -505,7 +506,7 @@ fn policy(page: &str) -> Result<HeaderValue, String> {
         Ok(())
     })?;
     HeaderValue::try_from(format!(
-        "default-src 'self'; script-src 'self'{scripts}; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob:; connect-src *; base-uri 'none'; form-action 'self'; frame-ancestors 'none'"
+        "default-src 'self'; script-src 'self'{scripts}; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob:; media-src 'self' blob:; connect-src *; base-uri 'none'; form-action 'self'; frame-ancestors 'none'"
     ))
     .map_err(|e| e.to_string())
 }
