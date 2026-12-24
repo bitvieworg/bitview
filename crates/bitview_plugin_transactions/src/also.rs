@@ -1,7 +1,7 @@
 /// What people call its series or ask of them (see [`Plugin::also`](bitview_plugin::Plugin::also)).
 pub const ALSO: &[(&str, &str)] = &[
     ("segwit_tx_share_*", "Also called SegWit adoption, or usage."),
-    ("tx_count", "It says how many transactions there are in a block.\n\nThe chart by day, month or year adds the blocks up."),
+    ("tx_count", "It says how many transactions there are in a block.\n\nThe chart by day, month or year adds the blocks up. Quieter or busier at weekends than on weekdays, by day, less than 1 when Saturdays and Sundays are quieter: `mean(tx_count / (mod(timestamp - 172800, 604800) < 172800)) / mean(tx_count / (mod(timestamp - 172800, 604800) >= 172800))`."),
     ("tx_count_sum_24h", "These are the daily transactions: how many transactions are made, or processed, per day, and one measure of how much bitcoin is used."),
     ("tx_count_cumulative", "This running total is how many transactions there have ever been: all of them, since the first block."),
     ("plain_tx_count", "It says how often bitcoin is used just to send bitcoin, as a payment or to oneself: the chain shows both the same way."),

@@ -459,7 +459,7 @@ pub static TOOLS: [Tool; 11] = [
                       range (as `get_series` selects rows; with no range, a row-by-row formula answers the latest row \
                       and a reduction reads the whole series). Row by row: numbers, + - * / ^, comparisons < > <= >= == \
                       != (true or false; arithmetic reads true as 1), abs, log, log10, sqrt, exp, min(a, b), max(a, \
-                      b), sma(x, n), lag(x, n), change(x, n) (n rows back; earlier rows are read for them), cumsum(x) \
+                      b), mod(a, b) (what is left of a divided by b), sma(x, n), lag(x, n), change(x, n) (n rows back; earlier rows are read for them), cumsum(x) \
                       (from the range's start), cummax(x) and cummin(x) (the highest or lowest since the series \
                       began). Or reduce the range to one value: sum, mean, median, max, min, first, last, count (rows \
                       present and not false, so `count(x > 3)` counts the rows where it holds), argmax or argmin (the \
@@ -472,7 +472,9 @@ pub static TOOLS: [Tool; 11] = [
                       `market_cap / realized_cap` at a date; `argmax(fees)` over a year of `height`; \
                       `count(price_close < realized_price)` over 2024 on `day1`; `argmax(sma(tx_count, 7))`; \
                       `sum(tx_count * (price_close > lag(cummax(price_close), 1))) / count(price_close > \
-                      lag(cummax(price_close), 1))` (the mean on days at a new high); `(5896.5 - 7037.9) / 7037.9 * \
+                      lag(cummax(price_close), 1))` (the mean on days at a new high); \
+                      `mean(tx_count / (mod(timestamp - 172800, 604800) < 172800))` on `day1` (Saturdays and Sundays \
+                      alone: a division by false is null); `(5896.5 - 7037.9) / 7037.9 * \
                       100` (numbers only, no index). Nulls stay null and are skipped by reductions.",
         arguments: &[
             &[

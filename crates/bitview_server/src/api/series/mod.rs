@@ -601,16 +601,18 @@ pub(super) fn add_routes(router: ApiRouter<AppState>) -> ApiRouter<AppState> {
                 over one range (rows selected as `GET /api/series/{{series}}/{{index}}` selects them). Row by row: \
                 numbers, `+ - * / ^`, comparisons `< > <= >= == !=` (true or false; arithmetic reads true as 1; they \
                 don't chain: `(a < x) * (x < b)` is true where both hold), `abs`, `log`, `log10`, `sqrt`, `exp`, `min(a, \
-                b)`, `max(a, b)`, `sma(x, n)`, `lag(x, n)`, `change(x, n)` (`n` rows back; earlier rows are read for \
+                b)`, `max(a, b)`, `mod(a, b)` (what is left of `a` divided by `b`), `sma(x, n)`, `lag(x, n)`, `change(x, n)` (`n` rows back; earlier rows are read for \
                 them), `cumsum(x)` (from the range's start), `cummax(x)` and `cummin(x)` (the highest or lowest since \
                 the series began). Or one value over the range: `sum`, `mean`, `median`, `min`, `max`, `first`, `last`, \
                 `count` (rows present and not false, so `count(x > 3)` counts the rows where it holds), `argmax` or \
                 `argmin` (the highest or lowest value, its row, and on a calendar index its date, or its time where a row is \
-                shorter than a day). The last row where \
+                shorter than a day). Only the rows where a condition holds: `mean(x / (y > 3))`, as a division by false is \
+                null. The last row where \
                 a condition held: `argmax(cumsum(x > 3))`; its value is how many rows did, 0 for none. Nulls stay null and \
                 are left out of reductions. Answers `{{\"value\": …}}`, or row by row `{{\"index\", \"start\", \"end\", \
                 \"data\"}}`. Examples: `count(price_close < realized_price)` on `day1` over 2024; `argmax(fees)` over a \
-                year of `height`; `market_cap / realized_cap` at a date; `(5896.5 - 7037.9) / 7037.9 * 100` (numbers \
+                year of `height`; `market_cap / realized_cap` at a date; `mean(tx_count / (mod(timestamp - 172800, 604800) < \
+                172800))` on `day1`, Saturdays and Sundays alone; `(5896.5 - 7037.9) / 7037.9 * 100` (numbers \
                 alone need no index). The highest or lowest rows of one series, over every block too: `GET \
                 /api/series/{{series}}/{{index}}/ranking`. Bounds: {}.", Formula::bounds()))
             .json_response::<Value>().not_modified(),

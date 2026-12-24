@@ -562,9 +562,9 @@ enum Reduction {
 
 /// What an operation costs a row (1 unless listed), in passes of `+` over a row, measured on a
 /// release build: `^` (powf) ~15, `exp` ~7, `log` and `log10` ~5, `sma` ~4, `median` (a copy and
-/// a selection) ~3, rounded up; the rest about one.
+/// a selection) ~3, rounded up; `mod` (a C remainder) a quarter over `^`, timed apart; the rest about one.
 const ROW_COSTS: &[(&str, usize)] =
-    &[("^", 16), ("exp", 8), ("log", 6), ("log10", 6), ("sma", 4), ("median", 4)];
+    &[("^", 16), ("mod", 20), ("exp", 8), ("log", 6), ("log10", 6), ("sma", 4), ("median", 4)];
 
 fn row_cost(name: &str) -> usize {
     ROW_COSTS.iter().find(|(op, _)| *op == name).map_or(1, |&(_, cost)| cost)
@@ -576,6 +576,7 @@ const FUNCTIONS: &[(&str, Func)] = &[
     ("log10", Func::Map(f64::log10)),
     ("sqrt", Func::Map(f64::sqrt)),
     ("exp", Func::Map(f64::exp)),
+    ("mod", Func::Zip(f64::rem_euclid, Typing::Number)),
     ("sma", Func::Window(Window::Sma, 0)),
     ("lag", Func::Window(Window::Lag, 0)),
     ("change", Func::Window(Window::Change, 0)),
@@ -801,6 +802,10 @@ impl<'a> Parser<'a> {
                 return Err(invalid(format!(
                     "{name}(x, n) takes a series and n, a whole number of rows, as in {name}(price_close, 7)"
                 )));
+            }
+            (Func::Zip(..), [_, _]) => func,
+            (Func::Zip(..), _) => {
+                return Err(invalid(format!("{name} takes two arguments, not {}", args.len())));
             }
             (func, [_]) => func,
             (Func::Reduce(Reduction::Min | Reduction::Max), _) => {
