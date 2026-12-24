@@ -9,7 +9,7 @@ pub const ALSO: &[(&str, &str)] = &[
     ("coinbase_sum_24h_usd", "This is what all miners together make per day in dollars: how much money bitcoin mining makes, their daily income or earnings before costs.\n\nIt isn't their profit."),
     ("hashrate", "This is the network's total mining power, or strength: the more there is, the more secure the network, as an attack takes more. It is often given in exahashes per second (EH/s)."),
     ("hash_price", "It is what a miner earns for each petahash (PH/s) in a day; divide by a thousand for a terahash. It is the usual measure of mining profitability."),
-    ("fees", "These are the miners' fees, or block fees: what all the transactions of a block pay, its total fees."),
+    ("fees", "These are the miners' fees, or block fees: what all the transactions of a block pay, its total fees. They are the fees per block."),
     ("fees_sum_24h", "These are the total fees of a day: how much everyone together spends on them, all paid to miners."),
     ("fee_share_24h", "It says how much of the block reward, or of miners' income, comes from fees."),
     ("stock_to_flow", "It is a measure of how scarce bitcoin is, its scarcity."),
