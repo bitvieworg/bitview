@@ -12,7 +12,7 @@ const ERAS = [2009, 2012, 2016, 2020, 2024, 2028];
 export async function pays() {
   const { fees, coins, payments, eras } = await data.paid();
   const row = (/** @type {string} */ label, /** @type {number} */ share, cls = "") => el("li", { className: cls }, el("span", {}, label), el("span", { className: "fill", role: "img", ariaLabel: `${pct(share, 1)} from fees` }, el("i", { style: { "--share": share } })), el("strong", {}, pct(share, 1)));
-  return [el("h2", {}, `Each payment pays miners about ${cents(fees / payments)}. New coins add about ${cents(coins / payments)}.`),
+  return [el("h2", {}, `Miners get about ${cents(fees / payments)} in fees for each payment, and about ${cents(coins / payments)} in new coins.`),
     el("div", { className: "panel edge" }, el("p", { className: "reading one" }, el("span", { className: "key fees" }, "paid by fees"), el("span", { className: "key coins" }, "paid in new coins")),
       el("ol", { className: "eras" }, eras.map((share, i) => row(i === eras.length - 1 ? `${ERAS[i]} to now` : `${ERAS[i]} to ${ERAS[i + 1]}`, share)), row("Past year", fees / (fees + coins), "now"))),
     el("p", { className: "sub" }, `On average over the past year, for an estimated ${grouped(Math.round(payments / 1e6))} million payments. Fees and new coins are both counted in dollars, at the price when each block was found. Every four years or so the new coins halve; each row but the last is one of those eras.`)];

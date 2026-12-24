@@ -541,7 +541,8 @@ main.miners .panel {
     strong {
       grid-column: 4;
       justify-self: end;
-      font: var(--display-weight) clamp(14px, 46cqh, 44px)/1 var(--display);
+      /* (A tenth of the width at most: the narrowest phone holds the longest name beside it.) */
+      font: var(--display-weight) clamp(14px, min(46cqh, 9.6cqw), 44px)/1 var(--display);
       letter-spacing: -0.04em;
     }
   }

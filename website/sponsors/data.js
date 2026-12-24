@@ -63,7 +63,7 @@ export const PROOF = {
  * 10 December 2026. */
 export const SELF = {
   point: "Anyone can run all of Bitview on their own node and get exactly what bitview.space serves.",
-  detail: "Every series, the API and the apps, with no hosted-only parts: sponsors fund something nobody can take away. And the work to make running it easier, faster and lighter never stops:",
+  detail: "That means every series, the API and the apps. Nothing is kept for the hosted version, so what sponsors pay for stays open to everyone. Running it also takes less time and memory than it did in September:",
   then: { started_at: 1790417444, duration_s: 20960, peak_bytes: 12754788080 },
   packages: { what: "Packages the code pulls in", before: "590", after: "263", when: "end of 2025 to December 2026" },
 };

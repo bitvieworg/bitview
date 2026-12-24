@@ -53,11 +53,11 @@
     <!-- (What the server writes for each address, the page's and each section's, from page-info.json.gz, which scripts/home.mjs writes from these and the page's headings.) -->
     <!-- page-info-head -->
     <title>Pendulum · Bitview</title>
-    <meta name="description" content="Where Bitcoin's market stands, day by day since 2011: price against its long-term and short-term holders' cost basis: nine moods from Fear to Optimism, in three trends, and how long each has lasted." />
+    <meta name="description" content="Bitcoin's mood on each day since 2011, one of nine from Fear to Optimism, and how long it lasted. It's read from the price and what long-term and short-term holders paid." />
     <link rel="canonical" href="https://bitview.space/pendulum/" />
     <meta property="og:url" content="https://bitview.space/pendulum/" />
     <meta property="og:title" content="Pendulum · Bitview" />
-    <meta property="og:description" content="Where Bitcoin's market stands, day by day since 2011: price against its long-term and short-term holders' cost basis: nine moods from Fear to Optimism, in three trends, and how long each has lasted." />
+    <meta property="og:description" content="Bitcoin's mood on each day since 2011, one of nine from Fear to Optimism, and how long it lasted. It's read from the price and what long-term and short-term holders paid." />
     <!-- /page-info-head -->
     <meta name="color-scheme" content="light dark" />
     <meta name="theme-color" media="(prefers-color-scheme: light)" content="#f4f1ea" />
@@ -2121,7 +2121,7 @@
             </div>
             <div class="compass-foot">
               <b id="scrub-day">Today</b>
-              <span class="legend">Each mood’s arrow is its trend: <span id="trends-key">bull, mixed or bear</span>. Each percent is a share of all days so far. The dot is the day shown; the line into it, the year before.</span>
+              <span class="legend">Each mood’s arrow is its trend: <span id="trends-key">bull, mixed or bear</span>. The word at the foot of each cell says what the price is doing. Each percent is a share of all days so far. The dot is the day shown, and the line leading to it the year before.</span>
             </div>
           </div>
           <div class="mood" id="mood">
@@ -2189,7 +2189,7 @@
             </div>
             <figcaption id="distribution-span">Daily history</figcaption>
           </figure>
-          <p class="sr" id="distribution-help">Two-point buckets include their lower edge; the last includes 100. Cumulative shares count time below a bucket's lower edge, each day counting half as much every four years back. The days counted run up to the day shown above, as known that day. Use the arrow keys, Home and End to read buckets. Escape returns to the day shown.</p>
+          <p class="sr" id="distribution-help">Each bar covers two points of the index, from its lower end up; the last one includes 100. The cumulative share is the time spent below a bar, a day counting half as much for every four years back. It counts the days up to the one shown above, as known that day. Use the arrow keys, Home and End to read the bars, and Escape to go back to the day shown.</p>
         </div>
       </section>
       <section class="part" id="how" aria-labelledby="how-its-computed">
@@ -2198,9 +2198,9 @@
           <li>
             <h3>The clouds</h3>
             <div>
-              <p>A coin’s cost is the price it last moved at. The long-term cloud is the cost of coins held over 4, 5 and 6 months; the short-term cloud, of coins held under 4, 5 and 6 months.</p>
-              <p>Each cloud spans its three groups’ 40th and 60th percentiles and average cost, by dollar. Above it, most of every group’s dollars are in profit; below it, most are at a loss.</p>
-              <p>Each coin counts by how much it takes part in the economy at the time, so coins long still barely pull the clouds, though any of them could move again. The whole page follows the weight chosen here.</p>
+              <p>A coin’s cost is the price it last moved at. The long-term cloud is drawn from what three groups of coins cost: those held for more than 4 months, more than 5 and more than 6. The short-term cloud is drawn the same way from coins held for less than 4, 5 and 6 months.</p>
+              <p>Each cloud reaches from the lowest to the highest of nine prices: for each of its three groups, its average cost and the prices below which it paid 40% and 60% of its dollars. Above it, most of every group’s dollars are in profit; below it, most are at a loss.</p>
+              <p>Each coin counts by how much it takes part in the economy at the time, so coins that haven’t moved for a long time barely change the clouds, though any of them could move again. The whole page follows the weight chosen here.</p>
               <div class="coins" role="group" aria-labelledby="coins-label"><span id="coins-label">Weight</span><button type="button" data-coins="mobile" aria-pressed="true">Mobile</button><button type="button" data-coins="awake" aria-pressed="false">Awake</button></div>
               <p><span id="weighting">Mobile judges each coin’s part from how often coins of its age are spent.</span><span id="coins-said" aria-live="polite"></span></p>
             </div>
@@ -2209,7 +2209,7 @@
             <h3>The nine moods</h3>
             <div>
               <p>Each day sits in one of the compass’s nine cells: the price above, inside or below each cloud.</p>
-              <p>A mood’s trend adds its two sides, +1 above a cloud, 0 inside and −1 below: <b style="color: var(--s-optimism)">Bull</b> above zero, <b style="color: var(--s-doubt)">Mixed</b> at zero, <b style="color: var(--s-fear)">Bear</b> below.</p>
+              <p>Each cloud scores +1 when the price is above it, 0 inside it and −1 below it. The two scores together are the mood’s trend: <b style="color: var(--s-optimism)">Bull</b> above zero, <b style="color: var(--s-doubt)">Mixed</b> at zero, <b style="color: var(--s-fear)">Bear</b> below.</p>
             </div>
           </li>
           <li>
@@ -2225,7 +2225,7 @@
     </main>
 
     <footer class="shell">
-      <p>Read from this server: <a href="/api/series/price/day1">the daily price</a> and the holders’ cost basis, as Bitview computes it from the chain. The same clouds, to explore: <a id="in-studio" href="/studio/presets/valuation/on-chain-prices/pendulum/mobile/clouds">Pendulum in Studio</a>.</p>
+      <p>Made from <a href="/api/series/price/day1">the daily price</a> and what holders paid for their coins, both worked out by Bitview from the chain. The same clouds, to explore: <a id="in-studio" href="/studio/presets/valuation/on-chain-prices/pendulum/mobile/clouds">Pendulum in Studio</a>.</p>
     </footer>
 
     <script type="module">
@@ -2683,7 +2683,7 @@
         give($("index-now"), `var(--s-${TRENDS[state.trend].color})`, "--trend");
         const coins = coinsWords(state);
         give($("meaning"), `${coins[0].toUpperCase()}${coins.slice(1)}.${Number.isNaN(index) ? "" : " 0\u00a0is\u00a0deep\u00a0fear,\u00a0100\u00a0full\u00a0optimism."}`);
-        give($("index-read"), Number.isNaN(index) ? "Where the day sits on the compass." : `${named} <b>${index}</b>: where the day sits on the compass.`);
+        give($("index-read"), Number.isNaN(index) ? "Where the day sits on the compass." : `${named} <b>${index}</b> of 100, by where the day sits on the compass.`);
         if (anew || say || seen.has("atlas")) tellCompass(day);
         else compassBehind = true;
         if (say) remember();
@@ -3198,7 +3198,7 @@
         let asLong = 0;
         for (let r = before - 1; r >= 0; r--) if (all[r].length >= (run?.length ?? Infinity) && asLong++ < 5) long.push(all[r]);
         const into = long.length > 1 && long.every((r) => r.next === long[0].next) ? STATES[long[0].next].name : "";
-        const shown = asLong > long.length ? `The latest ${long.length} of ${asLong}` : long.length > 1 ? `All ${long.length}` : "";
+        const shown = asLong > long.length ? `The latest ${long.length} of the ${asLong} that have ended` : long.length > 1 ? `All ${long.length} that have ended` : "";
         give($("mood-long-said"), shown ? `${shown}${into ? `, each turned into ${into}` : ""}.` : "");
         const dayWords = (/** @type {number} */ n) => `${n} day${n === 1 ? "" : "s"}`;
         const toldRow = $("mood-told"), [toldWhen, , , toldLength, toldTo] = toldRow.children;

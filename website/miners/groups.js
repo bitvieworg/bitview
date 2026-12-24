@@ -144,18 +144,5 @@ export const apartOf = (/** @type {Group} */ group, /** @type {[number, number]}
 export const listed = (/** @type {{ name: string }[]} */ pools) => list.format(pools.map((p) => p.name));
 /** A time frame said as the blocks of a stretch of time: "the past week's blocks". */
 export const blocksOf = (/** @type {Frame} */ frame) => (frame.key === "all" ? "all blocks since 2009" : `${frame.said.replace("last", "past")}'s blocks`);
-/**
- * The shares of the two largest builders, as whole percents that add up to what the page's sentence says of them:
- * rounded each on its own they can come out one over or under it, and then the one furthest from its share gives way.
- */
-export function wholes(/** @type {Frame} */ frame) {
-  const top = frame.builders.filter((b) => b.top), whole = top.map((b) => Math.round(b.share * 100));
-  if (top.some((b) => b.share < 0.0995)) return new Map();
-  for (let off = whole.reduce((sum, n) => sum + n, 0) - Math.round(frame.topShare * 100); off; off -= Math.sign(off)) {
-    const way = Math.sign(off), far = whole.map((n, i) => (n - top[i].share * 100) * way);
-    whole[far.lastIndexOf(Math.max(...far))] -= way;
-  }
-  return new Map(top.map((b, i) => [b.slug, `${whole[i]}%`]));
-}
 /** Where a reading of who mines on whose templates comes from: every group's sources, or one's. */
-export const reading = (sources = [...new Set(GROUPS.flatMap((g) => g.sources))]) => ["Who mines on whose templates isn't on-chain: it is read from ", ...sources.flatMap((s, i) => [i ? ", and from " : "", s.before, el("a", { href: s.href }, s.name), s.after]), "."];
+export const reading = (sources = [...new Set(GROUPS.flatMap((g) => g.sources))]) => ["A template is the list of transactions a block is made from. The chain doesn't show who uses whose: that is read from ", ...sources.flatMap((s, i) => [i ? ", and from " : "", s.before, el("a", { href: s.href }, s.name), s.after]), "."];

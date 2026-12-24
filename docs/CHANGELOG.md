@@ -36,6 +36,8 @@ All notable changes to Bitview will be documented in this file.
 
 ### Website
 
+- Every page's text is written again where a newcomer lost the thread: shorter, in plainer words, and claiming only what
+  the data shows. Miners says a pool's share with one decimal everywhere: a figure said 26% beside a table's 25.4%.
 - Miners: the list and a pool's own page say one figure for the fees a pool missed, the past month's blocks added up.
   The list averaged each block's percentage and the pool's page added up its last 100 blocks: OCEAN read 12.4% short in
   one and 7.5% in the other over the same 73 audited blocks, and reads 7.5% in both.

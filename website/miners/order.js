@@ -9,7 +9,7 @@ const clock = new Intl.DateTimeFormat("en-GB", { hour: "2-digit", minute: "2-dig
 /** How often luck gives a pool with `share` of the blocks a run of `n` or more within a day of them, said plainly. */
 function often(/** @type {number} */ share, /** @type {number} */ n) {
   const days = 1 / (1 - Math.exp(-DAY * share ** n * (1 - share)));
-  return days < 1.5 ? "most days" : days < 10 ? `about one day in ${word(Math.round(days)).toLowerCase()}` : `about one day in ${grouped(days < 100 ? Math.round(days / 5) * 5 : Number(days.toPrecision(1)))}`;
+  return days < 1.75 ? "most days" : days < 10 ? `about one day in ${word(Math.round(days)).toLowerCase()}` : `about one day in ${grouped(days < 100 ? Math.round(days / 5) * 5 : Number(days.toPrecision(1)))}`;
 }
 
 /** `blocks`, oldest first; `share`, a pool's share of the week. */

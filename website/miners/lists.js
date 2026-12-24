@@ -29,10 +29,10 @@ export function lists({ total, group, pools }, week) {
       const m = months[i];
       line.replaceChildren(el("b", {}, monthYear(monthDate(m.month))), ` ${pct(m.all, 1)} of the blocks, ${pct(m.own, 1)} its own`);
     } });
-  return [el("h2", {}, with_.length ? `${with_.length > 2 ? `${word(with_.length)} pools` : listed.format(with_)} ${with_.length > 1 ? "work" : "works"} from AntPool's list.` : "No other pool works from AntPool's list this week."),
+  return [el("h2", {}, with_.length ? `${with_.length > 2 ? `${word(with_.length)} pools` : listed.format(with_)} ${with_.length > 1 ? "appear" : "appears"} to work from AntPool's list.` : "No other pool appears to work from AntPool's list this week."),
     el("p", { className: "sub" }, "A pool chooses which transactions go in its blocks. Some hand their miners a list that another pool made."),
     el("div", { className: "panel edge" }, line, plot, el("div", { className: "years", ariaHidden: "true" }, months.flatMap((m, i) => (m.month % 12 ? [] : [el("i", { style: { "--at": `${(i / months.length) * 100}%` } }, String(2009 + m.month / 12))])))),
     el("p", { className: "sub" }, `At its widest, in ${long.format(monthDate(peak.month))}, AntPool's list was in ${pct(peak.all)} of the blocks. AntPool itself found ${pct(peak.own)}.`),
     el("dl", { className: "known" }, el("div", {}, el("dt", {}, "Known"), el("dd", {}, el("a", { href: "https://stratum.work/" }, "stratum.work"), " has recorded the jobs pools send their miners since June 2024. Many of these pools' blocks carry exactly the transactions of a job another of them sent.")),
-      el("div", {}, el("dt", {}, "Assumed"), el("dd", {}, "That AntPool is the one who writes the list, that all of these pools' blocks came from it, and who used it before June 2024, read from ", el("a", { href: "https://mainnet.observer/charts/mining-pools-antpool-and-friends/" }, "mainnet.observer"), ". None of this is written in the chain.")))];
+      el("div", {}, el("dt", {}, "Assumed"), el("dd", {}, "That AntPool writes the list, and that all of these pools' blocks came from it. Who used it before June 2024 is read from ", el("a", { href: "https://mainnet.observer/charts/mining-pools-antpool-and-friends/" }, "mainnet.observer"), ". None of this is written in the chain.")))];
 }

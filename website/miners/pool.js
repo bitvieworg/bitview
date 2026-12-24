@@ -71,7 +71,7 @@ export async function pool(/** @type {HTMLElement} */ app, /** @type {string} */
   // (A template no pool is shown to write is said by who shares it.)
   const on = (/** @type {import("./groups.js").Group} */ group) => (group.builder ? templatesOf(group) : `a template shared with ${listed([...Object.keys(group.members).filter((x) => x !== slug).map((x) => ({ name: names.get(x) ?? x })), ...(group.also ?? []).map((name) => ({ name }))])}`);
   const mines = (/** @type {typeof place} */ { group, span: [start, end] }) => (end ? `It mined on ${on(group)} until block ${grouped(end - 1)}.` : `It mines on ${on(group)}${start ? `, counted from block ${grouped(start)}` : ""}.`);
-  const builds = !place || (builder === slug && !(week && mates(week).length)) ? "It writes its own templates, as far as is seen."
+  const builds = !place || (builder === slug && !(week && mates(week).length)) ? "It writes its own templates, as far as anyone can tell."
     : builder === slug && week ? `It writes the templates ${plural(mates(week).length, "more pool")} mine on.`
     : mines(place);
   function draw(morph = false) {
@@ -82,7 +82,7 @@ export async function pool(/** @type {HTMLElement} */ app, /** @type {string} */
     say.replaceChildren(...(!share ? [me, ` found none of ${of}.${f.lastBlock ? ` Its last was in ${monthYear(new Date(f.lastBlock.time * 1000))}.` : ""}`]
       : frame.key === "all" || changed ? [me, ` found ${pct(share, 1)} of ${of}.`]
       : b?.group && b.slug !== slug ? [me, ` found ${pct(share, 1)} of ${of}, on `, ...whose(b), "."]
-      : b?.group?.builder && others.length ? [me, ` writes the templates ${plural(others.length, "more pool")} mine on: ${pct(b.share)} of ${of}.`]
+      : b?.group?.builder && others.length ? [me, ` writes the templates ${plural(others.length, "more pool")} mine on: ${pct(b.share, 1)} of ${of}.`]
       : place && !builder ? [me, ` found ${pct(share, 1)} of ${of}, on ${on(place.group)}.`]
       : [me, ` found ${pct(share, 1)} of ${of}, on its own templates.`]));
     figure(morph);
@@ -105,14 +105,14 @@ export async function pool(/** @type {HTMLElement} */ app, /** @type {string} */
         el("div", { className: "machine" }, flowHost), el("p", { className: "note" }, ...reading())),
       part("Who runs it", h2(told.operator?.value ? `Run by ${lower(told.operator.value)}.` : `${grouped(f.blocks)} blocks since ${monthYear(f.first)}.`), null,
         sheet(said("Run by", "who runs it", told.operator), said(office?.place ? "Head office" : "Office", "where it is based", office && { value: office.says, ...office }), began ? said("Beginning", "", { value: began.says, ...began }) : null, told.registered ? said("Registered", "", told.registered) : null, said("Identity check to mine", "whether it checks its miners' identity", told.kyc), said("Started", "when it started", told.started), fact("First block", monthYear(f.first)), fact("Blocks found", grouped(f.blocks)), f.link ? fact("Website", el("a", { href: f.link, rel: "noopener" }, f.site)) : null)),
-      part("How it pays", h2(told.payout?.value ? `It pays its miners by ${lower(told.payout.value)}.` : `It has been paid ${btc(f.earned)}, ${pct(f.fees / f.earned, 1)} of that in fees.`), "The chain shows what a pool was paid, not what it passed on to its miners.",
-        el("div", { className: "bento two" }, sheet(said("Payout scheme", "its payout scheme", told.payout), said("Pool fee", "its fee", told.fee), fact("Paid so far", btc(f.earned)), fact("Of which fees", `${btc(f.fees)}, ${pct(f.fees / f.earned, 1)}`), fact("Paid, last 30 days", btc(f.month))),
+      part("How it pays", h2(`It has been paid ${btc(f.earned)}, ${pct(f.fees / f.earned, 1)} of that in fees.`), "The chain shows what its blocks paid, not who got it in the end.",
+        el("div", { className: "bento two" }, sheet(said("Payout scheme", "its payout scheme", told.payout), said("Pool fee", "its fee", told.fee), fact("Paid, last 30 days", btc(f.month))),
           el("div", { className: "card chart-card" }, el("span", { className: "label" }, "Paid per 30 days"), paidHost))),
       part("How it builds blocks", h2(builds),
         [...(place ? [`${evidence(place.group)} `] : []), ...earlier.map((was) => `${mines(was)} `), ...apart.map(({ group, seen }) => `${apartOf(group, seen)} `), ...reading((place ?? apart[0])?.group.sources)],
-        sheet(said("Who builds its templates", "who builds its templates", told.templates), said("Stratum V2", "whether it offers Stratum V2", told.stratumV2), said("Filtering policy", "its filtering policy", told.filtering), fact("Stratum V2 tag, last 100 blocks", grouped(f.sv2)), fact("BIP-54 locktime, last month", f.bip54 === null ? "no blocks" : pct(f.bip54)), fact("BIP-110 signal, last 100 blocks", grouped(f.bip110)), fact("Empty blocks", `${grouped(f.empty)}, ${pct(f.empty / f.blocks, 2)}`), fact("Its coinbase says", f.writes.length ? f.writes.map((w) => el("q", {}, w)) : "nothing readable"))),
+        sheet(said("Who builds its templates", "who builds its templates", told.templates), said("Stratum V2", "whether it offers Stratum V2", told.stratumV2), said("Filtering policy", "its filtering policy", told.filtering), fact("Stratum V2 tag, last 100 blocks", grouped(f.sv2)), fact("BIP-54 locktime, last month", f.bip54 === null ? "no blocks" : pct(f.bip54)), fact("BIP-110 signal, last 100 blocks", grouped(f.bip110)), fact("Empty blocks", `${grouped(f.empty)}, ${pct(f.empty / f.blocks, 2)}`), fact("Written in its blocks", f.writes.length ? f.writes.map((w) => el("q", {}, w)) : "nothing readable"))),
       part("Where its miners are", h2(told.miners?.value ? lower(told.miners.value) + "." : `Where ${f.name}'s miners are isn't published.`), told.miners?.value ? null : "Most pools don't say.", told.miners?.value ? sheet(said("Where its miners are", "", told.miners)) : null),
-      part("Its blocks, against the expected ones", h2(!month || month.gap === null || audited < 10 ? `Too few of its blocks were audited in the past month to say: ${audited}.` : `Over the past month its blocks held ${matchText(Math.round(month.match * 10) / 10)} of the expected ones, with fees ${signed(-month.gap)}.`),
+      part("Its blocks, against the expected ones", h2(!month || month.gap === null || audited < 10 ? `Too few of its blocks were audited in the past month to say: ${audited}.` : `Over the past month its blocks had ${matchText(Math.round(month.match * 10) / 10)} of the expected transactions, and ${signed(-month.gap) === "0.0%" ? "the same" : `${pct(Math.abs(month.gap), 1)} ${month.gap > 0 ? "less" : "more"} in`} fees.`),
         `Drawn are its last ${plural(p.found.length, "block")}, oldest first, each against the block Bitview's node expected when it was found. Every pool runs a little under on fees, most likely because its template is a few seconds older than ours: read the gap against other pools', not against zero.`, against),
       part("History", h2(`It peaked at ${pct(f.peak.share)} of the blocks, in ${monthYear(data.dayDate(f.peak.day))}.`), null,
         el("div", { className: "card chart-card" }, el("span", { className: "label" }, "Share of each 30 days' blocks"), shareHost),
@@ -121,7 +121,7 @@ export async function pool(/** @type {HTMLElement} */ app, /** @type {string} */
           sheet(...frames.map((fr) => fact(fr.label === "All" ? "All time" : `Last ${fr.label.toLowerCase()}`, [el("b", {}, pct(fr.pools.find((x) => x.slug === slug)?.share ?? 0, 1)), rank(fr) ? ` no. ${rank(fr)}` : ""])), fact("Hashrate, estimated", hashrate(f.hashrate))),
           sheet(fact("Longest run, last year", [`${grouped(r.streak)} in a row, to `, el("a", { href: `/explorer/block/${r.streakEnd}` }, grouped(r.streakEnd))]), fact("Longest wait, last year", `${grouped(r.wait)} blocks`), fact("Best day, last year", `${f.best.n} blocks, ${fullDate(data.dayDate(f.best.day))}`), fact("Average day", `${f.perDay.toFixed(1)} blocks`))),
         el("div", { className: "card marks" },
-          el("p", {}, `A block is counted as ${f.name}'s when its coinbase carries one of its tags, or pays one of these ${plural(f.addresses.length, "address", "addresses")}.`),
+          el("p", {}, `A block is counted as ${f.name}'s when its first transaction, the one that pays the miner, carries one of its tags or pays ${f.addresses.length === 1 ? "this address" : `one of these ${plural(f.addresses.length, "address", "addresses")}`}.`),
           el("div", {}, f.tags.map((t) => el("code", {}, t))),
           el("div", {}, f.addresses.map((x) => el("a", { className: "address", href: `/explorer/address/${x}` }, x))))),
     ),

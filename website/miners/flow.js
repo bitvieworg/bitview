@@ -1,6 +1,6 @@
 // @ts-check
 // The pages' signature figure: a time frame's pools falling into the builders that wrote their blocks.
-import { templates, wholes } from "./groups.js";
+import { templates } from "./groups.js";
 import { el, grouped, pct, plural, poolHref, svg, tint } from "./kit.js";
 import { motionTime } from "/modules/bitview-motion/clock.js";
 import { reduced } from "/modules/bitview-motion/reduced.js";
@@ -51,7 +51,7 @@ export function flow(/** @type {HTMLElement} */ host, /** @type {() => Frame} */
     let pointed = null;
     const unpoint = () => (pointed?.classList.remove("lit"), (pointed = null), title());
     plot.onclick = unpoint;
-    const unknown = frame.pools.find((p) => p.slug === "unknown"), solo = frame.builders.filter((b) => b.slug !== "unknown"), said = wholes(frame);
+    const unknown = frame.pools.find((p) => p.slug === "unknown"), solo = frame.builders.filter((b) => b.slug !== "unknown");
     // The four largest builders get blocks of their own (whoever is third and fourth is part of the story), and so does
     // any after them wide enough to carry its figure and its name; from the first that isn't, the others stand
     // together in the last block, each still falling in by its own ribbon.
@@ -78,7 +78,7 @@ export function flow(/** @type {HTMLElement} */ host, /** @type {() => Frame} */
     const room = (/** @type {typeof groups[number]} */ g) => g.share * k - 2 * PAD - joining(g).reduce((sum, p) => sum + Math.max(MIN, p.share * k), 0);
     // Two sizes of figure: one for the two largest builders, as large as the narrower of them allows, one for the rest.
     // (Rounded down to a quarter pixel, so the narrower block's own check that its figure fits holds.)
-    const large = quarter(roomy ? 88 : big ? 54 : 38, ...groups.filter((g) => g.top && g.share * k >= FIT).map((g) => room(g) / em(g.slug === focus ? pct(g.share, 1) : (said.get(g.slug) ?? pct(g.share)))));
+    const large = quarter(roomy ? 88 : big ? 54 : 38, ...groups.filter((g) => g.top && g.share * k >= FIT).map((g) => room(g) / em(pct(g.share, 1))));
     /** @type {typeof marks} */
     const next = [], bands = [], boxes = [], over = [], items = [];
     ways = new Map();
@@ -123,7 +123,7 @@ export function flow(/** @type {HTMLElement} */ host, /** @type {() => Frame} */
     };
     for (const g of groups) {
       if (g === rest) break;
-      const width = g.share * k, mates = (g.slug ? g.parts : folded).filter((p) => p.slug !== g.slug && p.slug !== "unknown" && !p.past), others = g.slug ? mates.length : 0, share = g.slug === focus && !others ? pct(g.share, 1) : (said.get(g.slug) ?? pct(g.share)), name = others ? `${g.name} +\u00a0${others}` : g.name;
+      const width = g.share * k, mates = (g.slug ? g.parts : folded).filter((p) => p.slug !== g.slug && p.slug !== "unknown" && !p.past), others = g.slug ? mates.length : 0, share = pct(g.share, 1), name = others ? `${g.name} +\u00a0${others}` : g.name;
       // (Which pools a block stands for, by name: those on a builder's templates, or the largest of the rest.)
       const who = g.slug ? mates.map((p) => p.name).join(", ") : `${mates.slice(0, 3).map((p) => p.name).join(", ")}${mates.length > 3 ? ` and ${mates.length - 3} more` : ""}`;
       const size = g.top && width >= FIT ? large : small, fits = room(g) >= size * em(share), worded2 = fits && worded(name) <= width, under = g.slug && g.slug !== "unknown" && !worded2, inner = under ? [] : [fits ? el("strong", { style: { "font-size": `${size}px` } }, share) : null, el("span", { className: "names" }, el("b", {}, worded2 ? name : ""), worded2 && who && width >= 84 ? el("small", {}, who) : null)];
@@ -145,14 +145,14 @@ export function flow(/** @type {HTMLElement} */ host, /** @type {() => Frame} */
     // Under the blocks, a bracket over the two largest builders says what they wrote: the page's sentence, read on the
     // chart; another over the builders apart says how many they are and what they wrote together.
     const bracket = (/** @type {number} */ x0, /** @type {number} */ x1) => `M${x0 + 1} ${floor + 5}V${floor + 10}H${x1 - 1}V${floor + 5}`;
-    const sure = svg("path", { class: "span" }), least = el("span", {}, el("b", {}, `2 ${frame.key === "all" ? "pools" : "builders"}`), ` ${pct(frame.topShare)}`);
+    const sure = svg("path", { class: "span" }), least = el("span", {}, el("b", {}, `2 ${frame.key === "all" ? "pools" : "builders"}`), ` ${pct(frame.topShare, 1)}`);
     next.push({ key: "sure", to: [0, edge], paint: ([x0, x]) => (sure.setAttribute("d", bracket(x0, x)), (least.style.translate = `max(0px, calc(${x / 2}px - 50%)) 0`)) });
     const spans = [sure];
     if (rest) {
       // (Said on one line, or, beside names already standing under their blocks, the way they are: its share over a short name.)
       above += APART;
-      const start = above, short = solo.length > drawn.length ? `${grouped(solo.length - drawn.length)} others` : rest.name, words = taken ? el("span", { className: "aside" }, el("strong", {}, pct(rest.share)), el("b", {}, short)) : el("span", {}, el("b", {}, rest.name), ` ${pct(rest.share)}`);
-      const span = svg("path", { class: "span" }), long = taken ? Math.max(wideOf(label, short), wideOf(display, pct(rest.share)) * (small / 100)) : wideOf(label, `${rest.name} ${pct(rest.share)}`) + 4;
+      const start = above, short = solo.length > drawn.length ? `${grouped(solo.length - drawn.length)} others` : rest.name, words = taken ? el("span", { className: "aside" }, el("strong", {}, pct(rest.share, 1)), el("b", {}, short)) : el("span", {}, el("b", {}, rest.name), ` ${pct(rest.share, 1)}`);
+      const span = svg("path", { class: "span" }), long = taken ? Math.max(wideOf(label, short), wideOf(display, pct(rest.share, 1)) * (small / 100)) : wideOf(label, `${rest.name} ${pct(rest.share, 1)}`) + 4;
       fall(rest, null, above), spans.push(span), asides.push(words);
       // (Centred under its builders where it fits, else clear of the last name before it and inside the chart.)
       const at = Math.max(taken && taken + 8, Math.min(wide - long, (start + wide - long) / 2));

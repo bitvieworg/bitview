@@ -243,7 +243,7 @@ A series answer (values, bulk values or the latest value) carries a `Bitview-Hei
 
 ### Stability
 
-From v2026.12.0, a series renamed in a release keeps answering at its earlier id, with a `Link: <…>; rel="canonical"` header naming the same request by its current id; a series removed in a release is listed in [/changes/](/changes/) as no longer served, and where another answers the same question, its error (`series_retired`) says which to ask for.
+Since v2026.12.0, a series renamed in a release still answers at its old id, with a `Link: <…>; rel="canonical"` header that gives the same request with the new id. A series removed in a release is listed in [/changes/](/changes/) as no longer served. If another series answers the same question, the error (`series_retired`) names it.
 
 ### Limits
 

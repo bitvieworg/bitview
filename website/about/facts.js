@@ -11,7 +11,7 @@ const link = (l) => `<a href="${l.url}">${l.name}</a>`;
 export const WHO = `One person, ${DEVELOPER.handle} (${DEVELOPER.links.map(link).join(", ")}). OpenSats currently funds the work, through ${month(grantEnd)}; <a href="/sponsors/">sponsors</a> ${SPONSORING.length ? "help" : "can help"} too.`;
 
 /** The exact source claim: every input that isn't the node. */
-export const SOURCE = "Everything is computed from the blocks your Bitcoin node holds. Three things aren’t the node, and ship inside the program: dollar prices before 2015, when too few payments were made to read one from the chain; the names of mining pools; and the groups block templates are sorted into. Nothing else comes in while it runs.";
+export const SOURCE = "Every number about the chain is computed from the blocks your Bitcoin node holds, except for three things that come with the program: dollar prices before 2015, when too few payments were made to read one from the chain; the names of mining pools; and which pools share their block templates. Nothing else comes in while it runs.";
 
 /** Who uses it: the list's first eight (it is ranked best known first) as plain names, then a link to the whole
  * list on /sponsors/, which carries each project's own link. */

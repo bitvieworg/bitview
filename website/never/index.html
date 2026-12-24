@@ -893,7 +893,7 @@
       <p class="note open" id="today-open" hidden>Not yet a close: the headline stands until the day ends, 00:00 UTC.</p>
 
       <figure>
-        <div id="chart" role="img" aria-label="Bitcoin's daily price, any day still open its last candle, over every weekly average up to the first it has never closed under, each in gray from its first value to the first close under it, and in orange the shortest one not yet closed under on each day, stepping down each time it was."></div>
+        <div id="chart" role="img" aria-label="Bitcoin's daily price over every weekly average up to the first it has never closed under. Each average is a gray line that ends at the first close under it. The orange line is the title holder on each day: the shortest average not yet closed under."></div>
         <figcaption id="read" aria-live="polite"></figcaption>
       </figure>
 
@@ -923,11 +923,11 @@
         <h2>The rules</h2>
         <ul class="rules">
           <li>An N-week average is the simple average of the last 7N daily closes, the day itself included, as charts draw it.</li>
-          <li>A break is a daily close under that day's average. Wicks don't count.</li>
+          <li>A break is a daily close under that day's average. What the price did during the day doesn't count.</li>
           <li class="said" id="start"></li>
           <li>Only completed days (UTC) are counted. The day still open shows as price now, and counts once it ends.</li>
           <li class="said" id="lows"></li>
-          <li>A hold runs from one daily close to a later one, and lost if the later one is lower. Of two as long, the one that got there first is named.</li>
+          <li>A hold runs from one daily close to a later one. It lost if the later close is lower. When two are equally long, the earlier one is named.</li>
         </ul>
       </section>
     </main>
@@ -966,7 +966,7 @@
 
       // (The asterisks are the eye's: a reader hears the sentence whole, then the note.)
       $("finding").innerHTML = `Bitcoin has never<span class="star" aria-hidden="true">*</span> closed a day below its <b>${N}-week</b> average.`;
-      $("note").innerHTML = `<i aria-hidden="true">*</i>Since ${dated(date[born])}, the day it got its first value.`;
+      $("note").innerHTML = `<i aria-hidden="true">*</i>Since ${dated(date[born])}, the first day with ${N} weeks of prices behind it.`;
 
       // (The closest call: of the completed closes since its first value, the one the least above the average, in percent.)
       let closest = born;
@@ -1024,7 +1024,7 @@
       const day = (/** @type {number} */ i) => longDay.format(new Date(date[i])).replace(" ", "\u00a0");
       $("hold-days").innerHTML = `: <b>${count(hold.to - hold.from)} days</b>`;
       $("hold-note").textContent = `Bitcoin bought on ${day(hold.from)} at ${cost} was worth less than that at the close on ${day(hold.to)}. ` +
-        (hold.to === last ? `Any later close below ${cost} makes it longer.` : `No close since has been below ${cost}; one that is would make it longer.`);
+        (hold.to === last ? `Any later close below ${cost} makes it longer.` : `Bitcoin hasn't closed below ${cost} since. If it does, this hold gets longer.`);
       const holdKey = `<span style="--key: var(--orange)">What it cost</span><span style="--key: var(--ink)">Daily closing price, shaded where lower</span>`;
       const holdRead = (/** @type {number} */ i) => void ($("hold-read").innerHTML = i < 0 ? holdKey
         : `<span><b>${i === hold.from ? cost : usd(days.close[i])}</b> · ${dated(date[i])} · ${i === hold.from ? "the day it was bought" : `${days.close[i] < days.close[hold.from] ? "below" : "at or above"} what it cost`}</span>`);
@@ -1034,17 +1034,17 @@
       const drawHold = () => (holdChart?.destroy(), (holdChart = buildHold($("hold-chart"), { days, hold, look: look(), read: holdRead })));
 
       const long = swept.reigns.filter((reign) => reign.to - reign.from >= 365);
-      $("holders-note").textContent = `${count(swept.reigns.length)} averages have held the title, the shortest one Bitcoin had never closed under. ${long.length} kept it for more than a year. Each was the answer until it wasn't.`;
+      $("holders-note").textContent = `The title goes to the shortest average Bitcoin has never closed under. When Bitcoin closes under it, the title passes to a longer one. ${count(swept.reigns.length)} averages have held it, and ${long.length} kept it for more than a year.`;
       $("holders").innerHTML = long.map((reign) =>
         `<tr><td>${reign.weeks}-week</td><td>${reign.to === last ? `<span class="nowrap">since ${dated(date[reign.from])}</span>` : `<span class="nowrap">${dated(date[reign.from])}</span> to <span class="nowrap">${dated(date[reign.to])}</span>`}</td><td>${count(reign.to - reign.from + 1)} days</td></tr>`).join("");
       const { fromStart } = swept;
-      $("from-start").textContent = `Counted from Bitcoin's first price instead, ` + (!fromStart.shortest
-        ? `every average has been broken. Even the average of every close so far last broke on ${dated(date[fromStart.lastOfAll])}.`
-        : `the shortest never closed under is ${fromStart.shortest > swept.longest ? "the average of every close so far" : `the ${fromStart.shortest}-week average`}.`);
+      $("from-start").textContent = `If averages could start at Bitcoin's first price, with the days there were so far, ` + (!fromStart.shortest
+        ? `every one would have been broken. Even the average of every close so far last broke on ${dated(date[fromStart.lastOfAll])}.`
+        : `the shortest never closed under would be ${fromStart.shortest > swept.longest ? "the average of every close so far" : `the ${fromStart.shortest}-week average`}.`);
 
       const shorter = swept.lastBreak[N - 1], weeks = (/** @type {number} */ n) => `<span class="nowrap">${n}-week</span>`;
-      $("runs-note").innerHTML = `Every average by the latest day Bitcoin closed under it. On the chart, a line ends at the first. ` +
-        `The ${weeks(N - 1)}, one week shorter, was last closed under on ${dated(date[shorter])}, ` +
+      $("runs-note").innerHTML = `Here is every average, by the last day Bitcoin closed under it. On the chart, each line ends at the first day it did. ` +
+        `The ${weeks(N - 1)}, one week shorter than the title holder, was last closed under on ${dated(date[shorter])}, ` +
         `${closest === shorter ? "the day" : `and on ${dated(date[closest])}`} Bitcoin closed ${spare} above the ${weeks(N)}: its closest call.`;
       const month = new Intl.DateTimeFormat("en-GB", { month: "long", year: "numeric", timeZone: "UTC" });
       let heading = "";
@@ -1067,9 +1067,9 @@
       };
       $("runs").addEventListener("click", pick), $("runs").addEventListener("keydown", pick);
 
-      $("start").textContent = `An average exists from its first full window. Price starts on ${dated(date[0])}.`;
+      $("start").textContent = `An average starts once it has all its weeks of closes behind it. Bitcoin's price starts on ${dated(date[0])}.`;
       const lows = shortest(days.close, days.low);
-      $("lows").textContent = lows === N ? `Held on daily lows instead of closes, the answer is the same.` : `Held on daily lows instead of closes, the answer is ${lows} weeks.`;
+      $("lows").textContent = lows === N ? `If a day's lowest price counted instead of its close, the answer would be the same.` : `If a day's lowest price counted instead of its close, the answer would be ${lows} weeks.`;
       document.body.classList.add("ready");
       // (The hold's chart is under the first screen: drawn once that is on it, or the first draw waits 20 ms for it on a slow phone.)
       requestAnimationFrame(() => setTimeout(() => (drawHold(), document.documentElement.removeAttribute("data-drawing"))));

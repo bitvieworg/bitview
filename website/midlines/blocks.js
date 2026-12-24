@@ -6,7 +6,7 @@ import { $, dollars, drawnIn, el, make } from "./parts.js";
 
 /** @param {{ edges: number[], line: number, price: number, name: string }} o `edges`: the price each twentieth of the money was paid under, the first nineteen */
 export function drawBlocks({ edges, line, price, name }) {
-  $("line-lede").replaceChildren("Take every $100 paid for the coins still in use, and stack it by the price it was paid at. $50 went in below ", make("b", dollars(line)), ", $50 above. That price is the orange line, the one Bitcoin's price has stayed closest to so far.");
+  $("line-lede").replaceChildren("Take every $100 paid for the coins still in use, and stack it by the price it was paid at. $50 went in below ", make("b", dollars(line)), ", $50 above. That price is the orange line. Of the lines ranked here, it's the one Bitcoin's price has stayed closest to so far.");
   $("line-note").textContent = `Each block is $5 of the $100. A coin counts at Bitcoin's price on the day it last moved, and for more when coins its age move more. The line's full name is ${name}.`;
   // (A block sits at the middle of its twentieth, the first and the last at the one edge they have.)
   const prices = Array.from({ length: 20 }, (_, k) => (k === 0 ? edges[0] : k === 19 ? edges[18] : (edges[k - 1] + edges[k]) / 2));
