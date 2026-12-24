@@ -2,7 +2,7 @@ use std::fmt::Write;
 
 use crate::{
     Endpoint, Parameter, Ty, client_methods, escape_python_keyword,
-    generators::{normalize_return_type, write_description},
+    generators::{SERIES_ITEM, normalize_return_type, write_description},
     to_snake_case,
 };
 
@@ -129,8 +129,8 @@ fn generate_api_methods(output: &mut String, endpoints: &[Endpoint]) {
             ("int(", ")")
         } else if response.is_some_and(|ty| ty.is_ref("SeriesData")) {
             ("_series_data(", ")")
-        } else if matches!(response, Some(Ty::List(item)) if item.is_ref("SeriesData")) {
-            ("[_series_data(raw) for raw in ", "]")
+        } else if matches!(response, Some(Ty::List(item)) if item.is_ref(SERIES_ITEM)) {
+            ("[_series_item(raw) for raw in ", "]")
         } else {
             ("", "")
         };

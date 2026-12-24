@@ -12,6 +12,11 @@ use tracing::{error, info};
 
 use crate::served::Answers;
 
+/// On a bulk answer, how many of its series are an error in their place: the request log counts them, as it does a request
+/// refused whole by its status.
+#[derive(Clone, Copy)]
+pub(crate) struct RefusedSeries(pub usize);
+
 /// (The address asked for, not the one a route alias made of it: the log then says which old ones are still in use.)
 pub(crate) async fn respond(
     State(answers): State<Arc<Answers>>,
@@ -35,7 +40,8 @@ pub(crate) async fn respond(
     } else if status_code.is_server_error() {
         error!(%method, status, %uri, ?latency);
     } else {
-        info!(%method, status, %uri, ?latency);
+        let refused = response.extensions().get::<RefusedSeries>().map(|refused| refused.0);
+        info!(%method, status, %uri, ?latency, refused);
     }
 
     response.headers_mut().insert(

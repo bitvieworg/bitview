@@ -4,7 +4,27 @@ use schemars::JsonSchema;
 use serde::Deserialize;
 use serde_json::Value;
 
-/// JSON response of `GET /api/series/{series}/{index}`; bulk queries return an array of these.
+use crate::SeriesItemError;
+
+/// One series' answer among several, in the order asked: its data, or why there is none.
+#[derive(Debug, JsonSchema, Deserialize)]
+#[serde(untagged)]
+pub enum SeriesDataItem {
+    Data(SeriesData),
+    Error(SeriesItemError),
+}
+
+impl SeriesDataItem {
+    /// The series' data, or the error in its place.
+    pub fn into_data(self) -> Result<SeriesData, SeriesItemError> {
+        match self {
+            Self::Data(data) => Ok(data),
+            Self::Error(error) => Err(error),
+        }
+    }
+}
+
+/// JSON response of `GET /api/series/{series}/{index}`, and of each series a bulk query can give.
 #[derive(Debug, JsonSchema, Deserialize)]
 #[schemars(transform = bitview_primitives::every_key_required)]
 pub struct SeriesData<T = Value> {

@@ -113,7 +113,7 @@ async function values(server, names, index, start, end) {
   for (const some of together(names)) {
     const url = `${server}/api/series/bulk?series=${some}&index=${index}&start=${start}&end=${end}`, answers = [await get(url)].flat();
     // (Nothing read must never pass as nothing different.)
-    if (answers.length !== some.length || answers.some(({ data }) => !data.length)) throw new Error(`${side(url)} has no value for a series of ${url}`);
+    if (answers.length !== some.length || answers.some(({ data }) => !data?.length)) throw new Error(`${side(url)} has no value for a series of ${url}`);
     answers.forEach(({ data }, n) => read.set(some[n], data));
   }
   return read;

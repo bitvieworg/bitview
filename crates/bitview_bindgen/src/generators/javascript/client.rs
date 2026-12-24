@@ -57,7 +57,8 @@ const _SERIES_KEEP = {series_keep};
 }
 
 /// The runtime's types, beside the generated ones so `index.js` exports them all (`core.js`
-/// imports what it uses), then the core's names the generated API uses: every name it exports.
+/// imports what it uses), then the core's names the generated API uses, every name it exports, and
+/// what of the runtime only the generated API uses (a page that loads `core.js` alone goes without).
 pub(crate) fn generate_core_imports(output: &mut String) {
     let date_indexes = calendars()
         .iter()
@@ -72,6 +73,7 @@ pub(crate) fn generate_core_imports(output: &mut String) {
         .and_then(|(_, list)| list.strip_suffix(" };\n"))
         .expect("runtime.js ends with its one `export { ... };` line");
     writeln!(output, "\nimport {{ {exports} }} from './{CORE_FILE}';\n").unwrap();
+    output.push_str(include_str!("series_item.js"));
 }
 
 /// The client's constant fields and date conversion methods.

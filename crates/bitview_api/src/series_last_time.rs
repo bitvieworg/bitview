@@ -1,3 +1,5 @@
+use std::fmt;
+
 use bitview_primitives::{Date, Height, SeriesName};
 use schemars::JsonSchema;
 use serde::{Deserialize, Deserializer, Serialize, de::Error};
@@ -118,6 +120,14 @@ pub struct SeriesItemError {
     pub series: SeriesName,
     pub error: ItemError,
 }
+
+impl fmt::Display for SeriesItemError {
+    fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
+        write!(f, "{}: {}", self.series, self.error.message)
+    }
+}
+
+impl std::error::Error for SeriesItemError {}
 
 /// The code and message a request for this series alone would have failed with.
 #[derive(Clone, Debug, Serialize, Deserialize, JsonSchema)]

@@ -2,13 +2,14 @@ use std::fmt::Write;
 
 use crate::{
     Ty, TypeSchemas,
-    generators::{MANUAL_GENERIC_TYPES, jsdoc_continued, write_description},
+    generators::{MANUAL_GENERIC_TYPES, SERIES_ITEM, jsdoc_continued, write_description},
     is_rust_concrete_generic, rust_array_element_type,
 };
 
 pub(crate) fn generate_type_definitions(output: &mut String, schemas: &TypeSchemas) {
     for (name, schema) in schemas.iter() {
         if MANUAL_GENERIC_TYPES.contains(&name.as_str())
+            || name == SERIES_ITEM
             || rust_array_element_type(name).is_some()
             || is_rust_concrete_generic(name)
         {

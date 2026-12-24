@@ -17,25 +17,27 @@ use bitview_query::{
 };
 use bitview_api::{
     Catalog, CatalogSheet, ComputeSelection, DataRangeFormat, DetailedSeriesCount, Format, PaginatedSeries, SearchLatest,
-    SearchLatestQuery, SearchQuery, SeriesData, SeriesInfo, SeriesList, SeriesListQuery, SeriesNameWithIndex,
+    SearchLatestQuery, SearchQuery, SeriesData, SeriesDataItem, SeriesInfo, SeriesItemError, SeriesList, SeriesListQuery,
+    SeriesNameWithIndex,
     SeriesSelection, SeriesTable,
 };
 use bitview_primitives::Version;
 use schemars::JsonSchema;
 use serde::Deserialize;
-use serde_json::Value;
+use serde_json::{Value, to_vec};
 
 use crate::{
     AppState, Error,
     answer::{Answer, Content, JSON},
     api::tags,
     canonical_url::{canonical, linked},
-    error::Result,
+    error::{Result, item_error},
     extended::TransformResponseExtended,
     former_names::by_index,
     gates::Gate,
     params::Empty,
     request_state::RequestState,
+    response_time::RefusedSeries,
 };
 
 #[cfg(feature = "full-api")]
@@ -201,18 +203,25 @@ fn missing_series(state: &AppState, series: &SeriesName) -> Error {
 /// whole request to make instead where each of them is another series today. A malformed name takes precedence.
 fn check_series(state: &AppState, uri: &Uri, names: &[SeriesName], index: Index) -> Result<()> {
     names.iter().try_for_each(validate_name)?;
-    let (refused, now) = state.query.sync(|q| {
-        let mut refused = Vec::new();
-        let mut now = Vec::new();
-        for (place, error) in q.refused_series(names, index) {
-            let name = &names[place];
-            refused.push(Error::from(by_index(error, name, index)));
-            now.extend(q.changed_series(name, index).map(|id| (name.as_str(), id)));
-        }
-        (refused, now)
+    let refused = state.query.sync(|q| q.refused_series(names, index));
+    refuse(state, uri, names, index, refused)
+}
+
+/// [`check_series`]'s error for the `refused` ones of `names`, by their places; none for none.
+fn refuse(
+    state: &AppState,
+    uri: &Uri,
+    names: &[SeriesName],
+    index: Index,
+    refused: Vec<(usize, QueryError)>,
+) -> Result<()> {
+    let now = state.query.sync(|q| {
+        let names = refused.iter().map(|&(place, _)| &names[place]);
+        names.filter_map(|name| Some((name.as_str(), q.changed_series(name, index)?))).collect::<Vec<_>>()
     });
     let every_one_is_known = now.len() == refused.len();
-    let Some(error) = Error::together(refused) else {
+    let refused = refused.into_iter().map(|(place, error)| Error::from(by_index(error, &names[place], index)));
+    let Some(error) = Error::together(refused.collect()) else {
         return Ok(());
     };
     Err(if every_one_is_known {
@@ -345,6 +354,47 @@ pub async fn serve(
         })
         .await;
     Ok(linked(response, link))
+}
+
+/// Several series in one answer. In JSON, a name no series has gets its error in its place, as long as another is served.
+/// (Only a release changes what those items say, as it does what names the answer.)
+async fn serve_bulk(state: &AppState, headers: &HeaderMap, uri: &Uri, mut params: SeriesSelection) -> Result<Response> {
+    let missing = missing_items(state, uri, &params)?;
+    let refused = RefusedSeries(missing.len());
+    if !missing.is_empty() {
+        let is_served = |place: &usize| missing.iter().all(|(missing, _)| missing != place);
+        let served = (params.series.iter().enumerate()).filter(|(place, _)| is_served(place));
+        params.series = served.map(|(_, name)| name.as_str()).collect::<Vec<_>>().into();
+    }
+    let mut response = serve(state, headers, uri, state.series_data(), params, state.max_weight.into(), move |q, r| {
+        q.format_bulk(r, &missing).map(Bytes::from)
+    })
+    .await?;
+    if refused.0 > 0 {
+        response.extensions_mut().insert(refused);
+    }
+    Ok(response)
+}
+
+/// The JSON of each name of a bulk request that no series has, by its place. The request is refused whole with no name left
+/// to serve, with a series that isn't served at its index, or as CSV, which [`serve`] does.
+fn missing_items(state: &AppState, uri: &Uri, params: &SeriesSelection) -> Result<Vec<(usize, Vec<u8>)>> {
+    let names = &params.series;
+    names.iter().try_for_each(validate_name)?;
+    if params.format == Format::CSV {
+        return Ok(Vec::new());
+    }
+    let refused = state.query.sync(|q| q.refused_series(names, params.index));
+    let is_missing = |error: &QueryError| matches!(error, QueryError::SeriesNotFound(_) | QueryError::SeriesRetired { .. });
+    if refused.len() == names.len() || !refused.iter().all(|(_, error)| is_missing(error)) {
+        refuse(state, uri, names, params.index, refused)?;
+        return Ok(Vec::new());
+    }
+    let items = refused.into_iter().map(|(place, error)| {
+        let item = SeriesItemError { series: names[place].clone(), error: item_error(error)? };
+        Ok((place, to_vec(&item)?))
+    });
+    Ok(items.collect::<StdResult<_, QueryError>>()?)
 }
 
 /// A formula's answer: one named by its bytes for numbers alone, else through [`serve`] over
@@ -506,17 +556,16 @@ pub(super) fn add_routes(router: ApiRouter<AppState>) -> ApiRouter<AppState> {
             .description("A number that changes when the way a series is computed or stored changes, not when it gets new values. New blocks and reorganizations don't by themselves change it.")
             .json_response::<Version>().not_modified().not_found(),
     )).api_route("/api/series/bulk", get_with(
-        async |headers: HeaderMap, uri: Uri, Query(params): Query<SeriesSelection>, RequestState(state): RequestState| -> Response {
-            serve(&state, &headers, &uri, state.series_data(), params, state.max_weight.into(), |q, r| q.format_bulk(r).map(Bytes::from))
-                .await
-                .into_response()
+        async |headers: HeaderMap, uri: Uri, Query(params): Query<SeriesSelection>, RequestState(state): RequestState| {
+            serve_bulk(&state, &headers, &uri, params).await
         },
         |op| op.id("get_series_bulk").tag(tags::SERIES).summary("Bulk series data").not_found()
             .description("The values of several series at once, read at one index and over one range. JSON answers an array with \
-                one `SeriesData` object per series, CSV one table. For a single series, use `GET \
-                /api/series/{series}/{index}`. For rows with their dates, use `GET \
-                /api/series/{series}/{index}/table`, which takes several series too.")
-            .json_response::<Vec<SeriesData>>().csv_response().not_modified(),
+                one `SeriesData` object per series, in the order asked, CSV one table. In JSON, a name no series has \
+                gets `{\"series\", \"error\"}` in its place, and the others keep their values; CSV with such a name, or a \
+                request with no other, is refused with a 404. For a single series, use `GET /api/series/{series}/{index}`. \
+                For rows with their dates, use `GET /api/series/{series}/{index}/table`, which takes several series too.")
+            .json_response::<Vec<SeriesDataItem>>().csv_response().not_modified(),
     )).api_route("/api/series/compute", get_with(
         async |headers: HeaderMap, uri: Uri, Query(params): Query<ComputeSelection>, RequestState(state): RequestState| -> Response {
             serve_compute(state, &headers, &uri, params).await.into_response()

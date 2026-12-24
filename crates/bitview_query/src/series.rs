@@ -49,9 +49,10 @@ const CSV_HEADER_BYTES_PER_COL: usize = 10;
 const CSV_CELL_BYTES: usize = 15;
 const JSON_CELL_BYTES: usize = 20;
 
-enum JsonShape {
+/// `Bulk` with the JSON of the items that aren't columns, each by its place in the array, in order.
+enum JsonShape<'a> {
     Single,
-    Bulk,
+    Bulk(&'a [(usize, Vec<u8>)]),
     Raw,
 }
 
@@ -505,10 +506,11 @@ impl Query {
         Self::format_as(resolved, JsonShape::Single)
     }
 
-    /// Like `format`, but JSON is an array even for one series. CSV is unchanged.
+    /// Like `format`, but JSON is an array even for one series, with each of `others`, JSON too, at its place in it (in
+    /// order). CSV is unchanged.
     #[inline]
-    pub fn format_bulk(&self, resolved: ResolvedQuery) -> Result<Vec<u8>> {
-        Self::format_as(resolved, JsonShape::Bulk)
+    pub fn format_bulk(&self, resolved: ResolvedQuery, others: &[(usize, Vec<u8>)]) -> Result<Vec<u8>> {
+        Self::format_as(resolved, JsonShape::Bulk(others))
     }
 
     /// Raw JSON values without the SeriesData wrapper. CSV is unchanged.
@@ -516,7 +518,7 @@ impl Query {
         Self::format_as(resolved, JsonShape::Raw)
     }
 
-    fn format_as(resolved: ResolvedQuery, shape: JsonShape) -> Result<Vec<u8>> {
+    fn format_as(resolved: ResolvedQuery, shape: JsonShape<'_>) -> Result<Vec<u8>> {
         let ResolvedQuery {
             read,
             series,
@@ -532,21 +534,27 @@ impl Query {
         }
 
         let raw = matches!(shape, JsonShape::Raw);
-        let array = vecs.len() > 1 || matches!(shape, JsonShape::Bulk);
+        let array = vecs.len() > 1 || matches!(shape, JsonShape::Bulk(_));
         let wrappers = if raw { 2 } else { 256 };
         let cells = (end - start) * vecs.len();
         let mut json = Vec::with_capacity(cells * JSON_CELL_BYTES + wrappers);
+        let mut items = vecs.iter().map(Ok).collect::<Vec<_>>();
+        if let JsonShape::Bulk(others) = shape {
+            for (place, other) in others {
+                items.insert(*place, Err(other));
+            }
+        }
         if array {
             json.push(b'[');
         }
-        for (i, vec) in vecs.iter().enumerate() {
+        for (i, item) in items.into_iter().enumerate() {
             if i > 0 {
                 json.push(b',');
             }
-            if raw {
-                vec.write_json(Some(start), Some(end), &mut json)?;
-            } else {
-                Self::write_series_data(vec, index, start, end, &mut json)?;
+            match item {
+                Err(other) => json.extend_from_slice(other),
+                Ok(vec) if raw => vec.write_json(Some(start), Some(end), &mut json)?,
+                Ok(vec) => Self::write_series_data(vec, index, start, end, &mut json)?,
             }
         }
         if array {

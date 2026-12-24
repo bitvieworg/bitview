@@ -5,7 +5,7 @@ use serde_json::Value;
 
 use crate::{
     Ty, TypeSchemas, collect_schema_refs, escape_python_keyword,
-    generators::{MANUAL_GENERIC_TYPES, write_description},
+    generators::{MANUAL_GENERIC_TYPES, SERIES_ITEM, write_description},
     is_rust_concrete_generic, rust_array_element_type,
     topological::topological,
 };
@@ -14,7 +14,7 @@ pub(crate) fn generate_type_definitions(output: &mut String, schemas: &TypeSchem
     // Type aliases come first to avoid forward reference issues.
     let (type_aliases, typed_dicts): (Vec<_>, Vec<_>) = topological_sort_schemas(schemas)
         .into_iter()
-        .filter(|name| !MANUAL_GENERIC_TYPES.contains(&name.as_str()))
+        .filter(|name| !MANUAL_GENERIC_TYPES.contains(&name.as_str()) && name != SERIES_ITEM)
         .filter(|name| rust_array_element_type(name).is_none())
         .filter(|name| !is_rust_concrete_generic(name))
         .partition(|name| schemas[name].get("properties").is_none());

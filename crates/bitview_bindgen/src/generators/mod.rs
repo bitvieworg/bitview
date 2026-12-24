@@ -18,6 +18,10 @@ pub(crate) use rust::generate_rust_client;
 /// Types that are manually defined as generics in client code, not from schema.
 pub(crate) const MANUAL_GENERIC_TYPES: &[&str] = &["SeriesData", "SeriesEndpoint"];
 
+/// An item of a bulk answer, a series or an error in its place. The JavaScript and Python clients give both as `SeriesData`,
+/// so a program written for the series alone still reads them: one with an `error` raises it when its data is read.
+pub(crate) const SERIES_ITEM: &str = "SeriesDataItem";
+
 /// Write a multi-line description with the given prefix for each line.
 /// `empty_prefix` is used for blank lines (e.g., "   *" without trailing space).
 pub(crate) fn write_description(output: &mut String, desc: &str, prefix: &str, empty_prefix: &str) {
@@ -41,7 +45,7 @@ pub(crate) fn jsdoc_continued(desc: &str, prefix: &str) -> String {
 /// Replace generic types with their Any variants in return types.
 /// Used by JS and Python generators.
 pub(crate) fn normalize_return_type(return_type: &str) -> String {
-    let mut result = return_type.to_string();
+    let mut result = return_type.replace(SERIES_ITEM, "SeriesData");
     for type_name in MANUAL_GENERIC_TYPES {
         result = result.replace(type_name, &format!("Any{}", type_name));
     }
