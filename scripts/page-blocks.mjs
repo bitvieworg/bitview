@@ -1,5 +1,5 @@
 // The blocks home.mjs and blog.mjs keep written into every page, inline: its fallback fonts, the craft rules, the motion
-// curves, the reader's place kept while it builds, the launch tag's app, the modules it loads, preloaded, and where a
+// curves, green and red, the reader's place kept while it builds, the launch tag's app, the modules it loads, preloaded, and where a
 // page ends on it the word BITVIEW with its rules, each between its own markers.
 // One builder (`withBlocks`), so a page written by either is as the other would leave it. home.mjs writes them into every
 // page and checks them; blog.mjs writes them into the pages it makes.
@@ -373,10 +373,24 @@ const CURVES = {
   // A sheet on a screen's edge.
   "--ease-drawer": "cubic-bezier(0.32, 0.72, 0, 1)",
 };
-/** The curves the page's style or script names, null if none. */
-const motionCurves = (/** @type {string} */ page) => {
-  const used = Object.entries(CURVES).filter(([name]) => page.includes(`var(${name})`) || page.includes(`"${name}"`));
-  return used.length ? [`/* motion curves */`, `:root {`, ...used.map(([name, curve]) => `  ${name}: ${curve};`), `}`, `/* /motion curves */`].join("\n      ") : null;
+/** Gain and loss, one pair on every page: worth more than it cost, or up, is green; worth less, or down, is red. By the
+ * ground, not the theme: what is paper in both themes says color-scheme: light, a card that is dark in both says dark. The
+ * green is the lighter of the two (1.9 times on light, 2.4 on dark), so they differ without their colour; still, always with a
+ * second sign (above and below, plus and minus, a word). Letters on them: dark on the green, white on the red. */
+const GAIN_LOSS = {
+  // Surfaces.
+  "--gain": "light-dark(#3c975d, #82c991)",
+  "--loss": "light-dark(#a82a25, #cc473d)",
+  // Words on the page's ground.
+  "--gain-ink": "light-dark(#1f7543, #82c991)",
+  "--loss-ink": "light-dark(#a82a25, #f27f6d)",
+};
+/** A block of the shared values that the page's style or script names and doesn't give a value of its own, null if none.
+ * @param {string} name @param {Record<string, string>} values */
+const shared = (name, values) => (/** @type {string} */ page) => {
+  const own = withSheets(page).join("\n").replace(new RegExp(`/\\* ${name} \\*/[\\s\\S]*?/\\* /${name} \\*/`), "");
+  const used = Object.entries(values).filter(([key]) => (own.includes(`var(${key})`) || own.includes(`"${key}"`)) && !new RegExp(`${key}\\s*:`).test(own));
+  return used.length ? [`/* ${name} */`, `:root {`, ...used.map(([key, value]) => `  ${key}: ${value};`), `}`, `/* /${name} */`].join("\n      ") : null;
 };
 
 // ── Each launch tag's app, written after it as plain HTML ──
@@ -475,7 +489,8 @@ const keepsPlace = (/** @type {string} */ page) => (/<html[^>]*\sdata-drawing[\s
 const BLOCKS = [
   { name: "fallback fonts", text: fallbackFonts, place: atFirstStyle },
   { name: "craft rules", text: () => craftRules, place: atFirstStyle },
-  { name: "motion curves", text: motionCurves, place: atFirstStyle },
+  { name: "motion curves", text: shared("motion curves", CURVES), place: atFirstStyle },
+  { name: "gain and loss", text: shared("gain and loss", GAIN_LOSS), place: atFirstStyle },
   { name: "word rules", text: (/** @type {string} */ page) => (holdsWord(page) ? wordRules : null), place: atFirstStyle },
   { name: "word", marks: ["<!-- word -->", "<!-- /word -->"], text: (/** @type {string} */ page) => (holdsWord(page) ? `<!-- word -->${WORD}<!-- /word -->` : null) },
   {
