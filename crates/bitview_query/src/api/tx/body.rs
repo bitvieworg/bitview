@@ -1,20 +1,14 @@
-use bitview_plugin_indexer::SafeLengths;
 use bitview_mempool::{PendingView, ReadOnlyState};
 use bitview_primitives::Txid;
 
 use super::{ResolvedConfirmedTx, confirmed::IndexerRead};
 use crate::{Query, RepresentationId, Result};
 
-/// A mempool value with its content hash, or a confirmed transaction with what resolving it read,
-/// pinned at its resolved publication. Transaction values are encoded on demand; CPFP values are
-/// already JSON.
+/// A mempool value with its content hash, or a confirmed transaction with what resolving it read.
+/// Transaction values are encoded on demand; CPFP values are already JSON.
 pub(crate) enum ResolvedTxBody<T, C = ()> {
     Memory { value: T, hash: u64 },
-    Chain {
-        tx: ResolvedConfirmedTx,
-        read: C,
-        pin: SafeLengths,
-    },
+    Chain { tx: ResolvedConfirmedTx, read: C },
 }
 
 impl<T, C> ResolvedTxBody<T, C> {
@@ -48,11 +42,7 @@ impl Query {
         let (mempool, pin) = self.mempool_then_pin()?;
         let read = self.read_indexer_at(pin);
         match confirmed(&read) {
-            Ok((tx, value)) => Ok(ResolvedTxBody::Chain {
-                tx,
-                read: value,
-                pin: read.into_pin().into_inner(),
-            }),
+            Ok((tx, read)) => Ok(ResolvedTxBody::Chain { tx, read }),
             Err(error) if Self::pool_answers(&error, read.pin()) => {
                 let Some((mempool, view)) =
                     self.pending_view(mempool.as_deref(), read.pin())?

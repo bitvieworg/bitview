@@ -1,4 +1,5 @@
-use bitview_primitives::{BlockHash, Height, RawTx, TxIndex, Txid, TxidPrefix};
+use bitview_plugin_indexer::SafeLengths;
+use bitview_primitives::{Height, RawTx, TxIndex, Txid, TxidPrefix};
 use vecdb::{ReadableVec, VecIndex};
 
 use super::ResolvedConfirmedTx;
@@ -14,10 +15,6 @@ pub(crate) struct IndexerRead<'a> {
 }
 
 impl Query {
-    pub(crate) fn read_indexer(&self) -> Result<IndexerRead<'_>> {
-        Ok(self.read_indexer_at(self.pin_safe_lengths()?))
-    }
-
     /// Continue a read under a pin an earlier resolution took.
     pub(crate) fn read_indexer_at(&self, pin: ReadPin) -> IndexerRead<'_> {
         IndexerRead { query: self, pin }
@@ -29,35 +26,15 @@ impl IndexerRead<'_> {
         &self.pin
     }
 
-    pub(crate) fn into_pin(self) -> ReadPin {
-        self.pin
-    }
-
     pub(crate) fn query(&self) -> &Query {
         self.query
     }
 
-    /// Read a confirmed block hash inside the pinned prefix.
-    fn confirmed_block_hash(&self, height: Height) -> Result<BlockHash> {
-        let query = self.query;
-        check_bound(&self.pin, height, self.pin.lengths().height)?;
-        if height >= self.pin.lengths().height {
-            return Err(Error::UnknownTxid);
-        }
-        let hash = query
-            .indexer()
-            .vecs()
-            .blocks
-            .blockhash
-            .collect_one(height)
-            .ok_or(Error::UnknownTxid)?;
-        Ok(hash)
-    }
-
     pub(crate) fn resolve_confirmed_tx(&self, txid: &Txid) -> Result<ResolvedConfirmedTx> {
         let (index, height) = self.resolve_confirmed_position(txid)?;
-        let block_hash = self.confirmed_block_hash(height)?;
+        let block_hash = self.query.block_hash_by_height(height, &self.pin)?;
         Ok(ResolvedConfirmedTx {
+            pin: SafeLengths::clone(&self.pin),
             txid: *txid,
             index,
             height,
@@ -100,6 +77,7 @@ impl IndexerRead<'_> {
             return Err(Error::UnknownTxid);
         }
         let tx = ResolvedConfirmedTx {
+            pin: SafeLengths::clone(&self.pin),
             txid: *txid,
             index,
             height,
@@ -118,19 +96,5 @@ impl IndexerRead<'_> {
             return Err(Error::UnknownTxid);
         }
         Ok((index, height))
-    }
-
-    /// Revalidate an async handoff without repeating its txid-prefix store lookup.
-    pub(crate) fn revalidate_confirmed_tx(
-        &self,
-        tx: ResolvedConfirmedTx,
-    ) -> Result<(Txid, TxIndex, Height)> {
-        // The block hash commits to the transaction list and its ordering.
-        // Since the token was exactly verified when constructed, confirming
-        // that the same block remains at the same height is sufficient.
-        if self.confirmed_block_hash(tx.height)? != tx.block_hash {
-            return Err(Error::UnknownTxid);
-        }
-        Ok((tx.txid, tx.index, tx.height))
     }
 }

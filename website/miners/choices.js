@@ -1,5 +1,6 @@
 // @ts-check
 // What a pool decides about the blocks it makes, one question at a time: a bar a pool, largest pools first.
+import { poolNames } from "/assets/pools/names.js";
 import * as data from "./data.js";
 import { el, frameSwitch, grouped, logo, monthYear, pct, poolHref, tint } from "./kit.js";
 
@@ -15,15 +16,15 @@ const READ = {
 const WHEN = "Its share of the blocks each pool found among the last 2,016, about two weeks.";
 /** @type {{ key: string, label: string, ask: string, told: string, first?: string, digits: number, wide?: number }[]} */
 const QUESTIONS = [
-  { key: "fees", label: "Fees missed", ask: "How far short on fees does each pool's block fall, on average?", told: "How much less each block held in fees than the one Bitview's node expected when it was found, averaged over the past month's blocks, small and large alike. Some of it is only a delay of a few seconds, so read one pool against the others.", digits: 1 },
+  { key: "fees", label: "Fees missed", ask: "How much of the fees they could have held do each pool's blocks miss?", told: "The past month's blocks added up: how much less they held in fees than the ones Bitview's node expected when each was found. Some of it is only a delay of a few seconds, so read one pool against the others.", digits: 1 },
   { key: "empty", label: "Empty blocks", ask: "Who finds blocks with no payment in them?", told: "The share of each pool's blocks over the past year. A pool that starts on a new block before it has chosen its payments can find it empty.", digits: 1 },
   { key: "bip54", label: "BIP 54", ask: "Who already follows BIP 54?", told: `${WHEN} BIP 54 is a proposal to close four old weak spots in Bitcoin's rules. A pool can follow one of its rules ahead of time.`, first: "First to do it", digits: 0, wide: 1 },
   { key: "bip110", label: "BIP 110", ask: "Who signals for BIP 110?", told: `${WHEN} BIP 110 is a proposal to limit, for a time, how much data a payment can carry. A pool signals for it in the blocks it finds.`, first: "First to signal", digits: 0, wide: 1 },
   { key: "anchors", label: "Anchors", ask: "Who takes payments that raise their fee by an anchor?", told: `${WHEN} An anchor is a tiny output left on a payment so that anyone can raise its fee later.`, first: "First to take one", digits: 0, wide: 1 },
 ];
 
-/** @param {import("./data.js").Frame} month @param {import("./data.js").Frame} year @param {Map<string, string>} names */
-export async function choices(month, year, names) {
+/** @param {import("./data.js").Frame} month @param {import("./data.js").Frame} year */
+export async function choices(month, year) {
   const keys = /** @type {(keyof typeof READ)[]} */ (Object.keys(READ)), [pool, ...columns] = await data.bulk(["block_pool", ...keys.map((k) => READ[k].id)], "height", `&start=-${RECENT + 1}`);
   /** @type {Map<string, { blocks: number, did: Record<string, number> }>} */
   const tally = new Map();
@@ -48,12 +49,12 @@ export async function choices(month, year, names) {
   const firsts = new Map();
   /** The first block to do a thing, and the pool that found it. */
   async function firstOf(/** @type {keyof typeof READ} */ key) {
-    const { id, count, steps, from: day } = READ[key], [counts, heights] = await Promise.all([data.get(`/api/series/${count}/day1`), data.get("/api/series/block_count_cumulative/day1")]), start = Math.max(0, day - counts.start), before = start ? counts.data[start - 1] : 0;
+    const { id, count, steps, from: day } = READ[key], [nameOf, counts, heights] = await Promise.all([poolNames(), data.get(`/api/series/${count}/day1`), data.get("/api/series/block_count_cumulative/day1")]), start = Math.max(0, day - counts.start), before = start ? counts.data[start - 1] : 0;
     const at = counts.data.findIndex((/** @type {number} */ v, /** @type {number} */ i) => i >= start && v > before);
     if (at < 0) return [el("span", {}, "No block has yet.")];
     const [low, high] = [heights.data[counts.start + at - heights.start - 1] ?? 1, heights.data[counts.start + at - heights.start]], [pools, series] = await data.bulk(["block_pool", id], "height", `&start=${low - 1}&end=${high}`);
-    const i = series.data.findIndex((v, j) => j > 0 && (steps ? v - series.data[j - 1] : v) > 0), slug = pools.data[i];
-    return [slug === "unknown" ? el("span", {}, "a miner with no known pool") : el("a", { href: poolHref(slug) }, names.get(slug) ?? slug), ", block ", el("a", { className: "go", href: `/explorer/block/${low - 1 + i}` }, grouped(low - 1 + i)), `, ${monthYear(data.dayDate(counts.start + at))}`];
+    const i = series.data.findIndex((v, j) => j > 0 && (steps ? v - series.data[j - 1] : v) > 0), slug = pools.data[i], height = low - 1 + i;
+    return [slug === "unknown" ? el("span", {}, "a miner with no known pool") : el("a", { href: poolHref(slug) }, nameOf(slug, height)), ", block ", el("a", { className: "go", href: `/explorer/block/${height}` }, grouped(height)), `, ${monthYear(data.dayDate(counts.start + at))}`];
   }
   async function draw() {
     const { key, digits, wide } = now, list = shown.map((p) => ({ p, v: valueOf(key, p) })), most = wide ?? Math.max(...list.map((x) => x.v ?? 0));

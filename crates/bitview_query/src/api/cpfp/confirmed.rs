@@ -20,15 +20,10 @@ struct WalkResult {
 }
 
 impl Query {
-    pub(crate) fn confirmed_cpfp_resolved(
-        &self,
-        transaction: ResolvedConfirmedTx,
-        pin: SafeLengths,
-    ) -> Result<Cpfp> {
-        let pin = self.read_pin(pin);
-        let (_, seed, height, _) = transaction.parts();
+    pub(crate) fn confirmed_cpfp_resolved(&self, tx: ResolvedConfirmedTx) -> Result<Cpfp> {
+        let pin = self.read_pin(tx.pin);
         // Count views end at their source's visible length, bounded by the read's pin.
-        let walk = self.walk_same_block_cluster(seed, height, &pin)?;
+        let walk = self.walk_same_block_cluster(tx.index, tx.height, &pin)?;
         drop(pin);
 
         // Without relatives in its block, mempool.space answers `{"ancestors":[]}`.
@@ -82,7 +77,7 @@ impl Query {
             let position = tx.to_usize();
             let first = usize::from(tx_row.get(position).data()?.first_txin_index);
             let count = u64::from(input_count.get(position).data()?) as usize;
-            let mut parents = SmallVec::new();
+            let mut parents = SmallVec::<[TxIndex; 2]>::new();
             for input in first..first + count {
                 let spent = spent_txout.get(input).data()?;
                 if !spent.is_coinbase() && block_outputs.contains(&usize::from(spent)) {
@@ -93,11 +88,12 @@ impl Query {
                         .resolve_txout_with_hint(spent, &mut block_hint)
                         .data()?
                         .tx_index();
-                    parents.push(parent);
+                    // In input order, as the pool lists them.
+                    if !parents.contains(&parent) {
+                        parents.push(parent);
+                    }
                 }
             }
-            parents.sort_unstable();
-            parents.dedup();
             Ok(parents)
         };
 

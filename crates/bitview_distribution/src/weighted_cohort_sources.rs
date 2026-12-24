@@ -6,6 +6,8 @@ use bitview_error::Result;
 use bitview_primitives::{Cents, PriceRatio, Sats, Version};
 use vecdb::{Database, PcoVecValue, Rw, StorageMode, WritableVec};
 
+use crate::metrics::{SplitColumns, holding::StoredSide};
+
 /// Height-indexed sources of every aggregate cohort split by a weighted model: its weighted side
 /// (awake, mobile) and the complement (dormant, immobile). The model owns the weights; the public
 /// views are [`crate::metrics::WeightedCohort`]'s.
@@ -22,6 +24,27 @@ pub struct WeightedCohortSources<M: StorageMode = Rw> {
     pub weighted_capital_in_loss: AgeAggregate<CachedSeries<Cents, M>>,
     pub weighted_unrealized_profit: AgeAggregate<CachedSeries<Cents, M>>,
     pub weighted_unrealized_loss: AgeAggregate<CachedSeries<Cents, M>>,
+}
+
+impl<M: StorageMode> WeightedCohortSources<M> {
+    /// The weighted side's split of one group.
+    pub fn split(&self, id: AgeAggregateId) -> SplitColumns<'_, M> {
+        SplitColumns {
+            supplies: [
+                id.select(&self.weighted_supply),
+                id.select(&self.weighted_supply_in_loss),
+            ],
+            stored: StoredSide::Loss,
+            capitals: [
+                id.select(&self.weighted_capital_in_profit),
+                id.select(&self.weighted_capital_in_loss),
+            ],
+            unrealized: [
+                id.select(&self.weighted_unrealized_profit),
+                id.select(&self.weighted_unrealized_loss),
+            ],
+        }
+    }
 }
 
 impl WeightedCohortSources {

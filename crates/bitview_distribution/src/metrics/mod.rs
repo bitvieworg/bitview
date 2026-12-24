@@ -8,6 +8,7 @@ pub mod derived;
 pub mod holding;
 mod weighted;
 mod share_totals;
+mod split;
 mod supply_change;
 mod supply_views;
 
@@ -18,6 +19,7 @@ pub use cohort_supply::CohortSupply;
 pub use cohort_utxos::{CohortUtxos, StoredUtxos, UtxoViews};
 pub use creation::CreationCohort;
 pub use share_totals::ShareTotals;
+pub use split::{Split, SplitColumns, SplitSide};
 use supply_change::SupplyChange;
 pub use supply_views::SupplyViews;
 pub use weighted::{SharedCapital, SharedSupply, WeightedCohort};

@@ -4,6 +4,7 @@
     <meta charset="utf-8" />
     <!-- modules -->
     <link rel="modulepreload" fetchpriority="low" href="/assets/pools/logos.js" />
+    <link rel="modulepreload" fetchpriority="low" href="/assets/pools/names.js" />
     <link rel="modulepreload" fetchpriority="low" href="/modules/bitview-motion/physics.js" />
     <link rel="modulepreload" fetchpriority="low" href="/modules/bitview-motion/reduced.js" />
     <link rel="modulepreload" fetchpriority="low" href="/modules/bitview-motion/clock.js" />
@@ -364,6 +365,7 @@
     <script type="module">
       // @ts-check
       import { logo as poolLogo } from "/assets/pools/logos.js";
+      import { poolNames } from "/assets/pools/names.js";
       import { FLICK_LEAST, FLICK_RATE, thrown, velocityTracker } from "/modules/bitview-motion/physics.js";
       import { reduced, whenReduced } from "/modules/bitview-motion/reduced.js";
 
@@ -457,8 +459,8 @@
       let reachedGenesis = false;
       /** @type {Projected[] | null} */
       let projectedLater = null;
-      /** @type {Map<string, string>} */
-      const poolNames = new Map();
+      /** @type {import("/assets/pools/names.js").NameOf} */
+      let poolName = (slug) => slug;
       /** @type {Hit[]} */
       const hits = [];
       /** @type {{ block: Block, x: number, y: number, angle: number, newest: boolean }[]} */
@@ -1190,7 +1192,7 @@
           plane(sx(HALF, MACHINE_Y1), sy(HALF, MACHINE_Y1, MACHINE_TOP), COS, -SIN, 0, 1);
           ctx.globalAlpha = legible(small);
           label("STAMPED BY", MACHINE_Y1 * s, 0.45 * s, small, palette.ink, "center");
-          const name = lastPool ? (poolNames.get(lastPool) ?? lastPool) : "—";
+          const name = lastPool ? poolName(lastPool) : "—";
           ctx.globalAlpha = legible(big);
           label(name.toUpperCase(), MACHINE_Y1 * s, 0.8 * s, big, palette.ink, "center");
           flat();
@@ -3873,7 +3875,7 @@
         }
         if ("height" in hovered) {
           const block = hovered;
-          const pool = poolNames.get(block.pool) ?? block.pool;
+          const pool = poolName(block.pool, block.height);
           caption.textContent = [
             `#${heightFormat.format(block.height)}`,
             pool,
@@ -4040,8 +4042,8 @@
       async function start() {
         try {
           const client = await clientReady;
-          client.getPools().then((list) => {
-            for (const { slug, name } of list) poolNames.set(slug, name);
+          poolNames().then((named) => {
+            poolName = named;
             invalidate();
             describe();
           }).catch(() => {});

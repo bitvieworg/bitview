@@ -1,6 +1,6 @@
 use std::borrow::Cow;
 
-use bitview_primitives::{Pool, PoolSlug};
+use bitview_primitives::{PoolSlug, Sats};
 use schemars::JsonSchema;
 use serde::{Deserialize, Serialize};
 
@@ -47,6 +47,22 @@ pub struct PoolStats {
     #[serde(rename = "avgFeeDelta")]
     pub avg_fee_delta: Option<String>,
 
+    /// How many of the pool's blocks in the period this server holds an audit of. Not in
+    /// mempool.space's answer, nor are the two sums over them.
+    #[serde(rename = "auditedBlocks")]
+    #[schemars(example = 601)]
+    pub audited_blocks: u32,
+
+    /// What the audited blocks held in fees, in sats. Set against `auditedExpectedFees` it says what
+    /// share of the money was missed; `avgFeeDelta` counts a block with few fees as much as one with
+    /// many.
+    #[serde(rename = "auditedFees")]
+    pub audited_fees: Sats,
+
+    /// What this server's node expected the audited blocks to hold in fees when each was found, in sats
+    #[serde(rename = "auditedExpectedFees")]
+    pub audited_expected_fees: Sats,
+
     /// Zero-based pool ID, matching mempool.space's `unique_id`
     #[serde(rename = "poolUniqueId")]
     #[schemars(example = 44)]
@@ -55,30 +71,4 @@ pub struct PoolStats {
     /// Pool's share of total blocks (0.0 - 1.0)
     #[schemars(example = 0.30)]
     pub share: f64,
-}
-
-impl PoolStats {
-    pub fn new(
-        pool: &'static Pool,
-        block_count: u64,
-        empty_blocks: u64,
-        rank: u32,
-        share: f64,
-        avg_match_rate: Option<f64>,
-        avg_fee_delta: Option<String>,
-    ) -> Self {
-        Self {
-            pool_id: pool.mempool_id(),
-            name: Cow::Borrowed(pool.name),
-            link: Cow::Borrowed(pool.link()),
-            block_count,
-            rank,
-            empty_blocks,
-            slug: pool.slug,
-            avg_match_rate,
-            avg_fee_delta,
-            pool_unique_id: pool.mempool_unique_id(),
-            share,
-        }
-    }
 }

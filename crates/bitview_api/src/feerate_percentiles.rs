@@ -4,7 +4,7 @@ use serde::{Deserialize, Serialize};
 
 /// Effective fee rate percentiles averaged over a bucket of blocks: each field is the mean of
 /// the blocks' own vsize-weighted percentile of their non-coinbase transactions (min and max are
-/// mempool.space's effective range ends), in sat/vB as `T` holds it (whole, or to 3 decimals). A
+/// `feeRange`'s ends), in sat/vB as `T` holds it (whole, or to 3 decimals). A
 /// block without such transactions counts as 0.
 #[derive(Debug, Default, Clone, Copy, Serialize, Deserialize, JsonSchema)]
 pub struct FeeRatePercentiles<T> {

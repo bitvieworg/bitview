@@ -68,11 +68,11 @@ pub struct Vecs<M: StorageMode = Rw> {
     /// nearest 0.001 sat/vB. The percentiles weight the non-coinbase transactions
     /// of the block or period, zero rates included, by virtual size, with
     /// Bitcoin Core's `getblockstats` rank rule (the first rate whose cumulative
-    /// vsize reaches the percentile). A block's low estimate is the lower of its
-    /// 1st percentile and the lowest rate among the transactions overlapping its
-    /// last 2% of vsize, its high estimate the higher of its 99th percentile and
-    /// the highest among those overlapping its first 2% (mempool.space's
-    /// heuristic). Null without a non-coinbase transaction.
+    /// vsize reaches the percentile). A block's high estimate is the higher of its
+    /// 99th percentile and the highest rate among the transactions overlapping its
+    /// first 2% of vsize (mempool.space's heuristic), its low estimate the lower
+    /// of the 1st percentile and the lowest rate in the last 2%, among the transactions that paid.
+    /// Null without a non-coinbase transaction.
     #[traversable(
         lead = "Effective fee rate: what a transaction paid for each unit of size, linked ones confirmed together as one."
     )]

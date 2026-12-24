@@ -85,20 +85,11 @@ impl Query {
     }
 
     pub fn merkleblock_proof_resolved(&self, tx: ResolvedConfirmedTx) -> Result<String> {
-        let read = self.read_indexer()?;
-        let (txid, _, height) = read.revalidate_confirmed_tx(tx)?;
-        self.merkleblock_proof_at(txid, height, read)
-    }
-
-    fn merkleblock_proof_at(
-        &self,
-        txid: Txid,
-        height: Height,
-        read: confirmed::IndexerRead<'_>,
-    ) -> Result<String> {
-        let header = self.read_block_header_at(height, read.pin())?;
-        let txids = self.block_txids_by_height(height, None, read.pin())?;
-        drop(read);
+        let ResolvedConfirmedTx { pin, txid, height, .. } = tx;
+        let pin = self.read_pin(pin);
+        let header = self.read_block_header_at(height, &pin)?;
+        let txids = self.block_txids_by_height(height, None, &pin)?;
+        drop(pin);
 
         let target: BitcoinTxid = (&txid).into();
         let mb = MerkleBlock::from_header_txids_with_predicate(
@@ -110,17 +101,8 @@ impl Query {
     }
 
     pub fn merkle_proof_resolved(&self, tx: ResolvedConfirmedTx) -> Result<MerkleProof> {
-        let read = self.read_indexer()?;
-        let (_, tx_index, height) = read.revalidate_confirmed_tx(tx)?;
-        self.merkle_proof_at(tx_index, height, read)
-    }
-
-    fn merkle_proof_at(
-        &self,
-        tx_index: TxIndex,
-        height: Height,
-        read: confirmed::IndexerRead<'_>,
-    ) -> Result<MerkleProof> {
+        let ResolvedConfirmedTx { pin, index: tx_index, height, .. } = tx;
+        let pin = self.read_pin(pin);
         let first_tx = self
             .indexer()
             .vecs()
@@ -128,11 +110,11 @@ impl Query {
             .first_tx_index
             .collect_one(height)
             .data()?;
-        // The revalidated token's transaction is in its block.
+        // The transaction is in its block.
         debug_assert!(tx_index >= first_tx);
         let pos = tx_index.to_usize() - first_tx.to_usize();
-        let txids = self.block_txids_by_height(height, None, read.pin())?;
-        drop(read);
+        let txids = self.block_txids_by_height(height, None, &pin)?;
+        drop(pin);
         debug_assert!(pos < txids.len());
 
         Ok(MerkleProof {

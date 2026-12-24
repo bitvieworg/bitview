@@ -10,10 +10,12 @@ const long = new Intl.DateTimeFormat("en-US", { month: "long", year: "numeric", 
 const TOP = 0.75;
 
 /**
- * @param {{ total: number[], pools: Map<string, number[]> }} read whole months (`finished`) @param {Map<string, string>} names
+ * @param {{ total: number[], pools: Map<string, number[]> }} read whole months (`finished`) @param {import("/assets/pools/names.js").NameOf} nameOf
  */
-export function months({ total, pools }, names) {
-  const name = (/** @type {string} */ slug) => names.get(slug) ?? slug, list = new Intl.ListFormat("en-GB");
+export function months({ total, pools }, nameOf) {
+  let height = -1;
+  /** Each month's last block: a month that saw a pool's new name says the new. */
+  const ends = total.map((blocks) => (height += blocks)), name = (/** @type {string} */ slug, /** @type {number} */ month) => nameOf(slug, ends[month]), list = new Intl.ListFormat("en-GB");
   const all = total.map((blocks, month) => {
     const ranked = [...pools].filter(([slug, found]) => slug !== "unknown" && found[month] > 0).map(([slug, found]) => ({ slug, blocks: found[month], share: found[month] / blocks })).sort((a, b) => b.blocks - a.blocks);
     return { month, ranked, half: reach(ranked, blocks) };
@@ -54,7 +56,7 @@ export function months({ total, pools }, names) {
     for (let i = 0; i < shown.length; ) {
       let n = 1;
       while (shown[i + n]?.ranked[0].slug === shown[i].ranked[0].slug) n++;
-      if ((n / shown.length) * wide >= size + 3) reigns.push(el("span", { className: tint(shown[i].ranked[0].slug), style: { left: `${((i + n / 2) / shown.length) * 100}%` } }, logo(shown[i].ranked[0].slug, name(shown[i].ranked[0].slug), "tint")));
+      if ((n / shown.length) * wide >= size + 3) reigns.push(el("span", { className: tint(shown[i].ranked[0].slug), style: { left: `${((i + n / 2) / shown.length) * 100}%` } }, logo(shown[i].ranked[0].slug, name(shown[i].ranked[0].slug, shown[i].month), "tint")));
       i += n;
     }
     faces.replaceChildren(...reigns);
@@ -69,7 +71,7 @@ export function months({ total, pools }, names) {
       (on = i), paint();
       if (i < 0) return rest();
       const m = shown[i], lead = m.ranked.slice(0, m.half?.count);
-      line.replaceChildren(el("b", {}, monthYear(monthDate(m.month))), ` ${lead.map((p) => `${name(p.slug)} ${pct(p.share)}`).join(", ")}`);
+      line.replaceChildren(el("b", {}, monthYear(monthDate(m.month))), ` ${lead.map((p) => `${name(p.slug, m.month)} ${pct(p.share)}`).join(", ")}`);
     } });
   new ResizeObserver(() => plot.clientWidth !== wide && lay()).observe(plot);
 
@@ -83,8 +85,8 @@ export function months({ total, pools }, names) {
   const peaks = new Map();
   for (const { month, ranked } of all) if (ranked[0] && ranked[0].share > (peaks.get(ranked[0].slug)?.share ?? 0)) peaks.set(ranked[0].slug, { share: ranked[0].share, month });
   const top = [...peaks].sort((x, y) => y[1].share - x[1].share).slice(0, 4), [first, high] = top[0];
-  const calls = [el("h2", {}, high.share * 2 >= 1 ? `${name(first)} had half: ${pct(high.share)}, in ${said(high.month)}.` : `The nearest one pool came to half: ${pct(high.share)}.`),
-    el("div", { className: "panel edge" }, el("ol", { className: "calls" }, top.map(([slug, m]) => el("li", { className: tint(slug) }, el("a", { href: poolHref(slug) }, el("span", { className: "fill", style: { "--share": m.share } }), logo(slug, name(slug), "tint"), el("b", {}, name(slug)), el("strong", {}, pct(m.share)), el("time", {}, said(m.month))))), el("li", { className: "line", ariaHidden: "true" }, el("em", {}, "half")))),
-    el("p", { className: "sub" }, `Each pool's best month: the share of that month's blocks it found by itself. ${list.format(top.map(([slug]) => name(slug)))} came closest.`)];
+  const calls = [el("h2", {}, high.share * 2 >= 1 ? `${name(first, high.month)} had half: ${pct(high.share)}, in ${said(high.month)}.` : `The nearest one pool came to half: ${pct(high.share)}.`),
+    el("div", { className: "panel edge" }, el("ol", { className: "calls" }, top.map(([slug, m]) => el("li", { className: tint(slug) }, el("a", { href: poolHref(slug) }, el("span", { className: "fill", style: { "--share": m.share } }), logo(slug, name(slug, m.month), "tint"), el("b", {}, name(slug, m.month)), el("strong", {}, pct(m.share)), el("time", {}, said(m.month))))), el("li", { className: "line", ariaHidden: "true" }, el("em", {}, "half")))),
+    el("p", { className: "sub" }, `Each pool's best month: the share of that month's blocks it found by itself. ${list.format(top.map(([slug, m]) => name(slug, m.month)))} came closest.`)];
   return { history, calls };
 }

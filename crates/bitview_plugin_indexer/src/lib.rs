@@ -876,7 +876,9 @@ impl Indexer {
 
     /// Publishes `lengths` from [`Self::prepare_commit`] as the pipeline-wide safe-lengths
     /// snapshot, with the plugins' `snapshot` of them. A `complete` update (every plugin
-    /// computed) also clears the rollback floor.
+    /// computed) that added blocks also clears the rollback floor. One that only rolled back
+    /// keeps it: the plugins cut their rows in memory and write them with their next ones, so
+    /// until then their files hold the replaced blocks' rows.
     pub fn publish(
         &mut self,
         lengths: Lengths,
@@ -890,7 +892,7 @@ impl Indexer {
         let unspent = self.stores.addr_unspent_views();
         self.state
             .finish_update(lengths, self.tip_of(&lengths), Some(unspent), Some(snapshot));
-        if complete {
+        if complete && self.compute_start.height < lengths.height {
             self.floor.clear()?;
         }
         Ok(())

@@ -11,7 +11,7 @@ pub struct PoolsSummary {
     /// Total blocks in the time period
     #[schemars(example = 144)]
     pub block_count: u64,
-    /// Estimated network hashrate (H/s)
+    /// Estimated network hashrate over the last 24 hours (H/s)
     #[schemars(example = 700_000_000_000_000_000_000_u128)]
     pub last_estimated_hashrate: u128,
     /// Estimated network hashrate over last 3 days (H/s)

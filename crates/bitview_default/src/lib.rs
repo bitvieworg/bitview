@@ -101,6 +101,7 @@ pub struct DefaultPlugins<M: StorageMode = Rw> {
     utxos: Box<Utxos<M>>,
     #[plugin_set(has = bitview_plugin_addresses::HasAddresses<M>)]
     addresses: Box<Addresses<M>>,
+    #[plugin_set(has = bitview_plugin_holders::HasHolders<M>)]
     holders: Box<Holders<M>>,
     entry: Box<Entry<M>>,
     profitability: Box<Profitability<M>>,

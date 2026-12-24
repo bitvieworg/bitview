@@ -20,8 +20,9 @@ pub struct BlockExtras {
 
     /// Effective (CPFP) fee rate range in sat/vB: [min, 10%, 25%, 50%, 75%, 90%, max], the
     /// percentiles of block space (vsize-weighted, as `medianFee`; mempool.space ranks
-    /// transactions by count), min and max the lower/higher of the 1st/99th percentile and the
-    /// extreme rate in the block's last/first 2% of vsize
+    /// transactions by count), max the higher of the 99th percentile and the highest rate in the
+    /// block's first 2% of vsize, min the lower of the 1st percentile and the lowest rate in the
+    /// last 2%, both among the transactions that paid (0 only when nobody paid)
     #[serde(rename = "feeRange")]
     pub fee_range: [FeeRate; 7],
 

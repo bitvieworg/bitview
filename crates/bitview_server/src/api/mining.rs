@@ -19,7 +19,7 @@ use bitview_api::{
     BlockSizesWeights, DEPLOYMENTS, Deployment, DifficultyAdjustmentEntry, HashrateSummary,
     PoolDetail, PoolHashrateEntry, PoolInfo, PoolsSummary, RewardStats, TimePeriod,
 };
-use bitview_primitives::{BlockHash, Height};
+use bitview_primitives::{BlockHash, Height, chain};
 use schemars::JsonSchema;
 use serde::{Deserialize, Serialize};
 use serde_json::to_vec;
@@ -211,8 +211,9 @@ fn tip_tag(_: &Query, hash: BlockHash) -> String {
     format!("h{hash}")
 }
 
-/// Fixed for a build, so prepared once.
-static DEPLOYMENTS_BODY: LazyLock<PreparedJson> = LazyLock::new(|| PreparedJson::new(DEPLOYMENTS));
+/// Fixed for a build and its chain, so prepared once.
+static DEPLOYMENTS_BODY: LazyLock<PreparedJson> =
+    LazyLock::new(|| PreparedJson::new(if chain().is_mainnet() { DEPLOYMENTS } else { &[] }));
 
 pub(super) fn add_routes(router: ApiRouter<AppState>) -> ApiRouter<AppState> {
     router.api_route("/api/deployments", get_with(
@@ -220,18 +221,18 @@ pub(super) fn add_routes(router: ApiRouter<AppState>) -> ApiRouter<AppState> {
             state.respond_now(&headers, DEPLOYMENTS_BODY.answer())
         },
         |op| op.id("get_deployments").tag(tags::MINING).summary("Soft-fork deployments")
-            .description("Every soft fork (a tightening of Bitcoin's rules) that miners signalled for in the blocks they mined, \
-                oldest first. Each has its signal (a block version number, or one of version bits 0 to 12), counting \
-                window, threshold, start and timeout, activation height and the source of each value. The series \
-                `version_bit_{bit}_block_count_*` and `version_{number}_or_higher_block_count_*` count the blocks \
-                signalling each.")
+            .description("Every soft fork (a tightening of Bitcoin's rules) that mainnet's miners signalled for in the blocks \
+                they mined, oldest first. Each has its signal (a block version number, or one of version bits 0 to 12), \
+                counting window, threshold, start and timeout, activation height and the source of each value. Empty on \
+                other chains, whose heights and thresholds differ. The series `version_bit_{bit}_block_count_*` and \
+                `version_{number}_or_higher_block_count_*` count the blocks signalling each.")
             .json_response::<Vec<Deployment>>().not_modified(),
     )).api_route("/api/v1/mining/pools", get_with(
         async |headers: HeaderMap, _: Empty, RequestState(state): RequestState| {
             state.respond_now(&headers, state.mining_pools_body.answer())
         },
         |op| op.id("get_pools").tag(tags::MINING).summary("List all mining pools")
-            .description("Every known mining pool.\n\n*[Mempool.space docs](https://mempool.space/docs/api/rest#get-mining-pools)*")
+            .description("Every known mining pool, by today's name, with the names it had before.\n\n*[Mempool.space docs](https://mempool.space/docs/api/rest#get-mining-pools)*")
             .json_response::<Vec<PoolInfo>>().not_modified(),
     )).api_route("/api/v1/mining/pools/{time_period}", get_with(
         async |headers: HeaderMap, Path(path): Path<TimePeriodParam>, _: Empty, RequestState(state): RequestState| {
@@ -256,7 +257,7 @@ pub(super) fn add_routes(router: ApiRouter<AppState>) -> ApiRouter<AppState> {
             state.respond_history(&headers, |q, at| q.pools_hashrate(at, None)).await
         },
         |op| op.id("get_pools_hashrate").tag(tags::MINING).summary("All pools hashrate (all time)")
-            .description("Each mining pool's estimated hashrate (the computing power it mines with), week by week over the whole chain. Only the pools that mined in the last week are listed, by time and then by their rank over that last week. `share` is the pool's part of a week's blocks, `avgHashrate` that part of the network's hashrate on the week's last day. Weeks end on Mondays at 00:00 UTC.\n\n*[Mempool.space docs](https://mempool.space/docs/api/rest#get-mining-pool-hashrates)*")
+            .description("Each mining pool's estimated hashrate (the computing power it mines with), week by week over the whole chain. Only the pools that mined in the last week are listed, by time and then by their rank over that last week. `share` is the pool's part of a week's blocks, `avgHashrate` that part of the network's hashrate over the week. Weeks end on Mondays at 00:00 UTC.\n\n*[Mempool.space docs](https://mempool.space/docs/api/rest#get-mining-pool-hashrates)*")
             .json_response::<Vec<PoolHashrateEntry>>().not_modified(),
     )).api_route("/api/v1/mining/hashrate/pools/{time_period}", get_with(
         async |headers: HeaderMap, Path(path): Path<TimePeriodParam>, _: Empty, RequestState(state): RequestState| {
