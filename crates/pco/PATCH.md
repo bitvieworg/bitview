@@ -60,6 +60,9 @@ Upstream fixes kept small and local:
   by its own delta encoding (it used the primary's for all), so a secondary
   stream without delta and without bins is rejected as corrupt instead of
   decoding zeros.
+- `delta/lookback.rs`: a page with lookbacks is undone in a buffer of the page's
+  own length, not of twice the header's window (upstream's open #440 bounds it
+  too), and a lookback before the page's start is rejected as corrupt.
 - `standalone/decompressor.rs`: `FileDecompressor::simple_decompress` is public
   so `with_max_prealloc` reaches a public entry point.
 - `chunk_latent_decompressor.rs`: a latent variable with one bin and no offset
