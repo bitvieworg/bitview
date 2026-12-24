@@ -46,7 +46,8 @@ impl Query {
 
     /// `point` among the blocks below `end`, those that what is read of them holds under `pin`; the
     /// last of them without one. A day not over is its blocks so far. 404 when there is no such
-    /// block, 503 while a lowered publication hides it or, as [`Self::absent`] says, a block to come may be it.
+    /// block, 503 while a lowered publication hides it or, as [`Self::absent`] says, a block to come may be it,
+    /// and for a day held in part while [`Self::check_caught_up`] doesn't pass: it isn't the day so far.
     pub(super) fn resolve_point_below(
         &self,
         end: usize,
@@ -74,8 +75,11 @@ impl Query {
                     let absent = Error::NotFound(format!("No published block on {}", Date::from(day)));
                     return Err(self.absent(absent));
                 }
-                let settled = boundary
-                    .is_some_and(|boundary| usize::from(boundary) <= end && lengths.is_settled(boundary));
+                let whole = boundary.filter(|&boundary| usize::from(boundary) <= end);
+                if whole.is_none() {
+                    self.check_caught_up(&pin)?;
+                }
+                let settled = whole.is_some_and(|boundary| lengths.is_settled(boundary));
                 (first..next, settled)
             }
         };
