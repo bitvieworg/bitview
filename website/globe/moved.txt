@@ -1,0 +1,4 @@
+/every-pool/	/largest-pools/
+/no-head-office/	/how-this-is-known/
+/what-a-pin-marks/	/
+/where-they-began/	/

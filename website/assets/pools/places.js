@@ -4,7 +4,7 @@
 // alone (an incorporation, a registered office, an office in some town) is told in `says` and gives no place, and a pool
 // that has stopped has none now. A pool or a question missing here has nothing listed, which doesn't say anyone looked.
 
-/** ISO 3166-1's codes, and names as the world-atlas map writes them. */
+/** By ISO 3166-1's codes. */
 export const COUNTRIES = {
   US: "United States", CN: "China", SG: "Singapore", CZ: "Czechia", HK: "Hong Kong", SE: "Sweden", AU: "Australia", JP: "Japan", IN: "India",
 };
@@ -16,14 +16,21 @@ export const PLACES = {
   hallandale: { country: "US", city: "Hallandale Beach, Florida", at: [-80.1, 26] },
   vegas: { country: "US", city: "Las Vegas", at: [-115.1, 36.2] },
   austin: { country: "US", city: "Austin, Texas", at: [-97.7, 30.3] },
+  seattle: { country: "US", city: "Seattle", at: [-122.3, 47.6] },
+  cheyenne: { country: "US", city: "Cheyenne, Wyoming", at: [-104.8, 41.1] },
   singapore: { country: "SG", city: "Singapore", at: [103.8, 1.35] },
   hongkong: { country: "HK", city: "Hong Kong", at: [114.2, 22.3] },
   prague: { country: "CZ", city: "Prague", at: [14.4, 50.1] },
   beijing: { country: "CN", city: "Beijing", at: [116.4, 39.9] },
+  shanghai: { country: "CN", city: "Shanghai", at: [121.5, 31.2] },
+  shenzhen: { country: "CN", city: "Shenzhen", at: [114.1, 22.5] },
+  chengdu: { country: "CN", city: "Chengdu", at: [104.1, 30.7] },
   wenzhou: { country: "CN", city: "Wenzhou", at: [120.7, 28] },
   china: { country: "CN", city: "China", at: [112, 33] },
+  stockholm: { country: "SE", city: "Stockholm", at: [18.1, 59.3] },
   sweden: { country: "SE", city: "Sweden", at: [15, 62] },
   australia: { country: "AU", city: "Australia", at: [134, -25] },
+  tokyo: { country: "JP", city: "Tokyo", at: [139.7, 35.7] },
   japan: { country: "JP", city: "Japan", at: [138.3, 36.2] },
   india: { country: "IN", city: "India", at: [79, 22] },
 };
@@ -37,7 +44,7 @@ export const POOLS = {
   },
   antpool: {
     office: { place: "singapore", says: "Said in October 2021 that Singapore was becoming its headquarters.", source: "https://forkast.news/crypto-mining-pool-antpool-ip-access-mainland-china/", date: "2026-12-22" },
-    began: { place: "china", says: "Opened in 2014 by Bitmain, a Chinese company.", source: "http://web.archive.org/web/20150103192419id_/http://www.coindesk.com/mining-roundup-bitmains-mining-pool-push-hashfast-auction/", date: "2026-12-22" },
+    began: { place: "beijing", says: "Opened in 2014 by Bitmain, a company of Beijing.", source: "https://fortune.com/2018/06/08/bitcoin-mining-billionaire-bitmain-jihan-wu", date: "2026-12-23" },
   },
   spiderpool: {
     office: { place: "singapore", says: "Its company says it is headquartered in Singapore.", source: "https://www.crypto-reporter.com/newsfeed/spider-digital-technology-ltd-and-starlink-ai-acquisition-corporation-announce-definitive-business-combination-agreement-132941/", date: "2026-12-22" },
@@ -46,7 +53,7 @@ export const POOLS = {
     began: { place: "wenzhou", says: "Says it began in Wenzhou, China.", source: "https://f2pool.io/mining/insights/20201209-founding-chinas-first-mining-pool/", date: "2026-12-22" },
   },
   viabtc: {
-    began: { place: "china", says: "Reported in 2016, its first year, as a Chinese pool.", source: "http://web.archive.org/web/2017id_/https://www.coindesk.com/viabtc-mystery-miner-bitcoin-scaling-future/", date: "2026-12-22" },
+    began: { place: "shenzhen", says: "Founded in May 2016; CB Insights, a directory of companies, puts it in Shenzhen.", source: "https://www.cbinsights.com/company/viabtc", date: "2026-12-23" },
   },
   marapool: {
     office: { place: "hallandale", says: "Gives its head office in Hallandale Beach, Florida.", source: "https://ir.mara.com/sec-filings/all-sec-filings/content/0001507605-26-000007/0001507605-26-000007.pdf", date: "2026-12-22" },
@@ -54,9 +61,11 @@ export const POOLS = {
   },
   luxor: {
     office: { says: "Gives an office in Bellevue, Washington, and doesn’t say it is based there.", source: "https://luxor.tech/about", date: "2026-12-22" },
+    began: { place: "seattle", says: "Founded in 2017; reported in 2021 as a company of Seattle.", source: "https://cointelegraph.com/news/bitcoin-miner-luxor-eyes-north-american-expansion-with-5m-funding-round", date: "2026-12-23" },
   },
   ocean: {
     office: { says: "Its terms give an office in Cheyenne, Wyoming, and don’t say it is based there.", source: "https://ocean.xyz/docs/terms", date: "2026-12-22" },
+    began: { place: "cheyenne", says: "Opened in 2023 by Mummolin, which announced it from Cheyenne as a Wyoming company.", source: "https://www.prnewswire.com/news-releases/jack-dorsey-leads-seed-round-in-support-of-oceans-mission-to-decentralize-bitcoin-mining-globally---announces-launch-at-future-of-bitcoin-mining-conference-301999073.html", date: "2026-12-23" },
   },
   braiinspool: {
     office: { place: "prague", says: "Says its headquarters are in Prague.", source: "https://braiins.com/jobs", date: "2026-12-22" },
@@ -73,32 +82,32 @@ export const POOLS = {
     began: { place: "beijing", says: "Founded in Beijing in 2017 by Kevin Pan, Fa Zhu and Tianzhao Li.", source: "https://decrypt.co/374289/poolin-bitcoin-biggest-mining-pools-files-bankruptcy", date: "2026-12-22" },
   },
   cloverpool: {
-    began: { place: "china", says: "Opened in 2016, as BTC.com, by what was then reported as China’s site for block statistics.", source: "https://cointelegraph.com/news/bitcoin-mining-with-zero-fee-btccom-joins-mining-pool-race", date: "2026-12-22" },
+    began: { place: "beijing", says: "Opened in 2016, as BTC.com, by Bitmain, a company of Beijing.", source: "https://fortune.com/2018/06/08/bitcoin-mining-billionaire-bitmain-jihan-wu", date: "2026-12-23" },
   },
   sbicrypto: {
-    began: { place: "japan", says: "Opened to the public in 2021 by SBI, a Japanese company.", source: "https://www.theblock.co/news/ecosystems/2021-03-19-japan-sbi-crypto-bitcoin-mining-pool-open-for-public-98788", date: "2026-12-22" },
+    began: { place: "tokyo", says: "Opened to the public in 2021 by SBI Crypto, a company of Tokyo.", source: "https://sbicrypto.com/legal", date: "2026-12-23" },
   },
   // Stopped: an office they had gives no place.
   ghashio: {
     office: { says: "Its company, CEX.IO, was reported in 2014 as headquartered in London.", source: "https://cointelegraph.com/news/jeffrey-smith-of-cex-io-on-business-perspectives-and-development", date: "2026-12-22" },
   },
   btcc: {
-    began: { place: "china", says: "Opened in 2014 by BTC China, based in Shanghai.", source: "http://web.archive.org/web/2015id_/http://www.coindesk.com/btc-china-adds-mining-pool-merchant-payment-services/", date: "2026-12-22" },
+    began: { place: "shanghai", says: "Opened in 2014 by BTC China, based in Shanghai.", source: "http://web.archive.org/web/2015id_/http://www.coindesk.com/btc-china-adds-mining-pool-merchant-payment-services/", date: "2026-12-22" },
   },
   bwpool: {
-    began: { place: "china", says: "Reported in 2015 as run by BW, a Chinese mining company.", source: "https://bitcoinmagazine.com/business/the-unknown-giant-a-first-look-inside-bw-one-of-china-s-oldest-and-largest-miners-1444675310", date: "2026-12-22" },
+    began: { place: "shenzhen", says: "Run by BW, whose parent group, Bitbank, gave its headquarters in Shenzhen.", source: "https://bitcoinmagazine.com/press-releases/bitbank-weighs-ethereum", date: "2026-12-23" },
   },
   bixin: {
-    began: { place: "china", says: "Opened in 2016 by HaoBTC, reported as based in Beijing.", source: "https://news.bitcoin.com/chinese-wallet-exchange-service-haobtc-opens-platform-bitcoin-pool-mining/", date: "2026-12-22" },
+    began: { place: "beijing", says: "Opened in 2016 by HaoBTC, reported as based in Beijing.", source: "https://news.bitcoin.com/chinese-wallet-exchange-service-haobtc-opens-platform-bitcoin-pool-mining/", date: "2026-12-22" },
   },
   asicminer: {
     began: { place: "china", says: "A forum post of 2012 puts the people behind it in China.", source: "https://bitcointalk.org/index.php?topic=99497.0", date: "2026-12-22" },
   },
   "1thash": {
-    began: { place: "china", says: "Opened in 2019 by Valarhash, after it built a mine in Chengdu, China.", source: "https://decrypt.co/24844/chinese-bitcoin-mining-operator-shutters-major-pool-profitability-tanks", date: "2026-12-22" },
+    began: { place: "chengdu", says: "Opened in 2019 by Valarhash, after it built a mine in Chengdu, China.", source: "https://decrypt.co/24844/chinese-bitcoin-mining-operator-shutters-major-pool-profitability-tanks", date: "2026-12-22" },
   },
   bytepool: {
-    began: { place: "china", says: "Opened in 2019 by Valarhash, after it built a mine in Chengdu, China.", source: "https://decrypt.co/24844/chinese-bitcoin-mining-operator-shutters-major-pool-profitability-tanks", date: "2026-12-22" },
+    began: { place: "chengdu", says: "Opened in 2019 by Valarhash, after it built a mine in Chengdu, China.", source: "https://decrypt.co/24844/chinese-bitcoin-mining-operator-shutters-major-pool-profitability-tanks", date: "2026-12-22" },
   },
   lubiancom: {
     began: { place: "china", says: "Reported in 2020, its first year, as a new pool based in China.", source: "https://www.newsbtc.com/news/bitcoin-arms-race-kicks-off-as-new-chinese-mining-pool-makes-a-splash/", date: "2026-12-22" },
@@ -107,7 +116,7 @@ export const POOLS = {
     began: { place: "austin", says: "Its company says it was founded in Austin, Texas, in 2013.", source: "https://prnewswire.com/news-releases/cointerra-announces-bitcoin-mining-contracts-powered-by-truepeta-technology---from-200-ghs-to-1-phs-258920211.html", date: "2026-12-22" },
   },
   kncminer: {
-    began: { place: "sweden", says: "Founded in Stockholm, Sweden, in 2013.", source: "https://www.mynewsdesk.com/se/gpbullhound/pressreleases/gp-bullhound-advises-bitcoin-global-technology-leader-kncminer-on-15m-series-b-investment-round-1113058", date: "2026-12-22" },
+    began: { place: "stockholm", says: "Founded in Stockholm, Sweden, in 2013.", source: "https://www.mynewsdesk.com/se/gpbullhound/pressreleases/gp-bullhound-advises-bitcoin-global-technology-leader-kncminer-on-15m-series-b-investment-round-1113058", date: "2026-12-22" },
   },
   ozcoin: {
     began: { place: "australia", says: "Announced in 2011 as a new Australian pool.", source: "https://bitcointalk.org/index.php?topic=14085.0", date: "2026-12-22" },
