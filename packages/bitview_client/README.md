@@ -71,6 +71,20 @@ print(csv)
 `date` is served at `day1` and longer periods; `timestamp` (Unix seconds) also
 at `height` and at periods shorter than a day.
 
+The server works numbers out too, so a record, an average, a count or a ratio
+takes one small answer instead of every day's value. `compute_series` takes a
+[formula](https://bitview.space/api/#tag/series/GET/api/series/compute) over series names: `argmax` is the
+highest value and its day, `mean(price_close)` an average, `market_cap / realized_cap`
+a ratio for every day.
+
+```python
+# The day of 2024 whose transactions paid the most fees, and how much, in BTC.
+record = client.compute_series(
+    formula="argmax(fees)", index="day1", start="2024-01-01", end="2025-01-01"
+)
+# {'value': 1257.71544525, 'row': 5588, 'date': '2024-04-20'}
+```
+
 Every answer also has `indexes()`, `items()` and `to_dict()`, iterates as
 `(position, value)` pairs, and converts with `to_pandas()` or `to_polars()`.
 `client.index_to_date(index, i)` and `client.date_to_index(index, date)` turn a

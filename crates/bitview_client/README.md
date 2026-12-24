@@ -43,6 +43,28 @@ fn main() -> bitview_client::Result<()> {
 }
 ```
 
+## One number from many
+
+The server works numbers out too, so a record, an average, a count or a ratio
+takes one small answer instead of every day's value. `compute_series` takes a
+[formula](https://bitview.space/api/#tag/series/GET/api/series/compute) over series names: `argmax` is the
+highest value and its day, `mean(price_close)` an average, `market_cap / realized_cap`
+a ratio for every day.
+
+```rust,ignore
+use bitview_client::{Date, Index};
+
+// The day of 2024 whose transactions paid the most fees, and how much, in BTC.
+let record = client.compute_series(
+    "argmax(fees)",
+    Some(Index::Day1),
+    Some(Date::new(2024, 1, 1).into()),
+    Some(Date::new(2025, 1, 1).into()),
+    None,
+)?;
+// {"value": 1257.71544525, "row": 5588, "date": "2024-04-20"}
+```
+
 ## Missing and undefined values
 
 A value is `None` where it is missing (mostly a period before the first block) or

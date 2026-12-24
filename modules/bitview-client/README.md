@@ -78,6 +78,23 @@ const csv = await client.getSeriesBulk({
 `date` is served at `day1` and longer periods; `timestamp` (Unix seconds) also
 at `height` and at periods shorter than a day.
 
+The server works numbers out too, so a record, an average, a count or a ratio
+takes one small answer instead of every day's value. `computeSeries` takes a
+[formula](https://bitview.space/api/#tag/series/GET/api/series/compute) over series names: `argmax` is the
+highest value and its day, `mean(price_close)` an average, `market_cap / realized_cap`
+a ratio for every day.
+
+```javascript
+// The day of 2024 whose transactions paid the most fees, and how much, in BTC.
+const record = await client.computeSeries({
+  formula: 'argmax(fees)',
+  index: 'day1',
+  start: '2024-01-01',
+  end: '2025-01-01',
+});
+// { value: 1257.71544525, row: 5588, date: '2024-04-20' }
+```
+
 Every answer also has `indexes()`, `entries()` and `toMap()`, and iterates as
 `[position, value]` pairs. `client.indexToDate(index, i)` and
 `client.dateToIndex(index, date)` turn a position into a date and back.

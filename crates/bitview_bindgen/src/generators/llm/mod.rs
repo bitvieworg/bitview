@@ -26,7 +26,7 @@ const ACCESS: &str = "Free and read-only, with no API key.";
 /// What anyone may do with the data and the code, in one line; the terms page says it in full.
 const LICENSES: &str = "Data and charts: CC BY 4.0; republishing charts or substantial data needs credit to \"Bitview (bitview.space)\", quoting a few numbers doesn't. Code: MIT.";
 /// The series flow, written once: each step and the operations it calls.
-const SERIES_FLOW: [(&str, &[&str]); 3] = [
+const SERIES_FLOW: [(&str, &[&str]); 4] = [
     (
         "search by meaning with plain words; the first returns series ids, the second each one's meaning, latest value and unit too",
         &["search_series", "search_series_latest"],
@@ -38,6 +38,10 @@ const SERIES_FLOW: [(&str, &[&str]); 3] = [
     (
         "pick one of those indexes and fetch its rows (`start` inclusive, `end` exclusive), of one or several comma-separated series: as a table, each row with its date, what the values measure and which row isn't over yet beside them; or the values alone, the latest alone, or several series' values",
         &["get_series_table", "get_series", "get_series_latest", "get_series_bulk"],
+    ),
+    (
+        "when the question is one number worked out from many rows (a record and its day, an average, a count, a ratio), send the formula and get the number alone: `formula=argmax(fees)` with `index=day1` answers the day whose transactions paid the most fees, and how much",
+        &["compute_series"],
     ),
 ];
 const SERIES_RULE: &str = "Never invent a series id: only ids the API returned exist.";
