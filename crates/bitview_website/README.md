@@ -70,6 +70,20 @@ let website_router = router(false, None, async |_, _| Said::PLAIN);
 let app = your_api_router.merge(website_router);
 ```
 
+## The crates the site is packed in
+
+crates.io takes no crate over 10 MB, so the site's pictures and films (`.bin`, `.jpg`, `.png`, `.webp`) are packed in
+crates of their own, `bitview_website_media_1` and on, and everything else in this one. The first character of a file's
+name says which: each crate's `include` names its range, and the last one's takes all that is left. A new page's files
+find their crate by themselves. All these crates have the same `website` link to the one folder, so nothing is there
+twice, and `build.rs` embeds what is in all of them: the same files from the repository and from crates.io.
+
+The build fails, naming the file or the crate, when a file is in no crate or in two, and when a crate carries over
+9,700,000 bytes. A full crate hands over part of its range: change it in its `include` and in the one that has room, or
+add a crate, a copy of the last (its `Cargo.toml`, `src/lib.rs` and link), named in the root `Cargo.toml`, in this
+crate's and in `build.rs`. No file moves. This crate asks for exactly its own version of them, so a release never meets
+the ranges of another. A single file over that size fits no crate: it has to be cut.
+
 ## Standalone Server
 
 See the `website` example for a standalone server: the router served on port 3110, or 3111 if that is taken, with none of the daemon's middleware.

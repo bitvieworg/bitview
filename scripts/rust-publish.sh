@@ -124,6 +124,10 @@ publish_allow_dirty() {
     done
 }
 
+# (The pictures and films it embeds first, through the same symlinks.)
+for media in crates/bitview_website_media_*; do
+    publish_allow_dirty "${media##*/}"
+done
 publish_allow_dirty bitview_website
 
 publish_release_selection "Rust workspace" --workspace --exclude bitviewd

@@ -6,10 +6,8 @@ edition.workspace = true
 license.workspace = true
 homepage.workspace = true
 repository.workspace = true
-# (The underscored drafts stay out of the published crate; nothing served links to them.)
-# (So do the films, `.bin`, and the release cards: crates.io refuses a crate over 10 MB. A page without its film shows its
-# still picture; the cards are only ever named at bitview.space.)
-include = ["build.rs", "src/**/*", "website/**/*", "!website/_city/**", "!website/_wallets/**", "!website/**/*.bin", "!website/assets/cards/**", "Cargo.toml", "README.md"]
+# (Its pictures and films are in the bitview_website_media crates: README.md, "The crates the site is packed in".)
+include = ["build.rs", "src/**/*", "website/**/*", "!website/**/*.bin", "!website/**/*.jpg", "!website/**/*.png", "!website/**/*.webp", "Cargo.toml", "README.md"]
 
 [dependencies]
 axum = { workspace = true }
@@ -23,8 +21,16 @@ sha2 = { workspace = true }
 tracing = { workspace = true }
 
 [build-dependencies]
+bitview_website_media_1 = { workspace = true }
+bitview_website_media_2 = { workspace = true }
+bitview_website_media_3 = { workspace = true }
+bitview_website_media_4 = { workspace = true }
 flate2 = { workspace = true }
 
 [dev-dependencies]
 # The example's server: a multi-thread runtime.
 tokio = { workspace = true, features = ["macros", "net", "rt-multi-thread"] }
+
+# build.rs alone uses them, which cargo machete doesn't read.
+[package.metadata.cargo-machete]
+ignored = ["bitview_website_media_1", "bitview_website_media_2", "bitview_website_media_3", "bitview_website_media_4"]
