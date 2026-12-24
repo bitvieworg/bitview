@@ -11,7 +11,7 @@ use crate::Snapshot;
 pub struct Row {
     /// Its end, in minutes since 1970.
     pub minute: u32,
-    /// The seconds from that end to the look it was taken at.
+    /// The seconds from that end to its writing, up to one after the look it tells.
     pub late: u32,
     pub unseen: u32,
     pub changes: Option<Changes>,

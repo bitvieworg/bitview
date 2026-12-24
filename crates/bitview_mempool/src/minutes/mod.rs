@@ -73,6 +73,7 @@ struct Place {
 
 /// A file being written, the queue its last row left, and what changed since.
 struct Open {
+    path: PathBuf,
     file: File,
     day: u32,
     queue: Table,
@@ -229,6 +230,8 @@ impl Minutes {
         let Place { dir, observer, bitview, exit } = self.place.as_ref().expect("a place to write");
         let day = minute / MINUTES_A_DAY;
         let late = *now - minute * 60;
+        // Deleted meanwhile, as people may: what follows goes in another file.
+        self.open.take_if(|open| !open.path.exists());
         if let Some(open) = &mut self.open {
             let mut changes = std::mem::take(&mut open.changes);
             let mut moved = queue.clone();
@@ -281,7 +284,7 @@ impl Minutes {
             return Err(error.into());
         }
         info!("The queue is recorded each minute in {}", path.display());
-        self.open = Some(Open { file, day, queue, changes: Changes::default(), unseen: 0 });
+        self.open = Some(Open { path, file, day, queue, changes: Changes::default(), unseen: 0 });
         Ok(())
     }
 }
