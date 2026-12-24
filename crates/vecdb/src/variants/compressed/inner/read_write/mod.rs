@@ -1,7 +1,7 @@
 use std::{marker::PhantomData, sync::Arc};
 
 use parking_lot::RwLock;
-use rawdb::Region;
+use rawdb::{Region, TAIL_BYTES};
 
 use super::{
     super::sources::CompressedMmapSource, CompressionStrategy, PAGES_PER_BLOCK, Pages,
@@ -54,6 +54,7 @@ where
 
     fn import_strict_with(mut options: ImportOptions) -> Result<Self> {
         const { assert!(Self::PER_PAGE > 0, "compressed values must fit in one page") };
+        const { assert!(Self::TAIL_ROWS > 0, "a compressed value must fit in a tail") };
         options.version = options.version + VERSION;
         let db = options.db;
         let name = options.name;
@@ -61,7 +62,7 @@ where
         let cache = C::create()?;
         let base = ReadWriteBaseVec::import(options, S::FORMAT)?;
 
-        let pages = Pages::import(
+        let mut pages = Pages::import(
             db,
             &Self::pages_region_name_with(name),
             I::INITIAL_CAPACITY.div_ceil(Self::PER_PAGE),
@@ -78,6 +79,9 @@ where
             });
         }
 
+        let paged = pages.paged_len(Self::PER_PAGE, Self::SIZE_OF_T);
+        pages.tail_rows = base.region.open_tail(paged as u64) / Self::SIZE_OF_T;
+
         let mut this = Self {
             base,
             cache,
@@ -88,6 +92,12 @@ where
         let len = this.real_stored_len();
         this.base.previous_stored_len = len;
         this.base.stored_len.set(len);
+
+        // A tail this release wouldn't have kept goes to the pages now: its column may not get a row
+        // for weeks, and until then a release that doesn't know tails would find it short.
+        if len > paged {
+            this.write_slice_inner(&[], S::compress_chunk)?;
+        }
 
         Ok(this)
     }
@@ -106,6 +116,8 @@ where
     }
 
     pub const PER_PAGE: usize = COMPRESSED_PAGE_SIZE / size_of::<T>();
+    /// Rows a tail can hold.
+    const TAIL_ROWS: usize = TAIL_BYTES / size_of::<T>();
     /// Pages compressed together: the strategy's chunk size, within one page block.
     const PAGES_PER_CHUNK: usize = {
         let pages = S::MAX_UNCOMPRESSED_CHUNK_SIZE / COMPRESSED_PAGE_SIZE;
@@ -128,10 +140,12 @@ where
         if from >= to || from / Self::PER_PAGE == (to - 1) / Self::PER_PAGE {
             return true;
         }
-        let Some((offset, len)) = Pages::read(pages).stored_byte_range(from, to, Self::PER_PAGE)
-        else {
+        let pages = Pages::read(pages);
+        let to = to.min(pages.paged_len(Self::PER_PAGE, size_of::<T>()));
+        let Some((offset, len)) = pages.stored_byte_range(from, to, Self::PER_PAGE) else {
             return true;
         };
+        drop(pages);
         region.prefers_mmap(offset, len)
     }
     fn pages_region_name(&self) -> String {
@@ -139,7 +153,8 @@ where
     }
     /// Rewrites the region from `at` and publishes the matching page table and length with it.
     /// Readers take the pages before the region, so they pair old bytes with the old layout or
-    /// new bytes with the new.
+    /// new bytes with the new. The tail's rows are among the new bytes: it is emptied, and last, as
+    /// a stop before that leaves a tail whose mark no longer fits the pages.
     fn publish(
         &mut self,
         at: usize,
@@ -151,6 +166,10 @@ where
         self.base.region.truncate_write(at, bytes)?;
         update_pages(&mut pages)?;
         pages.flush()?;
+        if pages.tail_rows > 0 {
+            self.base.region.write_tail(0, 0, &[]);
+            pages.tail_rows = 0;
+        }
         self.base.stored_len.set(stored_len);
         drop(pages);
         self.base.write_header_if_needed()?;

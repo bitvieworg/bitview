@@ -119,6 +119,7 @@ where
         to: usize,
     ) -> Self {
         Self::with_bytes(
+            region,
             pages,
             || Buffered {
                 _region_lock: region.read_lock(),

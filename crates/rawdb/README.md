@@ -38,9 +38,12 @@ rawdb relies on **sparse file** support. Files grow via `set_len()` which create
 
 ## Durability
 
-Each database directory contains a `data` file and a `regions` metadata file.
+Each database directory contains a `data` file, a `regions` metadata file and a `tails` file.
 Metadata uses fixed 4 KiB slots containing each region's ID, offset, length,
 and capacity. These slots are not guaranteed atomic disk writes.
+`tails` holds up to 496 bytes beside each region (`Region::write_tail`), those of every fourth
+region side by side: small appends to many regions then share a few pages. The region's owner moves them into the region.
+A directory copied without it lacks those bytes.
 
 Writes go to the shared file mapping, with two exceptions on macOS, where dirtying a cached page costs far more
 than the I/O. Indexed batch writes (`Region::write_indexed`) are patched in page-aligned buffers on a few threads

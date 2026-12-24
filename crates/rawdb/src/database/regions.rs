@@ -53,6 +53,7 @@ impl Regions {
     ) -> Result<Vec<(usize, Region)>> {
         let data_len = db.file_len();
         let slots = self.metadata.slots();
+        db.inner.tails.reserve(slots.len())?;
         self.by_id.reserve(slots.len());
         let mut imported = Vec::with_capacity(slots.len());
         for (index, meta) in slots.enumerate() {
@@ -116,10 +117,13 @@ impl Regions {
         let region = Region::new(db, index, meta);
 
         self.metadata.reserve(index + 1)?;
+        db.inner.tails.reserve(index + 1)?;
 
         // Reserve succeeded before committing any change to the vacancy index.
         self.free_indexes.pop();
         self.by_id.insert(id, region.clone());
+        // What an earlier region of this number left, whichever release removed it.
+        region.empty_tail(db);
 
         self.metadata.write(index, &region.meta());
 
