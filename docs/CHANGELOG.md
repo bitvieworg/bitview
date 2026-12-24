@@ -100,6 +100,9 @@ All notable changes to Bitview will be documented in this file.
 - Miners, Sponsors and Never keep their charts' lettering on machines without Arial, Menlo or Trebuchet.
 - When a proxy answers with an error page of its own, a page says the status ("HTTP 502"), no longer that page's source.
   The JavaScript client does the same for whoever uses it.
+- Globe is rebuilt around where each mining pool was founded: one Earth with a pin for each hundredth of the blocks, a line of
+  years from now back to 2009, and under it the newest block, China and America month by month, and the largest pools ever.
+  Its old addresses lead on. Gone: the pins at pools' head offices and the list of every pool.
 
 ### API
 

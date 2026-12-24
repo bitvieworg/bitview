@@ -11,17 +11,31 @@
     <!-- /launch -->
     <!-- modules -->
     <link rel="modulepreload" fetchpriority="low" href="/assets/read.js" />
-    <link rel="modulepreload" fetchpriority="low" href="/assets/pools/places.js" />
-    <link rel="modulepreload" fetchpriority="low" href="/globe/earth.js" />
-    <link rel="modulepreload" fetchpriority="low" href="/globe/heaps.js" />
+    <link rel="modulepreload" fetchpriority="low" href="/globe/ban.js" />
+    <link rel="modulepreload" fetchpriority="low" href="/globe/cards.js" />
+    <link rel="modulepreload" fetchpriority="low" href="/globe/colours.js" />
+    <link rel="modulepreload" fetchpriority="low" href="/globe/data.js" />
+    <link rel="modulepreload" fetchpriority="low" href="/globe/day.js" />
+    <link rel="modulepreload" fetchpriority="low" href="/globe/earned.js" />
+    <link rel="modulepreload" fetchpriority="low" href="/globe/few.js" />
     <link rel="modulepreload" fetchpriority="low" href="/globe/inks.js" />
-    <link rel="modulepreload" fetchpriority="low" href="/globe/months.js" />
-    <link rel="modulepreload" fetchpriority="low" href="/globe/pools.js" />
-    <link rel="modulepreload" fetchpriority="low" href="/globe/reading.js" />
+    <link rel="modulepreload" fetchpriority="low" href="/globe/light.js" />
+    <link rel="modulepreload" fetchpriority="low" href="/globe/lives.js" />
+    <link rel="modulepreload" fetchpriority="low" href="/globe/pins.js" />
+    <link rel="modulepreload" fetchpriority="low" href="/globe/near.js" />
+    <link rel="modulepreload" fetchpriority="low" href="/globe/plate.js" />
     <link rel="modulepreload" fetchpriority="low" href="/globe/scene.js" />
+    <link rel="modulepreload" fetchpriority="low" href="/globe/shores.js" />
     <link rel="modulepreload" fetchpriority="low" href="/globe/words.js" />
-    <link rel="modulepreload" fetchpriority="low" href="/modules/bitview-motion/physics.js" />
+    <link rel="modulepreload" fetchpriority="low" href="/assets/pools/places.js" />
+    <link rel="modulepreload" fetchpriority="low" href="/globe/years.js" />
+    <link rel="modulepreload" fetchpriority="low" href="/globe/earth.js" />
+    <link rel="modulepreload" fetchpriority="low" href="/globe/relief.js" />
+    <link rel="modulepreload" fetchpriority="low" href="/modules/bitview-client/core.js" />
     <link rel="modulepreload" fetchpriority="low" href="/modules/bitview-motion/reduced.js" />
+    <link rel="modulepreload" fetchpriority="low" href="/modules/bitview-motion/physics.js" />
+    <link rel="modulepreload" fetchpriority="low" href="/globe/countries.js" />
+    <link rel="modulepreload" fetchpriority="low" href="/globe/stands.js" />
     <link rel="modulepreload" fetchpriority="low" href="/modules/bitview-motion/clock.js" />
     <!-- /modules -->
     <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
@@ -29,11 +43,11 @@
     <!-- (What the server writes for each address, the page's and each section's, from page-info.json.gz, which scripts/home.mjs writes from these and the page's headings.) -->
     <!-- page-info-head -->
     <title>Globe · Bitview</title>
-    <meta name="description" content="Where Bitcoin's mining pools say they are: a pin for each block found, live on a globe, where the same pools began, and how that has moved since 2009." />
+    <meta name="description" content="Where Bitcoin's mining pools were founded: a pin on one globe for each hundredth of the blocks, year by year since 2009, and which pool found the newest." />
     <link rel="canonical" href="https://bitview.space/globe/" />
     <meta property="og:url" content="https://bitview.space/globe/" />
     <meta property="og:title" content="Globe · Bitview" />
-    <meta property="og:description" content="Where Bitcoin's mining pools say they are: a pin for each block found, live on a globe, where the same pools began, and how that has moved since 2009." />
+    <meta property="og:description" content="Where Bitcoin's mining pools were founded: a pin on one globe for each hundredth of the blocks, year by year since 2009, and which pool found the newest." />
     <!-- /page-info-head -->
     <meta name="color-scheme" content="light dark" />
     <meta name="theme-color" media="(prefers-color-scheme: light)" content="#dbe1dd" />
@@ -44,16 +58,12 @@
     <meta property="og:image:width" content="1200" />
     <meta property="og:image:height" content="630" />
     <meta property="og:image:type" content="image/jpeg" />
-    <meta property="og:image:alt" content="Globe: a pin for each block of the week on a globe, at the head office its mining pool names" />
+    <meta property="og:image:alt" content="Globe: a pin for each hundredth of the week's blocks, over the country whose mining pools found them" />
     <meta name="twitter:card" content="summary_large_image" />
     <link rel="icon" type="image/svg+xml" href="/assets/favicon/favicon.svg" />
     <link rel="preload" href="/assets/fonts/Archivo.globe.woff2" as="font" type="font/woff2" crossorigin />
+    <link rel="preload" href="/globe/earth.webp" as="image" type="image/webp" />
     <style>
-      /* motion curves */
-      :root {
-        --ease-out: cubic-bezier(0.23, 1, 0.32, 1);
-      }
-      /* /motion curves */
       /* craft rules */
       /* Written into every page by home.mjs: headings balance their lines and text pretties its last, so no one-word last
          lines (zero specificity, a page's own text-wrap wins); digits are equal width, so a number that changes never
@@ -340,69 +350,33 @@
         color-scheme: light dark;
         --ground: light-dark(#dbe1dd, #0c1211);
         --ink: light-dark(#14201f, #e6ece7);
-        --soft: light-dark(#4b5a58, #9db0ab);
-        --rule: light-dark(#b7c2bd, #2a3735);
-        /* The globe's: chalk for its names, stems pale over it and dark (lying) over the page, a pin's head and its edge. */
-        --sea: light-dark(#263a42, #1b2a30);
-        --land: light-dark(#4c656d, #364a52);
-        --lit: light-dark(#809a9f, #5f7980);
-        --line: light-dark(#38505a, #26383f);
-        --chalk: #f1f5ee;
-        --stem: light-dark(#dfe7e2b0, #c9d4d090);
-        --lying: light-dark(#5a6b6999, #7f928e99);
-        --pin: light-dark(#f7820f, #f98a1c);
-        --edge: light-dark(#8a3d00, #6e3000);
-        --side: 16px;
-        --left: max(var(--side), env(safe-area-inset-left));
-        --right: max(var(--side), env(safe-area-inset-right));
-        @media (min-width: 900px) {
-          --side: 32px;
-        }
-        @media (prefers-contrast: more) {
-          --soft: light-dark(#2c3938, #c3d1cd);
-          --rule: light-dark(#7f8f89, #5d6f6b);
-          --lying: light-dark(#3d4c4a, #a5b5b1);
-          --stem: light-dark(#f1f5ee, #e6ece7);
-          --line: light-dark(#1b2a30, #0c1211);
-        }
-      }
-
-      /* (What follows the period is written in one go: the browser's own anchoring would move the reader a second time, beside reading.js.) */
-      html {
-        overflow-anchor: none;
-        background: var(--ground);
-        -webkit-text-size-adjust: 100%;
+        /* The globe's: chalk for its names, on a soft dark (halo), and its pins' stems; the last screen's stem is the post. Its sea, land and light are in light.js. */
+        --chalk: #f7f8f0;
+        --halo: light-dark(#052c3c, #020d14);
+        --stem: light-dark(#fff6e2c0, #f0e4cda8);
+        --post: light-dark(#a08a5c, #f0e4cd);
+        --left: max(16px, env(safe-area-inset-left));
+        --right: max(16px, env(safe-area-inset-right));
+        /* With larger text, how far the pictures' own letters are held back (inks.js). */
+        --held: 1;
       }
       * {
         box-sizing: border-box;
         margin: 0;
       }
+      html {
+        background: var(--ground);
+        -webkit-text-size-adjust: 100%;
+      }
       body {
         color: var(--ink);
-        font:
-          450 16px/1.45 Archivo,
-          "Archivo Fallback",
-          sans-serif;
+        font: 450 16px/1.45 Archivo, "Archivo Fallback", sans-serif;
+        font-variant-numeric: tabular-nums;
         overflow-x: clip;
       }
-      h1,
-      h2,
-      h3,
-      h4,
-      .title {
+      h2, h3 {
         font-stretch: 86%;
-        line-height: 1.08;
-      }
-      h1,
-      h2,
-      .title {
-        font-weight: 480;
-        letter-spacing: -0.02em;
-      }
-      h3,
-      h4 {
-        font-weight: 600;
-        letter-spacing: -0.01em;
+        text-wrap: balance;
       }
       a {
         color: inherit;
@@ -414,27 +388,47 @@
         background: none;
         border: 0;
         padding: 0;
+        text-align: inherit;
         cursor: pointer;
+        user-select: none;
+        -webkit-user-select: none;
       }
       :focus-visible {
-        outline: 2px solid var(--ink);
+        outline: 2px solid currentColor;
         outline-offset: 2px;
       }
-      main {
-        position: relative;
+      [hidden] {
+        display: none !important;
+      }
+      .ruler {
+        position: absolute;
+        top: 0;
+        width: 0;
+        height: 1em;
+        font-size: 100px;
+        visibility: hidden;
+      }
+      canvas {
+        display: block;
+        width: 100%;
+        height: 100%;
       }
 
-      /* A scene is one screen with a globe: a sentence, and the globe running off the screen with its numbers written on it. */
-      .scene {
+      /* The first screen: a sentence, and the Earth running off the screen with its numbers and its years written on it. */
+      .world {
         display: grid;
-        height: 100svh;
-        min-height: 480px;
+        min-height: max(480px, 100svh);
+        overflow-x: clip;
         padding: 0 var(--right) 0 var(--left);
-        --body: clamp(15px, 1.9vw, 19px);
-        grid-template: "top" 48px "say" auto "stage" 1fr / minmax(0, 1fr);
-        h1,
-        h2 {
+        grid-template: "top" minmax(54px, auto) "say" auto "stage" 1fr / minmax(0, 1fr);
+        --body: clamp(16px, 1.9vw, 21px);
+        h1 {
           font-size: min(8.4cqi, 6svh);
+          font-stretch: 86%;
+          font-weight: 480;
+          line-height: 1.08;
+          letter-spacing: -0.02em;
+          text-wrap: balance;
           @media (min-width: 560px) {
             font-size: min(5.4cqi, 6svh);
           }
@@ -455,70 +449,76 @@
           height: 22px;
         }
       }
+      /* Who found the newest block, at once; pressed, it goes to the clock of the day. */
+      .fresh {
+        grid-area: top;
+        justify-self: end;
+        align-self: center;
+        max-width: 60%;
+        min-height: 44px;
+        font-size: 15px;
+        line-height: 1.3;
+        text-decoration: none;
+        small {
+          display: block;
+          font-size: 13px;
+          text-align: right;
+        }
+        span {
+          display: flex;
+          align-items: center;
+          gap: 7px;
+        }
+      }
+      .fresh span::before, .tally li::before, .strip button::before, .pic .earned span::before {
+        width: 12px;
+        height: 12px;
+        border-radius: 50%;
+        background: radial-gradient(circle at 36% 32%, #fff8, #fff0 40%), linear-gradient(135deg, var(--paint) 40%, var(--deep));
+        content: "";
+      }
       .say {
         grid-area: say;
         container-type: inline-size;
       }
-      .status {
-        height: 1.45em;
+      .line {
+        display: grid;
+        > *, &::after {
+          grid-area: 1 / 1;
+        }
+        &::after {
+          visibility: hidden;
+          content: attr(data-room) / "";
+        }
         margin-top: 6px;
         font-size: var(--body);
-        line-height: 1.45;
-        color: var(--soft);
-        white-space: nowrap;
-        /* On the narrowest screens (320 px) the second globe's sentence takes two lines. */
-        @media (width < 344px) {
-          #where-they-began & {
-            height: auto;
-            white-space: normal;
-          }
-        }
-      }
-      /* The period is a word of the sentence: pressed, it opens the device's own list. Its padding is room for a finger, taken back by the margin. */
-      #period {
-        appearance: none;
-        field-sizing: content;
-        margin: -11px 0;
-        padding: 11px 1.1em 11px 0;
-        border: 0;
-        border-radius: 0;
-        color: var(--ink);
-        font: inherit;
-        font-weight: 700;
-        cursor: pointer;
-        text-decoration: underline;
-        text-decoration-thickness: 2px;
-        text-underline-offset: 4px;
-        background: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 12 12'%3E%3Cpath d='M2 4l4 4 4-4' fill='none' stroke='%23788a86' stroke-width='2.2'/%3E%3C/svg%3E")
-          right center / 0.8em no-repeat;
-        &[hidden] {
-          display: none;
-        }
+        line-height: 1.4;
+        text-wrap: pretty;
       }
       .stage {
         grid-area: stage;
         position: relative;
         isolation: isolate;
-        min-height: 0;
-        margin: 14px calc(-1 * var(--right)) 0 calc(-1 * var(--left));
+        /* (With large text the screen grows, and the globe keeps its room.) */
+        min-height: min(330px, 48svh);
+        margin: 2px calc(-1 * var(--right)) 0 calc(-1 * var(--left));
         touch-action: pan-y;
         cursor: grab;
-        /* (A finger that rests before it drags turns the globe: with nothing to select, iOS marks no words around it.) */
-        -webkit-user-select: none;
         user-select: none;
+        -webkit-user-select: none;
         &:active {
           cursor: grabbing;
         }
         canvas {
           position: absolute;
-          inset: 0;
+          inset: -24px 0 0;
           z-index: -1;
           width: 100%;
-          height: 100%;
+          height: calc(100% + 24px);
           outline: none;
         }
       }
-      /* What the globe can't show where it is now, in the lettering of its own names (--name: their size): the share with no place on the left, a country round the back on the right. Two spots that never move. */
+      /* What the globe can't show where it is now, in the lettering of its own names (--name: their size). Two spots that never move. */
       .labels {
         position: absolute;
         inset: auto 0 0;
@@ -527,23 +527,21 @@
         justify-content: space-between;
         align-items: end;
         gap: 6px 10px;
-        padding: 0 var(--right) max(12px, env(safe-area-inset-bottom)) var(--left);
+        padding: 0 var(--right) 12px var(--left);
         color: var(--chalk);
+        text-shadow: 0 0 0.3em var(--halo), 0 0 0.3em var(--halo), 0 0 0.7em var(--halo);
         pointer-events: none;
       }
       .label {
-        grid-area: 1 / 1;
+        grid-column: 2;
         display: flex;
         flex-direction: column-reverse;
         min-height: 44px;
-        color: inherit;
         font-weight: 640;
-        text-align: left;
-        text-decoration: none;
         pointer-events: auto;
         b {
           font-weight: 560;
-          font-size: calc(var(--name) * 2.5);
+          font-size: calc(var(--name) * 2.5 * var(--held));
           line-height: 0.95;
         }
         span {
@@ -551,11 +549,9 @@
           align-items: center;
           gap: 0.5em;
           min-height: 1.75em;
-          font-size: var(--name);
-          line-height: 1;
-          letter-spacing: 0.13em;
-          text-transform: uppercase;
-          white-space: nowrap;
+          font-size: calc(var(--name) * var(--held));
+          line-height: 1.15;
+          white-space: pre-line;
         }
         svg {
           width: 1.75em;
@@ -563,514 +559,939 @@
           fill: none;
           stroke: currentColor;
           stroke-width: 2.2;
+          stroke-linecap: round;
+        }
+        em {
+          display: flex;
+        }
+        em, i {
+          font-style: normal;
+        }
+        i {
+          position: relative;
+          display: inline-block;
+          padding-left: 1.35em;
+        }
+        i::before {
+          position: absolute;
+          top: 50%;
+          left: 0;
+          translate: 0 -50%;
+          width: 0.85em;
+          height: 0.85em;
+          border-radius: 50%;
+          background: radial-gradient(circle at 36% 32%, #fffb, #fff0 34%), radial-gradient(circle at 36% 32%, var(--paint) 34%, var(--deep));
+          content: "";
+        }
+        &.rest {
+          grid-area: 1 / 1;
         }
         &[data-side=""] {
-          visibility: hidden;
+          display: none;
         }
         &[data-side="left"] svg {
           rotate: 180deg;
         }
-        &[data-side="down"] svg {
-          rotate: 90deg;
-        }
-        @media (hover: hover) {
-          &:is(a, button):hover span {
-            text-decoration: underline;
-            text-underline-offset: 3px;
+      }
+      .years {
+        position: absolute;
+        inset: auto 0 0;
+        height: calc(56px + env(safe-area-inset-bottom));
+        padding: 0 calc(var(--right) + 14px) 0 calc(var(--left) + 14px);
+        color: var(--chalk);
+        touch-action: pan-y;
+        cursor: ew-resize;
+        outline-offset: -3px;
+        -webkit-tap-highlight-color: transparent;
+      }
+      .rail {
+        position: relative;
+        height: 2px;
+        margin-top: 18px;
+        border-radius: 1px;
+        background: #f7f8f0a0;
+        i {
+          position: absolute;
+          top: -4px;
+          display: flex;
+          justify-content: center;
+          width: 0;
+          height: 10px;
+          padding-top: 21px;
+          font-size: calc(15px * var(--held));
+          font-style: normal;
+          font-weight: 560;
+          line-height: 1;
+          text-shadow: 0 0 3px var(--halo), 0 0 3px var(--halo), 0 0 7px var(--halo);
+          &::before {
+            position: absolute;
+            top: 0;
+            left: -0.75px;
+            width: 1.5px;
+            height: 10px;
+            background: #f7f8f0a0;
+            content: "";
           }
         }
+        i {
+          transition: color 0.15s, text-shadow 0.15s;
+          &.near {
+            color: #0000;
+            text-shadow: none;
+          }
+        }
+        b::after {
+          position: absolute;
+          top: 30px;
+          left: 50%;
+          translate: -50%;
+          font-size: calc(15px * var(--held));
+          font-weight: 700;
+          line-height: 1;
+          text-shadow: 0 0 3px var(--halo), 0 0 3px var(--halo), 0 0 7px var(--halo);
+          content: attr(data-year);
+        }
+        /* The year under the finger, large, over the labels while it moves. */
+        output {
+          position: absolute;
+          left: clamp(0.95em, var(--at), 100% - 0.95em);
+          bottom: calc(var(--name) * 4.2 + 40px);
+          translate: -50%;
+          font-size: calc(clamp(56px, 19cqi, 92px) * var(--held));
+          font-stretch: 86%;
+          font-weight: 540;
+          line-height: 1;
+          letter-spacing: -0.03em;
+          text-shadow: 0 0 14px var(--halo), 0 0 30px var(--halo);
+          opacity: 0;
+          transition: opacity 0.3s 0.25s;
+          pointer-events: none;
+        }
+        b {
+          position: absolute;
+          top: -13px;
+          left: var(--at);
+          width: 28px;
+          height: 28px;
+          margin-left: -14px;
+          border-radius: 50%;
+          background: var(--chalk);
+          box-shadow: 0 2px 6px #02101a90;
+        }
       }
-      button.label {
-        grid-area: 1 / 2;
+      /* Where the globe is narrower than the line, the line has deep sea of its own: chalk can't be read on the page. */
+      .years[data-strip] {
+        background: var(--halo);
+      }
+      .years[data-moving] output {
+        opacity: 1;
+        transition: opacity 0.1s;
+      }
+      .again {
+        height: 44px;
+        font-weight: 700;
+        text-decoration: underline;
       }
       /* Wider than tall: the words on one side, the globe on the other, from edge to edge. */
       @media (min-aspect-ratio: 5/4) and (min-width: 560px) {
-        .scene {
-          --body: clamp(14px, 1.3vw, 28px);
-          min-height: 240px;
+        .world {
+          --body: clamp(16px, 1.3vw, 28px);
+          min-height: 100svh;
           column-gap: clamp(12px, 3vw, 64px);
-          grid-template: "top stage" 48px "say stage" 1fr / minmax(0, 40fr) minmax(0, 60fr);
-          h1,
-          h2 {
+          grid-template: "top stage" 54px "say stage" 1fr / minmax(0, 40fr) minmax(0, 60fr);
+          h1 {
             font-size: min(12.4cqi, 11svh);
           }
         }
         .stage {
+          min-height: 0;
           margin: 0 calc(-1 * var(--right)) 0 0;
         }
+        /* (Its foot is the labels': a window too low for both grows instead.) */
         .say {
-          padding-top: min(3svh, 28px);
+          padding: min(3svh, 28px) 0 88px;
         }
-        .status {
-          height: auto;
-          min-height: 2.9em;
+        /* What the globe can't show stands in the words' half, at its foot. */
+        .labels {
+          inset: auto calc(100% + clamp(12px, 3vw, 64px)) 0 auto;
+          width: calc((100% - var(--right)) * 2 / 3);
+          padding: 0 0 22px;
+          color: var(--ink);
+          text-shadow: none;
+          span {
+            white-space: pre;
+          }
+        }
+        .line {
           margin-top: min(3svh, 20px);
-          white-space: normal;
+        }
+        /* (The logo alone, where the newest block needs the room of its word.) */
+        @media (max-width: 760px) {
+          .brand {
+            font-size: 0;
+          }
+        }
+        /* A phone on its side. */
+        @media (max-height: 400px) {
+          .world {
+            --body: 14px;
+            grid-template-rows: 44px 1fr;
+            h1 {
+              font-size: 22px;
+            }
+          }
+          .say {
+            padding: 0 0 70px;
+          }
+          .line {
+            margin-top: 4px;
+            line-height: 1.35;
+          }
+          .labels {
+            padding-bottom: 8px;
+          }
         }
       }
 
+      /* A very small window: the sentence goes first, with the logo and the labels at the foot, then the line of years. */
+      @media (max-width: 559px) and (max-height: 400px) {
+        .world {
+          height: 100svh;
+          min-height: 0;
+          padding-top: 6px;
+          grid-template: "say" auto "stage" 1fr / minmax(0, 1fr);
+          h1 {
+            font-size: clamp(14px, 5.4cqi, 20px);
+          }
+        }
+        .brand, .fresh, .line, .labels {
+          display: none;
+        }
+        .stage {
+          min-height: 0;
+          margin-top: 4px;
+        }
+      }
+      @media (max-width: 559px) and (max-height: 200px) {
+        .years {
+          height: 0;
+          visibility: hidden;
+        }
+      }
+
+      /* Under the globe: two pictures from edge to edge, each with its words over it. */
       .part {
-        max-width: max(1240px, 62vw);
-        margin-inline: auto;
-        padding: clamp(40px, 12svh, 72px) var(--right) 0 var(--left);
-        h2,
-        .title {
+        --apart: 20px;
+        margin-top: clamp(56px, 11svh, 110px);
+        h2, > p, .told > p {
+          padding: 0 var(--right) 0 var(--left);
+        }
+        h2 {
           max-width: 17em;
-          font-size: 38px;
-        }
-        + .scene {
-          margin-top: 56px;
-        }
-        &:last-child {
-          padding-bottom: 88px;
-        }
-        @media (min-width: 900px) {
-          padding-top: clamp(56px, 14svh, 128px);
-          h2,
-          .title {
-            font-size: max(min(60px, 11svh), 3.2vw);
-          }
-          + .scene {
-            margin-top: 112px;
-          }
-        }
-      }
-      .lead {
-        max-width: 36em;
-        margin-top: 14px;
-        font-size: 17px;
-        + .lead {
-          margin-top: 12px;
-        }
-        @media (min-width: 900px) {
-          font-size: max(19px, 1vw);
-        }
-      }
-      /* A read that failed, and what can't be shown without it. */
-      .failed .needs {
-        display: none;
-      }
-      .message {
-        color: var(--soft);
-        &:not(:empty) {
-          margin-top: 14px;
-        }
-      }
-      .again {
-        height: 44px;
-        color: var(--ink);
-        font-weight: 700;
-        text-decoration: underline;
-        text-decoration-thickness: 2px;
-        text-underline-offset: 4px;
-      }
-
-      .split {
-        @media (min-width: 900px) {
-          display: grid;
-          grid-template-columns: 480px minmax(0, 1fr);
-          column-gap: 64px;
-          align-items: center;
-          h2 {
-            grid-column: 1 / 3;
-          }
-        }
-      }
-      .one {
-        display: block;
-        width: 100%;
-        max-height: 398px;
-        margin-top: 28px;
-        aspect-ratio: 350 / 290;
-        .wire {
-          fill: none;
-          stroke: var(--rule);
-        }
-        .machine {
-          fill: var(--soft);
-        }
-        .office {
-          fill: var(--ink);
-        }
-        .link {
-          stroke: var(--ink);
-          stroke-width: 2;
-        }
-        .stem {
-          stroke: var(--lying);
-          stroke-width: 4;
-        }
-        circle {
-          fill: var(--pin);
-          stroke: var(--edge);
-        }
-        text {
-          fill: var(--ink);
-          font-size: 16px;
-          font-weight: 700;
-        }
-        .on {
-          fill: var(--ground);
-        }
-      }
-
-      .heaps {
-        display: grid;
-        align-items: end;
-        gap: 30px 20px;
-        margin-top: 36px;
-        canvas {
-          display: block;
-        }
-        figcaption {
-          display: flex;
-          flex-wrap: wrap;
-          gap: 0 8px;
-          padding-top: 8px;
-          border-top: 2px solid var(--ink);
-          font-size: max(20px, 1.1vw);
-          font-stretch: 86%;
-          font-weight: 600;
+          font-size: clamp(27px, 7.9vw, 56px);
+          font-weight: 520;
           line-height: 1.05;
-          span:last-child {
-            color: var(--soft);
-          }
+          letter-spacing: -0.022em;
         }
-      }
-
-      /* A block just found comes in at the top while its pin rises, and the last row leaves; nothing outside the list moves. */
-      .latest {
-        --row: 68px;
-        max-width: 760px;
-        height: calc(5 * var(--row) + 2px);
-        margin-top: 24px;
-        padding: 0;
-        border-top: 2px solid var(--ink);
-        list-style: none;
-        overflow: clip;
-        li {
-          display: grid;
-          grid-template-columns: minmax(0, 1fr) auto;
-          gap: 0 16px;
-          align-content: center;
-          height: var(--row);
-          border-bottom: 1px solid var(--rule);
-          > * {
-            overflow: hidden;
-            text-overflow: ellipsis;
-            white-space: nowrap;
-          }
-          > :nth-child(even) {
-            text-align: right;
-          }
+        > p, .told > p {
+          max-width: 36em;
+          margin-top: 10px;
+          font-size: clamp(17px, 4.4vw, 21px);
+          line-height: 1.32;
+          text-wrap: pretty;
+        }
+        > .last {
+          max-width: 24em;
+          font-size: clamp(21px, 5.8vw, 34px);
+          font-weight: 520;
+          line-height: 1.25;
+        }
+        .names p, .names button {
+          font-size: calc(var(--name) * var(--held));
+          line-height: 1.33;
+          white-space: nowrap;
         }
         b {
-          font-size: 20px;
-          font-stretch: 86%;
-          font-weight: 600;
-          line-height: 1.15;
-          @media (min-width: 900px) {
-            font-size: 24px;
-          }
-        }
-        span {
-          color: var(--soft);
-          font-size: 15px;
-        }
-        .new {
-          @media (prefers-reduced-motion: no-preference) {
-            animation: join 0.7s var(--ease-out);
-          }
+          font-weight: 680;
         }
       }
-      @keyframes join {
-        from {
-          margin-top: calc(-1 * var(--row));
-          opacity: 0;
-        }
-      }
-      .behind {
-        min-height: 1.45em;
-        margin-top: 8px;
-        color: var(--soft);
-        font-size: 15px;
-      }
-      /* Where the words' side of the first screen has the room, the latest blocks stand there, under the title. */
-      @media (min-aspect-ratio: 5/4) and (min-width: 900px) and (min-height: 500px) {
-        #news {
+      /* The pictures between them, each with its words: over it, or beside it where the window is wider than tall. */
+      .pic {
+        position: relative;
+        height: clamp(400px, 66svh, 720px);
+        margin-top: var(--apart);
+        user-select: none;
+        -webkit-user-select: none;
+        -webkit-tap-highlight-color: transparent;
+        outline-offset: -3px;
+        canvas {
           position: absolute;
-          top: 0;
-          left: var(--left);
-          display: flex;
-          flex-direction: column;
-          justify-content: flex-end;
-          width: min(24em, (100vw - var(--left) - var(--right)) * 0.36);
-          height: 100svh;
-          margin: 0;
-          padding: 0 0 clamp(2px, 1svh, 14px);
-          font-size: clamp(14px, min(1.3vw, 2.4svh), 28px);
+          inset: 0;
+        }
+        .names p {
+          position: absolute;
+          translate: -50% -50%;
+          font-size: calc(15px * var(--held));
+          font-weight: 560;
+          line-height: 1.2;
           pointer-events: none;
-          .title {
-            font-size: 1.15em;
-            font-weight: 600;
-            letter-spacing: -0.01em;
+          &.hour {
+            font-size: calc(14px * var(--held));
           }
-          .lead {
-            display: none;
+          &.on, &.sum {
+            color: var(--chalk);
+            text-shadow: 0 0 3px var(--halo), 0 0 3px var(--halo), 0 0 7px var(--halo);
           }
-          .latest {
-            --row: 3.1em;
-            height: calc(3 * var(--row) + 2px);
-            margin-top: 0.5em;
+          &.from {
+            translate: 0 -50%;
+          }
+          &.to {
+            translate: -100% -50%;
+          }
+          &.sum {
+            padding: 0 var(--right) 0 var(--left);
             b {
-              font-size: 1.08em;
+              display: block;
+              font-size: calc(clamp(44px, 13.5vw, 76px) * var(--held));
+              font-stretch: 86%;
+              font-weight: 540;
+              line-height: 1;
+              letter-spacing: -0.03em;
+            }
+            &.to {
+              text-align: right;
+            }
+          }
+          &.earned {
+            padding: 0 var(--right) 0 var(--left);
+            &.to {
+              text-align: right;
             }
             span {
-              font-size: 0.86em;
+              display: flex;
+              align-items: center;
+              gap: 6px;
+            }
+            b {
+              display: block;
+              font-size: calc(clamp(25px, 7vw, 38px) * var(--held));
+              font-stretch: 86%;
+              font-weight: 600;
+              letter-spacing: -0.02em;
             }
           }
-          .behind {
-            margin-top: 0.4em;
-            font-size: 0.86em;
-            white-space: nowrap;
+        }
+      }
+      :is(.pic, .few) + p, .pic + .told > :first-child {
+        margin-top: var(--apart);
+      }
+      #earned {
+        height: calc(min(97vw, clamp(300px, 66svh, 720px)) + 64px);
+      }
+      #earned canvas {
+        height: calc(100% - 64px);
+        mask-image: linear-gradient(#000 calc(100% - 56px), #0000);
+      }
+      #day, #ban, #earned {
+        overflow: clip;
+      }
+      #day {
+        height: min(92vw, clamp(200px, 66svh, 640px));
+        cursor: pointer;
+      }
+      #newest {
+        scroll-margin-top: 14px;
+      }
+      /* What is read, with the one before and the one after it at its sides. */
+      .steps {
+        display: grid;
+        grid-template-columns: 48px minmax(0, 1fr) 48px;
+        align-items: center;
+        margin-top: 10px;
+      }
+      .steps button {
+        display: grid;
+        place-items: center;
+        min-width: 44px;
+        height: 48px;
+        &:disabled {
+          opacity: 0.3;
+        }
+        svg {
+          width: 22px;
+          fill: none;
+          stroke: currentColor;
+          stroke-width: 2.2;
+          stroke-linecap: round;
+          stroke-linejoin: round;
+        }
+      }
+      .part .newest {
+        max-width: none;
+        margin-top: 0;
+        text-align: center;
+        b {
+          display: block;
+          font-size: clamp(34px, 10vw, 60px);
+          font-stretch: 86%;
+          font-weight: 540;
+          line-height: 1.05;
+          letter-spacing: -0.025em;
+        }
+        span {
+          font-size: 17px;
+        }
+      }
+      .strip {
+        display: grid;
+        /* (Five in a row, or fewer where the letters are larger.) */
+        grid-template-columns: repeat(auto-fit, minmax(4.8em, 1fr));
+        gap: 4px;
+        margin-top: 12px;
+        font-size: 13px;
+        padding: 0 var(--right) 0 var(--left);
+        button {
+          display: grid;
+          justify-items: center;
+          gap: 3px;
+          align-content: start;
+          padding: 8px 0;
+          line-height: 1.25;
+          border-top: 2.5px solid #0000;
+          b, span {
+            max-width: 100%;
+            overflow-wrap: anywhere;
+          }
+          &[aria-pressed="true"] {
+            border-color: var(--paint);
+          }
+          &::before {
+            width: 18px;
+            height: 18px;
+          }
+          b {
+            font-weight: 640;
+            text-align: center;
+          }
+          span {
+            text-align: center;
+          }
+          i {
+            font-style: normal;
           }
         }
-        @media (max-aspect-ratio: 21/10) and (min-height: 660px) {
-          #news .latest {
-            height: calc(5 * var(--row) + 2px);
+      }
+      .tally {
+        display: flex;
+        flex-wrap: wrap;
+        justify-content: center;
+        gap: 6px 15px;
+        margin-top: 12px;
+        font-size: 15px;
+        padding: 0 var(--right) 0 var(--left);
+        list-style: none;
+        .part > & {
+          justify-content: start;
+        }
+        li {
+          display: flex;
+          align-items: center;
+          gap: 6px;
+        }
+      }
+      .choice {
+        display: flex;
+        gap: 22px;
+        margin-top: 8px;
+        padding: 0 var(--right) 0 var(--left);
+        button {
+          min-height: 44px;
+          font-weight: 600;
+          border-bottom: 2.5px solid #0000;
+          &[aria-pressed="true"] {
+            border-color: currentColor;
+          }
+        }
+      }
+      /* The country whose pools once had the most comes first, twice as wide, so that seven fill the rows. */
+      .plate {
+        display: grid;
+        grid-template-columns: repeat(2, minmax(0, 1fr));
+        grid-auto-rows: auto;
+        gap: 0 14px;
+        margin-top: var(--apart);
+        padding: 26px var(--right) 4px var(--left);
+        color: #f7f8f0;
+        background: linear-gradient(160deg, light-dark(#2c8896, #0f3e50), light-dark(#17596a, #071b27));
+        @media (min-width: 560px) {
+          grid-template-columns: repeat(4, minmax(0, 1fr));
+        }
+        @media (min-width: 1200px) {
+          grid-template-columns: repeat(8, minmax(0, 1fr));
+        }
+        [data-most] {
+          grid-column: span 2;
+          canvas {
+            height: 168px;
+          }
+        }
+        button {
+          display: grid;
+          grid-row: span 6;
+          grid-template-rows: subgrid;
+          margin-bottom: 26px;
+          font-size: 14px;
+          text-align: center;
+          line-height: 1.35;
+          span:last-child {
+            font-weight: 640;
+          }
+          canvas {
+            align-self: end;
+            height: 112px;
+            margin-bottom: 8px;
+          }
+          b {
+            font-size: 21px;
+            font-stretch: 86%;
+            font-weight: 600;
+            line-height: 1.2;
+          }
+        }
+      }
+      @media (min-aspect-ratio: 5/4) and (min-width: 560px) {
+        .beside {
+          display: grid;
+          grid-template-columns: minmax(0, 40fr) minmax(0, 60fr);
+          column-gap: clamp(12px, 3vw, 64px);
+          .told {
+            align-self: center;
+            &:has(~ .told) {
+              align-self: end;
+            }
+            & ~ .told {
+              align-self: start;
+            }
+          }
+          h2 {
+            font-size: clamp(27px, 4.1vw, 60px);
+          }
+          p, .told > p {
+            padding-right: 0;
+          }
+          .pic {
+            grid-area: 1 / 2 / span 2;
+            height: clamp(300px, 92svh, 860px);
+            margin: 0;
+          }
+          .lives {
+            grid-area: 1 / 2 / span 2;
+            margin: 0;
+          }
+          #day {
+            height: clamp(240px, 96svh, 860px);
+          }
+          .steps {
+            grid-template-columns: minmax(0, 1fr) 44px 44px;
+            margin-top: 18px;
+            padding-left: var(--left);
+            .newest {
+              order: -1;
+              text-align: left;
+            }
+            .newest b {
+              font-size: clamp(30px, 4.2vw, 60px);
+            }
+          }
+          .tally {
+            justify-content: start;
+          }
+          .strip i {
+            display: none;
+          }
+          .strip {
+            font-size: 12px;
           }
         }
       }
 
-      /* The month being read and the years stay over the chart while it is taller than the screen, and over a pin at its end. */
-      .top {
-        position: sticky;
-        top: 0;
-        z-index: 1;
-        margin: 18px -8px 0;
-        padding: 4px 8px 0;
-        background: var(--ground);
+      /* The heads of 31 pins, side by side. */
+      .run {
+        /* (Whole pixels a head, or the last is cut.) */
+        width: round(down, min(100% - var(--left) - var(--right), 720px), 31px);
+        aspect-ratio: 31;
+        margin: 14px 0 0 var(--left);
+        background: radial-gradient(circle at 36% 32%, #fff8, #fff0 24%), radial-gradient(closest-side, var(--paint) 40%, var(--deep) 88%, #0000 92%);
+        background-size: calc(100% / 31) 100%;
       }
-      .when {
-        display: flex;
-        align-items: center;
-        gap: 6px;
-        output {
-          width: 8.4em;
-          font-size: 22px;
-          font-stretch: 86%;
-          font-weight: 600;
+      /* The large pools, a row each: its name, and the years it found blocks in. A row is as high as a finger needs with none between. */
+      .lives {
+        position: relative;
+        margin-top: var(--apart);
+        padding: 30px var(--right) 10px var(--left);
+        font-size: 14px;
+        --names: 6.6em;
+        color: #f7f8f0;
+        background: linear-gradient(160deg, light-dark(#2c8896, #0f3e50), light-dark(#17596a, #071b27));
+        .scale {
+          position: absolute;
+          inset: 26px var(--right) 0 calc(var(--left) + var(--names) + 8px);
+          i {
+            position: absolute;
+            top: 0;
+            bottom: 0;
+            border-left: 1px solid #f7f8f024;
+          }
+          /* A year's number stands on its line. */
+          i:has(b) {
+            border-color: #f7f8f078;
+          }
+          b {
+            position: absolute;
+            bottom: calc(100% + 3px);
+            translate: -50%;
+            font-size: calc(13px * var(--held));
+            font-style: normal;
+            font-weight: 560;
+            line-height: 1;
+          }
         }
         button {
+          position: relative;
+          display: grid;
+          grid-template-columns: var(--names) minmax(0, 1fr);
+          gap: 8px;
+          align-items: center;
+          width: 100%;
+          height: max(clamp(20px, 3svh, 30px), 1.5em);
+          font-weight: 560;
+          white-space: nowrap;
+          -webkit-tap-highlight-color: transparent;
+          &:active {
+            background: #f7f8f024;
+          }
+          span {
+            text-align: right;
+          }
+          i {
+            position: relative;
+            height: 100%;
+          }
+          b {
+            position: absolute;
+            top: 50%;
+            border-radius: 8px;
+            background: linear-gradient(var(--paint) 30%, var(--deep));
+            translate: 0 -50%;
+          }
+          &[data-gone] {
+            span {
+              font-weight: 450;
+            }
+            b {
+              opacity: 0.55;
+            }
+          }
+        }
+      }
+
+      .shores {
+        position: relative;
+        height: clamp(420px, 74svh, 800px);
+        margin-top: var(--apart);
+        overflow: clip;
+        user-select: none;
+        -webkit-user-select: none;
+        outline-offset: -3px;
+        -webkit-tap-highlight-color: transparent;
+        > b {
+          position: absolute;
+          top: -14px;
+          left: -14px;
+          width: 28px;
+          height: 28px;
+          border-radius: 50%;
+          background: var(--chalk);
+          box-shadow: 0 2px 6px #02101a90;
+          touch-action: none;
+          cursor: ns-resize;
+          &::before {
+            position: absolute;
+            inset: -12px;
+            content: "";
+          }
+        }
+        .names p {
+          position: absolute;
+          left: var(--left);
+          translate: 0 -50%;
+          color: #14201f;
+          font-size: calc(14px * var(--held));
+          font-weight: 560;
+          line-height: 1.2;
+          pointer-events: none;
+          transition: opacity 0.15s;
+          &.half, &.sea {
+            translate: -50% -50%;
+          }
+          &.right {
+            right: var(--right);
+            left: auto;
+            text-align: right;
+          }
+          &.sea:not(.figure) {
+            width: 9.6em;
+            white-space: normal;
+            text-align: center;
+          }
+          &.land {
+            font-size: calc(16px * var(--held));
+            font-weight: 640;
+          }
+          /* (On its own ground, at the left: it hides no coast but the earliest years'.) */
+          &.month {
+            padding: 3px 11px;
+            border-radius: 13px;
+            font-size: calc(15px * var(--held));
+            font-weight: 640;
+            background: var(--chalk);
+          }
+          &.figure {
+            font-size: calc(27px * var(--held));
+            font-stretch: 86%;
+            font-weight: 600;
+            line-height: 1;
+            letter-spacing: -0.02em;
+            small {
+              display: block;
+              margin-bottom: 4px;
+              font-size: calc(14px * var(--held));
+              font-stretch: 100%;
+              letter-spacing: 0;
+            }
+          }
+        }
+      }
+      .few {
+        position: relative;
+        height: clamp(480px, 74svh, 720px);
+        margin-top: var(--apart);
+        overflow: clip;
+        color: var(--ink);
+        canvas {
+          mask-image: linear-gradient(#000 calc(100% - 56px), #0000);
+        }
+        .names button, .names p {
+          position: absolute;
+          translate: 0 -50%;
+          color: inherit;
+          text-shadow: none;
+        }
+        .names button::before {
+          position: absolute;
+          inset: -3px -20px -3px -60px;
+          content: "";
+        }
+        .names .sum {
+          font-size: calc(clamp(44px, 13.5vw, 84px) * var(--held));
+          font-stretch: 86%;
+          font-weight: 540;
+          line-height: 1;
+          letter-spacing: -0.03em;
+          small {
+            display: block;
+            width: 6.6em;
+            margin-top: 6px;
+            font-size: calc(clamp(14px, 4vw, 17px) * var(--held));
+            font-stretch: 100%;
+            font-weight: 450;
+            line-height: 1.25;
+            letter-spacing: 0;
+            white-space: normal;
+          }
+        }
+      }
+      .sources {
+        margin-top: 18px;
+        padding: 0 var(--right) 0 var(--left);
+        /* (Side by side where two fit: as on an open Duo held sideways.) */
+        columns: 26em;
+        column-gap: 40px;
+        p {
+          max-width: 40em;
+          margin-bottom: 12px;
+          break-inside: avoid;
+        }
+        a {
+          padding-block: 7px;
+        }
+      }
+      /* The name in the page's own letters, from side to side: a drawing, so that it fits by itself. */
+      .sign {
+        display: block;
+        width: 100%;
+        margin-top: clamp(44px, 9svh, 90px);
+        padding: 0 var(--right) max(16px, env(safe-area-inset-bottom)) var(--left);
+        fill: currentColor;
+      }
+
+      /* A card lies over the globe, in its deep sea. */
+      #card {
+        width: min(100vw, 520px);
+        max-width: none;
+        max-height: min(84svh, 760px);
+        margin: auto auto 0;
+        padding: 0;
+        border: 0;
+        border-radius: 22px 22px 0 0;
+        color: var(--chalk);
+        background: linear-gradient(light-dark(#1f6675, #12394a), light-dark(#0e3b4a, #071b27));
+        box-shadow: 0 -10px 50px #02101a80, inset 0 1px #ffffff38;
+        overflow: hidden;
+        &[open] {
+          display: flex;
+          @media (prefers-reduced-motion: no-preference) {
+            animation: rise 0.34s cubic-bezier(0.23, 1, 0.32, 1);
+          }
+        }
+        &::backdrop {
+          background: #02101a40;
+        }
+        @media (min-width: 900px) {
+          margin: auto 32px auto auto;
+          border-radius: 22px;
+        }
+        .close {
+          position: absolute;
+          top: 8px;
+          left: 8px;
           display: grid;
           place-items: center;
           width: 44px;
           height: 44px;
-          &:disabled {
-            opacity: 0.3;
-            cursor: default;
-          }
-          &:first-child {
-            margin-left: -7px;
-            svg {
-              rotate: 180deg;
-            }
+          svg {
+            width: 20px;
+            stroke: currentColor;
+            stroke-width: 2.2;
+            fill: none;
           }
         }
-        svg {
-          width: 30px;
-          height: 30px;
-          fill: none;
-          stroke: currentColor;
-          stroke-width: 2;
+        .in {
+          flex: 1;
+          margin-top: 52px;
+          outline: none;
+          padding: 2px 20px max(28px, env(safe-area-inset-bottom));
+          overflow-y: auto;
+          overscroll-behavior: contain;
         }
-      }
-      .months {
-        min-height: 520px;
-        touch-action: pan-y;
-        cursor: ew-resize;
-        user-select: none;
-        -webkit-user-select: none;
-        outline-offset: 8px;
-      }
-      .row {
-        display: grid;
-        grid-template-columns: minmax(0, 1fr) auto;
-        align-items: end;
-        + .row {
-          margin-top: 10px;
+        h2 {
+          font-size: 34px;
+          font-weight: 520;
+          line-height: 1.05;
+          letter-spacing: -0.02em;
         }
-        h3,
-        b {
-          font-size: 20px;
-          font-stretch: 86%;
-          font-weight: 600;
-          line-height: 1.1;
-        }
-        h3 span {
-          color: var(--soft);
-          font-weight: 450;
-        }
-        b {
-          min-width: 2.6em;
-          text-align: right;
-        }
-        > svg {
-          display: block;
-          grid-column: 1 / 3;
-          width: 100%;
-          overflow: visible;
-        }
-        text {
-          fill: var(--soft);
-          font-size: 13px;
-          font-weight: 600;
-          text-anchor: middle;
-        }
-        .scale {
-          font-size: 12px;
-          font-weight: 500;
-          text-anchor: start;
-        }
-        .guide {
-          stroke: var(--ink);
-          stroke-opacity: 0.13;
-        }
-        .area {
-          fill: var(--rule);
-        }
-        .line {
-          fill: none;
-          stroke: var(--soft);
-          stroke-width: 1.5;
-          vector-effect: non-scaling-stroke;
-        }
-        .ground {
-          stroke: var(--ink);
-          stroke-width: 1.5;
-        }
-        .stem {
-          stroke: var(--ink);
-          stroke-width: 2;
-        }
-        circle {
-          fill: var(--pin);
-          stroke: var(--edge);
-          stroke-width: 1.5;
-        }
-        @media (min-width: 900px) {
-          grid-template-columns: 270px minmax(0, 1fr) 84px;
-          column-gap: 24px;
-          > svg {
-            grid-area: 1 / 2;
-          }
-          h3,
-          b {
-            font-size: 26px;
-          }
-        }
-      }
-
-      .place {
-        margin-top: 40px;
-        padding-top: 12px;
-        border-top: 2px solid var(--ink);
         h3 {
-          display: flex;
-          justify-content: space-between;
-          gap: 16px;
-          font-size: 30px;
-          @media (min-width: 900px) {
-            font-size: 40px;
-          }
-        }
-      }
-      .sum {
-        margin-top: 4px;
-        color: var(--soft);
-      }
-      .pool {
-        margin-top: 26px;
-        h4 {
-          display: flex;
-          justify-content: space-between;
-          gap: 12px;
-          font-size: 20px;
-          line-height: 1.1;
+          margin-top: 22px;
+          font-size: 18px;
+          font-weight: 640;
         }
         p {
-          max-width: 44em;
-          margin-top: 2px;
+          margin-top: 6px;
+          text-wrap: pretty;
+        }
+        .big {
+          display: flex;
+          align-items: center;
+          gap: 12px;
+          line-height: 1.25;
+          b {
+            font-size: 54px;
+            font-weight: 540;
+            line-height: 1;
+            letter-spacing: -0.03em;
+          }
+        }
+        .soft, .since {
+          color: #c3d6d3;
           font-size: 15px;
-          line-height: 1.4;
-          span {
-            color: var(--soft);
+        }
+        .chart {
+          height: 128px;
+          margin-top: 14px;
+        }
+        small {
+          display: block;
+          margin-top: 2px;
+          color: #c3d6d3;
+          font-size: 15px;
+        }
+        a {
+          padding-block: 7px;
+        }
+        .back {
+          position: absolute;
+          top: 8px;
+          left: 56px;
+          height: 44px;
+          color: #c3d6d3;
+          font-weight: 600;
+          &::before {
+            content: "‹ ";
           }
         }
-        @media (min-width: 900px) {
+        ul {
+          margin-top: 4px;
+          padding: 0;
+          list-style: none;
+        }
+        li button {
           display: grid;
-          grid-template-columns: 340px minmax(0, 1fr);
-          column-gap: 40px;
-          align-items: start;
-          h4 {
-            font-size: 24px;
+          grid-template-columns: 34px 1fr auto;
+          gap: 10px;
+          align-items: center;
+          width: 100%;
+          min-height: 46px;
+          border-bottom: 1px solid #ffffff1c;
+          font-size: 17px;
+          i {
+            justify-self: center;
+            width: var(--d);
+            height: var(--d);
+            border-radius: 50%;
+            background: radial-gradient(circle at 36% 32%, #fffb, #fff0 34%), radial-gradient(circle at 36% 32%, var(--paint) 34%, var(--deep));
+            box-shadow: 1px 3px 5px #02101a80;
           }
-          p {
-            grid-column: 1;
-          }
-          .dots {
-            grid-area: 1 / 2 / 4;
-            margin-top: 2px;
-          }
-        }
-      }
-      .dots {
-        display: flex;
-        flex-wrap: wrap;
-        margin: 6px -1px;
-        i {
-          width: 10px;
-          height: 10px;
-          border: 1px solid transparent;
-          border-radius: 50%;
-          background: var(--pin) padding-box;
-          @media (min-width: 900px) {
-            width: 13px;
-            height: 13px;
+          b {
+            font-weight: 640;
           }
         }
       }
-      .told {
-        max-width: 44em;
-        margin-top: 14px;
-        font-size: 15px;
-        line-height: 1.6;
-        b {
-          font-weight: 650;
-        }
-      }
-      /* What each place rests on is a link to it, quiet until it's pointed at: thirty underlines would be louder than the words. */
-      :is(.pool, .told) a {
-        text-decoration-color: var(--rule);
-        @media (hover: hover) {
-          &:hover {
-            text-decoration-color: currentColor;
-          }
+      @keyframes rise {
+        from {
+          translate: 0 60px;
+          opacity: 0;
         }
       }
 
-      /* Its share card (scripts/home.mjs sets data-card): the first screen, its name over the question, its words large enough to
-         read in a feed; its brand, the choice of a period, what can be pressed and all under it off. */
+      @media (min-width: 900px) {
+        :root {
+          --left: max(32px, env(safe-area-inset-left));
+          --right: max(32px, env(safe-area-inset-right));
+        }
+      }
+
+      /* Its share card (scripts/home.mjs sets data-card): the first screen, its name over the sentence, its words large enough to
+         read in a feed; its brand, what can be pressed and all under it off. */
       [data-card] {
         --card: own;
         --card-dated: yes;
-        .scene {
+        .world {
           height: 100svh;
           padding-left: 60px;
           grid-template: "say stage" 1fr / 440px minmax(0, 1fr);
           column-gap: 24px;
           h1 {
-            font-size: 40px;
+            font-size: 48px;
             &::before {
               content: "Globe";
               display: block;
@@ -1084,30 +1505,16 @@
         .say {
           padding-top: 40px;
         }
-        .status {
+        .line {
           margin-top: 24px;
           font-size: 32px;
           line-height: 1.3;
+          &::after {
+            display: none;
+          }
         }
-        #period {
-          padding: 0;
-          background: none;
-          color: inherit;
-          font-weight: inherit;
-          text-decoration: none;
-        }
-        .brand,
-        .part,
-        #news,
-        #where-they-began,
-        button.label,
-        .label svg {
+        .brand, .fresh, .labels, .years, .part, .sign {
           display: none;
-        }
-        /* (Under the words, over what the script lays out for the globe's foot: beside the globe's names it reads as one of them.) */
-        .labels {
-          inset: auto auto 132px -464px !important;
-          padding: 0 !important;
         }
       }
     </style>
@@ -1125,7 +1532,7 @@
         const newKey = () => String(Math.random()), keyInState = !store || !nav;
         // The page's sections, in its order, each at base + its name + "/" (home.mjs reads them from the page), and the
         // names they had once, by the old one ("" for the page itself).
-        const base = "/globe/", names = ["what-a-pin-marks","no-head-office","where-they-began","share-by-month","every-pool","how-this-is-known"], were = new Map([]), ownHash = false;
+        const base = "/globe/", names = ["newest","share-by-month","china-ban","countries","earned-since-2009","largest-pools","more-than-half","how-this-is-known"], were = new Map([["every-pool","largest-pools"],["no-head-office","how-this-is-known"],["what-a-pin-marks",""],["where-they-began",""]]), ownHash = false;
         // A hash the page doesn't own leaves the address while the page is still read, before the browser would scroll to
         // it on its own: one naming a section, or a name a section had (a link from before sections had addresses), for
         // the section's address; any other for the address alone, the page then going to the point it named itself.
@@ -1244,70 +1651,99 @@
     <!-- /place -->
   </head>
   <body>
-    <main id="main">
-      <div class="scene" id="now">
+    <main>
+      <section class="world" id="now">
         <a class="brand" href="/"><img src="/assets/logo/logo.svg" alt="" />Bitview</a>
+        <a class="fresh" id="fresh" href="/globe/newest/" aria-label="The newest block"></a>
         <div class="say">
-          <h1>Where Bitcoin’s mining pools say they are</h1>
-          <p class="status"><span role="status" id="said">Reading the week’s blocks…</span> <select id="period" aria-label="Blocks found" hidden></select></p>
-          <div class="message" id="failure"></div>
+          <h1 id="title">Where Bitcoin’s mining pools were founded</h1>
+          <p class="line"><span id="line" role="status">Reading the week’s blocks…</span></p>
         </div>
         <div class="stage">
-          <canvas tabindex="0" role="img" aria-label="A globe with one pin for the blocks found, at the head office each block’s pool names. Left and right arrows turn it."></canvas>
+          <canvas tabindex="0" role="img" aria-label="The Earth, with a pin for each hundredth of the blocks, over the country whose pools found them. The left and right arrow keys turn it, Enter opens the country in front."></canvas>
           <div class="labels"></div>
+          <div class="years" id="years" role="slider" tabindex="0" aria-label="The year"><div class="rail"></div></div>
         </div>
-      </div>
-      <section class="part needs" id="news" aria-labelledby="news-title">
-        <div class="title" id="news-title" role="heading" aria-level="2">The latest blocks</div>
-        <p class="lead">About every ten minutes, a new one joins this list and the globe.</p>
-        <ol class="latest" id="latest"></ol>
-        <p class="behind" id="behind" role="status"></p>
       </section>
-      <section class="part split" id="what-a-pin-marks">
-        <h2>What a pin marks</h2>
-        <svg class="one" id="one" role="img" aria-label="Many machines, in places nobody publishes, send their work to one pool; the pool’s office is where the pin stands."></svg>
-        <p class="lead">Bitcoin’s payments are written down in blocks, a new one about every ten minutes. Machines all over the world compete to find the next, and most of them join a pool, which shares out the reward. The block then carries the pool’s name. So a pin stands at the pool’s office, not at the machines: those could be next door or on another continent.</p>
-      </section>
-      <section class="part needs" id="no-head-office">
-        <h2>No head office is known for many blocks</h2>
-        <p class="lead">Some of these pools don’t say where they are; for others, no place is listed here. So their pins have nowhere to stand. An address on a legal paper isn’t counted: a company can be registered where nobody works.</p>
-        <div class="heaps" id="heaps"></div>
-      </section>
-      <!-- (On a wide screen it stands on the first one, out of the page's order, so its title is no h2: it would be a section with an address.) -->
-      <section class="scene needs" id="where-they-began">
-        <div class="say">
-          <h2>Where the same pools began</h2>
-          <p class="status"><span role="status"></span></p>
+      <section class="part beside" id="newest">
+        <div class="told">
+          <h2>Which pool found the newest block?</h2>
+          <div class="steps" id="day-steps"><button type="button" value="1" aria-label="The block after"><svg viewBox="0 0 20 20" aria-hidden="true"><path d="M13 4L7 10L13 16"/></svg></button><p class="newest" id="day-told"></p><button type="button" value="-1" aria-label="The block before"><svg viewBox="0 0 20 20" aria-hidden="true"><path d="M7 4L13 10L7 16"/></svg></button></div>
         </div>
-        <div class="stage">
-          <canvas tabindex="0" role="img" aria-label="The same globe, each pin now where its pool began. Left and right arrows turn it."></canvas>
-          <div class="labels"></div>
+        <div class="pic" id="day" role="slider" tabindex="0" aria-label="The block"><canvas aria-hidden="true"></canvas><div class="names"></div></div>
+        <div class="told">
+          <div class="strip" id="day-newest"></div>
+          <ul class="tally" id="day-tally"></ul>
+          <p id="day-line"></p>
         </div>
       </section>
       <section class="part" id="share-by-month">
-        <h2>Where each month’s pools began</h2>
-        <p class="lead">Each share is of one month’s blocks, by the country a pool began in, wherever that pool is now. China banned mining in 2021; pools that began there still find many of the blocks.</p>
-        <div class="message" id="months-failed"></div>
-        <div id="months">
-          <div class="top">
-            <div class="when"><button type="button" aria-label="A month earlier"></button><button type="button" aria-label="A month later"></button><output></output></div>
-            <div class="row years" aria-hidden="true"></div>
-          </div>
-          <div class="months" role="slider" tabindex="0" aria-label="Month"></div>
+        <h2>China’s and America’s pools, month by month</h2>
+        <p id="shores-line">China comes in from the left and America from the right, each as wide as the share of blocks its pools find. All others are between them.</p>
+        <div class="shores" id="shores" role="slider" tabindex="0" aria-label="The month" aria-orientation="vertical"><canvas aria-hidden="true"></canvas><div class="names"></div><b></b></div>
+        <p>The longest known run: in April&nbsp;2020, China’s pools found 31&nbsp;blocks in a&nbsp;row, in five and a&nbsp;half&nbsp;hours.</p>
+        <div class="run" id="run" role="img" aria-label="31 pins’ heads in a row"></div>
+      </section>
+      <section class="part beside" id="china-ban">
+        <div class="told">
+          <h2>China banned mining in 2021, and its pools carried on</h2>
+          <p id="ban-line">In July 2021 Cambridge University counted no mining machines in China. A year after the ban began, China’s pools still found more than half of all blocks.</p>
+        </div>
+        <div class="pic" id="ban" role="img" aria-label="China, with the pins of May 2021 and empty rings where some were gone a year later"><canvas aria-hidden="true"></canvas><div class="names"></div></div>
+      </section>
+      <section class="part" id="countries">
+        <h2>The countries known to have had a pool</h2>
+        <p id="plate-line">Each country’s first block, its pools and their best month, and what they find now.</p>
+        <div class="plate" id="plate"></div>
+      </section>
+      <section class="part beside" id="earned-since-2009">
+        <div class="told">
+          <h2>What the pools of America and Prague have earned</h2>
+          <p id="earned-line">What every pool founded in America has earned, beside one from Prague: in bitcoin, and in dollars at each day’s price.</p>
+          <div class="choice" id="earned-choice"><button type="button" value="0" aria-pressed="true">In bitcoin</button><button type="button" value="1" aria-pressed="false">In dollars back then</button></div>
+        </div>
+        <div class="pic" id="earned" role="img" aria-label="Two pins, as large as what the pools of the United States and of Czechia have earned"><canvas aria-hidden="true"></canvas><div class="names"></div></div>
+        <div class="told">
+          <p>Braiins also found the first block after the first cut, in November&nbsp;2012. Pools from China found the first after each of the three cuts&nbsp;since&nbsp;then.</p>
         </div>
       </section>
-      <section class="part needs" id="every-pool">
-        <h2>Every pool, and what its place rests on</h2>
-        <p class="lead" id="pools-lead"></p>
-        <div id="pools"></div>
+      <section class="part beside" id="largest-pools">
+        <div class="told">
+          <h2>The largest pools ever, from first block to last</h2>
+          <p id="lives-line">Each once found a tenth of a month’s blocks or more. A row goes from a pool’s first block to its last.</p>
+        </div>
+        <div class="lives" id="lives"></div>
+      </section>
+      <section class="part" id="more-than-half">
+        <h2>The few pools that find more than half of Bitcoin’s blocks</h2>
+        <p id="few-line">Acting as one, they could refuse any payment and undo the newest blocks. They couldn’t take anyone’s bitcoin, and their miners can leave for another pool.</p>
+        <ul class="tally" id="few-key"></ul>
+        <div class="few" id="few"><canvas aria-hidden="true"></canvas><div class="names"></div></div>
+        <p id="few-ever"></p>
+      </section>
+      <section class="part">
+        <p class="last">Most pools are gone, one country banned mining, and the lead has changed hands. Through all of it, a new block has come about every&nbsp;ten&nbsp;minutes.</p>
       </section>
       <section class="part" id="how-this-is-known">
         <h2>How this is known</h2>
-        <p class="lead">A pool signs the blocks it finds, or is paid at an address known to be its own. That is read from the chain. Where a pool’s company sits is not on the chain: it comes from company pages, filings and news reports.</p>
-        <p class="lead">Other counts may put more than half of all blocks in China. They give each pool one country, often the one it began in or is thought to be run from. This page keeps the two apart, and says so when neither is known.</p>
-        <p class="lead">Who writes the blocks, and how few they are: <a href="/miners/">Miners</a>. The numbers here: <a href="/api/">Bitview’s open API</a>.</p>
+        <div class="sources">
+          <p>A pool signs the blocks it finds, or is paid at an address known to be its own. That is read from the chain. Where it was founded isn’t on the chain: it comes from company pages, filings and news reports, and each pool’s card names its source. It is where the company or the people behind the pool were when it opened.</p>
+          <p>A country has as many pins as its figure says, held together in its middle: where they stand says nothing of a town. Countries with few blocks are counted together, and named, each with its share, when you press their figure.</p>
+          <p>Until 2015 most blocks came from pools whose country isn’t known. When it says that China’s pools led America’s then, it is of those whose country is known.</p>
+          <p id="lives-all"></p>
+          <p>Which pool ever had half was counted over every 24 hours and every 7 days since the first block, to 23 December 2026. Before February 2013 most blocks carry no pool’s name, so nobody can count it there.</p>
+          <p>The run of 31 blocks and the first blocks after each cut were counted over every block to 23 December 2026. A block counts for a pool only if it carries its name, so before February 2013 there may have been longer runs that nobody can see. What a pool has earned is the new bitcoin and the fees of all its blocks, in dollars at the price of each block’s day.</p>
+          <p>China’s government announced its crackdown on mining in <a href="https://www.scmp.com/tech/policy/article/3134473/china-escalates-crackdown-bitcoin-mining-trading" rel="noopener">May 2021</a>. The machines were counted by <a href="https://www.jbs.cam.ac.uk/insight/2021/geographic-shift/" rel="noopener">Cambridge University</a>, from what pools reported to it. It had 34% of them in China that June, none in July and August, and <a href="https://www.jbs.cam.ac.uk/insight/2022/bitcoin-mining-new-data-reveal-a-surprising-resurgence" rel="noopener">22% again in September</a>, and thinks some had kept running unseen.</p>
+          <p>What pools with more than half of the blocks could do, and what they couldn’t, is in <a href="https://bitcoin.org/bitcoin.pdf" rel="noopener">Bitcoin’s own paper</a>, part 11, and in the <a href="https://en.bitcoin.it/wiki/Weaknesses" rel="noopener">Bitcoin Wiki</a>.</p>
+          <p>The land is drawn from NOAA’s ETOPO heights and Natural Earth’s borders. The numbers are free for anyone to use, from <a href="/api/">Bitview’s open API</a>.</p>
+        </div>
       </section>
+      <svg class="sign" viewBox="0 0 5213 1000" aria-hidden="true"><path d="M0 1000V0H453Q536 0 598 29Q659 58 692 113Q724 168 724 243Q724 300 704 348Q684 397 649 428Q614 459 570 475V481Q621 493 662 524Q703 555 726 604Q749 653 749 723Q749 821 708 882Q666 943 594 972Q522 1000 427 1000ZM181 844H430Q494 844 528 810Q563 776 563 704Q563 662 548 630Q534 599 503 582Q472 566 424 566H181ZM181 414H411Q455 414 483 397Q512 379 526 350Q541 321 541 281Q541 220 508 188Q475 156 418 156H181ZM885 1000V0H1067V1000ZM1462 1000V157H1179V0H1924V157H1643V1000ZM2259 1000 1956 0H2150L2335 638Q2341 660 2348 688Q2354 716 2360 743Q2366 770 2372 789H2379Q2382 778 2387 756Q2392 733 2399 703Q2405 673 2413 640L2598 0H2786L2481 1000ZM2883 1000V0H3066V1000ZM3246 1000V0H3933V156H3429V411H3875V569H3429V844H3942V1000ZM4239 1000 4006 0H4195L4321 585Q4328 628 4333 664Q4338 699 4342 724Q4345 749 4347 767H4356Q4357 754 4360 730Q4363 707 4367 680Q4372 653 4376 628Q4380 602 4382 585L4507 0H4727L4845 585Q4851 608 4856 640Q4860 671 4865 705Q4870 738 4874 767H4880Q4883 754 4887 732Q4890 711 4895 684Q4900 657 4905 631Q4910 605 4912 585L5042 0H5213L4975 1000H4770L4641 405Q4634 367 4628 332Q4622 296 4619 267Q4616 238 4613 222H4606Q4604 239 4600 274Q4595 309 4589 345Q4583 381 4579 405L4448 1000Z"/></svg>
     </main>
+    <dialog id="card" aria-label="What is known">
+      <div class="in" tabindex="-1"></div>
+      <button type="button" class="close" aria-label="Close"><svg viewBox="0 0 20 20" aria-hidden="true"><path d="M4 4l12 12M16 4L4 16" /></svg></button>
+    </dialog>
     <script type="module" src="/globe/main.js"></script>
     <noscript><!-- page-info-body --><!-- /page-info-body --></noscript>
   </body>
