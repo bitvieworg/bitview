@@ -357,7 +357,8 @@ enum LazyIterState {
 
 /// Lazy double-ended iterator over an address's frozen txs in a range, covering both inline and
 /// whale addresses while avoiding any file I/O when a chained live iterator already satisfies
-/// `.rev().take(n)`. A whale's costs its index and one chunk to begin, from either end.
+/// `.rev().take(n)`. A whale's costs its index and one chunk to begin, from either end; two from the front where the
+/// range starts after the last tx of one chunk and before the first of the next.
 pub(crate) struct LazyFrozenAddrTxIter {
     state: LazyIterState,
 }

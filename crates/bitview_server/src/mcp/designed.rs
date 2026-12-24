@@ -363,7 +363,8 @@ pub static TOOLS: [Tool; 11] = [
             optional(
                 "order",
                 Shape::Choice(&["newest", "oldest"]),
-                "With `history`: `newest` first (default), or `oldest`, from its first payment ever on.",
+                "With `history`: `newest` first (default), or `oldest`, from its first payment ever on. `txs` are always \
+                 newest first: with `oldest`, page the two in calls of their own.",
             )
             .passed_as(&["order"]),
             optional("after_txid", Shape::Txid, "With `history` or `txs`: continue after this transaction.")
