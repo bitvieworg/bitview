@@ -48,6 +48,11 @@ All notable changes to Bitview will be documented in this file.
 - Every chart keeps all its axis labels: a price tag, the crosshair's badge or a chosen day's date lies over a label, and
   the label no longer vanishes as one comes near.
 - The Satoshi Trail fills in sooner: it asks for its weeks 32 at a time, where it asked for seven.
+- Logs: new lines wait while you read further down, and "Live · 120 new" brings them in at the top. They were put in
+  above, and the page jumped to hold your place.
+- Benchmarks says why a run was left out under the run, whole. On a phone it was cut and pushed the times off the screen.
+- On a phone, Growth's figures no longer lie over its lines, and Pendulum's compass says a name and a share in each cell.
+- Midlines rounds a price once: $79,550 read $79.6k in one place and $79.5k in another.
 
 ### API
 

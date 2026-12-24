@@ -482,6 +482,15 @@
         margin-left: auto;
         color: var(--faint);
         font: 12px var(--mono);
+        white-space: nowrap;
+
+        /* (A small phone's bar has no room for both.) */
+        @media (max-width: 400px) {
+          &:has(+ .waiting) {
+            visibility: hidden;
+            width: 0;
+          }
+        }
       }
 
       .state {
@@ -1706,6 +1715,7 @@
           if (l) li.hidden = !shown(l);
         }
         empty();
+        showState();
       }
       function empty() {
         const any = [...$("feed").children].some((li) => !li.hidden);
@@ -1753,9 +1763,17 @@
         if (!frame) frame = requestAnimationFrame(flush);
       }
 
+      /** Whether the newest line has gone under the feed's edge, or under the search on a phone. (With no line shown there is none to read, wherever a reload or Back has scrolled to.) */
+      function reading() {
+        const feed = $("feed");
+        if (!feed.querySelector(":scope > li:not([hidden])")) return false;
+        return getComputedStyle(feed).overflowY === "auto" ? feed.scrollTop > 0 : feed.getBoundingClientRect().top < Math.max(document.querySelector(".search").getBoundingClientRect().bottom, 0) - 1;
+      }
+
       function flush() {
         frame = 0;
-        if (view.paused) return showState();
+        // (New lines wait while one reads further down: put in above, they moved the page under the finger.)
+        if (view.paused || reading()) return showState();
         if (!pending.length) return;
         const feed = $("feed"), fragment = document.createDocumentFragment();
         for (let i = pending.length - 1; i >= 0; i--) {
@@ -1764,19 +1782,14 @@
           fragment.append(li);
         }
         pending = [];
-        const scroller = getComputedStyle(feed).overflowY === "auto" ? feed : document.scrollingElement;
-        const covered = Math.max(document.querySelector(".search").getBoundingClientRect().bottom, 0);
-        const top = Math.max(feed.getBoundingClientRect().top, covered);
-        const reading = scroller === feed ? feed.scrollTop > 0 : feed.getBoundingClientRect().top < covered - 1;
-        const anchor = reading ? document.elementFromPoint(feed.getBoundingClientRect().left + 40, top + 12)?.closest("#feed > li") : null;
-        const before = anchor?.getBoundingClientRect().top;
         const added = fragment.children.length, first = [...feed.children].find((li) => !li.hidden), was = first?.offsetTop;
         feed.prepend(fragment);
         while (feed.children.length > KEEP) feed.lastElementChild.remove();
-        if (anchor?.isConnected) scroller.scrollTop += anchor.getBoundingClientRect().top - before;
-        else if (!reading && first?.isConnected) settle(feed, added, first.offsetTop - was);
+        if (first?.isConnected) settle(feed, added, first.offsetTop - was);
         empty();
+        showState();
       }
+      addEventListener("scroll", () => { if (pending.length && !view.paused && !frame && !reading()) frame = requestAnimationFrame(flush); }, { capture: true, passive: true });
 
       const still = matchMedia("(prefers-reduced-motion: reduce)");
       function settle(feed, added, shift) {
@@ -1915,16 +1928,27 @@
         if (!narrow()) next.click();
       });
 
+      /** How many rows a press would add to the list as it is filtered: no more wait than the list holds. */
+      const waiting = () => (view.paused || reading() ? pending.filter((li) => !rows.has(li) || shown(rows.get(li))).length : 0);
       function showState() {
-        const waiting = pending.filter((li) => rows.has(li)).length;
-        const [state, label] = view.paused ? ["paused", waiting ? `Paused · ${num(waiting)} new` : "Paused"] : online ? ["live", "Live"] : online === false ? ["offline", "Offline"] : ["connecting", "Live"];
+        const count = waiting(), fresh = count ? ` · ${num(count)}${pending.length < KEEP ? "" : "+"} new` : "";
+        const [state, label] = view.paused ? ["paused", `Paused${fresh}`] : online ? ["live", `Live${fresh}`] : online === false ? ["offline", "Offline"] : ["connecting", "Live"];
         if ($("state").dataset.state !== state) $("said").textContent = { live: "Live", paused: "Paused", offline: "Offline: can't reach the server", connecting: "Connecting" }[state];
         $("state").dataset.state = state;
+        $("state").classList.toggle("waiting", count > 0);
         $("state").textContent = label;
         if (!lines.length) empty();
-        $("state").setAttribute("aria-label", `${state === "connecting" ? "Connecting" : label}; press to ${view.paused ? "resume" : "pause"}`);
+        $("state").setAttribute("aria-label", `${state === "connecting" ? "Connecting" : label}; press to ${count ? "show them" : view.paused ? "resume" : "pause"}`);
       }
       $("state").addEventListener("click", () => {
+        // (With lines waiting it brings them in, at the top of the list; only with none does it pause.)
+        if (waiting()) {
+          const feed = $("feed");
+          view.paused = false;
+          if (getComputedStyle(feed).overflowY === "auto") feed.scrollTop = 0;
+          else if (reading()) scrollBy({ top: feed.getBoundingClientRect().top - document.querySelector(".search").getBoundingClientRect().bottom, behavior: "instant" });
+          return flush();
+        }
         view.paused = !view.paused;
         showState();
         if (!view.paused) flush();
