@@ -25,6 +25,7 @@
     "logs": { "url": "/logs/", "own": true },
     "api": { "url": "/api/", "own": true },
     "changes": { "url": "/changes/", "own": true },
+    "gain-loss": { "url": "/gain-loss/", "own": true },
     "ledger": { "url": "/ledger/", "own": true },
     "sponsors": { "url": "/sponsors/", "own": true },
     "support": { "url": "/support/", "own": true },

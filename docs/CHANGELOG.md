@@ -201,6 +201,9 @@ period is gone).
 - Any second now, a new page (`/any-second-now/`): how long the latest wait for a block has lasted, and why ten more minutes
   are left on average however long it has been. It can ring when the block comes, or stay on as a clock. Below it, whether
   a payment's fee gets it into the next blocks, and the longest wait of every year.
+- Gain and loss, a new page (`/gain-loss/`): what all bitcoin sent in a day had gained and lost since it last moved, as a
+  green hill and a red pit, with a usual day's drawn into them. Open any day since 2010, see which years lost more than
+  they gained, and what one bitcoin of your own would gain or lose now.
 - Calendar is a new page (`/calendar/`): every day of Bitcoin in one picture, a strip a year, coloured by how near its
   price stood to the highest so far. Open any day to see its price, its blocks and the same date in other years. It
   takes the place of the month grid of each day's leading pool; `?date=` opens its day as before. Live since 23 December.

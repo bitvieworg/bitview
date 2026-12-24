@@ -1,0 +1,363 @@
+<!doctype html>
+<!-- (data-drawing until every day is read and drawn: shots wait on it, and the reader’s place is kept till then.) -->
+<html lang="en" data-drawing>
+  <head>
+    <meta charset="utf-8" />
+    <script src="/assets/launch/launch.js" data-app="Gain and loss"></script>
+    <!-- launch -->
+    <link rel="manifest" href="/manifest.webmanifest" />
+    <meta name="apple-mobile-web-app-title" content="Bitview" />
+    <meta name="apple-mobile-web-app-capable" content="yes" />
+    <!-- /launch -->
+    <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
+    <meta name="routes" content="listed" />
+    <!-- (What the server writes for each address, the page's and each section's, from page-info.json.gz, which scripts/home.mjs writes from these and the page's headings.) -->
+    <!-- page-info-head -->
+    <title>Gain and loss · Bitview</title>
+    <meta name="description" content="What all bitcoin sent each day had gained or lost since it was last sent, as a hill and a pit: today, and every day since 2010." />
+    <link rel="canonical" href="https://bitview.space/gain-loss/" />
+    <meta property="og:url" content="https://bitview.space/gain-loss/" />
+    <meta property="og:title" content="Gain and loss · Bitview" />
+    <meta property="og:description" content="What all bitcoin sent each day had gained or lost since it was last sent, as a hill and a pit: today, and every day since 2010." />
+    <!-- /page-info-head -->
+    <meta name="color-scheme" content="light dark" />
+    <meta name="theme-color" content="#fbfbfa" media="(prefers-color-scheme: light)" />
+    <meta name="theme-color" content="#0c0e13" media="(prefers-color-scheme: dark)" />
+    <meta property="og:type" content="website" />
+    <meta property="og:site_name" content="Bitview" />
+    <meta property="og:image" content="https://bitview.space/assets/cards/gain-loss.jpg" />
+    <meta property="og:image:width" content="1200" />
+    <meta property="og:image:height" content="630" />
+    <meta property="og:image:type" content="image/jpeg" />
+    <meta property="og:image:alt" content="Gain and loss: a day’s bitcoin as land, a green hill for what it gained, a red pit beside it for what it lost" />
+    <meta name="twitter:card" content="summary_large_image" />
+    <link rel="icon" type="image/svg+xml" href="/assets/favicon/favicon.svg" />
+    <link rel="stylesheet" href="/gain-loss/page.css" />
+    <!-- modules -->
+    <link rel="modulepreload" fetchpriority="low" href="/modules/bitview-charts/dates.js" />
+    <link rel="modulepreload" fetchpriority="low" href="/modules/bitview-motion/reduced.js" />
+    <link rel="modulepreload" fetchpriority="low" href="/gain-loss/calendar.js" />
+    <link rel="modulepreload" fetchpriority="low" href="/gain-loss/data.js" />
+    <link rel="modulepreload" fetchpriority="low" href="/gain-loss/day.js" />
+    <link rel="modulepreload" fetchpriority="low" href="/gain-loss/long.js" />
+    <link rel="modulepreload" fetchpriority="low" href="/gain-loss/marks.js" />
+    <link rel="modulepreload" fetchpriority="low" href="/gain-loss/words.js" />
+    <link rel="modulepreload" fetchpriority="low" href="/gain-loss/year.js" />
+    <link rel="modulepreload" fetchpriority="low" href="/gain-loss/yours.js" />
+    <link rel="modulepreload" fetchpriority="low" href="/modules/bitview-client/core.js" />
+    <!-- /modules -->
+    <style>
+      /* gain and loss */
+      :root {
+        --gain: light-dark(#3c975d, #82c991);
+        --loss: light-dark(#a82a25, #cc473d);
+        --gain-ink: light-dark(#146e3c, #82c991);
+        --loss-ink: light-dark(#a82a25, #f27f6d);
+      }
+      /* /gain and loss */
+      /* fallback fonts */
+      /* Written by home.mjs from scripts/fallback-fonts.json: local faces given each web face's room while it loads, digits their own. */
+      @font-face {
+        font-family: "Jost Fallback";
+        src: local("Verdana");
+        font-weight: 400;
+        size-adjust: 83.39%;
+        ascent-override: 128.32%;
+        descent-override: 44.97%;
+        line-gap-override: 0.00%;
+      }
+      @font-face {
+        font-family: "Jost Fallback";
+        src: local("Verdana");
+        font-weight: 400;
+        unicode-range: U+30-39;
+        size-adjust: 91.23%;
+        ascent-override: 117.28%;
+        descent-override: 41.10%;
+        line-gap-override: 0.00%;
+      }
+      @font-face {
+        font-family: "Jost Fallback";
+        src: local("Verdana");
+        font-weight: 500;
+        size-adjust: 86.90%;
+        ascent-override: 123.13%;
+        descent-override: 43.15%;
+        line-gap-override: 0.00%;
+      }
+      @font-face {
+        font-family: "Jost Fallback";
+        src: local("Verdana");
+        font-weight: 500;
+        unicode-range: U+30-39;
+        size-adjust: 94.38%;
+        ascent-override: 113.37%;
+        descent-override: 39.73%;
+        line-gap-override: 0.00%;
+      }
+      /* /fallback fonts */
+      /* word rules */
+      svg.bitview-word {
+        display: block;
+        width: min(100% - 2 * var(--word-side, 16px), 100vw - 2 * max(env(safe-area-inset-left), env(safe-area-inset-right)));
+        height: auto;
+        margin: 48px auto 50px;
+        fill: var(--ink, currentColor);
+      }
+      html[data-drawing] .bitview-word {
+        visibility: hidden;
+      }
+      [data-card] .bitview-word {
+        display: none;
+      }
+      /* /word rules */
+      /* craft rules */
+      /* Written into every page by home.mjs: headings balance their lines and text pretties its last, so no one-word last
+         lines (zero specificity, a page's own text-wrap wins); digits are equal width, so a number that changes never
+         shifts what sits beside it (a face without equal-width digits, like Instrument Serif, can't: its box is fixed). */
+      :where(h1, h2, h3, h4, h5, h6) {
+        text-wrap: balance;
+      }
+      :where(p, li, dd, blockquote, figcaption) {
+        text-wrap: pretty;
+      }
+      html body {
+        font-variant-numeric: tabular-nums;
+      }
+      :where(button, [role="button"], [role="tab"], [role="slider"], [role="switch"], summary, select) {
+        -webkit-user-select: none;
+        user-select: none;
+      }
+      /* While a page builds (data-drawing on its root, until what it reads is drawn), the place put back on a reload or a
+         Back holds by the pixel: what lands above it a moment later would carry it down the page through scroll anchoring,
+         and the built page is laid out as the one the reader left, so the same pixel is the same place. */
+      html[data-drawing] {
+        overflow-anchor: none;
+      }
+      /* /craft rules */
+    </style>
+    <!-- place -->
+    <script>
+      // Written into the page by home.mjs. The page puts the reader's place back itself, kept for each history entry as a
+      // scroll ends and as the page is hidden. While it builds it holds that place (else the section its address names) on
+      // each change of its size, until the reader moves or the page, built, has stood still.
+      {
+        // (Storage refused, as Chromium does when site data is blocked: the place is kept in the entry's own state, and the
+        // browser's own restore stays on beside the hold, for a Back WebKit gives no state at first.)
+        let store;
+        try { store = sessionStorage; history.scrollRestoration = "manual"; } catch {}
+        const root = document.documentElement, building = () => root.hasAttribute("data-drawing"), nav = window.navigation;
+        const newKey = () => String(Math.random()), keyInState = !store || !nav;
+        // The page's sections, in its order, each at base + its name + "/" (home.mjs reads them from the page), and the
+        // names they had once, by the old one ("" for the page itself).
+        const base = "/gain-loss/", names = ["days","hundred","year","yours","years","largest","year-later","unsent","counted"], were = new Map([]), ownHash = false;
+        // A hash the page doesn't own leaves the address while the page is still read, before the browser would scroll to
+        // it on its own: one naming a section, or a name a section had (a link from before sections had addresses), for
+        // the section's address; any other for the address alone, the page then going to the point it named itself.
+        // (Compared as written: a name is lowercase words, which no escape spells.)
+        const hashed = ownHash ? "" : location.hash.slice(1), was = names.includes(hashed) ? hashed : were.get(hashed);
+        let point;
+        if (hashed) {
+          if (was === undefined) point = hashed;
+          history.replaceState(history.state, "", (was === undefined ? location.pathname : base + (was && was + "/")) + location.search);
+        }
+        // The section the address names, if one; and what the page goes to with no place kept: the point, else that section.
+        const addressed = () => names.find((name) => location.pathname === base + name + "/"), named = () => point ?? addressed();
+        const entryKey = () => (!keyInState && nav.currentEntry?.key) || history.state?.placeKey || (history.replaceState({ ...history.state, placeKey: newKey() }, ""), history.state.placeKey);
+        // (The entry last arrived at, not the one current when hidden: WebKit hides a page a Back leaves with the next one current.)
+        let key = entryKey(), heldAt, holding, quiet;
+        const kept = () => { const n = store ? store.getItem("place " + key) : history.state?.place; return n == null ? undefined : +n; };
+        const keep = (top) => (store ? store.setItem("place " + key, top) : history.state?.place === top || history.replaceState({ ...history.state, place: top }, ""));
+        const target = () => document.querySelector(":target") ?? (named() && document.getElementById(named()));
+        const aim = () => (heldAt === undefined ? target()?.scrollIntoView({ behavior: "instant" }) : scrollTo({ top: heldAt, behavior: "instant" }));
+        const release = () => { holding?.abort(); holding = undefined; sized.disconnect(); clearTimeout(quiet); };
+        // (Let go once built and a second at its place with no change of size, or 30 s short of it: a read that's slow.)
+        const settle = () => { clearTimeout(quiet); quiet = setTimeout(() => (building() ? settle() : release()), heldAt === undefined || Math.abs(scrollY - heldAt) < 1 ? 1000 : 30_000); };
+        const sized = new ResizeObserver(() => (aim(), settle()));
+        const hold = (at) => {
+          release();
+          heldAt = at;
+          if (at === undefined && !location.hash && !named()) return;
+          holding = new AbortController();
+          for (const type of ["wheel", "touchstart", "keydown", "pointerdown"]) addEventListener(type, release, { passive: true, signal: holding.signal });
+          sized.observe(root);
+        };
+        // (A link to the address the page has, or to the section it names already, replaces its entry and keeps its key and
+        // state: the place kept is the replaced one's.)
+        const forget = () => (store ? store.removeItem("place " + key) : history.replaceState({ ...history.state, place: undefined }, ""));
+        if (nav?.activation?.navigationType === "replace") forget();
+        hold(kept());
+        // An entry arrived at, by a step or a link of the page's own (popstate is fired for both): its place, else its section,
+        // else its top (nothing kept: it was never scrolled). Held while the page builds; else put back once, in the frame after
+        // its listeners drew it, as the browser would, so a page's own frame after that still wins (choice.js).
+        addEventListener("popstate", () => {
+          // (The same key: a replace, as above. A step always arrives at another entry, and the point was the first one's.)
+          const left = key;
+          point = undefined;
+          key = entryKey();
+          if (key === left) forget();
+          const at = kept() ?? (location.hash || addressed() ? undefined : 0);
+          if (building()) return hold(at);
+          heldAt = at;
+          requestAnimationFrame(aim);
+        });
+        // (Shown again from the back-forward cache: held too, so the scroll end iOS fires then, reading 0 for a moment, keeps nothing.)
+        addEventListener("pageshow", (event) => event.persisted && hold(kept()));
+        // (Not while it holds: what it holds is the place. Nor hidden while it builds: WebKit hides it after failing its cancelled
+        // reads; nor, storage refused, into the next entry's state, current in WebKit's hide above.)
+        // The address follows the section read, as a scroll ends: the first whose top sits at its scroll-margin-top (within
+        // 1 px), where a link or a scroll to it lands it (a short one leaves the next heading in the top third); else the
+        // last whose heading is in the window's top third or above (at the page's end, anywhere in the window: a short last
+        // section's never reaches the top third); else the page's own, above the first. Its limit: a section the page ends
+        // before it reaches its margin is named by the second rule, so a link to it can show one below. A section not shown
+        // (hidden, so no box) is none. Written only when it changes (Safari limits how often), into the same entry: its key
+        // and state, so its kept place, stay.
+        const follow = () => {
+          const line = scrollY + innerHeight < root.scrollHeight - 1 ? innerHeight / 3 : innerHeight;
+          let at = base;
+          for (const name of names) {
+            const element = document.getElementById(name), top = element?.getClientRects()[0]?.top;
+            if (top > line) break;
+            if (top === undefined) continue;
+            at = base + name + "/";
+            // (Its style read only from the window's top down: a section above it can't sit at a margin of 0 or more, and
+            // reading every one took follow() 1.3 to 1.7 times as long.)
+            if (top >= -1 && Math.abs(top - parseFloat(getComputedStyle(element).scrollMarginTop)) <= 1) break;
+          }
+          if (at !== location.pathname) history.replaceState(history.state, "", at + location.search);
+        };
+        addEventListener("scrollend", () => holding || (keep(scrollY), names.length && follow()));
+        document.addEventListener("visibilitychange", () => document.hidden && !holding && !building() && (store || history.state?.placeKey === key) && keep(scrollY));
+        // A link to one of the page's sections, or to the page, from the page: a step within it, as a hash link's was, with
+        // no load; to the address it has, no step. A link to a point in it that's no section (#id) is the browser's, its
+        // hash then taken off the address, unless the page owns it.
+        addEventListener("click", (event) => {
+          const link = event.target.closest?.("a[href]");
+          if (!names.length || !link || event.defaultPrevented || event.button || event.metaKey || event.ctrlKey || event.shiftKey || event.altKey || ![null, "", "_self"].includes(link.getAttribute("target"))) return;
+          // (Its attributes: an SVG link's href and target are no strings.)
+          const url = new URL(link.getAttribute("href"), location.href), name = names.find((name) => url.pathname === base + name + "/");
+          if (url.origin !== location.origin || url.search !== location.search || url.hash || (url.pathname !== base && !name)) return;
+          event.preventDefault();
+          const section = name && document.getElementById(name);
+          if (url.pathname !== location.pathname) window.entryPlace.start(url.pathname + url.search, section ? Math.round(section.getBoundingClientRect().top + scrollY) : 0);
+          section ? section.scrollIntoView() : scrollTo({ top: 0 });
+        });
+        addEventListener("hashchange", () => ownHash || history.replaceState(history.state, "", location.pathname + location.search));
+        window.entryPlace = {
+          // An entry the page makes (at url, else the address it has) that starts at the place top, pushed, or with replace the
+          // current one, its state kept, and state added.
+          start(url, top, { replace = false, state = {} } = {}) {
+            // (The entry left keeps where the reader is: a scroll stopped by the page's end can end with no scrollend.)
+            if (!replace && !holding) keep(scrollY);
+            release();
+            // (Storage refused, the place goes in the state the one write makes.)
+            history[replace ? "replaceState" : "pushState"]({ ...(replace && history.state), ...state, ...(keyInState && !replace && { placeKey: newKey() }), ...(!store && { place: top }) }, "", url);
+            key = entryKey();
+            store?.setItem("place " + key, top);
+          },
+          // A step Back to a view the page draws again, called from its popstate listener: the page is building again, held at
+          // the entry's place as on a first build until the page takes data-drawing off. The place, 0 for an entry never
+          // scrolled, or undefined for the section its address names.
+          back() {
+            hold(heldAt);
+            if (heldAt !== undefined) root.setAttribute("data-drawing", "");
+            return heldAt;
+          },
+        };
+      }
+    </script>
+    <!-- /place -->
+  </head>
+  <body>
+    <header class="bar"><a class="brand" href="/"><img src="/assets/logo/logo.svg" alt="" />Bitview</a></header>
+    <main>
+      <section class="sheet waits">
+        <div class="pick">
+          <button class="when" aria-haspopup="dialog" aria-label="Find a day"><span>Last 24 hours</span><svg viewBox="0 0 24 24" aria-hidden="true"><path d="m6 9 6 6 6-6" /></svg></button>
+          <button class="before" hidden aria-label="The day before"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="m15 5-7 7 7 7" /></svg></button>
+          <button class="after" hidden aria-label="The day after"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="m9 5 7 7-7 7" /></svg></button>
+          <button class="now" hidden>Today</button>
+        </div>
+        <div class="scene">
+          <div class="told" aria-live="polite"><h1>Reading every day since 2010…</h1><button class="again" hidden>Try again</button></div>
+          <div class="view">
+            <svg aria-hidden="true"></svg>
+            <p class="gain"></p>
+            <p class="loss"></p>
+            <p class="size">Price change since bitcoin last moved, sold or not.</p>
+          </div>
+          <div class="week" role="group" aria-label="A week beside an ordinary day"></div>
+        </div>
+      </section>
+      <div class="below"><p>Reading every day since 2010…</p><button class="again" hidden>Try again</button></div>
+      <section class="part" id="days">
+        <div class="said"><h2>Gain and loss, day by day</h2><p></p></div>
+        <div class="picture"></div>
+        <p class="rest">The page adds this up for all bitcoin sent each day, sold or not.</p>
+        <p class="rest">The usual gain is the middle one since 2010: half of all days gained more, half less. The usual loss is found the same way. Each day is measured against what all bitcoin was worth then.</p>
+      </section>
+      <section class="part" id="hundred">
+        <div class="said"><h2>Of every 100 bitcoin sent</h2><p>Reading…</p></div>
+        <div class="picture"></div>
+        <p class="rest"></p>
+      </section>
+      <section class="part" id="year">
+        <div class="said"><h2>The last four weeks and the year</h2><p></p>
+          <div class="turn"><button class="before" aria-label="The year before"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="m15 5-7 7 7 7" /></svg></button><b aria-live="polite"></b><button class="after" aria-label="The year after"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="m9 5 7 7-7 7" /></svg></button></div>
+          <p class="rest"></p></div>
+        <div class="picture"></div>
+      </section>
+      <section class="part" id="yours">
+        <div class="said"><h2>And yours?</h2><p>When was your bitcoin last sent? Pick the day, and see what one bitcoin would gain or lose now, at <b></b>. What you pick stays on your device.</p><label>Last sent on <input type="date" /></label></div>
+        <div class="picture"></div>
+      </section>
+      <section class="part" id="years">
+        <div class="said"><h2>Year by year</h2><p></p></div>
+        <div class="picture"></div>
+        <p class="rest">Press a year to see its days. Each is measured against what all bitcoin was worth then.</p>
+      </section>
+      <section class="most" id="largest">
+        <div class="said">
+          <h2>The highest hills, the deepest pits</h2>
+          <p class="lately"></p>
+          <fieldset><legend>Ranked by</legend><label><input type="radio" name="by" value="dollars" checked />Dollars</label><label><input type="radio" name="by" value="share" />Share of all bitcoin</label></fieldset>
+        </div>
+        <div class="picture records"></div>
+        <p class="rest">Any of these days can be one owner moving their own coins: the blockchain doesn’t show whose they are.</p>
+      </section>
+      <section class="part" id="year-later">
+        <div class="said"><h2>A year after the worst days</h2><p></p></div>
+        <div class="picture"></div>
+        <p class="rest"></p>
+      </section>
+      <section class="part" id="unsent">
+        <div class="said"><h2>The bitcoin that stayed</h2><p>Reading…</p></div>
+        <div class="picture"></div>
+        <p class="rest"></p>
+      </section>
+      <section class="how" id="counted">
+        <div class="said"><h2>How it is counted</h2></div>
+        <div class="text">
+          <p>Whenever bitcoin is sent, its price is set against its price the last time it was sent. Higher is a gain, lower a loss. A day’s gains are added up, and so are its losses. Sending it to yourself counts too.</p>
+          <p>Days run from midnight to midnight, UTC. Weeks, years and the largest days count only days that are over. There was no price before Aug&nbsp;16,&nbsp;2010.</p>
+          <p class="fresh"></p>
+          <p class="next"><a href="/vintages/">Vintages</a>, bitcoin by the year it last moved<br /><a href="/calendar/">Calendar</a>, every day by its price</p>
+        </div>
+      </section>
+    </main>
+    <!-- word --><svg class="bitview-word" viewBox="0 0 4631 1000" aria-hidden="true"><path d="M0 1000V0H374Q452 0 511 28Q570 55 602 108Q635 161 635 241Q635 304 616 350Q597 395 565 427Q532 458 490 478V484Q535 500 571 526Q608 552 629 597Q651 642 651 714Q651 801 613 866Q576 930 509 965Q442 1000 356 1000ZM260 767H330Q355 767 371 744Q387 721 387 674Q387 653 379 634Q372 616 359 606Q346 596 330 596H260ZM260 390H321Q339 390 352 379Q365 368 371 347Q378 327 378 297Q378 265 362 242Q346 219 321 219H260ZM735 1000V0H1001V1000ZM1285 1000V230H1093V0H1740V230H1551V1000ZM1943 1000 1773 0H2054L2110 510Q2113 536 2116 573Q2119 609 2122 645Q2125 680 2126 708H2140Q2142 680 2145 645Q2147 609 2150 573Q2153 536 2156 510L2212 0H2485L2315 1000ZM2555 1000V0H2821V1000ZM2949 1000V0H3523V230H3215V378H3471V608H3215V770H3531V1000ZM3733 1000 3577 0H3850L3881 456Q3882 468 3884 495Q3885 522 3887 554Q3890 586 3891 613H3904Q3906 593 3908 570Q3910 547 3912 524Q3914 501 3916 483Q3917 465 3917 456L3971 0H4260L4302 456Q4304 471 4306 499Q4308 526 4310 557Q4312 589 4314 613H4327Q4327 596 4328 573Q4330 551 4331 529Q4331 507 4333 488Q4334 469 4336 456L4378 0H4631L4475 1000H4176L4124 544Q4122 523 4120 495Q4118 467 4116 438Q4113 408 4112 387H4099Q4097 411 4094 443Q4092 474 4089 501Q4086 529 4084 544L4032 1000Z"/></svg><!-- /word -->
+    <dialog id="calendar" autofocus aria-label="Find a day">
+      <div class="top">
+        <button class="close" aria-label="Close"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="m6 6 12 12M18 6 6 18" /></svg></button>
+        <button class="step" aria-label="The year before"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="m15 5-7 7 7 7" /></svg></button>
+        <button class="every" title="All years"><span></span><svg viewBox="0 0 24 24" aria-hidden="true"><path d="m6 9 6 6 6-6" /></svg></button>
+        <button class="step" aria-label="The year after"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="m9 5 7 7-7 7" /></svg></button>
+      </div>
+      <div class="months"></div>
+      <div class="of"><h3></h3><p class="sum"></p></div>
+      <div class="days"></div>
+    </dialog>
+    <script type="module" src="/gain-loss/page.js"></script>
+    <noscript><!-- page-info-body --><!-- /page-info-body --></noscript>
+  </body>
+</html>

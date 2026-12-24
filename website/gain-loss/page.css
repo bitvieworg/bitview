@@ -1,0 +1,243 @@
+/* Fetched only where there is no Futura, which every Apple device has. A file a weight: Lockdown Mode drops a font's weight axis. */
+@font-face { font-family: Jost; font-weight: 400; font-display: swap; src: url("/assets/fonts/Jost-400.gain-loss.woff2") format("woff2"); }
+@font-face { font-family: Jost; font-weight: 500; font-display: swap; src: url("/assets/fonts/Jost-500.gain-loss.woff2") format("woff2"); }
+:root {
+  color-scheme: dark light;
+  --ground: light-dark(#fbfbfa, #0c0e13);
+  --ink: light-dark(#171a1f, #f4f2ec);
+  --raised: light-dark(#fff, #17191f);
+  --tile: light-dark(#efefec, #1a1c22);
+  --rule: light-dark(#171a1f33, #f4f2ec33);
+  /* The ground: a row further back, and the nearest one. */
+  --far: light-dark(#f1e9dd, #2f2620);
+  --near: light-dark(#e6dac9, #1f1915);
+  --side: max(20px, env(safe-area-inset-left), env(safe-area-inset-right));
+  --word-side: 20px;
+  --bar: 56px;
+  font: 400 17px/1.45 Futura, Jost, "Jost Fallback", system-ui, sans-serif;
+  background: var(--ground);
+  color: var(--ink);
+  -webkit-text-size-adjust: 100%;
+}
+* { box-sizing: border-box; margin: 0; }
+[hidden] { display: none !important; }
+main { overflow-x: clip; }
+button { font: inherit; color: inherit; background: none; border: 0; padding: 0; cursor: pointer; -webkit-tap-highlight-color: transparent; }
+:focus-visible { outline: 2px solid var(--ink); outline-offset: 2px; border-radius: 6px; }
+p { text-wrap: pretty; }
+h1, h2 { font-weight: 500; text-wrap: balance; letter-spacing: -0.01em; }
+
+button:active { opacity: 0.55; }
+button svg { fill: none; }
+.bar { height: var(--bar); padding: 0 var(--side); display: flex; align-items: center; }
+.brand { min-height: 44px; display: flex; align-items: center; gap: 8px; color: inherit; text-decoration: none; font: 600 17px system-ui, sans-serif; }
+.brand img { width: 24px; height: 24px; }
+
+/* Nothing of a day until there are days. */
+[data-drawing] section ~ section { display: none; }
+.waits :is(.pick, .view > *) { visibility: hidden; }
+/* The first screen stands before the days since 2010 are there: what is said of them until then stands where they will. */
+.below { display: none; padding: 40px var(--side) 0; }
+[data-drawing] .sheet:not(.waits) ~ .below { display: block; }
+.sheet:not(.waits) .again { display: none; }
+/* Kept while the days are read, so that the picture stays where it is. */ .week:empty { height: 112.3px; background: linear-gradient(var(--far) 40px, var(--near) 0); }
+
+section { padding: 0 var(--side); }
+section ~ section { position: relative; padding-top: 84px; }
+h2 { font-size: 30px; line-height: 1.12; }
+.said { max-width: 640px; }
+.said p { margin-top: 10px; }
+/* What is told once the picture was seen. */
+.rest { position: relative; margin-top: 12px; max-width: 640px; }
+.rest + .rest { margin-top: 14px; }
+.rest:empty { display: none; }
+
+/* The land. Its ground reaches from edge to edge of the screen, its hills and their names from edge to edge of the words. Each row of it stands on its own line, in front of the row behind; the first has the sky behind it, and under the last the ground runs out. */
+.picture { margin: 24px calc(-1 * var(--side)) 0; }
+.terrace { display: flex; padding: var(--sky, 0) var(--side) 0; background: linear-gradient(var(--back) var(--line), var(--front) 0); --front: color-mix(in oklab, var(--near) calc(var(--at, 1) * 100%), var(--far)); --back: color-mix(in oklab, var(--near) calc(var(--behind) * 100%), var(--far)); }
+.terrace:first-child { --back: transparent; }
+/* What is told next stands on it. */ .land::after { content: ""; display: block; height: 120px; margin-bottom: -120px; background: linear-gradient(var(--near), transparent); }
+.plot { flex: 2 1 auto; display: grid; grid-template-columns: minmax(0, 1fr); align-content: start; /* A name wider than its place begins with it. */ justify-items: safe center; padding-bottom: 12px; font-size: 14px; line-height: 1.25; text-align: center; }
+/* The outer ones of a row end at its edges, and take half of what is shared out. */
+.plot:is(.first, .last) { flex-grow: 1; grid-template-columns: max-content; justify-content: start; }
+.plot.last { justify-content: end; }
+.plot > svg { display: block; width: 100%; overflow: visible; }
+.plot > span { margin-top: 6px; }
+.plot b { display: block; font-weight: 500; }
+button.plot > span:only-of-type, .week .plot > span { padding: 4px 0; border-radius: 12px; line-height: 1.1; white-space: nowrap; }
+button.plot[aria-current="date"] > span { background: var(--ink); color: var(--ground); }
+.under { justify-self: stretch; display: grid; grid-template-columns: 1fr 1fr; font-size: clamp(20px, 6vw, 28px); line-height: 1.15; }
+
+/* The first screen is one day: a sentence, its hill and its pit, and in front of them, on nearer ground, its week beside an ordinary day. */
+/* Three lines high for every day, so that the picture stays where it is. A longer sentence runs into the sky, and `drawView` keeps the pair clear of it. */
+h1 { height: 3lh; font-size: clamp(22px, 7vw, 30px); line-height: 1.12; }
+.scene { display: flex; flex-direction: column; min-height: max(420px, 100svh - var(--bar) - 44px); }
+.told { margin: 10px 0 0; }
+.view { flex: 1; position: relative; margin: 0 calc(-1 * var(--side)); padding: 0 var(--side); z-index: 1; pointer-events: none; background: linear-gradient(transparent var(--line, 50%), var(--far) 0); }
+.view svg { position: absolute; inset: 0; width: 100%; height: 100%; overflow: visible; }
+.view p { position: absolute; translate: -50%; width: max-content; max-width: 100%; text-align: center; padding: 8px 0 9px; font-size: clamp(22px, 7.6vw, 31px); font-weight: 500; line-height: 1; letter-spacing: -0.01em; }
+/* An ordinary day: a line over the day's own color, or around it on the ground. */
+.outline { fill: none; stroke: var(--ground); stroke-width: 2; stroke-dasharray: 5 4; vector-effect: non-scaling-stroke; }
+.loss + .outline { stroke: #fff; }
+.outline.wider { stroke: var(--ink); }
+.view small { display: block; margin-top: 7px; font-size: 15px; font-weight: 400; letter-spacing: 0; color: var(--ink); }
+.view .size { left: 50%; bottom: 0; padding: 6px 12px 0; font-size: 15px; font-weight: 400; line-height: 1.35; letter-spacing: 0; text-wrap: balance; }
+.week { margin: 0 calc(-1 * var(--side)); }
+.week .terrace { --back: var(--far); }
+/* Too small for a dashed line. */ .week .outline { stroke: none; fill: color-mix(in oklab, var(--ink) 55%, var(--far)); }
+.week .plot { padding-bottom: 8px; font-size: 13px; }
+.week button.plot > span { padding-inline: 4px; }
+/* On a phone the month beside "Usual" reads as one with it: it takes some of the room the next day's short name leaves. */ @media (width < 440px) { .week [data-first] > span { margin-right: -14px; } }
+
+/* The day and its steps. */
+.pick { position: relative; z-index: 2; display: flex; align-items: center; height: 44px; }
+.turn { display: flex; align-items: center; margin: 8px 0 0 -14px; }
+.turn b { min-width: 3.2em; text-align: center; font-size: 24px; }
+:is(.pick, .turn) button { min-width: 44px; min-height: 44px; display: grid; place-items: center; }
+.pick svg, .turn svg { width: 24px; height: 24px; stroke: currentColor; stroke-width: 2.2; stroke-linecap: round; stroke-linejoin: round; }
+.pick button:disabled, .turn button:disabled { opacity: 0.35; }
+.pick .when { min-width: min(172px, 46vw); display: flex; justify-content: center; gap: 6px; min-height: 36px; padding: 4px 12px; border: 1px solid color-mix(in srgb, currentColor 45%, transparent); border-radius: 18px; white-space: nowrap; }
+.pick .when { position: relative; }
+.when::before { content: ""; position: absolute; inset: -5px 0; }
+.when svg { width: 16px; height: 16px; margin-right: -4px; }
+.pick .now { margin-left: auto; }
+.gain { color: var(--gain-ink); }
+.loss { color: var(--loss-ink); }
+.far { fill: var(--near); }
+.again { min-height: 44px; margin-top: 12px; padding: 0 18px; border: 1px solid var(--rule); border-radius: 22px; }
+
+/* The ground of an opened year's months and days. */
+:is(.months, .days) :is(button, i) { background: linear-gradient(transparent var(--middle), var(--far) 0); }
+
+b { font-weight: 500; }
+.dots { display: block; width: calc(100% - 2 * var(--side)); max-width: 640px; margin: 0 var(--side); overflow: visible; }
+#yours label { display: flex; align-items: center; flex-wrap: wrap; gap: 6px 12px; margin-top: 18px; }
+input[type="date"] { min-height: 44px; padding: 0 14px; font: inherit; color: inherit; background: var(--tile); border: 0; border-radius: 10px; }
+#yours .plot b, #days .plot b { font-size: 20px; }
+
+/* A year as one land. */
+.stretch > div { position: relative; flex: 1; }
+.stretch svg { position: absolute; overflow: visible; }
+.calm .gain { fill: color-mix(in oklab, var(--gain) 48%, var(--ground)); }
+.calm .loss { fill: color-mix(in oklab, var(--loss) 48%, var(--near)); }
+.here { fill: var(--ink); }
+.name { position: absolute; top: 0; bottom: 0; display: grid; align-items: end; justify-items: center; padding-bottom: 8px; font-size: 13px; }
+.name:disabled { color: inherit; opacity: 0.5; }
+.flag { position: absolute; padding: 4px 8px; min-height: 48px; font-size: 14px; line-height: 1.2; white-space: nowrap; color: var(--ink); }
+.flag.gain b { color: var(--gain-ink); } .flag.loss b { color: var(--loss-ink); }
+.flag b { font-size: 18px; }
+
+/* The records: the hills on a ground of their own, the pits in the next: no hill is of the same day as the pit below it. */
+.records .terrace { position: relative; }
+/* Both rankings in one place, each row as high as the higher of the two. */
+.lately, .records { display: grid; }
+.lately span { grid-area: 1 / 1; }
+.records .land { grid-area: 1 / 1 / 4; display: grid; grid-template-rows: subgrid; }
+.most:has([value="dollars"]:checked) :is(.lately, .records) > :last-child, .most:has([value="share"]:checked) :is(.lately, .records) > :first-child { visibility: hidden; }
+.records h3 { position: absolute; top: 14px; left: var(--side); font-size: 18px; font-weight: 500; line-height: 1.2; }
+.records .plot > span:only-of-type { padding-inline: 2px; font-size: 13px; line-height: 1.25; }
+/* Five beside each other on a phone, large letters too. */ .records .plot b { font-size: clamp(12px, 3.7vw, 17px); }
+fieldset { margin-top: 18px; padding: 0; border: 0; display: flex; flex-wrap: wrap; gap: 8px; }
+legend { padding: 0; margin-bottom: 8px; font-size: 15px; }
+fieldset label { position: relative; min-height: 44px; padding: 0 16px; display: grid; place-items: center; border: 1px solid var(--rule); border-radius: 22px; font-size: 16px; cursor: pointer; }
+fieldset label:has(:checked) { background: var(--ink); border-color: var(--ink); color: var(--ground); }
+fieldset label:has(:focus-visible) { outline: 2px solid var(--ink); outline-offset: 2px; }
+fieldset input { position: absolute; inset: 0; opacity: 0; margin: 0; cursor: pointer; }
+.how .text { display: grid; grid-template-columns: minmax(0, 1fr); gap: 14px; margin-top: 14px; max-width: 640px; }
+.how .fresh { margin-top: 14px; }
+.next { line-height: 2.6; }
+.how a { color: inherit; text-underline-offset: 4px; }
+
+#calendar { --ground: var(--raised); position: fixed; inset: auto 0 0; width: min(100%, 460px); max-width: none; max-height: calc(100svh - env(safe-area-inset-top)); outline: 0; margin: 0 auto; padding: 8px 20px 0; border: 0; overflow: auto; overscroll-behavior: contain; color: var(--ink); background: var(--raised); border-radius: 22px 22px 0 0; }
+#calendar::backdrop { background: #0008; }
+/* The page behind stands still (a sheet that fits hands its scroll to it in Safari). */ :root:has(#calendar[open]) { overflow: hidden; scrollbar-gutter: stable; }
+#calendar .top { display: grid; grid-template-columns: 44px 1fr 44px 104px 44px 1fr 44px; align-items: center; margin: 0 -12px; }
+#calendar .top button { width: 44px; height: 44px; display: grid; place-items: center; }
+#calendar .top > :nth-child(2) { grid-column: 3; }
+#calendar .top .every { width: auto; font-size: 24px; font-weight: 500; letter-spacing: -0.01em; display: flex; align-items: center; justify-content: center; gap: 4px; }
+#calendar .every svg { width: 16px; height: 16px; margin-right: -8px; }
+#calendar .top svg { width: 24px; height: 24px; stroke: currentColor; stroke-width: 2.2; stroke-linecap: round; stroke-linejoin: round; }
+#calendar .top button:disabled { opacity: 0.35; }
+#calendar .every span { font-size: inherit; line-height: inherit; }
+#calendar :is(.months, .days) span { font-size: 14px; line-height: 1.1; }
+/* The ground from edge to edge. */ :is(.months, .days) { --middle: 30px; margin-inline: -20px; }
+.months { display: grid; grid-template: repeat(2, minmax(82px, auto)) / repeat(6, minmax(0, 1fr)); }
+.months button { position: relative; display: grid; grid-template-rows: 60px auto; align-content: start; justify-items: center; }
+.months svg { width: 100%; height: 60px; overflow: visible; }
+.months span { position: relative; padding: 2px 9px 3px; border-radius: 12px; }
+.months [aria-pressed="true"] span, .days [aria-current="date"] span { background: var(--ink); color: var(--raised); }
+.of { margin-top: 12px; }
+#calendar h3 { font-size: 20px; font-weight: 500; line-height: 1.2; }
+.sum { font-size: 15px; font-variant-numeric: tabular-nums; }
+/* Six weeks for every month, so that nothing moves from one to the next. The sheet's foot is theirs: behind its bar Safari paints the ground of what touches the screen's lower edge, but the dimmed page's where that is the dialog itself. */
+.days { display: grid; grid-template: 22px repeat(6, minmax(58px, auto)) / repeat(7, minmax(0, 1fr)); margin-top: 8px; padding-bottom: calc(16px + env(safe-area-inset-bottom)); text-align: center; --middle: 19px; }
+.days button { position: relative; display: grid; grid-template-rows: 38px auto; align-content: start; justify-items: center; }
+.days button span { padding: 1px 7px 2px; border-radius: 10px; }
+.days svg { width: 100%; height: 38px; overflow: visible; }
+.gain:is(path, circle, rect) { fill: var(--gain); }
+.loss:is(path, circle, rect) { fill: var(--loss); }
+
+@media (width >= 640px) {
+  h1 { height: 2lh; font-size: 36px; }
+  .told { margin-bottom: 14px; }
+  .view p { font-size: 46px; padding: 12px 0 14px; }
+}
+/* Wide, or a phone on its side: the words beside the picture. */
+@media (width >= 880px) or ((width >= 560px) and (height < 480px)) {
+  :root { --side: max(32px, (100vw - 1240px) / 2, env(safe-area-inset-left), env(safe-area-inset-right)); --words: min(356px, 40vw); }
+  .scene { display: grid; grid-template: auto 1fr auto / var(--words) minmax(0, 1fr); min-height: max(340px, 100svh - var(--bar) - 44px); }
+  .told { margin-top: 18px; }
+  /* As high as the screen, the logo's line too. */
+  .view { grid-area: 1 / 1 / 3 / -1; margin-top: calc(-44px - var(--bar)); z-index: 0; }
+  .told { grid-area: 1 / 1; z-index: 1; }
+  .week { grid-column: 1 / -1; }
+  .view p { font-size: clamp(32px, 3.4vw, 46px); }
+  h1 { height: 4lh; font-size: clamp(30px, 2.5vw, 38px); }
+}
+/* A phone on its side, or open: smaller words, the note under them, so that the hill and the pit have the height. */
+@media (880px <= width < 1000px) or ((560px <= width < 1000px) and (height < 480px)) {
+  .told { margin-top: 12px; }
+  h1 { height: 3lh; font-size: clamp(21px, 3vw, 28px); }
+  .view p { padding: 8px 0 9px; font-size: clamp(24px, 3.4vw, 32px); }
+  .view .size { left: var(--side); translate: none; width: var(--words); padding: 0 0 4px; text-align: left; }
+}
+/* Open: the day beside the logo. */
+@media (880px <= width < 1000px) and (height >= 480px) {
+  .pick { margin: -50px 0 0 106px; }
+  .scene { min-height: calc(100svh - 50px); }
+  .view { margin-top: -50px; }
+}
+/* On its side: the way back to today beside the logo, where no amount comes. */
+@media (560px <= width < 1000px) and (height < 480px) {
+  :root { --words: clamp(270px, 41vw, 356px); }
+  .scene { min-height: calc(100svh - 100px); }
+  h1 { font-size: clamp(21px, 2.5vw, 22px); }
+  .view .gain { padding-top: 2px; }
+  .view .loss { padding-bottom: 2px; }
+  .view small { margin-top: 4px; font-size: 14px; }
+  .pick .now { position: absolute; bottom: 100%; margin: 0 0 6px 106px; }
+}
+/* A low screen: closer weeks, so that a month is seen whole. */
+@media (height < 700px) {
+  .days { grid-template-rows: 22px repeat(6, minmax(46px, auto)); }
+  .days { --middle: 14px; }
+  .days button { grid-template-rows: 28px auto; }
+  .days svg { height: 28px; }
+  .months { grid-template-rows: repeat(2, minmax(78px, auto)); }
+}
+/* On its side: the months beside the days. */
+@media (width >= 760px) and (height < 700px) {
+  #calendar { width: min(100%, 860px); column-gap: 36px; }
+  #calendar[open] { display: grid; grid-template: auto auto 1fr / 1fr 1fr; }
+  .days { grid-area: 1 / 2 / 4; margin-top: 0; }
+  :is(.months, .days) { margin-inline: 0; }
+}
+/* A window smaller than any phone: the two numbers stay. */
+@media (height < 300px) or (width < 300px) { .pick, .told, .week, section ~ section { display: none; } }
+/* Its share card (scripts/home.mjs sets data-card): the name beside the last 24 hours. */
+[data-card] { --card: own; }
+[data-card] :is(.bar, .pick, .told, .week, .size, .outline, small, #days > :not(.said), #days p, section ~ section:not(#days)) { display: none; }
+[data-card] #days { display: block; position: fixed; left: 60px; top: 330px; width: 480px; padding: 0; z-index: 2; }
+[data-card] #days h2 { font-size: 64px; line-height: 1.06; }
+/* The ground reaches from edge to edge, under the name too. */ [data-card] .view { position: fixed; inset: 0 48px 0 500px; border-image: linear-gradient(transparent var(--line), var(--far) 0) fill 0 / 0 / 0 48px 0 500px; }
+[data-card] .view p { font-size: 44px; }
