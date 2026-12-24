@@ -28,7 +28,7 @@ const LICENSES: &str = "Data and charts: CC BY 4.0; republishing charts or subst
 /// The series flow, written once: each step and the operations it calls.
 const SERIES_FLOW: [(&str, &[&str]); 4] = [
     (
-        "search by meaning with plain words; the first returns series ids, the second each one's meaning, latest value and unit too",
+        "search by words; the first returns series ids, the second each one's meaning, latest value and unit too",
         &["search_series", "search_series_latest"],
     ),
     (
