@@ -38,12 +38,13 @@ impl CacheBudget {
         self.limit
     }
 
-    /// Scans at or above 1/32 of the shared budget stream directly from the source instead of
-    /// filling and churning the cache.
+    /// Whether a scan of `len` values reads directly from the source instead of filling and
+    /// churning the cache: a quarter of the budget or more, 32 MB at most. Retained, a few of them
+    /// would evict everything else. A per-block series of 8-byte values (8 MB at a million blocks)
+    /// stays under it.
     pub(crate) fn streams<T>(&self, len: usize) -> bool {
-        let limit = (self.limit / 32).max(1);
         len.checked_mul(size_of::<T>())
-            .is_none_or(|bytes| bytes >= limit)
+            .is_none_or(|bytes| bytes >= (self.limit / 4).min(32 << 20))
     }
 
     fn used(&self) -> usize {

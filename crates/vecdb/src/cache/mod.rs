@@ -87,7 +87,7 @@ impl<T: VecValue> Cache<T> {
         }
     }
 
-    /// Ranges at or above 1/32 of the shared budget stream directly from the source rather than
+    /// Whether a range streams directly from the source ([`CacheBudget::streams`]) rather than
     /// serializing parallel scans on `fill` or churning the cache.
     pub(crate) fn streams_uncached(&self, from: usize, to: usize) -> bool {
         self.account.budget.streams::<T>(to.saturating_sub(from))
