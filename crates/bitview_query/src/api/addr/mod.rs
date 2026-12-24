@@ -16,7 +16,7 @@ use crate::{Error, Result};
 
 pub use history::{ADDRESS_HISTORY_ROWS, AddrHistory, AddrHistoryRange};
 pub use mempool::ResolvedAddrMempoolTxs;
-pub use txs::{PreparedAddrTxs, ResolvedAddrChainTxs, ResolvedAddrTxs};
+pub use txs::{NextAddrTxs, PreparedAddrTxs, ResolvedAddrChainTxs, ResolvedAddrTxs};
 pub use utxos::ResolvedAddrUtxos;
 
 /// Parses a client-supplied address: a string that is no address (or one for another

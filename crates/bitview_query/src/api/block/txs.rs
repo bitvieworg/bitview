@@ -226,6 +226,14 @@ impl Query {
         Ok(out)
     }
 
+    /// How many bytes the transactions `pin` holds at `indices` take in their blocks.
+    pub(crate) fn confirmed_txs_bytes(&self, indices: &[TxIndex], pin: &ReadPin) -> Result<usize> {
+        let mut sorted = indices.to_vec();
+        sorted.sort_unstable();
+        let rows = self.confirmed_tx_rows(&sorted, pin)?;
+        Ok(rows.places.iter().map(|&(_, bytes)| bytes).sum())
+    }
+
     /// Reads the `TxRow`s of strictly ascending `sorted` indices that `pin` holds, and asks for
     /// their `InputRow`s, which the caller reads.
     fn confirmed_tx_rows(&self, sorted: &[TxIndex], pin: &ReadPin) -> Result<ConfirmedTxRows> {

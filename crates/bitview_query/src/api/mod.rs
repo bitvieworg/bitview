@@ -21,7 +21,7 @@ mod utxo_set;
 
 pub(crate) use addr::exposed::P2pkKeys;
 pub use addr::{
-    ADDRESS_HISTORY_ROWS, AddrHistory, AddrHistoryRange, PreparedAddrTxs, ResolvedAddrChainTxs,
+    ADDRESS_HISTORY_ROWS, AddrHistory, AddrHistoryRange, NextAddrTxs, PreparedAddrTxs, ResolvedAddrChainTxs,
     ResolvedAddrMempoolTxs, ResolvedAddrTxs, ResolvedAddrUtxos,
 };
 pub(crate) use audit::Audits;

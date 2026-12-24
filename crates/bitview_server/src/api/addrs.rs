@@ -12,7 +12,7 @@ use axum::{
 };
 use bitview_primitives::BlockHashPrefix;
 use bitview_query::{
-    AddrHistoryRange, PreparedAddrTxs, Query as BitviewQuery, ReadMode, ResolvedAddrChainTxs,
+    AddrHistoryRange, NextAddrTxs, PreparedAddrTxs, Query as BitviewQuery, ReadMode, ResolvedAddrChainTxs,
     Result as QueryResult,
 };
 use bitview_api::{
@@ -25,9 +25,10 @@ use http_body::Frame;
 use schemars::JsonSchema;
 use serde::Deserialize;
 use tokio::{
-    sync::mpsc,
+    sync::{Semaphore, mpsc},
     task::{JoinError, JoinHandle, spawn_blocking},
 };
+use tracing::debug;
 
 use crate::{
     AppState, Error,
@@ -59,6 +60,26 @@ const PAGE_CHUNK: usize = 256 * 1024;
 
 /// Chunks a streamed page's writer may be ahead of the one being sent.
 const CHUNKS_AHEAD: usize = 2;
+
+/// Pages read ahead at once. One more is dropped, not queued: its request reads it then.
+static READS_AHEAD: Semaphore = Semaphore::const_new(2);
+
+/// Reads the page a client walking a history asks for next, while this one is sent. Only the
+/// system's file cache keeps it, and nothing notes who asked.
+fn read_ahead(q: &BitviewQuery, next: Option<NextAddrTxs>) {
+    let Some(next) = next else { return };
+    let Ok(permit) = READS_AHEAD.try_acquire() else {
+        return;
+    };
+    let q = q.clone();
+    spawn_blocking(move || {
+        let _permit = permit;
+        // (Its request answers with the error, if it still stands.)
+        if let Err(error) = q.read_ahead(next) {
+            debug!("Address page not read ahead: {error}");
+        }
+    });
+}
 
 /// A transactions page: none for a `HEAD`, whose length isn't known before the page is written.
 fn txs_page(
@@ -297,7 +318,14 @@ impl AppState {
             headers,
             self.chain(),
             move |q| q.resolve_addr_chain_txs(&addr, after_txid, limit),
-            move |q, page| txs_page(is_head, || q.prepare_addr_chain_txs(page)),
+            move |q, page| {
+                txs_page(is_head, || {
+                    let next = page.next();
+                    let ready = q.prepare_addr_chain_txs(page)?;
+                    read_ahead(q, next);
+                    Ok(ready)
+                })
+            },
         )
         .await
     }
@@ -603,7 +631,12 @@ async fn serve_txs(
             )?;
             let (identity, settled) = (resolved.identity(), resolved.is_settled());
             Ok(Answer::new(Etag::representation(identity), move |q| {
-                txs_page(is_head, || q.prepare_addr_txs(resolved))
+                txs_page(is_head, || {
+                    let next = resolved.next();
+                    let ready = q.prepare_addr_txs(resolved)?;
+                    read_ahead(q, next);
+                    Ok(ready)
+                })
             })
             .settled(settled))
         })
