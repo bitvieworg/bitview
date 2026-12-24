@@ -41,7 +41,7 @@
         display: block;
         width: min(100% - 2 * var(--word-side, 16px), 100vw - 2 * max(env(safe-area-inset-left), env(safe-area-inset-right)));
         height: auto;
-        margin: 48px auto 50px;
+        margin: 48px auto calc(16px + env(safe-area-inset-bottom));
         fill: var(--ink, currentColor);
       }
       html[data-drawing] .bitview-word {
@@ -414,12 +414,7 @@
         align-items: center;
         justify-content: space-between;
         gap: 8px 24px;
-        padding: 10px 0 16px; /* (without a phone's bottom inset, which comes and goes with Safari's bar) */
-
-        /* (From the home screen there's no bar: the inset stays, and holds the phone's home line.) */
-        @media (display-mode: standalone) {
-          padding-bottom: max(16px, env(safe-area-inset-bottom));
-        }
+        padding: 10px 0 max(16px, env(safe-area-inset-bottom));
         color: var(--soft);
         font-size: 12px;
       }
