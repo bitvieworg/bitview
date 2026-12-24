@@ -173,6 +173,10 @@ All notable changes to Bitview will be documented in this file.
 - Where a process may open fewer than 2,048 files, Bitview kept more block files open than that left room for. It keeps
   at most half as many as it may open.
 - A temporary file cut short during a first sync stops it with an error. A release build went on with what was left.
+- Read in the milliseconds a new block is being written, two kinds of series could be wrong about the last finished
+  block. `outpoint` gave null, as for an input that spends nothing, where the output spent was made in that block.
+  `p2pkh_bytes`, `p2sh_bytes`, `p2wpkh_bytes` and `p2wsh_bytes` left out its new addresses. v2026.12.3 does so without an
+  error: 22 of 6 million reads on a test chain, asked without a pause while 800 blocks arrived.
 
 ## [v2026.12.3](https://github.com/bitvieworg/bitview/releases/tag/v2026.12.3) - 2026-12-24
 
