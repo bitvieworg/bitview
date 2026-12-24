@@ -22,7 +22,7 @@ use bitview_primitives::{Height, Sats};
 use parking_lot::Mutex;
 use rayon::prelude::*;
 use tracing::info;
-use vecdb::{AnyVec, ReadableVec, Stamp, VecIndex, unlikely};
+use vecdb::{AnyVec, ReadableVec, Stamp, VecIndex, free_space, unlikely};
 
 use crate::{
     Vecs,
@@ -121,6 +121,7 @@ pub fn process_bulk_from_zero(
         mappings,
         prices,
         exit,
+        progress,
     } = env;
     debug_assert!(end_usize > 0);
     let total_started = Instant::now();
@@ -151,20 +152,34 @@ pub fn process_bulk_from_zero(
         vecs.db.compact()?;
     }
     room::ask(indexer, &dir, room::REPLACED, room::WHY)?;
+    // For the start page: the share done, by the seconds that a reading of the chain, the replay and the series took on
+    // an Apple M6 at block 981,335.
+    let readings = room::readings(indexer, free_space(&dir)?);
+    let told = |read: f32, replayed: f32, written: f32| {
+        let done = read * 69.0 + replayed * 52.0 + written * 8.0;
+        progress.set_replayed((done / (readings * 69.0 + 52.0 + 8.0)).min(0.99));
+    };
 
     // Pass 1: chronological stream -> `direct_reuse`, `outflows`, and per-partition event spools, in partition order.
     let Pass1Output {
         direct_reuse,
         outflows,
         mut spools,
-    } = run_pass1(&dir, &totals, env, columns, end_usize, 0)?;
-    let mut parts_taken = 0usize;
+    } = run_pass1(&dir, &totals, env, columns, end_usize, 0, |read| told(read, 0.0, 0.0))?;
+    let all_parts: usize = totals.values().map(|total| total.div_ceil(PART_LEN)).sum();
+    let (mut parts_taken, mut read_through) = (0usize, 1.0);
     // The next partition's: the chain is read again where the last reading had no room for it.
     let mut take_spool = |spools: &mut VecDeque<File>| -> Result<File> {
         if spools.is_empty() {
-            *spools = run_pass1(&dir, &totals, env, columns, end_usize, parts_taken)?.spools;
+            let replayed = parts_taken as f32 / all_parts as f32;
+            *spools = run_pass1(&dir, &totals, env, columns, end_usize, parts_taken, |read| {
+                told(read_through + read, replayed, 0.0);
+            })?
+            .spools;
+            read_through += 1.0;
         }
         parts_taken += 1;
+        told(read_through, parts_taken as f32 / all_parts as f32, 0.0);
         Ok(spools.pop_front().expect("a reading keeps a partition"))
     };
 
@@ -446,6 +461,7 @@ pub fn process_bulk_from_zero(
             #[cfg(debug_assertions)]
             assert!(slice_exposed.is_empty());
             let _ = free_tx.send(slice_exposed);
+            told(readings, 1.0, (h_start + len) as f32 / end_usize as f32);
         }
 
         Ok(())
@@ -490,6 +506,7 @@ pub fn process_bulk_from_zero(
         tables: Some(addr_states.tables.clone()),
     });
     write(vecs, addr_states, last_height, false, false)?;
+    progress.set_replayed(0.0);
     info!(
         "Addresses bulk from zero finished 0..{end_usize} in {:.2?}",
         total_started.elapsed()

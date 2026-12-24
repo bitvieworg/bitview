@@ -232,6 +232,9 @@ All notable changes to Bitview will be documented in this file.
 
 ### New Features
 
+- While an upgrade works out the data of every address again, the start page at `localhost:3110` shows a bar and the
+  minutes left for it, at your machine's own pace. The charts follow. Before, it only said that the charts were being
+  computed.
 - `GET /api/address/balances`, and `/api/address/balances/{point}` at a block or a day: every funded address by balance,
   a row for each power of ten, with the addresses in that band and those holding its lowest balance or more: how many,
   how much bitcoin, and what share of each. At block 981,000, 979,131 addresses held 1 BTC or more, 93.03% of what

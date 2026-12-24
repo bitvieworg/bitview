@@ -55,6 +55,7 @@ impl ComputePlugin for Vecs {
                     mappings,
                     prices,
                     exit,
+                    progress: context.progress(),
                 };
                 let tail = undo_tail_start(&heights);
                 let bulk_start = if heights.start == 0 && tail > 0 {

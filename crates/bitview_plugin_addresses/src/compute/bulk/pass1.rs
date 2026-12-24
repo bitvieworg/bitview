@@ -30,6 +30,10 @@ use super::{
 
 const PART_FLUSH_THRESHOLD: usize = 64 * 1024;
 
+/// What a block costs beside its inputs and outputs, as so many of them: the small blocks of the first years take longer
+/// than what is in them.
+const BLOCK_ROWS: usize = 1_000;
+
 const SPENT_SHARDS: usize = 16;
 const SPENT_SHARD_MASK: usize = SPENT_SHARDS - 1;
 const SPENT_SHARD_SHIFT: u32 = 4;
@@ -232,7 +236,8 @@ pub(super) struct Pass1Output {
 
 /// Pass 1: streams `0..end_usize` chronologically across all cores, computing `direct_reuse` and
 /// `outflows` via a 16-sharded `HashedSpentBits` bitset while partitioning the address events, from partition
-/// `first_part` on, into `F_NOCACHE` partition spools.
+/// `first_part` on, into `F_NOCACHE` partition spools. Tells `read` the share of the chain
+/// it has read.
 pub(super) fn run_pass1(
     spool_dir: &Path,
     totals: &ByAddrType<usize>,
@@ -240,6 +245,7 @@ pub(super) fn run_pass1(
     columns: &mut ColumnReaders<'_>,
     end_usize: usize,
     first_part: usize,
+    read: impl Fn(f32) + Sync,
 ) -> Result<Pass1Output> {
     let started = Instant::now();
     let ReplayEnv { indexer, exit, .. } = env;
@@ -259,6 +265,8 @@ pub(super) fn run_pass1(
     let mut blocks: Vec<BlockEncoded> = Vec::new();
     let mut direct_reuse = Vec::with_capacity(end_usize);
     let mut outflows = Vec::with_capacity(end_usize);
+
+    let (mut rows, all_rows) = (0, room::rows(indexer) + end_usize * BLOCK_ROWS);
 
     let bounds = BlockBounds::new(indexer, 0..end_usize);
     columns.for_each_batch(&bounds, |batch, cols| {
@@ -392,6 +400,8 @@ pub(super) fn run_pass1(
             direct_reuse.push(block.direct_reuse);
         }
         outflows.extend(batch_outflows);
+        rows += cols.output_values.len() + cols.input_values.len() + block_count * BLOCK_ROWS;
+        read(rows as f32 / all_rows as f32);
 
         Ok(ControlFlow::Continue(()))
     })?;

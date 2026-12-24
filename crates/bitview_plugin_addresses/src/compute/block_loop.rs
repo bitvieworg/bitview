@@ -9,6 +9,7 @@ use bitview_plugin_indexer::Indexer;
 use bitview_plugin_mappings::Vecs as MappingsVecs;
 use bitview_primitives::{AddrTypeId, ByAddrType, Count, TypeIndex};
 use bitview_vecs::PerBlockCumulativeRolling;
+use bitview_plugin::Progress;
 use bitview_error::Result;
 use bitview_exit::Exit;
 use bitview_primitives::{Cents, Height, OutputType};
@@ -141,6 +142,7 @@ pub struct ReplayEnv<'a> {
     pub mappings: &'a MappingsVecs,
     pub prices: &'a [Cents],
     pub exit: &'a Exit,
+    pub progress: &'a Progress,
 }
 
 /// Batch-pipelined incremental block replay driver used by [`process_chunk`]. Returns the next
@@ -159,6 +161,7 @@ fn run_blocks(
         mappings,
         prices,
         exit: _,
+        progress: _,
     } = env;
     let start_usize = blocks.start;
     let end_usize = blocks.end;

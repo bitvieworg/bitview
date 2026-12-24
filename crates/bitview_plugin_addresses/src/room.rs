@@ -43,6 +43,16 @@ pub(crate) fn ask(indexer: &Indexer, dir: &Path, each: u64, why: &'static str) -
     if free_space(dir).at(dir)? < room.bytes { Err(room.into()) } else { Ok(()) }
 }
 
+/// What an input or output of the chain takes until its address is worked out, some 8.6 bytes.
+const BYTES: u64 = 9;
+
+/// How many readings `free` bytes make of it, each filling the room that what stays of those before it left.
+pub(crate) fn readings(indexer: &Indexer, free: u64) -> f32 {
+    let all = free.saturating_sub(RESERVE) as f32 / rows(indexer) as f32;
+    let left = |share: f32| (1.0 - share.min(0.99)).ln();
+    (left(STAYS as f32 / all) / left(STAYS as f32 / BYTES as f32)).ceil()
+}
+
 /// Asks for the room before any plugin replaces what it stored, where the addresses' data is another version's.
 pub fn check_room(context: ImportContext<'_>, indexer: &Indexer) -> Result<()> {
     let dir = STORAGE.path(context);
