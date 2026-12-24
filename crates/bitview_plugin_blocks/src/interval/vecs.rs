@@ -28,7 +28,8 @@ pub struct Vecs<M: StorageMode = Rw>(
     ///
     /// The highest of a day, a year or another period is its longest wait for a block. A wait counts
     /// whole in the period of the block that ends it, so it can be longer than the period, and a
-    /// period without a block has none. Block times before 2011 are too rough to compare waits by.
+    /// period without a block has none. Miners set the block times, up to about two hours off, so
+    /// this is the longest wait by the blocks' own clocks; before 2011 they are too rough for it.
     #[traversable(lead = "Time between blocks: the time between one block and the next, in seconds.")]
     pub PerBlockCumulativeAverage<Seconds, M>,
 );
