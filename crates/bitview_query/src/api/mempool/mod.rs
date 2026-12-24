@@ -252,7 +252,8 @@ impl Query {
 
     /// What to pay now for a block within the hour or within a day, and what a payment made now
     /// would get at each fee rate. `StateUpdating` for the moment the pool
-    /// is behind the chain's tip, and while it is stalled.
+    /// is behind the chain's tip, while it is stalled, and once its node has been silent for 5
+    /// minutes.
     pub fn fees_now(&self) -> Result<FeesNow> {
         let (mempool, pin) = self.mempool_then_pin()?;
         let mempool = mempool.ok_or(Error::MempoolNotAvailable)?;

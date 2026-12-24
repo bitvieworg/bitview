@@ -34,7 +34,8 @@ pub struct FeePrice {
     #[schemars(example = 0.937)]
     pub in_time: Option<f64>,
     /// Number of minutes counted: those of the last four weeks whose hour, or day, is over. For
-    /// `within_hour`, only those this server followed the mempool in.
+    /// `within_hour`, only those this server followed the mempool in. Minutes close together share
+    /// the same blocks: over a single day the share swings by some ten points.
     #[schemars(example = 39_643)]
     pub minutes_counted: u32,
 }
@@ -58,7 +59,6 @@ pub struct RateNow {
     /// When it should be in a block, counted from now, in the next three blocks (`block` 0 to 2).
     /// Null further back, and when `early` and `late` would be over 6 hours apart: every cheaper
     /// rate's is null then too. Null from the first row on while no time can be told: until this
-    /// server has followed the mempool for an hour without a gap of 5 minutes, and once its node
-    /// hasn't answered for that long.
+    /// server has followed the mempool for an hour without a gap of 5 minutes.
     pub minutes: Option<LandingMinutes>,
 }

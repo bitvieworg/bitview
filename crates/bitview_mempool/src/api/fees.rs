@@ -29,14 +29,15 @@ impl ReadOnlyState {
 
     /// What a payment made now would get at each fee rate: [`Self::outlook`]'s place and time, but
     /// behind all who pay the same, not half of them. `lows` as there. `StateUpdating` when `view`
-    /// settles anything: a newer block took part of the line.
+    /// settles anything (a newer block took part of the line), and once the node hasn't answered for
+    /// five minutes ([`Self::followed`]): a price of then says nothing of now.
     pub fn rates_now(
         &self,
         view: &PendingView,
         lows: &[(Timestamp, FeeRate)],
     ) -> Result<Vec<RateNow>> {
         let pool = self.pool()?.at(view.tip())?;
-        if !view.settles_nothing() {
+        if !view.settles_nothing() || !self.followed() {
             return Err(Error::updating());
         }
         let mut rates = pool.graph.rates();
