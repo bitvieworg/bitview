@@ -312,15 +312,19 @@ impl Query {
 
 impl Query {
     /// The rows of the address's waiting transactions, newest first; none when there are more than [`WAITING`], and how many
-    /// are then left out.
+    /// are then left out. `StateUpdating` while there is a mempool with no view ([`Self::pending_view`]): what waits can't
+    /// be told then, which isn't that nothing does.
     fn waiting_rows(
         &self,
         addr: &AddressBytes,
         mempool: Option<&bitview_mempool::ReadOnlyState>,
         pin: &ReadPin,
     ) -> Result<(Vec<Row>, usize)> {
-        let Some((mempool, view)) = self.pending_view(mempool, pin)? else {
+        let Some(mempool) = mempool else {
             return Ok((Vec::new(), 0));
+        };
+        let Some((mempool, view)) = self.pending_view(Some(mempool), pin)? else {
+            return Err(Error::updating());
         };
         let mut txs = mempool.addr_txs(addr, None, WAITING + 1, &view)?;
         if txs.len() > WAITING {
