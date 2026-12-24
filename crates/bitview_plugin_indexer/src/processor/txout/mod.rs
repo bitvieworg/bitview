@@ -6,20 +6,21 @@ pub use address::BlockAddresses;
 pub use processed::{ProcessedOutput, ProcessedOutputData, is_single_sig};
 
 use bitcoin::constants::WITNESS_SCALE_FACTOR;
-use bitcoin::Script;
+use bitcoin::{Script, ScriptBuf};
 use bitview_primitives::{
-    AddrHash, Boolean, ByAddrType, TxOutIndex, TypeIndex,
+    AddrHash, ByAddrType, TxOutIndex, TypeIndex,
 };
 use bitview_error::Result;
 use bitview_store::Store;
-use bitview_primitives::{OutPoint, OutputType, Sats, SigOpCount, SigOps32, TxIndex, Unit, Vout};
-use vecdb::{Budgeted, PcoVec, WritableVec, likely};
+use bitview_primitives::{Height, OutPoint, OutputType, Sats, SigOpCount, SigOps32, Unit, Vout};
+use vecdb::{PcoVec, WritableVec, likely};
 
 use super::{BlockProcessor, post_quantum, transaction::ComputedTx};
 use crate::{
-    AddrsVecs, Lengths, OpReturnVecs, OutputsVecs, ScriptsVecs,
+    AddrsVecs, Lengths,
     constants::overwritten_tx_index,
-    stores::{AddrIndexOutPoint, AddrIndexTxIndex, DeferredH2iSpool, UtxoKey, Utxos},
+    lengths::IndexerLengths as _,
+    stores::{AddrIndexOutPoint, AddrIndexTxIndex, UtxoKey, Utxos},
 };
 
 /// Consensus's script size limit: Core treats a larger locking script as unspendable.
@@ -33,6 +34,38 @@ pub fn is_unspendable(script: &Script) -> bool {
     script.is_op_return() || script.len() > MAX_SCRIPT_SIZE
 }
 
+/// What one output's script tells.
+pub fn process_output(script: &ScriptBuf, height: Height) -> ProcessedOutput {
+    let output_type = OutputType::from(script);
+    // With the accurate sigop count a spend executes; the legacy count, for the
+    // transaction's total, stays in the data (see `script_legacy_sigops`).
+    let (data, executed) = if output_type.is_addr() {
+        let hash = AddrHash::from_script(script, output_type).unwrap();
+        let single_sig = usize::from(is_single_sig(output_type));
+        (ProcessedOutputData::Address(hash), single_sig)
+    } else if likely(output_type == OutputType::OpReturn) {
+        (ProcessedOutputData::OpReturn(op_return::analyze(script, height)), 0)
+    } else if output_type == OutputType::EmptyScript {
+        (ProcessedOutputData::None, 0)
+    } else {
+        let count = SigOpCount::of(script);
+        let legacy_sigops = count.legacy as u32;
+        (
+            ProcessedOutputData::Script { legacy_sigops },
+            count.accurate,
+        )
+    };
+
+    ProcessedOutput {
+        output_type,
+        is_unspendable: is_unspendable(script),
+        legacy_sigop_cost: SigOps32::from(executed * WITNESS_SCALE_FACTOR),
+        is_post_quantum: output_type == OutputType::UnknownScript
+            && post_quantum::is_post_quantum_script(script),
+        data,
+    }
+}
+
 impl<'a> BlockProcessor<'a> {
     /// Classifies the block's outputs into `outputs`, cleared first.
     pub fn process_outputs(
@@ -44,35 +77,7 @@ impl<'a> BlockProcessor<'a> {
         outputs.clear();
         // Start address lookups without a temporary pointer list or another parallel barrier.
         outputs.extend(txs.iter().flat_map(|ct| &ct.tx.output).map(|txout| {
-            let script = &txout.script_pubkey;
-            let output_type = OutputType::from(script);
-            // With the accurate sigop count a spend executes; the legacy count, for the
-            // transaction's total, stays in the data (see `script_legacy_sigops`).
-            let (data, executed) = if output_type.is_addr() {
-                let hash = AddrHash::from_script(script, output_type).unwrap();
-                let single_sig = usize::from(is_single_sig(output_type));
-                (ProcessedOutputData::Address(hash), single_sig)
-            } else if likely(output_type == OutputType::OpReturn) {
-                (ProcessedOutputData::OpReturn(op_return::analyze(script, self.height)), 0)
-            } else if output_type == OutputType::EmptyScript {
-                (ProcessedOutputData::None, 0)
-            } else {
-                let count = SigOpCount::of(script);
-                let legacy_sigops = count.legacy as u32;
-                (
-                    ProcessedOutputData::Script { legacy_sigops },
-                    count.accurate,
-                )
-            };
-
-            ProcessedOutput {
-                output_type,
-                is_unspendable: is_unspendable(script),
-                legacy_sigop_cost: SigOps32::from(executed * WITNESS_SCALE_FACTOR),
-                is_post_quantum: output_type == OutputType::UnknownScript
-                    && post_quantum::is_post_quantum_script(script),
-                data,
-            }
+            process_output(&txout.script_pubkey, self.height)
         }));
 
         addresses.resolve(self, txs, outputs)
@@ -83,28 +88,21 @@ impl<'a> BlockProcessor<'a> {
 pub fn finalize_outputs(
     txs: &[ComputedTx],
     lengths: &mut Lengths,
-    first_txout_index: &mut PcoVec<TxIndex, TxOutIndex, Budgeted>,
-    outputs: &mut OutputsVecs,
+    type_indexes: &mut PcoVec<TxOutIndex, TypeIndex>,
     addrs: &mut AddrsVecs,
-    scripts: &mut ScriptsVecs,
-    op_return_vecs: &mut OpReturnVecs,
     addr_hash_stores: &mut ByAddrType<Store<AddrHash, TypeIndex>>,
-    mut h2i_spool: Option<&mut DeferredH2iSpool>,
     mut addr_tx_index_stores: Option<&mut ByAddrType<Store<AddrIndexTxIndex, Unit>>>,
     mut addr_outpoint_stores: Option<&mut ByAddrType<Store<AddrIndexOutPoint, Unit>>>,
     utxos: &mut Utxos,
     txouts: &mut [ProcessedOutput],
     addresses: &mut BlockAddresses,
-) -> Result<()> {
-    let h2i_deferred = h2i_spool.is_some();
+) {
     let base_txout_index = lengths.txout_index;
     for ct in txs {
         let tx_index = ct.tx_index;
         let txid_prefix = ct.txid_prefix();
         let overwritten = overwritten_tx_index(tx_index);
         let first_txout = base_txout_index + TxOutIndex::from(ct.output_offset);
-        // Every transaction has an output.
-        first_txout_index.debug_checked_push(tx_index, first_txout);
 
         for (vout, (txout, processed)) in
             ct.tx.output.iter().zip(ct.outputs_mut(txouts)).enumerate()
@@ -114,96 +112,31 @@ pub fn finalize_outputs(
             let vout = Vout::from(vout);
             let output_type = processed.output_type;
             let unspendable = processed.is_unspendable;
-            let legacy_sigop_cost = processed.legacy_sigop_cost;
             let data = processed.data;
             let sats = Sats::from(txout.value);
 
             let type_index = match data {
                 ProcessedOutputData::Address(addr_hash) => {
-                    if let Some(spool) = h2i_spool.as_deref_mut() {
-                        spool.record(output_type, addr_hash, txout_index, &txout.script_pubkey)?;
-                        TypeIndex::from(0u32)
+                    let addr_type = output_type;
+                    if let Some(ti) = addresses.index(addr_type, &addr_hash) {
+                        ti
                     } else {
-                        let addr_type = output_type;
-                        if let Some(ti) = addresses.index(addr_type, &addr_hash) {
-                            ti
-                        } else {
-                            let ti = lengths.increment_addr_index(addr_type);
+                        let ti = lengths.increment_addr_index(addr_type);
 
-                            addresses.assign(addr_type, addr_hash, ti);
-                            addr_hash_stores
-                                .get_mut_unwrap(addr_type)
-                                .insert(addr_hash, ti);
-                            addrs.push_bytes(addr_type, ti, txout_index, &txout.script_pubkey);
+                        addresses.assign(addr_type, addr_hash, ti);
+                        addr_hash_stores
+                            .get_mut_unwrap(addr_type)
+                            .insert(addr_hash, ti);
+                        addrs.push_bytes(addr_type, ti, txout_index, &txout.script_pubkey);
 
-                            ti
-                        }
+                        ti
                     }
                 }
-                ProcessedOutputData::OpReturn(op_return) => {
-                    let op_return_output_index = lengths.op_return_output_index;
-
-                    op_return_vecs
-                        .to_tx_index
-                        .debug_checked_push(op_return_output_index, tx_index);
-                    op_return_vecs
-                        .kind
-                        .debug_checked_push(op_return_output_index, op_return.kind);
-                    op_return_vecs
-                        .post_op_return_bytes
-                        .debug_checked_push(op_return_output_index, op_return.post_op_return_bytes);
-                    lengths.op_return_output_index.copy_then_increment()
-                }
-                ProcessedOutputData::None | ProcessedOutputData::Script { .. } => match output_type
-                {
-                    OutputType::P2MS => {
-                        let index = lengths.p2ms_output_index;
-                        scripts.p2ms.to_tx_index.debug_checked_push(index, tx_index);
-                        scripts
-                            .p2ms
-                            .legacy_sigop_cost
-                            .debug_checked_push(index, legacy_sigop_cost);
-                        lengths.p2ms_output_index.copy_then_increment()
-                    }
-                    OutputType::EmptyScript => {
-                        scripts
-                            .empty_script
-                            .to_tx_index
-                            .debug_checked_push(lengths.empty_script_output_index, tx_index);
-                        lengths.empty_script_output_index.copy_then_increment()
-                    }
-                    OutputType::UnknownScript => {
-                        let index = lengths.unknown_script_output_index;
-                        scripts
-                            .unknown_script
-                            .to_tx_index
-                            .debug_checked_push(index, tx_index);
-                        scripts
-                            .unknown_script
-                            .legacy_sigop_cost
-                            .debug_checked_push(index, legacy_sigop_cost);
-                        scripts
-                            .is_post_quantum
-                            .debug_checked_push(index, Boolean::from(processed.is_post_quantum));
-                        lengths.unknown_script_output_index.copy_then_increment()
-                    }
-                    _ => unreachable!(),
-                },
                 ProcessedOutputData::Resolved(_) => unreachable!(),
+                _ => lengths.number_output(output_type),
             };
 
-            outputs.value.debug_checked_push(txout_index, sats);
-            outputs
-                .output_type
-                .debug_checked_push(txout_index, output_type);
-            if !h2i_deferred {
-                outputs
-                    .type_index
-                    .debug_checked_push(txout_index, type_index);
-            }
-            outputs
-                .is_unspendable
-                .debug_checked_push(txout_index, Boolean::from(unspendable));
+            type_indexes.debug_checked_push(txout_index, type_index);
             processed.data = ProcessedOutputData::Resolved(type_index);
 
             // Unspendable outputs never enter the set. A BIP30 duplicate coinbase (two, in 2010)
@@ -249,5 +182,4 @@ pub fn finalize_outputs(
             }
         }
     }
-    Ok(())
 }

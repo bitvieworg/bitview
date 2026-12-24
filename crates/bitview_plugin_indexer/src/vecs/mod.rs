@@ -11,6 +11,9 @@ use vecdb::{AnyStoredVec, AnyVec, Database, Rw, Stamp, StorageMode};
 use crate::Lengths;
 
 const PAGE_SIZE: usize = 4096;
+/// Maximum stored vecs encoded concurrently in [`Vecs::write_for`]: bounds PCO/PackedVec encode
+/// scratch RAM while each `PcoVec` still parallelizes its own page chunks across Rayon.
+const WRITE_WAVE_SIZE: usize = 4;
 
 pub mod addrs;
 pub mod blocks;
@@ -143,14 +146,21 @@ impl Vecs {
     pub fn write_for(&mut self, lengths: &Lengths, h2i_deferred: bool) -> Result<()> {
         self.blocks.compute_median_times();
         let stamp = stamp_of(lengths);
-        let vecs = self.iter_any_stored_mut().collect::<Vec<_>>();
-        vecs.into_par_iter().try_for_each(|vec| {
-            if h2i_deferred && is_deferred_h2i_vec(vec) {
-                Ok(())
-            } else {
-                vec.stamped_write(stamp)
+        let mut vecs: Vec<_> = self
+            .iter_any_stored_mut()
+            .filter(|vec| !(h2i_deferred && is_deferred_h2i_vec(&**vec)))
+            .collect();
+        if h2i_deferred {
+            for chunk in vecs.chunks_mut(WRITE_WAVE_SIZE) {
+                chunk
+                    .par_iter_mut()
+                    .try_for_each(|vec| vec.stamped_write(stamp))?;
             }
-        })?;
+        } else {
+            vecs.par_iter_mut()
+                .try_for_each(|vec| vec.stamped_write(stamp))?;
+        }
+        drop(vecs);
         self.addrs.clear_pending_lazy_bytes();
         Ok(())
     }

@@ -1,3 +1,5 @@
+#[cfg(debug_assertions)]
+use std::sync::atomic::Ordering;
 use std::collections::{BTreeMap, BTreeSet};
 
 use crate::{Error, Region, Result};
@@ -20,10 +22,8 @@ struct Hole {
     needs_punch: bool,
 }
 
-impl TryFrom<Vec<(usize, Region)>> for Layout {
-    type Error = Error;
-
-    fn try_from(regions: Vec<(usize, Region)>) -> Result<Self> {
+impl Layout {
+    pub(crate) fn from_regions(regions: Vec<(usize, Region)>, needs_punch: bool) -> Result<Self> {
         let count = regions.len();
         let start_to_region: BTreeMap<usize, Region> = regions.into_iter().collect();
         if start_to_region.len() != count {
@@ -42,18 +42,26 @@ impl TryFrom<Vec<(usize, Region)>> for Layout {
                 )));
             }
             if prev_end < start {
-                layout.insert_hole(prev_end, start - prev_end, true);
+                layout.insert_hole(prev_end, start - prev_end, needs_punch);
             }
             prev_end = start + region.meta().reserved();
         }
 
         layout.start_to_region = start_to_region;
-        layout.tail_needs_punch = true;
+        layout.tail_needs_punch = needs_punch;
         Ok(layout)
     }
-}
 
-impl Layout {
+    #[cfg(debug_assertions)]
+    pub(crate) fn is_clean(&self) -> bool {
+        !self.tail_needs_punch
+            && self.start_to_hole.values().all(|hole| !hole.needs_punch)
+            && self
+                .start_to_region
+                .values()
+                .all(|region| !region.0.tail_needs_punch.load(Ordering::Relaxed))
+    }
+
     /// Live regions in allocation order, independently of metadata slot reuse.
     pub(crate) fn regions(&self) -> impl Iterator<Item = &Region> {
         self.start_to_region.values()

@@ -49,21 +49,20 @@ macro_rules! define_vecs {
                 Ok(Self { $($feature,)+ $($flag_vector,)+ one_input, one_output })
             }
 
-            pub fn push_and_count(
+            /// Every flag's column, with the flag it holds.
+            pub fn flags_mut(
                 &mut self,
-                tx_index: TxIndex,
-                flags: TxFeatureFlags,
-                counts: &mut TransactionCounts,
-            ) {
-                $(
-                    let is_set = flags.is_set(TxFeatureFlags::$flag);
-                    self.$feature.flag.debug_checked_push(tx_index, Boolean::from(is_set));
-                    counts.$feature += u16::from(is_set);
-                )+
-                $(self.$flag_vector.debug_checked_push(
-                    tx_index,
-                    Boolean::from(flags.is_set(TxFeatureFlags::$flag_only)),
-                );)+
+            ) -> impl Iterator<Item = (&mut PcoVec<TxIndex, Boolean>, u32)> {
+                [
+                    $((&mut self.$feature.flag, TxFeatureFlags::$flag),)+
+                    $((&mut self.$flag_vector, TxFeatureFlags::$flag_only),)+
+                ]
+                .into_iter()
+            }
+
+            /// Counts the flags a block's counts hold.
+            pub fn count(flags: TxFeatureFlags, counts: &mut TransactionCounts) {
+                $(counts.$feature += u16::from(flags.is_set(TxFeatureFlags::$flag));)+
             }
 
             pub fn push_counts(&mut self, height: Height, counts: &TransactionCounts) {

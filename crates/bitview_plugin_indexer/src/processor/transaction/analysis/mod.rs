@@ -71,7 +71,7 @@ impl BlockProcessor<'_> {
     }
 }
 
-fn analyze_transaction(
+pub fn analyze_transaction(
     tx: &ComputedTx<'_>,
     height: Height,
     block_first_tx_index: TxIndex,

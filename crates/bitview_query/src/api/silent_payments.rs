@@ -188,9 +188,20 @@ fn take_raw_output<'a>(bytes: &mut &'a [u8]) -> Option<(Sats, &'a [u8])> {
 }
 
 impl Query {
+    /// The publication every BlindBit read answers from: none until each of its blocks is prepared. A wallet scans up to
+    /// the tip it is told, so neither the tip nor a single block is given before.
+    fn blindbit_pin(&self) -> Result<ReadPin> {
+        let pin = self.pin_safe_lengths()?;
+        let blocks = pin.lengths().height.to_usize();
+        if let Some(percent) = self.plugins().silent_payments.preparing(blocks) {
+            return Err(Error::Preparing { what: "Silent payments", percent });
+        }
+        Ok(pin)
+    }
+
     /// The published tip, for `info` and `block-height`.
     pub fn blindbit_tip(&self) -> Result<(Height, BlockHash)> {
-        let pin = self.pin_safe_lengths()?;
+        let pin = self.blindbit_pin()?;
         let height = pin
             .lengths()
             .last_height()
@@ -200,7 +211,7 @@ impl Query {
 
     /// A published block by height, pinned until the answer is built.
     pub fn blindbit_block(&self, height: Height) -> Result<BlindbitBlock> {
-        let pin = self.pin_safe_lengths()?;
+        let pin = self.blindbit_pin()?;
         let published = pin.lengths().height;
         check_bound(&pin, height, published)?;
         if height >= published {

@@ -1,17 +1,19 @@
 use std::{result::Result, sync::Arc};
 
-use parking_lot::{RwLock, RwLockReadGuard};
+use parking_lot::RwLock;
 
-use super::super::inner::{COMPRESSED_PAGE_SIZE, CompressionStrategy, Page, PageDecoder};
-use crate::{Pages, Result as CrateResult, VecValue, unlikely};
+use super::super::inner::{
+    COMPRESSED_PAGE_SIZE, CompressionStrategy, Page, PageDecoder, Pages, pages::PagesReader,
+};
+use crate::{Result as CrateResult, VecValue, unlikely};
 
 /// Where a [`CompressedSource`] gets its page bytes: the mapping or a buffered file.
-pub trait PageBytes {
+pub(crate) trait PageBytes {
     /// The header and body bytes of `page`, page `page_index` of `pages`. `last_page` bounds
     /// any read-ahead: the last page the source reads.
     fn page(
         &mut self,
-        pages: &Pages,
+        pages: &PagesReader<'_>,
         page_index: usize,
         page: Page,
         last_page: usize,
@@ -22,13 +24,13 @@ pub trait PageBytes {
 ///
 /// Pages are decoded lazily, one at a time through one decoder, and consumed by
 /// `try_fold`/`for_each_chunk`/`read_into` or lent to cursors.
-pub struct CompressedSource<'a, T, S, B>
+pub(crate) struct CompressedSource<'a, T, S, B>
 where
     T: VecValue,
     S: CompressionStrategy<T>,
 {
     bytes: B,
-    pages: RwLockReadGuard<'a, Pages>,
+    pages: PagesReader<'a>,
     decoded: Vec<T>,
     decoder: PageDecoder<T, S>,
     decoded_page: usize,
@@ -55,7 +57,7 @@ where
         from: usize,
         to: usize,
     ) -> Self {
-        let pages = pages.read_recursive();
+        let pages = Pages::read(pages);
         let bytes = bytes();
         let stored_len = stored_len.min(pages.stored_len(Self::PER_PAGE, Self::SIZE_OF_T));
         let end = to.min(stored_len);
@@ -82,7 +84,7 @@ where
 
     /// The whole decoded page `page_index`, decoding it unless it is the current one.
     #[inline(always)]
-    pub fn decoded_page(&mut self, page_index: usize) -> Option<&[T]> {
+    pub(crate) fn decoded_page(&mut self, page_index: usize) -> Option<&[T]> {
         if unlikely(self.decoded_page != page_index) {
             self.decode_page(page_index, usize::MAX)?;
         }
@@ -92,7 +94,11 @@ where
     /// Decodes at least `needed_len` values from the start of `page_index`, allowing batch-aligned
     /// early stop for sparse point reads.
     #[inline]
-    pub fn decoded_page_prefix(&mut self, page_index: usize, needed_len: usize) -> Option<&[T]> {
+    pub(crate) fn decoded_page_prefix(
+        &mut self,
+        page_index: usize,
+        needed_len: usize,
+    ) -> Option<&[T]> {
         if self.decoded_page != page_index {
             self.decode_page(page_index, needed_len)?;
         }
@@ -155,14 +161,14 @@ where
     }
 
     /// Visits the range one decoded page at a time.
-    pub fn for_each_chunk(mut self, f: &mut dyn FnMut(usize, &[T])) {
+    pub(crate) fn for_each_chunk(mut self, f: &mut dyn FnMut(usize, &[T])) {
         while let Some((at, values)) = self.next_chunk() {
             f(at, values);
         }
     }
 
     #[inline(always)]
-    pub fn try_fold<Acc, E, F: FnMut(Acc, T) -> Result<Acc, E>>(
+    pub(crate) fn try_fold<Acc, E, F: FnMut(Acc, T) -> Result<Acc, E>>(
         mut self,
         init: Acc,
         mut f: F,
@@ -175,7 +181,7 @@ where
     }
 
     /// Appends the range, decoding each page directly into `out` when the range starts it.
-    pub fn read_into(mut self, out: &mut Vec<T>) -> CrateResult<()> {
+    pub(crate) fn read_into(mut self, out: &mut Vec<T>) -> CrateResult<()> {
         if self.pos >= self.end {
             return Ok(());
         }

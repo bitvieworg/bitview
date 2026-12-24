@@ -1,7 +1,7 @@
 use std::time::Instant;
 
 use bitview_plugin::{BootstrapAction, ComputePluginSet, UpdateContext};
-use bitview_error::Result;
+use bitview_error::{Error, Result};
 use tracing::{error, info};
 
 /// Performs one complete steady-state update and publishes it, unless its chain did not move:
@@ -43,6 +43,22 @@ where
     )
 }
 
+/// Does the next part of what the computations left for after the publication, and returns whether there may be more.
+pub(crate) fn catch_up(plugins: &mut impl ComputePluginSet, context: UpdateContext<'_>) -> Result<bool> {
+    context.exit().park_if_shutting_down();
+    plugins.catch_up(context).inspect_err(|error| park_if_stopped(error, context))
+}
+
+/// Unwound to here, the work holds nothing the shutdown waits for: it ends the process, perhaps
+/// before a failure returned from here is logged.
+fn park_if_stopped(error: &Error, context: UpdateContext<'_>) {
+    if error.is_shutdown() {
+        context.exit().park_if_shutting_down();
+    } else if context.exit().is_shutting_down() {
+        error!(%error, "Update failed");
+    }
+}
+
 /// `compute` returns its output and how to commit: `Some(complete)`, or `None` to leave the last
 /// publication as it is.
 fn run<P, T>(
@@ -60,15 +76,8 @@ where
     // swaps in this one; a failed compute leaves it. What the commit published from memory is
     // written before the next update.
     let start = Instant::now();
-    let (output, commit) = compute(plugins, context).inspect_err(|error| {
-        // Unwound to here, the work holds nothing the shutdown waits for: it ends the process,
-        // perhaps before a failure returned from here is logged.
-        if error.is_shutdown() {
-            context.exit().park_if_shutting_down();
-        } else if context.exit().is_shutting_down() {
-            error!(%error, "Update failed");
-        }
-    })?;
+    let (output, commit) =
+        compute(plugins, context).inspect_err(|error| park_if_stopped(error, context))?;
     let Some(complete) = commit else {
         return Ok(output);
     };

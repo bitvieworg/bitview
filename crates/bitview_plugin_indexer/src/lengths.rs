@@ -1,19 +1,21 @@
-use bitview_primitives::Lengths;
-use bitview_primitives::Height;
+use bitview_primitives::{Height, Lengths, OutputType, TypeIndex};
 use vecdb::{
     AnyStoredVec, CachePolicy, PcoVec, PcoVecValue, ReadableVec, VecIndex, VecValue, WritableVec,
 };
 
-use crate::Vecs;
+use crate::{AddrsVecs, Vecs};
 
 pub trait IndexerLengths: Sized {
-    fn push(&self, vecs: &mut Vecs, h2i_deferred: bool);
+    /// All but the addresses' ([`push_addr_first_indexes`]), which the first sync numbers later.
+    fn push(&self, vecs: &mut Vecs);
+    /// Numbers one more output of a type without addresses, among those of its type.
+    fn number_output(&mut self, output_type: OutputType) -> TypeIndex;
     /// Local lengths before `height`; `None` when a boundary is missing.
     fn at(height: Height, vecs: &Vecs) -> Option<Self>;
 }
 
 impl IndexerLengths for Lengths {
-    fn push(&self, vecs: &mut Vecs, h2i_deferred: bool) {
+    fn push(&self, vecs: &mut Vecs) {
         let height = self.height;
         vecs.transactions
             .first_tx_index
@@ -39,8 +41,16 @@ impl IndexerLengths for Lengths {
             .unknown_script
             .first_index
             .debug_checked_push(height, self.unknown_script_output_index);
-        if !h2i_deferred {
-            push_addr_first_indexes(self, vecs);
+    }
+
+    #[inline]
+    fn number_output(&mut self, output_type: OutputType) -> TypeIndex {
+        match output_type {
+            OutputType::OpReturn => self.op_return_output_index.copy_then_increment(),
+            OutputType::P2MS => self.p2ms_output_index.copy_then_increment(),
+            OutputType::EmptyScript => self.empty_script_output_index.copy_then_increment(),
+            OutputType::UnknownScript => self.unknown_script_output_index.copy_then_increment(),
+            _ => unreachable!("an address is numbered by its hash"),
         }
     }
 
@@ -91,8 +101,8 @@ fn collect_at(height: Height, vecs: &Vecs) -> Option<Lengths> {
 
 macro_rules! addr_lengths {
     ($(($variant:ident, $field:ident, $length:ident, $index:path, $bytes:path)),+ $(,)?) => {
-        fn push_addr_first_indexes(lengths: &Lengths, vecs: &mut Vecs) {
-            $(vecs.addrs
+        pub(crate) fn push_addr_first_indexes(lengths: &Lengths, addrs: &mut AddrsVecs) {
+            $(addrs
                 .$field
                 .first_index
                 .debug_checked_push(lengths.height, lengths.$length);)+

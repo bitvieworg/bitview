@@ -100,6 +100,20 @@ impl DataFile {
         self.len.load(Ordering::Relaxed)
     }
 
+    /// Physical blocks allocated to the data file on disk (`st_blocks` on Unix). Increases when a
+    /// non-sparse copy fills holes, invalidating a copied `.compacted` marker.
+    pub(crate) fn allocated_blocks(&self) -> Result<u64> {
+        #[cfg(unix)]
+        {
+            use std::os::unix::fs::MetadataExt;
+            Ok(self.file.metadata()?.blocks())
+        }
+        #[cfg(not(unix))]
+        {
+            Ok(0)
+        }
+    }
+
     /// Grows the file to at least `len` bytes inside its reserved mapping, so it never waits for
     /// readers: a writer may grow while holding locks readers wait on. Past the reservation (four
     /// times the file at open, at least 1 TiB) it fails; reopening reserves more.

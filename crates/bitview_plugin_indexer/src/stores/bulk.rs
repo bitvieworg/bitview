@@ -132,20 +132,16 @@ pub(super) fn remove_if_exists(path: &Path) -> io::Result<()> {
     }
 }
 
-pub(super) fn frozen_height(height: usize) -> usize {
-    height.saturating_sub(crate::constants::RECHECKED_BLOCKS)
-}
-
-fn frozen_tx_boundary(vecs: &Vecs, lengths: &Lengths) -> Result<u32> {
+/// How many transactions the blocks below `frozen` hold.
+fn frozen_tx_boundary(vecs: &Vecs, lengths: &Lengths, frozen: Height) -> Result<u32> {
     let tx_count = lengths.tx_index.to_usize();
-    let frozen_h = frozen_height(lengths.height.to_usize());
-    if frozen_h == 0 {
-        return Ok(0);
+    if frozen == lengths.height {
+        return Ok(tx_count as u32);
     }
     let tx_end = vecs
         .transactions
         .first_tx_index
-        .collect_one_at(frozen_h)
+        .collect_one(frozen)
         .data()?
         .to_usize()
         .min(tx_count);
@@ -751,18 +747,19 @@ fn decode_and_scatter_stripe(
 impl Stores {
     /// Builds all 18 write-only serving stores (`blockhash`, `txid`, `a2u0..7`, `a2t0..7`) in
     /// sorted direct-to-bottom-level bulk ingestions + static frozen tables from `vecs` + `utxos`
-    /// at `lengths`. Returns `Ok(true)` when all 18 stores are built and published, or `Ok(false)`
+    /// at `lengths`, the static ones for the blocks below `frozen`. Returns `Ok(true)` when all 18 stores are built and published, or `Ok(false)`
     /// if `exit` triggered before completion (leaving `serving_deferred` set so the next run finishes).
     pub(crate) fn bulk_build_serving(
         &mut self,
         vecs: &Vecs,
         lengths: &Lengths,
+        frozen: Height,
         a2u_built: bool,
         exit: &Exit,
     ) -> Result<bool> {
         let total = Instant::now();
         let tmp = TempDirGuard::create(&self.stores_dir, "bulk_tmp")?;
-        let frozen_tx_end = frozen_tx_boundary(vecs, lengths)?;
+        let frozen_tx_end = frozen_tx_boundary(vecs, lengths, frozen)?;
 
         if exit.is_shutting_down() {
             return Ok(false);

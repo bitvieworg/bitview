@@ -37,10 +37,6 @@ impl BlockAddresses {
         outputs: &[ProcessedOutput],
     ) -> Result<()> {
         self.clear_block();
-        if processor.stores.is_h2i_deferred() {
-            return Ok(());
-        }
-
         for output in outputs {
             let ProcessedOutputData::Address(addr_hash) = &output.data else {
                 continue;

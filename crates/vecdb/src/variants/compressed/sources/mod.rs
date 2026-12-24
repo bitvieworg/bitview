@@ -1,9 +1,9 @@
-pub mod io;
-pub mod mmap;
+pub(crate) mod io;
+pub(crate) mod mmap;
 pub mod range_cursor;
-pub mod source;
+pub(crate) mod source;
 
-pub use io::*;
-pub use mmap::*;
+pub(crate) use io::*;
+pub(crate) use mmap::*;
 pub use range_cursor::CompressedRangeCursor;
-pub use source::*;
+pub(crate) use source::*;

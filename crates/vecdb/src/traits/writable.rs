@@ -18,6 +18,15 @@ where
 
     fn push(&mut self, value: T);
 
+    /// Pushes `values`, about `len` of them, growing the buffer once.
+    fn push_all(&mut self, len: usize, values: impl Iterator<Item = T>)
+    where
+        Self: Sized,
+    {
+        let _ = len;
+        values.for_each(|value| self.push(value));
+    }
+
     /// Returns the current pushed (uncommitted) values.
     fn pushed(&self) -> &[T];
 

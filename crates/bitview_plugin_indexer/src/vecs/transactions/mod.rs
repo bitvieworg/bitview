@@ -11,13 +11,11 @@ use super::row_groups::{TxRow, TxRowFirstTxIn, TxRowSigOps, TxRowSize};
 
 pub mod counters;
 pub mod features;
-pub mod metadata;
 pub mod versions;
 
 pub use counters::{BlockCounterVecs, BlockCounters};
 pub use features::TransactionFeaturesVecs;
 pub use features::{BlockCount, FeatureVecs, FlagView, TransactionCounts, TxFeatureFlags};
-pub use metadata::TxMetadataVecs;
 pub use versions::VersionCountVecs;
 
 #[derive(Traversable)]
@@ -81,26 +79,6 @@ pub struct TransactionsVecs<M: StorageMode = Rw> {
 }
 
 impl TransactionsVecs {
-    pub fn split_for_finalize(
-        &mut self,
-    ) -> (
-        &mut PcoVec<TxIndex, TxOutIndex, Budgeted>,
-        TxMetadataVecs<'_>,
-    ) {
-        (
-            &mut self.first_txout_index,
-            TxMetadataVecs {
-                tx_version: &mut self.tx_version,
-                txid: &mut self.txid,
-                raw_locktime: &mut self.raw_locktime,
-                weight: &mut self.weight,
-                row: &mut self.row,
-                features: &mut self.features,
-                versions: &mut self.versions,
-            },
-        )
-    }
-
     pub fn import(db: &Database, version: Version) -> Result<Self> {
         let (
             first_tx_index,
