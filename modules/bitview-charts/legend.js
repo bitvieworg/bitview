@@ -2,7 +2,10 @@
 
 import { adopt } from "./layer.js";
 
-/** @typedef {{ id: string, elements?: HTMLElement[], series?: any[], label?: string, hidden?: boolean }} LegendItem */
+/** A key's line in its 16×12 box (a card's legend too: card.js). */
+export const KEY = "M1 9 L5 5 L9 7 L15 2";
+
+/** `color`: its key's, else its first series'. @typedef {{ id: string, elements?: HTMLElement[], series?: any[], label?: string, color?: string, hidden?: boolean }} LegendItem */
 
 /** Pixels: the legend's left, and its keys' padding before them: where its keys' column starts (KEY_LEFT). */
 const EDGE = 8, PAD = 4;
@@ -112,11 +115,11 @@ const setHidden = (element, hidden) => void (element.hidden !== hidden && (eleme
 
 /** @param {LegendItem} item */
 function made(item) {
-  const element = document.createElement("span"), color = item.series?.[0]?.color ?? "currentColor";
+  const element = document.createElement("span"), color = item.color ?? item.series?.[0]?.color ?? "currentColor";
   element.className = "bc-legend-item";
   const key = document.createElementNS("http://www.w3.org/2000/svg", "svg");
   key.setAttribute("viewBox", "0 0 16 12"), key.setAttribute("width", "16"), key.setAttribute("height", "12"), key.setAttribute("class", "bc-legend-key"), key.setAttribute("aria-hidden", "true");
-  key.innerHTML = `<path d="M1 9 L5 5 L9 7 L15 2" fill="none" stroke="${String(color).replace(/"/g, "")}" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"/>`;
+  key.innerHTML = `<path d="${KEY}" fill="none" stroke="${String(color).replace(/"/g, "")}" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"/>`;
   const name = Object.assign(document.createElement("span"), { className: "bc-legend-name", textContent: item.label ?? "" });
   const value = Object.assign(document.createElement("span"), { className: "bc-legend-value" });
   element.append(key, name, value);

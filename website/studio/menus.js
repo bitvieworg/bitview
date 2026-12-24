@@ -1,7 +1,7 @@
 // @ts-check
 // Menus, the toolbar, sharing, importing and exporting.
 import {
-  atWindow, byTouch, chart, chartImage, commit, css, engine, hideTip, library, listedPreviews, loadPresets,
+  atWindow, BOLD, byTouch, chart, chartImage, commit, css, engine, hideTip, library, listedPreviews, loadPresets,
   measure, menuNameOf, MOTION, navigations, notice, onRail, openView, phone, railed, railMenu, reduced, resolved, revision, ROUTED,
   saveView, SHARES_IMAGES, shownView, showRange, storage, submenus, supportedIntervals, toast, UNREAD,
 } from "/studio/app.js";
@@ -877,6 +877,30 @@ function viewDates() {
   const last = times[lastShown()], [from, to] = [pointLabel(span.from), pointLabel(span.to)];
   return { span: from === to ? to : `${from} – ${to}`, values: chart.legend === "off" ? "" : `Values on ${pointLabel(last)}` };
 }
+/**
+ * `text` in at most two lines, broken after its last colon when both fit `width`, so what it's of ("…: Coins under 4 months
+ * old") keeps a line, else between words, as evenly as can be. Too long for two, after its colon still, else the first as
+ * long as fits: a line may then not fit.
+ * @param {CanvasRenderingContext2D} context @param {string} text @param {number} width
+ */
+function twoLines(context, text, width) {
+  const words = text.split(" ");
+  if (words.length < 2 || context.measureText(text).width <= width) return [text];
+  const broken = (/** @type {number} */ k) => [words.slice(0, k).join(" "), words.slice(k).join(" ")];
+  const wide = (/** @type {string} */ line) => context.measureText(line).width, longer = (/** @type {number} */ k) => Math.max(...broken(k).map(wide));
+  const colon = words.findLastIndex((word) => word.endsWith(":")) + 1;
+  let k = 1;
+  for (let next = 2; next < words.length; next++) if (longer(next) < longer(k)) k = next;
+  if (colon && (longer(colon) <= width || longer(k) > width)) k = colon;
+  else if (longer(k) > width) for (k = 1; k < words.length - 1 && wide(broken(k + 1)[0]) <= width; ) k++;
+  return broken(k);
+}
+/** An exported picture's title, its lines. @param {string} text @param {number} width */
+function pictureTitle(text, width) {
+  measure.font = `${BOLD} 20px ${css("--sans")}`;
+  // (Its room less what the drawn size's rounding to whole pixels can add: 20 at a scale of 4/3 is drawn at 27.)
+  return twoLines(measure, text, width * 0.97);
+}
 
 /** @returns {{ x: number, y: number, width: number, height: number, svg?: string, image?: HTMLImageElement, text?: string, font?: string, color?: string, align?: CanvasTextAlign, faded?: boolean, clip?: number, cut?: boolean }[]} */
 function measureLegends(scale) {
@@ -1007,8 +1031,8 @@ export {
   exportData, exportRows, fieldOpener, FIELDS, flyout, focusMenu,
   hideMenu, hideSubmenu, leaveTitle, letGo, linksOf, 
   measureLegends, menuGoBack, menuOf, menuScrim, menusShown, NO_INTERVAL, openCascade, openedImages,
-  outlineMenuTarget, ownerNow, pinFlyout, portable, qrCode, renameInPlace,
+  outlineMenuTarget, ownerNow, pictureTitle, pinFlyout, portable, qrCode, renameInPlace,
   switchWindow, setApart, setMenuBack, setMenuOwner,
   setRange, shareLink, showMenu, shownAs, startCascade, startFlyouts, stepInterval, switchInterval,
-  TOO_SMALL, toSketch, UNREADABLE, viewDates, walkMenu,
+  TOO_SMALL, toSketch, twoLines, UNREADABLE, viewDates, walkMenu,
 };

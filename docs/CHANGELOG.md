@@ -114,6 +114,9 @@ All notable changes to Bitview will be documented in this file.
 - Every page now ends on Bitview's name, drawn across its whole width.
 - `bitview-charts`: the axis and the crosshair write a day as Nov 19, 2026, from `dates.js`, which a page can use too.
   `timeAxis.format` is called with `(t, kind)`, without the row's unit.
+- A shared Studio chart's preview picture says what the chart shows: its full title, its latest value with its unit, and
+  the names of its lines when there are several and they fit. The price alone was marked before, whatever the chart was
+  about, under a short name such as “Adjustments”.
 
 ### API
 

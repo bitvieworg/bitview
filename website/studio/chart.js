@@ -1289,8 +1289,10 @@ function paintProfileItems() {
 }
 /** @param {Chart} doc @param {Layer} layer @param {string} [name] */
 const viewName = (doc, layer, name = labelOf(layer)) => ((average) => average.name ? `${name} · ${average.name}` : name)(averageFor(doc, doc.panes.find((pane) => pane.id === layer.pane)));
+/** A layer's name in its legend, before its pane's view's. @param {Layer} layer */
+const legendName = (layer) => (layer.type === "profile" && !layer.label ? profileName(layer, false) : labelOf(layer));
 /** @param {Layer} layer */
-const legendNameHtml = (layer, mark = seriesMark(layer), name = layer.type === "profile" && !layer.label ? profileName(layer, false) : labelOf(layer)) => `<span class="legend-eye" data-toggle="${layer.id}" data-tip="Hide${layer.type === "signal" ? "" : `\n${keyText("⌥-click: alone in its pane")}`}">${mark}<span class="eye">${ICONS.eye}</span></span><span class="name">${escapeHtml(viewName(chart, layer, name))}</span>`;
+const legendNameHtml = (layer, mark = seriesMark(layer), name = legendName(layer)) => `<span class="legend-eye" data-toggle="${layer.id}" data-tip="Hide${layer.type === "signal" ? "" : `\n${keyText("⌥-click: alone in its pane")}`}">${mark}<span class="eye">${ICONS.eye}</span></span><span class="name">${escapeHtml(viewName(chart, layer, name))}</span>`;
 /** @param {Chart} doc @returns {Map<string, string>} */
 function foldedInto(doc) {
   const folded = new Map();
@@ -1340,7 +1342,8 @@ function updateLegends() {
       const id = /** @type {string} */ (button.dataset.select);
       const readOn = (/** @type {string} */ layer) => ((series) => [series?.engine, series?.edge])(drawn.get(layer));
       const members = [...cloudMembers].filter(([, cloud]) => cloud === id).flatMap(([member]) => readOn(member));
-      return { id, elements: [button, ...(button.nextElementSibling?.classList.contains("legend-key") ? [/** @type {HTMLElement} */ (button.nextElementSibling)] : [])], series: [...readOn(id), ...members].filter(Boolean), hidden: button.classList.contains("hidden") };
+      const layer = layerById(id);
+      return { id, elements: [button, ...(button.nextElementSibling?.classList.contains("legend-key") ? [/** @type {HTMLElement} */ (button.nextElementSibling)] : [])], series: [...readOn(id), ...members].filter(Boolean), label: layer ? viewName(chart, layer, legendName(layer)) : "", color: layer ? ink(colorNow(layer) ?? layer.color) : undefined, hidden: button.classList.contains("hidden") };
     }), (pane && asRows(chart, pane) && rowPanes.get(pane.id)?.scale) || "");
     element.setAttribute("role", "group");
     element.setAttribute("aria-label", `Legend for pane ${chart.panes.indexOf(/** @type {Pane} */ (pane)) + 1}`);

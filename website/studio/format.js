@@ -45,22 +45,17 @@ function trim(value, digits, room = 6) {
 const grouped = new Intl.NumberFormat("en-US", { maximumFractionDigits: 0 });
 const toTheCent = new Intl.NumberFormat("en-US", { minimumFractionDigits: 2, maximumFractionDigits: 2 });
 const dollarsAndCents = (/** @type {number} */ value) => `$${toTheCent.format(value)}`;
+/** Units written with a sign around their number, [before, after] (a card's scale of one puts it on its own). */
+const SIGNS = { usd: ["$", ""], btc: ["₿", ""], percent: ["", "%"], ratio: ["", "×"] };
 function format(value, unit) {
   if (value === undefined || value === null || !Number.isFinite(value)) return "—";
   if (unit === "signal") return value > 0 ? "Up" : value < 0 ? "Down" : "Off";
   const text = precise(Math.abs(value), "", unit), sign = value < 0 && text !== "0" ? "−" : "";
   const prefixed = (/** @type {string} */ symbol) => (SI_LETTERS.indexOf(text.slice(-1)) > 0 ? `${sign}${text.slice(0, -1)} ${text.slice(-1)}${symbol}` : `${sign}${text} ${symbol}`);
+  if (Object.hasOwn(SIGNS, unit)) return `${sign}${SIGNS[unit][0]}${text}${SIGNS[unit][1]}`;
   switch (unit) {
-    case "usd":
-      return `${sign}$${text}`;
-    case "btc":
-      return `${sign}₿${text}`;
     case "sats":
       return `${sign}${text} sat`;
-    case "percent":
-      return `${sign}${text}%`;
-    case "ratio":
-      return `${sign}${text}×`;
     case "days":
       return `${sign}${text} ${text === "1" ? "day" : "days"}`;
     case "seconds":
@@ -235,5 +230,5 @@ const UNIT_NAMES = { ...Object.fromEntries(FORMATS.slice(1)), ratio: "Multiple" 
 export {
   ago, amount, AXIS_CHARS, axisLabel, axisTicks, dollarsAndCents, duration, fieldUnit, format, FORMATS,
   grouped, growth, humanize, humanizeKey, plural, PRECISE, precise, showsTimes,
-  SI_UNITS, toTheCent, UNIT_NAMES, unitOf, WIDEST_VALUES,
+  SI_UNITS, SIGNS, toTheCent, UNIT_NAMES, unitOf, WIDEST_VALUES,
 };
