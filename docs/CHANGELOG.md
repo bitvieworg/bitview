@@ -22,6 +22,8 @@ All notable changes to Bitview will be documented in this file.
   payment as one line. Drag your place along it to see another fee's price and time, copy the fee for your wallet, or
   paste a payment's id or an address to see where it stands. Below, the next seven blocks' payments one by one. Home's
   fee figure and About lead there.
+- Every chart keeps all its axis labels: a price tag, the crosshair's badge or a chosen day's date lies over a label, and
+  the label no longer vanishes as one comes near.
 
 ### API
 
