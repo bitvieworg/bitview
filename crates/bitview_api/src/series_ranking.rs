@@ -1,3 +1,5 @@
+use std::fmt;
+
 use bitview_primitives::{Index, SeriesName, Txid};
 use schemars::JsonSchema;
 use serde::{Deserialize, Serialize};
@@ -12,6 +14,15 @@ pub enum RankingOrder {
     #[default]
     Highest,
     Lowest,
+}
+
+impl fmt::Display for RankingOrder {
+    fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
+        f.write_str(match self {
+            Self::Highest => "highest",
+            Self::Lowest => "lowest",
+        })
+    }
 }
 
 /// Which rows are ranked, from which end, and how many are listed.
