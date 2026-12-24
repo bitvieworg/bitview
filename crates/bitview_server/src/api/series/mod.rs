@@ -31,6 +31,7 @@ use crate::{
     canonical_url::{canonical, linked},
     error::Result,
     extended::TransformResponseExtended,
+    former_names::by_index,
     gates::Gate,
     params::Empty,
     request_state::RequestState,
@@ -167,7 +168,9 @@ fn missing_series(state: &AppState, series: &SeriesName) -> Error {
 /// A malformed name anywhere in a bulk request takes precedence over lookup errors.
 fn check_series(state: &AppState, names: &[SeriesName], index: Index) -> Result<()> {
     names.iter().try_for_each(validate_name)?;
-    state.query.sync(|q| names.iter().try_for_each(|name| q.check_series(name, index)))?;
+    state.query.sync(|q| names.iter().try_for_each(|name| {
+        q.check_series(name, index).map_err(|error| by_index(error, name, index))
+    }))?;
     Ok(())
 }
 
@@ -216,7 +219,8 @@ pub async fn serve_version(
     index: Index,
 ) -> Result<Response> {
     validate_name(&series)?;
-    let Some(version) = state.query.sync(|q| q.find_version(&series, index))? else {
+    let version = state.query.sync(|q| q.find_version(&series, index));
+    let Some(version) = version.map_err(|error| by_index(error, &series, index))? else {
         return Err(missing_series(&state, &series));
     };
     let answer = Answer::ready(format!("sv-{version}"), Content::json(&version)?);

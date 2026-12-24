@@ -238,6 +238,13 @@ async function promisesKept(heights) {
   };
   const [[lastApi, last], [api, series], older] = await Promise.all([read(LAST), read(SERVER), past()]);
   const was = promises(lastApi, last), now = promises(api, series);
+  // (The new code answers each earlier name by its own record of them: one it doesn't hold gets "not found".)
+  const record = (await (await ask(`${SERVER}/changes/names.txt`)).text()).split("\n").slice(1, -1).map((line) => line.split("\t"));
+  if (record.length < 10_000) throw new Error(`${SERVER}/changes/names.txt has ${record.length} names, too few to be all`);
+  const recorded = new Set(record.map(([name]) => name)), again = "run scripts/api-changes.mjs again";
+  for (const [name, today] of record) {
+    if (/^\w+(\/\w+)?$/.test(today) && !now.has(today.replace("/", " by "))) report(`${today} in names.txt`, `is what ${name} is said to be now, and isn't served: ${again}`);
+  }
   for (const line of now) {
     // (What was there and now needs a parameter, or answers with another type too.)
     const place = line.endsWith(" needed") ? line.split(" ?")[0] : line.match(/^(.+ answers.*) as \w+$/)?.[1];
@@ -249,6 +256,7 @@ async function promisesKept(heights) {
     // (What belongs to something gone goes with it.)
     if (now.has(line) || line.endsWith(" optional") || line.startsWith(`${gone.at(-1)} `)) continue;
     gone.push(line);
+    if (/^\w+$/.test(line) && !recorded.has(line)) report(line, `is gone, and names.txt doesn't say so: ${again}`);
     const how = await broken(line, now);
     if (how) report(line, how);
   }

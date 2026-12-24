@@ -58,6 +58,7 @@ const CHANGED = [
   { names: /^(nonstandard_count|tx_count_(sighash_\w+|inscription|fake_\w+|p2ms))(_|$)/, suspected: "scripts are read by stricter rules" },
   { names: /_delta_(24h|1w|1m|1y)(_|$)/, note: "counted from the value before the window, so its first block is in it" },
   { names: /(^|_)(pct|p)\d+(_|$)|_median(_|$)/, note: "ranked another way, or over prices rounded another way" },
+  { names: /^(block_(size|vbytes|weight)|fees|\w+_count|tx_vsize)_(median|pct\d+)(?!.*_(usd|cents)$)/, note: "ranked another way" },
   { names: /rarity_meter/, note: "read from other models, its percentiles at their outer edge" },
   { names: /^addrs_\w+_(transfer_volume|realized_(profit|loss)|net_realized_pnl)(_|$)/, note: "computed with an address's spends in their order, so some count in another balance band" },
   { names: /_in_(loss|profit)_(lth_)?(supply|realized_cap)(_|$)/, note: "computed with its edges placed exactly" },
@@ -195,6 +196,15 @@ for (const release of out) {
   }
 }
 
+/** Whether a note says anything of a series: one on its periods is nothing to a series no release had by any. @param {string} name @param {string} note */
+const concerns = (name, note) => !note.startsWith("the same by block, and ") || [...seen.get(name).by.keys()].some((index) => index !== "height");
+for (const [name, row] of rows) {
+  const said = row[5].split("; "), left = seen.has(name) ? said.filter((note) => concerns(name, note)) : said;
+  if (left.length === said.length) continue;
+  row[5] = left.join("; ");
+  if (row[2] === "check" && !left.length) row[2] = "rename";
+}
+
 // ── Each name, today ──
 
 const own = new Set((await client(build)).series.map(({ name }) => name));
@@ -267,7 +277,7 @@ for (const [names, note] of BY_HAND.changed) {
   let found = false;
   for (const [name, { from }] of seen) {
     const row = rows.get(name), now = row?.[1] ?? name;
-    if (!names.test(now) || since.indexOf(from) > since.indexOf(BY_HAND.after)) continue;
+    if (!names.test(now) || since.indexOf(from) > since.indexOf(BY_HAND.after) || !concerns(name, note)) continue;
     found = true;
     if (BY_HAND.after !== last) row?.[5].includes(note) || stop(`${names}: BY_HAND is of the release after ${BY_HAND.after}, the last one is ${last}, and its record doesn't say it of ${name}`);
     // (Beside its unit, and what an earlier release did to a renamed one.)

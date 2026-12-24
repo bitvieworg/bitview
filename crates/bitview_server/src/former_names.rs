@@ -3,7 +3,10 @@
 //! series alias and a route alias are. Its address is rewritten before the route reads it, so a
 //! former name beside the current one is a parameter given twice, which every route refuses.
 
-use std::{collections::HashMap, sync::Arc};
+use std::{
+    collections::HashMap,
+    sync::{Arc, LazyLock},
+};
 
 use axum::{
     extract::Request,
@@ -12,7 +15,7 @@ use axum::{
     response::Response,
 };
 use bitview_primitives::Index;
-use bitview_query::FormerSeries;
+use bitview_query::{Error as QueryError, FormerSeries};
 
 use crate::canonical_url::{canonical, linked};
 
@@ -66,6 +69,32 @@ fn change_in_words(multiply: &str, note: &str) -> Arc<str> {
             format!("in {to}, not {from} (the old number times {multiply}){rest}").into()
         }
         _ => note.into(),
+    }
+}
+
+/// The series that were another one by one index alone, `total_size/tx_index`, each with what that request is told.
+static BY_INDEX: LazyLock<HashMap<String, String>> = LazyLock::new(|| {
+    (bitview_website::former_names().lines())
+        .filter_map(|line| {
+            let mut columns = line.split('\t');
+            let (was, now, note) = (columns.next()?, columns.next()?, columns.nth(3)?);
+            // (Addresses begin with the `/`. An index that is gone is `-`: the error lists those left.)
+            if was.starts_with('/') || !was.contains('/') || now == "-" {
+                return None;
+            }
+            let note = if note.is_empty() { String::new() } else { format!(", {note}") };
+            Some((was.to_owned(), format!("by this index is another series now{note}: /api/series/{now}")))
+        })
+        .collect()
+});
+
+/// The error of a read by an index the series isn't served at, saying so where that was another series.
+pub fn by_index(error: QueryError, name: &str, index: Index) -> QueryError {
+    match (error, BY_INDEX.get(&format!("{name}/{}", index.name()))) {
+        (QueryError::SeriesUnsupportedIndex { series, .. }, Some(answer)) => {
+            QueryError::SeriesUnsupportedIndex { series, answer: answer.clone() }
+        }
+        (error, _) => error,
     }
 }
 
