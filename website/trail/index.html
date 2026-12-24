@@ -972,7 +972,7 @@
          screen takes it, an iPad's too: the stage is drawn wide, and scaled into one it left the land a stamp. The page
          scrolls; its first screen is a slim row, the terrain as large as the screen allows and the terrain's menus, and
          the stage's own chrome steps out of it (display: contents) into this grid. */
-      @media (orientation: portrait), (orientation: landscape) and (max-height: 660px) {
+      @media (orientation: portrait), (max-height: 600px), (max-height: 660px) and (pointer: coarse) {
         :root {
           --layout: phone;
           --gutter: 16px;
@@ -1341,7 +1341,7 @@
          centred over the land. In 3D the land takes the whole height under the row, the title stands on its back plane as
          on the stage, and the menus and key take the corners its parallelogram leaves; the land has sky enough above the
          price for the day's split, so no band. */
-      @media (orientation: landscape) and (max-height: 660px) {
+      @media (orientation: landscape) and (max-height: 600px), (orientation: landscape) and (max-height: 660px) and (pointer: coarse) {
         :root {
           --gutter: 20px;
           --row: 52px;

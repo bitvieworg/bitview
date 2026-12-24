@@ -1385,7 +1385,8 @@
         display: none;
       }
 
-      @media (max-width: 739px), (max-height: 660px) {
+      /* (A low window, or a touch screen as low without Safari's bar as with it: the open Duo on its side. A small laptop's window is under 660 too, and keeps the wide layout.) */
+      @media (max-width: 739px), (max-height: 519px), (max-height: 660px) and (pointer: coarse) {
         /* (By the smallest viewport, so Safari's toolbar coming and going doesn't resize it.) */
         :root {
           --plot-height: clamp(140px, 100svh - 230px, 240px);
@@ -1507,7 +1508,7 @@
         }
       }
 
-      @media (max-height: 660px) {
+      @media (max-height: 519px), (max-height: 660px) and (pointer: coarse) {
         .series {
           padding-top: 8px;
         }
@@ -1878,7 +1879,7 @@
       });
 
       const main = $("main");
-      const narrow = matchMedia("(max-width: 739px), (max-height: 660px)");
+      const narrow = matchMedia("(max-width: 739px), (max-height: 519px), (max-height: 660px) and (pointer: coarse)");
       const page = /** @type {HTMLElement} */ (document.scrollingElement);
       /** @type {Map<string, number>} */
       const scrolled = new Map();
