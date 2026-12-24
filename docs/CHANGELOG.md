@@ -107,8 +107,10 @@ All notable changes to Bitview will be documented in this file.
 - Globe is rebuilt around where each mining pool was founded: one Earth with a pin for each hundredth of the blocks, a line of
   years from now back to 2009, and under it the newest block, China and America month by month, and the largest pools ever.
   Its old addresses lead on. Gone: the pins at pools' head offices and the list of every pool.
-- Size, a new page (`/size/`): how big one bitcoin is. A dot is $10, and the rings around it grow, true to scale, to one
-  bitcoin, to all 21 million, and back down to one satoshi. Any other amount can be typed in. Live since 24 December.
+- Size, a new page (`/size/`): how big one bitcoin is, true to scale, from a few dollars through one bitcoin to all 21
+  million, and back down to one satoshi. On the way: how many people there are for each bitcoin, how long one takes to make,
+  how few addresses hold half, what the average hides, and what the same dollars were in bitcoin each year. Any other amount
+  can be typed in. Live since 24 December.
 - Hourglass, a new page (`/hourglass/`): how many bitcoin exist and how many are still to come, as sand in a glass. Turn it
   over and it runs from 2009 to today. Below it, the next halving and the last bitcoin. Live since 24 December.
 - Satoshi, a new page (`/satoshi/`): the 1,067,502 bitcoin one early miner left, likely Bitcoin's maker, as blocks of gold

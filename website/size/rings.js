@@ -25,8 +25,9 @@ export let each = 0; // what each ring of one bitcoin holds
 export function compose() {
   const { price, now, made } = known, p = look = paint(), mined = now?.circulating_supply ?? ALL;
   const years = made ? byYear(made) : Array.from({ length: Math.ceil(mined / COIN / 1e6) }, (_, i) => Math.min(mined, (i + 1) * 1e6 * COIN));
-  // $10, unless that would put one bitcoin on the first screen or ten screens away.
-  first = price ? (price < 5000 ? 1 : price < 500_000 ? 10 : 100) * (COIN / price) : COIN / 5000;
+  // The largest of $1, $5, $10, $50… that goes 3,500 times into one bitcoin: fewer, and its far edge is on the first screen; many more, and it is ten screens away.
+  const most = price ? price / 3500 : 0, ten = 10 ** Math.floor(Math.log10(most));
+  first = price ? ten * (most >= 5 * ten ? 5 : 1) * (COIN / price) : COIN / 5000;
   const seeds = [1, 5, 15, 40, 80, 150, 300, 550, ...Array.from({ length: 60 }, (_, i) => 1000 * (i + 1))].filter((n) => n < first * 0.97), { sprout, ember: EMBER } = p;
   // Tenfold from the dot to the largest ball of the first screen, then rings that hold as much as that ball, every other one a little aside so each can be seen.
   const tens = [1, 10, 100];
@@ -67,6 +68,6 @@ export const cone = (x, y1, r1, y2, r2, ink, tint) => {
   return `<path d="M${side(-1)}L${foot(-1)}L${foot(1)}L${side(1)}Z" fill="${tint}" fill-opacity=".4"/><path d="M${side(-1)}L${foot(-1)}M${side(1)}L${foot(1)}" stroke="${ink}" stroke-width="2" fill="none"/>`;
 };
 /** Words along a ring round 0 0, centred at its foot, or over its top. @param {string} id @param {number} r @param {string} html @param {number} px @param {string} ink */
-export const curved = (id, r, html, px, ink, over = false) => `<path id="${id}" d="M${-r} 0A${r} ${r} 0 0 ${+over} ${r} 0" fill="none"/><text font-size="${px}" fill="${ink}" text-anchor="middle"><textPath href="#${id}" startOffset="50%">${html}</textPath></text>`;
+export const curved = (id, r, html, px, ink, over = false) => `<path id="${id}" d="M${-r} 0A${r} ${r} 0 0 ${+over} ${r} 0" fill="none"/><text font-size="${Math.min(px, (2.7 * r) / (0.55 * html.length))}" fill="${ink}" text-anchor="middle"><textPath href="#${id}" startOffset="50%">${html}</textPath></text>`;
 /** The whole circle of an amount, so wide. @param {number} v @param {number} x @param {number} y @param {number} r */
 export const disc = (v, x, y, r) => showing(r / Math.sqrt(v / COIN), 0, r * 0.999).map((c) => `<circle cx="${x}" cy="${y}" r="${Math.min(r, c.r)}" fill="${c.fill}"/>`).join("");
