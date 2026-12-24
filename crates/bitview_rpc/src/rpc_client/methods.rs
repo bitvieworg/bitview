@@ -380,6 +380,23 @@ impl Client {
         if info.synced() { Ok(()) } else { Err(Error::NodeNotReady(info.progress())) }
     }
 
+    /// Whether the node has every block there is, as far as its peers told it. Just started, it knows what it knew when it
+    /// stopped, and is synced with that. A regtest node has no peers, and one that refuses the call can't be asked.
+    pub fn is_current(&self) -> Result<bool> {
+        #[derive(serde::Deserialize)]
+        struct Peer {
+            /// The last header it has in common with the node, -1 before it sent any.
+            synced_headers: i64,
+        }
+        // The peers first: what one told by then, the headers below count.
+        let told = self
+            .0
+            .call_with_retry::<Vec<Peer>, _>("getpeerinfo", &NO_ARGS)
+            .map_or(true, |peers| peers.iter().any(|peer| peer.synced_headers >= 0));
+        let info = self.get_blockchain_info()?;
+        Ok(info.synced() && (told || info.chain == "regtest"))
+    }
+
     /// Waits until the node is [`GetBlockchainInfo::synced`]: a new node answers 0 headers and 0 blocks before it has
     /// synced a header, which is no chain to index.
     pub fn wait_for_synced_node(&self) -> Result<()> {

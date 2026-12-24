@@ -51,6 +51,11 @@ use update::update;
 /// How long an idle server waits for a new block before it does its idle work and asks again.
 const TIP_INTERVAL: Duration = Duration::from_secs(1);
 
+/// How long a synced node may go without a word from a peer before its mempool is read as it is: one without a network
+/// never gets any.
+#[cfg(feature = "full-api")]
+const PEER_WAIT: Duration = Duration::from_secs(600);
+
 /// How often an idle server reads what the next update will: an update a minute after the last
 /// still finds it in memory, one ten minutes after mostly on disk.
 #[cfg(feature = "full-api")]
@@ -245,7 +250,22 @@ where
         let chain = query.sync(bitview_query::Query::clone);
         let published = mempool.chain_waker();
         let templates = reader.chain().supports_block_template();
+        let node = client.clone();
         thread::spawn(move || {
+            // The payments a node saved when it stopped would pass for today's.
+            let mut since = None;
+            while matches!(node.is_current(), Ok(false)) {
+                let since = since.get_or_insert_with(|| {
+                    info!("The mempool is read once a peer has told Bitcoin Core of the newest blocks and it has them");
+                    Instant::now()
+                });
+                // (Synced and not current: no peer.)
+                if since.elapsed() >= PEER_WAIT && node.check_synced().is_ok() {
+                    warn!("No peer has told Bitcoin Core anything yet: its mempool is read as it is, and may be from before it stopped");
+                    break;
+                }
+                sleep(TIP_INTERVAL);
+            }
             let facts = chain.clone();
             let tip_facts = move |tip: &_| {
                 if !templates {
