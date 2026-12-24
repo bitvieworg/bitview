@@ -52,6 +52,18 @@ same_prices = client.series_endpoint("price_close", "day1").tail(30).fetch()
 Series endpoints support integer and date slices, `head(n)`, `tail(n)`,
 `skip(n).take(m)`, `fetch_csv()`, `len()`, and `version()`.
 
+A slice between two dates, in UTC, leaves out the end's own row. It works by day,
+week and so on, and by block, with the series at `height`:
+
+```python
+from datetime import date
+
+# The blocks of 1 January 2024: the fees each one collected, in BTC.
+fees = client.series_endpoint("fees", "height")
+blocks = fees[date(2024, 1, 1):date(2024, 1, 2)].fetch()
+# blocks.start is 823786, the first block's height
+```
+
 The server sends values without their dates. At a calendar index (`minute10` to
 `year10`), an answer works them out for you: `dates()`, `date_items()`,
 `to_date_dict()`, and a `date` column from `to_pandas()` and `to_polars()`. To

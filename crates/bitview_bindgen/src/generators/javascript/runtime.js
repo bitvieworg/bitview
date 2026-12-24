@@ -167,7 +167,7 @@ const _UNIT_MS = { second: 1000, day: 86400000 };
 /** @param {string} index */
 const _calendar = (index) => {
   const calendar = _CALENDARS.get(index);
-  if (!calendar) throw new Error(`${index} is not a date-based index`);
+  if (!calendar) throw new Error(`${index} is not a date-based index: use slice(start, end)`);
   return calendar;
 };
 
@@ -255,7 +255,6 @@ function _wrapSeriesData(raw) {
   });
 }
 
-
 /**
  * @template T
  * @param {BitviewClient} client
@@ -267,23 +266,23 @@ function _endpoint(client, name, index) {
   const path = `/api/series/${encodeURIComponent(name)}/${index}`;
 
   /**
-   * Counted selections send `limit`: the server ends them after resolving a negative start.
-   * @param {{ start?: number, end?: number, limit?: number }} range
+   * Counted selections send `limit`: the server ends them after resolving a negative start. It also finds a
+   * date's row: `height` has no calendar to work it out from.
+   * @param {{ start?: number | globalThis.Date, end?: number | globalThis.Date, limit?: number }} range
    * @param {string} [format]
    * @returns {string}
    */
-  const buildPath = ({ start, end, limit }, format) => {
+  const buildPath = (range, format) => {
     const params = new URLSearchParams();
-    if (start !== undefined) params.set('start', String(start));
-    if (end !== undefined) params.set('end', String(end));
-    if (limit !== undefined) params.set('limit', String(limit));
-    if (format) params.set('format', format);
+    for (const [name, value] of Object.entries({ ...range, format })) {
+      if (value !== undefined) params.set(name, value instanceof Date ? value.toISOString() : `${value}`);
+    }
     const query = params.toString();
     return query ? `${path}?${query}` : path;
   };
 
   /**
-   * @param {{ start?: number, end?: number, limit?: number }} range
+   * @param {{ start?: number | globalThis.Date, end?: number | globalThis.Date, limit?: number }} range
    * @returns {DateRangeBuilder<T>}
    */
   const rangeBuilder = (range) => ({
@@ -297,31 +296,23 @@ function _endpoint(client, name, index) {
    * @returns {DateSkippedBuilder<T>}
    */
   const skippedBuilder = (start) => ({
+    ...rangeBuilder({ start }),
     take(n) { return rangeBuilder({ start, limit: n }); },
-    fetch(arg, options) { return client._fetchSeriesData(buildPath({ start }), arg, options); },
-    fetchCsv(options) { return client.getText(buildPath({ start }, 'csv'), options); },
-    then(resolve, reject) { return this.fetch().then(resolve, reject); },
   });
 
   /** @type {DateSeriesEndpoint<T>} */
   const endpoint = {
+    ...rangeBuilder({}),
     get(idx) {
       if (idx instanceof Date) idx = dateToIndex(index, idx);
       return rangeBuilder({ start: idx, limit: 1 });
     },
-    slice(start, end) {
-      if (start instanceof Date) start = dateToIndex(index, start);
-      if (end instanceof Date) end = dateToIndex(index, end);
-      return rangeBuilder({ start, end });
-    },
+    slice(start, end) { return rangeBuilder({ start, end }); },
     first(n) { return rangeBuilder({ end: n }); },
     last(n) { return rangeBuilder(n === 0 ? { end: 0 } : { start: -n }); },
     skip(n) { return skippedBuilder(n); },
-    fetch(arg, options) { return client._fetchSeriesData(buildPath({}), arg, options); },
-    fetchCsv(options) { return client.getText(buildPath({}, 'csv'), options); },
     len() { return client.getSeriesLen(name, index); },
     version() { return client.getSeriesVersion(name, index); },
-    then(resolve, reject) { return this.fetch().then(resolve, reject); },
     get path() { return path; },
   };
 

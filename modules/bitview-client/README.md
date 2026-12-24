@@ -58,6 +58,17 @@ Series endpoints support `first(n)`, `last(n)`, `slice(start, end)`, `get(i)`,
 `skip(n).take(m)`, `fetchCsv()`, `len()`, and `version()`. They are also
 thenable, so `await endpoint.last(30)` is equivalent to calling `.fetch()`.
 
+`slice` takes dates too, in UTC, and leaves out the end's own row. It works by day,
+week and so on, and by block, with the series at `height`:
+
+```javascript
+// The blocks of 1 January 2024: the fees each one collected, in BTC.
+const blocks = await client
+  .seriesEndpoint('fees', 'height')
+  .slice(new Date('2024-01-01'), new Date('2024-01-02'));
+// blocks.start is 823786, the first block's height
+```
+
 The server sends values without their dates. At a calendar index (`minute10` to
 `year10`), an answer works them out for you: `dates()`, `dateEntries()` and
 `toDateMap()`. To get dates from the server, in a CSV file for instance, ask for

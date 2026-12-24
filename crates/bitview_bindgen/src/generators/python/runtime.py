@@ -280,7 +280,7 @@ _EPOCH_DATE = _EPOCH.date()
 def _calendar(index: str) -> Tuple[str, int, int]:
     calendar = _CALENDARS.get(index)
     if calendar is None:
-        raise ValueError(f"{index} is not a date-based index")
+        raise ValueError(f"{index} is not a date-based index; for its rows between two dates, use [start:end]")
     return calendar
 
 
@@ -417,23 +417,28 @@ def _series_data(raw: Dict[str, Any]) -> AnySeriesData:
     return _read_series(DateSeriesData if raw['index'] in _CALENDARS else SeriesData, raw)
 
 
-def _contiguous(key: slice) -> slice:
-    """Series slices select a contiguous range: a step is rejected, not ignored."""
-    if key.step not in (None, 1):
-        raise ValueError("series slices do not support a step")
-    return key
+_Bound = Union[int, date, datetime]
+
+
+def _bound(bound: _Bound) -> str:
+    """A range's start or end as the server reads it; a datetime without a time zone is UTC."""
+    if isinstance(bound, datetime):
+        if bound.tzinfo:
+            bound = bound.astimezone(timezone.utc).replace(tzinfo=None)
+        return f"{bound.isoformat()}Z"
+    return str(bound)
 
 
 class _EndpointConfig:
     client: BitviewClient
     name: str
     index: Index
-    start: Optional[int]
-    end: Optional[int]
+    start: Optional[_Bound]
+    end: Optional[_Bound]
     limit: Optional[int]
 
     def __init__(self, client: BitviewClient, name: str, index: Index,
-                 start: Optional[int] = None, end: Optional[int] = None,
+                 start: Optional[_Bound] = None, end: Optional[_Bound] = None,
                  limit: Optional[int] = None):
         self.client = client
         self.name = name
@@ -448,9 +453,9 @@ class _EndpointConfig:
     def _build_path(self, format: Optional[str] = None) -> str:
         params: List[Tuple[str, Any]] = []
         if self.start is not None:
-            params.append(("start", self.start))
+            params.append(("start", _bound(self.start)))
         if self.end is not None:
-            params.append(("end", self.end))
+            params.append(("end", _bound(self.end)))
         if self.limit is not None:
             params.append(("limit", self.limit))
         if format is not None:
@@ -459,10 +464,21 @@ class _EndpointConfig:
         path = self.path()
         return f"{path}?{query}" if query else path
 
-    def _new(self, start: Optional[int] = None, end: Optional[int] = None,
+    def _new(self, start: Optional[_Bound] = None, end: Optional[_Bound] = None,
              limit: Optional[int] = None) -> _EndpointConfig:
         """Counted selections pass `limit`: the server ends them after resolving a negative start."""
         return _EndpointConfig(self.client, self.name, self.index, start, end, limit)
+
+    def _at(self, key: Union[int, slice, date, datetime]) -> _EndpointConfig:
+        """One row, or a contiguous range: a step is rejected, not ignored. The server finds the rows
+        of a range's dates: `height` has no calendar to work them out from."""
+        if isinstance(key, date):
+            key = _date_to_index(self.index, key)
+        if isinstance(key, int):
+            return self._new(key, limit=1)
+        if key.step not in (None, 1):
+            raise ValueError("series slices do not support a step")
+        return self._new(key.start, key.stop)
 
     def get_series(self) -> SeriesData[Any]:
         return _read_series(SeriesData, self.client.get_json(self._build_path()))
@@ -513,12 +529,13 @@ class DateSkippedBuilder(SkippedBuilder[T]):
 
 
 class SeriesEndpoint(Generic[T]):
-    """Builder for series endpoint queries with int-based indexing.
+    """Builder for series endpoint queries by position; a range's ends can be dates on `height` and the epochs.
 
     Examples:
         data = endpoint.fetch()
         data = endpoint[5].fetch()
         data = endpoint[:10].fetch()
+        data = endpoint[date(2024, 1, 1):date(2024, 1, 2)].fetch()
         data = endpoint.head(20).fetch()
         data = endpoint.skip(100).take(10).fetch()
     """
@@ -527,10 +544,7 @@ class SeriesEndpoint(Generic[T]):
         self._config = _EndpointConfig(client, name, index)
 
     def __getitem__(self, key: Union[int, slice]) -> RangeBuilder[T]:
-        if isinstance(key, int):
-            return RangeBuilder(self._config._new(key, limit=1))
-        key = _contiguous(key)
-        return RangeBuilder(self._config._new(key.start, key.stop))
+        return RangeBuilder(self._config._at(key))
 
     def head(self, n: int = 10) -> RangeBuilder[T]:
         return RangeBuilder(self._config._new(end=n))
@@ -571,18 +585,7 @@ class DateSeriesEndpoint(SeriesEndpoint[T]):
     """
 
     def __getitem__(self, key: Union[int, slice, date, datetime]) -> DateRangeBuilder[T]:
-        if isinstance(key, (date, datetime)):
-            idx = _date_to_index(self._config.index, key)
-            return DateRangeBuilder(self._config._new(idx, limit=1))
-        if isinstance(key, int):
-            return DateRangeBuilder(self._config._new(key, limit=1))
-        key = _contiguous(key)
-        start, stop = key.start, key.stop
-        if isinstance(start, (date, datetime)):
-            start = _date_to_index(self._config.index, start)
-        if isinstance(stop, (date, datetime)):
-            stop = _date_to_index(self._config.index, stop)
-        return DateRangeBuilder(self._config._new(start, stop))
+        return DateRangeBuilder(self._config._at(key))
 
     def head(self, n: int = 10) -> DateRangeBuilder[T]:
         return DateRangeBuilder(self._config._new(end=n))

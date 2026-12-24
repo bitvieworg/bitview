@@ -305,7 +305,7 @@ pub(crate) fn generate_main_client(
     writeln!(output, "   * @param {{string}} series").unwrap();
     writeln!(
         output,
-        "   * @param {{I}} index - The index name; date indexes also slice by Date"
+        "   * @param {{I}} index - The index name; `slice` takes dates on a date index, `height` and the epochs"
     )
     .unwrap();
     writeln!(

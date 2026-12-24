@@ -74,10 +74,21 @@ types that can be undefined (floats, `Cents`, ratios, parts per million).
 
 ## Date and timestamp selectors
 
-Date and timestamp selectors return `Result`: use
-`endpoint.get_date(date)?.fetch()` (and likewise for `date_range`,
-`get_timestamp`, and `timestamp_range`). Invalid or unsupported selectors fail
-locally.
+`date_range` and `timestamp_range` select the rows between two dates, in UTC, the
+end's own row left out. They work by day, week and so on, and by block, with the
+series at `Height`:
+
+```rust,ignore
+// The blocks of 1 January 2024: the fees each one collected, in BTC.
+let blocks = client
+    .series_endpoint("fees", Index::Height)
+    .date_range(Date::new(2024, 1, 1), Date::new(2024, 1, 2))?
+    .fetch()?;
+// blocks.start is 823786, the first block's height
+```
+
+`get_date` and `get_timestamp` select the one row that holds a date, by day, week
+and so on, and fail for a date before the first row. All four return a `Result`.
 
 ## Errors
 
