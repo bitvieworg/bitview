@@ -789,6 +789,7 @@ const PICTURES = {
   vintages: { url: "/vintages/", screen: [1440, 696], cover: [474, 48, 966, 604], banner: [474, 48, 966, 387], figures: true },
   size: { url: "/size/", blank: "#here", cover: [200, 172, 1040, 650], banner: [43, 172, 1397, 650] },
   hourglass: { url: "/hourglass/", cover: [134, 20, 1120, 700], banner: [0, 68, 1440, 650], figures: true },
+  satoshi: { url: "/satoshi/", blank: "header, .far, .say p", cover: [0, 0, 1440, 900], banner: [100, 330, 1240, 560] },
   "any-second-now": { url: "/any-second-now/", screen: [1000, 900], hide: "text", cover: [60, 46, 880, 550], banner: [20, 60, 960, 446] },
   stack: { url: "/stack/", cover: [192, 336, 640, 400], banner: [192, 341, 648, 300] },
   pendulum: { url: "/pendulum/", cover: [130, 60, 1088, 680], figures: true },
