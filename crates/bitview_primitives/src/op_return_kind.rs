@@ -141,6 +141,31 @@ impl OpReturnKind {
     pub fn index(self) -> usize {
         self as usize
     }
+
+    /// Whether it issues or moves tokens. Every kind is named, so that a new one has to say.
+    pub fn is_token(self) -> bool {
+        match self {
+            Self::Runes | Self::Omni | Self::Colu | Self::OpenAssets | Self::Coinspark => true,
+            Self::WitnessCommitment
+            | Self::Veriblock
+            | Self::Stacks
+            | Self::Blockstack
+            | Self::Komodo
+            | Self::Poet
+            | Self::Docproof
+            | Self::Factom
+            | Self::EternityWall
+            | Self::Memo
+            | Self::Bitproof
+            | Self::Ascribe
+            | Self::Stampery
+            | Self::Bip47
+            | Self::BareHash
+            | Self::Text
+            | Self::Empty
+            | Self::Unknown => false,
+        }
+    }
 }
 
 #[cfg(feature = "storage")]

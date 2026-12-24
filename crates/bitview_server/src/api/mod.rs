@@ -31,6 +31,8 @@ mod blocks;
 #[cfg(feature = "full-api")]
 pub mod broadcast;
 #[cfg(feature = "full-api")]
+mod day_txs;
+#[cfg(feature = "full-api")]
 mod fees;
 mod files;
 #[cfg(feature = "full-api")]
@@ -97,6 +99,7 @@ impl ApiRoutes for ApiRouter<AppState> {
             mempool::add_routes,
             transactions::add_routes,
             old_coins::add_routes,
+            day_txs::add_routes,
             utxo_set::add_routes,
             blindbit::add_routes,
         ]
