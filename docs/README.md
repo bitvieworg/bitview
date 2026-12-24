@@ -107,10 +107,15 @@ Used by <a href="https://sparrowwallet.com/"><picture><source media="(prefers-co
 Sponsored by <a href="https://www.checkonchain.com/"><picture><source media="(prefers-color-scheme: dark)" srcset="../website/assets/used-by/checkonchain-dark.svg" /><img src="../website/assets/used-by/checkonchain.svg" width="107" height="25" align="absmiddle" alt="Checkonchain" /></picture></a>&emsp;<a href="https://bitview.space/sponsors/">Become a sponsor →</a>
 <!-- /sponsors -->
 
-Supported by [OpenSats](https://opensats.org/) since December 2024. Donations came from
-[Checkmatey](https://x.com/_Checkmatey_), [Johan Bergman](https://x.com/JohanMBergman),
-[Alon Shvartsman](https://x.com/alonshvartsman), [ClearMined](https://x.com/clearmined1) and
-[Philip Swift](https://x.com/PositiveCrypto). Donate bitcoin to this address ([QR code](./qr.png)):
+Supported by [OpenSats](https://opensats.org/) since December 2024. Donations came from:
+
+<a href="https://x.com/_Checkmatey_"><img src="donors/checkmatey.png" width="50" height="50" alt="Checkmatey" title="Checkmatey" /></a>
+<a href="https://x.com/JohanMBergman"><img src="donors/johanmbergman.png" width="50" height="50" alt="Johan Bergman" title="Johan Bergman" /></a>
+<a href="https://x.com/alonshvartsman"><img src="donors/alonshvartsman.png" width="50" height="50" alt="Alon Shvartsman" title="Alon Shvartsman" /></a>
+<a href="https://x.com/clearmined1"><img src="donors/clearmined1.png" width="50" height="50" alt="ClearMined" title="ClearMined" /></a>
+<a href="https://x.com/PositiveCrypto"><img src="donors/positivecrypto.png" width="50" height="50" alt="Philip Swift" title="Philip Swift" /></a>
+
+Donate bitcoin to this address ([QR code](./qr.png)):
 
 ```text
 bc1pkqvzn3pepug695xtvwmpm0sjd6n9j55v792cwfruzkqzrf2jn47s3hq0ts
