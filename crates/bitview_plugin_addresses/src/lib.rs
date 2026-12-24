@@ -9,6 +9,7 @@ mod days;
 mod dependencies;
 mod exposure;
 mod has;
+mod holding;
 mod import;
 mod state;
 
@@ -35,6 +36,7 @@ use balance::Balances;
 use compute::UnpublishedState;
 use days::Seen;
 use exposure::Exposure;
+use holding::AddressesHolding;
 use state::AddrStates;
 
 const STORAGE: PluginStorage = PluginStorage::new(PluginId::new("addresses"), Version::new(54));
@@ -69,6 +71,10 @@ pub struct Vecs<M: StorageMode = Rw> {
     #[traversable(flatten)]
     exposure: Box<Exposure<M>>,
     balances: Box<Balances<M>>,
+    /// Counted by address, not by person: one person can have many addresses, and one address of an
+    /// exchange can hold the bitcoin of many people.
+    #[traversable(lead = "Address count: the addresses holding", unit = "Addresses.")]
+    holding: Box<AddressesHolding>,
     /// Outputs paying an address that an input of the same transaction spends from, every address
     /// type's together.
     #[traversable(

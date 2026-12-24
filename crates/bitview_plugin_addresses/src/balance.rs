@@ -278,13 +278,10 @@ pub struct Balances<M: StorageMode = Rw> {
             "Addresses with less than 1 BTC are often called shrimps: this band and those below it."
         ),
         also(
-            "balance_1_to_10_btc_address_count",
-            "Addresses with 1 BTC or more are often called wholecoiner addresses, or wholecoiners: this band and those above it."
-        ),
-        also(
             "balance_1k_to_10k_btc_",
             "Some sites call the addresses in this band whales; others give that name to every address with 1,000 BTC or more."
-        )
+        ),
+        also("balance_over_100k_btc_address_count", "It counts the addresses holding 100,000 BTC or more.")
     )]
     pub bands: AmountRange<BalanceVecs<M>, ZeroBalanceVecs<M>>,
     #[traversable(hidden)]
