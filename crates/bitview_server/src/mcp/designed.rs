@@ -178,7 +178,7 @@ const BLOCK: [Part; 5] = [
     Part { name: "audit", operation: "get_block_audit", read: Read::Asked },
 ];
 
-const TX: [Part; 8] = [
+const TX: [Part; 9] = [
     Part { name: "tx", operation: "get_tx", read: Read::Always },
     Part { name: "status", operation: "get_tx_status", read: Read::Asked },
     Part { name: "outspends", operation: "get_tx_outspends", read: Read::Asked },
@@ -187,6 +187,7 @@ const TX: [Part; 8] = [
     Part { name: "hex", operation: "get_tx_hex", read: Read::Asked },
     Part { name: "proof", operation: "get_tx_merkle_proof", read: Read::Asked },
     Part { name: "first_seen", operation: "get_transaction_times", read: Read::Asked },
+    Part { name: "progress", operation: "get_transaction_progress", read: Read::Asked },
 ];
 
 const ADDRESS: [Part; 6] = [
@@ -198,12 +199,14 @@ const ADDRESS: [Part; 6] = [
     Part { name: "exposed", operation: "get_address_exposed", read: Read::Asked },
 ];
 
-const MEMPOOL: [Part; 5] = [
+const MEMPOOL: [Part; 7] = [
     Part { name: "fees", operation: "get_precise_fees", read: Read::ByDefault },
     Part { name: "blocks", operation: "get_mempool_blocks", read: Read::Asked },
     Part { name: "backlog", operation: "get_mempool", read: Read::ByDefault },
     Part { name: "recent", operation: "get_mempool_recent", read: Read::Asked },
     Part { name: "replacements", operation: "get_replacements", read: Read::Asked },
+    Part { name: "fees_now", operation: "get_fees_now", read: Read::Asked },
+    Part { name: "usual_fees", operation: "get_usual_fees", read: Read::Asked },
 ];
 
 const MINING: [Part; 11] = [
@@ -328,8 +331,9 @@ pub static TOOLS: [Tool; 11] = [
         title: "Get a transaction",
         description: "Bitcoin: One transaction by txid, with its inputs, outputs, fee and confirmation; `include` \
                       adds which outputs are spent and by what, RBF replacements, CPFP links, raw hex, a merkle \
-                      proof, or when this node first saw it unconfirmed (`first_seen`, a UNIX time; 0 unless it is \
-                      in the mempool or left it recently). Or, by `kind` (`p2pk`, `inscription`, `coinjoin`, ...), the confirmed transactions of \
+                      proof, when this node first saw it unconfirmed (`first_seen`, a UNIX time; 0 unless it is \
+                      in the mempool or left it recently), or where a waiting one stands (`progress`: its place in \
+                      line, the minutes it may take, what a new version would have to pay). Or, by `kind` (`p2pk`, `inscription`, `coinjoin`, ...), the confirmed transactions of \
                       that kind, 25 at most, numbered from the oldest.",
         arguments: &[&[
             optional("txid", Shape::Txid, ""),
@@ -376,7 +380,9 @@ pub static TOOLS: [Tool; 11] = [
         title: "Get the mempool",
         description: "Bitcoin: The mempool now: recommended fee rates by confirmation target (sat/vB) and the backlog \
                       (count, virtual size, total fee, fee histogram) by default; `include` picks among those, the \
-                      projected next blocks, the latest transactions, or recent RBF replacements.",
+                      projected next blocks, the latest transactions, recent RBF replacements, how soon each fee rate \
+                      would get into a block (`fees_now`), or the hours and days when fees are usually lower \
+                      (`usual_fees`).",
         arguments: &[&[optional("include", Shape::Include(&[&MEMPOOL]), "")], &SKIP],
         example: r#"{"include": ["fees"]}"#,
         kind: Kind::Mempool,
@@ -450,7 +456,8 @@ pub static TOOLS: [Tool; 11] = [
                       (from the range's start), cummax(x) and cummin(x) (the highest or lowest since the series \
                       began). Or reduce the range to one value: sum, mean, median, max, min, first, last, count (rows \
                       present and not false, so `count(x > 3)` counts the rows where it holds), argmax or argmin (the \
-                      highest or lowest value, its row, and on a calendar index its date). The last row where a \
+                      highest or lowest value, its row, and on a calendar index its date; over every block ever, ask \
+                      `read_api`'s `get_series_ranking`, one call where a formula needs several). The last row where a \
                       condition held: `argmax(cumsum(x > 3))`; its value is how many rows did, 0 for none. Reductions read the whole \
                       range: a year of `height` is fine; past a bound the error names it and, where the latest rows fit, \
                       the `start` to send. Examples: \
@@ -483,7 +490,11 @@ pub static TOOLS: [Tool; 11] = [
         name: "read_api",
         title: "Read any Bitview API operation",
         description: "Bitcoin: Any read of Bitview's API, by its operation id and the operation's own arguments, for \
-                      what the other tools don't cover: chain tips, soft-fork deployments, stale blocks below a \
+                      what the other tools don't cover: a series' highest or lowest rows ever, a record fee or size \
+                      with its transaction, and the rank of any row (`get_series_ranking`); when a series was last \
+                      this high or this low (`get_series_last_time`); from which types of address to which the coins \
+                      of a block or a day went (`get_utxo_set_flows`); the old coins that moved lately \
+                      (`get_old_coins_latest`); a day's largest transactions (`get_day_txs`); chain tips, soft-fork deployments, stale blocks below a \
                       height, a series' version or length, the series count or a plain-text list of ids, BIP37 \
                       merkleblock proofs, address hash-prefix matches, sync status, a transaction's audit, a block's \
                       txids, transactions as hex, the on-chain price oracle (which can trail the \
