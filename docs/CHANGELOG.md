@@ -66,6 +66,10 @@ All notable changes to Bitview will be documented in this file.
   $41,559.91, its MVRV 0.989, not 1.137, and it is $5.8 billion in loss, not $71.5 billion in profit. Its volume, coin
   days, outputs spent and realized profit lose those coins too, at every block. Before the first price both groups hold
   0 BTC, 0 outputs and 0 coin days, and their values in dollars are null. The premium group's numbers are unchanged.
+- An age's mobility (`age_*_mobility`, 23 series) is null until the first coin is that old. It gave a weight, up to 0.22,
+  to coins that didn't exist yet: 0.026 on 28 November 2012 for coins of 4 to 5 years, though the first turned four on
+  8 January 2013. From an age's first coin on its values are unchanged, and so are the mobile and immobile series at every
+  block. On Bedrock, with Mobile, "In November 2012, 3 of 100 did" now reads "No coin was that old in November 2012."
 
 ### Website
 
