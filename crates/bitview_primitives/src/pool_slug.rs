@@ -5,7 +5,7 @@ use schemars::JsonSchema;
 use serde::{Deserialize, Deserializer, Serialize};
 
 #[cfg(feature = "storage")]
-use vecdb::{Bytes, Error, Formattable, Result};
+use vecdb::{Bytes, Formattable, Result};
 
 /// Declares `PoolSlug` with one spelling per variant, shared by serde (API paths and JSON),
 /// `Display` (series ids) and `AsRef<str>`.
@@ -340,16 +340,11 @@ impl fmt::Display for PoolSlug {
 
 #[cfg(feature = "storage")]
 impl Formattable for PoolSlug {
+    const TEXT: bool = true;
+
     #[inline]
     fn write_to(&self, buf: &mut Vec<u8>) {
         buf.extend_from_slice(self.as_str().as_bytes());
-    }
-
-    #[inline]
-    fn fmt_json(&self, buf: &mut Vec<u8>) {
-        buf.push(b'"');
-        self.write_to(buf);
-        buf.push(b'"');
     }
 }
 
@@ -366,12 +361,7 @@ unsafe impl Bytes for PoolSlug {
 
     #[inline]
     fn from_bytes(bytes: &[u8]) -> Result<Self> {
-        if bytes.len() != size_of::<Self>() {
-            return Err(Error::WrongLength {
-                expected: size_of::<Self>(),
-                received: bytes.len(),
-            });
-        };
+        Self::validate_length(bytes)?;
         Ok(Self::from(bytes[0]))
     }
 }

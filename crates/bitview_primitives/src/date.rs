@@ -223,15 +223,11 @@ impl FromStr for Date {
 
 #[cfg(feature = "storage")]
 impl Formattable for Date {
+    const TEXT: bool = true;
+
     #[inline]
     fn write_to(&self, buf: &mut Vec<u8>) {
         buf.extend_from_slice(&self.to_ascii().0);
-    }
-
-    fn fmt_json(&self, buf: &mut Vec<u8>) {
-        buf.push(b'"');
-        self.write_to(buf);
-        buf.push(b'"');
     }
 }
 

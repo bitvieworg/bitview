@@ -145,15 +145,11 @@ impl OpReturnKind {
 
 #[cfg(feature = "storage")]
 impl Formattable for OpReturnKind {
+    const TEXT: bool = true;
+
     #[inline(always)]
     fn write_to(&self, buf: &mut Vec<u8>) {
         buf.extend_from_slice(self.as_ref().as_bytes());
-    }
-
-    fn fmt_json(&self, buf: &mut Vec<u8>) {
-        buf.push(b'"');
-        self.write_to(buf);
-        buf.push(b'"');
     }
 }
 
@@ -170,12 +166,7 @@ unsafe impl Bytes for OpReturnKind {
 
     #[inline]
     fn from_bytes(bytes: &[u8]) -> Result<Self> {
-        if bytes.len() != size_of::<Self>() {
-            return Err(Error::WrongLength {
-                expected: size_of::<Self>(),
-                received: bytes.len(),
-            });
-        }
+        Self::validate_length(bytes)?;
         let value = bytes[0];
         if usize::from(value) >= OP_RETURN_KIND_COUNT {
             return Err(Error::InvalidArgument("invalid OpReturnKind"));
