@@ -143,7 +143,8 @@ class BitviewError extends Error {
 }
 
 /**
- * The server's error body as a `BitviewError`; a body this client can't read keeps its text.
+ * The server's error body as a `BitviewError`; a body this client can't read keeps its text, unless that is a web page
+ * (a proxy's 502): its source tells nobody anything.
  * @param {Response} res
  * @returns {Promise<BitviewError>}
  */
@@ -154,7 +155,8 @@ const _responseError = async (res) => {
   try {
     detail = JSON.parse(text)?.error;
   } catch {}
-  const message = typeof detail?.message === 'string' ? detail.message : text || `HTTP ${res.status}`;
+  const page = res.headers.get('Content-Type')?.startsWith('text/html');
+  const message = typeof detail?.message === 'string' ? detail.message : (!page && text) || `HTTP ${res.status}`;
   return new BitviewError(message, res.status, detail?.code);
 };
 
