@@ -6,7 +6,8 @@ Serves Bitview's website: the copy embedded in the build, debug builds included.
 an extension, the page of the nearest folder above it if that page makes the addresses under its folder: it declares
 `<meta name="routes" content="client" />` in its head, exactly so (Explorer, Studio, Miners), and reads its own address.
 Each page there is served with its own title, description, canonical address and preview: Studio's and Miners' from their
-page info, Explorer's from the address alone (`src/page_info/explorer.rs`), in the words its page keeps. An Explorer
+page info, Explorer's from the address (`src/page_info/explorer.rs`), in the words its page keeps, and from what the
+server says is there. An Explorer
 address written another way (leading zeros, capitals, a slash at the end) answers 308 to the one way; one no block,
 transaction or address could have is a 404.
 A folder whose page info lists addresses below it needs that declaration; one elsewhere (after `<body>`, on the root's
@@ -18,7 +19,8 @@ each 308 revalidated as the files are, so a redirect changed with a release reac
 the site's `404.html` for a request whose `Accept` lists `text/html` (a browser's), a plain message otherwise, both
 `no-store` since the answer depends on `Accept`. Release builds tag each response with an ETag of its content, and with the same hash in a
 `Bitview-Version` header, which an open page reads to tell when a newer version of it is served
-(`website/assets/version`).
+(`website/assets/version`): on Explorer's places the hash of the page without what is said there, which can change with
+every block.
 
 The site's scripts, stylesheets and pages' inline scripts and styles are served without their comments and the
 whitespace no reader needs, made once at startup (`src/minify.rs`, a pass over tokens), debug builds included; a page's
@@ -62,9 +64,9 @@ ETag on every `HEAD` request too, but keeps the server's own headers (`Bitview-V
 ## Usage
 
 ```rust,ignore
-use bitview_website::router;
+use bitview_website::{Said, router};
 
-let website_router = router(false, None);
+let website_router = router(false, None, async |_, _| Said::PLAIN);
 let app = your_api_router.merge(website_router);
 ```
 
@@ -89,6 +91,19 @@ folders, which show no chart), which it keeps; and each address under an app who
 folder and lists none (Explorer's blocks, transactions and addresses), its own. `card(address)` says whether one of those names a card
 there, and how its page is finished (`assets/card.js`'s `finish`); `card_recipe()` is the recipe. The server that
 makes the cards serves the route (`bitview_server`).
+
+## What the server says of a place
+
+`router`'s last argument is asked at each request for one of Explorer's blocks, transactions or addresses, by its kind
+and its name in the address, and answers `Said`:
+
+- **`Sentences`** go into the page's body slot (below) after what it holds, and the first of them before its
+  description. The page's style hides them where scripts run (`[data-said]`): its script draws the place. `settled` ones only a release changes, so a purged CDN keeps the page
+  as it keeps the others; any other page is asked for again each second. None (`Said::PLAIN`) leaves the page as it is.
+- **`Nothing`** is there: a 404, the page still sent to a browser, whose script says so.
+- **`Unknown`**, it couldn't tell: the page as it is, `no-store`.
+
+This crate reads no chain: `bitview_server` answers from its own (`src/said.rs`).
 
 ## Address-specific page info
 

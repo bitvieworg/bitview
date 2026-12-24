@@ -1,11 +1,11 @@
 use bitview_plugin_addresses::FundedAddressData;
 use bitview_primitives::{TxOutIndex, TypeIndex};
 use bitview_api::{AddressChainStats, AddressStats};
-use bitview_primitives::{Address, Cents, Dollars, OutputType, Sats};
+use bitview_primitives::{Address, AddressBytes, Cents, Dollars, OutputType, Sats};
 use vecdb::{ReadMode, ReadableVec};
 
 use super::parse_addr;
-use crate::{Error, OptionData, Query, Result};
+use crate::{Error, OptionData, Query, ReadPin, Result};
 
 impl Query {
     /// An address's balance and counts. In [`ReadMode::Resident`] it errs rather than wait for a
@@ -13,10 +13,36 @@ impl Query {
     /// first request after a publication builds its read bounds, from a row that update wrote.
     pub fn addr(&self, addr: Address, mode: ReadMode) -> Result<AddressStats> {
         let bytes = parse_addr(&addr)?;
-        // The mempool first (it never leads the chain), then the address state, published with the
-        // lengths under this lock, then the pin: the state and the pin are of one publication, and
-        // a mempool behind it is read as the pin sees it (`with_pending`).
+        // The mempool first (it never leads the chain), then the chain: a mempool behind it is read
+        // as its pin sees it (`with_pending`).
         let mempool = self.mempool();
+        let (chain_stats, pin) = self.addr_chain(&bytes, mode)?;
+        mode.ready(|| {
+            mempool
+                .as_deref()
+                .is_none_or(|pool| pool.tip() == Some(pin.tip()))
+        })?;
+        let mempool_stats = self.with_pending(mempool.as_deref(), &pin, |mempool, view| {
+            mempool.addr_stats(&bytes, view)
+        })?;
+        let balance = pending_balance(
+            chain_stats.balance,
+            mempool_stats.funded_txo_sum,
+            mempool_stats.spent_txo_sum,
+        )?;
+        Ok(AddressStats {
+            address: addr,
+            address_type: OutputType::from(&bytes),
+            chain_stats,
+            mempool_stats,
+            balance,
+        })
+    }
+
+    /// An address's confirmed balance and counts, and the pin they are as of.
+    pub(crate) fn addr_chain(&self, bytes: &AddressBytes, mode: ReadMode) -> Result<(AddressChainStats, ReadPin)> {
+        // The address state, published with the lengths under this lock, then the pin: both are of
+        // one publication.
         let state = self
             .plugins()
             .addresses
@@ -27,7 +53,7 @@ impl Query {
         if state.written() != Some(pin.lengths().height) {
             return Err(Error::updating());
         }
-        let (type_index, data, funded) = match self.find_addr_bytes(&bytes, &pin, mode)? {
+        let (type_index, data, funded) = match self.find_addr_bytes(bytes, &pin, mode)? {
             Some((output_type, index)) => {
                 let (mut data, mut funded) = state.addr_data(output_type, index, mode)?;
                 // The genesis output, which the address's record and every supply leave out as
@@ -43,28 +69,7 @@ impl Query {
             // Never confirmed: zeroed counters, as Esplora answers.
             None => Default::default(),
         };
-        drop(state);
-        mode.ready(|| {
-            mempool
-                .as_deref()
-                .is_none_or(|pool| pool.tip() == Some(pin.tip()))
-        })?;
-        let mempool_stats = self.with_pending(mempool.as_deref(), &pin, |mempool, view| {
-            mempool.addr_stats(&bytes, view)
-        })?;
-        let chain_stats = addr_chain_stats(type_index, &data, funded);
-        let balance = pending_balance(
-            chain_stats.balance,
-            mempool_stats.funded_txo_sum,
-            mempool_stats.spent_txo_sum,
-        )?;
-        Ok(AddressStats {
-            address: addr,
-            address_type: OutputType::from(&bytes),
-            chain_stats,
-            mempool_stats,
-            balance,
-        })
+        Ok((addr_chain_stats(type_index, &data, funded), pin))
     }
 }
 

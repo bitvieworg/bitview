@@ -1,4 +1,4 @@
-use bitview_website::router;
+use bitview_website::{Said, router};
 use tokio::net::TcpListener;
 
 #[tokio::main]
@@ -12,5 +12,5 @@ async fn main() -> std::io::Result<()> {
         }
     };
     println!("website server listening on {}", listener.local_addr()?);
-    axum::serve(listener, router(false, None)).await
+    axum::serve(listener, router(false, None, async |_, _| Said::PLAIN)).await
 }

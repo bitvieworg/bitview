@@ -137,7 +137,7 @@ impl Form {
 pub(crate) enum Listing<'a> {
     /// The folder keeps no page info, or the address is Explorer's home: its index as it is.
     Unlisted,
-    /// One of Explorer's places.
+    /// One of Explorer's places, if anything is there (`Said`).
     Placed(explorer::Placed<'a>),
     /// One of the folder's addresses.
     Listed(Listed<'a>),
@@ -174,7 +174,9 @@ impl Listed<'_> {
     pub(crate) fn contents(&self, form: Form) -> Bytes {
         match form {
             Form::Markdown => self.page.markdown.clone(),
-            Form::Html => self.page.written_into(&self.template.html, self.template.slots),
+            Form::Html => {
+                written(&self.template.html, self.template.slots, self.page.head.as_bytes(), self.page.body.as_bytes())
+            }
         }
     }
 }
@@ -470,17 +472,11 @@ impl Page {
             card: false,
         }
     }
+}
 
-    /// The folder's index `html` with this page's content in its `slots`.
-    fn written_into(&self, html: &[u8], (head, body): Slots) -> Bytes {
-        let mut page = Vec::with_capacity(html.len() + self.head.len() + self.body.len());
-        page.extend_from_slice(&html[..head.0]);
-        page.extend_from_slice(self.head.as_bytes());
-        page.extend_from_slice(&html[head.1..body.0]);
-        page.extend_from_slice(self.body.as_bytes());
-        page.extend_from_slice(&html[body.1..]);
-        page.into()
-    }
+/// An index `html` with a page's `head` and `body` in its slots.
+fn written(html: &[u8], (head_slot, body_slot): Slots, head: &[u8], body: &[u8]) -> Bytes {
+    [&html[..head_slot.0], head, &html[head_slot.1..body_slot.0], body, &html[body_slot.1..]].concat().into()
 }
 
 fn escape(text: &str) -> String {
