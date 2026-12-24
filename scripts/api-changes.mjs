@@ -207,6 +207,26 @@ for (const [was, , todo] of rows.values()) {
   if (found) rows.set(was, [was, was.replace(found[0], found[1]), found[2], found[3], "0.13.0", was.replace(found[0], found[4])]);
 }
 
+// The first record learned each balance band's new name from values that matched, and where none did it has the whole band
+// stopped. Every band is computed alike, between the same edges in both, so each series of such a band that today's server
+// lists is told what another band's is.
+const BAND = /^addrs_(0sats|\d+[a-z_]*?(?:sats?|btc)_to_\d+[a-z_]*?(?:sats?|btc))_(.+)$/;
+const bandRows = [...rows.values()].flatMap((row) => {
+  const [, band, measure] = row[0].match(BAND) ?? [];
+  return band ? [{ row, band, measure }] : [];
+});
+const told = new Set(bandRows.filter(({ row }) => row[1] !== "-").map(({ band }) => band));
+/** Today's band by its former name: `0sats` is `0_sats`, `100sats_to_1k_sats` is `100_to_1k_sats`. */
+const bandNow = (/** @type {string} */ band) => band.replace(/^0sats$/, "0_sats").replace(/sats?(?=_to_\w+_sats$)/, "");
+/** What a told band's series of each measure is now, its name without the band. */
+const measures = new Map(bandRows.filter(({ row }) => row[1] !== "-").map(({ row, measure }) => [measure, /** @type {const} */ ([row, row[1].replace(/^balance_\d+[kmb]?_to_\d+[kmb]?_(?:sats|btc)_/, "")])]));
+for (const { row, band, measure } of bandRows) {
+  const like = !told.has(band) && measures.get(measure);
+  if (!like) continue;
+  const [[, , todo, multiply, release, note], measureNow] = like, now = `balance_${bandNow(band)}_${measureNow}`;
+  if (today.has(now)) rows.set(row[0], [row[0], now, todo === "nothing" ? "rename" : todo, multiply, release, note]);
+}
+
 const KINDS = ["nothing", "rename", "convert", "check", "stopped"], ANOTHER = "computed another way";
 for (const row of rows.values()) {
   const [was, now, todo, multiply, release, note] = row;

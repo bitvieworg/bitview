@@ -269,23 +269,23 @@ addr_count_24h_rate_ppm	-	stopped		0.13.0
 addr_count_24h_rate_ratio	-	stopped		0.13.0	
 addr_count_by_type	-	stopped		0.13.0	
 addr_state	-	stopped		0.13.0	
-addrs_0sats_addr_count	-	stopped		0.13.0	
-addrs_0sats_addr_count_delta_1m	-	stopped		0.13.0	
-addrs_0sats_addr_count_delta_1m_rate	-	stopped		0.13.0	
-addrs_0sats_addr_count_delta_1m_rate_ppm	-	stopped		0.13.0	
-addrs_0sats_addr_count_delta_1m_rate_ratio	-	stopped		0.13.0	
-addrs_0sats_addr_count_delta_1w	-	stopped		0.13.0	
-addrs_0sats_addr_count_delta_1w_rate	-	stopped		0.13.0	
-addrs_0sats_addr_count_delta_1w_rate_ppm	-	stopped		0.13.0	
-addrs_0sats_addr_count_delta_1w_rate_ratio	-	stopped		0.13.0	
-addrs_0sats_addr_count_delta_1y	-	stopped		0.13.0	
-addrs_0sats_addr_count_delta_1y_rate	-	stopped		0.13.0	
-addrs_0sats_addr_count_delta_1y_rate_ppm	-	stopped		0.13.0	
-addrs_0sats_addr_count_delta_1y_rate_ratio	-	stopped		0.13.0	
-addrs_0sats_addr_count_delta_24h	-	stopped		0.13.0	
-addrs_0sats_addr_count_delta_24h_rate	-	stopped		0.13.0	
-addrs_0sats_addr_count_delta_24h_rate_ppm	-	stopped		0.13.0	
-addrs_0sats_addr_count_delta_24h_rate_ratio	-	stopped		0.13.0	
+addrs_0sats_addr_count	balance_0_sats_address_count	rename		0.13.0	
+addrs_0sats_addr_count_delta_1m	balance_0_sats_address_count_delta_1m	check		0.13.0	counted from the value before the window, so its first block is in it
+addrs_0sats_addr_count_delta_1m_rate	balance_0_sats_address_count_delta_1m_percent	check		0.13.0	counted from the value before the window, so its first block is in it
+addrs_0sats_addr_count_delta_1m_rate_ppm	balance_0_sats_address_count_delta_1m_percent	convert	0.0001	0.13.0	parts per million to percent; counted from the value before the window, so its first block is in it
+addrs_0sats_addr_count_delta_1m_rate_ratio	balance_0_sats_address_count_delta_1m_percent	convert	100	0.13.0	ratio to percent; counted from the value before the window, so its first block is in it
+addrs_0sats_addr_count_delta_1w	balance_0_sats_address_count_delta_1w	check		0.13.0	counted from the value before the window, so its first block is in it
+addrs_0sats_addr_count_delta_1w_rate	balance_0_sats_address_count_delta_1w_percent	check		0.13.0	counted from the value before the window, so its first block is in it
+addrs_0sats_addr_count_delta_1w_rate_ppm	balance_0_sats_address_count_delta_1w_percent	convert	0.0001	0.13.0	parts per million to percent; counted from the value before the window, so its first block is in it
+addrs_0sats_addr_count_delta_1w_rate_ratio	balance_0_sats_address_count_delta_1w_percent	convert	100	0.13.0	ratio to percent; counted from the value before the window, so its first block is in it
+addrs_0sats_addr_count_delta_1y	balance_0_sats_address_count_delta_1y	check		0.13.0	counted from the value before the window, so its first block is in it
+addrs_0sats_addr_count_delta_1y_rate	balance_0_sats_address_count_delta_1y_percent	check		0.13.0	counted from the value before the window, so its first block is in it
+addrs_0sats_addr_count_delta_1y_rate_ppm	balance_0_sats_address_count_delta_1y_percent	convert	0.0001	0.13.0	parts per million to percent; counted from the value before the window, so its first block is in it
+addrs_0sats_addr_count_delta_1y_rate_ratio	balance_0_sats_address_count_delta_1y_percent	convert	100	0.13.0	ratio to percent; counted from the value before the window, so its first block is in it
+addrs_0sats_addr_count_delta_24h	balance_0_sats_address_count_delta_24h	check		0.13.0	counted from the value before the window, so its first block is in it
+addrs_0sats_addr_count_delta_24h_rate	balance_0_sats_address_count_delta_24h_percent	check		0.13.0	counted from the value before the window, so its first block is in it
+addrs_0sats_addr_count_delta_24h_rate_ppm	balance_0_sats_address_count_delta_24h_percent	convert	0.0001	0.13.0	parts per million to percent; counted from the value before the window, so its first block is in it
+addrs_0sats_addr_count_delta_24h_rate_ratio	balance_0_sats_address_count_delta_24h_percent	convert	100	0.13.0	ratio to percent; counted from the value before the window, so its first block is in it
 addrs_0sats_realized_cap	-	stopped		0.13.0	
 addrs_0sats_realized_cap_cents	-	stopped		0.13.0	
 addrs_0sats_realized_cap_delta_1m	-	stopped		0.13.0	
@@ -399,23 +399,23 @@ addrs_0sats_transfer_volume_sum_24h_cents	-	stopped		0.13.0
 addrs_0sats_transfer_volume_sum_24h_sats	-	stopped		0.13.0	
 addrs_0sats_transfer_volume_sum_24h_usd	-	stopped		0.13.0	
 addrs_0sats_transfer_volume_usd	-	stopped		0.13.0	
-addrs_0sats_utxo_count	-	stopped		0.13.0	
-addrs_0sats_utxo_count_delta_1m	-	stopped		0.13.0	
-addrs_0sats_utxo_count_delta_1m_rate	-	stopped		0.13.0	
-addrs_0sats_utxo_count_delta_1m_rate_ppm	-	stopped		0.13.0	
-addrs_0sats_utxo_count_delta_1m_rate_ratio	-	stopped		0.13.0	
-addrs_0sats_utxo_count_delta_1w	-	stopped		0.13.0	
-addrs_0sats_utxo_count_delta_1w_rate	-	stopped		0.13.0	
-addrs_0sats_utxo_count_delta_1w_rate_ppm	-	stopped		0.13.0	
-addrs_0sats_utxo_count_delta_1w_rate_ratio	-	stopped		0.13.0	
-addrs_0sats_utxo_count_delta_1y	-	stopped		0.13.0	
-addrs_0sats_utxo_count_delta_1y_rate	-	stopped		0.13.0	
-addrs_0sats_utxo_count_delta_1y_rate_ppm	-	stopped		0.13.0	
-addrs_0sats_utxo_count_delta_1y_rate_ratio	-	stopped		0.13.0	
-addrs_0sats_utxo_count_delta_24h	-	stopped		0.13.0	
-addrs_0sats_utxo_count_delta_24h_rate	-	stopped		0.13.0	
-addrs_0sats_utxo_count_delta_24h_rate_ppm	-	stopped		0.13.0	
-addrs_0sats_utxo_count_delta_24h_rate_ratio	-	stopped		0.13.0	
+addrs_0sats_utxo_count	balance_0_sats_utxo_count	rename		0.13.0	
+addrs_0sats_utxo_count_delta_1m	balance_0_sats_utxo_count_delta_1m	check		0.13.0	counted from the value before the window, so its first block is in it
+addrs_0sats_utxo_count_delta_1m_rate	balance_0_sats_utxo_count_delta_1m_percent	check		0.13.0	counted from the value before the window, so its first block is in it
+addrs_0sats_utxo_count_delta_1m_rate_ppm	balance_0_sats_utxo_count_delta_1m_percent	convert	0.0001	0.13.0	parts per million to percent; counted from the value before the window, so its first block is in it
+addrs_0sats_utxo_count_delta_1m_rate_ratio	balance_0_sats_utxo_count_delta_1m_percent	convert	100	0.13.0	ratio to percent; counted from the value before the window, so its first block is in it
+addrs_0sats_utxo_count_delta_1w	balance_0_sats_utxo_count_delta_1w	check		0.13.0	counted from the value before the window, so its first block is in it
+addrs_0sats_utxo_count_delta_1w_rate	balance_0_sats_utxo_count_delta_1w_percent	check		0.13.0	counted from the value before the window, so its first block is in it
+addrs_0sats_utxo_count_delta_1w_rate_ppm	balance_0_sats_utxo_count_delta_1w_percent	convert	0.0001	0.13.0	parts per million to percent; counted from the value before the window, so its first block is in it
+addrs_0sats_utxo_count_delta_1w_rate_ratio	balance_0_sats_utxo_count_delta_1w_percent	convert	100	0.13.0	ratio to percent; counted from the value before the window, so its first block is in it
+addrs_0sats_utxo_count_delta_1y	balance_0_sats_utxo_count_delta_1y	check		0.13.0	counted from the value before the window, so its first block is in it
+addrs_0sats_utxo_count_delta_1y_rate	balance_0_sats_utxo_count_delta_1y_percent	check		0.13.0	counted from the value before the window, so its first block is in it
+addrs_0sats_utxo_count_delta_1y_rate_ppm	balance_0_sats_utxo_count_delta_1y_percent	convert	0.0001	0.13.0	parts per million to percent; counted from the value before the window, so its first block is in it
+addrs_0sats_utxo_count_delta_1y_rate_ratio	balance_0_sats_utxo_count_delta_1y_percent	convert	100	0.13.0	ratio to percent; counted from the value before the window, so its first block is in it
+addrs_0sats_utxo_count_delta_24h	balance_0_sats_utxo_count_delta_24h	check		0.13.0	counted from the value before the window, so its first block is in it
+addrs_0sats_utxo_count_delta_24h_rate	balance_0_sats_utxo_count_delta_24h_percent	check		0.13.0	counted from the value before the window, so its first block is in it
+addrs_0sats_utxo_count_delta_24h_rate_ppm	balance_0_sats_utxo_count_delta_24h_percent	convert	0.0001	0.13.0	parts per million to percent; counted from the value before the window, so its first block is in it
+addrs_0sats_utxo_count_delta_24h_rate_ratio	balance_0_sats_utxo_count_delta_24h_percent	convert	100	0.13.0	ratio to percent; counted from the value before the window, so its first block is in it
 addrs_100btc_to_1k_btc_addr_count	balance_100_to_1k_btc_address_count	nothing		0.13.0		2026.12.4
 addrs_100btc_to_1k_btc_addr_count_delta_1m	balance_100_to_1k_btc_address_count_delta_1m	check		0.13.0	counted from the value before the window, so its first block is in it
 addrs_100btc_to_1k_btc_addr_count_delta_1m_rate	balance_100_to_1k_btc_address_count_delta_1m_percent	check		0.13.0	counted from the value before the window, so its first block is in it
@@ -710,97 +710,97 @@ addrs_100k_sats_to_1m_sats_utxo_count_delta_24h	balance_100k_to_1m_sats_utxo_cou
 addrs_100k_sats_to_1m_sats_utxo_count_delta_24h_rate	balance_100k_to_1m_sats_utxo_count_delta_24h_percent	check		0.13.0	counted from the value before the window, so its first block is in it
 addrs_100k_sats_to_1m_sats_utxo_count_delta_24h_rate_ppm	balance_100k_to_1m_sats_utxo_count_delta_24h_percent	convert	0.0001	0.13.0	parts per million to percent; counted from the value before the window, so its first block is in it
 addrs_100k_sats_to_1m_sats_utxo_count_delta_24h_rate_ratio	balance_100k_to_1m_sats_utxo_count_delta_24h_percent	convert	100	0.13.0	ratio to percent; counted from the value before the window, so its first block is in it
-addrs_100sats_to_1k_sats_addr_count	-	stopped		0.13.0	
-addrs_100sats_to_1k_sats_addr_count_delta_1m	-	stopped		0.13.0	
-addrs_100sats_to_1k_sats_addr_count_delta_1m_rate	-	stopped		0.13.0	
-addrs_100sats_to_1k_sats_addr_count_delta_1m_rate_ppm	-	stopped		0.13.0	
-addrs_100sats_to_1k_sats_addr_count_delta_1m_rate_ratio	-	stopped		0.13.0	
-addrs_100sats_to_1k_sats_addr_count_delta_1w	-	stopped		0.13.0	
-addrs_100sats_to_1k_sats_addr_count_delta_1w_rate	-	stopped		0.13.0	
-addrs_100sats_to_1k_sats_addr_count_delta_1w_rate_ppm	-	stopped		0.13.0	
-addrs_100sats_to_1k_sats_addr_count_delta_1w_rate_ratio	-	stopped		0.13.0	
-addrs_100sats_to_1k_sats_addr_count_delta_1y	-	stopped		0.13.0	
-addrs_100sats_to_1k_sats_addr_count_delta_1y_rate	-	stopped		0.13.0	
-addrs_100sats_to_1k_sats_addr_count_delta_1y_rate_ppm	-	stopped		0.13.0	
-addrs_100sats_to_1k_sats_addr_count_delta_1y_rate_ratio	-	stopped		0.13.0	
-addrs_100sats_to_1k_sats_addr_count_delta_24h	-	stopped		0.13.0	
-addrs_100sats_to_1k_sats_addr_count_delta_24h_rate	-	stopped		0.13.0	
-addrs_100sats_to_1k_sats_addr_count_delta_24h_rate_ppm	-	stopped		0.13.0	
-addrs_100sats_to_1k_sats_addr_count_delta_24h_rate_ratio	-	stopped		0.13.0	
-addrs_100sats_to_1k_sats_realized_cap	-	stopped		0.13.0	
-addrs_100sats_to_1k_sats_realized_cap_cents	-	stopped		0.13.0	
-addrs_100sats_to_1k_sats_realized_cap_delta_1m	-	stopped		0.13.0	
-addrs_100sats_to_1k_sats_realized_cap_delta_1m_cents	-	stopped		0.13.0	
-addrs_100sats_to_1k_sats_realized_cap_delta_1m_rate	-	stopped		0.13.0	
-addrs_100sats_to_1k_sats_realized_cap_delta_1m_rate_ppm	-	stopped		0.13.0	
-addrs_100sats_to_1k_sats_realized_cap_delta_1m_rate_ratio	-	stopped		0.13.0	
-addrs_100sats_to_1k_sats_realized_cap_delta_1w	-	stopped		0.13.0	
-addrs_100sats_to_1k_sats_realized_cap_delta_1w_cents	-	stopped		0.13.0	
-addrs_100sats_to_1k_sats_realized_cap_delta_1w_rate	-	stopped		0.13.0	
-addrs_100sats_to_1k_sats_realized_cap_delta_1w_rate_ppm	-	stopped		0.13.0	
-addrs_100sats_to_1k_sats_realized_cap_delta_1w_rate_ratio	-	stopped		0.13.0	
-addrs_100sats_to_1k_sats_realized_cap_delta_1y	-	stopped		0.13.0	
-addrs_100sats_to_1k_sats_realized_cap_delta_1y_cents	-	stopped		0.13.0	
-addrs_100sats_to_1k_sats_realized_cap_delta_1y_rate	-	stopped		0.13.0	
-addrs_100sats_to_1k_sats_realized_cap_delta_1y_rate_ppm	-	stopped		0.13.0	
-addrs_100sats_to_1k_sats_realized_cap_delta_1y_rate_ratio	-	stopped		0.13.0	
-addrs_100sats_to_1k_sats_realized_cap_delta_24h	-	stopped		0.13.0	
-addrs_100sats_to_1k_sats_realized_cap_delta_24h_cents	-	stopped		0.13.0	
-addrs_100sats_to_1k_sats_realized_cap_delta_24h_rate	-	stopped		0.13.0	
-addrs_100sats_to_1k_sats_realized_cap_delta_24h_rate_ppm	-	stopped		0.13.0	
-addrs_100sats_to_1k_sats_realized_cap_delta_24h_rate_ratio	-	stopped		0.13.0	
-addrs_100sats_to_1k_sats_realized_loss	-	stopped		0.13.0	
-addrs_100sats_to_1k_sats_realized_loss_cents	-	stopped		0.13.0	
-addrs_100sats_to_1k_sats_realized_loss_cumulative	-	stopped		0.13.0	
-addrs_100sats_to_1k_sats_realized_loss_cumulative_cents	-	stopped		0.13.0	
-addrs_100sats_to_1k_sats_realized_loss_sum_1m	-	stopped		0.13.0	
-addrs_100sats_to_1k_sats_realized_loss_sum_1m_cents	-	stopped		0.13.0	
-addrs_100sats_to_1k_sats_realized_loss_sum_1w	-	stopped		0.13.0	
-addrs_100sats_to_1k_sats_realized_loss_sum_1w_cents	-	stopped		0.13.0	
-addrs_100sats_to_1k_sats_realized_loss_sum_1y	-	stopped		0.13.0	
-addrs_100sats_to_1k_sats_realized_loss_sum_1y_cents	-	stopped		0.13.0	
-addrs_100sats_to_1k_sats_realized_loss_sum_24h	-	stopped		0.13.0	
-addrs_100sats_to_1k_sats_realized_loss_sum_24h_cents	-	stopped		0.13.0	
-addrs_100sats_to_1k_sats_realized_profit	-	stopped		0.13.0	
-addrs_100sats_to_1k_sats_realized_profit_cents	-	stopped		0.13.0	
-addrs_100sats_to_1k_sats_realized_profit_cumulative	-	stopped		0.13.0	
-addrs_100sats_to_1k_sats_realized_profit_cumulative_cents	-	stopped		0.13.0	
-addrs_100sats_to_1k_sats_realized_profit_sum_1m	-	stopped		0.13.0	
-addrs_100sats_to_1k_sats_realized_profit_sum_1m_cents	-	stopped		0.13.0	
-addrs_100sats_to_1k_sats_realized_profit_sum_1w	-	stopped		0.13.0	
-addrs_100sats_to_1k_sats_realized_profit_sum_1w_cents	-	stopped		0.13.0	
-addrs_100sats_to_1k_sats_realized_profit_sum_1y	-	stopped		0.13.0	
-addrs_100sats_to_1k_sats_realized_profit_sum_1y_cents	-	stopped		0.13.0	
-addrs_100sats_to_1k_sats_realized_profit_sum_24h	-	stopped		0.13.0	
-addrs_100sats_to_1k_sats_realized_profit_sum_24h_cents	-	stopped		0.13.0	
-addrs_100sats_to_1k_sats_supply	-	stopped		0.13.0	
-addrs_100sats_to_1k_sats_supply_cents	-	stopped		0.13.0	
-addrs_100sats_to_1k_sats_supply_delta_1m	-	stopped		0.13.0	
-addrs_100sats_to_1k_sats_supply_delta_1m_rate	-	stopped		0.13.0	
-addrs_100sats_to_1k_sats_supply_delta_1m_rate_ppm	-	stopped		0.13.0	
-addrs_100sats_to_1k_sats_supply_delta_1m_rate_ratio	-	stopped		0.13.0	
-addrs_100sats_to_1k_sats_supply_delta_1m_sats	-	stopped		0.13.0	
-addrs_100sats_to_1k_sats_supply_delta_1w	-	stopped		0.13.0	
-addrs_100sats_to_1k_sats_supply_delta_1w_rate	-	stopped		0.13.0	
-addrs_100sats_to_1k_sats_supply_delta_1w_rate_ppm	-	stopped		0.13.0	
-addrs_100sats_to_1k_sats_supply_delta_1w_rate_ratio	-	stopped		0.13.0	
-addrs_100sats_to_1k_sats_supply_delta_1w_sats	-	stopped		0.13.0	
-addrs_100sats_to_1k_sats_supply_delta_1y	-	stopped		0.13.0	
-addrs_100sats_to_1k_sats_supply_delta_1y_rate	-	stopped		0.13.0	
-addrs_100sats_to_1k_sats_supply_delta_1y_rate_ppm	-	stopped		0.13.0	
-addrs_100sats_to_1k_sats_supply_delta_1y_rate_ratio	-	stopped		0.13.0	
-addrs_100sats_to_1k_sats_supply_delta_1y_sats	-	stopped		0.13.0	
-addrs_100sats_to_1k_sats_supply_delta_24h	-	stopped		0.13.0	
-addrs_100sats_to_1k_sats_supply_delta_24h_rate	-	stopped		0.13.0	
-addrs_100sats_to_1k_sats_supply_delta_24h_rate_ppm	-	stopped		0.13.0	
-addrs_100sats_to_1k_sats_supply_delta_24h_rate_ratio	-	stopped		0.13.0	
-addrs_100sats_to_1k_sats_supply_delta_24h_sats	-	stopped		0.13.0	
-addrs_100sats_to_1k_sats_supply_dominance	-	stopped		0.13.0	
-addrs_100sats_to_1k_sats_supply_dominance_ppm	-	stopped		0.13.0	
-addrs_100sats_to_1k_sats_supply_dominance_ratio	-	stopped		0.13.0	
-addrs_100sats_to_1k_sats_supply_sats	-	stopped		0.13.0	
-addrs_100sats_to_1k_sats_supply_usd	-	stopped		0.13.0	
-addrs_100sats_to_1k_sats_transfer_volume	-	stopped		0.13.0	
+addrs_100sats_to_1k_sats_addr_count	balance_100_to_1k_sats_address_count	rename		0.13.0	
+addrs_100sats_to_1k_sats_addr_count_delta_1m	balance_100_to_1k_sats_address_count_delta_1m	check		0.13.0	counted from the value before the window, so its first block is in it
+addrs_100sats_to_1k_sats_addr_count_delta_1m_rate	balance_100_to_1k_sats_address_count_delta_1m_percent	check		0.13.0	counted from the value before the window, so its first block is in it
+addrs_100sats_to_1k_sats_addr_count_delta_1m_rate_ppm	balance_100_to_1k_sats_address_count_delta_1m_percent	convert	0.0001	0.13.0	parts per million to percent; counted from the value before the window, so its first block is in it
+addrs_100sats_to_1k_sats_addr_count_delta_1m_rate_ratio	balance_100_to_1k_sats_address_count_delta_1m_percent	convert	100	0.13.0	ratio to percent; counted from the value before the window, so its first block is in it
+addrs_100sats_to_1k_sats_addr_count_delta_1w	balance_100_to_1k_sats_address_count_delta_1w	check		0.13.0	counted from the value before the window, so its first block is in it
+addrs_100sats_to_1k_sats_addr_count_delta_1w_rate	balance_100_to_1k_sats_address_count_delta_1w_percent	check		0.13.0	counted from the value before the window, so its first block is in it
+addrs_100sats_to_1k_sats_addr_count_delta_1w_rate_ppm	balance_100_to_1k_sats_address_count_delta_1w_percent	convert	0.0001	0.13.0	parts per million to percent; counted from the value before the window, so its first block is in it
+addrs_100sats_to_1k_sats_addr_count_delta_1w_rate_ratio	balance_100_to_1k_sats_address_count_delta_1w_percent	convert	100	0.13.0	ratio to percent; counted from the value before the window, so its first block is in it
+addrs_100sats_to_1k_sats_addr_count_delta_1y	balance_100_to_1k_sats_address_count_delta_1y	check		0.13.0	counted from the value before the window, so its first block is in it
+addrs_100sats_to_1k_sats_addr_count_delta_1y_rate	balance_100_to_1k_sats_address_count_delta_1y_percent	check		0.13.0	counted from the value before the window, so its first block is in it
+addrs_100sats_to_1k_sats_addr_count_delta_1y_rate_ppm	balance_100_to_1k_sats_address_count_delta_1y_percent	convert	0.0001	0.13.0	parts per million to percent; counted from the value before the window, so its first block is in it
+addrs_100sats_to_1k_sats_addr_count_delta_1y_rate_ratio	balance_100_to_1k_sats_address_count_delta_1y_percent	convert	100	0.13.0	ratio to percent; counted from the value before the window, so its first block is in it
+addrs_100sats_to_1k_sats_addr_count_delta_24h	balance_100_to_1k_sats_address_count_delta_24h	check		0.13.0	counted from the value before the window, so its first block is in it
+addrs_100sats_to_1k_sats_addr_count_delta_24h_rate	balance_100_to_1k_sats_address_count_delta_24h_percent	check		0.13.0	counted from the value before the window, so its first block is in it
+addrs_100sats_to_1k_sats_addr_count_delta_24h_rate_ppm	balance_100_to_1k_sats_address_count_delta_24h_percent	convert	0.0001	0.13.0	parts per million to percent; counted from the value before the window, so its first block is in it
+addrs_100sats_to_1k_sats_addr_count_delta_24h_rate_ratio	balance_100_to_1k_sats_address_count_delta_24h_percent	convert	100	0.13.0	ratio to percent; counted from the value before the window, so its first block is in it
+addrs_100sats_to_1k_sats_realized_cap	balance_100_to_1k_sats_realized_cap	rename		0.13.0	
+addrs_100sats_to_1k_sats_realized_cap_cents	balance_100_to_1k_sats_realized_cap	convert	0.01	0.13.0	cents to dollars
+addrs_100sats_to_1k_sats_realized_cap_delta_1m	balance_100_to_1k_sats_capital_delta_1m	check		0.13.0	counted from the value before the window, so its first block is in it
+addrs_100sats_to_1k_sats_realized_cap_delta_1m_cents	balance_100_to_1k_sats_capital_delta_1m	convert	0.01	0.13.0	cents to dollars; counted from the value before the window, so its first block is in it
+addrs_100sats_to_1k_sats_realized_cap_delta_1m_rate	balance_100_to_1k_sats_capital_delta_1m_percent	check		0.13.0	counted from the value before the window, so its first block is in it
+addrs_100sats_to_1k_sats_realized_cap_delta_1m_rate_ppm	balance_100_to_1k_sats_capital_delta_1m_percent	convert	0.0001	0.13.0	parts per million to percent; counted from the value before the window, so its first block is in it
+addrs_100sats_to_1k_sats_realized_cap_delta_1m_rate_ratio	balance_100_to_1k_sats_capital_delta_1m_percent	convert	100	0.13.0	ratio to percent; counted from the value before the window, so its first block is in it
+addrs_100sats_to_1k_sats_realized_cap_delta_1w	balance_100_to_1k_sats_capital_delta_1w	check		0.13.0	counted from the value before the window, so its first block is in it
+addrs_100sats_to_1k_sats_realized_cap_delta_1w_cents	balance_100_to_1k_sats_capital_delta_1w	convert	0.01	0.13.0	cents to dollars; counted from the value before the window, so its first block is in it
+addrs_100sats_to_1k_sats_realized_cap_delta_1w_rate	balance_100_to_1k_sats_capital_delta_1w_percent	check		0.13.0	counted from the value before the window, so its first block is in it
+addrs_100sats_to_1k_sats_realized_cap_delta_1w_rate_ppm	balance_100_to_1k_sats_capital_delta_1w_percent	convert	0.0001	0.13.0	parts per million to percent; counted from the value before the window, so its first block is in it
+addrs_100sats_to_1k_sats_realized_cap_delta_1w_rate_ratio	balance_100_to_1k_sats_capital_delta_1w_percent	convert	100	0.13.0	ratio to percent; counted from the value before the window, so its first block is in it
+addrs_100sats_to_1k_sats_realized_cap_delta_1y	balance_100_to_1k_sats_capital_delta_1y	check		0.13.0	counted from the value before the window, so its first block is in it
+addrs_100sats_to_1k_sats_realized_cap_delta_1y_cents	balance_100_to_1k_sats_capital_delta_1y	convert	0.01	0.13.0	cents to dollars; counted from the value before the window, so its first block is in it
+addrs_100sats_to_1k_sats_realized_cap_delta_1y_rate	balance_100_to_1k_sats_capital_delta_1y_percent	check		0.13.0	counted from the value before the window, so its first block is in it
+addrs_100sats_to_1k_sats_realized_cap_delta_1y_rate_ppm	balance_100_to_1k_sats_capital_delta_1y_percent	convert	0.0001	0.13.0	parts per million to percent; counted from the value before the window, so its first block is in it
+addrs_100sats_to_1k_sats_realized_cap_delta_1y_rate_ratio	balance_100_to_1k_sats_capital_delta_1y_percent	convert	100	0.13.0	ratio to percent; counted from the value before the window, so its first block is in it
+addrs_100sats_to_1k_sats_realized_cap_delta_24h	balance_100_to_1k_sats_capital_delta_24h	check		0.13.0	counted from the value before the window, so its first block is in it
+addrs_100sats_to_1k_sats_realized_cap_delta_24h_cents	balance_100_to_1k_sats_capital_delta_24h	convert	0.01	0.13.0	cents to dollars; counted from the value before the window, so its first block is in it
+addrs_100sats_to_1k_sats_realized_cap_delta_24h_rate	balance_100_to_1k_sats_capital_delta_24h_percent	check		0.13.0	counted from the value before the window, so its first block is in it
+addrs_100sats_to_1k_sats_realized_cap_delta_24h_rate_ppm	balance_100_to_1k_sats_capital_delta_24h_percent	convert	0.0001	0.13.0	parts per million to percent; counted from the value before the window, so its first block is in it
+addrs_100sats_to_1k_sats_realized_cap_delta_24h_rate_ratio	balance_100_to_1k_sats_capital_delta_24h_percent	convert	100	0.13.0	ratio to percent; counted from the value before the window, so its first block is in it
+addrs_100sats_to_1k_sats_realized_loss	balance_100_to_1k_sats_realized_loss	check		0.13.0	computed with an address's spends in their order, so some count in another balance band
+addrs_100sats_to_1k_sats_realized_loss_cents	balance_100_to_1k_sats_realized_loss	convert	0.01	0.13.0	cents to dollars; computed with an address's spends in their order, so some count in another balance band
+addrs_100sats_to_1k_sats_realized_loss_cumulative	balance_100_to_1k_sats_realized_loss_cumulative	check		0.13.0	computed with an address's spends in their order, so some count in another balance band
+addrs_100sats_to_1k_sats_realized_loss_cumulative_cents	balance_100_to_1k_sats_realized_loss_cumulative	convert	0.01	0.13.0	cents to dollars; computed with an address's spends in their order, so some count in another balance band
+addrs_100sats_to_1k_sats_realized_loss_sum_1m	balance_100_to_1k_sats_realized_loss_sum_1m	check		0.13.0	computed with an address's spends in their order, so some count in another balance band
+addrs_100sats_to_1k_sats_realized_loss_sum_1m_cents	balance_100_to_1k_sats_realized_loss_sum_1m	convert	0.01	0.13.0	cents to dollars; computed with an address's spends in their order, so some count in another balance band
+addrs_100sats_to_1k_sats_realized_loss_sum_1w	balance_100_to_1k_sats_realized_loss_sum_1w	check		0.13.0	computed with an address's spends in their order, so some count in another balance band
+addrs_100sats_to_1k_sats_realized_loss_sum_1w_cents	balance_100_to_1k_sats_realized_loss_sum_1w	convert	0.01	0.13.0	cents to dollars; computed with an address's spends in their order, so some count in another balance band
+addrs_100sats_to_1k_sats_realized_loss_sum_1y	balance_100_to_1k_sats_realized_loss_sum_1y	check		0.13.0	computed with an address's spends in their order, so some count in another balance band
+addrs_100sats_to_1k_sats_realized_loss_sum_1y_cents	balance_100_to_1k_sats_realized_loss_sum_1y	convert	0.01	0.13.0	cents to dollars; computed with an address's spends in their order, so some count in another balance band
+addrs_100sats_to_1k_sats_realized_loss_sum_24h	balance_100_to_1k_sats_realized_loss_sum_24h	check		0.13.0	computed with an address's spends in their order, so some count in another balance band
+addrs_100sats_to_1k_sats_realized_loss_sum_24h_cents	balance_100_to_1k_sats_realized_loss_sum_24h	convert	0.01	0.13.0	cents to dollars; computed with an address's spends in their order, so some count in another balance band
+addrs_100sats_to_1k_sats_realized_profit	balance_100_to_1k_sats_realized_profit	check		0.13.0	computed with an address's spends in their order, so some count in another balance band
+addrs_100sats_to_1k_sats_realized_profit_cents	balance_100_to_1k_sats_realized_profit	convert	0.01	0.13.0	cents to dollars; computed with an address's spends in their order, so some count in another balance band
+addrs_100sats_to_1k_sats_realized_profit_cumulative	balance_100_to_1k_sats_realized_profit_cumulative	check		0.13.0	computed with an address's spends in their order, so some count in another balance band
+addrs_100sats_to_1k_sats_realized_profit_cumulative_cents	balance_100_to_1k_sats_realized_profit_cumulative	convert	0.01	0.13.0	cents to dollars; computed with an address's spends in their order, so some count in another balance band
+addrs_100sats_to_1k_sats_realized_profit_sum_1m	balance_100_to_1k_sats_realized_profit_sum_1m	check		0.13.0	computed with an address's spends in their order, so some count in another balance band
+addrs_100sats_to_1k_sats_realized_profit_sum_1m_cents	balance_100_to_1k_sats_realized_profit_sum_1m	convert	0.01	0.13.0	cents to dollars; computed with an address's spends in their order, so some count in another balance band
+addrs_100sats_to_1k_sats_realized_profit_sum_1w	balance_100_to_1k_sats_realized_profit_sum_1w	check		0.13.0	computed with an address's spends in their order, so some count in another balance band
+addrs_100sats_to_1k_sats_realized_profit_sum_1w_cents	balance_100_to_1k_sats_realized_profit_sum_1w	convert	0.01	0.13.0	cents to dollars; computed with an address's spends in their order, so some count in another balance band
+addrs_100sats_to_1k_sats_realized_profit_sum_1y	balance_100_to_1k_sats_realized_profit_sum_1y	check		0.13.0	computed with an address's spends in their order, so some count in another balance band
+addrs_100sats_to_1k_sats_realized_profit_sum_1y_cents	balance_100_to_1k_sats_realized_profit_sum_1y	convert	0.01	0.13.0	cents to dollars; computed with an address's spends in their order, so some count in another balance band
+addrs_100sats_to_1k_sats_realized_profit_sum_24h	balance_100_to_1k_sats_realized_profit_sum_24h	check		0.13.0	computed with an address's spends in their order, so some count in another balance band
+addrs_100sats_to_1k_sats_realized_profit_sum_24h_cents	balance_100_to_1k_sats_realized_profit_sum_24h	convert	0.01	0.13.0	cents to dollars; computed with an address's spends in their order, so some count in another balance band
+addrs_100sats_to_1k_sats_supply	balance_100_to_1k_sats_supply	rename		0.13.0	
+addrs_100sats_to_1k_sats_supply_cents	balance_100_to_1k_sats_supply_usd	convert	0.01	0.13.0	cents to dollars
+addrs_100sats_to_1k_sats_supply_delta_1m	balance_100_to_1k_sats_supply_delta_1m	check		0.13.0	counted from the value before the window, so its first block is in it
+addrs_100sats_to_1k_sats_supply_delta_1m_rate	balance_100_to_1k_sats_supply_delta_1m_percent	check		0.13.0	counted from the value before the window, so its first block is in it
+addrs_100sats_to_1k_sats_supply_delta_1m_rate_ppm	balance_100_to_1k_sats_supply_delta_1m_percent	convert	0.0001	0.13.0	parts per million to percent; counted from the value before the window, so its first block is in it
+addrs_100sats_to_1k_sats_supply_delta_1m_rate_ratio	balance_100_to_1k_sats_supply_delta_1m_percent	convert	100	0.13.0	ratio to percent; counted from the value before the window, so its first block is in it
+addrs_100sats_to_1k_sats_supply_delta_1m_sats	balance_100_to_1k_sats_supply_delta_1m	convert	1e-8	0.13.0	satoshis to bitcoin; counted from the value before the window, so its first block is in it
+addrs_100sats_to_1k_sats_supply_delta_1w	balance_100_to_1k_sats_supply_delta_1w	check		0.13.0	counted from the value before the window, so its first block is in it
+addrs_100sats_to_1k_sats_supply_delta_1w_rate	balance_100_to_1k_sats_supply_delta_1w_percent	check		0.13.0	counted from the value before the window, so its first block is in it
+addrs_100sats_to_1k_sats_supply_delta_1w_rate_ppm	balance_100_to_1k_sats_supply_delta_1w_percent	convert	0.0001	0.13.0	parts per million to percent; counted from the value before the window, so its first block is in it
+addrs_100sats_to_1k_sats_supply_delta_1w_rate_ratio	balance_100_to_1k_sats_supply_delta_1w_percent	convert	100	0.13.0	ratio to percent; counted from the value before the window, so its first block is in it
+addrs_100sats_to_1k_sats_supply_delta_1w_sats	balance_100_to_1k_sats_supply_delta_1w	convert	1e-8	0.13.0	satoshis to bitcoin; counted from the value before the window, so its first block is in it
+addrs_100sats_to_1k_sats_supply_delta_1y	balance_100_to_1k_sats_supply_delta_1y	check		0.13.0	counted from the value before the window, so its first block is in it
+addrs_100sats_to_1k_sats_supply_delta_1y_rate	balance_100_to_1k_sats_supply_delta_1y_percent	check		0.13.0	counted from the value before the window, so its first block is in it
+addrs_100sats_to_1k_sats_supply_delta_1y_rate_ppm	balance_100_to_1k_sats_supply_delta_1y_percent	convert	0.0001	0.13.0	parts per million to percent; counted from the value before the window, so its first block is in it
+addrs_100sats_to_1k_sats_supply_delta_1y_rate_ratio	balance_100_to_1k_sats_supply_delta_1y_percent	convert	100	0.13.0	ratio to percent; counted from the value before the window, so its first block is in it
+addrs_100sats_to_1k_sats_supply_delta_1y_sats	balance_100_to_1k_sats_supply_delta_1y	convert	1e-8	0.13.0	satoshis to bitcoin; counted from the value before the window, so its first block is in it
+addrs_100sats_to_1k_sats_supply_delta_24h	balance_100_to_1k_sats_supply_delta_24h	check		0.13.0	counted from the value before the window, so its first block is in it
+addrs_100sats_to_1k_sats_supply_delta_24h_rate	balance_100_to_1k_sats_supply_delta_24h_percent	check		0.13.0	counted from the value before the window, so its first block is in it
+addrs_100sats_to_1k_sats_supply_delta_24h_rate_ppm	balance_100_to_1k_sats_supply_delta_24h_percent	convert	0.0001	0.13.0	parts per million to percent; counted from the value before the window, so its first block is in it
+addrs_100sats_to_1k_sats_supply_delta_24h_rate_ratio	balance_100_to_1k_sats_supply_delta_24h_percent	convert	100	0.13.0	ratio to percent; counted from the value before the window, so its first block is in it
+addrs_100sats_to_1k_sats_supply_delta_24h_sats	balance_100_to_1k_sats_supply_delta_24h	convert	1e-8	0.13.0	satoshis to bitcoin; counted from the value before the window, so its first block is in it
+addrs_100sats_to_1k_sats_supply_dominance	balance_100_to_1k_sats_supply_share	check		0.13.0	a share of what addresses hold, no longer of all coins
+addrs_100sats_to_1k_sats_supply_dominance_ppm	balance_100_to_1k_sats_supply_share	convert	0.0001	0.13.0	parts per million to percent; a share of what addresses hold, no longer of all coins
+addrs_100sats_to_1k_sats_supply_dominance_ratio	balance_100_to_1k_sats_supply_share	convert	100	0.13.0	ratio to percent; a share of what addresses hold, no longer of all coins
+addrs_100sats_to_1k_sats_supply_sats	balance_100_to_1k_sats_supply	convert	1e-8	0.13.0	satoshis to bitcoin
+addrs_100sats_to_1k_sats_supply_usd	balance_100_to_1k_sats_supply_usd	rename		0.13.0	
+addrs_100sats_to_1k_sats_transfer_volume	balance_100_to_1k_sats_transfer_volume	check		0.13.0	computed with an address's spends in their order, so some count in another balance band
 addrs_100sats_to_1k_sats_transfer_volume_average_1m	-	stopped		0.13.0	
 addrs_100sats_to_1k_sats_transfer_volume_average_1m_cents	-	stopped		0.13.0	
 addrs_100sats_to_1k_sats_transfer_volume_average_1m_sats	-	stopped		0.13.0	
@@ -817,46 +817,46 @@ addrs_100sats_to_1k_sats_transfer_volume_average_24h	-	stopped		0.13.0
 addrs_100sats_to_1k_sats_transfer_volume_average_24h_cents	-	stopped		0.13.0	
 addrs_100sats_to_1k_sats_transfer_volume_average_24h_sats	-	stopped		0.13.0	
 addrs_100sats_to_1k_sats_transfer_volume_average_24h_usd	-	stopped		0.13.0	
-addrs_100sats_to_1k_sats_transfer_volume_cents	-	stopped		0.13.0	
-addrs_100sats_to_1k_sats_transfer_volume_cumulative	-	stopped		0.13.0	
-addrs_100sats_to_1k_sats_transfer_volume_cumulative_cents	-	stopped		0.13.0	
-addrs_100sats_to_1k_sats_transfer_volume_cumulative_sats	-	stopped		0.13.0	
-addrs_100sats_to_1k_sats_transfer_volume_cumulative_usd	-	stopped		0.13.0	
-addrs_100sats_to_1k_sats_transfer_volume_sats	-	stopped		0.13.0	
-addrs_100sats_to_1k_sats_transfer_volume_sum_1m	-	stopped		0.13.0	
-addrs_100sats_to_1k_sats_transfer_volume_sum_1m_cents	-	stopped		0.13.0	
-addrs_100sats_to_1k_sats_transfer_volume_sum_1m_sats	-	stopped		0.13.0	
-addrs_100sats_to_1k_sats_transfer_volume_sum_1m_usd	-	stopped		0.13.0	
-addrs_100sats_to_1k_sats_transfer_volume_sum_1w	-	stopped		0.13.0	
-addrs_100sats_to_1k_sats_transfer_volume_sum_1w_cents	-	stopped		0.13.0	
-addrs_100sats_to_1k_sats_transfer_volume_sum_1w_sats	-	stopped		0.13.0	
-addrs_100sats_to_1k_sats_transfer_volume_sum_1w_usd	-	stopped		0.13.0	
-addrs_100sats_to_1k_sats_transfer_volume_sum_1y	-	stopped		0.13.0	
-addrs_100sats_to_1k_sats_transfer_volume_sum_1y_cents	-	stopped		0.13.0	
-addrs_100sats_to_1k_sats_transfer_volume_sum_1y_sats	-	stopped		0.13.0	
-addrs_100sats_to_1k_sats_transfer_volume_sum_1y_usd	-	stopped		0.13.0	
-addrs_100sats_to_1k_sats_transfer_volume_sum_24h	-	stopped		0.13.0	
-addrs_100sats_to_1k_sats_transfer_volume_sum_24h_cents	-	stopped		0.13.0	
-addrs_100sats_to_1k_sats_transfer_volume_sum_24h_sats	-	stopped		0.13.0	
-addrs_100sats_to_1k_sats_transfer_volume_sum_24h_usd	-	stopped		0.13.0	
-addrs_100sats_to_1k_sats_transfer_volume_usd	-	stopped		0.13.0	
-addrs_100sats_to_1k_sats_utxo_count	-	stopped		0.13.0	
-addrs_100sats_to_1k_sats_utxo_count_delta_1m	-	stopped		0.13.0	
-addrs_100sats_to_1k_sats_utxo_count_delta_1m_rate	-	stopped		0.13.0	
-addrs_100sats_to_1k_sats_utxo_count_delta_1m_rate_ppm	-	stopped		0.13.0	
-addrs_100sats_to_1k_sats_utxo_count_delta_1m_rate_ratio	-	stopped		0.13.0	
-addrs_100sats_to_1k_sats_utxo_count_delta_1w	-	stopped		0.13.0	
-addrs_100sats_to_1k_sats_utxo_count_delta_1w_rate	-	stopped		0.13.0	
-addrs_100sats_to_1k_sats_utxo_count_delta_1w_rate_ppm	-	stopped		0.13.0	
-addrs_100sats_to_1k_sats_utxo_count_delta_1w_rate_ratio	-	stopped		0.13.0	
-addrs_100sats_to_1k_sats_utxo_count_delta_1y	-	stopped		0.13.0	
-addrs_100sats_to_1k_sats_utxo_count_delta_1y_rate	-	stopped		0.13.0	
-addrs_100sats_to_1k_sats_utxo_count_delta_1y_rate_ppm	-	stopped		0.13.0	
-addrs_100sats_to_1k_sats_utxo_count_delta_1y_rate_ratio	-	stopped		0.13.0	
-addrs_100sats_to_1k_sats_utxo_count_delta_24h	-	stopped		0.13.0	
-addrs_100sats_to_1k_sats_utxo_count_delta_24h_rate	-	stopped		0.13.0	
-addrs_100sats_to_1k_sats_utxo_count_delta_24h_rate_ppm	-	stopped		0.13.0	
-addrs_100sats_to_1k_sats_utxo_count_delta_24h_rate_ratio	-	stopped		0.13.0	
+addrs_100sats_to_1k_sats_transfer_volume_cents	balance_100_to_1k_sats_transfer_volume_usd	convert	0.01	0.13.0	cents to dollars; computed with an address's spends in their order, so some count in another balance band
+addrs_100sats_to_1k_sats_transfer_volume_cumulative	balance_100_to_1k_sats_transfer_volume_cumulative	check		0.13.0	computed with an address's spends in their order, so some count in another balance band
+addrs_100sats_to_1k_sats_transfer_volume_cumulative_cents	balance_100_to_1k_sats_transfer_volume_cumulative_usd	convert	0.01	0.13.0	cents to dollars; computed with an address's spends in their order, so some count in another balance band
+addrs_100sats_to_1k_sats_transfer_volume_cumulative_sats	balance_100_to_1k_sats_transfer_volume_cumulative	convert	1e-8	0.13.0	satoshis to bitcoin; computed with an address's spends in their order, so some count in another balance band
+addrs_100sats_to_1k_sats_transfer_volume_cumulative_usd	balance_100_to_1k_sats_transfer_volume_cumulative_usd	check		0.13.0	computed with an address's spends in their order, so some count in another balance band
+addrs_100sats_to_1k_sats_transfer_volume_sats	balance_100_to_1k_sats_transfer_volume	convert	1e-8	0.13.0	satoshis to bitcoin; computed with an address's spends in their order, so some count in another balance band
+addrs_100sats_to_1k_sats_transfer_volume_sum_1m	balance_100_to_1k_sats_transfer_volume_sum_1m	check		0.13.0	computed with an address's spends in their order, so some count in another balance band
+addrs_100sats_to_1k_sats_transfer_volume_sum_1m_cents	balance_100_to_1k_sats_transfer_volume_sum_1m_usd	convert	0.01	0.13.0	cents to dollars; computed with an address's spends in their order, so some count in another balance band
+addrs_100sats_to_1k_sats_transfer_volume_sum_1m_sats	balance_100_to_1k_sats_transfer_volume_sum_1m	convert	1e-8	0.13.0	satoshis to bitcoin; computed with an address's spends in their order, so some count in another balance band
+addrs_100sats_to_1k_sats_transfer_volume_sum_1m_usd	balance_100_to_1k_sats_transfer_volume_sum_1m_usd	check		0.13.0	computed with an address's spends in their order, so some count in another balance band
+addrs_100sats_to_1k_sats_transfer_volume_sum_1w	balance_100_to_1k_sats_transfer_volume_sum_1w	check		0.13.0	computed with an address's spends in their order, so some count in another balance band
+addrs_100sats_to_1k_sats_transfer_volume_sum_1w_cents	balance_100_to_1k_sats_transfer_volume_sum_1w_usd	convert	0.01	0.13.0	cents to dollars; computed with an address's spends in their order, so some count in another balance band
+addrs_100sats_to_1k_sats_transfer_volume_sum_1w_sats	balance_100_to_1k_sats_transfer_volume_sum_1w	convert	1e-8	0.13.0	satoshis to bitcoin; computed with an address's spends in their order, so some count in another balance band
+addrs_100sats_to_1k_sats_transfer_volume_sum_1w_usd	balance_100_to_1k_sats_transfer_volume_sum_1w_usd	check		0.13.0	computed with an address's spends in their order, so some count in another balance band
+addrs_100sats_to_1k_sats_transfer_volume_sum_1y	balance_100_to_1k_sats_transfer_volume_sum_1y	check		0.13.0	computed with an address's spends in their order, so some count in another balance band
+addrs_100sats_to_1k_sats_transfer_volume_sum_1y_cents	balance_100_to_1k_sats_transfer_volume_sum_1y_usd	convert	0.01	0.13.0	cents to dollars; computed with an address's spends in their order, so some count in another balance band
+addrs_100sats_to_1k_sats_transfer_volume_sum_1y_sats	balance_100_to_1k_sats_transfer_volume_sum_1y	convert	1e-8	0.13.0	satoshis to bitcoin; computed with an address's spends in their order, so some count in another balance band
+addrs_100sats_to_1k_sats_transfer_volume_sum_1y_usd	balance_100_to_1k_sats_transfer_volume_sum_1y_usd	check		0.13.0	computed with an address's spends in their order, so some count in another balance band
+addrs_100sats_to_1k_sats_transfer_volume_sum_24h	balance_100_to_1k_sats_transfer_volume_sum_24h	check		0.13.0	computed with an address's spends in their order, so some count in another balance band
+addrs_100sats_to_1k_sats_transfer_volume_sum_24h_cents	balance_100_to_1k_sats_transfer_volume_sum_24h_usd	convert	0.01	0.13.0	cents to dollars; computed with an address's spends in their order, so some count in another balance band
+addrs_100sats_to_1k_sats_transfer_volume_sum_24h_sats	balance_100_to_1k_sats_transfer_volume_sum_24h	convert	1e-8	0.13.0	satoshis to bitcoin; computed with an address's spends in their order, so some count in another balance band
+addrs_100sats_to_1k_sats_transfer_volume_sum_24h_usd	balance_100_to_1k_sats_transfer_volume_sum_24h_usd	check		0.13.0	computed with an address's spends in their order, so some count in another balance band
+addrs_100sats_to_1k_sats_transfer_volume_usd	balance_100_to_1k_sats_transfer_volume_usd	check		0.13.0	computed with an address's spends in their order, so some count in another balance band
+addrs_100sats_to_1k_sats_utxo_count	balance_100_to_1k_sats_utxo_count	rename		0.13.0	
+addrs_100sats_to_1k_sats_utxo_count_delta_1m	balance_100_to_1k_sats_utxo_count_delta_1m	check		0.13.0	counted from the value before the window, so its first block is in it
+addrs_100sats_to_1k_sats_utxo_count_delta_1m_rate	balance_100_to_1k_sats_utxo_count_delta_1m_percent	check		0.13.0	counted from the value before the window, so its first block is in it
+addrs_100sats_to_1k_sats_utxo_count_delta_1m_rate_ppm	balance_100_to_1k_sats_utxo_count_delta_1m_percent	convert	0.0001	0.13.0	parts per million to percent; counted from the value before the window, so its first block is in it
+addrs_100sats_to_1k_sats_utxo_count_delta_1m_rate_ratio	balance_100_to_1k_sats_utxo_count_delta_1m_percent	convert	100	0.13.0	ratio to percent; counted from the value before the window, so its first block is in it
+addrs_100sats_to_1k_sats_utxo_count_delta_1w	balance_100_to_1k_sats_utxo_count_delta_1w	check		0.13.0	counted from the value before the window, so its first block is in it
+addrs_100sats_to_1k_sats_utxo_count_delta_1w_rate	balance_100_to_1k_sats_utxo_count_delta_1w_percent	check		0.13.0	counted from the value before the window, so its first block is in it
+addrs_100sats_to_1k_sats_utxo_count_delta_1w_rate_ppm	balance_100_to_1k_sats_utxo_count_delta_1w_percent	convert	0.0001	0.13.0	parts per million to percent; counted from the value before the window, so its first block is in it
+addrs_100sats_to_1k_sats_utxo_count_delta_1w_rate_ratio	balance_100_to_1k_sats_utxo_count_delta_1w_percent	convert	100	0.13.0	ratio to percent; counted from the value before the window, so its first block is in it
+addrs_100sats_to_1k_sats_utxo_count_delta_1y	balance_100_to_1k_sats_utxo_count_delta_1y	check		0.13.0	counted from the value before the window, so its first block is in it
+addrs_100sats_to_1k_sats_utxo_count_delta_1y_rate	balance_100_to_1k_sats_utxo_count_delta_1y_percent	check		0.13.0	counted from the value before the window, so its first block is in it
+addrs_100sats_to_1k_sats_utxo_count_delta_1y_rate_ppm	balance_100_to_1k_sats_utxo_count_delta_1y_percent	convert	0.0001	0.13.0	parts per million to percent; counted from the value before the window, so its first block is in it
+addrs_100sats_to_1k_sats_utxo_count_delta_1y_rate_ratio	balance_100_to_1k_sats_utxo_count_delta_1y_percent	convert	100	0.13.0	ratio to percent; counted from the value before the window, so its first block is in it
+addrs_100sats_to_1k_sats_utxo_count_delta_24h	balance_100_to_1k_sats_utxo_count_delta_24h	check		0.13.0	counted from the value before the window, so its first block is in it
+addrs_100sats_to_1k_sats_utxo_count_delta_24h_rate	balance_100_to_1k_sats_utxo_count_delta_24h_percent	check		0.13.0	counted from the value before the window, so its first block is in it
+addrs_100sats_to_1k_sats_utxo_count_delta_24h_rate_ppm	balance_100_to_1k_sats_utxo_count_delta_24h_percent	convert	0.0001	0.13.0	parts per million to percent; counted from the value before the window, so its first block is in it
+addrs_100sats_to_1k_sats_utxo_count_delta_24h_rate_ratio	balance_100_to_1k_sats_utxo_count_delta_24h_percent	convert	100	0.13.0	ratio to percent; counted from the value before the window, so its first block is in it
 addrs_10btc_to_100btc_addr_count	balance_10_to_100_btc_address_count	nothing		0.13.0		2026.12.4
 addrs_10btc_to_100btc_addr_count_delta_1m	balance_10_to_100_btc_address_count_delta_1m	check		0.13.0	counted from the value before the window, so its first block is in it
 addrs_10btc_to_100btc_addr_count_delta_1m_rate	balance_10_to_100_btc_address_count_delta_1m_percent	check		0.13.0	counted from the value before the window, so its first block is in it
