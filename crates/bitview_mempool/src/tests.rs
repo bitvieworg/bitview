@@ -505,7 +505,7 @@ fn pending_views_settle_what_newer_blocks_mined_or_conflicted() {
 #[test]
 fn graveyard_outlives_a_restart() {
     Chain::MAIN.activate().unwrap();
-    use crate::stores::{cow::CowQueue, tx_graveyard::GraveyardFile};
+    use crate::stores::tx_graveyard::GraveyardFile;
     let dir = std::env::temp_dir().join(format!("bitview-graveyard-{}", std::process::id()));
     let file = GraveyardFile::new(dir.join("graveyard"));
     let script = ScriptBuf::new_p2wpkh(&bitcoin::WPubkeyHash::from_byte_array([3; 20]));
@@ -590,11 +590,8 @@ fn graveyard_outlives_a_restart() {
     // The head of 4's tree is pending: the pool saved with the graveyard brings it back.
     let mut txs = TxStore::default();
     txs.insert(head.tx.clone(), head.entry.clone());
-    let mut middles = CowQueue::default();
-    middles.push_back((Timestamp::from(1_700_000_000usize), FeeRate::from_milli(1_065)));
-    file.save(&graveyard, &txs.read_only_clone(), &middles).unwrap();
-    let (loaded, pool, back) = file.load();
-    assert!(back.iter().eq(middles.iter()), "each minute's middle");
+    file.save(&graveyard, &txs.read_only_clone()).unwrap();
+    let (loaded, pool) = file.load();
     for txid in &buried {
         let (original, back) = (graveyard.get(txid).unwrap(), loaded.get(txid).unwrap());
         assert_eq!(

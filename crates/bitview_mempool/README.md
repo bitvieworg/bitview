@@ -105,7 +105,7 @@ On a loaded `ReadOnlyState`:
   and what a new version of it would have to pay. `rates_now` says the place and the time a payment
   made now would get at each of up to a few dozen fee rates. All are worked out per request.
 - `middles` is the rate in the middle of the next block, once a minute for the last four weeks: what a
-  price said back then is judged from. It is saved with the graveyard.
+  price said back then is judged from. It is saved beside the graveyard, in a file of its own.
 - `addr_stats`, `addr_pending_utxos`, `addr_txs`, `addr_has_tx` and `is_pending` read through a
   `PendingView`: `view_at(tip)` for a reader at the pool's tip, or `view_behind` for one a few
   blocks past it, or on a chain a reorg left the pool's branch for (past the newest of `ancestry()`

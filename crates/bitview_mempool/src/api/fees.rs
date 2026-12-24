@@ -71,10 +71,11 @@ impl ReadOnlyState {
         Ok((graph.next_middle, graph.min_fee))
     }
 
-    /// The higher of [`Self::next_middle`]'s two as each minute of the last four weeks first saw
-    /// it, oldest first, without those the pool wasn't followed in.
+    /// The higher of [`Self::next_middle`]'s two at each past minute ([`Middles`]).
+    ///
+    /// [`Middles`]: crate::stores::Middles
     pub fn middles(&self) -> Result<impl Iterator<Item = (Timestamp, FeeRate)>> {
-        Ok(self.pool()?.middles.iter().copied())
+        Ok(self.pool()?.middles.iter())
     }
 
     pub fn block_stats(&self) -> Result<Vec<BlockStats>> {

@@ -179,7 +179,7 @@ impl Mempool {
             self.observed_time = now;
             let snapshot = self.rebuilder.snapshot();
             let middle = snapshot.next_middle.max(snapshot.min_fee);
-            self.state.mark_middle(now, middle);
+            self.state.middles.mark(now, middle);
             if gate().is_none_or(|published| published == tip) {
                 self.publish_observation(tip, tip_facts);
             } else {
