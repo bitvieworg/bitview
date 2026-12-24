@@ -1,0 +1,521 @@
+<!doctype html>
+<!-- (data-drawing until every number is in: shots wait on it, and the reader's place is kept till then.) -->
+<html lang="en" data-drawing>
+  <head>
+    <meta charset="utf-8" />
+    <script src="/assets/launch/launch.js" data-app="Size"></script>
+    <!-- launch -->
+    <link rel="manifest" href="/manifest.webmanifest" />
+    <meta name="apple-mobile-web-app-title" content="Bitview" />
+    <meta name="apple-mobile-web-app-capable" content="yes" />
+    <!-- /launch -->
+    <!-- modules -->
+    <link rel="modulepreload" fetchpriority="low" href="/assets/read.js" />
+    <link rel="modulepreload" fetchpriority="low" href="/size/chain.js" />
+    <link rel="modulepreload" fetchpriority="low" href="/size/rings.js" />
+    <link rel="modulepreload" fetchpriority="low" href="/size/whole.js" />
+    <link rel="modulepreload" fetchpriority="low" href="/size/worth.js" />
+    <link rel="modulepreload" fetchpriority="low" href="/modules/bitview-client/core.js" />
+    <!-- /modules -->
+    <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
+    <meta name="routes" content="listed" />
+    <!-- (What the server writes for each address, the page's and each section's, from page-info.json.gz, which scripts/home.mjs writes from these and the page's headings.) -->
+    <!-- page-info-head -->
+    <title>Size · Bitview</title>
+    <meta name="description" content="How big is a bitcoin? One dot is $10. The rings around it grow, true to scale, to one bitcoin, then to all 21 million, and back down to the smallest piece." />
+    <link rel="canonical" href="https://bitview.space/size/" />
+    <meta property="og:url" content="https://bitview.space/size/" />
+    <meta property="og:title" content="Size · Bitview" />
+    <meta property="og:description" content="How big is a bitcoin? One dot is $10. The rings around it grow, true to scale, to one bitcoin, then to all 21 million, and back down to the smallest piece." />
+    <!-- /page-info-head -->
+    <meta name="color-scheme" content="light dark" />
+    <meta name="theme-color" media="(prefers-color-scheme: light)" content="#c3e6a0" />
+    <meta name="theme-color" media="(prefers-color-scheme: dark)" content="#12301d" />
+    <meta property="og:type" content="website" />
+    <meta property="og:site_name" content="Bitview" />
+    <meta property="og:image" content="https://bitview.space/assets/cards/size.jpg" />
+    <meta property="og:image:width" content="1200" />
+    <meta property="og:image:height" content="630" />
+    <meta property="og:image:type" content="image/jpeg" />
+    <meta property="og:image:alt" content="Size: a dot for $10 inside a circle for $100 inside a circle for $1,000, each circle's area its amount" />
+    <meta name="twitter:card" content="summary_large_image" />
+    <link rel="icon" type="image/svg+xml" href="/assets/favicon/favicon.svg" />
+    <link rel="preload" href="/assets/fonts/Gabarito-800.size.woff2" as="font" type="font/woff2" crossorigin />
+    <link rel="preload" href="/assets/fonts/Gabarito-600.size.woff2" as="font" type="font/woff2" crossorigin />
+    <style>
+      /* craft rules */
+      /* Written into every page by home.mjs: headings balance their lines and text pretties its last, so no one-word last
+         lines (zero specificity, a page's own text-wrap wins); digits are equal width, so a number that changes never
+         shifts what sits beside it (a face without equal-width digits, like Instrument Serif, can't: its box is fixed). */
+      :where(h1, h2, h3, h4, h5, h6) {
+        text-wrap: balance;
+      }
+      :where(p, li, dd, blockquote, figcaption) {
+        text-wrap: pretty;
+      }
+      html body {
+        font-variant-numeric: tabular-nums;
+      }
+      :where(button, [role="button"], [role="tab"], [role="slider"], [role="switch"], summary, select) {
+        -webkit-user-select: none;
+        user-select: none;
+      }
+      /* While a page builds (data-drawing on its root, until what it reads is drawn), the place put back on a reload or a
+         Back holds by the pixel: what lands above it a moment later would carry it down the page through scroll anchoring,
+         and the built page is laid out as the one the reader left, so the same pixel is the same place. */
+      html[data-drawing] {
+        overflow-anchor: none;
+      }
+      /* /craft rules */
+      /* fallback fonts */
+      /* Written by home.mjs from scripts/fallback-fonts.json: local faces given each web face's room while it loads, digits their own. */
+      @font-face {
+        font-family: "Gabarito Fallback";
+        src: local("Verdana-Bold"), local("Verdana Bold");
+        font-weight: 600;
+        size-adjust: 78.53%;
+        ascent-override: 119.70%;
+        descent-override: 33.11%;
+        line-gap-override: 0.00%;
+      }
+      @font-face {
+        font-family: "Gabarito Fallback";
+        src: local("Verdana-Bold"), local("Verdana Bold");
+        font-weight: 600;
+        unicode-range: U+25;
+        size-adjust: 59.67%;
+        ascent-override: 157.53%;
+        descent-override: 43.57%;
+        line-gap-override: 0.00%;
+      }
+      @font-face {
+        font-family: "Gabarito Fallback";
+        src: local("Verdana-Bold"), local("Verdana Bold");
+        font-weight: 600;
+        unicode-range: U+30-39;
+        size-adjust: 77.92%;
+        ascent-override: 120.63%;
+        descent-override: 33.37%;
+        line-gap-override: 0.00%;
+      }
+      @font-face {
+        font-family: "Gabarito Fallback";
+        src: local("Verdana-Bold"), local("Verdana Bold");
+        font-weight: 800;
+        size-adjust: 79.58%;
+        ascent-override: 118.12%;
+        descent-override: 32.67%;
+        line-gap-override: 0.00%;
+      }
+      @font-face {
+        font-family: "Gabarito Fallback";
+        src: local("Verdana-Bold"), local("Verdana Bold");
+        font-weight: 800;
+        unicode-range: U+25;
+        size-adjust: 62.82%;
+        ascent-override: 149.64%;
+        descent-override: 41.39%;
+        line-gap-override: 0.00%;
+      }
+      /* /fallback fonts */
+      /* (A file for each weight: Lockdown Mode reads only one out of a font that holds several.) */
+      @font-face { font-family: Gabarito; src: url("/assets/fonts/Gabarito-600.size.woff2") format("woff2"); font-weight: 600; font-display: swap; }
+      @font-face { font-family: Gabarito; src: url("/assets/fonts/Gabarito-800.size.woff2") format("woff2"); font-weight: 800; font-display: swap; }
+
+      /* Every size, gap, corner, colour and time of the page. The drawing reads its colours from here too. */
+      :root {
+        /* Lettering: Gabarito, or the round face Safari has when fonts from the web are off, or a local one as wide. */
+        --face: Gabarito, ui-rounded, "Gabarito Fallback", system-ui, sans-serif;
+        --small: 14px; --mark: 15px; --text: 17px; --lead: 20px; --name: 24px; --num: 34px;
+        --title: min(8.5vw, max(34px, min(7vw, 56px))); --big: clamp(30px, 14.5vw, 88px); --vast: clamp(88px, 27vw, 168px); --fits: min(var(--num), (100vw - 2 * var(--edge)) / 8.4 / var(--grow)); --letters: 250px; /* (of a drawing 1,000 wide) */
+        --tight: -.02em; --tighter: -.04em; --plain: 600; --fat: 800;
+        --pick: 6.3em; --grow: 1; --rod: 10em; /* (how much larger the reader has set all text: size.js measures it on the rod) */
+        /* Room */
+        --line: 2px; --gap: 8px; --edge: 16px; --part: 24px; --rest: 96px; --tap: 48px; --corner: 16px; --ring: 3px; --stroke: 2.6px;
+        /* Line lengths */
+        --short: 220px; --column: 330px; --broad: 480px; --page: 580px;
+        /* The first screen: what the title and the foot take, and what is left for the third circle. */
+        --pill: var(--tap); --now: calc(var(--lead) * 1.3 + var(--gap)); --rule: calc(var(--text) * 1.3 + var(--gap)); --foot: calc(80px + var(--rule));
+        --top: calc(var(--tap) + var(--title) * 1.04 + var(--gap) + var(--now) + var(--pill) + var(--edge));
+        --most: min(50vw - var(--edge), (100svh - var(--top) - var(--foot)) / 2);
+        /* (The next ring, ten times the amount, is 3.162 times as wide. Where it would run through the logo, the circle is smaller and the ring passes inside it.) */
+        --middle: calc((100svh + var(--top) - var(--foot)) / 2);
+        --inside: calc(hypot(50vw - 105px, var(--middle) - 38px) / 3.162);
+        --past: calc(hypot(50vw - 10px, var(--middle) - 8px) / 3.162);
+        --third: min(var(--most), var(--inside) + max(0, sign(var(--most) - var(--past))) * 100vw);
+        --quick: .15s;
+        /* Colour: green while it is dollars, orange at one bitcoin, deep red at all of them, and nothing but the page beyond. */
+        --dark-ink: #14200f; --light-ink: #ffffff; --deep: #350c07; --shade: #2a0805;
+        --fire: #ffd684 #f7931a #c4560f #8c2a10 #5f1a10; --forest: #0a2b15 #1f6a36 #a5f0a8;
+        --ground: #f4f6ef; --ink: #14200f;
+        --dot: #0a4522; --hundred: #3fae58; --thousand: #7fca7b; --beyond: #c3e6a0; --green: var(--dot) var(--hundred) var(--thousand) var(--beyond);
+        --orange: #ffd684 #ffbb48 #f7931a;
+        --other: #fff1cf;
+        --sprout: #f1f7c4 #b9de6d #5ba84a #0a4522;
+        --ember: #f7931a #dc620f #a93712 #5f1a10;
+      }
+      @media (prefers-color-scheme: dark) {
+        :root {
+          --ground: #0d110d; --ink: #eef5e6;
+          --dot: #a5f0a8; --hundred: #37a457; --thousand: #1f6a36; --beyond: #12301d;
+          --orange: #2e1f0c #8a4d0c #f7931a;
+          --other: #4a2405;
+          --sprout: #12301d #2c6b3a #5fb567 #a5f0a8;
+        }
+      }
+      /* (On a wide screen the price stands beside its button, and the rule beside its own.) */
+      @media (min-width: 600px) { :root { --now: 0px; --rule: 0px; } }
+      /* (A very small window: the foot leaves first, then the mark; the title, the circles and the price stay.) */
+      @media (max-height: 479px) { :root { --title: min(8.5vw, 28px); --pill: 36px; --foot: 12px; } #here, #first b + b { display: none !important; } }
+      @media (max-height: 520px) and (max-width: 599px) { :root { --rule: 0px; } #here p { display: none; } }
+      @media (max-height: 479px) { .price small { display: none; } }
+      @media (max-height: 479px) and (max-width: 559px) { :root { --now: 0px; } #answer { display: none; } }
+      @media (max-height: 210px) { :root { --title: min(8.5vw, 22px); --pill: 28px; --foot: 8px; --top: 68px; } body > .brand { display: none; } #one .head { top: 0; } #first b { display: none; } }
+
+      :root { color-scheme: light dark; background: var(--beyond); color: var(--ink); font: var(--plain) var(--text)/1.3 var(--face); font-variant-numeric: tabular-nums; -webkit-text-size-adjust: 100%; }
+      * { box-sizing: border-box; margin: 0; }
+      [hidden] { display: none !important; }
+      body { overflow-x: clip; }
+      /* Safari fills the strips behind the clock and under its bar from the root (or the body): the first screen's green, the foot's red from halfway down, the sheet's ground while it is open. The plain ground is main's. */
+      main { background: var(--ground); }
+      @supports (animation-timeline: scroll()) { :root { animation: foot steps(2, jump-none) both; animation-timeline: scroll(); } }
+      @keyframes foot { to { background-color: var(--deep); } }
+      :root:has(#part[open]) { animation: none; background: var(--ground); overflow: hidden; scrollbar-gutter: stable; } /* (a sheet that fits hands its scroll to the page in Safari; the gutter stays, so nothing moves sideways) */
+      a, button { color: inherit; -webkit-tap-highlight-color: transparent; touch-action: manipulation; }
+      button { font: inherit; background: none; border: 0; cursor: pointer; }
+      :focus-visible { outline: var(--ring) solid currentcolor; outline-offset: var(--line); }
+      h1, h2, h3 { font-size: calc(var(--title) / var(--grow)); font-weight: var(--fat); letter-spacing: var(--tight); line-height: 1.04; text-wrap: balance; }
+      p { text-wrap: pretty; }
+      b { font-weight: var(--fat); }
+      :is(.brand, .round, .pill) path { fill: none; stroke-linecap: round; stroke-linejoin: round; }
+
+      .brand { position: absolute; z-index: 3; top: env(safe-area-inset-top); left: max(var(--edge), env(safe-area-inset-left)); display: inline-flex; align-items: center; gap: var(--gap); min-height: var(--tap); padding: 0; font: var(--plain) var(--mark) system-ui, sans-serif; text-decoration: none; }
+      .brand svg { width: var(--mark); stroke: currentcolor; stroke-width: var(--line); }
+
+      /* The screen's height with a phone's bars showing, and how large the reader has set text: measured from here. */
+      #short { position: absolute; width: var(--rod); height: 100svh; visibility: hidden; }
+
+      .round { flex: none; display: grid; place-items: center; width: var(--tap); height: var(--tap); padding: 0; border-radius: 50%; background: var(--ink); transition: scale var(--quick); }
+      .round svg { width: var(--part); stroke: var(--ground); stroke-width: var(--stroke); }
+      .pill { display: inline-flex; align-items: center; gap: var(--gap); min-height: var(--pill); padding: 0 var(--edge); border-radius: var(--tap); background: color-mix(in srgb, var(--ink) 12%, transparent); font-size: min(var(--lead), 6.4vw / var(--grow)); font-weight: var(--plain); text-decoration: none; transition: scale var(--quick); }
+      .pill svg { width: var(--small); stroke: currentcolor; stroke-width: var(--line); }
+      .pill:active, .round:active, .picks button:active { scale: .95; } a:not(.pill, .round):active, #back:active { opacity: .5; }
+      /* (As wide as a price, so the words around it never move.) */
+      .wait { display: inline-block; width: calc(4 * var(--lead)); height: var(--small); border-radius: var(--small); background: currentcolor; opacity: .3; }
+
+      /* ---- The walk past the rings ---- */
+      .walk { position: relative; overflow: clip; }
+      .walk > svg { position: absolute; inset: 0; width: 100%; height: 100%; display: block; }
+      #one { min-height: 100svh; background: var(--beyond); }
+
+      .head { position: absolute; z-index: 2; inset: var(--tap) var(--edge) auto; text-align: center; pointer-events: none; }
+      .head .pill { pointer-events: auto; }
+      .head .price { display: flex; flex-wrap: wrap; justify-content: center; align-items: center; gap: var(--gap) var(--edge); margin-top: var(--gap); } .head .price p { margin: 0; white-space: nowrap; font-size: min(var(--lead), 5vw / var(--grow)); line-height: 1.3; } .head .price p:not(#now) { white-space: normal; text-wrap: balance; } /* (why there is no price: the server’s words can be long) */
+      .price small { margin-left: calc(var(--gap) / 2); font-size: min(var(--small), 3.6vw / var(--grow)); }
+      .head p { margin-top: var(--gap); font-size: var(--lead); font-weight: var(--plain); text-wrap: balance; }
+
+      #first { position: absolute; z-index: 1; left: calc(50% - var(--third)); top: calc(var(--middle) - var(--third)); width: calc(2 * var(--third)); aspect-ratio: 1; pointer-events: none; font-size: calc(clamp(var(--mark), var(--third) * .1, var(--lead)) / var(--grow)); line-height: 1; }
+      #first svg { display: block; width: 100%; height: 100%; }
+      #first b { position: absolute; left: 50%; translate: -50% -50%; }
+      #first b:nth-of-type(1) { top: 94%; } #first b:nth-of-type(2) { top: 61%; } #first b:nth-of-type(3) { top: 50%; font-size: 80%; }
+      #first circle:nth-of-type(1) { fill: var(--thousand); } #first circle:nth-of-type(2) { fill: var(--hundred); } #first circle:nth-of-type(3) { fill: var(--dot); }
+      #first b { color: var(--dark-ink); } #first b:nth-of-type(3) { color: var(--light-ink); }
+      @media (prefers-color-scheme: dark) {
+        #first b:nth-of-type(1) { color: var(--light-ink); } #first b:nth-of-type(3) { color: var(--dark-ink); }
+      }
+
+      /* Words stand on the drawing, below the point they belong to. */
+      .word { position: absolute; left: 0; top: 0; width: min(var(--column) * var(--grow), 100vw - 2 * var(--edge)); translate: -50% 0; text-align: center; pointer-events: none; text-wrap: balance; }
+      .word b { display: block; font-size: var(--fits); line-height: 1.12; letter-spacing: var(--tight); white-space: nowrap; }
+      .word.stem::before { content: ""; display: block; width: var(--line); height: var(--edge); margin: 0 auto var(--gap); background: currentcolor; }
+      /* (Words on their ring: the line below them.) */
+      .word.over { translate: -50% -100%; } .word.over::before { display: none; } .word.over::after { content: ""; display: block; width: var(--line); height: var(--edge); margin: var(--edge) auto 0; background: currentcolor; }
+      .word.wide { width: min(var(--page), 100vw - 2 * var(--edge)); font-size: var(--lead); }
+      .word.wide b { font-size: calc(var(--big) / var(--grow)); line-height: 1; margin: var(--line) 0 var(--gap); letter-spacing: var(--tighter); }
+      .word.wide .long { font-size: calc(var(--big) * .83 / var(--grow)); }
+      .word.turned b { margin-bottom: var(--gap); }
+      .word.say { font-size: var(--name); font-weight: var(--fat); line-height: 1.15; }
+      .word.dot { width: calc(var(--short) * var(--grow)); } .word.dot b { font-size: var(--name); }
+      .walk text { user-select: none; -webkit-user-select: none; font-weight: var(--plain); } .walk .year { font-weight: var(--fat); letter-spacing: var(--tighter); }
+
+      .chip { position: absolute; z-index: 2; left: 0; top: 0; width: var(--short); padding: var(--gap); border-radius: var(--corner); background: var(--dark-ink); color: var(--light-ink); text-align: center; font-size: var(--small); pointer-events: none; }
+      .mine { opacity: .5; } /* (quieter than the page's own rings: it may cross their words) */
+      .chip b { display: block; font-size: var(--name); line-height: 1.15; }
+
+      /* It belongs to the first screen and leaves with it: whoever scrolls knows how. */
+      #here { position: absolute; z-index: 2; inset: calc(100svh - var(--foot) + var(--edge)) var(--edge) auto; display: flex; flex-wrap: wrap; justify-content: center; align-items: center; gap: var(--gap) var(--edge); text-align: center; pointer-events: none; }
+      #next { pointer-events: auto; background: var(--ink); color: var(--ground); }
+
+      /* ---- One circle, whole, with a title: the pictures between the walks. ---- */
+      #near { color: var(--dark-ink); }
+      .whole { position: relative; min-height: 100svh; display: grid; align-content: center; justify-items: center; gap: var(--part); padding: calc(2 * var(--part)) var(--edge) var(--part); text-align: center; background: var(--on, var(--ground)); color: var(--with, var(--ink)); }
+      .whole h2 { max-width: var(--page); }
+      .whole .big { font-weight: var(--fat); }
+      .whole > svg { display: block; overflow: visible; text-anchor: middle; font-weight: var(--plain); }
+      .whole > p { max-width: var(--broad); font-size: var(--lead); text-wrap: balance; }
+      /* (A coloured ground ends in a curve, as the rings do.) */
+      .curve::after, dl::before, #after::before { content: ""; position: absolute; z-index: 1; inset: 100% 0 auto; height: var(--edge); border-radius: 0 0 50% 50% / 0 0 100% 100%; background: var(--on, var(--ground)); }
+      #after { position: relative; } #after::before { top: 0; background: var(--over); } /* (the walk before it ends so too, whichever picture comes next) */
+      .whole small { display: block; margin-top: var(--gap); font-size: var(--small); }
+      /* (On a screen wider than it is tall, the words stand at the left of the circle.) */
+      @media (min-width: 560px) and (min-aspect-ratio: 1.2) and (max-height: 700px) {
+        .whole:not(.vast) {
+          grid-template-columns: 1fr 1fr; column-gap: calc(2 * var(--part)); row-gap: var(--edge); padding-inline: max(var(--edge), env(safe-area-inset-left)); text-align: left;
+          > :is(h2, p) { grid-column: 1; justify-self: start; }
+          > h2 { align-self: end; }
+          > svg { grid-area: 1 / 2 / 4 / 3; align-self: center; } > p + svg { grid-row-end: 5; }
+        }
+      }
+
+      #near .whole { background: none; color: inherit; }
+      #counting-it-out > svg { margin-top: var(--edge); } /* (its outer edge has its name over it) */
+      .vast { min-height: 0; padding: var(--edge) var(--edge) var(--part); } .vast b { display: block; font-size: calc(var(--vast) / var(--grow)); line-height: .95; letter-spacing: var(--tighter); margin: var(--gap) 0; }
+
+      /* ---- The sizes on no walk: each stripe ends in a curve, as the rings do, over the next one. ---- */
+      #more-amounts { padding-top: var(--part); text-align: center; } #more-amounts h2 { margin-bottom: var(--part); }
+      dl { isolation: isolate; position: relative; z-index: 1; }
+      dl::before { top: 0; z-index: 100; background: var(--ground); }
+      dl div { position: relative; min-height: calc(21svh + var(--edge)); display: grid; align-content: center; padding: calc(2 * var(--edge)) var(--edge) var(--edge); margin-top: calc(-1 * var(--edge)); border-radius: 0 0 50% 50% / 0 0 var(--edge) var(--edge); }
+      dt, dd { margin: 0; text-wrap: balance; } dd b { display: block; font-size: var(--fits); line-height: 1.12; letter-spacing: var(--tight); }
+
+      /* ---- The last screen is laid out as the first one is, around all 21 million. ---- */
+      #all-21-million { position: relative; height: 100svh; margin-top: calc(-1 * var(--edge)); overflow: clip; background: var(--deep); color: var(--light-ink); }
+      #more-amounts[hidden] + #all-21-million { margin-top: 0; }
+      #all-21-million > svg { position: absolute; inset: 0; width: 100%; height: 100%; font-weight: var(--fat); }
+      #all-21-million .head { top: clamp(var(--edge), 7svh, var(--tap)); } #all-21-million h2 { font-size: min(var(--title), 11svh); } #all-21-million .head p { font-size: clamp(var(--small), 5svh, var(--lead)); }
+      #all-21-million .round { position: absolute; right: max(var(--edge), env(safe-area-inset-right)); bottom: var(--edge); background: var(--light-ink); } #all-21-million .round svg { stroke: var(--deep); }
+
+      #foot { padding: var(--part) max(var(--edge), env(safe-area-inset-right)) calc(var(--gap) + env(safe-area-inset-bottom)) max(var(--edge), env(safe-area-inset-left)); background: var(--deep); color: var(--light-ink); }
+      #foot h2 { font-size: var(--name); } #foot p { max-width: var(--page); margin-top: var(--edge); } #foot .pill { margin-top: var(--edge); background: color-mix(in srgb, currentcolor 20%, transparent); }
+      .name { display: block; margin-top: var(--rest); } .name svg { display: block; width: 100%; } .name text { fill: currentcolor; text-anchor: middle; font-size: var(--letters); font-weight: var(--fat); }
+
+      /* ---- What any amount is worth: over the page, opened from its price. ---- */
+      #part { position: fixed; inset: 0; width: 100%; height: 100%; max-width: none; max-height: none; border: 0; padding: var(--tap) max(var(--edge), env(safe-area-inset-right)) max(var(--edge), env(safe-area-inset-bottom)) max(var(--edge), env(safe-area-inset-left)); overflow: auto; overscroll-behavior: contain; background: var(--ground); color: var(--ink); text-align: center; }
+      #part:focus { outline: 0; } #part::backdrop { background: none; }
+      #part .brand { position: absolute; left: var(--edge); padding: 0 var(--gap); margin-left: calc(-1 * var(--gap)); }
+      #part[open] { display: grid; grid-template: auto minmax(calc(var(--short) * .75), 1fr) auto / minmax(0, 1fr); justify-items: center; gap: var(--edge); }
+      #piece { display: block; overflow: visible; width: min(100%, var(--broad)); height: 100%; min-height: 0; }
+      .work { display: grid; grid-template-columns: minmax(0, 1fr); gap: var(--edge); width: min(100%, var(--broad)); }
+      .picks { display: grid; grid-template-columns: repeat(auto-fit, minmax(max(var(--pick), (100% - 2 * var(--gap)) / 3), 1fr)); gap: var(--gap); }
+      .picks button { min-height: var(--tap); padding: 0 var(--gap); border-radius: var(--tap); background: color-mix(in srgb, var(--ink) 12%, transparent); font-size: clamp(var(--mark), 4.1vw, var(--text)); font-weight: var(--plain); white-space: nowrap; transition: scale var(--quick); }
+      .picks [aria-pressed="true"] { background: var(--ink); color: var(--ground); }
+      .fields { display: grid; grid-template-columns: 1fr 1fr; gap: var(--gap); }
+      .fields label { display: grid; padding: var(--gap); border-radius: var(--corner); border: var(--line) solid var(--ink); font-size: var(--small); font-weight: var(--plain); }
+      .fields input { width: 100%; padding: 0; border: 0; outline: 0; background: none; color: inherit; font: var(--fat) var(--name)/1.2 var(--face); font-variant-numeric: tabular-nums; text-align: center; }
+      .fields label:focus-within { outline: var(--ring) solid var(--ink); outline-offset: var(--line); }
+      #who { min-height: calc(4 * var(--part)); } #who span { display: block; text-wrap: balance; } #who span + span { margin-top: calc(var(--gap) / 2); }
+      @media (min-width: 560px) and (min-aspect-ratio: 1.2) and (max-height: 700px) {
+        #part[open] { grid-template: auto 1fr / 2fr 3fr; column-gap: calc(2 * var(--part)); padding-top: var(--edge); }
+        #part .brand { top: 0; } #ask { grid-column: 1 / 3; } #piece { grid-area: 2 / 1; max-height: calc(100svh - var(--title) - 3 * var(--edge)); } .work { grid-area: 2 / 2; align-content: center; }
+      }
+
+      /* ---- Its share card (scripts/home.mjs sets data-card): the page's name over its question at the left, the first three circles at the right. ---- */
+      [data-card] {
+        --card: own; --card-dated: yes;
+        --third: 290px; --middle: 50svh;
+        main { width: 1690px; }
+        .brand, #here, #answer, .price small, .walk > svg [fill="none"] { display: none; } /* (the rings further out would run through its words) */
+        #one .head { inset: 96px auto auto 60px; width: 440px; text-align: left; }
+        h1 { font-size: 60px; }
+        h1::before { content: "Size"; display: block; margin-bottom: 16px; font-size: 120px; line-height: 1; }
+        .head .price { justify-content: start; margin-top: 24px; }
+        .head .price p { font-size: 36px; }
+        #first { font-size: 40px; }
+        #first b:nth-of-type(1) { top: 90%; }
+      }
+    </style>
+    <!-- place -->
+    <script>
+      // Written into the page by home.mjs. The page puts the reader's place back itself, kept for each history entry as a
+      // scroll ends and as the page is hidden. While it builds it holds that place (else the section its address names) on
+      // each change of its size, until the reader moves or the page, built, has stood still.
+      {
+        // (Storage refused, as Chromium does when site data is blocked: the place is kept in the entry's own state, and the
+        // browser's own restore stays on beside the hold, for a Back WebKit gives no state at first.)
+        let store;
+        try { store = sessionStorage; history.scrollRestoration = "manual"; } catch {}
+        const root = document.documentElement, building = () => root.hasAttribute("data-drawing"), nav = window.navigation;
+        const newKey = () => String(Math.random()), keyInState = !store || !nav;
+        // The page's sections, in its order, each at base + its name + "/" (home.mjs reads them from the page), and the
+        // names they had once, by the old one ("" for the page itself).
+        const base = "/size/", names = ["for-everyone","time-to-make-one","who-holds-half","dollars-by-year","counting-it-out","more-amounts","all-21-million","how-it-is-drawn"], were = new Map([]), ownHash = false;
+        // A hash the page doesn't own leaves the address while the page is still read, before the browser would scroll to
+        // it on its own: one naming a section, or a name a section had (a link from before sections had addresses), for
+        // the section's address; any other for the address alone, the page then going to the point it named itself.
+        // (Compared as written: a name is lowercase words, which no escape spells.)
+        const hashed = ownHash ? "" : location.hash.slice(1), was = names.includes(hashed) ? hashed : were.get(hashed);
+        let point;
+        if (hashed) {
+          if (was === undefined) point = hashed;
+          history.replaceState(history.state, "", (was === undefined ? location.pathname : base + (was && was + "/")) + location.search);
+        }
+        // The section the address names, if one; and what the page goes to with no place kept: the point, else that section.
+        const addressed = () => names.find((name) => location.pathname === base + name + "/"), named = () => point ?? addressed();
+        const entryKey = () => (!keyInState && nav.currentEntry?.key) || history.state?.placeKey || (history.replaceState({ ...history.state, placeKey: newKey() }, ""), history.state.placeKey);
+        // (The entry last arrived at, not the one current when hidden: WebKit hides a page a Back leaves with the next one current.)
+        let key = entryKey(), heldAt, holding, quiet;
+        const kept = () => { const n = store ? store.getItem("place " + key) : history.state?.place; return n == null ? undefined : +n; };
+        const keep = (top) => (store ? store.setItem("place " + key, top) : history.state?.place === top || history.replaceState({ ...history.state, place: top }, ""));
+        const target = () => document.querySelector(":target") ?? (named() && document.getElementById(named()));
+        const aim = () => (heldAt === undefined ? target()?.scrollIntoView({ behavior: "instant" }) : scrollTo({ top: heldAt, behavior: "instant" }));
+        const release = () => { holding?.abort(); holding = undefined; sized.disconnect(); clearTimeout(quiet); };
+        // (Let go once built and a second at its place with no change of size, or 30 s short of it: a read that's slow.)
+        const settle = () => { clearTimeout(quiet); quiet = setTimeout(() => (building() ? settle() : release()), heldAt === undefined || Math.abs(scrollY - heldAt) < 1 ? 1000 : 30_000); };
+        const sized = new ResizeObserver(() => (aim(), settle()));
+        const hold = (at) => {
+          release();
+          heldAt = at;
+          if (at === undefined && !location.hash && !named()) return;
+          holding = new AbortController();
+          for (const type of ["wheel", "touchstart", "keydown", "pointerdown"]) addEventListener(type, release, { passive: true, signal: holding.signal });
+          sized.observe(root);
+        };
+        // (A link to the address the page has, or to the section it names already, replaces its entry and keeps its key and
+        // state: the place kept is the replaced one's.)
+        const forget = () => (store ? store.removeItem("place " + key) : history.replaceState({ ...history.state, place: undefined }, ""));
+        if (nav?.activation?.navigationType === "replace") forget();
+        hold(kept());
+        // An entry arrived at, by a step or a link of the page's own (popstate is fired for both): its place, else its section,
+        // else its top (nothing kept: it was never scrolled). Held while the page builds; else put back once, in the frame after
+        // its listeners drew it, as the browser would, so a page's own frame after that still wins (choice.js).
+        addEventListener("popstate", () => {
+          // (The same key: a replace, as above. A step always arrives at another entry, and the point was the first one's.)
+          const left = key;
+          point = undefined;
+          key = entryKey();
+          if (key === left) forget();
+          const at = kept() ?? (location.hash || addressed() ? undefined : 0);
+          if (building()) return hold(at);
+          heldAt = at;
+          requestAnimationFrame(aim);
+        });
+        // (Shown again from the back-forward cache: held too, so the scroll end iOS fires then, reading 0 for a moment, keeps nothing.)
+        addEventListener("pageshow", (event) => event.persisted && hold(kept()));
+        // (Not while it holds: what it holds is the place. Nor hidden while it builds: WebKit hides it after failing its cancelled
+        // reads; nor, storage refused, into the next entry's state, current in WebKit's hide above.)
+        // The address follows the section read, as a scroll ends: the first whose top sits at its scroll-margin-top (within
+        // 1 px), where a link or a scroll to it lands it (a short one leaves the next heading in the top third); else the
+        // last whose heading is in the window's top third or above (at the page's end, anywhere in the window: a short last
+        // section's never reaches the top third); else the page's own, above the first. Its limit: a section the page ends
+        // before it reaches its margin is named by the second rule, so a link to it can show one below. A section not shown
+        // (hidden, so no box) is none. Written only when it changes (Safari limits how often), into the same entry: its key
+        // and state, so its kept place, stay.
+        const follow = () => {
+          const line = scrollY + innerHeight < root.scrollHeight - 1 ? innerHeight / 3 : innerHeight;
+          let at = base;
+          for (const name of names) {
+            const element = document.getElementById(name), top = element?.getClientRects()[0]?.top;
+            if (top > line) break;
+            if (top === undefined) continue;
+            at = base + name + "/";
+            // (Its style read only from the window's top down: a section above it can't sit at a margin of 0 or more, and
+            // reading every one took follow() 1.3 to 1.7 times as long.)
+            if (top >= -1 && Math.abs(top - parseFloat(getComputedStyle(element).scrollMarginTop)) <= 1) break;
+          }
+          if (at !== location.pathname) history.replaceState(history.state, "", at + location.search);
+        };
+        addEventListener("scrollend", () => holding || (keep(scrollY), names.length && follow()));
+        document.addEventListener("visibilitychange", () => document.hidden && !holding && !building() && (store || history.state?.placeKey === key) && keep(scrollY));
+        // A link to one of the page's sections, or to the page, from the page: a step within it, as a hash link's was, with
+        // no load; to the address it has, no step. A link to a point in it that's no section (#id) is the browser's, its
+        // hash then taken off the address, unless the page owns it.
+        addEventListener("click", (event) => {
+          const link = event.target.closest?.("a[href]");
+          if (!names.length || !link || event.defaultPrevented || event.button || event.metaKey || event.ctrlKey || event.shiftKey || event.altKey || ![null, "", "_self"].includes(link.getAttribute("target"))) return;
+          // (Its attributes: an SVG link's href and target are no strings.)
+          const url = new URL(link.getAttribute("href"), location.href), name = names.find((name) => url.pathname === base + name + "/");
+          if (url.origin !== location.origin || url.search !== location.search || url.hash || (url.pathname !== base && !name)) return;
+          event.preventDefault();
+          const section = name && document.getElementById(name);
+          if (url.pathname !== location.pathname) window.entryPlace.start(url.pathname + url.search, section ? Math.round(section.getBoundingClientRect().top + scrollY) : 0);
+          section ? section.scrollIntoView() : scrollTo({ top: 0 });
+        });
+        addEventListener("hashchange", () => ownHash || history.replaceState(history.state, "", location.pathname + location.search));
+        window.entryPlace = {
+          // An entry the page makes (at url, else the address it has) that starts at the place top, pushed, or with replace the
+          // current one, its state kept, and state added.
+          start(url, top, { replace = false, state = {} } = {}) {
+            // (The entry left keeps where the reader is: a scroll stopped by the page's end can end with no scrollend.)
+            if (!replace && !holding) keep(scrollY);
+            release();
+            // (Storage refused, the place goes in the state the one write makes.)
+            history[replace ? "replaceState" : "pushState"]({ ...(replace && history.state), ...state, ...(keyInState && !replace && { placeKey: newKey() }), ...(!store && { place: top }) }, "", url);
+            key = entryKey();
+            store?.setItem("place " + key, top);
+          },
+          // A step Back to a view the page draws again, called from its popstate listener: the page is building again, held at
+          // the entry's place as on a first build until the page takes data-drawing off. The place, 0 for an entry never
+          // scrolled, or undefined for the section its address names.
+          back() {
+            hold(heldAt);
+            if (heldAt !== undefined) root.setAttribute("data-drawing", "");
+            return heldAt;
+          },
+        };
+      }
+    </script>
+    <!-- /place -->
+  </head>
+  <body>
+  <a class="brand" href="/"><img src="/assets/logo/logo.svg" width="20" height="20" alt="" />Bitview</a>
+  <div id="short"></div>
+  <main>
+    <section class="walk" id="one">
+      <div class="head">
+        <h1>How big is a bitcoin?</h1>
+        <div class="price"><p id="now">One is <i class="wait"></i></p><button class="pill" id="answer">Try another amount<svg viewBox="0 0 12 12" aria-hidden="true"><path d="M2 4l4 4 4-4" /></svg></button></div>
+      </div>
+      <aside id="here"><p>Each circle’s area is its amount</p><button class="pill" id="next">Go down to one bitcoin<svg viewBox="0 0 12 12" aria-hidden="true"><path d="M6 1v10M2 7l4 4 4-4" /></svg></button></aside>
+      <!-- The first three circles are the page's own, so they stand before any script or number: each is ten times the one in it, whatever the price. -->
+      <div id="first"><svg viewBox="-100 -100 200 200" aria-hidden="true"><circle r="100" /><circle r="31.623" /><circle r="10" /></svg><b>$1,000</b><b>$100</b><b>$10</b></div>
+    </section>
+    <!-- (Each part's heading and first words, for its own address and for who reads without the drawing: size.js writes the day's over them.) -->
+    <div class="walk" id="near" hidden>
+      <section class="whole" id="for-everyone"><h2>One bitcoin for every 395 people</h2><p>Share out all 21 million, the ones still to be made too, and everyone alive gets about a quarter of a hundredth.</p></section>
+      <section class="whole" id="time-to-make-one"><h2>How long a new bitcoin takes to make</h2><p>It took 12 seconds in 2009, and the time doubles about every four years.</p></section>
+      <section class="whole vast" id="far"></section>
+    </div>
+    <section class="walk" id="mid" hidden></section>
+    <section class="walk" id="all" hidden></section>
+    <div class="group" id="cuts" hidden>
+      <section class="whole" id="who-holds-half"><h2>How few addresses hold half of all bitcoin</h2><p>Some of them belong to companies that keep the coins of millions of people.</p></section>
+    </div>
+    <section class="walk" id="tiny" hidden></section>
+    <div class="group" id="after" hidden>
+      <section class="whole" id="dollars-by-year"><h2>What $10 was in bitcoin, year by year</h2><p>Each circle is what $10 was in bitcoin on January 1 of each year.</p></section>
+      <section class="whole" id="counting-it-out"><h2>Count one satoshi a second</h2><p>Day and night, you reach one bitcoin after 3 years and 2 months.</p></section>
+    </div>
+    <section id="more-amounts" hidden><h2>A few more amounts</h2><dl id="sizes"></dl></section>
+    <section id="all-21-million" hidden>
+      <div class="head"><h2>One bitcoin is in here</h2><p>The dot in the middle is the 10,000 that paid for two pizzas. One is too small to see</p></div>
+      <svg aria-hidden="true"></svg>
+      <a class="round" href="/size/" aria-label="Back to the first dot"><svg viewBox="0 0 22 22" aria-hidden="true"><path d="M11 19V3M4 10l7-7 7 7" /></svg></a>
+    </section>
+    <footer id="foot" hidden>
+      <h2 id="how-it-is-drawn">How it is drawn</h2>
+      <p>Addresses are counted, never people: one person can have many, and one address can hold the coins of many. How many hold an amount is a close estimate, and so are each dot’s place and what Satoshi holds.</p>
+      <p>A coin that moved wasn’t always sold: it can go from one pocket to another.</p>
+      <p>What is gone for good was last counted in full on December 24, 2026. It can only be more since.</p>
+      <p id="read"></p>
+      <div id="lost" role="status"></div>
+      <a class="name" href="/" aria-label="Bitview"><svg viewBox="0 0 1000 184" aria-hidden="true"><text x="500" y="178" textLength="1018" lengthAdjust="spacingAndGlyphs">BITVIEW</text></svg></a>
+    </footer>
+  </main>
+
+  <dialog id="part" tabindex="-1" aria-labelledby="ask">
+    <button class="brand" id="back"><svg viewBox="0 0 12 12" aria-hidden="true"><path d="M8 2L4 6l4 4" /></svg>Size</button>
+    <h3 id="ask">What is it worth?</h3>
+    <svg id="piece" viewBox="-100 -100 200 200" aria-hidden="true"></svg>
+    <div class="work">
+      <div class="picks" id="picks"></div>
+      <div class="fields">
+        <label><input id="coins" inputmode="decimal" autocomplete="off" enterkeyhint="done" />bitcoin</label>
+        <label><input id="money" inputmode="decimal" autocomplete="off" enterkeyhint="done" />dollars</label>
+      </div>
+      <p id="who" aria-live="polite"></p>
+    </div>
+  </dialog>
+  <noscript><!-- page-info-body --><!-- /page-info-body --></noscript>
+  <script type="module" src="/size/size.js"></script>
+  </body>
+</html>
