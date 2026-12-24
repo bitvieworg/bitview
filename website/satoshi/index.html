@@ -176,6 +176,16 @@
         .road { --side: 5%; }
         .name .hall img { mask-image: linear-gradient(transparent, #000 14%, #000 90%, transparent); }
       }
+      /* On a small phone the words shrink with the picture, and a short one keeps more of its upper part: they never stand on the desk. */
+      @container (max-aspect-ratio: 6/5) and ((max-width: 401px) or (max-height: 679px)) {
+        .say { --u: min(100cqi / 402, 100cqb / 680); top: 46px; }
+        .big { font-size: calc(86 * var(--u)); }
+        .say h1 { font-size: max(16px, 30 * var(--u)); }
+        .say p { font-size: max(16px, 19 * var(--u)); margin-top: calc(8 * var(--u)); }
+        .picture :is(img, video) { object-position: 50% 30%; }
+      }
+      /* (the squarer film has its desk higher up) */
+      @container (min-aspect-ratio: 68/100) and (max-aspect-ratio: 6/5) and (max-height: 679px) { .say { --u: min(100cqi / 402, (100cqb - 210px) / 500); } }
       /* On a low screen the words reach further down the picture, and the dark behind them with them. */
       @container (min-aspect-ratio: 6/5) and (max-height: 600px) { .picture { --low: 14%; } }
       /* Low and wide: the words at the left, over the dark. */
@@ -184,6 +194,12 @@
         .say { top: min(56px, 11svh); }
         .big { font-size: min(10.5cqi, 19svh, 150px); }
         .say h1 { font-size: min(4cqi, 7svh, 44px); }
+      }
+      /* A phone on its side: the words end where the desk begins (a quarter of the film's height left of the middle). */
+      @container (min-aspect-ratio: 3/2) and (max-height: 600px) {
+        .say { --room: calc(50cqi - 0.25 * max(100cqb, 54.5cqi) - 12px - var(--left)); right: auto; width: var(--room); }
+        .big { font-size: min(19cqb, var(--room) / 4.1); }
+        .say p { text-wrap: balance; }
       }
       /* Its share card (scripts/home.mjs sets data-card): the sentence at the left, all of them behind it. */
       [data-card] {
