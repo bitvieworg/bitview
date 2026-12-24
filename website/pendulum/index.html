@@ -435,6 +435,17 @@
           font-variant-numeric: tabular-nums;
         }
 
+        /* On a phone the year's line leaves room for a name and a share, top and foot: the share takes the move's place (102 lower, buildCompass), which the first screen and the panel say. */
+        @media (max-width: 600px) {
+          .cell .move {
+            display: none;
+          }
+
+          .cell .share {
+            translate: 0 102px;
+          }
+        }
+
         /* Round joins at each day; butt ends, as round ones would overlap the tail where it starts. */
         :is(.trail path, .tail) {
           stroke-linejoin: round;
