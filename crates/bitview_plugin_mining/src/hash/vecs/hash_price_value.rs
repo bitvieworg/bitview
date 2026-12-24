@@ -1,12 +1,14 @@
 use bitview_compute::{ComputeRollingStats, ComputedVecValue};
-use bitview_primitives::PartsPerMillionSigned32;
+use bitview_primitives::{Hashrate, PartsPerMillionSigned32};
 use bitview_traversable::{State, Traversable};
 use bitview_vecs::{PerBlock, PercentPerBlock, ops::RelativeChange};
 use bitview_error::Result;
 use bitview_exit::Exit;
 use bitview_primitives::Height;
 use schemars::JsonSchema;
-use vecdb::{ComputeVec, Rw, StorageMode};
+use vecdb::{ComputeVec, ReadableVec, Rw, StorageMode, VecValue};
+
+const ONE_PETA_HASH: f64 = 1_000_000_000_000_000.0;
 
 #[derive(Traversable)]
 pub struct HashPriceValueVecs<T, M: StorageMode = Rw>
@@ -29,13 +31,29 @@ where
 
 impl<T> HashPriceValueVecs<T>
 where
-    T: ComputedVecValue + JsonSchema + Ord + Default + Into<f64>,
+    T: ComputedVecValue + JsonSchema + Ord + Default + Into<f64> + From<f64>,
 {
-    pub(crate) fn compute_floor_and_rebound(
+    /// The day's reward per PH/s, its low and the rise from it. Every block proves positive work, so
+    /// the hash rate is positive.
+    pub(crate) fn compute<R>(
         &mut self,
         max_from: Height,
+        reward_24h: &impl ReadableVec<Height, R>,
+        hashrate: &impl ReadableVec<Height, Hashrate>,
         exit: &Exit,
-    ) -> Result<()> {
+    ) -> Result<()>
+    where
+        R: VecValue + Into<f64>,
+    {
+        self.value.height.compute_transform2(
+            max_from,
+            reward_24h,
+            hashrate,
+            |(_, reward, hashrate, ..)| {
+                T::from(reward.into() / (f64::from(hashrate) / ONE_PETA_HASH))
+            },
+            exit,
+        )?;
         self.atl
             .height
             .compute_all_time_low::<T>(max_from, &self.value.height, exit)?;

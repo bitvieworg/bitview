@@ -102,31 +102,10 @@ impl PoolVecs {
         network: &Windows<&impl ReadableCloneableVec<Height, Hashrate>>,
     ) -> Self {
         let name = |suffix: &str| format!("{}_{suffix}", series_prefix(slug));
-        let blocks = PoolCumulativeVec::<Count>::new(
-            &name("block_count_cumulative_source"),
-            slug,
-            Column::Blocks,
-            pool_heights.clone(),
-        );
-        let amount_sources = |id: &str, sats: Column, cents: Column| {
-            (
-                PoolCumulativeVec::<Sats>::new(
-                    &name(&format!("{id}_cumulative_sats_source")),
-                    slug,
-                    sats,
-                    pool_heights.clone(),
-                ),
-                PoolCumulativeVec::<Cents>::new(
-                    &name(&format!("{id}_cumulative_cents_source")),
-                    slug,
-                    cents,
-                    pool_heights.clone(),
-                ),
-            )
-        };
-        let (coinbase_sats, coinbase_cents) =
-            amount_sources("coinbase", Column::CoinbaseSats, Column::CoinbaseCents);
-        let (fee_sats, fee_cents) = amount_sources("fees", Column::FeeSats, Column::FeeCents);
+        let blocks = PoolCumulativeVec::<Count>::new(slug, None, pool_heights);
+        let sats = |column| PoolCumulativeVec::<Sats>::new(slug, Some(column), pool_heights);
+        let cents = |column| PoolCumulativeVec::<Cents>::new(slug, Some(column), pool_heights);
+        let (fee_sats, fee_cents) = (sats(Column::FeeSats), cents(Column::FeeCents));
         let amount =
             |id: &str, sats: &PoolCumulativeVec<Sats>, cents: &PoolCumulativeVec<Cents>| {
                 let name = name(id);
@@ -148,28 +127,19 @@ impl PoolVecs {
                     ),
                 }
             };
-        let count = |id: &str, column: Column| {
+        let count = |id: &str, source: &PoolCumulativeVec<Count>| {
             LazyCumulativeRolling::from_cumulative_source(
                 &name(id),
                 version,
-                &PoolCumulativeVec::<Count>::new(
-                    &name(&format!("{id}_cumulative_source")),
-                    slug,
-                    column,
-                    pool_heights.clone(),
-                ),
+                source,
                 window_starts,
                 mappings,
             )
         };
-
-        let block_count = LazyCumulativeRolling::from_cumulative_source(
-            &name("block_count"),
-            version,
-            &blocks,
-            window_starts,
-            mappings,
-        );
+        let column_count = |id: &str, column| {
+            count(id, &PoolCumulativeVec::new(slug, Some(column), pool_heights))
+        };
+        let block_count = count("block_count", &blocks);
 
         let share_name = name("block_share");
         let block_share = BlockShare {
@@ -280,21 +250,25 @@ impl PoolVecs {
         Self {
             block_count,
             block_share,
-            coinbase: amount("coinbase", &coinbase_sats, &coinbase_cents),
+            coinbase: amount(
+                "coinbase",
+                &sats(Column::CoinbaseSats),
+                &cents(Column::CoinbaseCents),
+            ),
             fees: PoolFees {
                 total: amount("fees", &fee_sats, &fee_cents),
                 avg: fees_avg,
             },
-            empty_block_count: count("empty_block_count", Column::EmptyBlocks),
-            bip54_coinbase_locktime_block_count: count(
+            empty_block_count: column_count("empty_block_count", Column::EmptyBlocks),
+            bip54_coinbase_locktime_block_count: column_count(
                 "bip54_coinbase_locktime_block_count",
                 Column::Bip54LocktimeBlocks,
             ),
-            nonzero_coinbase_locktime_block_count: count(
+            nonzero_coinbase_locktime_block_count: column_count(
                 "nonzero_coinbase_locktime_block_count",
                 Column::NonzeroLocktimeBlocks,
             ),
-            fee_rate_under_0p1_sat_vb_tx_count: count(
+            fee_rate_under_0p1_sat_vb_tx_count: column_count(
                 "fee_rate_under_0p1_sat_vb_tx_count",
                 Column::Under0p1SatVbTxs,
             ),

@@ -13,7 +13,6 @@ mod interval;
 mod version_signals;
 
 pub use dependencies::Dependencies;
-pub use difficulty::Vecs as DifficultyVecs;
 pub use extra_nonce::read as read_extra_nonce;
 pub use has::HasBlocks;
 
@@ -29,6 +28,7 @@ use vecdb::{Database, Rw, StorageMode};
 
 use block_rolling::BlockRolling;
 use counts::CoinbaseLocktime;
+use difficulty::Vecs as DifficultyVecs;
 use fullness::Fullness;
 use halving::Vecs as HalvingVecs;
 use interval::Vecs as IntervalVecs;
