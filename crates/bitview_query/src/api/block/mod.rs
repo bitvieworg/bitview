@@ -9,6 +9,7 @@ use crate::{Error, Query, Result};
 mod coinbase;
 mod header;
 pub mod info;
+mod notes;
 mod payments;
 pub mod range;
 pub mod range_v1;

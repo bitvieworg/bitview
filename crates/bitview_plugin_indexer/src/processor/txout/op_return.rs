@@ -12,11 +12,14 @@ pub struct Facts {
 /// earlier `OP_RETURN OP_13` output is no Runestone.
 const FIRST_RUNE_HEIGHT: Height = Height::new(840_000);
 
+/// Whether an `OP_RETURN` output of block `height` is a note of the Runes protocol (a Runestone): `OP_13` comes next.
+pub fn is_rune(script: &Script, height: Height) -> bool {
+    height >= FIRST_RUNE_HEIGHT && script.as_bytes().get(1) == Some(&OP_PUSHNUM_13.to_u8())
+}
+
 pub fn analyze(script: &Script, height: Height) -> Facts {
     let data = &script.as_bytes()[1..];
-    let kind = if height >= FIRST_RUNE_HEIGHT
-        && data.first().copied() == Some(OP_PUSHNUM_13.to_u8())
-    {
+    let kind = if is_rune(script, height) {
         OpReturnKind::Runes
     } else {
         classify(data, first_push(script))

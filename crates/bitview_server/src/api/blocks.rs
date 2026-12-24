@@ -7,7 +7,7 @@ use axum::{
 };
 use bitview_query::{Error as QueryError, Query, ResolvedBlocks, Result as QueryResult};
 use bitview_api::{
-    BlockInfo, BlockInfoV1, BlockSent, BlockStatus, BlockTimestamp, BlockTxIndex, BlockTxSummary, ChainTip,
+    BlockInfo, BlockInfoV1, BlockNotes, BlockSent, BlockStatus, BlockTimestamp, BlockTxIndex, BlockTxSummary, ChainTip,
 };
 use bitview_primitives::{BlockHash, Height, Hex, Timestamp, Transaction, Txid};
 use schemars::JsonSchema;
@@ -94,6 +94,7 @@ impl BlockForm {
     const TXS: Self = Self::new("txs", Answer::settled);
     const SUMMARY: Self = Self::new("summary", Answer::settled);
     const SENT: Self = Self::new("sent", Answer::settled);
+    const NOTES: Self = Self::new("notes", Answer::settled);
 
     const fn new(name: &'static str, settle: Settle) -> Self {
         Self { name, settle }
@@ -317,6 +318,22 @@ pub(super) fn add_routes(router: ApiRouter<AppState>) -> ApiRouter<AppState> {
                 transaction spent from, `OP_RETURN` outputs left out. Change to a new address counts too, as the chain doesn't \
                 tell it from a payment.")
             .json_response::<BlockSent>().not_modified().not_found(),
+    )).api_route("/api/block/{hash}/notes", get_with(
+        async |headers: HeaderMap, Path(path): Path<BlockHashParam>, _: Empty, RequestState(state): RequestState| {
+            state.respond_block(
+                &headers, state.chain(), path.hash, BlockForm::NOTES, None,
+                |q, block| Content::json(&block.anchor_notes(q)?),
+            ).await
+        },
+        |op| op.id("get_block_notes").tag(tags::BLOCKS).summary("A block's notes by kind")
+            .description("How many of a block's transactions carry a note, data written in an `OP_RETURN` output, and how many \
+                of each kind: asking for one more of a token of the Runes protocol, other Runes notes, words, other text, and \
+                the rest. Counts only: what a note says isn't given, nor which transaction carries it. The coinbase is left \
+                out.\n\n\
+                Each kind is told by a rule on the bytes, not by a guess of what they are for: an order to an exchange, or \
+                a note of another token protocol, is among the words, the text or the rest. The formats of single protocols \
+                are counted by block in the `op_return_*` series.")
+            .json_response::<BlockNotes>().not_modified().not_found(),
     )).api_route("/api/block/{hash}/header", get_with(
         async |headers: HeaderMap, Path(path): Path<BlockHashParam>, _: Empty, RequestState(state): RequestState| {
             state.respond_block(

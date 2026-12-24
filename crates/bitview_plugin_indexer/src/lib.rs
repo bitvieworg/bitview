@@ -68,7 +68,10 @@ pub use confirmed::{
 };
 pub use constants::{genesis_output, overwritten_output};
 pub use has::HasIndexer;
-pub use processor::{transaction::analysis::policy::FIRST_V29_POLICY_HEIGHT, txout::is_unspendable};
+pub use processor::{
+    transaction::analysis::policy::FIRST_V29_POLICY_HEIGHT,
+    txout::{is_unspendable, op_return::is_rune},
+};
 
 pub use safe_lengths::SafeLengths;
 pub use stores::UtxoKey;
