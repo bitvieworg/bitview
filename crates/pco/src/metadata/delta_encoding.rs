@@ -9,18 +9,11 @@ use std::io::Write;
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 #[non_exhaustive]
 pub struct DeltaLookbackConfig {
-  /// The log2 of the number of latents explicitly stored in page metadata
-  /// to prepopulate the lookback window.
-  pub(crate) state_n_log: Bitlen,
   /// The log2 of the maximum possible lookback.
   pub(crate) window_n_log: Bitlen,
 }
 
 impl DeltaLookbackConfig {
-  pub(crate) fn state_n(&self) -> usize {
-    1 << self.state_n_log
-  }
-
   pub(crate) fn window_n(&self) -> usize {
     1 << self.window_n_log
   }
@@ -31,7 +24,7 @@ impl DeltaLookbackConfig {
 pub enum LatentVarDeltaEncoding {
   NoOp,
   Consecutive(usize),
-  Lookback(DeltaLookbackConfig),
+  Lookback,
 }
 
 impl LatentVarDeltaEncoding {
@@ -39,7 +32,7 @@ impl LatentVarDeltaEncoding {
     match self {
       Self::NoOp => 0,
       Self::Consecutive(order) => *order,
-      Self::Lookback(config) => 1 << config.state_n_log,
+      Self::Lookback => 1,
     }
   }
 }
@@ -106,17 +99,14 @@ impl DeltaEncoding {
             window_n_log, MAX_DELTA_LOOKBACK_WINDOW_N_LOG,
           )));
         }
-        if state_n_log > window_n_log {
+        if state_n_log > 0 {
           return Err(PcoError::corruption(format!(
-            "LZ delta encoding state size log exceeded window size log: {} vs {}",
-            state_n_log, window_n_log
+            "LZ delta encoding has 2^{} starting values a page; only 1 is read",
+            state_n_log,
           )));
         }
         Self::Lookback {
-          config: DeltaLookbackConfig {
-            window_n_log,
-            state_n_log,
-          },
+          config: DeltaLookbackConfig { window_n_log },
           secondary_uses_delta: reader.read_bool(),
         }
       }
@@ -158,10 +148,8 @@ impl DeltaEncoding {
           config.window_n_log - 1,
           BITS_TO_ENCODE_DELTA_LOOKBACK_WINDOW_N_LOG,
         );
-        writer.write_bitlen(
-          config.state_n_log,
-          BITS_TO_ENCODE_DELTA_LOOKBACK_STATE_N_LOG,
-        );
+        // (The log2 of the starting values a page stores: always one value.)
+        writer.write_bitlen(0, BITS_TO_ENCODE_DELTA_LOOKBACK_STATE_N_LOG);
         writer.write_bool(*secondary_uses_delta);
       }
     }
@@ -197,16 +185,14 @@ impl DeltaEncoding {
         },
         LatentVarKey::Secondary,
       ) => LatentVarDeltaEncoding::NoOp,
-      (Self::Lookback { config, .. }, LatentVarKey::Primary) => {
-        LatentVarDeltaEncoding::Lookback(*config)
-      }
+      (Self::Lookback { .. }, LatentVarKey::Primary) => LatentVarDeltaEncoding::Lookback,
       (
         Self::Lookback {
-          config,
           secondary_uses_delta: true,
+          ..
         },
         LatentVarKey::Secondary,
-      ) => LatentVarDeltaEncoding::Lookback(*config),
+      ) => LatentVarDeltaEncoding::Lookback,
       (
         Self::Lookback {
           secondary_uses_delta: false,

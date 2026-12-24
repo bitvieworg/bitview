@@ -429,12 +429,9 @@ fn choose_auto_delta_encoding_typed<L: Latent>(
     work.clear();
     work.extend_from_slice(&sample);
     let mut delta_latents = delta::choose_lookbacks(config, work);
-    delta::encode_lookback_deltas_in_place(config, &delta_latents, work);
+    delta::encode_lookback_deltas_in_place(&delta_latents, work);
     let (dm, dpm, db) = estimate_var_cost(&mut delta_latents, unoptimized_bins_log, 0);
-    let state_n = config.state_n();
-    let stored_start = min(state_n, sample_n);
-    let (pm_bits, ppm_bits, pb_bits) =
-      estimate_var_cost(&mut work[stored_start..], unoptimized_bins_log, state_n);
+    let (pm_bits, ppm_bits, pb_bits) = estimate_var_cost(&mut work[1..], unoptimized_bins_log, 1);
     let lookback_cost =
       combine_sample_cost(dm + pm_bits, dpm + ppm_bits, db + pb_bits) + lookback_penalty;
     if lookback_cost < best_cost {
@@ -839,8 +836,8 @@ impl ChunkCompressor {
         let dissected = scratch.dissected_for(key);
         // SAFETY: `writer` has a zeroed buffer of at least `MAX_BATCH_LATENT_VAR_SIZE` (2,569 B).
         // Across up to 3 latent vars, the page header writes at most
-        // `MAX_CONSECUTIVE_DELTA_ORDER` (7) 8-byte states for Consecutive or 1 state for Lookback
-        // (`delta::new_lookback` always emits `state_n_log = 0`), plus `ANS_INTERLEAVING` (4)
+        // `MAX_CONSECUTIVE_DELTA_ORDER` (7) 8-byte states for Consecutive or 1 state for Lookback,
+        // plus `ANS_INTERLEAVING` (4)
         // `MAX_ANS_BITS`-bit (14-bit) ANS states per var (<= 189 B + `OVERSHOOT_PADDING`).
         unsafe {
           page_info_var.delta_state.write_uncompressed_to(&mut writer);

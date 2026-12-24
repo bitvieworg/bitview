@@ -40,7 +40,6 @@ pub fn new_lookback(n: usize) -> DeltaEncoding {
         ENCODING_LOOKBACK_MIN_WINDOW_N_LOG,
         ENCODING_LOOKBACK_MAX_WINDOW_N_LOG,
       ),
-      state_n_log: 0,
     },
     secondary_uses_delta: false,
   }
@@ -53,12 +52,8 @@ pub fn choose_lookbacks<L: Latent>(
   lookback::choose_lookbacks(config, latents)
 }
 
-pub fn encode_lookback_deltas_in_place<L: Latent>(
-  config: DeltaLookbackConfig,
-  lookbacks: &[DeltaLookback],
-  latents: &mut [L],
-) {
-  lookback::encode_deltas_in_place(config, lookbacks, latents);
+pub fn encode_lookback_deltas_in_place<L: Latent>(lookbacks: &[DeltaLookback], latents: &mut [L]) {
+  lookback::encode_deltas_in_place(lookbacks, latents);
 }
 
 pub fn encode_consecutive_deltas_in_place<L: Latent>(order: usize, latents: &mut [L]) {
@@ -93,12 +88,12 @@ pub fn encode_in_place<L: Latent>(
   match delta_encoding {
     LatentVarDeltaEncoding::NoOp => vec![],
     LatentVarDeltaEncoding::Consecutive(order) => consecutive::encode_in_place(*order, latents),
-    LatentVarDeltaEncoding::Lookback(config) => {
+    LatentVarDeltaEncoding::Lookback => {
       let lookbacks = delta_latents
         .unwrap()
         .downcast_ref::<DeltaLookback>()
         .unwrap();
-      lookback::encode_in_place(*config, lookbacks, latents)
+      lookback::encode_in_place(lookbacks, latents)
     }
   }
 }
@@ -116,9 +111,8 @@ pub fn decode_in_place<L: Latent>(
       consecutive::decode_in_place(state, latents);
       Ok(())
     }
-    LatentVarDeltaEncoding::Lookback(config) => {
+    LatentVarDeltaEncoding::Lookback => {
       let has_oob_lookbacks = lookback::decode_in_place(
-        *config,
         delta_latents.unwrap().downcast::<DeltaLookback>().unwrap(),
         state_pos,
         state,

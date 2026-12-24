@@ -63,6 +63,10 @@ Upstream fixes kept small and local:
 - `delta/lookback.rs`: a page with lookbacks is undone in a buffer of the page's
   own length, not of twice the header's window (upstream's open #440 bounds it
   too), and a lookback before the page's start is rejected as corrupt.
+- `metadata/delta_encoding.rs`: a chunk whose pages store more than one
+  starting value for their lookbacks is rejected. The format allows it, no
+  encoder has written it, and the page's own buffer above gave wrong last
+  numbers for it.
 - `standalone/decompressor.rs`: `FileDecompressor::simple_decompress` is public
   so `with_max_prealloc` reaches a public entry point.
 - `chunk_latent_decompressor.rs`: a latent variable with one bin and no offset
