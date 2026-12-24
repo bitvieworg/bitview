@@ -255,9 +255,10 @@ export class Chart {
     (this.pointerX = event.clientX - box.left - this.left), (this.crosshair.y = event.clientY - box.top), (this.recrossing = true);
   }
 
-  /** Narrowed to their labels at the next frame: by themselves axes only widen. */
+  /** Narrowed to their labels, measured again, at the next frame: by themselves axes only widen. */
   fitAxes() {
     this.refit = true;
+    this.timeAxis.remeasure();
     this.invalidate(true);
   }
 

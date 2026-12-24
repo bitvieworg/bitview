@@ -960,8 +960,9 @@
       };
       const redraws = [onWidth($("up"), usage), onWidth($("cols"), funding)];
       document.body.classList.add("ready");
-      Promise.all([document.fonts.load('650 12px "Inter"'), document.fonts.load(`${DISPLAY_W} 20px ${DISPLAY}`)])
-        // (A face that failed to load is said in the console; the charts measure the fallback instead.)
+      Promise.all([document.fonts.load('650 12px "Inter"'), document.fonts.load(`${DISPLAY_W} 20px "Young Serif"`)])
+        // (A face that failed to load is said in the console; the charts measure the fallback instead. Each is asked for by its
+        // own name: Chromium gives up at once on a list whose fallback the machine lacks.)
         .catch((e) => console.error("sponsors: a chart font failed to load", e))
         .then(() => {
           for (const redraw of redraws) redraw();

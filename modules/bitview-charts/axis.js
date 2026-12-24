@@ -84,6 +84,11 @@ export class TimeAxis {
     this.halves = new Float64Array(8);
   }
 
+  /** Its labels' widths taken anew at the next draw: a web font in since the last one changes them under the same name. */
+  remeasure() {
+    this.#widthsFont = "";
+  }
+
   /** Half a label's width. @param {string} text */
   half(text) {
     let half = this.#widths.get(text);
