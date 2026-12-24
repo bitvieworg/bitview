@@ -10,7 +10,7 @@ use serde::{Deserialize, Serialize};
 
 use crate::{
     page_info::{Pages, explorer},
-    website,
+    website::{self, ORIGIN},
 };
 
 /// Where a page's card is made on demand: `/card` and the page's address.
@@ -52,7 +52,8 @@ struct PageRecipe {
 pub struct Card {
     /// What the page is finished with once drawn, a promise of card.js's `finish`.
     pub finish: String,
-    /// The release card of its app, served while no card can be made.
+    /// The address of its app's release card, asked for while no card can be made. At bitview.space, as in the pages:
+    /// the published crate is without them.
     pub stock: String,
     /// Whether its page is one of Explorer's places: any address of a kind, not one the site names.
     pub place: bool,
@@ -198,7 +199,7 @@ pub fn card(address: &str) -> Option<Card> {
     };
     Some(Card {
         finish: cards().finishes[name].clone(),
-        stock: format!("/assets/cards/{name}.jpg"),
+        stock: format!("{ORIGIN}/assets/cards/{name}.jpg"),
         place,
     })
 }
