@@ -12,7 +12,7 @@
 - Support: https://bitview.space/support/
 - Data and charts: CC BY 4.0; republishing charts or substantial data needs credit to "Bitview (bitview.space)", quoting a few numbers doesn't. Code: MIT.
 - Metrics: 34204
-- Operations: 127
+- Operations: 128
 
 For machine-readable tool construction, use [https://bitview.space/openapi.json](https://bitview.space/openapi.json).
 
@@ -1112,6 +1112,17 @@ Parameters:
 
 Returns: JSON `TxOutspend[]`
 
+#### GET `/api/tx/{txid}/progress`
+
+Where a payment stands
+
+Whether a payment waits, is in a block, was replaced or was dropped, and what that means for it: its place in the line, when it should be in a block, what a new version of it would have to pay, the block it is in, or what replaced it. `minutes` is a range first, `early` to `late`, then the `likely` time. It is given for the next three blocks only (`position.block` 0 to 2): further back there is just the place. Of 21,000 payments first seen from 4 to 17 December 2026, 78% were given a time, and 88% of those were in a block within it; most of the rest came later or never. The other 22% stood further back, or their range was over 6 hours wide. Those days held no jam. None is given either until the server has followed the mempool for an hour. `fee` and the amounts in `bump` are whole fees in sats, not rates: over `vsize` they are sat/vB. Only whoever sent the payment can make a new version. The chain comes first: a payment replaced in the mempool but mined after all is `mined`. One this server hasn't seen yet, or no longer remembers, is `unknown`: it remembers a payment for an hour after it left the mempool, and a replaced one for a day after its last version did.
+
+Parameters:
+- `txid` (path, Txid, required)
+
+Returns: JSON `TxProgress`
+
 #### GET `/api/tx/{txid}/raw`
 
 Transaction raw
@@ -2022,6 +2033,12 @@ Returns: JSON `BlindbitUtxo[]`
 - `end`: `integer` (required) — The number after the last transaction's
 - `txs`: `Transaction[]` (required) — Oldest first
 
+### `LandingMinutes`
+
+- `early`: `integer` (required) — The earliest that is likely: 0 when the next block can take it
+- `late`: `integer` (required) — The latest that is likely: one in ten comes later, or never
+- `likely`: `integer` (required) — The middle: about as likely sooner as later, but more often later at the lowest rates
+
 ### `Limit`
 
 `integer`
@@ -2084,6 +2101,12 @@ Returns: JSON `BlindbitUtxo[]`
 - `vsize`: `VSize` (required) — Total virtual size of all transactions in the mempool (vbytes), sigop-adjusted as Bitcoin Core's `getmempoolinfo` `bytes` and every fee rate measure it
 - `total_fee`: `Sats` (required) — Total fees of all transactions in the mempool (satoshis)
 - `fee_histogram`: `number[][]` (required) — Fee histogram as Esplora bins it: `[[fee_rate, vsize], ...]` by descending fee rate, each entry the vsize of the transactions paying from its fee rate up to the previous entry's, a bin closing at the first fee rate change past 50,000 vB
+
+### `MempoolPosition`
+
+- `block`: `integer` (required) — Its projected block, 0 the next one, as `/api/v1/fees/mempool-blocks` lists them. That list's last entry can hold more than a block: the count goes on through it, one more for each block's worth of room ahead there, so it is an estimate from that entry on.
+- `vsize_ahead`: `VSize` (required) — Room taken ahead of it, from the front of the line (vbytes)
+- `count_ahead`: `integer` (required) — Number of transactions ahead of it
 
 ### `MempoolTxSummary`
 
@@ -2432,6 +2455,17 @@ Returns: JSON `BlindbitUtxo[]`
 - `conflict`: `boolean` (required)
 - `accelerated`: `boolean` (required)
 
+### `TxBlock`
+
+- `height`: `Height` (required)
+- `hash`: `BlockHash` (required)
+- `time`: `Timestamp` (required) — Its header's time
+
+### `TxBump`
+
+- `least`: `Sats` (required) — The least this server's node would take it for in place of this one (sats): more than this one and every payment that spends from it pay together, since all of them go. Other nodes can ask for more.
+- `next_block`: `Sats | null` — What would put it three tenths of a block from the front of the line as the mempool stands now (sats). That is no promise of the next block: of the payments that stood that far forward, about 7 in 10 got it, since dearer ones keep coming until it is found. It pays for parents that wait and pay too little, and is never under `least`. Null when it is that far forward already.
+
 ### `TxIn`
 
 - `txid`: `Txid` (required) — Transaction ID of the output being spent
@@ -2463,6 +2497,27 @@ Returns: JSON `BlindbitUtxo[]`
 - `txid`: `Txid | null` — Transaction ID of the spending transaction (only present if spent)
 - `vin`: `Vin | null` — Input index in the spending transaction (only present if spent)
 - `status`: `TxStatus | null` — Status of the spending transaction (only present if spent)
+
+### `TxProgress`
+
+- `state`: `TxState` (required)
+- `first_seen`: `Timestamp | null` — When this server's node first saw it waiting: null once that is no longer remembered.
+- `position`: `MempoolPosition | null` — Its place in the line, while it waits. Null for the moment between a new block and the mempool following it, and so are `minutes`, `fee`, `vsize` and `bump`.
+- `minutes`: `LandingMinutes | null` — When it should be in a block, counted from now, while it waits in the next three blocks' worth of the line (`position.block` 0 to 2). Null further back, where a time is wrong too often, and when `early` and `late` would be over 6 hours apart: it may take hours or days. Null too until this server has followed the mempool for an hour without a gap of 5 minutes, and once its node hasn't answered for that long.
+- `fee`: `Sats | null` — What it pays now, in all, while it waits (sats, not a rate)
+- `vsize`: `VSize | null` — Its size, while it waits (vbytes): an amount in sats over it is a rate in sat/vB
+- `bump`: `TxBump | null` — What a new version of it would have to pay in place of `fee`, while it waits. Only whoever sent it can make one, not whoever is to receive it. Null when that can't be told: the server's operator ranks it, or one it waits with, by other than its fee.
+- `block`: `TxBlock | null` — The block that holds it, once mined.
+- `replaced_by`: `TxReplacement | null` — What took its place, once replaced: the last version, when that one was replaced too.
+
+### `TxReplacement`
+
+- `txid`: `Txid` (required)
+- `state`: `TxState` (required)
+
+### `TxState`
+
+`waiting | mined | replaced | dropped | unknown`
 
 ### `TxStatus`
 

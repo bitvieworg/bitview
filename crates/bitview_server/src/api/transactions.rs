@@ -12,7 +12,7 @@ use bitview_query::{
     KIND_TXS_PER_REQUEST, Query, RepresentationId, ResolvedConfirmedTx, ResolvedTransaction,
     Result as QueryResult,
 };
-use bitview_api::{KindTxs, MerkleProof, RbfResponse};
+use bitview_api::{KindTxs, MerkleProof, RbfResponse, TxProgress};
 use bitview_primitives::{Hex, Timestamp, Transaction, TxIndex, TxStatus, Txid, Vout};
 use bitview_api::{Cpfp, TxOutspend};
 use schemars::JsonSchema;
@@ -244,6 +244,16 @@ pub(super) fn add_routes(router: ApiRouter<AppState>) -> ApiRouter<AppState> {
         |op| op.id("get_tx_outspends").tag(tags::TRANSACTIONS).summary("All output spend statuses")
             .description("Whether each of a transaction's outputs has been spent and, if so, by which transaction, in output order.\n\n*[Mempool.space docs](https://mempool.space/docs/api/rest#get-transaction-outspends)*")
             .json_response::<Vec<TxOutspend>>().not_modified().not_found(),
+    )).api_route("/api/tx/{txid}/progress", get_with(
+        async |headers: HeaderMap, Path(param): Path<TxidParam>, _: Empty, RequestState(state): RequestState| {
+            state.respond(&headers, state.chain(), move |q| {
+                let (progress, settled) = q.transaction_progress(&param.txid)?;
+                Ok(Answer::built(Content::json(&progress)?).settled(settled))
+            }).await
+        },
+        |op| op.id("get_transaction_progress").tag(tags::TRANSACTIONS).summary("Where a payment stands")
+            .description("Whether a payment waits, is in a block, was replaced or was dropped, and what that means for it: its place in the line, when it should be in a block, what a new version of it would have to pay, the block it is in, or what replaced it.\n\n`minutes` is a range first, `early` to `late`, then the `likely` time. It is given for the next three blocks only (`position.block` 0 to 2): further back there is just the place. Of 21,000 payments first seen from 4 to 17 December 2026, 78% were given a time, and 88% of those were in a block within it; most of the rest came later or never. The other 22% stood further back, or their range was over 6 hours wide. Those days held no jam. None is given either until the server has followed the mempool for an hour.\n\n`fee` and the amounts in `bump` are whole fees in sats, not rates: over `vsize` they are sat/vB. Only whoever sent the payment can make a new version.\n\nThe chain comes first: a payment replaced in the mempool but mined after all is `mined`. One this server hasn't seen yet, or no longer remembers, is `unknown`: it remembers a payment for an hour after it left the mempool, and a replaced one for a day after its last version did.")
+            .json_response::<TxProgress>().not_modified(),
     )).api_route("/api/tx/{txid}/raw", get_with(
         async |headers: HeaderMap, Path(param): Path<TxidParam>, _: Empty, RequestState(state): RequestState| {
             state.respond_transaction(

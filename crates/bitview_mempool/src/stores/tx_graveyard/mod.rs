@@ -37,7 +37,7 @@ use std::{
     hash::RandomState,
 };
 
-use bitview_primitives::{BlockHash, FeeRate, Txid};
+use bitview_primitives::{BlockHash, FeeRate, Timestamp, Txid};
 use smallvec::SmallVec;
 
 mod eviction;
@@ -108,6 +108,24 @@ impl TxGraveyard {
         self.confirmed_at
     }
 
+    /// When the pool was last looked at, and since when it was with no gap over `gap` seconds, as
+    /// far as what left it tells: something leaves a busy pool every few seconds, so a longer
+    /// silence reads as a gap.
+    pub fn followed(&self, gap: u32) -> Option<(Timestamp, Timestamp)> {
+        let last = self.confirmed_at?.timestamp();
+        let mut left: Vec<_> = self
+            .tombstones
+            .iter()
+            .map(|(_, tomb)| tomb.removed_at.timestamp())
+            .collect();
+        left.sort_unstable();
+        let mut since = last;
+        while let Some(at) = left.pop().filter(|at| since.saturating_sub(**at) <= gap) {
+            since = since.min(at);
+        }
+        Some((last, since))
+    }
+
     /// Sets the confirmed tip and its time as read back from disk.
     fn restore_confirmed_tip(&mut self, tip: BlockHash, at: Moment) {
         self.confirmed_tip = Some(tip);
@@ -146,6 +164,14 @@ impl TxGraveyard {
     pub fn get_unreplaced(&self, txid: &Txid) -> Option<&TxTombstone> {
         let tomb = self.tombstones.get(txid)?;
         tomb.replaced_by().is_none().then_some(tomb)
+    }
+
+    /// The transactions blocks took, while they are remembered: an hour at least.
+    pub fn mined(&self) -> impl Iterator<Item = &TxTombstone> {
+        self.tombstones
+            .iter()
+            .map(|(_, tombstone)| tombstone)
+            .filter(|tombstone| matches!(tombstone.removal, TxRemoval::Mined))
     }
 
     /// The tombstones `replacer` directly replaced, oldest first.

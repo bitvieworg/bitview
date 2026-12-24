@@ -101,6 +101,7 @@ fn pool(n: usize) -> Vec<SnapTx> {
                 size: 0,
                 sigops,
                 chunk_rate: FeeRate::default(),
+                first_seen: Timestamp::ZERO,
                 parents,
                 children: SmallVec::new(),
             }
@@ -345,7 +346,7 @@ fn pending_views_settle_what_newer_blocks_mined_or_conflicted() {
         .ancestry
         .follow(tip, &[Block::unread(hash(4)), tip_block]);
     let mut publish = |state: &State, previous: &ReadOnlyState| {
-        rebuilder.tick(state, FeeRate::default(), &[]);
+        rebuilder.tick(state, FeeRate::default(), FeeRate::default(), &[]);
         previous
             .updated(state, tip, rebuilder.snapshot().clone(), |_| None)
             .expect("published")
@@ -670,6 +671,7 @@ fn snapshot(blocks: &[&[&Arc<Transaction>]], later: usize) -> Arc<Snapshot> {
                         size: tx.total_size as u64,
                         sigops: tx.total_sigop_cost,
                         chunk_rate: rate,
+                        first_seen: Timestamp::ZERO,
                         parents: SmallVec::new(),
                         children: SmallVec::new(),
                     });

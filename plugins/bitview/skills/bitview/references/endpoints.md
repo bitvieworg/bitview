@@ -109,6 +109,7 @@ Base URL: https://bitview.space. Every operation, with its query parameters (`*`
 - `GET /api/tx/{txid}/merkle-proof` Transaction merkle proof
 - `GET /api/tx/{txid}/outspend/{vout}` Output spend status
 - `GET /api/tx/{txid}/outspends` All output spend statuses
+- `GET /api/tx/{txid}/progress` Where a payment stands
 - `GET /api/tx/{txid}/raw` Transaction raw
 - `GET /api/tx/{txid}/status` Transaction status
 - `GET /api/v1/transaction-times` Transaction first-seen times. Query: `txId[]`*

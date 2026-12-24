@@ -93,6 +93,12 @@ TxVersionRaw = int
 # those exact signed 32-bit Bitcoin transaction versions; 255 represents every
 # other version.
 TxVersion = int
+# `waiting`: in the mempool. `mined`: in a block of the chain. `replaced`: another payment spent
+# the same coins, or those of a payment this one spent from, and took its place in the mempool;
+# until that one is in a block, this one can still be mined instead. `dropped`: this server saw it
+# leave the mempool with neither a replacement nor a block; it may still wait on other nodes.
+# `unknown`: not seen here yet, or no longer remembered.
+TxState = Literal["waiting", "mined", "replaced", "dropped", "unknown"]
 # Index of a transaction output.
 TxOutIndex = int
 # Chain-wide transaction index (0 = the genesis coinbase). For an
@@ -375,6 +381,28 @@ class Deployment(TypedDict):
     activation_height: Optional[int]
     source: str
 
+class MempoolPosition(TypedDict):
+    """
+    Where a waiting transaction stands in the mempool's line, the order the projected blocks take
+    it in: exact in the projected blocks, by rank only past them. Transactions that pay for one
+    another (CPFP) and are mined together hold one place: what is ahead of one is ahead of them all.
+
+    Attributes:
+        block: Its projected block, 0 the next one, as `/api/v1/fees/mempool-blocks` lists them. That list's last entry can hold more than a block: the count goes on through it, one more for each block's worth of room ahead there, so it is an estimate from that entry on.
+        vsize_ahead: Room taken ahead of it, from the front of the line (vbytes)
+        count_ahead: Number of transactions ahead of it
+    """
+    block: int
+    vsize_ahead: VSize
+    count_ahead: int
+
+class TxReplacement(TypedDict):
+    """
+    What took a payment's place, and where that one stands.
+    """
+    txid: Txid
+    state: TxState
+
 class OutPoint(TypedDict):
     """
     The output a transaction input spends: its transaction index and output position, written as
@@ -456,6 +484,20 @@ class DetailedSeriesCount(TypedDict):
     lazy: int
     stored: int
     by_db: dict[str, SeriesCount]
+
+class _TxBumpRequired(TypedDict):
+    least: Sats
+
+class TxBump(_TxBumpRequired, total=False):
+    """
+    What a new version of a waiting payment would have to pay, in all (sats, not a rate), spending
+    the same coins and as big as this one, give or take what signing anew changes (2% allowed for it).
+
+    Attributes:
+        least: The least this server's node would take it for in place of this one (sats): more than this one and every payment that spends from it pay together, since all of them go. Other nodes can ask for more.
+        next_block: What would put it three tenths of a block from the front of the line as the mempool stands now (sats). That is no promise of the next block: of the payments that stood that far forward, about 7 in 10 got it, since dearer ones keep coming until it is found. It pays for parents that wait and pay too little, and is never under `least`. Null when it is that far forward already.
+    """
+    next_block: Optional[Sats]
 
 class _MempoolTxSummaryRequired(TypedDict):
     txid: Txid
@@ -702,6 +744,19 @@ class Logs(TypedDict):
     started_unix_ms: int
     lines: List[LogLine]
     next: str
+
+class LandingMinutes(TypedDict):
+    """
+    Minutes from now until a waiting payment is in a block.
+
+    Attributes:
+        early: The earliest that is likely: 0 when the next block can take it
+        late: The latest that is likely: one in ten comes later, or never
+        likely: The middle: about as likely sooner as later, but more often later at the lowest rates
+    """
+    early: int
+    late: int
+    likely: int
 
 class SyncStatus(TypedDict):
     """
@@ -1383,6 +1438,44 @@ class TxOutspend(_TxOutspendRequired, total=False):
     txid: Optional[Txid]
     vin: Optional[Vin]
     status: Optional[TxStatus]
+
+class TxBlock(TypedDict):
+    """
+    The block that holds a transaction.
+
+    Attributes:
+        time: Its header's time
+    """
+    height: Height
+    hash: BlockHash
+    time: Timestamp
+
+class _TxProgressRequired(TypedDict):
+    state: TxState
+
+class TxProgress(_TxProgressRequired, total=False):
+    """
+    Where a payment stands. Every field is always there, null where it says nothing of the state or
+    can't be told.
+
+    Attributes:
+        first_seen: When this server's node first saw it waiting: null once that is no longer remembered.
+        position: Its place in the line, while it waits. Null for the moment between a new block and the mempool following it, and so are `minutes`, `fee`, `vsize` and `bump`.
+        minutes: When it should be in a block, counted from now, while it waits in the next three blocks' worth of the line (`position.block` 0 to 2). Null further back, where a time is wrong too often, and when `early` and `late` would be over 6 hours apart: it may take hours or days. Null too until this server has followed the mempool for an hour without a gap of 5 minutes, and once its node hasn't answered for that long.
+        fee: What it pays now, in all, while it waits (sats, not a rate)
+        vsize: Its size, while it waits (vbytes): an amount in sats over it is a rate in sat/vB
+        bump: What a new version of it would have to pay in place of `fee`, while it waits. Only whoever sent it can make one, not whoever is to receive it. Null when that can't be told: the server's operator ranks it, or one it waits with, by other than its fee.
+        block: The block that holds it, once mined.
+        replaced_by: What took its place, once replaced: the last version, when that one was replaced too.
+    """
+    first_seen: Optional[Timestamp]
+    position: Optional[MempoolPosition]
+    minutes: Optional[LandingMinutes]
+    fee: Optional[Sats]
+    vsize: Optional[VSize]
+    bump: Optional[TxBump]
+    block: Optional[TxBlock]
+    replaced_by: Optional[TxReplacement]
 
 class OraclePayments(TypedDict):
     """
@@ -8325,6 +8418,20 @@ class BitviewClient(BitviewClientBase):
 
         Endpoint: `GET /api/tx/{txid}/outspends`"""
         return self.get_json(f'/api/tx/{_segment(txid)}/outspends')
+
+    def get_transaction_progress(self, txid: Txid) -> TxProgress:
+        """Where a payment stands.
+
+        Whether a payment waits, is in a block, was replaced or was dropped, and what that means for it: its place in the line, when it should be in a block, what a new version of it would have to pay, the block it is in, or what replaced it.
+
+        `minutes` is a range first, `early` to `late`, then the `likely` time. It is given for the next three blocks only (`position.block` 0 to 2): further back there is just the place. Of 21,000 payments first seen from 4 to 17 December 2026, 78% were given a time, and 88% of those were in a block within it; most of the rest came later or never. The other 22% stood further back, or their range was over 6 hours wide. Those days held no jam. None is given either until the server has followed the mempool for an hour.
+
+        `fee` and the amounts in `bump` are whole fees in sats, not rates: over `vsize` they are sat/vB. Only whoever sent the payment can make a new version.
+
+        The chain comes first: a payment replaced in the mempool but mined after all is `mined`. One this server hasn't seen yet, or no longer remembers, is `unknown`: it remembers a payment for an hour after it left the mempool, and a replaced one for a day after its last version did.
+
+        Endpoint: `GET /api/tx/{txid}/progress`"""
+        return self.get_json(f'/api/tx/{_segment(txid)}/progress')
 
     def get_tx_raw(self, txid: Txid) -> bytes:
         """Transaction raw.

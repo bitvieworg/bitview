@@ -1014,6 +1014,14 @@
  * @property {Transaction[]} txs - Oldest first
  */
 /**
+ * Minutes from now until a waiting payment is in a block.
+ *
+ * @typedef {Object} LandingMinutes
+ * @property {number} early - The earliest that is likely: 0 when the next block can take it
+ * @property {number} late - The latest that is likely: one in ten comes later, or never
+ * @property {number} likely - The middle: about as likely sooner as later, but more often later at the lowest rates
+ */
+/**
  * Maximum number of results to return; each parameter states what omitting it means.
  *
  * @typedef {number} Limit
@@ -1120,6 +1128,18 @@
  * @property {number[][]} feeHistogram - Fee histogram as Esplora bins it: `[[fee_rate, vsize], ...]` by descending fee rate, each
  *   entry the vsize of the transactions paying from its fee rate up to the previous entry's,
  *   a bin closing at the first fee rate change past 50,000 vB
+ */
+/**
+ * Where a waiting transaction stands in the mempool's line, the order the projected blocks take
+ * it in: exact in the projected blocks, by rank only past them. Transactions that pay for one
+ * another (CPFP) and are mined together hold one place: what is ahead of one is ahead of them all.
+ *
+ * @typedef {Object} MempoolPosition
+ * @property {number} block - Its projected block, 0 the next one, as `/api/v1/fees/mempool-blocks` lists them. That
+ *   list's last entry can hold more than a block: the count goes on through it, one more for
+ *   each block's worth of room ahead there, so it is an estimate from that entry on.
+ * @property {VSize} vsizeAhead - Room taken ahead of it, from the front of the line (vbytes)
+ * @property {number} countAhead - Number of transactions ahead of it
  */
 /**
  * An unconfirmed transaction in esplora's light shape, as `/api/mempool/recent` and the projected
@@ -1778,6 +1798,28 @@
  * @property {boolean} accelerated
  */
 /**
+ * The block that holds a transaction.
+ *
+ * @typedef {Object} TxBlock
+ * @property {Height} height
+ * @property {BlockHash} hash
+ * @property {Timestamp} time - Its header's time
+ */
+/**
+ * What a new version of a waiting payment would have to pay, in all (sats, not a rate), spending
+ * the same coins and as big as this one, give or take what signing anew changes (2% allowed for it).
+ *
+ * @typedef {Object} TxBump
+ * @property {Sats} least - The least this server's node would take it for in place of this one (sats): more than this
+ *   one and every payment that spends from it pay together, since all of them go. Other nodes
+ *   can ask for more.
+ * @property {?Sats=} nextBlock - What would put it three tenths of a block from the front of the line as the mempool stands
+ *   now (sats). That is no promise of the next block: of the payments that stood that far
+ *   forward, about 7 in 10 got it, since dearer ones keep coming until it is found. It pays for
+ *   parents that wait and pay too little, and is never under `least`. Null when it is that far
+ *   forward already.
+ */
+/**
  * @typedef {Object} TxIn
  * @property {Txid} txid - Transaction ID of the output being spent
  * @property {Vout} vout - Output index being spent (coinbase: 4294967295)
@@ -1820,6 +1862,44 @@
  * @property {?Txid=} txid - Transaction ID of the spending transaction (only present if spent)
  * @property {?Vin=} vin - Input index in the spending transaction (only present if spent)
  * @property {?TxStatus=} status - Status of the spending transaction (only present if spent)
+ */
+/**
+ * Where a payment stands. Every field is always there, null where it says nothing of the state or
+ * can't be told.
+ *
+ * @typedef {Object} TxProgress
+ * @property {TxState} state
+ * @property {?Timestamp=} firstSeen - When this server's node first saw it waiting: null once that is no longer remembered.
+ * @property {?MempoolPosition=} position - Its place in the line, while it waits. Null for the moment between a new block and the
+ *   mempool following it, and so are `minutes`, `fee`, `vsize` and `bump`.
+ * @property {?LandingMinutes=} minutes - When it should be in a block, counted from now, while it waits in the next three blocks'
+ *   worth of the line (`position.block` 0 to 2). Null further back, where a time is wrong too
+ *   often, and when `early` and `late` would be over 6 hours apart: it may take hours or days.
+ *   Null too until this server has followed the mempool for an hour without a gap of 5 minutes,
+ *   and once its node hasn't answered for that long.
+ * @property {?Sats=} fee - What it pays now, in all, while it waits (sats, not a rate)
+ * @property {?VSize=} vsize - Its size, while it waits (vbytes): an amount in sats over it is a rate in sat/vB
+ * @property {?TxBump=} bump - What a new version of it would have to pay in place of `fee`, while it waits. Only whoever
+ *   sent it can make one, not whoever is to receive it. Null when that can't be told: the
+ *   server's operator ranks it, or one it waits with, by other than its fee.
+ * @property {?TxBlock=} block - The block that holds it, once mined.
+ * @property {?TxReplacement=} replacedBy - What took its place, once replaced: the last version, when that one was replaced too.
+ */
+/**
+ * What took a payment's place, and where that one stands.
+ *
+ * @typedef {Object} TxReplacement
+ * @property {Txid} txid
+ * @property {TxState} state
+ */
+/**
+ * `waiting`: in the mempool. `mined`: in a block of the chain. `replaced`: another payment spent
+ * the same coins, or those of a payment this one spent from, and took its place in the mempool;
+ * until that one is in a block, this one can still be mined instead. `dropped`: this server saw it
+ * leave the mempool with neither a replacement nor a block; it may still wait on other nodes.
+ * `unknown`: not seen here yet, or no longer remembered.
+ *
+ * @typedef {("waiting"|"mined"|"replaced"|"dropped"|"unknown")} TxState
  */
 /**
  * @typedef {Object} TxStatus
@@ -8467,7 +8547,7 @@ class BitviewClient extends BitviewClientBase {
   VERSION = "v2026.12.3";
 
   /** The client's content stamp: the SHA-256 of `core.js`, then this file with this value empty, so any other byte of either changes it. */
-  static HASH = "7954398bffaceb6c4f0759b075ac0342ae0bc0f6810c168999c9218c7958440a";
+  static HASH = "7e676458ea6a282b7f83463089a318ff860a6de42a836c471ba8f9f1f1bc82f9";
 
   INDEXES = /** @type {const} */ ([
     "minute10",
@@ -11643,6 +11723,32 @@ class BitviewClient extends BitviewClientBase {
    */
   async getTxOutspends(txid, { signal, onValue, cache, memCache } = {}) {
     const path = `/api/tx/${encodeURIComponent(txid)}/outspends`;
+    return this.getJson(path, { signal, onValue, cache, memCache });
+  }
+
+  /**
+   * Where a payment stands
+   *
+   * Whether a payment waits, is in a block, was replaced or was dropped, and what that means for it: its place in the line, when it should be in a block, what a new version of it would have to pay, the block it is in, or what replaced it.
+   *
+   * `minutes` is a range first, `early` to `late`, then the `likely` time. It is given for the next three blocks only (`position.block` 0 to 2): further back there is just the place. Of 21,000 payments first seen from 4 to 17 December 2026, 78% were given a time, and 88% of those were in a block within it; most of the rest came later or never. The other 22% stood further back, or their range was over 6 hours wide. Those days held no jam. None is given either until the server has followed the mempool for an hour.
+   *
+   * `fee` and the amounts in `bump` are whole fees in sats, not rates: over `vsize` they are sat/vB. Only whoever sent the payment can make a new version.
+   *
+   * The chain comes first: a payment replaced in the mempool but mined after all is `mined`. One this server hasn't seen yet, or no longer remembers, is `unknown`: it remembers a payment for an hour after it left the mempool, and a replaced one for a day after its last version did.
+   *
+   * Endpoint: `GET /api/tx/{txid}/progress`
+   *
+   * @param {Txid} txid
+   * @param {object} [options]
+   * @param {AbortSignal} [options.signal]
+   * @param {(value: Frozen<TxProgress>) => void} [options.onValue]
+   * @param {boolean} [options.cache]
+   * @param {boolean} [options.memCache]
+   * @returns {Promise<Frozen<TxProgress>>}
+   */
+  async getTransactionProgress(txid, { signal, onValue, cache, memCache } = {}) {
+    const path = `/api/tx/${encodeURIComponent(txid)}/progress`;
     return this.getJson(path, { signal, onValue, cache, memCache });
   }
 

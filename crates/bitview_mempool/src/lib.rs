@@ -14,7 +14,7 @@ use std::{collections::HashMap, path::PathBuf, sync::Arc, time::Instant};
 use arc_swap::ArcSwap;
 use bitview_exit::Exit;
 use bitview_rpc::Client;
-use bitview_primitives::{MempoolEntryInfo, Txid};
+use bitview_primitives::{MempoolEntryInfo, Timestamp, Txid};
 
 mod api;
 pub mod audit;
@@ -31,8 +31,8 @@ mod template;
 mod tests;
 
 pub use api::{
-    MempoolBlockSource, Mined, PendingUtxos, PendingView, Pooled, PublishedTx, RbfForTx, RbfNode,
-    ResolvedMempoolBlockDiff, Spends,
+    MempoolBlockSource, Mined, Outlook, PendingUtxos, PendingView, Pooled, PublishedTx, RbfForTx, RbfNode,
+    ResolvedMempoolBlockDiff, Spends, Standing,
 };
 pub use chain_waker::ChainWaker;
 pub use json::JsonBody;
@@ -90,6 +90,8 @@ pub struct Mempool {
     withheld: Option<bitview_primitives::BlockHash>,
     /// Stamp taken at the last successful tip bracket, including withheld observations.
     observed_at: Option<Instant>,
+    /// The same moment on the wall clock, which goes on while a machine sleeps.
+    observed_time: Timestamp,
     /// Debug builds' check of each published template against Core, once driven.
     #[cfg(debug_assertions)]
     checker: Option<template::Checker>,
@@ -99,13 +101,14 @@ pub struct Mempool {
 
 impl Mempool {
     pub fn new(client: &Client) -> Self {
+        let first = ReadOnlyState::default();
         Self {
             client: client.clone(),
             state: State::default(),
             rebuilder: Rebuilder::default(),
             read_only: ReadOnlyMempool {
-                current: Arc::new(ArcSwap::from_pointee(ReadOnlyState::default())),
-                observations: Arc::default(),
+                observations: first.observations.clone(),
+                current: Arc::new(ArcSwap::from_pointee(first)),
                 audits: Arc::default(),
             },
             unread_cycles: 0,
@@ -115,6 +118,7 @@ impl Mempool {
             chain: ChainWaker::default(),
             withheld: None,
             observed_at: None,
+            observed_time: Timestamp::default(),
             #[cfg(debug_assertions)]
             checker: None,
             last_save: None,
@@ -137,7 +141,12 @@ impl Mempool {
     pub fn keep_graveyard(&mut self, path: PathBuf, exit: &Exit) -> GraveyardSaver {
         let file = GraveyardFile::new(path);
         let (graveyard, pool) = file.load();
+        let followed = graveyard.followed(driver::GAP);
         self.state = State::restored(graveyard, pool);
+        if let Some((last, since)) = followed {
+            self.observed_time = last;
+            self.state.followed_since = since;
+        }
         self.last_save = Some((file.clone(), exit.clone()));
         GraveyardSaver {
             file,

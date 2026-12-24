@@ -8,7 +8,7 @@
 
 use bitview_cpfp::Cluster;
 use bitview_error::{Error, Result};
-use bitview_primitives::{CpfpClusterChunk, CpfpClusterTxIndex, Txid};
+use bitview_primitives::{CpfpClusterChunk, CpfpClusterTxIndex, Txid, Weight};
 use bitview_api::{CpfpEntry, CpfpInfo};
 use rustc_hash::{FxHashMap, FxHashSet};
 
@@ -49,6 +49,16 @@ impl Snapshot {
     /// From this snapshot's linearization of the seed's component: a request maps its chunks
     /// onto the members' order, never linearizing again.
     pub(crate) fn cpfp_info_at(&self, seed_idx: TxIndex) -> CpfpInfo {
+        let (graph, members, seed_local, chunks) = self.component(seed_idx);
+        self.cpfp_info_from(seed_idx, seed_local, &graph, &members, chunks, |_| true)
+    }
+
+    /// The seed's component: its graph, its members in the graph's order, the seed's place among
+    /// them, and its chunks as this snapshot linearized them.
+    pub(super) fn component(
+        &self,
+        seed_idx: TxIndex,
+    ) -> (Cluster, Vec<TxIndex>, CpfpClusterTxIndex, Vec<CpfpClusterChunk>) {
         let mut graph = Cluster::default();
         let members = cluster::load(&self.txs, &cluster::walk(&self.txs, seed_idx), &mut graph);
         let local: FxHashMap<TxIndex, u32> = members
@@ -56,7 +66,7 @@ impl Snapshot {
             .enumerate()
             .map(|(i, &m)| (m, i as u32))
             .collect();
-        let seed_local = local[&seed_idx];
+        let seed_local = CpfpClusterTxIndex::from(local[&seed_idx]);
         let chunks = self
             .chunks
             .component_chunks(self.chunk_of[seed_idx.as_usize()] as usize)
@@ -74,7 +84,7 @@ impl Snapshot {
                 }
             })
             .collect();
-        self.cpfp_info_from(seed_idx, seed_local, &graph, &members, chunks, |_| true)
+        (graph, members, seed_local, chunks)
     }
 
     /// [`Self::cpfp_info_at`] over the members `keep` accepts alone (what a newer block didn't
@@ -99,7 +109,8 @@ impl Snapshot {
                 feerate: cluster::paid_rate(&self.txs, paid),
             });
         });
-        self.cpfp_info_from(seed_idx, seed_local as u32, &graph, &members, chunks, keep)
+        let seed_local = CpfpClusterTxIndex::from(seed_local as u32);
+        self.cpfp_info_from(seed_idx, seed_local, &graph, &members, chunks, keep)
     }
 
     /// The answer for the seed, `graph`'s member `seed_local`, over the component's `members`
@@ -107,15 +118,20 @@ impl Snapshot {
     fn cpfp_info_from(
         &self,
         seed_idx: TxIndex,
-        seed_local: u32,
+        seed_local: CpfpClusterTxIndex,
         graph: &Cluster,
         members: &[TxIndex],
         chunks: Vec<CpfpClusterChunk>,
         keep: impl Fn(TxIndex) -> bool,
     ) -> CpfpInfo {
         let seed = &self.txs[seed_idx.as_usize()];
-        let seed_local = CpfpClusterTxIndex::from(seed_local);
-        let shortfall = graph.shortfall(seed_local, &chunks, self.fees.precise.fastest_fee);
+        let shortfall = graph.shortfall(
+            seed_local,
+            &chunks,
+            self.fees.precise.fastest_fee,
+            self.incremental_fee,
+            Weight::default(),
+        );
         CpfpInfo::new(
             Self::collect_cpfp_entries(&self.txs, seed_idx, |t| &t.parents, &keep),
             Self::collect_cpfp_entries(&self.txs, seed_idx, |t| &t.children, &keep),

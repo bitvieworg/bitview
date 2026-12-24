@@ -23,10 +23,17 @@ pub struct Rebuilder {
 impl Rebuilder {
     /// Reuse the private graph only when all of its inputs are unchanged.
     /// Publication and diff history are committed together by the writer.
-    pub fn tick(&mut self, state: &State, min_fee: FeeRate, modified_fees: &[(Txid, i64)]) {
+    pub fn tick(
+        &mut self,
+        state: &State,
+        min_fee: FeeRate,
+        incremental_fee: FeeRate,
+        modified_fees: &[(Txid, i64)],
+    ) {
         let snapshot = &self.snapshot;
         if snapshot.ensure_projection().is_ok()
             && snapshot.min_fee == min_fee
+            && snapshot.incremental_fee == incremental_fee
             && *snapshot.modified_fees == *modified_fees
             && snapshot.content_revision == state.txs.content_revision()
         {
@@ -36,6 +43,7 @@ impl Rebuilder {
         let snapshot = Self::build_snapshot(
             state,
             min_fee,
+            incremental_fee,
             modified_fees,
             &mut self.chunks,
             &mut self.leftovers,
@@ -47,6 +55,7 @@ impl Rebuilder {
     fn build_snapshot(
         state: &State,
         min_fee: FeeRate,
+        incremental_fee: FeeRate,
         modified_fees: &[(Txid, i64)],
         cache: &mut ChunkCache,
         leftovers: &mut ChunkCache,
@@ -83,6 +92,7 @@ impl Rebuilder {
             .map(|(index, _)| state.txs.record_at(index.as_usize()).clone())
             .collect();
         snapshot.modified_fees = modified_fees.into();
+        snapshot.incremental_fee = incremental_fee;
         snapshot
     }
 
