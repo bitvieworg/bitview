@@ -10,8 +10,10 @@
     <meta name="apple-mobile-web-app-capable" content="yes" />
     <!-- /launch -->
     <!-- modules -->
+    <link rel="modulepreload" fetchpriority="low" href="/assets/health.js" />
     <link rel="modulepreload" fetchpriority="low" href="/modules/bitview-charts/dates.js" />
     <link rel="modulepreload" fetchpriority="low" href="/modules/bitview-client/core.js" />
+    <link rel="modulepreload" fetchpriority="low" href="/assets/read.js" />
     <!-- /modules -->
     <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
     <meta name="color-scheme" content="light dark" />
@@ -480,6 +482,60 @@
         }
       }
 
+      /* (Whether all is well, in words: how the server stands, as Support says it too, then what its lines show. The room
+         of the usual answer from the start, so nothing under it moves when it comes.) */
+      .health {
+        flex: none;
+        min-height: calc(1lh + 21px);
+        margin: 0;
+        padding: 10px var(--gutter);
+        border-bottom: 1px solid var(--line);
+        color: var(--ink);
+        font-size: 16px;
+
+        &::before {
+          content: "";
+          display: inline-block;
+          width: 9px;
+          height: 9px;
+          margin-right: 9px;
+          border-radius: 50%;
+          background: var(--faint);
+        }
+
+        &[data-state="ok"]::before {
+          background: var(--ok);
+        }
+
+        &[data-state="late"]::before {
+          background: var(--warn);
+        }
+
+        &[data-state="off"]::before {
+          background: var(--error);
+        }
+
+        span {
+          color: var(--soft);
+        }
+
+        @media (max-width: 1360px) {
+          min-height: calc(2lh + 21px);
+        }
+
+        @media (max-width: 700px) {
+          min-height: calc(3lh + 21px);
+        }
+
+        @media (max-width: 440px) {
+          min-height: calc(4lh + 21px);
+        }
+
+        @media (max-width: 360px) {
+          min-height: calc(5lh + 21px);
+        }
+      }
+
       .window {
         margin-left: auto;
         color: var(--faint);
@@ -555,6 +611,11 @@
 
         &:last-child {
           border-right: 0;
+        }
+
+        /* (No value yet, or none while the server doesn't answer: its room, and nothing in it.) */
+        &.unknown {
+          visibility: hidden;
         }
 
         dt {
@@ -1368,7 +1429,7 @@
       [data-card] {
         --card: own;
         --card-dated: yes;
-        .brand, .state, .window, .console, .scrim, .detail, footer { display: none; }
+        .brand, .state, .window, .health, .console, .scrim, .detail, footer { display: none; }
         body { padding: 50px 60px 0; }
         .bar { gap: 28px; height: auto; padding: 0; border: 0; }
         .bar h1 { position: static; width: auto; height: auto; margin: 0; overflow: visible; clip-path: none; color: var(--ink); font-size: 112px; line-height: 1; letter-spacing: -0.05em; }
@@ -1525,6 +1586,7 @@
       <p class="sr" id="said" aria-live="polite"></p>
     </header>
 
+    <p class="health" id="health"><b id="standing" data-say>Asking the server how it is…</b> <span id="lately"></span></p>
     <dl class="tiles" id="tiles" aria-label="The last ten minutes"></dl>
 
     <div class="console">
@@ -1547,6 +1609,7 @@
     <footer>Everything this server logs, every request with its status, method, path and time; never who made it. <a href="/api#tag/server/GET/api/server/logs"><code>GET /api/server/logs</code></a></footer>
 
     <script type="module">
+      import { watch } from "/assets/health.js";
       import { dated, local } from "/modules/bitview-charts/dates.js";
       import { BitviewClientBase } from "/modules/bitview-client/core.js";
       // Reads stay on the server that answered: `after` and the line numbers are its own.
@@ -1608,18 +1671,21 @@
 
       let lines = [];
       let started = null, server = null, lastSeq = null, cursor = null, online = null;
+      /** Since when every line was read: the first one's time, or the first one's after some were missed (a tab hidden for a while). */
+      let since = 0;
       const view = { levels: new Set(), kinds: new Set(), statuses: new Set(), routes: new Set(), slow: null, text: "", paused: false };
       let pending = [], frame = 0, selected = null;
+      /** The last block the server has, while it says. @type {import("/assets/health.js").Health["block"]} */
+      let block;
 
       function tiles() {
-        const now = Date.now();
-        // A rate over less than a minute of lines would multiply a handful into hundreds.
-        const covered = Math.min(WINDOW, Math.max(0, now - (lines[0]?.unix_ms ?? now)));
+        // (The newest line's time, not the visitor's clock, which can be wrong: this page's own reads leave a line every second.)
+        const now = lines.at(-1)?.unix_ms ?? 0, covered = Math.min(WINDOW, Math.max(0, now - Math.max(since, lines[0]?.unix_ms ?? 0)));
         // A share card is shot moments after the page opens: its bars span the lines it has, not an empty window.
         const barsSpan = document.documentElement.dataset.card === undefined ? WINDOW : Math.max(covered, 60_000), from = now - barsSpan;
-        const recent = lines.filter((l) => l.unix_ms > now - WINDOW), reqs = recent.filter((l) => l.status);
+        const recent = lines.filter((l) => l.status && l.unix_ms > now - WINDOW), reqs = recent.filter((l) => l.unix_ms >= now - covered);
         const bars = Array.from({ length: BARS }, () => []);
-        for (const l of reqs) if (l.unix_ms > from) bars[Math.max(0, Math.min(BARS - 1, Math.floor(((l.unix_ms - from) / barsSpan) * BARS)))].push(l);
+        for (const l of recent) if (l.unix_ms > from) bars[Math.max(0, Math.min(BARS - 1, Math.floor(((l.unix_ms - from) / barsSpan) * BARS)))].push(l);
         const spark = (xs) => {
           const top = Math.max(...xs.map((x) => x ?? 0), 0);
           return `<div class="spark" aria-hidden="true">${xs.map((x) => `<i style="height:${top ? ((x ?? 0) / top) * 100 : 0}%"></i>`).join("")}</div>`;
@@ -1627,18 +1693,21 @@
         const ms = (q) => bars.map((ls) => quantile(ls.map((l) => l.ms).filter((m) => m !== null), q));
         const all = reqs.map((l) => l.ms).filter((m) => m !== null);
         const refused = reqs.filter((l) => l.status >= 400 && l.status < 500).length, failed = reqs.filter((l) => l.status >= 500).length;
-        const block = lines.findLast((l) => l.block);
-        const tile = (name, value, unit, below) => `<div class="tile"><dt>${name}</dt><dd>${esc(value)}${unit ? `<small>${esc(unit)}</small>` : ""}</dd>${below}</div>`;
+        const tile = (name, value, unit, below, known = true) => `<div class="tile${known ? "" : " unknown"}"><dt>${name}</dt><dd>${esc(value)}${unit ? `<small>${esc(unit)}</small>` : ""}</dd>${below}</div>`;
         const p50 = quantile(all, 0.5), p95 = quantile(all, 0.95);
+        // (A handful of requests over less than a minute would be multiplied into hundreds.)
+        const over = Math.max(covered, reqs.length < 100 ? 60_000 : 1000), took = block && lines.findLast((l) => l.block === block.height)?.blockTook;
         $("tiles").innerHTML =
-          tile("Requests", reqs.length ? num((reqs.length / Math.max(covered, 60_000)) * 60_000) : "–", "/min", spark(bars.map((ls) => ls.length))) +
+          tile("Requests", reqs.length ? num((reqs.length / over) * 60_000) : "–", "/min", spark(bars.map((ls) => ls.length))) +
           tile("Median response", p50 === null ? "–" : span(p50), "", spark(ms(0.5))) +
           tile("95th percentile", p95 === null ? "–" : span(p95), "", spark(ms(0.95))) +
           tile("Refused · failed", `${num(refused)} · ${num(failed)}`, "", spark(bars.map((ls) => ls.filter((l) => l.status >= 400).length))) +
-          tile("Last block", block ? num(block.block) : "–", "", `<div class="note">${block ? `${clock(block.unix_ms)} · in ${short(block.blockTook)}` : "none in memory yet"}</div>`);
-        const minutes = Math.max(1, Math.round(covered / 60_000));
-        $("window").textContent = lines.length ? `last ${minutes} min` : "";
-        $("tiles").setAttribute("aria-label", `The last ${minutes} minutes`);
+          tile("Last block", block ? num(block.height) : "–", "", `<div class="note">${block?.ago}${took ? ` · read in ${short(took)}` : ""}</div>`, Boolean(block));
+        const [n, unit, brief] = covered < 60_000 ? [Math.max(1, Math.round(covered / 1000)), "second", "s"] : [Math.round(covered / 60_000), "minute", "min"], period = n === 1 ? unit : `${n} ${unit}s`;
+        $("window").textContent = lines.length ? `last ${n} ${brief}` : "";
+        $("tiles").setAttribute("aria-label", `The last ${period}`);
+        const within = p50 <= 1 ? "a millisecond" : p50 < 1000 ? `${Math.ceil(p50)} milliseconds` : `${(p50 / 1000).toFixed(1)} seconds`;
+        $("lately").textContent = online && block && all.length > 1 ? `In the last ${period}: ${num(reqs.length)} requests, ${failed ? num(failed) : "none"} failed, half answered within ${within}.` : "";
       }
 
       const GROUPS = {
@@ -1809,8 +1878,9 @@
       }
 
       function take(line) {
-        if (lastSeq !== null && line.seq > lastSeq + 1) {
-          const missed = line.seq - lastSeq - 1;
+        const missed = lastSeq === null ? 0 : line.seq - lastSeq - 1;
+        if (lastSeq === null || missed > 0) since = line.unix_ms;
+        if (missed > 0) {
           queue(noteRow(`${num(missed)} ${missed === 1 ? "line" : "lines"} not shown: the server logged faster than this page asks`));
         }
         lastSeq = line.seq;
@@ -1973,11 +2043,11 @@
           started = logs.started_unix_ms;
           cursor = logs.next;
           for (const line of logs.lines) take(line);
+          if (logs.lines.some((line) => BLOCK.test(line.text))) ask();
           // Never fewer lines than the page shows, never more than HELD.
-          let drop = lines.findIndex((l) => l.unix_ms > Date.now() - WINDOW);
-          if (drop < 0) drop = lines.length;
-          drop = Math.max(Math.min(drop, lines.length - KEEP), lines.length - HELD);
+          const past = lines.findIndex((l) => l.unix_ms > lines.at(-1).unix_ms - WINDOW), drop = Math.max(Math.min(past, lines.length - KEEP), lines.length - HELD);
           if (drop > 0) lines = lines.slice(drop);
+          if (online === false) ask();
           online = true;
           tiles();
           if (logs.lines.length || !$("facets").children.length) {
@@ -1986,7 +2056,9 @@
             if (selected?.route && $("route-facts")) fill($("route-facts"), routeFacts(selected.route));
           }
         } catch {
+          if (online) ask();
           online = false;
+          $("lately").textContent = "";
         }
         showState();
         // (The first read shown, the rows with it, drawn in the frame queued above; a failed read leaves data-drawing, and the next poll tries again.)
@@ -2008,6 +2080,12 @@
       phone.addEventListener("change", (e) => e.matches || ($("filters").open = true));
       detail();
       tiles();
+      const ask = watch((health) => {
+        $("health").dataset.state = health.state;
+        $("standing").textContent = health.words;
+        block = health.block;
+        tiles();
+      });
       loop();
 
       addEventListener("pointerdown", () => document.documentElement.setAttribute("data-pointer", ""), true);
