@@ -1,8 +1,10 @@
 mod percentiles;
+mod period_tallies;
 mod tally;
 
 pub use percentiles::{Percentiles, Rows};
 use bitview_primitives::choices;
+use period_tallies::PeriodTallies;
 use tally::Tally;
 
 use bitview_compute::{ComputedVecValue, DistributionStats, NumericValue};

@@ -35,7 +35,7 @@ impl<I: VecIndex, T: VecValue> RangeMapVec<I, T> {
 
     /// The latest published map; load it once per read.
     #[inline]
-    pub(crate) fn load(&self) -> Guard<Arc<RangeMap<T, I>>> {
+    pub fn load(&self) -> Guard<Arc<RangeMap<T, I>>> {
         self.mapping.load()
     }
 }
