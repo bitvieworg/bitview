@@ -176,6 +176,18 @@ main.miners .panel {
     font: 600 14px/20px var(--ui);
     color: var(--soft);
   }
+  /* (A new block moves nothing below, whatever the count. "No blocks in the past hour", the longest, leaves "usually 6" no
+     room beside it under 440 px, so that has its own line there; under 350 px the count's type narrows to stay on one.) */
+  @media (width < 440px) {
+    .aim {
+      flex-basis: 100%;
+    }
+  }
+  @media (width < 350px) {
+    .pace h2 {
+      font-size: 7.4vw;
+    }
+  }
 }
 .belt {
   --wide: 208px;
