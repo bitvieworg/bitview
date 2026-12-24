@@ -414,7 +414,7 @@
         align-items: center;
         justify-content: space-between;
         gap: 8px 24px;
-        padding: 10px 0 max(16px, env(safe-area-inset-bottom));
+        padding: 10px 0 16px; /* (without a phone's bottom inset, which comes and goes with Safari's bar) */
         color: var(--soft);
         font-size: 12px;
       }

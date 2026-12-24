@@ -1062,6 +1062,13 @@
         --band: 48px;
         --under: 168px;
         --side: 0px;
+        /* What scrolls with the page keeps its place when Safari's bar goes or comes: on the open Duo the top inset changes
+           with it. From the home screen it's constant, and the clock needs its room. */
+        --clock: 0px;
+
+        @media (display-mode: standalone) {
+          --clock: env(safe-area-inset-top);
+        }
 
         @media (width >= 900px) {
           --under: 0px;
@@ -1076,8 +1083,8 @@
         display: flex;
         align-items: center;
         justify-content: space-between;
-        height: calc(var(--band) + env(safe-area-inset-top));
-        padding: env(safe-area-inset-top) max(12px, env(safe-area-inset-right)) 0 var(--gutter);
+        height: calc(var(--band) + var(--clock));
+        padding: var(--clock) max(12px, env(safe-area-inset-right)) 0 var(--gutter);
         color: var(--ink);
         pointer-events: none;
       }
@@ -1159,7 +1166,7 @@
 
       .title {
         position: absolute;
-        top: calc(var(--band) + 2px + env(safe-area-inset-top));
+        top: calc(var(--band) + 2px + var(--clock));
         left: var(--gutter);
         right: calc(var(--side) + var(--gutter));
         z-index: 1;
@@ -1442,7 +1449,7 @@
           inset: 0 0 0 auto;
           width: var(--side);
           height: auto;
-          padding: env(safe-area-inset-top) max(28px, env(safe-area-inset-right)) 0 28px;
+          padding: var(--clock) max(28px, env(safe-area-inset-right)) 0 28px;
 
           /* (On the bar's own line: the one band across the page's top, the whole band its reach.) */
           .heads {
