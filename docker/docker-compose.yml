@@ -38,7 +38,7 @@ services:
       # Bitcoin Core's cookie at /bitcoin/.cookie, or the credentials (see `secrets:` above):
       # - --rpccookiefile
       # - /run/secrets/bitcoin-rpc
-      # Shared vector cache size in bytes (default 1 GiB):
+      # Shared vector cache size in bytes (default 128 MiB):
       # - --cachebudget
       # - "4294967296"
     healthcheck:
