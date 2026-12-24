@@ -10,7 +10,7 @@ use bitview_primitives::{Bitcoin, BlockHash, Date, Day1, Height, Percent, Sats};
 use serde::Serialize;
 use vecdb::ReadMode;
 
-use crate::{Error, OptionData, Query, RepresentationId, Result, check_bound};
+use crate::{Error, OptionData, Query, RepresentationId, Result};
 
 fn percent(part: u64, whole: u64) -> Option<Percent> {
     (whole > 0).then(|| Percent::new((part as f64 / whole as f64 * 100.0) as f32))
@@ -33,10 +33,7 @@ impl Query {
         let (height, settled) = match point {
             None => (last_published(end)?, false),
             Some(HeightOrDate::Height(height)) => {
-                check_bound(&pin, height, end)?;
-                if height >= end {
-                    return Err(Error::NotFound(format!("Block {height} is not published")));
-                }
+                self.check_published(height, end, &pin)?;
                 (height, pin.lengths().is_settled(height))
             }
             Some(HeightOrDate::Date(date)) => {

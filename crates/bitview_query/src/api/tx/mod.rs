@@ -34,7 +34,7 @@ impl Query {
         check_bound(&pin, index, published.tx_index)?;
         let out_of_range = || Error::OutOfRange("Transaction index out of range".into());
         if index >= published.tx_index {
-            return Err(out_of_range());
+            return Err(self.absent(out_of_range()));
         }
         let txid = self
             .indexer()

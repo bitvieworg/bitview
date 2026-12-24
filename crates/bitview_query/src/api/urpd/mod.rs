@@ -7,7 +7,7 @@ use bitview_api::{UrpdAggregation, UrpdCohort, UrpdSide, UrpdWeight};
 use bitview_primitives::{BlockHash, Cents, CentsSigned, Height, Sats, Version};
 use vecdb::{AnyVec, ReadableVec, Ro};
 
-use crate::{Error, OptionData, Query, ReadPin, Result, check_bound};
+use crate::{Error, OptionData, Query, ReadPin, Result};
 
 mod entries;
 
@@ -137,10 +137,7 @@ impl Query {
             return Err(Error::BeforePrice(first_price));
         }
         let ages = cohort.age_range_ids();
-        check_bound(&pin, height, pin.lengths().height)?;
-        if height >= pin.lengths().height {
-            return Err(Error::NotFound("Block is not published".into()));
-        }
+        self.check_published(height, pin.lengths().height, &pin)?;
         let hash = self
             .indexer()
             .vecs()

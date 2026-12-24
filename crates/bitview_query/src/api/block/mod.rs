@@ -39,6 +39,18 @@ pub(crate) fn check_height(pin: &SafeLengths, height: Height) -> Result<()> {
     }))
 }
 
+impl Query {
+    /// A 404 for a block at or past `end`, where the published rows asked for stop; first [`check_bound`], and `StateUpdating`
+    /// as [`Self::absent`] says.
+    pub(crate) fn check_published(&self, height: Height, end: Height, pin: &SafeLengths) -> Result<()> {
+        check_bound(pin, height, end)?;
+        if height < end {
+            return Ok(());
+        }
+        Err(self.absent(Error::NotFound(format!("Block {height} is not published"))))
+    }
+}
+
 /// Sorted unique row indexes expanded with each row's successor (`row + 1 < len`) so a monotonic
 /// `first_*_index` column yields every requested `(first, next)` span in one sorted batch read.
 pub(crate) struct AdjacentRows {

@@ -6,7 +6,7 @@ use bytes::Bytes;
 use statedb::{Amount, BlockDiff, Reader, View};
 
 use super::{json, mining::start_height};
-use crate::{Error, OptionData, Query, ReadPin, Result, check_bound};
+use crate::{Error, OptionData, Query, ReadPin, Result};
 
 fn btc(sats: u64) -> Bitcoin {
     Bitcoin::from(Sats::new(sats))
@@ -249,11 +249,8 @@ impl Query {
 
     pub fn utxo_set_point_height(&self, height: Height) -> Result<UtxoSetPoint> {
         let pin = self.pin_safe_lengths()?;
-        check_bound(&pin, height, pin.lengths().height)?;
         let (view, end) = self.utxo_set_view(&pin)?;
-        if usize::from(height) >= end {
-            return Err(Error::NotFound(format!("Block {height} is not published")));
-        }
+        self.check_published(height, Height::from(end), &pin)?;
         let settled = pin.lengths().is_settled(height);
         self.utxo_set_point(pin, view, height, height, settled)
     }

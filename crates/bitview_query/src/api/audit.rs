@@ -138,7 +138,10 @@ impl Query {
         let tip = Self::tip_height(&pin)?;
         let height = height.unwrap_or(tip);
         check_bound(&pin, height, pin.lengths().height)?;
-        if height > tip { return Err(Error::InvalidParam("Audit height exceeds tip".into())); }
+        if height > tip {
+            self.check_present()?;
+            return Err(Error::InvalidParam("Audit height exceeds tip".into()));
+        }
         let end = usize::from(height) + 1;
         Ok(self.audit_range(end.saturating_sub(16), end, &pin)?.into_iter().flatten().map(score_body).collect())
     }
