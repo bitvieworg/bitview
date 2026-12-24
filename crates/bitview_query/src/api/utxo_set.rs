@@ -1,11 +1,11 @@
 use bitview_plugin_indexer::SafeLengths;
 use bitview_primitives::{Date, Day1};
-use bitview_api::{UtxoChanges, UtxoOrigins, UtxoSet, UtxoSetDiff};
+use bitview_api::{TimePeriod, UtxoChanges, UtxoOrigins, UtxoSet, UtxoSetDiff};
 use bitview_primitives::{Bitcoin, BlockHash, Height, Index, Sats};
 use bytes::Bytes;
-use statedb::{Amount, Reader, View};
+use statedb::{Amount, BlockDiff, Reader, View};
 
-use super::json;
+use super::{json, mining::start_height};
 use crate::{Error, OptionData, Query, ReadPin, Result, check_bound};
 
 fn btc(sats: u64) -> Bitcoin {
@@ -84,10 +84,10 @@ impl ByHeight {
 /// resolved under and the history opened under it, which its bodies read: the tag and the body
 /// come from one publication, and no file is opened twice.
 pub struct UtxoSetPoint {
-    pin: SafeLengths,
+    pub(super) pin: SafeLengths,
     view: View,
-    first: Height,
-    last: Height,
+    pub(super) first: Height,
+    pub(super) last: Height,
     hash: BlockHash,
     date: Date,
     settled: bool,
@@ -159,26 +159,34 @@ impl UtxoSetPoint {
         Ok(Bytes::from(body))
     }
 
-    /// What blocks `first` through `last` changed, read from their journals alone, as the JSON
-    /// of `UtxoSetDiff`.
-    pub fn diff_json(&self) -> Result<Bytes> {
-        let first = usize::from(self.first);
-        let last = usize::from(self.last);
+    /// What each block from `first` through `last` changed, in order, read from their journals.
+    pub(super) fn each_diff(&self, mut each: impl FnMut(usize, BlockDiff<'_>) -> Result<()>) -> Result<()> {
+        let (first, last) = (usize::from(self.first), usize::from(self.last));
         // (Up to `last`: a reader reads 128 blocks ahead where it can.)
         let reader = self.view.reader(last + 1)?;
         let mut diffs = reader.diffs(first)?;
-        let mut created: Vec<(u32, u64, u64)> = Vec::with_capacity(last - first + 1);
-        let mut spent = ByHeight::new(last);
         for height in first..=last {
-            let diff = diffs.advance()?.data()?;
-            created.push((height as u32, diff.created.count, diff.created.sats));
-            for (origin, amount) in diff.removed() {
-                spent.add(origin, amount)?;
-            }
+            each(height, diffs.advance()?.data()?)?;
         }
         if diffs.hash() != Some(*self.hash) {
             return Err(Error::updating());
         }
+        Ok(())
+    }
+
+    /// What blocks `first` through `last` changed, read from their journals alone, as the JSON
+    /// of `UtxoSetDiff`.
+    pub fn diff_json(&self) -> Result<Bytes> {
+        let (first, last) = (usize::from(self.first), usize::from(self.last));
+        let mut created: Vec<(u32, u64, u64)> = Vec::with_capacity(last - first + 1);
+        let mut spent = ByHeight::new(last);
+        self.each_diff(|height, diff| {
+            created.push((height as u32, diff.created.count, diff.created.sats));
+            for (origin, amount) in diff.removed() {
+                spent.add(origin, amount)?;
+            }
+            Ok(())
+        })?;
         let spent = spent.rows();
 
         let mut body = Vec::with_capacity(256 + (created.len() + spent.len()) * 24);
@@ -219,13 +227,24 @@ impl UtxoSetPoint {
 
 impl Query {
     pub fn utxo_set_point_latest(&self) -> Result<UtxoSetPoint> {
+        let (pin, view, last) = self.utxo_set_tip()?;
+        self.utxo_set_point(pin, view, last, last, false)
+    }
+
+    /// The blocks of the past 24 hours, as the `_24h` series have them.
+    pub(super) fn utxo_set_point_past_day(&self) -> Result<UtxoSetPoint> {
+        let (pin, view, last) = self.utxo_set_tip()?;
+        let first = start_height(self, TimePeriod::Day, last)?;
+        self.utxo_set_point(pin, view, first, last, false)
+    }
+
+    fn utxo_set_tip(&self) -> Result<(ReadPin, View, Height)> {
         let pin = self.pin_safe_lengths()?;
         let (view, end) = self.utxo_set_view(&pin)?;
         if end == 0 {
             return Err(Error::NotFound("No published UTXO set".into()));
         }
-        let last = Height::from(end - 1);
-        self.utxo_set_point(pin, view, last, last, false)
+        Ok((pin, view, Height::from(end - 1)))
     }
 
     pub fn utxo_set_point_height(&self, height: Height) -> Result<UtxoSetPoint> {

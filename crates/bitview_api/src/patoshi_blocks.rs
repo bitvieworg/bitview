@@ -20,11 +20,11 @@ pub struct PatoshiBlocks {
     pub days: Vec<PatoshiDay>,
     /// The blocks whose coins have moved, by height
     pub moved: Vec<PatoshiMove>,
-    /// The other blocks up to the last marked one: nearly all other miners', but about 930 of
-    /// the pattern's own that `is_patoshi` leaves out
+    /// The other blocks up to the last marked one, nearly all other miners'
     #[schemars(example = 32_944)]
     pub unmarked_blocks: usize,
-    /// How many of those mined coins that have never moved
+    /// How many of those mined coins that have never moved. About 1,100 of them are likely the
+    /// pattern's own, which `is_patoshi` leaves out: other miners' are nearer 3,800
     #[schemars(example = 4_929)]
     pub unmarked_unmoved_blocks: usize,
 }

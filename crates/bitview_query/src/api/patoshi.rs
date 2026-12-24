@@ -6,8 +6,8 @@ use vecdb::{ReadableVec, VecIndex};
 
 use crate::{Error, OptionData, Query, Result, TipPin, read_range, read_sorted};
 
-const ABOUT: &str = "Likely Satoshi's blocks, an estimate: they share one early miner's pattern, which the chain shows. \
-    It shows a way of mining, not who mined.";
+const ABOUT: &str = "Likely Satoshi's blocks, an estimate: they share one early miner's pattern, found by \
+    Sergio Lerner. The chain shows a way of mining, not who mined.";
 
 /// What nearly every one of these blocks mined.
 const VALUE: Sats = Sats::FIFTY_BTC;
@@ -43,7 +43,7 @@ impl Query {
                 "The Patoshi blocks are read on mainnet, once the chain holds block 70,000".into(),
             ));
         }
-        // Looked for from the tip back: there is one about every day.
+        // Looked for from the tip back: some months have none, some days many.
         let later = vecs.outputs.first_txout_index.collect_one_at(patoshi::END).unwrap_or(TxOutIndex::COINBASE);
         let mut end = usize::from(tip.height) + 1;
         let last_move = loop {

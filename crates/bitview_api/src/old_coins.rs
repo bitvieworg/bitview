@@ -2,55 +2,54 @@ use bitview_primitives::{Dollars, Height, Sats, Timestamp};
 use schemars::JsonSchema;
 use serde::{Deserialize, Serialize};
 
-/// The coins that moved in some blocks after staying still for at least an age
+/// The coins that moved in some blocks after staying still for at least an age, by the block each
+/// had last moved in
 #[derive(Debug, Clone, Deserialize, Serialize, JsonSchema)]
 pub struct OldCoins {
     /// The first block read
     pub first: Height,
     /// The last block read: for a day not over, the latest
     pub last: Height,
-    /// Sats moved, all payments together
+    /// Sats moved, those of every origin
     #[schemars(example = 568_500_000_000u64)]
     pub value: Sats,
-    /// How many coins (transaction outputs) that was
+    /// How many coins (transaction outputs) that was, those of every origin
     #[schemars(example = 2_319)]
-    pub coins: usize,
-    /// In how many payments (transactions)
-    #[schemars(example = 214)]
-    pub payments: usize,
-    /// The payments with the oldest coins, oldest first, 100 at most
-    pub longest: Vec<OldCoinsPayment>,
-    /// The payment that moved the most, for each month a payment's oldest coin last moved in,
-    /// oldest month first; a month without one is left out. The largest of all is among them
-    pub largest_by_month: Vec<OldCoinsPayment>,
+    pub coins: u64,
+    /// How many blocks the coins had come in with: above 100, `longest` leaves some out
+    #[schemars(example = 1_228)]
+    pub origins: usize,
+    /// The blocks the coins had come in with, each with those of its coins that moved: oldest
+    /// first, 100 at most
+    pub longest: Vec<OldCoinsOrigin>,
+    /// The one that the most bitcoin moved from, of each month there is any from (the older of
+    /// two equals): oldest month first
+    pub largest_by_month: Vec<OldCoinsOrigin>,
 }
 
-/// One payment's coins of at least the age asked: what else it spent isn't counted
+/// The coins that had come in with one block, and moved in the blocks read after staying still for
+/// at least the age asked, in whichever payments
 #[derive(Debug, Clone, Deserialize, Serialize, JsonSchema)]
-pub struct OldCoinsPayment {
-    /// The block it is in
-    pub height: Height,
-    /// That block's header time, in Unix seconds
-    pub time: Timestamp,
-    /// Sats in its old coins
-    #[schemars(example = 5_000_000_000u64)]
-    pub value: Sats,
-    /// How many old coins (transaction outputs) it spent
-    #[schemars(example = 1)]
-    pub coins: usize,
-    /// Sats of `value` that had never moved since they were mined: coins straight from a block's
-    /// coinbase transaction
-    #[schemars(example = 5_000_000_000u64)]
-    pub mined: Sats,
-    /// The block its oldest coin last moved in, or was mined in
+pub struct OldCoinsOrigin {
+    /// The block they had last moved in, or were mined in
     pub last_moved_height: Height,
     /// That block's header time, in Unix seconds
     pub last_moved_time: Timestamp,
-    /// US dollars its old coins were worth when each last moved; null when one of them did before
-    /// the first price
+    /// Sats moved
+    #[schemars(example = 5_000_000_000u64)]
+    pub value: Sats,
+    /// How many coins (transaction outputs) that was
+    #[schemars(example = 1)]
+    pub coins: u64,
+    /// Sats of `value` that had never moved since they were mined: coins straight from that
+    /// block's coinbase transaction
+    #[schemars(example = 5_000_000_000u64)]
+    pub mined: Sats,
+    /// US dollars they were worth when they had last moved; null before the first price
     #[schemars(required, example = 0.32)]
     pub worth_then: Option<Dollars>,
-    /// US dollars they were worth when it moved them; null before the first price
+    /// US dollars they were worth on moving, each at the price of the block it moved in; null when
+    /// one moved before the first price
     #[schemars(required, example = 95_000.0)]
     pub worth: Option<Dollars>,
 }

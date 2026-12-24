@@ -29,12 +29,12 @@ struct OldCoinsDayParam {
 }
 
 impl AppState {
-    /// At the gate of long reads: a day has up to 1.75 million inputs, and a client looping on days
-    /// waits behind itself, not ahead of every block and address.
+    /// At the gate of long reads, as an answer reads a day of blocks: a client looping on days waits
+    /// behind itself, not ahead of every block and address.
     async fn respond_old_coins(&self, headers: &HeaderMap, age: String, date: Option<Date>) -> Response {
         self.respond(headers, self.history(), move |q| {
             let asked = q.resolve_old_coins(&age, date)?;
-            let tag = format!("old-coins-{:x}", *BlockHashPrefix::from(&asked.hash()));
+            let tag = format!("old-coins-{:x}", *BlockHashPrefix::from(asked.hash()));
             let (last, settled) = (asked.last(), asked.is_settled());
             Ok(Answer::json(tag, move |q| q.old_coins(&asked)).settled(settled).at_height(Some(last)))
         })
@@ -65,22 +65,29 @@ pub(super) fn add_routes(router: ApiRouter<AppState>) -> ApiRouter<AppState> {
             state.respond_old_coins(&headers, age, None).await
         },
         |op| op.id("get_old_coins_latest").tag(tags::TRANSACTIONS).summary("Old coins that moved lately")
-            .description("The coins that moved in the past 144 blocks, about a day, after staying still for at least an age. The \
-                layout is that of `GET /api/old-coins/{age}/{date}`.")
+            .description("The coins that moved in the past 24 hours (the blocks the `_24h` series cover) after staying still \
+                for at least an age. The layout is that of `GET /api/old-coins/{age}/{date}`.")
             .json_response::<OldCoins>().not_modified(),
     )).api_route("/api/old-coins/{age}/{date}", get_with(
         async |headers: HeaderMap, Path(OldCoinsDayParam { age, date }): Path<OldCoinsDayParam>, _: Empty, RequestState(state): RequestState| {
             state.respond_old_coins(&headers, age, Some(date)).await
         },
         |op| op.id("get_old_coins").tag(tags::TRANSACTIONS).summary("Old coins that moved on a day")
-            .description(&format!("The coins that moved on a UTC day (on the running maximum of block times, as in the series by day, so a block's own `time` can fall in the day before) after staying still for at least an age, such as 10 \
-                years, a payment at a time: the 100 with the oldest coins (`longest`), and the largest of each month the coins had \
-                last moved in (`largest_by_month`), with the totals of all. A payment that spends 50 old coins is one line.\n\n\
-                Each line says when the oldest coin had last moved, how much of it had never moved since it was mined, and \
-                what it was worth in US dollars then and on moving (null before the first price). The ages are {}, in years \
-                of 365 days on the running maximum of block times. For a day not over, `last` is the latest block. The chain \
-                shows that coins moved, not who moved them or why, nor that they were sold. 404 for a day without a block \
-                yet.", old_coins_ages().map(|age| format!("`{age}`")).collect::<Vec<_>>().join(", ")))
+            .description(&format!("The coins that moved on a UTC day after staying still for at least an age, such as 10 years, by the \
+                block each had last moved in. An entry is the coins that had come in with one block and moved that day, in \
+                whichever payments; `origins` counts them. `longest` has the 100 oldest, oldest first; when `origins` is more, \
+                the rest are left out. `largest_by_month` has the largest of each month they had last moved in, oldest month \
+                first. `value` and `coins` are the totals of every entry, listed or not, and equal the sums of the day's \
+                `age_*` series from that age up.\n\n\
+                Each entry says how much of it had never moved since it was mined (the block's coinbase), and what it was \
+                worth in US dollars then and on moving (null before the first price). A coin is a transaction output. One made \
+                and spent on the same day counts if it was still for the age asked, at `0` even within one block; bitcoin that \
+                moves twice counts each time.\n\n\
+                The ages are {}, in years of 365 days. Days and ages are on the running maximum of block times, as in the \
+                series, since a block can be dated before the one it follows; `last_moved_time` is the block's own date. For a day \
+                not over, `last` is the latest block. The chain shows that coins moved, not who moved them or why, nor that \
+                they were sold. 404 for a day without a block yet.",
+                old_coins_ages().map(|age| format!("`{age}`")).collect::<Vec<_>>().join(", ")))
             .json_response::<OldCoins>().not_modified().not_found(),
     ))
 }
