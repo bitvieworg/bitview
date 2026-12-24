@@ -13,30 +13,29 @@ use tower::ServiceExt;
 
 use crate::canonical_url::{canonical, linked};
 
-/// A route's released path and the path that answers it now. Paths, not templates: no renamed
-/// route has had a parameter.
+/// A route's released path, and what a request to it is now; `None` for one that has no such answer, which goes on as it
+/// came.
 pub struct RouteAlias {
     pub earlier: &'static str,
-    pub current: &'static str,
+    pub current: fn(&Uri) -> Option<String>,
 }
 
-/// `router` with each alias's earlier path answered by `router` at its current one, the query
-/// kept. Routing stops the start on an earlier path that is a route or two aliases sharing one.
+/// `router` with each alias's earlier path answered by `router` at its current one.
+/// Routing stops the start on an earlier path that is a route or two aliases sharing one.
 pub fn answer(router: Router, aliases: &[RouteAlias]) -> Router {
     aliases.iter().fold(router.clone(), |routes, &RouteAlias { earlier, current }| {
         let router = router.clone();
         routes.route(
             earlier,
             any(move |mut request: Request| {
-                let target = match request.uri().query() {
-                    Some(query) => format!("{current}?{query}"),
-                    None => current.to_owned(),
-                };
-                *request.uri_mut() =
-                    Uri::try_from(&target).expect("a path with the query it came with is a URI");
-                let link = canonical(&target);
+                // (An address longer than a URI may be isn't one: the request then goes on as it came.)
+                let link = current(request.uri()).and_then(|target| Uri::try_from(target).ok()).map(|uri| {
+                    let link = canonical(&uri.to_string());
+                    *request.uri_mut() = uri;
+                    link
+                });
                 let response = router.clone().oneshot(request);
-                async move { linked(response.await.unwrap_or_else(|never| match never {}), Some(link)) }
+                async move { linked(response.await.unwrap_or_else(|never| match never {}), link) }
             }),
         )
     })

@@ -10,7 +10,7 @@ use bitview_primitives::TagHasher;
 use serde_json::to_vec;
 use tokio::sync::Semaphore;
 
-use crate::{etag::Etag, prepared_json::PreparedJson};
+use crate::{etag::Etag, prepared_json::PreparedJson, raw_body::RawBodyPermit};
 
 pub struct SeriesBodies {
     pub catalog: PreparedJson,
@@ -24,6 +24,9 @@ pub struct SeriesBodies {
     /// Formulas apart from series reads: distinct formulas miss the CDN's cache, so a flood of
     /// them slows only formulas. Two at once, each one core, like the share cards.
     pub compute_query: Arc<Semaphore>,
+    /// Series, formula and search bodies: taken by the large ones only, once built. (The catalog is
+    /// one copy all its readers share: it takes none.)
+    pub bodies: Arc<Semaphore>,
 }
 
 impl SeriesBodies {
@@ -48,6 +51,7 @@ impl SeriesBodies {
             search_query: Arc::new(Semaphore::new(query_capacity)),
             data_query: Arc::new(Semaphore::new(query_capacity)),
             compute_query: Arc::new(Semaphore::new(2)),
+            bodies: Arc::new(Semaphore::new(RawBodyPermit::BODY_UNITS)),
         }
     }
 }

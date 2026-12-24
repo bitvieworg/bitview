@@ -16,7 +16,7 @@ const CATALOG_PATH: &str = "/.well-known/ai-catalog.json";
 /// v0.14.0 served the catalog under the MCP server's path.
 pub const ROUTE_ALIASES: &[RouteAlias] = &[RouteAlias {
     earlier: "/mcp/.well-known/ai-catalog.json",
-    current: CATALOG_PATH,
+    current: |uri| Some(uri.query().map_or_else(|| CATALOG_PATH.to_owned(), |query| format!("{CATALOG_PATH}?{query}"))),
 }];
 /// The server's one line, in its card and in the MCP Registry's server.json, which bindgen writes from it.
 pub const DESCRIPTION: &str =

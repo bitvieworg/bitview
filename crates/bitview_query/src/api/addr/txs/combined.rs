@@ -3,7 +3,7 @@ use bitview_mempool::PublishedTx;
 use bitview_primitives::{Address, Txid, tx_json_capacity};
 use vecdb::ReadMode;
 
-use super::{ResolvedAddrChainTxs, chain::ChainCursor};
+use super::ResolvedAddrChainTxs;
 use crate::{
     Error, Query, RepresentationId, Result,
     api::{
@@ -152,7 +152,7 @@ impl Query {
         let (mempool, guard) = self.mempool_then_pin()?;
         let chain_addr = self.find_addr_bytes(&addr, &guard, ReadMode::Blocking)?;
         let confirmed_cursor = match &after_txid {
-            Some(txid) => self.confirmed_cursor(chain_addr, txid, &guard)?,
+            Some(txid) => self.confirmed_cursor(txid, &guard)?,
             None => None,
         };
         let mempool = match (&mempool, confirmed_cursor.is_some()) {
@@ -186,17 +186,13 @@ impl Query {
             (None, false) if after_txid.is_some() => return Err(Error::UnknownAfterTxid),
             _ => Vec::new(),
         };
-        let chain_cursor = match confirmed_cursor {
-            Some((tx_index, has_tx)) => ChainCursor::Resolved(has_tx.then_some(tx_index)),
-            None => ChainCursor::None,
-        };
         let chain_limit = limit - mempool.len();
         let chain = chain_addr
             .map(|(_, type_index)| {
                 self.resolve_addr_chain_txs_with_cursor(
                     type_index,
                     addr,
-                    chain_cursor,
+                    confirmed_cursor,
                     chain_limit,
                     want_body,
                     &guard,

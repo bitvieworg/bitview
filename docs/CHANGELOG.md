@@ -16,6 +16,21 @@ All notable changes to Bitview will be documented in this file.
   `WritableVec::reset_unsaved` is gone, which nothing in Bitview called any more.
 - `bitview_plugin_utxo_set`: `UrpdConsumer::new` takes the `UpdateContext`, no longer its `Exit`.
 
+### API
+
+- Addresses gone since v0.13.0 answer again where today's answer has the form theirs had: `/api/metric/{metric}` with its
+  `/{index}`, `/data`, `/latest`, `/len` and `/version`; `/api/metrics` with its `/count`, `/list` and `/search`;
+  `/api/vecs/{index}-to-{series}`; `/api/metrics/bulk` and `/api/vecs/query` for one series, or for several as CSV. They
+  answer as `/api/series/...`, and a header `Link: <...>; rel="canonical"` gives that address. Beside an `end`, they
+  ignore `limit`, as they did. Where the form differs (several series in one JSON answer, `/api/metrics/indexes`, or a
+  request for one row: the last, a limit of 1, or whole numbers one apart), the 404 names the request to make instead. A
+  range that turns out to hold one row, of dates or from a block to the last one, answers it in a list, where v0.12.2
+  gave the value alone. Programs written for them still asked about 10,000 times on 22 December, and got a 404 that named
+  nothing.
+- The [Changes page](https://bitview.space/changes/) sends `/api/metric/{metric}/{index}` and `/api/vecs/{variant}` to
+  `/api/series/{series}/{index}/data`, whose answer is the plain list they gave, and says that `/api/series/bulk` answers
+  objects.
+
 ### MCP
 
 - `get_distribution` has a new kind, `balances`: how many addresses hold 1 BTC or more, or any power of ten, and what
@@ -34,6 +49,22 @@ All notable changes to Bitview will be documented in this file.
   a row for each power of ten, with the addresses in that band and those holding its lowest balance or more: how many,
   how much bitcoin, and what share of each. At block 981,000, 979,131 addresses held 1 BTC or more, 93.03% of what
   addresses hold. The series of the bands gave it only after adding up twelve of them.
+
+### Performance
+
+- The pages that follow an address's first (`/txs/chain/{after_txid}`, `/txs?after_txid=`) look its history up once, not
+  twice.
+- Large answers of series, formulas and searches share a budget of 64 MiB of their own, where any number could be in
+  flight at once. The oracle's now count in the chain's, and so do historical prices, instead of two at a time.
+- The mempool's larger answers (replacements, the block template, its transaction ids, projected blocks and their
+  changes) are built as many at once as there are cores, apart from chain reads, where any number could be.
+- At most 4,096 connections are served at once, so the block and database files keep their share of the process's open
+  files. When a client waits for a place, idle connections close to make room, and so do those that take nothing of
+  their answer for 4.5 seconds.
+- A request's line and headers are refused past 64 KiB (status 431), so a client that sends them slowly can hold that
+  much and no longer about 400 KB.
+- The browser that makes share cards (`cardbrowser`) stops after ten minutes without a card, which frees 220 to 250 MB,
+  and starts again with the next card.
 
 ### Fixes
 

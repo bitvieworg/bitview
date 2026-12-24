@@ -35,7 +35,7 @@ use bitview_query::AsyncQuery;
 use bitview_website::{CARD_ROUTE, CardRecipe};
 use serde_json::{Value, json};
 use tokio::{
-    sync::{Semaphore, oneshot, watch},
+    sync::{Notify, Semaphore, oneshot, watch},
     time::timeout,
 };
 use tracing::{info, warn};
@@ -56,6 +56,8 @@ const DRAWN: Duration = Duration::from_secs(20);
 const ALIVE: Duration = Duration::from_secs(5);
 /// How long after starting a browser that has since exited the server starts another.
 const RESTART: Duration = Duration::from_secs(10);
+/// How long the browser runs with no card to make: it holds some 250 MB, and starts again with the next.
+const IDLE: Duration = Duration::from_secs(10 * 60);
 /// The bytes of cards kept for the tip's block (about 600 cards at ~100 KB): past it, a card made is served and not
 /// kept. A new block drops them all, as no page names an older block's card.
 const KEPT: usize = 64 << 20;
@@ -74,6 +76,8 @@ pub(crate) struct Cards {
     /// Where the browser reads the server's pages.
     origin: String,
     running: Mutex<Running>,
+    /// Told of each card made.
+    used: Notify,
     drawing: Semaphore,
     made: Mutex<Made>,
 }
@@ -125,14 +129,26 @@ impl Cards {
             IpAddr::V6(ip) if ip.is_unspecified() => Ipv6Addr::LOCALHOST.into(),
             ip => ip,
         };
-        Ok(Arc::new(Self {
+        let cards = Arc::new(Self {
             binary,
             profile,
             origin: format!("http://{}", SocketAddr::new(host, port)),
             running: Mutex::new(Running { browser, started: Instant::now(), failing: false }),
+            used: Notify::new(),
             drawing: Semaphore::new(AT_ONCE),
             made: Mutex::default(),
-        }))
+        });
+        tokio::spawn(cards.clone().stop_idle());
+        Ok(cards)
+    }
+
+    /// Stops the browser each time `IDLE` passes without a card.
+    async fn stop_idle(self: Arc<Self>) {
+        loop {
+            if timeout(IDLE, self.used.notified()).await.is_err() && self.running.lock().unwrap().browser.kill() {
+                info!("Card browser stopped after {} min without a card: the next starts it again", IDLE.as_secs() / 60);
+            }
+        }
     }
 
     /// The card's routes.
@@ -199,6 +215,7 @@ impl Cards {
     async fn make(self: Arc<Self>, address: String, finish: String, place: bool, tip: String, sender: watch::Sender<Card>) {
         let made: Result<Bytes, Option<String>> = async {
             let _drawing = timeout(QUEUE, self.drawing.acquire()).await.map_err(|_| None)?.map_err(|_| None)?;
+            self.used.notify_one();
             let browser = self.browser().ok_or(None)?;
             let url = format!("{}{address}", self.origin);
             match timeout(DRAWN, browser.card(&url, &finish)).await {
@@ -296,8 +313,8 @@ struct Browser {
     to: Mutex<File>,
     waiting: Mutex<HashMap<u64, oneshot::Sender<Value>>>,
     next: AtomicU64,
-    /// Its pid while it runs: taken by the reading thread when the pipe closes, before the child is waited for, so a
-    /// pid held here isn't yet another process's (`kill`).
+    /// Its pid while it runs: taken by `kill`, or by the reading thread when the pipe closes, before the child is
+    /// waited for, so a pid held here isn't yet another process's.
     pid: Mutex<Option<u32>>,
 }
 
@@ -378,12 +395,14 @@ impl Browser {
         self.pid.lock().unwrap().is_some()
     }
 
-    /// Stops it, if it still runs: its pipe closes, and the reading thread says it gone.
-    fn kill(&self) {
-        if let Some(pid) = *self.pid.lock().unwrap() {
+    /// Stops it, and says whether it still ran: its helpers end with it.
+    fn kill(&self) -> bool {
+        let mut pid = self.pid.lock().unwrap();
+        if let Some(pid) = *pid {
             // SAFETY: a plain syscall; the pid is this browser's own, not yet waited for (see `pid`).
             unsafe { kill(pid as i32, SIGKILL) };
         }
+        pid.take().is_some()
     }
 
     /// Whether it answers a command in `ALIVE`; if not, it's stopped, to be started again at the next card.
@@ -397,7 +416,7 @@ impl Browser {
         answered
     }
 
-    /// Each answer to its command, until the browser closes the pipe; then it's waited for and said gone.
+    /// Each answer to its command, until the browser closes the pipe; then it's waited for.
     fn read(&self, from: PipeReader, mut child: Child) {
         let mut from = BufReader::new(from);
         let mut message = Vec::new();
@@ -411,10 +430,13 @@ impl Browser {
             }
             message.clear();
         }
-        self.pid.lock().unwrap().take();
+        let stopped = self.pid.lock().unwrap().take().is_none();
         self.waiting.lock().unwrap().clear();
         let status = child.wait().map_or_else(|error| error.to_string(), |status| status.to_string());
-        warn!("Card browser exited ({status}): pages get their release cards until it's started again");
+        // (One stopped by `kill` was said so there.)
+        if !stopped {
+            warn!("Card browser exited ({status}): pages get their release cards until it's started again");
+        }
     }
 
     fn write(&self, id: u64, session: Option<&str>, method: &str, params: Value) -> Result<(), String> {

@@ -52,6 +52,13 @@ const BY_HAND = {
     [/^patoshi_(supply(_usd)?|market_cap)$/, "without the first block's 50 BTC, which can never be spent"],
   ],
 };
+/** Rows that correct the record of a release already out, set at each run: one that holds them already stays as it is. @type {Row[]} */
+const CORRECTED = [
+  ["/api/metric/{metric}/{index}", "/api/series/{metric}/{index}/data", "check", "", "0.13.0", "the values alone, as before, where /api/series/{metric}/{index} answers an object around them"],
+  ["/api/metrics/bulk", "/api/series/bulk", "check", "", "0.13.0", "an object for each series, its values in data, where there was a list of values"],
+  ["/api/vecs/query", "/api/series/bulk", "check", "", "0.13.0", "an object for each series, its values in data, where there was a list of values; one series alone is /api/series/{series}/{index}/data"],
+  ["/api/vecs/{variant}", "/api/series/{series}/{index}/data", "check", "", "0.13.0", "the series first and the index after it, where it was {index}-to-{series}"],
+];
 /** The page lists the names of the releases after this one: this one's and those before say theirs in their notes. */
 const LISTED_AFTER = "2026.12.2";
 const REPO = join(dirname(fileURLToPath(import.meta.url)), ".."), NAMES = "website/changes/names.txt", PAGE = "website/changes/index.html";
@@ -140,6 +147,7 @@ for (const [was, now, todo, multiply, note] of BY_HAND.rows) {
   if (BY_HAND.after === last) rows.set(was, [was, now, todo, multiply, next, note]);
   else if (!rows.has(was)) stop(`${was}: BY_HAND is of the release after ${BY_HAND.after}, and the last one is ${last}`);
 }
+for (const row of CORRECTED) rows.set(row[0], row);
 
 /** The first release each series was in, and the last that had it by each index. @type {Map<string, { from: string, by: Map<string, string> }>} */
 const seen = new Map();

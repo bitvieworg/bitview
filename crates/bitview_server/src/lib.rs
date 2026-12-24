@@ -31,6 +31,7 @@ use state::*;
 
 mod answer;
 mod api;
+mod budget;
 mod canonical_url;
 mod cards;
 mod config;
@@ -39,6 +40,7 @@ mod error;
 mod etag;
 mod extended;
 mod former_names;
+mod former_routes;
 mod gates;
 mod json_error;
 #[cfg(feature = "full-api")]
@@ -50,7 +52,6 @@ mod raw_body;
 mod request_deadline;
 mod request_state;
 mod response_time;
-#[cfg(feature = "full-api")]
 mod route_alias;
 mod series_bodies;
 mod starting;
@@ -169,18 +170,17 @@ pub async fn app(query: &AsyncQuery, config: ServerConfig) -> Result<Router> {
         query.sync(|query| query.all_pools()),
     ));
 
+    let cores = thread::available_parallelism().map_or(4, NonZero::get);
     let shared = SharedState {
-        chain_query: Arc::new(Semaphore::new(
-            thread::available_parallelism().map_or(4, NonZero::get),
-        )),
+        chain_query: Arc::new(Semaphore::new(cores)),
+        #[cfg(feature = "full-api")]
+        mempool_query: Arc::new(Semaphore::new(cores)),
         #[cfg(feature = "full-api")]
         history_query: Arc::new(Semaphore::new(2)),
         #[cfg(feature = "full-api")]
         oracle_replays: Arc::new(Semaphore::new(1)),
         #[cfg(feature = "full-api")]
         raw_block_bodies: Arc::new(Semaphore::new(RawBodyPermit::CAPACITY)),
-        #[cfg(feature = "full-api")]
-        historical_price_bodies: Arc::new(Semaphore::new(2)),
         #[cfg(feature = "full-api")]
         all_history_bodies: Arc::default(),
         #[cfg(feature = "full-api")]
@@ -191,7 +191,7 @@ pub async fn app(query: &AsyncQuery, config: ServerConfig) -> Result<Router> {
         mempool_block_diff_bodies: Arc::new(Semaphore::new(2)),
         #[cfg(feature = "full-api")]
         broadcast_requests: Arc::new(Semaphore::new(api::broadcast::CAPACITY)),
-        chain_bodies: Arc::new(Semaphore::new(RawBodyPermit::CHAIN_BODY_UNITS)),
+        chain_bodies: Arc::new(Semaphore::new(RawBodyPermit::BODY_UNITS)),
         #[cfg(feature = "full-api")]
         node: query.sync(|query| query.client().clone()),
         series_bodies,
@@ -256,7 +256,7 @@ pub async fn app(query: &AsyncQuery, config: ServerConfig) -> Result<Router> {
     #[cfg(feature = "full-api")]
     let router = route_alias::answer(router, mcp::ROUTE_ALIASES);
 
-    Ok(router)
+    Ok(route_alias::answer(router, former_routes::ROUTE_ALIASES))
 }
 
 pub fn finish_openapi<S: Clone + Send + Sync + 'static>(

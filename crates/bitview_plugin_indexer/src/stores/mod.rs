@@ -157,29 +157,6 @@ impl Stores {
         Ok(frozen.chain(live))
     }
 
-    /// Whether `tx_index` is in the address's history.
-    pub fn addr_has_tx(
-        &self,
-        addr_type: OutputType,
-        addr_index: TypeIndex,
-        tx_index: TxIndex,
-    ) -> Result<bool> {
-        if let Some(frozen) = self.frozen_a2t.get(addr_type).data()?.load().as_deref()
-            && u32::from(tx_index) < frozen.frozen_tx_end()
-        {
-            return frozen.has_tx(u32::from(addr_index), u32::from(tx_index));
-        }
-        let key = AddrIndexTxIndex::from((addr_index, tx_index));
-        Ok(self
-            .addr_type_to_addr_index_and_tx_index
-            .get(addr_type)
-            .data()?
-            .range(key..=key)
-            .next()
-            .transpose()?
-            .is_some())
-    }
-
     /// Pins the address-unspent stores as ingested: call it with nothing pending.
     pub(crate) fn addr_unspent_views(&self) -> AddrUnspentViews {
         ByAddrType::from_fn(|id| {

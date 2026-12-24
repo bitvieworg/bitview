@@ -115,9 +115,10 @@ impl UtxoSetPoint {
     /// What blocks `first` through `last` changed, read from their journals alone, as the JSON
     /// of `UtxoSetDiff`.
     pub fn diff_json(&self) -> Result<Bytes> {
-        let reader = self.reader()?;
         let first = usize::from(self.first);
         let last = usize::from(self.last);
+        // (Up to `last`: a reader reads 128 blocks ahead where it can.)
+        let reader = self.view.reader(last + 1)?;
         let mut diffs = reader.diffs(first)?;
         let mut created: Vec<(u32, u64, u64)> = Vec::with_capacity(last - first + 1);
         let mut spent_map = FxHashMap::<u32, (u64, u64)>::default();

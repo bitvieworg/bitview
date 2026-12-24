@@ -9,13 +9,14 @@ use crate::AppState;
 
 /// What a read passes before it runs, and before its body is kept in memory.
 pub struct Gate<'a> {
-    /// Bounds how many resolve and build at once; `None` for a read that waits behind nothing.
-    pub admission: Option<&'a Arc<Semaphore>>,
+    /// Bounds how many resolve and build at once.
+    pub admission: &'a Arc<Semaphore>,
     pub bodies: Bodies,
 }
 
 /// What bounds the bodies of 256 KiB and more a route holds until they are sent.
 pub enum Bodies {
+    #[cfg(feature = "full-api")]
     Unbounded,
     /// A budget shared with small bodies, which need none: a body takes its permit once built
     /// and found large. One that finds too little free is built twice, which is rare: at least
@@ -31,21 +32,15 @@ pub enum Bodies {
 }
 
 impl<'a> Gate<'a> {
-    /// Waits behind nothing and bounds no body: an answer from memory.
-    pub const OPEN: Self = Self {
-        admission: None,
-        bodies: Bodies::Unbounded,
-    };
-
-    fn waiting(admission: &'a Arc<Semaphore>) -> Self {
+    fn waiting(admission: &'a Arc<Semaphore>, bodies: &Arc<Semaphore>) -> Self {
         Self {
-            admission: Some(admission),
-            ..Self::OPEN
+            admission,
+            bodies: Bodies::WhenLarge(Arc::clone(bodies)),
         }
     }
 
     #[cfg(feature = "full-api")]
-    fn reserving(admission: Option<&'a Arc<Semaphore>>, bodies: &'a Arc<Semaphore>) -> Self {
+    fn reserving(admission: &'a Arc<Semaphore>, bodies: &'a Arc<Semaphore>) -> Self {
         Self {
             admission,
             bodies: Bodies::Reserved(Arc::clone(bodies)),
@@ -65,85 +60,72 @@ impl<'a> Gate<'a> {
 impl AppState {
     /// Chain reads (tip, blocks, transactions, addresses).
     pub fn chain(&self) -> Gate<'_> {
-        Gate {
-            bodies: Bodies::WhenLarge(Arc::clone(&self.chain_bodies)),
-            ..Gate::waiting(&self.chain_query)
-        }
+        Gate::waiting(&self.chain_query, &self.chain_bodies)
     }
 
     /// Whole-history aggregates (the mining statistics).
     #[cfg(feature = "full-api")]
     pub fn history(&self) -> Gate<'_> {
-        Gate {
-            bodies: Bodies::WhenLarge(Arc::clone(&self.chain_bodies)),
-            ..Gate::waiting(&self.history_query)
-        }
+        Gate::waiting(&self.history_query, &self.chain_bodies)
     }
 
     /// Oracle reads (histograms and payments at a height).
     #[cfg(feature = "full-api")]
     pub fn oracle(&self) -> Gate<'_> {
-        Gate::waiting(&self.oracle_replays)
+        Gate::waiting(&self.oracle_replays, &self.chain_bodies)
     }
 
     pub fn series_data(&self) -> Gate<'_> {
-        Gate::waiting(&self.series_bodies.data_query)
+        Gate::waiting(&self.series_bodies.data_query, &self.series_bodies.bodies)
     }
 
     pub fn series_compute(&self) -> Gate<'_> {
-        Gate::waiting(&self.series_bodies.compute_query)
+        Gate::waiting(
+            &self.series_bodies.compute_query,
+            &self.series_bodies.bodies,
+        )
     }
 
     pub fn series_search(&self) -> Gate<'_> {
-        Gate::waiting(&self.series_bodies.search_query)
+        Gate::waiting(&self.series_bodies.search_query, &self.series_bodies.bodies)
     }
 
     #[cfg(feature = "full-api")]
     pub fn raw_block(&self) -> Gate<'_> {
-        Gate::reserving(Some(&self.chain_query), &self.raw_block_bodies)
-    }
-
-    #[cfg(feature = "full-api")]
-    pub fn historical_price(&self) -> Gate<'_> {
-        Gate::reserving(Some(&self.chain_query), &self.historical_price_bodies)
+        Gate::reserving(&self.chain_query, &self.raw_block_bodies)
     }
 
     /// Mempool answers built on a worker (replacements, the block template, and
-    /// `/api/v1/transaction-times`): no chain admission gate, and one grown large shares the
-    /// chain's body budget. Nothing bounds how many build at once, so a large one is a body the
-    /// pool shares, never a request's own copy.
+    /// `/api/v1/transaction-times`): admitted apart from chain reads, and one grown large shares
+    /// the chain's body budget: it is a body the pool shares, never a request's own copy.
     #[cfg(feature = "full-api")]
     pub fn mempool(&self) -> Gate<'_> {
-        Gate {
-            bodies: Bodies::WhenLarge(Arc::clone(&self.chain_bodies)),
-            ..Gate::OPEN
-        }
+        Gate::waiting(&self.mempool_query, &self.chain_bodies)
     }
 
-    /// The mempool's large answers read no chain data either: their own budgets alone bound how
-    /// many build at once.
+    /// The mempool's large answers, with a budget each.
     #[cfg(feature = "full-api")]
     pub fn mempool_txids(&self) -> Gate<'_> {
-        Gate::reserving(None, &self.mempool_txid_bodies)
+        Gate::reserving(&self.mempool_query, &self.mempool_txid_bodies)
     }
 
     #[cfg(feature = "full-api")]
     pub fn mempool_block(&self) -> Gate<'_> {
-        Gate::reserving(None, &self.mempool_block_bodies)
+        Gate::reserving(&self.mempool_query, &self.mempool_block_bodies)
     }
 
     #[cfg(feature = "full-api")]
     pub fn mempool_block_diff(&self) -> Gate<'_> {
-        Gate::reserving(None, &self.mempool_block_diff_bodies)
+        Gate::reserving(&self.mempool_query, &self.mempool_block_diff_bodies)
     }
 
     #[cfg(feature = "full-api")]
     pub fn utxo_set(&self) -> Gate<'_> {
-        Gate::reserving(Some(&self.utxo_set_query), &self.utxo_set_bodies)
+        Gate::reserving(&self.utxo_set_query, &self.utxo_set_bodies)
     }
 
     #[cfg(feature = "full-api")]
     pub fn urpd(&self) -> Gate<'_> {
-        Gate::reserving(Some(&self.urpd_query), &self.urpd_bodies)
+        Gate::reserving(&self.urpd_query, &self.urpd_bodies)
     }
 }
