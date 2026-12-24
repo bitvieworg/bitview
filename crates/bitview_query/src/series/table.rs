@@ -53,14 +53,14 @@ pub(super) fn hours_or_minutes(seconds: u32) -> String {
 }
 
 /// What [`row_key`] says of a row, with how long the row is, and the clock it goes by where a block dated ahead, by two
-/// hours at most, shows: in rows of a day or less.
+/// hours at most, moves much: in rows shorter than a day. (The reading rules say it for all.)
 fn row_key_unit(index: Index) -> String {
     let span = match index.calendar() {
         Some(Calendar::Seconds(seconds)) => {
             let span = if seconds == 3600 { "an hour".to_owned() } else { hours_or_minutes(seconds) };
             return format!("Each row is {span}, starting at this time, UTC. {PERIOD_CLOCK}");
         }
-        Some(Calendar::Days { size: 1, .. }) => return format!("Each row is a day, UTC. {PERIOD_CLOCK}"),
+        Some(Calendar::Days { size: 1, .. }) => return "Each row is a day, UTC.".to_owned(),
         Some(Calendar::Days { size: 7, .. }) => "a week".to_owned(),
         Some(Calendar::Days { size, .. }) => format!("{size} days"),
         Some(Calendar::Months { size: 1, .. }) => "a month".to_owned(),
