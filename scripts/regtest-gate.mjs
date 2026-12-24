@@ -462,6 +462,8 @@ const NO_DATA_OFF_MAINNET = new Set([
   "/api/oracle/payments/{start}",
   // A block's line comes 42 blocks after it: the only block audited here is the tip.
   "/api/server/audits/{start}",
+  // Patoshi's blocks are told apart once mainnet's first 70,000 are all there.
+  "/api/blocks/patoshi",
 ]);
 
 /** Paths whose 2xx counts as an answer only with what it must find; every other 2xx counts as found. */
@@ -859,6 +861,7 @@ async function run() {
       Txid: [paid.txid, tipBlock.tx[0].txid, pending],
       Height: [0, tipHeight, tipHeight - 150, tipHeight + 1],
       HeightOrDate: [0, tipHeight, day, "2020-01-01"],
+      Date: [day, "2020-01-01"],
       RangeIndex: [0, -10, times.first],
       Timestamp: [tipBlock.time - 86400, tipBlock.time],
       Address: addresses,
@@ -878,6 +881,8 @@ async function run() {
       // On the chain, pending, unknown, and not a txid.
       last_seen_txid: [paid.txid, pending, tip, "nonsense"],
       q: ["price", "fee rate"],
+      // Every coin, those still for ten years, and no age.
+      age: ["0", "10y", "nonsense"],
       kind: ["p2pk", "coinjoin", "post_quantum_script", "nonsense"],
       // /api/txs/kind/{kind}'s positions; negative ones count from the end.
       start: [0, -5],
