@@ -45,6 +45,12 @@ where
         decode::<T>(compact, |index| self.overflow.get_at(index))
     }
 
+    /// Starts reading the pages of point reads (see [`crate::BytesVecReader`]'s), but for the few
+    /// values that overflow.
+    pub fn prefetch_all(&self, indexes: impl IntoIterator<Item = I>) {
+        self.compact.prefetch_all(indexes);
+    }
+
     /// Returns the persisted value at raw `index`.
     ///
     /// # Panics

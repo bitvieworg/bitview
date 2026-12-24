@@ -1,12 +1,11 @@
 use bitview_primitives::{ByAddrType, TypeIndex};
-use crate::addr::DecodedAddrState;
 use bitview_error::Result;
 use bitview_primitives::{OutputType, TxIndex};
 use rayon::prelude::*;
 use rustc_hash::FxHashMap;
 
 use crate::{
-    addr::{AddrOrigin, AddrStateVecs, Changed, SHARDS, SourcedAddrData, shard_of},
+    addr::{AddrStateVecs, Changed, SHARDS, SourcedAddrData, shard_of},
     compute::AddrReaders,
 };
 
@@ -45,26 +44,6 @@ impl AddressKey {
     fn type_index(self) -> TypeIndex {
         TypeIndex::from(self.0 as u32)
     }
-
-    fn load(self, state_readers: &AddrReaders, state: &AddrStateVecs) -> SourcedAddrData {
-        let addr_type = self.addr_type();
-        let type_index = self.type_index();
-
-        match state_readers.state(state, addr_type, type_index).decode() {
-            DecodedAddrState::Funded(funded_index) => SourcedAddrData {
-                origin: AddrOrigin::Funded(funded_index),
-                data: state_readers.funded_data(state, funded_index),
-            },
-            DecodedAddrState::ExtendedEmpty(empty_index) => SourcedAddrData {
-                origin: AddrOrigin::ExtendedEmpty(empty_index),
-                data: state_readers.extended_empty_data(state, empty_index).into(),
-            },
-            DecodedAddrState::Empty(empty_data) => SourcedAddrData {
-                origin: AddrOrigin::InlineEmpty,
-                data: empty_data.into(),
-            },
-        }
-    }
 }
 
 /// Cache for address data within a flush interval. Emptied addresses stay in
@@ -78,8 +57,6 @@ pub struct AddrCache {
     exposed_by: [ByAddrType<FxHashMap<TypeIndex, TxIndex>>; SHARDS],
     /// Reusable scratch space for the unique addresses touched by one batch.
     addresses: Vec<AddressKey>,
-    /// Reusable scratch space for their loaded sources (`None`: already cached).
-    sources: Vec<Option<SourcedAddrData>>,
 }
 
 impl AddrCache {
@@ -108,27 +85,29 @@ impl AddrCache {
         self.addresses.dedup();
         let shards = &self.shards;
 
-        // Keep cold reads concurrent without scheduling tiny tasks; the cached check runs there too.
-        // Never on more threads than cores: a cold address is read through page faults, and those of
-        // one mapping wait for each other (macOS 27: 36 threads on 12 cores take twice the time and
-        // over twenty times the processor).
-        self.addresses
-            .par_iter()
-            .with_min_len(32)
-            .copied()
-            .map(|address| {
-                (!shards[shard_of(address.type_index())]
-                    .get_unwrap(address.addr_type())
-                    .contains_key(&address.type_index()))
-                .then(|| address.load(state_readers, state))
+        let loaded: Vec<_> = self
+            .addresses
+            .par_chunks(AddrReaders::LOADED_AT_ONCE)
+            .map(|addresses| {
+                let missing: Vec<_> = addresses
+                    .iter()
+                    .map(|address| (address.addr_type(), address.type_index()))
+                    .filter(|&(addr_type, type_index)| {
+                        !shards[shard_of(type_index)]
+                            .get_unwrap(addr_type)
+                            .contains_key(&type_index)
+                    })
+                    .collect();
+                let sources = state_readers.load(state, &missing);
+                (missing, sources)
             })
-            .collect_into_vec(&mut self.sources);
+            .collect();
 
-        for (address, source) in self.addresses.iter().copied().zip(self.sources.drain(..)) {
-            if let Some(source) = source {
-                self.shards[shard_of(address.type_index())]
-                    .get_mut_unwrap(address.addr_type())
-                    .insert(address.type_index(), source);
+        for (missing, sources) in loaded {
+            for ((addr_type, type_index), source) in missing.into_iter().zip(sources) {
+                self.shards[shard_of(type_index)]
+                    .get_mut_unwrap(addr_type)
+                    .insert(type_index, source);
             }
         }
     }

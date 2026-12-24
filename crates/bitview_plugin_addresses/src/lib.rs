@@ -36,7 +36,7 @@ use vecdb::{Database, ReadMode, ReadableVec, Rw, StorageMode};
 
 use addr::{AddrStateVecs, AddressVecs};
 use balance::Balances;
-use compute::UnpublishedState;
+use compute::{AddrReaders, UnpublishedState};
 use days::Seen;
 use exposure::Exposure;
 use holding::AddressesHolding;
@@ -124,14 +124,19 @@ impl<M: StorageMode> Vecs<M> {
 }
 
 impl Vecs {
-    /// Reads `addresses`' stored data, as the next update's loads will, keeping nothing. Skipped
-    /// while a catch-up's or a rollback's write holds the state.
+    /// Reads `addresses`' stored data as the next update will, keeping nothing: each once, those of one type side by
+    /// side. Nothing writes the state meanwhile: that takes the plugin whole. One whose state isn't written is passed
+    /// over, as the index can name an address before this plugin has it; what a written state points to was written
+    /// with it, and the update reads it the same way.
     pub fn warm(&self, addresses: &[(OutputType, TypeIndex)]) {
-        let Some(state) = self.state.read(ReadMode::Blocking) else {
-            return;
-        };
-        addresses.par_iter().for_each(|&(addr_type, type_index)| {
-            let _ = black_box(state.stored_addr_data(addr_type, type_index, ReadMode::Blocking));
+        let readers = AddrReaders::new(&self.state);
+        addresses.par_chunks(AddrReaders::LOADED_AT_ONCE).for_each(|addresses| {
+            let held: Vec<_> = addresses
+                .iter()
+                .copied()
+                .filter(|&(addr_type, index)| readers.holds(addr_type, index))
+                .collect();
+            black_box(readers.load(&self.state, &held));
         });
     }
 }
