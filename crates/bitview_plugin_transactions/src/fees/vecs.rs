@@ -104,22 +104,23 @@ pub struct Vecs<M: StorageMode = Rw> {
         lead = "Fee rate: what a transaction paid for each unit of size, linked ones confirmed together as one."
     )]
     pub effective_fee_rate: EffectiveFeeRate<M>,
-    /// Child-pays-for-parent (CPFP) parents: transactions that others spending them, in the same
-    /// block, paid at least one satoshi for. Transactions worth mining only together make a group,
-    /// and each one's share of the group's fee is by its weight: a parent paid at least a satoshi
-    /// less than its share. The weight is the one Bitcoin Core's policy uses, max(weight,
-    /// 20 * sigop cost).
+    /// Child-pays-for-parent (CPFP) parents: transactions that later ones in the same block helped
+    /// pay for. Miners take such transactions together, as a group. Split the group's fee by size:
+    /// a parent paid less than its part, by at least one satoshi and at least the price of one
+    /// virtual byte at the group's fee rate. The size is the weight Bitcoin Core's policy uses,
+    /// max(weight, 20 * sigop cost). A group can have a child and no parent: many each helped by
+    /// less than that.
     #[traversable(
         client = "TransactionsFlagged",
         lead = "CPFP parents: transactions a later one paid to confirm (child pays for parent)."
     )]
     #[traversable(group = PaidByAnother)]
     pub cpfp_parent: Classified<M>,
-    /// Child-pays-for-parent (CPFP) children: transactions that paid at least one satoshi for
-    /// others they spend, in the same block. Transactions worth mining only together make a group,
-    /// and each one's share of the group's fee is by its weight: a child paid at least a satoshi
-    /// more than its share. The weight is the one Bitcoin Core's policy uses, max(weight,
-    /// 20 * sigop cost).
+    /// Child-pays-for-parent (CPFP) children: transactions that helped pay for earlier ones in the
+    /// same block that they build on. Miners take such transactions together, as a group. Split the
+    /// group's fee by size: a child paid more than its part, by at least one satoshi and at least
+    /// the price of one virtual byte at the group's fee rate. The size is the weight Bitcoin Core's
+    /// policy uses, max(weight, 20 * sigop cost).
     #[traversable(
         client = "TransactionsFlagged",
         lead = "CPFP children: transactions paying extra to confirm the ones before them (child pays for parent)."
