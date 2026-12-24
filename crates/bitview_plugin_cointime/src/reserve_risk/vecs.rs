@@ -15,9 +15,10 @@ pub struct Vecs<M: StorageMode = Rw> {
     pub value: LazyPerBlock<Float, State, Float64>,
     /// HODL bank: for each block, spot price in USD minus the median of `vocdd_sum_24h` over the
     /// blocks of the last 30 days, times the days since the previous block (on monotonic
-    /// timestamps), added up since the start. VOCDD is coin days destroyed, at the price of the
-    /// day, per bitcoin in circulation. The bank represents the model's accumulated holder reserve
-    /// and is the denominator of Reserve Risk.
+    /// timestamps), added up since the start. With an even number of blocks, the median is the
+    /// lower of the two middle values. VOCDD is coin days destroyed, at the price of the day, per
+    /// bitcoin in circulation. The bank represents the model's accumulated holder reserve and is
+    /// the denominator of Reserve Risk.
     #[traversable(
         lead = "HODL bank: what long-term holders have given up, in all, by not spending."
     )]
