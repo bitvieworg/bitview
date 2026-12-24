@@ -17,7 +17,7 @@ use bitview_query::{
 };
 use bitview_api::{
     AddressBalances, AddressBreakdown, AddressExposed, AddressHashPrefixMatches, AddressHistory, AddressStats,
-    AddressTxSummary, AddressValidation, ErrorCode, ExposedBalances, Format, HeightOrDate, RangeIndex, Utxo,
+    AddressTxSummary, AddressValidation, ErrorCode, ExposedBalances, Format, HeightOrDate, HistoryOrder, RangeIndex, Utxo,
 };
 use bitview_primitives::{Address, Transaction, Txid, notes::PER_ADDRESS, tag_hash};
 use bitview_api::AddressOutputType;
@@ -247,11 +247,14 @@ struct AddressHistoryQuery {
     /// Up to this block, not included, written as `start`: `end=2026-01-01` ends with the last block of 2025. Payments not
     /// in a block yet are then left out.
     end: Option<RangeIndex>,
-    /// Only the payments older than this transaction, one of the address's in a block: the last row's `txid`, for the next
-    /// page. Any other answers 422.
+    /// `newest` (default) or `oldest` first.
+    #[serde(default)]
+    order: HistoryOrder,
+    /// Only the payments older than this transaction, or with `order=oldest` the newer ones: one of the address's in a
+    /// block, the last row's `txid` for the next page. Any other answers 422.
     after_txid: Option<Txid>,
-    /// Rows to return, the newest first, at most 100, beside those of payments not in a block yet. Without it, everything
-    /// asked for has to fit in 100, or the request is refused.
+    /// Rows to return, from the first in the order asked, at most 100, beside those of payments not in a block yet.
+    /// Without it, everything asked for has to fit in 100, or the request is refused.
     #[serde(default, deserialize_with = "bitview_api::de_plain")]
     limit: Option<usize>,
     #[serde(default)]
@@ -498,9 +501,10 @@ pub(super) fn add_routes(router: ApiRouter<AppState>) -> ApiRouter<AppState> {
     )).api_route("/api/address/{address}/history", get_with(
         async |headers: HeaderMap, Path(path): Path<AddressParam>, Query(query): Query<AddressHistoryQuery>,
                RequestState(state): RequestState| {
-            let AddressHistoryQuery { start, end, after_txid, limit, format } = query;
+            let AddressHistoryQuery { start, end, order, after_txid, limit, format } = query;
             state.respond(&headers, state.chain(), move |q| {
-                let history = q.addr_history(path.addr, AddrHistoryRange { start, end, after_txid, limit }, format)?;
+                let range = AddrHistoryRange { start, end, order, after_txid, limit };
+                let history = q.addr_history(path.addr, range, format)?;
                 let kind = match format {
                     Format::JSON => JSON,
                     Format::CSV => "text/csv",
@@ -521,11 +525,15 @@ pub(super) fn add_routes(router: ApiRouter<AppState>) -> ApiRouter<AppState> {
                 estimate of the price. For a year: `?start=2025-01-01&end=2026-01-01`; for a spreadsheet: `format=csv`, the \
                 columns and rows alone. `opening_sat` plus every `change_sat` is `closing_sat`. An answer holds at most 100 \
                 rows in blocks; more are read page by page with `limit=100`, then `after_txid`, the last row's `txid`, while `more` is \
-                `true`. The balance after a row is the balance after the row above it, less the change of that row above: \
+                `true`. When was an address first paid? The first row of `order=oldest&limit=1`: the oldest come first, and \
+                `after_txid` goes on to the newer ones. Newest first, the balance after a row is the balance after the row \
+                above it, less the change of that row above: \
                 further than about 200 payments from both ends of a long history, `balance_sat`, `opening_sat` and \
                 `closing_sat` are `null`, which is not zero, and whoever reads from the newest page goes on from the last \
-                balance they had by that sum. Payments not in a block yet come first, all on the first page, without a time, \
-                a height or dollars, and `unfinished` says how many; while what one of them spends is still being looked up, \
+                balance they had by that sum; oldest first, by adding each row's own change. Payments not in a block yet \
+                come first, all on the first page, without a time, \
+                a height or dollars, and `unfinished` says how many; oldest first they come last, on the page whose `more` is \
+                `false`, and only that one counts those left out; while what one of them spends is still being looked up, \
                 its change and the balances from it on are `null`. Asking with an `end` leaves them out, and more than 100 \
                 of them are left out too: `waiting_left_out` says how many, and beside a CSV the header \
                 `Bitview-Waiting-Left-Out`. Dates pick blocks as they do in a \

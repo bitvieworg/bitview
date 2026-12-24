@@ -266,7 +266,7 @@ impl Vecs {
                     return Ok((slug, Vec::new()));
                 }
                 let blocks = stores
-                    .addr_tx_indexes_before(output_type, type_index, committed.tx_index)?
+                    .addr_tx_indexes(output_type, type_index, TxIndex::ZERO..committed.tx_index)?
                     .filter_map(|tx_index| {
                         tx_index
                             .map(|tx_index| first_tx_indexes.binary_search(&tx_index).ok())

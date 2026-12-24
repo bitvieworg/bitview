@@ -352,13 +352,20 @@ pub static TOOLS: [Tool; 11] = [
         description: "Bitcoin: One address (or a P2PK output's hex public key): its funded and spent totals and \
                       counts, confirmed and in the mempool. `include` adds its `history` (a row per payment, newest \
                       first: when, the change, the balance after it, dollars by Bitview's own estimate), which says what \
-                      each payment did and is small; `txs`, its whole transactions newest first (50, then from \
+                      each payment did and is small (when it was first paid: `order` `oldest`, `limit` 1); `txs`, its \
+                      whole transactions newest first (50, then from \
                       `after_txid`), long, for their other inputs and outputs only; its unspent outputs (`utxos`); \
                       its `mempool` transactions; or whether and why its public key is `exposed` (when it isn't, \
                       `unchecked` names where it could still be on show).",
         arguments: &[&[
             optional("address", Shape::Text, "").required(),
             optional("include", Shape::Include(&[&ADDRESS]), ""),
+            optional(
+                "order",
+                Shape::Choice(&["newest", "oldest"]),
+                "With `history`: `newest` first (default), or `oldest`, from its first payment ever on.",
+            )
+            .passed_as(&["order"]),
             optional("after_txid", Shape::Txid, "With `history` or `txs`: continue after this transaction.")
                 .passed_as(&["after_txid"]),
             optional("start", Shape::Point, "With `history`: from this block on, a height or a date `YYYY-MM-DD`.")

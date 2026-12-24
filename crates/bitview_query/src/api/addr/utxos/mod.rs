@@ -77,7 +77,7 @@ impl Query {
         let (confirmed, anchor, token) = match found {
             Some((output_type, type_index)) => {
                 let last_tx = self
-                    .addr_tx_history(output_type, type_index, None, &pin)?
+                    .addr_tx_history(output_type, type_index, TxIndex::ZERO..lengths.tx_index, &pin)?
                     .next_back()
                     .transpose()?
                     .ok_or(Error::UnknownAddress)?;

@@ -1,3 +1,5 @@
+use std::ops::Range;
+
 use bitview_plugin_indexer::SafeLengths;
 use bitview_primitives::TypeIndex;
 use bitview_primitives::{Address, AddressBytes, BlockHash, OutputType, TxIndex, Txid};
@@ -138,24 +140,20 @@ impl Query {
         Ok(PreparedAddrTxs::new(Vec::new(), confirmed))
     }
 
-    /// The confirmed transactions of an address `pin` holds, oldest first: those before
-    /// `before`, or all of them.
+    /// The confirmed transactions of an address `pin` holds that lie in `range`, oldest first. To begin costs the same
+    /// from either end, whatever its length.
     pub(crate) fn addr_tx_history(
         &self,
         output_type: OutputType,
         type_index: TypeIndex,
-        before: Option<TxIndex>,
+        range: Range<TxIndex>,
         pin: &SafeLengths,
     ) -> Result<impl DoubleEndedIterator<Item = bitview_error::Result<TxIndex>> + '_> {
         debug_assert!(
             type_index < pin.lengths().to_type_index(output_type),
             "a found address is published"
         );
-        Ok(self.indexer().stores().addr_tx_indexes_before(
-            output_type,
-            type_index,
-            before.unwrap_or(pin.lengths().tx_index),
-        )?)
+        Ok(self.indexer().stores().addr_tx_indexes(output_type, type_index, range)?)
     }
 
     /// The page of an address `pin` holds: its latest transactions, or those before `after`.
@@ -170,7 +168,12 @@ impl Query {
         let output_type = OutputType::from(&addr_bytes);
         let published = pin.lengths();
         let mut history = self
-            .addr_tx_history(output_type, type_index, after.map(TxIndex::incremented), pin)?
+            .addr_tx_history(
+                output_type,
+                type_index,
+                TxIndex::ZERO..after.map_or(published.tx_index, TxIndex::incremented),
+                pin,
+            )?
             .rev();
         let (txindices, settled) = match after {
             // Read first, it's in the history; one outside has nothing before it, as Esplora pages.
