@@ -4,7 +4,7 @@
 // and under it the same circle as the next dot, joined by two lines.
 import { failed } from "/assets/read.js";
 import { ALL, COIN, CROWD, PIZZAS, PIZZA_BLOCK, ask, big, byYear, coins, group, known, missing, people, sizes, three, usd, when } from "./chain.js";
-import { look, compose, cone, dark, disc, fillAt, first, inkOn, mix, showing } from "./rings.js";
+import { look, compose, cone, dark, disc, each, fillAt, first, inkOn, mix, showing } from "./rings.js";
 import { after, cuts, near } from "./whole.js";
 import { worth } from "./worth.js";
 
@@ -22,22 +22,23 @@ const EDGE = 16; // px: what a whole circle keeps free at each side
 const ASIDE = 136; // px: half the width of the words the dots keep clear of
 /** What words that take so many px take at the reader's own text size: larger ones also break into a line more, and those in a window narrower than any phone into two. @param {number} px */
 const room = (px) => px * look.grow + (W < 300 ? 2 : look.grow > 1.05 ? 1 : 0) * look.text * 1.3;
-let W = 0, T = 0, third = 0, cy = 0; // the screen, its height with a phone's bars showing; the first screen's third circle, its radius; and the first dot's place: both as the stylesheet has them
+let W = 0, T = 0, third = 0, cy = 0; // the screen, its height with a phone's bars showing; the radius of the first screen's largest ball, as the stylesheet has it; and the middle of one bitcoin
+let firstEnd = 0; // where the first screen's last word ends
 
 function speak() {
   const { price, addresses } = known, name = (/** @type {number} */ v) => price ? usd(v) : coins(v);
   const scale = (/** @type {string} */ id, /** @type {number} */ unit) => /** @type {Scale} */ ({ id, unit, words: [], lines: [], stops: [], marks: "" });
-  const dollars = (third / 10) * Math.sqrt(COIN / first); // (the third circle is a hundred of the first dots)
+  const dollars = (third / 10) * Math.sqrt(COIN / first); // (the largest ball is a hundred of the first dots)
   const one = scale("one", dollars), g = look.grow, mid = scale("mid", 18.5 * g), all = scale("all", Math.max(0.42 * g, W / 2 / 1270)); // (the drawing grows with the words on it; 2009, a circle 1,270 of its units in radius, is as wide as the screen)
   const tiny = scale("tiny", g * Math.min(1.5 * T, Math.max(0.9 * T, 4.5 * Math.sqrt(first))) * Math.sqrt(COIN / first));
   mid.ink = look.dark; all.ink = look.light;
   scales = { one, mid, all, tiny };
-  const fourth = radius(one, 1000 * first), whole = radius(one, COIN), start = T - cy, stop = Math.min(fourth, whole) - room(150), low = radius(one, 500 * first);
+  const fourth = radius(one, 1000 * first), whole = radius(one, COIN), start = third + 24, stop = Math.min(fourth, whole) - room(150), low = radius(one, 500 * first);
   // (Two round amounts of the first scale say how many hold them, the smaller one only where it has room; the first of them also says what an address is.)
   const every = [...sizes(), ...(low >= start && low < stop ? [500, 2500] : [2500]).map((k, i) => ({ v: addresses ? k * first : 0, on: "one", name: `One address in ${Math.round((addresses?.count ?? 0) / (addresses?.over(k * first) || 1))} holds at least`, note: !i ? "An address is like an account:<br>anyone can have many" : undefined })).filter((o) => o.v && o.v < COIN)];
   /** @param {Scale} s @param {number} y @param {string} html @param {string} cls */
   const put = (s, y, html, cls) => {
-    const on = y + (cls.endsWith("over") ? -30 : 30); // (the ring its first line stands on)
+    const on = y + (s === one ? 70 : cls.endsWith("over") ? -30 : 30); // (the ring its first line stands on; inside one bitcoin, where the rings are thin, its middle)
     s.words.push({ y: Math.round(y), html, cls, color: s.ink && /stem|dot/.test(cls) ? s.ink : inkOn(fillAt((on / s.unit) ** 2 * COIN)) });
   };
 
@@ -53,11 +54,15 @@ function speak() {
   };
   const last = (/** @type {Scale} */ s, /** @type {number} */ v, /** @type {string} */ html) => { s.lines.push(v); put(s, radius(s, v) + 16, html, "wide"); };
 
-  // (Only what starts below the first screen joins it; the first three names are the page's own.)
-  fit(one, start, stop, [], room(140));
-  if (fourth < whole - room(140)) { one.lines.push(1000 * first); put(one, fourth, `This whole circle holds<b>${name(1000 * first)}</b>${price ? `${coins(1000 * first)}<br>` : ""}${/** @type {HTMLElement} */ ($("#here p")).offsetHeight ? "" : "Its area is the amount, not its width"}`, "stem"); }
+  // Inside one bitcoin: the largest ball in its middle, what a ring is over it, and where a circle looks larger than it is, why.
+  // (Over the ball, or under it where the first screen's button leaves no room.)
+  const below = $("#whole").offsetTop + whole - third - room(150) < firstEnd;
+  one.words.push({ y: below ? third + 4 : -third - 20, html: `Each ring holds another<b>${name(each)}</b>${each === 100 * first ? "as much as the green circle" : ""}`, cls: below ? "stem" : "over", color: inkOn(fillAt(((third + 60) / one.unit) ** 2 * COIN)) });
+  one.marks += `<text x="${W / 2}" y="${third * 0.76}" text-anchor="middle" font-size="${look.text}" class="year" fill="${inkOn(fillAt(50 * first))}">${price ? usd(100 * first) : coins(100 * first)}</text>`;
+  fit(one, start, stop, below ? [third + 4] : [], room(140));
+  if (fourth < whole - room(140) && !(below && fourth < third + room(130))) { one.lines.push(1000 * first); put(one, fourth, `This whole circle holds<b>${name(1000 * first)}</b>One bitcoin is ${+(COIN / (1000 * first)).toPrecision(2)} times that:<br>the area counts, not the width`, "stem"); }
   fit(one, Math.min(fourth, whole), whole, [fourth, whole], room(140));
-  last(one, COIN, `All the way out here<b>1 bitcoin</b>${usd(COIN)}${addresses ? `<br>One address in ${Math.round(addresses.count / addresses.over(COIN))} holds at\u00a0least\u00a0this` : ""}`);
+  last(one, COIN, `The other side of<b>1 bitcoin</b>${addresses ? `One address in ${Math.round(addresses.count / addresses.over(COIN))} holds at\u00a0least\u00a0this` : ""}`);
 
   put(mid, 28 * g, "<b>1 bitcoin</b>The same circle, smaller", "dot");
   fit(mid, room(110), radius(mid, PIZZAS), [radius(mid, PIZZAS)], room(130));
@@ -137,13 +142,16 @@ const lineInk = (/** @type {Scale} */ s, /** @type {number} */ v) => s.stops.som
 /** Lays a stretch of the drawing out as it stands at one scale. @param {string} id @param {Scale} s @param {number} top @param {number} end @param {number} last the last ring: past it one plain colour, up to the next scale @param {{ turn?: number, before?: string, say?: string }} [more] `before`: the colour the page comes from; `say`: the words on it; `turn`: the amount whose circle was just crossed and is the dot here */
 function walk(id, s, top, end, last, { turn, before = "", say } = {}) {
   const el = $("#" + id), x = W / 2, y = -top, tall = Math.max(0, Math.round(end - top));
-  for (const e of el.querySelectorAll(":scope > :not(.head, #here, #first, section)")) e.remove();
+  for (const e of el.querySelectorAll(":scope > :not(.head, #here, #first, #answer, section)")) e.remove();
   el.style.minHeight = `${tall}px`; // (never less than its pictures take: a font that comes late makes them taller)
   const near = Math.max(0, top), far = Math.hypot(x, Math.max(Math.abs(top), Math.abs(end))), inner = showing(s.unit, near, far);
   const line = (/** @type {number} */ v) => {
-    const r = radius(s, v), pen = `fill="none" stroke="${lineInk(s, v)}" stroke-width="2"`, from = s === scales.one ? v < 1000 * first ? T - cy + 8 : -r : before && r > Math.min(x, y - 122 * look.grow) ? 0 : -r, w = Math.sqrt(r * r - from * from);
-    // (A line starts below the first screen, which keeps its three circles, or below the words a scale opens with: but only where its ends are off the screen.)
-    return w < x ? `<circle cx="${x}" cy="${y}" r="${r}" ${pen}/>` : `<path d="M${x - w} ${y + from}A${r} ${r} 0 0 0 ${x + w} ${y + from}" ${pen}/>`;
+    const r = radius(s, v), open = s === scales.one && (cy - r < firstEnd || r < third + room(130)), pen = `fill="none" stroke="${lineInk(s, v)}" stroke-width="2"`, from = s === scales.one ? r * 0.6 : before && r > Math.min(x, y - 122 * look.grow) ? 0 : -r, w = Math.sqrt(r * r - from * from);
+    // (Inside one bitcoin a line that would cross the first screen's words, or those over the ball in its middle, is only the arc over its own. Elsewhere it starts below the words a scale opens with, but only where its ends are off the screen.)
+    if (w < x && !open) return `<circle cx="${x}" cy="${y}" r="${r}" ${pen}/>`;
+    // (An arc whose ends are in sight fades out towards them.)
+    const ends = w < x ? `<linearGradient id="fade${v}" gradientUnits="userSpaceOnUse" x1="${x - w}" x2="${x + w}">${[0, 1, 1, 0].map((o, i) => `<stop offset="${[0, 0.3, 0.7, 1][i]}" stop-color="${lineInk(s, v)}" stop-opacity="${o}"/>`).join("")}</linearGradient>` : "";
+    return `${ends}<path d="M${x - w} ${y + from}A${r} ${r} 0 0 0 ${x + w} ${y + from}" ${ends ? pen.replace(/stroke="[^"]*"/, `stroke="url(#fade${v})"`) : pen}/>`;
   };
   // (The colour of the scale before ends in a curve like any other ring, so no scale starts with a straight edge. Where the years begin it's 2009's own, down to its middle, where it is wider than the screen; without the years' numbers the first ring can be narrower, and it begins as the others do.)
   const round = 3 * Math.max(W, T);
@@ -152,7 +160,9 @@ function walk(id, s, top, end, last, { turn, before = "", say } = {}) {
     const { r, up } = TURN(), ink = s.ink ?? inkOn(fillAt((up / s.unit) ** 2 * COIN));
     over += `${cone(x, y - up, r, y, radius(s, turn), ink, fillAt(turn * 0.99))}${disc(turn, x, y - up, r)}<circle cx="${x}" cy="${y - up}" r="${r}" fill="none" stroke="${ink}" stroke-width="2"/>${disc(turn, x, y, radius(s, turn))}<circle cx="${x}" cy="${y}" r="${radius(s, turn)}" fill="none" stroke="${ink}" stroke-width="2"/>`;
   }
-  el.insertAdjacentHTML("afterbegin", `<svg${s === scales.all ? "" : ' aria-hidden="true"'}><rect width="100%" height="100%" fill="${fillAt(last)}"/>${inner.filter((c) => c.r <= radius(s, last) + 0.01).map((c) => `<circle cx="${x}" cy="${y}" r="${c.r}" fill="${c.fill}"/>`).join("")}${s.lines.map(line).join("")}${s.marks && `<g transform="translate(0 ${y})">${s.marks}</g>`}<circle class="mine" cx="${x}" cy="${y}" r="0" fill="none" stroke-width="2"/>${over}</svg>`);
+  // (One bitcoin has plain sky round it and stands in the next one's ground, whose curve starts behind it.)
+  const R = s.unit, sky = s === scales.one && y > 0 ? `<mask id="round"><rect width="100%" height="100%" fill="#fff"/><circle cx="${x}" cy="${y + R * 0.75 + round}" r="${round}"/><circle cx="${x}" cy="${y}" r="${R}"/></mask><rect width="100%" height="100%" fill="${look.green[3]}" mask="url(#round)"/>` : "";
+  el.insertAdjacentHTML("afterbegin", `<svg${s === scales.all ? "" : ' aria-hidden="true"'}><rect width="100%" height="100%" fill="${fillAt(last)}"/>${inner.filter((c) => c.r <= radius(s, last) + 0.01).map((c) => `<circle cx="${x}" cy="${y}" r="${c.r}" fill="${c.fill}"/>`).join("")}${s.lines.map(line).join("")}${s.marks && `<g transform="translate(0 ${y})">${s.marks}</g>`}${sky}<circle class="mine" cx="${x}" cy="${y}" r="0" fill="none" stroke-width="2"/>${over}</svg>`);
   if (say) {
     const e = wordAt({ y: 0, html: say, cls: "say", color: inkOn(before) });
     Object.assign(e.style, { left: `${x}px`, top: "50px" });
@@ -206,12 +216,13 @@ $("main").addEventListener("click", (e) => {
   const w = walks.find((w) => w.el === /** @type {Element} */ (e.target).closest(".walk"));
   if (!w || /** @type {Element} */ (e.target).closest("button, a, .whole > svg")) return; // (a button does its own thing, and a picture is no scale)
   const box = w.el.getBoundingClientRect(), x = e.clientX - box.left, y = e.clientY - box.top, below = y + w.top, r = Math.hypot(x - W / 2, below);
+  if (w.s === scales.one && below < 0 && r > w.s.unit) return; // (the sky over one bitcoin)
   if (below < -200 && w.s !== scales.one) return; // (over a turn, no point is an amount)
   hold(mine && Math.abs(radius(w.s, mine.v) - r) < 14 ? null : { v: amountAt(w.s.unit, r) }, w.el, x, y);
 });
 
 /* ---- Laying it out: when an answer arrives, and when the width, the screen's height or the theme changes; the reader stays where they were. ---- */
-const now = $("#now"), answer = $("#answer");
+const now = $("#now"), said = $(".price").firstChild;
 let drawn = "", /** @type {{ y: number, name: string }[]} */ targets = [];
 const EYE = 0.42; // where on the screen the reader looks
 const sections = () => /** @type {HTMLElement[]} */ ([...document.querySelectorAll("main section")]).filter((e) => !e.hidden && e.offsetHeight);
@@ -235,15 +246,18 @@ function layout(news = false) {
   const back = !drawn ? () => scrollY : key !== drawn && resting || place();
   drawn = key; W = $("main").clientWidth; T = short.offsetHeight;
   hold(null);
-  const ring = $("#first");
-  third = ring.offsetWidth / 2; cy = ring.offsetTop + third;
-  compose(); speak();
+  third = /** @type {HTMLElement} */ ($("#first").lastElementChild).offsetWidth / 2;
+  compose();
+  firstEnd = top($("#next")) + $("#next").offsetHeight + 8;
+  speak();
+  cy = $("#whole").offsetTop + scales.one.unit;
   document.documentElement.style.setProperty("--grow", String(look.grow));
+  document.documentElement.style.setProperty("--many", String(scales.one.unit / third));
   walks = [];
   const { one, mid, all, tiny } = scales, above = -Math.round(TURN().tall), past = (/** @type {Scale} */ s, /** @type {number} */ v, /** @type {number} */ room) => Math.round(radius(s, v) + room);
-  walk("one", one, -cy, past(one, COIN, room(190)), ALL);
+  walk("one", one, -cy, past(one, COIN, room(170) + 124), ALL);
   // (Past one bitcoin the rings go on, one for each bitcoin more, under the pictures.)
-  const pictures = $("#near"), from = past(one, COIN, room(190));
+  const pictures = $("#near"), from = past(one, COIN, room(170) + 124);
   pictures.hidden = false; near(W, T); $("#far").innerHTML = distance(); pictures.style.minHeight = "";
   const to = from + pictures.offsetHeight, out = walk("near", one, from, to, amountAt(one.unit, to)); // (it ends in one colour, the one the next walk opens with)
   walk("mid", mid, above, past(mid, PIZZAS, room(190)), PIZZAS, { turn: COIN, before: fillAt(amountAt(one.unit, out)), say: "This is 1\u00a0bitcoin.<br>Below, it’s drawn smaller" });
@@ -251,17 +265,17 @@ function layout(news = false) {
   cuts(W, T); after(W, T); $("#after").style.setProperty("--over", fillAt(first));
   walk("tiny", tiny, -Math.round(230 * look.grow), past(tiny, first, room(190)), first, { before: look.ground, say: `From the smallest amount<br>out to ${known.price ? usd(first) : "the first dot"}` });
   for (const e of document.querySelectorAll("main > :not(#more-amounts)")) /** @type {HTMLElement} */ (e).hidden = false;
-  now.innerHTML = known.price ? `One is ${usd(COIN)} <small>${known.at ? when(known.at) : ""}</small>` : "Still reading the price…";
+  now.textContent = known.price ? usd(COIN) : "Reading…";
   const why = missing.get("the price");
-  $(".price").replaceChildren(...(why ? failed(why, start, "pill") : [now, answer]));
-  [...$("#first").querySelectorAll("b")].forEach((b, i) => { const v = first * 100 / 10 ** i; b.textContent = known.price ? usd(v) : i ? "" : coins(v); });
+  $(".price").replaceChildren(...(why ? failed(why, start, "pill") : [/** @type {Node} */ (said), now]));
+  [...$("#first").querySelectorAll("b")].forEach((b, i) => { const v = first * 10 ** i; b.textContent = known.price ? usd(v) : `1/${group(COIN / v)}`; });
   list(); end(); aim(); worth();
   const y = back();
   if (Math.abs(y - scrollY) > 1) scrollTo({ top: y, behavior: "instant" }); // (a scroll under way goes on when nothing above it changed)
 }
 /** Where the button and the arrow keys stop. */
 function aim() {
-  targets = [{ y: 0, name: "the start" }];
+  targets = [{ y: 0, name: "the start" }, { y: cy - innerHeight * EYE, name: "the middle" }];
   const TURNS = /** @type {Record<string, string>} */ ({ mid: "one bitcoin as a dot", all: "10,000 bitcoin as a dot", tiny: "one satoshi" });
   const ENDS = /** @type {Record<string, [number, string]>} */ ({ one: [COIN, "one bitcoin"], mid: [PIZZAS, "10,000 bitcoin"], all: [ALL, "all 21 million"], tiny: [first, "the first dot"] });
   for (const e of sections()) {
@@ -297,7 +311,7 @@ function go(way, name) {
 }
 $("#next").onclick = () => {
   if (!drawn) { known.price ??= null; layout(); } // (no price yet: the way there is drawn without it)
-  go(1, "one bitcoin");
+  go(1, "the middle");
 };
 addEventListener("keydown", (e) => {
   if ($("#part").matches("[open]")) return;
