@@ -97,8 +97,9 @@ The raw and compressed vectors (`BytesVec`, `ZeroCopyVec`, `PcoVec`, `LZ4Vec`,
 
 Read-only and type-erased clones share the source's ranges.
 
-Cache retention is always evictable. Algorithms that need a working set own
-ordinary read results and pass references through their computation context.
+Cache retention is evictable, except for a source that holds at most 4 KB: the
+last values and window starts that each new row reads again. Algorithms that
+need a working set own ordinary read results and pass references through their computation context.
 Those buffers remain valid after cache eviction without pinning cache entries.
 Reads retain only requested ranges, not physical decoder overread. Isolated
 values stay inline in a sorted span directory; uniquely owned tails can extend

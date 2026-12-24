@@ -10,8 +10,8 @@ use std::{
 use parking_lot::Mutex;
 
 pub(super) trait Reclaim: Send + Sync {
-    /// Clears stale retained entries if possible. Returns `true` if this cache still holds bytes
-    /// and should stay in the reclaim ring, or `false` if it is now empty and unlinked.
+    /// Clears stale retained entries if possible. Returns `true` if this cache is still large
+    /// enough to evict and should stay in the reclaim ring, or `false` if it is small and unlinked.
     fn try_clear(&self) -> bool;
 }
 

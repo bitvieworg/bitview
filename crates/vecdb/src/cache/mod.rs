@@ -45,6 +45,10 @@ use parking_lot::{Mutex, RwLock};
 use crate::{READ_CHUNK_SIZE, Result, VecValue, traits::chunk_folds::chunk_end};
 use budget::Reclaim;
 
+/// A cache of at most this many bytes is never evicted: it holds the last values and window starts
+/// every new block reads again, each a page read and decode for a few bytes back.
+const KEPT_BYTES: usize = 4 << 10;
+
 /// One cache shared by a source and all of its read-only views.
 #[derive(Debug)]
 pub struct Cache<T: VecValue> {
@@ -75,11 +79,15 @@ impl<T: VecValue> Cache<T> {
         })
     }
 
+    fn evictable(&self) -> bool {
+        self.account.used() > KEPT_BYTES
+    }
+
     fn ensure_registered(&self) {
-        if self.account.used() > 0 {
+        if self.evictable() {
             // Pair with the `SeqCst` fence in `stay_or_unlink` (Dekker pattern):
             // guarantees that either this thread sees `registered == false` or a concurrent
-            // `try_clear` sees `used > 0`, so no live cache can be orphaned on ARM64.
+            // `try_clear` sees it evictable, so no large cache can be orphaned on ARM64.
             fence(SeqCst);
             if !self.registered.swap(true, AcqRel) {
                 self.account.budget.register(self.reclaim.clone());
@@ -93,15 +101,15 @@ impl<T: VecValue> Cache<T> {
         self.account.budget.streams::<T>(to.saturating_sub(from))
     }
 
-    /// Unlinks an empty cache from the reclaim ring, re-checking `used()` after clearing
-    /// `registered` so a concurrent insert cannot leave a live cache unregistered.
+    /// Unlinks a small cache from the reclaim ring, looking again after clearing `registered` so a
+    /// concurrent insert cannot leave a large one unregistered.
     fn stay_or_unlink(&self) -> bool {
-        if self.account.used() > 0 {
+        if self.evictable() {
             return true;
         }
         self.registered.store(false, Release);
         fence(SeqCst);
-        self.account.used() > 0 && !self.registered.swap(true, AcqRel)
+        self.evictable() && !self.registered.swap(true, AcqRel)
     }
 
     pub(crate) fn try_read_range(
