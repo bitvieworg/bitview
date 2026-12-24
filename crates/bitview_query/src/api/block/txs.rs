@@ -311,9 +311,11 @@ impl Query {
         let sorted: Vec<TxIndex> = order.iter().map(|&pos| indices[pos]).collect();
 
         // What is asked for early arrives while something else is read: the blocks' hashes and times
-        // during the rows, the inputs during the first transaction's `.blk` bytes, the unrevealed
-        // prevouts and the large txids during the other bytes. If the first bytes had to wait, those
-        // others are asked for there, and arrive during the inputs.
+        // during the rows, the inputs and the large txids during the first transaction's `.blk`
+        // bytes, the unrevealed prevouts during the other bytes. If the first bytes had to wait,
+        // those others are asked for there, and arrive during the inputs. Bytes that lie together, as
+        // a block's do, are all read as the first: the unrevealed prevouts are then waited for alone,
+        // since only the inputs say which they are.
         let heights = self.confirmed_heights(&sorted)?;
         self.prefetch_confirmed_statuses(&heights);
         let rows = self.confirmed_tx_rows(&sorted, guard)?;

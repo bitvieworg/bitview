@@ -1,7 +1,7 @@
 use bitview_plugin_indexer::SafeLengths;
 use bitview_primitives::TypeIndex;
 use bitview_primitives::{Address, AddressBytes, BlockHash, OutputType, TxIndex, Txid};
-use vecdb::ReadMode;
+use vecdb::{ReadMode, ReadableVec, VecIndex};
 
 use super::PreparedAddrTxs;
 use crate::{
@@ -162,6 +162,14 @@ impl Query {
         let activity_anchor = match txindices.first() {
             Some(&newest) => {
                 let height = self.confirmed_status_height_bounded(newest, published)?;
+                let vecs = self.indexer().vecs();
+                // A revalidation needs this hash alone. Only when it isn't in memory, as an old
+                // block's may not be, is what the page reads next asked for, to arrive with it.
+                if vecs.blocks.blockhash.collect_one_resident_at(height.to_usize()).is_none() {
+                    self.prefetch_confirmed_statuses(&self.confirmed_heights(&txindices)?);
+                    let rows: Vec<usize> = txindices.iter().map(|tx| tx.to_usize()).collect();
+                    vecs.transactions.row.prefetch_all_at(&rows);
+                }
                 Some(self.block_hash_by_height(height, pin)?)
             }
             None => None,

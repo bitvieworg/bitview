@@ -221,7 +221,7 @@ impl Query {
         self.plugins().mappings.tx_heights.get(tx_index).data()
     }
 
-    /// The height of the block of each of `txs`, which ascend.
+    /// The height of the block of each of `txs`.
     pub(crate) fn confirmed_heights(&self, txs: &[TxIndex]) -> Result<Vec<Height>> {
         let tx_heights = self.plugins().mappings.tx_heights.load();
         let mut tx_heights = tx_heights.cursor();
