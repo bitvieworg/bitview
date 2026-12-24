@@ -375,16 +375,20 @@ const write = (marker, source, blocks) => {
     }).join("&emsp;\n");
 
   const { SPONSORS } = /** @type {typeof import("../website/assets/sponsors/list.js")} */ (await import(join(ASSETS, "sponsors", "list.js")));
-  const sponsors = sized("sponsors", SPONSORS, !SPONSORS.length && "no sponsor, while the README, the API page and the support page say who sponsors");
+  const sponsors = sized("sponsors", SPONSORS, false);
   if (sponsors) {
-    const links = sponsors.map(({ name, url }) => `<a href="${escape(url)}" rel="sponsored">${escape(name)}</a>`);
+    // (Only those sponsoring this month are thanked, the lines otherwise asking for sponsors: run again in the month
+    // one starts or has ended.)
+    const { SPONSORING } = /** @type {typeof import("../website/sponsors/data.js")} */ (await import(join(SITE, "sponsors", "data.js")));
+    const giving = sponsors.filter(({ name }) => SPONSORING.some((s) => s.who === name));
+    const links = giving.map(({ name, url }) => `<a href="${escape(url)}" rel="sponsored">${escape(name)}</a>`);
     const named = new Intl.ListFormat("en-GB").format(links);
     // (The sponsors page's address, for every place that asks for sponsors but the site's footer, which lists it by hand.)
     const ask = "Become a sponsor →", page = "/sponsors/";
-    write("sponsors", "website/assets/sponsors/list.js", [
-      [join(REPO, "docs", "README.md"), `Sponsored by ${readme("sponsors", sponsors)}&emsp;<a href="${PROD}${page}">${ask}</a>`],
-      [join(SITE, "api", "index.html"), `<template id="sponsors"><p class="sponsors"><span>Sponsored by ${named}</span><a href="${page}">${ask}</a></p></template>`],
-      [join(SITE, "support", "index.html"), `<h2 id="sponsoring">Sponsoring</h2>\n<p>Bitview is sponsored by ${named}. <a href="${page}">${ask}</a></p>`],
+    write("sponsors", "what assets/sponsors/list.js and sponsors/data.js say this month", [
+      [join(REPO, "docs", "README.md"), `${giving.length ? `Sponsored by ${readme("sponsors", giving)}&emsp;` : ""}<a href="${PROD}${page}">${ask}</a>`],
+      [join(SITE, "api", "index.html"), `<template id="sponsors"><p class="sponsors">${giving.length ? `<span>Sponsored by ${named}</span>` : ""}<a href="${page}">${ask}</a></p></template>`],
+      [join(SITE, "support", "index.html"), `<h2 id="sponsoring">Sponsoring</h2>\n<p>${giving.length ? `Bitview is sponsored by ${named}.` : "Companies can sponsor Bitview."} <a href="${page}">${ask}</a></p>`],
     ]);
   }
 
@@ -729,6 +733,8 @@ for (const path of studioPaths) if (!studioAddresses.has(path)) problems.push(`/
   const { END, GOAL, SUPPORT, TODAY, VOICES } = /** @type {typeof import("../website/sponsors/data.js")} */ (await import(join(SITE, "sponsors", "data.js")));
   const at = "website/sponsors/data.js", first = SUPPORT.find((s) => s.kind === "sponsor"), grantEnd = SUPPORT.findLast((s) => s.kind === "grant")?.to;
   if (!SPONSORS.find((s) => s.name === first?.who)?.logo) problems.push(`${at}: the first sponsor, ${first?.who}, isn't in assets/sponsors/list.js with a logo`);
+  // (A listed sponsor with no row would never be thanked: the month to start from is its row's.)
+  for (const { name } of SPONSORS) if (!SUPPORT.some((s) => s.kind === "sponsor" && s.who === name)) problems.push(`${at}: ${name}, in assets/sponsors/list.js, has no sponsor row`);
   for (const s of SUPPORT) if (s.part && !GOAL.some((p) => p.name === s.part)) problems.push(`${at}: ${s.who} gives to ${s.part}, not a part of GOAL`);
   // (A voice's mark is its user's on the page's wall, which draws one for a user with a logo.)
   for (const v of VOICES) if (v.user && !USERS.find((u) => u.name === v.user)?.logo) problems.push(`${at}: the voice of ${v.who} names ${v.user}, not in assets/used-by/list.js with a logo`);
