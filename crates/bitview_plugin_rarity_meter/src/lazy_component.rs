@@ -1,5 +1,6 @@
 use bitview_primitives::leads;
 use bitview_primitives::{Multiple, PriceRatio};
+use bitview_compute::NumericValue;
 use bitview_traversable::{State, Traversable};
 use bitview_vecs::{IndexSources, LazyPerBlock, LazyRatioPerBlock, Price, ops::Quotient};
 use bitview_error::Result;
@@ -15,8 +16,8 @@ use crate::Component;
 pub struct LazyComponent<M: StorageMode = Rw> {
     #[traversable(flatten, rename = "value")]
     price: Price<LazyPerBlock<Cents, State>>,
-    /// Spot price divided by the price described above, computed from cent-precision prices:
-    /// null while that price rounds to zero (2010), approximate while prices are a few cents.
+    /// Spot price divided by the price described above, taken before that price is rounded to the
+    /// cent.
     #[traversable(flatten, rename = "ratio")]
     #[traversable(lead = leads::PRICE_RATIO)]
     ratio: LazyRatioPerBlock<PriceRatio, State, Multiple>,
@@ -26,19 +27,21 @@ pub struct LazyComponent<M: StorageMode = Rw> {
 
 impl LazyComponent {
     /// `price` names the price, its spot ratio and the component's series (its source's id).
-    pub fn import(
+    /// `unrounded` is the price the ratio divides by: `source`, not rounded to the cent.
+    pub fn import<D: NumericValue>(
         db: &Database,
         price: &str,
         version: Version,
         indexes: &IndexSources,
         source: &impl ReadableCloneableVec<Height, Cents>,
+        unrounded: &impl ReadableCloneableVec<Height, D>,
         spot: &impl ReadableCloneableVec<Height, Cents>,
     ) -> Result<Self> {
-        let ratio = LazyRatioPerBlock::from_ratio::<Cents, Cents, Quotient<PriceRatio>>(
+        let ratio = LazyRatioPerBlock::from_ratio::<Cents, D, Quotient<PriceRatio>>(
             &format!("{price}_ratio"),
             version,
             spot,
-            source,
+            unrounded,
             indexes,
         );
         Ok(Self {

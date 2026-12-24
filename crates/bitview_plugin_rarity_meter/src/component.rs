@@ -26,9 +26,9 @@ pub struct Component<M: StorageMode = Rw> {
     /// include the represented block, are rounded to 0.001, and exclude
     /// undefined values. A percentile below the median
     /// reads the lower edge of its 0.001 step and one above it the upper edge,
-    /// so spot crosses a band only from a more extreme step, never by its own
-    /// observation. Each price band equals the reference price multiplied by its
-    /// historical ratio percentile.
+    /// so spot crosses a band from a more extreme step, hardly ever by its own
+    /// observation. Each price band equals the reference price, in whole cents, multiplied
+    /// by its historical ratio percentile.
     pub bands: Box<RarityPercentiles<Band>>,
 
     /// The stored ratio percentiles behind `bands`, in parts per million.

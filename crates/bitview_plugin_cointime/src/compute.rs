@@ -79,7 +79,7 @@ impl Vecs {
                 self.prices
                     .compute(from, holders, &self.supply, &self.caps, exit)?;
                 self.prices
-                    .compute_ratios(from, &prices.spot.cents.height, &self.caps, exit)?;
+                    .compute_ratios(from, holders, &self.caps, exit)?;
                 self.prices.compute_sums(
                     from,
                     &prices.spot.usd.height,

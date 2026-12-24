@@ -4,8 +4,8 @@ use bitview_traversable::{State, Traversable};
 use bitview_vecs::{
     CachedSeries, LazyPerBlock, LazyRatioPerBlock, Price, PriceWithMvrv, PriceWithRatio,
 };
-use bitview_primitives::{Cents, Dollars};
-use vecdb::{Rw, StorageMode};
+use bitview_primitives::{Cents, CentsFract, Dollars, Height};
+use vecdb::{ReadableBoxedVec, Rw, StorageMode};
 
 #[derive(Traversable)]
 pub struct Vecs<M: StorageMode = Rw> {
@@ -89,6 +89,8 @@ pub struct Vecs<M: StorageMode = Rw> {
     /// difference is negative.
     #[traversable(lead = leads::DELTA_PRICE)]
     pub delta: Price<LazyPerBlock<Cents, State>>,
+    #[traversable(skip)]
+    pub unrounded: Unrounded,
     /// Running sum of coin days destroyed times spot price in USD, in USD-days.
     #[traversable(hidden)]
     pub(crate) value_days_destroyed_sum: CachedSeries<Float64, M>,
@@ -102,4 +104,12 @@ pub struct Vecs<M: StorageMode = Rw> {
     pub(super) active_cents: CachedSeries<Cents, M>,
     #[traversable(hidden)]
     pub(super) true_market_mean_cents: CachedSeries<Cents, M>,
+}
+
+/// Prices before they are rounded to the cent, for whoever divides by them.
+#[derive(Clone)]
+pub struct Unrounded {
+    pub balanced: ReadableBoxedVec<Height, CentsFract>,
+    pub cvdd: ReadableBoxedVec<Height, CentsFract>,
+    pub delta: ReadableBoxedVec<Height, CentsFract>,
 }

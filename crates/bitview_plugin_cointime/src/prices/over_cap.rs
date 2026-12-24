@@ -2,17 +2,17 @@ use bitview_primitives::PriceRatio;
 use bitview_primitives::{CentsSigned, Dollars};
 use vecdb::BinaryTransform;
 
-/// AVIV: active capitalization over investor capitalization, which is spot over True Market Mean, from the
-/// capitalizations themselves, so True Market Mean's whole cents don't round it. Undefined unless investor
-/// capitalization is positive.
-pub(super) struct Aviv;
+/// A supply's worth at spot over the capitalization that its price spreads over the same supply:
+/// spot over that price, whose whole cents don't round it. Undefined unless the capitalization is
+/// positive.
+pub(super) struct OverCap;
 
-impl BinaryTransform<Dollars, CentsSigned, PriceRatio> for Aviv {
+impl<C: Into<f64>> BinaryTransform<Dollars, C, PriceRatio> for OverCap {
     #[inline(always)]
-    fn apply(active_cap: Dollars, investor_cap: CentsSigned) -> PriceRatio {
-        let investor_cents = f64::from(investor_cap);
-        if investor_cents > 0.0 {
-            PriceRatio::from(cents(active_cap) / investor_cents)
+    fn apply(worth: Dollars, cap: C) -> PriceRatio {
+        let cap = cap.into();
+        if cap > 0.0 {
+            PriceRatio::from(cents(worth) / cap)
         } else {
             PriceRatio::NAN
         }
@@ -32,8 +32,8 @@ impl<P: From<f64>> BinaryTransform<Dollars, CentsSigned, P> for AvivNupl {
     }
 }
 
-/// Active capitalization, in the investor capitalization's cents.
+/// An amount at spot, in the capitalizations' cents.
 #[inline(always)]
-fn cents(active_cap: Dollars) -> f64 {
-    f64::from(active_cap) * 100.0
+fn cents(amount: Dollars) -> f64 {
+    f64::from(amount) * 100.0
 }

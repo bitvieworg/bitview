@@ -1,5 +1,6 @@
 use bitview_primitives::leads;
 use bitview_cohort::{AgeAggregate, AgeAggregateId};
+use bitview_compute::NumericValue;
 use bitview_plugin_coinflow::Vecs as CoinflowVecs;
 use bitview_plugin_cointime::Vecs as CointimeVecs;
 use bitview_plugin_holders::Vecs as HoldersVecs;
@@ -117,16 +118,32 @@ impl Imports<'_> {
         )
     }
 
-    /// The component of a price with no stored spot ratio, with a lazy one.
-    fn lazy(&self, name: &str, price: &Price<LazyPerBlock<Cents, State>>) -> Result<LazyComponent> {
+    /// The component of a price with no stored spot ratio, with a lazy one over `unrounded`, the
+    /// price before it is rounded to the cent.
+    fn lazy<D: NumericValue>(
+        &self,
+        name: &str,
+        price: &Price<LazyPerBlock<Cents, State>>,
+        unrounded: &impl ReadableCloneableVec<Height, D>,
+    ) -> Result<LazyComponent> {
         LazyComponent::import(
             self.db,
             name,
             self.version,
             self.mappings,
             &price.cents.height,
+            unrounded,
             &self.price.spot.cents.height,
         )
+    }
+
+    /// The component of a median: a coin's creation price, in whole cents already.
+    fn median(
+        &self,
+        name: &str,
+        price: &Price<LazyPerBlock<Cents, State>>,
+    ) -> Result<LazyComponent> {
+        self.lazy(name, price, &price.cents.height)
     }
 
     /// One cohort's components, its supply's prices from each owner's cost basis.
@@ -149,9 +166,9 @@ impl Imports<'_> {
                     &by_dollar.avg.relative.fixed.height,
                 )?,
                 median_realized_price: self
-                    .lazy(&name("median_realized_price"), &by_coin.percentiles.median)?,
+                    .median(&name("median_realized_price"), &by_coin.percentiles.median)?,
                 median_capitalized_price: self
-                    .lazy(&name("median_capitalized_price"), &by_dollar.percentiles.median)?,
+                    .median(&name("median_capitalized_price"), &by_dollar.percentiles.median)?,
             })
         };
         Ok(BySupply {
@@ -200,6 +217,7 @@ impl Components {
                 )?
             };
         }
+        let unrounded = &cointime.prices.unrounded;
         let from_cointime = |name: &str, price: &PriceWithRatio| {
             imports.mean(name, price, &price.relative.fixed.height)
         };
@@ -214,9 +232,17 @@ impl Components {
                     )?,
                     cointime_price: from_cointime("cointime_price", &cointime.prices.cointime)?,
                     active_price: from_cointime("active_price", &cointime.prices.active)?,
-                    cvdd: imports.lazy("cvdd", &cointime.prices.cvdd)?,
-                    balanced_price: imports.lazy("balanced_price", &cointime.prices.balanced)?,
-                    delta_price: imports.lazy("delta_price", &cointime.prices.delta)?,
+                    cvdd: imports.lazy("cvdd", &cointime.prices.cvdd, &unrounded.cvdd)?,
+                    balanced_price: imports.lazy(
+                        "balanced_price",
+                        &cointime.prices.balanced,
+                        &unrounded.balanced,
+                    )?,
+                    delta_price: imports.lazy(
+                        "delta_price",
+                        &cointime.prices.delta,
+                        &unrounded.delta,
+                    )?,
                 },
                 sth: by_supply!(Sth, sth),
                 lth: by_supply!(Lth, lth),
