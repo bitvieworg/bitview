@@ -145,8 +145,8 @@ impl Search<'_> {
         question.id_run =
             question.run.as_ref().filter(|_| !question.need.is_empty()).map(|run| run.iter().filter(needed).copied().collect());
         if question.searched_for.is_some() {
-            let words = asked.iter().map(|word| word.typed.as_deref().unwrap_or(&word.said));
-            question.searched_for = Some(words.collect::<Vec<_>>().join(" "));
+            let words = asked.iter().map(|word| word.typed.clone().unwrap_or_else(|| word.said.clone()));
+            question.searched_for = Some(words.chain(period.map(length)).collect::<Vec<_>>().join(" "));
         }
         question
     }
