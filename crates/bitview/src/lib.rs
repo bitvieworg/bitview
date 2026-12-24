@@ -163,6 +163,19 @@ where
     let progress = Progress::default();
     let update_context = UpdateContext::new(&exit, &progress);
 
+    // Only the chain and price reads use the mempool: without them no driver runs.
+    // The RBF trees, removal reasons and first sightings outlive restarts: the last publication's are saved at shutdown.
+    // They are read beside the import, which they don't need.
+    #[cfg(feature = "full-api")]
+    let mempool = {
+        let (mut mempool, exit) = (Mempool::new(&client), exit.clone());
+        let path = server.data_path.join("mempool").join("graveyard");
+        thread::spawn(move || {
+            let graveyard = mempool.keep_graveyard(path, &exit);
+            (mempool, graveyard)
+        })
+    };
+
     info!(target: NOW, "Loading the data, then reading the blocks it doesn't have yet");
     let mut plugins = thread::scope(|scope| {
         // Dropped with the bootstrap's end, which ends the telling.
@@ -176,9 +189,10 @@ where
         )
     })?;
 
-    // Only the chain and price reads use the mempool: without them no driver runs.
     #[cfg(feature = "full-api")]
-    let mut mempool = Mempool::new(&client);
+    let (mut mempool, graveyard) = mempool.join().expect("the mempool's file reads or is set aside");
+    #[cfg(feature = "full-api")]
+    exit.register_cleanup(move || graveyard.save());
     #[cfg(feature = "full-api")]
     let mut audits = mempool.keep_audits(
         &server.data_path.join("mempool/audits"),
@@ -188,14 +202,6 @@ where
     )?;
     #[cfg(feature = "full-api")]
     let audit_imports = server.data_path.join(audit_imports!());
-    // The RBF trees, removal reasons and first sightings outlive restarts: the last
-    // publication's are saved at shutdown.
-    #[cfg(feature = "full-api")]
-    {
-        let path = server.data_path.join("mempool").join("graveyard");
-        let graveyard = mempool.keep_graveyard(path, &exit);
-        exit.register_cleanup(move || graveyard.save());
-    }
     #[cfg(feature = "full-api")]
     let query = AsyncQuery::build(&plugins, Some(mempool.read_only_clone()), former_series());
     #[cfg(not(feature = "full-api"))]
