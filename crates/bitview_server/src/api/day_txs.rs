@@ -1,6 +1,6 @@
 use aide::axum::{ApiRouter, routing::get_with};
 use axum::{extract::Path, http::HeaderMap};
-use bitview_api::DayTxs;
+use bitview_api::{DayTxs, HeightOrDate};
 use bitview_primitives::Date;
 use bitview_query::Query;
 use schemars::JsonSchema;
@@ -23,7 +23,7 @@ pub(super) fn add_routes(router: ApiRouter<AppState>) -> ApiRouter<AppState> {
         async |headers: HeaderMap, Path(DayTxsParam { date }): Path<DayTxsParam>, _: Empty, RequestState(state): RequestState| {
             // At the gate of long reads, as old coins are: a day has up to a million transactions.
             state.respond(&headers, state.history(), move |q| {
-                Ok(Answer::of_day("day-txs", q.resolve_day(date)?, Query::day_txs))
+                Ok(Answer::of_point("day-txs", q.resolve_point(Some(HeightOrDate::Date(date)))?, Query::day_txs))
             }).await
         },
         |op| op.id("get_day_txs").tag(tags::TRANSACTIONS).summary("A day's transactions")

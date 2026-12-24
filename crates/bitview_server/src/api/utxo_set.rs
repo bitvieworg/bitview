@@ -62,11 +62,7 @@ impl AppState {
         build: impl FnOnce(&bitview_query::Query, &UtxoSetPoint) -> QueryResult<Bytes> + Clone + Send + 'static,
     ) -> Response {
         self.respond(headers, gate, move |q| {
-            let point = match point {
-                None => q.utxo_set_point_latest()?,
-                Some(HeightOrDate::Height(height)) => q.utxo_set_point_height(height)?,
-                Some(HeightOrDate::Date(date)) => q.utxo_set_point_date(date)?,
-            };
+            let point = q.utxo_set_point(point)?;
             let tag = format!("{name}-{:x}", *BlockHashPrefix::from(point.hash()));
             let settled = point.is_settled();
             let answer = Answer::new(tag, move |q| Ok(Content::new(JSON, build(q, &point)?)));

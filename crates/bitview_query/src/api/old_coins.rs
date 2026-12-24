@@ -1,8 +1,8 @@
 use std::{cmp::Reverse, ops::Range};
 
-use bitview_api::{OldCoins, OldCoinsOrigin, OldestCoins};
+use bitview_api::{HeightOrDate, OldCoins, OldCoinsOrigin, OldestCoins};
 use bitview_cohort::AgeRangeId;
-use bitview_primitives::{BlockHash, CentsSats, Date, Dollars, Height, Index, Sats, Timestamp, TxOutIndex};
+use bitview_primitives::{CentsSats, Date, Dollars, Height, Index, Sats, Timestamp, TxOutIndex};
 use bitview_vecs::price_of;
 use rustc_hash::FxHashMap;
 use vecdb::{ReadableVec, VecIndex};
@@ -17,27 +17,13 @@ pub fn old_coins_ages() -> impl Iterator<Item = &'static str> {
     AgeRangeId::ALL.iter().map(|range| range.start_name())
 }
 
-/// The blocks old coins are asked of.
-pub struct ResolvedOldCoins {
-    point: UtxoSetPoint,
-    /// Seconds each coin had been still, at least.
-    still: u32,
-}
-
-impl ResolvedOldCoins {
-    /// The last block the answer covers.
-    pub fn last(&self) -> Height {
-        self.point.last
-    }
-
-    pub fn hash(&self) -> &BlockHash {
-        self.point.hash()
-    }
-
-    /// Whether the day is over and below the reorg window: nothing changes it.
-    pub fn is_settled(&self) -> bool {
-        self.point.is_settled()
-    }
+/// One of [`old_coins_ages`] in seconds.
+pub fn old_coins_still(age: &str) -> Result<u32> {
+    let range = (AgeRangeId::ALL.iter().find(|range| range.start_name() == age)).ok_or_else(|| {
+        let ages = old_coins_ages().collect::<Vec<_>>().join(", ");
+        Error::InvalidParam(format!("Unknown age `{age}`. Try: {ages}"))
+    })?;
+    Ok(u32::try_from(range.bounds().start * 3_600).expect("an age in seconds"))
 }
 
 /// The coins that came in with one block and moved in the blocks asked.
@@ -51,27 +37,19 @@ struct Moved {
 }
 
 impl Query {
-    /// The coins still for `age` that moved on `date`, or in the past 24 hours.
-    pub fn resolve_old_coins(&self, age: &str, date: Option<Date>) -> Result<ResolvedOldCoins> {
-        let range = (AgeRangeId::ALL.iter().find(|range| range.start_name() == age)).ok_or_else(|| {
-            let ages = old_coins_ages().collect::<Vec<_>>().join(", ");
-            Error::InvalidParam(format!("Unknown age `{age}`. Try: {ages}"))
-        })?;
-        Ok(ResolvedOldCoins {
-            point: match date {
-                None => self.utxo_set_point_past_day()?,
-                Some(date) => self.utxo_set_point_date(date)?,
-            },
-            still: u32::try_from(range.bounds().start * 3_600).expect("an age in seconds"),
-        })
+    /// The blocks of `date`, or of the past 24 hours.
+    pub fn old_coins_point(&self, date: Option<Date>) -> Result<UtxoSetPoint> {
+        match date {
+            None => self.utxo_set_past_day(),
+            date => self.utxo_set_point(date.map(HeightOrDate::Date)),
+        }
     }
 
+    /// The coins that had been `still` for as many seconds, at least, and moved in the blocks of `point`.
     /// Read from the blocks' journals, which hold their spends by the block the coins came from.
-    pub fn old_coins(&self, asked: &ResolvedOldCoins) -> Result<OldCoins> {
-        let point = &asked.point;
-        let _reads = self.read_pin(point.pin.clone());
-        let blocks = usize::from(point.first)..usize::from(point.last) + 1;
-        let too_young = self.too_young(&blocks, asked.still)?;
+    pub fn old_coins(&self, point: &UtxoSetPoint, still: u32) -> Result<OldCoins> {
+        let blocks = point.blocks();
+        let too_young = self.too_young(&blocks, still)?;
         let prices = read_range(&self.plugins().price.spot.cents.height, blocks.clone())?;
 
         let mut by_origin = FxHashMap::<u32, Moved>::default();

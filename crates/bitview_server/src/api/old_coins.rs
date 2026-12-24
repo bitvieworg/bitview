@@ -2,7 +2,7 @@ use aide::axum::{ApiRouter, routing::get_with};
 use axum::{extract::Path, http::HeaderMap, response::Response};
 use bitview_api::{OldCoins, OldestCoins};
 use bitview_primitives::{BlockHashPrefix, Date};
-use bitview_query::old_coins_ages;
+use bitview_query::{old_coins_ages, old_coins_still};
 use schemars::JsonSchema;
 use serde::Deserialize;
 
@@ -33,10 +33,11 @@ impl AppState {
     /// behind itself, not ahead of every block and address.
     async fn respond_old_coins(&self, headers: &HeaderMap, age: String, date: Option<Date>) -> Response {
         self.respond(headers, self.history(), move |q| {
-            let asked = q.resolve_old_coins(&age, date)?;
-            let tag = format!("old-coins-{:x}", *BlockHashPrefix::from(asked.hash()));
-            let (last, settled) = (asked.last(), asked.is_settled());
-            Ok(Answer::json(tag, move |q| q.old_coins(&asked)).settled(settled).at_height(Some(last)))
+            let still = old_coins_still(&age)?;
+            let point = q.old_coins_point(date)?;
+            let tag = format!("old-coins-{:x}", *BlockHashPrefix::from(point.hash()));
+            let (last, settled) = (point.last(), point.is_settled());
+            Ok(Answer::json(tag, move |q| q.old_coins(&point, still)).settled(settled).at_height(Some(last)))
         })
         .await
     }

@@ -6,7 +6,7 @@ use bitview_api::{
     AddressBalanceBand, AddressBalances, AddressBreakdown, AddressBreakdownBins,
     AddressBreakdownGroup, AddressHoldings, ExposedBalanceBins, ExposedBalances, HeightOrDate,
 };
-use bitview_primitives::{Bitcoin, BlockHash, Date, Day1, Height, Percent, Sats};
+use bitview_primitives::{Bitcoin, BlockHash, Date, Height, Percent, Sats};
 use serde::Serialize;
 use vecdb::ReadMode;
 
@@ -14,10 +14,6 @@ use crate::{Error, OptionData, Query, RepresentationId, Result};
 
 fn percent(part: u64, whole: u64) -> Option<Percent> {
     (whole > 0).then(|| Percent::new((part as f64 / whole as f64 * 100.0) as f32))
-}
-
-fn last_published(end: Height) -> Result<Height> {
-    end.decremented().ok_or_else(|| Error::NotFound("No published block".into()))
 }
 
 impl Query {
@@ -28,21 +24,8 @@ impl Query {
         &self,
         point: Option<HeightOrDate>,
     ) -> Result<(Arc<[u8]>, RepresentationId, bool)> {
-        let pin = self.pin_safe_lengths()?;
-        let end = pin.lengths().height;
-        let (height, settled) = match point {
-            None => (last_published(end)?, false),
-            Some(HeightOrDate::Height(height)) => {
-                self.check_published(height, end, &pin)?;
-                (height, pin.lengths().is_settled(height))
-            }
-            Some(HeightOrDate::Date(date)) => {
-                let day = Day1::try_from(date)?;
-                let (heights, settled) = self.day_heights(day, usize::from(end), &pin)?;
-                (Height::from(heights.end - 1), settled)
-            }
-        };
-        let (hash, date) = self.block_hash_and_date(height)?;
+        let point = self.resolve_point(point)?;
+        let (height, hash, date) = (point.last, point.hash, self.block_date(point.last)?);
         let stored = self.plugins().addresses.balance_bands(height).data()?;
         let count = stored.iter().map(|&(count, _)| u64::from(count)).sum::<u64>();
         let supply = stored.iter().map(|&(_, supply)| supply).sum::<Sats>();
@@ -71,7 +54,7 @@ impl Query {
         let supply = Bitcoin::from(supply);
         let (bytes, identity) =
             RepresentationId::json(&AddressBalances { height, hash, date, count, supply, bands });
-        Ok((bytes, identity, settled))
+        Ok((bytes, identity, point.is_settled()))
     }
 
     /// The exposed addresses by balance after the latest published block, as the JSON of
@@ -181,9 +164,9 @@ impl Query {
         }
         let tables = state.tables().ok_or_else(|| Error::updating())?;
         drop(state);
-        let last = last_published(end)?;
-        let (hash, date) = self.block_hash_and_date(last)?;
-        drop(pin);
-        Ok(RepresentationId::json(&build(&tables, (last, hash, date))))
+        let point = self.resolve_point_below(end.into(), None, pin)?;
+        let block = (point.last, point.hash, self.block_date(point.last)?);
+        drop(point);
+        Ok(RepresentationId::json(&build(&tables, block)))
     }
 }

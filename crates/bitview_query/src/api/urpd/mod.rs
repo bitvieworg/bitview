@@ -1,13 +1,12 @@
 use bitview_cohort::{AgeRange, AgeRangeId};
 use bitview_distribution::metrics::SplitColumns;
-use bitview_plugin_indexer::SafeLengths;
 use bitview_plugin_utxo_set::UrpdHistory;
-use bitview_primitives::{BoundedRatio, Date, Day1};
-use bitview_api::{UrpdAggregation, UrpdCohort, UrpdSide, UrpdWeight};
-use bitview_primitives::{BlockHash, Cents, CentsSigned, Height, Sats, Version};
+use bitview_api::{HeightOrDate, UrpdAggregation, UrpdCohort, UrpdSide, UrpdWeight};
+use bitview_primitives::{BoundedRatio, Cents, CentsSigned, Height, Sats, Version};
 use vecdb::{AnyVec, ReadableVec, Ro};
 
-use crate::{Error, OptionData, Query, ReadPin, Result};
+use super::ResolvedPoint;
+use crate::{Error, OptionData, Query, Result};
 
 mod entries;
 
@@ -17,17 +16,14 @@ use entries::UrpdHeader;
 /// the distribution, which [`Query::urpd_resolved`] projects from its block's URPD cells under
 /// the same pin, in the history opened here: no file is opened twice.
 pub struct ResolvedUrpd {
-    pin: SafeLengths,
+    pub point: ResolvedPoint,
     history: UrpdHistory,
     cohort: UrpdCohort,
     ages: &'static [AgeRangeId],
-    height: Height,
-    hash: BlockHash,
     aggregation: UrpdAggregation,
     weight: UrpdWeight,
     /// The summed versions of the sources the distribution reads.
     version: Version,
-    settled: bool,
 }
 
 impl ResolvedUrpd {
@@ -36,13 +32,8 @@ impl ResolvedUrpd {
     pub fn representation(&self) -> String {
         format!(
             "{}-{}-{}-{}-{}",
-            self.version, self.cohort, self.aggregation, self.weight, self.hash
+            self.version, self.cohort, self.aggregation, self.weight, self.point.hash
         )
-    }
-
-    /// Whether the URL pins the point below the reorg window: appends never change it.
-    pub fn is_settled(&self) -> bool {
-        self.settled
     }
 }
 
@@ -62,45 +53,30 @@ impl Query {
         Ok(UrpdCohort::all().collect())
     }
 
-    pub fn resolve_urpd_at(
+    pub fn resolve_urpd(
         &self,
         cohort: UrpdCohort,
-        date: Date,
+        point: Option<HeightOrDate>,
         aggregation: UrpdAggregation,
         weight: UrpdWeight,
     ) -> Result<ResolvedUrpd> {
-        let pin = self.pin_safe_lengths()?;
-        let end = usize::from(pin.lengths().height);
-        let day = Day1::try_from(date)?;
-        let (heights, settled) = self.day_heights(day, end, &pin)?;
-        let height = Height::from(heights.end - 1);
-        self.resolve_urpd_inner(cohort, height, aggregation, weight, pin, settled)
-    }
-
-    pub fn resolve_urpd_height(
-        &self,
-        cohort: UrpdCohort,
-        height: Height,
-        aggregation: UrpdAggregation,
-        weight: UrpdWeight,
-    ) -> Result<ResolvedUrpd> {
-        let pin = self.pin_safe_lengths()?;
-        let settled = pin.lengths().is_settled(height);
-        self.resolve_urpd_inner(cohort, height, aggregation, weight, pin, settled)
-    }
-
-    pub fn resolve_urpd_latest(
-        &self,
-        cohort: UrpdCohort,
-        aggregation: UrpdAggregation,
-        weight: UrpdWeight,
-    ) -> Result<ResolvedUrpd> {
-        let pin = self.pin_safe_lengths()?;
-        let height = pin
-            .lengths()
-            .last_height()
-            .ok_or_else(|| Error::NotFound("No published UTXO set".into()))?;
-        self.resolve_urpd_inner(cohort, height, aggregation, weight, pin, false)
+        let point = self.resolve_point(point)?;
+        let first_price = bitview_vecs::first_price_height().ok_or(Error::NoData)?;
+        if usize::from(point.last) < first_price {
+            return Err(Error::BeforePrice(first_price));
+        }
+        let ages = cohort.age_range_ids();
+        let history = self.plugins().utxo_set.urpd()?;
+        Ok(ResolvedUrpd {
+            version: self.urpd_version(history.version(), ages, weight)
+                + self.urpd_split(cohort, weight).version(),
+            point,
+            history,
+            cohort,
+            ages,
+            aggregation,
+            weight,
+        })
     }
 
     fn urpd_weights(
@@ -120,44 +96,6 @@ impl Query {
                 UrpdWeight::Mobility => plugins.coinflow.urpd_weight(age, height),
             }
             .ok_or_else(|| Error::NotFound(format!("No {weight} weight at block {height}")))
-        })
-    }
-
-    fn resolve_urpd_inner(
-        &self,
-        cohort: UrpdCohort,
-        height: Height,
-        aggregation: UrpdAggregation,
-        weight: UrpdWeight,
-        pin: ReadPin,
-        settled: bool,
-    ) -> Result<ResolvedUrpd> {
-        let first_price = bitview_vecs::first_price_height().ok_or(Error::NoData)?;
-        if usize::from(height) < first_price {
-            return Err(Error::BeforePrice(first_price));
-        }
-        let ages = cohort.age_range_ids();
-        self.check_published(height, pin.lengths().height, &pin)?;
-        let hash = self
-            .indexer()
-            .vecs()
-            .blocks
-            .blockhash
-            .collect_one(height)
-            .data()?;
-        let history = self.plugins().utxo_set.urpd()?;
-        Ok(ResolvedUrpd {
-            version: self.urpd_version(history.version(), ages, weight)
-                + self.urpd_split(cohort, weight).version(),
-            pin: pin.into_inner(),
-            history,
-            cohort,
-            ages,
-            height,
-            hash,
-            aggregation,
-            weight,
-            settled,
         })
     }
 
@@ -204,17 +142,14 @@ impl Query {
     /// as the JSON of `Urpd`.
     pub fn urpd_resolved(&self, resolved: ResolvedUrpd) -> Result<Vec<u8>> {
         let ResolvedUrpd {
-            pin,
+            point: ResolvedPoint { pin, last: height, hash, .. },
             history,
             cohort,
             ages,
-            height,
-            hash,
             aggregation,
             weight,
             ..
         } = resolved;
-        let pin = self.read_pin(pin);
         let weights = self.urpd_weights(ages, height, weight)?;
         let plugins = self.plugins();
         let end = usize::from(height) + 1;
@@ -241,7 +176,7 @@ impl Query {
             cohort,
             height,
             hash,
-            date: Date::from(plugins.mappings.timestamp.monotonic.collect_one(height).data()?),
+            date: self.block_date(height)?,
             weight,
             aggregation,
             close: plugins.price.spot.cents.height.collect_one(height).data()?,

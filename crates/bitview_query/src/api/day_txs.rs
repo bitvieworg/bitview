@@ -4,7 +4,7 @@ use bitview_api::{DayTx, DayTxKind, DayTxKindTotal, DayTxSample, DayTxSpend, Day
 use bitview_primitives::{Height, OutputType, Sats, TxIndex};
 use vecdb::{ReadableVec, VecIndex};
 
-use super::ResolvedDay;
+use super::ResolvedPoint;
 use crate::{OptionData, Query, Result, pin::block_span, read_range};
 
 /// The most transactions a day's sample holds.
@@ -21,16 +21,15 @@ struct Large {
 impl Query {
     /// Read a block at a time: of a day's transactions, a million on a busy one, only those the
     /// answer lists are kept.
-    pub fn day_txs(&self, asked: &ResolvedDay) -> Result<DayTxs> {
+    pub fn day_txs(&self, asked: &ResolvedPoint) -> Result<DayTxs> {
         let (vecs, lengths) = (self.indexer().vecs(), asked.pin.lengths());
         let (txs, inputs, outputs, op_returns) =
             (&vecs.transactions, &vecs.inputs, &vecs.outputs, &vecs.op_return);
         let block_txs = |height| {
             block_span(&txs.first_tx_index, height, lengths, lengths.tx_index.to_usize())
         };
-        let first = Height::from(asked.blocks.start);
         // (Each block's first transaction is its coinbase.)
-        let count = block_txs(asked.last())?.end - block_txs(first)?.start - asked.blocks.len();
+        let count = block_txs(asked.last)?.end - block_txs(asked.first)?.start - asked.blocks().len();
         let every = count.div_ceil(SAMPLE).max(1);
 
         let mut kinds = DayTxKind::ALL.map(|kind| DayTxKindTotal { kind, count: 0, sent: Sats::ZERO });
@@ -41,7 +40,7 @@ impl Query {
         // number in it. An output without an address has a number of its own, so it is never spent from
         // and sent to at once.
         let (mut own, mut paid) = (Vec::new(), Vec::new());
-        for height in asked.blocks.clone().map(Height::from) {
+        for height in asked.blocks().map(Height::from) {
             self.check_deadline()?;
             let time = vecs.blocks.timestamp.collect_one(height).data()?;
             let tx_rows = block_txs(height)?;
@@ -134,7 +133,7 @@ impl Query {
         }
 
         Ok(DayTxs {
-            first,
+            first: asked.first,
             last: asked.last(),
             count,
             sent: kinds.iter().map(|total| total.sent).sum(),
