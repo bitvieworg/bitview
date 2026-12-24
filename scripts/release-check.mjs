@@ -30,7 +30,6 @@ import { releases } from "../website/changes/changelog.js";
  */
 const KNOWN = [
   { times: 7, line: /^balance_\w+_transfer_volume_cumulative is/, why: "spending counted in the wrong balance band: deepdive/address-order" },
-  { times: 1, line: /^GET \/health answers \.service = brk is gone/, why: "meant: the service is named bitview, said under Breaking Changes" },
 ];
 
 const { values: flags, positionals: [SERVER] } = parseArgs({
