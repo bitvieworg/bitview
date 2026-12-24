@@ -56,7 +56,7 @@ impl Vecs {
             windows,
         )?;
         let rhodl_ratio = rhodl::new(version, &ranges, mappings);
-        let unmoved = Box::new(Unmoved::new(version, &ranges, all_supply, &spot, mappings));
+        let unmoved = Box::new(Unmoved::new(version, &ranges, all_supply, &spot, mappings, windows));
         STORAGE.finalize_database(&db)?;
         Ok(Self {
             db,

@@ -14,7 +14,7 @@ pub type LazyValueBlock = Value<
 
 impl LazyValueBlock {
     /// Over the running totals' period views, shared with their other readers.
-    pub fn from_cumulative(
+    pub(crate) fn from_cumulative(
         name: &str,
         version: Version,
         cumulative_sats: &Resolutions<Sats, RunningTotal>,

@@ -1,10 +1,10 @@
 use bitview_cohort::{AgeRange, AgeRangeId};
 use bitview_plugin_mappings::Vecs as MappingsVecs;
 use bitview_primitives::{Cents, Height, PartsPerMillion32, Sats, Version};
-use bitview_traversable::{RunningTotal, State, Traversable};
+use bitview_traversable::{State, Traversable};
 use bitview_vecs::{
-    LazyPercentPerBlock, LazySpotValuePerBlock, LazyValueBlock, Resolutions, ops::Quotient,
-    sums_from_top,
+    LazyPercentPerBlock, LazySpotValuePerBlock, LazyValuePerBlockCumulativeRolling,
+    LazyWindowStartVec, ops::Quotient, shapes::Windows, sums_from_top,
 };
 use vecdb::{ReadableBoxedVec, ReadableCloneableVec};
 
@@ -24,7 +24,7 @@ pub struct Unmoved {
     supply_share: OverYears<LazyPercentPerBlock<PartsPerMillion32, State>>,
     /// Value of the outputs spent in each block that were of that age, change included.
     #[traversable(lead = "Revived supply: the bitcoin that moved after lying unmoved for")]
-    transfer_volume: OverYears<LazyValueBlock>,
+    transfer_volume: OverYears<LazyValuePerBlockCumulativeRolling>,
 }
 
 /// One value per number of years; 15 years or more is an age band of its own (`over_15y`).
@@ -86,6 +86,7 @@ impl Unmoved {
         all_supply: &ReadableBoxedVec<Height, Sats>,
         spot: &ReadableBoxedVec<Height, Cents>,
         mappings: &MappingsVecs,
+        window_starts: &Windows<&LazyWindowStartVec>,
     ) -> Self {
         let bands = ranges.as_array();
         let supply = sums_from_top(
@@ -133,23 +134,14 @@ impl Unmoved {
                 )
             }),
             transfer_volume: OverYears::from_fn(|years| {
-                let name = format!("age_over_{years}y_transfer_volume");
                 let band = first_band(years);
-                LazyValueBlock::from_cumulative(
-                    &name,
+                LazyValuePerBlockCumulativeRolling::from_cumulative_sources(
+                    &format!("age_over_{years}y_transfer_volume"),
                     version,
-                    &Resolutions::<_, RunningTotal>::from_source(
-                        &format!("{name}_cumulative_sats"),
-                        &moved_sats[band],
-                        version,
-                        mappings,
-                    ),
-                    &Resolutions::<_, RunningTotal>::from_source(
-                        &format!("{name}_cumulative_cents"),
-                        &moved_cents[band],
-                        version,
-                        mappings,
-                    ),
+                    &moved_sats[band],
+                    &moved_cents[band],
+                    mappings,
+                    window_starts,
                 )
             }),
         }
