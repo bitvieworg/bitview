@@ -91,11 +91,7 @@ impl<I: VecIndex, T: VecIndex + VecValue> TypedVec for RangeMapLookupVec<I, T> {
 impl<I: VecIndex, T: VecIndex + VecValue> ReadableVec<I, T> for RangeMapLookupVec<I, T> {
     fn read_into_at(&self, from: usize, to: usize, out: &mut Vec<T>) {
         out.reserve(to.min(self.visible_len()).saturating_sub(from));
-        self.for_each_range_dyn_at(from, to, &mut |value| out.push(value));
-    }
-
-    fn for_each_range_dyn_at(&self, from: usize, to: usize, each: &mut dyn FnMut(T)) {
-        self.fold_range_at(from, to, (), |(), value| each(value));
+        self.for_each_range_at(from, to, |value| out.push(value));
     }
 
     fn try_fold_range_at<B, E, F: FnMut(B, T) -> Result<B, E>>(

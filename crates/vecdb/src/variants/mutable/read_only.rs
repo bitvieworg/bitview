@@ -298,11 +298,6 @@ where
         }
     }
 
-    #[inline]
-    fn for_each_range_dyn_at(&self, from: usize, to: usize, f: &mut dyn FnMut(V::T)) {
-        self.fold_range_at(from, to, (), |(), value| f(value));
-    }
-
     fn try_fold_range_at<B, E, F>(&self, from: usize, to: usize, init: B, mut f: F) -> Result<B, E>
     where
         Self: Sized,

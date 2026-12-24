@@ -19,15 +19,6 @@ where
         Strat::fold(&*self.source, &mapping, from, to, (), |(), v| buf.push(v));
     }
 
-    fn for_each_range_dyn_at(&self, from: usize, to: usize, f: &mut dyn FnMut(O)) {
-        let mapping = self.mapping.load();
-        let to = to.min(Strat::len(&*self.source, &mapping));
-        if from >= to {
-            return;
-        }
-        Strat::fold(&*self.source, &mapping, from, to, (), |(), v| f(v));
-    }
-
     #[inline]
     fn try_fold_range_at<B, E, F: FnMut(B, O) -> Result<B, E>>(
         &self,

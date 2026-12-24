@@ -66,10 +66,6 @@ impl<I: VecIndex, T: VecValue, S: TypedVec<I = I>> ReadableVec<I, T> for IndexVe
         out.extend(self.values(from, to));
     }
 
-    fn for_each_range_dyn_at(&self, from: usize, to: usize, f: &mut dyn FnMut(T)) {
-        self.values(from, to).for_each(f);
-    }
-
     fn try_fold_range_at<B, E, F: FnMut(B, T) -> Result<B, E>>(
         &self,
         from: usize,

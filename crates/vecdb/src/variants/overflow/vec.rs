@@ -518,13 +518,6 @@ where
     }
 
     #[inline]
-    fn for_each_range_dyn_at(&self, from: usize, to: usize, f: &mut dyn FnMut(T)) {
-        let overflow = self.sidecar();
-        self.compact
-            .for_each_range_dyn_at(from, to, &mut |compact| f(decode(compact, &overflow)));
-    }
-
-    #[inline]
     fn try_fold_range_at<B, E, F: FnMut(B, T) -> StdResult<B, E>>(
         &self,
         from: usize,

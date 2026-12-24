@@ -174,10 +174,6 @@ where
         }
     }
 
-    fn for_each_range_dyn_at(&self, from: usize, to: usize, each: &mut dyn FnMut(Count)) {
-        self.fold_range_at(from, to, (), |(), value| each(value));
-    }
-
     fn try_fold_range_at<B, E, F: FnMut(B, Count) -> Result<B, E>>(
         &self,
         from: usize,

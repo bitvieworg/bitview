@@ -31,13 +31,6 @@ where
     }
 
     #[inline]
-    fn for_each_range_dyn_at(&self, from: usize, to: usize, f: &mut dyn FnMut(T)) {
-        self.for_each_chunk_at(from, to, &mut |_, values| {
-            values.iter().cloned().for_each(&mut *f);
-        });
-    }
-
-    #[inline]
     fn fold_range_at<B, F: FnMut(B, T) -> B>(&self, from: usize, to: usize, init: B, f: F) -> B
     where
         Self: Sized,

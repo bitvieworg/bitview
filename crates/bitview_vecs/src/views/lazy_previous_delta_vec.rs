@@ -143,12 +143,6 @@ where
         });
     }
 
-    fn for_each_range_dyn_at(&self, from: usize, to: usize, f: &mut dyn FnMut(S)) {
-        self.for_each_chunk_at(from, to, &mut |_, values| {
-            values.iter().cloned().for_each(&mut *f);
-        });
-    }
-
     fn try_fold_range_at<B, E, G: FnMut(B, S) -> Result<B, E>>(
         &self,
         from: usize,

@@ -131,11 +131,6 @@ where
         self.0.for_each_chunk_at(from, to, f);
     }
 
-    #[inline(always)]
-    fn for_each_range_dyn_at(&self, from: usize, to: usize, f: &mut dyn FnMut(T)) {
-        self.0.for_each_range_dyn_at(from, to, f);
-    }
-
     #[inline]
     fn fold_range_at<B, F: FnMut(B, T) -> B>(&self, from: usize, to: usize, init: B, f: F) -> B {
         chunk_folds::fold(self, from, to, init, f)

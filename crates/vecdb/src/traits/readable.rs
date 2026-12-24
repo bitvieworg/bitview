@@ -70,15 +70,8 @@ pub trait ReadableVec<I: VecIndex, T: VecValue>: AnyVec {
         super::chunk_folds::for_each_chunk(self, from, to, f);
     }
 
-    /// Iterates over `[from, to)` by raw index, calling `f` for each value.
-    ///
-    /// Object-safe: callable on `&dyn ReadableVec`. Every implementor must
-    /// provide this — there is intentionally no default to prevent silent
-    /// fallback to a slow buffered path.
-    fn for_each_range_dyn_at(&self, from: usize, to: usize, f: &mut dyn FnMut(T));
-
-    /// Fallible fold over `[from, to)` by raw index with early exit on error. No default, like
-    /// [`Self::for_each_range_dyn_at`].
+    /// Fallible fold over `[from, to)` by raw index with early exit on error. No default, so that
+    /// no implementation falls back to a slow buffered path unseen.
     fn try_fold_range_at<B, E, F: FnMut(B, T) -> Result<B, E>>(
         &self,
         from: usize,
@@ -125,12 +118,6 @@ pub trait ReadableVec<I: VecIndex, T: VecValue>: AnyVec {
         Self: Sized,
     {
         Cursor::bounded(self, from, to)
-    }
-
-    /// Iterates over `[from, to)` by typed index, calling `f` for each value (object-safe).
-    #[inline]
-    fn for_each_range_dyn(&self, from: I, to: I, f: &mut dyn FnMut(T)) {
-        self.for_each_range_dyn_at(from.to_usize(), to.to_usize(), f)
     }
 
     /// Collects values in `[from, to)` by typed index into a `Vec<T>`.
@@ -220,18 +207,7 @@ pub trait ReadableVec<I: VecIndex, T: VecValue>: AnyVec {
     }
 
     /// Collects a single value at raw `index`, or `None` if out of bounds.
-    ///
-    /// The default visits a one-element range through [`Self::for_each_range_dyn_at`]; stored
-    /// and lazy vecs override it.
-    #[inline(always)]
-    fn collect_one_at(&self, index: usize) -> Option<T> {
-        if index >= self.len() {
-            return None;
-        }
-        let mut result = None;
-        self.for_each_range_dyn_at(index, index + 1, &mut |v| result = Some(v));
-        result
-    }
+    fn collect_one_at(&self, index: usize) -> Option<T>;
 
     /// [`Self::collect_one_at`] without waiting: the outer `None` when a lock is held or a page
     /// it reads isn't in memory, and always for vecs that can't tell.
@@ -323,9 +299,8 @@ where
     }
 }
 
-/// Emits `read_into_at`, `for_each_range_dyn_at`, `fold_range_at` and `try_fold_range_at`
-/// inside an `impl ReadableVec<_, $value>` block, from the type's own value visitors:
-/// `$each(&self, from, to, impl FnMut($value))` and its fallible twin
+/// Emits `read_into_at`, `fold_range_at` and `try_fold_range_at` inside an
+/// `impl ReadableVec<_, $value>` block, from the type's own value visitors: `$each(&self, from, to, impl FnMut($value))` and its fallible twin
 /// `$try_each(&self, from, to, impl FnMut($value) -> Result<(), E>) -> Result<(), E>`.
 /// Point and sorted reads stay explicit.
 #[macro_export]
@@ -334,10 +309,6 @@ macro_rules! visitor_read_methods {
         fn read_into_at(&self, from: usize, to: usize, buf: &mut Vec<$value>) {
             buf.reserve(to.min($crate::AnyVec::len(self)).saturating_sub(from));
             self.$each(from, to, |value| buf.push(value));
-        }
-
-        fn for_each_range_dyn_at(&self, from: usize, to: usize, each: &mut dyn FnMut($value)) {
-            self.$each(from, to, each);
         }
 
         fn fold_range_at<B, F: FnMut(B, $value) -> B>(
@@ -379,11 +350,6 @@ macro_rules! chunk_read_methods {
         #[inline]
         fn for_each_chunk_at(&self, from: usize, to: usize, f: &mut dyn FnMut(usize, &[$value])) {
             $for_each_chunk(self, from, to, f);
-        }
-
-        #[inline]
-        fn for_each_range_dyn_at(&self, from: usize, to: usize, f: &mut dyn FnMut($value)) {
-            $crate::ReadableVec::fold_range_at(self, from, to, (), |(), v| f(v));
         }
 
         #[inline]

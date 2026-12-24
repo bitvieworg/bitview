@@ -191,13 +191,6 @@ where
         });
     }
 
-    fn for_each_range_dyn_at(&self, from: usize, to: usize, each: &mut dyn FnMut(T)) {
-        let Ok(()) = self.try_for_each_batch(from, to, |starts, source, operand| {
-            Self::values(starts, source, operand).for_each(&mut *each);
-            Ok::<_, !>(())
-        });
-    }
-
     fn try_fold_range_at<B, E, G: FnMut(B, T) -> Result<B, E>>(
         &self,
         from: usize,

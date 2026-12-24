@@ -70,10 +70,6 @@ impl<I: VecIndex> ReadableVec<I, Timestamp> for BoundaryTimestampVec<I> {
         self.timestamps.read_sorted_into_at(&indices, buf);
     }
 
-    fn for_each_range_dyn_at(&self, from: usize, to: usize, each: &mut dyn FnMut(Timestamp)) {
-        self.values(from, to).into_iter().for_each(each);
-    }
-
     fn try_fold_range_at<B, E, F: FnMut(B, Timestamp) -> Result<B, E>>(
         &self,
         from: usize,
