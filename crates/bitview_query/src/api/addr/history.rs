@@ -216,7 +216,7 @@ impl Query {
             }
         });
 
-        let blocks = self.blocks_of(&page, pin)?;
+        let blocks = self.blocks_of(&sorted, pin)?.into_iter().rev();
         let page_txids = read_sorted(txids, &sorted)?.into_iter().rev();
         rows.extend(page.iter().zip(page_txids).zip(blocks).map(|((tx, txid), block)| Row {
             txid,
@@ -286,36 +286,26 @@ impl Query {
         Ok((run.len() <= reach).then_some(run))
     }
 
-    /// The block of each of `page`, transactions newest first.
-    fn blocks_of(&self, page: &[TxIndex], pin: &ReadPin) -> Result<Vec<Block>> {
+    /// The block of each of `txs`, transactions oldest first.
+    fn blocks_of(&self, txs: &[usize], pin: &ReadPin) -> Result<Vec<Block>> {
         let tx_heights = self.plugins().mappings.tx_heights.load();
         let mut tx_heights = tx_heights.cursor();
-        let of_txs = page
+        let heights = txs
             .iter()
-            .rev()
-            .map(|&tx| tx_heights.get(tx).data())
-            .collect::<Result<Vec<Height>>>()?;
-        let mut heights = of_txs.iter().map(|height| height.to_usize()).collect::<Vec<_>>();
-        heights.dedup();
+            .map(|&tx| Ok(tx_heights.get(TxIndex::from(tx)).data()?.to_usize()))
+            .collect::<Result<Vec<_>>>()?;
         if heights.last().is_some_and(|&last| last >= pin.lengths().height.to_usize()) {
             return Err(Error::updating());
         }
         let times = read_sorted(&self.indexer().vecs().blocks.timestamp, &heights)?;
         let unpriced = heights.partition_point(|&height| priced_range(height..height + 1).is_empty());
         let prices = read_sorted(&self.plugins().price.spot.cents.height, &heights[unpriced..])?;
-        let blocks = heights
-            .iter()
-            .enumerate()
-            .map(|(at, &height)| Block {
+        Ok((heights.into_iter().zip(times).enumerate())
+            .map(|(at, (height, time))| Block {
                 height: Height::from(height),
-                time: times[at],
+                time,
                 price: at.checked_sub(unpriced).map(|at| prices[at]),
             })
-            .collect::<Vec<_>>();
-        Ok(of_txs
-            .iter()
-            .rev()
-            .map(|height| blocks[heights.binary_search(&height.to_usize()).expect("a page's block was read")])
             .collect())
     }
 }

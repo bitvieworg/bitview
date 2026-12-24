@@ -127,14 +127,9 @@ impl Query {
         let origins: Vec<_> = lines.iter().map(|line| line.origin).collect();
         let times = read_sorted(&vecs.blocks.timestamp, &origins)?;
         let prices = read_sorted(&plugins.price.spot.cents.height, &origins)?;
-        // The coinbase's outputs are the block's first, up to those of its second transaction.
         let first_outputs = read_sorted(&vecs.outputs.first_txout_index, &origins)?;
-        let seconds: Vec<_> = read_sorted(&vecs.transactions.first_tx_index, &origins)?
-            .into_iter()
-            .map(|coinbase| coinbase.to_usize() + 1)
-            .collect();
         let mined: Vec<_> = (first_outputs.into_iter())
-            .zip(read_sorted(&vecs.transactions.first_txout_index, &seconds)?)
+            .zip(self.coinbase_ends(&origins)?)
             .map(|(first, end)| first.to_usize()..end.to_usize())
             .collect();
         let outputs: Vec<_> = mined.iter().cloned().flatten().collect();
@@ -161,6 +156,14 @@ impl Query {
             .collect())
     }
 
+    /// Where each block's coinbase's outputs end. They are the block's first, up to those of its second transaction.
+    fn coinbase_ends(&self, heights: &[usize]) -> Result<Vec<TxOutIndex>> {
+        let transactions = &self.indexer().vecs().transactions;
+        let coinbases = read_sorted(&transactions.first_tx_index, heights)?;
+        let seconds = coinbases.into_iter().map(|coinbase| coinbase.to_usize() + 1).collect::<Vec<_>>();
+        read_sorted(&transactions.first_txout_index, &seconds)
+    }
+
     /// The oldest coin that moved on each day through the pinned tip's.
     pub fn oldest_coins(&self, TipPin { pin: _pin, height: tip }: &TipPin) -> Result<OldestCoins> {
         let (vecs, plugins) = (self.indexer().vecs(), self.plugins());
@@ -184,11 +187,7 @@ impl Query {
         let origins = (coins.iter())
             .map(|&(output, ..)| Ok(heights.get(output).data()?.to_usize()))
             .collect::<Result<Vec<_>>>()?;
-        let seconds: Vec<_> = read_sorted(&vecs.transactions.first_tx_index, &origins)?
-            .into_iter()
-            .map(|coinbase| coinbase.to_usize() + 1)
-            .collect();
-        let mined_ends = read_sorted(&vecs.transactions.first_txout_index, &seconds)?;
+        let mined_ends = self.coinbase_ends(&origins)?;
         let times = read_sorted(&vecs.blocks.timestamp, &origins)?;
         let values = read_sorted(&vecs.outputs.value, &outputs)?;
 

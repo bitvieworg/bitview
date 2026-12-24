@@ -73,30 +73,21 @@ impl Query {
         let changes = self.addr_changes((output_type, type_index), &txindices, safe)?;
         let txids = read_sorted(&transactions.txid, &txs)?;
 
-        // Each block once: a page often holds several transactions of one.
-        let mut blocks: Vec<usize> = Vec::new();
-        for status in &statuses {
-            let height = status.block_height.data()?.to_usize();
-            if blocks.last() != Some(&height) {
-                blocks.push(height);
-            }
-        }
-        let first_txs: Vec<TxIndex> = read_sorted(&transactions.first_tx_index, &blocks)?;
-        let mut block = 0;
-        let mut summaries = Vec::with_capacity(txs.len());
-        for (i, status) in statuses.iter().enumerate() {
-            let height = status.block_height.data()?;
-            if blocks[block] != height.to_usize() {
-                block += 1;
-            }
-            summaries.push(AddressTxSummary {
-                txid: txids[i],
-                height,
-                value: changes[i],
-                time: status.block_time.data()?,
-                tx_position: BlockTxIndex::from((txs[i] - first_txs[block].to_usize()) as u32),
-            });
-        }
+        let heights = (statuses.iter())
+            .map(|status| Ok(status.block_height.data()?.to_usize()))
+            .collect::<Result<Vec<_>>>()?;
+        let first_txs: Vec<TxIndex> = read_sorted(&transactions.first_tx_index, &heights)?;
+        let mut summaries = (statuses.iter().enumerate())
+            .map(|(i, status)| {
+                Ok(AddressTxSummary {
+                    txid: txids[i],
+                    height: status.block_height.data()?,
+                    value: changes[i],
+                    time: status.block_time.data()?,
+                    tx_position: BlockTxIndex::from((txs[i] - first_txs[i].to_usize()) as u32),
+                })
+            })
+            .collect::<Result<Vec<_>>>()?;
         summaries.reverse();
         Ok(summaries)
     }
