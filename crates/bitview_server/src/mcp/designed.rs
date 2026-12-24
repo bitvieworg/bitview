@@ -299,8 +299,9 @@ pub static TOOLS: [Tool; 11] = [
     Tool {
         name: "get_block",
         title: "Get a block",
-        description: "Bitcoin: One block by height, hash, `tip`, or a date or time (the last block at or before it): \
-                      its summary with size, weight, transaction count, fees, fee rates, reward and miner. `include` \
+        description: "Bitcoin: One block by height, hash, `tip`, or a date or time (the last block at or before it; a \
+                      date is its midnight UTC, so 1 May's last block is at `2024-05-02`): its summary with size, \
+                      weight, transaction count, fees, fee rates, reward and miner. `include` \
                       adds its transactions (25 from `txs_start`), header, status in the best chain, or audit against \
                       the expected template (the transactions it left out, added or saw conflict; null for a block \
                       not audited).",
@@ -308,7 +309,7 @@ pub static TOOLS: [Tool; 11] = [
             optional(
                 "block",
                 Shape::Point,
-                "A height (`840000`), a block hash, `tip`, or a date `YYYY-MM-DD` or UTC time.",
+                "A height (`840000`), a block hash, `tip`, or a date `YYYY-MM-DD` (as the day begins, UTC) or UTC time.",
             )
             .required(),
             optional("include", Shape::Include(&[&BLOCK]), ""),
@@ -498,6 +499,11 @@ pub static TOOLS: [Tool; 11] = [
     },
 ];
 
+/// What the numbers of a block, a transaction, an address, the mempool or a pool are in: their fields' names, the API's
+/// own, rarely say it.
+const UNITS: &str = "Amounts are in satoshis (100,000,000 to 1 BTC), times in UNIX seconds and fee rates in sat/vB, \
+                     unless said otherwise.";
+
 /// The most rows `get_series` and a row-by-row `compute` answer with.
 const MAX_ROWS: usize = 2000;
 /// The kinds of id `search` returns, and the argument naming what each names: it takes the id too, its kind cut.
@@ -599,7 +605,10 @@ impl Tool {
                 self.description,
                 Formula::bounds()
             ),
-            _ => self.description.to_owned(),
+            Kind::Block | Kind::Transaction | Kind::Address | Kind::Mempool | Kind::Mining => {
+                format!("{} {UNITS}", self.description)
+            }
+            Kind::Fetch | Kind::Distribution | Kind::Api => self.description.to_owned(),
         }
     }
 
