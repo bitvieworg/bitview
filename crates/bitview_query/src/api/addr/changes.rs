@@ -2,6 +2,7 @@
 
 use std::ops::Range;
 
+use bitview_plugin_indexer::overwritten_tx_index;
 use bitview_primitives::{Lengths, OutputType, Sats, TxIndex, TypeIndex};
 use vecdb::{ReadableVec, VecIndex};
 
@@ -90,6 +91,13 @@ impl Query {
             }
             for (&row, value) in paid_rows.iter().zip(read_sorted(&outputs.value, &paid_rows)?) {
                 changes[tx_of(output_spans, row)] += sats(value);
+            }
+        }
+        for (change, &tx) in changes.iter_mut().zip(txs) {
+            // Two of 2010's coinbases overwrote an identical earlier one, whose coins are lost: what this one pays only
+            // replaces them.
+            if overwritten_tx_index(tx).is_some() {
+                *change -= sats(Sats::FIFTY_BTC);
             }
         }
         Ok(changes)

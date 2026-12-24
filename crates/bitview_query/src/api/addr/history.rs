@@ -4,7 +4,6 @@ use std::{cmp::Reverse, collections::BTreeMap};
 
 use bitview_api::{AddressHistory, Format, RangeIndex, UnfinishedRows};
 use bitview_mempool::PublishedTx;
-use bitview_plugin_indexer::overwritten_tx_index;
 use bitview_primitives::{Address, AddressBytes, Cents, Height, OutputType, Sats, Timestamp, TxIndex, Txid};
 use bitview_vecs::priced_range;
 use rustc_hash::FxHashMap;
@@ -203,17 +202,7 @@ impl Query {
         read.extend(beside.iter().flatten());
         read.sort_unstable();
         let changes = match found {
-            Some(address) => {
-                let mut changes = self.addr_changes(address, &read, published)?;
-                for (change, &tx) in changes.iter_mut().zip(&read) {
-                    // Two of 2010's coinbases overwrote an identical earlier one, whose coins are lost: what this one pays
-                    // only replaces them.
-                    if overwritten_tx_index(tx).is_some() {
-                        *change -= sats(Sats::FIFTY_BTC);
-                    }
-                }
-                changes
-            }
+            Some(address) => self.addr_changes(address, &read, published)?,
             None => Vec::new(),
         };
         let change_of = |tx: &TxIndex| changes[read.binary_search(tx).expect("a page's transaction was read")];
