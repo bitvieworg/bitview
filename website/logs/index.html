@@ -1708,6 +1708,16 @@
         if (view.slow !== null && !(l.ms !== null && cuts.get(view.slow) !== null && l.ms > cuts.get(view.slow))) return false;
         return !view.text || l.text.toLowerCase().includes(view.text);
       }
+      /** A phone's page scrolls past the list: back to where its first row stands under the search. */
+      function toStart() {
+        if (!phone.matches) return;
+        // (The search's stuck place, not where it is: just after the list got shorter the page hasn't moved yet, and the
+        // search is still dragged off with it.)
+        const search = document.querySelector(".search");
+        const under = $("feed").getBoundingClientRect().top - parseFloat(getComputedStyle(search).top) - search.offsetHeight;
+        if (under < 0) scrollBy({ top: under, behavior: "instant" });
+      }
+
       const rows = new WeakMap();
       function refilter() {
         for (const li of $("feed").children) {
@@ -1726,6 +1736,8 @@
       $("search").addEventListener("input", () => {
         view.text = $("search").value.trim().toLowerCase();
         refilter();
+        // (Left where it was, the page showed what's past a shorter list's last row: one match sat under the search.)
+        toStart();
       });
 
       function rowFor(l) {
@@ -1874,6 +1886,7 @@
             only.textContent = view.routes.has(l.route) ? "Show every route" : "Show only this route";
             facets();
             refilter();
+            toStart();
           });
         } else {
           fill(add("dl", {}), [["Level", l.level], ["Line", `#${num(l.seq)}`], ...(l.block ? [["Took", short(l.blockTook)]] : [])]);
@@ -1945,8 +1958,8 @@
         if (waiting()) {
           const feed = $("feed");
           view.paused = false;
-          if (getComputedStyle(feed).overflowY === "auto") feed.scrollTop = 0;
-          else if (reading()) scrollBy({ top: feed.getBoundingClientRect().top - document.querySelector(".search").getBoundingClientRect().bottom, behavior: "instant" });
+          feed.scrollTop = 0;
+          toStart();
           return flush();
         }
         view.paused = !view.paused;

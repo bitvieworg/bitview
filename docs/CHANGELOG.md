@@ -90,6 +90,8 @@ All notable changes to Bitview will be documented in this file.
 - On a phone: Studio's picture on the front page clears the menu, and the seven pictures weigh 395 kB, from 655 kB; a held
   chart on Growth no longer makes the page scroll sideways; a long press on Globe selects no words; Pendulum's handle and
   its compass link go back to rest after a tap.
+- On a phone, Logs shows what a search from further down the list finds. A single match sat under the search box, and the
+  screen looked empty.
 
 ### API
 
