@@ -10,20 +10,18 @@ use bitview_primitives::{Accumulation, Index, SeriesName};
 #[cfg(feature = "full-api")]
 use bitview_traversable::Blocks;
 use bitview_traversable::{Fragment, MetadataFragment, Traversable};
-use bitview_api::{Catalog, CatalogSheet, DetailedSeriesCount, PaginatedSeries, SeriesCount, SeriesInfo, SeriesListQuery};
+use bitview_api::{Catalog, CatalogSheet, DetailedSeriesCount, PaginatedSeries, SeriesCount, SeriesListQuery};
 use rustc_hash::{FxHashMap, FxHashSet};
 use vecdb::{AnyExportableVec, vec_region_name};
 
-pub mod resolved_series_info;
 mod search;
 mod series;
 pub mod series_entry;
 mod sheets;
 
 use search::{Listed, Search};
-use series::Series;
+pub use series::Series;
 
-pub use resolved_series_info::ResolvedSeriesInfo;
 pub use series_entry::SeriesEntry;
 pub use series_entry::SeriesEntryLookup;
 pub use search::{Answer, Found};
@@ -57,8 +55,6 @@ pub struct SeriesRegistry<'a> {
     sheets: Vec<CatalogSheet>,
     catalog_faults: Vec<String>,
     search: Search<'a>,
-    /// Each value type's unit description, by type name.
-    units: BTreeMap<String, Arc<str>>,
     /// Each alias's id, with the id of the series it answers as: those plugins declare (see
     /// [`SeriesAlias`]) and the former ids given to [`Self::build`].
     aliases: FxHashMap<Box<str>, &'a str>,
@@ -245,7 +241,7 @@ impl<'a> SeriesRegistry<'a> {
             entry.accumulation = accumulation;
             // A percentage is one, whatever it's a share or a change of.
             let unit = unit.filter(|_| entry.first().is_none_or(|entry| entry.vec.value_type_name() != "Percent"));
-            entry.unit = unit.map(|unit| {
+            entry.measure = unit.map(|unit| {
                 interned_units.entry(unit.to_owned()).or_insert_with(|| Arc::from(unit)).clone()
             });
             entry.window = window;
@@ -279,8 +275,7 @@ impl<'a> SeriesRegistry<'a> {
                 .get(name)
                 .unwrap_or_else(|| panic!("Catalog leaf {name} has no series"));
             leaf.leaf.accumulation = series.accumulation;
-            leaf.leaf.unit = series.unit.as_ref().map(|measure| {
-                let unit = series.unit(measure);
+            leaf.leaf.unit = series.unit().map(|unit| {
                 interned_units.entry(unit).or_insert_with_key(|unit| Arc::from(unit.as_str())).clone()
             });
             let missing = series.missing().filter(|index| leaf.leaf.indexes.contains(index)).collect::<Vec<_>>();
@@ -354,17 +349,12 @@ impl<'a> SeriesRegistry<'a> {
         for (name, series) in &mut by_series {
             series.description = catalog_descriptions.get(*name).cloned();
         }
-        let units: BTreeMap<String, Arc<str>> = catalog
-            .units()
-            .into_iter()
-            .map(|(kind, unit)| (kind.to_string(), unit))
-            .collect();
-        debug_assert!(
-            by_series.values().all(|series| series
-                .first()
-                .is_none_or(|entry| units.contains_key(entry.vec.value_type_name()))),
-            "every series value type has a unit"
-        );
+        let units = catalog.units();
+        for series in by_series.values_mut() {
+            let of_type = units.get(series.value_type());
+            debug_assert!(of_type.is_some(), "every series value type has a unit");
+            series.measure = series.measure.take().or_else(|| of_type.cloned());
+        }
 
         let indexes = by_series
             .values()
@@ -379,7 +369,7 @@ impl<'a> SeriesRegistry<'a> {
             let listed = Listed {
                 description: series.description.as_deref().unwrap_or_default(),
                 also: called.get(id).map_or(&[], Vec::as_slice),
-                value_type: series.first().expect("a series has an index").vec.value_type_name(),
+                value_type: series.value_type(),
                 daily: series.get(Index::Day1).is_some(),
             };
             (id, listed)
@@ -404,7 +394,6 @@ impl<'a> SeriesRegistry<'a> {
             sheets,
             catalog_faults,
             search,
-            units,
             aliases,
             changed,
             alias_places: (alias_places.into_iter())
@@ -484,7 +473,7 @@ impl<'a> SeriesRegistry<'a> {
     }
 
     /// The series an id or one of its aliases names.
-    fn series(&self, name: &str) -> Option<&Series<'a>> {
+    pub(crate) fn series(&self, name: &str) -> Option<&Series<'a>> {
         self.by_series
             .get(name)
             .or_else(|| self.by_series.get(self.aliases.get(name)?))
@@ -580,11 +569,6 @@ impl<'a> SeriesRegistry<'a> {
 
     pub(crate) fn indexes(&self) -> &[Index] {
         &self.indexes
-    }
-
-    pub(crate) fn series_info(&self, series: &SeriesName) -> Option<SeriesInfo> {
-        self.resolve_series_info(series)
-            .map(ResolvedSeriesInfo::into_info)
     }
 
     /// How a series' values combine over time, if it exists.

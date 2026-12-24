@@ -129,13 +129,13 @@ pub async fn serve_series_info(
     series: SeriesName,
 ) -> Result<Response> {
     validate_name(&series)?;
-    let Some(info) = state.query.sync(|q| q.resolve_series_info(&series)) else {
+    let Some(found) = state.query.sync(|q| q.series(&series)) else {
         return Err(missing_series(&state, &series));
     };
     // Registry facts only, so only a release changes them.
     let tag = state.series_bodies.info.clone();
     let response =
-        state.respond_now(headers, Answer::json(tag, move |_| Ok(info.into_info())).settled(true));
+        state.respond_now(headers, Answer::json(tag, move |_| Ok(found.info())).settled(true));
     Ok(linked(response, canonical_link(&state, uri, slice::from_ref(&series))))
 }
 

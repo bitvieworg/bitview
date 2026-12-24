@@ -1,23 +1,29 @@
 use std::sync::Arc;
 
+use bitview_api::SeriesInfo;
+#[cfg(feature = "full-api")]
+use bitview_api::UnfinishedRow;
 use bitview_primitives::{Accumulation, Index, SeriesName};
 use bitview_traversable::{Blocks, PeriodRule, Statistic, Window};
 
 use super::SeriesEntry;
+#[cfg(feature = "full-api")]
+use crate::series::sentence::is_within_a_day;
 
-pub(super) struct Series<'a> {
+/// One id at every index it is served at, and what its metadata says of it.
+pub struct Series<'a> {
     entries: Vec<SeriesEntry<'a>>,
     pub(super) description: Option<Arc<str>>,
     /// Its metadata's, set at the registry's build.
     pub(super) accumulation: Accumulation,
-    /// Its metadata's ([`ResolvedSeriesInfo::blocks`](super::ResolvedSeriesInfo::blocks)).
+    /// How its periods' blocks make a row.
     pub(super) period: Option<PeriodRule>,
-    /// What its metadata says is measured, in place of its value type's.
-    pub(super) unit: Option<Arc<str>>,
-    /// Its metadata's ([`ResolvedSeriesInfo::window`](super::ResolvedSeriesInfo::window)).
+    /// What its values measure, by itself, before [`Self::unit`] says how: its metadata's, else its value type's.
+    pub(crate) measure: Option<Arc<str>>,
+    /// Its metadata's ([`Self::window`]).
     pub(super) window: Option<Window>,
-    /// Its metadata's.
-    pub(super) statistic: Option<Statistic>,
+    /// Which figure of its window's blocks each of its values is; `None` for what they make together.
+    pub(crate) statistic: Option<Statistic>,
     /// Whether its metadata says its values rest on the price, or don't ([`Self::is_priced`]).
     pub(super) priced: Option<bool>,
     /// The aliases answering as this id, sorted, set at the registry's build.
@@ -32,7 +38,7 @@ impl Default for Series<'_> {
             description: None,
             accumulation: Accumulation::UNDECLARED,
             period: None,
-            unit: None,
+            measure: None,
             window: None,
             statistic: None,
             priced: None,
@@ -56,13 +62,31 @@ impl<'a> Series<'a> {
     }
 
     /// What each value is taken over; `None` for one that its row's blocks alone say.
-    pub(super) fn window(&self) -> Option<Window> {
+    pub(crate) fn window(&self) -> Option<Window> {
         let is_total = self.accumulation == Accumulation::Cumulative;
         self.window.or(is_total.then_some(Window::Chain))
     }
 
-    /// `measure`, then which figure of which blocks each value is, for one that isn't its row's blocks' alone.
-    pub(super) fn unit(&self, measure: &str) -> String {
+    /// Which of its row's blocks each of its values is of: without periods, a row is one block, all of it.
+    #[cfg(feature = "full-api")]
+    pub(crate) fn blocks(&self) -> Blocks {
+        self.period.map_or(Blocks::All, |rule| rule.blocks)
+    }
+
+    /// How many of `total` rows of `index` the next block leaves as they are: all, but for an unfinished one that is of
+    /// all of its period's blocks. One read at the period's last block has a value to compare, though the next block can
+    /// change it. So has one over a window, within a day alone: over a month, the hash rate is of all the month's blocks.
+    #[cfg(feature = "full-api")]
+    pub(crate) fn whole_rows(&self, index: Index, total: usize, unfinished: Option<&UnfinishedRow>) -> usize {
+        let is_whole = matches!(self.blocks(), Blocks::First | Blocks::Last)
+            || (self.window().is_some() && is_within_a_day(index));
+        total - usize::from(!is_whole && unfinished.is_some())
+    }
+
+    /// What its values measure and, for one that isn't its row's blocks' alone, which figure of which blocks:
+    /// `Transactions. Change over 30 days.`
+    pub(super) fn unit(&self) -> Option<String> {
+        let measure = self.measure.as_ref()?;
         let figure = match self.statistic {
             None => String::new(),
             Some(Statistic::Change) => " Change".to_owned(),
@@ -74,7 +98,7 @@ impl<'a> Series<'a> {
             Some(Statistic::Said(figure)) => format!(" {figure}"),
         };
         let over = match self.window() {
-            None if figure.is_empty() => return measure.to_owned(),
+            None if figure.is_empty() => return Some(measure.to_string()),
             None => String::new(),
             Some(Window::Chain) => {
                 let since = if figure.is_empty() { " Since" } else { " since" };
@@ -92,12 +116,39 @@ impl<'a> Series<'a> {
         } else {
             ""
         };
-        format!("{measure}{figure}{over}{or_row}.")
+        Some(format!("{measure}{figure}{over}{or_row}."))
+    }
+
+    /// Its unit and what a row of `index` holds: how a period's blocks make one, or that a block's is its own. One served by
+    /// block alone has no period's rule to tell it by, and a block's median time is of eleven: its unit says all there is.
+    pub(crate) fn row_unit(&self, index: Index) -> String {
+        let rule = if index == Index::Height {
+            self.period.map(|rule| {
+                let is_its_own = self.window().is_none() && rule.blocks == Blocks::All;
+                if is_its_own { "Each row: that block alone." } else { "Each row: the value at that block." }.to_owned()
+            })
+        } else {
+            self.period.filter(|_| index.is_period()).map(|rule| rule.row_sentence())
+        };
+        let parts = [self.unit(), rule];
+        parts.into_iter().flatten().collect::<Vec<_>>().join(" ")
+    }
+
+    pub fn info(&self) -> SeriesInfo {
+        SeriesInfo {
+            description: self.description.clone(),
+            indexes: self.indexes().collect(),
+            nullable: self.nullable().collect(),
+            value_type: self.value_type().into(),
+            unit: self.unit().map(Arc::from),
+            accumulation: self.accumulation,
+            aliases: self.aliases.to_vec(),
+        }
     }
 
     /// Whether its values rest on the BTC/USD price: a dollar type's do and no other's, unless its metadata says
     /// otherwise.
-    pub(super) fn is_priced(&self) -> bool {
+    pub(crate) fn is_priced(&self) -> bool {
         self.priced.unwrap_or_else(|| self.is_in_dollars())
     }
 
@@ -150,6 +201,10 @@ impl<'a> Series<'a> {
             .iter()
             .filter(|entry| entry.null_rows > 0 && !entry.vec.nullable())
             .map(|entry| entry.index)
+    }
+
+    pub(super) fn value_type(&self) -> &'static str {
+        self.first().expect("a series has an index").vec.value_type_name()
     }
 
     pub(super) fn first(&self) -> Option<&SeriesEntry<'a>> {

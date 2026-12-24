@@ -156,7 +156,7 @@ fn opening(text: &str) -> (&str, &str) {
 
 /// The words a series' marks give it: which figure of its blocks each value is, over what time, and in what.
 fn own_words(series: &Series) -> impl Iterator<Item = Word> {
-    let shown = (value_type(series) == "Boolean").then(|| (u32::MAX, "yes or no".into()));
+    let shown = (series.value_type() == "Boolean").then(|| (u32::MAX, "yes or no".into()));
     let figure = series.statistic.and_then(|statistic| Some(match statistic {
         Statistic::Average => (0, Cow::from("average")),
         Statistic::Median => (1, "median".into()),
@@ -173,7 +173,7 @@ fn own_words(series: &Series) -> impl Iterator<Item = Word> {
         (None, Accumulation::Flow) => Some((u32::MAX - 1, "one block".into())),
         _ => None,
     };
-    let unit = match value_type(series) {
+    let unit = match series.value_type() {
         "Bitcoin" => Some((0, "bitcoin".into())),
         "Sats" => Some((1, "sats".into())),
         "Dollars" => Some((2, "dollars".into())),
@@ -197,10 +197,6 @@ fn length(days: u16) -> Cow<'static, str> {
         _ if days.is_multiple_of(30) => format!("{} months", days / 30).into(),
         _ => format!("{days} days").into(),
     }
-}
-
-fn value_type(series: &Series) -> &'static str {
-    series.first().map_or("", |entry| entry.vec.value_type_name())
 }
 
 struct Number<'a> {

@@ -115,7 +115,7 @@ impl Query {
         seen: &mut Seen,
     ) -> Result<SeriesLastTime> {
         let index = Index::Day1;
-        let info = self.resolve_series_info(name).ok_or_else(|| self.missing_series_error(name))?;
+        let info = self.series(name).ok_or_else(|| self.missing_series_error(name))?;
         let (window, blocks) = (info.window(), info.blocks());
         let total = read.rows()?;
         let asked_row = match asked.at {
@@ -136,7 +136,7 @@ impl Query {
         let last = total.checked_sub(1).zip(read.tip_height());
         let unfinished = last.and_then(|(row, tip)| self.unfinished_row(index, row, tip));
         let whole = info.whole_rows(index, total, unfinished.as_ref());
-        let info = info.into_info();
+        let info = info.info();
         // What didn't exist yet was counted 0.
         let start = days.values.iter().position(|&value| value != 0.0 && !value.is_nan()).unwrap_or(end);
         let row = match asked_row {

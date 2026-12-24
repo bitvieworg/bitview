@@ -62,7 +62,7 @@ impl Query {
     ) -> Option<String> {
         let priced = series
             .iter()
-            .filter(|name| self.resolve_series_info(name).is_some_and(|info| info.is_priced()))
+            .filter(|name| self.series(name).is_some_and(|series| series.is_priced()))
             .map(|name| name.as_str())
             .collect::<Vec<_>>();
         if priced.is_empty() {
@@ -87,11 +87,10 @@ impl Query {
     pub(super) fn figure_in(&self, read: &SeriesRead, series: &SeriesName, index: Index, row: usize) -> Result<Figure> {
         let total = read.rows()?;
         let null_rows = self.get_entry(series, index)?.null_rows;
-        let resolved = self.resolve_series_info(series).ok_or_else(|| self.missing_series_error(series))?;
+        let resolved = self.series(series).ok_or_else(|| self.missing_series_error(series))?;
         let (is_priced, blocks) = (resolved.is_priced(), resolved.blocks());
-        let (window, statistic) = (resolved.window(), resolved.statistic());
-        let measure = resolved.measure().cloned();
-        let info = resolved.into_info();
+        let (window, statistic) = (resolved.window(), resolved.statistic);
+        let info = resolved.info();
 
         if row >= total {
             return Err(Error::NoData);
@@ -124,7 +123,7 @@ impl Query {
             height,
             meaning: info.description.map(|text| text.split("\n\n").next().unwrap_or_default().into()),
             value_type: info.value_type,
-            unit: measure,
+            unit: resolved.measure.clone(),
             index,
             row,
             time,

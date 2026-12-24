@@ -5,7 +5,7 @@ use std::{
     thread::available_parallelism,
 };
 
-use bitview_query::Query;
+use bitview_query::{Query, Series};
 use bitview_api::{PageSize, SeriesInfo, SeriesListQuery};
 use bitview_primitives::TagHasher;
 use serde_json::to_vec;
@@ -52,7 +52,8 @@ impl SeriesBodies {
                 (
                     name,
                     query
-                        .series_info(&name.into())
+                        .series(&name.into())
+                        .map(Series::info)
                         .expect("registered series info"),
                 )
             })),

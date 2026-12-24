@@ -180,10 +180,8 @@ impl Query {
             );
         }
         for name in names {
-            let info = self
-                .resolve_series_info(name)
-                .ok_or_else(|| self.missing_series_error(name))?;
-            unit.insert(name.to_string(), info.row_unit(index).into());
+            let series = self.series(name).ok_or_else(|| self.missing_series_error(name))?;
+            unit.insert(name.to_string(), series.row_unit(index).into());
         }
         out.extend_from_slice(b"],\"unit\":");
         to_writer(&mut out, &unit)?;

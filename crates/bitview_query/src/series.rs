@@ -6,7 +6,7 @@ use bitview_primitives::{
     TxOutIndex,
 };
 use bitview_api::{
-    DetailedSeriesCount, Format, PaginatedSeries, RangeIndex, SearchQuery, SeriesInfo, SeriesList,
+    DetailedSeriesCount, Format, PaginatedSeries, RangeIndex, SearchQuery, SeriesList,
     SeriesListQuery, SeriesSelection,
 };
 use bitview_primitives::{Height, Timestamp, TxIndex, Version};
@@ -34,7 +34,7 @@ mod table;
 
 pub use compute::Formula;
 pub use read::SeriesRead;
-pub use registry::{Answer, FormerIs, FormerSeries, ResolvedSeriesInfo, SeriesEntry, SeriesRegistry, SharedSeries};
+pub use registry::{Answer, FormerIs, FormerSeries, Series, SeriesEntry, SeriesRegistry, SharedSeries};
 #[cfg(feature = "full-api")]
 pub use sentence::{Figure, grouped, is_plain};
 #[cfg(feature = "full-api")]
@@ -592,12 +592,8 @@ impl Query {
         matches!(self.find_entry(&now.into(), index), Ok(Some(_))).then_some(now)
     }
 
-    pub fn series_info(&self, series: &SeriesName) -> Option<SeriesInfo> {
-        self.registry().series_info(series)
-    }
-
-    pub fn resolve_series_info(&self, series: &SeriesName) -> Option<ResolvedSeriesInfo<'static>> {
-        self.registry().resolve_series_info(series)
+    pub fn series(&self, series: &SeriesName) -> Option<&'static Series<'static>> {
+        self.registry().series(series.as_str())
     }
 
     /// The blocks from `start` up to, not including, `end`, by the rules of a series at `height`, each with whether no

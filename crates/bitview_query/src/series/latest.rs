@@ -5,7 +5,7 @@ use bitview_primitives::{Height, SeriesName};
 use serde_json::{Value, from_slice, value::RawValue};
 use vecdb::ReadableVec;
 
-use super::{Answer, row_key};
+use super::{Answer, Series, row_key};
 use crate::{Error, Query, Result, pin::ReadPin};
 
 impl Query {
@@ -42,7 +42,7 @@ impl Query {
     ) -> Result<LatestValue<Box<RawValue>>> {
         let registry = self.registry();
         let id = SeriesName::from(answer.id);
-        let (Some(info), Some(entry)) = (registry.series_info(&id), registry.latest_entry(&id)) else {
+        let (Some(info), Some(entry)) = (registry.series(id.as_str()).map(Series::info), registry.latest_entry(&id)) else {
             return Err(self.missing_series_error(&id));
         };
         let index = entry.index;

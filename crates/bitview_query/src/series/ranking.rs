@@ -32,7 +32,7 @@ impl Query {
         asked: &SeriesRankingQuery,
     ) -> Result<SeriesRanking> {
         let (read, index) = (&resolved.read, resolved.index);
-        let info = self.resolve_series_info(name).ok_or_else(|| self.missing_series_error(name))?;
+        let info = self.series(name).ok_or_else(|| self.missing_series_error(name))?;
         if self.registry().accumulation(name.as_str()) == Some(Accumulation::Cumulative) {
             return Err(Error::InvalidParam(format!(
                 "`{name}` is a running total since the start of the chain, and most only grow, so their highest rows are \
