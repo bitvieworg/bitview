@@ -465,7 +465,7 @@ pub(super) fn add_routes(router: ApiRouter<AppState>) -> ApiRouter<AppState> {
             state.respond(&headers, state.chain(), move |q| answer(q, ReadMode::Blocking)).await
         },
         |op| op.id("get_address").tag(tags::ADDRESSES).summary("Address information")
-            .description("An address's balance and transaction counts, confirmed and pending. Supports P2PKH, P2SH, P2WPKH, P2WSH, P2TR and P2A addresses, and P2PK public keys in hex (33 or 65 bytes). Whether the address's public key is on show: `GET /api/address/{address}/exposed`.\n\n*[Mempool.space docs](https://mempool.space/docs/api/rest#get-address)*")
+            .description("An address's balance and transaction counts, confirmed and pending. Supports P2PKH, P2SH, P2WPKH, P2WSH, P2TR and P2A addresses, and P2PK public keys in hex (33 or 65 bytes). An output paid straight to a public key, as most block rewards of 2009 were, is listed under that key and not under the address made from it: the first block's 50 BTC are under its miner's key, not under `1A1zP1eP5QGefi2DMPTfTL5SLmv7DivfNa`. Whether the address's public key is on show: `GET /api/address/{address}/exposed`.\n\n*[Mempool.space docs](https://mempool.space/docs/api/rest#get-address)*")
             .json_response::<AddressStats>().not_modified(),
     )).api_route("/api/address/{address}/exposed", get_with(
         async |headers: HeaderMap, Path(path): Path<AddressParam>, _: Empty, RequestState(state): RequestState| {
