@@ -133,7 +133,7 @@ export function sizes() {
     { v: now?.tx_fee_max, name: "Biggest fee in the latest block", on: "tiny" },
     { v: price && 5 * dollar, name: "Five dollars", note: "", on: "tiny" },
     { v: addresses && mined && mined / addresses.count, name: "The average address holds", note: half ? `A few hold a lot. Half hold less than ${usd(half) || coins(half)}` : undefined, on: "one", keep: true },
-    { v: now && now.subsidy / 10, name: "New coins every minute", note: "On average, for the whole world", on: "one" },
+    { v: now && now.subsidy / 10, name: "New coins every minute", note: "On average, for the whole world", on: "one", keep: true },
     { v: 50 * COIN, name: "Made every 10 minutes in 2009", note: now ? `Today it’s ${group(now.subsidy / COIN, 3)}\u00a0bitcoin` : undefined, on: "mid" },
     { v: addresses ? CROWD : 0, name: `${over(CROWD / COIN)} addresses hold at least`, note: "Each dot is one of them.<br>The farther out, the more it holds", on: "mid" },
     { v: now && now.burned_cumulative + STUCK, name: "Gone for good, at least", note: "Most of it in one block,<br>by mistake, in 2011", on: "mid" },
