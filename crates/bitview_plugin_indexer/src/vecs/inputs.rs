@@ -44,7 +44,7 @@ pub struct TxOutResolver {
 
 /// Tiny per-walk cache of the last resolved block's output/tx bounds.
 #[derive(Default, Clone, Copy)]
-pub struct BlockHint {
+pub(crate) struct BlockHint {
     valid: bool,
     out_start: usize,
     out_end: usize,
@@ -230,7 +230,11 @@ impl LazyOutPointVec {
     /// Resolves a single `TxOutIndex` using a caller-reused [`BlockHint`]. Returns
     /// `Some(OutPoint::COINBASE)` for coinbase inputs and `None` if a non-coinbase output
     /// cannot be resolved.
-    pub fn resolve_txout_with_hint(&self, txout: TxOutIndex, hint: &mut BlockHint) -> Option<OutPoint> {
+    pub(crate) fn resolve_txout_with_hint(
+        &self,
+        txout: TxOutIndex,
+        hint: &mut BlockHint,
+    ) -> Option<OutPoint> {
         if txout == TxOutIndex::COINBASE {
             Some(OutPoint::COINBASE)
         } else {

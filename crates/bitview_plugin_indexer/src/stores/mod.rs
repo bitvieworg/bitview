@@ -23,7 +23,7 @@ use tracing::debug;
 use vecdb::{AnyVec, ReadMode, ReadableVec, VecIndex};
 
 use super::Vecs;
-use crate::{BlockHint, Lengths, constants::overwritten_tx_index};
+use crate::{Lengths, constants::overwritten_tx_index, vecs::BlockHint};
 use checkpoint::StoresCheckpoint;
 use coins::Coins;
 

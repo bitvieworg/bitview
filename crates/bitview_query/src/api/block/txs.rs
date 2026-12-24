@@ -1,7 +1,6 @@
 use crate::{ReadPin, block_span};
 use bitview_plugin_indexer::{
-    BlockHint, Indexer, InputRow, RevealedScripts, SafeLengths, script_in_parent,
-    spend_reveals_script,
+    Indexer, InputRow, RevealedScripts, SafeLengths, script_in_parent, spend_reveals_script,
 };
 use bitview_primitives::{Lengths, TypeIndex};
 use bitview_api::BlockTxIndex;
@@ -625,22 +624,26 @@ fn resolve_unrevealed_prevouts(
 ) -> Result<()> {
     let inputs = &indexer.vecs().inputs;
     let rows: Vec<usize> = unrevealed.iter().map(|&(_, row)| row).collect();
-    let needs_parent = unrevealed
-        .iter()
-        .any(|&(slot, _)| script_in_parent(input_vals[slot].output_type));
     let type_indexes = read_sorted(&*inputs.type_index, &rows)?;
-    let parent_txouts = if needs_parent {
-        read_sorted(&*inputs.txout_index, &rows)?
-    } else {
-        Vec::new()
-    };
-    let mut block_hint = BlockHint::default();
+    // The transactions whose bytes hold the other scripts, all looked up together.
+    let parent_rows: Vec<usize> = unrevealed
+        .iter()
+        .filter(|&&(slot, _)| script_in_parent(input_vals[slot].output_type))
+        .map(|&(_, row)| row)
+        .collect();
+    let mut parents = read_sorted(&inputs.outpoint, &parent_rows)?.into_iter();
     let mut reads: Vec<(usize, Option<(TxIndex, Vout)>, OutputType, TypeIndex, Sats)> =
         Vec::with_capacity(unrevealed.len());
     for (i, &(slot, _)) in unrevealed.iter().enumerate() {
         let input = input_vals[slot];
         let ot = input.output_type;
         let ti = type_indexes[i];
+        let parent = if script_in_parent(ot) {
+            let outpoint = parents.next().flatten().data()?;
+            Some((outpoint.tx_index(), outpoint.vout()))
+        } else {
+            None
+        };
         if let Some((q_ot, q_ti, q_bytes)) = queried_addr
             && ot == q_ot
             && ti == q_ti
@@ -651,15 +654,6 @@ fn resolve_unrevealed_prevouts(
             });
             continue;
         }
-        let parent = if script_in_parent(ot) {
-            let outpoint = inputs
-                .outpoint
-                .resolve_txout_with_hint(parent_txouts[i], &mut block_hint)
-                .data()?;
-            Some((outpoint.tx_index(), outpoint.vout()))
-        } else {
-            None
-        };
         reads.push((slot, parent, ot, ti, input.value));
     }
     if reads.is_empty() {
