@@ -104,11 +104,12 @@ impl Client {
         Ok(Height::from(r.0))
     }
 
-    /// The best chain's tip height and the node's estimate of its block and undo files' bytes
+    /// The height of the best chain of headers, past the blocks while the node catches up, and the node's estimate of its
+    /// block and undo files' bytes
     /// (`size_on_disk`), from one `getblockchaininfo`: one moment, one method the node must allow.
     pub fn get_tip_height_and_blocks_size(&self) -> Result<(Height, u64)> {
         let info = self.get_blockchain_info()?;
-        Ok((Height::from(info.blocks as u64), info.size_on_disk))
+        Ok((Height::from(info.headers as u64), info.size_on_disk))
     }
 
     pub fn get_block_header_info<'a, H>(&self, hash: &'a H) -> Result<GetBlockHeaderVerbose>
