@@ -6,6 +6,7 @@ mod live;
 mod metrics;
 mod rhodl;
 mod state;
+mod unmoved;
 
 pub use accounting_sources::AccountingSources;
 pub use compute::AgeConsumer;
@@ -22,6 +23,7 @@ use bitview_primitives::{Cents, Height, Sats, Version};
 use vecdb::{Database, ReadableBoxedVec, ReadableVec, Rw, StorageMode};
 
 use live::LiveState;
+use unmoved::Unmoved;
 
 const STORAGE: PluginStorage = PluginStorage::new(PluginId::new("age"), Version::new(52));
 pub const ID: PluginId = STORAGE.id();
@@ -53,9 +55,16 @@ pub struct Vecs<M: StorageMode = Rw> {
         also(
             "_spent_utxo_count",
             "Other sites' spent output age bands (SOAB) show these counts as shares of all spent outputs, or show the bitcoin in those outputs instead."
+        ),
+        also(
+            "age_over_15y_transfer_volume",
+            "Bitcoin that moves after lying unmoved for 15 years or more is also called revived supply."
         )
     )]
     pub ranges: Box<AgeRange<RangeVecs<M>>>,
+    /// Ages run on monotonic block time, the running maximum of block-header times, and a year is
+    /// 365 days.
+    unmoved: Box<Unmoved>,
     /// Realized HODL (RHODL) ratio: realized cap of the 1d–1w band divided by
     /// realized cap of the 1y–2y band (1y–18m plus 18m–2y), weighted by market
     /// age in fractional days since 2009-01-03 UTC. The young band's weight is elapsed
