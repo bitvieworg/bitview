@@ -86,6 +86,10 @@ All notable changes to Bitview will be documented in this file.
 - Benchmarks says why a run was left out under the run, whole. On a phone it was cut and pushed the times off the screen.
 - On a phone, Growth's figures no longer lie over its lines, and Pendulum's compass says a name and a share in each cell.
 - Midlines rounds a price once: $79,550 read $79.6k in one place and $79.5k in another.
+- Miners: the week's table adds up. The blocks of no known pool have a row of their own.
+- On a phone: Studio's picture on the front page clears the menu, and the seven pictures weigh 395 kB, from 655 kB; a held
+  chart on Growth no longer makes the page scroll sideways; a long press on Globe selects no words; Pendulum's handle and
+  its compass link go back to rest after a tap.
 
 ### API
 

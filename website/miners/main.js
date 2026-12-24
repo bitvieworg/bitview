@@ -25,13 +25,16 @@ function table(/** @type {Map<string, string>} */ names) {
         return { slug, n, p, by: p - q, luck: Math.abs(p - q) / Math.sqrt((p * (1 - p)) / now.total + (q * (1 - q)) / before.total) };
       }).sort((a, b) => b.n - a.n || a.slug.localeCompare(b.slug));
       const name = (/** @type {string} */ slug) => names.get(slug) ?? slug, up = pools.reduce((a, b) => (b.by > a.by ? b : a)), down = pools.reduce((a, b) => (b.by < a.by ? b : a)), real = pools.filter((p) => p.luck > 3);
-      // (The ten largest, and the two the sentence names; the rest is one row that leads to the list of all.)
+      // (The ten largest, and the two the sentence names; the rest is one row that leads to the list of all. The blocks of no
+      // known pool have a last row of their own, leading nowhere, so that the table adds up to the week's blocks.)
       const shown = pools.filter((p, i) => i < 10 || p === up || p === down), small = pools.filter((p) => !shown.includes(p)), sum = (/** @type {"n" | "p" | "by"} */ key) => small.reduce((s, p) => s + p[key], 0);
-      const cells = (/** @type {Node} */ mark, /** @type {string} */ words, /** @type {number} */ n, /** @type {number} */ p, /** @type {number} */ by) => [mark, el("b", { className: "go" }, words), el("small", {}, plural(n, "block")), el("strong", {}, n ? pct(p, 1) : "0%"),
+      const nameless = now.of("unknown"), share = nameless / now.total, change = share - before.of("unknown") / before.total;
+      const cells = (/** @type {Node} */ mark, /** @type {string} */ words, /** @type {number} */ n, /** @type {number} */ p, /** @type {number} */ by, go = "go") => [mark, el("b", { className: go }, words), el("small", {}, plural(n, "block")), el("strong", {}, n ? pct(p, 1) : "0%"),
         el("span", { className: `by ${Math.abs(by) < 0.0005 ? "" : "moved"}` }, Math.abs(by) < 0.0005 ? "same" : `${by > 0 ? "+" : "−"}${(Math.abs(by) * 100).toFixed(1)}`)];
       say.textContent = real.length ? `${name(up.slug)} gained most this week. ${name(down.slug)} lost most.` : "No pool's share moved by more than luck this week.";
       rows.replaceChildren(...shown.map((p) => el("li", { className: tint(p.slug) }, el("a", { href: poolHref(p.slug) }, el("span", { className: "n", ariaHidden: "true" }, String(pools.indexOf(p) + 1)), ...cells(logo(p.slug, name(p.slug), "dark"), name(p.slug), p.n, p.p, p.by)))),
-        ...(small.length ? [el("li", { className: "rest" }, el("a", { href: "#all" }, ...cells(el("span", { className: "logo" }), plural(small.filter((p) => p.n).length, "other"), sum("n"), sum("p"), sum("by"))))] : []));
+        ...(small.length ? [el("li", { className: "rest" }, el("a", { href: "#all" }, ...cells(el("span", { className: "logo" }), plural(small.filter((p) => p.n).length, "other"), sum("n"), sum("p"), sum("by"))))] : []),
+        ...(nameless || change ? [el("li", { className: "rest" }, el("a", {}, ...cells(el("span", { className: "logo" }), "No known pool", nameless, share, change, "")))] : []));
       told.textContent = real.length ? `Luck alone moves every pool a little from one week to the next. ${new Intl.ListFormat("en-GB").format(real.map((p) => name(p.slug)))} moved by more than that.` : "Finding a block is partly luck, so every pool's share moves a little from one week to the next.";
     } };
 }
