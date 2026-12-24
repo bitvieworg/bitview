@@ -955,6 +955,7 @@ dependencies = [
  "rayon",
  "rustc-hash",
  "vecdb",
+ "zerocopy",
 ]
 
 [[package]]

@@ -1,4 +1,4 @@
-use bitview_compute::{prepare_computed, write_chunks};
+use bitview_compute::{prepare_computed, write_chunks, write_locked};
 use bitview_plugin::{ComputePlugin, UpdateContext, compute_items};
 use bitview_plugin_blocks::Vecs as BlocksVecs;
 use bitview_plugin_indexer::Indexer;
@@ -8,6 +8,7 @@ use bitview_primitives::{AddrHash, Count, PoolSlug};
 use bitview_error::Result;
 use bitview_exit::Exit;
 use bitview_primitives::{AddressBytes, CoinbaseTag, Height, OutputType, TxIndex};
+use rustc_hash::FxHashMap;
 use rayon::prelude::{IndexedParallelIterator, IntoParallelRefIterator, ParallelIterator};
 use vecdb::{
     AnyStoredVec, AnyVec, ReadMode, ReadableVec, TypedVec, VecIndex, Version, WritableVec,
@@ -15,7 +16,7 @@ use vecdb::{
 
 use crate::{
     Dependencies, Vecs,
-    pool_heights::{Column, TOTALS},
+    pool_heights::{Column, Running, TOTALS},
 };
 
 impl ComputePlugin for Vecs {
@@ -36,7 +37,7 @@ impl ComputePlugin for Vecs {
         let exit = context.exit();
 
         let changed = self.compute_pool(indexer, exit)?;
-        self.fill_heights(changed, blocks, transactions, mining);
+        self.fill_heights(changed, blocks, transactions, mining, exit)?;
         let from = indexer.compute_start().height;
         crate::concentration::compute(
             &mut self.concentration,
@@ -66,12 +67,12 @@ fn tagged_stratum_v2(tag: &CoinbaseTag) -> bool {
 }
 
 /// A chain-wide running total, read back as each block's value.
-trait Running: AnyVec {
+trait ChainTotal: AnyVec {
     /// Each block's value from `start` to `end`.
     fn block_values_into(&self, start: usize, end: usize, out: &mut Vec<u64>);
 }
 
-impl<V> Running for V
+impl<V> ChainTotal for V
 where
     V: ReadableVec<Height, V::T> + TypedVec<I = Height>,
     u64: From<V::T>,
@@ -93,19 +94,20 @@ where
 impl Vecs {
     /// Adds the blocks from `changed` on, and each one's value of every [`Column`], to their pools.
     fn fill_heights(
-        &self,
+        &mut self,
         changed: usize,
         blocks: &BlocksVecs,
         transactions: &TransactionsVecs,
         mining: &MiningVecs,
-    ) {
+        exit: &Exit,
+    ) -> Result<()> {
         let (coinbase, fees) = (
             &mining.rewards.coinbase.cumulative,
             &mining.rewards.fees.cumulative,
         );
         let locktime = &blocks.coinbase_locktime;
         // Dynamic dispatch is once per source per chunk, not per block.
-        let source = |column| -> &dyn Running {
+        let source = |column| -> &dyn ChainTotal {
             match column {
                 Column::CoinbaseSats => &coinbase.sats.height,
                 Column::CoinbaseCents => &coinbase.cents.height,
@@ -133,8 +135,17 @@ impl Vecs {
         let to = Column::ALL
             .iter()
             .fold(self.block_pool.len(), |to, &column| to.min(source(column).len()));
+        let start = to.min(changed);
         let mut snapshot = self.heights.stage();
-        let from = snapshot.resume(version, to.min(changed));
+        if snapshot.cut(version, start) {
+            self.heights.publish(snapshot.clone());
+        }
+        let from = prepare_computed([&mut self.totals], version, start, exit)?;
+        // A run's first update names every block again; the totals go on from their stored rows.
+        self.block_pool
+            .for_each_range_at(snapshot.len(), to, |slug| snapshot.push(slug));
+
+        let mut running = FxHashMap::<PoolSlug, Running>::default();
         let mut slugs = Vec::new();
         let mut columns: [Vec<u64>; TOTALS] = Default::default();
         // Bounded chunks: long refills keep little scratch.
@@ -146,10 +157,23 @@ impl Vecs {
                 source(column).block_values_into(start, end, &mut columns[column as usize]);
             }
             for (i, &slug) in slugs.iter().enumerate() {
-                snapshot.push(slug, std::array::from_fn(|column| columns[column][i]));
+                let running = running.entry(slug).or_insert_with(|| {
+                    snapshot
+                        .last_before(slug, from)
+                        .map(|height| {
+                            self.totals
+                                .collect_one(height)
+                                .expect("every block before the first new one has its totals")
+                        })
+                        .unwrap_or_default()
+                });
+                running.add(std::array::from_fn(|column| columns[column][i]));
+                self.totals.push(*running);
             }
+            write_locked([&mut self.totals], exit)?;
         }
         self.heights.publish(snapshot);
+        Ok(())
     }
 
     /// Names each new block's pool, and returns the first height it named.

@@ -22,10 +22,10 @@ use bitview_primitives::{Count, PoolSlug, Pools};
 use bitview_traversable::{AnyExportableVec, AnyStoredVec, Traversable, TreeNode, Whole};
 use bitview_vecs::{CumulativeRolling, DayVec, PerBlockCumulativeRolling};
 use bitview_primitives::Height;
-use vecdb::{BytesVec, Database, Rw, StorageMode, Version};
+use vecdb::{BytesVec, Database, Rw, StorageMode, Version, ZeroCopyVec};
 
 use concentration::Concentration;
-use pool_heights::PoolHeights;
+use pool_heights::{PoolHeights, Running};
 
 pub const STORAGE: PluginStorage =
     PluginStorage::new(PluginId::new("pools"), Version::new(13)).mainnet_only();
@@ -70,6 +70,8 @@ pub struct Vecs<M: StorageMode = Rw> {
     /// substring, the coinbase tag (mempool.space's order). Unmatched blocks are `unknown`.
     #[traversable(lead = "Who mined each block: the mining pool that found it, as far as the block tells.")]
     pub block_pool: M::Stored<BytesVec<Height, PoolSlug>>,
+    /// Per block, its pool's running totals through it; read through `heights`.
+    totals: M::WriteOnly<ZeroCopyVec<Height, Running>>,
     #[traversable(skip)]
     pub heights: PoolHeights,
     // Each known mining pool, plus `unknown` for unattributed blocks.
