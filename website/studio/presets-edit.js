@@ -72,17 +72,6 @@ function openPreset(/** @type {number} */ i) {
   go(presetChart(i));
 }
 /**
- * On the next frame, as it's laid out anyway: not mid-change, which would lay the whole page out for it at once.
- * @param {number} preset @param {string} id
- */
-const revealNearest = (preset, id) => requestAnimationFrame(() => {
-  const seen = $("chart-list").getBoundingClientRect();
-  const away = (/** @type {HTMLElement} */ row) => ((box) => Math.max(0, seen.top - box.top, box.bottom - seen.bottom))(row.getBoundingClientRect());
-  const nearest = all$(`[data-open-preset="${preset}"], [data-open-recent="${CSS.escape(id)}"]`, $("chart-list")).filter((row) => row.getClientRects().length).sort((a, b) => away(a) - away(b))[0];
-  if (nearest && away(nearest) > 0) nearest.scrollIntoView({ block: "nearest" });
-});
-
-/**
  * Its copies in other tabs, older, are let go of as a deleted chart's are, even once this one, as made, is let go of
  * here (see prunePresets).
  * @param {Chart} doc
@@ -440,7 +429,7 @@ export {
   missedSaid, openPreset, openPresetMenu, ordersOf, paneActions, paneChip, paneRows, presetActions, 
   
   presetPages, presetRow, presetsArrived, presetsGroup, presetsPage, 
-  RECOMMENDED, refocus, resetPreset, revealNearest, roomsAhead, scaleGroup, scaleMenu, setFull,
+  RECOMMENDED, refocus, resetPreset, roomsAhead, scaleGroup, scaleMenu, setFull,
   setLegend, setPaneGradient, setPaneMode, setPaneOutline, setPaneReverse, setPaneStack, slideLayers, slipsOf, tick, toggleHalvings,
   toggleLog, vocabNow,
 };
