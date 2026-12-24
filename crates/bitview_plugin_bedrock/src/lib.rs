@@ -46,7 +46,9 @@ use entry_vecs::EntryVecs;
 use levels::{LevelId, Levels};
 use measures::{MeasureId, Measures};
 use mode_vecs::{MeasureVecs, ModeVecs};
-use modes::{Calibrated, Calibrations, MODE_COUNT, ModeId, Modes};
+use modes::{
+    AWAKE_LEAD, Calibrated, Calibrations, MOBILE_LEAD, MODE_COUNT, ModeId, Modes,
+};
 use percentiles::{LossPercentileId, Percentiles, ProfitPercentileId, ProfitPercentiles};
 use plan::Plan;
 use price_band_id::PriceBandId;

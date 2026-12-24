@@ -32,7 +32,7 @@ type ExtremePrice = Price<LazyIndexes<Cents, OHLCCents>, LazyIndexes<Dollars, Ce
 /// Each price of the OHLC candle as its own series: an empty period is a flat candle at the
 /// previous close. Open and close read one height per period; high and low need the candle.
 #[derive(Clone, Traversable)]
-pub struct SplitPrice {
+pub(crate) struct SplitPrice {
     /// Opening price for each supported period. A populated period uses its
     /// first priced block-level price (null before the first price, block
     /// 74,641); an empty period carries the previous close.
@@ -41,12 +41,12 @@ pub struct SplitPrice {
     /// Highest price for each supported period. A populated period uses its
     /// maximum block-level price; an empty period carries the previous close.
     #[traversable(group = DayPrices, lead = "Highest price: the most one bitcoin cost in each period.", period = Highest)]
-    pub high: ExtremePrice,
+    high: ExtremePrice,
     /// Lowest price for each supported period. A populated period uses its
     /// minimum priced block-level price (null before the first price, block
     /// 74,641); an empty period carries the previous close.
     #[traversable(group = DayPrices, lead = "Lowest price: the least one bitcoin cost in each period.", period = Lowest)]
-    pub low: ExtremePrice,
+    low: ExtremePrice,
     /// Closing price for each supported period. A populated period uses its
     /// final block-level price; an empty period carries the previous close.
     #[traversable(lead = "Closing price: the price at the end of each period.", period = State)]

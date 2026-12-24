@@ -1,7 +1,7 @@
 use bitview_traversable::Traversable;
 
 /// One per bear market, by the year its visit to the rock began in: a new one is a line here, in
-/// [`BearId`] and in [`BearId::year`].
+/// [`BearId`] and in [`BearId::year`], a new `opens`, and its sentence among the plugin's `also`.
 #[derive(Clone, Copy, Default, Traversable)]
 #[traversable(choice = "Which bear market", opens = _2026)]
 pub struct Bears<T> {

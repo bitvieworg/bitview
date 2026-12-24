@@ -216,12 +216,20 @@ impl Vecs {
         let from = Height::from(max_from);
         let Dependencies { price, mappings, .. } = dependencies;
         let day_of_height = &mappings.height.day1;
+        let mut candles = None;
         for (bottoms, floors) in [
             (&mut self.bottoms.mobile, &self.modes.mobile),
             (&mut self.bottoms.awake, &self.modes.awake),
         ] {
             for (bottoms, floors) in bottoms.iter_mut().zip(floors.measures.iter()) {
-                bottoms.compute(from, day_of_height, price, floors, context.exit())?;
+                bottoms.compute(
+                    from,
+                    day_of_height,
+                    price,
+                    floors,
+                    &mut candles,
+                    context.exit(),
+                )?;
             }
         }
         let floors = &self.modes.mobile.measures.supply.prices.floor;

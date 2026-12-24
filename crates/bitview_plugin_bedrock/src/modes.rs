@@ -3,6 +3,10 @@ use bitview_traversable::Traversable;
 
 use super::{Measures, Percentiles};
 
+/// The leads of the two weighted modes, said wherever one is chosen.
+pub(crate) const AWAKE_LEAD: &str = "Awake mode: coins weighted by how much they count in the economy at the time, from how much of their age's holding time has been spent.";
+pub(crate) const MOBILE_LEAD: &str = "Mobile mode: each coin counted by how big a part coins of its age play in the economy at the time.";
+
 #[derive(Clone, Copy, Default, Traversable)]
 #[traversable(choice = choices::COINS, opens = awake)]
 pub struct Modes<T> {
@@ -10,7 +14,7 @@ pub struct Modes<T> {
     /// take part in the economy at the time: its wakefulness, the share of its
     /// accumulated coin days that has been consumed. It calibrates against the
     /// resulting weighted shares in loss.
-    #[traversable(choice, lead = "Awake mode: coins weighted by how much they count in the economy at the time, from how much of their age's holding time has been spent.")]
+    #[traversable(choice, lead = AWAKE_LEAD)]
     pub awake: T,
     /// Bedrock's mobile mode weights each UTXO age range by how much its coins
     /// take part in the economy at the time: its mobility, the chance of being
@@ -18,7 +22,7 @@ pub struct Modes<T> {
     /// weight for each moment, not a forecast: over all bitcoin, in most years so
     /// far, more was spent afterwards than it said. It calibrates against the
     /// resulting weighted shares in loss.
-    #[traversable(choice, lead = "Mobile mode: each coin counted by how big a part coins of its age play in the economy at the time.")]
+    #[traversable(choice, lead = MOBILE_LEAD)]
     pub mobile: T,
     /// Bedrock's unweighted mode gives every unspent satoshi equal weight and
     /// calibrates against the shares of all-chain supply and capital whose creation price

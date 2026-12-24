@@ -30,7 +30,8 @@ pub struct Plan<M: StorageMode = Rw> {
     /// (`bedrock_mobile_supply_floor_p95`) starts the floors. From there, the first close above both
     /// `age_under_6m_mobile_capitalized_price` and `age_under_6m_mobile_median_capitalized_price`,
     /// what coins younger than six months cost, is all in, for that day alone; the days after it keep
-    /// buying. Null before 28 November 2012, when Bedrock's floors begin.
+    /// buying. Null before 28 November 2012, when Bedrock's floors begin. One fixed rule, chosen with hindsight and followed
+    /// day by day; not advice.
     #[traversable(lead = "Smart plan, the step: whether a simple rule for buying bitcoin waits (0), buys the dips (1), puts in all the savings (2) or buys as you save (3).")]
     step: M::Stored<DayVec<PlanStep, State>>,
     /// The percent of the money saved so far that the smart plan on the Stack page
@@ -38,7 +39,8 @@ pub struct Plan<M: StorageMode = Rw> {
     /// lowest of Bedrock's mobile supply floors the close is at or under: 10 at the 95% floor, 20 at
     /// the 98%, 40 at the 99%, 80 at the 99.5%, 100 at the 99.9%, and 0 above them all. All in and
     /// after it, 100: each saving as it comes. Null before 28 November 2012, when Bedrock's floors
-    /// begin.
+    /// begin. One fixed rule, chosen with hindsight and followed
+    /// day by day; not advice.
     #[traversable(lead = "Smart plan, the part to spend: how much of your savings a simple rule for buying bitcoin spends that day, in percent.")]
     spend_share: M::Stored<DayVec<Percent, State>>,
     /// The highest price at the end of any day so far (UTC, a day's last block). `price_ath` also

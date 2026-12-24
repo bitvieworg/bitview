@@ -23,8 +23,8 @@ use bitview_primitives::Float64;
 use bitview_traversable::{State, Traversable, Whole};
 use bitview_vecs::{LazyPerBlock, PerBlock, Price};
 use bitview_oracle::{Oracle, START_HEIGHT_FAST, VERSION as ORACLE_VERSION};
-use bitview_primitives::{Cents, Height, Sats, Version};
-use vecdb::{Database, PcoVec, Rw, StorageMode};
+use bitview_primitives::{Cents, Day1, Height, OHLCCents, Sats, Version};
+use vecdb::{Database, PcoVec, ReadableVec, Rw, StorageMode};
 
 use crate::{ohlc::OhlcPrice, split::SplitPrice};
 
@@ -44,7 +44,7 @@ pub struct Vecs<M: StorageMode = Rw> {
     /// that estimates price from round-USD transaction-output patterns. Null
     /// before the first exchange price (block 74,641, August 2010).
     #[traversable(flatten)]
-    pub split: SplitPrice,
+    split: SplitPrice,
     /// Open-high-low-close (OHLC) candles formed from block-level Bitcoin spot
     /// prices within each supported time period. Heights before 340,000 use
     /// baked historical exchange prices; later heights use an on-chain oracle
@@ -97,6 +97,11 @@ impl Vecs {
 }
 
 impl<M: StorageMode> Vecs<M> {
+    /// Each day's candle: one read for a reader that needs both its high and its low.
+    pub fn day_candles(&self) -> &impl ReadableVec<Day1, OHLCCents> {
+        &self.ohlc.cents.day1
+    }
+
     /// Clones the retained oracle when it sits at `height` in the fast regime (where the
     /// retained state is bit-identical to `warm_oracle`, with no adaptive shape profile).
     pub fn oracle_at(&self, height: usize) -> Option<Oracle> {
