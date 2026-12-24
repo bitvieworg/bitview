@@ -1,6 +1,6 @@
 use bitview_api::{TxBlock, TxProgress, TxReplacement, TxState};
 use bitview_mempool::{ReadOnlyState, Standing};
-use bitview_primitives::{FeeRate, Height, Timestamp, Txid};
+use bitview_primitives::{FeeRate, Height, Timestamp, TxIndex, Txid};
 use vecdb::{ReadableVec, VecIndex};
 
 use super::confirmed::IndexerRead;
@@ -10,15 +10,15 @@ use crate::{Error, OptionData, Query, Result};
 const WEEK: usize = 1_008;
 
 /// Where a transaction stands, the chain asked first.
-enum Stands {
-    Mined(Height),
+pub(crate) enum Stands {
+    Mined(TxIndex, Height),
     Pool(Standing),
 }
 
 impl Stands {
     fn state(&self) -> TxState {
         match self {
-            Self::Mined(_) => TxState::Mined,
+            Self::Mined(..) => TxState::Mined,
             Self::Pool(Standing::Waiting) => TxState::Waiting,
             Self::Pool(Standing::Replaced { .. }) => TxState::Replaced,
             Self::Pool(Standing::Dropped) => TxState::Dropped,
@@ -48,7 +48,7 @@ impl Query {
         };
         let mut settled = false;
         match stands {
-            Stands::Mined(height) => {
+            Stands::Mined(_, height) => {
                 let lengths = read.pin().lengths();
                 let status = self.confirmed_status_at_bounded(height, lengths)?;
                 progress.block = Some(TxBlock {
@@ -83,9 +83,9 @@ impl Query {
 impl IndexerRead<'_> {
     /// `StateUpdating` while the pool can't tell: before its first publication, stalled, or
     /// about to follow a block or a reorg that touches the transaction.
-    fn stands(&self, txid: &Txid, mempool: Option<&ReadOnlyState>) -> Result<Stands> {
+    pub(crate) fn stands(&self, txid: &Txid, mempool: Option<&ReadOnlyState>) -> Result<Stands> {
         let error = match self.resolve_confirmed_position(txid) {
-            Ok((_, height)) => return Ok(Stands::Mined(height)),
+            Ok((index, height)) => return Ok(Stands::Mined(index, height)),
             Err(error) if Query::pool_answers(&error, self.pin()) => error,
             Err(error) => return Err(error),
         };

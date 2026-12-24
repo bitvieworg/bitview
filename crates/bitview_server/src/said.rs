@@ -28,8 +28,8 @@ impl AppState {
             Error::NotFound(_) | Error::OutOfRange(_) | Error::InvalidAddress(_) | Error::InvalidNetwork => Said::Nothing,
             // (An address of a type to come: the page says so.)
             Error::UnsupportedType(_) => Said::PLAIN,
-            // (Behind the node, in a reorg or busy: soon over, and no fault to log.)
-            Error::StateUpdating(_) | Error::ReadTimeout => Said::Unknown,
+            // (Behind the node, in a reorg, without a mempool or busy: no fault to log.)
+            Error::StateUpdating(_) | Error::MempoolNotAvailable | Error::ReadTimeout => Said::Unknown,
             error => {
                 error!("The page of a place ({kind}) went without its sentences: {error}");
                 Said::Unknown

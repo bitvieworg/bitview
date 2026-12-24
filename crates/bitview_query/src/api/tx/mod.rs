@@ -24,6 +24,7 @@ mod progress;
 pub use confirmed::ResolvedConfirmedTx;
 pub use info::ResolvedTransaction;
 pub use outspend::BATCH_OUTSPENDS;
+pub(crate) use progress::Stands;
 pub use kind::{KIND_TXS_PER_REQUEST, ResolvedKindTxs};
 
 impl Query {
