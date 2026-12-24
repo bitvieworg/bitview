@@ -55,6 +55,10 @@ pub struct Snapshot {
     blocks_json: OnceLock<JsonBody>,
 }
 
+/// In every block's hash, and raised when the rows' shape changes: a client's copy from a server
+/// before the change is then replaced whole, never kept or patched.
+const ROW_VERSION: u8 = 1;
+
 /// A projected block's bodies and complete identity: also all that diff history retains.
 #[derive(Clone)]
 pub(crate) struct BlockContent {
@@ -156,6 +160,7 @@ impl Snapshot {
             .enumerate()
             .map(|(index, (bodies, digests))| {
                 let mut hasher = TagHasher::default();
+                hasher.write_u8(ROW_VERSION);
                 hasher.write_usize(index);
                 hasher.write(&to_vec(&self.stats(index)).expect("block stats serialize"));
                 for digest in digests {
