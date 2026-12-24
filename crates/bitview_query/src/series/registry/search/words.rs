@@ -42,6 +42,12 @@ pub(super) struct Word {
 /// and isn't one of the words that find the figure: nearly every text of ours has a day in it.
 pub(super) type Period = &'static str;
 
+/// What turns "moved in a year" into an age: "coins that haven't moved in a year", where "coins moved in a year" are a year's.
+#[rustfmt::skip]
+const DENIED: [&str; 13] = [
+    "not", "never", "no", "without", "havent", "hasnt", "didnt", "dont", "doesnt", "isnt", "arent", "wasnt", "werent",
+];
+
 /// The words that ask rather than say, as they are written.
 pub(super) fn asking() -> impl Iterator<Item = &'static str> {
     ASKING.into_iter()
@@ -92,6 +98,11 @@ pub(super) fn asked(text: &str) -> (Vec<Word>, Option<Period>, bool) {
         if size && tokens.get(at + 1 + whole).is_some_and(|next| matches!(next.as_str(), "bitcoin" | "bitcoins")) {
             tokens.splice(at + 1..at + 2 + whole, ["btc".to_owned()]);
         }
+        // (Half a year is a length our ids have.)
+        let year = at + 1 + usize::from(tokens[at + 1] == "a");
+        if tokens[at] == "half" && tokens.get(year).is_some_and(|word| word == "year") {
+            tokens.splice(at..=year, ["6m".to_owned()]);
+        }
         at += 1;
     }
     let rate = rate(&tokens).filter(|(rate, _)| {
@@ -104,14 +115,22 @@ pub(super) fn asked(text: &str) -> (Vec<Word>, Option<Period>, bool) {
     (said(spans(tokens)), period, dated)
 }
 
-/// Where `tokens` ask for something over a period, "per day" or "monthly", and which. "For a year" and "a year old" are ages.
+/// Where `tokens` ask for something over a period, "per day" or "monthly", and which. "For a year" and "a year old" are ages,
+/// and so is "not moved in a year".
 fn rate(tokens: &[String]) -> Option<(Range<usize>, Period)> {
     let word = |at: Option<usize>| at.and_then(|at| tokens.get(at)).map_or("", String::as_str);
     (tokens.iter().enumerate()).find_map(|(at, token)| {
         let each = match word(at.checked_sub(1)) {
             "per" | "each" | "every" => true,
             "a" => {
-                !matches!(word(at.checked_sub(2)), "for" | "over" | "than" | "within" | "under" | "least" | "after" | "to")
+                let denied = || tokens[..at].iter().any(|word| DENIED.contains(&word.as_str()));
+                let still = match word(at.checked_sub(3)) {
+                    "unmoved" | "unspent" | "untouched" => true,
+                    "moved" | "move" | "spent" | "touched" => denied(),
+                    _ => false,
+                };
+                !(still && word(at.checked_sub(2)) == "in")
+                    && !matches!(word(at.checked_sub(2)), "for" | "over" | "than" | "within" | "under" | "least" | "after" | "to")
                     && !matches!(word(Some(at + 1)), "ago" | "old" | "or")
             }
             _ => false,
