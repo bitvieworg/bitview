@@ -5,6 +5,7 @@
 // and leaves the outline behind, counting from zero.
 import * as data from "./data.js";
 import { blockFacts, el, grouped, logo, tint, when } from "./kit.js";
+import { countryOf } from "/assets/pools/places.js";
 import { reduced } from "/modules/bitview-motion/reduced.js";
 
 /** The arrival, in ms: the lid and the body close, the block stands to be read, the row steps. */
@@ -26,10 +27,10 @@ export function belt(/** @type {any[]} */ first, /** @type {(height: number) => 
   const cards = (/** @type {any[]} */ blocks, before = Infinity) => blocks.map((b) => (before = Math.min(before, b.timestamp), card(b, before)));
   /** A block's card. (Miners date their own blocks, not always in order: none is shown as newer than the block after it, found by `before`.) */
   const card = (/** @type {any} */ raw, before = Infinity) => {
-    const b = blockFacts(raw), known = b.slug !== "unknown";
-    return el("li", {}, el("a", { className: tint(b.slug), href: `/explorer/block/${b.height}`, ariaLabel: `Block ${grouped(b.height)}, found by ${known ? b.name : "a miner with no known pool"}` },
+    const b = blockFacts(raw), known = b.slug !== "unknown", country = countryOf(b.slug, "office");
+    return el("li", {}, el("a", { className: tint(b.slug), href: `/explorer/block/${b.height}`, ariaLabel: `Block ${grouped(b.height)}, found by ${known ? b.name : "a miner with no known pool"}${country ? `, ${country}` : ""}` },
       el("span", { className: "lid" },
-        el("span", { className: "who" }, known ? logo(b.slug, b.name, "dark") : null, el("b", {}, b.name)),
+        el("span", { className: "who" }, known ? logo(b.slug, b.name, "dark") : null, el("span", { className: "by" }, el("b", {}, b.name), country ? el("small", {}, country) : null)),
         el("span", { className: "row" }, el("span", { className: "go" }, grouped(b.height)), when(Math.min(b.time, before), true))),
       el("span", { className: b.full < 0.5 ? "body light" : "body", style: { "--full": b.full } },
         el("strong", {}, ...(b.empty ? ["Empty"] : rate(b.median))),

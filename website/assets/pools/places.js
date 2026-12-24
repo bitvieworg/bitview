@@ -125,3 +125,14 @@ export const POOLS = {
     began: { place: "india", says: "Reported in 2016 as the first pool based in India.", source: "https://cointelegraph.com/news/indias-path-to-bitcoin-adoption-interview-with-the-largest-non-chinese-mining-pool", date: "2026-12-22" },
   },
 };
+
+/** Where a pool began, or has its head office; nothing where no town or country is listed. */
+export const placeOf = (/** @type {string} */ slug, /** @type {"began" | "office"} */ which) => {
+  const place = POOLS[slug]?.[which]?.place;
+  return place && PLACES[place];
+};
+/** The same place's country, spelled out. @returns {string | undefined} */
+export const countryOf = (/** @type {string} */ slug, /** @type {"began" | "office"} */ which) => {
+  const place = placeOf(slug, which);
+  return place && COUNTRIES[place.country];
+};

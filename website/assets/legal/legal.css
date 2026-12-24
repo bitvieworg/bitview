@@ -240,6 +240,14 @@ h1 {
   }
 }
 
+/* The name at the end stands on the plain ground, from edge to edge: on a wide screen the body's two pages would show behind it. */
+body > svg.bitview-word {
+  width: 100%;
+  margin: 0;
+  padding: 3rem var(--edge) calc(1rem + env(safe-area-inset-bottom));
+  background: var(--ground);
+}
+
 /* ── The clauses ── */
 
 main {

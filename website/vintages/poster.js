@@ -20,11 +20,11 @@ export const LEAST = 0.006; const NARROW = 0.04; // a name is never drawn at les
 export const turned = (w, h) => h > 4 * w;
 
 /** Where each year stands on a sheet W by H, given its bitcoin. Breaks the years into lines so that the names keep their shape as well as they can; a line is as tall as its years are big.
- * `broken` is where the lines start. @param {number[]} amounts @param {number} w @param {number} h @returns {{ boxes: Box[], broken: string }} */
+ * @param {number[]} amounts @param {number} w @param {number} h @returns {Box[]} */
 export function lines(amounts, w, h) {
   if (amounts.includes(0)) { // a year with nothing left takes no room: it waits where the next one begins
-    const some = amounts.filter(Boolean), { boxes, broken } = lines(some, w, h); let k = 0;
-    return { boxes: amounts.map((v) => (v ? boxes[k++] : { x: boxes[k]?.x ?? w, y: boxes[k]?.y ?? h, w: 0, h: 0 })), broken };
+    const boxes = lines(amounts.filter(Boolean), w, h); let k = 0;
+    return amounts.map((v) => (v ? boxes[k++] : { x: boxes[k]?.x ?? w, y: boxes[k]?.y ?? h, w: 0, h: 0 }));
   }
   const real = amounts.reduce((s, v) => s + v, 0), sizes = amounts.map((v) => Math.max(LEAST * real, v)), all = sizes.reduce((s, v) => s + v, 0), upTo = [0];
   for (const v of sizes) upTo.push(upTo[upTo.length - 1] + v);
@@ -36,12 +36,12 @@ export function lines(amounts, w, h) {
     best.push([Infinity, 0]);
     for (let a = 0; a < b; a++) { let bent = best[a][0]; for (let i = a; i < b; i++) bent += Math.log(shape(wide(i, a, b), tall(a, b)) / SHAPE) ** 2; if (bent < best[b][0]) best[b] = [bent, a]; }
   }
-  /** @type {Box[]} */ const boxes = []; let broken = "";
+  /** @type {Box[]} */ const boxes = [];
   for (let b = sizes.length; b > 0; b = best[b][1]) {
     const a = best[b][1], line = [], high = tall(a, b); let full = 0, x = 0;
     for (let i = a; i < b; i++) full += wide(i, a, b);
     for (let i = a; i < b; i++) { const long = (wide(i, a, b) / full) * w; line.push({ x, y: (upTo[a] / all) * h, w: long, h: high }); x += long; }
-    boxes.unshift(...line); broken += `${a} `;
+    boxes.unshift(...line);
   }
-  return { boxes, broken };
+  return boxes;
 }

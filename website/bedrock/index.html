@@ -71,6 +71,21 @@
     <link rel="icon" type="image/svg+xml" href="/assets/favicon/favicon.svg" />
     <link rel="modulepreload" href="/modules/bitview-charts/index.js" />
     <style>
+      /* word rules */
+      svg.bitview-word {
+        display: block;
+        width: min(100% - 2 * var(--word-side, 16px), 100vw - 2 * max(env(safe-area-inset-left), env(safe-area-inset-right)));
+        height: auto;
+        margin: 48px auto calc(16px + env(safe-area-inset-bottom));
+        fill: var(--ink, currentColor);
+      }
+      html[data-drawing] .bitview-word {
+        visibility: hidden;
+      }
+      [data-card] .bitview-word {
+        display: none;
+      }
+      /* /word rules */
       /* craft rules */
       /* Written into every page by home.mjs: headings balance their lines and text pretties its last, so no one-word last
          lines (zero specificity, a page's own text-wrap wins); digits are equal width, so a number that changes never
@@ -1585,9 +1600,14 @@
       }
 
       .foot {
-        padding: 0 var(--edge) clamp(72px, 10svh, 140px) var(--side);
+        padding: 0 var(--edge) 0 var(--side);
         color: var(--soft);
         font-size: 14px;
+      }
+      /* (The body's room for the choices' bar already holds the phone's own.) */
+      svg.bitview-word {
+        --word-side: var(--edge);
+        margin-bottom: 16px;
       }
 
       /* Its share card (scripts/home.mjs sets data-card): the ground full bleed, the name and the page's first line set in
@@ -2094,7 +2114,7 @@
         <h2>By weight, <span data-say="profitKept">&nbsp;</span> of the profit on paper counts, and <span data-say="lossKept">&nbsp;</span> of the loss.</h2>
         <div class="pair">
           <div>
-            <p class="text">A weight works on anything counted coin by coin. Profit on paper is what the coins in profit would gain if they were all sold at today's price; loss on paper, what the others would lose. Nobody gains or loses anything by the weighing: most of the profit sits in very old coins, which count for little, and most of the loss in coins that moved lately, which count nearly in full.</p>
+            <p class="text">A weight works on anything counted coin by coin. Profit on paper is what the coins in profit would gain if they were all sold at today's price; loss on paper, what the others would lose. Most of the profit sits in very old coins, which count for little. Most of the loss sits in coins that moved in the last three years, which count for much more.</p>
             <figure id="papers" class="in" style="--tall: 216px; max-width: var(--col)" role="img" aria-label="Profit and loss on paper, of every coin and of the coins in play"><p class="waiting">Reading the measures…</p></figure>
           </div>
           <div>
@@ -2141,6 +2161,7 @@
       </section>
       <p class="foot" data-say="asOf">&nbsp;</p>
     </main>
+    <!-- word --><svg class="bitview-word" viewBox="0 0 4631 1000" aria-hidden="true"><path d="M0 1000V0H374Q452 0 511 28Q570 55 602 108Q635 161 635 241Q635 304 616 350Q597 395 565 427Q532 458 490 478V484Q535 500 571 526Q608 552 629 597Q651 642 651 714Q651 801 613 866Q576 930 509 965Q442 1000 356 1000ZM260 767H330Q355 767 371 744Q387 721 387 674Q387 653 379 634Q372 616 359 606Q346 596 330 596H260ZM260 390H321Q339 390 352 379Q365 368 371 347Q378 327 378 297Q378 265 362 242Q346 219 321 219H260ZM735 1000V0H1001V1000ZM1285 1000V230H1093V0H1740V230H1551V1000ZM1943 1000 1773 0H2054L2110 510Q2113 536 2116 573Q2119 609 2122 645Q2125 680 2126 708H2140Q2142 680 2145 645Q2147 609 2150 573Q2153 536 2156 510L2212 0H2485L2315 1000ZM2555 1000V0H2821V1000ZM2949 1000V0H3523V230H3215V378H3471V608H3215V770H3531V1000ZM3733 1000 3577 0H3850L3881 456Q3882 468 3884 495Q3885 522 3887 554Q3890 586 3891 613H3904Q3906 593 3908 570Q3910 547 3912 524Q3914 501 3916 483Q3917 465 3917 456L3971 0H4260L4302 456Q4304 471 4306 499Q4308 526 4310 557Q4312 589 4314 613H4327Q4327 596 4328 573Q4330 551 4331 529Q4331 507 4333 488Q4334 469 4336 456L4378 0H4631L4475 1000H4176L4124 544Q4122 523 4120 495Q4118 467 4116 438Q4113 408 4112 387H4099Q4097 411 4094 443Q4092 474 4089 501Q4086 529 4084 544L4032 1000Z"/></svg><!-- /word -->
     <nav class="choices" id="choices" aria-label="How this page counts">
       <div class="choice" role="group" aria-label="What is counted: dollars or coins">
         <span class="caption">Dollars or coins</span>
@@ -4713,19 +4734,27 @@
         }));
       }
 
+      /** What driftPlate draws: the ages any cut leaves out, by week, and on the deepest day of each earlier visit. */
+      const readDrift = async (/** @type {Days} */ d) => {
+        const ids = AGES.slice(OLDEST_CUT).map(([id]) => `age_${id}_supply`), visits = bottomsSplit(d).compared.filter((v) => !v.on);
+        const [read, there] = await Promise.all([Promise.all(ids.map((id) => series(id, "week1"))), Promise.all(visits.map((v) => values(ids, v.low)))]);
+        return { read, visits, there };
+      };
+      /** @typedef {Awaited<ReturnType<typeof readDrift>>} Drift */
       /**
        * The coins a cut leaves out, week by week since the count began: one curve for each of CUTS, the one a tap
-       * picks inked, with what it left out on the deepest day of each earlier visit to the rock.
+       * picks inked, with what it left out on the deepest day of each earlier visit to the rock (`visits`, and `there`: its
+       * ages' coins on that day itself, as a week's end can be days later).
        */
-      function driftPlate(/** @type {Days} */ d, /** @type {Aged} */ { ages }, /** @type {Float64Array[]} */ read) {
+      function driftPlate(/** @type {Days} */ d, /** @type {Aged} */ { ages }, /** @type {Drift} */ { read, visits, there }) {
         const scope = $("more-every-year"), oldest = OLDEST_CUT, start = weekOf(d.from), weeks = read.map((a) => a.subarray(start)), n = Math.min(weekOf(d.last) - start, ...weeks.map((a) => a.length));
         /** What a cut leaves out: in a week, and today. */
         const out = (/** @type {number} */ kept, /** @type {number} */ week) => weeks.slice(kept - oldest).reduce((sum, a) => sum + (a[week] || 0), 0), now = (/** @type {number} */ kept) => ages.slice(kept).reduce((sum, a) => sum + a.supply, 0);
-        const done = bottomsSplit(d).compared.filter((v) => !v.on), lows = done.map((v) => v.low), said = (/** @type {number} */ v) => (v < 500 ? "nothing" : amount(v));
-        const at = (/** @type {number} */ kept, /** @type {number} */ day) => out(kept, Math.min(n - 1, weekOf(day) - start));
+        const lows = visits.map((v) => v.low), said = (/** @type {number} */ v) => (v < 500 ? "nothing" : amount(v));
+        const at = (/** @type {number} */ kept, /** @type {number} */ k) => there[k].slice(kept - oldest).reduce((sum, a) => sum + a, 0);
         // (Each by its visit's name, as the visits are listed: two can end in one year.)
         const [, [years, middle]] = CUTS;
-        say(scope, { drifted: `A cut at ${years} years left out ${[...lows.map((day, k) => `${said(at(middle, day))} in ${spanned(done[k])}`), `${coins(now(middle))} today`].join(", ").replace(/, ([^,]*)$/, " and $1")}` });
+        say(scope, { drifted: `On the deepest day of each visit, a cut at ${years} years left out ${new Intl.ListFormat("en-GB").format(visits.map((v, k) => `${said(at(middle, k))} in ${spanned(v)}`))}. Today it leaves out ${coins(now(middle))}` });
         const pressed = taps(scope, Object.fromEntries(CUTS.map(([years, kept]) => [years, kept])), cut.get, cut.set);
         drawn($("left"), (g, w, h) => {
           const right = 66, top = 30, base = h - 26, most = now(oldest), picked = cut.get(), X = (/** @type {number} */ day) => ((day - d.from) / (d.last - d.from)) * (w - right), Y = (/** @type {number} */ v) => base - (v / most) * (base - top);
@@ -4755,10 +4784,10 @@
           }
           // What the cut left out at each low, said once for lows next to each other where it was the same.
           for (let i = 0; i < lows.length; ) {
-            const text = said(at(picked, lows[i]));
+            const text = said(at(picked, i));
             let j = i;
-            while (j + 1 < lows.length && said(at(picked, lows[j + 1])) === text) j++;
-            const v = at(picked, lows[i]), x = j > i ? (X(lows[i]) + X(lows[j])) / 2 : X(lows[i]) + 6;
+            while (j + 1 < lows.length && said(at(picked, j + 1)) === text) j++;
+            const v = at(picked, i), x = j > i ? (X(lows[i]) + X(lows[j])) / 2 : X(lows[i]) + 6;
             boxed(g, text, x, Y(v) - 12, { align: j > i ? "center" : "left", size: 13, weight: 700, color: ink() });
             i = j + 1;
           }
@@ -5214,7 +5243,7 @@
           hands: readHands(way, d),
           // With no weights: where the rock would start, the share it would start under, and the share at a loss.
           plain: values([`bedrock_unweighted_${version}_floor_p95`, `bedrock_unweighted_${version}_in_profit_share_threshold_p5`, `${version}_in_loss_share`], d.last),
-          drift: Promise.all(AGES.slice(OLDEST_CUT).map(([id]) => series(`age_${id}_supply`, "week1"))),
+          drift: readDrift(d),
           since: Promise.all(AGES.map(([id]) => series(`age_${id}_${WEIGHTS[weight]}`, "week1"))),
           versions: Promise.all([readModel({ weight, version: "supply" }, d), readModel({ weight, version: "capital" }, d)]),
           four: Promise.all(WAYS.map((way) => readWay(way, d))),
@@ -5253,7 +5282,7 @@
           piece("still-in-profit", [model, ages], everyPlate),
           piece("ages", [model, ages], (m, a) => { heapPlate(m, a), agesPlate($("heap-ages"), a.ages); }),
           piece("where-to-cut", [ages], cutsPlate),
-          piece("more-every-year", [ages, got.drift], (a, weeks) => driftPlate(d, a, weeks)),
+          piece("more-every-year", [ages, got.drift], (a, drift) => driftPlate(d, a, drift)),
           piece("weights", [ages], weightsPlate),
           piece("in-play", [model, ages, got.plain], sumPlate),
           piece("by-weight", [model, ages], bothPlate),

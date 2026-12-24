@@ -386,9 +386,15 @@ export function rateChart(box, g, o) {
     // (Tall enough for the floor's own first years, so its line is never cut at the top.)
     let top = 2.15;
     for (let d = FROM; d <= latest; d += 7) top = Math.max(top, real(d) * 1.08 || 0);
-    const f = frame(canvas, { x0: o.x0, x1: o.x1, y0: 0, y1: top, log: false, pad }), { ctx, X, Y, path, stroke, w, c } = f;
+    // (From zero, or lower on a short screen: the two figures and their words stand between 2032's dot and the years.)
+    const phone = canvas.clientWidth < 600, drop = phone ? 32 : 40, gap = phone ? 15 : 18, room = drop + gap + 10, tall = canvas.clientHeight - pad.t - pad.b;
+    const y0 = Math.min(0, (trend(END32) * tall - top * room) / (tall - room));
+    const f = frame(canvas, { x0: o.x0, x1: o.x1, y0, y1: top, log: false, pad }), { ctx, X, Y, path, stroke, w, c } = f;
     const ink = c.ink, soft = c.soft, main = c.floor, guide = c.guide, put = writer(ctx, w, c.paper);
     ctx.font = `11px ${sans()}`, (ctx.textBaseline = "alphabetic");
+    // The start's figure stands at the foot, level with 2032's, a hairline up to its dot: beside the dot it lay over the lines.
+    const foot = Y(trend(END32)) + drop;
+    (ctx.fillStyle = c.rule), ctx.fillRect(Math.round(X(FROM)), Y(real(FROM)), 1, foot - 26 - Y(real(FROM)));
     // (A level the start's dot sits on keeps its tick, not its figure.)
     for (let v = 0.5; v < top; v += 0.5) {
       (ctx.fillStyle = c.rule), ctx.fillRect(0, Math.round(Y(v)), 10, 1);
@@ -401,12 +407,12 @@ export function rateChart(box, g, o) {
     path(real, FROM, latest, 2), stroke(main, 2.75);
     for (const d of [FROM, latest]) ctx.beginPath(), ctx.arc(X(d), Y(real(d)), 4.5, 0, 7), (ctx.fillStyle = main), ctx.fill();
     ctx.beginPath(), ctx.arc(X(END32), Y(trend(END32)), 4, 0, 7), (ctx.fillStyle = guide), ctx.fill();
-    const big = `700 ${w < 600 ? 22 : 30}px ${display()}`, small = `${w < 600 ? 11 : 12}px ${sans()}`, gap = w < 600 ? 15 : 18;
-    ctx.font = big, put(early(floor), X(FROM) + 14, Y(real(FROM)) + 4, main);
-    ctx.font = small, put("a year, to around 2017", X(FROM) + 14, Y(real(FROM)) + 4 + gap, soft);
+    const big = `700 ${phone ? 22 : 30}px ${display()}`, small = `${phone ? 11 : 12}px ${sans()}`;
+    ctx.font = big, put(early(floor), 14, foot, main);
+    ctx.font = small, put("a year, to around 2017", 14, foot + gap, soft);
     put("today", X(latest), Y(Math.min(real(latest), trend(latest))) + 22, ink, "center");
-    ctx.font = big, put(pct(trend(END32)), X(END32) + 4, Y(trend(END32)) + (w < 600 ? 32 : 40), guide, "right");
-    ctx.font = small, put("a year by 2032, if it keeps to its trend", X(END32) + 4, Y(trend(END32)) + (w < 600 ? 32 : 40) + gap, soft, "right");
+    ctx.font = big, put(pct(trend(END32)), X(END32) + 4, foot, guide, "right");
+    ctx.font = small, put("a year by 2032, if it keeps to its trend", X(END32) + 4, foot + gap, soft, "right");
     // The floor named over its line where it rides highest above every law's.
     const roof = (/** @type {number} */ d) => Math.max(trend(d), ...laws.map((l) => l(d)));
     let m = FROM + FOUR_YEARS;
@@ -477,7 +483,7 @@ export function refitChart(box, g) {
     const ends = moved.map((m) => m.end), lo = Math.min(...ends), hi = Math.max(...ends), x0 = moved[0].cut, last = moved[moved.length - 1];
     // (Room past today for its figure and under the lowest for its own. Over the highest, today's figure is written 30 px
     // above its point and is 18 px tall: the top pad holds it in px, so no short chart cuts it.)
-    const f = frame(canvas, { x0, x1: last.cut + Math.round((last.cut - x0) * 0.03), y0: lo / 2.4, y1: hi, pad: { ...PAD, l: 6, t: 50 } }), { ctx, X, Y, w, c } = f;
+    const f = frame(canvas, { x0, x1: last.cut + Math.round((last.cut - x0) * 0.03), y0: lo / 3.6, y1: hi, pad: { ...PAD, l: 6, t: 50 } }), { ctx, X, Y, w, c } = f;
     const guide = c.guide, soft = c.soft, put = writer(ctx, w, c.paper);
     ctx.font = `11px ${sans()}`, (ctx.textBaseline = "alphabetic");
     // (The dollar decades written at the right edge, where the line has settled and runs clear of them.)
@@ -487,15 +493,18 @@ export function refitChart(box, g) {
     (ctx.strokeStyle = guide), (ctx.lineWidth = 2), (ctx.lineJoin = "round"), ctx.stroke();
     const low = moved.reduce((a, b) => (b.end < a.end ? b : a));
     const big = `700 ${w < 600 ? 18 : 22}px ${display()}`, small = `600 12px ${sans()}`;
-    /** @param {(typeof moved)[number]} m @param {string} said @param {CanvasTextAlign} align @param {number} dy */
-    const mark = (m, said, align, dy) => {
+    /** @param {(typeof moved)[number]} m @param {string} said @param {CanvasTextAlign} align @param {number} dy @param {number} [dx] */
+    const mark = (m, said, align, dy, dx = 8) => {
       ctx.beginPath(), ctx.arc(X(m.cut), Y(m.end), 4, 0, 7), (ctx.fillStyle = guide), ctx.fill();
-      const x = X(m.cut) + (align === "left" ? 8 : align === "right" ? -8 : 0), y = Y(m.end) + dy;
+      const x = X(m.cut) + (align === "left" ? dx : -dx), y = Y(m.end) + dy;
       ctx.font = big, put(usdShort(m.end), x, y, guide, align);
       ctx.font = small, put(said, x, y + 16, soft, align);
     };
-    mark(moved[0], `fitted to ${SHORT.format(dateOf(moved[0].cut - 1))}`, "left", 6);
-    mark(low, `its lowest, to ${SHORT.format(dateOf(low.cut - 1))}`, "left", 10);
+    // (The first figure stands in the valley, right of the line where it passes the words' foot. Its fit ends with a year:
+    // the month would reach over the line on a phone.)
+    const past = moved.find((m) => Y(m.end) > Y(moved[0].end) + 26) ?? low;
+    mark(moved[0], `to ${dateOf(moved[0].cut - 1).getUTCFullYear()}`, "left", 6, Math.max(8, X(past.cut) - X(x0) + 4));
+    mark(low, `its lowest, to ${SHORT.format(dateOf(low.cut - 1))}`, "left", 24);
     mark(last, "today's", "right", -30);
     yearsAlong(f, x0, last.cut);
   };

@@ -72,6 +72,21 @@
     <meta name="twitter:card" content="summary_large_image" />
     <link rel="icon" type="image/svg+xml" href="/assets/favicon/favicon.svg" />
     <style>
+      /* word rules */
+      svg.bitview-word {
+        display: block;
+        width: min(100% - 2 * var(--word-side, 16px), 100vw - 2 * max(env(safe-area-inset-left), env(safe-area-inset-right)));
+        height: auto;
+        margin: 48px auto calc(16px + env(safe-area-inset-bottom));
+        fill: var(--ink, currentColor);
+      }
+      html[data-drawing] .bitview-word {
+        visibility: hidden;
+      }
+      [data-card] .bitview-word {
+        display: none;
+      }
+      /* /word rules */
       /* fallback fonts */
       /* Written by home.mjs from scripts/fallback-fonts.json: local faces given each web face's room while it loads, digits their own. */
       @font-face {
@@ -433,6 +448,17 @@
 
         .cell .share {
           font-variant-numeric: tabular-nums;
+        }
+
+        /* On a phone the year's line leaves room for a name and a share, top and foot: the share takes the move's place (102 lower, buildCompass), which the first screen and the panel say. */
+        @media (max-width: 600px) {
+          .cell .move {
+            display: none;
+          }
+
+          .cell .share {
+            translate: 0 102px;
+          }
         }
 
         /* Round joins at each day; butt ends, as round ones would overlap the tail where it starts. */
@@ -1533,6 +1559,13 @@
           margin-top: 4px;
           text-wrap: pretty;
 
+          /* The compass leaves the move out on a phone. */
+          .foot-word {
+            @media (max-width: 600px) {
+              display: none;
+            }
+          }
+
           svg {
             width: 1.1em;
             height: 1.1em;
@@ -1894,8 +1927,12 @@
         }
       }
 
+      .bitview-word {
+        --word-side: var(--gutter);
+      }
+
       footer {
-        padding: 28px 0 max(40px, env(safe-area-inset-bottom));
+        padding: 28px 0 0;
         border-top: 1px solid var(--line);
         margin-top: 56px;
         color: var(--soft);
@@ -2121,7 +2158,7 @@
             </div>
             <div class="compass-foot">
               <b id="scrub-day">Today</b>
-              <span class="legend">Each mood’s arrow is its trend: <span id="trends-key">bull, mixed or bear</span>. Each percent is a share of all days so far. The dot is the day shown; the line into it, the year before.</span>
+              <span class="legend">Each mood’s arrow is its trend: <span id="trends-key">bull, mixed or bear</span>.<span class="foot-word"> The word at the foot of each cell says what the price is doing.</span> Each percent is the mood’s share of all days so far, with recent days counting more: a day counts half as much every four years back. The dot is the day shown, and the line leading to it the year before.</span>
             </div>
           </div>
           <div class="mood" id="mood">
@@ -2189,7 +2226,7 @@
             </div>
             <figcaption id="distribution-span">Daily history</figcaption>
           </figure>
-          <p class="sr" id="distribution-help">Two-point buckets include their lower edge; the last includes 100. Cumulative shares count time below a bucket's lower edge, each day counting half as much every four years back. The days counted run up to the day shown above, as known that day. Use the arrow keys, Home and End to read buckets. Escape returns to the day shown.</p>
+          <p class="sr" id="distribution-help">Each bar covers two points of the index, from its lower end up; the last one includes 100. The cumulative share is the time spent below a bar, or below the index of the day shown, a day counting half as much for every four years back. It counts the days up to the one shown above, as known that day. Use the arrow keys, Home and End to read the bars, and Escape to go back to the day shown.</p>
         </div>
       </section>
       <section class="part" id="how" aria-labelledby="how-its-computed">
@@ -2227,6 +2264,7 @@
     <footer class="shell">
       <p>Read from this server: <a href="/api/series/price/day1">the daily price</a> and the holders’ cost basis, as Bitview computes it from the chain. The same clouds, to explore: <a id="in-studio" href="/studio/presets/valuation/on-chain-prices/pendulum/mobile/clouds">Pendulum in Studio</a>.</p>
     </footer>
+    <!-- word --><svg class="bitview-word" viewBox="0 0 4631 1000" aria-hidden="true"><path d="M0 1000V0H374Q452 0 511 28Q570 55 602 108Q635 161 635 241Q635 304 616 350Q597 395 565 427Q532 458 490 478V484Q535 500 571 526Q608 552 629 597Q651 642 651 714Q651 801 613 866Q576 930 509 965Q442 1000 356 1000ZM260 767H330Q355 767 371 744Q387 721 387 674Q387 653 379 634Q372 616 359 606Q346 596 330 596H260ZM260 390H321Q339 390 352 379Q365 368 371 347Q378 327 378 297Q378 265 362 242Q346 219 321 219H260ZM735 1000V0H1001V1000ZM1285 1000V230H1093V0H1740V230H1551V1000ZM1943 1000 1773 0H2054L2110 510Q2113 536 2116 573Q2119 609 2122 645Q2125 680 2126 708H2140Q2142 680 2145 645Q2147 609 2150 573Q2153 536 2156 510L2212 0H2485L2315 1000ZM2555 1000V0H2821V1000ZM2949 1000V0H3523V230H3215V378H3471V608H3215V770H3531V1000ZM3733 1000 3577 0H3850L3881 456Q3882 468 3884 495Q3885 522 3887 554Q3890 586 3891 613H3904Q3906 593 3908 570Q3910 547 3912 524Q3914 501 3916 483Q3917 465 3917 456L3971 0H4260L4302 456Q4304 471 4306 499Q4308 526 4310 557Q4312 589 4314 613H4327Q4327 596 4328 573Q4330 551 4331 529Q4331 507 4333 488Q4334 469 4336 456L4378 0H4631L4475 1000H4176L4124 544Q4122 523 4120 495Q4118 467 4116 438Q4113 408 4112 387H4099Q4097 411 4094 443Q4092 474 4089 501Q4086 529 4084 544L4032 1000Z"/></svg><!-- /word -->
 
     <script type="module">
       // @ts-check
@@ -2867,7 +2905,8 @@
       const DISTRIBUTION_BINS = 50, DISTRIBUTION_WIDTH = 100 / DISTRIBUTION_BINS;
       const distributionValue = (/** @type {number} */ value) => Number.isFinite(value) && value >= 0 && value <= 100 ? value : NaN;
       const bucketOf = (/** @type {number} */ value) => Math.min(DISTRIBUTION_BINS - 1, Math.floor(value / DISTRIBUTION_WIDTH));
-      const emptyDistribution = () => ({ counts: new Float64Array(DISTRIBUTION_BINS), days: new Uint32Array(DISTRIBUTION_BINS), cumulative: new Float64Array(DISTRIBUTION_BINS), total: 0 });
+      /** `below`: the weight of the days with an index under the last counted day's own, which its bar's edge would miss. */
+      const emptyDistribution = () => ({ counts: new Float64Array(DISTRIBUTION_BINS), days: new Uint32Array(DISTRIBUTION_BINS), cumulative: new Float64Array(DISTRIBUTION_BINS), total: 0, below: 0 });
       function slotsOf(/** @type {Days} */ d) {
         const from = indexedFrom(d), slots = new Int16Array(Math.max(0, d.last - from + 1)).fill(-1), weights = new Float64Array(slots.length);
         for (let i = from; i <= d.last; i++) {
@@ -2876,11 +2915,11 @@
           slots[i - from] = STATES[d.state[i]].trend * DISTRIBUTION_BINS + bucketOf(value);
           weights[i - from] = weight(i);
         }
-        return { from, slots, weights };
+        return { from, slots, values: d.index.subarray(from, d.last + 1), weights };
       }
       /** A later day's weights are these times a constant, so its shares are the same. */
-      function distributionOf(/** @type {ReturnType<typeof slotsOf>} */ { from, slots, weights }, /** @type {number} */ day) {
-        const trends = TRENDS.map(emptyDistribution);
+      function distributionOf(/** @type {ReturnType<typeof slotsOf>} */ { from, slots, values, weights }, /** @type {number} */ day) {
+        const trends = TRENDS.map(emptyDistribution), today = values[day - from];
         for (let k = 0, end = Math.min(slots.length, day - from + 1); k < end; k++) {
           const slot = slots[k];
           if (slot < 0) continue;
@@ -2888,6 +2927,7 @@
           trend.counts[b] += weights[k];
           trend.days[b]++;
           trend.total += weights[k];
+          if (values[k] < today) trend.below += weights[k];
         }
         for (const trend of trends) {
           let count = 0;
@@ -2901,6 +2941,7 @@
         trends.forEach((trend, t) => {
           if (!visible[t]) return;
           combined.total += trend.total;
+          combined.below += trend.below;
           trend.counts.forEach((n, b) => { combined.counts[b] += n; combined.days[b] += trend.days[b]; combined.cumulative[b] += trend.cumulative[b]; });
         });
         return combined;
@@ -2911,7 +2952,7 @@
         const input = /** @type {HTMLInputElement} */ ($("distribution-input")), canvas = /** @type {HTMLCanvasElement} */ ($("distribution-canvas"));
         const context = /** @type {CanvasRenderingContext2D} */ (canvas.getContext("2d")), bake = baked(canvas);
         const visible = TRENDS.map(() => true), order = [...TRENDS.keys()].reverse();
-        let source = /** @type {Days | null} */ (null), slotted = /** @type {ReturnType<typeof slotsOf>} */ ({ from: 0, slots: new Int16Array(), weights: new Float64Array() });
+        let source = /** @type {Days | null} */ (null), slotted = /** @type {ReturnType<typeof slotsOf>} */ ({ from: 0, slots: new Int16Array(), values: new Float64Array(), weights: new Float64Array() });
         let counted = NaN, histogram = /** @type {ReturnType<typeof distributionOf>} */ ([]);
         let selected = /** @type {number | null} */ (null), pending = 0;
         let combined = emptyDistribution();
@@ -2990,7 +3031,10 @@
           }
           if (combined.total) {
             g.beginPath(); g.moveTo(left, bottom);
-            combined.cumulative.forEach((count, b) => g.lineTo(left + (b + 1) * step, y(count / combined.total)));
+            combined.cumulative.forEach((count, b) => {
+              if (b === dayBar) g.lineTo(left + dayValue / 100 * (right - left), y(combined.below / combined.total));
+              g.lineTo(left + (b + 1) * step, y(count / combined.total));
+            });
             (g.strokeStyle = paint.ink), (g.lineWidth = 1.8), g.stroke();
           }
           if (Number.isFinite(dayValue) && maximum) {
@@ -3000,17 +3044,17 @@
             const named = dayName(d, counted), after = x + 9 + g.measureText(named).width <= right;
             (g.textAlign = after ? "left" : "right"), g.fillText(named, after ? x + 9 : x - 9, bottom + 9);
             if (combined.total) {
-              const b = bucketOf(dayValue), cx = left + b * step, cy = y(belowOf(combined, b) / combined.total), said = share(belowOf(combined, b), combined.total);
-              g.beginPath(), g.arc(cx, cy, 3.5, 0, Math.PI * 2), (g.fillStyle = paint.ink), g.fill(), (g.lineWidth = 2), g.stroke();
-              if (belowOf(combined, b)) {
+              const cy = y(combined.below / combined.total), said = share(combined.below, combined.total);
+              g.beginPath(), g.arc(x, cy, 3.5, 0, Math.PI * 2), (g.fillStyle = paint.ink), g.fill(), (g.lineWidth = 2), g.stroke();
+              if (combined.below) {
                 const wide = g.measureText(said).width;
                 const clear = (/** @type {number} */ x0, /** @type {number} */ base) => {
                   if (x0 < left || x0 + wide > right || base > bottom) return false;
                   const under = combined.counts.subarray(Math.floor((x0 - left) / step), Math.min(DISTRIBUTION_BINS - 1, Math.floor((x0 + wide - left) / step)) + 1);
                   return y(Math.max(...under) * percentOf / ceiling) >= base + 2;
                 };
-                const spots = [[cx - 8 - wide, cy - 6], [cx + 8, cy - 6], [cx - 8 - wide, cy + 15], [cx + 8, cy + 15]];
-                const [lx, ly] = spots.find(([x0, base]) => clear(x0, base)) ?? spots[cx - 8 - wide >= left ? 0 : 1];
+                const spots = [[x - 8 - wide, cy - 6], [x + 8, cy - 6], [x - 8 - wide, cy + 15], [x + 8, cy + 15]];
+                const [lx, ly] = spots.find(([x0, base]) => clear(x0, base)) ?? spots[x - 8 - wide >= left ? 0 : 1];
                 (g.textBaseline = "alphabetic"), (g.lineWidth = 3), (g.textAlign = "left"), g.strokeText(said, lx, ly), (g.fillStyle = paint.ink), g.fillText(said, lx, ly);
               }
             }
@@ -3025,13 +3069,14 @@
           const dayValue = valueOn(d), b = selected ?? bucketOf(dayValue), valid = Number.isFinite(b);
           const named = dayName(d, counted), has = named === "Today" ? "has" : "had";
           const interval = `${b * DISTRIBUTION_WIDTH}–${(b + 1) * DISTRIBUTION_WIDTH}`;
-          const lower = valid && combined.total ? belowOf(combined, b) : NaN;
+          const lower = !valid || !combined.total ? NaN : selected === null ? combined.below : belowOf(combined, b);
           const time = !lower ? "" : share(lower, combined.total).replace("<", "under ").replace(">", "over ");
+          const among = visible.every(Boolean) ? "" : " in these trends";
           const headline = !visible.some(Boolean) ? "Choose a trend above"
             : !histogram.some((t) => t.total) ? "No days yet"
             : !combined.total ? "No days in these trends"
-            : selected === null ? `${named === "Today" ? "Today’s index is" : `On ${named} the index was`} ${Math.round(dayValue)}: ${lower ? `it ${has} been lower for ${time} of the time.` : `no day ${has} sat in a lower bar.`}`
-            : lower ? `The index ${has} been lower than this bar for ${time} of the time.` : `The index ${has} never been lower than this bar.`;
+            : selected === null ? `${named === "Today" ? "Today’s index is" : `On ${named} the index was`} ${Math.round(dayValue)}: ${lower ? `it ${has} been lower for ${time} of the time${among}.` : `no day${among} ${has} been lower.`}`
+            : lower ? `The index ${has} been lower than this bar for ${time} of the time${among}.` : `No day${among} ${has} been lower than this bar.`;
           give(bucketLabel, headline);
           const held = valid ? combined.days[b] : 0, trended = TRENDS.flatMap((_, t) => (valid && visible[t] && histogram[t].days[b] ? [t] : []));
           counts.forEach((count, t) => give(count, valid ? grouped(histogram[t].days[b]) : ""));

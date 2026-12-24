@@ -36,6 +36,21 @@
     <meta name="twitter:card" content="summary_large_image" />
     <link rel="icon" type="image/svg+xml" href="/assets/favicon/favicon.svg" />
     <style>
+      /* word rules */
+      svg.bitview-word {
+        display: block;
+        width: min(100% - 2 * var(--word-side, 16px), 100vw - 2 * max(env(safe-area-inset-left), env(safe-area-inset-right)));
+        height: auto;
+        margin: 48px auto calc(16px + env(safe-area-inset-bottom));
+        fill: var(--ink, currentColor);
+      }
+      html[data-drawing] .bitview-word {
+        visibility: hidden;
+      }
+      [data-card] .bitview-word {
+        display: none;
+      }
+      /* /word rules */
       /* motion curves */
       :root {
         --ease-out: cubic-bezier(0.23, 1, 0.32, 1);
@@ -389,13 +404,19 @@
         color: var(--loss);
       }
 
+      .bitview-word {
+        @media (min-width: 720px) {
+          --word-side: 32px;
+        }
+      }
+
       .page {
         max-width: 1120px;
         margin: 0 auto;
-        padding: 0 16px 64px;
+        padding: 0 16px;
 
         @media (min-width: 720px) {
-          padding: 0 32px 88px;
+          padding: 0 32px;
         }
       }
 
@@ -1815,7 +1836,7 @@
                 <button type="button" class="pill" data-years="4">4Y</button>
                 <button type="button" class="pill" data-years="8">8Y</button>
               </div>
-              <label class="picker"><select id="tops" aria-label="From a cycle's top, or the latest all-time high, to the last day"><option value="">From a top</option></select></label>
+              <label class="picker"><select id="tops" aria-label="From a cycle's top, or the latest record close, to the last day"><option value="">From a top</option></select></label>
             </div>
           </section>
 
@@ -1917,6 +1938,7 @@
         <p class="fine">Each buy is at that day's closing price (UTC), with no fees; the last day is at the latest price. A monthly plan buys on its first day's date each month, or a shorter month's last day. <span id="smart-fine"></span> <span id="since">Prices and the smart plan's series are this server's daily ones.</span></p>
       </main>
     </div>
+    <!-- word --><svg class="bitview-word" viewBox="0 0 4631 1000" aria-hidden="true"><path d="M0 1000V0H374Q452 0 511 28Q570 55 602 108Q635 161 635 241Q635 304 616 350Q597 395 565 427Q532 458 490 478V484Q535 500 571 526Q608 552 629 597Q651 642 651 714Q651 801 613 866Q576 930 509 965Q442 1000 356 1000ZM260 767H330Q355 767 371 744Q387 721 387 674Q387 653 379 634Q372 616 359 606Q346 596 330 596H260ZM260 390H321Q339 390 352 379Q365 368 371 347Q378 327 378 297Q378 265 362 242Q346 219 321 219H260ZM735 1000V0H1001V1000ZM1285 1000V230H1093V0H1740V230H1551V1000ZM1943 1000 1773 0H2054L2110 510Q2113 536 2116 573Q2119 609 2122 645Q2125 680 2126 708H2140Q2142 680 2145 645Q2147 609 2150 573Q2153 536 2156 510L2212 0H2485L2315 1000ZM2555 1000V0H2821V1000ZM2949 1000V0H3523V230H3215V378H3471V608H3215V770H3531V1000ZM3733 1000 3577 0H3850L3881 456Q3882 468 3884 495Q3885 522 3887 554Q3890 586 3891 613H3904Q3906 593 3908 570Q3910 547 3912 524Q3914 501 3916 483Q3917 465 3917 456L3971 0H4260L4302 456Q4304 471 4306 499Q4308 526 4310 557Q4312 589 4314 613H4327Q4327 596 4328 573Q4330 551 4331 529Q4331 507 4333 488Q4334 469 4336 456L4378 0H4631L4475 1000H4176L4124 544Q4122 523 4120 495Q4118 467 4116 438Q4113 408 4112 387H4099Q4097 411 4094 443Q4092 474 4089 501Q4086 529 4084 544L4032 1000Z"/></svg><!-- /word -->
 
     <script type="module">
       // @ts-check
@@ -2098,13 +2120,13 @@
          */
         function today(d, plan) {
           const p = price[d], line = Math.max(level(FLOORS.length, d), level(FLOORS.length + 1, d)), saved = usd(plan.cash);
-          const allTime = /** @type {[string, string, number]} */ (["Back to waiting", "if a day closes above the all-time high", high[d]]);
+          const allTime = /** @type {[string, string, number]} */ (["Back to waiting", "if a day closes above the record", high[d]]);
           const allIn = /** @type {[string, string, number]} */ (["All in", "if a day closes above what young coins cost", line]);
           if (phase[d] === WAIT) {
             return {
               step: 0,
               act: "Save, don't buy",
-              why: `Waiting since the all-time high of ${usd(high[d])} on ${dated(highDay[d])}, with ${saved} saved so far.`,
+              why: `Waiting since the record close of ${usd(high[d])} on ${dated(highDay[d])}, with ${saved} saved so far.`,
               levels: [["Buying 10% a day", "if a day closes at or under Bedrock's first floor", level(0, d)]],
             };
           }
@@ -2136,10 +2158,10 @@
 
         const words = {
           steps: [
-            ["Wait", "From each all-time high, save every dollar and buy nothing."],
+            ["Wait", "From each record close, a day that ends higher than any before it, save every dollar and buy nothing."],
             ["Buy the floors", "Each day the price closes at or under one of Bedrock's floors, buy 10% of the savings: twice as much at each deeper floor, all of it at the fifth."],
             ["All in", "The first day it closes back above what coins younger than six months cost, on average and at the median, put in all that's left."],
-            ["Keep buying", "Then buy each saving as it comes, until the next all-time high."],
+            ["Keep buying", "Then buy each saving as it comes, until the next record close."],
           ],
           plan: "on the smart plan",
           fine: "Bedrock's floors are the prices at which as many coins would sit at a loss as at the 95th, 98th, 99th, 99.5th and 99.9th percentile of their history, each coin counted by Coinflow's mobile weight, its estimated part in the economy at the time, from how often coins its age move. What young coins cost is their capitalized price, average and median. Every four-year smart plan begun on a month's first day in 2017 or later ended ahead of the plain plan. One begun earlier could end a little behind, and a shorter one ending in a bull run, its savings still waiting for the next floor, can end far behind. That's three cycles, and any look back is hindsight.",
@@ -2343,7 +2365,7 @@
       const amountProblem = (/** @type {number} */ amount) => (amount >= 0.01 && amount <= 1e9 ? "" : "Enter dollars from 0.01 to 1,000,000,000.");
       const datesProblem = (/** @type {number} */ from, /** @type {number} */ to) =>
         Number.isNaN(from) || Number.isNaN(to) ? "Pick both days."
-          : from < first || to < first ? `Prices begin on ${dated(first)}.`
+          : from < first || to < first ? `The earliest day for a plan is ${dated(first)}.`
           : from > last || to > last ? `The last day with a price is ${dated(last)}.`
           : from > to ? "The first day comes after the last."
           : "";

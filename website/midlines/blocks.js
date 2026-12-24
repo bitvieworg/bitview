@@ -27,9 +27,9 @@ export function drawBlocks({ edges, line, price, name }) {
     for (const [pile, count] of piles) for (let k = 0; k < count; k++) svg.append(el("rect", { class: pile < 0 ? "b-under" : "b-over", x: X(line + pile * step) + gap / 2, y: floor - (k + 1) * pitch + gap / 2, width: pitch - gap, height: pitch - gap, rx: 3 }));
     const top = floor - most * pitch - 6;
     svg.append(el("line", { class: "s-grid", x1: left, x2: end, y1: floor + 0.5, y2: floor + 0.5 }), el("line", { class: "s-line", x1: at, x2: at, y1: top, y2: floor + 10, "stroke-width": 3 }));
-    svg.append(el("text", { class: "big-t", x: at - 12, y: top + 2, "text-anchor": "end" }, "$50"), el("text", { class: "big-t", x: at + 12, y: top + 2 }, "$50"), el("text", { class: "t-line", x: at, y: floor + 26, "text-anchor": "middle" }, short(Math.round(line / 100) * 100)));
+    svg.append(el("text", { class: "big-t", x: at - 12, y: top + 2, "text-anchor": "end" }, "$50"), el("text", { class: "big-t", x: at + 12, y: top + 2 }, "$50"), el("text", { class: "t-line", x: at, y: floor + 26, "text-anchor": "middle" }, short(line)));
     const now = X(price), near = Math.abs(now - at) < 70, tx = Math.min(Math.max(now, 34), W - 34);
-    svg.append(el("path", { class: "s-price", d: `M${now} ${floor}V${floor + 10}` }), el("text", { class: "t-ink", x: tx, y: floor + (near ? 44 : 26), "text-anchor": "middle" }, "Bitcoin"), el("text", { class: "t-ink", x: tx, y: floor + (near ? 58 : 41), "text-anchor": "middle" }, short(Math.round(price / 100) * 100)));
+    svg.append(el("path", { class: "s-price", d: `M${now} ${floor}V${floor + 10}` }), el("text", { class: "t-ink", x: tx, y: floor + (near ? 44 : 26), "text-anchor": "middle" }, "Bitcoin"), el("text", { class: "t-ink", x: tx, y: floor + (near ? 58 : 41), "text-anchor": "middle" }, short(price)));
     box.replaceChildren(svg);
   });
 }
