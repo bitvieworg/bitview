@@ -1,6 +1,6 @@
 // The blocks home.mjs and blog.mjs keep written into every page, inline: its fallback fonts, the craft rules, the motion
-// curves, the reader's place kept while it builds, the launch tag's app, and the modules it loads, preloaded, each
-// between its own markers.
+// curves, the reader's place kept while it builds, the launch tag's app, the modules it loads, preloaded, and where a
+// page ends on it the word BITVIEW with its rules, each between its own markers.
 // One builder (`withBlocks`), so a page written by either is as the other would leave it. home.mjs writes them into every
 // page and checks them; blog.mjs writes them into the pages it makes.
 import { existsSync, readFileSync } from "node:fs";
@@ -128,6 +128,31 @@ const craftRules = `/* craft rules */
         overflow-anchor: none;
       }
       /* /craft rules */`;
+// ── BITVIEW, the last thing of a page ──
+
+// (The letters are Home's, one path: the only copy. A page takes them by holding <!-- word --><!-- /word --> where it
+// ends. It is a plain drawing in the page: no request, no script, its room known before anything loads. It lies across the
+// page at its side gap (--word-side, 16 px unless the page says), in its ink, and is out of sight while the page still
+// builds, so it never stands above what is to come. A page that fills the word with something of its own leaves the marks
+// out and draws it itself. A phone on its side has its camera at one edge: the word also stays that inset from both, taken
+// against the screen's width, so a page that already pads for it never pays it twice.)
+const WORD = `<svg class="bitview-word" viewBox="0 0 4631 1000" aria-hidden="true"><path d="M0 1000V0H374Q452 0 511 28Q570 55 602 108Q635 161 635 241Q635 304 616 350Q597 395 565 427Q532 458 490 478V484Q535 500 571 526Q608 552 629 597Q651 642 651 714Q651 801 613 866Q576 930 509 965Q442 1000 356 1000ZM260 767H330Q355 767 371 744Q387 721 387 674Q387 653 379 634Q372 616 359 606Q346 596 330 596H260ZM260 390H321Q339 390 352 379Q365 368 371 347Q378 327 378 297Q378 265 362 242Q346 219 321 219H260ZM735 1000V0H1001V1000ZM1285 1000V230H1093V0H1740V230H1551V1000ZM1943 1000 1773 0H2054L2110 510Q2113 536 2116 573Q2119 609 2122 645Q2125 680 2126 708H2140Q2142 680 2145 645Q2147 609 2150 573Q2153 536 2156 510L2212 0H2485L2315 1000ZM2555 1000V0H2821V1000ZM2949 1000V0H3523V230H3215V378H3471V608H3215V770H3531V1000ZM3733 1000 3577 0H3850L3881 456Q3882 468 3884 495Q3885 522 3887 554Q3890 586 3891 613H3904Q3906 593 3908 570Q3910 547 3912 524Q3914 501 3916 483Q3917 465 3917 456L3971 0H4260L4302 456Q4304 471 4306 499Q4308 526 4310 557Q4312 589 4314 613H4327Q4327 596 4328 573Q4330 551 4331 529Q4331 507 4333 488Q4334 469 4336 456L4378 0H4631L4475 1000H4176L4124 544Q4122 523 4120 495Q4118 467 4116 438Q4113 408 4112 387H4099Q4097 411 4094 443Q4092 474 4089 501Q4086 529 4084 544L4032 1000Z"/></svg>`;
+const holdsWord = (/** @type {string} */ page) => page.includes("<!-- word -->");
+const wordRules = `/* word rules */
+      svg.bitview-word {
+        display: block;
+        width: min(100% - 2 * var(--word-side, 16px), 100vw - 2 * max(env(safe-area-inset-left), env(safe-area-inset-right)));
+        height: auto;
+        margin: 48px auto calc(16px + env(safe-area-inset-bottom));
+        fill: var(--ink, currentColor);
+      }
+      html[data-drawing] .bitview-word {
+        visibility: hidden;
+      }
+      [data-card] .bitview-word {
+        display: none;
+      }
+      /* /word rules */`;
 // ── A page's sections, each at an address of its own, /<page>/<name>/ ──
 
 /** Whether a page's hash is its own state (Studio's charts, benchmarks' machine, the API's search), which the page
@@ -450,6 +475,8 @@ const BLOCKS = [
   { name: "fallback fonts", text: fallbackFonts, place: atFirstStyle },
   { name: "craft rules", text: () => craftRules, place: atFirstStyle },
   { name: "motion curves", text: motionCurves, place: atFirstStyle },
+  { name: "word rules", text: (/** @type {string} */ page) => (holdsWord(page) ? wordRules : null), place: atFirstStyle },
+  { name: "word", marks: ["<!-- word -->", "<!-- /word -->"], text: (/** @type {string} */ page) => (holdsWord(page) ? `<!-- word -->${WORD}<!-- /word -->` : null) },
   {
     name: "place", marks: ["<!-- place -->", "<!-- /place -->"], text: (/** @type {string} */ page, /** @type {string} */ file) => (keepsPlace(page) ? placeKept(page, file) : null),
     place: (/** @type {string} */ page, /** @type {string} */ block) => (/\n {2}<\/head>/.test(page) ? page.replace(/\n {2}<\/head>/, `\n    ${block}\n  </head>`) : null),

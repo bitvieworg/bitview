@@ -109,6 +109,7 @@ All notable changes to Bitview will be documented in this file.
 - Every date reads the same way: Nov 19, 2026, or November 19, 2026 in a sentence. Studio, Pendulum, Exposed, Never,
   Benchmarks and others put the day first, and Miners and the ranking pages wrote one way on a chart's axis and the other
   under the pointer. Clock times are all on 24 hours: Rate's, and the hours under Studio's small charts, said 2:43 PM.
+- Every page now ends on Bitview's name, drawn across its whole width.
 - `bitview-charts`: the axis and the crosshair write a day as Nov 19, 2026, from `dates.js`, which a page can use too.
   `timeAxis.format` is called with `(t, kind)`, without the row's unit.
 

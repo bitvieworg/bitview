@@ -65,9 +65,6 @@ main,
   margin: 0 auto;
   padding: 0 max(var(--gutter), env(safe-area-inset-right)) 0 max(var(--gutter), env(safe-area-inset-left));
 }
-main {
-  padding-bottom: 96px;
-}
 /* The address's words as the server writes them (page-info.json.gz), where the page's own heading will be. */
 #page-info {
   padding-top: 54px;
