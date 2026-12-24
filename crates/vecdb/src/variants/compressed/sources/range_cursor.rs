@@ -255,7 +255,13 @@ where
         }
     }
 
-    fn with_owner(owner: Owner<'a, T, S>, from: usize, to: usize) -> Self {
+    /// Over the range its source kept: the page table can be shorter than the range asked for, a
+    /// truncation landing in between.
+    fn with_owner(owner: Owner<'a, T, S>) -> Self {
+        let (from, to) = match &owner {
+            Owner::Mmap(source) => source.range(),
+            Owner::Io(source) => source.range(),
+        };
         Self {
             owner,
             state: CursorState::new(from, to),
@@ -273,13 +279,9 @@ where
     ) -> Self {
         let from = from.min(stored_len);
         let to = to.min(stored_len).max(from);
-        Self::with_owner(
-            Owner::Mmap(CompressedMmapSource::new_from_parts(
-                region, pages, stored_len, from, to,
-            )),
-            from,
-            to,
-        )
+        Self::with_owner(Owner::Mmap(CompressedMmapSource::new_from_parts(
+            region, pages, stored_len, from, to,
+        )))
     }
 
     pub(crate) fn new(
@@ -301,6 +303,6 @@ where
                 region, pages, stored_len, from, to,
             ))
         };
-        Self::with_owner(owner, from, to)
+        Self::with_owner(owner)
     }
 }

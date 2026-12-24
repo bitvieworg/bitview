@@ -11,16 +11,6 @@ export const signed = (/** @type {number} */ share) => {
 /** A match as a percent with one decimal, and "100%" only for a block that matched whole once rounded. */
 export const matchText = (/** @type {number} */ match) => (match >= 99.95 ? "100%" : `${match.toFixed(1)}%`);
 
-/**
- * What a list of full blocks did against the blocks Bitview's node expected at the time.
- * For now read from each pool's last hundred blocks; the server would serve it per pool and per builder.
- */
-export function audit(/** @type {any[]} */ blocks) {
-  const seen = blocks.filter((b) => b.extras?.matchRate != null && b.extras.expectedFees > 0);
-  const sum = (/** @type {(b: any) => number} */ of) => seen.reduce((s, b) => s + of(b), 0);
-  return { n: seen.length, match: sum((b) => b.extras.matchRate) / seen.length, gap: sum((b) => b.extras.totalFees) / sum((b) => b.extras.expectedFees) - 1, since: Math.min(...seen.map((b) => b.timestamp)) };
-}
-
 export const part = (/** @type {string} */ kicker, /** @type {Node} */ sentence, /** @type {string | (string | Node)[] | null} */ note, /** @type {(Node | null)[]} */ ...figure) => el("section", {}, el("p", { className: "kicker" }, kicker), sentence, note ? el("p", { className: "sub" }, note) : null, ...figure);
 
 /** The page's faces, read before anything is measured or drawn with them; a reader who blocks them gets the page in the fallbacks. */

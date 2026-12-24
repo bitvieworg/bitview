@@ -210,7 +210,7 @@ impl Query {
                     let pool = pools().get(slug);
                     BlockPool {
                         id: pool.mempool_unique_id(),
-                        name: pool.name.to_string(),
+                        name: pool.name_at(height).to_string(),
                         slug,
                         block_number: u64::from(row.pool_block_number),
                         miner_names: if slug == PoolSlug::Ocean {

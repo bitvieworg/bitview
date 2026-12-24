@@ -268,16 +268,14 @@ impl TxInFields<'_> {
             b",\"is_coinbase\":false,\"sequence\":"
         });
         int(out, self.sequence);
-        if is_p2sh {
-            if is_p2sh_p2wpkh {
-                out.extend_from_slice(b",\"inner_redeemscript_asm\":\"OP_0 OP_PUSHBYTES_20 ");
-                out.extend_from_slice(&p2sh_p2wpkh_hex);
-                out.push(b'"');
-            } else {
-                out.extend_from_slice(b",\"inner_redeemscript_asm\":\"");
-                push_asm(redeem_script.unwrap_or(Script::new()), out);
-                out.push(b'"');
-            }
+        if is_p2sh && is_p2sh_p2wpkh {
+            out.extend_from_slice(b",\"inner_redeemscript_asm\":\"OP_0 OP_PUSHBYTES_20 ");
+            out.extend_from_slice(&p2sh_p2wpkh_hex);
+            out.push(b'"');
+        } else if let Some(script) = redeem_script {
+            out.extend_from_slice(b",\"inner_redeemscript_asm\":\"");
+            push_asm(script, out);
+            out.push(b'"');
         }
         if let Some(script) = inner_witness {
             out.extend_from_slice(b",\"inner_witnessscript_asm\":\"");

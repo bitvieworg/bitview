@@ -51,6 +51,10 @@ impl Query {
             |h| monotonic.collect_one_at(h).data(),
             |h| timestamps.collect_one_at(h).data(),
         )?;
+        // A block past the lowered publication may be the one.
+        if decided.is_none() && pin.is_lowered() {
+            return Err(Error::updating());
+        }
         debug_assert_eq!(
             timestamps.collect_one_at(height),
             Some(timestamp),

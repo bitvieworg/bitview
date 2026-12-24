@@ -16,6 +16,8 @@ use vecdb::{Database, ImportableVec, Pco, PcoVec, ReadableCloneableVec, Rw, Stor
 
 /// Share of a block's vsize at each end whose extreme rates bound the effective fee rate range.
 const EDGE_SHARE: f64 = 0.02;
+/// Bump this when only the low estimate changes, not the rates.
+const LOW_ESTIMATE_VERSION: Version = Version::ONE;
 
 /// One block's statistics: its lowest and highest, then p10, p25, median, p75 and p90.
 pub type Stats<T> = [T; 7];
@@ -79,7 +81,7 @@ pub enum Rates {}
 
 impl Kind for Rates {
     const LEADS: DistributionStats<&'static str> = DistributionStats {
-        min: "Low estimate of a block's effective fee rates: about the least its space sold for, a stray transaction left out.",
+        min: "Low estimate of a block's effective fee rates: about the least its space sold for, free transactions left out.",
         max: "High estimate of a block's effective fee rates: about the most its space sold for, a stray transaction left out.",
         p10: "10th percentile of effective fee rates: a tenth of the space transactions took in the block, day, week, month or year sold at this rate or less.",
         p25: "25th percentile of effective fee rates: a quarter of the space transactions took in the block, day, week, month or year sold at this rate or less.",
@@ -196,7 +198,11 @@ impl RateDistribution {
         book: &OpenPeriods,
     ) -> Result<Self> {
         Ok(Self {
-            min: PcoVec::import(db, &format!("{name}_low_estimate"), version)?,
+            min: PcoVec::import(
+                db,
+                &format!("{name}_low_estimate"),
+                version + LOW_ESTIMATE_VERSION,
+            )?,
             max: PcoVec::import(db, &format!("{name}_high_estimate"), version)?,
             percentiles: Percentiles::import(db, name, version, book)?,
         })
@@ -226,47 +232,45 @@ pub fn counted<T: NumericValue + Ord>(values: &mut [T]) -> Stats<T> {
 /// 50th). Min and max take mempool.space's effective fee heuristic's shape over vsize: the lower
 /// of the 1st percentile and the lowest rate among the transactions overlapping the block's last
 /// 2% of vsize (block order), the higher of the 99th percentile and the highest among those
-/// overlapping its first 2%. mempool.space ranks by transaction count instead and takes its
-/// median over the middle 0.25% of a 4M WU block: its `feeRange` differs (kept on purpose).
-pub fn weighted<T: NumericValue + Ord>(block: &mut [(T, VSize)]) -> Stats<T> {
-    if block.is_empty() {
+/// overlapping its first 2%. Min looks only at the transactions that paid: one free transaction
+/// over 1% of a block, a pool's own payout, would make it 0. mempool.space ranks by transaction
+/// count instead and takes its median over the middle 0.25% of a 4M WU block: its `feeRange`
+/// differs (kept on purpose).
+pub fn weighted(block: &mut [(FeeRate, VSize)]) -> Stats<FeeRate> {
+    let Some(head_max) = edge_rate(block.iter(), Ord::max) else {
         return no_values();
-    }
-    let total: u64 = block.iter().map(|&(_, vsize)| u64::from(vsize)).sum();
-    let edge = total as f64 * EDGE_SHARE;
-    let head_max = edge_rate(block.iter().copied(), edge, Ord::max);
-    let tail_min = edge_rate(block.iter().rev().copied(), edge, Ord::min);
+    };
+    let paid = block.iter().rev().filter(|(rate, _)| *rate != FeeRate::ZERO);
+    let tail_min = edge_rate(paid, Ord::min);
     block.sort_unstable();
-    let [p1, p10, p25, median, p75, p90, p99] =
-        weighted_percentiles(block, [1, 10, 25, 50, 75, 90, 99]);
-    [
-        p1.min(tail_min),
-        p99.max(head_max),
-        p10,
-        p25,
-        median,
-        p75,
-        p90,
-    ]
+    let low = tail_min.map_or(FeeRate::ZERO, |tail_min| {
+        let free = block.partition_point(|(rate, _)| *rate == FeeRate::ZERO);
+        let [p1] = weighted_percentiles(&block[free..], [1]);
+        p1.min(tail_min)
+    });
+    let [p10, p25, median, p75, p90, p99] =
+        weighted_percentiles(block, [10, 25, 50, 75, 90, 99]);
+    [low, p99.max(head_max), p10, p25, median, p75, p90]
 }
 
-/// The extreme rate, by `pick`, of the transactions overlapping the first `edge` vbytes of `txs`
-/// (at least the first one).
-fn edge_rate<T: Copy>(
-    mut txs: impl Iterator<Item = (T, VSize)>,
-    edge: f64,
-    pick: impl Fn(T, T) -> T,
-) -> T {
-    let (mut extreme, vsize) = txs.next().unwrap();
+/// The extreme rate, by `pick`, of the transactions overlapping the first [`EDGE_SHARE`] of
+/// `txs`' vsize (at least the first one); none without any.
+fn edge_rate<'a>(
+    mut txs: impl Iterator<Item = &'a (FeeRate, VSize)> + Clone,
+    pick: impl Fn(FeeRate, FeeRate) -> FeeRate,
+) -> Option<FeeRate> {
+    let total: u64 = txs.clone().map(|&(_, vsize)| u64::from(vsize)).sum();
+    let edge = total as f64 * EDGE_SHARE;
+    let &(mut extreme, vsize) = txs.next()?;
     let mut before = u64::from(vsize);
-    for (rate, vsize) in txs {
+    for &(rate, vsize) in txs {
         if before as f64 >= edge {
             break;
         }
         extreme = pick(extreme, rate);
         before += u64::from(vsize);
     }
-    extreme
+    Some(extreme)
 }
 
 /// No transaction to rank: the type's undefined value, null for rates and zero for amounts.

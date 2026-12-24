@@ -9,14 +9,17 @@ mod compute;
 mod cost_basis;
 mod day_models;
 mod dependencies;
+mod has;
 mod import;
 mod metrics;
 mod realized;
 mod section;
 mod sources;
+mod split;
 mod supply;
 
 pub use dependencies::Dependencies;
+pub use has::HasHolders;
 pub use metrics::{All, Kind, Metrics, Old, Young};
 
 use bitview_cohort::AgeAggregate;

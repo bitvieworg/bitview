@@ -9,9 +9,9 @@ use bitview_exit::Exit;
 use bitview_primitives::Height;
 
 /// The lowest height dependents must recompute from after a rollback. It persists
-/// until a complete update commits, so a soft quit between the indexer's save and the
-/// dependents' (or a bootstrap pass that computes only the indexer) can't leave their rows from
-/// orphaned or replaced blocks in place.
+/// until a complete update that added blocks commits, so a soft quit between the indexer's save
+/// and the dependents' (or a bootstrap pass that computes only the indexer) can't leave their
+/// rows from orphaned or replaced blocks in place.
 pub(crate) struct RollbackFloor {
     path: PathBuf,
     height: Option<Height>,

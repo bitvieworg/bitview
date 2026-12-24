@@ -50,8 +50,8 @@ impl Query {
     pub fn cpfp_json_resolved(&self, cpfp: ResolvedCpfp) -> Result<Vec<u8>> {
         match cpfp.source {
             ResolvedTxBody::Memory { value, .. } => Ok(value),
-            ResolvedTxBody::Chain { tx, pin, .. } => {
-                let cpfp = self.confirmed_cpfp_resolved(tx, pin)?;
+            ResolvedTxBody::Chain { tx, .. } => {
+                let cpfp = self.confirmed_cpfp_resolved(tx)?;
                 Ok(to_vec(&cpfp).unwrap())
             }
         }

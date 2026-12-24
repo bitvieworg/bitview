@@ -5,8 +5,8 @@
 import { json as get } from "/assets/read.js";
 export { get };
 
-/** `gap`: how far its blocks' fees fell short of the expected blocks', each block's percentage averaged.
- * @typedef {{ slug: string, name: string, link: string, blocks: number, share: number, empty: number, gap: number | null }} Pool */
+/** `audited`: its blocks set against the one Bitview's node expected; `match`: how much of those they held on average, in percent; `gap`: the share of their fees they missed.
+ * @typedef {{ slug: string, name: string, link: string, blocks: number, share: number, empty: number, audited: number, match: number, gap: number | null }} Pool */
 /** @typedef {{ key: string, label: string, said: string, total: number, pools: Pool[] }} Frame */
 
 const FRAMES = /** @type {const} */ ([
@@ -34,7 +34,7 @@ export async function frames() {
   return FRAMES.map(([key, label, said], i) => {
     const total = lists[i].blockCount;
     /** @type {Pool[]} */
-    const pools = lists[i].pools.map((/** @type {any} */ p) => ({ slug: p.slug, name: p.slug === "unknown" ? "No known pool" : p.name, link: p.link, blocks: p.blockCount, share: p.blockCount / total, empty: p.emptyBlocks, gap: p.avgFeeDelta == null ? null : -Number(p.avgFeeDelta) }));
+    const pools = lists[i].pools.map((/** @type {any} */ p) => ({ slug: p.slug, name: p.slug === "unknown" ? "No known pool" : p.name, link: p.link, blocks: p.blockCount, share: p.blockCount / total, empty: p.emptyBlocks, audited: p.auditedBlocks, match: p.avgMatchRate, gap: p.auditedExpectedFees ? 1 - p.auditedFees / p.auditedExpectedFees : null }));
     return /** @type {Frame} */ ({ key, label, said, total, pools });
   });
 }

@@ -1,10 +1,11 @@
 // @ts-check
 // One day, opened: a room in its own colour, its neighbours, its blocks, its price against the record, its date in every year.
+import { poolNames } from "/assets/pools/names.js";
 import { failed } from "/assets/read.js";
 import { bareOn, css, heat, inkOn } from "./colour.js";
 import { AT, BORN, PLACE, YEAR, gridOf, weave } from "./cloth.js";
 import { MEASURES, count, isoOf, loadBlocks, longDate, many, monthName, once, shortDate, usd, weekday } from "./days.js";
-import { face, poolNames } from "./pools.js";
+import { face } from "./pools.js";
 import { keep, safe, yours } from "./yours.js";
 
 /** @typedef {Awaited<ReturnType<typeof import("./days.js").loadDays>>} Days */
@@ -150,8 +151,10 @@ export async function show(/** @type {Days} */ days, /** @type {number} */ i) {
     // At once when every measure is read, so the page has its full height for the place to be put back in.
     const told = days.ready() ? tell() : days.whole().then(() => mine === turn && tell());
     if (!born) return void (await told);
-    const [blocks, name] = await Promise.all([loadBlocks(days, i), poolNames(), told]);
+    const [blocks, named] = await Promise.all([loadBlocks(days, i), poolNames(), told]);
     if (mine !== turn) return;
+    // As the pools were called on that day.
+    const name = (/** @type {string} */ slug) => named(slug, blocks.at(-1)?.height);
     hours(days, i, blocks, name);
     foundBy(days, i, blocks, name);
   } catch (e) {

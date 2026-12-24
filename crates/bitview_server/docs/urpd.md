@@ -12,6 +12,12 @@ of at least 256 KiB keep their response permit through the final
 frame, including frames retained after the HTTP future ends.
 These are endpoint resource limits, not a total process-memory limit.
 
+## In profit, in loss
+
+`in_profit` and `in_loss` never come from the cells. A group's are read from the columns its own
+series are views of, plain, awake or mobile. An age's are its plain columns times its weight, each
+rounded once: no series has them under a weight.
+
 ## Age filters
 
 The aggregate filters are `all`, `sth`, `lth`, `age_under_4m`, `age_under_6m`,

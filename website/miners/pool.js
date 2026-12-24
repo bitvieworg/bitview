@@ -3,9 +3,10 @@
 // pool, fact by fact, and what isn't.
 import * as data from "./data.js";
 import { flow } from "./flow.js";
+import { namedPools } from "/assets/pools/names.js";
 import { POOLS } from "/assets/pools/places.js";
 import { apartOf, blocksOf, evidence, kinds, listed, mates, partOf, placesOf, read, reading, templatesOf, under, whose } from "./groups.js";
-import { audit, faces, matchText, part, signed } from "./parts.js";
+import { faces, matchText, part, signed } from "./parts.js";
 import { lineChart, share } from "./chart.js";
 import { blockFacts, brand, btc, el, frameSwitch, fullDate, grouped, hashrate, live, monthYear, pct, plural, poolFacts, svg, when } from "./kit.js";
 
@@ -44,13 +45,27 @@ function skyline(/** @type {any[]} */ found) {
 
 /** What each pool says of itself and what is reported of it, each fact with its source, kept beside the page until the server holds it. (Where it is based is assets/pools/places.js's, for every page.) */
 const profile = (/** @type {string} */ slug) => data.get("/miners/pools.json").then((all) => all[slug] ?? {});
+/**
+ * A pool's changes of name, as its history tells them: on the day it announced one, or that of the last block it signed with the old name.
+ * @returns {Promise<{ date: string, text: string, source?: string }[]>}
+ */
+const renamed = async (/** @type {string} */ slug) => {
+  const pool = (await namedPools()).get(slug), former = pool?.former_names ?? [];
+  const told = await Promise.all(former.map(async ({ name, last_height, announced }, i) => {
+    if (announced) return { date: announced.date, text: `${name} is renamed ${former[i + 1]?.name ?? pool?.name}.`, source: announced.source };
+    const [time] = await data.byHeight("timestamp", last_height, last_height + 1);
+    // (None on a server whose first sync hasn't come that far.)
+    return time === undefined ? null : { date: new Date(time * 1000).toISOString().slice(0, 10), text: `Signs a block as ${name} for the last time: ${grouped(last_height)}.` };
+  }));
+  return told.filter((x) => x !== null);
+};
 /** @typedef {{ value: string, source?: string, date?: string } | null | undefined} Told a fact someone published, or nothing */
 
 export async function pool(/** @type {HTMLElement} */ app, /** @type {string} */ slug) {
-  let [p, frames, r, tip, told] = await Promise.all([data.pool(slug), read(), data.runs(slug), data.get("/api/blocks/tip/height"), profile(slug), faces()]);
+  let [p, frames, r, tip, told, renames] = await Promise.all([data.pool(slug), read(), data.runs(slug), data.get("/api/blocks/tip/height"), profile(slug), renamed(slug), faces()]);
   let key = "1w", newest = p.found[0]?.height ?? 0;
   const { office, began } = POOLS[slug] ?? {}, f = poolFacts(p), current = () => /** @type {Frame} */ (frames.find((x) => x.key === key)), say = el("h1", { className: "finding" }), flowHost = el("div", {}), shareHost = el("div", {}), paidHost = el("div", {}), against = el("div", {});
-  const figure = flow(flowHost, current, slug), a = audit(p.found);
+  const figure = flow(flowHost, current, slug), month = frames.find((x) => x.key === "1m")?.pools.find((x) => x.slug === slug), audited = month?.audited ?? 0;
   const rank = (/** @type {Frame} */ fr) => fr.pools.filter((x) => x.slug !== "unknown").findIndex((x) => x.slug === slug) + 1;
   const [place, ...earlier] = placesOf(slug), apart = partOf(slug), week = under(frames[1], slug), builder = place?.group.builder, names = new Map(frames[4].pools.map((x) => [x.slug, x.name]));
   // (A template no pool is shown to write is said by who shares it.)
@@ -82,7 +97,7 @@ export async function pool(/** @type {HTMLElement} */ app, /** @type {string} */
   };
   const h2 = (/** @type {(string | Node)[]} */ ...kids) => el("h2", {}, ...kids), lower = (/** @type {string} */ text) => text.replace(/\.$/, "");
   /** @type {{ date: string, text: string, source?: string }[]} */
-  const story = told.history ?? [];
+  const story = [...(told.history ?? []), ...renames].sort((a, b) => (a.date < b.date ? -1 : 1));
   app.replaceChildren(
     el("header", { className: "bar" }, brand(true)),
     el("main", { className: "pool" },
@@ -97,8 +112,8 @@ export async function pool(/** @type {HTMLElement} */ app, /** @type {string} */
         [...(place ? [`${evidence(place.group)} `] : []), ...earlier.map((was) => `${mines(was)} `), ...apart.map(({ group, seen }) => `${apartOf(group, seen)} `), ...reading((place ?? apart[0])?.group.sources)],
         sheet(said("Who builds its templates", "who builds its templates", told.templates), said("Stratum V2", "whether it offers Stratum V2", told.stratumV2), said("Filtering policy", "its filtering policy", told.filtering), fact("Stratum V2 tag, last 100 blocks", grouped(f.sv2)), fact("BIP-54 locktime, last month", f.bip54 === null ? "no blocks" : pct(f.bip54)), fact("BIP-110 signal, last 100 blocks", grouped(f.bip110)), fact("Empty blocks", `${grouped(f.empty)}, ${pct(f.empty / f.blocks, 2)}`), fact("Its coinbase says", f.writes.length ? f.writes.map((w) => el("q", {}, w)) : "nothing readable"))),
       part("Where its miners are", h2(told.miners?.value ? lower(told.miners.value) + "." : `Where ${f.name}'s miners are isn't published.`), told.miners?.value ? null : "Most pools don't say.", told.miners?.value ? sheet(said("Where its miners are", "", told.miners)) : null),
-      part("Its blocks, against the expected ones", h2(a.n < 10 ? `Too few of its blocks were audited to say: ${a.n}.` : `Its blocks held ${matchText(Math.round(a.match * 10) / 10)} of the expected ones, with fees ${signed(a.gap)}.`),
-        `Its last ${plural(p.found.length, "block")}, oldest first, each against the block Bitview's node expected when it was found${a.n ? `, audited since ${fullDate(new Date(a.since * 1000))}` : ""}. Every pool runs a little under on fees, most likely because its template is a few seconds older than ours: read the gap against other pools', not against zero.`, against),
+      part("Its blocks, against the expected ones", h2(!month || month.gap === null || audited < 10 ? `Too few of its blocks were audited in the past month to say: ${audited}.` : `Over the past month its blocks held ${matchText(Math.round(month.match * 10) / 10)} of the expected ones, with fees ${signed(-month.gap)}.`),
+        `Drawn are its last ${plural(p.found.length, "block")}, oldest first, each against the block Bitview's node expected when it was found. Every pool runs a little under on fees, most likely because its template is a few seconds older than ours: read the gap against other pools', not against zero.`, against),
       part("History", h2(`It peaked at ${pct(f.peak.share)} of the blocks, in ${monthYear(data.dayDate(f.peak.day))}.`), null,
         el("div", { className: "card chart-card" }, el("span", { className: "label" }, "Share of each 30 days' blocks"), shareHost),
         story.length ? el("div", { className: "calls" }, el("ol", { className: "moments" }, story.map((m) => el("li", {}, el("time", {}, m.date), el("p", {}, m.text, m.source ? [" ", el("a", { className: "src", href: m.source, rel: "noopener" }, new URL(m.source).hostname.replace(/^www\./, ""))] : null))))) : el("p", { className: "note none" }, "Its history beyond the chain: not published."),

@@ -1,10 +1,11 @@
 use bitview_cohort::{AgeRange, AgeRangeId};
+use bitview_distribution::metrics::SplitColumns;
 use bitview_plugin_indexer::SafeLengths;
 use bitview_plugin_utxo_set::UrpdHistory;
-use bitview_primitives::{Date, Day1};
-use bitview_api::{UrpdAggregation, UrpdCohort, UrpdWeight};
-use bitview_primitives::{BlockHash, Height, Sats, Version};
-use vecdb::{AnyVec, ReadableVec};
+use bitview_primitives::{BoundedRatio, Date, Day1};
+use bitview_api::{UrpdAggregation, UrpdCohort, UrpdSide, UrpdWeight};
+use bitview_primitives::{BlockHash, Cents, CentsSigned, Height, Sats, Version};
+use vecdb::{AnyVec, ReadableVec, Ro};
 
 use crate::{Error, OptionData, Query, ReadPin, Result, check_bound};
 
@@ -107,10 +108,10 @@ impl Query {
         ages: &[AgeRangeId],
         height: Height,
         weight: UrpdWeight,
-    ) -> Result<AgeRange<f64>> {
+    ) -> Result<AgeRange<BoundedRatio>> {
         AgeRange::try_from_fn(|age| {
             if weight == UrpdWeight::None || !ages.contains(&age) {
-                return Ok(1.0);
+                return Ok(BoundedRatio::ONE);
             }
             let plugins = self.plugins();
             let supply = age
@@ -123,7 +124,7 @@ impl Query {
                 .collect_one(height)
                 .data()?;
             match weight {
-                UrpdWeight::None => Some(1.0),
+                UrpdWeight::None => Some(BoundedRatio::ONE),
                 UrpdWeight::Wakefulness => plugins.cointime.urpd_weight(age, height, supply),
                 UrpdWeight::Mobility => plugins.coinflow.urpd_weight(age, height, supply),
             }
@@ -157,7 +158,8 @@ impl Query {
             .data()?;
         let history = self.plugins().utxo_set.urpd()?;
         Ok(ResolvedUrpd {
-            version: self.urpd_version(history.version(), ages, weight),
+            version: self.urpd_version(history.version(), ages, weight)
+                + self.urpd_split(cohort, weight).version(),
             pin: pin.into_inner(),
             history,
             cohort,
@@ -168,6 +170,22 @@ impl Query {
             weight,
             settled,
         })
+    }
+
+    /// What the cohort's split in profit and in loss is read from: a group's own under each weight;
+    /// an age has none under a weight, so its plain one.
+    fn urpd_split(&self, cohort: UrpdCohort, weight: UrpdWeight) -> SplitColumns<'_, Ro> {
+        let plugins = self.plugins();
+        match (cohort, weight) {
+            (UrpdCohort::Range(age), _) => age.select(&plugins.age.ranges).split(),
+            (UrpdCohort::Aggregate(id), UrpdWeight::None) => plugins.holders.split(id),
+            (UrpdCohort::Aggregate(id), UrpdWeight::Wakefulness) => {
+                plugins.cointime.aggregate.sources.split(id)
+            }
+            (UrpdCohort::Aggregate(id), UrpdWeight::Mobility) => {
+                plugins.coinflow.aggregate.sources.split(id)
+            }
+        }
     }
 
     /// The summed versions of the sources a distribution reads: its block's URPD cells (`base`,
@@ -234,6 +252,11 @@ impl Query {
                 "URPD history does not match the published chain",
             ));
         }
+        let mut split = self.urpd_split(cohort, weight).at(height).data()?;
+        if let UrpdCohort::Range(age) = cohort {
+            split = split.weighted(*age.select(&weights));
+        }
+        let (in_profit, in_loss) = (split.in_profit, split.in_loss);
         let header = UrpdHeader {
             cohort,
             height,
@@ -242,6 +265,17 @@ impl Query {
             weight,
             aggregation,
             close: plugins.price.spot.cents.height.collect_one(height).data()?,
+            in_profit: UrpdSide {
+                supply: in_profit.supply.into(),
+                realized_cap: in_profit.capital.into(),
+                unrealized_pnl: in_profit.unrealized.into(),
+            },
+            in_loss: UrpdSide {
+                supply: in_loss.supply.into(),
+                realized_cap: in_loss.capital.into(),
+                unrealized_pnl: CentsSigned::from_difference(Cents::ZERO, in_loss.unrealized)
+                    .into(),
+            },
         };
         if unweighted {
             header.build(
@@ -250,6 +284,7 @@ impl Query {
                     .map(|b| (b.label, b.price, b.raw[0])),
             )
         } else {
+            let weights = AgeRange::from_fn(|age| f64::from(*age.select(&weights)));
             header.build(
                 cells
                     .project_buckets(aggregation, &[Some(&weights)], [ages])

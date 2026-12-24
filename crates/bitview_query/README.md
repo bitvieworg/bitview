@@ -70,16 +70,12 @@ finds the exact source and returns a token carrying its representation identity,
 revalidation can answer before the body's chain reads. The matching `*_resolved` method (or
 `format` for series) then builds the body.
 
-Transaction tokens (`resolve_transaction`, `resolve_confirmed_tx`, `resolve_cpfp`) hold no
-pin: a mempool body travels with the token, and a confirmed one is named by its position and
-block hash. Consuming a confirmed token (`transaction_json_resolved`,
-`transaction_raw_resolved`, `transaction_hex_resolved`, `merkle_proof_resolved`,
-`merkleblock_proof_resolved`, `cpfp_json_resolved`) takes one new `ReadPin`, checks that the
-block is still at that height (a token from a replaced block answers `UnknownTxid`, or
-`StateUpdating` while a lowered publication hides it), and does every dependent read under that
-pin.
+A token whose build reads the chain holds the pin it was resolved under, and the build reads
+under that same pin: a rollback waits for it, so an answer is never of two chains. The pin drops
+once the reads are done, before anything is sent. A mempool transaction's body travels with its
+token instead.
 
-`resolve` for series instead keeps its pin: the `ResolvedQuery` holds the selected series and
+`resolve` for series: the `ResolvedQuery` holds the selected series and
 the publication's bounds until `format` (or `format_bulk`, `format_raw`) consumes it, so
 formatting reads exactly the rows `resolve` counted. Every column read is bounded by that
 publication, nested lazy inputs included, while ordinary storage and compute reads stay

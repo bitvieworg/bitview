@@ -1835,11 +1835,9 @@
         const PRICE_TRAIL_CORNER_RADIUS = 6;
         const CACHE_LIMIT = 4_500;
         const RANGE_HOLD_MS = 450;
-        const SUMMARY_CACHE_LIMIT = 384;
         const WEIGHT_VARIANT_COUNT = 3;
         const CONCURRENCY = 32;
         const PROGRESS_PAINT_INTERVAL = 350;
-        const SUMMARY_LOAD_DELAY = 500;
         const LIVE_PRICE_POLL_MS = 1_000;
         const LIVE_DATA_POLL_MS = 60_000;
         const LIVE_PRICE_TIMEOUT_MS = 1_500;
@@ -1864,7 +1862,6 @@
         // (Settings kept before the latest day stopped being written hold it as `date`, which would now read as a pick: only a version that writes picks alone keeps its date.)
         const SETTINGS_VERSION = 2;
         const SETTINGS_PERSIST_DELAY_MS = 140;
-        const SUMMARY_CACHE_KEY = "satoshi-trail:summaries:v3";
         const COMPARISON_DAY_OFFSETS = {
           "1w": 7,
           "1m": 28,
@@ -2231,19 +2228,12 @@
           chunkProfiles: [],
           chunkBuildTimer: 0,
           chunkGeneration: 0,
-          summaryKey: "",
-          summaryData: null,
           // The figures last shown and the measure they are of: kept, dimmed, while the shown day's load.
           lastFigures: null,
           // The figures shown (shownFigures), and what they were picked for and from: rewritten once per change, in render.
           figures: { stats: null, stale: false },
           figuresKey: "",
-          figuresData: null,
-          summaryCache: new Map(),
-          summaryTimer: 0,
-          summaryController: null,
-          summaryGeneration: 0,
-          summaryStatus: "idle",
+          figuresProfile: undefined,
           livePrice: null,
           livePriceTimer: 0,
           livePriceController: null,
@@ -2341,107 +2331,34 @@
           };
         }
 
-        function summarizeRawProfile(profile) {
-          const close = Number(profile.close);
-          const summary = {
-            totalSupply: Number(profile.supply),
-            totalRealizedCap: 0,
-            profitSupply: 0,
-            lossSupply: 0,
-            profitCapital: 0,
-            lossCapital: 0,
-            unrealizedProfit: 0,
-            unrealizedLoss: 0,
-          };
-          const buckets = profile.buckets ?? {};
-          for (let i = 0; i < (buckets.price?.length ?? 0); i++) {
-            const supply = Math.max(0, Number(buckets.supply[i]) || 0);
-            const capital = Math.max(0, Number(buckets.realized_cap[i]) || 0);
-            const pnl = Number(buckets.unrealized_pnl[i]) || 0;
-            const realizedPrice = Number(buckets.price[i]);
-            summary.totalRealizedCap += capital;
-            if (realizedPrice > close) {
-              summary.lossSupply += supply;
-              summary.lossCapital += capital;
-              summary.unrealizedLoss -= pnl;
-            } else {
-              summary.profitSupply += supply;
-              summary.profitCapital += capital;
-              summary.unrealizedProfit += pnl;
-            }
-          }
-          if (!Number.isFinite(summary.totalSupply)) {
-            summary.totalSupply = summary.profitSupply + summary.lossSupply;
-          }
-          return summary;
-        }
-
-        function summarizeServed(request, ids, columns) {
-          const fields = Object.keys(SUMMARY_SERIES);
-          return Object.fromEntries(
-            fields.map((field, i) => {
-              const value = columns[i]?.data?.[0];
-              if (value == null) {
-                throw new Error(`Trail: ${ids[i]} has no value on ${request.date}`);
-              }
-              return [field, Number(value)];
-            }),
-          );
-        }
-
-        function profitLossStats(profit, loss, formatValue) {
-          const total = profit + loss;
-          return {
-            positivePrimary: formatPercent(
-              total > 0 ? (profit / total) * 100 : null,
-            ),
-            positiveSecondary: formatValue(profit),
-            negativePrimary: formatPercent(
-              total > 0 ? (loss / total) * 100 : null,
-            ),
-            negativeSecondary: formatValue(loss),
-            positiveTone: "profit",
-            negativeTone: "loss",
-          };
-        }
-
-        function summaryStats(metric, summary) {
-          if (!summary) return null;
-
-          if (metric === "realized_cap") {
-            return {
-              total: formatCurrency(summary.totalRealizedCap),
-              ...profitLossStats(
-                summary.profitCapital,
-                summary.lossCapital,
-                formatCurrency,
-              ),
-              totalTone: "neutral",
-            };
-          }
+        // The server's own split of the day at its close, never a sum of the buckets: their prices are rounded.
+        function summaryStats(metric, profile) {
+          if (!profile) return null;
+          const { inProfit, inLoss } = profile;
+          const tones = { positiveTone: "profit", negativeTone: "loss" };
 
           if (metric === "unrealized_pnl") {
-            const netPnl = summary.unrealizedProfit - summary.unrealizedLoss;
+            const netPnl = inProfit.unrealizedPnl + inLoss.unrealizedPnl;
             return {
               total: formatCurrency(netPnl),
-              positivePrimary: formatCurrency(summary.unrealizedProfit),
-              negativePrimary: formatCurrency(
-                summary.unrealizedLoss > 0 ? -summary.unrealizedLoss : 0,
-              ),
+              positivePrimary: formatCurrency(inProfit.unrealizedPnl),
+              negativePrimary: formatCurrency(inLoss.unrealizedPnl),
               totalTone: netPnl >= 0 ? "profit" : "loss",
-              positiveTone: "profit",
-              negativeTone: "loss",
+              ...tones,
             };
           }
 
+          const [field, formatValue] = metric === "supply" ? ["supply", formatSupply] : ["realizedCap", formatCurrency];
+          const profit = inProfit[field], loss = inLoss[field], total = profit + loss;
+          const share = (part) => formatPercent(total > 0 ? (part / total) * 100 : null);
           return {
-            total: formatSupply(summary.totalSupply),
-            ...profitLossStats(
-              summary.profitSupply,
-              summary.lossSupply,
-              formatSupply,
-            ),
+            total: formatValue(total),
+            positivePrimary: share(profit),
+            positiveSecondary: formatValue(profit),
+            negativePrimary: share(loss),
+            negativeSecondary: formatValue(loss),
             totalTone: "neutral",
+            ...tones,
           };
         }
 
@@ -2471,6 +2388,7 @@
         function renderSummary(definition, { stats, stale }) {
           summaryElement.setAttribute("aria-label", definition.ariaLabel);
           summaryElement.classList.toggle("is-stale", stale);
+          summaryElement.setAttribute("aria-busy", String(stale || !stats));
           renderSummaryRow(
             summaryRows.total,
             definition.labels[0],
@@ -2495,15 +2413,17 @@
 
         // The figure rows, rewritten in render, so every figure changes in the frame the terrain does.
         function syncSummary() {
-          // (The phone's figures are compact: a layout change rewrites them. A refresh that lands new data under the same
-          // key rewrites them too.)
-          const key = [state.summaryKey, state.summaryStatus, state.metric, shownDate(), state.phone].join(":");
-          if (key === state.figuresKey && state.summaryData === state.figuresData) return;
+          const date = shownDate(), profile = state.cache.get(profileKeyForDate(date));
+          // (The phone's figures are compact: a layout change rewrites them. A refresh's profile, another object, does too.)
+          const key = [state.metric, profileKeyForDate(date), state.phone].join(":");
+          if (key === state.figuresKey && profile === state.figuresProfile) return;
           state.figuresKey = key;
-          state.figuresData = state.summaryData;
-          if (state.summaryData || state.summaryStatus === "error") summaryElement.classList.add("is-loaded");
-          state.figures = shownFigures();
+          state.figuresProfile = profile;
+          if (profile) summaryElement.classList.add("is-loaded");
+          state.figures = shownFigures(profile);
           renderSummary(summaryDefinition(state.metric), state.figures);
+          // (The rail they stand in is centred by its width.)
+          state.projectedUiKey = "";
         }
 
         const selectorsElement = byId("selectors");
@@ -2518,285 +2438,6 @@
         function syncMenuFade() {
           const { scrollLeft, scrollWidth, clientWidth } = selectorsElement;
           selectorsElement.toggleAttribute("data-runs-on", scrollLeft + clientWidth < scrollWidth - 1);
-        }
-
-        function restoreSummaryCache() {
-          try {
-            const entries = JSON.parse(
-              localStorage.getItem(SUMMARY_CACHE_KEY) ?? "[]",
-            );
-            if (!Array.isArray(entries)) return;
-            for (const entry of entries.slice(-SUMMARY_CACHE_LIMIT)) {
-              if (
-                !Array.isArray(entry) ||
-                typeof entry[0] !== "string" ||
-                !Number.isFinite(entry[1]) ||
-                typeof entry[2] !== "string" ||
-                !entry[3] ||
-                typeof entry[3] !== "object"
-              ) {
-                continue;
-              }
-              state.summaryCache.set(entry[0], {
-                fetchedAt: entry[1],
-                etag: entry[2],
-                data: entry[3],
-              });
-            }
-          } catch {
-            // Storage can be unavailable for local files or private sessions.
-          }
-        }
-
-        function persistSummaryCache() {
-          try {
-            localStorage.setItem(
-              SUMMARY_CACHE_KEY,
-              JSON.stringify(
-                Array.from(state.summaryCache, ([key, entry]) => [
-                  key,
-                  entry.fetchedAt,
-                  entry.etag,
-                  entry.data,
-                ]),
-              ),
-            );
-          } catch {
-          }
-        }
-
-        function summaryCacheEntry(request) {
-          const entry = state.summaryCache.get(request.key);
-          if (!entry) return null;
-          state.summaryCache.delete(request.key);
-          state.summaryCache.set(request.key, entry);
-          return entry;
-        }
-
-        function putSummaryCache(key, data, etag = "") {
-          state.summaryCache.delete(key);
-          state.summaryCache.set(key, {
-            fetchedAt: Date.now(),
-            etag,
-            data,
-          });
-          while (state.summaryCache.size > SUMMARY_CACHE_LIMIT) {
-            state.summaryCache.delete(
-              state.summaryCache.keys().next().value,
-            );
-          }
-          persistSummaryCache();
-        }
-
-        function currentSummaryRequest() {
-          const date = state.dates[state.selectedIndex];
-          if (!date) return null;
-          return {
-            key: `${state.cohort}:${state.weight}:${date}`,
-            date,
-            cohort: state.cohort,
-            weight: state.weight,
-          };
-        }
-
-        // The figures the server keeps per cohort, read as served day closes.
-        const SUMMARY_SERIES = {
-          totalSupply: "supply",
-          totalRealizedCap: "realized_cap",
-          profitSupply: "supply_in_profit",
-          lossSupply: "supply_in_loss",
-          profitCapital: "capital_in_profit",
-          lossCapital: "capital_in_loss",
-          unrealizedProfit: "unrealized_profit",
-          unrealizedLoss: "unrealized_loss",
-        };
-        const WEIGHT_PREFIX = { none: "", wakefulness: "awake_", mobility: "mobile_" };
-        /** @type {Map<string, Promise<Set<string>>>} */
-        const servedByWeight = new Map();
-
-        /**
-         * The server keeps the figures for some views only (no age range under a weight yet): its
-         * list of a weight's `supply_in_profit` ids says which, and the others are summed here from
-         * their profile.
-         * @returns {Promise<string[] | null>} the served ids, in SUMMARY_SERIES order
-         */
-        async function summaryIds(request) {
-          const weight = WEIGHT_PREFIX[request.weight];
-          let served = servedByWeight.get(weight);
-          if (!served) {
-            served = clientReady
-              .then((client) => client.listSeries({ q: `${weight}supply_in_profit` }))
-              .then(({ series, hasMore }) => {
-                if (hasMore) throw new Error(`Trail: more ${weight}supply_in_profit ids than a page`);
-                return new Set(series);
-              });
-            served.catch(() => servedByWeight.delete(weight));
-            servedByWeight.set(weight, served);
-          }
-          const prefix = (request.cohort === "all" ? "" : `${request.cohort}_`) + weight;
-          if (!(await served).has(`${prefix}supply_in_profit`)) return null;
-          return Object.values(SUMMARY_SERIES).map((name) =>
-            // The whole chain's unweighted supply is served as circulating_supply.
-            prefix === "" && name === "supply" ? "circulating_supply" : prefix + name,
-          );
-        }
-
-        /** @param {string[] | null} ids the served ids, null to read the profile */
-        function summaryPath(request, ids) {
-          if (ids) {
-            const query = new URLSearchParams({
-              series: ids.join(","),
-              index: "day1",
-              start: request.date,
-              limit: "1",
-            });
-            return `/api/series/bulk?${query}`;
-          }
-          const query = new URLSearchParams({
-            agg: "raw",
-            weight: request.weight,
-          });
-          return `/api/urpd/${encodeURIComponent(request.cohort)}/${request.date}?${query}`;
-        }
-
-        function cancelSummaryLoad() {
-          clearTimeout(state.summaryTimer);
-          state.summaryTimer = 0;
-          state.summaryController?.abort();
-          state.summaryController = null;
-          state.summaryGeneration++;
-        }
-
-        function deferSummaryLoad() {
-          if (
-            state.summaryStatus !== "pending" &&
-            state.summaryStatus !== "loading"
-          ) {
-            return;
-          }
-          cancelSummaryLoad();
-          state.summaryStatus = state.summaryKey ? "pending" : "idle";
-        }
-
-        function invalidateSummaryForMovement() {
-          cancelSummaryLoad();
-          state.summaryData = null;
-          state.summaryStatus = state.summaryKey ? "pending" : "idle";
-          updateSummary();
-        }
-
-        async function loadExactSummary(request) {
-          const controller = new AbortController();
-          const generation = ++state.summaryGeneration;
-          state.summaryController = controller;
-          state.summaryStatus = "loading";
-
-          try {
-            const client = await clientReady;
-            const ids = await summaryIds(request);
-            const response = await client.get(summaryPath(request, ids), {
-              signal: controller.signal,
-              cache: false,
-            });
-            const body = await response.json();
-            if (
-              generation !== state.summaryGeneration ||
-              request.key !== state.summaryKey
-            ) {
-              return;
-            }
-            state.summaryData = ids
-              ? summarizeServed(request, ids, body)
-              : summarizeRawProfile(body);
-            putSummaryCache(
-              request.key,
-              state.summaryData,
-              response.headers?.get?.("etag") ?? "",
-            );
-            state.summaryStatus = "ready";
-            updateSummary();
-            scheduleRender();
-          } catch (error) {
-            if (
-              error.name !== "AbortError" &&
-              generation === state.summaryGeneration &&
-              request.key === state.summaryKey
-            ) {
-              state.summaryStatus = "error";
-              console.error(error);
-              // (Its card can't be finished without it: said at once, not waited out.)
-              document.documentElement.dataset.drawing = `its summary failed: ${error.message}`;
-              updateSummary();
-              scheduleRender();
-            }
-          } finally {
-            if (generation === state.summaryGeneration) {
-              state.summaryController = null;
-            }
-          }
-        }
-
-        function scheduleSummaryLoad(request, delay = SUMMARY_LOAD_DELAY) {
-          if (
-            !request ||
-            state.timeDragging ||
-            state.loadTimer ||
-            state.loading > 0 ||
-            state.liveDataController ||
-            state.summaryTimer ||
-            state.summaryStatus !== "pending"
-          ) {
-            return;
-          }
-          state.summaryTimer = window.setTimeout(() => {
-            state.summaryTimer = 0;
-            if (
-              document.hidden ||
-              state.timeDragging ||
-              state.loadTimer ||
-              state.loading > 0 ||
-              state.liveDataController ||
-              request.key !== state.summaryKey
-            ) {
-              return;
-            }
-            loadExactSummary(request);
-          }, delay);
-        }
-
-        function updateSummary(delay = SUMMARY_LOAD_DELAY) {
-          state.projectedUiKey = "";
-          const request = currentSummaryRequest();
-          const key = request?.key ?? "";
-          if (key !== state.summaryKey) {
-            cancelSummaryLoad();
-            state.summaryKey = key;
-            const cached = request
-              ? summaryCacheEntry(request)
-              : null;
-            state.summaryData = cached?.data ?? null;
-            state.summaryStatus = !key
-              ? "idle"
-              : cached
-                ? "ready"
-                : "pending";
-          } else if (request && !state.summaryData) {
-            const cached = summaryCacheEntry(request);
-            if (cached) {
-              state.summaryData = cached.data;
-              state.summaryStatus = "ready";
-            }
-          }
-
-          summaryElement.setAttribute(
-            "aria-busy",
-            String(
-              state.summaryStatus === "pending" ||
-                state.summaryStatus === "loading",
-            ),
-          );
-          scheduleRender();
-          scheduleSummaryLoad(request, delay);
         }
 
         const monthFormatter = new Intl.DateTimeFormat("en", {
@@ -3081,13 +2722,11 @@
 
         // The summary's figures: the shown day's (the drawn row can be another while the date moves), or while those
         // load, the last ones shown of the same measure, stale. Never another row's figures as the shown day's.
-        function shownFigures() {
+        function shownFigures(profile) {
           const measure = `${state.metric}:${state.cohort}:${state.weight}`;
-          const stats = state.summaryData && shownDate() === state.dates[state.selectedIndex]
-            ? summaryStats(state.metric, state.summaryData)
-            : null;
+          const stats = summaryStats(state.metric, profile);
           if (stats) state.lastFigures = { measure, stats };
-          else if (state.summaryStatus !== "error" && state.lastFigures?.measure === measure) {
+          else if (state.lastFigures?.measure === measure) {
             return { stats: state.lastFigures.stats, stale: true };
           }
           return { stats, stale: false };
@@ -3710,7 +3349,6 @@
           if (state.phone !== wasPhone || state.folded !== wasFolded) {
             if (!state.dimensionChoice && state.dimension !== defaultDimension()) showDimension(defaultDimension());
             else syncProjectionTransforms();
-            updateSummary();
           }
           syncMenuWords();
           state.band = state.phone ? parseFloat(rootStyle.getPropertyValue("--band")) / state.stageScale : 0;
@@ -7237,7 +6875,7 @@
             selectedProfile,
           );
           // (Drawn whole: every day of the window up to the selected one, and its summary.)
-          if (historyStart === start && state.summaryStatus === "ready") {
+          if (historyStart === start && state.figures.stats && !state.figures.stale) {
             document.documentElement.removeAttribute("data-drawing");
           }
         }
@@ -7329,6 +6967,8 @@
               date,
               fetchedAt: Date.now(),
               close: Number(data.close ?? 0),
+              inProfit: data.inProfit,
+              inLoss: data.inLoss,
               prices,
               supplies,
               realizedCaps,
@@ -7371,28 +7011,24 @@
           const requests = [];
           const requestedKeys = new Set();
           const cohorts = profileCohorts();
-          const addRequest = (date, index, cohort) => {
+          const addRequest = (date, cohort) => {
             if (!date) return;
             const key = profileKeyForDate(date, cohort);
             if (state.cache.has(key) || requestedKeys.has(key)) return;
             requestedKeys.add(key);
-            requests.push({
-              date,
-              index,
-              cohort,
-            });
+            requests.push({ date, cohort });
           };
           const addIndex = (index) => {
             if (index < 0 || index >= state.dates.length) return;
             for (const cohort of cohorts) {
-              addRequest(state.dates[index], index, cohort);
+              addRequest(state.dates[index], cohort);
             }
           };
           const addComparison = (index) => {
             const date = comparisonDate(index);
             if (!date) return;
             for (const cohort of cohorts) {
-              addRequest(date, index, cohort);
+              addRequest(date, cohort);
             }
           };
           for (let index = selected; index >= start; index--) {
@@ -7400,9 +7036,9 @@
             if (state.mode !== "value") addComparison(index);
           }
           for (let index = selected + 1; index <= end; index++) {
-            addRequest(state.dates[index], index, "all");
+            addRequest(state.dates[index], "all");
             if (state.mode !== "value") {
-              addRequest(comparisonDate(index), index, "all");
+              addRequest(comparisonDate(index), "all");
             }
           }
 
@@ -7432,7 +7068,6 @@
             );
             state.loading = pendingRequests.length;
             setPriceRange(selected);
-            updateSummary();
             scheduleRender();
 
             let cursor = 0;
@@ -7451,9 +7086,6 @@
                   );
                   if (generation === state.loadGeneration) {
                     state.loading = Math.max(0, state.loading - 1);
-                    if (request.index === state.selectedIndex) {
-                      updateSummary();
-                    }
                     scheduleProgressRender();
                   }
                 } catch (error) {
@@ -7482,20 +7114,21 @@
             if (error.name !== "AbortError") {
               controller.abort();
               console.warn(error);
+              // (Its card can't be finished without them: said at once, not waited out.)
+              const root = document.documentElement;
+              if (root.hasAttribute("data-drawing")) root.dataset.drawing = `its days failed: ${error.message}`;
               scheduleRender();
             }
           } finally {
             if (generation === state.loadGeneration) {
               state.loadController = null;
               state.loading = 0;
-              updateSummary(0);
             }
           }
         }
 
         function scheduleWindowLoad(delay = 90) {
           clearTimeout(state.loadTimer);
-          deferSummaryLoad();
           state.loadTimer = window.setTimeout(() => {
             state.loadTimer = 0;
             if (!state.dates.length || document.hidden) return;
@@ -7530,7 +7163,6 @@
           state.renderSceneKey = "";
           state.chunkRows.length = 0;
           state.chunkProfiles.length = 0;
-          updateSummary();
           state.hoverModel = null;
           invalidateTerrainChunks();
           scheduleRender();
@@ -7585,7 +7217,6 @@
             state.viewIndex = state.dates.length - 1;
             state.preferredDate = state.dates[state.selectedIndex];
             persistSettings();
-            updateSummary();
             scheduleRender();
             scheduleWindowLoad(0);
           } catch (error) {
@@ -7608,24 +7239,6 @@
             first.length === second.length &&
             first.every((date, index) => date === second[index])
           );
-        }
-
-        async function exactSummaryChanged(request, signal) {
-          const cached = state.summaryCache.get(request.key);
-          if (!cached) return false;
-          // The browser revalidates its HTTP cache: an unchanged profile costs a 304 and no body.
-          const client = await clientReady;
-          let response;
-          try {
-            response = await client.get(summaryPath(request, await summaryIds(request)), { signal });
-          } catch (error) {
-            if (error.name === "AbortError") throw error;
-            return false;
-          }
-          await response.body?.cancel();
-          const etag = response.headers?.get?.("etag") ?? "";
-          if (!etag) return false;
-          return etag !== cached.etag;
         }
 
         async function refreshLivePrice() {
@@ -7680,7 +7293,6 @@
             () => controller.abort(),
             LIVE_DATA_TIMEOUT_MS,
           );
-          let refreshSummary = false;
           try {
             const client = await clientReady;
             const responseDates = await blockDays(client, {
@@ -7728,7 +7340,6 @@
               state.preferredDate = state.dates[state.selectedIndex];
               scheduleSettingsPersistence(0);
               invalidateTerrainChunks();
-              updateSummary();
               scheduleRender();
               scheduleWindowLoad(0);
               return;
@@ -7761,19 +7372,6 @@
             setPriceRange(state.selectedIndex);
             scheduleRender();
             scheduleTerrainChunkBuild();
-            const summaryRequest = currentSummaryRequest();
-            if (
-              summaryRequest?.date === latestDate &&
-              state.summaryStatus === "ready" &&
-              (await exactSummaryChanged(
-                summaryRequest,
-                controller.signal,
-              ))
-            ) {
-              cancelSummaryLoad();
-              state.summaryStatus = "pending";
-              refreshSummary = true;
-            }
           } catch (error) {
             if (error.name !== "AbortError") console.warn(error);
           } finally {
@@ -7781,8 +7379,6 @@
             if (state.liveDataController === controller) {
               state.liveDataController = null;
             }
-            if (refreshSummary) updateSummary(0);
-            else if (state.summaryStatus === "pending") updateSummary();
           }
         }
 
@@ -7818,7 +7414,6 @@
             }
             return;
           }
-          updateSummary();
           scheduleRender();
           scheduleTerrainChunkBuild();
           scheduleWindowLoad(0);
@@ -8145,7 +7740,6 @@
             state.selectedIndex = previewIndex;
             clearHoverState();
             setPriceRange(previewIndex);
-            updateSummary();
           }
           scheduleRender();
           return true;
@@ -8239,7 +7833,6 @@
             );
             clearHoverState();
             setPriceRange(next);
-            updateSummary();
             scheduleRender();
             state.navigationLastCommitAt = performance.now();
             committed = true;
@@ -8477,7 +8070,6 @@
           state.timeDragging = true;
           state.timePointerId = event.pointerId;
           state.timeDragTargetDate = state.dates[state.selectedIndex];
-          invalidateSummaryForMovement();
           state.timeDragOffsetX = offsetX;
           state.timeDragOffsetY = offsetY;
           const hoverChanged = clearHoverState();
@@ -8591,7 +8183,7 @@
             canvas.releasePointerCapture(event.pointerId);
           }
           setTerrainCursor("");
-          updateSummary(0);
+          scheduleRender();
           scheduleSettingsPersistence(0);
           const selectedDate = state.dates[state.selectedIndex];
           if (
@@ -8733,7 +8325,6 @@
           state.metric = metricSelect.value;
           invalidateSamples();
           invalidateTerrainChunks();
-          updateSummary();
           persistSettings();
           scheduleRender();
           scheduleTerrainChunkBuild();
@@ -8747,7 +8338,8 @@
           rebuildSceneProfileDates();
           invalidateSamples();
           invalidateTerrainChunks();
-          updateSummary();
+          // (The rail its menu stands in is centred by its width.)
+          state.projectedUiKey = "";
           persistSettings();
           scheduleRender();
           const { start, end } = visibleRange();
@@ -8793,13 +8385,6 @@
             stopLiveUpdates();
             clearTimeout(state.loadTimer);
             state.loadTimer = 0;
-            if (
-              state.summaryStatus === "pending" ||
-              state.summaryStatus === "loading"
-            ) {
-              cancelSummaryLoad();
-              state.summaryStatus = state.summaryKey ? "pending" : "idle";
-            }
             if (state.chunkBuildTimer) {
               clearTimeout(state.chunkBuildTimer);
               state.chunkBuildTimer = 0;
@@ -8814,7 +8399,6 @@
           resumeUpdates();
         });
 
-        restoreSummaryCache();
         restoreSettings();
         persistSettings();
         resize();

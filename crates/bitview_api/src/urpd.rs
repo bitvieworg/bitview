@@ -3,7 +3,7 @@ use bitview_primitives::{Bitcoin, BlockHash, Dollars, Height};
 use schemars::JsonSchema;
 use serde::{Deserialize, Serialize};
 
-use crate::{UrpdAggregation, UrpdBuckets, UrpdCohort, UrpdWeight};
+use crate::{UrpdAggregation, UrpdBuckets, UrpdCohort, UrpdSide, UrpdWeight};
 
 /// UTXO Realized Price Distribution for a cohort at a specific block.
 ///
@@ -23,7 +23,12 @@ pub struct Urpd {
     pub aggregation: UrpdAggregation,
     /// Price at `height`, in USD. Anchor for `unrealized_pnl`.
     pub close: Dollars,
-    /// Sum of `buckets.supply`, in BTC.
+    /// Sum of `buckets.supply`, in BTC. Under a `weight`, up to a satoshi less for each rounded
+    /// price than both sides together, floored there.
     pub supply: Bitcoin,
+    /// The coins created at or below `close`: the same with any `agg`.
+    pub in_profit: UrpdSide,
+    /// The coins created above `close`: the same with any `agg`.
+    pub in_loss: UrpdSide,
     pub buckets: UrpdBuckets,
 }

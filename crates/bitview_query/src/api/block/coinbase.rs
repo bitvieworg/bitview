@@ -5,9 +5,9 @@ use bitview_primitives::{Address, Height, Hex, OutputType, RawTx, Timestamp, Wei
 pub(super) struct Coinbase {
     /// Hex-encoded scriptsig bytes.
     pub(super) raw_hex: Hex,
-    /// Primary payout address (first non-duplicate output address).
+    /// Primary payout address (the first output's that has one).
     pub(super) primary_address: Option<Address>,
-    /// Deduped payout address list (consecutive duplicates collapsed).
+    /// The payout addresses, each once, in output order.
     pub(super) addresses: Vec<Address>,
     /// Payout-output `asm` (first non-OP_RETURN output, or first output).
     pub(super) payout_asm: String,
@@ -50,13 +50,12 @@ impl Coinbase {
             if payout_script.is_none() && !script.is_op_return() {
                 payout_script = Some(script);
             }
-            if let Some(addr) = Address::from_standard_script(script, OutputType::from(script)) {
+            if let Some(addr) = Address::from_standard_script(script, OutputType::from(script))
+                && !addresses.contains(&addr)
+            {
                 addresses.push(addr);
             }
         }
-        // Collapse consecutive duplicates only: padding outputs to the same
-        // payout get merged, multi-payout pools keep distinct order.
-        addresses.dedup();
         let primary_address = addresses.first().cloned();
         let payout_asm = payout_script
             .or(first_script)

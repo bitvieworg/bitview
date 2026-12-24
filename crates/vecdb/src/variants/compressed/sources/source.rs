@@ -70,6 +70,11 @@ where
         }
     }
 
+    /// The range left to read, within the published page table.
+    pub(super) fn range(&self) -> (usize, usize) {
+        (self.pos, self.end)
+    }
+
     #[inline(always)]
     fn last_page(&self) -> usize {
         self.end.saturating_sub(1) / Self::PER_PAGE

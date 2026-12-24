@@ -659,7 +659,7 @@ Returns: JSON `ChainTip[]`
 
 Soft-fork deployments
 
-Every soft fork (a tightening of Bitcoin's rules) that miners signalled for in the blocks they mined, oldest first. Each has its signal (a block version number, or one of version bits 0 to 12), counting window, threshold, start and timeout, activation height and the source of each value. The series `version_bit_{bit}_block_count_*` and `version_{number}_or_higher_block_count_*` count the blocks signalling each.
+Every soft fork (a tightening of Bitcoin's rules) that mainnet's miners signalled for in the blocks they mined, oldest first. Each has its signal (a block version number, or one of version bits 0 to 12), counting window, threshold, start and timeout, activation height and the source of each value. Empty on other chains, whose heights and thresholds differ. The series `version_bit_{bit}_block_count_*` and `version_{number}_or_higher_block_count_*` count the blocks signalling each.
 
 Returns: JSON `Deployment[]`
 
@@ -824,7 +824,7 @@ Returns: JSON `HashrateSummary`
 
 All pools hashrate (all time)
 
-Each mining pool's estimated hashrate (the computing power it mines with), week by week over the whole chain. Only the pools that mined in the last week are listed, by time and then by their rank over that last week. `share` is the pool's part of a week's blocks, `avgHashrate` that part of the network's hashrate on the week's last day. Weeks end on Mondays at 00:00 UTC. *[Mempool.space docs](https://mempool.space/docs/api/rest#get-mining-pool-hashrates)*
+Each mining pool's estimated hashrate (the computing power it mines with), week by week over the whole chain. Only the pools that mined in the last week are listed, by time and then by their rank over that last week. `share` is the pool's part of a week's blocks, `avgHashrate` that part of the network's hashrate over the week. Weeks end on Mondays at 00:00 UTC. *[Mempool.space docs](https://mempool.space/docs/api/rest#get-mining-pool-hashrates)*
 
 Returns: JSON `PoolHashrateEntry[]`
 
@@ -899,7 +899,7 @@ Returns: JSON `PoolHashrateEntry[]`
 
 List all mining pools
 
-Every known mining pool. *[Mempool.space docs](https://mempool.space/docs/api/rest#get-mining-pools)*
+Every known mining pool, by today's name, with the names it had before. *[Mempool.space docs](https://mempool.space/docs/api/rest#get-mining-pools)*
 
 Returns: JSON `PoolInfo[]`
 
@@ -1283,7 +1283,7 @@ Returns: JSON `Urpd`
 
 URPD at block height or date
 
-How much bitcoin last moved at each price, for one group of coins (a cohort), at a block height or at the last block of a UTC day: the URPD, or UTXO realized price distribution. Returns `{ height, hash, date, cohort, weight, aggregation, close, supply, buckets }` where `buckets` is columns, `{ price, supply, realized_cap, unrealized_pnl }`, one entry per bucket in ascending price: the same block header and columnar layout as `GET /api/utxo-set/{point}`. `close`, `price`, `realized_cap`, and `unrealized_pnl` are USD; `supply` is BTC. `unrealized_pnl` can be negative. Bucket `realized_cap` and `unrealized_pnl` value each coin at its creation price on the price grid (four significant digits of the price in cents, within 0.05% of the exact price), rounded to the cent per bucket, so the buckets need not sum to the realized cap series. With a `wakefulness` or `mobility` `weight`, `supply` is the weighted supply (whole satoshis) and the bucket values follow it.
+How much bitcoin last moved at each price, for one group of coins (a cohort), at a block height or at the last block of a UTC day: the URPD, or UTXO realized price distribution. Returns `{ height, hash, date, cohort, weight, aggregation, close, supply, in_profit, in_loss, buckets }`. `buckets` is columns, `{ price, supply, realized_cap, unrealized_pnl }`, one entry per bucket in ascending price: the same block header and columnar layout as `GET /api/utxo-set/{point}`. `in_profit` and `in_loss`, each `{ supply, realized_cap, unrealized_pnl }`, are the coins created at or below `close` and those created above it: `agg` doesn't change these two, `weight` does. `close`, `price`, `realized_cap`, and `unrealized_pnl` are USD; `supply` is BTC. `unrealized_pnl` can be negative. Bucket `realized_cap` and `unrealized_pnl` value each coin at its creation price on the price grid (four significant digits of the price in cents, within 0.05% of the exact price), rounded to the cent per bucket, so the buckets need not sum to the realized cap series. With a `wakefulness` or `mobility` `weight`, `supply` is the weighted supply (whole satoshis) and the bucket values follow it.
 
 Parameters:
 - `cohort` (path, UrpdCohort, required)
@@ -1592,7 +1592,7 @@ Returns: JSON `BlindbitUtxo[]`
 
 - `totalFees`: `Sats` (required) — Total fees in satoshis
 - `medianFee`: `FeeRate` (required) — Median effective (CPFP) fee rate in sat/vB, by vsize: the rate half the block's space paid at most (Bitcoin Core's `getblockstats` rule; mempool.space averages the middle 0.25% of a 4M WU block instead)
-- `feeRange`: `FeeRate[]` (required) — Effective (CPFP) fee rate range in sat/vB: [min, 10%, 25%, 50%, 75%, 90%, max], the percentiles of block space (vsize-weighted, as `medianFee`; mempool.space ranks transactions by count), min and max the lower/higher of the 1st/99th percentile and the extreme rate in the block's last/first 2% of vsize
+- `feeRange`: `FeeRate[]` (required) — Effective (CPFP) fee rate range in sat/vB: [min, 10%, 25%, 50%, 75%, 90%, max], the percentiles of block space (vsize-weighted, as `medianFee`; mempool.space ranks transactions by count), max the higher of the 99th percentile and the highest rate in the block's first 2% of vsize, min the lower of the 1st percentile and the lowest rate in the last 2%, both among the transactions that paid (0 only when nobody paid)
 - `reward`: `Sats` (required) — Total block reward (subsidy + fees) in satoshis
 - `pool`: `BlockPool | null` (required)
 - `avgFee`: `Sats` (required) — Mean fee per non-coinbase transaction in satoshis, rounded down (0 without any)
@@ -1708,8 +1708,8 @@ Returns: JSON `BlindbitUtxo[]`
 
 ### `BlockPool`
 
-- `id`: `integer` (required) — Zero-based pool ID, matching mempool.space's `unique_id`
-- `name`: `string` (required)
+- `id`: `integer` (required) — Zero-based pool ID, matching mempool.space's `unique_id`: no change of name moves it
+- `name`: `string` (required) — The name the pool went by on the block's day (mempool.space gives today's): match on `id`
 - `slug`: `PoolSlug` (required) — URL-friendly pool identifier
 - `blockNumber`: `integer` (required) — This block's ordinal among blocks attributed to this pool
 - `minerNames`: `string[] | null` (required) — Miner name tags found in coinbase scriptsig
@@ -1953,6 +1953,12 @@ Returns: JSON `BlindbitUtxo[]`
 
 `json | csv`
 
+### `FormerPoolName`
+
+- `name`: `string` (required)
+- `last_height`: `Height` (required) — The last block the pool signed as that, or the last before the day it `announced` its next name
+- `announced`: `PoolAnnouncement | null` — The pool's announcement of its next name, where its blocks' own text doesn't date the change
+
 ### `HashrateEntry`
 
 - `timestamp`: `Timestamp` (required) — End of the day the hashrate covers (Unix timestamp), as mempool.space stamps it
@@ -2163,6 +2169,11 @@ Returns: JSON `BlindbitUtxo[]`
 
 `number`
 
+### `PoolAnnouncement`
+
+- `date`: `Date` (required) — The day it did, in UTC
+- `source`: `string` (required)
+
 ### `PoolBlockCounts`
 
 - `all`: `integer` (required) — Total blocks mined (all time)
@@ -2180,7 +2191,7 @@ Returns: JSON `BlindbitUtxo[]`
 - `pool`: `PoolDetailInfo` (required)
 - `blockCount`: `PoolBlockCounts` (required)
 - `blockShare`: `PoolBlockShares` (required)
-- `estimatedHashrate`: `integer` (required) — Estimated hashrate based on blocks mined (H/s)
+- `estimatedHashrate`: `integer` (required) — Estimated hashrate over the last 24 hours, from the blocks mined (H/s)
 - `reportedHashrate`: `integer | null` (required) — Self-reported hashrate (if available, H/s)
 - `avgBlockHealth`: `number | null` (required) — Mean match rate (percent) of all the pool's blocks this server holds an audit of; null when it holds none. Blocks without one are left out: audits start when the server first ran with them.
 - `totalReward`: `string` (required) — Total reward earned by this pool: coinbase output value of every block it mined (sats), as a decimal string
@@ -2207,6 +2218,7 @@ Returns: JSON `BlindbitUtxo[]`
 - `name`: `string` (required)
 - `slug`: `PoolSlug` (required) — URL-friendly pool identifier
 - `unique_id`: `integer` (required) — Zero-based pool ID, matching mempool.space's `unique_id`
+- `former_names`: `FormerPoolName[]` (required) — The names it had before, oldest first: a block up to `last_height` is that name's
 
 ### `PoolSlug`
 
@@ -2223,6 +2235,9 @@ Returns: JSON `BlindbitUtxo[]`
 - `slug`: `PoolSlug` (required) — URL-friendly pool identifier
 - `avgMatchRate`: `number | null` (required) — Mean match rate (percent) of the pool's blocks in the period that this server holds an audit of; null when it holds none. Blocks without one are left out: audits start when the server first ran with them, so a period reaching further back averages only the audited part.
 - `avgFeeDelta`: `string | null` (required) — Mean of `(fees - expectedFees) / expectedFees` over the same audited blocks (those expecting fees), a decimal string as mempool.space writes it; null when there are none.
+- `auditedBlocks`: `integer` (required) — How many of the pool's blocks in the period this server holds an audit of. Not in mempool.space's answer, nor are the two sums over them.
+- `auditedFees`: `Sats` (required) — What the audited blocks held in fees, in sats. Set against `auditedExpectedFees` it says what share of the money was missed; `avgFeeDelta` counts a block with few fees as much as one with many.
+- `auditedExpectedFees`: `Sats` (required) — What this server's node expected the audited blocks to hold in fees when each was found, in sats
 - `poolUniqueId`: `integer` (required) — Zero-based pool ID, matching mempool.space's `unique_id`
 - `share`: `number` (required) — Pool's share of total blocks (0.0 - 1.0)
 
@@ -2230,7 +2245,7 @@ Returns: JSON `BlindbitUtxo[]`
 
 - `pools`: `PoolStats[]` (required) — List of pools sorted by block count descending
 - `blockCount`: `integer` (required) — Total blocks in the time period
-- `lastEstimatedHashrate`: `integer` (required) — Estimated network hashrate (H/s)
+- `lastEstimatedHashrate`: `integer` (required) — Estimated network hashrate over the last 24 hours (H/s)
 - `lastEstimatedHashrate3d`: `integer` (required) — Estimated network hashrate over last 3 days (H/s)
 - `lastEstimatedHashrate1w`: `integer` (required) — Estimated network hashrate over last 1 week (H/s)
 
@@ -2480,7 +2495,9 @@ Returns: JSON `BlindbitUtxo[]`
 - `weight`: `UrpdWeight` (required)
 - `aggregation`: `UrpdAggregation` (required)
 - `close`: `Dollars` (required) — Price at `height`, in USD. Anchor for `unrealized_pnl`.
-- `supply`: `Bitcoin` (required) — Sum of `buckets.supply`, in BTC.
+- `supply`: `Bitcoin` (required) — Sum of `buckets.supply`, in BTC. Under a `weight`, up to a satoshi less for each rounded price than both sides together, floored there.
+- `in_profit`: `UrpdSide` (required) — The coins created at or below `close`: the same with any `agg`.
+- `in_loss`: `UrpdSide` (required) — The coins created above `close`: the same with any `agg`.
 - `buckets`: `UrpdBuckets` (required)
 
 ### `UrpdAggregation`
@@ -2497,6 +2514,12 @@ Returns: JSON `BlindbitUtxo[]`
 ### `UrpdCohort`
 
 `all | sth | lth | age_under_4m | age_under_6m | age_over_4m | age_over_6m | age_under_1h | age_1h_to_1d | age_1d_to_1w | age_1w_to_1m | age_1m_to_2m | age_2m_to_3m | age_3m_to_4m | age_4m_to_5m | age_5m_to_6m | age_6m_to_9m | age_9m_to_1y | age_1y_to_18m | age_18m_to_2y | age_2y_to_3y | age_3y_to_4y | age_4y_to_5y | age_5y_to_6y | age_6y_to_7y | age_7y_to_8y | age_8y_to_10y | age_10y_to_12y | age_12y_to_15y | age_over_15y`
+
+### `UrpdSide`
+
+- `supply`: `Bitcoin` (required) — Their supply, in BTC, the weighted one under a `weight`.
+- `realized_cap`: `Dollars` (required) — Their realized cap in USD: what they were worth when each last moved.
+- `unrealized_pnl`: `Dollars` (required) — Their unrealized P&L in USD at `close`: zero or more in profit, zero or less in loss.
 
 ### `UrpdWeight`
 

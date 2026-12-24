@@ -1,6 +1,6 @@
 use bitcoin::Amount;
 use bitview_primitives::{CentsCompact, Date};
-use bitview_api::{Urpd, UrpdAggregation, UrpdBuckets, UrpdCohort, UrpdWeight};
+use bitview_api::{Urpd, UrpdAggregation, UrpdBuckets, UrpdCohort, UrpdSide, UrpdWeight};
 use bitview_primitives::{Bitcoin, BlockHash, Cents, CentsSats, CentsSigned, Dollars, Height, Sats};
 
 use crate::{Result, api::json};
@@ -13,7 +13,7 @@ struct Bucket {
     unrealized_pnl: i64,
 }
 
-/// What a URPD response echoes about the distribution [`Self::build`] buckets.
+/// What a URPD response says beside the buckets [`Self::build`] makes.
 pub(super) struct UrpdHeader {
     pub(super) cohort: UrpdCohort,
     pub(super) height: Height,
@@ -22,6 +22,8 @@ pub(super) struct UrpdHeader {
     pub(super) weight: UrpdWeight,
     pub(super) aggregation: UrpdAggregation,
     pub(super) close: Cents,
+    pub(super) in_profit: UrpdSide,
+    pub(super) in_loss: UrpdSide,
 }
 
 impl UrpdHeader {
@@ -86,7 +88,7 @@ impl UrpdHeader {
         if let Some(last) = current {
             finish(last);
         }
-        let mut body = Vec::with_capacity(512 + 48 * buckets.len());
+        let mut body = Vec::with_capacity(768 + 48 * buckets.len());
         json::open(&mut body, self.height, &self.hash, &self.date)?;
         json::field(&mut body, "cohort", &self.cohort)?;
         json::field(&mut body, "weight", &self.weight)?;
@@ -95,6 +97,8 @@ impl UrpdHeader {
         json::append(&mut body, close.inner(), json::decimal::<2>);
         json::key(&mut body, "supply");
         json::append(&mut body, total, json::decimal::<8>);
+        json::field(&mut body, "in_profit", &self.in_profit)?;
+        json::field(&mut body, "in_loss", &self.in_loss)?;
         body.extend_from_slice(b",\"buckets\":{\"price\":");
         json::append_array(&mut body, &buckets, |out, b| json::decimal::<2>(out, 0, b.price));
         json::key(&mut body, "supply");
@@ -118,6 +122,8 @@ impl UrpdHeader {
                 aggregation: self.aggregation,
                 close: Dollars::from(close),
                 supply: Bitcoin::from(Sats::new(total)),
+                in_profit: self.in_profit,
+                in_loss: self.in_loss,
                 buckets: UrpdBuckets {
                     price: buckets.iter().map(|b| Dollars::from(Cents::new(b.price))).collect(),
                     supply: buckets.iter().map(|b| Bitcoin::from(Sats::new(b.supply))).collect(),

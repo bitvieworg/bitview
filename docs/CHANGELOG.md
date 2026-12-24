@@ -15,9 +15,15 @@ All notable changes to Bitview will be documented in this file.
 - `vecdb`: `AnyExportableVec::read_f64` and `BoundedVec::read_f64` answer a `Result`, an error when the column ends early.
   `WritableVec::reset_unsaved` is gone, which nothing in Bitview called any more.
 - `bitview_plugin_utxo_set`: `UrpdConsumer::new` takes the `UpdateContext`, no longer its `Exit`.
+- `bitview_api`: `Urpd` gains two required fields, `in_profit` and `in_loss` (`UrpdSide`). `bitview_plugin_cointime` and
+  `bitview_plugin_coinflow`: `Vecs::urpd_weight` returns a `BoundedRatio` (was `f64`). `bitview_query`: with `full-api`, a
+  composition also needs `HasHolders`, new in `bitview_plugin_holders`.
 
 ### Website
 
+- Miners: the list and a pool's own page say one figure for the fees a pool missed, the past month's blocks added up.
+  The list averaged each block's percentage and the pool's page added up its last 100 blocks: OCEAN read 12.4% short in
+  one and 7.5% in the other over the same 73 audited blocks, and reads 7.5% in both.
 - Mempool is a new page (`/mempool/`): what sending bitcoin costs right now and how long it takes, over every waiting
   payment as one line. Drag your place along it to see another fee's price and time, copy the fee for your wallet, or
   paste a payment's id or an address to see where it stands. Below, the next seven blocks' payments one by one. Home's
@@ -28,6 +34,27 @@ All notable changes to Bitview will be documented in this file.
 
 ### API
 
+- `/api/urpd/{cohort}/{point}` says what the coins hold in profit and in loss: `in_profit` and `in_loss`, each with
+  `supply`, `realized_cap` and `unrealized_pnl`, split at the exact price and the same with any `agg`. They equal the
+  series wherever one exists, and with a `weight` they also answer for a single age, which has none. Read the split
+  there, not from the buckets, whose prices are rounded.
+- A block names its pool as it was called on that day, so an old block may show another name than on mempool.space, which
+  gives today's: `extras.pool.name` of block 588,493 (4 August 2019) is `BTC.com` here and `CloverPool` there. `slug` and
+  `id` are the same on all of a pool's blocks: match on `id`, which no change of name moves.
+  - Four pools changed the text in their blocks with their name, and keep the old name up to the last block signed with it:
+    `BTCChina` before `BTCC` (374,859), `HaoBTC` before `Bixin` (463,566), `Buffett` before `Lubian.com` (629,649) and
+    `Lucky pool` before `GDPool` (905,542).
+  - Two kept their old text, and keep the old name up to the day they announced the new one: `Slush Pool` before
+    `Braiins Pool` (13 September 2022, after block 753,865) and `BTC.com` before `CloverPool` (23 September 2024, after
+    862,442).
+  - `/api/v1/mining/pools` lists these in `former_names`, with the date and address of an announcement. Answers about a
+    period say today's name.
+  - Calendar, Ledger, Miners, Explorer and the home page follow. The MCP server's `search` and Miners' list find a pool by
+    a name it had.
+- A pool in `/api/v1/mining/pools/{time_period}` gains `auditedBlocks`, `auditedFees` and `auditedExpectedFees`: how many of
+  its blocks this server holds an audit of, what they held in fees, and what its node expected of them. The last two give
+  the share of the money a pool missed; `avgFeeDelta`, unchanged, averages each block's percentage, so a block with few
+  fees weighs as much as one with many.
 - Addresses gone since v0.13.0 answer again where today's answer has the form theirs had: `/api/metric/{metric}` with its
   `/{index}`, `/data`, `/latest`, `/len` and `/version`; `/api/metrics` with its `/count`, `/list` and `/search`;
   `/api/vecs/{index}-to-{series}`; `/api/metrics/bulk` and `/api/vecs/query` for one series, or for several as CSV. They
@@ -93,6 +120,32 @@ All notable changes to Bitview will be documented in this file.
 - Before a long step that logged nothing until its end, the log says what is computed and for how many blocks ("Ages:
   computing 981262 blocks"): on a first sync, and on a start that computes something again after an upgrade. The longest
   silent one, Silent payments, took 12 minutes on a laptop. A normal update adds no line.
+- `tx_effective_fee_rate_low_estimate`, and with it `feeRange[0]` on the block routes and `avgFee_0` in the block fee
+  rates, leaves free transactions out: one of them over 1% of a block's vsize, a pool's own payout, made it 0. Block
+  980112 goes from 0 to 0.152 sat/vB. It is 0 only when nobody paid: 3 of the last 52,560 blocks, was 377. The other
+  fee statistics, by block and by period, count free transactions as before. The first start after the upgrade works out
+  the fee statistics and the stored block rows again, about a minute and a half on an M6.
+- After a reorg, a stop during the next update could leave the replaced block's rows in the series for good: they were cut
+  in memory, and the next start no longer knew to work them out again. On a test chain 266 of 115,760 series reads were
+  wrong, one showing 300 BTC moved in a block that moved none.
+- While a reorg replaces blocks, a page of a transaction kind, an address prefix, a block by timestamp, a pool's blocks,
+  the oracle's payments and a price in the past answer 503 (`state_updating`, ask again) where they gave fewer rows, or
+  "not found", as if that were the whole truth.
+- `/api/tx/{txid}/merkle-proof` and `/merkleblock-proof`, asked for while their block is being replaced, answer from the
+  chain the transaction was found in, where they could say it doesn't exist.
+- `coinbaseAddresses` on the block routes lists each payout address once, in output order: an address paid by two outputs
+  that aren't neighbours came twice.
+- The pools' hash rates over time (`/api/v1/mining/hashrate/pools`, `/api/v1/mining/pool/{slug}/hashrate`) share out the
+  network's rate over the same week as the blocks they count. They took its last day's, up to 22% off with that day's
+  luck: over 26 weeks the mean distance from the week's own work falls from 7.4% to 0.1%.
+- `/api/v1/cpfp/{txid}` lists a confirmed transaction's ancestors in the order it had in the mempool, and no longer in the
+  block's.
+- A P2SH input that pushes no redeem script has no `inner_redeemscript_asm`, as on mempool.space: it had an empty one.
+- `/api/deployments` is empty on testnet, signet and regtest: it gave mainnet's soft forks, with heights and thresholds
+  that aren't theirs.
+- Trail showed a wrong share in profit and in loss for a single age of coins weighted by awake or mobile coins: it added up
+  prices rounded to four significant digits. On 2026-12-20, 41.9% of the awake coins under an hour old read as in loss,
+  where 19.5% were. It now shows the server's exact split in every view, without a second request for the day shown.
 
 ## [v2026.12.3](https://github.com/bitvieworg/bitview/releases/tag/v2026.12.3) - 2026-12-24
 

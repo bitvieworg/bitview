@@ -5,7 +5,7 @@ use bitview_api::AddressHashPrefixMatches;
 use bitview_primitives::Address;
 use bitview_api::AddressOutputType;
 
-use crate::{Error, Query, Result};
+use crate::{Error, Query, Result, check_bound};
 
 const ADDR_HASH_PREFIX_MATCH_LIMIT: usize = 100;
 
@@ -26,6 +26,7 @@ impl Query {
 
         for record in stores.addr_hash_range(addr_type, prefix.range)? {
             let (_, type_index) = record?;
+            check_bound(&pin, type_index, safe_type_index)?;
             if type_index >= safe_type_index {
                 continue;
             }

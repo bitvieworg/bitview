@@ -8,9 +8,14 @@ use crate::Vecs;
 
 impl<M: StorageMode> Vecs<M> {
     /// Per-block URPD weight from the age range's lifetime mobility.
-    pub fn urpd_weight(&self, age: AgeRangeId, height: Height, supply: Sats) -> Option<f64> {
+    pub fn urpd_weight(
+        &self,
+        age: AgeRangeId,
+        height: Height,
+        supply: Sats,
+    ) -> Option<BoundedRatio> {
         let sources = self.age_ranges.urpd_weight_sources();
-        resolve_cohort_weight(age.select(&sources).collect_one(height), supply).map(f64::from)
+        resolve_cohort_weight(age.select(&sources).collect_one(height), supply)
     }
 
     /// All-supply mobile in-loss share (its rounded sats in loss over its rounded supply), for models

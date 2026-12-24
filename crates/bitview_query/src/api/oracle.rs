@@ -95,8 +95,9 @@ impl Query {
             ));
         }
         let pin = self.pin_safe_lengths()?;
-        check_bound(&pin, start, pin.lengths().height.to_usize())?;
-        let end = (start + ORACLE_PAYMENTS_CHUNK).min(self.histogram_bound(&pin.lengths()));
+        let end = start + ORACLE_PAYMENTS_CHUNK;
+        check_bound(&pin, end - 1, pin.lengths().height.to_usize())?;
+        let end = end.min(self.histogram_bound(&pin.lengths()));
         if end <= start {
             return Err(Error::NotFound(format!(
                 "no oracle payments from height {start} yet"

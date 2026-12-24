@@ -21,7 +21,7 @@ use bitview_error::Result;
 use bitview_primitives::{Cents, Height, Version};
 use vecdb::{Database, ReadableBoxedVec, Rw, StorageMode};
 
-use super::{CohortCostBasis, ShareTotals, StoredUtxos};
+use super::{CohortCostBasis, ShareTotals, SplitColumns, StoredUtxos, holding::StoredSide};
 use crate::state::{SplitCohortState, RealizedOps};
 
 #[derive(Traversable)]
@@ -33,6 +33,17 @@ pub struct CreationCohort<M: StorageMode = Rw> {
     pub realized: CreationRealized<M>,
     pub unrealized: CreationUnrealized<M>,
     cost_basis: CohortCostBasis<M>,
+}
+
+impl<M: StorageMode> CreationCohort<M> {
+    pub fn split(&self) -> SplitColumns<'_, M> {
+        SplitColumns {
+            supplies: [&self.supply.total.stored, &self.supply.in_profit.stored],
+            stored: StoredSide::Profit,
+            capitals: [&self.capital.in_profit.stored, &self.capital.in_loss.stored],
+            unrealized: [&self.unrealized.profit.stored, &self.unrealized.loss.stored],
+        }
+    }
 }
 
 impl CreationCohort {

@@ -244,14 +244,13 @@ impl Query {
     }
 
     /// The JSON of a confirmed transaction whose `.blk` bytes resolving it read and verified:
-    /// its inputs, prevouts and status read under `pin`.
+    /// its inputs, prevouts and status read under its pin.
     pub(crate) fn confirmed_tx_json(
         &self,
         tx: ResolvedConfirmedTx,
         bytes: Vec<u8>,
-        pin: SafeLengths,
     ) -> Result<Vec<u8>> {
-        let (txid, tx_index, height, _) = tx.parts();
+        let ResolvedConfirmedTx { pin, txid, index: tx_index, height, .. } = tx;
         let pin = self.read_pin(pin);
         let (batch, statuses) = self.load_confirmed_txs(
             &[tx_index],
