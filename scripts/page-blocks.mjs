@@ -382,7 +382,7 @@ const GAIN_LOSS = {
   "--gain": "light-dark(#3c975d, #82c991)",
   "--loss": "light-dark(#a82a25, #cc473d)",
   // Words on the page's ground.
-  "--gain-ink": "light-dark(#1f7543, #82c991)",
+  "--gain-ink": "light-dark(#146e3c, #82c991)",
   "--loss-ink": "light-dark(#a82a25, #f27f6d)",
 };
 /** A block of the shared values that the page's style or script names and doesn't give a value of its own, null if none.

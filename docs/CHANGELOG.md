@@ -121,6 +121,9 @@ All notable changes to Bitview will be documented in this file.
 - Oops, a new page (`/oops/`): the largest fees ever paid in bitcoin, as receipts as long as the fee, with how it happens
   and the last time it did. Below it, all 205 fees of 1 bitcoin or more that were larger than what they sent, by size or
   by year, each opening in Explorer.
+- Gain and loss, a new page (`/gain-loss/`): what all bitcoin sent in a day had gained and lost since it last moved, as a
+  green hill and a red pit, with a usual day's drawn into them. Open any day since 2010, see which years lost more than
+  they gained, and what one bitcoin of your own would gain or lose now.
 - Studio and the other pages with a chart load 4 kB less: a texture no chart drew any more came with each.
 - On Studio's price axis, the values of drawn lines, of levels and of a profile's shares no longer cover those of the
   chart's lines: all stand in one stack. The line you drag or select keeps its value at its exact height.
