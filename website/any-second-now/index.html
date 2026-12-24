@@ -1,0 +1,451 @@
+<!doctype html>
+<!-- (data-drawing until the waits are read or can't be: shots wait on it, and the reader's place is kept till then.) -->
+<html lang="en" data-drawing>
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
+    <meta name="routes" content="listed" />
+    <!-- (What the server writes for each address, the page's and each section's, from page-info.json.gz, which scripts/home.mjs writes from these and the page's headings.) -->
+    <!-- page-info-head -->
+    <title>Any second now · Bitview</title>
+    <meta name="description" content="How long until the next Bitcoin block, and why waiting doesn’t bring it closer." />
+    <link rel="canonical" href="https://bitview.space/any-second-now/" />
+    <meta property="og:url" content="https://bitview.space/any-second-now/" />
+    <meta property="og:title" content="Any second now · Bitview" />
+    <meta property="og:description" content="How long until the next Bitcoin block, and why waiting doesn’t bring it closer." />
+    <!-- /page-info-head -->
+    <meta name="color-scheme" content="light dark" />
+    <meta name="theme-color" media="(prefers-color-scheme: light)" content="#dfe3e8" />
+    <meta name="theme-color" media="(prefers-color-scheme: dark)" content="#0d0e12" />
+    <meta property="og:type" content="website" />
+    <meta property="og:site_name" content="Bitview" />
+    <meta property="og:image" content="https://bitview.space/assets/cards/any-second-now.jpg" />
+    <meta property="og:image:width" content="1200" />
+    <meta property="og:image:height" content="630" />
+    <meta property="og:image:type" content="image/jpeg" />
+    <meta property="og:image:alt" content="A round timer. From its middle, rays of light show when the next block could come: most of them soon, a few much later" />
+    <meta name="twitter:card" content="summary_large_image" />
+    <!-- (No launch tag: with it comes the manifest, and a clock added to the Home Screen from here would open the front page.) -->
+    <meta name="apple-mobile-web-app-capable" content="yes" />
+    <meta name="apple-mobile-web-app-title" content="Any second now" />
+    <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent" />
+    <link rel="icon" type="image/svg+xml" href="/assets/favicon/favicon.svg" />
+    <link rel="preload" href="/assets/fonts/Jost-600.any-second-now.woff2" as="font" type="font/woff2" crossorigin />
+    <link rel="preload" href="/assets/fonts/Jost-500.any-second-now.woff2" as="font" type="font/woff2" crossorigin />
+    <!-- modules -->
+    <link rel="modulepreload" fetchpriority="low" href="/any-second-now/dial.js" />
+    <link rel="modulepreload" fetchpriority="low" href="/any-second-now/below.js" />
+    <link rel="modulepreload" fetchpriority="low" href="/any-second-now/waits.js" />
+    <link rel="modulepreload" fetchpriority="low" href="/modules/bitview-charts/dates.js" />
+    <link rel="modulepreload" fetchpriority="low" href="/any-second-now/draw.js" />
+    <link rel="modulepreload" fetchpriority="low" href="/any-second-now/sound.js" />
+    <link rel="modulepreload" fetchpriority="low" href="/any-second-now/more.js" />
+    <link rel="modulepreload" fetchpriority="low" href="/assets/read.js" />
+    <link rel="modulepreload" fetchpriority="low" href="/any-second-now/years.js" />
+    <link rel="modulepreload" fetchpriority="low" href="/any-second-now/pay.js" />
+    <!-- /modules -->
+    <style>
+      /* word rules */
+      svg.bitview-word {
+        display: block;
+        width: min(100% - 2 * var(--word-side, 16px), 100vw - 2 * max(env(safe-area-inset-left), env(safe-area-inset-right)));
+        height: auto;
+        margin: 48px auto calc(16px + env(safe-area-inset-bottom));
+        fill: var(--ink, currentColor);
+      }
+      html[data-drawing] .bitview-word {
+        visibility: hidden;
+      }
+      [data-card] .bitview-word {
+        display: none;
+      }
+      /* /word rules */
+      /* craft rules */
+      /* Written into every page by home.mjs: headings balance their lines and text pretties its last, so no one-word last
+         lines (zero specificity, a page's own text-wrap wins); digits are equal width, so a number that changes never
+         shifts what sits beside it (a face without equal-width digits, like Instrument Serif, can't: its box is fixed). */
+      :where(h1, h2, h3, h4, h5, h6) {
+        text-wrap: balance;
+      }
+      :where(p, li, dd, blockquote, figcaption) {
+        text-wrap: pretty;
+      }
+      html body {
+        font-variant-numeric: tabular-nums;
+      }
+      :where(button, [role="button"], [role="tab"], [role="slider"], [role="switch"], summary, select) {
+        -webkit-user-select: none;
+        user-select: none;
+      }
+      /* While a page builds (data-drawing on its root, until what it reads is drawn), the place put back on a reload or a
+         Back holds by the pixel: what lands above it a moment later would carry it down the page through scroll anchoring,
+         and the built page is laid out as the one the reader left, so the same pixel is the same place. */
+      html[data-drawing] {
+        overflow-anchor: none;
+      }
+      /* /craft rules */
+      /* fallback fonts */
+      /* Written by home.mjs from scripts/fallback-fonts.json: local faces given each web face's room while it loads, digits their own. */
+      @font-face {
+        font-family: "Jost Fallback";
+        src: local("Verdana");
+        font-weight: 500;
+        size-adjust: 86.90%;
+        ascent-override: 123.13%;
+        descent-override: 43.15%;
+        line-gap-override: 0.00%;
+      }
+      @font-face {
+        font-family: "Jost Fallback";
+        src: local("Verdana");
+        font-weight: 500;
+        unicode-range: U+30-39;
+        size-adjust: 94.38%;
+        ascent-override: 113.37%;
+        descent-override: 39.73%;
+        line-gap-override: 0.00%;
+      }
+      @font-face {
+        font-family: "Jost Fallback";
+        src: local("Verdana-Bold"), local("Verdana Bold");
+        font-weight: 600;
+        size-adjust: 80.12%;
+        ascent-override: 133.56%;
+        descent-override: 46.81%;
+        line-gap-override: 0.00%;
+      }
+      @font-face {
+        font-family: "Jost Fallback";
+        src: local("Verdana-Bold"), local("Verdana Bold");
+        font-weight: 600;
+        unicode-range: U+30-39;
+        size-adjust: 86.37%;
+        ascent-override: 123.89%;
+        descent-override: 43.42%;
+        line-gap-override: 0.00%;
+      }
+      /* /fallback fonts */
+      @font-face { font-family: Jost; src: url("/assets/fonts/Jost-500.any-second-now.woff2"); font-weight: 500; }
+      @font-face { font-family: Jost; src: url("/assets/fonts/Jost-600.any-second-now.woff2"); font-weight: 600; }
+      * { box-sizing: border-box; margin: 0; }
+      @property --ground { syntax: "<color>"; inherits: true; initial-value: #808080; }
+      @property --ink { syntax: "<color>"; inherits: true; initial-value: #808080; }
+      @property --soft { syntax: "<color>"; inherits: true; initial-value: #808080; }
+      :root { color-scheme: light dark; -webkit-text-size-adjust: 100%; --side: 22px; --word-side: var(--side); --ground: light-dark(#dfe3e8, #0d0e12); --ink: light-dark(#14161b, #f4f1e8); --soft: light-dark(#4c5460, #a9adb8); --next: #f7931a; }
+      body { background: var(--ground); color: var(--ink); font: 500 19px/1.36 Jost, "Jost Fallback", system-ui, sans-serif; font-variant-numeric: tabular-nums lining-nums; overflow-x: clip; }
+      p { text-wrap: pretty; } #so { text-wrap: balance; min-height: 3lh; max-width: 26em; }
+      button { font: inherit; color: inherit; border: 0; background: none; padding: 0; cursor: pointer; -webkit-tap-highlight-color: transparent; }
+      :focus-visible { outline: 2px solid var(--next); outline-offset: 3px; }
+      /* (A finger that rests on a drawing would have iOS select the words beside it: seen on Satoshi, on the phone alone.) */
+      canvas, body:has(canvas:active) { -webkit-user-select: none; user-select: none; -webkit-touch-callout: none; }
+      canvas { display: block; }
+      header { position: relative; z-index: 3; display: flex; flex-wrap: wrap; justify-content: space-between; align-items: center; padding: 4px var(--side) 0; font: 600 17px/1 -apple-system, system-ui, sans-serif; }
+      header button { font: 600 17px/1 Jost, "Jost Fallback", system-ui, sans-serif; }
+      #leave { min-height: 44px; padding: 0 14px; }
+      /* A part's own press, and the other one beside it. */
+      .go, .also { min-height: 50px; padding: 6px 16px; border-radius: 12px; border: 1.5px solid; font-weight: 600; }
+      .go { background: var(--ink); color: var(--ground); border-color: var(--ink); }
+      a.also { display: inline-flex; align-items: center; color: var(--ink); text-decoration: none; }
+      header a { display: inline-flex; gap: 8px; align-items: center; height: 48px; color: inherit; text-decoration: none; }
+      header img { width: 20px; }
+      .first { position: relative; min-height: 100svh; display: flex; flex-direction: column; }
+      #dial { width: 100%; touch-action: pan-y; height: min(108vw, 56svh); margin-top: -12px; }
+      .words { padding: 0 var(--side) 12px; margin-top: auto; }
+      h1 span { display: block; font-size: min(5.4vw, 27px); line-height: 1.24; letter-spacing: -.005em; text-wrap: balance; padding-bottom: .4em; }
+      h1 b { font-weight: inherit; }
+      h1 { font-size: min(11.6vw, 70px); padding-bottom: .14em; line-height: 1.02; font-weight: 600; letter-spacing: -.02em; }
+      .act { padding-top: 10px; display: flex; flex-wrap: wrap; gap: 10px 12px; font-size: min(1em, 4.5vw); align-items: center; }
+      #back, [hidden] { display: none; }
+      #back.on { display: block; }
+      #back.on + #ring { display: none; }
+      body:not(.known) :is(section:not(.first), footer) { display: none; }
+      /* An open phone upright, a tablet: the clock takes what the words leave. */
+      @media (min-width: 560px) {
+        :root { --side: 32px; }
+        #dial { height: min(100vw, 100svh - 350px); }
+        h1 { font-size: 64px; } h1 span { font-size: 25px; } #so { min-height: 2lh; } .act { padding-top: 36px; }
+      }
+      @media (min-width: 740px) and (min-height: 1000px) {
+        :root { --side: 48px; }
+        #dial { height: min(100vw, 100svh - 440px); }
+        .words { font-size: 24px; padding-bottom: 40px; } h1 { font-size: min(11vw, 96px); } h1 span { font-size: 34px; }
+      }
+      /* On its side, a computer: the clock as high as the screen, the words beside it. */
+      @media (min-aspect-ratio: 5/4) {
+        header { position: absolute; inset: 0 0 auto; }
+        .first { flex-direction: row; align-items: center; padding-inline: env(safe-area-inset-left) env(safe-area-inset-right); }
+        #dial { width: min(100svh, 56vw); height: 100svh; align-self: start; margin: 0; flex: none; }
+        .words { margin: 0; flex: 1; padding: 2.6em var(--side) 0 0; font-size: clamp(19px, 1.45vw, 30px); } #so { min-height: 3lh; }
+        .act { padding-top: 10px; } h1 { font-size: min(5.4vw, 122px); } h1 span { font-size: min(2.3vw, 50px); }
+      }
+      /* (Its words begin where the words of every part below do.) */
+      @media (min-aspect-ratio: 5/4) and (min-width: 900px) { #dial { width: calc(50vw + 32px); } }
+      /* A small phone on its side. */
+      @media (min-aspect-ratio: 5/4) and (max-width: 700px) {
+        #dial { width: 50vw; } .words { font-size: 17px; padding: 2.6em 16px 0 0; }
+        h1 { font-size: 4.9vw; } h1 span { font-size: 15px; }
+      }
+
+      /* The parts below: words, picture, what it comes to. */
+      section:not(.first) { padding: 68px var(--side) 0; max-width: 1120px; margin-inline: auto; }
+      h2 { font-size: min(9.4vw, 46px); line-height: 1.06; font-weight: 600; letter-spacing: -.02em; text-wrap: balance; margin-bottom: 14px; }
+      .picture { margin: 26px 0 20px; }
+      .picture > canvas { width: 100%; }
+      .press { display: flex; flex-wrap: wrap; gap: 12px; margin-top: 16px; font-size: min(1em, 4.5vw); }
+      #key { min-height: 4lh; } #fan { height: 220px; }
+      #die { height: 250px; touch-action: manipulation; cursor: pointer; }
+      #day { height: min(100vw - 2 * var(--side), 480px); touch-action: manipulation; cursor: pointer; }
+      #tries, #threw, #read { min-height: 2lh; }
+      #ages { height: 440px; } #lamps { height: 262px; } #tracks { height: 372px; } #hill { height: 330px; }
+      #heaps { height: 340px; touch-action: pan-y; cursor: pointer; }
+      #lit { min-height: 3lh; } #heap, #since { min-height: 2lh; }
+      #queue { height: 324px; } #place { min-height: 4lh; } #your-payment .after p + p { margin-top: 12px; } #your-payment .after a { margin-top: 18px; }
+      #your-payment label { display: block; margin-top: 14px; } #paid { font-weight: 600; } #sats { display: block; }
+      #fee { appearance: none; display: block; width: 100%; height: 48px; margin: 0; background: linear-gradient(var(--soft) 0 0) center / 100% 3px no-repeat; touch-action: pan-y; cursor: pointer; }
+      #fee::-webkit-slider-thumb { appearance: none; width: 30px; height: 30px; border-radius: 50%; border: 0; background: var(--ink); }
+      #fee::-moz-range-thumb { width: 30px; height: 30px; border-radius: 50%; border: 0; background: var(--ink); }
+      #year { width: 100%; margin: 26px 0 12px; height: 300px; touch-action: pan-y; cursor: pointer; }
+      /* What comes next starts below the strip under Safari's floating bar, where it would be cut: 91 px of page on the test iPhone, though it says 40 (100lvh - 100svh). */
+      section.first + section { padding-top: 108px; }
+      footer { padding: 68px var(--side) 40px; max-width: 1120px; margin-inline: auto; }
+      footer p { max-width: 40em; font-size: 17px; } footer p + p { margin-top: 12px; } footer b { font-weight: 600; } footer .also { margin-top: 24px; }
+
+      /* Heard, not seen (a screen reader's). */
+      #heard { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); }
+
+      /* The clock alone. */
+      #out, #note { display: none; }
+      .alone :is(#leave, .words, header a, section:not(.first), footer) { display: none; }
+      .alone { --ground: light-dark(#dfe3e8, #000); overflow: hidden; }
+      .alone.night { --ground: #000; }
+      .alone .first { height: 100svh; }
+      .alone #dial { position: fixed; inset: 0; width: 100%; height: 100%; margin: 0; transition: opacity .8s; }
+      .alone.night #dial { opacity: .3; }
+      .alone #out { display: block; min-height: 48px; margin: 0 -12px; padding: 0 12px; transition: opacity .4s; }
+      .alone #note { display: block; position: fixed; inset: auto var(--side) 24px; text-align: center; transition: opacity .4s; }
+      .hush :is(#out, #note) { opacity: 0; } .hush { cursor: none; }
+
+      @media (min-width: 900px) {
+        :root { --side: 40px; }
+        section:not(.first, #when-it-takes-an-hour) { display: grid; grid-template: "picture text" auto "picture after" 1fr / 1fr 1fr; column-gap: 64px; }
+        section:not(.first, #when-it-takes-an-hour) .text { grid-area: text; padding-top: 20px; } section:not(.first) .picture { grid-area: picture; margin: 0; } section:not(.first) .after { grid-area: after; padding-top: 16px; }
+        h2 { font-size: 44px; } #when-it-takes-an-hour .text { max-width: 560px; }
+      }
+      @media (min-aspect-ratio: 5/4) { .alone #note { right: auto; width: 170px; text-align: left; } }
+
+      .alone .bitview-word { display: none; }
+
+      /* Its share card (scripts/home.mjs sets data-card): its name and its words at the left, the timer at the right. */
+      [data-card] {
+        --card: own;
+        :is(header, .act, #so), section:not(.first), footer { display: none; }
+        .first { flex-direction: row-reverse; min-height: 0; height: 630px; }
+        #dial { width: 600px; height: 560px; margin-top: 62px; } /* (clear of Bitview's mark, top right) */
+        .words { align-self: start; padding: 72px 0 0 60px; }
+        h1 { font-size: 64px; } h1 span { font-size: 34px; }
+        h1::before { content: "Any second now"; display: block; margin-bottom: 24px; font-size: 88px; }
+      }
+    </style>
+    <noscript><style>#dial, .act, #leave { display: none; } .words { margin: 32px 0 0; }</style></noscript>
+    <!-- place -->
+    <script>
+      // Written into the page by home.mjs. The page puts the reader's place back itself, kept for each history entry as a
+      // scroll ends and as the page is hidden. While it builds it holds that place (else the section its address names) on
+      // each change of its size, until the reader moves or the page, built, has stood still.
+      {
+        // (Storage refused, as Chromium does when site data is blocked: the place is kept in the entry's own state, and the
+        // browser's own restore stays on beside the hold, for a Back WebKit gives no state at first.)
+        let store;
+        try { store = sessionStorage; history.scrollRestoration = "manual"; } catch {}
+        const root = document.documentElement, building = () => root.hasAttribute("data-drawing"), nav = window.navigation;
+        const newKey = () => String(Math.random()), keyInState = !store || !nav;
+        // The page's sections, in its order, each at base + its name + "/" (home.mjs reads them from the page), and the
+        // names they had once, by the old one ("" for the page itself).
+        const base = "/any-second-now/", names = ["your-payment","was-it-ever-stuck","six-blocks","now-or-in-an-hour","waiting-brings-it-no-closer","one-chance-a-second","why-it-feels-long","when-it-takes-an-hour","no-two-hours-alike","why-ten-minutes","how-its-counted"], were = new Map([]), ownHash = false;
+        // A hash the page doesn't own leaves the address while the page is still read, before the browser would scroll to
+        // it on its own: one naming a section, or a name a section had (a link from before sections had addresses), for
+        // the section's address; any other for the address alone, the page then going to the point it named itself.
+        // (Compared as written: a name is lowercase words, which no escape spells.)
+        const hashed = ownHash ? "" : location.hash.slice(1), was = names.includes(hashed) ? hashed : were.get(hashed);
+        let point;
+        if (hashed) {
+          if (was === undefined) point = hashed;
+          history.replaceState(history.state, "", (was === undefined ? location.pathname : base + (was && was + "/")) + location.search);
+        }
+        // The section the address names, if one; and what the page goes to with no place kept: the point, else that section.
+        const addressed = () => names.find((name) => location.pathname === base + name + "/"), named = () => point ?? addressed();
+        const entryKey = () => (!keyInState && nav.currentEntry?.key) || history.state?.placeKey || (history.replaceState({ ...history.state, placeKey: newKey() }, ""), history.state.placeKey);
+        // (The entry last arrived at, not the one current when hidden: WebKit hides a page a Back leaves with the next one current.)
+        let key = entryKey(), heldAt, holding, quiet;
+        const kept = () => { const n = store ? store.getItem("place " + key) : history.state?.place; return n == null ? undefined : +n; };
+        const keep = (top) => (store ? store.setItem("place " + key, top) : history.state?.place === top || history.replaceState({ ...history.state, place: top }, ""));
+        const target = () => document.querySelector(":target") ?? (named() && document.getElementById(named()));
+        const aim = () => (heldAt === undefined ? target()?.scrollIntoView({ behavior: "instant" }) : scrollTo({ top: heldAt, behavior: "instant" }));
+        const release = () => { holding?.abort(); holding = undefined; sized.disconnect(); clearTimeout(quiet); };
+        // (Let go once built and a second at its place with no change of size, or 30 s short of it: a read that's slow.)
+        const settle = () => { clearTimeout(quiet); quiet = setTimeout(() => (building() ? settle() : release()), heldAt === undefined || Math.abs(scrollY - heldAt) < 1 ? 1000 : 30_000); };
+        const sized = new ResizeObserver(() => (aim(), settle()));
+        const hold = (at) => {
+          release();
+          heldAt = at;
+          if (at === undefined && !location.hash && !named()) return;
+          holding = new AbortController();
+          for (const type of ["wheel", "touchstart", "keydown", "pointerdown"]) addEventListener(type, release, { passive: true, signal: holding.signal });
+          sized.observe(root);
+        };
+        // (A link to the address the page has, or to the section it names already, replaces its entry and keeps its key and
+        // state: the place kept is the replaced one's.)
+        const forget = () => (store ? store.removeItem("place " + key) : history.replaceState({ ...history.state, place: undefined }, ""));
+        if (nav?.activation?.navigationType === "replace") forget();
+        hold(kept());
+        // An entry arrived at, by a step or a link of the page's own (popstate is fired for both): its place, else its section,
+        // else its top (nothing kept: it was never scrolled). Held while the page builds; else put back once, in the frame after
+        // its listeners drew it, as the browser would, so a page's own frame after that still wins (choice.js).
+        addEventListener("popstate", () => {
+          // (The same key: a replace, as above. A step always arrives at another entry, and the point was the first one's.)
+          const left = key;
+          point = undefined;
+          key = entryKey();
+          if (key === left) forget();
+          const at = kept() ?? (location.hash || addressed() ? undefined : 0);
+          if (building()) return hold(at);
+          heldAt = at;
+          requestAnimationFrame(aim);
+        });
+        // (Shown again from the back-forward cache: held too, so the scroll end iOS fires then, reading 0 for a moment, keeps nothing.)
+        addEventListener("pageshow", (event) => event.persisted && hold(kept()));
+        // (Not while it holds: what it holds is the place. Nor hidden while it builds: WebKit hides it after failing its cancelled
+        // reads; nor, storage refused, into the next entry's state, current in WebKit's hide above.)
+        // The address follows the section read, as a scroll ends: the first whose top sits at its scroll-margin-top (within
+        // 1 px), where a link or a scroll to it lands it (a short one leaves the next heading in the top third); else the
+        // last whose heading is in the window's top third or above (at the page's end, anywhere in the window: a short last
+        // section's never reaches the top third); else the page's own, above the first. Its limit: a section the page ends
+        // before it reaches its margin is named by the second rule, so a link to it can show one below. A section not shown
+        // (hidden, so no box) is none. Written only when it changes (Safari limits how often), into the same entry: its key
+        // and state, so its kept place, stay.
+        const follow = () => {
+          const line = scrollY + innerHeight < root.scrollHeight - 1 ? innerHeight / 3 : innerHeight;
+          let at = base;
+          for (const name of names) {
+            const element = document.getElementById(name), top = element?.getClientRects()[0]?.top;
+            if (top > line) break;
+            if (top === undefined) continue;
+            at = base + name + "/";
+            // (Its style read only from the window's top down: a section above it can't sit at a margin of 0 or more, and
+            // reading every one took follow() 1.3 to 1.7 times as long.)
+            if (top >= -1 && Math.abs(top - parseFloat(getComputedStyle(element).scrollMarginTop)) <= 1) break;
+          }
+          if (at !== location.pathname) history.replaceState(history.state, "", at + location.search);
+        };
+        addEventListener("scrollend", () => holding || (keep(scrollY), names.length && follow()));
+        document.addEventListener("visibilitychange", () => document.hidden && !holding && !building() && (store || history.state?.placeKey === key) && keep(scrollY));
+        // A link to one of the page's sections, or to the page, from the page: a step within it, as a hash link's was, with
+        // no load; to the address it has, no step. A link to a point in it that's no section (#id) is the browser's, its
+        // hash then taken off the address, unless the page owns it.
+        addEventListener("click", (event) => {
+          const link = event.target.closest?.("a[href]");
+          if (!names.length || !link || event.defaultPrevented || event.button || event.metaKey || event.ctrlKey || event.shiftKey || event.altKey || ![null, "", "_self"].includes(link.getAttribute("target"))) return;
+          // (Its attributes: an SVG link's href and target are no strings.)
+          const url = new URL(link.getAttribute("href"), location.href), name = names.find((name) => url.pathname === base + name + "/");
+          if (url.origin !== location.origin || url.search !== location.search || url.hash || (url.pathname !== base && !name)) return;
+          event.preventDefault();
+          const section = name && document.getElementById(name);
+          if (url.pathname !== location.pathname) window.entryPlace.start(url.pathname + url.search, section ? Math.round(section.getBoundingClientRect().top + scrollY) : 0);
+          section ? section.scrollIntoView() : scrollTo({ top: 0 });
+        });
+        addEventListener("hashchange", () => ownHash || history.replaceState(history.state, "", location.pathname + location.search));
+        window.entryPlace = {
+          // An entry the page makes (at url, else the address it has) that starts at the place top, pushed, or with replace the
+          // current one, its state kept, and state added.
+          start(url, top, { replace = false, state = {} } = {}) {
+            // (The entry left keeps where the reader is: a scroll stopped by the page's end can end with no scrollend.)
+            if (!replace && !holding) keep(scrollY);
+            release();
+            // (Storage refused, the place goes in the state the one write makes.)
+            history[replace ? "replaceState" : "pushState"]({ ...(replace && history.state), ...state, ...(keyInState && !replace && { placeKey: newKey() }), ...(!store && { place: top }) }, "", url);
+            key = entryKey();
+            store?.setItem("place " + key, top);
+          },
+          // A step Back to a view the page draws again, called from its popstate listener: the page is building again, held at
+          // the entry's place as on a first build until the page takes data-drawing off. The place, 0 for an entry never
+          // scrolled, or undefined for the section its address names.
+          back() {
+            hold(heldAt);
+            if (heldAt !== undefined) root.setAttribute("data-drawing", "");
+            return heldAt;
+          },
+        };
+      }
+    </script>
+    <!-- /place -->
+  </head>
+  <body>
+<main>
+<section class="first">
+<header><a href="/"><img src="/assets/logo/logo.svg" alt="" />Bitview</a><button id="out">‹ Back</button></header>
+<canvas id="dial" role="img" aria-label="A timer"></canvas>
+<p id="note" role="status"></p><p id="heard" role="status"></p>
+<div class="words">
+<h1><span id="lead">However long you’ve waited for a Bitcoin block, it’s</span> <b id="big">10 more minutes</b></h1>
+<p id="so">on average. It could also come any second now.</p>
+<div class="act"><button id="back" class="go">Back to now</button><button id="ring" class="go">Ring when it comes</button><button id="more" class="also">Wait longer</button></div>
+</div>
+</section>
+<section id="your-payment" hidden>
+<div class="text"><h2>And your payment?</h2><p id="queued"></p></div>
+<div class="picture"><canvas id="queue" role="img" aria-label="The payments that wait, block by block, highest fees first. The large dot is yours"></canvas>
+<label for="fee">Slide to the fee you paid: <b id="paid"></b><span id="sats"></span></label><input id="fee" type="range" min="0" max="1000" step="any" /></div>
+<div class="after"><p id="place"></p><p>Too low a fee doesn’t lose the money. The payment waits for room, and many wallets can raise its fee. If it never gets in, the money is still yours.</p><p>Your wallet shows a transaction ID, or txid. The Explorer finds your payment by it.</p><a class="also" href="/explorer/">Find your payment</a></div>
+</section>
+<section id="was-it-ever-stuck">
+<div class="text"><h2>Was it ever stuck?</h2><p></p></div>
+<div class="picture"><canvas id="ages" role="img" aria-label="The longest wait of each year since 2009"></canvas></div>
+<p class="after" id="since"></p>
+</section>
+<section id="six-blocks">
+<div class="text"><h2>If you wait for six</h2><p>Whoever wants to be very sure of a payment waits for six blocks. That’s an hour on average, and luck decides the rest. Here are twelve real ones, each from a moment picked by chance.</p></div>
+<div class="picture"><canvas id="tracks" role="img" aria-label="Twelve waits for six blocks, side by side"></canvas><div class="press"><button id="others" class="go">Twelve others</button></div></div>
+<p class="after" id="span"></p>
+</section>
+<section id="now-or-in-an-hour">
+<div class="text"><h2>Any second now, or in an hour</h2><p id="key"></p></div>
+<div class="picture"><canvas id="fan" role="img" aria-label="The timer’s rays side by side, over the minutes from now: crowded at first, then fewer and fewer"></canvas><div class="press"><button id="leave" class="also">Leave it on as a clock</button></div></div>
+</section>
+<section id="waiting-brings-it-no-closer">
+<div class="text"><h2>Waiting doesn’t bring it closer</h2>
+<p id="threw">Nine throws, no six. Is one due? No: each throw has one chance in six.</p></div>
+<div class="picture"><canvas id="die" role="img" aria-label="A die, and the throws before it"></canvas><div class="press"><button id="throw" class="go">Throw it</button></div></div>
+<p class="after" id="same"></p>
+</section>
+<section id="one-chance-a-second">
+<div class="text"><h2>One chance in <span id="odds">600</span></h2><p>Every second, one of these lamps lights up, whichever chance picks. If it’s the orange one, that’s a block. This is all that Bitcoin’s waiting is.</p></div>
+<div class="picture"><canvas id="lamps" role="img" aria-label="Several hundred lamps, one of them orange. Each second another one lights up"></canvas><div class="press"><button id="fast" class="go">Faster</button></div></div>
+<p class="after" id="lit"></p>
+</section>
+<section id="why-it-feels-long">
+<div class="text"><h2>Why the wait feels long</h2><p id="walk"></p></div>
+<div class="picture"><canvas id="day" role="img" aria-label="Yesterday as a ring, each wait an arc as long as it lasted"></canvas><div class="press"><button id="in" class="go">A random moment</button><button id="listen" class="also">Hear the day</button></div></div>
+<p class="after" id="tries"></p>
+</section>
+<section id="when-it-takes-an-hour">
+<div class="text"><h2>When it&nbsp;takes an&nbsp;hour</h2><p id="hours"></p></div>
+<canvas id="year" tabindex="0" role="slider" aria-label="The past year’s waits of an hour and more" aria-valuetext=""></canvas>
+<p class="after" id="read"></p>
+</section>
+<section id="no-two-hours-alike">
+<div class="text"><h2>No two hours alike</h2><p id="alike"></p></div>
+<div class="picture"><canvas id="heaps" tabindex="0" role="slider" aria-label="Every hour of the past year, heaped by how many blocks it brought" aria-valuetext=""></canvas></div>
+<p class="after" id="heap"></p>
+</section>
+<section id="why-ten-minutes" hidden>
+<div class="text"><h2>Why it stays ten minutes</h2><p id="harder"></p></div>
+<div class="picture"><canvas id="hill" role="img" aria-label="Above, the guesses a second, rising steeply since 2010. Below, the average wait of each year, always near ten minutes"></canvas></div>
+<p class="after">About every two weeks Bitcoin looks back. If blocks came too fast, it makes the guessing harder; if too slowly, easier.</p>
+</section>
+</main>
+<footer><h2 id="how-its-counted">How it’s counted</h2><div id="counted"></div><a class="also" href="/explorer/">See the latest blocks</a></footer>
+<!-- word --><svg class="bitview-word" viewBox="0 0 4631 1000" aria-hidden="true"><path d="M0 1000V0H374Q452 0 511 28Q570 55 602 108Q635 161 635 241Q635 304 616 350Q597 395 565 427Q532 458 490 478V484Q535 500 571 526Q608 552 629 597Q651 642 651 714Q651 801 613 866Q576 930 509 965Q442 1000 356 1000ZM260 767H330Q355 767 371 744Q387 721 387 674Q387 653 379 634Q372 616 359 606Q346 596 330 596H260ZM260 390H321Q339 390 352 379Q365 368 371 347Q378 327 378 297Q378 265 362 242Q346 219 321 219H260ZM735 1000V0H1001V1000ZM1285 1000V230H1093V0H1740V230H1551V1000ZM1943 1000 1773 0H2054L2110 510Q2113 536 2116 573Q2119 609 2122 645Q2125 680 2126 708H2140Q2142 680 2145 645Q2147 609 2150 573Q2153 536 2156 510L2212 0H2485L2315 1000ZM2555 1000V0H2821V1000ZM2949 1000V0H3523V230H3215V378H3471V608H3215V770H3531V1000ZM3733 1000 3577 0H3850L3881 456Q3882 468 3884 495Q3885 522 3887 554Q3890 586 3891 613H3904Q3906 593 3908 570Q3910 547 3912 524Q3914 501 3916 483Q3917 465 3917 456L3971 0H4260L4302 456Q4304 471 4306 499Q4308 526 4310 557Q4312 589 4314 613H4327Q4327 596 4328 573Q4330 551 4331 529Q4331 507 4333 488Q4334 469 4336 456L4378 0H4631L4475 1000H4176L4124 544Q4122 523 4120 495Q4118 467 4116 438Q4113 408 4112 387H4099Q4097 411 4094 443Q4092 474 4089 501Q4086 529 4084 544L4032 1000Z"/></svg><!-- /word -->
+<noscript><!-- page-info-body --><!-- /page-info-body --></noscript>
+<script type="module" src="/any-second-now/page.js"></script>
+  </body>
+</html>
