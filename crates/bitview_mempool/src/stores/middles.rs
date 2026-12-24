@@ -14,8 +14,8 @@ const MOST: usize = 28 * 1_440;
 /// A minute in the file: its time (4 bytes), then its rate in 0.001 sat/vB (8), little-endian.
 const ROW: usize = 12;
 
-/// [`Snapshot::next_middle`], or the least the node took where that was higher, as each minute
-/// first saw it, oldest first: none for one the pool wasn't followed in.
+/// [`Snapshot::next_middle`] as each minute first saw it, oldest first: none for one the pool
+/// wasn't followed in.
 ///
 /// [`Snapshot::next_middle`]: crate::Snapshot::next_middle
 #[derive(Clone, Default)]

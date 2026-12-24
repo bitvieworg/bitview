@@ -42,8 +42,8 @@ pub struct Snapshot {
     /// Every transaction in the order the projected blocks take it, block by block.
     line: Vec<Box<[TxIndex]>>,
     pub(crate) fees: fees::FeeView,
-    /// The rate at which half of the next block's room is taken, from the dearest down: 0 when less
-    /// than that waits, as any rate the node takes then has a place.
+    /// The rate at which half of the next block's room is taken, from the dearest down, and never
+    /// under `min_fee`: that alone when less waits, as any rate the node takes then has a place.
     pub(crate) next_middle: FeeRate,
     /// The node's lowest accepted rate.
     pub(crate) min_fee: FeeRate,
@@ -144,7 +144,7 @@ impl Snapshot {
             block_stats,
             line,
             fees,
-            next_middle: next_middle.unwrap_or(FeeRate::ZERO),
+            next_middle: next_middle.unwrap_or(FeeRate::ZERO).max(min_fee),
             min_fee,
             incremental_fee: FeeRate::ZERO,
             txid_to_idx,

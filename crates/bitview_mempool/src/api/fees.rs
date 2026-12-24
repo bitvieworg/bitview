@@ -64,14 +64,14 @@ impl ReadOnlyState {
         Ok(rates)
     }
 
-    /// The rate in the middle of the next block's room, 0 when less than half of it is taken, and
-    /// the least the node takes.
+    /// The rate in the middle of the next block's room, never under the least the node takes, and
+    /// that least.
     pub fn next_middle(&self) -> Result<(FeeRate, FeeRate)> {
         let graph = &self.pool()?.graph;
         Ok((graph.next_middle, graph.min_fee))
     }
 
-    /// The higher of [`Self::next_middle`]'s two at each past minute ([`Middles`]).
+    /// [`Self::next_middle`]'s first at each past minute ([`Middles`]).
     ///
     /// [`Middles`]: crate::stores::Middles
     pub fn middles(&self) -> Result<impl Iterator<Item = (Timestamp, FeeRate)>> {
