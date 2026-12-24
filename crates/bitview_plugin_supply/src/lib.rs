@@ -2,10 +2,12 @@ mod also;
 mod compute;
 mod dependencies;
 mod import;
+mod unspendable_script;
 mod velocity;
 
 pub use dependencies::Dependencies;
 
+use bitview_distribution::families::Supply;
 use bitview_primitives::leads;
 use bitview_plugin::{Plugin, PluginId, PluginStorage};
 use bitview_primitives::{Multiple, PartsPerMillionSigned64};
@@ -35,11 +37,22 @@ pub struct Vecs<M: StorageMode = Rw> {
     /// 10,000 bytes), unclaimed block rewards and the two coinbase outputs that BIP30
     /// duplicates overwrote (blocks 91812 and 91722, at 91842 and 91880).
     /// Bitcoin locked by any other script that can only fail isn't counted here: Bitcoin Core
-    /// keeps those outputs in its UTXO set, so they stay in the circulating supply. By block
-    /// 981373 (December 2026) they held at least 2,616 BTC, 2,609 of it from block 150951 (October
-    /// 2011).
+    /// keeps those outputs in its UTXO set, so they stay in the circulating supply;
+    /// `unspendable_script_supply` counts them.
     #[traversable(lead = "Burned: bitcoin made unspendable for good.")]
     burned: ValuePerBlockCumulativeRolling<M>,
+    /// Bitcoin locked by a script that can only fail, whatever its spender provides, and that
+    /// `burned` leaves out: Bitcoin Core keeps these outputs in its UTXO set, so they are part of
+    /// the circulating supply. An output of no known type counts when reading its script once
+    /// shows that it fails: it ends by pushing zero, compares a hash with a value of another
+    /// length, holds a push cut short or over 520 bytes, more than 201 operations, an opcode that
+    /// is disabled, doesn't exist or always fails, or an `OP_IF`, `OP_ELSE` or `OP_ENDIF` that
+    /// doesn't match. A lower bound: a key nobody can hold, a SegWit or Taproot program of zeros,
+    /// or a script hidden behind a hash isn't in it.
+    #[traversable(
+        lead = "Unspendable scripts: bitcoin locked by a script that can only fail, which burned leaves out."
+    )]
+    unspendable_script: Supply<M>,
     /// Scheduled annual issuance over the circulating supply: the represented
     /// block's scheduled subsidy times 52,560 blocks, divided by the supply. Null
     /// without supply (block 0, whose output is unspendable).

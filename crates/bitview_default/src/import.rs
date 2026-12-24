@@ -275,6 +275,7 @@ impl DefaultPlugins {
                         &holders,
                         &all_chain,
                         &transactions,
+                        &price,
                     )
                 })
             })?;

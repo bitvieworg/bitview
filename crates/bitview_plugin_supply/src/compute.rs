@@ -20,6 +20,7 @@ impl ComputePlugin for Vecs {
             price,
         } = dependencies;
 
+        self.compute_unspendable_script(indexer, context)?;
         self.burned.compute_from_pair(
             indexer.compute_start().height,
             &price.spot.cents.height,

@@ -1045,6 +1045,8 @@ dependencies = [
 name = "bitview_plugin_supply"
 version = "2026.12.3"
 dependencies = [
+ "bitcoin",
+ "bitview_compute",
  "bitview_distribution",
  "bitview_error",
  "bitview_plugin",
@@ -1057,6 +1059,7 @@ dependencies = [
  "bitview_primitives",
  "bitview_traversable",
  "bitview_vecs",
+ "tracing",
  "vecdb",
 ]
 
