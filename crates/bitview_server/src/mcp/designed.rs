@@ -28,7 +28,7 @@ use super::{
     AppState, Got, MAX_ANSWER_BYTES, MAX_CITED_VALUE_BYTES,
     catalog::ManifestOperation,
     cite::{self, chart_url, scalar},
-    invalid_json, too_large,
+    invalid_json,
     size::{MAX_CHARACTERS, Page},
     tools::{self, encode_component},
 };
@@ -683,6 +683,29 @@ impl Tool {
             }
         }
         Ok(Args { tool: self, values })
+    }
+
+    /// What to ask in place of a call whose reads are over [`MAX_ANSWER_BYTES`]: something that answers whatever the
+    /// block, transaction or address.
+    fn instead(&self) -> &'static str {
+        match self.kind {
+            Kind::Search | Kind::Fetch | Kind::Transaction => {
+                "`read_api`'s `get_transaction_progress` says whether a transaction of any size is in a block, which and \
+                 when, and `get_transaction`'s `start` and `end` narrow a `kind` down to one"
+            }
+            Kind::Block => {
+                "without `txs` the block's summary answers, `read_api`'s `get_block_txids` lists its transactions, and \
+                 `get_transaction` reads one"
+            }
+            Kind::Address => {
+                "`history` says what each payment did, in a row each, and `limit` takes fewer `txs`, down to 1"
+            }
+            Kind::Series | Kind::Compute => "ask for fewer series, or fewer rows with `last`",
+            Kind::Mempool => "`include` one part at a time",
+            Kind::Mining => "`include` one part at a time, or take a shorter `period`",
+            Kind::Distribution => "take `agg` `log100`, or `at` one block in place of a day",
+            Kind::Api => "narrow its arguments, where it has any that do",
+        }
     }
 
     fn missing(&'static self, name: &str) -> Failure {
@@ -1870,13 +1893,23 @@ fn refused(got: Got) -> Failure {
         Some(message) => format!("Bitview API returned HTTP {}: {}", got.status.as_u16(), without_example(message)),
         None => got.success().err().unwrap_or_default(),
     };
-    // Nothing in the call is wrong, so no example would mend it.
-    if problem.is_some_and(|problem| problem["error"]["code"] == "too_many_utxos") {
-        return Failure::from(format!(
-            "{message}. `get_address` still answers with the address's totals, and with `history` a row per payment"
-        ));
-    }
-    Failure { message, fix, example: None }
+    let code = problem.as_ref().and_then(|problem| problem["error"]["code"].as_str());
+    // The API sends to its own routes, or nowhere: here, the tool that leads on. Nothing in the call is wrong, or no
+    // example would mend it.
+    let next = match code {
+        Some("too_many_utxos") => {
+            "`get_address` still answers with the address's totals, and with `history` a row per payment"
+        }
+        Some("unknown_txid") => {
+            "`read_api`'s `get_transaction_progress` says whether it was replaced or dropped, as far as this server \
+             remembers"
+        }
+        Some("unknown_pool") => "`read_api`'s `get_pools` lists every pool's name and slug",
+        Some("series_not_found") => "`search` finds series by plain words, and only the ids it returns exist",
+        _ => return Failure { message, fix, example: None },
+    };
+    let stop = if message.ends_with(['.', '?']) { "" } else { "." };
+    Failure::from(format!("{message}{stop} {next}"))
 }
 
 /// An API message without the example it may close with: a query string, where the tool closes with a call.
@@ -1974,11 +2007,20 @@ impl Call<'_> {
 
     /// `path`'s answer whatever its status, its bytes taken from the budget.
     async fn got(&self, path: &str) -> Result<Got, Failure> {
+        let fits = |got: &Got| {
+            self.budget
+                .try_update(Relaxed, Relaxed, |left| left.checked_sub(got.body.len()))
+                .is_ok()
+        };
         let got = self.answer(path, self.budget.load(Relaxed)).await?;
-        self.budget
-            .try_update(Relaxed, Relaxed, |left| left.checked_sub(got.body.len()))
-            .map_err(|_| too_large())?;
-        Ok(got)
+        got.filter(fits).ok_or_else(|| {
+            Failure::from(format!(
+                "This is over {} MiB, the most a call reads: {}. The read that went over, whole: {}{path}",
+                MAX_ANSWER_BYTES / (1024 * 1024),
+                self.tool.instead(),
+                self.site_url
+            ))
+        })
     }
 
     /// `path`'s answer, or the failure it is.
