@@ -311,8 +311,8 @@ impl Query {
     /// Reads `TxRow`, `InputRow`, raw `.blk` bytes, optional stored `txid`s for large
     /// (`>= 64 KiB`) transactions, and optional confirmed statuses for strictly ascending
     /// `sorted` indices within `safe` in two overlapped I/O waves. When `prefetch_unrevealed` is
-    /// set, reads `InputRow` first to issue predictive Wave-2 `inputs.type_index` /
-    /// `inputs.txout_index` advisories while `.blk` `pread`s run.
+    /// set, reads `InputRow` before most `.blk` bytes to issue predictive `inputs.type_index` /
+    /// `inputs.txout_index` advisories while those `pread`s run.
     fn load_confirmed_txs(
         &self,
         sorted: &[TxIndex],
@@ -359,8 +359,9 @@ impl Query {
         }
 
         // Wave 2: advise `InputRow` (full range, chunked by vecdb) and (only for `>= 64 KiB` txs)
-        // stored `transactions.txid`, then read `InputRow` first so predictive Wave-3
-        // `inputs.type_index` advisories overlap with the `.blk` reads.
+        // stored `transactions.txid`, then read the first transaction's `.blk` bytes: if they had to
+        // wait, all the others are asked for too and arrive while `InputRow` is read. That comes
+        // before the other bytes, so predictive Wave-3 `inputs.type_index` advisories overlap them.
         let mut large_slots = Vec::new();
         let mut large_rows = Vec::new();
         if load_large_txids {
@@ -381,6 +382,10 @@ impl Query {
             .map(|r| (r.position, *r.total_size as usize))
             .collect();
         inputs.row.prefetch_all_at(&input_rows);
+        let bytes_read = match raw_bytes {
+            Some(raw_bytes) => raw_bytes.into(),
+            None => indexer.start_tx_bytes_batch(&places)?,
+        };
 
         let input_vals = read_sorted(&inputs.row, &input_rows)?;
         if prefetch_unrevealed {
@@ -406,10 +411,7 @@ impl Query {
             }
         }
 
-        let raw_bytes = match raw_bytes {
-            Some(raw_bytes) => raw_bytes,
-            None => indexer.read_tx_bytes_batch(&places)?,
-        };
+        let raw_bytes = bytes_read.finish()?;
         let mut stored_txids = Vec::new();
         if !large_rows.is_empty() {
             let fetched = read_sorted(&columns.txid, &large_rows)?;

@@ -4,7 +4,7 @@ use std::collections::HashMap;
 use bitcoin::{Script, ScriptBuf, Transaction, Weight, consensus::deserialize};
 use bitview_primitives::{Lengths, TxOutIndex, TypeIndex};
 use bitview_error::{Error, Result};
-use bitview_reader::RawBytesBatch;
+use bitview_reader::{RawBatchRead, RawBytesBatch};
 use bitview_primitives::{AddressBytes, BlkPosition, OutputType, PrevoutScript, RawWitness, Sats, TxIndex, TxOut, Txid, TxidPrefix, Vout, hash160, sha256};
 use vecdb::{NoCache, PcodecStrategy, ReadOnlyCompressedVec, ReadableVec, Ro, StorageMode, VecIndex};
 
@@ -28,13 +28,21 @@ impl<M: StorageMode> Indexer<M> {
     /// Indexed transactions' raw consensus bytes as the block files hold them, read as one
     /// contiguous arena batch without decoding into `bitcoin::Transaction`.
     pub fn read_tx_bytes_batch(&self, places: &[(BlkPosition, usize)]) -> Result<RawBytesBatch> {
+        self.start_tx_bytes_batch(places)?.finish()
+    }
+
+    /// [`Self::read_tx_bytes_batch`] in two steps, for a caller with more to read meanwhile.
+    pub fn start_tx_bytes_batch<'a>(
+        &self,
+        places: &'a [(BlkPosition, usize)],
+    ) -> Result<RawBatchRead<'a>> {
         debug_assert!(
             places
                 .iter()
                 .all(|&(_, size)| size as u64 <= Weight::MAX_BLOCK.to_wu()),
             "a transaction larger than a block is a corrupt column"
         );
-        self.reader().read_raw_batch(places)
+        self.reader().start_raw_batch(places)
     }
 
     /// Where the block files hold an indexed transaction, and how many bytes of it.

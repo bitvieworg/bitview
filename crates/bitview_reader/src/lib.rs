@@ -17,7 +17,7 @@ use bitview_error::{Error, IoAt, Result};
 use bitview_rpc::{Client, ConnectArgs};
 use bitview_primitives::{BlkPosition, BlockHash, Chain, Height, sha256d};
 use canonical::CanonicalRange;
-use reader_inner::ReaderInner;
+use reader_inner::{BlkFile, ReaderInner};
 
 mod blk_index_to_blk_path;
 mod canonical;
@@ -66,6 +66,68 @@ impl Index<usize> for RawBytesBatch {
     #[inline]
     fn index(&self, index: usize) -> &Self::Output {
         &self.buf[self.spans[index].clone()]
+    }
+}
+
+/// A batch that [`Reader::start_raw_batch`] began: the places read so far are `batch`'s spans.
+#[derive(Default)]
+#[must_use = "the places after the first are read by `finish`"]
+pub struct RawBatchRead<'a> {
+    places: &'a [(BlkPosition, usize)],
+    /// The file of each place.
+    files: Vec<Arc<BlkFile>>,
+    xor_bytes: XORBytes,
+    batch: RawBytesBatch,
+    /// Whether the disk was asked for the places not read yet.
+    asked: bool,
+}
+
+impl From<RawBytesBatch> for RawBatchRead<'_> {
+    /// One with nothing left to read.
+    fn from(batch: RawBytesBatch) -> Self {
+        Self {
+            batch,
+            ..Default::default()
+        }
+    }
+}
+
+impl RawBatchRead<'_> {
+    pub fn finish(mut self) -> Result<RawBytesBatch> {
+        while self.batch.spans.len() < self.places.len() {
+            self.read_next()?;
+        }
+        Ok(self.batch)
+    }
+
+    /// Times each read until one is slow, then asks for all the places left, once: bytes already
+    /// in memory cost no call but their read.
+    fn read_next(&mut self) -> Result<()> {
+        /// Between warm 12-thread p99.9 = 13.4 us and cold 1-thread min = 79.5 us on M6.
+        const COLD_PREAD_THRESHOLD: Duration = Duration::from_micros(60);
+        let i = self.batch.spans.len();
+        let (position, size) = self.places[i];
+        let left = &self.places[i + 1..];
+        let buf = &mut self.batch.buf;
+        let at = buf.len();
+        let started = (!self.asked && !left.is_empty()).then(Instant::now);
+        let bytes = pread_exact_into_uninit(
+            &self.files[i],
+            u64::from(position.offset()),
+            &mut buf.spare_capacity_mut()[..size],
+        )?;
+        let slow = started.is_some_and(|t| t.elapsed() >= COLD_PREAD_THRESHOLD);
+        self.xor_bytes.decode(bytes, position.offset() as usize);
+        // SAFETY: `pread_exact_into_uninit` initialized the `size` bytes after `at`.
+        unsafe { buf.set_len(at + size) };
+        self.batch.spans.push(at..at + size);
+        if slow {
+            self.asked = true;
+            for (_, start, end, k) in merge_blk_spans(left) {
+                rawdb::advise_read(&self.files[i + 1 + k], start, (end - start) as usize);
+            }
+        }
+        Ok(())
     }
 }
 
@@ -187,85 +249,51 @@ impl Reader {
         }
     }
 
-    /// The bytes at each of `places`, in order, packed into one contiguous [`RawBytesBatch`]
-    /// arena. A single contiguous span (e.g. a block's transactions) is one `pread` with zero
-    /// per-item `Vec<u8>` allocations or double-copies. Multi-span batches read plainly and time
-    /// each `pread`; once any read is slow (>= 60 us, between warm 12-thread p99.9 = 13.4 us and
-    /// cold 1-thread min = 79.5 us on M6), remaining spans are hinted once via `F_RDADVISE` with
-    /// no table or TTL.
+    /// The bytes at each of `places`, in order, packed into one contiguous [`RawBytesBatch`].
     pub fn read_raw_batch(&self, places: &[(BlkPosition, usize)]) -> Result<RawBytesBatch> {
-        if places.is_empty() {
-            return Ok(RawBytesBatch::default());
-        }
+        self.start_raw_batch(places)?.finish()
+    }
+
+    /// Reads the first of `places`, or all of them when they lie together, and asks the disk for
+    /// the others if that had to wait. The caller reads what else it needs while they arrive, then
+    /// calls [`RawBatchRead::finish`].
+    pub fn start_raw_batch<'a>(
+        &self,
+        places: &'a [(BlkPosition, usize)],
+    ) -> Result<RawBatchRead<'a>> {
         let files = places
             .iter()
             .map(|&(position, _)| self.0.open_blk(position.blk_index()))
             .collect::<Result<Vec<_>>>()?;
-        if places.len() == 1 {
-            let (position, size) = places[0];
-            return Ok(self.read_raw_file(&files[0], position, size)?.into());
-        }
-        let spans = merge_blk_spans(
-            places
-                .iter()
-                .enumerate()
-                .map(|(idx, &(pos, size))| (pos.blk_index(), u64::from(pos.offset()), size, idx)),
-        );
-        if let [(_, start, end, _)] = spans[..] {
-            let span_len = (end - start) as usize;
-            let mut buf = pread_exact_uninit(&files[0], start, span_len)?;
+        let mut read = RawBatchRead {
+            places,
+            files,
+            xor_bytes: self.0.xor_bytes,
+            ..Default::default()
+        };
+        if let [(_, start, end, _)] = merge_blk_spans(places)[..] {
+            let mut buf = pread_exact_uninit(&read.files[0], start, (end - start) as usize)?;
             self.0.xor_bytes.decode(&mut buf, start as usize);
-            let out_spans = places
+            let spans = places
                 .iter()
                 .map(|&(position, size)| {
                     let rel = (u64::from(position.offset()) - start) as usize;
                     rel..rel + size
                 })
                 .collect();
-            return Ok(RawBytesBatch {
-                buf,
-                spans: out_spans,
-            });
+            read.batch = RawBytesBatch { buf, spans };
+        } else if !places.is_empty() {
+            let total_len = places
+                .iter()
+                .try_fold(0usize, |acc, &(_, size)| acc.checked_add(size))
+                .ok_or_else(|| {
+                    io::Error::new(io::ErrorKind::InvalidInput, "batch length overflow")
+                })?;
+            read.batch.buf.reserve_exact(total_len);
+            read.batch.spans.reserve_exact(places.len());
+            read.read_next()?;
         }
-        let total_len: usize = places
-            .iter()
-            .try_fold(0usize, |acc, &(_, size)| acc.checked_add(size))
-            .ok_or_else(|| io::Error::new(io::ErrorKind::InvalidInput, "batch length overflow"))?;
-        let mut buf = Vec::with_capacity(total_len);
-        let mut out_spans = Vec::with_capacity(places.len());
-        let mut cursor = 0usize;
-        let mut advised = false;
-        const COLD_PREAD_THRESHOLD: Duration = Duration::from_micros(60);
-        for (i, (&(position, size), file)) in places.iter().zip(&files).enumerate() {
-            let dst = &mut buf.spare_capacity_mut()[cursor..cursor + size];
-            let t0 = (!advised && i + 1 < places.len()).then(Instant::now);
-            let bytes = pread_exact_into_uninit(file, u64::from(position.offset()), dst)?;
-            let slow = t0.is_some_and(|t| t.elapsed() >= COLD_PREAD_THRESHOLD);
-            self.0.xor_bytes.decode(bytes, position.offset() as usize);
-            out_spans.push(cursor..cursor + size);
-            cursor += size;
-            if slow {
-                advised = true;
-                let rem_spans = merge_blk_spans(
-                    places[i + 1..]
-                        .iter()
-                        .enumerate()
-                        .map(|(rel, &(pos, sz))| {
-                            (pos.blk_index(), u64::from(pos.offset()), sz, i + 1 + rel)
-                        }),
-                );
-                for (_, start, end, file_idx) in rem_spans {
-                    rawdb::advise_read(&files[file_idx], start, (end - start) as usize);
-                }
-            }
-        }
-        // SAFETY: every contiguous slice `[cursor..cursor + size]` covering `0..total_len` was
-        // initialized by `pread_exact_into_uninit`.
-        unsafe { buf.set_len(total_len) };
-        Ok(RawBytesBatch {
-            buf,
-            spans: out_spans,
-        })
+        Ok(read)
     }
 
     fn read_raw_file(&self, file: &File, position: BlkPosition, size: usize) -> Result<Vec<u8>> {
@@ -344,12 +372,14 @@ fn pread_exact_uninit(file: &File, offset: u64, size: usize) -> io::Result<Vec<u
     Ok(buf)
 }
 
-fn merge_blk_spans(
-    spans: impl Iterator<Item = (u16, u64, usize, usize)>,
-) -> Vec<(u16, u64, u64, usize)> {
-    let mut merged: Vec<(u16, u64, u64, usize)> = spans
-        .map(|(blk_index, start, len, idx)| {
-            (blk_index, start, start.saturating_add(len as u64), idx)
+/// The stretches `places` cover, in file order: file, start, end and one place in that file.
+fn merge_blk_spans(places: &[(BlkPosition, usize)]) -> Vec<(u16, u64, u64, usize)> {
+    let mut merged: Vec<(u16, u64, u64, usize)> = places
+        .iter()
+        .enumerate()
+        .map(|(idx, &(position, len))| {
+            let start = u64::from(position.offset());
+            (position.blk_index(), start, start.saturating_add(len as u64), idx)
         })
         .collect();
     merged.sort_unstable_by_key(|&(blk_index, start, end, _)| (blk_index, start, end));
