@@ -8,8 +8,9 @@ use crate::LandingMinutes;
 /// one waits a little longer.
 #[derive(Debug, Clone, Serialize, Deserialize, JsonSchema)]
 pub struct FeesNow {
-    /// What to pay to be in a block within the hour: just over the middle of the next block (the
-    /// rate half of its room pays at least), and never under what half of the last 48 blocks took.
+    /// What to pay to be in a block within the hour: just over the rate in the
+    /// middle of the next block's room, and never under what half of the last 48 blocks took. While
+    /// less than half a block waits, those 48 alone say it.
     pub within_hour: FeePrice,
     /// What to pay when a day is soon enough: just over what one in four of the last 48 blocks
     /// took. Never more than `within_hour`.

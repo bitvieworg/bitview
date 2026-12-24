@@ -16,7 +16,7 @@ use std::{
 
 pub use block_stats::BlockStats;
 use bitview_error::{Error as QueryError, Result};
-use bitview_primitives::{FeeRate, TagHasher, Timestamp, Transaction, Txid, VSize, Weight32};
+use bitview_primitives::{FeeRate, TagHasher, Timestamp, Transaction, Txid, VSize, Weight, Weight32};
 use bitview_api::{MempoolBlock, MempoolBlockHash};
 use builder::TxidIndex;
 pub use rebuilder::Rebuilder;
@@ -42,6 +42,10 @@ pub struct Snapshot {
     /// Every transaction in the order the projected blocks take it, block by block.
     line: Vec<Box<[TxIndex]>>,
     pub(crate) fees: fees::FeeView,
+    /// The rate at which half of the next block's room is taken, from the dearest down: 0 when less
+    /// than that waits, as any rate the node takes then has a place.
+    pub(crate) next_middle: FeeRate,
+    /// The node's lowest accepted rate.
     pub(crate) min_fee: FeeRate,
     /// bitcoind's live `incrementalrelayfee`: what a replacement pays on top.
     incremental_fee: FeeRate,
@@ -128,6 +132,11 @@ impl Snapshot {
             .map(|block| block.iter().map(|&(index, _)| index).collect())
             .collect();
         let fees = fees::FeeView::new(&block_stats, min_fee);
+        let mut taken = Weight::ZERO;
+        let next_middle = blocks[0].iter().find_map(|&(index, rate)| {
+            taken += txs[index.as_usize()].weight;
+            (2 * u64::from(taken) >= u64::from(partition::MAX_WEIGHT)).then_some(rate)
+        });
         Self {
             waiting: txs.iter().map(Waiting::from).collect(),
             txs,
@@ -135,6 +144,7 @@ impl Snapshot {
             block_stats,
             line,
             fees,
+            next_middle: next_middle.unwrap_or(FeeRate::ZERO),
             min_fee,
             incremental_fee: FeeRate::ZERO,
             txid_to_idx,
@@ -228,11 +238,6 @@ impl Snapshot {
     pub(crate) fn chunk_rate_for(&self, txid: &Txid) -> Option<FeeRate> {
         let idx = self.idx_of_txid(txid)?;
         Some(self.txs[idx.as_usize()].chunk_rate)
-    }
-
-    /// The rate half of the next block's room pays at least: 0 when nothing waits.
-    pub(crate) fn next_middle(&self) -> FeeRate {
-        self.block_stats[0].fee_range[3]
     }
 
     /// Block `index`'s statistics, as published with its bodies.

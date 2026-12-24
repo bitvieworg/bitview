@@ -39,8 +39,11 @@ pub struct State {
     /// Since when the node's pool is followed without a gap: what came and was mined in one was
     /// never seen.
     pub followed_since: Timestamp,
-    /// The middle of the next block (the rate half of its room pays at least) as each minute first
-    /// saw it, oldest first: none for one the pool wasn't followed in. Saved with the graveyard.
+    /// [`Snapshot::next_middle`], or the least the node took where that was higher, as each minute
+    /// first saw it, oldest first: none for one the pool wasn't followed in. Saved with the
+    /// graveyard.
+    ///
+    /// [`Snapshot::next_middle`]: crate::Snapshot::next_middle
     pub middles: CowQueue<(Timestamp, FeeRate)>,
 }
 

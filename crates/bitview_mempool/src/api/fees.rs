@@ -63,15 +63,15 @@ impl ReadOnlyState {
         Ok(rates)
     }
 
-    /// The rate half of the next block's room pays at least, 0 when nothing waits, and the least
-    /// the node takes.
+    /// The rate in the middle of the next block's room, 0 when less than half of it is taken, and
+    /// the least the node takes.
     pub fn next_middle(&self) -> Result<(FeeRate, FeeRate)> {
         let graph = &self.pool()?.graph;
-        Ok((graph.next_middle(), graph.min_fee))
+        Ok((graph.next_middle, graph.min_fee))
     }
 
-    /// The middle of the next block as each minute of the last four weeks first saw it, oldest
-    /// first, without those the pool wasn't followed in.
+    /// The higher of [`Self::next_middle`]'s two as each minute of the last four weeks first saw
+    /// it, oldest first, without those the pool wasn't followed in.
     pub fn middles(&self) -> Result<impl Iterator<Item = (Timestamp, FeeRate)>> {
         Ok(self.pool()?.middles.iter().copied())
     }
