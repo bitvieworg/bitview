@@ -141,7 +141,6 @@ impl Consumer for AgeConsumer<'_> {
             .collect::<Vec<_>>()
             .into_par_iter()
             .try_for_each(|v| v.write().map(drop))?;
-        self.vecs.db.flush();
         Ok(())
     }
 }

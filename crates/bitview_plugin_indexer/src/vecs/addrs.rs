@@ -9,7 +9,7 @@ use bitview_error::Result;
 use bitview_primitives::{AddressBytes, Height, OutputType, P2ABytes, P2PK33Bytes, P2PK65Bytes, P2PKHBytes, P2SHBytes, P2TRBytes, P2WPKHBytes, P2WSHBytes, Version};
 #[cfg(debug_assertions)]
 use rustc_hash::FxHashMap;
-use vecdb::{AnyStoredVec, Database, ReadableVec, Rw, StorageMode, WritableVec};
+use vecdb::{Database, ReadableVec, Rw, StorageMode, WritableVec};
 
 use crate::{readers::AddrReaders, vecs::inputs::TxOutResolver};
 
@@ -105,15 +105,6 @@ macro_rules! addrs_vecs {
                     $($lf,)+
                     pending_lazy_bytes: PendingLazyBytes::default(),
                 })
-            }
-
-            pub fn iter_any(&self) -> impl Iterator<Item = &dyn AnyStoredVec> {
-                [
-                    $(self.$sf.stored_vecs(),)+
-                    $(self.$lf.stored_vecs(),)+
-                ]
-                .into_iter()
-                .flatten()
             }
 
             /// Address bytes by output type, through that type's reader; `None` past stored rows

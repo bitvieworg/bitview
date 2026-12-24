@@ -6,11 +6,11 @@ use std::{
 };
 
 use bitview_cohort::{AmountRange, AmountRangeId, VintageId};
+use bitview_compute::unlinked_tempfile_in;
 use bitview_error::Result;
 use bitview_primitives::{CentsSats, Sats};
 use parking_lot::Mutex;
 use rayon::prelude::*;
-use tempfile::tempfile_in;
 use vecdb::set_page_cache;
 
 use crate::{
@@ -632,7 +632,7 @@ pub(super) struct SpoolWriter {
 
 impl SpoolWriter {
     pub(super) fn new(dir: &Path) -> io::Result<Self> {
-        let file = tempfile_in(dir)?;
+        let file = unlinked_tempfile_in(dir)?;
         set_page_cache(&file, false);
         Ok(Self {
             file,
@@ -669,6 +669,24 @@ impl SpoolWriter {
         }
         Ok(())
     }
+}
+
+/// Fails unless the spool just read to its end holds the `written` bytes, `carry` of them in no
+/// record. A file cut between two records leaves no carry: only its length shows it.
+pub(super) fn check_read_whole(
+    name: &str,
+    file: &mut File,
+    written: u64,
+    carry: usize,
+) -> io::Result<()> {
+    let read = file.stream_position()?;
+    if (read, carry) == (written, 0) {
+        return Ok(());
+    }
+    Err(io::Error::new(
+        io::ErrorKind::UnexpectedEof,
+        format!("{name} spool cut short: {read} of {written} bytes, {carry} in no record"),
+    ))
 }
 
 /// One unlinked `F_NOCACHE` temporary file per `SLICE_LEN`-block time slice, accumulating Pass 2
@@ -737,12 +755,7 @@ pub(super) fn read_exposed_file(
     loop {
         let n = file.read(&mut read_buf[carry..])?;
         if n == 0 {
-            if carry != 0 {
-                return Err(io::Error::new(
-                    io::ErrorKind::UnexpectedEof,
-                    format!("exposed slice spool truncated ({carry} trailing bytes)"),
-                ));
-            }
+            check_read_whole("exposed slice", &mut file, len, carry)?;
             if remaining_in_block != 0 {
                 return Err(io::Error::new(
                     io::ErrorKind::UnexpectedEof,

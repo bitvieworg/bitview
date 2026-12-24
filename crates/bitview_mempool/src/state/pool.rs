@@ -1,6 +1,5 @@
 use std::{
     sync::{Arc, Mutex, OnceLock},
-    time::Instant,
 };
 
 use bitview_error::{Error, Result};
@@ -40,8 +39,6 @@ pub(crate) struct Pool {
     pub recent_json: OnceLock<JsonBody>,
     /// The recent replacement listings (all, then full-RBF only), shared by graveyard revision.
     pub recent_replacements: Arc<[RecentReplacements; 2]>,
-    /// When it was published: of two saves of the graveyard, the later publication's wins.
-    pub published_at: Instant,
     /// The same moment on the wall clock: the time of whatever is read off this publication.
     pub published_time: Timestamp,
     /// The views made for readers past this pool's tip (the moment after a block), one slot per
@@ -121,7 +118,6 @@ impl Pool {
             txids_json,
             recent_json,
             recent_replacements,
-            published_at: Instant::now(),
             published_time: Timestamp::now(),
             behind: Mutex::default(),
         }

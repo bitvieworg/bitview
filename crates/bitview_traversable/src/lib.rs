@@ -244,6 +244,12 @@ pub trait Traversable {
         self.iter_any_exportable()
     }
 
+    /// Every stored vec of derived and leaf impls, hidden ones included; lazy views yield nothing.
+    /// Skipped and write-only fields are left out; manual impls must forward it.
+    fn iter_any_stored(&self) -> impl Iterator<Item = &dyn AnyStoredVec> {
+        iter::empty()
+    }
+
     /// Every writable stored vec of derived and leaf impls, hidden ones included; lazy views yield
     /// nothing. Skipped and write-only fields are left out; manual impls must forward it.
     fn iter_any_stored_mut(&mut self) -> impl Iterator<Item = &mut dyn AnyStoredVec> {
@@ -375,7 +381,12 @@ macro_rules! leaf {
     };
     (@stored {$($methods:tt)*} $($rest:tt)+) => {
         $crate::leaf!(@ {
+            fn iter_any_stored(&self) -> impl Iterator<Item = &dyn $crate::AnyStoredVec> {
+                ::std::iter::once(self as &dyn $crate::AnyStoredVec)
+            }
+
             $($methods)*
+
             fn iter_any_stored_mut(
                 &mut self,
             ) -> impl Iterator<Item = &mut dyn $crate::AnyStoredVec> {
@@ -497,6 +508,10 @@ impl<T: Traversable + ?Sized> Traversable for Box<T> {
         (**self).iter_any_visible()
     }
 
+    fn iter_any_stored(&self) -> impl Iterator<Item = &dyn AnyStoredVec> {
+        (**self).iter_any_stored()
+    }
+
     fn iter_any_stored_mut(&mut self) -> impl Iterator<Item = &mut dyn AnyStoredVec> {
         (**self).iter_any_stored_mut()
     }
@@ -523,6 +538,10 @@ impl<T: Traversable> Traversable for Option<T> {
 
     fn iter_any_visible(&self) -> impl Iterator<Item = &dyn AnyExportableVec> {
         self.iter().flat_map(|value| value.iter_any_visible())
+    }
+
+    fn iter_any_stored(&self) -> impl Iterator<Item = &dyn AnyStoredVec> {
+        self.iter().flat_map(|value| value.iter_any_stored())
     }
 
     fn iter_any_stored_mut(&mut self) -> impl Iterator<Item = &mut dyn AnyStoredVec> {
@@ -556,6 +575,10 @@ impl<K: Display, V: Traversable> Traversable for BTreeMap<K, V> {
 
     fn iter_any_visible(&self) -> impl Iterator<Item = &dyn AnyExportableVec> {
         self.values().flat_map(|value| value.iter_any_visible())
+    }
+
+    fn iter_any_stored(&self) -> impl Iterator<Item = &dyn AnyStoredVec> {
+        self.values().flat_map(|value| value.iter_any_stored())
     }
 
     fn iter_any_stored_mut(&mut self) -> impl Iterator<Item = &mut dyn AnyStoredVec> {

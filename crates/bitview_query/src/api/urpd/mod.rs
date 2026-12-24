@@ -114,19 +114,10 @@ impl Query {
                 return Ok(BoundedRatio::ONE);
             }
             let plugins = self.plugins();
-            let supply = age
-                .select(&plugins.age.ranges)
-                .supply
-                .total
-                .value
-                .sats
-                .height
-                .collect_one(height)
-                .data()?;
             match weight {
                 UrpdWeight::None => Some(BoundedRatio::ONE),
-                UrpdWeight::Wakefulness => plugins.cointime.urpd_weight(age, height, supply),
-                UrpdWeight::Mobility => plugins.coinflow.urpd_weight(age, height, supply),
+                UrpdWeight::Wakefulness => plugins.cointime.urpd_weight(age, height),
+                UrpdWeight::Mobility => plugins.coinflow.urpd_weight(age, height),
             }
             .ok_or_else(|| Error::NotFound(format!("No {weight} weight at block {height}")))
         })
@@ -190,7 +181,7 @@ impl Query {
 
     /// The summed versions of the sources a distribution reads: its block's URPD cells (`base`,
     /// which covers the header's prices and timestamps), and for a weighted one the cohort's
-    /// supplies and weights.
+    /// weights.
     fn urpd_version(&self, base: Version, ages: &[AgeRangeId], weight: UrpdWeight) -> Version {
         let plugins = self.plugins();
         let weights = |age: &AgeRangeId| match weight {
@@ -207,16 +198,7 @@ impl Query {
         }
         base + ages
             .iter()
-            .map(|age| {
-                let supply = &age
-                    .select(&plugins.age.ranges)
-                    .supply
-                    .total
-                    .value
-                    .sats
-                    .height;
-                supply.version() + weights(age)
-            })
+            .map(weights)
             .sum::<Version>()
     }
 

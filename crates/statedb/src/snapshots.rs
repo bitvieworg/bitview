@@ -22,7 +22,6 @@ pub(crate) struct Snapshots {
     writable: bool,
     entries: Vec<(usize, u64, u64)>,
     end: u64,
-    poisoned: bool,
 }
 impl Snapshots {
     pub fn open(path: &Path, writable: bool) -> Result<Self> {
@@ -101,7 +100,6 @@ impl Snapshots {
             writable,
             entries,
             end,
-            poisoned: false,
         };
         if writable && len != end {
             this.data.set_len(end)?;
@@ -119,26 +117,12 @@ impl Snapshots {
         }
         index
     }
-    fn healthy(&self) -> Result<()> {
-        if self.poisoned {
-            Err(invalid(
-                "snapshot update did not finish; reopen before reuse",
-            ))
-        } else {
-            Ok(())
-        }
-    }
-    /// Runs one write; a failure leaves the files mid-update, so later use must reopen.
     fn write(&mut self, f: impl FnOnce(&mut Self) -> Result<()>) -> Result<()> {
         debug_assert!(self.writable);
         debug_assert!(Exit::is_locked(), "snapshot write outside the exit lock");
-        self.healthy()?;
-        let result = f(self);
-        self.poisoned = result.is_err();
-        result
+        f(self)
     }
     fn read(&self, entry: (usize, u64, u64), versions: (u64, u64)) -> Result<Option<Snapshot>> {
-        self.healthy()?;
         let (h, at, n) = entry;
         let snapshot = Snapshot::open(&self.data, at, n as usize, versions)?;
         if snapshot.as_ref().is_some_and(|s| s.len != h) {
@@ -206,7 +190,6 @@ impl Snapshots {
         batch: &[(&[u64], &[u64], [u8; 32])],
         versions: (u64, u64),
     ) -> Result<()> {
-        self.healthy()?;
         if batch.is_empty() {
             return Ok(());
         }

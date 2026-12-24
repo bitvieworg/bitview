@@ -2,7 +2,7 @@ use bitview_primitives::leads;
 use bitview_traversable::Traversable;
 use bitview_error::Result;
 use bitview_primitives::{Height, Version};
-use vecdb::{AnyStoredVec, Database, Rw, StorageMode, WritableVec};
+use vecdb::{Database, Rw, StorageMode, WritableVec};
 
 use super::features::{CountVecs, TransactionCounts};
 
@@ -43,15 +43,5 @@ impl VersionCountVecs {
         ] {
             vec.block.debug_checked_push(height, count.into());
         }
-    }
-
-    pub fn iter_any(&self) -> impl Iterator<Item = &dyn AnyStoredVec> {
-        [
-            &*self.v1.block as &dyn AnyStoredVec,
-            &*self.v2.block,
-            &*self.v3.block,
-            &*self.other.block,
-        ]
-        .into_iter()
     }
 }

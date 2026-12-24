@@ -1,9 +1,9 @@
 use std::io::{BufWriter, Read, Result as IoResult, Seek, Write};
 
+use bitview_compute::unlinked_tempfile_in;
 use bitview_primitives::{TxInIndex, TxOutIndex};
 use bitview_error::Result;
 use bitview_exit::Exit;
-use tempfile::tempfile_in;
 use tracing::info;
 use vecdb::{ReadableVec, Stamp, VecIndex, set_page_cache};
 
@@ -51,7 +51,7 @@ pub(super) fn build(
     let path = vecs.spending_txin_index.db_path();
     let mut ranges = (0..output_end.div_ceil(range_len))
         .map(|_| {
-            tempfile_in(&path).map(|file| {
+            unlinked_tempfile_in(&path).map(|file| {
                 set_page_cache(&file, false);
                 BufWriter::with_capacity(256 << 10, file)
             })
@@ -80,8 +80,9 @@ pub(super) fn build(
     let last = ranges.len() - 1;
     for (range, file) in ranges.into_iter().enumerate() {
         let mut file = file.into_inner().map_err(|error| error.into_error())?;
+        // What was written, not the file's own length: one cut short fails to fill the reads.
+        let mut remaining = file.stream_position()? as usize;
         file.rewind()?;
-        let mut remaining = file.metadata()?.len() as usize;
         let range_start = range * range_len;
         let len = range_len.min(output_end - range_start);
         values[..len].fill(BASE_UNSPENT);

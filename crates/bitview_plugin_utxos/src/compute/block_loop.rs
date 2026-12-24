@@ -98,9 +98,6 @@ impl<'a> BlockReplay<'a> {
 
         let _lock = exit.lock();
         write(vecs, states, last_height, tail)?;
-        if !tail {
-            vecs.db.flush();
-        }
         Ok(())
     }
 }

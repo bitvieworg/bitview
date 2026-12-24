@@ -37,7 +37,7 @@ schemars = { workspace = true, optional = true }
 serde = { workspace = true, features = ["derive"], optional = true }
 vecdb_derive = { workspace = true, optional = true }
 zerocopy = { workspace = true, features = ["zerocopy-derive"], optional = true }
-zstd = { version = "0.14.3", optional = true }
+zstd = { version = "0.14.3", default-features = false, optional = true }
 
 [package.metadata.docs.rs]
 all-features = true

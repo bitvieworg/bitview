@@ -463,7 +463,7 @@ impl SpendingIndex<Rw> {
     }
 
     pub(super) fn flush_base(&mut self) -> Result<()> {
-        self.writer.base.flush()?;
+        self.writer.base.write()?;
         Ok(())
     }
 
@@ -477,11 +477,9 @@ impl SpendingIndex<Rw> {
         self.writer
             .base
             .stamped_write_maybe_with_changes(stamp, false)?;
-        self.writer.base.flush()?;
         self.writer
             .tail
             .stamped_write_maybe_with_changes(stamp, false)?;
-        self.writer.tail.flush()?;
         Ok(())
     }
 
@@ -495,7 +493,7 @@ impl SpendingIndex<Rw> {
         landing_txin: TxInIndex,
     ) -> Result<Stamp> {
         let landed = self.writer.tail.rollback_before(starting_stamp)?;
-        self.writer.tail.flush()?;
+        self.writer.tail.write()?;
         self.truncate_late_at(landing_txin)?;
         Ok(landed)
     }
@@ -540,7 +538,7 @@ impl SpendingIndex<Rw> {
             }
             drop(map);
             self.writer.late_spends.truncate_if_needed(lo)?;
-            self.writer.late_spends.flush()?;
+            self.writer.late_spends.write()?;
         }
         Ok(())
     }
@@ -568,7 +566,7 @@ impl SpendingIndex<Rw> {
                 self.writer.late_spends.push(entry);
             }
             if persist.is_some() {
-                self.writer.late_spends.flush()?;
+                self.writer.late_spends.write()?;
             }
         }
         let with_changes = persist.is_none_or(|(_, with_changes)| with_changes);
@@ -583,7 +581,6 @@ impl SpendingIndex<Rw> {
             self.writer
                 .tail
                 .stamped_write_maybe_with_changes(stamp, with_changes)?;
-            self.writer.tail.flush()?;
         } else {
             self.writer.tail.publish_pending()?;
         }
@@ -623,9 +620,8 @@ impl SpendingIndex<Rw> {
 
     /// Persists the tip spends staged by [`Self::stage_tip_chunk`], after the update has published.
     pub(super) fn write_published(&mut self, stamp: Stamp) -> Result<()> {
-        self.writer.late_spends.flush()?;
+        self.writer.late_spends.write()?;
         self.writer.tail.stamped_write_with_changes(stamp)?;
-        self.writer.tail.flush()?;
         Ok(())
     }
 
@@ -750,7 +746,7 @@ impl SpendingIndex<Rw> {
             at = chunk_end;
             if at - flushed >= super::bootstrap::RANGE_LEN {
                 let _lock = exit.lock();
-                next.base.flush()?;
+                next.base.write()?;
                 flushed = at;
             }
         }
@@ -782,7 +778,7 @@ impl SpendingIndex<Rw> {
             at = chunk_end;
             if at - flushed >= super::bootstrap::RANGE_LEN {
                 let _lock = exit.lock();
-                next.base.flush()?;
+                next.base.write()?;
                 flushed = at;
             }
         }
@@ -792,10 +788,8 @@ impl SpendingIndex<Rw> {
             let _lock = exit.lock();
             next.base
                 .stamped_write_maybe_with_changes(freeze_stamp, false)?;
-            next.base.flush()?;
             next.tail
                 .stamped_write_maybe_with_changes(freeze_stamp, false)?;
-            next.tail.flush()?;
         }
 
         // Phase 2: replay the undo-tail blocks [freeze_height..synced_height) so all saved
@@ -857,12 +851,11 @@ impl SpendingIndex<Rw> {
                     Stamp::from(Height::from(h + 1)),
                     with_changes,
                 )?;
-                next.tail.flush()?;
             }
         }
         {
             let _lock = exit.lock();
-            next.late_spends.flush()?;
+            next.late_spends.write()?;
         }
         next.late_map = Arc::new(RwLock::new(next_late_map));
         let new_late_len = next.late_spends.len();
@@ -936,6 +929,15 @@ impl Traversable for SpendingIndex<Rw> {
 
     fn iter_any_visible(&self) -> impl Iterator<Item = &dyn AnyExportableVec> {
         self.view.iter_any_visible()
+    }
+
+    fn iter_any_stored(&self) -> impl Iterator<Item = &dyn AnyStoredVec> {
+        [
+            &self.writer.base as &dyn AnyStoredVec,
+            &self.writer.tail,
+            &self.writer.late_spends,
+        ]
+        .into_iter()
     }
 
     fn iter_any_stored_mut(&mut self) -> impl Iterator<Item = &mut dyn AnyStoredVec> {

@@ -3,7 +3,6 @@
 use std::{
     collections::{HashMap, HashSet},
     sync::Arc,
-    thread,
     time::{Duration, Instant},
 };
 
@@ -24,9 +23,6 @@ use crate::{
 const PERIOD: Duration = Duration::from_millis(1000);
 /// Bound the cycles waiting for a block Core cannot return.
 const MAX_UNREAD_CYCLES: u8 = 10;
-/// How often a changed graveyard is saved (`Mempool::keep_graveyard`): a crash loses at most this
-/// much of it.
-const SAVE_EVERY: Duration = Duration::from_secs(300);
 
 impl Mempool {
     /// Drive one update per second. Overrunning cycles resume immediately.
@@ -65,7 +61,6 @@ impl Mempool {
                     Err(e) => error!("mempool update failed: {e}"),
                 }
             }
-            self.save_graveyard_if_due();
             if !loaded && let Some(pool) = &self.read_only.load().pool {
                 info!(
                     "Loaded mempool ({} transactions) in {:?}",
@@ -271,35 +266,6 @@ impl Mempool {
         omitted
     }
 
-    /// Saves the last publication's graveyard when it changed since the last save that
-    /// succeeded, every [`SAVE_EVERY`], on a thread of its own (the publication shares it). A
-    /// publication, as the shutdown save's: the later one always wins.
-    fn save_graveyard_if_due(&mut self) {
-        let Some((file, tried)) = &mut self.graveyard_file else {
-            return;
-        };
-        let published = self.read_only.load();
-        let Some(pool) = published.pool.clone() else {
-            return;
-        };
-        if tried.elapsed() < SAVE_EVERY || file.saved_revision() == Some(pool.graveyard.revision())
-        {
-            return;
-        }
-        *tried = Instant::now();
-        let file = file.clone();
-        thread::spawn(move || {
-            if let Err(error) = file.save(
-                &pool.graveyard,
-                |txid| pool.pending_head(txid),
-                None,
-                pool.published_at,
-            ) {
-                warn!(%error, "mempool graveyard: save failed");
-            }
-        });
-    }
-
     /// Publishes membership and projection together, with what block 0's template takes from
     /// `tip_facts`; the template is built when first asked for. Debug builds ask at once: Core
     /// checks each on a thread of its own, publication never waiting on it.
@@ -311,7 +277,14 @@ impl Mempool {
         let previous = self.read_only.load();
         let snapshot = self.rebuilder.snapshot().clone();
         if let Some(next) = previous.updated(&self.state, tip, snapshot, tip_facts) {
+            // A run that dies later leaves no save, never the last run's to believe. A stop waits
+            // for both steps, then saves this run's.
+            let last_save = self.last_save.take();
+            let _guard = last_save.as_ref().map(|(_, exit)| exit.lock());
             self.read_only.current.store(Arc::new(next));
+            if let Some((file, _)) = &last_save {
+                file.remove();
+            }
         }
         if let Some(at) = self.observed_at {
             self.read_only.observations.publish(at);

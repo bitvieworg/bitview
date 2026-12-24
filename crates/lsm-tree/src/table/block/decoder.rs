@@ -9,12 +9,12 @@ use std::{
 };
 
 use byteorder::{LittleEndian, ReadBytesExt};
-use varint_rs::VarintReader;
 
 use super::binary_index::Reader as BinaryIndexReader;
 use crate::{
     Slice,
     table::{Block, block::Trailer, util::SliceIndexes},
+    varint,
 };
 
 /// Skips the next `len` bytes of an item at `offset`, returning where they lie in the block.
@@ -41,7 +41,7 @@ pub fn read_key(
     offset: usize,
     fixed_key_len: Option<u16>,
 ) -> SliceIndexes {
-    let len = fixed_key_len.unwrap_or_else(|| unwrap!(reader.read_u16_varint()));
+    let len = fixed_key_len.unwrap_or_else(|| unwrap!(varint::read_u16(reader)));
     skip_field(reader, offset, len.into())
 }
 

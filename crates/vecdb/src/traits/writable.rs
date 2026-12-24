@@ -75,7 +75,6 @@ where
     /// write persists the restored state; until then read-only clones see the reduced length over
     /// the written bytes (see [`StoredVec::read_only_clone`](crate::StoredVec::read_only_clone)).
     fn rollback_before(&mut self, stamp: Stamp) -> Result<Stamp> {
-        self.header().check_writable()?;
         let files = self.find_rollback_files()?;
 
         // Walk change files newest-first. Each rollback decrements the vec
@@ -128,13 +127,6 @@ where
 
     fn truncate_if_needed(&mut self, index: I) -> Result<()> {
         self.truncate_if_needed_at(index.to_usize())
-    }
-
-    /// Truncates the vector to the given index if needed, updating the stamp.
-    #[inline]
-    fn truncate_if_needed_with_stamp(&mut self, index: I, stamp: Stamp) -> Result<()> {
-        self.update_stamp(stamp);
-        self.truncate_if_needed(index)
     }
 
     #[inline]

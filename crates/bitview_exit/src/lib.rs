@@ -48,7 +48,7 @@ impl From<ShuttingDown> for io::Error {
     }
 }
 
-type CleanupCallback = Box<dyn Fn() + Send + Sync>;
+type CleanupCallback = Box<dyn FnOnce() + Send>;
 
 /// Sets the flag and wakes the shutdown thread; only async-signal-safe calls run here, so the
 /// thread does the logging.
@@ -60,8 +60,8 @@ extern "C" fn signal_handler(_sig: c_int) {
 
 /// On the first SIGINT, SIGTERM or SIGHUP (a closed terminal or a dropped SSH session; not under
 /// `nohup`), a background thread closes the lock (waiting only for the current critical sections to
-/// finish), runs cleanup callbacks, and exits. Later signals change nothing: the shutdown keeps
-/// waiting, and says so.
+/// finish), which runs the cleanup callbacks, and exits. Later signals change nothing: the shutdown
+/// keeps waiting, and says so.
 #[derive(Default, Clone)]
 pub struct Exit {
     lock: Arc<RwLock<()>>,
@@ -77,7 +77,7 @@ impl Exit {
     /// Callbacks run during shutdown, in registration order, before the process exits.
     pub fn register_cleanup<F>(&self, callback: F)
     where
-        F: Fn() + Send + Sync + 'static,
+        F: FnOnce() + Send + 'static,
     {
         self.cleanup_callbacks.lock().push(Box::new(callback));
     }
@@ -108,10 +108,15 @@ impl Exit {
         }
     }
 
-    /// Waits until every guard has dropped and grants no new one, for good: the process can then
-    /// end without cutting a critical section. Every way out but a crash goes through here.
+    /// Waits until every guard has dropped and grants no new one, for good, then runs the cleanup
+    /// callbacks: the process can then end without cutting a critical section. Every way out but
+    /// a crash goes through here, and only the first caller gets past the lock.
     pub fn close(&self) {
         mem::forget(self.lock.write());
+        let callbacks = mem::take(&mut *self.cleanup_callbacks.lock());
+        for callback in callbacks {
+            callback();
+        }
     }
 
     /// Registers signal handlers and spawns a background shutdown thread.
@@ -167,9 +172,6 @@ impl Exit {
                 }
             });
             coordinator.close();
-            for callback in coordinator.cleanup_callbacks.lock().iter() {
-                callback();
-            }
             info!("Exiting...");
             exit(0);
         });

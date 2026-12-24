@@ -3,7 +3,7 @@ use bitview_traversable::Traversable;
 use bitview_error::Result;
 use bitview_primitives::{Height, OutputType, Sats, Version};
 use vecdb::{
-    AnyStoredVec, Budgeted, BytesVec, Database, ImportableVec, OverflowVec, PcoVec, Rw, StorageMode,
+    Budgeted, BytesVec, Database, ImportableVec, OverflowVec, PcoVec, Rw, StorageMode,
 };
 
 #[derive(Traversable)]
@@ -51,16 +51,5 @@ impl OutputsVecs {
             type_index,
             is_unspendable,
         })
-    }
-
-    pub fn iter_any(&self) -> impl Iterator<Item = &dyn AnyStoredVec> {
-        [
-            &self.first_txout_index as &dyn AnyStoredVec,
-            &self.value,
-            &self.output_type,
-            &self.type_index,
-            &self.is_unspendable,
-        ]
-        .into_iter()
     }
 }

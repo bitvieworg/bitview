@@ -143,14 +143,12 @@ fn case<T: Sample>(
     0 => ModeSpec::Auto,
     1 => ModeSpec::Classic,
     _ if !is_float => ModeSpec::TryIntMult(base as u64),
-    _ if rng.coin() => ModeSpec::TryFloatMult(base),
-    _ => ModeSpec::TryFloatQuant(bits),
+    _ => ModeSpec::Auto,
   };
-  let delta = match rng.below(4) {
+  let delta = match rng.below(3) {
     0 => DeltaSpec::Auto,
     1 => DeltaSpec::NoOp,
-    2 => DeltaSpec::TryConsecutive(rng.below(8)),
-    _ => DeltaSpec::TryLookback,
+    _ => DeltaSpec::TryConsecutive(rng.below(8)),
   };
   let paging = if rng.coin() {
     PagingSpec::EqualPagesUpTo(n.div_ceil(1 + rng.below(8)).max(1))
@@ -179,17 +177,14 @@ fn case<T: Sample>(
     let file = wrapped::FileCompressor::default();
     if n == 0 {
       assert!(
-        file.chunk_compressor(&nums, &config).is_err(),
+        file
+          .chunk_compressor_with_scratch(&nums, &config, encode_scratch)
+          .is_err(),
         "{desc}"
       );
     } else {
       let mut bytes = file.write_header(Vec::new())?;
-      let use_scratch = !i.is_multiple_of(4);
-      let mut chunk = if use_scratch {
-        file.chunk_compressor_with_scratch(&nums, &config, encode_scratch)?
-      } else {
-        file.chunk_compressor(&nums, &config)?
-      };
+      let mut chunk = file.chunk_compressor_with_scratch(&nums, &config, encode_scratch)?;
       let meta = chunk.meta();
       seen.insert(match meta.mode {
         Mode::Classic => "Classic",
@@ -202,21 +197,14 @@ fn case<T: Sample>(
         DeltaEncoding::Consecutive { .. } => "Consecutive",
         DeltaEncoding::Lookback { .. } => "Lookback",
       });
-      bytes = if use_scratch {
-        chunk.write_meta_with_scratch(bytes, encode_scratch)?
-      } else {
-        chunk.write_meta(bytes)?
-      };
+      bytes = chunk.write_meta_with_scratch(bytes, encode_scratch)?;
       let meta_end = bytes.len();
       let mut pages = Vec::new();
       let mut start = 0;
-      for (p, page_n) in chunk.n_per_page().into_iter().enumerate() {
+      for p in 0..chunk.n_pages() {
+        let page_n = chunk.page_n(p);
         let from = bytes.len();
-        bytes = if use_scratch {
-          chunk.write_page_with_scratch(p, bytes, encode_scratch)?
-        } else {
-          chunk.write_page(p, bytes)?
-        };
+        bytes = chunk.write_page_with_scratch(p, bytes, encode_scratch)?;
         pages.push((start..start + page_n, from..bytes.len()));
         start += page_n;
       }
@@ -228,7 +216,7 @@ fn case<T: Sample>(
         let rest = file.reset_chunk_decompressor(rest, decoder)?;
         (decoder, rest)
       } else {
-        let (decoder, rest) = file.chunk_decompressor::<T, _>(rest)?;
+        let (decoder, rest) = file.chunk_decompressor::<T>(rest)?;
         (decoder_slot.insert(decoder), rest)
       };
       assert!(rest.is_empty(), "{desc}");
@@ -286,16 +274,7 @@ fn case<T: Sample>(
 
     // statedb: standalone (each page its own chunk) into an exact slice; shorter ones get a
     // prefix, longer ones keep their tail
-    let bytes = if rng.coin() {
-      standalone::simple_compress(&nums, &config)?
-    } else {
-      standalone::simple_compress_into(&nums, &config, Vec::new())?
-    };
-    check(
-      &desc,
-      &standalone::simple_decompress::<T>(&bytes)?,
-      &nums,
-    );
+    let bytes = standalone::simple_compress(&nums, &config)?;
     let len = match rng.below(3) {
       0 => n,
       1 => n + 1 + rng.below(300),

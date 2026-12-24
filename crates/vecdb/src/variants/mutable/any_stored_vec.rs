@@ -2,12 +2,59 @@ use std::path::PathBuf;
 
 use rawdb::{Database, Region};
 
-use super::{MutableRawVec, MutableVec};
-use crate::{AnyStoredVec, Bytes, Header, Result, Stamp, WritableVec};
+use super::MutableVec;
+use crate::{
+    AnyStoredVec, Bytes, Header, RawStrategy, ReadWriteRawVec, Result, Stamp, VecIndex, VecValue,
+    WritableVec,
+};
 
-impl<V> AnyStoredVec for MutableVec<V>
+impl<I, T, S> MutableVec<ReadWriteRawVec<I, T, S>>
 where
-    V: MutableRawVec,
+    I: VecIndex,
+    T: VecValue,
+    S: RawStrategy<T>,
+{
+    fn serialize_changes(&self) -> Result<Vec<u8>> {
+        let mut bytes = self.vec.serialize_changes()?;
+        let rollback_len = self.vec.rollback_len();
+        let mut indices = self
+            .updated
+            .current
+            .keys()
+            .chain(self.updated.previous.keys())
+            .filter(|&&index| index < rollback_len)
+            .copied()
+            .collect::<Vec<_>>();
+        indices.sort_unstable();
+        indices.dedup();
+
+        let previous_holes = &self.holes.previous;
+        bytes.reserve(
+            indices.len() * (size_of::<usize>() + size_of::<T>())
+                + (previous_holes.len() + 2) * size_of::<usize>(),
+        );
+
+        bytes.extend(indices.len().to_bytes());
+        for index in &indices {
+            bytes.extend(index.to_bytes());
+        }
+        self.vec
+            .append_previous_values(&indices, &self.updated.previous, &mut bytes);
+
+        bytes.extend(previous_holes.len().to_bytes());
+        for hole in previous_holes.iter() {
+            bytes.extend(hole.to_bytes());
+        }
+
+        Ok(bytes)
+    }
+}
+
+impl<I, T, S> AnyStoredVec for MutableVec<ReadWriteRawVec<I, T, S>>
+where
+    I: VecIndex,
+    T: VecValue,
+    S: RawStrategy<T>,
 {
     #[inline]
     fn db_path(&self) -> PathBuf {
@@ -60,7 +107,6 @@ where
     /// The undo record is saved or discarded already: the updated values' previous ones are not
     /// read back.
     fn any_write_checkpoint(&mut self, stamp: Stamp) -> Result<()> {
-        let guard = self.header().begin_write()?;
         self.write_inner(false)?;
         self.update_stamp(stamp);
         self.write_header()?;
@@ -69,46 +115,11 @@ where
             self.holes.save();
             self.updated.previous.clear();
         }
-        guard.finish(Ok(()))
+        Ok(())
     }
 
     fn any_remove_changes_above(&self, stamp: Stamp) -> Result<()> {
         self.vec.any_remove_changes_above(stamp)
-    }
-
-    fn serialize_changes(&self) -> Result<Vec<u8>> {
-        let mut bytes = self.vec.serialize_changes()?;
-        let rollback_len = self.vec.rollback_len();
-        let mut indices = self
-            .updated
-            .current
-            .keys()
-            .chain(self.updated.previous.keys())
-            .filter(|&&index| index < rollback_len)
-            .copied()
-            .collect::<Vec<_>>();
-        indices.sort_unstable();
-        indices.dedup();
-
-        let previous_holes = &self.holes.previous;
-        bytes.reserve(
-            indices.len() * (size_of::<usize>() + size_of::<V::T>())
-                + (previous_holes.len() + 2) * size_of::<usize>(),
-        );
-
-        bytes.extend(indices.len().to_bytes());
-        for index in &indices {
-            bytes.extend(index.to_bytes());
-        }
-        self.vec
-            .append_previous_values(&indices, &self.updated.previous, &mut bytes);
-
-        bytes.extend(previous_holes.len().to_bytes());
-        for hole in previous_holes.iter() {
-            bytes.extend(hole.to_bytes());
-        }
-
-        Ok(bytes)
     }
 
     fn remove(self) -> Result<()> {
@@ -123,10 +134,10 @@ where
     }
 
     fn any_truncate_if_needed_at(&mut self, index: usize) -> Result<()> {
-        <Self as WritableVec<V::I, V::T>>::truncate_if_needed_at(self, index)
+        <Self as WritableVec<I, T>>::truncate_if_needed_at(self, index)
     }
 
     fn any_reset(&mut self) -> Result<()> {
-        <Self as WritableVec<V::I, V::T>>::reset(self)
+        <Self as WritableVec<I, T>>::reset(self)
     }
 }

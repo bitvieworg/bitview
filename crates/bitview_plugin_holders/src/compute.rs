@@ -34,10 +34,6 @@ impl ComputePlugin for Vecs {
                 }
             }
             write_locked(self.state_vecs_mut(), exit)?;
-            // The update's last save flushes once everything is written.
-            if chunk.end < end {
-                self.db.flush();
-            }
         }
         self.cohorts.par_try_update(&Rest {
             from: Height::from(start),
@@ -63,7 +59,6 @@ impl ComputePlugin for Vecs {
                 + self.day_models.iter_any_stored_mut().count(),
             "every output is a column, derived from them, or a day model"
         );
-        self.db.flush();
         Ok(())
     }
 }

@@ -12,8 +12,8 @@ use bitview_error::{Error, Result};
 use bitview_exit::Exit;
 use bitview_primitives::{StoreValue, Version};
 use fjall::{
-    Database, FORMAT_VERSION, Ingestion as FjallIngestion, Keyspace, KeyspaceCreateOptions,
-    ReadView, RecordBytes, config::*,
+    Database, FORMAT_VERSION, Ingestion as FjallIngestion, Keyspace, ReadView, RecordBytes,
+    config::*,
 };
 use rustc_hash::{FxHashMap, FxHashSet};
 
@@ -81,56 +81,53 @@ where
     }
 
     fn open_keyspace(database: &Database, name: &str, kind: Kind) -> Result<Keyspace> {
-        let mut options = KeyspaceCreateOptions::default()
-            .compaction_records::<K::Bytes, V::Bytes>()
-            .filter_block_partitioning_policy(PartitioningPolicy::new([false, false, true]))
-            .index_block_partitioning_policy(PartitioningPolicy::new([false, false, true]));
+        database
+            .keyspace::<K::Bytes, V::Bytes>(name, |config| {
+                let config = config
+                    .filter_block_partitioning_policy(PartitioningPolicy::new([false, false, true]))
+                    .index_block_partitioning_policy(PartitioningPolicy::new([false, false, true]));
 
-        // Random and Recent serve point reads of hashed keys, which LZ4 barely shrinks:
-        // decompressing every block they read was about a fifth of the indexer's lookup CPU.
-        match kind {
-            Kind::Random => {
-                options = options
-                    .data_block_compression(CompressionType::None)
-                    .filter_block_partitioning_policy(PartitioningPolicy::new([
-                        false, false, false, true,
-                    ]))
-                    .filter_block_pinning_policy(PinningPolicy::new([true, true, true, false]))
-                    .filter_policy(FilterPolicy::new([
-                        FilterPolicyEntry::Bloom(BloomConstructionPolicy::FalsePositiveRate(
-                            0.0001,
-                        )),
-                        FilterPolicyEntry::Bloom(BloomConstructionPolicy::FalsePositiveRate(0.001)),
-                        FilterPolicyEntry::Bloom(BloomConstructionPolicy::BitsPerKey(10.0)),
-                        FilterPolicyEntry::Bloom(BloomConstructionPolicy::BitsPerKey(9.0)),
-                    ]));
-            }
-            Kind::Recent => {
-                options = options
-                    .data_block_compression(CompressionType::None)
-                    .expect_point_read_hits(true)
-                    .filter_policy(FilterPolicy::new([
-                        FilterPolicyEntry::Bloom(BloomConstructionPolicy::FalsePositiveRate(
-                            0.0001,
-                        )),
-                        FilterPolicyEntry::Bloom(BloomConstructionPolicy::FalsePositiveRate(0.001)),
-                        FilterPolicyEntry::Bloom(BloomConstructionPolicy::BitsPerKey(8.0)),
-                        FilterPolicyEntry::Bloom(BloomConstructionPolicy::BitsPerKey(7.0)),
-                    ]));
-            }
-            Kind::Vec => {
-                options = options
-                    .data_block_size(16_384)
-                    .data_block_restart_interval_policy(RestartIntervalPolicy::all(32))
-                    .filter_policy(FilterPolicy::disabled())
-                    .filter_block_pinning_policy(PinningPolicy::all(false))
-                    .index_block_pinning_policy(PinningPolicy::all(false));
-            }
-        }
-
-        database.keyspace(name, || options).map_err(|error| {
-            Error::from(error).opening_storage(&database.keyspace_path(name))
-        })
+                // Random and Recent serve point reads of hashed keys, which LZ4 barely shrinks:
+                // decompressing every block they read was about a fifth of the indexer's lookup CPU.
+                match kind {
+                    Kind::Random => config
+                        .data_block_compression(CompressionType::None)
+                        .filter_block_partitioning_policy(PartitioningPolicy::new([
+                            false, false, false, true,
+                        ]))
+                        .filter_block_pinning_policy(PinningPolicy::new([true, true, true, false]))
+                        .filter_policy(FilterPolicy::new([
+                            FilterPolicyEntry::Bloom(BloomConstructionPolicy::FalsePositiveRate(
+                                0.0001,
+                            )),
+                            FilterPolicyEntry::Bloom(BloomConstructionPolicy::FalsePositiveRate(
+                                0.001,
+                            )),
+                            FilterPolicyEntry::Bloom(BloomConstructionPolicy::BitsPerKey(10.0)),
+                            FilterPolicyEntry::Bloom(BloomConstructionPolicy::BitsPerKey(9.0)),
+                        ])),
+                    Kind::Recent => config
+                        .data_block_compression(CompressionType::None)
+                        .expect_point_read_hits(true)
+                        .filter_policy(FilterPolicy::new([
+                            FilterPolicyEntry::Bloom(BloomConstructionPolicy::FalsePositiveRate(
+                                0.0001,
+                            )),
+                            FilterPolicyEntry::Bloom(BloomConstructionPolicy::FalsePositiveRate(
+                                0.001,
+                            )),
+                            FilterPolicyEntry::Bloom(BloomConstructionPolicy::BitsPerKey(8.0)),
+                            FilterPolicyEntry::Bloom(BloomConstructionPolicy::BitsPerKey(7.0)),
+                        ])),
+                    Kind::Vec => config
+                        .data_block_size(16_384)
+                        .data_block_restart_interval_policy(RestartIntervalPolicy::all(32))
+                        .filter_policy(FilterPolicy::disabled())
+                        .filter_block_pinning_policy(PinningPolicy::all(false))
+                        .index_block_pinning_policy(PinningPolicy::all(false)),
+                }
+            })
+            .map_err(|error| Error::from(error).opening_storage(&database.keyspace_path(name)))
     }
 
     #[inline]

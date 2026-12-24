@@ -149,7 +149,6 @@ impl ComputePlugin for Vecs {
                 }
             }
             write_locked(self.cohorts.iter_any_stored_mut(), context.exit())?;
-            self.db.flush();
         }
         if let Some(hash) = diffs.hash() {
             live.hash = hash;

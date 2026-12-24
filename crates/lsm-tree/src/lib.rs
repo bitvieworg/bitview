@@ -87,6 +87,7 @@ mod record_bytes;
 pub use record_bytes::RecordBytes;
 mod value;
 mod value_type;
+mod varint;
 mod version;
 use {
     key_range::KeyRange,

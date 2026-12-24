@@ -95,20 +95,6 @@ impl FeeRate {
         }
     }
 
-    /// Round to the nearest multiple of `nearest`.
-    #[inline]
-    pub fn round_to(self, nearest: Self) -> Self {
-        if self.is_nan() || nearest.is_nan() || nearest.0 == 0 {
-            return Self::NAN;
-        }
-        let remainder = self.0 % nearest.0;
-        if remainder < nearest.0.div_ceil(2) {
-            Self(self.0 - remainder)
-        } else {
-            Self::from_checked(self.0.checked_add(nearest.0 - remainder))
-        }
-    }
-
     /// Arithmetic mean rounded to the nearest milli-sat/vB.
     #[inline]
     pub fn mean(a: Self, b: Self) -> Self {

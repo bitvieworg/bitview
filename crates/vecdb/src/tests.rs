@@ -100,7 +100,6 @@ fn run<V: Variant>(dir: &Path, seed: u64) {
                 subjects.last().unwrap().check(&mut rng);
             }
             5 => db.compact().unwrap(),
-            6 => db.flush(),
             _ => {
                 subjects[i].step(&mut rng);
                 subjects[i].check(&mut rng);
@@ -236,12 +235,10 @@ impl<V: Variant> Subject<V> {
             60..=71 => checkpoint(vec, model, rng),
             // A plain write would cut rows the next undo record must read back.
             72..=76 if !model.truncated => {
-                match rng.below(3) {
-                    0 => {
-                        vec.write().unwrap();
-                    }
-                    1 => vec.flush().unwrap(),
-                    _ => vec.stamped_write(Stamp::from(model.stamp)).unwrap(),
+                if rng.chance(2) {
+                    vec.write().unwrap();
+                } else {
+                    vec.stamped_write(Stamp::from(model.stamp)).unwrap();
                 }
                 model.written();
                 assert!(!vec.is_dirty());

@@ -109,7 +109,7 @@ impl Vecs {
     /// (`outputs.type_index`, `inputs.type_index`, `addrs.*`) are expected to remain empty.
     pub fn holds_for(&self, lengths: &Lengths, h2i_deferred: bool) -> bool {
         let stamp = stamp_of(lengths);
-        self.iter_any_stored_vec().all(|vec| {
+        self.iter_any_stored().all(|vec| {
             if h2i_deferred && is_deferred_h2i_vec(vec) {
                 vec.len() == 0
             } else {
@@ -125,28 +125,13 @@ impl Vecs {
     /// Truncates the deferred address-index vectors back to 0 (for clean recovery if Pass 2 was
     /// interrupted before committing).
     pub fn reset_deferred_h2i_vecs(&mut self) -> Result<()> {
-        let mut truncated = false;
         for vec in self.iter_any_stored_mut() {
             if is_deferred_h2i_vec(vec) && vec.len() > 0 {
                 vec.update_stamp(Stamp::default());
                 vec.any_truncate_if_needed_at(0)?;
                 vec.stamped_write(Stamp::default())?;
-                truncated = true;
             }
         }
-        if truncated {
-            self.db.flush();
-        }
-        Ok(())
-    }
-
-    pub fn flush(&mut self, lengths: &Lengths) -> Result<()> {
-        self.flush_for(lengths, false)
-    }
-
-    pub fn flush_for(&mut self, lengths: &Lengths, h2i_deferred: bool) -> Result<()> {
-        self.write_for(lengths, h2i_deferred)?;
-        self.db.flush();
         Ok(())
     }
 
@@ -159,7 +144,6 @@ impl Vecs {
         self.blocks.compute_median_times();
         let stamp = stamp_of(lengths);
         let vecs = self.iter_any_stored_mut().collect::<Vec<_>>();
-        let count = vecs.len();
         vecs.into_par_iter().try_for_each(|vec| {
             if h2i_deferred && is_deferred_h2i_vec(vec) {
                 Ok(())
@@ -168,11 +152,6 @@ impl Vecs {
             }
         })?;
         self.addrs.clear_pending_lazy_bytes();
-        debug_assert_eq!(
-            self.iter_any_stored_vec().count(),
-            count,
-            "the stored vecs listed by reference differ from the struct's"
-        );
         Ok(())
     }
 
@@ -185,22 +164,11 @@ impl Vecs {
             return Height::ZERO;
         }
         let min_stamp = self
-            .iter_any_stored_vec()
+            .iter_any_stored()
             .map(|vec| vec.stamp())
             .min()
             .unwrap();
         Height::from(min_stamp).incremented()
-    }
-
-    fn iter_any_stored_vec(&self) -> impl Iterator<Item = &dyn AnyStoredVec> {
-        self.blocks
-            .iter_any()
-            .chain(self.transactions.iter_any())
-            .chain(self.inputs.iter_any())
-            .chain(self.outputs.iter_any())
-            .chain(self.addrs.iter_any())
-            .chain(self.scripts.iter_any())
-            .chain(self.op_return.iter_any())
     }
 }
 

@@ -25,7 +25,6 @@ let region = db.create_region_if_needed("blocks")?;
 region.write_at(b"hello", 0)?;
 let reader = region.create_reader();
 assert_eq!(reader.read(0, 5), b"hello");
-db.flush();
 ```
 
 ## Sparse files
@@ -50,8 +49,7 @@ cache in parallel, then stored through the mapping). Writes that reach a region'
 `Region::truncate_write`) send whole 16 KiB pages strictly inside the write through the uncached descriptor
 instead of through the mapping, and invalidate their cached pages; partial edge slices and interior writes use
 the mapping. Every write is visible in process immediately and to the next process that opens the database, across
-soft quits and process crashes. rawdb never syncs to the device. `Database::flush()` excludes mutations and makes
-old allocations from moves and removals reusable.
+soft quits and process crashes. rawdb never syncs to the device. Freed allocations from moves and removals become reusable immediately.
 
 This is not a transaction or crash-recovery protocol. Kernel panics, power loss and storage removal are out of
 scope: they can lose any write the OS had not yet written back and leave inconsistent data or torn metadata.
@@ -75,7 +73,7 @@ error; valid-looking data corruption cannot be detected by rawdb.
   at least 1 TiB): growing the file inside it never remaps. Growing past it fails
   with `ReservationExhausted`; reopening reserves more.
 - Different regions can be written concurrently within the existing mapping.
-  Allocation changes are serialized. Flush and compaction exclude mutations,
+  Allocation changes are serialized. Compaction excludes mutations,
   while ordinary reads can continue.
 - Indexed batch write callbacks must not access the database. Indexed batch
   writes go in no particular order; if a callback panics, the values and chunks

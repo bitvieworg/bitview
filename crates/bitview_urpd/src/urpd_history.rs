@@ -137,21 +137,20 @@ impl UrpdHistory {
         Ok(end <= self.len() && self.cells.hash(end)? == cells.hash)
     }
 
-    /// Moves `urpd`, the cells after `range.start` blocks, through each block of `range`,
-    /// handing `each` the block's height and the cells after it. When `TILED`, maintains `tiles`
-    /// incrementally alongside `urpd`.
-    pub(crate) fn walk<const TILED: bool>(
+    /// Moves `urpd`, the cells after `range.start` blocks, and `tiles` with them, through each
+    /// block of `range`, handing `each` the block's height and both after it.
+    pub(crate) fn walk(
         &self,
         range: Range<usize>,
         urpd: &mut UrpdCells,
-        tiles: &mut UrpdTiles,
-        mut each: impl FnMut(Height, &UrpdCells, &UrpdTiles) -> Result<()>,
+        mut tiles: Option<&mut UrpdTiles>,
+        mut each: impl FnMut(Height, &UrpdCells, Option<&UrpdTiles>),
     ) -> Result<()> {
         let mut height = range.start;
         self.cells.blocks(range, |hash, changes| {
             for &(key, change) in changes {
                 urpd.add(key, change)?;
-                if TILED {
+                if let Some(tiles) = &mut tiles {
                     tiles.add(
                         (key >> PLACE_BITS) as usize,
                         (!key & PLACE_MASK) as usize,
@@ -160,7 +159,7 @@ impl UrpdHistory {
                 }
             }
             urpd.hash = hash;
-            each(Height::from(height), urpd, tiles)?;
+            each(Height::from(height), urpd, tiles.as_deref());
             height += 1;
             Ok(())
         })

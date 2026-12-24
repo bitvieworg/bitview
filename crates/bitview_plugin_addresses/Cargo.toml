@@ -26,6 +26,5 @@ rayon = { workspace = true }
 rustc-hash = { workspace = true }
 schemars = { workspace = true }
 serde = { workspace = true }
-tempfile = { workspace = true }
 tracing = { workspace = true }
 vecdb = { workspace = true, features = ["derive", "pco"] }

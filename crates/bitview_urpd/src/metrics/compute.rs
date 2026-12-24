@@ -1,19 +1,18 @@
-use std::{array, iter};
+use std::{array, iter, ops::Range};
 
-use bitview_cohort::{AgeAggregate, AgeAggregateId, AgeRange};
+use bitview_cohort::{AgeAggregate, AgeAggregateId, AgeRange, AgeRangeId};
 use bitview_compute::{Inputs, WRITE_INTERVAL, collect_cohort_weights, write_locked};
-use bitview_primitives::{BoundedRatio, CostBasisByPercentile};
-use bitview_vecs::Density;
+use bitview_primitives::BoundedRatio;
 use bitview_error::Result;
 use bitview_exit::Exit;
 use bitview_primitives::{Cents, Height, Sats, Version};
-use vecdb::{AnyStoredVec, AnyVec, ReadableVec};
+use vecdb::{AnyStoredVec, AnyVec, Cursor, ReadableVec};
 
 use super::{
     CostBasisVecs,
     metric_buckets::{CohortBlock, MetricBuckets},
 };
-use crate::{COMPUTE_VERSION, UrpdHistory, UrpdWalkConsumer, urpd_consumer};
+use crate::{COMPUTE_VERSION, UrpdCells, UrpdConsumer, UrpdHistory, UrpdTiles, UrpdWalkConsumer};
 
 const COHORTS: usize = AgeAggregateId::ALL.len();
 
@@ -22,7 +21,7 @@ pub type CostBasisScratch = MetricBuckets;
 
 /// Builds an [`UrpdWalkConsumer`] that walks the weighted URPD over `recompute_from..` and pushes
 /// every cohort's cost basis (`cohorts` and `in_loss`, their weighted supplies in loss, in
-/// `AgeAggregateId::ALL` order).
+/// `AgeAggregateId::ALL` order). `supplies` give the stored rows their version, no value.
 #[allow(clippy::too_many_arguments)]
 pub fn cost_basis_consumer<'a>(
     scratch: &'a mut CostBasisScratch,
@@ -31,7 +30,7 @@ pub fn cost_basis_consumer<'a>(
     recompute_from: usize,
     urpd: &UrpdHistory,
     weights: AgeRange<&'a (impl ReadableVec<Height, BoundedRatio> + Sync)>,
-    supplies: AgeRange<&'a (impl ReadableVec<Height, Sats> + Sync)>,
+    supplies: AgeRange<&'a impl ReadableVec<Height, Sats>>,
     in_loss: [&'a (impl ReadableVec<Height, Sats> + Sync); COHORTS],
     spot: &'a (impl ReadableVec<Height, Cents> + Sync),
     exit: &'a Exit,
@@ -49,76 +48,109 @@ pub fn cost_basis_consumer<'a>(
         recompute_from,
         exit,
     )?;
-    let end = rows.end;
-    let age_ranges: [_; COHORTS] = array::from_fn(|i| AgeAggregateId::ALL[i].age_range_ids());
-    Ok(urpd_consumer::<true, _, _, _, _>(
+    let consumer = CostBasisConsumer {
         rows,
-        scratch,
         cohorts,
-        move |blocks| Worker {
-            spot: spot.bounded_cursor_at(blocks.start, blocks.end),
-            supplies: AgeRange::from_fn(|age| {
-                (*age.select(&supplies)).bounded_cursor_at(blocks.start, blocks.end)
-            }),
+        age_ranges: array::from_fn(|i| AgeAggregateId::ALL[i].age_range_ids()),
+        weights,
+        in_loss,
+        spot,
+        exit,
+    };
+    Ok(UrpdWalkConsumer::new(consumer, scratch))
+}
+
+struct CostBasisConsumer<'a, W, L, P> {
+    rows: Range<usize>,
+    cohorts: [&'a mut CostBasisVecs; COHORTS],
+    age_ranges: [&'static [AgeRangeId]; COHORTS],
+    weights: AgeRange<&'a W>,
+    in_loss: [&'a L; COHORTS],
+    spot: &'a P,
+    exit: &'a Exit,
+}
+
+struct Worker<'w, W, L, P>
+where
+    W: ReadableVec<Height, BoundedRatio>,
+    L: ReadableVec<Height, Sats>,
+    P: ReadableVec<Height, Cents>,
+{
+    weights: AgeRange<Cursor<'w, Height, BoundedRatio, W>>,
+    in_loss: [Cursor<'w, Height, Sats, L>; COHORTS],
+    spot: Cursor<'w, Height, Cents, P>,
+}
+
+impl<W, L, P> UrpdConsumer for CostBasisConsumer<'_, W, L, P>
+where
+    W: ReadableVec<Height, BoundedRatio> + Sync,
+    L: ReadableVec<Height, Sats> + Sync,
+    P: ReadableVec<Height, Cents> + Sync,
+{
+    const TILED: bool = true;
+    type Scratch = CostBasisScratch;
+    type Worker<'w>
+        = Worker<'w, W, L, P>
+    where
+        Self: 'w;
+    type Output = AgeAggregate<CohortBlock>;
+
+    fn range(&self) -> Range<usize> {
+        self.rows.clone()
+    }
+
+    fn worker(&self, Range { start, end }: Range<usize>) -> Worker<'_, W, L, P> {
+        Worker {
             weights: AgeRange::from_fn(|age| {
-                (*age.select(&weights)).bounded_cursor_at(blocks.start, blocks.end)
+                age.select(&self.weights).bounded_cursor_at(start, end)
             }),
-            in_loss: in_loss.map(|sats| sats.bounded_cursor_at(blocks.start, blocks.end)),
-        },
-        move |worker, buckets, height, cells, tiles| {
-            let tiles = tiles.expect("tiled consumer requires tiles");
-            let close = worker
-                .spot
-                .get(usize::from(height))
-                .expect("validated spot range");
-            let in_loss = worker.in_loss.each_mut().map(|sats| {
-                sats.get(usize::from(height))
-                    .expect("validated supply in loss range")
-            });
-            let supplies = AgeRange::try_from_fn(|age| {
-                age.select_mut(&mut worker.supplies)
-                    .get(usize::from(height))
-                    .ok_or(())
-            })
-            .ok();
-            let Some(weights) = supplies
-                .as_ref()
-                .and_then(|s| collect_cohort_weights(height, &mut worker.weights, s))
-            else {
-                return Ok(None);
-            };
-            Ok(Some(
-                buckets.compute(cells, tiles, &weights, age_ranges, close, in_loss),
-            ))
-        },
-        move |cohorts, height, block| {
-            push_block(cohorts, block.as_ref());
-            let next = usize::from(height) + 1;
-            if next.is_multiple_of(WRITE_INTERVAL) || next == end {
-                write_locked(stored_vecs_mut(cohorts), exit)?;
-            }
-            Ok(())
-        },
-        |_| Ok(()),
-    ))
+            in_loss: self.in_loss.map(|sats| sats.bounded_cursor_at(start, end)),
+            spot: self.spot.bounded_cursor_at(start, end),
+        }
+    }
+
+    fn compute(
+        &self,
+        worker: &mut Worker<'_, W, L, P>,
+        buckets: &mut CostBasisScratch,
+        height: Height,
+        cells: &UrpdCells,
+        tiles: Option<&UrpdTiles>,
+    ) -> Self::Output {
+        let tiles = tiles.expect("tiled consumer requires tiles");
+        let close = worker
+            .spot
+            .get(usize::from(height))
+            .expect("validated spot range");
+        let in_loss = worker.in_loss.each_mut().map(|sats| {
+            sats.get(usize::from(height))
+                .expect("validated supply in loss range")
+        });
+        let weights = collect_cohort_weights(height, &mut worker.weights);
+        buckets.compute(cells, tiles, &weights, self.age_ranges, close, in_loss)
+    }
+
+    fn consume(&mut self, height: Height, block: Self::Output) -> Result<()> {
+        push_block(&mut self.cohorts, &block);
+        let next = usize::from(height) + 1;
+        if next.is_multiple_of(WRITE_INTERVAL) || next == self.rows.end {
+            write_locked(stored_vecs_mut(&mut self.cohorts), self.exit)?;
+        }
+        Ok(())
+    }
 }
 
 fn push_block(
     cohorts: &mut [&mut CostBasisVecs; COHORTS],
-    block: Option<&AgeAggregate<CohortBlock>>,
+    block: &AgeAggregate<CohortBlock>,
 ) {
     for (&id, cohort) in AgeAggregateId::ALL.iter().zip(cohorts.iter_mut()) {
-        match block {
-            Some(block) => {
-                let block = id.select(block);
-                cohort.push(
-                    &block.cost_basis,
-                    &block.supply_density,
-                    &block.capital_density,
-                );
-            }
-            None => cohort.push(&CostBasisByPercentile::NAN, &Density::NAN, &Density::NAN),
-        }
+        let block = id.select(block);
+        cohort.push(
+            &block.cost_basis,
+            &block.supply_density,
+            &block.capital_density,
+        );
     }
 }
 
@@ -128,12 +160,4 @@ fn stored_vecs_mut<'a>(
     cohorts
         .iter_mut()
         .flat_map(|cohort| cohort.stored_vecs_mut())
-}
-
-/// One segment's cursors.
-struct Worker<P, S, W, L> {
-    spot: P,
-    supplies: AgeRange<S>,
-    weights: AgeRange<W>,
-    in_loss: [L; COHORTS],
 }

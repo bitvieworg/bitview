@@ -28,9 +28,8 @@ impl TxAddition {
         graveyard: &TxGraveyard,
     ) -> Self {
         let total_size = tx.total_size();
-        let rbf = tx.input.iter().any(|i| i.sequence.is_rbf());
         let built = Self::build_tx(info, tx, total_size, mempool_txs);
-        let mut entry = TxEntry::new(info, total_size as u64, rbf);
+        let mut entry = TxEntry::new(info, total_size as u64);
         if let Some(tomb) = graveyard.get(&info.txid) {
             entry.first_seen = tomb.record.entry.first_seen;
         }

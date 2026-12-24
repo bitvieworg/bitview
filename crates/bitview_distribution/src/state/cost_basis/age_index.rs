@@ -57,14 +57,14 @@ impl AgeIndex {
         let height = block.height;
         index.add(prices[height], block.diff.created.sats as i64, [true; 4]);
         if block.sats[height] != 0 {
-            held.insert(height, prices[height]);
+            held.update(height, block.sats, prices);
         }
         let cuts = cuts(block.age_positions);
         for (origin, amount) in block.diff.removed() {
             let origin = origin as usize;
             index.add(prices[origin], -(amount.sats as i64), filters(origin, cuts));
             if block.sats[origin] == 0 {
-                held.remove(origin);
+                held.update(origin, block.sats, prices);
             }
         }
         Ok(())
@@ -98,7 +98,7 @@ impl AgeIndex {
             Some((filter, false)) => (0, cuts[filter - 1]),
             None => (0, end),
         };
-        self.held.range(from, to)
+        self.held.range(from, to, block.sats, &self.prices)
     }
 
     /// Maps the prices not yet mapped.

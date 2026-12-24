@@ -99,24 +99,6 @@ impl TxStore {
         }
     }
 
-    /// Whether `txid` signals replaceability (BIP125: itself, or through a pooled ancestor):
-    /// whether that changed it.
-    pub fn set_rbf(&mut self, txid: &Txid, rbf: bool) -> bool {
-        // Read first: a write copies the record's chunk while a publication shares it.
-        if !self
-            .read_only
-            .records
-            .get(txid)
-            .is_some_and(|record| record.entry.rbf != rbf)
-        {
-            return false;
-        }
-        let record = self.read_only.records.get_mut(txid).expect("just read");
-        record.entry.rbf = rbf;
-        self.bump_revisions(false);
-        true
-    }
-
     /// The next of one count across the process: no two stores' contents share a revision. An
     /// insert or removal (`membership`) moves the txid array's too.
     fn bump_revisions(&mut self, membership: bool) {

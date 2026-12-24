@@ -1,11 +1,16 @@
 use std::collections::BTreeSet;
 
-use super::{MutableRawVec, MutableVec};
-use crate::{Bytes, Error, ImportOptions, ImportableVec, Result, log_reset};
+use super::MutableVec;
+use crate::{
+    Bytes, Error, ImportOptions, ImportableVec, RawStrategy, ReadWriteRawVec, Result, VecIndex,
+    VecValue, log_reset,
+};
 
-impl<V> MutableVec<V>
+impl<I, T, S> MutableVec<ReadWriteRawVec<I, T, S>>
 where
-    V: MutableRawVec,
+    I: VecIndex,
+    T: VecValue,
+    S: RawStrategy<T>,
 {
     pub(crate) fn import_strict_with(options: ImportOptions) -> Result<Self> {
         let holes = options
@@ -28,16 +33,18 @@ where
             .transpose()?;
         let has_stored_holes = holes.is_some();
         Ok(Self::from_parts(
-            V::import_strict_with(options)?,
+            ReadWriteRawVec::import_strict_with(options)?,
             holes.unwrap_or_default(),
             has_stored_holes,
         ))
     }
 }
 
-impl<V> ImportableVec for MutableVec<V>
+impl<I, T, S> ImportableVec for MutableVec<ReadWriteRawVec<I, T, S>>
 where
-    V: MutableRawVec,
+    I: VecIndex,
+    T: VecValue,
+    S: RawStrategy<T>,
 {
     fn import_with(options: ImportOptions) -> Result<Self> {
         match Self::import_strict_with(options) {
@@ -57,7 +64,7 @@ where
                 );
                 options.db.remove_region_if_exists(&holes_region)?;
                 Ok(Self::from_parts(
-                    V::import_with(options)?,
+                    ReadWriteRawVec::import_with(options)?,
                     BTreeSet::new(),
                     false,
                 ))

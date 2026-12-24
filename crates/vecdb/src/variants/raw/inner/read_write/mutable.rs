@@ -2,59 +2,38 @@
 
 use std::collections::{BTreeMap, BTreeSet};
 
+use bitview_exit::Exit;
+
 use super::{super::RawStrategy, ReadWriteRawVec};
 use crate::{
-    AnyStoredVec, Bytes, ChangeCursor, ChangeData, HEADER_OFFSET, ImportOptions, ReadWriteBaseVec,
-    Result, SIZE_OF_U64, Stamp, VecIndex, VecReader, VecValue,
-    variants::mutable::raw::MutableRawVec,
+    AnyStoredVec, Bytes, ChangeCursor, ChangeData, HEADER_OFFSET, ReadWriteBaseVec, Result,
+    SIZE_OF_U64, Stamp, VecIndex, VecReader, VecValue,
 };
 
-impl<I, T, S> MutableRawVec for ReadWriteRawVec<I, T, S>
+impl<I, T, S> ReadWriteRawVec<I, T, S>
 where
     I: VecIndex,
     T: VecValue,
     S: RawStrategy<T>,
 {
-    type Reader = VecReader<I, T, S>;
-
-    fn import_strict_with(options: ImportOptions) -> Result<Self> {
-        ReadWriteRawVec::import_strict_with(options)
-    }
-
-    #[inline]
-    fn reader(&self) -> Self::Reader {
-        VecReader::from_read_write(self)
-    }
-
     #[inline(always)]
-    fn reader_len(reader: &Self::Reader) -> usize {
-        reader.stored_len()
-    }
-
-    #[inline(always)]
-    fn read_stored(reader: &Self::Reader, index: usize) -> T {
-        reader.get_at(index)
-    }
-
-    #[inline(always)]
-    fn rollback_len(&self) -> usize {
+    pub(crate) fn rollback_len(&self) -> usize {
         self.base.previous_stored_len
     }
 
     #[inline]
-    fn pushed_mut(&mut self) -> &mut Vec<T> {
+    pub(crate) fn pushed_mut(&mut self) -> &mut Vec<T> {
         self.base.mut_pushed()
     }
 
-    #[inline]
-    fn reserve_pushed(&mut self, additional: usize) {
-        self.base.mut_pushed().reserve(additional);
-    }
-
-    fn write_updates(&mut self, updated: BTreeMap<usize, T>, unread: bool) -> Result<()> {
-        let guard = self.header().begin_write()?;
+    pub(crate) fn write_updates(
+        &mut self,
+        updated: BTreeMap<usize, T>,
+        unread: bool,
+    ) -> Result<()> {
+        debug_assert!(Exit::is_locked(), "vecdb write outside the exit lock");
         let region = self.region();
-        let result = if self.base.unread_updates || unread {
+        if self.base.unread_updates || unread {
             // SAFETY: either the importer vouched for its readers
             // (`ImportOptions::with_unread_updates`), or `MutableVec::publish_pending`
             // installed `PublishedPending` so concurrent readers never touch updated slots.
@@ -69,13 +48,12 @@ where
         } else {
             region.write_indexed(updated, Self::SIZE_OF_T, HEADER_OFFSET, S::write_to_slice)
         }
-        .map_err(Into::into);
-        guard.finish(result)
+        .map_err(Into::into)
     }
 
     /// Serializes the value each index held before its pending update: from `previous` when
     /// it was already updated, else from storage.
-    fn append_previous_values(
+    pub(crate) fn append_previous_values(
         &self,
         indices: &[usize],
         previous: &BTreeMap<usize, T>,
@@ -92,7 +70,7 @@ where
 
     /// Parses a mutable change file: the base change data, then the previous values of updated
     /// indexes, then the previous holes.
-    fn parse_mutable_changes(
+    pub(crate) fn parse_mutable_changes(
         bytes: &[u8],
     ) -> Result<(ChangeData<T>, Vec<(usize, T)>, BTreeSet<usize>)> {
         let mut cursor = ChangeCursor::new(bytes);
@@ -112,23 +90,19 @@ where
         ))
     }
 
-    fn rollback_change(&mut self, change: ChangeData<T>) -> Result<()> {
-        ReadWriteRawVec::rollback_change(self, change)
-    }
-
-    fn save_change_file(&self, stamp: Stamp, bytes: &[u8]) -> Result<()> {
+    pub(crate) fn save_change_file(&self, stamp: Stamp, bytes: &[u8]) -> Result<()> {
         self.base.save_change_file(stamp, bytes)
     }
 
-    fn read_current_change_file(&self) -> Result<Vec<u8>> {
+    pub(crate) fn read_current_change_file(&self) -> Result<Vec<u8>> {
         self.base.read_current_change_file()
     }
 
-    fn save_previous(&mut self) {
+    pub(crate) fn save_previous(&mut self) {
         self.base.save_prev();
     }
 
-    fn save_previous_for_rollback(&mut self) {
+    pub(crate) fn save_previous_for_rollback(&mut self) {
         self.base.save_prev_for_rollback();
     }
 }

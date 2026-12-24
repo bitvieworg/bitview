@@ -50,16 +50,6 @@ impl InternalValue {
         let key = InternalKey::new(user_key, seqno, value_type);
         Self::new(key, value)
     }
-
-    /// Creates a new weak tombstone.
-    ///
-    /// # Panics
-    ///
-    /// Panics if the key length is empty or greater than 2^16.
-    pub fn new_weak_tombstone<K: Into<Slice>>(key: K, seqno: u64) -> Self {
-        let key = InternalKey::new(key, seqno, ValueType::WeakTombstone);
-        Self::new(key, vec![])
-    }
 }
 
 impl<K, V> InternalValue<K, V> {

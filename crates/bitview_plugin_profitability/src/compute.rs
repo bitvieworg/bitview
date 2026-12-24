@@ -88,7 +88,6 @@ impl Consumer for ProfitabilityConsumer<'_> {
 
     fn save(&mut self) -> Result<()> {
         let Vecs {
-            db,
             metrics,
             cost_basis,
             ..
@@ -99,7 +98,6 @@ impl Consumer for ProfitabilityConsumer<'_> {
                 .chain(cost_basis.iter_any_stored_mut()),
             self.context.exit(),
         )?;
-        db.flush();
         Ok(())
     }
 }

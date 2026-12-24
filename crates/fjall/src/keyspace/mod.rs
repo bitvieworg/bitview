@@ -8,8 +8,7 @@ use std::{
 };
 
 use inner::Inner;
-use lsm_tree::{RecordBytes, Slice};
-use options::CreateOptions;
+use lsm_tree::{Config as KeyspaceConfig, RecordBytes, Tree};
 
 use crate::{
     Error, Result,
@@ -20,7 +19,6 @@ use crate::{
 
 mod ingestion;
 mod inner;
-pub mod options;
 
 pub use ingestion::Ingestion;
 
@@ -56,28 +54,30 @@ pub struct Keyspace {
 impl Keyspace {
     /// Opens or creates a named keyspace.
     #[doc(hidden)]
-    pub(crate) fn open(
+    pub(crate) fn open<K: RecordBytes, V: RecordBytes>(
         name: &str,
         path: &Path,
-        options: CreateOptions,
+        configure: impl FnOnce(KeyspaceConfig) -> KeyspaceConfig,
         database: &Config,
         worker_pool: &WorkerPool,
         lock: LockedFileGuard,
     ) -> Result<Self> {
-        let compaction = options.compaction;
-        let tree = options
-            .tree_config(path, database)
-            .open()
-            .map_err(|error| match error {
-                lsm_tree::Error::Io(error) => Error::Io(error),
-                error => Error::Storage(error),
-            })?;
+        let tree = configure(KeyspaceConfig::new(
+            path,
+            database.cache.clone(),
+            database.descriptor_table.clone(),
+        ))
+        .open()
+        .map_err(|error| match error {
+            lsm_tree::Error::Io(error) => Error::Io(error),
+            error => Error::Storage(error),
+        })?;
 
         let keyspace = Self {
             inner: Arc::new(Inner {
                 name: name.to_owned(),
                 tree,
-                compaction,
+                compaction: Tree::compact_as::<K, V>,
                 worker: worker_pool.sender(),
                 compaction_queued: AtomicBool::new(false),
                 lock,
@@ -144,18 +144,13 @@ impl Keyspace {
         }
     }
 
-    /// Iterates over all latest key-value pairs.
-    fn iter(&self) -> impl DoubleEndedIterator<Item = Result<(Slice, Slice)>> + Send + 'static {
-        self.inner.tree.iter().map(|item| item.map_err(Into::into))
-    }
-
     /// Returns whether the keyspace has no visible values.
     ///
     /// # Errors
     ///
     /// Returns an error if the first table entry cannot be read.
     pub fn is_empty(&self) -> Result<bool> {
-        Ok(self.iter().next().transpose()?.is_none())
+        self.inner.tree.is_empty().map_err(Into::into)
     }
 
     /// The bytes of this keyspace's published tables.

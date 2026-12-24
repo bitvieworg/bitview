@@ -1,19 +1,14 @@
-use std::{
-    collections::{BTreeMap, BTreeSet},
-    mem,
-};
+use std::collections::{BTreeMap, BTreeSet};
 
 use crate::{Error, Region, Result};
 
-/// Tracks live allocations and reusable or pending holes in the database file.
+/// Tracks live allocations and reusable holes in the database file.
 #[derive(Default)]
 pub(crate) struct Layout {
     start_to_region: BTreeMap<usize, Region>,
     start_to_hole: BTreeMap<usize, Hole>,
     /// (size, start) order gives best fit, breaking ties by lowest offset.
     holes_by_size: BTreeSet<(usize, usize)>,
-    /// Holes from region moves, reusable after flush.
-    pending_holes: BTreeMap<usize, usize>,
     /// The file past the layout's end can hold data from regions removed before reopening.
     tail_needs_punch: bool,
 }
@@ -107,9 +102,6 @@ impl Layout {
         if let Some((&start, hole)) = self.start_to_hole.last_key_value() {
             len = len.max(start + hole.size);
         }
-        if let Some((&start, &size)) = self.pending_holes.last_key_value() {
-            len = len.max(start + size);
-        }
         if let Some((&start, region)) = self.start_to_region.last_key_value() {
             len = len.max(start + region.meta().reserved());
         }
@@ -122,11 +114,11 @@ impl Layout {
     }
 
     pub(crate) fn move_region(&mut self, new_start: usize, region: &Region) {
-        self.remove_region(region);
+        self.unregister_region(region);
         self.insert_region(new_start, region);
     }
 
-    pub(crate) fn remove_region(&mut self, region: &Region) {
+    fn unregister_region(&mut self, region: &Region) -> (usize, usize) {
         let region_meta = region.meta();
         let start = region_meta.start();
         let reserved = region_meta.reserved();
@@ -139,7 +131,12 @@ impl Layout {
         );
 
         self.start_to_region.remove(&start);
-        self.pending_holes.insert(start, reserved);
+        (start, reserved)
+    }
+
+    pub(crate) fn remove_region(&mut self, region: &Region) {
+        let (start, reserved) = self.unregister_region(region);
+        self.free_hole(start, reserved);
     }
 
     pub(crate) fn hole_size(&self, start: usize) -> Option<usize> {
@@ -163,22 +160,20 @@ impl Layout {
         }
     }
 
-    pub(crate) fn promote_pending_holes(&mut self) {
-        for (start, mut size) in mem::take(&mut self.pending_holes) {
-            let mut final_start = start;
-            if let Some((&hole_start, &hole)) = self.start_to_hole.range(..start).next_back()
-                && hole_start + hole.size == start
-            {
-                self.remove_hole(hole_start);
-                final_start = hole_start;
-                size += hole.size;
-            }
-            if let Some(hole_after) = self.remove_hole(final_start + size) {
-                size += hole_after.size;
-            }
-
-            // The freed space still holds data: the merged hole is punched whole.
-            self.insert_hole(final_start, size, true);
+    pub(crate) fn free_hole(&mut self, start: usize, mut size: usize) {
+        let mut final_start = start;
+        if let Some((&hole_start, &hole)) = self.start_to_hole.range(..start).next_back()
+            && hole_start + hole.size == start
+        {
+            self.remove_hole(hole_start);
+            final_start = hole_start;
+            size += hole.size;
         }
+        if let Some(hole_after) = self.remove_hole(final_start + size) {
+            size += hole_after.size;
+        }
+
+        // The freed space still holds data: the merged hole is punched whole.
+        self.insert_hole(final_start, size, true);
     }
 }

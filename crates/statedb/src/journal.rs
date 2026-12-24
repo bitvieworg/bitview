@@ -19,7 +19,6 @@ pub(crate) struct Journal {
     index_file: File,
     index: Vec<u64>,
     committed: usize,
-    poisoned: bool,
     pub version: u64,
     /// Declared last: fields drop in order, so the writer lock outlives `data`'s final flush.
     writer_lock: Option<File>,
@@ -126,7 +125,6 @@ impl Journal {
             index_file,
             index,
             committed: count,
-            poisoned: false,
             version,
         };
         if !published {
@@ -141,20 +139,9 @@ impl Journal {
             self.committed
         }
     }
-    fn healthy(&self) -> Result<()> {
-        if self.poisoned {
-            Err(invalid("origin writer failed; reopen before reuse"))
-        } else {
-            Ok(())
-        }
-    }
-    /// Runs one write; a failure leaves the files mid-update, so later use must reopen.
     fn write(&mut self, f: impl FnOnce(&mut Self) -> Result<()>) -> Result<()> {
         debug_assert!(self.writer_lock.is_some());
-        self.healthy()?;
-        let result = f(self);
-        self.poisoned = result.is_err();
-        result
+        f(self)
     }
     pub fn push(&mut self, bytes: &[u8]) -> Result<()> {
         if bytes.len() > MAX_RECORD || self.len() >= u32::MAX as usize {
@@ -168,7 +155,6 @@ impl Journal {
         })
     }
     fn bounds(&self, height: usize) -> Result<(u64, u64)> {
-        self.healthy()?;
         if height >= self.committed {
             return Err(invalid("height outside published origin history"));
         }
@@ -223,7 +209,6 @@ impl Journal {
         records: &mut Vec<usize>,
         bytes: &mut Vec<u8>,
     ) -> Result<()> {
-        self.healthy()?;
         if height >= end || end > self.committed {
             return Err(invalid("range outside published origin history"));
         }

@@ -1,10 +1,9 @@
 use crate::bit_writer::BitWriter;
 use crate::chunk_config::PagingSpec;
-use crate::data_types::{Number, NumberType};
+use crate::data_types::NumberType;
 use crate::dyn_slices::DynNumberSlice;
-use crate::errors::{PcoError, PcoResult};
+use crate::errors::PcoResult;
 use crate::macros::match_number_enum;
-use crate::metadata::ChunkMeta;
 use crate::standalone::constants::*;
 use crate::{bits, wrapped, ChunkConfig};
 use std::io::Write;
@@ -17,35 +16,12 @@ unsafe fn write_varint<W: Write>(n: u64, writer: &mut BitWriter<W>) {
 
 /// Top-level entry point for compressing standalone .pco files.
 ///
-/// Example of the lowest level API for writing a .pco file:
-/// ```
-/// use pco::ChunkConfig;
-/// use pco::standalone::FileCompressor;
-/// # use pco::errors::PcoResult;
-///
-/// # fn main() -> PcoResult<()> {
-/// let mut compressed = Vec::new();
-/// let file_compressor = FileCompressor::default();
-/// file_compressor.write_header(&mut compressed)?;
-/// for chunk in [vec![1, 2, 3], vec![4, 5]] {
-///   file_compressor.chunk_compressor::<i64>(
-///     &chunk,
-///     &ChunkConfig::default(),
-///   )?.write(&mut compressed)?;
-/// }
-/// file_compressor.write_footer(&mut compressed)?;
-/// // now `compressed` is a complete .pco file with 2 chunks
-/// # Ok(())
-/// # }
-/// ```
-///
 /// A .pco file should contain a header, followed by any number of chunks,
 /// followed by a footer.
 #[derive(Clone, Debug, Default)]
 pub struct FileCompressor {
   inner: wrapped::FileCompressor,
   n_hint: usize,
-  uniform_type: Option<NumberType>,
 }
 
 impl FileCompressor {
@@ -55,17 +31,6 @@ impl FileCompressor {
   /// entire file at once.
   pub(crate) fn with_n_hint(mut self, n: usize) -> Self {
     self.n_hint = n;
-    self
-  }
-
-  /// Optionally specify a [`NumberType`][crate::data_types::NumberType] that
-  /// all chunks in this file must share.
-  ///
-  /// This allows decompressors to know with certainty that all chunks will
-  /// share this number type and also allows for typed empty files, which are
-  /// otherwise impossible.
-  pub fn with_uniform_type(mut self, number_type: Option<NumberType>) -> Self {
-    self.uniform_type = number_type;
     self
   }
 
@@ -80,11 +45,7 @@ impl FileCompressor {
         CURRENT_STANDALONE_VERSION,
         BITS_TO_ENCODE_STANDALONE_VERSION,
       );
-      let uniform_number_type_byte = match self.uniform_type {
-        Some(number_type) => number_type as u8,
-        None => 0,
-      };
-      writer.write_aligned_bytes(&[uniform_number_type_byte])?;
+      writer.write_aligned_bytes(&[0])?;
 
       write_varint(self.n_hint as u64, &mut writer);
     }
@@ -92,33 +53,6 @@ impl FileCompressor {
     writer.flush()?;
     let dst = writer.into_inner();
     self.inner.write_header(dst)
-  }
-
-  /// Creates a `ChunkCompressor` that can be used to write entire chunks
-  /// at a time.
-  ///
-  /// Will return an error if any arguments provided are invalid.
-  ///
-  /// Although this doesn't write anything yet, it does the bulk of
-  /// compute necessary for the compression.
-  /// The config's paging spec does not affect this; it will always produce a
-  /// single chunk.
-  pub fn chunk_compressor<T: Number>(
-    &self,
-    src: &[T],
-    config: &ChunkConfig,
-  ) -> PcoResult<ChunkCompressor> {
-    let mut scratch = wrapped::EncodeScratch::default();
-    self.chunk_compressor_dyn(DynNumberSlice::new(src), config, &mut scratch)
-  }
-
-  pub(crate) fn chunk_compressor_with_scratch<T: Number>(
-    &self,
-    src: &[T],
-    config: &ChunkConfig,
-    scratch: &mut wrapped::EncodeScratch,
-  ) -> PcoResult<ChunkCompressor> {
-    self.chunk_compressor_dyn(DynNumberSlice::new(src), config, scratch)
   }
 
   pub(crate) fn chunk_compressor_dyn(
@@ -133,14 +67,6 @@ impl FileCompressor {
         (NumberType::new::<T>(), inner.len())
       }
     );
-    if let Some(uniform_type) = self.uniform_type {
-      if number_type != uniform_type {
-        return Err(PcoError::corruption(format!(
-          "number type {:?} does not match uniform type {:?}",
-          number_type, uniform_type,
-        )));
-      }
-    }
 
     let mut config = config.clone();
     config.paging_spec = PagingSpec::Exact(vec![n]);
@@ -169,25 +95,12 @@ pub struct ChunkCompressor {
 }
 
 impl ChunkCompressor {
-  /// Returns pre-computed information about the chunk.
-  pub fn meta(&self) -> &ChunkMeta {
-    self.inner.meta()
-  }
-
   /// Returns an estimate of the overall size of the chunk.
   ///
   /// This can be useful when building the file as a `Vec<u8>` in memory;
   /// you can `.reserve(chunk_compressor.size_hint())` ahead of time.
   pub(crate) fn size_hint(&self) -> usize {
     1 + BITS_TO_ENCODE_N_ENTRIES.div_ceil(8) as usize + self.inner.size_hint()
-  }
-
-  /// Writes an entire chunk to the destination.
-  ///
-  /// Will return an error if the provided `Write` errors.
-  pub fn write<W: Write>(&mut self, dst: W) -> PcoResult<W> {
-    let mut scratch = wrapped::EncodeScratch::default();
-    self.write_with_scratch(dst, &mut scratch)
   }
 
   pub(crate) fn write_with_scratch<W: Write>(
