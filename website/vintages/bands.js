@@ -57,7 +57,8 @@ export function flow(years, first, now, { x: left, y: top, w, h }) {
     const { way } = ways[i], high = Math.min(ways[i].high, usual);
     const air = Math.min(3, high * 0.12), tall = high - 2 * air, long = Math.min((way.length - 1) * STEP - air, tall * LONG);
     /** @type {(u: number, v: number) => number[]} */ const place = (u, v) => {
-      const s = (air + long * u) / STEP, k = Math.min(way.length - 2, Math.floor(s)), [px, py, ax, ay] = way[k].map((from, j) => from + (way[k + 1][j] - from) * (s - k)), up = (0.5 - v) * tall;
+      const s = (air + long * u) / STEP, k = Math.max(0, Math.min(way.length - 2, Math.floor(s))), // (a cut runs past its letter, on a wide screen past the way's start too: it goes on straight)
+        [px, py, ax, ay] = way[k].map((from, j) => from + (way[k + 1][j] - from) * (s - k)), up = (0.5 - v) * tall;
       return [px + ax * up, py + ay * up];
     };
     return { place, pen: Math.max(0.8, high * 0.07), seen: Math.max(0, Math.min(1, (tall - 5) / 3)) }; // (a year just begun has no room yet: its name comes as its band widens)
