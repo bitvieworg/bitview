@@ -54,7 +54,7 @@ const TAG = PILL;
  *   overlay?: Scale | null,
  *   fit?: ((a: number, b: number, positive: boolean, out: Float64Array) => void) | null,
  *   margins?(spacing: number, out: Float64Array, time: import("./timeline.js").Timeline, positive: boolean): void,
- *   axisTags?(side: number, add: (y: number, text: string, color: string, ink?: string) => void, scale: Scale, stepAt: (v: number) => number): void,
+ *   axisTags?(side: number, add: (y: number, text: string, color: string, ink?: string, exact?: boolean) => void, scale: Scale, stepAt: (v: number) => number): void,
  *   behind?: boolean,
  *   timeTags?(add: (x: number, text: string, color: string, ink?: string) => void): void,
  *   first(i: number): number,
@@ -167,7 +167,7 @@ export class Pane {
     this.tagSorted = new Int32Array(8);
     this.tagIndex = new Int32Array(8);
     this.pageTags = [new Tags(), new Tags()];
-    /** @type {{ lines: Series[], at: Float64Array }[]} */
+    /** The placed tags as drawn, top to bottom, each with its line: null, a series' own. @type {{ lines: (Series | null)[], at: Float64Array }[]} */
     this.drawnTags = [{ lines: [], at: new Float64Array(8) }, { lines: [], at: new Float64Array(8) }];
     /** Each side's lines with a tag as its axis last chose them, and the point each read. */
     this.placed = [{ lines: /** @type {Series[]} */ ([]), index: new Int32Array(8) }, { lines: /** @type {Series[]} */ ([]), index: new Int32Array(8) }];
@@ -560,23 +560,6 @@ export class Pane {
     return Math.max(0, Math.min(Math.ceil(time.bound.from - NOISE), time.length - 1));
   }
 
-  /**
-     * A held scale stays held.
-     * @param {import("./timeline.js").Timeline} time @param {"left" | "right"} side
-     * @returns {{ from: number, to: number } | null} none without a scale on that side
-     */
-  fittedRange(time, side) {
-    const left = side === "left", scale = left ? this.left : this.scale;
-    if (!scale) return null;
-    const auto = left ? this.leftAuto : this.auto, was = [scale.lo, scale.hi];
-    left ? (this.leftAuto = true) : (this.auto = true);
-    this.fit(time);
-    const range = { from: scale.lo, to: scale.hi };
-    left ? (this.leftAuto = auto) : (this.auto = auto);
-    if (!auto) scale.fit(was[0], was[1]);
-    return range;
-  }
-
   /** @param {import("./timeline.js").Timeline} time */
   fit(time) {
     // (A view past the last point is fitted as the last one holding it was, the step into that point included: its scales stay.)
@@ -871,8 +854,7 @@ export class Pane {
     if (placed.index.length < n) placed.index = new Int32Array(n * 2);
     placed.lines.length = n;
     for (let k = 0; k < n; k++) (placed.lines[k] = this.tagSeries[k]), (placed.index[k] = this.tagIndex[k]);
-    this.#tags(g, scale, time, theme, x, width, side, tags);
-    for (let k = 0; k < page.count; k++) this.axisNeed[side] = Math.max(this.axisNeed[side], pill(g, page.texts[k], page.colors[k], page.inks[k], side ? x + width : x, page.at[k], side ? "right" : "left") + 4);
+    this.#tags(g, scale, time, theme, side ? x + width : x, side, tags);
     if (this.separated) this.#separator(g, theme, dpr, x, x + width);
   }
 
@@ -973,28 +955,31 @@ export class Pane {
   }
 
   /**
-   * The chosen tags (#chooseTags) placed, into tagAt (which) and tagPlace (where); returns how many are drawn. One
-   * stack in value order, price lines' included, around the anchor: the first line from the top whose tag sits level
-   * with it, whole, in the pane. Under it each tag at its line, or a tag under the one above where that's lower; over it,
-   * at its line or a tag over the one below. None left out: those that run off the pane are cut by its edge, as
-   * Lightweight Charts' price axis does. One where lines read the same.
+   * The chosen tags (#chooseTags) and its series' own (pageTags, counted on from the lines'; an `exact` one apart) placed,
+   * into tagAt (which) and tagPlace (where); returns how many are drawn. One stack in value order, price lines' and
+   * levels' included, around the anchor: the first tag from the top that sits at its own height, whole, in the pane.
+   * Under it each at its own height, or a tag under the one above where that's lower; over it, at its own or a tag over
+   * the one below. None left out: those that run off the pane are cut by its edge, as Lightweight Charts' price axis does.
    * @param {Scale} scale @param {import("./timeline.js").Timeline} time @param {number} side
    */
   #placeTags(scale, time, side) {
-    const n = this.#chooseTags(scale, time, side), relative = scale.relative, from = this.#from(time), lines = this.tagLines;
-    if (!n) return 0;
-    if (this.tagY.length < n) (this.tagY = new Float64Array(n * 2)), (this.tagSorted = new Int32Array(n * 2)), (this.tagAt = new Int32Array(n * 2)), (this.tagPlace = new Float64Array(n * 2));
+    const lined = this.#chooseTags(scale, time, side), page = this.pageTags[side], all = lined + page.count, relative = scale.relative, from = this.#from(time), lines = this.tagLines;
+    if (this.tagY.length < all) (this.tagY = new Float64Array(all * 2)), (this.tagSorted = new Int32Array(all * 2)), (this.tagAt = new Int32Array(all * 2)), (this.tagPlace = new Float64Array(all * 2));
     const ys = this.tagY, sorted = this.tagSorted, order = this.tagAt, at = this.tagPlace, index = this.tagIndex;
     // (By level, a price line's first among equal ones: it's the one kept, naming its dotted line.)
-    for (let k = 0; k < n; k++) {
-      if (relative) scale.setBase(lines[k].first(from));
-      const y = (ys[k] = scale.y(lines[k].values[index[k]])), priced = lines[k].priceLine;
-      let j = k;
+    let n = 0;
+    for (let k = 0; k < all; k++) {
+      const line = k < lined ? lines[k] : null;
+      if (!line && page.exact[k - lined]) continue;
+      if (line && relative) scale.setBase(line.first(from));
+      const y = (ys[k] = line ? scale.y(line.values[index[k]]) : page.at[k - lined]), priced = line?.priceLine;
+      let j = n++;
       for (; j > 0 && (y < ys[sorted[j - 1]] - 1e-6 || (priced && y < ys[sorted[j - 1]] + 1e-6)); j--) sorted[j] = sorted[j - 1];
       sorted[j] = k;
     }
+    // (One for lines at one level, as they read the same; a series' own says its own words, so it always stays.)
     let c = 0, last = NaN;
-    for (let j = 0; j < n; j++) if (!(Math.abs(ys[sorted[j]] - last) < 1e-6)) (order[c++] = sorted[j]), (last = ys[sorted[j]]);
+    for (let j = 0; j < n; j++) if (sorted[j] >= lined || !(Math.abs(ys[sorted[j]] - last) < 1e-6)) (order[c++] = sorted[j]), (last = ys[sorted[j]]);
     let anchor = 0;
     while (anchor < c && ys[order[anchor]] < TAG / 2) anchor++;
     for (let t = anchor, above = -Infinity; t < c; t++) at[t] = above = Math.max(ys[order[t]], above + TAG);
@@ -1006,27 +991,36 @@ export class Pane {
   }
 
   /**
+   * The placed tags (#placeTags), then the exact ones over them, each against its axis' edge `x`.
    * @param {CanvasRenderingContext2D} g @param {Scale} scale @param {import("./timeline.js").Timeline} time @param {Theme} theme
-   * @param {number} x @param {number} width @param {number} side @param {number} n
+   * @param {number} x @param {number} side @param {number} n
    */
-  #tags(g, scale, time, theme, x, width, side, n) {
-    const relative = scale.relative, from = this.#from(time), lines = this.tagLines, order = this.tagAt, at = this.tagPlace, index = this.tagIndex;
+  #tags(g, scale, time, theme, x, side, n) {
+    const relative = scale.relative, from = this.#from(time), lines = this.tagLines, lined = lines.length, page = this.pageTags[side], order = this.tagAt, at = this.tagPlace, index = this.tagIndex;
     g.font = theme.font;
     g.textBaseline = "middle";
     const drawn = this.drawnTags[side];
     drawn.lines.length = 0;
     if (drawn.at.length < n) drawn.at = new Float64Array(n * 2);
     for (let k = 0; k < n; k++) {
-      const line = lines[order[k]], i = index[order[k]], y = at[k];
-      (drawn.lines[k] = this.tagSeries[order[k]]), (drawn.at[k] = y);
+      const t = order[k], own = t - lined, y = at[k];
+      (drawn.lines[k] = own < 0 ? this.tagSeries[t] : null), (drawn.at[k] = y);
+      if (own >= 0) {
+        this.#tag(g, page.texts[own], page.colors[own], page.inks[own], x, y, side);
+        continue;
+      }
       // (Its line's color without its alpha: a faint line's tag still reads.)
-      const color = solid(line.colorAt(i));
+      const line = lines[t], i = index[t], look = tint(solid(line.colorAt(i)));
       if (relative) scale.setBase(line.first(from));
       const v = relative ? line.values[i] * scale.m + scale.c : line.values[i], by = this.stepAt(v, scale);
-      const words = relative ? this.axisLabel(v, scale, by) : (line.format ?? this.labels[side])(v, by);
-      const look = tint(color);
-      this.axisNeed[side] = Math.max(this.axisNeed[side], pill(g, words, look.fill, look.ink, side ? x + width : x, y, side ? "right" : "left") + 4);
+      this.#tag(g, relative ? this.axisLabel(v, scale, by) : (line.format ?? this.labels[side])(v, by), look.fill, look.ink, x, y, side);
     }
+    for (let k = 0; k < page.count; k++) if (page.exact[k]) this.#tag(g, page.texts[k], page.colors[k], page.inks[k], x, page.at[k], side);
+  }
+
+  /** @param {CanvasRenderingContext2D} g @param {string} words @param {string} fill @param {string} ink @param {number} x @param {number} y @param {number} side */
+  #tag(g, words, fill, ink, x, y, side) {
+    this.axisNeed[side] = Math.max(this.axisNeed[side], pill(g, words, fill, ink, x, y, side ? "right" : "left") + 4);
   }
 
   /** @param {number} dpr */

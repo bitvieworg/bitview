@@ -1,5 +1,6 @@
 // @ts-check
-// `axisTags` are asked only as the axis is drawn, so a change of them is a change of it; `timeTags` each frame. `reading`,
+// `axisTags` are asked only as the axis is drawn, so a change of them is a change of it; `timeTags` each frame. A tag on a
+// price axis stands in its stack, clear of the lines' tags; `exact`, at its own height over them (one held or dragged). `reading`,
 // asked with the pointer on it, is the value its crosshair level then says (NaN: the pointer's own).
 // After a change of what it draws, `changed()`, then the chart's invalidate().
 
@@ -11,7 +12,7 @@
  *   first?: (i: number) => number,
  *   distance?: (i: number, y: number, scale: import("./scale.js").Scale, x: number, time: import("./timeline.js").Timeline) => number,
  *   reading?: (i: number, y: number, scale: import("./scale.js").Scale, time: import("./timeline.js").Timeline) => number,
- *   axisTags?: (side: number, add: (y: number, text: string, color: string, ink?: string) => void, scale: import("./scale.js").Scale, stepAt: (v: number) => number) => void,
+ *   axisTags?: (side: number, add: (y: number, text: string, color: string, ink?: string, exact?: boolean) => void, scale: import("./scale.js").Scale, stepAt: (v: number) => number) => void,
  *   timeTags?: (add: (x: number, text: string, color: string, ink?: string) => void) => void,
  *   margins?: (spacing: number, out: Float64Array, time: import("./timeline.js").Timeline, positive: boolean) => void,
  *   viewed?: (time: import("./timeline.js").Timeline) => void,
@@ -69,7 +70,7 @@ export class Custom {
   }
 
   /**
-   * @param {number} side @param {(y: number, text: string, color: string, ink?: string) => void} add @param {import("./scale.js").Scale} scale
+   * @param {number} side @param {(y: number, text: string, color: string, ink?: string, exact?: boolean) => void} add @param {import("./scale.js").Scale} scale
    * @param {(v: number) => number} stepAt
    */
   axisTags(side, add, scale, stepAt) {
