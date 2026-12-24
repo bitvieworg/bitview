@@ -2,6 +2,10 @@
 <html lang="en">
   <head>
     <meta charset="utf-8" />
+    <!-- modules -->
+    <link rel="modulepreload" fetchpriority="low" href="/assets/health.js" />
+    <link rel="modulepreload" fetchpriority="low" href="/assets/read.js" />
+    <!-- /modules -->
     <meta name="viewport" content="width=device-width, initial-scale=1" />
     <meta name="routes" content="listed" />
     <!-- (What the server writes for each address, the page's and each section's, from page-info.json.gz, which scripts/home.mjs writes from these and the page's headings.) -->
@@ -9,12 +13,12 @@
     <title>Support · Bitview</title>
     <meta
       name="description"
-      content="How to get help with Bitview: email for private questions and security problems, GitHub for public bug reports, where the docs are, and answers to common questions."
+      content="Help with Bitview: whether it works right now, what to try when a page stays blank or a chart doesn't load, how to report a number that looks wrong, and where to write."
     />
     <link rel="canonical" href="https://bitview.space/support/" />
     <meta property="og:url" content="https://bitview.space/support/" />
     <meta property="og:title" content="Support · Bitview" />
-    <meta property="og:description" content="How to get help with Bitview: email for private questions and security problems, GitHub for public bug reports, where the docs are, and answers to common questions." />
+    <meta property="og:description" content="Help with Bitview: whether it works right now, what to try when a page stays blank or a chart doesn't load, how to report a number that looks wrong, and where to write." />
     <!-- /page-info-head -->
     <meta name="color-scheme" content="light dark" />
     <meta name="theme-color" media="(prefers-color-scheme: light)" content="#ffffff" />
@@ -146,6 +150,47 @@
         font-size: 18px;
       }
 
+      li + li {
+        margin-top: 6px;
+      }
+
+      /* (The room of the usual answer, two lines, three on the narrowest phones, from the start: nothing under it moves when it comes.) */
+      .health {
+        min-height: 2lh;
+        color: var(--ink);
+
+        &::before {
+          content: "";
+          display: inline-block;
+          width: 9px;
+          height: 9px;
+          margin-right: 9px;
+          border-radius: 50%;
+          background: var(--soft);
+        }
+
+        &[data-state="ok"]::before {
+          background: light-dark(#13804a, #4ade80);
+        }
+
+        &[data-state="late"]::before {
+          background: light-dark(#9a5b00, #f5b74a);
+        }
+
+        &[data-state="off"]::before {
+          background: light-dark(#c0262d, #ff6b6b);
+        }
+
+        @media (max-width: 360px) {
+          min-height: 3lh;
+        }
+
+        /* (Without scripts it can't ask: the line under it says so.) */
+        @media (scripting: none) {
+          display: none;
+        }
+      }
+
       .updated {
         margin: 0;
         color: var(--soft);
@@ -154,12 +199,12 @@
       /* Its share card (scripts/home.mjs sets data-card): its name, where to write, and the questions it answers. */
       [data-card] {
         --card: own;
-        main { max-width: none; padding: 52px 72px 0; }
-        main > :not(h1, #email + p, #limits, #series-meaning, #wrong-numbers) { display: none; }
+        main { display: flex; flex-direction: column; max-width: none; padding: 52px 72px 0; }
+        main > :not(h1, #email + p, #working-now, #blank-page, #wrong-numbers) { display: none; }
         h1 { margin: 0; font-size: 136px; line-height: 1; letter-spacing: -0.045em; }
         #email + p { margin: 20px 0 40px; font-size: 0; }
         #email + p a[href^="mailto"] { font: 500 56px/1.2 var(--mono); letter-spacing: -0.03em; text-decoration-color: currentColor; text-decoration-thickness: 3px; }
-        :is(#limits, #series-meaning, #wrong-numbers) { margin: 0; padding: 0; border: 0; color: var(--soft); font-size: 40px; font-weight: 500; line-height: 1.4; }
+        main > :is(#working-now, #blank-page, #wrong-numbers) { order: 1; margin: 0; padding: 0; border: 0; color: var(--soft); font-size: 40px; font-weight: 500; line-height: 1.4; }
       }
     </style>
     <!-- place -->
@@ -176,7 +221,7 @@
         const newKey = () => String(Math.random()), keyInState = !store || !nav;
         // The page's sections, in its order, each at base + its name + "/" (home.mjs reads them from the page), and the
         // names they had once, by the old one ("" for the page itself).
-        const base = "/support/", names = ["email","issues","security","documentation","limits","series-meaning","wrong-numbers","sponsoring","terms-and-privacy"], were = new Map([]), ownHash = false;
+        const base = "/support/", names = ["working-now","blank-page","wrong-numbers","email","issues","security","own-server","documentation","limits","series-meaning","sponsoring","terms-and-privacy"], were = new Map([]), ownHash = false;
         // A hash the page doesn't own leaves the address while the page is still read, before the browser would scroll to
         // it on its own: one naming a section, or a name a section had (a link from before sections had addresses), for
         // the section's address; any other for the address alone, the page then going to the point it named itself.
@@ -299,32 +344,52 @@
       <a class="home" href="/"><img src="/assets/logo/logo.svg" alt="" />Bitview</a>
 
       <h1>Support</h1>
-      <p class="updated">Last updated December 7, 2026</p>
+      <p class="updated">Last updated December 24, 2026</p>
 
+      <p id="elsewhere" hidden>This server isn't bitview.space: someone else runs it, so ask them first.</p>
+
+      <h2 id="working-now">Is Bitview working right now?</h2>
+      <p class="health" id="health" data-say>Asking the server how it is…</p>
+      <noscript><p>Scripts are switched off in this browser. Most of Bitview's pages stay blank without them.</p></noscript>
+
+      <h2 id="blank-page">A page stays blank, or a chart doesn't load</h2>
+      <ol>
+        <li>Reload the page.</li>
+        <li>
+          Open the page in a private window. If it works there, an extension, such as an ad blocker, is most likely
+          stopping it: switch it off for this site.
+        </li>
+        <li>
+          Update your browser: Bitview is made for the latest Safari, Chrome, Edge and Firefox, and may show nothing in an
+          old one. On an iPhone or iPad, that comes with the system update, in Settings.
+        </li>
+        <li>
+          Still blank? Write to <a href="mailto:support@bitview.space">support@bitview.space</a>, with the page's address and the browser
+          you use.
+        </li>
+      </ol>
+
+      <h2 id="wrong-numbers">A number looks wrong</h2>
       <p>
-        For help with <a href="https://bitview.space/">bitview.space</a> and its
-        <a href="https://bitview.space/mcp">MCP server</a>, <a href="/support/email/">email</a> or
-        <a href="/support/issues/">open an issue</a>; <a href="/support/security/">security problems</a> go by email only. A Bitview
-        server at another address is run by someone else: ask them, and report bugs in the software itself on GitHub.
+        Write to <a href="mailto:support@bitview.space">support@bitview.space</a>: which number, on which page, what you expected and
+        from where. A screenshot helps.
       </p>
       <p>
-        Is bitview.space up and current? <a href="/health"><code>/health</code></a> and
-        <a href="/api/server/sync"><code>/api/server/sync</code></a> show its uptime and how far it is from the chain's
-        tip.
+        Bitview computes its on-chain data itself, so numbers can differ from other sites. Since block 340,000
+        (January 2015), the price is estimated from the chain, not taken from an exchange; the terms list the
+        <a href="/terms/sources/">earlier price sources</a>. A day's price is its last block's, so today's price changes
+        until the day ends. Past values can be revised when recent blocks are replaced, a method improves or a mistake
+        is fixed.
       </p>
 
       <h2 id="email">Email</h2>
       <p>
         Write to <a href="mailto:support@bitview.space">support@bitview.space</a> for questions, anything private,
-        rights notices and content reports. For a problem, include:
+        rights notices and content reports. For a problem, say:
       </p>
       <ul>
-        <li>
-          what you used: a page and your browser, an API endpoint, or an MCP tool and your AI assistant's name and
-          version;
-        </li>
-        <li>the address you used: bitview.space, bitview.space/mcp, mcp.bitview.space or another;</li>
-        <li>what you did and what came back, with the exact error;</li>
+        <li>what you did and what came back, with the exact error if there is one;</li>
+        <li>where: the page's address and your browser, or the API address or AI assistant you used;</li>
         <li>roughly when, with your time zone.</li>
       </ul>
       <p>
@@ -335,19 +400,26 @@
 
       <h2 id="issues">Bug reports and feature requests</h2>
       <p>
-        Open an issue on <a href="https://github.com/bitvieworg/bitview/issues">GitHub</a>; for a bug, with the
-        same details as an email. It needs a GitHub account and is public, so keep private details to email.
+        By email, or as an issue on <a href="https://github.com/bitvieworg/bitview/issues">GitHub</a>, which needs an
+        account there and is public: keep private details to email.
       </p>
 
       <h2 id="security">Security problems</h2>
       <p>
-        Email <a href="mailto:support@bitview.space">support@bitview.space</a> with what you found and how to
+        By email only, to <a href="mailto:support@bitview.space">support@bitview.space</a>, with what you found and how to
         reproduce it. Good-faith reports are welcome, and the <a href="/terms/use/">terms</a> don't count them as an
         attack. Run tests and load only against your own Bitview server, never against bitview.space or
         its MCP server: the terms don't allow attacking or overloading them.
       </p>
 
-      <h2 id="documentation">Documentation</h2>
+      <h2 id="own-server">A Bitview server of your own</h2>
+      <p>
+        <a href="/self-host/">Self-host</a> says how to run one beside your Bitcoin node, and what to do about each likely
+        error. A Bitview server at another address than bitview.space is run by someone else: ask them, and report bugs in
+        the software itself on <a href="https://github.com/bitvieworg/bitview/issues">GitHub</a>.
+      </p>
+
+      <h2 id="documentation">For programmers</h2>
       <ul>
         <li>
           <a href="/api/">API docs</a>: every endpoint, with examples, and the
@@ -361,21 +433,14 @@
         </li>
         <li>
           <a href="https://bitview.space/mcp">MCP server</a>: the same data as tools for AI assistants, and how to
-          connect yours.
-        </li>
-        <li>
-          <a href="https://github.com/bitvieworg/bitview/tree/prod/plugins/bitview">Claude Code plugin</a>: the
-          MCP server and the skill together.
+          connect yours; with the skill, as a
+          <a href="https://github.com/bitvieworg/bitview/tree/prod/plugins/bitview">Claude Code plugin</a>.
         </li>
         <li>
           For AI: <a href="/llms.txt">llms.txt</a>, an overview; <a href="/llms-full.txt">llms-full.txt</a>, the full
-          reference; and the <a href="/.well-known/agent-skills/bitview/SKILL.md">Agent Skill</a>, instructions for an
-          assistant.
+          reference; and the <a href="/.well-known/agent-skills/bitview/SKILL.md">Agent Skill</a>.
         </li>
-        <li>
-          <a href="/dev/run-your-own/">Run your own</a> beside your Bitcoin node, from the
-          <a href="https://github.com/bitvieworg/bitview">source</a>.
-        </li>
+        <li><a href="/logs/">Logs</a>: the server at work, live, every request with its time.</li>
         <li><a href="/changes/">Changes</a>: what each release changed, and where renamed series went.</li>
       </ul>
 
@@ -389,11 +454,11 @@
         <li>
           <code>weight_exceeded</code>: a series request asked for more than <code>series_value_bytes</code> at once.
           Ask for a shorter range (<code>start</code>, <code>end</code>) or a less detailed index, such as daily
-          (<code>day1</code>). On your own server, the cap is a setting (<code>maxweight</code>).
+          (<code>day1</code>). On your own server, <code>maxweight</code> sets the cap.
         </li>
         <li>
           <code>too_many_utxos</code>: the address has more than <code>address_unspent_outputs</code> unspent outputs to
-          list. On your own server, the cap is a setting (<code>maxutxos</code>).
+          list. On your own server, <code>maxutxos</code> sets the cap.
         </li>
         <li>
           A list of series names over <code>bulk_series</code> or <code>bulk_name_bytes</code>, a name over
@@ -403,27 +468,15 @@
         </li>
         <li>Through the MCP server, an answer past its size cap fails with the cap in the message: ask for a shorter range.</li>
       </ul>
-      <p>
-        If you'd rather not depend on this server, you can <a href="/dev/run-your-own/">run your own</a>.
-      </p>
 
       <h2 id="series-meaning">What does a series mean?</h2>
       <p>
         A series is one measurement over blocks or time, such as the realized price. The
-        <a href="/catalog/">Catalog</a> shows every series: what it is, the intervals it comes in and how to fetch it.
+        <a href="/catalog/">Catalog</a> describes each. The API finds one by plain words, as in
+        <a href="/api/series/search?q=realized+price"><code>/api/series/search?q=realized+price</code></a>, and describes
+        it at <code>/api/series/{id}</code>; through MCP, <code>search</code> and <code>fetch</code> do.
       </p>
-      <p>
-        Through the API, a series' description is at <code>/api/series/{id}</code>, and
-        <a href="/api/series/search?q=realized+price"><code>/api/series/search?q=realized+price</code></a> finds one by
-        plain words. Through MCP, <code>search</code> finds a series and <code>fetch</code> reads its description.
-      </p>
-      <p>
-        A wrong id or index is refused with the nearest ids or the valid indexes, and <a href="/changes/">Changes</a>
-        lists every id renamed or removed.
-      </p>
-
-      <h2 id="wrong-numbers">Why does a number look wrong?</h2>
-      <p>In values from the API or MCP, check these first:</p>
+      <p>In the values the API and MCP give:</p>
       <!-- Generated by bitview_bindgen: reading-rules -->
       <ul>
         <li><code>end</code> is exclusive: one block is start 900000, end 900001; one day is start 2025-01-01, end 2025-01-02.</li>
@@ -431,17 +484,6 @@
         <li><code>null</code> means missing or undefined (before the data exists), never zero; a period with no block carries the block before it.</li>
       </ul>
       <!-- End of bitview_bindgen: reading-rules -->
-      <p>
-        Bitview computes its on-chain data itself, so numbers can differ from other sites. Since block 340,000
-        (January 2015), the price is estimated from the chain, not taken from an exchange; the terms list the
-        <a href="/terms/sources/">earlier price sources</a>. A day's price is its last block's, so today's price changes
-        until the day ends. Past values can be revised when recent blocks are replaced, a method improves or a mistake
-        is fixed.
-      </p>
-      <p>
-        Still wrong? <a href="/support/email/">Email</a> or <a href="/support/issues/">open an issue</a> with the series id, the index,
-        the date or block height, the value you saw, and what you expected and from where.
-      </p>
 
       <!-- sponsors -->
       <h2 id="sponsoring">Sponsoring</h2>
@@ -456,6 +498,15 @@
       </p>
     </main>
     <!-- word --><svg class="bitview-word" viewBox="0 0 4631 1000" aria-hidden="true"><path d="M0 1000V0H374Q452 0 511 28Q570 55 602 108Q635 161 635 241Q635 304 616 350Q597 395 565 427Q532 458 490 478V484Q535 500 571 526Q608 552 629 597Q651 642 651 714Q651 801 613 866Q576 930 509 965Q442 1000 356 1000ZM260 767H330Q355 767 371 744Q387 721 387 674Q387 653 379 634Q372 616 359 606Q346 596 330 596H260ZM260 390H321Q339 390 352 379Q365 368 371 347Q378 327 378 297Q378 265 362 242Q346 219 321 219H260ZM735 1000V0H1001V1000ZM1285 1000V230H1093V0H1740V230H1551V1000ZM1943 1000 1773 0H2054L2110 510Q2113 536 2116 573Q2119 609 2122 645Q2125 680 2126 708H2140Q2142 680 2145 645Q2147 609 2150 573Q2153 536 2156 510L2212 0H2485L2315 1000ZM2555 1000V0H2821V1000ZM2949 1000V0H3523V230H3215V378H3471V608H3215V770H3531V1000ZM3733 1000 3577 0H3850L3881 456Q3882 468 3884 495Q3885 522 3887 554Q3890 586 3891 613H3904Q3906 593 3908 570Q3910 547 3912 524Q3914 501 3916 483Q3917 465 3917 456L3971 0H4260L4302 456Q4304 471 4306 499Q4308 526 4310 557Q4312 589 4314 613H4327Q4327 596 4328 573Q4330 551 4331 529Q4331 507 4333 488Q4334 469 4336 456L4378 0H4631L4475 1000H4176L4124 544Q4122 523 4120 495Q4118 467 4116 438Q4113 408 4112 387H4099Q4097 411 4094 443Q4092 474 4089 501Q4086 529 4084 544L4032 1000Z"/></svg><!-- /word -->
+    <script type="module">
+      import { watch } from "/assets/health.js";
+      /** @type {HTMLElement} */ (document.getElementById("elsewhere")).hidden = location.hostname === "bitview.space";
+      const line = /** @type {HTMLElement} */ (document.getElementById("health"));
+      watch(({ state, words }) => {
+        line.dataset.state = state;
+        line.textContent = words;
+      });
+    </script>
     <noscript><!-- page-info-body --><!-- /page-info-body --></noscript>
   </body>
 </html>
