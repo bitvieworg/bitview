@@ -63,7 +63,8 @@
       /* The page a browser gets for an address that names nothing (bitview_website answers it with a 404). The address
          asked for is the headline, and the page proofreads it as an editor marks a proof: where it is wrong, the wrong
          letters struck through and the right ones written small above them, once; then the way there. With no likely
-         place, the address stands as it was and the front page comes first. */
+         place, the address stands as it was and the front page comes first. Under it, a search over our pages, which
+         starts with the address's own words where they find one. */
       /* (Both faces' boxes are trimmed to just over their tallest letters (0.8 of the size over the baseline, not Lilex's
          own 1.0), so the address sits close under the words above it. home.mjs gives their local fallback the same box.
          WebKit has no such override and keeps the font's own top: what is drawn on the letters is measured from the box's
@@ -170,7 +171,7 @@
          that the address takes less of it, and the way on stays on the first screen.) */
       main {
         container-type: inline-size;
-        padding: 20svh 0 24px;
+        padding: 12svh 0 40px;
 
         @media (max-height: 480px) {
           padding: 4svh 0 8px;
@@ -296,8 +297,7 @@
         }
       }
 
-      /* (The ways on: the first is the one to take, filled; the others quiet beside it. Hidden, holding their place,
-         until the first is known.) */
+      /* (The ways on: the first is the one to take, filled; the others quiet beside it.) */
       .ways {
         display: flex;
         flex-wrap: wrap;
@@ -306,11 +306,7 @@
         margin-top: 32px;
 
         @media (max-height: 480px) {
-          margin-top: 20px;
-        }
-
-        &[data-wait] {
-          visibility: hidden;
+          margin-top: 14px;
         }
 
         a {
@@ -355,6 +351,74 @@
           font: 500 0.95em var(--mono);
         }
       }
+
+      @media (scripting: none) {
+        .find {
+          display: none;
+        }
+      }
+
+      .find input {
+        width: 100%;
+        max-width: 560px;
+        height: 50px;
+        margin: 32px 0 0;
+        padding: 0 16px;
+        border: 1px solid var(--line);
+        border-radius: 10px;
+        color: var(--ink);
+        background: transparent;
+        font: 400 17px var(--sans);
+        appearance: none;
+
+        @media (max-height: 480px) {
+          margin-top: 14px;
+        }
+
+        &::placeholder {
+          color: var(--soft);
+          opacity: 1;
+        }
+
+        &:focus-visible {
+          outline-offset: -1px;
+        }
+      }
+
+      /* (What the words in the box find, the best first, which Enter opens: the name, and what it's for.) */
+      .found {
+        max-width: 560px;
+        margin: 8px 0 0;
+        padding: 0;
+        list-style: none;
+
+        li + li {
+          border-top: 1px solid var(--line);
+        }
+
+        a {
+          display: block;
+          padding: 11px 0;
+          color: var(--soft);
+          font-size: 16px;
+          line-height: 22px;
+          text-decoration: none;
+          overflow-wrap: anywhere;
+
+          @media (hover: hover) {
+            &:hover b {
+              text-decoration: underline;
+              text-underline-offset: 0.25em;
+            }
+          }
+        }
+
+        b {
+          display: block;
+          color: var(--ink);
+          font-weight: 600;
+        }
+      }
     </style>
   </head>
   <body>
@@ -365,8 +429,52 @@
       <h1><span class="lede">Nothing is at</span> <span class="asked" id="asked">this address</span></h1>
       <nav class="ways" aria-label="Ways on">
         <a href="/">Go to the front page</a>
-        <a href="/studio/">Search the charts</a>
       </nav>
+      <form class="find" role="search">
+        <input id="find" type="search" placeholder="Search a page, block or address" aria-label="Search Bitview: a page, a block, a transaction or an address" autocomplete="off" autocapitalize="none" spellcheck="false" enterkeyhint="go" />
+      </form>
+      <ul class="found" id="found" aria-label="Pages">
+        <!-- pages -->
+        <li><a href="/studio/"><b>Studio</b> <span>Chart any series: overlay, stack, derive, share.</span></a></li>
+        <li><a href="/oracle/"><b>Oracle</b> <span>Bitcoin's price, read from the chain alone.</span></a></li>
+        <li><a href="/rate/"><b>Rate</b> <span>Dollars to bitcoin and back, at the live price.</span></a></li>
+        <li><a href="/explorer/"><b>Explorer</b> <span>Every block, transaction and address, and what gets you in.</span></a></li>
+        <li><a href="/globe/"><b>Globe</b> <span>Where Bitcoin's mining pools were founded.</span></a></li>
+        <li><a href="/trail/"><b>The Satoshi Trail</b> <span>Every coin by the price it last moved at, in 3D.</span></a></li>
+        <li><a href="/vintages/"><b>Vintages</b> <span>How much of all bitcoin last moved in each year since 2009.</span></a></li>
+        <li><a href="/size/"><b>Size</b> <span>How big one bitcoin is, drawn true to scale from $10 up.</span></a></li>
+        <li><a href="/hourglass/"><b>Hourglass</b> <span>How many bitcoin are still to come, as sand in a glass.</span></a></li>
+        <li><a href="/satoshi/"><b>Satoshi</b> <span>The 1,067,502 bitcoin somebody left, likely Satoshi, and whether any has moved.</span></a></li>
+        <li><a href="/any-second-now/"><b>Any second now</b> <span>How long until the next block, and why waiting doesn't bring it closer.</span></a></li>
+        <li><a href="/oops/"><b>Oops?</b> <span>The largest fees ever paid, as receipts as long as the fee.</span></a></li>
+        <li><a href="/gain-loss/"><b>Gain and loss</b> <span>What all bitcoin sent today had gained and lost.</span></a></li>
+        <li><a href="/stack/"><b>Stack</b> <span>Bitcoin on a schedule, more when it's cheap.</span></a></li>
+        <li><a href="/pendulum/"><b>Pendulum</b> <span>Where the market stands, and which way it's heading.</span></a></li>
+        <li><a href="/bedrock/"><b>Bedrock</b> <span>The ground under the price, and how rarely it's reached.</span></a></li>
+        <li><a href="/bottoms/"><b>Bottoms</b> <span>Which price lines came closest to Bitcoin's bottoms.</span></a></li>
+        <li><a href="/midlines/"><b>Midlines</b> <span>The price line Bitcoin has stayed closest to, and its gap today.</span></a></li>
+        <li><a href="/never/"><b>Never</b> <span>The shortest weekly average Bitcoin has never closed a day below.</span></a></li>
+        <li><a href="/growth/"><b>Growth</b> <span>How fast Bitcoin's floor has grown a year, and how that has slowed.</span></a></li>
+        <li><a href="/calendar/"><b>Calendar</b> <span>Every day of Bitcoin, by how near its price stood to the highest so far.</span></a></li>
+        <li><a href="/miners/"><b>Miners</b> <span>Who finds the blocks, and who pays the miners.</span></a></li>
+        <li><a href="/exposed/"><b>Exposed</b> <span>How much bitcoin is first in line if anyone breaks Bitcoin's signatures.</span></a></li>
+        <li><a href="/blog/"><b>Blog</b> <span>What the chain did, and what it did since.</span></a></li>
+        <li><a href="/api/"><b>API</b> <span>Every series, block and address, over plain HTTP.</span></a></li>
+        <li><a href="/catalog/"><b>Catalog</b> <span>Every series, what it is and how to fetch it.</span></a></li>
+        <li><a href="/changes/"><b>Changes</b> <span>Every release's notes, and every id it renamed or removed.</span></a></li>
+        <li><a href="/dev/"><b>Developers</b> <span>Nine live calls, and the nine parts of Bitview they open.</span></a></li>
+        <li><a href="/logs/"><b>Logs</b> <span>This server at work, live.</span></a></li>
+        <li><a href="/benchmarks/"><b>Benchmarks</b> <span>Every full sync, measured, run by run.</span></a></li>
+        <li><a href="/brk/"><b>Bitcoin Research Kit</b> <span>Rust crates for Bitcoin Core data.</span></a></li>
+        <li><a href="/about/"><b>About</b> <span>What Bitview is: free, open-source software that reads every Bitcoin block and turns it into charts and data.</span></a></li>
+        <li><a href="/self-host/"><b>Run your own</b> <span>Run your own Bitview beside your Bitcoin node: two commands, what it needs and what it costs your machine (measured on Macs), what you get, and how to keep it running, fix it and remove it.</span></a></li>
+        <li><a href="/sponsors/"><b>Sponsors</b> <span>Bitview is free, open-source Bitcoin data, mostly grant-funded through May 2027.</span></a></li>
+        <li><a href="/support/"><b>Support</b> <span>Help with Bitview: whether it works right now, what to try when a page stays blank or a chart doesn't load, how to report a number that looks wrong, and where to write.</span></a></li>
+        <li><a href="/privacy/"><b>Privacy</b> <span>What Bitview receives and keeps: no accounts, cookies or tracking; request logs without IP addresses or user agents; support emails kept to answer them and for nothing else.</span></a></li>
+        <li><a href="/terms/"><b>Terms</b> <span>The terms for bitview.space and its MCP server: free, as is, not advice; MIT code, and data and charts under CC BY 4.0.</span></a></li>
+        <li><a href="/mcp"><b>For assistants</b> <span>Bitview for Claude, Codex, Cursor, Gemini CLI and other MCP clients.</span></a></li>
+        <!-- /pages -->
+      </ul>
     </main>
     <script>
       // The address asked for, as the headline; then where it most likely meant to go: the address is corrected into
@@ -379,10 +487,7 @@
       const short = (/** @type {string} */ address) => address.replace(/[^/]{21,}/g, (part) => `${part.slice(0, 8)}…${part.slice(-6)}`);
       const asked = short(path);
       line.title = path;
-      line.style.setProperty("--n", String(asked.length + 1));
       line.style.setProperty("--part", String(Math.max(...asked.split(/(?<=\/)/).map((piece) => piece.length)) + 1));
-      line.replaceChildren(...proofread([], ""));
-      ways.toggleAttribute("data-wait", true);
 
       /** The fewest single-letter edits (one added, dropped or changed, or two neighbours swapped) that turn `a` into
        *  `b` (`far`), and where they fall, as runs: `a`'s letters from `at` to `end` go, `b`'s from `from` to `to` come
@@ -439,39 +544,74 @@
         });
       }
 
-      /** Where the address most likely meant to go, if anywhere: what its last part names on the chain (a height alone at
-       *  the root or after `block/`, a block's or a transaction's id, an address), in the Explorer; else
-       *  the page here whose address is nearest its first part, from the list the site publishes. With what the way
-       *  there says.
-       *  @returns {Promise<{ href: string, say: (Node | string)[] } | undefined>} */
-      async function guess() {
-        const explorer = (/** @type {"block" | "tx" | "address"} */ folder, /** @type {string} */ id) => ({ href: `/explorer/${folder}/${id}`, say: [`Open this ${{ block: "block", tx: "transaction", address: "address" }[folder]} in the Explorer`] });
-        if (/^\d{1,7}$/.test(last) && (parts.length === 1 || parts.at(-2) === "block")) return explorer("block", String(Number(last)));
-        // (A block's id starts with eight zeros at least, every one since the first; a transaction's, one in four billion.)
-        if (/^[0-9a-f]{64}$/i.test(last)) return explorer(last.startsWith("00000000") ? "block" : "tx", last.toLowerCase());
-        if (/^(bc1[a-z0-9]{8,87}|[13][1-9A-HJ-NP-Za-km-z]{25,34})$/i.test(last)) return explorer("address", last);
-        if (!parts.length) return;
-        // (The ways on wait for it, so not for long: past 1.5 s they show without a guess.)
-        const response = await fetch("/sitemap.xml", { signal: AbortSignal.timeout(1500) });
-        if (!response.ok) throw new Error(`/sitemap.xml answered ${response.status}`);
-        // (The nearest page by at most two edits, and fewer than half its letters.)
-        const [near] = [...(await response.text()).matchAll(/<loc>[^<]*?\/\/[^/<]+\/([^/<]+)\/<\/loc>/g)].map(([, name]) => ({ name, far: diff(parts[0].toLowerCase(), name).far })).sort((a, b) => a.far - b.far);
-        if (near && near.far <= 2 && near.far < near.name.length / 2) return { href: `/${near.name}/`, say: ["Go to ", el("code", {}, `/${near.name}/`)] };
+      const wordsOf = (/** @type {string | null | undefined} */ text) => text?.toLowerCase().match(/[a-z0-9]+/g) ?? [];
+      /** The site's pages, as home.mjs lists them above, each with the words of its name and of its line. */
+      const list = /** @type {HTMLElement} */ (document.getElementById("found")), box = /** @type {HTMLInputElement} */ (document.getElementById("find"));
+      const pages = [...list.children].map((item) => {
+        const link = /** @type {HTMLAnchorElement} */ (item.firstElementChild), slug = link.pathname.split("/")[1];
+        return { item, href: link.pathname, slug, named: [slug, ...wordsOf(slug), ...wordsOf(link.querySelector("b")?.textContent)], told: wordsOf(link.querySelector("span")?.textContent) };
+      });
+      /** Whether `word` is `name` mistyped: by at most two edits, and fewer than half its letters. How many, if so. */
+      const slip = (/** @type {string} */ word, /** @type {string} */ name) => { const { far } = diff(word, name); return far <= 2 && far < name.length / 2 ? far : undefined; };
+
+      /** What a height, an id or an address names on the chain, in the Explorer: its address there, and what it is. */
+      function onChain(/** @type {string} */ text) {
+        const [folder, id] = /^(\d{1,7}|\d{1,3}(,\d{3}){1,2})$/.test(text) ? ["block", String(Number(text.replaceAll(",", "")))]
+          // (A block's id starts with eight zeros at least, every one since the first; a transaction's, one in four billion.)
+          : /^[0-9a-f]{64}$/i.test(text) ? [text.startsWith("00000000") ? "block" : "tx", text.toLowerCase()]
+          : /^(bc1[a-z0-9]{8,87}|[13][1-9A-HJ-NP-Za-km-z]{25,34})$/i.test(text) ? ["address", text] : [];
+        return folder && { href: `/explorer/${folder}/${id}`, what: { block: "block", tx: "transaction", address: "address" }[folder] };
       }
 
-      guess()
-        .catch(console.error)
-        .then((to) => {
-          const there = to ? short(to.href) : "", { runs } = to ? diff(asked, there) : { runs: [] };
-          line.replaceChildren(...proofread(runs, there));
-          // (A correction reaching past the line's end widens what the line must hold: centred over its letters, or from
-          // its caret.)
-          const reach = Math.max(asked.length + 1, ...runs.map(({ at, end, from, to: upto }) => (at === end ? at : (at + end) / 2) + (upto - from) * 0.42 * (at === end ? 1 : 0.5) + 1));
-          line.style.setProperty("--n", String(Math.ceil(reach)));
-          // The way there first; with none, the front page is first.
-          if (to) ways.prepend(el("a", { href: to.href }, ...to.say));
-          ways.removeAttribute("data-wait");
+      /** Where the address most likely meant to go, if anywhere: what its last part names on the chain (a height alone at
+       *  the root or after `block/`); else the page here whose address is nearest its first part. With what the way there
+       *  says.
+       *  @returns {{ href: string, say: (Node | string)[] } | undefined} */
+      function guess() {
+        const chain = !/^\d+$/.test(last) || parts.length === 1 || parts.at(-2) === "block" ? onChain(last) : undefined;
+        if (chain) return { href: chain.href, say: [`Open this ${chain.what} in the Explorer`] };
+        const [near] = pages.map(({ href, slug }) => ({ href, far: slip((parts[0] ?? "").toLowerCase(), slug) ?? Infinity })).sort((a, b) => a.far - b.far);
+        if (near.far < Infinity) return { href: near.href, say: ["Go to ", el("code", {}, near.href)] };
+      }
+
+      /** The pages that have the most of the words, and how many (`have`), the best first: a word in the name before one in the line, the name mistyped between, then the shorter name. */
+      function find(/** @type {string[]} */ words) {
+        const rated = pages.map((page) => {
+          const each = words.map((word) => (page.named.some((name) => name.startsWith(word)) ? 4 : word.length > 3 && page.named.some((name) => slip(word, name)) ? 3 : page.told.some((told) => told.startsWith(word)) ? 2 : 0));
+          return { ...page, have: each.filter(Boolean).length, sum: each.reduce((a, b) => a + b, 0) };
         });
+        const most = Math.max(1, ...rated.map(({ have }) => have));
+        return rated.filter(({ have }) => have === most).sort((a, b) => b.sum - a.sum || a.named.length - b.named.length);
+      }
+
+      // (A last slash, there or not, is no mistake: the server takes both.)
+      const to = guess(), there = to ? short(to.href).replace(/\/$/, "") + (path.endsWith("/") ? "/" : "") : "", { runs } = to ? diff(asked, there) : { runs: [] };
+      line.replaceChildren(...proofread(runs, there));
+      // (A correction reaching past the line's end widens what the line must hold: centred over its letters, or from its
+      // caret.)
+      const reach = Math.max(asked.length + 1, ...runs.map(({ at, end, from, to: upto }) => (at === end ? at : (at + end) / 2) + (upto - from) * 0.42 * (at === end ? 1 : 0.5) + 1));
+      line.style.setProperty("--n", String(Math.ceil(reach)));
+      // The way there first; with none, the front page is first, and the box starts with the address's words, where a page
+      // has them all.
+      if (to) ways.prepend(el("a", { href: to.href }, ...to.say));
+      else if (parts.length && find(wordsOf(path))[0]?.have === wordsOf(path).length) box.value = wordsOf(path).join(" ");
+
+      /** Shows what the box finds, five at most, then the same words among every series; with the box empty, the front page's first
+       *  pages, unless there is a guess. */
+      function show() {
+        const text = box.value.trim(), chain = onChain(text), row = (/** @type {string} */ href, /** @type {string} */ name, /** @type {string} */ told) => el("li", {}, el("a", { href }, el("b", {}, name), " ", el("span", {}, told)));
+        const found = text ? find(wordsOf(text)) : to ? [] : pages;
+        list.replaceChildren(
+          ...(chain ? [row(chain.href, `Open this ${chain.what} in the Explorer`, short(text))] : found.slice(0, 5).map(({ item }) => item)),
+          ...(text && !chain ? [row(`/catalog/?q=${encodeURIComponent(text)}`, `Search every series for “${text}”`, "In the Catalog, all that Bitview computes from the chain.")] : []),
+        );
+      }
+      box.addEventListener("input", show);
+      /** @type {HTMLFormElement} */ (box.form).addEventListener("submit", (event) => {
+        event.preventDefault();
+        if (box.value.trim()) list.querySelector("a")?.click();
+      });
+      show();
     </script>
   </body>
 </html>

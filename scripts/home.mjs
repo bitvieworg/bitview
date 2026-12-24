@@ -637,6 +637,26 @@ for (const name of folders)
   if (![...apps, ...footer, ...UNLISTED].includes(`/${name}/`))
     problems.push(`/${name}/: a page not on Home (an app: a row of its own in assets/home/apps.json; another page: GROUPS in assets/home/foot.js; or add it to UNLISTED, or name its folder _${name} to keep it off)`);
 
+// ── The missing page's list: every public page but the front one and the pools', by the name and the line it has on the
+// front page (else its title and its description's first sentence): what its search finds and its guess corrects to ──
+
+{
+  const at = join(SITE, "404.html"), was = /** @type {string} */ (sources.get(at)), marked = /<!-- pages -->[\s\S]*?<!-- \/pages -->/;
+  const items = sitemapPages.filter((href) => href !== "/" && !poolPages.includes(href)).map((href) => {
+    const row = new RegExp(`\\{[^\\n]* href: "${href}"`).exec(html)?.[0] ?? "";
+    /** A text of its row. @returns {string | undefined} */
+    const field = (/** @type {string} */ key) => { const text = new RegExp(String.raw`\b${key}: ("(?:[^"\\]|\\.)*")`).exec(row)?.[1]; return text && JSON.parse(text); };
+    const line = field("line"), page = line ? from[href] : own(href);
+    return `<li><a href="${href}"><b>${escape(field("name") ?? page?.name ?? "")}</b> <span>${escape(line ?? short(page?.about ?? ""))}</span></a></li>`;
+  });
+  if (!marked.test(was)) problems.push(`404.html: no "<!-- pages -->" block for its list`);
+  const now = was.replace(marked, () => `<!-- pages -->\n        ${items.join("\n        ")}\n        <!-- /pages -->`);
+  if (now !== was) {
+    if (check) problems.push("404.html: its list isn't the public pages now: run bun scripts/home.mjs");
+    else (writeFileSync(at, now), sources.set(at, now), console.log(`404.html: its list written, ${items.length} pages`));
+  }
+}
+
 // ── The stars on GitHub ──
 
 // (How many have starred the repository, as GitHub says now, written into every page's count, a link's
