@@ -1346,6 +1346,10 @@ dependencies = [
  "axum",
  "base64",
  "bitview_http",
+ "bitview_website_media_1",
+ "bitview_website_media_2",
+ "bitview_website_media_3",
+ "bitview_website_media_4",
  "flate2",
  "rapidhash",
  "serde",
@@ -1354,6 +1358,22 @@ dependencies = [
  "tokio",
  "tracing",
 ]
+
+[[package]]
+name = "bitview_website_media_1"
+version = "2026.12.3"
+
+[[package]]
+name = "bitview_website_media_2"
+version = "2026.12.3"
+
+[[package]]
+name = "bitview_website_media_3"
+version = "2026.12.3"
+
+[[package]]
+name = "bitview_website_media_4"
+version = "2026.12.3"
 
 [[package]]
 name = "bitviewd"

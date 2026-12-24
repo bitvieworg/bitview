@@ -98,6 +98,11 @@ bitview_api = { version = "2026.12.3", path = "crates/bitview_api" }
 bitview_urpd = { version = "2026.12.3", path = "crates/bitview_urpd" }
 bitview_vecs = { version = "2026.12.3", path = "crates/bitview_vecs" }
 bitview_website = { version = "2026.12.3", path = "crates/bitview_website" }
+# (Exactly its own version's: which of them holds a file can change with any release.)
+bitview_website_media_1 = { version = "=2026.12.3", path = "crates/bitview_website_media_1" }
+bitview_website_media_2 = { version = "=2026.12.3", path = "crates/bitview_website_media_2" }
+bitview_website_media_3 = { version = "=2026.12.3", path = "crates/bitview_website_media_3" }
+bitview_website_media_4 = { version = "=2026.12.3", path = "crates/bitview_website_media_4" }
 bitview_alloc = { version = "2026.12.3", path = "crates/bitview_alloc" }
 bitview_cpfp = { version = "2026.12.3", path = "crates/bitview_cpfp" }
 bitview_error = { version = "2026.12.3", path = "crates/bitview_error" }
