@@ -1,6 +1,6 @@
 // @ts-check
 // What Terms and Privacy do beyond being read (legal.css says how they are laid out): the switch between plain words and the
-// legal text where one page fits, the clauses a reader opened, Copy, and the place kept when the screen turns or folds.
+// legal text where one page fits, the clauses a reader opened, and Copy.
 const root = document.documentElement, both = matchMedia("(min-width: 40em)");
 const clauses = [...document.querySelectorAll("article")], folds = clauses.map((clause) => /** @type {HTMLDetailsElement} */ (clause.firstElementChild));
 const [plain, legal] = /** @type {NodeListOf<HTMLButtonElement>} */ (document.querySelectorAll(".switch button"));
@@ -61,22 +61,3 @@ for (const clause of clauses) {
     timer = setTimeout(() => (button.textContent = "Copy"), 1600);
   });
 }
-
-// ── The place kept: the clause at the top of the screen, and how far through it, since its height changes with the shape ──
-
-/** @type {{ clause: Element, top: number, through: number } | undefined} */
-let reading;
-let width = innerWidth;
-addEventListener("scrollend", () => {
-  // (Mid-turn the browser scrolls the page itself, before its new layout: that is nobody's place.)
-  if (innerWidth !== width) return;
-  const clause = clauses.find((clause) => clause.getBoundingClientRect().bottom > 8), box = clause?.getBoundingClientRect();
-  reading = scrollY > 0 && clause && box ? { clause, top: Math.max(box.top, 0), through: Math.max(-box.top, 0) / box.height } : undefined;
-});
-new ResizeObserver(() => {
-  if (innerWidth === width) return;
-  width = innerWidth;
-  if (!reading) return;
-  const box = reading.clause.getBoundingClientRect();
-  scrollTo({ top: scrollY + box.top + reading.through * box.height - reading.top, behavior: "instant" });
-}).observe(root);
