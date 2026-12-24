@@ -70,7 +70,7 @@
       /* From the home screen the clock lies over the page, always. In Safari the inset comes and goes with its bar, so the logo and the button leave it. */
       @media (display-mode: standalone) { :root { --clock: env(safe-area-inset-top); } }
       body { margin: 0; overflow-x: clip; }
-      header { position: relative; box-sizing: border-box; min-height: calc(var(--u) * 100 + 9svh); padding: calc(var(--u) * 88) var(--edge) 16px; background: url("/hourglass/still-day.jpg") top / auto calc(var(--u) * 100) no-repeat; } /* (the glass, and the words under it, however large) */
+      header { position: relative; box-sizing: border-box; min-height: calc(var(--u) * 100 + 9svh); padding: calc(var(--u) * 88) var(--edge) calc(env(safe-area-inset-bottom) + 16px); background: url("/hourglass/still-day.jpg") top / auto calc(var(--u) * 100) no-repeat; } /* (the glass, and the words under it, however large) */
       @media (prefers-color-scheme: dark) { header { background-image: url("/hourglass/still-night.jpg"); } }
       /* A finger that sets off sideways has the glass; one that sets off up or down scrolls the page. */
       #sand { position: absolute; inset: 0; width: 100%; height: calc(var(--u) * 100); touch-action: pan-y; user-select: none; -webkit-user-select: none; -webkit-touch-callout: none; cursor: grab; }
@@ -136,7 +136,7 @@
       #lost:empty { display: none; }
       #lost button { font: inherit; font-weight: 600; color: inherit; background: #fff3; border: 0; border-radius: 22px; min-height: 44px; padding: 0 20px; cursor: pointer; }
       /* The name, from side to side: a drawing, so that it fits by itself. */
-      .sign { display: block; box-sizing: border-box; width: 100%; margin-top: 72px; padding: 0 24px 34px; /* (clear of a phone's home line, whose inset comes and goes with Safari's bar) */ fill: currentColor; }
+      .sign { display: block; box-sizing: border-box; width: 100%; margin-top: 72px; padding: 0 24px max(16px, env(safe-area-inset-bottom)); fill: currentColor; }
       /* A phone on its side, the open Duo too: the words stand beside the glass, in the middle of the screen. (660: over the Duo's height without Safari's bar, 620, so the page doesn't turn into the other one as the bar goes. A small laptop's window is under 660 too, and keeps the wide one.) */
       @media (orientation: landscape) and (max-height: 560px), (orientation: landscape) and (max-height: 660px) and (pointer: coarse) {
         :root { --u: max(1svh, 4.4px); }
