@@ -98,6 +98,8 @@ All notable changes to Bitview will be documented in this file.
   screen looked empty.
 - Growth draws on a machine without the Georgia font. In Chromium it stayed empty there.
 - Miners, Sponsors and Never keep their charts' lettering on machines without Arial, Menlo or Trebuchet.
+- When a proxy answers with an error page of its own, a page says the status ("HTTP 502"), no longer that page's source.
+  The JavaScript client does the same for whoever uses it.
 
 ### API
 
