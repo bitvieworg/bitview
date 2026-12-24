@@ -1,4 +1,4 @@
-//! Address-specific content owned by a website folder, loaded and rendered once when its router starts.
+//! Address-specific content owned by a website folder, loaded when its router starts, each page written when asked for.
 use std::{
     collections::HashMap,
     io::Read,
@@ -53,6 +53,7 @@ pub(crate) fn twin_page(address: &str) -> Option<&str> {
 }
 
 /// A page as its head and Markdown twin are written from: its JSON-LD as text, and the image it names, if any.
+#[derive(Clone)]
 struct Source {
     title: String,
     description: String,
@@ -92,11 +93,26 @@ impl From<Written> for Source {
     }
 }
 
-/// A page as it's kept, exactly as long as its text: ten thousand of them are. Its body is its Markdown again, so it's
-/// written when asked for, in microseconds.
+/// What a page is kept as.
+enum Content {
+    Whole(Source),
+    /// One of Studio's thousands of charts: its facts take a sixth of the page written from them.
+    Chart(studio::PresetFacts),
+}
+
+impl Content {
+    fn source(&self) -> Source {
+        match self {
+            Self::Whole(source) => source.clone(),
+            Self::Chart(facts) => facts.source(),
+        }
+    }
+}
+
 struct Page {
-    head: Box<str>,
-    markdown: Box<str>,
+    content: Content,
+    /// What its `og:image` names, where that isn't its index's.
+    image: Option<String>,
     /// The page's validator and its twin's, made as the site loads.
     tags: [String; 2],
     /// Whether its `og:image` names its card made on demand.
@@ -109,6 +125,8 @@ struct Template {
     html: Bytes,
     slots: Slots,
     policy: Option<HeaderValue>,
+    /// The page its folder's addresses are sections of, if they are.
+    whole: Option<String>,
 }
 
 struct Folder {
@@ -171,13 +189,15 @@ impl Listed<'_> {
         }
     }
 
-    /// The bytes of a form.
+    /// The bytes of a form, written here, in microseconds.
     pub(crate) fn contents(&self, form: Form) -> Bytes {
+        let Self { template, page } = self;
+        let source = page.content.source();
         match form {
-            Form::Markdown => Bytes::copy_from_slice(self.page.markdown.as_bytes()),
+            Form::Markdown => source.markdown.into(),
             Form::Html => {
-                let body = markdown(&self.page.markdown);
-                written(&self.template.html, self.template.slots, self.page.head.as_bytes(), body.as_bytes())
+                let [head, body] = source.head_and_body(template.whole.as_deref(), page.image.as_deref());
+                written(&template.html, template.slots, head.as_bytes(), body.as_bytes())
             }
         }
     }
@@ -192,7 +212,7 @@ pub(crate) struct Pages {
 pub(crate) struct Decoded(Vec<(&'static Path, Sources)>);
 
 /// A folder's pages, each at its folder-relative address.
-type Sources = Vec<(String, Source)>;
+type Sources = Vec<(String, Content)>;
 
 /// Every folder's page info decoded (`Decoded`), its file named in an error, with the files made from it for the site
 /// as served (Studio's sitemap).
@@ -217,7 +237,7 @@ pub(crate) fn decode() -> std::result::Result<(Decoded, Vec<Made>), String> {
             let written: HashMap<String, Written> = serde_json::from_slice(&text)?;
             let pages = written
                 .into_iter()
-                .map(|(address, written)| (address, written.into()))
+                .map(|(address, written)| (address, Content::Whole(written.into())))
                 .collect();
             Ok((pages, None))
         };
@@ -256,11 +276,12 @@ impl Pages {
                 // the one to index.
                 let whole = (template.routes == Some(Routes::Listed)).then(|| format!("{ORIGIN}{prefix}/"));
                 let mut pages = HashMap::with_capacity(sources.len());
-                for (address, source) in sources {
+                for (address, content) in sources {
                     if !address.starts_with('/') || address.contains(['?', '#']) {
                         return Err("Page-info keys must be folder-relative addresses starting with /, without query or fragment".into());
                     }
                     let address = format!("{prefix}{address}");
+                    let source = content.source();
                     // A page that names its own image (Studio's folders, which show no chart to shoot) keeps it.
                     let own = source.image.as_deref();
                     let card = cards && own.is_none();
@@ -271,10 +292,11 @@ impl Pages {
                             format!("{address}: its JSON-LD image is no file of the site: {own}")
                         })?),
                     };
-                    let page = Page {
-                        card,
-                        ..Page::new(source, whole.as_deref(), template.hash, image.as_deref())
-                    };
+                    // The page's from the index's hash and what is written in, so no page is rendered to name it.
+                    let [head, body] = source.head_and_body(whole.as_deref(), image.as_deref());
+                    let written = [template.hash, "\0", &head, "\0", &body].concat();
+                    let tags = [hash(written.as_bytes()), hash(source.markdown.as_bytes())];
+                    let page = Page { content, image, tags, card };
                     if pages.insert(address.clone(), page).is_some() {
                         return Err(format!("{address}: two pages at this address").into());
                     }
@@ -334,6 +356,7 @@ impl Pages {
                         html: html.into(),
                         slots,
                         policy: template.policy,
+                        whole,
                     },
                     pages,
                     moved,
@@ -452,26 +475,17 @@ fn head(title: &str, description: &str, address: Option<&str>, whole: Option<&st
     head
 }
 
-impl Page {
-    /// A page's content as written into its folder's index, and its validators: the page's from the index's hash and
-    /// what is written in, so no page is rendered to name it. `whole` is the page it's a section of, if it is one.
-    fn new(source: Source, whole: Option<&str>, template_hash: &str, image: Option<&str>) -> Self {
-        let mut head = head(&source.title, &source.description, Some(&source.address), whole, image);
-        let twin = escape(&twin(&source.address));
+impl Source {
+    /// A page's content as written into its folder's index. `whole` is the page it's a section of, if it is one.
+    fn head_and_body(&self, whole: Option<&str>, image: Option<&str>) -> [String; 2] {
+        let mut head = head(&self.title, &self.description, Some(&self.address), whole, image);
+        let twin = escape(&twin(&self.address));
         // JSON inside a script is raw text: escaping '<' prevents any case of </script> ending it.
-        let json = source.json_ld.replace('<', "\\u003c");
+        let json = self.json_ld.replace('<', "\\u003c");
         head.push_str(&format!(
             "<link rel=\"alternate\" type=\"text/markdown\" href=\"{twin}\">\n<script type=\"application/ld+json\">{json}</script>\n"
         ));
-        let body = markdown(&source.markdown);
-        let written = [template_hash, "\0", &head, "\0", &body].concat();
-        let tags = [hash(written.as_bytes()), hash(source.markdown.as_bytes())];
-        Self {
-            head: head.into(),
-            markdown: source.markdown.into(),
-            tags,
-            card: false,
-        }
+        [head, markdown(&self.markdown)]
     }
 }
 
