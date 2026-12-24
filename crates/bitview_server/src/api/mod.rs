@@ -6,7 +6,7 @@ use aide::{
 };
 use axum::{
     Extension,
-    http::{HeaderMap, StatusCode},
+    http::{HeaderMap, StatusCode, Uri},
     response::Redirect,
     routing::{any, get},
 };
@@ -16,7 +16,7 @@ use serde_json::Value;
 
 use super::AppState;
 use crate::{
-    Error, error::changes_hint, extended::TransformResponseExtended, params::Empty,
+    Error, error::changes_hint, extended::TransformResponseExtended, former_routes, params::Empty,
     request_state::RequestState,
 };
 
@@ -161,11 +161,10 @@ impl ApiRoutes for ApiRouter<AppState> {
             // endpoint's wrong method is its own route's 405).
             .route(
                 "/api/{*path}",
-                any(|| async {
-                    Error::not_found(format!(
-                        "Unknown API endpoint, see /api. {}",
-                        changes_hint(None)
-                    ))
+                any(|uri: Uri| async move {
+                    Error::not_found(former_routes::instead(&uri).unwrap_or_else(|| {
+                        format!("Unknown API endpoint, see /api. {}", changes_hint(None))
+                    }))
                 }),
             )
             // Documented once for every operation instead of per route.

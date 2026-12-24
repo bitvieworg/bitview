@@ -11,7 +11,7 @@ use crate::{
 
 pub async fn serve(state: AppState, headers: &HeaderMap, timestamp: Option<Timestamp>) -> Response {
     state
-        .respond(headers, state.historical_price(), move |query| {
+        .respond(headers, state.chain(), move |query| {
             let source = query.resolve_historical_price()?;
             let (price, settled) = source.get(timestamp)?;
             let bytes = Bytes::from(to_vec(&price)?);

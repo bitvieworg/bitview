@@ -50,7 +50,7 @@ pub async fn answer(mut request: Request, next: Next) -> Response {
 
 /// The same request's address by today's names, if it has a former one and its area ever had any.
 /// The router has already read the path's index: `SeriesNameWithIndex` takes its former names itself.
-fn current(uri: &Uri) -> Option<Uri> {
+pub fn current(uri: &Uri) -> Option<Uri> {
     let area = uri.path().strip_prefix("/api/")?.split('/').next()?;
     let params = former_params(area);
     if params.is_empty() {

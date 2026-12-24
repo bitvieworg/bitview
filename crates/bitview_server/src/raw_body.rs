@@ -14,6 +14,8 @@ use tokio::{
     task_local,
 };
 
+use crate::budget;
+
 task_local! {
     /// The permit of the last body this connection sent bytes of: hyper polls a connection's bodies
     /// and writes its socket in one task.
@@ -36,23 +38,23 @@ impl RawBodyPermit {
     /// stays bounded either way.
     const RETAINED_FROM: usize = 256 * 1024;
 
-    /// Byte budget for `chain_bodies` in `RETAINED_FROM` (256 KiB) units: 64 MiB of bodies up
+    /// A budget counted by size, in `RETAINED_FROM` (256 KiB) units: 64 MiB of bodies up
     /// to 8 MiB each in flight under slow readers, while concurrent ~1 MiB responses saturate
     /// all query workers without waiting. A larger body is charged 8 MiB (see [`Self::units`]),
     /// so the bytes held can pass 64 MiB by what those bodies hold past 8 MiB each.
-    pub const CHAIN_BODY_UNITS: usize = 64 * 1024 * 1024 / Self::RETAINED_FROM;
+    pub const BODY_UNITS: usize = 64 * 1024 * 1024 / Self::RETAINED_FROM;
 
     pub fn retains(len: usize) -> bool {
         len >= Self::RETAINED_FROM
     }
 
-    /// Units charged against `chain_bodies` for a body of `len` bytes, clamped to
-    /// `CHAIN_BODY_UNITS / 8` (8 MiB = 32 units) so an oversized body never deadlocks and at
-    /// least 8 concurrent large bodies fit in `chain_bodies` (keeping 2–3 slow readers on 72 MB
+    /// Units charged against such a budget for a body of `len` bytes, clamped to
+    /// `BODY_UNITS / 8` (8 MiB = 32 units) so an oversized body never deadlocks and at
+    /// least 8 concurrent large bodies fit in it (keeping 2–3 slow readers on 72 MB
     /// pages from exhausting the budget and 504ing block txid lists or other large pages).
     pub fn units(len: usize) -> u32 {
         len.div_ceil(Self::RETAINED_FROM)
-            .clamp(1, Self::CHAIN_BODY_UNITS / 8) as u32
+            .clamp(1, Self::BODY_UNITS / 8) as u32
     }
 
     pub fn try_acquire(budget: &Arc<Semaphore>, units: u32) -> Option<Self> {
@@ -61,11 +63,7 @@ impl RawBodyPermit {
     }
 
     pub async fn acquire(budget: &Arc<Semaphore>, units: u32) -> Result<Self> {
-        // Counted by `wanted` for as long as this waits, given up included.
-        let _waiting = Arc::downgrade(budget);
-        let permit = budget
-            .clone()
-            .acquire_many_owned(units)
+        let permit = budget::acquire(budget, units)
             .await
             .map_err(|_| Error::Internal("response admission closed"))?;
         Ok(Self { permit })
@@ -77,11 +75,10 @@ impl RawBodyPermit {
     }
 
     /// Whether a request waits for the budget this connection's unsent answer holds a permit of.
-    /// Only waiting requests hold a budget weakly.
     pub fn wanted() -> bool {
         SENDING.with(|sending| {
             let held = sending.borrow().upgrade();
-            held.is_some_and(|held| Arc::weak_count(held.permit.semaphore()) > 0)
+            held.is_some_and(|held| budget::wanted(held.permit.semaphore()))
         })
     }
 

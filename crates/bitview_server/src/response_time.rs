@@ -2,6 +2,7 @@ use std::time::Instant;
 
 use axum::{
     body::Body,
+    extract::OriginalUri,
     http::{Method, Request, Response},
     middleware::Next,
 };
@@ -9,8 +10,8 @@ use bitview_http::CachePolicy;
 use bitview_error::Updating;
 use tracing::{error, info};
 
-pub(crate) async fn respond(request: Request<Body>, next: Next) -> Response<Body> {
-    let uri = request.uri().clone();
+/// (The address asked for, not the one a route alias made of it: the log then says which old ones are still in use.)
+pub(crate) async fn respond(OriginalUri(uri): OriginalUri, request: Request<Body>, next: Next) -> Response<Body> {
     let method = request.method().clone();
     let start = Instant::now();
     let mut response = next.run(request).await;
