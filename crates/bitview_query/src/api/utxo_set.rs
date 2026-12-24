@@ -3,7 +3,6 @@ use bitview_primitives::{Date, Day1};
 use bitview_api::{UtxoChanges, UtxoOrigins, UtxoSet, UtxoSetDiff};
 use bitview_primitives::{Bitcoin, BlockHash, Height, Index, Sats};
 use bytes::Bytes;
-use rustc_hash::FxHashMap;
 use statedb::{Amount, Reader, View};
 
 use super::json;
@@ -31,6 +30,54 @@ fn sum_periods<T: Copy + Into<u64>>(values: &[T], starts: &[Height]) -> Vec<u64>
         .zip(starts().skip(1).chain([values.len()]))
         .map(|(start, end)| values[start..end].iter().map(|&value| value.into()).sum())
         .collect()
+}
+
+const CHUNK: usize = 64;
+
+/// Amounts summed by creation height, in chunks of heights that are each made at the first one
+/// added. A day's blocks spend coins of tens of thousands of heights, most of them close
+/// together: this is faster than a hash map and a sort.
+struct ByHeight {
+    /// By height / `CHUNK`: the chunk's place in `chunks`, plus one. 0: none yet.
+    places: Vec<u32>,
+    chunks: Vec<[Amount; CHUNK]>,
+}
+
+impl ByHeight {
+    /// For heights through `last`.
+    fn new(last: usize) -> Self {
+        let places = vec![0; last / CHUNK + 1];
+        Self { chunks: Vec::with_capacity(places.len()), places }
+    }
+
+    /// An error for a height past the table: only a damaged journal has one.
+    fn add(&mut self, height: u32, amount: Amount) -> Result<()> {
+        let height = height as usize;
+        let place = (self.places.get_mut(height / CHUNK))
+            .ok_or(Error::Internal("a coin spent before it was created"))?;
+        if *place == 0 {
+            self.chunks.push([Amount::default(); CHUNK]);
+            *place = self.chunks.len() as u32;
+        }
+        let sum = &mut self.chunks[*place as usize - 1][height % CHUNK];
+        *sum = *sum + amount;
+        Ok(())
+    }
+
+    /// Height, count and sats of each height added, ascending.
+    fn rows(&self) -> Vec<(u32, u64, u64)> {
+        let mut rows = Vec::new();
+        for (at, &place) in self.places.iter().enumerate().filter(|(_, place)| **place > 0) {
+            let sums = &self.chunks[place as usize - 1];
+            rows.extend(
+                (at * CHUNK..)
+                    .zip(sums)
+                    .filter(|(_, sum)| sum.count > 0)
+                    .map(|(height, sum)| (height as u32, sum.count, sum.sats)),
+            );
+        }
+        rows
+    }
 }
 
 /// The published blocks a point covers: one block, or a UTC day's blocks. It keeps the pin it was
@@ -121,24 +168,18 @@ impl UtxoSetPoint {
         let reader = self.view.reader(last + 1)?;
         let mut diffs = reader.diffs(first)?;
         let mut created: Vec<(u32, u64, u64)> = Vec::with_capacity(last - first + 1);
-        let mut spent_map = FxHashMap::<u32, (u64, u64)>::default();
+        let mut spent = ByHeight::new(last);
         for height in first..=last {
             let diff = diffs.advance()?.data()?;
             created.push((height as u32, diff.created.count, diff.created.sats));
             for (origin, amount) in diff.removed() {
-                let (count, sats) = spent_map.entry(origin).or_default();
-                *count += amount.count;
-                *sats += amount.sats;
+                spent.add(origin, amount)?;
             }
         }
         if diffs.hash() != Some(*self.hash) {
             return Err(Error::updating());
         }
-        let mut spent: Vec<(u32, u64, u64)> = spent_map
-            .into_iter()
-            .map(|(origin, (count, sats))| (origin, count, sats))
-            .collect();
-        spent.sort_unstable_by_key(|&(origin, _, _)| origin);
+        let spent = spent.rows();
 
         let mut body = Vec::with_capacity(256 + (created.len() + spent.len()) * 24);
         body.extend_from_slice(b"{\"first\":");
