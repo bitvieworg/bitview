@@ -107,6 +107,9 @@ All notable changes to Bitview will be documented in this file.
   bitcoin, to all 21 million, and back down to one satoshi. Any other amount can be typed in. Live since 24 December.
 - Hourglass, a new page (`/hourglass/`): how many bitcoin exist and how many are still to come, as sand in a glass. Turn it
   over and it runs from 2009 to today. Below it, the next halving and the last bitcoin. Live since 24 December.
+- Any second now, a new page (`/any-second-now/`): how long the latest wait for a block has lasted, and why ten more minutes
+  are left on average however long it has been. It can ring when the block comes, or stay on as a clock. Below it, whether
+  a payment's fee gets it into the next blocks, and the longest wait of every year.
 - Studio and the other pages with a chart load 4 kB less: a texture no chart drew any more came with each.
 - On Studio's price axis, the values of drawn lines, of levels and of a profile's shares no longer cover those of the
   chart's lines: all stand in one stack. The line you drag or select keeps its value at its exact height.

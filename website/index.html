@@ -1206,6 +1206,7 @@
         display: flex;
         align-items: center;
         gap: 10px;
+        min-width: 0;
         margin: 22px 0 0;
 
         @media (pointer: coarse) {
@@ -1214,6 +1215,7 @@
       }
 
       .pause {
+        flex: none;
         display: grid;
         place-items: center;
         width: 24px;
@@ -1244,6 +1246,7 @@
         --dot: 24px;
         display: flex;
         gap: 6px;
+        min-width: 0;
         min-height: var(--dot);
         margin: 0;
         padding: 0;
@@ -1254,9 +1257,15 @@
           gap: 12px;
         }
 
+        /* (Narrower where a phone's width can't hold them all.) */
+        li {
+          width: 32px;
+          min-width: 0;
+        }
+
         button {
           position: relative;
-          width: 32px;
+          width: 100%;
           height: var(--dot);
           border: 0;
           padding: 0;
@@ -1264,7 +1273,7 @@
           cursor: pointer;
 
           @media (pointer: coarse) {
-            width: 44px;
+            width: calc(100% + 12px);
             border-inline: 6px solid transparent;
             margin-inline: -6px;
             outline-offset: -4px;
@@ -2679,7 +2688,7 @@
         </div>
         <div id="footer-apps">
           <h3>Apps</h3>
-          <a href="/studio/">Studio</a><a href="/oracle/">Oracle</a><a href="/rate/">Rate</a><a href="/explorer/">Explorer</a><a href="/globe/">Globe</a><a href="/trail/">The Satoshi Trail</a><a href="/vintages/">Vintages</a><a href="/size/">Size</a><a href="/hourglass/">Hourglass</a><a href="/stack/">Stack</a><a href="/pendulum/">Pendulum</a><a href="/bedrock/">Bedrock</a><a href="/bottoms/">Bottoms</a><a href="/midlines/">Midlines</a><a href="/never/">Never</a><a href="/growth/">Growth</a><a href="/calendar/">Calendar</a><a href="/miners/">Miners</a><a href="/exposed/">Exposed</a><a href="/blog/">Blog</a>
+          <a href="/studio/">Studio</a><a href="/oracle/">Oracle</a><a href="/rate/">Rate</a><a href="/explorer/">Explorer</a><a href="/globe/">Globe</a><a href="/trail/">The Satoshi Trail</a><a href="/vintages/">Vintages</a><a href="/size/">Size</a><a href="/hourglass/">Hourglass</a><a href="/any-second-now/">Any second now</a><a href="/stack/">Stack</a><a href="/pendulum/">Pendulum</a><a href="/bedrock/">Bedrock</a><a href="/bottoms/">Bottoms</a><a href="/midlines/">Midlines</a><a href="/never/">Never</a><a href="/growth/">Growth</a><a href="/calendar/">Calendar</a><a href="/miners/">Miners</a><a href="/exposed/">Exposed</a><a href="/blog/">Blog</a>
         </div>
         <div>
           <h3>Developers</h3>
@@ -2750,6 +2759,7 @@
         { id: "vintages", kind: "Supply", line: "How much of all bitcoin last moved in each year since 2009.", href: "/vintages/", made: "Every unspent coin, by the year it last moved, and the daily price" },
         { id: "size", kind: "Scale", line: "How big one bitcoin is, drawn true to scale from $10 up.", href: "/size/", made: "The price, what every address holds, and the bitcoin made each day" },
         { id: "hourglass", kind: "Supply", line: "How many bitcoin are still to come, as sand in a glass.", href: "/hourglass/", made: "The latest block, and the bitcoin made each month since 2009" },
+        { id: "any-second-now", kind: "Blocks", line: "How long until the next block, and why waiting doesn't bring it closer.", href: "/any-second-now/", live: true, made: "The time of every block of the past year, and the payments waiting for the next ones" },
         { id: "stack", kind: "Savings", line: "Bitcoin on a schedule, more when it's cheap.", href: "/stack/", made: "The daily price, Bedrock's floors, what young coins cost" },
         { id: "pendulum", kind: "Market", line: "Where the market stands, and which way it's heading.", href: "/pendulum/", made: "The price, and long- and short-term holders' cost basis" },
         { id: "bedrock", kind: "Floors", line: "The ground under the price, and how rarely it's reached.", href: "/bedrock/", made: "Every day's share of the dollars in play that are in profit, ranked against the days before" },
@@ -2784,6 +2794,7 @@
         "/vintages/": { "name": "Vintages", "about": "How much of all bitcoin last moved in each year since 2009, each year as large as its bitcoin. Pick one: how much of it is still there, and whether the price is higher or lower since." },
         "/size/": { "name": "Size", "about": "How big is a bitcoin? See $10, $100 and $1,000 beside one, true to scale, then go through it, out to all 21 million and back down to the smallest piece." },
         "/hourglass/": { "name": "Hourglass", "about": "How many bitcoin exist, how many are still to come and when the next halving is, in an hourglass: turn it over and watch the sand run from 2009 to today." },
+        "/any-second-now/": { "name": "Any second now", "about": "How long until the next Bitcoin block, and why waiting doesn’t bring it closer." },
         "/stack/": { "name": "Stack", "about": "A savings plan that sets dollars aside after each all-time high and buys bitcoin once the price is down at the cycle's floor. See what any plan since 2013 would be worth, next to buying the same amount every time." },
         "/pendulum/": { "name": "Pendulum", "about": "Bitcoin's mood on each day since 2011, one of nine from Fear to Optimism, and how long it lasted. It's read from the price and what long-term and short-term holders paid." },
         "/bedrock/": { "name": "Bedrock", "about": "How much of the money paid for bitcoin is in profit at today's price, drawn as ground: water, sand, then rock, where so little is in profit that it has rarely happened since 2012." },
@@ -2807,7 +2818,7 @@
       for (const t of [...APPS, ...DEV]) Object.assign(t, /** @type {Record<string, object>} */ (FROM_APPS)[t.href]);
       for (const t of APPS) t.face = t.id;
       const ALL = [...APPS, ...DEV], byId = new Map(ALL.map((t) => [t.id, t]));
-      const FEATURED = ["studio", "oracle", "size", "hourglass", "vintages", "globe", "trail", "stack", "calendar"].map((id) => /** @type {Title} */ (byId.get(id)));
+      const FEATURED = ["studio", "oracle", "size", "hourglass", "any-second-now", "vintages", "globe", "trail", "stack", "calendar"].map((id) => /** @type {Title} */ (byId.get(id)));
 
       const OPENS = "bitview.opened";
       function readOpens() {

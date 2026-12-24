@@ -1,0 +1,86 @@
+// @ts-check
+// The past year's waits between blocks, and how long this one has lasted.
+import { answered, json } from "/assets/read.js";
+import { YEARS } from "./years.js";
+
+const YEAR = 365 * 86_400, ENOUGH = 57_000; // seconds; and more blocks than a year brings (52,000 or so)
+let skew = 0; // how far the server's clock is ahead of this device's, ms: the wait is counted by the server's, whatever the phone thinks the time is
+export const now = () => Date.now() + skew;
+export const ask = async (/** @type {string} */ path) => {
+  const asked = Date.now(), answer = await answered(`/api/${path}`, { limit: 15_000 }), theirs = Date.parse(answer.headers.get("date") ?? "") + 500 - (asked + Date.now()) / 2;
+  if (Math.abs(theirs - skew) > 5000) skew = Math.abs(theirs) > 5000 ? theirs : 0; // (the header has whole seconds, and an answer takes a moment: up to five seconds are no difference)
+  if (!answer.ok) throw new Error(`${path} answered ${answer.status}`);
+  return answer.json();
+};
+/** Where in a list that rises the first one stands of which `is` is true: its length if there's none. @param {ArrayLike<number>} list @param {(value: number) => boolean} is */
+export function first(list, is) {
+  let low = 0, high = list.length;
+  while (low < high) { const middle = (low + high) >> 1; if (is(list[middle])) high = middle; else low = middle + 1; }
+  return low;
+}
+
+/** @type {number[]} */ let times = []; // when each block read was made, in seconds, never running back: the past year's and some before
+/** @type {number[]} */ let stamps = []; // the past year's
+/** @type {Float64Array} */ let sorted = new Float64Array(); // the waits between them, shortest first
+/** @type {{ year: number, minutes: number, at: number }[]} */ let years = []; // the longest wait of each, and when it ended, ms
+let height = 0; // the highest block seen
+
+/** Reads the blocks above the highest one seen, at first the year's. (A server that's a block behind the last one asked has none.) @returns {Promise<boolean>} whether there are any */
+export async function look() {
+  const { start, data } = await ask(`series/timestamp_monotonic/height?start=${height ? height + 1 : -ENOUGH}`);
+  if (!data.length || start <= height) return false;
+  times = [...times, ...data]; height = start + data.length - 1;
+  const since = times[times.length - 1] - YEAR;
+  stamps = times.slice(first(times, (at) => at >= since));
+  sorted = Float64Array.from(stamps.slice(1), (at, i) => at - stamps[i]).sort();
+  years = yearly();
+  return true;
+}
+
+/** @type {{ asked: number, answer: Promise<{ since?: number } | undefined> }} */ let health = { asked: 0, answer: Promise.resolve(undefined) };
+/** Whether the server itself lags, or hears nothing from its node, and since when (ms): then a long wait may be its own. Asked once for the timer and the payments. */
+export function behind() {
+  if (Math.abs(Date.now() - health.asked) > 9_000) health = { asked: Date.now(), answer: json("/health", { limit: 8_000 }).then(({ blocks_behind, node_silent_since }) => (blocks_behind > 0 || node_silent_since !== null ? { since: Date.parse(node_silent_since) || undefined } : undefined)) };
+  return health.answer;
+}
+
+/** The longest wait of each year: a finished one's from years.js, the running one's from its blocks. (Any year whose first day has been read is counted so: last year's too, for some weeks, until years.js has it.) */
+function yearly() {
+  const all = YEARS.map(([seconds, at]) => ({ year: new Date(at).getUTCFullYear(), minutes: seconds / 60, at: Date.parse(at) }));
+  for (let year = new Date(times[0] * 1000).getUTCFullYear() + 1; Date.UTC(year) / 1000 <= times[times.length - 1]; year++) {
+    if (all.some((known) => known.year === year)) continue;
+    const from = first(times, (at) => at >= Date.UTC(year) / 1000), to = first(times, (at) => at >= Date.UTC(year + 1) / 1000), wait = (/** @type {number} */ i) => times[i] - times[i - 1]; let long = from;
+    for (let i = from; i < to; i++) if (wait(i) > wait(long)) long = i;
+    all.push({ year, minutes: wait(long) / 60, at: times[long] * 1000 });
+  }
+  return all;
+}
+/** The longest wait of each year. The minutes are exact: whoever shows them rounds them. */
+export const longest = () => years;
+const since2011 = () => years.filter(({ year }) => year >= 2011).map(({ minutes }) => minutes); // (only Bitcoin's first two years had waits of hours)
+/** The longest wait since 2011, in minutes. */
+export const record = () => Math.max(...since2011());
+/** The year that last had a wait as long as this: its longest. @param {number} minutes */
+export const lastAs = (minutes) => years.findLast((year) => year.minutes >= minutes) ?? years[0];
+
+/** When the last block came, ms. */
+export const last = () => stamps[stamps.length - 1] * 1000;
+/** The year's waits, and after them the longer ones of earlier years: without these nothing would stand ahead of a very long wait. */
+export const all = () => Float64Array.from([...sorted, ...older().map((minutes) => minutes * 60)]);
+/** The longest wait of each year since 2011, where the past year had none so long: minutes, shortest first. */
+export const older = () => since2011().filter((minutes) => minutes * 60 > sorted[sorted.length - 1]).sort((a, b) => a - b);
+export const count = () => sorted.length;
+export const mean = () => (stamps[stamps.length - 1] - stamps[0]) / sorted.length / 60;
+export const blocks = () => stamps;
+/** How many waits lasted at least so many minutes. */
+export const reached = (/** @type {number} */ minutes) => sorted.length - first(sorted, (wait) => wait >= minutes * 60);
+
+/** How long the wait lasts that one walks in on, at any moment: the long ones are met more often. */
+export function met() {
+  let squares = 0, all = 0;
+  for (const wait of sorted) { all += wait; squares += wait * wait; }
+  return squares / all / 60;
+}
+
+/** The waits of an hour and more, latest first, their minutes exact. */
+export const hours = () => stamps.slice(1).map((at, i) => ({ at, minutes: (at - stamps[i]) / 60 })).filter((wait) => wait.minutes >= 60).reverse();

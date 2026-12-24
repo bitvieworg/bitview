@@ -30,6 +30,7 @@ import { fileURLToPath } from "node:url";
 import { gunzipSync, gzipSync } from "node:zlib";
 import { monthYear } from "../modules/bitview-charts/dates.js";
 import RECIPE from "../website/assets/cards.json" with { type: "json" };
+import { YEARS } from "../website/any-second-now/years.js";
 import { told as bottomsTold, weekOf } from "../website/bottoms/study.js";
 import { told as midlinesTold, described } from "../website/midlines/study.js";
 import { BLOCK_NAMES, FALLBACKS, REMAKE, launchOf, movedOf, pageAddress, pageFaces, sectionsOf, tags, withBlocks, withoutFallbacks } from "./page-blocks.mjs";
@@ -788,6 +789,7 @@ const PICTURES = {
   vintages: { url: "/vintages/", screen: [1440, 696], cover: [474, 48, 966, 604], banner: [474, 48, 966, 387], figures: true },
   size: { url: "/size/", blank: "#here", cover: [200, 172, 1040, 650], banner: [43, 172, 1397, 650] },
   hourglass: { url: "/hourglass/", cover: [134, 20, 1120, 700], banner: [0, 68, 1440, 650], figures: true },
+  "any-second-now": { url: "/any-second-now/", screen: [1000, 900], hide: "text", cover: [60, 46, 880, 550], banner: [20, 60, 960, 446] },
   stack: { url: "/stack/", cover: [192, 336, 640, 400], banner: [192, 341, 648, 300] },
   pendulum: { url: "/pendulum/", cover: [130, 60, 1088, 680], figures: true },
   bedrock: { url: "/bedrock/", cover: [660, 110, 768, 480] },
@@ -802,8 +804,8 @@ const PICTURES = {
   blog: { url: "/blog/", screen: [800, 900], inset: true, keep: [".stream > .month:first-child + .lead .plot > canvas[data-layer=pane]"], cover: [0, 0, 800, 500], figures: true },
 };
 if (onlyAt >= 0 && !(ONLY && (ONLY === "bitview" || Object.hasOwn(PICTURES, ONLY) || Object.hasOwn(CARDS, ONLY)))) throw new Error(`--only ${ONLY ?? ""}: not an app (${[...new Set(["bitview", ...Object.keys(PICTURES), ...Object.keys(CARDS)])].join(", ")})`);
-const featured = [...(/const FEATURED = \[([^\]]*)\]/.exec(html)?.[1] ?? "").matchAll(/"([a-z]+)"/g)].map(([, id]) => id);
-const appIds = [...(/const APPS = [^\[]*\[([\s\S]*?)\n      \]/.exec(html)?.[1] ?? "").matchAll(/id: "([a-z]+)"/g)].map(([, id]) => id);
+const featured = [...(/const FEATURED = \[([^\]]*)\]/.exec(html)?.[1] ?? "").matchAll(/"([a-z-]+)"/g)].map(([, id]) => id);
+const appIds = [...(/const APPS = [^\[]*\[([\s\S]*?)\n      \]/.exec(html)?.[1] ?? "").matchAll(/id: "([a-z-]+)"/g)].map(([, id]) => id);
 for (const id of appIds) if (!(id in PICTURES)) problems.push(`${id}: no cover's making in PICTURES`);
 for (const id of featured) if (!PICTURES[id]?.banner) problems.push(`${id}: featured, but no banner's making in PICTURES`);
 
@@ -815,7 +817,7 @@ const shown = {
   kind: /id="bb-kind">([^<]*)</.exec(html)?.[1],
   line: /id="bb-blurb">([^<]*)</.exec(html)?.[1],
   href: /id="bb-open" href="([^"]*)"/.exec(html)?.[1],
-  picture: /<div class="art"[^>]*><img[^>]* src="\/assets\/home\/banners\/([a-z]+)\.webp"/.exec(html)?.[1],
+  picture: /<div class="art"[^>]*><img[^>]* src="\/assets\/home\/banners\/([a-z-]+)\.webp"/.exec(html)?.[1],
 };
 if (!entry) problems.push(`FEATURED's first, ${first}: not in APPS as this script reads it`);
 else {
@@ -841,6 +843,13 @@ const SHARE_CARD = (/** @type {string} */ id) => `<!doctype html><meta charset="
   p { margin: 22px 0 0; color: #d6cfc4; font-size: 28px; line-height: 1.35; letter-spacing: -0.01em; }
 </style><img class="art" src="/assets/home/banners/${id}@2x.webp"><div class="shade"></div>
 <div class="words"><div class="brand"><img src="/assets/logo/logo.svg">Bitview</div><p>Bitcoin's chain, read and measured: live apps, thousands of charts, and every series as data.</p></div>`;
+
+// ── Any second now's longest waits: a row for every finished year ──
+
+{
+  const last = new Date().getUTCFullYear() - 1, rows = new Set(YEARS.map(([, at]) => new Date(at).getUTCFullYear()));
+  for (let year = 2009; year <= last; year++) if (!rows.has(year)) problems.push(`any-second-now/years.js: no row for ${year}, whose bar the page then leaves out: add its longest wait between two blocks, in seconds, and when it ended (from /api/series/timestamp_monotonic/height)`);
+}
 
 // ── Its share card, named in its head ──
 

@@ -13,6 +13,7 @@
     "globe": { "url": "/globe/", "own": true },
     "vintages": { "url": "/vintages/", "own": true },
     "size": { "url": "/size/", "own": true },
+    "any-second-now": { "url": "/any-second-now/", "own": true },
     "stack": { "url": "/stack/", "own": true },
     "pendulum": { "url": "/pendulum/", "own": true },
     "bedrock": { "url": "/bedrock/", "own": true },
