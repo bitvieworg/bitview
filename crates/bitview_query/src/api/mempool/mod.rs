@@ -9,8 +9,10 @@ use vecdb::{ReadableVec, VecIndex};
 
 use crate::{Error, OptionData, Query, ReadPin, RepresentationId, Result, read_sorted};
 
+mod prices;
 pub mod rbf;
 
+pub(crate) use prices::ChainPrices;
 pub use rbf::ResolvedRbf;
 
 /// The most blocks a pending view corrects a pool behind the pin across, about an hour's: the pool
@@ -248,7 +250,8 @@ impl Query {
         published_json(self.require_mempool()?.mempool_blocks_json()?)
     }
 
-    /// What a payment made now would get at each fee rate. `StateUpdating` for the moment the pool
+    /// What to pay now for a block within the hour or within a day, and what a payment made now
+    /// would get at each fee rate. `StateUpdating` for the moment the pool
     /// is behind the chain's tip, and while it is stalled.
     pub fn fees_now(&self) -> Result<FeesNow> {
         let (mempool, pin) = self.mempool_then_pin()?;
@@ -257,7 +260,8 @@ impl Query {
         let Some((mempool, view)) = self.pending_view(Some(&mempool), read.pin())? else {
             return Err(Error::updating());
         };
-        Ok(mempool.fees_now(&view, &read.week_of_lows()?)?)
+        let rates = mempool.rates_now(&view, &read.week_of_lows()?)?;
+        self.priced(&read, mempool, rates)
     }
 
     /// The recently added transactions with their exact content identity, built once per

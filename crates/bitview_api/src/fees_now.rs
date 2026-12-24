@@ -4,14 +4,38 @@ use serde::{Deserialize, Serialize};
 
 use crate::LandingMinutes;
 
-/// What a payment of 140 vbytes made now would get at each fee rate. A larger one waits a little
-/// longer.
+/// What to pay now, and what a payment of 140 vbytes made now would get at each fee rate. A larger
+/// one waits a little longer.
 #[derive(Debug, Clone, Serialize, Deserialize, JsonSchema)]
 pub struct FeesNow {
+    /// What to pay to be in a block within the hour: just over the middle of the next block (the
+    /// rate half of its room pays at least), and never under what half of the last 48 blocks took.
+    pub within_hour: FeePrice,
+    /// What to pay when a day is soon enough: just over what one in four of the last 48 blocks
+    /// took. Never more than `within_hour`.
+    pub within_day: FeePrice,
     /// A few dozen rates at most, the dearest first, closest together near the front of the queue. Between two,
     /// take the cheaper one's row: such a rate gets that or better. The last is the least the
     /// server's node takes.
     pub rates: Vec<RateNow>,
+}
+
+/// A price for a place in a block in time, and how often it was enough lately. What a block took is
+/// the rate its cheapest tenth paid at most (`tx_effective_fee_rate_p10`).
+#[derive(Debug, Clone, Serialize, Deserialize, JsonSchema)]
+pub struct FeePrice {
+    /// sat/vB, rounded up to two digits, and never under the least the server's node takes
+    #[schemars(example = 1.3)]
+    pub rate: FeeRate,
+    /// How often it was enough: of the minutes counted, the share at which a block took as little
+    /// as this price said then, in time (0.937 is 93.7%, rounded down). Null while `minutes_counted`
+    /// is under 1,440, a day's worth.
+    #[schemars(example = 0.937)]
+    pub in_time: Option<f64>,
+    /// Number of minutes counted: those of the last four weeks whose hour, or day, is over. For
+    /// `within_hour`, only those this server followed the mempool in.
+    #[schemars(example = 39_643)]
+    pub minutes_counted: u32,
 }
 
 /// Where a fee rate stands now, behind every payment that pays as much or more.

@@ -8,7 +8,10 @@ use bitview_api::MempoolInfo;
 
 use crate::{
     JsonBody, PendingView, Snapshot, api::rbf::RecentReplacements, json,
-    stores::{AddrTracker, OutpointSpends, ReadOnlyTxStore, TxGraveyard, tx_store::TxRecord},
+    stores::{
+        AddrTracker, OutpointSpends, ReadOnlyTxStore, TxGraveyard, cow::CowQueue,
+        tx_store::TxRecord,
+    },
 };
 
 use super::{Ancestry, State};
@@ -48,6 +51,8 @@ pub(crate) struct Pool {
     pub published_time: Timestamp,
     /// [`State::followed_since`].
     pub followed_since: Timestamp,
+    /// [`State::middles`].
+    pub middles: CowQueue<(Timestamp, FeeRate)>,
     /// The views made for readers past this pool's tip (the moment after a block), one slot per
     /// reader tip, the newest few: each is built once, its readers sharing it.
     pub behind: Mutex<Vec<(BlockHash, BehindSlot)>>,
@@ -131,6 +136,7 @@ impl Pool {
             recent_replacements,
             published_time: Timestamp::now(),
             followed_since: state.followed_since,
+            middles: state.middles.clone(),
             behind: Mutex::default(),
         }
     }

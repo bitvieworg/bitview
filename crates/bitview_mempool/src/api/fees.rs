@@ -1,11 +1,11 @@
 use bitview_error::{Error, Result};
-use bitview_api::{FeesNow, PreciseRecommendedFees};
+use bitview_api::{PreciseRecommendedFees, RateNow};
 use bitview_primitives::{FeeRate, Timestamp};
 
 use super::progress::{NEAR, crowd, minutes};
 use crate::{JsonBody, PendingView, ReadOnlyState, snapshot::BlockStats};
 
-/// The size of the payment [`ReadOnlyState::fees_now`] is worked out for (vB): it spends one coin and
+/// The size of the payment [`ReadOnlyState::rates_now`] is worked out for (vB): it spends one coin and
 /// makes two.
 const SIZE: f64 = 140.0;
 
@@ -30,7 +30,11 @@ impl ReadOnlyState {
     /// What a payment made now would get at each fee rate: [`Self::outlook`]'s place and time, but
     /// behind all who pay the same, not half of them. `lows` as there. `StateUpdating` when `view`
     /// settles anything: a newer block took part of the line.
-    pub fn fees_now(&self, view: &PendingView, lows: &[(Timestamp, FeeRate)]) -> Result<FeesNow> {
+    pub fn rates_now(
+        &self,
+        view: &PendingView,
+        lows: &[(Timestamp, FeeRate)],
+    ) -> Result<Vec<RateNow>> {
         let pool = self.pool()?.at(view.tip())?;
         if !view.settles_nothing() {
             return Err(Error::updating());
@@ -56,7 +60,20 @@ impl ReadOnlyState {
                 }
             }
         }
-        Ok(FeesNow { rates })
+        Ok(rates)
+    }
+
+    /// The rate half of the next block's room pays at least, 0 when nothing waits, and the least
+    /// the node takes.
+    pub fn next_middle(&self) -> Result<(FeeRate, FeeRate)> {
+        let graph = &self.pool()?.graph;
+        Ok((graph.next_middle(), graph.min_fee))
+    }
+
+    /// The middle of the next block as each minute of the last four weeks first saw it, oldest
+    /// first, without those the pool wasn't followed in.
+    pub fn middles(&self) -> Result<impl Iterator<Item = (Timestamp, FeeRate)>> {
+        Ok(self.pool()?.middles.iter().copied())
     }
 
     pub fn block_stats(&self) -> Result<Vec<BlockStats>> {

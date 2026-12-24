@@ -3,7 +3,9 @@
 //! The file holds every tombstone: its body with resolved prevouts, fee, first sighting, chunk
 //! rate, removal and burial [`Moment`]. It also holds the confirmed tip and when it was set, and
 //! the pool's records, so a restart publishes after one cycle instead of reloading the pool from
-//! Core.
+//! Core, and the last weeks' middles of the next block ([`State::middles`]).
+//!
+//! [`State::middles`]: crate::state::State::middles
 //!
 //! The file is one lz4-compressed image, written at a clean shutdown. One that doesn't read is set
 //! aside (an empty graveyard, as before the first save). Whatever a body determines
@@ -32,8 +34,11 @@ use super::{Moment, TxGraveyard, TxTombstone};
 use crate::{
     TxRemoval,
     state::{TxEntry, signals_rbf},
-    stores::{ReadOnlyTxStore, tx_store::TxRecord},
+    stores::{ReadOnlyTxStore, cow::CowQueue, tx_store::TxRecord},
 };
+
+/// What [`GraveyardFile`] holds: the graveyard, the pool and its middles.
+type Saved = (TxGraveyard, Vec<TxRecord>, CowQueue<(Timestamp, FeeRate)>);
 
 /// Bumped when the layout changes: a file of another version is set aside, not read.
 const MAGIC: &[u8; 8] = b"BVGRAVE5";
@@ -56,22 +61,22 @@ impl GraveyardFile {
     }
 
     /// The graveyard last saved, its tombstones buried when they were, and the pool a
-    /// clean shutdown saved with it; empty ones without a file, or with one that doesn't read
-    /// (set aside as `.unread`).
-    pub fn load(&self) -> (TxGraveyard, Vec<TxRecord>) {
+    /// clean shutdown saved with it, its middles too; empty ones without a file, or with one that
+    /// doesn't read (set aside as `.unread`).
+    pub fn load(&self) -> Saved {
         let started = Instant::now();
         match self
             .read()
             .and_then(|bytes| bytes.map(|bytes| decode(&bytes)).transpose())
         {
-            Ok(Some((graveyard, pool))) => {
+            Ok(Some((graveyard, pool, middles))) => {
                 info!(
                     "Loaded mempool graveyard ({} tombstones) and pool ({} transactions) in {:?}",
                     graveyard.tombstones.len(),
                     pool.len(),
                     started.elapsed()
                 );
-                (graveyard, pool)
+                (graveyard, pool, middles)
             }
             Ok(None) => Default::default(),
             Err(error) => {
@@ -94,10 +99,15 @@ impl GraveyardFile {
         }
     }
 
-    /// Writes `graveyard` and the `pool` published with it.
-    pub fn save(&self, graveyard: &TxGraveyard, pool: &ReadOnlyTxStore) -> Result<()> {
+    /// Writes `graveyard`, and the `pool` and `middles` published with it.
+    pub fn save(
+        &self,
+        graveyard: &TxGraveyard,
+        pool: &ReadOnlyTxStore,
+        middles: &CowQueue<(Timestamp, FeeRate)>,
+    ) -> Result<()> {
         fs::create_dir_all(self.path.parent().unwrap_or(Path::new(".")))?;
-        fs::write(&self.path, encode(graveyard, pool))?;
+        fs::write(&self.path, encode(graveyard, pool, middles))?;
         Ok(())
     }
 
@@ -116,7 +126,11 @@ impl GraveyardFile {
     }
 }
 
-fn encode(graveyard: &TxGraveyard, pool: &ReadOnlyTxStore) -> Vec<u8> {
+fn encode(
+    graveyard: &TxGraveyard,
+    pool: &ReadOnlyTxStore,
+    middles: &CowQueue<(Timestamp, FeeRate)>,
+) -> Vec<u8> {
     // Oldest first, whatever the clock did: loading buries them back in order, and checks it.
     let mut tombstones: Vec<&TxTombstone> =
         graveyard.tombstones.iter().map(|(_, tomb)| tomb).collect();
@@ -150,6 +164,11 @@ fn encode(graveyard: &TxGraveyard, pool: &ReadOnlyTxStore) -> Vec<u8> {
     out.u64(pool.len() as u64);
     for (_, record) in pool.records() {
         write_record(&mut out, record);
+    }
+    out.u64(middles.len() as u64);
+    for &(time, middle) in middles.iter() {
+        out.u64(u64::from(time));
+        out.u64(middle.milli());
     }
     lz4_flex::compress_prepend_size(&out.0)
 }
@@ -251,8 +270,8 @@ fn read_record(input: &mut Reader) -> Result<TxRecord> {
     Ok(TxRecord::new(Arc::new(tx), entry))
 }
 
-/// The graveyard, and the pool saved with it.
-fn decode(compressed: &[u8]) -> Result<(TxGraveyard, Vec<TxRecord>)> {
+/// The graveyard, and what was saved with it.
+fn decode(compressed: &[u8]) -> Result<Saved> {
     let claimed = compressed
         .first_chunk::<4>()
         .map(|prefix| u32::from_le_bytes(*prefix) as usize)
@@ -313,6 +332,14 @@ fn decode(compressed: &[u8]) -> Result<(TxGraveyard, Vec<TxRecord>)> {
         }
         flag => return Err(Error::Parse(format!("pool {flag}"))),
     };
+    let mut middles = CowQueue::default();
+    // Earlier releases end here.
+    if !input.0.is_empty() {
+        for _ in 0..input.u64()? {
+            let time = Timestamp::from(input.u64()? as usize);
+            middles.push_back((time, FeeRate::from_milli(input.u64()?)));
+        }
+    }
     if !input.0.is_empty() {
         return Err(Error::Parse("trailing bytes".into()));
     }
@@ -330,7 +357,7 @@ fn decode(compressed: &[u8]) -> Result<(TxGraveyard, Vec<TxRecord>)> {
     if let Some((tip, at)) = confirmed {
         graveyard.restore_confirmed_tip(tip, at);
     }
-    Ok((graveyard, pool))
+    Ok((graveyard, pool, middles))
 }
 
 #[derive(Default)]

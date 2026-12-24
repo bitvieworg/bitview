@@ -1,13 +1,13 @@
 use bitview_api::{TxBlock, TxProgress, TxReplacement, TxState};
 use bitview_mempool::{ReadOnlyState, Standing};
 use bitview_primitives::{FeeRate, Height, Timestamp, TxIndex, Txid};
-use vecdb::{ReadableVec, VecIndex};
+use vecdb::{ReadableVec, VecIndex, VecValue};
 
 use super::confirmed::IndexerRead;
 use crate::{Error, OptionData, Query, Result};
 
-/// A week of blocks: which waiting payments a block passed over is told from their low ends.
-const WEEK: usize = 1_008;
+/// A week of blocks.
+pub(crate) const WEEK: usize = 1_008;
 
 /// Where a transaction stands, the chain asked first.
 pub(crate) enum Stands {
@@ -110,20 +110,33 @@ impl IndexerRead<'_> {
     /// of dearer payments, and the price told for an hour was in within it 87% of the time, 92% so.
     /// Ordinary weeks answer the same (19 November to 17 December 2026: 92.9% both ways).
     pub(crate) fn week_of_lows(&self) -> Result<Vec<(Timestamp, FeeRate)>> {
-        let end = self.pin().lengths().height.to_usize();
-        let start = end.saturating_sub(WEEK);
-        let query = self.query();
-        let times = query.indexer().vecs().blocks.timestamp.collect_range_at(start, end);
-        let rates = &query.plugins().transactions.fees.effective_fee_rate.distribution;
-        let lows = rates.min.collect_range_at(start, end);
-        let tenths = rates.p10.height.collect_range_at(start, end);
-        if [times.len(), lows.len(), tenths.len()] != [end - start; 3] {
-            return Err(Error::Internal("Incomplete week of fee rates"));
-        }
-        let lows = lows.into_iter().zip(tenths).map(|(low, tenth)| {
+        let rates = &self.query().plugins().transactions.fees.effective_fee_rate.distribution;
+        let lows = self.last_blocks(WEEK, &rates.min)?.into_iter();
+        let tenths = self.last_blocks(WEEK, &rates.p10.height)?;
+        let lows = lows.zip(tenths).map(|(low, tenth)| {
             let (low, tenth) = (low.or_zero(), tenth.or_zero());
             if low.milli() * 2 < tenth.milli() { tenth } else { low }
         });
-        Ok(times.into_iter().zip(lows).collect())
+        Ok(self.last_times(WEEK)?.into_iter().zip(lows).collect())
+    }
+
+    /// When each of the last `count` blocks was found.
+    pub(crate) fn last_times(&self, count: usize) -> Result<Vec<Timestamp>> {
+        self.last_blocks(count, &self.query().indexer().vecs().blocks.timestamp)
+    }
+
+    /// What `series` says of the last `count` blocks, or of all there are.
+    pub(crate) fn last_blocks<T: VecValue>(
+        &self,
+        count: usize,
+        series: &impl ReadableVec<Height, T>,
+    ) -> Result<Vec<T>> {
+        let end = self.pin().lengths().height.to_usize();
+        let start = end.saturating_sub(count);
+        let rows = series.collect_range_at(start, end);
+        if rows.len() != end - start {
+            return Err(Error::Internal("Incomplete rows of the last blocks"));
+        }
+        Ok(rows)
     }
 }

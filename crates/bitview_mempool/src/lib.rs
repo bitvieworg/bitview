@@ -61,7 +61,7 @@ impl GraveyardSaver {
         let Some(pool) = published.pool.as_deref() else {
             return;
         };
-        match self.file.save(&pool.graveyard, &pool.txs) {
+        match self.file.save(&pool.graveyard, &pool.txs, &pool.middles) {
             Ok(()) => tracing::info!(
                 "Saved mempool graveyard and pool to {}",
                 self.file.path().display()
@@ -140,9 +140,10 @@ impl Mempool {
     /// then reuses the saved bodies for txids Core still lists.
     pub fn keep_graveyard(&mut self, path: PathBuf, exit: &Exit) -> GraveyardSaver {
         let file = GraveyardFile::new(path);
-        let (graveyard, pool) = file.load();
+        let (graveyard, pool, middles) = file.load();
         let followed = graveyard.followed(driver::GAP);
         self.state = State::restored(graveyard, pool);
+        self.state.middles = middles;
         if let Some((last, since)) = followed {
             self.observed_time = last;
             self.state.followed_since = since;

@@ -35,6 +35,7 @@ pub(crate) use block::StaleBlocks;
 pub use block::{ResolvedBlockTimestamp, ResolvedBlocks, ResolvedBlocksV1};
 pub use cpfp::ResolvedCpfp;
 pub use facts::{AddressFacts, BlockFacts, BlockName, TxFacts};
+pub(crate) use mempool::ChainPrices;
 pub use mempool::{MempoolBlockSource, MempoolTxids, ResolvedMempoolBlockDiff, ResolvedRbf};
 pub use mining::ResolvedPoolBlocks;
 pub use old_coins::{old_coins_ages, old_coins_still};

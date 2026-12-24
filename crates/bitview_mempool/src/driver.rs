@@ -177,6 +177,8 @@ impl Mempool {
                 self.state.followed_since = now;
             }
             self.observed_time = now;
+            let middle = self.rebuilder.snapshot().next_middle();
+            self.state.mark_middle(now, middle);
             if gate().is_none_or(|published| published == tip) {
                 self.publish_observation(tip, tip_facts);
             } else {

@@ -102,8 +102,10 @@ On a loaded `ReadOnlyState`:
 - `standing` says whether a transaction the chain doesn't hold waits, was replaced or left
   (`StateUpdating` for one the reader's newer blocks touch), and `outlook` what a waiting one can
   expect: its place in the order the projected blocks take the pool, when it should be in a block,
-  and what a new version of it would have to pay. `fees_now` says the place and the time a payment
+  and what a new version of it would have to pay. `rates_now` says the place and the time a payment
   made now would get at each of up to a few dozen fee rates. All are worked out per request.
+- `middles` is the rate in the middle of the next block, once a minute for the last four weeks: what a
+  price said back then is judged from. It is saved with the graveyard.
 - `addr_stats`, `addr_pending_utxos`, `addr_txs`, `addr_has_tx` and `is_pending` read through a
   `PendingView`: `view_at(tip)` for a reader at the pool's tip, or `view_behind` for one a few
   blocks past it, or on a chain a reorg left the pool's branch for (past the newest of `ancestry()`

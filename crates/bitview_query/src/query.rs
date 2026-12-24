@@ -54,6 +54,8 @@ pub(crate) struct QueryInner<'a> {
     #[cfg(feature = "full-api")]
     pub(crate) live_oracle: PublicationCache<bitview_oracle::Oracle>,
     #[cfg(feature = "full-api")]
+    pub(crate) chain_prices: PublicationCache<crate::api::ChainPrices>,
+    #[cfg(feature = "full-api")]
     pub(crate) p2pk_keys: PublicationCache<Arc<P2pkKeys>>,
     #[cfg(feature = "full-api")]
     pub(crate) stale_blocks: ArcSwap<StaleBlocks>,
@@ -111,6 +113,8 @@ impl Query {
                 mempool: _mempool,
                 #[cfg(feature = "full-api")]
                 live_oracle: Default::default(),
+                #[cfg(feature = "full-api")]
+                chain_prices: Default::default(),
                 #[cfg(feature = "full-api")]
                 p2pk_keys: Default::default(),
                 #[cfg(feature = "full-api")]

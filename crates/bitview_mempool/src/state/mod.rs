@@ -8,15 +8,21 @@ pub mod tx_entry;
 use std::sync::Arc;
 
 pub(crate) use ancestry::{Ancestry, Block};
-use bitview_primitives::{Timestamp, Transaction, Txid};
+use bitview_primitives::{FeeRate, Timestamp, Transaction, Txid};
 use bitview_api::MempoolInfo;
 pub(crate) use pool::{BehindSlot, Pool};
 pub use read_only::ReadOnlyState;
 pub use tx_entry::TxEntry;
 
 use crate::{
-    stores::{AddrTracker, OutpointSpends, TxGraveyard, TxStore, Upkeep, tx_store::TxRecord},
+    stores::{
+        AddrTracker, OutpointSpends, TxGraveyard, TxStore, Upkeep, cow::CowQueue,
+        tx_store::TxRecord,
+    },
 };
+
+/// The minutes [`State::middles`] goes back: four weeks'.
+const MINUTES: usize = 28 * 1_440;
 
 #[derive(Default)]
 pub struct State {
@@ -33,6 +39,9 @@ pub struct State {
     /// Since when the node's pool is followed without a gap: what came and was mined in one was
     /// never seen.
     pub followed_since: Timestamp,
+    /// The middle of the next block (the rate half of its room pays at least) as each minute first
+    /// saw it, oldest first: none for one the pool wasn't followed in. Saved with the graveyard.
+    pub middles: CowQueue<(Timestamp, FeeRate)>,
 }
 
 impl State {
@@ -63,6 +72,18 @@ impl State {
         let record = self.txs.record(&txid).expect("just inserted");
         self.addrs.add(record);
         debug_assert_eq!(self.info.count, self.txs.len());
+    }
+
+    /// Adds `middle` to [`Self::middles`], unless this minute has one.
+    pub fn mark_middle(&mut self, now: Timestamp, middle: FeeRate) {
+        let minute = |time: Timestamp| *time / 60;
+        if self.middles.back().is_some_and(|&(last, _)| minute(last) == minute(now)) {
+            return;
+        }
+        self.middles.push_back((now, middle));
+        if self.middles.len() > MINUTES {
+            self.middles.pop_front();
+        }
     }
 
     /// [`Self::insert`]'s stores undone: the transaction out of every store derived from it, its

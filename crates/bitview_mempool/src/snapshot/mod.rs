@@ -42,7 +42,7 @@ pub struct Snapshot {
     /// Every transaction in the order the projected blocks take it, block by block.
     line: Vec<Box<[TxIndex]>>,
     pub(crate) fees: fees::FeeView,
-    min_fee: FeeRate,
+    pub(crate) min_fee: FeeRate,
     /// bitcoind's live `incrementalrelayfee`: what a replacement pays on top.
     incremental_fee: FeeRate,
     txid_to_idx: TxidIndex,
@@ -228,6 +228,11 @@ impl Snapshot {
     pub(crate) fn chunk_rate_for(&self, txid: &Txid) -> Option<FeeRate> {
         let idx = self.idx_of_txid(txid)?;
         Some(self.txs[idx.as_usize()].chunk_rate)
+    }
+
+    /// The rate half of the next block's room pays at least: 0 when nothing waits.
+    pub(crate) fn next_middle(&self) -> FeeRate {
+        self.block_stats[0].fee_range[3]
     }
 
     /// Block `index`'s statistics, as published with its bodies.
