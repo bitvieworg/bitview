@@ -148,13 +148,8 @@ impl Server {
         Ok(Self { address, site })
     }
 
-    /// Serves the site of `query` at the address from here on, whatever `config` says of it by now.
-    pub async fn serve(self, query: &AsyncQuery, config: ServerConfig) -> Result<()> {
-        self.prepare(query, config).await?.open();
-        Ok(())
-    }
-
-    /// Readies the site of `query`, for [`Site::open`] to serve once what else it needs is there.
+    /// Readies the site of `query`, for [`Site::open`] to serve once what else it needs is there. The address stays the
+    /// one that was opened, whatever `config` says of it by now.
     pub async fn prepare(self, query: &AsyncQuery, config: ServerConfig) -> Result<Site> {
         query.sync(|q| {
             log_shared_series(q.registry().shared_series(), q.registry().value_type_conflicts())

@@ -188,7 +188,7 @@ impl<'a> Series<'a> {
     }
 
     /// The indexes whose values can be null.
-    pub(super) fn nullable(&self) -> impl Iterator<Item = Index> + '_ {
+    fn nullable(&self) -> impl Iterator<Item = Index> + '_ {
         self.entries
             .iter()
             .filter(|entry| entry.vec.nullable() || entry.null_rows > 0)

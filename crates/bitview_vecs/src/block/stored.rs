@@ -39,7 +39,7 @@ where
     }
 
     /// [`Self::import`] for a series trailing windows are made from ([`import_windowed`]).
-    pub fn import_windowed(
+    pub(crate) fn import_windowed(
         db: &Database,
         name: &str,
         version: Version,
