@@ -570,13 +570,19 @@ fn row_cost(name: &str) -> usize {
     ROW_COSTS.iter().find(|(op, _)| *op == name).map_or(1, |&(_, cost)| cost)
 }
 
+/// `a` mod `b`, null where `b` goes into `a` 2^53 times or more: a float has no exact count of them there, and the
+/// remainder's cost, which `ROW_COSTS` sets from ordinary numbers, grows with how far apart the two are.
+fn modulo(a: f64, b: f64) -> f64 {
+    if (a / b).abs() < 2f64.powi(53) { a.rem_euclid(b) } else { f64::NAN }
+}
+
 const FUNCTIONS: &[(&str, Func)] = &[
     ("abs", Func::Map(f64::abs)),
     ("log", Func::Map(f64::ln)),
     ("log10", Func::Map(f64::log10)),
     ("sqrt", Func::Map(f64::sqrt)),
     ("exp", Func::Map(f64::exp)),
-    ("mod", Func::Zip(f64::rem_euclid, Typing::Number)),
+    ("mod", Func::Zip(modulo, Typing::Number)),
     ("sma", Func::Window(Window::Sma, 0)),
     ("lag", Func::Window(Window::Lag, 0)),
     ("change", Func::Window(Window::Change, 0)),
