@@ -65,6 +65,10 @@ main,
   margin: 0 auto;
   padding: 0 max(var(--gutter), env(safe-area-inset-right)) 0 max(var(--gutter), env(safe-area-inset-left));
 }
+/* (Empty until its first numbers come, it still keeps the closing word's margin below it: through an empty box that moves the whole page down.) */
+#app {
+  display: flow-root;
+}
 /* The address's words as the server writes them (page-info.json.gz), where the page's own heading will be. */
 #page-info {
   padding-top: 54px;

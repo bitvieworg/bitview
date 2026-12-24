@@ -1,10 +1,10 @@
 // @ts-check
 // Every country a pool is known to have been founded in, as a plate of an atlas: its land, its years, its pools, their share now and in their best month.
 import { lacquerOf } from "./colours.js";
-import { FIRST, codeOf, countryOf, nameOf, shareOf } from "./data.js";
+import { FIRST, codeOf, nameOf, shareOf } from "./data.js";
 import { mainland } from "./pins.js";
 import { drawLand, sized } from "./relief.js";
-import { COUNTRIES, POOLS } from "/assets/pools/places.js";
+import { COUNTRIES, countryOf, POOLS } from "/assets/pools/places.js";
 import { escaped, percent, spelled } from "./words.js";
 
 const capital = (/** @type {string} */ word) => word.replace(/^./, (letter) => letter.toUpperCase());

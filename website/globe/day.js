@@ -4,11 +4,11 @@
 import { reduced } from "/modules/bitview-motion/reduced.js";
 import { spring } from "/modules/bitview-motion/physics.js";
 import { KINDS, key, kindOf, paint } from "./colours.js";
-import { countryOf, nameOf, series } from "./data.js";
+import { nameOf, series } from "./data.js";
 import { grown, inks } from "./inks.js";
 import { drawBead, drawPins } from "./light.js";
 import { drawGlobe, picture, turnTo, word } from "./near.js";
-import { COUNTRIES } from "/assets/pools/places.js";
+import { COUNTRIES, countryOf } from "/assets/pools/places.js";
 import { count, escaped, settled } from "./words.js";
 
 /** @typedef {{ height: number, time: number, slug: string }} Block */
