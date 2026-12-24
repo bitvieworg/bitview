@@ -456,7 +456,8 @@ pub static TOOLS: [Tool; 11] = [
                       (from the range's start), cummax(x) and cummin(x) (the highest or lowest since the series \
                       began). Or reduce the range to one value: sum, mean, median, max, min, first, last, count (rows \
                       present and not false, so `count(x > 3)` counts the rows where it holds), argmax or argmin (the \
-                      highest or lowest value, its row, and on a calendar index its date; over every block ever, ask \
+                      highest or lowest value, its `row`, a block's height on `height`, and on a calendar index its \
+                      `date` or `time`, which is what `at` takes there, never the `row`; over every block ever, ask \
                       `read_api`'s `get_series_ranking`, one call where a formula needs several). The last row where a \
                       condition held: `argmax(cumsum(x > 3))`; its value is how many rows did, 0 for none. Reductions read the whole \
                       range: a year of `height` is fine; past a bound the error names it and, where the latest rows fit, \

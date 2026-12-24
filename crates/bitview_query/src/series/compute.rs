@@ -402,8 +402,8 @@ fn read_column(vec: &BoundedVec, name: &SeriesName, from: usize, to: usize) -> R
     })
 }
 
-/// `{"value":…}`; argmax and argmin add `"row"`, and `"date"` on a calendar index; a column is
-/// `{"index":…,"start":…,"end":…,"data":[…]}` over the range's rows.
+/// `{"value":…}`; argmax and argmin add `"row"`, and on a calendar index `"date"`, or `"time"` where a row is
+/// shorter than a day; a column is `{"index":…,"start":…,"end":…,"data":[…]}` over the range's rows.
 fn write_answer(value: Value, frame: &Frame, index: Option<Index>) -> Result<Vec<u8>> {
     let mut integer = Buffer::new();
     let mut buf = Vec::new();
@@ -420,6 +420,10 @@ fn write_answer(value: Value, frame: &Frame, index: Option<Index>) -> Result<Vec
             if let Some(date) = index.and_then(|index| index.index_to_date(row)) {
                 buf.extend_from_slice(b",\"date\":");
                 date.fmt_json(&mut buf);
+            } else if let Some(time) = index.and_then(|index| index.index_to_timestamp(row)) {
+                buf.extend_from_slice(b",\"time\":\"");
+                buf.extend_from_slice(time.to_iso8601().as_bytes());
+                buf.push(b'"');
             }
         }
         Value::Column(xs, bool) => {
