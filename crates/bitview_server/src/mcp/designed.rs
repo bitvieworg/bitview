@@ -988,6 +988,8 @@ struct Answer<A = Box<RawValue>> {
     unit: Option<Map<String, Value>>,
     /// The rows `compute` read, in words.
     range: Option<String>,
+    /// What a reader would get wrong from the answer alone.
+    note: Option<String>,
     /// The block the answer is as of; the tip when `None`.
     height: Option<u32>,
     /// The reads it was made from.
@@ -1010,6 +1012,7 @@ impl<A: Serialize> Answer<A> {
             answer,
             unit: None,
             range: None,
+            note: None,
             height: None,
             source: Vec::new(),
             page: None,
@@ -1020,7 +1023,7 @@ impl<A: Serialize> Answer<A> {
         }
     }
 
-    /// `{more?, answer, unit?, range?, as_of: {height}, source, cite}`, `more` on an answer [`Page`] cuts.
+    /// `{more?, answer, unit?, range?, note?, as_of: {height}, source, cite}`, `more` on an answer [`Page`] cuts.
     async fn render(self, state: &Call<'_>) -> Result<String, Failure> {
         let height = match self.height {
             Some(height) => height,
@@ -1040,6 +1043,7 @@ impl<A: Serialize> Answer<A> {
             answer: to_raw_value(&self.answer).expect("an answer serializes"),
             unit: self.unit,
             range: self.range,
+            note: self.note,
             as_of: json!({ "height": height }),
             source: self.source,
             cite,
@@ -1080,6 +1084,8 @@ struct Envelope {
     unit: Option<Map<String, Value>>,
     #[serde(skip_serializing_if = "Option::is_none")]
     range: Option<String>,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    note: Option<String>,
     as_of: Value,
     source: Vec<String>,
     cite: String,
@@ -1419,6 +1425,7 @@ async fn get_series(state: &Call<'_>, args: &Args) -> Result<String, Failure> {
         answer: table,
         unit: Some(unit),
         range: None,
+        note: None,
         height,
         source: ids.iter().map(|id| format!("series:{id}")).collect(),
         page: None,
@@ -1458,7 +1465,7 @@ async fn compute(state: &Call<'_>, args: &Args) -> Result<String, Failure> {
             let column = serde_json::from_slice::<Column>(&got.body).map_err(invalid_json)?;
             capped(args.tool, index, column.data.len())?;
             let rows = (column.start..).map(|row| row_key(index, row)).zip(column.data).collect();
-            (Computed::Column { columns: [row_key_name(index), "value"], rows }, None)
+            (Computed::Column { columns: [row_key_name(index), "value"], rows, note: column.note }, None)
         }
         None => {
             let answer = got.json()?;
@@ -1519,12 +1526,14 @@ fn first_cell(row: &RawValue) -> Option<RangeIndex> {
     serde_json::from_value(name.into()).ok()
 }
 
-/// A row-by-row formula's answer, `{index, start, end, data}`.
+/// A row-by-row formula's answer, `{index, start, end, data, note?}`.
 #[derive(Deserialize)]
 struct Column<'a> {
     start: usize,
     #[serde(borrow)]
     data: Vec<&'a RawValue>,
+    #[serde(default)]
+    note: Option<String>,
 }
 
 /// `{value}`, a reduction's answer.
@@ -1538,7 +1547,12 @@ struct Single<'a> {
 #[derive(Serialize)]
 #[serde(untagged)]
 enum Computed<'a> {
-    Column { columns: [&'static str; 2], rows: Vec<(Value, &'a RawValue)> },
+    Column {
+        columns: [&'static str; 2],
+        rows: Vec<(Value, &'a RawValue)>,
+        #[serde(skip_serializing_if = "Option::is_none")]
+        note: Option<String>,
+    },
     Whole(Box<RawValue>),
 }
 
@@ -1591,7 +1605,7 @@ async fn selection(
 }
 
 async fn get_block(state: &Call<'_>, args: &Args) -> Result<String, Failure> {
-    let hash = block_hash(state, args).await?;
+    let (hash, note) = block_hash(state, args).await?;
     let mut arguments = args.parameters();
     arguments.insert("hash".to_owned(), hash.as_str().into());
     // Without `txs_start`, the block's first transactions.
@@ -1599,6 +1613,7 @@ async fn get_block(state: &Call<'_>, args: &Args) -> Result<String, Failure> {
     let answer = bundle(state, args, &BLOCK, &arguments).await?;
     let height = answer.answer.get("block").and_then(AsOf::read);
     Answer {
+        note,
         height,
         subject: object([("hash", hash.into())]),
         ..answer
@@ -1607,22 +1622,22 @@ async fn get_block(state: &Call<'_>, args: &Args) -> Result<String, Failure> {
     .await
 }
 
-/// The hash of the block `block` names: a height, a hash, `tip`, or a date or time (the last block at or before it).
-async fn block_hash(state: &Call<'_>, args: &Args) -> Result<String, Failure> {
+/// The hash of the block `block` names: a height, a hash, `tip`, or a date or time (the last block at or before it);
+/// and what to say of a time to come.
+async fn block_hash(state: &Call<'_>, args: &Args) -> Result<(String, Option<String>), Failure> {
     let block = args.point("block").ok_or_else(|| args.tool.missing("block"))?;
     if let Some(height) = block.height() {
-        return state
-            .text("get_block_hash_by_height", &object([("height", height.into())]))
-            .await;
+        let hash = state.text("get_block_hash_by_height", &object([("height", height.into())])).await?;
+        return Ok((hash, None));
     }
     let text = match block {
-        Point::Text("tip") => return state.text("get_block_tip_hash", &Map::new()).await,
+        Point::Text("tip") => return Ok((state.text("get_block_tip_hash", &Map::new()).await?, None)),
         Point::Text(text) => text,
         Point::Number(_) => "",
     };
     let hash = text.to_ascii_lowercase();
     if is_hash(&hash) {
-        return Ok(hash);
+        return Ok((hash, None));
     }
     let time = text
         .parse::<Date>()
@@ -1638,10 +1653,11 @@ async fn block_hash(state: &Call<'_>, args: &Args) -> Result<String, Failure> {
     let (_, found) = state
         .read("get_block_by_timestamp", &object([("timestamp", (*time).into())]))
         .await?;
-    found["hash"]
+    let hash = found["hash"]
         .as_str()
-        .map(str::to_owned)
-        .ok_or_else(|| Failure::from("Bitview API's block by timestamp has no `hash`".to_owned()))
+        .ok_or_else(|| Failure::from("Bitview API's block by timestamp has no `hash`".to_owned()))?;
+    let note = (time > Timestamp::now()).then(|| format!("{text} is still to come: this is the latest block."));
+    Ok((hash.to_owned(), note))
 }
 
 async fn get_transaction(state: &Call<'_>, args: &Args) -> Result<String, Failure> {

@@ -614,7 +614,7 @@ pub(super) fn add_routes(router: ApiRouter<AppState>) -> ApiRouter<AppState> {
                 null. The last row where \
                 a condition held: `argmax(cumsum(x > 3))`; its value is how many rows did, 0 for none. Nulls stay null and \
                 are left out of reductions. Answers `{{\"value\": …}}`, or row by row `{{\"index\", \"start\", \"end\", \
-                \"data\"}}`. Examples: `count(price_close < realized_price)` on `day1` over 2024; `argmax(fees)` over a \
+                \"data\"}}`; with a `note` when the range starts after the latest block, so holds no row. Examples: `count(price_close < realized_price)` on `day1` over 2024; `argmax(fees)` over a \
                 year of `height`; `market_cap / realized_cap` at a date; `mean(tx_count / (mod(timestamp - 172800, 604800) < \
                 172800))` on `day1`, Saturdays and Sundays alone; `(5896.5 - 7037.9) / 7037.9 * 100` (numbers \
                 alone need no index). The highest or lowest rows of one series, over every block too: `GET \

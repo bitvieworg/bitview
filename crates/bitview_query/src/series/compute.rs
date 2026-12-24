@@ -7,6 +7,7 @@ use std::fmt;
 use bitview_primitives::{Index, SeriesName};
 use bitview_api::{ComputeSelection, Format, MAX_FORMULA_BYTES, SeriesList, SeriesSelection};
 use itoa::Buffer;
+use serde_json::to_writer;
 use vecdb::{BoundedVec, Formattable};
 
 use super::ResolvedQuery;
@@ -137,12 +138,16 @@ impl Query {
         resolved: Option<ResolvedQuery>,
         max_rows: usize,
     ) -> Result<Vec<u8>> {
-        let (frame, index) = match resolved {
-            Some(resolved) => (self.read_frame(formula, &resolved, max_rows)?, Some(resolved.index)),
-            None => (Frame::default(), None),
+        let (frame, index, note) = match resolved {
+            Some(resolved) => (
+                self.read_frame(formula, &resolved, max_rows)?,
+                Some(resolved.index),
+                self.no_rows_note(&resolved.read, resolved.start)?,
+            ),
+            None => (Frame::default(), None, None),
         };
         let value = self.eval(&formula.root, &frame)?;
-        write_answer(value, &frame, index)
+        write_answer(value, &frame, index, note)
     }
 
     /// Each bound checked before the read: the answer's rows, then the work.
@@ -405,8 +410,9 @@ fn read_column(vec: &BoundedVec, name: &SeriesName, from: usize, to: usize) -> R
 }
 
 /// `{"value":…}`; argmax and argmin add `"row"`, and on a calendar index `"date"`, or `"time"` where a row is
-/// shorter than a day; a column is `{"index":…,"start":…,"end":…,"data":[…]}` over the range's rows.
-fn write_answer(value: Value, frame: &Frame, index: Option<Index>) -> Result<Vec<u8>> {
+/// shorter than a day; a column is `{"index":…,"start":…,"end":…,"data":[…]}` over the range's rows. Any of them ends with
+/// `note`, if there is one.
+fn write_answer(value: Value, frame: &Frame, index: Option<Index>, note: Option<String>) -> Result<Vec<u8>> {
     let mut integer = Buffer::new();
     let mut buf = Vec::new();
     match value {
@@ -448,6 +454,10 @@ fn write_answer(value: Value, frame: &Frame, index: Option<Index>) -> Result<Vec
             }
             buf.push(b']');
         }
+    }
+    if let Some(note) = note {
+        buf.extend_from_slice(b",\"note\":");
+        to_writer(&mut buf, &note)?;
     }
     buf.push(b'}');
     Ok(buf)

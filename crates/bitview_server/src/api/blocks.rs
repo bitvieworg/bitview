@@ -360,7 +360,7 @@ pub(super) fn add_routes(router: ApiRouter<AppState>) -> ApiRouter<AppState> {
             }).await
         },
         |op| op.id("get_block_by_timestamp").tag(tags::BLOCKS).summary("Block by timestamp")
-            .description("The block whose timestamp is the closest at or before the given UNIX time. Of several with that timestamp, the lowest.\n\n*[Mempool.space docs](https://mempool.space/docs/api/rest#get-block-timestamp)*")
+            .description("The block whose timestamp is the closest at or before the given UNIX time. Of several with that timestamp, the lowest. For a time to come, that is the latest block.\n\n*[Mempool.space docs](https://mempool.space/docs/api/rest#get-block-timestamp)*")
             .json_response::<BlockTimestamp>().not_modified().not_found(),
     )).api_route("/api/block/{hash}/raw", get_with(
         async |method: Method, headers: HeaderMap, Path(path): Path<BlockHashParam>, _: Empty, RequestState(state): RequestState| {

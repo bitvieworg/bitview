@@ -5,7 +5,7 @@ use bitview_primitives::{Calendar, Height, Index, Timestamp};
 use serde_json::{Map, Value, to_writer};
 use vecdb::{ReadableVec, ValueWriter};
 
-use super::{CSV_CELL_BYTES, JSON_CELL_BYTES, ResolvedQuery};
+use super::{CSV_CELL_BYTES, JSON_CELL_BYTES, ResolvedQuery, SeriesRead};
 use crate::{Query, Result};
 
 /// The name of [`row_key`]'s column.
@@ -191,13 +191,28 @@ impl Query {
             .filter(|_| start < end)
             .and_then(|tip| self.unfinished_row(index, end - 1, tip));
         to_writer(&mut out, &unfinished)?;
+        let note = self.no_rows_note(&read, start)?;
         #[cfg(feature = "full-api")]
-        if let Some(note) = as_of.and_then(|height| self.price_note(&series, index, start, height)) {
+        let note = note.or_else(|| self.price_note(&series, index, start, as_of?));
+        if let Some(note) = note {
             out.extend_from_slice(b",\"note\":");
             to_writer(&mut out, &note)?;
         }
         out.push(b'}');
         Ok(out)
+    }
+
+    /// Why a range that starts at row `start` holds none, where it starts after the latest block.
+    pub(super) fn no_rows_note(&self, read: &SeriesRead, start: usize) -> Result<Option<String>> {
+        // (A start past the rows there are was cut to their number, which is 0 for a series without any.)
+        if start == 0 || start < read.rows()? {
+            return Ok(None);
+        }
+        Ok(read.tip_height().and_then(|tip| {
+            // The clock that gives a block its period.
+            let time = self.plugins().series_mappings?.timestamp.monotonic.collect_one(tip)?.to_iso8601();
+            Some(format!("Nothing there yet: what was asked starts after the latest block here, {}, of {time}.", *tip))
+        }))
     }
 
     /// The time of each block `start..end`, or of each epoch's first block; `None` for an index whose rows name their
