@@ -4637,7 +4637,9 @@
           }
           // (Each on its own side: beside the line, the ground's figure would run into the coins under $1,000 on a phone.)
           words(g, tenth(today), X(m.price) - 10, Y(today) - 12, { align: "right", size: 14, weight: 700, color: ink() });
-          named(g, tenth(m.coinsToday), X(m.price) + 10, Y(m.coinsToday) + 8, "left", 14, 700, false, [SAND, EARTH + 1], true);
+          // (Near a high there's no room at its right: at its left, under every coin's line where the words begin, 60 px back.)
+          const late = X(m.price) > w - 64, down = late ? Math.max(30, Y(all(m.price - (60 / w) * top)) - Y(m.coinsToday) + 14) : 12;
+          named(g, tenth(m.coinsToday), X(m.price) + (late ? -10 : 10), Y(m.coinsToday) + down, late ? "right" : "left", 14, 700, false, [SAND, EARTH + 1], true);
           // Where every coin's count starts: the coins under $1,000, in profit at any price from there up.
           const x = Math.max(6, X(LOWEST)), y = Y(low);
           (g.fillStyle = ink(0.5)), g.fillRect(Math.round(x), y - 48, 1, 42);
