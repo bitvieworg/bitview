@@ -110,7 +110,7 @@ pub struct Server {
 }
 
 impl Server {
-    /// Opens the address before anything that can take long or fail: until [`Self::serve`] brings the site, it
+    /// Opens the address before anything that can take long or fail: until [`Site::open`] brings the site, it
     /// answers with what the server waits for or is busy with ([`starting`]). One this machine doesn't have yet, as at
     /// boot, is waited for.
     pub async fn open(bind: IpAddr, port: Port) -> Result<Self> {
@@ -147,16 +147,34 @@ impl Server {
 
     /// Serves the site of `query` at the address from here on, whatever `config` says of it by now.
     pub async fn serve(self, query: &AsyncQuery, config: ServerConfig) -> Result<()> {
+        self.prepare(query, config).await?.open();
+        Ok(())
+    }
+
+    /// Readies the site of `query`, for [`Site::open`] to serve once what else it needs is there.
+    pub async fn prepare(self, query: &AsyncQuery, config: ServerConfig) -> Result<Site> {
         query.sync(|q| {
             log_shared_series(q.registry().shared_series(), q.registry().value_type_conflicts())
         });
 
         let (bind, port) = (self.address.ip(), self.address.port().into());
         let app = app(query, ServerConfig { bind, port, ..config }).await?;
-        info!("Server listening on http://{}", self.address);
+        Ok(Site { server: self, app })
+    }
+}
+
+/// A site that is ready, its address still answering how the start goes.
+pub struct Site {
+    server: Server,
+    app: Router,
+}
+
+impl Site {
+    /// Serves the site from here on.
+    pub fn open(self) {
+        info!("Server listening on http://{}", self.server.address);
         // (Nobody takes it only where the runtime is shutting down.)
-        let _ = self.site.send(app);
-        Ok(())
+        let _ = self.server.site.send(self.app);
     }
 }
 

@@ -202,18 +202,23 @@ where
     )?;
     #[cfg(feature = "full-api")]
     let audit_imports = server.data_path.join(audit_imports!());
+    let start = Instant::now();
     #[cfg(feature = "full-api")]
     let query = AsyncQuery::build(&plugins, Some(mempool.read_only_clone()), former_series());
     #[cfg(not(feature = "full-api"))]
     let query = AsyncQuery::build(&plugins, None, former_series());
+    info!("Series listed in {:.2?}", start.elapsed());
 
     #[cfg(feature = "full-api")]
     query.sync(bitview_query::Query::verify_block_positions)?;
 
-    // Try to publish the orphan list before serving. If it fails, affected rows use live caching
-    // until a complete scan is published.
+    // Beside the rest and done before the server answers: without the orphan list a block says it has none. If it fails,
+    // affected rows use live caching until a complete scan is published.
     #[cfg(feature = "full-api")]
-    query.sync(refresh_stale_blocks);
+    let orphans = {
+        let query = query.sync(bitview_query::Query::clone);
+        thread::spawn(move || refresh_stale_blocks(&query))
+    };
     #[cfg(feature = "full-api")]
     query.sync(bitview_query::Query::load_audits)?;
 
@@ -221,19 +226,27 @@ where
     let (data_path, logs_path) = (server.data_path.clone(), server.logs_path());
     record_data_bytes(&query, &data_path, &logs_path)?;
 
-    // Before the server answers: the pay-to-key hashes `/exposed` reads and the live oracle
-    // `/api/oracle/price` and `/api/oracle/live` read, so startup requests hit cache immediately.
+    // Before the server answers, the live oracle `/api/oracle/price` and `/api/oracle/live` read. The pay-to-key hashes
+    // `/exposed` reads are built beside: a request that comes first waits for them.
     #[cfg(feature = "full-api")]
     {
         let start = Instant::now();
-        let hashes = query.sync(bitview_query::Query::warm_p2pk_keys)?;
-        info!("Pay-to-key hashes built: {hashes} in {:.2?}", start.elapsed());
-        let start = Instant::now();
         query.sync(bitview_query::Query::warm_live_oracle)?;
         info!("Live oracle warmed in {:.2?}", start.elapsed());
+        let query = query.sync(bitview_query::Query::clone);
+        thread::spawn(move || {
+            let start = Instant::now();
+            match query.warm_p2pk_keys() {
+                Ok(hashes) => info!("Pay-to-key hashes built: {hashes} in {:.2?}", start.elapsed()),
+                Err(error) => warn!(%error, "Pay-to-key hashes not built: the first request for them does it"),
+            }
+        });
     }
 
-    runtime.block_on(site.serve(&query, server))?;
+    let site = runtime.block_on(site.prepare(&query, server))?;
+    #[cfg(feature = "full-api")]
+    orphans.join().expect("a failed read is logged");
+    site.open();
 
     #[cfg(feature = "full-api")]
     let pool = mempool.read_only_clone();
