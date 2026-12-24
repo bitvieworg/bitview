@@ -32,7 +32,7 @@ use bitview_primitives::{
     Month3, Month6, TxInIndex, TxOutIndex, Week1, Year1, Year10,
 };
 use bitview_traversable::Traversable;
-use bitview_vecs::IndexSources;
+use bitview_vecs::{BlockTimes, IndexSources};
 use bitview_primitives::{Height, OutputType, TxIndex, Version};
 use vecdb::{Database, Rw, StorageMode};
 
@@ -97,6 +97,7 @@ pub struct Vecs<M: StorageMode = Rw> {
     #[traversable(lead = "Output number: its place among all outputs of the chain, counted from 0.")]
     txout_index: IdentityVecs<TxOutIndex, OutputType>,
     pub timestamp: Timestamps<M>,
+    block_times: M::WriteOnly<BlockTimes>,
     // First block height inside each trailing duration (from the monotonic timestamps):
     // window starts for other plugins, not a public series.
     #[traversable(hidden)]

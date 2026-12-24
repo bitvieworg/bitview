@@ -1,3 +1,4 @@
+mod block_times;
 mod cumulative_source;
 mod cumulative_state;
 mod indexes;
@@ -8,6 +9,7 @@ mod range_map;
 mod stored;
 mod whole;
 
+pub use block_times::BlockTimes;
 pub use cumulative_source::CumulativeSource;
 pub use cumulative_state::CumulativeState;
 pub use indexes::IndexSources;

@@ -41,7 +41,8 @@ impl ComputePlugin for Vecs {
         self.timestamp
             .compute_monotonic(indexer, starting_height, exit)?;
 
-        self.lookback.update(starting_height);
+        self.block_times
+            .update(&self.timestamp.monotonic, starting_height);
         #[cfg(debug_assertions)]
         bitview_vecs::check_priced_windows(&self.timestamp.monotonic, |days| {
             self.lookback.start_vec(days)
