@@ -110,8 +110,9 @@ impl Query {
             .indexer()
             .stores()
             .block_height(&BlockHashPrefix::from(hash))?
-            .ok_or_else(|| Error::NotFound("Block not found".into()))?;
-        self.validate_block_at_height_with(hash, height, guard, prefetch)?;
+            .ok_or_else(|| self.absent(Error::NotFound("Block not found".into())))?;
+        self.validate_block_at_height_with(hash, height, guard, prefetch)
+            .map_err(|error| self.absent(error))?;
         Ok(height)
     }
 

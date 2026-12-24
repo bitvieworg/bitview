@@ -311,6 +311,7 @@ impl Query {
     /// blended in as a final slot when a mempool is configured.
     fn live_oracle(&self) -> Result<LiveOracle> {
         let (mempool, pin) = self.mempool_then_pin()?;
+        self.check_caught_up(&pin)?;
         let tip = pin.tip();
         // Capture the completed mempool publication while the confirmed anchor
         // is held stable, before doing potentially expensive window work. A pool

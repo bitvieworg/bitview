@@ -242,6 +242,33 @@ impl Query {
         self.0.mempool.as_ref().map(ReadOnlyMempool::load)
     }
 
+    /// `StateUpdating` until the mempool is first published, which waits for the first moment nothing is left to catch up:
+    /// a start serves the chain on disk before it, however old. What needs the present asks this.
+    #[cfg(feature = "full-api")]
+    pub fn check_present(&self) -> Result<()> {
+        match self.mempool() {
+            Some(mempool) if mempool.tip().is_none() => Err(Error::updating()),
+            _ => Ok(()),
+        }
+    }
+
+    /// [`Self::check_present`] while the node has blocks past `pin`: what the last block answers rightly at the tip, with
+    /// or without a mempool.
+    #[cfg(feature = "full-api")]
+    pub(crate) fn check_caught_up(&self, pin: &ReadPin) -> Result<()> {
+        if self.is_behind(pin.lengths().height) { self.check_present() } else { Ok(()) }
+    }
+
+    /// The error for a day, block or transaction the published chain doesn't hold: until [`Self::check_present`] passes, the
+    /// blocks to come may hold it.
+    #[cfg(feature = "full-api")]
+    pub(crate) fn absent(&self, error: Error) -> Error {
+        match error {
+            Error::UnknownTxid | Error::NotFound(_) | Error::OutOfRange(_) => self.check_present().err().unwrap_or(error),
+            error => error,
+        }
+    }
+
     #[cfg(feature = "full-api")]
     pub(crate) fn audit_reader(&self) -> Option<Arc<bitview_mempool::audit::AuditReader>> {
         self.0.mempool.as_ref()?.audits()

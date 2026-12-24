@@ -85,7 +85,7 @@ impl Query {
     /// the reorg window.
     pub fn resolve_block_hash(&self, height: Height) -> Result<(BlockHash, bool)> {
         let guard = self.pin_safe_lengths()?;
-        let hash = self.block_hash_by_height(height, &guard)?;
+        let hash = self.block_hash_by_height(height, &guard).map_err(|error| self.absent(error))?;
         Ok((hash, guard.lengths().is_settled(height)))
     }
 

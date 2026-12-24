@@ -66,6 +66,8 @@ impl Query {
         limit: usize,
         want_body: bool,
     ) -> Result<ResolvedAddrChainTxs> {
+        // Its latest would be missing, with nothing in the page to say so.
+        self.check_present()?;
         let bytes = parse_addr(addr)?;
         let pin = self.pin_safe_lengths()?;
         let found_addr = self.find_addr_bytes(&bytes, &pin, ReadMode::Blocking)?;

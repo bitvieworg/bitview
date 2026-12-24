@@ -216,7 +216,7 @@ impl Query {
     ) -> Result<ResolvedBlocks> {
         let blocks = self.blocks_window(start_height, count)?;
         if start_height.is_some_and(|height| blocks.last_height() != Some(height)) {
-            return Err(Error::NotFound("Block not found".into()));
+            return Err(self.absent(Error::NotFound("Block not found".into())));
         }
         Ok(blocks)
     }

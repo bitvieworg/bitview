@@ -59,7 +59,7 @@ impl Query {
                 let status = self.confirmed_status_at_bounded(height, lengths)?;
                 Ok((status, lengths.is_settled(height)))
             }
-            Err(Error::UnknownTxid) => Ok((TxStatus::UNCONFIRMED, false)),
+            Err(Error::UnknownTxid) => self.check_present().map(|()| (TxStatus::UNCONFIRMED, false)),
             Err(error) if Self::pool_answers(&error, read.pin()) => {
                 let pending = self.with_pending(mempool.as_deref(), read.pin(), |mempool, view| {
                     mempool.is_pending(txid, view)

@@ -39,5 +39,6 @@ impl Query {
     pub fn resolve_confirmed_tx(&self, txid: &Txid) -> Result<ResolvedConfirmedTx> {
         self.read_indexer_at(self.pin_safe_lengths()?)
             .resolve_confirmed_tx(txid)
+            .map_err(|error| self.absent(error))
     }
 }

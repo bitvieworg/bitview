@@ -44,7 +44,7 @@ impl Query {
     /// The block heights `[first, end)` of calendar `day`, clamped to `end`, and whether the day
     /// is settled: it ends within `end` and the next day's first block, which ends it, lies below
     /// the reorg window. 404 when the day has no block below `end`; 503 while a lowered
-    /// publication hides them.
+    /// publication hides them, or [`Self::absent`] says the blocks to come may hold it.
     pub(super) fn day_heights(
         &self,
         day: Day1,
@@ -60,10 +60,10 @@ impl Query {
         });
         if first >= next {
             check_bound(pin, first, end)?;
-            return Err(Error::NotFound(format!(
+            return Err(self.absent(Error::NotFound(format!(
                 "No published block on {}",
                 Date::from(day)
-            )));
+            ))));
         }
         Ok((first..next, settled))
     }
