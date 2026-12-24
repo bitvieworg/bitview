@@ -100,6 +100,7 @@ All notable changes to Bitview will be documented in this file.
   its compass link go back to rest after a tap.
 - On a phone, Logs shows what a search from further down the list finds. A single match sat under the search box, and the
   screen looked empty.
+- Growth draws on a machine without the Georgia font. In Chromium it stayed empty there.
 
 ### API
 
