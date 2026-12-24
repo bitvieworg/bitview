@@ -203,6 +203,9 @@ period is gone).
 - Any second now, a new page (`/any-second-now/`): how long the latest wait for a block has lasted, and why ten more minutes
   are left on average however long it has been. It can ring when the block comes, or stay on as a clock. Below it, whether
   a payment's fee gets it into the next blocks, and the longest wait of every year.
+- Oops, a new page (`/oops/`): the largest fees ever paid in bitcoin, as receipts as long as the fee, with how it happens
+  and the last time it did. Below it, all 205 fees of 1 bitcoin or more that were larger than what they sent, by size or
+  by year, each opening in Explorer.
 - Calendar is a new page (`/calendar/`): every day of Bitcoin in one picture, a strip a year, coloured by how near its
   price stood to the highest so far. Open any day to see its price, its blocks and the same date in other years. It
   takes the place of the month grid of each day's leading pool; `?date=` opens its day as before. Live since 23 December.
