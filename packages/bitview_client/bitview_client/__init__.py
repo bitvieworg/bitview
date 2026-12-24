@@ -457,7 +457,13 @@ class DetailedSeriesCount(TypedDict):
     stored: int
     by_db: dict[str, SeriesCount]
 
-class MempoolTxSummary(TypedDict):
+class _MempoolTxSummaryRequired(TypedDict):
+    txid: Txid
+    fee: Sats
+    vsize: VSize
+    value: Sats
+
+class MempoolTxSummary(_MempoolTxSummaryRequired, total=False):
     """
     An unconfirmed transaction in esplora's light shape, as `/api/mempool/recent` and the projected
     mempool blocks list them: the whole body is at `GET /api/tx/{txid}`.
@@ -466,11 +472,9 @@ class MempoolTxSummary(TypedDict):
         fee: Transaction fee (sats)
         vsize: Virtual size (vbytes)
         value: Total value (sats): of the inputs (outputs plus `fee`) in `/api/mempool/recent`, of the outputs in projected mempool blocks, as mempool.space lists each
+        value_returned: The part of `value` (sats) that goes back to an address the transaction was spent from: most likely change, or somebody paying themselves. Change sent to a fresh address can't be told apart and counts as sent. Scripts are compared, so an output without an address counts too. In projected mempool blocks only, and left out while an output the transaction spends isn't known yet
     """
-    txid: Txid
-    fee: Sats
-    vsize: VSize
-    value: Sats
+    value_returned: Optional[Sats]
 
 class MempoolInfo(TypedDict):
     """
@@ -8171,7 +8175,7 @@ class BitviewClient(BitviewClientBase):
     def get_mempool_block(self, index: MempoolBlockIndex) -> MempoolBlockContent:
         """Projected mempool block.
 
-        One of the next blocks as projected from the mempool, with its statistics and its transactions in block order. Each transaction is in esplora's light shape as `GET /api/mempool/recent` lists them (`txid`, `fee`, `vsize`, `value`, here the sum of the outputs: the whole body is at `GET /api/tx/{txid}`). `index` is the block's position in `GET /api/v1/fees/mempool-blocks`: 0 is the next block, packed by Bitview as the rest are. The last one answers 404 while it holds more than a block (what's left of a busy mempool: only its stats are served), as does a block past the projection. The returned `hash` is an opaque content token: poll `GET /api/mempool-blocks/{index}/diff/{since}` with it as `since` to follow changes instead of refetching the block.
+        One of the next blocks as projected from the mempool, with its statistics and its transactions in block order. Each transaction is in esplora's light shape as `GET /api/mempool/recent` lists them (`txid`, `fee`, `vsize`, `value`, here the sum of the outputs: the whole body is at `GET /api/tx/{txid}`), with `value_returned` beside: the part of `value` that goes back to an address the transaction was spent from, so most likely change, or somebody paying themselves. Change sent to a fresh address can't be told apart and counts as sent. `value_returned` is left out while an output the transaction spends isn't known yet. `index` is the block's position in `GET /api/v1/fees/mempool-blocks`: 0 is the next block, packed by Bitview as the rest are. The last one answers 404 while it holds more than a block (what's left of a busy mempool: only its stats are served), as does a block past the projection. The returned `hash` is an opaque content token: poll `GET /api/mempool-blocks/{index}/diff/{since}` with it as `since` to follow changes instead of refetching the block.
 
         Endpoint: `GET /api/mempool-blocks/{index}`"""
         return self.get_json(f'/api/mempool-blocks/{_segment(index)}')

@@ -1129,6 +1129,11 @@
  * @property {VSize} vsize - Virtual size (vbytes)
  * @property {Sats} value - Total value (sats): of the inputs (outputs plus `fee`) in `/api/mempool/recent`, of the
  *   outputs in projected mempool blocks, as mempool.space lists each
+ * @property {?Sats=} valueReturned - The part of `value` (sats) that goes back to an address the transaction was spent from:
+ *   most likely change, or somebody paying themselves. Change sent to a fresh address can't be
+ *   told apart and counts as sent. Scripts are compared, so an output without an address counts
+ *   too. In projected mempool blocks only, and left out while an output the transaction spends
+ *   isn't known yet
  */
 /**
  * A merkle tree node: a double-SHA256 hash, hex-encoded in Bitcoin's display byte order.
@@ -8458,7 +8463,7 @@ class BitviewClient extends BitviewClientBase {
   VERSION = "v2026.12.3";
 
   /** The client's content stamp: the SHA-256 of `core.js`, then this file with this value empty, so any other byte of either changes it. */
-  static HASH = "ad3f06e9edf67cc1756fa26a4c3f2fe423f5848fef143f109a4aa6d546f12417";
+  static HASH = "35c521ea0408a94abbd87df0086fbcf1d7c0cedefe1c6c5c82e4102901987e5f";
 
   INDEXES = /** @type {const} */ ([
     "minute10",
@@ -11356,7 +11361,7 @@ class BitviewClient extends BitviewClientBase {
   /**
    * Projected mempool block
    *
-   * One of the next blocks as projected from the mempool, with its statistics and its transactions in block order. Each transaction is in esplora's light shape as `GET /api/mempool/recent` lists them (`txid`, `fee`, `vsize`, `value`, here the sum of the outputs: the whole body is at `GET /api/tx/{txid}`). `index` is the block's position in `GET /api/v1/fees/mempool-blocks`: 0 is the next block, packed by Bitview as the rest are. The last one answers 404 while it holds more than a block (what's left of a busy mempool: only its stats are served), as does a block past the projection. The returned `hash` is an opaque content token: poll `GET /api/mempool-blocks/{index}/diff/{since}` with it as `since` to follow changes instead of refetching the block.
+   * One of the next blocks as projected from the mempool, with its statistics and its transactions in block order. Each transaction is in esplora's light shape as `GET /api/mempool/recent` lists them (`txid`, `fee`, `vsize`, `value`, here the sum of the outputs: the whole body is at `GET /api/tx/{txid}`), with `value_returned` beside: the part of `value` that goes back to an address the transaction was spent from, so most likely change, or somebody paying themselves. Change sent to a fresh address can't be told apart and counts as sent. `value_returned` is left out while an output the transaction spends isn't known yet. `index` is the block's position in `GET /api/v1/fees/mempool-blocks`: 0 is the next block, packed by Bitview as the rest are. The last one answers 404 while it holds more than a block (what's left of a busy mempool: only its stats are served), as does a block past the projection. The returned `hash` is an opaque content token: poll `GET /api/mempool-blocks/{index}/diff/{since}` with it as `since` to follow changes instead of refetching the block.
    *
    * Endpoint: `GET /api/mempool-blocks/{index}`
    *
