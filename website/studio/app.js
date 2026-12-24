@@ -2218,7 +2218,7 @@ for (const which of /** @type {Widthed[]} */ (["side", "panel"])) {
   phone.addEventListener("change", sheetModal);
   heldUpright.addEventListener("change", sheetModal);
 }
-let sideKept = /** @type {{ key: string, top: number, rail: number } | null} */ (null);
+let sideKept = /** @type {{ key: string, top: number, rail: number, open: string } | null} */ (null);
 function toggleSidebar() {
   const before = listRows($("chart-list")), was = grid.placesOf([...before.keys()], (row) => before.get(row)), scrolled = $("chart-list").scrollTop;
   prefs.sidebar = prefs.sidebar === "collapsed" ? "expanded" : "collapsed";
@@ -2234,13 +2234,13 @@ function toggleSidebar() {
   grid.movingSide(renderCharts);
   const list = $("chart-list"), sight = list.getBoundingClientRect(), after = listRows(list), keys = [...before.values()], first = keys.findIndex((key) => (was.get(key) ?? -Infinity) >= sight.top - 1);
   const rowOf = new Map([...after].map(([row, key]) => [key, row]));
-  const back = prefs.sidebar !== "collapsed" && sideKept && sideKept.rail === scrolled && rowOf.has(sideKept.key) ? sideKept : null;
+  const back = prefs.sidebar !== "collapsed" && sideKept && sideKept.rail === scrolled && sideKept.open === chart.id && rowOf.has(sideKept.key) ? sideKept : null;
   const anchor = back?.key ?? (first < 0 ? null : keys.slice(0, first + 1).reverse().find((key) => rowOf.has(key)));
   const kept = anchor ? rowOf.get(anchor) : undefined;
   if (kept) list.scrollTop += kept.getBoundingClientRect().top - /** @type {number} */ (back ? back.top : was.get(anchor));
-  const focused = list.contains(document.activeElement) ? /** @type {Element} */ (document.activeElement).getBoundingClientRect() : null;
-  if (focused) list.scrollTop += Math.min(0, focused.top - sight.top) || Math.max(0, focused.bottom - sight.bottom);
-  sideKept = prefs.sidebar === "collapsed" && first >= 0 ? { key: keys[first], top: /** @type {number} */ (was.get(keys[first])), rail: list.scrollTop } : null;
+  if (!back) grid.bringIn(list, grid.openRows());
+  grid.bringIn(list, all$(":focus", list), "nearest");
+  sideKept = prefs.sidebar === "collapsed" && first >= 0 ? { key: keys[first], top: /** @type {number} */ (was.get(keys[first])), rail: list.scrollTop, open: chart.id } : null;
   glideList(list, was);
   if (!widthMoving()) document.body.removeAttribute("data-sliding");
   grid.roveList();
@@ -5085,7 +5085,6 @@ function writeSideList(current) {
   const was = drawn && !grid.sideMoved && !reduced() && keys(drawn) !== keys(parts) ? listPlaces(list) : null;
   // (Its scroll edges measured on the next frame, once, as the page lays out anyway: not here, mid-change.)
   if (writeList(list, parts)) fitSoon(list, true);
-  if (was) glideList(list, was);
   const keyed = grid.numbered();
   for (const button of all$("[data-kbd]", $("chart-list"))) {
     if (keyed.includes(button) || !/^⌘ [1-9]$/.test(button.dataset.kbd ?? "")) continue;
@@ -5116,7 +5115,8 @@ function writeSideList(current) {
     if (on) button.setAttribute("aria-current", "page");
     else button.removeAttribute("aria-current");
   }
-  if (presetToReveal >= 0 && presetToReveal === openedPreset && $("chart-list").querySelector(`[data-open-preset="${openedPreset}"]`)) (presetToReveal = -1), presetsEdit.revealNearest(openedPreset, /** @type {Chart} */ (current).id);
+  if (!grid.sideMoved) grid.showOpenRow(current);
+  if (was) glideList(list, was);
   grid.roveList();
 }
 /** @type {Map<string, Pick<Thumb, "lines" | "washes" | "dots">>} */
@@ -5525,16 +5525,13 @@ function presetByAddress(i, window = undefined, hash = location.hash) {
 }
 function pickPreset(/** @type {number} */ i) {
   if (!presets?.[i]) return;
-  // (The group opened before it opens, so its own drawing of the list shows it, scrolled to as it's marked. A phone has
-  // no sidebar to show it in.)
-  if (!phone.matches) {
-    if (grid.groupShut("presets")) (prefs.groupsOpen = [...prefs.groupsOpen, "presets"]), savePrefs();
-    presetToReveal = i;
-  }
+  // (The group opened before it opens, so its own drawing of the list shows it. A phone has no sidebar to show it in.)
+  if (!phone.matches && grid.groupShut("presets")) (prefs.groupsOpen = [...prefs.groupsOpen, "presets"]), savePrefs();
+  const was = chart;
   presetsEdit.openPreset(i);
-  if (!home && presetToReveal === i) renderCharts();
+  // (Open already: nothing else draws its group opened, or shows its row.)
+  if (chart === was && !phone.matches) renderCharts(), grid.bringIn($("chart-list"), grid.openRows());
 }
-let presetToReveal = -1;
 let presetsFound = { query: "", found: /** @type {number[]} */ ([]) };
 /** @returns {{ found: number[], count: number, partial: boolean }} */
 function presetsMatching(/** @type {string[]} */ words, /** @type {number} */ most, under = /** @type {((i: number) => boolean) | null} */ (null), slipped = false) {
@@ -6626,7 +6623,7 @@ function renderPalette(pending = false, note = "") {
   drawKeys(list);
   // A row landed on (coming back up) is brought into view, with its neighbors, where it's out of sight (in sight, the
   // list stays at its top: a short one's first heading cut by a scroll to its middle, for nothing).
-  ((row) => row && ((box, seen) => box.bottom > seen.bottom || box.top < seen.top)(row.getBoundingClientRect(), list.getBoundingClientRect()) && row.scrollIntoView({ block: same ? "nearest" : "center" }))(command.palette.active > 0 ? $(`option-${command.palette.active}`) : null);
+  grid.bringIn(list, command.palette.active > 0 ? [$(`option-${command.palette.active}`)] : [], same ? "nearest" : "center");
   command.activeOption();
   command.preview();
 }
