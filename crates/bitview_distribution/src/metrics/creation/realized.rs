@@ -22,7 +22,7 @@ pub struct CreationRealized<M: StorageMode = Rw> {
     /// Loss realized by the cohort's outputs: creation-date value minus
     /// spending value, counted only for losing spends.
     #[traversable(lead = leads::REALIZED_LOSS)]
-    loss: CumulativeFiat<M>,
+    pub loss: CumulativeFiat<M>,
     /// Net realized profit and loss of the cohort's outputs when spent:
     /// realized profit minus realized loss.
     #[traversable(lead = leads::NET_REALIZED_PNL)]

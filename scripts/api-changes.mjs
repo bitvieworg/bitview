@@ -99,8 +99,9 @@ const FOUND = [
   [/^thermo_cap_multiple$/, "-", "stopped", "", computed("market_cap/thermo_cap")],
   [/^((?:lth_|sth_)?)sopr$/, "-", "stopped", "", "one request has it, `/api/series/bulk?series=$1sopr_1w,$1sopr_1m,$1sopr_1y&index=height&start=-1000`: it was these three together, over a week, a month and a year"],
   // (A group of all coins older than an age: its 15-year sibling kept its numbers, and these are its sums of the same bands.)
-  [/^utxos_over_((?:[1-8]|10|12)y)_old_realized_profit((?:_cumulative|_sum_(?:24h|1w|1m|1y))?)$/, "age_over_$1_realized_profit$2", "rename", "", ""],
-  [/^utxos_over_((?:[1-8]|10|12)y)_old_realized_profit((?:_cumulative|_sum_(?:24h|1w|1m|1y))?)_cents$/, "age_over_$1_realized_profit$2", "convert", "0.01", "cents to dollars"],
+  [/^utxos_over_((?:[1-8]|10|12)y)_old_realized_(profit|loss)((?:_cumulative|_sum_(?:24h|1w|1m|1y))?)$/, "age_over_$1_realized_$2$3", "rename", "", ""],
+  [/^utxos_over_((?:[1-8]|10|12)y)_old_realized_(profit|loss)((?:_cumulative|_sum_(?:24h|1w|1m|1y))?)_cents$/, "age_over_$1_realized_$2$3", "convert", "0.01", "cents to dollars"],
+  [/^utxos_over_((?:[1-8]|10|12)y)_old_realized_loss_neg$/, "-", "stopped", "", "it was age_over_$1_realized_loss with a minus sign, and that one is served"],
   [/^max_days_between_price_ath$/, "days_between_price_ath_max", "check", "", "null before the first price, where it was 0"],
   [/^bedrock_coinflow_cost_basis_per_(coin|dollar)_pct50$/, "mobile_cost_basis_by_$1_median", "check", "", MOBILITY],
   [/^bedrock_coinflow_cost_basis_per_(coin|dollar)_pct0?(\d+)$/, "mobile_cost_basis_by_$1_p$2", "check", "", MOBILITY],

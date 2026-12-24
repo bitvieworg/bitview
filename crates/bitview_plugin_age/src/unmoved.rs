@@ -36,6 +36,12 @@ pub struct Unmoved {
     #[traversable(lead = "Realized profit of old coins: the total gain on bitcoin spent (moved, whether sold or not) for more than was paid for it, after lying unmoved for a year or longer. Here,")]
     #[traversable(group = Realized)]
     realized_profit: OverYears<LazyFiatPerBlockCumulativeWithSums<Cents>>,
+    /// Loss realized by the outputs spent in each block that were of that age: creation-date value minus
+    /// spending value, counted only for losing spends. An output's age starts at the transaction that
+    /// made it, change included, so bitcoin moved between one's own addresses starts again.
+    #[traversable(lead = "Realized loss of old coins: the total loss on bitcoin spent (moved, whether sold or not) for less than was paid for it, after lying unmoved for a year or longer. Here,")]
+    #[traversable(group = Realized)]
+    realized_loss: OverYears<LazyFiatPerBlockCumulativeWithSums<Cents>>,
 }
 
 /// One value per number of years; 15 years or more is an age band of its own (`over_15y`).
@@ -122,6 +128,11 @@ impl Unmoved {
             version,
             bands.map(|band| band.realized.profit.stored.cumulative_source().read_only_boxed_clone()),
         );
+        let loss = sums_from_top(
+            "old_realized_loss_cumulative_cents_source",
+            version,
+            bands.map(|band| band.realized.loss.stored.cumulative_source().read_only_boxed_clone()),
+        );
         let first_band = |years: usize| {
             AgeRangeId::ALL
                 .iter()
@@ -166,6 +177,15 @@ impl Unmoved {
                     &format!("age_over_{years}y_realized_profit"),
                     version,
                     &profit[first_band(years)],
+                    mappings,
+                    window_starts,
+                )
+            }),
+            realized_loss: OverYears::from_fn(|years| {
+                LazyFiatPerBlockCumulativeWithSums::from_cumulative_cents_source(
+                    &format!("age_over_{years}y_realized_loss"),
+                    version,
+                    &loss[first_band(years)],
                     mappings,
                     window_starts,
                 )
