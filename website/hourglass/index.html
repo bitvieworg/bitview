@@ -136,8 +136,8 @@
       #lost button { font: inherit; font-weight: 600; color: inherit; background: #fff3; border: 0; border-radius: 22px; min-height: 44px; padding: 0 20px; cursor: pointer; }
       /* The name, from side to side: a drawing, so that it fits by itself. */
       .sign { display: block; box-sizing: border-box; width: 100%; margin-top: 72px; padding: 0 24px 34px; /* (clear of a phone's home line, whose inset comes and goes with Safari's bar) */ fill: currentColor; }
-      /* A phone on its side, the open Duo too: the words stand beside the glass, in the middle of the screen. (660: over the Duo's height without Safari's bar, 620, so the page doesn't turn into the other one as the bar goes.) */
-      @media (orientation: landscape) and (max-height: 660px) {
+      /* A phone on its side, the open Duo too: the words stand beside the glass, in the middle of the screen. (660: over the Duo's height without Safari's bar, 620, so the page doesn't turn into the other one as the bar goes. A small laptop's window is under 660 too, and keeps the wide one.) */
+      @media (orientation: landscape) and (max-height: 560px), (orientation: landscape) and (max-height: 660px) and (pointer: coarse) {
         :root { --u: max(1svh, 4.4px); }
         header { min-height: calc(var(--u) * 100); padding: 0; }
         #foot { position: absolute; top: 50svh; left: 24px; translate: 0 -50%; width: calc(50vw - var(--u) * 24 - 24px); }
