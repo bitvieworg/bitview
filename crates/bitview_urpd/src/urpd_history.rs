@@ -2,7 +2,7 @@ use std::{io, ops::Range, path::Path, sync::Arc};
 
 use bitview_cohort::{AGE_RANGE_COUNT, AGE_RANGE_IDS, AgeRange, AgeRangeId};
 use bitview_error::{Error, Result};
-use bitview_primitives::{Cents, CentsCompact, Height, UrpdAggregation, Version};
+use bitview_primitives::{Cents, CentsCompact, Height, Sats, UrpdAggregation, Version};
 use statedb::{CellHistory, Shared};
 
 use crate::{
@@ -16,8 +16,8 @@ const FORMAT: Version = Version::new(3);
 
 /// The UTXO set's realized price distribution after every block: an age range's sats at one
 /// creation-price interval is a cell, ordered by age and then descending price, kept as each block's
-/// changes with periodic checkpoints. A read restores one block's cells without the origins, or
-/// at the producer's last commit shares its cells.
+/// changes with periodic checkpoints. A read restores one block's cells, or a cohort's total of them,
+/// without the origins, or at the producer's last commit takes them from its cells.
 pub struct UrpdHistory {
     cells: CellHistory,
     live: Option<Live>,
@@ -79,51 +79,73 @@ impl UrpdHistory {
 
     /// The cells after `end` blocks, reading nothing past `ceiling` blocks.
     pub(crate) fn at(&self, end: usize, ceiling: usize) -> Result<UrpdCells> {
-        self.restore_ages(end, ceiling, &AGE_RANGE_IDS, false)
+        self.restore_ages(end, ceiling, &AGE_RANGE_IDS)
     }
 
-    /// A cohort's cells after `end` blocks, reading nothing past `ceiling` blocks: the producer's
-    /// shared cells when they stand there, or else the cohort's ages restored alone. `merged`, for a
-    /// projection of the cohort's total, sums them into its first age's column.
+    /// The cells of `ages` after `end` blocks, reading nothing past `ceiling` blocks: the producer's
+    /// shared cells when they stand there, or else those ages restored alone.
     pub fn cohort_at(
         &self,
         end: usize,
         ceiling: usize,
         ages: &[AgeRangeId],
-        merged: bool,
     ) -> Result<Arc<UrpdCells>> {
-        // The restore's bounds, so both answer alike.
-        if end <= ceiling
-            && ceiling <= self.len()
-            && let Some((urpd, tag)) = self.shared.get()
-            && tag == (end, self.version())
-        {
-            return Ok(urpd);
+        match self.shared_at(end, ceiling) {
+            Some(cells) => Ok(cells),
+            None => Ok(Arc::new(self.restore_ages(end, ceiling, ages)?)),
         }
-        Ok(Arc::new(self.restore_ages(end, ceiling, ages, merged)?))
     }
 
-    /// The cells of `ages` alone after `end` blocks, all in the first one's column when `merged`.
-    /// Sats are whole and every cell stays at or above zero through a restore, so a merged
-    /// column holds the exact sum of the cohort's cells, nonzero where any of them is: every
-    /// unweighted projection of the cohort reads the same totals. It no longer sees one cell
-    /// pass below zero, which only corrupt data could do.
-    fn restore_ages(
-        &self,
-        end: usize,
-        ceiling: usize,
-        ages: &[AgeRangeId],
-        merged: bool,
-    ) -> Result<UrpdCells> {
+    /// The total of `ages` after `end` blocks, read as [`Self::cohort_at`] reads their cells.
+    pub fn total_at(&self, end: usize, ceiling: usize, ages: &[AgeRangeId]) -> Result<UrpdTotal> {
         let cohort = age_mask(ages);
-        let first = cohort.trailing_zeros() << PLACE_BITS;
+        if let Some(cells) = self.shared_at(end, ceiling) {
+            return Ok(cells.total(cohort));
+        }
+        let mut sats = Vec::<u64>::new();
+        let hash = self.cells.restore(end, ceiling, |key, change| {
+            let age = key >> PLACE_BITS;
+            if age as usize >= AGE_RANGE_COUNT {
+                return Err(io::Error::other("URPD cell outside the age ranges"));
+            }
+            if cohort & (1 << age) != 0 {
+                let place = (!key & PLACE_MASK) as usize;
+                if place >= sats.len() {
+                    if place >= GRID.len() {
+                        return Err(io::Error::other("URPD cell outside the price grid"));
+                    }
+                    grow(&mut sats, place + 1);
+                }
+                sats[place] = sats[place].wrapping_add_signed(change);
+            }
+            Ok(())
+        })?;
+        // One look at the end finds a place below zero, in place of one at every change.
+        if sats.iter().fold(0, |all, sats| all | sats) > i64::MAX as u64 {
+            return Err(Error::Internal("URPD total out of range"));
+        }
+        Ok(UrpdTotal { sats, hash })
+    }
+
+    /// The producer's shared cells, when they stand after `end` blocks.
+    fn shared_at(&self, end: usize, ceiling: usize) -> Option<Arc<UrpdCells>> {
+        // The restore's bounds, so both answer alike.
+        if end > ceiling || ceiling > self.len() {
+            return None;
+        }
+        let (cells, tag) = self.shared.get()?;
+        (tag == (end, self.version())).then_some(cells)
+    }
+
+    /// The cells of `ages` alone after `end` blocks.
+    fn restore_ages(&self, end: usize, ceiling: usize, ages: &[AgeRangeId]) -> Result<UrpdCells> {
+        let cohort = age_mask(ages);
         let mut urpd = UrpdCells::default();
         urpd.hash = self.cells.restore(end, ceiling, |key, change| {
             match (key >> PLACE_BITS) as usize {
                 // `add` refuses it.
                 AGE_RANGE_COUNT.. => urpd.add(key, change),
                 age if cohort & (1 << age) == 0 => Ok(()),
-                _ if merged => urpd.add(first | (key & PLACE_MASK), change),
                 _ => urpd.add(key, change),
             }
         })?;
@@ -302,8 +324,7 @@ fn price_places(prices: &[Cents]) -> Result<Vec<u32>> {
 
 /// One block's distribution: each age range's sats over every price place, with each place's
 /// nonzero ages, so a projection walks the occupied places in price order. A cohort's restore
-/// holds only its ages, and an unweighted one their sum under its first age: either answers
-/// projections of that cohort alone, the merged one only unweighted ones.
+/// holds only its ages: it answers projections of that cohort alone.
 #[derive(Clone, Default)]
 pub struct UrpdCells {
     /// Only the prefix an age has reached. Most of the full grid is above historical prices.
@@ -312,8 +333,38 @@ pub struct UrpdCells {
     hash: [u8; 32],
 }
 
+/// A cohort's sats at every price place after one block, all its ages together.
+pub struct UrpdTotal {
+    /// Only the prefix the cohort has reached.
+    sats: Vec<u64>,
+    hash: [u8; 32],
+}
+
+impl UrpdTotal {
+    /// The hash of the block the total follows.
+    pub fn hash(&self) -> [u8; 32] {
+        self.hash
+    }
+
+    /// Each nonzero amount of `aggregation`'s intervals in price order: the interval's label, the raw
+    /// price that values it, and its sats. An interval of several raw prices has one for each.
+    pub fn buckets(
+        &self,
+        aggregation: UrpdAggregation,
+    ) -> impl Iterator<Item = (CentsCompact, CentsCompact, Sats)> {
+        let sats = &self.sats;
+        (GRID.rows(aggregation).iter())
+            .take_while(|row| (row.start as usize) < sats.len())
+            .filter_map(|row| {
+                let end = (row.end as usize).min(sats.len());
+                let total: u64 = sats[row.start as usize..end].iter().sum();
+                (total != 0).then_some((row.bucket, row.raw, Sats::new(total)))
+            })
+    }
+}
+
 // The first allocation is zero-filled by the allocator. Most checkpoint columns
-// reach their final length on their first entry; a merged one grows at most once per age.
+// reach their final length on their first entry; a total's grows at most once per age.
 #[cold]
 fn grow<T: Clone + Default>(column: &mut Vec<T>, len: usize) {
     if column.is_empty() {
@@ -327,6 +378,23 @@ impl UrpdCells {
     /// The hash of the block the cells follow.
     pub fn hash(&self) -> [u8; 32] {
         self.hash
+    }
+
+    /// The sum of the ages in `cohort` at each place.
+    fn total(&self, cohort: u32) -> UrpdTotal {
+        let sum = |(place, &ages): (usize, &u32)| {
+            let mut ages = ages & cohort;
+            let mut sats = 0;
+            while ages != 0 {
+                sats += self.amounts[ages.trailing_zeros() as usize][place];
+                ages &= ages - 1;
+            }
+            sats
+        };
+        UrpdTotal {
+            sats: self.occupied.iter().enumerate().map(sum).collect(),
+            hash: self.hash,
+        }
     }
 
     fn add(&mut self, key: u32, change: i64) -> io::Result<()> {
@@ -484,13 +552,12 @@ impl UrpdCells {
         let count = self.row_count(aggregation);
         let mut previous = None;
         rows[..count].iter().filter_map(move |row| {
-            let start = if N == 0 { row.start } else { row.raw_start } as usize;
+            let start = row.raw_start as usize;
             let end = (row.end as usize).min(self.occupied.len());
             let occupied = self.row_occupied(start, end);
             let mut bucket =
                 projection.bucket(row, occupied, |age| self.row_sats(age, start, end))?;
-            if N != 0
-                && aggregation != UrpdAggregation::Raw
+            if aggregation != UrpdAggregation::Raw
                 && let Some(prior) = previous.replace(bucket)
                 && prior.price == bucket.price
             {

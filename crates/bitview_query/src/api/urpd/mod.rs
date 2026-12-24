@@ -159,14 +159,6 @@ impl Query {
                 "Block is outside the published URPD history".into(),
             ));
         }
-        // Unweighted, a projection needs only the cohort's total at each price.
-        let unweighted = weight == UrpdWeight::None;
-        let cells = history.cohort_at(end, ceiling, ages, unweighted)?;
-        if cells.hash() != *hash {
-            return Err(Error::Internal(
-                "URPD history does not match the published chain",
-            ));
-        }
         let mut split = self.urpd_split(cohort, weight).at(height).data()?;
         if let UrpdCohort::Range(age) = cohort {
             split = split.weighted(*age.select(&weights));
@@ -192,22 +184,26 @@ impl Query {
                     .into(),
             },
         };
-        if unweighted {
-            header.build(
-                cells
-                    .project_buckets(aggregation, &[], [ages])
-                    .map(|b| (b.label, b.price, b.raw[0])),
-            )
-        } else {
-            let weights = AgeRange::from_fn(|age| f64::from(*age.select(&weights)));
-            header.build(
-                cells
-                    .project_buckets(aggregation, &[Some(&weights)], [ages])
-                    .filter_map(|b| {
-                        let sats = b.weighted[0][0];
-                        (sats != Sats::ZERO).then_some((b.label, b.price, sats))
-                    }),
-            )
+        let published = |found: [u8; 32]| {
+            (found == *hash).then_some(())
+                .ok_or(Error::Internal("URPD history does not match the published chain"))
+        };
+        // Unweighted, an answer needs only the cohort's total at each price.
+        if weight == UrpdWeight::None {
+            let total = history.total_at(end, ceiling, ages)?;
+            published(total.hash())?;
+            return header.build(total.buckets(aggregation));
         }
+        let cells = history.cohort_at(end, ceiling, ages)?;
+        published(cells.hash())?;
+        let weights = AgeRange::from_fn(|age| f64::from(*age.select(&weights)));
+        header.build(
+            cells
+                .project_buckets(aggregation, &[Some(&weights)], [ages])
+                .filter_map(|b| {
+                    let sats = b.weighted[0][0];
+                    (sats != Sats::ZERO).then_some((b.label, b.price, sats))
+                }),
+        )
     }
 }

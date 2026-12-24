@@ -136,7 +136,7 @@ impl CellHistory {
         let at = below + usize::from(above);
         let (mut keys, mut values) = (Vec::new(), Vec::new());
         let mut checkpoints = JournalReader::new(&self.checkpoints, at + 1);
-        let mut hash = decode(checkpoints.read(at)?.1, &mut keys, &mut values)?;
+        let mut hash = decode(checkpoints.record(at)?, &mut keys, &mut values)?;
         for (&key, &value) in keys.iter().zip(&values) {
             add(key, i64::try_from(value).map_err(|_| invalid("cell exceeds i64"))?)?;
         }
@@ -167,7 +167,7 @@ impl CellHistory {
         let (mut keys, mut values, mut changes) = (Vec::new(), Vec::new(), Vec::new());
         let mut reader = JournalReader::new(&self.changes, range.end);
         for height in range {
-            let hash = decode(reader.read(height)?.1, &mut keys, &mut values)?;
+            let hash = decode(reader.record(height)?, &mut keys, &mut values)?;
             changes.clear();
             changes.extend(keys.iter().zip(&values).map(|(&key, &change)| (key, unzigzag(change))));
             block(hash, &changes)?;
@@ -181,7 +181,7 @@ impl CellHistory {
             None => Ok([0; 32]),
             Some(last) if last < self.len() => {
                 let mut reader = JournalReader::new(&self.changes, end);
-                let record = reader.read(last)?.1;
+                let record = reader.record(last)?;
                 Ok(record.get(..32).ok_or_else(|| invalid("truncated cell record"))?.try_into().unwrap())
             }
             Some(_) => Err(invalid("cells past the recorded blocks")),

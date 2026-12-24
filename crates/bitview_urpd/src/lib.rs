@@ -17,5 +17,5 @@ pub use projected_bucket::ProjectedBucket;
 
 mod urpd_history;
 mod urpd_walk;
-pub use urpd_history::{SharedUrpd, UrpdCells, UrpdHistory, UrpdTiles};
+pub use urpd_history::{SharedUrpd, UrpdCells, UrpdHistory, UrpdTiles, UrpdTotal};
 pub use urpd_walk::{UrpdConsumer, UrpdWalk, UrpdWalkConsumer};
