@@ -184,24 +184,6 @@ where
         });
     }
 
-    fn try_fold_range_at<B, E, G: FnMut(B, T) -> Result<B, E>>(
-        &self,
-        from: usize,
-        to: usize,
-        init: B,
-        mut fold: G,
-    ) -> Result<B, E> {
-        let mut accumulator = Some(init);
-        self.try_for_each_input(from, to, |at, source, metadata| {
-            accumulator = Some(
-                self.values(at, source, metadata)
-                    .try_fold(accumulator.take().unwrap(), &mut fold)?,
-            );
-            Ok(())
-        })?;
-        Ok(accumulator.unwrap())
-    }
-
     fn collect_one_at(&self, index: usize) -> Option<T> {
         let source = self.source.collect_one_at(index)?;
         let metadata = self.metadata.collect_one_at(index)?;

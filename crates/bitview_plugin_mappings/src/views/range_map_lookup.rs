@@ -28,24 +28,20 @@ impl<I: VecIndex, T: VecIndex + VecValue> RangeMapLookupVec<I, T> {
         }
     }
 
-    fn try_fold_indices<B, E>(
-        &self,
-        indices: impl IntoIterator<Item = usize>,
-        init: B,
-        mut fold: impl FnMut(B, T) -> Result<B, E>,
-    ) -> Result<B, E> {
+    fn read_indices(&self, indices: impl IntoIterator<Item = usize>, out: &mut Vec<T>) {
         let len = self.visible_len();
         let mapping = self.mapping.load();
         let mut cursor = mapping.cursor();
-        indices
-            .into_iter()
-            .take_while(|&index| index < len)
-            .try_fold(init, |acc, index| {
-                let value = cursor
-                    .get(I::from(index))
-                    .expect("range map must cover every source index");
-                fold(acc, value)
-            })
+        out.extend(
+            indices
+                .into_iter()
+                .take_while(|&index| index < len)
+                .map(|index| {
+                    cursor
+                        .get(I::from(index))
+                        .expect("range map must cover every source index")
+                }),
+        );
     }
 }
 
@@ -91,17 +87,7 @@ impl<I: VecIndex, T: VecIndex + VecValue> TypedVec for RangeMapLookupVec<I, T> {
 impl<I: VecIndex, T: VecIndex + VecValue> ReadableVec<I, T> for RangeMapLookupVec<I, T> {
     fn read_into_at(&self, from: usize, to: usize, out: &mut Vec<T>) {
         out.reserve(to.min(self.visible_len()).saturating_sub(from));
-        self.for_each_range_at(from, to, |value| out.push(value));
-    }
-
-    fn try_fold_range_at<B, E, F: FnMut(B, T) -> Result<B, E>>(
-        &self,
-        from: usize,
-        to: usize,
-        init: B,
-        fold: F,
-    ) -> Result<B, E> {
-        self.try_fold_indices(from..to, init, fold)
+        self.read_indices(from..to, out);
     }
 
     fn collect_one_at(&self, index: usize) -> Option<T> {
@@ -113,11 +99,7 @@ impl<I: VecIndex, T: VecIndex + VecValue> ReadableVec<I, T> for RangeMapLookupVe
 
     fn read_sorted_into_at(&self, indices: &[usize], out: &mut Vec<T>) {
         out.reserve(indices.len());
-        self.try_fold_indices(indices.iter().copied(), (), |(), value| {
-            out.push(value);
-            Ok::<_, !>(())
-        })
-        .unwrap();
+        self.read_indices(indices.iter().copied(), out);
     }
 }
 

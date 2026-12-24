@@ -1,4 +1,4 @@
-use std::{mem, sync::Arc};
+use std::sync::Arc;
 
 use schemars::JsonSchema;
 use vecdb::{
@@ -141,28 +141,6 @@ where
                 f(at + offset * chunk_size, &output);
             }
         });
-    }
-
-    fn try_fold_range_at<B, E, G: FnMut(B, S) -> Result<B, E>>(
-        &self,
-        from: usize,
-        to: usize,
-        init: B,
-        mut fold: G,
-    ) -> Result<B, E> {
-        let mut accumulator = Some(Ok(init));
-        self.for_each_input(from, to, |_, values, previous| {
-            accumulator = Some(accumulator.take().unwrap().and_then(|accumulator| {
-                values
-                    .iter()
-                    .cloned()
-                    .try_fold(accumulator, |accumulator, current| {
-                        let previous = mem::replace(previous, current.clone());
-                        fold(accumulator, Self::delta(current, previous))
-                    })
-            }));
-        });
-        accumulator.unwrap()
     }
 
     fn collect_one_at(&self, index: usize) -> Option<S> {

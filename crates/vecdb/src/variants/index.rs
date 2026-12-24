@@ -66,16 +66,6 @@ impl<I: VecIndex, T: VecValue, S: TypedVec<I = I>> ReadableVec<I, T> for IndexVe
         out.extend(self.values(from, to));
     }
 
-    fn try_fold_range_at<B, E, F: FnMut(B, T) -> Result<B, E>>(
-        &self,
-        from: usize,
-        to: usize,
-        init: B,
-        f: F,
-    ) -> Result<B, E> {
-        self.values(from, to).try_fold(init, f)
-    }
-
     fn collect_one_at(&self, index: usize) -> Option<T> {
         (index < self.visible_len()).then(|| (self.compute)(I::from(index)))
     }

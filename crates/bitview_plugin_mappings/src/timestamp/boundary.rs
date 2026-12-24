@@ -32,11 +32,6 @@ impl<I: VecIndex> BoundaryTimestampVec<I> {
             .map(|period| self.source_index(period))
             .collect()
     }
-
-    fn values(&self, from: usize, to: usize) -> Vec<Timestamp> {
-        let indices = self.source_indices(from..to);
-        self.timestamps.read_sorted_at(&indices)
-    }
 }
 
 impl<I: VecIndex> AnyVec for BoundaryTimestampVec<I> {
@@ -68,16 +63,6 @@ impl<I: VecIndex> ReadableVec<I, Timestamp> for BoundaryTimestampVec<I> {
     fn read_into_at(&self, from: usize, to: usize, buf: &mut Vec<Timestamp>) {
         let indices = self.source_indices(from..to);
         self.timestamps.read_sorted_into_at(&indices, buf);
-    }
-
-    fn try_fold_range_at<B, E, F: FnMut(B, Timestamp) -> Result<B, E>>(
-        &self,
-        from: usize,
-        to: usize,
-        init: B,
-        fold: F,
-    ) -> Result<B, E> {
-        self.values(from, to).into_iter().try_fold(init, fold)
     }
 
     fn collect_one_at(&self, index: usize) -> Option<Timestamp> {

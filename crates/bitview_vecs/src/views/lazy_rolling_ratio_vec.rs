@@ -191,24 +191,6 @@ where
         });
     }
 
-    fn try_fold_range_at<B, E, G: FnMut(B, T) -> Result<B, E>>(
-        &self,
-        from: usize,
-        to: usize,
-        init: B,
-        mut fold: G,
-    ) -> Result<B, E> {
-        let mut accumulator = Some(init);
-        self.try_for_each_batch(from, to, |starts, source, operand| {
-            accumulator = Some(
-                Self::values(starts, source, operand)
-                    .try_fold(accumulator.take().unwrap(), &mut fold)?,
-            );
-            Ok(())
-        })?;
-        Ok(accumulator.unwrap())
-    }
-
     fn collect_one_at(&self, index: usize) -> Option<T> {
         let previous = before_window(self.window_starts.collect_one_at(index)?.to_usize());
         Some(Self::compute(

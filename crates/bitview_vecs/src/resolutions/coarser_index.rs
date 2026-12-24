@@ -1,4 +1,4 @@
-use std::marker::PhantomData;
+use std::{marker::PhantomData, ops::Range};
 
 use bitview_primitives::FromCoarserIndex;
 use rangeindex::RangeMap;
@@ -26,31 +26,17 @@ where
         mapping.reached(source.visible_len())
     }
 
-    #[inline]
-    fn try_fold<
-        MI: VecIndex,
-        S: ReadableVec<S1I, O> + ?Sized,
-        B,
-        E,
-        F: FnMut(B, O) -> Result<B, E>,
-    >(
+    fn read_into<MI: VecIndex, S: ReadableVec<S1I, O> + ?Sized>(
         source: &S,
         _mapping: &RangeMap<S1I, MI>,
-        from: usize,
-        to: usize,
-        init: B,
-        f: F,
-    ) -> Result<B, E> {
+        periods: Range<usize>,
+        out: &mut Vec<O>,
+    ) {
         let source_len = source.visible_len();
-
-        let indices: Vec<usize> = (from..to)
-            .map(|i| S1I::max_from(I::from(i), source_len))
+        let targets: Vec<usize> = periods
+            .map(|index| S1I::max_from(I::from(index), source_len))
             .collect();
-
-        source
-            .read_sorted_at(&indices)
-            .into_iter()
-            .try_fold(init, f)
+        source.read_sorted_into_at(&targets, out);
     }
 
     #[inline]

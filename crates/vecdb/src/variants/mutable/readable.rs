@@ -16,10 +16,7 @@ where
         !self.holes().is_empty() || !self.updated.current.is_empty()
     }
 
-    fn try_fold_mutable<B, E, F>(&self, from: usize, to: usize, init: B, mut f: F) -> Result<B, E>
-    where
-        F: FnMut(B, T) -> Result<B, E>,
-    {
+    fn read_mutated_into(&self, from: usize, to: usize, buf: &mut Vec<T>) {
         let stored_len = self.vec.stored_len();
         let stored_to = to.min(stored_len);
         let reader = self.vec.reader();
@@ -29,7 +26,6 @@ where
             .current
             .range(from.min(stored_to)..stored_to)
             .peekable();
-        let mut acc = init;
 
         for index in from..stored_to {
             if unlikely(holes.peek() == Some(&&index)) {
@@ -40,12 +36,11 @@ where
                 }
                 continue;
             }
-            let value = if unlikely(updated.peek().is_some_and(|&(&key, _)| key == index)) {
+            buf.push(if unlikely(updated.peek().is_some_and(|&(&key, _)| key == index)) {
                 updated.next().unwrap().1.clone()
             } else {
                 reader.get_at(index)
-            };
-            acc = f(acc, value)?;
+            });
         }
 
         let pushed = self.vec.pushed();
@@ -54,10 +49,8 @@ where
                 holes.next();
                 continue;
             }
-            acc = f(acc, pushed[index - stored_len].clone())?;
+            buf.push(pushed[index - stored_len].clone());
         }
-
-        Ok(acc)
     }
 }
 
@@ -95,7 +88,7 @@ where
             return;
         }
         buf.reserve(to - from);
-        self.fold_range_at(from, to, (), |(), value| buf.push(value));
+        self.read_mutated_into(from, to, buf);
     }
 
     #[inline]
@@ -144,25 +137,6 @@ where
             if let Some(value) = self.collect_one_at(index) {
                 out.push(value);
             }
-        }
-    }
-
-    #[inline]
-    fn try_fold_range_at<B, E, F>(&self, from: usize, to: usize, init: B, f: F) -> Result<B, E>
-    where
-        Self: Sized,
-        F: FnMut(B, T) -> Result<B, E>,
-    {
-        let len = self.vec.len();
-        let from = from.min(len);
-        let to = to.min(len);
-        if from >= to {
-            return Ok(init);
-        }
-        if self.has_mutations() {
-            self.try_fold_mutable(from, to, init, f)
-        } else {
-            self.vec.try_fold_range_at(from, to, init, f)
         }
     }
 }

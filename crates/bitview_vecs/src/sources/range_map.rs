@@ -87,17 +87,6 @@ impl<I: VecIndex, T: VecValue + Copy> ReadableVec<I, T> for RangeMapVec<I, T> {
         }
     }
 
-    fn try_fold_range_at<B, E, F: FnMut(B, T) -> Result<B, E>>(
-        &self,
-        from: usize,
-        to: usize,
-        init: B,
-        fold: F,
-    ) -> Result<B, E> {
-        let index = self.load();
-        index.starts().iter(from..to).copied().try_fold(init, fold)
-    }
-
     fn collect_one_at(&self, index: usize) -> Option<T> {
         self.load().starts().get(index).copied()
     }

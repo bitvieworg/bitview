@@ -136,17 +136,6 @@ where
         chunk_folds::fold(self, from, to, init, f)
     }
 
-    #[inline]
-    fn try_fold_range_at<B, E, F: FnMut(B, T) -> Result<B, E>>(
-        &self,
-        from: usize,
-        to: usize,
-        init: B,
-        f: F,
-    ) -> Result<B, E> {
-        chunk_folds::try_fold(self, from, to, init, f)
-    }
-
     #[inline(always)]
     fn collect_one_at(&self, index: usize) -> Option<T> {
         self.0.collect_one_at(index)

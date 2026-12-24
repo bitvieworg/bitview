@@ -1,7 +1,7 @@
 use std::ops::Range;
 
 use bitview_primitives::OHLCCents;
-use bitview_vecs::{AggFold, fold_blocks, priced_range};
+use bitview_vecs::{AggFold, priced_range, read_periods};
 use bitview_primitives::{Cents, Height};
 use rangeindex::RangeMap;
 use vecdb::{ReadableVec, VecIndex};
@@ -34,23 +34,15 @@ impl Ohlc {
 }
 
 impl AggFold<OHLCCents, Height, Cents> for Ohlc {
-    fn try_fold<
-        MI: VecIndex,
-        S: ReadableVec<Height, Cents> + ?Sized,
-        B,
-        E,
-        F: FnMut(B, OHLCCents) -> Result<B, E>,
-    >(
+    fn read_into<MI: VecIndex, S: ReadableVec<Height, Cents> + ?Sized>(
         source: &S,
         mapping: &RangeMap<Height, MI>,
-        from: usize,
-        to: usize,
-        init: B,
-        f: F,
-    ) -> Result<B, E> {
+        periods: Range<usize>,
+        out: &mut Vec<OHLCCents>,
+    ) {
         let price_len = source.visible_len();
         let priced = |index: usize| priced_range(mapping.range(index, price_len));
-        fold_blocks(source, from..to, priced, init, f, Self::candle_from_prices)
+        read_periods(source, periods, priced, Self::candle_from_prices, out);
     }
 
     /// Each run of adjacent requested candles shares one read; gaps are skipped.
@@ -62,14 +54,7 @@ impl AggFold<OHLCCents, Height, Cents> for Ohlc {
     ) {
         out.reserve(indices.len());
         for run in indices.chunk_by(|a, b| b == &(a + 1)) {
-            Self::fold(
-                source,
-                mapping,
-                run[0],
-                run[run.len() - 1] + 1,
-                (),
-                |(), candle| out.push(candle),
-            );
+            Self::read_into(source, mapping, run[0]..run[run.len() - 1] + 1, out);
         }
     }
 }

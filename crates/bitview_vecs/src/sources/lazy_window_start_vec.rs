@@ -1,6 +1,7 @@
-use std::sync::Arc;
+use std::{ops::Range, sync::Arc};
 
 use bitview_primitives::{Height, ONE_DAY_IN_SEC, Timestamp, Version};
+use rangeindex::Pages;
 use vecdb::{
     AnyVec, ReadOnlyClone, ReadableBoxedVec, ReadableCloneableVec, ReadableVec, TypedVec,
 };
@@ -39,12 +40,13 @@ impl LazyWindowStartVec {
         }
     }
 
+    /// The first of `blocks` inside the window that ends at `time`.
+    fn start(&self, times: &Pages<Timestamp>, blocks: Range<usize>, time: Timestamp) -> usize {
+        times.partition_point_in(blocks, |&older| *time - *older >= self.duration_seconds)
+    }
+
     /// The window starts of ascending `blocks`, up to the first one without a time.
-    fn try_for_each_start<E>(
-        &self,
-        blocks: impl IntoIterator<Item = usize>,
-        mut each: impl FnMut(Height) -> Result<(), E>,
-    ) -> Result<(), E> {
+    fn read_starts(&self, blocks: impl IntoIterator<Item = usize>, out: &mut Vec<Height>) {
         let times = self.times.load();
         // Starts never decrease: each is searched from the one before it.
         let mut start = 0;
@@ -52,28 +54,9 @@ impl LazyWindowStartVec {
             let Some(&time) = times.get(block) else {
                 break;
             };
-            start = times.partition_point_in(start..block, |&older| {
-                *time - *older >= self.duration_seconds
-            });
-            each(Height::from(start))?;
+            start = self.start(&times, start..block, time);
+            out.push(Height::from(start));
         }
-        Ok(())
-    }
-
-    fn try_for_each_value<E>(
-        &self,
-        from: usize,
-        to: usize,
-        each: impl FnMut(Height) -> Result<(), E>,
-    ) -> Result<(), E> {
-        self.try_for_each_start(from..to.min(self.visible_len()), each)
-    }
-
-    fn for_each_value(&self, from: usize, to: usize, mut each: impl FnMut(Height)) {
-        let Ok(()) = self.try_for_each_value(from, to, |value| {
-            each(value);
-            Ok::<_, !>(())
-        });
     }
 }
 
@@ -103,22 +86,26 @@ impl TypedVec for LazyWindowStartVec {
 }
 
 impl ReadableVec<Height, Height> for LazyWindowStartVec {
-    vecdb::visitor_read_methods!(Height, for_each_value, try_for_each_value);
+    fn read_into_at(&self, from: usize, to: usize, buf: &mut Vec<Height>) {
+        let to = to.min(self.visible_len());
+        buf.reserve(to.saturating_sub(from));
+        self.read_starts(from..to, buf);
+    }
 
     fn collect_one_at(&self, index: usize) -> Option<Height> {
-        let mut start = None;
-        self.for_each_value(index, index + 1, |value| start = Some(value));
-        start
+        if index >= self.visible_len() {
+            return None;
+        }
+        let times = self.times.load();
+        let &time = times.get(index)?;
+        Some(Height::from(self.start(&times, 0..index, time)))
     }
 
     fn read_sorted_into_at(&self, indices: &[usize], out: &mut Vec<Height>) {
         let len = self.visible_len();
         let indices = &indices[..indices.partition_point(|&index| index < len)];
         out.reserve(indices.len());
-        let Ok(()) = self.try_for_each_start(indices.iter().copied(), |start| {
-            out.push(start);
-            Ok::<_, !>(())
-        });
+        self.read_starts(indices.iter().copied(), out);
     }
 }
 

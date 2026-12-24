@@ -1,6 +1,8 @@
 use std::result::Result;
 
-use crate::{AnyVec, Error, ReadMode, ReadableBoxedVec, VecIndex, VecValue, cursor::Cursor};
+use crate::{
+    AnyVec, Error, ReadMode, ReadableBoxedVec, VecIndex, VecValue, cursor::Cursor, read_batches,
+};
 
 /// Default number of values per chunked read.
 pub const READ_CHUNK_SIZE: usize = 4096;
@@ -70,17 +72,31 @@ pub trait ReadableVec<I: VecIndex, T: VecValue>: AnyVec {
         super::chunk_folds::for_each_chunk(self, from, to, f);
     }
 
-    /// Fallible fold over `[from, to)` by raw index with early exit on error. No default, so that
-    /// no implementation falls back to a slow buffered path unseen.
+    /// Fallible fold over `[from, to)` by raw index with early exit on error.
+    ///
+    /// The default reads a bounded batch at a time ([`read_batches`]); stored vectors fold their
+    /// pages where they lie.
+    #[inline]
     fn try_fold_range_at<B, E, F: FnMut(B, T) -> Result<B, E>>(
         &self,
         from: usize,
         to: usize,
         init: B,
-        f: F,
+        mut f: F,
     ) -> Result<B, E>
     where
-        Self: Sized;
+        Self: Sized,
+    {
+        let mut values = Vec::new();
+        let mut acc = init;
+        for (at, end) in read_batches(from, to.min(self.len()), self.cursor_chunk_size()) {
+            self.read_into_at(at, end, &mut values);
+            for value in values.drain(..) {
+                acc = f(acc, value)?;
+            }
+        }
+        Ok(acc)
+    }
 
     /// Folds over `[from, to)` by raw index with an accumulator.
     ///
@@ -297,49 +313,6 @@ where
     fn into_read_only_boxed(self) -> ReadableBoxedVec<I, T> {
         ReadableBoxedVec::from_read_only(self)
     }
-}
-
-/// Emits `read_into_at`, `fold_range_at` and `try_fold_range_at` inside an
-/// `impl ReadableVec<_, $value>` block, from the type's own value visitors: `$each(&self, from, to, impl FnMut($value))` and its fallible twin
-/// `$try_each(&self, from, to, impl FnMut($value) -> Result<(), E>) -> Result<(), E>`.
-/// Point and sorted reads stay explicit.
-#[macro_export]
-macro_rules! visitor_read_methods {
-    ($value:ty, $each:ident, $try_each:ident) => {
-        fn read_into_at(&self, from: usize, to: usize, buf: &mut Vec<$value>) {
-            buf.reserve(to.min($crate::AnyVec::len(self)).saturating_sub(from));
-            self.$each(from, to, |value| buf.push(value));
-        }
-
-        fn fold_range_at<B, F: FnMut(B, $value) -> B>(
-            &self,
-            from: usize,
-            to: usize,
-            init: B,
-            mut fold: F,
-        ) -> B {
-            let mut acc = Some(init);
-            self.$each(from, to, |value| {
-                acc = Some(fold(acc.take().unwrap(), value));
-            });
-            acc.unwrap()
-        }
-
-        fn try_fold_range_at<B, E, F: FnMut(B, $value) -> ::std::result::Result<B, E>>(
-            &self,
-            from: usize,
-            to: usize,
-            init: B,
-            mut fold: F,
-        ) -> ::std::result::Result<B, E> {
-            let mut acc = Some(init);
-            self.$try_each(from, to, |value| {
-                acc = Some(fold(acc.take().unwrap(), value)?);
-                Ok(())
-            })?;
-            Ok(acc.unwrap())
-        }
-    };
 }
 
 /// Implements chunk-based [`ReadableVec`] streaming and fallible-fold methods on top of

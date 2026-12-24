@@ -264,44 +264,6 @@ impl<T: VecValue + From<u64>> PoolCumulativeVec<T> {
             len,
         }
     }
-
-    fn for_each_value(&self, from: usize, to: usize, mut each: impl FnMut(T)) {
-        let Ok(()) = self.try_for_each_value(from, to, |value| {
-            each(value);
-            Ok::<_, !>(())
-        });
-    }
-
-    fn try_for_each_value<E>(
-        &self,
-        from: usize,
-        to: usize,
-        mut each: impl FnMut(T) -> Result<(), E>,
-    ) -> Result<(), E> {
-        let read = self.read();
-        let to = to.min(read.len);
-        if from >= to {
-            return Ok(());
-        }
-        let heights = read.heights();
-        let mut position = heights.partition_point(|height| height.to_usize() < from);
-        let end = heights.partition_point(|height| height.to_usize() < to);
-        read.prefetch(position..=end);
-        let mut upcoming = heights.iter(position..end).peekable();
-        let mut total = read.total(position);
-        for height in from..to {
-            // A pool has at most one block per height.
-            if upcoming
-                .next_if(|pool_height| pool_height.to_usize() == height)
-                .is_some()
-            {
-                position += 1;
-                total = read.total(position);
-            }
-            each(T::from(total))?;
-        }
-        Ok(())
-    }
 }
 
 impl<T: VecValue + From<u64>> AnyVec for PoolCumulativeVec<T> {
@@ -331,7 +293,31 @@ impl<T: VecValue + From<u64>> TypedVec for PoolCumulativeVec<T> {
 }
 
 impl<T: VecValue + From<u64>> ReadableVec<Height, T> for PoolCumulativeVec<T> {
-    vecdb::visitor_read_methods!(T, for_each_value, try_for_each_value);
+    fn read_into_at(&self, from: usize, to: usize, buf: &mut Vec<T>) {
+        let read = self.read();
+        let to = to.min(read.len);
+        if from >= to {
+            return;
+        }
+        buf.reserve(to - from);
+        let heights = read.heights();
+        let mut position = heights.partition_point(|height| height.to_usize() < from);
+        let end = heights.partition_point(|height| height.to_usize() < to);
+        read.prefetch(position..=end);
+        let mut upcoming = heights.iter(position..end).peekable();
+        let mut total = read.total(position);
+        for height in from..to {
+            // A pool has at most one block per height.
+            if upcoming
+                .next_if(|pool_height| pool_height.to_usize() == height)
+                .is_some()
+            {
+                position += 1;
+                total = read.total(position);
+            }
+            buf.push(T::from(total));
+        }
+    }
 
     fn collect_one_at(&self, index: usize) -> Option<T> {
         let read = self.read();

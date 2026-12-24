@@ -39,30 +39,6 @@ where
     }
 
     #[inline]
-    fn try_fold_range_at<B, E, F: FnMut(B, T) -> Result<B, E>>(
-        &self,
-        from: usize,
-        to: usize,
-        init: B,
-        mut f: F,
-    ) -> Result<B, E>
-    where
-        Self: Sized,
-    {
-        // Preserve early-exit semantics: do not evaluate this transform for values after the
-        // first error, nor read past its chunk. Infallible reads use the bulk path.
-        let compute = self.compute;
-        chunk_folds::try_fold(
-            &*self.source,
-            from,
-            to,
-            (init, from),
-            |(acc, index), value| Ok((f(acc, compute(I::from(index), value))?, index + 1)),
-        )
-        .map(|(acc, _)| acc)
-    }
-
-    #[inline]
     fn collect_one_at(&self, index: usize) -> Option<T> {
         let v = self.source.collect_one_at(index)?;
         Some((self.compute)(I::from(index), v))

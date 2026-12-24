@@ -34,28 +34,6 @@ where
     }
 
     #[inline]
-    fn try_fold_range_at<B, E, F: FnMut(B, T) -> Result<B, E>>(
-        &self,
-        from: usize,
-        to: usize,
-        init: B,
-        mut f: F,
-    ) -> Result<B, E>
-    where
-        Self: Sized,
-    {
-        let mut acc = Some(init);
-        self.try_for_each_batch(from, to, |at, starts, batch| {
-            acc = Some(
-                Self::transformed_values(at, starts, batch)
-                    .try_fold(acc.take().unwrap(), &mut f)?,
-            );
-            Ok(())
-        })?;
-        Ok(acc.unwrap())
-    }
-
-    #[inline]
     fn collect_one_at(&self, index: usize) -> Option<T> {
         if index >= self.len() {
             return None;
