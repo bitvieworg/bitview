@@ -1,6 +1,8 @@
 use bitview_traversable::Traversable;
-use bitview_vecs::{CachedSeries, LazyIndexedVec};
-use bitview_primitives::{FeeRate, Height, Sats, TxIndex, Weight32};
+use bitview_vecs::{
+    CachedSeries, LazyIndexedVec, LazyPercentCumulativeRolling, ValuePerBlockCumulativeRolling,
+};
+use bitview_primitives::{FeeRate, Height, PartsPerMillion32, Sats, TxIndex, Weight32};
 use vecdb::{PcoVec, Rw, StorageMode};
 
 use super::ranges::Ranges;
@@ -46,6 +48,31 @@ pub struct Vecs<M: StorageMode = Rw> {
     /// Fees of every block through this one: the denominator of fee chain shares.
     #[traversable(hidden)]
     pub total_cumulative: CachedSeries<Sats, M>,
+    /// The block's fees, less what they would have been had all its size paid the block's cheapest
+    /// rate, never below zero. That rate is the block's low estimate,
+    /// `tx_effective_fee_rate_low_estimate`, not the lowest rate anybody paid, so that one payment
+    /// let in cheaply doesn't move it: up to 1% of the paying size may have paid less. The size is
+    /// that of all its transactions, the miner's own included, though it pays nothing; in 2026 that
+    /// changed the share by 0.01 points. Where a payment pays for an earlier one to confirm (child
+    /// pays for parent), the two count as one, at their joint rate. A payment that paid nothing is
+    /// left out when looking for the cheapest rate, else that would be 0 and every fee above it;
+    /// its size still counts. Nobody knows a block's cheapest rate before it is mined, and a higher
+    /// fee may have bought an earlier block: this measures how far apart payments were, not a
+    /// mistake. In a block with room left, the cheapest rate is what someone chose to pay, not what
+    /// it took to get in.
+    #[traversable(
+        client = "TxValue",
+        lead = "Fees above the cheapest rate: what transactions paid beyond about the lowest rate in their own block (its low estimate)."
+    )]
+    #[traversable(sheet = Fees, group = FeeRates)]
+    pub above_cheapest_rate: ValuePerBlockCumulativeRolling<M>,
+    /// Fees above the cheapest rate divided by all transaction fees over the same cumulative or
+    /// trailing window, each block's measured from its own cheapest rate; undefined (null) when
+    /// those fees are zero.
+    #[traversable(wrap = "above_cheapest_rate", rename = "share")]
+    #[traversable(lead = "Fees above the cheapest rate: their share of all the fees miners were paid, in percent.")]
+    #[traversable(sheet = Fees, group = FeeRates)]
+    pub above_cheapest_rate_share: LazyPercentCumulativeRolling<PartsPerMillion32>,
     /// Raw transaction fee rate in sat/vB: fee divided by virtual size and
     /// rounded upward to the nearest 0.001 sat/vB. Coinbase and zero-fee
     /// transactions are zero.

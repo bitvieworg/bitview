@@ -24,5 +24,6 @@ pub const ALSO: &[(&str, &str)] = &[
     ("tx_fee_p10", "It is a cheap fee: only a tenth of transactions paid less."),
     ("tx_effective_fee_rate_p90", "It is a high-priority fee rate, for a transaction in a hurry."),
     ("tx_effective_fee_rate_p10", "It is a low-priority, or economy, fee rate."),
+    ("fees_above_cheapest_rate", "It is the fee premium: how much was paid above about the minimum fee rate of a block.\n\nA higher fee may have bought an earlier block."),
     ("inscription_fees", "It is what Ordinals users pay miners."),
 ];

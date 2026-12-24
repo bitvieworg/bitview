@@ -1,9 +1,12 @@
 use bitview_plugin_indexer::Indexer;
 use bitview_primitives::Count;
 use bitview_plugin_mappings::Vecs as MappingsVecs;
-use bitview_vecs::{LazyIndexedVec, LazyWindowStartVec, OpenPeriods, import_cached, shapes::Windows};
+use bitview_vecs::{
+    LazyIndexedVec, LazyPercentCumulativeRolling, LazyWindowStartVec, OpenPeriods,
+    ValuePerBlockCumulativeRolling, import_cached, ops::Quotient, shapes::Windows,
+};
 use bitview_error::Result;
-use bitview_primitives::{FeeRate, Height, Sats, VSize, Version};
+use bitview_primitives::{FeeRate, Height, PartsPerMillion32, Sats, VSize, Version};
 use vecdb::{Database, ImportableVec, PcoVec, ReadableCloneableVec};
 
 use super::{
@@ -81,9 +84,32 @@ impl Vecs {
             (|_, fee, weight| FeeRate::from((fee, VSize::from(weight)))) as fn(_, _, _) -> _,
         );
 
+        let total_cumulative = import_cached(db, "fee_total_cumulative", fee_version, mappings)?;
+        let above_cheapest_rate = ValuePerBlockCumulativeRolling::import(
+            db,
+            "fees_above_cheapest_rate",
+            version,
+            mappings,
+            window_starts,
+        )?;
+        let above_cheapest_rate_share = LazyPercentCumulativeRolling::from_cumulative_ratio::<
+            Sats,
+            Sats,
+            Quotient<PartsPerMillion32>,
+        >(
+            "fees_above_cheapest_rate_share",
+            version,
+            above_cheapest_rate.cumulative.sats.resolutions.height_source(),
+            &total_cumulative,
+            window_starts,
+            mappings,
+        );
+
         Ok(Vecs {
             total: PcoVec::import(db, "fee_total", fee_version)?,
-            total_cumulative: import_cached(db, "fee_total_cumulative", fee_version, mappings)?,
+            total_cumulative,
+            above_cheapest_rate,
+            above_cheapest_rate_share,
             coinbase_value: PcoVec::import(db, "coinbase_value", fee_version)?,
             fee,
             fee_rate,

@@ -11,16 +11,17 @@ use bitview_compute::{try_join, write_locked};
 use bitview_plugin_indexer::{Indexer, InputRow};
 use bitview_plugin_mappings::Vecs as MappingsVecs;
 use bitview_primitives::{Boolean, Count, ExpectedCount, TxInIndex, TxOutIndex, TypeIndex};
-use bitview_vecs::{BlockSeries, CachedSeries};
+use bitview_vecs::{BlockSeries, CachedSeries, LazyIndexedVec, LazyPreviousDeltaVec};
 use bitview_error::{OptionData, Result};
 use bitview_exit::Exit;
-use bitview_primitives::{FeeRate, Height, OutputType, Sats, SigOps, TxIndex, VSize};
+use bitview_primitives::{
+    Cents, CheckedSub, FeeRate, Height, OutputType, Sats, SigOps, TxIndex, VSize, Version,
+};
 use rayon::prelude::*;
 use tracing::info;
 use vecdb::{
-    AnyStoredVec, AnyVec, BytesVecReader, ComputeVec, Cursor, PcoVec, PcoVecValue, ReadableVec,
-    VecIndex,
-    WritableVec,
+    AnyStoredVec, AnyVec, BytesVecReader, ComputeVec, Cursor, PcoVec, PcoVecValue,
+    ReadableCloneableVec, ReadableVec, VecIndex, WritableVec,
 };
 
 use super::Vecs;
@@ -450,6 +451,33 @@ impl Vecs {
                     .distribution
                     .compute_periods(&rows, mappings, blocks, exit)
             },
+        )
+    }
+
+    /// What each block's fees were beyond its cheapest rate, then in dollars. Apart from the fee
+    /// pass, whose outputs restart together: one more there would compute them all again.
+    pub(crate) fn compute_above_cheapest_rate(
+        &mut self,
+        start: Height,
+        price: &impl ReadableVec<Height, Cents>,
+        vsize_cumulative: &impl ReadableCloneableVec<Height, VSize>,
+        exit: &Exit,
+    ) -> Result<()> {
+        let at_cheapest = LazyIndexedVec::new(
+            "fees_at_cheapest_rate",
+            Version::ZERO,
+            &self.effective_fee_rate.distribution.min,
+            &LazyPreviousDeltaVec::new("tx_vsize", Version::ZERO, vsize_cumulative),
+            // No rate where only the coinbase is: no fee either.
+            |_, cheapest: FeeRate, vsize| cheapest.or_zero().fee_for_vsize(vsize),
+        );
+        self.above_cheapest_rate.compute_from_pair(
+            start,
+            price,
+            &self.total,
+            &at_cheapest,
+            |_, fees, at_cheapest| fees.checked_sub(at_cheapest).unwrap_or_default(),
+            exit,
         )
     }
 

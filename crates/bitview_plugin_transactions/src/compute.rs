@@ -129,6 +129,7 @@ impl ComputePlugin for Vecs {
             || transfer_volume.compute_cents(start, price, exit),
         )?;
         inscription.fees.compute_cents(start, price, exit)?;
+        fees.compute_above_cheapest_rate(start, price, vsize.total.cumulative_source(), exit)?;
 
         let counters = &indexer.vecs().transactions.counters;
         shapes
