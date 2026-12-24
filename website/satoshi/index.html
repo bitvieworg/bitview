@@ -69,14 +69,13 @@
         color-scheme: light dark;
         --left: max(16px, env(safe-area-inset-left));
         --right: max(16px, env(safe-area-inset-right));
-        --foot: 0px; /* (a browser's bar covers the foot of the phone, and its inset comes and goes with the bar: read, it would move things) */
+        --foot: env(safe-area-inset-bottom);
         --ground: light-dark(#f3f4f6, #07080a);
         --ink: light-dark(#101318, #f6eede);
         --soft: color-mix(in srgb, var(--ink) 72%, transparent);
         --press: light-dark(#0062d1, #5ac3ff);
         --lamp: light-dark(#ff8a14, #ffb648); /* the first block */
       }
-      @media (display-mode: standalone) { :root { --foot: env(safe-area-inset-bottom); } }
       * { box-sizing: border-box; margin: 0; }
       html { background: var(--ground); -webkit-text-size-adjust: 100%; }
       /* Optima: every iPhone and Mac has it. */
