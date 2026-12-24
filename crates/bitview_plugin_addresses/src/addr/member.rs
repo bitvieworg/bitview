@@ -65,12 +65,13 @@ pub struct AddressVecs<M: StorageMode = Rw> {
     #[traversable(group = First)]
     #[traversable(lead = "Empty addresses: used before, holding nothing now.", unit = "Addresses.")]
     pub empty: StoredCount<State, M>,
-    /// All previously seen addresses, funded or empty.
+    /// All previously seen addresses, funded or empty. One key's P2PK, 1… and bc1q… forms are an
+    /// address each.
     #[traversable(group = First)]
     #[traversable(lead = "Addresses ever used: all there have been, funded or empty.", unit = "Addresses.")]
     pub total: LazyPerBlock<Count, RunningTotal>,
     /// Addresses first observed in each block: the increase in the total address
-    /// count.
+    /// count. One key's P2PK, 1… and bc1q… forms are an address each.
     #[traversable(group = First)]
     #[traversable(lead = "New addresses: seen for the first time.", unit = "Addresses.")]
     pub new: NewAddressCount,

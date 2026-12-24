@@ -2,7 +2,7 @@
 pub const ALSO: &[(&str, &str)] = &[
     ("balance_10m_to_100m_sats_*", "Addresses with less than 1 BTC are often called shrimps: this band and those below it."),
     ("balance_1k_to_10k_btc_*", "Some sites call the addresses in this band whales.\n\nOthers give that name to every address with 1,000 BTC or more."),
-    ("funded_address_count", "These are addresses with a balance above zero, or non-zero addresses. People often call them wallets.\n\nThey aren't the number of bitcoin holders, owners or users: one person can have many addresses, and an exchange's hold the coins of many people."),
+    ("funded_address_count", "Others say non-zero addresses, or addresses with a balance above zero, though a few hundred of these hold only outputs of 0 satoshis. People often call them wallets.\n\nThey aren't the number of bitcoin holders, owners or users: one person can have many addresses, and an exchange's hold the coins of many people."),
     ("active_address_count", "This is how many addresses are used a day.\n\nSome sites call them daily active users and read network activity and adoption from them, though one person can use many addresses."),
     ("new_address_count_sum_24h", "This is how many new addresses are created and paid for the first time in a day, often read as new wallets or new users joining."),
     ("total_address_count", "It says how many addresses there have ever been: all that were paid at least once."),

@@ -60,8 +60,9 @@ pub struct Vecs<M: StorageMode = Rw> {
     open_day: M::WriteOnly<Open<Seen>>,
     /// The balance tables, saved with the caps.
     tables: M::WriteOnly<StampedArray<u64, { state::TABLE_VALUES }>>,
-    /// Two kinds of output are left out: P2A, which anyone can spend and so isn't counted as an
-    /// address, and the first block's, which can never be spent.
+    /// Counts the six kinds of address, P2PK to Taproot. Outputs without an address, such as bare
+    /// multisig, are left out, and so are P2A, which anyone can spend, and the first block's, which
+    /// can never be spent.
     #[traversable(flatten)]
     all: Box<AddressVecs<M>>,
     /// All addresses together. P2A outputs, which anyone can spend, aren't counted as addresses
