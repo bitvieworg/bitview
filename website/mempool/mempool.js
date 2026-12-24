@@ -128,13 +128,17 @@ function place() {
 function show(look, ran) {
   shown = look;
   waits.clear();
+  const { sent } = you, stood = sent?.state === "waiting" && queue.find(sent.id);
   queue.look(look, ran);
   front.look(ran);
   offer = offers();
   if (!you.chosen && !you.sent) you.rate = offer.now;
   if (!you.held) you.place = place();
-  // A payment that stands in the queue is there. Any other, asked for in vain, or no longer or not yet among those read here: what became of it?
-  if (you.sent && !you.goes && you.sent.state !== "arrived" && !(you.sent.state === "waiting" && queue.find(you.sent.id))) lookFor(you.sent);
+  // A payment that stands in the queue is there. Any other, asked for in vain, or no longer or not yet among those read here: what became of it? One that just left is told no time meanwhile.
+  if (sent && !you.goes && sent.state !== "arrived" && !(sent.state === "waiting" && queue.find(sent.id))) {
+    if (stood) sent.state = "looking";
+    lookFor(sent);
+  }
   // News comes every four seconds and changes little: what lies below follows a block, new groups, your price and your time at once, the rest every half minute.
   if (ran || deep.reading || groupsRead(look) > made.groups || yours() !== made.yours || performance.now() - made.at > 30_000) remake();
 }
