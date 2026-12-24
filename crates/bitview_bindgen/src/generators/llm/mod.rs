@@ -11,7 +11,7 @@ use serde_json::{Value, json, to_string_pretty};
 use super::{reading_rules, sha256_hex, write_if_changed};
 use crate::{
     ClientOutputPaths, Endpoint, ResponseKind, Ty, TypeSchemas, collect_schema_refs, model::Model,
-    openapi::{Info, Spec},
+    openapi::{Info, Spec}, with_referenced,
 };
 
 mod manifest;
@@ -496,19 +496,7 @@ fn referenced_schemas<'a>(
             names.insert(name.as_str());
         }
     }
-    names.retain(|name| schemas.contains_key(*name));
-
-    let mut pending = names.iter().copied().collect::<Vec<_>>();
-    while let Some(name) = pending.pop() {
-        let mut refs = BTreeSet::new();
-        collect_schema_refs(&schemas[name], &mut refs);
-        for referenced in refs {
-            if schemas.contains_key(referenced) && names.insert(referenced) {
-                pending.push(referenced);
-            }
-        }
-    }
-    names
+    with_referenced(names, schemas)
 }
 
 fn render_schema(output: &mut String, name: &str, schema: &Value) {

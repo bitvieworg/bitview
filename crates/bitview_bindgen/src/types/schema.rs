@@ -2,6 +2,8 @@ use std::collections::BTreeSet;
 
 use serde_json::Value;
 
+use crate::TypeSchemas;
+
 /// Unwrap allOf with a single element, returning the inner schema: schemars can wrap a single
 /// `$ref` in `allOf`.
 pub(crate) fn unwrap_allof(schema: &Value) -> &Value {
@@ -63,6 +65,25 @@ pub(crate) fn collect_schema_refs<'a>(schema: &'a Value, refs: &mut BTreeSet<&'a
         }
         _ => {}
     }
+}
+
+/// `names`, less those that name no schema, and every schema they reference, at any depth.
+pub(crate) fn with_referenced<'a>(
+    mut names: BTreeSet<&'a str>,
+    schemas: &'a TypeSchemas,
+) -> BTreeSet<&'a str> {
+    names.retain(|name| schemas.contains_key(*name));
+    let mut pending: Vec<&str> = names.iter().copied().collect();
+    while let Some(name) = pending.pop() {
+        let mut refs = BTreeSet::new();
+        collect_schema_refs(&schemas[name], &mut refs);
+        for reference in refs {
+            if schemas.contains_key(reference) && names.insert(reference) {
+                pending.push(reference);
+            }
+        }
+    }
+    names
 }
 
 /// Extract the element type from a Rust fixed-array name such as `[Cents; 19]`.
