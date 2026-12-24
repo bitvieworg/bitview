@@ -1,10 +1,8 @@
-use std::sync::LazyLock;
-
 use bitview_primitives::{ByAddrType, TypeIndex};
 use crate::addr::DecodedAddrState;
 use bitview_error::Result;
 use bitview_primitives::{OutputType, TxIndex};
-use rayon::{ThreadPool, ThreadPoolBuilder, current_num_threads, prelude::*};
+use rayon::prelude::*;
 use rustc_hash::FxHashMap;
 
 use crate::{
@@ -69,17 +67,6 @@ impl AddressKey {
     }
 }
 
-// A cold address is read through page faults, one at a time per thread: more workers than cores
-// keep more of them in flight, as the global pool also serves the plugins computing beside this
-// one. If those workers cannot be created, the global pool loads.
-static LOAD_POOL: LazyLock<Option<ThreadPool>> = LazyLock::new(|| {
-    ThreadPoolBuilder::new()
-        .num_threads(current_num_threads() * 3)
-        .thread_name(|index| format!("addresses-load-{index}"))
-        .build()
-        .ok()
-});
-
 /// Cache for address data within a flush interval. Emptied addresses stay in
 /// place: their UTXO count tells funded and empty apart at flush.
 #[derive(Default)]
@@ -122,24 +109,20 @@ impl AddrCache {
         let shards = &self.shards;
 
         // Keep cold reads concurrent without scheduling tiny tasks; the cached check runs there too.
-        let (addresses, sources) = (&self.addresses, &mut self.sources);
-        let mut load = || {
-            addresses
-                .par_iter()
-                .with_min_len(32)
-                .copied()
-                .map(|address| {
-                    (!shards[shard_of(address.type_index())]
-                        .get_unwrap(address.addr_type())
-                        .contains_key(&address.type_index()))
-                    .then(|| address.load(state_readers, state))
-                })
-                .collect_into_vec(sources);
-        };
-        match LOAD_POOL.as_ref() {
-            Some(pool) => pool.install(load),
-            None => load(),
-        }
+        // Never on more threads than cores: a cold address is read through page faults, and those of
+        // one mapping wait for each other (macOS 27: 36 threads on 12 cores take twice the time and
+        // over twenty times the processor).
+        self.addresses
+            .par_iter()
+            .with_min_len(32)
+            .copied()
+            .map(|address| {
+                (!shards[shard_of(address.type_index())]
+                    .get_unwrap(address.addr_type())
+                    .contains_key(&address.type_index()))
+                .then(|| address.load(state_readers, state))
+            })
+            .collect_into_vec(&mut self.sources);
 
         for (address, source) in self.addresses.iter().copied().zip(self.sources.drain(..)) {
             if let Some(source) = source {
