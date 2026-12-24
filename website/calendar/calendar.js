@@ -68,21 +68,6 @@ const asked = () => {
 const OPEN = { yes: false };
 /** The view on screen, by its address's search. */
 let shown = "";
-/** What each view had at the top of the screen when it was last read: the row or the section, how far into it, and the page's width then. */
-const reading = /** @type {Map<string, { row: Element, into: number, wide: number }>} */ (new Map());
-/** The layout's width: `innerWidth` grows for a moment while a chart is still as wide as before a turn. */
-const width = () => document.documentElement.clientWidth;
-let wide = width(),
-  put = -1;
-/** How far down the screen a reader's row is looked for: under a day's bar and the year that stays in sight. */
-const READ = 60;
-/** Puts what was being read back at the top of the screen; `put` tells this scroll from the reader's own, so turning back finds the same row again. */
-function putBack(/** @type {{ row: Element, into: number, wide: number }} */ was) {
-  const r = was.row.getBoundingClientRect();
-  scrollTo(0, Math.round(scrollY + r.top + was.into * r.height - READ));
-  put = scrollY;
-  was.wide = wide;
-}
 /** Done when all that is under the picture is there. */
 let laid = Promise.resolve(),
   showing = laid;
@@ -178,13 +163,6 @@ addEventListener("popstate", () => {
       () => {
         render();
         focus();
-        const was = reading.get(shown);
-        // Turned or folded since: the place kept is a height at the old width, so the row that was being read says where it is now.
-        if (was && was.wide !== wide && was.row.isConnected) {
-          putBack(was);
-          entryPlace.start(location.pathname + location.search, put, { replace: true });
-          return void requestAnimationFrame(() => putBack(was)); // The entry's own place is put back in this frame, before this.
-        }
         const top = entryPlace.back();
         if (top !== undefined) scrollTo(0, top);
       },
@@ -292,28 +270,6 @@ dark.addEventListener("change", () => {
   read(at);
   under();
   if (OPEN.yes) render();
-});
-// A turn, a fold or a new window width keeps what was being read at the top of the screen.
-addEventListener(
-  "scroll",
-  () => {
-    if (scrollY === put || width() !== wide || location.search !== shown) return;
-    put = -1;
-    const row = document.elementFromPoint(wide * 0.7, READ)?.closest("li, figure, main > section");
-    if (!row) return;
-    const r = row.getBoundingClientRect();
-    reading.set(shown, { row, into: (READ - r.top) / r.height, wide });
-  },
-  { passive: true },
-);
-addEventListener("resize", () => {
-  if (width() === wide) return;
-  wide = width();
-  const was = reading.get(shown);
-  // (A reader at the top stays there. Safari can set 0 itself as a phone turns back upright: `put` still holds our own scroll then.)
-  if (!was || (!scrollY && put < 0)) return;
-  putBack(was);
-  requestAnimationFrame(() => setTimeout(() => scrollY === put && putBack(was), 0)); // Again once the charts are drawn at their new size, unless the reader has moved.
 });
 start().catch((e) => {
   $("small").textContent = "Could not be read";

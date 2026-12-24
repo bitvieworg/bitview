@@ -97,52 +97,6 @@ async function ocean() {
     el("p", { className: "sub" }, `The chain doesn't show which miners do. Stratum V2, a newer way for pools and miners to talk, lets them choose too: ${plural(sv2, "block")} so far ${sv2 === 1 ? "carries" : "carry"} its mark.`)];
 }
 
-/**
- * Keeps the reader's place when the screen turns or folds, here or while a pool's page was open: what was last pressed, while it is still
- * in view, or else what stands in the middle, stays as far down the screen as it was.
- */
-function keepPlace(/** @type {HTMLElement} */ app) {
-  // (A turn comes as several resizes, the width often before the height: each puts the place back, and none is taken for a scroll.)
-  const TURN = 500, parts = [...app.querySelectorAll("section")];
-  /** @type {{ node: Element, within: number, down: number } | undefined} */
-  let spot;
-  /** @type {Element | null} */
-  let pressed = null;
-  let wide = innerWidth, turned = -TURN;
-  const turning = () => performance.now() - turned < TURN;
-  const mark = () => {
-    if (turning()) return;
-    const box = pressed?.getBoundingClientRect(), seen = box && box.bottom > 0 && box.top < innerHeight;
-    const node = seen ? pressed : document.elementFromPoint(innerWidth / 2, innerHeight / 2)?.closest(".half, .belt, li, .panel, h1, h2, h3, p, section");
-    if (!node || !app.contains(node) || scrollY < 8) return (spot = undefined);
-    const { top, height } = node.getBoundingClientRect(), down = seen ? (top + height / 2) / innerHeight : 0.5;
-    spot = { node, down, within: (down * innerHeight - top) / height };
-  };
-  // (Once the drawings have taken their new size.)
-  const put = (then = () => {}) => requestAnimationFrame(() => requestAnimationFrame(() => {
-    if (!spot?.node.isConnected) return;
-    const { top, height } = spot.node.getBoundingClientRect();
-    scrollBy({ top: top + spot.within * height - spot.down * innerHeight, behavior: "instant" });
-    then();
-  }));
-  addEventListener("click", (event) => {
-    pressed = /** @type {Element} */ (event.target).closest("button, a, .reads"), mark();
-    const part = spot && parts.findIndex((s) => s.contains(/** @type {typeof spot & {}} */ (spot).node));
-    if (pressed?.matches('a:not([href="#all"])')) history.replaceState({ ...history.state, spot: spot && part !== undefined && part >= 0 ? { part, nth: [...parts[part].querySelectorAll("a")].indexOf(/** @type {HTMLAnchorElement} */ (spot.node)), within: spot.within, down: spot.down } : null }, "");
-  });
-  addEventListener("scrollend", mark);
-  addEventListener("resize", () => {
-    if (innerWidth !== wide) (wide = innerWidth), (turned = performance.now());
-    if (turning()) put();
-  });
-  // (Back from a pool's page: the place the page's head keeps is a number of pixels, right for the shape the screen had and the parts read
-  // by then. It is given the new one, and lets go. The link is found again by its number among its section's: the rows' other parts come later.)
-  const left = history.state?.spot;
-  if (!left) return;
-  spot = { node: parts[left.part].querySelectorAll("a")[left.nth] ?? parts[left.part], within: left.within, down: left.down };
-  turned = performance.now(), put(() => /** @type {any} */ (window).entryPlace.start(location.pathname + location.search, scrollY, { replace: true, state: { spot: null } }));
-}
-
 export async function main(/** @type {HTMLElement} */ app) {
   let [frames, latest, blocks] = await Promise.all([data.frames(), data.blocks(), data.lately(), faces()]);
   const names = new Map(frames[4].pools.map((p) => [p.slug, p.name])), all = frames[4].pools.filter((p) => p.slug !== "unknown"), slugs = frames[4].pools.map((p) => p.slug);
@@ -183,7 +137,7 @@ export async function main(/** @type {HTMLElement} */ app) {
       el("section", { id: "all" }, el("h2", {}, `${grouped(all.length)} pools have found a block.`), directory(all, monthly)),
     ),
   );
-  count(), opening.start(), keepPlace(app);
+  count(), opening.start();
   const landed = (/** @type {any} */ block, /** @type {boolean} */ seen) => seen && found.land(block.extras?.pool?.slug ?? "unknown");
   let last = latest[0].height;
   live(async (height, watched) => {
