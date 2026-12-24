@@ -33,6 +33,9 @@ pub struct DayTxs {
 /// Runes, Omni, Open Assets, Colu or CoinSpark. `inscription`: it carries an Ordinals inscription.
 /// `op_return`: it has an `OP_RETURN` output of another protocol. `plain`: none of these, as
 /// `plain_tx_count` counts them.
+/// Planned for January 2027: `inscription` splits into `inscription_token` (an inscription that is
+/// text with the keys `p` and `tick`, as BRC-20's are) and `inscription_other`, and `inscription`
+/// goes away.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize, JsonSchema)]
 #[serde(rename_all = "snake_case")]
 pub enum DayTxKind {
