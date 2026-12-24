@@ -8,6 +8,7 @@ mod metrics;
 mod rhodl;
 mod state;
 mod unmoved;
+mod unspent;
 
 pub use accounting_sources::AccountingSources;
 pub use compute::AgeConsumer;
@@ -25,6 +26,7 @@ use vecdb::{Database, ReadableBoxedVec, ReadableVec, Rw, StorageMode};
 
 use live::LiveState;
 use unmoved::Unmoved;
+use unspent::Unspent;
 
 const STORAGE: PluginStorage = PluginStorage::new(PluginId::new("age"), Version::new(52));
 pub const ID: PluginId = STORAGE.id();
@@ -47,6 +49,18 @@ pub struct Vecs<M: StorageMode = Rw> {
     /// Ages run on monotonic block time, the running maximum of block-header times, and a year is
     /// 365 days.
     unmoved: Box<Unmoved>,
+    /// A life table, not a count of the bitcoin that did stay that long: at old ages the two are far
+    /// apart, as little bitcoin is old enough yet. Every output counts by its bitcoin, miners'
+    /// rewards included, and again each time it moves. Over all blocks so far, one age range after
+    /// the other: of the bitcoin that entered a range, the part that got through it unspent. What is
+    /// still in a range counts there as half, the usual rule, as it is on average about halfway
+    /// through. Null until some bitcoin has stayed unspent that long. The part of today's bitcoin
+    /// unmoved for that long is another figure, such as `age_over_1y_supply_share`. Ages run on
+    /// monotonic block time, the running maximum of block-header times; a month is 30 days and a
+    /// year 365.
+    #[traversable(lead = "Still unspent after a given time: of 100 bitcoin received, change included, how many would stay unspent that long if each age were spent as often as it has been since 2009.")]
+    #[traversable(group = Readiness)]
+    unspent: Box<Unspent>,
     /// Realized HODL (RHODL) ratio: realized cap of the 1d–1w band divided by
     /// realized cap of the 1y–2y band (1y–18m plus 18m–2y), weighted by market
     /// age in fractional days since 2009-01-03 UTC. The young band's weight is elapsed

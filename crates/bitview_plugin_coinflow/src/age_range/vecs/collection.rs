@@ -19,7 +19,10 @@ pub struct RangeVecs<M: StorageMode = Rw> {
     /// Empirical daily spending hazard: cumulative transfer volume in BTC
     /// divided by cumulative coin days created in the range. It estimates the
     /// fraction of the range's supply spent per day; higher values indicate
-    /// faster turnover. Undefined (null) when cumulative coin days created is zero.
+    /// faster turnover, and it can pass 1 for coins under a day old. Undefined (null) when cumulative
+    /// coin days created is zero. For a day, a month or a year alone, ask `/api/series/compute` for
+    /// `age_1y_to_18m_transfer_volume / age_1y_to_18m_coindays_created` at that index, or with
+    /// `_sum_1y` after both names for the year up to each point.
     #[traversable(lead = "Spending rate: the part of the coins of an age that is spent per day, on average since the start.")]
     pub spending_rate: PerBlock<PerDay, State, M>,
     /// Estimated remaining-lifetime spending exposure, dimensionless. Integration starts at the

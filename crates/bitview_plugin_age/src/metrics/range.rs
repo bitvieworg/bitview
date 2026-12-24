@@ -39,7 +39,7 @@ pub struct RangeVecs<M: StorageMode = Rw> {
     #[traversable(group = Supply)]
     aged_out: LazyValuePerBlockCumulativeRolling,
     #[traversable(hidden)]
-    aged_out_sources:
+    pub(crate) aged_out_sources:
         SatsCents<PerBlockCumulativeRolling<Sats, M>, PerBlockCumulativeRolling<Cents, M>>,
     /// Coin days created in the range: its supply held for the block's
     /// duration, supply crossing into an older range counted in each range for its time there,
