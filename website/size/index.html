@@ -22,11 +22,11 @@
     <!-- (What the server writes for each address, the page's and each section's, from page-info.json.gz, which scripts/home.mjs writes from these and the page's headings.) -->
     <!-- page-info-head -->
     <title>Size · Bitview</title>
-    <meta name="description" content="How big is a bitcoin? One dot is $10. The rings around it grow, true to scale, to one bitcoin, then to all 21 million, and back down to the smallest piece." />
+    <meta name="description" content="How big is a bitcoin? See $10, $100 and $1,000 beside one, true to scale, then go through it, out to all 21 million and back down to the smallest piece." />
     <link rel="canonical" href="https://bitview.space/size/" />
     <meta property="og:url" content="https://bitview.space/size/" />
     <meta property="og:title" content="Size · Bitview" />
-    <meta property="og:description" content="How big is a bitcoin? One dot is $10. The rings around it grow, true to scale, to one bitcoin, then to all 21 million, and back down to the smallest piece." />
+    <meta property="og:description" content="How big is a bitcoin? See $10, $100 and $1,000 beside one, true to scale, then go through it, out to all 21 million and back down to the smallest piece." />
     <!-- /page-info-head -->
     <meta name="color-scheme" content="light dark" />
     <meta name="theme-color" media="(prefers-color-scheme: light)" content="#c3e6a0" />
@@ -37,7 +37,7 @@
     <meta property="og:image:width" content="1200" />
     <meta property="og:image:height" content="630" />
     <meta property="og:image:type" content="image/jpeg" />
-    <meta property="og:image:alt" content="Size: a dot for $10 inside a circle for $100 inside a circle for $1,000, each circle's area its amount" />
+    <meta property="og:image:alt" content="Three balls for $10, $100 and $1,000 standing on the edge of one bitcoin, all true to scale" />
     <meta name="twitter:card" content="summary_large_image" />
     <link rel="icon" type="image/svg+xml" href="/assets/favicon/favicon.svg" />
     <link rel="preload" href="/assets/fonts/Gabarito-800.size.woff2" as="font" type="font/woff2" crossorigin />
@@ -134,15 +134,9 @@
         --line: 2px; --gap: 8px; --edge: 16px; --part: 24px; --rest: 96px; --tap: 48px; --corner: 16px; --ring: 3px; --stroke: 2.6px;
         /* Line lengths */
         --short: 220px; --column: 330px; --broad: 480px; --page: 580px;
-        /* The first screen: what the title and the foot take, and what is left for the third circle. */
-        --pill: var(--tap); --now: calc(var(--lead) * 1.3 + var(--gap)); --rule: calc(var(--text) * 1.3 + var(--gap)); --foot: calc(80px + var(--rule));
-        --top: calc(var(--tap) + var(--title) * 1.04 + var(--gap) + var(--now) + var(--pill) + var(--edge));
-        --most: min(50vw - var(--edge), (100svh - var(--top) - var(--foot)) / 2);
-        /* (The next ring, ten times the amount, is 3.162 times as wide. Where it would run through the logo, the circle is smaller and the ring passes inside it.) */
-        --middle: calc((100svh + var(--top) - var(--foot)) / 2);
-        --inside: calc(hypot(50vw - 105px, var(--middle) - 38px) / 3.162);
-        --past: calc(hypot(50vw - 10px, var(--middle) - 8px) / 3.162);
-        --third: min(var(--most), var(--inside) + max(0, sign(var(--most) - var(--past))) * 100vw);
+        /* The first screen: one bitcoin's edge stands at --rise, and on it a ball for each of three amounts, all to scale. --r is the largest ball's radius, --many how many times wider one bitcoin is: size.js sets it from the price. */
+        --pill: var(--tap); --top: calc(var(--tap) + var(--title) * 1.04 + var(--gap) + var(--lead) * 1.3); --free: calc(100svh - var(--top));
+        --rise: calc(var(--top) + var(--free) * .44); --r: min(22.5vw, var(--free) * .19, 120px); --many: 6.95; --off: 5px;
         --quick: .15s;
         /* Colour: green while it is dollars, orange at one bitcoin, deep red at all of them, and nothing but the page beyond. */
         --dark-ink: #14200f; --light-ink: #ffffff; --deep: #350c07; --shade: #2a0805;
@@ -150,7 +144,7 @@
         --ground: #f4f6ef; --ink: #14200f;
         --dot: #0a4522; --hundred: #3fae58; --thousand: #7fca7b; --beyond: #c3e6a0; --green: var(--dot) var(--hundred) var(--thousand) var(--beyond);
         --orange: #ffd684 #ffbb48 #f7931a;
-        --other: #fff1cf;
+        --other: #c4560f;
         --sprout: #f1f7c4 #b9de6d #5ba84a #0a4522;
         --ember: #f7931a #dc620f #a93712 #5f1a10;
       }
@@ -158,19 +152,13 @@
         :root {
           --ground: #0d110d; --ink: #eef5e6;
           --dot: #a5f0a8; --hundred: #37a457; --thousand: #1f6a36; --beyond: #12301d;
-          --orange: #2e1f0c #8a4d0c #f7931a;
-          --other: #4a2405;
+          --orange: #5c3209 #d67a14 #f7931a;
+          --other: #000000;
           --sprout: #12301d #2c6b3a #5fb567 #a5f0a8;
         }
       }
-      /* (On a wide screen the price stands beside its button, and the rule beside its own.) */
-      @media (min-width: 600px) { :root { --now: 0px; --rule: 0px; } }
-      /* (A very small window: the foot leaves first, then the mark; the title, the circles and the price stay.) */
-      @media (max-height: 479px) { :root { --title: min(8.5vw, 28px); --pill: 36px; --foot: 12px; } #here, #first b + b { display: none !important; } }
-      @media (max-height: 520px) and (max-width: 599px) { :root { --rule: 0px; } #here p { display: none; } }
-      @media (max-height: 479px) { .price small { display: none; } }
-      @media (max-height: 479px) and (max-width: 559px) { :root { --now: 0px; } #answer { display: none; } }
-      @media (max-height: 210px) { :root { --title: min(8.5vw, 22px); --pill: 28px; --foot: 8px; --top: 68px; } body > .brand { display: none; } #one .head { top: 0; } #first b { display: none; } }
+      @media (max-height: 479px) { :root { --title: min(8.5vw, 28px); --pill: 36px; --rise: calc(var(--top) + var(--free) * .4); --top: calc(var(--tap) + var(--title) * 1.04); --r: min(22.5vw, var(--free) * .17); } #one .head p { display: none; } }
+      @media (max-height: 210px) { :root { --title: min(8.5vw, 22px); --top: 36px; } body > .brand, #next { display: none; } #one .head { top: 0; } }
 
       :root { color-scheme: light dark; background: var(--beyond); color: var(--ink); font: var(--plain) var(--text)/1.3 var(--face); font-variant-numeric: tabular-nums; -webkit-text-size-adjust: 100%; }
       * { box-sizing: border-box; margin: 0; }
@@ -209,20 +197,15 @@
       #one { min-height: 100svh; background: var(--beyond); }
 
       .head { position: absolute; z-index: 2; inset: var(--tap) var(--edge) auto; text-align: center; pointer-events: none; }
-      .head .pill { pointer-events: auto; }
-      .head .price { display: flex; flex-wrap: wrap; justify-content: center; align-items: center; gap: var(--gap) var(--edge); margin-top: var(--gap); } .head .price p { margin: 0; white-space: nowrap; font-size: min(var(--lead), 5vw / var(--grow)); line-height: 1.3; } .head .price p:not(#now) { white-space: normal; text-wrap: balance; } /* (why there is no price: the server’s words can be long) */
-      .price small { margin-left: calc(var(--gap) / 2); font-size: min(var(--small), 3.6vw / var(--grow)); }
-      .head p { margin-top: var(--gap); font-size: var(--lead); font-weight: var(--plain); text-wrap: balance; }
+      .head p { margin-top: var(--gap); font-size: calc(var(--lead) / var(--grow)); font-weight: var(--plain); text-wrap: balance; }
 
-      #first { position: absolute; z-index: 1; left: calc(50% - var(--third)); top: calc(var(--middle) - var(--third)); width: calc(2 * var(--third)); aspect-ratio: 1; pointer-events: none; font-size: calc(clamp(var(--mark), var(--third) * .1, var(--lead)) / var(--grow)); line-height: 1; }
-      #first svg { display: block; width: 100%; height: 100%; }
-      #first b { position: absolute; left: 50%; translate: -50% -50%; }
-      #first b:nth-of-type(1) { top: 94%; } #first b:nth-of-type(2) { top: 61%; } #first b:nth-of-type(3) { top: 50%; font-size: 80%; }
-      #first circle:nth-of-type(1) { fill: var(--thousand); } #first circle:nth-of-type(2) { fill: var(--hundred); } #first circle:nth-of-type(3) { fill: var(--dot); }
-      #first b { color: var(--dark-ink); } #first b:nth-of-type(3) { color: var(--light-ink); }
-      @media (prefers-color-scheme: dark) {
-        #first b:nth-of-type(1) { color: var(--light-ink); } #first b:nth-of-type(3) { color: var(--dark-ink); }
-      }
+      #first { position: absolute; z-index: 1; inset: 0; pointer-events: none; font-weight: var(--fat); font-size: calc(clamp(var(--mark), var(--r) * .22, var(--name)) / var(--grow)); line-height: 1; }
+      #first i { --size: calc(2 * var(--q) * var(--r)); position: absolute; display: grid; place-items: center; font-style: normal; width: var(--size); height: var(--size); border-radius: 50%; translate: -50% -100%;
+        left: calc(50% + var(--x) * var(--r)); top: calc(var(--rise) - var(--off) + var(--many) * (1 - cos(asin(var(--x) / var(--many)))) * var(--r)); }
+      #first i:nth-of-type(1) { --x: -1.766; --q: .1; background: var(--dot); } #first i:nth-of-type(2) { --x: -.9; --q: .3162; background: var(--hundred); } #first i:nth-of-type(3) { --x: .866; --q: 1; background: var(--thousand); }
+      #first i:not(:nth-of-type(3)) b { position: absolute; bottom: calc(100% + var(--gap)); }
+      /* (One bitcoin until its rings are drawn over it.) */
+      #whole { position: absolute; left: 50%; top: var(--rise); translate: -50% 0; width: calc(2 * var(--many) * var(--r)); aspect-ratio: 1; border-radius: 50%; background: #f7931a; } #one:has(> svg) #whole { visibility: hidden; }
 
       /* Words stand on the drawing, below the point they belong to. */
       .word { position: absolute; left: 0; top: 0; width: min(var(--column) * var(--grow), 100vw - 2 * var(--edge)); translate: -50% 0; text-align: center; pointer-events: none; text-wrap: balance; }
@@ -242,9 +225,11 @@
       .mine { opacity: .5; } /* (quieter than the page's own rings: it may cross their words) */
       .chip b { display: block; font-size: var(--name); line-height: 1.15; }
 
-      /* It belongs to the first screen and leaves with it: whoever scrolls knows how. */
-      #here { position: absolute; z-index: 2; inset: calc(100svh - var(--foot) + var(--edge)) var(--edge) auto; display: flex; flex-wrap: wrap; justify-content: center; align-items: center; gap: var(--gap) var(--edge); text-align: center; pointer-events: none; }
-      #next { pointer-events: auto; background: var(--ink); color: var(--ground); }
+      #here { position: absolute; z-index: 2; inset: var(--rise) var(--edge) auto; height: calc(100svh - var(--rise)); display: grid; align-content: space-evenly; justify-items: center; text-align: center; pointer-events: none; color: var(--dark-ink); font-size: calc(var(--name) / var(--grow)); font-weight: var(--fat); line-height: 1; }
+      #now { display: block; margin-top: 4px; font-size: calc(min(14.5vw, 88px, var(--free) * .15) / var(--grow)); letter-spacing: var(--tighter); }
+      #here .pill { pointer-events: auto; } .price .pill { display: flex; width: fit-content; margin: var(--edge) auto 0; background: color-mix(in srgb, currentcolor 20%, transparent); }
+      #next { font-size: calc(min(var(--lead), 5vw) / var(--grow)); background: var(--dark-ink); color: var(--light-ink); }
+      #answer { position: absolute; z-index: 2; left: 50%; bottom: 80px; translate: -50% 0; white-space: nowrap; background: var(--ink); color: var(--ground); } #one:not(:has(> svg)) #answer { visibility: hidden; } /* (its place, under the circle, is only there once the rings are drawn) */
 
       /* ---- One circle, whole, with a title: the pictures between the walks. ---- */
       #near { color: var(--dark-ink); }
@@ -309,19 +294,17 @@
         #part .brand { top: 0; } #ask { grid-column: 1 / 3; } #piece { grid-area: 2 / 1; max-height: calc(100svh - var(--title) - 3 * var(--edge)); } .work { grid-area: 2 / 2; align-content: center; }
       }
 
-      /* ---- Its share card (scripts/home.mjs sets data-card): the page's name over its question at the left, the first three circles at the right. ---- */
+      /* ---- Its share card (scripts/home.mjs sets data-card): the page’s name over its question at the left, the first screen’s picture at the right. ---- */
       [data-card] {
         --card: own; --card-dated: yes;
-        --third: 290px; --middle: 50svh;
+        --r: 118px; --rise: 330px;
         main { width: 1690px; }
-        .brand, #here, #answer, .price small, .walk > svg [fill="none"] { display: none; } /* (the rings further out would run through its words) */
+        .brand, #next, #answer, .walk > svg [fill="none"] { display: none; } /* (no single ring drawn out through the picture) */
         #one .head { inset: 96px auto auto 60px; width: 440px; text-align: left; }
         h1 { font-size: 60px; }
         h1::before { content: "Size"; display: block; margin-bottom: 16px; font-size: 120px; line-height: 1; }
-        .head .price { justify-content: start; margin-top: 24px; }
-        .head .price p { font-size: 36px; }
-        #first { font-size: 40px; }
-        #first b:nth-of-type(1) { top: 90%; }
+        .head p { margin-top: 24px; font-size: 32px; }
+        #first { font-size: 36px; } #here { height: 180px; font-size: 40px; } #now { font-size: 96px; } /* (clear of the lower left, where X lays its title) */
       }
     </style>
     <!-- place -->
@@ -461,13 +444,11 @@
   <div id="short"></div>
   <main>
     <section class="walk" id="one">
-      <div class="head">
-        <h1>How big is a bitcoin?</h1>
-        <div class="price"><p id="now">One is <i class="wait"></i></p><button class="pill" id="answer">Try another amount<svg viewBox="0 0 12 12" aria-hidden="true"><path d="M2 4l4 4 4-4" /></svg></button></div>
-      </div>
-      <aside id="here"><p>Each circle’s area is its amount</p><button class="pill" id="next">Go down to one bitcoin<svg viewBox="0 0 12 12" aria-hidden="true"><path d="M6 1v10M2 7l4 4 4-4" /></svg></button></aside>
-      <!-- The first three circles are the page's own, so they stand before any script or number: each is ten times the one in it, whatever the price. -->
-      <div id="first"><svg viewBox="-100 -100 200 200" aria-hidden="true"><circle r="100" /><circle r="31.623" /><circle r="10" /></svg><b>$1,000</b><b>$100</b><b>$10</b></div>
+      <div class="head"><h1>How big is a bitcoin?</h1><p>Drawn true to scale</p></div>
+      <!-- The first screen is the page's own, so it stands before any script or number: each ball is ten times the one before it, whatever the price. -->
+      <div id="first"><div id="whole"></div><i><b>$10</b></i><i><b>$100</b></i><i><b>$1,000</b></i></div>
+      <div id="here"><div class="price">One bitcoin today<b id="now"><i class="wait"></i></b></div><button class="pill" id="next">See the rest of the circle<svg viewBox="0 0 12 12" aria-hidden="true"><path d="M6 1v10M2 7l4 4 4-4" /></svg></button></div>
+      <button class="pill" id="answer">Try another amount<svg viewBox="0 0 12 12" aria-hidden="true"><path d="M2 4l4 4 4-4" /></svg></button>
     </section>
     <!-- (Each part's heading and first words, for its own address and for who reads without the drawing: size.js writes the day's over them.) -->
     <div class="walk" id="near" hidden>

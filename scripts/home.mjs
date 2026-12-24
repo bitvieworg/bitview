@@ -786,7 +786,7 @@ const PICTURES = {
   globe: { url: "/globe/", hide: "scene", cover: [620, 18, 820, 512], banner: [474, 18, 966, 450] },
   trail: { url: "/trail/", hide: "scene", cover: [230, 130, 960, 600], banner: [60, 80, 1360, 640] },
   vintages: { url: "/vintages/", screen: [1440, 696], cover: [474, 48, 966, 604], banner: [474, 48, 966, 387], figures: true },
-  size: { url: "/size/", cover: [200, 172, 1040, 650], banner: [43, 172, 1397, 650] },
+  size: { url: "/size/", blank: "#here", cover: [200, 172, 1040, 650], banner: [43, 172, 1397, 650] },
   hourglass: { url: "/hourglass/", cover: [134, 20, 1120, 700], banner: [0, 68, 1440, 650], figures: true },
   stack: { url: "/stack/", cover: [192, 336, 640, 400], banner: [192, 341, 648, 300] },
   pendulum: { url: "/pendulum/", cover: [130, 60, 1088, 680], figures: true },

@@ -21,21 +21,24 @@ const paint = () => {
 let bands = [];
 export let look = /** @type {ReturnType<typeof paint>} */ ({});
 export let first = 0; // the first dot's amount
+export let each = 0; // what each ring of one bitcoin holds
 export function compose() {
   const { price, now, made } = known, p = look = paint(), mined = now?.circulating_supply ?? ALL;
   const years = made ? byYear(made) : Array.from({ length: Math.ceil(mined / COIN / 1e6) }, (_, i) => Math.min(mined, (i + 1) * 1e6 * COIN));
   // $10, unless that would put one bitcoin on the first screen or ten screens away.
   first = price ? (price < 5000 ? 1 : price < 500_000 ? 10 : 100) * (COIN / price) : COIN / 5000;
   const seeds = [1, 5, 15, 40, 80, 150, 300, 550, ...Array.from({ length: 60 }, (_, i) => 1000 * (i + 1))].filter((n) => n < first * 0.97), { sprout, ember: EMBER } = p;
-  // Tenfold from the dot to the green's edge, then a ring for each thousand dollars or so, every other one a little aside so each can be seen.
-  const step = price ? [20, 50, 100, 200, 500, 1000, 2000, 5000, 10_000, 20_000, 50_000].map((d) => d * (COIN / price)).find((v) => COIN / v < 60) ?? COIN / 50 : COIN / 50, count = Math.ceil(COIN / step - 1e-9), tens = [1, 10, 100, 1000].filter((k) => first * k < COIN);
+  // Tenfold from the dot to the largest ball of the first screen, then rings that hold as much as that ball, every other one a little aside so each can be seen.
+  const tens = [1, 10, 100];
+  each = [1, 2, 5, 10].map((k) => k * 100 * first).find((v) => COIN / v < 130) ?? COIN / 100;
+  const count = Math.ceil(COIN / each - 1e-9);
   const EDGES = [2, 3, 4, 5, 6, 7, 8, 9, 10, 25, 50, 100, 200, 300, 500, 750, ...Array.from({ length: 19 }, (_, i) => 1000 + 500 * i)];
   bands = [
     ...seeds.map((to, i) => ({ to, fill: i ? ramp(sprout, i / seeds.length) : inkOn(ramp(sprout, 1 / seeds.length)), seed: true })),
     ...tens.map((k, i) => ({ to: first * k, fill: p.green[i] })),
     ...Array.from({ length: count }, (_, i) => {
       const t = i / (count - 1), fill = ramp(p.orange, t);
-      return { to: Math.min(COIN, step * (i + 1)), fill: i % 2 || i === count - 1 ? fill : mix(fill, t < 0.5 ? EMBER[0] : p.other, 0.13) };
+      return { to: Math.min(COIN, each * (i + 1)), fill: i % 2 || i === count - 1 ? fill : mix(fill, p.other, 0.08) };
     }).filter((b) => b.to > first * /** @type {number} */ (tens.at(-1))),
     ...EDGES.map((n, i) => ({ to: n * COIN, fill: mix(ramp(EMBER, 0.2 + (0.26 * i) / EDGES.length), i % 2 ? EMBER[3] : EMBER[0], n > 10 ? 0.07 : 0.1) })),
     // From here on a ring is a year's coins. Its colour steps down with each halving, nearly every four years.
