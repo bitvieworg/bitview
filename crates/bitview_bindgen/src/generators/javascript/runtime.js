@@ -303,10 +303,7 @@ function _endpoint(client, name, index) {
   /** @type {DateSeriesEndpoint<T>} */
   const endpoint = {
     ...rangeBuilder({}),
-    get(idx) {
-      if (idx instanceof Date) idx = dateToIndex(index, idx);
-      return rangeBuilder({ start: idx, limit: 1 });
-    },
+    get(at) { return rangeBuilder({ start: at instanceof Date ? dateToIndex(index, at) : at, limit: 1 }); },
     slice(start, end) { return rangeBuilder({ start, end }); },
     first(n) { return rangeBuilder({ end: n }); },
     last(n) { return rangeBuilder(n === 0 ? { end: 0 } : { start: -n }); },
@@ -421,10 +418,10 @@ class BitviewClientBase {
    */
   _memSet(key, etag, value) {
     if (!this._memCacheMax) return;
-    if (this._memCache.has(key)) this._memCache.delete(key);
-    else if (this._memCache.size >= this._memCacheMax) {
-      const oldest = this._memCache.keys().next().value;
-      if (oldest !== undefined) this._memCache.delete(oldest);
+    this._memCache.delete(key);
+    for (const oldest of this._memCache.keys()) {
+      if (this._memCache.size < this._memCacheMax) break;
+      this._memCache.delete(oldest);
     }
     this._memCache.set(key, { etag, value: _deepFreeze(value) });
   }
@@ -707,8 +704,8 @@ class BitviewClientBase {
    */
   async _fetchSeriesData(path, arg, options) {
     const requestOptions = typeof arg === 'function'
-      ? { ...(options ?? {}), onValue: arg }
-      : { ...(arg ?? {}), ...(options ?? {}) };
+      ? { ...options, onValue: arg }
+      : { ...arg, ...options };
     const onValue = requestOptions.onValue;
     const wrappedOnValue = onValue ? (/** @type {SeriesData<T>} */ raw) => onValue(_wrapSeriesData(raw)) : undefined;
     const raw = await this._getSeriesJson(path, { ...requestOptions, onValue: wrappedOnValue });
