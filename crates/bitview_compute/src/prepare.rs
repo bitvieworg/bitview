@@ -83,6 +83,14 @@ pub fn write_chunks(range: Range<usize>) -> impl Iterator<Item = Range<usize>> {
     })
 }
 
+/// Room for `len` values, and a 64th more, in a list with one for each block: some three months of
+/// blocks. A list filled to exactly its length takes twice its room at the next block.
+pub fn reserve_blocks<T>(list: &mut Vec<T>, len: usize) {
+    if list.capacity() < len {
+        list.reserve_exact(len + len / 64 - list.len());
+    }
+}
+
 /// Where the protected tail of an update over `range` starts: its last [`UNDO_DEPTH`] blocks,
 /// written with undo: a reorg removing at most that many rolls back to at or before its start,
 /// however long the update was.

@@ -1,4 +1,5 @@
 use bitview_cohort::{AGE_RANGE_COUNT, AgeAggregateId, AgeRangeId};
+use bitview_compute::reserve_blocks;
 use bitview_primitives::CentsCompact;
 use bitview_error::{Error, Result};
 use bitview_primitives::Cents;
@@ -110,6 +111,7 @@ impl AgeIndex {
         if new.iter().any(|price| price.is_nan()) {
             return Err(Error::NotFound("invalid age-index price history".into()));
         }
+        reserve_blocks(&mut self.prices, prices.len());
         self.prices
             .extend(new.iter().map(|&price| BucketedPrice::from(CentsCompact::from(price))));
         self.held.reserve(self.prices.len());

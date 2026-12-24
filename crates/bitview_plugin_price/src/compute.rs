@@ -1,6 +1,8 @@
 use std::sync::Arc;
 
-use bitview_compute::{WRITE_INTERVAL, prepare_computed, write_chunks, write_locked};
+use bitview_compute::{
+    WRITE_INTERVAL, prepare_computed, reserve_blocks, write_chunks, write_locked,
+};
 use bitview_plugin::{ComputePlugin, UpdateContext, compute_items};
 use bitview_primitives::Float64;
 use bitview_vecs::first_price_height;
@@ -32,6 +34,7 @@ impl Vecs {
         .into_iter()
         .sum();
         let total_heights = mappings.timestamp.monotonic.len();
+        reserve_blocks(&mut self.by_height, total_heights);
         if first_price_height().is_none() {
             // No BTC/USD history on this chain: one missing price per block keeps dependents
             // aligned to heights without inventing prices. The oracle never runs here.

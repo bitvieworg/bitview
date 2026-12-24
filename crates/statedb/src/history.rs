@@ -208,7 +208,9 @@ impl History {
         let (columns, older, newer) = thread::scope(|scope| {
             let older = scope.spawn(|| Changes::read(first..middle, end, spends, created));
             let newer = scope.spawn(|| Changes::read(middle..last, end, spends, created));
-            let columns = base.map_or_else(|| Ok(Default::default()), |base| base.columns(end));
+            // With room for some three months of blocks: a full state takes twice its room at the next.
+            let room = end + end / 64;
+            let columns = base.map_or_else(|| Ok(Default::default()), |base| base.columns(room));
             (columns, older.join().unwrap(), newer.join().unwrap())
         });
         let ((mut sats, mut counts), older, newer) = (columns?, older?, newer?);

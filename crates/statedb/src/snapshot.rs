@@ -148,7 +148,7 @@ impl Snapshot {
     /// The sats and counts of its origins, with room for `len` of them.
     pub fn columns(&self, len: usize) -> Result<(Vec<u64>, Vec<u32>)> {
         let (file, offset, bytes, end) = match &self.body {
-            Body::Live(state) => return Ok((state.sats().to_vec(), state.counts().to_vec())),
+            Body::Live(state) => return Ok(state.grown(len.max(self.len)).into_columns()),
             Body::Packed { file, offset, bytes, sats } => (file, *offset, *bytes, *sats),
         };
         let room = len.max(self.len);

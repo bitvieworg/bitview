@@ -8,7 +8,7 @@ use std::mem;
 use bitview_cohort::{
     AGE_RANGE_COUNT, Age, AgeRangeId, age_boundary_positions, for_each_age_crossing,
 };
-use bitview_compute::{Inputs, WRITE_INTERVAL};
+use bitview_compute::{Inputs, WRITE_INTERVAL, reserve_blocks};
 use bitview_primitives::CentsCompact;
 use bitview_error::{Error, Result};
 use bitview_primitives::{Cents, Height, Timestamp, Version};
@@ -64,6 +64,7 @@ impl PriceOrder {
     /// Takes in the origins it lacks: `prices` is every origin's, by height.
     fn extend(&mut self, prices: &[Cents]) {
         let known = self.0.len();
+        reserve_blocks(&mut self.0, prices.len());
         self.0.extend(
             (prices.iter().enumerate().skip(known))
                 .map(|(origin, &price)| (CentsCompact::from(price), origin as u32)),
