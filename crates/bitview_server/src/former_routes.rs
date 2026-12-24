@@ -1,6 +1,7 @@
-//! What `/api/metric`, `/api/metrics` and `/api/vecs`, gone since v0.13.0, are now. Programs written for them asked
-//! 10,202 times on 22 December 2026: where a route of today gives the answer in the form the old one had, the old
-//! address answers it as a [`RouteAlias`]; where the form differs, the 404 names the request to make instead.
+//! What `/api/metric`, `/api/metrics`, `/api/vecs` and `/api/mempool/price`, gone since v0.13.0, are now. Programs
+//! written for them asked over 12,000 times a day in December 2026: where a route of today gives the answer in the form
+//! the old one had, the old address answers it as a [`RouteAlias`]; where the form differs, the 404 names the request to
+//! make instead.
 
 use axum::http::Uri;
 
@@ -11,6 +12,7 @@ pub const ROUTE_ALIASES: &[RouteAlias] = &[
     RouteAlias { earlier: "/api/metrics/{*rest}", current: same_answer },
     RouteAlias { earlier: "/api/metric/{*rest}", current: same_answer },
     RouteAlias { earlier: "/api/vecs/{*rest}", current: same_answer },
+    RouteAlias { earlier: "/api/mempool/price", current: same_answer },
 ];
 
 fn same_answer(uri: &Uri) -> Option<String> {
@@ -47,6 +49,7 @@ fn today(uri: &Uri) -> Option<(String, bool)> {
         (format!("/api/series/{series}/{index}/data"), csv || !one_row)
     };
     let (route, same_form) = match uri.path().strip_prefix("/api/")?.split('/').collect::<Vec<_>>()[..] {
+        ["mempool", "price"] => ("/api/oracle/price".to_owned(), true),
         ["metrics"] => ("/api/series".to_owned(), true),
         ["metrics", route @ ("count" | "list" | "search")] => (format!("/api/series/{route}"), true),
         ["metrics", "indexes"] => ("/api/series/indexes".to_owned(), false),
