@@ -251,16 +251,4 @@ export function start(worker, early) {
   };
   const took = (/** @type {Event} */ event) => (event instanceof MessageEvent ? take[event.data.type](event.data) : fail(/** @type {ErrorEvent} */ (event).message || "its worker couldn't start"));
   (worker.onmessage = worker.onerror = took), early.forEach(took);
-
-  // (Turned or folded, the page keeps what is being read under the reader's eyes, a third of the way down the window: a
-  // screen of its own whole, else the row, the paragraph or the picture there, as a list in one column can stand in two.)
-  // (Turned again before the reader scrolls, it is still that: the scroll a turn makes holds nothing new.)
-  let width = innerWidth, put = NaN, held = /** @type {{ part: Element, share: number } | null} */ (null);
-  addEventListener("scroll", () => {
-    const there = innerWidth === width && scrollY !== put && document.elementFromPoint(innerWidth / 4, innerHeight / 3), part = there && (there.closest(".hero, .field") ?? there.closest("li, p, h2, figure, main > *"));
-    if (!part) return;
-    const r = part.getBoundingClientRect();
-    held = { part, share: (innerHeight / 3 - r.top) / r.height };
-  }, { passive: true });
-  addEventListener("resize", () => { if (innerWidth === width) return; width = innerWidth; if (held) { const r = held.part.getBoundingClientRect(); scrollTo(0, r.top + scrollY + held.share * r.height - innerHeight / 3), (put = scrollY); } });
 }

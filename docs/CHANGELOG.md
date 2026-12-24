@@ -141,6 +141,8 @@ All notable changes to Bitview will be documented in this file.
   about, under a short name such as “Adjustments”.
 - Self-host and the READMEs say the build needs its 16 GB of memory too: on a 4-core Linux machine it took half an hour and
   nearly 13 GB. Self-host gives the command that lets your own user read the files of a Bitcoin Core run by another.
+- A phone turned on its side and back shows the paragraph that was being read, on every page. On long pages it could land
+  on another section, and the address then named that one.
 
 ### API
 

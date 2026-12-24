@@ -184,28 +184,67 @@
         const addressed = () => names.find((name) => location.pathname === base + name + "/"), named = () => point ?? addressed();
         const entryKey = () => (!keyInState && nav.currentEntry?.key) || history.state?.placeKey || (history.replaceState({ ...history.state, placeKey: newKey() }, ""), history.state.placeKey);
         // (The entry last arrived at, not the one current when hidden: WebKit hides a page a Back leaves with the next one current.)
-        let key = entryKey(), heldAt, holding, quiet;
+        let key = entryKey(), heldAt, holding, placed, quiet, width;
         const kept = () => { const n = store ? store.getItem("place " + key) : history.state?.place; return n == null ? undefined : +n; };
         const keep = (top) => (store ? store.setItem("place " + key, top) : history.state?.place === top || history.replaceState({ ...history.state, place: top }, ""));
         const target = () => document.querySelector(":target") ?? (named() && document.getElementById(named()));
-        const aim = () => (heldAt === undefined ? target()?.scrollIntoView({ behavior: "instant" }) : scrollTo({ top: heldAt, behavior: "instant" }));
-        const release = () => { holding?.abort(); holding = undefined; sized.disconnect(); clearTimeout(quiet); };
-        // (Let go once built and a second at its place with no change of size, or 30 s short of it: a read that's slow.)
-        const settle = () => { clearTimeout(quiet); quiet = setTimeout(() => (building() ? settle() : release()), heldAt === undefined || Math.abs(scrollY - heldAt) < 1 ? 1000 : 30_000); };
-        const sized = new ResizeObserver(() => (aim(), settle()));
+        // What is read, by entry: the part a third of the way down the window, how far into it, and all it lies in, for a part
+        // a turn hides or draws anew. (Marked at each scroll, 0.1 ms at most: Safari ends a script's scroll with no scrollend.)
+        const reads = new Map(), turning = () => holding && typeof heldAt === "object";
+        const mark = () => {
+          const last = reads.get(key), line = innerHeight / 3, path = [];
+          // (Not what a turn holds, nor a place the page is still too short for; a mark that still says here stays, so
+          // that turning back is exact.)
+          if (turning() || (holding && heldAt !== undefined && Math.abs(scrollY - heldAt) >= 1) || (last && Math.abs(topOf(last) - scrollY) < 1)) return;
+          // (The top of the page stays its top.)
+          if (scrollY < 1) return reads.set(key, { path: [{ part: root, into: 0, below: 1 }], width, line });
+          let part = document.elementFromPoint(width / 2, line);
+          part = part?.closest("svg") ?? part;
+          // (Between two parts, the next one down.)
+          for (let next = part; next; next = part.localName !== "svg" && [...part.children].find((child) => { const { bottom, height } = child.getBoundingClientRect(); return height && bottom > line; })) part = next;
+          // (Not a part that sticks, or one in it: its box stays as the page scrolls, and says nothing of the place.)
+          for (let n = part; n; n = n.parentElement) /sticky|fixed/.test(getComputedStyle(n).position) && (part = n.parentElement);
+          for (; part; part = part.parentElement) {
+            const box = part.getBoundingClientRect(), into = Math.min(1, Math.max(0, (line - box.top) / box.height)) || 0;
+            path.push({ part, into, below: (line - box.top - into * box.height) / line });
+          }
+          reads.set(key, { path, width, line });
+        };
+        const topOf = (read) => {
+          // (At the width it was marked at, to the pixel: Safari's bars come and go, and a third with them.)
+          const line = width === read.width ? read.line : innerHeight / 3;
+          const { part, into, below } = read.path.find(({ part }) => part.getClientRects().length), box = part.getBoundingClientRect();
+          return scrollY + box.top + into * box.height + (below - 1) * line;
+        };
+        const heldTop = () => (typeof heldAt === "object" ? topOf(heldAt) : heldAt);
+        const aim = () => { heldAt === undefined ? target()?.scrollIntoView({ behavior: "instant" }) : scrollTo({ top: heldTop(), behavior: "instant" }); placed = scrollY; };
+        const release = () => { holding?.abort(); holding = undefined; clearTimeout(quiet); };
+        // (Let go once built and a second at its place with no change of size, or 30 s short of it: a read that's slow. A
+        // turn that holds the page up for that second can have a scroll of its own still to tell: put right first.)
+        const settle = () => { clearTimeout(quiet); quiet = setTimeout(() => (building() ? settle() : turning() && scrollY !== placed ? put() : release()), typeof heldAt !== "number" || Math.abs(scrollY - heldAt) < 1 ? 1000 : 30_000); };
+        const put = () => (aim(), settle());
         const hold = (at) => {
           release();
           heldAt = at;
           if (at === undefined && !location.hash && !named()) return;
           holding = new AbortController();
           for (const type of ["wheel", "touchstart", "keydown", "pointerdown"]) addEventListener(type, release, { passive: true, signal: holding.signal });
-          sized.observe(root);
+        };
+        // A new width: what is read is held. (Asked at each event, as any can be the first at it, and of the width laid out:
+        // innerWidth is for a moment another as a phone turns.)
+        const turned = () => {
+          if (root.clientWidth === width) return;
+          width = root.clientWidth;
+          if (reads.has(key)) hold(reads.get(key));
         };
         // (A link to the address the page has, or to the section it names already, replaces its entry and keeps its key and
         // state: the place kept is the replaced one's.)
         const forget = () => (store ? store.removeItem("place " + key) : history.replaceState({ ...history.state, place: undefined }, ""));
         if (nav?.activation?.navigationType === "replace") forget();
         hold(kept());
+        new ResizeObserver(() => { turned(); holding && put(); mark(); }).observe(root);
+        // (Safari's own scrolls as it turns are put right as they come.)
+        addEventListener("scroll", () => { turned(); turning() && Math.abs(heldTop() - scrollY) >= 1 ? aim() : mark(); }, { passive: true });
         // An entry arrived at, by a step or a link of the page's own (popstate is fired for both): its place, else its section,
         // else its top (nothing kept: it was never scrolled). Held while the page builds; else put back once, in the frame after
         // its listeners drew it, as the browser would, so a page's own frame after that still wins (choice.js).
@@ -215,13 +254,13 @@
           point = undefined;
           key = entryKey();
           if (key === left) forget();
-          const at = kept() ?? (location.hash || addressed() ? undefined : 0);
-          if (building()) return hold(at);
-          heldAt = at;
-          requestAnimationFrame(aim);
+          // (Turned since it was left, and its view still in the page: what was read there says where it is now.)
+          const was = reads.get(key), at = was && was.width !== width && was.path[0].part.isConnected ? was : kept() ?? (location.hash || addressed() ? undefined : 0);
+          building() ? hold(at) : (heldAt = at);
+          requestAnimationFrame(() => (holding ? put() : aim()));
         });
         // (Shown again from the back-forward cache: held too, so the scroll end iOS fires then, reading 0 for a moment, keeps nothing.)
-        addEventListener("pageshow", (event) => event.persisted && hold(kept()));
+        addEventListener("pageshow", (event) => event.persisted && ((width = root.clientWidth), hold(reads.get(key) ?? kept()), put()));
         // (Not while it holds: what it holds is the place. Nor hidden while it builds: WebKit hides it after failing its cancelled
         // reads; nor, storage refused, into the next entry's state, current in WebKit's hide above.)
         // The address follows the section read, as a scroll ends: the first whose top sits at its scroll-margin-top (within
@@ -245,7 +284,7 @@
           }
           if (at !== location.pathname) history.replaceState(history.state, "", at + location.search);
         };
-        addEventListener("scrollend", () => holding || (keep(scrollY), names.length && follow()));
+        addEventListener("scrollend", () => { turned(); holding || (keep(scrollY), names.length && follow()); });
         document.addEventListener("visibilitychange", () => document.hidden && !holding && !building() && (store || history.state?.placeKey === key) && keep(scrollY));
         // A link to one of the page's sections, or to the page, from the page: a step within it, as a hash link's was, with
         // no load; to the address it has, no step. A link to a point in it that's no section (#id) is the browser's, its
@@ -273,6 +312,7 @@
             history[replace ? "replaceState" : "pushState"]({ ...(replace && history.state), ...state, ...(keyInState && !replace && { placeKey: newKey() }), ...(!store && { place: top }) }, "", url);
             key = entryKey();
             store?.setItem("place " + key, top);
+            mark();
           },
           // A step Back to a view the page draws again, called from its popstate listener: the page is building again, held at
           // the entry's place as on a first build until the page takes data-drawing off. The place, 0 for an entry never
@@ -280,7 +320,7 @@
           back() {
             hold(heldAt);
             if (heldAt !== undefined) root.setAttribute("data-drawing", "");
-            return heldAt;
+            return heldTop();
           },
         };
       }
