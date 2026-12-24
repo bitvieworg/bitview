@@ -223,7 +223,7 @@
         justify-content: flex-end;
         min-height: 76px;
       } /* three lines, or two with the dates over them while a finger slides */
-      @media (min-aspect-ratio: 115/100) and (min-height: 421px) {
+      @media (min-aspect-ratio: 115/100) and (min-height: 471px) {
         .words {
           right: auto;
           align-items: start;
@@ -233,7 +233,8 @@
           font-size: max(23px, 1.7vw);
         }
       }
-      @media (max-height: 420px) {
+      /* A short screen. 470 and not 420: a big iPhone on its side is 376 high with Safari's bar and 440 without, and no device's two heights lie either side of 470. */
+      @media (max-height: 470px) {
         .of,
         .brand {
           display: none;
