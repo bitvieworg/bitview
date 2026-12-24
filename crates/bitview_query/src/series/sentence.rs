@@ -249,7 +249,7 @@ impl Figure {
     /// taken over ends at that block, whatever the row.
     fn write_when(&self, f: &mut Formatter<'_>) -> fmt::Result {
         let block = grouped(self.height);
-        let block_day = self.time.map(|time| day(time.into()));
+        let block_day = self.time.map(day);
         let over = match self.window {
             Some(Window::Days(1)) => Some("over the 24 hours to".into()),
             Some(Window::Days(days)) => Some(format!("over the {} days to", grouped(days))),
@@ -310,8 +310,13 @@ pub(super) fn is_within_a_day(index: Index) -> bool {
 }
 
 /// `22 December 2026`.
-pub(super) fn day(time: JiffTimestamp) -> String {
-    time.strftime("%-d %B %Y").to_string()
+pub fn day(time: impl Into<JiffTimestamp>) -> String {
+    time.into().strftime("%-d %B %Y").to_string()
+}
+
+/// `22 December 2026, 14:05 UTC`.
+pub fn minute(time: impl Into<JiffTimestamp>) -> String {
+    time.into().strftime("%-d %B %Y, %H:%M UTC").to_string()
 }
 
 /// A value of `value_type` as a sentence writes it, and whether that says what the number measures: the unit's own words
@@ -319,13 +324,12 @@ pub(super) fn day(time: JiffTimestamp) -> String {
 pub(super) fn worded(value: &Value, value_type: &str) -> (String, bool) {
     let written = match (value_type, value) {
         ("Date", Value::String(date)) => {
-            date.parse::<Date>().map_or_else(|_| date.clone(), |date| day(Timestamp::from(date).into()))
+            date.parse::<Date>().map_or_else(|_| date.clone(), |date| day(Timestamp::from(date)))
         }
         ("Timestamp", Value::Number(seconds)) => seconds
             .as_u64()
             .and_then(|seconds| u32::try_from(seconds).ok())
-            .map(|seconds| JiffTimestamp::from(Timestamp::new(seconds)))
-            .map_or_else(|| seconds.to_string(), |time| format!("{}, {} UTC", day(time), time.strftime("%H:%M"))),
+            .map_or_else(|| seconds.to_string(), |seconds| minute(Timestamp::new(seconds))),
         ("Hashrate", Value::Number(rate)) => hashrate(rate.as_f64().unwrap_or_default()),
         ("OHLCDollars", Value::Array(prices)) => {
             let [open, high, low, close] = prices.as_slice() else {

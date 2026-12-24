@@ -31,7 +31,7 @@ pub use publication_cache::PublicationCache;
 pub use query::Query;
 pub use representation_id::RepresentationId;
 #[cfg(feature = "full-api")]
-pub use series::{Figure, grouped, is_plain};
+pub use series::{Figure, day, grouped, is_plain, minute};
 pub use series::{
     FormerIs, FormerSeries, Formula, ResolvedQuery, Series, SeriesAnchor, SeriesEntry, SeriesRead, SeriesRegistry,
     SharedSeries, WeightLimit, row_key, row_key_name, row_key_weight,

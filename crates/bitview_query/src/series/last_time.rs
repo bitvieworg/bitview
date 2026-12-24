@@ -91,7 +91,7 @@ fn date(row: usize) -> Date {
 }
 
 fn in_words(date: Date) -> String {
-    day(Timestamp::from(date).into())
+    day(Timestamp::from(date))
 }
 
 impl Query {

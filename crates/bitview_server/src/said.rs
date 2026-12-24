@@ -5,9 +5,8 @@
 use std::time::{Duration, Instant};
 
 use bitview_primitives::{Address, Height, Sats, Timestamp, VSize};
-use bitview_query::{AddressFacts, BlockFacts, BlockName, Error, Query, Result, TxFacts, grouped};
+use bitview_query::{AddressFacts, BlockFacts, BlockName, Error, Query, Result, TxFacts, day, grouped, minute};
 use bitview_website::Said;
-use jiff::Timestamp as JiffTimestamp;
 use tracing::error;
 
 use crate::AppState;
@@ -144,14 +143,4 @@ fn btc(sats: Sats) -> String {
     let whole = u64::from(Sats::ONE_BTC);
     let written = format!("{}.{:08}", sats / whole, sats % whole);
     grouped(written.trim_end_matches('0').trim_end_matches('.'))
-}
-
-/// `20 April 2024`.
-fn day(time: Timestamp) -> String {
-    JiffTimestamp::from(time).strftime("%-d %B %Y").to_string()
-}
-
-/// `20 April 2024, 00:09 UTC`.
-fn minute(time: Timestamp) -> String {
-    JiffTimestamp::from(time).strftime("%-d %B %Y, %H:%M UTC").to_string()
 }
