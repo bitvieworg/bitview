@@ -9,7 +9,6 @@
     "studio": { "url": "/studio/presets/holders/age-bands/compare/realized-cap-share", "draws": "studio" },
     "oracle": { "url": "/oracle/", "own": true },
     "rate": { "url": "/rate/", "own": true },
-    "mempool": { "url": "/mempool/", "own": true },
     "explorer": { "url": "/explorer/", "own": true },
     "globe": { "url": "/globe/", "own": true },
     "vintages": { "url": "/vintages/", "own": true },

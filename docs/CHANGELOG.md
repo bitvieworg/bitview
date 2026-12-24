@@ -74,10 +74,6 @@ All notable changes to Bitview will be documented in this file.
 - Miners: the list and a pool's own page say one figure for the fees a pool missed, the past month's blocks added up.
   The list averaged each block's percentage and the pool's page added up its last 100 blocks: OCEAN read 12.4% short in
   one and 7.5% in the other over the same 73 audited blocks, and reads 7.5% in both.
-- Mempool is a new page (`/mempool/`): what sending bitcoin costs right now and how long it takes, over every waiting
-  payment as one line. Drag your place along it to see another fee's price and time, copy the fee for your wallet, or
-  paste a payment's id or an address to see where it stands. Below, the next seven blocks' payments one by one. Home's
-  fee figure and About lead there.
 - Explorer's blocks, transactions and addresses say what they are in the page as served, for whoever reads it without
   running its script (assistants, most search engines, link previews): a block's date, transactions and what its miner
   was paid; a transaction's block, amount paid out and fee, or that it waits, or what replaced it; an address's balance

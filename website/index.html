@@ -855,14 +855,6 @@
           }
         }
 
-        .fee a {
-          display: flex;
-          align-items: inherit;
-          gap: inherit;
-          color: inherit;
-          text-decoration: none;
-        }
-
         [data-failed] b {
           opacity: 0.5;
         }
@@ -2639,7 +2631,7 @@
       <p class="status" id="status-bar" hidden>
         <span class="tip" id="tip"><span class="vh" id="tip-state"></span><b id="tip-height"></b></span>
         <span id="price-panel" hidden><b class="num" id="price"></b><span class="vh" data-said></span></span>
-        <span class="fee" id="fees-panel" hidden><a href="/mempool/"><b class="num" id="fee"></b> <span id="fee-unit"></span><span class="vh" data-said></span></a></span>
+        <span class="fee" id="fees-panel" hidden><b class="num" id="fee"></b> <span id="fee-unit"></span><span class="vh" data-said></span></span>
       </p>
     </header>
 
@@ -2687,7 +2679,7 @@
         </div>
         <div id="footer-apps">
           <h3>Apps</h3>
-          <a href="/studio/">Studio</a><a href="/oracle/">Oracle</a><a href="/rate/">Rate</a><a href="/mempool/">Mempool</a><a href="/explorer/">Explorer</a><a href="/globe/">Globe</a><a href="/trail/">The Satoshi Trail</a><a href="/vintages/">Vintages</a><a href="/stack/">Stack</a><a href="/pendulum/">Pendulum</a><a href="/bedrock/">Bedrock</a><a href="/bottoms/">Bottoms</a><a href="/midlines/">Midlines</a><a href="/never/">Never</a><a href="/growth/">Growth</a><a href="/calendar/">Calendar</a><a href="/miners/">Miners</a><a href="/exposed/">Exposed</a><a href="/blog/">Blog</a>
+          <a href="/studio/">Studio</a><a href="/oracle/">Oracle</a><a href="/rate/">Rate</a><a href="/explorer/">Explorer</a><a href="/globe/">Globe</a><a href="/trail/">The Satoshi Trail</a><a href="/vintages/">Vintages</a><a href="/stack/">Stack</a><a href="/pendulum/">Pendulum</a><a href="/bedrock/">Bedrock</a><a href="/bottoms/">Bottoms</a><a href="/midlines/">Midlines</a><a href="/never/">Never</a><a href="/growth/">Growth</a><a href="/calendar/">Calendar</a><a href="/miners/">Miners</a><a href="/exposed/">Exposed</a><a href="/blog/">Blog</a>
         </div>
         <div>
           <h3>Developers</h3>
@@ -2752,8 +2744,7 @@
         { id: "studio", kind: "Charts", line: "Chart any series: overlay, stack, derive, share.", href: "/studio/", made: "Every series Bitview computes from the chain" },
         { id: "oracle", kind: "Price", line: "Bitcoin's price, read from the chain alone.", href: "/oracle/", live: true, made: "Round-dollar payments in each block" },
         { id: "rate", kind: "Price", line: "Dollars to bitcoin and back, at the live price.", href: "/rate/", live: true, made: "The oracle's live price, from the chain and its mempool" },
-        { id: "mempool", kind: "Fees", line: "What sending bitcoin costs right now, and how long it takes.", href: "/mempool/", live: true, made: "Every payment waiting in this server's mempool, and the last day's blocks" },
-        { id: "explorer", kind: "Blocks", line: "Every block, transaction and address, from the first to the latest.", href: "/explorer/", live: true, made: "Each block, the mempool and every transaction's coins" },
+        { id: "explorer", kind: "Blocks", line: "Every block, transaction and address, and what gets you in.", href: "/explorer/", live: true, made: "Each block, the mempool and every transaction's coins" },
         { id: "globe", kind: "Mining", line: "Where Bitcoin's mining pools say they are.", href: "/globe/", live: true, made: "Each block's mining pool, and the head office it names" },
         { id: "trail", kind: "Supply", line: "Every coin by the price it last moved at, in 3D.", href: "/trail/", made: "Every unspent coin, by the price it last moved at" },
         { id: "vintages", kind: "Supply", line: "How much of all bitcoin last moved in each year since 2009.", href: "/vintages/", made: "Every unspent coin, by the year it last moved, and the daily price" },
@@ -2785,7 +2776,6 @@
         "/studio/": { "name": "Studio", "about": "Chart any of Bitview's Bitcoin on-chain series, or start from thousands of ready-made charts: overlay, stack, derive with formulas, draw, and share a chart as a link. Free, in the browser." },
         "/oracle/": { "name": "Oracle", "about": "Bitcoin's price, read from the chain alone, without an exchange or a price feed. See it block by block, with the payments it was read from, and learn how it works." },
         "/rate/": { "name": "Rate", "about": "Bitcoin to dollars and dollars to bitcoin, at the live price read from the chain and its mempool, not from an exchange." },
-        "/mempool/": { "name": "Mempool", "about": "Every bitcoin payment waiting right now, as one line. See what to pay, how long it takes, and where yours stands." },
         "/explorer/": { "name": "Explorer", "about": "What it takes to get into the next Bitcoin block, and every block, transaction and address: where a payment is, when it gets in and what it paid, read exactly from the chain." },
         "/globe/": { "name": "Globe", "about": "Where Bitcoin's mining pools say they are: a pin for each block found, live on a globe, where the same pools began, and how that has moved since 2009." },
         "/trail/": { "name": "The Satoshi Trail", "about": "The price at which every bitcoin last moved, drawn as a landscape you can move through, from 2018 to today." },
