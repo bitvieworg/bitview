@@ -33,6 +33,7 @@ import RECIPE from "../website/assets/cards.json" with { type: "json" };
 import { YEARS } from "../website/any-second-now/years.js";
 import { told as bottomsTold, weekOf } from "../website/bottoms/study.js";
 import { told as midlinesTold, described } from "../website/midlines/study.js";
+import { feesSince } from "../website/oops/fees.js";
 import { BLOCK_NAMES, FALLBACKS, REMAKE, launchOf, movedOf, pageAddress, pageFaces, sectionsOf, tags, withBlocks, withoutFallbacks } from "./page-blocks.mjs";
 import { ROOM_PAGE, withPapers, withRoom } from "./exposed-room.mjs";
 import { LEGAL, withLegal } from "./legal.mjs";
@@ -263,6 +264,27 @@ if (!pictures && !icons) {
     } catch (error) {
       problems.push(`${page}/ranking.json ${check ? "unchecked" : "not written"} (${SERVER}): ${/** @type {Error} */ (error).message}`);
     }
+  }
+  // ── Oops' payments (oops/slips.json), found whole in SERVER's series, about 3,400 small reads one after the other: the
+  // page asks for the blocks since. Its first two receipts are pictures of one payment each, named the largest in bitcoin
+  // and in dollars: a larger one stops the run. ──
+  try {
+    const file = join(SITE, "oops", "slips.json"), page = readFileSync(join(SITE, "oops", "index.html"), "utf8");
+    const old = existsSync(file) ? JSON.parse(readFileSync(file, "utf8")) : null;
+    if (check && !old) throw new Error("it's missing");
+    const made = await feesSince(0, async (path) => {
+      const response = await fetch(SERVER + path, { signal: AbortSignal.timeout(30_000) });
+      if (!response.ok) throw new Error(`${path}: HTTP ${response.status}`);
+      return response.json();
+    });
+    if (old && made.to < old.to) throw new Error(`the server's blocks end before its last (${old.to}, the server's ${made.to})`);
+    const inBitcoin = Math.max(...made.rows.map(([, , fee]) => fee)), inDollars = Math.max(...made.rows.map(([, , fee, , , price]) => fee * price));
+    for (const largest of [`${inBitcoin} bitcoin`, "$" + Math.round(inDollars).toLocaleString("en-US")])
+      if (!page.includes(largest)) problems.push(`oops/index.html doesn't show the largest fee, ${largest}: its picture and words are of a smaller one`);
+    if (!check) writeFileSync(file, `{"to":${made.to},"day":"${made.day}","rows":[\n${made.rows.map((row) => JSON.stringify(row)).join(",\n")}\n]}\n`), console.log(`oops/slips.json written: ${made.rows.length} payments up to block ${made.to}`);
+    else if (JSON.stringify(old.rows) !== JSON.stringify(made.rows.filter(([, height]) => height <= old.to))) problems.push(`oops/slips.json is stale: it's other than ${SERVER}'s payments up to its block: run bun scripts/home.mjs ${SERVER}`);
+  } catch (error) {
+    problems.push(`oops/slips.json ${check ? "unchecked" : "not written"} (${SERVER}): ${/** @type {Error} */ (error).message}`);
   }
   // ── The room Exposed's Who'd be first keeps before its data lands, its own words of SERVER's data (exposed-room.mjs).
   // Written when it changed; checked only that it can be made, as what the data did since fails nothing (the page grows
@@ -788,6 +810,7 @@ const PICTURES = {
   trail: { url: "/trail/", hide: "scene", cover: [230, 130, 960, 600], banner: [60, 80, 1360, 640] },
   vintages: { url: "/vintages/", screen: [1440, 696], cover: [474, 48, 966, 604], banner: [474, 48, 966, 387], figures: true },
   size: { url: "/size/", blank: "#here", cover: [200, 172, 1040, 650], banner: [43, 172, 1397, 650] },
+  oops: { url: "/oops/", cover: [240, 0, 960, 600], banner: [0, 0, 1440, 650] },
   hourglass: { url: "/hourglass/", cover: [134, 20, 1120, 700], banner: [0, 68, 1440, 650], figures: true },
   "any-second-now": { url: "/any-second-now/", screen: [1000, 900], hide: "text", cover: [60, 46, 880, 550], banner: [20, 60, 960, 446] },
   stack: { url: "/stack/", cover: [192, 336, 640, 400], banner: [192, 341, 648, 300] },
