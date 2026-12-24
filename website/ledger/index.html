@@ -847,6 +847,11 @@
         width: min(720px, calc(100% - 40px));
         margin: 0 auto;
         padding: 6px 0 14px; /* (never the bottom inset: it comes and goes with Safari's bar, and the scene would grow and shrink) */
+
+        /* (From the home screen there's no bar: the inset stays, and holds the phone's home line.) */
+        @media (display-mode: standalone) {
+          padding-bottom: max(14px, env(safe-area-inset-bottom));
+        }
       }
       .years {
         position: relative;

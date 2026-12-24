@@ -713,6 +713,11 @@
         min-height: 480px;
         max-height: 1100px;
         padding-bottom: 8px; /* (never the bottom inset: it comes and goes with Safari's bar, and the chart would grow and shrink) */
+
+        /* (From the home screen there's no bar: the inset stays, and holds the phone's home line.) */
+        @media (display-mode: standalone) {
+          padding-bottom: max(8px, env(safe-area-inset-bottom));
+        }
         --halo: color-mix(in oklch, var(--state, var(--app)) 4%, var(--app));
         background: var(--app);
 

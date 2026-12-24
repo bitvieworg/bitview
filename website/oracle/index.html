@@ -415,6 +415,11 @@
         justify-content: space-between;
         gap: 8px 24px;
         padding: 10px 0 16px; /* (without a phone's bottom inset, which comes and goes with Safari's bar) */
+
+        /* (From the home screen there's no bar: the inset stays, and holds the phone's home line.) */
+        @media (display-mode: standalone) {
+          padding-bottom: max(16px, env(safe-area-inset-bottom));
+        }
         color: var(--soft);
         font-size: 12px;
       }
