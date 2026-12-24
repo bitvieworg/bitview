@@ -151,6 +151,12 @@ impl Query {
         self.0.node_blocks_bytes.store(blocks_bytes, Ordering::Relaxed);
     }
 
+    /// Whether the node has blocks past the first `blocks`, as last recorded ([`Query::set_node_tip`]).
+    #[cfg(feature = "full-api")]
+    pub(crate) fn is_behind(&self, blocks: Height) -> bool {
+        self.0.node_height.load(Ordering::Relaxed) >= *blocks
+    }
+
     /// The bytes of the node's block and undo files, as it last reported them.
     pub fn node_blocks_bytes(&self) -> u64 {
         self.0.node_blocks_bytes.load(Ordering::Relaxed)

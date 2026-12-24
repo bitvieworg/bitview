@@ -1,6 +1,6 @@
 //! Replacement trees derived from one publication's authoritative removal links.
 use crate::{
-    JsonBody, ReadOnlyState, json,
+    JsonBody, PendingView, ReadOnlyState, json,
     state::{Pool, signals_rbf},
     stores::tx_store::TxRecord,
 };
@@ -51,6 +51,12 @@ impl ReadOnlyState {
     /// Whether `txid` has any replacement history in the graveyard at `tip`.
     pub fn has_rbf_for_tx(&self, txid: &Txid, tip: &BlockHash) -> Result<bool> {
         Ok(has_rbf(self.pool()?.at(tip)?, txid))
+    }
+
+    /// The transaction that took `txid`'s place in the pool, if one is known to have.
+    pub fn replacer(&self, txid: &Txid, view: &PendingView) -> Result<Option<Txid>> {
+        let tomb = self.pool()?.at(view.tip())?.graveyard.get(txid);
+        Ok(tomb.and_then(|tomb| tomb.direct_replacer()).copied())
     }
 
     /// The newest replacement and its predecessors. Bounded to 4,096 nodes and 63 levels;

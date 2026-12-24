@@ -78,6 +78,14 @@ All notable changes to Bitview will be documented in this file.
   payment as one line. Drag your place along it to see another fee's price and time, copy the fee for your wallet, or
   paste a payment's id or an address to see where it stands. Below, the next seven blocks' payments one by one. Home's
   fee figure and About lead there.
+- Explorer's blocks, transactions and addresses say what they are in the page as served, for whoever reads it without
+  running its script (assistants, most search engines, link previews): a block's date, transactions and what its miner
+  was paid; a transaction's block, amount paid out and fee, or that it waits, or what replaced it; an address's balance
+  at the last block, and what waits. Where scripts run, the page looks as it did.
+- A block that doesn't exist and an address that isn't one answer 404 in place of 200. A browser still gets the page. A
+  transaction this server's node doesn't see stays a 200 that says so, as it may be waiting elsewhere;
+  `/api/tx/{txid}` still answers 404.
+- Explorer's transactions and addresses ask search engines not to list them; its blocks stay listed.
 - Every chart keeps all its axis labels: a price tag, the crosshair's badge or a chosen day's date lies over a label, and
   the label no longer vanishes as one comes near.
 - The Satoshi Trail fills in sooner: it asks for its weeks 32 at a time, where it asked for seven.
