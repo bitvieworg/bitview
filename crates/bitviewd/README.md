@@ -106,9 +106,9 @@ set they aren't read: that Bitcoin Core may be on another machine). What it was 
 line, set here too. (`blocksdir` here is the folder that holds the `blk*.dat` files: the `blocks`
 folder inside Bitcoin Core's `-blocksdir`.)
 
-Until Bitcoin Core is found and synced, with its login and its files, both files are read again every
-five seconds: a correction needs no restart, except of `serverbind` and `serverport`. From then on it
-does.
+Until Bitcoin Core is found, with its login and its files, and is synced or knows the blocks that follow
+Bitview's last one, both files are read again every five seconds: a correction needs no restart, except
+of `serverbind` and `serverport`. From then on it does.
 
 ## Several servers behind one URL
 
