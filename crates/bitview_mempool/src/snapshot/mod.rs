@@ -223,6 +223,16 @@ impl Snapshot {
         &self.served
     }
 
+    /// Its transactions, in the store's order.
+    pub(crate) fn txs(&self) -> &[SnapTx] {
+        &self.txs
+    }
+
+    /// The node's lowest accepted rate.
+    pub(crate) fn min_fee(&self) -> FeeRate {
+        self.min_fee
+    }
+
     pub(crate) fn content_revision(&self) -> u64 {
         self.content_revision
     }

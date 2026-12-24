@@ -192,6 +192,8 @@ All notable changes to Bitview will be documented in this file.
   a row for each power of ten, with the addresses in that band and those holding its lowest balance or more: how many,
   how much bitcoin, and what share of each. At block 981,000, 979,131 addresses held 1 BTC or more, 93.03% of what
   addresses hold. The series of the bands gave it only after adding up twelve of them.
+- `bitviewd` now writes a record of the mempool to `mempool/minutes` in its data folder: one row of totals a minute, about
+  300 MB a year. Nothing serves it yet. The folder can be deleted.
 - `GET /api/mempool-blocks/{index}` and its `/diff/{since}` say of each waiting transaction how much of its `value` goes
   back to an address it was spent from, `value_returned`: most likely change, or somebody paying themselves. Change sent
   to a fresh address can't be told apart and counts as sent. The field is left out while an output the transaction

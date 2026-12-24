@@ -124,6 +124,11 @@ impl Confirmed {
         self.disconnected.iter()
     }
 
+    /// Whether a block a reorg took off the chain mined it.
+    pub fn disconnected(&self, txid: &Txid) -> bool {
+        self.disconnected.contains(txid)
+    }
+
     pub fn mined(&self, txid: &Txid) -> bool {
         self.txids.contains(txid)
     }
