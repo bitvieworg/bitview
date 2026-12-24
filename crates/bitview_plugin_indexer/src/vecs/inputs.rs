@@ -76,7 +76,9 @@ impl TxOutResolver {
         if hint.valid && target >= hint.out_start && target < hint.out_end {
             return Some(());
         }
-        let blocks = self.block_first_txout.len();
+        // Reads run while the next block's columns are written side by side: a block counts once
+        // both hold it, or the last finished block's end would be read from a row still missing.
+        let blocks = self.block_first_txout.len().min(self.block_first_tx.len());
         if blocks == 0 {
             return None;
         }
