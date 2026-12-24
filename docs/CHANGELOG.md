@@ -13,10 +13,11 @@ In short, since v2026.12.4:
 - **If you only visit the site:** the pages look the same. Studio can chart the new series, and the Changes page
   ([/changes/](https://bitview.space/changes/)) says what to ask instead of more former series names.
 - **New, in the API (no page shows the new routes yet):** what each payment in a block sent, and what kinds of notes the
-  block carried; how soon a payment made now would get into a block, at many fee rates; where the coins of a block or a
-  day went, by type of output; a series' highest and lowest rows; an address's history from its first payment on. New
-  series, which you can chart in Studio: the longest wait for a block, and, day by day, the Stack page's buying rule and
-  the lows of the 2018, 2022 and 2026 bear markets (worked out with hindsight, not advice).
+  block carried; what to pay now to be in a block within the hour or within the day, and how soon each of many fee rates
+  would get in; where the coins of a block or a day went, by type of output; a series' highest and lowest rows; an
+  address's history from its first payment on. New series, which you can chart in Studio: the longest wait for a block,
+  and, day by day, the Stack page's buying rule and the lows of the 2018, 2022 and 2026 bear markets (worked out with
+  hindsight, not advice).
 - **Better and faster:** more older series names and links say what to ask instead, an AI assistant whose answer is too
   large is told what else to ask, and long address histories, price distributions and new blocks make you wait less.
 - **If your program reads the API,** these change without an error:
@@ -174,9 +175,10 @@ The tools an AI assistant uses to read Bitview.
   and `mempool`, up to 50), not only to `history`: 50 transactions of a busy address can be more than the 2 MiB one call
   reads. An address with too many unspent outputs to list is answered with a pointer to `history`.
 - `get_transaction` has a new part, `progress` (where a waiting payment stands and how long it may take), and
-  `get_mempool` two: `fees_now` (how soon each fee rate would get into a block) and `usual_fees` (when fees are
-  usually lower). `read_api` and `compute` say which operation answers what: the highest or lowest rows ever, the last
-  time a series was this high, where coins went by type, old coins that moved, a day's largest transactions.
+  `get_mempool` two: `fees_now` (what to pay now, and how soon each fee rate would get into a block) and `usual_fees`
+  (when fees are usually lower). `read_api` and `compute` say which operation answers what: the highest or lowest rows
+  ever, the last time a series was this high, where coins went by type, old coins that moved, a day's largest
+  transactions.
 - An answer too large for one call says what to ask instead, and where the whole of it is. Before, for the largest
   transaction ever, a block of such ones or 25 of one kind, the advice could not be followed. An unknown series points
   to `search`, an unknown pool to the list of pools, and a transaction the node doesn't see to
