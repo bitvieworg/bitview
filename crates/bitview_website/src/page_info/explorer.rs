@@ -181,7 +181,11 @@ impl<'a> Placed<'a> {
         let is_hash = place.kind == "block" && place.id.len() == 64;
         let canonical = (!is_hash).then(|| format!("{ORIGIN}{address}"));
         let image = explorer.cards.then(|| cards::image(&address));
-        let head = head(&title, &description, canonical.as_deref(), None, image.as_deref());
+        let mut head = head(&title, &description, canonical.as_deref(), None, image.as_deref());
+        // Any made-up transaction has a page too, so a crawler would never be done with these.
+        if matches!(place.kind, "tx" | "address") {
+            head.push_str("<meta name=\"robots\" content=\"noindex\">\n");
+        }
         let body = if sentences.is_empty() { String::new() } else { format!("<p data-said>{}</p>", escape(&sentences.join(" "))) };
         let tag = hash([explorer.hash, "\0", &head, "\0", &body].concat().as_bytes());
         PlacePage { explorer, head, body, tag }
