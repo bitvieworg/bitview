@@ -7,7 +7,9 @@ license.workspace = true
 homepage.workspace = true
 repository.workspace = true
 # (The underscored drafts stay out of the published crate; nothing served links to them.)
-include = ["build.rs", "src/**/*", "website/**/*", "!website/_city/**", "!website/_wallets/**", "Cargo.toml", "README.md"]
+# (So do the films, `.bin`, and the release cards: crates.io refuses a crate over 10 MB. A page without its film shows its
+# still picture; the cards are only ever named at bitview.space.)
+include = ["build.rs", "src/**/*", "website/**/*", "!website/_city/**", "!website/_wallets/**", "!website/**/*.bin", "!website/assets/cards/**", "Cargo.toml", "README.md"]
 
 [dependencies]
 axum = { workspace = true }
