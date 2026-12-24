@@ -30,7 +30,7 @@ impl Vecs {
             STORAGE.schema_version() + POOL_ATTRIBUTION_VERSION + Version::new(pools.len() as u32);
 
         let block_pool = BytesVec::import(&db, "block_pool", version)?;
-        let heights = PoolHeights::build(&block_pool);
+        let heights = PoolHeights::default();
         let by_slug = pools
             .iter()
             .map(|pool| {

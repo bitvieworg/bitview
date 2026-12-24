@@ -1,8 +1,7 @@
-use bitview_plugin_blocks::DifficultyVecs;
 use bitview_plugin_mappings::Vecs as MappingsVecs;
-use bitview_vecs::{PerBlock, PercentPerBlock};
+use bitview_vecs::{PerBlock, PerBlockCumulativeRolling, PercentPerBlock};
 use bitview_error::Result;
-use bitview_primitives::Version;
+use bitview_primitives::{Version, Work};
 use vecdb::Database;
 
 use super::{
@@ -15,7 +14,7 @@ impl Vecs {
         db: &Database,
         version: Version,
         mappings: &MappingsVecs,
-        difficulty: &DifficultyVecs,
+        work: &PerBlockCumulativeRolling<Work>,
     ) -> Result<Self> {
         let v1 = Version::new(1);
         let v2 = Version::TWO;
@@ -25,7 +24,7 @@ impl Vecs {
 
         Ok(Vecs {
             hashrate: RateVecs {
-                value: NetworkRate::import(db, "hashrate", version + v7, mappings, difficulty)?,
+                value: NetworkRate::import(db, "hashrate", version + v7, mappings, work)?,
                 sma: HashRateSmaVecs {
                     _1w: PerBlock::import(db, "hashrate_sma_1w", version + v1, mappings)?,
                     _1m: PerBlock::import(db, "hashrate_sma_1m", version + v1, mappings)?,
