@@ -9,6 +9,9 @@
     <meta name="apple-mobile-web-app-title" content="Bitview" />
     <meta name="apple-mobile-web-app-capable" content="yes" />
     <!-- /launch -->
+    <!-- modules -->
+    <link rel="modulepreload" fetchpriority="low" href="/modules/bitview-charts/dates.js" />
+    <!-- /modules -->
     <meta name="viewport" content="width=device-width, initial-scale=1" />
     <meta name="routes" content="listed" />
     <!-- (What the server writes for each address, the page's and each section's, from page-info.json.gz, which scripts/home.mjs writes from these and the page's headings.) -->
@@ -1822,8 +1825,9 @@
       </section>
     </article>
 
-    <script>
+    <script type="module">
       // @ts-check
+      import { monthDay } from "/modules/bitview-charts/dates.js";
       (() => {
         "use strict";
 
@@ -2440,11 +2444,6 @@
           selectorsElement.toggleAttribute("data-runs-on", scrollLeft + clientWidth < scrollWidth - 1);
         }
 
-        const monthFormatter = new Intl.DateTimeFormat("en", {
-          month: "short",
-          timeZone: "UTC",
-        });
-
         function clamp(value, min, max) {
           return Math.min(max, Math.max(min, value));
         }
@@ -2848,9 +2847,7 @@
 
         function formatDate(value) {
           if (!value) return "—";
-          const date = new Date(`${value}T00:00:00Z`);
-          const day = String(date.getUTCDate()).padStart(2, "0");
-          return `${monthFormatter.format(date).toUpperCase()} ${day}\n${date.getUTCFullYear()}`;
+          return `${monthDay(value).toUpperCase()}\n${value.slice(0, 4)}`;
         }
 
         function formatPrice(value) {

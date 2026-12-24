@@ -31,6 +31,7 @@
     <link rel="preload" href="/assets/fonts/BigShouldersDisplay-800.benchmarks.woff2" as="font" type="font/woff2" crossorigin />
     <link rel="preload" href="/assets/fonts/InterVariable.core.woff2" as="font" type="font/woff2" crossorigin />
     <!-- modules -->
+    <link rel="modulepreload" fetchpriority="low" href="/modules/bitview-charts/dates.js" />
     <link rel="modulepreload" fetchpriority="low" href="/benchmarks/data.js" />
     <link rel="modulepreload" fetchpriority="low" href="/benchmarks/runs.js" />
     <!-- /modules -->
@@ -943,7 +944,7 @@
         small:nth-of-type(1) { grid-area: c; }
         small:nth-of-type(2) { grid-area: d; }
         small:nth-of-type(3) { grid-area: w; white-space: nowrap; }
-        /* The build and its date share a line where every card's fits ("v2026.12.10 · 30 Dec" is 10.7em), else every card
+        /* The build and its date share a line where every card's fits ("v2026.12.10 · Dec 30" is 10.7em), else every card
            puts the date under the build: the cards are one width, so their lines stay level. */
         button { container-type: inline-size; }
         @container (width < 11em) { .dot { display: none; } .day { display: block; } }

@@ -37,6 +37,7 @@
     <link rel="preload" href="/assets/fonts/InstrumentSerif-Italic.woff2" as="font" type="font/woff2" crossorigin />
     <!-- modules -->
     <link rel="modulepreload" fetchpriority="low" href="/assets/pools/names.js" />
+    <link rel="modulepreload" fetchpriority="low" href="/modules/bitview-charts/dates.js" />
     <link rel="modulepreload" fetchpriority="low" href="/modules/bitview-motion/reduced.js" />
     <link rel="modulepreload" fetchpriority="low" href="/assets/read.js" />
     <!-- /modules -->
@@ -1145,6 +1146,7 @@
     </footer>
     <script type="module">
       import { poolNames } from "/assets/pools/names.js";
+      import { clock, dated, monthDay, weekday } from "/modules/bitview-charts/dates.js";
       import { reduced } from "/modules/bitview-motion/reduced.js";
       const get = async (path) => {
         // A request that never answers would hold its read (the refresh, a day) open for good: it fails instead, and is asked again.
@@ -1173,17 +1175,14 @@
       };
       const dollars = (n) => (n < 100 ? `$${nf(2, 2).format(n)}` : `$${int(n)}`);
       const esc = (s) => String(s).replace(/[&<>"']/g, (c) => `&#${c.charCodeAt(0)};`);
-      const clock = (t) => new Date(t * 1000).toISOString().slice(11, 16);
       const ORDINAL = ["first", "second", "third", "fourth", "fifth", "sixth", "seventh", "eighth"];
 
       // Day index 0 is January 1, 2009 (UTC); the genesis block's day is index 2, the ledger's first.
       const DAY0 = 1230768000;
       const FIRST = 2;
       const dayTime = (d) => (DAY0 + d * 86400) * 1000;
-      const dayName = (d) =>
-        new Date(dayTime(d)).toLocaleDateString("en-US", { weekday: "long", month: "long", day: "numeric", year: "numeric", timeZone: "UTC" });
-      const shortDay = (d, year = true) =>
-        new Date(dayTime(d)).toLocaleDateString("en-US", { month: "long", day: "numeric", ...(year ? { year: "numeric" } : {}), timeZone: "UTC" });
+      const dayName = (d) => `${weekday(dayTime(d), true)}, ${dated(dayTime(d), true)}`;
+      const shortDay = (d, year = true) => (year ? dated : monthDay)(dayTime(d), true);
       const today = () => Math.floor((Date.now() / 1000 - DAY0) / 86400);
       const iso = (d) => new Date(dayTime(d)).toISOString().slice(0, 10);
       const parseDay = (text) => {
@@ -1432,7 +1431,7 @@
             c.key === "height"
               ? `<td>${int(b.height)}</td>`
               : c.key === "time"
-                ? `<td class="time">${clock(b.time)}</td>`
+                ? `<td class="time">${clock(b.time * 1000)}</td>`
                 : c.key === "pool"
                   ? `<td class="who">${esc(b.pool)}</td>`
                   : c.key === "profit" || c.key === "loss"

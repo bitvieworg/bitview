@@ -11,12 +11,12 @@
       "date": "2026-11-30"
     },
     "started": {
-      "value": "First Bitcoin block Bitview credits to it: 3 November 2020 (block 655,253).",
+      "value": "First Bitcoin block Bitview credits to it: November 3, 2020 (block 655,253).",
       "source": "https://bitview.space/api/v1/mining/pool/foundryusa/blocks/655254",
       "date": "2026-11-30"
     },
     "payout": {
-      "value": "FPPS, and since 30 November 2026 also PPLNS.",
+      "value": "FPPS, and since November 30, 2026, also PPLNS.",
       "source": "https://www.marketminute.com/article/bizwire-2026-11-30-foundry-usa-pool-introduces-pplns-payouts-backed-by-the-worlds-largest-bitcoin-mining-pool",
       "date": "2026-11-30"
     },
@@ -84,7 +84,7 @@
   },
   "antpool": {
     "operator": {
-      "value": "AntPool, legally separated from the miner maker Bitmain on 1 May 2021.",
+      "value": "AntPool, legally separated from the miner maker Bitmain on May 1, 2021.",
       "source": "https://forkast.news/bitmain-divests-from-antpool-mining-pool/",
       "date": "2026-11-30"
     },
@@ -94,7 +94,7 @@
       "date": "2026-11-30"
     },
     "started": {
-      "value": "First Bitcoin block Bitview credits to it: 19 February 2014 (block 286,681).",
+      "value": "First Bitcoin block Bitview credits to it: February 19, 2014 (block 286,681).",
       "source": "https://bitview.space/api/v1/mining/pool/antpool/blocks/286682",
       "date": "2026-11-30"
     },
@@ -105,7 +105,7 @@
     },
     "fee": null,
     "templates": {
-      "value": "stratum.work, blocks 976,200–978,215 (17–30 November 2026): of its 440 blocks with transactions, 252 matched its own jobs, 152 K8X's, 151 Tpool's, 151 Rawpool's, 112 Poolin's, 111 CloverPool's, 58 SECPOOL's, 52 Luxor's, 45 EMCD's and 1 Braiins Pool's; 117 matched no stored job. A block can match several pools' jobs.",
+      "value": "stratum.work, blocks 976,200–978,215 (November 17–30, 2026): of its 440 blocks with transactions, 252 matched its own jobs, 152 K8X's, 151 Tpool's, 151 Rawpool's, 112 Poolin's, 111 CloverPool's, 58 SECPOOL's, 52 Luxor's, 45 EMCD's and 1 Braiins Pool's; 117 matched no stored job. A block can match several pools' jobs.",
       "source": "https://stratum.work/api/block-template-matches?height=978212",
       "date": "2026-11-30",
       "note": "Counted by gen/matches.js from stratum.work's per-height API at every height 976,200–978,215; the source is the pool's latest block there that matched a job. A match means one of that pool's jobs carried exactly the block's transactions; it does not show who built them."
@@ -188,7 +188,7 @@
       "date": "2026-11-30"
     },
     "started": {
-      "value": "First Bitcoin block Bitview credits to it: 5 May 2013 (block 234,649).",
+      "value": "First Bitcoin block Bitview credits to it: May 5, 2013 (block 234,649).",
       "source": "https://bitview.space/api/v1/mining/pool/f2pool/blocks/234650",
       "date": "2026-11-30"
     },
@@ -203,7 +203,7 @@
       "date": "2026-11-30"
     },
     "templates": {
-      "value": "stratum.work, blocks 976,200–978,215 (17–30 November 2026): of its 332 blocks with transactions, 83 matched its own jobs, 72 ntminerPool's, 71 DogPool's and 1 K8X's; 204 matched no stored job. A block can match several pools' jobs.",
+      "value": "stratum.work, blocks 976,200–978,215 (November 17–30, 2026): of its 332 blocks with transactions, 83 matched its own jobs, 72 ntminerPool's, 71 DogPool's and 1 K8X's; 204 matched no stored job. A block can match several pools' jobs.",
       "source": "https://stratum.work/api/block-template-matches?height=978213",
       "date": "2026-11-30",
       "note": "Counted by gen/matches.js from stratum.work's per-height API at every height 976,200–978,215; the source is the pool's latest block there that matched a job. A match means one of that pool's jobs carried exactly the block's transactions; it does not show who built them."
@@ -290,7 +290,7 @@
       "date": "2026-11-30"
     },
     "started": {
-      "value": "First Bitcoin block Bitview credits to it: 5 June 2016 (block 414,875).",
+      "value": "First Bitcoin block Bitview credits to it: June 5, 2016 (block 414,875).",
       "source": "https://bitview.space/api/v1/mining/pool/viabtc/blocks/414876",
       "date": "2026-11-30"
     },
@@ -305,7 +305,7 @@
       "date": "2026-11-30"
     },
     "templates": {
-      "value": "stratum.work, blocks 976,200–978,215 (17–30 November 2026): of its 168 blocks with transactions, 116 matched TrustPool's jobs, 102 its own, 2 Public Pool's, 2 Foundry USA's, 1 Poolin's, 1 CloverPool's and 1 Parasite's; 39 matched no stored job. A block can match several pools' jobs.",
+      "value": "stratum.work, blocks 976,200–978,215 (November 17–30, 2026): of its 168 blocks with transactions, 116 matched TrustPool's jobs, 102 its own, 2 Public Pool's, 2 Foundry USA's, 1 Poolin's, 1 CloverPool's and 1 Parasite's; 39 matched no stored job. A block can match several pools' jobs.",
       "source": "https://stratum.work/api/block-template-matches?height=978210",
       "date": "2026-11-30",
       "note": "Counted by gen/matches.js from stratum.work's per-height API at every height 976,200–978,215; the source is the pool's latest block there that matched a job. A match means one of that pool's jobs carried exactly the block's transactions; it does not show who built them."
@@ -360,7 +360,7 @@
     },
     "kyc": null,
     "started": {
-      "value": "First Bitcoin block Bitview credits to it: 23 September 2019 (block 596,190).",
+      "value": "First Bitcoin block Bitview credits to it: September 23, 2019 (block 596,190).",
       "source": "https://bitview.space/api/v1/mining/pool/spiderpool/blocks/596191",
       "date": "2026-11-30"
     },
@@ -403,7 +403,7 @@
       "date": "2026-11-30"
     },
     "templatesMeasured": {
-      "value": "stratum.work, blocks 976,200–978,215 (17–30 November 2026): of its 149 blocks with transactions, 104 matched its own jobs, 104 Lincoin's, 103 BitFuFu's, 33 SigmaPool's, 2 Parasite's and 1 Public Pool's; 15 matched no stored job. A block can match several pools' jobs.",
+      "value": "stratum.work, blocks 976,200–978,215 (November 17–30, 2026): of its 149 blocks with transactions, 104 matched its own jobs, 104 Lincoin's, 103 BitFuFu's, 33 SigmaPool's, 2 Parasite's and 1 Public Pool's; 15 matched no stored job. A block can match several pools' jobs.",
       "source": "https://stratum.work/api/block-template-matches?height=978197",
       "date": "2026-11-30",
       "note": "Counted by gen/matches.js from stratum.work's per-height API at every height 976,200–978,215; the source is the pool's latest block there that matched a job. A match means one of that pool's jobs carried exactly the block's transactions; it does not show who built them."
@@ -439,7 +439,7 @@
     },
     "kyc": null,
     "started": {
-      "value": "First Bitcoin block Bitview credits to it: 6 May 2021 (block 682,170).",
+      "value": "First Bitcoin block Bitview credits to it: May 6, 2021 (block 682,170).",
       "source": "https://bitview.space/api/v1/mining/pool/marapool/blocks/682171",
       "date": "2026-11-30"
     },
@@ -450,18 +450,18 @@
     },
     "fee": null,
     "templates": {
-      "value": "stratum.work, blocks 976,200–978,215 (17–30 November 2026): of its 103 blocks with transactions, 64 matched its own jobs and 1 Braiins Pool's; 39 matched no stored job. A block can match several pools' jobs.",
+      "value": "stratum.work, blocks 976,200–978,215 (November 17–30, 2026): of its 103 blocks with transactions, 64 matched its own jobs and 1 Braiins Pool's; 39 matched no stored job. A block can match several pools' jobs.",
       "source": "https://stratum.work/api/block-template-matches?height=978195",
       "date": "2026-11-30",
       "note": "Counted by gen/matches.js from stratum.work's per-height API at every height 976,200–978,215; the source is the pool's latest block there that matched a job. A match means one of that pool's jobs carried exactly the block's transactions; it does not show who built them."
     },
     "stratumV2": {
-      "value": "Mined its first Stratum V2 block, announced 11 November 2026.",
+      "value": "Mined its first Stratum V2 block, announced November 11, 2026.",
       "source": "https://x.com/MARAFoundation_/status/2120520367500308580",
       "date": "2026-11-30"
     },
     "filtering": {
-      "value": "Filtered transactions for US sanctions compliance in 2021, then said on 31 May 2021 it would stop.",
+      "value": "Filtered transactions for US sanctions compliance in 2021, then said on May 31, 2021, it would stop.",
       "source": "https://bitcoinmagazine.com/business/marathon-to-stop-censoring-bitcoin-blocks",
       "date": "2026-11-30"
     },
@@ -526,7 +526,7 @@
       "date": "2026-11-30"
     },
     "started": {
-      "value": "First Bitcoin block Bitview credits to it: 26 November 2019 (block 605,423).",
+      "value": "First Bitcoin block Bitview credits to it: November 26, 2019 (block 605,423).",
       "source": "https://bitview.space/api/v1/mining/pool/luxor/blocks/605424",
       "date": "2026-11-30"
     },
@@ -541,7 +541,7 @@
       "date": "2026-11-30"
     },
     "templates": {
-      "value": "stratum.work, blocks 976,200–978,215 (17–30 November 2026): of its 107 blocks with transactions, 105 matched its own jobs, 31 SECPOOL's, 19 EMCD's, 11 Rawpool's, 11 K8X's, 11 Tpool's, 8 Poolin's, 8 CloverPool's and 8 AntPool's. A block can match several pools' jobs.",
+      "value": "stratum.work, blocks 976,200–978,215 (November 17–30, 2026): of its 107 blocks with transactions, 105 matched its own jobs, 31 SECPOOL's, 19 EMCD's, 11 Rawpool's, 11 K8X's, 11 Tpool's, 8 Poolin's, 8 CloverPool's and 8 AntPool's. A block can match several pools' jobs.",
       "source": "https://stratum.work/api/block-template-matches?height=978211",
       "date": "2026-11-30",
       "note": "Counted by gen/matches.js from stratum.work's per-height API at every height 976,200–978,215; the source is the pool's latest block there that matched a job. A match means one of that pool's jobs carried exactly the block's transactions; it does not show who built them."
@@ -595,7 +595,7 @@
       "date": "2026-11-30"
     },
     "started": {
-      "value": "First Bitcoin block Bitview credits to it: 1 December 2023 (block 819,242).",
+      "value": "First Bitcoin block Bitview credits to it: December 1, 2023 (block 819,242).",
       "source": "https://bitview.space/api/v1/mining/pool/ocean/blocks/819243",
       "date": "2026-11-30"
     },
@@ -677,7 +677,7 @@
     "operator": null,
     "kyc": null,
     "started": {
-      "value": "First Bitcoin block Bitview credits to it: 3 September 2023 (block 806,031).",
+      "value": "First Bitcoin block Bitview credits to it: September 3, 2023 (block 806,031).",
       "source": "https://bitview.space/api/v1/mining/pool/secpool/blocks/806032",
       "date": "2026-11-30"
     },
@@ -692,7 +692,7 @@
       "date": "2026-11-30"
     },
     "templates": {
-      "value": "stratum.work, blocks 976,200–978,215 (17–30 November 2026): of its 73 blocks with transactions, 69 matched EMCD's jobs, 52 its own, 16 Tpool's, 16 Rawpool's, 16 K8X's, 11 Luxor's, 10 Poolin's, 10 CloverPool's and 10 AntPool's. A block can match several pools' jobs.",
+      "value": "stratum.work, blocks 976,200–978,215 (November 17–30, 2026): of its 73 blocks with transactions, 69 matched EMCD's jobs, 52 its own, 16 Tpool's, 16 Rawpool's, 16 K8X's, 11 Luxor's, 10 Poolin's, 10 CloverPool's and 10 AntPool's. A block can match several pools' jobs.",
       "source": "https://stratum.work/api/block-template-matches?height=978193",
       "date": "2026-11-30",
       "note": "Counted by gen/matches.js from stratum.work's per-height API at every height 976,200–978,215; the source is the pool's latest block there that matched a job. A match means one of that pool's jobs carried exactly the block's transactions; it does not show who built them."
@@ -750,7 +750,7 @@
       "date": "2026-11-30"
     },
     "started": {
-      "value": "First Bitcoin block Bitview credits to it: 26 January 2012 (block 163,970).",
+      "value": "First Bitcoin block Bitview credits to it: January 26, 2012 (block 163,970).",
       "source": "https://bitview.space/api/v1/mining/pool/braiinspool/blocks/163971",
       "date": "2026-11-30"
     },
@@ -765,7 +765,7 @@
       "date": "2026-11-30"
     },
     "templates": {
-      "value": "Braiins says it controls its own block templates and does not relay AntPool; an observer on the same page dates that to 30 June 2026.",
+      "value": "Braiins says it controls its own block templates and does not relay AntPool; an observer on the same page dates that to June 30, 2026.",
       "source": "https://github.com/0xB10C/mainnet-observer/issues/186",
       "date": "2026-11-30"
     },
@@ -780,7 +780,7 @@
       "value": "sv2-transport",
       "source": "https://academy.braiins.com/braiins-pool/quick-start",
       "date": "2026-11-30",
-      "note": "Its pool docs offer Stratum V2 connections and mention no job declaration. On 14 October 2026 a Braiins staff member wrote that miners using job declaration will be able to build their own templates \"soon\" (mainnet-observer issue 186)."
+      "note": "Its pool docs offer Stratum V2 connections and mention no job declaration. On October 14, 2026, a Braiins staff member wrote that miners using job declaration will be able to build their own templates \"soon\" (mainnet-observer issue 186)."
     },
     "minimumPayout": {
       "value": "On-chain from 0.0002 BTC (free from 0.005 BTC, otherwise 0.0001 BTC); Lightning from 1 satoshi, free.",
@@ -823,7 +823,7 @@
     },
     "kyc": null,
     "started": {
-      "value": "First Bitcoin block Bitview credits to it: 5 September 2016 (block 428,396).",
+      "value": "First Bitcoin block Bitview credits to it: September 5, 2016 (block 428,396).",
       "source": "https://bitview.space/api/v1/mining/pool/cloverpool/blocks/428397",
       "date": "2026-11-30"
     },
@@ -838,7 +838,7 @@
       "date": "2026-11-30"
     },
     "templates": {
-      "value": "stratum.work, blocks 976,200–978,215 (17–30 November 2026): of its 9 blocks with transactions, 6 matched Poolin's jobs, 6 its own, 3 Tpool's, 3 K8X's, 3 Rawpool's, 1 AntPool's, 1 SECPOOL's and 1 Luxor's; 1 matched no stored job. A block can match several pools' jobs.",
+      "value": "stratum.work, blocks 976,200–978,215 (November 17–30, 2026): of its 9 blocks with transactions, 6 matched Poolin's jobs, 6 its own, 3 Tpool's, 3 K8X's, 3 Rawpool's, 1 AntPool's, 1 SECPOOL's and 1 Luxor's; 1 matched no stored job. A block can match several pools' jobs.",
       "source": "https://stratum.work/api/block-template-matches?height=978023",
       "date": "2026-11-30",
       "note": "Counted by gen/matches.js from stratum.work's per-height API at every height 976,200–978,215; the source is the pool's latest block there that matched a job. A match means one of that pool's jobs carried exactly the block's transactions; it does not show who built them."
@@ -903,7 +903,7 @@
       "date": "2026-11-30"
     },
     "started": {
-      "value": "First Bitcoin block Bitview credits to it: 15 May 2026 (block 949,543).",
+      "value": "First Bitcoin block Bitview credits to it: May 15, 2026 (block 949,543).",
       "source": "https://bitview.space/api/v1/mining/pool/trustpool/blocks/949544",
       "date": "2026-11-30"
     },
@@ -918,7 +918,7 @@
       "date": "2026-11-30"
     },
     "templates": {
-      "value": "stratum.work, blocks 976,200–978,215 (17–30 November 2026): of its 9 blocks with transactions, 5 matched its own jobs, 1 ViaBTC's and 1 Parasite's; 3 matched no stored job. A block can match several pools' jobs.",
+      "value": "stratum.work, blocks 976,200–978,215 (November 17–30, 2026): of its 9 blocks with transactions, 5 matched its own jobs, 1 ViaBTC's and 1 Parasite's; 3 matched no stored job. A block can match several pools' jobs.",
       "source": "https://stratum.work/api/block-template-matches?height=977066",
       "date": "2026-11-30",
       "note": "Counted by gen/matches.js from stratum.work's per-height API at every height 976,200–978,215; the source is the pool's latest block there that matched a job. A match means one of that pool's jobs carried exactly the block's transactions; it does not show who built them."
@@ -963,13 +963,13 @@
   },
   "poolin": {
     "operator": {
-      "value": "Poolin Technology Pte. Ltd., which once ran one of the largest pools, filed for US Chapter 11 bankruptcy on 22 July 2026.",
+      "value": "Poolin Technology Pte. Ltd., which once ran one of the largest pools, filed for US Chapter 11 bankruptcy on July 22, 2026.",
       "source": "https://decrypt.co/374289/poolin-bitcoin-biggest-mining-pools-files-bankruptcy",
       "date": "2026-11-30"
     },
     "kyc": null,
     "started": {
-      "value": "First Bitcoin block Bitview credits to it: 2 July 2018 (block 530,239).",
+      "value": "First Bitcoin block Bitview credits to it: July 2, 2018 (block 530,239).",
       "source": "https://bitview.space/api/v1/mining/pool/poolin/blocks/530240",
       "date": "2026-11-30"
     },
@@ -980,7 +980,7 @@
     },
     "fee": null,
     "templates": {
-      "value": "stratum.work, blocks 976,200–978,215 (17–30 November 2026): of its 7 blocks with transactions, 5 matched CloverPool's jobs, 5 its own, 5 Tpool's, 5 AntPool's, 5 Rawpool's, 5 K8X's, 3 SECPOOL's, 3 Luxor's, 3 EMCD's and 1 Braiins Pool's; 2 matched no stored job. A block can match several pools' jobs.",
+      "value": "stratum.work, blocks 976,200–978,215 (November 17–30, 2026): of its 7 blocks with transactions, 5 matched CloverPool's jobs, 5 its own, 5 Tpool's, 5 AntPool's, 5 Rawpool's, 5 K8X's, 3 SECPOOL's, 3 Luxor's, 3 EMCD's and 1 Braiins Pool's; 2 matched no stored job. A block can match several pools' jobs.",
       "source": "https://stratum.work/api/block-template-matches?height=978077",
       "date": "2026-11-30",
       "note": "Counted by gen/matches.js from stratum.work's per-height API at every height 976,200–978,215; the source is the pool's latest block there that matched a job. A match means one of that pool's jobs carried exactly the block's transactions; it does not show who built them."
@@ -1034,7 +1034,7 @@
       "date": "2026-11-30"
     },
     "started": {
-      "value": "First Bitcoin block Bitview credits to it: 21 September 2014 (block 321,919).",
+      "value": "First Bitcoin block Bitview credits to it: September 21, 2014 (block 321,919).",
       "source": "https://bitview.space/api/v1/mining/pool/solock/blocks/321920",
       "date": "2026-11-30"
     },
@@ -1105,7 +1105,7 @@
       "date": "2026-11-30"
     },
     "started": {
-      "value": "First Bitcoin block Bitview credits to it: 19 November 2023 (block 817,434).",
+      "value": "First Bitcoin block Bitview credits to it: November 19, 2023 (block 817,434).",
       "source": "https://bitview.space/api/v1/mining/pool/whitepool/blocks/817435",
       "date": "2026-11-30"
     },
@@ -1116,7 +1116,7 @@
     },
     "fee": null,
     "templates": {
-      "value": "stratum.work, blocks 976,200–978,215 (17–30 November 2026): of its 1 block with transactions, 1 matched Tpool's jobs, 1 Rawpool's and 1 K8X's. A block can match several pools' jobs.",
+      "value": "stratum.work, blocks 976,200–978,215 (November 17–30, 2026): of its 1 block with transactions, 1 matched Tpool's jobs, 1 Rawpool's and 1 K8X's. A block can match several pools' jobs.",
       "source": "https://stratum.work/api/block-template-matches?height=976814",
       "date": "2026-11-30",
       "note": "Counted by gen/matches.js from stratum.work's per-height API at every height 976,200–978,215; the source is the pool's latest block there that matched a job. A match means one of that pool's jobs carried exactly the block's transactions; it does not show who built them."
@@ -1150,20 +1150,20 @@
   },
   "binancepool": {
     "operator": {
-      "value": "Binance's mining pool; Binance announced it would close it on 10 November 2026.",
+      "value": "Binance's mining pool; Binance announced it would close it on November 10, 2026.",
       "source": "https://fxnewsgroup.com/forex-news/cryptocurrency/binance-to-close-binance-pool-and-related-services/",
       "date": "2026-11-30"
     },
     "kyc": null,
     "started": {
-      "value": "First Bitcoin block Bitview credits to it: 24 April 2020 (block 627,434).",
+      "value": "First Bitcoin block Bitview credits to it: April 24, 2020 (block 627,434).",
       "source": "https://bitview.space/api/v1/mining/pool/binancepool/blocks/627435",
       "date": "2026-11-30"
     },
     "payout": null,
     "fee": null,
     "templates": {
-      "value": "stratum.work: its last block, 974,743 (6 November 2026), carried exactly the transactions of jobs from Rawpool and Tpool. One block; a match does not show who built it.",
+      "value": "stratum.work: its last block, 974,743 (November 6, 2026), carried exactly the transactions of jobs from Rawpool and Tpool. One block; a match does not show who built it.",
       "source": "https://stratum.work/api/block-template-matches?height=974743",
       "date": "2026-11-30"
     },
@@ -1179,7 +1179,7 @@
     "history": [
       {
         "date": "2026-10-13",
-        "text": "Binance announces Binance Pool will close on 10 November 2026 at 07:00 UTC, with its stratum addresses and mining connections disabled, as reported by FX News Group, a secondary source; Binance’s own notice was not found.",
+        "text": "Binance announces Binance Pool will close on November 10, 2026 at 07:00 UTC, with its stratum addresses and mining connections disabled, as reported by FX News Group, a secondary source; Binance’s own notice was not found.",
         "source": "https://fxnewsgroup.com/forex-news/cryptocurrency/binance-to-close-binance-pool-and-related-services/"
       },
       {
@@ -1203,7 +1203,7 @@
     "operator": null,
     "kyc": null,
     "started": {
-      "value": "First Bitcoin block Bitview credits to it: 23 March 2025 (block 888,989).",
+      "value": "First Bitcoin block Bitview credits to it: March 23, 2025 (block 888,989).",
       "source": "https://bitview.space/api/v1/mining/pool/publicpool/blocks/888990",
       "date": "2026-11-30"
     },
@@ -1229,7 +1229,7 @@
       "value": "datum",
       "source": "https://web.public-pool.io/",
       "date": "2026-11-30",
-      "note": "Its home page lists a DATUM address for its shared PPLNS mode, plus Stratum V2 addresses with no job declaration on that page. No Public Pool text says that miners build their own templates; that follows from what DATUM is. Its open-source pool server has DATUM and Stratum V2 job declaration code on its timescaledb branch, last changed 29 November 2026, and Stratum V2 code on its postgresql branch; the default branch has neither (see datumInterface and history)."
+      "note": "Its home page lists a DATUM address for its shared PPLNS mode, plus Stratum V2 addresses with no job declaration on that page. No Public Pool text says that miners build their own templates; that follows from what DATUM is. Its open-source pool server has DATUM and Stratum V2 job declaration code on its timescaledb branch, last changed November 29, 2026, and Stratum V2 code on its postgresql branch; the default branch has neither (see datumInterface and history)."
     },
     "software": {
       "value": "Open-source stratum server, GPL-3.0.",
@@ -1281,7 +1281,7 @@
       "date": "2026-11-30"
     },
     "started": {
-      "value": "First Bitcoin block Bitview credits to it: 24 February 2026 (block 938,092).",
+      "value": "First Bitcoin block Bitview credits to it: February 24, 2026 (block 938,092).",
       "source": "https://bitview.space/api/v1/mining/pool/braiinssolo/blocks/938093",
       "date": "2026-11-30"
     },
@@ -1326,7 +1326,7 @@
     },
     "kyc": null,
     "started": {
-      "value": "First Bitcoin block Bitview credits to it: 25 June 2026 (block 955,318).",
+      "value": "First Bitcoin block Bitview credits to it: June 25, 2026 (block 955,318).",
       "source": "https://bitview.space/api/v1/mining/pool/dmnd/blocks/955319",
       "date": "2026-11-30"
     },

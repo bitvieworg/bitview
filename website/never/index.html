@@ -37,6 +37,7 @@
     <link rel="modulepreload" fetchpriority="low" href="/modules/bitview-client/core.js" />
     <link rel="modulepreload" fetchpriority="low" href="/modules/bitview-motion/reduced.js" />
     <link rel="modulepreload" fetchpriority="low" href="/never/never.js" />
+    <link rel="modulepreload" fetchpriority="low" href="/modules/bitview-charts/dates.js" />
     <link rel="modulepreload" fetchpriority="low" href="/never/chart.js" />
     <link rel="modulepreload" fetchpriority="low" href="/assets/days.js" />
     <link rel="modulepreload" fetchpriority="low" href="/modules/bitview-charts/index.js" />
@@ -935,7 +936,8 @@
       import { BitviewClientBase } from "/modules/bitview-client/core.js";
       import { reduced } from "/modules/bitview-motion/reduced.js";
       import { sweep, shortest, standing, longestLoss, read } from "/never/never.js";
-      import { build, buildHold, dated, usd } from "/never/chart.js";
+      import { dated, monthDay, monthYear } from "/modules/bitview-charts/dates.js";
+      import { build, buildHold, usd } from "/never/chart.js";
 
       const $ = (/** @type {string} */ id) => /** @type {HTMLElement} */ (document.getElementById(id));
       /** A custom property's colour as the browser resolves it (light-dark() answered for the scheme in use). */
@@ -980,7 +982,7 @@
       const by = Math.abs(latest - here.average), share = (100 * by) / here.average;
       const [average, price, gap] = $("today").querySelectorAll("dd");
       $("today-average").textContent = `${N}-week average`;
-      $("today-price").textContent = now ? "Price now" : `Close, ${dated(date[last]).slice(0, -5)}`;
+      $("today-price").textContent = now ? "Price now" : `Close, ${monthDay(date[last])}`;
       (average.textContent = usd(here.average)), (price.textContent = usd(latest));
       $("today-side").textContent = here.under ? "Below it" : "Above it";
       // (A second place under a tenth of a percent: price near the average never reads 0.0% off it.)
@@ -1019,8 +1021,7 @@
       // is over: a close under its cost, however late, makes the same hold longer. The cost is rounded down, so that any close
       // under the one shown does.)
       const hold = longestLoss(days.close), cost = usd(Math.floor(days.close[hold.from]));
-      const longDay = new Intl.DateTimeFormat("en-GB", { day: "numeric", month: "long", year: "numeric", timeZone: "UTC" });
-      const day = (/** @type {number} */ i) => longDay.format(new Date(date[i])).replace(" ", "\u00a0");
+      const day = (/** @type {number} */ i) => dated(date[i], true).replace(" ", "\u00a0");
       $("hold-days").innerHTML = `: <b>${count(hold.to - hold.from)} days</b>`;
       $("hold-note").textContent = `Bitcoin bought on ${day(hold.from)} at ${cost} was worth less than that at the close on ${day(hold.to)}. ` +
         (hold.to === last ? `Any later close below ${cost} makes it longer.` : `Bitcoin hasn't closed below ${cost} since. If it does, this hold gets longer.`);
@@ -1045,10 +1046,9 @@
       $("runs-note").innerHTML = `Here is every average, by the last day Bitcoin closed under it. On the chart, each line ends at the first day it did. ` +
         `The ${weeks(N - 1)}, one week shorter than the title holder, was last closed under on ${dated(date[shorter])}, ` +
         `${closest === shorter ? "the day" : `and on ${dated(date[closest])}`} Bitcoin closed ${spare} above the ${weeks(N)}: its closest call.`;
-      const month = new Intl.DateTimeFormat("en-GB", { month: "long", year: "numeric", timeZone: "UTC" });
       let heading = "";
       $("runs").innerHTML = swept.runs.map((run, k) => {
-        const words = run.last < 0 ? "Never" : month.format(new Date(date[run.last]));
+        const words = run.last < 0 ? "Never" : monthYear(date[run.last], true);
         const head = words === heading ? "" : `<tr><th colspan="2">${words}</th></tr>`;
         heading = words;
         const name = run.to === swept.longest ? `${run.from}-week and up` : run.from === run.to ? `${run.from}-week` : `${run.from} to ${run.to}-week`;

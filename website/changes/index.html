@@ -13,6 +13,7 @@
     <link rel="modulepreload" fetchpriority="low" href="/changes/changelog.js" />
     <link rel="modulepreload" fetchpriority="low" href="/changes/box.js" />
     <link rel="modulepreload" fetchpriority="low" href="/assets/read.js" />
+    <link rel="modulepreload" fetchpriority="low" href="/modules/bitview-charts/dates.js" />
     <!-- /modules -->
     <meta name="viewport" content="width=device-width, initial-scale=1" />
     <meta name="description" content="What changed in each release of Bitview: its notes, the API endpoints and parameters that changed or are gone, and every series id that was renamed or removed, with what to use instead." />
@@ -1256,6 +1257,7 @@
       import { escape, releases } from "./changelog.js";
       import { box, record } from "./box.js";
       import { answered, json } from "/assets/read.js";
+      import { dated } from "/modules/bitview-charts/dates.js";
 
       // The two compared, series by series: `<from>.json` beside this page.
       const RELEASES = [["v0.12.2","v0.13.0"]];
@@ -1284,13 +1286,10 @@
       const grouped = new Intl.NumberFormat("en-US");
       /** Whether this is the share card (scripts/home.mjs sets data-card). */
       const CARD = document.documentElement.dataset.card !== undefined;
-      /** A release's day as the card says it, "3 Dec 2026". */
-      const released = new Intl.DateTimeFormat("en-GB", { day: "numeric", month: "short", year: "numeric", timeZone: "UTC" });
-      const inFull = new Intl.DateTimeFormat("en-GB", { day: "numeric", month: "long", year: "numeric", timeZone: "UTC" });
       /** A release's day in full; its number where the notes can't be read. @param {string} version */
       const dayOf = (version) => {
         const day = tabs.flatMap((tab) => tab.notes).find((release) => release.version === `v${version}`)?.date;
-        return day ? inFull.format(new Date(day)) : version;
+        return day ? dated(day, true) : version;
       };
       /** @param {number} count @param {string} said */
       const figure = (count, said) => `<div><strong>${grouped.format(count)}</strong><span>${said}</span></div>`;
@@ -1436,7 +1435,7 @@
             // (The share card names a release as "v0.14", with the day of the newest release in it.)
             const day = tab.notes.find((release) => release.date)?.date;
             button.textContent = CARD && day ? `v${tab.label}` : tab.label;
-            if (CARD && day) button.dataset.date = released.format(new Date(day));
+            if (CARD && day) button.dataset.date = dated(day);
             button.addEventListener("click", () => tab !== current && open(tab));
             return button;
           }),
@@ -1492,7 +1491,7 @@
       /** @param {Tab} tab */
       function addNotes(tab) {
         for (const release of tab.notes) {
-          const title = release.version ? `${version(release)}${release.date ? `<span class="date">${escape(release.date)}</span>` : ""}` : "Unreleased";
+          const title = release.version ? `${version(release)}${release.date ? `<span class="date">${dated(release.date)}</span>` : ""}` : "Unreleased";
           const lists = release.groups.map((group) => ({
             group: group.kind,
             title: group.topic?.html,
@@ -1642,7 +1641,7 @@
 
         $("sections").insertAdjacentHTML(
           "beforeend",
-          `<p class="made">Found ${escape(changes.date)} by comparing a ${escape(changes.compared[0])} server with a build of ${escape(to)} (${escape(changes.compared[1])}), series by series.</p>`,
+          `<p class="made">Found ${dated(changes.date)} by comparing a ${escape(changes.compared[0])} server with a build of ${escape(to)} (${escape(changes.compared[1])}), series by series.</p>`,
         );
         render();
         lookUp();

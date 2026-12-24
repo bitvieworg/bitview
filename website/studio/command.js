@@ -21,9 +21,10 @@ import { aside, isSeriesName } from "/studio/catalog-walk.js";
 import { $, drawKeys, escapeHtml, keycaps, keyText, proseHtml, TOUCH, viewport, isOpen, fadeOut } from "/studio/dom.js";
 import { inSlices } from "/studio/timing.js";
 import {
-  ago, dateLabel, format, grouped, humanize, humanizeKey, MONTH_NAMES, monthYear, plural, UNIT_NAMES,
+  ago, format, grouped, humanize, humanizeKey, plural, UNIT_NAMES,
   unitOf,
 } from "/studio/format.js";
+import { dated, monthName, monthYear } from "/modules/bitview-charts/dates.js";
 import { dashGlyph, glyph, glyphSvg, ICONS, markBody, OUTLINE_GLYPH, shapeGlyph } from "/studio/icons.js";
 import {
   belowOf, BUBBLE_HIDE, BUBBLE_HIDES, BUBBLE_SIZE, BUBBLE_SIZES, dashOf, defaultOpacity, fittable, follows, FORMULA_MAX,
@@ -1833,6 +1834,7 @@ function previewPane(panel, id, share = /** @type {number | null} */ (null)) {
           <div class="pane-map" aria-hidden="true">${sizes.map((size, k) => `<i class="${k === i ? "on" : ""}" style="flex:${size ? size : "0 0 4px"}">${size ? k + 1 : ""}</i>`).join("")}</div>
           <div class="info"><h5>Layers</h5><dl>${layerRows(layers) || "<div><dt>None yet</dt><dd></dd></div>"}</dl></div>`;
 }
+const MONTH_NAMES = Array.from({ length: 12 }, (_, m) => monthName(Date.UTC(2000, m), true).toLowerCase());
 /** @returns {{ from: number, to: number, day: boolean, label: string } | null} */
 function readDate(text) {
   const words = text.trim().toLowerCase().replace(/,/g, " ").replace(/\s+/g, " ");
@@ -1842,7 +1844,7 @@ function readDate(text) {
   let match, year = 0;
   if (words === "today" || words === "yesterday") {
     const now = new Date(), time = Date.UTC(now.getUTCFullYear(), now.getUTCMonth(), now.getUTCDate()) - (words === "yesterday" ? 86400000 : 0);
-    return { from: time / 1000, to: time / 1000 + 86399, day: true, label: dateLabel(time / 1000, false) };
+    return { from: time / 1000, to: time / 1000 + 86399, day: true, label: dated(time) };
   }
   if ((match = /^(\d{4})$/.exec(words))) year = Number(match[1]);
   else if ((match = /^(\d{4})[-/.](\d{1,2})$/.exec(words))) [year, at] = [Number(match[1]), Number(match[2]) - 1];
@@ -1855,9 +1857,9 @@ function readDate(text) {
   if (day !== undefined) {
     const time = Date.UTC(year, /** @type {number} */ (at), day);
     if (new Date(time).getUTCDate() !== day) return null;
-    return { from: time / 1000, to: time / 1000 + 86399, day: true, label: dateLabel(time / 1000, false) };
+    return { from: time / 1000, to: time / 1000 + 86399, day: true, label: dated(time) };
   }
-  if (at !== undefined) return { from: Date.UTC(year, at, 1) / 1000, to: Date.UTC(year, at + 1, 1) / 1000 - 1, day: false, label: monthYear(Date.UTC(year, at, 1) / 1000, true) };
+  if (at !== undefined) return { from: Date.UTC(year, at, 1) / 1000, to: Date.UTC(year, at + 1, 1) / 1000 - 1, day: false, label: monthYear(Date.UTC(year, at, 1), true) };
   return { from: Date.UTC(year, 0, 1) / 1000, to: Date.UTC(year + 1, 0, 1) / 1000 - 1, day: false, label: String(year) };
 }
 function pointsOf(span) {
@@ -1877,7 +1879,7 @@ function outOfData(span) {
   const index = shownIndex(), fine = FINE.has(index), start = fine ? timeAt(index, 0) : times[0];
   const end = timeAt(index, indexAt(index, fine ? Date.now() / 1000 : /** @type {number} */ (times.at(-1))) + 1);
   if (span.to >= start && span.from < end) return "";
-  return `This chart runs from ${monthYear(start)} to ${monthYear(end - 1)}`;
+  return `This chart runs from ${monthYear(start * 1000)} to ${monthYear((end - 1) * 1000)}`;
 }
 const afterDrawn = (/** @type {number} */ go, /** @type {() => void} */ then) => {
   const id = chart.id, wake = () => (drawnWaiters.delete(wake), setTimeout(() => chart.id === id && go === dateGoes && then()));

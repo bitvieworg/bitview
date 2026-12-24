@@ -9,6 +9,9 @@
     <meta name="apple-mobile-web-app-title" content="Bitview" />
     <meta name="apple-mobile-web-app-capable" content="yes" />
     <!-- /launch -->
+    <!-- modules -->
+    <link rel="modulepreload" fetchpriority="low" href="/modules/bitview-charts/dates.js" />
+    <!-- /modules -->
     <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
     <meta name="routes" content="listed" />
     <!-- (What the server writes for each address, the page's and each section's, from page-info.json.gz, which scripts/home.mjs writes from these and the page's headings.) -->
@@ -1472,6 +1475,7 @@
     </footer>
 
     <script type="module">
+      import { clock, local, monthDay } from "/modules/bitview-charts/dates.js";
       // @ts-check
       const $ = (/** @type {string} */ id) => /** @type {HTMLElement} */ (document.getElementById(id));
       addEventListener("pointerdown", () => (document.documentElement.dataset.pointer = ""), { capture: true });
@@ -1490,15 +1494,8 @@
       const groupedFormat = new Intl.NumberFormat("en-US");
       const grouped = (/** @type {number} */ n) => groupedFormat.format(Math.round(n));
       const dollars = (/** @type {number} */ a) => (a >= 1000 ? `$${a / 1000}k` : `$${a}`);
-      const MONTHS = ["Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct", "Nov", "Dec"];
-      const clock = (/** @type {number} */ unix) => {
-        const at = new Date(unix * 1000);
-        return `${String(at.getHours()).padStart(2, "0")}:${String(at.getMinutes()).padStart(2, "0")}`;
-      };
-      const day = (/** @type {number} */ unix) => {
-        const at = new Date(unix * 1000);
-        return `${at.getDate()} ${MONTHS[at.getMonth()]}`;
-      };
+      const time = (/** @type {number} */ unix) => clock(local(unix * 1000));
+      const day = (/** @type {number} */ unix) => monthDay(local(unix * 1000)), stamp = (/** @type {number} */ unix) => `${day(unix)}, ${time(unix)}`;
       const ago = (/** @type {number} */ unix) => {
         const minutes = Math.max(0, Math.round((Date.now() / 1000 - unix) / 60));
         return minutes < 1 ? "just now" : minutes < 60 ? `${minutes} min ago` : `${Math.floor(minutes / 60)} h ${minutes % 60} min ago`;
@@ -1563,7 +1560,7 @@
         const delta = `${up ? "▲ " : down ? "▼ " : ""}$${grouped(Math.abs(at - first))} (${Math.abs(m * 100).toFixed(2)}%)`;
         const when = k === null ? "past 7 days" : `since ${day(points[0].t)}`;
         $("change").replaceChildren(Object.assign(document.createElement("span"), { className: "delta", textContent: delta }), Object.assign(document.createElement("span"), { className: "when", textContent: when }));
-        $("kicker").textContent = k === null ? offline || KICKER : `Block ${grouped(points[k].h)} · ${day(points[k].t)}, ${clock(points[k].t)}`;
+        $("kicker").textContent = k === null ? offline || KICKER : `Block ${grouped(points[k].h)} · ${stamp(points[k].t)}`;
       }
       function showTip() {
         const last = points.at(-1);
@@ -1608,7 +1605,7 @@
           if (p) [live, fresh] = [Number(p), true];
         }
         if (fresh) liveAt = Date.now();
-        offline = fresh ? "" : live ? `Can't reach this server's oracle since ${clock(liveAt / 1000)}; trying again` : "Can't reach this server's oracle; trying again";
+        offline = fresh ? "" : live ? `Can't reach this server's oracle since ${time(liveAt / 1000)}; trying again` : "Can't reach this server's oracle; trying again";
         if (!live) $("kicker").textContent = offline;
         if (pointed === null) tell(null);
         draw();
@@ -1793,7 +1790,7 @@
         e.preventDefault();
         point(to);
         const k = pointed ?? points.length, pt = points[k];
-        $("said").textContent = pt ? `Block ${grouped(pt.h)}, ${day(pt.t)} ${clock(pt.t)}: $${grouped(pt.p)}` : `Now: $${grouped(live)}`;
+        $("said").textContent = pt ? `Block ${grouped(pt.h)}, ${stamp(pt.t)}: $${grouped(pt.p)}` : `Now: $${grouped(live)}`;
       });
       chart.addEventListener("blur", () => point(null));
       chart.addEventListener("pointerup", (e) => e.pointerType === "touch" && point(null));
@@ -1880,7 +1877,7 @@
         const which = $("which");
         if (pt) {
           which.textContent = `Block ${grouped(pt.h)}`;
-          $("detail").textContent = `${day(pt.t)}, ${clock(pt.t)} · $${grouped(pt.p)}${failed === picked ? " · couldn't read it, step to try again" : ""}`;
+          $("detail").textContent = `${stamp(pt.t)} · $${grouped(pt.p)}${failed === picked ? " · couldn't read it, step to try again" : ""}`;
         } else {
           const what = !liveSearch ? "its search can't be read" : liveSearch.mempool ? "with the mempool" : "the newest block";
           which.textContent = "Now";
@@ -1892,7 +1889,7 @@
         scrub.setAttribute("aria-valuemin", "0");
         scrub.setAttribute("aria-valuemax", String(n));
         scrub.setAttribute("aria-valuenow", String(k));
-        scrub.setAttribute("aria-valuetext", pt ? `Block ${grouped(pt.h)}, ${day(pt.t)} ${clock(pt.t)}: $${grouped(pt.p)}` : "Now");
+        scrub.setAttribute("aria-valuetext", pt ? `Block ${grouped(pt.h)}, ${stamp(pt.t)}: $${grouped(pt.p)}` : "Now");
         const w = scrub.clientWidth, h = scrub.clientHeight;
         if (!n || !w) return;
         const lineH = h - 18, prices = [...points.map((p) => p.p), ...(live ? [live] : [])], lo = Math.min(...prices), hi = Math.max(...prices);

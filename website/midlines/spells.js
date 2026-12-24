@@ -1,6 +1,7 @@
 // @ts-check
 // The times the price was as far from the line as today, each its own picture, all on one scale of days and of percent,
 // so a longer time is a wider shape.
+import { monthName, monthYear } from "/modules/bitview-charts/dates.js";
 import { short } from "../assets/lines/chart.js";
 import { dateOf, dated, FROM, NUMBERS, WHOLE } from "./study.js";
 import { $, apart, dollars, drawnIn, el, make, said } from "./parts.js";
@@ -9,7 +10,6 @@ import { $, apart, dollars, drawnIn, el, make, said } from "./parts.js";
 const JOIN = 30;
 /** The days drawn either side of a time. */
 const AROUND = 45;
-const MONTH = new Intl.DateTimeFormat("en-US", { month: "short", timeZone: "UTC" }), MONTH_YEAR = new Intl.DateTimeFormat("en-US", { month: "short", year: "numeric", timeZone: "UTC" });
 const days = (/** @type {number} */ n) => `${WHOLE.format(n)} ${n === 1 ? "day" : "days"}`;
 
 /** @typedef {{ a: number, b: number, days: number, deep: number }} Spell its first and last day, its days as far as today, and the furthest */
@@ -59,7 +59,7 @@ export function drawSpells({ spells, last, close, line, ratio, far, under }) {
         if (d > a + span) break;
         svg.append(el("line", { class: "s-grid", x1: x, x2: x, y1: H - 20, y2: H - 15 }));
         if (x < 34 || x > W - 34 || x - labelled < 72) continue;
-        svg.append(el("text", { x, y: H - 1, "text-anchor": "middle" }, (labelled > 0 && t.getUTCMonth() ? MONTH : MONTH_YEAR).format(t)));
+        svg.append(el("text", { x, y: H - 1, "text-anchor": "middle" }, (labelled > 0 && t.getUTCMonth() ? monthName : monthYear)(t)));
         labelled = x;
       }
       const rule = el("line", { class: "s-cross", y1: 4, y2: H - 20 }), dots = [el("circle", { class: "d-line", r: 5 }), el("circle", { class: "d-price", r: 5 })], names = [el("text", { "text-anchor": "middle" }), el("text", { "text-anchor": "middle" })];

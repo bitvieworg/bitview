@@ -45,12 +45,6 @@ export function changeOf(fmt, from, to) {
 /** Each line of a chart in order: its colour (style.css's), and its name's, the same as words on the ground (the orange's own is 3.0:1 on white). */
 export const LINES = [{ line: "--c1", name: "--live" }, { line: "--c2", name: "--c2" }];
 
-const DAY = new Intl.DateTimeFormat("en-US", { month: "short", day: "numeric", timeZone: "UTC" });
-const DATE = new Intl.DateTimeFormat("en-US", { month: "short", day: "numeric", year: "numeric", timeZone: "UTC" });
-
-/** A day as the blog writes one, in its prose and on its charts' axes: "Dec 13", "Dec 13, 2026" with its year. @param {number} ms @param {boolean} [year] */
-export const dated = (ms, year = false) => (year ? DATE : DAY).format(ms);
-
 /** A format by name, or an error naming it. @param {string} name */
 export function format(name) {
   if (!Object.hasOwn(FORMATS, name)) throw new Error(`no format "${name}" (the formats: ${Object.keys(FORMATS).join(", ")})`);

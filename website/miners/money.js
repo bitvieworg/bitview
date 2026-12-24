@@ -2,7 +2,8 @@
 // The money: who pays the miners, the coins made with each block or the people who send payments; and what some miners never claimed.
 import { poolNames } from "/assets/pools/names.js";
 import * as data from "./data.js";
-import { el, fullDate, grouped, pct, plural, poolHref, reading, reads } from "./kit.js";
+import { dated } from "/modules/bitview-charts/dates.js";
+import { el, grouped, pct, plural, poolHref, reading, reads } from "./kit.js";
 
 const cents = (/** @type {number} */ v) => (v < 1 ? `${Math.round(v * 100)} cents` : `$${v.toFixed(v < 10 ? 2 : 0)}`);
 /** The year each halving era began. */
@@ -67,7 +68,7 @@ export async function unclaimed() {
     async show(i) {
       ring.hidden = i < 0;
       if (i < 0) return rest();
-      const s = spots[i], words = (/** @type {Node | string} */ who) => line.replaceChildren(el("a", { className: "go", href: `/explorer/block/${s.height}` }, grouped(s.height)), ` left ${s.btc.toFixed(8)} BTC, ${fullDate(data.dayDate(s.day))}`, who ? ", " : "", who);
+      const s = spots[i], words = (/** @type {Node | string} */ who) => line.replaceChildren(el("a", { className: "go", href: `/explorer/block/${s.height}` }, grouped(s.height)), ` left ${s.btc.toFixed(8)} BTC, ${dated(data.dayDate(s.day))}`, who ? ", " : "", who);
       (ring.style.left = `${s.x * 100}%`), (ring.style.top = `${s.y * 100}%`), (plot.dataset.on = String(i)), words("");
       const slug = await finder(s.height).catch(() => "");
       if (slug && plot.dataset.on === String(i) && !ring.hidden) words(by(slug, s.height));
@@ -76,5 +77,5 @@ export async function unclaimed() {
   return [el("h2", {}, `${lost.toFixed(2)} BTC was never claimed.`),
     el("div", { className: "panel edge" }, line, plot, el("div", { className: "years", ariaHidden: "true" }, [2010, 2014, 2018, 2022, 2026].map((y) => el("i", { style: { "--at": `${((Date.UTC(y, 0, 1) - Date.UTC(2009, 0, 1)) / 864e5 / days) * 100}%` } }, String(y))))),
     el("p", { className: "sub" }, `A miner may claim less than it's owed, and what's left is gone for good. ${plural(blocks.length, "block")} did.`),
-    el("h3", {}, "The five largest"), el("ol", { className: "rows" }, top.map((s, i) => el("li", {}, el("a", { href: `/explorer/block/${s.height}` }, el("b", {}, el("span", { className: "go" }, grouped(s.height)), el("small", {}, `${fullDate(data.dayDate(s.day))}, ${found[i] === "unknown" ? "no known pool" : nameOf(found[i], s.height)}`)), el("strong", {}, `${s.btc.toFixed(s.btc < 0.01 ? 8 : 2)} BTC`)))))];
+    el("h3", {}, "The five largest"), el("ol", { className: "rows" }, top.map((s, i) => el("li", {}, el("a", { href: `/explorer/block/${s.height}` }, el("b", {}, el("span", { className: "go" }, grouped(s.height)), el("small", {}, `${dated(data.dayDate(s.day))}, ${found[i] === "unknown" ? "no known pool" : nameOf(found[i], s.height)}`)), el("strong", {}, `${s.btc.toFixed(s.btc < 0.01 ? 8 : 2)} BTC`)))))];
 }

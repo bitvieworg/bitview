@@ -2441,14 +2441,13 @@
       const worker = new Worker("/bottoms/worker.js", { type: "module" });
       /** @type {Event[]} */ const early = [];
       worker.onmessage = worker.onerror = (event) => void early.push(event);
-      const [{ Custom, Line, LINE_WIDTH }, { fullName, percent, told, dateOf, dated, FROM, SHOWN }, { heroChart, priceSeries, usd, short }, { chooser }, { missedNote }, { term, define }] = await Promise.all([import("/modules/bitview-charts/index.js"), import("/bottoms/study.js"), import("/assets/lines/chart.js"), import("/assets/lines/choice.js"), import("/assets/lines/missed.js"), import("/assets/terms/terms.js")]);
+      const [{ Custom, Line, LINE_WIDTH }, { fullName, percent, told, dateOf, dated, FROM, SHOWN }, { heroChart, priceSeries, usd, short }, { chooser }, { missedNote }, { term, define }, { monthYear }] = await Promise.all([import("/modules/bitview-charts/index.js"), import("/bottoms/study.js"), import("/assets/lines/chart.js"), import("/assets/lines/choice.js"), import("/assets/lines/missed.js"), import("/assets/terms/terms.js"), import("/modules/bitview-charts/dates.js")]);
 
       const $ = (/** @type {string} */ id) => /** @type {HTMLElement} */ (document.getElementById(id));
       const all = (/** @type {string} */ selector) => /** @type {HTMLElement[]} */ ([...document.querySelectorAll(selector)]);
       const el = (/** @type {string} */ tag, /** @type {string} */ cls = "", /** @type {string} */ text = "") => { const e = document.createElement(tag); if (cls) e.className = cls; if (text) e.textContent = text; return e; };
-      const MONTH = new Intl.DateTimeFormat("en-US", { month: "short", year: "numeric", timeZone: "UTC" });
       /** A bottom by its month, as the page names it. */
-      const month = (/** @type {number} */ day) => MONTH.format(dateOf(day));
+      const month = (/** @type {number} */ day) => monthYear(dateOf(day));
       const NUMBERS = ["no", "one", "two", "three", "four", "five", "six", "seven", "eight", "nine", "ten"];
       const worded = (/** @type {number} */ n) => NUMBERS[n] ?? String(n);
       const capital = (/** @type {string} */ s) => s[0].toUpperCase() + s.slice(1);

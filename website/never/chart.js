@@ -8,9 +8,6 @@ import { createChart, Band, Custom, Candles, Line } from "/modules/bitview-chart
 /** Strokes the gray averages are laid in, every eighth average a stroke: neighbours fall in different strokes, so
  * where averages bunch the gray deepens, up to eight deep, for eight strokes a draw instead of one an average. */
 const PASSES = 8;
-const MONTHS = ["Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct", "Nov", "Dec"];
-/** An ISO day as "27 Nov 2026". */
-export const dated = (/** @type {string} */ iso) => `${+iso.slice(8, 10)} ${MONTHS[+iso.slice(5, 7) - 1]} ${iso.slice(0, 4)}`;
 /** Dollars as "$52,395", cents kept under $10 or where asked (a gap of dollars and cents). */
 export const usd = (/** @type {number} */ v, cents = v < 10) => `$${v.toLocaleString("en-US", cents ? { minimumFractionDigits: 2, maximumFractionDigits: 2 } : { maximumFractionDigits: 0 })}`;
 const short = (/** @type {number} */ v) => (v >= 1e3 ? `$${+(v / 1e3).toPrecision(3)}k` : `$${+v.toPrecision(3)}`);
@@ -31,7 +28,6 @@ const framed = (box, look, fixed = false) => createChart(box, {
   timeHeight: 28,
   embedded: true,
   fixed,
-  dateFormat: (t) => dated(new Date(t * 1000).toISOString()),
 });
 
 /**
