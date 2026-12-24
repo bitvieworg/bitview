@@ -9,9 +9,9 @@ const PEAK = { time: Date.UTC(2025, 9, 6) / 1000, usd: 125651.43 }; // one bitco
 const HARDER = Date.UTC(2009, 11, 30) / 1000; // until then a block took the least work it can, which is what the network's difficulty counts in
 const YEAR = 365.25 * 86400;
 
-/** A picture of the hall, by night and by day. `marks`: words in it, each with its place in hundredths of the picture's width and height; the same share of the word lies left of it, so none leaves the picture.
- * @param {string} name @param {number} height for a width of 804 @param {string} alt @param {[string, number, number][]} [marks] */
-const picture = (name, height, alt, marks = []) => `<figure class="hall ${name}"><picture><source media="(prefers-color-scheme: dark)" srcset="./below/${name}-dark.webp" /><img src="./below/${name}-light.webp" width="804" height="${height}" alt="${alt}" loading="lazy" /></picture>${marks.map(([text, x, y]) => `<span style="left: ${x}%; top: ${y}%; translate: -${x}%">${text}</span>`).join("")}</figure>`;
+/** A picture of the hall, by night and by day. `marks`: words in it, each with its place in hundredths of the picture's width and height; `left`: how much of the word lies left of it, its place's own share where not said, moved where it would pass the page's margin.
+ * @param {string} name @param {number} height for a width of 804 @param {string} alt @param {[string, number, number, number?][]} [marks] */
+const picture = (name, height, alt, marks = []) => `<figure class="hall ${name}"><picture><source media="(prefers-color-scheme: dark)" srcset="./below/${name}-dark.webp" /><img src="./below/${name}-light.webp" width="804" height="${height}" alt="${alt}" loading="lazy" /></picture>${marks.map(([text, x, y, left = x]) => `<span style="left: ${x}%; top: ${y}%; translate: clamp(var(--left) - ${x}cqw, -${left}%, 100cqw - ${x}cqw - var(--right) - 100%)">${text}</span>`).join("")}</figure>`;
 
 /** The room of the first screen, in the shape that fits. @param {string} kind @param {string} [theme] */
 const room = (kind, theme = "") => [["tall", "(max-aspect-ratio: 68/100)"], ["square", "(max-aspect-ratio: 120/100)"], ["wide", "(min-aspect-ratio: 120/100)"]].map(([shape, fits]) => `<source media="${fits}${theme && ` and (prefers-color-scheme: ${theme})`}" srcset="./film/${shape}-${theme && `${theme}-`}${kind}.webp" />`).join("");
@@ -41,9 +41,9 @@ export function parts(box, { list, at, sure, last, unmoved }, today) {
       said(`This miner may have stopped, or only changed programs. After July 2010 its trace can’t be followed.`)),
 
     part(`How can anybody tell?`,
-      said(`Hal Finney, who got that first payment from block\u00a09, <a href="https://bitcointalk.org/index.php?topic=155054.0">wrote</a> that it came from Satoshi, the name Bitcoin’s maker used.`),
-      picture("lanes", 900, "Blocks laid out in the order they were found, low counts at the bottom and high ones at the top: one miner’s in steep lines of gold, everybody else’s in flat lines of white", [["↑ more attempts", 3, 11], ["this miner", 50, 11], ["everybody else", 3, 50], ["March 13", 3, 91], ["March 25, 2009", 97, 91]]),
-      said(`The first mining program wrote a count of its attempts into each block. This miner’s climbs far faster than the others’, and starts again now and then. The same miner found ${count(own.filter((b) => b.height <= 100).length)} of the first 100 blocks. So it’s likely Satoshi, but nobody has proved it.`)),
+      said(`Each time it was run, Bitcoin’s first program counted up from zero, like a taxi’s meter. It left the count in each block it found.`),
+      picture("counts", 760, "Blocks 1 to 14 in the order they were found, each with its count. In gold, one computer’s: 4, 11, 14, 26, 32, 35, 43, 44, 52, which paid Hal Finney, 54 and 59. Then 12 in white, somebody else’s. Then 60 and 62 in gold", [["Counts in blocks 1 to 14. Gold: one computer", 4, 7, 0], ["↑ paid Hal Finney", 62, 55, 0], ["↑ somebody else’s", 30, 84, 0], [`${count(own.length - own.filter((b) => b.height <= 14).length)}<br />more gold<br />blocks`, 77.5, 72.5, 0]]),
+      said(`Hal Finney <a href="https://bitcointalk.org/index.php?topic=155054.0">wrote</a> that the payment came from Satoshi, Bitcoin’s maker. So the gold is likely Satoshi’s. Nobody has proved it.`)),
 
     part(`A home computer was enough`,
       said(`In 2009, this miner found a block every ${wait(0, pace)}.${today.work ? ` Today, the same computing power would need ${large(pace * today.work / YEAR)} years to find one.` : ""}`),
@@ -71,11 +71,11 @@ export function parts(box, { list, at, sure, last, unmoved }, today) {
       <span>What it might look like</span>
     </section>
     <div class="more">
-      ${said("Everybody would see which block it was, and when, but not who spent it. This page checks every minute, and would say so at the top.")}
+      ${said("If any of these blocks is spent, everybody can see which one, and when. Nobody can see who did it. This page checks every minute, and would say so at the top.")}
     </div>`,
   ].join("")) + `
   <footer>
-    <span>Counted by Bitview from Bitcoin’s own record, up to block&nbsp;${count(sure ? at.height : list.height)}. Sergio Demian Lerner found this miner’s pattern in 2013.</span>
+    <span>Counted by Bitview from Bitcoin’s own record, up to block&nbsp;${count(sure ? at.height : list.height)}. Sergio Demian Lerner found this miner’s pattern in 2013. Which blocks are gold is an estimate, from their counts and one more number in each.</span>
     <button data-send="./">Send this page</button><a href="/api/series/is_patoshi">How the blocks are picked</a>
     <a class="name" href="/" aria-label="Bitview">${picture("name", 402, "")}</a>
   </footer>`;
