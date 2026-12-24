@@ -6,7 +6,7 @@ use bitview_primitives::{Lengths, TxOutIndex, TypeIndex};
 use bitview_error::{Error, Result};
 use bitview_reader::RawBytesBatch;
 use bitview_primitives::{AddressBytes, BlkPosition, OutputType, PrevoutScript, RawWitness, Sats, TxIndex, TxOut, Txid, TxidPrefix, Vout, hash160, sha256};
-use vecdb::{Budgeted, PcodecStrategy, ReadOnlyCompressedVec, ReadableVec, Ro, StorageMode, VecIndex};
+use vecdb::{NoCache, PcodecStrategy, ReadOnlyCompressedVec, ReadableVec, Ro, StorageMode, VecIndex};
 
 use crate::{
     Indexer, UtxoKey, processor::transaction::analysis::policy::is_dust, readers::AddrReaders,
@@ -114,7 +114,6 @@ impl Indexer<Ro> {
         let txid_reader = vecs.transactions.txid.reader();
         let output_type_reader = vecs.outputs.output_type.reader();
         let value_reader = vecs.outputs.value.reader();
-        let ranges = self.output_ranges(safe);
         let mut scripts = self.output_scripts();
         // A confirmed unspent output with an address or empty script: a UTXO-store lookup (which
         // carries the value, but for a large one) and the txid check.
@@ -154,21 +153,19 @@ impl Indexer<Ro> {
                 None => parents.entry(txid).or_default().push(vout),
             }
         }
-        for (prev_txid, vouts) in parents {
-            let Some(prev_tx_index) = self
-                .stores()
-                .tx_index(&TxidPrefix::from(prev_txid))
-                .ok()
-                .flatten()
-            else {
-                continue;
-            };
-            if prev_tx_index >= safe.tx_index
-                || txid_reader.try_get(prev_tx_index) != Some(prev_txid)
-            {
-                continue;
-            }
-            let Some(outputs) = ranges.get(prev_tx_index) else {
+        let (indexes, parents): (Vec<TxIndex>, Vec<(Txid, Vec<Vout>)>) = parents
+            .into_iter()
+            .filter_map(|(txid, vouts)| {
+                let index = self.stores().tx_index(&TxidPrefix::from(txid)).ok()??;
+                (index < safe.tx_index && txid_reader.try_get(index) == Some(txid))
+                    .then_some((index, (txid, vouts)))
+            })
+            .unzip();
+        let outputs = self.output_ranges(safe).get_all(&indexes);
+        for ((prev_tx_index, (prev_txid, vouts)), outputs) in
+            indexes.into_iter().zip(parents).zip(outputs)
+        {
+            let Some(outputs) = outputs else {
                 continue;
             };
             resolved.extend(vouts.into_iter().filter_map(|vout| {
@@ -208,39 +205,53 @@ impl OutputRange {
 /// Transaction output ranges as published at a pin: a transaction's outputs run from its first
 /// output to the next transaction's, the published output length for the last one.
 pub struct OutputRanges {
-    first_txout: ReadOnlyCompressedVec<TxIndex, TxOutIndex, PcodecStrategy<TxOutIndex>, Budgeted>,
+    first_txout: ReadOnlyCompressedVec<TxIndex, TxOutIndex, PcodecStrategy<TxOutIndex>, NoCache>,
     safe: Lengths,
 }
 
 impl OutputRanges {
-    /// Starts reading both boundaries of each transaction in a sorted batch, including a lone
-    /// page run for cross-column prefetching.
-    pub fn prefetch_all(&self, transactions: impl IntoIterator<Item = TxIndex>) {
+    /// The rows holding both boundaries of each transaction, sorted.
+    fn rows(&self, transactions: &[TxIndex]) -> Vec<usize> {
         let mut rows: Vec<usize> = transactions
-            .into_iter()
-            .flat_map(|tx| [tx, tx.incremented()])
+            .iter()
+            .flat_map(|&tx| [tx, tx.incremented()])
             .filter(|&tx| tx < self.safe.tx_index)
             .map(VecIndex::to_usize)
             .collect();
         rows.sort_unstable();
         rows.dedup();
-        self.first_txout.prefetch_all_at(&rows);
+        rows
     }
 
-    /// `None` for an unpublished transaction or boundaries outside the published outputs.
-    pub fn get(&self, tx_index: TxIndex) -> Option<OutputRange> {
-        if tx_index >= self.safe.tx_index {
-            return None;
-        }
-        let first = self.first_txout.collect_one(tx_index)?;
-        let next_tx = tx_index.incremented();
-        let next = if next_tx < self.safe.tx_index {
-            self.first_txout.collect_one(next_tx)?
-        } else {
-            self.safe.txout_index
+    /// Starts reading what [`Self::get_all`] of the same transactions reads, for a caller that
+    /// asks for other columns' pages too before it reads any.
+    pub fn prefetch_all(&self, transactions: &[TxIndex]) {
+        self.first_txout.prefetch_all_at(&self.rows(transactions));
+    }
+
+    /// Each transaction's outputs, in the order asked, their pages unpacked once each. `None` for
+    /// an unpublished transaction or boundaries outside the published outputs.
+    pub fn get_all(&self, transactions: &[TxIndex]) -> Vec<Option<OutputRange>> {
+        let rows = self.rows(transactions);
+        let firsts = self.first_txout.read_sorted_at(&rows);
+        let first_of = |tx: TxIndex| firsts.get(rows.binary_search(&tx.to_usize()).ok()?).copied();
+        let outputs = |&tx: &TxIndex| {
+            let first = first_of(tx)?;
+            let next_tx = tx.incremented();
+            let next = if next_tx < self.safe.tx_index {
+                first_of(next_tx)?
+            } else {
+                self.safe.txout_index
+            };
+            let len = usize::from(next).checked_sub(usize::from(first))?;
+            (next <= self.safe.txout_index).then_some(OutputRange { first, len })
         };
-        let len = usize::from(next).checked_sub(usize::from(first))?;
-        (next <= self.safe.txout_index).then_some(OutputRange { first, len })
+        transactions.iter().map(outputs).collect()
+    }
+
+    /// [`Self::get_all`] of one transaction.
+    pub fn get(&self, tx: TxIndex) -> Option<OutputRange> {
+        self.get_all(&[tx]).pop()?
     }
 }
 

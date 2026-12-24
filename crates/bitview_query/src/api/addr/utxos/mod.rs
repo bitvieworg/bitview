@@ -241,7 +241,8 @@ impl Query {
             .map(|&(tx, _)| tx_heights.get(tx).data())
             .collect::<Result<Vec<Height>>>()?;
         let ranges = self.indexer().output_ranges(lengths);
-        ranges.prefetch_all(outpoints.iter().map(|&(tx, _)| tx));
+        let txs: Vec<TxIndex> = outpoints.iter().map(|&(tx, _)| tx).collect();
+        ranges.prefetch_all(&txs);
         self.prefetch_confirmed_statuses(&heights);
 
         let txids = match txids {
@@ -253,9 +254,9 @@ impl Query {
         };
         let value_rows = outpoints
             .iter()
-            .map(|&(tx, vout)| {
-                ranges
-                    .get(tx)
+            .zip(ranges.get_all(&txs))
+            .map(|(&(_, vout), outputs)| {
+                outputs
                     .and_then(|outputs| outputs.get(vout))
                     .map(TxOutIndex::to_usize)
                     .ok_or(Error::Internal(

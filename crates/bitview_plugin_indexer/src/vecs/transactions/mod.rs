@@ -76,8 +76,10 @@ pub struct TransactionsVecs<M: StorageMode = Rw> {
     /// order. At `height`, this is where the block begins and equals the number
     /// of outputs in preceding blocks; at `tx_index`, it identifies the
     /// transaction's first output.
+    // Not cached: readers ask for other transactions each time, and every value kept moved those
+    // after it (outspends went from 1.3 to 3.8 ms in 19 hours of a server's run, 2026-12-22).
     #[traversable(lead = leads::FIRST_OUTPUT)]
-    pub first_txout_index: M::Stored<PcoVec<TxIndex, TxOutIndex, Budgeted>>,
+    pub first_txout_index: M::Stored<PcoVec<TxIndex, TxOutIndex>>,
     pub features: TransactionFeaturesVecs<M>,
     /// Each block's counts of what it holds: sources of cumulative series other plugins own.
     #[traversable(hidden)]

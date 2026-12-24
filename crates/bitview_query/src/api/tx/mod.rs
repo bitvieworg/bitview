@@ -74,16 +74,9 @@ impl Query {
         }
     }
 
-    /// Resolve txid to its outputs as published at `pin`: the tip transaction's outputs end at
-    /// the published output length, never at the writer's unpublished one.
+    /// [`Self::resolve_txs_outputs`] of one.
     fn resolve_tx_outputs(&self, txid: &Txid, pin: &SafeLengths) -> Result<OutputRange> {
-        let tx_index = self.resolve_tx_index_bounded(txid, pin)?;
-        self.indexer()
-            .output_ranges(pin.lengths())
-            .get(tx_index)
-            .ok_or(Error::Internal(
-                "Transaction outputs outside published data",
-            ))
+        self.resolve_txs_outputs(from_ref(txid), pin)?.pop().data()?
     }
 
     pub fn merkleblock_proof_resolved(&self, tx: ResolvedConfirmedTx) -> Result<String> {
@@ -126,12 +119,15 @@ impl Query {
         })
     }
 
-    /// [`Self::resolve_tx_outputs`] of each, their pages asked for together first.
+    /// Each txid's outputs as published at `pin`, or why it has none, read together: the tip
+    /// transaction's outputs end at the published output length, never at the writer's
+    /// unpublished one.
     fn resolve_txs_outputs(
         &self,
         txids: &[Txid],
         pin: &SafeLengths,
     ) -> Result<Vec<Result<OutputRange>>> {
+        let ranges = self.indexer().output_ranges(pin.lengths());
         if txids.len() > 1 {
             let (stores, vecs) = (self.indexer().stores(), self.indexer().vecs());
             let mut found = Vec::with_capacity(txids.len());
@@ -141,9 +137,19 @@ impl Query {
             found.sort_unstable();
             let rows: Vec<usize> = found.iter().map(|tx| tx.to_usize()).collect();
             vecs.transactions.txid.prefetch_all_at(&rows);
-            self.indexer().output_ranges(pin.lengths()).prefetch_all(found);
+            ranges.prefetch_all(&found);
         }
-        Ok(txids.iter().map(|txid| self.resolve_tx_outputs(txid, pin)).collect())
+        let indexes: Vec<Result<TxIndex>> =
+            txids.iter().map(|txid| self.resolve_tx_index_bounded(txid, pin)).collect();
+        let found: Vec<TxIndex> = indexes.iter().flatten().copied().collect();
+        let mut outputs = ranges.get_all(&found).into_iter();
+        let outputs = indexes.into_iter().map(|index| {
+            index?;
+            outputs.next().flatten().ok_or(Error::Internal(
+                "Transaction outputs outside published data",
+            ))
+        });
+        Ok(outputs.collect())
     }
 
     /// Verifies that the `.blk` transaction hash matches `requested`. On mismatch, checks
