@@ -45,19 +45,14 @@ pub(super) fn int(out: &mut [u8; 32], at: usize, value: u64) -> usize {
     at + len
 }
 
-/// `int` for values of five digits or more, rare in these columns: out of line.
+/// `int` for values of five digits or more: the leading group, then whole groups of four, each
+/// copied at a fixed size.
 #[inline(never)]
 fn long(out: &mut [u8; 32], at: usize, value: u64) -> usize {
-    let len = value.ilog10() as usize + 1;
-    let mut rest = value;
-    // Four digits at a time from the right, the leading group short when `last` < 3.
-    for last in (0..len).rev().step_by(4) {
-        let digits = QUADS[(rest % 10_000) as usize];
-        rest /= 10_000;
-        let skip = 3usize.saturating_sub(last);
-        out[at + last + skip - 3..=at + last].copy_from_slice(&digits[skip..]);
-    }
-    at + len
+    let (high, low) = (value / 10_000, value % 10_000);
+    let at = int(out, at, high);
+    out[at..at + 4].copy_from_slice(&QUADS[low as usize]);
+    at + 4
 }
 
 /// Writes `value / 10^D` as `serde_json` writes that `f64`: ryu's shortest decimal reading back
