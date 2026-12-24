@@ -1,3 +1,5 @@
+use std::sync::Arc;
+
 use bitview_api::{TxBlock, TxProgress, TxReplacement, TxState};
 use bitview_mempool::{ReadOnlyState, Standing};
 use bitview_primitives::{FeeRate, Height, Timestamp, TxIndex, Txid};
@@ -103,13 +105,18 @@ impl IndexerRead<'_> {
         Ok(Stands::Pool(standing))
     }
 
-    /// The last week's blocks: when each was found, and the low end of what it took. A low under half
-    /// of what the block's cheapest tenth paid is a few payments its miner put first at any rate (paid
-    /// for elsewhere, or its own), not where the queue was cut: that tenth's rate stands in for it.
-    /// After the top of eight jams from 2023 to 2025 one such block passed over up to 110 blocks' worth
-    /// of dearer payments, and the price told for an hour was in within it 87% of the time, 92% so.
-    /// Ordinary weeks answer the same (19 November to 17 December 2026: 92.9% both ways).
-    pub(crate) fn week_of_lows(&self) -> Result<Vec<(Timestamp, FeeRate)>> {
+    /// The last week's blocks, listed once a publication: when each was found, and the low end of
+    /// what it took. A low under half of what the block's cheapest tenth paid is a few payments its
+    /// miner put first at any rate (paid for elsewhere, or its own), not where the queue was cut:
+    /// that tenth's rate stands in for it. After the top of eight jams from 2023 to 2025 one such
+    /// block passed over up to 110 blocks' worth of dearer payments, and the price told for an hour
+    /// was in within it 87% of the time, 92% so. Ordinary weeks answer the same (19 November to 17
+    /// December 2026: 92.9% both ways).
+    pub(crate) fn week_of_lows(&self) -> Result<Arc<[(Timestamp, FeeRate)]>> {
+        self.query().0.week_of_lows.get_or_try_init(self.pin().revision(), || self.lows())
+    }
+
+    fn lows(&self) -> Result<Arc<[(Timestamp, FeeRate)]>> {
         let rates = &self.query().plugins().transactions.fees.effective_fee_rate.distribution;
         let lows = self.last_blocks(WEEK, &rates.min)?.into_iter();
         let tenths = self.last_blocks(WEEK, &rates.p10.height)?;

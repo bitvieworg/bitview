@@ -21,6 +21,8 @@ use bitview_mempool::ReadOnlyState;
 use bitview_reader::Reader;
 use bitview_rpc::Client;
 use bitview_primitives::{BlockHash, Height, Timestamp, TxOut, Txid, Vout};
+#[cfg(feature = "full-api")]
+use bitview_primitives::FeeRate;
 use vecdb::{ReadOnlyClone, Ro};
 
 use crate::{
@@ -53,6 +55,9 @@ pub(crate) struct QueryInner<'a> {
     mempool: Option<ReadOnlyMempool>,
     #[cfg(feature = "full-api")]
     pub(crate) live_oracle: PublicationCache<bitview_oracle::Oracle>,
+    /// What `IndexerRead::week_of_lows` lists.
+    #[cfg(feature = "full-api")]
+    pub(crate) week_of_lows: PublicationCache<Arc<[(Timestamp, FeeRate)]>>,
     #[cfg(feature = "full-api")]
     pub(crate) chain_prices: PublicationCache<crate::api::ChainPrices>,
     #[cfg(feature = "full-api")]
@@ -113,6 +118,8 @@ impl Query {
                 mempool: _mempool,
                 #[cfg(feature = "full-api")]
                 live_oracle: Default::default(),
+                #[cfg(feature = "full-api")]
+                week_of_lows: Default::default(),
                 #[cfg(feature = "full-api")]
                 chain_prices: Default::default(),
                 #[cfg(feature = "full-api")]
