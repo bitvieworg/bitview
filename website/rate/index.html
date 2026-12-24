@@ -544,8 +544,8 @@
         align-self: center;
         padding: 16px 0 max(32px, 9vh);
       }
-      /* (A screen this short, a folded Duo or a phone on its side, holds the card and both corners without that room.) */
-      @media (max-height: 400px) {
+      /* (A screen this short, a folded Duo or a phone on its side, holds the card and both corners without that room. 470: over all their heights without Safari's bar, 440 at most, so the card doesn't move as the bar goes.) */
+      @media (max-height: 470px) {
         main {
           padding: 8px 0;
         }
