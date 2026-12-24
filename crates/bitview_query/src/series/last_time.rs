@@ -15,6 +15,7 @@ use vecdb::BoundedVec;
 
 use super::{
     Figure, ResolvedQuery, SeriesRead,
+    ranking::numbers,
     sentence::{day, grouped, worded},
 };
 use crate::{Error, Query, Result, check_bound};
@@ -41,13 +42,7 @@ impl<'a> Days<'a> {
         if let Some(values) = seen.get(column.name()).filter(|values| values.len() >= end) {
             return Ok(Self { column, values: Rc::clone(values) });
         }
-        let mut values = column.read_f64(0, end)?.ok_or_else(|| {
-            Error::InvalidParam(format!("`{series}` holds {} values, not numbers: they have no order", column.value_type_name()))
-        })?;
-        // A rollback is rewriting the rows it hides.
-        if values.len() < end {
-            return Err(Error::updating());
-        }
+        let mut values = numbers(&column, 0, end, series)?;
         for value in &mut values {
             if !value.is_finite() {
                 *value = f64::NAN;
@@ -122,7 +117,6 @@ impl Query {
         let index = Index::Day1;
         let info = self.resolve_series_info(name).ok_or_else(|| self.missing_series_error(name))?;
         let (window, blocks) = (info.window(), info.blocks());
-        let info = info.into_info();
         let total = read.rows()?;
         let asked_row = match asked.at {
             Some(at) => {
@@ -139,12 +133,10 @@ impl Query {
         let end = asked_row.map_or(total, |(_, row)| row + 1);
         let days = Days::read(read.columns().next().expect("one series was selected"), end, name, seen)?;
 
-        // The rows with a value to compare: all, but for a last one that is of all of its day's blocks. (One read at the
-        // day's last block, or over a window to it, has one, though the next block can change it.)
-        let is_whole = window.is_some() || matches!(blocks, Blocks::First | Blocks::Last);
         let last = total.checked_sub(1).zip(read.tip_height());
         let unfinished = last.and_then(|(row, tip)| self.unfinished_row(index, row, tip));
-        let whole = total - usize::from(!is_whole && unfinished.is_some());
+        let whole = info.whole_rows(index, total, unfinished.as_ref());
+        let info = info.into_info();
         // What didn't exist yet was counted 0.
         let start = days.values.iter().position(|&value| value != 0.0 && !value.is_nan()).unwrap_or(end);
         let row = match asked_row {

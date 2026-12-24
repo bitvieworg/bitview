@@ -204,7 +204,7 @@ impl Query {
 
     /// The time of each block `start..end`, or of each epoch's first block; `None` for an index whose rows name their
     /// day, or have none.
-    fn row_times(&self, index: Index, start: usize, end: usize) -> Option<Vec<Option<Timestamp>>> {
+    pub(super) fn row_times(&self, index: Index, start: usize, end: usize) -> Option<Vec<Option<Timestamp>>> {
         let times = &self.indexer().vecs().blocks.timestamp;
         match index {
             Index::Height => Some(

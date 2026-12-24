@@ -306,7 +306,7 @@ impl Figure {
 }
 
 /// Whether a row of `index` is a block or a period no longer than a day.
-fn is_within_a_day(index: Index) -> bool {
+pub(super) fn is_within_a_day(index: Index) -> bool {
     index == Index::Height || matches!(index.calendar(), Some(Calendar::Seconds(_) | Calendar::Days { size: 1, .. }))
 }
 

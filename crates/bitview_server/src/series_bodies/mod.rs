@@ -27,6 +27,9 @@ pub struct SeriesBodies {
     /// Formulas apart from series reads: distinct formulas miss the CDN's cache, so a flood of
     /// them slows only formulas. Two at once, each one core, like the share cards.
     pub compute_query: Arc<Semaphore>,
+    /// Rankings: see [`AppState::series_ranking`](crate::AppState::series_ranking).
+    #[cfg(feature = "full-api")]
+    pub ranking_query: Arc<Semaphore>,
     /// Series, formula and search bodies: taken by the large ones only, once built. (The catalog is
     /// one copy all its readers share: it takes none.)
     pub bodies: Arc<Semaphore>,
@@ -56,6 +59,8 @@ impl SeriesBodies {
             search_query: Arc::new(Semaphore::new(query_capacity)),
             data_query: Arc::new(Semaphore::new(query_capacity)),
             compute_query: Arc::new(Semaphore::new(2)),
+            #[cfg(feature = "full-api")]
+            ranking_query: Arc::new(Semaphore::new(1)),
             bodies: Arc::new(Semaphore::new(RawBodyPermit::BODY_UNITS)),
         }
     }

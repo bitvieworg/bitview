@@ -40,6 +40,8 @@ use crate::{
 
 #[cfg(feature = "full-api")]
 pub mod last_time;
+#[cfg(feature = "full-api")]
+pub mod ranking;
 
 #[derive(Deserialize, JsonSchema)]
 struct SeriesParam {
@@ -516,7 +518,8 @@ pub(super) fn add_routes(router: ApiRouter<AppState>) -> ApiRouter<AppState> {
                 are left out of reductions. Answers `{{\"value\": …}}`, or row by row `{{\"index\", \"start\", \"end\", \
                 \"data\"}}`. Examples: `count(price_close < realized_price)` on `day1` over 2024; `argmax(fees)` over a \
                 year of `height`; `market_cap / realized_cap` at a date; `(5896.5 - 7037.9) / 7037.9 * 100` (numbers \
-                alone need no index). Bounds: {}.", Formula::bounds()))
+                alone need no index). The highest or lowest rows of one series, over every block too: `GET \
+                /api/series/{{series}}/{{index}}/ranking`. Bounds: {}.", Formula::bounds()))
             .json_response::<Value>().not_modified(),
     ))
 }

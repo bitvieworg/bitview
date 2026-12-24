@@ -89,6 +89,7 @@ impl ApiRoutes for ApiRouter<AppState> {
         #[cfg(feature = "full-api")]
         let router = [
             series::last_time::add_routes,
+            series::ranking::add_routes,
             general::add_routes,
             addrs::add_routes,
             blocks::add_routes,

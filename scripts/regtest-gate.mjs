@@ -899,6 +899,8 @@ async function run() {
       // Its example's series rest on the price, which a test chain hasn't. A figure of the reader's own: one a series can
       // have, and one none here ever reached.
       "/api/series/last-time": { series: ["supply,tx_count"], value: [1, 1e15] },
+      // The latest row, and one no chain has.
+      "/api/series/{series}/{index}/ranking": { at: [-1, 1e15] },
       // Asked without a limit, a history has to fit in one answer, and it goes on from the address's own payments alone.
       "/api/address/{address}/history": {
         address: reuseAddresses,

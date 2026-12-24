@@ -1,12 +1,16 @@
 use std::sync::Arc;
 
 use bitview_api::SeriesInfo;
+#[cfg(feature = "full-api")]
+use bitview_api::UnfinishedRow;
 use bitview_primitives::{Index, SeriesName};
 #[cfg(feature = "full-api")]
 use bitview_traversable::Statistic;
 use bitview_traversable::{Blocks, Window};
 
 use super::{SeriesRegistry, series::Series};
+#[cfg(feature = "full-api")]
+use crate::series::sentence::is_within_a_day;
 
 /// Borrowed metadata resolution; materialize the response only when needed.
 pub struct ResolvedSeriesInfo<'a> {
@@ -53,6 +57,15 @@ impl ResolvedSeriesInfo<'_> {
     /// Which figure of its window's blocks each of its values is; `None` for what they make together.
     pub(crate) fn statistic(&self) -> Option<Statistic> {
         self.series.statistic
+    }
+
+    /// How many of `total` rows of `index` the next block leaves as they are: all, but for an unfinished one that is of
+    /// all of its period's blocks. One read at the period's last block has a value to compare, though the next block can
+    /// change it. So has one over a window, within a day alone: over a month, the hash rate is of all the month's blocks.
+    pub(crate) fn whole_rows(&self, index: Index, total: usize, unfinished: Option<&UnfinishedRow>) -> usize {
+        let is_whole = matches!(self.blocks(), Blocks::First | Blocks::Last)
+            || (self.window().is_some() && is_within_a_day(index));
+        total - usize::from(!is_whole && unfinished.is_some())
     }
 }
 
