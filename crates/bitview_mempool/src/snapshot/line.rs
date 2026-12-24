@@ -1,6 +1,6 @@
 //! A waiting transaction's place in the line the projected blocks take, what a new version of it
 //! would have to pay, and the place each fee rate gets: all walked per request, a publication
-//! keeping only the order.
+//! keeping only the order and, side by side, what the walks read.
 
 use std::cmp::Reverse;
 
@@ -24,7 +24,7 @@ impl Snapshot {
 
     /// Each waiting transaction's chunk rate, its size and when it came.
     pub(crate) fn waiting(&self) -> impl Iterator<Item = (FeeRate, VSize, Timestamp)> {
-        self.txs.iter().map(|tx| (tx.chunk_rate, tx.vsize, tx.first_seen))
+        self.waiting.iter().map(|tx| (tx.rate, tx.vsize, tx.came))
     }
 
     /// What a transaction pays and its size.
@@ -83,9 +83,9 @@ impl Snapshot {
     pub(crate) fn rates(&self) -> Vec<RateNow> {
         // (Some hundreds of rates, of tens of thousands of payments: summed, then sorted.)
         let mut paid = FxHashMap::<u64, (Weight, u32)>::default();
-        for tx in self.txs.iter().filter(|tx| tx.chunk_rate >= self.min_fee) {
-            let (weight, count) = paid.entry(tx.chunk_rate.milli()).or_default();
-            *weight += tx.weight;
+        for tx in self.waiting.iter().filter(|tx| tx.rate >= self.min_fee) {
+            let (weight, count) = paid.entry(tx.rate.milli()).or_default();
+            *weight += Weight::from(tx.weight);
             *count += 1;
         }
         let mut paid: Vec<_> = paid.into_iter().collect();

@@ -16,7 +16,7 @@ use std::{
 
 pub use block_stats::BlockStats;
 use bitview_error::{Error as QueryError, Result};
-use bitview_primitives::{FeeRate, TagHasher, Transaction, Txid};
+use bitview_primitives::{FeeRate, TagHasher, Timestamp, Transaction, Txid, VSize, Weight32};
 use bitview_api::{MempoolBlock, MempoolBlockHash};
 use builder::TxidIndex;
 pub use rebuilder::Rebuilder;
@@ -31,6 +31,9 @@ pub struct Snapshot {
     /// Dense per-tx data indexed by `TxIndex`. Each entry carries the
     /// linearized chunk rate plus parent/child adjacency.
     txs: Vec<SnapTx>,
+    /// What a request that walks the whole pool reads of each: 24 bytes side by side, where `txs`
+    /// has it fetch some 150.
+    waiting: Vec<Waiting>,
     /// Block 0's records, in block order: what the next block's template is built from.
     pub(crate) block0: Box<[TxRecord]>,
     /// Every projected block's statistics: block 0's, then the package-aware projection's
@@ -58,6 +61,26 @@ pub struct Snapshot {
     fees_json: OnceLock<JsonBody>,
     precise_fees_json: OnceLock<JsonBody>,
     blocks_json: OnceLock<JsonBody>,
+}
+
+struct Waiting {
+    /// Its chunk's.
+    rate: FeeRate,
+    weight: Weight32,
+    vsize: VSize,
+    /// When the node first saw it.
+    came: Timestamp,
+}
+
+impl From<&SnapTx> for Waiting {
+    fn from(tx: &SnapTx) -> Self {
+        Self {
+            rate: tx.chunk_rate,
+            weight: tx.weight.into(),
+            vsize: tx.vsize,
+            came: tx.first_seen,
+        }
+    }
 }
 
 /// In every block's hash, and raised when the rows' shape changes: a client's copy from a server
@@ -106,6 +129,7 @@ impl Snapshot {
             .collect();
         let fees = fees::FeeView::new(&block_stats, min_fee);
         Self {
+            waiting: txs.iter().map(Waiting::from).collect(),
             txs,
             block0: Box::default(),
             block_stats,
