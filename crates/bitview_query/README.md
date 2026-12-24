@@ -25,7 +25,7 @@ let stats = query.addr(address, ReadMode::Blocking)?;
 ## Async Usage
 
 ```rust,ignore
-let async_query = AsyncQuery::build(&plugins, mempool);
+let async_query = AsyncQuery::build(&plugins, mempool, Vec::new());
 
 // Run a read with deadline-bounded publication protection.
 let result = async_query.read(None, move |q| q.resolve_block_hash(height)).await;

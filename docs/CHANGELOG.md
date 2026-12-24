@@ -35,6 +35,8 @@ All notable changes to Bitview will be documented in this file.
 - `bitview_compute`: `resolve_cohort_weight` is `cohort_weight`, and `collect_cohort_weights` takes no supplies.
 - `bitview_primitives`: `Sats::_1` to `Sats::_100K_BTC`, `CostBasisByPercentile::NAN`, `Transaction::compute_fee`,
   `OutputType::is_not_addr`, `TxInIndex::is_unspent` and `FeeRate::round_to` are gone.
+- `bitview_query`: `AsyncQuery::build` and `SeriesRegistry::build` take the ids of earlier releases, to answer or to
+  refuse with today's: `bitview_server::former_series()` for those the site records, or `Vec::new()`.
 
 #### Rust client
 
@@ -122,6 +124,28 @@ All notable changes to Bitview will be documented in this file.
   data. The message says how far it is ("Silent payments are still being prepared: 40% done"). They answer so for blocks
   already prepared too, since a wallet can't tell an empty block from one not reached yet. Sending a transaction works from
   the start.
+- A series renamed since v0.12.2 answers under its former id too, where its unit and its calculation are the same: 7,361
+  ids answer now, 319 before, such as `utxos_5y_to_6y_old_realized_price`, now `age_5y_to_6y_realized_price`. The answer is
+  the renamed series' own, its header `Link: <...>; rel="canonical"` gives today's id, and `/api/series/{series}` lists
+  the former ones in `aliases`. The same calculation can still give another number than v0.12.2 did:
+  - Dollar values follow today's block prices, corrected since v0.12.2 from August 2010 to the end of 2011 and in January
+    2015: 64,039 blocks, whose price differs by 2.6% at the median, and by more than 10% for one in ten. Where a price
+    decides which coins count (entry groups, in profit or in loss), bitcoin amounts and counts move with it too.
+  - They are rounded to the nearest cent, where v0.12.2 cut them: one can be a cent higher, and a sum up to a cent for
+    each block in it, which shows where the value is only a few cents itself, as in the first years.
+  - They are null where v0.12.2 gave a made-up number: SOPR or profit to loss with nothing to divide by (it said 1), and
+    sums over a window that reaches back before the first price.
+  - Counts of addresses leave out P2A, one address in all. Counts of spent outputs include those of 0 sats that v0.12.2
+    missed. A block's weight is exact, up to 3 weight units from what it was.
+  - The mean number of spent outputs a block (`spent_utxo_count_average_24h`, `_1w`, `_1m` and `_1y`) keeps its decimals,
+    where v0.12.2 cut it to a whole number: a program that reads an integer there has to change.
+  - 141 ids answer although their numbers changed, as they already did: 138 of Bedrock's, in v2026.12.0, and 3 hash rates
+    of the pool BTC.com, in v2026.12.3.
+- The other 14,877 former ids are still refused: their series has another unit or another calculation now, or nobody
+  compared the two. The 404 says which series it is today and which of these it is: "'realized_price_cents' is now
+  'realized_price', in dollars, not cents (the old number times 0.01)." Before, it only named up to three
+  look-alikes. The same in `bulk`, `compute` and MCP. The [Changes page](https://bitview.space/changes/) says it for each
+  id, and no longer takes 1,398 of them for plain renames.
 
 ### MCP
 

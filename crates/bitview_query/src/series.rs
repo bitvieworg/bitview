@@ -14,7 +14,10 @@ use itoa::Buffer;
 use jiff::civil::Date as CivilDate;
 use vecdb::{BoundedVec, ReadableVec, ValueWriter, i64_to_usize};
 
-use crate::{Error, Output, Query, Result, SeriesNotFound, check_bound, error::truncate_series_name};
+use crate::{
+    Error, Output, Query, Result, SeriesNotFound, check_bound,
+    error::{Instead, truncate_series_name},
+};
 
 mod compute;
 mod read;
@@ -24,7 +27,7 @@ mod sentence;
 
 pub use compute::Formula;
 pub use read::SeriesRead;
-pub use registry::{ResolvedSeriesInfo, SeriesEntry, SeriesRegistry, SharedSeries};
+pub use registry::{FormerSeries, ResolvedSeriesInfo, SeriesEntry, SeriesRegistry, SharedSeries};
 #[cfg(feature = "full-api")]
 pub use sentence::{Figure, grouped, is_plain};
 pub(crate) use registry::SeriesEntryLookup;
@@ -74,18 +77,19 @@ impl Query {
         self.registry().matches(&query.q, *query.limit)
     }
 
-    /// The error for a name no series has: what became of it, or else the nearest names. Read from
-    /// the names alone, so it needs no pin and waits behind no read.
+    /// The error for a name no series has: what became of it, else today's id of a former one, or
+    /// else the nearest names. Read from the names alone, so it needs no pin and waits behind no read.
     pub fn missing_series_error(&self, series: &SeriesName) -> Error {
         let registry = self.registry();
         let series = series.to_string();
-        match registry.retired(&series) {
-            Some(answer) => Error::SeriesRetired { series, answer },
-            None => {
-                let nearest = registry.nearest_names(&series);
-                Error::SeriesNotFound(SeriesNotFound::new(series, nearest))
-            }
+        if let Some(answer) = registry.retired(&series) {
+            return Error::SeriesRetired { series, answer };
         }
+        let instead = match registry.changed(&series) {
+            Some((now, change)) => Instead::Changed { now, change: change.clone() },
+            None => Instead::Nearest(registry.nearest_names(&series)),
+        };
+        Error::SeriesNotFound(SeriesNotFound::new(series, instead))
     }
 
     /// The columns under the names they were asked by (an alias names its column, as the id it
