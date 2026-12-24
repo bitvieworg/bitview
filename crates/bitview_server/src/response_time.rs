@@ -1,8 +1,8 @@
-use std::time::Instant;
+use std::{sync::Arc, time::Instant};
 
 use axum::{
     body::Body,
-    extract::OriginalUri,
+    extract::{OriginalUri, State},
     http::{Method, Request, Response},
     middleware::Next,
 };
@@ -10,14 +10,22 @@ use bitview_http::CachePolicy;
 use bitview_error::Updating;
 use tracing::{error, info};
 
+use crate::served::Answers;
+
 /// (The address asked for, not the one a route alias made of it: the log then says which old ones are still in use.)
-pub(crate) async fn respond(OriginalUri(uri): OriginalUri, request: Request<Body>, next: Next) -> Response<Body> {
+pub(crate) async fn respond(
+    State(answers): State<Arc<Answers>>,
+    OriginalUri(uri): OriginalUri,
+    request: Request<Body>,
+    next: Next,
+) -> Response<Body> {
     let method = request.method().clone();
     let start = Instant::now();
     let mut response = next.run(request).await;
     let latency = start.elapsed();
     let status_code = response.status();
     let status = status_code.as_u16();
+    answers.count(latency, status_code.is_server_error());
 
     // A client's mistake (4xx) is no fault of ours: at error, a client sending bad requests would use up the error
     // lines' per-second cap in the log file and drop the server's own faults.

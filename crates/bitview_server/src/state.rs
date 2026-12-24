@@ -9,7 +9,7 @@ use tokio::sync::Semaphore;
 
 #[cfg(feature = "full-api")]
 use crate::prepared_json::PreparedJson;
-use crate::{CdnCacheMode, series_bodies::SeriesBodies};
+use crate::{CdnCacheMode, series_bodies::SeriesBodies, served::Answers};
 
 /// One request's state: its query (carrying the request deadline) over the server's shared state.
 #[derive(Clone, Deref)]
@@ -67,6 +67,7 @@ pub struct SharedState {
     pub mining_pools_body: Arc<PreparedJson>,
     pub started_at: Timestamp,
     pub started_instant: Instant,
+    pub answers: Arc<Answers>,
     pub max_weight: usize,
     pub max_utxos: usize,
     pub cdn_cache_mode: CdnCacheMode,
