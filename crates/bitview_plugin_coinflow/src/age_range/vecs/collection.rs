@@ -33,9 +33,9 @@ pub struct RangeVecs<M: StorageMode = Rw> {
     pub spending_exposure: PerBlock<Float, State, M>,
     /// Mobility: how much the range's coins count in the economy at the time.
     /// Near one, they count almost in full; near zero, they carry little weight
-    /// then, but can still move. Nonpositive spending exposure returns zero;
-    /// positive results are capped below one, though one this close can read as
-    /// one.
+    /// then, but can still move. Undefined (null) until the first coin reaches
+    /// the age. Nonpositive spending exposure returns zero; positive results are
+    /// capped below one, though one this close can read as one.
     #[traversable(lead = "Mobility: how much of the bitcoin of one age takes part in the economy at the time, from 0 (none) to 1 (all), estimated from how often coins of each age had been spent.")]
     pub mobility: LazyPerBlock<Ratio, State, BoundedRatio>,
     /// The range weighted by its mobility.

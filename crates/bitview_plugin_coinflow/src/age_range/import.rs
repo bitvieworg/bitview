@@ -2,10 +2,11 @@ use bitview_cohort::{AgeRange, CohortContext};
 use bitview_plugin_age::Vecs as AgeVecs;
 use bitview_plugin_mappings::Vecs as MappingsVecs;
 use bitview_vecs::{
-    LazyPerBlock, LazySpotValuePerBlock, PerBlock, import_cached, ops::BoundedToRatio,
+    LazyIndexedVec, LazyPerBlock, LazySpotValuePerBlock, PerBlock, import_cached,
+    ops::BoundedToRatio,
 };
 use bitview_error::Result;
-use bitview_primitives::{Cents, Height, Version};
+use bitview_primitives::{BoundedRatio, Cents, Height, PerDay, Version};
 use vecdb::{Database, ReadableBoxedVec};
 
 use super::{RangeVecs, SideVecs, Vecs};
@@ -27,9 +28,18 @@ impl Vecs {
                 version,
                 mappings,
             )?;
+            let spending_rate = PerBlock::import(db, &name("spending_rate"), version, mappings)?;
+            // The model weighs every age from the start; the series begins with the age's coins.
+            let mobility = LazyIndexedVec::new(
+                &name("mobility_since_first_coin"),
+                version,
+                &mobility_source,
+                &spending_rate.height,
+                |_, mobility, rate: PerDay| if rate.is_nan() { BoundedRatio::NAN } else { mobility },
+            );
             let supply = &id.select(&age.ranges).supply.total.stored;
             Ok(RangeVecs {
-                spending_rate: PerBlock::import(db, &name("spending_rate"), version, mappings)?,
+                spending_rate,
                 spending_exposure: PerBlock::import(
                     db,
                     &name("spending_exposure"),
@@ -39,7 +49,7 @@ impl Vecs {
                 mobility: LazyPerBlock::from_height_source::<BoundedToRatio>(
                     &name("mobility"),
                     version,
-                    &mobility_source,
+                    &mobility,
                     mappings,
                 ),
                 mobile: SideVecs {
