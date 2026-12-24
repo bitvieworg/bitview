@@ -180,6 +180,8 @@
       :is(.brand, .round, .pill) path { fill: none; stroke-linecap: round; stroke-linejoin: round; }
 
       .brand { position: absolute; z-index: 3; top: env(safe-area-inset-top); left: max(var(--edge), env(safe-area-inset-left)); display: inline-flex; align-items: center; gap: var(--gap); min-height: var(--tap); padding: 0; font: var(--plain) var(--mark) system-ui, sans-serif; text-decoration: none; }
+      /* In Safari the logo stands still when the bar goes or comes: on the open Duo the inset changes with it. From the home screen it's constant, and the clock needs its room. */
+      @media (display-mode: browser) { body > .brand { top: 0; } }
       .brand svg { width: var(--mark); stroke: currentcolor; stroke-width: var(--line); }
 
       /* The screen's height with a phone's bars showing, and how large the reader has set text: measured from here. */
