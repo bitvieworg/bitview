@@ -11,6 +11,7 @@
     <!-- /launch -->
     <!-- modules -->
     <link rel="modulepreload" fetchpriority="low" href="/assets/read.js" />
+    <link rel="modulepreload" fetchpriority="low" href="/modules/bitview-charts/dates.js" />
     <link rel="modulepreload" fetchpriority="low" href="/size/chain.js" />
     <link rel="modulepreload" fetchpriority="low" href="/size/rings.js" />
     <link rel="modulepreload" fetchpriority="low" href="/size/whole.js" />
@@ -22,11 +23,11 @@
     <!-- (What the server writes for each address, the page's and each section's, from page-info.json.gz, which scripts/home.mjs writes from these and the page's headings.) -->
     <!-- page-info-head -->
     <title>Size · Bitview</title>
-    <meta name="description" content="How big is a bitcoin? See $10, $100 and $1,000 beside one, true to scale, then go through it, out to all 21 million and back down to the smallest piece." />
+    <meta name="description" content="How big is a bitcoin? See dollars beside one, true to scale, then go through it, out to all 21 million and back down to the smallest piece." />
     <link rel="canonical" href="https://bitview.space/size/" />
     <meta property="og:url" content="https://bitview.space/size/" />
     <meta property="og:title" content="Size · Bitview" />
-    <meta property="og:description" content="How big is a bitcoin? See $10, $100 and $1,000 beside one, true to scale, then go through it, out to all 21 million and back down to the smallest piece." />
+    <meta property="og:description" content="How big is a bitcoin? See dollars beside one, true to scale, then go through it, out to all 21 million and back down to the smallest piece." />
     <!-- /page-info-head -->
     <meta name="color-scheme" content="light dark" />
     <meta name="theme-color" media="(prefers-color-scheme: light)" content="#c3e6a0" />
@@ -135,6 +136,7 @@
         /* Line lengths */
         --short: 220px; --column: 330px; --broad: 480px; --page: 580px;
         /* The first screen: one bitcoin's edge stands at --rise, and on it a ball for each of three amounts, all to scale. --r is the largest ball's radius, --many how many times wider one bitcoin is: size.js sets it from the price. */
+        --home: 34px; /* clears an iPhone's home bar: its own inset comes and goes with Safari's bar */
         --pill: var(--tap); --top: calc(var(--tap) + var(--title) * 1.04 + var(--gap) + var(--lead) * 1.3); --free: calc(100svh - var(--top));
         --rise: calc(var(--top) + var(--free) * .44); --r: min(22.5vw, var(--free) * .19, 120px); --many: 6.95; --off: 5px;
         --quick: .15s;
@@ -153,7 +155,7 @@
           --ground: #0d110d; --ink: #eef5e6;
           --dot: #a5f0a8; --hundred: #37a457; --thousand: #1f6a36; --beyond: #12301d;
           --orange: #5c3209 #d67a14 #f7931a;
-          --other: #000000;
+          --other: #5a2b05;
           --sprout: #12301d #2c6b3a #5fb567 #a5f0a8;
         }
       }
@@ -203,7 +205,7 @@
       #first i { --size: calc(2 * var(--q) * var(--r)); position: absolute; display: grid; place-items: center; font-style: normal; width: var(--size); height: var(--size); border-radius: 50%; translate: -50% -100%;
         left: calc(50% + var(--x) * var(--r)); top: calc(var(--rise) - var(--off) + var(--many) * (1 - cos(asin(var(--x) / var(--many)))) * var(--r)); }
       #first i:nth-of-type(1) { --x: -1.766; --q: .1; background: var(--dot); } #first i:nth-of-type(2) { --x: -.9; --q: .3162; background: var(--hundred); } #first i:nth-of-type(3) { --x: .866; --q: 1; background: var(--thousand); }
-      #first i:not(:nth-of-type(3)) b { position: absolute; bottom: calc(100% + var(--gap)); }
+      #first b { text-align: center; } #first i:not(:nth-of-type(3)) b { position: absolute; bottom: calc(100% + var(--gap)); }
       /* (One bitcoin until its rings are drawn over it.) */
       #whole { position: absolute; left: 50%; top: var(--rise); translate: -50% 0; width: calc(2 * var(--many) * var(--r)); aspect-ratio: 1; border-radius: 50%; background: #f7931a; } #one:has(> svg) #whole { visibility: hidden; }
 
@@ -229,26 +231,26 @@
       #now { display: block; margin-top: 4px; font-size: calc(min(14.5vw, 88px, var(--free) * .15) / var(--grow)); letter-spacing: var(--tighter); }
       #here .pill { pointer-events: auto; } .price .pill { display: flex; width: fit-content; margin: var(--edge) auto 0; background: color-mix(in srgb, currentcolor 20%, transparent); }
       #next { font-size: calc(min(var(--lead), 5vw) / var(--grow)); background: var(--dark-ink); color: var(--light-ink); }
-      #answer { position: absolute; z-index: 2; left: 50%; bottom: 80px; translate: -50% 0; white-space: nowrap; background: var(--ink); color: var(--ground); } #one:not(:has(> svg)) #answer { visibility: hidden; } /* (its place, under the circle, is only there once the rings are drawn) */
+      #answer { position: absolute; z-index: 2; left: 50%; translate: -50% -50%; white-space: nowrap; background: var(--ink); color: var(--ground); } #one:not(:has(> svg)) #answer { visibility: hidden; } /* (its place is only known once the rings are drawn) */
 
       /* ---- One circle, whole, with a title: the pictures between the walks. ---- */
       #near { color: var(--dark-ink); }
       .whole { position: relative; min-height: 100svh; display: grid; align-content: center; justify-items: center; gap: var(--part); padding: calc(2 * var(--part)) var(--edge) var(--part); text-align: center; background: var(--on, var(--ground)); color: var(--with, var(--ink)); }
-      .whole h2 { max-width: var(--page); }
+      .whole h2 { max-width: var(--page); overflow-wrap: anywhere; }
       .whole .big { font-weight: var(--fat); }
       .whole > svg { display: block; overflow: visible; text-anchor: middle; font-weight: var(--plain); }
       .whole > p { max-width: var(--broad); font-size: var(--lead); text-wrap: balance; }
       /* (A coloured ground ends in a curve, as the rings do.) */
-      .curve::after, dl::before, #after::before { content: ""; position: absolute; z-index: 1; inset: 100% 0 auto; height: var(--edge); border-radius: 0 0 50% 50% / 0 0 100% 100%; background: var(--on, var(--ground)); }
+      .curve::after, #after::before { content: ""; position: absolute; z-index: 1; inset: 100% 0 auto; height: var(--edge); border-radius: 0 0 50% 50% / 0 0 100% 100%; background: var(--on, var(--ground)); }
       #after { position: relative; } #after::before { top: 0; background: var(--over); } /* (the walk before it ends so too, whichever picture comes next) */
       .whole small { display: block; margin-top: var(--gap); font-size: var(--small); }
       /* (On a screen wider than it is tall, the words stand at the left of the circle.) */
-      @media (min-width: 560px) and (min-aspect-ratio: 1.2) and (max-height: 700px) {
+      @media (min-width: 560px) and (min-aspect-ratio: 1.2) {
         .whole:not(.vast) {
-          grid-template-columns: 1fr 1fr; column-gap: calc(2 * var(--part)); row-gap: var(--edge); padding-inline: max(var(--edge), env(safe-area-inset-left)); text-align: left;
+          grid-template: 1fr auto 1fr / minmax(0, 32em) auto; justify-content: center; gap: var(--edge) calc(2 * var(--part)); padding-block: 0; padding-inline: max(var(--edge), env(safe-area-inset-left)); text-align: left;
           > :is(h2, p) { grid-column: 1; justify-self: start; }
           > h2 { align-self: end; }
-          > svg { grid-area: 1 / 2 / 4 / 3; align-self: center; } > p + svg { grid-row-end: 5; }
+          > svg { grid-area: 1 / 2 / 4 / 3; align-self: center; }
         }
       }
 
@@ -256,27 +258,39 @@
       #counting-it-out > svg { margin-top: var(--edge); } /* (its outer edge has its name over it) */
       .vast { min-height: 0; padding: var(--edge) var(--edge) var(--part); } .vast b { display: block; font-size: calc(var(--vast) / var(--grow)); line-height: .95; letter-spacing: var(--tighter); margin: var(--gap) 0; }
 
-      /* ---- The sizes on no walk: each stripe ends in a curve, as the rings do, over the next one. ---- */
-      #more-amounts { padding-top: var(--part); text-align: center; } #more-amounts h2 { margin-bottom: var(--part); }
-      dl { isolation: isolate; position: relative; z-index: 1; }
-      dl::before { top: 0; z-index: 100; background: var(--ground); }
-      dl div { position: relative; min-height: calc(21svh + var(--edge)); display: grid; align-content: center; padding: calc(2 * var(--edge)) var(--edge) var(--edge); margin-top: calc(-1 * var(--edge)); border-radius: 0 0 50% 50% / 0 0 var(--edge) var(--edge); }
+      /* ---- Without script nothing can be read or drawn: the parts are their headings and sentences, one under the other. ---- */
+      @media (scripting: none) {
+        #next, #answer, #now { display: none; }
+        #near, .group { display: block !important; background: var(--ground); color: var(--ink); }
+        .whole:not(.vast) { display: block; min-height: 0; padding-block: var(--edge); text-align: center; > :is(h2, p) { margin: 0 auto var(--gap); } } .whole:empty { display: none; }
+        #foot { display: block; }
+      }
+
+      /* ---- The amounts on no walk, on the last circle's own ground: each its circle, then its words. ---- */
+      #more-amounts { padding: calc(2 * var(--part)) var(--edge) var(--rest); background: var(--deep); color: var(--light-ink); text-align: center; }
+      .top p { margin-top: var(--gap); font-size: var(--lead); text-wrap: balance; }
+      dl div { display: grid; justify-items: center; margin-top: calc(2 * var(--part)); }
+      dl div::before { content: ""; width: var(--size); height: var(--size); margin-bottom: var(--gap); border-radius: 50%; background: #f7931a; }
       dt, dd { margin: 0; text-wrap: balance; } dd b { display: block; font-size: var(--fits); line-height: 1.12; letter-spacing: var(--tight); }
+      @media (min-width: 560px) and (min-aspect-ratio: 1.2) {
+        .top, dl div { display: grid; grid-template-columns: minmax(0, 32em) var(--beside); justify-content: center; justify-items: start; column-gap: calc(2 * var(--part)); text-align: left; }
+        :is(.top > *, dt, dd) { grid-column: 1; } dt { align-self: end; }
+        dl div::before { grid-area: 1 / 2 / 3 / 3; place-self: center; margin: 0; }
+      }
 
       /* ---- The last screen is laid out as the first one is, around all 21 million. ---- */
-      #all-21-million { position: relative; height: 100svh; margin-top: calc(-1 * var(--edge)); overflow: clip; background: var(--deep); color: var(--light-ink); }
-      #more-amounts[hidden] + #all-21-million { margin-top: 0; }
+      #all-21-million { position: relative; height: 100svh; overflow: clip; background: var(--deep); color: var(--light-ink); }
       #all-21-million > svg { position: absolute; inset: 0; width: 100%; height: 100%; font-weight: var(--fat); }
       #all-21-million .head { top: clamp(var(--edge), 7svh, var(--tap)); } #all-21-million h2 { font-size: min(var(--title), 11svh); } #all-21-million .head p { font-size: clamp(var(--small), 5svh, var(--lead)); }
       #all-21-million .round { position: absolute; right: max(var(--edge), env(safe-area-inset-right)); bottom: var(--edge); background: var(--light-ink); } #all-21-million .round svg { stroke: var(--deep); }
 
-      #foot { padding: var(--part) max(var(--edge), env(safe-area-inset-right)) calc(var(--gap) + env(safe-area-inset-bottom)) max(var(--edge), env(safe-area-inset-left)); background: var(--deep); color: var(--light-ink); }
+      #foot { padding: var(--part) max(var(--edge), env(safe-area-inset-right)) var(--home) max(var(--edge), env(safe-area-inset-left)); background: var(--deep); color: var(--light-ink); }
       #foot h2 { font-size: var(--name); } #foot p { max-width: var(--page); margin-top: var(--edge); } #foot .pill { margin-top: var(--edge); background: color-mix(in srgb, currentcolor 20%, transparent); }
       .name { display: block; margin-top: var(--rest); } .name svg { display: block; width: 100%; } .name text { fill: currentcolor; text-anchor: middle; font-size: var(--letters); font-weight: var(--fat); }
 
       /* ---- What any amount is worth: over the page, opened from its price. ---- */
-      #part { position: fixed; inset: 0; width: 100%; height: 100%; max-width: none; max-height: none; border: 0; padding: var(--tap) max(var(--edge), env(safe-area-inset-right)) max(var(--edge), env(safe-area-inset-bottom)) max(var(--edge), env(safe-area-inset-left)); overflow: auto; overscroll-behavior: contain; background: var(--ground); color: var(--ink); text-align: center; }
-      #part:focus { outline: 0; } #part::backdrop { background: none; }
+      #part { position: fixed; inset: 0; width: 100%; height: 100svh; max-width: none; max-height: none; border: 0; padding: var(--tap) max(var(--edge), env(safe-area-inset-right)) var(--home) max(var(--edge), env(safe-area-inset-left)); overflow: auto; overscroll-behavior: contain; background: var(--ground); color: var(--ink); text-align: center; }
+      #part:focus { outline: 0; } #part::backdrop { background: var(--ground); } /* (as tall as the screen with Safari's bar showing, and its ground behind it: the bar never stretches it) */
       #part .brand { position: absolute; left: var(--edge); padding: 0 var(--gap); margin-left: calc(-1 * var(--gap)); }
       #part[open] { display: grid; grid-template: auto minmax(calc(var(--short) * .75), 1fr) auto / minmax(0, 1fr); justify-items: center; gap: var(--edge); }
       #piece { display: block; overflow: visible; width: min(100%, var(--broad)); height: 100%; min-height: 0; }
@@ -285,11 +299,11 @@
       .picks button { min-height: var(--tap); padding: 0 var(--gap); border-radius: var(--tap); background: color-mix(in srgb, var(--ink) 12%, transparent); font-size: clamp(var(--mark), 4.1vw, var(--text)); font-weight: var(--plain); white-space: nowrap; transition: scale var(--quick); }
       .picks [aria-pressed="true"] { background: var(--ink); color: var(--ground); }
       .fields { display: grid; grid-template-columns: 1fr 1fr; gap: var(--gap); }
-      .fields label { display: grid; padding: var(--gap); border-radius: var(--corner); border: var(--line) solid var(--ink); font-size: var(--small); font-weight: var(--plain); }
-      .fields input { width: 100%; padding: 0; border: 0; outline: 0; background: none; color: inherit; font: var(--fat) var(--name)/1.2 var(--face); font-variant-numeric: tabular-nums; text-align: center; }
+      .fields label { container-type: inline-size; display: grid; padding: var(--gap); border-radius: var(--corner); border: var(--line) solid var(--ink); font-size: var(--small); font-weight: var(--plain); }
+      .fields input { width: 100%; height: calc(1.2 * var(--name)); padding: 0; border: 0; outline: 0; background: none; color: inherit; font: var(--fat) min(var(--name), 100cqi / var(--long, 1))/1.2 var(--face); font-variant-numeric: tabular-nums; text-align: center; } /* (a long amount is set smaller, never cut) */
       .fields label:focus-within { outline: var(--ring) solid var(--ink); outline-offset: var(--line); }
       #who { min-height: calc(4 * var(--part)); } #who span { display: block; text-wrap: balance; } #who span + span { margin-top: calc(var(--gap) / 2); }
-      @media (min-width: 560px) and (min-aspect-ratio: 1.2) and (max-height: 700px) {
+      @media (min-width: 560px) and (min-aspect-ratio: 1.2) {
         #part[open] { grid-template: auto 1fr / 2fr 3fr; column-gap: calc(2 * var(--part)); padding-top: var(--edge); }
         #part .brand { top: 0; } #ask { grid-column: 1 / 3; } #piece { grid-area: 2 / 1; max-height: calc(100svh - var(--title) - 3 * var(--edge)); } .work { grid-area: 2 / 2; align-content: center; }
       }
@@ -321,7 +335,7 @@
         const newKey = () => String(Math.random()), keyInState = !store || !nav;
         // The page's sections, in its order, each at base + its name + "/" (home.mjs reads them from the page), and the
         // names they had once, by the old one ("" for the page itself).
-        const base = "/size/", names = ["for-everyone","time-to-make-one","who-holds-half","dollars-by-year","counting-it-out","more-amounts","all-21-million","how-it-is-drawn"], were = new Map([]), ownHash = false;
+        const base = "/size/", names = ["for-everyone","a-hundredth-each","time-to-make-one","who-holds-half","the-average","dollars-by-year","counting-it-out","a-line-in-a-list","more-amounts","all-21-million","how-it-is-drawn"], were = new Map([]), ownHash = false;
         // A hash the page doesn't own leaves the address while the page is still read, before the browser would scroll to
         // it on its own: one naming a section, or a name a section had (a link from before sections had addresses), for
         // the section's address; any other for the address alone, the page then going to the point it named itself.
@@ -452,7 +466,8 @@
     </section>
     <!-- (Each part's heading and first words, for its own address and for who reads without the drawing: size.js writes the day's over them.) -->
     <div class="walk" id="near" hidden>
-      <section class="whole" id="for-everyone"><h2>One bitcoin for every 395 people</h2><p>Share out all 21 million, the ones still to be made too, and everyone alive gets about a quarter of a hundredth.</p></section>
+      <section class="whole" id="for-everyone"><h2>One bitcoin for every 395 people</h2><p>Share out all 21 million, the ones still to be made too, and each of the 8.3 billion people alive in 2026 gets about 0.0025 bitcoin.</p></section>
+      <section class="whole" id="a-hundredth-each"><h2>0.01 bitcoin each? Enough for one person in four</h2><p>Hand out all 21 million bitcoin there will ever be, 0.01 each, and only a quarter of the 8.3 billion people alive in 2026, as the United Nations estimate, gets any.</p></section>
       <section class="whole" id="time-to-make-one"><h2>How long a new bitcoin takes to make</h2><p>It took 12 seconds in 2009, and the time doubles about every four years.</p></section>
       <section class="whole vast" id="far"></section>
     </div>
@@ -460,15 +475,20 @@
     <section class="walk" id="all" hidden></section>
     <div class="group" id="cuts" hidden>
       <section class="whole" id="who-holds-half"><h2>How few addresses hold half of all bitcoin</h2><p>Some of them belong to companies that keep the coins of millions of people.</p></section>
+      <section class="whole" id="the-average"><h2>The average says little here</h2><p>The average address holds about a third of a bitcoin. Half of them hold far less.</p></section>
     </div>
     <section class="walk" id="tiny" hidden></section>
     <div class="group" id="after" hidden>
-      <section class="whole" id="dollars-by-year"><h2>What $10 was in bitcoin, year by year</h2><p>Each circle is what $10 was in bitcoin on January 1 of each year.</p></section>
+      <section class="whole" id="dollars-by-year"><h2>The same dollars in bitcoin, year by year</h2><p>Each circle is what the same few dollars were in bitcoin on January 1 of each year.</p></section>
       <section class="whole" id="counting-it-out"><h2>Count one satoshi a second</h2><p>Day and night, you reach one bitcoin after 3 years and 2 months.</p></section>
+      <section class="whole" id="a-line-in-a-list"><h2>A bitcoin is a line in a list</h2><p>Each line is a transaction. Say one of them paid you: that line is your bitcoin. All of them since 2009 fit on a drive in your pocket, and anyone can keep a copy.</p></section>
     </div>
-    <section id="more-amounts" hidden><h2>A few more amounts</h2><dl id="sizes"></dl></section>
+    <section id="more-amounts" hidden>
+      <div class="top"><h2>A few more amounts</h2><p>What Satoshi likely holds, all the fees ever paid and more, all at one scale up to 21 million</p></div>
+      <dl id="sizes"></dl>
+    </section>
     <section id="all-21-million" hidden>
-      <div class="head"><h2>One bitcoin is in here</h2><p>The dot in the middle is the 10,000 that paid for two pizzas. One is too small to see</p></div>
+      <div class="head"><h2>One bitcoin is in here</h2><p>The dot in the middle is the 10,000 bitcoin that paid for two pizzas. A&nbsp;single one is too small to see</p></div>
       <svg aria-hidden="true"></svg>
       <a class="round" href="/size/" aria-label="Back to the first dot"><svg viewBox="0 0 22 22" aria-hidden="true"><path d="M11 19V3M4 10l7-7 7 7" /></svg></a>
     </section>
@@ -476,7 +496,7 @@
       <h2 id="how-it-is-drawn">How it is drawn</h2>
       <p>Addresses are counted, never people: one person can have many, and one address can hold the coins of many. How many hold an amount is a close estimate, and so are each dot’s place and what Satoshi holds.</p>
       <p>A coin that moved wasn’t always sold: it can go from one pocket to another.</p>
-      <p>What is gone for good was last counted in full on December 24, 2026. It can only be more since.</p>
+      <p>What is gone for good, and the most ever moved at once, were last counted in full on December 24, 2026. They can only be more since.</p>
       <p id="read"></p>
       <div id="lost" role="status"></div>
       <a class="name" href="/" aria-label="Bitview"><svg viewBox="0 0 1000 184" aria-hidden="true"><text x="500" y="178" textLength="1018" lengthAdjust="spacingAndGlyphs">BITVIEW</text></svg></a>

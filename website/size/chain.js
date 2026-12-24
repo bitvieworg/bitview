@@ -6,10 +6,12 @@ export const COIN = 1e8, ALL = 21e6 * COIN, PIZZAS = 10_000 * COIN, PIZZA_BLOCK 
 export const CROWD = 1000 * COIN; // from here on each address is a dot
 export const PEOPLE = 8.3e9; // alive in 2026: the United Nations’ estimate (World Population Prospects 2024), the one number here that isn’t the chain’s
 export const STUCK = 2615.67 * COIN; // in 25 payments whose own rule can only fail, 2,609.36 of it in one block, 28 October 2011: counted over the chain at block 981,369; the server has no series of it yet. Such a coin never comes back, so “at least” stays true
+export const MOST = 500_000 * COIN, MOST_DAY = Date.UTC(2011, 10, 16); // the most one address ever got at once (29a3efd3…3bdbcf, block 153,509, which moved 50,000 to another besides): every block that moved more than that in all was read, at block 981,429
 export const DUST = 294; // satoshis: Bitcoin Core passes no smaller amount on to today's usual kind of address (3 satoshis for each of the 98 bytes it takes)
 export const DAY = (/** @type {number} */ i) => Date.UTC(2009, 0, 1 + i); // the chain's days are counted from there
-export const SERIES = ["tx_fee_median", "tx_fee_max", "subsidy", "subsidy_sum_24h", "subsidy_sum_1y", "fees_cumulative", "transfer_volume_sum_24h", "burned_cumulative", "patoshi_supply",
-  "circulating_supply", "unmined_supply", "supply_in_loss", "age_over_15y_supply"];
+export const dayAt = (/** @type {number} */ ms) => (ms - DAY(0)) / 864e5;
+export const SERIES = ["tx_fee_median", "tx_fee_max", "subsidy", "burned_cumulative", "circulating_supply", "unmined_supply", "block_size_cumulative",
+  "subsidy_sum_24h", "subsidy_sum_1y", "fees_cumulative", "transfer_volume_sum_24h", "patoshi_supply", "supply_in_loss", "age_over_15y_supply"];
 
 /** What has been read so far, amounts in satoshis.
  * @type {{ price?: number | null, addresses?: ReturnType<typeof holders> | null, now?: Record<string, number> | null, height?: number, made?: number[] | null, days?: number[] | null, at?: Date }} `made`: all there was at the end of each day since 1 January 2009; `days`: each one's price; `at`: when the price was read */
@@ -76,8 +78,13 @@ const READS = {
 const got = new Set();
 /** Why what is missing is missing, by its name. @type {Map<string, Error>} */
 export const missing = new Map();
-/** Asks for what isn't there yet: the price, and all the rest at once, each as what it adds to `known`. */
+let since = 0; // when everything was last asked for
+const aged = () => Date.now() - since > 600_000;
+/** Whether something is missing, or all of it is ten minutes old. */
+export const old = () => missing.size > 0 || aged();
+/** Asks for what isn't there yet, or for everything once it is old: the price, and all the rest at once, each as what it adds to `known`. */
 export function ask() {
+  if (aged()) { got.clear(); since = Date.now(); }
   missing.clear();
   const take = async (/** @type {string} */ what) => {
     try {
@@ -97,14 +104,13 @@ export function ask() {
 export const byYear = (days) => {
   const out = [];
   for (let y = 2010; ; y++) {
-    const at = (Date.UTC(y, 0) - DAY(0)) / 864e5 - 1;
+    const at = dayAt(Date.UTC(y, 0)) - 1;
     if (at >= days.length) return [...out, /** @type {number} */ (days.at(-1))];
     out.push(days[at]);
   }
 };
 
 /* ---- Words ---- */
-export const when = (/** @type {Date} */ d, year = false) => d.toLocaleString("en-US", { day: "numeric", month: "long", year: year ? "numeric" : undefined, hour: "2-digit", minute: "2-digit", hourCycle: "h23", timeZoneName: "short" }).replace(" at ", ", ").replaceAll(" ", "\u00a0").replaceAll(",\u00a0", ", ");
 export const group = (/** @type {number} */ n, digits = 0) => n.toLocaleString("en-US", { maximumFractionDigits: digits });
 export const three = (/** @type {number} */ n) => n.toLocaleString("en-US", { maximumSignificantDigits: 3 });
 export const big = (/** @type {number} */ n) => n >= 1e12 ? `${three(n / 1e12)}\u00a0trillion` : n >= 1e9 ? `${three(n / 1e9)}\u00a0billion` : n >= 1e6 ? `${three(n / 1e6)}\u00a0million` : null;
@@ -120,31 +126,37 @@ export const people = (/** @type {number} */ v) => {
   return n === 0 ? "No address holds this much" : n === 1 ? "1 address holds this much or more" : `${big(n) ?? (n > 1000 ? three(n) : n)} addresses hold this much or more`;
 };
 
-/* ---- Every size there is: a walk shows those that name it in `on`, the first ones first where two are too close; the end shows those without one, and those to `keep` that found no room. ---- */
-/** @typedef {{ v: number, name: string, note?: string, on?: string, keep?: boolean }} Size */
+/* ---- The sizes a walk stops at: each on the one it names in `on`, the first ones first where two are too close. ---- */
+/** @typedef {{ v: number, name: string, note?: string, on: string }} Size */
 /** @returns {Size[]} */
 export function sizes() {
-  const { price, addresses, now, days } = known, dollar = price ? COIN / price : 0, mined = now?.circulating_supply;
-  const half = addresses?.reach(0.5), over = (/** @type {number} */ n) => group(addresses?.over(n * COIN) ?? 0), dearer = price && days ? days.slice(-1000).filter((d) => d > price).length : 0;
+  const { price, addresses, now } = known, dollar = price ? COIN / price : 0, over = (/** @type {number} */ n) => group(addresses?.over(n * COIN) ?? 0);
   return /** @type {Size[]} */ ([
-    { v: DUST, name: "Payments below this rarely go through", note: "Most of the network won’t pass them on" },
     { v: dollar, name: "One dollar", note: "", on: "tiny" },
     { v: now?.tx_fee_median, name: "Usual fee in the latest block", note: "Half the transactions paid less", on: "tiny" },
     { v: now?.tx_fee_max, name: "Biggest fee in the latest block", on: "tiny" },
     { v: price && 5 * dollar, name: "Five dollars", note: "", on: "tiny" },
-    { v: addresses && mined && mined / addresses.count, name: "The average address holds", note: half ? `A few hold a lot. Half hold less than ${usd(half) || coins(half)}` : undefined, on: "one", keep: true },
-    { v: now && now.subsidy / 10, name: "New coins every minute", note: "On average, for the whole world", on: "one", keep: true },
     { v: 50 * COIN, name: "Made every 10 minutes in 2009", note: now ? `Today it’s ${group(now.subsidy / COIN, 3)}\u00a0bitcoin` : undefined, on: "mid" },
-    { v: addresses ? CROWD : 0, name: `${over(CROWD / COIN)} addresses hold at least`, note: "Each dot is one of them.<br>The farther out, the more it holds", on: "mid" },
-    { v: now && now.burned_cumulative + STUCK, name: "Gone for good, at least", note: "Most of it in one block,<br>by mistake, in 2011", on: "mid" },
-    { v: addresses ? 5000 * COIN : 0, name: `Only ${over(5000)} dots are left at`, on: "mid" },
-    { v: now?.subsidy_sum_24h, name: "New coins in the last 24 hours", note: now ? `On most days it’s about ${group((now.subsidy / COIN) * 144)}\u00a0bitcoin` : undefined },
-    { v: addresses?.top, name: "The most any one address holds" },
-    { v: now?.subsidy_sum_1y, name: "New coins in the last 365 days" },
-    { v: now?.patoshi_supply, name: "Likely held by Satoshi, who invented bitcoin", note: now && `Spread over about ${group(+(now.patoshi_supply / COIN / 50).toPrecision(2))} addresses` },
-    { v: now?.age_over_15y_supply, name: "Not moved for 15 years or more" },
-    { v: now?.fees_cumulative, name: "All the fees ever paid" },
-    { v: now?.supply_in_loss, name: "Worth less today than when they last moved", note: dearer > 500 ? `One cost more than it does now on ${dearer} of the last 1,000 days` : undefined },
-    { v: now?.transfer_volume_sum_24h, name: "Moved in the last 24 hours", note: "Some of them many times, or as change back to the sender" },
+    { v: addresses ? CROWD : 0, name: `${over(CROWD / COIN)} addresses each hold at least`, note: "Each dot is one of them.<br>Lower dots hold more", on: "mid" },
+    { v: now && now.burned_cumulative + STUCK, name: "Gone for good: at least", note: "Most of it lost in one mistake,<br>in 2011", on: "mid" },
+    { v: addresses ? 5000 * COIN : 0, name: `${over(5000)} addresses each hold at least`, on: "mid" },
   ].filter((s) => s.v));
+}
+/** The amounts on no walk, smallest first, for the list before the last circle. */
+export function others() {
+  const { price, addresses, now, days } = known;
+  if (!now) return [];
+  const top = addresses?.top, then = days?.[dayAt(MOST_DAY)], dearer = price && days ? days.slice(-1000).filter((d) => d > price).length : 0;
+  return /** @type {{ v: number, name: string, note?: string }[]} */ ([
+    { v: DUST, name: "Payments below this rarely go through", note: "Far too small to see here" },
+    { v: now.subsidy_sum_24h, name: "New coins in the last 24 hours", note: `On most days it’s about ${group((now.subsidy / COIN) * 144)}\u00a0bitcoin` },
+    { v: top, name: "The most any one address holds", note: top && `One of every ${group(now.circulating_supply / top)} bitcoin there are` },
+    { v: now.subsidy_sum_1y, name: "New coins in the last 365 days" },
+    { v: now.fees_cumulative, name: "All the fees ever paid" },
+    { v: MOST, name: "The most ever moved to one address at once", note: then ? `It was worth $${big((MOST / COIN) * then)} then, in November 2011` : "In November 2011" },
+    { v: now.patoshi_supply, name: "Likely held by Satoshi, who invented bitcoin", note: `Spread over about ${group(+(now.patoshi_supply / COIN / 50).toPrecision(2))} addresses` },
+    { v: now.transfer_volume_sum_24h, name: "Moved in the last 24 hours", note: "Some moved many times, and some only went back to the sender as change" },
+    { v: now.age_over_15y_supply, name: "Not moved for 15 years or more" },
+    { v: now.supply_in_loss, name: "Worth less today than when they last moved", note: dearer > 500 ? `On ${dearer === 1000 ? "every one" : dearer} of the last 1,000 days, a bitcoin cost more than now` : undefined },
+  ]).filter((o) => o.v).sort((a, b) => a.v - b.v);
 }
