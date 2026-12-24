@@ -47,7 +47,7 @@ impl Vecs {
                 "tx_vsize",
                 version,
                 mappings,
-                &mappings.height.tx_index_count,
+                &mappings.height.tx_count,
                 |_, vsize, _| Some(vsize),
                 book,
             )?,

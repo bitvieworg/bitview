@@ -57,7 +57,7 @@ impl Vecs {
                 "tx_fee",
                 fee_version,
                 mappings,
-                &mappings.height.tx_index_count,
+                &mappings.height.tx_count,
                 // A block's coinbase pays no fee.
                 |_, fee, txs| (u64::from(txs) > 1).then_some(fee),
                 book,

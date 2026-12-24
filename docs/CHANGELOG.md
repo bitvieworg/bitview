@@ -38,6 +38,7 @@ All notable changes to Bitview will be documented in this file.
   `ValuePerBlockCumulativeRolling`), `RollingTotals` and `SatsCents`. `LazyPerBlockWithDeltas` has no type parameters,
   and `compute_cumulative_transformed` is `compute_from`.
 - `bitview_compute`: `compute_rolling_median_from_starts` is a function (was the trait `ComputeRollingMedianFromStarts`).
+- `bitview_plugin_mappings`: `height.tx_index_count` is `height.tx_count`.
 - `bitview_rpc`: `MempoolObservation` holds the fields of `MempoolState`, which is gone, and `get_block_hashes_range`
   takes `Height`s.
 - `bitview_primitives`: `Sats::_1` to `Sats::_100K_BTC`, `CostBasisByPercentile::NAN`, `Transaction::compute_fee`,
