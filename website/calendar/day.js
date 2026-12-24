@@ -4,7 +4,7 @@ import { poolNames } from "/assets/pools/names.js";
 import { failed } from "/assets/read.js";
 import { bareOn, css, heat, inkOn } from "./colour.js";
 import { AT, BORN, PLACE, YEAR, gridOf, weave } from "./cloth.js";
-import { MEASURES, count, isoOf, loadBlocks, longDate, many, monthName, once, shortDate, usd, weekday } from "./days.js";
+import { MEASURES, count, isoOf, loadBlocks, longDate, longDay, many, monthName, once, shortDate, usd, weekday } from "./days.js";
 import { face } from "./pools.js";
 import { keep, safe, yours } from "./yours.js";
 
@@ -87,7 +87,7 @@ export async function show(/** @type {Days} */ days, /** @type {number} */ i) {
     isToday = i === days.today,
     tone = h === null ? null : heat(h),
     own = yours()[iso];
-  const date = `${+iso.slice(8)} ${monthName(i)}`,
+  const date = longDay(i),
     marks = days.landmarks.filter((l) => l.i === i);
   document.title = `${longDate(i)} · Calendar · Bitview`;
   const shown = (/** @type {number} */ j) => {
@@ -109,7 +109,7 @@ export async function show(/** @type {Days} */ days, /** @type {number} */ i) {
   /** @type {HTMLElement} */ (document.getElementById("day")).innerHTML = `
     <section class="room"${tone ? ` style="--tone:${css(tone)};--on:${css(inkOn(tone))}"` : ""}>
       <div class="panel"><i class="fill"></i>
-        <div><p class="week">${weekday(i)}${own ? `, ${safe(own)}` : ""}</p><h1 tabindex="-1"><span>${date}</span> <span>${iso.slice(0, 4)}</span></h1>
+        <div><p class="week">${weekday(i)}${own ? `, ${safe(own)}` : ""}</p><h1 tabindex="-1"><span>${date},</span> <span>${iso.slice(0, 4)}</span></h1>
         <p class="cost">${h === null ? (born ? "Before bitcoin had a price." : "Bitcoin didn’t exist yet.") : `<b>${usd(P[i])}</b> ${standing(days, i)}${h < 1 ? `, ${usd(days.peak[i])}` : ""}`}</p></div>
         <ol class="said"></ol>
       </div>

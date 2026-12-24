@@ -1,5 +1,6 @@
 // @ts-check
 // How pools come and go: the large ones, a row each from its first block to its last; those still at it reach the right edge.
+import { dated } from "/modules/bitview-charts/dates.js";
 import { kindOf, paint } from "./colours.js";
 import { FIRST, nameOf } from "./data.js";
 import { count, escaped, percent } from "./words.js";
@@ -8,7 +9,6 @@ import { count, escaped, percent } from "./words.js";
 const LARGE = 0.1;
 /** The first year drawn: the first signed block is from June 2011. */
 const FROM = 2011, START = (FROM - FIRST) * 12;
-const monthly = new Intl.DateTimeFormat("en-US", { month: "long", year: "numeric", timeZone: "UTC" });
 
 /** Every pool that ever signed a block, the first to begin first; `live`: whether it found one in the past week, the last whole month or the one that isn't over. */
 function known(/** @type {import("./data.js").Years} */ { pool, lately }, /** @type {import("./data.js").Frame} */ week) {
@@ -22,7 +22,7 @@ export function livesWords(/** @type {import("./data.js").Years} */ years, /** @
   return {
     title: `Of the ${large.length} largest pools ever, ${large.filter(({ live }) => live).length} still find blocks`,
     line: `Each once found a tenth of a month’s blocks or more. A row goes from a pool’s first block to its last, thicker the larger it once was. A dull one has ended: that pool finds none any more. Press one to read about it.`,
-    all: `${count(all.length)} pools have ever put their name to a block, and ${all.filter(({ live }) => live).length} of them have found one since 1 ${monthly.format(Date.UTC(FIRST, [...years.pool.values()][0].length - 1))}.`,
+    all: `${count(all.length)} pools have ever put their name to a block, and ${all.filter(({ live }) => live).length} of them have found one since ${dated(Date.UTC(FIRST, [...years.pool.values()][0].length - 1), true)}.`,
   };
 }
 /** @param {HTMLElement} box @param {import("./data.js").Years} years @param {() => import("./data.js").Frame} week */
