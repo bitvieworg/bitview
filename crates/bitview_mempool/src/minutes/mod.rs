@@ -20,11 +20,9 @@ mod row;
 mod table;
 mod varint;
 
-use file::VERSION;
-pub use file::{MinuteFile, Queue, Start};
-pub use level::Level;
-pub use row::{Answers, Changes, NextBlock, Row, SeenBlock};
-pub use table::{Cell, Key, Table};
+use file::{Start, VERSION};
+use row::{Answers, Changes, Row, SeenBlock};
+use table::{Key, Table};
 
 use crate::{
     Snapshot, TxRemoval,

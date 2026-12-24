@@ -5,7 +5,7 @@ use rustc_hash::FxHashMap;
 
 use super::{
     level::Level,
-    varint::{put, put_signed, take, take_signed},
+    varint::{put, put_signed},
 };
 use crate::state::TxEntry;
 
@@ -147,23 +147,5 @@ impl Table {
                 }
             }
         }
-    }
-
-    pub fn decode(bytes: &mut &[u8], hour: u32, signed: bool) -> Option<Self> {
-        let mut table = Self::default();
-        let mut age = 0i64;
-        for _ in 0..take(bytes)? {
-            age = age.checked_add(take_signed(bytes)?)?;
-            let hour = u32::try_from(i64::from(hour) - age.div_euclid(4)).ok()?;
-            let step = age.rem_euclid(4) as u8;
-            let mut level = 0u16;
-            for _ in 0..take(bytes)? {
-                level = level.checked_add(u16::try_from(take(bytes)?).ok()?)?;
-                let mut value = || if signed { take_signed(bytes) } else { take(bytes)?.try_into().ok() };
-                let cell = Cell { count: value()?, vsize: value()?, fees: value()? };
-                table.add(Key { hour, step, level: Level(level) }, cell);
-            }
-        }
-        Some(table)
     }
 }

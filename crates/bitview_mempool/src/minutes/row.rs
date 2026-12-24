@@ -1,10 +1,6 @@
-use bitcoin::hashes::Hash;
 use bitview_primitives::{BlockHash, FeeRate, Height, Sats, Timestamp, Weight};
 
-use super::{
-    table::Table,
-    varint::{put, take},
-};
+use super::{table::Table, varint::put};
 use crate::Snapshot;
 
 /// One minute of the queue, as `format.txt` says.
@@ -148,48 +144,6 @@ impl Row {
         out.append(&mut row);
         out
     }
-
-    /// `None` when `bytes` is no row.
-    pub fn decode(mut bytes: &[u8]) -> Option<Self> {
-        let bytes = &mut bytes;
-        let flags = take(bytes)?;
-        let minute = u32::try_from(take(bytes)?).ok().filter(|&minute| minute > 0)?;
-        let hour = Self::hour(minute);
-        let late = take(bytes)?.try_into().ok()?;
-        let unseen = take(bytes)?.try_into().ok()?;
-        let changes = if flags & CHANGES > 0 {
-            let mut table = |signed| Table::decode(bytes, hour, signed);
-            Some(Changes {
-                arrived: table(false)?,
-                came_back: table(false)?,
-                mined: table(false)?,
-                replaced: table(false)?,
-                gone: table(false)?,
-                moved: table(true)?,
-            })
-        } else {
-            None
-        };
-        let whole = if flags & WHOLE > 0 { Some(Table::decode(bytes, hour, false)?) } else { None };
-        let answers = Answers::decode(bytes)?;
-        let mut blocks = Vec::new();
-        for _ in 0..take(bytes)? {
-            let (hash, rest) = bytes.split_first_chunk::<32>()?;
-            *bytes = rest;
-            let height = take(bytes)?.checked_sub(1).map(Height::from);
-            let seen = take(bytes)?;
-            blocks.push(SeenBlock {
-                hash: bitcoin::BlockHash::from_byte_array(*hash).into(),
-                height,
-                taken_back: seen % 2 == 1,
-                at: match seen / 2 {
-                    0 => None,
-                    second => Some(u32::try_from(second - 1).ok()?.into()),
-                },
-            });
-        }
-        bytes.is_empty().then_some(Self { minute, late, unseen, changes, whole, answers, blocks })
-    }
 }
 
 impl Answers {
@@ -206,32 +160,4 @@ impl Answers {
             put(out, block.middle.or_zero().milli());
         }
     }
-
-    fn decode(bytes: &mut &[u8]) -> Option<Self> {
-        let mut five = [0; 5];
-        let floor = rate(bytes)?;
-        for fee in &mut five {
-            *fee = take(bytes)?;
-        }
-        let recommended = five;
-        let mut precise = [FeeRate::ZERO; 5];
-        for fee in &mut precise {
-            *fee = rate(bytes)?;
-        }
-        let mut next = Vec::new();
-        for _ in 0..take(bytes)? {
-            next.push(NextBlock {
-                count: take(bytes)?.try_into().ok()?,
-                weight: take(bytes)?.into(),
-                fees: take(bytes)?.into(),
-                lowest: rate(bytes)?,
-                middle: rate(bytes)?,
-            });
-        }
-        Some(Self { floor, recommended, precise, next })
-    }
-}
-
-fn rate(bytes: &mut &[u8]) -> Option<FeeRate> {
-    take(bytes).filter(|&milli| milli != u64::MAX).map(FeeRate::from_milli)
 }

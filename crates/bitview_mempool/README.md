@@ -62,8 +62,7 @@ given once it hasn't answered for 5 minutes.
 
 `keep_minutes(dir, observer, bitview, &exit)`, optional too, writes a record of the queue as it goes: one
 row a minute, totals by fee level and hour of arrival, naming no payment. The format, in words
-(`src/minutes/format.txt`), opens each of its files. `minutes::MinuteFile` reads them and `minutes::Queue`
-gives the queue at any row.
+(`src/minutes/format.txt`), opens each of its files.
 
 `tick` drives one cycle manually, published at the node's tip; it resolves confirmed prevouts
 from the node's UTXO set (`gettxout`, the mempool's spends not counted), so no `txindex` is

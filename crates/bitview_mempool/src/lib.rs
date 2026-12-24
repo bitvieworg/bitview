@@ -21,7 +21,7 @@ pub mod audit;
 mod chain_waker;
 mod driver;
 mod json;
-pub mod minutes;
+mod minutes;
 mod read_only;
 mod snapshot;
 mod state;
@@ -138,7 +138,7 @@ impl Mempool {
         Ok(audits)
     }
 
-    /// Records the queue in `dir`, one row a minute ([`minutes`]), from [`Self::start_with`] on.
+    /// Records the queue in `dir`, one row a minute, from [`Self::start_with`] on.
     /// `observer` names this server, `bitview` its release.
     pub fn keep_minutes(&mut self, dir: PathBuf, observer: String, bitview: String, exit: &Exit) {
         self.minutes = Minutes::new(dir, observer, bitview, exit.clone());
