@@ -160,10 +160,8 @@ pub(super) fn crowd(
         let waits = if passed_over(rate, came) { 0.0 } else { f64::from(vsize) };
         (rate, waits, lately(vsize, came))
     });
-    let mined = pool.graveyard.mined().filter(move |tombstone| tombstone.chunk_rate >= least).map(move |tombstone| {
-        let entry = &tombstone.record.entry;
-        (tombstone.chunk_rate, 0.0, lately(entry.vsize, entry.first_seen))
-    });
+    let mined = pool.mined_lately(an_hour_ago).iter().filter(move |&&(rate, ..)| rate >= least);
+    let mined = mined.map(move |&(rate, vsize, came)| (rate, 0.0, lately(vsize, came)));
     waiting.chain(mined)
 }
 
