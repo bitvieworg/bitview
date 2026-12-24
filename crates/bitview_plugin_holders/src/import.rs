@@ -10,7 +10,7 @@ use bitview_error::Result;
 use bitview_primitives::{Cents, Height, Sats};
 use vecdb::{ReadableBoxedVec, ReadableCloneableVec};
 
-use crate::{STORAGE, Vecs, columns::Columns, day_models::DayModels, section::Imports};
+use crate::{STORAGE, Vecs, columns::Columns, day_models::DayModels, realized_to_market_cap::RealizedToMarketCap, section::Imports};
 
 impl Vecs {
     #[allow(clippy::too_many_arguments)]
@@ -56,12 +56,16 @@ impl Vecs {
             mappings.day1.first_height.read_only_boxed_clone(),
             open_days,
         )?;
+        let realized_to_market_cap = RealizedToMarketCap::new(
+            version, &columns.all.profit, &columns.all.loss, &all_market_cap, mappings,
+        );
         STORAGE.finalize_database(&db)?;
         Ok(Self {
             db,
             cohorts,
             columns,
             day_models,
+            realized_to_market_cap,
             all_supply: supply.read_only_boxed_clone(),
             all_market_cap,
         })

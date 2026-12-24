@@ -43,6 +43,8 @@ pub const ALSO: &[(&str, &str)] = &[
     ("mvrv_z", "People use it to tell when bitcoin is overheated, near a cycle top, or cheap, near a bottom."),
     ("sell_side_risk_ratio_24h", "It tells how much holders gain or lose by selling: when it is low, most who wanted to sell at this price have, and a big move often follows."),
     ("adjusted_sopr_24h", "It tells whether people sell at a profit or a loss, as SOPR does, with less noise."),
+    ("realized_profit_to_market_cap", "It is how much profit was taken for the market's size, in percent, if every coin spent was sold."),
+    ("realized_loss_to_market_cap", "It is how big the losses were for the market's size, in percent, if every coin spent was sold. It jumps in a capitulation."),
     ("seller_exhaustion", "When it is low, few holders are ahead and the price is calm: sellers may have run out, which some read as a bottom."),
     ("realized_profit_to_loss_24h", "This is the profit/loss ratio of sellers: above 1, they took more gains than losses."),
     ("supply_density", "It says how many coins were bought around today's price."),

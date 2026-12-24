@@ -14,6 +14,7 @@ mod has;
 mod import;
 mod metrics;
 mod realized;
+mod realized_to_market_cap;
 mod section;
 mod sources;
 mod split;
@@ -31,6 +32,7 @@ use vecdb::{Database, ReadableBoxedVec, Rw, StorageMode};
 
 use columns::Columns;
 use day_models::DayModels;
+use realized_to_market_cap::RealizedToMarketCap;
 
 const STORAGE: PluginStorage = PluginStorage::new(PluginId::new("holders"), Version::new(5));
 pub const ID: PluginId = STORAGE.id();
@@ -47,6 +49,8 @@ pub struct Vecs<M: StorageMode = Rw> {
     columns: AgeAggregate<Columns<M>>,
     #[traversable(flatten)]
     day_models: DayModels<M>,
+    #[traversable(priced, group = Realized)]
+    realized_to_market_cap: RealizedToMarketCap,
     #[traversable(skip)]
     all_supply: ReadableBoxedVec<Height, Sats>,
     #[traversable(skip)]
