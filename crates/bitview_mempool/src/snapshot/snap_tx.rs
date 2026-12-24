@@ -1,4 +1,4 @@
-use bitview_primitives::{FeeRate, Sats, SigOps, Txid, VSize, Weight};
+use bitview_primitives::{FeeRate, Sats, SigOps, Timestamp, Txid, VSize, Weight};
 use bitview_api::CpfpEntry;
 use smallvec::SmallVec;
 
@@ -23,6 +23,8 @@ pub struct SnapTx {
     pub size: u64,
     pub sigops: SigOps,
     pub chunk_rate: FeeRate,
+    /// When the node first saw it.
+    pub first_seen: Timestamp,
     /// Direct parents in this snapshot; confirmed or absent parents are omitted.
     pub parents: SmallVec<[TxIndex; 2]>,
     pub children: SmallVec<[TxIndex; 4]>,

@@ -101,6 +101,7 @@ fn pool(n: usize) -> Vec<SnapTx> {
                 size: 0,
                 sigops,
                 chunk_rate: FeeRate::default(),
+                first_seen: Timestamp::ZERO,
                 parents,
                 children: SmallVec::new(),
             }
@@ -670,6 +671,7 @@ fn snapshot(blocks: &[&[&Arc<Transaction>]], later: usize) -> Arc<Snapshot> {
                         size: tx.total_size as u64,
                         sigops: tx.total_sigop_cost,
                         chunk_rate: rate,
+                        first_seen: Timestamp::ZERO,
                         parents: SmallVec::new(),
                         children: SmallVec::new(),
                     });

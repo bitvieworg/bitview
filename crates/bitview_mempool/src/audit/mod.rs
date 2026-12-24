@@ -38,6 +38,12 @@ impl Observations {
     pub(crate) fn publish(&self, at: Instant) {
         self.stamp.store(at.duration_since(self.epoch).as_nanos() as u64 + 1, Ordering::Release);
     }
+
+    /// How long before `at` the last one was: none when there is none.
+    pub(crate) fn age(&self, at: Instant) -> Option<Duration> {
+        let stamp = self.stamp.load(Ordering::Acquire).checked_sub(1)?;
+        Some(at.saturating_duration_since(self.epoch + Duration::from_nanos(stamp)))
+    }
 }
 
 /// The oldest observation an audit compares with. The pool is read every second (the driver's
@@ -59,15 +65,9 @@ impl ReadOnlyMempool {
     }
 
     fn capture_audit_at(&self, receipt: Timestamp, at: Instant) -> Option<Capture> {
-        let stamp = self.observations.stamp.load(Ordering::Acquire);
-        if stamp == 0 {
-            return None;
-        }
+        let age = self.observations.age(at)?;
         let state = self.load();
         state.pool.as_ref()?;
-        let age = at.saturating_duration_since(
-            self.observations.epoch + Duration::from_nanos(stamp - 1),
-        );
         (age <= MAX_CAPTURE_AGE).then_some(Capture { state, age, receipt })
     }
 }

@@ -3,6 +3,7 @@ pub mod builder;
 pub mod cluster;
 pub mod cpfp;
 pub mod fees;
+mod line;
 pub mod partition;
 pub mod rebuilder;
 pub mod snap_tx;
@@ -35,6 +36,8 @@ pub struct Snapshot {
     /// Every projected block's statistics: block 0's, then the package-aware projection's
     /// ([`partition`]). Empty only for a default snapshot.
     pub(crate) block_stats: Vec<BlockStats>,
+    /// Every transaction in the order the projected blocks take it, block by block.
+    line: Vec<Box<[TxIndex]>>,
     pub(crate) fees: fees::FeeView,
     min_fee: FeeRate,
     /// bitcoind's live `incrementalrelayfee`: what a replacement pays on top.
@@ -97,11 +100,16 @@ impl Snapshot {
     ) -> Self {
         let chunk_of = chunks.chunk_of(txs.len());
         let block_stats = BlockStats::for_blocks(blocks, &txs);
+        let line = blocks
+            .iter()
+            .map(|block| block.iter().map(|&(index, _)| index).collect())
+            .collect();
         let fees = fees::FeeView::new(&block_stats, min_fee);
         Self {
             txs,
             block0: Box::default(),
             block_stats,
+            line,
             fees,
             min_fee,
             incremental_fee: FeeRate::ZERO,
@@ -186,7 +194,7 @@ impl Snapshot {
         self.content_revision = revision;
     }
 
-    fn idx_of_txid(&self, txid: &Txid) -> Option<TxIndex> {
+    pub(crate) fn idx_of_txid(&self, txid: &Txid) -> Option<TxIndex> {
         self.txid_to_idx.get(txid).map(|&index| TxIndex::from(index as usize))
     }
 

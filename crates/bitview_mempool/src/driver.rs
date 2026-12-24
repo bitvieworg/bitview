@@ -8,11 +8,11 @@ use std::{
 
 use bitview_error::{Error, Result};
 use bitview_rpc::MempoolObservation;
-use bitview_primitives::{BlockHash, TxOut, Txid, Vout};
+use bitview_primitives::{BlockHash, Timestamp, TxOut, Txid, Vout};
 use tracing::{error, info, warn};
 
 use crate::{
-    Mempool, TipFacts,
+    Mempool, TipFacts, TxRemoval,
     steps::{
         Confirmed, applier,
         preparer::{self, Listing},
@@ -23,6 +23,9 @@ use crate::{
 const PERIOD: Duration = Duration::from_millis(1000);
 /// Bound the cycles waiting for a block Core cannot return.
 const MAX_UNREAD_CYCLES: u8 = 10;
+/// Seconds between two observations past which the pool isn't followed without a gap, a restart
+/// between them or not. What a shorter one misses is at most a twelfth of an hour's arrivals.
+pub(crate) const GAP: u32 = 300;
 
 impl Mempool {
     /// Drive one update per second. Overrunning cycles resume immediately.
@@ -150,6 +153,11 @@ impl Mempool {
             self.rebuilder
                 .tick(&self.state, rpc.min_fee, rpc.incremental_fee, &modified_fees);
         }
+        // Half the pool gone for no reason: the node started over without it.
+        let vanished = |(_, why): &&(_, _)| matches!(why, TxRemoval::Vanished);
+        if 2 * diff.removed.iter().filter(vanished).count() > pooled {
+            self.state.followed_since = Timestamp::now();
+        }
         let state = &mut self.state;
         let snapshot = self.rebuilder.snapshot();
         applier::apply(state, snapshot, diff, &confirmed, &omitted);
@@ -168,6 +176,11 @@ impl Mempool {
             .tick(&self.state, rpc.min_fee, rpc.incremental_fee, &modified_fees);
         if coherent {
             self.observed_at = Some(observed_at);
+            let now = Timestamp::now();
+            if now.saturating_sub(*self.observed_time) > GAP {
+                self.state.followed_since = now;
+            }
+            self.observed_time = now;
             if gate().is_none_or(|published| published == tip) {
                 self.publish_observation(tip, tip_facts);
             } else {

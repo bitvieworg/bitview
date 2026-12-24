@@ -55,6 +55,11 @@ publication removes the file. `GraveyardSaver::save` writes the last publication
 the pool with it, once `exit` is closed: a clean restart finds every replacement tree, and a run
 that dies without saving leaves an empty graveyard, never an old one.
 
+A payment is given no landing time until the pool has been followed for an hour with no gap over 5
+minutes: the pace of arrivals counts those already mined. A clean restart shorter than that is no
+gap; a crash starts the hour again. So does a node that comes back without its pool, and none is
+given once it hasn't answered for 5 minutes.
+
 `tick` drives one cycle manually, published at the node's tip; it resolves confirmed prevouts
 from the node's UTXO set (`gettxout`, the mempool's spends not counted), so no `txindex` is
 needed. When Core refuses a block template (in initial sync, or with no peers), the tip is
@@ -94,6 +99,10 @@ On a loaded `ReadOnlyState`:
   publication fills it.
 - `cpfp_info` reads the publication's own graph, at the caller's tip (`StateUpdating` for a
   transaction whose own inputs are still resolving).
+- `standing` says whether a transaction the chain doesn't hold waits, was replaced or left
+  (`StateUpdating` for one the reader's newer blocks touch), and `outlook` what a waiting one can
+  expect: its place in the order the projected blocks take the pool, when it should be in a block,
+  and what a new version of it would have to pay. All three are worked out per request.
 - `addr_stats`, `addr_pending_utxos`, `addr_txs`, `addr_has_tx` and `is_pending` read through a
   `PendingView`: `view_at(tip)` for a reader at the pool's tip, or `view_behind` for one a few
   blocks past it, or on a chain a reorg left the pool's branch for (past the newest of `ancestry()`

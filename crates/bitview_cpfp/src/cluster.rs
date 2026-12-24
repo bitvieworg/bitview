@@ -8,7 +8,6 @@ use crate::linearize::{Scratch, linearize};
 #[cfg(test)]
 use crate::linearize::ancestor_sets;
 
-
 /// One member: the fee it pays (served), the fee it ranks by (Core's authoritative signed
 /// modified fee), its weight, its place in the fallback order
 /// that settles equal feerates (Core's: by txid) and its range in [`Cluster::parents`]' flat
@@ -130,7 +129,7 @@ impl Cluster {
         incremental: FeeRate,
         longer: Weight,
     ) -> Sats {
-        let replacement = self.replacement_fee(seed, incremental, longer);
+        let replacement = self.replacement_fee(seed, chunks, incremental, longer);
         let seed = u32::from(seed) as usize;
         let mut paid = vec![false; self.nodes.len()];
         for chunk in chunks.iter().filter(|chunk| chunk.feerate >= target) {
@@ -158,17 +157,25 @@ impl Cluster {
     }
 
     /// The least a new version of the member `seed`, spending the same coins and at most `longer`
-    /// than it, pays in all to take its place in a node (Core's `PaysForRBF`): the fees of all it evicts, `seed`
-    /// and its descendants, and `incremental` over its own size, at least a sat more. Core's last
-    /// check, that the pool's feerate diagram improves (`ImprovesFeerateDiagram`), then holds:
-    /// with the new version in place of whatever a cut of the old pool held of the evicted, the
-    /// new pool has one no bigger that pays no less, and its whole pays more.
+    /// than it, pays in all to take its place in a node: the fees of all it evicts, `seed` and its
+    /// descendants, and the larger of what two of Core's checks ask on top.
+    /// - `PaysForRBF`: `incremental` over its own size, at least a sat.
+    /// - `ImprovesFeerateDiagram`, that the pool is worth no less at any size: the rate of `seed`'s
+    ///   chunk over what is `longer`. The new version in place of the evicted moves every cut of
+    ///   the old pool from that chunk on back by `longer` at most, and no later chunk pays more.
+    ///
+    /// `chunks`: this cluster's linearization.
     pub fn replacement_fee(
         &self,
         seed: CpfpClusterTxIndex,
+        chunks: &[CpfpClusterChunk],
         incremental: FeeRate,
         longer: Weight,
     ) -> Sats {
+        let rate = chunks
+            .iter()
+            .find(|chunk| chunk.txs.contains(&seed))
+            .map_or(FeeRate::ZERO, |chunk| chunk.feerate);
         let seed = u32::from(seed) as usize;
         let mut evicted = vec![false; self.nodes.len()];
         evicted[seed] = true;
@@ -181,7 +188,8 @@ impl Cluster {
             }
         }
         let size = VSize::from(self.nodes[seed].weight + longer);
-        fee + incremental.fee_for_vsize(size).max(Sats::from(1_u64))
+        let relay = incremental.fee_for_vsize(size).max(Sats::from(1_u64));
+        fee + relay.max(rate.fee_for(longer))
     }
 
     fn parents_of(&self, node: &Node) -> impl Iterator<Item = usize> {

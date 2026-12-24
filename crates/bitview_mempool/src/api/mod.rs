@@ -10,6 +10,7 @@ pub mod fees;
 pub mod histogram;
 pub mod mempool_block;
 pub mod pending;
+pub mod progress;
 pub mod published_tx;
 pub mod rbf;
 pub mod tx;
@@ -17,6 +18,7 @@ pub mod tx;
 pub use addr::{PendingUtxos, Spends};
 pub use mempool_block::MempoolBlockSource;
 pub use pending::{Mined, PendingView, Pooled};
+pub use progress::{Outlook, Standing};
 pub use published_tx::PublishedTx;
 pub use rbf::{RbfForTx, RbfNode};
 

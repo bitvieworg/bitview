@@ -106,6 +106,11 @@ All notable changes to Bitview will be documented in this file.
 
 ### API
 
+- `GET /api/tx/{txid}/progress`: where a payment stands. It waits, was mined, replaced or dropped, or is unknown. For one
+  that waits: its place in the line, from when to when it should be in a block, what it pays, and what a new version
+  would have to pay, at the least and to be near the front of the line. A time is given for the next three blocks' worth
+  of the line; further back only the place is told. None is given until the server has followed the mempool for an hour,
+  or when it would be over 6 hours wide.
 - `/api/urpd/{cohort}/{point}` says what the coins hold in profit and in loss: `in_profit` and `in_loss`, each with
   `supply`, `realized_cap` and `unrealized_pnl`, split at the exact price and the same with any `agg`. They equal the
   series wherever one exists, and with a `weight` they also answer for a single age, which has none. Read the split
