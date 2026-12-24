@@ -39,17 +39,20 @@ export class Tags {
     this.colors = [];
     /** @type {string[]} */
     this.inks = [];
+    /** @type {boolean[]} */
+    this.exact = [];
     this.count = 0;
     this.length = Infinity;
     /**
      * Made once: given to every series asked. A color's alpha is dropped: a label under a tag never shows through it.
-     * @param {number} at @param {string} text @param {string} color @param {string} [ink]
+     * `exact`: kept at `at`, over the others, out of its price axis' stack.
+     * @param {number} at @param {string} text @param {string} color @param {string} [ink] @param {boolean} [exact]
      */
-    this.add = (at, text, color, ink) => {
+    this.add = (at, text, color, ink, exact = false) => {
       if (!(at > -0.5 && at < this.length + 0.5)) return;
       if (this.count >= this.at.length) ((grown) => (grown.set(this.at), (this.at = grown)))(new Float64Array(this.at.length * 2));
       const k = this.count++, fill = solid(color);
-      (this.at[k] = at), (this.texts[k] = text), (this.colors[k] = fill), (this.inks[k] = ink || inkOn(fill));
+      (this.at[k] = at), (this.texts[k] = text), (this.colors[k] = fill), (this.inks[k] = ink || inkOn(fill)), (this.exact[k] = exact);
     };
   }
 }

@@ -444,11 +444,11 @@ function wordsColor(/** @type {Drawing} */ drawing, card = css("--surface")) {
   return wordsOn(color, drawing.back === "soft" || drawing.back === "soft-outline" ? laidOver(card, color, 0.16) : card);
 }
 const tickOn = (/** @type {string} */ color) => `url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 16 16'%3E%3Cpath d='m4 8.2 2.6 2.6L12 5.4' fill='none' stroke='${encodeURIComponent(contrastOn(color))}' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'/%3E%3C/svg%3E")`;
-/** @param {number} at @param {string} text @param {string} color */
-function axisTag(at, text, color) {
-  return { at, text, color };
+/** `exact`: at its own height over the lines' tags, not in their stack. @param {number} at @param {string} text @param {string} color */
+function axisTag(at, text, color, exact = false) {
+  return { at, text, color, exact };
 }
-/** @typedef {{ at: number, text: string, color: string }} AxisTag */
+/** @typedef {ReturnType<typeof axisTag>} AxisTag */
 
 const NONE = /** @type {AxisTag[]} */ ([]);
 /** @param {Layer} layer */
@@ -511,7 +511,7 @@ class Sketch {
           if (this.shown.length) this.draw(g, sizeOf(at));
         },
         axisTags: (on, add) => {
-          if (on === side) for (const tag of this.axisTags()) if (Number.isFinite(tag.at)) add(tag.at, tag.text, tag.color);
+          if (on === side) for (const tag of this.axisTags()) if (Number.isFinite(tag.at)) add(tag.at, tag.text, tag.color, undefined, tag.exact);
         },
         timeTags: (add) => {
           for (const tag of this.dateTags()) if (Number.isFinite(tag.at)) add(tag.at, tag.text, tag.color);
@@ -551,7 +551,7 @@ class Sketch {
     if (!this.fresh().shown.length) return NONE;
     if (this.priceTags) return this.priceTags;
     const text = this.valueText();
-    return (this.priceTags = this.shown.flatMap(({ drawing, points }) => (drawing.kind === "hline" && tagged(drawing) ? [0] : told(drawing) && POINTED.has(drawing.kind) ? [0, points.length - 1] : []).map((i) => axisTag(points[i].y, text(drawing.points[i][1]), colorOfDrawing(drawing)))));
+    return (this.priceTags = this.shown.flatMap(({ drawing, points }) => (drawing.kind === "hline" && tagged(drawing) ? [0] : told(drawing) && POINTED.has(drawing.kind) ? [0, points.length - 1] : []).map((i) => axisTag(points[i].y, text(drawing.points[i][1]), colorOfDrawing(drawing), lit(drawing)))));
   }
   valueText() {
     const series = this.series, scale = seriesScale(series), write = layerFormats.get(this.layer) ?? precise;

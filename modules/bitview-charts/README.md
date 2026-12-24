@@ -279,9 +279,9 @@ clears); avoid reflecting programmatic calls. A programmatic
   `colors` (a `Uint8Array` of indices into `palette`) colors each segment by its first point; `breaks` (a
   `Uint8Array`, 1 at a point) stops the line after it; `tag`, its value on the axis: its last in view (the crosshair's own tag says the pointer's, the line's own with the pointer on it; written by
   `format`, else as its side writes values, given its axis's step there; a side's tags, none over another, in one stack
-  in value order (a price line's too) around the anchor, the first line from the top whose tag sits level with it, whole,
-  in the pane: under it each tag at its line, or a tag under the one above where that's lower; over it, at its line or a
-  tag over the one below; none left out, those that run off the pane cut by its edge; drawn over the scale's labels,
+  in value order (a price line's, a level's and a `Custom`'s too) around the anchor, the first tag from the top that sits
+  at its own height, whole, in the pane: under it each at its own height, or a tag under the one above where that's lower;
+  over it, at its own or a tag over the one below; none left out, those that run off the pane cut by its edge; drawn over the scale's labels,
   as the crosshair's tag is over both: none dropped or moved for one; one where lines read the same); `priceLine`, a dotted line across at it (drawn with it: the series added after it, their marks too, over it); `stroke: false`, no line (its tag and price
   line kept); `outline`, a color it's edged in (over a heatmap, a cloud, another line: it stands off them), `outlineWidth`
   wide on each side (none: the line's width); `cap`, its strokes' line cap (`"round"`: each dash a pill, its outline
@@ -420,9 +420,10 @@ clears); avoid reflecting programmatic calls. A programmatic
   color, below })`; then `chart.invalidate()`.
 - `Custom({ draw, extent, first, distance, reading, axisTags, timeTags, margins, viewed }, { fixed, over, behind, crosshair })`: a page's own
   (bubbles, a heatmap, drawings, marks), drawn by its hooks as part of its pane's picture (see custom.js); its own tags
-  on a price axis or the time axis (a drawing's value, its date), a price axis' over its lines'; `viewed`, told before each draw of its pane (what it
-  draws found again from the view, once); `reading`, the value the crosshair's level says with the pointer on it (of
-  many lines, the one it's nearest); `fixed`, held in place as the view moves (its pane drawn whole on a
+  on a price axis or the time axis (a drawing's value, its date), a price axis' in its lines' stack, or with `exact` at
+  its own height over it (one held or dragged); `viewed`, told before each draw of its pane (what it draws found again
+  from the view, once); `reading`, the value the crosshair's level says with the pointer on it (of many lines, the one
+  it's nearest); `fixed`, held in place as the view moves (its pane drawn whole on a
   view or content change, kept while unchanged); `over`, over everything, the crosshair too, on a layer of its own drawn whole each frame (labels and handles
   placed in the plot); `behind`, behind every series; `crosshair`, drawn with the crosshair, each frame it shows, over
   its lines and under its dots (a line down its day); `changed()` after a change.
