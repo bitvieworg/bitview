@@ -192,6 +192,8 @@ period is gone).
 - Vintages, a new page (`/vintages/`): how much of all bitcoin last moved in each year since 2009, each year written as
   large as its bitcoin. Pick a year to see how much of it is still there and whether the price is higher or lower since;
   slide sideways to go back in time. Live since 23 December.
+- Size, a new page (`/size/`): how big one bitcoin is. A dot is $10, and the rings around it grow, true to scale, to one
+  bitcoin, to all 21 million, and back down to one satoshi. Any other amount can be typed in. Live since 24 December.
 - Calendar is a new page (`/calendar/`): every day of Bitcoin in one picture, a strip a year, coloured by how near its
   price stood to the highest so far. Open any day to see its price, its blocks and the same date in other years. It
   takes the place of the month grid of each day's leading pool; `?date=` opens its day as before. Live since 23 December.
