@@ -2345,7 +2345,7 @@ addrs_over_100btc_addr_count_delta_24h	-	stopped		0.13.0
 addrs_over_100btc_addr_count_delta_24h_rate	-	stopped		0.13.0	
 addrs_over_100btc_addr_count_delta_24h_rate_ppm	-	stopped		0.13.0	
 addrs_over_100btc_addr_count_delta_24h_rate_ratio	-	stopped		0.13.0	
-addrs_over_100btc_realized_cap	-	stopped		0.13.0	
+addrs_over_100btc_realized_cap	-	stopped		0.13.0	one request computes it, `/api/series/compute?formula=balance_10k_to_100k_btc_realized_cap%2Bbalance_over_100k_btc_realized_cap%2Bbalance_1k_to_10k_btc_realized_cap%2Bbalance_100_to_1k_btc_realized_cap&index=day1`
 addrs_over_100btc_realized_cap_cents	-	stopped		0.13.0	
 addrs_over_100btc_realized_cap_delta_1m	-	stopped		0.13.0	
 addrs_over_100btc_realized_cap_delta_1m_cents	-	stopped		0.13.0	
@@ -2371,44 +2371,44 @@ addrs_over_100btc_realized_loss	-	stopped		0.13.0
 addrs_over_100btc_realized_loss_cents	-	stopped		0.13.0	
 addrs_over_100btc_realized_loss_cumulative	-	stopped		0.13.0	
 addrs_over_100btc_realized_loss_cumulative_cents	-	stopped		0.13.0	
-addrs_over_100btc_realized_loss_sum_1m	-	stopped		0.13.0	
+addrs_over_100btc_realized_loss_sum_1m	-	stopped		0.13.0	one request computes it, `/api/series/compute?formula=balance_10k_to_100k_btc_realized_loss_sum_1m%2Bbalance_over_100k_btc_realized_loss_sum_1m%2Bbalance_1k_to_10k_btc_realized_loss_sum_1m%2Bbalance_100_to_1k_btc_realized_loss_sum_1m&index=day1`: today's are worked out with an address's spends in their order, so some count in another balance band
 addrs_over_100btc_realized_loss_sum_1m_cents	-	stopped		0.13.0	
-addrs_over_100btc_realized_loss_sum_1w	-	stopped		0.13.0	
+addrs_over_100btc_realized_loss_sum_1w	-	stopped		0.13.0	one request computes it, `/api/series/compute?formula=balance_10k_to_100k_btc_realized_loss_sum_1w%2Bbalance_over_100k_btc_realized_loss_sum_1w%2Bbalance_1k_to_10k_btc_realized_loss_sum_1w%2Bbalance_100_to_1k_btc_realized_loss_sum_1w&index=day1`: today's are worked out with an address's spends in their order, so some count in another balance band
 addrs_over_100btc_realized_loss_sum_1w_cents	-	stopped		0.13.0	
-addrs_over_100btc_realized_loss_sum_1y	-	stopped		0.13.0	
+addrs_over_100btc_realized_loss_sum_1y	-	stopped		0.13.0	one request computes it, `/api/series/compute?formula=balance_10k_to_100k_btc_realized_loss_sum_1y%2Bbalance_over_100k_btc_realized_loss_sum_1y%2Bbalance_1k_to_10k_btc_realized_loss_sum_1y%2Bbalance_100_to_1k_btc_realized_loss_sum_1y&index=day1`: today's are worked out with an address's spends in their order, so some count in another balance band
 addrs_over_100btc_realized_loss_sum_1y_cents	-	stopped		0.13.0	
-addrs_over_100btc_realized_loss_sum_24h	-	stopped		0.13.0	
+addrs_over_100btc_realized_loss_sum_24h	-	stopped		0.13.0	one request computes it, `/api/series/compute?formula=balance_10k_to_100k_btc_realized_loss_sum_24h%2Bbalance_over_100k_btc_realized_loss_sum_24h%2Bbalance_1k_to_10k_btc_realized_loss_sum_24h%2Bbalance_100_to_1k_btc_realized_loss_sum_24h&index=day1`: today's are worked out with an address's spends in their order, so some count in another balance band
 addrs_over_100btc_realized_loss_sum_24h_cents	-	stopped		0.13.0	
 addrs_over_100btc_realized_profit	-	stopped		0.13.0	
 addrs_over_100btc_realized_profit_cents	-	stopped		0.13.0	
 addrs_over_100btc_realized_profit_cumulative	-	stopped		0.13.0	
 addrs_over_100btc_realized_profit_cumulative_cents	-	stopped		0.13.0	
-addrs_over_100btc_realized_profit_sum_1m	-	stopped		0.13.0	
+addrs_over_100btc_realized_profit_sum_1m	-	stopped		0.13.0	one request computes it, `/api/series/compute?formula=balance_10k_to_100k_btc_realized_profit_sum_1m%2Bbalance_over_100k_btc_realized_profit_sum_1m%2Bbalance_1k_to_10k_btc_realized_profit_sum_1m%2Bbalance_100_to_1k_btc_realized_profit_sum_1m&index=day1`: today's are worked out with an address's spends in their order, so some count in another balance band
 addrs_over_100btc_realized_profit_sum_1m_cents	-	stopped		0.13.0	
-addrs_over_100btc_realized_profit_sum_1w	-	stopped		0.13.0	
+addrs_over_100btc_realized_profit_sum_1w	-	stopped		0.13.0	one request computes it, `/api/series/compute?formula=balance_10k_to_100k_btc_realized_profit_sum_1w%2Bbalance_over_100k_btc_realized_profit_sum_1w%2Bbalance_1k_to_10k_btc_realized_profit_sum_1w%2Bbalance_100_to_1k_btc_realized_profit_sum_1w&index=day1`: today's are worked out with an address's spends in their order, so some count in another balance band
 addrs_over_100btc_realized_profit_sum_1w_cents	-	stopped		0.13.0	
-addrs_over_100btc_realized_profit_sum_1y	-	stopped		0.13.0	
+addrs_over_100btc_realized_profit_sum_1y	-	stopped		0.13.0	one request computes it, `/api/series/compute?formula=balance_10k_to_100k_btc_realized_profit_sum_1y%2Bbalance_over_100k_btc_realized_profit_sum_1y%2Bbalance_1k_to_10k_btc_realized_profit_sum_1y%2Bbalance_100_to_1k_btc_realized_profit_sum_1y&index=day1`: today's are worked out with an address's spends in their order, so some count in another balance band
 addrs_over_100btc_realized_profit_sum_1y_cents	-	stopped		0.13.0	
-addrs_over_100btc_realized_profit_sum_24h	-	stopped		0.13.0	
+addrs_over_100btc_realized_profit_sum_24h	-	stopped		0.13.0	one request computes it, `/api/series/compute?formula=balance_10k_to_100k_btc_realized_profit_sum_24h%2Bbalance_over_100k_btc_realized_profit_sum_24h%2Bbalance_1k_to_10k_btc_realized_profit_sum_24h%2Bbalance_100_to_1k_btc_realized_profit_sum_24h&index=day1`: today's are worked out with an address's spends in their order, so some count in another balance band
 addrs_over_100btc_realized_profit_sum_24h_cents	-	stopped		0.13.0	
-addrs_over_100btc_supply	-	stopped		0.13.0	
+addrs_over_100btc_supply	-	stopped		0.13.0	one request computes it, `/api/series/compute?formula=balance_10k_to_100k_btc_supply%2Bbalance_over_100k_btc_supply%2Bbalance_1k_to_10k_btc_supply%2Bbalance_100_to_1k_btc_supply&index=day1`
 addrs_over_100btc_supply_cents	-	stopped		0.13.0	
-addrs_over_100btc_supply_delta_1m	-	stopped		0.13.0	
+addrs_over_100btc_supply_delta_1m	-	stopped		0.13.0	one request computes it, `/api/series/compute?formula=balance_10k_to_100k_btc_supply_delta_1m%2Bbalance_over_100k_btc_supply_delta_1m%2Bbalance_1k_to_10k_btc_supply_delta_1m%2Bbalance_100_to_1k_btc_supply_delta_1m&index=day1`, which can differ a little from the old number
 addrs_over_100btc_supply_delta_1m_rate	-	stopped		0.13.0	
 addrs_over_100btc_supply_delta_1m_rate_ppm	-	stopped		0.13.0	
 addrs_over_100btc_supply_delta_1m_rate_ratio	-	stopped		0.13.0	
 addrs_over_100btc_supply_delta_1m_sats	-	stopped		0.13.0	
-addrs_over_100btc_supply_delta_1w	-	stopped		0.13.0	
+addrs_over_100btc_supply_delta_1w	-	stopped		0.13.0	one request computes it, `/api/series/compute?formula=balance_10k_to_100k_btc_supply_delta_1w%2Bbalance_over_100k_btc_supply_delta_1w%2Bbalance_1k_to_10k_btc_supply_delta_1w%2Bbalance_100_to_1k_btc_supply_delta_1w&index=day1`, which can differ a little from the old number
 addrs_over_100btc_supply_delta_1w_rate	-	stopped		0.13.0	
 addrs_over_100btc_supply_delta_1w_rate_ppm	-	stopped		0.13.0	
 addrs_over_100btc_supply_delta_1w_rate_ratio	-	stopped		0.13.0	
 addrs_over_100btc_supply_delta_1w_sats	-	stopped		0.13.0	
-addrs_over_100btc_supply_delta_1y	-	stopped		0.13.0	
+addrs_over_100btc_supply_delta_1y	-	stopped		0.13.0	one request computes it, `/api/series/compute?formula=balance_10k_to_100k_btc_supply_delta_1y%2Bbalance_over_100k_btc_supply_delta_1y%2Bbalance_1k_to_10k_btc_supply_delta_1y%2Bbalance_100_to_1k_btc_supply_delta_1y&index=day1`, which can differ a little from the old number
 addrs_over_100btc_supply_delta_1y_rate	-	stopped		0.13.0	
 addrs_over_100btc_supply_delta_1y_rate_ppm	-	stopped		0.13.0	
 addrs_over_100btc_supply_delta_1y_rate_ratio	-	stopped		0.13.0	
 addrs_over_100btc_supply_delta_1y_sats	-	stopped		0.13.0	
-addrs_over_100btc_supply_delta_24h	-	stopped		0.13.0	
+addrs_over_100btc_supply_delta_24h	-	stopped		0.13.0	one request computes it, `/api/series/compute?formula=balance_10k_to_100k_btc_supply_delta_24h%2Bbalance_over_100k_btc_supply_delta_24h%2Bbalance_1k_to_10k_btc_supply_delta_24h%2Bbalance_100_to_1k_btc_supply_delta_24h&index=day1`, which can differ a little from the old number
 addrs_over_100btc_supply_delta_24h_rate	-	stopped		0.13.0	
 addrs_over_100btc_supply_delta_24h_rate_ppm	-	stopped		0.13.0	
 addrs_over_100btc_supply_delta_24h_rate_ratio	-	stopped		0.13.0	
@@ -3106,44 +3106,44 @@ addrs_over_10k_btc_realized_loss	-	stopped		0.13.0
 addrs_over_10k_btc_realized_loss_cents	-	stopped		0.13.0	
 addrs_over_10k_btc_realized_loss_cumulative	-	stopped		0.13.0	
 addrs_over_10k_btc_realized_loss_cumulative_cents	-	stopped		0.13.0	
-addrs_over_10k_btc_realized_loss_sum_1m	-	stopped		0.13.0	
+addrs_over_10k_btc_realized_loss_sum_1m	-	stopped		0.13.0	one request computes it, `/api/series/compute?formula=balance_10k_to_100k_btc_realized_loss_sum_1m%2Bbalance_over_100k_btc_realized_loss_sum_1m&index=day1`: today's are worked out with an address's spends in their order, so some count in another balance band
 addrs_over_10k_btc_realized_loss_sum_1m_cents	-	stopped		0.13.0	
-addrs_over_10k_btc_realized_loss_sum_1w	-	stopped		0.13.0	
+addrs_over_10k_btc_realized_loss_sum_1w	-	stopped		0.13.0	one request computes it, `/api/series/compute?formula=balance_10k_to_100k_btc_realized_loss_sum_1w%2Bbalance_over_100k_btc_realized_loss_sum_1w&index=day1`: today's are worked out with an address's spends in their order, so some count in another balance band
 addrs_over_10k_btc_realized_loss_sum_1w_cents	-	stopped		0.13.0	
-addrs_over_10k_btc_realized_loss_sum_1y	-	stopped		0.13.0	
+addrs_over_10k_btc_realized_loss_sum_1y	-	stopped		0.13.0	one request computes it, `/api/series/compute?formula=balance_10k_to_100k_btc_realized_loss_sum_1y%2Bbalance_over_100k_btc_realized_loss_sum_1y&index=day1`: today's are worked out with an address's spends in their order, so some count in another balance band
 addrs_over_10k_btc_realized_loss_sum_1y_cents	-	stopped		0.13.0	
-addrs_over_10k_btc_realized_loss_sum_24h	-	stopped		0.13.0	
+addrs_over_10k_btc_realized_loss_sum_24h	-	stopped		0.13.0	one request computes it, `/api/series/compute?formula=balance_10k_to_100k_btc_realized_loss_sum_24h%2Bbalance_over_100k_btc_realized_loss_sum_24h&index=day1`: today's are worked out with an address's spends in their order, so some count in another balance band
 addrs_over_10k_btc_realized_loss_sum_24h_cents	-	stopped		0.13.0	
 addrs_over_10k_btc_realized_profit	-	stopped		0.13.0	
 addrs_over_10k_btc_realized_profit_cents	-	stopped		0.13.0	
 addrs_over_10k_btc_realized_profit_cumulative	-	stopped		0.13.0	
 addrs_over_10k_btc_realized_profit_cumulative_cents	-	stopped		0.13.0	
-addrs_over_10k_btc_realized_profit_sum_1m	-	stopped		0.13.0	
+addrs_over_10k_btc_realized_profit_sum_1m	-	stopped		0.13.0	one request computes it, `/api/series/compute?formula=balance_10k_to_100k_btc_realized_profit_sum_1m%2Bbalance_over_100k_btc_realized_profit_sum_1m&index=day1`: today's are worked out with an address's spends in their order, so some count in another balance band
 addrs_over_10k_btc_realized_profit_sum_1m_cents	-	stopped		0.13.0	
-addrs_over_10k_btc_realized_profit_sum_1w	-	stopped		0.13.0	
+addrs_over_10k_btc_realized_profit_sum_1w	-	stopped		0.13.0	one request computes it, `/api/series/compute?formula=balance_10k_to_100k_btc_realized_profit_sum_1w%2Bbalance_over_100k_btc_realized_profit_sum_1w&index=day1`: today's are worked out with an address's spends in their order, so some count in another balance band
 addrs_over_10k_btc_realized_profit_sum_1w_cents	-	stopped		0.13.0	
-addrs_over_10k_btc_realized_profit_sum_1y	-	stopped		0.13.0	
+addrs_over_10k_btc_realized_profit_sum_1y	-	stopped		0.13.0	one request computes it, `/api/series/compute?formula=balance_10k_to_100k_btc_realized_profit_sum_1y%2Bbalance_over_100k_btc_realized_profit_sum_1y&index=day1`: today's are worked out with an address's spends in their order, so some count in another balance band
 addrs_over_10k_btc_realized_profit_sum_1y_cents	-	stopped		0.13.0	
-addrs_over_10k_btc_realized_profit_sum_24h	-	stopped		0.13.0	
+addrs_over_10k_btc_realized_profit_sum_24h	-	stopped		0.13.0	one request computes it, `/api/series/compute?formula=balance_10k_to_100k_btc_realized_profit_sum_24h%2Bbalance_over_100k_btc_realized_profit_sum_24h&index=day1`: today's are worked out with an address's spends in their order, so some count in another balance band
 addrs_over_10k_btc_realized_profit_sum_24h_cents	-	stopped		0.13.0	
 addrs_over_10k_btc_supply	-	stopped		0.13.0	one request computes it, `/api/series/compute?formula=balance_10k_to_100k_btc_supply%2Bbalance_over_100k_btc_supply&index=day1`
 addrs_over_10k_btc_supply_cents	-	stopped		0.13.0	
-addrs_over_10k_btc_supply_delta_1m	-	stopped		0.13.0	
+addrs_over_10k_btc_supply_delta_1m	-	stopped		0.13.0	one request computes it, `/api/series/compute?formula=balance_10k_to_100k_btc_supply_delta_1m%2Bbalance_over_100k_btc_supply_delta_1m&index=day1`, which can differ a little from the old number
 addrs_over_10k_btc_supply_delta_1m_rate	-	stopped		0.13.0	
 addrs_over_10k_btc_supply_delta_1m_rate_ppm	-	stopped		0.13.0	
 addrs_over_10k_btc_supply_delta_1m_rate_ratio	-	stopped		0.13.0	
 addrs_over_10k_btc_supply_delta_1m_sats	-	stopped		0.13.0	
-addrs_over_10k_btc_supply_delta_1w	-	stopped		0.13.0	
+addrs_over_10k_btc_supply_delta_1w	-	stopped		0.13.0	one request computes it, `/api/series/compute?formula=balance_10k_to_100k_btc_supply_delta_1w%2Bbalance_over_100k_btc_supply_delta_1w&index=day1`, which can differ a little from the old number
 addrs_over_10k_btc_supply_delta_1w_rate	-	stopped		0.13.0	
 addrs_over_10k_btc_supply_delta_1w_rate_ppm	-	stopped		0.13.0	
 addrs_over_10k_btc_supply_delta_1w_rate_ratio	-	stopped		0.13.0	
 addrs_over_10k_btc_supply_delta_1w_sats	-	stopped		0.13.0	
-addrs_over_10k_btc_supply_delta_1y	-	stopped		0.13.0	
+addrs_over_10k_btc_supply_delta_1y	-	stopped		0.13.0	one request computes it, `/api/series/compute?formula=balance_10k_to_100k_btc_supply_delta_1y%2Bbalance_over_100k_btc_supply_delta_1y&index=day1`, which can differ a little from the old number
 addrs_over_10k_btc_supply_delta_1y_rate	-	stopped		0.13.0	
 addrs_over_10k_btc_supply_delta_1y_rate_ppm	-	stopped		0.13.0	
 addrs_over_10k_btc_supply_delta_1y_rate_ratio	-	stopped		0.13.0	
 addrs_over_10k_btc_supply_delta_1y_sats	-	stopped		0.13.0	
-addrs_over_10k_btc_supply_delta_24h	-	stopped		0.13.0	
+addrs_over_10k_btc_supply_delta_24h	-	stopped		0.13.0	one request computes it, `/api/series/compute?formula=balance_10k_to_100k_btc_supply_delta_24h%2Bbalance_over_100k_btc_supply_delta_24h&index=day1`, which can differ a little from the old number
 addrs_over_10k_btc_supply_delta_24h_rate	-	stopped		0.13.0	
 addrs_over_10k_btc_supply_delta_24h_rate_ppm	-	stopped		0.13.0	
 addrs_over_10k_btc_supply_delta_24h_rate_ratio	-	stopped		0.13.0	
@@ -3815,7 +3815,7 @@ addrs_over_1k_btc_addr_count_delta_24h	-	stopped		0.13.0
 addrs_over_1k_btc_addr_count_delta_24h_rate	-	stopped		0.13.0	
 addrs_over_1k_btc_addr_count_delta_24h_rate_ppm	-	stopped		0.13.0	
 addrs_over_1k_btc_addr_count_delta_24h_rate_ratio	-	stopped		0.13.0	
-addrs_over_1k_btc_realized_cap	-	stopped		0.13.0	
+addrs_over_1k_btc_realized_cap	-	stopped		0.13.0	one request computes it, `/api/series/compute?formula=balance_10k_to_100k_btc_realized_cap%2Bbalance_over_100k_btc_realized_cap%2Bbalance_1k_to_10k_btc_realized_cap&index=day1`
 addrs_over_1k_btc_realized_cap_cents	-	stopped		0.13.0	
 addrs_over_1k_btc_realized_cap_delta_1m	-	stopped		0.13.0	
 addrs_over_1k_btc_realized_cap_delta_1m_cents	-	stopped		0.13.0	
@@ -3841,44 +3841,44 @@ addrs_over_1k_btc_realized_loss	-	stopped		0.13.0
 addrs_over_1k_btc_realized_loss_cents	-	stopped		0.13.0	
 addrs_over_1k_btc_realized_loss_cumulative	-	stopped		0.13.0	
 addrs_over_1k_btc_realized_loss_cumulative_cents	-	stopped		0.13.0	
-addrs_over_1k_btc_realized_loss_sum_1m	-	stopped		0.13.0	
+addrs_over_1k_btc_realized_loss_sum_1m	-	stopped		0.13.0	one request computes it, `/api/series/compute?formula=balance_10k_to_100k_btc_realized_loss_sum_1m%2Bbalance_over_100k_btc_realized_loss_sum_1m%2Bbalance_1k_to_10k_btc_realized_loss_sum_1m&index=day1`: today's are worked out with an address's spends in their order, so some count in another balance band
 addrs_over_1k_btc_realized_loss_sum_1m_cents	-	stopped		0.13.0	
-addrs_over_1k_btc_realized_loss_sum_1w	-	stopped		0.13.0	
+addrs_over_1k_btc_realized_loss_sum_1w	-	stopped		0.13.0	one request computes it, `/api/series/compute?formula=balance_10k_to_100k_btc_realized_loss_sum_1w%2Bbalance_over_100k_btc_realized_loss_sum_1w%2Bbalance_1k_to_10k_btc_realized_loss_sum_1w&index=day1`: today's are worked out with an address's spends in their order, so some count in another balance band
 addrs_over_1k_btc_realized_loss_sum_1w_cents	-	stopped		0.13.0	
-addrs_over_1k_btc_realized_loss_sum_1y	-	stopped		0.13.0	
+addrs_over_1k_btc_realized_loss_sum_1y	-	stopped		0.13.0	one request computes it, `/api/series/compute?formula=balance_10k_to_100k_btc_realized_loss_sum_1y%2Bbalance_over_100k_btc_realized_loss_sum_1y%2Bbalance_1k_to_10k_btc_realized_loss_sum_1y&index=day1`: today's are worked out with an address's spends in their order, so some count in another balance band
 addrs_over_1k_btc_realized_loss_sum_1y_cents	-	stopped		0.13.0	
-addrs_over_1k_btc_realized_loss_sum_24h	-	stopped		0.13.0	
+addrs_over_1k_btc_realized_loss_sum_24h	-	stopped		0.13.0	one request computes it, `/api/series/compute?formula=balance_10k_to_100k_btc_realized_loss_sum_24h%2Bbalance_over_100k_btc_realized_loss_sum_24h%2Bbalance_1k_to_10k_btc_realized_loss_sum_24h&index=day1`: today's are worked out with an address's spends in their order, so some count in another balance band
 addrs_over_1k_btc_realized_loss_sum_24h_cents	-	stopped		0.13.0	
 addrs_over_1k_btc_realized_profit	-	stopped		0.13.0	
 addrs_over_1k_btc_realized_profit_cents	-	stopped		0.13.0	
 addrs_over_1k_btc_realized_profit_cumulative	-	stopped		0.13.0	
 addrs_over_1k_btc_realized_profit_cumulative_cents	-	stopped		0.13.0	
-addrs_over_1k_btc_realized_profit_sum_1m	-	stopped		0.13.0	
+addrs_over_1k_btc_realized_profit_sum_1m	-	stopped		0.13.0	one request computes it, `/api/series/compute?formula=balance_10k_to_100k_btc_realized_profit_sum_1m%2Bbalance_over_100k_btc_realized_profit_sum_1m%2Bbalance_1k_to_10k_btc_realized_profit_sum_1m&index=day1`: today's are worked out with an address's spends in their order, so some count in another balance band
 addrs_over_1k_btc_realized_profit_sum_1m_cents	-	stopped		0.13.0	
-addrs_over_1k_btc_realized_profit_sum_1w	-	stopped		0.13.0	
+addrs_over_1k_btc_realized_profit_sum_1w	-	stopped		0.13.0	one request computes it, `/api/series/compute?formula=balance_10k_to_100k_btc_realized_profit_sum_1w%2Bbalance_over_100k_btc_realized_profit_sum_1w%2Bbalance_1k_to_10k_btc_realized_profit_sum_1w&index=day1`: today's are worked out with an address's spends in their order, so some count in another balance band
 addrs_over_1k_btc_realized_profit_sum_1w_cents	-	stopped		0.13.0	
-addrs_over_1k_btc_realized_profit_sum_1y	-	stopped		0.13.0	
+addrs_over_1k_btc_realized_profit_sum_1y	-	stopped		0.13.0	one request computes it, `/api/series/compute?formula=balance_10k_to_100k_btc_realized_profit_sum_1y%2Bbalance_over_100k_btc_realized_profit_sum_1y%2Bbalance_1k_to_10k_btc_realized_profit_sum_1y&index=day1`: today's are worked out with an address's spends in their order, so some count in another balance band
 addrs_over_1k_btc_realized_profit_sum_1y_cents	-	stopped		0.13.0	
-addrs_over_1k_btc_realized_profit_sum_24h	-	stopped		0.13.0	
+addrs_over_1k_btc_realized_profit_sum_24h	-	stopped		0.13.0	one request computes it, `/api/series/compute?formula=balance_10k_to_100k_btc_realized_profit_sum_24h%2Bbalance_over_100k_btc_realized_profit_sum_24h%2Bbalance_1k_to_10k_btc_realized_profit_sum_24h&index=day1`: today's are worked out with an address's spends in their order, so some count in another balance band
 addrs_over_1k_btc_realized_profit_sum_24h_cents	-	stopped		0.13.0	
-addrs_over_1k_btc_supply	-	stopped		0.13.0	
+addrs_over_1k_btc_supply	-	stopped		0.13.0	one request computes it, `/api/series/compute?formula=balance_10k_to_100k_btc_supply%2Bbalance_over_100k_btc_supply%2Bbalance_1k_to_10k_btc_supply&index=day1`
 addrs_over_1k_btc_supply_cents	-	stopped		0.13.0	
-addrs_over_1k_btc_supply_delta_1m	-	stopped		0.13.0	
+addrs_over_1k_btc_supply_delta_1m	-	stopped		0.13.0	one request computes it, `/api/series/compute?formula=balance_10k_to_100k_btc_supply_delta_1m%2Bbalance_over_100k_btc_supply_delta_1m%2Bbalance_1k_to_10k_btc_supply_delta_1m&index=day1`, which can differ a little from the old number
 addrs_over_1k_btc_supply_delta_1m_rate	-	stopped		0.13.0	
 addrs_over_1k_btc_supply_delta_1m_rate_ppm	-	stopped		0.13.0	
 addrs_over_1k_btc_supply_delta_1m_rate_ratio	-	stopped		0.13.0	
 addrs_over_1k_btc_supply_delta_1m_sats	-	stopped		0.13.0	
-addrs_over_1k_btc_supply_delta_1w	-	stopped		0.13.0	
+addrs_over_1k_btc_supply_delta_1w	-	stopped		0.13.0	one request computes it, `/api/series/compute?formula=balance_10k_to_100k_btc_supply_delta_1w%2Bbalance_over_100k_btc_supply_delta_1w%2Bbalance_1k_to_10k_btc_supply_delta_1w&index=day1`, which can differ a little from the old number
 addrs_over_1k_btc_supply_delta_1w_rate	-	stopped		0.13.0	
 addrs_over_1k_btc_supply_delta_1w_rate_ppm	-	stopped		0.13.0	
 addrs_over_1k_btc_supply_delta_1w_rate_ratio	-	stopped		0.13.0	
 addrs_over_1k_btc_supply_delta_1w_sats	-	stopped		0.13.0	
-addrs_over_1k_btc_supply_delta_1y	-	stopped		0.13.0	
+addrs_over_1k_btc_supply_delta_1y	-	stopped		0.13.0	one request computes it, `/api/series/compute?formula=balance_10k_to_100k_btc_supply_delta_1y%2Bbalance_over_100k_btc_supply_delta_1y%2Bbalance_1k_to_10k_btc_supply_delta_1y&index=day1`, which can differ a little from the old number
 addrs_over_1k_btc_supply_delta_1y_rate	-	stopped		0.13.0	
 addrs_over_1k_btc_supply_delta_1y_rate_ppm	-	stopped		0.13.0	
 addrs_over_1k_btc_supply_delta_1y_rate_ratio	-	stopped		0.13.0	
 addrs_over_1k_btc_supply_delta_1y_sats	-	stopped		0.13.0	
-addrs_over_1k_btc_supply_delta_24h	-	stopped		0.13.0	
+addrs_over_1k_btc_supply_delta_24h	-	stopped		0.13.0	one request computes it, `/api/series/compute?formula=balance_10k_to_100k_btc_supply_delta_24h%2Bbalance_over_100k_btc_supply_delta_24h%2Bbalance_1k_to_10k_btc_supply_delta_24h&index=day1`, which can differ a little from the old number
 addrs_over_1k_btc_supply_delta_24h_rate	-	stopped		0.13.0	
 addrs_over_1k_btc_supply_delta_24h_rate_ppm	-	stopped		0.13.0	
 addrs_over_1k_btc_supply_delta_24h_rate_ratio	-	stopped		0.13.0	
@@ -5715,7 +5715,7 @@ addrs_under_10sats_utxo_count_delta_24h	-	stopped		0.13.0
 addrs_under_10sats_utxo_count_delta_24h_rate	-	stopped		0.13.0	
 addrs_under_10sats_utxo_count_delta_24h_rate_ppm	-	stopped		0.13.0	
 addrs_under_10sats_utxo_count_delta_24h_rate_ratio	-	stopped		0.13.0	
-addrs_under_1btc_addr_count	-	stopped		0.13.0	
+addrs_under_1btc_addr_count	-	stopped		0.13.0	one request computes it, `/api/series/compute?formula=balance_1_to_10_sats_address_count%2Bbalance_10_to_100_sats_address_count%2Bbalance_100_to_1k_sats_address_count%2Bbalance_1k_to_10k_sats_address_count%2Bbalance_10k_to_100k_sats_address_count%2Bbalance_100k_to_1m_sats_address_count%2Bbalance_1m_to_10m_sats_address_count%2Bbalance_10m_to_100m_sats_address_count&index=day1`, and `balance_0_sats_address_count` has the few hundred whose coins are of 0 sats
 addrs_under_1btc_addr_count_delta_1m	-	stopped		0.13.0	
 addrs_under_1btc_addr_count_delta_1m_rate	-	stopped		0.13.0	
 addrs_under_1btc_addr_count_delta_1m_rate_ppm	-	stopped		0.13.0	
@@ -5732,7 +5732,7 @@ addrs_under_1btc_addr_count_delta_24h	-	stopped		0.13.0
 addrs_under_1btc_addr_count_delta_24h_rate	-	stopped		0.13.0	
 addrs_under_1btc_addr_count_delta_24h_rate_ppm	-	stopped		0.13.0	
 addrs_under_1btc_addr_count_delta_24h_rate_ratio	-	stopped		0.13.0	
-addrs_under_1btc_realized_cap	-	stopped		0.13.0	
+addrs_under_1btc_realized_cap	-	stopped		0.13.0	one request computes it, `/api/series/compute?formula=balance_1_to_10_sats_realized_cap%2Bbalance_10_to_100_sats_realized_cap%2Bbalance_100_to_1k_sats_realized_cap%2Bbalance_1k_to_10k_sats_realized_cap%2Bbalance_10k_to_100k_sats_realized_cap%2Bbalance_100k_to_1m_sats_realized_cap%2Bbalance_1m_to_10m_sats_realized_cap%2Bbalance_10m_to_100m_sats_realized_cap&index=day1`
 addrs_under_1btc_realized_cap_cents	-	stopped		0.13.0	
 addrs_under_1btc_realized_cap_delta_1m	-	stopped		0.13.0	
 addrs_under_1btc_realized_cap_delta_1m_cents	-	stopped		0.13.0	
@@ -5758,44 +5758,44 @@ addrs_under_1btc_realized_loss	-	stopped		0.13.0
 addrs_under_1btc_realized_loss_cents	-	stopped		0.13.0	
 addrs_under_1btc_realized_loss_cumulative	-	stopped		0.13.0	
 addrs_under_1btc_realized_loss_cumulative_cents	-	stopped		0.13.0	
-addrs_under_1btc_realized_loss_sum_1m	-	stopped		0.13.0	
+addrs_under_1btc_realized_loss_sum_1m	-	stopped		0.13.0	one request computes it, `/api/series/compute?formula=balance_1_to_10_sats_realized_loss_sum_1m%2Bbalance_10_to_100_sats_realized_loss_sum_1m%2Bbalance_100_to_1k_sats_realized_loss_sum_1m%2Bbalance_1k_to_10k_sats_realized_loss_sum_1m%2Bbalance_10k_to_100k_sats_realized_loss_sum_1m%2Bbalance_100k_to_1m_sats_realized_loss_sum_1m%2Bbalance_1m_to_10m_sats_realized_loss_sum_1m%2Bbalance_10m_to_100m_sats_realized_loss_sum_1m&index=day1`: today's are worked out with an address's spends in their order, so some count in another balance band
 addrs_under_1btc_realized_loss_sum_1m_cents	-	stopped		0.13.0	
-addrs_under_1btc_realized_loss_sum_1w	-	stopped		0.13.0	
+addrs_under_1btc_realized_loss_sum_1w	-	stopped		0.13.0	one request computes it, `/api/series/compute?formula=balance_1_to_10_sats_realized_loss_sum_1w%2Bbalance_10_to_100_sats_realized_loss_sum_1w%2Bbalance_100_to_1k_sats_realized_loss_sum_1w%2Bbalance_1k_to_10k_sats_realized_loss_sum_1w%2Bbalance_10k_to_100k_sats_realized_loss_sum_1w%2Bbalance_100k_to_1m_sats_realized_loss_sum_1w%2Bbalance_1m_to_10m_sats_realized_loss_sum_1w%2Bbalance_10m_to_100m_sats_realized_loss_sum_1w&index=day1`: today's are worked out with an address's spends in their order, so some count in another balance band
 addrs_under_1btc_realized_loss_sum_1w_cents	-	stopped		0.13.0	
-addrs_under_1btc_realized_loss_sum_1y	-	stopped		0.13.0	
+addrs_under_1btc_realized_loss_sum_1y	-	stopped		0.13.0	one request computes it, `/api/series/compute?formula=balance_1_to_10_sats_realized_loss_sum_1y%2Bbalance_10_to_100_sats_realized_loss_sum_1y%2Bbalance_100_to_1k_sats_realized_loss_sum_1y%2Bbalance_1k_to_10k_sats_realized_loss_sum_1y%2Bbalance_10k_to_100k_sats_realized_loss_sum_1y%2Bbalance_100k_to_1m_sats_realized_loss_sum_1y%2Bbalance_1m_to_10m_sats_realized_loss_sum_1y%2Bbalance_10m_to_100m_sats_realized_loss_sum_1y&index=day1`: today's are worked out with an address's spends in their order, so some count in another balance band
 addrs_under_1btc_realized_loss_sum_1y_cents	-	stopped		0.13.0	
-addrs_under_1btc_realized_loss_sum_24h	-	stopped		0.13.0	
+addrs_under_1btc_realized_loss_sum_24h	-	stopped		0.13.0	one request computes it, `/api/series/compute?formula=balance_1_to_10_sats_realized_loss_sum_24h%2Bbalance_10_to_100_sats_realized_loss_sum_24h%2Bbalance_100_to_1k_sats_realized_loss_sum_24h%2Bbalance_1k_to_10k_sats_realized_loss_sum_24h%2Bbalance_10k_to_100k_sats_realized_loss_sum_24h%2Bbalance_100k_to_1m_sats_realized_loss_sum_24h%2Bbalance_1m_to_10m_sats_realized_loss_sum_24h%2Bbalance_10m_to_100m_sats_realized_loss_sum_24h&index=day1`: today's are worked out with an address's spends in their order, so some count in another balance band
 addrs_under_1btc_realized_loss_sum_24h_cents	-	stopped		0.13.0	
 addrs_under_1btc_realized_profit	-	stopped		0.13.0	
 addrs_under_1btc_realized_profit_cents	-	stopped		0.13.0	
 addrs_under_1btc_realized_profit_cumulative	-	stopped		0.13.0	
 addrs_under_1btc_realized_profit_cumulative_cents	-	stopped		0.13.0	
-addrs_under_1btc_realized_profit_sum_1m	-	stopped		0.13.0	
+addrs_under_1btc_realized_profit_sum_1m	-	stopped		0.13.0	one request computes it, `/api/series/compute?formula=balance_1_to_10_sats_realized_profit_sum_1m%2Bbalance_10_to_100_sats_realized_profit_sum_1m%2Bbalance_100_to_1k_sats_realized_profit_sum_1m%2Bbalance_1k_to_10k_sats_realized_profit_sum_1m%2Bbalance_10k_to_100k_sats_realized_profit_sum_1m%2Bbalance_100k_to_1m_sats_realized_profit_sum_1m%2Bbalance_1m_to_10m_sats_realized_profit_sum_1m%2Bbalance_10m_to_100m_sats_realized_profit_sum_1m&index=day1`: today's are worked out with an address's spends in their order, so some count in another balance band
 addrs_under_1btc_realized_profit_sum_1m_cents	-	stopped		0.13.0	
-addrs_under_1btc_realized_profit_sum_1w	-	stopped		0.13.0	
+addrs_under_1btc_realized_profit_sum_1w	-	stopped		0.13.0	one request computes it, `/api/series/compute?formula=balance_1_to_10_sats_realized_profit_sum_1w%2Bbalance_10_to_100_sats_realized_profit_sum_1w%2Bbalance_100_to_1k_sats_realized_profit_sum_1w%2Bbalance_1k_to_10k_sats_realized_profit_sum_1w%2Bbalance_10k_to_100k_sats_realized_profit_sum_1w%2Bbalance_100k_to_1m_sats_realized_profit_sum_1w%2Bbalance_1m_to_10m_sats_realized_profit_sum_1w%2Bbalance_10m_to_100m_sats_realized_profit_sum_1w&index=day1`: today's are worked out with an address's spends in their order, so some count in another balance band
 addrs_under_1btc_realized_profit_sum_1w_cents	-	stopped		0.13.0	
-addrs_under_1btc_realized_profit_sum_1y	-	stopped		0.13.0	
+addrs_under_1btc_realized_profit_sum_1y	-	stopped		0.13.0	one request computes it, `/api/series/compute?formula=balance_1_to_10_sats_realized_profit_sum_1y%2Bbalance_10_to_100_sats_realized_profit_sum_1y%2Bbalance_100_to_1k_sats_realized_profit_sum_1y%2Bbalance_1k_to_10k_sats_realized_profit_sum_1y%2Bbalance_10k_to_100k_sats_realized_profit_sum_1y%2Bbalance_100k_to_1m_sats_realized_profit_sum_1y%2Bbalance_1m_to_10m_sats_realized_profit_sum_1y%2Bbalance_10m_to_100m_sats_realized_profit_sum_1y&index=day1`: today's are worked out with an address's spends in their order, so some count in another balance band
 addrs_under_1btc_realized_profit_sum_1y_cents	-	stopped		0.13.0	
-addrs_under_1btc_realized_profit_sum_24h	-	stopped		0.13.0	
+addrs_under_1btc_realized_profit_sum_24h	-	stopped		0.13.0	one request computes it, `/api/series/compute?formula=balance_1_to_10_sats_realized_profit_sum_24h%2Bbalance_10_to_100_sats_realized_profit_sum_24h%2Bbalance_100_to_1k_sats_realized_profit_sum_24h%2Bbalance_1k_to_10k_sats_realized_profit_sum_24h%2Bbalance_10k_to_100k_sats_realized_profit_sum_24h%2Bbalance_100k_to_1m_sats_realized_profit_sum_24h%2Bbalance_1m_to_10m_sats_realized_profit_sum_24h%2Bbalance_10m_to_100m_sats_realized_profit_sum_24h&index=day1`: today's are worked out with an address's spends in their order, so some count in another balance band
 addrs_under_1btc_realized_profit_sum_24h_cents	-	stopped		0.13.0	
-addrs_under_1btc_supply	-	stopped		0.13.0	
+addrs_under_1btc_supply	-	stopped		0.13.0	one request computes it, `/api/series/compute?formula=balance_1_to_10_sats_supply%2Bbalance_10_to_100_sats_supply%2Bbalance_100_to_1k_sats_supply%2Bbalance_1k_to_10k_sats_supply%2Bbalance_10k_to_100k_sats_supply%2Bbalance_100k_to_1m_sats_supply%2Bbalance_1m_to_10m_sats_supply%2Bbalance_10m_to_100m_sats_supply&index=day1`
 addrs_under_1btc_supply_cents	-	stopped		0.13.0	
-addrs_under_1btc_supply_delta_1m	-	stopped		0.13.0	
+addrs_under_1btc_supply_delta_1m	-	stopped		0.13.0	one request computes it, `/api/series/compute?formula=balance_1_to_10_sats_supply_delta_1m%2Bbalance_10_to_100_sats_supply_delta_1m%2Bbalance_100_to_1k_sats_supply_delta_1m%2Bbalance_1k_to_10k_sats_supply_delta_1m%2Bbalance_10k_to_100k_sats_supply_delta_1m%2Bbalance_100k_to_1m_sats_supply_delta_1m%2Bbalance_1m_to_10m_sats_supply_delta_1m%2Bbalance_10m_to_100m_sats_supply_delta_1m&index=day1`, which can differ a little from the old number
 addrs_under_1btc_supply_delta_1m_rate	-	stopped		0.13.0	
 addrs_under_1btc_supply_delta_1m_rate_ppm	-	stopped		0.13.0	
 addrs_under_1btc_supply_delta_1m_rate_ratio	-	stopped		0.13.0	
 addrs_under_1btc_supply_delta_1m_sats	-	stopped		0.13.0	
-addrs_under_1btc_supply_delta_1w	-	stopped		0.13.0	
+addrs_under_1btc_supply_delta_1w	-	stopped		0.13.0	one request computes it, `/api/series/compute?formula=balance_1_to_10_sats_supply_delta_1w%2Bbalance_10_to_100_sats_supply_delta_1w%2Bbalance_100_to_1k_sats_supply_delta_1w%2Bbalance_1k_to_10k_sats_supply_delta_1w%2Bbalance_10k_to_100k_sats_supply_delta_1w%2Bbalance_100k_to_1m_sats_supply_delta_1w%2Bbalance_1m_to_10m_sats_supply_delta_1w%2Bbalance_10m_to_100m_sats_supply_delta_1w&index=day1`, which can differ a little from the old number
 addrs_under_1btc_supply_delta_1w_rate	-	stopped		0.13.0	
 addrs_under_1btc_supply_delta_1w_rate_ppm	-	stopped		0.13.0	
 addrs_under_1btc_supply_delta_1w_rate_ratio	-	stopped		0.13.0	
 addrs_under_1btc_supply_delta_1w_sats	-	stopped		0.13.0	
-addrs_under_1btc_supply_delta_1y	-	stopped		0.13.0	
+addrs_under_1btc_supply_delta_1y	-	stopped		0.13.0	one request computes it, `/api/series/compute?formula=balance_1_to_10_sats_supply_delta_1y%2Bbalance_10_to_100_sats_supply_delta_1y%2Bbalance_100_to_1k_sats_supply_delta_1y%2Bbalance_1k_to_10k_sats_supply_delta_1y%2Bbalance_10k_to_100k_sats_supply_delta_1y%2Bbalance_100k_to_1m_sats_supply_delta_1y%2Bbalance_1m_to_10m_sats_supply_delta_1y%2Bbalance_10m_to_100m_sats_supply_delta_1y&index=day1`, which can differ a little from the old number
 addrs_under_1btc_supply_delta_1y_rate	-	stopped		0.13.0	
 addrs_under_1btc_supply_delta_1y_rate_ppm	-	stopped		0.13.0	
 addrs_under_1btc_supply_delta_1y_rate_ratio	-	stopped		0.13.0	
 addrs_under_1btc_supply_delta_1y_sats	-	stopped		0.13.0	
-addrs_under_1btc_supply_delta_24h	-	stopped		0.13.0	
+addrs_under_1btc_supply_delta_24h	-	stopped		0.13.0	one request computes it, `/api/series/compute?formula=balance_1_to_10_sats_supply_delta_24h%2Bbalance_10_to_100_sats_supply_delta_24h%2Bbalance_100_to_1k_sats_supply_delta_24h%2Bbalance_1k_to_10k_sats_supply_delta_24h%2Bbalance_10k_to_100k_sats_supply_delta_24h%2Bbalance_100k_to_1m_sats_supply_delta_24h%2Bbalance_1m_to_10m_sats_supply_delta_24h%2Bbalance_10m_to_100m_sats_supply_delta_24h&index=day1`, which can differ a little from the old number
 addrs_under_1btc_supply_delta_24h_rate	-	stopped		0.13.0	
 addrs_under_1btc_supply_delta_24h_rate_ppm	-	stopped		0.13.0	
 addrs_under_1btc_supply_delta_24h_rate_ratio	-	stopped		0.13.0	
@@ -6988,118 +6988,118 @@ bedrock_coinflow_8y_loss_threshold_pct98	-	stopped		0.13.0
 bedrock_coinflow_8y_loss_threshold_pct99	-	stopped		0.13.0	
 bedrock_coinflow_8y_loss_threshold_pct99_5	-	stopped		0.13.0	
 bedrock_coinflow_8y_loss_threshold_pct99_9	-	stopped		0.13.0	
-bedrock_coinflow_cost_basis_per_coin_pct05	-	stopped		0.13.0	
+bedrock_coinflow_cost_basis_per_coin_pct05	mobile_cost_basis_by_coin_p5	check		0.13.0	each coin counted by its mobility, as it is worked out today
 bedrock_coinflow_cost_basis_per_coin_pct05_cents	-	stopped		0.13.0	
 bedrock_coinflow_cost_basis_per_coin_pct05_sats	-	stopped		0.13.0	
-bedrock_coinflow_cost_basis_per_coin_pct10	-	stopped		0.13.0	
+bedrock_coinflow_cost_basis_per_coin_pct10	mobile_cost_basis_by_coin_p10	check		0.13.0	each coin counted by its mobility, as it is worked out today
 bedrock_coinflow_cost_basis_per_coin_pct10_cents	-	stopped		0.13.0	
 bedrock_coinflow_cost_basis_per_coin_pct10_sats	-	stopped		0.13.0	
-bedrock_coinflow_cost_basis_per_coin_pct15	-	stopped		0.13.0	
+bedrock_coinflow_cost_basis_per_coin_pct15	mobile_cost_basis_by_coin_p15	check		0.13.0	each coin counted by its mobility, as it is worked out today
 bedrock_coinflow_cost_basis_per_coin_pct15_cents	-	stopped		0.13.0	
 bedrock_coinflow_cost_basis_per_coin_pct15_sats	-	stopped		0.13.0	
-bedrock_coinflow_cost_basis_per_coin_pct20	-	stopped		0.13.0	
+bedrock_coinflow_cost_basis_per_coin_pct20	mobile_cost_basis_by_coin_p20	check		0.13.0	each coin counted by its mobility, as it is worked out today
 bedrock_coinflow_cost_basis_per_coin_pct20_cents	-	stopped		0.13.0	
 bedrock_coinflow_cost_basis_per_coin_pct20_sats	-	stopped		0.13.0	
-bedrock_coinflow_cost_basis_per_coin_pct25	-	stopped		0.13.0	
+bedrock_coinflow_cost_basis_per_coin_pct25	mobile_cost_basis_by_coin_p25	check		0.13.0	each coin counted by its mobility, as it is worked out today
 bedrock_coinflow_cost_basis_per_coin_pct25_cents	-	stopped		0.13.0	
 bedrock_coinflow_cost_basis_per_coin_pct25_sats	-	stopped		0.13.0	
-bedrock_coinflow_cost_basis_per_coin_pct30	-	stopped		0.13.0	
+bedrock_coinflow_cost_basis_per_coin_pct30	mobile_cost_basis_by_coin_p30	check		0.13.0	each coin counted by its mobility, as it is worked out today
 bedrock_coinflow_cost_basis_per_coin_pct30_cents	-	stopped		0.13.0	
 bedrock_coinflow_cost_basis_per_coin_pct30_sats	-	stopped		0.13.0	
-bedrock_coinflow_cost_basis_per_coin_pct35	-	stopped		0.13.0	
+bedrock_coinflow_cost_basis_per_coin_pct35	mobile_cost_basis_by_coin_p35	check		0.13.0	each coin counted by its mobility, as it is worked out today
 bedrock_coinflow_cost_basis_per_coin_pct35_cents	-	stopped		0.13.0	
 bedrock_coinflow_cost_basis_per_coin_pct35_sats	-	stopped		0.13.0	
-bedrock_coinflow_cost_basis_per_coin_pct40	-	stopped		0.13.0	
+bedrock_coinflow_cost_basis_per_coin_pct40	mobile_cost_basis_by_coin_p40	check		0.13.0	each coin counted by its mobility, as it is worked out today
 bedrock_coinflow_cost_basis_per_coin_pct40_cents	-	stopped		0.13.0	
 bedrock_coinflow_cost_basis_per_coin_pct40_sats	-	stopped		0.13.0	
-bedrock_coinflow_cost_basis_per_coin_pct45	-	stopped		0.13.0	
+bedrock_coinflow_cost_basis_per_coin_pct45	mobile_cost_basis_by_coin_p45	check		0.13.0	each coin counted by its mobility, as it is worked out today
 bedrock_coinflow_cost_basis_per_coin_pct45_cents	-	stopped		0.13.0	
 bedrock_coinflow_cost_basis_per_coin_pct45_sats	-	stopped		0.13.0	
-bedrock_coinflow_cost_basis_per_coin_pct50	-	stopped		0.13.0	
+bedrock_coinflow_cost_basis_per_coin_pct50	mobile_cost_basis_by_coin_median	check		0.13.0	each coin counted by its mobility, as it is worked out today
 bedrock_coinflow_cost_basis_per_coin_pct50_cents	-	stopped		0.13.0	
 bedrock_coinflow_cost_basis_per_coin_pct50_sats	-	stopped		0.13.0	
-bedrock_coinflow_cost_basis_per_coin_pct55	-	stopped		0.13.0	
+bedrock_coinflow_cost_basis_per_coin_pct55	mobile_cost_basis_by_coin_p55	check		0.13.0	each coin counted by its mobility, as it is worked out today
 bedrock_coinflow_cost_basis_per_coin_pct55_cents	-	stopped		0.13.0	
 bedrock_coinflow_cost_basis_per_coin_pct55_sats	-	stopped		0.13.0	
-bedrock_coinflow_cost_basis_per_coin_pct60	-	stopped		0.13.0	
+bedrock_coinflow_cost_basis_per_coin_pct60	mobile_cost_basis_by_coin_p60	check		0.13.0	each coin counted by its mobility, as it is worked out today
 bedrock_coinflow_cost_basis_per_coin_pct60_cents	-	stopped		0.13.0	
 bedrock_coinflow_cost_basis_per_coin_pct60_sats	-	stopped		0.13.0	
-bedrock_coinflow_cost_basis_per_coin_pct65	-	stopped		0.13.0	
+bedrock_coinflow_cost_basis_per_coin_pct65	mobile_cost_basis_by_coin_p65	check		0.13.0	each coin counted by its mobility, as it is worked out today
 bedrock_coinflow_cost_basis_per_coin_pct65_cents	-	stopped		0.13.0	
 bedrock_coinflow_cost_basis_per_coin_pct65_sats	-	stopped		0.13.0	
-bedrock_coinflow_cost_basis_per_coin_pct70	-	stopped		0.13.0	
+bedrock_coinflow_cost_basis_per_coin_pct70	mobile_cost_basis_by_coin_p70	check		0.13.0	each coin counted by its mobility, as it is worked out today
 bedrock_coinflow_cost_basis_per_coin_pct70_cents	-	stopped		0.13.0	
 bedrock_coinflow_cost_basis_per_coin_pct70_sats	-	stopped		0.13.0	
-bedrock_coinflow_cost_basis_per_coin_pct75	-	stopped		0.13.0	
+bedrock_coinflow_cost_basis_per_coin_pct75	mobile_cost_basis_by_coin_p75	check		0.13.0	each coin counted by its mobility, as it is worked out today
 bedrock_coinflow_cost_basis_per_coin_pct75_cents	-	stopped		0.13.0	
 bedrock_coinflow_cost_basis_per_coin_pct75_sats	-	stopped		0.13.0	
-bedrock_coinflow_cost_basis_per_coin_pct80	-	stopped		0.13.0	
+bedrock_coinflow_cost_basis_per_coin_pct80	mobile_cost_basis_by_coin_p80	check		0.13.0	each coin counted by its mobility, as it is worked out today
 bedrock_coinflow_cost_basis_per_coin_pct80_cents	-	stopped		0.13.0	
 bedrock_coinflow_cost_basis_per_coin_pct80_sats	-	stopped		0.13.0	
-bedrock_coinflow_cost_basis_per_coin_pct85	-	stopped		0.13.0	
+bedrock_coinflow_cost_basis_per_coin_pct85	mobile_cost_basis_by_coin_p85	check		0.13.0	each coin counted by its mobility, as it is worked out today
 bedrock_coinflow_cost_basis_per_coin_pct85_cents	-	stopped		0.13.0	
 bedrock_coinflow_cost_basis_per_coin_pct85_sats	-	stopped		0.13.0	
-bedrock_coinflow_cost_basis_per_coin_pct90	-	stopped		0.13.0	
+bedrock_coinflow_cost_basis_per_coin_pct90	mobile_cost_basis_by_coin_p90	check		0.13.0	each coin counted by its mobility, as it is worked out today
 bedrock_coinflow_cost_basis_per_coin_pct90_cents	-	stopped		0.13.0	
 bedrock_coinflow_cost_basis_per_coin_pct90_sats	-	stopped		0.13.0	
-bedrock_coinflow_cost_basis_per_coin_pct95	-	stopped		0.13.0	
+bedrock_coinflow_cost_basis_per_coin_pct95	mobile_cost_basis_by_coin_p95	check		0.13.0	each coin counted by its mobility, as it is worked out today
 bedrock_coinflow_cost_basis_per_coin_pct95_cents	-	stopped		0.13.0	
 bedrock_coinflow_cost_basis_per_coin_pct95_sats	-	stopped		0.13.0	
-bedrock_coinflow_cost_basis_per_dollar_pct05	-	stopped		0.13.0	
+bedrock_coinflow_cost_basis_per_dollar_pct05	mobile_cost_basis_by_dollar_p5	check		0.13.0	each coin counted by its mobility, as it is worked out today
 bedrock_coinflow_cost_basis_per_dollar_pct05_cents	-	stopped		0.13.0	
 bedrock_coinflow_cost_basis_per_dollar_pct05_sats	-	stopped		0.13.0	
-bedrock_coinflow_cost_basis_per_dollar_pct10	-	stopped		0.13.0	
+bedrock_coinflow_cost_basis_per_dollar_pct10	mobile_cost_basis_by_dollar_p10	check		0.13.0	each coin counted by its mobility, as it is worked out today
 bedrock_coinflow_cost_basis_per_dollar_pct10_cents	-	stopped		0.13.0	
 bedrock_coinflow_cost_basis_per_dollar_pct10_sats	-	stopped		0.13.0	
-bedrock_coinflow_cost_basis_per_dollar_pct15	-	stopped		0.13.0	
+bedrock_coinflow_cost_basis_per_dollar_pct15	mobile_cost_basis_by_dollar_p15	check		0.13.0	each coin counted by its mobility, as it is worked out today
 bedrock_coinflow_cost_basis_per_dollar_pct15_cents	-	stopped		0.13.0	
 bedrock_coinflow_cost_basis_per_dollar_pct15_sats	-	stopped		0.13.0	
-bedrock_coinflow_cost_basis_per_dollar_pct20	-	stopped		0.13.0	
+bedrock_coinflow_cost_basis_per_dollar_pct20	mobile_cost_basis_by_dollar_p20	check		0.13.0	each coin counted by its mobility, as it is worked out today
 bedrock_coinflow_cost_basis_per_dollar_pct20_cents	-	stopped		0.13.0	
 bedrock_coinflow_cost_basis_per_dollar_pct20_sats	-	stopped		0.13.0	
-bedrock_coinflow_cost_basis_per_dollar_pct25	-	stopped		0.13.0	
+bedrock_coinflow_cost_basis_per_dollar_pct25	mobile_cost_basis_by_dollar_p25	check		0.13.0	each coin counted by its mobility, as it is worked out today
 bedrock_coinflow_cost_basis_per_dollar_pct25_cents	-	stopped		0.13.0	
 bedrock_coinflow_cost_basis_per_dollar_pct25_sats	-	stopped		0.13.0	
-bedrock_coinflow_cost_basis_per_dollar_pct30	-	stopped		0.13.0	
+bedrock_coinflow_cost_basis_per_dollar_pct30	mobile_cost_basis_by_dollar_p30	check		0.13.0	each coin counted by its mobility, as it is worked out today
 bedrock_coinflow_cost_basis_per_dollar_pct30_cents	-	stopped		0.13.0	
 bedrock_coinflow_cost_basis_per_dollar_pct30_sats	-	stopped		0.13.0	
-bedrock_coinflow_cost_basis_per_dollar_pct35	-	stopped		0.13.0	
+bedrock_coinflow_cost_basis_per_dollar_pct35	mobile_cost_basis_by_dollar_p35	check		0.13.0	each coin counted by its mobility, as it is worked out today
 bedrock_coinflow_cost_basis_per_dollar_pct35_cents	-	stopped		0.13.0	
 bedrock_coinflow_cost_basis_per_dollar_pct35_sats	-	stopped		0.13.0	
-bedrock_coinflow_cost_basis_per_dollar_pct40	-	stopped		0.13.0	
+bedrock_coinflow_cost_basis_per_dollar_pct40	mobile_cost_basis_by_dollar_p40	check		0.13.0	each coin counted by its mobility, as it is worked out today
 bedrock_coinflow_cost_basis_per_dollar_pct40_cents	-	stopped		0.13.0	
 bedrock_coinflow_cost_basis_per_dollar_pct40_sats	-	stopped		0.13.0	
-bedrock_coinflow_cost_basis_per_dollar_pct45	-	stopped		0.13.0	
+bedrock_coinflow_cost_basis_per_dollar_pct45	mobile_cost_basis_by_dollar_p45	check		0.13.0	each coin counted by its mobility, as it is worked out today
 bedrock_coinflow_cost_basis_per_dollar_pct45_cents	-	stopped		0.13.0	
 bedrock_coinflow_cost_basis_per_dollar_pct45_sats	-	stopped		0.13.0	
-bedrock_coinflow_cost_basis_per_dollar_pct50	-	stopped		0.13.0	
+bedrock_coinflow_cost_basis_per_dollar_pct50	mobile_cost_basis_by_dollar_median	check		0.13.0	each coin counted by its mobility, as it is worked out today
 bedrock_coinflow_cost_basis_per_dollar_pct50_cents	-	stopped		0.13.0	
 bedrock_coinflow_cost_basis_per_dollar_pct50_sats	-	stopped		0.13.0	
-bedrock_coinflow_cost_basis_per_dollar_pct55	-	stopped		0.13.0	
+bedrock_coinflow_cost_basis_per_dollar_pct55	mobile_cost_basis_by_dollar_p55	check		0.13.0	each coin counted by its mobility, as it is worked out today
 bedrock_coinflow_cost_basis_per_dollar_pct55_cents	-	stopped		0.13.0	
 bedrock_coinflow_cost_basis_per_dollar_pct55_sats	-	stopped		0.13.0	
-bedrock_coinflow_cost_basis_per_dollar_pct60	-	stopped		0.13.0	
+bedrock_coinflow_cost_basis_per_dollar_pct60	mobile_cost_basis_by_dollar_p60	check		0.13.0	each coin counted by its mobility, as it is worked out today
 bedrock_coinflow_cost_basis_per_dollar_pct60_cents	-	stopped		0.13.0	
 bedrock_coinflow_cost_basis_per_dollar_pct60_sats	-	stopped		0.13.0	
-bedrock_coinflow_cost_basis_per_dollar_pct65	-	stopped		0.13.0	
+bedrock_coinflow_cost_basis_per_dollar_pct65	mobile_cost_basis_by_dollar_p65	check		0.13.0	each coin counted by its mobility, as it is worked out today
 bedrock_coinflow_cost_basis_per_dollar_pct65_cents	-	stopped		0.13.0	
 bedrock_coinflow_cost_basis_per_dollar_pct65_sats	-	stopped		0.13.0	
-bedrock_coinflow_cost_basis_per_dollar_pct70	-	stopped		0.13.0	
+bedrock_coinflow_cost_basis_per_dollar_pct70	mobile_cost_basis_by_dollar_p70	check		0.13.0	each coin counted by its mobility, as it is worked out today
 bedrock_coinflow_cost_basis_per_dollar_pct70_cents	-	stopped		0.13.0	
 bedrock_coinflow_cost_basis_per_dollar_pct70_sats	-	stopped		0.13.0	
-bedrock_coinflow_cost_basis_per_dollar_pct75	-	stopped		0.13.0	
+bedrock_coinflow_cost_basis_per_dollar_pct75	mobile_cost_basis_by_dollar_p75	check		0.13.0	each coin counted by its mobility, as it is worked out today
 bedrock_coinflow_cost_basis_per_dollar_pct75_cents	-	stopped		0.13.0	
 bedrock_coinflow_cost_basis_per_dollar_pct75_sats	-	stopped		0.13.0	
-bedrock_coinflow_cost_basis_per_dollar_pct80	-	stopped		0.13.0	
+bedrock_coinflow_cost_basis_per_dollar_pct80	mobile_cost_basis_by_dollar_p80	check		0.13.0	each coin counted by its mobility, as it is worked out today
 bedrock_coinflow_cost_basis_per_dollar_pct80_cents	-	stopped		0.13.0	
 bedrock_coinflow_cost_basis_per_dollar_pct80_sats	-	stopped		0.13.0	
-bedrock_coinflow_cost_basis_per_dollar_pct85	-	stopped		0.13.0	
+bedrock_coinflow_cost_basis_per_dollar_pct85	mobile_cost_basis_by_dollar_p85	check		0.13.0	each coin counted by its mobility, as it is worked out today
 bedrock_coinflow_cost_basis_per_dollar_pct85_cents	-	stopped		0.13.0	
 bedrock_coinflow_cost_basis_per_dollar_pct85_sats	-	stopped		0.13.0	
-bedrock_coinflow_cost_basis_per_dollar_pct90	-	stopped		0.13.0	
+bedrock_coinflow_cost_basis_per_dollar_pct90	mobile_cost_basis_by_dollar_p90	check		0.13.0	each coin counted by its mobility, as it is worked out today
 bedrock_coinflow_cost_basis_per_dollar_pct90_cents	-	stopped		0.13.0	
 bedrock_coinflow_cost_basis_per_dollar_pct90_sats	-	stopped		0.13.0	
-bedrock_coinflow_cost_basis_per_dollar_pct95	-	stopped		0.13.0	
+bedrock_coinflow_cost_basis_per_dollar_pct95	mobile_cost_basis_by_dollar_p95	check		0.13.0	each coin counted by its mobility, as it is worked out today
 bedrock_coinflow_cost_basis_per_dollar_pct95_cents	-	stopped		0.13.0	
 bedrock_coinflow_cost_basis_per_dollar_pct95_sats	-	stopped		0.13.0	
 bedrock_coinflow_floor_pct95	-	stopped		0.13.0	
@@ -18525,7 +18525,7 @@ lth_sell_side_risk_ratio_24h	lth_sell_side_risk_ratio_24h	check	0.01	0.13.0	perc
 lth_sell_side_risk_ratio_24h_ppm	lth_sell_side_risk_ratio_24h	convert	0.000001	0.13.0	parts per million to a plain ratio
 lth_sell_side_risk_ratio_24h_ratio	lth_sell_side_risk_ratio_24h	nothing		0.13.0		2026.12.4
 lth_sell_side_risk_ratio_ppm	-	stopped		0.13.0	
-lth_sopr	-	stopped		0.13.0	
+lth_sopr	-	stopped		0.13.0	one request has it, `/api/series/bulk?series=lth_sopr_1w,lth_sopr_1m,lth_sopr_1y&index=height&start=-1000`: it was these three together, over a week, a month and a year
 lth_spent_utxo_count_average_1m	-	stopped		0.13.0	
 lth_spent_utxo_count_average_1w	-	stopped		0.13.0	
 lth_spent_utxo_count_average_1y	-	stopped		0.13.0	
@@ -18967,7 +18967,7 @@ market_minus_realized_cap_growth_rate_1m	-	stopped		0.13.0
 market_minus_realized_cap_growth_rate_1w	-	stopped		0.13.0	
 market_minus_realized_cap_growth_rate_1y	-	stopped		0.13.0	
 market_minus_realized_cap_growth_rate_24h	-	stopped		0.13.0	
-max_days_between_price_ath	-	stopped		0.13.0	
+max_days_between_price_ath	days_between_price_ath_max	check		0.13.0	null before the first price, where it was 0
 max_years_between_price_ath	-	stopped		0.13.0	
 maxbtc_blocks_mined	-	stopped		0.13.0	
 maxbtc_blocks_mined_cumulative	pool_maxbtc_block_count_cumulative	nothing		0.13.0		2026.12.4
@@ -27551,7 +27551,7 @@ solopool_blocks_mined_sum_24h	pool_solopoolcom_block_count_sum_24h	nothing		0.13
 solopool_dominance	pool_solopoolcom_block_share_cumulative	nothing		0.13.0		2026.12.4
 solopool_dominance_ppm	pool_solopoolcom_block_share_cumulative	convert	0.0001	0.13.0	parts per million to percent
 solopool_dominance_ratio	pool_solopoolcom_block_share_cumulative	convert	100	0.13.0	ratio to percent
-sopr	-	stopped		0.13.0	
+sopr	-	stopped		0.13.0	one request has it, `/api/series/bulk?series=sopr_1w,sopr_1m,sopr_1y&index=height&start=-1000`: it was these three together, over a week, a month and a year
 sopr_24h_by_aggregate	-	stopped		0.13.0	
 sopr_24h_by_aggregate_column_0	-	stopped		0.13.0	
 sopr_24h_by_aggregate_column_1	-	stopped		0.13.0	
@@ -28248,7 +28248,7 @@ sth_sell_side_risk_ratio_24h	sth_sell_side_risk_ratio_24h	check	0.01	0.13.0	perc
 sth_sell_side_risk_ratio_24h_ppm	sth_sell_side_risk_ratio_24h	convert	0.000001	0.13.0	parts per million to a plain ratio
 sth_sell_side_risk_ratio_24h_ratio	sth_sell_side_risk_ratio_24h	nothing		0.13.0		2026.12.4
 sth_sell_side_risk_ratio_ppm	-	stopped		0.13.0	
-sth_sopr	-	stopped		0.13.0	
+sth_sopr	-	stopped		0.13.0	one request has it, `/api/series/bulk?series=sth_sopr_1w,sth_sopr_1m,sth_sopr_1y&index=height&start=-1000`: it was these three together, over a week, a month and a year
 sth_spent_utxo_count_average_1m	-	stopped		0.13.0	
 sth_spent_utxo_count_average_1w	-	stopped		0.13.0	
 sth_spent_utxo_count_average_1y	-	stopped		0.13.0	

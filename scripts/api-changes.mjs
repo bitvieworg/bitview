@@ -76,6 +76,10 @@ const CORRECTED = [
 const HASHRATE = "each block of the last 24 hours counted at its own difficulty, no longer all at the newest one's";
 /** `HASHRATE` in a block's own figure (40,000 blocks compared), and in what is made from many. */
 const FOR_A_DAY = `${HASHRATE}: the same but for a day after each difficulty change, 7 blocks in 100, which differ by up to the size of that change (28% in July 2021)`, A_LITTLE = `${HASHRATE}: the two differ a little`;
+const MOBILITY = "each coin counted by its mobility, as it is worked out today";
+/** Today's balance bands that make up one of v0.12.2's sums. */
+const UNDER_1_BTC = ["1_to_10", "10_to_100", "100_to_1k", "1k_to_10k", "10k_to_100k", "100k_to_1m", "1m_to_10m", "10m_to_100m"].map((band) => `${band}_sats`), OVER_10K_BTC = ["10k_to_100k_btc", "over_100k_btc"];
+const sum = (/** @type {string[]} */ bands, /** @type {string} */ of) => bands.map((band) => `balance_${band}_${of}`).join("+");
 const BY_PERIOD = "for a day or longer, taken over all the period's transactions, no longer its last block's";
 /**
  * What a series the first record says stopped is today, by its name then: a series, or what one request computes from today's.
@@ -93,7 +97,16 @@ const FOUND = [
   [/^class_(\d+)_sopr_24h$/, "-", "stopped", "", computed("vintage_$1_transfer_volume_sum_24h_usd/vintage_$1_value_destroyed_sum_24h")],
   [/^epoch_(\d+)_sopr_24h$/, "-", "stopped", "", computed("halving_epoch_$1_transfer_volume_sum_24h_usd/halving_epoch_$1_value_destroyed_sum_24h")],
   [/^thermo_cap_multiple$/, "-", "stopped", "", computed("market_cap/thermo_cap")],
-  [/^addrs_over_10k_btc_(supply|realized_cap)$/, "-", "stopped", "", computed("balance_10k_to_100k_btc_$1+balance_over_100k_btc_$1")],
+  [/^((?:lth_|sth_)?)sopr$/, "-", "stopped", "", "one request has it, `/api/series/bulk?series=$1sopr_1w,$1sopr_1m,$1sopr_1y&index=height&start=-1000`: it was these three together, over a week, a month and a year"],
+  [/^max_days_between_price_ath$/, "days_between_price_ath_max", "check", "", "null before the first price, where it was 0"],
+  [/^bedrock_coinflow_cost_basis_per_(coin|dollar)_pct50$/, "mobile_cost_basis_by_$1_median", "check", "", MOBILITY],
+  [/^bedrock_coinflow_cost_basis_per_(coin|dollar)_pct0?(\d+)$/, "mobile_cost_basis_by_$1_p$2", "check", "", MOBILITY],
+  ...[["under_1btc", UNDER_1_BTC], ["over_100btc", OVER_10K_BTC.concat("1k_to_10k_btc", "100_to_1k_btc")], ["over_1k_btc", OVER_10K_BTC.concat("1k_to_10k_btc")], ["over_10k_btc", OVER_10K_BTC]].flatMap(([was, bands]) => /** @type {typeof FOUND} */ ([
+    [new RegExp(`^addrs_${was}_(supply|realized_cap)$`), "-", "stopped", "", computed(sum(bands, "$1"))],
+    [new RegExp(`^addrs_${was}_(realized_(?:profit|loss)_sum_(?:24h|1w|1m|1y))$`), "-", "stopped", "", `${computed(sum(bands, "$1"))}: today's are worked out with an address's spends in their order, so some count in another balance band`],
+    [new RegExp(`^addrs_${was}_(supply_delta_(?:24h|1w|1m|1y))$`), "-", "stopped", "", `${computed(sum(bands, "$1"))}, which can differ a little from the old number`],
+  ])),
+  [/^addrs_under_1btc_addr_count$/, "-", "stopped", "", `${computed(sum(UNDER_1_BTC, "address_count"))}, and \`balance_0_sats_address_count\` has the few hundred whose coins are of 0 sats`],
 ];
 /** @param {string} formula */
 function computed(formula) {
