@@ -48,7 +48,7 @@ fn counted_rank(total: u64, percent: u64) -> u64 {
 pub enum Fees {}
 
 impl Kind for Fees {
-    // Each counts for one, and a year has room for under a billion.
+    // Each counts for one, and a chain has room for no more of them (`TxIndex`).
     type Tallied = u32;
     const LEADS: DistributionStats<&'static str> = DistributionStats {
         min: "Lowest transaction fee: the least any transaction in the block or period paid.",

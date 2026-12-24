@@ -3,7 +3,7 @@ use std::ops::{AddAssign, Range, SubAssign};
 use bitview_cohort::{
     AGE_RANGE_COUNT, Age, AgeRange, AgeRangeId, age_boundary_positions, for_each_age_crossing,
 };
-use bitview_compute::{WRITE_INTERVAL, write_locked};
+use bitview_compute::{WRITE_INTERVAL, reserve_blocks, write_locked};
 use bitview_vecs::first_price_height;
 use bitview_error::Result;
 use bitview_exit::Exit;
@@ -125,6 +125,7 @@ impl EntrySupply {
             }
         }
         let (from, end) = (self.layers.len(), range.end);
+        reserve_blocks(&mut self.layers, end);
         self.layers.resize(end, Modes::from_versions_fn(|_, _| EntryLayerId::BeforeFloors));
         // One version at a time bounds the memory a long rebuild takes.
         for &mode in ModeId::ALL {
@@ -149,6 +150,7 @@ impl EntrySupply {
             self.positions = age_boundary_positions(&blocks.timestamps[..counted]);
             if counted > 0 && holds_outputs() {
                 let state = history.state_at(range.start)?;
+                reserve_blocks(&mut self.amounts, counted);
                 self.amounts.extend_from_slice(&state.sats()[..counted]);
                 let now = blocks.timestamps[counted - 1];
                 for origin in 0..counted {

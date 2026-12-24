@@ -257,8 +257,9 @@ impl Journal {
                 None => 0,
             };
             this.publish(height, end)?;
-            this.data.get_mut().set_len(end)?;
+            // First where the next record goes: a cut that fails then leaves a tail, which it writes over.
             this.data.get_mut().seek(SeekFrom::Start(end))?;
+            this.data.get_mut().set_len(end)?;
             this.index.set_len((height * INDEX_BYTES) as u64)
         })
     }

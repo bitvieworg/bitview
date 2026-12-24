@@ -265,6 +265,7 @@ impl Walk {
             crossings,
             ..
         } = self;
+        reserve_blocks(timestamps, end);
         sources
             .timestamps
             .read_into_at(timestamps.len(), end, timestamps);

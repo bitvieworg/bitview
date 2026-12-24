@@ -1,5 +1,5 @@
 use bitview_cohort::{Age, ByEntry, EntryPrice};
-use bitview_compute::{write_chunks, write_locked};
+use bitview_compute::{reserve_blocks, write_chunks, write_locked};
 use bitview_distribution::state::supply;
 use bitview_plugin::{ComputePlugin, UpdateContext, compute_items};
 use bitview_primitives::{CentsCompact, CostBasisSnapshot};
@@ -76,6 +76,7 @@ impl ComputePlugin for Vecs {
         let anchors = capitalized_price.collect_range_at(anchor_start, end - 1);
         debug_assert_eq!(anchors.len(), end - 1 - anchor_start);
         let first_price = usize::from(priced_from());
+        reserve_blocks(&mut live.entries, end);
         live.entries.extend((data_start..end).map(|h| {
             (h >= first_price).then(|| {
                 let previous = h.checked_sub(1).map_or(Cents::NAN, |p| anchors[p - anchor_start]);
