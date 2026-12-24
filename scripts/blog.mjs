@@ -566,6 +566,7 @@ ${parts.map((part) => `          <section class="part">${part.heading}${part.cha
       </main>
       ${footer}
     </div>
+    <!-- word --><!-- /word -->
     <script type="module">
       import { article } from "/blog/blog.js";
       await article();
@@ -624,6 +625,7 @@ ${stream.map((li) => `          ${li}\n`).join("")}        </ul>
       </main>
       ${footer}
     </div>
+    <!-- word --><!-- /word -->
     <script type="module">
       import { index } from "/blog/blog.js";
       await index();

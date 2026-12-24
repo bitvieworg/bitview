@@ -82,6 +82,21 @@
     <link rel="modulepreload" fetchpriority="low" href="/modules/bitview-charts/bar-style.js" />
     <!-- /modules -->
     <style>
+      /* word rules */
+      svg.bitview-word {
+        display: block;
+        width: min(100% - 2 * var(--word-side, 16px), 100vw - 2 * max(env(safe-area-inset-left), env(safe-area-inset-right)));
+        height: auto;
+        margin: 48px auto calc(16px + env(safe-area-inset-bottom));
+        fill: var(--ink, currentColor);
+      }
+      html[data-drawing] .bitview-word {
+        visibility: hidden;
+      }
+      [data-card] .bitview-word {
+        display: none;
+      }
+      /* /word rules */
       /* fallback fonts */
       /* Written by home.mjs from scripts/fallback-fonts.json: local faces given each web face's room while it loads, digits their own. */
       @font-face {
@@ -437,7 +452,7 @@
       body { margin: 0; color: var(--text); font: 15px/1.5 Inter, "Inter Fallback", system-ui, sans-serif; -webkit-font-smoothing: antialiased; overflow-x: clip; }
       header, main { max-width: 1120px; margin: 0 auto; padding: 0 var(--gutter); }
       .brand { display: inline-flex; align-items: center; gap: 8px; min-height: 44px; color: var(--ink); font-weight: 600; text-decoration: none; img { width: 20px; height: 20px; } }
-      main { padding-bottom: 96px; }
+      .bitview-word { --word-side: var(--gutter); }
       a { color: inherit; }
       .title { display: flex; flex-wrap: wrap; align-items: baseline; gap: 6px 12px; margin: 6px 0 0; }
       h1 { margin: 0; color: var(--ink); font: 600 17px/1 var(--unbounded); }
@@ -1917,6 +1932,7 @@
       </section>
       <p class="ending"><a href="/exposed/">Back to the number ↑</a></p>
     </main>
+    <!-- word --><svg class="bitview-word" viewBox="0 0 4631 1000" aria-hidden="true"><path d="M0 1000V0H374Q452 0 511 28Q570 55 602 108Q635 161 635 241Q635 304 616 350Q597 395 565 427Q532 458 490 478V484Q535 500 571 526Q608 552 629 597Q651 642 651 714Q651 801 613 866Q576 930 509 965Q442 1000 356 1000ZM260 767H330Q355 767 371 744Q387 721 387 674Q387 653 379 634Q372 616 359 606Q346 596 330 596H260ZM260 390H321Q339 390 352 379Q365 368 371 347Q378 327 378 297Q378 265 362 242Q346 219 321 219H260ZM735 1000V0H1001V1000ZM1285 1000V230H1093V0H1740V230H1551V1000ZM1943 1000 1773 0H2054L2110 510Q2113 536 2116 573Q2119 609 2122 645Q2125 680 2126 708H2140Q2142 680 2145 645Q2147 609 2150 573Q2153 536 2156 510L2212 0H2485L2315 1000ZM2555 1000V0H2821V1000ZM2949 1000V0H3523V230H3215V378H3471V608H3215V770H3531V1000ZM3733 1000 3577 0H3850L3881 456Q3882 468 3884 495Q3885 522 3887 554Q3890 586 3891 613H3904Q3906 593 3908 570Q3910 547 3912 524Q3914 501 3916 483Q3917 465 3917 456L3971 0H4260L4302 456Q4304 471 4306 499Q4308 526 4310 557Q4312 589 4314 613H4327Q4327 596 4328 573Q4330 551 4331 529Q4331 507 4333 488Q4334 469 4336 456L4378 0H4631L4475 1000H4176L4124 544Q4122 523 4120 495Q4118 467 4116 438Q4113 408 4112 387H4099Q4097 411 4094 443Q4092 474 4089 501Q4086 529 4084 544L4032 1000Z"/></svg><!-- /word -->
     <script type="module">
       import { createChart, Marks, Levels, compact, press, rightBlank } from "/modules/bitview-charts/index.js";
       import { bulk, totalsOf, weekOf, spanOf, history, sizeWeeks, sizeShares, days, blocks, year, totals, normal, ofYear, running, locks, lastSigned, neverSpent, flows, blockFlows, lockBlocks, landings, exposedBalances, BALANCES, exposure, halfAddresses, hashCost, hiddenSpent, pattern, shortBy, kindDays, latest, inBlock, moved, locked, lastReached, weekAgo, KINDS, NAMES, label, ADDRESSED, YEAR, MONTH, btc, amount, outputs, millions, short, signed, ageGroups, percent } from "/exposed/data.js";
