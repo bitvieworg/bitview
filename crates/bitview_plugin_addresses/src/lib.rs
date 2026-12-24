@@ -77,7 +77,7 @@ pub struct Vecs<M: StorageMode = Rw> {
     balances: Box<Balances<M>>,
     /// Counted by address, not by person: one person can have many addresses, and one address of an
     /// exchange can hold the bitcoin of many people.
-    #[traversable(lead = "Addresses from an amount up: how many hold at least that much.", unit = "Addresses.")]
+    #[traversable(lead = "Addresses from an amount up: how many hold at least that much. Here,", unit = "Addresses.")]
     #[traversable(group = First)]
     holding: Box<AddressesHolding>,
     /// Outputs paying an address that an input of the same transaction spends from, every address

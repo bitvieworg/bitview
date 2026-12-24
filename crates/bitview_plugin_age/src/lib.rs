@@ -58,7 +58,7 @@ pub struct Vecs<M: StorageMode = Rw> {
     /// unmoved for that long is another figure, such as `age_over_1y_supply_share`. Ages run on
     /// monotonic block time, the running maximum of block-header times; a month is 30 days and a
     /// year 365.
-    #[traversable(lead = "Still unspent after a given time: of 100 bitcoin received, change included, how many would stay unspent that long if each age were spent as often as it has been since 2009.")]
+    #[traversable(lead = "Still unspent after a given time: of 100 bitcoin received, change included, how many would stay unspent that long if each age were spent as often as it has been since 2009. Here, after")]
     #[traversable(group = Readiness)]
     unspent: Box<Unspent>,
     /// Realized HODL (RHODL) ratio: realized cap of the 1d–1w band divided by

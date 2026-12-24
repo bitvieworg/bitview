@@ -16,16 +16,16 @@ pub struct Unmoved {
     /// Amount in the unspent outputs of that age. An unmoved coin may be held or lost: the chain
     /// can't tell. Other sites also call these coins dormant; `dormant_supply` is another figure here,
     /// an estimate of the bitcoin of any age that carries little weight at the time.
-    #[traversable(lead = "Unmoved supply: bitcoin that hasn't moved for a year or longer.")]
+    #[traversable(lead = "Unmoved supply: bitcoin that hasn't moved for a year or longer. Here,")]
     #[traversable(group = Supply)]
     supply: OverYears<LazySpotValuePerBlock>,
     /// The unspent outputs of that age as a share of all unspent outputs. Undefined (null) while
     /// there are none.
-    #[traversable(lead = "Unmoved share: the part of all bitcoin that hasn't moved for a year or longer.")]
+    #[traversable(lead = "Unmoved share: the part of all bitcoin that hasn't moved for a year or longer. Here,")]
     #[traversable(group = Supply)]
     supply_share: OverYears<LazyPercentPerBlock<PartsPerMillion32, State>>,
     /// Value of the outputs spent in each block that were of that age, change included.
-    #[traversable(lead = "Revived supply: bitcoin that moved after lying unmoved for a year or longer.")]
+    #[traversable(lead = "Revived supply: bitcoin that moved after lying unmoved for a year or longer. Here,")]
     #[traversable(group = Activity)]
     transfer_volume: OverYears<LazyValuePerBlockCumulativeRolling>,
 }
@@ -35,34 +35,34 @@ pub struct Unmoved {
 #[traversable(choice = "Time since they moved", opens = _1y)]
 pub struct OverYears<T> {
     /// At least 365 days old.
-    #[traversable(lead = "Here, 1 year or more.", choice = "1 year or more")]
+    #[traversable(lead = "1 year or more.", choice = "1 year or more")]
     _1y: T,
     /// At least 730 days old.
-    #[traversable(lead = "Here, 2 years or more.", choice = "2 years or more")]
+    #[traversable(lead = "2 years or more.", choice = "2 years or more")]
     _2y: T,
     /// At least 1,095 days old.
-    #[traversable(lead = "Here, 3 years or more.", choice = "3 years or more")]
+    #[traversable(lead = "3 years or more.", choice = "3 years or more")]
     _3y: T,
     /// At least 1,460 days old.
-    #[traversable(lead = "Here, 4 years or more.", choice = "4 years or more")]
+    #[traversable(lead = "4 years or more.", choice = "4 years or more")]
     _4y: T,
     /// At least 1,825 days old.
-    #[traversable(lead = "Here, 5 years or more.", choice = "5 years or more")]
+    #[traversable(lead = "5 years or more.", choice = "5 years or more")]
     _5y: T,
     /// At least 2,190 days old.
-    #[traversable(lead = "Here, 6 years or more.", choice = "6 years or more")]
+    #[traversable(lead = "6 years or more.", choice = "6 years or more")]
     _6y: T,
     /// At least 2,555 days old.
-    #[traversable(lead = "Here, 7 years or more.", choice = "7 years or more")]
+    #[traversable(lead = "7 years or more.", choice = "7 years or more")]
     _7y: T,
     /// At least 2,920 days old.
-    #[traversable(lead = "Here, 8 years or more.", choice = "8 years or more")]
+    #[traversable(lead = "8 years or more.", choice = "8 years or more")]
     _8y: T,
     /// At least 3,650 days old.
-    #[traversable(lead = "Here, 10 years or more.", choice = "10 years or more")]
+    #[traversable(lead = "10 years or more.", choice = "10 years or more")]
     _10y: T,
     /// At least 4,380 days old.
-    #[traversable(lead = "Here, 12 years or more.", choice = "12 years or more")]
+    #[traversable(lead = "12 years or more.", choice = "12 years or more")]
     _12y: T,
 }
 
