@@ -14,14 +14,14 @@ use bitview_primitives::{BoundedRatio, Day1, Percent, Ratio};
 use bitview_urpd::{
     COMPUTE_VERSION as URPD_COMPUTE_VERSION, UrpdCells, UrpdConsumer, UrpdTiles, UrpdWalkConsumer,
 };
-use bitview_error::{OptionData, Result};
+use bitview_error::{Error, OptionData, Result};
 use bitview_exit::Exit;
 use bitview_primitives::{Cents, Height, Version};
 use log::info;
 use vecdb::{AnyStoredVec, AnyVec, Cursor, ReadableBoxedVec, ReadableVec, VecIndex};
 
 use crate::{
-    BlockResult, CALIBRATION_VERSION, Calibration, Calibrations, CumulativeBucket, DayRank,
+    BlockResult, Blocks, CALIBRATION_VERSION, Calibration, Calibrations, CumulativeBucket, DayRank,
     Dependencies, LossShares, Measures, ModeVecs, Modes, Vecs, WalkDependencies,
 };
 
@@ -218,6 +218,10 @@ impl Vecs {
         let history = dependencies.history;
         let prices = &dependencies.price.spot.cents.height;
         let timestamps = &dependencies.mappings.timestamp.monotonic;
+        let blocks = Blocks {
+            prices: dependencies.price.by_height(),
+            timestamps: dependencies.timestamps,
+        };
         // Counted in the stored rows' version, as in the walk; no block reads them.
         let supplies = dependencies.age.age_supplies();
         let wakefulness = dependencies.cointime.age_ranges.urpd_weight_sources();
@@ -246,8 +250,11 @@ impl Vecs {
             max_from,
             context.exit(),
         )?;
+        if blocks.timestamps.len() < range.end {
+            return Err(Error::Internal("Bedrock ahead of the walk's times"));
+        }
         let mut entry_supply = mem::take(&mut self.entry_supply);
-        entry_supply.resume(&range, &self.modes, history, prices, timestamps)?;
+        entry_supply.resume(&range, &self.modes, history, blocks)?;
         let (from, to) = (range.start, range.end);
         let mut wakefulness =
             AgeRange::from_fn(|age| (*age.select(&wakefulness)).bounded_cursor_at(from, to));
@@ -261,7 +268,7 @@ impl Vecs {
                 unweighted: None,
             }
         };
-        entry_supply.compute(range, history, &mut self.modes, weights_at, context.exit())?;
+        entry_supply.compute(range, history, blocks, &mut self.modes, weights_at, context.exit())?;
         self.entry_supply = entry_supply;
         Ok(())
     }

@@ -77,6 +77,9 @@ pub struct Vecs<M: StorageMode = Rw> {
     /// cents), so an update resumes the oracle where the previous one left it.
     #[traversable(hidden)]
     pub oracle_bin: M::Stored<PcoVec<Height, Float64>>,
+    /// Every block's price, kept between updates for the plugins that value each coin at its
+    /// creation: zero where the chain has no prices, as cost-basis sums need it.
+    by_height: M::WriteOnly<Vec<Cents>>,
     /// The oracle after the last computed height (the length it continues at): the next update
     /// resumes it instead of rebuilding it from the stored bin and its warmup blocks.
     oracle: M::WriteOnly<Option<(usize, Oracle)>>,
@@ -84,6 +87,13 @@ pub struct Vecs<M: StorageMode = Rw> {
     /// replaying the warmup blocks.
     #[traversable(skip)]
     published_oracle: Arc<ArcSwapOption<(usize, Oracle)>>,
+}
+
+impl Vecs {
+    /// Every block's price through the last computed one, zero where the chain has no prices.
+    pub fn by_height(&self) -> &[Cents] {
+        &self.by_height
+    }
 }
 
 impl<M: StorageMode> Vecs<M> {

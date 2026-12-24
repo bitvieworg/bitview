@@ -5,6 +5,7 @@ use bitview_plugin_holders::Vecs as HoldersVecs;
 use bitview_plugin_indexer::Indexer;
 use bitview_plugin_mappings::Vecs as MappingsVecs;
 use bitview_plugin_price::Vecs as PriceVecs;
+use bitview_primitives::Timestamp;
 use bitview_urpd::UrpdHistory;
 use statedb::Reader;
 
@@ -12,6 +13,8 @@ use statedb::Reader;
 pub struct Dependencies<'a> {
     pub urpd: &'a UrpdHistory,
     pub history: &'a Reader<'a>,
+    /// Each block's monotonic time, as the walk of `history` holds it.
+    pub timestamps: &'a [Timestamp],
     pub price: &'a PriceVecs,
     pub indexer: &'a Indexer,
     pub mappings: &'a MappingsVecs,

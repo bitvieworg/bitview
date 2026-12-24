@@ -35,7 +35,7 @@ use compute::WalkCache;
 use cumulative_bucket::CumulativeBucket;
 use earlier::Earlier;
 use entry_layers::{EntryLayerId, EntryLayers};
-use entry_supply::{EntrySupply, Holding};
+use entry_supply::{Blocks, EntrySupply, Holding};
 use entry_vecs::EntryVecs;
 use levels::{LevelId, Levels};
 use measures::{MeasureId, Measures};

@@ -47,6 +47,7 @@ impl Vecs {
                 }
                 write_locked([&mut self.spot.cents.height], exit)?;
             }
+            self.by_height.resize(total_heights, Cents::ZERO);
             return Ok(());
         }
         let committed = prepare_computed(
@@ -76,6 +77,7 @@ impl Vecs {
         // from its last save, but from START_HEIGHT_SLOW when it stopped inside the slow regime
         // (above). Each chunk lies in one regime: the table before the oracle, or one EMA.
         let start = self.spot.cents.height.len();
+        self.by_height.truncate(start);
         // The retained oracle continues exactly where the stored prices end; otherwise it is
         // rebuilt from the last stored bin and its warmup blocks (the same state: the EMA is a
         // fold of the window, newest first).
@@ -125,6 +127,10 @@ impl Vecs {
                 exit,
             )?;
         }
+        self.spot
+            .cents
+            .height
+            .read_into_at(self.by_height.len(), total_heights, &mut self.by_height);
         self.oracle = oracle.map(|oracle| (total_heights, oracle));
         self.published_oracle.store(
             self.oracle

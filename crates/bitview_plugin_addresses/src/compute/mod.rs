@@ -30,6 +30,7 @@ impl ComputePlugin for Vecs {
             mappings,
             price,
         } = deps;
+        let prices = price.by_height();
         let exit = context.exit();
         // (Another version of what it reads, the price for one, replaces it as its own does.)
         if self.checkpoint_len() > 0 && !self.state.p2pkh.any_is_computed_from(version) {
@@ -39,9 +40,9 @@ impl ComputePlugin for Vecs {
             self,
             version,
             indexer,
-            &price.spot.cents.height,
+            prices,
             exit,
-            |vecs, addrs, heights, prices| {
+            |vecs, addrs, heights| {
                 let output_heights = mappings.output_heights.load_full();
                 let mut workspace = Workspace::new(indexer, mappings, &output_heights);
                 // The bulk, then the protected tail, written with its undo: an ordinary update is

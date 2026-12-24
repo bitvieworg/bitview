@@ -20,14 +20,15 @@ impl ComputePlugin for Vecs {
             mappings,
             price,
         } = deps;
+        let prices = price.by_height();
         let exit = context.exit();
         replay::run(
             self,
             version,
             indexer,
-            &price.spot.cents.height,
+            prices,
             exit,
-            |vecs, utxos, heights, prices| {
+            |vecs, utxos, heights| {
                 let output_heights = mappings.output_heights.load_full();
                 let mut block_replay = BlockReplay::new(indexer, &output_heights, prices);
                 let from = Height::from(heights.start);

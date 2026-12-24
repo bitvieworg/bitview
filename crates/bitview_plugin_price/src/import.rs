@@ -32,6 +32,7 @@ impl Vecs {
             spot,
             sats_per_dollar,
             oracle_bin,
+            by_height: Vec::new(),
             oracle: None,
             published_oracle: Arc::new(ArcSwapOption::empty()),
         };

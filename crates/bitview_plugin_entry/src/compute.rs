@@ -46,9 +46,9 @@ impl ComputePlugin for Vecs {
             return Ok(());
         }
         context.announce("Coins by entry price", start..end);
-        let (prices, timestamps) = (walk.prices(), walk.timestamps());
-        if prices.len() < end || timestamps.len() < end {
-            return Err(Error::Internal("entry ahead of the walk's prices and times"));
+        let (prices, timestamps) = (sources.prices, walk.timestamps());
+        if timestamps.len() < end {
+            return Err(Error::Internal("entry ahead of the walk's times"));
         }
         // The cohorts stand where the last update left them if it ended at `start` on this chain.
         let (mut live, reuse) = match live {
