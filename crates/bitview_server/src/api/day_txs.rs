@@ -36,8 +36,9 @@ pub(super) fn add_routes(router: ApiRouter<AppState>) -> ApiRouter<AppState> {
                 day before, or be earlier than the block before it. A closed day always gives the same rows; while a day isn't \
                 over, `last` is the latest block and the sample changes with each one. Coinbases are left out. Each kind is \
                 counted after the ones before it, so `inscription` and `op_return` can be below `inscription_tx_count` and \
-                `op_return_tx_count`, which counts coinbases too, while `plain` equals `plain_tx_count` over the day. 404 for a \
-                day without a block yet.")
+                `op_return_tx_count`, which counts coinbases too, while `plain` equals `plain_tx_count` over the day. In January 2027 \
+                `inscription` splits into `inscription_token` (a token written as text, as brc-20's are) and \
+                `inscription_other`, and the kind `inscription` then goes away. 404 for a day without a block yet.")
             .json_response::<DayTxs>().not_modified().not_found(),
     ))
 }
