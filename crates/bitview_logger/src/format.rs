@@ -1,14 +1,9 @@
-use std::{
-    fmt::{self, Debug, Display, Write},
-    result::Result as StdResult,
-};
+use std::fmt::{self, Debug, Display, Write};
 
 use tracing::{
     Level,
     field::{Field, Visit},
 };
-
-use crate::file::LEVEL_NAMES;
 
 // Don't remove: set to true to print each event's target, to find the source of unwanted logs.
 pub const WITH_TARGET: bool = false;
@@ -71,7 +66,6 @@ impl Fields {
     /// What a line shows after its level, coloured for the console or plain for the log file.
     /// Access events (with `status`) print `status [method] [uri] [latency] [fields]`; others print
     /// `message — fields`, with method/uri/latency appended as plain fields.
-    /// [`RequestLine::parse`] reads the plain access form back: the two change together.
     pub fn text(&self, ansi: bool) -> impl Display {
         fmt::from_fn(move |w| {
             if let Some(status) = self.status {
@@ -121,41 +115,6 @@ impl Fields {
             self.fields.push(' ');
         }
         let _ = write!(self.fields, "{name}={value}");
-    }
-}
-
-/// A request's line in a log file, `<time> - <level> <status> <method> <uri> <latency> [<name>=<value>…]`:
-/// what the log file holds for the server's request events ([`Fields::text`] after the time and level).
-pub struct RequestLine<'a> {
-    /// `YYYY-MM-DD HH:MM:SS`, in the logger's local time.
-    pub time: &'a str,
-    pub status: u16,
-    pub method: &'a str,
-    pub uri: &'a str,
-    /// A `Duration` as `{:?}` prints it.
-    pub latency: &'a str,
-}
-
-/// A line that starts as a request's (a status after the level) and doesn't go on as one.
-pub struct MalformedRequestLine;
-
-impl<'a> RequestLine<'a> {
-    /// `Ok(None)` for every other line of the log: only a request's text starts with a status.
-    pub fn parse(line: &'a str) -> StdResult<Option<Self>, MalformedRequestLine> {
-        let Some((time, text)) = line.split_once(" - ") else {
-            return Ok(None);
-        };
-        let mut words = text.split_ascii_whitespace();
-        if !words.next().is_some_and(|level| LEVEL_NAMES.contains(&level)) {
-            return Ok(None);
-        }
-        let status = words.next().and_then(|word| word.parse().ok());
-        let Some(status) = status.filter(|status| (100..600).contains(status)) else {
-            return Ok(None);
-        };
-        let mut word = || words.next().ok_or(MalformedRequestLine);
-        let method = word()?;
-        Ok(Some(Self { time, status, method, uri: word()?, latency: word()? }))
     }
 }
 

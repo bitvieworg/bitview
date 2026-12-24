@@ -1405,14 +1405,6 @@ dependencies = [
 ]
 
 [[package]]
-name = "bitviewd_latency"
-version = "2026.12.3"
-dependencies = [
- "bitview_logger",
- "jiff",
-]
-
-[[package]]
 name = "blk"
 version = "2026.12.3"
 dependencies = [
