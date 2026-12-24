@@ -4,7 +4,7 @@ use bitcoin::{Transaction, consensus::deserialize};
 use bitview_mempool::{JsonBody, Mined, PendingView, Pooled, ReadOnlyState, TipFacts};
 pub use bitview_mempool::{MempoolBlockSource, ResolvedMempoolBlockDiff};
 use bitview_primitives::{BlkPosition, BlockHash, Height, Txid, Vout};
-use bitview_api::{MempoolBlockHash, MempoolBlockIndex};
+use bitview_api::{FeesNow, MempoolBlockHash, MempoolBlockIndex};
 use vecdb::{ReadableVec, VecIndex};
 
 use crate::{Error, OptionData, Query, ReadPin, RepresentationId, Result, read_sorted};
@@ -246,6 +246,18 @@ impl Query {
     /// mempool.space's `/api/v1/fees/mempool-blocks`, as [`Self::recommended_fees_json`].
     pub fn mempool_blocks_json(&self) -> Result<(Arc<[u8]>, RepresentationId)> {
         published_json(self.require_mempool()?.mempool_blocks_json()?)
+    }
+
+    /// What a payment made now would get at each fee rate. `StateUpdating` for the moment the pool
+    /// is behind the chain's tip, and while it is stalled.
+    pub fn fees_now(&self) -> Result<FeesNow> {
+        let (mempool, pin) = self.mempool_then_pin()?;
+        let mempool = mempool.ok_or(Error::MempoolNotAvailable)?;
+        let read = self.read_indexer_at(pin);
+        let Some((mempool, view)) = self.pending_view(Some(&mempool), read.pin())? else {
+            return Err(Error::updating());
+        };
+        Ok(mempool.fees_now(&view, &read.week_of_lows()?)?)
     }
 
     /// The recently added transactions with their exact content identity, built once per

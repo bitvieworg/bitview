@@ -1,9 +1,9 @@
 use crate::request_state::RequestState;
 use aide::axum::{ApiRouter, routing::get_with};
 use axum::http::HeaderMap;
-use bitview_api::{MempoolBlock, PreciseRecommendedFees, RecommendedFees, UsualFees};
+use bitview_api::{FeesNow, MempoolBlock, PreciseRecommendedFees, RecommendedFees, UsualFees};
 
-use crate::{AppState, api::tags, extended::TransformResponseExtended, params::Empty};
+use crate::{AppState, answer::{Answer, Content}, api::tags, extended::TransformResponseExtended, params::Empty};
 
 pub(super) fn add_routes(router: ApiRouter<AppState>) -> ApiRouter<AppState> {
     router.api_route("/api/v1/fees/mempool-blocks", get_with(
@@ -27,6 +27,13 @@ pub(super) fn add_routes(router: ApiRouter<AppState>) -> ApiRouter<AppState> {
         |op| op.id("get_precise_fees").tag(tags::FEES).summary("Recommended fee rates (precise)")
             .description("The fee rate to pay for a transaction to confirm in the next block, within half an hour or within an hour, in sat/vB (satoshis per virtual byte) to three decimals. The fields are those of `GET /api/v1/fees/recommended`, but, as mempool.space does it, `fastestFee` has 0.5 sat/vB added and is at least 1, and `halfHourFee` has 0.25 added and is at least 0.5; the others can be under 1 sat/vB.\n\n*[Mempool.space docs](https://mempool.space/docs/api/rest#get-recommended-fees-precise)*")
             .json_response::<PreciseRecommendedFees>().not_modified(),
+    )).api_route("/api/fees/now", get_with(
+        async |headers: HeaderMap, _: Empty, RequestState(state): RequestState| {
+            state.respond(&headers, state.mempool(), |q| Ok(Answer::built(Content::json(&q.fees_now()?)?))).await
+        },
+        |op| op.id("get_fees_now").tag(tags::FEES).summary("What each fee rate gets now")
+            .description("What a payment of 140 vbytes made now would get, at each of up to a few dozen fee rates, the dearest first: the projected block it would stand in, what is ahead of it, and in how many minutes it should be in a block. A larger payment waits a little longer. `GET /api/tx/{txid}/progress` says the same of a payment that already waits; one made now stands behind all who pay the same, one that waits behind half of them.\n\nThe rates are chosen from the mempool: closest where the line is short, with one on either side of any rate at which much waits. For a rate between two, take the cheaper one's row: it gets that or better. The last is the least the server's node takes.\n\n`minutes` is a range, `early` to `late`, then the `likely` time. It is given for the next three blocks only (`block` 0 to 2), and null there too when the range would be over 6 hours wide. If it is null on the first row, no time can be told for now: the server hasn't followed the mempool for the last hour, because it has just started or its node stopped answering. How often the times were right, and where they are weakest, stands with `GET /api/tx/{txid}/progress`.\n\nFor the moment between a new block and the mempool following it, the answer is a 503 with the code `state_updating`: ask again a second later.")
+            .json_response::<FeesNow>().not_modified(),
     )).api_route("/api/fees/usual", get_with(
         async |headers: HeaderMap, _: Empty, RequestState(state): RequestState| {
             state.respond_tip(&headers, state.chain(), |q, at| q.usual_fees(at)).await

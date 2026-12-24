@@ -1,7 +1,13 @@
-use bitview_error::Result;
-use bitview_api::PreciseRecommendedFees;
+use bitview_error::{Error, Result};
+use bitview_api::{FeesNow, PreciseRecommendedFees};
+use bitview_primitives::{FeeRate, Timestamp};
 
-use crate::{JsonBody, ReadOnlyState, snapshot::BlockStats};
+use super::progress::{NEAR, crowd, minutes};
+use crate::{JsonBody, PendingView, ReadOnlyState, snapshot::BlockStats};
+
+/// The size of the payment [`ReadOnlyState::fees_now`] is worked out for (vB): it spends one coin and
+/// makes two.
+const SIZE: f64 = 140.0;
 
 impl ReadOnlyState {
     /// mempool.space's whole-sat/vB recommendations (`/api/v1/fees/recommended`), as JSON.
@@ -19,6 +25,38 @@ impl ReadOnlyState {
     /// [`Self::precise_fees`] as JSON.
     pub fn precise_fees_json(&self) -> Result<JsonBody> {
         self.snapshot().precise_fees_json()
+    }
+
+    /// What a payment made now would get at each fee rate: [`Self::outlook`]'s place and time, but
+    /// behind all who pay the same, not half of them. `lows` as there. `StateUpdating` when `view`
+    /// settles anything: a newer block took part of the line.
+    pub fn fees_now(&self, view: &PendingView, lows: &[(Timestamp, FeeRate)]) -> Result<FeesNow> {
+        let pool = self.pool()?.at(view.tip())?;
+        if !view.settles_nothing() {
+            return Err(Error::updating());
+        }
+        let mut rates = pool.graph.rates();
+        let near = rates.partition_point(|row| row.block < NEAR);
+        if self.timed(pool) && let Some(cheapest) = rates[..near].last() {
+            // What each row puts ahead that the one above it doesn't.
+            let mut added = vec![(0.0, 0.0); near];
+            for (rate, waits, came) in crowd(pool, cheapest.rate, lows) {
+                let row = &mut added[rates.partition_point(|row| row.rate > rate)];
+                row.0 += waits;
+                row.1 += came;
+            }
+            let (mut ahead, mut arrived) = (SIZE, 0.0);
+            for (row, (waits, came)) in rates.iter_mut().zip(added) {
+                ahead += waits;
+                arrived += came;
+                row.minutes = minutes(ahead, arrived);
+                // A cheaper rate is never told a time where a dearer one has none.
+                if row.minutes.is_none() {
+                    break;
+                }
+            }
+        }
+        Ok(FeesNow { rates })
     }
 
     pub fn block_stats(&self) -> Result<Vec<BlockStats>> {

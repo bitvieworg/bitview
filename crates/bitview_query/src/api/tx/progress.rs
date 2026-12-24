@@ -104,7 +104,7 @@ impl IndexerRead<'_> {
     }
 
     /// The last week's blocks: when each was found, and the low end of what it took.
-    fn week_of_lows(&self) -> Result<Vec<(Timestamp, FeeRate)>> {
+    pub(crate) fn week_of_lows(&self) -> Result<Vec<(Timestamp, FeeRate)>> {
         let end = self.pin().lengths().height.to_usize();
         let start = end.saturating_sub(WEEK);
         let query = self.query();
