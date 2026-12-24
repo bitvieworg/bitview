@@ -33,13 +33,15 @@ pub enum Error {
     #[error("'{series}' {answer}")]
     SeriesUnsupportedIndex { series: String, answer: String },
     #[error(
-        "Request weight {requested} exceeds maximum {max}: ask for at most {max_rows} rows of \
-         this, with start, end or limit, or use a coarser index where it has one"
+        "Request weight {requested} exceeds maximum {max}, which is {max_rows} rows of this: ask the same up to \
+         `end={next}`, then from `start={next}`. Or use a coarser index where it has one"
     )]
     WeightExceeded {
         requested: usize,
         max: usize,
         max_rows: usize,
+        /// The first row those leave out.
+        next: usize,
     },
     #[error("Too many unspent transaction outputs (more than {max})")]
     TooManyUtxos { max: usize },

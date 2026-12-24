@@ -116,6 +116,18 @@ impl Error {
         )
     }
 
+    /// One error for several, a line each, under the first one's code; none for none.
+    pub(crate) fn together(errors: Vec<Self>) -> Option<Self> {
+        errors.into_iter().reduce(|all, error| all.and(&error.message))
+    }
+
+    /// The same error with one more line.
+    pub(crate) fn and(mut self, line: &str) -> Self {
+        self.message.push('\n');
+        self.message.push_str(line);
+        self
+    }
+
     pub(crate) fn bad_request(msg: impl Into<String>) -> Self {
         Self::new(StatusCode::BAD_REQUEST, ErrorCode::BadRequest, msg)
     }

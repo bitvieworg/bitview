@@ -137,8 +137,7 @@ pub async fn serve_series_info(
     Ok(linked(response, canonical_link(&state, uri, slice::from_ref(&series))))
 }
 
-/// For a request naming an alias, the same request by the ids the aliases answer as, each alias
-/// replaced where it is a whole name in the URL, decoded or percent-encoded around it:
+/// For a request naming an alias, the same request by the ids the aliases answer as:
 /// `Link: <…>; rel="canonical"`. Only the header tells: the body is the alias's own.
 fn canonical_link(state: &AppState, uri: &Uri, names: &[SeriesName]) -> Option<HeaderValue> {
     let renames: Vec<(&str, &str)> = state.query.sync(|q| {
@@ -146,13 +145,16 @@ fn canonical_link(state: &AppState, uri: &Uri, names: &[SeriesName]) -> Option<H
             .filter_map(|name| Some((name.as_str(), q.canonical_series(name)?)))
             .collect()
     });
-    if renames.is_empty() {
-        return None;
-    }
+    (!renames.is_empty()).then(|| canonical(&renamed(uri, &renames)))
+}
+
+/// The address with each first name of `renames` replaced by the second where it is a whole name in it, decoded or
+/// percent-encoded around it.
+fn renamed(uri: &Uri, renames: &[(&str, &str)]) -> String {
     let url = uri.path_and_query().map_or(uri.path(), |url| url.as_str());
     let bytes = url.as_bytes();
     let is_word = |byte: u8| byte.is_ascii_alphanumeric() || byte == b'_';
-    let mut link = String::with_capacity(url.len() + 16);
+    let mut address = String::with_capacity(url.len() + 16);
     let mut at = 0;
     while at < url.len() {
         let start = at;
@@ -161,8 +163,8 @@ fn canonical_link(state: &AppState, uri: &Uri, names: &[SeriesName]) -> Option<H
                 at += 1;
             }
             let word = &url[start..at];
-            let id = renames.iter().find(|(alias, _)| *alias == word);
-            link.push_str(id.map_or(word, |(_, id)| id));
+            let id = renames.iter().find(|(name, _)| *name == word);
+            address.push_str(id.map_or(word, |(_, id)| id));
         } else {
             // A percent-escape (`%2C` between bulk names) separates like the character it encodes.
             let escape = bytes[at] == b'%'
@@ -174,10 +176,10 @@ fn canonical_link(state: &AppState, uri: &Uri, names: &[SeriesName]) -> Option<H
             } else {
                 url[at..].chars().next().map_or(1, char::len_utf8)
             };
-            link.push_str(&url[start..at]);
+            address.push_str(&url[start..at]);
         }
     }
-    Some(canonical(&link))
+    address
 }
 
 fn validate_name(series: &SeriesName) -> Result<()> {
@@ -195,13 +197,29 @@ fn missing_series(state: &AppState, series: &SeriesName) -> Error {
     state.query.sync(|q| q.missing_series_error(series)).into()
 }
 
-/// A malformed name anywhere in a bulk request takes precedence over lookup errors.
-fn check_series(state: &AppState, names: &[SeriesName], index: Index) -> Result<()> {
+/// Refuses a request with every series of it that can't be answered, a line each, under the first one's code, and with the
+/// whole request to make instead where each of them is another series today. A malformed name takes precedence.
+fn check_series(state: &AppState, uri: &Uri, names: &[SeriesName], index: Index) -> Result<()> {
     names.iter().try_for_each(validate_name)?;
-    state.query.sync(|q| names.iter().try_for_each(|name| {
-        q.check_series(name, index).map_err(|error| by_index(error, name, index))
-    }))?;
-    Ok(())
+    let (refused, now) = state.query.sync(|q| {
+        let mut refused = Vec::new();
+        let mut now = Vec::new();
+        for (place, error) in q.refused_series(names, index) {
+            let name = &names[place];
+            refused.push(Error::from(by_index(error, name, index)));
+            now.extend(q.changed_series(name, index).map(|id| (name.as_str(), id)));
+        }
+        (refused, now)
+    });
+    let every_one_is_known = now.len() == refused.len();
+    let Some(error) = Error::together(refused) else {
+        return Ok(());
+    };
+    Err(if every_one_is_known {
+        error.and(&format!("Ask `{}`.", renamed(uri, &now)))
+    } else {
+        error
+    })
 }
 
 pub async fn serve_latest(
@@ -211,7 +229,7 @@ pub async fn serve_latest(
     series: SeriesName,
     index: Index,
 ) -> Result<Response> {
-    check_series(&state, slice::from_ref(&series), index)?;
+    check_series(&state, uri, slice::from_ref(&series), index)?;
     let link = canonical_link(&state, uri, slice::from_ref(&series));
     let response = state
         .respond(headers, state.series_data(), move |q| {
@@ -229,7 +247,7 @@ pub async fn serve_len(
     series: SeriesName,
     index: Index,
 ) -> Result<Response> {
-    check_series(&state, slice::from_ref(&series), index)?;
+    check_series(&state, uri, slice::from_ref(&series), index)?;
     let link = canonical_link(&state, uri, slice::from_ref(&series));
     let response = state
         .respond(headers, state.series_data(), move |q| {
@@ -306,7 +324,7 @@ pub async fn serve(
     + Send
     + 'static,
 ) -> Result<Response> {
-    check_series(state, &params.series, params.index)?;
+    check_series(state, uri, &params.series, params.index)?;
     let link = canonical_link(state, uri, &params.series);
     let response = state
         .respond(headers, gate, move |q| {
