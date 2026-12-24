@@ -207,6 +207,31 @@ fn check_series(state: &AppState, uri: &Uri, names: &[SeriesName], index: Index)
     refuse(state, uri, names, index, refused)
 }
 
+/// What a bulk request to `address` would say of the names it can't answer, with the request for the others; none where it
+/// answers them all, or where `address` is another route's.
+pub fn refused_bulk(state: &AppState, address: &Uri) -> Option<String> {
+    if address.path() != "/api/series/bulk" {
+        return None;
+    }
+    let Query(SeriesSelection { series: names, index, .. }) = Query::try_from_uri(address).ok()?;
+    names.iter().try_for_each(validate_name).ok()?;
+    let refused = state.query.sync(|q| q.refused_series(&names, index));
+    let places = refused.iter().map(|&(place, _)| place).collect::<Vec<_>>();
+    let error = refuse(state, address, &names, index, refused).err()?;
+    let all_are_known = state.query.sync(|q| places.iter().all(|&place| q.changed_series(&names[place], index).is_some()));
+    let list = |of: &dyn Fn(usize) -> bool| {
+        let names = names.iter().enumerate().filter(|&(place, _)| of(place));
+        names.map(|(_, name)| name.as_str()).collect::<Vec<_>>().join(",")
+    };
+    let served = list(&|place| !places.contains(&place));
+    Some(if all_are_known || served.is_empty() {
+        error.message().to_owned()
+    } else {
+        let address = address.to_string().replacen(&list(&|_| true), &served, 1);
+        error.and(&format!("For the others, ask `{address}`.")).message().to_owned()
+    })
+}
+
 /// [`check_series`]'s error for the `refused` ones of `names`, by their places; none for none.
 fn refuse(
     state: &AppState,

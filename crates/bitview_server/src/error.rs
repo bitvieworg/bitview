@@ -119,6 +119,10 @@ impl Error {
         errors.into_iter().reduce(|all, error| all.and(&error.message))
     }
 
+    pub(crate) fn message(&self) -> &str {
+        &self.message
+    }
+
     /// The same error with one more line.
     pub(crate) fn and(mut self, line: &str) -> Self {
         self.message.push('\n');

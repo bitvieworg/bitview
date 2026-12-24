@@ -21,10 +21,9 @@ fn same_answer(uri: &Uri) -> Option<String> {
 }
 
 /// What the 404 of a gone route asks for in its place, by today's names; `None` for any other address.
-pub fn instead(uri: &Uri) -> Option<String> {
+pub fn instead(uri: &Uri) -> Option<Uri> {
     let address = Uri::try_from(today(uri)?.0).ok()?;
-    let address = former_names::current(&address).unwrap_or(address);
-    Some(format!("This address is gone, and its answer may have had another form: ask `{address}`."))
+    Some(former_names::current(&address).unwrap_or(address))
 }
 
 /// The same request to today's route, and whether its answer has the form the gone one gave: values alone, a list for

@@ -28,7 +28,7 @@ const MAX_BYTES: u64 = 8 * 1024 * 1024;
 /// What is no regular file standing in the folder (a link, a folder, no such name) is an unknown address, as is any
 /// for another method: routed by its method, the refusal would have an `Allow` header no unknown address has.
 pub async fn get(method: Method, headers: HeaderMap, uri: Uri, RequestState(state): RequestState) -> Response {
-    let unknown = unknown_endpoint(&uri);
+    let unknown = unknown_endpoint();
     let Some(name) = name(&uri).filter(|_| matches!(method, Method::GET | Method::HEAD)) else {
         return Error::not_found(unknown).into_response();
     };
