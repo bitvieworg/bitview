@@ -3691,43 +3691,6 @@
         }
       }
 
-      // Address poisoning: alike when the first 2 (3 between others) and last 4 characters agree, case aside, as rbitcoin.space.
-      const ALIKE = { own: 2, pair: 3, tail: 4 };
-      const alikeKey = (a, head) => {
-        const f = a.toLowerCase();
-        return `${f.slice(0, (/^(bc|tb|bcrt)1/.test(f) ? f.lastIndexOf("1") + 2 : 1) + head)}…${f.slice(-ALIKE.tail)}`;
-      };
-      function lookalikes(address, txs) {
-        const named = txs.map(
-          (tx) => new Set([...tx.vin.map((x) => x.prevout?.scriptpubkey_address), ...tx.vout.map((o) => o.scriptpubkey_address)].filter((a) => a && a !== address)),
-        );
-        const first = new Map();
-        named.forEach((set, i) => set.forEach((a) => first.set(a, i)));
-        const ends = new Map();
-        for (const [a, i] of first) {
-          const k = alikeKey(a, ALIKE.pair);
-          const e = ends.get(k);
-          if (!e) ends.set(k, [a, a]);
-          else if (i < first.get(e[0])) e[0] = a;
-          else if (i > first.get(e[1])) e[1] = a;
-        }
-        const own = alikeKey(address, ALIKE.own);
-        const copies = new Map();
-        for (const [a, i] of first) {
-          if (alikeKey(a, ALIKE.own) === own) copies.set(a, { here: a, like: address });
-          else {
-            const b = ends.get(alikeKey(a, ALIKE.pair)).find((b) => first.get(b) !== i);
-            if (b) copies.set(a, { here: a, like: b, from: txs[first.get(b)] });
-          }
-        }
-        const found = new Map();
-        if (copies.size)
-          named.forEach((set, i) => {
-            const hits = [...set].flatMap((a) => copies.get(a) ?? []).sort((x, y) => !y.from - !x.from);
-            if (hits.length) found.set(txs[i].txid, hits);
-          });
-        return found;
-      }
       const alikeAddr = (a, b) => {
         const x = a.toLowerCase();
         const y = b.toLowerCase();
@@ -3738,15 +3701,15 @@
         while (s < n - p && x.at(-1 - s) === y.at(-1 - s)) s++;
         return `<code><b>${esc(a.slice(0, p))}</b>${esc(a.slice(p, a.length - s))}<b>${esc(a.slice(a.length - s))}</b></code>`;
       };
-      const isAlike = (a) => !!a && !!state.alike.get(state.view?.txid)?.some((h) => h.here === a);
+      const isAlike = (a) => !!a && !!state.alike.get(state.view?.txid)?.some((h) => h.address === a);
       // A transaction's look-alikes as text, never links: the one place not to copy from.
       const alikeNote = (hits, self) =>
         `<div class="alike" role="note">${hits
           .slice(0, 2)
           .map(
-            (h) => `<p><small class="alike-h">Look-alike in this transaction</small>${alikeAddr(h.here, h.like)}<small>looks like ${
-              !h.from ? self : h.from.status.confirmed ? `an address in block ${int(h.from.status.block_height)}` : "an address in a waiting transaction"
-            }</small>${alikeAddr(h.like, h.here)}</p>`,
+            (h) => `<p><small class="alike-h">Look-alike in this transaction</small>${alikeAddr(h.address, h.like)}<small>looks like ${
+              h.own ? self : h.like_height === undefined ? "an address in a waiting transaction" : `an address in block ${int(h.like_height)}`
+            }</small>${alikeAddr(h.like, h.address)}</p>`,
           )
           .join("")}${hits.length > 2 ? `<small>and ${plural(hits.length - 2, "more look-alike")}</small>` : ""}</div>`;
 
@@ -3757,7 +3720,7 @@
         const [a, key, txs, listed] = await Promise.all([
           get(`/address/${address}`),
           get(`/address/${address}/exposed`),
-          get(`/address/${address}/txs`),
+          get(`/address/${address}/txs/brief`),
           get(`/address/${address}/utxo`).catch((e) => (e.status === 400 ? null : Promise.reject(e))),
         ]);
         const utxos = listed ?? [];
@@ -3770,40 +3733,35 @@
         const held = balance > 0 && Number.isFinite(basis);
         const unreal = held ? (balance / 1e8) * (price - basis) : null;
         const pending = a.mempool_stats.funded_txo_sum - a.mempool_stats.spent_txo_sum;
-        const net = (tx) =>
-          tx.vout.reduce((s, o) => s + (o.scriptpubkey_address === address ? o.value : 0), 0) -
-          tx.vin.reduce((s, x) => s + (x.prevout?.scriptpubkey_address === address ? x.prevout.value : 0), 0);
-        // Every coin it spent was its own and all came back but the fee.
-        const paidItself = (tx, n) => n === -tx.fee && tx.vin.every((x) => x.prevout?.scriptpubkey_address === address);
-        const alike = (state.alike = lookalikes(address, txs));
+        const alike = (state.alike = new Map(txs.filter((tx) => tx.look_alikes.length).map((tx) => [tx.txid, tx.look_alikes.map((h) => ({ ...h, own: h.like === address }))])));
         const hits = [...alike.values()].flat();
-        const like = [hits.some((h) => !h.from) && "this address", hits.some((h) => h.from) && "one in another of its transactions"].filter(Boolean).join(" or ");
+        const like = [hits.some((h) => h.own) && "this address", hits.some((h) => !h.own) && "one in another of its transactions"].filter(Boolean).join(" or ");
         const warn = alike.size
-          ? `<p class="lead-act caution"><b>${new Set(hits.map((h) => h.here)).size === 1 ? "A look-alike address" : "Look-alike addresses"} in its history</b>${
+          ? `<p class="lead-act caution"><b>${new Set(hits.map((h) => h.address)).size === 1 ? "A look-alike address" : "Look-alike addresses"} in its history</b>${
               alike.size === 1 ? "One" : int(alike.size)
             } of its ${txs.length < c.tx_count + a.mempool_stats.tx_count ? "latest " : ""}${int(txs.length)} transactions ${alike.size === 1 ? "names" : "name"} an address that starts and ends like ${like}. It may be address poisoning, a small payment sent so the look-alike is copied by mistake. Never copy an address from a history, and check every character. <button class="see" type="button" data-see>Show ${alike.size === 1 ? "it" : "the latest"}</button></p>`
           : "";
-        const mined = txs.filter((tx) => tx.status.confirmed).reverse();
-        const waiting = txs.filter((tx) => !tx.status.confirmed).reverse();
+        const mined = txs.filter((tx) => tx.height !== undefined).reverse();
+        const waiting = txs.filter((tx) => tx.height === undefined).reverse();
         const afters = [];
-        for (let i = mined.length - 1, then = balance; i >= 0; then -= net(mined[i]), i--) afters[i] = then;
-        const moment = (tx, n, then) => ({
+        for (let i = mined.length - 1, then = balance; i >= 0; then -= mined[i].value, i--) afters[i] = then;
+        const moment = ({ txid, height, time, value: n }, then) => ({
           kind: "moment",
-          at: tx.status.confirmed ? tx.status.block_time : nowS(),
+          at: time ?? nowS(),
           mark: "dot",
           dir: n > 0 ? "in" : n < 0 ? "out" : "",
-          title: `<a href="${url.tx(tx.txid)}">${n > 0 ? `Received ${btc(n)}\u00a0BTC` : n < 0 ? (paidItself(tx, n) ? `Paid itself, fee ${btc(tx.fee)}\u00a0BTC` : `${btc(-n)}\u00a0BTC went out`) : "Moved its own coins"}</a>`,
-          note: tx.status.confirmed ? `block ${int(tx.status.block_height)} · then held ${btc(then)}\u00a0BTC` : "waiting to confirm",
-          wait: !tx.status.confirmed,
-          alike: alike.get(tx.txid),
+          title: `<a href="${url.tx(txid)}">${n > 0 ? `Received ${btc(n)}\u00a0BTC` : n < 0 ? `${btc(-n)}\u00a0BTC went out` : n === 0 ? "Moved its own coins" : "Amount not known yet"}</a>`,
+          note: height === undefined ? "waiting to confirm" : `block ${int(height)} · then held ${btc(then)}\u00a0BTC`,
+          wait: height === undefined,
+          alike: alike.get(txid),
         });
         const earlier = c.tx_count - mined.length;
         const rows = [
           ...(earlier > 0 ? [{ kind: "strip", n: earlier, say: `${plural(earlier, "earlier transaction")}`, sub: `${btc(c.funded_txo_sum)}\u00a0BTC in and ${btc(c.spent_txo_sum)}\u00a0BTC out in all` }] : []),
-          ...mined.map((tx, i) => moment(tx, net(tx), afters[i])),
+          ...mined.map((tx, i) => moment(tx, afters[i])),
           // An empty address is said once, by the heading: "now" is marked only to hold something, or to part the waiting from the past.
           ...(balance || waiting.length ? [{ kind: "moment", at: nowS(), mark: "now", title: `Now, holding ${btc(balance)}\u00a0BTC`, note: balance ? `${listed ? `${plural(utxos.length, "coin")}, ` : ""}worth ${usd((balance / 1e8) * price)}` : "" }] : []),
-          ...waiting.map((tx) => moment(tx, net(tx), 0)),
+          ...waiting.map((tx) => moment(tx, 0)),
         ];
         const coins = utxos.map((u) => ({ ...u, age: u.status.confirmed ? nowS() - u.status.block_time : null })).sort((x, y) => (y.age ?? -1) - (x.age ?? -1));
         const amount = balance ? `${btc(balance)}\u00a0BTC` : "";
@@ -3811,7 +3769,7 @@
         // in green and what went out down in red from one line, as its timeline's dots are coloured. (What it moved, not what it
         // held: a large balance that grows by small payments would be a flat line.)
         const movedBars = () => {
-          const moved = mined.map(net);
+          const moved = mined.map((tx) => tx.value);
           // (In the square the transaction's flow is given: clear of Bitview's mark above, a margin each side and below.)
           // (The line sits where the most that came in and the most that went out share the height: all of it, for one only received.)
           const [left, right, top, bottom] = [48, 582, 120, 570], most = { in: Math.max(0, ...moved), out: -Math.min(0, ...moved) };
@@ -3911,7 +3869,8 @@
         return { kind: "missing" };
       }
       const isHeight = (r) => /^\d{1,7}$/.test(r);
-      const isMiss = (e) => e?.status === 404 || e?.status === 400;
+      // (An address no one has used answers too: a 404 there is a server without the route, while versions switch.)
+      const isMiss = (e) => (e?.status === 404 && state.view.kind !== "address") || e?.status === 400;
       const fail = (e) =>
         ($("view").innerHTML =
           isMiss(e)

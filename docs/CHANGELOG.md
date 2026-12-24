@@ -118,7 +118,7 @@ In short, since v2026.12.4:
 - `GET /api/address/{address}/txs/brief` gives an address's latest 50 transactions, usually in a few KB, the waiting ones
   first: each with its ID, block and time, and what it did to the balance. `look_alikes` lists the addresses in it that
   start and end like the one asked for, or like an address in another of the 50, as address poisoning makes them. Which of
-  two is genuine it can't tell. The Explorer's address page will be drawn from it.
+  two is genuine it can't tell. The Explorer's address page is drawn from it.
 - `GET /api/address/{address}/history` takes `order=oldest`: the first payments first, and `after_txid` then goes on to
   the newer ones. `order=oldest&limit=1` says in one call when an address was first paid; before, that meant walking
   back its whole history (681 pages of 100 for the genesis address). Payments not in a block yet come last, on the page
