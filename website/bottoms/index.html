@@ -34,6 +34,8 @@
     <meta name="twitter:card" content="summary_large_image" />
     <link rel="icon" type="image/svg+xml" href="/assets/favicon/favicon.svg" />
     <link rel="preload" href="/assets/fonts/Archivo.core.woff2" as="font" type="font/woff2" crossorigin />
+    <!-- (Lockdown Mode draws a variable font at its default, whatever weight and width are asked: there the page takes "Archivo Static", a file for each. Lockdown has no WebAssembly; a browser without it for another reason draws the statics as well.) -->
+    <script>if (!self.WebAssembly) document.documentElement.dataset.staticFonts = "";</script>
     <style>
       /* fallback fonts */
       /* Written by home.mjs from scripts/fallback-fonts.json: local faces given each web face's room while it loads, digits their own. */
@@ -507,6 +509,193 @@
         descent-override: 15.10%;
         line-gap-override: 0.00%;
       }
+      @font-face {
+        font-family: "Archivo Static Fallback";
+        src: local("ArialMT"), local("Arial");
+        font-weight: 400;
+        size-adjust: 98.53%;
+        ascent-override: 89.11%;
+        descent-override: 21.31%;
+        line-gap-override: 0.00%;
+      }
+      @font-face {
+        font-family: "Archivo Static Fallback";
+        src: local("ArialMT"), local("Arial");
+        font-weight: 400;
+        unicode-range: U+30-39;
+        size-adjust: 102.13%;
+        ascent-override: 85.97%;
+        descent-override: 20.56%;
+        line-gap-override: 0.00%;
+      }
+      @font-face {
+        font-family: "Archivo Static Fallback";
+        src: local("ArialMT"), local("Arial");
+        font-weight: 450;
+        size-adjust: 99.40%;
+        ascent-override: 88.33%;
+        descent-override: 21.13%;
+        line-gap-override: 0.00%;
+      }
+      @font-face {
+        font-family: "Archivo Static Fallback";
+        src: local("ArialMT"), local("Arial");
+        font-weight: 450;
+        unicode-range: U+30-39;
+        size-adjust: 102.67%;
+        ascent-override: 85.52%;
+        descent-override: 20.45%;
+        line-gap-override: 0.00%;
+      }
+      @font-face {
+        font-family: "Archivo Static Fallback";
+        src: local("ArialMT"), local("Arial");
+        font-weight: 500;
+        size-adjust: 100.29%;
+        ascent-override: 87.54%;
+        descent-override: 20.94%;
+        line-gap-override: 0.00%;
+      }
+      @font-face {
+        font-family: "Archivo Static Fallback";
+        src: local("ArialMT"), local("Arial");
+        font-weight: 500;
+        unicode-range: U+30-39;
+        size-adjust: 103.03%;
+        ascent-override: 85.22%;
+        descent-override: 20.38%;
+        line-gap-override: 0.00%;
+      }
+      @font-face {
+        font-family: "Archivo Static Fallback";
+        src: local("Arial-BoldMT"), local("Arial Bold");
+        font-weight: 600;
+        size-adjust: 94.87%;
+        ascent-override: 92.55%;
+        descent-override: 22.14%;
+        line-gap-override: 0.00%;
+      }
+      @font-face {
+        font-family: "Archivo Static Fallback";
+        src: local("Arial-BoldMT"), local("Arial Bold");
+        font-weight: 600;
+        unicode-range: U+30-39;
+        size-adjust: 104.11%;
+        ascent-override: 84.34%;
+        descent-override: 20.17%;
+        line-gap-override: 0.00%;
+      }
+      @font-face {
+        font-family: "Archivo Static Fallback";
+        src: local("Arial-BoldMT"), local("Arial Bold");
+        font-weight: 650;
+        size-adjust: 96.52%;
+        ascent-override: 90.97%;
+        descent-override: 21.76%;
+        line-gap-override: 0.00%;
+      }
+      @font-face {
+        font-family: "Archivo Static Fallback";
+        src: local("Arial-BoldMT"), local("Arial Bold");
+        font-weight: 650;
+        unicode-range: U+30-39;
+        size-adjust: 105.91%;
+        ascent-override: 82.90%;
+        descent-override: 19.83%;
+        line-gap-override: 0.00%;
+      }
+      @font-face {
+        font-family: "Archivo Static Fallback";
+        src: local("Arial-BoldMT"), local("Arial Bold");
+        font-weight: 700;
+        size-adjust: 98.15%;
+        ascent-override: 89.46%;
+        descent-override: 21.40%;
+        line-gap-override: 0.00%;
+      }
+      @font-face {
+        font-family: "Archivo Static Fallback";
+        src: local("Arial-BoldMT"), local("Arial Bold");
+        font-weight: 700;
+        unicode-range: U+30-39;
+        size-adjust: 107.52%;
+        ascent-override: 81.66%;
+        descent-override: 19.53%;
+        line-gap-override: 0.00%;
+      }
+      @font-face {
+        font-family: "Archivo Static Fallback";
+        src: local("TimesNewRomanPS-BoldMT"), local("Times New Roman Bold");
+        font-weight: 750;
+        font-stretch: 62%;
+        size-adjust: 62.74%;
+        ascent-override: 139.94%;
+        descent-override: 33.47%;
+        line-gap-override: 0.00%;
+      }
+      @font-face {
+        font-family: "Archivo Static Fallback";
+        src: local("TimesNewRomanPS-BoldMT"), local("Times New Roman Bold");
+        font-weight: 750;
+        font-stretch: 62%;
+        unicode-range: U+30-39;
+        size-adjust: 85.20%;
+        ascent-override: 103.05%;
+        descent-override: 24.65%;
+        line-gap-override: 0.00%;
+      }
+      @font-face {
+        font-family: "Archivo Static Fallback";
+        src: local("TimesNewRomanPS-BoldMT"), local("Times New Roman Bold");
+        font-weight: 800;
+        font-stretch: 62%;
+        size-adjust: 63.12%;
+        ascent-override: 139.10%;
+        descent-override: 33.27%;
+        line-gap-override: 0.00%;
+      }
+      @font-face {
+        font-family: "Archivo Static Fallback";
+        src: local("TimesNewRomanPS-BoldMT"), local("Times New Roman Bold");
+        font-weight: 800;
+        font-stretch: 62%;
+        unicode-range: U+30-39;
+        size-adjust: 85.80%;
+        ascent-override: 102.33%;
+        descent-override: 24.48%;
+        line-gap-override: 0.00%;
+      }
+      @font-face {
+        font-family: "Archivo Static Fallback";
+        src: local("Arial-BoldMT"), local("Arial Bold");
+        font-weight: 800;
+        font-stretch: 108%;
+        size-adjust: 111.21%;
+        ascent-override: 78.95%;
+        descent-override: 18.88%;
+        line-gap-override: 0.00%;
+      }
+      @font-face {
+        font-family: "Archivo Static Fallback";
+        src: local("Arial-BoldMT"), local("Arial Bold");
+        font-weight: 800;
+        font-stretch: 108%;
+        unicode-range: U+30-39;
+        size-adjust: 121.55%;
+        ascent-override: 72.23%;
+        descent-override: 17.28%;
+        line-gap-override: 0.00%;
+      }
+      @font-face {
+        font-family: "Archivo Static Fallback";
+        src: local("Verdana-Bold"), local("Verdana Bold");
+        font-weight: 900;
+        font-stretch: 118%;
+        size-adjust: 118.55%;
+        ascent-override: 74.06%;
+        descent-override: 17.71%;
+        line-gap-override: 0.00%;
+      }
       /* /fallback fonts */
       /* craft rules */
       /* Written into every page by home.mjs: headings balance their lines and text pretties its last, so no one-word last
@@ -563,6 +752,77 @@
         font-stretch: 118%;
         font-display: swap;
       }
+      /* The same face, a file each, for Lockdown Mode (the core file's default is 600 at width 100). Unused, none of these is fetched. */
+      @font-face {
+        font-family: "Archivo Static";
+        src: url("/assets/fonts/Archivo-400.bottoms.woff2") format("woff2");
+        font-weight: 400;
+        font-stretch: 100%;
+        font-display: swap;
+      }
+      @font-face {
+        font-family: "Archivo Static";
+        src: url("/assets/fonts/Archivo-450.bottoms.woff2") format("woff2");
+        font-weight: 450;
+        font-stretch: 100%;
+        font-display: swap;
+      }
+      @font-face {
+        font-family: "Archivo Static";
+        src: url("/assets/fonts/Archivo-500.bottoms.woff2") format("woff2");
+        font-weight: 500;
+        font-stretch: 100%;
+        font-display: swap;
+      }
+      @font-face {
+        font-family: "Archivo Static";
+        src: url("/assets/fonts/Archivo.core.woff2") format("woff2");
+        font-weight: 600;
+        font-stretch: 100%;
+        font-display: swap;
+      }
+      @font-face {
+        font-family: "Archivo Static";
+        src: url("/assets/fonts/Archivo-650.bottoms.woff2") format("woff2");
+        font-weight: 650;
+        font-stretch: 100%;
+        font-display: swap;
+      }
+      @font-face {
+        font-family: "Archivo Static";
+        src: url("/assets/fonts/Archivo-700.bottoms.woff2") format("woff2");
+        font-weight: 700;
+        font-stretch: 100%;
+        font-display: swap;
+      }
+      @font-face {
+        font-family: "Archivo Static";
+        src: url("/assets/fonts/Archivo-750-62.bottoms.woff2") format("woff2");
+        font-weight: 750;
+        font-stretch: 62%;
+        font-display: swap;
+      }
+      @font-face {
+        font-family: "Archivo Static";
+        src: url("/assets/fonts/Archivo-800-62.bottoms.woff2") format("woff2");
+        font-weight: 800;
+        font-stretch: 62%;
+        font-display: swap;
+      }
+      @font-face {
+        font-family: "Archivo Static";
+        src: url("/assets/fonts/Archivo-800-108.bottoms.woff2") format("woff2");
+        font-weight: 800;
+        font-stretch: 108%;
+        font-display: swap;
+      }
+      @font-face {
+        font-family: "Archivo Static";
+        src: url("/assets/fonts/Archivo-Black.bottoms.woff2") format("woff2");
+        font-weight: 900;
+        font-stretch: 118%;
+        font-display: swap;
+      }
 
       /* A results sheet, by day or by night: paper and ink, a black board, and three colours for the three lines at
          the top of the ranking. The chart reads its colours from here. */
@@ -594,6 +854,10 @@
         /* (A place's number on its colour.) */
         --on-mark: light-dark(#fff, #0f1113);
         --board: light-dark(#101114, #1a1d21);
+      }
+
+      :root[data-static-fonts] {
+        --sans: "Archivo Static", "Archivo Static Fallback", -apple-system, system-ui, sans-serif;
       }
 
       *,
@@ -2242,7 +2506,8 @@
       const onChart = { label: "See it on the chart", run: () => choice.view() };
       // ── The hero: the price, its bottoms, and the three closest lines ──
 
-      const FONT = "500 12px Archivo, -apple-system, system-ui, sans-serif";
+      const STATIC = "staticFonts" in document.documentElement.dataset;
+      const FONT = `500 12px ${STATIC ? '"Archivo Static"' : "Archivo"}, -apple-system, system-ui, sans-serif`;
       /** The chart, once the price is in (assets/lines/chart.js: the crowd, the views, the colours). @type {ReturnType<typeof heroChart> | null} */
       let hero = null;
       /** The three closest lines by place, then the one a reader chose, if it isn't one of them. @type {(Float64Array | undefined)[]} */
@@ -2306,6 +2571,8 @@
       function heroed() {
         const box = $("chart"), title = $("title");
         hero = heroChart(box, { close, shown: SHOWN, font: FONT, look: { top: 0, bottom: 0 }, crowd: () => crowd, spans: $("spans"), span: (v) => { const l = lows[Number(v)]; return { from: l.peak - 30, to: Math.min(l.low + 200, close.length - 1) }; }, drawn, tell });
+        // (The marks' bold is a file of its own there, not the one the chart waits for.)
+        if (STATIC) document.fonts.load(FONT.replace("500", "700")).then(() => hero?.drawn());
         const { chart, pane } = hero, fit = () => { const h = pane.height; if (h > 0) pane.setScale("right", { top: (title.getBoundingClientRect().bottom - box.getBoundingClientRect().top + 14) / h, bottom: 0.2 }), chart.invalidate(true); };
         // (Again when the title's own size changes: its sentence is longer once the ranking is in.)
         chart.onLayout(fit), new ResizeObserver(fit).observe(title);

@@ -126,6 +126,62 @@
     900.0
    ]
   },
+  "assets/fonts/Archivo-400.bottoms.woff2": {
+   "sha256": "681ab4ffbf52839f0db7d6d7a000f9a960ba85881bba3e6009a38cd78f065e14",
+   "weights": [
+    400,
+    400
+   ]
+  },
+  "assets/fonts/Archivo-450.bottoms.woff2": {
+   "sha256": "77743e2505ff1843dbb9374ce4bb97a9f3740d710bc50bd4446ddadfd197492e",
+   "weights": [
+    450,
+    450
+   ]
+  },
+  "assets/fonts/Archivo-500.bottoms.woff2": {
+   "sha256": "576cbf3ef1181de6516fd4d6227bbba62d718877802fc302c43ae9e4be9ca84c",
+   "weights": [
+    500,
+    500
+   ]
+  },
+  "assets/fonts/Archivo-650.bottoms.woff2": {
+   "sha256": "10fb7d1bb9468965aeef4762e371f02fcbfb68002788928a12f151b1d3f9c9b7",
+   "weights": [
+    650,
+    650
+   ]
+  },
+  "assets/fonts/Archivo-700.bottoms.woff2": {
+   "sha256": "e4b0155fa10d34a5dfc8ce128771c0da99c0e9fd659702c424d68742ef6bf230",
+   "weights": [
+    700,
+    700
+   ]
+  },
+  "assets/fonts/Archivo-750-62.bottoms.woff2": {
+   "sha256": "ce8ced7143e9355718407004ff2b163c56d25b95c01062ff3ad636e794ea17ba",
+   "weights": [
+    750,
+    750
+   ]
+  },
+  "assets/fonts/Archivo-800-62.bottoms.woff2": {
+   "sha256": "d3933c17b797d40b219c4713c7cb67c0197840be9a7c2e0aaafe6126db632268",
+   "weights": [
+    800,
+    800
+   ]
+  },
+  "assets/fonts/Archivo-800-108.bottoms.woff2": {
+   "sha256": "f03e583119a94cf9e6c14432a46a5b7eaebead68f29e2b4c5efd530abad18c3c",
+   "weights": [
+    800,
+    800
+   ]
+  },
   "assets/fonts/GeistMono.dev.woff2": {
    "sha256": "5f3d6ad60f29d6cb708414ec6887163d63bf197377ef5417d2483ff31ace6c3b",
    "weights": [
@@ -1277,6 +1333,225 @@
     }
    ]
   },
+  "assets/fonts/Archivo-400.bottoms.woff2 400 400 100 100 normal": {
+   "vertical": [
+    0.878,
+    0.21,
+    0.0
+   ],
+   "bands": [
+    {
+     "weight": [
+      400.0,
+      400.0
+     ],
+     "local": [
+      "ArialMT",
+      "Arial"
+     ],
+     "size": 0.98528,
+     "glyphs": {
+      "U+30-39": 1.0213
+     }
+    }
+   ]
+  },
+  "assets/fonts/Archivo-450.bottoms.woff2 450 450 100 100 normal": {
+   "vertical": [
+    0.878,
+    0.21,
+    0.0
+   ],
+   "bands": [
+    {
+     "weight": [
+      450.0,
+      450.0
+     ],
+     "local": [
+      "ArialMT",
+      "Arial"
+     ],
+     "size": 0.99401,
+     "glyphs": {
+      "U+30-39": 1.0267
+     }
+    }
+   ]
+  },
+  "assets/fonts/Archivo-500.bottoms.woff2 500 500 100 100 normal": {
+   "vertical": [
+    0.878,
+    0.21,
+    0.0
+   ],
+   "bands": [
+    {
+     "weight": [
+      500.0,
+      500.0
+     ],
+     "local": [
+      "ArialMT",
+      "Arial"
+     ],
+     "size": 1.00294,
+     "glyphs": {
+      "U+30-39": 1.03029
+     }
+    }
+   ]
+  },
+  "assets/fonts/Archivo.core.woff2 600 600 100 100 normal": {
+   "vertical": [
+    0.878,
+    0.21,
+    0.0
+   ],
+   "bands": [
+    {
+     "weight": [
+      600.0,
+      600.0
+     ],
+     "local": [
+      "Arial-BoldMT",
+      "Arial Bold"
+     ],
+     "size": 0.94869,
+     "glyphs": {
+      "U+30-39": 1.04108
+     }
+    }
+   ]
+  },
+  "assets/fonts/Archivo-650.bottoms.woff2 650 650 100 100 normal": {
+   "vertical": [
+    0.878,
+    0.21,
+    0.0
+   ],
+   "bands": [
+    {
+     "weight": [
+      650.0,
+      650.0
+     ],
+     "local": [
+      "Arial-BoldMT",
+      "Arial Bold"
+     ],
+     "size": 0.96519,
+     "glyphs": {
+      "U+30-39": 1.05906
+     }
+    }
+   ]
+  },
+  "assets/fonts/Archivo-700.bottoms.woff2 700 700 100 100 normal": {
+   "vertical": [
+    0.878,
+    0.21,
+    0.0
+   ],
+   "bands": [
+    {
+     "weight": [
+      700.0,
+      700.0
+     ],
+     "local": [
+      "Arial-BoldMT",
+      "Arial Bold"
+     ],
+     "size": 0.98145,
+     "glyphs": {
+      "U+30-39": 1.07524
+     }
+    }
+   ]
+  },
+  "assets/fonts/Archivo-750-62.bottoms.woff2 750 750 62 62 normal": {
+   "vertical": [
+    0.878,
+    0.21,
+    0.0
+   ],
+   "bands": [
+    {
+     "weight": [
+      750.0,
+      750.0
+     ],
+     "stretch": [
+      62.0,
+      62.0
+     ],
+     "local": [
+      "TimesNewRomanPS-BoldMT",
+      "Times New Roman Bold"
+     ],
+     "size": 0.6274,
+     "glyphs": {
+      "U+30-39": 0.852
+     }
+    }
+   ]
+  },
+  "assets/fonts/Archivo-800-62.bottoms.woff2 800 800 62 62 normal": {
+   "vertical": [
+    0.878,
+    0.21,
+    0.0
+   ],
+   "bands": [
+    {
+     "weight": [
+      800.0,
+      800.0
+     ],
+     "stretch": [
+      62.0,
+      62.0
+     ],
+     "local": [
+      "TimesNewRomanPS-BoldMT",
+      "Times New Roman Bold"
+     ],
+     "size": 0.63122,
+     "glyphs": {
+      "U+30-39": 0.858
+     }
+    }
+   ]
+  },
+  "assets/fonts/Archivo-800-108.bottoms.woff2 800 800 108 108 normal": {
+   "vertical": [
+    0.878,
+    0.21,
+    0.0
+   ],
+   "bands": [
+    {
+     "weight": [
+      800.0,
+      800.0
+     ],
+     "stretch": [
+      108.0,
+      108.0
+     ],
+     "local": [
+      "Arial-BoldMT",
+      "Arial Bold"
+     ],
+     "size": 1.11212,
+     "glyphs": {
+      "U+30-39": 1.21549
+     }
+    }
+   ]
+  },
   "assets/fonts/GeistMono.dev.woff2 100 900 100 100 normal": {
    "vertical": [
     1.005,
@@ -1892,6 +2167,16 @@
   "assets/fonts/Literata-Italic.blog.woff2 in assets/fonts/Literata-Italic.blog.woff2 assets/fonts/Literata.blog.woff2": "U+20-FF, U+2009, U+2012-2015, U+2018-201A, U+201C-201E, U+2022-2026, U+2212",
   "assets/fonts/Literata.blog.woff2 in assets/fonts/Literata-Italic.blog.woff2 assets/fonts/Literata.blog.woff2": "U+20-FF, U+2009, U+2012-2015, U+2018-201A, U+201C-201E, U+2022-2026, U+2212",
   "assets/fonts/Archivo.core.woff2 in assets/fonts/Archivo.core.woff2": "U+20-A0, U+B7, U+D7, U+2013-2014, U+2018-2019, U+201C-201D, U+2026, U+2192, U+2212",
+  "assets/fonts/Archivo-400.bottoms.woff2 in assets/fonts/Archivo-400.bottoms.woff2 assets/fonts/Archivo-450.bottoms.woff2 assets/fonts/Archivo-500.bottoms.woff2 assets/fonts/Archivo-650.bottoms.woff2 assets/fonts/Archivo-700.bottoms.woff2 assets/fonts/Archivo-750-62.bottoms.woff2 assets/fonts/Archivo-800-108.bottoms.woff2 assets/fonts/Archivo-800-62.bottoms.woff2 assets/fonts/Archivo-Black.bottoms.woff2 assets/fonts/Archivo.core.woff2": "U+20-A0, U+B7, U+D7, U+2013-2014, U+2018-2019, U+201C-201D, U+2026, U+2192, U+2212",
+  "assets/fonts/Archivo-450.bottoms.woff2 in assets/fonts/Archivo-400.bottoms.woff2 assets/fonts/Archivo-450.bottoms.woff2 assets/fonts/Archivo-500.bottoms.woff2 assets/fonts/Archivo-650.bottoms.woff2 assets/fonts/Archivo-700.bottoms.woff2 assets/fonts/Archivo-750-62.bottoms.woff2 assets/fonts/Archivo-800-108.bottoms.woff2 assets/fonts/Archivo-800-62.bottoms.woff2 assets/fonts/Archivo-Black.bottoms.woff2 assets/fonts/Archivo.core.woff2": "U+20-A0, U+B7, U+D7, U+2013-2014, U+2018-2019, U+201C-201D, U+2026, U+2192, U+2212",
+  "assets/fonts/Archivo-500.bottoms.woff2 in assets/fonts/Archivo-400.bottoms.woff2 assets/fonts/Archivo-450.bottoms.woff2 assets/fonts/Archivo-500.bottoms.woff2 assets/fonts/Archivo-650.bottoms.woff2 assets/fonts/Archivo-700.bottoms.woff2 assets/fonts/Archivo-750-62.bottoms.woff2 assets/fonts/Archivo-800-108.bottoms.woff2 assets/fonts/Archivo-800-62.bottoms.woff2 assets/fonts/Archivo-Black.bottoms.woff2 assets/fonts/Archivo.core.woff2": "U+20-A0, U+B7, U+D7, U+2013-2014, U+2018-2019, U+201C-201D, U+2026, U+2192, U+2212",
+  "assets/fonts/Archivo-650.bottoms.woff2 in assets/fonts/Archivo-400.bottoms.woff2 assets/fonts/Archivo-450.bottoms.woff2 assets/fonts/Archivo-500.bottoms.woff2 assets/fonts/Archivo-650.bottoms.woff2 assets/fonts/Archivo-700.bottoms.woff2 assets/fonts/Archivo-750-62.bottoms.woff2 assets/fonts/Archivo-800-108.bottoms.woff2 assets/fonts/Archivo-800-62.bottoms.woff2 assets/fonts/Archivo-Black.bottoms.woff2 assets/fonts/Archivo.core.woff2": "U+20-A0, U+B7, U+D7, U+2013-2014, U+2018-2019, U+201C-201D, U+2026, U+2192, U+2212",
+  "assets/fonts/Archivo-700.bottoms.woff2 in assets/fonts/Archivo-400.bottoms.woff2 assets/fonts/Archivo-450.bottoms.woff2 assets/fonts/Archivo-500.bottoms.woff2 assets/fonts/Archivo-650.bottoms.woff2 assets/fonts/Archivo-700.bottoms.woff2 assets/fonts/Archivo-750-62.bottoms.woff2 assets/fonts/Archivo-800-108.bottoms.woff2 assets/fonts/Archivo-800-62.bottoms.woff2 assets/fonts/Archivo-Black.bottoms.woff2 assets/fonts/Archivo.core.woff2": "U+20-A0, U+B7, U+D7, U+2013-2014, U+2018-2019, U+201C-201D, U+2026, U+2192, U+2212",
+  "assets/fonts/Archivo-750-62.bottoms.woff2 in assets/fonts/Archivo-400.bottoms.woff2 assets/fonts/Archivo-450.bottoms.woff2 assets/fonts/Archivo-500.bottoms.woff2 assets/fonts/Archivo-650.bottoms.woff2 assets/fonts/Archivo-700.bottoms.woff2 assets/fonts/Archivo-750-62.bottoms.woff2 assets/fonts/Archivo-800-108.bottoms.woff2 assets/fonts/Archivo-800-62.bottoms.woff2 assets/fonts/Archivo-Black.bottoms.woff2 assets/fonts/Archivo.core.woff2": "U+20-A0, U+B7, U+D7, U+2013-2014, U+2018-2019, U+201C-201D, U+2026, U+2192, U+2212",
+  "assets/fonts/Archivo-800-108.bottoms.woff2 in assets/fonts/Archivo-400.bottoms.woff2 assets/fonts/Archivo-450.bottoms.woff2 assets/fonts/Archivo-500.bottoms.woff2 assets/fonts/Archivo-650.bottoms.woff2 assets/fonts/Archivo-700.bottoms.woff2 assets/fonts/Archivo-750-62.bottoms.woff2 assets/fonts/Archivo-800-108.bottoms.woff2 assets/fonts/Archivo-800-62.bottoms.woff2 assets/fonts/Archivo-Black.bottoms.woff2 assets/fonts/Archivo.core.woff2": "U+20-A0, U+B7, U+D7, U+2013-2014, U+2018-2019, U+201C-201D, U+2026, U+2192, U+2212",
+  "assets/fonts/Archivo-800-62.bottoms.woff2 in assets/fonts/Archivo-400.bottoms.woff2 assets/fonts/Archivo-450.bottoms.woff2 assets/fonts/Archivo-500.bottoms.woff2 assets/fonts/Archivo-650.bottoms.woff2 assets/fonts/Archivo-700.bottoms.woff2 assets/fonts/Archivo-750-62.bottoms.woff2 assets/fonts/Archivo-800-108.bottoms.woff2 assets/fonts/Archivo-800-62.bottoms.woff2 assets/fonts/Archivo-Black.bottoms.woff2 assets/fonts/Archivo.core.woff2": "U+20-A0, U+B7, U+D7, U+2013-2014, U+2018-2019, U+201C-201D, U+2026, U+2192, U+2212",
+  "assets/fonts/Archivo-Black.bottoms.woff2 in assets/fonts/Archivo-400.bottoms.woff2 assets/fonts/Archivo-450.bottoms.woff2 assets/fonts/Archivo-500.bottoms.woff2 assets/fonts/Archivo-650.bottoms.woff2 assets/fonts/Archivo-700.bottoms.woff2 assets/fonts/Archivo-750-62.bottoms.woff2 assets/fonts/Archivo-800-108.bottoms.woff2 assets/fonts/Archivo-800-62.bottoms.woff2 assets/fonts/Archivo-Black.bottoms.woff2 assets/fonts/Archivo.core.woff2": "U+20-A0, U+B7, U+D7, U+2013-2014, U+2018-2019, U+201C-201D, U+2026, U+2212",
+  "assets/fonts/Archivo.core.woff2 in assets/fonts/Archivo-400.bottoms.woff2 assets/fonts/Archivo-450.bottoms.woff2 assets/fonts/Archivo-500.bottoms.woff2 assets/fonts/Archivo-650.bottoms.woff2 assets/fonts/Archivo-700.bottoms.woff2 assets/fonts/Archivo-750-62.bottoms.woff2 assets/fonts/Archivo-800-108.bottoms.woff2 assets/fonts/Archivo-800-62.bottoms.woff2 assets/fonts/Archivo-Black.bottoms.woff2 assets/fonts/Archivo.core.woff2": "U+20-A0, U+B7, U+D7, U+2013-2014, U+2018-2019, U+201C-201D, U+2026, U+2192, U+2212",
   "assets/fonts/GeistMono.dev.woff2 in assets/fonts/GeistMono.dev.woff2": "U+20-AC, U+AE-FF, U+102, U+131, U+152-153, U+2BC, U+2C6, U+2DA, U+2DC, U+300-301, U+303-304, U+308-309, U+323, U+2013-2014, U+2018-201A, U+201C-201E, U+2022, U+2026, U+2032-2033, U+2039-203A, U+20AC, U+2122, U+2191, U+2193, U+2212",
   "assets/fonts/Unbounded-600.exposed.woff2 in assets/fonts/Unbounded-600.exposed.woff2": "U+20-B4, U+B6-FF, U+102, U+131, U+152-153, U+2C6, U+2DA, U+2DC, U+300-323, U+2013-2014, U+2018-201A, U+201C-201E, U+2022-2026, U+2039-203A, U+2044, U+20AC, U+2122, U+2212-2215",
   "assets/fonts/Archivo.globe.woff2 in assets/fonts/Archivo.globe.woff2": "U+20-A0, U+B7, U+D7, U+2013-2014, U+2018-2019, U+201C-201D, U+2026, U+2192, U+2212",
