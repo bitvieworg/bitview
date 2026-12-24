@@ -171,7 +171,8 @@ fn validate_blocks(
     block_count: usize,
     pack: bool,
 ) -> Option<(Option<Vec<PackedPageBlock>>, u64, Option<u32>)> {
-    let mut packed = pack.then(|| Vec::with_capacity(block_count));
+    // Room for a 64th more: a full list takes twice its room at the next push, and leaves the old one's behind.
+    let mut packed = pack.then(|| Vec::with_capacity(block_count + block_count / 64));
     let mut expected_base = HEADER_OFFSET as u64;
     let mut last_raw_bytes = None;
     for block_index in 0..block_count {
