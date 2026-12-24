@@ -1144,8 +1144,9 @@ main.miners .panel {
   }
 }
 
-/* A low screen (the open Duo or a phone on its side): the same page with its cards and its spaces lower, so the bands start on the first screen. */
-@media (width >= 560px) and (height < 600px) {
+/* A low screen (the open Duo or a phone on its side): the same page with its cards and its spaces lower, so the bands start on the first screen.
+   (The Duo without Safari's bar is 620 high; a small laptop's window is under 660 too, and keeps its sizes.) */
+@media (width >= 560px) and (height < 600px), (width >= 560px) and (height < 660px) and (pointer: coarse) {
   .opening {
     margin-top: 0;
     .belt {

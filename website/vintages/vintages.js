@@ -54,7 +54,7 @@ const ask = () => { if (!asked) { asked = true; requestAnimationFrame(draw); } }
 /** A picture that fills a screen, over its two lines of words. @typedef {{ canvas: HTMLCanvasElement, c: CanvasRenderingContext2D, w: number, h: number, d: number, small: boolean, wide: boolean, air: number, sheet: Box }} Picture */
 /** @param {string} name @returns {Picture} */
 function measured(name) {
-  const canvas = /** @type {HTMLCanvasElement} */ ($(`${name} canvas`)), w = canvas.clientWidth, h = canvas.clientHeight, d = density(), small = h <= 420, wide = !small && w > h * 1.15;
+  const canvas = /** @type {HTMLCanvasElement} */ ($(`${name} canvas`)), w = canvas.clientWidth, h = canvas.clientHeight, d = density(), small = h <= 470, wide = !small && w > h * 1.15;
   // The same edges as everything under it, and the same split; the names stand inside their boxes' air, so the poster's boxes begin that much earlier
   const x = wide ? w * 0.34 : EDGE, long = w - x - EDGE, air = name === ".poster" ? Math.max(1, long * 0.005) : 0, top = CARD ? 100 : wide ? 64 : small ? 6 : name === ".poster" ? 112 : 56, foot = CARD ? 124 : wide ? 48 : $(`${name} .words`).offsetHeight + (small ? 14 : name === ".poster" ? 32 : 58);
   canvas.width = w * d; canvas.height = h * d;
@@ -64,7 +64,7 @@ function measured(name) {
 /** @type {import("./canvas.js").Room & { first: Picture, second: Picture, bands: ReturnType<typeof flow> }} */ let room = /** @type {any} */ (undefined);
 function measure() {
   const style = getComputedStyle(document.body), { backgroundColor: ground, color: ink } = style, quiet = (style.getPropertyValue("--quiet").match(/\d+/g) ?? []).map(Number), first = measured(".poster"), second = measured(".over-time");
-  room = { first, second, bands: flow(years, FIRST, now, second.sheet), ground, ink, quiet, beside: getComputedStyle($(".compare")).display === "grid" ? innerHeight - 62 : 0 };
+  room = { first, second, bands: flow(years, FIRST, now, second.sheet), ground, ink, quiet, screen: first.h, beside: getComputedStyle($(".compare")).display === "grid" ? first.h - 62 : 0 };
   still = null;
   if (told) letter($(".lettered"), `What became of ${told.year.year}`);
   document.querySelectorAll("main h2:not(.lettered, .unseen)").forEach((h2) => letter(/** @type {HTMLElement} */ (h2), h2.textContent ?? ""));

@@ -109,7 +109,7 @@ export function early({ left, theirs, satoshis, week }, { colour, millions, now,
   return {
     /** Draws only what changed. @param {number} t the page's date @param {import("./canvas.js").Room} on */
     draw(t, on) {
-      const size = [on.ground, inside.canvas.clientWidth, one.canvas.clientWidth, innerHeight, devicePixelRatio].join(), fresh = size !== drawn; room = on; drawn = size;
+      const size = [on.ground, inside.canvas.clientWidth, one.canvas.clientWidth, on.beside, devicePixelRatio].join(), fresh = size !== drawn; room = on; drawn = size;
       const seen = Math.max(clock(left[0].time), t); if (fresh || seen !== at) names(seen); at = seen; if (fresh) weeks();
     },
   };

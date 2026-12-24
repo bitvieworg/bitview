@@ -369,9 +369,10 @@
         display: none !important;
       }
 
+      /* (Without the height Safari's bar gives as it goes: nothing here changes size with it.) */
       html,
       body {
-        height: 100%;
+        height: 100svh;
       }
 
       html {
@@ -1239,6 +1240,11 @@
             -webkit-line-clamp: 2;
             -webkit-box-orient: vertical;
           }
+        }
+
+        /* (Here it's the page's end: always clear of a phone's home line, whose inset comes and goes with Safari's bar.) */
+        footer {
+          padding-bottom: 42px;
         }
 
         /* (A screen tall before the first lines, as the feed's column is on a wide screen: the footer stays under the

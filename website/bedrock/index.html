@@ -77,7 +77,7 @@
         display: block;
         width: min(100% - 2 * var(--word-side, 16px), 100vw - 2 * max(env(safe-area-inset-left), env(safe-area-inset-right)));
         height: auto;
-        margin: 48px auto calc(16px + env(safe-area-inset-bottom));
+        margin: 48px auto 50px;
         fill: var(--ink, currentColor);
       }
       html[data-drawing] .bitview-word {
@@ -378,8 +378,9 @@
         --display: "Bricolage Grotesque", "Bricolage Grotesque Fallback", var(--sans);
         --lead: clamp(17px, 1.6vw, 22px);
         --small: clamp(15px, 1.3vw, 17px);
-        /* The two choices, always in sight at the screen's foot: the first screen and the tallest pictures leave it its room. */
-        --bar: calc(54px + env(safe-area-inset-bottom));
+        /* The two choices, always in sight at the screen's foot: the first screen and the tallest pictures leave it its room.
+           (Without the phone's bottom inset, which comes and goes with Safari's bar: only the bar itself, fixed, takes that.) */
+        --bar: 54px;
         /* (Over the answer, and between its two parts: no more than it needs, so the chart has the rest of the first screen.) */
         --over: clamp(14px, 1.6vw, 24px);
         --gap: clamp(8px, 1vw, 14px);
@@ -390,6 +391,13 @@
         /* (A phone on its side puts its island in the side's inset, and the pictures run under it: words and buttons stay out.) */
         --edge: max(20px, env(safe-area-inset-left), env(safe-area-inset-right));
         --side: max(var(--edge), calc(50% - 560px));
+        /* What scrolls with the page keeps its place when Safari's bar goes or comes: on the open Duo the top inset changes
+           with it. From the home screen it's constant, and the clock needs its room. */
+        --clock: 0px;
+
+        @media (display-mode: standalone) {
+          --clock: env(safe-area-inset-top);
+        }
       }
 
       *,
@@ -402,7 +410,7 @@
         background: var(--water);
         -webkit-text-size-adjust: 100%;
         /* (What the browser scrolls to, a link's target, a focused control or a found word, stops above the choices' bar.) */
-        scroll-padding-bottom: var(--bar);
+        scroll-padding-bottom: calc(var(--bar) + env(safe-area-inset-bottom));
       }
 
       body {
@@ -482,8 +490,8 @@
         display: flex;
         align-items: center;
         justify-content: space-between;
-        height: calc(52px + env(safe-area-inset-top));
-        padding: env(safe-area-inset-top) max(12px, env(safe-area-inset-right)) 0 max(20px, env(safe-area-inset-left));
+        height: calc(52px + var(--clock));
+        padding: var(--clock) max(12px, env(safe-area-inset-right)) 0 max(20px, env(safe-area-inset-left));
         color: var(--over-water);
         pointer-events: none;
       }
@@ -543,7 +551,7 @@
 
       .title {
         position: absolute;
-        top: calc(48px + env(safe-area-inset-top));
+        top: calc(48px + var(--clock));
         left: var(--side);
         right: var(--edge);
         /* Over the chart's one layer (.chart), which comes after it in the page. */
@@ -1452,7 +1460,7 @@
 
       /* The two choices: a bar at the screen's foot. Over each switch, in plain words, what it changes. */
       body {
-        padding-bottom: var(--bar);
+        padding-bottom: calc(var(--bar) + 34px);
       }
 
       .choices {
@@ -1461,7 +1469,7 @@
         z-index: 5;
         display: flex;
         gap: 10px;
-        height: var(--bar);
+        height: calc(var(--bar) + env(safe-area-inset-bottom));
         padding: 4px max(12px, env(safe-area-inset-right)) calc(5px + env(safe-area-inset-bottom)) max(12px, env(safe-area-inset-left));
         border-top: 1px solid var(--line);
         background: var(--ground);
@@ -1549,7 +1557,7 @@
       /* With the width for it, each caption stands beside its switch. */
       @media (min-width: 700px) {
         :root {
-          --bar: calc(52px + env(safe-area-inset-bottom));
+          --bar: 52px;
         }
 
         .choices {
