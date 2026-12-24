@@ -55,28 +55,19 @@ where
     /// Visits `[from, to)` source chunk by source chunk with the aligned metadata, one bounded
     /// batch at a time. Each batch's metadata read completes before source chunks are borrowed:
     /// a source may hold a non-reentrant publication lock during its callback.
-    fn try_for_each_input<E>(
-        &self,
-        from: usize,
-        to: usize,
-        mut each: impl FnMut(usize, &[S], &[M]) -> Result<(), E>,
-    ) -> Result<(), E> {
+    fn for_each_input(&self, from: usize, to: usize, mut each: impl FnMut(usize, &[S], &[M])) {
         let mut metadata = Vec::new();
         for (at, end) in read_batches(from, to.min(self.len()), self.source.cursor_chunk_size()) {
             metadata.clear();
             self.metadata.read_into_at(at, end, &mut metadata);
-            let mut result = Ok(());
             let mut next = at;
             self.source
                 .for_each_chunk_at(at, at + metadata.len(), &mut |chunk_at, values| {
                     debug_assert_eq!(chunk_at, next, "LazyIndexedVec sources are dense");
                     next = chunk_at + values.len();
-                    if result.is_ok() {
-                        let offset = chunk_at - at;
-                        result = each(chunk_at, values, &metadata[offset..offset + values.len()]);
-                    }
+                    let offset = chunk_at - at;
+                    each(chunk_at, values, &metadata[offset..offset + values.len()]);
                 });
-            result?;
             debug_assert_eq!(
                 next,
                 at + metadata.len(),
@@ -86,14 +77,6 @@ where
                 break;
             }
         }
-        Ok(())
-    }
-
-    fn for_each_input(&self, from: usize, to: usize, mut each: impl FnMut(usize, &[S], &[M])) {
-        let Ok(()) = self.try_for_each_input(from, to, |at, source, metadata| {
-            each(at, source, metadata);
-            Ok::<_, !>(())
-        });
     }
 
     fn values<'a>(

@@ -16,20 +16,18 @@ where
     #[inline]
     fn read_into_at(&self, from: usize, to: usize, buf: &mut Vec<T>) {
         buf.reserve(to.min(self.len()).saturating_sub(from));
-        let Ok(()) = self.try_for_each_batch(from, to, |at, starts, batch| {
+        self.for_each_batch(from, to, |at, starts, batch| {
             buf.extend(Self::transformed_values(at, starts, batch));
-            Ok::<_, !>(())
         });
     }
 
     /// Lends each batch's values through one reused buffer.
     fn for_each_chunk_at(&self, from: usize, to: usize, f: &mut dyn FnMut(usize, &[T])) {
         let mut output = Vec::new();
-        let Ok(()) = self.try_for_each_batch(from, to, |at, starts, batch| {
+        self.for_each_batch(from, to, |at, starts, batch| {
             output.clear();
             output.extend(Self::transformed_values(at, starts, batch));
             f(at, &output);
-            Ok::<_, !>(())
         });
     }
 
