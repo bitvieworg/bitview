@@ -17,6 +17,7 @@
     <link rel="modulepreload" fetchpriority="low" href="/modules/bitview-charts/scale.js" />
     <link rel="modulepreload" fetchpriority="low" href="/modules/bitview-charts/line.js" />
     <link rel="modulepreload" fetchpriority="low" href="/modules/bitview-charts/shade.js" />
+    <link rel="modulepreload" fetchpriority="low" href="/modules/bitview-charts/dates.js" />
     <link rel="modulepreload" fetchpriority="low" href="/modules/bitview-motion/reduced.js" />
     <link rel="modulepreload" fetchpriority="low" href="/modules/bitview-charts/color.js" />
     <link rel="modulepreload" fetchpriority="low" href="/pendulum/market.js" />
@@ -2166,7 +2167,7 @@
               <h3 class="named" id="mood-named"></h3>
               <p class="where" id="mood-where"></p>
             </header>
-            <p class="lead held"><span id="mood-lead"></span><span aria-hidden="true">Its last run lasted 11&nbsp;months, to 30 May 2028, longer than 9 in 10 runs before it.</span></p>
+            <p class="lead held"><span id="mood-lead"></span><span aria-hidden="true">Its last run lasted 11&nbsp;months, to May 30, 2028, longer than 9 in 10 runs before it.</span></p>
             <figure>
               <ol class="hist" id="mood-hist" aria-hidden="true"></ol>
               <figcaption class="held"><span id="mood-hist-said"></span><span aria-hidden="true">999 Optimism runs by length in days&nbsp;· median run 29&nbsp;days</span></figcaption>
@@ -2275,9 +2276,10 @@
       import { Scale } from "/modules/bitview-charts/scale.js";
       import { Line } from "/modules/bitview-charts/line.js";
       import { Shade } from "/modules/bitview-charts/shade.js";
+      import { clock, local, monthYear } from "/modules/bitview-charts/dates.js";
       import { reduced } from "/modules/bitview-motion/reduced.js";
       import { legible, over } from "/modules/bitview-charts/color.js";
-      import { STATES, TRENDS, DAY, EPOCH, weight, SERIES, edgeIds, answers, readAll, compute, indexedFrom, runsOf, endedBy, shareOf, medianOf, tenths, spellsOf, cellWords, lengthWords, MONTHS, dateOf, dated } from "/pendulum/market.js";
+      import { STATES, TRENDS, DAY, EPOCH, weight, SERIES, edgeIds, answers, readAll, compute, indexedFrom, runsOf, endedBy, shareOf, medianOf, tenths, spellsOf, cellWords, lengthWords, dateOf, dated } from "/pendulum/market.js";
       import { paletteOf, withAlpha, noneLit, lighting, litKey, colorsOf, fadedPalette, colorAt, heroOf, FONTS, indexOf, INDEX_TICKS, coinsWords, buildCompass, fitCompass, compassParts, drawCompassDay } from "/pendulum/draw.js";
       /** @typedef {import("./market.js").Days} Days @typedef {import("./market.js").Answer} Answer @typedef {import("./market.js").Run} Run @typedef {import("./draw.js").Paint} Paint @typedef {import("./draw.js").Lit} Lit */
 
@@ -2685,7 +2687,6 @@
       }
       let readAt = 0, failing = false;
       let toldDay = -1, toldDays = /** @type {Days | null} */ (null), toldFailing = failing;
-      const clock = (/** @type {number} */ ms) => new Date(ms).toLocaleTimeString("en-GB", { hour: "2-digit", minute: "2-digit" });
       function tell(say = false) {
         if (!days) return;
         if (hovered === null && !Object.is(engine.crosshair.index, pinned ?? NaN)) engine.setCrosshair(pinned ?? NaN);
@@ -2701,7 +2702,7 @@
         give($("stage"), `var(--words-${state.id})`, "--words");
         if ($("hero-name").dataset.light !== String(s)) ($("hero-name").dataset.light = String(s)), sayLitAt($("hero-name"));
         // "As of" while the server isn't answering, so a reading that's stopped isn't taken for a live one.
-        const named = dayName(d, day), when = named === "Today" && failing ? `As of ${clock(readAt)}` : named;
+        const named = dayName(d, day), when = named === "Today" && failing ? `As of ${clock(local(readAt))}` : named;
         give($("day"), when);
         if (anew) {
           const most = (/** @type {Float64Array} */ values) => values.reduce((a, b) => (b > a ? b : a), 0);
@@ -3214,7 +3215,7 @@
       const BINS = [1, 2, 3, 5, 8, 15, 31];
       const binOf = (/** @type {number} */ n) => BINS.findLastIndex((from) => n >= from);
       $("mood-hist").innerHTML = BINS.map((from, b) => `<li><i></i>${b === BINS.length - 1 ? `${from}+` : BINS[b + 1] - 1 === from ? from : `${from}–${BINS[b + 1] - 1}`}</li>`).join("");
-      const monthOf = (/** @type {number} */ day) => { const d = dateOf(day); return `${MONTHS[d.getUTCMonth()]} ${d.getUTCFullYear()}`; };
+      const monthOf = (/** @type {number} */ day) => monthYear(dateOf(day));
       /** @type {number | null} */
       let moodPointed = null, moodPressed = null;
       function tellMood() {

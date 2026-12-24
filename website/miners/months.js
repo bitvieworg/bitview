@@ -3,9 +3,10 @@
 // took and its foot is the leader. Under it, the months a single pool came nearest to half.
 import { monthDate } from "./data.js";
 import { reach, word } from "./half.js";
-import { el, logo, monthYear, pct, poolHref, reading, reads, tint } from "./kit.js";
+import { monthYear } from "/modules/bitview-charts/dates.js";
+import { el, logo, pct, poolHref, reading, reads, tint } from "./kit.js";
 
-const long = new Intl.DateTimeFormat("en-US", { month: "long", year: "numeric", timeZone: "UTC" }), said = (/** @type {number} */ m) => long.format(monthDate(m));
+const said = (/** @type {number} */ m) => monthYear(monthDate(m), true);
 /** How high the drawing goes: a share no month's stack passes by much. */
 const TOP = 0.75;
 

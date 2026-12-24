@@ -26,6 +26,7 @@
 // (under 100) and what they moved over the past year, day by day (under 10,000).
 // (Modules named by their path from here, so scripts/home.mjs can import this file and read Who'd be first as the page does.)
 import { BitviewClientBase } from "../modules/bitview-client/core.js";
+import { dated, monthDay } from "../modules/bitview-charts/dates.js";
 import { share } from "../modules/bitcoin-amount/index.js";
 
 const client = new BitviewClientBase({ baseUrl: location.origin, memCache: false, browserCache: false });
@@ -487,7 +488,7 @@ const FROM = (Date.parse("2012-01-01") - Date.parse("2009-01-01")) / 864e5;
 /** The ISO day of `day1` index `i`. @param {number} i */
 const iso = (i) => new Date(Date.parse("2009-01-01") + i * 864e5).toISOString().slice(0, 10);
 
-/** Per day since 1 Jan 2012 (the last day so far): what woke from each year and what pay to key's spent outputs held;
+/** Per day since Jan 1, 2012 (the last day so far): what woke from each year and what pay to key's spent outputs held;
  * how many outputs those were over the past 30 days; each year's coins left now. */
 export async function days() {
   const totals = [...YEARS.map((y) => `vintage_${y}_transfer_volume`), "p2pk_transfer_volume"];
@@ -613,11 +614,8 @@ export const signed = (v, f = btc.format) => {
   const size = f(Math.abs(v));
   return `${/[1-9]/.test(size) ? (v > 0 ? "+" : "−") : ""}${size}`; // (none on one that rounds to 0)
 };
-const MONTHS = ["Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct", "Nov", "Dec"];
-/** An ISO day as "27 Nov". */
-export const dayMonth = (/** @type {string} */ iso) => `${+iso.slice(8, 10)} ${MONTHS[+iso.slice(5, 7) - 1]}`;
-/** An ISO day as "27 Nov 2026". */
-export const dated = (/** @type {string} */ iso) => `${dayMonth(iso)} ${iso.slice(0, 4)}`;
+/** Two ISO days as a span: "Dec 7–13", "Nov 30–Dec 6". */
+export const spanOf = (/** @type {string} */ a, /** @type {string} */ b) => (a === b ? monthDay(a) : `${monthDay(a)}–${a.slice(5, 7) === b.slice(5, 7) ? +b.slice(8, 10) : monthDay(b)}`);
 /** A weekly point's name: "Week of" its first day, or, for the week still running (dated by its latest day), that day "so far".
  * @param {string} iso @param {(iso: string) => string} [say] */
 export const weekOf = (iso, say = dated) => (running(iso) ? `${say(iso)}, so far` : `Week of ${say(iso)}`);

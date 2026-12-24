@@ -4,6 +4,7 @@ import { BitviewClientBase, _endpoint, dateToIndex, indexToDate } from "/modules
 import { Navigator, windowOn } from "/modules/bitview-charts/navigator.js";
 import { createChart, press, picture as chartPicture, Candles, Gradient, Levels, compact as libraryWords, lastIn, LINE_WIDTH, latestView, latestViewFrom } from "/modules/bitview-charts/index.js";
 import { barCorner as BAR_CORNER } from "/modules/bitview-charts/bar-style.js";
+import { clock, dated, local, monthDay, monthName, monthYear } from "/modules/bitview-charts/dates.js";
 import { holderColor, recencyColor, wheelColor } from "/studio/palette.js";
 import { hexToOklch, nameDistance, ofPalette, onCurve, pageInk, SWATCHES, TONE, warmLift, isColor } from "/studio/color.js";
 import { AGES, ALL_TIME, HOLDERS, capitalized, dimensionBand, holderName, isLeaf, isWindowKey, windowAdjective, windowMeaning, windowNamed, windowSaid, windowShort } from "/studio/words.js";
@@ -20,7 +21,7 @@ import { reduced as motionReduced, whenReduced } from "/modules/bitview-motion/r
 import { until, whenIdle, serial } from "/studio/timing.js";
 import { clamp, hashOf, lowerBound, uid, onScaleAll, meansOf } from "/studio/math.js";
 import {
-  ago, dollarsAndCents, format, FORMATS, grouped, humanize, humanizeKey, MONTHS, plural, showsTimes, toTheCent,
+  ago, dollarsAndCents, format, FORMATS, grouped, humanize, humanizeKey, plural, showsTimes, toTheCent,
   UNIT_NAMES, unitOf,
 } from "/studio/format.js";
 import { CHEVRON, dashGlyph, ICONS } from "/studio/icons.js";
@@ -457,16 +458,10 @@ function spanParts(from, to, index = shownIndex()) {
     const [first, last] = [String(a.getUTCFullYear()), String(b.getUTCFullYear())];
     return first === last ? [last] : [first, last];
   }
-  const year = (date) => `’${String(date.getUTCFullYear()).slice(2)}`;
-  const day = (date) => `${date.getUTCDate()} ${MONTHS[date.getUTCMonth()]}`;
-  const clock = (date) => `${String(date.getUTCHours()).padStart(2, "0")}:${String(date.getUTCMinutes()).padStart(2, "0")}`;
-  const sameYear = a.getUTCFullYear() === b.getUTCFullYear(), sameMonth = sameYear && a.getUTCMonth() === b.getUTCMonth();
-  if (showsTimes(from, to, fine)) return sameMonth && a.getUTCDate() === b.getUTCDate() ? [`${day(a)} ${clock(a)}`, clock(b)] : [`${day(a)} ${clock(a)}`, `${day(b)} ${clock(b)}`];
-  const month = (date) => MONTHS[date.getUTCMonth()];
-  if (index.startsWith("month")) return !sameYear ? [`${month(a)} ${year(a)}`, `${month(b)} ${year(b)}`] : sameMonth ? [`${month(b)} ${year(b)}`] : [month(a), `${month(b)} ${year(b)}`];
-  if (!sameYear) return [`${day(a)} ${year(a)}`, `${day(b)} ${year(b)}`];
-  if (sameMonth && a.getUTCDate() === b.getUTCDate()) return [`${day(b)} ${year(b)}`];
-  return [day(a), `${day(b)} ${year(b)}`];
+  const sameYear = a.getUTCFullYear() === b.getUTCFullYear(), sameMonth = sameYear && a.getUTCMonth() === b.getUTCMonth(), sameDay = sameMonth && a.getUTCDate() === b.getUTCDate();
+  if (showsTimes(from, to, fine)) return [`${monthDay(a)}, ${clock(a)}`, sameDay ? clock(b) : `${monthDay(b)}, ${clock(b)}`];
+  if (index.startsWith("month")) return sameMonth ? [monthYear(b)] : [(sameYear ? monthName : monthYear)(a), monthYear(b)];
+  return sameDay ? [dated(b)] : [(sameYear ? monthDay : dated)(a), dated(b)];
 }
 
 let EXAMPLE = "sma(A, 200d)";
@@ -7898,7 +7893,7 @@ function updateStatus() {
   const said = {
     status: lost ? '<span class="live-off">Offline</span>' : "",
     block: liveHeight ? liveFigure(ICONS.cube, "Block", grouped.format(liveHeight)) : "",
-    price: !lost && livePrice ? liveFigure(ICONS.dollar, "Price in dollars", toTheCent.format(livePrice)) : at ? liveFigure(ICONS.clock, "Last heard at", at.toLocaleTimeString("en-GB", { hour: "2-digit", minute: "2-digit" })) : "",
+    price: !lost && livePrice ? liveFigure(ICONS.dollar, "Price in dollars", toTheCent.format(livePrice)) : at ? liveFigure(ICONS.clock, "Last heard at", clock(local(at))) : "",
   };
   $("home-live").innerHTML = [said.status, said.block, said.price].filter(Boolean).join(" ");
   const block = liveHeight ? `Last block ${grouped.format(liveHeight)}${at ? `, ${ago(at.getTime())}` : ""}` : "";

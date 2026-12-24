@@ -163,7 +163,7 @@ const theme = (size) => {
   return { background: "var(--paper)", text: soft, grid: "transparent", font: `500 ${size}px Inter, sans-serif`, label: `500 ${size - 1}px Inter, sans-serif`, crosshair: soft, across: soft, cased: true, badge: ink, separator: "transparent", active: ink };
 };
 
-/** A year's point on a chart's timeline (1 January, UTC, in seconds). @param {number} year */
+/** A year's point on a chart's timeline (January 1, UTC, in seconds). @param {number} year */
 const yearTime = (year) => Date.UTC(year, 0, 1) / 1000;
 
 /** A slice asked: its kind ("" all), the first and last year last active, whether every balance is in it.

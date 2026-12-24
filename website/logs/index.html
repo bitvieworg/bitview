@@ -10,6 +10,7 @@
     <meta name="apple-mobile-web-app-capable" content="yes" />
     <!-- /launch -->
     <!-- modules -->
+    <link rel="modulepreload" fetchpriority="low" href="/modules/bitview-charts/dates.js" />
     <link rel="modulepreload" fetchpriority="low" href="/modules/bitview-client/core.js" />
     <!-- /modules -->
     <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
@@ -1540,6 +1541,7 @@
     <footer>Everything this server logs, every request with its status, method, path and time; never who made it. <a href="/api#tag/server/GET/api/server/logs"><code>GET /api/server/logs</code></a></footer>
 
     <script type="module">
+      import { dated, local } from "/modules/bitview-charts/dates.js";
       import { BitviewClientBase } from "/modules/bitview-client/core.js";
       // Reads stay on the server that answered: `after` and the line numbers are its own.
       const client = new BitviewClientBase({ baseUrl: location.origin, memCache: false, browserCache: false });
@@ -1563,10 +1565,7 @@
         const d = new Date(ms);
         return `${pad(d.getHours())}:${pad(d.getMinutes())}:${pad(d.getSeconds())}`;
       };
-      const moment = (ms) => {
-        const d = new Date(ms);
-        return `${d.getDate()} ${d.toLocaleString("en", { month: "short" })} ${d.getFullYear()}, ${clock(ms)}.${pad(d.getMilliseconds(), 3)}`;
-      };
+      const moment = (ms) => `${dated(local(ms))}, ${clock(ms)}.${pad(ms % 1000, 3)}`;
       const toMs = (d) => {
         const m = DURATION.exec(d ?? "");
         return m ? Number(m[1]) * MS[m[2]] : null;

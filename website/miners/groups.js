@@ -25,7 +25,7 @@ import { MEMBERS } from "./members.js";
 const STRATUM_WORK = { name: "stratum.work", href: "https://stratum.work/", before: "the jobs pools send their miners, as ", after: " records them" };
 const MAINNET_OBSERVER = { name: "mainnet.observer", href: "https://mainnet.observer/charts/mining-pools-antpool-and-friends/", before: "", after: ", for when the first pools joined AntPool's" };
 /** When the counts were taken: every block at heights 976,200 to 978,215. */
-const MEASURED = "17–30 November 2026";
+const MEASURED = "November 17–30, 2026";
 /** What is read and what is assumed of AntPool's group, as the server describes its count. (A builder is a pool on this page, so the several behind AntPool's blocks are "sources".) */
 export const ANTPOOL_TEMPLATES = "Some of the template sources behind AntPool's blocks also serve the pools counted with it. About half of those pools' blocks since April 2025 come from sources AntPool's don't use, as we read one byte of each coinbase. That AntPool writes the templates is assumed, as is who used them before June 2024, when the record of jobs begins.";
 /**

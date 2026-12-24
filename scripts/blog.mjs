@@ -57,7 +57,8 @@
 import { existsSync, readdirSync, readFileSync, rmSync, writeFileSync, mkdirSync } from "node:fs";
 import { dirname, join } from "node:path";
 import { fileURLToPath } from "node:url";
-import { CHANGES, FORMATS, ID, ISO_DAY, LINES, changeOf, dated, format, parseValueOf, sinceNow, written } from "../website/blog/format.js";
+import { CHANGES, FORMATS, ID, ISO_DAY, LINES, changeOf, format, parseValueOf, sinceNow, written } from "../website/blog/format.js";
+import { dated, monthDay, monthYear } from "../modules/bitview-charts/dates.js";
 import { NUMBER, xText } from "./post-format.mjs";
 import { withBlocks } from "./page-blocks.mjs";
 
@@ -112,8 +113,6 @@ const plain = (html) => {
 };
 /** Where HTML starts a tag (or a comment): a "<" before a letter, "/", "!" or "?"; any other "<" is text. */
 const TAG = /<[a-zA-Z/!?]/;
-/** "Dec 12, 2026", or "Dec 12" without its year. @param {string} date @param {boolean} [year] */
-const day1 = (date, year = true) => dated(Date.parse(`${date}T00:00:00Z`), year);
 /** A mark `elements` puts around the `i`th element it finds: before it (<), around its content ([ ]), after it (>). @param {number} i @param {string} at */
 const mark = (i, at) => `\uE000${i}${at}\uE000`;
 const MARKS = /\uE000\d+[<[\]>]\uE000/g;
@@ -170,7 +169,7 @@ function readUpdates(list, published, wrong) {
   }
   for (const [i, u] of updates.entries()) {
     if (!isDay(u.date) || u.date < published) wrong(`update "${u.date}" isn't a day, YYYY-MM-DD, on or after ${published}`);
-    else if (u.text !== day1(u.date, false)) wrong(`update ${u.date}'s <time> should read "${day1(u.date, false)}"`);
+    else if (u.text !== monthDay(u.date)) wrong(`update ${u.date}'s <time> should read "${monthDay(u.date)}"`);
     if (i && u.date > updates[i - 1].date) wrong(`updates aren't newest first (${u.date} after ${updates[i - 1].date})`);
     if (!u.note) wrong(`update ${u.date} says nothing`);
   }
@@ -248,7 +247,7 @@ function read(file) {
   if (!/^[a-z0-9-]+$/.test(slug)) wrong(`its name "${slug}" isn't an address (a-z, 0-9, -)`);
   if (elements(h1.inner, "*").list.length) wrong("its <h1> is its title: text alone");
   if (!isDay(published)) wrong(`published "${published}" isn't a day, YYYY-MM-DD`);
-  else if (time.inner !== day1(published)) wrong(`<time class="published"> should read "${day1(published)}"`);
+  else if (time.inner !== dated(published)) wrong(`<time class="published"> should read "${dated(published)}"`);
   const updates = list ? readUpdates(list, published, wrong) : [];
   // (Every number anywhere in it, title, summary and updates too, checked against the server later; its text as read.)
   const data = (/** @type {ElementRead} */ d) => ({ whole: d.whole, spec: d.attrs["value-of"] ?? "", fmt: d.attrs.format ?? "", text: unescape(d.inner) });
@@ -526,7 +525,7 @@ for (const f of readdirSync(join(REPO, "website/assets/cards/blog")).filter((f) 
   if (check) problems.push(`website/assets/cards/blog/${f}: no post's card: run bun scripts/blog.mjs`);
   else if (!only) (rmSync(join(REPO, "website/assets/cards/blog", f)), console.log(`website/assets/cards/blog/${f} deleted`));
 }
-const updateLine = (/** @type {{ date: string, note: string }} */ u, /** @type {number} */ i) => `<p class="update"${i ? "" : ' id="update"'}><time datetime="${u.date}">Updated ${day1(u.date, false)}</time>: ${escape(u.note)}</p>`;
+const updateLine = (/** @type {{ date: string, note: string }} */ u, /** @type {number} */ i) => `<p class="update"${i ? "" : ' id="update"'}><time datetime="${u.date}">Updated ${monthDay(u.date)}</time>: ${escape(u.note)}</p>`;
 /**
  * A post's lead, the one shape it opens on, on its page and on the index alike, in the order it's read: its title, its
  * since line (its figure, the value its lead chart claims on its day, as written, a number tied to its chart, named and
@@ -534,7 +533,7 @@ const updateLine = (/** @type {{ date: string, note: string }} */ u, /** @type {
  * @param {Post} p @param {string} title its heading, as HTML @param {string} [after] @param {string} [meta]
  */
 const leadOf = (p, title, after = "", meta = "") => {
-  const number = `<data value-of="${p.lead.id}@${p.published}" format="${p.lead.format}">${escape(p.lead.thenText)}</data>`, day = day1(p.published, false).replace(" ", "\u00a0");
+  const number = `<data value-of="${p.lead.id}@${p.published}" format="${p.lead.format}">${escape(p.lead.thenText)}</data>`, day = monthDay(p.published).replace(" ", "\u00a0");
   return `${title}${sinceLine(p, `${escape(p.lead.name)}: ${number} at the close of ${day}`)}${after}<p class="summary">${p.summary}</p>${figure(p.lead, "", { note: p.lead.note })}${meta}`;
 };
 
@@ -551,7 +550,7 @@ for (const p of posts) {
     else parts.at(-1)?.words.push(b.whole);
   }
   parts.at(-1)?.words.push(...p.updates.map(updateLine));
-  const meta = [`<time datetime="${p.published}">${day1(p.published)}</time>`, `${p.minutes} min`, ...(p.x ? [`<a href="${onX(p.x)}">On X</a>`] : []), ...(p.updates.length ? [`<a class="to-update" href="#update">Updated ${day1(p.updated, false)}</a>`] : [])].join(" · ");
+  const meta = [`<time datetime="${p.published}">${dated(p.published)}</time>`, `${p.minutes} min`, ...(p.x ? [`<a href="${onX(p.x)}">On X</a>`] : []), ...(p.updates.length ? [`<a class="to-update" href="#update">Updated ${monthDay(p.updated)}</a>`] : [])].join(" · ");
   put(path, `<!doctype html>
 <html lang="en" data-drawing>
   ${head({ title: p.title, description: p.short, url, type: "article", image: cardOf(p), alt: p.lead.label, post: p })}
@@ -590,7 +589,7 @@ ${parts.map((part) => `          <section class="part">${part.heading}${part.cha
     <link rel="stylesheet" href="/blog/style.css" />
   </head>
   <body>
-    <div class="x" data-date="${p.published}">${figure(p.lead, p.lead.claim, { from: false, note: p.lead.note }).replace("</figure>", `<p class="foot"><span>${day1(p.published)}</span><span class="brand"><img src="/assets/logo/logo.svg" alt="" />bitview.space</span></p></figure>`)}</div>
+    <div class="x" data-date="${p.published}">${figure(p.lead, p.lead.claim, { from: false, note: p.lead.note }).replace("</figure>", `<p class="foot"><span>${dated(p.published)}</span><span class="brand"><img src="/assets/logo/logo.svg" alt="" />bitview.space</span></p></figure>`)}</div>
     <script type="module">
       import { panel } from "/blog/blog.js";
       await panel();
@@ -603,9 +602,9 @@ ${parts.map((part) => `          <section class="part">${part.heading}${part.cha
 // ── The index: every post newest first, each by its lead, on one rule ──
 
 /** A post's entry: its date on the rule, then its lead, its title the link, its latest update under it. @param {Post} p */
-const entry = (p) => `<li id="${p.slug}" class="lead"><p class="meta"><time datetime="${p.published}">${day1(p.published, false)}</time></p>${leadOf(p, `<h2><a class="t" href="/blog/${p.slug}/">${escape(p.title)}</a></h2>`, p.updates.slice(0, 1).map(updateLine).join("").replace(' id="update"', ""))}</li>`;
+const entry = (p) => `<li id="${p.slug}" class="lead"><p class="meta"><time datetime="${p.published}">${monthDay(p.published)}</time></p>${leadOf(p, `<h2><a class="t" href="/blog/${p.slug}/">${escape(p.title)}</a></h2>`, p.updates.slice(0, 1).map(updateLine).join("").replace(' id="update"', ""))}</li>`;
 /** A month's divider, before its first entry: "December 2026". @param {string} month YYYY-MM */
-const monthEntry = (month) => `<li class="month"><time datetime="${month}">${new Date(`${month}-01T00:00:00Z`).toLocaleString("en", { month: "long", year: "numeric", timeZone: "UTC" })}</time></li>`;
+const monthEntry = (month) => `<li class="month"><time datetime="${month}">${monthYear(month, true)}</time></li>`;
 /** The index's entries in order, a month's divider wherever the month changes. */
 const stream = posts.flatMap((p, i) => {
   const month = p.published.slice(0, 7);

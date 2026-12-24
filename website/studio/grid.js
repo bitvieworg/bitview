@@ -25,6 +25,7 @@ import {
 } from "/studio/dom.js";
 import { inSlices, until, whenIdle } from "/studio/timing.js";
 import { clamp, hashOf, lowerBound, uid, onScale, onScaleAll } from "/studio/math.js";
+import { clock, monthDay, monthName, monthYear } from "/modules/bitview-charts/dates.js";
 import { format, grouped, plural, precise } from "/studio/format.js";
 import { ICONS } from "/studio/icons.js";
 import {
@@ -852,7 +853,7 @@ function dateTicks(/** @type {ArrayLike<number>} */ times, /** @type {number} */
   const step = Math.max(1, Math.ceil(all.length / 8));
   return all.filter((_, k) => k % step === 0).map((i) => {
     const date = new Date(times[i] * 1000);
-    const text = unit === "year" ? String(date.getUTCFullYear()) : unit === "hour" ? date.toLocaleTimeString("en", { hour: "numeric", minute: "2-digit", timeZone: "UTC" }) : date.toLocaleDateString("en", unit === "month" ? { month: "short", ...(date.getUTCMonth() === 0 ? { year: "numeric" } : {}), timeZone: "UTC" } : { month: "short", day: "numeric", timeZone: "UTC" });
+    const text = unit === "year" ? String(date.getUTCFullYear()) : unit === "hour" ? clock(date) : (unit === "day" ? monthDay : date.getUTCMonth() ? monthName : monthYear)(date);
     return { x: Math.round(((i - from) / span) * width * 10) / 10, text };
   });
 }

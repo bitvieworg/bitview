@@ -10,7 +10,8 @@ import {
 } from "/studio/app.js";
 import { $, all$, escapeHtml, isOpen } from "/studio/dom.js";
 import { inSlices } from "/studio/timing.js";
-import { monthYear, plural } from "/studio/format.js";
+import { monthYear } from "/modules/bitview-charts/dates.js";
+import { plural } from "/studio/format.js";
 import { ICONS } from "/studio/icons.js";
 import { gradable, HEAT_GRADIENTS, MODES, newPaneIn, OUTLINES, outlinable, paints, paneGradient, rowsUnfit, STACKS, summed } from "/studio/vocabulary.js";
 import { AVERAGES, INTERVAL_LABEL } from "/studio/intervals.js";
@@ -329,7 +330,7 @@ function removePane(id) {
 }
 
 function markersHtml() {
-  const on = Boolean(chart.halvings), years = `Next ≈ ${monthYear(nextHalvings(1)[0].time)}`;
+  const on = Boolean(chart.halvings), years = `Next ≈ ${monthYear(nextHalvings(1)[0].time * 1000)}`;
   const count = chart.drawings?.length ?? 0, drawn = !drawingsHidden;
   return `<section class="markers"><div class="markers-head"><span>Markers</span></div>
           <div class="layer-row marker-row ${on ? "" : "hidden"}">

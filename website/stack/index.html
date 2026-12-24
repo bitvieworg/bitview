@@ -11,6 +11,7 @@
     <!-- /launch -->
     <!-- modules -->
     <link rel="modulepreload" fetchpriority="low" href="/assets/read.js" />
+    <link rel="modulepreload" fetchpriority="low" href="/modules/bitview-charts/dates.js" />
     <!-- /modules -->
     <meta name="viewport" content="width=device-width, initial-scale=1" />
     <meta name="routes" content="listed" />
@@ -885,7 +886,7 @@
           transition: transform 160ms var(--ease-out);
 
           @media (min-width: 720px) {
-            width: 152px;
+            width: 164px;
           }
 
           &:active {
@@ -1077,7 +1078,7 @@
           container-type: inline-size;
         }
 
-        /* One line once the card holds the longest, "Buy $999,999 on 28 May 2026"; millions read "$1.2M". */
+        /* One line once the card holds the longest, "Buy $999,999 on May 28, 2026"; millions read "$1.2M". */
         .act {
           min-height: 2lh;
           margin: 12px 0 0;
@@ -1943,9 +1944,9 @@
     <script type="module">
       // @ts-check
       import { json } from "/assets/read.js";
+      import { dated as written, monthYear } from "/modules/bitview-charts/dates.js";
       const $ = (/** @type {string} */ id) => /** @type {HTMLElement} */ (document.getElementById(id));
       const DAY = 86_400_000, ORIGIN = Date.UTC(2009, 0, 1);
-      const MONTHS = ["Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct", "Nov", "Dec"];
       const SVG = "http://www.w3.org/2000/svg";
       addEventListener("pointerdown", () => (document.documentElement.dataset.pointer = ""), { capture: true });
       // A shortcut isn't using keys, as browsers' own rings have it.
@@ -1961,10 +1962,7 @@
       };
       const iso = (/** @type {number} */ day) => new Date(ORIGIN + day * DAY).toISOString().slice(0, 10);
       const dayOf = (/** @type {string} */ date) => Math.round((Date.parse(`${date}T00:00:00Z`) - ORIGIN) / DAY);
-      const dated = (/** @type {number} */ day) => {
-        const [y, m, d] = ymd(day);
-        return `${d} ${MONTHS[m]} ${y}`;
-      };
+      const dated = (/** @type {number} */ day) => written(ORIGIN + day * DAY);
       const monthOf = (/** @type {number} */ day) => {
         const [y, m] = ymd(day);
         return y * 12 + m;
@@ -3061,7 +3059,7 @@
         }
         const k = map.start + shown.s, d = shown.d + 1, picked = state.from === firstOf(k) && state.to === firstOf(k + d) - 1;
         const length = [Math.floor(d / 12) && `${Math.floor(d / 12)}y`, d % 12 && `${d % 12}m`].filter(Boolean).join(" ");
-        $("cell").innerHTML = `<strong>${MONTHS[k % 12]} ${Math.floor(k / 12)} for ${length}</strong>${result(measure().cells(map)[shown.s * map.rows + shown.d])}`
+        $("cell").innerHTML = `<strong>${monthYear(ORIGIN + firstOf(k) * DAY)} for ${length}</strong>${result(measure().cells(map)[shown.s * map.rows + shown.d])}`
           + (picked ? `<span>Your plan now. <a href="#calculator">See it ↑</a></span>` : `<span>${matchMedia("(hover: hover)").matches ? "Click" : "Tap"} to try it.</span>`);
       }
 
@@ -3167,10 +3165,8 @@
             : `Prices are this server's daily ones, from ${dated(first)}; the smart plan's series are unavailable.`;
           for (const id of ["calculator", "atlas"]) $(id).inert = false;
           const unusable = readAddress();
-          $("tops").append(...tops().map((day) => {
-            const [y, m] = ymd(day);
-            return Object.assign(document.createElement("option"), { value: String(day), textContent: `From ${MONTHS[m]} ’${String(y).slice(2)}`, title: `The top of ${dated(day)}, ${usd(price[day])}` });
-          }));
+          $("tops").append(...tops().map((day) =>
+            Object.assign(document.createElement("option"), { value: String(day), textContent: `From ${monthYear(ORIGIN + day * DAY)}`, title: `The top of ${dated(day)}, ${usd(price[day])}` })));
           shareButton.disabled = false;
           map = gridOf(state.every);
           paintGrid();

@@ -24,6 +24,7 @@
     <link rel="preload" href="/assets/fonts/SpaceGrotesk-400.rate.woff2" as="font" type="font/woff2" crossorigin />
     <!-- modules -->
     <link rel="modulepreload" fetchpriority="low" href="/rate/rate.js" />
+    <link rel="modulepreload" fetchpriority="low" href="/modules/bitview-charts/dates.js" />
     <link rel="modulepreload" fetchpriority="low" href="/modules/live-price/index.js" />
     <link rel="modulepreload" fetchpriority="low" href="/modules/bitcoin-amount/index.js" />
     <link rel="modulepreload" fetchpriority="low" href="/modules/bitview-motion/reduced.js" />
@@ -981,6 +982,7 @@
     </footer>
     <script type="module">
       import { Amounts, client, drawText, flip, typed, pressed, caretAt, fit, bare, dollars, EASE_IN_OUT, field } from "./rate.js";
+      import { clock, local } from "/modules/bitview-charts/dates.js";
       import { watchLivePrice } from "/modules/live-price/index.js";
       import { parts, written, faintEnds } from "/modules/bitcoin-amount/index.js";
       import { reduced } from "/modules/bitview-motion/reduced.js";
@@ -1069,7 +1071,7 @@
       let readAt = 0, missedSince = 0;
       const since = (/** @type {number} */ at) => {
         const s = Math.round((Date.now() - at) / 1000);
-        return s < 60 ? "a moment ago" : s < 3600 ? `${Math.floor(s / 60)} min ago` : `at ${new Date(at).toLocaleTimeString("en-US", { hour: "numeric", minute: "2-digit" })}`;
+        return s < 60 ? "a moment ago" : s < 3600 ? `${Math.floor(s / 60)} min ago` : `at ${clock(local(at))}`;
       };
       function drawLive() {
         const el = $("[data-live]");

@@ -64,8 +64,6 @@ const ago = (/** @type {number} */ seconds) => {
   const s = Math.max(0, Date.now() / 1000 - seconds);
   return s < 90 ? "just now" : s < 5970 ? `${Math.round(s / 60)} min ago` : s < 172800 ? `${Math.round(s / 3600)} h ago` : `${Math.round(s / 86400)} d ago`;
 };
-export const monthYear = (/** @type {Date} */ d) => d.toLocaleDateString("en-US", { month: "short", year: "numeric", timeZone: "UTC" });
-export const fullDate = (/** @type {Date} */ d) => d.toLocaleDateString("en-US", { day: "numeric", month: "short", year: "numeric", timeZone: "UTC" });
 export const plural = (/** @type {number} */ n, /** @type {string} */ one, many = `${one}s`) => `${grouped(n)} ${n === 1 ? one : many}`;
 export const NUMBER_WORDS = ["No", "One", "Two", "Three", "Four", "Five", "Six", "Seven", "Eight", "Nine", "Ten"];
 

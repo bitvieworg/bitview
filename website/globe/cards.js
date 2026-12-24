@@ -1,5 +1,6 @@
 // @ts-check
 // A country's card, or a pool's: its share, its pools, its years, and what its place rests on.
+import { monthDay } from "/modules/bitview-charts/dates.js";
 import { kindOf, lacquerOf, paint } from "./colours.js";
 import { FIRST, inside, nameOf, offGlobe, shareOf, unknownIn } from "./data.js";
 import { countryOf, POOLS } from "/assets/pools/places.js";
@@ -14,8 +15,7 @@ export const setCards = (/** @type {typeof known} */ from) => void (known = from
 const NAMED = 14;
 
 const site = (/** @type {string} */ url) => new URL(url.replace(/^https?:\/\/web\.archive\.org\/web\/[^/]+\//, "")).hostname.replace(/^www\./, "");
-const day = new Intl.DateTimeFormat("en-GB", { day: "numeric", month: "long", timeZone: "UTC" });
-const told = (/** @type {{ says: string, source: string, date: string } | undefined} */ fact, /** @type {string} */ none) => (fact ? `${fact.says}<small>Source: <a href="${escaped(fact.source)}" rel="noopener">${escaped(site(fact.source))}</a>, read ${day.format(new Date(fact.date))}.</small>` : none);
+const told = (/** @type {{ says: string, source: string, date: string } | undefined} */ fact, /** @type {string} */ none) => (fact ? `${fact.says}<small>Source: <a href="${escaped(fact.source)}" rel="noopener">${escaped(site(fact.source))}</a>, read ${monthDay(fact.date, true)}.</small>` : none);
 
 /** The years in the card's picture. */
 let charted = /** @type {number[]} */ ([]);

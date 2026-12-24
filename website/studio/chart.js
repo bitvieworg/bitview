@@ -20,10 +20,11 @@ import {
 } from "/studio/app.js";
 import { $, all$, closest, escapeHtml, keyText, focusKey, restoreFocus } from "/studio/dom.js";
 import { motionTime } from "/modules/bitview-motion/clock.js";
+import { dated, monthYear, timed } from "/modules/bitview-charts/dates.js";
 import { layer as canvasLayer } from "/modules/bitview-charts/layer.js";
 import { clamp, lowerBound } from "/studio/math.js";
 import {
-  amount, AXIS_CHARS, axisTicks, dateLabel, format, growth, MONTHS, precise, PRECISE, SI_UNITS, unitOf, WIDEST_VALUES,
+  amount, AXIS_CHARS, axisTicks, format, growth, precise, PRECISE, SI_UNITS, unitOf, WIDEST_VALUES,
 } from "/studio/format.js";
 import { ICONS } from "/studio/icons.js";
 import {
@@ -958,7 +959,7 @@ const noValues = (/** @type {string} */ id) => ((result) => (result?.values ? ""
 const shownIndex = () => displayed?.doc.index || chart?.index || "day1";
 const fineDrawn = () => FINE.has(shownIndex());
 /** @param {number} time @param {string} [index] */
-const pointLabel = (time, index = shownIndex()) => ((at) => (index.startsWith("year") ? String(at.getUTCFullYear()) : index.startsWith("month") ? `${MONTHS[at.getUTCMonth()]} ${at.getUTCFullYear()}` : dateLabel(time, FINE.has(index))))(new Date(time * 1000));
+const pointLabel = (time, index = shownIndex()) => (index.startsWith("year") ? String(new Date(time * 1000).getUTCFullYear()) : (index.startsWith("month") ? monthYear : FINE.has(index) ? timed : dated)(time * 1000));
 /** @type {Set<() => void>} */
 const drawnWaiters = new Set();
 let presetShown = true;
@@ -2604,7 +2605,7 @@ function sayValue(/** @type {Layer} */ layer, /** @type {{ at: number, rest: boo
 function chartFacts() {
   if (!resolved?.times.length) return "No data yet.";
   const point = { at: lastShown(), rest: true }, shown = shownDates();
-  const span = shown ? spanParts(Number(shown.from), Number(shown.to)).join(" to ").replace(/’(\d\d)/g, "20$1") : "";
+  const span = shown ? spanParts(Number(shown.from), Number(shown.to)).join(" to ") : "";
   const panes = chart.panes.map((pane, i) => {
     const layers = chart.layers.filter((layer) => layer.pane === pane.id && paints(layer));
     return layers.length ? capitalized(`${chart.panes.length > 1 ? `Pane ${i + 1}, ` : ""}${pane.stack === "percent" ? "100% stacked" : `${MODES[paneMode(pane)].name.toLowerCase()} scale`}: ${layers.map((layer) => `${viewName(chart, layer)} ${sayValue(layer, point)}`).join(", ")}`) : "";

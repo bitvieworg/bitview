@@ -5,7 +5,8 @@
 import { $ } from "/studio/dom.js";
 import { FINE } from "/studio/intervals.js";
 import { oklchToHex, hexToOklch } from "/studio/color.js";
-import { growth, amount, duration, precise, dateLabel } from "/studio/format.js";
+import { dated, timed } from "/modules/bitview-charts/dates.js";
+import { growth, amount, duration, precise } from "/studio/format.js";
 import { nearestFinite } from "/studio/formulas.js";
 import { layerById } from "/studio/looks.js";
 import { THROUGH, TEXT_SIZE, BOXES, POINTED } from "/studio/tools.js";
@@ -566,7 +567,7 @@ class Sketch {
   dateTags() {
     if (!this.fresh().shown.length) return NONE;
     if (this.timeTags) return this.timeTags;
-    return (this.timeTags = this.shown.flatMap(({ drawing, points }) => (drawing.kind === "vline" && tagged(drawing) ? [0] : told(drawing) && POINTED.has(drawing.kind) ? [0, points.length - 1] : []).map((i) => axisTag(points[i].x, dateLabel(Math.round(drawing.points[i][0]), FINE.has(shownIndex())), colorOfDrawing(drawing)))));
+    return (this.timeTags = this.shown.flatMap(({ drawing, points }) => (drawing.kind === "vline" && tagged(drawing) ? [0] : told(drawing) && POINTED.has(drawing.kind) ? [0, points.length - 1] : []).map((i) => axisTag(points[i].x, (FINE.has(shownIndex()) ? timed : dated)(Math.round(drawing.points[i][0]) * 1000), colorOfDrawing(drawing)))));
   }
   draw(context, size) {
     this.size = size;

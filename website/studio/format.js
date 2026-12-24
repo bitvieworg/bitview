@@ -211,12 +211,7 @@ function ago(time) {
   if (hours < 48) return `${hours}h ago`;
   return `${Math.round(hours / 24)}d ago`;
 }
-const MONTHS = ["Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct", "Nov", "Dec"];
 const showsTimes = (from, to, fine) => fine && to - from < 2 * 86400;
-const dateLabel = (/** @type {number} */ time, /** @type {boolean} */ fine) => {
-  const at = new Date(time * 1000), day = `${at.getUTCDate()} ${MONTHS[at.getUTCMonth()]} ${at.getUTCFullYear()}`;
-  return fine ? `${day}, ${String(at.getUTCHours()).padStart(2, "0")}:${String(at.getUTCMinutes()).padStart(2, "0")}` : day;
-};
 
 /** @type {[string, string][]} */
 const FORMATS = [
@@ -236,14 +231,9 @@ const UNIT_SIGNS = {
 // A ratio's × reads as a button that clears the field, so it's left out; a long unit would run under the number.
 const fieldUnit = (/** @type {string} */ unit) => ((sign) => (unit === "ratio" || sign.length > 6 ? "" : sign))(UNIT_SIGNS[/** @type {keyof typeof UNIT_SIGNS} */ (unit)] ?? "");
 const UNIT_NAMES = { ...Object.fromEntries(FORMATS.slice(1)), ratio: "Multiple" };
-const MONTH_NAMES = ["january", "february", "march", "april", "may", "june", "july", "august", "september", "october", "november", "december"];
-const monthYear = (/** @type {number} */ time, whole = false) => {
-  const at = new Date(time * 1000);
-  return `${whole ? capitalized(MONTH_NAMES[at.getUTCMonth()]) : MONTHS[at.getUTCMonth()]} ${at.getUTCFullYear()}`;
-};
 
 export {
-  ago, amount, AXIS_CHARS, axisLabel, axisTicks, dateLabel, dollarsAndCents, duration, fieldUnit, format, FORMATS,
-  grouped, growth, humanize, humanizeKey, MONTH_NAMES, MONTHS, monthYear, plural, PRECISE, precise, showsTimes,
+  ago, amount, AXIS_CHARS, axisLabel, axisTicks, dollarsAndCents, duration, fieldUnit, format, FORMATS,
+  grouped, growth, humanize, humanizeKey, plural, PRECISE, precise, showsTimes,
   SI_UNITS, toTheCent, UNIT_NAMES, unitOf, WIDEST_VALUES,
 };
