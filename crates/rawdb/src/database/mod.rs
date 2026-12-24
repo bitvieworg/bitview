@@ -83,6 +83,7 @@ impl Database {
                 // Without a matching marker, the file past the layout and its gaps may hold data
                 // from before opening (including after a rollback or a non-sparse copy).
                 reclaim_pending: AtomicBool::new(needs_punch),
+                removed_region: AtomicBool::new(false),
                 compacted_dirty: AtomicBool::new(false),
             });
             let background = Arc::new(DatabaseOwner {
@@ -176,7 +177,9 @@ impl Database {
     }
 
     /// Removes every region that has not been returned by [`Self::region`]
-    /// or [`Self::create_region_if_needed`] since this database was opened.
+    /// or [`Self::create_region_if_needed`] since this database was opened. Where that or anything
+    /// before it removed a region, its room goes back to the disk now: what is computed next may
+    /// need it. Otherwise the space to reclaim waits for a [`Self::compact`].
     pub fn retain_accessed_regions(&self) -> Result<()> {
         let layout = self.inner.layout.read();
         let regions_to_remove: Vec<_> = layout
@@ -193,9 +196,13 @@ impl Database {
         for region in regions_to_remove {
             region.remove()?;
         }
-        let _writes = self.inner.exclusive_mutation();
+        let writes = self.inner.exclusive_mutation();
         self.regions_mut().shrink_to_fit()?;
         self.inner.compacted_dirty.store(true, Ordering::Relaxed);
+        drop(writes);
+        if self.inner.removed_region.load(Ordering::Relaxed) {
+            self.compact()?;
+        }
         Ok(())
     }
 
@@ -265,6 +272,7 @@ impl Database {
         if r.is_ok() {
             self.write_compacted_stamp()?;
             self.inner.reclaim_pending.store(false, Ordering::Relaxed);
+            self.inner.removed_region.store(false, Ordering::Relaxed);
             self.inner.compacted_dirty.store(false, Ordering::Relaxed);
         }
         debug!("{}: compact in {:?}", self, i.elapsed());

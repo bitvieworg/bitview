@@ -462,6 +462,7 @@ impl Region {
         regions.check_removable(&self)?;
         layout.remove_region(&self);
         regions.remove(&self);
+        db.inner.removed_region.store(true, Ordering::Relaxed);
         db.mark_reclaim_pending();
         Ok(())
     }

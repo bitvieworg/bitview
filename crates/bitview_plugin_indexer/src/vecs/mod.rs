@@ -90,7 +90,6 @@ impl Vecs {
         };
 
         this.db.retain_accessed_regions()?;
-        this.db.compact()?;
 
         Ok(this)
     }

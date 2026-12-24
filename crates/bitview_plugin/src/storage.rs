@@ -125,7 +125,6 @@ impl PluginStorage {
 
     pub fn finalize_database(self, db: &Database) -> Result<()> {
         db.retain_accessed_regions()?;
-        db.compact()?;
         Ok(())
     }
 }

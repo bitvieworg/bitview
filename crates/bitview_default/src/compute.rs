@@ -640,6 +640,9 @@ impl ComputePluginSet for DefaultPlugins {
         // A pass that moved nothing would reimport the same plugins into the same failure: the
         // steady-state loop retries it every second.
         if self.index(context)? && far_behind {
+            // The compaction it scheduled goes with the reload, and the computing after it needs the room.
+            let _lock = context.exit().lock();
+            self.indexer.vecs().db().compact()?;
             return Ok(BootstrapAction::Reimport);
         }
         self.compute_dependents(context)?;
