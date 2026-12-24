@@ -7,7 +7,7 @@ use bitview_plugin::SeriesAlias;
 use bitview_traversable::{State, Traversable};
 use bitview_vecs::CachedSeries;
 use bitview_error::Result;
-use bitview_primitives::{Cents, Height, Sats, Version, choices};
+use bitview_primitives::{Cents, Height, Sats, Version, choices, notes};
 use vecdb::{ReadableCloneableVec, ReadableVec, Rw, StorageMode};
 
 use crate::{
@@ -62,8 +62,7 @@ pub struct Exposure<M: StorageMode = Rw> {
     /// transaction included (the change back from it). The two coinbase outputs BIP30 duplicates
     /// overwrote at heights 91,842 and 91,880 leave as a negative inflow, netted within their
     /// blocks.
-    /// Counted per address: a key made public by another address of the same key isn't counted;
-    /// the exposed supply that left out was 2,832 BTC (0.04% more exposed) at block 979,786.
+    #[traversable(note = notes::PER_ADDRESS)]
     #[traversable(
         wrap = "exposed",
         rename = "inflow",
@@ -73,8 +72,7 @@ pub struct Exposure<M: StorageMode = Rw> {
     /// Bitcoin left unspent at hashed addresses by the spends that exposed them: what an address
     /// holds after its first spending transaction's spends, that transaction's change apart (it is
     /// inflow). Inflow plus revealed minus outflow is each block's change in the exposed supply.
-    /// Counted per address: a key made public by another address of the same key isn't counted;
-    /// the exposed supply that left out was 2,832 BTC (0.04% more exposed) at block 979,786.
+    #[traversable(note = notes::PER_ADDRESS)]
     #[traversable(
         wrap = "exposed",
         rename = "revealed",
@@ -82,8 +80,7 @@ pub struct Exposure<M: StorageMode = Rw> {
     )]
     pub revealed: CumulativeValue<M>,
     /// Bitcoin spent in each block from addresses exposed before the spending transaction.
-    /// Counted per address: a key made public by another address of the same key isn't counted;
-    /// the exposed supply that left out was 2,832 BTC (0.04% more exposed) at block 979,786.
+    #[traversable(note = notes::PER_ADDRESS)]
     #[traversable(
         wrap = "exposed",
         rename = "outflow",
@@ -94,9 +91,7 @@ pub struct Exposure<M: StorageMode = Rw> {
     /// key or script was hidden before the spending transaction: spends that show it. With the
     /// exposed outflow, everything addresses spent. Spends of outputs that are no address, such as
     /// bare multisig, are in neither.
-    /// Counted per address: an address whose key another address of the same key made public
-    /// counts as hidden; the exposed supply that left out was 2,832 BTC (0.04% more exposed) at
-    /// block 979,786.
+    #[traversable(note = notes::PER_ADDRESS)]
     #[traversable(
         wrap = "hidden",
         rename = "outflow",
@@ -106,8 +101,7 @@ pub struct Exposure<M: StorageMode = Rw> {
     /// The bitcoin the largest exposed addresses hold, ranked by balance at the end of each block;
     /// the share is of the exposed address supply. Within the 3.7% balance bin a rank falls in, the
     /// addresses count at the bin's average.
-    /// Counted per address: a key made public by another address of the same key isn't counted;
-    /// that was 2,832 BTC (0.04% more exposed) at block 979,786.
+    #[traversable(note = notes::PER_ADDRESS)]
     #[traversable(
         wrap = "exposed",
         rename = "top",
@@ -117,8 +111,7 @@ pub struct Exposure<M: StorageMode = Rw> {
     /// The fewest exposed addresses that together hold at least half the exposed address supply:
     /// the largest first. Within the 3.7% balance bin the half falls in, the addresses count at
     /// the bin's average.
-    /// Counted per address: a key made public by another address of the same key isn't counted;
-    /// that was 2,832 BTC (0.04% more exposed) at block 979,786.
+    #[traversable(note = notes::PER_ADDRESS)]
     #[traversable(
         wrap = "exposed",
         rename = "half_address_count",
@@ -131,9 +124,7 @@ pub struct Exposure<M: StorageMode = Rw> {
     /// counts. A transaction that also spends from other addresses counts for the exposed inputs'
     /// share of its inputs' value. The rest of the outflow went to exposed addresses, to outputs
     /// that are no hashed address, and to fees.
-    /// Counted per address: an address whose key another address of the same key made public
-    /// counts as hidden; the exposed supply that left out was 2,832 BTC (0.04% more exposed) at
-    /// block 979,786.
+    #[traversable(note = notes::PER_ADDRESS)]
     #[traversable(
         wrap = "exposed",
         rename = "outflow_to_hidden_address",
@@ -145,9 +136,7 @@ pub struct Exposure<M: StorageMode = Rw> {
     /// chain alone: hashed addresses (P2PKH, P2SH, P2WPKH, P2WSH) that had not spent, in the paying
     /// transaction included. Change sent to a new address counts. A transaction that also spends
     /// other outputs counts for the pay-to-public-key inputs' share of its inputs' value.
-    /// Counted per address: an address whose key another address of the same key made public
-    /// counts as hidden; the exposed supply that left out was 2,832 BTC (0.04% more exposed) at
-    /// block 979,786.
+    #[traversable(note = notes::PER_ADDRESS)]
     #[traversable(
         wrap = "exposed",
         rename = "p2pk_outflow_to_hidden_address",

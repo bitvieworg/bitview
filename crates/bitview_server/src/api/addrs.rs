@@ -19,7 +19,7 @@ use bitview_api::{
     AddressBalances, AddressBreakdown, AddressExposed, AddressHashPrefixMatches, AddressHistory, AddressStats,
     AddressTxSummary, AddressValidation, ErrorCode, ExposedBalances, Format, HeightOrDate, RangeIndex, Utxo,
 };
-use bitview_primitives::{Address, Transaction, Txid, tag_hash};
+use bitview_primitives::{Address, Transaction, Txid, notes::PER_ADDRESS, tag_hash};
 use bitview_api::AddressOutputType;
 use http_body::Frame;
 use schemars::JsonSchema;
@@ -385,37 +385,33 @@ pub(super) fn add_routes(router: ApiRouter<AppState>) -> ApiRouter<AppState> {
             state.respond_built(&headers, state.chain(), |q| q.address_breakdown()).await
         },
         |op| op.id("get_address_breakdown").tag(tags::ADDRESSES).summary("Funded addresses by type, exposure, last signed year and balance")
-            .description("How many addresses hold bitcoin and how much they hold, split by address type, by whether their public \
+            .description(&format!("How many addresses hold bitcoin and how much they hold, split by address type, by whether their public \
                 key is exposed, by the year they last signed and by balance. It covers every address of the types below \
                 holding unspent outputs after the latest published block (pay-to-anchor ones are left out); each cell \
                 has its address count and the BTC they hold. Summed, the cells give the funded address count and the \
-                bitcoin addresses hold, overall or along any of these. Returns `{ height, hash, date, count, supply, \
-                edges, groups }`. `edges` are the balance bins' edges: bin `i` holds balances from `edges[i]` up to, not \
+                bitcoin addresses hold, overall or along any of these. Returns `{{ height, hash, date, count, supply, \
+                edges, groups }}`. `edges` are the balance bins' edges: bin `i` holds balances from `edges[i]` up to, not \
                 including, `edges[i + 1]`; bin 0 is a zero balance (only zero-value outputs held), the others cover 1 \
                 satoshi to the 21M BTC cap, 16 a decade: edges at 10^(k/16) satoshis rounded, each listed once, so every \
                 power of ten is one and the lowest bins are a satoshi or two wide. `groups` has one entry per type, \
-                exposure and year holding any address, `{ type, exposed, last_signed_year, count, supply, bins }`, its \
-                `bins` columns `{ bin, count, supply }` from the lowest balances. Types are p2pk (33- and 65-byte keys \
+                exposure and year holding any address, `{{ type, exposed, last_signed_year, count, supply, bins }}`, its \
+                `bins` columns `{{ bin, count, supply }}` from the lowest balances. Types are p2pk (33- and 65-byte keys \
                 together), p2pkh, p2sh, p2wpkh, p2wsh and p2tr. An address is exposed once the chain shows its public \
-                key: a pay-to-key or Taproot address from its funding, any other once it spent. Counted per address: a \
-                key made public by another address of the same key isn't counted; that was 2,832 BTC (0.04% more \
-                exposed) at block 979,786. The last-signed year is the UTC calendar year of the address's last spend, or \
-                of its first funding if it never spent: funding it more keeps the year, and an address emptied and \
-                funded again counts from that funding. Amounts are BTC.")
+                key: a pay-to-key or Taproot address from its funding, any other once it spent. {PER_ADDRESS} The \
+                last-signed year is the UTC calendar year of the address's last spend, or of its first funding if it never spent: funding it more keeps the year, and an address emptied and \
+                funded again counts from that funding. Amounts are BTC."))
             .json_response::<AddressBreakdown>().not_modified(),
     )).api_route("/api/address/exposed-balances", get_with(
         async |headers: HeaderMap, _: Empty, RequestState(state): RequestState| {
             state.respond_built(&headers, state.chain(), |q| q.exposed_balances()).await
         },
         |op| op.id("get_exposed_balances").tag(tags::ADDRESSES).summary("Exposed addresses by balance")
-            .description("How many addresses with a public key visible on the chain hold bitcoin, and how much, by balance. These \
+            .description(&format!("How many addresses with a public key visible on the chain hold bitcoin, and how much, by balance. These \
                 are the pay-to-key and Taproot addresses, and any address once it spent, that hold more than zero after \
-                the latest published block. Returns `{ height, hash, date, count, supply, bins }` where `bins` is \
-                columns, `{ min, max, count, supply }`, one entry per balance bin holding any, from the lowest balances: \
+                the latest published block. Returns `{{ height, hash, date, count, supply, bins }}` where `bins` is \
+                columns, `{{ min, max, count, supply }}`, one entry per balance bin holding any, from the lowest balances: \
                 each bin holds balances from `min` up to, not including, `max`, 1/64 of a decade (3.7%) wide, its edges \
-                10^(i/64) satoshis rounded, from 1 satoshi to the 21M BTC cap. Amounts are BTC. Counted per address: a \
-                key made public by another address of the same key isn't counted; that was 2,832 BTC (0.04% more \
-                exposed) at block 979,786.")
+                10^(i/64) satoshis rounded, from 1 satoshi to the 21M BTC cap. Amounts are BTC. {PER_ADDRESS}"))
             .json_response::<ExposedBalances>().not_modified(),
     )).api_route("/api/address/hash-prefix/{address_type}/{prefix}", get_with(
         async |headers: HeaderMap, Path(path): Path<AddressHashPrefixParam>, _: Empty, RequestState(state): RequestState| {

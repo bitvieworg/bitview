@@ -3,7 +3,7 @@ use bitview_cohort::{AddressTypeId, Vintage};
 use bitview_distribution::families::{CountWithDeltas, Supply};
 use bitview_plugin::Retired;
 use bitview_plugin_mappings::Vecs as MappingsVecs;
-use bitview_primitives::{Count, Index, PartsPerMillion32};
+use bitview_primitives::{Count, Index, PartsPerMillion32, notes};
 use bitview_traversable::{AtLastBlock, RunningTotal, State, Traversable, Whole};
 use bitview_vecs::{
     CachedSeries, CumulativeSource, DayVec, LazyFlow, LazyIndexedVec, LazyPerBlock,
@@ -122,8 +122,7 @@ pub struct AddressVecs<M: StorageMode = Rw> {
     /// Addresses whose public key or spending script has appeared on-chain. P2PK
     /// and P2TR are exposed when funded; hashed script types become exposed when
     /// spent.
-    /// Counted per address: a key made public by another address of the same key isn't counted;
-    /// that was 2,832 BTC (0.04% more exposed) at block 979,786.
+    #[traversable(note = notes::PER_ADDRESS)]
     #[traversable(choice, lead = leads::EXPOSED_ADDRESSES)]
     #[traversable(group = Exposed)]
     pub exposed: ReuseVecs<M>,
@@ -133,8 +132,7 @@ pub struct AddressVecs<M: StorageMode = Rw> {
     /// keeps its year, so a year's supply falls only when its holders sign again or rises by
     /// payments to them. Years are UTC calendar years of the block's monotonic time; the share is
     /// of the exposed supply.
-    /// Counted per address: a key made public by another address of the same key isn't counted;
-    /// that was 2,832 BTC (0.04% more exposed) at block 979,786.
+    #[traversable(note = notes::PER_ADDRESS)]
     #[traversable(wrap = "exposed", lead = "Exposed bitcoin, by last signature: what exposed addresses hold, by the year they last signed. The year here is")]
     #[traversable(group = Exposed)]
     pub last_signed: Box<Vintage<PredicateSupply<M>>>,

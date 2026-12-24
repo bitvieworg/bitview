@@ -47,6 +47,7 @@ mod lengths;
 mod macros;
 mod mempool_entry_info;
 mod merkle;
+pub mod notes;
 mod ohlc;
 mod op_return_kind;
 mod outpoint;

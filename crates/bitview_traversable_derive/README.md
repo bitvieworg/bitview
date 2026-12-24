@@ -23,6 +23,8 @@ Field attributes:
   Catalog's button has for the field's `lead`. Series that differ by them alone are one figure with a choice. A bare
   `choice` takes them from how the `lead` opens, where that also names a figure ("Realized price: ..").
 - `opens = field`, beside the struct's `choice`, is the one a figure opens on where it has nothing for them all together.
+- `note = notes::PER_ADDRESS` adds a sentence several fields share after the field's doc comment, in the
+  description of every series under it.
 - `accumulation = Flow | Level | Cumulative` sets how every series under
   the field combines over time (`Accumulation`); the innermost declaration
   wins, and a series with none is a level.

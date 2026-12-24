@@ -109,7 +109,7 @@ async function notes(breakdown) {
   const served = (what, part) => part.catch((/** @type {Error} */ error) => (console.error(error), `${what} didn't load: ${error.message}.`));
   await Promise.all([
     served("The counting rule", description("exposed_address_supply").then((described) => {
-      const said = /Counted per address:.*?at block [\d,]+\./.exec(described);
+      const said = /Counted per address\b.*?at block [\d,]+\./.exec(described);
       if (!said) throw new Error("the description of exposed_address_supply no longer states it");
       return said[0];
     })).then((rule) => say("rule", rule)),

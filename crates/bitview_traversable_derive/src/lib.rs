@@ -32,6 +32,9 @@ struct FieldModel<'a> {
     family: Option<Expr>,
     /// Whether a figure opens on the field, of its family (`Family::opens`).
     opens: bool,
+    /// The constant holding a sentence several fields share, after the field's doc comment in the
+    /// description of every series under it.
+    note: Option<Expr>,
     /// The accumulation of every series under the field, unless one nearer them declares its own.
     accumulation: Option<Ident>,
     /// How the blocks of every series under the field make a period: a `PeriodWord`.
@@ -217,6 +220,7 @@ fn parse_field(index: usize, field: &Field) -> Result<FieldModel<'_>> {
         choice: None,
         family: None,
         opens: false,
+        note: None,
         accumulation: None,
         period: None,
         unit: None,
@@ -278,6 +282,13 @@ fn parse_field(index: usize, field: &Field) -> Result<FieldModel<'_>> {
             Meta::NameValue(name_value) if name_value.path.is_ident("choice") => {
                 set_once(&mut model.choice, declared_text(&name_value.value)?, &name_value.path)?;
             }
+            Meta::NameValue(name_value) if name_value.path.is_ident("note") => {
+                let value = ungrouped(&name_value.value);
+                if !matches!(value, Expr::Path(_)) {
+                    return Err(Error::new_spanned(value, "expected a constant"));
+                }
+                set_once(&mut model.note, value.clone(), &name_value.path)?;
+            }
             Meta::NameValue(name_value) if name_value.path.is_ident("client") => {
                 let Expr::Lit(ExprLit {
                     lit: Lit::Str(value),
@@ -312,7 +323,7 @@ fn parse_field(index: usize, field: &Field) -> Result<FieldModel<'_>> {
             _ => {
                 return Err(Error::new_spanned(
                     meta,
-                    "expected `skip`, `flatten`, `hidden`, `priced`, `priced = false`, `rename = \"..\"`, `wrap = \"..\"`, `client = \"..\"`, `lead = \"..\"` or a constant, `choice`, `choice = \"..\"` or a constant, `unit = \"..\"`, `window = Days(30)`, `window = Chain`, `window = None`, `statistic = Median`, `statistic = None`, `sheet = Sheet`, `group = Group`, `twin`, `period = Word` or `accumulation = Variant`",
+                    "expected `skip`, `flatten`, `hidden`, `priced`, `priced = false`, `rename = \"..\"`, `wrap = \"..\"`, `client = \"..\"`, `lead = \"..\"` or a constant, `note = CONSTANT`, `choice`, `choice = \"..\"` or a constant, `unit = \"..\"`, `window = Days(30)`, `window = Chain`, `window = None`, `statistic = Median`, `statistic = None`, `sheet = Sheet`, `group = Group`, `twin`, `period = Word` or `accumulation = Variant`",
                 ));
             }
         }
@@ -446,7 +457,7 @@ fn starts_block(text: &str) -> bool {
 }
 
 /// `collect` with the field's metadata fragments on the path, its lead's, its doc comment's,
-/// its period word's, its accumulation's, its unit's, its window's, its statistic's,
+/// its note's, its period word's, its accumulation's, its unit's, its window's, its statistic's,
 /// whether it's priced and its place in the Catalog (the sheet first: a group is on it), as long
 /// as it runs.
 fn with_metadata_fragments(field: &FieldModel, collect: ProcMacro2TokenStream) -> ProcMacro2TokenStream {
@@ -462,6 +473,7 @@ fn with_metadata_fragments(field: &FieldModel, collect: ProcMacro2TokenStream) -
     let fragments = opens
         .into_iter()
         .chain(field.description.as_deref().map(|detail| quote! { ::bitview_traversable::Fragment::Detail(#detail) }))
+        .chain(field.note.as_ref().map(|note| quote! { ::bitview_traversable::Fragment::Detail(#note) }))
         .map(|fragment| quote! { ::bitview_traversable::MetadataFragment::Description(#fragment) })
         .chain(field.period.as_ref().map(|word| {
             quote! {
