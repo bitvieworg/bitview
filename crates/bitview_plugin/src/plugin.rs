@@ -32,7 +32,7 @@ pub trait Plugin: PluginData + Any + Send + Sync {
         Vec::new()
     }
 
-    /// The released ids and periods that no longer answer, with what does (see [`Retired`]).
+    /// The series that no longer answer over a longer period, with what does (see [`Retired`]).
     fn retired(&self) -> Vec<Retired> {
         Vec::new()
     }

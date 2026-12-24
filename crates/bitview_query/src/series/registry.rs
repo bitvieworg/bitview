@@ -136,9 +136,8 @@ impl<'a> SeriesRegistry<'a> {
         });
 
         let mut registry = Self::finish_build(builder, catalog, metadata, also, aliases, former_series);
-        // (A plugin's own words stand over the record's.)
-        let own = registry.retired_answers(&retired);
-        registry.retired.extend(own);
+        let periods = registry.retired_answers(&retired);
+        registry.retired.extend(periods);
         registry
     }
 
@@ -417,7 +416,7 @@ impl<'a> SeriesRegistry<'a> {
         }
     }
 
-    /// Each retired id's answer, checked: what it says to ask for instead is served.
+    /// What each series without periods answers for one, checked: what it says to ask for instead is served.
     fn retired_answers(&self, retired: &[Retired]) -> FxHashMap<Box<str>, Box<str>> {
         let mut answers = FxHashMap::default();
         for entry in retired {

@@ -22,44 +22,22 @@ use vecdb::{
 use super::{BlockActivityCounts, MemberState, ReuseState, YearSats};
 use crate::days::KINDS;
 
-/// The sums of the blocks' counts of different addresses, served until they were seen to count an
-/// address once for every block it was in; and the periods of the kinds without a day's own count.
+/// The periods of the kinds without a day's own count.
 pub fn retired() -> Vec<Retired> {
     let types = AddressTypeId::ALL.iter().map(|id| format!("{}_", id.key()));
-    let kinds = [
-        ("sending", true),
-        ("receiving", true),
-        ("bidirectional", true),
-        ("active", true),
-        ("reactivated", false),
-        ("active_reused", false),
-        ("active_respent", false),
-        ("active_exposed", false),
-    ];
     std::iter::once(String::new())
         .chain(types)
-        .flat_map(|prefix| kinds.map(|(kind, by_day)| (format!("{prefix}{kind}_address_count"), by_day)))
-        .flat_map(|(count, by_day)| {
-            let average = |window| ("the average per block", format!("{count}_avg_{window}"), Index::Day1);
-            let day = by_day.then(|| ("the day's different addresses", count.clone(), Index::Day1));
-            let sums = [
-                ("cumulative", "24h"),
-                ("sum_24h", "24h"),
-                ("sum_1w", "1w"),
-                ("sum_1m", "1m"),
-                ("sum_1y", "1y"),
-            ]
-            .map(|(suffix, window)| Retired {
-                name: format!("{count}_{suffix}"),
-                what: "is gone: it added up the blocks' counts, so an address used in three blocks counted three times",
-                instead: day.clone().into_iter().chain([average(window)]).collect(),
-            });
-            let periods = (!by_day).then(|| Retired {
-                name: count.clone(),
-                what: "is by block only: added up over a longer period, an address used in three blocks would count three times",
-                instead: vec![average("24h"), ("each block's own", count.clone(), Index::Height)],
-            });
-            sums.into_iter().chain(periods).collect::<Vec<_>>()
+        .flat_map(|prefix| {
+            ["reactivated", "active_reused", "active_respent", "active_exposed"]
+                .map(|kind| format!("{prefix}{kind}_address_count"))
+        })
+        .map(|count| Retired {
+            what: "is by block only: added up over a longer period, an address used in three blocks would count three times",
+            instead: vec![
+                ("the average per block", format!("{count}_avg_24h"), Index::Day1),
+                ("each block's own", count.clone(), Index::Height),
+            ],
+            name: count,
         })
         .collect()
 }
