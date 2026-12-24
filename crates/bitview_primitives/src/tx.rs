@@ -1,6 +1,8 @@
 use bitcoin::{
-    Script, Transaction as BitcoinTransaction, TxIn as BitcoinTxIn, TxOut as BitcoinTxOut, Witness,
-    OutPoint, absolute::LockTime, consensus::{Encodable, encode::VarInt}, constants::WITNESS_SCALE_FACTOR,
+    OutPoint, Script, Witness,
+    absolute::LockTime,
+    consensus::{Encodable, encode::VarInt},
+    constants::WITNESS_SCALE_FACTOR,
     transaction::Version,
 };
 #[cfg(feature = "schemars")]
@@ -175,18 +177,5 @@ fn count_sigops_with_witness_program(witness: &Witness, witness_program: &Script
             .map_or(0, |script| SigOpCount::of(script).accurate)
     } else {
         0
-    }
-}
-
-/// Lossless: the canonical `bitcoin::Transaction`.
-impl From<&Transaction> for BitcoinTransaction {
-    #[inline]
-    fn from(tx: &Transaction) -> Self {
-        Self {
-            version: tx.version.into(),
-            lock_time: tx.lock_time.into(),
-            input: tx.input.iter().map(BitcoinTxIn::from).collect(),
-            output: tx.output.iter().map(BitcoinTxOut::from).collect(),
-        }
     }
 }

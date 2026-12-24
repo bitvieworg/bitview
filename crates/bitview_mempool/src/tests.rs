@@ -524,7 +524,7 @@ fn graveyard_outlives_a_restart() {
             sequence: 0xffff_fffd,
         }];
         tx.output = vec![TxOut::from((script.clone(), Sats::from(4_000u64)))];
-        let raw = bitcoin::Transaction::from(&tx);
+        let raw: bitcoin::Transaction = bitcoin::consensus::deserialize(&tx.encode_bytes()).unwrap();
         tx.txid = Txid::from(raw.compute_txid());
         tx.total_size = raw.total_size();
         tx.weight = Weight::from(raw.weight());
