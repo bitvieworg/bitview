@@ -238,13 +238,6 @@ fn parse_field(index: usize, field: &Field) -> Result<FieldModel<'_>> {
                 };
                 set_once(&mut model.client, declared_client(value)?, &name_value.path)?;
             }
-            Meta::NameValue(name_value) if name_value.path.is_ident("lead") => {
-                let value = ungrouped(&name_value.value);
-                if !matches!(value, Expr::Path(_) | Expr::Lit(ExprLit { lit: Lit::Str(_), .. })) {
-                    return Err(Error::new_spanned(value, "expected a string or a constant"));
-                }
-                set_once(&mut model.lead, value.clone(), &name_value.path)?;
-            }
             Meta::NameValue(name_value)
                 if name_value.path.is_ident("rename")
                     || name_value.path.is_ident("wrap")
