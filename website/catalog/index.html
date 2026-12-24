@@ -1385,7 +1385,7 @@
         display: none;
       }
 
-      @media (max-width: 739px), (max-height: 519px) {
+      @media (max-width: 739px), (max-height: 660px) {
         /* (By the smallest viewport, so Safari's toolbar coming and going doesn't resize it.) */
         :root {
           --plot-height: clamp(140px, 100svh - 230px, 240px);
@@ -1507,7 +1507,7 @@
         }
       }
 
-      @media (max-height: 519px) {
+      @media (max-height: 660px) {
         .series {
           padding-top: 8px;
         }
@@ -1878,7 +1878,7 @@
       });
 
       const main = $("main");
-      const narrow = matchMedia("(max-width: 739px), (max-height: 519px)");
+      const narrow = matchMedia("(max-width: 739px), (max-height: 660px)");
       const page = /** @type {HTMLElement} */ (document.scrollingElement);
       /** @type {Map<string, number>} */
       const scrolled = new Map();
