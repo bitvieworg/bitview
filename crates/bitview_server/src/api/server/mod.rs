@@ -45,7 +45,7 @@ pub(super) fn add_routes(router: ApiRouter<AppState>) -> ApiRouter<AppState> {
             Ok(response)
         },
         |op| op.id("get_health").tag(tags::SERVER).summary("Health check")
-            .description("Whether the server is up, with its version, its uptime, how many requests it answered since it started, and how far its data is behind the chain. That last part is the answer of `GET /api/server/sync`. No request asks the Bitcoin node. `status` says the server answers, whatever `blocks_behind` is and whether its node answers: `node_silent_since` says that. While a block is being processed it reads the last published state; an empty index answers 503 `state_updating` at once. Answers are not cached.")
+            .description("Whether the server is up, with its version, its uptime, how many requests it answered since it started, and how far its data is behind the chain. That last part is the answer of `GET /api/server/sync`. No request asks the Bitcoin node. `status` says the server answers, whatever `blocks_behind` is, whether its node answers (`node_silent_since`) and whether that node has lost its connections (`node_alone_since`). While a block is being processed it reads the last published state; an empty index answers 503 `state_updating` at once. Answers are not cached.")
             .json_response::<Health>(),
     )).api_route("/version", get_with(
         version,
@@ -58,9 +58,10 @@ pub(super) fn add_routes(router: ApiRouter<AppState>) -> ApiRouter<AppState> {
             // computed_height and blocks_behind derive from these heights;
             // last_indexed_at derives from the Unix timestamp.
             let tag = format!(
-                "sync-{}-{}-{}{}",
+                "sync-{}-{}-{}{}-{}",
                 sync.indexed_height, sync.tip_height, *sync.last_indexed_at_unix,
                 sync.node_silent_since.as_deref().unwrap_or_default(),
+                sync.node_alone_since.as_deref().unwrap_or_default(),
             );
             Ok(state.respond_now(&headers, Answer::json(tag, move |_| Ok(sync))))
         },
@@ -68,7 +69,8 @@ pub(super) fn add_routes(router: ApiRouter<AppState>) -> ApiRouter<AppState> {
             .description("How far the server's data is behind the Bitcoin chain: the last block it has indexed and the last one \
                 its node has seen. The server follows its node's tip by itself, and no request asks the node. The two \
                 heights differ while a new block is being indexed; the answer is one snapshot. \
-                `node_silent_since` says since when the node answers nothing, null while it answers.")
+                `node_silent_since` says since when the node answers nothing, null while it answers. `node_alone_since` \
+                says since when it has been connected to no other node, so blocks may be missing from both heights.")
             .json_response::<SyncStatus>().not_modified(),
     )).api_route("/api/server/logs", get_with(
         logs::get,

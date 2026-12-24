@@ -371,6 +371,11 @@ impl Client {
         self.0.silent_since()
     }
 
+    /// How many other nodes the node is connected to, in or out.
+    pub fn get_connection_count(&self) -> Result<u32> {
+        self.0.call_with_retry("getconnectioncount", &NO_ARGS)
+    }
+
     /// Whether the node deletes old block files.
     pub fn is_pruned(&self) -> Result<bool> {
         Ok(self.get_blockchain_info()?.pruned)

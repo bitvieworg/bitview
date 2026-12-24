@@ -20,7 +20,7 @@ use bitview_mempool::ReadOnlyMempool;
 use bitview_mempool::ReadOnlyState;
 use bitview_reader::Reader;
 use bitview_rpc::Client;
-use bitview_primitives::{BlockHash, Height, TxOut, Txid, Vout};
+use bitview_primitives::{BlockHash, Height, Timestamp, TxOut, Txid, Vout};
 use vecdb::{ReadOnlyClone, Ro};
 
 use crate::{
@@ -45,6 +45,8 @@ pub(crate) struct QueryInner<'a> {
     node_height: AtomicU32,
     /// The bytes of the node's block files, recorded with the height.
     node_blocks_bytes: AtomicU64,
+    /// When the daemon first found the node without a connection, in Unix seconds; 0 while it has one.
+    node_alone_since: AtomicU32,
     /// The bytes Bitview's own data takes on disk as the daemon last measured them; 0 until then.
     data_bytes: AtomicU64,
     #[cfg(feature = "full-api")]
@@ -103,6 +105,7 @@ impl Query {
                 plugins,
                 node_height: AtomicU32::new(0),
                 node_blocks_bytes: AtomicU64::new(0),
+                node_alone_since: AtomicU32::new(0),
                 data_bytes: AtomicU64::new(0),
                 #[cfg(feature = "full-api")]
                 mempool: _mempool,
@@ -152,6 +155,18 @@ impl Query {
     pub fn set_node_tip(&self, height: Height, blocks_bytes: u64) {
         self.0.node_height.store(*height, Ordering::Relaxed);
         self.0.node_blocks_bytes.store(blocks_bytes, Ordering::Relaxed);
+    }
+
+    /// Records whether the node is without any connection to another node, for
+    /// [`Query::sync_status`]: the time is kept from the first call that says so.
+    pub fn set_node_alone(&self, alone: bool) {
+        let since = &self.0.node_alone_since;
+        if !alone {
+            since.store(0, Ordering::Relaxed);
+        } else if since.load(Ordering::Relaxed) == 0 {
+            // (One writer, the daemon.)
+            since.store(*Timestamp::now(), Ordering::Relaxed);
+        }
     }
 
     /// Whether the node has blocks past the first `blocks`, as last recorded ([`Query::set_node_tip`]).
@@ -207,6 +222,7 @@ impl Query {
         let blocks_behind = Height::from(tip_height.saturating_sub(*indexed_height));
         let last_indexed_at_unix = guard.tip_timestamp();
         drop(guard);
+        let alone_since = self.0.node_alone_since.load(Ordering::Relaxed);
 
         Ok(SyncStatus {
             indexed_height,
@@ -214,6 +230,7 @@ impl Query {
             tip_height,
             blocks_behind,
             node_silent_since: self.client().silent_since().map(|since| since.to_iso8601()),
+            node_alone_since: (alone_since != 0).then(|| Timestamp::new(alone_since).to_iso8601()),
             last_indexed_at: last_indexed_at_unix.to_iso8601(),
             last_indexed_at_unix,
         })

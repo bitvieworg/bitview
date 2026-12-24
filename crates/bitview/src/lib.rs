@@ -324,7 +324,23 @@ where
     let mut capture = None;
     // Whether the node has had every block it knew of: what it lacks at the start comes in one update once it has it.
     let mut caught_up = false;
+    // Whether the node lets the server ask how many others it is connected to.
+    let mut counts = true;
     loop {
+        // Every pass, about a second apart: a node that lost its network has no new tip to tell of. On its own, as
+        // `rpcwhitelist` refuses a whole batch for one method it lacks.
+        if counts {
+            let count = client.get_connection_count();
+            counts = count.is_ok();
+            query.sync(|q| q.set_node_alone(matches!(count, Ok(0))));
+            if let Err(error) = count {
+                info!(
+                    "Bitcoin Core refused getconnectioncount, so Bitview can't say if it loses its connections: add \
+                     the call to rpcwhitelist if you set one"
+                );
+                debug!("getconnectioncount: {error}");
+            }
+        }
         if !caught_up {
             record_node(&client, &query)?;
             caught_up = client.check_synced().is_ok();
