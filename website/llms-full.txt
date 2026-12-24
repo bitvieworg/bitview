@@ -1623,7 +1623,7 @@ Returns: JSON `BlindbitUtxo[]`
 - `expectedFees`: `Sats | null` (required) — Base fees of this server's expected block, excluding coinbase.
 - `expectedWeight`: `Weight | null` (required) — Raw transaction weight of the expected block, excluding header and coinbase reserve.
 - `similarity`: `number | null` (required) — Matched expected weight plus actual coinbase weight, divided by expected plus coinbase.
-- `price`: `Dollars | null` (required) — USD price at block height
+- `price`: `Dollars | null` (required) — USD price at block height, null before the first price (block 74,641, August 2010)
 
 ### `BlockFeeRatesEntry`
 
@@ -1654,7 +1654,7 @@ Returns: JSON `BlindbitUtxo[]`
 - `avgHeight`: `Height` (required) — Average block height in this bucket
 - `timestamp`: `Timestamp` (required) — Average block timestamp in this bucket
 - `avgFees`: `Sats` (required) — Mean fees per block in this bucket, rounded half up (sats)
-- `USD`: `Dollars | null` (required) — Mean BTC/USD spot price over the bucket's blocks (the price, not the fees in USD)
+- `USD`: `Dollars | null` (required) — Mean BTC/USD spot price over the bucket's blocks (the price, not the fees in USD); null before the first price (block 74,641, August 2010)
 
 ### `BlockHash`
 
@@ -1719,7 +1719,7 @@ Returns: JSON `BlindbitUtxo[]`
 - `avgHeight`: `Height` (required) — Average block height in this bucket
 - `timestamp`: `Timestamp` (required) — Average block timestamp in this bucket
 - `avgRewards`: `Sats` (required) — Mean coinbase reward (subsidy + fees) per block in this bucket, rounded half up (sats)
-- `USD`: `Dollars | null` (required) — Mean BTC/USD spot price over the bucket's blocks (the price, not the rewards in USD)
+- `USD`: `Dollars | null` (required) — Mean BTC/USD spot price over the bucket's blocks (the price, not the rewards in USD); null before the first price (block 74,641, August 2010)
 
 ### `BlockSizeEntry`
 

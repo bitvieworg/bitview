@@ -2,6 +2,7 @@ use std::ops::{Add, Div};
 
 use bitview_api::TimePeriod;
 use bitview_primitives::{Cents, Dollars, Height, Timestamp};
+use bitview_vecs::price_of;
 use vecdb::{ReadableVec, VecIndex, VecValue};
 
 use super::start_height;
@@ -212,17 +213,16 @@ impl BlockWindow {
         &self,
         prices: &impl ReadableVec<Height, Cents>,
     ) -> Result<Vec<Option<Dollars>>> {
-        let sums = self.fold(prices, Some(0u128), |sum, prices| {
-            *sum = prices.iter().fold(*sum, |sum, price| {
-                sum.zip(price.finite_inner())
-                    .map(|(sum, cents)| sum + u128::from(cents))
-            });
+        let sums = self.fold(prices, (0u128, 0u128), |(sum, count), prices| {
+            for cents in prices.iter().filter_map(|&cents| price_of(cents)) {
+                *sum += cents.as_u128();
+                *count += 1;
+            }
         })?;
         Ok(sums
             .into_iter()
-            .zip(&self.buckets)
-            .map(|(sum, bucket)| {
-                sum.map(|sum| Dollars::from(Cents::from(round_half_up(sum, bucket.count.into()))))
+            .map(|(sum, count)| {
+                (count > 0).then(|| Dollars::from(Cents::from(round_half_up(sum, count))))
             })
             .collect())
     }

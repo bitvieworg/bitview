@@ -107,47 +107,64 @@ const _I5: &[Index] = &[
     Index::DifficultyEpoch,
 ];
 const _I6: &[Index] = &[
+    Index::Minute10,
+    Index::Minute30,
+    Index::Hour1,
+    Index::Hour4,
+    Index::Hour12,
+    Index::Day1,
+    Index::Day3,
+    Index::Week1,
+    Index::Month1,
+    Index::Month3,
+    Index::Month6,
+    Index::Year1,
+    Index::Year10,
+    Index::HalvingEpoch,
+    Index::DifficultyEpoch,
+];
+const _I7: &[Index] = &[
     Index::Day1,
     Index::Week1,
     Index::Month1,
     Index::Year1,
     Index::Height,
 ];
-const _I7: &[Index] = &[Index::Day1, Index::Height];
-const _I8: &[Index] = &[Index::Minute10];
-const _I9: &[Index] = &[Index::Minute30];
-const _I10: &[Index] = &[Index::Hour1];
-const _I11: &[Index] = &[Index::Hour4];
-const _I12: &[Index] = &[Index::Hour12];
-const _I13: &[Index] = &[Index::Day1];
-const _I14: &[Index] = &[Index::Day3];
-const _I15: &[Index] = &[Index::Week1];
-const _I16: &[Index] = &[Index::Month1];
-const _I17: &[Index] = &[Index::Month3];
-const _I18: &[Index] = &[Index::Month6];
-const _I19: &[Index] = &[Index::Year1];
-const _I20: &[Index] = &[Index::Year10];
-const _I21: &[Index] = &[Index::HalvingEpoch];
-const _I22: &[Index] = &[Index::DifficultyEpoch];
-const _I23: &[Index] = &[Index::Height];
+const _I8: &[Index] = &[Index::Day1, Index::Height];
+const _I9: &[Index] = &[Index::Minute10];
+const _I10: &[Index] = &[Index::Minute30];
+const _I11: &[Index] = &[Index::Hour1];
+const _I12: &[Index] = &[Index::Hour4];
+const _I13: &[Index] = &[Index::Hour12];
+const _I14: &[Index] = &[Index::Day1];
+const _I15: &[Index] = &[Index::Day3];
+const _I16: &[Index] = &[Index::Week1];
+const _I17: &[Index] = &[Index::Month1];
+const _I18: &[Index] = &[Index::Month3];
+const _I19: &[Index] = &[Index::Month6];
+const _I20: &[Index] = &[Index::Year1];
+const _I21: &[Index] = &[Index::Year10];
+const _I22: &[Index] = &[Index::HalvingEpoch];
+const _I23: &[Index] = &[Index::DifficultyEpoch];
 const _I24: &[Index] = &[Index::Height];
-const _I25: &[Index] = &[Index::TxIndex];
-const _I26: &[Index] = &[Index::TxInIndex];
+const _I25: &[Index] = &[Index::Height];
+const _I26: &[Index] = &[Index::TxIndex];
 const _I27: &[Index] = &[Index::TxInIndex];
-const _I28: &[Index] = &[Index::TxOutIndex];
+const _I28: &[Index] = &[Index::TxInIndex];
 const _I29: &[Index] = &[Index::TxOutIndex];
-const _I30: &[Index] = &[Index::EmptyScriptOutputIndex];
-const _I31: &[Index] = &[Index::OpReturnOutputIndex];
-const _I32: &[Index] = &[Index::P2AAddressIndex];
-const _I33: &[Index] = &[Index::P2MSOutputIndex];
-const _I34: &[Index] = &[Index::P2PK33AddressIndex];
-const _I35: &[Index] = &[Index::P2PK65AddressIndex];
-const _I36: &[Index] = &[Index::P2PKHAddressIndex];
-const _I37: &[Index] = &[Index::P2SHAddressIndex];
-const _I38: &[Index] = &[Index::P2TRAddressIndex];
-const _I39: &[Index] = &[Index::P2WPKHAddressIndex];
-const _I40: &[Index] = &[Index::P2WSHAddressIndex];
-const _I41: &[Index] = &[Index::UnknownScriptOutputIndex];
+const _I30: &[Index] = &[Index::TxOutIndex];
+const _I31: &[Index] = &[Index::EmptyScriptOutputIndex];
+const _I32: &[Index] = &[Index::OpReturnOutputIndex];
+const _I33: &[Index] = &[Index::P2AAddressIndex];
+const _I34: &[Index] = &[Index::P2MSOutputIndex];
+const _I35: &[Index] = &[Index::P2PK33AddressIndex];
+const _I36: &[Index] = &[Index::P2PK65AddressIndex];
+const _I37: &[Index] = &[Index::P2PKHAddressIndex];
+const _I38: &[Index] = &[Index::P2SHAddressIndex];
+const _I39: &[Index] = &[Index::P2TRAddressIndex];
+const _I40: &[Index] = &[Index::P2WPKHAddressIndex];
+const _I41: &[Index] = &[Index::P2WSHAddressIndex];
+const _I42: &[Index] = &[Index::UnknownScriptOutputIndex];
 
 accessor! { SeriesPattern1, SeriesPattern1By, _I1, T::Nullable {
     date minute10: Minute10 -> T::Nullable,
@@ -237,117 +254,134 @@ accessor! { SeriesPattern5, SeriesPattern5By, _I5, T::Nullable {
     plain halving_epoch: HalvingEpoch -> T,
     plain difficulty_epoch: DifficultyEpoch -> T,
 } }
-accessor! { SeriesPattern6, SeriesPattern6By, _I6, T {
-    date day1: Day1 -> T,
-    date week1: Week1 -> T,
-    date month1: Month1 -> T,
-    date year1: Year1 -> T,
-    plain height: Height -> T,
+accessor! { SeriesPattern6, SeriesPattern6By, _I6, T::Nullable {
+    date minute10: Minute10 -> T::Nullable,
+    date minute30: Minute30 -> T::Nullable,
+    date hour1: Hour1 -> T::Nullable,
+    date hour4: Hour4 -> T::Nullable,
+    date hour12: Hour12 -> T::Nullable,
+    date day1: Day1 -> T::Nullable,
+    date day3: Day3 -> T::Nullable,
+    date week1: Week1 -> T::Nullable,
+    date month1: Month1 -> T::Nullable,
+    date month3: Month3 -> T::Nullable,
+    date month6: Month6 -> T::Nullable,
+    date year1: Year1 -> T::Nullable,
+    date year10: Year10 -> T::Nullable,
+    plain halving_epoch: HalvingEpoch -> T,
+    plain difficulty_epoch: DifficultyEpoch -> T::Nullable,
 } }
 accessor! { SeriesPattern7, SeriesPattern7By, _I7, T {
     date day1: Day1 -> T,
+    date week1: Week1 -> T,
+    date month1: Month1 -> T,
+    date year1: Year1 -> T,
     plain height: Height -> T,
 } }
 accessor! { SeriesPattern8, SeriesPattern8By, _I8, T {
-    date minute10: Minute10 -> T,
-} }
-accessor! { SeriesPattern9, SeriesPattern9By, _I9, T {
-    date minute30: Minute30 -> T,
-} }
-accessor! { SeriesPattern10, SeriesPattern10By, _I10, T {
-    date hour1: Hour1 -> T,
-} }
-accessor! { SeriesPattern11, SeriesPattern11By, _I11, T {
-    date hour4: Hour4 -> T,
-} }
-accessor! { SeriesPattern12, SeriesPattern12By, _I12, T {
-    date hour12: Hour12 -> T,
-} }
-accessor! { SeriesPattern13, SeriesPattern13By, _I13, T {
     date day1: Day1 -> T,
-} }
-accessor! { SeriesPattern14, SeriesPattern14By, _I14, T {
-    date day3: Day3 -> T,
-} }
-accessor! { SeriesPattern15, SeriesPattern15By, _I15, T {
-    date week1: Week1 -> T,
-} }
-accessor! { SeriesPattern16, SeriesPattern16By, _I16, T {
-    date month1: Month1 -> T,
-} }
-accessor! { SeriesPattern17, SeriesPattern17By, _I17, T {
-    date month3: Month3 -> T,
-} }
-accessor! { SeriesPattern18, SeriesPattern18By, _I18, T {
-    date month6: Month6 -> T,
-} }
-accessor! { SeriesPattern19, SeriesPattern19By, _I19, T {
-    date year1: Year1 -> T,
-} }
-accessor! { SeriesPattern20, SeriesPattern20By, _I20, T {
-    date year10: Year10 -> T,
-} }
-accessor! { SeriesPattern21, SeriesPattern21By, _I21, T {
-    plain halving_epoch: HalvingEpoch -> T,
-} }
-accessor! { SeriesPattern22, SeriesPattern22By, _I22, T {
-    plain difficulty_epoch: DifficultyEpoch -> T,
-} }
-accessor! { SeriesPattern23, SeriesPattern23By, _I23, T {
     plain height: Height -> T,
 } }
-accessor! { SeriesPattern24, SeriesPattern24By, _I24, T::Nullable {
+accessor! { SeriesPattern9, SeriesPattern9By, _I9, T {
+    date minute10: Minute10 -> T,
+} }
+accessor! { SeriesPattern10, SeriesPattern10By, _I10, T {
+    date minute30: Minute30 -> T,
+} }
+accessor! { SeriesPattern11, SeriesPattern11By, _I11, T {
+    date hour1: Hour1 -> T,
+} }
+accessor! { SeriesPattern12, SeriesPattern12By, _I12, T {
+    date hour4: Hour4 -> T,
+} }
+accessor! { SeriesPattern13, SeriesPattern13By, _I13, T {
+    date hour12: Hour12 -> T,
+} }
+accessor! { SeriesPattern14, SeriesPattern14By, _I14, T {
+    date day1: Day1 -> T,
+} }
+accessor! { SeriesPattern15, SeriesPattern15By, _I15, T {
+    date day3: Day3 -> T,
+} }
+accessor! { SeriesPattern16, SeriesPattern16By, _I16, T {
+    date week1: Week1 -> T,
+} }
+accessor! { SeriesPattern17, SeriesPattern17By, _I17, T {
+    date month1: Month1 -> T,
+} }
+accessor! { SeriesPattern18, SeriesPattern18By, _I18, T {
+    date month3: Month3 -> T,
+} }
+accessor! { SeriesPattern19, SeriesPattern19By, _I19, T {
+    date month6: Month6 -> T,
+} }
+accessor! { SeriesPattern20, SeriesPattern20By, _I20, T {
+    date year1: Year1 -> T,
+} }
+accessor! { SeriesPattern21, SeriesPattern21By, _I21, T {
+    date year10: Year10 -> T,
+} }
+accessor! { SeriesPattern22, SeriesPattern22By, _I22, T {
+    plain halving_epoch: HalvingEpoch -> T,
+} }
+accessor! { SeriesPattern23, SeriesPattern23By, _I23, T {
+    plain difficulty_epoch: DifficultyEpoch -> T,
+} }
+accessor! { SeriesPattern24, SeriesPattern24By, _I24, T {
+    plain height: Height -> T,
+} }
+accessor! { SeriesPattern25, SeriesPattern25By, _I25, T::Nullable {
     plain height: Height -> T::Nullable,
 } }
-accessor! { SeriesPattern25, SeriesPattern25By, _I25, T {
+accessor! { SeriesPattern26, SeriesPattern26By, _I26, T {
     plain tx_index: TxIndex -> T,
 } }
-accessor! { SeriesPattern26, SeriesPattern26By, _I26, T {
+accessor! { SeriesPattern27, SeriesPattern27By, _I27, T {
     plain txin_index: TxInIndex -> T,
 } }
-accessor! { SeriesPattern27, SeriesPattern27By, _I27, T::Nullable {
+accessor! { SeriesPattern28, SeriesPattern28By, _I28, T::Nullable {
     plain txin_index: TxInIndex -> T::Nullable,
 } }
-accessor! { SeriesPattern28, SeriesPattern28By, _I28, T {
+accessor! { SeriesPattern29, SeriesPattern29By, _I29, T {
     plain txout_index: TxOutIndex -> T,
 } }
-accessor! { SeriesPattern29, SeriesPattern29By, _I29, T::Nullable {
+accessor! { SeriesPattern30, SeriesPattern30By, _I30, T::Nullable {
     plain txout_index: TxOutIndex -> T::Nullable,
 } }
-accessor! { SeriesPattern30, SeriesPattern30By, _I30, T {
+accessor! { SeriesPattern31, SeriesPattern31By, _I31, T {
     plain empty_script_output_index: EmptyScriptOutputIndex -> T,
 } }
-accessor! { SeriesPattern31, SeriesPattern31By, _I31, T {
+accessor! { SeriesPattern32, SeriesPattern32By, _I32, T {
     plain op_return_output_index: OpReturnOutputIndex -> T,
 } }
-accessor! { SeriesPattern32, SeriesPattern32By, _I32, T {
+accessor! { SeriesPattern33, SeriesPattern33By, _I33, T {
     plain p2a_address_index: P2AAddressIndex -> T,
 } }
-accessor! { SeriesPattern33, SeriesPattern33By, _I33, T {
+accessor! { SeriesPattern34, SeriesPattern34By, _I34, T {
     plain p2ms_output_index: P2MSOutputIndex -> T,
 } }
-accessor! { SeriesPattern34, SeriesPattern34By, _I34, T {
+accessor! { SeriesPattern35, SeriesPattern35By, _I35, T {
     plain p2pk33_address_index: P2PK33AddressIndex -> T,
 } }
-accessor! { SeriesPattern35, SeriesPattern35By, _I35, T {
+accessor! { SeriesPattern36, SeriesPattern36By, _I36, T {
     plain p2pk65_address_index: P2PK65AddressIndex -> T,
 } }
-accessor! { SeriesPattern36, SeriesPattern36By, _I36, T {
+accessor! { SeriesPattern37, SeriesPattern37By, _I37, T {
     plain p2pkh_address_index: P2PKHAddressIndex -> T,
 } }
-accessor! { SeriesPattern37, SeriesPattern37By, _I37, T {
+accessor! { SeriesPattern38, SeriesPattern38By, _I38, T {
     plain p2sh_address_index: P2SHAddressIndex -> T,
 } }
-accessor! { SeriesPattern38, SeriesPattern38By, _I38, T {
+accessor! { SeriesPattern39, SeriesPattern39By, _I39, T {
     plain p2tr_address_index: P2TRAddressIndex -> T,
 } }
-accessor! { SeriesPattern39, SeriesPattern39By, _I39, T {
+accessor! { SeriesPattern40, SeriesPattern40By, _I40, T {
     plain p2wpkh_address_index: P2WPKHAddressIndex -> T,
 } }
-accessor! { SeriesPattern40, SeriesPattern40By, _I40, T {
+accessor! { SeriesPattern41, SeriesPattern41By, _I41, T {
     plain p2wsh_address_index: P2WSHAddressIndex -> T,
 } }
-accessor! { SeriesPattern41, SeriesPattern41By, _I41, T {
+accessor! { SeriesPattern42, SeriesPattern42By, _I42, T {
     plain unknown_script_output_index: UnknownScriptOutputIndex -> T,
 } }
 impl SeriesValue for Address {
@@ -544,28 +578,28 @@ pub mod tree {
     use super::*;
 
     shape! { Awake at "series().rarity_meter.compass.awake" {
-        index: SeriesPattern13<Option<Float>> = "*_index",
-        short_term_cloud_position: SeriesPattern13<Option<Float>> = "*_short_term_cloud_position",
-        long_term_cloud_position: SeriesPattern13<Option<Float>> = "*_long_term_cloud_position",
-        mood: SeriesPattern13<Option<Mood>> = "*_mood",
-        extreme: SeriesPattern13<Option<Flag>> = "*_extreme",
-        mood_days: SeriesPattern13<Option<Days>> = "*_mood_days",
+        index: SeriesPattern14<Option<Float>> = "*_index",
+        short_term_cloud_position: SeriesPattern14<Option<Float>> = "*_short_term_cloud_position",
+        long_term_cloud_position: SeriesPattern14<Option<Float>> = "*_long_term_cloud_position",
+        mood: SeriesPattern14<Option<Mood>> = "*_mood",
+        extreme: SeriesPattern14<Option<Flag>> = "*_extreme",
+        mood_days: SeriesPattern14<Option<Days>> = "*_mood_days",
     } }
     shape! { PendulumSeries at "series().rarity_meter.pendulum.awake" {
-        index: SeriesPattern13<Option<Float>> = "*_index",
-        short_term_cloud_position: SeriesPattern13<Option<Float>> = "*_short_term_cloud_position",
-        long_term_cloud_position: SeriesPattern13<Option<Float>> = "*_long_term_cloud_position",
-        short_term_cloud_low_price: SeriesPattern13<Option<Dollars>> = "*_short_term_cloud_low_price",
-        short_term_cloud_high_price: SeriesPattern13<Option<Dollars>> = "*_short_term_cloud_high_price",
-        long_term_cloud_low_price: SeriesPattern13<Option<Dollars>> = "*_long_term_cloud_low_price",
-        long_term_cloud_high_price: SeriesPattern13<Option<Dollars>> = "*_long_term_cloud_high_price",
-        mood: SeriesPattern13<Option<Mood>> = "*_mood",
-        extreme: SeriesPattern13<Option<Flag>> = "*_extreme",
-        extreme_low_price: SeriesPattern13<Option<Dollars>> = "*_extreme_low_price",
-        extreme_high_price: SeriesPattern13<Option<Dollars>> = "*_extreme_high_price",
-        index_at_extreme_low: SeriesPattern13<Option<Float>> = "*_index_at_extreme_low",
-        index_at_extreme_high: SeriesPattern13<Option<Float>> = "*_index_at_extreme_high",
-        mood_days: SeriesPattern13<Option<Days>> = "*_mood_days",
+        index: SeriesPattern14<Option<Float>> = "*_index",
+        short_term_cloud_position: SeriesPattern14<Option<Float>> = "*_short_term_cloud_position",
+        long_term_cloud_position: SeriesPattern14<Option<Float>> = "*_long_term_cloud_position",
+        short_term_cloud_low_price: SeriesPattern14<Option<Dollars>> = "*_short_term_cloud_low_price",
+        short_term_cloud_high_price: SeriesPattern14<Option<Dollars>> = "*_short_term_cloud_high_price",
+        long_term_cloud_low_price: SeriesPattern14<Option<Dollars>> = "*_long_term_cloud_low_price",
+        long_term_cloud_high_price: SeriesPattern14<Option<Dollars>> = "*_long_term_cloud_high_price",
+        mood: SeriesPattern14<Option<Mood>> = "*_mood",
+        extreme: SeriesPattern14<Option<Flag>> = "*_extreme",
+        extreme_low_price: SeriesPattern14<Option<Dollars>> = "*_extreme_low_price",
+        extreme_high_price: SeriesPattern14<Option<Dollars>> = "*_extreme_high_price",
+        index_at_extreme_low: SeriesPattern14<Option<Float>> = "*_index_at_extreme_low",
+        index_at_extreme_high: SeriesPattern14<Option<Float>> = "*_index_at_extreme_high",
+        mood_days: SeriesPattern14<Option<Days>> = "*_mood_days",
     } }
     shape! { Pendulum<A> at "series().rarity_meter.pendulum" {
         mobile: A = "mobile_*",
@@ -788,9 +822,9 @@ pub mod tree {
         local: Meter = "local_*_meter",
         cycle: Meter = "cycle_*_meter",
         pendulum: Pendulum<PendulumSeries> = "pendulum",
-        trend: SeriesPattern13<Option<Dollars>> = "active_price_*_p5_power_law",
-        low: SeriesPattern13<Option<Dollars>> = "active_price_*_p5_power_law_low",
-        high: SeriesPattern13<Option<Dollars>> = "active_price_*_p5_power_law_high",
+        trend: SeriesPattern14<Option<Dollars>> = "active_price_*_p5_power_law",
+        low: SeriesPattern14<Option<Dollars>> = "active_price_*_p5_power_law_low",
+        high: SeriesPattern14<Option<Dollars>> = "active_price_*_p5_power_law_high",
         #[deprecated(note = "Use `pendulum`: the same series, by their current ids.")]
         compass: Pendulum<Awake> = "compass",
     } }
@@ -1323,12 +1357,12 @@ pub mod tree {
         _2028: SpotValue = "first_funded_2028_*",
     } }
     shape! { Concentration at "series().pools.concentration" {
-        top1: SeriesPattern13<Count32> = "top_1_*",
-        top2: SeriesPattern13<Count32> = "top_2_*",
-        top3: SeriesPattern13<Count32> = "top_3_*",
-        top4: SeriesPattern13<Count32> = "top_4_*",
-        top5: SeriesPattern13<Count32> = "top_5_*",
-        top6: SeriesPattern13<Count32> = "top_6_*",
+        top1: SeriesPattern14<Count32> = "top_1_*",
+        top2: SeriesPattern14<Count32> = "top_2_*",
+        top3: SeriesPattern14<Count32> = "top_3_*",
+        top4: SeriesPattern14<Count32> = "top_4_*",
+        top5: SeriesPattern14<Count32> = "top_5_*",
+        top6: SeriesPattern14<Count32> = "top_6_*",
     } }
     shape! { HashPriceValue<A> at "series().mining.hash_price" {
         value: SeriesPattern1<A> = "*",
@@ -1348,24 +1382,24 @@ pub mod tree {
         drawdown: SeriesPattern1<Option<Percent>> = "*_drawdown",
     } }
     shape! { EffectiveFeeRate at "series().transactions.fees.effective_fee_rate" {
-        tx: SeriesPattern25<Option<FeeRate>> = "*",
-        min: SeriesPattern23<Option<FeeRate>> = "*_low_estimate",
-        max: SeriesPattern23<Option<FeeRate>> = "*_high_estimate",
-        p10: SeriesPattern6<Option<FeeRate>> = "*_p10",
-        p25: SeriesPattern6<Option<FeeRate>> = "*_p25",
-        median: SeriesPattern6<Option<FeeRate>> = "*_median",
-        p75: SeriesPattern6<Option<FeeRate>> = "*_p75",
-        p90: SeriesPattern6<Option<FeeRate>> = "*_p90",
+        tx: SeriesPattern26<Option<FeeRate>> = "*",
+        min: SeriesPattern24<Option<FeeRate>> = "*_low_estimate",
+        max: SeriesPattern24<Option<FeeRate>> = "*_high_estimate",
+        p10: SeriesPattern7<Option<FeeRate>> = "*_p10",
+        p25: SeriesPattern7<Option<FeeRate>> = "*_p25",
+        median: SeriesPattern7<Option<FeeRate>> = "*_median",
+        p75: SeriesPattern7<Option<FeeRate>> = "*_p75",
+        p90: SeriesPattern7<Option<FeeRate>> = "*_p90",
     } }
     shape! { Fee at "series().transactions.fees.fee" {
-        tx: SeriesPattern25<Sats> = "*",
+        tx: SeriesPattern26<Sats> = "*",
         min: SeriesPattern2<Sats> = "*_min",
         max: SeriesPattern2<Sats> = "*_max",
-        p10: SeriesPattern6<Sats> = "*_p10",
-        p25: SeriesPattern6<Sats> = "*_p25",
-        median: SeriesPattern6<Sats> = "*_median",
-        p75: SeriesPattern6<Sats> = "*_p75",
-        p90: SeriesPattern6<Sats> = "*_p90",
+        p10: SeriesPattern7<Sats> = "*_p10",
+        p25: SeriesPattern7<Sats> = "*_p25",
+        median: SeriesPattern7<Sats> = "*_median",
+        p75: SeriesPattern7<Sats> = "*_p75",
+        p90: SeriesPattern7<Sats> = "*_p90",
     } }
     shape! { Value at "series().addresses.avg_balance" {
         btc: SeriesPattern1<Option<Bitcoin>> = "*",
@@ -1417,9 +1451,9 @@ pub mod tree {
         in_loss_share_threshold: Percentiles<Option<Percent>> = "*_capital_in_loss_share_threshold",
         in_loss_share_threshold_block_count: BedrockPercentiles = "*_capital_in_loss_share_threshold",
         in_loss_share_depth: SeriesPattern1<Option<NullableCount>> = "*_capital_in_loss_share_depth",
-        in_profit_share_rank: SeriesPattern13<Option<Ratio>> = "*_capital_in_profit_share_rank",
-        in_profit_share_low: SeriesPattern13<Option<Percent>> = "*_capital_in_profit_share_low",
-        in_profit_share_low_rank: SeriesPattern13<Option<Ratio>> = "*_capital_in_profit_share_low_rank",
+        in_profit_share_rank: SeriesPattern14<Option<Ratio>> = "*_capital_in_profit_share_rank",
+        in_profit_share_low: SeriesPattern14<Option<Percent>> = "*_capital_in_profit_share_low",
+        in_profit_share_low_rank: SeriesPattern14<Option<Ratio>> = "*_capital_in_profit_share_low_rank",
         floor: Percentiles<Option<Dollars>> = "*_capital_floor",
         cost_basis_above_p95_floor: Levels = "*_cost_basis_above_p95_capital_floor",
         entry_supply: CapitalEntrySupply = "*_entry_supply",
@@ -1450,9 +1484,9 @@ pub mod tree {
         in_loss_share_threshold: Percentiles<Option<Percent>> = "*_supply_in_loss_share_threshold",
         in_loss_share_threshold_block_count: BedrockPercentiles = "*_supply_in_loss_share_threshold",
         in_loss_share_depth: SeriesPattern1<Option<NullableCount>> = "*_supply_in_loss_share_depth",
-        in_profit_share_rank: SeriesPattern13<Option<Ratio>> = "*_supply_in_profit_share_rank",
-        in_profit_share_low: SeriesPattern13<Option<Percent>> = "*_supply_in_profit_share_low",
-        in_profit_share_low_rank: SeriesPattern13<Option<Ratio>> = "*_supply_in_profit_share_low_rank",
+        in_profit_share_rank: SeriesPattern14<Option<Ratio>> = "*_supply_in_profit_share_rank",
+        in_profit_share_low: SeriesPattern14<Option<Percent>> = "*_supply_in_profit_share_low",
+        in_profit_share_low_rank: SeriesPattern14<Option<Ratio>> = "*_supply_in_profit_share_low_rank",
         floor: Percentiles<Option<Dollars>> = "*_supply_floor",
         cost_basis_above_p95_floor: Levels = "*_cost_basis_above_p95_supply_floor",
         entry_supply: SupplyEntrySupply = "*_entry_supply",
@@ -1468,7 +1502,7 @@ pub mod tree {
         #[deprecated(note = "Use `supply.in_loss_share_threshold`: the same series, by their current ids.")]
         supply_in_loss_share_threshold: Floor<Option<Percent>> = "*_supply_in_loss_share_threshold",
         #[deprecated(note = "Use `supply.in_profit_share_rank`: the same series, by their current ids.")]
-        supply_in_profit_share_rank: SeriesPattern13<Option<Ratio>> = "*_supply_in_profit_share_rank",
+        supply_in_profit_share_rank: SeriesPattern14<Option<Ratio>> = "*_supply_in_profit_share_rank",
         #[deprecated(note = "Use `supply.floor`: the same series, by their current ids.")]
         floor: Floor<Option<Dollars>> = "*_floor",
         #[deprecated(note = "Use `supply.cost_basis_above_p95_floor`: the same series, by their current ids.")]
@@ -1513,7 +1547,7 @@ pub mod tree {
         in_loss: ValueFlow = "*_in_loss",
     } }
     shape! { Patoshi at "series().patoshi" {
-        is_patoshi: SeriesPattern23<Boolean> = "is_*",
+        is_patoshi: SeriesPattern24<Boolean> = "is_*",
         supply: SpotValue = "*",
         outflow: ValueFlow = "*_outflow",
         last_outflow_height: SeriesPattern3<Height> = "*_last_outflow_height",
@@ -1586,11 +1620,11 @@ pub mod tree {
         _1y: SeriesPattern1<A> = "*_1y",
     } }
     shape! { AddressCount at "series().addresses.activity.active" {
-        block: SeriesPattern7<Count> = "*",
+        block: SeriesPattern8<Count> = "*",
         avg: Windows<Option<CountFract>> = "*_avg",
     } }
     shape! { AddressesAddressCount at "series().addresses.activity.reactivated" {
-        block: SeriesPattern23<Count> = "*",
+        block: SeriesPattern24<Count> = "*",
         avg: Windows<Option<CountFract>> = "*_avg",
     } }
     shape! { AddressesActivity at "series().addresses.activity" {
@@ -1727,7 +1761,7 @@ pub mod tree {
         chain_share: Share = "*_chain_share",
     } }
     shape! { Inscription at "series().transactions.inscription" {
-        flag: SeriesPattern25<Boolean> = "has_*",
+        flag: SeriesPattern26<Boolean> = "has_*",
         block: SeriesPattern1<Count> = "*_tx_count",
         cumulative: SeriesPattern1<Count> = "*_tx_count_cumulative",
         sum: Windows<Count> = "*_tx_count_sum",
@@ -1736,20 +1770,20 @@ pub mod tree {
         fees: FeesSeries = "*",
     } }
     shape! { Vsize at "series().transactions.vsize" {
-        tx: SeriesPattern25<VSize> = "*",
+        tx: SeriesPattern26<VSize> = "*",
         min: SeriesPattern2<VSize> = "*_min",
         max: SeriesPattern2<VSize> = "*_max",
-        p10: SeriesPattern6<VSize> = "*_p10",
-        p25: SeriesPattern6<VSize> = "*_p25",
-        median: SeriesPattern6<VSize> = "*_median",
-        p75: SeriesPattern6<VSize> = "*_p75",
-        p90: SeriesPattern6<VSize> = "*_p90",
+        p10: SeriesPattern7<VSize> = "*_p10",
+        p25: SeriesPattern7<VSize> = "*_p25",
+        median: SeriesPattern7<VSize> = "*_median",
+        p75: SeriesPattern7<VSize> = "*_p75",
+        p90: SeriesPattern7<VSize> = "*_p90",
         block: SeriesPattern5<VSize> = "*",
         cumulative: SeriesPattern1<VSize> = "*_cumulative",
         sum: Windows<VSize> = "*_sum",
     } }
     shape! { TransactionsFlagged at "series().transactions.nonstandard" {
-        flag: SeriesPattern25<Boolean> = "is_*",
+        flag: SeriesPattern26<Boolean> = "is_*",
         block: SeriesPattern1<Count> = "*_tx_count",
         cumulative: SeriesPattern1<Count> = "*_tx_count_cumulative",
         sum: Windows<Count> = "*_tx_count_sum",
@@ -1769,7 +1803,7 @@ pub mod tree {
         value: TxValue = "*_value",
     } }
     shape! { Flagged at "series().transactions.features.dust_output" {
-        flag: SeriesPattern25<Boolean> = "has_*",
+        flag: SeriesPattern26<Boolean> = "has_*",
         block: SeriesPattern1<Count> = "*_tx_count",
         cumulative: SeriesPattern1<Count> = "*_tx_count_cumulative",
         sum: Windows<Count> = "*_tx_count_sum",
@@ -1813,7 +1847,7 @@ pub mod tree {
         p90: Windows<Count> = "*_p90",
     } }
     shape! { Fullness at "series().blocks.fullness" {
-        block: SeriesPattern23<Option<Percent>> = "*",
+        block: SeriesPattern24<Option<Percent>> = "*",
         avg: Windows<Option<Percent>> = "*_avg",
         min: Windows<Option<Percent>> = "*_min",
         max: Windows<Option<Percent>> = "*_max",
@@ -2050,7 +2084,7 @@ pub mod tree {
         amounts: AmountRange<Zero, Cohort> = "*",
         types: UtxosSpendableType = "script",
         post_quantum_script: PostQuantum = "post_quantum_script",
-        amount_gini: SeriesPattern13<Option<Float>> = "utxo_*_gini",
+        amount_gini: SeriesPattern14<Option<Float>> = "utxo_*_gini",
     } }
     shape! { CreationCohort<A, B, C, D, E, F> at "series().entry.discount" {
         supply: A = "*",
@@ -2073,8 +2107,8 @@ pub mod tree {
         under_6m: CreationCohort<SharedSupply, SharedCapital, HoldersActivity, AdjustedRealized, Unrealized, HoldersCostBasis> = "*_under_6m",
         over_4m: CreationCohort<SharedSupply, SharedCapital, HoldersActivity, HoldersRealized, Unrealized, HoldersCostBasis> = "*_over_4m",
         over_6m: CreationCohort<SharedSupply, SharedCapital, HoldersActivity, HoldersRealized, Unrealized, HoldersCostBasis> = "*_over_6m",
-        mvrv_z: SeriesPattern13<Option<Float>> = "mvrv_z",
-        seller_exhaustion: SeriesPattern13<Option<Float>> = "seller_exhaustion",
+        mvrv_z: SeriesPattern14<Option<Float>> = "mvrv_z",
+        seller_exhaustion: SeriesPattern14<Option<Float>> = "seller_exhaustion",
     } }
     shape! { Vintage at "series().age.vintages" {
         _2009: CreationCohort<CreationSupply, CreationCapital, CreationActivity, CreationRealized, CreationUnrealized, CohortCostBasis> = "*_2009",
@@ -2229,7 +2263,7 @@ pub mod tree {
         unknown: Bucket = "*_unknown",
     } }
     shape! { OpReturn at "series().op_return" {
-        flag: SeriesPattern25<Boolean> = "has_*",
+        flag: SeriesPattern26<Boolean> = "has_*",
         output_count: Flow<Count> = "*_output_count",
         data_bytes: DataBytesSeries = "*_data",
         tx_count: Flow<Count> = "*_tx_count",
@@ -2294,7 +2328,7 @@ pub mod tree {
     } }
     shape! { Fees at "series().transactions.fees" {
         fee: Fee = "*_fee",
-        fee_rate: SeriesPattern25<Option<FeeRate>> = "*_fee_rate",
+        fee_rate: SeriesPattern26<Option<FeeRate>> = "*_fee_rate",
         effective_fee_rate: EffectiveFeeRate = "*_effective_fee_rate",
         cpfp_parent: TransactionsFlagged = "cpfp_parent",
         cpfp_child: TransactionsFlagged = "cpfp_child",
@@ -2425,8 +2459,8 @@ pub mod tree {
         op_return: TypeSeries = "op_return_*",
     } }
     shape! { Outputs at "series().outputs" {
-        spending_txin_index: SeriesPattern29<TxInIndex> = "spending_txin_index",
-        spending_txin_height: SeriesPattern29<Height> = "spending_txin_height",
+        spending_txin_index: SeriesPattern30<TxInIndex> = "spending_txin_index",
+        spending_txin_height: SeriesPattern30<Height> = "spending_txin_height",
         count: InputsFlowStats = "*_count",
         per_second: Windows<Option<PerSecond>> = "outputs_per_second",
         non_op_return_count: Flow<Count> = "non_op_return_*_count",
@@ -2450,7 +2484,7 @@ pub mod tree {
         unknown_script: TypeSeries = "unknown_script_*",
     } }
     shape! { FlowStats<A, B> at "series().blocks.size" {
-        block: SeriesPattern23<A> = "*",
+        block: SeriesPattern24<A> = "*",
         cumulative: SeriesPattern1<A> = "*_cumulative",
         sum: Windows<A> = "*_sum",
         avg: Windows<B> = "*_avg",
@@ -2463,7 +2497,7 @@ pub mod tree {
         p90: Windows<A> = "*_p90",
     } }
     shape! { Averaged at "series().blocks.interval" {
-        block: SeriesPattern23<Seconds> = "*",
+        block: SeriesPattern24<Seconds> = "*",
         cumulative: SeriesPattern1<Seconds> = "*_cumulative",
         sum: Windows<Seconds> = "*_sum",
         avg: Windows<Option<SecondsFract>> = "*_avg",
@@ -2491,7 +2525,7 @@ pub mod tree {
         hashrate: Windows<Option<Hashrate>> = "*_hashrate",
     } }
     shape! { Pools at "series().pools" {
-        block_pool: SeriesPattern23<PoolSlug> = "block_*",
+        block_pool: SeriesPattern24<PoolSlug> = "block_*",
         unknown: Pool = "*_unknown",
         blockfills: Pool = "*_blockfills",
         ultimuspool: Pool = "*_ultimuspool",
@@ -2662,7 +2696,7 @@ pub mod tree {
         _2miners: Pool = "*_2miners",
         concentration: Concentration = "pools_block_count",
         concentration_grouped: Concentration = "pools_antpool_group_as_one_block_count",
-        top_pool: SeriesPattern13<PoolSlug> = "top_*",
+        top_pool: SeriesPattern14<PoolSlug> = "top_*",
         groups: Groups = "*_antpool_group_block_count",
         stratum_v2: StratumV2 = "stratum_v2_tagged_block_count",
         #[deprecated(note = "Use `cloverpool`: the same series, by their current ids.")]
@@ -2682,7 +2716,7 @@ pub mod tree {
         spent_within: SpentWithin = "spent_utxo_*",
         same_block: Flow<Count> = "same_block_spent_utxo_*",
         coinbase_witness: CumulativeFlow = "coinbase_witness_block_*",
-        spent_txout_height: SeriesPattern27<Height> = "spent_txout_height",
+        spent_txout_height: SeriesPattern28<Height> = "spent_txout_height",
     } }
     shape! { CoinbaseLocktime at "series().blocks.coinbase_locktime" {
         nonzero: CumulativeFlow = "nonzero_*",
@@ -2722,113 +2756,113 @@ pub mod tree {
         version_bits: VersionBits = "version_bit",
         version_numbers: VersionNumbers = "or_higher_*_count",
         coinbase_locktime: CoinbaseLocktime = "coinbase_locktime_*_count",
-        coinbase_extra_nonce: SeriesPattern24<Count> = "coinbase_extra_nonce",
+        coinbase_extra_nonce: SeriesPattern25<Count> = "coinbase_extra_nonce",
     } }
     shape! { Price at "series().price" {
         open: SeriesPattern4<Option<Dollars>> = "*_open",
         high: SeriesPattern4<Option<Dollars>> = "*_high",
         low: SeriesPattern4<Option<Dollars>> = "*_low",
         close: SeriesPattern4<Option<Dollars>> = "*_close",
-        ohlc: SeriesPattern4<OHLCDollars> = "*_ohlc",
+        ohlc: SeriesPattern6<OHLCDollars> = "*_ohlc",
         spot: SeriesPattern1<Option<Dollars>> = "*",
         sats_per_dollar: SeriesPattern3<Sats> = "sats_per_dollar",
     } }
     shape! { Timestamps at "series().mappings.timestamp" {
-        monotonic: SeriesPattern23<Timestamp> = "*_monotonic",
+        monotonic: SeriesPattern24<Timestamp> = "*_monotonic",
         period_start: SeriesPattern4<Timestamp> = "*",
     } }
     shape! { TxoutIndex at "series().mappings.txout_index" {
-        identity: SeriesPattern28<TxOutIndex> = "*",
+        identity: SeriesPattern29<TxOutIndex> = "*",
     } }
     shape! { TxinIndex at "series().mappings.txin_index" {
-        identity: SeriesPattern26<TxInIndex> = "*",
+        identity: SeriesPattern27<TxInIndex> = "*",
     } }
     shape! { MappingsTxIndex at "series().mappings.tx_index" {
-        identity: SeriesPattern25<TxIndex> = "*_index",
-        input_count: SeriesPattern25<Count> = "*_input_count",
-        output_count: SeriesPattern25<Count> = "*_output_count",
+        identity: SeriesPattern26<TxIndex> = "*_index",
+        input_count: SeriesPattern26<Count> = "*_input_count",
+        output_count: SeriesPattern26<Count> = "*_output_count",
     } }
     shape! { MappingsYear10 at "series().mappings.year10" {
+        date: SeriesPattern21<Date> = "*",
+        first_height: SeriesPattern21<Height> = "first_height",
+    } }
+    shape! { MappingsYear1 at "series().mappings.year1" {
         date: SeriesPattern20<Date> = "*",
         first_height: SeriesPattern20<Height> = "first_height",
     } }
-    shape! { MappingsYear1 at "series().mappings.year1" {
+    shape! { MappingsMonth6 at "series().mappings.month6" {
         date: SeriesPattern19<Date> = "*",
         first_height: SeriesPattern19<Height> = "first_height",
     } }
-    shape! { MappingsMonth6 at "series().mappings.month6" {
+    shape! { MappingsMonth3 at "series().mappings.month3" {
         date: SeriesPattern18<Date> = "*",
         first_height: SeriesPattern18<Height> = "first_height",
     } }
-    shape! { MappingsMonth3 at "series().mappings.month3" {
+    shape! { MappingsMonth1 at "series().mappings.month1" {
         date: SeriesPattern17<Date> = "*",
         first_height: SeriesPattern17<Height> = "first_height",
     } }
-    shape! { MappingsMonth1 at "series().mappings.month1" {
+    shape! { MappingsWeek1 at "series().mappings.week1" {
         date: SeriesPattern16<Date> = "*",
         first_height: SeriesPattern16<Height> = "first_height",
     } }
-    shape! { MappingsWeek1 at "series().mappings.week1" {
+    shape! { MappingsDay3 at "series().mappings.day3" {
         date: SeriesPattern15<Date> = "*",
         first_height: SeriesPattern15<Height> = "first_height",
     } }
-    shape! { MappingsDay3 at "series().mappings.day3" {
+    shape! { MappingsDay1 at "series().mappings.day1" {
         date: SeriesPattern14<Date> = "*",
         first_height: SeriesPattern14<Height> = "first_height",
     } }
-    shape! { MappingsDay1 at "series().mappings.day1" {
-        date: SeriesPattern13<Date> = "*",
-        first_height: SeriesPattern13<Height> = "first_height",
-    } }
     shape! { MappingsHour12 at "series().mappings.hour12" {
-        first_height: SeriesPattern12<Height> = "*",
+        first_height: SeriesPattern13<Height> = "*",
     } }
     shape! { MappingsHour4 at "series().mappings.hour4" {
-        first_height: SeriesPattern11<Height> = "*",
+        first_height: SeriesPattern12<Height> = "*",
     } }
     shape! { MappingsHour1 at "series().mappings.hour1" {
-        first_height: SeriesPattern10<Height> = "*",
+        first_height: SeriesPattern11<Height> = "*",
     } }
     shape! { MappingsMinute30 at "series().mappings.minute30" {
-        first_height: SeriesPattern9<Height> = "*",
+        first_height: SeriesPattern10<Height> = "*",
     } }
     shape! { MappingsMinute10 at "series().mappings.minute10" {
-        first_height: SeriesPattern8<Height> = "*",
+        first_height: SeriesPattern9<Height> = "*",
     } }
     shape! { MappingsHalvingEpoch at "series().mappings.halving_epoch" {
-        first_height: SeriesPattern21<Height> = "*",
-    } }
-    shape! { MappingsDifficultyEpoch at "series().mappings.difficulty_epoch" {
         first_height: SeriesPattern22<Height> = "*",
     } }
+    shape! { MappingsDifficultyEpoch at "series().mappings.difficulty_epoch" {
+        first_height: SeriesPattern23<Height> = "*",
+    } }
     shape! { MappingsHeight at "series().mappings.height" {
-        minute10: SeriesPattern23<Minute10> = "*_minute10",
-        minute30: SeriesPattern23<Minute30> = "*_minute30",
-        hour1: SeriesPattern23<Hour1> = "*_hour1",
-        hour4: SeriesPattern23<Hour4> = "*_hour4",
-        hour12: SeriesPattern23<Hour12> = "*_hour12",
-        day1: SeriesPattern23<Day1> = "*_day1",
-        day3: SeriesPattern23<Day3> = "*_day3",
-        difficulty_epoch: SeriesPattern23<DifficultyEpoch> = "difficulty_epoch",
-        halving_epoch: SeriesPattern23<HalvingEpoch> = "halving_epoch",
-        week1: SeriesPattern23<Week1> = "*_week1",
-        month1: SeriesPattern23<Month1> = "*_month1",
-        month3: SeriesPattern23<Month3> = "*_month3",
-        month6: SeriesPattern23<Month6> = "*_month6",
-        year1: SeriesPattern23<Year1> = "*_year1",
-        year10: SeriesPattern23<Year10> = "*_year10",
+        minute10: SeriesPattern24<Minute10> = "*_minute10",
+        minute30: SeriesPattern24<Minute30> = "*_minute30",
+        hour1: SeriesPattern24<Hour1> = "*_hour1",
+        hour4: SeriesPattern24<Hour4> = "*_hour4",
+        hour12: SeriesPattern24<Hour12> = "*_hour12",
+        day1: SeriesPattern24<Day1> = "*_day1",
+        day3: SeriesPattern24<Day3> = "*_day3",
+        difficulty_epoch: SeriesPattern24<DifficultyEpoch> = "difficulty_epoch",
+        halving_epoch: SeriesPattern24<HalvingEpoch> = "halving_epoch",
+        week1: SeriesPattern24<Week1> = "*_week1",
+        month1: SeriesPattern24<Month1> = "*_month1",
+        month3: SeriesPattern24<Month3> = "*_month3",
+        month6: SeriesPattern24<Month6> = "*_month6",
+        year1: SeriesPattern24<Year1> = "*_year1",
+        year10: SeriesPattern24<Year10> = "*_year10",
     } }
     shape! { MappingsOpReturn at "series().mappings.scripts.op_return" {
-        identity: SeriesPattern31<OpReturnOutputIndex> = "*",
+        identity: SeriesPattern32<OpReturnOutputIndex> = "*",
     } }
     shape! { MappingsUnknownScript at "series().mappings.scripts.unknown_script" {
-        identity: SeriesPattern41<UnknownScriptOutputIndex> = "*",
+        identity: SeriesPattern42<UnknownScriptOutputIndex> = "*",
     } }
     shape! { EmptyScript at "series().mappings.scripts.empty_script" {
-        identity: SeriesPattern30<EmptyScriptOutputIndex> = "*",
+        identity: SeriesPattern31<EmptyScriptOutputIndex> = "*",
     } }
     shape! { MappingsP2ms at "series().mappings.scripts.p2ms" {
-        identity: SeriesPattern33<P2MSOutputIndex> = "*",
+        identity: SeriesPattern34<P2MSOutputIndex> = "*",
     } }
     shape! { Script at "series().mappings.scripts" {
         p2ms: MappingsP2ms = "p2ms_*",
@@ -2837,56 +2871,56 @@ pub mod tree {
         op_return: MappingsOpReturn = "op_return_*",
     } }
     shape! { MappingsP2a at "series().mappings.addresses.p2a" {
-        identity: SeriesPattern32<P2AAddressIndex> = "*_index",
-        address: SeriesPattern32<Address> = "*",
+        identity: SeriesPattern33<P2AAddressIndex> = "*_index",
+        address: SeriesPattern33<Address> = "*",
     } }
     shape! { MappingsP2tr at "series().mappings.addresses.p2tr" {
-        identity: SeriesPattern38<P2TRAddressIndex> = "*_index",
-        address: SeriesPattern38<Address> = "*",
-    } }
-    shape! { MappingsP2wsh at "series().mappings.addresses.p2wsh" {
-        identity: SeriesPattern40<P2WSHAddressIndex> = "*_index",
-        address: SeriesPattern40<Address> = "*",
-    } }
-    shape! { MappingsP2wpkh at "series().mappings.addresses.p2wpkh" {
-        identity: SeriesPattern39<P2WPKHAddressIndex> = "*_index",
+        identity: SeriesPattern39<P2TRAddressIndex> = "*_index",
         address: SeriesPattern39<Address> = "*",
     } }
+    shape! { MappingsP2wsh at "series().mappings.addresses.p2wsh" {
+        identity: SeriesPattern41<P2WSHAddressIndex> = "*_index",
+        address: SeriesPattern41<Address> = "*",
+    } }
+    shape! { MappingsP2wpkh at "series().mappings.addresses.p2wpkh" {
+        identity: SeriesPattern40<P2WPKHAddressIndex> = "*_index",
+        address: SeriesPattern40<Address> = "*",
+    } }
     shape! { MappingsP2sh at "series().mappings.addresses.p2sh" {
-        identity: SeriesPattern37<P2SHAddressIndex> = "*_index",
-        address: SeriesPattern37<Address> = "*",
+        identity: SeriesPattern38<P2SHAddressIndex> = "*_index",
+        address: SeriesPattern38<Address> = "*",
     } }
     shape! { MappingsP2pkh at "series().mappings.addresses.p2pkh" {
-        identity: SeriesPattern36<P2PKHAddressIndex> = "*_index",
-        address: SeriesPattern36<Address> = "*",
+        identity: SeriesPattern37<P2PKHAddressIndex> = "*_index",
+        address: SeriesPattern37<Address> = "*",
     } }
     shape! { MappingsP2pk33 at "series().mappings.addresses.p2pk33" {
-        identity: SeriesPattern34<P2PK33AddressIndex> = "*_index",
-        address: SeriesPattern34<Address> = "*",
-    } }
-    shape! { MappingsP2pk65 at "series().mappings.addresses.p2pk65" {
-        identity: SeriesPattern35<P2PK65AddressIndex> = "*_index",
+        identity: SeriesPattern35<P2PK33AddressIndex> = "*_index",
         address: SeriesPattern35<Address> = "*",
     } }
+    shape! { MappingsP2pk65 at "series().mappings.addresses.p2pk65" {
+        identity: SeriesPattern36<P2PK65AddressIndex> = "*_index",
+        address: SeriesPattern36<Address> = "*",
+    } }
     shape! { IndexerOpReturn at "series().indexer.op_return" {
-        first_index: SeriesPattern23<OpReturnOutputIndex> = "first_*_output_index",
-        tx_index: SeriesPattern31<TxIndex> = "*_output_tx_index",
-        protocol: SeriesPattern31<OpReturnKind> = "*_protocol",
-        post_op_return_bytes: SeriesPattern31<Bytes> = "post_*_bytes",
+        first_index: SeriesPattern24<OpReturnOutputIndex> = "first_*_output_index",
+        tx_index: SeriesPattern32<TxIndex> = "*_output_tx_index",
+        protocol: SeriesPattern32<OpReturnKind> = "*_protocol",
+        post_op_return_bytes: SeriesPattern32<Bytes> = "post_*_bytes",
     } }
     shape! { IndexerUnknownScript at "series().indexer.scripts.unknown_script" {
-        first_index: SeriesPattern23<UnknownScriptOutputIndex> = "first_*_output_index",
-        tx_index: SeriesPattern41<TxIndex> = "*_output_tx_index",
-        legacy_sigop_cost: SeriesPattern41<SigOps> = "*_legacy_sigop_cost",
+        first_index: SeriesPattern24<UnknownScriptOutputIndex> = "first_*_output_index",
+        tx_index: SeriesPattern42<TxIndex> = "*_output_tx_index",
+        legacy_sigop_cost: SeriesPattern42<SigOps> = "*_legacy_sigop_cost",
     } }
     shape! { ScriptType at "series().indexer.scripts.empty_script" {
-        first_index: SeriesPattern23<EmptyScriptOutputIndex> = "first_*_index",
-        tx_index: SeriesPattern30<TxIndex> = "*_tx_index",
+        first_index: SeriesPattern24<EmptyScriptOutputIndex> = "first_*_index",
+        tx_index: SeriesPattern31<TxIndex> = "*_tx_index",
     } }
     shape! { IndexerP2ms at "series().indexer.scripts.p2ms" {
-        first_index: SeriesPattern23<P2MSOutputIndex> = "first_*_output_index",
-        tx_index: SeriesPattern33<TxIndex> = "*_output_tx_index",
-        legacy_sigop_cost: SeriesPattern33<SigOps> = "*_legacy_sigop_cost",
+        first_index: SeriesPattern24<P2MSOutputIndex> = "first_*_output_index",
+        tx_index: SeriesPattern34<TxIndex> = "*_output_tx_index",
+        legacy_sigop_cost: SeriesPattern34<SigOps> = "*_legacy_sigop_cost",
     } }
     shape! { Scripts at "series().indexer.scripts" {
         p2ms: IndexerP2ms = "p2ms",
@@ -2894,36 +2928,36 @@ pub mod tree {
         unknown_script: IndexerUnknownScript = "unknown_*",
     } }
     shape! { IndexerP2a at "series().indexer.addresses.p2a" {
-        first_index: SeriesPattern23<P2AAddressIndex> = "first_*_address_index",
-        bytes: SeriesPattern32<P2ABytes> = "*_bytes",
+        first_index: SeriesPattern24<P2AAddressIndex> = "first_*_address_index",
+        bytes: SeriesPattern33<P2ABytes> = "*_bytes",
     } }
     shape! { IndexerP2tr at "series().indexer.addresses.p2tr" {
-        first_index: SeriesPattern23<P2TRAddressIndex> = "first_*_address_index",
-        bytes: SeriesPattern38<P2TRBytes> = "*_bytes",
+        first_index: SeriesPattern24<P2TRAddressIndex> = "first_*_address_index",
+        bytes: SeriesPattern39<P2TRBytes> = "*_bytes",
     } }
     shape! { IndexerP2wsh at "series().indexer.addresses.p2wsh" {
-        first_index: SeriesPattern23<P2WSHAddressIndex> = "first_*_address_index",
-        bytes: SeriesPattern40<P2WSHBytes> = "*_bytes",
+        first_index: SeriesPattern24<P2WSHAddressIndex> = "first_*_address_index",
+        bytes: SeriesPattern41<P2WSHBytes> = "*_bytes",
     } }
     shape! { IndexerP2wpkh at "series().indexer.addresses.p2wpkh" {
-        first_index: SeriesPattern23<P2WPKHAddressIndex> = "first_*_address_index",
-        bytes: SeriesPattern39<P2WPKHBytes> = "*_bytes",
+        first_index: SeriesPattern24<P2WPKHAddressIndex> = "first_*_address_index",
+        bytes: SeriesPattern40<P2WPKHBytes> = "*_bytes",
     } }
     shape! { IndexerP2sh at "series().indexer.addresses.p2sh" {
-        first_index: SeriesPattern23<P2SHAddressIndex> = "first_*_address_index",
-        bytes: SeriesPattern37<P2SHBytes> = "*_bytes",
+        first_index: SeriesPattern24<P2SHAddressIndex> = "first_*_address_index",
+        bytes: SeriesPattern38<P2SHBytes> = "*_bytes",
     } }
     shape! { IndexerP2pkh at "series().indexer.addresses.p2pkh" {
-        first_index: SeriesPattern23<P2PKHAddressIndex> = "first_*_address_index",
-        bytes: SeriesPattern36<P2PKHBytes> = "*_bytes",
+        first_index: SeriesPattern24<P2PKHAddressIndex> = "first_*_address_index",
+        bytes: SeriesPattern37<P2PKHBytes> = "*_bytes",
     } }
     shape! { IndexerP2pk33 at "series().indexer.addresses.p2pk33" {
-        first_index: SeriesPattern23<P2PK33AddressIndex> = "first_*_address_index",
-        bytes: SeriesPattern34<P2PK33Bytes> = "*_bytes",
+        first_index: SeriesPattern24<P2PK33AddressIndex> = "first_*_address_index",
+        bytes: SeriesPattern35<P2PK33Bytes> = "*_bytes",
     } }
     shape! { IndexerP2pk65 at "series().indexer.addresses.p2pk65" {
-        first_index: SeriesPattern23<P2PK65AddressIndex> = "first_*_address_index",
-        bytes: SeriesPattern35<P2PK65Bytes> = "*_bytes",
+        first_index: SeriesPattern24<P2PK65AddressIndex> = "first_*_address_index",
+        bytes: SeriesPattern36<P2PK65Bytes> = "*_bytes",
     } }
     shape! { Addrs<A, B, C, D, E, F, G, H> at "series().indexer.addresses" {
         p2pk65: A = "p2pk65_*",
@@ -2960,22 +2994,22 @@ pub mod tree {
         timestamp: Timestamps = "timestamp",
     } }
     shape! { IndexerOutputs at "series().indexer.outputs" {
-        first_txout_index: SeriesPattern23<TxOutIndex> = "first_txout_index",
-        value: SeriesPattern28<Sats> = "*_value",
-        output_type: SeriesPattern28<OutputType> = "*_type",
-        type_index: SeriesPattern28<TypeIndex> = "type_index",
+        first_txout_index: SeriesPattern24<TxOutIndex> = "first_txout_index",
+        value: SeriesPattern29<Sats> = "*_value",
+        output_type: SeriesPattern29<OutputType> = "*_type",
+        type_index: SeriesPattern29<TypeIndex> = "type_index",
     } }
     shape! { IndexerInputs at "series().indexer.inputs" {
-        first_txin_index: SeriesPattern23<TxInIndex> = "first_txin_*",
-        outpoint: SeriesPattern27<OutPoint> = "outpoint",
-        txout_index: SeriesPattern27<TxOutIndex> = "spent_txout_*",
-        tx_index: SeriesPattern26<TxIndex> = "input_tx_*",
-        output_type: SeriesPattern26<OutputType> = "output_type",
-        type_index: SeriesPattern27<TypeIndex> = "type_*",
-        value: SeriesPattern26<Sats> = "input_value",
+        first_txin_index: SeriesPattern24<TxInIndex> = "first_txin_*",
+        outpoint: SeriesPattern28<OutPoint> = "outpoint",
+        txout_index: SeriesPattern28<TxOutIndex> = "spent_txout_*",
+        tx_index: SeriesPattern27<TxIndex> = "input_tx_*",
+        output_type: SeriesPattern27<OutputType> = "output_type",
+        type_index: SeriesPattern28<TypeIndex> = "type_*",
+        value: SeriesPattern27<Sats> = "input_value",
     } }
     shape! { CountSeries at "series().indexer.transactions.features.one_input" {
-        block: SeriesPattern23<Count> = "*",
+        block: SeriesPattern24<Count> = "*",
     } }
     shape! { VersionCount<A> at "series().transactions.versions" {
         v1: A = "v1_*",
@@ -3001,12 +3035,12 @@ pub mod tree {
         per_second: Windows<Option<PerSecond>> = "*_per_second",
     } }
     shape! { IndexerFeature at "series().indexer.transactions.features.epobc" {
-        flag: SeriesPattern25<Boolean> = "is_*",
-        block: SeriesPattern23<Count> = "*_tx_count",
+        flag: SeriesPattern26<Boolean> = "is_*",
+        block: SeriesPattern24<Count> = "*_tx_count",
     } }
     shape! { Feature at "series().indexer.transactions.features.annex" {
-        flag: SeriesPattern25<Boolean> = "has_*",
-        block: SeriesPattern23<Count> = "*_tx_count",
+        flag: SeriesPattern26<Boolean> = "has_*",
+        block: SeriesPattern24<Count> = "*_tx_count",
     } }
     shape! { TransactionFeatures at "series().indexer.transactions.features" {
         p2pk: Feature = "p2pk",
@@ -3037,28 +3071,28 @@ pub mod tree {
         one_output: CountSeries = "one_output_tx_count",
     } }
     shape! { IndexerTransactions at "series().indexer.transactions" {
-        first_tx_index: SeriesPattern23<TxIndex> = "first_*_index",
-        txid: SeriesPattern25<Txid> = "txid",
-        version: SeriesPattern25<TxVersion> = "*_version",
-        locktime: SeriesPattern25<RawLockTime> = "*_locktime",
-        weight: SeriesPattern25<Weight> = "*_weight",
-        size: SeriesPattern25<Bytes> = "*_size",
-        sigop_cost: SeriesPattern25<SigOps> = "*_sigop_cost",
-        first_txin_index: SeriesPattern25<TxInIndex> = "first_txin_index",
-        first_txout_index: SeriesPattern25<TxOutIndex> = "first_txout_index",
+        first_tx_index: SeriesPattern24<TxIndex> = "first_*_index",
+        txid: SeriesPattern26<Txid> = "txid",
+        version: SeriesPattern26<TxVersion> = "*_version",
+        locktime: SeriesPattern26<RawLockTime> = "*_locktime",
+        weight: SeriesPattern26<Weight> = "*_weight",
+        size: SeriesPattern26<Bytes> = "*_size",
+        sigop_cost: SeriesPattern26<SigOps> = "*_sigop_cost",
+        first_txin_index: SeriesPattern26<TxInIndex> = "first_txin_index",
+        first_txout_index: SeriesPattern26<TxOutIndex> = "first_txout_index",
         features: TransactionFeatures = "sighash",
         versions: VersionCount<CountSeries> = "*_count",
     } }
     shape! { IndexerBlocks at "series().indexer.blocks" {
-        blockhash: SeriesPattern23<BlockHash> = "blockhash",
-        coinbase_tag: SeriesPattern23<CoinbaseTag> = "coinbase_tag",
-        timestamp: SeriesPattern23<Timestamp> = "timestamp",
-        median_time: SeriesPattern23<Timestamp> = "median_time",
-        size: SeriesPattern23<Bytes> = "block_size",
-        weight: SeriesPattern23<Weight> = "block_weight",
-        segwit_tx_count: SeriesPattern23<Count> = "*_count",
-        segwit_tx_size: SeriesPattern23<Bytes> = "*_size",
-        segwit_tx_weight: SeriesPattern23<Weight> = "*_weight",
+        blockhash: SeriesPattern24<BlockHash> = "blockhash",
+        coinbase_tag: SeriesPattern24<CoinbaseTag> = "coinbase_tag",
+        timestamp: SeriesPattern24<Timestamp> = "timestamp",
+        median_time: SeriesPattern24<Timestamp> = "median_time",
+        size: SeriesPattern24<Bytes> = "block_size",
+        weight: SeriesPattern24<Weight> = "block_weight",
+        segwit_tx_count: SeriesPattern24<Count> = "*_count",
+        segwit_tx_size: SeriesPattern24<Bytes> = "*_size",
+        segwit_tx_weight: SeriesPattern24<Weight> = "*_weight",
     } }
     shape! { Indexer at "series().indexer" {
         blocks: IndexerBlocks = "segwit_*",

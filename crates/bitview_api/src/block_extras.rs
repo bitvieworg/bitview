@@ -148,6 +148,6 @@ pub struct BlockExtras {
     /// Matched expected weight plus actual coinbase weight, divided by expected plus coinbase.
     pub similarity: Option<f64>,
 
-    /// USD price at block height
+    /// USD price at block height, null before the first price (block 74,641, August 2010)
     pub price: Option<Dollars>,
 }

@@ -36,6 +36,35 @@ All notable changes to Bitview will be documented in this file.
 - `bitview_primitives`: `Sats::_1` to `Sats::_100K_BTC`, `CostBasisByPercentile::NAN`, `Transaction::compute_fee`,
   `OutputType::is_not_addr`, `TxInIndex::is_unspent` and `FeeRate::round_to` are gone.
 
+#### Rust client
+
+- `price.ohlc` answers `Option` values: there is none before the first price.
+
+#### Series values
+
+- Changed definition: before bitcoin's first price (block 74,641, 16 August 2010) a series that rests on the price has no
+  value, null, or an empty cell in CSV. It read 0 dollars, or all coins for `supply_in_profit`, which passed for a price
+  and a profit nobody had. The bitcoin spent in profit or in loss over 1, 7, 30 or 365 days starts with the first block
+  whose days are all priced, as sums in dollars did. Rows stay where they were, and `version` moves by one for each of
+  these series. `price_ohlc`, whose type had no null, now has one in the clients. In `/api/series/compute` those days
+  are a gap: `mean(price)` by day over 2009 and 2010 is 0.156, not 0.030.
+- Before the first price, `/api/urpd/{cohort}/{point}` answers 404 `no_data` and says where the price starts, and the
+  `USD` of `/api/v1/mining/blocks/fees` and `/api/v1/mining/blocks/rewards` is null, or the mean over the priced blocks
+  of a stretch that holds some. A block's `extras.price` (`/api/v1/blocks`, `/api/v1/block/{hash}`) is null too. They
+  read 0.
+- Changed definition: bitcoin spent in profit (`transfer_volume_in_profit`, and each group's) is counted from the
+  first price on. What moved before it, 7,689,008.79 BTC, counted as in profit, so the running totals in bitcoin
+  (`*transfer_volume_in_profit_cumulative`) were that much too high at every block, 0.12% of all holders' today, and
+  the year 2010 read 18,098,484 BTC, not 10,762,108. The totals in profit and in loss together are now that much less
+  than `transfer_volume_cumulative`. Totals in dollars and what each block, day or window from the first price on adds
+  are unchanged.
+- Changed definition: bitcoin that last moved before the first price is in neither `entry_discount_*` nor
+  `entry_premium_*`. It counted as bought at a discount, though it had no price to compare. At block 981,304 the discount
+  group holds 10,947,215 BTC, not 12,582,904 (54.39% of all, not 62.51%), its average cost is $47,769.63, not
+  $41,559.91, its MVRV 0.989, not 1.137, and it is $5.8 billion in loss, not $71.5 billion in profit. Its volume, coin
+  days, outputs spent and realized profit lose those coins too, at every block. Before the first price both groups hold
+  0 BTC, 0 outputs and 0 coin days, and their values in dollars are null. The premium group's numbers are unchanged.
+
 ### Website
 
 - Every page's text is written again where a newcomer lost the thread: shorter, in plainer words, and claiming only what

@@ -38,7 +38,7 @@ pub struct Vecs<M: StorageMode = Rw> {
     /// Separate open, high, low, and close views of Bitview's block-level BTC/USD
     /// price series for each supported time period. Heights before 340,000 use
     /// baked historical exchange prices; later heights use an on-chain oracle
-    /// that estimates price from round-USD transaction-output patterns. Zero
+    /// that estimates price from round-USD transaction-output patterns. Null
     /// before the first exchange price (block 74,641, August 2010).
     #[traversable(flatten)]
     split: SplitPrice,
@@ -48,7 +48,7 @@ pub struct Vecs<M: StorageMode = Rw> {
     /// that estimates price from round-USD transaction-output patterns. Empty
     /// periods carry the previous close as all four candle values. Blocks before
     /// the first price (block 74,641) are left out: the period holding it starts
-    /// there, and earlier periods are flat zero candles.
+    /// there, and earlier periods are null.
     #[traversable(lead = "Candles: each period's opening, highest, lowest and closing prices.", period = Whole)]
     ohlc: OhlcPrice,
     /// Bitview's block-level Bitcoin (BTC/USD) spot-price estimate. Heights before
@@ -62,7 +62,7 @@ pub struct Vecs<M: StorageMode = Rw> {
     /// model-derived block price, not a contemporaneous exchange ticker. It follows
     /// payments on the chain, so after a sudden jump it can trail the exchanges for 20 minutes or
     /// more. Before the first exchange price (block 74,641, August 2010), this price and USD
-    /// amounts valued with it are zero.
+    /// amounts valued with it are null.
     #[traversable(lead = "Bitcoin's price in US dollars, block by block: from exchanges' history at first, then estimated from the chain itself.")]
     pub spot: Price<PerBlock<Cents, State, M>>,
     /// Whole satoshis one US dollar buys at the spot price, rounded down: 100,000,000 divided

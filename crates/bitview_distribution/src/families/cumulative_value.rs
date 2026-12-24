@@ -4,10 +4,11 @@ use bitview_plugin_mappings::Vecs as MappingsVecs;
 use bitview_traversable::Traversable;
 use bitview_vecs::{
     CumulativeSource, LazyValuePerBlockCumulativeRolling, LazyWindowStartVec, shapes::Windows,
+    total_from_first_price,
 };
 use bitview_error::Result;
 use bitview_primitives::{Cents, Height, Sats, Version};
-use vecdb::{Database, PcoVecValue, ReadableCloneableVec, Rw, StorageMode};
+use vecdb::{Database, PcoVecValue, ReadableBoxedVec, ReadableCloneableVec, Rw, StorageMode};
 
 /// The stored running total of the flow `name` in `unit` (`sats`, `cents`).
 fn import_total<T: PcoVecValue + AddAssign + Default>(
@@ -40,12 +41,40 @@ impl CumulativeValue {
         mappings: &MappingsVecs,
         window_starts: &Windows<&LazyWindowStartVec>,
     ) -> Result<Self> {
+        Self::import_read(db, name, version, mappings, window_starts, |sats| {
+            sats.cumulative_source().read_only_boxed_clone()
+        })
+    }
+
+    /// One whose bitcoin is served from the first price on: the stored total holds all of it.
+    pub fn import_from_first_price(
+        db: &Database,
+        name: &str,
+        version: Version,
+        mappings: &MappingsVecs,
+        window_starts: &Windows<&LazyWindowStartVec>,
+    ) -> Result<Self> {
+        Self::import_read(db, name, version, mappings, window_starts, |sats| {
+            let name = format!("{name}_cumulative_sats_source");
+            total_from_first_price(&name, sats.cumulative_source()).read_only_boxed_clone()
+        })
+    }
+
+    /// `read` gives the total the satoshis are served from, of the stored one.
+    fn import_read(
+        db: &Database,
+        name: &str,
+        version: Version,
+        mappings: &MappingsVecs,
+        window_starts: &Windows<&LazyWindowStartVec>,
+        read: impl FnOnce(&CumulativeSource<Sats>) -> ReadableBoxedVec<Height, Sats>,
+    ) -> Result<Self> {
         let sats = import_total::<Sats>(db, name, "sats", version, mappings)?;
         let cents = import_total::<Cents>(db, name, "cents", version, mappings)?;
         let value = LazyValuePerBlockCumulativeRolling::from_cumulative_sources(
             name,
             version,
-            sats.cumulative_source(),
+            &read(&sats),
             cents.cumulative_source(),
             mappings,
             window_starts,

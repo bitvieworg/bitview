@@ -3,8 +3,9 @@
 Price-defined UTXO cohorts, part of `bitview_default`.
 Creation-block spot price at or below the previous block's all-chain capitalized
 price selects discount (entered at or below it); a higher price selects premium.
-An undefined anchor (the genesis block, or no priced capital yet) selects
-discount. Membership stays fixed for the output's lifetime.
+The first priced block has no capitalized price before it and selects discount.
+Outputs created before it had no price and are in neither. Membership stays fixed
+for the output's lifetime.
 
 Run after Holders, supplying its completed all-chain capitalized-price series plus
 the published UTXO set, and the block prices, their order and the monotonic timestamps

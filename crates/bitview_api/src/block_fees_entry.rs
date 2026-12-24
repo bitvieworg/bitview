@@ -16,7 +16,8 @@ pub struct BlockFeesEntry {
     /// Mean fees per block in this bucket, rounded half up (sats)
     #[schemars(example = 3215861)]
     pub avg_fees: Sats,
-    /// Mean BTC/USD spot price over the bucket's blocks (the price, not the fees in USD)
+    /// Mean BTC/USD spot price over the bucket's blocks (the price, not the fees in USD); null before the
+    /// first price (block 74,641, August 2010)
     #[serde(rename = "USD")]
     #[schemars(example = 84342.12)]
     pub usd: Option<Dollars>,

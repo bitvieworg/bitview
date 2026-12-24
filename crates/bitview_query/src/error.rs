@@ -61,6 +61,8 @@ pub enum Error {
     UnindexableDate,
     #[error("No data available")]
     NoData,
+    #[error("No data before block {0}: Bitview's price starts there, in August 2010")]
+    BeforePrice(usize),
     #[error("{0}")]
     SeriesNotFound(SeriesNotFound),
     /// A released id no longer served: what became of it and what to ask for instead.

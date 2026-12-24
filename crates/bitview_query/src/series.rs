@@ -207,7 +207,7 @@ impl Query {
     pub fn find_version(&self, series: &SeriesName, index: Index) -> Result<Option<Version>> {
         Ok(self
             .find_entry(series, index)?
-            .map(|entry| entry.vec.version()))
+            .map(|entry| entry.version()))
     }
 
     fn search_entries(&self, params: &SeriesSelection) -> Result<Vec<SeriesEntry<'static>>> {

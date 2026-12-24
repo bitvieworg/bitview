@@ -60,9 +60,7 @@ cohort_table! {
     /// more than 20% above creation price.
     Profit10To20Percent => profit_10_to_20_percent("+10-20%", "10-20% in Profit", "Coins up 10 to 20% since they last moved.") ..110,
     /// Uses UTXOs whose represented-block spot price equals creation price or
-    /// is above it by no more than 10%. Before the first exchange price (block
-    /// 74,641, August 2010) every price reads as zero, so every coin of the
-    /// group is in this band.
+    /// is above it by no more than 10%.
     Profit0To10Percent => profit_0_to_10_percent("+0-10%", "0-10% in Profit", "Coins up 0 to 10% since they last moved.") ..BREAK_EVEN_DIVISOR,
     /// Uses UTXOs whose represented-block spot price is less than 10% below
     /// creation price.
