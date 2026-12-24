@@ -1,11 +1,21 @@
-use bitview_primitives::{Float, Multiple, PartsPerMillion32};
+use bitview_primitives::{Count, Dollars, Float, Multiple, PartsPerMillion32, Sats, SatsFract};
 use bitview_traversable::{State, Traversable};
 use bitview_vecs::{
-    LazyPerBlock, LazyPercentCumulativeRolling, Price, ValuePerBlockCumulativeRolling,
+    LazyFlowRatio, LazyPerBlock, LazyPercentCumulativeRolling, Price, ValuePerBlockCumulativeRolling,
     ValuePerBlockFull,
 };
 use bitview_primitives::Cents;
 use vecdb::{Rw, StorageMode};
+
+/// The average transaction fee, in both units.
+#[derive(Clone, Traversable)]
+pub struct AverageFee {
+    /// Reported in satoshis.
+    pub sats: LazyFlowRatio<Sats, Count, SatsFract>,
+    /// Reported in US dollars, each block's fees valued at that block's spot price. Only blocks from
+    /// the first exchange price (block 74,641, August 2010) on count: null before it.
+    pub usd: LazyFlowRatio<Cents, Count, Dollars>,
+}
 
 #[derive(Traversable)]
 pub struct Vecs<M: StorageMode = Rw> {
@@ -46,6 +56,15 @@ pub struct Vecs<M: StorageMode = Rw> {
     /// transactions.
     #[traversable(lead = "Fees: what transactions paid miners.")]
     pub fees: ValuePerBlockFull<M>,
+    /// All the fees divided by the number of transactions. A block's coinbase transaction, which
+    /// pays none, isn't counted; a transaction that paid nothing is, as in Bitcoin Core. Most early
+    /// ones, through 2011, paid nothing, so those years' averages are far below what the others paid.
+    /// A day, a week or a year has its own fees over its own transactions, never the average of its
+    /// blocks' averages. A few high fees pull this average far up: the median, `tx_fee_median`, is
+    /// what a usual payment paid. Null where nothing but coinbases was confirmed.
+    #[traversable(wrap = "fees", rename = "per_transaction")]
+    #[traversable(lead = "Average transaction fee, or fee per transaction: what a transaction paid miners, on average.")]
+    pub fee_average: AverageFee,
     /// Portion of the available block reward not assigned to coinbase outputs:
     /// scheduled subsidy plus transaction fees minus coinbase output value.
     #[traversable(lead = "Unclaimed rewards: what miners could have taken and didn't, gone for good.")]

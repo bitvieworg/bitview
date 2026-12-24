@@ -1,16 +1,22 @@
 use bitview_plugin_mappings::Vecs as MappingsVecs;
-use bitview_primitives::{Float, Multiple, PartsPerMillion32};
+use bitview_primitives::{
+    CentsFract, Count, Dollars, Float, Height, Multiple, PartsPerMillion32, SatsFract,
+};
+use bitview_traversable::RunningTotal;
 use bitview_vecs::{
-    LazyIndexedVec, LazyPerBlock, LazyPercentCumulativeRolling, LazyWindowStartVec, Price,
-    ValuePerBlockCumulativeRolling, ValuePerBlockFull,
+    LazyFlow, LazyFlowRatio, LazyIndexedVec, LazyPerBlock, LazyPercentCumulativeRolling,
+    LazyWindowStartVec, Price, Resolutions, ValuePerBlockCumulativeRolling, ValuePerBlockFull,
+    first_price_height,
     ops::{OneMinusPpm, Quotient},
     shapes::Windows,
 };
 use bitview_error::Result;
 use bitview_primitives::{Cents, Sats, Version};
-use vecdb::{Database, Ident, ReverseOperands};
+use vecdb::{
+    BinaryTransform, Database, Ident, LazyVec, ReadableCloneableVec, ReverseOperands, VecIndex,
+};
 
-use super::Vecs;
+use super::{Vecs, vecs::AverageFee};
 
 impl Vecs {
     pub(crate) fn import(
@@ -34,6 +40,7 @@ impl Vecs {
             window_starts,
         )?;
         let fees = ValuePerBlockFull::import(db, "fees", version, mappings, window_starts)?;
+        let fee_average = average_fee(version, &fees, mappings);
         let puell_source = LazyIndexedVec::new(
             "puell_multiple_source",
             version,
@@ -101,6 +108,7 @@ impl Vecs {
             stock_to_flow,
             stock_to_flow_price,
             fees,
+            fee_average,
             unclaimed: ValuePerBlockCumulativeRolling::import(
                 db,
                 "unclaimed_rewards",
@@ -111,6 +119,50 @@ impl Vecs {
             fee_share,
             subsidy_share,
         })
+    }
+}
+
+/// Transactions but the coinbases before the first exchange price (block 74,641).
+const PAYMENTS_BEFORE_PRICES: u64 = 29_502;
+
+fn average_fee(version: Version, fees: &ValuePerBlockFull, mappings: &MappingsVecs) -> AverageFee {
+    let txs = mappings.transaction_count_source();
+    let flow = |name, payments: fn(Height, Count) -> Count| {
+        let payments = LazyVec::new(name, version, txs.read_only_boxed_clone(), payments);
+        let total = Resolutions::<_, RunningTotal>::from_source(name, &payments, version, mappings);
+        LazyFlow::new(name, version, &total)
+    };
+    AverageFee {
+        sats: LazyFlowRatio::new::<Quotient<SatsFract>>(
+            "tx_fee_avg",
+            version,
+            &fees.block.sats,
+            &flow("payments", payments),
+        ),
+        usd: LazyFlowRatio::new::<MeanDollars>(
+            "tx_fee_avg_usd",
+            version,
+            &fees.block.cents,
+            &flow("priced_payments", |height, txs| match first_price_height() {
+                Some(first) if height.to_usize() >= first => Count::from(
+                    u64::from(payments(height, txs)) - PAYMENTS_BEFORE_PRICES,
+                ),
+                _ => Count::from(0u64),
+            }),
+        ),
+    }
+}
+
+/// The transactions through a block but the coinbases, one a block.
+fn payments(height: Height, txs: Count) -> Count {
+    Count::from(u64::from(txs) - (height.to_usize() as u64 + 1))
+}
+
+struct MeanDollars;
+
+impl BinaryTransform<Cents, Count, Dollars> for MeanDollars {
+    fn apply(cents: Cents, count: Count) -> Dollars {
+        Dollars::from(CentsFract::from(f64::from(cents) / u64::from(count) as f64))
     }
 }
 
