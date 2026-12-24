@@ -144,43 +144,11 @@ impl From<f64> for CentsSigned {
     }
 }
 
-impl From<u64> for CentsSigned {
-    #[inline]
-    fn from(value: u64) -> Self {
-        debug_assert!(value <= i64::MAX as u64, "u64 overflow to CentsSigned");
-        Self::new(value as i64)
-    }
-}
-
-impl From<CentsSigned> for usize {
-    #[inline]
-    fn from(value: CentsSigned) -> Self {
-        debug_assert!(value.0 >= 0, "negative CentsSigned to usize");
-        value.0 as usize
-    }
-}
-
 impl From<usize> for CentsSigned {
     #[inline]
     fn from(value: usize) -> Self {
         debug_assert!(value <= i64::MAX as usize, "usize overflow to CentsSigned");
         Self::new(value as i64)
-    }
-}
-
-impl From<CentsSigned> for u64 {
-    #[inline]
-    fn from(value: CentsSigned) -> Self {
-        debug_assert!(value.0 >= 0, "negative CentsSigned to u64");
-        value.0 as u64
-    }
-}
-
-impl From<CentsSigned> for i128 {
-    #[inline]
-    fn from(value: CentsSigned) -> Self {
-        debug_assert!(!value.is_nan(), "a NaN CentsSigned to i128");
-        value.0 as i128
     }
 }
 
@@ -192,22 +160,6 @@ impl From<i128> for CentsSigned {
             "i128 overflow to CentsSigned"
         );
         Self::new(value as i64)
-    }
-}
-
-impl From<u128> for CentsSigned {
-    #[inline]
-    fn from(value: u128) -> Self {
-        debug_assert!(value <= i64::MAX as u128, "u128 overflow to CentsSigned");
-        Self::new(value as i64)
-    }
-}
-
-impl From<CentsSigned> for u128 {
-    #[inline]
-    fn from(value: CentsSigned) -> Self {
-        debug_assert!(value.0 >= 0, "negative CentsSigned to u128");
-        value.0 as u128
     }
 }
 
