@@ -127,8 +127,10 @@ function words(/** @type {Growth} */ g) {
 
 /** Loads the page's data and faces and writes every `data-say` place. */
 export async function start() {
-  // (Chart text is set in the page's faces: drawn before they load, the canvases would keep the fallback.)
-  const [g] = await Promise.all([load(), document.fonts.load("11px Inter"), document.fonts.load(`700 100px ${display()}`)]);
+  // (Chart text is set in the page's faces: drawn before they load, the canvases would keep the fallback. One that can't
+  // load leaves its fallback, never the page undrawn. Each is asked for by its own name alone: with `--face`'s whole list,
+  // Chromium gives up at once on a machine without the fallback's Georgia.)
+  const [g] = await Promise.all([load(), ...["11px Inter", "700 100px Fraunces"].map((font) => document.fonts.load(font).catch(console.error))]);
   const say = /** @type {Record<string, string>} */ (words(g));
   for (const el of /** @type {NodeListOf<HTMLElement>} */ (document.querySelectorAll("[data-say]"))) el.innerHTML = say[/** @type {string} */ (el.dataset.say)];
   return { g, say };
