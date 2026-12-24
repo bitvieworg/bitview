@@ -117,6 +117,9 @@ All notable changes to Bitview will be documented in this file.
 - Studio and the other pages with a chart load 4 kB less: a texture no chart drew any more came with each.
 - On Studio's price axis, the values of drawn lines, of levels and of a profile's shares no longer cover those of the
   chart's lines: all stand in one stack. The line you drag or select keeps its value at its exact height.
+- On an iPhone, pages keep their size as Safari's bar comes and goes: logos and titles no longer move, pictures no longer
+  open larger, the ends of pages no longer grow, and on the open Duo on its side Trail, Miners and Catalog keep one layout.
+- Vintages draws whole on windows 2,560 px and wider again; it stopped after its first picture.
 - Every date reads the same way: Nov 19, 2026, or November 19, 2026 in a sentence. Studio, Pendulum, Exposed, Never,
   Benchmarks and others put the day first, and Miners and the ranking pages wrote one way on a chart's axis and the other
   under the pointer. Clock times are all on 24 hours: Rate's, and the hours under Studio's small charts, said 2:43 PM.

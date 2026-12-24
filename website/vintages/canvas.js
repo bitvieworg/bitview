@@ -4,8 +4,8 @@ import { stamp } from "./letters.js";
 import { turned } from "./poster.js";
 /** @typedef {import("./poster.js").Box} Box */
 
-/** What the pictures need to know of the page: its colours, `quiet` the grey of the years that aren't picked; beside: the most height for a picture that stands beside its words, whole on the screen with the way out over it, 0 where it stands under them.
- * @typedef {{ ground: string, ink: string, quiet: number[], beside: number }} Room */
+/** What the pictures need to know of the page: its colours, `quiet` the grey of the years that aren't picked; screen: the height of a screen with the browser's bars shown (the poster, 100svh), which stays as they come and go, so no picture changes size with them; beside: the most height for a picture that stands beside its words, whole on the screen with the way out over it, 0 where it stands under them.
+ * @typedef {{ ground: string, ink: string, quiet: number[], screen: number, beside: number }} Room */
 
 export const FACE = "-apple-system, system-ui, sans-serif";
 
