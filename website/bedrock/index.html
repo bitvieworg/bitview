@@ -2094,7 +2094,7 @@
         <h2>Count old coins for less, and <span data-say="profitKept">&nbsp;</span> of the profit on paper is left, but <span data-say="lossKept">&nbsp;</span> of the loss.</h2>
         <div class="pair">
           <div>
-            <p class="text">A weight works on anything counted coin by coin. Profit on paper is what the coins in profit would gain if they were all sold at today's price; loss on paper, what the others would lose. Most of the profit sits in very old coins, which count for little. Most of the loss sits in coins that moved lately, which count nearly in full.</p>
+            <p class="text">A weight works on anything counted coin by coin. Profit on paper is what the coins in profit would gain if they were all sold at today's price; loss on paper, what the others would lose. Most of the profit sits in very old coins, which count for little. Most of the loss sits in coins that moved in the last three years, which count for much more.</p>
             <figure id="papers" class="in" style="--tall: 216px; max-width: var(--col)" role="img" aria-label="Profit and loss on paper, of every coin and of the coins in play"><p class="waiting">Reading the measures…</p></figure>
           </div>
           <div>
@@ -4707,19 +4707,27 @@
         }));
       }
 
+      /** What driftPlate draws: the ages any cut leaves out, by week, and on the deepest day of each earlier visit. */
+      const readDrift = async (/** @type {Days} */ d) => {
+        const ids = AGES.slice(OLDEST_CUT).map(([id]) => `age_${id}_supply`), visits = bottomsSplit(d).compared.filter((v) => !v.on);
+        const [read, there] = await Promise.all([Promise.all(ids.map((id) => series(id, "week1"))), Promise.all(visits.map((v) => values(ids, v.low)))]);
+        return { read, visits, there };
+      };
+      /** @typedef {Awaited<ReturnType<typeof readDrift>>} Drift */
       /**
        * The coins a cut leaves out, week by week since the count began: one curve for each of CUTS, the one a tap
-       * picks inked, with what it left out on the deepest day of each earlier visit to the rock.
+       * picks inked, with what it left out on the deepest day of each earlier visit to the rock (`visits`, and `there`: its
+       * ages' coins on that day itself, as a week's end can be days later).
        */
-      function driftPlate(/** @type {Days} */ d, /** @type {Aged} */ { ages }, /** @type {Float64Array[]} */ read) {
+      function driftPlate(/** @type {Days} */ d, /** @type {Aged} */ { ages }, /** @type {Drift} */ { read, visits, there }) {
         const scope = $("more-every-year"), oldest = OLDEST_CUT, start = weekOf(d.from), weeks = read.map((a) => a.subarray(start)), n = Math.min(weekOf(d.last) - start, ...weeks.map((a) => a.length));
         /** What a cut leaves out: in a week, and today. */
         const out = (/** @type {number} */ kept, /** @type {number} */ week) => weeks.slice(kept - oldest).reduce((sum, a) => sum + (a[week] || 0), 0), now = (/** @type {number} */ kept) => ages.slice(kept).reduce((sum, a) => sum + a.supply, 0);
-        const done = bottomsSplit(d).compared.filter((v) => !v.on), lows = done.map((v) => v.low), said = (/** @type {number} */ v) => (v < 500 ? "nothing" : amount(v));
-        const at = (/** @type {number} */ kept, /** @type {number} */ day) => out(kept, Math.min(n - 1, weekOf(day) - start));
+        const lows = visits.map((v) => v.low), said = (/** @type {number} */ v) => (v < 500 ? "nothing" : amount(v));
+        const at = (/** @type {number} */ kept, /** @type {number} */ k) => there[k].slice(kept - oldest).reduce((sum, a) => sum + a, 0);
         // (Each by its visit's name, as the visits are listed: two can end in one year.)
         const [, [years, middle]] = CUTS;
-        say(scope, { drifted: `On the deepest day of each visit, a cut at ${years} years left out ${new Intl.ListFormat("en-GB").format(lows.map((day, k) => `${said(at(middle, day))} in ${spanned(done[k])}`))}. Today it leaves out ${coins(now(middle))}` });
+        say(scope, { drifted: `On the deepest day of each visit, a cut at ${years} years left out ${new Intl.ListFormat("en-GB").format(visits.map((v, k) => `${said(at(middle, k))} in ${spanned(v)}`))}. Today it leaves out ${coins(now(middle))}` });
         const pressed = taps(scope, Object.fromEntries(CUTS.map(([years, kept]) => [years, kept])), cut.get, cut.set);
         drawn($("left"), (g, w, h) => {
           const right = 66, top = 30, base = h - 26, most = now(oldest), picked = cut.get(), X = (/** @type {number} */ day) => ((day - d.from) / (d.last - d.from)) * (w - right), Y = (/** @type {number} */ v) => base - (v / most) * (base - top);
@@ -4749,10 +4757,10 @@
           }
           // What the cut left out at each low, said once for lows next to each other where it was the same.
           for (let i = 0; i < lows.length; ) {
-            const text = said(at(picked, lows[i]));
+            const text = said(at(picked, i));
             let j = i;
-            while (j + 1 < lows.length && said(at(picked, lows[j + 1])) === text) j++;
-            const v = at(picked, lows[i]), x = j > i ? (X(lows[i]) + X(lows[j])) / 2 : X(lows[i]) + 6;
+            while (j + 1 < lows.length && said(at(picked, j + 1)) === text) j++;
+            const v = at(picked, i), x = j > i ? (X(lows[i]) + X(lows[j])) / 2 : X(lows[i]) + 6;
             boxed(g, text, x, Y(v) - 12, { align: j > i ? "center" : "left", size: 13, weight: 700, color: ink() });
             i = j + 1;
           }
@@ -5207,7 +5215,7 @@
           hands: readHands(way, d),
           // With no weights: where the rock would start, the share it would start under, and the share at a loss.
           plain: values([`bedrock_unweighted_${version}_floor_p95`, `bedrock_unweighted_${version}_in_profit_share_threshold_p5`, `${version}_in_loss_share`], d.last),
-          drift: Promise.all(AGES.slice(OLDEST_CUT).map(([id]) => series(`age_${id}_supply`, "week1"))),
+          drift: readDrift(d),
           since: Promise.all(AGES.map(([id]) => series(`age_${id}_${WEIGHTS[weight]}`, "week1"))),
           versions: Promise.all([readModel({ weight, version: "supply" }, d), readModel({ weight, version: "capital" }, d)]),
           four: Promise.all(WAYS.map((way) => readWay(way, d))),
@@ -5246,7 +5254,7 @@
           piece("still-in-profit", [model, ages], everyPlate),
           piece("ages", [model, ages], (m, a) => { heapPlate(m, a), agesPlate($("heap-ages"), a.ages); }),
           piece("where-to-cut", [ages], cutsPlate),
-          piece("more-every-year", [ages, got.drift], (a, weeks) => driftPlate(d, a, weeks)),
+          piece("more-every-year", [ages, got.drift], (a, drift) => driftPlate(d, a, drift)),
           piece("weights", [ages], weightsPlate),
           piece("in-play", [model, ages, got.plain], sumPlate),
           piece("by-weight", [model, ages], bothPlate),
