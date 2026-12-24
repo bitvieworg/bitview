@@ -49,12 +49,12 @@ export function asks({ row, is, text, client, host }, day) {
   if (!row || row.todo === "nothing" || row.todo === "rename") return "";
   const { was, now, multiply, since, note } = row, kept = was === now, still = row.answers ? ` ${was} still answers, with the new numbers.` : "";
   const [unit, ...rest] = note.split("; "), [from, to] = multiply === 1 ? [] : unit.split(" to ");
-  const more = (to ? rest : [note]).join("; ");
+  const more = (to ? rest : [note]).join("; "), also = to && more ? ` It is also ${more}.` : "";
   if (row.todo === "stopped") return `${was} was removed. ${note ? `${note[0].toUpperCase()}${note.slice(1)}.` : `Nothing ${was.startsWith("/") ? "answers in its place" : "gives the same numbers"}: take it out, and whatever uses it.`}`;
   if (since === "next") return `${was} changes with the next release: ${note}.`;
-  if (kept && to) return `${was} is in ${to} since ${day(since)}, not ${from}. Written before? ${sum(multiply)}.`;
+  if (kept && to) return `${was} is in ${to} since ${day(since)}, not ${from}. Written before? ${sum(multiply)}.${also}`;
   if (kept) return `${was} changed on ${day(since)}: ${more}. Written since? It is right.`;
-  if (to) return `${was} is now ${now}, in ${to}, not ${from}. ${sum(multiply)}, then write ${now}.${more ? ` It is also ${more}.` : ""}${still}`;
+  if (to) return `${was} is now ${now}, in ${to}, not ${from}. ${sum(multiply)}, then write ${now}.${also}${still}`;
   return `${was} is now ${now}, ${more}. See that its numbers fit, then write it.${still}`;
 }
 

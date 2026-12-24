@@ -8,7 +8,7 @@ use tokio::{
 };
 use vecdb::ReadOnlyClone;
 
-use crate::{Error, Query, QueryPluginSet, Result};
+use crate::{Error, FormerSeries, Query, QueryPluginSet, Result};
 
 #[derive(Clone)]
 pub struct AsyncQuery(Query);
@@ -58,12 +58,14 @@ impl AsyncQuery {
     pub fn with_deadline(&self, deadline: Instant) -> Self {
         Self(self.0.with_deadline(deadline))
     }
-    pub fn build<P>(plugins: &P, mempool: Option<ReadOnlyMempool>) -> Self
+    /// `former_series`: ids of earlier releases, beside the aliases plugins declare (the server's `former_series()`, or
+    /// none).
+    pub fn build<P>(plugins: &P, mempool: Option<ReadOnlyMempool>, former_series: Vec<FormerSeries>) -> Self
     where
         P: ReadOnlyClone,
         P::ReadOnly: QueryPluginSet + 'static,
     {
-        Self(Query::build(plugins, mempool))
+        Self(Query::build(plugins, mempool, former_series))
     }
 
     /// Run one blocking operation. Use this for actions and already-prepared

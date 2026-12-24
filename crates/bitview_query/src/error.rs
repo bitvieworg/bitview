@@ -1,4 +1,4 @@
-use std::{borrow::Cow, fmt, result::Result as StdResult};
+use std::{borrow::Cow, fmt, result::Result as StdResult, sync::Arc};
 
 use bitview_error::Updating;
 use thiserror::Error as ThisError;
@@ -181,14 +181,23 @@ pub(crate) fn truncate_series_name(mut series: String) -> String {
 #[derive(Debug)]
 pub struct SeriesNotFound {
     series: String,
-    suggestions: Vec<&'static str>,
+    instead: Instead,
+}
+
+/// What to ask for in place of a name no series has.
+#[derive(Debug)]
+pub(crate) enum Instead {
+    /// The series the name was in an earlier release, and what sets it apart today.
+    Changed { now: &'static str, change: Arc<str> },
+    /// The nearest names there are.
+    Nearest(Vec<&'static str>),
 }
 
 impl SeriesNotFound {
-    pub(crate) fn new(series: String, suggestions: Vec<&'static str>) -> Self {
+    pub(crate) fn new(series: String, instead: Instead) -> Self {
         Self {
             series: truncate_series_name(series),
-            suggestions,
+            instead,
         }
     }
 
@@ -201,8 +210,12 @@ impl SeriesNotFound {
 impl fmt::Display for SeriesNotFound {
     /// Whole: a question, or a sentence and where to search.
     fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
+        let suggestions = match &self.instead {
+            Instead::Changed { now, change } => return write!(f, "'{}' is now '{now}', {change}.", self.series),
+            Instead::Nearest(names) => names,
+        };
         write!(f, "'{}' not found", self.series)?;
-        if self.suggestions.is_empty() {
+        if suggestions.is_empty() {
             // (No name near it: the search reads descriptions too. The name percent-encoded,
             // as a query value.)
             f.write_str(". Search: /api/series/search?q=")?;
@@ -217,7 +230,7 @@ impl fmt::Display for SeriesNotFound {
         }
 
         f.write_str(", did you mean ")?;
-        for (index, suggestion) in self.suggestions.iter().enumerate() {
+        for (index, suggestion) in suggestions.iter().enumerate() {
             if index != 0 {
                 f.write_str(", ")?;
             }

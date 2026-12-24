@@ -17,7 +17,7 @@
 // The series, their indexes and the addresses of every release before are read from its JavaScript client, at its tag. One
 // that SERVER no longer lists says its name now itself (Link: rel="canonical"), or is written as stopped, and said in the
 // output to be read. What a server can't say goes in BY_HAND below: a new name the old one doesn't answer by, numbers that
-// changed. A series that changes under a name it keeps is not seen.
+// changed (in CHANGED, those v0.13.0 did). A series that changes under a name it keeps is not seen.
 //
 // The release being made is the newest one docs/CHANGELOG.md dates, while nothing stands under Unreleased: rows marked `next`
 // take its number. With notes still there (a release of the pages alone), it is the newest only until it has its tag, or at its
@@ -42,6 +42,32 @@ const BY_HAND = {
     [/^entry_discount_(?!capital|realized_cap|(un)?realized_loss|value_destroyed|supply_in_loss|market_cap_in_loss)/, "without the coins that last moved before the first price, in August 2010, which had no price to compare"],
   ],
 };
+/**
+ * What v0.13.0 did to the numbers of v0.12.2's series, by the names they had: the first record took it from a month's
+ * values, and is corrected by this; one that holds it already stays as it is. The page and the server write the note after
+ * "X is now Y, ". `suspected`: why the numbers may have changed, where nobody compared the two.
+ * @type {{ names: RegExp, note?: string, suspected?: string }[]}
+ */
+const CHANGED = [
+  // (Where two fit, the last note stands, or else the first suspicion.)
+  { names: /^op_return_/, suspected: "some protocols are recognized another way, and coinbase transactions are in no policy" },
+  { names: /(^|_)(awake|dormant|wakefulness|mobile|immobile|mobility|coindays_consumed|spending_rate|spending_exposure|coinflow)(_|$)/, suspected: "ages weigh differently where few coins moved" },
+  { names: /^(p2ms|unknown_outputs)_/, suspected: "bare multisig is recognized by stricter rules" },
+  { names: /_prevout_share_/, suspected: "most of these shares differ" },
+  { names: /^(nonstandard_count|tx_count_(sighash_\w+|inscription|fake_\w+|p2ms))(_|$)/, suspected: "scripts are read by stricter rules" },
+  { names: /_delta_(24h|1w|1m|1y)(_|$)/, note: "counted from the value before the window, so its first block is in it" },
+  { names: /(^|_)(pct|p)\d+(_|$)|_median(_|$)/, note: "ranked another way, or over prices rounded another way" },
+  { names: /rarity_meter/, note: "read from other models, its percentiles at their outer edge" },
+  { names: /^addrs_\w+_(transfer_volume|realized_(profit|loss)|net_realized_pnl)(_|$)/, note: "computed with an address's spends in their order, so some count in another balance band" },
+  { names: /_in_(loss|profit)_(lth_)?(supply|realized_cap)(_|$)/, note: "computed with its edges placed exactly" },
+  { names: /(^|_)avg_addr_amount(_|$)/, note: "computed exactly, no longer cut to whole sats" },
+  { names: /^price_[se]ma_/, note: "averaged from the first exchange price on, in August 2010, without the zeros before it" },
+  { names: /^fees_average_\w+_(usd|cents)$/, note: "averaged over the blocks with a price alone" },
+  { names: /^(input_count_(average|cumulative|sum)|inputs_per_sec)(_|$)/, note: "counted without the coinbase's input" },
+  { names: /^(input_from|output_to)_(reused|respent)_addr_(count|share)(_|$)/, note: "counted over addresses alone, P2A no longer one of them" },
+  { names: /^((reused|respent|exposed)_addr_supply_share|addrs_\w+_supply_dominance)(_|$)/, note: "a share of what addresses hold, no longer of all coins" },
+  { names: /^(aviv_ratio|total_sigop_cost|unspendable_supply)(_|$)/, note: "computed another way" },
+];
 /** Rows that correct the record of a release already out, set at each run: one that holds them already stays as it is. @type {Row[]} */
 const CORRECTED = [
   ["/api/metric/{metric}/{index}", "/api/series/{metric}/{index}/data", "check", "", "0.13.0", "the values alone, as before, where /api/series/{metric}/{index} answers an object around them"],
@@ -139,6 +165,21 @@ for (const [was, now, todo, multiply, note] of BY_HAND.rows) {
 }
 for (const row of CORRECTED) rows.set(row[0], row);
 
+const KINDS = ["nothing", "rename", "convert", "check", "stopped"], ANOTHER = "computed another way";
+for (const row of rows.values()) {
+  const [was, now, todo, multiply, release, note] = row;
+  if (row.length < 6 || row.length > 7 || !KINDS.includes(todo)) stop(`${NAMES}: not a row: ${row.join("\t")}`);
+  // (v0.13.0 had these fees in bitcoin already.)
+  if (release === "0.14.0" && note === "satoshis to bitcoin") [row[2], row[3], row[5]] = ["rename", "", ""];
+  // (Said from a month's values alone: cents rounded where they were cut, or a price corrected since, are the same
+  // calculation. One that changed is in CHANGED. A name that is kept refuses nobody, and keeps its note, as its copies in
+  // another unit do.)
+  const said = note.split("; ");
+  if (was === now || !said.includes(ANOTHER) || (multiply && rows.get(now)?.[5].includes(ANOTHER)) || CHANGED.some(({ names }) => names.test(was))) continue;
+  row[5] = said.filter((it) => it !== ANOTHER).join("; ");
+  if (todo === "check" && !row[5]) row[2] = "rename";
+}
+
 /** The first release each series was in, and the last that had it by each index. @type {Map<string, { from: string, by: Map<string, string> }>} */
 const seen = new Map();
 /** The addresses a client called. @type {Set<string>} */
@@ -198,7 +239,8 @@ for (const row of [...rows.values()]) {
   for (let hops = 0; isSeries(row[1]) && !today.has(row[1]); hops++) {
     const by = rows.get(row[1]), now = by?.[1] ?? answers.get(row[1]);
     if (hops > 9) stop(`${was} leads to ${row[1]}, round and round`);
-    if (!now || now === "-") { drop(was, `renamed to ${row[1]} before, which is gone`, row[4]); break; }
+    if (!now) stop(`${was} is now ${row[1]}, which no release had and ${server} doesn't serve`);
+    if (now === "-") { drop(was, `renamed to ${row[1]} before, which is gone`, row[4]); break; }
     // (What the later one asks of code, the earlier one does too; both at once is a person's to word.)
     if (by && by[2] !== "rename" && by[2] !== "nothing") {
       if (row[2] === "rename") [, , row[2], row[3], row[4], row[5]] = by;
@@ -207,6 +249,19 @@ for (const row of [...rows.values()]) {
     row[1] = now;
   }
 }
+for (const [name, { from }] of seen) {
+  const row = rows.get(name), changed = CHANGED.filter(({ names }) => names.test(name));
+  // (A name that is kept and changed again since says that alone.)
+  if (from !== since[0] || !changed.length || row?.[2] === "stopped" || (row?.[1] === name && since.indexOf(row[4]) > since.indexOf("0.13.0"))) continue;
+  const said = row?.[5] ? row[5].split("; ") : [], unit = row?.[3] ? said.splice(0, 1) : [], known = changed.findLast(({ note }) => note)?.note;
+  // (A suspicion is said where nothing is known: beside another unit, or in place of a rename.)
+  if (!known && (!row || said.includes(ANOTHER) || (row[1] === name && !row[3]))) continue;
+  const note = known ?? `not compared with the old one: ${changed[0].suspected}`;
+  const words = [...unit, note, ...said.filter((it) => it !== ANOTHER && it !== note)].join("; ");
+  // (Dated by the release that stopped the old name, where one did.)
+  if (row?.[3] || row?.[2] === "check") row[5] = words;
+  else rows.set(name, /** @type {Row} */ ([name, row?.[1] ?? name, "check", "", row?.[2] === "rename" ? row[4] : "0.13.0", words, ...(answers.get(name) ? [row?.[6] ?? next] : [])]));
+}
 for (const [names, note] of BY_HAND.changed) {
   let found = false;
   for (const [name, { from }] of seen) {
@@ -214,7 +269,8 @@ for (const [names, note] of BY_HAND.changed) {
     if (!names.test(now) || since.indexOf(from) > since.indexOf(BY_HAND.after)) continue;
     found = true;
     if (BY_HAND.after !== last) row?.[5].includes(note) || stop(`${names}: BY_HAND is of the release after ${BY_HAND.after}, the last one is ${last}, and its record doesn't say it of ${name}`);
-    else if (row?.[2] === "convert") row[5] += `; ${note}`;
+    // (Beside its unit, and what an earlier release did to a renamed one.)
+    else if (row && (row[3] || (now !== name && row[5]))) row[5] += `; ${note}`;
     // (An old name's line is dated by the release that stopped it.)
     else rows.set(name, [name, now, "check", "", row && now !== name ? row[4] : next, note, ...(answers.get(name) ? [row?.[6] ?? next] : [])]);
   }
@@ -233,12 +289,11 @@ if (unsettled.length) stop(...unsettled, `To settle in BY_HAND, in scripts/api-c
 // ── Written ──
 
 const table = [head, ...[...rows.values()].sort((a, b) => (a[0] < b[0] ? -1 : 1)).map((row) => row.join("\t"))].join("\n") + "\n";
-const recent = (/** @type {string | undefined} */ release) => release === "next" || since.indexOf(release ?? "") > since.indexOf(LISTED_AFTER);
+const recent = (/** @type {string} */ release) => release === "next" || since.indexOf(release) > since.indexOf(LISTED_AFTER);
 /** What each release after LISTED_AFTER did to the series, as the page lists it. `answers`: 1 where the old id still does. @type {Record<string, [was: string, now: string, multiply: number, note: string, answers: 0 | 1][]>} */
 const listed = {};
 for (const [was, now, , multiply, release, note, answers] of rows.values()) {
-  const at = [answers, release].find(recent);
-  if (at && /^[a-z\d_]+(\/[a-z\d_]+)?$/.test(was)) (listed[at] ??= []).push([was, now, Number(multiply || 1), note, answers ? 1 : 0]);
+  if (recent(release) && /^[a-z\d_]+(\/[a-z\d_]+)?$/.test(was)) (listed[release] ??= []).push([was, now, Number(multiply || 1), note, answers ? 1 : 0]);
 }
 const html = readFileSync(join(REPO, PAGE), "utf8"), list = html.match(/const NAMES = .*;/)?.[0] ?? stop(`${PAGE} has no NAMES list`);
 const files = [[NAMES, table], [PAGE, html.replace(list, () => `const NAMES = ${JSON.stringify(listed)};`)]].filter(([file, text]) => readFileSync(join(REPO, file), "utf8") !== text);
@@ -246,7 +301,7 @@ const files = [[NAMES, table], [PAGE, html.replace(list, () => `const NAMES = ${
 if (stopped.length) console.log(`${stopped.join("\n")}\nGone with ${next}: ${stopped.length}`);
 if (lost.length) console.log(`${lost.join("\n")}\nEarlier names meant to answer for good, that don't: ${lost.length}`);
 const count = (/** @type {(row: Row) => unknown} */ which) => [...rows.values()].filter(which).length.toLocaleString("en-US");
-const kinds = (/** @type {(row: Row) => unknown} */ which) => ["nothing", "rename", "convert", "check", "stopped"].map((todo) => `${todo} ${count((row) => row[2] === todo && which(row))}`).join(", ");
+const kinds = (/** @type {(row: Row) => unknown} */ which) => KINDS.map((todo) => `${todo} ${count((row) => row[2] === todo && which(row))}`).join(", ");
 console.log(`${next}, on ${server}, which runs ${runs}: ${today.size.toLocaleString("en-US")} series listed\n  the record: ${kinds(() => true)}\n  since ${next}: ${kinds((row) => row[4] === next)}\n  old names that answer again, or still, since ${next}: ${count((row) => row[6] === next)}`);
 for (const [file, text] of files) writeFileSync(join(REPO, file), text);
 console.log(files.length ? `Wrote ${files.map(([file]) => file).join(", ")}` : "Both files hold this already");

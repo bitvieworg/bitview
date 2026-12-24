@@ -29,7 +29,7 @@ A request over one of these caps is refused. These are the defaults; each server
 - `kind_txs_per_request`: 25
 - `broadcast_body_bytes`: 800000
 
-Since v2026.12.0, a series renamed in a release still answers at its old id, with a `Link: <…>; rel="canonical"` header that gives the same request with the new id. A series removed in a release is listed in [/changes/](https://bitview.space/changes/) as no longer served. If another series answers the same question, the error (`series_retired`) names it.
+Since v2026.12.0, a series renamed in a release still answers at its old id, with a `Link: <…>; rel="canonical"` header that gives the same request with the new id. An id renamed after v0.12.2 and before v2026.12.0 answers the same way if the series still has the same unit and calculation. If not, or if nobody compared the two, it gets a 404 that names the current id and says why. Some ids, nearly all of them Bedrock's, answer although their numbers changed. A series removed in a release is listed in [/changes/](https://bitview.space/changes/) as no longer served. If another series answers the same question, the error (`series_retired`) names it.
 
 ## Operations
 

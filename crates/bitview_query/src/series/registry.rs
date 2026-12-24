@@ -53,16 +53,29 @@ pub struct SeriesRegistry<'a> {
     sentences: search::SentenceIndex,
     /// Each value type's unit description, by type name.
     units: BTreeMap<String, Arc<str>>,
-    /// Each alias's id, with the id of the series it answers as (see [`SeriesAlias`]).
+    /// Each alias's id, with the id of the series it answers as: those plugins declare (see
+    /// [`SeriesAlias`]) and the former ids given to [`Self::build`].
     aliases: FxHashMap<Box<str>, &'a str>,
+    /// The former ids that don't answer: each with today's id and what sets the two apart.
+    changed: FxHashMap<Box<str>, (&'a str, Arc<str>)>,
     /// Every alias, its path from the catalog's root.
     alias_places: Vec<SeriesAlias>,
     /// What each retired id or period answers, by the id asked for (see [`Retired`]).
     retired: FxHashMap<Box<str>, Box<str>>,
 }
 
+/// A series' id in an earlier release.
+pub struct FormerSeries {
+    pub was: Box<str>,
+    /// An id the series has now, its own or an alias.
+    pub now: Box<str>,
+    /// What sets today's series apart, written after "X is now Y, ". Without it `was` answers as an alias.
+    pub change: Option<Arc<str>>,
+}
+
 impl<'a> SeriesRegistry<'a> {
-    pub fn build<P>(plugins: &'a P) -> Self
+    /// `former_series` as [`AsyncQuery::build`](crate::AsyncQuery::build) takes them.
+    pub fn build<P>(plugins: &'a P, former_series: Vec<FormerSeries>) -> Self
     where
         P: PluginSet + Traversable,
     {
@@ -96,7 +109,7 @@ impl<'a> SeriesRegistry<'a> {
             retired.extend(plugin.retired());
         });
 
-        let mut registry = Self::finish_build(builder, catalog, metadata, aliases);
+        let mut registry = Self::finish_build(builder, catalog, metadata, aliases, former_series);
         registry.retired = registry.retired_answers(&retired);
         registry
     }
@@ -109,6 +122,7 @@ impl<'a> SeriesRegistry<'a> {
             BTreeMap<&'a str, Vec<bitview_traversable::MetadataFragment>>,
         )>,
         alias_places: Vec<SeriesAlias>,
+        former_series: Vec<FormerSeries>,
     ) -> Self {
         let Resolution {
             shared,
@@ -257,7 +271,20 @@ impl<'a> SeriesRegistry<'a> {
                 "Catalog description references unknown series: {series}"
             );
         }
-        let aliases = Self::resolve_aliases(&by_series, &alias_places);
+        let mut aliases = Self::resolve_aliases(&by_series, &alias_places);
+        // An id in use stays what it is, and a series this composition leaves out has no former ids.
+        let mut changed = FxHashMap::default();
+        for FormerSeries { was, now, change } in former_series {
+            let target = (by_series.get_key_value(&*now).map(|(&id, _)| id)).or_else(|| aliases.get(&now).copied());
+            let Some(target) = target else { continue };
+            if by_series.contains_key(&*was) || aliases.contains_key(&was) {
+                continue;
+            }
+            match change {
+                None => drop(aliases.insert(was, target)),
+                Some(change) => drop(changed.insert(was, (target, change))),
+            }
+        }
         let mut by_target = (aliases.iter())
             .map(|(alias, &target)| (target, &**alias))
             .collect::<Vec<_>>();
@@ -309,6 +336,7 @@ impl<'a> SeriesRegistry<'a> {
             sentences,
             units,
             aliases,
+            changed,
             alias_places: (alias_places.into_iter())
                 .filter(|alias| !alias.path.is_empty())
                 .collect(),
@@ -472,6 +500,11 @@ impl<'a> SeriesRegistry<'a> {
 
     pub fn catalog(&self) -> &TreeNode {
         &self.catalog
+    }
+
+    /// Today's id of a former one that doesn't answer, and what sets the two apart.
+    pub(crate) fn changed(&self, former: &str) -> Option<&(&'a str, Arc<str>)> {
+        self.changed.get(former)
     }
 
     /// What a name no series has was most likely meant to be: three names at most, read from

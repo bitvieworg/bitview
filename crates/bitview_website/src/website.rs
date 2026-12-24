@@ -50,6 +50,13 @@ pub(crate) fn embedded_file(path: &str) -> Option<&'static EmbeddedFile> {
         .map(|index| &EMBEDDED[index])
 }
 
+/// The record of what became of each name a release since v0.12.2 had, `changes/names.txt`: the one the Changes page
+/// reads (its columns: `scripts/api-changes.mjs`).
+pub fn former_names() -> String {
+    let record = embedded_file("changes/names.txt").expect("the site has changes/names.txt");
+    String::from_utf8(record.read_bytes().into()).expect("changes/names.txt is UTF-8")
+}
+
 fn inflate(gz: &[u8]) -> Vec<u8> {
     let cap = gz
         .last_chunk::<4>()

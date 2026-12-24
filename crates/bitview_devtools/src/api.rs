@@ -17,7 +17,7 @@ use crate::{Imported, Snapshot, errors::render_errors};
 /// the HTTP responses of client-visible error scenarios.
 pub fn render_api(imported: &Imported) -> Result<Vec<Snapshot>> {
     let plugins = &imported.plugins;
-    let registry = SeriesRegistry::build(plugins);
+    let registry = SeriesRegistry::build(plugins, Vec::new());
     check_value_types(&registry)?;
     let mut leaves = Leaves::default();
     let lines = leaves.lines(registry.catalog());
