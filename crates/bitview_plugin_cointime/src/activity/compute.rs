@@ -41,13 +41,6 @@ impl Vecs {
             exit,
         )?;
 
-        self.coinblocks_stored.cumulative.height.compute_subtract(
-            starting_height,
-            &self.coinblocks_created.cumulative.height,
-            &age.coinblocks_destroyed.cumulative.height,
-            exit,
-        )?;
-
         self.derived.liveliness_source.height.compute_transform2(
             starting_height,
             &age.coinblocks_destroyed.cumulative.height,

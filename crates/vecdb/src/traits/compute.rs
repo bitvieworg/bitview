@@ -3,7 +3,7 @@ use std::ops::{Add, AddAssign, Range};
 use bitview_exit::Exit;
 
 use crate::{
-    BinaryTransform, CheckedSub, Error, ReadableVec, Result, StoredVec, VecIndex, VecValue,
+    BinaryTransform, Error, ReadableVec, Result, StoredVec, VecIndex, VecValue,
     Version, traits::writable::MAX_CACHE_SIZE,
 };
 
@@ -180,28 +180,6 @@ pub trait ComputeVec: StoredVec {
                     this.push(v);
                 });
                 Ok(())
-            },
-            exit,
-        )
-    }
-
-    fn compute_subtract(
-        &mut self,
-        max_from: Self::I,
-        subtracted: &impl ReadableVec<Self::I, Self::T>,
-        subtracter: &impl ReadableVec<Self::I, Self::T>,
-        exit: &Exit,
-    ) -> Result<()>
-    where
-        Self::T: CheckedSub,
-    {
-        self.compute_transform2(
-            max_from,
-            subtracted,
-            subtracter,
-            |(_, v1, v2, ..)| {
-                v1.checked_sub(v2)
-                    .expect("subtraction underflow in compute_subtract")
             },
             exit,
         )

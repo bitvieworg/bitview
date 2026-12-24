@@ -1,14 +1,14 @@
 use bitview_traversable::RunningTotal;
 use bitview_cohort::AgeAggregate;
-use bitview_distribution::AllChainSources;
+use bitview_distribution::{AllChainSources, GroupTotals};
 use bitview_plugin::ImportContext;
 use bitview_plugin_age::Vecs as AgeVecs;
 use bitview_plugin_mappings::Vecs as MappingsVecs;
 use bitview_plugin_price::Vecs as PriceVecs;
 use bitview_vecs::{LazyWindowStartVec, PerBlock, shapes::Windows};
 use bitview_error::Result;
-use bitview_primitives::{Cents, Height, Version};
-use vecdb::{ReadableBoxedVec, ReadableCloneableVec};
+use bitview_primitives::{Cents, Version};
+use vecdb::ReadableCloneableVec;
 
 use super::{
     STORAGE, Vecs, activity, adjusted, age_range, aggregate, cap, prices, reserve_risk, supply,
@@ -24,7 +24,7 @@ impl Vecs {
         prices: &PriceVecs,
         subsidy_cents: &PerBlock<Cents, RunningTotal>,
         all_chain: &AllChainSources,
-        group_caps: &AgeAggregate<ReadableBoxedVec<Height, Cents>>,
+        groups: &AgeAggregate<GroupTotals>,
         age: &AgeVecs,
     ) -> Result<Self> {
         let db = STORAGE.open_database(context, 250_000)?;
@@ -41,7 +41,7 @@ impl Vecs {
             mappings,
             window_starts,
             &spot_price,
-            group_caps,
+            groups,
         )?;
         let value = value::Vecs::import(&db, v1, mappings, window_starts)?;
         let caps = cap::Vecs::import(

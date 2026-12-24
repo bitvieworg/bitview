@@ -206,7 +206,7 @@ impl DefaultPlugins {
             )
         })?;
         let all_chain = holders.all_chain_sources();
-        let group_caps = holders.realized_caps();
+        let groups = holders.group_totals();
 
         let (cointime, coinflow, bedrock, entry) =
             thread::scope(|scope| -> Result<_> {
@@ -219,7 +219,7 @@ impl DefaultPlugins {
                             &price,
                             &mining.rewards.subsidy.cumulative.cents,
                             &all_chain,
-                            &group_caps,
+                            &groups,
                             &age,
                         )
                     })
@@ -231,7 +231,7 @@ impl DefaultPlugins {
                             &mappings,
                             &window_starts,
                             &price,
-                            &group_caps,
+                            &groups,
                             &age,
                         )
                     })

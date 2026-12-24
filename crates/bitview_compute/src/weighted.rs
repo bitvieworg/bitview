@@ -18,17 +18,15 @@ pub(crate) struct BandAmounts {
     pub(crate) capital_in_loss: Cents,
 }
 
-/// Exact moments of disjoint age ranges, each under its own weight: their total supply, and the
-/// weighted sums of their supply, supply in loss, cap (creation price times satoshis),
-/// capitalized cap (squared creation price times satoshis), unrealized profit and loss, and
-/// capital in profit and in loss. Every published value derives from the unrounded moments,
-/// rounded once: supplies to the nearest satoshi (the complement is the rest of the total), caps,
-/// amounts and prices to the nearest cent. A weight of one adds each range's amount as it is, so
-/// the weighted sums at one are the plain sums of the ranges. Unweighted moment totals fit in
-/// u128.
+/// Exact moments of disjoint age ranges, each under its own weight: the weighted sums of their
+/// supply, supply in loss, cap (creation price times satoshis), capitalized cap (squared creation
+/// price times satoshis), unrealized profit and loss, and capital in profit and in loss. Every
+/// published value derives from the unrounded moments, rounded once: supplies to the nearest
+/// satoshi, caps, amounts and prices to the nearest cent. A weight of one adds each range's amount
+/// as it is, so the weighted sums at one are the plain sums of the ranges. Unweighted moment
+/// totals fit in u128.
 #[derive(Clone, Copy, Default)]
 pub struct WeightedCohortState {
-    total_supply: Sats,
     supply: WeightedSum,
     loss_supply: WeightedSum,
     cap: WeightedSum,
@@ -52,7 +50,6 @@ impl WeightedCohortState {
             weighted(u128::from(value.inner()))
         };
         Self {
-            total_supply: band.supply,
             supply: weighted(band.supply.as_u128()),
             loss_supply: weighted(band.loss_supply.as_u128()),
             cap: weighted(band.cap.inner()),
@@ -80,10 +77,6 @@ impl WeightedCohortState {
 
     pub fn weighted_supply(&self) -> Sats {
         round_sats(self.supply)
-    }
-
-    pub fn complement_supply(&self) -> Sats {
-        self.total_supply - self.weighted_supply()
     }
 
     /// The weighted supply in loss; at most the weighted supply, both rounded from exact sums.
@@ -141,7 +134,6 @@ fn round_sats(sum: WeightedSum) -> Sats {
 impl AddAssign for WeightedCohortState {
     #[inline]
     fn add_assign(&mut self, rhs: Self) {
-        self.total_supply += rhs.total_supply;
         self.supply += rhs.supply;
         self.loss_supply += rhs.loss_supply;
         self.cap += rhs.cap;
