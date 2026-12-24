@@ -6,7 +6,7 @@
 import { FLICK_LEAST, FLICK_RATE, spring, thrown, velocityTracker } from "/modules/bitview-motion/physics.js";
 import { reduced } from "/modules/bitview-motion/reduced.js";
 import { lacquerOf, paint as tint } from "./colours.js";
-import { AXIS, GOLDEN, HEAD, LONG, dot, footOf, normal, seen, sum, view } from "./earth.js";
+import { AXIS, GOLDEN, HEAD, LONG, bearing, dot, footOf, normal, seen, sum, view } from "./earth.js";
 import { grown, inks } from "./inks.js";
 import { drawEarth, drawOutline, drawPins, drawShade } from "./light.js";
 import { APART, outlineOf } from "./pins.js";
@@ -246,8 +246,8 @@ export function globe(scene, earth, tell) {
     }
     context.globalAlpha = 1;
     context.setTransform(density, 0, 0, density, 0, 0);
-    plan.countries.forEach((_, i) => {
-      const label = /** @type {HTMLElement} */ (labels.children[i]), side = !away.has(i) ? "" : way(i) < 0 ? "left" : "right";
+    plan.countries.forEach((country, i) => {
+      const label = /** @type {HTMLElement} */ (labels.children[i]), side = !away.has(i) ? "" : way(country) < 0 ? "left" : "right";
       if (label.dataset.side === side) return;
       if (!side && label === document.activeElement) canvas.focus({ preventScroll: true });
       label.dataset.side = side;
@@ -262,9 +262,9 @@ export function globe(scene, earth, tell) {
     }
     return at + past;
   }
-  /** The shorter way round to a labelled country; for one almost opposite, the side its label is on. */
-  function way(/** @type {number} */ i) {
-    const off = facingOf(plan.countries[i]) - turn, by = Math.atan2(Math.sin(off), Math.cos(off)), side = i ? 1 : -1;
+  /** The shorter way round to a country; for one almost opposite, the side its label is on. */
+  function way(/** @type {{ name: string, at: number }} */ country) {
+    const off = facingOf(country) - turn, by = Math.atan2(Math.sin(off), Math.cos(off)), side = country === plan.countries[0] ? -1 : 1;
     return Math.abs(by) > 2.4 && Math.sign(by) !== side ? by + side * 2 * Math.PI : by;
   }
 
@@ -305,7 +305,8 @@ export function globe(scene, earth, tell) {
     }
   }
   let queued = 0;
-  const later = () => void (queued ||= requestAnimationFrame(() => ((queued = 0), paint())));
+  /** (A globe that turns paints every frame as it is.) */
+  const later = () => void (moving || (queued ||= requestAnimationFrame(() => ((queued = 0), paint()))));
   // ── Turned by a finger sideways (up and down is the page's), a trackpad, the arrow keys or a label; a tap opens a country's card ──
 
   let moving = 0;
@@ -327,7 +328,7 @@ export function globe(scene, earth, tell) {
     turn = to;
     later();
   }
-  function face(/** @type {number} */ country) {
+  function face(/** @type {{ name: string, at: number }} */ country) {
     const to = turn + way(country);
     turnTo(reduced() ? to : turn);
     if (reduced()) return;
@@ -378,8 +379,13 @@ export function globe(scene, earth, tell) {
     turnTo(turn + (event.key === "ArrowLeft" ? -0.2 : 0.2));
   });
   for (const type of ["focus", "blur"]) canvas.addEventListener(type, later);
+  /** Whether a country's pins can be seen at their full length: on the screen, and not so near the rim or the line of years that they sink. */
+  function inSight(/** @type {string} */ name) {
+    const [a, b, z] = seen(view(AXIS, turn), bunches[name].middle), at = x + a * R;
+    return z > LOW && at > 20 && at < width - 20 && base - y + b * R > LONG * R;
+  }
   /** The labelled country in sight, if one is. */
-  const inFront = () => plan.countries.find((_, i) => /** @type {HTMLElement} */ (labels.children[i]).dataset.side === "" && Math.abs(way(i)) < 1)?.name ?? "";
+  const inFront = () => plan.countries.find((country, i) => /** @type {HTMLElement} */ (labels.children[i]).dataset.side === "" && Math.abs(way(country)) < 1)?.name ?? "";
   /** Opens the card of the country whose pins or name were tapped. */
   function read(/** @type {PointerEvent} */ { clientX, clientY }) {
     const box = canvas.getBoundingClientRect(), [px, py] = [clientX - box.left, clientY - box.top], facing = view(AXIS, turn);
@@ -405,7 +411,7 @@ export function globe(scene, earth, tell) {
     if (now !== listed) {
       labels.innerHTML = countries.map(({ name }) => `<button type="button" class="label" data-side="" style="${tint(lacquerOf(name))}"><b></b><span><em><i>${name}</i></em>${ARROW}</span></button>`).join("") + `<button type="button" class="label rest" style="${tint(lacquerOf(OTHERS))}"><b></b><span><em>${among.map((name) => `<i style="${tint(lacquerOf(name))}"></i>`).join("")}<i>${REST}</i></em>${MORE}</span></button>`;
       listed = now;
-      countries.forEach((_, i) => labels.children[i].addEventListener("click", () => face(i)));
+      countries.forEach(({ name }, i) => labels.children[i].addEventListener("click", () => face(/** @type {Plan["countries"][0]} */ (plan.countries.find((country) => country.name === name)))));
       /** @type {Element} */ (labels.lastElementChild).addEventListener("click", () => tell.asked(""));
     }
     [...countries.map(({ share }) => share), left].forEach((share, i) => (/** @type {Element} */ (labels.children[i].firstElementChild).textContent = percent(share)));
@@ -413,13 +419,16 @@ export function globe(scene, earth, tell) {
   }
   /** Shows the frame `t` is nearest. */
   function arrive() {
-    const to = Math.round(t);
+    const to = Math.round(t), slid = at >= 0;
     later();
     if (to === at) return;
     [at, plan] = [to, plans[to]];
     label();
     if (R) letter();
     tell.moved(at);
+    // (A year whose countries are all out of sight would look like one without pins: the globe turns to the one with the most. Those with a label, or in a year without any, all that have a pin. Not for a new block: that would turn it under somebody reading.)
+    const { countries, pins } = plan, there = countries.length ? countries : Object.keys(pins).filter((name) => pins[name]).sort((a, b) => pins[b] - pins[a]).map((name) => ({ name, at: bearing(AXIS, normal(sum(stands[name]))) }));
+    if (slid && there.length && !there.some(({ name }) => inSight(name))) face(there[0]);
   }
   let going = 0;
   const last = () => plans.length - 1;
