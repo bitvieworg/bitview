@@ -12,18 +12,18 @@ const DENSE: usize = 1 << 20;
 const GROUP: usize = 1 << 10;
 
 /// How much there is of each value in a run of blocks, exactly: its transactions, or their vbytes.
-pub struct Tally<T, K> {
-    counts: Vec<u64>,
+pub struct Tally<T, K: Kind> {
+    counts: Vec<K::Tallied>,
     groups: Vec<u64>,
     above: BTreeMap<u64, u64>,
     total: u64,
     kind: PhantomData<fn() -> (T, K)>,
 }
 
-impl<T, K> Default for Tally<T, K> {
+impl<T, K: Kind> Default for Tally<T, K> {
     fn default() -> Self {
         Self {
-            counts: vec![0; DENSE],
+            counts: vec![K::Tallied::default(); DENSE],
             groups: vec![0; DENSE / GROUP],
             above: BTreeMap::new(),
             total: 0,
@@ -42,7 +42,7 @@ where
         let value = value.to_number();
         match self.counts.get_mut(value as usize) {
             Some(count) => {
-                *count += weight;
+                *count += K::Tallied::try_from(weight).expect("a transaction's own count");
                 self.groups[value as usize / GROUP] += weight;
             }
             None => *self.above.entry(value).or_default() += weight,
@@ -56,7 +56,7 @@ where
         for ((group, counts), (&more, added)) in groups.zip(other.groups.iter().zip(other.counts.chunks(GROUP))) {
             if more > 0 {
                 *group += more;
-                for (count, more) in counts.iter_mut().zip(added) {
+                for (count, &more) in counts.iter_mut().zip(added) {
                     *count += more;
                 }
             }
@@ -71,7 +71,7 @@ where
     pub fn clear(&mut self) {
         for (group, counts) in self.groups.iter_mut().zip(self.counts.chunks_mut(GROUP)) {
             if std::mem::take(group) > 0 {
-                counts.fill(0);
+                counts.fill(K::Tallied::default());
             }
         }
         self.above.clear();
@@ -103,7 +103,7 @@ where
         let value = if group < groups {
             let first = group * GROUP;
             let before = (first..first + GROUP)
-                .take_while(|&at| passes(parts.iter().map(|part| part.counts[at]).sum()))
+                .take_while(|&at| passes(parts.iter().map(|part| Into::<u64>::into(part.counts[at])).sum()))
                 .count();
             (first + before) as u64
         } else {

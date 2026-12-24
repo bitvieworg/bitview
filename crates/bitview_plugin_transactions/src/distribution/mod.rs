@@ -7,6 +7,8 @@ use bitview_primitives::choices;
 use period_tallies::PeriodTallies;
 use tally::Tally;
 
+use std::{fmt::Debug, ops::AddAssign};
+
 use bitview_compute::{ComputedVecValue, DistributionStats, NumericValue};
 use bitview_error::Result;
 use bitview_plugin::Retired;
@@ -29,6 +31,8 @@ pub type Stats<T> = [T; 7];
 /// statistic's first sentence.
 pub trait Kind: 'static {
     const LEADS: DistributionStats<&'static str>;
+    /// Holds what a year's transactions of one value count for.
+    type Tallied: Copy + Default + AddAssign + Into<u64> + TryFrom<u64, Error: Debug> + Send + Sync;
 
     /// Which of `total` ranks is percentile `percent`'s, the first being 1.
     fn rank(total: u64, percent: u64) -> u64;
@@ -44,6 +48,8 @@ fn counted_rank(total: u64, percent: u64) -> u64 {
 pub enum Fees {}
 
 impl Kind for Fees {
+    // Each counts for one, and a year has room for under a billion.
+    type Tallied = u32;
     const LEADS: DistributionStats<&'static str> = DistributionStats {
         min: "Lowest transaction fee: the least any transaction in the block or period paid.",
         max: "Highest transaction fee: the most any transaction in the block or period paid.",
@@ -63,6 +69,8 @@ impl Kind for Fees {
 pub enum Sizes {}
 
 impl Kind for Sizes {
+    // As the fees'.
+    type Tallied = u32;
     const LEADS: DistributionStats<&'static str> = DistributionStats {
         min: "Smallest transaction: the fewest virtual bytes any transaction in the block or period takes.",
         max: "Largest transaction: the most virtual bytes any transaction in the block or period takes.",
@@ -83,6 +91,8 @@ impl Kind for Sizes {
 pub enum Rates {}
 
 impl Kind for Rates {
+    // Vbytes: a year's blocks hold some 50 billion.
+    type Tallied = u64;
     const LEADS: DistributionStats<&'static str> = DistributionStats {
         min: "Low estimate of a block's effective fee rates: about the least its space sold for, free transactions left out.",
         max: "High estimate of a block's effective fee rates: about the most its space sold for, a stray transaction left out.",

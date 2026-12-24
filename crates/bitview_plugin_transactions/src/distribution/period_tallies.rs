@@ -9,7 +9,7 @@ use vecdb::{Pco, ReadableVec};
 
 use super::{Kind, Rows, Tally};
 
-/// Days counted side by side, each into a [`Tally`] of its own (8 MB). Fees, sizes and rates are counted at once: three
+/// Days counted side by side, each into a [`Tally`] of its own (4 or 8 MB). Fees, sizes and rates are counted at once: three
 /// times this is about a processor's worth.
 const SIDE_BY_SIDE: usize = 4;
 /// Closed days between two writes: what a stop waits for, and loses.
@@ -22,7 +22,7 @@ pub type Closed<T> = [Vec<[T; 5]>; 4];
 
 /// Counts the open day, week, month and year, reading each transaction once: weeks, months and years are whole days (UTC),
 /// so a day's counts are added to theirs when it closes, and to what is read of them while it is open.
-pub struct PeriodTallies<T, K> {
+pub struct PeriodTallies<T, K: Kind> {
     /// The open day's. More while days are counted side by side.
     days: Vec<Tally<T, K>>,
     /// The closed days' of the open week, month and year.
@@ -38,7 +38,7 @@ struct Held {
     day: Range<usize>,
 }
 
-impl<T, K> Default for PeriodTallies<T, K> {
+impl<T, K: Kind> Default for PeriodTallies<T, K> {
     fn default() -> Self {
         Self {
             days: vec![Tally::default()],
