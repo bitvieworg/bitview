@@ -2,21 +2,19 @@
 
 use bitview_api::{PaidByType, TypeFlows, UtxoSetFlows};
 use bitview_cohort::{OutputTypeId, SpendableType, SpendableTypeId};
-use bitview_primitives::{Bitcoin, Height, OutputType, Sats, TypeIndex};
-use vecdb::VecIndex;
+use bitview_primitives::{Bitcoin, Height, OutputType, Sats};
 
-use super::UtxoSetPoint;
-use crate::{Error, Query, Result, pin::block_span, read_range};
+use super::{
+    UtxoSetPoint,
+    block::{Address, Coin},
+};
+use crate::{Error, Query, Result};
 
 const FROM: usize = SpendableTypeId::ALL.len();
 const TO: usize = OutputTypeId::COUNT;
 
 /// Sats by the type they were paid to, then those paid as fees.
 type Paid = [u64; TO + 1];
-
-/// An address: its type and its number in it. An output without one has a number of its own, so it is never spent from and
-/// paid to at once.
-type Address = (OutputType, TypeIndex);
 
 /// What was spent of one type: what went back to its address, and the rest.
 #[derive(Clone, Copy, Default)]
@@ -63,44 +61,29 @@ impl UtxoSetPoint {
     /// Where what blocks `first` through `last` spent went. What an address gets back in a payment, up to what it gave, is
     /// returned; only the rest is shared. Read a block at a time.
     pub fn flows(&self, q: &Query) -> Result<UtxoSetFlows> {
-        let (vecs, lengths) = (q.indexer().vecs(), self.pin.lengths());
-        let (txs, inputs, outputs) = (&vecs.transactions, &vecs.inputs, &vecs.outputs);
+        let lengths = self.pin.lengths();
         let mut spent = [Spent::default(); FROM];
         let mut coinbase = [0; TO];
         // What each address gives in a payment, sorted.
         let mut own: Vec<(Address, u64)> = Vec::new();
         for height in (usize::from(self.first)..=usize::from(self.last)).map(Height::from) {
             q.check_deadline()?;
-            let tx_rows = block_span(&txs.first_tx_index, height, lengths, lengths.tx_index.to_usize())?;
-            let in_rows = block_span(&inputs.first_txin_index, height, lengths, lengths.txin_index.to_usize())?;
-            let out_rows = block_span(&outputs.first_txout_index, height, lengths, lengths.txout_index.to_usize())?;
-            let first_inputs = read_range(&txs.first_txin_index, tx_rows.clone())?;
-            let first_outputs = read_range(&txs.first_txout_index, tx_rows)?;
-            let given = read_range(&inputs.row, in_rows.clone())?;
-            let given_numbers = read_range(&*inputs.type_index, in_rows.clone())?;
-            let values = read_range(&outputs.value, out_rows.clone())?;
-            let types = read_range(&outputs.output_type, out_rows.clone())?;
-            let numbers = read_range(&outputs.type_index, out_rows.clone())?;
-
-            for place in 0..first_inputs.len() {
-                let tx_outputs = first_outputs[place].to_usize() - out_rows.start
-                    ..first_outputs.get(place + 1).map_or(out_rows.end, |next| next.to_usize()) - out_rows.start;
+            let payments = q.block_payments(height, lengths)?;
+            for place in 0..payments.txs.len() {
+                let outputs = payments.outputs.of(place);
                 // (A block's first transaction is its coinbase.)
                 if place == 0 {
-                    for output in tx_outputs {
-                        coinbase[OutputTypeId::from_output_type(types[output]).index()] += u64::from(values[output]);
+                    for coin in outputs {
+                        coinbase[OutputTypeId::from_output_type(coin.address.0).index()] += u64::from(coin.value);
                     }
                     continue;
                 }
-                let tx_inputs = first_inputs[place].to_usize() - in_rows.start
-                    ..first_inputs.get(place + 1).map_or(in_rows.end, |next| next.to_usize()) - in_rows.start;
-
                 let mut gives = [0; FROM];
                 own.clear();
-                for input in tx_inputs {
-                    let (kind, value) = (given[input].output_type, u64::from(given[input].value));
-                    gives[spendable(kind)?.index()] += value;
-                    own.push(((kind, given_numbers[input]), value));
+                for &Coin { address, value } in payments.inputs.of(place) {
+                    let value = u64::from(value);
+                    gives[spendable(address.0)?.index()] += value;
+                    own.push((address, value));
                 }
                 own.sort_unstable_by_key(|(address, _)| *address);
                 own.dedup_by(|(address, value), (kept, sum)| {
@@ -110,9 +93,9 @@ impl UtxoSetPoint {
                 });
 
                 let mut paid = [0; TO + 1];
-                for output in tx_outputs {
-                    let (kind, mut value) = (types[output], u64::from(values[output]));
-                    if let Ok(at) = own.binary_search_by_key(&(kind, numbers[output]), |(address, _)| *address) {
+                for &Coin { address, value } in outputs {
+                    let (kind, mut value) = (address.0, u64::from(value));
+                    if let Ok(at) = own.binary_search_by_key(&address, |(address, _)| *address) {
                         let returned = value.min(own[at].1);
                         own[at].1 -= returned;
                         value -= returned;

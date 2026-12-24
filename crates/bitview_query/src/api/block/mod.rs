@@ -9,6 +9,7 @@ use crate::{Error, Query, Result};
 mod coinbase;
 mod header;
 pub mod info;
+mod payments;
 pub mod range;
 pub mod range_v1;
 pub mod raw;
@@ -18,6 +19,7 @@ pub mod status;
 pub mod timestamp;
 pub mod txs;
 
+pub(crate) use payments::{Address, Coin};
 pub use range::ResolvedBlocks;
 pub(crate) use range_v1::blocks_v1_identity;
 pub use range_v1::ResolvedBlocksV1;
