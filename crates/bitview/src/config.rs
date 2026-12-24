@@ -112,7 +112,7 @@ settings! {
             DEFAULT_MAX_UTXOS;
         publicurl: PublicUrl, "<URL>",
             "The URL reaching this server alone, sent to clients so they stay on it; only for several servers behind one URL without affinity";
-        siteurl: SiteUrl, "<URL>", "The site's public URL, which the MCP server at <URL>/mcp names itself by",
+        siteurl: SiteUrl, "<URL>", "The site's public URL: the MCP server at <URL>/mcp names itself by it, and /openapi.json, when it is given, its server",
             "http://localhost:<serverport>";
         cachebudget: usize, "<BYTES>", "Shared vector cache size in bytes", DEFAULT_CACHE_BUDGET;
         cardbrowser: String, "<PATH>",

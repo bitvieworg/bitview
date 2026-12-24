@@ -10,7 +10,10 @@ use std::{
     time::{Duration, Instant},
 };
 
-use aide::{axum::ApiRouter, openapi::OpenApi};
+use aide::{
+    axum::ApiRouter,
+    openapi::{OpenApi, Server as OpenApiServer},
+};
 use axum::{
     Extension, Router,
     middleware::{from_fn, from_fn_with_state, map_response},
@@ -182,7 +185,6 @@ impl Site {
 /// response middleware.
 pub async fn app(query: &AsyncQuery, config: ServerConfig) -> Result<Router> {
     etag::initialize()?;
-    #[cfg(feature = "full-api")]
     let site_url = config.site_url();
 
     let series_bodies = query
@@ -243,7 +245,6 @@ pub async fn app(query: &AsyncQuery, config: ServerConfig) -> Result<Router> {
 
     let cdn_purged = state.cdn_cache_mode == CdnCacheMode::Aggressive;
     // (Its pages' og:image name cards made on demand, at the site's public URL, only once their browser answers.)
-    let card_site = config.site_url();
     let cards = match config.card_browser {
         Some(binary) => cards::Cards::start(binary, &config.data_path, config.bind, *config.port)
             .await
@@ -263,7 +264,7 @@ pub async fn app(query: &AsyncQuery, config: ServerConfig) -> Result<Router> {
         .route_layer(from_fn(canonical_url::refuse_respelled))
         .route_layer(from_fn(former_names::answer))
         .with_state(state)
-        .merge(bitview_website::router(cdn_purged, cards.as_ref().map(|_| card_site.as_str()), say))
+        .merge(bitview_website::router(cdn_purged, cards.as_ref().map(|_| site_url.as_str()), say))
         .merge(cards.map_or_else(Router::new, |cards| cards.router(query.clone())))
         .layer(from_fn(request_deadline::apply))
         .layer(from_fn(json_error::respond))
@@ -281,7 +282,11 @@ pub async fn app(query: &AsyncQuery, config: ServerConfig) -> Result<Router> {
         None => router,
     };
 
-    let (router, openapi) = finish_openapi(router, config.max_weight, config.max_utxos);
+    let (router, mut openapi) = finish_openapi(router, config.max_weight, config.max_utxos);
+    // (Without a public URL none is named: the document's reader then takes the address it had it from.)
+    if config.site_url.is_some() {
+        openapi.servers.push(OpenApiServer { url: site_url.clone(), ..OpenApiServer::default() });
+    }
     let router = router.layer(Extension(Arc::new(OpenApiBodies::new(&openapi))));
     // Beside the API's layers, not under them: a tool call logs the API requests it makes, a line each, and none of its own.
     #[cfg(feature = "full-api")]
