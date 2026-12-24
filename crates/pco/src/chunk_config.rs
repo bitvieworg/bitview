@@ -20,17 +20,6 @@ pub enum ModeSpec {
   Auto,
   /// Only uses `Classic` mode.
   Classic,
-  /// Tries using `FloatMult` mode with a given `base`.
-  ///
-  /// This can be helpful when most numbers are approximately equal modulo
-  /// `base`.
-  /// Only applies to floating-point types.
-  TryFloatMult(f64),
-  /// Tries using `FloatQuant` mode with `k` bits of quantization.
-  ///
-  /// This can be helpful when most numbers have the same final `k` bits.
-  /// Only applies to floating-point types.
-  TryFloatQuant(Bitlen),
   /// Tries using `IntMult` mode with a given `base`.
   ///
   /// This can be helpful when most numbers are approximately equal modulo
@@ -70,15 +59,6 @@ pub enum DeltaSpec {
   /// deltas-of-deltas, etc.
   /// It is legal to use 0th order, but it is identical to `NoOp`.
   TryConsecutive(usize),
-  /// Tries delta encoding according to an extra latent variable of "lookback".
-  ///
-  /// This is best if your numbers have complex repeating patterns
-  /// beyond just adjacent elements.
-  /// It is in spirit similar to LZ77 compression, but only stores lookbacks
-  /// (AKA match offsets) and no match lengths.
-  /// This can improve compression ratio when there are nontrivial patterns in
-  /// your numbers, but reduces compression speed substantially.
-  TryLookback,
 }
 
 /// `PagingSpec` specifies how a chunk is split into pages.
@@ -249,7 +229,7 @@ impl ChunkConfig {
     }
 
     match self.delta_spec {
-      DeltaSpec::Auto | DeltaSpec::NoOp | DeltaSpec::TryLookback => (),
+      DeltaSpec::Auto | DeltaSpec::NoOp => (),
       DeltaSpec::TryConsecutive(order) => {
         if order > MAX_CONSECUTIVE_DELTA_ORDER {
           return Err(PcoError::invalid_argument(format!(

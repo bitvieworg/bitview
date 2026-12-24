@@ -18,6 +18,21 @@ All notable changes to Bitview will be documented in this file.
 - `bitview_api`: `Urpd` gains two required fields, `in_profit` and `in_loss` (`UrpdSide`). `bitview_plugin_cointime` and
   `bitview_plugin_coinflow`: `Vecs::urpd_weight` returns a `BoundedRatio` (was `f64`). `bitview_query`: with `full-api`, a
   composition also needs `HasHolders`, new in `bitview_plugin_holders`.
+- `vecdb`: a vector can be used after a failed write. A program that catches the error drops the vector itself, and
+  checks or rebuilds its data. `Error::WriteFailed`, `AnyStoredVec::flush`, `truncate_if_needed_with_stamp` and the
+  trait `MutableRawVec` are gone.
+- `rawdb`: `Database::flush` is gone: freed space can be used again at once.
+- `bitview_pco`: files of a format older than 4, or of another standalone version, no longer read. The `guarantee` module,
+  `simple_compress_into`, `simple_decompress`, `with_max_prealloc` and `with_uniform_type` are gone.
+- `bitview_fjall` and `bitview_lsm_tree`: a keyspace's options are `KeyspaceConfig` alone. `CreateOptions`, the weak
+  tombstones a caller makes and the reads of a tree that nothing here used are gone.
+- `bitview_exit`: `Exit::close` runs the clean-up registered with `register_cleanup`, once.
+- `bitview_mempool`: `Mempool::keep_graveyard` takes the `Exit`, and the list of removed transactions is saved only by
+  the saver it returns. `TxEntry::rbf` is gone.
+- `bitview_urpd`: `urpd_consumer` is the trait `UrpdConsumer`, given to `UrpdWalkConsumer::new`.
+- `bitview_compute`: `resolve_cohort_weight` is `cohort_weight`, and `collect_cohort_weights` takes no supplies.
+- `bitview_primitives`: `Sats::_1` to `Sats::_100K_BTC`, `CostBasisByPercentile::NAN`, `Transaction::compute_fee`,
+  `OutputType::is_not_addr`, `TxInIndex::is_unspent` and `FeeRate::round_to` are gone.
 
 ### Website
 
@@ -104,6 +119,8 @@ All notable changes to Bitview will be documented in this file.
   much and no longer about 400 KB.
 - The browser that makes share cards (`cardbrowser`) stops after ten minutes without a card, which frees 220 to 250 MB,
   and starts again with the next card.
+- The list of transactions that left the mempool, with their replacements, is saved when Bitview stops, no longer every
+  five minutes: about 21 MB each time, some 5.8 GB a day. After a crash or a power cut that list starts empty.
 
 ### Fixes
 
@@ -146,6 +163,10 @@ All notable changes to Bitview will be documented in this file.
 - Trail showed a wrong share in profit and in loss for a single age of coins weighted by awake or mobile coins: it added up
   prices rounded to four significant digits. On 2026-12-20, 41.9% of the awake coins under an hour old read as in loss,
   where 19.5% were. It now shows the server's exact split in every view, without a second request for the day shown.
+- A run that ended by an error lost what left the mempool since the last save. It is saved then too.
+- Where a process may open fewer than 2,048 files, Bitview kept more block files open than that left room for. It keeps
+  at most half as many as it may open.
+- A temporary file cut short during a first sync stops it with an error. A release build went on with what was left.
 
 ## [v2026.12.3](https://github.com/bitvieworg/bitview/releases/tag/v2026.12.3) - 2026-12-24
 

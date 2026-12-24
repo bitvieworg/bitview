@@ -3,7 +3,6 @@ use crate::bit_writer::BitWriter;
 use crate::constants::*;
 use crate::data_types::LatentType;
 use crate::errors::{PcoError, PcoResult};
-use crate::metadata::format_version::FormatVersion;
 use crate::metadata::per_latent_var::LatentVarKey;
 use std::io::Write;
 
@@ -78,25 +77,7 @@ impl DeltaEncoding {
     + BITS_TO_ENCODE_DELTA_LOOKBACK_STATE_N_LOG
     + 1) as usize;
 
-  unsafe fn read_from_pre_v3(reader: &mut BitReader) -> Self {
-    let order = reader.read_usize(BITS_TO_ENCODE_DELTA_ENCODING_ORDER);
-    match order {
-      0 => Self::NoOp,
-      _ => Self::Consecutive {
-        order,
-        secondary_uses_delta: false,
-      },
-    }
-  }
-
-  pub(crate) unsafe fn read_from(
-    reader: &mut BitReader,
-    version: &FormatVersion,
-  ) -> PcoResult<Self> {
-    if !version.supports_delta_variants() {
-      return Ok(Self::read_from_pre_v3(reader));
-    }
-
+  pub(crate) unsafe fn read_from(reader: &mut BitReader) -> PcoResult<Self> {
     let delta_encoding_variant = reader.read_bitlen(BITS_TO_ENCODE_DELTA_ENCODING_VARIANT);
 
     let res = match delta_encoding_variant {

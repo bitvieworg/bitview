@@ -1,8 +1,6 @@
 use std::mem::MaybeUninit;
 use std::{ptr, slice};
 
-use better_io::BetterBufRead;
-
 use crate::bits;
 use crate::constants::{Bitlen, MAX_BATCH_LATENT_VAR_SIZE};
 use crate::errors::{PcoError, PcoResult};
@@ -252,28 +250,28 @@ impl<'a> BitReader<'a> {
 const STACK_EOF_BUFFER_SIZE: usize = MAX_BATCH_LATENT_VAR_SIZE;
 
 // High level idea behind a BitReaderBuilder: without fail, produce BitReaders
-// with at least the requested number of bytes available. When the user's
-// BetterBufRead hits EOF before n_bytes, we zero-pad on the stack (or heap for
-// rare reads larger than STACK_EOF_BUFFER_SIZE).
-pub struct BitReaderBuilder<R: BetterBufRead> {
-  inner: R,
+// with at least the requested number of bytes available. When the input slice
+// hits EOF before n_bytes, we zero-pad on the stack (or heap for rare reads
+// larger than STACK_EOF_BUFFER_SIZE).
+pub struct BitReaderBuilder<'a> {
+  inner: &'a [u8],
   bits_past_byte: Bitlen,
 }
 
-impl<R: BetterBufRead> BitReaderBuilder<R> {
-  pub fn new(inner: R) -> Self {
+impl<'a> BitReaderBuilder<'a> {
+  pub fn new(inner: &'a [u8]) -> Self {
     Self {
       inner,
       bits_past_byte: 0,
     }
   }
 
-  pub fn into_inner(self) -> R {
+  pub fn into_inner(self) -> &'a [u8] {
     self.inner
   }
 
   fn update(&mut self, reader_bit_idx: usize) {
-    self.inner.consume(reader_bit_idx / 8);
+    self.inner = &self.inner[reader_bit_idx / 8..];
     self.bits_past_byte = reader_bit_idx as Bitlen % 8;
   }
 
@@ -285,8 +283,7 @@ impl<R: BetterBufRead> BitReaderBuilder<R> {
     n_bytes: usize,
     f: F,
   ) -> PcoResult<Y> {
-    ensure_buf_read_capacity(&mut self.inner, n_bytes);
-    let inner_src = self.inner.fill_or_eof(n_bytes)?;
+    let inner_src = self.inner;
     let unpadded_byte_size = inner_src.len();
     let mut stack_buf = [MaybeUninit::<u8>::uninit(); STACK_EOF_BUFFER_SIZE];
     let heap_buf;
@@ -324,14 +321,4 @@ fn alloc_eof_buffer(inner_src: &[u8], n_bytes: usize) -> Vec<u8> {
   let mut buf = vec![0u8; n_bytes];
   buf[..inner_src.len()].copy_from_slice(inner_src);
   buf
-}
-
-fn ensure_buf_read_capacity<R: BetterBufRead>(src: &mut R, required: usize) {
-  if let Some(current_capacity) = src.capacity() {
-    if current_capacity < required {
-      // double the required capacity to ensure amortized linear behavior with
-      // antagonistic reads
-      src.resize_capacity(2 * required);
-    }
-  }
 }

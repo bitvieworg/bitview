@@ -562,10 +562,7 @@ fn graveyard_outlives_a_restart() {
             first_seen: Timestamp::from(1_700_000_000usize + usize::from(seed)),
         };
         buried.push(tx.txid);
-        let record = TxRecord::new(
-            Arc::new(tx),
-            TxEntry::new(&info, raw.total_size() as u64, true),
-        );
+        let record = TxRecord::new(Arc::new(tx), TxEntry::new(&info, raw.total_size() as u64));
         graveyard.bury(
             record,
             FeeRate::from_milli(1_234 * u64::from(seed)),
@@ -587,14 +584,13 @@ fn graveyard_outlives_a_restart() {
     };
     let head = TxRecord::new(
         Arc::new(head),
-        TxEntry::new(&head_info, head_raw.total_size() as u64, true),
+        TxEntry::new(&head_info, head_raw.total_size() as u64),
     );
-    let head_rate = FeeRate::from_milli(7_777);
-    let pending = |txid: &Txid| (*txid == head.entry.txid).then_some((&head, head_rate));
-    let taken = std::time::Instant::now();
-    file.save(&graveyard, pending, None, taken).unwrap();
+    // The head of 4's tree is pending: the pool saved with the graveyard brings it back.
+    let mut txs = TxStore::default();
+    txs.insert(head.tx.clone(), head.entry.clone());
+    file.save(&graveyard, &txs.read_only_clone()).unwrap();
     let (loaded, pool) = file.load();
-    assert!(pool.is_empty(), "a periodic save carries no pool");
     for txid in &buried {
         let (original, back) = (graveyard.get(txid).unwrap(), loaded.get(txid).unwrap());
         assert_eq!(
@@ -607,7 +603,6 @@ fn graveyard_outlives_a_restart() {
             original.record.entry.first_seen
         );
         assert_eq!(back.record.entry.wtxid, original.record.entry.wtxid);
-        assert!(back.record.entry.rbf);
         assert_eq!(
             back.record.digest, original.record.digest,
             "the same body, prevouts too"
@@ -626,52 +621,25 @@ fn graveyard_outlives_a_restart() {
         "its bookkeeping rebuilt"
     );
     assert_eq!(
-        loaded
-            .predecessors_of(&replacer)
-            .map(|(txid, _)| *txid)
-            .collect::<Vec<_>>(),
-        [buried[0]],
-        "the replacement's link"
-    );
-    assert_eq!(
         loaded.confirmed_tip(),
         graveyard.confirmed_tip(),
         "the tip its blocks were told"
     );
-    let restored_head = loaded.get(&head.entry.txid).expect("the pending head");
-    assert!(matches!(restored_head.removal, TxRemoval::Vanished));
-    assert_eq!(restored_head.chunk_rate, head_rate);
-    assert_eq!(restored_head.record.entry.first_seen, head.entry.first_seen);
-    assert_eq!(
-        loaded
-            .predecessors_of(&head.entry.txid)
-            .map(|(txid, _)| *txid)
-            .collect::<Vec<_>>(),
-        [buried[3]]
-    );
-    assert_eq!(file.saved_revision(), Some(graveyard.revision()));
-    // A clean shutdown's save of the same publication carries the pool, the head pending in it:
-    // a restore puts it back, its tombstone exhumed.
-    let mut txs = TxStore::default();
-    txs.insert(head.tx.clone(), head.entry.clone());
-    file.save(&graveyard, pending, Some(&txs.read_only_clone()), taken)
-        .unwrap();
-    let (loaded, pool) = file.load();
+    for (by, replaced) in [(&replacer, buried[0]), (&head.entry.txid, buried[3])] {
+        assert_eq!(
+            loaded
+                .predecessors_of(by)
+                .map(|(txid, _)| *txid)
+                .collect::<Vec<_>>(),
+            [replaced],
+            "the replacement's link"
+        );
+    }
     assert_eq!(pool.len(), 1);
     assert_eq!(pool[0].digest, head.digest, "the same body, prevouts too");
     let state = State::restored(loaded, pool);
     assert!(state.txs.contains(&head.entry.txid));
-    assert!(state.graveyard.get(&head.entry.txid).is_none(), "exhumed");
     assert_eq!(state.info.count, 1);
-    // No periodic save goes over the shutdown's, even of a later publication.
-    file.save(
-        &graveyard,
-        pending,
-        None,
-        taken + std::time::Duration::from_secs(1),
-    )
-    .unwrap();
-    assert_eq!(file.load().1.len(), 1, "the shutdown's pool kept");
     // Corrupt: set aside, an empty graveyard instead.
     std::fs::write(file.path(), b"not a graveyard").unwrap();
     assert_eq!(file.load().0.replacements_recent_first().count(), 0);

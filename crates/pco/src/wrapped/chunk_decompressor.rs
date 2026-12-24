@@ -1,7 +1,5 @@
 use std::{any, marker::PhantomData};
 
-use better_io::BetterBufRead;
-
 use crate::{
   chunk_latent_decompressor::DynChunkLatentDecompressor,
   data_types::Number,
@@ -124,11 +122,11 @@ impl<T: Number> ChunkDecompressor<T> {
   /// Even though this takes `&mut self`, the page decompressor only mutates the
   /// chunk decompressor's scratch buffers and has no effect on the
   /// decompression of later pages.
-  pub fn page_decompressor<R: BetterBufRead>(
-    &mut self,
-    src: R,
+  pub fn page_decompressor<'a, 'b>(
+    &'a mut self,
+    src: &'b [u8],
     n: usize,
-  ) -> PcoResult<PageDecompressor<'_, T, R>> {
-    PageDecompressor::<T, R>::new(src, self, n)
+  ) -> PcoResult<PageDecompressor<'a, 'b, T>> {
+    PageDecompressor::new(src, self, n)
   }
 }

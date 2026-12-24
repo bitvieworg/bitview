@@ -219,10 +219,10 @@ impl Region {
         drop(meta);
         drop(layout);
         if !in_place {
-            // The layout now reserves the destination. Region access keeps
-            // readers out, and the barrier prevents flushing until the copy
-            // and the caller's write have both completed.
+            // The layout now reserves the destination. Region access keeps readers out, and
+            // the old range stays unallocated until the copy finishes.
             unsafe { db.inner.data.copy(start, new_start, copy_len) };
+            db.layout_mut().free_hole(start, reserved);
         }
         Ok(writes)
     }
@@ -290,7 +290,7 @@ impl Region {
         let _shared =
             (!exclude_readers).then(|| (self.0.access.read_recursive(), self.0.writer.lock()));
         let _writes = storage.mutation();
-        // SAFETY: access keeps bounds stable; the barrier keeps flushing and hole punching out.
+        // SAFETY: access keeps bounds stable; the barrier keeps hole punching out.
         let (region_start, region_len, _reserved) = unsafe { self.0.bounds() };
         assert!(end <= region_len, "batch bounds exceed region");
         let base = region_start + at;
@@ -452,7 +452,7 @@ impl Region {
         regions.update_bounds(self.index(), &meta);
     }
 
-    /// Space becomes reusable after the next `flush()`. On failure the region
+    /// Removes this region and makes its space reusable. On failure the region
     /// and its allocation are unchanged.
     pub fn remove(self) -> Result<()> {
         let db = self.db();

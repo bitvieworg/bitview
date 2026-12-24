@@ -14,13 +14,10 @@ pub struct TxEntry {
     /// Serialized tx size in bytes (witness + non-witness).
     pub size: u64,
     pub first_seen: Timestamp,
-    /// BIP125 signaling: an input with sequence < 0xfffffffe, its own or an unconfirmed
-    /// ancestor's (what Core's `bip125-replaceable` reports).
-    pub rbf: bool,
 }
 
 impl TxEntry {
-    pub fn new(info: &MempoolEntryInfo, size: u64, rbf: bool) -> Self {
+    pub fn new(info: &MempoolEntryInfo, size: u64) -> Self {
         Self {
             txid: info.txid,
             wtxid: info.wtxid,
@@ -29,7 +26,6 @@ impl TxEntry {
             weight: info.weight,
             size,
             first_seen: info.first_seen,
-            rbf,
         }
     }
 }

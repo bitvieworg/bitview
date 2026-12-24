@@ -116,44 +116,26 @@ pub struct Config {
 
 impl Config {
     /// Initializes a tree configuration rooted at `path`.
-    pub fn new<P: AsRef<Path>>(path: P) -> Self {
+    #[must_use]
+    pub fn new(path: &Path, cache: Arc<Cache>, descriptor_table: Arc<DescriptorTable>) -> Self {
         Self {
-            path: absolute_path(path.as_ref()),
-            descriptor_table: Arc::new(DescriptorTable::new(256)),
-            cache: Arc::new(Cache::with_capacity_bytes(16 * 1_024 * 1_024)),
-            data_block_restart_interval_policy: RestartIntervalPolicy::all(16),
+            path: absolute_path(path),
+            descriptor_table,
+            cache,
+            // Shorter scans in recent tables; keep denser indexes in deeper levels.
+            data_block_restart_interval_policy: RestartIntervalPolicy::new([4, 4, 16]),
             data_block_compression: CompressionType::Lz4,
             data_block_size: 4_096,
             index_block_pinning_policy: PinningPolicy::new([true, true, false]),
             filter_block_pinning_policy: PinningPolicy::new([true, false]),
             index_block_partitioning_policy: PartitioningPolicy::new([false, false, false, true]),
             filter_block_partitioning_policy: PartitioningPolicy::new([false, false, false, true]),
-            filter_policy: FilterPolicy::all(FilterPolicyEntry::Bloom(
-                BloomConstructionPolicy::BitsPerKey(10.0),
-            )),
+            filter_policy: FilterPolicy::new([
+                FilterPolicyEntry::Bloom(BloomConstructionPolicy::FalsePositiveRate(0.0001)),
+                FilterPolicyEntry::Bloom(BloomConstructionPolicy::BitsPerKey(10.0)),
+            ]),
             expect_point_read_hits: false,
         }
-    }
-
-    /// Sets the global cache.
-    ///
-    /// You can create a global [`Cache`] and share it between multiple
-    /// trees to cap global cache memory usage.
-    ///
-    /// Defaults to a cache with 16 MiB of capacity *per tree*.
-    #[must_use]
-    pub fn use_cache(mut self, cache: Arc<Cache>) -> Self {
-        self.cache = cache;
-        self
-    }
-
-    /// Sets the file descriptor cache.
-    ///
-    /// Can be shared across trees.
-    #[must_use]
-    pub fn use_descriptor_table(mut self, descriptor_table: Arc<DescriptorTable>) -> Self {
-        self.descriptor_table = descriptor_table;
-        self
     }
 
     /// If `true`, the last level will not build filters, reducing the filter size of a database
@@ -199,7 +181,7 @@ impl Config {
     /// A higher restart interval saves space while increasing lookup times
     /// inside data blocks.
     ///
-    /// Default = 16
+    /// Default = `[4, 4, 16]`
     #[must_use]
     pub fn data_block_restart_interval_policy(mut self, policy: RestartIntervalPolicy) -> Self {
         self.data_block_restart_interval_policy = policy;

@@ -4,7 +4,7 @@ use bitview_error::Result;
 use bitview_exit::Exit;
 use bitview_primitives::Version;
 use byteview::ByteView;
-use fjall::{Database, FORMAT_VERSION, Keyspace, KeyspaceCreateOptions};
+use fjall::{Database, FORMAT_VERSION, Keyspace};
 
 use crate::meta::checked_open;
 
@@ -22,8 +22,7 @@ impl<const N: usize> ByteStore<N> {
         let keyspace = checked_open(
             &path.join(format!("meta/{name}")),
             Version::new(u32::from(FORMAT_VERSION)) + version,
-            || Ok(db.keyspace(name, || KeyspaceCreateOptions::default()
-                .compaction_records::<[u8; N], ByteView>())?),
+            || Ok(db.keyspace::<[u8; N], ByteView>(name, std::convert::identity)?),
         )?;
         Ok(Self { keyspace, _database: db.clone() })
     }

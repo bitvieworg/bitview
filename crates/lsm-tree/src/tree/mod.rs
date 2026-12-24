@@ -82,55 +82,6 @@ impl Tree {
         }
     }
 
-    /// Starts a strictly sorted direct-to-table ingestion.
-    ///
-    /// # Errors
-    ///
-    /// Returns an error when the table writer cannot be created.
-    pub fn ingestion(&self) -> Result<ingest::Ingestion<'_>> {
-        ingest::Ingestion::new(self)
-    }
-
-    /// Starts ingestion using the specified owned record bytes.
-    ///
-    /// # Errors
-    /// Returns an error if the table writer cannot be created.
-    pub fn ingestion_as<K: RecordBytes, V: RecordBytes>(
-        &self,
-    ) -> Result<ingest::Ingestion<'_, K, V>> {
-        ingest::Ingestion::new(self)
-    }
-
-    /// Reads the latest value for `key`.
-    ///
-    /// # Errors
-    ///
-    /// Returns an error when an underlying table cannot be read.
-    pub fn get<K: AsRef<[u8]>>(&self, key: K) -> Result<Option<Slice>> {
-        self.get_as::<Slice>(key.as_ref())
-    }
-
-    /// Iterates over all latest key-value pairs.
-    pub fn iter(&self) -> impl DoubleEndedIterator<Item = Result<(Slice, Slice)>> + Send + 'static {
-        self.range::<&[u8], _>(..)
-    }
-
-    /// Iterates over the latest key-value pairs in `range`.
-    pub fn range<K: AsRef<[u8]>, R: RangeBounds<K>>(
-        &self,
-        range: R,
-    ) -> impl DoubleEndedIterator<Item = Result<(Slice, Slice)>> + Send + 'static {
-        self.range_as::<Slice, Slice, K, R>(range)
-    }
-
-    /// Iterates over all latest records using the specified owned bytes.
-    /// Record widths are checked while decoding.
-    pub fn iter_as<K: RecordBytes, V: RecordBytes>(
-        &self,
-    ) -> impl DoubleEndedIterator<Item = Result<(K, V)>> + Send + 'static {
-        self.range_as::<K, V, &[u8], _>(..)
-    }
-
     /// Iterates over a range using the specified owned record bytes.
     /// Record widths are checked while decoding.
     pub fn range_as<K: RecordBytes, V: RecordBytes, B: AsRef<[u8]>, R: RangeBounds<B>>(
@@ -140,26 +91,23 @@ impl Tree {
         self.read_view().range_as(range)
     }
 
+    /// Returns whether the tree has no visible values.
+    ///
+    /// # Errors
+    ///
+    /// Returns an error if the first table entry cannot be read.
+    pub fn is_empty(&self) -> Result<bool> {
+        Ok(self
+            .range_as::<Slice, Slice, &[u8], _>(..)
+            .next()
+            .transpose()?
+            .is_none())
+    }
+
     /// Pins the current table layout for later reads.
     #[must_use]
     pub fn read_view(&self) -> ReadView {
         ReadView(self.versions.load())
-    }
-
-    /// Iterates over the latest key-value pairs matching `prefix`.
-    pub fn prefix<K: AsRef<[u8]>>(
-        &self,
-        prefix: K,
-    ) -> impl DoubleEndedIterator<Item = Result<(Slice, Slice)>> + Send + 'static {
-        self.range(range::prefix_to_range(prefix.as_ref()))
-    }
-
-    /// Iterates over matching keys using the specified owned record bytes.
-    pub fn prefix_as<K: RecordBytes, V: RecordBytes>(
-        &self,
-        prefix: &[u8],
-    ) -> impl DoubleEndedIterator<Item = Result<(K, V)>> + Send + 'static + use<K, V> {
-        self.read_view().prefix_as(prefix)
     }
 
     /// Returns the number of disjoint level-zero runs.
@@ -179,28 +127,12 @@ impl Tree {
             .sum()
     }
 
-    /// Runs leveled compaction until no eligible work remains.
-    ///
-    /// # Errors
-    ///
-    /// Returns an error when compaction cannot read, write, or publish its tables.
-    pub fn compact(&self) -> Result<()> {
-        self.compact_as::<Slice, Slice>()
-    }
-
     /// Compacts a tree whose keys and values use the specified record bytes.
     ///
     /// # Errors
     /// Returns an error if records have a different width, or compaction fails.
     pub fn compact_as<K: RecordBytes, V: RecordBytes>(&self) -> Result<()> {
         self.run_compaction::<K, V>()
-    }
-
-    /// Returns the currently published table-layout generation.
-    #[doc(hidden)]
-    #[must_use]
-    pub fn current_version_id(&self) -> u64 {
-        self.versions.guard().id()
     }
 
     /// Reads a value into the specified owned bytes.

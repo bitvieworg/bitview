@@ -56,6 +56,7 @@ mod rollback_floor;
 mod safe_lengths;
 mod state;
 mod stores;
+mod varint;
 mod vecs;
 mod warm;
 
@@ -188,6 +189,10 @@ where
         self.vecs.iter_any_exportable()
     }
 
+    fn iter_any_stored(&self) -> impl Iterator<Item = &dyn AnyStoredVec> {
+        self.vecs.iter_any_stored()
+    }
+
     fn iter_any_stored_mut(&mut self) -> impl Iterator<Item = &mut dyn AnyStoredVec> {
         self.vecs.iter_any_stored_mut()
     }
@@ -297,18 +302,18 @@ impl Indexer {
         let h2i_deferred = self.stores.is_h2i_deferred();
         if h2i_deferred {
             self.vecs.reset_deferred_h2i_vecs()?;
+            if !committed.height.is_zero() {
+                self.stores.check_saved_h2i_spools()?;
+            }
         }
-        if self.vecs.holds_for(&committed, h2i_deferred)
-            && (!h2i_deferred || self.stores.has_intact_h2i_spools(&committed)?)
-        {
+        if self.vecs.holds_for(&committed, h2i_deferred) {
             return Ok(committed);
         }
         if h2i_deferred {
-            // An interrupted Stage 1 write (or incompatible/missing spools) while `h2i` is
-            // deferred: reset cleanly to genesis so all 128 h2i spools and vectors restart in
-            // lockstep.
+            // An interrupted Stage 1 write while `h2i` is deferred: reset cleanly to genesis so
+            // all 128 h2i spools and vectors restart in lockstep.
             warn!(
-                "Indexer vectors or spools out of step with checkpoint at {} while h2i_deferred: resetting to genesis",
+                "Indexer vectors out of step with checkpoint at {} while h2i_deferred: resetting to genesis",
                 committed.height
             );
             let genesis = Lengths::default();
@@ -316,7 +321,7 @@ impl Indexer {
             self.stores.reset_deferred_h2i_state()?;
             self.stores.checkpoint(&genesis)?;
             self.vecs.rollback_if_needed(&genesis)?;
-            self.vecs.flush(&genesis)?;
+            self.vecs.write(&genesis)?;
             return Ok(genesis);
         }
         let height = self.vecs.next_height();
@@ -336,7 +341,7 @@ impl Indexer {
             self.stores.ingest_changes()?;
         }
         self.vecs.rollback_if_needed(&committed)?;
-        self.vecs.flush(&committed)?;
+        self.vecs.write(&committed)?;
         if !self.vecs.holds(&committed) {
             warn!(
                 "Indexer vectors end below the stores' checkpoint at {}",
@@ -528,7 +533,7 @@ impl Indexer {
             .rollback_if_needed(&self.vecs, starting_lengths)?;
         self.stores.ingest(&|| Ok(()))?;
         self.vecs.rollback_if_needed(starting_lengths)?;
-        self.vecs.flush(starting_lengths)?;
+        self.vecs.write(starting_lengths)?;
         self.lengths = *starting_lengths;
         Ok(())
     }
@@ -630,7 +635,7 @@ impl Indexer {
                         _ => Err(Error::Internal("Indexer vectors failed to write")),
                     })
                 });
-                let vecs_res = vecs.flush_for(lengths, h2i_deferred);
+                let vecs_res = vecs.write_for(lengths, h2i_deferred);
                 *written = vecs_res.is_ok();
                 drop(written);
                 debug!("Vecs exported in {:?}", i.elapsed());
@@ -789,7 +794,7 @@ impl Indexer {
                     // Every other store is deferred while CuckooUtxos is active (checked in drain).
                     // `cuckoo_exit_lock` stays held from before the block loop through checkpoint,
                     // flushing `h2i_spool_lens.dat` atomically alongside `stores/lengths`.
-                    self.vecs.flush_for(&lengths, self.stores.is_h2i_deferred())?;
+                    self.vecs.write_for(&lengths, self.stores.is_h2i_deferred())?;
                     self.stores.drain_cuckoo_utxos(&self.vecs, &lengths)?;
                     self.stores.checkpoint(&lengths)?;
                     info!("Saved indexer data + drained CuckooUtxos in {:.2?}", t.elapsed());
@@ -806,7 +811,7 @@ impl Indexer {
                 let final_lengths = self.stores.bulk_resolve_h2i(&mut self.vecs, &lengths, exit)?;
                 {
                     let _lock = exit.lock();
-                    self.vecs.flush(&final_lengths)?;
+                    self.vecs.write(&final_lengths)?;
                     self.stores.checkpoint(&final_lengths)?;
                     self.stores.set_h2i_deferred(false)?;
                 }

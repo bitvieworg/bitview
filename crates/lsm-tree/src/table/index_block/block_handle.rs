@@ -5,7 +5,6 @@
 use std::io::{Cursor, Read, Write};
 
 use byteorder::{ReadBytesExt, WriteBytesExt};
-use varint_rs::{VarintReader, VarintWriter};
 
 use crate::{
     Result, Slice,
@@ -15,6 +14,7 @@ use crate::{
         index_block::IndexBlockParsedItem,
         util::SliceIndexes,
     },
+    varint,
 };
 
 /// Points to a block on file
@@ -46,8 +46,8 @@ impl BlockHandle {
 
 impl Encode for BlockHandle {
     fn encode_into<W: Write>(&self, writer: &mut W) -> Result<()> {
-        writer.write_u64_varint(*self.offset)?;
-        writer.write_u32_varint(self.size)?;
+        varint::write_u64(writer, *self.offset)?;
+        varint::write_u32(writer, self.size)?;
         Ok(())
     }
 }
@@ -57,8 +57,8 @@ impl Decode for BlockHandle {
     where
         Self: Sized,
     {
-        let offset = reader.read_u64_varint()?;
-        let size = reader.read_u32_varint()?;
+        let offset = varint::read_u64(reader)?;
+        let size = varint::read_u32(reader)?;
 
         Ok(Self {
             offset: BlockOffset(offset),
@@ -141,10 +141,10 @@ impl Encodable<BlockOffset> for KeyedBlockHandle {
 
         self.inner.encode_into(writer)?; // 2, 3
 
-        unwrap!(writer.write_u64_varint(self.seqno)); // 4
+        varint::write_u64(writer, self.seqno)?; // 4
 
         #[expect(clippy::cast_possible_truncation, reason = "keys are u16 long max")]
-        writer.write_u16_varint(self.end_key.len() as u16)?; // 5
+        varint::write_u16(writer, self.end_key.len() as u16)?; // 5
         writer.write_all(&self.end_key)?; // 6
 
         *state = BlockOffset(*self.offset() + u64::from(self.size()));
@@ -184,7 +184,7 @@ impl Decodable<IndexBlockParsedItem> for KeyedBlockHandle {
         }
 
         let handle = unwrap!(BlockHandle::decode_from(reader));
-        let seqno = unwrap!(reader.read_u64_varint());
+        let seqno = unwrap!(varint::read_u64(reader));
         let end_key = read_key(reader, offset, fixed_key_len);
 
         Some(IndexBlockParsedItem {
@@ -209,9 +209,9 @@ impl Decodable<IndexBlockParsedItem> for KeyedBlockHandle {
             return None;
         }
 
-        let _file_offset = unwrap!(reader.read_u64_varint());
-        let _size = unwrap!(reader.read_u32_varint());
-        let seqno = unwrap!(reader.read_u64_varint());
+        let _file_offset = unwrap!(varint::read_u64(reader));
+        let _size = unwrap!(varint::read_u32(reader));
+        let seqno = unwrap!(varint::read_u64(reader));
         let SliceIndexes(start, end) = read_key(reader, offset, fixed_key_len);
 
         data.get(start..end).map(|k| (k, seqno))

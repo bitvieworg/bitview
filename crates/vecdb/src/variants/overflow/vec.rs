@@ -130,7 +130,6 @@ where
     /// Replaces existing values, each index at most once: `IndexTooHigh` for an index past the
     /// length.
     pub fn update_many(&mut self, mut values: Vec<(I, T)>) -> Result<()> {
-        self.header().check_writable()?;
         values.sort_unstable_by_key(|(index, _)| index.to_usize());
         debug_assert!(
             values.windows(2).all(|pair| pair[0].0 != pair[1].0),
@@ -172,7 +171,6 @@ where
     }
 
     pub fn delete_many(&mut self, indices: impl IntoIterator<Item = I>) {
-        self.header().assert_writable();
         let reader = self.reader();
         for index in indices {
             self.delete_with_reader(index, &reader);
@@ -181,7 +179,6 @@ where
 
     /// Fills the lowest available indexes, then appends, preserving input order.
     pub fn fill_holes_or_push_many(&mut self, values: Vec<T>) -> Vec<I> {
-        self.header().assert_writable();
         let compacts = values
             .iter()
             .map(|value| Self::encode_with_overflow(&mut self.overflow, value));
@@ -206,11 +203,10 @@ where
     }
 
     fn write_inner(&mut self) -> Result<bool> {
-        let guard = self.header().begin_write()?;
         let overflow = self.overflow.write()?;
         let compact = self.compact.write()?;
         self.written();
-        guard.finish(Ok(compact || overflow))
+        Ok(compact || overflow)
     }
 
     /// After both halves wrote: nothing is pushed, readers see the stored length.
@@ -407,16 +403,6 @@ where
         self.compact.any_remove_changes_above(stamp)
     }
 
-    fn serialize_changes(&self) -> Result<Vec<u8>> {
-        let compact = self.compact.serialize_changes()?;
-        let overflow = self.overflow.serialize_changes()?;
-        let mut changes = Vec::with_capacity(8 + compact.len() + overflow.len());
-        changes.extend_from_slice(&(compact.len() as u64).to_le_bytes());
-        changes.extend(compact);
-        changes.extend(overflow);
-        Ok(changes)
-    }
-
     fn remove(self) -> Result<()> {
         self.overflow.remove()?;
         self.compact.remove()
@@ -438,7 +424,6 @@ where
 {
     #[inline(always)]
     fn push(&mut self, value: T) {
-        self.header().assert_writable();
         let compact = Self::encode_with_overflow(&mut self.overflow, &value);
         self.compact.push(compact);
         self.pushed.push(value);
@@ -449,7 +434,6 @@ where
     }
 
     fn truncate_if_needed_at(&mut self, index: usize) -> Result<()> {
-        self.header().check_writable()?;
         let len = self.len();
         if index >= len {
             return Ok(());
@@ -470,14 +454,13 @@ where
     }
 
     fn reset(&mut self) -> Result<()> {
-        let write_guard = self.header().begin_write()?;
         let gate = Arc::clone(&self.gate);
         let _guard = gate.write();
         self.overflow.reset()?;
         self.compact.reset()?;
         self.pushed = Vec::new();
         self.visible_len.set(0);
-        write_guard.finish(Ok(()))
+        Ok(())
     }
 
     fn is_dirty(&self) -> bool {
@@ -485,13 +468,12 @@ where
     }
 
     fn rollback(&mut self) -> Result<()> {
-        let write_guard = self.header().begin_write()?;
         let gate = Arc::clone(&self.gate);
         let _guard = gate.write();
         self.overflow.rollback()?;
         self.compact.rollback()?;
         self.restore_pushed();
-        write_guard.finish(Ok(()))
+        Ok(())
     }
 
     fn find_rollback_files(&self) -> Result<BTreeMap<Stamp, PathBuf>> {
@@ -502,7 +484,6 @@ where
     }
 
     fn save_rollback_state(&mut self) {
-        self.header().assert_writable();
         self.overflow.save_rollback_state();
         self.compact.save_rollback_state();
     }

@@ -1,44 +1,50 @@
 use std::{collections::BTreeMap, path::PathBuf, sync::Arc};
 
-use super::{MutableRawVec, MutableVec};
-use crate::{AnyStoredVec, Result, Stamp, WritableVec};
+use super::MutableVec;
+use crate::{
+    AnyStoredVec, RawStrategy, ReadWriteRawVec, Result, Stamp, VecIndex, VecValue, WritableVec,
+};
 
-impl<V: MutableRawVec> Extend<V::T> for MutableVec<V> {
-    fn extend<T: IntoIterator<Item = V::T>>(&mut self, values: T) {
+impl<I, T, S> Extend<T> for MutableVec<ReadWriteRawVec<I, T, S>>
+where
+    I: VecIndex,
+    T: VecValue,
+    S: RawStrategy<T>,
+{
+    fn extend<Iter: IntoIterator<Item = T>>(&mut self, values: Iter) {
         self.debug_assert_not_published();
         self.vec.pushed_mut().extend(values);
     }
 }
 
-impl<V> WritableVec<V::I, V::T> for MutableVec<V>
+impl<I, T, S> WritableVec<I, T> for MutableVec<ReadWriteRawVec<I, T, S>>
 where
-    V: MutableRawVec,
+    I: VecIndex,
+    T: VecValue,
+    S: RawStrategy<T>,
 {
     #[inline]
-    fn push(&mut self, value: V::T) {
+    fn push(&mut self, value: T) {
         self.debug_assert_not_published();
         self.vec.push(value)
     }
 
     #[inline]
-    fn pushed(&self) -> &[V::T] {
+    fn pushed(&self) -> &[T] {
         self.vec.pushed()
     }
 
     fn truncate_if_needed_at(&mut self, index: usize) -> Result<()> {
         self.debug_assert_not_published();
-        self.header().check_writable()?;
         self.truncate_mutations_at(index);
         self.vec.truncate_if_needed_at(index)
     }
 
     fn reset(&mut self) -> Result<()> {
         self.debug_assert_not_published();
-        let guard = self.header().begin_write()?;
         self.holes.clear();
         self.updated.clear();
-        self.vec.reset()?;
-        guard.finish(Ok(()))
+        self.vec.reset()
     }
 
     #[inline]
@@ -48,10 +54,9 @@ where
 
     fn rollback(&mut self) -> Result<()> {
         self.debug_assert_not_published();
-        self.header().check_writable()?;
         let bytes = self.vec.read_current_change_file()?;
-        let (change, modifications, previous_holes) = V::parse_mutable_changes(&bytes)?;
-        let guard = self.header().begin_write()?;
+        let (change, modifications, previous_holes) =
+            ReadWriteRawVec::<I, T, S>::parse_mutable_changes(&bytes)?;
 
         // Undo from the last save point, like the wrapped vec: unsaved updates are dropped (the
         // saved map holds what earlier undos restored and the stamp's values of rows written
@@ -68,7 +73,7 @@ where
         self.vec.save_previous_for_rollback();
         self.holes.save();
         self.updated.save();
-        guard.finish(Ok(()))
+        Ok(())
     }
 
     fn find_rollback_files(&self) -> Result<BTreeMap<Stamp, PathBuf>> {
@@ -76,7 +81,6 @@ where
     }
 
     fn save_rollback_state(&mut self) {
-        self.header().assert_writable();
         self.vec.save_previous_for_rollback();
         self.holes.save();
         self.updated.save();

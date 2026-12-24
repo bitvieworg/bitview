@@ -112,7 +112,6 @@ impl Vecs {
             indexer,
             context.exit(),
         )?;
-        self.db.flush();
         Ok((
             &self.creations,
             &self.unspendable_value,

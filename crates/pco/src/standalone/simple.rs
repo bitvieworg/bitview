@@ -1,55 +1,13 @@
 use std::cmp::min;
-use std::io::Write;
 
 use crate::chunk_config::ChunkConfig;
-use crate::data_types::{Number, NumberType};
+use crate::data_types::Number;
 use crate::dyn_slices::DynNumberSlice;
 use crate::errors::PcoResult;
 use crate::progress::Progress;
 use crate::standalone::compressor::FileCompressor;
 use crate::standalone::decompressor::{DecompressorItem, FileDecompressor};
 use crate::{wrapped, PagingSpec, FULL_BATCH_N};
-
-/// Takes in a slice of numbers and a configuration and writes compressed bytes
-/// to the destination.
-///
-/// Will return an error if the compressor config is invalid or there is an IO
-/// error.
-/// This will use the `PagingSpec` in `ChunkConfig` to decide where to split
-/// chunks.
-/// For standalone, the concepts of chunk and page are conflated since each
-/// chunk has exactly one page.
-pub fn simple_compress_into<T: Number, W: Write>(
-  src: &[T],
-  config: &ChunkConfig,
-  mut dst: W,
-) -> PcoResult<W> {
-  let file_compressor = FileCompressor::default()
-    .with_n_hint(src.len())
-    .with_uniform_type(Some(NumberType::new::<T>()));
-  dst = file_compressor.write_header(dst)?;
-
-  // here we use the paging spec to determine chunks; each chunk has 1 page
-  let n_per_page = config.paging_spec.n_per_page(src.len())?;
-  let mut start = 0;
-  let mut this_chunk_config = config.clone();
-  let mut scratch = wrapped::EncodeScratch::default();
-  for &page_n in &n_per_page {
-    let end = start + page_n;
-    this_chunk_config.paging_spec = PagingSpec::Exact(vec![page_n]);
-    let mut chunk_compressor = file_compressor.chunk_compressor_with_scratch(
-      &src[start..end],
-      &this_chunk_config,
-      &mut scratch,
-    )?;
-
-    dst = chunk_compressor.write_with_scratch(dst, &mut scratch)?;
-    start = end;
-  }
-
-  dst = file_compressor.write_footer(dst)?;
-  Ok(dst)
-}
 
 /// Takes in a slice of numbers and a configuration and returns compressed
 /// bytes.
@@ -148,13 +106,4 @@ pub fn simple_decompress_into<T: Number>(src: &[u8], mut dst: &mut [T]) -> PcoRe
     src = chunk_decompressor.into_src();
   }
   Ok(progress)
-}
-
-/// Takes in compressed bytes and returns a vector of numbers.
-///
-/// Will return an error if there are any corruption or insufficient data
-/// issues.
-pub fn simple_decompress<T: Number>(src: &[u8]) -> PcoResult<Vec<T>> {
-  let (file_decompressor, src) = FileDecompressor::new(src)?;
-  file_decompressor.simple_decompress(src)
 }

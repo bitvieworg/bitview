@@ -189,10 +189,6 @@ impl<I: VecIndex, T: PcoVecValue, W: PeriodWord> AnyStoredVec for PeriodVec<I, T
         self.closed.any_remove_changes_above(stamp)
     }
 
-    fn serialize_changes(&self) -> vecdb::Result<Vec<u8>> {
-        self.closed.serialize_changes()
-    }
-
     fn remove(self) -> vecdb::Result<()> {
         self.closed.remove()
     }

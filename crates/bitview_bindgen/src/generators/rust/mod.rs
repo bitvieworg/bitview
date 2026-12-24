@@ -5,13 +5,11 @@ mod types;
 
 use std::{
     fmt::Write as _,
-    fs,
     io::{self, Write as _},
     path::Path,
-    process::Command,
+    process::{Command, Stdio},
+    thread,
 };
-
-use tempfile::Builder;
 
 use super::write_if_changed;
 use crate::{Endpoint, IndexSetPattern, ValueTypes, model::Model};
@@ -42,19 +40,37 @@ pub(crate) fn generate_rust_client(
 }
 
 fn format_rust(source: String) -> io::Result<String> {
-    let mut file = Builder::new().suffix(".rs").tempfile()?;
-    file.write_all(source.as_bytes())?;
-
-    let status = Command::new("rustfmt")
+    let mut child = Command::new("rustfmt")
         .args(["--edition", "2024"])
-        .arg(file.path())
-        .status()?;
+        .stdin(Stdio::piped())
+        .stdout(Stdio::piped())
+        .spawn()?;
 
-    if !status.success() {
+    let mut stdin = child
+        .stdin
+        .take()
+        .ok_or_else(|| io::Error::other("failed to open rustfmt stdin"))?;
+
+    let (write_res, output) = thread::scope(|scope| {
+        let writer = scope.spawn(move || {
+            let res = stdin.write_all(source.as_bytes());
+            drop(stdin);
+            res
+        });
+        let output = child.wait_with_output();
+        let write_res = writer
+            .join()
+            .unwrap_or_else(|_| Err(io::Error::other("rustfmt stdin thread panicked")));
+        (write_res, output)
+    });
+
+    let output = output?;
+    if !output.status.success() {
         return Err(io::Error::other(
             "rustfmt failed to format generated client",
         ));
     }
+    write_res?;
 
-    fs::read_to_string(file.path())
+    String::from_utf8(output.stdout).map_err(|err| io::Error::new(io::ErrorKind::InvalidData, err))
 }

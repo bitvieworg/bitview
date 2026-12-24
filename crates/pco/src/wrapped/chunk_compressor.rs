@@ -503,7 +503,6 @@ fn choose_delta_encoding(
   unoptimized_bins_log: Bitlen,
   scratch: &mut EncodeScratch,
 ) -> DeltaEncoding {
-  let n = latents.primary.len();
   match config.delta_spec {
     DeltaSpec::Auto => choose_auto_delta_encoding(&latents.primary, unoptimized_bins_log, scratch),
     DeltaSpec::NoOp | DeltaSpec::TryConsecutive(0) => DeltaEncoding::NoOp,
@@ -511,7 +510,6 @@ fn choose_delta_encoding(
       order,
       secondary_uses_delta: false,
     },
-    DeltaSpec::TryLookback => delta::new_lookback(n),
   }
 }
 
@@ -677,11 +675,6 @@ impl ChunkCompressor {
     self.page_infos[page_idx].page_n
   }
 
-  /// Returns the count of numbers this chunk will contain in each page.
-  pub fn n_per_page(&self) -> Vec<usize> {
-    self.page_infos.iter().map(|page| page.page_n).collect()
-  }
-
   /// Returns pre-computed information about the chunk.
   pub fn meta(&self) -> &ChunkMeta {
     &self.meta
@@ -701,15 +694,6 @@ impl ChunkCompressor {
   /// you can `.reserve()` ahead of time.
   fn meta_size_hint(&self) -> usize {
     self.meta.max_size()
-  }
-
-  /// Writes the chunk metadata to the destination.
-  ///
-  /// Will return an error if the provided `Write` errors.
-  pub fn write_meta<W: Write>(&self, dst: W) -> PcoResult<W> {
-    let mut writer = BitWriter::new(dst, self.meta.max_size() + OVERSHOOT_PADDING);
-    unsafe { self.meta.write_to(&mut writer)? };
-    Ok(writer.into_inner())
   }
 
   /// Writes the chunk metadata using reusable scratch buffers.
@@ -803,17 +787,6 @@ impl ChunkCompressor {
       batch_start = batch_end;
     }
     Ok(())
-  }
-
-  /// Writes a page to the destination.
-  ///
-  /// Will return an error if the provided `Write` errors.
-  ///
-  /// Even though this takes `&mut self`, it only mutates scratch buffers and
-  /// has no effect on the compression of later pages.
-  pub fn write_page<W: Write>(&mut self, page_idx: usize, dst: W) -> PcoResult<W> {
-    let mut scratch = EncodeScratch::default();
-    self.write_page_with_scratch(page_idx, dst, &mut scratch)
   }
 
   /// Writes a page using reusable scratch buffers.

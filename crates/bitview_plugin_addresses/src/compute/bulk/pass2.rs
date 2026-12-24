@@ -27,6 +27,7 @@ use super::{
     deltas::{
         BANDS, BandBlockDelta, BandStock, ExposedBlockAcc, MemberBlockDelta, MemberCoreDelta,
         MemberStock, SLICE_BITS, SLICE_MASK, SharedSliceDeltas, TimeSliceSpools, YEARS,
+        check_read_whole,
     },
     spool::{self, LOCAL_MASK, PART_BITS, SpoolEvent},
 };
@@ -684,11 +685,7 @@ pub(super) fn replay_partition(
     loop {
         let n = file.read(&mut read_buf[carry..])?;
         if n == 0 {
-            debug_assert_eq!(
-                carry, 0,
-                "bulk partition spool {:?} part {local_part} truncated ({carry} trailing bytes)",
-                replay.output_type
-            );
+            check_read_whole("partition", &mut file, len, carry)?;
             break;
         }
         let filled = carry + n;

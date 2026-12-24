@@ -9,11 +9,11 @@ use std::{
 use parking_lot::RwLock;
 
 use crate::{
-    AnyVec, ReadableBoxedVec, ReadableCloneableVec, ReadableVec, StoredVec, TypedVec, Version,
-    vec_region_name_with,
+    AnyVec, RawStrategy, ReadOnlyRawVec, ReadWriteRawVec, ReadableBoxedVec, ReadableCloneableVec,
+    ReadableVec, StoredVec, TypedVec, VecIndex, VecValue, Version, vec_region_name_with,
 };
 
-use super::{MutableRawVec, MutableVec, PublishedState};
+use super::{MutableVec, PublishedState};
 
 const READ_CHUNK: usize = 4096;
 
@@ -46,11 +46,13 @@ impl<V: TypedVec> ReadOnlyMutableVec<V> {
     }
 }
 
-impl<V> StoredVec for MutableVec<V>
+impl<I, T, S> StoredVec for MutableVec<ReadWriteRawVec<I, T, S>>
 where
-    V: MutableRawVec,
+    I: VecIndex,
+    T: VecValue,
+    S: RawStrategy<T>,
 {
-    type ReadOnly = ReadOnlyMutableVec<V::ReadOnly>;
+    type ReadOnly = ReadOnlyMutableVec<ReadOnlyRawVec<I, T, S>>;
 
     #[inline]
     fn read_only_clone(&self) -> Self::ReadOnly {
@@ -62,12 +64,14 @@ where
     }
 }
 
-impl<V> ReadableCloneableVec<V::I, V::T> for MutableVec<V>
+impl<I, T, S> ReadableCloneableVec<I, T> for MutableVec<ReadWriteRawVec<I, T, S>>
 where
-    V: MutableRawVec,
+    I: VecIndex,
+    T: VecValue,
+    S: RawStrategy<T>,
 {
     #[inline]
-    fn read_only_boxed_clone(&self) -> ReadableBoxedVec<V::I, V::T> {
+    fn read_only_boxed_clone(&self) -> ReadableBoxedVec<I, T> {
         ReadableBoxedVec::from_read_only(self.read_only_clone())
     }
 }

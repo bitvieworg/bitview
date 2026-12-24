@@ -3,7 +3,7 @@ use bitview_traversable::{Compact, Traversable};
 use bitview_error::Result;
 use bitview_primitives::{Height, RawLockTime, SigOps, TxIndex, Txid, Version, Weight, Weight32};
 use vecdb::{
-    AnyStoredVec, Budgeted, BytesVec, Database, ImportableVec, LazyVec, PackedVec, PcoVec,
+    Budgeted, BytesVec, Database, ImportableVec, LazyVec, PackedVec, PcoVec,
     ReadableCloneableVec, Rw, StorageMode,
 };
 
@@ -150,21 +150,5 @@ impl TransactionsVecs {
             counters,
             versions,
         })
-    }
-
-    pub fn iter_any(&self) -> impl Iterator<Item = &dyn AnyStoredVec> {
-        [
-            &self.first_tx_index as &dyn AnyStoredVec,
-            &self.txid,
-            &self.tx_version,
-            &self.raw_locktime,
-            &*self.weight,
-            &self.row,
-            &self.first_txout_index,
-        ]
-        .into_iter()
-        .chain(self.features.iter_any())
-        .chain(self.counters.iter_any())
-        .chain(self.versions.iter_any())
     }
 }

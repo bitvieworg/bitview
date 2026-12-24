@@ -9,4 +9,3 @@ publish = false
 [dependencies]
 bitview_logger = { workspace = true }
 jiff = { workspace = true }
-tempfile = { workspace = true }

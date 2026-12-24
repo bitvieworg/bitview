@@ -87,10 +87,7 @@ pub fn longest_shared_prefix_length(s1: &[u8], s2: &[u8]) -> usize {
     for (index, (s1_word, s2_word)) in s1_words.iter().zip(s2_words).enumerate() {
         let difference = usize::from_ne_bytes(*s1_word) ^ usize::from_ne_bytes(*s2_word);
         if difference != 0 {
-            #[cfg(target_endian = "little")]
             let byte = difference.trailing_zeros() as usize / u8::BITS as usize;
-            #[cfg(target_endian = "big")]
-            let byte = difference.leading_zeros() as usize / u8::BITS as usize;
 
             return index * WORD_BYTES + byte;
         }

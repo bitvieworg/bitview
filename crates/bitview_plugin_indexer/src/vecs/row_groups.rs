@@ -4,6 +4,8 @@ use schemars::JsonSchema;
 use serde::Serialize;
 use vecdb::{Bytes as VecBytes, Error, Formattable, PackedPageValue, Result, UnaryTransform};
 
+use crate::varint;
+
 const _: () = assert!((OutputType::UnknownScript as u8) < 16);
 
 const POW10: [u64; 9] = [
@@ -150,8 +152,8 @@ impl PackedPageValue for TxRow {
         };
         out.extend_from_slice(&first.position.to_bytes());
         out.extend_from_slice(&first.first_txin_index.to_bytes());
-        write_varint(u64::from(*first.total_size), out);
-        write_varint(u64::from(u32::from(first.total_sigop_cost)), out);
+        varint::push_u64(u64::from(*first.total_size), out);
+        varint::push_u64(u64::from(u32::from(first.total_sigop_cost)), out);
 
         let mut prev = first;
         for &row in &values[1..] {
@@ -182,12 +184,12 @@ impl PackedPageValue for TxRow {
                 let sigop_bits: u8 = if sigop < 7 { sigop as u8 } else { 7 };
                 let tag = 1 | ((pos_changed as u8) << 7) | (d_in_bits << 4) | (sigop_bits << 1);
                 out.push(tag);
-                write_varint(u64::from(size), out);
+                varint::push_u64(u64::from(size), out);
                 if d_in_bits == 7 {
-                    write_varint(d_in, out);
+                    varint::push_u64(d_in, out);
                 }
                 if sigop_bits == 7 {
-                    write_varint(u64::from(sigop), out);
+                    varint::push_u64(u64::from(sigop), out);
                 }
                 if pos_changed {
                     out.extend_from_slice(&row.position.to_bytes());
@@ -217,8 +219,8 @@ impl PackedPageValue for TxRow {
         let pos0 = BlkPosition::from_bytes(&body[0..8])?;
         let in0 = TxInIndex::from_bytes(&body[8..16])?;
         let mut cur = &body[16..];
-        let size0 = read_varint(&mut cur)? as u32;
-        let sigop0 = read_varint(&mut cur)? as u32;
+        let size0 = varint::read_u64_slice(&mut cur)? as u32;
+        let sigop0 = varint::read_u64_slice(&mut cur)? as u32;
         let mut prev = TxRow::new(pos0, in0, Bytes32::from(size0), SigOps32::from(sigop0));
         dst.reserve(target);
         dst.push(prev);
@@ -253,18 +255,18 @@ impl PackedPageValue for TxRow {
                 dst.push(prev);
             } else {
                 cur = rest;
-                let size = read_varint(&mut cur)? as u32;
+                let size = varint::read_u64_slice(&mut cur)? as u32;
                 let d_in_bits = (b0 >> 4) & 0x07;
                 let d_in = if d_in_bits < 7 {
                     u64::from(d_in_bits)
                 } else {
-                    read_varint(&mut cur)?
+                    varint::read_u64_slice(&mut cur)?
                 };
                 let sigop_bits = (b0 >> 1) & 0x07;
                 let sigop = if sigop_bits < 7 {
                     u32::from(sigop_bits)
                 } else {
-                    read_varint(&mut cur)? as u32
+                    varint::read_u64_slice(&mut cur)? as u32
                 };
                 let position = if (b0 & 0x80) != 0 {
                     if cur.len() < 8 {
@@ -744,36 +746,6 @@ impl UnaryTransform<InputRow, Sats> for InputRowPublishedValue {
             Sats::ZERO
         } else {
             row.value
-        }
-    }
-}
-
-#[inline]
-fn write_varint(mut v: u64, out: &mut Vec<u8>) {
-    while v >= 0x80 {
-        out.push((v as u8) | 0x80);
-        v >>= 7;
-    }
-    out.push(v as u8);
-}
-
-#[inline]
-fn read_varint(cur: &mut &[u8]) -> Result<u64> {
-    let mut v = 0u64;
-    let mut shift = 0u32;
-    loop {
-        let (&b, rest) = cur.split_first().ok_or(Error::WrongLength {
-            received: 0,
-            expected: 1,
-        })?;
-        *cur = rest;
-        v |= u64::from(b & 0x7f) << shift;
-        if (b & 0x80) == 0 {
-            return Ok(v);
-        }
-        shift += 7;
-        if shift >= 64 {
-            return Err(Error::Overflow);
         }
     }
 }

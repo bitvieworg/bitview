@@ -35,10 +35,6 @@ impl TxInIndex {
     pub fn new(index: u64) -> Self {
         Self(index)
     }
-
-    pub fn is_unspent(self) -> bool {
-        self == Self::UNSPENT
-    }
 }
 
 crate::impl_integer_index!(TxInIndex, u64);

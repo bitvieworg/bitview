@@ -2,8 +2,6 @@ use std::cmp::min;
 use std::mem::MaybeUninit;
 use std::ops::Range;
 
-use better_io::BetterBufRead;
-
 use crate::bit_reader::BitReaderBuilder;
 use crate::chunk_latent_decompressor::DynChunkLatentDecompressor;
 use crate::constants::{FULL_BATCH_N, OVERSHOOT_PADDING};
@@ -18,20 +16,20 @@ use crate::progress::Progress;
 use crate::wrapped::chunk_decompressor::ChunkDecompressorInner;
 use crate::wrapped::ChunkDecompressor;
 
-pub(crate) struct PageDecompressorState<R: BetterBufRead> {
-  reader_builder: BitReaderBuilder<R>,
+pub(crate) struct PageDecompressorState<'a> {
+  reader_builder: BitReaderBuilder<'a>,
   n_remaining: usize,
   latent_decompressors: PerLatentVar<DynPageLatentDecompressor>,
 }
 
 /// Holds metadata about a page and supports decompression.
-pub struct PageDecompressor<'a, T: Number, R: BetterBufRead> {
+pub struct PageDecompressor<'a, 'b, T: Number> {
   cd: &'a mut ChunkDecompressor<T>,
-  state: PageDecompressorState<R>,
+  state: PageDecompressorState<'b>,
 }
 
-impl<R: BetterBufRead> PageDecompressorState<R> {
-  pub(crate) fn new(src: R, cd: &ChunkDecompressorInner, n: usize) -> PcoResult<Self> {
+impl<'a> PageDecompressorState<'a> {
+  pub(crate) fn new(src: &'a [u8], cd: &ChunkDecompressorInner, n: usize) -> PcoResult<Self> {
     let mut reader_builder = BitReaderBuilder::new(src);
     let primary_n_in_body = n.saturating_sub(cd.n_latents_per_delta_state());
     let latent_decompressors = reader_builder.with_reader(
@@ -86,8 +84,8 @@ impl<R: BetterBufRead> PageDecompressorState<R> {
   }
 }
 
-fn read_primary_or_secondary<'a, R: BetterBufRead>(
-  reader_builder: &mut BitReaderBuilder<R>,
+fn read_primary_or_secondary<'a>(
+  reader_builder: &mut BitReaderBuilder<'_>,
   delta_latents: Option<DynLatentSlice>,
   n_remaining: usize,
   dyn_cld: &'a mut DynChunkLatentDecompressor,
@@ -113,7 +111,7 @@ fn read_primary_or_secondary<'a, R: BetterBufRead>(
   Ok(dyn_cld.latents(n_remaining.min(FULL_BATCH_N)))
 }
 
-impl<R: BetterBufRead> PageDecompressorState<R> {
+impl<'a> PageDecompressorState<'a> {
   fn read_batch(
     &mut self,
     cd: &mut ChunkDecompressorInner,
@@ -237,14 +235,14 @@ impl<R: BetterBufRead> PageDecompressorState<R> {
     self.n_remaining
   }
 
-  pub fn into_src(self) -> R {
+  pub fn into_src(self) -> &'a [u8] {
     self.reader_builder.into_inner()
   }
 }
 
-impl<'a, T: Number, R: BetterBufRead> PageDecompressor<'a, T, R> {
+impl<'a, 'b, T: Number> PageDecompressor<'a, 'b, T> {
   #[inline(never)]
-  pub(crate) fn new(src: R, cd: &'a mut ChunkDecompressor<T>, n: usize) -> PcoResult<Self> {
+  pub(crate) fn new(src: &'b [u8], cd: &'a mut ChunkDecompressor<T>, n: usize) -> PcoResult<Self> {
     let state = PageDecompressorState::new(src, &cd.inner, n)?;
     Ok(Self { cd, state })
   }
@@ -281,7 +279,7 @@ impl<'a, T: Number, R: BetterBufRead> PageDecompressor<'a, T, R> {
   }
 
   /// Returns the rest of the compressed data source.
-  pub fn into_src(self) -> R {
+  pub fn into_src(self) -> &'b [u8] {
     self.state.into_src()
   }
 }

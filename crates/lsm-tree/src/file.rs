@@ -4,21 +4,12 @@
 
 use std::{
     fs::File,
-    io::{Error, ErrorKind, Result, Write},
-    path::Path,
+    io::{Error, ErrorKind, Result},
+    os::fd::AsRawFd,
+    slice,
 };
 
-#[cfg(unix)]
-use rustix::io::pread;
-#[cfg(windows)]
-use std::os::windows::fs::FileExt;
-
-use tempfile::NamedTempFile;
-
 use crate::{FORMAT_VERSION, Slice};
-
-#[cfg(windows)]
-use std::{thread, time::Duration};
 
 pub const MAGIC_BYTES: [u8; 4] = [b'L', b'S', b'M', FORMAT_VERSION];
 
@@ -32,7 +23,7 @@ pub fn set_nocache(file: &File) {
     // SAFETY: `F_NOCACHE` is an advisory flag on an open file descriptor; failure only leaves
     // OS caching enabled.
     unsafe {
-        libc::fcntl(std::os::fd::AsRawFd::as_raw_fd(file), libc::F_NOCACHE, 1);
+        libc::fcntl(file.as_raw_fd(), libc::F_NOCACHE, 1);
     }
     #[cfg(not(target_os = "macos"))]
     let _ = file;
@@ -40,25 +31,41 @@ pub fn set_nocache(file: &File) {
 
 /// Reads bytes from a file using `pread`.
 pub fn read_exact(file: &File, offset: u64, size: usize) -> Result<Slice> {
-    #[cfg(unix)]
-    {
-        Slice::try_init(size, |buffer| {
-            let (initialized, _) = pread(file, buffer, offset)?;
-            check_read(file, offset, size, initialized.len())?;
-            Ok(initialized)
-        })
-    }
-
-    #[cfg(windows)]
-    {
-        let mut builder = Slice::builder(size);
-        let bytes_read = file.seek_read(&mut builder, offset)?;
-        check_read(file, offset, size, bytes_read)?;
-        Ok(builder.freeze())
-    }
-
-    #[cfg(not(any(unix, windows)))]
-    compile_error!("unsupported platform");
+    let fd = file.as_raw_fd();
+    Slice::try_init(size, |buffer| {
+        let mut read = 0usize;
+        while read < size {
+            let cur_offset = u64::try_from(read)
+                .ok()
+                .and_then(|r| offset.checked_add(r))
+                .and_then(|pos| libc::off_t::try_from(pos).ok())
+                .ok_or_else(|| Error::new(ErrorKind::InvalidInput, "pread offset overflow"))?;
+            // SAFETY: `buffer` has length `size` and `read < size`, so `add(read)` points to
+            // `size - read` writable bytes in the allocation, and `fd` stays open for this call.
+            let n = unsafe {
+                libc::pread(
+                    fd,
+                    buffer.as_mut_ptr().add(read).cast::<libc::c_void>(),
+                    size - read,
+                    cur_offset,
+                )
+            };
+            let Ok(n) = usize::try_from(n) else {
+                let err = Error::last_os_error();
+                if err.kind() == ErrorKind::Interrupted {
+                    continue;
+                }
+                return Err(err);
+            };
+            if n == 0 {
+                break;
+            }
+            read += n;
+        }
+        check_read(file, offset, size, read)?;
+        // SAFETY: `check_read` verified `read == size`, so all `size` bytes were initialized.
+        Ok(unsafe { slice::from_raw_parts(buffer.as_ptr().cast::<u8>(), size) })
+    })
 }
 
 fn check_read(file: &File, offset: u64, size: usize, bytes_read: usize) -> Result<()> {
@@ -71,71 +78,5 @@ fn check_read(file: &File, offset: u64, size: usize, bytes_read: usize) -> Resul
             ),
         ));
     }
-    Ok(())
-}
-
-/// Runs an I/O operation, retrying transient Windows errors with backoff.
-///
-/// External programs (antivirus, indexers, backup agents) may briefly hold files open
-/// without sharing flags on Windows, failing renames and deletes that would succeed a
-/// moment later; POSIX has no such failure mode, so elsewhere the operation runs once.
-pub fn retry_transient_io<T>(mut op: impl FnMut() -> Result<T>) -> Result<T> {
-    #[cfg(windows)]
-    {
-        const MAX_ATTEMPTS: u32 = 10;
-
-        let mut delay = Duration::from_millis(1);
-
-        for _ in 1..MAX_ATTEMPTS {
-            match op() {
-                Err(e) if is_transient_windows_error(&e) => {
-                    thread::sleep(delay);
-                    delay *= 2;
-                }
-                result => return result,
-            }
-        }
-    }
-
-    op()
-}
-
-#[cfg(windows)]
-fn is_transient_windows_error(e: &Error) -> bool {
-    // ERROR_ACCESS_DENIED, ERROR_SHARING_VIOLATION, ERROR_LOCK_VIOLATION, ERROR_USER_MAPPED_FILE
-    matches!(e.raw_os_error(), Some(5 | 32 | 33 | 1224))
-}
-
-/// Persists a named temporary file to its final path, replacing any existing file.
-pub fn persist_temp_file(temp_file: NamedTempFile, path: &Path) -> Result<()> {
-    let mut temp_file = Some(temp_file);
-
-    retry_transient_io(|| {
-        #[expect(clippy::expect_used, reason = "the temp file is put back on failure")]
-        temp_file
-            .take()
-            .expect("temp file should be present")
-            .persist(path)
-            .map(|_| ())
-            .map_err(|e| {
-                temp_file = Some(e.file);
-                e.error
-            })
-    })
-}
-
-/// Atomically rewrites a file.
-pub fn rewrite_atomic(path: &Path, content: &[u8]) -> Result<()> {
-    #[expect(
-        clippy::expect_used,
-        reason = "every file should have a parent directory"
-    )]
-    let folder = path.parent().expect("should have a parent");
-
-    let mut temp_file = NamedTempFile::new_in(folder)?;
-    temp_file.write_all(content)?;
-    temp_file.flush()?;
-    persist_temp_file(temp_file, path)?;
-
     Ok(())
 }

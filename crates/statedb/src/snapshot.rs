@@ -182,7 +182,7 @@ fn decompress_counts(input: &[u8], len: usize, counts: &mut Vec<u32>) -> Result<
         FileDecompressor::new(input).map_err(|_| invalid("invalid snapshot compression"))?;
     let mut batch = [0u64; FULL_BATCH_N * 4];
     while let DecompressorItem::Chunk(mut chunk) = file
-        .chunk_decompressor::<u64, _>(src)
+        .chunk_decompressor::<u64>(src)
         .map_err(|_| invalid("invalid snapshot compression"))?
     {
         loop {

@@ -211,10 +211,6 @@ impl<T: PcoVecValue> AnyStoredVec for StoredSeries<T> {
         self.height.any_remove_changes_above(stamp)
     }
 
-    fn serialize_changes(&self) -> vecdb::Result<Vec<u8>> {
-        self.height.serialize_changes()
-    }
-
     fn remove(self) -> vecdb::Result<()> {
         self.day_closes.remove()?;
         self.height.remove()

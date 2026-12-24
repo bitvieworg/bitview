@@ -35,34 +35,25 @@ enum Outcome {
     /// A value, with a weak tombstone pending for the next older value below the merge.
     ValueOverWeak,
     Weak,
-    Tombstone,
 }
 
 impl Outcome {
-    const ALL: [Self; 5] = [
-        Self::Nothing,
-        Self::Value,
-        Self::ValueOverWeak,
-        Self::Weak,
-        Self::Tombstone,
-    ];
+    const ALL: [Self; 4] = [Self::Nothing, Self::Value, Self::ValueOverWeak, Self::Weak];
 
     /// Reads `table` (laid out like `ALL`) at `self`.
-    fn apply(self, table: [Self; 5]) -> Self {
-        let [nothing, value, value_over_weak, weak, tombstone] = table;
+    fn apply(self, table: [Self; 4]) -> Self {
+        let [nothing, value, value_over_weak, weak] = table;
         match self {
             Self::Nothing => nothing,
             Self::Value => value,
             Self::ValueOverWeak => value_over_weak,
             Self::Weak => weak,
-            Self::Tombstone => tombstone,
         }
     }
 
     /// The outcome once a newer version of the key goes on top of `self`.
     fn push(self, value_type: ValueType) -> Self {
         match (value_type, self) {
-            (ValueType::Tombstone, _) => Self::Tombstone,
             // A weak tombstone cancels the value under it; with none in the merge it still cancels the
             // next older value below.
             (ValueType::WeakTombstone, Self::Value) => Self::Nothing,
@@ -104,9 +95,8 @@ impl<K: RecordBytes, V: RecordBytes, I: Iterator<Item = Result<InternalValue<K, 
                 // Nothing lies below the last level.
                 Outcome::ValueOverWeak if self.evict_tombstones => ValueType::Value,
                 Outcome::ValueOverWeak => ValueType::ValueOverWeakTombstone,
-                Outcome::Weak | Outcome::Tombstone if self.evict_tombstones => continue,
+                Outcome::Weak if self.evict_tombstones => continue,
                 Outcome::Weak => ValueType::WeakTombstone,
-                Outcome::Tombstone => ValueType::Tombstone,
             };
             return Some(Ok(head));
         }

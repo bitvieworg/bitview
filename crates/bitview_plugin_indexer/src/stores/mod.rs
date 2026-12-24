@@ -409,8 +409,8 @@ impl Stores {
         deferred_h2i::bulk_resolve_h2i(self, vecs, lengths, exit)
     }
 
-    pub(crate) fn has_intact_h2i_spools(&self, committed: &Lengths) -> Result<bool> {
-        DeferredH2iSpool::has_intact_spools(&self.stores_dir, committed)
+    pub(crate) fn check_saved_h2i_spools(&self) -> Result<()> {
+        DeferredH2iSpool::check_saved(&self.stores_dir)
     }
 
     pub(crate) fn reset_deferred_h2i_state(&mut self) -> Result<()> {

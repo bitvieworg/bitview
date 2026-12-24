@@ -1,7 +1,4 @@
-use std::sync::{
-    Arc,
-    atomic::{AtomicBool, Ordering},
-};
+use std::sync::Arc;
 
 use bitview_exit::Exit;
 use inner::HeaderInner;
@@ -9,11 +6,9 @@ use parking_lot::RwLock;
 use rawdb::Region;
 
 use super::Format;
-use crate::{Error, Result, Stamp, Version};
-use write_guard::WriteGuard;
+use crate::{Result, Stamp, Version};
 
 pub mod inner;
-mod write_guard;
 
 const HEADER_VERSION: Version = Version::new(3);
 pub const HEADER_OFFSET: usize = size_of::<HeaderInner>();
@@ -24,7 +19,6 @@ const _: () = assert!(HEADER_OFFSET >= 24);
 pub struct Header {
     inner: Arc<RwLock<HeaderInner>>,
     modified: bool,
-    write_failed: Arc<AtomicBool>,
 }
 
 impl Header {
@@ -58,12 +52,10 @@ impl Header {
         Self {
             inner: Arc::new(RwLock::new(inner)),
             modified: false,
-            write_failed: Arc::new(AtomicBool::new(false)),
         }
     }
 
     pub(crate) fn update_stamp(&mut self, stamp: Stamp) {
-        self.assert_writable();
         let mut inner = self.inner.write();
         if inner.stamp != stamp {
             self.modified = true;
@@ -72,7 +64,6 @@ impl Header {
     }
 
     pub(crate) fn update_computed_version(&mut self, computed_version: Version) {
-        self.assert_writable();
         let mut inner = self.inner.write();
         if inner.computed_version != computed_version {
             self.modified = true;
@@ -128,28 +119,9 @@ impl Header {
     }
 
     pub(crate) fn write(&mut self, region: &Region) -> Result<()> {
-        let guard = self.begin_write()?;
+        debug_assert!(Exit::is_locked(), "vecdb write outside the exit lock");
         self.inner.read().write(region)?;
         self.modified = false;
-        guard.finish(Ok(()))
-    }
-
-    pub(crate) fn check_writable(&self) -> Result<()> {
-        if self.write_failed.load(Ordering::Relaxed) {
-            Err(Error::WriteFailed)
-        } else {
-            Ok(())
-        }
-    }
-
-    pub(crate) fn assert_writable(&self) {
-        self.check_writable()
-            .expect("vector cannot continue after a failed write");
-    }
-
-    /// Every write, flush and reset of a vector starts here, its change files included.
-    pub(crate) fn begin_write(&self) -> Result<WriteGuard> {
-        debug_assert!(Exit::is_locked(), "vecdb write outside the exit lock");
-        WriteGuard::new(&self.write_failed)
+        Ok(())
     }
 }

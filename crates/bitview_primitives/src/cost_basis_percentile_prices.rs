@@ -9,11 +9,3 @@ pub struct CostBasisByPercentile {
     /// Price percentiles weighted by acquisition value.
     pub by_dollar: [Cents; PERCENTILES_LEN],
 }
-
-impl CostBasisByPercentile {
-    /// Percentiles of nothing: undefined.
-    pub const NAN: Self = Self {
-        by_coin: [Cents::NAN; PERCENTILES_LEN],
-        by_dollar: [Cents::NAN; PERCENTILES_LEN],
-    };
-}

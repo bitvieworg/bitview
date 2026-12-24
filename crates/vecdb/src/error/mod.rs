@@ -14,8 +14,6 @@ pub type Result<T> = StdResult<T, Error>;
 
 #[derive(Debug, Error)]
 pub enum Error {
-    #[error("Write failed; discard this vector and validate or rebuild its data before continuing")]
-    WriteFailed,
     #[error(transparent)]
     IO(#[from] io::Error),
     #[cfg(feature = "zerocopy")]

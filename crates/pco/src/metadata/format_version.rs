@@ -56,7 +56,9 @@ impl FormatVersion {
   /// guarantee.
   fn can_be_decompressed(&self) -> Option<bool> {
     let max_supported = FormatVersion::max_supported();
-    if max_supported >= *self {
+    if self.major < 4 {
+      Some(false)
+    } else if max_supported >= *self {
       Some(true)
     } else if max_supported.major >= self.major {
       None
@@ -66,13 +68,11 @@ impl FormatVersion {
   }
 
   pub(crate) fn read_from(reader: &mut BitReader) -> PcoResult<Self> {
-    let major = reader.read_aligned_bytes(1)?[0];
-    let minor = if major >= 4 {
-      reader.read_aligned_bytes(1)?[0]
-    } else {
-      0
+    let bytes = reader.read_aligned_bytes(2)?;
+    let file_version = FormatVersion {
+      major: bytes[0],
+      minor: bytes[1],
     };
-    let file_version = FormatVersion { major, minor };
 
     if file_version.can_be_decompressed() == Some(false) {
       return Err(PcoError::corruption(format!(
@@ -91,13 +91,5 @@ impl FormatVersion {
     assert!(self.major >= 4);
     dst.write_all(&[self.major, self.minor])?;
     Ok(dst)
-  }
-
-  pub(crate) fn used_old_gcds(&self) -> bool {
-    self.major == 0
-  }
-
-  pub(crate) fn supports_delta_variants(&self) -> bool {
-    self.major >= 3
   }
 }

@@ -9,7 +9,7 @@ use bitview_cohort::{AddressTypeId, AmountRange};
 use bitview_compute::WRITE_INTERVAL;
 use bitview_distribution::readers::ColumnReaders;
 use bitview_primitives::{AddrTypeId, ByAddrType};
-use bitview_error::Result;
+use bitview_error::{Error, Result};
 use bitview_exit::Exit;
 use bitview_primitives::{Height, Sats};
 use parking_lot::Mutex;
@@ -426,18 +426,22 @@ pub fn process_bulk_from_zero(
         Ok(())
     })?;
 
-    debug_assert_eq!(
-        global_breakdown.totals(),
-        (all_member.funded, u64::from(all_member.supply)),
-        "the breakdown holds every funded address and the address supply at {end_usize}"
-    );
-    debug_assert_eq!(all_member.funded, addr_states.metrics.all().funded);
-    debug_assert_eq!(all_member.empty, addr_states.metrics.all().empty);
-    debug_assert_eq!(all_member.supply, addr_states.metrics.all().supply);
-    debug_assert_eq!(
-        all_member.exposed.supply,
-        addr_states.metrics.all().exposed.supply
-    );
+    // Once a sync, so in release too: each total was summed a second way.
+    if global_breakdown.totals() != (all_member.funded, u64::from(all_member.supply)) {
+        return Err(Error::Internal(
+            "the breakdown doesn't hold every funded address and the address supply",
+        ));
+    }
+    let types = addr_states.metrics.all();
+    if all_member.funded != types.funded
+        || all_member.empty != types.empty
+        || all_member.supply != types.supply
+        || all_member.exposed.supply != types.exposed.supply
+    {
+        return Err(Error::Internal(
+            "the address totals differ from the sum of the address types",
+        ));
+    }
 
     addr_states.amount_range = amount_range;
     addr_states.tables = BalanceTables {
@@ -461,7 +465,6 @@ pub fn process_bulk_from_zero(
         tables: Some(addr_states.tables.clone()),
     });
     write(vecs, addr_states, last_height, false, false)?;
-    vecs.db.flush();
     info!(
         "Addresses bulk from zero finished 0..{end_usize} in {:.2?}",
         total_started.elapsed()

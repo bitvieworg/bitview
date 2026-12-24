@@ -83,14 +83,9 @@ overwriting values. Periodic writes inside compute loops use
 undo history. The final update write saves changes; `rollback` and
 `rollback_before` run when preparing an update, before its compute loop.
 
-A failed or unwound write fences the writer, including failures in a mutable or
-overflow sidecar. Further writes return `WriteFailed`; infallible mutation
-methods panic. `push` checks the fence only in debug builds on raw and
-compressed vectors (also through `MutableVec`), and in every build on
-`OverflowVec`. Resetting pending state cannot clear the fence. Discard the
-affected handles and validate or rebuild the data before continuing. In-place
-writes are not crash-atomic, and reopening does not itself repair a partial
-write.
+After a failed write, drop the vector and validate or rebuild its data: nothing
+stops further use, and memory and storage may no longer agree. In-place writes
+are not crash-atomic, and reopening does not itself repair a partial write.
 
 ## Range retention
 

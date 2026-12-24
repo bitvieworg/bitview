@@ -167,25 +167,11 @@ impl Database {
         }
         let _writes = self.inner.exclusive_mutation();
         self.regions_mut().shrink_to_fit()?;
-        self.flush_inner(&_writes);
         Ok(())
     }
 
     pub(crate) fn open_read_only_file(&self) -> Result<File> {
         File::open(self.path().join("data")).map_err(Error::from)
-    }
-
-    /// Makes freed space reusable. Writes reach the OS page cache or the file directly, so they are
-    /// visible to the next open (soft quits included) without syncing; power loss is out of scope.
-    pub fn flush(&self) {
-        // The barrier without the exit-lock check: this changes memory only.
-        let _writes = self.inner.writes.write();
-        self.flush_inner(&_writes);
-    }
-
-    fn flush_inner(&self, _writes: &RwLockWriteGuard<'_, ()>) {
-        // Pending holes become reusable once their metadata is written.
-        self.layout_mut().promote_pending_holes();
     }
 
     /// Cancellable wait for use inside `run_bg` closures: returns whether the whole `dur`
@@ -205,11 +191,10 @@ impl Database {
         self.inner.reclaim_pending.store(true, Ordering::Relaxed);
     }
 
-    /// Flushes, then punches holes to reclaim disk space.
+    /// Punches holes to reclaim disk space.
     pub fn compact(&self) -> Result<()> {
         let _writes = self.inner.exclusive_mutation();
         let i = Instant::now();
-        self.flush_inner(&_writes);
         let r = self.punch_holes(&_writes);
         // A failed punch keeps its marks: the next compaction retries.
         self.inner

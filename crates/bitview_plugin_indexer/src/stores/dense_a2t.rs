@@ -20,6 +20,7 @@ use super::{
     AddrIndexTxIndex,
     radix_file::{self, HeaderErrors},
 };
+use crate::varint::{self, VarintError};
 
 const MAGIC: &[u8; 8] = b"BVA2T002";
 const FORMAT_VERSION: u32 = 2;
@@ -812,35 +813,20 @@ fn lz4_decompress_bounded(input: &[u8], max_uncompressed: usize) -> Result<Vec<u
     Ok(out)
 }
 
-fn put_uvarint(mut v: u64, out: &mut Vec<u8>) {
-    while v >= 0x80 {
-        out.push((v as u8) | 0x80);
-        v >>= 7;
-    }
-    out.push(v as u8);
-}
-
 fn put_svarint(delta: i64, out: &mut Vec<u8>) {
     let zz = ((delta << 1) ^ (delta >> 63)) as u64;
-    put_uvarint(zz, out);
+    varint::push_u64(zz, out);
 }
 
 fn get_uvarint(bytes: &[u8], pos: &mut usize) -> Result<u64> {
-    let mut v: u64 = 0;
-    for shift in (0..35u32).step_by(7) {
-        let b = *bytes
-            .get(*pos)
-            .ok_or(Error::InvalidData("a2t_frozen truncated varint"))?;
-        *pos += 1;
-        if shift == 28 && b >= 0x20 {
-            return Err(Error::InvalidData("a2t_frozen varint overflow"));
-        }
-        v |= u64::from(b & 0x7f) << shift;
-        if (b & 0x80) == 0 {
-            return Ok(v);
-        }
+    let v = varint::read_u64(bytes, pos).map_err(|err| match err {
+        VarintError::Truncated => Error::InvalidData("a2t_frozen truncated varint"),
+        VarintError::Overflow => Error::InvalidData("a2t_frozen varint overflow"),
+    })?;
+    if v >= (1u64 << 33) {
+        return Err(Error::InvalidData("a2t_frozen varint overflow"));
     }
-    Err(Error::InvalidData("a2t_frozen varint overflow"))
+    Ok(v)
 }
 
 fn get_svarint(bytes: &[u8], pos: &mut usize) -> Result<i64> {
@@ -897,7 +883,7 @@ fn encode_block_from_scatter(
                 let mut prev = scratch.slot_txs[0];
                 for &tx in &scratch.slot_txs[1..split] {
                     debug_assert!(tx > prev);
-                    put_uvarint(u64::from(tx - prev), &mut scratch.extra);
+                    varint::push_u64(u64::from(tx - prev), &mut scratch.extra);
                     prev = tx;
                 }
             }
@@ -1019,7 +1005,7 @@ fn encode_whale_overflow(txs: &[u32], raw_chunk: &mut Vec<u8>) -> Vec<u8> {
         let mut prev = first;
         for &tx in &chunk[1..] {
             debug_assert!(tx > prev);
-            put_uvarint(u64::from(tx - prev), raw_chunk);
+            varint::push_u64(u64::from(tx - prev), raw_chunk);
             prev = tx;
         }
         let comp = lz4_flex::block::compress_prepend_size(raw_chunk);
@@ -1071,109 +1057,4 @@ fn decode_overflow_chunk(first_tx: u32, compressed: &[u8]) -> Result<Vec<u32>> {
         txs.push(prev);
     }
     Ok(txs)
-}
-
-#[cfg(test)]
-mod tests {
-    use super::*;
-
-    #[test]
-    fn encode_decode_block_inline_empty_whale_and_nonmonotonic() {
-        let frozen_end = 1_000_000u32;
-        let block_len = 512usize;
-        let mut txs: Vec<AtomicU32> = Vec::new();
-        let mut cursors: Vec<AtomicU32> = Vec::with_capacity(block_len);
-        let mut expected: Vec<Vec<u32>> = vec![Vec::new(); block_len];
-        let mut expected_live: Vec<(u32, u32)> = Vec::new();
-        let mut expected_whale: Vec<u32> = Vec::new();
-
-        for (slot, exp) in expected.iter_mut().enumerate().take(block_len) {
-            let addr = slot as u32;
-            if slot % 17 == 0 {
-                // Empty in frozen (only live tx >= frozen_end, duplicated to verify dedup).
-                let live_tx = frozen_end + addr;
-                txs.push(AtomicU32::new(live_tx));
-                txs.push(AtomicU32::new(live_tx));
-                expected_live.push((addr, live_tx));
-            } else if slot == 42 {
-                // Whale (> 254 frozen txs) -> routed to chunked LZ4 overflow record.
-                for k in (0..300u32).rev() {
-                    let t = 1000 + k * 7;
-                    txs.push(AtomicU32::new(t));
-                    expected_whale.push(t);
-                }
-                expected_whale.sort_unstable();
-                txs.push(AtomicU32::new(frozen_end + 5));
-                expected_live.push((addr, frozen_end + 5));
-            } else if slot == 43 {
-                // High-count inline address (200 frozen txs, <= 254).
-                for k in (0..200u32).rev() {
-                    let t = 500 + k * 11;
-                    txs.push(AtomicU32::new(t));
-                    exp.push(t);
-                }
-                exp.sort_unstable();
-            } else if slot == 200 {
-                // Deliberate non-monotonic t_0 jump backwards to exercise signed zigzag delta.
-                let list = vec![50u32, 75, 500_000];
-                for &t in list.iter().rev() {
-                    txs.push(AtomicU32::new(t));
-                }
-                *exp = list;
-            } else {
-                let count = 1 + (slot % 7);
-                let mut t = addr * 3 + 10;
-                for k in 0..count {
-                    t += (k as u32) * 19 + 1;
-                    txs.push(AtomicU32::new(t));
-                    exp.push(t);
-                }
-                // Add a live tx too to confirm cutoff at frozen_end.
-                txs.push(AtomicU32::new(frozen_end + 10));
-                expected_live.push((addr, frozen_end + 10));
-            }
-            cursors.push(AtomicU32::new(txs.len() as u32));
-        }
-
-        let scatter = Scatter {
-            ends: &cursors,
-            txs: &txs,
-        };
-        let mut scratch = BlockScratch::new();
-        let mut chunk = EncodedChunk {
-            bytes: Vec::new(),
-            block_lens: Vec::new(),
-            whales: Vec::new(),
-            live_entries: Vec::new(),
-        };
-        encode_block_from_scatter(
-            0,
-            0,
-            block_len,
-            scatter,
-            frozen_end,
-            &mut scratch,
-            &mut chunk,
-        );
-
-        for (slot, exp) in expected.iter().enumerate().take(block_len) {
-            if slot == 42 {
-                assert_eq!(scratch.raw[slot], OVERFLOW_MARKER);
-            } else {
-                let got = decode_slot(&scratch.raw, block_len, slot).unwrap();
-                assert_eq!(&got, exp, "mismatch at slot {slot}");
-            }
-        }
-        assert_eq!(chunk.live_entries, expected_live);
-        assert_eq!(chunk.whales.len(), 1);
-        assert_eq!(chunk.whales[0].0, 42);
-        let record = &chunk.whales[0].1;
-        let num_chunks = u32::from_le_bytes(record[0..4].try_into().unwrap()) as usize;
-        assert_eq!(num_chunks, 1);
-        let first_tx = u32::from_le_bytes(record[4..8].try_into().unwrap());
-        let off0 = u32::from_le_bytes(record[8..12].try_into().unwrap()) as usize;
-        let off1 = u32::from_le_bytes(record[12..16].try_into().unwrap()) as usize;
-        let decoded_whale = decode_overflow_chunk(first_tx, &record[off0..off1]).unwrap();
-        assert_eq!(decoded_whale, expected_whale);
-    }
 }

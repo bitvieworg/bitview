@@ -44,6 +44,6 @@ pub use {
     builder::Builder as DatabaseBuilder,
     database::Database,
     error::{Error, Result},
-    keyspace::{Ingestion, Keyspace, ReadView, options::CreateOptions as KeyspaceCreateOptions},
-    lsm_tree::{FORMAT_VERSION, RecordBytes, set_nocache},
+    keyspace::{Ingestion, Keyspace, ReadView},
+    lsm_tree::{Config as KeyspaceConfig, FORMAT_VERSION, RecordBytes, set_nocache},
 };

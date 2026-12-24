@@ -4,7 +4,7 @@ use crate::compression_intermediates::Bid;
 use crate::constants::Bitlen;
 use crate::data_types::{Latent, LatentPriv, Number, NumberPriv};
 use crate::dyn_slices::DynLatentSlice;
-use crate::errors::{PcoError, PcoResult};
+use crate::errors::PcoResult;
 use crate::metadata::Mode;
 use crate::mode::{classic, int_mult};
 use crate::{ChunkConfig, ModeSpec};
@@ -34,11 +34,6 @@ pub fn choose_mode_bids<T: Number>(nums: &[T], config: &ChunkConfig) -> PcoResul
       None => vec![classic_bid()],
     },
     ModeSpec::Classic => vec![classic_bid()],
-    ModeSpec::TryFloatMult(_) | ModeSpec::TryFloatQuant(_) => {
-      return Err(PcoError::invalid_argument(
-        "unable to use float mode for ints",
-      ))
-    }
     ModeSpec::TryIntMult(base_u64) => vec![int_mult_bid(T::L::from_u64(base_u64))],
   };
 

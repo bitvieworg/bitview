@@ -26,13 +26,6 @@ impl Config {
     }
 
     const fn default_open_file_limit() -> usize {
-        #[cfg(target_os = "macos")]
-        return 150;
-
-        #[cfg(target_os = "windows")]
-        return 400;
-
-        #[cfg(not(any(target_os = "macos", target_os = "windows")))]
-        return 900;
+        if cfg!(target_os = "macos") { 150 } else { 900 }
     }
 }

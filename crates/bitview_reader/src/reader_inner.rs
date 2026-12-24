@@ -13,9 +13,10 @@ use crate::XORBytes;
 /// sized from `RLIMIT_NOFILE / 2` so a file stays open until one a multiple of `blk_slots` away
 /// is read, and a miss replaces one slot. Bounds the descriptors kept, not handles still owned by
 /// active readers.
-const MIN_BLK_SLOTS: usize = 1024;
 #[cfg(unix)]
 const MAX_BLK_SLOTS: usize = 8192;
+/// Without a limit to size them from.
+const DEFAULT_BLK_SLOTS: usize = 1024;
 
 fn default_blk_slots() -> usize {
     #[cfg(unix)]
@@ -31,10 +32,10 @@ fn default_blk_slots() -> usize {
             }
             return usize::try_from(limit.rlim_cur / 2)
                 .unwrap_or(MAX_BLK_SLOTS)
-                .clamp(MIN_BLK_SLOTS, MAX_BLK_SLOTS);
+                .clamp(1, MAX_BLK_SLOTS);
         }
     }
-    MIN_BLK_SLOTS
+    DEFAULT_BLK_SLOTS
 }
 
 /// An open blk file and its index.

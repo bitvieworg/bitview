@@ -1,151 +1,139 @@
+use std::ops::Range;
+
 use bitview_primitives::CentsCompact;
 use bitview_primitives::Cents;
 
 use super::BucketedPrice;
 
+/// Origins under one leaf: read one by one at a run's two ends, so the tree is this much smaller.
+const GROUP: usize = 16;
+
+/// A lowest and highest price, as `CentsCompact`'s.
+type Extremes = (u32, u32);
+
+/// No price: the lowest's past any (`CentsCompact`'s NaN, never an origin's), the highest's under any.
+const NONE: Extremes = (u32::MAX, 0);
+
 /// The lowest and highest price among the origin heights still holding coins, over any run of
-/// heights (prices over `CentsCompact`'s ceiling, $42,949,672.94, held there, as the index's are). A coin's cost basis is its origin block's price and an age cohort is one run of
+/// heights (prices over `CentsCompact`'s ceiling, $42,949,672.94, held there, as the index's are).
+/// A coin's cost basis is its origin block's price and an age cohort is one run of
 /// origin heights (its youngest or its oldest), so a run's extremes are a cohort's, exactly. An
 /// origin empties once at most (coins are created only at their own height): its updates over
 /// all history are as many as the heights.
+///
+/// A segment tree over groups of [`GROUP`] origins: its leaves from `groups`, each node over its
+/// two children. What each origin holds (`sats`) and its price stay the caller's.
 #[derive(Default)]
 pub struct HeldExtremes {
-    tree: MinMaxTree,
+    nodes: Vec<Extremes>,
+    groups: usize,
 }
 
 impl HeldExtremes {
     /// Room for `len` origins, those held kept.
     pub(crate) fn reserve(&mut self, len: usize) {
-        self.tree.reserve(len);
+        let groups = len.div_ceil(GROUP);
+        if groups <= self.groups {
+            return;
+        }
+        let groups = groups.next_power_of_two();
+        let mut nodes = vec![NONE; 2 * groups];
+        nodes[groups..groups + self.groups].copy_from_slice(&self.nodes[self.groups..]);
+        *self = Self { nodes, groups };
+        self.build();
     }
 
     /// Every origin of `sats` holding coins, at its price.
     pub(crate) fn restore(&mut self, sats: &[u64], prices: &[BucketedPrice]) {
-        self.tree.reset();
-        for (h, &sats) in sats.iter().enumerate() {
-            if sats != 0 {
-                self.tree.set_leaf(h, u32::from(prices[h].price()));
-            }
+        self.nodes.fill(NONE);
+        for group in 0..sats.len().div_ceil(GROUP) {
+            self.nodes[self.groups + group] = read_group(group, sats, prices);
         }
-        self.tree.build();
+        self.build();
     }
 
-    pub(crate) fn insert(&mut self, origin: usize, price: BucketedPrice) {
-        self.tree.set(origin, u32::from(price.price()));
-    }
-
-    pub(crate) fn remove(&mut self, origin: usize) {
-        if self.tree.holds(origin) {
-            self.tree.clear(origin);
+    /// Takes in that `origin` began or stopped holding coins, as `sats` now says.
+    pub(crate) fn update(&mut self, origin: usize, sats: &[u64], prices: &[BucketedPrice]) {
+        let group = origin / GROUP;
+        let mut node = self.groups + group;
+        let mut now = read_group(group, sats, prices);
+        while self.nodes[node] != now {
+            self.nodes[node] = now;
+            node /= 2;
+            if node == 0 {
+                break;
+            }
+            now = self.children(node);
         }
     }
 
     /// The lowest and highest price of the origins held in `from..to`; NaN both where none is.
-    pub fn range(&self, from: usize, to: usize) -> (Cents, Cents) {
-        let cents = |value: u32| Cents::from(CentsCompact::from(value));
-        match self.tree.range(from, to) {
-            Some((low, high)) => (cents(low), cents(high)),
-            None => (Cents::NAN, Cents::NAN),
-        }
-    }
-}
-
-/// The lowest and highest value over any run of positions, each position a value or none: a
-/// segment tree, its leaves from `size`, each node over its two children.
-#[derive(Default)]
-struct MinMaxTree {
-    /// A node's lowest (`u32::MAX` where none) and highest (`0` where none: the lowest tells), as `CentsCompact`'s.
-    low: Vec<u32>,
-    high: Vec<u32>,
-    size: usize,
-}
-
-impl MinMaxTree {
-    /// None held: the lowest's past any price (`CentsCompact`'s NaN, never an origin's), the highest's under any.
-    const NONE: (u32, u32) = (u32::MAX, 0);
-
-    fn reserve(&mut self, len: usize) {
-        if len <= self.size {
-            return;
-        }
-        let size = len.next_power_of_two();
-        let mut grown = Self {
-            low: vec![Self::NONE.0; 2 * size],
-            high: vec![Self::NONE.1; 2 * size],
-            size,
+    pub(crate) fn range(
+        &self,
+        from: usize,
+        to: usize,
+        sats: &[u64],
+        prices: &[BucketedPrice],
+    ) -> (Cents, Cents) {
+        let (first, last) = (from.div_ceil(GROUP), to / GROUP);
+        let found = if first >= last {
+            read(from..to, sats, prices)
+        } else {
+            let mut found = merge(
+                read(from..first * GROUP, sats, prices),
+                read(last * GROUP..to, sats, prices),
+            );
+            let (mut l, mut r) = (first + self.groups, last + self.groups);
+            while l < r {
+                if l & 1 == 1 {
+                    found = merge(found, self.nodes[l]);
+                    l += 1;
+                }
+                if r & 1 == 1 {
+                    r -= 1;
+                    found = merge(found, self.nodes[r]);
+                }
+                (l, r) = (l / 2, r / 2);
+            }
+            found
         };
-        grown.low[size..size + self.size].copy_from_slice(&self.low[self.size..]);
-        grown.high[size..size + self.size].copy_from_slice(&self.high[self.size..]);
-        grown.build();
-        *self = grown;
-    }
-
-    fn reset(&mut self) {
-        self.low.fill(Self::NONE.0);
-        self.high.fill(Self::NONE.1);
-    }
-
-    /// A leaf alone: [`Self::build`] after a batch.
-    fn set_leaf(&mut self, at: usize, value: u32) {
-        debug_assert!(at < self.size, "position {at} past the reserved room");
-        debug_assert!(value != Self::NONE.0, "a value can't be the lowest's none");
-        (self.low[self.size + at], self.high[self.size + at]) = (value, value);
+        if found == NONE {
+            return (Cents::NAN, Cents::NAN);
+        }
+        let cents = |value: u32| Cents::from(CentsCompact::from(value));
+        (cents(found.0), cents(found.1))
     }
 
     fn build(&mut self) {
-        for node in (1..self.size).rev() {
-            self.pull(node);
-        }
-    }
-
-    fn set(&mut self, at: usize, value: u32) {
-        self.set_leaf(at, value);
-        self.pull_up(at);
-    }
-
-    fn clear(&mut self, at: usize) {
-        (self.low[self.size + at], self.high[self.size + at]) = Self::NONE;
-        self.pull_up(at);
-    }
-
-    fn holds(&self, at: usize) -> bool {
-        self.low[self.size + at] != Self::NONE.0
-    }
-
-    fn pull_up(&mut self, at: usize) {
-        let mut node = (self.size + at) / 2;
-        while node > 0 {
-            let before = (self.low[node], self.high[node]);
-            self.pull(node);
-            if before == (self.low[node], self.high[node]) {
-                break;
-            }
-            node /= 2;
+        for node in (1..self.groups).rev() {
+            self.nodes[node] = self.children(node);
         }
     }
 
     #[inline]
-    fn pull(&mut self, node: usize) {
-        self.low[node] = self.low[2 * node].min(self.low[2 * node + 1]);
-        self.high[node] = self.high[2 * node].max(self.high[2 * node + 1]);
+    fn children(&self, node: usize) -> Extremes {
+        merge(self.nodes[2 * node], self.nodes[2 * node + 1])
     }
+}
 
-    /// The lowest and highest over `from..to`, none where it holds none.
-    fn range(&self, from: usize, to: usize) -> Option<(u32, u32)> {
-        debug_assert!(from <= to && to <= self.size);
-        let (mut low, mut high) = Self::NONE;
-        let (mut l, mut r) = (from + self.size, to + self.size);
-        while l < r {
-            if l & 1 == 1 {
-                (low, high) = (low.min(self.low[l]), high.max(self.high[l]));
-                l += 1;
-            }
-            if r & 1 == 1 {
-                r -= 1;
-                (low, high) = (low.min(self.low[r]), high.max(self.high[r]));
-            }
-            (l, r) = (l / 2, r / 2);
-        }
-        (low != Self::NONE.0).then_some((low, high))
-    }
+fn read_group(group: usize, sats: &[u64], prices: &[BucketedPrice]) -> Extremes {
+    let from = group * GROUP;
+    read(from..sats.len().min(from + GROUP), sats, prices)
+}
+
+/// The extremes of a run's origins holding coins, one by one.
+fn read(run: Range<usize>, sats: &[u64], prices: &[BucketedPrice]) -> Extremes {
+    sats[run.clone()]
+        .iter()
+        .zip(&prices[run])
+        .filter(|&(&sats, _)| sats != 0)
+        .fold(NONE, |found, (_, price)| {
+            let price = u32::from(price.price());
+            merge(found, (price, price))
+        })
+}
+
+#[inline]
+fn merge(a: Extremes, b: Extremes) -> Extremes {
+    (a.0.min(b.0), a.1.max(b.1))
 }

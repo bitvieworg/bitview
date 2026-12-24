@@ -32,7 +32,6 @@ impl<K: Debug> Debug for InternalKey<K> {
             self.seqno,
             match self.value_type {
                 ValueType::Value => "V",
-                ValueType::Tombstone => "T",
                 ValueType::WeakTombstone => "W",
                 ValueType::ValueOverWeakTombstone => "P",
             },

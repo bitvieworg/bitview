@@ -1,7 +1,5 @@
 use std::io::Write;
 
-use better_io::BetterBufRead;
-
 use crate::bit_reader::BitReaderBuilder;
 use crate::bit_writer::BitWriter;
 use crate::constants::{DeltaLookback, OVERSHOOT_PADDING};
@@ -9,7 +7,6 @@ use crate::data_types::LatentType;
 use crate::errors::{PcoError, PcoResult};
 use crate::metadata::chunk_latent_var::ChunkLatentVarMeta;
 use crate::metadata::delta_encoding::DeltaEncoding;
-use crate::metadata::format_version::FormatVersion;
 use crate::metadata::per_latent_var::PerLatentVar;
 use crate::metadata::Mode;
 
@@ -89,20 +86,19 @@ impl ChunkMeta {
     bit_size.div_ceil(8)
   }
 
-  pub(crate) fn read_from<R: BetterBufRead>(
-    src: R,
-    version: &FormatVersion,
+  pub(crate) fn read_from(
+    src: &[u8],
     latent_type: LatentType,
-  ) -> PcoResult<(Self, R)> {
+  ) -> PcoResult<(Self, &[u8])> {
     let mut reader_builder = BitReaderBuilder::new(src);
-    let mode = Mode::read_from(&mut reader_builder, version, latent_type)?;
+    let mode = Mode::read_from(&mut reader_builder, latent_type)?;
     let delta_encoding = reader_builder.with_reader(
       DeltaEncoding::MAX_BIT_SIZE.div_ceil(8) + OVERSHOOT_PADDING,
-      |reader| unsafe { DeltaEncoding::read_from(reader, version) },
+      |reader| unsafe { DeltaEncoding::read_from(reader) },
     )?;
 
     let delta = if let Some(delta_latent_type) = delta_encoding.latent_type() {
-      Some(ChunkLatentVarMeta::read_from::<R>(
+      Some(ChunkLatentVarMeta::read_from(
         &mut reader_builder,
         delta_latent_type,
       )?)
@@ -110,10 +106,10 @@ impl ChunkMeta {
       None
     };
 
-    let primary = ChunkLatentVarMeta::read_from::<R>(&mut reader_builder, latent_type)?;
+    let primary = ChunkLatentVarMeta::read_from(&mut reader_builder, latent_type)?;
 
     let secondary = if let Some(secondary_latent_type) = mode.secondary_latent_type(latent_type) {
-      Some(ChunkLatentVarMeta::read_from::<R>(
+      Some(ChunkLatentVarMeta::read_from(
         &mut reader_builder,
         secondary_latent_type,
       )?)

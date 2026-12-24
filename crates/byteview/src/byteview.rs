@@ -19,11 +19,7 @@ mod builder;
 
 pub use builder::Builder;
 
-#[cfg(target_pointer_width = "64")]
 const INLINE_SIZE: usize = 12;
-
-#[cfg(target_pointer_width = "32")]
-const INLINE_SIZE: usize = 8;
 
 #[repr(C)]
 struct HeapAllocationHeader {

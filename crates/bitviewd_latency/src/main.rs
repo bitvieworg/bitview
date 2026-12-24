@@ -1,8 +1,12 @@
 use std::{
-    env, error::Error, io::Write, path::PathBuf, process::ExitCode, result::Result as StdResult,
+    env,
+    error::Error,
+    fs::{self, OpenOptions},
+    io::{self, Write},
+    path::PathBuf,
+    process::{self, ExitCode},
+    result::Result as StdResult,
 };
-
-use tempfile::NamedTempFile;
 
 mod analysis;
 mod group;
@@ -24,9 +28,25 @@ fn run() -> Result<()> {
     let path = dir.join("latency.md");
     // Replace the report without following an existing symlink or truncating a
     // hard-linked source file. A failed write leaves the previous report intact.
-    let mut output = NamedTempFile::new_in(&dir)?;
-    output.write_all(report.as_bytes())?;
-    output.persist(&path)?;
+    let mut attempt = 0u32;
+    let (tmp, mut output) = loop {
+        let candidate = dir.join(format!(".latency.md.tmp.{}-{attempt}", process::id()));
+        match OpenOptions::new()
+            .write(true)
+            .create_new(true)
+            .open(&candidate)
+        {
+            Ok(file) => break (candidate, file),
+            Err(err) if err.kind() == io::ErrorKind::AlreadyExists => attempt += 1,
+            Err(err) => return Err(err.into()),
+        }
+    };
+    let write_res = output.write_all(report.as_bytes());
+    drop(output);
+    if let Err(err) = write_res.and_then(|()| fs::rename(&tmp, &path)) {
+        let _ = fs::remove_file(&tmp);
+        return Err(err.into());
+    }
     println!("Report written to {}", path.display());
     Ok(())
 }
