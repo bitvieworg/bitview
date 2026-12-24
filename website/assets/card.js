@@ -111,7 +111,7 @@ export async function finish(recipe, markup) {
   const mark = await drawMark(/** @type {CanvasRenderingContext2D} */ (canvas.getContext("2d")), RECIPE.density, stamped ? today() : undefined);
   /** @type {(e: Element) => string} */
   const name = (e) => e.id ? "#" + e.id : e.tagName.toLowerCase() + (e.classList.length ? "." + [...e.classList].join(".") : "") + (e.parentElement && !e.id ? " in " + name(e.parentElement) : "");
-  const named = new RegExp("\\b" + /** @type {any} */ (RegExp).escape(title) + "\\b", "i"), /** @type {string[]} */ broken = [];
+  const named = new RegExp("(?<!\\w)" + /** @type {any} */ (RegExp).escape(title) + "(?!\\w)", "i"), /** @type {string[]} */ broken = [];
   let titled = false;
   // (Seen: its box cut by every box above it that clips; clipped to nothing, as our visually hidden words are, unseen.)
   /** @type {(e: Element, rect: DOMRect) => { left: number, top: number, right: number, bottom: number, width: number, height: number } | null} */
