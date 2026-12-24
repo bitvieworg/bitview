@@ -1,3 +1,4 @@
+mod also;
 mod compute;
 mod concentration;
 mod dependencies;
@@ -56,7 +57,7 @@ fn aliases(pools: &BySlug) -> Vec<SeriesAlias> {
 }
 
 #[derive(Traversable, Plugin)]
-#[plugin(storage = STORAGE, sheet = Mining, group = Pools, aliases = aliases(&self.by_slug))]
+#[plugin(storage = STORAGE, sheet = Mining, group = Pools, aliases = aliases(&self.by_slug), also = also::ALSO)]
 pub struct Vecs<M: StorageMode = Rw> {
     #[traversable(skip)]
     db: Database,
@@ -75,7 +76,7 @@ pub struct Vecs<M: StorageMode = Rw> {
     pub by_slug: BySlug,
     /// What the largest pools of each day found, ranked by that day's blocks: how concentrated
     /// mining is. Divided by the day's blocks, counts like these make what is called a mining
-    /// centralization index. The hashrate distribution, each pool's own share, is in the `pool_<name>_block_share_1m` series.
+    /// centralization index.
     #[traversable(lead = "The largest pools together: how many of a day's blocks they found.")]
     concentration: Concentration<M>,
     /// The same, with AntPool and the pools sharing its block templates counted as one:

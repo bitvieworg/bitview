@@ -6,7 +6,7 @@ use std::{
 };
 
 use bitview_query::Query;
-use bitview_api::{PageSize, SearchQuery, SeriesInfo, SeriesListQuery};
+use bitview_api::{PageSize, SeriesInfo, SeriesListQuery};
 use bitview_primitives::TagHasher;
 use serde_json::to_vec;
 use tokio::sync::Semaphore;
@@ -21,7 +21,6 @@ pub struct SeriesBodies {
     pub sheets: BTreeMap<String, PreparedJson>,
     pub indexes: PreparedJson,
     pub list: Etag,
-    pub search: Etag,
     pub info: Etag,
     pub search_query: Arc<Semaphore>,
     pub data_query: Arc<Semaphore>,
@@ -37,7 +36,6 @@ impl SeriesBodies {
     pub fn new(query: &Query) -> Self {
         let query_capacity = available_parallelism().map_or(1, |count| count.get());
         let catalog = PreparedJson::new(query.series_catalog());
-        let search = search_tag(catalog.bytes(), query.registry().search_names());
         Self {
             catalog,
             count: PreparedJson::new(query.series_count()),
@@ -47,7 +45,6 @@ impl SeriesBodies {
                 .collect(),
             indexes: PreparedJson::new(query.indexes()),
             list: list_tag(query.registry().series_names()),
-            search,
             info: info_tag(query.registry().series_names().iter().map(|&name| {
                 (
                     name,
@@ -81,21 +78,8 @@ fn list_tag(names: &[&str]) -> Etag {
     format!(
         "list-{}-{}-{:x}",
         *SeriesListQuery::DEFAULT_PER_PAGE,
-        PageSize::MAX,
+        <PageSize>::MAX,
         hasher.finish(),
-    )
-    .into()
-}
-
-/// URI-scoped search revision.
-fn search_tag(catalog: &[u8], names: &[&str]) -> Etag {
-    let mut hasher = TagHasher::default();
-    catalog.hash(&mut hasher);
-    names.hash(&mut hasher);
-    format!(
-        "search-{}-{:x}",
-        *SearchQuery::DEFAULT_LIMIT,
-        hasher.finish()
     )
     .into()
 }

@@ -1,0 +1,22 @@
+/// What people call its series or ask of them (see [`Plugin::also`](bitview_plugin::Plugin::also)).
+pub const ALSO: &[(&str, &str)] = &[
+    ("subsidy", "This is the new bitcoin in the block reward: how many bitcoins are mined, generated or released with each block. Each halving cuts it in half."),
+    ("subsidy_sum_24h", "This is the daily issuance: how many new bitcoins are created, minted or mined per day."),
+    ("subsidy_cumulative", "This running total says how many bitcoins were mined since the first day.\n\nThe chart says how many were mined by any date, such as the end of the first year."),
+    ("coinbase", "This is the whole reward for mining a block: what a miner gets or earns for one, and how much a block is worth in bitcoin."),
+    ("coinbase_usd", "This is how much a block is worth in dollars to the miner who finds it."),
+    ("coinbase_sum_24h", "This is what all miners together make per day."),
+    ("coinbase_sum_24h_usd", "This is what all miners together make per day in dollars: how much money bitcoin mining makes, their daily income or earnings before costs.\n\nIt isn't their profit."),
+    ("hashrate", "This is the network's total mining power, or strength: the more there is, the more secure the network, as an attack takes more. It is often given in exahashes per second (EH/s)."),
+    ("hash_price", "It is what a miner earns for each petahash (PH/s) in a day; divide by a thousand for a terahash. It is the usual measure of mining profitability."),
+    ("fees", "These are the miners' fees, or block fees: what all the transactions of a block pay, its total fees."),
+    ("fees_sum_24h", "These are the total fees of a day: how much everyone together spends on them, all paid to miners."),
+    ("fee_share_24h", "It says how much of the block reward, or of miners' income, comes from fees."),
+    ("stock_to_flow", "It is a measure of how scarce bitcoin is, its scarcity."),
+    ("hashrate_sma_1m", "With the 2-month average, it makes the Hash Ribbons, which some call the difficulty ribbon, though that one is drawn from averages of the difficulty."),
+    ("puell_multiple", "It shows whether miners earn a lot or a little against their usual year: high near past tops, low when miners are under stress."),
+    ("stock_to_flow_price", "It is PlanB's prediction of what bitcoin's scarcity would make it worth."),
+    ("hashrate_drawdown", "It shows how much computing power miners have switched off since the peak."),
+    ("hash_value", "It is counted in bitcoin, so a price change doesn't move it."),
+    ("unclaimed_rewards", "It is bitcoin that miners left behind by mistake, and that will never exist."),
+];

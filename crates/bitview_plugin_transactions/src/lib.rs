@@ -1,5 +1,6 @@
 #![allow(clippy::type_complexity)]
 
+mod also;
 mod compute;
 mod counts;
 mod dependencies;
@@ -41,7 +42,7 @@ const STORAGE: PluginStorage = PluginStorage::new(PluginId::new("transactions"),
 pub const ID: PluginId = STORAGE.id();
 
 #[derive(Traversable, Plugin)]
-#[plugin(storage = STORAGE, sheet = Transactions, aliases = fees::aliases(), retired = distribution::retired())]
+#[plugin(storage = STORAGE, sheet = Transactions, aliases = fees::aliases(), retired = distribution::retired(), also = also::ALSO)]
 pub struct Vecs<M: StorageMode = Rw> {
     #[traversable(skip)]
     db: Database,

@@ -11,9 +11,9 @@ use std::{
 };
 
 use axum::http::StatusCode;
-use bitview_primitives::{Date, Index};
+use bitview_primitives::{Date, Height, Index};
 use bitview_query::{ADDRESS_HISTORY_ROWS, Figure, Formula, grouped, row_key, row_key_name};
-use bitview_api::RangeIndex;
+use bitview_api::{Match, RangeIndex, SearchLatest, UnfinishedRow};
 use bitview_primitives::{Timestamp, chain};
 use futures_util::future::try_join_all;
 use indexmap::IndexMap;
@@ -234,8 +234,10 @@ pub static TOOLS: [Tool; 11] = [
         title: "Search Bitview",
         description: "Bitcoin: Find on-chain metrics by plain words (MVRV, realized price, supply held by long-term \
                       holders, hashrate, fees), or a block, transaction, address or mining pool by its height, hash, \
-                      txid, address or name. Each result has an id, a title (a series' id, value type and meaning) \
-                      and a bitview.space `url` to cite. Pass a series id to `get_series`, or any id to `fetch`.",
+                      txid, address or name. Each result has an id, a title (a series' id and meaning) and \
+                      a bitview.space `url` to cite; a series also has its latest `value` with its `unit`, as of the \
+                      block at `height`, and says in `match` whether its name or one sentence about it says every \
+                      word asked (`full`) or it is only the `closest` there is. Pass a series id to `get_series`, or any id to `fetch`.",
         arguments: &[&[
             optional(
                 "query",
@@ -497,7 +499,7 @@ const SEARCH_IDS: [(&str, &str); 5] =
     [("series", "series"), ("block", "block"), ("tx", "txid"), ("address", "address"), ("pool", "pool")];
 /// The series a word search returns, unless `limit` says otherwise.
 const SERIES_RESULTS: usize = 8;
-/// The most series a word search returns: each result costs a series info read.
+/// The most series a word search returns: `search_series_latest`'s own top, as each result is a read.
 const MAX_SERIES_RESULTS: usize = 50;
 /// The most of a caller's value an error repeats.
 const MAX_ECHO_CHARS: usize = 160;
@@ -1072,41 +1074,62 @@ impl AsOf {
     }
 }
 
-/// `{results: [{id, title, url}]}`: the block, transaction, address or pool `query` names, else the series its words
+/// `{results: [{id, title, url}]}`, a series' with its value: the block, transaction, address or pool `query` names, else the series its words
 /// find.
 async fn search(state: &Call<'_>, query: &str, limit: usize) -> Result<String, Failure> {
     if let Some(result) = on_chain(state, query).await? {
         return Ok(json!({ "results": [result] }).to_string());
     }
-    let (_, ids) = state
-        .read("search_series", &object([("q", query.into()), ("limit", limit.into())]))
+    let (_, got) = state
+        .reply("search_series_latest", &object([("q", query.into()), ("limit", limit.into())]))
         .await?;
-    let ids = ids
-        .as_array()
-        .map(Vec::as_slice)
-        .unwrap_or_default()
+    // As written, so every digit stays.
+    let found = serde_json::from_slice::<SearchLatest<&RawValue>>(&got.body).map_err(invalid_json)?;
+    let results = found
+        .series
         .iter()
-        .filter_map(Value::as_str)
-        .collect::<Vec<_>>();
-    let infos = try_join_all(ids.iter().map(|&id| async move {
-        let (_, info) = state.read("get_series_info", &object([("series", id.into())])).await?;
-        Ok::<_, Failure>(info)
-    }))
-    .await?;
-    let results = ids
-        .iter()
-        .zip(infos)
-        .map(|(id, info)| {
-            let kind = info["type"].as_str().unwrap_or("");
-            let description = info["description"].as_str().unwrap_or("");
-            json!({
-                "id": format!("series:{id}"),
-                "title": series_title(id, kind, description),
-                "url": chart_url(&state.site_url, &[(*id).to_owned()]),
-            })
+        .map(|series| Found {
+            id: format!("series:{}", series.id),
+            title: series_title(&series.id, series.summary.as_deref().unwrap_or("")),
+            matched: series.matched,
+            met: series.met,
+            url: chart_url(&state.site_url, &[series.id.to_string()]),
+            value: series.value,
+            unit: series.unit.as_deref(),
+            index: series.index,
+            row: &series.row,
+            unfinished: series.unfinished.as_ref(),
         })
-        .collect::<Vec<_>>();
-    Ok(json!({ "results": results }).to_string())
+        .collect();
+    let searched_for = found.searched_for.as_deref();
+    let answer = FoundSeries { results, searched_for, height: found.height, time: &found.time };
+    Ok(serde_json::to_string(&answer).expect("JSON serializes"))
+}
+
+/// The series `search` finds, every value as of the block at `height`.
+#[derive(Serialize)]
+struct FoundSeries<'a> {
+    results: Vec<Found<'a>>,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    searched_for: Option<&'a str>,
+    height: Height,
+    time: &'a str,
+}
+
+#[derive(Serialize)]
+struct Found<'a> {
+    id: String,
+    title: String,
+    #[serde(rename = "match")]
+    matched: Match,
+    met: f32,
+    url: String,
+    value: &'a RawValue,
+    unit: Option<&'a str>,
+    index: Index,
+    row: &'a Value,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    unfinished: Option<&'a UnfinishedRow>,
 }
 
 /// The search result for the block (by height or hash), transaction, mining pool (by slug or name) or address
@@ -1224,7 +1247,7 @@ async fn fetch(state: &Call<'_>, id: &str) -> Result<String, Failure> {
                 ),
             };
             let text = format!("{}\n\nAccumulation: {accumulation}", text.trim_end());
-            let title = series_title(key, kind, description);
+            let title = series_title(key, description.split("\n\n").next().unwrap_or(""));
             (title, text, chart_url(site, &[key.to_owned()]), metadata, cite)
         }
         "block" => {
@@ -1867,11 +1890,10 @@ fn clipped(value: &str) -> String {
     }
 }
 
-/// A series' id, value type and its description's first paragraph: what the number is, then whose
+/// A series' id and its description's first paragraph: what the number is, then whose
 /// (a group of coins, a pool), which one sentence alone can leave out.
-fn series_title(id: &str, kind: &str, description: &str) -> String {
-    let gist = description.split("\n\n").next().unwrap_or("");
-    format!("{id} ({kind}): {gist}")
+fn series_title(id: &str, summary: &str) -> String {
+    format!("{id}: {summary}")
 }
 
 /// How often an answer's reads are made again for blocks that came in between: with one every ten minutes, the second time

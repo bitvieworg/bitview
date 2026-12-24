@@ -1,3 +1,4 @@
+mod also;
 mod batch;
 mod breakdown;
 mod by_kind;
@@ -43,7 +44,7 @@ fn aliases(vecs: &impl Traversable) -> Vec<SeriesAlias> {
 }
 
 #[derive(Traversable, Plugin)]
-#[plugin(storage = STORAGE, sheet = Transactions, group = ChainData, aliases = aliases(self))]
+#[plugin(storage = STORAGE, sheet = Transactions, group = ChainData, aliases = aliases(self), also = also::ALSO)]
 pub struct Vecs<M: StorageMode = Rw> {
     #[traversable(skip)]
     db: Database,

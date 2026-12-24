@@ -37,10 +37,7 @@ pub struct Vecs<M: StorageMode = Rw> {
     /// sorted, min the first, max the last and percentile `p` at
     /// `sorted[max(0, floor(n * p) - 1)]`. Without such a transaction, they are
     /// zero, but a period's min and max null.
-    #[traversable(
-        lead = "Fee for one transaction: what a transaction paid miners in all.",
-        also("tx_fee_max", "The highest fee ever paid is the highest of these values.")
-    )]
+    #[traversable(lead = "Fee for one transaction: what a transaction paid miners in all.")]
     pub fee: Fee<M>,
     /// Canonical block fee total: the sum of the block's transaction fees.
     #[traversable(hidden)]

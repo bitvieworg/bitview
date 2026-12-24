@@ -1,3 +1,4 @@
+mod also;
 mod block_rolling;
 mod compute;
 mod count;
@@ -46,7 +47,7 @@ type ExtraNonce = LazyIndexedVec<
 >;
 
 #[derive(Traversable, Plugin)]
-#[plugin(storage = STORAGE, sheet = Mining, group = Blocks, retired = interval::retired())]
+#[plugin(storage = STORAGE, sheet = Mining, group = Blocks, retired = interval::retired(), also = also::ALSO)]
 pub struct Vecs<M: StorageMode = Rw> {
     #[traversable(skip)]
     db: Database,
@@ -59,10 +60,7 @@ pub struct Vecs<M: StorageMode = Rw> {
     interval: IntervalVecs<M>,
     /// Serialized block size in bytes, including witness data: its 80-byte header,
     /// transaction-count CompactSize, and every serialized transaction.
-    #[traversable(
-        lead = leads::BLOCK_SIZE,
-        also("block_size_cumulative", "This running total is the blockchain size: how big the blockchain is, the bytes of every block so far.")
-    )]
+    #[traversable(lead = leads::BLOCK_SIZE)]
     pub size: BlockRolling<Bytes32, M>,
     /// BIP-141 block weight in weight units: non-witness bytes count as four
     /// weight units and witness bytes count as one.

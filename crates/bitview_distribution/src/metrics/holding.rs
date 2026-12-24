@@ -80,10 +80,7 @@ pub struct Supply {
     )]
     pub in_loss: Part<LazySpotValuePerBlock>,
     /// Change in the cohort's supply over a trailing window.
-    #[traversable(
-        lead = leads::SUPPLY_CHANGE,
-        also("supply_delta_1m", "Other sites call the change in a group's bitcoin over 30 days its net position change.")
-    )]
+    #[traversable(lead = leads::SUPPLY_CHANGE)]
     delta: LazyRollingDeltasAmountFromHeight<Sats, SatsSigned, PartsPerMillionSigned64>,
 }
 

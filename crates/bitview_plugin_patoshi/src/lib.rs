@@ -1,6 +1,7 @@
 //! The blocks of the Patoshi mining pattern, and the bitcoin their coinbases hold unspent and have
 //! moved: an estimate, read from the chain (`detect`).
 
+mod also;
 mod compute;
 mod detect;
 mod dependencies;
@@ -28,7 +29,7 @@ const STORAGE: PluginStorage =
 pub const ID: PluginId = STORAGE.id();
 
 #[derive(Traversable, Plugin)]
-#[plugin(storage = STORAGE, sheet = Coins, group = FirstMiner)]
+#[plugin(storage = STORAGE, sheet = Coins, group = FirstMiner, also = also::ALSO)]
 pub struct Vecs<M: StorageMode = Rw> {
     #[traversable(skip)]
     db: Database,

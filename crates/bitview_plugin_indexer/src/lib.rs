@@ -44,6 +44,7 @@ use vecs::{
 
 #[macro_use]
 mod macros;
+mod also;
 mod block_freer;
 mod confirmed;
 mod constants;
@@ -872,6 +873,10 @@ where
 
     fn place(&self) -> Vec<MetadataFragment> {
         vec![MetadataFragment::Sheet(Sheet::Transactions), MetadataFragment::Group(Group::OneByOne)]
+    }
+
+    fn also(&self) -> &'static [(&'static str, &'static str)] {
+        also::ALSO
     }
 }
 

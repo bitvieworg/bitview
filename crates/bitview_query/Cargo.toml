@@ -79,7 +79,6 @@ itoa = { workspace = true }
 jiff = { workspace = true }
 memchr = { workspace = true }
 parking_lot = { workspace = true, optional = true }
-quickmatch = { workspace = true }
 rustc-hash = { workspace = true }
 serde = { workspace = true }
 smallvec = { workspace = true, optional = true }

@@ -19,10 +19,6 @@ use crate::columns::Columns;
 pub struct CostBasis {
     /// Creation prices (spot when each output was created) of the cohort's unspent outputs,
     /// weighted by satoshis.
-    #[traversable(also(
-        "cost_basis_by_coin_p",
-        "This is one of the cost basis quantiles: a point of the cost basis distribution, also called URPD (UTXO realized price distribution). `/api/urpd/{cohort}` gives the whole distribution (add `weight=wakefulness` for awake coins, `weight=mobility` for mobile ones), and Studio draws it through time as a heatmap. Some sites' cost basis heatmap is a different picture: it files each address under its average price."
-    ))]
     pub by_coin: CostBasisByCoin,
     /// Creation prices (spot when each output was created) of the cohort's unspent outputs,
     /// weighted by each output's USD value at creation.

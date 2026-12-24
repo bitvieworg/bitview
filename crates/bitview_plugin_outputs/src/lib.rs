@@ -1,3 +1,4 @@
+mod also;
 mod by_type;
 mod compute;
 mod counts;
@@ -41,7 +42,7 @@ fn aliases(count: &impl Traversable) -> Vec<SeriesAlias> {
 }
 
 #[derive(Traversable, Plugin)]
-#[plugin(storage = STORAGE, sheet = Transactions, group = Outputs, aliases = aliases(&self.non_op_return_count))]
+#[plugin(storage = STORAGE, sheet = Transactions, group = Outputs, aliases = aliases(&self.non_op_return_count), also = also::ALSO)]
 pub struct Vecs<M: StorageMode = Rw> {
     #[traversable(skip)]
     db: Database,

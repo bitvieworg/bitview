@@ -1,3 +1,4 @@
+mod also;
 mod ath;
 mod compute;
 mod dependencies;
@@ -24,7 +25,7 @@ const STORAGE: PluginStorage = PluginStorage::new(PluginId::new("market"), Versi
 pub const ID: PluginId = STORAGE.id();
 
 #[derive(Traversable, Plugin)]
-#[plugin(storage = STORAGE, sheet = Price)]
+#[plugin(storage = STORAGE, sheet = Price, also = also::ALSO)]
 pub struct Vecs<M: StorageMode = Rw> {
     #[traversable(skip)]
     db: Database,
@@ -37,10 +38,7 @@ pub struct Vecs<M: StorageMode = Rw> {
     /// it decreased. Null when that price is zero (before the first price) or
     /// the window starts at genesis.
     #[traversable(priced)]
-    #[traversable(
-        lead = "Price change: how much the price rose or fell over the period, in percent, also called its return.",
-        also("price_return_24h", "This is how far bitcoin is up or down today, counted over the last 24 hours.")
-    )]
+    #[traversable(lead = "Price change: how much the price rose or fell over the period, in percent, also called its return.")]
     #[traversable(group = Returns)]
     returns: Returns,
     #[traversable(group = Extremes)]

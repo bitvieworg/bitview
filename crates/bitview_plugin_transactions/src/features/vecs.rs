@@ -31,10 +31,7 @@ pub struct Vecs<M: StorageMode = Rw> {
     #[traversable(group = Written)]
     pub signatures: Signatures<M>,
     /// Non-coinbase transactions using SegWit serialization.
-    #[traversable(
-        lead = "SegWit transactions: ones whose signatures stand apart from the rest, where they take less room.",
-        also("segwit_tx_share", "Also called SegWit adoption.")
-    )]
+    #[traversable(lead = "SegWit transactions: ones whose signatures stand apart from the rest, where they take less room.")]
     #[traversable(group = Written)]
     pub segwit: Windowed<M>,
     /// Transactions with at least one input sequence number below `0xfffffffe`, the explicit opt-in RBF signal

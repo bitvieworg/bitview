@@ -2,6 +2,7 @@ mod activity;
 mod adjusted;
 mod age_range;
 mod aggregate;
+mod also;
 mod cap;
 mod compute;
 mod dependencies;
@@ -36,7 +37,7 @@ const STORAGE: PluginStorage = PluginStorage::new(PluginId::new("cointime"), Ver
 pub const ID: PluginId = STORAGE.id();
 
 #[derive(Traversable, Plugin)]
-#[plugin(storage = STORAGE, sheet = Holders)]
+#[plugin(storage = STORAGE, sheet = Holders, also = also::ALSO)]
 pub struct Vecs<M: StorageMode = Rw> {
     #[traversable(skip)]
     db: Database,

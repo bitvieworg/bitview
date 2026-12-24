@@ -1,4 +1,5 @@
 mod accounting_sources;
+mod also;
 mod compute;
 mod has;
 mod import;
@@ -31,7 +32,7 @@ pub const ID: PluginId = STORAGE.id();
 /// Age-derived metrics and resident state, independent of address state. Members first:
 /// each UTXO age range, halving epoch and creation year holds its own series.
 #[derive(Traversable, Plugin)]
-#[plugin(storage = STORAGE, sheet = Holders)]
+#[plugin(storage = STORAGE, sheet = Holders, also = also::ALSO)]
 pub struct Vecs<M: StorageMode = Rw> {
     #[traversable(skip)]
     db: Database,
@@ -42,25 +43,6 @@ pub struct Vecs<M: StorageMode = Rw> {
     #[traversable(hidden)]
     all_capital: CachedSeries<Cents, M>,
     /// Ages run on monotonic block time, the running maximum of block-header times.
-    #[traversable(
-        also("_supply_share", "The supply shares of all the age ranges together are the HODL waves."),
-        also(
-            "_capital_share",
-            "The capital shares of all the age ranges together are the realized cap HODL waves, also called RHODL waves."
-        ),
-        also(
-            "_transfer_volume",
-            "Other sites' spent volume age bands (SVAB) split volume by age too, as shares of the total and often leaving out change, the bitcoin that comes back to its sender."
-        ),
-        also(
-            "_spent_utxo_count",
-            "Other sites' spent output age bands (SOAB) show these counts as shares of all spent outputs, or show the bitcoin in those outputs instead."
-        ),
-        also(
-            "age_over_15y_transfer_volume",
-            "Bitcoin that moves after lying unmoved for 15 years or more is also called revived supply."
-        )
-    )]
     pub ranges: Box<AgeRange<RangeVecs<M>>>,
     /// Ages run on monotonic block time, the running maximum of block-header times, and a year is
     /// 365 days.

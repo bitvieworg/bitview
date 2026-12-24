@@ -1,6 +1,7 @@
 #![doc = include_str!("../README.md")]
 
 mod addr;
+mod also;
 mod balance;
 mod block;
 mod checkpoint;
@@ -46,7 +47,7 @@ const CAP_COUNT: usize = AmountRangeId::ALL.len();
 
 /// P2A has address-state lookups through [`Self::read_state`] but no metrics cohort.
 #[derive(Traversable, Plugin)]
-#[plugin(storage = STORAGE, sheet = Addresses, aliases = exposure::aliases(), retired = addr::retired())]
+#[plugin(storage = STORAGE, sheet = Addresses, aliases = exposure::aliases(), retired = addr::retired(), also = also::ALSO)]
 pub struct Vecs<M: StorageMode = Rw> {
     #[traversable(skip)]
     db: Database,
@@ -76,7 +77,8 @@ pub struct Vecs<M: StorageMode = Rw> {
     balances: Box<Balances<M>>,
     /// Counted by address, not by person: one person can have many addresses, and one address of an
     /// exchange can hold the bitcoin of many people.
-    #[traversable(lead = "Address count: the addresses holding", unit = "Addresses.")]
+    #[traversable(lead = "Addresses from an amount up: how many hold at least that much.", unit = "Addresses.")]
+    #[traversable(group = First)]
     holding: Box<AddressesHolding>,
     /// Outputs paying an address that an input of the same transaction spends from, every address
     /// type's together.

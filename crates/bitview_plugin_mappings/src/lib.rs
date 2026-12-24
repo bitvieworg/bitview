@@ -1,6 +1,7 @@
 #![allow(clippy::type_complexity)]
 
 mod addr;
+mod also;
 mod chain_counts;
 mod compute;
 mod dependencies;
@@ -47,7 +48,7 @@ const STORAGE: PluginStorage = PluginStorage::new(PluginId::new("mappings"), Ver
 pub const ID: PluginId = STORAGE.id();
 
 #[derive(Traversable, Plugin)]
-#[plugin(storage = STORAGE, sheet = Mining, group = OneByOne)]
+#[plugin(storage = STORAGE, sheet = Mining, group = OneByOne, also = also::ALSO)]
 pub struct Vecs<M: StorageMode = Rw> {
     #[traversable(skip)]
     db: Database,

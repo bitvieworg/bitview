@@ -1,3 +1,4 @@
+mod also;
 mod compute;
 mod dependencies;
 mod import;
@@ -20,7 +21,7 @@ const STORAGE: PluginStorage = PluginStorage::new(PluginId::new("supply"), Versi
 pub const ID: PluginId = STORAGE.id();
 
 #[derive(Traversable, Plugin)]
-#[plugin(storage = STORAGE, sheet = Coins, group = First)]
+#[plugin(storage = STORAGE, sheet = Coins, group = First, also = also::ALSO)]
 pub struct Vecs<M: StorageMode = Rw> {
     #[traversable(skip)]
     db: Database,
@@ -37,13 +38,7 @@ pub struct Vecs<M: StorageMode = Rw> {
     /// keeps those outputs in its UTXO set, so they stay in the circulating supply. By block
     /// 981373 (December 2026) they held at least 2,616 BTC, 2,609 of it from block 150951 (October
     /// 2011).
-    #[traversable(
-        lead = "Burned: bitcoin made unspendable for good.",
-        also(
-            "burned_cumulative",
-            "This is the bitcoin certain to be lost forever. What some sites call provably lost supply is far more bitcoin: it includes what was sent to addresses that no one is thought to hold a key for. Those aren't counted here, as nothing on the chain proves that no key exists."
-        )
-    )]
+    #[traversable(lead = "Burned: bitcoin made unspendable for good.")]
     burned: ValuePerBlockCumulativeRolling<M>,
     /// Scheduled annual issuance over the circulating supply: the represented
     /// block's scheduled subsidy times 52,560 blocks, divided by the supply. Null

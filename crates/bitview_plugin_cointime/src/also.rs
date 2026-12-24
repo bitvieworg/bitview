@@ -1,0 +1,32 @@
+use bitview_primitives::leads;
+
+/// What people call its series or ask of them (see [`Plugin::also`](bitview_plugin::Plugin::also)).
+pub const ALSO: &[(&str, &str)] = &[
+    ("*supply_delta_1m*", leads::NET_POSITION_CHANGE),
+    ("thermo_cap", "Also written thermocap, it is the money miners have been paid in new coins since the start. The market cap to thermocap ratio divides the market cap by it."),
+    ("vaulted_supply", "People look here for lost bitcoin, coins forgotten or never to move again."),
+    ("terminal_price", "It is one guess at where the cycle's top could be."),
+    ("cvdd", "It is one guess at where the cycle's bottom could be."),
+    ("hodl_bank", "It puts a value on waiting: what holding instead of selling has cost."),
+    ("active_price", "Other sites call it the active investor price, or use that name for the true market mean."),
+    ("true_market_mean", "It is meant as the fair price, or the average cost of active investors; some call it the active investor price."),
+    ("balanced_price", "Past bear markets ended near it, so some watch it as a bottom."),
+    ("transferred_price", "The realized price less it is the balanced price, and 21 times it is the terminal price."),
+    ("delta_price", "The price came near it at the bottom of past bear markets. The delta cap is the same, for all coins together."),
+    ("cointime_price", "It comes from cointime economics, which counts how long coins are held as well as how many there are."),
+    ("vaulted_price", "It comes from cointime economics, where it is a line the price has rarely stayed above."),
+    ("vaulted_cap", "It is what the coins judged unmoved are worth in dollars."),
+    ("active_cap", "It is what the coins judged in use are worth in dollars."),
+    ("aviv", "It says how far the average active investor is ahead or behind, as MVRV does for all holders."),
+    ("aviv_nupl", "It says how much of active investors' coins is gain, as NUPL does for all holders."),
+    ("investor_cap", "It is what investors put into bitcoin, without the coins miners earned."),
+    ("reserve_risk", "It weighs long-term holders' confidence against the price: low when confidence is high and the price is low, which some read as a good time to buy."),
+    ("liveliness", "It falls while people hold, or HODL, and rises when they spend coins kept for long."),
+    ("vaultedness", "It rises while people hold, or HODL, and falls when they spend coins kept for long."),
+    ("liveliness_to_vaultedness", "It is the ratio of active to vaulted supply."),
+    ("hodled_or_lost_supply", "It is an estimate of lost coins, together with those kept for good."),
+    ("active_supply", "It is the liquid part of the supply, in this estimate: coins that do move."),
+    ("dormant_supply", "They are the sleeping, or idle, coins."),
+    ("cointime_adjusted_inflation_rate", "It counts new coins against those that take part, rather than against all of them."),
+    ("vocdd", "It weighs the old coins being spent by what they are worth.\n\nBefore it is divided by the bitcoin in circulation, other sites call it value days destroyed (VDD)."),
+];

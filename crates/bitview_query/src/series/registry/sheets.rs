@@ -26,7 +26,7 @@ const PARTS: [(Sheet, &str); 2] = [(Sheet::Holders, "by holders"), (Sheet::Addre
 /// The series asked for most, by the servers' totals, and the first of each figure that has none of them: a line is one
 /// level, each asked about half as often as the one before. A figure stands in its group where its most asked series does,
 /// one that isn't here after them, where the tree has it. Written by a script, by hand before a release.
-const ASKED: &str = include_str!("asked.txt");
+pub(super) const ASKED: &str = include_str!("asked.txt");
 
 /// The families that say what a number is of its figure, not whose or which part, after every other: what is shown, which
 /// figure of its blocks, over what time and in what. A figure opens on its whole, which has no word of the others.
@@ -261,14 +261,12 @@ pub(super) fn sheets(
         on[name].iter().any(|&other| other != rank && !later(other)).then_some(PARTS[own].1)
     };
 
-    let asked = (ASKED.lines().filter(|line| !line.starts_with('#')))
-        .flat_map(str::split_whitespace)
-        .enumerate()
-        .map(|(place, id)| (id, place))
-        .collect();
+    let asked = || (ASKED.lines().filter(|line| !line.starts_with('#'))).flat_map(str::split_whitespace);
+    let unknown = asked().filter(|id| !by_series.contains_key(id));
+    let mut faults = unknown.map(|id| format!("asked.txt: no series {id}")).collect::<Vec<_>>();
+    let asked = asked().enumerate().map(|(place, id)| (id, place)).collect();
     let mut covers = Vec::new();
     let mut sheets = Vec::new();
-    let mut faults = Vec::new();
     for (rank, (name, face)) in SHEETS.iter().enumerate() {
         if !by_sheet.contains_key(&(rank, *name)) {
             faults.push(format!("{name}: an empty sheet"));

@@ -135,7 +135,6 @@ parking_lot = "0.12.5"
 pco = { package = "bitview_pco", path = "crates/pco", version = "2026.12.3" }
 percent-encoding = "2.3.2"
 proc-macro2 = "1.0.107"
-quickmatch = { path = "crates/quickmatch", version = "2026.12.3" }
 quote = "1.0"
 rangeindex = { version = "2026.12.3", path = "crates/rangeindex" }
 rawdb = { path = "crates/rawdb", version = "2026.12.3" }

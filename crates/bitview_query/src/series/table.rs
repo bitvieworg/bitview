@@ -1,11 +1,11 @@
 //! Rows that can be read alone: each with its day, and beside them what they hold.
 
 use bitview_api::{Format, UnfinishedRow};
-use bitview_primitives::{Calendar, Index, Timestamp};
+use bitview_primitives::{Calendar, Height, Index, Timestamp};
 use serde_json::{Map, Value, to_writer};
 use vecdb::{ReadableVec, ValueWriter};
 
-use super::{CSV_CELL_BYTES, JSON_CELL_BYTES, ResolvedQuery, SeriesRead};
+use super::{CSV_CELL_BYTES, JSON_CELL_BYTES, ResolvedQuery};
 use crate::{Output, Query, Result};
 
 /// The name of [`row_key`]'s column.
@@ -188,7 +188,11 @@ impl Query {
         out.extend_from_slice(b"],\"unit\":");
         to_writer(&mut out, &unit)?;
         out.extend_from_slice(b",\"unfinished\":");
-        to_writer(&mut out, &self.unfinished_row(&read, index, start, end))?;
+        let unfinished = read
+            .tip_height()
+            .filter(|_| start < end)
+            .and_then(|tip| self.unfinished_row(index, end - 1, tip));
+        to_writer(&mut out, &unfinished)?;
         #[cfg(feature = "full-api")]
         if let Some(note) = as_of.and_then(|height| self.price_note(&series, index, start, height)) {
             out.extend_from_slice(b",\"note\":");
@@ -222,26 +226,17 @@ impl Query {
         }
     }
 
-    /// The last of the rows `start..end` when its period can still get a block, and the block it holds data to.
-    fn unfinished_row(
-        &self,
-        read: &SeriesRead,
-        index: Index,
-        start: usize,
-        end: usize,
-    ) -> Option<UnfinishedRow> {
-        let tip = read
-            .tip_height()
-            .filter(|_| index.is_period() && start < end)?;
+    /// `row` when its period can still get a block after `tip`, the last one it holds data to.
+    pub(super) fn unfinished_row(&self, index: Index, row: usize, tip: Height) -> Option<UnfinishedRow> {
         // Only a later block shows that a day is over; an epoch is over with its last one.
         let next = if index.is_date_based() {
             tip
         } else {
             tip.incremented()
         };
-        (self.first_row_at(index, next)? == end - 1).then_some(())?;
+        (index.is_period() && self.first_row_at(index, next)? == row).then_some(())?;
         Some(UnfinishedRow {
-            row: row_key(index, end - 1),
+            row: row_key(index, row),
             // The clock that gives a block its period: never before the row's own start.
             until: self
                 .plugins()

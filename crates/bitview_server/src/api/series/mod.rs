@@ -16,8 +16,9 @@ use bitview_query::{
     WeightLimit, row_key_weight,
 };
 use bitview_api::{
-    Catalog, CatalogSheet, ComputeSelection, DataRangeFormat, DetailedSeriesCount, Format, PaginatedSeries, SearchQuery,
-    SeriesData, SeriesInfo, SeriesList, SeriesListQuery, SeriesNameWithIndex, SeriesSelection, SeriesTable,
+    Catalog, CatalogSheet, ComputeSelection, DataRangeFormat, DetailedSeriesCount, Format, PaginatedSeries, SearchLatest,
+    SearchLatestQuery, SearchQuery, SeriesData, SeriesInfo, SeriesList, SeriesListQuery, SeriesNameWithIndex,
+    SeriesSelection, SeriesTable,
 };
 use bitview_primitives::Version;
 use schemars::JsonSchema;
@@ -78,19 +79,37 @@ pub async fn serve_list(state: AppState, headers: &HeaderMap, query: SeriesListQ
         .await
 }
 
-pub async fn serve_search(state: AppState, headers: &HeaderMap, search: SearchQuery) -> Response {
-    if search.q.len() > MAX_INPUT_BYTES {
-        return Error::bad_request(format!(
+fn check_search(q: &str) -> Result<()> {
+    if q.len() > MAX_INPUT_BYTES {
+        return Err(Error::bad_request(format!(
             "search query exceeds {MAX_INPUT_BYTES} UTF-8 bytes"
-        ))
-        .into_response();
+        )));
     }
-    let tag = state.series_bodies.search.clone();
-    state
-        .respond_named(headers, state.series_search(), tag, move |q| {
-            Content::json(&q.search_series(&search))
+    Ok(())
+}
+
+pub async fn serve_search(state: AppState, headers: &HeaderMap, search: SearchQuery) -> Result<Response> {
+    check_search(&search.q)?;
+    Ok(state
+        .respond(headers, state.series_search(), move |q| {
+            Ok(Answer::built(Content::json(&q.search_series(&search))?).settled(true))
         })
-        .await
+        .await)
+}
+
+/// Its values change with the block, so nothing but its bytes names it.
+pub async fn serve_search_latest(
+    state: AppState,
+    headers: &HeaderMap,
+    search: SearchLatestQuery,
+) -> Result<Response> {
+    check_search(&search.q)?;
+    Ok(state
+        .respond(headers, state.series_search(), move |q| {
+            let found = q.search_latest(&search)?;
+            Ok(Answer::built(Content::json(&found)?).at_height(Some(found.height)))
+        })
+        .await)
 }
 
 /// The most decoded bytes of one series name, a search query or a list filter, served as `x-limits.series_name_bytes`.
@@ -389,8 +408,15 @@ pub(super) fn add_routes(router: ApiRouter<AppState>) -> ApiRouter<AppState> {
             serve_search(state, &headers, query).await
         },
         |op| op.id("search_series").tag(tags::SERIES).summary("Search series")
-            .description(&format!("The ids of the series that match a few plain words, best match first. A series is an on-chain metric: MVRV, realized price, SOPR, NUPL, supply held by long-term or short-term holders, coin age, addresses by balance, hashrate, fees, volume, and thousands more. Start here for any metric question, then read an id with `GET /api/series/{{series}}/{{index}}/latest` or `GET /api/series/{{series}}/{{index}}`. Results prioritize whole query words in names, then names matching every word by its start, joined words or a plural, then descriptions holding every word whole, singular or plural (never a part of a word or a typo), then names with a typo. Word order does not matter. Descriptions provide cohort terminology and formulas. The decoded q parameter is limited to {MAX_INPUT_BYTES} UTF-8 bytes."))
+            .description(&format!("The ids of the series that fit a question or a few plain words, best match first: those whose name, id or one sentence about them says every word (\"bitcoin\" goes without saying); when none fits them all, the closest. `GET /api/series/search/latest` says which they are, with what each is, its latest value and how much of the question it meets. A series is an on-chain metric: MVRV, realized price, SOPR, NUPL, supply held by long-term or short-term holders, coin age, addresses by balance, hashrate, fees, volume, and thousands more. Start here for any metric question, then read an id with `GET /api/series/{{series}}/{{index}}/latest` or `GET /api/series/{{series}}/{{index}}`. The first results are each of another figure, its series that fits the words best; the other series of those figures follow. A word counts for more in a name than in a description, and a rare word for more than a common one; a typing error and a word cut short are read as the nearest word there is. The decoded q parameter is limited to {MAX_INPUT_BYTES} UTF-8 bytes."))
             .json_response::<Vec<SeriesName>>().not_modified(),
+    )).api_route("/api/series/search/latest", get_with(
+        async |headers: HeaderMap, RequestState(state): RequestState, Query(query): Query<SearchLatestQuery>| {
+            serve_search_latest(state, &headers, query).await
+        },
+        |op| op.id("search_series_latest").tag(tags::SERIES).summary("Search series, with their latest values")
+            .description(&format!("What is MVRV now, in one call: the series closest to a question or to a few plain words, best first, each with what it is, its latest value and its unit. `match` says whether a series is what was asked: `full` when its name, its id or one sentence about it says every word, `closest` when none does, or the question has a date or a \"not\", with `met` for how much of it the series says; `series` is empty when nothing is close. `searched_for` gives the words as they were read when one was a typing error or cut short. Every value is as of one block, whose `height` and `time` come once. A series that has no value per block is read at its current day, and `unfinished` says that this day isn't over. `value` is `null` where the series has none at that block, never 0. The decoded q parameter is limited to {MAX_INPUT_BYTES} UTF-8 bytes."))
+            .json_response::<SearchLatest>().not_modified(),
     )).api_route("/api/series/{series}", get_with(
         async |headers: HeaderMap, uri: Uri, _: Empty, RequestState(state): RequestState, Path(path): Path<SeriesParam>| -> Result<Response> {
             serve_series_info(state, &headers, &uri, path.series).await

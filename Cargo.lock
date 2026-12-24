@@ -1187,7 +1187,6 @@ dependencies = [
  "jiff",
  "memchr",
  "parking_lot",
- "quickmatch",
  "rustc-hash",
  "serde",
  "serde_json",

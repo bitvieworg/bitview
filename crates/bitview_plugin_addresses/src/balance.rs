@@ -284,17 +284,6 @@ pub struct Balances<M: StorageMode = Rw> {
     /// Address balance bands classify addresses by their aggregate balance.
     #[traversable(flatten)]
     #[traversable(lead = "Addresses, each with a balance of")]
-    #[traversable(
-        also(
-            "balance_10m_to_100m_sats_",
-            "Addresses with less than 1 BTC are often called shrimps: this band and those below it."
-        ),
-        also(
-            "balance_1k_to_10k_btc_",
-            "Some sites call the addresses in this band whales; others give that name to every address with 1,000 BTC or more."
-        ),
-        also("balance_over_100k_btc_address_count", "It counts the addresses holding 100,000 BTC or more.")
-    )]
     pub bands: AmountRange<BalanceVecs<M>, ZeroBalanceVecs<M>>,
     #[traversable(hidden)]
     pub capital: CachedSeries<Cents, M>,

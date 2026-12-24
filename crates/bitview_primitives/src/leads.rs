@@ -1,5 +1,6 @@
 //! The opening words of descriptions that several places share (`#[traversable(lead = leads::SUPPLY)]`),
-//! each written once: a series served at two places in the tree must read the same at both.
+//! each written once: a series served at two places in the tree must read the same at both. One, `NET_POSITION_CHANGE`,
+//! ends them (`Plugin::also`).
 
 pub const ACTIVE_PRICE: &str = "Active price: the average price paid, divided by the share of holding time used up. A model's line, always above the average price paid.";
 pub const ADDRESSES_IN_A_BAND: &str = "Funded addresses: how many hold an amount in a band.";
@@ -37,6 +38,7 @@ pub const INSCRIPTION_TRANSACTIONS: &str = "Inscriptions: transactions carrying 
 pub const LONG_TERM_HOLDERS: &str = "Long-term holders (LTH): coins unmoved for 150 days or more.";
 pub const MEDIAN_CAPITALIZED_PRICE: &str = "Median capitalized price: half the money paid for the bitcoin held was paid below this price.";
 pub const MEDIAN_REALIZED_PRICE: &str = "Median realized price: the price that half the bitcoin held was bought below, and half above.";
+pub const NET_POSITION_CHANGE: &str = "Other sites call the change in a group's bitcoin over 30 days its net position change.";
 pub const NET_REALIZED_PNL: &str = "Net realized profit and loss: the gains minus the losses on the coins spent. Above 0, gains were larger; below 0, losses were.";
 pub const NET_UNREALIZED_PNL: &str = "Net unrealized profit and loss: the gains minus the losses on all the bitcoin held, on paper. Above 0, holders are ahead overall; below 0, behind.";
 pub const ONE_INPUT_TRANSACTIONS: &str = "Transactions with one input: ones that spend a single coin.";

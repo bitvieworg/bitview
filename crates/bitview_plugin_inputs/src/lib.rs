@@ -1,3 +1,4 @@
+mod also;
 mod by_type;
 mod compute;
 mod counts;
@@ -26,7 +27,7 @@ const STORAGE: PluginStorage = PluginStorage::new(PluginId::new("inputs"), Versi
 pub const ID: PluginId = STORAGE.id();
 
 #[derive(Traversable, Plugin)]
-#[plugin(storage = STORAGE, sheet = Transactions, group = Inputs)]
+#[plugin(storage = STORAGE, sheet = Transactions, group = Inputs, also = also::ALSO)]
 pub struct Vecs<M: StorageMode = Rw> {
     #[traversable(skip)]
     db: Database,

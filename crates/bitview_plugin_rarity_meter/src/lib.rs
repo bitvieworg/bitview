@@ -1,3 +1,4 @@
+mod also;
 mod band;
 mod block_decay_percentiles;
 mod component;
@@ -45,7 +46,7 @@ fn aliases() -> Vec<SeriesAlias> {
 }
 
 #[derive(Traversable, Plugin)]
-#[plugin(storage = STORAGE, sheet = Price, group = Rarity, aliases = aliases())]
+#[plugin(storage = STORAGE, sheet = Price, group = Rarity, aliases = aliases(), also = also::ALSO)]
 pub struct Vecs<M: StorageMode = Rw> {
     #[traversable(skip)]
     db: Database,

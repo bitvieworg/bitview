@@ -21,6 +21,7 @@ use crate::{
 use bitview_plugin_indexer::SafeLengths;
 
 mod compute;
+mod latest;
 mod read;
 mod registry;
 #[cfg(feature = "full-api")]
@@ -29,7 +30,7 @@ mod table;
 
 pub use compute::Formula;
 pub use read::SeriesRead;
-pub use registry::{FormerSeries, ResolvedSeriesInfo, SeriesEntry, SeriesRegistry, SharedSeries};
+pub use registry::{Answer, FormerSeries, ResolvedSeriesInfo, SeriesEntry, SeriesRegistry, SharedSeries};
 #[cfg(feature = "full-api")]
 pub use sentence::{Figure, grouped, is_plain};
 #[cfg(feature = "full-api")]
@@ -95,12 +96,14 @@ impl Query {
         Ok(())
     }
 
+    /// The series that are what was asked, or the closest when none is: only `/search/latest` can say which.
     pub fn search_series(&self, query: &SearchQuery) -> Vec<&'static str> {
-        self.registry().matches(&query.q, *query.limit)
+        let found = self.registry().search_fitting(&query.q, *query.limit);
+        found.series.into_iter().map(|answer| answer.id).collect()
     }
 
     /// The error for a name no series has: what became of it, else today's id of a former one, or
-    /// else the nearest names. Read from the names alone, so it needs no pin and waits behind no read.
+    /// else the three its words find. Read from the registry alone, so it needs no pin and waits behind no read.
     pub fn missing_series_error(&self, series: &SeriesName) -> Error {
         let registry = self.registry();
         let series = series.to_string();
@@ -109,7 +112,10 @@ impl Query {
         }
         let instead = match registry.changed(&series) {
             Some((now, change)) => Instead::Changed { now, change: change.clone() },
-            None => Instead::Nearest(registry.nearest_names(&series)),
+            None => {
+                let found = registry.search(&series.replace('_', " "), 3).series;
+                Instead::Nearest(found.into_iter().map(|answer| answer.id).collect())
+            }
         };
         Error::SeriesNotFound(SeriesNotFound::new(series, instead))
     }

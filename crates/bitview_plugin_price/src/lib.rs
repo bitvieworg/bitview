@@ -1,3 +1,4 @@
+mod also;
 mod compute;
 mod dependencies;
 mod endpoint;
@@ -30,7 +31,7 @@ const STORAGE: PluginStorage =
 pub const ID: PluginId = STORAGE.id();
 
 #[derive(Traversable, Plugin)]
-#[plugin(storage = STORAGE, sheet = Price, group = First)]
+#[plugin(storage = STORAGE, sheet = Price, group = First, also = also::ALSO)]
 pub struct Vecs<M: StorageMode = Rw> {
     #[traversable(skip)]
     db: Database,

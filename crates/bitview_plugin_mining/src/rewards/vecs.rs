@@ -22,10 +22,7 @@ pub struct Vecs<M: StorageMode = Rw> {
     /// Sum of the output values of the block's coinbase transaction. This is
     /// the miner reward actually assigned to coinbase outputs, not the total
     /// reward available.
-    #[traversable(
-        lead = "Miners' pay: what miners were paid, new coins and fees together, also called their revenue.",
-        also("coinbase_sum_24h", "This is what all miners together make per day.")
-    )]
+    #[traversable(lead = "Miners' pay: what miners were paid, new coins and fees together, also called their revenue.")]
     pub coinbase: ValuePerBlockCumulativeRolling<M>,
     /// Coinbase output value minus the block's total transaction fees, floored
     /// at zero. This is a derived subsidy component, not the scheduled
@@ -70,6 +67,7 @@ pub struct Vecs<M: StorageMode = Rw> {
     /// what a usual payment paid. Null where nothing but coinbases was confirmed.
     #[traversable(wrap = "fees", rename = "per_transaction")]
     #[traversable(lead = "Average transaction fee, or fee per transaction: what a transaction paid miners, on average.")]
+    #[traversable(sheet = Fees, group = First)]
     pub fee_average: AverageFee,
     /// Portion of the available block reward not assigned to coinbase outputs:
     /// scheduled subsidy plus transaction fees minus coinbase output value.

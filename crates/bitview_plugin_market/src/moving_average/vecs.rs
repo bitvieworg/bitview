@@ -18,16 +18,6 @@ pub struct Vecs<M: StorageMode = Rw> {
     #[traversable(
         lead = "Average price: the plain average of the price's daily closes over the period, also called a simple moving average (SMA)."
     )]
-    #[traversable(
-        also(
-            "price_sma_200w",
-            "The average here is the 200-week moving average; the 200-week moving average heatmap colors the price by how fast that average rises."
-        ),
-        also(
-            "price_sma_2y",
-            "The 2-year MA multiplier compares the price with its 2-year average and with five times that average."
-        )
-    )]
     pub(crate) sma: SmaVecs<M>,
     /// Philip Swift's Pi cycle top (2019), from two more simple moving averages computed as
     /// those above.

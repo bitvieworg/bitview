@@ -57,7 +57,7 @@ pub enum Fragment {
     /// nothing for all of them together `opens` on one (`opens = field` on the struct).
     Choice { of: &'static str, word: &'static str, lead: &'static str, opens: bool },
     Detail(&'static str),
-    /// What else people call it or ask of it, one series' own (`#[traversable(also("supply_share", ".."))]`):
+    /// What else people call it or ask of it, one series' own (`Plugin::also`, in `bitview_plugin`):
     /// among the details in its description, and by itself for the search.
     Also(&'static str),
 }
@@ -146,22 +146,6 @@ pub enum MetadataFragment {
     Group(Group),
     /// The series has the numbers of another, by a second id (`#[traversable(twin)]`): the Catalog shows that one.
     Twin,
-    /// A last sentence for each series under the field whose id holds `id`
-    /// (`#[traversable(also("supply_share", ".."))]`): what is true of one measure of one group.
-    Also { id: &'static str, text: &'static str },
-}
-
-/// `path_fragments` as the series `name` has them: the `Also` sentences that are its own, last.
-fn own_fragments(path_fragments: &[MetadataFragment], name: &str) -> Vec<MetadataFragment> {
-    let (also, mut own): (Vec<_>, Vec<_>) =
-        path_fragments.iter().copied().partition(|fragment| matches!(fragment, MetadataFragment::Also { .. }));
-    own.extend(also.into_iter().filter_map(|fragment| match fragment {
-        MetadataFragment::Also { id, text } if name.contains(id) => {
-            Some(MetadataFragment::Description(Fragment::Also(text)))
-        }
-        _ => None,
-    }));
-    own
 }
 
 /// A series' metadata, from its path's fragments.
@@ -215,7 +199,6 @@ pub fn split_metadata(fragments: &[MetadataFragment]) -> Metadata {
             MetadataFragment::Sheet(sheet) => (metadata.sheet, metadata.group) = (Some(sheet), None),
             MetadataFragment::Group(group) => metadata.group = Some(group),
             MetadataFragment::Twin => metadata.twin = true,
-            MetadataFragment::Also { .. } => debug_assert!(false, "a series' fragments are its own"),
         }
     }
     if let Some(rule) = metadata.period {
@@ -330,13 +313,12 @@ pub fn collect_visible<'a>(
     }
 
     for vec in node.iter_any_visible() {
-        let own = own_fragments(path_fragments, vec.name());
         match metadata.entry(vec.name()) {
             Entry::Vacant(entry) => {
-                entry.insert(own);
+                entry.insert(path_fragments.to_vec());
             }
             Entry::Occupied(mut entry) => {
-                let same = join_metadata(entry.get_mut(), &own);
+                let same = join_metadata(entry.get_mut(), path_fragments);
                 debug_assert!(same, "Conflicting metadata for series {}", entry.key());
             }
         }

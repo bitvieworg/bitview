@@ -1,3 +1,4 @@
+mod also;
 mod compute;
 mod dependencies;
 mod has;
@@ -31,7 +32,7 @@ const URPD: &str = "urpd";
 
 /// Publishes the UTXO set's complete history and its global totals after both producers finish.
 #[derive(Traversable, Plugin)]
-#[plugin(storage = STORAGE, sheet = Coins, group = First)]
+#[plugin(storage = STORAGE, sheet = Coins, group = First, also = also::ALSO)]
 pub struct Vecs<M: StorageMode = Rw> {
     #[traversable(skip)]
     db: Database,

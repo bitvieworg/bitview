@@ -1,9 +1,10 @@
 use std::collections::BTreeMap;
 
-use bitview_primitives::Height;
 use schemars::JsonSchema;
-use serde::{Deserialize, Serialize};
+use serde::Deserialize;
 use serde_json::Value;
+
+use crate::UnfinishedRow;
 
 /// JSON response of `GET /api/series/{series}/{index}/table`: rows that can be read alone.
 #[derive(Debug, Deserialize, JsonSchema)]
@@ -27,18 +28,6 @@ pub struct SeriesTable {
     /// Absent when neither applies.
     #[serde(default)]
     pub note: Option<String>,
-}
-
-/// A table's row whose period isn't over.
-#[derive(Debug, Serialize, Deserialize, JsonSchema)]
-pub struct UnfinishedRow {
-    /// Its first cell.
-    pub row: Value,
-    /// The time of the last block counted in it, UTC.
-    #[schemars(example = &"2026-12-23T12:36:25Z")]
-    pub until: String,
-    /// The height of that block.
-    pub height: Height,
 }
 
 fn example_columns() -> [&'static str; 2] {
