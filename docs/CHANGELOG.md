@@ -118,6 +118,9 @@ All notable changes to Bitview will be documented in this file.
 - Any second now, a new page (`/any-second-now/`): how long the latest wait for a block has lasted, and why ten more minutes
   are left on average however long it has been. It can ring when the block comes, or stay on as a clock. Below it, whether
   a payment's fee gets it into the next blocks, and the longest wait of every year.
+- Oops, a new page (`/oops/`): the largest fees ever paid in bitcoin, as receipts as long as the fee, with how it happens
+  and the last time it did. Below it, all 205 fees of 1 bitcoin or more that were larger than what they sent, by size or
+  by year, each opening in Explorer.
 - Studio and the other pages with a chart load 4 kB less: a texture no chart drew any more came with each.
 - On Studio's price axis, the values of drawn lines, of levels and of a profile's shares no longer cover those of the
   chart's lines: all stand in one stack. The line you drag or select keeps its value at its exact height.
