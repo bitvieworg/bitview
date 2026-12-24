@@ -123,6 +123,8 @@ pub(crate) fn js_type(ty: &Ty) -> String {
         Ty::String => "string".to_owned(),
         Ty::Object => "Object".to_owned(),
         Ty::Map(value) => format!("{{ [key: string]: {} }}", js_type(value)),
+        // `?T[]` is a nullable list.
+        Ty::List(item) if matches!(**item, Ty::Nullable(_)) => format!("({})[]", js_type(item)),
         Ty::List(item) => format!("{}[]", js_type(item)),
         Ty::Tuple(items) => {
             let items: Vec<String> = items.iter().map(js_type).collect();

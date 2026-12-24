@@ -4434,6 +4434,21 @@
     },
     {
       "tool": {
+        "name": "get_usual_fees",
+        "inputSchema": {
+          "type": "object",
+          "properties": {},
+          "additionalProperties": false
+        }
+      },
+      "http": {
+        "method": "GET",
+        "path": "/api/fees/usual",
+        "parameters": []
+      }
+    },
+    {
+      "tool": {
         "name": "get_utxo_set",
         "inputSchema": {
           "type": "object",

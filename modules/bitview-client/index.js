@@ -1886,6 +1886,19 @@
  * @typedef {("none"|"wakefulness"|"mobility")} UrpdWeight
  */
 /**
+ * When blocks have usually been cheaper to get into, by hour of the day and by day, in UTC. Each
+ * rate is the median, over the blocks found then, of a block's low estimate
+ * (`tx_effective_fee_rate_low_estimate`): about the least it took, in sat/vB, which ranks the
+ * hours but isn't a rate to pay. Null where no block had a payment.
+ *
+ * @typedef {Object} UsualFees
+ * @property {Date} firstDay - First day counted
+ * @property {Date} lastDay - Last day counted: the day before the tip's
+ * @property {(?FeeRate)[]} hours - By hour of the day: entry 0 is 00:00 to 00:59 UTC, entry 23 is 23:00 to 23:59
+ * @property {?FeeRate=} sunday - Sunday
+ * @property {?FeeRate=} otherDays - Monday to Saturday
+ */
+/**
  * Unspent transaction output
  *
  * @typedef {Object} Utxo
@@ -8409,7 +8422,7 @@ class BitviewClient extends BitviewClientBase {
   VERSION = "v2026.12.3";
 
   /** The client's content stamp: the SHA-256 of `core.js`, then this file with this value empty, so any other byte of either changes it. */
-  static HASH = "24cac834cab93d67a01bd0c8061c18f7f705b2962c893cad5eac91384e24ea5f";
+  static HASH = "c074a878a36b68b882c9b23ac12577ba49b2585da38860c4c5d61825f6b4a9e2";
 
   INDEXES = /** @type {const} */ ([
     "minute10",
@@ -11183,6 +11196,24 @@ class BitviewClient extends BitviewClientBase {
    */
   async getPreciseFees({ signal, onValue, cache, memCache } = {}) {
     const path = `/api/v1/fees/precise`;
+    return this.getJson(path, { signal, onValue, cache, memCache });
+  }
+
+  /**
+   * Usual fees by hour and day
+   *
+   * When it has usually been cheaper to pay for a place in a block, by hour of the day and for Sunday against the other days, in UTC. Each figure is the median, over the blocks found then in the last 8 weeks of whole days, of the low end of what a block took (`tx_effective_fee_rate_low_estimate`, in sat/vB); it changes once a day. The figures rank the hours and aren't rates to pay: of the payments waiting at a block's low end or up to 10% over it, only about 60% were in that block. `GET /api/v1/fees/precise` says what to pay now. Usually cheaper, never a promise: on the blocks since 2017, waiting from the afternoon (15:00 to 19:00) for the usually cheapest hour cost 37% less in all, though about one in four who waited paid more, and waiting from the night saved little. The other days are one figure because no order among them has held.
+   *
+   * Endpoint: `GET /api/fees/usual`
+   * @param {object} [options]
+   * @param {AbortSignal} [options.signal]
+   * @param {(value: Frozen<UsualFees>) => void} [options.onValue]
+   * @param {boolean} [options.cache]
+   * @param {boolean} [options.memCache]
+   * @returns {Promise<Frozen<UsualFees>>}
+   */
+  async getUsualFees({ signal, onValue, cache, memCache } = {}) {
+    const path = `/api/fees/usual`;
     return this.getJson(path, { signal, onValue, cache, memCache });
   }
 

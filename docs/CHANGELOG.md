@@ -30,6 +30,8 @@ All notable changes to Bitview will be documented in this file.
 - The [Changes page](https://bitview.space/changes/) sends `/api/metric/{metric}/{index}` and `/api/vecs/{variant}` to
   `/api/series/{series}/{index}/data`, whose answer is the plain list they gave, and says that `/api/series/bulk` answers
   objects.
+- `GET /api/fees/usual`: when blocks have usually been cheaper to get into. The low end of what they took over the last
+  8 weeks, by hour of the day (UTC), and on Sunday against the other days. It ranks the hours; it isn't a rate to pay.
 
 ### MCP
 

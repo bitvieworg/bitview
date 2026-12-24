@@ -5,6 +5,7 @@ pub mod epochs;
 pub mod hashrate;
 pub mod pool_blocks;
 pub mod pools;
+pub mod usual_fees;
 
 pub use pool_blocks::ResolvedPoolBlocks;
 

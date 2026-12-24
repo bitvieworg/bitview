@@ -12,7 +12,7 @@
 - Support: https://bitview.space/support/
 - Data and charts: CC BY 4.0; republishing charts or substantial data needs credit to "Bitview (bitview.space)", quoting a few numbers doesn't. Code: MIT.
 - Metrics: 34204
-- Operations: 126
+- Operations: 127
 
 For machine-readable tool construction, use [https://bitview.space/openapi.json](https://bitview.space/openapi.json).
 
@@ -926,6 +926,14 @@ Parameters:
 Returns: JSON `RewardStats`
 
 ### Fees
+
+#### GET `/api/fees/usual`
+
+Usual fees by hour and day
+
+When it has usually been cheaper to pay for a place in a block, by hour of the day and for Sunday against the other days, in UTC. Each figure is the median, over the blocks found then in the last 8 weeks of whole days, of the low end of what a block took (`tx_effective_fee_rate_low_estimate`, in sat/vB); it changes once a day. The figures rank the hours and aren't rates to pay: of the payments waiting at a block's low end or up to 10% over it, only about 60% were in that block. `GET /api/v1/fees/precise` says what to pay now. Usually cheaper, never a promise: on the blocks since 2017, waiting from the afternoon (15:00 to 19:00) for the usually cheapest hour cost 37% less in all, though about one in four who waited paid more, and waiting from the night saved little. The other days are one figure because no order among them has held.
+
+Returns: JSON `UsualFees`
 
 #### GET `/api/v1/fees/mempool-blocks`
 
@@ -2493,6 +2501,14 @@ Returns: JSON `BlindbitUtxo[]`
 ### `UrpdWeight`
 
 `none | wakefulness | mobility`
+
+### `UsualFees`
+
+- `first_day`: `Date` (required) — First day counted
+- `last_day`: `Date` (required) — Last day counted: the day before the tip's
+- `hours`: `(FeeRate | null)[]` (required) — By hour of the day: entry 0 is 00:00 to 00:59 UTC, entry 23 is 23:00 to 23:59
+- `sunday`: `FeeRate | null` — Sunday
+- `other_days`: `FeeRate | null` — Monday to Saturday
 
 ### `Utxo`
 
