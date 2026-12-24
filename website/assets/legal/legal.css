@@ -5,7 +5,6 @@
 @font-face {
   font-family: Literata;
   src: url("/assets/fonts/Literata.terms.woff2") format("woff2");
-  font-weight: 400 500;
   font-display: swap;
 }
 

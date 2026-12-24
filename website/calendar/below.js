@@ -96,7 +96,7 @@ async function stood() {
     const all = await standOut(days),
       gap = (/** @type {number} */ a, /** @type {number} */ b) => (b > a ? `<li class="days" style="--n:${b - a}" data-from="${a}" data-to="${b - 1}">${canvas}</li>` : "");
     q("#days h2").textContent = `Bitcoin’s story in ${all.length} days`;
-    q("#days .hint").textContent = "The days that changed Bitcoin or still hold a record, each in the colour of its price, as above, or grey before it had one. A close is the price at the end of a day. The thin stripes are the days between. Press a day to open it.";
+    q("#days .hint").textContent = "The days that changed Bitcoin or still hold a record. Press one to open it.";
     q("#days ol").innerHTML = AT.map((strip, y) => {
       let from = Math.max(BORN, strip[0]);
       const end = Math.min(days.n, strip[strip.length - 1] + 1),

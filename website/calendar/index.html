@@ -1300,7 +1300,7 @@
         const newKey = () => String(Math.random()), keyInState = !store || !nav;
         // The page's sections, in its order, each at base + its name + "/" (home.mjs reads them from the page), and the
         // names they had once, by the old one ("" for the page itself).
-        const base = "/calendar/", names = ["falls","years","days","yours"], were = new Map([["notes","days"],["pools",""]]), ownHash = false;
+        const base = "/calendar/", names = ["falls","years","days","yours"], were = new Map([["notes","days"]]), ownHash = false;
         // A hash the page doesn't own leaves the address while the page is still read, before the browser would scroll to
         // it on its own: one naming a section, or a name a section had (a link from before sections had addresses), for
         // the section's address; any other for the address alone, the page then going to the point it named itself.
