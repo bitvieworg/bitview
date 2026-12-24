@@ -16,6 +16,13 @@ All notable changes to Bitview will be documented in this file.
   `WritableVec::reset_unsaved` is gone, which nothing in Bitview called any more.
 - `bitview_plugin_utxo_set`: `UrpdConsumer::new` takes the `UpdateContext`, no longer its `Exit`.
 
+### Website
+
+- Mempool is a new page (`/mempool/`): what sending bitcoin costs right now and how long it takes, over every waiting
+  payment as one line. Drag your place along it to see another fee's price and time, copy the fee for your wallet, or
+  paste a payment's id or an address to see where it stands. Below, the next seven blocks' payments one by one. Home's
+  fee figure and About lead there.
+
 ### API
 
 - Addresses gone since v0.13.0 answer again where today's answer has the form theirs had: `/api/metric/{metric}` with its
