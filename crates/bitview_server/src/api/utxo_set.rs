@@ -80,7 +80,7 @@ pub(super) fn add_routes(router: ApiRouter<AppState>) -> ApiRouter<AppState> {
         |op| op.id("get_utxo_set_latest").tag(tags::UTXO_SET).summary("Latest UTXO set")
             .description("What is still unspent of each block's outputs (the UTXO set), how many and how much bitcoin, as of the \
                 latest block. The layout is that of `GET /api/utxo-set/{point}`. `?index=day1` gives it by the UTC day \
-                the coins last moved, about 120 KB instead of 12.6 MB.")
+                the coins last moved, each day named in `origins.date`, about 200 KB instead of 12.6 MB.")
             .json_response::<UtxoSet>().not_modified().not_found(),
     )).api_route("/api/utxo-set/{point}", get_with(
         async |headers: HeaderMap, Path(path): Path<HeightOrDateParam>, Query(query): Query<UtxoSetQuery>, RequestState(state): RequestState| {
@@ -91,9 +91,10 @@ pub(super) fn add_routes(router: ApiRouter<AppState>) -> ApiRouter<AppState> {
                 given block or day. The point is a block (`840000`) or a UTC day (`YYYY-MM-DD`), read after its last \
                 published block. Returns `{ height, hash, date, count, supply, origins }`; entry `i` of `origins.count` \
                 and `origins.supply` (BTC) is what remains unspent of block `i`'s outputs: about 12.6 MB. With `index`, \
-                entry `i` is what remains of the outputs created in period `i` instead, 0 for a period without any: at \
-                `day1` (about 120 KB), period 0 is 1 January 2009, two days before the first block, and the last one the \
-                point's own day so far.")
+                entry `i` is what remains of the outputs created in period `i` instead, 0 for a period without any, and \
+                entry `i` of `origins.date` is that period's first day (UTC): at `day1` (about 200 KB), 1 January 2009 \
+                first, two days before the first block, and last the point's own day so far. Epochs are numbered from 0 \
+                and have no `date`, nor do periods shorter than a day, counted from 1 January 2009, 00:00 UTC.")
             .json_response::<UtxoSet>().not_modified().not_found(),
     )).api_route("/api/utxo-set/{point}/diff", get_with(
         async |headers: HeaderMap, Path(path): Path<HeightOrDateParam>, _: Empty, RequestState(state): RequestState| {

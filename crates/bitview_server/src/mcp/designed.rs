@@ -503,7 +503,8 @@ pub static TOOLS: [Tool; 11] = [
                       what the other tools don't cover: a series' highest or lowest rows ever, a record fee or size \
                       with its transaction, and the rank of any row (`get_series_ranking`); when a series was last \
                       this high or this low (`get_series_last_time`); from which types of address to which the coins \
-                      of a block or a day went (`get_utxo_set_flows`); the old coins that moved lately \
+                      of a block or a day went (`get_utxo_set_flows`); all bitcoin by the year, month or day it last \
+                      moved (`get_utxo_set_latest` with an `index`); the old coins that moved lately \
                       (`get_old_coins_latest`); a day's largest transactions (`get_day_txs`); chain tips, soft-fork deployments, stale blocks below a \
                       height, a series' version or length, the series count or a plain-text list of ids, BIP37 \
                       merkleblock proofs, address hash-prefix matches, sync status, a transaction's audit, a block's \

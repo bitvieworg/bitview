@@ -3,6 +3,7 @@ use std::ops::Deref;
 use bitview_api::{HeightOrDate, TimePeriod, UtxoChanges, UtxoOrigins, UtxoSet, UtxoSetDiff};
 use bitview_primitives::{Bitcoin, Date, Height, Index, Sats};
 use bytes::Bytes;
+use serde_json::to_writer;
 use statedb::{Amount, BlockDiff, Reader, View};
 
 use super::{ResolvedPoint, json, mining::start_height};
@@ -113,20 +114,34 @@ impl UtxoSetPoint {
         }
         let (counts, sats, total) = (state.counts(), state.sats(), state.total());
         let Some(index) = index else {
-            return self.set_body(total, counts, sats);
+            return self.set_body(total, None, counts, sats);
         };
         let starts = q.period_starts(index, self.last);
-        self.set_body(total, &sum_periods(counts, &starts), &sum_periods(sats, &starts))
+        let dates = (0..starts.len()).map(|row| index.index_to_date(row)).collect::<Option<Vec<_>>>();
+        self.set_body(total, dates, &sum_periods(counts, &starts), &sum_periods(sats, &starts))
     }
 
-    fn set_body<C: Copy + Into<u64>>(&self, total: Amount, counts: &[C], sats: &[u64]) -> Result<Bytes> {
-        let mut body = Vec::with_capacity(256 + 16 * sats.len());
+    /// `dates` name the rows of `counts` and `sats`, where a row is a day or longer.
+    fn set_body<C: Copy + Into<u64>>(
+        &self,
+        total: Amount,
+        dates: Option<Vec<Date>>,
+        counts: &[C],
+        sats: &[u64],
+    ) -> Result<Bytes> {
+        let mut body = Vec::with_capacity(256 + 16 * sats.len() + 13 * dates.as_ref().map_or(0, Vec::len));
         json::open(&mut body, self.last, &self.hash, &self.date)?;
         json::key(&mut body, "count");
         json::append(&mut body, total.count, json::int);
         json::key(&mut body, "supply");
         json::append(&mut body, total.sats, json::decimal::<8>);
-        body.extend_from_slice(b",\"origins\":{\"count\":");
+        body.extend_from_slice(b",\"origins\":{");
+        if let Some(dates) = &dates {
+            body.extend_from_slice(b"\"date\":");
+            to_writer(&mut body, dates)?;
+            body.push(b',');
+        }
+        body.extend_from_slice(b"\"count\":");
         json::append_array(&mut body, counts, |out, &count| {
             json::int(out, 0, count.into())
         });
@@ -143,6 +158,7 @@ impl UtxoSetPoint {
                 count: total.count,
                 supply: btc(total.sats),
                 origins: UtxoOrigins {
+                    date: dates,
                     count: counts.iter().map(|&count| count.into()).collect(),
                     supply: sats.iter().map(|&sats| btc(sats)).collect(),
                 },
