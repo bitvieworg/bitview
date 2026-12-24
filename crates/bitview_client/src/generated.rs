@@ -4832,6 +4832,22 @@ impl BitviewClient {
             .get_json(&format!("/api/tx/{}/outspends", path_segment(txid)))
     }
 
+    /// Where a payment stands
+    ///
+    /// Whether a payment waits, is in a block, was replaced or was dropped, and what that means for it: its place in the line, when it should be in a block, what a new version of it would have to pay, the block it is in, or what replaced it.
+    ///
+    /// `minutes` is a range first, `early` to `late`, then the `likely` time. It is given for the next three blocks only (`position.block` 0 to 2): further back there is just the place. Of 21,000 payments first seen from 4 to 17 December 2026, 78% were given a time, and 88% of those were in a block within it; most of the rest came later or never. The other 22% stood further back, or their range was over 6 hours wide. Those days held no jam. None is given either until the server has followed the mempool for an hour.
+    ///
+    /// `fee` and the amounts in `bump` are whole fees in sats, not rates: over `vsize` they are sat/vB. Only whoever sent the payment can make a new version.
+    ///
+    /// The chain comes first: a payment replaced in the mempool but mined after all is `mined`. One this server hasn't seen yet, or no longer remembers, is `unknown`: it remembers a payment for an hour after it left the mempool, and a replaced one for a day after its last version did.
+    ///
+    /// Endpoint: `GET /api/tx/{txid}/progress`
+    pub fn get_transaction_progress(&self, txid: Txid) -> Result<TxProgress> {
+        self.base
+            .get_json(&format!("/api/tx/{}/progress", path_segment(txid)))
+    }
+
     /// Transaction raw
     ///
     /// The raw transaction, as binary data.

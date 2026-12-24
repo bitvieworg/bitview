@@ -19,6 +19,7 @@ pub mod confirmed;
 pub mod info;
 mod kind;
 pub mod outspend;
+mod progress;
 
 pub use confirmed::ResolvedConfirmedTx;
 pub use info::ResolvedTransaction;

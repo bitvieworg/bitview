@@ -41,6 +41,8 @@ pub(crate) struct Pool {
     pub recent_replacements: Arc<[RecentReplacements; 2]>,
     /// The same moment on the wall clock: the time of whatever is read off this publication.
     pub published_time: Timestamp,
+    /// [`State::followed_since`].
+    pub followed_since: Timestamp,
     /// The views made for readers past this pool's tip (the moment after a block), one slot per
     /// reader tip, the newest few: each is built once, its readers sharing it.
     pub behind: Mutex<Vec<(BlockHash, BehindSlot)>>,
@@ -119,6 +121,7 @@ impl Pool {
             recent_json,
             recent_replacements,
             published_time: Timestamp::now(),
+            followed_since: state.followed_since,
             behind: Mutex::default(),
         }
     }
@@ -138,6 +141,7 @@ impl Pool {
             && self.txs.content_revision() == state.txs.content_revision()
             && self.outpoint_spends.revision() == state.outpoint_spends.revision()
             && self.graveyard.revision() == state.graveyard.revision()
+            && self.followed_since == state.followed_since
             && Arc::ptr_eq(&self.graph, graph)
     }
 

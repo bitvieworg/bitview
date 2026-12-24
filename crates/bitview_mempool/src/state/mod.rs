@@ -8,7 +8,7 @@ pub mod tx_entry;
 use std::sync::Arc;
 
 pub(crate) use ancestry::{Ancestry, Block};
-use bitview_primitives::{Transaction, Txid};
+use bitview_primitives::{Timestamp, Transaction, Txid};
 use bitview_api::MempoolInfo;
 pub(crate) use pool::{BehindSlot, Pool};
 pub use read_only::ReadOnlyState;
@@ -30,6 +30,9 @@ pub struct State {
     pub upkeep: Upkeep,
     /// The graveyard's confirmed tip and its newest ancestors.
     pub ancestry: Ancestry,
+    /// Since when the node's pool is followed without a gap: what came and was mined in one was
+    /// never seen.
+    pub followed_since: Timestamp,
 }
 
 impl State {

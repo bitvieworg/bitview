@@ -62,14 +62,14 @@ impl Client {
         Ok(tip.hash.into())
     }
 
-    /// Convert bitcoind's `mempoolminfee` (BTC/kvB f64) to sat/vB. Round-trip
+    /// Convert one of bitcoind's fee rates (BTC/kvB f64) to sat/vB. Round-trip
     /// via integer sat/kvB (bitcoind's native CFeeRate unit) so JSON f64 drift
     /// cannot move an exact sat/vB boundary upward.
-    fn build_min_fee(btc_per_kvb: f64) -> Result<FeeRate> {
+    fn build_fee_rate(btc_per_kvb: f64) -> Result<FeeRate> {
         let sat_per_kvb = (btc_per_kvb * 100_000_000.0).round();
         if !btc_per_kvb.is_finite() || btc_per_kvb < 0.0 || sat_per_kvb >= u64::MAX as f64 {
             return Err(Error::Parse(format!(
-                "mempool fee floor out of range: {btc_per_kvb}"
+                "mempool fee rate out of range: {btc_per_kvb}"
             )));
         }
         Ok(FeeRate::from_milli(sat_per_kvb as u64))
@@ -152,7 +152,8 @@ impl Client {
     }
 
     /// The chain tip (`getbestblockhash`), the live mempool txids (`getrawmempool false`),
-    /// `mempoolminfee` (`getmempoolinfo`) and the modified fees of prioritised transactions
+    /// `mempoolminfee` and `incrementalrelayfee` (`getmempoolinfo`) and the modified fees of
+    /// prioritised transactions
     /// (`getprioritisedtransactions`), in one batched round trip. A failed priority read retains
     /// `previous` with a warning; membership still updates.
     pub fn fetch_mempool_state(
@@ -176,7 +177,8 @@ impl Client {
         Ok(MempoolObservation {
             state: MempoolState {
                 live_txids: parse_txid_array(txids_raw?.get())?,
-                min_fee: Self::build_min_fee(info.mempool_min_fee)?,
+                min_fee: Self::build_fee_rate(info.mempool_min_fee)?,
+                incremental_fee: Self::build_fee_rate(info.incremental_relay_fee)?,
                 tip_hash: Self::parse_block_hash(&tip, "getbestblockhash")?,
                 loaded: info.loaded,
             },

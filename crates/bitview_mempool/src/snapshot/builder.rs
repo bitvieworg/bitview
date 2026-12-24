@@ -164,6 +164,7 @@ impl Snapshot {
             size: e.size,
             sigops: record.policy_sigops(),
             chunk_rate: record.own_rate(),
+            first_seen: e.first_seen,
             parents: SmallVec::new(),
             children: SmallVec::new(),
         }

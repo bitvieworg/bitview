@@ -3,6 +3,8 @@ use bitview_primitives::{BlockHash, FeeRate, Txid};
 pub struct MempoolState {
     pub live_txids: Vec<Txid>,
     pub min_fee: FeeRate,
+    /// What a replacement pays on top, over its own size (`-incrementalrelayfee`).
+    pub incremental_fee: FeeRate,
     /// The chain tip's hash.
     pub tip_hash: BlockHash,
     /// The node finished loading its saved mempool before the listing was taken: until then a

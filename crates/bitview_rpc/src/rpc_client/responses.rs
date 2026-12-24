@@ -43,9 +43,18 @@ pub struct GetMempoolInfo {
     /// In BTC per kvB.
     #[serde(rename = "mempoolminfee")]
     pub mempool_min_fee: f64,
+    /// In BTC per kvB. Core says it since 24.0: an older node's is the default it had.
+    #[serde(rename = "incrementalrelayfee", default = "GetMempoolInfo::old_incremental_relay_fee")]
+    pub incremental_relay_fee: f64,
     /// Whether the node finished loading its saved mempool (false while it reloads after a
     /// restart: the listing then lacks what it hasn't read back yet).
     pub loaded: bool,
+}
+
+impl GetMempoolInfo {
+    fn old_incremental_relay_fee() -> f64 {
+        0.000_01
+    }
 }
 
 /// `getblockchaininfo`.
