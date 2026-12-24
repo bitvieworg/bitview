@@ -96,7 +96,7 @@ export function chainStatistics({ t, chart, ramp, flowWindow, underOneSatVb }) {
       ofTxs("Height-based absolute, share", "Share of transactions with a height-based absolute locktime", timelocks.height, 7),
       ofTxs("Unenforced, share", "Share of transactions with an unenforced locktime", timelocks.unenforced, 7),
       ofTxs("Time-based absolute, share", "Share of transactions with a time-based absolute locktime", timelocks.time, 1),
-      percentLine("Relative, share", "Share of transactions with a relative locktime", [["Height-based", percent(daily(timelocks.relativeHeight), day.txs)], ["Time-based", percent(daily(timelocks.relativeTime), day.txs)]], 7),
+      percentLine("Relative, share", "Share of transactions with a relative locktime", [["Height-based (about 4 times too high)", percent(daily(timelocks.relativeHeight), day.txs)], ["Time-based", percent(daily(timelocks.relativeTime), day.txs)]], 7),
     ]],
     ["Network › Transactions › Inscriptions", [ofTxs("Share of transactions", "Share of transactions revealing an inscription", txs.inscription, 7)]],
     ["Network › Transactions", [
