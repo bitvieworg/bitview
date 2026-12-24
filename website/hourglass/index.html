@@ -1,0 +1,328 @@
+<!doctype html>
+<!-- (data-drawing until every number is in: shots wait on it, and the reader's place is kept till then.) -->
+<html lang="en" data-drawing>
+  <head>
+    <meta charset="utf-8" />
+    <script src="/assets/launch/launch.js" data-app="Hourglass"></script>
+    <!-- launch -->
+    <link rel="manifest" href="/manifest.webmanifest" />
+    <meta name="apple-mobile-web-app-title" content="Bitview" />
+    <meta name="apple-mobile-web-app-capable" content="yes" />
+    <!-- /launch -->
+    <!-- modules -->
+    <link rel="modulepreload" fetchpriority="low" href="/hourglass/below.js" />
+    <link rel="modulepreload" fetchpriority="low" href="/hourglass/chip.js" />
+    <link rel="modulepreload" fetchpriority="low" href="/assets/read.js" />
+    <link rel="modulepreload" fetchpriority="low" href="/hourglass/words.js" />
+    <link rel="modulepreload" fetchpriority="low" href="/hourglass/schedule.js" />
+    <link rel="modulepreload" fetchpriority="low" href="/hourglass/number.js" />
+    <!-- /modules -->
+    <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
+    <meta name="routes" content="listed" />
+    <!-- (What the server writes for each address, the page's and each section's, from page-info.json.gz, which scripts/home.mjs writes from these and the page's headings.) -->
+    <!-- page-info-head -->
+    <title>Hourglass · Bitview</title>
+    <meta name="description" content="How many bitcoin exist, how many are still to come and when the next halving is, in an hourglass: turn it over and watch the sand run from 2009 to today." />
+    <link rel="canonical" href="https://bitview.space/hourglass/" />
+    <meta property="og:url" content="https://bitview.space/hourglass/" />
+    <meta property="og:title" content="Hourglass · Bitview" />
+    <meta property="og:description" content="How many bitcoin exist, how many are still to come and when the next halving is, in an hourglass: turn it over and watch the sand run from 2009 to today." />
+    <!-- /page-info-head -->
+    <meta name="color-scheme" content="light dark" />
+    <meta name="theme-color" media="(prefers-color-scheme: light)" content="#3178d0" />
+    <meta name="theme-color" media="(prefers-color-scheme: dark)" content="#1a2235" />
+    <meta property="og:type" content="website" />
+    <meta property="og:site_name" content="Bitview" />
+    <meta property="og:image" content="https://bitview.space/assets/cards/hourglass.jpg" />
+    <meta property="og:image:width" content="1200" />
+    <meta property="og:image:height" content="630" />
+    <meta property="og:image:type" content="image/jpeg" />
+    <meta property="og:image:alt" content="Hourglass: orange sand, most of it fallen, a little still above" />
+    <meta name="twitter:card" content="summary_large_image" />
+    <link rel="icon" type="image/svg+xml" href="/assets/favicon/favicon.svg" />
+    <style>
+      /* craft rules */
+      /* Written into every page by home.mjs: headings balance their lines and text pretties its last, so no one-word last
+         lines (zero specificity, a page's own text-wrap wins); digits are equal width, so a number that changes never
+         shifts what sits beside it (a face without equal-width digits, like Instrument Serif, can't: its box is fixed). */
+      :where(h1, h2, h3, h4, h5, h6) {
+        text-wrap: balance;
+      }
+      :where(p, li, dd, blockquote, figcaption) {
+        text-wrap: pretty;
+      }
+      html body {
+        font-variant-numeric: tabular-nums;
+      }
+      :where(button, [role="button"], [role="tab"], [role="slider"], [role="switch"], summary, select) {
+        -webkit-user-select: none;
+        user-select: none;
+      }
+      /* While a page builds (data-drawing on its root, until what it reads is drawn), the place put back on a reload or a
+         Back holds by the pixel: what lands above it a moment later would carry it down the page through scroll anchoring,
+         and the built page is laid out as the one the reader left, so the same pixel is the same place. */
+      html[data-drawing] {
+        overflow-anchor: none;
+      }
+      /* /craft rules */
+      :root { --u: max(0.91svh, 4.4px); /* (never so small that what's written in the glass can't be read: then it's taller than the screen) */ overflow-x: clip; --ground: light-dark(#3178d0, #1a2235); --edge: max(24px, 50vw - 280px); /* the words, all down the page */ background: var(--ground); color: #fff; font: 400 17px/1.45 -apple-system, system-ui, sans-serif; -webkit-text-size-adjust: 100%; }
+      body { margin: 0; overflow-x: clip; }
+      header { position: relative; box-sizing: border-box; min-height: calc(var(--u) * 100 + 9svh); padding: calc(var(--u) * 88) var(--edge) calc(env(safe-area-inset-bottom) + 16px); background: url("/hourglass/still-day.jpg") top / auto calc(var(--u) * 100) no-repeat; } /* (the glass, and the words under it, however large) */
+      @media (prefers-color-scheme: dark) { header { background-image: url("/hourglass/still-night.jpg"); } }
+      /* A finger that sets off sideways has the glass; one that sets off up or down scrolls the page. */
+      #sand { position: absolute; inset: 0; width: 100%; height: calc(var(--u) * 100); touch-action: pan-y; user-select: none; -webkit-user-select: none; -webkit-touch-callout: none; cursor: grab; }
+      #sand:not(.drawn) { opacity: 0; }
+      #sand:active { cursor: grabbing; }
+      .brand { position: absolute; z-index: 1; top: calc(14px + env(safe-area-inset-top)); left: 24px; display: flex; align-items: center; gap: 8px; font-size: 16px; font-weight: 600; color: inherit; text-decoration: none; }
+      .brand img { width: 20px; }
+      h1, h2, #foot.past h1, .down .many.many, #necks b, #eras b { font-family: "HelveticaNeue-CondensedBlack", "Avenir Next Condensed", "Arial Narrow", sans-serif; font-weight: 900; }
+      #foot { position: relative; pointer-events: none; transition: opacity 250ms ease; font-variant-numeric: tabular-nums; }
+      #exist:has(#out:empty) { visibility: hidden; }
+      h1 { margin: 0 0 6px; font-size: min(38px, 5.35svh, 9.5vw); line-height: 1.02; text-wrap: balance; }
+      #foot p { margin: 0; text-wrap: pretty; font-size: clamp(14px, 2.15svh, 17px); line-height: 1.3; }
+      #foot.past h1 { font-size: calc(var(--u) * 10); line-height: 0.9; }
+      #foot.past p { font-size: 20px; font-weight: 600; }
+      /* What is written in a glass, whose picture is a hundred --u high. The live glass refracts the same number itself. */
+      .up, .down { position: absolute; margin: 0; left: 0; right: 0; pointer-events: none; transition: opacity 250ms ease; }
+      .down { overflow: visible; top: calc(var(--u) * 67.4); left: calc(50% - var(--u) * 50); width: calc(var(--u) * 100); filter: drop-shadow(0 0 calc(var(--u) * 0.25) #f09a3e) drop-shadow(0 0 calc(var(--u) * 0.45) #f09a3e); } /* (the glow calms the grains round the letters) */
+      .down text { fill: #1d0800; text-anchor: middle; font: 700 27.5px -apple-system, system-ui, sans-serif; }
+      .down .many { font-size: 52px; }
+      #up span { position: absolute; clip-path: inset(50%); } /* (for a reader's voice: the eye gets the picture of it) */
+      .up { top: 0; }
+      .up canvas { display: block; margin: 0 auto; width: calc(var(--u) * 50); height: calc(var(--u) * 36); }
+      .drawn ~ #up { opacity: 0; }
+      /* The falling sand (thread.js), its top middle at the neck. */
+      .thread { position: absolute; top: calc(var(--u) * 45.4); left: calc(50% - var(--u) * 2); width: calc(var(--u) * 4); overflow: hidden; }
+      .thread img { display: block; max-width: none; width: calc(var(--u) * 120); height: calc(var(--u) * 34); animation: falls 0.5s steps(30) infinite; }
+      @keyframes falls { to { transform: translateX(-100%); } }
+      #fall { height: calc(var(--u) * 10.7); scale: 0.5 1; border-radius: 0 0 50% 50% / 0 0 calc(var(--u) * 0.8) calc(var(--u) * 0.8); pointer-events: none; }
+      #fall.held img { animation-play-state: paused; }
+      @media (prefers-reduced-motion: reduce) { .thread img { animation: none; } }
+      .corner { all: unset; position: absolute; z-index: 1; top: calc(6px + env(safe-area-inset-top)); right: 14px; padding: 8px 10px; max-width: calc(100% - 6.5em); cursor: pointer; font-size: 15px; line-height: 20px; font-weight: 600; display: flex; gap: 6px; align-items: center; }
+      .corner:focus-visible { outline: 2px solid; border-radius: 8px; }
+      #turn[hidden] { visibility: hidden; }
+      .corner svg { width: 18px; flex: none; fill: none; stroke: currentColor; stroke-width: 2; stroke-linecap: round; stroke-linejoin: round; }
+      main { margin: 0 var(--edge); }
+      main section { margin-top: 72px; }
+      main section:first-child { margin-top: calc(72px + 100lvh - 100svh); } /* (so that nothing of it stands cut in half under a phone's floating bar) */
+      h2 { font-size: 38px; line-height: 1.02; margin: 0 0 12px; text-wrap: balance; }
+      main p { margin: 0 0 12px; text-wrap: pretty; }
+      ol, ul { list-style: none; margin: 0; padding: 0; }
+      #necks b, #eras b { display: block; font-size: 28px; line-height: 1.05; }
+      #necks { display: grid; grid-template-columns: 1fr 1fr; gap: 16px; margin: 24px 0; line-height: 1.3; text-wrap: balance; }
+      /* The neck of the glass above, a hundred --n high, and its falling sand; half as wide for half the bitcoin. */
+      #necks li { container-type: inline-size; }
+      #necks i { --n: calc(100cqw / 75); display: block; position: relative; aspect-ratio: 75 / 86; margin-bottom: 12px; background: url("/hourglass/neck-day.jpg") 0 calc(var(--n) * -14) / 100% auto; mask: linear-gradient(#0000, #000 8% 80%, #0000 97%), linear-gradient(90deg, #0000, #000 8% 92%, #0000); mask-composite: intersect; overflow: hidden; }
+      @media (prefers-color-scheme: dark) { #necks i { background-image: url("/hourglass/neck-night.jpg"); } }
+      #necks .thread { --u: calc(var(--n) * 3.4); top: calc(var(--n) * 35.4); height: 60%; scale: 0.5 1; }
+      #necks li + li .thread { scale: 0.25 1; }
+      /* The heaps: each half the area of the one before, and 58% of its picture's width, the rest being its shadow. */
+      #eras { container-type: inline-size; margin: 24px 0; font-size: 15px; line-height: 1.3; }
+      #eras li { --first: clamp(60px, 100cqw - 11.9em, 330px); display: grid; grid-template-columns: var(--first) 1fr; gap: 24px; align-items: center; min-height: max(calc(var(--first) * var(--of) * 0.46), 54px); }
+      #eras i { display: grid; place-content: center; place-items: center; height: 0; }
+      #eras img { grid-area: 1 / 1; width: calc(var(--first) * var(--of) / 0.58); max-width: none; }
+      #eras .dotted { mask: radial-gradient(#000 50%, #0000 68%) 0 0 / 3px 3px; filter: brightness(1.2); clip-path: polygon(0 0, 51% 0, 80% 68%, 80% 100%, 0 100%); } /* (sand still to come: the same orange, a few grains of it, no shadow) */
+      /* The same glass when all of it is out, smaller. */
+      #the-last-bitcoin .glass { --u: clamp(4.4px, 1.3vw, 5.2px); position: relative; overflow: hidden; height: calc(var(--u) * 86); margin: 24px calc(var(--edge) * -1); mask: linear-gradient(#000 92%, #0000); }
+      #the-last-bitcoin .glass div { position: absolute; inset: calc(var(--u) * -3) 0 auto; height: calc(var(--u) * 100); background: url("/hourglass/end-day.jpg") center / auto 100% no-repeat; }
+      @media (prefers-color-scheme: dark) { #the-last-bitcoin .glass div { background-image: url("/hourglass/end-night.jpg"); } }
+      #on { margin: 72px 0 0; font-size: 22px; line-height: 1.3; font-weight: 600; text-wrap: balance; }
+      #on a { color: inherit; text-decoration: none; }
+      #on a::after { content: "\00a0›"; }
+      #read, #lost { margin-top: 24px; font-size: 15px; }
+      #lost:empty { display: none; }
+      #lost button { font: inherit; font-weight: 600; color: inherit; background: #fff3; border: 0; border-radius: 22px; min-height: 44px; padding: 0 20px; cursor: pointer; }
+      /* The name, from side to side: a drawing, so that it fits by itself. */
+      .sign { display: block; box-sizing: border-box; width: 100%; margin-top: 72px; padding: 0 24px max(16px, env(safe-area-inset-bottom)); fill: currentColor; }
+      /* A phone on its side: the words stand beside the glass, in the middle of the screen. */
+      @media (orientation: landscape) and (max-height: 560px) {
+        :root { --u: max(1svh, 4.4px); }
+        header { min-height: calc(var(--u) * 100); padding: 0; }
+        #foot { position: absolute; top: 50svh; left: 24px; translate: 0 -50%; width: calc(50vw - var(--u) * 24 - 24px); }
+        #necks { max-width: 440px; }
+        h1 { font-size: min(38px, 3.6vw); }
+        #foot p { font-size: 16px; }
+      }
+      /* Its share card (scripts/home.mjs sets data-card): the page's name and how many are left at the left, the glass at the right. */
+      [data-card] {
+        --card: own; --card-dated: yes; --u: 6.4px;
+        header { width: 1700px; min-height: 0; height: 630px; padding: 0; }
+        .brand, #turn, #exist, #pace, main, .sign { display: none; }
+        #foot { position: absolute; top: 96px; left: 60px; width: 560px; }
+        h1 { font-size: 60px; }
+        h1::before { content: "Hourglass"; display: block; margin-bottom: 24px; font-size: 110px; line-height: 1; }
+      }
+    </style>
+    <!-- place -->
+    <script>
+      // Written into the page by home.mjs. The page puts the reader's place back itself, kept for each history entry as a
+      // scroll ends and as the page is hidden. While it builds it holds that place (else the section its address names) on
+      // each change of its size, until the reader moves or the page, built, has stood still.
+      {
+        // (Storage refused, as Chromium does when site data is blocked: the place is kept in the entry's own state, and the
+        // browser's own restore stays on beside the hold, for a Back WebKit gives no state at first.)
+        let store;
+        try { store = sessionStorage; history.scrollRestoration = "manual"; } catch {}
+        const root = document.documentElement, building = () => root.hasAttribute("data-drawing"), nav = window.navigation;
+        const newKey = () => String(Math.random()), keyInState = !store || !nav;
+        // The page's sections, in its order, each at base + its name + "/" (home.mjs reads them from the page), and the
+        // names they had once, by the old one ("" for the page itself).
+        const base = "/hourglass/", names = ["next-halving","every-four-years","the-last-bitcoin"], were = new Map([]), ownHash = false;
+        // A hash the page doesn't own leaves the address while the page is still read, before the browser would scroll to
+        // it on its own: one naming a section, or a name a section had (a link from before sections had addresses), for
+        // the section's address; any other for the address alone, the page then going to the point it named itself.
+        // (Compared as written: a name is lowercase words, which no escape spells.)
+        const hashed = ownHash ? "" : location.hash.slice(1), was = names.includes(hashed) ? hashed : were.get(hashed);
+        let point;
+        if (hashed) {
+          if (was === undefined) point = hashed;
+          history.replaceState(history.state, "", (was === undefined ? location.pathname : base + (was && was + "/")) + location.search);
+        }
+        // The section the address names, if one; and what the page goes to with no place kept: the point, else that section.
+        const addressed = () => names.find((name) => location.pathname === base + name + "/"), named = () => point ?? addressed();
+        const entryKey = () => (!keyInState && nav.currentEntry?.key) || history.state?.placeKey || (history.replaceState({ ...history.state, placeKey: newKey() }, ""), history.state.placeKey);
+        // (The entry last arrived at, not the one current when hidden: WebKit hides a page a Back leaves with the next one current.)
+        let key = entryKey(), heldAt, holding, quiet;
+        const kept = () => { const n = store ? store.getItem("place " + key) : history.state?.place; return n == null ? undefined : +n; };
+        const keep = (top) => (store ? store.setItem("place " + key, top) : history.state?.place === top || history.replaceState({ ...history.state, place: top }, ""));
+        const target = () => document.querySelector(":target") ?? (named() && document.getElementById(named()));
+        const aim = () => (heldAt === undefined ? target()?.scrollIntoView({ behavior: "instant" }) : scrollTo({ top: heldAt, behavior: "instant" }));
+        const release = () => { holding?.abort(); holding = undefined; sized.disconnect(); clearTimeout(quiet); };
+        // (Let go once built and a second at its place with no change of size, or 30 s short of it: a read that's slow.)
+        const settle = () => { clearTimeout(quiet); quiet = setTimeout(() => (building() ? settle() : release()), heldAt === undefined || Math.abs(scrollY - heldAt) < 1 ? 1000 : 30_000); };
+        const sized = new ResizeObserver(() => (aim(), settle()));
+        const hold = (at) => {
+          release();
+          heldAt = at;
+          if (at === undefined && !location.hash && !named()) return;
+          holding = new AbortController();
+          for (const type of ["wheel", "touchstart", "keydown", "pointerdown"]) addEventListener(type, release, { passive: true, signal: holding.signal });
+          sized.observe(root);
+        };
+        // (A link to the address the page has, or to the section it names already, replaces its entry and keeps its key and
+        // state: the place kept is the replaced one's.)
+        const forget = () => (store ? store.removeItem("place " + key) : history.replaceState({ ...history.state, place: undefined }, ""));
+        if (nav?.activation?.navigationType === "replace") forget();
+        hold(kept());
+        // An entry arrived at, by a step or a link of the page's own (popstate is fired for both): its place, else its section,
+        // else its top (nothing kept: it was never scrolled). Held while the page builds; else put back once, in the frame after
+        // its listeners drew it, as the browser would, so a page's own frame after that still wins (choice.js).
+        addEventListener("popstate", () => {
+          // (The same key: a replace, as above. A step always arrives at another entry, and the point was the first one's.)
+          const left = key;
+          point = undefined;
+          key = entryKey();
+          if (key === left) forget();
+          const at = kept() ?? (location.hash || addressed() ? undefined : 0);
+          if (building()) return hold(at);
+          heldAt = at;
+          requestAnimationFrame(aim);
+        });
+        // (Shown again from the back-forward cache: held too, so the scroll end iOS fires then, reading 0 for a moment, keeps nothing.)
+        addEventListener("pageshow", (event) => event.persisted && hold(kept()));
+        // (Not while it holds: what it holds is the place. Nor hidden while it builds: WebKit hides it after failing its cancelled
+        // reads; nor, storage refused, into the next entry's state, current in WebKit's hide above.)
+        // The address follows the section read, as a scroll ends: the first whose top sits at its scroll-margin-top (within
+        // 1 px), where a link or a scroll to it lands it (a short one leaves the next heading in the top third); else the
+        // last whose heading is in the window's top third or above (at the page's end, anywhere in the window: a short last
+        // section's never reaches the top third); else the page's own, above the first. Its limit: a section the page ends
+        // before it reaches its margin is named by the second rule, so a link to it can show one below. A section not shown
+        // (hidden, so no box) is none. Written only when it changes (Safari limits how often), into the same entry: its key
+        // and state, so its kept place, stay.
+        const follow = () => {
+          const line = scrollY + innerHeight < root.scrollHeight - 1 ? innerHeight / 3 : innerHeight;
+          let at = base;
+          for (const name of names) {
+            const element = document.getElementById(name), top = element?.getClientRects()[0]?.top;
+            if (top > line) break;
+            if (top === undefined) continue;
+            at = base + name + "/";
+            // (Its style read only from the window's top down: a section above it can't sit at a margin of 0 or more, and
+            // reading every one took follow() 1.3 to 1.7 times as long.)
+            if (top >= -1 && Math.abs(top - parseFloat(getComputedStyle(element).scrollMarginTop)) <= 1) break;
+          }
+          if (at !== location.pathname) history.replaceState(history.state, "", at + location.search);
+        };
+        addEventListener("scrollend", () => holding || (keep(scrollY), names.length && follow()));
+        document.addEventListener("visibilitychange", () => document.hidden && !holding && !building() && (store || history.state?.placeKey === key) && keep(scrollY));
+        // A link to one of the page's sections, or to the page, from the page: a step within it, as a hash link's was, with
+        // no load; to the address it has, no step. A link to a point in it that's no section (#id) is the browser's, its
+        // hash then taken off the address, unless the page owns it.
+        addEventListener("click", (event) => {
+          const link = event.target.closest?.("a[href]");
+          if (!names.length || !link || event.defaultPrevented || event.button || event.metaKey || event.ctrlKey || event.shiftKey || event.altKey || ![null, "", "_self"].includes(link.getAttribute("target"))) return;
+          // (Its attributes: an SVG link's href and target are no strings.)
+          const url = new URL(link.getAttribute("href"), location.href), name = names.find((name) => url.pathname === base + name + "/");
+          if (url.origin !== location.origin || url.search !== location.search || url.hash || (url.pathname !== base && !name)) return;
+          event.preventDefault();
+          const section = name && document.getElementById(name);
+          if (url.pathname !== location.pathname) window.entryPlace.start(url.pathname + url.search, section ? Math.round(section.getBoundingClientRect().top + scrollY) : 0);
+          section ? section.scrollIntoView() : scrollTo({ top: 0 });
+        });
+        addEventListener("hashchange", () => ownHash || history.replaceState(history.state, "", location.pathname + location.search));
+        window.entryPlace = {
+          // An entry the page makes (at url, else the address it has) that starts at the place top, pushed, or with replace the
+          // current one, its state kept, and state added.
+          start(url, top, { replace = false, state = {} } = {}) {
+            // (The entry left keeps where the reader is: a scroll stopped by the page's end can end with no scrollend.)
+            if (!replace && !holding) keep(scrollY);
+            release();
+            // (Storage refused, the place goes in the state the one write makes.)
+            history[replace ? "replaceState" : "pushState"]({ ...(replace && history.state), ...state, ...(keyInState && !replace && { placeKey: newKey() }), ...(!store && { place: top }) }, "", url);
+            key = entryKey();
+            store?.setItem("place " + key, top);
+          },
+          // A step Back to a view the page draws again, called from its popstate listener: the page is building again, held at
+          // the entry's place as on a first build until the page takes data-drawing off. The place, 0 for an entry never
+          // scrolled, or undefined for the section its address names.
+          back() {
+            hold(heldAt);
+            if (heldAt !== undefined) root.setAttribute("data-drawing", "");
+            return heldAt;
+          },
+        };
+      }
+    </script>
+    <!-- /place -->
+  </head>
+  <body>
+  <header class="glass">
+  <a class="brand" href="/"><img src="/assets/logo/logo.svg" alt="">Bitview</a>
+  <canvas id="sand" role="img" aria-label="An hourglass of orange sand: most of it has fallen, a little is left above."></canvas>
+  <p id="up" class="up"><canvas id="digits" aria-hidden="true"></canvas><span id="number"></span></p>
+  <div id="fall" class="thread"><img src="/hourglass/falling.webp" alt=""></div>
+  <svg id="exist" class="down" viewBox="0 0 1000 90"><text class="many" x="500" y="44" id="out"></text><text x="500" y="80">bitcoin exist today</text></svg>
+  <button id="turn" class="corner" hidden><svg viewBox="0 0 20 20" aria-hidden="true"><path/></svg><span id="act"></span></button>
+  <div id="foot"><h1 id="line">There can never be more than 21 million</h1><p id="pace">The flow halves about every four years, so the last 4% of all bitcoin takes until about 2140.</p></div>
+  </header>
+  <main>
+  <section id="next-halving">
+  <h2>The next halving <span id="when">is around spring 2028</span></h2>
+  <p>At a halving, the number of new bitcoin made each day is cut in half.</p>
+  <ul id="necks">
+  <li><i><span class="thread"><img src="/hourglass/falling.webp" alt=""></span></i><b>About <span id="before">450</span></b>new bitcoin a day<br><span id="since">since April 2024</span></li>
+  <li><i><span class="thread"><img src="/hourglass/falling.webp" alt=""></span></i><b>About <span id="after">225</span></b>new bitcoin a day<br><span id="from">from spring 2028</span></li>
+  </ul>
+  <p>About every ten minutes a block of payments is recorded, and new bitcoin come with it. <span id="next">The halving comes at block 1,050,000, in spring 2028.</span></p>
+  </section>
+  <section id="every-four-years">
+  <h2>Every heap is half the one before</h2>
+  <p>Each is the new bitcoin of about four years, from one halving to the next. The dotted ones are still to come. After them come 25 more, too small to draw.</p>
+  <ol id="eras"></ol>
+  </section>
+  <section id="the-last-bitcoin">
+  <h2>Around 2140, the last bitcoin is made</h2>
+  <p>Today, the miners, whose computers record the payments, earn new bitcoin and the fees people add to their payments. From 2140 on, only the fees are left.</p>
+  <div class="glass"><div><p class="up"><canvas id="none" role="img" aria-label="0 bitcoin still to come"></canvas></p><svg class="down" viewBox="0 0 1000 90"><text class="many" x="500" y="44" id="all">20,999,770</text><text x="500" y="80">bitcoin in 2140</text></svg></div></div>
+  <p>As things stand, that is <span id="gone">230</span> fewer than 21 million. Some were sent where nobody can ever spend them, others were due to a miner who never claimed them.</p>
+  <p>Bitcoin whose owners can no longer reach them still count here.</p>
+  </section>
+  <p id="on">Many bitcoin haven’t moved for years. <a href="/vintages/">See how much still lies untouched from each year</a></p>
+  <p id="read">All of this is counted from Bitcoin’s own records, which grow by a block about every ten minutes.</p>
+  <div id="lost" role="status"></div>
+  </main>
+  <svg class="sign" viewBox="0 0 5213 1000" aria-hidden="true"><path d="M0 1000V0H453Q536 0 598 29Q659 58 692 113Q724 168 724 243Q724 300 704 348Q684 397 649 428Q614 459 570 475V481Q621 493 662 524Q703 555 726 604Q749 653 749 723Q749 821 708 882Q666 943 594 972Q522 1000 427 1000ZM181 844H430Q494 844 528 810Q563 776 563 704Q563 662 548 630Q534 599 503 582Q472 566 424 566H181ZM181 414H411Q455 414 483 397Q512 379 526 350Q541 321 541 281Q541 220 508 188Q475 156 418 156H181ZM885 1000V0H1067V1000ZM1462 1000V157H1179V0H1924V157H1643V1000ZM2259 1000 1956 0H2150L2335 638Q2341 660 2348 688Q2354 716 2360 743Q2366 770 2372 789H2379Q2382 778 2387 756Q2392 733 2399 703Q2405 673 2413 640L2598 0H2786L2481 1000ZM2883 1000V0H3066V1000ZM3246 1000V0H3933V156H3429V411H3875V569H3429V844H3942V1000ZM4239 1000 4006 0H4195L4321 585Q4328 628 4333 664Q4338 699 4342 724Q4345 749 4347 767H4356Q4357 754 4360 730Q4363 707 4367 680Q4372 653 4376 628Q4380 602 4382 585L4507 0H4727L4845 585Q4851 608 4856 640Q4860 671 4865 705Q4870 738 4874 767H4880Q4883 754 4887 732Q4890 711 4895 684Q4900 657 4905 631Q4910 605 4912 585L5042 0H5213L4975 1000H4770L4641 405Q4634 367 4628 332Q4622 296 4619 267Q4616 238 4613 222H4606Q4604 239 4600 274Q4595 309 4589 345Q4583 381 4579 405L4448 1000Z"/></svg>
+  <noscript><!-- page-info-body --><!-- /page-info-body --></noscript>
+  <script type="module" src="/hourglass/main.js"></script>
+  </body>
+</html>
