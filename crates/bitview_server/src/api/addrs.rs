@@ -41,9 +41,9 @@ use crate::{
     request_state::RequestState,
 };
 
-/// Esplora's page sizes, defaults and maxima of `max_txs`, as mempool.space's: `/txs` and
-/// `/txs/mempool` return up to `TXS_PAGE` (on `/txs` mempool entries first, the chain filling
-/// the rest), as does our own `/txs/brief`, `/txs/chain` up to `CHAIN_PAGE`, `/txs/summary` up to `SUMMARY_PAGE`.
+/// Esplora's page sizes, defaults and maxima of `max_txs`, as mempool.space's: `/txs`, our own
+/// `/txs/brief` and `/txs/mempool` return up to `TXS_PAGE` (on the first two mempool entries first,
+/// the chain filling the rest), `/txs/chain` up to `CHAIN_PAGE`, `/txs/summary` up to `SUMMARY_PAGE`.
 const TXS_PAGE: usize = 50;
 const CHAIN_PAGE: usize = 25;
 const SUMMARY_PAGE: usize = 5_000;
@@ -586,7 +586,7 @@ pub(super) fn add_routes(router: ApiRouter<AppState>) -> ApiRouter<AppState> {
             serve_txs_brief(state, &headers, path.addr).await
         },
         |op| op.id("get_address_txs_brief").tag(tags::ADDRESSES).summary("Address transactions in brief")
-            .description("An address's latest 50 transactions in a few KB, those `GET /api/address/{address}/txs` answers whole: the ones waiting in the mempool, then the confirmed ones, newest first. Each has its ID, its block's height and time, and `value`, the satoshis the address received less those it spent, as `GET /api/address/{address}/txs/summary` counts them, which pages through the whole confirmed history.\n\n`look_alikes` names what address poisoning leaves in a history, a small payment sent so that a look-alike is copied by mistake; it is mostly `[]`. Two addresses look alike when their last 4 characters agree and so do the first ones, past what every address of their type begins with (`1`, `3`, `bc1q`, `bc1p`): 2 of them against the address asked for, 3 against one that another of the transactions names. Upper and lower case count as the same. A look-alike can be there by chance, and one further back in the history isn't looked for.")
+            .description("An address's latest 50 transactions, usually in a few KB: those `GET /api/address/{address}/txs` answers whole, the ones waiting in the mempool first, then the confirmed ones, newest first. Each has its ID, its block's height and time, and `value`: the satoshis the address received less those it spent. A waiting one has no height or time, and no `value` while what it spends is still being looked up. For the whole confirmed history: `GET /api/address/{address}/txs/summary`.\n\n`look_alikes` helps against address poisoning: a small payment sent so that an address made to resemble a familiar one is copied by mistake. It lists the addresses in the transaction that look like the one asked for, or like an address in another of these transactions, and is mostly `[]`. Of two such others each is listed as like the other: which one is genuine can't be told from here, and a likeness can be chance. Two addresses look alike when their last 4 characters agree and so do the first ones, past what every address of their type begins with (`1`, `3`, `bc1q`, `bc1p`): 2 of them against the address asked for, 3 between two others. Upper and lower case count as the same. One further back in the history isn't looked for.")
             .json_response::<Vec<AddressTxBrief>>().not_modified(),
     )).api_route("/api/address/{address}/txs/mempool", get_with(
         async |method: Method, headers: HeaderMap, Path(path): Path<AddressParam>, Query(query): Query<AddressMempoolTxsQuery>,

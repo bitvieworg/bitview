@@ -32,9 +32,9 @@ struct Named {
 }
 
 /// Gives each of `txs`, a page of transactions of the address `own`, the addresses it names that look like
-/// `own`, or like one that another of them names: what address poisoning leaves in a history. Two that only
-/// ever stand in the same transaction aren't: whoever pays picks both. `scripts` are those each of `txs`
-/// spends and pays.
+/// `own`, or like one that another of them names: address poisoning leaves such pairs, and nothing here
+/// tells the genuine one. Two first named in the same transaction aren't compared: whoever pays picks both.
+/// `scripts` are those each of `txs` spends and pays.
 pub(super) fn mark_look_alikes<'a>(
     own: &Address,
     txs: &mut [AddressTxBrief],

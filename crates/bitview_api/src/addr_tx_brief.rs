@@ -3,7 +3,7 @@ use serde::{Deserialize, Serialize};
 
 use bitview_primitives::{Address, Height, Timestamp, Txid};
 
-/// One of an address's latest transactions: what it did to the address's balance, and the look-alikes it names
+/// One of an address's latest transactions: what it did to the address's balance, and the addresses in it that look like others
 #[derive(Debug, Serialize, Deserialize, JsonSchema)]
 pub struct AddressTxBrief {
     pub txid: Txid,
@@ -18,20 +18,20 @@ pub struct AddressTxBrief {
     #[schemars(example = -961_520)]
     #[serde(skip_serializing_if = "Option::is_none")]
     pub value: Option<i64>,
-    /// The addresses in it that start and end like the one asked for, or like one another of the transactions
-    /// names; those like the one asked for first
+    /// Addresses in it that start and end like the one asked for, or like an address in another of these
+    /// transactions. Those like the one asked for come first
     pub look_alikes: Vec<AddressLookAlike>,
 }
 
-/// An address that starts and ends like another one
+/// An address that starts and ends like another one: which of the two is genuine isn't known
 #[derive(Debug, Serialize, Deserialize, JsonSchema)]
 pub struct AddressLookAlike {
-    /// The look-alike
+    /// The address in this transaction
     pub address: Address,
     /// The address it looks like
     pub like: Address,
-    /// Height of the block of the transaction that names `like`. Absent while that one waits in the mempool, and
-    /// when `like` is the address asked for
+    /// Height of the block of the oldest of these transactions that names `like`. Absent while that one waits in
+    /// the mempool, and when `like` is the address asked for
     #[serde(skip_serializing_if = "Option::is_none")]
     pub like_height: Option<Height>,
 }
