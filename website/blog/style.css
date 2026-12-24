@@ -4,8 +4,8 @@
    as the chart desks set theirs; one headline a part; the index's posts on one rule, the feed's address a tap away.
    Fraunces over Literata (the owner's picks). Pages written by scripts/blog.mjs, drawn by blog.js. */
 @font-face { font-family: Fraunces; src: url("/assets/fonts/Fraunces.blog.woff2") format("woff2"); font-weight: 600; font-display: swap; }
-@font-face { font-family: Literata; src: url("/assets/fonts/Literata.blog.woff2") format("woff2"); font-weight: 340 650; font-display: swap; }
-@font-face { font-family: Literata; src: url("/assets/fonts/Literata-Italic.blog.woff2") format("woff2"); font-weight: 340 650; font-style: italic; font-display: swap; }
+@font-face { font-family: Literata; src: url("/assets/fonts/Literata.blog.woff2") format("woff2"); font-display: swap; }
+@font-face { font-family: Literata; src: url("/assets/fonts/Literata-Italic.blog.woff2") format("woff2"); font-style: italic; font-display: swap; }
 :root {
   color-scheme: light dark;
   --head: Fraunces, "Fraunces Fallback", Georgia, serif;
