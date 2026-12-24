@@ -216,10 +216,10 @@ where
 }
 
 impl Indexer {
-    /// Whether the data of `context` holds a block, by its last checkpoint: a start that ended before its first one left
+    /// The last block the data of `context` holds, by its last checkpoint: a start that ended before its first one left
     /// folders and none. Opens nothing.
-    pub fn has_blocks(context: ImportContext<'_>) -> bool {
-        Stores::has_blocks(&STORAGE.path(context))
+    pub fn last_block(context: ImportContext<'_>) -> Option<Height> {
+        Stores::last_block(&STORAGE.path(context))
     }
 
     /// Imports and validates an indexer for writing against `reader`, without contacting the
@@ -434,6 +434,27 @@ impl Indexer {
     /// readers: a plugin lowering it (to rewrite its own rows) never moves the others' start.
     pub fn compute_start(&self) -> Lengths {
         self.compute_start
+    }
+
+    /// Readies the dependents to compute the chain on disk as it is, as an index run that finds no new block does, and
+    /// returns whether it did: only where the node goes on from its last block, so readers can have it before the
+    /// blocks that follow, and never the first part of a first sync.
+    pub fn resume_as_is(&mut self, context: UpdateContext<'_>) -> Result<bool> {
+        let client = self.reader.client();
+        let Some(last) = self.lengths.last_height() else {
+            return Ok(false);
+        };
+        if self.stores.is_serving_deferred()
+            || self.stores.is_h2i_deferred()
+            || !client.goes_on_from(last, CATCH_UP_BLOCKS)
+            || !client.is_in_best_chain(&self.tip_of(&self.lengths).0)?
+        {
+            return Ok(false);
+        }
+        info!("Serving the chain up to block {last}, then the blocks after it once Bitcoin Core has them all");
+        self.compute_start = self.floored(self.lengths);
+        context.progress().set(*last, *last);
+        Ok(true)
     }
 
     /// The lengths every store holds rows for, committed before any background ingestion in

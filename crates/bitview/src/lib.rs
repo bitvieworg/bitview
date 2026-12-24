@@ -16,7 +16,7 @@ use bitview_exit::Exit;
 use bitview_logger::{NOW, init, log_to, now};
 #[cfg(feature = "full-api")]
 use bitview_mempool::{Mempool, audit::AuditStore};
-use bitview_plugin_indexer::Indexer;
+use bitview_plugin_indexer::{CATCH_UP_BLOCKS, Indexer};
 use bitview_reader::Reader;
 use bitview_rpc::Client;
 use tokio::runtime::Builder;
@@ -303,7 +303,17 @@ where
     let mut tells = true;
     #[cfg(feature = "full-api")]
     let mut capture = None;
+    // Whether the node has had every block it knew of: what it lacks at the start comes in one update once it has it.
+    let mut caught_up = false;
     loop {
+        if !caught_up {
+            record_node(&client, &query)?;
+            caught_up = client.check_synced().is_ok();
+            if !caught_up {
+                sleep(TIP_INTERVAL);
+                continue;
+            }
+        }
         let asked = Instant::now();
         // Compare against published state, not a cached node observation: a
         // reorg can replace the tip without changing its height.
@@ -416,8 +426,9 @@ where
     }
 }
 
-/// The node, its login and its files, once they are all there and the node is synced. What is missing may come right by
-/// itself or by a hand elsewhere, on Bitview's own settings too: each pass begins from nothing, and says what it lacks.
+/// The node, its login and its files, once they are all there and the node is synced or goes on from the chain on disk.
+/// What is missing may come right by itself or by a hand elsewhere, on Bitview's own settings too: each pass begins from
+/// nothing, and says what it lacks.
 fn connect(exit: &Exit) -> RunConfig {
     // (Core writes a line in its own log at each login it refuses.)
     const RETRY: Duration = Duration::from_secs(5);
@@ -426,12 +437,17 @@ fn connect(exit: &Exit) -> RunConfig {
     let mut told = None::<Instant>;
     loop {
         let ready = Config::import().and_then(|config| config.connect()).and_then(|run| {
+            let last = Indexer::last_block(ImportContext::new(&run.server.data_path, exit));
             // (Without one there is nothing to index; an index that holds blocks can do without.)
-            if !Indexer::has_blocks(ImportContext::new(&run.server.data_path, exit)) {
+            if last.is_none() {
                 run.reader.read_first_block()?;
             }
-            // Bootstrap measures its backlog against the synced tip.
-            run.reader.client().check_synced()?;
+            // The chain on disk is served while the node catches up; any other start measures its backlog against the
+            // synced tip.
+            let client = run.reader.client();
+            if !last.is_some_and(|last| client.goes_on_from(last, CATCH_UP_BLOCKS)) {
+                client.check_synced()?;
+            }
             Ok(run)
         });
         match ready {

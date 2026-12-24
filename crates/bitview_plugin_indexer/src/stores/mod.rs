@@ -192,9 +192,8 @@ impl Stores {
         parent.join("stores")
     }
 
-    pub(crate) fn has_blocks(parent: &Path) -> bool {
-        let checkpoint = StoresCheckpoint::new(&Self::path(parent)).read();
-        matches!(checkpoint, Ok(Some(lengths)) if !lengths.height.is_zero())
+    pub(crate) fn last_block(parent: &Path) -> Option<Height> {
+        StoresCheckpoint::new(&Self::path(parent)).read().ok()??.last_height()
     }
 
     pub(crate) fn import(parent: &Path, version: Version) -> Result<Self> {

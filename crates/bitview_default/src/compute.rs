@@ -620,6 +620,11 @@ impl DefaultPlugins {
 
 impl ComputePluginSet for DefaultPlugins {
     fn bootstrap_compute(&mut self, context: UpdateContext<'_>) -> Result<BootstrapAction> {
+        // (A stop can have left plugins behind the indexer.)
+        if self.indexer.resume_as_is(context)? {
+            self.compute_dependents(context)?;
+            return Ok(BootstrapAction::Ready);
+        }
         let blocks_behind = if cfg!(debug_assertions) {
             0
         } else {

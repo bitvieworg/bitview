@@ -1410,6 +1410,7 @@ dependencies = [
  "bitview_error",
  "bitview_exit",
  "bitview_logger",
+ "bitview_plugin_indexer",
  "bitview_primitives",
  "libc",
  "parking_lot",

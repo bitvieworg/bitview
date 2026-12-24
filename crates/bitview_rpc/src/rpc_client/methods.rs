@@ -125,6 +125,20 @@ impl Client {
         self.0.call_with_retry("getchaintips", &NO_ARGS)
     }
 
+    /// Whether the node knows of 1 to `within` blocks past `last`, each of its best branches going on from the block it has
+    /// connected there: that block then stays while it connects them. False in any doubt, a refused call included.
+    pub fn goes_on_from(&self, last: Height, within: u32) -> bool {
+        let Ok(mut tips) = self.get_chain_tips() else {
+            return false;
+        };
+        // The best by height, whatever else its status: blocks that came and aren't connected yet change it.
+        tips.retain(|tip| tip.status != "invalid");
+        let best = tips.iter().map(|tip| tip.height).max().unwrap_or_default();
+        tips.retain(|tip| tip.height == best);
+        (1..=within).contains(&best.saturating_sub(*last))
+            && tips.iter().all(|tip| tip.height - tip.branchlen >= *last)
+    }
+
     /// The canonical block hashes of the inclusive height range `start..=end`, in height order,
     /// in sequential batches of `BATCH_CHUNK` (2,000) requests, each retried as single calls are
     /// (lost connections, the node warming up).

@@ -15,6 +15,7 @@ bitview = { workspace = true }
 bitview_default = { workspace = true, features = ["bench-cpu"] }
 bitview_error = { workspace = true }
 bitview_logger = { workspace = true }
+bitview_plugin_indexer = { workspace = true }
 bitview_primitives = { workspace = true }
 libc = { workspace = true }
 parking_lot = { workspace = true }

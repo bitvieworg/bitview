@@ -27,7 +27,8 @@ impl Query {
     pub fn verify_block_positions(&self) -> Result<()> {
         let guard = self.pin_safe_lengths()?;
         if let Some(tip) = guard.lengths().last_height() {
-            for height in [0, *tip / 4, *tip / 2, *tip - *tip / 4, *tip] {
+            // Not the newest, which a node's crash can move: the first update reads them back.
+            for height in [0, *tip / 4, *tip / 2, *tip - *tip / 4] {
                 let height = Height::from(height);
                 let hash = self.block_hash_by_height(height, &guard)?;
                 self.verified_header(height, &hash, &guard)?;
