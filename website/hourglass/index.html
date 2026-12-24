@@ -67,7 +67,7 @@
       /* /craft rules */
       :root { --u: max(0.91svh, 4.4px); /* (never so small that what's written in the glass can't be read: then it's taller than the screen) */ overflow-x: clip; --ground: light-dark(#3178d0, #1a2235); --edge: max(24px, 50vw - 280px); /* the words, all down the page */ background: var(--ground); color: #fff; font: 400 17px/1.45 -apple-system, system-ui, sans-serif; -webkit-text-size-adjust: 100%; }
       body { margin: 0; overflow-x: clip; }
-      header { position: relative; box-sizing: border-box; min-height: calc(var(--u) * 100 + 9svh); padding: calc(var(--u) * 88) var(--edge) calc(env(safe-area-inset-bottom) + 16px); background: url("/hourglass/still-day.jpg") top / auto calc(var(--u) * 100) no-repeat; } /* (the glass, and the words under it, however large) */
+      header { position: relative; box-sizing: border-box; min-height: calc(var(--u) * 100 + 9svh); padding: calc(var(--u) * 88) var(--edge) 16px; background: url("/hourglass/still-day.jpg") top / auto calc(var(--u) * 100) no-repeat; } /* (the glass, and the words under it, however large) */
       @media (prefers-color-scheme: dark) { header { background-image: url("/hourglass/still-night.jpg"); } }
       /* A finger that sets off sideways has the glass; one that sets off up or down scrolls the page. */
       #sand { position: absolute; inset: 0; width: 100%; height: calc(var(--u) * 100); touch-action: pan-y; user-select: none; -webkit-user-select: none; -webkit-touch-callout: none; cursor: grab; }
