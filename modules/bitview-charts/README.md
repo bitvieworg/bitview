@@ -75,7 +75,7 @@ chart.show(365);                                 // the last 365 points in view
   then as wide as its labels and tags need (`axisShown`: wider at once, never narrower by itself: `fitAxes()`, or a price axis' double-click, fits them again; every point kept where it is on the screen, the axis growing over the plot's edge);
   `leftAxis`, the left one's, where a pane has a left scale (as `axis`; `leftShown`); both fields too, then `layout()`; `axisLeast`, the narrowest either goes (28), a page's own words kept on one or charts under each other lined up; `dateFormat`, how the crosshair writes a point's time (seconds). `timeAxis.format`, a
   page's own time labels: `(t, kind, unit)` (kind "year", "month", "day" or "time": what the label starts; unit, the step its
-  row counts in: "year", "month", "day", "hour" or "minute") to words, "" for none there, null for the library's. `timeAxis`, the
+  row counts in: "year", "month", "day", "hour" or "minute") to words, "" for none there, null for the library's; `timeAxis.inset`, pixels at its left no label starts in (0). `timeAxis`, the
   axis along the bottom (a `TimeAxis`, dates): `new PointsAxis(label)` (from `points.js`, not `index.js`: only a page that
   draws one loads it) names points instead (values or categories: a histogram's bins), `(i) => label`, "" for none, each
   under its point, every nth labelled one where they don't all fit (n 1, 2, 5, 10, 20, …), 12 px apart at least; the
@@ -138,7 +138,7 @@ chart.show(365);                                 // the last 365 points in view
   the last place in view; the last point with `ahead: false`); a finger pans once it's moved 6 pixels; none over a page's own element over the chart (a
   legend); its level across at the pointer, or on the line the pointer's on at its value
   there (a `Custom`'s `reading`), its value's badge over its axis' tags (each still read beside it), its date's
-  on the time axis' middle, level with its dates, covering the time axis' labels it touches (none shows cut beside it); a dot on each line at its point, the line
+  on the time axis' middle, level with its dates, over the time axis' labels as the value's is; a dot on each line at its point, the line
   pointed at's larger, ringed in its color (`crosshair.pointed`: a page's line, null none; left undefined, the one a
   pointer's on, as its listeners are told). Lines first, dots over them: its lines, a page's own that go with it (a
   `Custom`'s `crosshair`), then the dots its line down crosses (a mark's, a line's own, drawn again over it) and its
@@ -283,8 +283,8 @@ clears); avoid reflecting programmatic calls. A programmatic
   `format`, else as its side writes values, given its axis's step there; a side's tags, none over another, in one stack
   in value order (a price line's too) around the anchor, the first line from the top whose tag sits level with it, whole,
   in the pane: under it each tag at its line, or a tag under the one above where that's lower; over it, at its line or a
-  tag over the one below; none left out, those that run off the pane cut by its edge; scale labels a tag would touch
-  dropped; one where lines read the same); `priceLine`, a dotted line across at it (drawn with it: the series added after it, their marks too, over it); `stroke: false`, no line (its tag and price
+  tag over the one below; none left out, those that run off the pane cut by its edge; drawn over the scale's labels,
+  as the crosshair's tag is over both: none dropped or moved for one; one where lines read the same); `priceLine`, a dotted line across at it (drawn with it: the series added after it, their marks too, over it); `stroke: false`, no line (its tag and price
   line kept); `outline`, a color it's edged in (over a heatmap, a cloud, another line: it stands off them), `outlineWidth`
   wide on each side (none: the line's width); `cap`, its strokes' line cap (`"round"`: each dash a pill, its outline
   ringing it all round); `dots`, a

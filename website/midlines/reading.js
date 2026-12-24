@@ -4,16 +4,14 @@ import { sideways, SLOP } from "../modules/bitview-charts/index.js";
 import { Custom } from "../modules/bitview-charts/custom.js";
 import { rightBlank } from "../modules/bitview-charts/timeline.js";
 import { FROM, dated } from "./study.js";
-import { $, SIZE, apart, grip } from "./parts.js";
+import { $, apart, grip } from "./parts.js";
 
 /** The room left after the last day, in pixels, by a view's button or by hand (heroChart's own END). */
 const END = 4;
-/** The grip's margin, in pixels: its paper ring, so the chart's words never touch it. */
+/** The grip's margin, in pixels. */
 const RING = 7;
 /** Where the page's words begin, from `box`'s left edge: a chart's lines run to the screen's edge, under a phone's cutout; no word does. */
 const margin = (/** @type {HTMLElement} */ box) => Math.max(0, $("lead").getBoundingClientRect().left - box.getBoundingClientRect().left);
-/** Blank words about `width` wide, for a tag that keeps the axis's years clear of it. */
-const blank = (/** @type {number} */ width) => "\u2003".repeat(Math.max(0, Math.ceil((width - 16) / SIZE)));
 
 /**
  * `hero`, in `box`, read by a finger, a pointer or keys: with every day in view (`whole`) there is nowhere to pan, so a
@@ -24,18 +22,12 @@ const blank = (/** @type {number} */ width) => "\u2003".repeat(Math.max(0, Math.
  * @param {{ last: number, whole: () => boolean, told: (day: number) => void, label?: string }} on
  */
 export function readable(hero, box, { last, whole, told, label }) {
-  const { chart, pane } = hero, { time } = chart, thumb = grip(label ?? "");
-  let day = last, inset = margin(box), half = 0;
+  const { chart } = hero, { time } = chart, thumb = grip(label ?? "");
+  let day = last, inset = (chart.timeAxis.inset = margin(box)), half = 0;
   (time.reserve = (/** @type {number} */ w) => END - rightBlank(w)), (time.share = 1);
-  chart.onLayout(() => { inset = margin(box); });
+  chart.onLayout(() => { inset = chart.timeAxis.inset = margin(box); });
   /** Where the grip stands: under the day read, whole on the chart. */
   const under = () => Math.min(Math.max(Math.min(Math.max(time.x(day), 0), time.width), half + RING), chart.width - half - RING);
-  // (Blank tags over the margin and the grip: the axis keeps its years clear of both.)
-  pane.add(new Custom({ draw: () => {}, timeTags: (add) => {
-    const clear = (/** @type {number} */ l, /** @type {number} */ r) => add((l + r) / 2, blank(r - l), "transparent", "transparent");
-    if (inset) clear(0, inset);
-    if (label) clear(under() - half - RING, Math.min(under() + half + RING, time.width));
-  } }));
   // (The day is the grip's to say.)
   chart.crosshair.setFormat(() => "");
   const place = () => { if (label) thumb.style.transform = `translateX(${Math.round(under() - half)}px)`; };
@@ -57,7 +49,7 @@ export function readable(hero, box, { last, whole, told, label }) {
   if (label) {
     box.append(thumb), (chart.timeHeight = Math.max(34, thumb.offsetHeight + 4)), (half = thumb.offsetWidth / 2);
     // (A date is narrower than today's words: told by its observer, never read back as the chart moves.)
-    new ResizeObserver(([{ borderBoxSize: [{ inlineSize }] }]) => { (half = inlineSize / 2), place(), chart.invalidate(true); }).observe(thumb);
+    new ResizeObserver(([{ borderBoxSize: [{ inlineSize }] }]) => { (half = inlineSize / 2), place(); }).observe(thumb);
     thumb.setAttribute("aria-valuemin", String(FROM)), thumb.setAttribute("aria-valuemax", String(last));
     chart.onRange(settle), chart.onLayout(settle), settle();
   } else chart.timeHeight = 34;
@@ -109,11 +101,11 @@ export function readable(hero, box, { last, whole, told, label }) {
   return () => inset;
 }
 
-/** The least room between two tags' middles, and between a tag and a level's words, in pixels. */
-const TAG = 18, AIR = 5;
+/** The least room between two tags' middles, in pixels. */
+const TAG = 18;
 /**
  * A chart's tags at its right edge, all of the day read: `rows` gives each its value, its words and its colour. Two that
- * would touch stand one under the other, one off the scale at the edge it is past, and a level's words a tag comes near go.
+ * would touch stand one under the other, one off the scale at the edge it is past.
  * @param {() => { v: number, words: string, colour: string }[]} rows
  */
 export const dayTags = (rows) => new Custom({
@@ -122,7 +114,7 @@ export const dayTags = (rows) => new Custom({
     const h = scale.height, tags = rows().filter(({ v }) => v > 0).map(({ v, words, colour }) => { const y = scale.y(v), past = y < 0 ? "↑ " : y > h ? "↓ " : ""; return { y: Math.min(Math.max(y, TAG / 2), h - TAG / 2), words: past + words, colour }; }).sort((a, b) => a.y - b.y);
     tags.forEach((t, k) => { if (k) t.y = Math.max(t.y, tags[k - 1].y + TAG); });
     tags.toReversed().forEach((t, k, up) => { t.y = Math.min(t.y, k ? up[k - 1].y - TAG : h - TAG / 2); });
-    for (const { y, words, colour } of tags) { add(y, words, colour); for (const by of [-AIR, AIR]) add(y + by, "", "transparent", "transparent"); }
+    for (const { y, words, colour } of tags) add(y, words, colour);
   },
 });
 /** A gap as its tag says it: signed, and from 100% to the whole, so no day's is wider than another's. */

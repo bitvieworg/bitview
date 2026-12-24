@@ -1,6 +1,6 @@
 // @ts-check
 
-import { inkOn } from "./color.js";
+import { inkOn, solid } from "./color.js";
 
 export const PILL = 18;
 
@@ -42,20 +42,14 @@ export class Tags {
     this.count = 0;
     this.length = Infinity;
     /**
-     * Made once: given to every series asked.
+     * Made once: given to every series asked. A color's alpha is dropped: a label under a tag never shows through it.
      * @param {number} at @param {string} text @param {string} color @param {string} [ink]
      */
     this.add = (at, text, color, ink) => {
       if (!(at > -0.5 && at < this.length + 0.5)) return;
       if (this.count >= this.at.length) ((grown) => (grown.set(this.at), (this.at = grown)))(new Float64Array(this.at.length * 2));
-      const k = this.count++;
-      (this.at[k] = at), (this.texts[k] = text), (this.colors[k] = color), (this.inks[k] = ink || inkOn(color));
+      const k = this.count++, fill = solid(color);
+      (this.at[k] = at), (this.texts[k] = text), (this.colors[k] = fill), (this.inks[k] = ink || inkOn(fill));
     };
-  }
-
-  /** Whether a tag stands from `up` above `at` to `down` under it (both open). @param {number} at @param {number} up @param {number} down */
-  covers(at, up, down) {
-    for (let k = 0; k < this.count; k++) if (this.at[k] > at - up && this.at[k] < at + down) return true;
-    return false;
   }
 }

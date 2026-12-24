@@ -169,19 +169,14 @@ export class Crosshair {
     (within[0] = -left), (within[1] = this.width - left);
     if (pane && level >= pane.top && level <= pane.top + pane.height) {
       const value = pane.scale.value(level - pane.top), words = pane.axisLabel(value, pane.scale, pane.stepAt(value));
-      if (words) pane.cover(g, 0, level - pane.top, pane.top, plot, pane.width - pane.plot, theme), pill(g, words, theme.badge, inkOn(theme.badge), plot, level, "left", PILL, "", within);
+      if (words) pill(g, words, theme.badge, inkOn(theme.badge), plot, level, "left", PILL, "", within);
       const leftValue = pane.left && left ? pane.left.value(level - pane.top) : NaN, leftWords = pane.left && left ? pane.axisLabel(leftValue, pane.left, pane.stepAt(leftValue, pane.left)) : "";
-      if (leftWords) pane.cover(g, 1, level - pane.top, pane.top, -left, left, theme), pill(g, leftWords, theme.badge, inkOn(theme.badge), 0, level, "right", PILL, "", within);
+      if (leftWords) pill(g, leftWords, theme.badge, inkOn(theme.badge), 0, level, "right", PILL, "", within);
     }
     const times = time.times, k = Math.round(i), at = time.timeAt(k), m = times.length;
     const words = at === at && x >= 0 && x <= plot ? (m > 1 && (k < m - 1 ? times[k + 1] - times[k] : times[m - 1] - times[m - 2]) < DAY ? this.fine : this.day)(at) : "";
     if (words) {
       const half = g.measureText(words).width / 2 + 6, middle = Math.max(within[0] + half, Math.min(x, within[1] - half));
-      g.fillStyle = theme.background;
-      for (let n = 0; n < axis.drawnCount; n++) {
-        const at = axis.drawnX[n], reach = axis.drawnHalf[n] + 2;
-        if (Math.abs(at - middle) < half + reach) g.fillRect(at - reach, room + (axis.height - PILL) / 2, 2 * reach, PILL);
-      }
       pill(g, words, theme.badge, inkOn(theme.badge), middle, room + axis.height / 2, "center");
     }
   }
