@@ -17,6 +17,8 @@ pub struct AddressBreakdown {
     pub count: u64,
     /// BTC they hold.
     pub supply: Bitcoin,
+    /// Unspent outputs these addresses hold.
+    pub outputs: u64,
     /// The balance bins' edges in BTC: bin `i` holds balances from `edges[i]` up to, not
     /// including, `edges[i + 1]`. Bin 0 is the zero balance (addresses holding only zero-value
     /// outputs); the others cover 1 satoshi to the 21M BTC cap, 16 a decade: edges at 10^(k/16)
@@ -43,6 +45,8 @@ pub struct AddressBreakdownGroup {
     pub count: u64,
     /// BTC they hold.
     pub supply: Bitcoin,
+    /// Unspent outputs these addresses hold.
+    pub outputs: u64,
     /// The bins holding any of them, as columns from the lowest balances.
     pub bins: AddressBreakdownBins,
 }
@@ -56,4 +60,6 @@ pub struct AddressBreakdownBins {
     pub count: Vec<u64>,
     /// BTC they hold.
     pub supply: Vec<Bitcoin>,
+    /// Unspent outputs these addresses hold.
+    pub outputs: Vec<u64>,
 }

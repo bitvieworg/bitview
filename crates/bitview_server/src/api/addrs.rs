@@ -301,14 +301,14 @@ pub(super) fn add_routes(router: ApiRouter<AppState>) -> ApiRouter<AppState> {
             .description("How many addresses hold bitcoin and how much they hold, split by address type, by whether their public \
                 key is exposed, by the year they last signed and by balance. It covers every address of the types below \
                 holding unspent outputs after the latest published block (pay-to-anchor ones are left out); each cell \
-                has its address count and the BTC they hold. Summed, the cells give the funded address count and the \
-                bitcoin addresses hold, overall or along any of these. Returns `{ height, hash, date, count, supply, \
-                edges, groups }`. `edges` are the balance bins' edges: bin `i` holds balances from `edges[i]` up to, not \
+                has its address count, the BTC and the unspent outputs these addresses hold. Summed, the cells give the \
+                funded address count, the bitcoin and the outputs addresses hold, overall or along any of these. Returns \
+                `{ height, hash, date, count, supply, outputs, edges, groups }`. `edges` are the balance bins' edges: bin `i` holds balances from `edges[i]` up to, not \
                 including, `edges[i + 1]`; bin 0 is a zero balance (only zero-value outputs held), the others cover 1 \
                 satoshi to the 21M BTC cap, 16 a decade: edges at 10^(k/16) satoshis rounded, each listed once, so every \
                 power of ten is one and the lowest bins are a satoshi or two wide. `groups` has one entry per type, \
-                exposure and year holding any address, `{ type, exposed, last_signed_year, count, supply, bins }`, its \
-                `bins` columns `{ bin, count, supply }` from the lowest balances. Types are p2pk (33- and 65-byte keys \
+                exposure and year holding any address, `{ type, exposed, last_signed_year, count, supply, outputs, bins }`, its \
+                `bins` columns `{ bin, count, supply, outputs }` from the lowest balances. Types are p2pk (33- and 65-byte keys \
                 together), p2pkh, p2sh, p2wpkh, p2wsh and p2tr. An address is exposed once the chain shows its public \
                 key: a pay-to-key or Taproot address from its funding, any other once it spent. Counted per address: a \
                 key made public by another address of the same key isn't counted; that was 2,832 BTC (0.04% more \

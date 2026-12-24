@@ -1,13 +1,14 @@
 use std::sync::LazyLock;
 
-use bitview_cohort::{AddressTypeId, AmountRangeId, VintageId};
+use bitview_cohort::{AddressTypeId, AmountRange, AmountRangeId, VintageId};
 use bitview_primitives::{CentsSats, Height, OutputType, Sats, SupplyState};
+use derive_more::{Add, AddAssign, SubAssign, Sum};
 
 use super::{
-    ExposedBalances,
+    AddrCohortState, ExposedBalances,
     exposed_balances::{BINS, bin_of, edges},
 };
-use crate::addr::{Calendar, FundedAddressData};
+use crate::addr::{Calendar, FundedAddressData, MemberState};
 
 /// A funded address in the balance bands and tables: what it holds and what that cost, whether its
 /// public key is exposed, and the block it last signed. Bin and vintage year are resolved only
@@ -43,6 +44,15 @@ impl AddrPlace {
         SupplyState {
             utxo_count: u64::from(self.utxo_count),
             value: Sats::from(self.balance),
+        }
+    }
+
+    #[inline]
+    fn held(&self) -> Held {
+        Held {
+            count: 1,
+            supply: self.balance,
+            outputs: u64::from(self.utxo_count),
         }
     }
 }
@@ -81,21 +91,36 @@ fn served_bin(bin: usize) -> u16 {
     SERVED_EDGES.partition_point(|&edge| edge < lowest) as u16
 }
 
-/// Every funded address by type, exposure, the calendar year it last signed and balance bin: each
-/// cell's address count and the bitcoin they hold. Updated per address and block, like
-/// [`ExposedBalances`].
-#[derive(Clone)]
-pub struct Breakdown {
-    count: Box<[u64]>,
-    sum: Box<[u64]>,
+/// Funded addresses, the satoshis and the unspent outputs they hold.
+#[derive(Debug, Clone, Copy, Default, PartialEq, Add, AddAssign, SubAssign, Sum)]
+pub struct Held {
+    pub count: u64,
+    pub supply: u64,
+    pub outputs: u64,
 }
+
+/// A cell's values as saved.
+const HELD_VALUES: usize = 3;
+
+impl Held {
+    /// What every funded address holds: the counters of all of them, and the bands' outputs.
+    pub(crate) fn by_all(all: &MemberState, bands: &AmountRange<AddrCohortState>) -> Self {
+        Self {
+            count: all.funded,
+            supply: u64::from(all.supply),
+            outputs: bands.iter().map(|band| band.inner.supply.utxo_count).sum(),
+        }
+    }
+}
+
+/// Every funded address by type, exposure, the calendar year it last signed and balance bin: what
+/// each cell's hold. Updated per address and block, like [`ExposedBalances`].
+#[derive(Clone)]
+pub struct Breakdown(Box<[Held]>);
 
 impl Default for Breakdown {
     fn default() -> Self {
-        Self {
-            count: vec![0; CELLS + 1].into(),
-            sum: vec![0; CELLS + 1].into(),
-        }
+        Self(vec![Held::default(); CELLS + 1].into())
     }
 }
 
@@ -109,6 +134,7 @@ pub struct BreakdownCell {
     pub bin: u16,
     pub count: u64,
     pub supply: Sats,
+    pub outputs: u64,
 }
 
 impl Breakdown {
@@ -135,9 +161,8 @@ impl Breakdown {
         place: AddrPlace,
         calendar: &Calendar<'_>,
     ) {
-        let cell = Self::cell(address_type, place, calendar.year_of(place.last_signed));
-        self.count[cell] += 1;
-        self.sum[cell] += place.balance;
+        self.0[Self::cell(address_type, place, calendar.year_of(place.last_signed))] +=
+            place.held();
     }
 
     #[inline]
@@ -147,50 +172,42 @@ impl Breakdown {
         AddrMove { from, to }: AddrMove,
         year_starts: &[Height],
     ) {
+        let cell = |place: AddrPlace| {
+            let year = Calendar::year_of_starts(year_starts, place.last_signed);
+            Self::cell(address_type, place, year)
+        };
         if let Some(from) = from {
-            let cell = Self::cell(
-                address_type,
-                from,
-                Calendar::year_of_starts(year_starts, from.last_signed),
-            );
-            self.count[cell] -= 1;
-            self.sum[cell] -= from.balance;
+            self.0[cell(from)] -= from.held();
         }
         if let Some(to) = to {
-            let cell = Self::cell(
-                address_type,
-                to,
-                Calendar::year_of_starts(year_starts, to.last_signed),
-            );
-            self.count[cell] += 1;
-            self.sum[cell] += to.balance;
+            self.0[cell(to)] += to.held();
         }
     }
 
     /// Merges another partition's breakdown into `self`.
     pub(crate) fn add_assign(&mut self, other: &Self) {
-        for (dst, &src) in self.count.iter_mut().zip(other.count.iter()) {
-            *dst += src;
-        }
-        for (dst, &src) in self.sum.iter_mut().zip(other.sum.iter()) {
+        for (dst, &src) in self.0.iter_mut().zip(&other.0) {
             *dst += src;
         }
     }
 
-    /// The funded addresses and the satoshis they hold, in the cells and outside them.
-    pub(crate) fn totals(&self) -> (u64, u64) {
-        (self.count.iter().sum(), self.sum.iter().sum())
+    /// What every funded address holds, in the cells and outside them.
+    pub(crate) fn total(&self) -> Held {
+        self.0.iter().copied().sum()
     }
 
-    /// The slot outside the cells isn't saved: it is what the restored counters hold beyond them.
-    fn restore_outside(&mut self, funded: u64, supply: u64) {
-        let cells: (u64, u64) = (self.count[..CELLS].iter().sum(), self.sum[..CELLS].iter().sum());
+    /// The slot outside the cells isn't saved: it is what the restored state holds beyond them.
+    fn restore_outside(&mut self, all: Held) {
+        let cells: Held = self.0[..CELLS].iter().copied().sum();
         debug_assert!(
-            cells.0 <= funded && cells.1 <= supply,
-            "the restored breakdown holds {cells:?}, more than the {funded} funded addresses and {supply} sats"
+            cells.count <= all.count && cells.supply <= all.supply && cells.outputs <= all.outputs,
+            "the restored breakdown holds {cells:?}, more than the {all:?} of every funded address"
         );
-        self.count[OUTSIDE] = funded.saturating_sub(cells.0);
-        self.sum[OUTSIDE] = supply.saturating_sub(cells.1);
+        self.0[OUTSIDE] = Held {
+            count: all.count.saturating_sub(cells.count),
+            supply: all.supply.saturating_sub(cells.supply),
+            outputs: all.outputs.saturating_sub(cells.outputs),
+        };
     }
 
     /// Each bin's lowest balance, then the edge closing the top one, in sats: zero, then from
@@ -201,7 +218,8 @@ impl Breakdown {
 
     /// The cells holding any address, by type, then hidden before exposed, then year, then bin.
     pub fn cells(&self) -> impl Iterator<Item = BreakdownCell> + '_ {
-        (0..CELLS).filter(|&i| self.count[i] != 0).map(|i| {
+        let cells = self.0[..CELLS].iter().enumerate();
+        cells.filter(|(_, held)| held.count != 0).map(|(i, held)| {
             let (rest, bin) = (i / BREAKDOWN_BINS, i % BREAKDOWN_BINS);
             let (rest, year) = (rest / YEARS, rest % YEARS);
             BreakdownCell {
@@ -209,22 +227,25 @@ impl Breakdown {
                 exposed: rest % 2 == 1,
                 last_signed_year: VintageId::FIRST_YEAR + year as u16,
                 bin: served_bin(bin),
-                count: self.count[i],
-                supply: Sats::from(self.sum[i]),
+                count: held.count,
+                supply: Sats::from(held.supply),
+                outputs: held.outputs,
             }
         })
     }
 
     fn values(&self) -> impl Iterator<Item = u64> + '_ {
-        self.count[..CELLS].iter().chain(&self.sum[..CELLS]).copied()
+        self.0[..CELLS]
+            .iter()
+            .flat_map(|held| [held.count, held.supply, held.outputs])
     }
 
     fn from_values(values: &[u64]) -> Self {
-        let (count, sum) = values.split_at(CELLS);
-        Self {
-            count: count.iter().copied().chain([0]).collect(),
-            sum: sum.iter().copied().chain([0]).collect(),
-        }
+        let (cells, _) = values.as_chunks::<HELD_VALUES>();
+        let cells = cells
+            .iter()
+            .map(|&[count, supply, outputs]| Held { count, supply, outputs });
+        Self(cells.chain([Held::default()]).collect())
     }
 }
 
@@ -236,7 +257,7 @@ pub struct BalanceTables {
 }
 
 /// The tables' values as saved: the exposed balances', then the breakdown's.
-pub const TABLE_VALUES: usize = 2 * BINS + 2 * CELLS;
+pub const TABLE_VALUES: usize = 2 * BINS + HELD_VALUES * CELLS;
 
 impl BalanceTables {
     #[inline]
@@ -263,11 +284,11 @@ impl BalanceTables {
         }
     }
 
-    /// Saved tables to compute on, with the slot outside the cells set from the restored
-    /// counters: their funded addresses and supply.
-    pub(crate) fn restored(values: &[u64; TABLE_VALUES], funded: u64, supply: u64) -> Self {
+    /// Saved tables to compute on, with the slot outside the cells set from what the restored
+    /// state holds in all.
+    pub(crate) fn restored(values: &[u64; TABLE_VALUES], all: Held) -> Self {
         let mut tables = Self::for_readers(values);
-        tables.breakdown.restore_outside(funded, supply);
+        tables.breakdown.restore_outside(all);
         tables
     }
 }

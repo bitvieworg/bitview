@@ -27,7 +27,7 @@ use crate::{
     },
     compute::write::{UnpublishedState, write},
     exposure::Exposure,
-    state::{AddrCohortState, AddrStates, BalanceTables, CohortLog},
+    state::{AddrCohortState, AddrStates, BalanceTables, CohortLog, Held},
 };
 
 /// A batch's per-block series values and band updates, deferred to run beside the next batch's
@@ -96,9 +96,9 @@ impl PendingApply {
                 "the exposed balances hold the exposed supply at {height}"
             );
             debug_assert_eq!(
-                tables.breakdown.totals(),
-                (root.funded, u64::from(root.supply)),
-                "the breakdown holds every funded address and the address supply at {height}"
+                tables.breakdown.total(),
+                Held::by_all(&root, amount_range),
+                "the breakdown holds what every funded address does at {height}"
             );
             let ranking = tables.exposed.ranking(root.exposed.supply);
             exposure.push(&root, exposed_supply, outflow, ranking, prices[height]);

@@ -597,7 +597,7 @@ pub(super) fn replay_partition(
             bd.add(a.address_type, AddrPlace::of(data, output_type), &tip);
         }
         debug_assert_eq!(
-            bd.totals(),
+            (bd.total().count, bd.total().supply),
             (a.member.funded, u64::from(a.member.supply)),
             "partition {output_type:?}:{local_part} breakdown matches member totals"
         );

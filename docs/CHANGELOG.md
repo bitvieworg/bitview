@@ -144,6 +144,9 @@ All notable changes to Bitview will be documented in this file.
   would have to pay, at the least and to be near the front of the line. A time is given for the next three blocks' worth
   of the line; further back only the place is told. None is given until the server has followed the mempool for an hour,
   or when it would be over 6 hours wide.
+- `GET /api/address/breakdown` says how many unspent outputs the addresses hold: `outputs`, beside `count` and `supply`,
+  for all of them, in each group and in each of its `bins`. Times the size of an input of that type, it says how much
+  block space moving their bitcoin takes, such as all that sits at exposed addresses.
 - `/api/urpd/{cohort}/{point}` says what the coins hold in profit and in loss: `in_profit` and `in_loss`, each with
   `supply`, `realized_cap` and `unrealized_pnl`, split at the exact price and the same with any `agg`. They equal the
   series wherever one exists, and with a `weight` they also answer for a single age, which has none. Read the split

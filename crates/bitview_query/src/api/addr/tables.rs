@@ -106,7 +106,7 @@ impl Query {
     /// published block, as the JSON of `AddressBreakdown` with its identity.
     pub fn address_breakdown(&self) -> Result<(Arc<[u8]>, RepresentationId)> {
         self.tables_json(|tables, (height, hash, date)| {
-            let (mut count, mut supply) = (0, Sats::ZERO);
+            let (mut count, mut supply, mut outputs) = (0, Sats::ZERO, 0);
             let mut groups: Vec<(AddressBreakdownGroup, Sats)> = Vec::new();
             for cell in tables.breakdown.cells() {
                 let key = (cell.address_type, cell.exposed, cell.last_signed_year);
@@ -125,6 +125,7 @@ impl Query {
                                 last_signed_year: cell.last_signed_year,
                                 count: 0,
                                 supply: Bitcoin::from(Sats::ZERO),
+                                outputs: 0,
                                 bins: AddressBreakdownBins::default(),
                             },
                             Sats::ZERO,
@@ -134,11 +135,14 @@ impl Query {
                 };
                 group.count += cell.count;
                 *group_supply += cell.supply;
+                group.outputs += cell.outputs;
                 group.bins.bin.push(cell.bin);
                 group.bins.count.push(cell.count);
                 group.bins.supply.push(Bitcoin::from(cell.supply));
+                group.bins.outputs.push(cell.outputs);
                 count += cell.count;
                 supply += cell.supply;
+                outputs += cell.outputs;
             }
             AddressBreakdown {
                 height,
@@ -146,6 +150,7 @@ impl Query {
                 date,
                 count,
                 supply: Bitcoin::from(supply),
+                outputs,
                 edges: Breakdown::edges()
                     .map(Bitcoin::from)
                     .collect(),

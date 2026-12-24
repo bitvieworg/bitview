@@ -11,7 +11,7 @@ use vecdb::{AnyStoredVec, Stamp};
 use crate::{
     AddressVecs, Vecs,
     addr::Stable,
-    state::{AddrStates, BalanceTables, MinimalRealizedState, RealizedOps},
+    state::{AddrStates, BalanceTables, Held, MinimalRealizedState, RealizedOps},
 };
 
 impl Replay for Vecs {
@@ -59,9 +59,8 @@ impl Replay for Vecs {
 
     fn restore(&self, addrs: &mut AddrStates, height: Height) -> Option<()> {
         addrs.restore(&self.balances, &self.types, height)?;
-        let root = addrs.metrics.all();
-        addrs.tables =
-            BalanceTables::restored(&*self.tables.load()?, root.funded, u64::from(root.supply));
+        let all = Held::by_all(&addrs.metrics.all(), &addrs.amount_range);
+        addrs.tables = BalanceTables::restored(&*self.tables.load()?, all);
         let caps = *self.caps.load()?;
         for (state, cap) in addrs
             .amount_range

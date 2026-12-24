@@ -25,7 +25,7 @@ use crate::{
         block_loop::collect_years,
         write::{UnpublishedState, write},
     },
-    state::{AddrCohortState, AddrStates, BalanceTables, Breakdown, ExposedBalances},
+    state::{AddrCohortState, AddrStates, BalanceTables, Breakdown, ExposedBalances, Held},
 };
 
 use deltas::{
@@ -425,9 +425,9 @@ pub fn process_bulk_from_zero(
     })?;
 
     // Once a sync, so in release too: each total was summed a second way.
-    if global_breakdown.totals() != (all_member.funded, u64::from(all_member.supply)) {
+    if global_breakdown.total() != Held::by_all(&all_member, &amount_range) {
         return Err(Error::Internal(
-            "the breakdown doesn't hold every funded address and the address supply",
+            "the breakdown doesn't hold every funded address, its outputs and the address supply",
         ));
     }
     let types = addr_states.metrics.all();
