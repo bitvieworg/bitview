@@ -34,8 +34,8 @@ pub struct Vecs<M: StorageMode = Rw> {
     pub segwit: Windowed<M>,
     /// Transactions with at least one input sequence number below `0xfffffffe`, the explicit opt-in RBF signal
     /// defined by BIP 125. This is a mechanical sequence signal: it does not prove the transaction was replaceable or
-    /// replaced, does not include inherited signaling, and does not account for full-RBF policy. Coinbase
-    /// transactions are evaluated by the same sequence rule.
+    /// replaced, does not include inherited signaling, and does not account for full-RBF policy. A coinbase
+    /// with such a sequence number is counted too, though nobody can replace it.
     #[traversable(
         client = "TransactionsFlagged",
         lead = leads::RBF_TRANSACTIONS

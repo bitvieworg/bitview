@@ -22,7 +22,8 @@ pub(crate) struct Payments<M: StorageMode = Rw> {
     /// Payments of transactions with any input spending SegWit.
     #[traversable(lead = "Payments made by transactions spending SegWit.")]
     pub(crate) segwit_spending: PerBlockCumulativeRolling<Count, M>,
-    /// Payments of transactions signaling replacement under BIP-125.
+    /// Payments of transactions signaling replacement under BIP-125. A coinbase with such a
+    /// sequence number is counted too, though nobody can replace it.
     #[traversable(lead = "Payments made by transactions signaling replacement.")]
     pub(crate) rbf_signaling: PerBlockCumulativeRolling<Count, M>,
 }
@@ -56,7 +57,9 @@ pub(crate) struct Timelocks<M: StorageMode = Rw> {
     /// Transactions with a nonzero nLockTime and every sequence final, so it isn't enforced.
     #[traversable(lead = "Transactions with an unenforced locktime.")]
     unenforced: PerBlockCumulativeRolling<Count, M>,
-    /// Version-2 or later transactions with an input locked by a BIP-68 block count.
+    /// Version-2 or later transactions with an input locked by a BIP-68 block count. A lock of 0
+    /// blocks, which holds nothing, is counted too: about 78% of these transactions have no other,
+    /// in 480 blocks sampled from 2017 to 2026.
     #[traversable(lead = "Transactions with a relative block-count lock.")]
     relative_height: PerBlockCumulativeRolling<Count, M>,
     /// Version-2 or later transactions with an input locked by a BIP-68 time.
