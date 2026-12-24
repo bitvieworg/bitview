@@ -36,6 +36,8 @@ const MOVED: &[(&str, To)] = &[
     // Studio's presets' first addresses (October 2026), each to its place now, written as listed. One that has been
     // renamed since is found as the address under the new folder, in the folder's rename record (moved.txt).
     ("studio/chart", To::Under("studio/presets")),
+    // Calendar's part on the pools (until 23 December 2026) is Miners' subject now.
+    ("calendar/pools", To::Page("miners")),
     ("stats", To::Site("https://stats.bitview.space/")),
 ];
 
