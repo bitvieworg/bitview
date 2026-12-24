@@ -67,7 +67,10 @@ mempool.space marks any relative in the block.\n\
 - `inscription`: Ordinals envelopes only, not other protocols'.\n\
 - `fake_scripthash`: data that fills its scripts exactly counts only over two outputs or more, the last of at most \
 10,000 sats.\n\
-- `coinjoin`: no address may repeat, even among the inputs alone, which mempool.space allows.\n\
+- `coinjoin`: no address may repeat, even among the inputs alone, and a bare public key counts as an address; \
+mempool.space allows both. There is no `OP_RETURN` output and no inscription, and neither the inputs nor the outputs are \
+five times as many as the other, or more. An amount found on both sides counts once, where mempool.space counts it on \
+each.\n\
 - `batch_payout`: never the coinbase.\n\
 - `sighash_*`: from signatures read as a node reads them, where mempool.space goes by their sizes.\n\
 - `replacement`: never set, as the chain doesn't tell.";
