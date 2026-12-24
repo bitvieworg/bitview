@@ -91,10 +91,10 @@ impl Query {
         if let Some((asked, at)) = asked.at.zip(at)
             && !(at.score.is_finite() && first_row.is_some_and(|first| (first..end).contains(&at.row)))
         {
-            return Err(Error::NotFound(format!(
+            return Err(self.absent(Error::NotFound(format!(
                 "`at={asked}` isn't one of the rows ranked: those with a value, from `start`, or else the first other than \
                  0, up to `end` and to the last whose period is over"
-            )));
+            ))));
         }
 
         let of_txs = self.of_txs(resolved, name, &column);

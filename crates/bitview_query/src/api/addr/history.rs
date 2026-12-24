@@ -191,7 +191,12 @@ impl Query {
 
         // The waiting ones are the newest: on the page that holds the newest of all, unless what is asked for ends before
         // them.
-        let asks_waiting = range.end.is_none() && if is_oldest_first { !more } else { cursor.is_none() };
+        let holds_newest = if is_oldest_first { !more } else { cursor.is_none() };
+        if range.end.is_some() && holds_newest && end == published.height.to_usize() {
+            // An `end` past the last block read is brought back to it: blocks still to be read may hold more.
+            self.check_caught_up(pin)?;
+        }
+        let asks_waiting = range.end.is_none() && holds_newest;
         let (mut rows, left_out) =
             if asks_waiting { self.waiting_rows(&bytes, mempool.as_deref(), pin)? } else { (Vec::new(), 0) };
         let unfinished = rows.len();

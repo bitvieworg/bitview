@@ -124,7 +124,7 @@ impl Query {
                 let row = index.date_to_index(at).ok_or_else(none)?;
                 check_bound(read.pin(), row, total)?;
                 if row >= total {
-                    return Err(none());
+                    return Err(self.absent(none()));
                 }
                 Some((at, row))
             }

@@ -164,7 +164,7 @@ impl Query {
         if work > MAX_WORK {
             let narrow = fitting(resolved, formula.look_back, MAX_WORK / row_work)
                 .map_or_else(|| "Narrow the range".to_owned(), |range| {
-                    format!("Send `{range}` for the latest rows that fit, and ask those before them in other calls")
+                    format!("Send `{range}`, without `limit`, for the latest rows that fit, and ask those before them in other calls")
                 });
             return Err(Error::LimitExceeded(format!(
                 "The formula reads {rows} rows (earlier rows its windows need included) × {row_work} (its cost per row) = {work} units of work, over the {MAX_WORK} one call works through. {narrow}, or use a coarser index, read fewer series, or shorten the formula (cummax and cummin read the whole history). A series' highest or lowest rows of all are its `ranking`, in one call"
@@ -245,18 +245,18 @@ impl Query {
     }
 }
 
-/// The latest rows of a refused range that a call reading `most` rows takes, as the `start` to send;
+/// The latest rows of a refused range that a call reading `most` rows takes, as the `start` and `end` to send;
 /// none where the windows alone reach that far back.
 fn fitting(resolved: &ResolvedQuery, look_back: usize, most: usize) -> Option<String> {
     let rows = most.checked_sub(look_back).filter(|&rows| rows > 0)?;
-    let (index, row) = (resolved.index, resolved.end - rows);
-    // As `start` reads it.
-    let point = match (index.index_to_date(row), index.index_to_timestamp(row)) {
+    let index = resolved.index;
+    // As `start` and `end` read it.
+    let point = |row| match (index.index_to_date(row), index.index_to_timestamp(row)) {
         (Some(date), _) => date.to_string(),
         (None, Some(time)) => time.to_iso8601(),
         (None, None) => row.to_string(),
     };
-    Some(format!("start={point}"))
+    Some(format!("start={}&end={}", point(resolved.end - rows), point(resolved.end)))
 }
 
 /// Rows `from..` of each series, the range starting `skip` rows in.
