@@ -320,6 +320,15 @@ def _date_to_index(index: str, d: Union[date, datetime]) -> int:
     return ((d.year - 2009) * 12 + d.month - 1 + phase) // size
 
 
+def _frame(library: str, **columns: List[Any]) -> Any:
+    """The columns as a DataFrame of Pandas or Polars, imported only here: the client needs neither."""
+    try:
+        module = import_module(library)
+    except ImportError:
+        raise ImportError(f"{library} is required: pip install {library}")
+    return module.DataFrame(columns)
+
+
 @dataclass
 class SeriesData(Generic[T]):
     """Always int-indexed; a value is None where it is missing or undefined."""
@@ -355,19 +364,11 @@ class SeriesData(Generic[T]):
 
     def to_polars(self) -> pl.DataFrame:
         """Convert to Polars DataFrame with 'index' and 'value' columns."""
-        try:
-            import polars as pl  # type: ignore[import-not-found]
-        except ImportError:
-            raise ImportError("polars is required: pip install polars")
-        return pl.DataFrame({"index": self.indexes(), "value": self.data})
+        return _frame("polars", index=self.indexes(), value=self.data)
 
     def to_pandas(self) -> pd.DataFrame:
         """Convert to Pandas DataFrame with 'index' and 'value' columns."""
-        try:
-            import pandas as pd  # type: ignore[import-not-found]
-        except ImportError:
-            raise ImportError("pandas is required: pip install pandas")
-        return pd.DataFrame({"index": self.indexes(), "value": self.data})
+        return _frame("pandas", index=self.indexes(), value=self.data)
 
 
 @dataclass
@@ -384,37 +385,26 @@ class DateSeriesData(SeriesData[T]):
 
     def to_polars(self, with_dates: bool = True) -> pl.DataFrame:
         """Columns 'date' and 'value', or 'index' and 'value' with with_dates=False."""
-        try:
-            import polars as pl  # type: ignore[import-not-found]
-        except ImportError:
-            raise ImportError("polars is required: pip install polars")
         if with_dates:
-            return pl.DataFrame({"date": self.dates(), "value": self.data})
-        return pl.DataFrame({"index": self.indexes(), "value": self.data})
+            return _frame("polars", date=self.dates(), value=self.data)
+        return super().to_polars()
 
     def to_pandas(self, with_dates: bool = True) -> pd.DataFrame:
         """Columns 'date' and 'value', or 'index' and 'value' with with_dates=False."""
-        try:
-            import pandas as pd  # type: ignore[import-not-found]
-        except ImportError:
-            raise ImportError("pandas is required: pip install pandas")
         if with_dates:
-            return pd.DataFrame({"date": self.dates(), "value": self.data})
-        return pd.DataFrame({"index": self.indexes(), "value": self.data})
+            return _frame("pandas", date=self.dates(), value=self.data)
+        return super().to_pandas()
 
 
 AnySeriesData = SeriesData[Any]
 AnyDateSeriesData = DateSeriesData[Any]
 
 
-def _read_series(cls: type, raw: Dict[str, Any]) -> Any:
-    """`cls` from an answer's own fields: one the server adds is left out, one it drops is None."""
-    return cls(**{field.name: raw.get(field.name) for field in fields(cls)})
-
-
 def _series_data(raw: Dict[str, Any]) -> AnySeriesData:
-    """Series data with its helpers (and dates, for a date-based index)."""
-    return _read_series(DateSeriesData if raw['index'] in _CALENDARS else SeriesData, raw)
+    """Series data with its helpers (and dates, for a date-based index), from the answer's own fields:
+    one the server adds is left out, one it drops is None."""
+    cls = DateSeriesData if raw['index'] in _CALENDARS else SeriesData
+    return cls(**{field.name: raw.get(field.name) for field in fields(cls)})
 
 
 _Bound = Union[int, date, datetime]
@@ -480,11 +470,8 @@ class _EndpointConfig:
             raise ValueError("series slices do not support a step")
         return self._new(key.start, key.stop)
 
-    def get_series(self) -> SeriesData[Any]:
-        return _read_series(SeriesData, self.client.get_json(self._build_path()))
-
-    def get_date_series(self) -> DateSeriesData[Any]:
-        return _read_series(DateSeriesData, self.client.get_json(self._build_path()))
+    def get_series(self) -> Any:
+        return _series_data(self.client.get_json(self._build_path()))
 
     def get_csv(self) -> str:
         return self.client.get_text(self._build_path(format='csv'))
@@ -518,14 +505,14 @@ class SkippedBuilder(RangeBuilder[T]):
 
 class DateRangeBuilder(RangeBuilder[T]):
     def fetch(self) -> DateSeriesData[T]:
-        return self._config.get_date_series()
+        return self._config.get_series()
 
 
 class DateSkippedBuilder(SkippedBuilder[T]):
     def take(self, n: int) -> DateRangeBuilder[T]:
         return DateRangeBuilder(self._config._new(self._config.start, limit=n))
     def fetch(self) -> DateSeriesData[T]:
-        return self._config.get_date_series()
+        return self._config.get_series()
 
 
 class SeriesEndpoint(Generic[T]):
@@ -598,7 +585,7 @@ class DateSeriesEndpoint(SeriesEndpoint[T]):
 
     def fetch(self) -> DateSeriesData[T]:
         """Fetch all data."""
-        return self._config.get_date_series()
+        return self._config.get_series()
 
 
 AnySeriesEndpoint = SeriesEndpoint[Any]

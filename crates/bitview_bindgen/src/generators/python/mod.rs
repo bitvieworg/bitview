@@ -14,6 +14,7 @@ const HEAD: &str = "# Auto-generated Bitview Python client
 from __future__ import annotations
 from dataclasses import dataclass, fields
 from functools import cached_property
+from importlib import import_module
 from typing import TypeVar, Generic, Any, Callable, Dict, Optional, List, Iterator, Literal, TypedDict, Union, Protocol, Tuple, TYPE_CHECKING
 from http.client import HTTPException, HTTPSConnection, HTTPConnection
 from urllib.parse import quote, urlencode, urlparse
