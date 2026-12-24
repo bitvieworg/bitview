@@ -1,5 +1,5 @@
 use bitview_cohort::AgeRange;
-use bitview_primitives::{BoundedRatio, Float, PerDay, Ratio};
+use bitview_primitives::{BoundedRatio, Float, PerDay, Ratio, choices};
 use bitview_traversable::{State, Traversable};
 use bitview_vecs::{CachedSeries, LazyPerBlock, PerBlock};
 use bitview_primitives::Height;
@@ -14,6 +14,7 @@ pub struct Vecs<M: StorageMode = Rw> {
 }
 
 #[derive(Traversable)]
+#[traversable(choice = choices::COINS)]
 pub struct RangeVecs<M: StorageMode = Rw> {
     /// Empirical daily spending hazard: cumulative transfer volume in BTC
     /// divided by cumulative coin days created in the range. It estimates the
@@ -36,13 +37,13 @@ pub struct RangeVecs<M: StorageMode = Rw> {
     /// then, but can still move. Undefined (null) until the first coin reaches
     /// the age. Nonpositive spending exposure returns zero; positive results are
     /// capped below one, though one this close can read as one.
-    #[traversable(lead = "Mobility: how much of the bitcoin of one age takes part in the economy at the time, from 0 (none) to 1 (all), estimated from how often coins of each age had been spent.")]
+    #[traversable(lead = "Mobile weight: how much of the bitcoin of one age takes part in the economy at the time (its mobility), from 0 (none) to 1 (all), estimated from how often coins of each age had been spent.")]
     pub mobility: LazyPerBlock<Ratio, State, BoundedRatio>,
     /// The range weighted by its mobility.
-    #[traversable(lead = "Mobile part: how much of the bitcoin of one age is estimated to take part in the economy at the time.")]
+    #[traversable(choice, lead = "Mobile coins: each counted by its mobility, how big a part coins of its age play in the economy at the time.")]
     pub mobile: SideVecs,
     /// The range weighted by one minus its mobility.
-    #[traversable(lead = "Immobile part: what the mobile part leaves out of the bitcoin of one age, estimated to take little part in the economy at the time, though it can still move.")]
+    #[traversable(choice, lead = "Immobile coins: what the mobile ones leave out, estimated to take little part in the economy at the time, though they can still move.")]
     pub immobile: SideVecs,
     #[traversable(hidden)]
     pub(crate) mobility_source: CachedSeries<BoundedRatio, M>,

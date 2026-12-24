@@ -1,7 +1,8 @@
 # bitview_plugin_derive
 
 Derives `bitview_plugin::Plugin` for a plugin from `#[plugin(storage = STORAGE)]`
-(plus `aliases = path::to_fn()` for a plugin whose released series ids moved, and
+(plus `sheet = Mining` and `group = ".."` for where the Catalog shows its series: without a
+sheet, under the plugin's own name; `aliases = path::to_fn()` for a plugin whose released series ids moved, and
 `retired = path::to_fn()` for one that stopped serving an id or a period),
 and `bitview_plugin::PluginSet` for statically composed Bitview plugins (both
 re-exported by `bitview_plugin` under its `derive` feature).

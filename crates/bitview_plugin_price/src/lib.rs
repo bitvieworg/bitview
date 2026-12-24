@@ -30,7 +30,7 @@ const STORAGE: PluginStorage =
 pub const ID: PluginId = STORAGE.id();
 
 #[derive(Traversable, Plugin)]
-#[plugin(storage = STORAGE)]
+#[plugin(storage = STORAGE, sheet = Price, group = First)]
 pub struct Vecs<M: StorageMode = Rw> {
     #[traversable(skip)]
     db: Database,
@@ -49,7 +49,7 @@ pub struct Vecs<M: StorageMode = Rw> {
     /// periods carry the previous close as all four candle values. Blocks before
     /// the first price (block 74,641) are left out: the period holding it starts
     /// there, and earlier periods are null.
-    #[traversable(lead = "Candles: each period's opening, highest, lowest and closing prices.", period = Whole)]
+    #[traversable(group = DayPrices, lead = "Candle: each period's opening, highest, lowest and closing prices.", period = Whole)]
     ohlc: OhlcPrice,
     /// Bitview's block-level Bitcoin (BTC/USD) spot-price estimate. Heights before
     /// 340,000 use baked historical exchange prices; later heights use an on-chain oracle
@@ -63,12 +63,12 @@ pub struct Vecs<M: StorageMode = Rw> {
     /// payments on the chain, so after a sudden jump it can trail the exchanges for 20 minutes or
     /// more. Before the first exchange price (block 74,641, August 2010), this price and USD
     /// amounts valued with it are null.
-    #[traversable(lead = "Bitcoin's price in US dollars, block by block: from exchanges' history at first, then estimated from the chain itself.")]
+    #[traversable(lead = "Price: what one bitcoin costs in US dollars, block by block. It comes from exchanges' history at first, then is estimated from the chain itself.")]
     pub spot: Price<PerBlock<Cents, State, M>>,
     /// Whole satoshis one US dollar buys at the spot price, rounded down: 100,000,000 divided
     /// by the price in USD per BTC. Null while the spot price is zero.
     #[traversable(priced)]
-    #[traversable(lead = "Sats per dollar: how many satoshis one US dollar buys.")]
+    #[traversable(group = DayPrices, lead = "Sats for a dollar: how many satoshis one US dollar buys.")]
     sats_per_dollar: LazyPerBlock<Option<Sats>, State, Cents>,
     /// The oracle's exact reference bin at each height (the spot price before rounding to
     /// cents), so an update resumes the oracle where the previous one left it.

@@ -46,7 +46,7 @@ pub struct Activity<M: StorageMode = Rw> {
     /// maximum of block-header times and is undefined (null) when transfer volume is zero. The
     /// bitcoin spent includes change, which comes back to its sender: sites that leave it out show
     /// more days.
-    #[traversable(lead = "Dormancy: how many days the bitcoin spent had been held, on average.")]
+    #[traversable(lead = "Age of moved coins: how many days the bitcoin spent had been held, on average, also called dormancy.")]
     pub dormancy: RollingWindows<Days, M>,
 }
 impl Activity {

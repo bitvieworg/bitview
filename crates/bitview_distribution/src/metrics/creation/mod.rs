@@ -26,12 +26,19 @@ use crate::state::{SplitCohortState, RealizedOps};
 
 #[derive(Traversable)]
 pub struct CreationCohort<M: StorageMode = Rw> {
+    #[traversable(group = Supply)]
     pub supply: CreationSupply<M>,
+    #[traversable(group = Capital)]
     pub capital: CreationCapital<M>,
+    #[traversable(group = Utxos)]
     pub utxos: StoredUtxos<M>,
+    #[traversable(group = Activity)]
     pub activity: CreationActivity<M>,
+    #[traversable(group = Realized)]
     pub realized: CreationRealized<M>,
+    #[traversable(group = Unrealized)]
     pub unrealized: CreationUnrealized<M>,
+    #[traversable(group = CostBasis)]
     cost_basis: CohortCostBasis<M>,
 }
 

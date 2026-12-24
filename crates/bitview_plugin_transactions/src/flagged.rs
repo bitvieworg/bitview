@@ -1,3 +1,4 @@
+use bitview_primitives::choices;
 use bitview_primitives::{Boolean, Count, PartsPerMillion32};
 use bitview_traversable::Traversable;
 use bitview_vecs::{
@@ -42,13 +43,16 @@ impl<T, V> Copy for Totals<'_, T, V> {}
 /// and window sums, and its share of all transactions over the same spans (`<kind>_share_<window>`);
 /// and the bitcoin they moved (`<kind>_value`), likewise.
 #[derive(Traversable, Deref, DerefMut)]
+#[traversable(choice = choices::SHOWN)]
 pub struct TxCount<M: StorageMode = Rw> {
     #[deref]
     #[deref_mut]
     #[traversable(flatten, unit = "Transactions.")]
+    #[traversable(choice = "how many")]
     pub count: PerBlockCumulativeRolling<Count, M>,
     /// Their share of all transactions, coinbase included.
-    #[traversable(lead = "Transactions of one kind, share: the share of all transactions that are of one kind.")]
+    #[traversable(lead = "Share of all transactions: how many of them are of this kind, in percent.")]
+    #[traversable(choice = "share of transactions")]
     pub share: LazyPercentCumulativeRolling<PartsPerMillion32>,
     pub value: TxValue<M>,
 }
@@ -57,18 +61,21 @@ pub struct TxCount<M: StorageMode = Rw> {
 /// transfer volume counts it; with its cumulative and window sums, and its share of transfer volume
 /// over the same spans (`<kind>_value_share_<window>`).
 #[derive(Traversable, Deref, DerefMut)]
+#[traversable(choice = choices::SHOWN)]
 pub struct TxValue<M: StorageMode = Rw> {
     #[deref]
     #[deref_mut]
     #[traversable(
         flatten,
-        lead = "Value moved by one kind: how much bitcoin transactions of one kind moved, change included."
+        lead = "Value moved: how much bitcoin transactions of this kind moved, change included."
     )]
+    #[traversable(choice = "bitcoin they move")]
     pub value: ValuePerBlockCumulativeRolling<M>,
     /// Their share of transfer volume.
     #[traversable(
-        lead = "Value moved by one kind, share: the share of all bitcoin moved that was moved by transactions of one kind."
+        lead = "Share of all value moved: how much of all bitcoin moved was moved by transactions of this kind, in percent."
     )]
+    #[traversable(choice = "share of all bitcoin moved")]
     pub share: LazyPercentCumulativeRolling<PartsPerMillion32>,
 }
 

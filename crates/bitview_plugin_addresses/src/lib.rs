@@ -46,7 +46,7 @@ const CAP_COUNT: usize = AmountRangeId::ALL.len();
 
 /// P2A has address-state lookups through [`Self::read_state`] but no metrics cohort.
 #[derive(Traversable, Plugin)]
-#[plugin(storage = STORAGE, aliases = exposure::aliases(), retired = addr::retired())]
+#[plugin(storage = STORAGE, sheet = Addresses, aliases = exposure::aliases(), retired = addr::retired())]
 pub struct Vecs<M: StorageMode = Rw> {
     #[traversable(skip)]
     db: Database,
@@ -63,12 +63,15 @@ pub struct Vecs<M: StorageMode = Rw> {
     all: Box<AddressVecs<M>>,
     /// All addresses together. P2A outputs, which anyone can spend, aren't counted as addresses
     /// here. The genesis output, which Bitcoin Core leaves out of the UTXO set, is in no address.
+    #[traversable(group = Held)]
     supply: SupplyViews,
     /// All addresses together. P2A outputs, which anyone can spend, aren't counted as addresses
     /// here, and the genesis output is in no address.
+    #[traversable(group = Held)]
     capital: CapitalViews,
     types: Box<AddressType<AddressVecs<M>>>,
     #[traversable(flatten)]
+    #[traversable(group = Exposed)]
     exposure: Box<Exposure<M>>,
     balances: Box<Balances<M>>,
     /// Counted by address, not by person: one person can have many addresses, and one address of an
@@ -81,8 +84,9 @@ pub struct Vecs<M: StorageMode = Rw> {
         wrap = "reused/direct",
         rename = "output_count",
         client = "OutputCount",
-        lead = "Direct address reuse: outputs paying back an address being spent."
+        lead = "Paid back where it came from: outputs paying back an address being spent."
     )]
+    #[traversable(group = Reused)]
     direct_reuse: PerBlockCumulativeRolling<Count, M>,
     /// Persistent per-address state: internal slots, read through [`Vecs::read_state`].
     #[traversable(hidden)]

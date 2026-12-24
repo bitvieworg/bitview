@@ -21,6 +21,7 @@ pub use height_lookup::HeightMap;
 pub use lookback::LookbackVecs;
 pub use views::{HeightOfVec, LazyCumulativeIndexVec, LazyIndexCountVec, RangeMapLookupVec};
 
+use bitview_primitives::leads;
 use std::ops::Deref;
 
 use bitview_plugin::{Plugin, PluginId, PluginStorage};
@@ -46,7 +47,7 @@ const STORAGE: PluginStorage = PluginStorage::new(PluginId::new("mappings"), Ver
 pub const ID: PluginId = STORAGE.id();
 
 #[derive(Traversable, Plugin)]
-#[plugin(storage = STORAGE)]
+#[plugin(storage = STORAGE, sheet = Mining, group = OneByOne)]
 pub struct Vecs<M: StorageMode = Rw> {
     #[traversable(skip)]
     db: Database,
@@ -59,8 +60,12 @@ pub struct Vecs<M: StorageMode = Rw> {
     pub output_heights: HeightLookup<TxOutIndex>,
     #[traversable(skip)]
     pub input_heights: HeightLookup<TxInIndex>,
+    #[traversable(sheet = Addresses, group = OneByOne)]
     addresses: AddressesVecs,
+    #[traversable(sheet = Transactions, group = OneByOne)]
+    #[traversable(lead = leads::OUTPUT_NUMBER_IN_ITS_KIND)]
     scripts: ScriptVecs,
+    #[traversable(lead = "Period a block is in: the period's number, counted from Bitcoin's start.")]
     pub height: HeightVecs,
     pub difficulty_epoch: ResolutionVecs<DifficultyEpoch, M>,
     halving_epoch: ResolutionVecs<HalvingEpoch, M>,
@@ -77,12 +82,17 @@ pub struct Vecs<M: StorageMode = Rw> {
     month6: DatedResolutionVecs<Month6, M>,
     year1: DatedResolutionVecs<Year1, M>,
     year10: DatedResolutionVecs<Year10, M>,
+    #[traversable(sheet = Transactions, group = OneByOne)]
     pub tx_index: TxIndexVecs,
     /// Global zero-based transaction-input index in canonical blockchain order. At `txin_index`,
     /// returns the input index itself.
+    #[traversable(sheet = Transactions, group = OneByOne)]
+    #[traversable(lead = "Input number: its place among all inputs of the chain, counted from 0.")]
     txin_index: IdentityVecs<TxInIndex, TxOutIndex>,
     /// Global zero-based transaction-output index in canonical blockchain order. At
     /// `txout_index`, returns the output index itself.
+    #[traversable(sheet = Transactions, group = OneByOne)]
+    #[traversable(lead = "Output number: its place among all outputs of the chain, counted from 0.")]
     txout_index: IdentityVecs<TxOutIndex, OutputType>,
     pub timestamp: Timestamps<M>,
     // First block height inside each trailing duration (from the monotonic timestamps):

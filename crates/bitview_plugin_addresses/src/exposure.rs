@@ -7,7 +7,7 @@ use bitview_plugin::SeriesAlias;
 use bitview_traversable::{State, Traversable};
 use bitview_vecs::CachedSeries;
 use bitview_error::Result;
-use bitview_primitives::{Cents, Height, Sats, Version};
+use bitview_primitives::{Cents, Height, Sats, Version, choices};
 use vecdb::{ReadableCloneableVec, ReadableVec, Rw, StorageMode};
 
 use crate::{
@@ -44,13 +44,16 @@ pub fn aliases() -> Vec<SeriesAlias> {
 /// together alone, under the root's `exposed`, and every exposed coin, bare multisig's with the
 /// addresses'. P2A, no address type, is not in them.
 #[derive(Traversable)]
+#[traversable(choice = choices::ADDRESSES)]
 pub struct Exposure<M: StorageMode = Rw> {
     /// Every spendable coin whose public key is on the chain: the exposed addresses' and bare
     /// multisig's, whose keys its script holds. Its share is of all unspent outputs; its change is
-    /// over each trailing window.
+    /// over each trailing window. These are the coins at risk from a quantum computer able to work out a private key
+    /// from its public key.
     #[traversable(
         wrap = "exposed",
         rename = "all",
+        choice,
         lead = "Exposed supply: all the bitcoin whose public key is on the chain, at exposed addresses and in bare multisig."
     )]
     pub all: SupplyViews,
@@ -97,7 +100,7 @@ pub struct Exposure<M: StorageMode = Rw> {
     #[traversable(
         wrap = "hidden",
         rename = "outflow",
-        lead = "Hidden address outflow: bitcoin spent from addresses whose public key was hidden until that spend."
+        lead = "Spent from hidden keys: bitcoin spent from addresses whose public key was hidden until that spend."
     )]
     pub hidden_outflow: CumulativeValue<M>,
     /// The bitcoin the largest exposed addresses hold, ranked by balance at the end of each block;
@@ -108,7 +111,7 @@ pub struct Exposure<M: StorageMode = Rw> {
     #[traversable(
         wrap = "exposed",
         rename = "top",
-        lead = "Top exposed address supply: the bitcoin the largest exposed addresses hold."
+        lead = "The largest exposed addresses: the bitcoin they hold together."
     )]
     pub top: TopExposed<M>,
     /// The fewest exposed addresses that together hold at least half the exposed address supply:
@@ -160,20 +163,28 @@ pub struct Exposure<M: StorageMode = Rw> {
     #[traversable(
         wrap = "exposed",
         rename = "never_spent",
-        lead = "Exposed bitcoin at addresses that never spent, first funded in"
+        lead = "Exposed bitcoin never spent from: what exposed addresses that have never spent hold, by the year they were first paid. The year here is"
     )]
     pub never_spent: Box<Vintage<Supply<M>>>,
 }
 
 /// The bitcoin the largest 1, 10, … 1M exposed addresses hold, ids `top_<n>_exposed_address_supply`.
 #[derive(Traversable)]
+#[traversable(choice = "How many addresses", opens = _100)]
 pub struct TopExposed<M: StorageMode = Rw> {
+    #[traversable(lead = "The largest exposed address.", choice = "1")]
     pub _1: PredicateSupply<M>,
+    #[traversable(lead = "The 10 largest exposed addresses.", choice = "10")]
     pub _10: PredicateSupply<M>,
+    #[traversable(lead = "The 100 largest exposed addresses.", choice = "100")]
     pub _100: PredicateSupply<M>,
+    #[traversable(lead = "The 1,000 largest exposed addresses.", choice = "1,000")]
     pub _1k: PredicateSupply<M>,
+    #[traversable(lead = "The 10,000 largest exposed addresses.", choice = "10,000")]
     pub _10k: PredicateSupply<M>,
+    #[traversable(lead = "The 100,000 largest exposed addresses.", choice = "100,000")]
     pub _100k: PredicateSupply<M>,
+    #[traversable(lead = "The 1 million largest exposed addresses.", choice = "1 million")]
     pub _1m: PredicateSupply<M>,
 }
 

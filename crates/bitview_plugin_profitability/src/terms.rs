@@ -1,4 +1,5 @@
 use bitview_cohort::AgeAggregateId;
+use bitview_primitives::leads;
 use bitview_traversable::Traversable;
 
 /// The age filters the bands are published for.
@@ -9,12 +10,15 @@ pub(crate) const TERMS: [AgeAggregateId; 3] = [
 ];
 
 #[derive(Clone, Default, Traversable)]
+#[traversable(choice = "Holders")]
 pub(crate) struct Terms<T> {
     /// Uses all UTXOs.
     all: T,
     /// Uses short-term-holder UTXOs younger than 150 days.
+    #[traversable(lead = leads::SHORT_TERM_HOLDERS, choice = "short-term")]
     sth: T,
     /// Uses long-term-holder UTXOs at least 150 days old.
+    #[traversable(lead = leads::LONG_TERM_HOLDERS, choice = "long-term")]
     lth: T,
 }
 

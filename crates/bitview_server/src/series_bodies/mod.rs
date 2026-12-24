@@ -1,4 +1,5 @@
 use std::{
+    collections::BTreeMap,
     hash::{Hash, Hasher},
     sync::Arc,
     thread::available_parallelism,
@@ -15,6 +16,9 @@ use crate::{etag::Etag, prepared_json::PreparedJson, raw_body::RawBodyPermit};
 pub struct SeriesBodies {
     pub catalog: PreparedJson,
     pub count: PreparedJson,
+    /// The Catalog page's front, and each sheet by its name in lower case.
+    pub front: PreparedJson,
+    pub sheets: BTreeMap<String, PreparedJson>,
     pub indexes: PreparedJson,
     pub list: Etag,
     pub search: Etag,
@@ -33,10 +37,14 @@ impl SeriesBodies {
     pub fn new(query: &Query) -> Self {
         let query_capacity = available_parallelism().map_or(1, |count| count.get());
         let catalog = PreparedJson::new(query.series_catalog());
-        let search = search_tag(catalog.bytes(), query.registry().series_names());
+        let search = search_tag(catalog.bytes(), query.registry().search_names());
         Self {
             catalog,
             count: PreparedJson::new(query.series_count()),
+            front: PreparedJson::new(query.registry().front()),
+            sheets: (query.registry().sheets().iter())
+                .map(|sheet| (sheet.name.to_lowercase(), PreparedJson::new(sheet)))
+                .collect(),
             indexes: PreparedJson::new(query.indexes()),
             list: list_tag(query.registry().series_names()),
             search,

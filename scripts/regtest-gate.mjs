@@ -883,6 +883,8 @@ async function run() {
       q: ["price", "fee rate"],
       // Every coin, those still for ten years, and no age.
       age: ["0", "10y", "nonsense"],
+      // Every sheet the Catalog's front lists, and one it doesn't.
+      sheet: [...((await json("/api/catalog"))?.sheets ?? []).map((/** @type {any} */ { name }) => name.toLowerCase()), "nonsense"],
       kind: ["p2pk", "coinjoin", "post_quantum_script", "nonsense"],
       // /api/txs/kind/{kind}'s positions; negative ones count from the end.
       start: [0, -5],

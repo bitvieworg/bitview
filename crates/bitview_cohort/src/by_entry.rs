@@ -23,6 +23,7 @@ pub const ENTRY_NAMES: ByEntry<CohortName> = ByEntry {
 
 #[derive(Debug, Default, Clone, Serialize, Deserialize, JsonSchema)]
 #[cfg_attr(feature = "storage", derive(Traversable))]
+#[cfg_attr(feature = "storage", traversable(choice = "Price they last moved at, against the average"))]
 pub struct ByEntry<T> {
     /// Uses UTXOs created when spot price was at or below the previous block's
     /// all-chain capitalized price, the mean creation price of all unspent
@@ -32,14 +33,14 @@ pub struct ByEntry<T> {
     /// neither the discount nor the premium cohort, which are together less than all coins.
     // (Neither is `priced`: before the first price the amounts of both are 0, not unknown. Their leads
     // say that the price tells the coins apart; what is made of prices has marks of its own.)
-    #[cfg_attr(feature = "storage", traversable(lead = "Coins that last moved at a discount: the price then was at or below the capitalized price, the average of what holders had paid in which each dollar counts the same, not each coin. Which coins these are rests on Bitview's own price."))]
+    #[cfg_attr(feature = "storage", traversable(lead = "Coins that last moved at a discount: the price then was at or below the capitalized price, the average of what holders had paid in which each dollar counts the same, not each coin. Which coins these are rests on Bitview's own price.", choice = "below"))]
     pub discount: T,
     /// Uses UTXOs created when spot price was above the previous block's all-chain
     /// capitalized price, the mean creation price of all unspent outputs
     /// weighted by each output's creation-date USD value. Membership is set at creation and kept
     /// until the output is spent. Outputs created before the first priced block (74,641) are in
     /// neither the discount nor the premium cohort, which are together less than all coins.
-    #[cfg_attr(feature = "storage", traversable(lead = "Coins that last moved at a premium: the price then was above the capitalized price, the average of what holders had paid in which each dollar counts the same, not each coin. Which coins these are rests on Bitview's own price."))]
+    #[cfg_attr(feature = "storage", traversable(lead = "Coins that last moved at a premium: the price then was above the capitalized price, the average of what holders had paid in which each dollar counts the same, not each coin. Which coins these are rests on Bitview's own price.", choice = "above"))]
     pub premium: T,
 }
 

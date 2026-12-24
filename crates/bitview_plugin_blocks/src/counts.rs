@@ -13,11 +13,11 @@ use vecdb::{AnyVec, Database, ReadableVec, Rw, StorageMode, VecIndex};
 #[derive(Traversable)]
 pub struct CoinbaseLocktime<M: StorageMode = Rw> {
     /// Blocks whose coinbase has a nonzero nLockTime.
-    #[traversable(lead = "Blocks with a locktime set on the coinbase.")]
+    #[traversable(lead = "Locktime on the first transaction: blocks whose first transaction, the one paying the miner, has its locktime field filled in.")]
     pub nonzero: CumulativeRolling<Count, M>,
     /// Blocks whose coinbase nLockTime is the height minus 1 and whose sequence isn't final:
     /// BIP-54's rule.
-    #[traversable(lead = "Blocks following BIP-54's coinbase locktime rule.")]
+    #[traversable(lead = "BIP-54 coinbase locktime: blocks whose first transaction already fills in its locktime the way BIP-54 proposes.")]
     pub bip54: CumulativeRolling<Count, M>,
 }
 

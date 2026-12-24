@@ -1,3 +1,4 @@
+use bitview_primitives::choices;
 use bitview_primitives::{Multiple, PriceRatio};
 use bitview_traversable::{State, Traversable};
 use bitview_error::Result;
@@ -9,6 +10,7 @@ use crate::{IndexSources, LazyPerBlock, PriceWithRatio};
 
 /// A price with its spot ratio, and that ratio again under its MVRV name.
 #[derive(Deref, DerefMut, Traversable)]
+#[traversable(choice = choices::SHOWN)]
 pub struct PriceWithMvrv<M: StorageMode = Rw> {
     #[deref]
     #[deref_mut]
@@ -17,7 +19,9 @@ pub struct PriceWithMvrv<M: StorageMode = Rw> {
     /// MVRV (market value to realized value): spot price divided by the price described above,
     /// the same values as that price's `_ratio` series.
     #[traversable(priced)]
-    #[traversable(lead = "MVRV (market value to realized value): the price divided by a reference price, above 1 while the price is higher.")]
+    #[traversable(lead = "MVRV: the price divided by a reference price (market value to realized value), above 1 while the price is higher.")]
+    #[traversable(choice = "price divided by it")]
+    #[traversable(twin)]
     mvrv: LazyPerBlock<Multiple, State>,
 }
 

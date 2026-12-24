@@ -1,6 +1,6 @@
 use std::any::Any;
 
-use bitview_traversable::{Retired, SeriesAlias};
+use bitview_traversable::{MetadataFragment, Retired, SeriesAlias};
 
 use crate::{PluginData, PluginId, PluginStorage};
 
@@ -10,6 +10,12 @@ pub trait Plugin: PluginData + Any + Send + Sync {
 
     fn id(&self) -> PluginId {
         self.storage().id()
+    }
+
+    /// Where the Catalog shows its series, unless a field on their path says otherwise: a sheet and,
+    /// if it has one, a group. One without is shown under its own name, apart from the sheets.
+    fn place(&self) -> Vec<MetadataFragment> {
+        Vec::new()
     }
 
     /// The released ids and places its series answer to now (see [`SeriesAlias`]).

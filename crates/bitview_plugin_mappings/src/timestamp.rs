@@ -1,7 +1,7 @@
 use bitview_plugin_indexer::Indexer;
 use bitview_primitives::{
     Day1, Day3, DifficultyEpoch, HalvingEpoch, Hour1, Hour4, Hour12, Minute10, Minute30, Month1,
-    Month3, Month6, Week1, Year1, Year10, with_resolution_fields,
+    Month3, Month6, Week1, Year1, Year10, leads, with_resolution_fields,
 };
 use bitview_traversable::{Start, Traversable};
 use bitview_vecs::{IndexSources, RangeMapVec, shapes::PerResolution};
@@ -31,13 +31,14 @@ macro_rules! define_timestamps {
             /// Nondecreasing Unix timestamp in seconds at each block height, computed as
             /// the maximum of the represented raw block-header timestamp and the preceding
             /// monotonic timestamp.
+            #[traversable(lead = "Block time that never goes back: each block's timestamp, or the latest one before it where that is later.")]
             pub monotonic: M::Stored<PcoVec<Height, Timestamp, Budgeted>>,
             /// Unix timestamp in seconds: at a height, the block's header time (not guaranteed to
             /// increase between heights); at a calendar period, its UTC start; at a halving or
             /// difficulty epoch, its first block's header time.
             #[deref]
             #[deref_mut]
-            #[traversable(flatten, period = Start)]
+            #[traversable(flatten, period = Start, lead = leads::BLOCK_TIME)]
             pub period_start: PerResolution<
                 $(IndexVec<$index, Timestamp, RangeMapVec<$index, Height>>,)*
                 $(BoundaryTimestampVec<$epoch_index>,)*

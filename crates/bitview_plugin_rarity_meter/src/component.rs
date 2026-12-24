@@ -29,6 +29,7 @@ pub struct Component<M: StorageMode = Rw> {
     /// so spot crosses a band from a more extreme step, hardly ever by its own
     /// observation. Each price band equals the reference price, in whole cents, multiplied
     /// by its historical ratio percentile.
+    #[traversable(lead = "Rare against one price: how high or low the price has stood against a reference price, by the Rarity Meter's bands. Above the 95% band it is rarely so high; below the 5% one, rarely so low.")]
     pub bands: Box<RarityPercentiles<Band>>,
 
     /// The stored ratio percentiles behind `bands`, in parts per million.

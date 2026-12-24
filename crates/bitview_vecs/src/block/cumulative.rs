@@ -20,7 +20,7 @@ pub struct PerBlockCumulative<T, M: StorageMode = Rw>
 where
     T: NumericValue + JsonSchema + Quantity<Sum = T>,
 {
-    /// Cumulative value through the represented block.
+    /// All blocks so far, added up.
     pub cumulative: PerBlock<T, RunningTotal, M>,
     last: M::WriteOnly<CumulativeState<T>>,
 }
@@ -141,8 +141,8 @@ macro_rules! counter_group {
         )+
     ) => {
         $(
-            $(#[$struct_attr])*
             #[derive($crate::__macro::Traversable)]
+            $(#[$struct_attr])*
             $vis struct $name<M: $crate::__macro::StorageMode = $crate::__macro::Rw> {
                 $($(#[$attr])* pub $field: $crate::PerBlockCumulativeRolling<$crate::__macro::$value, M>,)+
             }
@@ -192,8 +192,8 @@ macro_rules! counter_group {
         )+
     ) => {
         $(
-            $(#[$struct_attr])*
             #[derive($crate::__macro::Traversable)]
+            $(#[$struct_attr])*
             $vis struct $name<M: $crate::__macro::StorageMode = $crate::__macro::Rw> {
                 $($(#[$attr])* pub $field: $group<M>,)+
             }

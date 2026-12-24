@@ -20,6 +20,7 @@ pub struct ResolutionVecs<I: VecIndex, M: StorageMode = Rw> {
     /// index. Empty indexes therefore use the first height of the next populated
     /// index; indexes preceding the first populated one resolve to height 0.
     #[traversable(period = Start)]
+    #[traversable(lead = "First block of a period: its height.")]
     pub first_height: RangeMapVec<I, Height>,
     boundaries: M::WriteOnly<RangeMapWriter<Height, I>>,
     #[traversable(skip)]

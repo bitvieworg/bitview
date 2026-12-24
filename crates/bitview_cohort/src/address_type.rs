@@ -11,24 +11,25 @@ use super::SpendableTypeId;
 /// lookups keep their own per-script split.
 #[derive(Debug, Default, Clone)]
 #[cfg_attr(feature = "storage", derive(Traversable))]
+#[cfg_attr(feature = "storage", traversable(choice = "Kind of address", opens = p2wpkh))]
 pub struct AddressType<T> {
     /// Uses pay-to-public-key addresses, with a 33- or 65-byte key.
-    #[cfg_attr(feature = "storage", traversable(lead = "Pay-to-public-key (P2PK) addresses, the oldest kind."))]
+    #[cfg_attr(feature = "storage", traversable(lead = "Pay-to-public-key (P2PK) addresses, the oldest kind.", choice = crate::SPENDABLE_TYPE_NAMES.p2pk.short))]
     p2pk: T,
     /// Uses pay-to-public-key-hash addresses.
-    #[cfg_attr(feature = "storage", traversable(lead = "Pay-to-public-key-hash (P2PKH) addresses: legacy addresses, starting with 1."))]
+    #[cfg_attr(feature = "storage", traversable(lead = bitview_primitives::leads::P2PKH_ADDRESSES, choice = crate::SPENDABLE_TYPE_NAMES.p2pkh.short))]
     p2pkh: T,
     /// Uses pay-to-script-hash addresses.
-    #[cfg_attr(feature = "storage", traversable(lead = "Pay-to-script-hash (P2SH) addresses: addresses starting with 3."))]
+    #[cfg_attr(feature = "storage", traversable(lead = bitview_primitives::leads::P2SH_ADDRESSES, choice = crate::SPENDABLE_TYPE_NAMES.p2sh.short))]
     p2sh: T,
     /// Uses version-0 pay-to-witness-public-key-hash addresses.
-    #[cfg_attr(feature = "storage", traversable(lead = "SegWit pay-to-witness-public-key-hash (P2WPKH) addresses: addresses starting with bc1q."))]
+    #[cfg_attr(feature = "storage", traversable(lead = bitview_primitives::leads::P2WPKH_ADDRESSES, choice = crate::SPENDABLE_TYPE_NAMES.p2wpkh.short))]
     p2wpkh: T,
     /// Uses version-0 pay-to-witness-script-hash addresses.
-    #[cfg_attr(feature = "storage", traversable(lead = "SegWit pay-to-witness-script-hash (P2WSH) addresses: long addresses starting with bc1q."))]
+    #[cfg_attr(feature = "storage", traversable(lead = bitview_primitives::leads::P2WSH_ADDRESSES, choice = crate::SPENDABLE_TYPE_NAMES.p2wsh.short))]
     p2wsh: T,
     /// Uses pay-to-Taproot addresses.
-    #[cfg_attr(feature = "storage", traversable(lead = "Taproot (P2TR) addresses: addresses starting with bc1p."))]
+    #[cfg_attr(feature = "storage", traversable(lead = bitview_primitives::leads::P2TR_ADDRESSES, choice = crate::SPENDABLE_TYPE_NAMES.p2tr.short))]
     p2tr: T,
 }
 

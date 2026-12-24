@@ -25,7 +25,7 @@ pub struct AdjustedRealized<M: StorageMode = Rw> {
     /// Adjusted SOPR (aSOPR): SOPR without the outputs spent within an hour of their creation.
     #[traversable(priced)]
     #[traversable(
-        lead = "Adjusted SOPR (aSOPR): what spent coins were worth, divided by what was paid for them, for coins held an hour or more. Coins that are only passing through are left out."
+        lead = "Adjusted SOPR: what spent coins were worth, divided by what was paid for them, for coins held an hour or more (aSOPR). Coins that are only passing through are left out."
     )]
     pub adjusted_sopr: AdjustedSopr<M>,
 }

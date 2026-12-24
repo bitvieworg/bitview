@@ -17,10 +17,13 @@ const NAME: &str = "post_quantum_script";
 /// (`post_quantum_script_supply` beside `unknown_script_supply`).
 #[derive(Traversable)]
 pub struct PostQuantumVecs<M: StorageMode = Rw> {
+    #[traversable(group = Supply)]
     pub supply: CohortSupply<M>,
+    #[traversable(group = Utxos)]
     pub utxos: StoredUtxos<M>,
     /// Number of post-quantum script outputs created in each block.
     #[traversable(lead = "Post-quantum outputs made: how many outputs were locked by a script meant to resist quantum computers.")]
+    #[traversable(sheet = Transactions, group = Outputs)]
     pub outputs: CumulativeQuantity<Count, M>,
 }
 

@@ -40,7 +40,8 @@ export async function seriesSearch(catalog, dated) {
       } else if (node && typeof node === "object") for (const child of Object.values(node)) stack.push(child);
     }
     for (const [name, { indexes }] of about) if (!dated.some((id) => indexes.includes(id))) byBlock.add(name);
-    // In the server's orders: names by length then text, descriptions by text.
+    // Names by length then text (the server reads `24h` as the shortest window, so a figure's day comes first there),
+    // descriptions by text.
     const names = [...described.keys()].sort((a, b) => a.length - b.length || byBytes(a, b));
     const ids = new Map(names.map((name, id) => [name, id]));
     /** @type {Map<string, number[]>} */

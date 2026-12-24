@@ -1,3 +1,4 @@
+use bitview_primitives::choices;
 use bitview_compute::{prepare_computed, write_chunks, write_locked};
 use bitview_plugin::SeriesAlias;
 use bitview_primitives::{RARITY_PERCENTILES_LEN, RarityPercentileId, Score};
@@ -12,6 +13,7 @@ use super::{Component, MeterBand, START_HEIGHT, component};
 
 #[derive(Traversable)]
 #[traversable(client = "Meter")]
+#[traversable(choice = choices::SHOWN)]
 pub struct RarityMeterInner<M: StorageMode = Rw> {
     #[traversable(flatten)]
     /// Historical price boundaries that any of the meter's reference models calls rare.
@@ -34,12 +36,14 @@ pub struct RarityMeterInner<M: StorageMode = Rw> {
     /// minus lower boundaries not reached and ranges from -5 through 5. Null before
     /// height 210,000.
     #[traversable(lead = "Rarity level: from -5, the price rarely low, to 5, rarely high.")]
+    #[traversable(choice = "level")]
     pub level: PerBlock<Score, State, M>,
     /// Agreement score across the meter's component models. More negative
     /// values mean more models identify a rare low valuation; more positive
     /// values mean more models identify a rare high valuation. It sums each
     /// component's rarity level, from -5 through 5. Null before height 210,000.
     #[traversable(lead = "Rarity score: the rarity levels of several reference prices, each from -5 to 5, added up. Below 0, more of them find the price unusually low; above 0, unusually high.")]
+    #[traversable(choice = "score")]
     pub score: PerBlock<Score, State, M>,
 }
 

@@ -31,7 +31,7 @@ pub const ID: PluginId = STORAGE.id();
 /// Age-derived metrics and resident state, independent of address state. Members first:
 /// each UTXO age range, halving epoch and creation year holds its own series.
 #[derive(Traversable, Plugin)]
-#[plugin(storage = STORAGE)]
+#[plugin(storage = STORAGE, sheet = Holders)]
 pub struct Vecs<M: StorageMode = Rw> {
     #[traversable(skip)]
     db: Database,
@@ -73,6 +73,7 @@ pub struct Vecs<M: StorageMode = Rw> {
     /// Null when the older band's realized cap is zero.
     #[traversable(priced)]
     #[traversable(lead = "RHODL ratio: young coins' realized value against older coins', weighted by the market's age.")]
+    #[traversable(group = EveryCoin)]
     rhodl_ratio: LazyPerBlock<Ratio, State>,
     halving_epochs: Box<ByHalvingEpoch<CreationCohort<M>>>,
     /// Years are UTC calendar years of the creation block's monotonic time, the running maximum of

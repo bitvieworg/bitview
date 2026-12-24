@@ -22,9 +22,13 @@ use crate::{GroupTotals, WeightedCohortSources};
 /// summed and rounded once. Flows from spent coins carry no weight and have no place here.
 #[derive(Traversable)]
 pub struct WeightedCohort<M: StorageMode = Rw> {
+    #[traversable(group = Supply)]
     pub supply: SharedSupply,
+    #[traversable(group = Capital)]
     pub capital: SharedCapital,
+    #[traversable(group = Unrealized)]
     pub unrealized: Unrealized,
+    #[traversable(group = CostBasis)]
     pub cost_basis: CostBasisVecs<M>,
     /// The supply in loss's share, of its rounded satoshis, for models calibrating on it.
     #[traversable(skip)]

@@ -22,13 +22,16 @@ pub struct Vecs<M: StorageMode = Rw> {
     /// Sum of the output values of the block's coinbase transaction. This is
     /// the miner reward actually assigned to coinbase outputs, not the total
     /// reward available.
-    #[traversable(lead = "Miner revenue: what miners were paid, new coins and fees together.")]
+    #[traversable(
+        lead = "Miners' pay: what miners were paid, new coins and fees together, also called their revenue.",
+        also("coinbase_sum_24h", "This is what all miners together make per day.")
+    )]
     pub coinbase: ValuePerBlockCumulativeRolling<M>,
     /// Coinbase output value minus the block's total transaction fees, floored
     /// at zero. This is a derived subsidy component, not the scheduled
     /// consensus subsidy, and can be lower when the miner leaves some available
     /// reward unclaimed.
-    #[traversable(lead = "Block subsidy: the new bitcoin miners claimed, besides fees.")]
+    #[traversable(lead = "New coins: the new bitcoin miners claimed, besides fees (the block subsidy).")]
     #[traversable(client = "TxValue")]
     pub subsidy: ValuePerBlockCumulativeRolling<M>,
     /// Puell Multiple: 365 times trailing-24h claimed subsidy in USD divided by
@@ -44,17 +47,20 @@ pub struct Vecs<M: StorageMode = Rw> {
     /// total) divided by the past year's (its trailing-365-day sum), so in years of issuance.
     /// Both end at the represented block. Null while the year reaches back to the first block
     /// (until early January 2010), whose flow would be every coin mined.
-    #[traversable(lead = "Stock-to-flow (S2F): the bitcoin mined so far against the past year's.")]
+    #[traversable(lead = "Stock to flow: the bitcoin mined so far against the past year's (S2F).")]
+    #[traversable(sheet = Coins, group = First)]
     pub stock_to_flow: LazyPerBlock<Float, State>,
     /// PlanB's stock-to-flow model price (PlanB, 2019, "Modeling Bitcoin Value with Scarcity"):
     /// market value `exp(14.6) · SF^3.3` in dollars, divided by the bitcoin mined so far. His
     /// published coefficients, never refitted, so each value depends only on the blocks up to it.
     #[traversable(priced = false)]
-    #[traversable(lead = "Stock-to-flow model price: PlanB's price for the stock-to-flow of the day.")]
+    #[traversable(lead = "Stock-to-flow price: PlanB's price for the stock-to-flow of the day.")]
+    #[traversable(sheet = Price, group = LongTermLines)]
     pub stock_to_flow_price: Price<LazyPerBlock<Cents, State>>,
     /// Sum of input value minus output value across the block's non-coinbase
     /// transactions.
     #[traversable(lead = "Fees: what transactions paid miners.")]
+    #[traversable(sheet = Fees, group = First)]
     pub fees: ValuePerBlockFull<M>,
     /// All the fees divided by the number of transactions. A block's coinbase transaction, which
     /// pays none, isn't counted; a transaction that paid nothing is, as in Bitcoin Core. Most early
@@ -67,18 +73,19 @@ pub struct Vecs<M: StorageMode = Rw> {
     pub fee_average: AverageFee,
     /// Portion of the available block reward not assigned to coinbase outputs:
     /// scheduled subsidy plus transaction fees minus coinbase output value.
-    #[traversable(lead = "Unclaimed rewards: what miners could have taken and didn't, gone for good.")]
+    #[traversable(lead = "Left unclaimed: rewards miners could have taken and didn't, gone for good.")]
     pub unclaimed: ValuePerBlockCumulativeRolling<M>,
     /// One minus the subsidy share: the claimed fees divided by coinbase output
     /// value. Cumulative variants use cumulative totals; rolling variants use
     /// totals within the trailing window.
     #[traversable(wrap = "fees", rename = "share")]
-    #[traversable(lead = "Fees' share of what miners were paid.")]
+    #[traversable(lead = "Fee share: the part of the block reward, all that miners were paid, that came from transaction fees.")]
+    #[traversable(sheet = Fees, group = First)]
     pub fee_share: LazyPercentCumulativeRolling<PartsPerMillion32>,
     /// The derived subsidy component divided by coinbase output value.
     /// Cumulative variants use cumulative totals; rolling variants use totals
     /// within the trailing window.
     #[traversable(wrap = "subsidy", rename = "share")]
-    #[traversable(lead = "The subsidy's share of what miners were paid.")]
+    #[traversable(lead = "New coins' share of pay: how much of what miners were paid was new bitcoin (the subsidy), not fees.")]
     pub subsidy_share: LazyPercentCumulativeRolling<PartsPerMillion32>,
 }

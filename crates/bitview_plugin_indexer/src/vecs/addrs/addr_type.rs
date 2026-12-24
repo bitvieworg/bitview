@@ -20,9 +20,11 @@ pub struct AddrTypeVecs<
     /// Zero-based type-specific address index at the start of the indexed block,
     /// equal to the number of distinct addresses of this type first seen in
     /// preceding blocks.
+    #[traversable(lead = "First address of a kind: the number a block's first new address of this kind gets, counting that kind's addresses from 0.")]
     pub first_index: M::Stored<PcoVec<Height, I>>,
     /// Raw locking-script payload identifying the address, with script opcodes
     /// and push-length bytes removed.
+    #[traversable(lead = "Address bytes: the key or hash an address stands for.")]
     pub bytes: M::Stored<BytesVec<I, B>>,
 }
 
@@ -73,12 +75,14 @@ pub struct LazyAddrTypeVecs<
     /// Zero-based type-specific address index at the start of the indexed block,
     /// equal to the number of distinct addresses of this type first seen in
     /// preceding blocks.
+    #[traversable(lead = "First address of a kind: the number a block's first new address of this kind gets, counting that kind's addresses from 0.")]
     pub first_index: M::Stored<PcoVec<Height, I>>,
     /// Global `TxOutIndex` where each distinct address of this type first appeared.
     #[traversable(hidden)]
     pub first_txout: M::Stored<PcoVec<I, TxOutIndex>>,
     /// Raw locking-script payload identifying the address, with script opcodes
     /// and push-length bytes removed.
+    #[traversable(lead = "Address bytes: the key or hash an address stands for.")]
     pub bytes: LazyAddrBytesVec<I, B>,
 }
 

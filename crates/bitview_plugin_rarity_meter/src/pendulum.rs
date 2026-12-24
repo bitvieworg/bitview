@@ -4,7 +4,7 @@ use bitview_plugin_coinflow::Vecs as CoinflowVecs;
 use bitview_plugin_cointime::Vecs as CointimeVecs;
 use bitview_plugin_mappings::Vecs as MappingsVecs;
 use bitview_plugin_price::Vecs as PriceVecs;
-use bitview_primitives::{Day1, Days, Flag, Float, Mood};
+use bitview_primitives::{Day1, Days, Flag, Float, Mood, choices};
 use bitview_traversable::{State, Traversable};
 use bitview_vecs::{CostBasisByDollar, DayVec, OpenPeriods};
 use bitview_error::Result;
@@ -82,17 +82,20 @@ pub(crate) fn aliases() -> Vec<SeriesAlias> {
 /// dollar, and the price above, inside or below each. Read at each day's close from that day and
 /// the days before it alone; the open day's moves with its blocks.
 #[derive(Traversable)]
+#[traversable(choice = choices::COINS, opens = mobile)]
 pub struct Pendulum<M: StorageMode = Rw> {
     /// Each coin counted by how much it takes part in the economy at the time: its age range's
     /// mobility, estimated from how often coins of that age have been spent.
     #[traversable(
-        lead = "Pendulum, mobile coins: each coin counted by how big a part coins of its age play in the economy at the time."
+        choice,
+        lead = "Mobile coins: each coin counted by how big a part coins of its age play in the economy at the time."
     )]
     mobile: PendulumSeries<M>,
     /// Each coin counted by how much it takes part in the economy at the time: its age range's
     /// wakefulness, the share of its holding time that has been spent.
     #[traversable(
-        lead = "Pendulum, awake coins: each counted by its part in the economy at the time, from how much of its age's holding time has been spent."
+        choice,
+        lead = "Awake coins: each counted by its part in the economy at the time, from how much of its age's holding time has been spent."
     )]
     awake: PendulumSeries<M>,
     #[traversable(skip)]
@@ -104,96 +107,109 @@ pub struct Pendulum<M: StorageMode = Rw> {
 /// One weighting's Pendulum.
 #[derive(Traversable)]
 pub struct PendulumSeries<M: StorageMode = Rw> {
-    /// Where the day sits on the compass, from its two cloud positions: 0 is its Fear corner, 100
-    /// its Optimism corner. Null for the first year, ranked against too few days.
     #[traversable(
-        lead = "Pendulum index: the price against what young and old coins cost, from 0 (Fear) to 100 (Optimism)."
+        flatten,
+        lead = "Pendulum index: the price against what young and old coins cost, from 0 (Fear) to 100 (Optimism). Here,"
     )]
-    index: M::Stored<DayVec<Float, State>>,
-    /// The price against the short-term cloud (coins held under 4, 5 and 6 months), -1 to 1:
-    /// inside, its log place between the cloud's edges, the middle third; outside, the weighted
-    /// rank of its log distance among the earlier days on that side, a day counting half as much
-    /// every four years back, the outer thirds.
+    index: PendulumIndex<M>,
     #[traversable(
-        lead = "Position against the short-term cloud, what young coins cost: -1 far below, 1 far above."
+        flatten,
+        lead = "Pendulum positions: where the price sits against what coins cost, from -1 (far below) to 1 (far above). Here,"
     )]
-    short_term_cloud_position: M::Stored<DayVec<Float, State>>,
-    /// The price against the long-term cloud (coins held over 4, 5 and 6 months), as the
-    /// short-term position.
+    positions: PendulumPositions<M>,
     #[traversable(
-        lead = "Position against the long-term cloud, what old coins cost: -1 far below, 1 far above."
-    )]
-    long_term_cloud_position: M::Stored<DayVec<Float, State>>,
-    /// The short-term cloud's lower edge: the lowest of its nine lines that day. Null while any
-    /// line is missing or at zero or below.
-    #[traversable(
-        lead = "Pendulum short-term cloud low price: the lowest of the nine cost-basis lines of what young coins cost.",
+        flatten,
+        lead = "Pendulum prices: the edges of what young and old coins cost, and the closes that would count as extreme. Here,",
         unit = "A price in US dollars per bitcoin."
     )]
-    short_term_cloud_low_price: M::Stored<DayVec<Dollars, State>>,
-    /// The short-term cloud's higher edge: the highest of its nine lines that day.
+    prices: PendulumPrices<M>,
     #[traversable(
-        lead = "Pendulum short-term cloud high price: the highest of the nine cost-basis lines of what young coins cost.",
-        unit = "A price in US dollars per bitcoin."
+        flatten,
+        lead = "Pendulum mood: from 0 (Optimism) to 8 (Fear), by the price above, inside or below each cloud. Here,"
     )]
-    short_term_cloud_high_price: M::Stored<DayVec<Dollars, State>>,
-    /// The long-term cloud's lower edge, as the short-term cloud's.
-    #[traversable(
-        lead = "Pendulum long-term cloud low price: the lowest of the nine cost-basis lines of what old coins cost.",
-        unit = "A price in US dollars per bitcoin."
-    )]
-    long_term_cloud_low_price: M::Stored<DayVec<Dollars, State>>,
-    /// The long-term cloud's higher edge.
-    #[traversable(
-        lead = "Pendulum long-term cloud high price: the highest of the nine cost-basis lines of what old coins cost.",
-        unit = "A price in US dollars per bitcoin."
-    )]
-    long_term_cloud_high_price: M::Stored<DayVec<Dollars, State>>,
-    /// The day's mood, the price above, inside or below each cloud: 0 Optimism, 1 Calm, 2 Anxiety
-    /// (above the long-term cloud; above, inside, below the short-term one), 3 Hope, 4 Doubt,
-    /// 5 Worry (inside the long-term one), 6 Relief, 7 Apathy, 8 Fear (below it). A day missing
-    /// its inputs keeps the day before's.
-    #[traversable(
-        lead = "Pendulum mood: 0 Optimism to 8 Fear, by the price above, inside or below each cloud."
-    )]
-    mood: M::Stored<DayVec<Mood, State>>,
-    /// 1 when the day's position against either cloud is in the outer 1% of the earlier days'
-    /// positions, either way: those below it, or those above it, hold under 1% of all their
-    /// weight, days weighted as the positions weigh them. Null for the first year.
-    #[traversable(
-        lead = "Pendulum extreme: 1 when under 1% of the earlier days, by weight, sat lower than the day, or higher, against either cloud."
-    )]
-    extreme: M::Stored<DayVec<Flag, State>>,
-    /// The highest close at or under which the day would be extreme low, with its clouds and the
-    /// earlier days as they are: the higher of the two clouds' own. Null for the first year, or
-    /// when no price would be. The open day's moves with its blocks, as the clouds do.
-    #[traversable(
-        lead = "Pendulum extreme low price: the highest closing price that would count as extremely low against what coins cost.",
-        unit = "A price in US dollars per bitcoin."
-    )]
-    extreme_low_price: M::Stored<DayVec<Dollars, State>>,
-    /// The lowest close at or over which the day would be extreme high, as the low price: the
-    /// lower of the two clouds' own.
-    #[traversable(
-        lead = "Pendulum extreme high price: the lowest closing price that would count as extremely high against what coins cost.",
-        unit = "A price in US dollars per bitcoin."
-    )]
-    extreme_high_price: M::Stored<DayVec<Dollars, State>>,
-    /// The index the day would read if it closed at its extreme low price.
-    #[traversable(lead = "Pendulum index at the extreme low price: where extreme low starts.")]
-    index_at_extreme_low: M::Stored<DayVec<Float, State>>,
-    /// The index the day would read if it closed at its extreme high price.
-    #[traversable(lead = "Pendulum index at the extreme high price: where extreme high starts.")]
-    index_at_extreme_high: M::Stored<DayVec<Float, State>>,
-    /// Days into the mood's current run so far, the day itself included; never the run's final
-    /// length.
-    #[traversable(lead = "Days in the mood: how many days in a row the Pendulum's mood has been the same.")]
-    mood_days: M::Stored<DayVec<Days, State>>,
+    moods: PendulumMoods<M>,
     /// The short-term cloud's nine lines, then the long-term cloud's.
     #[traversable(skip)]
     lines: [[ReadableBoxedVec<Day1, Option<Dollars>>; 9]; 2],
     /// The closed days folded so far, kept between updates.
     folded: M::WriteOnly<Retained<Folded>>,
+}
+
+#[derive(Traversable)]
+#[traversable(choice = "At what price")]
+struct PendulumIndex<M: StorageMode = Rw> {
+    /// Where the day sits on the compass, from its two cloud positions: 0 is its Fear corner, 100
+    /// its Optimism corner. Null for the first year, ranked against too few days.
+    #[traversable(lead = "at the day's close.")]
+    index: M::Stored<DayVec<Float, State>>,
+    /// The index the day would read if it closed at its extreme low price.
+    #[traversable(lead = "at the price where extreme low starts.", choice = "where extreme low starts")]
+    index_at_extreme_low: M::Stored<DayVec<Float, State>>,
+    /// The index the day would read if it closed at its extreme high price.
+    #[traversable(lead = "at the price where extreme high starts.", choice = "where extreme high starts")]
+    index_at_extreme_high: M::Stored<DayVec<Float, State>>,
+}
+
+#[derive(Traversable)]
+#[traversable(choice = "Against what", opens = short_term_cloud_position)]
+struct PendulumPositions<M: StorageMode = Rw> {
+    /// The price against the short-term cloud (coins held under 4, 5 and 6 months), -1 to 1:
+    /// inside, its log place between the cloud's edges, the middle third; outside, the weighted
+    /// rank of its log distance among the earlier days on that side, a day counting half as much
+    /// every four years back, the outer thirds.
+    #[traversable(lead = "against the short-term cloud, what young coins cost.", choice = "what young coins cost")]
+    short_term_cloud_position: M::Stored<DayVec<Float, State>>,
+    /// The price against the long-term cloud (coins held over 4, 5 and 6 months), as the
+    /// short-term position.
+    #[traversable(lead = "against the long-term cloud, what old coins cost.", choice = "what old coins cost")]
+    long_term_cloud_position: M::Stored<DayVec<Float, State>>,
+}
+
+#[derive(Traversable)]
+#[traversable(choice = "Which line", opens = short_term_cloud_low_price)]
+struct PendulumPrices<M: StorageMode = Rw> {
+    /// The short-term cloud's lower edge: the lowest of its nine lines that day. Null while any
+    /// line is missing or at zero or below.
+    #[traversable(lead = "the lowest of the nine cost-basis lines of what young coins cost.", choice = "young coins, lowest")]
+    short_term_cloud_low_price: M::Stored<DayVec<Dollars, State>>,
+    /// The short-term cloud's higher edge: the highest of its nine lines that day.
+    #[traversable(lead = "the highest of the nine cost-basis lines of what young coins cost.", choice = "young coins, highest")]
+    short_term_cloud_high_price: M::Stored<DayVec<Dollars, State>>,
+    /// The long-term cloud's lower edge, as the short-term cloud's.
+    #[traversable(lead = "the lowest of the nine cost-basis lines of what old coins cost.", choice = "old coins, lowest")]
+    long_term_cloud_low_price: M::Stored<DayVec<Dollars, State>>,
+    /// The long-term cloud's higher edge.
+    #[traversable(lead = "the highest of the nine cost-basis lines of what old coins cost.", choice = "old coins, highest")]
+    long_term_cloud_high_price: M::Stored<DayVec<Dollars, State>>,
+    /// The highest close at or under which the day would be extreme low, with its clouds and the
+    /// earlier days as they are: the higher of the two clouds' own. Null for the first year, or
+    /// when no price would be. The open day's moves with its blocks, as the clouds do.
+    #[traversable(lead = "the highest closing price that would count as extremely low.", choice = "extreme low")]
+    extreme_low_price: M::Stored<DayVec<Dollars, State>>,
+    /// The lowest close at or over which the day would be extreme high, as the low price: the
+    /// lower of the two clouds' own.
+    #[traversable(lead = "the lowest closing price that would count as extremely high.", choice = "extreme high")]
+    extreme_high_price: M::Stored<DayVec<Dollars, State>>,
+}
+
+#[derive(Traversable)]
+#[traversable(choice = choices::SHOWN)]
+struct PendulumMoods<M: StorageMode = Rw> {
+    /// The day's mood, the price above, inside or below each cloud: 0 Optimism, 1 Calm, 2 Anxiety
+    /// (above the long-term cloud; above, inside, below the short-term one), 3 Hope, 4 Doubt,
+    /// 5 Worry (inside the long-term one), 6 Relief, 7 Apathy, 8 Fear (below it). A day missing
+    /// its inputs keeps the day before's.
+    #[traversable(lead = "the day's mood.")]
+    mood: M::Stored<DayVec<Mood, State>>,
+    /// Days into the mood's current run so far, the day itself included; never the run's final
+    /// length.
+    #[traversable(lead = "how many days in a row the mood has been the same.", choice = "days in it so far")]
+    mood_days: M::Stored<DayVec<Days, State>>,
+    /// 1 when the day's position against either cloud is in the outer 1% of the earlier days'
+    /// positions, either way: those below it, or those above it, hold under 1% of all their
+    /// weight, days weighted as the positions weigh them. Null for the first year.
+    #[traversable(lead = "1 when under 1% of the earlier days, by weight, sat lower than the day, or higher, against either cloud.", choice = "whether it is extreme")]
+    extreme: M::Stored<DayVec<Flag, State>>,
 }
 
 impl Pendulum {
@@ -254,65 +270,28 @@ impl PendulumSeries {
             std::array::from_fn(|_| lines.next().unwrap())
         });
         Ok(Self {
-            index: DayVec::import(db, &name("index"), version, open_days)?,
-            short_term_cloud_position: DayVec::import(
-                db,
-                &name("short_term_cloud_position"),
-                version,
-                open_days,
-            )?,
-            long_term_cloud_position: DayVec::import(
-                db,
-                &name("long_term_cloud_position"),
-                version,
-                open_days,
-            )?,
-            short_term_cloud_low_price: DayVec::import(
-                db,
-                &name("short_term_cloud_low_price"),
-                version,
-                open_days,
-            )?,
-            short_term_cloud_high_price: DayVec::import(
-                db,
-                &name("short_term_cloud_high_price"),
-                version,
-                open_days,
-            )?,
-            long_term_cloud_low_price: DayVec::import(
-                db,
-                &name("long_term_cloud_low_price"),
-                version,
-                open_days,
-            )?,
-            long_term_cloud_high_price: DayVec::import(
-                db,
-                &name("long_term_cloud_high_price"),
-                version,
-                open_days,
-            )?,
-            mood: DayVec::import(db, &name("mood"), version, open_days)?,
-            extreme: DayVec::import(db, &name("extreme"), version, open_days)?,
-            extreme_low_price: DayVec::import(db, &name("extreme_low_price"), version, open_days)?,
-            extreme_high_price: DayVec::import(
-                db,
-                &name("extreme_high_price"),
-                version,
-                open_days,
-            )?,
-            index_at_extreme_low: DayVec::import(
-                db,
-                &name("index_at_extreme_low"),
-                version,
-                open_days,
-            )?,
-            index_at_extreme_high: DayVec::import(
-                db,
-                &name("index_at_extreme_high"),
-                version,
-                open_days,
-            )?,
-            mood_days: DayVec::import(db, &name("mood_days"), version, open_days)?,
+            index: PendulumIndex {
+                index: DayVec::import(db, &name("index"), version, open_days)?,
+                index_at_extreme_low: DayVec::import(db, &name("index_at_extreme_low"), version, open_days)?,
+                index_at_extreme_high: DayVec::import(db, &name("index_at_extreme_high"), version, open_days)?,
+            },
+            positions: PendulumPositions {
+                short_term_cloud_position: DayVec::import(db, &name("short_term_cloud_position"), version, open_days)?,
+                long_term_cloud_position: DayVec::import(db, &name("long_term_cloud_position"), version, open_days)?,
+            },
+            prices: PendulumPrices {
+                short_term_cloud_low_price: DayVec::import(db, &name("short_term_cloud_low_price"), version, open_days)?,
+                short_term_cloud_high_price: DayVec::import(db, &name("short_term_cloud_high_price"), version, open_days)?,
+                long_term_cloud_low_price: DayVec::import(db, &name("long_term_cloud_low_price"), version, open_days)?,
+                long_term_cloud_high_price: DayVec::import(db, &name("long_term_cloud_high_price"), version, open_days)?,
+                extreme_low_price: DayVec::import(db, &name("extreme_low_price"), version, open_days)?,
+                extreme_high_price: DayVec::import(db, &name("extreme_high_price"), version, open_days)?,
+            },
+            moods: PendulumMoods {
+                mood: DayVec::import(db, &name("mood"), version, open_days)?,
+                mood_days: DayVec::import(db, &name("mood_days"), version, open_days)?,
+                extreme: DayVec::import(db, &name("extreme"), version, open_days)?,
+            },
             lines,
             folded: Default::default(),
         })
@@ -387,12 +366,12 @@ impl PendulumSeries {
     ) {
         for (edges, [low, high]) in clouds.iter().zip([
             [
-                &mut self.short_term_cloud_low_price,
-                &mut self.short_term_cloud_high_price,
+                &mut self.prices.short_term_cloud_low_price,
+                &mut self.prices.short_term_cloud_high_price,
             ],
             [
-                &mut self.long_term_cloud_low_price,
-                &mut self.long_term_cloud_high_price,
+                &mut self.prices.long_term_cloud_low_price,
+                &mut self.prices.long_term_cloud_high_price,
             ],
         ]) {
             let [from, to] = edges.unwrap_or([f64::NAN; 2]);
@@ -400,68 +379,68 @@ impl PendulumSeries {
             high.push_period(Dollars::from(to), open);
         }
         let Some((day, extremes)) = day else {
-            self.index.push_period(Float::from(f64::NAN), open);
-            self.short_term_cloud_position
+            self.index.index.push_period(Float::from(f64::NAN), open);
+            self.positions.short_term_cloud_position
                 .push_period(Float::from(f64::NAN), open);
-            self.long_term_cloud_position
+            self.positions.long_term_cloud_position
                 .push_period(Float::from(f64::NAN), open);
-            self.mood.push_period(Mood::NAN, open);
+            self.moods.mood.push_period(Mood::NAN, open);
             self.push_extremes(None, open);
-            self.mood_days.push_period(Days::from(f64::NAN), open);
+            self.moods.mood_days.push_period(Days::from(f64::NAN), open);
             return;
         };
         let [x, y] = day.places.map(|place| place.value);
         let index = if day.indexed { index([x, y]) } else { f64::NAN };
-        self.index.push_period(Float::from(index), open);
-        self.short_term_cloud_position
+        self.index.index.push_period(Float::from(index), open);
+        self.positions.short_term_cloud_position
             .push_period(Float::from(f64::from(x)), open);
-        self.long_term_cloud_position
+        self.positions.long_term_cloud_position
             .push_period(Float::from(f64::from(y)), open);
-        self.mood.push_period(Mood::new(day.mood), open);
+        self.moods.mood.push_period(Mood::new(day.mood), open);
         self.push_extremes(extremes, open);
-        self.mood_days
+        self.moods.mood_days
             .push_period(Days::from((day.day + 1 - day.run_start) as f64), open);
     }
 
     fn push_extremes(&mut self, extremes: Option<Extremes>, open: bool) {
         let Some(Extremes { extreme, low, high }) = extremes else {
-            self.extreme.push_period(Flag::NAN, open);
-            for prices in [&mut self.extreme_low_price, &mut self.extreme_high_price] {
+            self.moods.extreme.push_period(Flag::NAN, open);
+            for prices in [&mut self.prices.extreme_low_price, &mut self.prices.extreme_high_price] {
                 prices.push_period(Dollars::NAN, open);
             }
             for index in [
-                &mut self.index_at_extreme_low,
-                &mut self.index_at_extreme_high,
+                &mut self.index.index_at_extreme_low,
+                &mut self.index.index_at_extreme_high,
             ] {
                 index.push_period(Float::from(f64::NAN), open);
             }
             return;
         };
-        self.extreme.push_period(Flag::new(i8::from(extreme)), open);
-        self.extreme_low_price.push_period(Dollars::from(low.0), open);
-        self.extreme_high_price
+        self.moods.extreme.push_period(Flag::new(i8::from(extreme)), open);
+        self.prices.extreme_low_price.push_period(Dollars::from(low.0), open);
+        self.prices.extreme_high_price
             .push_period(Dollars::from(high.0), open);
-        self.index_at_extreme_low.push_period(Float::from(low.1), open);
-        self.index_at_extreme_high
+        self.index.index_at_extreme_low.push_period(Float::from(low.1), open);
+        self.index.index_at_extreme_high
             .push_period(Float::from(high.1), open);
     }
 
     fn outputs(&mut self) -> [&mut dyn AnyStoredVec; 14] {
         [
-            &mut self.index,
-            &mut self.short_term_cloud_position,
-            &mut self.long_term_cloud_position,
-            &mut self.short_term_cloud_low_price,
-            &mut self.short_term_cloud_high_price,
-            &mut self.long_term_cloud_low_price,
-            &mut self.long_term_cloud_high_price,
-            &mut self.mood,
-            &mut self.extreme,
-            &mut self.extreme_low_price,
-            &mut self.extreme_high_price,
-            &mut self.index_at_extreme_low,
-            &mut self.index_at_extreme_high,
-            &mut self.mood_days,
+            &mut self.index.index,
+            &mut self.positions.short_term_cloud_position,
+            &mut self.positions.long_term_cloud_position,
+            &mut self.prices.short_term_cloud_low_price,
+            &mut self.prices.short_term_cloud_high_price,
+            &mut self.prices.long_term_cloud_low_price,
+            &mut self.prices.long_term_cloud_high_price,
+            &mut self.moods.mood,
+            &mut self.moods.extreme,
+            &mut self.prices.extreme_low_price,
+            &mut self.prices.extreme_high_price,
+            &mut self.index.index_at_extreme_low,
+            &mut self.index.index_at_extreme_high,
+            &mut self.moods.mood_days,
         ]
     }
 }

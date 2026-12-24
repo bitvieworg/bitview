@@ -2,27 +2,28 @@ use bitview_primitives::BoundedRatio;
 use bitview_traversable::Traversable;
 
 #[derive(Clone, Copy, Traversable)]
+#[traversable(choice = "Share of its history", opens = p95)]
 pub struct Percentiles<T> {
     /// Uses the 95th percentile of the version's loss-share history.
-    #[traversable(lead = "95% of them.")]
+    #[traversable(lead = "95% of them.", choice = "95%")]
     pub p95: T,
     /// Uses the 98th percentile of the version's loss-share history.
-    #[traversable(lead = "98% of them.")]
+    #[traversable(lead = "98% of them.", choice = "98%")]
     pub p98: T,
     /// Uses the 99th percentile of the version's loss-share history.
-    #[traversable(lead = "99% of them.")]
+    #[traversable(lead = "99% of them.", choice = "99%")]
     pub p99: T,
     /// Uses the 99.5th percentile of the version's loss-share history.
-    #[traversable(lead = "99.5% of them.")]
+    #[traversable(lead = "99.5% of them.", choice = "99.5%")]
     pub p99_5: T,
     /// Uses the 99.9th percentile of the version's loss-share history.
-    #[traversable(lead = "99.9% of them.")]
+    #[traversable(lead = "99.9% of them.", choice = "99.9%")]
     pub p99_9: T,
     /// Uses the 99.99th percentile of the version's loss-share history.
-    #[traversable(lead = "99.99% of them.")]
+    #[traversable(lead = "99.99% of them.", choice = "99.99%")]
     pub p99_99: T,
     /// Uses the 99.999th percentile of the version's loss-share history.
-    #[traversable(lead = "99.999% of them.")]
+    #[traversable(lead = "99.999% of them.", choice = "99.999%")]
     pub p99_999: T,
 }
 
@@ -51,27 +52,28 @@ impl Percentiles<BoundedRatio> {
 /// the profit side. Each is the complement of the loss threshold at the matching rank, so the
 /// floors sit where the share in profit reaches it.
 #[derive(Clone, Traversable)]
+#[traversable(choice = "Share of its history", opens = p5)]
 pub struct ProfitPercentiles<T> {
     /// The complement of the 95th-percentile loss-share threshold.
-    #[traversable(lead = "5% of them.")]
+    #[traversable(lead = "5% of them.", choice = "5%")]
     pub p5: T,
     /// The complement of the 98th-percentile loss-share threshold.
-    #[traversable(lead = "2% of them.")]
+    #[traversable(lead = "2% of them.", choice = "2%")]
     pub p2: T,
     /// The complement of the 99th-percentile loss-share threshold.
-    #[traversable(lead = "1% of them.")]
+    #[traversable(lead = "1% of them.", choice = "1%")]
     pub p1: T,
     /// The complement of the 99.5th-percentile loss-share threshold.
-    #[traversable(lead = "0.5% of them.")]
+    #[traversable(lead = "0.5% of them.", choice = "0.5%")]
     pub p0_5: T,
     /// The complement of the 99.9th-percentile loss-share threshold.
-    #[traversable(lead = "0.1% of them.")]
+    #[traversable(lead = "0.1% of them.", choice = "0.1%")]
     pub p0_1: T,
     /// The complement of the 99.99th-percentile loss-share threshold.
-    #[traversable(lead = "0.01% of them.")]
+    #[traversable(lead = "0.01% of them.", choice = "0.01%")]
     pub p0_01: T,
     /// The complement of the 99.999th-percentile loss-share threshold.
-    #[traversable(lead = "0.001% of them.")]
+    #[traversable(lead = "0.001% of them.", choice = "0.001%")]
     pub p0_001: T,
 }
 

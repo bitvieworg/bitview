@@ -1,3 +1,4 @@
+use bitview_primitives::{choices, leads};
 use bitview_cohort::{AddressTypeId, Vintage};
 use bitview_distribution::families::{CountWithDeltas, Supply};
 use bitview_plugin::Retired;
@@ -75,44 +76,56 @@ pub struct ImportContext<'a> {
 /// One address type's series, or every type's together (the root). A type's ids start with
 /// its key (`p2pk_funded_address_count`); the root's start with the metric.
 #[derive(Traversable)]
+#[traversable(choice = choices::ADDRESSES, opens = reused)]
 pub struct AddressVecs<M: StorageMode = Rw> {
     /// Addresses that hold at least one unspent output at the represented block.
+    #[traversable(group = First)]
     #[traversable(lead = "Funded addresses: how many hold bitcoin.", unit = "Addresses.")]
     pub funded: CountWithDeltas<M>,
     /// Previously seen addresses that hold no unspent outputs at the represented
     /// block.
+    #[traversable(group = First)]
     #[traversable(lead = "Empty addresses: used before, holding nothing now.", unit = "Addresses.")]
     pub empty: StoredCount<State, M>,
     /// All previously seen addresses, funded or empty.
-    #[traversable(lead = "Total addresses: all ever used, funded or empty.", unit = "Addresses.")]
+    #[traversable(group = First)]
+    #[traversable(lead = "Addresses ever used: all there have been, funded or empty.", unit = "Addresses.")]
     pub total: LazyPerBlock<Count, RunningTotal>,
     /// Addresses first observed in each block: the increase in the total address
     /// count.
+    #[traversable(group = First)]
     #[traversable(lead = "New addresses: seen for the first time.", unit = "Addresses.")]
     pub new: NewAddressCount,
+    #[traversable(group = First)]
+    #[traversable(lead = "Active addresses: how many different addresses took part in payments.")]
     pub activity: ActivityVecs<M>,
     /// Mean balance of a funded address: the supply held by the addresses divided
     /// by the funded address count. Undefined (null) while no address is funded.
-    #[traversable(lead = "Average balance of a funded address.")]
+    #[traversable(group = First)]
+    #[traversable(lead = "Average balance: what an address holds on average, counting only those that hold something.")]
     pub avg_balance: AvgBalance,
     /// Addresses that have received more than one output over their lifetime. The two coinbase
     /// outputs overwritten by BIP30 duplicates at heights 91,842 and 91,880 do not count as
     /// received.
     #[traversable(
         client = "Reused",
+        choice,
         lead = "Reused addresses: ones that received more than once."
     )]
+    #[traversable(group = Reused)]
     pub reused: ReuseVecs<M>,
     /// Addresses from which more than one output has been spent over their
     /// lifetime.
-    #[traversable(client = "Respent", lead = "Addresses spent from more than once.")]
+    #[traversable(client = "Respent", choice, lead = "Respent addresses: ones spent from more than once.")]
+    #[traversable(group = Respent)]
     pub respent: ReuseVecs<M>,
     /// Addresses whose public key or spending script has appeared on-chain. P2PK
     /// and P2TR are exposed when funded; hashed script types become exposed when
     /// spent.
     /// Counted per address: a key made public by another address of the same key isn't counted;
     /// that was 2,832 BTC (0.04% more exposed) at block 979,786.
-    #[traversable(lead = "Exposed addresses: ones whose public key or spending script is visible on the chain.")]
+    #[traversable(choice, lead = leads::EXPOSED_ADDRESSES)]
+    #[traversable(group = Exposed)]
     pub exposed: ReuseVecs<M>,
     /// The exposed supply by the calendar year its address last signed: the year of the
     /// address's last spend, or of its funding when new or after being emptied (a pay-to-key or
@@ -122,7 +135,8 @@ pub struct AddressVecs<M: StorageMode = Rw> {
     /// of the exposed supply.
     /// Counted per address: a key made public by another address of the same key isn't counted;
     /// that was 2,832 BTC (0.04% more exposed) at block 979,786.
-    #[traversable(wrap = "exposed", lead = "Exposed bitcoin whose address last signed in")]
+    #[traversable(wrap = "exposed", lead = "Exposed bitcoin, by last signature: what exposed addresses hold, by the year they last signed. The year here is")]
+    #[traversable(group = Exposed)]
     pub last_signed: Box<Vintage<PredicateSupply<M>>>,
     /// The supply the addresses hold, and the outputs they received and inputs they spent:
     /// the shares' and average balance's denominators.
@@ -144,7 +158,7 @@ pub struct StoredCount<W: AtLastBlock, M: StorageMode = Rw> {
 
 #[derive(Clone, Traversable)]
 pub struct NewAddressCount {
-    /// Value for the represented block.
+    /// Each block's own value.
     pub block: LazyFlow<Count>,
     /// The running total of new addresses is the address count of the same kind
     /// (`total_address_count`), not a `_cumulative` series.
@@ -174,27 +188,33 @@ struct BlockAndDay<M: StorageMode = Rw> {
 
 #[derive(Traversable)]
 #[traversable(client = "AddressesActivity")]
+#[traversable(choice = "Which ones", opens = active)]
 pub struct ActivityVecs<M: StorageMode = Rw> {
     /// Distinct previously funded addresses that received an output in the
     /// represented block while holding no unspent outputs immediately before
     /// that receive was applied (an address holding only zero-value outputs
     /// is not reactivated).
     #[traversable(lead = "Reactivated addresses: how many emptied addresses received bitcoin again in the block.")]
+    #[traversable(choice = "back after being empty")]
     pub reactivated: AddressCount<M>,
     /// An address counts once in the block or day, however many of its outputs, zero-value ones
     /// included, were spent.
     #[traversable(lead = "Sending addresses: how many different addresses were spent from, in the block or over the whole day.")]
+    #[traversable(choice = "sending")]
     pub sending: AddressCount<M>,
     /// An address counts once in the block or day, however many outputs, zero-value ones and
     /// change included, paid it.
     #[traversable(lead = "Receiving addresses: how many different addresses were paid, in the block or over the whole day.")]
+    #[traversable(choice = "receiving")]
     pub receiving: AddressCount<M>,
     /// By day, the payment and the spend can be in different blocks.
     #[traversable(lead = "Sending and receiving addresses: how many different addresses were both paid and spent from, in the block or over the whole day.")]
+    #[traversable(choice = "both")]
     pub bidirectional: AddressCount<M>,
     /// An address counts once in the block or day, however often it was used: sending plus
     /// receiving minus bidirectional addresses.
-    #[traversable(lead = "Active addresses: how many different addresses were paid or spent from, in the block or over the whole day.")]
+    #[traversable(lead = "Each address paid or spent from counts once, in the block or over the whole day.")]
+    #[traversable(choice = "all of them")]
     pub active: AddressCount<M>,
 }
 
@@ -214,28 +234,34 @@ pub struct ReuseVecs<M: StorageMode = Rw> {
     pub count: FundedTotal<M>,
     /// Balance held at the represented block by funded addresses meeting that
     /// condition.
-    #[traversable(lead = "Supply: how much bitcoin addresses of one kind hold.")]
+    #[traversable(lead = leads::SUPPLY_AT_ADDRESSES)]
     pub supply: PredicateSupply<M>,
     pub events: ReuseEvents<M>,
 }
 
 #[derive(Traversable)]
+#[traversable(choice = choices::SHOWN, opens = funded)]
 pub struct FundedTotal<M: StorageMode = Rw> {
     /// Addresses that hold unspent outputs at the represented block and meet
     /// that condition.
+    #[traversable(choice = "holding bitcoin")]
     pub funded: StoredCount<State, M>,
     /// Addresses that have ever met that condition, whether or not they hold
     /// unspent outputs at the represented block.
+    #[traversable(choice = "ever")]
     pub total: StoredCount<RunningTotal, M>,
 }
 
 #[derive(Traversable)]
+#[traversable(choice = choices::SHOWN, opens = value)]
 pub struct PredicateSupply<M: StorageMode = Rw> {
     #[traversable(flatten)]
+    #[traversable(choice = "amount")]
     pub value: Supply<M>,
     /// Their supply as a share of the supply it is part of: all the addresses hold,
     /// unless the series says another.
     #[traversable(lead = "Supply share: how much of a larger group's bitcoin addresses of one kind hold, in percent.")]
+    #[traversable(choice = "share")]
     pub share: LazyPercentPerBlock<PartsPerMillion32, State>,
 }
 
@@ -249,34 +275,43 @@ pub struct ReuseEvents<M: StorageMode = Rw> {
     /// change back from its first spend counts). Multiple qualifying outputs to one address
     /// count separately. Shares are of the outputs the addresses received; undefined (null) when
     /// there are none.
-    #[traversable(lead = "Payments to a kind of address:")]
+    #[traversable(lead = "Payments to a kind of address: the outputs such addresses received.")]
+    #[traversable(group = Moved)]
     pub outputs: EventCount<M>,
     /// Inputs spending from an address that met that condition immediately before the input was
     /// applied. Multiple qualifying inputs of one address count separately. Shares are of the
     /// inputs the addresses spent; undefined (null) when there are none.
-    #[traversable(lead = "Coins spent from a kind of address:")]
+    #[traversable(lead = "Coins spent from a kind of address: the inputs that spent what such addresses held.")]
+    #[traversable(group = Moved)]
     pub inputs: EventCount<M>,
     /// Active addresses meeting that condition after their block's events, and their share of
     /// active addresses, each block's added up (an address active in two blocks counts twice in
     /// the share); the share is undefined (null) without active addresses.
+    #[traversable(lead = "Active addresses of a kind: how many different addresses of one kind were paid or spent from.")]
+    #[traversable(group = Moved)]
     pub active: ActiveEvents<M>,
 }
 
-/// Each lead ends its holder's, which says of what: "Payments to a kind of address:".
 #[derive(Traversable)]
+#[traversable(choice = choices::SHOWN)]
 pub struct EventCount<M: StorageMode = Rw> {
-    #[traversable(lead = "how many there were.")]
+    #[traversable(lead = "How many there were.")]
+    #[traversable(choice = "how many")]
     pub count: PerBlockCumulativeRolling<Count, M>,
-    #[traversable(lead = "the share among all addresses, or all of one type.")]
+    #[traversable(lead = "Their share among all addresses, or all of one type.")]
+    #[traversable(choice = "share")]
     pub share: LazyPercentCumulativeRolling<PartsPerMillion32>,
 }
 
 #[derive(Traversable)]
 #[traversable(client = "EventCount")]
+#[traversable(choice = choices::SHOWN)]
 pub struct ActiveEvents<M: StorageMode = Rw> {
-    #[traversable(lead = "Active addresses of a kind: how many different addresses of one kind were paid or spent from in the block.")]
+    #[traversable(lead = "How many there were in the block.")]
+    #[traversable(choice = "how many")]
     pub count: AddressCount<M>,
-    #[traversable(lead = "Active addresses of a kind, share: the share of active addresses that are of one kind, counted block by block.")]
+    #[traversable(lead = "The share of active addresses that are of one kind, counted block by block.")]
+    #[traversable(choice = "share")]
     pub share: LazyPercentCumulativeRolling<PartsPerMillion32>,
 }
 

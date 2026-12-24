@@ -23,7 +23,7 @@ const STORAGE: PluginStorage = PluginStorage::new(PluginId::new("coinflow"), Ver
 pub const ID: PluginId = STORAGE.id();
 
 #[derive(Traversable, Plugin)]
-#[plugin(storage = STORAGE)]
+#[plugin(storage = STORAGE, sheet = Holders)]
 pub struct Vecs<M: StorageMode = Rw> {
     #[traversable(skip)]
     db: Database,
@@ -38,6 +38,7 @@ pub struct Vecs<M: StorageMode = Rw> {
     /// for ages beyond the measured ranges. A weight for each moment, not a
     /// forecast: over all bitcoin, in most years so far, more was spent
     /// afterwards than it said.
+    #[traversable(group = Readiness)]
     pub age_ranges: AgeRangeVecs<M>,
     /// Coinflow-weighted cohort metrics estimate how much of a cohort takes part
     /// in the economy at a given moment (mobile). The rest (immobile) carries

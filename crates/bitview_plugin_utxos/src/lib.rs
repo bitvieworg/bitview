@@ -29,7 +29,7 @@ pub(crate) const TYPE_COUNT: usize = SpendableTypeId::ALL.len();
 const CAP_COUNT: usize = AMOUNT_COUNT + TYPE_COUNT;
 
 #[derive(Traversable, Plugin)]
-#[plugin(storage = STORAGE, aliases = metrics::post_quantum_aliases())]
+#[plugin(storage = STORAGE, sheet = Holders, aliases = metrics::post_quantum_aliases())]
 pub struct Vecs<M: StorageMode = Rw> {
     #[traversable(skip)]
     db: Database,

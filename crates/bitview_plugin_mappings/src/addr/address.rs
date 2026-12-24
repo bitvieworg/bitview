@@ -13,9 +13,11 @@ where
 {
     /// Zero-based type-specific address index assigned in first-seen canonical
     /// chain order.
+    #[traversable(lead = "Address number: an address's place among those of its kind, in the order they were first paid, counted from 0.")]
     pub identity: IndexVec<I, I, ReadableBoxedVec<I, B>>,
     /// Textual identifier reconstructed from the indexed locking script: raw
     /// public-key hex for P2PK, otherwise the standard address for the indexed network.
+    #[traversable(lead = "Address: as people write it.")]
     pub address: LazyVec<I, Address, B>,
 }
 

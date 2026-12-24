@@ -39,7 +39,7 @@ pub struct Vecs<M: StorageMode = Rw> {
     /// investor capitalization is positive.
     #[traversable(priced)]
     #[traversable(wrap = "true_market_mean", rename = "aviv")]
-    #[traversable(lead = "AVIV: the price against the true market mean.")]
+    #[traversable(lead = "AVIV: the price divided by the true market mean, about what buyers paid on average. Above 1, they are ahead; below 1, behind.")]
     pub(super) aviv: LazyPerBlock<Multiple, State>,
     /// AVIV NUPL: active capitalization minus investor capitalization, divided by
     /// active capitalization (one minus one over AVIV where AVIV is defined). It
@@ -72,7 +72,7 @@ pub struct Vecs<M: StorageMode = Rw> {
     /// of 2021-11-05 through a Thread Reader copy (read 2026-11-26,
     /// https://threadreaderapp.com/thread/1456748037364240396.html): "terminal price = transferred
     /// price * 21". A model of tops: it runs far above the price at the lows.
-    #[traversable(lead = "Terminal price: the transferred price times 21.")]
+    #[traversable(lead = "Terminal price: 21 times the transferred price, which spreads the value of all holding time spent over every coin and day. A model's line for highs, not a limit.")]
     pub terminal: Price<LazyPerBlock<Cents, State>>,
     /// CVDD, cumulative value-days destroyed (Willy Woo, "Experiments on Cumulative
     /// Destruction", 2019): `sum(coin days destroyed × price) / (days × 6000000)`, the 6 million

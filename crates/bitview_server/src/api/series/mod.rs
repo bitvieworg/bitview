@@ -16,8 +16,8 @@ use bitview_query::{
     WeightLimit, row_key_weight,
 };
 use bitview_api::{
-    ComputeSelection, DataRangeFormat, DetailedSeriesCount, Format, PaginatedSeries, SearchQuery, SeriesData,
-    SeriesInfo, SeriesList, SeriesListQuery, SeriesNameWithIndex, SeriesSelection, SeriesTable,
+    Catalog, CatalogSheet, ComputeSelection, DataRangeFormat, DetailedSeriesCount, Format, PaginatedSeries, SearchQuery,
+    SeriesData, SeriesInfo, SeriesList, SeriesListQuery, SeriesNameWithIndex, SeriesSelection, SeriesTable,
 };
 use bitview_primitives::Version;
 use schemars::JsonSchema;
@@ -47,6 +47,12 @@ struct SeriesNamesWithIndex {
     series: SeriesList,
     #[serde(deserialize_with = "Index::deserialize_requested")]
     index: Index,
+}
+
+#[derive(Deserialize, JsonSchema)]
+struct SheetParam {
+    /// A sheet's name in lower case, such as `fees`
+    sheet: String,
 }
 
 /// A page of the names, at most a thousand of them, from the registry in memory: settled, as only
@@ -337,6 +343,26 @@ pub(super) fn add_routes(router: ApiRouter<AppState>) -> ApiRouter<AppState> {
                 finds series by words, and read_api's `list_series` lists them a page at a time")
             .description("The available series as a tree of categories and subcategories. A series renamed since a release sits at its released place too, under its released id, which answers as an alias: its description opens with `Earlier id of` and the current id.")
             .json_response::<TreeNode>().not_modified(),
+    )).api_route("/api/catalog", get_with(
+        async |headers: HeaderMap, _: Empty, RequestState(state): RequestState| {
+            state.respond_now(&headers, state.series_bodies.front.answer())
+        },
+        |op| op.id("get_catalog").tag(tags::SERIES).summary("Catalog front")
+            .description("The sheets the Catalog page sorts every series into, in its order, each with how many series it holds and the one that stands for it.")
+            .json_response::<Catalog>().not_modified(),
+    )).api_route("/api/catalog/{sheet}", get_with(
+        async |headers: HeaderMap, _: Empty, RequestState(state): RequestState, Path(path): Path<SheetParam>| -> Result<Response> {
+            let sheets = &state.series_bodies.sheets;
+            let sheet = sheets.get(&path.sheet).ok_or_else(|| {
+                let names = sheets.keys().map(String::as_str).collect::<Vec<_>>().join(", ");
+                Error::not_found(format!("The Catalog has no such sheet. Its sheets: {names}"))
+            })?;
+            Ok(state.respond_now(&headers, sheet.answer()))
+        },
+        |op| op.id("get_catalog_sheet").tag(tags::SERIES).summary("Catalog sheet")
+            .mcp_out("A sheet can be over 500 KB, more than one MCP call returns: `search` finds series by words")
+            .description("Every series of one sheet, under the names their own descriptions open with. Series that measure the same thing are one figure, whose id is its first series': `series` gives each its id and the words that tell it apart, as places in the sheet's `choices` laid end to end, the plainest first. The figures people ask for most stand first in their group, as of the release.")
+            .json_response::<CatalogSheet>().not_modified().not_found(),
     )).api_route("/api/series/count", get_with(
         async |headers: HeaderMap, _: Empty, RequestState(state): RequestState| {
             state.respond_now(&headers, state.series_bodies.count.answer())
@@ -421,7 +447,7 @@ pub(super) fn add_routes(router: ApiRouter<AppState>) -> ApiRouter<AppState> {
             serve_latest(state, &headers, &uri, path.series, path.index).await
         },
         |op| op.id("get_series_latest").tag(tags::SERIES).summary("Get latest series value")
-            .description("The latest value of an on-chain metric (a series), alone rather than inside an object. `GET /api/series/search` finds the series' id.")
+            .description("The latest value of an on-chain metric (a series), alone rather than inside an object: a bare number has no unit, time or block beside it. The `unit` of `GET /api/series/{series}` says what it counts. `GET /api/series/search` finds the series' id.")
             .json_response::<Value>().not_modified().not_found(),
     )).api_route("/api/series/{series}/{index}/len", get_with(
         async |headers: HeaderMap, uri: Uri, _: Empty, RequestState(state): RequestState, Path(path): Path<SeriesNameWithIndex>| {

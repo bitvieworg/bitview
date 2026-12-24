@@ -27,13 +27,12 @@ where
     S: VecValue,
     B: FixedRatio,
 {
-    /// Absolute change through the represented block from the value just
-    /// before a trailing window (zero for a window from genesis).
+    /// The change over a stretch of time up to each block, from the value just before it
+    /// (zero when it reaches back to the first block).
     #[traversable(statistic = Change)]
     absolute: Windows<A>,
-    /// Relative change through the represented block from the value just
-    /// before a trailing window, divided by that value. Undefined (null) when
-    /// it is zero, as for a window from genesis.
+    /// The change over a stretch of time up to each block, divided by the value just before
+    /// it. Undefined (null) when that value is zero, as when it reaches back to the first block.
     #[traversable(statistic = Change)]
     percent: Windows<LazyDeltaPercentFromHeight<S, B>>,
 }

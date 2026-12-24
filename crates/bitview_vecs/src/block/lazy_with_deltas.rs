@@ -1,3 +1,4 @@
+use bitview_primitives::choices;
 use bitview_compute::{FixedRatio, NumericValue};
 use bitview_traversable::{AtLastBlock, Traversable};
 use bitview_primitives::{Height, Version};
@@ -9,6 +10,7 @@ use crate::{IndexSources, LazyPerBlock, LazyRollingDeltasFromHeight, shapes::Win
 
 #[derive(Clone, Deref, DerefMut, Traversable)]
 #[traversable(client = "WithDelta")]
+#[traversable(choice = choices::SHOWN)]
 pub struct LazyPerBlockWithDeltas<S, W, C, B>
 where
     S: NumericValue + JsonSchema + Into<f64>,
@@ -18,8 +20,10 @@ where
 {
     #[deref]
     #[deref_mut]
+    #[traversable(choice = "how many")]
     value: LazyPerBlock<S, W>,
-    #[traversable(lead = "Change in a count: how much the number of coins or addresses changed over the period. Above 0, there are more than when it began; below 0, fewer.")]
+    #[traversable(lead = "Count change: how much the number of coins or addresses changed over the period. Above 0, there are more than when it began; below 0, fewer.")]
+    #[traversable(choice = "change")]
     delta: LazyRollingDeltasFromHeight<S, C, B>,
 }
 

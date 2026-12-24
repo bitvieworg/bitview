@@ -37,6 +37,7 @@ mod dollars;
 mod feerate;
 mod from_coarser;
 mod halving_epoch;
+pub mod choices;
 mod hashes;
 mod height;
 mod hex;

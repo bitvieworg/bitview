@@ -19,14 +19,17 @@ pub struct Vecs<M: StorageMode = Rw> {
     /// (`block_work`) by the 86,400 seconds of a day, so a window spanning a
     /// difficulty adjustment weighs each block by its own difficulty.
     #[traversable(lead = "Hash rate: the computing power securing Bitcoin, estimated from how fast blocks are found.")]
+    #[traversable(sheet = Mining, group = First)]
     pub hashrate: RateVecs<M>,
-    /// Hashprice: estimated miner revenue over the trailing 24-hour window, with each
+    /// Hash price: estimated miner revenue over the trailing 24-hour window, with each
     /// coinbase output valued in USD at its block's spot price, divided by the
     /// represented block's estimated network hash rate. It estimates daily USD
     /// revenue per PH/s of mining hash rate, before costs. Null until the window
     /// is fully priced (it starts at or after the first exchange price, block 74,641).
+    /// Whether mining is profitable depends on it, on what a miner pays for power and on how
+    /// much power the machines use.
     #[traversable(priced)]
-    #[traversable(lead = "Hashprice: what a unit of hash rate earns miners in a day, in dollars.")]
+    #[traversable(lead = "Hash price: what a unit of hash rate earns miners in a day, in dollars.")]
     pub hash_price: HashPriceValueVecs<HashPrice, M>,
     /// Coinbase output value in satoshis over the trailing 24-hour window,
     /// divided by the represented block's estimated network hash rate. It

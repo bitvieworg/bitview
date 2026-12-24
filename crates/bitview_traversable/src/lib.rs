@@ -32,7 +32,7 @@ use vecdb::ZstdVec;
 mod compact;
 mod period;
 
-pub use bitview_catalog::{Retired, SeriesAlias, SeriesLeaf, SeriesLeafWithSchema, TreeBranch, TreeNode};
+pub use bitview_catalog::{Group, Retired, SeriesAlias, SeriesLeaf, SeriesLeafWithSchema, Sheet, TreeBranch, TreeNode};
 pub use bitview_primitives::{Accumulation, Index};
 pub use compact::Compact;
 pub use indexmap::IndexMap;
@@ -49,7 +49,45 @@ pub use bitview_traversable_derive::Traversable;
 #[derive(Clone, Copy, Debug, PartialEq, Eq, PartialOrd, Ord)]
 pub enum Fragment {
     Lead(&'static str),
+    /// A lead that says which one of a family its series are of (the coins of an age, a band, a
+    /// pool), with the few letters a button has for it (`word`, `#[traversable(choice = "..")]`) and
+    /// what it is a choice of (`of`, the same on the family's struct). The plain one of a family can
+    /// go without a lead of its own (`""`). One that is also a number of its own ("Realized price:
+    /// ..") goes without a word (`#[traversable(choice)]`): it is how its lead opens. A figure with
+    /// nothing for all of them together `opens` on one (`opens = field` on the struct).
+    Choice { of: &'static str, word: &'static str, lead: &'static str, opens: bool },
     Detail(&'static str),
+    /// What else people call it or ask of it, one series' own (`#[traversable(also("supply_share", ".."))]`):
+    /// among the details in its description, and by itself for the search.
+    Also(&'static str),
+}
+
+impl Fragment {
+    /// The words it leads the description with.
+    pub fn lead(self) -> Option<&'static str> {
+        match self {
+            Self::Lead(lead) | Self::Choice { lead, .. } if !lead.is_empty() => Some(lead),
+            _ => None,
+        }
+    }
+}
+
+/// A series' leads as sentences, from the widest on its path to its own: one that doesn't end its
+/// sentence runs on into the next one down the path ("Coins last moved in" "2009.").
+pub fn sentences(fragments: &[Fragment]) -> Vec<Vec<Fragment>> {
+    let mut sentences: Vec<Vec<Fragment>> = Vec::new();
+    let mut open = false;
+    for &fragment in fragments {
+        let Some(lead) = fragment.lead() else {
+            continue;
+        };
+        match sentences.last_mut() {
+            Some(sentence) if open => sentence.push(fragment),
+            _ => sentences.push(vec![fragment]),
+        }
+        open = !lead.ends_with(['.', '!', '?']);
+    }
+    sentences
 }
 
 /// What each of a series' values is taken over, up to its row's last block: a sum, an average, a
@@ -101,6 +139,13 @@ pub enum MetadataFragment {
     /// No type and no build can tell that a new series forgot it: `priced-check` can (every series,
     /// synced with two made-up prices; one that differs rests on the price).
     Priced(bool),
+    /// Where the Catalog shows the series (`#[traversable(sheet = Fees)]`): a sheet and, on it, no
+    /// group until one nearer the series says which.
+    Sheet(Sheet),
+    /// The words above it on its sheet (`#[traversable(group = Supply)]`).
+    Group(Group),
+    /// The series has the numbers of another, by a second id (`#[traversable(twin)]`): the Catalog shows that one.
+    Twin,
     /// A last sentence for each series under the field whose id holds `id`
     /// (`#[traversable(also("supply_share", ".."))]`): what is true of one measure of one group.
     Also { id: &'static str, text: &'static str },
@@ -112,7 +157,7 @@ fn own_fragments(path_fragments: &[MetadataFragment], name: &str) -> Vec<Metadat
         path_fragments.iter().copied().partition(|fragment| matches!(fragment, MetadataFragment::Also { .. }));
     own.extend(also.into_iter().filter_map(|fragment| match fragment {
         MetadataFragment::Also { id, text } if name.contains(id) => {
-            Some(MetadataFragment::Description(Fragment::Detail(text)))
+            Some(MetadataFragment::Description(Fragment::Also(text)))
         }
         _ => None,
     }));
@@ -137,6 +182,12 @@ pub struct Metadata {
     pub statistic: Option<Statistic>,
     /// The one declared nearest it, if any: its value type says it otherwise.
     pub priced: Option<bool>,
+    /// Where the Catalog shows it, by the marks nearest it.
+    pub sheet: Option<Sheet>,
+    /// The words above it there; none for the numbers a sheet begins with.
+    pub group: Option<Group>,
+    /// Whether another series has its numbers, and its place there.
+    pub twin: bool,
 }
 
 pub fn split_metadata(fragments: &[MetadataFragment]) -> Metadata {
@@ -148,6 +199,9 @@ pub fn split_metadata(fragments: &[MetadataFragment]) -> Metadata {
         window: None,
         statistic: None,
         priced: None,
+        sheet: None,
+        group: None,
+        twin: false,
     };
     for &fragment in fragments {
         match fragment {
@@ -158,6 +212,9 @@ pub fn split_metadata(fragments: &[MetadataFragment]) -> Metadata {
             MetadataFragment::Window(declared) => metadata.window = declared,
             MetadataFragment::Statistic(declared) => metadata.statistic = declared,
             MetadataFragment::Priced(priced) => metadata.priced = Some(priced),
+            MetadataFragment::Sheet(sheet) => (metadata.sheet, metadata.group) = (Some(sheet), None),
+            MetadataFragment::Group(group) => metadata.group = Some(group),
+            MetadataFragment::Twin => metadata.twin = true,
             MetadataFragment::Also { .. } => debug_assert!(false, "a series' fragments are its own"),
         }
     }
@@ -170,7 +227,8 @@ pub fn split_metadata(fragments: &[MetadataFragment]) -> Metadata {
 /// Whether `other`, from another path to the same series, says what `kept` does: the same
 /// accumulation or unit may be declared at another depth, or the accumulation be the undeclared one
 /// by name. A path to its blocks alone doesn't say how they make a period, so `kept` becomes the one
-/// that does.
+/// that does. Its place in the Catalog isn't compared: a plugin's own paths keep the first's, and the
+/// registry chooses between plugins.
 pub fn join_metadata(kept: &mut Vec<MetadataFragment>, other: &[MetadataFragment]) -> bool {
     let (mut a, mut b) = (split_metadata(kept), split_metadata(other));
     if a.period.is_none() && b.period.is_some() {
@@ -178,6 +236,7 @@ pub fn join_metadata(kept: &mut Vec<MetadataFragment>, other: &[MetadataFragment
     }
     let period = a.period.or(b.period);
     (a.period, b.period) = (a.period.or(period), b.period.or(period));
+    (a.sheet, a.group, a.twin) = (b.sheet, b.group, b.twin);
     a == b
 }
 
@@ -193,27 +252,17 @@ fn starts_block(text: &str) -> bool {
 
 /// A series' description, Markdown, from its path's fragments: the leads, one paragraph, from the
 /// series' own to the widest (what its number is, then whose: a measure's words before its
-/// cohort's), then the details, in the path's order. A lead that doesn't end its sentence runs on
-/// into the next one down the path ("Coins last moved in" "2009."), and the two stay together.
+/// cohort's), then the details, in the path's order; see [`sentences`].
 /// Fragments of one paragraph each run on in one; one of several, or one that's a block (a list,
 /// a heading, a fenced block), stands apart, a blank line around it.
 pub fn describe(fragments: &[Fragment]) -> String {
-    let mut leads: Vec<String> = Vec::new();
-    for fragment in fragments {
-        let Fragment::Lead(text) = fragment else {
-            continue;
-        };
-        match leads.last_mut() {
-            Some(lead) if !lead.ends_with(['.', '!', '?']) => {
-                lead.push(' ');
-                lead.push_str(text);
-            }
-            _ => leads.push((*text).to_owned()),
-        }
-    }
+    let leads: Vec<String> = sentences(fragments)
+        .iter()
+        .map(|sentence| sentence.iter().filter_map(|part| part.lead()).collect::<Vec<_>>().join(" "))
+        .collect();
     let details = fragments.iter().filter_map(|fragment| match fragment {
-        Fragment::Detail(text) => Some(*text),
-        Fragment::Lead(_) => None,
+        Fragment::Detail(text) | Fragment::Also(text) => Some(*text),
+        _ => None,
     });
     let paragraph = |texts: &mut dyn Iterator<Item = &str>| {
         let mut markdown = String::new();

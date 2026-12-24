@@ -43,13 +43,14 @@ fn aliases(vecs: &impl Traversable) -> Vec<SeriesAlias> {
 }
 
 #[derive(Traversable, Plugin)]
-#[plugin(storage = STORAGE, aliases = aliases(self))]
+#[plugin(storage = STORAGE, sheet = Transactions, group = ChainData, aliases = aliases(self))]
 pub struct Vecs<M: StorageMode = Rw> {
     #[traversable(skip)]
     db: Database,
     /// Transactions that create at least one `op_return` output: `OP_RETURN` and then only pushes,
     /// Core's nulldata.
     /// Whether the transaction is one of them.
+    #[traversable(group = OneByOne, lead = "Has an OP_RETURN: whether a transaction writes data on the chain that way.")]
     flag: FlagView,
     /// Metrics across every `op_return` output and every transaction creating at least one.
     #[traversable(flatten)]
@@ -59,7 +60,7 @@ pub struct Vecs<M: StorageMode = Rw> {
     /// to one protocol, while transaction counts, full virtual sizes, and full
     /// fees are counted once for every protocol present in a transaction, so
     /// those metrics can overlap across protocols.
-    #[traversable(lead = "OP_RETURN outputs, by the protocol that wrote them.")]
+    #[traversable(lead = "OP_RETURN by protocol: data written on the chain, by the project whose format it follows.")]
     protocols: KindBreakdownVecs<M>,
     /// Metrics by the size and count limits of the pre-v30 `OP_RETURN` relay
     /// policy, over non-coinbase transactions. These categories check output
@@ -68,11 +69,13 @@ pub struct Vecs<M: StorageMode = Rw> {
     /// `within_pre_v30_relay_limits` is the complementary category.
     policies: PolicyBreakdownVecs<M>,
     /// `op_return` outputs by how many bytes follow the opcode.
+    #[traversable(lead = "OP_RETURN over a size: how many write more than a set number of bytes.")]
     sizes: Sizes<M>,
 }
 
 /// Outputs over each limit: the difference of two is the outputs between them.
 #[derive(Traversable)]
+#[traversable(choice = "How long", opens = over_42_bytes)]
 pub(crate) struct Sizes<M: StorageMode = Rw> {
     /// More than 42 bytes after the opcode.
     #[traversable(
@@ -81,6 +84,7 @@ pub(crate) struct Sizes<M: StorageMode = Rw> {
         client = "OutputCount",
         lead = "OP_RETURN outputs over 42 bytes."
     )]
+    #[traversable(choice = "over 42 bytes")]
     over_42_bytes: PerBlockCumulativeRolling<Count, M>,
     /// More than 520 bytes after the opcode: more than one data push can hold.
     #[traversable(
@@ -89,6 +93,7 @@ pub(crate) struct Sizes<M: StorageMode = Rw> {
         client = "OutputCount",
         lead = "OP_RETURN outputs over 520 bytes."
     )]
+    #[traversable(choice = "over 520 bytes")]
     over_520_bytes: PerBlockCumulativeRolling<Count, M>,
     /// More than 10,000 bytes after the opcode.
     #[traversable(
@@ -97,6 +102,7 @@ pub(crate) struct Sizes<M: StorageMode = Rw> {
         client = "OutputCount",
         lead = "OP_RETURN outputs over 10,000 bytes."
     )]
+    #[traversable(choice = "over 10,000 bytes")]
     over_10k_bytes: PerBlockCumulativeRolling<Count, M>,
 }
 

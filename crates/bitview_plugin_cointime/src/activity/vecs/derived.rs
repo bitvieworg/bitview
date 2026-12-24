@@ -22,7 +22,7 @@ pub struct DerivedVecs<M: StorageMode = Rw> {
     /// Ratio of consumed to still-stored holding time: liveliness divided by
     /// vaultedness, or `liveliness / (1 - liveliness)`. Values above one mean
     /// consumed holding time exceeds stored holding time.
-    #[traversable(lead = "Liveliness against vaultedness: holding time spent, for each unit still stored.")]
+    #[traversable(lead = "Liveliness against vaultedness: all the holding time spent so far, for each unit still stored.")]
     pub liveliness_to_vaultedness: LazyPerBlock<Multiple, State, BoundedRatio>,
     /// Canonical bounded source; cumulative coinblock inputs remain unrounded.
     #[traversable(hidden)]

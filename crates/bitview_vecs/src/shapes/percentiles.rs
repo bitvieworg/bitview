@@ -5,12 +5,13 @@ use bitview_traversable::Traversable;
 
 macro_rules! percentile_collection {
     (
-        [$name:ident] $id:ident, $values:ident: [$ty:ty; $len:ident];
-        $($variant:ident => $field:ident, $value:expr, $doc:literal, $lead:literal;)*
+        [$name:ident $of:literal $opens:ident] $id:ident, $values:ident: [$ty:ty; $len:ident];
+        $($variant:ident => $field:ident, $value:expr, $doc:literal, $word:literal, $lead:literal;)*
     ) => {
         #[derive(Clone, Traversable)]
+        #[traversable(choice = $of, opens = $opens)]
         pub struct $name<T> {
-            $(#[doc = $doc] #[traversable(lead = $lead)] pub $field: T,)*
+            $(#[doc = $doc] #[traversable(lead = $lead, choice = $word)] pub $field: T,)*
         }
 
         impl<T> $name<T> {
@@ -42,8 +43,8 @@ macro_rules! percentile_collection {
     };
 }
 
-percentile_table!(percentile_collection, ByPercentile);
-rarity_percentile_table!(percentile_collection, RarityPercentiles);
+percentile_table!(percentile_collection, ByPercentile, "Share of what they hold", median);
+rarity_percentile_table!(percentile_collection, RarityPercentiles, "Rarity band", p5);
 
 impl<T> RarityPercentiles<T> {
     pub fn boundary_refs(&self) -> [&T; 10] {

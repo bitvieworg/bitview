@@ -1,4 +1,4 @@
-use bitview_primitives::leads;
+use bitview_primitives::{choices, leads};
 use bitview_cohort::{AmountRange, AmountRangeId, CohortContext, CohortId};
 use bitview_distribution::{
     families::{CountWithDeltas, CumulativeFiat, CumulativeValue},
@@ -19,17 +19,26 @@ use crate::{
 /// One balance band: the funded addresses whose balance falls in it, ids
 /// `balance_<band>_...`.
 #[derive(Traversable)]
+#[traversable(choice = choices::ADDRESSES)]
 pub struct BalanceVecs<M: StorageMode = Rw> {
     /// Funded addresses whose balance falls in the band. All bands in one table, added up from the
     /// top (1 BTC or more): `GET /api/address/balances`.
     #[traversable(rename = "funded")]
+    #[traversable(group = First)]
     #[traversable(lead = leads::ADDRESSES_IN_A_BAND, unit = "Addresses.")]
     pub address_count: CountWithDeltas<M>,
+    #[traversable(group = Held)]
     pub supply: CohortSupply<M>,
+    #[traversable(group = Held)]
     pub capital: CohortCapital<M>,
+    #[traversable(group = Held)]
     pub utxos: BalanceUtxos<M>,
+    #[traversable(group = Moved)]
     pub activity: BalanceActivity<M>,
+    #[traversable(group = Moved)]
     pub realized: BalanceRealized<M>,
+    #[traversable(choice, lead = leads::EXPOSED_ADDRESSES)]
+    #[traversable(group = Exposed)]
     pub exposed: BalanceExposed<M>,
 }
 
@@ -45,7 +54,7 @@ pub struct BalanceExposed<M: StorageMode = Rw> {
     /// Balance the band's exposed addresses hold; the share is of the band's supply.
     /// Counted per address: a key made public by another address of the same key isn't counted;
     /// across all bands that was 2,832 BTC (0.04% more exposed) at block 979,786.
-    #[traversable(lead = "Exposed supply: how much bitcoin exposed addresses hold.")]
+    #[traversable(lead = leads::SUPPLY_AT_ADDRESSES)]
     pub supply: PredicateSupply<M>,
 }
 
@@ -63,7 +72,7 @@ pub struct ZeroBalanceExposed<M: StorageMode = Rw> {
 #[derive(Traversable)]
 pub struct BalanceUtxos<M: StorageMode = Rw> {
     /// Number of unspent outputs the band's addresses hold.
-    #[traversable(lead = "UTXO count: how many separate coins sit at addresses, each one an unspent output.", unit = "Unspent outputs.")]
+    #[traversable(lead = "Pieces held: how many separate coins sit at addresses, each one an unspent output (UTXO).", unit = "Unspent outputs.")]
     pub count: CountWithDeltas<M>,
 }
 
@@ -74,9 +83,12 @@ pub struct ZeroBalanceVecs<M: StorageMode = Rw> {
     /// Funded addresses whose balance falls in the band. All bands in one table, added up from the
     /// top (1 BTC or more): `GET /api/address/balances`.
     #[traversable(rename = "funded")]
+    #[traversable(group = First)]
     #[traversable(lead = leads::ADDRESSES_IN_A_BAND, unit = "Addresses.")]
     pub address_count: CountWithDeltas<M>,
+    #[traversable(group = Held)]
     pub utxos: BalanceUtxos<M>,
+    #[traversable(group = Exposed)]
     pub exposed: ZeroBalanceExposed<M>,
 }
 

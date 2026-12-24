@@ -22,7 +22,7 @@ pub struct Vecs<M: StorageMode = Rw> {
     pub investor: FiatPerBlock<CentsSigned, State, M>,
     /// Active capitalization: market capitalization multiplied by liveliness,
     /// the value of the active supply. Reported in US dollars.
-    #[traversable(lead = "Active cap: the market value of the supply in use.")]
+    #[traversable(lead = "Active cap: what the bitcoin judged in use is worth at the price of the day.")]
     pub active: LazyPerBlock<Dollars, State>,
     /// Vaulted capitalization: market capitalization multiplied by vaultedness,
     /// the value of the vaulted supply. Reported in US dollars.
@@ -37,11 +37,11 @@ pub struct Vecs<M: StorageMode = Rw> {
     /// Investor capitalization's share of realized capitalization, negative while investor
     /// capitalization is. Undefined (null) while realized capitalization is zero.
     #[traversable(priced)]
-    #[traversable(lead = "The investor cap's share of the realized cap.")]
+    #[traversable(lead = "Investorness: the investor cap as a share of the realized cap.")]
     pub investorness: LazyPercentPerBlock<PartsPerMillionSigned32, State>,
     /// Thermo capitalization's share of realized capitalization, above 100% while investor
     /// capitalization is negative. Undefined (null) while realized capitalization is zero.
     #[traversable(priced)]
-    #[traversable(lead = "Miners' share of the realized cap.")]
+    #[traversable(lead = "Producerness: what miners were paid in new bitcoin since the start, as a share of the realized cap.")]
     pub producerness: LazyPercentPerBlock<PartsPerMillion32, State>,
 }

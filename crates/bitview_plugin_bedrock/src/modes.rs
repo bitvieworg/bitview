@@ -1,15 +1,16 @@
-use bitview_primitives::{BoundedRatio, NullableCount};
+use bitview_primitives::{BoundedRatio, NullableCount, choices};
 use bitview_traversable::Traversable;
 
 use super::{Measures, Percentiles};
 
 #[derive(Clone, Copy, Default, Traversable)]
+#[traversable(choice = choices::COINS, opens = awake)]
 pub struct Modes<T> {
     /// Bedrock's awake mode weights each UTXO age range by how much its coins
     /// take part in the economy at the time: its wakefulness, the share of its
     /// accumulated coin days that has been consumed. It calibrates against the
     /// resulting weighted shares in loss.
-    #[traversable(lead = "Awake mode: coins weighted by how much they count in the economy at the time, from how much of their age's holding time has been spent.")]
+    #[traversable(choice, lead = "Awake mode: coins weighted by how much they count in the economy at the time, from how much of their age's holding time has been spent.")]
     pub awake: T,
     /// Bedrock's mobile mode weights each UTXO age range by how much its coins
     /// take part in the economy at the time: its mobility, the chance of being
@@ -17,12 +18,12 @@ pub struct Modes<T> {
     /// weight for each moment, not a forecast: over all bitcoin, in most years so
     /// far, more was spent afterwards than it said. It calibrates against the
     /// resulting weighted shares in loss.
-    #[traversable(lead = "Mobile mode: each coin counted by how big a part coins of its age play in the economy at the time.")]
+    #[traversable(choice, lead = "Mobile mode: each coin counted by how big a part coins of its age play in the economy at the time.")]
     pub mobile: T,
     /// Bedrock's unweighted mode gives every unspent satoshi equal weight and
     /// calibrates against the shares of all-chain supply and capital whose creation price
     /// exceeds spot.
-    #[traversable(lead = "Unweighted mode: every coin counts the same.")]
+    #[traversable(choice, lead = "Unweighted mode: every coin counts the same.")]
     pub unweighted: T,
 }
 

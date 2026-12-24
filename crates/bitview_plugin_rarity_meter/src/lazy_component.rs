@@ -1,3 +1,4 @@
+use bitview_primitives::choices;
 use bitview_primitives::leads;
 use bitview_primitives::{Multiple, PriceRatio};
 use bitview_compute::NumericValue;
@@ -13,15 +14,20 @@ use crate::Component;
 /// computed on read), with the price and spot's ratio to it. The ratio is a lazy quotient: one
 /// division per value read, no disk.
 #[derive(Traversable)]
+#[traversable(choice = choices::SHOWN, opens = price)]
 pub struct LazyComponent<M: StorageMode = Rw> {
     #[traversable(flatten, rename = "value")]
+    #[traversable(choice = "the price")]
     price: Price<LazyPerBlock<Cents, State>>,
     /// Spot price divided by the price described above, taken before that price is rounded to the
     /// cent.
     #[traversable(flatten, rename = "ratio")]
     #[traversable(lead = leads::PRICE_RATIO)]
+    #[traversable(choice = "price divided by it")]
     ratio: LazyRatioPerBlock<PriceRatio, State, Multiple>,
+    // (The bands stand with the other bands, wherever the price does.)
     #[traversable(flatten)]
+    #[traversable(sheet = Price, group = Rarity)]
     pub component: Component<M>,
 }
 

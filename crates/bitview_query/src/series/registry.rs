@@ -8,7 +8,7 @@ use bitview_catalog::{Retired, SeriesAlias, TreeNode};
 use bitview_plugin::PluginSet;
 use bitview_primitives::{Accumulation, Index, SeriesName};
 use bitview_traversable::Traversable;
-use bitview_api::{DetailedSeriesCount, PaginatedSeries, SeriesCount, SeriesInfo, SeriesListQuery};
+use bitview_api::{Catalog, CatalogSheet, DetailedSeriesCount, PaginatedSeries, SeriesCount, SeriesInfo, SeriesListQuery};
 use quickmatch::QuickMatch;
 use rustc_hash::{FxHashMap, FxHashSet};
 use vecdb::{AnyExportableVec, vec_region_name};
@@ -18,6 +18,7 @@ pub mod resolved_series_info;
 pub mod search;
 mod series;
 pub mod series_entry;
+mod sheets;
 
 use series::Series;
 
@@ -45,10 +46,16 @@ pub struct SeriesRegistry<'a> {
     /// aliases left out. Any other id only answers.
     /// Sorted by `(len, bytes)` at build time and immutable; `series_page`'s `partition_point` relies on it.
     series_names: Vec<&'a str>,
+    /// The same names in the search's order: `matcher` and `sentences` number them by it.
+    search_names: Vec<&'a str>,
     indexes: Vec<Index>,
     counts: SeriesCount,
     counts_by_db: BTreeMap<String, SeriesCount>,
     catalog: TreeNode,
+    /// The same series as the Catalog page shows them.
+    front: Catalog,
+    sheets: Vec<CatalogSheet>,
+    catalog_faults: Vec<String>,
     matcher: QuickMatch<'a>,
     sentences: search::SentenceIndex,
     /// Each value type's unit description, by type name.
@@ -99,6 +106,10 @@ impl<'a> SeriesRegistry<'a> {
             plugin.for_each_visible(&mut |vec| builder.push(vec, db, available));
             let mut plugin_metadata = BTreeMap::new();
             plugin.collect_metadata(&mut plugin_metadata);
+            let place = plugin.place();
+            for fragments in plugin_metadata.values_mut() {
+                fragments.splice(0..0, place.iter().copied());
+            }
             metadata.push((db, plugin_metadata));
             aliases.extend(plugin.aliases().into_iter().map(|mut alias| {
                 if !alias.path.is_empty() {
@@ -136,8 +147,17 @@ impl<'a> SeriesRegistry<'a> {
         // spanning plugins through different indexes must carry the same.
         let mut series_metadata = BTreeMap::new();
         let mut copies_periods = BTreeMap::new();
+        // Its place in the Catalog is the first plugin's that names it on a sheet, in the order they
+        // are composed, unless a later claim is stronger ([`sheets::Placed::claim`]).
+        let mut placed = BTreeMap::<_, sheets::Placed>::new();
         for (db, plugin_metadata) in metadata_by_plugin {
             for (series, fragments) in plugin_metadata {
+                if !excluded.contains(&(series, db)) {
+                    let place = sheets::Placed::new(&fragments);
+                    if placed.get(series).is_none_or(|kept| place.claim() > kept.claim()) {
+                        placed.insert(series, place);
+                    }
+                }
                 if collided.get(series).is_some_and(|&served_by| served_by != db) {
                     if !excluded.contains(&(series, db))
                         && let Some(rule) = bitview_traversable::split_metadata(&fragments).period
@@ -180,6 +200,7 @@ impl<'a> SeriesRegistry<'a> {
                 debug_assert!(false, "Metadata references unknown series: {series}");
                 continue;
             };
+            let metadata = bitview_traversable::split_metadata(&fragments);
             let bitview_traversable::Metadata {
                 description: mut fragments,
                 period,
@@ -188,7 +209,8 @@ impl<'a> SeriesRegistry<'a> {
                 window,
                 statistic,
                 priced,
-            } = bitview_traversable::split_metadata(&fragments);
+                ..
+            } = metadata;
             if let Some(rule) = period
                 && unsaid.remove(series)
             {
@@ -303,7 +325,8 @@ impl<'a> SeriesRegistry<'a> {
         for (name, series) in &mut by_series {
             series.description = catalog_descriptions.get(*name).cloned();
         }
-        let sentences = search::SentenceIndex::new(series_names.iter().map(|name| {
+        let search_names = search::in_search_order(&series_names);
+        let sentences = search::SentenceIndex::new(search_names.iter().map(|name| {
             catalog_descriptions
                 .get(name)
                 .map(AsRef::as_ref)
@@ -328,17 +351,22 @@ impl<'a> SeriesRegistry<'a> {
             .into_iter()
             .collect();
 
-        let matcher = QuickMatch::new(&series_names);
+        let (front, sheets, catalog_faults) = sheets::sheets(&catalog, &by_series, placed);
+        let matcher = QuickMatch::new(&search_names).in_item_order();
 
         Self {
             by_series,
             shared,
             value_type_conflicts,
             series_names,
+            search_names,
             indexes,
             counts,
             counts_by_db,
             catalog,
+            front,
+            sheets,
+            catalog_faults,
             matcher,
             sentences,
             units,
@@ -409,8 +437,18 @@ impl<'a> SeriesRegistry<'a> {
         &self.value_type_conflicts
     }
 
+    /// Figures of the Catalog the marks on the fields leave without a series to open on: reported, as above.
+    pub fn catalog_faults(&self) -> &[String] {
+        &self.catalog_faults
+    }
+
     pub fn series_names(&self) -> &[&'a str] {
         &self.series_names
+    }
+
+    /// Every name of [`Self::series_names`], in the order the search lists equal matches.
+    pub fn search_names(&self) -> &[&'a str] {
+        &self.search_names
     }
 
     /// The series an id or one of its aliases names.
@@ -514,13 +552,23 @@ impl<'a> SeriesRegistry<'a> {
         self.changed.get(former)
     }
 
+    /// The Catalog page's front.
+    pub fn front(&self) -> &Catalog {
+        &self.front
+    }
+
+    /// The Catalog page's sheets, in the front's order.
+    pub fn sheets(&self) -> &[CatalogSheet] {
+        &self.sheets
+    }
+
     /// What a name no series has was most likely meant to be: three names at most, read from
     /// the search's word lists with no search, the name split as the search splits a query.
     pub(crate) fn nearest_names(&self, missing: &str) -> Vec<&'a str> {
         self.matcher
             .nearest_ids(&normalize::normalize(missing), 3)
             .into_iter()
-            .map(|id| self.series_names[id as usize])
+            .map(|id| self.search_names[id as usize])
             .collect()
     }
 

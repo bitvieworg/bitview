@@ -21,6 +21,7 @@ pub struct CapitalViews {
     /// Capital: the cohort's unspent outputs valued at Bitcoin's spot price when each was
     /// created.
     #[traversable(
+        twin,
         lead = leads::CAPITAL
     )]
     total: LazyFiatPerBlock<Cents, State>,

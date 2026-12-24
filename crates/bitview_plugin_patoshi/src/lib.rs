@@ -28,7 +28,7 @@ const STORAGE: PluginStorage =
 pub const ID: PluginId = STORAGE.id();
 
 #[derive(Traversable, Plugin)]
-#[plugin(storage = STORAGE)]
+#[plugin(storage = STORAGE, sheet = Coins, group = FirstMiner)]
 pub struct Vecs<M: StorageMode = Rw> {
     #[traversable(skip)]
     db: Database,
@@ -53,7 +53,7 @@ pub struct Vecs<M: StorageMode = Rw> {
     /// 930 of the pattern's blocks to keep out about 240 of theirs, so the pattern's totals read
     /// about 4% low. It marks 21,373 blocks: 95.5% of Jameson Lopp's published list and 96.8% of
     /// GPoet's attribution, and 98.1% and 91.3% of what it marks is on them.
-    #[traversable(lead = "Blocks likely mined by Satoshi: those with Sergio Lerner's coinbase extra-nonce pattern ('Patoshi'), as Bitview reads it from the chain, decided with hindsight up to block 70,000; an estimate.")]
+    #[traversable(lead = "The first miner's blocks: whether a block bears the pattern of one early miner, called Patoshi and likely Satoshi, an estimate. Sergio Lerner found the pattern in how the coinbase's extra nonce grows; Bitview reads it from the chain, with hindsight, up to block 70,000.")]
     is_patoshi: M::Stored<PcoVec<Height, Boolean>>,
     /// The bitcoin the coinbase outputs of the blocks `is_patoshi` marks hold unspent at the end
     /// of each block: an output counts from the block that mined it until the block that spends
@@ -61,12 +61,13 @@ pub struct Vecs<M: StorageMode = Rw> {
     /// decided with hindsight up to block 70,000. The first block is marked, but its 50 BTC can
     /// never be spent and are in no supply, this one included.
     /// Every one of those outputs pays to a public key (pay-to-public-key), so all of this
-    /// supply is exposed: part of `exposed_supply`.
-    #[traversable(lead = "Patoshi supply, likely Satoshi's: the bitcoin the blocks is_patoshi marks mined, unspent at each block; an estimate.")]
+    /// supply is exposed: part of `exposed_supply`. Many take these for the coins of Satoshi Nakamoto; nobody can
+    /// prove it.
+    #[traversable(lead = "Likely Satoshi's coins: the bitcoin one early miner, called Patoshi and likely Satoshi, mined and hasn't spent, an estimate.")]
     supply: Supply<M>,
     /// Bitcoin spent in each block from the coinbase outputs of the blocks `is_patoshi` marks
     /// (a fixed set, decided with hindsight up to block 70,000).
-    #[traversable(lead = "Patoshi outflow, likely Satoshi's: the bitcoin spent in each block from what the blocks is_patoshi marks mined; an estimate.")]
+    #[traversable(lead = "Moved from the first miner's coins: how much of the bitcoin mined by Patoshi, likely Satoshi, was spent, an estimate.")]
     outflow: CumulativeValue<M>,
     /// `last_outflow_height` as stored, zero until the first outflow: no outflow can be at block
     /// 0, which spends nothing.
@@ -74,8 +75,9 @@ pub struct Vecs<M: StorageMode = Rw> {
     last_outflow_height_or_zero: M::Stored<PcoVec<Height, Height>>,
     /// The height of the latest block, at or before the represented one, that spent from the
     /// coinbase outputs of the blocks `is_patoshi` marks (`patoshi_outflow` above zero): until
-    /// then, the last time any of that bitcoin moved. Null before the first such spend.
-    #[traversable(lead = "Patoshi last outflow height: the last block, so far, that spent bitcoin likely Satoshi's, which the blocks is_patoshi marks mined; an estimate.")]
+    /// then, the last time any of that bitcoin moved. Null before the first such spend. When it
+    /// changes, coins many take for Satoshi Nakamoto's have moved.
+    #[traversable(lead = "The last block that moved the first miner's coins: the height of the latest block to spend bitcoin mined by Patoshi, likely Satoshi, an estimate.")]
     last_outflow_height: LazyPerBlock<Option<Height>, State, Height>,
 }
 

@@ -37,7 +37,10 @@ pub struct Vecs<M: StorageMode = Rw> {
     /// sorted, min the first, max the last and percentile `p` at
     /// `sorted[max(0, floor(n * p) - 1)]`. Without such a transaction, they are
     /// zero, but a period's min and max null.
-    #[traversable(lead = "Transaction fee: what a transaction paid miners.")]
+    #[traversable(
+        lead = "Fee for one transaction: what a transaction paid miners in all.",
+        also("tx_fee_max", "The highest fee ever paid is the highest of these values.")
+    )]
     pub fee: Fee<M>,
     /// Canonical block fee total: the sum of the block's transaction fees.
     #[traversable(hidden)]
@@ -49,7 +52,7 @@ pub struct Vecs<M: StorageMode = Rw> {
     /// Raw transaction fee rate in sat/vB: fee divided by virtual size and
     /// rounded upward to the nearest 0.001 sat/vB. Coinbase and zero-fee
     /// transactions are zero.
-    #[traversable(lead = "Fee rate: what transactions paid per virtual byte.")]
+    #[traversable(lead = "Fee rate, each on its own: what a transaction paid per virtual byte, whatever others it is tied to.")]
     pub(crate) fee_rate: LazyIndexedVec<
         TxIndex,
         Sats,
@@ -74,7 +77,7 @@ pub struct Vecs<M: StorageMode = Rw> {
     /// of the 1st percentile and the lowest rate in the last 2%, among the transactions that paid.
     /// Null without a non-coinbase transaction.
     #[traversable(
-        lead = "Effective fee rate: what a transaction paid for each unit of size, linked ones confirmed together as one."
+        lead = "Fee rate: what a transaction paid for each unit of size, linked ones confirmed together as one."
     )]
     pub effective_fee_rate: EffectiveFeeRate<M>,
     /// Child-pays-for-parent (CPFP) parents: transactions whose effective (chunk) fee rate is
@@ -85,6 +88,7 @@ pub struct Vecs<M: StorageMode = Rw> {
         client = "TransactionsFlagged",
         lead = "CPFP parents: transactions a later one paid to confirm (child pays for parent)."
     )]
+    #[traversable(group = PaidByAnother)]
     pub cpfp_parent: Classified<M>,
     /// Child-pays-for-parent (CPFP) children: transactions whose effective (chunk) fee rate is
     /// lower than their own rate over the same policy-adjusted weight because their fee
@@ -94,7 +98,9 @@ pub struct Vecs<M: StorageMode = Rw> {
         client = "TransactionsFlagged",
         lead = "CPFP children: transactions paying extra to confirm the ones before them (child pays for parent)."
     )]
+    #[traversable(group = PaidByAnother)]
     pub cpfp_child: Classified<M>,
     #[traversable(flatten)]
+    #[traversable(group = FeeRates)]
     pub ranges: Ranges<M>,
 }

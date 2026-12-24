@@ -6,13 +6,24 @@ use super::{SeriesRegistry, normalize::normalize};
 impl SeriesRegistry<'_> {
     pub(crate) fn matches(&self, query: &str, limit: usize) -> Vec<&'_ str> {
         matches(
-            &self.series_names,
+            &self.search_names,
             &self.matcher,
             &self.sentences,
             query,
             limit,
         )
     }
+}
+
+/// The shortest names first, then by spelling, with `24h` read as the shortest window: a figure's
+/// day comes before its longer windows.
+pub(super) fn in_search_order<'a>(names: &[&'a str]) -> Vec<&'a str> {
+    let mut names = names.to_vec();
+    names.sort_by_cached_key(|name| {
+        let name = name.replace("_24h", "_0d");
+        (name.len(), name)
+    });
+    names
 }
 
 fn matches<'a>(
@@ -179,7 +190,7 @@ impl SentenceIndex {
                 (id, usize::from(name_words[id]), words)
             })
             .collect::<Vec<_>>();
-        // Registry ids already sort by name length, then spelling.
+        // Ids are already in the search's order.
         let compare = |a: &(usize, usize, usize), b: &(usize, usize, usize)| {
             (b.1 * a.2).cmp(&(a.1 * b.2)).then(a.0.cmp(&b.0))
         };

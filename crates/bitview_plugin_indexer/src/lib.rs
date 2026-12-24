@@ -13,7 +13,7 @@ use std::{
 
 use bitcoin::{block::Header, consensus};
 use bitview_plugin::{
-    ComputePlugin, ImportContext, Plugin, PluginId, PluginStorage, UpdateContext,
+    ComputePlugin, Group, ImportContext, MetadataFragment, Plugin, PluginId, PluginStorage, Sheet, UpdateContext,
 };
 use bitview_primitives::{HalvingEpoch, Lengths};
 use bitview_traversable::{AnyStoredVec, Traversable, TreeNode};
@@ -868,6 +868,10 @@ where
 {
     fn storage(&self) -> PluginStorage {
         STORAGE
+    }
+
+    fn place(&self) -> Vec<MetadataFragment> {
+        vec![MetadataFragment::Sheet(Sheet::Transactions), MetadataFragment::Group(Group::OneByOne)]
     }
 }
 

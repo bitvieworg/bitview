@@ -45,7 +45,7 @@ pub struct Realized<M: StorageMode = Rw> {
     /// Peak regret: how much more each spent output was worth at its highest spot price from
     /// its creation block through its spending block than when it was spent.
     #[traversable(
-        lead = "Realized peak regret: how much more spent coins were worth at their highest price while held than when spent."
+        lead = "Peak regret: how much more spent coins were worth at their highest price while held than when spent."
     )]
     pub peak_regret: LazyFiatPerBlockCumulativeWithSums<Cents>,
     /// Spent output profit ratio (SOPR): spend-time value in US dollars of the outputs spent
@@ -54,7 +54,7 @@ pub struct Realized<M: StorageMode = Rw> {
     /// 74,641, August 2010).
     #[traversable(priced)]
     #[traversable(
-        lead = "SOPR (spent output profit ratio): what spent coins were worth when spent, divided by what was paid for them. Above 1, coins were spent at a gain overall; below 1, at a loss."
+        lead = "SOPR: what spent coins were worth when spent, divided by what was paid for them (spent output profit ratio). Above 1, coins were spent at a gain overall; below 1, at a loss."
     )]
     pub sopr: RollingWindows<Multiple, M>,
     /// Gross realized profit and loss over the window divided by the realized cap; undefined
@@ -62,7 +62,7 @@ pub struct Realized<M: StorageMode = Rw> {
     /// (block 74,641).
     #[traversable(priced)]
     #[traversable(
-        lead = "Sell-side risk ratio: the gains plus the losses on spent coins, divided by what all coins held cost. Low when coins are spent near the price paid for them."
+        lead = "Sell-side risk: the gains plus the losses on spent coins, divided by what all coins held cost. Low when coins are spent near the price paid for them."
     )]
     pub sell_side_risk_ratio: RatioRollingWindows<PartsPerMillion32, M>,
 }

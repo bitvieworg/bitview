@@ -24,6 +24,6 @@ pub struct Vecs<M: StorageMode = Rw>(
     /// the block's time is not later than the latest before it: miners' clocks differ, and the
     /// time is then counted from that latest one. So the intervals of a period add up to the time
     /// that passed. Genesis is zero.
-    #[traversable(lead = "Block interval: the time between one block and the next, in seconds.")]
+    #[traversable(lead = "Time between blocks: the time between one block and the next, in seconds.")]
     pub PerBlockCumulativeAverage<Seconds, M>,
 );

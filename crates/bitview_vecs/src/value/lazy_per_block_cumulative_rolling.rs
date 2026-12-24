@@ -10,9 +10,9 @@ use crate::{
 #[derive(Clone, Traversable)]
 #[traversable(client = "ValueFlow")]
 pub struct LazyValuePerBlockCumulativeRolling {
-    /// Value for the represented block.
+    /// Each block's own value.
     pub block: LazyValueBlock,
-    /// Cumulative value through the represented block.
+    /// All blocks so far, added up.
     pub cumulative: LazyCumulativeValuePerBlock,
     pub sum: LazyRollingSumsAmountFromHeight,
 }

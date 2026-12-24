@@ -9,7 +9,7 @@ use std::{
 
 use aide::axum::ApiRouter;
 use bitview_bindgen::{ClientOutputPaths, fill_site_pages, generate_clients, write_if_changed};
-use bitview_devtools::{import, workspace_root};
+use bitview_devtools::{catalog_faults, import, workspace_root};
 use bitview_plugin_pools::MEMBERS;
 use bitview_query::SeriesRegistry;
 use bitview_server::{ApiRoutes, DEFAULT_MAX_UTXOS, DEFAULT_MAX_WEIGHT, MCP_DESCRIPTION, finish_openapi};
@@ -115,6 +115,10 @@ fn run() -> Result<()> {
 fn generate(check: bool, scope: OutputScope) -> Result<()> {
     let imported = import()?;
     let registry = SeriesRegistry::build(&imported.plugins, Vec::new());
+    let faults = catalog_faults(&registry);
+    if !faults.is_empty() {
+        return Err(format!("the Catalog's figures:\n{}", faults.join("\n")).into());
+    }
 
     let (_, openapi) = finish_openapi(ApiRouter::new().add_api_routes(), DEFAULT_MAX_WEIGHT, DEFAULT_MAX_UTXOS);
 

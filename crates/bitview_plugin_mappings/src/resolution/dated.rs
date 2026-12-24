@@ -19,6 +19,7 @@ pub struct DatedResolutionVecs<I: VecIndex, M: StorageMode = Rw> {
     /// period's first day, whether or not a block falls on it. At `day3`, the
     /// first period starts on 31 December 2008.
     #[traversable(period = Start)]
+    #[traversable(lead = "Date: the day a period starts.")]
     pub date: RangeMapVec<I, Date>,
     dates: M::WriteOnly<RangeMapWriter<Date, I>>,
     #[deref]

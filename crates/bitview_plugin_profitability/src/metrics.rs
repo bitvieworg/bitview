@@ -42,10 +42,12 @@ struct Band {
     /// Outputs are placed by their creation price rounded to four significant digits of cents
     /// (exact under $100, then steps of at most 0.1%), and a band's edge rounds up to that grid; but
     /// profit and loss are told apart at the exact prices, an output created at spot being in profit.
+    #[traversable(group = Supply)]
     supply: BandSupply,
     /// Outputs are placed by their creation price rounded to four significant digits of cents
     /// (exact under $100, then steps of at most 0.1%), and a band's edge rounds up to that grid; but
     /// profit and loss are told apart at the exact prices, an output created at spot being in profit.
+    #[traversable(group = Capital)]
     capital: BandCapital,
 }
 
@@ -56,7 +58,7 @@ struct BandSupply {
     total: LazySpotValuePerBlock,
     /// The band's share of its age filter's supply; undefined (null) when that supply is zero.
     #[traversable(
-        lead = "Supply share of a profit band: of the bitcoin a group holds (all coins, or short- or long-term holders'), the part in one profit or loss band."
+        lead = "Supply share: of the bitcoin a group holds (all coins, or short- or long-term holders'), the part in one profit or loss band."
     )]
     share: LazyPercentPerBlock<PartsPerMillion32, State>,
 }
@@ -65,6 +67,7 @@ struct BandSupply {
 struct BandCapital {
     /// Capital: the band's unspent outputs valued at Bitcoin's spot price when each was created.
     #[traversable(
+        twin,
         lead = leads::CAPITAL
     )]
     total: LazyFiatPerBlock<Cents, State>,
@@ -76,7 +79,7 @@ struct BandCapital {
     realized_cap: LazyFiatPerBlock<Cents, State>,
     /// The band's share of its age filter's capital; undefined (null) when that capital is zero.
     #[traversable(
-        lead = "Capital share of a profit band: of the money paid for the bitcoin a group holds (all coins, or short- or long-term holders'), the part in one profit or loss band."
+        lead = "Capital share: of the money paid for the bitcoin a group holds (all coins, or short- or long-term holders'), the part in one profit or loss band."
     )]
     share: LazyPercentPerBlock<PartsPerMillion32, State>,
 }
