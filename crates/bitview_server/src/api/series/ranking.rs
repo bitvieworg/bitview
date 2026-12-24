@@ -51,7 +51,7 @@ pub fn add_routes(router: ApiRouter<AppState>) -> ApiRouter<AppState> {
                 transaction; the longest wait for a block, of `block_interval` by `height` with `start=2011-01-01`, as \
                 block times before 2011 are too rough to rank waits by; the day with the most transactions, of `tx_count` \
                 by `day1`. With `at`, also where one row stands among all: `start=2011-01-01&end=977699&at=977698` says \
-                that the wait for block 977,698 was the 69th longest from 2011 up to that block. Of equal values the \
+                that the wait for block 977,698 was the 68th longest from 2011 up to that block. Of equal values the \
                 earlier comes first, and they share a rank. By day or longer, a row is what `unit` says. A block with only \
                 its coinbase has 0 as its highest and its lowest fee, though nobody paid one. Rows without a value aren't \
                 ranked, nor, without a `start`, the first ones at 0, before what is counted existed, nor a last period \
