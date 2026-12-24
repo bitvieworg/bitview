@@ -310,6 +310,8 @@ export function globe(scene, earth, tell) {
   // ── Turned by a finger sideways (up and down is the page's), a trackpad, the arrow keys or a label; a tap opens a country's card ──
 
   let moving = 0;
+  /** Where a turn to a country will end, while it's under way. */
+  let aim = /** @type {number | undefined} */ (undefined);
   /** A movement of its own, one at a time: `step` puts the globe where it is at a frame's time and says whether it goes on. */
   function move(/** @type {(now: number) => boolean} */ step) {
     cancelAnimationFrame(moving);
@@ -321,21 +323,24 @@ export function globe(scene, earth, tell) {
   }
   function stop() {
     cancelAnimationFrame(moving);
-    moving = 0;
+    [moving, aim] = [0, undefined];
+    // (What it was to paint may have changed for another reason too: the year.)
+    later();
   }
   function turnTo(/** @type {number} */ to) {
     stop();
     turn = to;
-    later();
   }
   function face(/** @type {{ name: string, at: number }} */ country) {
     const to = turn + way(country);
     turnTo(reduced() ? to : turn);
     if (reduced()) return;
+    aim = to;
     const path = spring({ from: turn, to, duration: 650, rest: 0.0005 }), start = performance.now();
     move((now) => {
       const done = path.done(now - start);
       turn = done ? to : path.at(now - start);
+      if (done) aim = undefined;
       return !done;
     });
   }
@@ -379,10 +384,10 @@ export function globe(scene, earth, tell) {
     turnTo(turn + (event.key === "ArrowLeft" ? -0.2 : 0.2));
   });
   for (const type of ["focus", "blur"]) canvas.addEventListener(type, later);
-  /** Whether a country's pins can be seen at their full length: on the screen, and not so near the rim or the line of years that they sink. */
+  /** Whether a country's pins can be seen, now or once the turn under way ends, at their full length: on the screen, and not so near the rim or the line of years that they sink. */
   function inSight(/** @type {string} */ name) {
-    const [a, b, z] = seen(view(AXIS, turn), bunches[name].middle), at = x + a * R;
-    return z > LOW && at > 20 && at < width - 20 && base - y + b * R > LONG * R;
+    const [a, b, z] = seen(view(AXIS, aim ?? turn), bunches[name].middle), at = x + a * R;
+    return z > LOW && at > 20 && at < width - covered - 20 && base - y + b * R > LONG * R;
   }
   /** The labelled country in sight, if one is. */
   const inFront = () => plan.countries.find((country, i) => /** @type {HTMLElement} */ (labels.children[i]).dataset.side === "" && Math.abs(way(country)) < 1)?.name ?? "";
