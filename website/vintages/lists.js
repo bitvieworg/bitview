@@ -104,7 +104,7 @@ export function lists({ years, ended, now, tint: shade, inks, percent, amount, p
     since.el.toggleAttribute("hidden", !remain); if (!remain) return;
     write(since.strong, `That’s ${percent(remain / before)}% of all the bitcoin there was when ${last.year} ended.`);
     const under = document.documentElement.scrollHeight - since.canvas.getBoundingClientRect().bottom - scrollY; // its sentence and the page's end
-    const { c, w, h } = clean(since.canvas, Math.min(since.canvas.clientWidth * 1.5, Math.max(180, innerHeight - under - 16)));
+    const { c, w, h } = clean(since.canvas, Math.min(since.canvas.clientWidth * 1.5, Math.max(180, room.screen - under - 16)));
     letters(c, { x: 0, y: 2, w, h: h - 4 }); since.canvas.ariaLabel = `${amount(remain)} bitcoin haven’t moved since ${last.year} ended`;
   }
 
@@ -125,7 +125,7 @@ export function lists({ years, ended, now, tint: shade, inks, percent, amount, p
   return {
     /** Draws only when something of it changed. @param {number[]} lit @param {import("./canvas.js").Room} on */
     draw(lit, on) {
-      light = lit; room = on; const state = [age, picked()?.year, lit, on.ground, compare.canvas.clientWidth, since.canvas.clientWidth, innerHeight, devicePixelRatio].join(); if (state === last) return; last = state;
+      light = lit; room = on; const state = [age, picked()?.year, lit, on.ground, compare.canvas.clientWidth, since.canvas.clientWidth, on.screen, devicePixelRatio].join(); if (state === last) return; last = state;
       ages(); then(); lasting();
     },
   };
