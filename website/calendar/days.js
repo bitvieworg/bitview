@@ -2,6 +2,7 @@
 // Every day of Bitcoin from the API, and what can be said about one: no look in here.
 import { completed } from "/assets/days.js";
 import { json } from "/assets/read.js";
+import * as written from "/modules/bitview-charts/dates.js";
 import { CHAIN, OUTSIDE } from "./landmarks.js";
 
 const DAY = 864e5,
@@ -9,15 +10,14 @@ const DAY = 864e5,
 /** Day number of a date (0 is 1 January 2009, the API's own first row), and back. */
 export const indexOf = (/** @type {string} */ iso) => Math.round((Date.parse(iso + "T00:00:00Z") - FIRST) / DAY);
 export const isoOf = (/** @type {number} */ i) => new Date(FIRST + i * DAY).toISOString().slice(0, 10);
-const format = (/** @type {Intl.DateTimeFormatOptions} */ o) => {
-  const f = new Intl.DateTimeFormat("en-GB", { timeZone: "UTC", ...o });
-  return (/** @type {number} */ i) => f.format(FIRST + i * DAY).replace(" ", "\u00a0");
-}; // a day stays on its month's line
-export const longDate = format({ day: "numeric", month: "long", year: "numeric" });
-export const dayMonth = format({ day: "numeric", month: "short" });
-export const shortDate = format({ day: "numeric", month: "short", year: "numeric" });
-export const weekday = format({ weekday: "long" }),
-  monthName = format({ month: "long" });
+/** A day of the cloth, as dates.js writes it, month spelled out if `long`; it stays on its month's line. @param {typeof written.dated} write */
+const day = (write, long = false) => (/** @type {number} */ i) => write(FIRST + i * DAY, long).replace(" ", "\u00a0");
+export const longDate = day(written.dated, true),
+  longDay = day(written.monthDay, true),
+  dayMonth = day(written.monthDay),
+  shortDate = day(written.dated);
+export const weekday = day(written.weekday, true),
+  monthName = day(written.monthName, true);
 
 export const MONTHS = Array.from({ length: 12 }, (_, m) => monthName(m * 31));
 

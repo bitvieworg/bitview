@@ -1,6 +1,7 @@
 // @ts-check
 // What comes under the glass, on live figures: how the sand falls less and less, the glass when all of it is out, and when the neck next closes.
 
+import { local, monthYear } from "/modules/bitview-charts/dates.js";
 import { failed, json } from "/assets/read.js";
 import { all, bitcoinLeft, first, known, look, onNews, standing, whole } from "./words.js";
 
@@ -8,7 +9,7 @@ const TOTAL = 20_999_999.9769, ERA = 210_000 * 50, YEARS = [2009, 2012, 2016, 20
 const el = (/** @type {string} */ id) => /** @type {HTMLElement} */ (document.getElementById(id));
 /** When a block was made, in seconds. @param {number} height @returns {Promise<number>} */
 const madeAt = async (height) => (await json(`/api/series/timestamp/height?start=${height}&limit=1`)).data[0];
-const monthOf = (/** @type {number} */ seconds) => new Date(seconds * 1000).toLocaleDateString("en-US", { month: "long", year: "numeric" });
+const monthOf = (/** @type {number} */ seconds) => monthYear(local(seconds * 1000), true);
 const some = (/** @type {number} */ n) => n.toLocaleString("en-US", { maximumFractionDigits: 1 });
 
 const HEAPS = [1613, 1119, 800, 551, 380, 280, 175, 127]; // how wide each picture is, all drawn to one scale

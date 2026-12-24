@@ -79,7 +79,7 @@ function ended() {
     P = days.day.price_close,
     box = q("#years ol");
   q("#years h2").textContent = yearsSay(days);
-  q("#years .hint").textContent = `The price on 31 December of each year${all[0].done ? "" : ", and today’s"}.`;
+  q("#years .hint").textContent = `The price on December 31 of each year${all[0].done ? "" : ", and today’s"}.`;
   box.innerHTML = all
     .map((y) => {
       const off = Math.abs(y.rise * 100),

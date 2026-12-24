@@ -4,6 +4,7 @@
 // in it, the other countries were taken for a part of America, 12-23.) Each has its one colour, as everywhere on the page: in
 // sand and sea America's was taken for the others', 12-24. A knob goes down the right edge, and the month's name down the left,
 // so that neither hides a coast.
+import { monthYear } from "/modules/bitview-charts/dates.js";
 import { lacquerOf } from "./colours.js";
 import { FIRST, shareOf } from "./data.js";
 import { grown } from "./inks.js";
@@ -23,17 +24,15 @@ const PAPER = "#fff6dc", INK = "#14201f";
 /** How far over the line, and under the middle of its figures, another word gives way to them (px). */
 const OVER = 22, UNDER = 26;
 const { CN, US } = COUNTRIES;
-const monthly = new Intl.DateTimeFormat("en-US", { month: "long", year: "numeric", timeZone: "UTC" });
 /** A lead shorter than this has its dates written on it (months): it's too thin to be read off the years. */
 const BRIEF = 24;
-const monthName = (/** @type {number} */ m) => monthly.format(Date.UTC(FIRST, m));
+const monthName = (/** @type {number} */ m) => monthYear(Date.UTC(FIRST, m), true);
 
 /** "January to May 2026", or "Jan to May 2026". */
-const span = (/** @type {number} */ from, /** @type {number} */ to, form = monthly) => {
-  const [first, end] = [from, to].map((m) => form.format(Date.UTC(FIRST, m)));
+const span = (/** @type {number} */ from, /** @type {number} */ to, long = true) => {
+  const [first, end] = [from, to].map((m) => monthYear(Date.UTC(FIRST, m), long));
   return from === to ? end : `${first.replace(` ${end.split(" ")[1]}`, "")} to ${end}`;
 };
-const short = new Intl.DateTimeFormat("en-US", { month: "short", year: "numeric", timeZone: "UTC" });
 
 /** Who leads, in words that hold whoever does. @returns {{ title: string, line: string }} */
 export function lead(/** @type {Years} */ { countries }, /** @type {Frame} */ week) {
@@ -125,7 +124,7 @@ export function drawShores(box, { countries }, week) {
       word("half", "Half of all blocks", 18, `left:${middle}px`),
       word("land", CN, named(china, CN)), word("land right", US, named(america, US)), word("land sea", OTHERS, down(9), `left:${Math.min(width * 0.79, width - 84 * grown)}px`),
       ...marks,
-      ...brief.map(({ leader, from, to }) => word(`mark${leader === US ? " right" : ""}`, `${shortly(leader)} led<br>${span(START + from, START + to, short)}`, down(from - 0.5) - 3 - 17 * grown)),
+      ...brief.map(({ leader, from, to }) => word(`mark${leader === US ? " right" : ""}`, `${shortly(leader)} led<br>${span(START + from, START + to, false)}`, down(from - 0.5) - 3 - 17 * grown)),
       wordAt("month", at === last ? "The past week" : monthName(START + at), y),
       china[at] < 0.005 ? "" : figure("", CN, figures[0]),
       america[at] < 0.005 ? "" : figure("right", narrow ? shortly(US) : US, figures[1]),
