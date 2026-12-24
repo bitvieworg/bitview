@@ -3,8 +3,9 @@ use bitview_plugin_mappings::Vecs as MappingsVecs;
 use bitview_primitives::{Cents, Height, PartsPerMillion32, Sats, Version};
 use bitview_traversable::{State, Traversable};
 use bitview_vecs::{
-    LazyPercentPerBlock, LazySpotValuePerBlock, LazyValuePerBlockCumulativeRolling,
-    LazyWindowStartVec, ops::Quotient, shapes::Windows, sums_from_top,
+    LazyFiatPerBlockCumulativeWithSums, LazyPercentPerBlock, LazySpotValuePerBlock,
+    LazyValuePerBlockCumulativeRolling, LazyWindowStartVec, ops::Quotient, shapes::Windows,
+    sums_from_top,
 };
 use vecdb::{ReadableBoxedVec, ReadableCloneableVec};
 
@@ -28,6 +29,13 @@ pub struct Unmoved {
     #[traversable(lead = "Revived supply: bitcoin that moved after lying unmoved for a year or longer. Here,")]
     #[traversable(group = Activity)]
     transfer_volume: OverYears<LazyValuePerBlockCumulativeRolling>,
+    /// Profit realized by the outputs spent in each block that were of that age: spending value minus
+    /// creation-date value, counted only for profitable spends. An output's age starts at the
+    /// transaction that made it, change included, so bitcoin moved between one's own addresses starts
+    /// again.
+    #[traversable(lead = "Realized profit of old coins: the total gain on bitcoin spent (moved, whether sold or not) for more than was paid for it, after lying unmoved for a year or longer. Here,")]
+    #[traversable(group = Realized)]
+    realized_profit: OverYears<LazyFiatPerBlockCumulativeWithSums<Cents>>,
 }
 
 /// One value per number of years; 15 years or more is an age band of its own (`over_15y`).
@@ -109,6 +117,11 @@ impl Unmoved {
             version,
             moved.map(|volume| volume.cents.cumulative_source().read_only_boxed_clone()),
         );
+        let profit = sums_from_top(
+            "old_realized_profit_cumulative_cents_source",
+            version,
+            bands.map(|band| band.realized.profit.stored.cumulative_source().read_only_boxed_clone()),
+        );
         let first_band = |years: usize| {
             AgeRangeId::ALL
                 .iter()
@@ -144,6 +157,15 @@ impl Unmoved {
                     version,
                     &moved_sats[band],
                     &moved_cents[band],
+                    mappings,
+                    window_starts,
+                )
+            }),
+            realized_profit: OverYears::from_fn(|years| {
+                LazyFiatPerBlockCumulativeWithSums::from_cumulative_cents_source(
+                    &format!("age_over_{years}y_realized_profit"),
+                    version,
+                    &profit[first_band(years)],
                     mappings,
                     window_starts,
                 )

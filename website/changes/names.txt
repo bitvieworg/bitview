@@ -45115,18 +45115,18 @@ utxos_over_10y_old_realized_price_cents	-	stopped		0.13.0
 utxos_over_10y_old_realized_price_ratio	-	stopped		0.13.0	
 utxos_over_10y_old_realized_price_ratio_ppm	-	stopped		0.13.0	
 utxos_over_10y_old_realized_price_sats	-	stopped		0.13.0	
-utxos_over_10y_old_realized_profit	-	stopped		0.13.0	
-utxos_over_10y_old_realized_profit_cents	-	stopped		0.13.0	
-utxos_over_10y_old_realized_profit_cumulative	-	stopped		0.13.0	
-utxos_over_10y_old_realized_profit_cumulative_cents	-	stopped		0.13.0	
-utxos_over_10y_old_realized_profit_sum_1m	-	stopped		0.13.0	
-utxos_over_10y_old_realized_profit_sum_1m_cents	-	stopped		0.13.0	
-utxos_over_10y_old_realized_profit_sum_1w	-	stopped		0.13.0	
-utxos_over_10y_old_realized_profit_sum_1w_cents	-	stopped		0.13.0	
-utxos_over_10y_old_realized_profit_sum_1y	-	stopped		0.13.0	
-utxos_over_10y_old_realized_profit_sum_1y_cents	-	stopped		0.13.0	
-utxos_over_10y_old_realized_profit_sum_24h	-	stopped		0.13.0	
-utxos_over_10y_old_realized_profit_sum_24h_cents	-	stopped		0.13.0	
+utxos_over_10y_old_realized_profit	age_over_10y_realized_profit	rename		0.13.0	
+utxos_over_10y_old_realized_profit_cents	age_over_10y_realized_profit	convert	0.01	0.13.0	cents to dollars
+utxos_over_10y_old_realized_profit_cumulative	age_over_10y_realized_profit_cumulative	rename		0.13.0	
+utxos_over_10y_old_realized_profit_cumulative_cents	age_over_10y_realized_profit_cumulative	convert	0.01	0.13.0	cents to dollars
+utxos_over_10y_old_realized_profit_sum_1m	age_over_10y_realized_profit_sum_1m	rename		0.13.0	
+utxos_over_10y_old_realized_profit_sum_1m_cents	age_over_10y_realized_profit_sum_1m	convert	0.01	0.13.0	cents to dollars
+utxos_over_10y_old_realized_profit_sum_1w	age_over_10y_realized_profit_sum_1w	rename		0.13.0	
+utxos_over_10y_old_realized_profit_sum_1w_cents	age_over_10y_realized_profit_sum_1w	convert	0.01	0.13.0	cents to dollars
+utxos_over_10y_old_realized_profit_sum_1y	age_over_10y_realized_profit_sum_1y	rename		0.13.0	
+utxos_over_10y_old_realized_profit_sum_1y_cents	age_over_10y_realized_profit_sum_1y	convert	0.01	0.13.0	cents to dollars
+utxos_over_10y_old_realized_profit_sum_24h	age_over_10y_realized_profit_sum_24h	rename		0.13.0	
+utxos_over_10y_old_realized_profit_sum_24h_cents	age_over_10y_realized_profit_sum_24h	convert	0.01	0.13.0	cents to dollars
 utxos_over_10y_old_sopr_24h	-	stopped		0.13.0	
 utxos_over_10y_old_spent_utxo_count	-	stopped		0.13.0	
 utxos_over_10y_old_spent_utxo_count_average_1m	-	stopped		0.13.0	
@@ -45430,18 +45430,18 @@ utxos_over_12y_old_realized_price_cents	-	stopped		0.13.0
 utxos_over_12y_old_realized_price_ratio	-	stopped		0.13.0	
 utxos_over_12y_old_realized_price_ratio_ppm	-	stopped		0.13.0	
 utxos_over_12y_old_realized_price_sats	-	stopped		0.13.0	
-utxos_over_12y_old_realized_profit	-	stopped		0.13.0	
-utxos_over_12y_old_realized_profit_cents	-	stopped		0.13.0	
-utxos_over_12y_old_realized_profit_cumulative	-	stopped		0.13.0	
-utxos_over_12y_old_realized_profit_cumulative_cents	-	stopped		0.13.0	
-utxos_over_12y_old_realized_profit_sum_1m	-	stopped		0.13.0	
-utxos_over_12y_old_realized_profit_sum_1m_cents	-	stopped		0.13.0	
-utxos_over_12y_old_realized_profit_sum_1w	-	stopped		0.13.0	
-utxos_over_12y_old_realized_profit_sum_1w_cents	-	stopped		0.13.0	
-utxos_over_12y_old_realized_profit_sum_1y	-	stopped		0.13.0	
-utxos_over_12y_old_realized_profit_sum_1y_cents	-	stopped		0.13.0	
-utxos_over_12y_old_realized_profit_sum_24h	-	stopped		0.13.0	
-utxos_over_12y_old_realized_profit_sum_24h_cents	-	stopped		0.13.0	
+utxos_over_12y_old_realized_profit	age_over_12y_realized_profit	rename		0.13.0	
+utxos_over_12y_old_realized_profit_cents	age_over_12y_realized_profit	convert	0.01	0.13.0	cents to dollars
+utxos_over_12y_old_realized_profit_cumulative	age_over_12y_realized_profit_cumulative	rename		0.13.0	
+utxos_over_12y_old_realized_profit_cumulative_cents	age_over_12y_realized_profit_cumulative	convert	0.01	0.13.0	cents to dollars
+utxos_over_12y_old_realized_profit_sum_1m	age_over_12y_realized_profit_sum_1m	rename		0.13.0	
+utxos_over_12y_old_realized_profit_sum_1m_cents	age_over_12y_realized_profit_sum_1m	convert	0.01	0.13.0	cents to dollars
+utxos_over_12y_old_realized_profit_sum_1w	age_over_12y_realized_profit_sum_1w	rename		0.13.0	
+utxos_over_12y_old_realized_profit_sum_1w_cents	age_over_12y_realized_profit_sum_1w	convert	0.01	0.13.0	cents to dollars
+utxos_over_12y_old_realized_profit_sum_1y	age_over_12y_realized_profit_sum_1y	rename		0.13.0	
+utxos_over_12y_old_realized_profit_sum_1y_cents	age_over_12y_realized_profit_sum_1y	convert	0.01	0.13.0	cents to dollars
+utxos_over_12y_old_realized_profit_sum_24h	age_over_12y_realized_profit_sum_24h	rename		0.13.0	
+utxos_over_12y_old_realized_profit_sum_24h_cents	age_over_12y_realized_profit_sum_24h	convert	0.01	0.13.0	cents to dollars
 utxos_over_12y_old_sopr_24h	-	stopped		0.13.0	
 utxos_over_12y_old_spent_utxo_count	-	stopped		0.13.0	
 utxos_over_12y_old_spent_utxo_count_average_1m	-	stopped		0.13.0	
@@ -48152,18 +48152,18 @@ utxos_over_1y_old_realized_price_cents	-	stopped		0.13.0
 utxos_over_1y_old_realized_price_ratio	-	stopped		0.13.0	
 utxos_over_1y_old_realized_price_ratio_ppm	-	stopped		0.13.0	
 utxos_over_1y_old_realized_price_sats	-	stopped		0.13.0	
-utxos_over_1y_old_realized_profit	-	stopped		0.13.0	
-utxos_over_1y_old_realized_profit_cents	-	stopped		0.13.0	
-utxos_over_1y_old_realized_profit_cumulative	-	stopped		0.13.0	
-utxos_over_1y_old_realized_profit_cumulative_cents	-	stopped		0.13.0	
-utxos_over_1y_old_realized_profit_sum_1m	-	stopped		0.13.0	
-utxos_over_1y_old_realized_profit_sum_1m_cents	-	stopped		0.13.0	
-utxos_over_1y_old_realized_profit_sum_1w	-	stopped		0.13.0	
-utxos_over_1y_old_realized_profit_sum_1w_cents	-	stopped		0.13.0	
-utxos_over_1y_old_realized_profit_sum_1y	-	stopped		0.13.0	
-utxos_over_1y_old_realized_profit_sum_1y_cents	-	stopped		0.13.0	
-utxos_over_1y_old_realized_profit_sum_24h	-	stopped		0.13.0	
-utxos_over_1y_old_realized_profit_sum_24h_cents	-	stopped		0.13.0	
+utxos_over_1y_old_realized_profit	age_over_1y_realized_profit	rename		0.13.0	
+utxos_over_1y_old_realized_profit_cents	age_over_1y_realized_profit	convert	0.01	0.13.0	cents to dollars
+utxos_over_1y_old_realized_profit_cumulative	age_over_1y_realized_profit_cumulative	rename		0.13.0	
+utxos_over_1y_old_realized_profit_cumulative_cents	age_over_1y_realized_profit_cumulative	convert	0.01	0.13.0	cents to dollars
+utxos_over_1y_old_realized_profit_sum_1m	age_over_1y_realized_profit_sum_1m	rename		0.13.0	
+utxos_over_1y_old_realized_profit_sum_1m_cents	age_over_1y_realized_profit_sum_1m	convert	0.01	0.13.0	cents to dollars
+utxos_over_1y_old_realized_profit_sum_1w	age_over_1y_realized_profit_sum_1w	rename		0.13.0	
+utxos_over_1y_old_realized_profit_sum_1w_cents	age_over_1y_realized_profit_sum_1w	convert	0.01	0.13.0	cents to dollars
+utxos_over_1y_old_realized_profit_sum_1y	age_over_1y_realized_profit_sum_1y	rename		0.13.0	
+utxos_over_1y_old_realized_profit_sum_1y_cents	age_over_1y_realized_profit_sum_1y	convert	0.01	0.13.0	cents to dollars
+utxos_over_1y_old_realized_profit_sum_24h	age_over_1y_realized_profit_sum_24h	rename		0.13.0	
+utxos_over_1y_old_realized_profit_sum_24h_cents	age_over_1y_realized_profit_sum_24h	convert	0.01	0.13.0	cents to dollars
 utxos_over_1y_old_sopr_24h	-	stopped		0.13.0	
 utxos_over_1y_old_spent_utxo_count	-	stopped		0.13.0	
 utxos_over_1y_old_spent_utxo_count_average_1m	-	stopped		0.13.0	
@@ -49040,18 +49040,18 @@ utxos_over_2y_old_realized_price_cents	-	stopped		0.13.0
 utxos_over_2y_old_realized_price_ratio	-	stopped		0.13.0	
 utxos_over_2y_old_realized_price_ratio_ppm	-	stopped		0.13.0	
 utxos_over_2y_old_realized_price_sats	-	stopped		0.13.0	
-utxos_over_2y_old_realized_profit	-	stopped		0.13.0	
-utxos_over_2y_old_realized_profit_cents	-	stopped		0.13.0	
-utxos_over_2y_old_realized_profit_cumulative	-	stopped		0.13.0	
-utxos_over_2y_old_realized_profit_cumulative_cents	-	stopped		0.13.0	
-utxos_over_2y_old_realized_profit_sum_1m	-	stopped		0.13.0	
-utxos_over_2y_old_realized_profit_sum_1m_cents	-	stopped		0.13.0	
-utxos_over_2y_old_realized_profit_sum_1w	-	stopped		0.13.0	
-utxos_over_2y_old_realized_profit_sum_1w_cents	-	stopped		0.13.0	
-utxos_over_2y_old_realized_profit_sum_1y	-	stopped		0.13.0	
-utxos_over_2y_old_realized_profit_sum_1y_cents	-	stopped		0.13.0	
-utxos_over_2y_old_realized_profit_sum_24h	-	stopped		0.13.0	
-utxos_over_2y_old_realized_profit_sum_24h_cents	-	stopped		0.13.0	
+utxos_over_2y_old_realized_profit	age_over_2y_realized_profit	rename		0.13.0	
+utxos_over_2y_old_realized_profit_cents	age_over_2y_realized_profit	convert	0.01	0.13.0	cents to dollars
+utxos_over_2y_old_realized_profit_cumulative	age_over_2y_realized_profit_cumulative	rename		0.13.0	
+utxos_over_2y_old_realized_profit_cumulative_cents	age_over_2y_realized_profit_cumulative	convert	0.01	0.13.0	cents to dollars
+utxos_over_2y_old_realized_profit_sum_1m	age_over_2y_realized_profit_sum_1m	rename		0.13.0	
+utxos_over_2y_old_realized_profit_sum_1m_cents	age_over_2y_realized_profit_sum_1m	convert	0.01	0.13.0	cents to dollars
+utxos_over_2y_old_realized_profit_sum_1w	age_over_2y_realized_profit_sum_1w	rename		0.13.0	
+utxos_over_2y_old_realized_profit_sum_1w_cents	age_over_2y_realized_profit_sum_1w	convert	0.01	0.13.0	cents to dollars
+utxos_over_2y_old_realized_profit_sum_1y	age_over_2y_realized_profit_sum_1y	rename		0.13.0	
+utxos_over_2y_old_realized_profit_sum_1y_cents	age_over_2y_realized_profit_sum_1y	convert	0.01	0.13.0	cents to dollars
+utxos_over_2y_old_realized_profit_sum_24h	age_over_2y_realized_profit_sum_24h	rename		0.13.0	
+utxos_over_2y_old_realized_profit_sum_24h_cents	age_over_2y_realized_profit_sum_24h	convert	0.01	0.13.0	cents to dollars
 utxos_over_2y_old_sopr_24h	-	stopped		0.13.0	
 utxos_over_2y_old_spent_utxo_count	-	stopped		0.13.0	
 utxos_over_2y_old_spent_utxo_count_average_1m	-	stopped		0.13.0	
@@ -49928,18 +49928,18 @@ utxos_over_3y_old_realized_price_cents	-	stopped		0.13.0
 utxos_over_3y_old_realized_price_ratio	-	stopped		0.13.0	
 utxos_over_3y_old_realized_price_ratio_ppm	-	stopped		0.13.0	
 utxos_over_3y_old_realized_price_sats	-	stopped		0.13.0	
-utxos_over_3y_old_realized_profit	-	stopped		0.13.0	
-utxos_over_3y_old_realized_profit_cents	-	stopped		0.13.0	
-utxos_over_3y_old_realized_profit_cumulative	-	stopped		0.13.0	
-utxos_over_3y_old_realized_profit_cumulative_cents	-	stopped		0.13.0	
-utxos_over_3y_old_realized_profit_sum_1m	-	stopped		0.13.0	
-utxos_over_3y_old_realized_profit_sum_1m_cents	-	stopped		0.13.0	
-utxos_over_3y_old_realized_profit_sum_1w	-	stopped		0.13.0	
-utxos_over_3y_old_realized_profit_sum_1w_cents	-	stopped		0.13.0	
-utxos_over_3y_old_realized_profit_sum_1y	-	stopped		0.13.0	
-utxos_over_3y_old_realized_profit_sum_1y_cents	-	stopped		0.13.0	
-utxos_over_3y_old_realized_profit_sum_24h	-	stopped		0.13.0	
-utxos_over_3y_old_realized_profit_sum_24h_cents	-	stopped		0.13.0	
+utxos_over_3y_old_realized_profit	age_over_3y_realized_profit	rename		0.13.0	
+utxos_over_3y_old_realized_profit_cents	age_over_3y_realized_profit	convert	0.01	0.13.0	cents to dollars
+utxos_over_3y_old_realized_profit_cumulative	age_over_3y_realized_profit_cumulative	rename		0.13.0	
+utxos_over_3y_old_realized_profit_cumulative_cents	age_over_3y_realized_profit_cumulative	convert	0.01	0.13.0	cents to dollars
+utxos_over_3y_old_realized_profit_sum_1m	age_over_3y_realized_profit_sum_1m	rename		0.13.0	
+utxos_over_3y_old_realized_profit_sum_1m_cents	age_over_3y_realized_profit_sum_1m	convert	0.01	0.13.0	cents to dollars
+utxos_over_3y_old_realized_profit_sum_1w	age_over_3y_realized_profit_sum_1w	rename		0.13.0	
+utxos_over_3y_old_realized_profit_sum_1w_cents	age_over_3y_realized_profit_sum_1w	convert	0.01	0.13.0	cents to dollars
+utxos_over_3y_old_realized_profit_sum_1y	age_over_3y_realized_profit_sum_1y	rename		0.13.0	
+utxos_over_3y_old_realized_profit_sum_1y_cents	age_over_3y_realized_profit_sum_1y	convert	0.01	0.13.0	cents to dollars
+utxos_over_3y_old_realized_profit_sum_24h	age_over_3y_realized_profit_sum_24h	rename		0.13.0	
+utxos_over_3y_old_realized_profit_sum_24h_cents	age_over_3y_realized_profit_sum_24h	convert	0.01	0.13.0	cents to dollars
 utxos_over_3y_old_sopr_24h	-	stopped		0.13.0	
 utxos_over_3y_old_spent_utxo_count	-	stopped		0.13.0	
 utxos_over_3y_old_spent_utxo_count_average_1m	-	stopped		0.13.0	
@@ -50730,18 +50730,18 @@ utxos_over_4y_old_realized_price_cents	-	stopped		0.13.0
 utxos_over_4y_old_realized_price_ratio	-	stopped		0.13.0	
 utxos_over_4y_old_realized_price_ratio_ppm	-	stopped		0.13.0	
 utxos_over_4y_old_realized_price_sats	-	stopped		0.13.0	
-utxos_over_4y_old_realized_profit	-	stopped		0.13.0	
-utxos_over_4y_old_realized_profit_cents	-	stopped		0.13.0	
-utxos_over_4y_old_realized_profit_cumulative	-	stopped		0.13.0	
-utxos_over_4y_old_realized_profit_cumulative_cents	-	stopped		0.13.0	
-utxos_over_4y_old_realized_profit_sum_1m	-	stopped		0.13.0	
-utxos_over_4y_old_realized_profit_sum_1m_cents	-	stopped		0.13.0	
-utxos_over_4y_old_realized_profit_sum_1w	-	stopped		0.13.0	
-utxos_over_4y_old_realized_profit_sum_1w_cents	-	stopped		0.13.0	
-utxos_over_4y_old_realized_profit_sum_1y	-	stopped		0.13.0	
-utxos_over_4y_old_realized_profit_sum_1y_cents	-	stopped		0.13.0	
-utxos_over_4y_old_realized_profit_sum_24h	-	stopped		0.13.0	
-utxos_over_4y_old_realized_profit_sum_24h_cents	-	stopped		0.13.0	
+utxos_over_4y_old_realized_profit	age_over_4y_realized_profit	rename		0.13.0	
+utxos_over_4y_old_realized_profit_cents	age_over_4y_realized_profit	convert	0.01	0.13.0	cents to dollars
+utxos_over_4y_old_realized_profit_cumulative	age_over_4y_realized_profit_cumulative	rename		0.13.0	
+utxos_over_4y_old_realized_profit_cumulative_cents	age_over_4y_realized_profit_cumulative	convert	0.01	0.13.0	cents to dollars
+utxos_over_4y_old_realized_profit_sum_1m	age_over_4y_realized_profit_sum_1m	rename		0.13.0	
+utxos_over_4y_old_realized_profit_sum_1m_cents	age_over_4y_realized_profit_sum_1m	convert	0.01	0.13.0	cents to dollars
+utxos_over_4y_old_realized_profit_sum_1w	age_over_4y_realized_profit_sum_1w	rename		0.13.0	
+utxos_over_4y_old_realized_profit_sum_1w_cents	age_over_4y_realized_profit_sum_1w	convert	0.01	0.13.0	cents to dollars
+utxos_over_4y_old_realized_profit_sum_1y	age_over_4y_realized_profit_sum_1y	rename		0.13.0	
+utxos_over_4y_old_realized_profit_sum_1y_cents	age_over_4y_realized_profit_sum_1y	convert	0.01	0.13.0	cents to dollars
+utxos_over_4y_old_realized_profit_sum_24h	age_over_4y_realized_profit_sum_24h	rename		0.13.0	
+utxos_over_4y_old_realized_profit_sum_24h_cents	age_over_4y_realized_profit_sum_24h	convert	0.01	0.13.0	cents to dollars
 utxos_over_4y_old_sopr_24h	-	stopped		0.13.0	
 utxos_over_4y_old_spent_utxo_count	-	stopped		0.13.0	
 utxos_over_4y_old_spent_utxo_count_average_1m	-	stopped		0.13.0	
@@ -51618,18 +51618,18 @@ utxos_over_5y_old_realized_price_cents	-	stopped		0.13.0
 utxos_over_5y_old_realized_price_ratio	-	stopped		0.13.0	
 utxos_over_5y_old_realized_price_ratio_ppm	-	stopped		0.13.0	
 utxos_over_5y_old_realized_price_sats	-	stopped		0.13.0	
-utxos_over_5y_old_realized_profit	-	stopped		0.13.0	
-utxos_over_5y_old_realized_profit_cents	-	stopped		0.13.0	
-utxos_over_5y_old_realized_profit_cumulative	-	stopped		0.13.0	
-utxos_over_5y_old_realized_profit_cumulative_cents	-	stopped		0.13.0	
-utxos_over_5y_old_realized_profit_sum_1m	-	stopped		0.13.0	
-utxos_over_5y_old_realized_profit_sum_1m_cents	-	stopped		0.13.0	
-utxos_over_5y_old_realized_profit_sum_1w	-	stopped		0.13.0	
-utxos_over_5y_old_realized_profit_sum_1w_cents	-	stopped		0.13.0	
-utxos_over_5y_old_realized_profit_sum_1y	-	stopped		0.13.0	
-utxos_over_5y_old_realized_profit_sum_1y_cents	-	stopped		0.13.0	
-utxos_over_5y_old_realized_profit_sum_24h	-	stopped		0.13.0	
-utxos_over_5y_old_realized_profit_sum_24h_cents	-	stopped		0.13.0	
+utxos_over_5y_old_realized_profit	age_over_5y_realized_profit	rename		0.13.0	
+utxos_over_5y_old_realized_profit_cents	age_over_5y_realized_profit	convert	0.01	0.13.0	cents to dollars
+utxos_over_5y_old_realized_profit_cumulative	age_over_5y_realized_profit_cumulative	rename		0.13.0	
+utxos_over_5y_old_realized_profit_cumulative_cents	age_over_5y_realized_profit_cumulative	convert	0.01	0.13.0	cents to dollars
+utxos_over_5y_old_realized_profit_sum_1m	age_over_5y_realized_profit_sum_1m	rename		0.13.0	
+utxos_over_5y_old_realized_profit_sum_1m_cents	age_over_5y_realized_profit_sum_1m	convert	0.01	0.13.0	cents to dollars
+utxos_over_5y_old_realized_profit_sum_1w	age_over_5y_realized_profit_sum_1w	rename		0.13.0	
+utxos_over_5y_old_realized_profit_sum_1w_cents	age_over_5y_realized_profit_sum_1w	convert	0.01	0.13.0	cents to dollars
+utxos_over_5y_old_realized_profit_sum_1y	age_over_5y_realized_profit_sum_1y	rename		0.13.0	
+utxos_over_5y_old_realized_profit_sum_1y_cents	age_over_5y_realized_profit_sum_1y	convert	0.01	0.13.0	cents to dollars
+utxos_over_5y_old_realized_profit_sum_24h	age_over_5y_realized_profit_sum_24h	rename		0.13.0	
+utxos_over_5y_old_realized_profit_sum_24h_cents	age_over_5y_realized_profit_sum_24h	convert	0.01	0.13.0	cents to dollars
 utxos_over_5y_old_sopr_24h	-	stopped		0.13.0	
 utxos_over_5y_old_spent_utxo_count	-	stopped		0.13.0	
 utxos_over_5y_old_spent_utxo_count_average_1m	-	stopped		0.13.0	
@@ -52420,18 +52420,18 @@ utxos_over_6y_old_realized_price_cents	-	stopped		0.13.0
 utxos_over_6y_old_realized_price_ratio	-	stopped		0.13.0	
 utxos_over_6y_old_realized_price_ratio_ppm	-	stopped		0.13.0	
 utxos_over_6y_old_realized_price_sats	-	stopped		0.13.0	
-utxos_over_6y_old_realized_profit	-	stopped		0.13.0	
-utxos_over_6y_old_realized_profit_cents	-	stopped		0.13.0	
-utxos_over_6y_old_realized_profit_cumulative	-	stopped		0.13.0	
-utxos_over_6y_old_realized_profit_cumulative_cents	-	stopped		0.13.0	
-utxos_over_6y_old_realized_profit_sum_1m	-	stopped		0.13.0	
-utxos_over_6y_old_realized_profit_sum_1m_cents	-	stopped		0.13.0	
-utxos_over_6y_old_realized_profit_sum_1w	-	stopped		0.13.0	
-utxos_over_6y_old_realized_profit_sum_1w_cents	-	stopped		0.13.0	
-utxos_over_6y_old_realized_profit_sum_1y	-	stopped		0.13.0	
-utxos_over_6y_old_realized_profit_sum_1y_cents	-	stopped		0.13.0	
-utxos_over_6y_old_realized_profit_sum_24h	-	stopped		0.13.0	
-utxos_over_6y_old_realized_profit_sum_24h_cents	-	stopped		0.13.0	
+utxos_over_6y_old_realized_profit	age_over_6y_realized_profit	rename		0.13.0	
+utxos_over_6y_old_realized_profit_cents	age_over_6y_realized_profit	convert	0.01	0.13.0	cents to dollars
+utxos_over_6y_old_realized_profit_cumulative	age_over_6y_realized_profit_cumulative	rename		0.13.0	
+utxos_over_6y_old_realized_profit_cumulative_cents	age_over_6y_realized_profit_cumulative	convert	0.01	0.13.0	cents to dollars
+utxos_over_6y_old_realized_profit_sum_1m	age_over_6y_realized_profit_sum_1m	rename		0.13.0	
+utxos_over_6y_old_realized_profit_sum_1m_cents	age_over_6y_realized_profit_sum_1m	convert	0.01	0.13.0	cents to dollars
+utxos_over_6y_old_realized_profit_sum_1w	age_over_6y_realized_profit_sum_1w	rename		0.13.0	
+utxos_over_6y_old_realized_profit_sum_1w_cents	age_over_6y_realized_profit_sum_1w	convert	0.01	0.13.0	cents to dollars
+utxos_over_6y_old_realized_profit_sum_1y	age_over_6y_realized_profit_sum_1y	rename		0.13.0	
+utxos_over_6y_old_realized_profit_sum_1y_cents	age_over_6y_realized_profit_sum_1y	convert	0.01	0.13.0	cents to dollars
+utxos_over_6y_old_realized_profit_sum_24h	age_over_6y_realized_profit_sum_24h	rename		0.13.0	
+utxos_over_6y_old_realized_profit_sum_24h_cents	age_over_6y_realized_profit_sum_24h	convert	0.01	0.13.0	cents to dollars
 utxos_over_6y_old_sopr_24h	-	stopped		0.13.0	
 utxos_over_6y_old_spent_utxo_count	-	stopped		0.13.0	
 utxos_over_6y_old_spent_utxo_count_average_1m	-	stopped		0.13.0	
@@ -52907,18 +52907,18 @@ utxos_over_7y_old_realized_price_cents	-	stopped		0.13.0
 utxos_over_7y_old_realized_price_ratio	-	stopped		0.13.0	
 utxos_over_7y_old_realized_price_ratio_ppm	-	stopped		0.13.0	
 utxos_over_7y_old_realized_price_sats	-	stopped		0.13.0	
-utxos_over_7y_old_realized_profit	-	stopped		0.13.0	
-utxos_over_7y_old_realized_profit_cents	-	stopped		0.13.0	
-utxos_over_7y_old_realized_profit_cumulative	-	stopped		0.13.0	
-utxos_over_7y_old_realized_profit_cumulative_cents	-	stopped		0.13.0	
-utxos_over_7y_old_realized_profit_sum_1m	-	stopped		0.13.0	
-utxos_over_7y_old_realized_profit_sum_1m_cents	-	stopped		0.13.0	
-utxos_over_7y_old_realized_profit_sum_1w	-	stopped		0.13.0	
-utxos_over_7y_old_realized_profit_sum_1w_cents	-	stopped		0.13.0	
-utxos_over_7y_old_realized_profit_sum_1y	-	stopped		0.13.0	
-utxos_over_7y_old_realized_profit_sum_1y_cents	-	stopped		0.13.0	
-utxos_over_7y_old_realized_profit_sum_24h	-	stopped		0.13.0	
-utxos_over_7y_old_realized_profit_sum_24h_cents	-	stopped		0.13.0	
+utxos_over_7y_old_realized_profit	age_over_7y_realized_profit	rename		0.13.0	
+utxos_over_7y_old_realized_profit_cents	age_over_7y_realized_profit	convert	0.01	0.13.0	cents to dollars
+utxos_over_7y_old_realized_profit_cumulative	age_over_7y_realized_profit_cumulative	rename		0.13.0	
+utxos_over_7y_old_realized_profit_cumulative_cents	age_over_7y_realized_profit_cumulative	convert	0.01	0.13.0	cents to dollars
+utxos_over_7y_old_realized_profit_sum_1m	age_over_7y_realized_profit_sum_1m	rename		0.13.0	
+utxos_over_7y_old_realized_profit_sum_1m_cents	age_over_7y_realized_profit_sum_1m	convert	0.01	0.13.0	cents to dollars
+utxos_over_7y_old_realized_profit_sum_1w	age_over_7y_realized_profit_sum_1w	rename		0.13.0	
+utxos_over_7y_old_realized_profit_sum_1w_cents	age_over_7y_realized_profit_sum_1w	convert	0.01	0.13.0	cents to dollars
+utxos_over_7y_old_realized_profit_sum_1y	age_over_7y_realized_profit_sum_1y	rename		0.13.0	
+utxos_over_7y_old_realized_profit_sum_1y_cents	age_over_7y_realized_profit_sum_1y	convert	0.01	0.13.0	cents to dollars
+utxos_over_7y_old_realized_profit_sum_24h	age_over_7y_realized_profit_sum_24h	rename		0.13.0	
+utxos_over_7y_old_realized_profit_sum_24h_cents	age_over_7y_realized_profit_sum_24h	convert	0.01	0.13.0	cents to dollars
 utxos_over_7y_old_sopr_24h	-	stopped		0.13.0	
 utxos_over_7y_old_spent_utxo_count	-	stopped		0.13.0	
 utxos_over_7y_old_spent_utxo_count_average_1m	-	stopped		0.13.0	
@@ -53394,18 +53394,18 @@ utxos_over_8y_old_realized_price_cents	-	stopped		0.13.0
 utxos_over_8y_old_realized_price_ratio	-	stopped		0.13.0	
 utxos_over_8y_old_realized_price_ratio_ppm	-	stopped		0.13.0	
 utxos_over_8y_old_realized_price_sats	-	stopped		0.13.0	
-utxos_over_8y_old_realized_profit	-	stopped		0.13.0	
-utxos_over_8y_old_realized_profit_cents	-	stopped		0.13.0	
-utxos_over_8y_old_realized_profit_cumulative	-	stopped		0.13.0	
-utxos_over_8y_old_realized_profit_cumulative_cents	-	stopped		0.13.0	
-utxos_over_8y_old_realized_profit_sum_1m	-	stopped		0.13.0	
-utxos_over_8y_old_realized_profit_sum_1m_cents	-	stopped		0.13.0	
-utxos_over_8y_old_realized_profit_sum_1w	-	stopped		0.13.0	
-utxos_over_8y_old_realized_profit_sum_1w_cents	-	stopped		0.13.0	
-utxos_over_8y_old_realized_profit_sum_1y	-	stopped		0.13.0	
-utxos_over_8y_old_realized_profit_sum_1y_cents	-	stopped		0.13.0	
-utxos_over_8y_old_realized_profit_sum_24h	-	stopped		0.13.0	
-utxos_over_8y_old_realized_profit_sum_24h_cents	-	stopped		0.13.0	
+utxos_over_8y_old_realized_profit	age_over_8y_realized_profit	rename		0.13.0	
+utxos_over_8y_old_realized_profit_cents	age_over_8y_realized_profit	convert	0.01	0.13.0	cents to dollars
+utxos_over_8y_old_realized_profit_cumulative	age_over_8y_realized_profit_cumulative	rename		0.13.0	
+utxos_over_8y_old_realized_profit_cumulative_cents	age_over_8y_realized_profit_cumulative	convert	0.01	0.13.0	cents to dollars
+utxos_over_8y_old_realized_profit_sum_1m	age_over_8y_realized_profit_sum_1m	rename		0.13.0	
+utxos_over_8y_old_realized_profit_sum_1m_cents	age_over_8y_realized_profit_sum_1m	convert	0.01	0.13.0	cents to dollars
+utxos_over_8y_old_realized_profit_sum_1w	age_over_8y_realized_profit_sum_1w	rename		0.13.0	
+utxos_over_8y_old_realized_profit_sum_1w_cents	age_over_8y_realized_profit_sum_1w	convert	0.01	0.13.0	cents to dollars
+utxos_over_8y_old_realized_profit_sum_1y	age_over_8y_realized_profit_sum_1y	rename		0.13.0	
+utxos_over_8y_old_realized_profit_sum_1y_cents	age_over_8y_realized_profit_sum_1y	convert	0.01	0.13.0	cents to dollars
+utxos_over_8y_old_realized_profit_sum_24h	age_over_8y_realized_profit_sum_24h	rename		0.13.0	
+utxos_over_8y_old_realized_profit_sum_24h_cents	age_over_8y_realized_profit_sum_24h	convert	0.01	0.13.0	cents to dollars
 utxos_over_8y_old_sopr_24h	-	stopped		0.13.0	
 utxos_over_8y_old_spent_utxo_count	-	stopped		0.13.0	
 utxos_over_8y_old_spent_utxo_count_average_1m	-	stopped		0.13.0	
