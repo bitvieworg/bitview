@@ -1073,6 +1073,8 @@
       document.body.classList.add("ready");
       // (The hold's chart is under the first screen: drawn once that is on it, or the first draw waits 20 ms for it on a slow phone.)
       requestAnimationFrame(() => setTimeout(() => (drawHold(), document.documentElement.removeAttribute("data-drawing"))));
+      // (A canvas keeps the letters it was drawn in: a face that comes after the charts has them drawn again.)
+      document.fonts.load("500 12px Inter").then(() => (view.chart.fitAxes(), holdChart?.fitAxes()), console.error);
       /** @type {any} */ (window).bitviewLaunch?.ready();
     </script>
     <noscript><!-- page-info-body --><!-- /page-info-body --></noscript>

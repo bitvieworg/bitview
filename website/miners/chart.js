@@ -68,7 +68,7 @@ function draw(host, o, { createChart, Band, Line }) {
     legend.set(drawn.map(({ s, line }) => ({ id: s.name, series: [line], label: s.name })));
     chart.fitAxes(), chart.invalidate(true);
   };
-  DARK.addEventListener("change", paint), document.fonts.load(font).then(paint).catch(console.error);
+  DARK.addEventListener("change", paint);
   // (A double-click on the dates brings every day back into view.)
   chart.onTimeReset(() => chart.controller.viewTo(chart.time.shown(n)));
   paint(), chart.show(n);

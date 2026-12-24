@@ -14,9 +14,10 @@ export const matchText = (/** @type {number} */ match) => (match >= 99.95 ? "100
 export const part = (/** @type {string} */ kicker, /** @type {Node} */ sentence, /** @type {string | (string | Node)[] | null} */ note, /** @type {(Node | null)[]} */ ...figure) => el("section", {}, el("p", { className: "kicker" }, kicker), sentence, note ? el("p", { className: "sub" }, note) : null, ...figure);
 
 /** The page's faces, read before anything is measured or drawn with them; a reader who blocks them gets the page in the fallbacks. */
+// (Each by its own name, a list's first: Chromium gives up at once on a list whose fallback the machine lacks.)
 export function faces() {
-  const style = getComputedStyle(document.documentElement), of = (/** @type {string} */ name) => style.getPropertyValue(name);
-  return Promise.all([`${of("--display-weight")} 40px ${of("--display")}`, `500 13px ${of("--mono")}`, `600 13px ${of("--mono")}`, `500 14px ${of("--ui")}`].map((face) => document.fonts.load(face).catch(() => {})));
+  const style = getComputedStyle(document.documentElement), of = (/** @type {string} */ name) => style.getPropertyValue(name).split(",")[0];
+  return Promise.all([`${of("--display-weight")} 40px ${of("--display")}`, `500 13px ${of("--mono")}`, `600 13px ${of("--mono")}`, `500 14px ${of("--ui")}`].map((face) => document.fonts.load(face).catch(console.error)));
 }
 
 /** Settles once `node` comes within `margin` of the screen. */
