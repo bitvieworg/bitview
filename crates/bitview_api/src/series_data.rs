@@ -39,6 +39,8 @@ pub struct SeriesData<T = Value> {
     pub end: usize,
     /// The series data. A value is `null` where it is missing (a period before the first block) or
     /// undefined (e.g. NaN, a ratio over zero); CSV leaves such a cell empty.
+    /// By a period of time (`day1`, `week1`), a series' last value is the current period's and
+    /// changes until the period is over.
     pub data: Vec<T>,
 }
 

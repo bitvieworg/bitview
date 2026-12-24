@@ -36,7 +36,7 @@ const SERIES_FLOW: [(&str, &[&str]); 4] = [
         &["get_series_info"],
     ),
     (
-        "pick one of those indexes and fetch its rows (`start` inclusive, `end` exclusive): `/table` gives rows with their dates and what the values measure, for one or several comma-separated series, and marks the row that isn't over yet; the plain route gives values only; `/latest` the last one; `/bulk` several series' values",
+        "pick one of those indexes and fetch its rows (`start` inclusive, `end` exclusive): `/table` gives rows with their dates and what the values measure, for one or several comma-separated series, and marks the row that isn't over yet; the plain route gives values only; `/latest` the last one; `/bulk` several series' values. By day, week or month the last value is the current period's and changes until it is over: `end=-1` leaves it out",
         &["get_series_table", "get_series", "get_series_latest", "get_series_bulk"],
     ),
     (

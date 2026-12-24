@@ -526,7 +526,9 @@ pub(super) fn add_routes(router: ApiRouter<AppState>) -> ApiRouter<AppState> {
         |op| op.id("get_series").tag(tags::SERIES).summary("Get series data")
             .description("The values of an on-chain metric (a series), all of them or a range, as JSON or CSV. The range is given as row numbers, dates (`2026-12-20`) or UTC times (`2026-12-20T00:00:00Z`), never as Unix seconds; `GET /api/series/search` finds the series' id. The values \
                 come with no dates beside them: `GET /api/series/{series}/{index}/table` answers the same rows, \
-                each with its date, and what the values measure.")
+                each with its date, and what the values measure. By a period of time (`day1`, `week1`, `month1`), the last \
+                value is the current period's: it stands at the latest block and changes until the period is over. \
+                `end=-1` leaves it out.")
             .json_response::<SeriesData>().csv_response().not_modified().not_found(),
     )).api_route("/api/series/{series}/{index}/table", get_with(
         async |headers: HeaderMap, uri: Uri, RequestState(state): RequestState, Path(path): Path<SeriesNamesWithIndex>,
@@ -557,14 +559,15 @@ pub(super) fn add_routes(router: ApiRouter<AppState>) -> ApiRouter<AppState> {
         |op| op.id("get_series_data").tag(tags::SERIES).summary("Get raw series data")
             .description("The values of a series with no object around them, as a plain JSON array or as CSV. `GET \
                 /api/series/{series}/{index}` answers the same values inside an object that names their index, type and \
-                range, and takes the same parameters.")
+                range, and takes the same parameters. By a period of time (`day1`, `week1`, `month1`), the last value is \
+                the current period's and changes until the period is over; `end=-1` leaves it out.")
             .json_response::<Vec<Value>>().csv_response().not_modified().not_found(),
     )).api_route("/api/series/{series}/{index}/latest", get_with(
         async |headers: HeaderMap, uri: Uri, _: Empty, RequestState(state): RequestState, Path(path): Path<SeriesNameWithIndex>| {
             serve_latest(state, &headers, &uri, path.series, path.index).await
         },
         |op| op.id("get_series_latest").tag(tags::SERIES).summary("Get latest series value")
-            .description("The latest value of an on-chain metric (a series), alone rather than inside an object: a bare number has no unit, time or block beside it. The `unit` of `GET /api/series/{series}` says what it counts. `GET /api/series/search` finds the series' id.")
+            .description("The latest value of an on-chain metric (a series), alone rather than inside an object: a bare number has no unit, time or block beside it. By a period of time (`day1`, `week1`, `month1`), it is the current period's and changes until the period is over. The `unit` of `GET /api/series/{series}` says what it counts. `GET /api/series/search` finds the series' id.")
             .json_response::<Value>().not_modified().not_found(),
     )).api_route("/api/series/{series}/{index}/len", get_with(
         async |headers: HeaderMap, uri: Uri, _: Empty, RequestState(state): RequestState, Path(path): Path<SeriesNameWithIndex>| {
@@ -589,7 +592,8 @@ pub(super) fn add_routes(router: ApiRouter<AppState>) -> ApiRouter<AppState> {
                 one `SeriesData` object per series, in the order asked, CSV one table. In JSON, a name no series has \
                 gets `{\"series\", \"error\"}` in its place, and the others keep their values; CSV with such a name, or a \
                 request with no other, is refused with a 404. For a single series, use `GET /api/series/{series}/{index}`. \
-                For rows with their dates, use `GET /api/series/{series}/{index}/table`, which takes several series too.")
+                For rows with their dates, use `GET /api/series/{series}/{index}/table`, which takes several series too. By a period of time (`day1`, `week1`, `month1`), \
+                each series' last value is the current period's and changes until the period is over; `end=-1` leaves it out.")
             .json_response::<Vec<SeriesDataItem>>().csv_response().not_modified(),
     )).api_route("/api/series/compute", get_with(
         async |headers: HeaderMap, uri: Uri, Query(params): Query<ComputeSelection>, RequestState(state): RequestState| -> Response {
