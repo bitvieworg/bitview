@@ -315,7 +315,7 @@ impl<'a> Reader<'a> {
         }
         for &text in listed.also {
             if self.also.insert(text) {
-                for word in letters(text) {
+                for word in letters(&prose(text)) {
                     *self.uses.entry(word).or_default() += 3;
                 }
             }
@@ -328,7 +328,7 @@ impl<'a> Reader<'a> {
             return number;
         }
         let number = self.search.sentences.len() as u32;
-        let words = words(text);
+        let words = words(&prose(text));
         let run = words.iter().map(|word| self.search.place(word)).collect();
         let held = self.search.places_of(&words);
         for &word in &held {
@@ -395,6 +395,12 @@ fn plainer(id: &str) -> Option<&str> {
     }
     let plain = ["_24h", "_1w", "_1m", "_1y"].iter().find_map(|window| id.strip_suffix(window))?;
     Some(["_sum", "_avg", "_delta"].iter().find_map(|way| plain.strip_suffix(way)).unwrap_or(plain))
+}
+
+/// A text without the formulas and requests it gives: the ids in them are other series'.
+fn prose(text: &str) -> String {
+    let code = |(at, part): &(usize, &str)| at % 2 == 1 && part.contains(['(', '?']);
+    text.split('`').enumerate().filter(|part| !code(part)).map(|(_, part)| part).collect()
 }
 
 /// The words of three letters or more in a text, as they are written.
