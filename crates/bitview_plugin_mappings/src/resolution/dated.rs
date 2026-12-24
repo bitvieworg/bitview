@@ -26,12 +26,10 @@ pub struct DatedResolutionVecs<I: VecIndex, M: StorageMode = Rw> {
     #[deref_mut]
     #[traversable(flatten)]
     resolution: ResolutionVecs<I, M>,
-    period_date: M::WriteOnly<fn(I) -> Date>,
 }
 
-impl<I: VecIndex> DatedResolutionVecs<I> {
-    /// `period_date` maps a period to its start date.
-    pub fn new(mapping: &impl ReadableCloneableVec<Height, I>, period_date: fn(I) -> Date) -> Self {
+impl<I: VecIndex + Into<Date>> DatedResolutionVecs<I> {
+    pub fn new(mapping: &impl ReadableCloneableVec<Height, I>) -> Self {
         let resolution = ResolutionVecs::new(mapping);
         let dates = RangeMapWriter::default();
         let mut this = Self {
@@ -43,7 +41,6 @@ impl<I: VecIndex> DatedResolutionVecs<I> {
             ),
             dates,
             resolution,
-            period_date,
         };
         this.update_dates(0);
         this
@@ -57,8 +54,7 @@ impl<I: VecIndex> DatedResolutionVecs<I> {
 
     fn update_dates(&mut self, from: usize) {
         let to = self.first_height.len();
-        let period_date = self.period_date;
         self.dates
-            .update_at(from, (from..to).map(|i| period_date(I::from(i))));
+            .update_at(from, (from..to).map(|i| I::from(i).into()));
     }
 }

@@ -1,8 +1,8 @@
 use std::fmt::Debug;
 
 use bitview_primitives::{
-    Count, Date, Day1, Day3, DifficultyEpoch, HalvingEpoch, Hour1, Hour4, Hour12, Minute10,
-    Minute30, Month1, Month3, Month6, Week1, Year1, Year10,
+    Count, Day1, Day3, DifficultyEpoch, HalvingEpoch, Hour1, Hour4, Hour12, Minute10, Minute30,
+    Month1, Month3, Month6, Week1, Year1, Year10,
 };
 use bitview_traversable::Traversable;
 use bitview_vecs::LazyPreviousDeltaVec;
@@ -81,24 +81,16 @@ pub struct Vecs {
 }
 
 impl Vecs {
-    pub(crate) fn from_timestamps<T: VecValue>(
+    /// The period holding each block's timestamp.
+    pub(crate) fn from_timestamps<T>(
         name: &str,
-        timestamps: ReadableBoxedVec<Height, Timestamp>,
-        compute: fn(Height, Timestamp) -> T,
-    ) -> LazyVec<Height, T, Timestamp> {
-        LazyVec::new(name, Version::ZERO, timestamps, compute)
-    }
-
-    /// The calendar period holding each block's timestamp.
-    pub(crate) fn dated_from_timestamps<T>(
-        name: &str,
-        timestamps: ReadableBoxedVec<Height, Timestamp>,
+        timestamps: &ReadableBoxedVec<Height, Timestamp>,
     ) -> LazyVec<Height, T, Timestamp>
     where
-        T: VecValue + TryFrom<Date, Error: Debug>,
+        T: VecValue + TryFrom<Timestamp, Error: Debug>,
     {
-        Self::from_timestamps(name, timestamps, |_, timestamp| {
-            T::try_from(Date::from(timestamp)).unwrap()
+        LazyVec::new(name, Version::ZERO, timestamps.clone(), |_, timestamp| {
+            T::try_from(timestamp).unwrap()
         })
     }
 }

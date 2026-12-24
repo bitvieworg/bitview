@@ -2,15 +2,13 @@ use std::{borrow::Cow, fmt, str::FromStr};
 
 use bitview_error::{Error, Result as ErrorResult};
 use crate::Timestamp;
-use jiff::{Span, Timestamp as JiffTimestamp, civil::Date as JiffDate, tz::TimeZone};
+use jiff::{Timestamp as JiffTimestamp, civil::Date as JiffDate};
 #[cfg(feature = "schemars")]
 use schemars::{JsonSchema, Schema, SchemaGenerator, json_schema};
 use serde::{
     Deserialize, Deserializer, Serialize, Serializer,
     de::{Error as DeError, Visitor},
 };
-
-use crate::{Day1, Month1, Month3, Month6, Week1, Year1, Year10};
 
 #[cfg(feature = "storage")]
 use vecdb::{Formattable, Pco};
@@ -39,7 +37,6 @@ impl JsonSchema for Date {
 
 impl Date {
     const INDEX_ZERO: Self = Self(20090101);
-    pub(crate) const JIFF_INDEX_ZERO: JiffDate = JiffDate::constant(2009, 1, 1);
 
     pub fn new(year: u16, month: u8, day: u8) -> Self {
         Self(year as u32 * 1_00_00 + month as u32 * 1_00 + day as u32)
@@ -75,6 +72,34 @@ impl Date {
             digit(day / 10),
             digit(day),
         ])
+    }
+
+    /// The start of the UTC day, in 64 bits: a date can lie before 1970 or past a [`Timestamp`]'s
+    /// 2106.
+    pub(crate) fn unix_seconds(self) -> i64 {
+        JiffDate::from(self).duration_since(JiffDate::constant(1970, 1, 1)).as_secs()
+    }
+
+    /// The UTC calendar date `days` after 1970-01-01, by integer civil-from-days arithmetic
+    /// (H. Hinnant): hot loops convert billions of timestamps, and a time-zone conversion costs far
+    /// more.
+    #[inline]
+    pub(crate) fn from_unix_days(days: i64) -> Self {
+        let days = days + 719_468;
+        let era = days.div_euclid(146_097);
+        let day_of_era = days - era * 146_097;
+        let year_of_era =
+            (day_of_era - day_of_era / 1_460 + day_of_era / 36_524 - day_of_era / 146_096) / 365;
+        let day_of_year = day_of_era - (365 * year_of_era + year_of_era / 4 - year_of_era / 100);
+        let shifted_month = (5 * day_of_year + 2) / 153;
+        let day = day_of_year - (153 * shifted_month + 2) / 5 + 1;
+        let month = if shifted_month < 10 {
+            shifted_month + 3
+        } else {
+            shifted_month - 9
+        };
+        let year = year_of_era + era * 400 + i64::from(month <= 2);
+        Self::new(year as u16, month as u8, day as u8)
     }
 
     /// Validate dates constructed directly or decoded from persisted values.
@@ -124,106 +149,9 @@ impl From<Date> for JiffTimestamp {
 }
 
 impl From<Timestamp> for Date {
-    /// The UTC calendar date, by integer civil-from-days arithmetic (H. Hinnant): hot loops convert
-    /// billions of timestamps, and a time-zone conversion costs far more.
     #[inline]
     fn from(value: Timestamp) -> Self {
-        let days = (u64::from(value) / 86_400) as i64 + 719_468;
-        let era = days.div_euclid(146_097);
-        let day_of_era = days - era * 146_097;
-        let year_of_era =
-            (day_of_era - day_of_era / 1_460 + day_of_era / 36_524 - day_of_era / 146_096) / 365;
-        let day_of_year = day_of_era - (365 * year_of_era + year_of_era / 4 - year_of_era / 100);
-        let shifted_month = (5 * day_of_year + 2) / 153;
-        let day = day_of_year - (153 * shifted_month + 2) / 5 + 1;
-        let month = if shifted_month < 10 {
-            shifted_month + 3
-        } else {
-            shifted_month - 9
-        };
-        let year = year_of_era + era * 400 + i64::from(month <= 2);
-        Self::new(year as u16, month as u8, day as u8)
-    }
-}
-
-impl From<Day1> for Date {
-    #[inline]
-    fn from(value: Day1) -> Self {
-        Self::from(
-            Self::JIFF_INDEX_ZERO
-                .checked_add(Span::new().days(i64::from(value)))
-                .unwrap(),
-        )
-    }
-}
-
-impl From<Week1> for Date {
-    #[inline]
-    fn from(value: Week1) -> Self {
-        // Week i starts on the Monday `Week1` buckets from: ISO 2009-W01 (2008-12-29), plus i weeks
-        Self::from(
-            Self::JIFF_INDEX_ZERO
-                .checked_add(Span::new().days(i64::from(u16::from(value)) * 7 - 3))
-                .unwrap(),
-        )
-    }
-}
-
-impl From<Month1> for Date {
-    #[inline]
-    fn from(value: Month1) -> Self {
-        // Month 0 is January 2009, add i months
-        Self::from(
-            Self::JIFF_INDEX_ZERO
-                .checked_add(Span::new().months(i64::from(u16::from(value))))
-                .unwrap(),
-        )
-    }
-}
-
-impl From<Year1> for Date {
-    #[inline]
-    fn from(value: Year1) -> Self {
-        // Year 0 is 2009
-        let year = 2009i16 + usize::from(value) as i16;
-        Self::from(JiffDate::constant(year, 1, 1))
-    }
-}
-
-impl From<Month3> for Date {
-    #[inline]
-    fn from(value: Month3) -> Self {
-        // Quarter 0 is Q1 2009, add i*3 months
-        Self::from(
-            Self::JIFF_INDEX_ZERO
-                .checked_add(Span::new().months(usize::from(value) as i64 * 3))
-                .unwrap(),
-        )
-    }
-}
-
-impl From<Month6> for Date {
-    #[inline]
-    fn from(value: Month6) -> Self {
-        // Semester 0 is H1 2009, add i*6 months
-        Self::from(
-            Self::JIFF_INDEX_ZERO
-                .checked_add(Span::new().months(usize::from(value) as i64 * 6))
-                .unwrap(),
-        )
-    }
-}
-
-impl From<Year10> for Date {
-    #[inline]
-    fn from(value: Year10) -> Self {
-        // Calendar decades, as `Year10` buckets them: decade 0 (the 2000s) starts at 2009,
-        // decade i at 2000 + 10i
-        let year = match usize::from(value) {
-            0 => 2009,
-            decade => 2000 + decade as i16 * 10,
-        };
-        Self::from(JiffDate::constant(year, 1, 1))
+        Self::from_unix_days(i64::from(*value) / 86_400)
     }
 }
 
@@ -310,11 +238,6 @@ impl Formattable for Date {
 impl From<Date> for Timestamp {
     #[inline]
     fn from(value: Date) -> Self {
-        Self::from(
-            JiffDate::from(value)
-                .to_zoned_datetime(TimeZone::UTC)
-                .unwrap()
-                .timestamp(),
-        )
+        Self::new(value.unix_seconds() as u32)
     }
 }

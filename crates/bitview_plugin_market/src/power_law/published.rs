@@ -12,7 +12,7 @@ const GENESIS: u16 = 2;
 
 /// Whole days from 2009-01-03 to `day`, as the authors count them.
 pub(super) fn days_since_genesis(day: Day1) -> f64 {
-    u64::from(day) as f64 - f64::from(GENESIS)
+    usize::from(day) as f64 - f64::from(GENESIS)
 }
 
 /// `log10(price in dollars)` of a power law in days since genesis, in cents; null on and before
@@ -42,7 +42,7 @@ pub(super) fn mooij(_: Height, day: Day1) -> Cents {
 }
 
 pub(super) fn rainbow_lowest_band(_: Height, day: Day1) -> Cents {
-    let Some(days) = u64::from(day).checked_sub(u64::from(RAINBOW_START)) else {
+    let Some(days) = usize::from(day).checked_sub(usize::from(RAINBOW_START)) else {
         return Cents::NAN;
     };
     Cents::from(10f64.powf(2.775 * (days as f64 + 1175.0).ln() - 19.463 + 2.0))
