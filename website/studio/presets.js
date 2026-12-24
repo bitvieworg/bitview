@@ -926,6 +926,8 @@ export function studioPresets(client, facts, report = (problem) => console.error
   const AMOUNT_EDGES = ["_1To10Sats", "_10To100Sats", "_100To1kSats", "_1kTo10kSats", "_10kTo100kSats", "_100kTo1mSats", "_1mTo10mSats", "_10mTo100mSats", "_1To10Btc", "_10To100Btc", "_100To1kBtc", "_1kTo10kBtc", "_10kTo100kBtc", "over100kBtc"];
 
   const m = t.market, sup = t.supply, mining = t.mining, blocks = t.blocks, tx = t.transactions, ct = t.cointime, cf = t.coinflow;
+  // Bedrock's modes, the branches with its measures: others (its plan, its bear lines) stand beside them.
+  const bedrockModes = entries(t.bedrock).filter(([, node]) => BEDROCK_MEASURES.every((measure) => node[measure]));
   const step = (/** @type {any} */ total) => `diff(${total.cumulative.name}, 1)`, txSteps = `${step(tx.count)} - ${step(blocks.count)}`;
   const underTenthSatVb = [tx.fees.zeroFee.txCount, tx.fees.txCountByFeeRate.under0p1SatVb];
   const underOneSatVb = [...underTenthSatVb, ...(/** @type {const} */ (["_0p1To0p25SatVb", "_0p25To0p5SatVb", "_0p5To1SatVb"])).map((key) => tx.fees.txCountByFeeRate[key])];
@@ -1053,10 +1055,10 @@ export function studioPresets(client, facts, report = (problem) => console.error
       section("Cost basis", market("Cost basis")),
       section("Bedrock", [
         section("Compare", BEDROCK_MEASURES.map((measure) => section(capitalized(measure), [
-          ...entries(entries(t.bedrock)[0][1][measure].floor).map(([key]) => chart(`${percentileLabel(percentile(key))} floor`, `Bedrock ${measure} ${percentileLabel(percentile(key))} floor by mode`, [price(), ...entries(t.bedrock).map(([mode, node], i, all) => series(node[measure].floor[key], modeName(mode), { color: ramp(all.length)[i] }))])),
-          chart("Profit rank by mode", `Bedrock ${measure} profit rank by mode`, [price(), ...entries(t.bedrock).map(([mode, node], i, all) => series(node[measure].inProfitShareRank, modeName(mode), { pane: 2, color: ramp(all.length)[i] }))]),
+          ...entries(bedrockModes[0][1][measure].floor).map(([key]) => chart(`${percentileLabel(percentile(key))} floor`, `Bedrock ${measure} ${percentileLabel(percentile(key))} floor by mode`, [price(), ...bedrockModes.map(([mode, node], i, all) => series(node[measure].floor[key], modeName(mode), { color: ramp(all.length)[i] }))])),
+          chart("Profit rank by mode", `Bedrock ${measure} profit rank by mode`, [price(), ...bedrockModes.map(([mode, node], i, all) => series(node[measure].inProfitShareRank, modeName(mode), { pane: 2, color: ramp(all.length)[i] }))]),
         ]))),
-        ...entries(t.bedrock).map(([mode, node]) => section(modeName(mode), BEDROCK_MEASURES.map((measure) => {
+        ...bedrockModes.map(([mode, node]) => section(modeName(mode), BEDROCK_MEASURES.map((measure) => {
           const version = node[measure], named = `${measure}, ${mode}`;
           // The landscape stops at the 99.9th-percentile floor, as the Bedrock page's; the deeper two are on "Floors".
           const edges = [
