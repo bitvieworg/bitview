@@ -776,6 +776,7 @@ const PICTURES = {
   studio: { url: "/studio/presets/holders/age-bands/compare/realized-cap-share", screen: [2600, 1150], cover: [682, 70, 1488, 930], banner: [270, 70, 1900, 930] },
   oracle: { url: "/oracle/", cover: [0, 228, 928, 580], banner: [0, 244, 1440, 628] },
   rate: { url: "/rate/", cover: [312, 196, 816, 510], figures: true },
+  mempool: { url: "/mempool/", blank: "header, nav, #other, #sub", cover: [0, 0, 1440, 900], figures: true },
   explorer: { url: "/explorer/", cover: [8, 60, 1344, 840], figures: true },
   globe: { url: "/globe/", hide: "scene", cover: [560, 18, 880, 550], banner: [474, 18, 966, 450] },
   trail: { url: "/trail/", hide: "scene", cover: [230, 130, 960, 600], banner: [60, 80, 1360, 640] },
