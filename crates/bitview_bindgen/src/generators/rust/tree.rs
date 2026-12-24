@@ -24,18 +24,7 @@ pub(crate) fn generate_tree(
         .unwrap();
     }
     // Shapes live in their own module: their names must not hide the types the crate re-exports.
-    writeln!(
-        output,
-        "/// The series tree's node types, one generic struct per shape."
-    )
-    .unwrap();
-    writeln!(
-        output,
-        "pub mod tree {{
-use super::*;
-"
-    )
-    .unwrap();
+    output.push_str("/// The series tree's node types, one generic struct per shape.\npub mod tree {\nuse super::*;\n\n");
     let ty = |expr: &TyExpr| {
         expr.render(names, ["<", ">"], &|kind| {
             if value_types.undefined.contains(kind) {

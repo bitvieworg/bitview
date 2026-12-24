@@ -68,18 +68,10 @@ _ADDRESS_PAYLOAD_LENGTHS: Dict[str, int] = {{
 
 pub(crate) fn generate_index_accessors(output: &mut String, patterns: &[IndexSetPattern]) {
     for (i, pattern) in patterns.iter().enumerate() {
-        write!(output, "_i{} = (", i + 1).unwrap();
-        for (j, index) in pattern.indexes.iter().enumerate() {
-            if j > 0 {
-                write!(output, ", ").unwrap();
-            }
-            write!(output, "'{}'", index.name()).unwrap();
-        }
+        let indexes: Vec<String> = pattern.indexes.iter().map(|index| format!("'{}'", index.name())).collect();
         // Single-element tuple needs trailing comma
-        if pattern.indexes.len() == 1 {
-            write!(output, ",").unwrap();
-        }
-        writeln!(output, ")").unwrap();
+        let comma = if indexes.len() == 1 { "," } else { "" };
+        writeln!(output, "_i{} = ({}{comma})", i + 1, indexes.join(", ")).unwrap();
     }
     writeln!(output).unwrap();
 
@@ -93,65 +85,40 @@ pub(crate) fn generate_index_accessors(output: &mut String, patterns: &[IndexSet
     .unwrap();
 
     for (i, pattern) in patterns.iter().enumerate() {
-        let by_class_name = format!("_{}By", pattern.name);
-        let idx_var = format!("_i{}", i + 1);
-
-        writeln!(output, "class {}(Generic[T]):", by_class_name).unwrap();
-        writeln!(
+        let (name, i) = (&pattern.name, i + 1);
+        write!(
             output,
-            "    def __init__(self, c: BitviewClient, n: str): self._c, self._n = c, n"
+            "class _{name}By(Generic[T]):
+    def __init__(self, c: BitviewClient, n: str): self._c, self._n = c, n
+"
         )
         .unwrap();
         for index in &pattern.indexes {
-            let method_name = index_to_field_name(index);
-            let index_name = index.name();
-            let builder_type = if index.is_date_based() {
-                "DateSeriesEndpoint"
-            } else {
-                "SeriesEndpoint"
-            };
-            let value = if pattern.missing.contains(index) {
-                "Optional[T]"
-            } else {
-                "T"
-            };
+            let method = index_to_field_name(index);
+            let endpoint = if index.is_date_based() { "DateSeriesEndpoint" } else { "SeriesEndpoint" };
+            let value = if pattern.missing.contains(index) { "Optional[T]" } else { "T" };
             writeln!(
                 output,
-                "    def {}(self) -> {}[{}]: return {}(self._c, self._n, '{}')",
-                method_name, builder_type, value, builder_type, index_name
+                "    def {method}(self) -> {endpoint}[{value}]: return {endpoint}(self._c, self._n, '{}')",
+                index.name()
             )
             .unwrap();
         }
-        writeln!(output).unwrap();
-
-        writeln!(output, "class {}(Generic[T]):", pattern.name).unwrap();
-        writeln!(output, "    by: {}[T]", by_class_name).unwrap();
-        writeln!(
-            output,
-            "    def __init__(self, c: BitviewClient, n: str): self._n, self.by = n, {}(c, n)",
-            by_class_name
-        )
-        .unwrap();
-        writeln!(output, "    @property").unwrap();
-        writeln!(output, "    def name(self) -> str: return self._n").unwrap();
-        writeln!(
-            output,
-            "    def indexes(self) -> List[str]: return list({})",
-            idx_var
-        )
-        .unwrap();
         // A dynamic index may be any of them: the weakest type.
-        let any = if pattern.missing.is_empty() {
-            "T"
-        } else {
-            "Optional[T]"
-        };
-        writeln!(
+        let any = if pattern.missing.is_empty() { "T" } else { "Optional[T]" };
+        write!(
             output,
-            "    def get(self, index: Index) -> Optional[Union[SeriesEndpoint[{0}], DateSeriesEndpoint[{0}]]]: return _endpoint(self.by._c, self._n, index) if index in {1} else None",
-            any, idx_var
+            "
+class {name}(Generic[T]):
+    by: _{name}By[T]
+    def __init__(self, c: BitviewClient, n: str): self._n, self.by = n, _{name}By(c, n)
+    @property
+    def name(self) -> str: return self._n
+    def indexes(self) -> List[str]: return list(_i{i})
+    def get(self, index: Index) -> Optional[Union[SeriesEndpoint[{any}], DateSeriesEndpoint[{any}]]]: return _endpoint(self.by._c, self._n, index) if index in _i{i} else None
+
+"
         )
         .unwrap();
-        writeln!(output).unwrap();
     }
 }

@@ -15,68 +15,31 @@ fn api_type(ty: &Ty) -> String {
 }
 
 pub(crate) fn generate_main_client(output: &mut String, endpoints: &[Endpoint]) {
-    writeln!(output, "class BitviewClient(BitviewClientBase):").unwrap();
-    writeln!(
-        output,
-        "    \"\"\"A method per API endpoint, and the typed series tree.\"\"\""
-    )
-    .unwrap();
-    writeln!(output).unwrap();
+    output.push_str(r#"class BitviewClient(BitviewClientBase):
+    """A method per API endpoint, and the typed series tree."""
 
+"#);
     generate_class_constants(output);
+    output.push_str(r#"    def __init__(self, base_url: str = 'http://localhost:3110', timeout: float = 30.0):
+        super().__init__(base_url, timeout)
 
-    writeln!(
-        output,
-        "    def __init__(self, base_url: str = 'http://localhost:3110', timeout: float = 30.0):"
-    )
-    .unwrap();
-    writeln!(output, "        super().__init__(base_url, timeout)").unwrap();
-    writeln!(output).unwrap();
+    @cached_property
+    def series(self) -> SeriesTree:
+        return SeriesTree(self, '')
 
-    writeln!(output, "    @cached_property").unwrap();
-    writeln!(output, "    def series(self) -> SeriesTree:").unwrap();
-    writeln!(output, "        return SeriesTree(self, '')").unwrap();
-    writeln!(output).unwrap();
+    def series_endpoint(self, series: str, index: Index) -> Union[SeriesEndpoint[Any], DateSeriesEndpoint[Any]]:
+        """A series by a name known only at runtime; `series` has the typed paths."""
+        return _endpoint(self, series, index)
 
-    writeln!(
-        output,
-        "    def series_endpoint(self, series: str, index: Index) -> Union[SeriesEndpoint[Any], DateSeriesEndpoint[Any]]:"
-    )
-    .unwrap();
-    writeln!(
-        output,
-        "        \"\"\"A series by a name known only at runtime; `series` has the typed paths.\"\"\""
-    )
-    .unwrap();
-    writeln!(output, "        return _endpoint(self, series, index)").unwrap();
-    writeln!(output).unwrap();
+    def index_to_date(self, index: Index, i: int) -> Union[date, datetime]:
+        """The start of bucket `i`: a UTC datetime for sub-daily indexes, a date otherwise."""
+        return _index_to_date(index, i)
 
-    writeln!(
-        output,
-        "    def index_to_date(self, index: Index, i: int) -> Union[date, datetime]:"
-    )
-    .unwrap();
-    writeln!(
-        output,
-        "        \"\"\"The start of bucket `i`: a UTC datetime for sub-daily indexes, a date otherwise.\"\"\""
-    )
-    .unwrap();
-    writeln!(output, "        return _index_to_date(index, i)").unwrap();
-    writeln!(output).unwrap();
-    writeln!(
-        output,
-        "    def date_to_index(self, index: Index, d: Union[date, datetime]) -> int:"
-    )
-    .unwrap();
-    writeln!(
-        output,
-        "        \"\"\"The floor index (latest index whose date is <= the given date).\"\"\""
-    )
-    .unwrap();
-    writeln!(output, "        return _date_to_index(index, d)").unwrap();
-    writeln!(output).unwrap();
+    def date_to_index(self, index: Index, d: Union[date, datetime]) -> int:
+        """The floor index (latest index whose date is <= the given date)."""
+        return _date_to_index(index, d)
 
-    output.push_str(r#"    @staticmethod
+    @staticmethod
     def address_payload_hash_prefix(payload: Union[bytes, bytearray, memoryview], nibbles: int) -> str:
         """Compute the RapidHash v3 hash-prefix for raw address payload bytes."""
         return address_payload_hash_prefix(payload, nibbles)
@@ -111,12 +74,7 @@ fn generate_api_methods(output: &mut String, endpoints: &[Endpoint]) {
         };
 
         let params = build_method_params(endpoint);
-        writeln!(
-            output,
-            "    def {}(self{}) -> {}:",
-            method_name, params, return_type
-        )
-        .unwrap();
+        writeln!(output, "    def {method_name}(self{params}) -> {return_type}:").unwrap();
 
         match (&endpoint.summary, &endpoint.description) {
             (Some(summary), Some(desc)) if summary != desc => {
@@ -144,13 +102,7 @@ fn generate_api_methods(output: &mut String, endpoints: &[Endpoint]) {
                 write!(output, "        \"\"\"").unwrap();
             }
         }
-        writeln!(output).unwrap();
-        writeln!(
-            output,
-            "        Endpoint: `{} {}`\"\"\"",
-            endpoint.method, endpoint.path
-        )
-        .unwrap();
+        writeln!(output, "\n        Endpoint: `{} {}`\"\"\"", endpoint.method, endpoint.path).unwrap();
 
         let path = build_path_template(&endpoint.path, &endpoint.path_params);
 
@@ -183,76 +135,36 @@ fn generate_api_methods(output: &mut String, endpoints: &[Endpoint]) {
             ("", "")
         };
 
-        if endpoint.query_params.is_empty() {
-            if endpoint.path_params.is_empty() {
-                writeln!(
-                    output,
-                    "        return {}self.{}('{}'{}){}",
-                    wrap_prefix, fetch_method, path, body_arg, wrap_suffix
-                )
-                .unwrap();
-            } else {
-                writeln!(
-                    output,
-                    "        return {}self.{}(f'{}'{}){}",
-                    wrap_prefix, fetch_method, path, body_arg, wrap_suffix
-                )
-                .unwrap();
-            }
-        } else {
+        let target = if !endpoint.query_params.is_empty() {
             writeln!(output, "        params: List[Tuple[str, Any]] = []").unwrap();
             for param in &endpoint.query_params {
                 // Use safe name for Python variable, original name for API query parameter
-                let safe_name = escape_python_keyword(&param.arg);
-                if matches!(param.ty, Ty::List(_)) {
-                    let values = if param.required {
-                        safe_name.to_string()
-                    } else {
-                        format!("({safe_name} or [])")
-                    };
-                    writeln!(
-                        output,
-                        "        for _v in {values}: params.append(('{}', _v))",
-                        param.name
-                    )
-                    .unwrap();
-                } else if param.required {
-                    writeln!(
-                        output,
-                        "        params.append(('{}', {}))",
-                        param.name, safe_name
-                    )
-                    .unwrap();
-                } else {
-                    writeln!(
-                        output,
-                        "        if {} is not None: params.append(('{}', {}))",
-                        safe_name, param.name, safe_name
-                    )
-                    .unwrap();
-                }
+                let (value, name) = (escape_python_keyword(&param.arg), &param.name);
+                let line = match (&param.ty, param.required) {
+                    (Ty::List(_), true) => format!("for _v in {value}: params.append(('{name}', _v))"),
+                    (Ty::List(_), false) => format!("for _v in ({value} or []): params.append(('{name}', _v))"),
+                    (_, true) => format!("params.append(('{name}', {value}))"),
+                    (_, false) => format!("if {value} is not None: params.append(('{name}', {value}))"),
+                };
+                writeln!(output, "        {line}").unwrap();
             }
-            writeln!(output, "        query = urlencode(params)").unwrap();
-            writeln!(
+            write!(
                 output,
-                "        path = f'{}{{\"?\" + query if query else \"\"}}'",
-                path
+                r#"        query = urlencode(params)
+        path = f'{path}{{"?" + query if query else ""}}'
+"#
             )
             .unwrap();
-
             if endpoint.supports_csv {
-                writeln!(output, "        if format == 'csv':").unwrap();
-                writeln!(output, "            return self.get_text(path)").unwrap();
+                output.push_str("        if format == 'csv':\n            return self.get_text(path)\n");
             }
-            writeln!(
-                output,
-                "        return {}self.{}(path{}){}",
-                wrap_prefix, fetch_method, body_arg, wrap_suffix
-            )
-            .unwrap();
-        }
-
-        writeln!(output).unwrap();
+            "path".to_owned()
+        } else if endpoint.path_params.is_empty() {
+            format!("'{path}'")
+        } else {
+            format!("f'{path}'")
+        };
+        writeln!(output, "        return {wrap_prefix}self.{fetch_method}({target}{body_arg}){wrap_suffix}\n").unwrap();
     }
 }
 

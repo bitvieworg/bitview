@@ -249,28 +249,19 @@ pub(crate) fn generate_main_client(
     endpoints: &[Endpoint],
     schemas: &TypeSchemas,
 ) {
-    writeln!(output, "/**").unwrap();
-    writeln!(
-        output,
-        " * A method per API endpoint, and the typed series tree."
-    )
-    .unwrap();
-    writeln!(output, " * @extends BitviewClientBase").unwrap();
-    writeln!(output, " */").unwrap();
-    writeln!(output, "class BitviewClient extends BitviewClientBase {{").unwrap();
-
+    output.push_str("/**
+ * A method per API endpoint, and the typed series tree.
+ * @extends BitviewClientBase
+ */
+class BitviewClient extends BitviewClientBase {
+");
     generate_constants(output);
+    output.push_str(r##"  /** @returns {SeriesTree} */
+  get series() {
+    return _lazy(this, 'series', () => _SeriesTree(this, ''));
+  }
 
-    writeln!(output, "  /** @returns {{SeriesTree}} */").unwrap();
-    writeln!(output, "  get series() {{").unwrap();
-    writeln!(
-        output,
-        "    return _lazy(this, 'series', () => _SeriesTree(this, ''));"
-    )
-    .unwrap();
-    writeln!(output, "  }}\n").unwrap();
-
-    output.push_str(r##"  /**
+  /**
    * Compute the RapidHash v3 hash-prefix for raw address payload bytes.
    * @param {Uint8Array | ArrayBuffer | ArrayBufferView | number[]} payload
    * @param {number} nibbles
@@ -293,42 +284,20 @@ pub(crate) fn generate_main_client(
     return this.getAddressHashPrefixMatches(addressType, prefix, options);
   }
 
-"##);
+  /**
+   * A series by a name known only at runtime; `series` has the typed paths.
+   * @template {Index} I
+   * @param {string} series
+   * @param {I} index - The index name; `slice` takes dates on a date index, `height` and the epochs
+   * @returns {I extends DateIndex ? DateSeriesEndpoint<unknown> : SeriesEndpoint<unknown>}
+   */
+  seriesEndpoint(series, index) {
+    return /** @type {any} */ (_endpoint(this, series, index));
+  }
 
-    writeln!(output, "  /**").unwrap();
-    writeln!(
-        output,
-        "   * A series by a name known only at runtime; `series` has the typed paths."
-    )
-    .unwrap();
-    writeln!(output, "   * @template {{Index}} I").unwrap();
-    writeln!(output, "   * @param {{string}} series").unwrap();
-    writeln!(
-        output,
-        "   * @param {{I}} index - The index name; `slice` takes dates on a date index, `height` and the epochs"
-    )
-    .unwrap();
-    writeln!(
-        output,
-        "   * @returns {{I extends DateIndex ? DateSeriesEndpoint<unknown> : SeriesEndpoint<unknown>}}"
-    )
-    .unwrap();
-    writeln!(output, "   */").unwrap();
-    writeln!(output, "  seriesEndpoint(series, index) {{").unwrap();
-    writeln!(
-        output,
-        "    return /** @type {{any}} */ (_endpoint(this, series, index));"
-    )
-    .unwrap();
-    writeln!(output, "  }}\n").unwrap();
+"##);
 
     generate_api_methods(output, endpoints, schemas);
 
-    writeln!(output, "}}\n").unwrap();
-
-    writeln!(
-        output,
-        "export {{ BitviewClient, BitviewError, addressPayloadHashPrefix }};"
-    )
-    .unwrap();
+    output.push_str("}\n\nexport { BitviewClient, BitviewError, addressPayloadHashPrefix };\n");
 }

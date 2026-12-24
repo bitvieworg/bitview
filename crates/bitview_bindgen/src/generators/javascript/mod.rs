@@ -1,4 +1,4 @@
-use std::{collections::BTreeSet, fmt::Write, fs, io, path::Path};
+use std::{collections::BTreeSet, fs, io, path::Path};
 
 use serde_json::{Value, from_str, json, to_string_pretty};
 
@@ -20,10 +20,7 @@ pub(crate) fn generate_javascript_client(
     schemas: &TypeSchemas,
     output_path: &Path,
 ) -> io::Result<()> {
-    let mut output = String::new();
-
-    writeln!(output, "// Auto-generated Bitview JavaScript client").unwrap();
-    writeln!(output, "// Do not edit manually\n").unwrap();
+    let mut output = String::from("// Auto-generated Bitview JavaScript client\n// Do not edit manually\n\n");
 
     let mut core = String::new();
     client::generate_core(&mut core, schemas);
