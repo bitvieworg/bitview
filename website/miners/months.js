@@ -15,7 +15,7 @@ const TOP = 0.75;
 export function months({ total, pools }, nameOf) {
   let height = -1;
   /** Each month's last block: a month that saw a pool's new name says the new. */
-  const ends = total.map((blocks) => (height += blocks)), name = (/** @type {string} */ slug, /** @type {number} */ month) => nameOf(slug, ends[month]), list = new Intl.ListFormat("en-GB");
+  const ends = total.map((blocks) => (height += blocks)), name = (/** @type {string} */ slug, /** @type {number} */ month) => nameOf(slug, ends[month]);
   const all = total.map((blocks, month) => {
     const ranked = [...pools].filter(([slug, found]) => slug !== "unknown" && found[month] > 0).map(([slug, found]) => ({ slug, blocks: found[month], share: found[month] / blocks })).sort((a, b) => b.blocks - a.blocks);
     return { month, ranked, half: reach(ranked, blocks) };
@@ -77,16 +77,16 @@ export function months({ total, pools }, nameOf) {
 
   const [a, b] = [shown[best.at].month, shown[best.at + best.n - 1].month], last = shown.at(-1), now = last?.half?.count ?? 0;
   const since = shown.findLastIndex((m) => m.half?.count !== now) + 1;
-  const history = [el("h2", {}, `${least === 1 ? "One pool was" : `${word(least)} were`} enough from ${said(a)} to ${said(b)}.`), el("div", { className: "panel edge" }, line, plot, years),
-    el("p", { className: "sub" }, `Each full month's largest pools, stacked until they have half of its blocks. ${now === least ? "" : `Since ${said(shown[since].month)} it takes ${word(now).toLowerCase()}. `}Before ${said(shown[0].month)}, too many blocks name no pool to say.`)];
+  const history = [el("h2", {}, `${least === 1 ? "One pool" : `${word(least)} pools together`} found at least half of each month's blocks from ${said(a)} to ${said(b)}.`), el("div", { className: "panel edge" }, line, plot, years),
+    el("p", { className: "sub" }, `Each full month's largest pools, stacked until they have half of its blocks. ${now === least ? "" : `Since ${said(shown[since].month)} it takes ${word(now).toLowerCase()}. `}Before ${said(shown[0].month)}, too many blocks don't say which pool found them.`)];
 
   // The nearest a single pool came: the three highest months, a pool each.
   /** @type {Map<string, { share: number, month: number }>} */
   const peaks = new Map();
-  for (const { month, ranked } of all) if (ranked[0] && ranked[0].share > (peaks.get(ranked[0].slug)?.share ?? 0)) peaks.set(ranked[0].slug, { share: ranked[0].share, month });
+  for (const { month, ranked } of shown) if (ranked[0] && ranked[0].share > (peaks.get(ranked[0].slug)?.share ?? 0)) peaks.set(ranked[0].slug, { share: ranked[0].share, month });
   const top = [...peaks].sort((x, y) => y[1].share - x[1].share).slice(0, 4), [first, high] = top[0];
-  const calls = [el("h2", {}, high.share * 2 >= 1 ? `${name(first, high.month)} had half: ${pct(high.share)}, in ${said(high.month)}.` : `The nearest one pool came to half: ${pct(high.share)}.`),
+  const calls = [el("h2", {}, high.share * 2 >= 1 ? `${name(first, high.month)} had half: ${pct(high.share)}, in ${said(high.month)}.` : `Since ${said(shown[0].month)}, no pool has had more than ${pct(high.share)} of a month's blocks.`),
     el("div", { className: "panel edge" }, el("ol", { className: "calls" }, top.map(([slug, m]) => el("li", { className: tint(slug) }, el("a", { href: poolHref(slug) }, el("span", { className: "fill", style: { "--share": m.share } }), logo(slug, name(slug, m.month), "tint"), el("b", {}, name(slug, m.month)), el("strong", {}, pct(m.share)), el("time", {}, said(m.month))))), el("li", { className: "line", ariaHidden: "true" }, el("em", {}, "half")))),
-    el("p", { className: "sub" }, `Each pool's best month: the share of that month's blocks it found by itself. ${list.format(top.map(([slug, m]) => name(slug, m.month)))} came closest.`)];
+    el("p", { className: "sub" }, `Each pool's best month: the share of that month's blocks it found by itself.`)];
   return { history, calls };
 }

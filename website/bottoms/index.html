@@ -2368,7 +2368,7 @@
       <section class="part" id="cycle-bottoms">
         <div class="shell">
           <h2>Each four-year cycle has one bottom: the low of its deepest fall.</h2>
-          <p class="body">A cycle runs between two halvings, the cuts to new-coin issuance that come about every four years. A fall runs from an all-time high to the lowest close before the next one. A finished cycle's deepest fall counts, however deep. The running cycle's counts, so far, only through a gate that is Bedrock's: once the price has closed, during that fall, under the Bedrock awake 95% floor as it stood the evening before.</p>
+          <p class="body">A cycle runs between two halvings, the cuts to new-coin issuance that come about every four years. A fall runs from an all-time high to the lowest close before the next one. A finished cycle's deepest fall counts, however deep. The running cycle isn't over, so its low only counts “so far”. It starts to count once the price has closed, during that fall, under the Bedrock awake 95% floor of the evening before.</p>
           <div class="table results"><ol class="rank" id="falls"></ol></div>
           <p class="note" id="sofar"></p>
         </div>
@@ -2376,7 +2376,7 @@
 
       <section class="part" id="miss">
         <div class="shell">
-          <h2>A line's miss is how much further the price fell after reaching it.</h2>
+          <h2>A line's miss is the gap between it and the bottom.</h2>
           <p class="legend" id="miss-key" aria-hidden="true"></p>
           <figure class="sketch miss" id="miss-drawn" role="img"></figure>
           <p class="body" id="miss-said"></p>
@@ -2395,7 +2395,7 @@
             <div><dt>Bedrock 99% floor</dt><dd>The price at which holders' losses would be as heavy as in the worst 1% of Bitcoin's history. A 98% floor is the worst 2%, and so on.</dd></div>
             <div><dt>Awake and mobile</dt><dd>Count each coin by how much it takes part in the economy at the time: new coins almost in full, coins long idle for little, though any of them could still move. Awake works that out from how much of its age band's holding time has been spent, mobile from how often coins of that age are spent. Unweighted counts every coin alike.</dd></div>
             <div><dt>20th percentile realized price</dt><dd>The price under which a fifth of the coins last moved. A capitalized price counts dollars instead of coins: a fifth of the money paid for them.</dd></div>
-            <div><dt>99% rarity line</dt><dd>The price at which Bitcoin would be as cheap, against the line it is named after, as on its cheapest 1 day in 100 since late 2012. Recent years count for more.</dd></div>
+            <div><dt>99% rarity line</dt><dd>The price that would be as low, compared with the line in its name, as on the cheapest 1% of days since late 2012. Recent years count for more.</dd></div>
             <div><dt>Long-term holders</dt><dd>Holders of coins that haven't moved for 150 days or more.</dd></div>
           </dl>
           </div>
@@ -2403,7 +2403,7 @@
           <h2 id="scoring">How a line is scored.</h2>
           <ol class="rules">
             <li>Each day's price is held against the line as it stood the evening before, since some lines move on the day the price reaches them.</li>
-            <li>A line is met where it stood. If it had risen above the price, it is met at the previous day's close instead.</li>
+            <li>When the price falls to a line, the line counts as met at its own price that day. If it had already risen above the price, it counts as met at the previous day's close.</li>
             <li>Lines with the same worst miss are ordered by their next worst.</li>
             <li>Bottoms count from <span id="from-year">2017</span>, on daily closing prices.</li>
           </ol>

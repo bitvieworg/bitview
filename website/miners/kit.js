@@ -57,7 +57,7 @@ export function svg(tag, attrs = {}, ...kids) {
 export const grouped = (/** @type {number} */ n) => Math.round(n).toLocaleString("en-US");
 /** A share as a percent: whole from 10%, one decimal under, "<0.1%" for a sliver. */
 export const pct = (/** @type {number} */ x, digits = x >= 0.0995 ? 0 : 1) => (x > 0 && x < 0.0005 ? "<0.1%" : `${(x * 100).toFixed(digits)}%`);
-export const btc = (/** @type {number} */ v, digits = v >= 100 ? 0 : v >= 1 ? 2 : 3) => `${v.toLocaleString("en-US", { maximumFractionDigits: digits, minimumFractionDigits: digits })} ₿`;
+export const btc = (/** @type {number} */ v, digits = v >= 100 ? 0 : v >= 1 ? 2 : 3) => `${v.toLocaleString("en-US", { maximumFractionDigits: digits, minimumFractionDigits: digits })}\u00a0₿`;
 export const short = (/** @type {number} */ v) => (v >= 1e6 ? `${(v / 1e6).toFixed(1)}M` : v >= 1e4 ? `${Math.round(v / 1e3)}k` : grouped(v));
 export const hashrate = (/** @type {number} */ v) => `${(v / 1e18).toFixed(v >= 1e20 ? 0 : 1)} EH/s`;
 const ago = (/** @type {number} */ seconds) => {

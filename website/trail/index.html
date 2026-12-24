@@ -16,12 +16,12 @@
     <title>The Satoshi Trail · Bitview</title>
     <meta
       name="description"
-      content="A moving 2.5D terrain view of Bitcoin's UTXO realized price distribution."
+      content="The price at which every bitcoin last moved, drawn as a landscape you can move through, from 2018 to today."
     />
     <link rel="canonical" href="https://bitview.space/trail/" />
     <meta property="og:url" content="https://bitview.space/trail/" />
     <meta property="og:title" content="The Satoshi Trail · Bitview" />
-    <meta property="og:description" content="A moving 2.5D terrain view of Bitcoin's UTXO realized price distribution." />
+    <meta property="og:description" content="The price at which every bitcoin last moved, drawn as a landscape you can move through, from 2018 to today." />
     <!-- /page-info-head -->
     <meta name="color-scheme" content="light dark" />
     <meta name="theme-color" media="(prefers-color-scheme: light)" content="#edefe7" />
@@ -1733,8 +1733,8 @@
               <span class="menu-word" aria-hidden="true"></span>
               <select id="weight" aria-label="Count">
                 <option value="none">Every coin</option>
-                <option value="wakefulness" title="Coins of each age by their part in the economy at the time, from the share of their coin days already used">Awake coins</option>
-                <option value="mobility" title="Coins of each age by their part in the economy at the time, from how often they are spent">Mobile coins</option>
+                <option value="wakefulness" title="Coins of each age by their part in the economy at the time, judged by how many coins once that old have moved since">Awake coins</option>
+                <option value="mobility" title="Coins of each age by their part in the economy at the time, judged by how many coins that old are expected to move again">Mobile coins</option>
               </select>
             </label>
             <label class="selector">
@@ -1800,24 +1800,24 @@
       </section>
       <section id="through-time">
         <h2>Through time</h2>
-        <p>Behind the chosen day stand the weeks before it, back to 2018: in 3D they run into the distance, and in 2D they stand behind it, fainter. Drag the orange date to move through time.</p>
+        <p>The weeks before the chosen day stand behind it, back to 2018. In 3D they run into the distance; in 2D they are fainter. Drag the orange date to move through time.</p>
       </section>
       <section id="reading-it">
         <h2>Reading it</h2>
-        <p><span class="for-touch">Touch</span><span class="for-keys">Point at</span> the terrain to read a price and the share below it (for P&amp;L in profit, the share between it and the day’s price)<span class="for-touch">; a swipe that scrolls the page clears it</span>. <span class="for-touch">Hold, then drag,</span><span class="for-keys">Drag across it</span> to measure a range: how much sits inside it, and its share of the whole. <span class="for-touch">Tap</span><span class="for-keys">Click</span> again to clear it.</p>
+        <p><span class="for-touch">Touch</span><span class="for-keys">Point at</span> the terrain to read a price and the share of the total below it<span class="for-touch">; a swipe that scrolls the page clears it</span>. With Unrealized P&amp;L, it’s the share of all the profit, or of all the loss, between that price and the day’s. <span class="for-touch">Hold, then drag,</span><span class="for-keys">Drag across it</span> to measure a range: how much sits inside it, and its share of the whole. <span class="for-touch">Tap</span><span class="for-keys">Click</span> again to clear it.</p>
         <p class="for-keys">The arrow keys move the price (← →) and the day (↑ ↓).</p>
       </section>
       <section id="menus">
         <h2>The menus</h2>
         <p><b>Supply</b> counts bitcoin. <b>Capital</b> counts the dollars it last moved for. <b>Unrealized P&amp;L</b> counts what it would gain or lose if sold at the day’s price.</p>
-        <p><b>Amount</b> shows the day itself. A <b>change</b> shows how much rose or fell at each price over the past week, month, and so on up to four years.</p>
-        <p><b>Every coin</b> counts each coin once. <b>Awake coins</b> and <b>mobile coins</b> weigh coins of each age by how much they take part in the economy at the time: awake from the share of their coin days already used, mobile from how often they are spent.</p>
-        <p>The last menu narrows it to short- or long-term holders or to one age, or shows them together on the chosen day.</p>
+        <p><b>Amount</b> shows the day itself. A <b>change</b> shows how much the amount at each price rose or fell over the past week, month, and so on up to four years.</p>
+        <p><b>Every coin</b> counts each coin once. <b>Awake coins</b> and <b>mobile coins</b> count coins of each age by how much they take part in the economy at the time. Awake looks back: of the coins that were once that old, how many have moved since. Mobile looks ahead: of the coins that old, how many are expected to move again.</p>
+        <p>The last menu shows only coins that moved in the last 150 days (short-term holders), only the others (long-term holders), or only one age. It can also show both groups, or every age, together on the chosen day.</p>
       </section>
       <section id="how-its-computed">
         <h2>How it’s computed</h2>
         <p>Bitview reads every unspent coin from the chain, with the price when it last moved, and adds them up in steps of $1,000. A coin is in profit when that price is at or below the day’s price.</p>
-        <p>The in profit, in loss and total figures are exact for the chosen day. A touch or a range reads the $1,000 steps.</p>
+        <p>The in profit, in loss and total figures are exact for the chosen day. What you read by touch, or over a range, is counted in the $1,000 steps.</p>
         <p>Heights are compressed so small amounts stay visible. The scale beside the terrain gives the true amounts, and colour runs from little to the day’s most.</p>
       </section>
     </article>

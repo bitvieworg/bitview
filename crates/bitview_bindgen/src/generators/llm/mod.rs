@@ -247,7 +247,7 @@ fn pretty(value: &Value) -> io::Result<String> {
 fn render_limits(limits: &[(String, u64)], stability: &str) -> String {
     let mut output = format!(
         "## Limits and stability\n\n\
-Caps a request is refused over, at their defaults (a server serves its own in `x-limits` of [/openapi.json]({BASE_URL}/openapi.json)):\n\n"
+A request over one of these caps is refused. These are the defaults; each server lists its own in `x-limits` of [/openapi.json]({BASE_URL}/openapi.json):\n\n"
     );
     for (key, cap) in limits {
         writeln!(output, "- `{key}`: {cap}").unwrap();

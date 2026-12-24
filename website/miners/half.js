@@ -56,12 +56,12 @@ export function half() {
     const named = frame.pools.filter((p) => p.slug !== "unknown"), reached = reach(named, frame.total), lead = reached?.count ?? 0, unknown = frame.pools.find((p) => p.slug === "unknown");
     say.replaceChildren(...verdict(reached, named).flatMap((s, i) => (i ? [" ", el("span", {}, s)] : [el("span", {}, s)])));
     const first = named.slice(0, lead);
-    told.replaceChildren(...(reached ? [lead <= 4 ? el("b", {}, list.format(first.map((p) => p.name))) : `The ${grouped(lead)} largest pools`, ` found ${pct(reached.sum / frame.total)} of ${during(frame)}.`] : [`The pools found these of ${during(frame)}.`]));
+    told.replaceChildren(...(reached ? [lead <= 4 ? el("b", {}, list.format(first.map((p) => p.name))) : `The ${grouped(lead)} largest pools`, ` found ${pct(reached.sum / frame.total, 1)} of ${during(frame)}.`] : [`The pools found these of ${during(frame)}.`]));
     const { whole, slim, rest } = split(next), thin = whole.length;
     figure.replaceChildren(el("ol", {}, whole.map((p, i) => el("li", { className: `band ${tint(p.slug)}${i < lead ? " on" : ""}`, "data-slug": p.slug, style: { "--share": p.share } },
-        el("a", { href: poolHref(p.slug), ariaLabel: `${p.name}: ${plural(p.blocks, "block")}, ${pct(p.share, 1)}` }, logo(p.slug, p.name, i < lead ? "tint" : "dark"), el("b", {}, p.name), el("i", { className: "open" }), el("strong", {}, pct(p.share))))),
-      slim.length ? el("li", { className: "slices", style: { "--share": rest } }, slim.map((p, i) => el("i", { className: `${tint(p.slug)}${thin + i < lead ? " on" : ""}`, "data-slug": p.slug, style: { "--share": p.share } })), rest >= LABEL ? el("a", { href: "#all" }, el("b", {}, plural(slim.length, whole.length ? "other" : "pool")), el("strong", {}, pct(rest))) : null) : null,
-      unknown ? el("li", { className: "band none", style: { "--share": unknown.share } }, unknown.share >= LABEL ? el("span", {}, el("b", {}, "No known pool"), el("strong", {}, pct(unknown.share))) : null) : null));
+        el("a", { href: poolHref(p.slug), ariaLabel: `${p.name}: ${plural(p.blocks, "block")}, ${pct(p.share, 1)}` }, logo(p.slug, p.name, i < lead ? "tint" : "dark"), el("b", {}, p.name), el("i", { className: "open" }), el("strong", {}, pct(p.share, 1))))),
+      slim.length ? el("li", { className: "slices", style: { "--share": rest } }, slim.map((p, i) => el("i", { className: `${tint(p.slug)}${thin + i < lead ? " on" : ""}`, "data-slug": p.slug, style: { "--share": p.share } })), rest >= LABEL ? el("a", { href: "#all" }, el("b", {}, plural(slim.length, whole.length ? "other" : "pool")), el("strong", {}, pct(rest, 1))) : null) : null,
+      unknown ? el("li", { className: "band none", style: { "--share": unknown.share } }, unknown.share >= LABEL ? el("span", {}, el("b", {}, "No known pool"), el("strong", {}, pct(unknown.share, 1))) : null) : null));
     // (Every period's line lies in one place, the asked one's shown: nothing under it moves.)
     others.replaceChildren(...frames.map(small));
   }

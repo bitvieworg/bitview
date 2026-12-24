@@ -53,10 +53,10 @@ export const POOLS = {
     began: { place: "vegas", says: "Its company gave its head office in Las Vegas when the pool began, in 2021.", source: "https://ir.mara.com/sec-filings/all-sec-filings/content/0001493152-21-006139/form10-k.htm", date: "2026-12-22" },
   },
   luxor: {
-    office: { says: "Gives an office in Bellevue, Washington, and doesn’t say it is based there.", source: "https://luxor.tech/about", date: "2026-12-22" },
+    office: { says: "Lists an office in Bellevue, Washington, without calling it the head office.", source: "https://luxor.tech/about", date: "2026-12-22" },
   },
   ocean: {
-    office: { says: "Its terms give an office in Cheyenne, Wyoming, and don’t say it is based there.", source: "https://ocean.xyz/docs/terms", date: "2026-12-22" },
+    office: { says: "Its terms list an office in Cheyenne, Wyoming, without calling it the head office.", source: "https://ocean.xyz/docs/terms", date: "2026-12-22" },
   },
   braiinspool: {
     office: { place: "prague", says: "Says its headquarters are in Prague.", source: "https://braiins.com/jobs", date: "2026-12-22" },

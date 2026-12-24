@@ -14,11 +14,11 @@
     <!-- (What the server writes for each address, the page's and each section's, from page-info.json.gz, which scripts/home.mjs writes from these and the page's headings.) -->
     <!-- page-info-head -->
     <title>Developers · Bitview</title>
-    <meta name="description" content="An explorer API on mempool.space's paths, the chain's own price, the UTXO set, silent payments, every series and an MCP, computed from the blocks. Free, no key." />
+    <meta name="description" content="Bitcoin data over a free API, with no key: blocks, transactions and addresses on mempool.space's paths, a price read from the chain, the UTXO set, silent payments, every series, and an MCP server." />
     <link rel="canonical" href="https://bitview.space/dev/" />
     <meta property="og:url" content="https://bitview.space/dev/" />
     <meta property="og:title" content="Developers · Bitview" />
-    <meta property="og:description" content="An explorer API on mempool.space's paths, the chain's own price, the UTXO set, silent payments, every series and an MCP, computed from the blocks. Free, no key." />
+    <meta property="og:description" content="Bitcoin data over a free API, with no key: blocks, transactions and addresses on mempool.space's paths, a price read from the chain, the UTXO set, silent payments, every series, and an MCP server." />
     <!-- /page-info-head -->
     <meta name="color-scheme" content="light dark" />
     <meta name="theme-color" content="#ffffff" media="(prefers-color-scheme: light)" />
@@ -839,7 +839,7 @@
       <section class="part" id="explorer">
         <div class="text">
           <h2>An explorer API on mempool.space's paths</h2>
-          <p>Blocks, transactions, addresses, the mempool, fees, mining pools and block audits, on mempool.space's REST paths. Change the host and call it: under <code>/api/block</code>, <code>/api/tx</code> and <code>/api/address</code> the answers carry the same fields and values as theirs, checked side by side on sampled calls. The other paths are theirs too, their values not yet compared.</p>
+          <p>Blocks, transactions, addresses, the mempool, fees, mining pools and block audits, on mempool.space's REST paths. Change the host and call it: under <code>/api/block</code>, <code>/api/tx</code> and <code>/api/address</code> the answers carry the same fields and values as theirs, checked side by side on sampled calls. The other paths are the same as theirs too, but their values haven't been compared yet.</p>
         </div>
         <div class="object">
           <div class="swap">
@@ -853,7 +853,7 @@
       <section class="part" id="series">
         <div class="text">
           <h2 data-say><span data-count>Over 34,000</span> series, from 2009 to this block</h2>
-          <p>Prices, supply, holders, fees and mining, each by day, by block and coarser steps. The lines below are some of them, each stretched to its own range, so they share no axis; like shapes stack darker.</p>
+          <p>Prices, supply, holders, fees and mining, each by block, by day and over longer periods. The lines below are some of them. Each is stretched to fill the height, so they share no axis, and lines of the same shape add up to a darker one.</p>
         </div>
         <div class="object">
           <p class="lead" aria-live="polite"></p>
@@ -1056,7 +1056,7 @@
         const reported = done.filter((g) => g.server != null);
         const server = total(reported.map((g) => /** @type {number} */ (g.server)));
         const answered = done.length === rows.length ? `all ${rows.length}` : `${reported.length} of ${rows.length}`;
-        $(".moment-note").innerHTML = `<span>Bars: when each call ran, over ${duration(span)};</span> <span>the server's work, ${answered} summed, ${duration(server)}.</span>${tip ? ` <span>The ${waits.length} calls naming block ${grouped.format(tip)}</span> <span>wait for the first to return it.</span>` : ""}`;
+        $(".moment-note").innerHTML = `<span>The bars show when each call ran, over ${duration(span)}.</span> <span>The server's own work took ${duration(server)} for ${answered}.</span>${tip ? ` <span>The ${waits.length} calls naming block ${grouped.format(tip)}</span> <span>wait for the first to return it.</span>` : ""}`;
       }
       const ready = moment();
 

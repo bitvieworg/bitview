@@ -29,10 +29,10 @@ function table(/** @type {Map<string, string>} */ names) {
       const shown = pools.filter((p, i) => i < 10 || p === up || p === down), small = pools.filter((p) => !shown.includes(p)), sum = (/** @type {"n" | "p" | "by"} */ key) => small.reduce((s, p) => s + p[key], 0);
       const cells = (/** @type {Node} */ mark, /** @type {string} */ words, /** @type {number} */ n, /** @type {number} */ p, /** @type {number} */ by) => [mark, el("b", { className: "go" }, words), el("small", {}, plural(n, "block")), el("strong", {}, n ? pct(p, 1) : "0%"),
         el("span", { className: `by ${Math.abs(by) < 0.0005 ? "" : "moved"}` }, Math.abs(by) < 0.0005 ? "same" : `${by > 0 ? "+" : "−"}${(Math.abs(by) * 100).toFixed(1)}`)];
-      say.textContent = `${name(up.slug)} gained most this week. ${name(down.slug)} lost most.`;
+      say.textContent = real.length ? `${name(up.slug)} gained most this week. ${name(down.slug)} lost most.` : "No pool's share moved by more than luck this week.";
       rows.replaceChildren(...shown.map((p) => el("li", { className: tint(p.slug) }, el("a", { href: poolHref(p.slug) }, el("span", { className: "n", ariaHidden: "true" }, String(pools.indexOf(p) + 1)), ...cells(logo(p.slug, name(p.slug), "dark"), name(p.slug), p.n, p.p, p.by)))),
-        ...(small.length ? [el("li", { className: "rest" }, el("a", { href: "#all" }, ...cells(el("span", { className: "logo" }), plural(small.length, "other"), sum("n"), sum("p"), sum("by"))))] : []));
-      told.textContent = real.length ? `Luck alone moves every pool a little from one week to the next. ${new Intl.ListFormat("en-GB").format(real.map((p) => name(p.slug)))} moved by more than that.` : "Luck alone moves every pool about this much from one week to the next. None of these changes stands out from it.";
+        ...(small.length ? [el("li", { className: "rest" }, el("a", { href: "#all" }, ...cells(el("span", { className: "logo" }), plural(small.filter((p) => p.n).length, "other"), sum("n"), sum("p"), sum("by"))))] : []));
+      told.textContent = real.length ? `Luck alone moves every pool a little from one week to the next. ${new Intl.ListFormat("en-GB").format(real.map((p) => name(p.slug)))} moved by more than that.` : "Finding a block is partly luck, so every pool's share moves a little from one week to the next.";
     } };
 }
 
@@ -89,8 +89,8 @@ async function ocean() {
   // (A day with no share is a gap in the line, not a 0.)
   const values = /** @type {(number | null)[]} */ (read.data).map((v) => (v === null ? null : v / 100)), known = /** @type {number[]} */ (values.filter((v) => v !== null)), host = el("div", {});
   lineChart(host, { start: read.start, series: [{ name: "OCEAN's share of each 30 days", tone: "shared", values }], max: Math.max(0.05, Math.ceil(Math.max(...known) * 50) / 50), format: share, area: true, height: 220 });
-  return [el("h2", {}, `At OCEAN, miners can choose for themselves. It found ${pct(/** @type {number} */ (known.at(-1)), 1)} of the month's blocks.`), el("div", { className: "panel card edge" }, host),
-    el("p", { className: "sub" }, `Whether a miner did choose isn't written in the block. Another way to do it, called Stratum V2, has marked ${plural(sv2, "block")} so far.`)];
+  return [el("h2", {}, `At OCEAN, miners can choose the transactions themselves. It found ${pct(/** @type {number} */ (known.at(-1)), 1)} of the month's blocks.`), el("div", { className: "panel card edge" }, host),
+    el("p", { className: "sub" }, `The chain doesn't show which miners do. Stratum V2, a newer way for pools and miners to talk, lets them choose too: ${plural(sv2, "block")} so far ${sv2 === 1 ? "carries" : "carry"} its mark.`)];
 }
 
 /**

@@ -578,8 +578,8 @@
         <ul>
           <li><b>A Mac or a Linux machine.</b> The commands are the same on both. The times on this page were measured on Macs.</li>
           <li><b>Bitcoin Core</b>, synced, on mainnet, with <code>server=1</code> in <code>bitcoin.conf</code> and its <code>blk*.dat</code> files complete from the first block: not pruned. Bitview reads those files itself, so they must be on this machine. On Linux, run <code>bitviewd</code> as the user Bitcoin Core runs as: Core keeps its files closed to others.</li>
-          <li><b>Room on disk:</b> <span id="room">…</span> for Bitview, what the server showing you this page holds today, and <span id="work">…</span> more for its work files the first time, beside Bitcoin Core’s own <span id="core">blocks</span>, and room for both to grow.</li>
-          <li><b>16 GB of memory</b> recommended for the first sync.</li>
+          <li><b>Room on disk:</b> <span id="room">…</span> for Bitview, which is what the server showing you this page holds today, and <span id="work">…</span> more for its work files during the first sync. That comes on top of Bitcoin Core’s own <span id="core">blocks</span>, and both keep growing.</li>
+          <li><b>16 GB of memory</b> at least, for the first sync.</li>
           <li><b>Rust</b>, from <a href="https://rustup.rs">rustup.rs</a>. The first command updates it, then builds the latest release tuned to this machine’s processor. On Linux, install a C compiler and Git first: on Debian or Ubuntu, <code class="wraps">sudo apt install <span>build-essential</span> git</code>.</li>
         </ul>
       </section>
@@ -599,7 +599,7 @@
         <h2>What you get once it runs</h2>
         <div>
           <p>Everything this site has, at <a href="http://localhost:3110">localhost:3110</a>: the charts, the apps and the API, read from your own node. An AI app connects to <code>localhost:3110/mcp</code>.</p>
-          <p>That address answers from the start: it says what Bitview is waiting for or doing. In a first sync that runs without a stop, it also shows how far it is and how long is left. Once the data is ready, it becomes the site. The terminal says the same, and so does a log file a day in <code>~/.bitview/logs/</code>, each kept a week. From then on the server says how far it is; here is what the one showing you this page answers right now:</p>
+          <p>That address answers from the start: it says what Bitview is waiting for or doing. In a first sync that runs without a stop, it also shows how far it is and how long is left. Once the data is ready, it becomes the site. The terminal says the same, and so does the log in <code>~/.bitview/logs/</code>, a new file each day, kept for a week. You can also ask the server how far it is. This is what the one showing you this page answers right now:</p>
           <div class="term"><span class="p">$ </span>curl localhost:3110/api/server/sync
 <span id="sync">&nbsp;</span></div>
           <p>How to use the API, the clients and the MCP: <a href="/dev/">the developers’ page</a>.</p>
@@ -608,7 +608,7 @@
       <section id="when-it-goes-wrong">
         <h2>When it goes wrong</h2>
         <div>
-          <p>All but the last show at <a href="http://localhost:3110">localhost:3110</a>, in the terminal and in the log, in these words, with “…” for what varies. Bitview waits: every five seconds it reads its settings and Bitcoin Core’s again and looks again, so it goes on by itself once it’s put right. With an <code>rpcport</code> of your own, the log begins once Bitcoin Core has answered.</p>
+          <p>These are the messages you may see at <a href="http://localhost:3110">localhost:3110</a>, in the terminal and in the log, with “…” for what varies. For all but the last, Bitview waits: every five seconds it reads its settings and Bitcoin Core’s again, so it goes on by itself once the problem is fixed. If you set an <code>rpcport</code> of your own, the log starts only once Bitcoin Core has answered.</p>
           <dl class="cases">
             <dt>Bitcoin Core isn’t answering</dt>
             <dd><code class="said">Waiting for Bitcoin Core: nothing answers at localhost:8332. Start it with "Enable RPC server" turned on in its app's options, or with server=1 in bitcoin.conf; if it runs elsewhere, set rpcconnect and rpcport</code><p>If Bitcoin Core was given a port on its command line, set Bitview’s <code>rpcport</code> to the same. One in its <code>bitcoin.conf</code> is found.</p></dd>

@@ -115,7 +115,7 @@ async function notes(breakdown) {
     })).then((rule) => say("rule", rule)),
     served("Bare multisig's bitcoin", atBlock("p2ms_supply", breakdown.height).then((held) => {
       if (typeof held !== "number") throw new Error(`p2ms_supply at block ${breakdown.height} is ${held}`);
-      return `Its ${coins(held)} are in the whole, and in no kind, year or balance.`;
+      return `Its ${coins(held)} are counted in the total only.`;
     })).then((multisig) => say("multisig", multisig)),
   ]);
 }

@@ -200,9 +200,9 @@ export function words(/** @type {Omit<Board, "day">} */ { rows, unranked }) {
   const matched = rows.filter((r) => r.role === "average").reduce((a, b) => (Math.abs(b.beta - line.beta) < Math.abs(a.beta - line.beta) ? b : a));
   const closer = rows.filter((r) => !ranks(r) && r.score < line.score).length, first = (/** @type {string} */ said) => said[0].toUpperCase() + said.slice(1);
   /** @type {[string, string][]} */ const limits = [], from = NUMBERS.from;
-  if (near) limits.push([near === 1 ? "One line is too close to call." : `${SMALL[near] ?? near} lines are too close to call.`, `Shuffle the days, ${BLOCK} in a row at a time, and a lead that small comes up by luck more than one time in ${WHOLE.format(1 / CHANCE)}. The list marks them.`]);
+  if (near) limits.push([near === 1 ? "One line is too close to call." : `${SMALL[near] ?? near} lines are too close to call.`, `When the days are shuffled, in stretches of ${BLOCK}, luck alone gives the first line as big a lead over them more than one time in ${WHOLE.format(1 / CHANCE)}. How far the two lines swing apart matters too, so a line can be too close to call while one above it isn't. The list marks them.`]);
   if (others.length) limits.push(["Other lines led for years.", others.map(({ when, top }) => `${first(when)} the closest was ${inSentence(top)}.`).join(" ")]);
-  if (matched.score < line.score) limits.push(["Part of the lead is following.", `A line that moves with the price stays near it. Bitcoin's own ${bareName(matched)} moves with it about as much and stayed closer still: ${SCORE.said(matched)} away on average, against ${SCORE.said(line)}.`]);
+  if (matched.score < line.score) limits.push(["Part of its lead comes from following the price.", `A line that moves with the price stays near it. Bitcoin's own ${bareName(matched)} moves with it about as much and stayed closer still: ${SCORE.said(matched)} away on average, against ${SCORE.said(line)}.`]);
   limits.push(["The price doesn't split evenly around it.", `${first(least.when)} Bitcoin closed above it on ${percent(least.above)} of days.`]);
   return {
     years, limits,
@@ -210,11 +210,11 @@ export function words(/** @type {Omit<Board, "day">} */ { rows, unranked }) {
     lede: `Take each year alone and ${led ? "another line often" : "another line always"} stayed closer. This is the orange line's place among the ${them.length} lines compared here, year by year.`,
     note: `${years.at(-1)?.year} is counted to ${dated(TO)}.`,
     method: /** @type {[string, string][]} */ ([
-      ["The distance.", `Each day since ${from}, Bitcoin's closing price is set against where the line stood the evening before. Half the line counts as far as twice the line. The line with the smallest average distance comes first.`],
+      ["The distance.", `Each day since ${from}, Bitcoin's closing price is set against where the line stood the evening before. A price at half the line counts as being as far away as one at twice the line. The line with the smallest average distance comes first.`],
       ["The days.", `The order is counted to ${dated(TO)}. Prices, and how far Bitcoin is from them, are today's.`],
-      ["The lines let in.", `What all coins cost, or those of holders grouped by how they behave, or coins ${LONG} days old or more; published models of the price; and averages of the price over a year or longer.`],
+      ["Which lines are ranked.", `What all coins cost, or those of holders grouped by how they behave, or coins ${LONG} days old or more; published models of the price; and averages of the price over a year or longer.`],
       ["The lines left out.", `Shorter averages and younger coins follow the price so quickly that they always sit near it: ${closer} of them stayed closer than the first line here. A model's upper and lower bands are out too${unranked.length ? `, and ${unranked.length} lines of very old coins with days missing` : ""}.`],
-      ["What came first.", "These rules were set after the results had been seen. Some of the published models were fitted by their authors on these same years."],
+      ["When the rules were set.", "They were set after the results had been seen. Some of the published models were fitted by their authors on these same years."],
       ["What it doesn't say.", "The order describes the past. It says nothing about where the price goes next, and none of it is advice to buy or sell."],
     ]),
   };

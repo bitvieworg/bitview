@@ -14,11 +14,11 @@
     <!-- (What the server writes for each address, the page's and each section's, from page-info.json.gz, which scripts/home.mjs writes from these and the page's headings.) -->
     <!-- page-info-head -->
     <title>Oracle · Bitview</title>
-    <meta name="description" content="Bitcoin's price, read from the chain alone: no exchange, no feed. Block by block, with the evidence it was read from, and how it works, simply." />
+    <meta name="description" content="Bitcoin's price, read from the chain alone, without an exchange or a price feed. See it block by block, with the payments it was read from, and learn how it works." />
     <link rel="canonical" href="https://bitview.space/oracle/" />
     <meta property="og:url" content="https://bitview.space/oracle/" />
     <meta property="og:title" content="Oracle · Bitview" />
-    <meta property="og:description" content="Bitcoin's price, read from the chain alone: no exchange, no feed. Block by block, with the evidence it was read from, and how it works, simply." />
+    <meta property="og:description" content="Bitcoin's price, read from the chain alone, without an exchange or a price feed. See it block by block, with the payments it was read from, and learn how it works." />
     <!-- /page-info-head -->
     <meta name="color-scheme" content="light dark" />
     <meta name="theme-color" media="(prefers-color-scheme: light)" content="#f3f2ec" />
@@ -1386,8 +1386,8 @@
       <section class="chapter" aria-labelledby="fingerprint">
         <header><span class="n">01</span><h2 id="fingerprint">Round dollars leave a fingerprint</h2></header>
         <div>
-          <p>People pay <b>$10</b>, <b>$20</b>, <b>$100</b>, rarely $13.70. In sats, those round amounts sit at the same distances from one another whatever the price: a fingerprint of 19 teeth, from $1 to $10,000.</p>
-          <p>Below are the payments it counted at a block, by amount: now, or any block of the week. Drag the fingerprint across them: where its teeth all land on spikes, that's the price. Elsewhere it fits in part at best, most at double or half the price, where $50 payments pass for $100 ones.</p>
+          <p>People pay <b>$10</b>, <b>$20</b>, <b>$100</b>, rarely $13.70. In sats, those round amounts keep the same proportions to one another whatever the price: a fingerprint of 19 teeth, from $1 to $10,000.</p>
+          <p>Below are the payments it counted at a block, by amount: now, or any block of the week. Drag the fingerprint across them: where its teeth all land on spikes, that's the price. Anywhere else it fits only in part. The closest wrong fits are at double the price, where $50 payments pass for $100 ones, and at half, where $100 payments pass for $50 ones.</p>
           <div class="instrument">
             <div class="blocks">
               <p class="which" id="which">Now</p>
@@ -1417,7 +1417,7 @@
             </dl>
           </div>
           <ul class="caption key">
-            <li><i class="counted" aria-hidden="true"></i>The payments it counted at that block, by amount in sats, smallest on the left: the block's and the 11 before it, the newest weighing most (now: the mempool's, as the next block).</li>
+            <li><i class="counted" aria-hidden="true"></i>The payments it counted at that block, by amount in sats, smallest on the left. They come from the block and the 11 before it, and the newest weighs most. For “now”, the mempool stands in as the next block.</li>
             <li><i class="lit" aria-hidden="true"></i>The counts under the fingerprint's teeth.</li>
             <li><i class="window" aria-hidden="true"></i>At the bottom, how well the fingerprint fits wherever it's held; shaded, the only part the oracle looks at.</li>
           </ul>
@@ -1427,7 +1427,7 @@
       <section class="chapter" aria-labelledby="every-block">
         <header><span class="n">02</span><h2 id="every-block">Again, every block</h2></header>
         <div>
-          <p>Each new block, it counts again: its payments and those of the 11 before, the newest weighing most.</p>
+          <p>With each new block it counts again, over that block's payments and those of the 11 before it. The newest weighs most.</p>
           <ol class="weights" id="weights" aria-label="Each of the last 12 blocks' weight, newest first"></ol>
           <div class="weights-axis" aria-hidden="true"><span id="newest">newest block</span><span id="oldest">12th</span></div>
           <p>And it looks only near its last answer, never more than about <b>16% higher</b> or <b>13% lower</b>, so never as far as the echoes at double or half the price. One odd block can't throw it far; the line moves a block at a time.</p>
@@ -1468,7 +1468,7 @@
     </main>
 
     <footer class="shell">
-      <p>Read live from this server: <a href="/api/oracle/price">its price</a>, its blocks' payments and its mempool's, by <a href="https://crates.io/crates/bitview_oracle">bitview_oracle</a>. Inspired by <a href="https://utxo.live/oracle/">UTXOracle</a>.</p>
+      <p><a href="/api/oracle/price">The price</a> and the payments, from the blocks and the mempool, are read live from this server, which runs <a href="https://crates.io/crates/bitview_oracle">bitview_oracle</a>. Inspired by <a href="https://utxo.live/oracle/">UTXOracle</a>.</p>
     </footer>
 
     <script type="module">

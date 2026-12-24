@@ -620,7 +620,7 @@
       "date": "2026-11-30"
     },
     "filtering": {
-      "value": "Yes: its default template includes only transactions and reasonably small data.",
+      "value": "Yes: it says its default template “includes only transactions and reasonably small data”, so large data written into transactions is left out.",
       "source": "https://ocean.xyz/docs/templateselection",
       "date": "2026-11-30"
     },
