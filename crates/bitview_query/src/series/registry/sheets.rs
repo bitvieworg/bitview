@@ -161,7 +161,7 @@ fn own_words(series: &Series) -> impl Iterator<Item = Word> {
         Statistic::Average => (0, Cow::from("average")),
         Statistic::Median => (1, "median".into()),
         Statistic::Lowest => (2, "lowest".into()),
-        Statistic::Percentile(percent) => (2 + u32::from(percent), format!("{percent}% are lower").into()),
+        Statistic::Percentile(percent) => (2 + u32::from(percent), format!("{percent}% at or below").into()),
         Statistic::Highest => (u32::MAX, "highest".into()),
         // (Said by the field's own `choice`.)
         Statistic::Change | Statistic::Said(_) => return None,

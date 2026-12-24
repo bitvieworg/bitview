@@ -74,6 +74,7 @@ pub struct Vecs<M: StorageMode = Rw> {
     /// 80,000 cost units.
     #[traversable(lead = "Signature checks: how much signature checking blocks ask of nodes.")]
     sigop_cost: PerBlockCumulativeRolling<SigOps, M>,
+    #[traversable(lead = "How full blocks are: each block measured against the weight limit.")]
     fullness: Fullness,
     #[traversable(sheet = Mining, group = First)]
     pub difficulty: DifficultyVecs,

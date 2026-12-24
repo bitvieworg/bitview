@@ -1,5 +1,6 @@
 use std::{
     any::TypeId,
+    borrow::Cow,
     collections::{BTreeMap, BTreeSet, btree_map::Entry},
     fmt::Display,
     iter,
@@ -104,7 +105,7 @@ pub enum Window {
 
 /// Which figure of its window's blocks each of a series' values is, where it is one block's, an
 /// average or a change, not what they make together (a sum, a share, a ratio of sums).
-#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+#[derive(Clone, Copy, Debug, PartialEq, Eq, PartialOrd, Ord)]
 pub enum Statistic {
     Lowest,
     Highest,
@@ -116,6 +117,23 @@ pub enum Statistic {
     Change,
     /// Another, in words that a unit can end with (`"The lowest"`); its description says it whole.
     Said(&'static str),
+}
+
+impl Statistic {
+    /// What a description says after what each block has, which alone reads as a total; `None` where its lead says it.
+    fn sentence(self) -> Option<Cow<'static, str>> {
+        Some(match self {
+            Self::Lowest => "The lowest of any block.".into(),
+            Self::Highest => "The highest of any block.".into(),
+            Self::Median => "The median: half the blocks were at or below it.".into(),
+            Self::Percentile(percent) => {
+                format!("The {percent}th percentile: {percent}% of the blocks were at or below it.").into()
+            }
+            // (Not "per block": the search would hold "per", and "fee per transaction in sats" find a block's fees.)
+            Self::Average => "The average for a block.".into(),
+            Self::Change | Self::Said(_) => return None,
+        })
+    }
 }
 
 /// A piece of a series' metadata, from a field on its path: a piece of its description, how its
@@ -234,15 +252,19 @@ fn starts_block(text: &str) -> bool {
 }
 
 /// A series' description, Markdown, from its path's fragments: the leads, one paragraph, from the
-/// series' own to the widest (what its number is, then whose: a measure's words before its
-/// cohort's), then the details, in the path's order; see [`sentences`].
+/// series' own to the widest (what its number is, which figure of its blocks, then whose: a measure's
+/// words before its cohort's), then the details, in the path's order; see [`sentences`].
 /// Fragments of one paragraph each run on in one; one of several, or one that's a block (a list,
 /// a heading, a fenced block), stands apart, a blank line around it.
-pub fn describe(fragments: &[Fragment]) -> String {
-    let leads: Vec<String> = sentences(fragments)
+pub fn describe(fragments: &[Fragment], statistic: Option<Statistic>) -> String {
+    let mut leads: Vec<String> = sentences(fragments)
         .iter()
         .map(|sentence| sentence.iter().filter_map(|part| part.lead()).collect::<Vec<_>>().join(" "))
         .collect();
+    if let (Some(lead), Some(sentence)) = (leads.last_mut(), statistic.and_then(Statistic::sentence)) {
+        lead.push(' ');
+        lead.push_str(&sentence);
+    }
     let details = fragments.iter().filter_map(|fragment| match fragment {
         Fragment::Detail(text) | Fragment::Also(text) => Some(*text),
         _ => None,

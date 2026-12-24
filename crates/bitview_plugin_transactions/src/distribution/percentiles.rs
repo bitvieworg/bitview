@@ -46,19 +46,19 @@ where
     K: Kind,
 {
     #[traversable(lead = K::LEADS.p10)]
-    #[traversable(choice = "10% are lower")]
+    #[traversable(choice = "10% at or below")]
     pub p10: Percentile<T, M>,
     #[traversable(lead = K::LEADS.p25)]
-    #[traversable(choice = "25% are lower")]
+    #[traversable(choice = "25% at or below")]
     pub p25: Percentile<T, M>,
     #[traversable(lead = K::LEADS.median)]
     #[traversable(choice = "median")]
     pub median: Percentile<T, M>,
     #[traversable(lead = K::LEADS.p75)]
-    #[traversable(choice = "75% are lower")]
+    #[traversable(choice = "75% at or below")]
     pub p75: Percentile<T, M>,
     #[traversable(lead = K::LEADS.p90)]
-    #[traversable(choice = "90% are lower")]
+    #[traversable(choice = "90% at or below")]
     pub p90: Percentile<T, M>,
     /// The values of the day, week, month and year open at the tip.
     open: M::WriteOnly<[Open<Tally<T, K>>; 4]>,

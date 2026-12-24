@@ -248,8 +248,10 @@ impl<'a> SeriesRegistry<'a> {
             }
             // Equal texts share one string.
             let description = interned_descriptions
-                .entry(fragments)
-                .or_insert_with_key(|fragments| Arc::from(bitview_traversable::describe(fragments)))
+                .entry((fragments, statistic))
+                .or_insert_with_key(|(fragments, statistic)| {
+                    Arc::from(bitview_traversable::describe(fragments, *statistic))
+                })
                 .clone();
             descriptions.insert(series, description);
         }

@@ -85,7 +85,7 @@ pub struct PoolFees {
     pub total: Amount,
     /// Average transaction fees of the pool's blocks over a trailing window: the fees of its
     /// blocks in the window divided by their number; null when it mined none.
-    #[traversable(lead = "A pool's fees per block: the transaction fees in a mining pool's blocks, on average per block.")]
+    #[traversable(lead = "A pool's fees per block: the transaction fees in a mining pool's blocks.")]
     #[traversable(statistic = Average)]
     #[traversable(choice = "fees")]
     pub avg: Windows<FeesAvg>,
