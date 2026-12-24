@@ -92,17 +92,18 @@ impl From<Written> for Source {
     }
 }
 
+/// A page as it's kept, exactly as long as its text: ten thousand of them are. Its body is its Markdown again, so it's
+/// written when asked for, in microseconds.
 struct Page {
-    head: String,
-    body: String,
-    markdown: Bytes,
+    head: Box<str>,
+    markdown: Box<str>,
     /// The page's validator and its twin's, made as the site loads.
     tags: [String; 2],
     /// Whether its `og:image` names its card made on demand.
     card: bool,
 }
 
-/// A folder's index with its slots found: a page is three slices of it around the page's two strings, and nothing is
+/// A folder's index with its slots found: a page is three slices of it around the page's head and body, and nothing is
 /// searched per request.
 struct Template {
     html: Bytes,
@@ -173,9 +174,10 @@ impl Listed<'_> {
     /// The bytes of a form.
     pub(crate) fn contents(&self, form: Form) -> Bytes {
         match form {
-            Form::Markdown => self.page.markdown.clone(),
+            Form::Markdown => Bytes::copy_from_slice(self.page.markdown.as_bytes()),
             Form::Html => {
-                written(&self.template.html, self.template.slots, self.page.head.as_bytes(), self.page.body.as_bytes())
+                let body = markdown(&self.page.markdown);
+                written(&self.template.html, self.template.slots, self.page.head.as_bytes(), body.as_bytes())
             }
         }
     }
@@ -465,8 +467,7 @@ impl Page {
         let written = [template_hash, "\0", &head, "\0", &body].concat();
         let tags = [hash(written.as_bytes()), hash(source.markdown.as_bytes())];
         Self {
-            head,
-            body,
+            head: head.into(),
             markdown: source.markdown.into(),
             tags,
             card: false,
