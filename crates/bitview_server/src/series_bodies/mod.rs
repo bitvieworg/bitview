@@ -1,11 +1,13 @@
 use std::{
     collections::BTreeMap,
     hash::{Hash, Hasher},
+    path::Path,
     sync::Arc,
     thread::available_parallelism,
 };
 
-use bitview_query::{Query, Series};
+use bitview_error::IoAt;
+use bitview_query::{Query, Result, Series};
 use bitview_api::{PageSize, SeriesInfo, SeriesListQuery};
 use bitview_primitives::TagHasher;
 use serde_json::to_vec;
@@ -36,10 +38,11 @@ pub struct SeriesBodies {
 }
 
 impl SeriesBodies {
-    pub fn new(query: &Query) -> Self {
+    /// `data_path` holds the catalog's bytes.
+    pub fn new(query: &Query, data_path: &Path) -> Result<Self> {
         let query_capacity = available_parallelism().map_or(1, |count| count.get());
-        let catalog = PreparedJson::new(query.series_catalog());
-        Self {
+        let catalog = PreparedJson::new(query.series_catalog()).on_disk(data_path).at(data_path)?;
+        Ok(Self {
             catalog,
             count: PreparedJson::new(query.series_count()),
             front: PreparedJson::new(query.registry().front()),
@@ -63,7 +66,7 @@ impl SeriesBodies {
             #[cfg(feature = "full-api")]
             ranking_query: Arc::new(Semaphore::new(1)),
             bodies: Arc::new(Semaphore::new(RawBodyPermit::BODY_UNITS)),
-        }
+        })
     }
 }
 

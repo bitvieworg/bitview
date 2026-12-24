@@ -1,5 +1,12 @@
+use std::{
+    fs::{File, remove_file},
+    io::{Result, Write},
+    path::Path,
+};
+
 use axum::body::Bytes;
 use bitview_primitives::tag_hash;
+use memmap2::Mmap;
 
 use crate::{
     answer::{Answer, Content, JSON},
@@ -20,6 +27,18 @@ impl PreparedJson {
     pub fn from_bytes(bytes: Bytes) -> Self {
         let tag = format!("c{:x}", tag_hash(&bytes)).into();
         Self { bytes, tag }
+    }
+
+    /// The same, its bytes in a file of `folder` in place of memory: for tens of MB that are rarely asked for, which the
+    /// system then keeps in its cache while there is room. The file has no name, so it goes with the process.
+    pub fn on_disk(self, folder: &Path) -> Result<Self> {
+        let path = folder.join("prepared.json");
+        let mut file = File::options().read(true).write(true).create(true).truncate(true).open(&path)?;
+        remove_file(&path)?;
+        file.write_all(&self.bytes)?;
+        // SAFETY: without a name no other process opens it, and this one writes it no more.
+        let bytes = Bytes::from_owner(unsafe { Mmap::map(&file)? });
+        Ok(Self { bytes, ..self })
     }
 
     pub fn answer(&self) -> Answer {

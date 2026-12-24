@@ -182,8 +182,9 @@ pub async fn app(query: &AsyncQuery, config: ServerConfig) -> Result<Router> {
     etag::initialize()?;
     let site_url = config.site_url();
 
+    let data_path = config.data_path.clone();
     let series_bodies = query
-        .run(|query| Ok(Arc::new(SeriesBodies::new(query))))
+        .run(move |query| SeriesBodies::new(query, &data_path).map(Arc::new))
         .await?;
     #[cfg(feature = "full-api")]
     let mining_pools_body = Arc::new(prepared_json::PreparedJson::new(
