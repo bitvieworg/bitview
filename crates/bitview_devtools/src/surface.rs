@@ -108,7 +108,7 @@ fn walk_disk(root: &Path, dir: &Path, out: &mut String) -> Result<()> {
         .collect::<std::io::Result<Vec<_>>>()?;
     entries.sort();
     for path in entries {
-        if is_db && matches!(path.file_name(), Some(name) if name == "data" || name == "regions") {
+        if is_db && matches!(path.file_name(), Some(name) if name == "data" || name == "regions" || name == "tails") {
             continue;
         }
         if path.is_dir() {

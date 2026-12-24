@@ -153,8 +153,9 @@ where
     }
     /// Rewrites the region from `at` and publishes the matching page table and length with it.
     /// Readers take the pages before the region, so they pair old bytes with the old layout or
-    /// new bytes with the new. The tail's rows are among the new bytes: it is emptied, and last, as
-    /// a stop before that leaves a tail whose mark no longer fits the pages.
+    /// new bytes with the new. The tail's rows are among the new bytes, so it is emptied, last.
+    /// The exit lock, held across all of this, keeps a stop from falling before that: the mark alone
+    /// can't tell an old tail from the right one once pages were cut and filled to the same count.
     fn publish(
         &mut self,
         at: usize,
