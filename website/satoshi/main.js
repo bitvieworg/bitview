@@ -48,13 +48,19 @@ document.addEventListener("click", async (e) => {
 });
 
 const today = readToday();
+/** The pictures under the first screen come as one nears them, and all of them once the film is in or the visitor goes down: a fast scroll on a slow line met empty places. */
+const under = new Promise((go) => { $("video").addEventListener("loadeddata", go, { once: true }); addEventListener("scroll", go, { once: true, passive: true }); });
+const bring = () => { for (const img of $("#parts").querySelectorAll("img")) img.loading = "eager"; };
 /** @type {Promise<void> | null} */ let checking = null; // one check at a time, so none ends after a later one
 const check = () => checking ??= (async () => {
   const before = known;
   const heard = await read(before);
   known = { ...heard, sure: heard.sure && clock(heard.at) - heard.at.time <= TODAY };
   tell();
-  if (known.last.height !== before?.last.height || known.list !== before.list || known.sure !== before.sure) parts($("#parts"), known, await today);
+  if (known.last.height !== before?.last.height || known.list !== before.list || known.sure !== before.sure) {
+    parts($("#parts"), known, await today);
+    under.then(bring);
+  }
 })().catch((error) => { console.error(error); if (!known) fate.textContent = UNSURE; }).finally(() => { checking = null; }); // (the next minute asks again)
 
 back($(".first"), (moment) => { now = moment; tell(); }).catch((error) => { now = { time: 0, count: ALL }; $(".far").hidden = true; tell(); throw error; }); // (without its days nothing moves: the desk, under the whole number)
