@@ -33,6 +33,13 @@ All notable changes to Bitview will be documented in this file.
   the saver it returns. `TxEntry::rbf` is gone.
 - `bitview_urpd`: `urpd_consumer` is the trait `UrpdConsumer`, given to `UrpdWalkConsumer::new`.
 - `bitview_compute`: `resolve_cohort_weight` is `cohort_weight`, and `collect_cohort_weights` takes no supplies.
+- `bitview_query`: `Output` is gone: `Query::format`, `format_bulk` and `format_raw` return the answer's bytes.
+- `bitview_vecs`: three shapes that did what a neighbour does are gone: `ValuePerBlockCumulative` (use
+  `ValuePerBlockCumulativeRolling`), `RollingTotals` and `SatsCents`. `LazyPerBlockWithDeltas` has no type parameters,
+  and `compute_cumulative_transformed` is `compute_from`.
+- `bitview_compute`: `compute_rolling_median_from_starts` is a function (was the trait `ComputeRollingMedianFromStarts`).
+- `bitview_rpc`: `MempoolObservation` holds the fields of `MempoolState`, which is gone, and `get_block_hashes_range`
+  takes `Height`s.
 - `bitview_primitives`: `Sats::_1` to `Sats::_100K_BTC`, `CostBasisByPercentile::NAN`, `Transaction::compute_fee`,
   `OutputType::is_not_addr`, `TxInIndex::is_unspent` and `FeeRate::round_to` are gone.
 - `bitview_query`: `AsyncQuery::build` and `SeriesRegistry::build` take the ids of earlier releases, to answer or to
@@ -192,6 +199,12 @@ All notable changes to Bitview will be documented in this file.
   a row for each power of ten, with the addresses in that band and those holding its lowest balance or more: how many,
   how much bitcoin, and what share of each. At block 981,000, 979,131 addresses held 1 BTC or more, 93.03% of what
   addresses hold. The series of the bands gave it only after adding up twelve of them.
+- `bitview`: `Extended { base, plugin }` is a composition and one more plugin, and `Extends` the one function that plugin
+  writes: what it computes from. A program with a plugin of its own no longer forwards the whole composition by hand.
+  `examples/custom_plugin` uses it, and says what a package outside the repository needs.
+- `bitview_catalog`: `TreeNode::for_each_leaf_at` visits every series with its place in the tree. `bitview_rpc`:
+  `ConnectArgs::read_flag` reads one command-line flag that says where the node is. `bitview_primitives`:
+  `UrpdAggregation` and `COST_BASIS_PRICE_DIGITS` are defined here, and `bitview_api` still exports both.
 - `GET /api/mempool-blocks/{index}` and its `/diff/{since}` say of each waiting transaction how much of its `value` goes
   back to an address it was spent from, `value_returned`: most likely change, or somebody paying themselves. Change sent
   to a fresh address can't be told apart and counts as sent. The field is left out while an output the transaction
