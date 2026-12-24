@@ -78,7 +78,7 @@ function drawList() {
     li.dataset.year = String(s.day.getUTCFullYear())
     const sent = s.sent === null ? "to itself" : says(s.sent, s)
     li.innerHTML = `<a href="/explorer/tx/${s.id}" aria-label="${dated(s.day)}, sent ${s.sent ? "at most " : ""}${sent}, fee ${says(s.fee, s)}"><span>${dated(s.day)}</span><span>${sent}</span><b>${says(s.fee, s)}</b></a>`
-    if (s === one && !loop) li.append(button(`Show all ${all.filter(s => s.loop).length} from this address`, () => { loop = true; drawMore() }))
+    if (s === one && !loop) li.append(button(`Show all ${all.filter(s => s.loop).length} from this sender`, () => { loop = true; drawMore() }))
     return li
   }))
   more.textContent = `Show all ${all.length}`
