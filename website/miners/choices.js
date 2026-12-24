@@ -2,7 +2,8 @@
 // What a pool decides about the blocks it makes, one question at a time: a bar a pool, largest pools first.
 import { poolNames } from "/assets/pools/names.js";
 import * as data from "./data.js";
-import { el, frameSwitch, grouped, logo, monthYear, pct, poolHref, tint } from "./kit.js";
+import { monthYear } from "/modules/bitview-charts/dates.js";
+import { el, frameSwitch, grouped, logo, pct, poolHref, tint } from "./kit.js";
 
 const RECENT = 2016;
 /** Version bit 4 meant nothing before BIP 110 was given it. */

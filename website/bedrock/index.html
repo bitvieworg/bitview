@@ -11,6 +11,7 @@
     <!-- /launch -->
     <!-- modules -->
     <link rel="modulepreload" fetchpriority="low" href="/bedrock/ground.js" />
+    <link rel="modulepreload" fetchpriority="low" href="/modules/bitview-charts/dates.js" />
     <link rel="modulepreload" fetchpriority="low" href="/modules/bitcoin-amount/index.js" />
     <link rel="modulepreload" fetchpriority="low" href="/studio/palette.js" />
     <link rel="modulepreload" fetchpriority="low" href="/modules/bitview-charts/timeline.js" />
@@ -2158,6 +2159,7 @@
 
     <script type="module">
       import { Ground, COLORS, OPEN, prepare } from "/bedrock/ground.js";
+      import * as dates from "/modules/bitview-charts/dates.js";
       import { usd as dollarsOf, share as percentOf } from "/modules/bitcoin-amount/index.js";
       // The top chart's grain made while the first reads are on their way, at the chart's own pixel density.
       prepare(devicePixelRatio || 1);
@@ -2197,10 +2199,9 @@
       };
 
       const DAY = 86400e3, EPOCH = Date.UTC(2009, 0, 1);
-      const MONTHS = ["Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct", "Nov", "Dec"];
       const dayOf = (/** @type {number} */ ms) => Math.round((ms - EPOCH) / DAY);
       const dateOf = (/** @type {number} */ day) => new Date(EPOCH + day * DAY);
-      const monthDay = (/** @type {number} */ day) => `${MONTHS[dateOf(day).getUTCMonth()]} ${dateOf(day).getUTCDate()}`, dated = (/** @type {number} */ day) => `${monthDay(day)}, ${dateOf(day).getUTCFullYear()}`;
+      const monthDay = (/** @type {number} */ day) => dates.monthDay(dateOf(day)), dated = (/** @type {number} */ day) => dates.dated(dateOf(day));
       /** A day as the page names it in short: "Dec 5" in the current year, "Dec 18, 2012" in any other. */
       const briefly = (/** @type {number} */ day) => (dateOf(day).getUTCFullYear() === new Date().getUTCFullYear() ? monthDay(day) : dated(day));
       const WHOLE = new Intl.NumberFormat("en-US", { maximumFractionDigits: 0 });
@@ -2216,7 +2217,7 @@
       const clamp = (/** @type {number} */ v, /** @type {number} */ lo, /** @type {number} */ hi) => Math.max(lo, Math.min(hi, v));
       const yearOf = (/** @type {number} */ day) => dateOf(day).getUTCFullYear();
       /** A day's month and year, as "October 2013". */
-      const monthOf = (/** @type {number} */ day) => `${LONG_MONTHS[dateOf(day).getUTCMonth()]} ${yearOf(day)}`;
+      const monthOf = (/** @type {number} */ day) => dates.monthYear(dateOf(day), true);
 
       const FLOORS = ["p95", "p98", "p99", "p99_5", "p99_9", "p99_99", "p99_999"];
       const LEVELS = ["p90", "p80", "p70", "p60", "median", "p40", "p30", "p20", "p10"];
@@ -3348,7 +3349,7 @@
           if (date.getUTCDate() !== 1) continue;
           const x = X(day);
           (g.fillStyle = ink(0.3)), g.fillRect(Math.round(x), base, 1, 5);
-          if (month % every === 0 && x - 16 >= free && x - 16 >= 0 && x + 22 < right) words(g, month ? MONTHS[month] : String(date.getUTCFullYear()), x, base + 15, { align: "center", ...(month ? {} : { weight: 700, color: ink() }) }), (free = x + 36);
+          if (month % every === 0 && x - 16 >= free && x - 16 >= 0 && x + 22 < right) words(g, month ? dates.monthName(date) : String(date.getUTCFullYear()), x, base + 15, { align: "center", ...(month ? {} : { weight: 700, color: ink() }) }), (free = x + 36);
         }
       };
 
@@ -3588,7 +3589,6 @@
       };
       const bearsOf = (/** @type {Days} */ d) => bottomsSplit(d).compared.map((v) => bearOf(d, v));
       const COUNTED = ["no", "one", "two", "three", "four", "five", "six", "seven"];
-      const LONG_MONTHS = ["January", "February", "March", "April", "May", "June", "July", "August", "September", "October", "November", "December"];
 
       /** The days of the top chart that the picture under it shows closer. */
       const SPAN = 426;
@@ -3609,8 +3609,8 @@
           const span = high - low;
           // (Whether the visit's days in the rock go on, said with them: today among them, or the last one's date and the
           // price above the rock now. A visit lasts until a new high, so its dates name their year unless it's today's.)
-          const thisYear = (/** @type {number} */ day) => yearOf(day) === yearOf(d.last), month = (/** @type {number} */ day) => (thisYear(day) ? LONG_MONTHS[dateOf(day).getUTCMonth()] : monthOf(day));
-          const dayIn = (/** @type {number} */ day) => `${LONG_MONTHS[dateOf(day).getUTCMonth()]} ${dateOf(day).getUTCDate()}${thisYear(day) ? "" : `, ${yearOf(day)}`}`;
+          const thisYear = (/** @type {number} */ day) => yearOf(day) === yearOf(d.last), month = (/** @type {number} */ day) => (thisYear(day) ? dates.monthName(dateOf(day), true) : monthOf(day));
+          const dayIn = (/** @type {number} */ day) => (thisYear(day) ? dates.monthDay : dates.dated)(dateOf(day), true);
           say(document, { stay: visit ? `${visit.days} days in the rock since ${month(visit.from)}${d.depth[d.last] ? ", today among them." : `, the last on ${dayIn(visit.to)}. The price is above the rock now.`}` : "The price is above the rock." });
           return { from, ground, low: low - span * 0.16, high: high + span * 0.2, bottom, bears };
         };

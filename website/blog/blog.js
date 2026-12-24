@@ -7,7 +7,8 @@
 import { BitviewClientBase } from "/modules/bitview-client/core.js";
 import { createChart, Marks } from "/modules/bitview-charts/index.js";
 import { Annotations } from "/modules/bitview-charts/annotations.js";
-import { LINES, dated, format, minus, parseValueOf, sinceNow, written } from "/blog/format.js";
+import { monthDay } from "/modules/bitview-charts/dates.js";
+import { LINES, format, minus, parseValueOf, sinceNow, written } from "/blog/format.js";
 
 // (Chart text in the body face, Literata at its text size.)
 const FONT = `500 12px Literata, Georgia, serif`;
@@ -46,19 +47,6 @@ function color(name, el = document.body) {
   const c = getComputedStyle(probe).color;
   probe.remove();
   return c;
-}
-
-/** @type {Map<number, string>} */
-const axisDays = new Map();
-/**
- * A chart's time axis: days in the prose's words, "Nov 19"; months and years the library's, "Dec", "2025". Each day
- * written once (the axis asks again each frame). @param {number} t @param {string} kind @param {string} unit
- */
-function axisDay(t, kind, unit) {
-  if (unit !== "day") return null;
-  let words = axisDays.get(t);
-  if (words === undefined) axisDays.set(t, (words = dated(t * 1000, kind === "year")));
-  return words;
 }
 
 /** An axis label: 3B, 3M, 2.5M, 400k, 35%, −5%, 1.25. @param {number} v @param {string} fmt */
@@ -168,9 +156,8 @@ async function draw(figure, numbers, look) {
     const text = color("--soft", box), ink = color("--ink", box);
     c = createChart(box, {
       theme: { background: color("--ground", box), text, grid: color("--rule", box), font: FONT, crosshair: text, across: text, cased: true, badge: ink, separator: "transparent", active: ink },
-      embedded: true, ahead: false, dateFormat: (t) => dated(t * 1000, true),
+      embedded: true, ahead: false,
     });
-    c.timeAxis.format = axisDay;
     c.setTimes(times.subarray(first, end));
     // (About four gridlines whatever the plot's height: the chart desks' light grid.)
     const pane = c.addPane({ scale: { mode: "linear", top: 0, head: HEAD, bottom: 0.08, inside: true, every: Math.max(28, box.clientHeight / 7), ...look.scale }, format: (v) => axis(v, fmtName) });
@@ -221,7 +208,7 @@ async function since(el) {
   const { id = "", format: fmt = "", then = "" } = el.dataset;
   const { dates, cols } = await days([id]), v = cols[id], last = v.findLastIndex(Number.isFinite);
   if (last < 0) throw new Error(`${id}: no value to say since written`);
-  return sinceNow(fmt, Number(then), v[last], last === dates.length - 1 ? "" : dated(Date.parse(dates[last])));
+  return sinceNow(fmt, Number(then), v[last], last === dates.length - 1 ? "" : monthDay(dates[last]));
 }
 
 /**

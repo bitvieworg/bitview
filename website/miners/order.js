@@ -1,11 +1,11 @@
 // @ts-check
 // The last 144 blocks, about a day of them, in the order they were found, newest first: a square each in its pool's colour, a run
 // of one pool's joined, the longest one ringed.
+import { clock, local } from "/modules/bitview-charts/dates.js";
 import { word } from "./half.js";
 import { el, grouped, logo, pct, poolHref, reading, reads, tint } from "./kit.js";
 
 const DAY = 144;
-const clock = new Intl.DateTimeFormat("en-GB", { hour: "2-digit", minute: "2-digit" });
 /** How often luck gives a pool with `share` of the blocks a run of `n` or more within a day of them, said plainly. */
 function often(/** @type {number} */ share, /** @type {number} */ n) {
   const days = 1 / (1 - Math.exp(-DAY * share ** n * (1 - share)));
@@ -44,7 +44,7 @@ export function order(/** @type {Map<string, string>} */ names) {
     if (i < 0) return rest();
     ring.style.translate = `calc(var(--cell) * ${i % across}) calc(var(--cell) * ${Math.floor(i / across)})`;
     const b = day[i];
-    line.replaceChildren(el("a", { className: "go", href: `/explorer/block/${b.height}` }, grouped(b.height)), " ", b.slug === "unknown" ? "no known pool" : el("a", { href: poolHref(b.slug) }, name(b.slug)), `, ${clock.format(b.time * 1000)}`);
+    line.replaceChildren(el("a", { className: "go", href: `/explorer/block/${b.height}` }, grouped(b.height)), " ", b.slug === "unknown" ? "no known pool" : el("a", { href: poolHref(b.slug) }, name(b.slug)), `, ${clock(local(b.time * 1000))}`);
   };
   const reset = reads(grid, { label: "The last 144 blocks, newest first", count: () => day.length, start: () => 0, row: () => across,
     at: (x, y) => Math.floor((y / grid.clientHeight) * Math.ceil(day.length / across)) * across + Math.min(across - 1, Math.max(0, Math.floor((x / grid.clientWidth) * across))), show });

@@ -73,9 +73,9 @@ chart.show(365);                                 // the last 365 points in view
   the crosshair's, its legends', as `--bc-font` on `element`; `DARK` and `LIGHT`: `12px system-ui, sans-serif`);
   `axis`, whether there's an axis at the right (0, none) and its width till drawn:
   then as wide as its labels and tags need (`axisShown`: wider at once, never narrower by itself: `fitAxes()`, or a price axis' double-click, fits them again; every point kept where it is on the screen, the axis growing over the plot's edge);
-  `leftAxis`, the left one's, where a pane has a left scale (as `axis`; `leftShown`); both fields too, then `layout()`; `axisLeast`, the narrowest either goes (28), a page's own words kept on one or charts under each other lined up; `dateFormat`, how the crosshair writes a point's time (seconds). `timeAxis.format`, a
-  page's own time labels: `(t, kind, unit)` (kind "year", "month", "day" or "time": what the label starts; unit, the step its
-  row counts in: "year", "month", "day", "hour" or "minute") to words, "" for none there, null for the library's; `timeAxis.inset`, pixels at its left no label starts in (0). `timeAxis`, the
+  `leftAxis`, the left one's, where a pane has a left scale (as `axis`; `leftShown`); both fields too, then `layout()`; `axisLeast`, the narrowest either goes (28), a page's own words kept on one or charts under each other lined up; `dateFormat`, how the crosshair writes a point's time (seconds; without one, "Nov 19, 2026", its
+  clock too where points are closer than a day). `timeAxis.format`, a page's own time labels: `(t, kind)` (kind "year", "month",
+  "day" or "time": what the label starts) to words, "" for none there, null for the library's; `timeAxis.inset`, pixels at its left no label starts in (0). `timeAxis`, the
   axis along the bottom (a `TimeAxis`, dates): `new PointsAxis(label)` (from `points.js`, not `index.js`: only a page that
   draws one loads it) names points instead (values or categories: a histogram's bins), `(i) => label`, "" for none, each
   under its point, every nth labelled one where they don't all fit (n 1, 2, 5, 10, 20, …), 12 px apart at least; the
@@ -389,6 +389,10 @@ clears); avoid reflecting programmatic calls. A programmatic
   pixels noise.
 - A series' `viewed(time)`: brought up to the view before each draw, its `version` changed where what it draws hangs on
   the view (bubbles' largest): its pane drawn whole then, its picture moved otherwise.
+- `dates.js`: how the library writes a date, for a page to write its own the same: US English, in UTC, a clock's hours to
+  24. `monthName` "Nov", `monthYear` "Nov 2026", `monthDay` "Nov 19", `dated` "Nov 19, 2026", `weekday` "Thu" (each with
+  `true` after it, in full: "November"), `clock` "14:43", `timed` "Nov 19, 2026, 14:43", of a `Date`, milliseconds or an ISO
+  day; `local(when)` hands them the visitor's own clock.
 - `Ends(chart, pane, { stops, every, range, set, name, label, color, focus, at })` (from `ends.js`, not `index.js`: only a page
   that uses it loads it): a range picked on the chart by its
   two ends, drawn by the engine (a hairline down the pane, a hollow ring on the value `at`): `range()` the ends as stops

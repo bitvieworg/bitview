@@ -1,6 +1,7 @@
 // @ts-check
 // The few sentences the page fills from the day's read at the latest block: the line to quote, what pay to key holds, and
 // why articles differ.
+import { timed } from "/modules/bitview-charts/dates.js";
 import { btc, millions, percent } from "./data.js";
 
 /** @typedef {Awaited<ReturnType<typeof import("./data.js").year>>} Year */
@@ -9,7 +10,6 @@ import { btc, millions, percent } from "./data.js";
 const held = (y, k) => /** @type {number} */ (y.exposed[k].at(-1));
 
 const $ = (/** @type {string} */ id) => /** @type {HTMLElement} */ (document.getElementById(id));
-const utc = new Intl.DateTimeFormat("en-GB", { day: "numeric", month: "short", year: "numeric", hour: "2-digit", minute: "2-digit", hourCycle: "h23", timeZone: "UTC" });
 
 /** The line to quote, and its Copy button. @param {Year} y */
 export function cite(y) {
@@ -25,7 +25,7 @@ export const unmoved = (y) => ($("p2pkleft").textContent = leftSays(held(y, "p2p
 
 /** The line to quote. @param {number} exposed @param {number} share its part of all bitcoin @param {{ height: number, time: number }} block */
 const quoteSays = (exposed, share, block) =>
-  `“${btc.format(exposed)} BTC (${percent(share)} of all bitcoin) sat where its public key or spending script is on chain (addresses that have spent, Taproot, pay to key and bare multisig) at block ${btc.format(block.height)}, ${utc.format(block.time)} UTC (Bitview).”`;
+  `“${btc.format(exposed)} BTC (${percent(share)} of all bitcoin) sat where its public key or spending script is on chain (addresses that have spent, Taproot, pay to key and bare multisig) at block ${btc.format(block.height)}, ${timed(block.time)} UTC (Bitview).”`;
 
 /** Why articles differ: the count by definition, then by date.
  * @param {{ total: Float64Array }} days the total each day, today so far the last @param {Year} y */

@@ -1,4 +1,5 @@
 // @ts-check
+import { dated as writtenDate } from "/modules/bitview-charts/dates.js";
 
 /** Where price is against a cloud: 1 above, 0 inside, -1 below. @typedef {1 | 0 | -1} Side */
 export const STATES = /** @type {{ id: string, name: string, move: string, cycle: number, local: number }[]} */ ([
@@ -174,9 +175,5 @@ export function cellWords(/** @type {Days} */ d, upTo = d.last) {
   return { spells, shares: percents(spells.moods) };
 }
 
-export const MONTHS = ["Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct", "Nov", "Dec"];
 export const dateOf = (/** @type {number} */ day) => new Date(EPOCH + day * DAY);
-export const dated = (/** @type {number} */ day, year = true) => {
-  const d = dateOf(day);
-  return `${d.getUTCDate()} ${MONTHS[d.getUTCMonth()]}${year ? ` ${d.getUTCFullYear()}` : ""}`;
-};
+export const dated = (/** @type {number} */ day) => writtenDate(dateOf(day));

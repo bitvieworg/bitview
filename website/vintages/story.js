@@ -1,6 +1,7 @@
 // @ts-check
 // One year's story: its name at the size the year had when it ended, eaten away from the top as its bitcoin moved on. Over it, the date it fell to half, and a day far out of line with the others.
 
+import { dated } from "/modules/bitview-charts/dates.js";
 import { FACE, density } from "./canvas.js";
 import { stamp } from "./letters.js";
 /** @typedef {import("./data.js").Vintage} Vintage @typedef {import("./data.js").Day} Day */
@@ -8,7 +9,6 @@ import { stamp } from "./letters.js";
 export const whole = (/** @type {number} */ v) => Math.round(v).toLocaleString("en-US");
 export const dollars = (/** @type {number} */ v) => (v ? `$${v < 10 ? v.toFixed(2) : whole(v)}` : "no price");
 export const amount = (/** @type {number} */ v) => (v < 1e6 ? whole(v) : `${(v / 1e6).toFixed(1)} million`);
-export const date = (/** @type {number} */ ms, /** @type {"long" | "short"} */ month = "long") => new Date(ms).toLocaleDateString("en-GB", { day: "numeric", month, year: "numeric", timeZone: "UTC" });
 
 const PART = 0.02, TIMES = 4, NEAR = 30;
 /** The day furthest out of line, if there is one: at least a fiftieth of the year left in it, and four times what went on any of the 30 days before and after. @param {Day[]} days */
@@ -80,9 +80,9 @@ function picture(on, year, days, { colour, ground, ink }, d) {
   c.save(); c.beginPath(); c.moveTo(0, base); for (const day of days) c.lineTo(x(day.time), y(day.left)); c.lineTo(w, y(days[last].left)); c.lineTo(w, base); c.closePath(); c.clip();
   c.fillStyle = mixed(45); c.fillRect(0, TOP, w, h); name(colour, mixed(45)); c.restore();
   c.font = `500 13px ${FACE}`; c.fillStyle = ink; c.textBaseline = "alphabetic";
-  c.textAlign = "left"; c.fillText(date(days[0].time), 0, base + 19); c.textAlign = "right"; c.fillText("Today", w, base + 19);
+  c.textAlign = "left"; c.fillText(dated(days[0].time, true), 0, base + 19); c.textAlign = "right"; c.fillText("Today", w, base + 19);
 
-  const told = (/** @type {Day} */ day) => `${date(day.time, "short")}${day.price ? `, at ${dollars(day.price)}` : ""}`, odd = alone(days);
+  const told = (/** @type {Day} */ day) => `${dated(day.time)}${day.price ? `, at ${dollars(day.price)}` : ""}`, odd = alone(days);
   /** @type {Mark[]} */ const marks = [], half = days.find((v) => v.left <= days[0].left / 2);
   if (half) marks.push({ px: x(half.time), py: y(half.left), high: y(half.left), rows: ["Half had moved by", told(half)] });
   if (odd) marks.push({ px: x(odd.day.time), py: y(odd.day.left), high: y(odd.before), rows: [`${whole(odd.moved)} moved on in a day`, told(odd.day)] });

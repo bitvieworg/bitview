@@ -4,6 +4,8 @@
 // lines that are rungs of a ladder (Bottoms the cheap tail, Midlines none) and its own spans, and Midlines only the
 // lines that are a middle or a model in their own right. No DOM.
 
+import { dated as written } from "../../modules/bitview-charts/dates.js";
+
 // ── The days ──
 
 const DAY = 864e5, DAY0 = Date.UTC(2009, 0, 1);
@@ -11,9 +13,8 @@ const DAY = 864e5, DAY0 = Date.UTC(2009, 0, 1);
 export const dayOf = (/** @type {string} */ iso) => Math.round((Date.parse(iso) - DAY0) / DAY);
 /** A day's date, at its midnight UTC. */
 export const dateOf = (/** @type {number} */ day) => new Date(DAY0 + day * DAY);
-const DATED = new Intl.DateTimeFormat("en-US", { month: "short", day: "numeric", year: "numeric", timeZone: "UTC" });
 /** A day as the pages write it: Nov 27, 2026. */
-export const dated = (/** @type {number} */ day) => DATED.format(dateOf(day));
+export const dated = (/** @type {number} */ day) => written(dateOf(day));
 /** A number to the whole, as the pages write it: 1,234. */
 export const WHOLE = new Intl.NumberFormat("en-US", { maximumFractionDigits: 0 });
 

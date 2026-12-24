@@ -8,7 +8,8 @@ import { POOLS } from "/assets/pools/places.js";
 import { apartOf, blocksOf, evidence, kinds, listed, mates, partOf, placesOf, read, reading, templatesOf, under, whose } from "./groups.js";
 import { faces, matchText, part, signed } from "./parts.js";
 import { lineChart, share } from "./chart.js";
-import { blockFacts, brand, btc, el, frameSwitch, fullDate, grouped, hashrate, live, monthYear, pct, plural, poolFacts, svg, when } from "./kit.js";
+import { dated, monthYear } from "/modules/bitview-charts/dates.js";
+import { blockFacts, brand, btc, el, frameSwitch, grouped, hashrate, live, pct, plural, poolFacts, svg, when } from "./kit.js";
 
 /** @typedef {import("./groups.js").Frame} Frame */
 
@@ -59,6 +60,8 @@ const renamed = async (/** @type {string} */ slug) => {
   }));
   return told.filter((x) => x !== null);
 };
+/** A day, a month or a year alone, as far as its source tells it. */
+const asKnown = (/** @type {string} */ iso) => (iso.length === 4 ? iso : iso.length === 7 ? monthYear(iso) : dated(iso));
 /** @typedef {{ value: string, source?: string, date?: string } | null | undefined} Told a fact someone published, or nothing */
 
 export async function pool(/** @type {HTMLElement} */ app, /** @type {string} */ slug) {
@@ -116,10 +119,10 @@ export async function pool(/** @type {HTMLElement} */ app, /** @type {string} */
         `Drawn are its last ${plural(p.found.length, "block")}, oldest first, each against the block Bitview's node expected when it was found. Every pool runs a little under on fees, most likely because its template is a few seconds older than ours: read the gap against other pools', not against zero.`, against),
       part("History", h2(`It peaked at ${pct(f.peak.share)} of the blocks, in ${monthYear(data.dayDate(f.peak.day))}.`), null,
         el("div", { className: "card chart-card" }, el("span", { className: "label" }, "Share of each 30 days' blocks"), shareHost),
-        story.length ? el("div", { className: "calls" }, el("ol", { className: "moments" }, story.map((m) => el("li", {}, el("time", {}, m.date), el("p", {}, m.text, m.source ? [" ", el("a", { className: "src", href: m.source, rel: "noopener" }, new URL(m.source).hostname.replace(/^www\./, ""))] : null))))) : el("p", { className: "note none" }, "Its history beyond the chain: not published."),
+        story.length ? el("div", { className: "calls" }, el("ol", { className: "moments" }, story.map((m) => el("li", {}, el("time", { datetime: m.date }, asKnown(m.date)), el("p", {}, m.text, m.source ? [" ", el("a", { className: "src", href: m.source, rel: "noopener" }, new URL(m.source).hostname.replace(/^www\./, ""))] : null))))) : el("p", { className: "note none" }, "Its history beyond the chain: not published."),
         el("div", { className: "bento two" },
           sheet(...frames.map((fr) => fact(fr.label === "All" ? "All time" : `Last ${fr.label.toLowerCase()}`, [el("b", {}, pct(fr.pools.find((x) => x.slug === slug)?.share ?? 0, 1)), rank(fr) ? ` no. ${rank(fr)}` : ""])), fact("Hashrate, estimated", hashrate(f.hashrate))),
-          sheet(fact("Longest run, last year", [`${grouped(r.streak)} in a row, to `, el("a", { href: `/explorer/block/${r.streakEnd}` }, grouped(r.streakEnd))]), fact("Longest wait, last year", `${grouped(r.wait)} blocks`), fact("Best day, last year", `${f.best.n} blocks, ${fullDate(data.dayDate(f.best.day))}`), fact("Average day", `${f.perDay.toFixed(1)} blocks`))),
+          sheet(fact("Longest run, last year", [`${grouped(r.streak)} in a row, to `, el("a", { href: `/explorer/block/${r.streakEnd}` }, grouped(r.streakEnd))]), fact("Longest wait, last year", `${grouped(r.wait)} blocks`), fact("Best day, last year", `${f.best.n} blocks, ${dated(data.dayDate(f.best.day))}`), fact("Average day", `${f.perDay.toFixed(1)} blocks`))),
         el("div", { className: "card marks" },
           el("p", {}, `A block is counted as ${f.name}'s when its first transaction, the one that pays the miner, carries one of its tags or pays ${f.addresses.length === 1 ? "this address" : `one of these ${plural(f.addresses.length, "address", "addresses")}`}.`),
           el("div", {}, f.tags.map((t) => el("code", {}, t))),

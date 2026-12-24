@@ -2,10 +2,11 @@
 // What 2009 still tells: whose it likely is, and the week that moved more of it than many years before.
 // The year's colour is what's still there. What moved is in ink, in both pictures: pale for all the years, full for the week.
 
+import { dated, monthDay } from "/modules/bitview-charts/dates.js";
 import { FACE, clean, part, put as box, write } from "./canvas.js";
 import { clock, time } from "./data.js";
 import { finger } from "./finger.js";
-import { amount, date, whole } from "./story.js";
+import { amount, whole } from "./story.js";
 /** @typedef {import("./data.js").Day} Day @typedef {import("./poster.js").Box} Box */
 /** @typedef {{ first: number, last: number, moved: number, since: number | null, years: number, before: number }} Week first, last: its days; since: the year a week last moved as much, null when none did;
  * years: how many years up to it moved less than half as much together, and before: what moved in them */
@@ -69,11 +70,11 @@ export function early({ left, theirs, satoshis, week }, { colour, millions, now,
     const below = high - split, said = (/** @type {string} */ ink, /** @type {string} */ cut) => { put(c, "LIKELY", { x: 0, y: split, w, h: below * 0.3 - AIR / 2 }, ink, cut); put(c, "SATOSHI", { x: 0, y: split + below * 0.3 + AIR / 2, w, h: below * 0.7 - AIR / 2 }, ink, cut); };
     if (theirs[last] < theirs[0] * 0.99) said(moved(), room.ground);
     c.save(); c.beginPath(); c.moveTo(0, high); theirs.forEach((v, i) => c.lineTo(x(i), y(v))); c.lineTo(w, high); c.clip(); c.fillStyle = room.ground; c.fillRect(0, split, w, below); c.fillStyle = mixed(45); c.fillRect(0, split, w, below); said(colour, mixed(45)); c.restore();
-    c.font = PLAIN; c.fillStyle = room.ink; c.textBaseline = "alphabetic"; c.textAlign = "left"; c.fillText(`${date(left[0].time)}: ${amount(left[0].left)}`, 0, h - 7); c.textAlign = "right"; c.fillText(`Today: ${amount(left[last].left)} bitcoin`, w, h - 7);
+    c.font = PLAIN; c.fillStyle = room.ink; c.textBaseline = "alphabetic"; c.textAlign = "left"; c.fillText(`${dated(left[0].time, true)}: ${amount(left[0].left)}`, 0, h - 7); c.textAlign = "right"; c.fillText(`Today: ${amount(left[last].left)} bitcoin`, w, h - 7);
     if (t < now) {
       const i = Math.max(0, Math.min(last, Math.round((time(t) - left[0].time) / 864e5))), px = x(i), py = y(left[i].left) - AIR;
       c.fillStyle = room.ground; c.fillRect(px - 3, py, 6, high - py); c.fillStyle = room.ink; c.fillRect(px - 1, py, 2, high - py); c.beginPath(); c.arc(Math.max(6, px), Math.max(6, py), 6, 0, 7); c.fill();
-      write(inside.strong, `On ${date(left[i].time)}, everybody else still had ${about(others[i])} of their ${about(others[0])}.`);
+      write(inside.strong, `On ${dated(left[i].time, true)}, everybody else still had ${about(others[i])} of their ${about(others[0])}.`);
     } else write(inside.strong, `About ${about(theirs[last])} bitcoin from ${YEAR} never moved and are likely Satoshi’s.`);
   }
 
@@ -95,7 +96,8 @@ export function early({ left, theirs, satoshis, week }, { colour, millions, now,
   one.el.toggleAttribute("hidden", !week);
   if (week) {
     const { first, last: end, since } = week, start = new Date(left[first].time), stop = new Date(left[end].time);
-    const day = date(left[first].time), when = `${start.getUTCFullYear() !== stop.getUTCFullYear() ? day : start.getUTCMonth() !== stop.getUTCMonth() ? day.replace(/ \d+$/, "") : start.getUTCDate()} to ${date(left[end].time)}`;
+    const years = start.getUTCFullYear() !== stop.getUTCFullYear(), months = years || start.getUTCMonth() !== stop.getUTCMonth();
+    const when = `${(years ? dated : monthDay)(start, true)} to ${months ? dated(stop, true) : `${stop.getUTCDate()}, ${stop.getUTCFullYear()}`}`;
     const worth = left.slice(first, end + 1).reduce((s, d, i) => s + (left[first + i - 1].left - d.left) * d.price, 0);
     write(/** @type {Element} */ (one.el.querySelector(".when")), when);
     write(one.strong, `The most bitcoin from ${YEAR} ${since === null ? "ever to move in a week" : `to move in a week since ${since}`}.`);

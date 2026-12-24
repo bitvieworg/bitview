@@ -28,6 +28,7 @@
     <link rel="preload" href="/assets/fonts/InterVariable.core.woff2" as="font" type="font/woff2" crossorigin />
     <link rel="preload" href="/assets/fonts/Lilex.core.woff2" as="font" type="font/woff2" crossorigin />
     <!-- modules -->
+    <link rel="modulepreload" fetchpriority="low" href="/modules/bitview-charts/dates.js" />
     <link rel="modulepreload" fetchpriority="low" href="/benchmarks/runs.js" />
     <link rel="modulepreload" fetchpriority="low" href="/benchmarks/data.js" />
     <!-- /modules -->
@@ -666,6 +667,7 @@ serverbind = "0.0.0.0"</div>
     </main>
     <noscript><!-- page-info-body --><!-- /page-info-body --></noscript>
     <script type="module">
+      import { dated } from "/modules/bitview-charts/dates.js";
       import { isFull } from "/benchmarks/runs.js";
       import DATA from "/benchmarks/data.js";
       const $ = (id) => document.getElementById(id);
@@ -736,7 +738,7 @@ serverbind = "0.0.0.0"</div>
       const receipt = (k) => {
         const r = runs[k];
         for (const [i, b] of [...$("tabs").children].entries()) b.setAttribute("aria-pressed", String(i === k));
-        $("machine").innerHTML = `${name(r)} · ${commit(r)} · ${new Date(r.started_at * 1000).toLocaleDateString("en-GB", { day: "numeric", month: "short", year: "numeric" })}`;
+        $("machine").innerHTML = `${name(r)} · ${commit(r)} · ${dated(r.started_at * 1000)}`;
         $("lines").innerHTML = row("Disk, kept", gib(r.disk_bytes)) + row("Memory, at most", gib(r.peak_memory.bytes)) + row("Read from disk", tib(r.read_bytes)) + row("Written to disk", tib(r.written_bytes)) + `<div class="end"><dt>Blocks read</dt><dd>${r.tip.toLocaleString("en-US")}</dd></div>`;
       };
       $("tabs").innerHTML = runs.map((r, i) => `<button type="button" aria-pressed="false"><i style="background:${COLORS[i]}"></i>${r.host.cpu.replace("Apple ", "")}</button>`).join("");

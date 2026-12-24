@@ -3,6 +3,7 @@
 // Its whole state is a picked year (in the address) and a date, one for every picture: a finger on any of them moves them all.
 
 import { failed } from "/assets/read.js";
+import { dated, monthYear } from "/modules/bitview-charts/dates.js";
 import { reduced } from "/modules/bitview-motion/reduced.js";
 import * as first from "./2009.js";
 import { flow } from "./bands.js";
@@ -37,7 +38,7 @@ async function figures() {
   }
 }
 
-const { years, missing, priceAt, priced, now, days } = await figures(), { amount, date, dollars, whole } = story;
+const { years, missing, priceAt, priced, now, days } = await figures(), { amount, dollars, whole } = story;
 /** Whether this is the share picture (scripts/home.mjs sets data-card). */
 const CARD = document.documentElement.hasAttribute("data-card"), EDGE = CARD ? 60 : 16;
 const colours = years.map((y) => colour(y.change)), inks = colours.map((c) => `rgb(${c})`), running = years[years.length - 1], ended = years.slice(0, -1);
@@ -141,7 +142,7 @@ function draw(frame) {
 /** The years under the picture, and the date on them, which is where the finger goes. @param {Picture} on @param {number} t */
 function dates({ c, sheet, small }, t) {
   if (small) return;
-  const { ground, ink } = room, x = (/** @type {number} */ when) => sheet.x + ((when - FIRST) / (now - FIRST)) * sheet.w, y = sheet.y + sheet.h + 18, text = t >= now ? "Today" : new Date(time(t)).toLocaleDateString("en-GB", { month: "short", year: "numeric", timeZone: "UTC" });
+  const { ground, ink } = room, x = (/** @type {number} */ when) => sheet.x + ((when - FIRST) / (now - FIRST)) * sheet.w, y = sheet.y + sheet.h + 18, text = t >= now ? "Today" : monthYear(time(t));
   c.font = `600 13px ${FACE}`; c.textAlign = "center"; c.textBaseline = "middle";
   const long = c.measureText(text).width + 20, mid = Math.max(sheet.x + long / 2, Math.min(sheet.x + sheet.w - long / 2, x(t)));
   c.fillStyle = ink;
@@ -200,7 +201,7 @@ function tell(t) {
   const { year, days } = told, { ground, ink } = room, day = story.draw(curve, year, days, t >= now ? Infinity : time(t), { colour: inks[years.indexOf(year)], ground, ink }), how = doing(year), then = $(".then");
   const run = year === running, tone = day ? "" : side(year);
   put(".much", `${whole(day ? day.left : year.left)}${run ? " bitcoin so far" : ` of ${amount(year.was)} ${day ? "hadn’t" : "haven’t"} moved`}`);
-  put(".then", day ? `on ${date(day.time)}${day.price ? `, at ${dollars(day.price)}` : ""}` : unpriced(year) ? `Bitcoin had ${noPrice(year)}` : how && `Bitcoin’s price is ${how}${/(same|high)$/.test(how) ? " as" : " than"} when that bitcoin last moved`);
+  put(".then", day ? `on ${dated(day.time, true)}${day.price ? `, at ${dollars(day.price)}` : ""}` : unpriced(year) ? `Bitcoin had ${noPrice(year)}` : how && `Bitcoin’s price is ${how}${/(same|high)$/.test(how) ? " as" : " than"} when that bitcoin last moved`);
   then.classList.toggle("over", tone === "over"); then.classList.toggle("under", tone === "under");
 }
 /** A heading in the poster's letters, as large as the poster's own: on two lines where one would squeeze them. @param {HTMLElement} h2 @param {string} text */

@@ -4,7 +4,7 @@
 // page's colours, read again in place when the scheme changes. Each page draws its own lines on it.
 
 import { createChart, Candles, Custom, Line, lastIn } from "/modules/bitview-charts/index.js";
-import { WEEK, weekOf, dateOf, dated, WHOLE } from "./lines.js";
+import { WEEK, weekOf, dateOf, WHOLE } from "./lines.js";
 
 /** Every line by week from the week `from`, `weeks` values a line, as the worker sends them, an ask's lines an array. @typedef {{ from: number, weeks: number, sent: Float32Array[] }} Crowd */
 /** The weeks of a chunk of a line's path (see crowdLayer). */
@@ -141,7 +141,7 @@ export function heroChart(box, { close, shown, font, look, crowd, spans, span, d
     return read;
   };
   const theme = () => ({ background: tone("paper"), text: tone("soft"), grid: "transparent", font, crosshair: tone("ink"), across: "transparent", badge: tone("ink"), separator: "transparent", active: "transparent" });
-  const chart = createChart(box, { theme: theme(), axis: 48, leftAxis: 0, timeHeight: 28, embedded: true, dateFormat: (/** @type {number} */ t) => dated(Math.round((t - t0) / 86400)) });
+  const chart = createChart(box, { theme: theme(), axis: 48, leftAxis: 0, timeHeight: 28, embedded: true });
   // (No words for the pointer's height: the page's key reads the day.)
   const pane = chart.addPane({ scale: { mode: "log", inside: true, ...look }, format: () => "" });
   pane.setFormat(() => "", (/** @type {number[]} */ values) => { const tens = values.filter(ten).length; return values.map((v) => (tens > 1 && !ten(v) ? "" : short(v))); });

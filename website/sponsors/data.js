@@ -43,10 +43,10 @@ export const SPONSORING = SUPPORT.filter((s) => s.kind === "sponsor" && s.from <
 
 export const AMOUNTS = "Amounts in US dollars, rounded: an overview, not accounts.";
 
-/** Measured by Cloudflare's analytics over 30 whole days, 10 November to 9 December 2026 (UTC), read 10 December 2026;
- * the commits from this repository's history to 9 December 2026. */
+/** Measured by Cloudflare's analytics over 30 whole days, November 10 to December 9, 2026 (UTC), read December 10, 2026;
+ * the commits from this repository's history to December 9, 2026. */
 export const PROOF = {
-  window: "10 November to 9 December 2026",
+  window: "November 10 to December 9, 2026",
   // Answers from the API and questions through the MCP connector; distinct IP addresses; countries and territories.
   api: 136394080, mcp: 289840, visitors: 227649, countries: 164,
   // Distinct IP addresses in twelve 30-day periods, the first starting on `periodsFrom` (the oldest Cloudflare holds).
@@ -54,13 +54,13 @@ export const PROOF = {
   visitorPeriods: [9717, 8894, 11502, 14568, 23991, 35261, 31003, 41634, 44604, 63978, 122762, 227649],
   // Distinct IP addresses behind the API's answers in the window, a floor (sampled), and the API's median time in ms.
   apiIPs: 87553, p50: 39,
-  commitDays: 335, days: 365, commitsTo: "9 December 2026",
+  commitDays: 335, days: 365, commitsTo: "December 9, 2026",
 };
 
 /** Self-hosting, measured like for like. `then` is a full sync from block 0 on a Mac mini (M6, 16 GB), benches/bitviewd
- * at d820dd3f8^ (mini-m6-2, run 1790417444784, 26 September 2026), which the page sets against that machine's latest
- * full sync on the Benchmarks page. Packages: `name = ` lines in Cargo.lock at ac6175688 (31 December 2025) and on
- * 10 December 2026. */
+ * at d820dd3f8^ (mini-m6-2, run 1790417444784, September 26, 2026), which the page sets against that machine's latest
+ * full sync on the Benchmarks page. Packages: `name = ` lines in Cargo.lock at ac6175688 (December 31, 2025) and on
+ * December 10, 2026. */
 export const SELF = {
   point: "Anyone can run all of Bitview on their own node and get exactly what bitview.space serves.",
   detail: "That means every series, the API and the apps. Nothing is kept for the hosted version, so what sponsors pay for stays open to everyone. Running it also takes less time and memory than it did in September:",
