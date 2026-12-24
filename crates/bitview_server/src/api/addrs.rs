@@ -546,7 +546,7 @@ pub(super) fn add_routes(router: ApiRouter<AppState>) -> ApiRouter<AppState> {
             serve_txs(state, method, &headers, path.addr, query).await
         },
         |op| op.id("get_address_txs").tag(tags::ADDRESSES).summary("Address transactions")
-            .description("An address's transactions, newest first: those waiting in the mempool, then the confirmed ones. Up to `max_txs` are answered (50 by default and at most). To continue, pass the last returned txid as `after_txid`, or request `GET /api/address/{address}/txs/chain/{after_txid}` for confirmed history.\n\n*[Mempool.space docs](https://mempool.space/docs/api/rest#get-address-transactions)*")
+            .description("An address's transactions, newest first: those waiting in the mempool, then the confirmed ones. Up to `max_txs` are answered (50 by default and at most). To continue, pass the last returned txid as `after_txid`, or request `GET /api/address/{address}/txs/chain/{after_txid}` for confirmed history. It gives no dollars: `GET /api/address/{address}/history` says what each payment was worth, and `GET /api/series/price_close/day1?start=2025-03-15&limit=1` a day's closing price.\n\n*[Mempool.space docs](https://mempool.space/docs/api/rest#get-address-transactions)*")
             .json_response::<Vec<Transaction>>().not_modified().unknown_cursor(),
     )).api_route("/api/address/{address}/txs/chain", get_with(
         async |method: Method, headers: HeaderMap, Path(path): Path<AddressParam>, Query(query): Query<AddressChainTxsQuery>,
@@ -570,7 +570,7 @@ pub(super) fn add_routes(router: ApiRouter<AppState>) -> ApiRouter<AppState> {
             state.respond_addr_summary(&headers, path.addr, None, query).await
         },
         |op| op.id("get_address_txs_summary").tag(tags::ADDRESSES).summary("Address transaction summary")
-            .description("What each of an address's confirmed transactions did to its balance, newest first: the transaction's ID, its block's height and time, its place in the block, and `value`, the satoshis the address received less those it spent. Up to `max_txs` are answered (5,000 by default and at most). For the next page, request `GET /api/address/{address}/txs/summary/{last_seen_txid}` with the last returned txid.\n\n*[Mempool.space docs](https://mempool.space/docs/api/rest#get-address-transactions-summary)*")
+            .description("What each of an address's confirmed transactions did to its balance, newest first: the transaction's ID, its block's height and time, its place in the block, and `value`, the satoshis the address received less those it spent. Up to `max_txs` are answered (5,000 by default and at most). For the next page, request `GET /api/address/{address}/txs/summary/{last_seen_txid}` with the last returned txid. It gives no dollars: `GET /api/address/{address}/history` says what each payment was worth, and `GET /api/series/price_close/day1?start=2025-03-15&limit=1` a day's closing price.\n\n*[Mempool.space docs](https://mempool.space/docs/api/rest#get-address-transactions-summary)*")
             .json_response::<Vec<AddressTxSummary>>().not_modified(),
     )).api_route("/api/address/{address}/txs/summary/{last_seen_txid}", get_with(
         async |headers: HeaderMap, Path(path): Path<AddressSummaryAfterParam>, Query(query): Query<AddressSummaryQuery>,
