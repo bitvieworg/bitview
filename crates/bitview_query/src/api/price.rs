@@ -1,7 +1,7 @@
 use std::ops::Range;
 
 use bitview_plugin_indexer::SafeLengths;
-use bitview_primitives::{HOUR4_INTERVAL, INDEX_EPOCH, Index};
+use bitview_primitives::{HOUR4_INTERVAL, Hour4, INDEX_EPOCH, Index};
 use bitview_api::{ExchangeRates, HistoricalPrice, PricePoint};
 use bitview_vecs::priced_range;
 use bitview_primitives::{Cents, Dollars, Height, Timestamp};
@@ -78,14 +78,14 @@ impl ResolvedHistoricalPrice<'_> {
                     return Err(Error::Internal("Invalid historical price"));
                 }
                 Ok(Some(PricePoint {
-                    // MAX_BUCKETS proves this arithmetic fits u32.
-                    time: Timestamp::new(INDEX_EPOCH + (index as u32 + 1) * HOUR4_INTERVAL),
+                    // MAX_BUCKETS proves it fits a timestamp.
+                    time: Hour4::from(index + 1).to_timestamp(),
                     usd: Some(Dollars::from(cents)),
                 }))
             };
             let (prices, settled) = match timestamp {
                 Some(target) => {
-                    let bucket = ((*target).saturating_sub(INDEX_EPOCH) / HOUR4_INTERVAL) as usize;
+                    let bucket = Hour4::try_from(target).map_or(0, usize::from);
                     check_bound(&self.pin, bucket, len)?;
                     let end = bucket.min(completed);
                     // The last bucket holding a block, walking back over empty ones.
