@@ -211,8 +211,10 @@ The tools an AI assistant uses to read Bitview.
 - **Less memory.** The cache of series data takes 128 MiB of memory, not 1 GiB (`--cachebudget` sets it). The site's
   10,600 pages take some 90 MB less: each is made when asked for, in microseconds, and not kept in memory. The list of
   every series (`/api/series`) takes 67 MB less memory: its 45 MB are kept on disk while the server runs. The first
-  block after a start no longer takes some 55 MB more memory. Mining pools' running totals are read from a file of their
-  own, 47 MB, no longer worked out again at every start; the first update after the upgrade writes it, once.
+  block after a start takes TO MEASURE more memory, not TO MEASURE: lists with an entry for each block no longer double
+  their room for it, the fees and sizes of a period are counted in half the room, and where each block's changes lie in
+  their files is read from disk. Mining pools' running totals are read from a file of their own, 47 MB, no
+  longer worked out again at every start; the first update after the upgrade writes it, once.
 - `/api/urpd` (the prices at which today's coins last moved) answers about a quarter faster, the slowest answers by a
   third (on an M6, reading from disk, over requests mixed as people make them: 1.97 to 1.41 ms on average, 3.98 to 2.67
   for the slowest tenth). No value changes.

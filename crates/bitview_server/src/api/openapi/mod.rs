@@ -245,7 +245,7 @@ Errors use `application/problem+json`:
 
 ### Citing
 
-A series answer (values, bulk values or the latest value) carries a `Bitview-Height` header: the height of the last block its values hold data of. Cite a value by its series id and that block: "Bitview (bitview.space), series `mvrv`, block 980,000".
+A series answer (values, bulk values or the latest value) carries a `Bitview-Height` header, the height of the last block its values hold data of; so do an address's history and other answers worked out from every block up to one. Cite a value by its series id and that block: "Bitview (bitview.space), series `mvrv`, block 980,000".
 
 ### Stability
 
