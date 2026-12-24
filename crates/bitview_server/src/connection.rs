@@ -22,7 +22,7 @@ use hyper_util::{rt::TokioIo, service::TowerToHyperService};
 use tokio::{
     io::{AsyncRead, AsyncWrite, ReadBuf},
     net::{TcpListener, TcpStream},
-    sync::{Notify, Semaphore, oneshot::Receiver},
+    sync::{Notify, Semaphore, SetOnce},
     time::{Instant, Sleep, sleep, sleep_until},
 };
 use tracing::warn;
@@ -76,9 +76,7 @@ const STALL_CHECK: Duration = Duration::from_secs(1);
 /// Serves `starting` over HTTP/1 on every connection `listener` accepts until the `site` is there, then the site for as
 /// long as it runs: the connections accepted before keep the first, which closes each after its answer.
 /// (`axum::serve` gives hyper no timer, without which hyper times nothing.)
-pub async fn serve(mut listener: TcpListener, starting: Router, mut site: Receiver<Router>) -> ! {
-    // Turned into routes here, once, not on each request.
-    let mut app: Router = starting.with_state(());
+pub async fn serve(mut listener: TcpListener, starting: Router, site: Arc<SetOnce<Router>>) -> ! {
     let places = Arc::new(Semaphore::new(MAX_CONNECTIONS));
     let mut round = Arc::new(Round::default());
     let mut logged: Option<Instant> = None;
@@ -98,16 +96,14 @@ pub async fn serve(mut listener: TcpListener, starting: Router, mut site: Receiv
             }
         }
         let place = budget::acquire(&places, 1).await.expect("never closed");
-        if let Ok(site) = site.try_recv() {
-            app = site.with_state(());
-        }
+        let app = site.get().unwrap_or(&starting).clone();
         let connection = http1::Builder::new()
             .timer(HeadTimer(Arc::clone(&round)))
             .header_read_timeout(HEAD_TIMEOUT)
             .max_header_size(MAX_HEAD_BYTES)
             .serve_connection(
                 TokioIo::new(StallLimited::new(stream, Arc::clone(&places))),
-                TowerToHyperService::new(app.clone()),
+                TowerToHyperService::new(app),
             );
         let round = Arc::clone(&round);
         tokio::spawn(RawBodyPermit::track(async move {

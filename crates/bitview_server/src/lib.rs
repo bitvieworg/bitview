@@ -23,7 +23,7 @@ use bitview_query::{AsyncQuery, Result, SharedSeries};
 use jiff::Timestamp;
 use tokio::{
     net::TcpSocket,
-    sync::{Semaphore, oneshot},
+    sync::{Semaphore, SetOnce},
     time::sleep,
 };
 use tower_http::cors::CorsLayer;
@@ -109,7 +109,7 @@ const ACCEPT_QUEUE: u32 = 4096;
 
 pub struct Server {
     address: SocketAddr,
-    site: oneshot::Sender<Router>,
+    site: Arc<SetOnce<Router>>,
 }
 
 impl Server {
@@ -142,8 +142,8 @@ impl Server {
         }
         let listener = socket.listen(ACCEPT_QUEUE)?;
         let address = listener.local_addr()?;
-        let (site, ready) = oneshot::channel();
-        tokio::spawn(connection::serve(listener, starting::app(), ready));
+        let site = Arc::default();
+        tokio::spawn(connection::serve(listener, starting::app(Arc::clone(&site)), Arc::clone(&site)));
         info!("http://localhost:{} is open: it says how the start goes, then becomes the site", address.port());
         Ok(Self { address, site })
     }
@@ -171,8 +171,8 @@ impl Site {
     /// Serves the site from here on.
     pub fn open(self) {
         info!("Server listening on http://{}", self.server.address);
-        // (Nobody takes it only where the runtime is shutting down.)
-        let _ = self.server.site.send(self.app);
+        // Turned into routes here, once, not on each request.
+        self.server.site.set(self.app.with_state(())).expect("a site opens once");
     }
 }
 
