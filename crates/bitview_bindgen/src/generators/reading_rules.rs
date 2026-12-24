@@ -3,10 +3,13 @@
 
 use std::fmt::Write;
 
+use bitview_primitives::PERIOD_CLOCK;
+
 const RULES: &[&str] = &[
     "`end` is exclusive: one block is start 900000, end 900001; one day is start 2025-01-01, end 2025-01-02.",
     "A `Ratio` or `Multiple` is a plain number (0.55, not 55%); a `Percent` is already a percent (55 means 55%).",
     "`null` means missing or undefined (before the data exists), never zero; a period with no block carries the block before it.",
+    PERIOD_CLOCK,
 ];
 const _: () = assert!(code_spans_closed(RULES), "a reading rule has an unclosed code span");
 

@@ -21,6 +21,9 @@ use crate::{
 pub const INDEX_EPOCH: u32 = 1230768000;
 pub const HOUR4_INTERVAL: u32 = 4 * ONE_HOUR_IN_SEC;
 
+/// Which clock puts a block in a period, for a reader of the periods' values.
+pub const PERIOD_CLOCK: &str = "By hour, day or longer, a block counts at the latest time that it or any block before it gives: miners' clocks differ, and after a block dated ahead, the next ones count at its time until theirs pass it.";
+
 /// How a date-based [`Index`] buckets time: the index types convert by it, and so do the clients
 /// (bindgen emits it). Bucket `i` starts `i * size - phase`
 /// units after 2009-01-01 00:00 UTC, except that a month calendar's bucket 0 starts at January

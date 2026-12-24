@@ -1,7 +1,7 @@
 //! Rows that can be read alone: each with its day, and beside them what they hold.
 
 use bitview_api::{Format, UnfinishedRow};
-use bitview_primitives::{Calendar, Height, Index, Timestamp};
+use bitview_primitives::{Calendar, Height, Index, PERIOD_CLOCK, Timestamp};
 use serde_json::{Map, Value, to_writer};
 use vecdb::{ReadableVec, ValueWriter};
 
@@ -52,14 +52,15 @@ pub(super) fn hours_or_minutes(seconds: u32) -> String {
     }
 }
 
-/// What [`row_key`] says of a row, with how long the row is.
+/// What [`row_key`] says of a row, with how long the row is, and the clock it goes by where a block dated ahead, by two
+/// hours at most, shows: in rows of a day or less.
 fn row_key_unit(index: Index) -> String {
     let span = match index.calendar() {
         Some(Calendar::Seconds(seconds)) => {
             let span = if seconds == 3600 { "an hour".to_owned() } else { hours_or_minutes(seconds) };
-            return format!("Each row is {span}, starting at this time, UTC.");
+            return format!("Each row is {span}, starting at this time, UTC. {PERIOD_CLOCK}");
         }
-        Some(Calendar::Days { size: 1, .. }) => return "Each row is a day, UTC.".to_owned(),
+        Some(Calendar::Days { size: 1, .. }) => return format!("Each row is a day, UTC. {PERIOD_CLOCK}"),
         Some(Calendar::Days { size: 7, .. }) => "a week".to_owned(),
         Some(Calendar::Days { size, .. }) => format!("{size} days"),
         Some(Calendar::Months { size: 1, .. }) => "a month".to_owned(),
