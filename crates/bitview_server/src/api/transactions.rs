@@ -9,8 +9,8 @@ use axum::{
     response::{IntoResponse, Response},
 };
 use bitview_query::{
-    BATCH_OUTSPENDS, KIND_TXS_PER_REQUEST, Query, RepresentationId, ResolvedConfirmedTx, ResolvedTransaction,
-    Result as QueryResult,
+    BATCH_OUTSPENDS, Error as QueryError, KIND_TXS_PER_REQUEST, Query, RepresentationId, ResolvedConfirmedTx,
+    ResolvedTransaction, Result as QueryResult,
 };
 use bitview_api::{KindTxs, MerkleProof, RbfResponse, TxProgress};
 use bitview_primitives::{Hex, Timestamp, Transaction, TxIndex, TxStatus, Txid, Vout};
@@ -137,7 +137,11 @@ impl AppState {
             content_type,
             Answer::settled,
             move |q| {
-                let tx = q.resolve_confirmed_tx(&txid)?;
+                let tx = q.resolve_confirmed_tx(&txid).map_err(|error| match error {
+                    // It may be waiting, which the text for an unknown one denies.
+                    QueryError::UnknownTxid => QueryError::UnprovenTxid,
+                    error => error,
+                })?;
                 let (identity, settled) = (tx.identity(), tx.is_settled());
                 Ok((tx, identity, settled))
             },

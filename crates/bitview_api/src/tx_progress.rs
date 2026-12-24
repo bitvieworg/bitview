@@ -21,7 +21,7 @@ pub struct TxProgress {
     /// What it pays now, in all, while it waits (sats, not a rate)
     #[schemars(example = 282)]
     pub fee: Option<Sats>,
-    /// Its size, while it waits (vbytes): an amount in sats over it is a rate in sat/vB
+    /// Its size as fee rates count it, while it waits (vbytes): an amount in sats over it is a rate in sat/vB. More than its own where it holds many signature operations
     #[schemars(example = 141)]
     pub vsize: Option<VSize>,
     /// What a new version of it would have to pay in place of `fee`, while it waits. Only whoever

@@ -57,6 +57,8 @@ pub enum Error {
     UnknownAddress,
     #[error("Transaction not found: this server's node doesn't see it")]
     UnknownTxid,
+    #[error("No proof: this server's node doesn't see this transaction in a block")]
+    UnprovenTxid,
     #[error("This mining pool does not exist: /api/v1/mining/pools lists every pool's slug")]
     UnknownPool,
     #[error("{0}")]

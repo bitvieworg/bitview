@@ -56,7 +56,9 @@ fn error_details(error: &QueryError) -> (StatusCode, ErrorCode) {
             ErrorCode::UnknownAfterTxid,
         ),
         QueryError::UnknownAddress => (StatusCode::NOT_FOUND, ErrorCode::UnknownAddress),
-        QueryError::UnknownTxid => (StatusCode::NOT_FOUND, ErrorCode::UnknownTxid),
+        QueryError::UnknownTxid | QueryError::UnprovenTxid => {
+            (StatusCode::NOT_FOUND, ErrorCode::UnknownTxid)
+        }
         QueryError::UnknownPool => (StatusCode::NOT_FOUND, ErrorCode::UnknownPool),
         QueryError::NotFound(_) => (StatusCode::NOT_FOUND, ErrorCode::NotFound),
         QueryError::OutOfRange(_) => (StatusCode::NOT_FOUND, ErrorCode::OutOfRange),

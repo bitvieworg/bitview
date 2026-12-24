@@ -1,7 +1,8 @@
 //! The projected blocks, block 0 first, packed as Core's block assembler packs, by modified fees
 //! (the operator's `prioritisetransaction` deltas included) within Core's default budgets: whole
 //! chunks by descending feerate, in dependency order, each block within Core's weight and sigop
-//! budgets.
+//! budgets. One thing differs: a chunk that just misses takes the place of the newest smaller ones
+//! when it pays more than they do (`pack`).
 //! Equal feerates go as Core's chunk index orders them: the shorter run of equal-feerate chunks
 //! within its cluster first, then the chunk whose greatest txid is lower. At every virtual block
 //! boundary, partially consumed components split and are linearized again. A chunk that
