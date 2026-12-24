@@ -2,6 +2,7 @@ mod cumulative_source;
 mod cumulative_state;
 mod indexes;
 mod lazy_window_start_vec;
+mod pass_on;
 mod period;
 mod range_map;
 mod stored;

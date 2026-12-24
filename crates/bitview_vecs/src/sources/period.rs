@@ -1,8 +1,6 @@
 use std::{
     any::Any,
-    collections::BTreeMap,
     marker::PhantomData,
-    path::PathBuf,
     sync::{Arc, Mutex, PoisonError},
 };
 
@@ -12,10 +10,12 @@ use bitview_error::Result;
 use bitview_primitives::Version;
 use schemars::JsonSchema;
 use vecdb::{
-    AnyStoredVec, AnyVec, Database, Formattable, Header, ImportableVec, PcoVec, PcoVecValue,
-    ReadSnapshot, ReadableBoxedVec, ReadableCloneableVec, ReadableVec, Region,
-    Stamp, StoredVec, TypedVec, VecIndex, WritableVec, read_scope,
+    AnyStoredVec, AnyVec, Database, Formattable, ImportableVec, PcoVec, PcoVecValue, ReadSnapshot,
+    ReadableBoxedVec, ReadableCloneableVec, ReadableVec, Stamp, StoredVec, TypedVec, VecIndex,
+    WritableVec, read_scope,
 };
+
+use super::pass_on::pass_on;
 
 type Closed<I, T> = PcoVec<I, T>;
 
@@ -112,20 +112,10 @@ impl<I: VecIndex, T: PcoVecValue, W: PeriodWord> PeriodVec<I, T, W> {
 }
 
 impl<I: VecIndex, T: PcoVecValue, W: PeriodWord> AnyVec for PeriodVec<I, T, W> {
-    fn version(&self) -> Version {
-        self.closed.version()
-    }
-
-    fn name(&self) -> &str {
-        self.closed.name()
-    }
+    pass_on!(AnyVec => closed);
 
     fn len(&self) -> usize {
         self.closed.len()
-    }
-
-    fn is_mutable(&self) -> bool {
-        self.closed.is_mutable()
     }
 
     fn region_names(&self) -> Vec<String> {
@@ -141,52 +131,14 @@ impl<I: VecIndex, T: PcoVecValue, W: PeriodWord> TypedVec for PeriodVec<I, T, W>
 }
 
 impl<I: VecIndex, T: PcoVecValue, W: PeriodWord> AnyStoredVec for PeriodVec<I, T, W> {
-    fn db_path(&self) -> PathBuf {
-        self.closed.db_path()
-    }
-
-    fn region(&self) -> &Region {
-        self.closed.region()
-    }
-
-    fn header(&self) -> &Header {
-        self.closed.header()
-    }
-
-    fn mut_header(&mut self) -> &mut Header {
-        self.closed.mut_header()
-    }
-
-    fn saved_stamped_changes(&self) -> u16 {
-        self.closed.saved_stamped_changes()
-    }
+    pass_on!(AnyStoredVec => closed);
 
     fn write(&mut self) -> vecdb::Result<bool> {
         self.closed.write()
     }
 
-    fn db(&self) -> Database {
-        self.closed.db()
-    }
-
-    fn real_stored_len(&self) -> usize {
-        self.closed.real_stored_len()
-    }
-
-    fn stored_len(&self) -> usize {
-        self.closed.stored_len()
-    }
-
-    fn any_save_changes(&self, stamp: Stamp) -> vecdb::Result<()> {
-        self.closed.any_save_changes(stamp)
-    }
-
     fn any_write_checkpoint(&mut self, stamp: Stamp) -> vecdb::Result<()> {
         self.closed.any_write_checkpoint(stamp)
-    }
-
-    fn any_remove_changes_above(&self, stamp: Stamp) -> vecdb::Result<()> {
-        self.closed.any_remove_changes_above(stamp)
     }
 
     fn remove(self) -> vecdb::Result<()> {
@@ -203,16 +155,7 @@ impl<I: VecIndex, T: PcoVecValue, W: PeriodWord> AnyStoredVec for PeriodVec<I, T
 }
 
 impl<I: VecIndex, T: PcoVecValue, W: PeriodWord> WritableVec<I, T> for PeriodVec<I, T, W> {
-    /// A closed period.
-    #[inline]
-    fn push(&mut self, value: T) {
-        self.closed.push(value);
-    }
-
-    #[inline]
-    fn pushed(&self) -> &[T] {
-        self.closed.pushed()
-    }
+    pass_on!(WritableVec => closed);
 
     fn truncate_if_needed_at(&mut self, index: usize) -> vecdb::Result<()> {
         self.drop_open_from(index);
@@ -223,59 +166,11 @@ impl<I: VecIndex, T: PcoVecValue, W: PeriodWord> WritableVec<I, T> for PeriodVec
         self.drop_open_from(0);
         self.closed.reset()
     }
-
-    fn is_dirty(&self) -> bool {
-        self.closed.is_dirty()
-    }
-
-    fn rollback(&mut self) -> vecdb::Result<()> {
-        self.closed.rollback()
-    }
-
-    fn find_rollback_files(&self) -> vecdb::Result<BTreeMap<Stamp, PathBuf>> {
-        self.closed.find_rollback_files()
-    }
-
-    fn save_rollback_state(&mut self) {
-        self.closed.save_rollback_state();
-    }
 }
 
 /// The writer reads the closed periods alone.
 impl<I: VecIndex, T: PcoVecValue, W: PeriodWord> ReadableVec<I, T> for PeriodVec<I, T, W> {
-    #[inline]
-    fn cursor_chunk_size(&self) -> usize {
-        self.closed.cursor_chunk_size()
-    }
-
-    #[inline]
-    fn read_into_at(&self, from: usize, to: usize, buf: &mut Vec<T>) {
-        self.closed.read_into_at(from, to, buf);
-    }
-
-    fn for_each_chunk_at(&self, from: usize, to: usize, f: &mut dyn FnMut(usize, &[T])) {
-        self.closed.for_each_chunk_at(from, to, f);
-    }
-
-    fn for_each_range_dyn_at(&self, from: usize, to: usize, f: &mut dyn FnMut(T)) {
-        self.closed.for_each_range_dyn_at(from, to, f);
-    }
-
-    #[inline]
-    fn try_fold_range_at<B, E, F: FnMut(B, T) -> std::result::Result<B, E>>(
-        &self,
-        from: usize,
-        to: usize,
-        init: B,
-        f: F,
-    ) -> std::result::Result<B, E> {
-        self.closed.try_fold_range_at(from, to, init, f)
-    }
-
-    #[inline]
-    fn collect_one_at(&self, index: usize) -> Option<T> {
-        self.closed.collect_one_at(index)
-    }
+    pass_on!(ReadableVec => closed);
 
     #[inline]
     fn read_sorted_into_at(&self, indices: &[usize], out: &mut Vec<T>) {
@@ -356,22 +251,12 @@ impl<I: VecIndex, T: PcoVecValue, W: PeriodWord> PeriodVecReader<I, T, W> {
 }
 
 impl<I: VecIndex, T: PcoVecValue, W: PeriodWord> AnyVec for PeriodVecReader<I, T, W> {
-    fn version(&self) -> Version {
-        self.closed.version()
-    }
-
-    fn name(&self) -> &str {
-        self.closed.name()
-    }
+    // (Not mutable either: closed periods never change, and no settled range reaches the open one.)
+    pass_on!(AnyVec => closed);
 
     fn len(&self) -> usize {
         let (closed, open) = self.view();
         closed + usize::from(open.is_some())
-    }
-
-    /// Closed periods never change, and no settled range reaches the open one.
-    fn is_mutable(&self) -> bool {
-        self.closed.is_mutable()
     }
 
     fn region_names(&self) -> Vec<String> {

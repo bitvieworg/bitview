@@ -1,16 +1,15 @@
-use std::{collections::BTreeMap, path::PathBuf};
-
 use bitview_primitives::Day1;
 use bitview_error::Result;
 use bitview_primitives::{Height, Version};
 use rangeindex::RangeMap;
 use schemars::JsonSchema;
 use vecdb::{
-    AnyStoredVec, AnyVec, Budgeted, Database, Formattable, Header, ImportableVec, PcoVec,
-    PcoVecValue, ReadableBoxedVec, ReadableCloneableVec, ReadableVec, Region, Rw, Stamp,
-    StorageMode, StoredVec, TypedVec, WritableVec,
+    AnyStoredVec, AnyVec, Budgeted, Database, Formattable, ImportableVec, PcoVec, PcoVecValue,
+    ReadableBoxedVec, ReadableCloneableVec, ReadableVec, Rw, Stamp, StorageMode, StoredVec,
+    TypedVec, WritableVec,
 };
 
+use super::pass_on::pass_on;
 use crate::{IndexSources, RangeMapVec, read_sorted_optional};
 
 type HeightVec<T> = PcoVec<Height, T, Budgeted>;
@@ -126,20 +125,10 @@ impl<T: PcoVecValue> StoredSeries<T> {
 }
 
 impl<T: PcoVecValue> AnyVec for StoredSeries<T> {
-    fn version(&self) -> Version {
-        self.height.version()
-    }
-
-    fn name(&self) -> &str {
-        self.height.name()
-    }
+    pass_on!(AnyVec => height);
 
     fn len(&self) -> usize {
         self.height.len()
-    }
-
-    fn is_mutable(&self) -> bool {
-        self.height.is_mutable()
     }
 
     fn region_names(&self) -> Vec<String> {
@@ -155,25 +144,7 @@ impl<T: PcoVecValue> TypedVec for StoredSeries<T> {
 }
 
 impl<T: PcoVecValue> AnyStoredVec for StoredSeries<T> {
-    fn db_path(&self) -> PathBuf {
-        self.height.db_path()
-    }
-
-    fn region(&self) -> &Region {
-        self.height.region()
-    }
-
-    fn header(&self) -> &Header {
-        self.height.header()
-    }
-
-    fn mut_header(&mut self) -> &mut Header {
-        self.height.mut_header()
-    }
-
-    fn saved_stamped_changes(&self) -> u16 {
-        self.height.saved_stamped_changes()
-    }
+    pass_on!(AnyStoredVec => height);
 
     fn write(&mut self) -> vecdb::Result<bool> {
         self.write_with(AnyStoredVec::write)
@@ -187,28 +158,8 @@ impl<T: PcoVecValue> AnyStoredVec for StoredSeries<T> {
         Ok(true)
     }
 
-    fn db(&self) -> Database {
-        self.height.db()
-    }
-
-    fn real_stored_len(&self) -> usize {
-        self.height.real_stored_len()
-    }
-
-    fn stored_len(&self) -> usize {
-        self.height.stored_len()
-    }
-
-    fn any_save_changes(&self, stamp: Stamp) -> vecdb::Result<()> {
-        self.height.any_save_changes(stamp)
-    }
-
     fn any_write_checkpoint(&mut self, stamp: Stamp) -> vecdb::Result<()> {
         self.write_with(|height| height.any_write_checkpoint(stamp))
-    }
-
-    fn any_remove_changes_above(&self, stamp: Stamp) -> vecdb::Result<()> {
-        self.height.any_remove_changes_above(stamp)
     }
 
     fn remove(self) -> vecdb::Result<()> {
@@ -226,15 +177,7 @@ impl<T: PcoVecValue> AnyStoredVec for StoredSeries<T> {
 }
 
 impl<T: PcoVecValue> WritableVec<Height, T> for StoredSeries<T> {
-    #[inline]
-    fn push(&mut self, value: T) {
-        self.height.push(value);
-    }
-
-    #[inline]
-    fn pushed(&self) -> &[T] {
-        self.height.pushed()
-    }
+    pass_on!(WritableVec => height);
 
     fn truncate_if_needed_at(&mut self, index: usize) -> vecdb::Result<()> {
         self.height.truncate_if_needed_at(index)
@@ -243,77 +186,11 @@ impl<T: PcoVecValue> WritableVec<Height, T> for StoredSeries<T> {
     fn reset(&mut self) -> vecdb::Result<()> {
         self.height.reset()
     }
-
-    fn is_dirty(&self) -> bool {
-        self.height.is_dirty()
-    }
-
-    fn rollback(&mut self) -> vecdb::Result<()> {
-        self.height.rollback()
-    }
-
-    fn find_rollback_files(&self) -> vecdb::Result<BTreeMap<Stamp, PathBuf>> {
-        self.height.find_rollback_files()
-    }
-
-    fn save_rollback_state(&mut self) {
-        self.height.save_rollback_state();
-    }
-}
-
-/// The [`ReadableVec`] methods a series passes straight to its per-block vector.
-macro_rules! per_block_reads {
-    () => {
-        #[inline]
-        fn read_cached_into_at(&self, from: usize, to: usize, out: &mut Vec<T>) -> bool {
-            self.height.read_cached_into_at(from, to, out)
-        }
-
-        #[inline]
-        fn cursor_chunk_size(&self) -> usize {
-            self.height.cursor_chunk_size()
-        }
-
-        #[inline]
-        fn read_into_at(&self, from: usize, to: usize, buf: &mut Vec<T>) {
-            self.height.read_into_at(from, to, buf);
-        }
-
-        fn for_each_chunk_at(&self, from: usize, to: usize, f: &mut dyn FnMut(usize, &[T])) {
-            self.height.for_each_chunk_at(from, to, f);
-        }
-
-        fn for_each_range_dyn_at(&self, from: usize, to: usize, f: &mut dyn FnMut(T)) {
-            self.height.for_each_range_dyn_at(from, to, f);
-        }
-
-        #[inline]
-        fn try_fold_range_at<B, E, F: FnMut(B, T) -> std::result::Result<B, E>>(
-            &self,
-            from: usize,
-            to: usize,
-            init: B,
-            f: F,
-        ) -> std::result::Result<B, E> {
-            self.height.try_fold_range_at(from, to, init, f)
-        }
-
-        /// One block is one page either way.
-        #[inline]
-        fn collect_one_at(&self, index: usize) -> Option<T> {
-            self.height.collect_one_at(index)
-        }
-
-        #[inline]
-        fn prefetch_all_at(&self, indices: &[usize]) {
-            self.height.prefetch_all_at(indices);
-        }
-    };
 }
 
 /// The writer reads its own rows from the per-block vector alone.
 impl<T: PcoVecValue> ReadableVec<Height, T> for StoredSeries<T> {
-    per_block_reads!();
+    pass_on!(ReadableVec => height);
 
     #[inline]
     fn read_sorted_into_at(&self, indices: &[usize], out: &mut Vec<T>) {
@@ -349,20 +226,10 @@ pub struct SeriesReader<T: PcoVecValue> {
 }
 
 impl<T: PcoVecValue> AnyVec for SeriesReader<T> {
-    fn version(&self) -> Version {
-        self.height.version()
-    }
-
-    fn name(&self) -> &str {
-        self.height.name()
-    }
+    pass_on!(AnyVec => height);
 
     fn len(&self) -> usize {
         self.height.len()
-    }
-
-    fn is_mutable(&self) -> bool {
-        self.height.is_mutable()
     }
 
     fn region_names(&self) -> Vec<String> {
@@ -378,7 +245,8 @@ impl<T: PcoVecValue> TypedVec for SeriesReader<T> {
 }
 
 impl<T: PcoVecValue> ReadableVec<Height, T> for SeriesReader<T> {
-    per_block_reads!();
+    // (A single block too: it is one page either way.)
+    pass_on!(ReadableVec => height);
 
     fn read_sorted_into_at(&self, indices: &[usize], out: &mut Vec<T>) {
         let day_starts = self.day_starts.load();
