@@ -2,7 +2,7 @@ use std::ops::Range;
 
 use bitview_plugin_indexer::{FIRST_V29_POLICY_HEIGHT, Indexer, InputRow};
 use bitview_primitives::{TxInIndex, TxOutIndex};
-use bitview_cpfp::Cluster;
+use bitview_cpfp::{Cluster, Role, role};
 use bitview_error::Result;
 use bitview_primitives::{CpfpClusterTxIndex, FeeRate, OutputType, Sats, TxIndex, VSize, Weight};
 use smallvec::SmallVec;
@@ -120,6 +120,7 @@ impl Block {
             &self.fees,
             &self.weights,
             &mut self.effective_fee_rates,
+            &mut self.masks,
         );
         self.tally.same_block_spending = components.spending_in_block();
 
@@ -143,7 +144,7 @@ impl Block {
         Ok(())
     }
 
-    /// Completes each transaction's mask (its flags, CPFP role and nonstandard) and sums the
+    /// Completes each transaction's mask (its flags and nonstandard) and sums the
     /// value of each kind's transactions, inscriptions' fees, the payments' tallies and the fee
     /// ranges.
     fn value_kinds(
@@ -161,12 +162,7 @@ impl Block {
         Columns::or_into(bits, self.task_offset, &mut self.masks);
         for tx in 0..self.masks.len() {
             let fee = self.fees[tx];
-            // Against its own feerate in the effective one's measure (not `fee_rates`' vsize).
-            let own = FeeRate::from((fee, self.weights[tx]));
-            let effective = self.effective_fee_rates[tx];
             let mut mask = self.masks[tx];
-            mask |= (u64::from(effective > own) << CPFP_PARENT)
-                | (u64::from(effective < own) << CPFP_CHILD);
             let nonstandard = is(mask, UNCONDITIONAL)
                 || (is(mask, DUST) && (!free_dust_relayed || fee != Sats::ZERO));
             mask |= u64::from(nonstandard) << NONSTANDARD;
@@ -190,7 +186,8 @@ impl Block {
             }
             // The coinbase spends nothing.
             if tx > 0 {
-                self.ranges.add(fee, self.vsizes[tx], effective);
+                self.ranges
+                    .add(fee, self.vsizes[tx], self.effective_fee_rates[tx]);
                 let value = self.input_values[tx];
                 let mut rest = mask;
                 while rest != 0 {
@@ -276,7 +273,8 @@ pub struct BlockComponents {
 }
 
 impl BlockComponents {
-    /// Computes chunk rates for each same-block dependency component.
+    /// Computes chunk rates for each same-block dependency component, and sets its members' CPFP
+    /// roles in `masks`.
     #[allow(clippy::too_many_arguments)]
     fn compute(
         &mut self,
@@ -288,6 +286,7 @@ impl BlockComponents {
         fees: &[Sats],
         weights: &[Weight],
         effective_fee_rates: &mut Vec<FeeRate>,
+        masks: &mut [u64],
     ) {
         // Alone, a transaction's effective feerate is its own, over the same exact measure.
         effective_fee_rates.clear();
@@ -305,9 +304,15 @@ impl BlockComponents {
             fees,
             weights,
             |_| true,
-            |txs, feerate| {
+            |txs, chunk| {
+                let feerate = FeeRate::from(chunk);
                 for &tx in txs {
                     effective_fee_rates[tx] = feerate;
+                    match role((fees[tx], weights[tx]), chunk) {
+                        Some(Role::Parent) => masks[tx] |= 1 << CPFP_PARENT,
+                        Some(Role::Child) => masks[tx] |= 1 << CPFP_CHILD,
+                        None => {}
+                    }
                 }
             },
         );
@@ -315,11 +320,11 @@ impl BlockComponents {
 
     /// Links a block's transactions to the outputs of their own block they spend and linearizes
     /// each dependency component holding a `wanted` one, passing each chunk's members (places in
-    /// the block) and feerate to `emit`, component by component in chunk order. A transaction with
-    /// neither parents nor children in the block is in no chunk. `txin_starts` and
-    /// `output_starts`: each transaction's first input and output; `spent_txouts`: the block's
-    /// inputs' spent outputs, from input `input_base`; `output_end`: the block's end of outputs;
-    /// `weights`: what feerates are measured over.
+    /// the block), and their fee and weight in all, to `emit`, component by component in chunk
+    /// order. A transaction with neither parents nor children in the block is in no chunk.
+    /// `txin_starts` and `output_starts`: each transaction's first input and output;
+    /// `spent_txouts`: the block's inputs' spent outputs, from input `input_base`; `output_end`:
+    /// the block's end of outputs; `weights`: what feerates are measured over.
     #[allow(clippy::too_many_arguments)]
     pub fn chunks(
         &mut self,
@@ -331,7 +336,7 @@ impl BlockComponents {
         fees: &[Sats],
         weights: &[Weight],
         wanted: impl Fn(usize) -> bool,
-        mut emit: impl FnMut(&[usize], FeeRate),
+        mut emit: impl FnMut(&[usize], (Sats, Weight)),
     ) {
         let n = fees.len();
         debug_assert_eq!(weights.len(), n);
@@ -403,7 +408,7 @@ impl BlockComponents {
         local_index: &mut [u32],
         chunk: &mut Vec<usize>,
         cluster: &mut Cluster,
-        emit: &mut impl FnMut(&[usize], FeeRate),
+        emit: &mut impl FnMut(&[usize], (Sats, Weight)),
     ) {
         for (local, &(_, tx)) in members.iter().enumerate() {
             local_index[tx] = local as u32;
@@ -420,10 +425,12 @@ impl BlockComponents {
             );
         }
 
-        cluster.linearize(|txs, feerate| {
+        cluster.linearize(|txs, _| {
             chunk.clear();
             chunk.extend(txs.iter().map(|&local| members[u32::from(local) as usize].1));
-            emit(chunk, feerate);
+            let fee = chunk.iter().map(|&tx| fees[tx]).sum();
+            let weight = chunk.iter().map(|&tx| weights[tx]).sum();
+            emit(chunk, (fee, weight));
         });
     }
 

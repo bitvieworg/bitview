@@ -56,13 +56,13 @@ const SUMMARY: &str = "Every transaction of a block, in block order, as mempool.
 `vsize` is the weight / 4, unrounded, and `value` the sum of the outputs. `rate` is the effective feerate, unrounded: \
 the fee over the virtual size Bitcoin Core's policy uses (larger for a transaction with many signature operations), as \
 `GET /api/v1/cpfp/{txid}` measures it, or that of its chunk, the group of related transactions it was worth mining \
-with, where the group changes its rate. mempool.space's rates can differ: in many blocks it divides by the weight / 4 \
+with. mempool.space's rates can differ: in many blocks it divides by the weight / 4 \
 rounded up, which makes most of them slightly lower, and it groups transactions by a quicker approximation.\n\n\
 `flags` takes mempool.space's bits. Some follow Bitview's own definition:\n\
 - `nonstandard`: Bitcoin Core's default policy at the block's height, as far as one transaction shows.\n\
 - `p2pk`: only when the key's first byte fits its length; mempool.space goes by the script's shape.\n\
-- `cpfp_parent`, `cpfp_child`: only where the group changes the rate, so they always agree with `rate`; \
-mempool.space marks any relative in the block.\n\
+- `cpfp_parent`, `cpfp_child`: only where a transaction paid at least a satoshi less, or more, than its share of its \
+group's fee, by weight; mempool.space marks any relative in the block.\n\
 - `op_return`: only when nothing but data follows `OP_RETURN`.\n\
 - `inscription`: Ordinals envelopes only, not other protocols'.\n\
 - `fake_scripthash`: data that fills its scripts exactly counts only over two outputs or more, the last of at most \

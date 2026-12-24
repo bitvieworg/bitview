@@ -2,9 +2,11 @@
 
 mod cluster;
 mod linearize;
+mod role;
 #[cfg(test)]
 mod tests;
 
 pub use cluster::{Cluster, served_rate};
 
 pub use linearize::compare_feerates;
+pub use role::{Role, role};

@@ -23,8 +23,8 @@ use crate::{
 /// Bump this when fee/feerate aggregation logic changes (e.g., skip coinbase, skip zero-fee).
 const VERSION: Version = Version::new(5);
 /// Bump this when chunking changes (`bitview_cpfp::Cluster::linearize`, or the weights it measures
-/// over): effective rates and CPFP roles.
-const CHUNK_VERSION: Version = Version::new(5);
+/// over) or `bitview_cpfp::role` does: effective rates and CPFP roles.
+const CHUNK_VERSION: Version = Version::new(6);
 
 impl Vecs {
     pub(crate) fn import(

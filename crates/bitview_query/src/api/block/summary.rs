@@ -169,17 +169,8 @@ impl Query {
             summary.flags |= u64::from(summary.flags & bit::RBF == 0) * bit::NO_RBF;
         }
 
-        // A transaction's rate is its own, or its chunk's where the chunk changed it: where its
-        // stored CPFP bit is set, so the rate and the bits always agree. Chunks are the stored
-        // ones': the fee pass's linearization of each same-block component.
-        let changed = |summary: &BlockTxSummary| {
-            summary.flags & (bit::CPFP_PARENT | bit::CPFP_CHILD) != 0
-        };
-        let changed: Vec<bool> = summaries.iter().map(changed).collect();
-        if !changed.contains(&true) {
-            return Ok(summaries);
-        }
-        let changed = |tx: usize| asked.contains(&tx) && changed[tx - asked.start];
+        // A transaction's rate is its chunk's, or its own in none. Chunks are the stored ones':
+        // the fee pass's linearization of each same-block component.
         let inputs = block_span(
             &vecs.inputs.first_txin_index,
             height,
@@ -195,12 +186,10 @@ impl Query {
             TxOutIndex::from(outputs_end),
             &fees,
             &adjusted,
-            changed,
-            |chunk, _| {
-                let fee = chunk.iter().map(|&tx| fees[tx]).sum();
-                let weight = chunk.iter().map(|&tx| adjusted[tx]).sum();
+            |tx| asked.contains(&tx),
+            |chunk, (fee, weight)| {
                 let rate = served_rate(fee, weight);
-                for &tx in chunk.iter().filter(|&&tx| changed(tx)) {
+                for &tx in chunk.iter().filter(|&tx| asked.contains(tx)) {
                     summaries[tx - asked.start].rate = rate;
                 }
             },
