@@ -66,6 +66,15 @@ pub(crate) struct PreparedConfirmedTxs {
     prevouts: Vec<Option<RawPrevout>>,
 }
 
+/// A loaded transaction's ID and block, and what it moved.
+pub(crate) struct ConfirmedPayment<'a> {
+    pub(crate) index: TxIndex,
+    pub(crate) txid: Txid,
+    pub(crate) status: &'a TxStatus,
+    /// Each script it spends, then each it pays, with the satoshis: the spent ones negative.
+    pub(crate) moves: Vec<(&'a Script, i64)>,
+}
+
 impl PreparedConfirmedTxs {
     fn estimated_json_bytes(&self) -> usize {
         self.layouts
@@ -90,13 +99,20 @@ impl PreparedConfirmedTxs {
         self.pos_to_sorted.len()
     }
 
-    /// The scripts the transaction at `pos` in the caller's order spends, then those it pays.
-    pub(crate) fn scripts(&self, pos: usize) -> impl Iterator<Item = &Script> {
+    /// What the transaction at `pos` in the caller's order moved.
+    pub(crate) fn payment(&self, pos: usize) -> ConfirmedPayment<'_> {
         let k = self.pos_to_sorted[pos];
+        let raw_tx = RawTx::from_layout(&self.raw_bytes[k], self.layouts[k]);
         let (at, count) = self.rows.input_offsets[k];
-        let spent = self.prevouts[at..at + count].iter().flatten().map(|prevout| prevout.script.as_script());
-        let paid = RawTx::from_layout(&self.raw_bytes[k], self.layouts[k]).vouts();
-        spent.chain(paid.map(|vout| Script::from_bytes(vout.script_pubkey)))
+        let spent = self.prevouts[at..at + count].iter().flatten();
+        let spent = spent.map(|prevout| (prevout.script.as_script(), -(u64::from(prevout.value) as i64)));
+        let paid = raw_tx.vouts().map(|vout| (Script::from_bytes(vout.script_pubkey), vout.value as i64));
+        ConfirmedPayment {
+            index: self.sorted[k],
+            txid: self.txids[k].unwrap_or_else(|| raw_tx.txid()),
+            status: &self.statuses[k],
+            moves: spent.chain(paid).collect(),
+        }
     }
 
     /// The JSON of the transaction at `pos` in the caller's order.

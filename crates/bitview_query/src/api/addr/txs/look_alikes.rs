@@ -35,17 +35,13 @@ struct Named {
 /// `own`, or like one that another of them names: address poisoning leaves such pairs, and nothing here
 /// tells the genuine one. Two first named in the same transaction aren't compared: whoever pays picks both.
 /// `scripts` are those each of `txs` spends and pays.
-pub(super) fn mark_look_alikes<'a>(
-    own: &Address,
-    txs: &mut [AddressTxBrief],
-    scripts: impl Iterator<Item = Vec<&'a Script>>,
-) {
+pub(super) fn mark_look_alikes(own: &Address, txs: &mut [AddressTxBrief], scripts: Vec<Vec<&Script>>) {
     // Outsiders choose the scripts: std's keyed SipHash.
     let mut ids = HashMap::new();
     let mut named: Vec<Named> = Vec::new();
     // Those each transaction names, each once.
     let mut names = vec![Vec::new(); txs.len()];
-    for (at, scripts) in scripts.enumerate() {
+    for (at, scripts) in scripts.into_iter().enumerate() {
         for script in scripts {
             let id = *ids.entry(script).or_insert_with(|| {
                 let address = Address::from_standard_script(script, OutputType::from(script))?;

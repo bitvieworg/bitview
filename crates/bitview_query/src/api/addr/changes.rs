@@ -94,14 +94,15 @@ impl Query {
             }
         }
         for (change, &tx) in changes.iter_mut().zip(txs) {
-            // Two of 2010's coinbases overwrote an identical earlier one, whose coins are lost: what this one pays only
-            // replaces them.
-            if overwritten_tx_index(tx).is_some() {
-                *change -= sats(Sats::FIFTY_BTC);
-            }
+            *change -= replaced(tx);
         }
         Ok(changes)
     }
+}
+
+/// What of a transaction's payment only replaces lost coins: two of 2010's coinbases overwrote an identical earlier one.
+pub(super) fn replaced(tx: TxIndex) -> i64 {
+    if overwritten_tx_index(tx).is_some() { sats(Sats::FIFTY_BTC) } else { 0 }
 }
 
 /// What a waiting transaction pays `addr` less what it spends from it, once all it spends is known.

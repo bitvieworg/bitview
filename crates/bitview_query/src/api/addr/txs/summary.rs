@@ -3,7 +3,7 @@ use bitview_primitives::{Address, TxIndex, Txid};
 use vecdb::{ReadableVec, VecIndex};
 
 use super::ResolvedAddrChainTxs;
-use crate::{Error, OptionData, Query, ReadPin, Result, read_sorted};
+use crate::{Error, OptionData, Query, Result, read_sorted};
 
 impl Query {
     /// The address's newest `limit` confirmed transactions, or those before `last_seen`, to
@@ -47,19 +47,14 @@ impl Query {
         mut resolved: ResolvedAddrChainTxs,
     ) -> Result<Vec<AddressTxSummary>> {
         let pin = self.page_pin(&mut resolved)?;
-        self.addr_txs_summary_pinned(&resolved, &pin)
-    }
-
-    /// [`Self::addr_txs_summary`] under the pin the page was selected under.
-    pub(super) fn addr_txs_summary_pinned(
-        &self,
-        resolved: &ResolvedAddrChainTxs,
-        pin: &ReadPin,
-    ) -> Result<Vec<AddressTxSummary>> {
-        let Some((output_type, type_index, _)) = resolved.queried_addr else {
+        let ResolvedAddrChainTxs {
+            mut txindices,
+            queried_addr: Some((output_type, type_index, _)),
+            ..
+        } = resolved
+        else {
             return Ok(Vec::new());
         };
-        let mut txindices = resolved.txindices.clone();
         if txindices.is_empty() {
             return Ok(Vec::new());
         }
