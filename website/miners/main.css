@@ -1146,7 +1146,7 @@ main.miners .panel {
 }
 
 /* A low screen (the open Duo or a phone on its side): the same page with its cards and its spaces lower, so the bands start on the first screen. */
-@media (width >= 560px) and (height < 600px) {
+@media (width >= 560px) and (height < 660px) {
   .opening {
     margin-top: 0;
     .belt {
