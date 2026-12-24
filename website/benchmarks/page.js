@@ -342,12 +342,15 @@ function start() {
   choose(named() >= 0 ? named() : fastest(machines));
 }
 
+/** What was special about a run, and whether that left it out: its build is often the reason itself. */
+const whyOf = (r) => [r.left_out ? "Left out" : "", ...new Set([r.build, r.left_out].filter(Boolean))].filter(Boolean).join(": ");
+
 function table() {
   const list = [...runs()].reverse();
-  $("runs").innerHTML = `<thead><tr><th>Commit</th><th>Started</th><th>Tip</th><th>Full run time</th><th>Indexing</th><th>Compute</th><th>Peak memory</th><th>Data dir</th><th>Read</th><th>Written</th></tr></thead><tbody>${list.map((r) => `<tr data-label="${escape(r.label)}" aria-selected="${r === selected}"><td><button type="button" class="pick" aria-pressed="${r === selected}">${escape(rev(r))}</button></td><td>${dated(r.started_at)}</td><td>${grouped(r.chain_height)}${r.build ? `, ${escape(r.build)}` : ""}${r.left_out ? `, <span class="reason" title="${escape(r.left_out)}">left out${r.left_out === r.build ? "" : `: ${escape(r.left_out)}`}</span>` : ""}</td><td>${duration(r.duration_s)}</td><td>${duration(split(r).indexing)}</td><td>${duration(split(r).compute)}</td><td>${bytes(r.peak_memory?.bytes)}</td><td>${bytes(r.disk_bytes)}</td><td>${bytes(r.read_bytes)}</td><td>${bytes(r.written_bytes)}</td></tr>`).join("")}</tbody>`;
+  $("runs").innerHTML = `<thead><tr><th>Commit</th><th>Started</th><th>Tip</th><th>Full run time</th><th>Indexing</th><th>Compute</th><th>Peak memory</th><th>Data dir</th><th>Read</th><th>Written</th></tr></thead>${list.map((r) => `<tbody data-label="${escape(r.label)}"><tr><td><button type="button" class="pick" aria-pressed="${r === selected}">${escape(rev(r))}</button></td><td>${dated(r.started_at)}</td><td>${grouped(r.chain_height)}</td><td>${duration(r.duration_s)}</td><td>${duration(split(r).indexing)}</td><td>${duration(split(r).compute)}</td><td>${bytes(r.peak_memory?.bytes)}</td><td>${bytes(r.disk_bytes)}</td><td>${bytes(r.read_bytes)}</td><td>${bytes(r.written_bytes)}</td></tr>${r.build || r.left_out ? `<tr class="why"><td colspan="10"><span>${escape(whyOf(r))}</span></td></tr>` : ""}</tbody>`).join("")}`;
 }
 $("runs").addEventListener("click", (e) => {
-  const label = e.target.closest("tr[data-label]")?.dataset.label;
+  const label = e.target.closest("[data-label]")?.dataset.label;
   if (label) pick(runs().find((r) => r.label === label));
 });
 
@@ -550,14 +553,14 @@ $("capacity-tables").addEventListener("click", (e) => {
 
 function pick(r) {
   if (!r) return;
-  const focused = document.activeElement?.closest?.("#runs tr[data-label]")?.dataset.label;
+  const focused = document.activeElement?.closest?.("#runs [data-label]")?.dataset.label;
   selected = r;
   if (compared === r) compared = null;
   laps();
   table();
   against();
   view();
-  if (focused) $("runs").querySelector(`tr[data-label="${CSS.escape(focused)}"] .pick`)?.focus();
+  if (focused) $("runs").querySelector(`[data-label="${CSS.escape(focused)}"] .pick`)?.focus();
 }
 function render() {
   const { skipped } = machines[machine];
