@@ -48,7 +48,7 @@ header { display: flex; align-items: center; padding: 10px 0; font: 600 16px/1 v
 header a { display: inline-flex; align-items: center; gap: 8px; min-height: 44px; color: var(--ink); text-decoration: none; }
 header img { width: 22px; height: 22px; }
 header .blog { padding: 0 6px; color: var(--soft); font-weight: 500; }
-header .blog::before { content: "·"; margin: 0 8px 0 2px; }
+header .blog::before { content: "·"; margin-left: 2px; }
 footer { margin-top: 64px; padding: 24px 0 calc(28px + env(safe-area-inset-bottom)); border-top: 1px solid var(--rule); font-size: 15px; color: var(--soft); }
 footer p { margin: 0; }
 footer a { position: relative; color: var(--ink); text-underline-offset: 3px; }

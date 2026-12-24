@@ -24,6 +24,7 @@ All notable changes to Bitview will be documented in this file.
   fee figure and About lead there.
 - Every chart keeps all its axis labels: a price tag, the crosshair's badge or a chosen day's date lies over a label, and
   the label no longer vanishes as one comes near.
+- The Satoshi Trail fills in sooner: it asks for its weeks 32 at a time, where it asked for seven.
 
 ### API
 
