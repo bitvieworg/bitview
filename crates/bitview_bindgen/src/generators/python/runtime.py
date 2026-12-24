@@ -460,15 +460,20 @@ class _EndpointConfig:
         return _EndpointConfig(self.client, self.name, self.index, start, end, limit)
 
     def _at(self, key: Union[int, slice, date, datetime]) -> _EndpointConfig:
-        """One row, or a contiguous range: a step is rejected, not ignored. The server finds the rows
-        of a range's dates: `height` has no calendar to work them out from."""
+        """One row, or a contiguous range: a step is rejected, not ignored."""
         if isinstance(key, date):
             key = _date_to_index(self.index, key)
         if isinstance(key, int):
             return self._new(key, limit=1)
         if key.step not in (None, 1):
             raise ValueError("series slices do not support a step")
-        return self._new(key.start, key.stop)
+        return self._new(self._row(key.start), self._row(key.stop))
+
+    def _row(self, bound: Optional[_Bound]) -> Optional[_Bound]:
+        """A date as its row. `height` and the epochs have no calendar to work it out from: there the server finds it."""
+        if isinstance(bound, date) and self.index in _CALENDARS:
+            return _date_to_index(self.index, bound)
+        return bound
 
     def get_series(self) -> Any:
         return _series_data(self.client.get_json(self._build_path()))

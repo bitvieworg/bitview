@@ -266,8 +266,7 @@ function _endpoint(client, name, index) {
   const path = `/api/series/${encodeURIComponent(name)}/${index}`;
 
   /**
-   * Counted selections send `limit`: the server ends them after resolving a negative start. It also finds a
-   * date's row: `height` has no calendar to work it out from.
+   * Counted selections send `limit`: the server ends them after resolving a negative start.
    * @param {{ start?: number | globalThis.Date, end?: number | globalThis.Date, limit?: number }} range
    * @param {string} [format]
    * @returns {string}
@@ -300,11 +299,17 @@ function _endpoint(client, name, index) {
     take(n) { return rangeBuilder({ start, limit: n }); },
   });
 
+  /**
+   * A date as its row, so a range counted from now keeps its cached answer; without a calendar the server finds it.
+   * @param {number | globalThis.Date} [date]
+   */
+  const row = (date) => date instanceof Date && _CALENDARS.has(index) ? dateToIndex(index, date) : date;
+
   /** @type {DateSeriesEndpoint<T>} */
   const endpoint = {
     ...rangeBuilder({}),
     get(at) { return rangeBuilder({ start: at instanceof Date ? dateToIndex(index, at) : at, limit: 1 }); },
-    slice(start, end) { return rangeBuilder({ start, end }); },
+    slice(start, end) { return rangeBuilder({ start: row(start), end: row(end) }); },
     first(n) { return rangeBuilder({ end: n }); },
     last(n) { return rangeBuilder(n === 0 ? { end: 0 } : { start: -n }); },
     skip(n) { return skippedBuilder(n); },

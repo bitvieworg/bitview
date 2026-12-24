@@ -97,7 +97,7 @@ The day of 2024 with the most fees, in one request:\n\n\
 ```sh\n\
 curl -sG {BASE_URL}{compute} --data-urlencode 'formula=argmax(fees)' -d index=day1 -d start=2024-01-01 -d end=2025-01-01\n\
 ```\n\n\
-Where no formula does it, fetch the rows and work it out in one `python3 -c`, with a `User-Agent` header of your own (`urllib`'s default one is refused).\n\n\
+Where no formula does it, fetch the rows and work it out in one `python3 -c`, with a `User-Agent` header of your own.\n\n\
 Indexes:\n\n\
 {indexes}\n\
 Traps:\n\n\
