@@ -1,4 +1,4 @@
-use std::sync::OnceLock;
+use std::sync::LazyLock;
 
 use bitcoin::{Address, Network};
 use crate::AddressBytes;
@@ -66,8 +66,8 @@ impl Default for Pools {
 
 impl Pools {
     pub fn empty() -> &'static Self {
-        static EMPTY: OnceLock<Pools> = OnceLock::new();
-        EMPTY.get_or_init(Self::default)
+        static EMPTY: LazyLock<Pools> = LazyLock::new(Pools::default);
+        &EMPTY
     }
 
     /// The first pool with a tag in the coinbase script's bytes, ASCII case aside. Read as UTF-8, which
@@ -116,8 +116,7 @@ impl Pools {
 }
 
 pub fn mainnet_pools() -> &'static Pools {
-    static POOLS: OnceLock<Pools> = OnceLock::new();
-    POOLS.get_or_init(|| {
+    static POOLS: LazyLock<Pools> = LazyLock::new(|| {
         let Pools { mut pools, mut by_addr } = Pools::default();
 
         let entries: Vec<JsonPoolEntry> =
@@ -175,5 +174,6 @@ pub fn mainnet_pools() -> &'static Pools {
         }
 
         Pools { pools, by_addr }
-    })
+    });
+    &POOLS
 }
