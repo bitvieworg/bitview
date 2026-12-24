@@ -119,6 +119,8 @@ All notable changes to Bitview will be documented in this file.
 - A shared Studio chart's preview picture says what the chart shows: its full title, its latest value with its unit, and
   the names of its lines when there are several and they fit. The price alone was marked before, whatever the chart was
   about, under a short name such as “Adjustments”.
+- Self-host and the READMEs say the build needs its 16 GB of memory too: on a 4-core Linux machine it took half an hour and
+  nearly 13 GB. Self-host gives the command that lets your own user read the files of a Bitcoin Core run by another.
 
 ### API
 

@@ -592,10 +592,10 @@
       <section id="before-you-start">
         <h2>Before you start</h2>
         <ul>
-          <li><b>A Mac or a Linux machine.</b> The commands are the same on both. The times on this page were measured on Macs.</li>
+          <li><b>A Mac or a Linux machine.</b> The commands are the same on both. The first-sync times on this page were measured on Macs.</li>
           <li><b>Bitcoin Core</b>, synced, on mainnet, with <code>server=1</code> in <code>bitcoin.conf</code> and its <code>blk*.dat</code> files complete from the first block: not pruned. Bitview reads those files itself, so they must be on this machine. On Linux, run <code>bitviewd</code> as the user Bitcoin Core runs as: Core keeps its files closed to others.</li>
           <li><b>Room on disk:</b> <span id="room">…</span> for Bitview, which is what the server showing you this page holds today, and <span id="work">…</span> more for its work files during the first sync. That comes on top of Bitcoin Core’s own <span id="core">blocks</span>, and both keep growing.</li>
-          <li><b>16 GB of memory</b> at least, for the first sync.</li>
+          <li><b>16 GB of memory</b> at least, for the build as much as for the first sync. On a Linux machine with 16 GB and 4 cores, building took half an hour and nearly 13 GB, so close what you can first.</li>
           <li><b>Rust</b>, from <a href="https://rustup.rs">rustup.rs</a>. The first command updates it, then builds the latest release tuned to this machine’s processor. On Linux, install a C compiler and Git first: on Debian or Ubuntu, <code class="wraps">sudo apt install <span>build-essential</span> git</code>.</li>
         </ul>
       </section>
@@ -635,7 +635,7 @@
             <dt>The blocks are in another folder</dt>
             <dd><code class="said">The first block isn't in …: Bitcoin Core keeps its block files elsewhere. Set blocksdir to the folder that holds blk00000.dat</code><p>If Bitcoin Core was given a <code>-blocksdir</code> on its command line, it’s the <code>blocks</code> folder inside that one. There’s nothing to download.</p></dd>
             <dt>Bitcoin Core’s files are closed to you</dt>
-            <dd><code class="said">…/.cookie: Permission denied (os error 13)</code><p>Or the same for its <code>blocks</code> folder or a file in it. Bitcoin Core opens them to the user it runs as and nobody else, and a service often has a user of its own, such as <code>bitcoin</code>: run <code>bitviewd</code> as that user.</p></dd>
+            <dd><code class="said">…/.cookie: Permission denied (os error 13)</code><p>Or the same for its <code>blocks</code> folder or a file in it. Bitcoin Core opens them to the user it runs as and nobody else, and a service often has a user of its own, such as <code>bitcoin</code>: run <code>bitviewd</code> as that user.</p><p>Or, on Linux, let your own user read them. For a Bitcoin Core that keeps its data in <code>/var/lib/bitcoind</code>: <code class="wraps">sudo setfacl -R -m <span>u:$USER:rX,d:u:$USER:rX</span> <span>/var/lib/bitcoind</span></code> (on Debian or Ubuntu, <code>sudo apt install acl</code> first). It holds for the files Bitcoin Core writes later too. It also opens everything else in that folder to your user: Bitcoin Core’s login cookie, which lets a program control it, and any wallet kept there. Joining Bitcoin Core’s group isn’t enough.</p></dd>
             <dt>The node is pruned</dt>
             <dd><code class="said">Bitcoin Core is pruned: it has deleted the first blocks, and Bitview needs every one. Turn pruning off, in its app's options or as prune in bitcoin.conf, then start it once with -reindex (the app offers that by itself): it downloads them again</code><p>That is Bitcoin Core’s whole first sync again.</p></dd>
             <dt>Bitcoin Core isn’t done itself</dt>
