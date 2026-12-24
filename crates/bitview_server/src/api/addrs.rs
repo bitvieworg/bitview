@@ -512,7 +512,7 @@ pub(super) fn add_routes(router: ApiRouter<AppState>) -> ApiRouter<AppState> {
                 if left_out > 0 {
                     content = content.with(WAITING_LEFT_OUT, HeaderValue::from(left_out));
                 }
-                Ok(Answer::ready(tag, content).settled(history.settled).at_height(Some(history.height)))
+                Ok(Answer::ready(tag, content).settled(history.settled).at_height(history.height))
             }).await
         },
         |op| op.id("get_address_history").tag(tags::ADDRESSES).summary("Address history")

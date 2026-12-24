@@ -68,8 +68,9 @@ pub struct AddrHistory {
     pub waiting_left_out: usize,
     /// Whether no block changes it, short of a deep reorg.
     pub settled: bool,
-    /// The published tip.
-    pub height: Height,
+    /// The last block it covers: the published tip, but a settled answer's own, as it stays in caches while the tip goes
+    /// on. `None` when it covers no block.
+    pub height: Option<Height>,
 }
 
 /// One row, before its cells.
@@ -143,11 +144,13 @@ impl Query {
             },
             None => None,
         };
-        let (before, top_settled) = match cursor {
+        // What the rows in blocks are older than, the last block they can lie in, and whether that stays so.
+        let (before, last, top_settled) = match cursor {
             Some(tx) if tx < first_tx(end)? => {
-                (tx, published.is_settled(self.confirmed_status_height_bounded(tx, published)?))
+                let block = self.confirmed_status_height_bounded(tx, published)?;
+                (tx, Some(block), published.is_settled(block))
             }
-            _ => (first_tx(end)?, end_settled),
+            _ => (first_tx(end)?, end.checked_sub(1).map(Height::from), end_settled),
         };
 
         // The waiting ones come first, on the first page, unless what is asked for ends before them.
@@ -263,12 +266,13 @@ impl Query {
                 out
             }
         };
+        // (Counted from today's balance, it turns null once enough payments came after it.)
+        let settled = start_settled && top_settled && !asks_waiting && !is_from_today;
         Ok(AddrHistory {
             bytes,
             waiting_left_out: left_out,
-            // (Counted from today's balance, it turns null once enough payments came after it.)
-            settled: start_settled && top_settled && !asks_waiting && !is_from_today,
-            height: tip,
+            settled,
+            height: if settled { last } else { Some(tip) },
         })
     }
 

@@ -64,9 +64,9 @@ impl AppState {
         self.respond(headers, gate, move |q| {
             let point = q.utxo_set_point(point)?;
             let tag = format!("{name}-{:x}", *BlockHashPrefix::from(point.hash()));
-            let settled = point.is_settled();
+            let (last, settled) = (point.last(), point.is_settled());
             let answer = Answer::new(tag, move |q| Ok(Content::new(JSON, build(q, &point)?)));
-            Ok(answer.settled(settled))
+            Ok(answer.settled(settled).at_height(Some(last)))
         })
         .await
     }
