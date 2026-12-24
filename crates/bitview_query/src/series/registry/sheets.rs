@@ -2,7 +2,7 @@ use std::{borrow::Cow, collections::BTreeMap};
 
 use bitview_api::{Catalog, CatalogChoice, CatalogCover, CatalogGroup, CatalogFigure, CatalogSheet};
 use bitview_catalog::{Group, Sheet, TreeNode};
-use bitview_primitives::{Accumulation, Index, Date, Timestamp, choices::{FIGURE, SHOWN, TIME, UNIT, YEAR}};
+use bitview_primitives::{Accumulation, Index, Date, ONE_DAY_IN_SEC, Timestamp, choices::{FIGURE, SHOWN, TIME, UNIT, YEAR}};
 use bitview_traversable::{Fragment, IndexMap, MetadataFragment, Statistic, Window, sentences, split_metadata};
 use rustc_hash::{FxHashMap, FxHashSet};
 
@@ -27,6 +27,10 @@ const PARTS: [(Sheet, &str); 2] = [(Sheet::Holders, "by holders"), (Sheet::Addre
 /// level, each asked about half as often as the one before. A figure stands in its group where its most asked series does,
 /// one that isn't here after them, where the tree has it. Written by a script, by hand before a release.
 pub(super) const ASKED: &str = include_str!("asked.txt");
+
+/// How long before a year begins its coins are listed, empty until then: the list is made as the server starts, and one started
+/// in December has the new year's at midnight.
+const YEAR_AHEAD: u32 = 31 * ONE_DAY_IN_SEC;
 
 /// The families that say what a number is of its figure, not whose or which part, after every other: what is shown, which
 /// figure of its blocks, over what time and in what. A figure opens on its whole, which has no word of the others.
@@ -217,8 +221,7 @@ pub(super) fn sheets(
     // Ours in their order, then each plugin that names no sheet, under its own name. Figures are in the tree's order.
     let mut by_sheet: BTreeMap<(usize, &str), IndexMap<String, Vec<Number>>> = BTreeMap::new();
     let mut seen = FxHashSet::default();
-    // (Read as the server starts: one still up in January lists the new year's from its next start.)
-    let this_year = Date::from(Timestamp::now()).year().to_string();
+    let newest_year = Date::from(Timestamp::new(*Timestamp::now() + YEAR_AHEAD)).year().to_string();
     let TreeNode::Branch(root) = catalog else {
         unreachable!("the catalog is a branch");
     };
@@ -229,7 +232,7 @@ pub(super) fn sheets(
                 return;
             }
             let Placed { sheet, group, twin, name, says, choices, .. } = placed.remove(id).unwrap_or_default();
-            if twin || choices.iter().any(|word| word.of == YEAR && *word.text > *this_year) {
+            if twin || choices.iter().any(|word| word.of == YEAR && *word.text > *newest_year) {
                 return;
             }
             let sheet = sheet.map_or((SHEETS.len(), plugin.as_str()), |sheet| (sheet as usize, SHEETS[sheet as usize].0));
