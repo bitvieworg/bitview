@@ -230,6 +230,11 @@ All notable changes to Bitview will be documented in this file.
 
 ### Fixes
 
+- On a Mac, a copy of the data folder made on the same disk just after Bitview stopped (Finder's Duplicate, `cp -c`) could
+  be damaged: opened with it, Bitview didn't start, or threw the data of `addresses` or `indexer` away and worked it out
+  again. The table of what a plugin's file holds was longer than its content, and macOS could leave a piece of another
+  file in the unused part of the copy. The original was never harmed. The table now ends with its content, from the first
+  start on; a copy damaged before stays so.
 - A disk error met while `bitviewd` was stopping could pass for the stop itself: the process ended without a word of it.
   It is said as itself now, whichever came first, and with its folder when the UTXO set's history can't be written.
 - A series whose stored rows end before the length it was published with stopped the server when read by day, week or any
