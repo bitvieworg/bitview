@@ -33,6 +33,10 @@ pub struct Vecs<M: StorageMode = Rw> {
     /// Bitcoin Core leaves out of its UTXO set (`OP_RETURN`, or a locking script over
     /// 10,000 bytes), unclaimed block rewards and the two coinbase outputs that BIP30
     /// duplicates overwrote (blocks 91812 and 91722, at 91842 and 91880).
+    /// Bitcoin locked by any other script that can only fail isn't counted here: Bitcoin Core
+    /// keeps those outputs in its UTXO set, so they stay in the circulating supply. By block
+    /// 981373 (December 2026) they held at least 2,616 BTC, 2,609 of it from block 150951 (October
+    /// 2011).
     #[traversable(
         lead = "Burned: bitcoin made unspendable for good.",
         also(
