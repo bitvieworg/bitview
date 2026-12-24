@@ -723,7 +723,7 @@
       </section>
     </main>
     <script type="module">
-      import { AMOUNTS, DEVELOPER, EMAIL, END, GOAL, GOAL_TOTAL, NOTE, OLD_NAME, PERKS, PROOF, SELF, START, SUPPORT, TODAY, VOICES } from "/sponsors/data.js";
+      import { AMOUNTS, DEVELOPER, EMAIL, END, GOAL, GOAL_TOTAL, NOTE, OLD_NAME, PERKS, PROOF, SELF, SPONSORING, START, SUPPORT, TODAY, VOICES } from "/sponsors/data.js";
       import BENCHMARKS from "/benchmarks/data.js";
       import { isFull } from "/benchmarks/runs.js";
       import { SPONSORS } from "/assets/sponsors/list.js";
@@ -834,6 +834,7 @@
       $("gains").innerHTML = gains.map((g) => `<li><b><s>${g.before} →</s> ${g.after}</b><span>${g.what}</span><small>${g.when}</small></li>`).join("");
       $("stops").textContent = `Without funding for development after ${longLabel(GRANT_END)}, work on Bitview stops.`;
       $("thanks").innerHTML = `Thank you, <b>${listed.name}</b>, Bitview's first sponsor: ${towards(FIRST)}, from ${longLabel(FIRST.from)}.`;
+      $("thanks").hidden = !SPONSORING.includes(FIRST);
       $("renew").textContent = `${GRANT.who} currently funds ${fmt(GRANT.usd)} a month through ${longLabel(GRANT_END)}; each renewal is a new application, with no promise. Sponsors make Bitview independent of any one renewal.`;
       $("split").innerHTML = `<div class="bar">${GOAL.map((p) => `<i style="flex: ${p.usd}"></i>`).join("")}</div>`;
       $("split").setAttribute("aria-label", GOAL.map((p) => `${fmt(p.usd)} ${p.name}`).join(", "));

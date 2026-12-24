@@ -104,7 +104,7 @@ Used by <a href="https://sparrowwallet.com/"><picture><source media="(prefers-co
 <!-- /used by -->
 
 <!-- sponsors -->
-Sponsored by <a href="https://www.checkonchain.com/"><picture><source media="(prefers-color-scheme: dark)" srcset="../website/assets/used-by/checkonchain-dark.svg" /><img src="../website/assets/used-by/checkonchain.svg" width="107" height="25" align="absmiddle" alt="Checkonchain" /></picture></a>&emsp;<a href="https://bitview.space/sponsors/">Become a sponsor →</a>
+<a href="https://bitview.space/sponsors/">Become a sponsor →</a>
 <!-- /sponsors -->
 
 Supported by [OpenSats](https://opensats.org/) since December 2024. Donations came from:
