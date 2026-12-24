@@ -78,6 +78,12 @@ In short, since v2026.12.4:
   projected block it would be in, what is ahead of it and, for the next three blocks only, in how many minutes it should
   be in one. For a payment already waiting, ask `GET /api/tx/{txid}/progress`. For a moment after a new block it answers
   503 `state_updating`.
+- `GET /api/fees/now` also says what to pay, in two prices: `within_hour`, to be in a block within the hour, and
+  `within_day`, when a day is soon enough. Each has a `rate` in sat/vB, how often such a price was enough over the last
+  four weeks (`in_time`: 0.937 is 93.7% of the time) and how many minutes that was counted over (`minutes_counted`).
+  Neither is a promise, and both fall short more often while fees climb fast. For the hour, a server counts only the
+  minutes it saw itself, so there `in_time` is null for about its first day. Once Bitcoin Core hasn't answered for
+  5 minutes, the whole answer is a 503, never an old price.
 - `GET /api/block/{hash}/sent`: every transaction of a block but the coinbase, in one answer, a list for each fact: how
   much it sent, who got it (others, only itself, or nobody), its fee, size and number of outputs spent, whether it has
   an `OP_RETURN` output (one that only holds data), and `sender`, a number shared by those whose first input is from the
