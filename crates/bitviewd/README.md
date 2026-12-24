@@ -183,6 +183,7 @@ RUST_LOG=... bitviewd # Control log filtering directly
 ~/.bitview/config.toml   Daemon configuration, always read from here
 
 <bitviewdir>/
+├── files/       Files of your own to serve, if you make it
 ├── logs/        Runtime logs
 ├── mempool/     Block audits and the RBF graveyard
 └── plugins/     One directory per active plugin ID
@@ -191,6 +192,11 @@ RUST_LOG=... bitviewd # Control log filtering directly
 `<bitviewdir>` is `~/.bitview` by default, with a chain subfolder (for
 example `testnet4/`) on any network but mainnet, and can be changed with
 `--bitviewdir`; `config.toml` does not move with it.
+
+A file you put in `files/` is served to everyone who reaches the server, at `/api/files/<its name>`, and read again at
+each request: names of small letters, digits, `-`, `_` and `.`, up to 8 MiB, no folders or links. To replace one, write
+the new one beside it under a name with a leading dot, which isn't served, then rename it: written over in place, it can
+be sent half done.
 
 The active composition owns the entire `plugins/` directory. At startup,
 Bitview removes every entry whose name is not claimed by an active plugin ID.

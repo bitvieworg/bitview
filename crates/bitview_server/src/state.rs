@@ -1,4 +1,4 @@
-use std::{sync::Arc, time::Instant};
+use std::{path::PathBuf, sync::Arc, time::Instant};
 
 use bitview_query::AsyncQuery;
 #[cfg(feature = "full-api")]
@@ -71,6 +71,8 @@ pub struct SharedState {
     pub max_weight: usize,
     pub max_utxos: usize,
     pub cdn_cache_mode: CdnCacheMode,
+    /// The operator's own files (`api::files`).
+    pub files_path: PathBuf,
 }
 
 impl AppState {

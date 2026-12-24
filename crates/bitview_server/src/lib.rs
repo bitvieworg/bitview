@@ -217,6 +217,7 @@ pub async fn app(query: &AsyncQuery, config: ServerConfig) -> Result<Router> {
         max_weight: config.max_weight,
         max_utxos: config.max_utxos,
         cdn_cache_mode: config.cdn_cache_mode,
+        files_path: config.data_path.join("files"),
     };
     let state = AppState::new(query.clone(), shared);
     #[cfg(feature = "full-api")]
