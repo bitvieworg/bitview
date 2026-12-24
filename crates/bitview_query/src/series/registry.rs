@@ -7,6 +7,8 @@ use std::{
 use bitview_catalog::{Retired, SeriesAlias, TreeNode};
 use bitview_plugin::PluginSet;
 use bitview_primitives::{Accumulation, Index, SeriesName};
+#[cfg(feature = "full-api")]
+use bitview_traversable::Blocks;
 use bitview_traversable::{Fragment, MetadataFragment, Traversable};
 use bitview_api::{Catalog, CatalogSheet, DetailedSeriesCount, PaginatedSeries, SeriesCount, SeriesInfo, SeriesListQuery};
 use rustc_hash::{FxHashMap, FxHashSet};
@@ -66,6 +68,9 @@ pub struct SeriesRegistry<'a> {
     alias_places: Vec<SeriesAlias>,
     /// What each retired id or period answers, by the id asked for (see [`Retired`]).
     retired: FxHashMap<Box<str>, Box<str>>,
+    /// See [`Self::range`].
+    #[cfg(feature = "full-api")]
+    ranges: FxHashMap<&'a str, [SeriesName; 2]>,
 }
 
 /// A series' id in an earlier release.
@@ -367,6 +372,12 @@ impl<'a> SeriesRegistry<'a> {
             };
             (id, listed)
         });
+        #[cfg(feature = "full-api")]
+        let ranges = {
+            let mut ranges = FxHashMap::default();
+            collect_ranges(&catalog, &by_series, &mut ranges);
+            ranges
+        };
 
         Self {
             by_series,
@@ -388,6 +399,8 @@ impl<'a> SeriesRegistry<'a> {
                 .filter(|alias| !alias.path.is_empty())
                 .collect(),
             retired: FxHashMap::default(),
+            #[cfg(feature = "full-api")]
+            ranges,
         }
     }
 
@@ -478,6 +491,13 @@ impl<'a> SeriesRegistry<'a> {
     /// The id of the series an alias answers as; `None` for any other name.
     pub(crate) fn canonical(&self, alias: &str) -> Option<&'a str> {
         self.aliases.get(alias).copied()
+    }
+
+    /// The highest and the lowest of each period's blocks for a series read at a period's last block, as the price is:
+    /// the two beside it in the tree that say so of themselves, in its value type.
+    #[cfg(feature = "full-api")]
+    pub(crate) fn range(&self, series: &str) -> Option<&[SeriesName; 2]> {
+        self.ranges.get(self.canonical(series).unwrap_or(series))
     }
 
     /// Every alias with a released place, for the clients (see [`SeriesAlias`]).
@@ -605,6 +625,39 @@ impl<'a> SeriesRegistry<'a> {
             Some(entry) => SeriesEntryLookup::Found(entry),
             None => SeriesEntryLookup::Unsupported(series.indexes().collect()),
         }
+    }
+}
+
+/// What [`SeriesRegistry::range`] answers, for every series under `node`.
+#[cfg(feature = "full-api")]
+fn collect_ranges<'a>(
+    node: &TreeNode,
+    by_series: &FxHashMap<&'a str, Series<'a>>,
+    ranges: &mut FxHashMap<&'a str, [SeriesName; 2]>,
+) {
+    let TreeNode::Branch(branch) = node else {
+        return;
+    };
+    let read_at = |blocks| {
+        branch.children.values().filter_map(move |child| {
+            let TreeNode::Leaf(leaf) = child else {
+                return None;
+            };
+            let (&id, series) = by_series.get_key_value(leaf.leaf.name.as_str())?;
+            let is_read_at = series.window().is_none() && series.period.is_some_and(|rule| rule.blocks == blocks);
+            is_read_at.then_some((id, leaf.leaf.kind.as_str()))
+        })
+    };
+    for (highest, kind) in read_at(Blocks::Highest) {
+        let Some((lowest, _)) = read_at(Blocks::Lowest).find(|&(_, of)| of == kind) else {
+            continue;
+        };
+        for (last, _) in read_at(Blocks::Last).filter(|&(_, of)| of == kind) {
+            ranges.entry(last).or_insert_with(|| [highest.into(), lowest.into()]);
+        }
+    }
+    for child in branch.children.values() {
+        collect_ranges(child, by_series, ranges);
     }
 }
 

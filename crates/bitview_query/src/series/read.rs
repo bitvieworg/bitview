@@ -4,7 +4,7 @@ use bitview_primitives::Height;
 use vecdb::{BoundedVec, ReadBounds};
 
 use super::SeriesAnchor;
-use crate::{Error, Query, Result, SeriesEntry};
+use crate::{Error, Query, Result, SeriesEntry, pin::ReadPin};
 
 /// Selected series and their published read protection.
 ///
@@ -21,7 +21,16 @@ impl SeriesRead {
     pub(super) fn new(query: &Query, entries: Vec<SeriesEntry<'static>>) -> Result<Self> {
         // Every plugin's rows below the published lengths stay put while the pin is held: updates
         // append past them, and only a rollback (which waits for the pin) rewrites them.
-        let pin = query.pin_safe_lengths()?;
+        Ok(Self::pinned(query.pin_safe_lengths()?, entries))
+    }
+
+    /// One series read alone, in the same publication as this read.
+    #[cfg(feature = "full-api")]
+    pub(super) fn alone(&self, query: &Query, entry: SeriesEntry<'static>) -> Self {
+        Self::pinned(query.read_pin(self.pin.clone()), vec![entry])
+    }
+
+    fn pinned(pin: ReadPin, entries: Vec<SeriesEntry<'static>>) -> Self {
         let mut bounds = pin.bounds().clone();
         // A bulk selection only covers rows shared by every requested series.
         for entry in &entries {
@@ -34,12 +43,12 @@ impl SeriesRead {
             entries.iter().all(|entry| bounds.bind(entry.vec).is_some()),
             "every series index has a published bound"
         );
-        Ok(Self {
+        Self {
             entries,
             bounds,
             is_mutable,
             pin: pin.into_inner(),
-        })
+        }
     }
 
     /// The rows every column holds. `StateUpdating` when a lowered publication ends a column
@@ -71,11 +80,14 @@ impl SeriesRead {
     }
 
     pub(crate) fn columns(&self) -> impl ExactSizeIterator<Item = BoundedVec<'_>> + '_ {
-        self.entries.iter().map(|entry| {
-            self.bounds
-                .bind(entry.vec)
-                .expect("selected series bounds were checked at construction")
-                .with_null_rows(entry.null_rows, entry.version())
-        })
+        self.entries.iter().map(|entry| self.column(entry))
+    }
+
+    /// A series at an index of those selected, itself one of them or not, in the same read.
+    pub(super) fn column(&self, entry: &SeriesEntry<'static>) -> BoundedVec<'_> {
+        self.bounds
+            .bind(entry.vec)
+            .expect("selected series bounds were checked at construction")
+            .with_null_rows(entry.null_rows, entry.version())
     }
 }

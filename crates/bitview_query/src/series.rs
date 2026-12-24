@@ -25,6 +25,8 @@ mod latest;
 mod read;
 mod registry;
 #[cfg(feature = "full-api")]
+mod last_time;
+#[cfg(feature = "full-api")]
 mod sentence;
 mod table;
 

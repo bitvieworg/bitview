@@ -371,7 +371,7 @@ fn affixes(value_type: &str) -> Option<(&'static str, &'static str)> {
         "Dollars" => ("$", ""),
         "Percent" => ("", "%"),
         "Bitcoin" => ("", " BTC"),
-        "Sats" => ("", " sats"),
+        "Sats" | "SatsFract" => ("", " sats"),
         "FeeRate" => ("", " sat/vB"),
         "Bytes" | "BytesFract" => ("", " bytes"),
         "VSize" => ("", " vbytes"),

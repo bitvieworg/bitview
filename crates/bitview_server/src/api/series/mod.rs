@@ -38,6 +38,9 @@ use crate::{
     request_state::RequestState,
 };
 
+#[cfg(feature = "full-api")]
+pub mod last_time;
+
 #[derive(Deserialize, JsonSchema)]
 struct SeriesParam {
     series: SeriesName,
