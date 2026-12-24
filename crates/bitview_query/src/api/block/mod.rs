@@ -13,6 +13,7 @@ mod payments;
 pub mod range;
 pub mod range_v1;
 pub mod raw;
+mod sent;
 mod stale;
 mod summary;
 pub mod status;

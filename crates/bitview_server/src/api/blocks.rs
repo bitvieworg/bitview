@@ -7,7 +7,7 @@ use axum::{
 };
 use bitview_query::{Error as QueryError, Query, ResolvedBlocks, Result as QueryResult};
 use bitview_api::{
-    BlockInfo, BlockInfoV1, BlockStatus, BlockTimestamp, BlockTxIndex, BlockTxSummary, ChainTip,
+    BlockInfo, BlockInfoV1, BlockSent, BlockStatus, BlockTimestamp, BlockTxIndex, BlockTxSummary, ChainTip,
 };
 use bitview_primitives::{BlockHash, Height, Hex, Timestamp, Transaction, Txid};
 use schemars::JsonSchema;
@@ -93,6 +93,7 @@ impl BlockForm {
     const TXIDS: Self = Self::new("txids", Answer::settled);
     const TXS: Self = Self::new("txs", Answer::settled);
     const SUMMARY: Self = Self::new("summary", Answer::settled);
+    const SENT: Self = Self::new("sent", Answer::settled);
 
     const fn new(name: &'static str, settle: Settle) -> Self {
         Self { name, settle }
@@ -301,6 +302,21 @@ pub(super) fn add_routes(router: ApiRouter<AppState>) -> ApiRouter<AppState> {
         |op| op.id("get_block_tx_summary").tag(tags::BLOCKS).summary("Block summary of one transaction")
             .description("One transaction of a block, as `GET /api/v1/block/{hash}/summary` shows it. 404 when the block doesn't hold it.")
             .json_response::<BlockTxSummary>().not_modified().not_found(),
+    )).api_route("/api/block/{hash}/sent", get_with(
+        async |headers: HeaderMap, Path(path): Path<BlockHashParam>, _: Empty, RequestState(state): RequestState| {
+            state.respond_block(
+                &headers, state.chain(), path.hash, BlockForm::SENT, None,
+                |q, block| Content::json(&block.anchor_sent(q)?),
+            ).await
+        },
+        |op| op.id("get_block_sent").tag(tags::BLOCKS).summary("What a block's transactions sent")
+            .description("Every transaction of a block but the coinbase in one answer, a list for each fact about them: how much \
+                it sent, who got it (others, only itself, or nobody), its fee, its size, how many outputs it spent, whether it \
+                carries `OP_RETURN` data, and which of them have the same address on their first input. No address is named.\n\n\
+                What is sent is an upper limit, as in `GET /api/txs/day/{date}`: all that didn't go back to an address the \
+                transaction spent from, `OP_RETURN` outputs left out. Change to a new address counts too, as the chain doesn't \
+                tell it from a payment.")
+            .json_response::<BlockSent>().not_modified().not_found(),
     )).api_route("/api/block/{hash}/header", get_with(
         async |headers: HeaderMap, Path(path): Path<BlockHashParam>, _: Empty, RequestState(state): RequestState| {
             state.respond_block(

@@ -59,6 +59,14 @@ fn block_info(height: Height, row: &BlockV1Row, id: BlockHash, header: BlockHead
     }
 }
 
+/// The price at a block, `None` before the first.
+pub(super) fn row_price(row: &BlockV1Row) -> Option<Dollars> {
+    (row.price_cents != *Cents::NAN)
+        .then(|| Cents::from(row.price_cents))
+        .and_then(price_of)
+        .map(Dollars::from)
+}
+
 /// Applies per-request mutable overlays (stale-block orphans and block audit summary) onto a
 /// built V1 block row.
 fn overlay_block_v1(
@@ -270,10 +278,7 @@ impl Query {
                     expected_fees: None,
                     expected_weight: None,
                     similarity: None,
-                    price: (row.price_cents != *Cents::NAN)
-                        .then(|| Cents::from(row.price_cents))
-                        .and_then(price_of)
-                        .map(Dollars::from),
+                    price: row_price(row),
                 };
 
                 let mut row = BlockInfoV1 {

@@ -1,5 +1,5 @@
 use bitview_plugin_indexer::SafeLengths;
-use bitview_api::{BlockInfo, BlockTxIndex, BlockTxSummary};
+use bitview_api::{BlockInfo, BlockSent, BlockTxIndex, BlockTxSummary};
 use bitview_primitives::{BlockHash, Height, Timestamp, TxStatus, Txid};
 use vecdb::{ReadableVec, VecIndex};
 
@@ -88,6 +88,11 @@ impl ResolvedBlocks {
     /// One of the anchor block's transactions in the summary shape.
     pub fn anchor_tx_summary(self, query: &Query, txid: &Txid) -> Result<BlockTxSummary> {
         query.block_tx_summary_at(self.anchor_height()?, txid, &self.read_pin(query))
+    }
+
+    /// What each of the anchor block's transactions sent.
+    pub fn anchor_sent(self, query: &Query) -> Result<BlockSent> {
+        query.block_sent_at(self.anchor_height()?, &self.read_pin(query))
     }
 
     /// Stream the anchor block's transaction page directly to JSON bytes.
