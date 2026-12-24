@@ -1,8 +1,7 @@
-use std::{path::Path, sync::Arc};
+use std::path::Path;
 
 use axum::{
     body::{Body, Bytes},
-    extract::State,
     http::{HeaderMap, HeaderName, HeaderValue, Response, StatusCode, Uri, header},
     response::{IntoResponse, Redirect},
 };
@@ -12,6 +11,7 @@ use crate::{
     Error,
     page_info::{self, Form, Listed, Listing, explorer::Placed},
     router::Site,
+    said::Said,
     website::{self, File, RELEASES, Routes, WORKERS},
 };
 
@@ -68,7 +68,7 @@ pub(crate) fn check_moved(site: &Site) {
             To::Page(to) | To::Replaced(to) => (
                 to,
                 format!("/{to}/").parse::<Uri>().is_ok_and(|uri| {
-                    respond(site, &uri, &HeaderMap::new()).is_ok_and(|answer| answer.status() == StatusCode::OK)
+                    respond(site, &uri, &HeaderMap::new(), &Said::PLAIN).is_ok_and(|answer| answer.status() == StatusCode::OK)
                 }),
                 "a page",
             ),
@@ -86,17 +86,14 @@ const NOT_FOUND_PAGE: &str = "404.html";
 
 /// Any address on the site, `/` included: the file it names, else where it moved, else the not-found answer. A file
 /// there always wins. Every answer is read as the type it declares, and another site it links to learns at most that
-/// the visit came from this one (not which address: an explorer's names what was looked up).
-pub async fn file_handler(
-    State(site): State<Arc<Site>>,
-    headers: HeaderMap,
-    uri: Uri,
-) -> Response<Body> {
-    let mut response = match respond(&site, &uri, &headers) {
+/// the visit came from this one (not which address: an explorer's names what was looked up). `said` is what the server
+/// says of the address, one of Explorer's places.
+pub(crate) fn file_handler(site: &Site, headers: &HeaderMap, uri: &Uri, said: &Said) -> Response<Body> {
+    let mut response = match respond(site, uri, headers, said) {
         Err(error) if error.is_not_found() => match moved(uri.path(), uri.query()) {
             Some(to) => permanent(&to),
             None => not_found(
-                wants_page(&headers)
+                wants_page(headers)
                     .then(|| website::get_file(NOT_FOUND_PAGE).ok())
                     .flatten(),
             ),
@@ -147,7 +144,7 @@ fn other_spelling(address: &str) -> String {
         .map_or_else(|| format!("{address}/"), str::to_owned)
 }
 
-/// A file's version, its content hash.
+/// A file's version, its content hash; a page's, what a release alone changes of it.
 const VERSION: HeaderName = HeaderName::from_static("bitview-version");
 
 /// For an address that names nothing: a page with 404 to a browser (`wants_page`), else the plain message (made a
@@ -194,7 +191,7 @@ fn permanent(location: &str) -> Response<Body> {
     response
 }
 
-fn respond(site: &Site, uri: &Uri, request_headers: &HeaderMap) -> Result<Response<Body>, Error> {
+fn respond(site: &Site, uri: &Uri, request_headers: &HeaderMap, said: &Said) -> Result<Response<Body>, Error> {
     // The path as sent: written the one way, it has no escape to decode. The not-found page is
     // the answer to other addresses, not one of its own.
     let path = uri.path().strip_prefix('/').unwrap_or_default();
@@ -243,13 +240,12 @@ fn respond(site: &Site, uri: &Uri, request_headers: &HeaderMap) -> Result<Respon
         Listing::Listed(listed) => {
             listed_answer(site, &listed, Form::Html, uri.path(), request_headers)
         }
-        Listing::Placed(placed) => Ok(placed_answer(&placed, site.kept(kept), request_headers)),
+        Listing::Placed(_) if matches!(said, Said::Nothing) => missing(found, request_headers),
+        Listing::Placed(placed) => Ok(placed_answer(site, &placed, said, request_headers)),
         Listing::Unlisted => Ok(answer(found, site.kept(kept), request_headers)),
         // Not one of an app's addresses. One it once had: where it opens now. One of them written the slash the other
         // way (its letters or digits too, in Explorer), or under a folder that moved (`MOVED`), or both: there, the
-        // folder's old addresses too, so one answer whatever the address has been through. Else a 404 for search
-        // engines; a browser still gets an app that reads its own address, to say what's missing there (an address that
-        // never was), and the site's 404 for a page whose addresses are its sections.
+        // folder's old addresses too, so one answer whatever the address has been through.
         Listing::Unknown => {
             let rewritten = moved(uri.path(), None);
             let to = [Some(uri.path()), rewritten.as_deref()]
@@ -259,12 +255,20 @@ fn respond(site: &Site, uri: &Uri, request_headers: &HeaderMap) -> Result<Respon
                 .find_map(|address| site.pages.opens(&found.path, &address));
             match to {
                 Some(to) => Ok(permanent(&with_query(&to, uri.query()))),
-                None if found.routes == Some(Routes::Client) && wants_page(request_headers) => {
-                    Ok(not_found(Some(found)))
-                }
-                None => Err(Error::not_found()),
+                None => missing(found, request_headers),
             }
         }
+    }
+}
+
+/// A 404 for search engines at an address of `page`'s folder that names nothing; a browser still gets an app that reads
+/// its own address, to say what's missing there (an address that never was), and the site's 404 for a page whose
+/// addresses are its sections.
+fn missing(page: File, request_headers: &HeaderMap) -> Result<Response<Body>, Error> {
+    if page.routes == Some(Routes::Client) && wants_page(request_headers) {
+        Ok(not_found(Some(page)))
+    } else {
+        Err(Error::not_found())
     }
 }
 
@@ -296,7 +300,7 @@ fn listed_answer(
     } else {
         file_response(listed.contents(form), form.content_type(), listed.policy(form))
     };
-    let mut response = tagged(response, tag, kept);
+    let mut response = tagged(response, tag, tag, kept);
     let link = match form {
         Form::Html => format!(
             "<{}>; rel=\"alternate\"; type=\"text/markdown\"",
@@ -365,35 +369,45 @@ fn answer(
     } else {
         file_response(found.contents(), found.content_type, found.policy)
     };
-    tagged(response, found.hash, kept)
+    tagged(response, found.hash, found.hash, kept)
 }
 
-/// One of Explorer's places: its page, made only for a request that hasn't it.
-fn placed_answer(
-    placed: &Placed<'_>,
-    kept: (&'static str, Option<&'static str>),
-    request_headers: &HeaderMap,
-) -> Response<Body> {
-    let response = if bitview_http::if_none_match(request_headers, Some(placed.tag.as_bytes())) {
+/// One of Explorer's places, with what is said of it: until the next release where only that changes it, else asked
+/// again each second. One the server couldn't tell of is kept by nobody.
+fn placed_answer(site: &Site, placed: &Placed<'_>, said: &Said, request_headers: &HeaderMap) -> Response<Body> {
+    let page = placed.page(said);
+    let whole = || file_response(page.contents(), Form::Html.content_type(), page.policy());
+    let kept = match said {
+        Said::Sentences { settled: true, .. } => site.kept(Kept::Document),
+        Said::Sentences { settled: false, .. } => (REVALIDATE, None),
+        Said::Nothing | Said::Unknown => {
+            let mut response = whole();
+            response.headers_mut().insert(VERSION, HeaderValue::from_static(placed.version()));
+            CachePolicy::NoStore.apply(response.headers_mut());
+            return response;
+        }
+    };
+    let response = if bitview_http::if_none_match(request_headers, Some(page.tag.as_bytes())) {
         bitview_http::not_modified()
     } else {
-        file_response(placed.contents(), Form::Html.content_type(), placed.policy())
+        whole()
     };
-    tagged(response, &placed.tag, kept)
+    tagged(response, &page.tag, placed.version(), kept)
 }
 
-/// A 200 or 304 with the validator and cache policy the two share.
+/// A 200 or 304 with the validator and cache policy the two share, and the version of the page: what a release alone
+/// changes of it, for an open page to tell a newer one is served (`website/assets/version`). (Not told by the
+/// validator, which a CDN that rewrites pages drops: Cloudflare does.)
 fn tagged(
     mut response: Response<Body>,
     etag: &str,
+    version: &str,
     (browser, cdn): (&'static str, Option<&'static str>),
 ) -> Response<Body> {
     let headers = response.headers_mut();
     // Weak: a CDN compressing the file serves other bytes under the same validator.
     headers.insert(header::ETAG, format!("W/\"{etag}\"").parse().unwrap());
-    // The same hash as the file's version, for an open page to tell a newer one is served
-    // (`website/assets/version`): a CDN that rewrites pages drops their ETag (Cloudflare does), not this.
-    headers.insert(VERSION, etag.parse().unwrap());
+    headers.insert(VERSION, version.parse().unwrap());
     headers.insert(header::CACHE_CONTROL, HeaderValue::from_static(browser));
     if let Some(cdn) = cdn {
         headers.insert(CDN_CACHE_CONTROL, HeaderValue::from_static(cdn));

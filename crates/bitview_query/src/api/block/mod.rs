@@ -26,7 +26,7 @@ pub(crate) use txs::PreparedConfirmedTxs;
 
 /// `OutOfRange` for a height past the last block `pin` holds, naming that block; first
 /// [`check_bound`]: while the pin is lowered a block there is being rewritten, not missing.
-fn check_height(pin: &SafeLengths, height: Height) -> Result<()> {
+pub(crate) fn check_height(pin: &SafeLengths, height: Height) -> Result<()> {
     let blocks = pin.lengths().height;
     check_bound(pin, height, blocks)?;
     if height < blocks {

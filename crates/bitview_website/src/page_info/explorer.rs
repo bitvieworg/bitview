@@ -1,14 +1,15 @@
-//! Explorer's places: its blocks, transactions, addresses and blocks to come. Any number of them, so each one's head is
-//! written as it's asked for, from its address alone (what the chain holds there is for the page to ask), in the words
-//! its page keeps (`WORDS`), which its script names the places it opens by too.
+//! Explorer's places: its blocks, transactions, addresses and blocks to come. Any number of them, so each one's page is
+//! written as it's asked for: its head from its address, in the words its page keeps (`WORDS`), which its script names
+//! the places it opens by too, and what the server says is there (`Said`), which the script draws over.
 use std::collections::HashMap;
 
 use axum::{body::Bytes, http::HeaderValue};
 use serde::Deserialize;
 
-use super::{HEAD, Listing, Result, head, index, slot};
+use super::{Listing, Result, Slots, escape, head, index, slots, written};
 use crate::{
     cards,
+    said::Said,
     website::{ORIGIN, hash},
 };
 
@@ -29,10 +30,10 @@ struct Words {
 }
 
 /// One of the places: `/explorer/<kind>/<id>`.
-struct Place {
-    kind: &'static str,
+pub(crate) struct Place {
+    pub(crate) kind: &'static str,
     /// Letters and digits only.
-    id: String,
+    pub(crate) id: String,
     /// What its words call it (page: `nameOf`).
     name: String,
 }
@@ -75,7 +76,7 @@ impl Place {
     }
 
     /// The place at `address`, if that is its one address.
-    fn at(address: &str) -> Option<Self> {
+    pub(crate) fn at(address: &str) -> Option<Self> {
         Self::read(address).filter(|place| place.address() == address)
     }
 }
@@ -103,20 +104,28 @@ fn grouped(height: u32) -> String {
     }
 }
 
-/// Explorer's page, where its head goes, and its places' words.
+/// Explorer's page, where a place's head and words go, and what its places are called.
 pub(super) struct Explorer {
     html: Bytes,
-    head: (usize, usize),
+    slots: Slots,
     policy: Option<HeaderValue>,
     hash: &'static str,
     words: HashMap<String, Words>,
     cards: bool,
 }
 
-/// A place's page: Explorer's, with the place's head.
+/// A place and the page it opens in.
 pub(crate) struct Placed<'a> {
     explorer: &'a Explorer,
+    place: Place,
+}
+
+/// A place's page: Explorer's, with the place's head and what is said of it.
+pub(crate) struct PlacePage<'a> {
+    explorer: &'a Explorer,
     head: String,
+    /// After what the page itself has there, which stays for the eye. Empty where nothing is said.
+    body: String,
     /// Its validator.
     pub(crate) tag: String,
 }
@@ -131,7 +140,7 @@ impl Explorer {
             return Err(format!("Its places' words must be of {}", KINDS.join(", ")).into());
         }
         Ok(Self {
-            head: slot(&html, HEAD)?,
+            slots: slots(&html)?,
             html: html.into(),
             policy: file.policy,
             hash: file.hash,
@@ -145,31 +154,48 @@ impl Explorer {
         if address == FOLDER {
             return Listing::Unlisted;
         }
-        Place::at(address).map_or(Listing::Unknown, |place| Listing::Placed(self.placed(&place)))
+        Place::at(address).map_or(Listing::Unknown, |place| Listing::Placed(Placed { explorer: self, place }))
+    }
+}
+
+impl<'a> Placed<'a> {
+    /// What only a release changes of it, whatever is said there: an open page tells a newer one by it.
+    pub(crate) fn version(&self) -> &'static str {
+        self.explorer.hash
     }
 
-    fn placed(&self, place: &Place) -> Placed<'_> {
-        let words = &self.words[place.kind];
-        let [title, description] = [&words.title, &words.description].map(|text| text.replace("{}", &place.name));
+    pub(crate) fn page(&self, said: &Said) -> PlacePage<'a> {
+        let Self { explorer, place } = self;
+        let sentences = match said {
+            Said::Sentences { sentences, .. } => sentences.as_slice(),
+            Said::Nothing | Said::Unknown => &[],
+        };
+        let words = &explorer.words[place.kind];
+        let [title, mut description] = [&words.title, &words.description].map(|text| text.replace("{}", &place.name));
+        if let Some(first) = sentences.first() {
+            description = format!("{first} {description}");
+        }
         let address = place.address();
         // A block's address is its height's, which its hash alone doesn't tell: none is named there, and the script
         // names it once it has the height (Google trusts a script's only where the page names none).
         let is_hash = place.kind == "block" && place.id.len() == 64;
         let canonical = (!is_hash).then(|| format!("{ORIGIN}{address}"));
-        let image = self.cards.then(|| cards::image(&address));
+        let image = explorer.cards.then(|| cards::image(&address));
         let head = head(&title, &description, canonical.as_deref(), None, image.as_deref());
-        let tag = hash([self.hash, "\0", &head].concat().as_bytes());
-        Placed { explorer: self, head, tag }
+        let body = if sentences.is_empty() { String::new() } else { format!("<p data-said>{}</p>", escape(&sentences.join(" "))) };
+        let tag = hash([explorer.hash, "\0", &head, "\0", &body].concat().as_bytes());
+        PlacePage { explorer, head, body, tag }
     }
 }
 
-impl Placed<'_> {
+impl PlacePage<'_> {
     pub(crate) fn policy(&self) -> Option<HeaderValue> {
         self.explorer.policy.clone()
     }
 
     pub(crate) fn contents(&self) -> Bytes {
-        let Explorer { html, head: (start, end), .. } = self.explorer;
-        [&html[..*start], self.head.as_bytes(), &html[*end..]].concat().into()
+        let Explorer { html, slots, .. } = self.explorer;
+        let (_, (start, end)) = *slots;
+        written(html, *slots, self.head.as_bytes(), &[&html[start..end], self.body.as_bytes()].concat())
     }
 }
