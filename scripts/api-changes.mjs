@@ -94,6 +94,7 @@ const FOUND = [
   [/^(fee|effective_fee_rate)_median$/, "tx_$1_median", "check", "", BY_PERIOD],
   [/^(fee|effective_fee_rate)_pct(\d+)$/, "tx_$1_p$2", "check", "", BY_PERIOD],
   [/^price_cagr_(\d+)y$/, "-", "stopped", "", `${computed("((1+price_return_$1y/100)^(1/$1)-1)*100")}: its return is from the last price before the period, no longer the first one in it. In the last two years the two are a few hundredths of a point apart on most days, 2 at most`],
+  [/^class_2009_sopr_24h$/, "-", "stopped", "", "it divided by what the coins had cost, and Bitcoin had no price in 2009, so there is nothing to divide by"],
   [/^class_(\d+)_sopr_24h$/, "-", "stopped", "", computed("vintage_$1_transfer_volume_sum_24h_usd/vintage_$1_value_destroyed_sum_24h")],
   [/^epoch_(\d+)_sopr_24h$/, "-", "stopped", "", computed("halving_epoch_$1_transfer_volume_sum_24h_usd/halving_epoch_$1_value_destroyed_sum_24h")],
   [/^thermo_cap_multiple$/, "-", "stopped", "", computed("market_cap/thermo_cap")],

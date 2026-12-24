@@ -8586,7 +8586,7 @@ class_2009_realized_profit_sum_1y	vintage_2009_realized_profit_sum_1y	nothing		0
 class_2009_realized_profit_sum_1y_cents	vintage_2009_realized_profit_sum_1y	convert	0.01	0.13.0	cents to dollars
 class_2009_realized_profit_sum_24h	vintage_2009_realized_profit_sum_24h	nothing		0.13.0		2026.12.4
 class_2009_realized_profit_sum_24h_cents	vintage_2009_realized_profit_sum_24h	convert	0.01	0.13.0	cents to dollars
-class_2009_sopr_24h	-	stopped		0.13.0	one request computes it, `/api/series/compute?formula=vintage_2009_transfer_volume_sum_24h_usd/vintage_2009_value_destroyed_sum_24h&index=day1`
+class_2009_sopr_24h	-	stopped		0.13.0	it divided by what the coins had cost, and Bitcoin had no price in 2009, so there is nothing to divide by
 class_2009_spent_utxo_count	vintage_2009_spent_utxo_count	nothing		0.13.0		2026.12.4
 class_2009_spent_utxo_count_average_1m	-	stopped		0.13.0	
 class_2009_spent_utxo_count_average_1w	-	stopped		0.13.0	
