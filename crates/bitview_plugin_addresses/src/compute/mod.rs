@@ -8,11 +8,13 @@ pub use readers::{AddrReaders, Workspace};
 pub(crate) use write::UnpublishedState;
 
 use bitview_compute::{WRITE_INTERVAL, undo_tail_start};
-use bitview_distribution::replay;
+use bitview_distribution::replay::{self, Replay};
 use bitview_plugin::{ComputePlugin, UpdateContext, compute_items};
 use bitview_error::Result;
 
-use crate::{Dependencies, Vecs};
+use vecdb::AnyStoredVec;
+
+use crate::{Dependencies, Vecs, room};
 
 impl ComputePlugin for Vecs {
     compute_items!(Dependencies, db);
@@ -29,6 +31,10 @@ impl ComputePlugin for Vecs {
             price,
         } = deps;
         let exit = context.exit();
+        // (Another version of what it reads, the price for one, replaces it as its own does.)
+        if self.checkpoint_len() > 0 && !self.state.p2pkh.any_is_computed_from(version) {
+            room::ask(indexer, self.db.path(), room::BEFORE_REPLACING, room::WHY)?;
+        }
         replay::run(
             self,
             version,
@@ -40,7 +46,7 @@ impl ComputePlugin for Vecs {
                 let mut workspace = Workspace::new(indexer, mappings, &output_heights);
                 // The bulk, then the protected tail, written with its undo: an ordinary update is
                 // the tail alone. From genesis, the 3-pass partition-major bulk engine radix-spools
-                // events into partition-local slices (~50–70 GB transient), replays them through a
+                // events into partition-local slices on disk (room.rs), replays them through a
                 // bounded sliding-window pipeline while flushing `vecs.state` and `vecs.types`, and
                 // emits the remaining series in chronological time slices; incremental catch-ups
                 // use the bounded cache and flush every `WRITE_INTERVAL` blocks.

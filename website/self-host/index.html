@@ -594,7 +594,7 @@
         <ul>
           <li><b>A Mac or a Linux machine.</b> The commands are the same on both. The times on this page were measured on Macs.</li>
           <li><b>Bitcoin Core</b>, synced, on mainnet, with <code>server=1</code> in <code>bitcoin.conf</code> and its <code>blk*.dat</code> files complete from the first block: not pruned. Bitview reads those files itself, so they must be on this machine. On Linux, run <code>bitviewd</code> as the user Bitcoin Core runs as: Core keeps its files closed to others.</li>
-          <li><b>Room on disk:</b> <span id="room">…</span> for Bitview, which is what the server showing you this page holds today, and <span id="work">…</span> more for its work files during the first sync. That comes on top of Bitcoin Core’s own <span id="core">blocks</span>, and both keep growing.</li>
+          <li><b>Room on disk:</b> <span id="room">…</span> for Bitview, which is what the server showing you this page holds today, and <span id="work">…</span> more for its work files during the first sync. That comes on top of Bitcoin Core’s own <span id="core">blocks</span>, and both keep growing. Keep 50 GB free after the first sync too: some upgrades need it for a few minutes. With less, the upgrade says what is missing and waits.</li>
           <li><b>16 GB of memory</b> at least, for the first sync.</li>
           <li><b>Rust</b>, from <a href="https://rustup.rs">rustup.rs</a>. The first command updates it, then builds the latest release tuned to this machine’s processor. On Linux, install a C compiler and Git first: on Debian or Ubuntu, <code class="wraps">sudo apt install <span>build-essential</span> git</code>.</li>
         </ul>

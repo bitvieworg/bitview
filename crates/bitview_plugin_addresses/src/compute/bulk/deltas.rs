@@ -654,6 +654,11 @@ impl SpoolWriter {
         Ok(())
     }
 
+    /// The bytes it has on disk.
+    pub(super) fn written(&self) -> io::Result<u64> {
+        (&self.file).stream_position()
+    }
+
     pub(super) fn into_file(mut self) -> io::Result<File> {
         if !self.buf.is_empty() {
             self.file.write_all(&self.buf)?;

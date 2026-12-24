@@ -10,7 +10,9 @@ use base::{
 use variants::*;
 
 pub use bitview_exit::ShuttingDown;
-pub use rawdb::{Database, Error as RawDBError, PAGE_SIZE, Reader, Region, set_page_cache};
+pub use rawdb::{
+    Database, Error as RawDBError, PAGE_SIZE, Reader, Region, free_space, set_page_cache,
+};
 
 #[cfg(feature = "derive")]
 pub use vecdb_derive::{Bytes, Pco};

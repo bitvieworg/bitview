@@ -10,11 +10,13 @@ mod dependencies;
 mod exposure;
 mod has;
 mod import;
+mod room;
 mod state;
 
 pub use addr::{AddrStateRead, FundedAddressData};
 pub use dependencies::Dependencies;
 pub use has::HasAddresses;
+pub use room::check_room;
 pub use state::{BalanceTables, Breakdown};
 
 use std::{hint::black_box, iter};

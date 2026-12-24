@@ -3,7 +3,14 @@ mod pass1;
 mod pass2;
 mod spool;
 
-use std::{collections::BTreeMap, io, sync::mpsc, thread, time::Instant};
+use std::{
+    collections::{BTreeMap, VecDeque},
+    fs::File,
+    io,
+    sync::mpsc,
+    thread,
+    time::Instant,
+};
 
 use bitview_cohort::{AddressTypeId, AmountRange};
 use bitview_compute::WRITE_INTERVAL;
@@ -25,6 +32,7 @@ use crate::{
         block_loop::collect_years,
         write::{UnpublishedState, write},
     },
+    room,
     state::{AddrCohortState, AddrStates, BalanceTables, Breakdown, ExposedBalances, Held},
 };
 
@@ -85,7 +93,7 @@ fn slice_len(slice: usize, end_usize: usize) -> usize {
 ///
 /// 1. **Pass 1 (Chronological stream):** computes `direct_reuse` and `outflows` via a 16-sharded
 ///    `HashedSpentBits` bitset while radix-partitioning all address events into `PART_LEN`-sized
-///    `F_NOCACHE` unlinked tempfiles (~50–70 GB transient on mainnet).
+///    `F_NOCACHE` unlinked tempfiles (room.rs). Where the disk lacks the room, the first partitions alone: Pass 2 runs it again for the rest once they are replayed.
 /// 2. **Pass 2 (Partition-major, sliding-window pipeline):** replays each contiguous partition in a
 ///    direct-indexed `PartitionStore`, writes completed partitions sequentially
 ///    to `vecs.state` in ascending `type_index` order (unstamped, under `exit.lock()`), flushes
@@ -133,14 +141,32 @@ pub fn process_bulk_from_zero(
     let totals = bitview_primitives::with_address_storage_types!(end_totals);
     let (years, year_starts) = collect_years(mappings, 0..end_usize);
 
-    // Pass 1: chronological stream -> `direct_reuse`, `outflows`, and per-partition event spools.
+    // (The files are taken in the order of the types, whatever groups them.)
+    debug_assert!(pass2_groups().iter().flat_map(|(_, ids)| ids).eq(AddrTypeId::ALL));
+
+    let dir = vecs.db.path().to_owned();
+    {
+        // What a run that was stopped left goes back to the disk first.
+        let _lock = exit.lock();
+        vecs.db.compact()?;
+    }
+    room::ask(indexer, &dir, room::REPLACED, room::WHY)?;
+
+    // Pass 1: chronological stream -> `direct_reuse`, `outflows`, and per-partition event spools, in partition order.
     let Pass1Output {
         direct_reuse,
         outflows,
         mut spools,
-        part_bases,
-        part_counts,
-    } = run_pass1(vecs.db.path(), &totals, env, columns, end_usize)?;
+    } = run_pass1(&dir, &totals, env, columns, end_usize, 0)?;
+    let mut parts_taken = 0usize;
+    // The next partition's: the chain is read again where the last reading had no room for it.
+    let mut take_spool = |spools: &mut VecDeque<File>| -> Result<File> {
+        if spools.is_empty() {
+            *spools = run_pass1(&dir, &totals, env, columns, end_usize, parts_taken)?.spools;
+        }
+        parts_taken += 1;
+        Ok(spools.pop_front().expect("a reading keeps a partition"))
+    };
 
     // Pass 2: partition-major replay, ordered writes to `vecs.state`, and `vecs.types`.
     let pass2_started = Instant::now();
@@ -186,15 +212,14 @@ pub fn process_bulk_from_zero(
 
         for storage_id in storage_ids {
             let total = *storage_id.select(&totals);
-            let num_parts = *storage_id.select(&part_counts);
-            let base = *storage_id.select(&part_bases);
+            let num_parts = total.div_ceil(PART_LEN);
             if num_parts == 0 {
                 continue;
             }
             if num_parts == 1 || rayon::current_num_threads() <= 1 {
                 for local_part in 0..num_parts {
                     let part_len = (total - local_part * PART_LEN).min(PART_LEN);
-                    let file = spools.take_file(base + local_part);
+                    let file = take_spool(&mut spools)?;
                     let (state, breakdown) =
                         replay_partition(storage_id, local_part, part_len, file, &ctx)?;
                     if let Some(bd) = breakdown {
@@ -230,12 +255,14 @@ pub fn process_bulk_from_zero(
                     while next_submit < num_parts
                         && active < max_workers
                         && pending.len() + active < MAX_PASS2_PENDING
+                        // (Another reading needs the room of the partitions under way.)
+                        && (!spools.is_empty() || pending.len() + active == 0)
                     {
                         let local_part = next_submit;
                         next_submit += 1;
                         active += 1;
                         let part_len = (total - local_part * PART_LEN).min(PART_LEN);
-                        let file = spools.take_file(base + local_part);
+                        let file = take_spool(&mut spools)?;
                         let mut guard =
                             PanicGuard(Some(tx.as_ref().expect("pass2 sender live").clone()));
                         let ctx = &ctx;

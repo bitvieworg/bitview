@@ -27,7 +27,12 @@ impl Progress {
         self.read.store(u64::from(end) << 32 | u64::from(height), Ordering::Relaxed);
     }
 
-    /// The last block read and the last to read; `None` before either is told.
+    /// Nothing is read for now.
+    pub fn clear(&self) {
+        self.read.store(0, Ordering::Relaxed);
+    }
+
+    /// The last block read and the last to read; `None` while neither is told.
     pub fn get(&self) -> Option<(u32, u32)> {
         let both = self.read.load(Ordering::Relaxed);
         (both != 0).then_some((both as u32, (both >> 32) as u32))

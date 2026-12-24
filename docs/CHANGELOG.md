@@ -10,6 +10,14 @@ All notable changes to Bitview will be documented in this file.
 
 ### Breaking Changes
 
+#### Upgrading
+
+- The first start works out the data of every address again, once. Have 50 GB of free disk before you upgrade (December
+  2026; it grows with the chain); with 90 GB it is quickest. Nearly all of it is free again at the end.
+- With less than it needs, it changes nothing: the start page and the log say how much that is and how much there is. Make
+  room and it goes on by itself, or start the version before again, which still runs on the same data.
+- Versions before this one didn't look: with too little room they filled the disk, Bitcoin Core's too.
+
 #### Crates
 
 - `bitview_plugin`: `ComputePluginSet` gains a required method, `catch_up`, called between updates for work left until after
