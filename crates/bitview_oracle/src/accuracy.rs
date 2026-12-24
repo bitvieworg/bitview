@@ -3,10 +3,10 @@ use crate::START_HEIGHT;
 /// The first year the oracle priced a block.
 const FIRST_YEAR: u16 = 2015;
 /// The last block measured.
-pub const MEASURED_TO: usize = 974_802;
+pub const MEASURED_TO: usize = 981_245;
 /// The worst block of each year since [`FIRST_YEAR`], in percent: the README's accuracy "By year", its Max column.
 /// Measured again, all change.
-const WORST: [f32; 12] = [33.8, 16.9, 28.6, 28.8, 17.2, 11.6, 14.4, 6.8, 6.6, 6.7, 5.5, 3.5];
+const WORST: [f32; 12] = [12.5, 10.0, 16.9, 13.4, 15.0, 23.2, 14.6, 6.8, 6.4, 7.0, 4.4, 4.7];
 
 /// The price's worst block of a year.
 #[derive(Clone, Copy, Debug, PartialEq)]

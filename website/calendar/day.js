@@ -165,9 +165,9 @@ export async function show(/** @type {Days} */ days, /** @type {number} */ i) {
 }
 
 // ---- The blocks, hour by hour ---------------------------------------------------------------------------------------
-/** The price is the chain's own estimate from this block on, and rough until the end of 2018 (bitview_oracle/README.md, the blocks more than 5% off, by year). */
+/** The price is the chain's own estimate from this block on, and rough until the end of 2017 (bitview_oracle/README.md, the blocks more than 5% off, by year). */
 const ORACLE = 340_000,
-  ROUGH = "2018-12-31";
+  ROUGH = "2017-12-31";
 function hours(/** @type {Days} */ days, /** @type {number} */ i, /** @type {Awaited<ReturnType<typeof loadBlocks>>} */ blocks, /** @type {(slug: string) => string} */ name) {
   const box = $("#view"),
     line = $("#block"),

@@ -1,6 +1,6 @@
 # bitview_oracle
 
-**Version 6**
+**Version 7**
 
 BTC/USD price oracle that derives the bitcoin price from round-dollar patterns in transaction outputs, with no exchange feed or external API. It tracks block by block from height 340,000 (January 2015) onward, starting from a seed price; bundled exchange prices cover the earlier heights.
 
@@ -42,55 +42,60 @@ The spacing between spikes is constant (set by the ratios between dollar amounts
 
 ## How it works
 
-The oracle tracks the price incrementally, block by block, starting from a known seed price. Each new block nudges the estimate. The search window is narrow (12 bins below the previous estimate and 11 above, or +15% / -12% in price), so the oracle can only follow gradual movement, not jump to an arbitrary price from scratch. This is by design: it makes the algorithm resistant to noise.
+The oracle follows the price block by block from a known seed. For every price of a decade, 200 of them 1.16% apart, it keeps a score over the last 12 blocks: how well their payments fit that price, less what it costs to get there from the last answer. The best score is the price. One rule and one set of numbers hold for all heights; the filter alone changes, at height 630,000 (step 1).
 
 For each new block:
 
 ### 1. Filter outputs
 
-Skip the coinbase transaction, and skip every output of a transaction carrying an `OP_RETURN`: that transaction is protocol machinery, not a dollar-denominated payment, so its payout amounts are not price signal. Below height 630,000, also skip every output of a transaction with more than 100 outputs: a large fan-out is a batch payout (exchange sweep, mixer), not a round-dollar payment, and the thin early signal needs it removed. At and above height 630,000, the transaction fan-out cap relaxes to 250 outputs so dense-chain payment activity remains visible while very large fan-outs cannot dominate one EMA slot. Then exclude noisy outputs: script types dominated by protocol activity (P2TR), dust below 1,000 sats, and round BTC amounts (0.01, 0.1, 1.0 BTC, etc.) that create false spikes unrelated to dollar purchases.
+Skip the coinbase transaction, and skip every output of a transaction carrying an `OP_RETURN`: that transaction is protocol machinery, not a dollar-denominated payment, so its payout amounts are not price signal. Below height 630,000, also skip every output of a transaction with more than 100 outputs: a large fan-out is a batch payout (exchange sweep, mixer), not a round-dollar payment, and the thin early signal needs it removed. At and above height 630,000, the transaction fan-out cap relaxes to 250 outputs so dense-chain payment activity remains visible while very large fan-outs cannot dominate a block. Then exclude noisy outputs: script types dominated by protocol activity (P2TR), dust below 1,000 sats, and amounts round in bitcoin: three digits or fewer and then zeros (0.04, 0.125 BTC), or within 0.1% of 1, 2, 3, 5 or 6 times a power of ten sats.
+
+Round bitcoin amounts have to go because at some prices they line up exactly as round dollars do. At $2,512, 0.04 BTC is $100, 0.004 is $10 and 0.4 is $1,000: the oracle once held that price for days while the exchanges had left it.
 
 ### 2. Build a log-scale histogram
 
-Each remaining output amount maps to a bin of a 2,400-bin histogram spanning 12 decades; only indexes 0 through 2,399 count, so amounts rounding past the last bin are dropped:
+Each remaining output amount has a place on a scale of 2,400 bins spanning 12 decades, and is shared between the two bins it lies between, in proportion:
 
 ```
-  bin = round(log₁₀(sats) × 200)       200 bins per decade
+  place = log₁₀(sats) × 200       200 bins per decade
 ```
 
-### 3. Smooth over recent blocks
+The shares are whole 256ths, so a payment added and taken out again leaves no trace.
 
-A single block has too few outputs for a clean signal. The oracle keeps a ring buffer of the last `window_size` block histograms (12 by default, 40 in the slow cold-start regime; see [Configuration](#configuration)) and combines them into an exponential moving average (EMA) that weights recent blocks more heavily:
+### 3. Weigh each price against the block
 
-```
-  EMA[bin] = Σ  weight(age) × histogram[age][bin]
-             age=0..window_size−1
-
-  weight(age) = α × (1 − α)^age         default α = 2/7 (~6-block span)
-```
-
-The EMA is recomputed from the ring buffer each block, so it depends only on the window's histograms. That makes restoring possible: `Oracle::from_checkpoint` takes the exact stored reference bin and replays the window's histograms, and reaches the state of an oracle that ran throughout. The reference bin itself does carry history (each search starts from it), so a restore needs that exact bin, not just a nearby price. The slow cold-start regime also adapts its shape-anchoring profile over its whole run, so a restore inside that regime replays it from height 340,000.
-
-### 4. Score with a 19-point stencil
-
-The fixed ratios between round-dollar amounts ($1, $2, $3, $5, ... $10,000) create a fingerprint: a pattern of 19 spikes with known spacing on the log scale. A stencil encodes this spacing as bin offsets from a $100 reference point:
+The fixed ratios between 19 round-dollar amounts ($1, $2, $3, $5, ... $10,000) make a fingerprint: at any price, each amount lands at a known distance from where $100 lands.
 
 ```
    $1       $5     $10          $50  $100  $200        $1k          $10k
     ↓        ↓      ↓            ↓     ↓     ↓          ↓             ↓
     ·────────·──────·────────────·─────·─────·──────────·─────────────·
   -400     -260   -200          -60    0    +60       +200          +400
-                      bin offsets from the $100 reference point
-                                 (19 offsets total)
+                      bins from where $100 lands
 ```
 
-The oracle slides this stencil across the EMA histogram within the search window. At each candidate position:
+At each of the 200 prices, each amount says how far its payments stand over what is usual around it:
 
-1. **Read** the EMA value at all 19 expected spike locations
-2. **Normalize** each value by dividing by that offset's peak within the search window: this gives rare amounts like $3 equal voting weight to common amounts like $100
-3. **Sum** the 19 normalized values into a single score
+```
+  n = the block's payments at the amount's place
+  b = what is usual there: the share of the last 12 blocks' payments in the
+      12 bins either side, times the block's payments, and 0.02
+  the amount's word = (min(n, b + 2) − b) / (b + 3)
+```
 
-The position with the highest score is where the fingerprint best matches the histogram. In the slow cold-start regime each score also adds `shape_weight` times the candidate's match against a slowly learned arm profile (see [Configuration](#configuration)). Only a candidate with mass on at least two of its arms can win: an empty one, or one arm's lone hit, never moves the oracle. When no candidate qualifies, or no arm carries mass anywhere in the window, the previous reference bin is kept.
+A price's fit is the sum of its 19 words. The limit of `b + 2` gives one service that pays the same amount a hundred times one voice, not a hundred; the 3 keeps a payment or two where none are usual from saying much.
+
+The pattern repeats at ten times the price, so it can't tell the decade. The last price does.
+
+### 4. Take the best way there
+
+Over the window's 12 blocks, from the answer before the first of them, a price's score is that of the best way to it: each block adds its fit where the way stands, and each bin moved costs a point. From one block of the window to the next a way moves at most 3 bins (3.5%). Into the window's first block it may come from any distance, for the same point a bin, so the answer itself can move further in one block: it did by more than 3.5 bins in 248 of 634,803 blocks, 26 bins at most. This is the dynamic programming pitch trackers use on sound, another pattern that repeats at multiples.
+
+The answer's bin is the one with the best score, its two neighbours' counted half; each bin between it and the last answer costs another quarter point, so two prices that fit about as well don't take turns.
+
+Where in the bin the price lies is read off the payments themselves: the middle of those within 2 bins on the 19 amounts, each amount at its exact place, each block's worth half the next one's, each amount's weight damped by a square root. It stays within 1.5 bins of the best one.
+
+An answer rests on the 12 blocks, on the 12 before that each was weighed against, and on the answer before each: `Oracle::new` with a stored answer, then `replay` of the last 24 blocks with theirs, is the oracle that ran throughout, bit for bit.
 
 ### 5. Convert bin to price
 
@@ -102,36 +107,31 @@ A $100 purchase at price P produces `$100 / P × 10⁸` sats, which lands in bin
       = (10 − log₁₀(P)) × 200
 ```
 
-So the stencil's winning position, the bin where $100 purchases land, directly encodes the price:
+So the place where $100 purchases land is the price:
 
 ```
   price = 10^(10 − bin / 200)  dollars
 ```
 
-Parabolic interpolation between the best bin and its two neighbors refines the estimate to sub-bin precision.
-
 ## Input
 
-The oracle consumes one pre-built histogram per block via `process_histogram(&hist)`, a `[u32; 2400]` bin-count array, and returns the updated reference bin.
+`Oracle::process(&histogram)` takes one block's payments, a `[u32; 2400]` array in 256ths of a payment, and returns the new answer as a fractional bin.
 
-The caller filters as it builds the histogram, applying the [step 1](#1-filter-outputs) rules. `PaymentFilter::for_height(height).histogram(txs)` builds a fresh block histogram from non-coinbase transaction outputs. Incremental live callers use `PaymentFilter::MODERN.for_each_bin(outputs, emit)`, which applies the modern fan-out cap without requiring a height.
+The caller filters as it builds the histogram, by the [step 1](#1-filter-outputs) rules. `PaymentFilter::for_height(height).histogram(txs)` builds a block's from the outputs of all its transactions but the coinbase. A caller that keeps one as transactions come and go uses `PaymentFilter::MODERN.for_each_payment(outputs, emit)` with the histogram's `add` and `remove`.
 
 The initial seed must be close to the real price at the starting height. The crate includes typed pre-oracle helpers for exchange prices at heights 0..340,000, made by `src/generate-prices.js` (its header says how); the seed at 339,999 keeps the price the measured path below starts from.
 
-## Configuration
+## The numbers
 
-`Config::for_height` returns the configuration for any height; only `window_size` is public. Its parameters:
+| Number | Value | Why |
+|--------|-------|-----|
+| Window | 12 blocks | long enough for a thin block, short enough to follow a crash |
+| Moving | 1 point a bin; 3 bins at most between two blocks of the window | a price moves less than its echoes are apart |
+| Staying | a quarter point a bin from the last answer | two prices as good don't take turns |
+| Surroundings | 12 bins either side | what is usual around an amount |
+| Limit, doubt | 2 and 3 payments | one loud amount doesn't decide |
 
-| Parameter | Default | Purpose |
-|-----------|---------|---------|
-| `alpha` | 2/7 | EMA decay rate (~6-block span) |
-| `window_size` | 12 | Ring buffer depth in blocks |
-| `search_below` / `search_above` | 12 / 11 | Search window around previous estimate (bins) |
-| `shape_weight` | 0 | Shape-anchoring restoring-force weight. 0 disables it. The slow cold-start sets 8 |
-
-The output-filtering rules (1,000-sat dust floor, excluded P2TR, round-BTC exclusion) are not `Config` parameters: they are constants in the `filter` module so the indexer, per-request reconstruction, and mempool all bin identically. See [Input](#input).
-
-Between heights 340,000 and 508,000 the oracle runs a slower cold-start configuration (`alpha` = 0.10, ~19-block span, `window_size` = 40, `shape_weight` = 8). In the thin pre-2018 output mix the fast default octave-locks onto the round-dollar half-price pattern, so the slow EMA and the shape-anchoring restoring force resist that drift. At 508,000 `Oracle::reconfigure` switches to the defaults above (`shape_weight` back to 0), and `Config::for_height` returns the right one for any height.
+They were chosen by how close the prices came to exchanges' in the odd years, 2015 to 2025. The even years were looked at between rounds: they raised two questions, whose answers were again chosen on the odd ones. So the accuracy below is measured on blocks the numbers were chosen with; only 974,803 to 981,245, 46 days read once after everything was frozen, are a clean test. There no day was 5% off, and the middle one was 0.11%. No exchange price enters the rule itself. Doubling or halving most of them moves the number of blocks more than 5% off by under 15%.
 
 ## Features
 
@@ -145,9 +145,9 @@ Both detect round dollar amounts in a log-scale histogram of output values; they
 | | bitview_oracle | UTXOracle |
 |---|---|---|
 | Resolution | Per-block (~10 min); daily OHLC built downstream | Per-run consensus price + per-output intraday scatter |
-| Operation | Rolling: EMA over ring buffer, updates each block | Batch: processes a full day from scratch, stateless |
-| Algorithm | Stencil scoring with per-offset normalization; adaptive shape anchoring in the slow regime | Multi-step: dual stencil → rough estimate → output-to-USD mapping → iterative convergence |
-| Stencil | 19 round-USD offsets ($1 to $10k), each normalized to its own peak | 803-point Gaussian + weighted spike template targeting 17 round-USD amounts |
+| Operation | Rolling: the last 12 blocks, updates each block | Batch: processes a full day from scratch, stateless |
+| Algorithm | Evidence per amount against its surroundings; the best way through the window's blocks | Multi-step: dual stencil → rough estimate → output-to-USD mapping → iterative convergence |
+| Amounts | 19 round-USD amounts ($1 to $10k), each heard to a limit | 803-point Gaussian + weighted spike template targeting 17 round-USD amounts |
 | Round BTC handling | Excluded from histogram entirely | Histogram bins smoothed by averaging neighbors |
 | Output filtering | Per-tx OP_RETURN drop, then per-output: script type, dust threshold, round BTC | Per-tx: not coinbase, no OP_RETURN, exactly 2 outputs, ≤5 inputs, no same-day inputs, ≤500-byte witness |
 | Validated from | Height 340,000 (January 2015) | Dec 15, 2023 |
@@ -157,24 +157,22 @@ Both detect round dollar amounts in a log-scale histogram of output values; they
 
 ## Accuracy
 
-Tested over 634,803 exchange-covered blocks after running the oracle from height 340,000 through height 974,802. Error is measured per block as distance from the oracle estimate to the exchange high/low range at that height. If the oracle falls within the range, the error is zero. The exchange tape is Bitview v0.1.9's prices through height 941,899 (2026-03-23), then Binance BTCUSDT minute candles built per block the same way (each block's open the previous block's minute close; its high and low over the minutes since; its close its own minute's), from [bitvieworg/price](https://github.com/bitvieworg/price).
-
-Measured with version 6, its candidates needing mass on at least two arms: an empty candidate (the slow regime scored its shape 0, above a supported candidate's poor shape) or one arm's lone hit no longer moves the oracle. Over this range that guard changes no block, so the version and the stored prices stand. Seeding from the corrected price at 339,999 ($232.04) was tried and rejected: it changed 156 blocks of the first ten days for slightly worse (mean error against Bitfinex closes 1.30%, was 1.23%; block 340,000 at $203.00).
+Tested over 641,246 exchange-covered blocks after running the oracle from height 340,000 through height 981,245 (22 December 2026). Error is measured per block as distance from the oracle estimate to the exchange high/low range at that height. If the oracle falls within the range, the error is zero. The exchange tape is Bitview v0.1.9's prices through height 941,899 (2026-03-23), then Binance BTCUSDT minute candles built per block the same way (each block's open the previous block's minute close; its high and low over the minutes since; its close its own minute's), from [bitvieworg/price](https://github.com/bitvieworg/price).
 
 ### Per-block
 
 | Metric | Value |
 |--------|-------|
-| Median error | 0.14% |
-| 95th percentile | 1.1% |
-| 99th percentile | 3.2% |
-| 99.9th percentile | 14.6% |
-| RMSE | 0.95% |
-| Max error | 33.8% |
-| Bias | +0.06 bins |
-| Blocks > 5% error | 3,117 (0.491%) |
-| Blocks > 10% error | 1,232 |
-| Blocks > 20% error | 109 |
+| Median error | 0.06% |
+| 95th percentile | 0.77% |
+| 99th percentile | 2.0% |
+| 99.9th percentile | 5.3% |
+| RMSE | 0.49% |
+| Max error | 23.2% |
+| Bias | +0.00 bins |
+| Blocks > 5% error | 777 (0.121%) |
+| Blocks > 10% error | 88 |
+| Blocks > 20% error | 2 |
 
 ### Daily candles
 
@@ -182,31 +180,35 @@ Oracle daily OHLC built from per-block prices vs exchange daily OHLC:
 
 | | Median | RMSE | Max |
 |-------|--------|------|-----|
-| Open | 0.23% | 1.03% | 29.1% |
-| High | 0.57% | 1.43% | 27.3% |
-| Low | 0.51% | 1.89% | 55.1% |
-| Close | 0.27% | 1.14% | 29.2% |
+| Open | 0.15% | 0.73% | 28.9% |
+| High | 0.38% | 0.73% | 8.6% |
+| Low | 0.51% | 1.62% | 54.5% |
+| Close | 0.19% | 0.82% | 29.0% |
 
 ### By year
 
 | Year | Blocks | Median | RMSE | Max | >5% | >10% | >20% | Price range |
 |------|--------|--------|------|-----|-----|------|------|-------------|
-| 2015 | 51,182 | 0.26% | 1.73% | 33.8% | 910 | 429 | 25 | $198–$500 |
-| 2016 | 54,851 | 0.33% | 0.80% | 16.9% | 145 | 33 | 0 | $351–$989 |
-| 2017 | 55,928 | 0.45% | 2.07% | 28.6% | 1,447 | 543 | 63 | $0–$19,892 |
-| 2018 | 54,498 | 0.18% | 1.27% | 28.8% | 397 | 200 | 21 | $3,129–$17,178 |
-| 2019 | 54,232 | 0.16% | 0.59% | 17.2% | 95 | 16 | 0 | $3,338–$13,868 |
-| 2020 | 53,222 | 0.10% | 0.42% | 11.6% | 61 | 3 | 0 | $3,858–$29,322 |
-| 2021 | 52,686 | 0.07% | 0.47% | 14.4% | 40 | 8 | 0 | $27,678–$69,000 |
-| 2022 | 53,188 | 0.07% | 0.32% | 6.8% | 8 | 0 | 0 | $15,460–$48,240 |
-| 2023 | 53,999 | 0.10% | 0.25% | 6.6% | 4 | 0 | 0 | $16,490–$44,700 |
-| 2024 | 53,473 | 0.10% | 0.28% | 6.7% | 7 | 0 | 0 | $38,555–$108,298 |
-| 2025 | 53,082 | 0.11% | 0.25% | 5.5% | 3 | 0 | 0 | $74,409–$126,198 |
-| 2026 | 44,462 | 0.11% | 0.25% | 3.5% | 0 | 0 | 0 | $57,800–$97,900 |
+| 2015 | 51,182 | 0.14% | 0.60% | 12.5% | 133 | 17 | 0 | $198–$500 |
+| 2016 | 54,851 | 0.20% | 0.51% | 10.0% | 47 | 1 | 0 | $351–$989 |
+| 2017 | 55,928 | 0.23% | 1.05% | 16.9% | 361 | 37 | 0 | $0–$19,892 |
+| 2018 | 54,498 | 0.13% | 0.64% | 13.4% | 64 | 6 | 0 | $3,129–$17,178 |
+| 2019 | 54,232 | 0.10% | 0.53% | 15.0% | 81 | 10 | 0 | $3,338–$13,868 |
+| 2020 | 53,222 | 0.05% | 0.40% | 23.2% | 53 | 11 | 2 | $3,858–$29,322 |
+| 2021 | 52,686 | 0.00% | 0.38% | 14.6% | 29 | 6 | 0 | $27,678–$69,000 |
+| 2022 | 53,188 | 0.00% | 0.21% | 6.8% | 4 | 0 | 0 | $15,460–$48,240 |
+| 2023 | 53,999 | 0.01% | 0.17% | 6.4% | 4 | 0 | 0 | $16,490–$44,700 |
+| 2024 | 53,473 | 0.02% | 0.18% | 7.0% | 1 | 0 | 0 | $38,555–$108,298 |
+| 2025 | 53,082 | 0.03% | 0.15% | 4.4% | 0 | 0 | 0 | $74,409–$126,198 |
+| 2026 | 50,905 | 0.03% | 0.15% | 4.7% | 0 | 0 | 0 | $40,833–$97,900 |
 
 `src/accuracy.rs` holds the Max column: a figure that rests on the price says the worst year's so far and its own.
 
-The largest errors cluster in the early cold-start, where thin 2015 on-chain volume gives a weaker round-dollar pattern: the 33.8% max error sits at height 341,498 (oracle ~$287 vs exchange ~$213) during the first weeks of warm-up. A second cluster sits just below the 508,000 regime switch, where the slow EMA lagged the fast early-2018 rally (24.0% at height 507,278, oracle ~$6,685 vs exchange ~$8,800) before handing off to the fast default; the fast EMA's worst is the November 2018 crash (28.8% at height 550,890, oracle ~$5,564 vs exchange ~$4,310). The thin pre-2018 mix means 2015, 2017, and 2018 carry the bulk of the error (1.73%, 2.07%, and 1.27% RMSE). From 2019 the signal strengthens: by 2020 the oracle reaches 0.1% median accuracy, and since 2022 no block exceeds 10% error.
+Against Coin Metrics' daily price, the day's last block is within 0.12% on half the 4,353 days since 22 January 2015, within 1.9% on 99% of them, and more than 5% off on 8.
+
+**Where it is wrong.** The oracle reads payments, so it learns of a crash when people pay at the new price. The worst block, 621,415, came 23.2% over the exchanges on 13 March 2020, in the middle of the largest fall since 2015; the next ones are 10 March 2017 (16.9%), 22 December 2017 (15.7%) and 19 May 2021 (14.6%), each within hours of a sharp move. Seven of the 8 wrong days are of that kind: the price had moved in the last hours before midnight. On the eighth, 30 November 2017, people were paying at two prices at once, one of them eight hours old, and the old one won for two blocks, the day's last among them.
+
+**Against version 6:** blocks more than 5% off 777, from 3,117; more than 10% off 88, from 1,232; RMSE 0.49%, from 0.95%. In 2020 the largest errors are worse: 11 blocks are more than 10% off, from 3, two of them more than 20%, from none, and its worst is 23.2%, from 11.6%. That is the first half hour of 13 March: exchanges had fallen from $5,700 to $4,700 in half an hour, and in the 12 blocks read, payments at the rate of four hours before, about $6,070, still fitted nearly as well as those at the new one, which lay four times as far from the last answers. The day's price is 0.8% off.
 
 ### Why no outlier smoothing?
 
@@ -217,4 +219,4 @@ Post-hoc smoothing, for example correcting any block whose price deviates more t
 
 ## Changelog
 
-Algorithm changes are recorded in the workspace [changelog](../../docs/CHANGELOG.md); each one that changes a published price bumps `VERSION` so downstream consumers recompute stored prices (the two-arm minimum changes none over the whole history, so it kept version 6).
+Algorithm changes are recorded in the workspace [changelog](../../docs/CHANGELOG.md); each one that changes a published price bumps `VERSION` so downstream consumers recompute stored prices.

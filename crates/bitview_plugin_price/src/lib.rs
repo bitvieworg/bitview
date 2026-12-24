@@ -55,12 +55,11 @@ pub struct Vecs<M: StorageMode = Rw> {
     /// Bitview's block-level Bitcoin (BTC/USD) spot-price estimate. Heights before
     /// 340,000 use baked historical exchange prices; later heights use an on-chain oracle
     /// that estimates price from round-USD transaction-output patterns. Against
-    /// exchanges' price range at each block, half the blocks are within 0.14% and the worst
-    /// was 33.8% off, in 2015; from 2022 on, no block has been 10% off. Against Coinbase's
-    /// daily close since August 2015, half the days are within 0.27%, 99% within 3.7%, and
-    /// the worst was 19.6% off; from 2021 on, no day has been 10% off. Part of a day's gap is
-    /// that its close here is the price at its last block, not at midnight. This is a
-    /// model-derived block price, not a contemporaneous exchange ticker. It follows
+    /// exchanges' price range at each block, half the blocks are within 0.06% and 99% within 2%;
+    /// the worst was 23.2% off, during the crash of March 2020; from 2022 on, no block has been
+    /// 10% off. Against Coin Metrics' daily price since January 2015, half the days are within
+    /// 0.12%, 99% within 2%, and the worst was 15.2% off; from 2021 on, no day has been 5% off.
+    /// This is a model-derived block price, not a contemporaneous exchange ticker. It follows
     /// payments on the chain, so after a sudden jump it can trail the exchanges for 20 minutes or
     /// more. Before the first exchange price (block 74,641, August 2010), this price and USD
     /// amounts valued with it are null.
