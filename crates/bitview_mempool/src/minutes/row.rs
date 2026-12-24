@@ -11,6 +11,8 @@ use crate::Snapshot;
 pub struct Row {
     /// Its end, in minutes since 1970.
     pub minute: u32,
+    /// The seconds from that end to the look it was taken at.
+    pub late: u32,
     pub unseen: u32,
     pub changes: Option<Changes>,
     pub whole: Option<Table>,
@@ -100,7 +102,8 @@ impl From<&Snapshot> for Answers {
 #[derive(Clone)]
 pub struct SeenBlock {
     pub hash: BlockHash,
-    pub height: Height,
+    /// None when the node no longer knew the block.
+    pub height: Option<Height>,
     pub taken_back: bool,
     /// The second it was seen to happen: none at a start, or after a silence.
     pub at: Option<Timestamp>,
@@ -121,6 +124,7 @@ impl Row {
         let mut row = Vec::with_capacity(4_096);
         put(&mut row, u64::from(self.changes.is_some()) * CHANGES + u64::from(self.whole.is_some()) * WHOLE);
         put(&mut row, u64::from(self.minute));
+        put(&mut row, u64::from(self.late));
         put(&mut row, u64::from(self.unseen));
         if let Some(changes) = &self.changes {
             let Changes { arrived, came_back, mined, replaced, gone, moved } = changes;
@@ -136,7 +140,7 @@ impl Row {
         put(&mut row, self.blocks.len() as u64);
         for block in &self.blocks {
             row.extend_from_slice(&*block.hash);
-            put(&mut row, u64::from(block.height));
+            put(&mut row, block.height.map_or(0, |height| 1 + u64::from(height)));
             put(&mut row, 2 * block.at.map_or(0, |at| 1 + u64::from(*at)) + u64::from(block.taken_back));
         }
         let mut out = Vec::with_capacity(row.len() + 3);
@@ -151,6 +155,7 @@ impl Row {
         let flags = take(bytes)?;
         let minute = u32::try_from(take(bytes)?).ok().filter(|&minute| minute > 0)?;
         let hour = Self::hour(minute);
+        let late = take(bytes)?.try_into().ok()?;
         let unseen = take(bytes)?.try_into().ok()?;
         let changes = if flags & CHANGES > 0 {
             let mut table = |signed| Table::decode(bytes, hour, signed);
@@ -171,7 +176,7 @@ impl Row {
         for _ in 0..take(bytes)? {
             let (hash, rest) = bytes.split_first_chunk::<32>()?;
             *bytes = rest;
-            let height = take(bytes)?.into();
+            let height = take(bytes)?.checked_sub(1).map(Height::from);
             let seen = take(bytes)?;
             blocks.push(SeenBlock {
                 hash: bitcoin::BlockHash::from_byte_array(*hash).into(),
@@ -183,7 +188,7 @@ impl Row {
                 },
             });
         }
-        bytes.is_empty().then_some(Self { minute, unseen, changes, whole, answers, blocks })
+        bytes.is_empty().then_some(Self { minute, late, unseen, changes, whole, answers, blocks })
     }
 }
 

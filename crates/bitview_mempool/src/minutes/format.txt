@@ -1,25 +1,26 @@
-The queue of payments waiting for a block, as one server saw it: one row a minute, totals only. No payment, address or person is in it.
+The queue of payments waiting for a block, as one server saw it: one row a minute, totals only. It names no payment, address or person, though a total can be of one payment.
 
-A file holds one UTC day, or what is left of it after a start, and until the file with the next name begins. Its first line is JSON, ended by a line feed. Rows follow: the row's length in bytes, then the row. A row cut short, by a full disk say, is the last of its file.
+A file holds one UTC day, or what is left of it after a start, and until the file with the next name begins: a clock set back opens one, and what the older file tells past that name is to be left out. The minute that ends a day is in two files: the last row of one, with its changes, and the first of the next, with the queue whole. It is one minute. The first line is JSON, ended by a line feed: who saw the queue and with what, the chain, `max_mempool`, the bytes of memory the node lets its queue take before it drops the lowest rates, and `hourly_from`, told below. Rows follow: the row's length in bytes, then the row. A row cut short, by a full disk say, is the last of its file.
 
 NUMBERS are whole and unsigned, seven bits a byte, the lowest first, the top bit set on all but the last byte. A SIGNED number n is written 2n, or -2n-1 below zero. RATES are in thousandths of a sat/vB, rounded up. SIZES are the node's own virtual sizes (vB), which count signature checks.
 
 A ROW holds, in order:
 - flags: 1 when it has changes, 2 when it has the queue whole
-- its minute, named by its end, in minutes since 1970 UTC. It was written within ten seconds of it
+- its minute, named by its end, in minutes since 1970 UTC
+- how many seconds after that end it was taken, ten at most
 - unseen: for how many of the seconds since the row before the queue was not looked at, a silence of up to ten seconds not counted
 - the changes, six tables: arrived, came back, mined, replaced, gone, moved
-- the queue whole, one table, as it stood after those changes: in the first row of a file, and each hour
+- the queue whole, one table, as it stood after those changes: in the first row of a file, and in that of a minute that ends an hour
 - the answers and the next blocks, as served at that moment
 - the blocks
 
 THE CHANGES are all since the row before, more than a minute when rows are missing between them. So the queue at any row is the last whole one, plus arrived, came back and moved, less mined, replaced and gone, of every row since. A payment that came and left between two looks, a second apart, is in none.
 - arrived: at the first level the queue held it at
 - came back: from a block taken back, listed by the node in the same look
-- mined, replaced, gone: at the last level the queue held it at. Replaced: a payment spending the same coins took its place, in the queue or in a block, or that of one it was made from. Gone: the node stopped listing it and doesn't say why
+- mined, replaced, gone: at the last level the queue held it at. Mined: in a block we read. Replaced: a payment spending the same coins took its place, in the queue or in a block, or that of one it was made from. Gone: the node stopped listing it and doesn't say why, or a block mined it that we didn't read: one the node couldn't give, or more than 24 blocks back after a long silence
 - moved: signed, what each level gained or lost by payments whose rate changed while they waited, because a payment made from them came or left, or one they were made from did. Each hour's add up to nothing. They are net: of the payments of one hour, one that entered a level and one that left it since the row before cancel out
 
-A TABLE is a number of groups. A group is an age, signed, as the difference from the age before (the first from 0), then a number of cells. A cell is a level, as the difference from the level before in its group, then a number of payments, their size and their fees in sats, all three signed in moved. An age is 4 times the hours from the hour the payment came in to the hour of the row's last second, plus, in mined, replaced and gone, how long it had waited: 0 under 10 minutes, 1 under 30, 2 under 60, 3 longer. A payment came in when the node says it did. Those that came before `hourly_from` are counted under the first hour of their UTC day.
+A TABLE is a number of groups. A group is an age, signed, as the difference from the age before (the first from 0), then a number of cells. A cell is a level, as the difference from the level before in its group (the first from 0), then a number of payments, their size and their fees in sats, all three signed in moved. An age is 4 times the hours from the hour the payment came in to the hour of the row's last second, plus, in mined, replaced and gone, how long it had waited: 0 under 10 minutes, 1 under 30, 2 under 60, 3 longer. It is below 0 for a payment that came after that second. A payment came in when the node first said it did: one that comes back within the hour keeps its first time (a replaced one for as long as we remember what replaced it), and later counts as new. Those that came before `hourly_from` are counted under the first hour of their UTC day.
 
 A LEVEL is a rate's first two digits: 0 is all under 0.010 sat/vB, 1 is 0.010, 2 is 0.011, 91 is 0.10, 181 is 1.0, each from its rate up to the next level's. The levels of 120 and 170 sat/vB are cut in two, at 125 and 175. The rate is the one a miner would take the payment at, with those it is made from and those made from it.
 
@@ -27,4 +28,4 @@ THE ANSWERS are the node's lowest accepted rate, then five in whole sat/vB (`/ap
 
 THE NEXT BLOCKS are how many are told, three at most, and for each: payments, weight, fees in sats, lowest rate, middle rate by size. The lowest is the lowest of all in the first, and the rate 5% of the size is under in the others.
 
-THE BLOCKS are how many were found or taken back since the row before, and for each: its hash (32 bytes, as in a block header), its height, and a number: 1 if it was taken back, plus 2 times (1 + the second we saw that, since 1970 UTC), or plus 0 when we did not see it happen (at a start, or after a silence of over ten seconds). A run's first row names the tip it found.
+THE BLOCKS are how many were found or taken back since the row before, and for each: its hash (32 bytes, as in a block header), its height plus 1 (0 when the node no longer knew it), and a number: 1 if it was taken back, plus 2 times (1 + the second we saw that, since 1970 UTC), or plus 0 when we did not see it happen (at a start, or after a silence of over ten seconds). A run's first row names the tip it found. After more than 24 blocks unseen, or one that couldn't be read, only the newest is named: the heights tell how many are missing.

@@ -61,7 +61,7 @@ gap; a crash starts the hour again. So does a node that comes back without its p
 given once it hasn't answered for 5 minutes.
 
 `keep_minutes(dir, observer, bitview, &exit)`, optional too, writes a record of the queue as it goes: one
-row a minute, totals by fee level and hour of arrival, no payment in it. The format, in words
+row a minute, totals by fee level and hour of arrival, naming no payment. The format, in words
 (`src/minutes/format.txt`), opens each of its files. `minutes::MinuteFile` reads them and `minutes::Queue`
 gives the queue at any row.
 

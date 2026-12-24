@@ -64,7 +64,7 @@ impl Mempool {
                     Err(e) => error!("mempool update failed: {e}"),
                 }
             }
-            // Never between a block and its publication.
+            // Never while an observation waits for the chain.
             if self.withheld.is_none() {
                 let served = self.read_only.load();
                 self.minutes.record(&self.state, self.rebuilder.snapshot(), served.snapshot(), &self.client);

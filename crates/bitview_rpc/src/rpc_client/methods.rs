@@ -383,6 +383,12 @@ impl Client {
         Ok(info.subversion)
     }
 
+    /// The bytes the node's mempool may take in memory (`-maxmempool`).
+    pub fn get_max_mempool(&self) -> Result<u64> {
+        let info: GetMempoolInfo = self.0.call_with_retry("getmempoolinfo", &NO_ARGS)?;
+        Ok(info.max_mempool)
+    }
+
     /// Whether the node deletes old block files.
     pub fn is_pruned(&self) -> Result<bool> {
         Ok(self.get_blockchain_info()?.pruned)
