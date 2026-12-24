@@ -10,7 +10,6 @@ use bitview_primitives::{FeeRate, Height, PartsPerMillion32, Sats, VSize, Versio
 use vecdb::{Database, ImportableVec, PcoVec, ReadableCloneableVec};
 
 use super::{
-    EFFECTIVE_FEE_RATE,
     Vecs,
     ranges::Ranges,
     vecs::{EffectiveFeeRate, Fee},
@@ -19,6 +18,8 @@ use crate::{
     distribution::{CountedDistribution, RateDistribution},
     flagged::{Classified, Totals},
 };
+
+const EFFECTIVE_FEE_RATE: &str = "tx_effective_fee_rate";
 
 /// Bump this when fee/feerate aggregation logic changes (e.g., skip coinbase, skip zero-fee).
 const VERSION: Version = Version::new(5);
