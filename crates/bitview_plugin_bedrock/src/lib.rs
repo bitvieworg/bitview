@@ -4,7 +4,9 @@
 mod collection;
 
 mod also;
+mod bears;
 mod block_result;
+mod bottoms;
 mod calibration;
 mod compute;
 mod cumulative_bucket;
@@ -31,7 +33,9 @@ use bitview_urpd::UrpdWalk;
 use bitview_primitives::Version;
 use vecdb::{Database, Rw, StorageMode};
 
+use bears::{BearId, Bears};
 use block_result::{BlockResult, Evaluated};
+use bottoms::Bottoms;
 use calibration::{Calibration, DayRank, LossShares, VERSION as CALIBRATION_VERSION};
 use compute::WalkCache;
 use cumulative_bucket::CumulativeBucket;
@@ -79,4 +83,6 @@ pub struct Vecs<M: StorageMode = Rw> {
     modes: Modes<ModeVecs<M>>,
     #[traversable(priced)]
     plan: Plan<M>,
+    #[traversable(priced, unit = "A price in US dollars per bitcoin.")]
+    bottoms: Bottoms<M>,
 }

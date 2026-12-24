@@ -204,7 +204,8 @@ impl Vecs {
         Ok(UrpdWalkConsumer::new(consumer, walk_scratch))
     }
 
-    /// What reads the walk's rows, Bedrock's and Coinflow's: the entry layers and the smart plan.
+    /// What reads the walk's rows, Bedrock's and Coinflow's: the entry layers, the smart
+    /// plan and the bear lines.
     pub fn compute_entry_supply(
         &mut self,
         max_from: usize,
@@ -212,12 +213,23 @@ impl Vecs {
         context: UpdateContext<'_>,
     ) -> Result<()> {
         self.compute_entry_layers(max_from, dependencies, context)?;
+        let from = Height::from(max_from);
+        let Dependencies { price, mappings, .. } = dependencies;
+        let day_of_height = &mappings.height.day1;
+        for (bottoms, floors) in [
+            (&mut self.bottoms.mobile, &self.modes.mobile),
+            (&mut self.bottoms.awake, &self.modes.awake),
+        ] {
+            for (bottoms, floors) in bottoms.iter_mut().zip(floors.measures.iter()) {
+                bottoms.compute(from, day_of_height, price, floors, context.exit())?;
+            }
+        }
         let floors = &self.modes.mobile.measures.supply.prices.floor;
         let young = &dependencies.coinflow.aggregate.cohorts.under_6m.mobile.cost_basis.by_dollar;
         self.plan.compute(
-            Height::from(max_from),
-            &dependencies.mappings.height.day1,
-            &dependencies.price.spot.usd.day1,
+            from,
+            day_of_height,
+            &price.spot.usd.day1,
             plan::FLOORS.map(|(id, _)| &floors.select(id).usd.day1),
             [&young.avg.usd.day1, &young.percentiles.median.usd.day1],
             context.exit(),
