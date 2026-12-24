@@ -620,8 +620,8 @@
         outline-offset: -3px;
         -webkit-tap-highlight-color: transparent;
       }
-      /* Over the home indicator, where the page reaches the screen's foot. Not in a phone's upright Safari: its bar stands there, and that inset comes and goes with it, moving the years under a finger. */
-      @media (min-width: 560px), (display-mode: standalone) {
+      /* Over the home indicator, where the page reaches the screen's foot. Only from the home screen: in Safari that inset comes and goes with its bar, moving the years under a finger. */
+      @media (display-mode: standalone) {
         .years {
           height: calc(56px + env(safe-area-inset-bottom));
         }
