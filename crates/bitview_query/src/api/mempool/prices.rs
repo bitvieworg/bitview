@@ -6,15 +6,15 @@ use bitview_mempool::ReadOnlyState;
 use bitview_primitives::{FeeRate, ONE_DAY_IN_SEC, ONE_HOUR_IN_SEC, Timestamp};
 use vecdb::Formattable;
 
-use crate::{Query, Result, api::tx::{WEEK, confirmed::IndexerRead}};
+use crate::{Query, Result, api::tx::confirmed::IndexerRead};
 
 /// The blocks a price rests on: some eight hours'.
 const LATELY: usize = 48;
-/// The blocks and the seconds `in_time` is counted over, four weeks. The hour's price, counted over a
-/// single day, kept its word 87 to 99% of the time, over a week 92 to 95% (19 November to 17
-/// December 2026).
-const COUNTED: usize = 4 * WEEK;
-const COUNTED_SECS: u32 = 28 * ONE_DAY_IN_SEC;
+/// The days `in_time` is counted over. The hour's price, counted over a single one, kept its word 87
+/// to 99% of the time, over a week 92 to 95% (19 November to 17 December 2026).
+const DAYS: u32 = 28;
+/// The blocks of those days.
+const COUNTED: usize = DAYS as usize * 144;
 /// The minutes under which their share says too little: a day's.
 const ENOUGH: u32 = 1_440;
 
@@ -84,7 +84,8 @@ impl IndexerRead<'_> {
     }
 }
 
-/// `middles`: the middle of the next block at past minutes, which no block tells.
+/// `blocks`: at least one. `middles`: the middle of the next block at past minutes, which no block
+/// tells.
 fn chain_prices(
     blocks: &[Block],
     middles: impl Iterator<Item = (Timestamp, FeeRate)>,
@@ -93,18 +94,17 @@ fn chain_prices(
     let taken: Vec<_> = (first..blocks.len())
         .map(|last| took(&blocks[(last + 1).saturating_sub(LATELY)..=last]))
         .collect();
-    let (Some(start), Some(end)) = (blocks.get(first), blocks.last()) else {
-        return ChainPrices { took: [0; 2], hour: Count::default(), day: Count::default() };
-    };
-    let start = (*start.time).max(end.time.saturating_sub(COUNTED_SECS));
+    let end = *blocks[blocks.len() - 1].time;
+    // (On a test chain years can pass between two blocks.)
+    let start = (*blocks[first].time).max(end.saturating_sub(DAYS * ONE_DAY_IN_SEC));
     // What the blocks there were at `time` had taken.
     let taken_by = |time: Timestamp| {
         let there = blocks[first..].partition_point(|block| block.time <= time);
         taken[there - 1]
     };
-    let minutes = (start..*end.time).step_by(60).map(Timestamp::new);
+    let minutes = (start..end).step_by(60).map(Timestamp::new);
     ChainPrices {
-        took: *taken.last().expect("a last block"),
+        took: taken[taken.len() - 1],
         hour: count(
             middles.filter(|&(time, _)| *time >= start).map(|(time, middle)| {
                 (time, over(taken_by(time)[1].max(4 * middle.milli())))
@@ -149,7 +149,7 @@ fn count(
     within: u32,
 ) -> Count {
     let mut count = Count::default();
-    let end = blocks.last().map_or(0, |block| *block.time);
+    let end = *blocks[blocks.len() - 1].time;
     for (time, price) in said {
         let until = *time + within;
         if until >= end {

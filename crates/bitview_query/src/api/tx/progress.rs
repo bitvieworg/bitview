@@ -7,7 +7,7 @@ use super::confirmed::IndexerRead;
 use crate::{Error, OptionData, Query, Result};
 
 /// A week of blocks.
-pub(crate) const WEEK: usize = 1_008;
+const WEEK: usize = 1_008;
 
 /// Where a transaction stands, the chain asked first.
 pub(crate) enum Stands {

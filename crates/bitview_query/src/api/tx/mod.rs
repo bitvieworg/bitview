@@ -26,7 +26,6 @@ pub use info::ResolvedTransaction;
 pub use outspend::BATCH_OUTSPENDS;
 pub(crate) use progress::Stands;
 pub use kind::{KIND_TXS_PER_REQUEST, ResolvedKindTxs};
-pub(crate) use progress::WEEK;
 
 impl Query {
     /// The txid at `index`, and whether its block lies below the reorg window.
