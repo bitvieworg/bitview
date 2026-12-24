@@ -38,6 +38,9 @@ export const SUPPORT = [
   { who: "Checkonchain", kind: "sponsor", part: "AI subscriptions", from: "2027-01", to: null, usd: 200 },
 ];
 
+/** The sponsors giving this month, the ones thanked anywhere: one agreed but not begun isn't one yet. */
+export const SPONSORING = SUPPORT.filter((s) => s.kind === "sponsor" && s.from <= TODAY && TODAY <= (s.to ?? TODAY));
+
 export const AMOUNTS = "Amounts in US dollars, rounded: an overview, not accounts.";
 
 /** Measured by Cloudflare's analytics over 30 whole days, 10 November to 9 December 2026 (UTC), read 10 December 2026;
