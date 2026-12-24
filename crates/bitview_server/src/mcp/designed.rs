@@ -387,9 +387,9 @@ pub static TOOLS: [Tool; 11] = [
         title: "Get the mempool",
         description: "Bitcoin: The mempool now: recommended fee rates by confirmation target (sat/vB) and the backlog \
                       (count, virtual size, total fee, fee histogram) by default; `include` picks among those, the \
-                      projected next blocks, the latest transactions, recent RBF replacements, how soon each fee rate \
-                      would get into a block (`fees_now`), or the hours and days when fees are usually lower \
-                      (`usual_fees`).",
+                      projected next blocks, the latest transactions, recent RBF replacements, what to pay to be in a \
+                      block within the hour or a day and how soon each fee rate would get into one (`fees_now`), or \
+                      the hours and days when fees are usually lower (`usual_fees`).",
         arguments: &[&[optional("include", Shape::Include(&[&MEMPOOL]), "")], &SKIP],
         example: r#"{"include": ["fees"]}"#,
         kind: Kind::Mempool,

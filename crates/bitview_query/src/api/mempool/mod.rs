@@ -251,10 +251,10 @@ impl Query {
     }
 
     /// What to pay now for a block within the hour or within a day, and what a payment made now
-    /// would get at each fee rate. `StateUpdating` for the moment the pool
-    /// is behind the chain's tip, while it is stalled, and once its node has been silent for 5
-    /// minutes.
-    pub fn fees_now(&self) -> Result<FeesNow> {
+    /// would get at each fee rate, with the last block they rest on. `StateUpdating` for the moment
+    /// the pool is behind the chain's tip, while it is stalled, and once its node has been silent
+    /// for 5 minutes.
+    pub fn fees_now(&self) -> Result<(FeesNow, Height)> {
         let (mempool, pin) = self.mempool_then_pin()?;
         let mempool = mempool.ok_or(Error::MempoolNotAvailable)?;
         let read = self.read_indexer_at(pin);
@@ -262,7 +262,7 @@ impl Query {
             return Err(Error::updating());
         };
         let rates = mempool.rates_now(&view, &read.week_of_lows()?)?;
-        self.priced(&read, mempool, rates)
+        Ok((self.priced(&read, mempool, rates)?, Self::tip_height(read.pin())?))
     }
 
     /// The recently added transactions with their exact content identity, built once per
