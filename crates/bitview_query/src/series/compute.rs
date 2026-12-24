@@ -163,9 +163,11 @@ impl Query {
         let work = rows.saturating_mul(row_work);
         if work > MAX_WORK {
             let narrow = fitting(resolved, formula.look_back, MAX_WORK / row_work)
-                .map_or_else(|| "Narrow the range".to_owned(), |range| format!("Send `{range}` for a range that fits"));
+                .map_or_else(|| "Narrow the range".to_owned(), |range| {
+                    format!("Send `{range}` for the latest rows that fit, and ask those before them in other calls")
+                });
             return Err(Error::LimitExceeded(format!(
-                "The formula reads {rows} rows (earlier rows its windows need included) × {row_work} (its cost per row) = {work} units of work, over the {MAX_WORK} one call works through. {narrow}, or use a coarser index, read fewer series, or shorten the formula (cummax and cummin read the whole history)"
+                "The formula reads {rows} rows (earlier rows its windows need included) × {row_work} (its cost per row) = {work} units of work, over the {MAX_WORK} one call works through. {narrow}, or use a coarser index, read fewer series, or shorten the formula (cummax and cummin read the whole history). A series' highest or lowest rows of all are its `ranking`, in one call"
             ).into()));
         }
         let columns = (resolved.read.columns())
