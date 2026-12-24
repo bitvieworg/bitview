@@ -9,7 +9,7 @@ use vecdb::{Database, Ident, ReadableBoxedVec};
 
 use crate::{
     Earlier, EntryVecs, MeasureId, MeasureVecs, Measures, ModeId, ModeVecs, Modes, Percentiles,
-    PriceBands, ProfitPercentiles, STORAGE, Vecs,
+    Plan, PriceBands, ProfitPercentiles, STORAGE, Vecs,
 };
 
 impl ModeVecs {
@@ -159,9 +159,11 @@ impl Vecs {
                 open_days,
             )
         })?;
+        let plan = Plan::import(&db, version, open_days)?;
         let this = Self {
             db,
             modes,
+            plan,
             calibration: None,
             walk: Default::default(),
             walk_scratch: Default::default(),

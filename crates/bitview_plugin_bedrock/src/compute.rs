@@ -22,7 +22,7 @@ use vecdb::{AnyStoredVec, AnyVec, Cursor, ReadableBoxedVec, ReadableVec, VecInde
 
 use crate::{
     BlockResult, Blocks, CALIBRATION_VERSION, Calibration, Calibrations, CumulativeBucket, DayRank,
-    Dependencies, LossShares, Measures, ModeVecs, Modes, Vecs, WalkDependencies,
+    Dependencies, LossShares, Measures, ModeVecs, Modes, Vecs, WalkDependencies, plan,
 };
 
 /// Transient inputs held on [`Vecs`] while a shared URPD walk runs so Bedrock releases its borrows
@@ -204,10 +204,30 @@ impl Vecs {
         Ok(UrpdWalkConsumer::new(consumer, walk_scratch))
     }
 
+    /// What reads the walk's rows, Bedrock's and Coinflow's: the entry layers and the smart plan.
+    pub fn compute_entry_supply(
+        &mut self,
+        max_from: usize,
+        dependencies: Dependencies<'_>,
+        context: UpdateContext<'_>,
+    ) -> Result<()> {
+        self.compute_entry_layers(max_from, dependencies, context)?;
+        let floors = &self.modes.mobile.measures.supply.prices.floor;
+        let young = &dependencies.coinflow.aggregate.cohorts.under_6m.mobile.cost_basis.by_dollar;
+        self.plan.compute(
+            Height::from(max_from),
+            &dependencies.mappings.height.day1,
+            &dependencies.price.spot.usd.day1,
+            plan::FLOORS.map(|(id, _)| &floors.select(id).usd.day1),
+            [&young.avg.usd.day1, &young.percentiles.median.usd.day1],
+            context.exit(),
+        )
+    }
+
     /// Computes Bedrock's entry layers after its URPD walk has written depths and marks at spot,
     /// each age range under its mode's weight (`supplies`, `wakefulness`, `mobility`): their own
     /// group, so each resumes from where it was written.
-    pub fn compute_entry_supply(
+    fn compute_entry_layers(
         &mut self,
         max_from: usize,
         dependencies: Dependencies<'_>,

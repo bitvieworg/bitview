@@ -3,6 +3,7 @@
 #[macro_use]
 mod collection;
 
+mod also;
 mod block_result;
 mod calibration;
 mod compute;
@@ -18,6 +19,7 @@ mod measures;
 mod mode_vecs;
 mod modes;
 mod percentiles;
+mod plan;
 mod price_band_id;
 mod price_bands;
 
@@ -42,6 +44,7 @@ use measures::{MeasureId, Measures};
 use mode_vecs::{MeasureVecs, ModeVecs};
 use modes::{Calibrated, Calibrations, MODE_COUNT, ModeId, Modes};
 use percentiles::{LossPercentileId, Percentiles, ProfitPercentileId, ProfitPercentiles};
+use plan::Plan;
 use price_band_id::PriceBandId;
 use price_bands::PriceBands;
 
@@ -61,7 +64,7 @@ fn aliases() -> Vec<SeriesAlias> {
 }
 
 #[derive(Traversable, Plugin)]
-#[plugin(storage = STORAGE, sheet = Price, group = Floors, aliases = aliases())]
+#[plugin(storage = STORAGE, sheet = Price, group = Floors, aliases = aliases(), also = also::ALSO)]
 pub struct Vecs<M: StorageMode = Rw> {
     #[traversable(skip)]
     db: Database,
@@ -74,4 +77,6 @@ pub struct Vecs<M: StorageMode = Rw> {
     #[traversable(flatten, priced)]
     #[traversable(lead = "Bedrock: price floors where holders' losses would reach their historic extremes.")]
     modes: Modes<ModeVecs<M>>,
+    #[traversable(priced)]
+    plan: Plan<M>,
 }
