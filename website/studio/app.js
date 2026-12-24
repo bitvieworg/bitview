@@ -7311,11 +7311,12 @@ function laidOut({ width, height, sized, bare = false, ratio = 0 }, read) {
       applyRange(chart, resolved);
       if (!presetShown) setPresetShown(true);
     }
+    // (The page's own margins again, a picture's no more.)
+    exporting = false;
     marginsSet = "";
     fitMargins();
     // (Its view put back now, not as the library's next frame would: another picture right after reads it.)
     engine.render(true);
-    exporting = false;
     hoverTime = hovered;
     updateReadout();
     if (profileLit) drawn.get(profileLit.layer)?.redraw();
@@ -7373,7 +7374,7 @@ async function chartImage(size = {}, wait = false, grown = false) {
   const PAD = 28, FOOT = 40, title = titleOf(chart);
   const element = $("chart"), sized = Boolean(size.width && size.height);
   const width = sized ? /** @type {number} */ (size.width) - PAD * 2 : element.clientWidth;
-  const titled = pictureTitle(title, width), HEAD = titled.length > 1 ? 86 : 60;
+  const titled = menus.pictureTitle(title, width), HEAD = titled.length > 1 ? 86 : 60;
   const height = sized ? /** @type {number} */ (size.height) - HEAD - FOOT : element.clientHeight;
   if (!width || !height) throw new Error("The chart has no room: the window is of no size");
   /** @template T @param {(layout: ReturnType<typeof menus.apartLayout>) => T} read @returns {T} */
@@ -7495,15 +7496,6 @@ async function chartImage(size = {}, wait = false, grown = false) {
   resampled.imageSmoothingQuality = "high";
   resampled.drawImage(canvas, 0, 0, out.width, out.height);
   return out;
-}
-function pictureTitle(/** @type {string} */ text, /** @type {number} */ width) {
-  measure.font = `${BOLD} 20px ${(figuresFont ||= css("--sans"))}`;
-  // (Its room less what the drawn size's rounding to whole pixels can add: 20 at a scale of 4/3 is drawn at 27.)
-  const words = text.split(" "), room = width * 0.97;
-  if (words.length < 2 || measure.measureText(text).width <= room) return [text];
-  let k = 1;
-  while (k < words.length - 1 && measure.measureText(words.slice(0, k + 1).join(" ")).width <= room) k++;
-  return [words.slice(0, k).join(" "), words.slice(k).join(" ")];
 }
 /** @returns {() => void} */
 function presentLegends() {
@@ -9279,7 +9271,7 @@ export {
   onRail, railed, paletteMarksSeen, paletteOnField, paletteOpenings, panelShown, paneShowing, pathResume, pending, pendingRoute, phone,
   pickPreset, picks, placeGallery, placing, pointedLayer, pointerOnChart, prefs, presetLabels, presetMarks, presets,
   presetsFailed, presetsMatching, pressedTile, previewCharts, previews, previousChart, profileColor, profileLit,
-  laidOut, putViews, quick, quickHide, quickShow, quickWorks, railMenu, railMenuKept, reaching, readOnly, readPresetList, recent,
+  laidOut, layOutLegends, putViews, quick, quickHide, quickShow, quickWorks, railMenu, railMenuKept, reaching, readOnly, readPresetList, recent,
   recentCharts, redoing, redoLast, reduced, refFor, refresh, refsFor, rekey, relayout, relist, remember, removedNames,
   renderBelt, renderCharts, renderLayers, renderPalette, reshape, reshaped, resolved, retryPresets, revision, ROUTED,
   rowSizes, SANS, save, savePrefs, savePreviewsSoon, saveView, say, secondColor, sectionMark, select, selected,

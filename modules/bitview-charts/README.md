@@ -226,7 +226,7 @@ clears); avoid reflecting programmatic calls. A programmatic
   the last on top), `setRange(lo, hi, side)` (no range: fitted), `setScale(side, { mode, top, bottom, head, bounds })` (a
   side's scale's look, now and a left one made later), `hit(time, index, x, y)` (the series nearest a point, within 6 pixels).
 - `setLegend()`: its legend, over its plot's top left (made once, returned): `set(items, summary?)`, each
-  `{ id, series, label, elements, hidden }` (the page's own `elements`, the first its key and name, the rest beside it;
+  `{ id, series, label, color, elements, hidden }` (the page's own `elements`, the first its key and name, the rest beside it;
   else made from its first series: a key of its color, its `label`, its value at the crosshair or its last in view, as
   its tag writes it; none in view, blank: a value from outside the view isn't shown as the view's). One row, scrolling
   sideways where its items don't fit (no scrollbar; the page makes it reachable and fades its edges); an optional
@@ -432,6 +432,14 @@ clears); avoid reflecting programmatic calls. A programmatic
   placed in the plot); `behind`, behind every series; `crosshair`, drawn with the crosshair, each frame it shows, over
   its lines and under its dots (a line down its day); `changed()` after a change.
 - `picture(chart)`: the chart as one canvas (an Export, a card).
+- card.js (its own import, not index.js's, so a page loads it only when it makes a card): `asCard(chart, look, draw)`,
+  `draw()` (a picture) with the chart in a card's look, put back after: `ahead`; `shares`, each pane's share of the
+  height (0: none); `tagged`, the only `series` whose lines carry a last-value tag (`format` writing it), with room for
+  it at the pane's foot (a pane's margins at most a quarter each), the axis labels it touches left out; `signs`, each
+  pane's axes' unit sign, `[right, left]`, each `[before, after]`. A relative scale's labels stay as they are.
+  `drawLegend(g, chart, x, baseline, room, { shares })`: the legend's items (its model, not its elements) on one line of a
+  picture's canvas, each its key in its `color` (else its first series') and its `label`, `+N more` for those past `room`;
+  none for fewer than two, or when most don't fit. Returns how many it drew.
 - `compact(v, step)`: a value as a scale writes it unless told otherwise (four significant digits at most, thousands as
   K, M, B, T; given `step`, its ticks' around it, a decimal past theirs).
 - Hits (`Pane.hit`, the crosshair's and clicks' series) are measured against each series' own drawing near the pointer
