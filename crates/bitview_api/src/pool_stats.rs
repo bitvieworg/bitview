@@ -48,10 +48,16 @@ pub struct PoolStats {
     pub avg_fee_delta: Option<String>,
 
     /// How many of the pool's blocks in the period this server holds an audit of. Not in
-    /// mempool.space's answer, nor are the two sums over them.
+    /// mempool.space's answer, nor are the count and the two sums over them.
     #[serde(rename = "auditedBlocks")]
     #[schemars(example = 601)]
     pub audited_blocks: u32,
+
+    /// How many of the audited blocks left out at least one payment expected in them: `missingTxs` in
+    /// a block's audit. It is what one server saw, as the pool may never have received that payment.
+    #[serde(rename = "auditedBlocksMissingTxs")]
+    #[schemars(example = 42)]
+    pub audited_blocks_missing_txs: u32,
 
     /// What the audited blocks held in fees, in sats. Set against `auditedExpectedFees` it says what
     /// share of the money was missed; `avgFeeDelta` counts a block with few fees as much as one with
