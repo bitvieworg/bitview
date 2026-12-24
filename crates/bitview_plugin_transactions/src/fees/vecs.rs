@@ -65,14 +65,14 @@ pub struct Vecs<M: StorageMode = Rw> {
         lead = "Fees above the cheapest rate: what transactions paid beyond about the lowest rate in their own block (its low estimate)."
     )]
     #[traversable(sheet = Fees, group = FeeRates)]
-    pub above_cheapest_rate: ValuePerBlockCumulativeRolling<M>,
+    pub(crate) above_cheapest_rate: ValuePerBlockCumulativeRolling<M>,
     /// Fees above the cheapest rate divided by all transaction fees over the same cumulative or
     /// trailing window, each block's measured from its own cheapest rate; undefined (null) when
     /// those fees are zero.
     #[traversable(wrap = "above_cheapest_rate", rename = "share")]
     #[traversable(lead = "Fees above the cheapest rate: their share of all the fees miners were paid, in percent.")]
     #[traversable(sheet = Fees, group = FeeRates)]
-    pub above_cheapest_rate_share: LazyPercentCumulativeRolling<PartsPerMillion32>,
+    pub(crate) above_cheapest_rate_share: LazyPercentCumulativeRolling<PartsPerMillion32>,
     /// Raw transaction fee rate in sat/vB: fee divided by virtual size and
     /// rounded upward to the nearest 0.001 sat/vB. Coinbase and zero-fee
     /// transactions are zero.
