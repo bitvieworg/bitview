@@ -49,22 +49,13 @@ impl MetadataFile {
         hasher.finish()
     }
 
+    /// Makes the file as long as `slots` need, never longer: on APFS, a part of a file that was only
+    /// lengthened can read as another file's old bytes in a clone, and a slot holding neither a region
+    /// nor zeros fails the next opening.
     pub(crate) fn reserve(&mut self, slots: usize) -> Result<()> {
         let len = slots * SIZE_OF_REGION_METADATA;
-        if len <= self.mmap.len() {
-            return Ok(());
-        }
-        let file_len = self.file.metadata()?.len() as usize;
-        let target_len = if file_len < len {
-            len.max(file_len.saturating_mul(2))
-        } else {
-            file_len
-        };
-        if target_len != file_len {
-            self.file.set_len(target_len as u64)?;
-        }
-        // Retry a previous failed remap even if the file already grew.
-        if self.mmap.len() != target_len {
+        if len > self.mmap.len() {
+            self.file.set_len(len as u64)?;
             self.mmap = MmapRaw::map_raw(&self.file)?;
         }
         Ok(())
