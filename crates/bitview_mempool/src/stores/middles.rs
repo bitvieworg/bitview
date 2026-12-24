@@ -11,7 +11,8 @@ use super::cow::CowQueue;
 
 /// The most minutes kept: four weeks'.
 const MOST: usize = 28 * 1_440;
-/// A minute in the file: its time (4 bytes), then its rate in 0.001 sat/vB (8), little-endian.
+/// A minute in the file: its time (4 bytes), then its rate in 0.001 sat/vB (8), little-endian. The
+/// file holds nothing else, no version either: another layout takes another file name.
 const ROW: usize = 12;
 
 /// [`Snapshot::next_middle`] as each minute first saw it, oldest first: none for one the pool

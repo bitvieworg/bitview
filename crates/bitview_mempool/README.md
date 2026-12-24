@@ -52,7 +52,8 @@ hasn't published yet is withheld, and goes out the moment the chain publishes it
 
 `keep_graveyard` reads the graveyard back (each tombstone buried when it was, however long ago,
 what a body determines derived from it, a file that doesn't read set aside), and the first
-publication removes the file. `GraveyardSaver::save` writes the last publication's at shutdown,
+publication removes the file. `middles` beside it (below) stays: each row names its minute, so an
+older file is short of the last ones, never wrong. `GraveyardSaver::save` writes the last publication's at shutdown,
 the pool with it, once `exit` is closed: a clean restart finds every replacement tree, and a run
 that dies without saving leaves an empty graveyard, never an old one.
 
