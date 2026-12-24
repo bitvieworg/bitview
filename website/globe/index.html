@@ -503,6 +503,9 @@
         margin: 14px calc(-1 * var(--right)) 0 calc(-1 * var(--left));
         touch-action: pan-y;
         cursor: grab;
+        /* (A finger that rests before it drags turns the globe: with nothing to select, iOS marks no words around it.) */
+        -webkit-user-select: none;
+        user-select: none;
         &:active {
           cursor: grabbing;
         }

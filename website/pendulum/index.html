@@ -972,7 +972,7 @@
         bottom: 0;
         min-width: 12px;
         border-radius: 8px;
-        box-shadow: inset 0 0 0 1.5px var(--soft);
+        box-shadow: inset 0 0 0 1.5px var(--grip, var(--soft));
         pointer-events: none;
 
         &::before,
@@ -983,7 +983,7 @@
           width: 2px;
           height: 12px;
           border-radius: 1px;
-          background: var(--soft);
+          background: var(--grip, var(--soft));
           transform: translateY(-50%);
         }
 
@@ -996,12 +996,15 @@
         }
       }
 
-      :is(.pan:hover, .pan.dragging, .scrub:hover) :is(.window, .knob) {
-        box-shadow: inset 0 0 0 1.5px var(--ink);
+      /* (The handle is inked while pointed at, and while dragged, by a finger too.) */
+      .pan.dragging,
+      .scrub:active {
+        --grip: var(--ink);
+      }
 
-        &::before,
-        &::after {
-          background: var(--ink);
+      @media (hover: hover) {
+        :is(.pan, .scrub):hover {
+          --grip: var(--ink);
         }
       }
 
@@ -1042,8 +1045,10 @@
         font-weight: 500;
         text-decoration: none;
 
-        &:hover {
-          color: var(--ink);
+        @media (hover: hover) {
+          &:hover {
+            color: var(--ink);
+          }
         }
 
         @media (pointer: coarse) {

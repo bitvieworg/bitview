@@ -239,7 +239,8 @@ export function lawChart(box, g, o) {
     if (!o.rules) pad = { ...pad, l: pad.l + GUTTER };
     (headroom = Math.max(pad.t, under)), (tip.style.top = under ? `${under}px` : "");
     const f = frame(base, { ...o, y0, y1, pad });
-    layer = frame(over, { ...o, y0, y1, pad });
+    // (Its canvas is cleared here: a read-out left standing goes too, or a turned phone would keep it past the edge.)
+    (layer = frame(over, { ...o, y0, y1, pad })), (tip.style.display = "none");
     const { ctx, X, Y, path, stroke, w, c } = f;
     const ink = c.ink, soft = c.soft, main = c.floor, guide = c.guide, grey = c.field, price = c.price;
     const put = writer(ctx, w, c.paper);
@@ -355,8 +356,9 @@ export function lawChart(box, g, o) {
       html = `<b>${dated(d)}</b><br>${d <= latest ? `Floor ${usd(floor[d])} · price ${usd(close[d])}${guide ? "<br>" : ""}` : ""}${guide}`;
     }
     tip.innerHTML = html, (tip.style.display = "block");
-    const left = px > w / 2;
-    tip.style.left = left ? "" : `${px + 12}px`, (tip.style.right = left ? `${w - px + 12}px` : "");
+    // (Beside the finger, on the side with more room, and never past the chart's edge: the page would scroll sideways.)
+    const wide = Math.ceil(tip.getBoundingClientRect().width);
+    tip.style.left = `${Math.max(0, Math.min(px > w / 2 ? px - 12 - wide : px + 12, w - wide))}px`;
   };
   // (A finger's lift fires pointerleave, so a touched name stays until the next touch lands off the chart.)
   over.addEventListener("pointermove", point), over.addEventListener("pointerdown", point);
