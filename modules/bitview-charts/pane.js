@@ -560,23 +560,6 @@ export class Pane {
     return Math.max(0, Math.min(Math.ceil(time.bound.from - NOISE), time.length - 1));
   }
 
-  /**
-     * A held scale stays held.
-     * @param {import("./timeline.js").Timeline} time @param {"left" | "right"} side
-     * @returns {{ from: number, to: number } | null} none without a scale on that side
-     */
-  fittedRange(time, side) {
-    const left = side === "left", scale = left ? this.left : this.scale;
-    if (!scale) return null;
-    const auto = left ? this.leftAuto : this.auto, was = [scale.lo, scale.hi];
-    left ? (this.leftAuto = true) : (this.auto = true);
-    this.fit(time);
-    const range = { from: scale.lo, to: scale.hi };
-    left ? (this.leftAuto = auto) : (this.auto = auto);
-    if (!auto) scale.fit(was[0], was[1]);
-    return range;
-  }
-
   /** @param {import("./timeline.js").Timeline} time */
   fit(time) {
     // (A view past the last point is fitted as the last one holding it was, the step into that point included: its scales stay.)

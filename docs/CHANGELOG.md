@@ -103,6 +103,7 @@ All notable changes to Bitview will be documented in this file.
 - Globe is rebuilt around where each mining pool was founded: one Earth with a pin for each hundredth of the blocks, a line of
   years from now back to 2009, and under it the newest block, China and America month by month, and the largest pools ever.
   Its old addresses lead on. Gone: the pins at pools' head offices and the list of every pool.
+- Studio and the other pages with a chart load 4 kB less: a texture no chart drew any more came with each.
 
 ### API
 

@@ -2,7 +2,6 @@
 import { Fill, inkOn, zoneSpans } from "./color.js";
 import { NOISE, firstFrom } from "./timeline.js";
 import { measure } from "./recorder.js";
-import { TextureFill } from "./texture.js";
 
 const FIT = 64;
 // Zoomed out, each column takes each edge's last value in it: bands sharing an edge meet exactly at any zoom.
@@ -41,16 +40,14 @@ const outline = {
 };
 
 /** @typedef {{ value: number, color: string, fade?: string | null }} BandZone */
-/** @typedef {import("./texture.js").Texture} Texture */
-/** @typedef {{ color: string, fade?: string | null, texture?: Texture | null }} BandFill */
+/** @typedef {{ color: string, fade?: string | null }} BandFill */
 
 export class Band {
   /**
-   * Its fades are gradients fixed to the pane, so a pan moves them with its picture. A textured fill doesn't fade, and a
-   * baseline, zones and a gradient take no texture.
-   * @param {{ lower?: Float64Array, upper: Float64Array, base?: number, color?: string, fade?: string | null, below?: string | null, belowFade?: string | null, to?: "base" | "top" | "foot", steps?: boolean, curve?: boolean, colors?: Uint8Array | Uint16Array | null, palette?: BandFill[], zones?: readonly BandZone[] | null, gradient?: import("./color.js").Gradient | null, gradientFade?: import("./color.js").Gradient | null, texture?: Texture | null, hold?: boolean, label?: string, labelWithin?: number }} options
+   * Its fades are gradients fixed to the pane, so a pan moves them with its picture.
+   * @param {{ lower?: Float64Array, upper: Float64Array, base?: number, color?: string, fade?: string | null, below?: string | null, belowFade?: string | null, to?: "base" | "top" | "foot", steps?: boolean, curve?: boolean, colors?: Uint8Array | Uint16Array | null, palette?: BandFill[], zones?: readonly BandZone[] | null, gradient?: import("./color.js").Gradient | null, gradientFade?: import("./color.js").Gradient | null, label?: string, labelWithin?: number }} options
    */
-  constructor({ lower, upper, base = 0, color = "rgba(247, 248, 248, 0.2)", fade = null, below = null, belowFade = null, to = "base", steps = false, curve = false, colors = null, palette = [], zones = null, gradient = null, gradientFade = null, texture = null, hold = false, label = "", labelWithin = 1 / 4 }) {
+  constructor({ lower, upper, base = 0, color = "rgba(247, 248, 248, 0.2)", fade = null, below = null, belowFade = null, to = "base", steps = false, curve = false, colors = null, palette = [], zones = null, gradient = null, gradientFade = null, label = "", labelWithin = 1 / 4 }) {
     /** @type {Float64Array} */
     this.lower = lower ?? new Float64Array(upper.length).fill(base);
     this.base = base;
@@ -78,12 +75,6 @@ export class Band {
     (this.gradient = gradient), (this.gradientFade = gradientFade);
     // (Its gradient's fill, made again only as it, its fade or its scale change.)
     this.gradedFill = new Fill();
-    /** @type {Texture | null} */
-    this.texture = texture;
-    this.textureFill = new TextureFill();
-    /** @type {TextureFill[]} */
-    this.textureFills = [];
-    this.hold = hold;
     /** @type {((a: number, b: number, positive: boolean, out: Float64Array) => void) | null} */
     this.fit = null;
     /** @type {Float64Array} */
@@ -168,9 +159,9 @@ export class Band {
 
   /**
    * `lower: null`, an area again.
-   * @param {{ lower?: Float64Array | null, upper?: Float64Array, color?: string, fade?: string | null, below?: string | null, belowFade?: string | null, base?: number, to?: "base" | "top" | "foot", steps?: boolean, curve?: boolean, colors?: Uint8Array | Uint16Array | null, palette?: BandFill[], zones?: readonly BandZone[] | null, gradient?: import("./color.js").Gradient | null, gradientFade?: import("./color.js").Gradient | null, texture?: Texture | null }} change
+   * @param {{ lower?: Float64Array | null, upper?: Float64Array, color?: string, fade?: string | null, below?: string | null, belowFade?: string | null, base?: number, to?: "base" | "top" | "foot", steps?: boolean, curve?: boolean, colors?: Uint8Array | Uint16Array | null, palette?: BandFill[], zones?: readonly BandZone[] | null, gradient?: import("./color.js").Gradient | null, gradientFade?: import("./color.js").Gradient | null }} change
    */
-  set({ lower, upper = this.upper, color = this.color, fade = this.fade, below = this.below, belowFade = this.belowFade, base = this.base, to = this.to, steps = this.steps, curve = this.curve, colors = this.colors, palette = this.palette, zones = this.zones, gradient = this.gradient, gradientFade = this.gradientFade, texture = this.texture }) {
+  set({ lower, upper = this.upper, color = this.color, fade = this.fade, below = this.below, belowFade = this.belowFade, base = this.base, to = this.to, steps = this.steps, curve = this.curve, colors = this.colors, palette = this.palette, zones = this.zones, gradient = this.gradient, gradientFade = this.gradientFade }) {
     this.version++;
     const wasArea = this.area;
     if (lower === null) this.area = true;
@@ -180,7 +171,7 @@ export class Band {
     this.lower = lower ?? (this.area ? (kept ? this.lower : new Float64Array(upper.length).fill(base)) : this.lower);
     (this.upper = upper), (this.color = color), (this.below = below), (this.fade = fade), (this.belowFade = belowFade), (this.to = to), (this.steps = steps), (this.curve = curve), (this.colors = colors), (this.palette = palette);
     this.zones = zones && zones.length ? zones : null;
-    (this.gradient = gradient), (this.gradientFade = gradientFade), (this.texture = texture);
+    (this.gradient = gradient), (this.gradientFade = gradientFade);
   }
 
   /**
@@ -244,9 +235,9 @@ export class Band {
 
   /**
    * @param {CanvasRenderingContext2D} g @param {import("./timeline.js").Timeline} time @param {import("./scale.js").Scale} scale
-   * @param {number} x0 @param {number} x1 @param {number} dpr
+   * @param {number} x0 @param {number} x1
    */
-  draw(g, time, scale, x0, x1, dpr) {
+  draw(g, time, scale, x0, x1) {
     if (this.zones && !this.below) {
       // (By its zones: each zone's part clipped, fading over the pane as a whole.)
       const zones = this.zones, spans = zoneSpans(zones, scale, scale.height, this.spans);
@@ -265,10 +256,10 @@ export class Band {
     if (!this.below) {
       const palette = this.colors ? this.palette : [];
       for (let k = 0; k < palette.length; k++) {
-        const { color, fade, texture } = palette[k];
-        this.#fill(g, time, scale, x0, x1, texture ? (this.textureFills[k] ??= new TextureFill()).style(g, texture, color, dpr, time, scale) : (this.fills[k] ??= new Fill()).style(g, color, fade ?? null, 0, scale.height), k);
+        const { color, fade } = palette[k];
+        this.#fill(g, time, scale, x0, x1, (this.fills[k] ??= new Fill()).style(g, color, fade ?? null, 0, scale.height), k);
       }
-      if (!palette.length) this.#fill(g, time, scale, x0, x1, this.texture ? this.textureFill.style(g, this.texture, this.color, dpr, time, scale) : this.overFill.style(g, this.color, this.fade, 0, scale.height), -1);
+      if (!palette.length) this.#fill(g, time, scale, x0, x1, this.overFill.style(g, this.color, this.fade, 0, scale.height), -1);
       return;
     }
     // (A baseline: one outline filled twice, clipped at its base (the foot where a log scale can't show it).)
@@ -291,7 +282,7 @@ export class Band {
 
   /**
    * @param {CanvasRenderingContext2D} g @param {import("./timeline.js").Timeline} time @param {import("./scale.js").Scale} scale
-   * @param {number} x0 @param {number} x1 @param {string | CanvasGradient | CanvasPattern} color @param {number} pass
+   * @param {number} x0 @param {number} x1 @param {string | CanvasGradient} color @param {number} pass
    */
   #fill(g, time, scale, x0, x1, color, pass) {
     const lower = this.lower, upper = this.upper, n = Math.min(lower.length, upper.length), log = scale.mode === "log", colors = pass >= 0 ? this.colors : null;
@@ -364,15 +355,6 @@ export class Band {
         }
       }
       if (at >= 0) this.#put(time.x(at), scale.y(upper[at]), toEdge ? edgeY : scale.y(lower[at]), !colors || colors[at] === pass);
-    }
-    // Held to x1: from the strip's left where the last point is out of it.
-    if (this.hold) {
-      const l = n - 1, ll = toEdge ? upper[l] : lower[l], lu = upper[l], lx = time.x(l);
-      if (lx < x1 && (log ? ll > 0 && lu > 0 : ll === ll && lu === lu) && (!colors || colors[l] === pass)) {
-        const up = scale.y(lu), down = toEdge ? edgeY : scale.y(ll);
-        if (!outline.count) outline.add(Math.max(lx, x0 - 1), up, down);
-        outline.add(x1 + 1, up, down);
-      }
     }
     outline.close();
     g.fill();
