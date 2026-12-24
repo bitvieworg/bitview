@@ -1154,14 +1154,23 @@ async fn search(state: &Call<'_>, query: &str, limit: usize) -> Result<String, F
         })
         .collect();
     let searched_for = found.searched_for.as_deref();
-    let answer = FoundSeries { results, searched_for, height: found.height, time: &found.time };
+    let note = found.series.is_empty().then_some(NOTHING_FOUND);
+    let answer = FoundSeries { results, note, searched_for, height: found.height, time: &found.time };
     Ok(serde_json::to_string(&answer).expect("JSON serializes"))
 }
+
+/// How to ask again, on a search without a result.
+const NOTHING_FOUND: &str = "Nothing here goes by these words. Name one thing measured, in two or three plain words and \
+                             without the question around it (`block interval`, `transaction size`, `realized \
+                             profit`): records, averages and counts over a range are worked out by `compute` \
+                             from what is found. A transaction, block or address by its id is one the node doesn't see.";
 
 /// The series `search` finds, every value as of the block at `height`.
 #[derive(Serialize)]
 struct FoundSeries<'a> {
     results: Vec<Found<'a>>,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    note: Option<&'static str>,
     #[serde(skip_serializing_if = "Option::is_none")]
     searched_for: Option<&'a str>,
     height: Height,
@@ -1210,8 +1219,9 @@ async fn on_chain(state: &Call<'_>, query: &str) -> Result<Option<Value>, Failur
         {
             return Ok(Some(block(&hash, height)));
         }
-        let tx = state.found("get_tx", &object([("txid", hash.as_str().into())])).await?;
-        return Ok(tx.map(|_| {
+        // (A few fields for any size, where the transaction itself can be over what a call reads.)
+        let (_, tx) = state.read("get_transaction_progress", &object([("txid", hash.as_str().into())])).await?;
+        return Ok(["waiting", "mined"].contains(&tx["state"].as_str().unwrap_or_default()).then(|| {
             json!({
                 "id": format!("tx:{hash}"),
                 "title": format!("Transaction {hash}"),
