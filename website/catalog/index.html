@@ -11,6 +11,7 @@
     <!-- /launch -->
     <!-- modules -->
     <link rel="modulepreload" fetchpriority="low" href="/modules/bitview-client/index.js" />
+    <link rel="modulepreload" fetchpriority="low" href="/modules/bitview-charts/dates.js" />
     <link rel="modulepreload" fetchpriority="low" href="/modules/bitview-client/core.js" />
     <!-- /modules -->
     <meta name="viewport" content="width=device-width, initial-scale=1" />
@@ -1714,6 +1715,7 @@
     <script type="module">
       // @ts-check
       import { BitviewClient } from "/modules/bitview-client/index.js";
+      import { dated, monthDay, monthName, timed } from "/modules/bitview-charts/dates.js";
 
       const client = new BitviewClient({ baseUrl: location.origin });
       const $ = (/** @type {string} */ id) => /** @type {HTMLElement} */ (document.getElementById(id));
@@ -1827,11 +1829,10 @@
         }
         return `${sign}${prefix}${text}${si && suffix && !/^ /.test(suffix) && !/[kMGTPEZY]$/.test(text) ? " " : ""}${suffix}`;
       }
-      const MONTHS = ["Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct", "Nov", "Dec"];
       function placeOf(/** @type {string} */ index, /** @type {number} */ i) {
         if (!dateBased(index)) return `${INTERVAL_LABEL[index] ?? humanizeKey(index)} ${grouped.format(i)}`;
-        const at = client.indexToDate(/** @type {any} */ (index), i), day = `${at.getUTCDate()} ${MONTHS[at.getUTCMonth()]} ${at.getUTCFullYear()}`;
-        return /^(minute|hour)/.test(index) ? `${day}, ${String(at.getUTCHours()).padStart(2, "0")}:${String(at.getUTCMinutes()).padStart(2, "0")}` : day;
+        const at = client.indexToDate(/** @type {any} */ (index), i);
+        return (/^(minute|hour)/.test(index) ? timed : dated)(at);
       }
 
       /** @typedef {{ path: string[], index?: string, query?: string }} At */
@@ -2236,7 +2237,7 @@
         const date = (/** @type {number} */ i) => client.indexToDate(/** @type {any} */ (index), i), days = (date(/** @type {number} */ (xs.at(-1))).getTime() - date(xs[from]).getTime()) / 86_400_000;
         const by = days > 3 * 365 ? "year" : days > 60 ? "month" : "day";
         const key = (/** @type {Date} */ d) => (by === "year" ? d.getUTCFullYear() : by === "month" ? d.getUTCFullYear() * 12 + d.getUTCMonth() : Math.floor(d.getTime() / 86_400_000));
-        const label = (/** @type {Date} */ d) => (by === "year" ? String(d.getUTCFullYear()) : by === "month" ? (d.getUTCMonth() ? MONTHS[d.getUTCMonth()] : String(d.getUTCFullYear())) : `${d.getUTCDate()} ${MONTHS[d.getUTCMonth()]}`);
+        const label = (/** @type {Date} */ d) => (by === "year" ? String(d.getUTCFullYear()) : by === "month" ? (d.getUTCMonth() ? monthName(d) : String(d.getUTCFullYear())) : monthDay(d));
         let before = key(date(xs[from]));
         for (let i = from + 1; i < xs.length; i++) {
           const d = date(xs[i]), k = key(d);

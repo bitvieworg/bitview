@@ -4,6 +4,7 @@
 // cards and by bitviewd for cards made on demand: both shoot a page the same way, through this module's `drawn` and
 // `finish`; a chart's card is Studio's card(), by these rules.
 import RECIPE from "./cards.json" with { type: "json" };
+import { dated } from "/modules/bitview-charts/dates.js";
 
 /**
  * In a card's px (WIDTH×HEIGHT): every word at least TEXT (a card is shown 506 wide in a feed, ×0.42, and 300 in a
@@ -31,7 +32,7 @@ const load = () => (loaded ??= (async () => {
 
 /**
  * Bitview's mark in the card's top right corner, at its edge: the logo and "Bitview" on a dark pill that reads on any
- * ground. On a card whose numbers change, `date` (the day they were read, "11 Dec 2026") follows the name in the same
+ * ground. On a card whose numbers change, `date` (the day they were read, "Dec 11, 2026") follows the name in the same
  * pill, as a dateline: a picture a feed keeps isn't live. `scale`: the canvas's px per card px. Returns its box, in card
  * px, where no word of the card may sit.
  * @param {CanvasRenderingContext2D} context @param {number} scale @param {string} [date]
@@ -66,8 +67,8 @@ export async function drawMark(context, scale, date) {
   return { left: x, top, right: CARD.WIDTH - right, bottom: top + HEIGHT };
 }
 
-/** The day a card's numbers were read, in its mark where they change: today, as "11 Dec 2026". */
-const today = () => new Intl.DateTimeFormat("en-GB", { day: "numeric", month: "short", year: "numeric", timeZone: "UTC" }).format(new Date());
+/** The day a card's numbers were read, in its mark where they change: today, as "Dec 11, 2026". */
+const today = () => dated(new Date());
 
 /** Resolves once the page is drawn as it will be shot: its root without `data-drawing` (which a page that builds after
  * it loads has, empty, from its markup until all it shows is final, as the network's quiet doesn't see what a worker
@@ -106,8 +107,8 @@ export async function finish(recipe, markup) {
   const canvas = document.createElement("canvas");
   canvas.width = CARD.WIDTH * RECIPE.density, canvas.height = H * RECIPE.density;
   Object.assign(canvas.style, { position: "fixed", inset: 0, width: "100vw", height: "100vh", zIndex: 2147483647, pointerEvents: "none" });
-  const dated = getComputedStyle(document.documentElement).getPropertyValue("--card-dated").trim() === "yes";
-  const mark = await drawMark(/** @type {CanvasRenderingContext2D} */ (canvas.getContext("2d")), RECIPE.density, dated ? today() : undefined);
+  const stamped = getComputedStyle(document.documentElement).getPropertyValue("--card-dated").trim() === "yes";
+  const mark = await drawMark(/** @type {CanvasRenderingContext2D} */ (canvas.getContext("2d")), RECIPE.density, stamped ? today() : undefined);
   /** @type {(e: Element) => string} */
   const name = (e) => e.id ? "#" + e.id : e.tagName.toLowerCase() + (e.classList.length ? "." + [...e.classList].join(".") : "") + (e.parentElement && !e.id ? " in " + name(e.parentElement) : "");
   const named = new RegExp("\\b" + /** @type {any} */ (RegExp).escape(title) + "\\b", "i"), /** @type {string[]} */ broken = [];

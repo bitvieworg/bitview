@@ -2,6 +2,7 @@
 // The time axis under the panes, in UTC.
 
 import { kept } from "./format.js";
+import { clock, dated, monthDay, monthName } from "./dates.js";
 import { Tags, pill } from "./tags.js";
 import { layer } from "./layer.js";
 
@@ -11,7 +12,6 @@ const SAMPLE = { year: Date.UTC(2000, 0, 1) / 1000, month: Date.UTC(2000, 8, 1) 
 const grown = (column) => ((longer) => (longer.set(column), longer))(new Float64Array(column.length * 2));
 /** A label's centre in the axis as it's sized now, whole inside it. @param {TimeAxis} axis @param {number} x @param {number} half */
 const placed = (axis, x, half) => Math.min(Math.max(x * axis.k + axis.shift, half), axis.width - half);
-const MONTHS = ["Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct", "Nov", "Dec"];
 /** [seconds a step (about), step in its unit, its unit], from the finest. */
 const STEPS = /** @type {const} */ ([
   [600, 10, "minute"], [1800, 30, "minute"], [3600, 1, "hour"], [6 * 3600, 6, "hour"], [DAY, 1, "day"], [7 * DAY, 7, "day"], [30 * DAY, 1, "month"],
@@ -43,7 +43,7 @@ export class TimeAxis {
   #widthsFont = "";
   /** @type {Map<string, number>} */
   #rooms = new Map();
-  /** @type {((t: number, kind: string, unit: string) => string | null) | null} */
+  /** @type {((t: number, kind: string) => string | null) | null} */
   #roomsFormat = null;
 
   constructor() {
@@ -60,23 +60,18 @@ export class TimeAxis {
     /** @type {string[]} */
     this.drawnText = [];
     this.drawnCount = 0;
-    const date = (/** @type {number} */ t) => new Date(t * 1000);
-    const day = (/** @type {Date} */ d) => `${d.getUTCDate()} ${MONTHS[d.getUTCMonth()]}${d.getUTCDate() === 1 && d.getUTCMonth() === 0 ? ` ${d.getUTCFullYear()}` : ""}`;
-    const clock = kept((t) => {
-      const d = date(t);
-      return d.getUTCHours() || d.getUTCMinutes() ? `${String(d.getUTCHours()).padStart(2, "0")}:${String(d.getUTCMinutes()).padStart(2, "0")}` : day(d);
-    });
+    const year = (/** @type {number} */ t) => String(new Date(t * 1000).getUTCFullYear());
+    // (Among days, a month's first is a day too; the year's says its year.)
+    const day = (/** @type {number} */ t) => (kindOf(t) === "year" ? dated : monthDay)(t * 1000);
+    const time = kept((t) => (kindOf(t) === "time" ? clock(t * 1000) : day(t)));
     this.labels = {
-      year: kept((t) => String(date(t).getUTCFullYear())),
-      month: kept((t) => (date(t).getUTCMonth() ? MONTHS[date(t).getUTCMonth()] : String(date(t).getUTCFullYear()))),
-      day: kept((t) => day(date(t))),
-      hour: clock,
-      minute: clock,
+      year: kept(year),
+      month: kept((t) => (kindOf(t) === "year" ? year(t) : monthName(t * 1000))),
+      day: kept(day),
+      hour: time,
+      minute: time,
     };
-    /**
-     * "": none there; null: its own. `unit`: the step its row counts in (a month's first day reads as a day among days).
-     * @type {((t: number, kind: string, unit: string) => string | null) | null}
-     */
+    /** "": none there; null: its own. @type {((t: number, kind: string) => string | null) | null} */
     this.format = null;
     /** Pixels at its left no label starts in: a page's margin, where its plot runs to the screen's edge. */
     this.inset = 0;
@@ -157,7 +152,7 @@ export class TimeAxis {
     let room = this.#rooms.get(unit);
     if (room === undefined) {
       const t = SAMPLE[unit];
-      this.#rooms.set(unit, (room = 4 * this.half(this.format?.(t, kindOf(t), unit) || this.labels[unit](t))));
+      this.#rooms.set(unit, (room = 4 * this.half(this.format?.(t, kindOf(t)) || this.labels[unit](t))));
     }
     return room;
   }
@@ -219,7 +214,7 @@ export class TimeAxis {
           if (start !== t) { t = next; continue; }
         }
         const x = time.x(i);
-        const named = calendar || unit === "day" ? t : when, words = x - last < room ? "" : this.format ? this.format(named, kindOf(named), unit) : null;
+        const named = calendar || unit === "day" ? t : when, words = x - last < room ? "" : this.format ? this.format(named, kindOf(named)) : null;
         if (words !== "") {
           const text = words ?? label(named), half = this.half(text);
           if (x - half < this.inset || x + half > plot || x - half < lastRight + 4) { t = next; continue; }

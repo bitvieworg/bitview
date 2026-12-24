@@ -11,7 +11,8 @@ import { order, weeks } from "./order.js";
 import { pays, unclaimed } from "./money.js";
 import { faces, later, near } from "./parts.js";
 import { lineChart, share } from "./chart.js";
-import { brand, el, frameSwitch, grouped, live, logo, monthYear, pct, plural, poolHref, short, tint } from "./kit.js";
+import { monthYear } from "/modules/bitview-charts/dates.js";
+import { brand, el, frameSwitch, grouped, live, logo, pct, plural, poolHref, short, tint } from "./kit.js";
 
 /** Every pool of the past week, with what it found in the week before: who gained, who lost, and whether luck would do as much. */
 function table(/** @type {Map<string, string>} */ names) {

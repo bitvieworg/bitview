@@ -2,7 +2,8 @@
 // The Miners pages' line charts, drawn by the site's chart library. Both lie far down the page, so the library is read
 // only as a chart nears the screen, its room held from the start so nothing under it moves.
 import { dayDate } from "./data.js";
-import { fullDate, monthYear, pct } from "./kit.js";
+import { monthYear } from "/modules/bitview-charts/dates.js";
+import { pct } from "./kit.js";
 
 const DARK = matchMedia("(prefers-color-scheme: dark)");
 /** A span longer than this (in days) names years only on the time axis: a lone month between years reads as noise. */
@@ -37,7 +38,7 @@ function draw(host, o, { createChart, Band, Line }) {
   const font = `500 11px ${getComputedStyle(host).getPropertyValue("--mono")}`;
   const theme = () => ({ background: tone("var(--ground)"), text: tone("var(--soft)"), grid: tone("var(--line)"), font, crosshair: tone("var(--soft)"), across: "transparent", badge: tone("var(--ink)"), separator: "transparent", active: tone("var(--shared)") });
   const t0 = dayDate(o.start).getTime() / 1000, n = o.series[0].values.length;
-  const chart = createChart(box, { theme: theme(), timeHeight: 24, embedded: true, dateFormat: (t) => fullDate(new Date(t * 1000)) });
+  const chart = createChart(box, { theme: theme(), timeHeight: 24, embedded: true });
   chart.setTimes(Float64Array.from({ length: n }, (_, i) => t0 + i * 86400));
   // (A view of a season at least: each day is a 30 days' share, which a closer look only blurs.)
   chart.onLayout(() => (chart.time.maxSpacing = chart.time.width / SEASON));

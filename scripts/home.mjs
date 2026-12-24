@@ -28,6 +28,7 @@ import { tmpdir } from "node:os";
 import { dirname, join, posix, relative, resolve } from "node:path";
 import { fileURLToPath } from "node:url";
 import { gunzipSync, gzipSync } from "node:zlib";
+import { monthYear } from "../modules/bitview-charts/dates.js";
 import RECIPE from "../website/assets/cards.json" with { type: "json" };
 import { told as bottomsTold, weekOf } from "../website/bottoms/study.js";
 import { told as midlinesTold, described } from "../website/midlines/study.js";
@@ -425,8 +426,7 @@ const write = (marker, source, blocks) => {
   const first = dated[0], moved = dated.find((release) => release.repo === "mono"), latest = dated.at(-1);
   if (!first || !moved || !latest) problems.push(`docs/CHANGELOG.md: no dated release${first ? " from the mono repository" : ""}, so /about/'s rows of how it grew aren't written`);
   else {
-    const month = (/** @type {string} */ ym) => new Date(`${ym.slice(0, 7)}-01T00:00:00Z`).toLocaleDateString("en-GB", { month: "short", year: "numeric", timeZone: "UTC" });
-    const row = (/** @type {string} */ when, /** @type {string} */ what) => `<li><span>${month(when)}</span><span>${what}</span></li>`;
+    const row = (/** @type {string} */ when, /** @type {string} */ what) => `<li><span>${monthYear(when.slice(0, 7))}</span><span>${what}</span></li>`;
     write("grew", "docs/CHANGELOG.md", [[join(SITE, "about", "index.html"), [
       row(START, "Work on it begins."),
       row(first.date, `${first.version}, the first release in the <a href="/changes/">changelog</a>.`),
@@ -504,7 +504,7 @@ const told = (markup) => new HTMLRewriter().on('[aria-hidden="true"], .room > :n
 /** A paragraph a script has yet to finish, never a description: written live (data-say), a number's room in it unseen
  * (`unsaid`, data-room), or a dash where one goes. */
 const UNFILLED = /data-say|data-room|\bclass="[^"]*\bunsaid\b|<(\w+)\b[^>]*>\s*[–—]\s*<\/\1>/;
-/** A number not yet written, as room is kept for one (00.0%, 0.00M, 0,000, 00 Sep 0000): no true value is written so. */
+/** A number not yet written, as room is kept for one (00.0%, 0.00M, 0,000, Sep 00, 0000): no true value is written so. */
 const PLACEHOLDER = /(?<![\w.,:])(?:0(?:0|,\d)(?![\d,]*:)|0\.0+(?!\d))/;
 /** A description's length at most: a search result's. A first sentence that fits, else cut at a word. @param {string} text */
 const short = (text) => {

@@ -1,3 +1,4 @@
+import { dated, monthDay } from "/modules/bitview-charts/dates.js";
 import DATA from "./data.js";
 import { indexedAt, isFull, order, poolOf, shown, thin } from "./runs.js";
 const REPO = "https://github.com/bitvieworg/bitview/commit/";
@@ -19,12 +20,8 @@ const duration = (s, exact = false) => {
   return m < 60 ? `${m}m` : `${Math.floor(m / 60)}h ${String(m % 60).padStart(2, "0")}m`;
 };
 const grouped = (n) => (n == null ? "–" : Math.round(n).toLocaleString("en-US"));
-const MONTHS = ["Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct", "Nov", "Dec"];
-const dated = (unix) => {
-  if (!unix) return "–";
-  const d = new Date(unix * 1000);
-  return `${d.getUTCDate()} ${MONTHS[d.getUTCMonth()]} ${d.getUTCFullYear()}`;
-};
+/** A recording may not say when it started. */
+const day = (unix, write = monthDay) => (unix ? write(unix * 1000) : "–");
 const rev = (run) => (run.revision ? run.revision.slice(0, 9) + (run.dirty ? "*" : "") : run.label.split("/")[0]);
 const escape = (s) => String(s).replace(/[&<>"']/g, (c) => `&#${c.charCodeAt(0)};`);
 const machineWords = (name) => name.replace(/^apple-/, "Apple ").replace(/ m(\d)/, " M$1").replace(/-pro-/, " Pro-").replace(/-(\d+)gb-/, " · $1 GB · ").replace(/-tb$/, " (Thunderbolt)").replace(/-/g, " ");
@@ -150,7 +147,6 @@ const fullSyncs = () => runs().filter(isFull);
 
 /** From this many machines the strip is led by a search field: below it, a few swipes reach any of them. */
 const SEARCH_FROM = 8;
-const day = (unix) => dated(unix).replace(/ \d{4}$/, "");
 const cores = (r) => (r.cpu_user_s + r.cpu_system_s) / r.duration_s;
 const gb = (b) => Math.round(b / 2 ** 30);
 const chip = (m) => machineWords(m.name).replace(/^Apple /, "").replace(/ · .*/, "");
@@ -347,7 +343,7 @@ const whyOf = (r) => [r.left_out ? "Left out" : "", ...new Set([r.build, r.left_
 
 function table() {
   const list = [...runs()].reverse();
-  $("runs").innerHTML = `<thead><tr><th>Commit</th><th>Started</th><th>Tip</th><th>Full run time</th><th>Indexing</th><th>Compute</th><th>Peak memory</th><th>Data dir</th><th>Read</th><th>Written</th></tr></thead>${list.map((r) => `<tbody data-label="${escape(r.label)}"><tr><td><button type="button" class="pick" aria-pressed="${r === selected}">${escape(rev(r))}</button></td><td>${dated(r.started_at)}</td><td>${grouped(r.chain_height)}</td><td>${duration(r.duration_s)}</td><td>${duration(split(r).indexing)}</td><td>${duration(split(r).compute)}</td><td>${bytes(r.peak_memory?.bytes)}</td><td>${bytes(r.disk_bytes)}</td><td>${bytes(r.read_bytes)}</td><td>${bytes(r.written_bytes)}</td></tr>${r.build || r.left_out ? `<tr class="why"><td colspan="10"><span>${escape(whyOf(r))}</span></td></tr>` : ""}</tbody>`).join("")}`;
+  $("runs").innerHTML = `<thead><tr><th>Commit</th><th>Started</th><th>Tip</th><th>Full run time</th><th>Indexing</th><th>Compute</th><th>Peak memory</th><th>Data dir</th><th>Read</th><th>Written</th></tr></thead>${list.map((r) => `<tbody data-label="${escape(r.label)}"><tr><td><button type="button" class="pick" aria-pressed="${r === selected}">${escape(rev(r))}</button></td><td>${day(r.started_at, dated)}</td><td>${grouped(r.chain_height)}</td><td>${duration(r.duration_s)}</td><td>${duration(split(r).indexing)}</td><td>${duration(split(r).compute)}</td><td>${bytes(r.peak_memory?.bytes)}</td><td>${bytes(r.disk_bytes)}</td><td>${bytes(r.read_bytes)}</td><td>${bytes(r.written_bytes)}</td></tr>${r.build || r.left_out ? `<tr class="why"><td colspan="10"><span>${escape(whyOf(r))}</span></td></tr>` : ""}</tbody>`).join("")}`;
 }
 $("runs").addEventListener("click", (e) => {
   const label = e.target.closest("[data-label]")?.dataset.label;
@@ -366,7 +362,7 @@ let cross = null;
 const runName = (run) => `${selected.machine === compared?.machine ? "" : `${machineWords(run.machine)} / `}${rev(run)}`;
 /** The picked run's title, and every other run to compare it with. */
 function titles() {
-  $("run-title").innerHTML = `${escape(rev(selected))} <small>${dated(selected.started_at)} · ${escape(selected.status ?? "unknown")} in ${duration(selected.duration_s)}</small>`;
+  $("run-title").innerHTML = `${escape(rev(selected))} <small>${day(selected.started_at, dated)} · ${escape(selected.status ?? "unknown")} in ${duration(selected.duration_s)}</small>`;
   $("compare").innerHTML = `<option value="">nothing</option>` + machines.flatMap((m, k) => [...m.runs].sort((a, b) => b.started_at - a.started_at || order(a.label, b.label)).filter((x) => x !== selected && x.curves).map((x) => `<option value="${escape(JSON.stringify([k, x.label]))}"${x === compared ? " selected" : ""}>${escape(machineWords(m.name))} · ${escape(rev(x))} · ${duration(x.duration_s)}</option>`)).join("");
 }
 /** The picked run's title, curves and bars. (data-drawing tells home.mjs the page is drawn.) */

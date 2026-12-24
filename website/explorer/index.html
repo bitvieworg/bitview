@@ -57,6 +57,7 @@
     <link rel="preload" href="/assets/fonts/Lilex.core.woff2" as="font" type="font/woff2" crossorigin />
     <!-- modules -->
     <link rel="modulepreload" fetchpriority="low" href="/assets/pools/logos.js" />
+    <link rel="modulepreload" fetchpriority="low" href="/modules/bitview-charts/dates.js" />
     <link rel="modulepreload" fetchpriority="low" href="/modules/fee-rate/index.js" />
     <link rel="modulepreload" fetchpriority="low" href="/modules/bitview-client/core.js" />
     <!-- /modules -->
@@ -1996,6 +1997,7 @@
     <div class="card" id="card" hidden></div>
     <script type="module">
       import { logo as poolLogo } from "/assets/pools/logos.js";
+      import { clock, dated, local, monthDay, weekday } from "/modules/bitview-charts/dates.js";
       import { ceilRate, cheapestRate, LIKELY, RATE_SAYS, rateNum } from "/modules/fee-rate/index.js";
       import { BitviewClientBase } from "/modules/bitview-client/core.js";
       // Reads stay on the server that answered: a forming block's diffs follow its copy.
@@ -2131,13 +2133,13 @@
       };
       const nowS = () => Date.now() / 1000;
       const ago = (t) => (nowS() - t < 60 ? "just now" : `${span(nowS() - t)} ago`);
-      const clockTime = (t) => new Date(t * 1000).toLocaleTimeString("en-US", { hour: "2-digit", minute: "2-digit", hour12: false });
-      const day = (t) => new Date(t * 1000).toLocaleDateString("en-US", { month: "short", day: "numeric", year: "numeric" });
+      const clockTime = (t) => clock(local(t * 1000));
+      const day = (t) => dated(local(t * 1000));
       const stamp = (t) =>
         Math.abs(nowS() - t) < 86400
           ? clockTime(t)
           : new Date(t * 1000).getFullYear() === new Date().getFullYear()
-            ? new Date(t * 1000).toLocaleDateString("en-US", { month: "short", day: "numeric" })
+            ? monthDay(local(t * 1000))
             : day(t);
       const PAYMENT = 141;
 
@@ -2492,7 +2494,7 @@
         for (const midnight = new Date(t1 * 1000); midnight.setHours(0, 0, 0, 0) / 1000 > t0; midnight.setDate(midnight.getDate() - 1)) {
           const m = midnight.getTime() / 1000;
           parts.push(`<line x1="${x(m)}" x2="${x(m)}" y1="0" y2="${H}" style="stroke:var(--hair)"/>`);
-          if (x(m) + 30 < W) parts.push(`<text x="${x(m) + 6}" y="${H + 16}">${new Date(m * 1000).toLocaleDateString("en-US", { weekday: "short" })}</text>`);
+          if (x(m) + 30 < W) parts.push(`<text x="${x(m) + 6}" y="${H + 16}">${weekday(local(m * 1000))}</text>`);
         }
         parts.push(`<path d="${line} L${x(points.at(-1)[0])},${H} L${x(points[0][0])},${H} Z" style="fill:${feeColor(now)}" opacity="0.12"/>`);
         parts.push(`<path d="${line}" fill="none" style="stroke:${lineColor(now)}" stroke-width="1.5" stroke-linejoin="round"/>`);
@@ -2529,7 +2531,7 @@
         const halving = (Math.floor(state.tip / 210000) + 1) * 210000;
         $("chainsay").innerHTML = [
           d &&
-            `Difficulty <b class="${tone(d.difficultyChange)}">${d.difficultyChange >= 0 ? "+" : "−"}${nf(2).format(Math.abs(d.difficultyChange))}%</b> in ${plural(d.remainingBlocks, "block")}, around ${new Date(d.estimatedRetargetDate).toLocaleDateString("en-US", { month: "short", day: "numeric" })}`,
+            `Difficulty <b class="${tone(d.difficultyChange)}">${d.difficultyChange >= 0 ? "+" : "−"}${nf(2).format(Math.abs(d.difficultyChange))}%</b> in ${plural(d.remainingBlocks, "block")}, around ${monthDay(local(d.estimatedRetargetDate))}`,
           `the halving in ${plural(halving - state.tip, "block")}`,
         ]
           .filter(Boolean)

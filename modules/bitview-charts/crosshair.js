@@ -1,13 +1,14 @@
 // @ts-check
 
 import { kept } from "./format.js";
+import { dated, timed } from "./dates.js";
 import { FAINT } from "./line.js";
 import { lineOf } from "./candles.js";
 import { inkOn, painted } from "./color.js";
 import { pill, PILL } from "./tags.js";
 import { layer } from "./layer.js";
 
-const DAY = 86400, MONTHS = ["Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct", "Nov", "Dec"];
+const DAY = 86400;
 
 export class Crosshair {
   #within = /** @type {[number, number]} */ ([0, 0]);
@@ -27,8 +28,8 @@ export class Crosshair {
     this.width = 0;
     this.height = 0;
     this.shown = false;
-    this.day = kept((t) => dateOf(t, false));
-    this.fine = kept((t) => dateOf(t, true));
+    this.day = kept((t) => dated(t * 1000));
+    this.fine = kept((t) => timed(t * 1000));
   }
 
   /** @param {(t: number) => string} format */
@@ -206,10 +207,4 @@ function levelOf(pane, series, i, y, time) {
   if (!pane || s < 0) return y;
   const at = pane.top + pane.y(series, series.reading(i, y - pane.top, pane.scaleOf(s), time), time);
   return at >= pane.top && at <= pane.top + pane.height ? at : y;
-}
-
-/** @param {number} t @param {boolean} fine */
-function dateOf(t, fine) {
-  const d = new Date(t * 1000), day = `${d.getUTCDate()} ${MONTHS[d.getUTCMonth()]} ${d.getUTCFullYear()}`;
-  return fine ? `${day} ${String(d.getUTCHours()).padStart(2, "0")}:${String(d.getUTCMinutes()).padStart(2, "0")}` : day;
 }

@@ -1,6 +1,7 @@
 // @ts-check
 // The papers that set the line, each a row as the paper states it, and their lines in the page's Sources (written there by
-// scripts/home.mjs). No imports: the release scripts read it without a server.
+// scripts/home.mjs, which reads it without a server: its import is by path from here).
+import { dated } from "../modules/bitview-charts/dates.js";
 
 /** Each paper's time per key, on one machine unless `machines` says more, as the paper states it (its own average where it gives a range), in seconds: never dollars or a date.
  * `ours`: the figure is our arithmetic from the paper's gate count. `primed`: the time is after the key is known, from a machine primed ahead.
@@ -35,8 +36,7 @@ export const PAPERS = [
   { who: "Khattar et al. 2026", on: "2026-12-08", s: 21, say: "21 s", per: "21 seconds", machines: 13, link: "quantum", primed: true, rate: true },
 ];
 /** @typedef {(typeof PAPERS)[number]} Paper */
-const citedOn = new Intl.DateTimeFormat("en-GB", { day: "numeric", month: "long", year: "numeric", timeZone: "UTC" });
 /** The Sources list's line for each paper, as HTML, in PAPERS' order. */
 export const citations = () =>
   PAPERS.flatMap(({ on, cite: c }) => !c ? [] : [
-    `<li>${c.by}, “${c.title}”, ${c.venue ? `${c.venue}, ` : ""}${citedOn.format(Date.parse(on))}, <a href="https://arxiv.org/abs/${c.arxiv}">arXiv:${c.arxiv}</a>${c.also ? `; ${c.also}` : ""}.</li>`]);
+    `<li>${c.by}, “${c.title}”, ${c.venue ? `${c.venue}, ` : ""}${dated(on, true)}, <a href="https://arxiv.org/abs/${c.arxiv}">arXiv:${c.arxiv}</a>${c.also ? `; ${c.also}` : ""}.</li>`]);

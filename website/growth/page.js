@@ -4,6 +4,7 @@
 // idea of where it heads.
 import { load, usd, usdShort, pct } from "./data.js";
 import { dayOf, dateOf, dated, FROM } from "../assets/lines/lines.js";
+import { monthYear } from "/modules/bitview-charts/dates.js";
 import { edges, growth, measured, rate, LOW, HIGH, HALF_LIFE, FREEZE_FROM, FIT_FROM, YEAR, FOUR_YEARS, FREE } from "./law.js";
 import { frame, years } from "./plot.js";
 import { named, lineOf } from "./field.js";
@@ -21,8 +22,6 @@ const NAMED = 700;
 /** A small table of the page's figures: the first column names the row, the rest are figures. */
 const table = (/** @type {string[]} */ head, /** @type {string[][]} */ rows) =>
   `<table><thead><tr>${head.map((h) => `<th>${h}</th>`).join("")}</tr></thead><tbody>${rows.map((r) => `<tr>${r.map((c, i) => (i ? `<td>${c}</td>` : `<th scope="row">${c}</th>`)).join("")}</tr>`).join("")}</tbody></table>`;
-const SHORT = new Intl.DateTimeFormat("en-US", { month: "short", year: "numeric", timeZone: "UTC" });
-const MONTH = new Intl.DateTimeFormat("en-US", { month: "long", year: "numeric", timeZone: "UTC" });
 /** A count as a sentence says it: in words to ten. */
 const count = (/** @type {number} */ n) => (n <= 10 ? ["no", "one", "two", "three", "four", "five", "six", "seven", "eight", "nine", "ten"][n] : String(n));
 const list = (/** @type {string[]} */ a) => (a.length > 1 ? a.slice(0, -1).join(", ") + " and " + a.at(-1) : a[0]);
@@ -76,7 +75,7 @@ function words(/** @type {Growth} */ g) {
   const crossed = tested.filter((t) => t.first >= 0), clean = tested.filter((t) => t.first < 0);
   // The lines no close went under, an author's versions together.
   const spared = [...Map.groupBy(clean, (t) => t.l.name)].map(([name, ts]) =>
-    ts.length > 1 ? `${name}'s ${count(ts.length)} versions from ${SHORT.format(dateOf(dayOf(ts[0].v.published)))} to ${SHORT.format(dateOf(dayOf(ts[ts.length - 1].v.published)))}` : `${name}'s ${SHORT.format(dateOf(dayOf(ts[0].v.published)))} line`,
+    ts.length > 1 ? `${name}'s ${count(ts.length)} versions from ${monthYear(dateOf(dayOf(ts[0].v.published)))} to ${monthYear(dateOf(dayOf(ts[ts.length - 1].v.published)))}` : `${name}'s ${monthYear(dateOf(dayOf(ts[0].v.published)))} line`,
   );
   // How far each line moved between its versions by 2032, like for like (support with support, centre with centre), ours first.
   const refits = [
@@ -104,12 +103,12 @@ function words(/** @type {Growth} */ g) {
     spread: `The ${field.length} published power laws put 2032 anywhere from ${usdShort(Math.min(...ends))} to ${usdShort(Math.max(...ends))}.`,
     spreadCap: `${count(published.length).replace(/^./, (c) => c.toUpperCase())} are published formulas, each its author's latest, its support line where one was given, else its centre line; ${count(field.length - published.length)} are "lows" lines rebuilt by their posts' rules. Touch a line to name it. The floor's own trend, drawn as a band, runs ${span(lo32, hi32)} by then if the floor keeps to it.`,
     crossed: `Price has closed under the floor lines of ${count(new Set(crossed.map((c) => c.l.name)).size)} of ${count(new Set(windows.map((w) => w.l.name)).size)} authors.`,
-    crossedLead: `Ours first: since its first version in ${MONTH.format(dateOf(FREEZE_FROM))}, the floor ran ${missed.length ? list(missed) : "inside it every day"}.${before ? ` The band starts there: the versions of ${before.year}, fitted on ${count(Math.round((dayOf(`${before.year}-01-01`) - FIT_FROM) / YEAR))} years of the floor, missed it on ${pct((before.over + before.below) / before.days)} of that year's days.` : ""}`,
+    crossedLead: `Ours first: since its first version in ${monthYear(dateOf(FREEZE_FROM), true)}, the floor ran ${missed.length ? list(missed) : "inside it every day"}.${before ? ` The band starts there: the versions of ${before.year}, fitted on ${count(Math.round((dayOf(`${before.year}-01-01`) - FIT_FROM) / YEAR))} years of the floor, missed it on ${pct((before.over + before.below) / before.days)} of that year's days.` : ""}`,
     crossedTable: table(
       ["Floor line, while current", "First close under", "Deepest"],
       [
-        [`Our band, monthly since ${SHORT.format(dateOf(FREEZE_FROM))}<small>price ${under(edges(g.inForce(latest), latest)[0]) ? "under" : "above"} it today</small>`, record.under ? `${count(record.under)} days` : "none", "–"],
-        ...crossed.map((c) => [`${c.l.name}, ${SHORT.format(dateOf(dayOf(c.v.published)))}<small>${c.now === "under it" ? "price under it today" : c.now}</small>`, dated(c.first), `${pct(c.by)} under<small>${dated(c.deep)}</small>`]),
+        [`Our band, monthly since ${monthYear(dateOf(FREEZE_FROM))}<small>price ${under(edges(g.inForce(latest), latest)[0]) ? "under" : "above"} it today</small>`, record.under ? `${count(record.under)} days` : "none", "–"],
+        ...crossed.map((c) => [`${c.l.name}, ${monthYear(dateOf(dayOf(c.v.published)))}<small>${c.now === "under it" ? "price under it today" : c.now}</small>`, dated(c.first), `${pct(c.by)} under<small>${dated(c.deep)}</small>`]),
       ],
     ),
     crossedMore: `No close went under ${list(spared)} while they were current${fresh.length ? `; ${list(fresh)} came out too late to have met a close` : ""}. Where an author gave a floor line in words or on a chart but no formula, it is read from their chart.`,
@@ -117,11 +116,11 @@ function words(/** @type {Growth} */ g) {
     movesTable: table(["Line", "Versions", "By 2032"], refits.map((r) => [r.line, String(r.n), `${usdShort(Math.min(...r.ends))}–${usdShort(Math.max(...r.ends))}`])),
     movesMore: `Every refit takes in the days since, so a power law's line, ours included, gives an idea of a trend, never a forecast.`,
     how: `The band is the floor's trend, as wide as the floor has strayed from it, the latest years counting most.`,
-    howMore: `Its edges are the ${pct(LOW)} and ${pct(HIGH)} weighted percentiles of the floor's distance from its trend, each day counting half for every ${count(HALF_LIFE)} years back: ${times(since)} the trend in ${MONTH.format(dateOf(since.to))}, ${times(law)} now. Drawn each month since then from what was known at the time, it held the floor on ${pct(record.inside)} of the days since, each day against the band drawn before it, and price ${record.under ? `closed under it on ${count(record.under)} of them` : "never closed under it"}. It would widen again at the floor's next big swing, and its 2032 figures assume the calm since 2021 lasts.`,
-    pathsMore: `In grey, ${count(paths.lines.length)} of the ways price could go from today, none a forecast. Each strings together year-long runs of price's own moves over its trend since ${MONTH.format(dateOf(paths.from))}, drawn at random (the same every visit) with no drift of its own; eases back toward where price has sat over its trend, half the gap in about ${count(Math.round(Math.LN2 / paths.pull / 30.44))} months; and turns back up off the band's lower edge, which price hasn't closed under since ${dateOf(FREEZE_FROM).getUTCFullYear()}, but for ${count(Math.max(1, Math.round(paths.lines.length * FREE)))}, left free to fall through, since the band is likely, not certain.`,
+    howMore: `Its edges are the ${pct(LOW)} and ${pct(HIGH)} weighted percentiles of the floor's distance from its trend, each day counting half for every ${count(HALF_LIFE)} years back: ${times(since)} the trend in ${monthYear(dateOf(since.to), true)}, ${times(law)} now. Drawn each month since then from what was known at the time, it held the floor on ${pct(record.inside)} of the days since, each day against the band drawn before it, and price ${record.under ? `closed under it on ${count(record.under)} of them` : "never closed under it"}. It would widen again at the floor's next big swing, and its 2032 figures assume the calm since 2021 lasts.`,
+    pathsMore: `In grey, ${count(paths.lines.length)} of the ways price could go from today, none a forecast. Each strings together year-long runs of price's own moves over its trend since ${monthYear(dateOf(paths.from), true)}, drawn at random (the same every visit) with no drift of its own; eases back toward where price has sat over its trend, half the gap in about ${count(Math.round(Math.LN2 / paths.pull / 30.44))} months; and turns back up off the band's lower edge, which price hasn't closed under since ${dateOf(FREEZE_FROM).getUTCFullYear()}, but for ${count(Math.max(1, Math.round(paths.lines.length * FREE)))}, left free to fall through, since the band is likely, not certain.`,
     posts: `Price is now ${where} lines the "power law of lows" posts' rules draw, from ${usdShort(Math.min(...today))} to ${usdShort(Math.max(...today))}.`,
     postsMore: `Lines through hand-picked lows slope ${Math.min(...ks).toFixed(1)}–${Math.max(...ks).toFixed(1)}; the floor's trend slopes ${law.k.toFixed(1)} (90%: ${g.k[0].toFixed(1)}–${g.k[1].toFixed(1)}). Their R² of ${Math.round(posts.r2 * 100)}% is what an S-curve also scores on the same points, and "${posts.claimed}" becomes about 1 in ${posts.odds[0]} to 1 in ${posts.odds[1]} when the odds are taken against a random walk around a slowing trend.`,
-    check: `Check it: two served series by day, <code>price_close</code> and <code>${g.id}</code>, ${g.said}. The floor's growth a year: (floor ÷ floor four years before) to the power 1/4, less 1, to the latest day served, open or not (counts of days and closes take completed days only). The trend: ln(floor) = a + k·ln(t), t in years since 3 Jan 2009, least squares on every day from 1 Jan 2013 to the end of last month: today a = ${law.a.toFixed(3)}, k = ${law.k.toFixed(3)} (90%: ${g.k[0].toFixed(2)} to ${g.k[1].toFixed(2)}, one-year block bootstrap). The band's edges: the ${pct(LOW)} and ${pct(HIGH)} weighted percentiles of ln(floor ÷ trend) on those days, each day weighted by half for every ${count(HALF_LIFE)} years before the month, ${times(law)} the trend today.`,
+    check: `Check it: two served series by day, <code>price_close</code> and <code>${g.id}</code>, ${g.said}. The floor's growth a year: (floor ÷ floor four years before) to the power 1/4, less 1, to the latest day served, open or not (counts of days and closes take completed days only). The trend: ln(floor) = a + k·ln(t), t in years since Jan 3, 2009, least squares on every day from Jan 1, 2013 to the end of last month: today a = ${law.a.toFixed(3)}, k = ${law.k.toFixed(3)} (90%: ${g.k[0].toFixed(2)} to ${g.k[1].toFixed(2)}, one-year block bootstrap). The band's edges: the ${pct(LOW)} and ${pct(HIGH)} weighted percentiles of ln(floor ÷ trend) on those days, each day weighted by half for every ${count(HALF_LIFE)} years before the month, ${times(law)} the trend today.`,
   };
 }
 
@@ -504,7 +503,7 @@ export function refitChart(box, g) {
     // the month would reach over the line on a phone.)
     const past = moved.find((m) => Y(m.end) > Y(moved[0].end) + 26) ?? low;
     mark(moved[0], `to ${dateOf(moved[0].cut - 1).getUTCFullYear()}`, "left", 6, Math.max(8, X(past.cut) - X(x0) + 4));
-    mark(low, `its lowest, to ${SHORT.format(dateOf(low.cut - 1))}`, "left", 24);
+    mark(low, `its lowest, to ${monthYear(dateOf(low.cut - 1))}`, "left", 24);
     mark(last, "today's", "right", -30);
     yearsAlong(f, x0, last.cut);
   };
