@@ -16,8 +16,8 @@ In short, since v2026.12.4:
   block carried; what to pay now to be in a block within the hour or within the day, and how soon each of many fee rates
   would get in; where the coins of a block or a day went, by type of output; a series' highest and lowest rows; an
   address's history from its first payment on. New series, which you can chart in Studio: the longest wait for a block,
-  and, day by day, the Stack page's buying rule and the lows of the 2018, 2022 and 2026 bear markets (worked out with
-  hindsight, not advice).
+  the profit and the loss taken on bitcoin that had not moved for a year or longer, and, day by day, the Stack page's
+  buying rule and the lows of the 2018, 2022 and 2026 bear markets (worked out with hindsight, not advice).
 - **Better and faster:** more older series names and links say what to ask instead, an AI assistant whose answer is too
   large is told what else to ask, and long address histories, price distributions and new blocks make you wait less.
 - **If your program reads the API,** these change without an error:
@@ -58,7 +58,7 @@ In short, since v2026.12.4:
 - `vecdb`: `ReadableVec::for_each_range_dyn`, `for_each_range_dyn_at` (`read_into_at` and `for_each_chunk_at` do their
   work) and the macro `visitor_read_methods!` are gone. A `ReadableVec` writes its own `collect_one_at`.
   `try_fold_range_at` has a default, over `read_into_at`.
-- `bitview_api`: `SyncStatus` gains `node_alone_since`.
+- `bitview_api`: `SyncStatus` gains `node_alone_since`, and `UtxoOrigins` gains `date`.
 - `bitview_vecs`: an `AggFold` writes `read_into`, which appends its values, in place of `try_fold` and `fold`.
   `fold_blocks` is `read_periods`.
 - `bitview_plugin_price`: `Vecs::by_height` lends every block's price, kept once for all plugins. `bitview_distribution`:
@@ -98,6 +98,10 @@ In short, since v2026.12.4:
   from is counted apart (`returned`), as that is often most of the money. Fees are apart too. A type's `spent` is its
   `*_transfer_volume`, and all it got (`returned`, `to` and `coinbase` together) is its `*_output_value`
   (`op_return_value` for `op_return`).
+- `/api/utxo-set` and `/api/utxo-set/{point}` with an `index` of a day or longer (`index=month1`) say which period each
+  entry is: `origins.date` holds the first day of each, beside `count` and `supply`. Before, you had to count: the 103rd
+  month is July 2017. With `index=day1` the answer for the latest block grows from 118 KB to about 200. Without `index`,
+  by epoch or by a period shorter than a day, the answers are as before.
 - `GET /api/series/{series}/{index}/ranking`: a series' highest rows, or with `order=lowest` its lowest, each with its
   rank and when it was: the longest wait for a block (`block_interval` by `height`, from `start=2011-01-01`, as earlier
   block times are too rough), the day with the most transactions (`tx_count` by `day1`). `at=977698` adds where that row
@@ -113,6 +117,8 @@ In short, since v2026.12.4:
   it picks out days of the week or hours of the day. On periods shorter than a day, `argmax` and `argmin` give the row's
   `time`, as on days they give its `date`. A formula refused for its many rows is told how to read them in several
   calls, and that a series' highest or lowest rows ever are at `/api/series/{series}/{index}/ranking`.
+- A range that starts after the latest block says so: `/api/series/{series}/{index}/table` and `/api/series/compute` add a
+  `note` with that block's height and time. Before, they answered no rows, `null` or 0, and nothing else.
 - `/api/mempool/price`, gone since v0.13.0, answers again, the same as `/api/oracle/price`: Bitview's own estimate of
   the live price, a single number.
 - Planned for January 2027: `GET /api/txs/day/{date}` splits its kind `inscription` into `inscription_token` (an
@@ -126,6 +132,8 @@ In short, since v2026.12.4:
     difficulty change.
   - 97 more, such as `sopr`, `addrs_under_1btc_supply` and `bedrock_coinflow_cost_basis_per_coin_pct20`, which is
     `mobile_cost_basis_by_coin_p20` now.
+  - 240 on the profit and the loss taken on old coins, such as `utxos_over_1y_old_realized_profit`, which is
+    `age_over_1y_realized_profit` now ("New Features" below).
   - 165 of the balance bands `addrs_100sats_to_1k_sats_*` and `addrs_0sats_*` say which `balance_` series they are, and
     seven of them, such as `addrs_100sats_to_1k_sats_supply`, answer again.
 - An old `/api/vecs/query` or `/api/metrics/bulk` URL (gone since v0.13.0) with several series says what became of each
@@ -137,9 +145,9 @@ In short, since v2026.12.4:
   many is told the URL to ask. A URL that ends in a lone `?` is answered as the one without it, which
   `Link: <...>; rel="canonical"` gives.
 - The series search reads "half a year" as six months, and "not moved in a year" as an age, no longer as "per year".
-  Five more questions lead to the series whose description gives the one request or formula that answers them: the gain
-  taken after a year of holding, the block space it would take to spend every coin, what makes the number of unspent
-  outputs rise or fall, what share of inputs spends outputs of the latest blocks, and weekends against weekdays. "Fees
+  Four more questions lead to the series whose description gives the one request or formula that answers them: the block
+  space it would take to spend every coin, what makes the number of unspent outputs rise or fall, what share of inputs
+  spends outputs of the latest blocks, and weekends against weekdays. "Fees
   per block" finds `fees`, and "largest payment" finds `payment_count`, whose description now says where a day's largest
   payments are: `/api/txs/day/{date}`.
 - `/openapi.json` names the server's public URL, where the server was given one (`--siteurl`), so a client generated from
@@ -156,6 +164,11 @@ In short, since v2026.12.4:
   - The descriptions of the calls that answer a series' values (`/api/series/{series}/{index}`, its `/data` and
     `/latest`, and `/api/series/bulk`) say that by day, week or month the last value is the current period's and changes
     until the period is over. `end=-1` leaves it out, as it already did. The values themselves are unchanged.
+  - `/table` says, for rows shorter than a day, which hour a block counts in, and the assistants' instructions say it for
+    every period: the latest time that the block or any block before it gives, as miners' clocks differ. So the hour with
+    the most blocks is 12 July 2010, 10:00 UTC, with 54. By the blocks' own times it would be 13 July, 07:00, with 51.
+  - `/api/v1/stale-tips` (blocks mined but left out of the chain) says that it lists only the forks this server's node saw
+    since it was set up, not all there have been.
   - `hourFee`'s description says what it is: worked out from the next three projected blocks. It was enough for a block
     within the hour 70.6% of the time in `/api/v1/fees/precise`, and 82.8% in `/api/v1/fees/recommended`, where it is a
     whole number, never under 1, and so most often the higher of the two (19 November to 17 December 2026). It can also
@@ -173,12 +186,13 @@ The tools an AI assistant uses to read Bitview.
 
 - `get_address` takes `order`, as the address's history above. Its `limit` now applies to whole transactions too (`txs`
   and `mempool`, up to 50), not only to `history`: 50 transactions of a busy address can be more than the 2 MiB one call
-  reads. An address with too many unspent outputs to list is answered with a pointer to `history`.
+  reads. An address with too many unspent outputs to list is answered with a pointer to `history`. `order` is for
+  `history` alone: `txs` are always newest first.
 - `get_transaction` has a new part, `progress` (where a waiting payment stands and how long it may take), and
   `get_mempool` two: `fees_now` (what to pay now, and how soon each fee rate would get into a block) and `usual_fees`
   (when fees are usually lower). `read_api` and `compute` say which operation answers what: the highest or lowest rows
   ever, the last time a series was this high, where coins went by type, old coins that moved, a day's largest
-  transactions.
+  transactions, and all bitcoin by the year, month or day it last moved.
 - An answer too large for one call says what to ask instead, and where the whole of it is. Before, for the largest
   transaction ever, a block of such ones or 25 of one kind, the advice could not be followed. An unknown series points
   to `search`, an unknown pool to the list of pools, and a transaction the node doesn't see to
@@ -187,6 +201,10 @@ The tools an AI assistant uses to read Bitview.
   transaction by its txid whatever its size, where one over 2 MiB was an error.
 - `compute` gives the time of a highest or lowest hour, as the API above. It gave only a row number, which `get_series`
   reads as a block height, so reading it back gave an hour of another year.
+- Asked for a time still to come, `get_series` and `compute` give the `note` of the API above, and `get_block`, which
+  answers the latest block, says in a `note` that it is that one.
+- `get_mining`'s `forks` come with a `note`: they are only those this server's node saw since it was set up. Without it,
+  the longest of them read as the longest ever.
 - The tools that read blocks, transactions, addresses, the mempool and mining say that amounts are in satoshis, times
   in UNIX seconds and fee rates in sat/vB. `get_block` says that a date is the start of its day: asked for
   `2015-08-01`, it answers the last block of 31 July, as before.
@@ -197,6 +215,12 @@ The tools an AI assistant uses to read Bitview.
   `block_interval` counts waits (zero where a block's time isn't later than the latest before it). A wait counts in the
   period of the block that ends it. Miners set the block times, which can be off by up to about two hours, so it is the
   longest wait by the blocks' own clocks; before 2011 they are too rough for it.
+- `age_over_1y_realized_profit` and `age_over_1y_realized_loss`: the profit and the loss, in dollars, on the bitcoin that
+  moved after a year or longer without moving, for each block, day, year or other period. In 2025 the profit was $245.9
+  billion, of $425.4 billion on all bitcoin that moved, and the loss $1.0 billion, of $133.3 billion. A coin counts as if
+  it were sold when it moves, at that day's price, whether it was or not. The same for 2 to 8, 10 and 12 years. Each has
+  its running total (`_cumulative`) and its sums over the last 24 hours, week, month and year (such as `_sum_1y`). Before,
+  you had to add up twelve age bands, more than one formula can name.
 - `bedrock_plan_step` and `bedrock_plan_spend_share`: the Stack page's buying rule (the page calls it the smart plan),
   day by day since 28 November 2012, chosen with hindsight and not advice. The step is 0 while it saves and waits, 1 while
   it watches Bedrock's floors (prices where holders' losses would be extreme), where it may spend part or nothing, 2 the
