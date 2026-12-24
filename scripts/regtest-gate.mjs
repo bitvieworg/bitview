@@ -894,6 +894,8 @@ async function run() {
       limit: [100, 1],
     },
     byPath: {
+      // The most it takes, and one.
+      "/api/series/search/latest": { limit: [50, 1] },
       // Asked without a limit, a history has to fit in one answer, and it goes on from the address's own payments alone.
       "/api/address/{address}/history": {
         address: reuseAddresses,
