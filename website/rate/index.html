@@ -456,7 +456,7 @@
         box-sizing: border-box;
         width: min(100% - 2 * var(--gutter), var(--column));
         justify-self: center;
-        padding-bottom: max(14px, env(safe-area-inset-bottom));
+        padding-bottom: 14px; /* (never the bottom inset: it comes and goes with Safari's bar, and the chart would grow and shrink) */
       }
       .corner {
         font-size: 13px;

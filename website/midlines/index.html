@@ -396,7 +396,7 @@
         grid-template: "bar spans" clamp(52px, 3vw, 78px) "answer answer" auto "chart chart" minmax(0, 1fr) / 1fr auto;
         height: 100svh;
         min-height: 300px;
-        padding: 0 env(safe-area-inset-right) max(8px, env(safe-area-inset-bottom)) 0;
+        padding: 0 env(safe-area-inset-right) 8px 0; /* (never the bottom inset: it comes and goes with Safari's bar, and the chart would grow and shrink) */
       }
       .bar { grid-area: bar; display: flex; align-items: center; padding-left: var(--left); }
       .brand { display: inline-flex; align-items: center; gap: 8px; min-height: 44px; color: var(--ink); font-size: clamp(16px, 0.95vw, 25px); font-weight: 600; text-decoration: none; }
@@ -469,7 +469,7 @@
       .said span { display: block; font-size: 15px; line-height: 22px; }
       .said span:first-child { color: var(--soft); }
       #crowd { grid-area: crowd; }
-      .strings { grid-area: strings; position: relative; margin: 14px 0 max(8px, env(safe-area-inset-bottom)) var(--left); touch-action: pan-y; user-select: none; -webkit-user-select: none; cursor: pointer; }
+      .strings { grid-area: strings; position: relative; margin: 14px 0 8px var(--left); touch-action: pan-y; user-select: none; -webkit-user-select: none; cursor: pointer; }
       .strings line { stroke: var(--string); }
       .strings circle { fill: var(--string); }
       .strings .price { stroke: var(--ink); }

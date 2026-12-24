@@ -244,7 +244,7 @@ h1 {
 body > svg.bitview-word {
   width: 100%;
   margin: 0;
-  padding: 3rem var(--edge) calc(1rem + env(safe-area-inset-bottom));
+  padding: 3rem var(--edge) calc(1rem + 34px); /* (a phone's home line: its inset comes and goes with Safari's bar) */
   background: var(--ground);
 }
 

@@ -487,7 +487,7 @@
         display: block;
         width: calc(100% - 32px);
         height: min((100vw - 32px) / 4.4, 22svh);
-        margin: 0 auto calc(16px + env(safe-area-inset-bottom));
+        margin: 0 auto 50px; /* (16, and a phone's home line: its inset comes and goes with Safari's bar) */
         fill: currentColor;
       }
       .sign .cuts {
