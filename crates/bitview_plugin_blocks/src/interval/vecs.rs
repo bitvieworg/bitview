@@ -20,9 +20,10 @@ pub fn retired() -> Vec<Retired> {
 
 #[derive(Deref, DerefMut, Traversable)]
 pub struct Vecs<M: StorageMode = Rw>(
-    /// Nonnegative difference in seconds between this block's header timestamp
-    /// and the previous block's. Genesis is zero, and a timestamp earlier than
-    /// its predecessor is clamped to zero.
+    /// Seconds from the latest header timestamp before this block to the block's own. Zero when
+    /// the block's time is not later than the latest before it: miners' clocks differ, and the
+    /// time is then counted from that latest one. So the intervals of a period add up to the time
+    /// that passed. Genesis is zero.
     #[traversable(lead = "Block interval: the time between one block and the next, in seconds.")]
     pub PerBlockCumulativeAverage<Seconds, M>,
 );

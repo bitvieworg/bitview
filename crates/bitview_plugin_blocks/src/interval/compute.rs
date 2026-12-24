@@ -1,37 +1,21 @@
 use bitview_error::Result;
-
-use bitview_plugin_indexer::Indexer;
-use bitview_primitives::Seconds;
 use bitview_exit::Exit;
-use vecdb::ReadableVec;
+use bitview_plugin_mappings::Vecs as MappingsVecs;
+use bitview_primitives::{Height, Seconds, chain};
+use vecdb::ComputeVec;
 
 use super::Vecs;
 
 impl Vecs {
-    pub fn compute(&mut self, indexer: &Indexer, exit: &Exit) -> Result<()> {
-        let starting_height = indexer.compute_start().height;
-        let mut prev_timestamp = None;
-        self.0.compute_from(
-            starting_height,
-            &indexer.vecs().blocks.timestamp,
-            |height, timestamp| {
-                let interval = if let Some(previous_height) = height.decremented() {
-                    let previous = prev_timestamp.unwrap_or_else(|| {
-                        indexer
-                            .vecs()
-                            .blocks
-                            .timestamp
-                            .collect_one(previous_height)
-                            .unwrap()
-                    });
-                    Seconds::new((*timestamp).saturating_sub(*previous))
-                } else {
-                    Seconds::ZERO
-                };
-                prev_timestamp = Some(timestamp);
-                interval
-            },
+    /// The running total is the time from the first block to the latest time seen: each block's
+    /// own interval, and every window, is a difference of two totals.
+    pub fn compute(&mut self, from: Height, mappings: &MappingsVecs, exit: &Exit) -> Result<()> {
+        let genesis = chain().genesis_time();
+        Ok(self.0.cumulative.height.compute_transform(
+            from,
+            &mappings.timestamp.monotonic,
+            |(_, latest, _)| Seconds::new(*latest - *genesis),
             exit,
-        )
+        )?)
     }
 }
