@@ -223,6 +223,8 @@ curl -s https://bitview.space/api/series/search?q=price
 
 There is no WebSocket. To follow the chain or the mempool, ask again with the last answer's `ETag` in `If-None-Match`: while nothing has changed, the answer is an empty `304`.
 
+A block that a reorganization replaced can no longer be read by its hash (404), so keep the hashes of the blocks you have read. When a new block's `previousblockhash` isn't the last of them, go back through them until `GET /api/block/{hash}/status` answers `in_best_chain: true`, and read on from there.
+
 ### Errors
 
 Errors use `application/problem+json`:
