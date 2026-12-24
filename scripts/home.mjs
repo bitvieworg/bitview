@@ -814,6 +814,8 @@ const PICTURES = {
   hourglass: { url: "/hourglass/", cover: [134, 20, 1120, 700], banner: [0, 68, 1440, 650], figures: true },
   satoshi: { url: "/satoshi/", blank: "header, .far, .say p", cover: [0, 0, 1440, 900], banner: [100, 330, 1240, 560] },
   "any-second-now": { url: "/any-second-now/", screen: [1000, 900], hide: "text", cover: [60, 46, 880, 550], banner: [20, 60, 960, 446] },
+  // A day long over, huge both ways: its picture never ages.
+  "gain-loss": { url: "/gain-loss/?day=2025-11-22", blank: ".bar, .pick, .told, .view p, .outline, .week", cover: [408, 20, 1032, 645], banner: [0, 60, 1440, 650] },
   stack: { url: "/stack/", cover: [192, 336, 640, 400], banner: [192, 341, 648, 300] },
   pendulum: { url: "/pendulum/", cover: [130, 60, 1088, 680], figures: true },
   bedrock: { url: "/bedrock/", cover: [660, 110, 768, 480] },

@@ -206,6 +206,9 @@ period is gone).
 - Oops, a new page (`/oops/`): the largest fees ever paid in bitcoin, as receipts as long as the fee, with how it happens
   and the last time it did. Below it, all 205 fees of 1 bitcoin or more that were larger than what they sent, by size or
   by year, each opening in Explorer.
+- Gain and loss, a new page (`/gain-loss/`): what all bitcoin sent in a day had gained and lost since it last moved, as a
+  green hill and a red pit, with a usual day's drawn into them. Open any day since 2010, see which years lost more than
+  they gained, and what one bitcoin of your own would gain or lose now.
 - Calendar is a new page (`/calendar/`): every day of Bitcoin in one picture, a strip a year, coloured by how near its
   price stood to the highest so far. Open any day to see its price, its blocks and the same date in other years. It
   takes the place of the month grid of each day's leading pool; `?date=` opens its day as before. Live since 23 December.
