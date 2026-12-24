@@ -1725,6 +1725,10 @@ async fn get_mempool(state: &Call<'_>, args: &Args) -> Result<String, Failure> {
         .await
 }
 
+/// What a list of forks is not.
+const FORKS_SEEN: &str = "`forks` are the latest 25 or so that this server's own node saw since it was set up: no record of \
+                          all there have been, and earlier ones have been longer.";
+
 async fn get_mining(state: &Call<'_>, args: &Args) -> Result<String, Failure> {
     let pool = args.text("pool");
     let mut arguments = args.parameters();
@@ -1734,10 +1738,11 @@ async fn get_mining(state: &Call<'_>, args: &Args) -> Result<String, Failure> {
             subject: object([("slug", slug.into())]),
             ..bundle(state, args, &POOL, &arguments).await?
         },
-        None => Answer {
-            page: Some("/miners/"),
-            ..bundle(state, args, &MINING, &arguments).await?
-        },
+        None => {
+            let answer = bundle(state, args, &MINING, &arguments).await?;
+            let note = answer.answer.get("forks").map(|_| FORKS_SEEN.to_owned());
+            Answer { note, page: Some("/miners/"), ..answer }
+        }
     };
     answer.render(state).await
 }
