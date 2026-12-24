@@ -47,7 +47,7 @@ const picked = () => { const asked = Number(new URLSearchParams(location.search)
 
 // What moves by itself: a value set at once whose picture catches up. Zero once it has.
 const soft = (/** @type {number} */ since, /** @type {number} */ ms, /** @type {number} */ frame) => (reduced() ? 0 : (1 - Math.min(1, Math.max(0, (frame - since) / ms))) ** 3);
-const jump = { by: 0, since: 0 }, moved = { by: /** @type {Box[]} */ ([]), since: 0, broken: "" }, lit = { from: years.map(() => 1), to: years.map(() => 1), since: 0 };
+const jump = { by: 0, since: 0 }, lit = { from: years.map(() => 1), to: years.map(() => 1), since: 0 };
 let when = now, asked = false;
 const ask = () => { if (!asked) { asked = true; requestAnimationFrame(draw); } };
 
@@ -94,17 +94,10 @@ function largest(there) {
 }
 
 /** @type {Box[]} */ let boxes = [];
-/** Where the names stand on the poster at a date. When the lines break elsewhere, every name glides from where it was seen. @param {number} t @param {number} frame */
-function poster(t, frame) {
+/** Where the names stand on the poster at a date. When the lines break elsewhere they stand there at once: on their way they would cross, and a finger breaks lines faster than any glide ends. @param {number} t */
+function poster(t) {
   const { sheet } = room.first, there = years.map((y) => at(y.supply, t, now)), n = Math.max(1, there.findLastIndex((v) => v > 0) + 1), set = lines(there.slice(0, n), sheet.w, sheet.h);
-  const to = years.map((_, i) => (i < n ? { ...set.boxes[i], x: sheet.x + set.boxes[i].x, y: sheet.y + set.boxes[i].y } : { x: sheet.x + sheet.w, y: sheet.y + sheet.h, w: 0, h: 0 }));
-  if (set.broken !== moved.broken) {
-    if (moved.broken) { moved.by = to.map((b, i) => ({ x: boxes[i].x - b.x, y: boxes[i].y - b.y, w: boxes[i].w - b.w, h: boxes[i].h - b.h })); moved.since = frame; }
-    moved.broken = set.broken;
-  }
-  const left = moved.by.length ? soft(moved.since, 280, frame) : 0;
-  boxes = left ? to.map((b, i) => { const o = moved.by[i]; return { x: b.x + o.x * left, y: b.y + o.y * left, w: b.w + o.w * left, h: b.h + o.h * left }; }) : to;
-  return left > 0;
+  boxes = years.map((_, i) => (i < n ? { ...set[i], x: sheet.x + set[i].x, y: sheet.y + set[i].y } : { x: sheet.x + sheet.w, y: sheet.y + sheet.h, w: 0, h: 0 }));
 }
 
 /** @param {number} frame */
@@ -113,7 +106,8 @@ function draw(frame) {
   const { first, second, ground, ink } = room, catching = soft(jump.since, 220, frame), t = when + jump.by * catching, changing = soft(lit.since, 200, frame), light = lit.to.map((v, i) => v + (lit.from[i] - v) * changing);
   // On the poster the others step back as the picked year appears, over its first three months: before it began nothing does
   const y = picked(), there = y ? Math.max(0, Math.min(1, (t - y.begins) / Math.min(3, now - y.begins))) : 1;
-  const gliding = poster(t, frame), { air } = first;
+  const { air } = first;
+  poster(t);
   first.c.clearRect(0, 0, first.w, first.h);
   const most = largest(years.map((v) => at(v.supply, t, now)));
   boxes.forEach((b, i) => {
@@ -128,7 +122,7 @@ function draw(frame) {
   heading(first, first.wide ? ["HOW MUCH", "BITCOIN", "LAST MOVED", "IN EACH YEAR"] : ["HOW MUCH BITCOIN", "LAST MOVED IN EACH YEAR"], CARD ? 178 : first.wide ? 64 : 46);
   heading(second, second.wide ? ["THE YEARS", "OVER TIME"] : ["THE YEARS OVER TIME"], second.wide ? 24 : 18);
   if (t < now) dates(first, t); dates(second, t); say(t); tell(t); under.draw(light, room); early?.draw(t, room);
-  if (gliding || changing || (catching && jump.by)) ask();
+  if (changing || (catching && jump.by)) ask();
 
   /** @param {Picture} on @param {string[]} rows @param {number} y @param {number} [tall] each line, else as its letters ask */
   function heading({ c, w, small, wide }, rows, y, tall) {
