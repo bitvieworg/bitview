@@ -122,6 +122,7 @@ mod urpd_side;
 mod urpd_weight;
 mod usual_fees;
 mod utxo;
+mod utxo_flows;
 mod utxo_set;
 
 // Defined in `bitview_primitives`, so the plugins that compute by them don't depend on this crate.
@@ -230,4 +231,5 @@ pub use urpd_side::*;
 pub use urpd_weight::*;
 pub use usual_fees::*;
 pub use utxo::*;
+pub use utxo_flows::*;
 pub use utxo_set::*;

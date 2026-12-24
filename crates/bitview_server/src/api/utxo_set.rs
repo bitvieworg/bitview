@@ -7,9 +7,10 @@ use axum::{
 };
 use bitview_primitives::{BlockHashPrefix, Index};
 use bitview_query::{Result as QueryResult, UtxoSetPoint};
-use bitview_api::{HeightOrDate, UtxoSet, UtxoSetDiff};
+use bitview_api::{HeightOrDate, UtxoSet, UtxoSetDiff, UtxoSetFlows};
 use schemars::JsonSchema;
 use serde::Deserialize;
+use serde_json::to_vec;
 
 use super::AppState;
 use crate::{
@@ -17,6 +18,7 @@ use crate::{
     answer::{Answer, Content, JSON},
     api::tags,
     extended::TransformResponseExtended,
+    gates::Gate,
     params::{Empty, HeightOrDateParam},
     request_state::RequestState,
 };
@@ -46,7 +48,7 @@ impl AppState {
             .into_response();
         }
         let name = index.map_or_else(|| "a".to_owned(), |index| format!("a-{index}"));
-        self.respond_utxo_set_point(headers, point, name, move |q, point| point.set_json(q, index)).await
+        self.respond_utxo_set_point(headers, self.utxo_set(), point, name, move |q, point| point.set_json(q, index)).await
     }
 
     /// What `build` reads at a point, named by `name` and the point's block
@@ -54,11 +56,12 @@ impl AppState {
     async fn respond_utxo_set_point(
         &self,
         headers: &HeaderMap,
+        gate: Gate<'_>,
         point: Option<HeightOrDate>,
         name: String,
         build: impl FnOnce(&bitview_query::Query, &UtxoSetPoint) -> QueryResult<Bytes> + Clone + Send + 'static,
     ) -> Response {
-        self.respond(headers, self.utxo_set(), move |q| {
+        self.respond(headers, gate, move |q| {
             let point = match point {
                 None => q.utxo_set_point_latest()?,
                 Some(HeightOrDate::Height(height)) => q.utxo_set_point_height(height)?,
@@ -98,7 +101,7 @@ pub(super) fn add_routes(router: ApiRouter<AppState>) -> ApiRouter<AppState> {
             .json_response::<UtxoSet>().not_modified().not_found(),
     )).api_route("/api/utxo-set/{point}/diff", get_with(
         async |headers: HeaderMap, Path(path): Path<HeightOrDateParam>, _: Empty, RequestState(state): RequestState| {
-            state.respond_utxo_set_point(&headers, Some(path.point), "a".to_owned(), |_, point| point.diff_json()).await
+            state.respond_utxo_set_point(&headers, state.utxo_set(), Some(path.point), "a".to_owned(), |_, point| point.diff_json()).await
         },
         |op| op.id("get_utxo_set_diff").tag(tags::UTXO_SET).summary("UTXO set changes of a block or date")
             .description("The outputs a block or a UTC day created and spent: what it changed in the UTXO set, the outputs still \
@@ -107,5 +110,22 @@ pub(super) fn add_routes(router: ApiRouter<AppState>) -> ApiRouter<AppState> {
                 height, each as columnar `height`, `count` and `supply` (BTC). The set after block `first - 1` plus \
                 `created` minus `spent` is the set after block `last`.")
             .json_response::<UtxoSetDiff>().not_modified().not_found(),
+    )).api_route("/api/utxo-set/{point}/flows", get_with(
+        async |headers: HeaderMap, Path(path): Path<HeightOrDateParam>, _: Empty, RequestState(state): RequestState| {
+            // At the gate of long reads: a day has up to a million transactions.
+            state.respond_utxo_set_point(&headers, state.history(), Some(path.point), "a".to_owned(), |q, point| {
+                Ok(to_vec(&point.flows(q)?)?.into())
+            }).await
+        },
+        |op| op.id("get_utxo_set_flows").tag(tags::UTXO_SET).summary("Where the coins of a block or date went, by type")
+            .description("From each type of output to each other: what a block (`840000`) or a UTC day (`YYYY-MM-DD`) spent of \
+                each type, and where it went, in BTC. Do coins leave Taproot, and for what? What went back to an address it \
+                was spent from is apart, in `returned`, and is often most of the money. Change sent to a new address can't be told \
+                from a payment, so it counts in `to`. Fees have a line of their own, and `coinbase` is what miners were paid.\n\n\
+                A payment of several types of input doesn't say which of them paid which output: what each gives is shared \
+                among all it pays, in proportion. A type's `spent` is its `*_transfer_volume`, and all that a type got, \
+                `returned`, `to` and `coinbase` together, its `*_output_value` (`op_return_value` for `op_return`). A closed \
+                day always gives the same answer; the last day is its blocks so far.")
+            .json_response::<UtxoSetFlows>().not_modified().not_found(),
     ))
 }

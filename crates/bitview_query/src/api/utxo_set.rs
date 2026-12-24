@@ -89,7 +89,7 @@ pub struct UtxoSetPoint {
     pub(super) first: Height,
     pub(super) last: Height,
     hash: BlockHash,
-    date: Date,
+    pub(super) date: Date,
     settled: bool,
 }
 

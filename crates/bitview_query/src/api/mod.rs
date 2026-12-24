@@ -16,6 +16,7 @@ mod price;
 mod silent_payments;
 mod tx;
 mod urpd;
+mod utxo_flows;
 mod utxo_set;
 
 pub(crate) use addr::exposed::P2pkKeys;
