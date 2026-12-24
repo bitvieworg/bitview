@@ -64,6 +64,11 @@ impl Mempool {
                     Err(e) => error!("mempool update failed: {e}"),
                 }
             }
+            // Never between a block and its publication.
+            if self.withheld.is_none() {
+                let served = self.read_only.load();
+                self.minutes.record(&self.state, self.rebuilder.snapshot(), served.snapshot(), &self.client);
+            }
             if !loaded && let Some(pool) = &self.read_only.load().pool {
                 info!(
                     "Loaded mempool ({} transactions) in {:?}",
@@ -115,6 +120,7 @@ impl Mempool {
             return Err(Error::updating());
         }
         let tip = rpc.tip_hash;
+        self.minutes.look(Timestamp::now(), tip);
         let pooled = self.state.txs.len();
         let Listing { unpooled, departed } = Listing::of(&self.state.txs, rpc.live_txids);
         let listed = pooled - departed.len() + unpooled.len();
@@ -160,7 +166,7 @@ impl Mempool {
         }
         let state = &mut self.state;
         let snapshot = self.rebuilder.snapshot();
-        applier::apply(state, snapshot, diff, &confirmed, &omitted);
+        applier::apply(state, snapshot, diff, &confirmed, &omitted, &mut self.minutes);
         debug_assert_eq!(
             state.txs.len() + omitted.len(),
             listed,
@@ -187,6 +193,7 @@ impl Mempool {
                 self.withheld = Some(tip);
             }
         }
+        self.minutes.looked(&self.state.txs, self.rebuilder.snapshot(), coherent);
         if coherent {
             Ok(())
         } else {

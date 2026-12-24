@@ -21,6 +21,7 @@ pub mod audit;
 mod chain_waker;
 mod driver;
 mod json;
+pub mod minutes;
 mod read_only;
 mod snapshot;
 mod state;
@@ -42,6 +43,7 @@ pub use state::ReadOnlyState;
 pub use steps::prevouts::rpc_resolver;
 pub use template::TipFacts;
 
+use minutes::Minutes;
 use snapshot::Rebuilder;
 use state::State;
 use steps::TxRemoval;
@@ -97,6 +99,7 @@ pub struct Mempool {
     checker: Option<template::Checker>,
     /// The last run's saved graveyard, until this run's first publication ends it.
     last_save: Option<(GraveyardFile, Exit)>,
+    minutes: Minutes,
 }
 
 impl Mempool {
@@ -122,6 +125,7 @@ impl Mempool {
             #[cfg(debug_assertions)]
             checker: None,
             last_save: None,
+            minutes: Minutes::default(),
         }
     }
 
@@ -132,6 +136,12 @@ impl Mempool {
         let audits = audit::AuditStore::open(path, observer, exit)?;
         self.read_only.audits.store(Some(Arc::new(audits.reader())));
         Ok(audits)
+    }
+
+    /// Records the queue in `dir`, one row a minute ([`minutes`]), from [`Self::start_with`] on.
+    /// `observer` names this server, `bitview` its release.
+    pub fn keep_minutes(&mut self, dir: PathBuf, observer: String, bitview: String, exit: &Exit) {
+        self.minutes = Minutes::new(dir, observer, bitview, exit.clone());
     }
 
     /// Keeps the graveyard (RBF trees, removal reasons, first sightings) at `path` across clean

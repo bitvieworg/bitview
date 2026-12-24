@@ -373,6 +373,16 @@ impl Client {
         self.0.silent_since()
     }
 
+    /// The node's own name and release, as it tells its peers: `/Satoshi:32.1.0/`.
+    pub fn get_node_release(&self) -> Result<String> {
+        #[derive(serde::Deserialize)]
+        struct GetNetworkInfo {
+            subversion: String,
+        }
+        let info: GetNetworkInfo = self.0.call_with_retry("getnetworkinfo", &NO_ARGS)?;
+        Ok(info.subversion)
+    }
+
     /// Whether the node deletes old block files.
     pub fn is_pruned(&self) -> Result<bool> {
         Ok(self.get_blockchain_info()?.pruned)
