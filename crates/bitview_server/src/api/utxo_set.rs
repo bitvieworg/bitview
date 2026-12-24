@@ -102,7 +102,10 @@ pub(super) fn add_routes(router: ApiRouter<AppState>) -> ApiRouter<AppState> {
                 entry `i` is what remains of the outputs created in period `i` instead, 0 for a period without any, and \
                 entry `i` of `origins.date` is that period's first day (UTC): at `day1` (about 200 KB), 1 January 2009 \
                 first, two days before the first block, and last the point's own day so far. Epochs are numbered from 0 \
-                and have no `date`, nor do periods shorter than a day, counted from 1 January 2009, 00:00 UTC.")
+                and have no `date`, nor do periods shorter than a day, counted from 1 January 2009, 00:00 UTC. Two dates \
+                at the same `index` show what a rise or fall is made of: between 22 December 2024 and 23 December 2026 the set \
+                fell from 188.0 to 161.0 million outputs. At `year1`, those made in 2023 and 2024 fell by 63.2 million, those of \
+                earlier years by 8.1 million, and 44.3 million made in 2025 and 2026 are still there.")
             .json_response::<UtxoSet>().not_modified().not_found(),
     )).api_route("/api/utxo-set/{point}/diff", get_with(
         async |headers: HeaderMap, Path(path): Path<HeightOrDateParam>, _: Empty, RequestState(state): RequestState| {
@@ -146,7 +149,11 @@ pub(super) fn add_routes(router: ApiRouter<AppState>) -> ApiRouter<AppState> {
                 `log10`, `sqrt`, `exp`, `min(a, b)`, `max(a, b)` and `mod(a, b)`. Returns the rule and the block with the matching \
                 BTC, its share of all bitcoin, the average price paid, its cost, worth and profit in dollars, the number \
                 of outputs, and `undecided_btc`: the BTC the rule has no answer for, such as where it divides by a \
-                price of 0, in none of the sums. For a share of a group, ask twice and divide. A rule takes {}.", CoinRule::fields(), Formula::rule_bounds()))
+                price of 0, in none of the sums. For a share of a group, ask twice and divide. To see how much of an \
+                old group has moved since, ask for the same blocks at two dates: `block <= 209581` is the bitcoin \
+                that had lain still for five years on 25 November 2017, 2,807,015 BTC `at=2017-11-25` and 2,373,382 \
+                `at=2026-12-23`, so 433,634 (15.4%) moved in between. Moving proves a coin wasn't lost; lying still \
+                proves nothing. A rule takes {}.", CoinRule::fields(), Formula::rule_bounds()))
             .json_response::<Coins>().not_modified().not_found(),
     ))
 }

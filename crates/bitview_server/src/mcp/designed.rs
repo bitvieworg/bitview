@@ -459,14 +459,20 @@ pub static TOOLS: [Tool; 12] = [
         title: "Add up the coins that match a rule",
         description: "Bitcoin: Add up all bitcoin unspent `at` a block or at the end of a UTC day that match a rule you \
                       write, over when each coin last moved and the market price then. The rule's fields: `age` (days \
-                      since the coin last moved), `paid` (dollar price when it last moved), `price` (dollar price `at` \
-                      the moment asked about) and `block` (the height it last moved at). Join comparisons with `and`, \
+                      since the coin last moved; Bitview's own series count ten years as 3,650, six months as \
+                      180), `paid` (dollar price when it last moved), `price` (dollar price `at` the moment asked \
+                      about) and `block` (the height it last moved at). Join comparisons with `and`, \
                       `or` and parentheses; + - * / work on fields. In profit is `paid < price`, in loss `paid > \
                       price`, every coin `age >= 0`. `paid` is 0 for coins that last moved before the first price, \
                       16 August 2010. Returns the matching bitcoin, its share of all bitcoin, the \
                       average price paid, and its cost, worth and profit in dollars. Any age or price bound works, so \
                       use it whenever a question's group isn't a ready-made series. For a share of a group, ask twice \
-                      and divide.",
+                      and divide. For how much of a group has moved since a date, ask for the same `block` bound at \
+                      both dates: what is missing at the later one has moved. That is neither the most nor the least \
+                      that was sold: owners move coins between their own wallets, and a sale inside an exchange moves \
+                      none. \
+                      Bitcoin that hasn't moved isn't proven lost; the coins thought to be Satoshi's are the series \
+                      `patoshi_supply`.",
         arguments: &[&[
             optional("where", Shape::Text, "The rule, e.g. `age >= 210 and paid > 2 * price`.")
                 .required()
