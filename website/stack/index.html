@@ -1815,7 +1815,7 @@
                 <button type="button" class="pill" data-years="4">4Y</button>
                 <button type="button" class="pill" data-years="8">8Y</button>
               </div>
-              <label class="picker"><select id="tops" aria-label="From a cycle's top, or the latest all-time high, to the last day"><option value="">From a top</option></select></label>
+              <label class="picker"><select id="tops" aria-label="From a cycle's top, or the latest record close, to the last day"><option value="">From a top</option></select></label>
             </div>
           </section>
 
@@ -2098,13 +2098,13 @@
          */
         function today(d, plan) {
           const p = price[d], line = Math.max(level(FLOORS.length, d), level(FLOORS.length + 1, d)), saved = usd(plan.cash);
-          const allTime = /** @type {[string, string, number]} */ (["Back to waiting", "if a day closes above the all-time high", high[d]]);
+          const allTime = /** @type {[string, string, number]} */ (["Back to waiting", "if a day closes above the record", high[d]]);
           const allIn = /** @type {[string, string, number]} */ (["All in", "if a day closes above what young coins cost", line]);
           if (phase[d] === WAIT) {
             return {
               step: 0,
               act: "Save, don't buy",
-              why: `Waiting since the all-time high of ${usd(high[d])} on ${dated(highDay[d])}, with ${saved} saved so far.`,
+              why: `Waiting since the record close of ${usd(high[d])} on ${dated(highDay[d])}, with ${saved} saved so far.`,
               levels: [["Buying 10% a day", "if a day closes at or under Bedrock's first floor", level(0, d)]],
             };
           }
@@ -2136,10 +2136,10 @@
 
         const words = {
           steps: [
-            ["Wait", "From each all-time high, save every dollar and buy nothing."],
+            ["Wait", "From each record close, a day that ends higher than any before it, save every dollar and buy nothing."],
             ["Buy the floors", "Each day the price closes at or under one of Bedrock's floors, buy 10% of the savings: twice as much at each deeper floor, all of it at the fifth."],
             ["All in", "The first day it closes back above what coins younger than six months cost, on average and at the median, put in all that's left."],
-            ["Keep buying", "Then buy each saving as it comes, until the next all-time high."],
+            ["Keep buying", "Then buy each saving as it comes, until the next record close."],
           ],
           plan: "on the smart plan",
           fine: "The floors are the first five of Bedrock's seven, counted in coins: the prices at which a larger share of coins would be at a loss than at 95%, 98%, 99%, 99.5% and 99.9% of past blocks. Coins of an age that rarely moves count for less there (Coinflow's mobile weight). What young coins cost is their capitalized price, in which a coin that cost more weighs more, as an average and as a median. Every four-year smart plan begun on a month's first day in 2017 or later ended ahead of the plain plan. One begun earlier could end a little behind. A shorter one that ends in a bull run can end far behind, because its savings are still waiting for the next floor. All this is three cycles, seen in hindsight.",
@@ -2343,7 +2343,7 @@
       const amountProblem = (/** @type {number} */ amount) => (amount >= 0.01 && amount <= 1e9 ? "" : "Enter dollars from 0.01 to 1,000,000,000.");
       const datesProblem = (/** @type {number} */ from, /** @type {number} */ to) =>
         Number.isNaN(from) || Number.isNaN(to) ? "Pick both days."
-          : from < first || to < first ? `Prices begin on ${dated(first)}.`
+          : from < first || to < first ? `The earliest day for a plan is ${dated(first)}.`
           : from > last || to > last ? `The last day with a price is ${dated(last)}.`
           : from > to ? "The first day comes after the last."
           : "";

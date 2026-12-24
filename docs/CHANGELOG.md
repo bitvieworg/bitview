@@ -264,6 +264,14 @@ All notable changes to Bitview will be documented in this file.
 - Trail showed a wrong share in profit and in loss for a single age of coins weighted by awake or mobile coins: it added up
   prices rounded to four significant digits. On 2026-12-20, 41.9% of the awake coins under an hour old read as in loss,
   where 19.5% were. It now shows the server's exact split in every view, without a second request for the day shown.
+- Pendulum's "it has been lower for 13.7% of the time" counted only the days in the bars below the index's own, and is
+  15.5% (2026-12-24): it counts every day with a lower index, and says so when a trend is hidden. Over the last four years
+  it was 1.1 points too low in the middle, 3.2 at most. The compass says that its shares count recent days more.
+- Bedrock's 10-year cut left out 148,000 coins on the deepest day of the 2018–19 visit, counted by coins, not 168,000:
+  the page read the end of that week. Most of the loss on paper sits in coins that moved in the last three years, not
+  "lately".
+- Stack names its $124,672 the record close: the all-time high, $125,651, was reached within a day. A first day too early
+  is told the earliest day for a plan, not that prices begin there.
 - A run that ended by an error lost what left the mempool since the last save. It is saved then too.
 - Where a process may open fewer than 2,048 files, Bitview kept more block files open than that left room for. It keeps
   at most half as many as it may open.
