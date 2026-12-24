@@ -256,9 +256,13 @@ A request over one of these caps is refused. These are the defaults; each server
     for (key, cap) in limits {
         writeln!(output, "- `{key}`: {cap}").unwrap();
     }
-    // (The paragraph's links are the site's own paths.)
-    write!(output, "\n{}\n\n", stability.replace("](/", &format!("]({BASE_URL}/"))).unwrap();
+    write!(output, "\n{}\n\n", absolute_links(stability)).unwrap();
     output
+}
+
+/// The spec's Markdown links to the site's own paths, which only work on the site.
+fn absolute_links(markdown: &str) -> String {
+    markdown.replace("](/", &format!("]({BASE_URL}/"))
 }
 
 fn render_llms(
@@ -270,6 +274,7 @@ fn render_llms(
         support,
         limits,
         stability,
+        ..
     }: &Info,
     metric_count: usize,
     endpoints: &[&Endpoint],
@@ -324,6 +329,7 @@ fn render_llms_full(
         privacy,
         support,
         limits,
+        introduction,
         stability,
     }: &Info,
     metric_count: usize,
@@ -354,6 +360,7 @@ For machine-readable tool construction, use [{BASE_URL}/openapi.json]({BASE_URL}
         endpoints.len()
     );
 
+    writeln!(output, "## Introduction\n\n{}\n", absolute_links(introduction)).unwrap();
     output.push_str(&render_limits(limits, stability));
     writeln!(output, "## Operations\n").unwrap();
     for tag in tags {
