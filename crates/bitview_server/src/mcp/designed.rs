@@ -959,7 +959,7 @@ impl<A: Serialize> Answer<A> {
     async fn render(self, state: &Call<'_>) -> Result<String, Failure> {
         let height = match self.height {
             Some(height) => height,
-            None => state.tip_height().await?,
+            None => state.tip()?.1,
         };
         let series = self.subject.contains_key("series");
         let cite = match &self.figure {
@@ -1556,8 +1556,9 @@ async fn get_transaction(state: &Call<'_>, args: &Args) -> Result<String, Failur
         }
         args.read_by(state, &["get_kind_txs"], false)?;
         arguments.insert("kind".to_owned(), kind.into());
-        let (path, answer) = state.read_raw("get_kind_txs", &arguments).await?;
+        let ((path, answer), height) = state.at_one_tip(|| state.read_raw("get_kind_txs", &arguments), |_| None).await?;
         return Answer {
+            height: Some(height),
             page: Some("/explorer/"),
             source: vec![path.clone()],
             data: path,
@@ -1693,12 +1694,11 @@ async fn read_api(state: &Call<'_>, args: &Args) -> Result<String, Failure> {
         example: Some(api_example(id, operation)),
     };
     let path = tools::api_path(id, &operation.http, &arguments).map_err(explained)?;
-    let got = state.got(&path).await?;
+    let (got, height) = state.at_one_tip(|| state.got(&path), |got| got.as_of).await?;
     if !got.status.is_success() {
         let failure = refused(got);
         return Err(if failure.fix { explained(failure.message) } else { failure });
     }
-    let height = got.as_of;
     // A series asked by an earlier id cites its current path.
     let data = got.canonical.clone().unwrap_or(path);
     let answer = got.json()?;
@@ -1706,7 +1706,7 @@ async fn read_api(state: &Call<'_>, args: &Args) -> Result<String, Failure> {
     let value = cited(&answer)
         .filter(|value| value.len() <= MAX_CITED_VALUE_BYTES && !answer.get().starts_with(['{', '[']));
     Answer {
-        height,
+        height: Some(height),
         source: vec![data.clone()],
         data,
         subject: arguments,
@@ -1796,9 +1796,12 @@ async fn bundle(
         .collect::<Vec<_>>();
     let operations = parts.iter().map(|part| part.operation).collect::<Vec<_>>();
     args.read_by(state, &operations, true)?;
-    let reads = try_join_all(parts.iter().map(|part| state.read_raw(part.operation, arguments))).await?;
+    let (reads, height) = state
+        .at_one_tip(|| try_join_all(parts.iter().map(|part| state.read_raw(part.operation, arguments))), |_| None)
+        .await?;
     let (source, answers) = reads.into_iter().unzip::<_, _, Vec<String>, Vec<_>>();
     Ok(Answer {
+        height: Some(height),
         data: source.first().cloned().unwrap_or_default(),
         source,
         ..Answer::new(Parts(parts.iter().map(|part| part.name).zip(answers).collect()))
@@ -1870,6 +1873,10 @@ fn series_title(id: &str, kind: &str, description: &str) -> String {
     let gist = description.split("\n\n").next().unwrap_or("");
     format!("{id} ({kind}): {gist}")
 }
+
+/// How often an answer's reads are made again for blocks that came in between: with one every ten minutes, the second time
+/// is as good as always the last.
+const ROUNDS: usize = 5;
 
 /// One designed call: the API reads it makes take their bytes from one budget.
 struct Call<'a> {
@@ -1967,10 +1974,36 @@ impl Call<'_> {
         Ok(Some(got.value()?))
     }
 
-    async fn tip_height(&self) -> Result<u32, Failure> {
-        let text = self.text("get_block_tip_height", &Map::new()).await?;
-        text.parse()
-            .map_err(|_| Failure::from(format!("Bitview API returned a tip height that isn't a number: {text}")))
+    /// What `reads` answers, and the height of the one published chain it was read from: the one the answer names (`own`),
+    /// or else read again when a block came in between, or a reorg took one back.
+    async fn at_one_tip<T, F>(&self, reads: impl Fn() -> F, own: impl Fn(&T) -> Option<u32>) -> Result<(T, u32), Failure>
+    where
+        F: Future<Output = Result<T, Failure>>,
+    {
+        let budget = self.budget.load(Relaxed);
+        let mut tip = self.tip()?;
+        for _ in 0..ROUNDS {
+            let answer = reads().await;
+            if let Some(height) = answer.as_ref().ok().and_then(&own) {
+                return Ok((answer?, height));
+            }
+            let (revision, height) = mem::replace(&mut tip, self.tip()?);
+            if revision == tip.0 {
+                return Ok((answer?, height));
+            }
+            self.budget.store(budget, Relaxed);
+        }
+        Err(Failure::from(
+            "Blocks are coming in faster than this answer can be read, as when the server catches up with the chain: ask again \
+             in a moment"
+                .to_owned(),
+        ))
+    }
+
+    /// The published chain's revision and height, from memory (the first call after a block reads one row).
+    fn tip(&self) -> Result<(u64, u32), Failure> {
+        let tip = self.server.query.sync(|query| query.pin_tip().map(|tip| (tip.revision(), *tip.height())));
+        tip.map_err(|error| Failure::from(error.to_string()))
     }
 
     /// A row point as the API takes it. An integer is a block height: the row holding that block, and as an
