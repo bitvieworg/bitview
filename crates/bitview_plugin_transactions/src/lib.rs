@@ -32,7 +32,7 @@ use vecdb::{Database, Rw, StorageMode};
 
 use counts::{Payments, Spending, Timelocks};
 use features::Vecs as FeaturesVecs;
-use flagged::Classified;
+use flagged::{Classified, TxCount};
 use inscription::Vecs as InscriptionVecs;
 use patterns::Vecs as PatternsVecs;
 use versions::Vecs as VersionsVecs;
@@ -51,6 +51,11 @@ pub struct Vecs<M: StorageMode = Rw> {
     #[traversable(group = First)]
     #[traversable(lead = "Transactions: how many were confirmed.", unit = "Transactions, the miners' own reward transactions included.")]
     pub count: PerBlockFullFromCumulative<Count16, M>,
+    /// Non-coinbase transactions with neither an `OP_RETURN` output nor an inscription. Data written
+    /// another way, as false keys or false script hashes, isn't told apart: those transactions count.
+    #[traversable(group = Uses)]
+    #[traversable(lead = "Plain transactions: ones that only move bitcoin, with no message, token or picture written in an OP_RETURN or an inscription.")]
+    plain: TxCount<M>,
     #[traversable(group = Uses)]
     features: FeaturesVecs<M>,
     /// Transaction virtual size in vbytes: BIP-141 weight divided by four, rounded up.

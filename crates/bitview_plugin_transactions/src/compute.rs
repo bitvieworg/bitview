@@ -28,6 +28,7 @@ impl ComputePlugin for Vecs {
         } = dependencies;
         let Vecs {
             count,
+            plain,
             features,
             vsize,
             fees,
@@ -61,12 +62,14 @@ impl ComputePlugin for Vecs {
             nonstandard_flag: &mut nonstandard.flag,
             nonstandard_count: &mut nonstandard.count.count,
             patterns,
+            plain: &mut plain.value,
             inscription_fees: &mut inscription.fees.cumulative.sats.height,
             vsize_total: &mut vsize.total,
             bip69_expected,
             tallied: Tallied {
                 one_input_one_output: &mut shapes.one_input_one_output,
                 one_input_two_output: &mut shapes.one_input_two_output,
+                plain: &mut plain.count,
                 payment: &mut payments.count,
                 segwit_payment: &mut payments.segwit_spending,
                 rbf_payment: &mut payments.rbf_signaling,

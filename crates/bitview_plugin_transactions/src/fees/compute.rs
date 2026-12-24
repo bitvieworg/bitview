@@ -35,7 +35,7 @@ pub use block::BlockComponents;
 use block::{Block, is};
 use kinds::{
     BATCH_PAYOUT, COINJOIN, CONSOLIDATION, CPFP_CHILD, CPFP_PARENT, Columns, INSCRIPTION,
-    NONSTANDARD, ONE_INPUT, ONE_OUTPUT, READ, SEGWIT, Tally, VERSIONS,
+    NONSTANDARD, ONE_INPUT, ONE_OUTPUT, PLAIN, READ, SEGWIT, Tally, VERSIONS,
 };
 pub(crate) use kinds::{Tallied, Valued};
 
@@ -332,14 +332,15 @@ fn compute_task(
                 .payments
                 .push((paying - usize::from(paying > 1)) as u32);
             let has_op_return = paying < tx_outputs;
+            let plain = tx != 0 && !has_op_return && !bit_set(&bits[INSCRIPTION], idx);
+            block.tally.plain += u64::from(plain);
             let consolidation = tx_inputs >= tx_outputs * 5;
             let batch_payout = tx != 0 && tx_outputs >= tx_inputs * 5;
             let coinjoin = tx_inputs >= 5
                 && tx_outputs >= 5
                 && tx_inputs < tx_outputs * 5
                 && tx_outputs < tx_inputs * 5
-                && !has_op_return
-                && !bit_set(&bits[INSCRIPTION], idx)
+                && plain
                 && coinjoin_reader
                     .get_or_insert_with(|| CoinjoinReader::new(indexer))
                     .is_coinjoin(first_input, tx_in_rows, first_output, tx_out_values);
@@ -347,7 +348,8 @@ fn compute_task(
                 | (u64::from(tx_outputs == 1) << ONE_OUTPUT)
                 | (u64::from(coinjoin) << COINJOIN)
                 | (u64::from(consolidation) << CONSOLIDATION)
-                | (u64::from(batch_payout) << BATCH_PAYOUT);
+                | (u64::from(batch_payout) << BATCH_PAYOUT)
+                | (u64::from(plain) << PLAIN);
             block.masks.push(mask);
         }
 
@@ -398,8 +400,8 @@ impl Vecs {
     /// them is computed in it: the per-block fee, effective fee rate and `vsize` distributions,
     /// every kind's value (`valued`, and its CPFP roles'), the counts it tallies (payments,
     /// transaction shapes, ephemeral dust), BIP-69's chance matches, nonstandard transactions,
-    /// structural patterns (CoinJoin, consolidation, batch payout) and inscriptions' fees; then
-    /// the cumulative fee total.
+    /// structural patterns (CoinJoin, consolidation, batch payout), plain transactions and
+    /// inscriptions' fees; then the cumulative fee total.
     pub(crate) fn compute(
         &mut self,
         indexer: &Indexer,

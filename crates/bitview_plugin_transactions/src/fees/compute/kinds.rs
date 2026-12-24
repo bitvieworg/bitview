@@ -33,7 +33,8 @@ pub const CPFP_CHILD: usize = CPFP_PARENT + 1;
 pub const COINJOIN: usize = CPFP_CHILD + 1;
 pub const CONSOLIDATION: usize = COINJOIN + 1;
 pub const BATCH_PAYOUT: usize = CONSOLIDATION + 1;
-pub const BITS: usize = BATCH_PAYOUT + 1;
+pub const PLAIN: usize = BATCH_PAYOUT + 1;
+pub const BITS: usize = PLAIN + 1;
 const _: () = assert!(BITS <= 64);
 
 /// A flagged feature's bit, by its name.
@@ -103,6 +104,7 @@ macro_rules! define_tallies {
 define_tallies! {
     one_input_one_output,
     one_input_two_output,
+    plain,
     payment,
     segwit_payment,
     rbf_payment,
@@ -112,7 +114,7 @@ define_tallies! {
 
 /// What the fee pass values beside its own CPFP roles: the features (as `split_mut` lists them,
 /// SegWit and the single input and output last), inscriptions, the versions, nonstandard and
-/// structural patterns; with nonstandard's and patterns' flags and counts, and inscriptions' fees,
+/// structural patterns, and plain transactions; with nonstandard's and patterns' flags and counts, and inscriptions' fees,
 /// which the same transactions give.
 pub(crate) struct Valued<'a> {
     pub features: [&'a mut TxValue; FEATURES],
@@ -122,6 +124,7 @@ pub(crate) struct Valued<'a> {
     pub nonstandard_flag: &'a mut PcoVec<TxIndex, Boolean>,
     pub nonstandard_count: &'a mut PerBlockCumulativeRolling<Count>,
     pub patterns: &'a mut PatternsVecs,
+    pub plain: &'a mut TxValue,
     /// Inscription transactions' fees through every block, in sats.
     pub inscription_fees: &'a mut CachedSeries<Sats>,
     /// Every transaction's virtual size through every block.
@@ -148,6 +151,7 @@ impl Valued<'_> {
                 (COINJOIN, &mut self.patterns.coinjoin.count.value),
                 (CONSOLIDATION, &mut self.patterns.consolidation.count.value),
                 (BATCH_PAYOUT, &mut self.patterns.batch_payout.count.value),
+                (PLAIN, &mut *self.plain),
             ])
             .chain(
                 self.versions
@@ -167,6 +171,7 @@ impl Valued<'_> {
             nonstandard_flag,
             nonstandard_count,
             patterns,
+            plain,
             inscription_fees,
             vsize_total,
             bip69_expected,
@@ -183,6 +188,7 @@ impl Valued<'_> {
             inscription.stored_mut(),
             nonstandard.stored_mut(),
             nonstandard_count.stored_mut(),
+            plain.stored_mut(),
             &mut **inscription_fees as &mut dyn AnyStoredVec,
             vsize_total.stored_mut(),
             bip69_expected.stored_mut(),

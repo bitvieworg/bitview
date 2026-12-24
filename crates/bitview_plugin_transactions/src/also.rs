@@ -4,6 +4,7 @@ pub const ALSO: &[(&str, &str)] = &[
     ("tx_count", "It says how many transactions there are in a block.\n\nThe chart by day, month or year adds the blocks up."),
     ("tx_count_sum_24h", "These are the daily transactions: how many transactions are made, or processed, per day, and one measure of how much bitcoin is used."),
     ("tx_count_cumulative", "This running total is how many transactions there have ever been: all of them, since the first block."),
+    ("plain_tx_count", "It says how often bitcoin is used just to send bitcoin, as a payment or to oneself: the chain shows both the same way."),
     ("tx_per_second_24h", "This is bitcoin's TPS, or throughput: how fast the network processes transactions, measured over a day."),
     ("tx_fee_median", "This is the median fee, or the usual transaction fee: the typical cost per transaction, what it costs to send bitcoin, and how cheap or expensive a transfer is.\n\nThe average transaction fee is higher, pulled up by a few that pay far more."),
     ("tx_fee", "It says how much each transaction cost to send, its network fee."),
