@@ -1,13 +1,21 @@
 use std::fmt::Write;
 
 use crate::{
-    Endpoint, ResponseKind, Ty, VERSION, client_methods, generators::write_description,
-    to_snake_case,
+    Endpoint, Parameter, ResponseKind, Ty, VERSION, client_methods, generators::write_description,
+    to_pascal_case, to_snake_case,
 };
 
 use super::types::{rust_param_type, rust_type};
 
+/// Clippy's limit on a function's arguments, `self` among them.
+const MAX_ARGUMENTS: usize = 7;
+
 pub(crate) fn generate_main_client(output: &mut String, endpoints: &[Endpoint]) {
+    for endpoint in &client_methods(endpoints, "none") {
+        if let Some(name) = options_name(endpoint) {
+            write_options(output, endpoint, &name);
+        }
+    }
     writeln!(
         output,
         r#"/// A method per API endpoint, and the typed series tree.
@@ -109,6 +117,10 @@ fn generate_method(output: &mut String, endpoint: &Endpoint) {
         build_return_type(endpoint)
     )
     .unwrap();
+    if let Some(name) = options_name(endpoint) {
+        let fields: Vec<_> = optional_params(endpoint).map(|param| param.arg.as_str()).collect();
+        writeln!(output, "        let {name} {{ {} }} = options;", fields.join(", ")).unwrap();
+    }
 
     let (path, path_args) = build_path_template(endpoint);
     if endpoint.query_params.is_empty() {
@@ -248,6 +260,29 @@ fn write_query_assembly(output: &mut String, endpoint: &Endpoint, path: &str, pa
     .unwrap();
 }
 
+fn optional_params(endpoint: &Endpoint) -> impl Iterator<Item = &Parameter> {
+    endpoint.query_params.iter().filter(|param| !param.required)
+}
+
+/// The struct a method takes its optional parameters in, where one by one they would pass
+/// [`MAX_ARGUMENTS`].
+fn options_name(endpoint: &Endpoint) -> Option<String> {
+    let params = endpoint.path_params.len() + endpoint.query_params.len();
+    (1 + params + usize::from(endpoint.request_body.is_some()) > MAX_ARGUMENTS)
+        .then(|| format!("{}Options", to_pascal_case(&endpoint.operation_id)))
+}
+
+fn write_options(output: &mut String, endpoint: &Endpoint, name: &str) {
+    let method = to_snake_case(&endpoint.operation_id);
+    let head = "#[derive(Clone, Debug, Default)]\npub struct";
+    writeln!(output, "/// The optional parameters of [`BitviewClient::{method}`].\n{head} {name} {{").unwrap();
+    for param in optional_params(endpoint) {
+        write_description(output, param.description.as_deref().unwrap_or_default(), "    /// ", "    ///");
+        writeln!(output, "    pub {}: Option<{}>,", param.arg, rust_param_type(&param.ty)).unwrap();
+    }
+    writeln!(output, "}}\n").unwrap();
+}
+
 fn build_method_params(endpoint: &Endpoint) -> String {
     let mut params = String::new();
     for param in &endpoint.path_params {
@@ -259,10 +294,11 @@ fn build_method_params(endpoint: &Endpoint) -> String {
         let name = &param.arg;
         if param.required {
             write!(params, ", {}: {}", name, rust_type).unwrap();
-        } else {
+        } else if options_name(endpoint).is_none() {
             write!(params, ", {}: Option<{}>", name, rust_type).unwrap();
         }
     }
+    params.extend(options_name(endpoint).map(|name| format!(", options: {name}")));
     params
 }
 
