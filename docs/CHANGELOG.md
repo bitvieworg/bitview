@@ -10,26 +10,32 @@ All notable changes to Bitview will be documented in this file.
 
 In short, since v2026.12.4:
 
-- **New, in the API (no page shows these yet):** what each payment in a block sent, and what kinds of notes the block
-  carried; what a payment made now would get at many fee rates; where the coins of a block or a day went, by type of
-  output; a series' highest and lowest rows; an address's history from its first payment on. New series, which Studio can
-  chart: the longest wait for a block, and, day by day, the Stack page's buying rule and the lows of past bear markets
-  (worked out with hindsight, not advice).
-- **Better and faster:** more older series names and links say what to ask instead, an assistant that is refused is told
-  what works, and long address histories, price distributions and new blocks make you wait less.
+- **If you only visit the site:** the pages look the same. Studio can chart the new series, and the Changes page
+  ([/changes/](https://bitview.space/changes/)) says what to ask instead of more former series names.
+- **New, in the API (no page shows the new routes yet):** what each payment in a block sent, and what kinds of notes the
+  block carried; how soon a payment made now would get into a block, at many fee rates; where the coins of a block or a
+  day went, by type of output; a series' highest and lowest rows; an address's history from its first payment on. New
+  series, which you can chart in Studio: the longest wait for a block, and, day by day, the Stack page's buying rule and
+  the lows of the 2018, 2022 and 2026 bear markets (worked out with hindsight, not advice).
+- **Better and faster:** more older series names and links say what to ask instead, an AI assistant whose answer is too
+  large is told what else to ask, and long address histories, price distributions and new blocks make you wait less.
 - **If your program reads the API,** these change without an error:
-  - `/api/series/bulk` in JSON: an unknown or retired name no longer refuses the whole request. Its item holds an error
-    in place of data, with status 200, so update the client ("Breaking Changes" below).
+  - `/api/series/bulk` in JSON: an unknown or retired name no longer refuses the whole request while another series can
+    be answered. Its item holds an error in place of data, with status 200, so update the client ("Breaking Changes"
+    below).
   - `difficultyChange` in `/api/v1/difficulty-adjustment` was too high, and reads lower.
-  - `tip_height` and `blocks_behind` count every block Bitcoin Core knows of, so beside a Core that is catching up they
-    read higher. A server started beside one now answers with the chain it has, where it waited.
+  - `tip_height` and `blocks_behind` count every block Bitcoin Core knows of, so while Bitcoin Core is catching up they
+    read higher.
   - `/api/tx/{txid}/progress` gives later times after a jam.
-  - The search reads "half a year" and "not moved in a year" differently.
-- **If you run Bitview:** the first start after the upgrade takes TO MEASURE minutes and TO MEASURE more disk. It takes less
-  memory, answers while Bitcoin Core is still catching up, and says when Core has lost its connections (with
-  `rpcwhitelist` set, add `getconnectioncount`).
-- **If you want to go back:** to v2026.12.4: TO CHECK. To v2026.12.3 or an earlier release, it means a first sync, the whole
-  chain read again: they can't read where the newest rows are kept now.
+  - The series search reads "half a year" and "not moved in a year" differently.
+  - Not a change yet: in January 2027 the kind `inscription` of `/api/txs/day/{date}` is planned to split in two ("API"
+    below).
+- **If you run Bitview:** there is nothing you must set. The first start after the upgrade takes TO MEASURE minutes and
+  TO MEASURE more disk. It takes less memory, it no longer waits for Bitcoin Core to catch up before it answers ("Fixes"
+  below), and it says when Core has lost its connections (if you set `rpcwhitelist` in Core, add `getconnectioncount` to
+  it, or it can't tell).
+- **If you want to go back:** to v2026.12.4: TO CHECK. To v2026.12.3 or an earlier release, it means a first sync, the
+  whole chain read again: they can't read the files that now hold the newest rows.
 - **If you build on the Rust crates or the Rust client:** some signatures change ("Crates" below), and a bulk answer's item
   is a `SeriesDataItem`.
 
@@ -38,10 +44,11 @@ In short, since v2026.12.4:
 #### API
 
 - `GET /api/series/bulk` in JSON answers the series it can, in the order asked, where one unknown name refused the whole
-  request with a 404. An unknown name or a retired series has `{"series", "error"}` in its place. Update the client: the
-  new JavaScript and Python clients raise that error, which names the series, when the item's data is read, and in Rust
-  `SeriesDataItem::into_data()` gives the data or the error. An earlier JavaScript client gives such an item with `data`
-  undefined, and an earlier Python or Rust one fails on the whole answer.
+  request with a 404. An unknown name or a retired series has `{"series", "error"}` in its place. The request is still
+  refused whole when no name is left to answer, when a series isn't served at the index asked, or as CSV. Update the
+  client: the new JavaScript and Python clients raise that error, which names the series, when the item's data is read,
+  and in Rust `SeriesDataItem::into_data()` gives the data or the error. An earlier JavaScript client gives such an item
+  with `data` undefined, and an earlier Python or Rust one fails on the whole answer.
 
 #### Crates
 
@@ -63,25 +70,27 @@ In short, since v2026.12.4:
   `Stores::addr_tx_indexes_before` is `addr_tx_indexes`, which takes a range of transactions.
 - `bitview_server`: `Server::serve` is gone: `server.prepare(&query, config).await?.open()` does the same, and lets a
   start get other things ready between the two.
+- `bitview_urpd`: `UrpdHistory::cohort_at` has no `merged`: a cohort's total is `UrpdHistory::total_at`, an `UrpdTotal`.
 
 ### API
 
-- `GET /api/fees/now`: what a payment of 140 vbytes made now would get, at up to a few dozen fee rates in one answer: the
-  block it would stand in, what is ahead of it and, for the next three blocks only, in how many minutes it should be in
-  one. It says of a payment made now what `GET /api/tx/{txid}/progress` says of one that waits. For a moment after a new
-  block it answers 503 `state_updating`.
+- `GET /api/fees/now`: for a payment of 140 vbytes (a small one) made now, at each of a few dozen fee rates at most: the
+  projected block it would be in, what is ahead of it and, for the next three blocks only, in how many minutes it should
+  be in one. For a payment already waiting, ask `GET /api/tx/{txid}/progress`. For a moment after a new block it answers
+  503 `state_updating`.
 - `GET /api/block/{hash}/sent`: every transaction of a block but the coinbase, in one answer, a list for each fact: how
-  much it sent, who got it (others, only itself, or nobody), its fee, size and number of outputs spent, whether it has an
-  `OP_RETURN` output (one that only holds data), and a number shared by transactions whose first input is from the same
-  address (the address isn't given). What is sent is an upper limit: change to a new address counts, `OP_RETURN` outputs
-  don't.
+  much it sent, who got it (others, only itself, or nobody), its fee, size and number of outputs spent, whether it has
+  an `OP_RETURN` output (one that only holds data), and `sender`, a number shared by those whose first input is from the
+  same address (the address isn't given). What it sent (`sent`) may be more than what it paid others: change to a new
+  address counts, `OP_RETURN` outputs don't.
 - `GET /api/block/{hash}/notes`: how many of a block's transactions carry a note (the data in an `OP_RETURN` output), by
-  kind: asking to mint a Runes token (a token on Bitcoin), other Runes notes, words, other text, and the rest. Counts
-  only, never what a note says or which transaction carries it.
+  kind: asking to mint a token by Runes (a way of putting tokens on Bitcoin), other Runes notes, words, other text, and
+  the rest. Counts only, never what a note says or which transaction carries it.
 - `GET /api/utxo-set/{point}/flows`: for a block or a day, which types of output (such as Taproot) the spent coins came
-  from and which they were paid to, so who leaves Taproot, and for what. What went back to an address it was spent from
-  is apart, as that is often most of the money, and so are fees. A type's `spent` is its `*_transfer_volume`, and all it
-  got (`returned`, `to` and `coinbase` together) is its `*_output_value` (`op_return_value` for `op_return`).
+  from and which they were paid to, such as where coins that leave Taproot go. What went back to an address it was spent
+  from is counted apart (`returned`), as that is often most of the money. Fees are apart too. A type's `spent` is its
+  `*_transfer_volume`, and all it got (`returned`, `to` and `coinbase` together) is its `*_output_value`
+  (`op_return_value` for `op_return`).
 - `GET /api/series/{series}/{index}/ranking`: a series' highest rows, or with `order=lowest` its lowest, each with its
   rank and when it was: the longest wait for a block (`block_interval` by `height`, from `start=2011-01-01`, as earlier
   block times are too rough), the day with the most transactions (`tx_count` by `day1`). `at=977698` adds where that row
@@ -89,85 +98,87 @@ In short, since v2026.12.4:
   fee ever paid (`tx_fee_max` by `height`) comes with its transaction. Running totals aren't ranked: most only grow. In
   the Rust client the optional parameters are one struct, whose defaults are the server's:
   `GetSeriesRankingOptions { limit: Some(20), ..Default::default() }`.
-- `GET /api/address/{address}/history` takes `order=oldest`: the first payments first, and `after_txid` then goes on to the
-  newer ones. When an address was first paid is one call, `order=oldest&limit=1`, where the genesis address's history took
-  681 pages of 100 to reach its end. Payments not in a block yet come last, on the page whose `more` is `false`. Without
-  `order`, or with `order=newest`, the answer is as before.
-- `GET /api/series/compute`: a formula takes `mod(a, b)`, what is left of `a` divided by `b`: with `timestamp` it chooses
-  days of the week or hours of the day. The highest or lowest row (`argmax`, `argmin`) of a period shorter than a day comes
-  with its `time`, as a day's with its `date`. A formula refused for its many rows is told how to read them in several
-  calls, and that a series' highest or lowest rows of all are its `ranking`.
-- `/api/mempool/price` answers again, as `/api/oracle/price`: Bitview's own estimate of the live price, a single number,
-  as before v0.13.0.
-- Coming in January: `GET /api/txs/day/{date}` will split its kind `inscription` into `inscription_token` (a token written
-  as text, as brc-20's are) and `inscription_other`. The kind `inscription` then goes away.
-- **Former series ids:** more of them say what to ask today.
-  - 54 of v0.12.2 whose error said they were gone. 21 are a series today: `hash_rate` is `hashrate`, and `hash_price_ths`
-    is `hash_price`, for a thousand times the power. 33 are one formula of today's series, such as `price_cagr_4y`, and
-    the error holds the whole request. Where today's figure is near the old one and not the same, the error says by how
-    much: `hashrate` differs for a day after each difficulty change.
+- `GET /api/address/{address}/history` takes `order=oldest`: the first payments first, and `after_txid` then goes on to
+  the newer ones. `order=oldest&limit=1` says in one call when an address was first paid; before, that meant walking
+  back its whole history (681 pages of 100 for the genesis address). Payments not in a block yet come last, on the page
+  whose `more` is `false`. Without `order`, or with `order=newest`, the answer is as before.
+- `GET /api/series/compute`: a formula takes `mod(a, b)`, what is left after dividing `a` by `b`: used on `timestamp`,
+  it picks out days of the week or hours of the day. On periods shorter than a day, `argmax` and `argmin` give the row's
+  `time`, as on days they give its `date`. A formula refused for its many rows is told how to read them in several
+  calls, and that a series' highest or lowest rows ever are at `/api/series/{series}/{index}/ranking`.
+- `/api/mempool/price`, gone since v0.13.0, answers again, the same as `/api/oracle/price`: Bitview's own estimate of
+  the live price, a single number.
+- Planned for January 2027: `GET /api/txs/day/{date}` splits its kind `inscription` into `inscription_token` (an
+  inscription that is text with the keys `p` and `tick`, as BRC-20's are) and `inscription_other`, and `inscription`
+  goes away. A program that reads `kind` should be ready for both new names.
+- **Former series names** (ids): more of them say what to ask today.
+  - 54 names from v0.12.2 whose error said they were gone. 21 are a series today: `hash_rate` is `hashrate`, and
+    `hash_price_ths` is `hash_price`, which is per PH/s, not per TH/s, so 1,000 times as large. 33, such as
+    `price_cagr_4y`, can be computed from today's series, and the error holds the whole request to do it. Where today's
+    figure is near the old one and not the same, the error says by how much: `hashrate` differs for a day after each
+    difficulty change.
   - 97 more, such as `sopr`, `addrs_under_1btc_supply` and `bedrock_coinflow_cost_basis_per_coin_pct20`, which is
     `mobile_cost_basis_by_coin_p20` now.
   - 165 of the balance bands `addrs_100sats_to_1k_sats_*` and `addrs_0sats_*` say which `balance_` series they are, and
     seven of them, such as `addrs_100sats_to_1k_sats_supply`, answer again.
-- An old `/api/vecs/query` or `/api/metrics/bulk` URL with several series says what became of each one it can't give, and
-  holds the whole request to make for the others, or for all where each is only renamed. Before, the request the error
-  suggested still held the old ids, so it answered with errors.
+- An old `/api/vecs/query` or `/api/metrics/bulk` URL (gone since v0.13.0) with several series says what became of each
+  one it can't give, and holds the whole request to make for the others, or for all where each is only renamed. Before,
+  the request the error suggested still held the old ids, so it answered with errors.
 - Any other request that names several series, or `bulk` as CSV, is refused with every one that can't be answered, no
   longer the first alone, and where each has another name today, with the whole request to make instead. A request for
   too much data is told which `end` would be accepted, the `start` of the next request, and one with a `?` or `&` too
-  many is told the URL to ask. One that ends in a lone `?` is answered as the one without it, which
+  many is told the URL to ask. A URL that ends in a lone `?` is answered as the one without it, which
   `Link: <...>; rel="canonical"` gives.
-- The search reads "half a year" as six months, and "not moved in a year" as an age, no longer as "per year". Five more
-  questions lead to the series whose description gives the one request or formula that answers them: the gain taken after
-  a year of holding, the block space it would take to spend every coin, what makes the number of unspent outputs rise or
-  fall, what part of inputs spends outputs of the most recent blocks, and weekends against weekdays: weekends had 7 to
-  17% fewer transactions a day in every year from 2012 to 2022, and 11% more in 2026 to 23 December. "Fees per block"
-  finds `fees`, and "largest payment" finds `payment_count`, whose description now says where a day's largest payments
-  are: `/api/txs/day/{date}`.
+- The series search reads "half a year" as six months, and "not moved in a year" as an age, no longer as "per year".
+  Five more questions lead to the series whose description gives the one request or formula that answers them: the gain
+  taken after a year of holding, the block space it would take to spend every coin, what makes the number of unspent
+  outputs rise or fall, what share of inputs spends outputs of the latest blocks, and weekends against weekdays. "Fees
+  per block" finds `fees`, and "largest payment" finds `payment_count`, whose description now says where a day's largest
+  payments are: `/api/txs/day/{date}`.
 - `/openapi.json` names the server's public URL, where the server was given one (`--siteurl`), so a client generated from
   a saved copy has a URL to call. The `/api/` page shows how to make a request even without JavaScript.
 - `/llms-full.txt`, the whole API as one text for AI assistants, has the introduction of `/openapi.json`, which it left
   out: how to follow the chain without a WebSocket, what an error looks like, and how to cite a value with its block.
 - `/health` and `/api/server/sync` say since when Bitcoin Core has had no connection to any other node:
-  `node_alone_since`, null while it has one. Its tip stands still then, though blocks may have been found. The server
-  asks it `getconnectioncount` every second: add that to `rpcwhitelist` if you set one, or the field stays null.
-- The descriptions of the calls that answer a series' values (`/api/series/{series}/{index}`, its `/data` and `/latest`,
-  and `/api/series/bulk`) say that by day, week or month the last value is the current period's and changes until the
-  period is over. `end=-1` leaves it out, as it already did. The values themselves are unchanged.
+  `node_alone_since`, null while it has one. Core's tip stands still then, though blocks may have been found. The server
+  asks it every second, with `getconnectioncount`, and the field stays null where Core refuses that.
 - The `/api/utxo-set` answers send the `Bitview-Height` header: the last block they cover.
 - Both merkle proofs' 404 says "No proof: this server's node doesn't see this transaction in a block", where a waiting
   transaction was told that the node doesn't see it. Status and code are unchanged (`unknown_txid`).
-- `hourFee`'s description says what it is: worked out from the next three projected blocks. It was enough for a block
-  within the hour 70.6% of the time in `/api/v1/fees/precise`, and 82.8% in `/api/v1/fees/recommended`, where it is
-  a whole number, never under 1, and so most often the higher of the two (19 November to 17 December 2026). It can be the
-  lower one, 1 beside 1.6: it is `minimumFee` when the third block's middle rate is under that, which is at least 1 there
-  and can be far less in `precise`. Both are worked out as mempool.space does.
-- `/api/v1/fees/mempool-blocks` says where its blocks differ from Core's: a large transaction, or group of linked ones,
-  that just misses takes the place of the last smaller ones when it pays more than they do together.
-- The descriptions of the `OP_RETURN` series for Memo, Stacks and text say what the counts take in or leave out: most of
-  what counts as Memo's is probably there by chance.
+- **Descriptions say more.** Nothing answers otherwise:
+  - The descriptions of the calls that answer a series' values (`/api/series/{series}/{index}`, its `/data` and
+    `/latest`, and `/api/series/bulk`) say that by day, week or month the last value is the current period's and changes
+    until the period is over. `end=-1` leaves it out, as it already did. The values themselves are unchanged.
+  - `hourFee`'s description says what it is: worked out from the next three projected blocks. It was enough for a block
+    within the hour 70.6% of the time in `/api/v1/fees/precise`, and 82.8% in `/api/v1/fees/recommended`, where it is a
+    whole number, never under 1, and so most often the higher of the two (19 November to 17 December 2026). It can also
+    be the lower one (1 where `precise` says 1.6): `hourFee` becomes `minimumFee` when the third block's middle rate is
+    under it, and `minimumFee` is at least 1 in `recommended` but can be far less in `precise`. Both are worked out as
+    mempool.space does.
+  - `/api/v1/fees/mempool-blocks` says where its blocks differ from Core's: a large transaction, or group of linked
+    ones, that just misses takes the place of the last smaller ones when it pays more than they do together.
+  - The descriptions of the `OP_RETURN` series for Memo, Stacks and text say what the counts take in or leave out: most
+    of what counts as Memo's is probably there by chance.
 
 ### MCP
 
 The tools an AI assistant uses to read Bitview.
 
-- `get_address` takes `order`, as the address's history above. Its `limit` counts for whole transactions too (`txs` and
-  `mempool`, up to 50), where it counted for `history` alone: 50 of a busy address's can be over the 2 MiB a call reads,
-  and an assistant had no way to ask for fewer. An address with too many unspent outputs to list is answered with a
-  pointer to `history`.
+- `get_address` takes `order`, as the address's history above. Its `limit` now applies to whole transactions too (`txs`
+  and `mempool`, up to 50), not only to `history`: 50 transactions of a busy address can be more than the 2 MiB one call
+  reads. An address with too many unspent outputs to list is answered with a pointer to `history`.
 - `get_transaction` has a new part, `progress` (where a waiting payment stands and how long it may take), and
   `get_mempool` two: `fees_now` (how soon each fee rate would get into a block) and `usual_fees` (when fees are
   usually lower). `read_api` and `compute` say which operation answers what: the highest or lowest rows ever, the last
   time a series was this high, where coins went by type, old coins that moved, a day's largest transactions.
-- An answer too large to read says what works in its place, for that tool, and where the whole of it is: the largest
-  transaction ever, a block of such transactions or 25 of one kind were refused with advice none of them could follow.
-  An unknown series points to `search`, an unknown pool to the list of pools, and a transaction the node doesn't see
-  to `get_transaction_progress`, which says whether it was replaced or dropped.
+- An answer too large for one call says what to ask instead, and where the whole of it is. Before, for the largest
+  transaction ever, a block of such ones or 25 of one kind, the advice could not be followed. An unknown series points
+  to `search`, an unknown pool to the list of pools, and a transaction the node doesn't see to
+  `get_transaction_progress`, which says whether it was replaced or dropped.
 - `search` says in a `note` how to ask again when it finds nothing, where it answered an empty list; and it finds a
   transaction by its txid whatever its size, where one over 2 MiB was an error.
-- `compute` gives the time of a highest or lowest hour, as the API above. It gave a bare row number, which `get_series` takes
-  for a block's height, so reading it back gave another year's hour.
+- `compute` gives the time of a highest or lowest hour, as the API above. It gave only a row number, which `get_series`
+  reads as a block height, so reading it back gave an hour of another year.
 - The tools that read blocks, transactions, addresses, the mempool and mining say that amounts are in satoshis, times
   in UNIX seconds and fee rates in sat/vB. `get_block` says that a date is the start of its day: asked for
   `2015-08-01`, it answers the last block of 31 July, as before.
@@ -193,40 +204,38 @@ The tools an AI assistant uses to read Bitview.
 
 ### Performance
 
-- **New blocks.** One is read while Bitcoin Core still checks it, no longer after; it is computed and served only once Core
-  has accepted it. The newest rows of every series are now kept side by side, in the `tails` files that v2026.12.4 made
-  ready, so a block writes TO MEASURE pages of the disk, not TO MEASURE. The addresses it touches are asked of the disk some
-  hundreds at a time, on one thread a core, no longer one by one on three a core: on a Mac those waited for each other,
-  and used over twenty times the processor for the same pages.
-- **Less memory.** The cache of columns takes 128 MiB, not 1 GiB. The site's 10,600 pages take some 90 MB less: each is
-  written when it is asked for, in microseconds, no longer kept. The list of every series (`/api/series`) takes 67 MB
-  less: its 45 MB lie on the disk while the server runs. The first block after a start no longer doubles the room of the
-  largest columns' page lists, some 55 MB. Mining pools' running totals are read from a file of their own, 47 MB, no
-  longer worked out again at every start; the first update after the upgrade writes it, once.
-- `/api/urpd`, what price coins last moved at, answers about a quarter faster, the slowest answers by a third (an M6,
-  answers drawn as people ask for them: 1.97 to 1.41 ms on average, 3.98 to 2.67 for the slowest tenth, read from the
-  disk). A group's coins are added up on their own, one saved state is read in place of two, and numbers of five digits
-  and more are written faster. No value changes.
-- A series over the last 24 hours, week, month or year, asked by day, week or month, reads far less of the disk: about 80
-  pages for its whole history by day, where it read some 950. The values around each midnight are now stored a second
-  time. The first update after the upgrade copies them, once, and takes longer: the log says so.
+- **New blocks.** One is read while Bitcoin Core still checks it, no longer after; it is computed and served only once
+  Core has accepted it. The newest rows of every series are now kept side by side, in files named `tails`, so a block
+  writes TO MEASURE disk pages, not TO MEASURE. The addresses it touches are read from disk a few hundred at a time, no
+  longer one by one. On a Mac the old way used over twenty times as much processor for the same reads.
+- **Less memory.** The cache of series data takes 128 MiB of memory, not 1 GiB (`--cachebudget` sets it). The site's
+  10,600 pages take some 90 MB less: each is made when asked for, in microseconds, and not kept in memory. The list of
+  every series (`/api/series`) takes 67 MB less memory: its 45 MB are kept on disk while the server runs. The first
+  block after a start no longer takes some 55 MB more memory. Mining pools' running totals are read from a file of their
+  own, 47 MB, no longer worked out again at every start; the first update after the upgrade writes it, once.
+- `/api/urpd` (the prices at which today's coins last moved) answers about a quarter faster, the slowest answers by a
+  third (on an M6, reading from disk, over requests mixed as people make them: 1.97 to 1.41 ms on average, 3.98 to 2.67
+  for the slowest tenth). No value changes.
+- A series over the last 24 hours, week, month or year, asked by day, week or month, reads far less of the disk: about
+  80 disk pages for its whole history by day, where it read some 950. For this, the values around each midnight are now
+  stored a second time. The first update after the upgrade copies them, once, and takes longer: the log says so.
 - Walking back through an address's payments (`/api/address/{address}/txs/chain/{after_txid}`, or `/txs?after_txid=`):
   the next page is read from disk while this one is sent. The answers are the same.
-- Which payments pay for which in a block (`/api/v1/cpfp/{txid}`): what an answer needs from the disk is asked for together,
-  no longer one column after another, so it waits three or four times, not seven or more. The answers are the same.
 - A browser that comes while the server starts waits up to two seconds for the site itself, where it got a page that asked
   again every two seconds.
 - A clean stop leaves a file, `last_stop`, in the `plugins` folder: the next start reads it, removes it and logs whether
-  it computed the same values, a first step towards starts that answer sooner.
+  it computed the same values.
 
 ### Fixes
 
 - A start no longer waits for Bitcoin Core to have every block: it answers with the chain it has, and reads the newer
-  blocks in one go once Core has them all, up to 10,000 of them. Until then what needs the present answers 503
-  `state_updating`: the mempool, addresses, sending a transaction, a day, block or transaction that may be in the blocks
-  to come, a day only partly read so far, a list of blocks or a pool's from a height past the last one read
-  (`/api/v1/blocks/{height}`, `/api/v1/mining/pool/{slug}/blocks/{height}`), and the price at a time past it. A first
-  sync still waits.
+  blocks in one go once Core has them all. This holds when Bitview is at most 10,000 blocks behind; further behind, or
+  on a first sync, it waits as before. Until then what needs the present answers 503 `state_updating`: the mempool,
+  addresses, sending a transaction, a day, block or transaction that may be in the blocks to come, a day only partly
+  read so far, a list of blocks or a pool's from a height past the last one read (`/api/v1/blocks/{height}`,
+  `/api/v1/mining/pool/{slug}/blocks/{height}`), and the price at a time past it. A node on the main chain with no peers
+  at all is different: after a restart, what needs the present answers 503 for up to 10 minutes, where it answered at
+  once.
 - `tip_height` and `blocks_behind`, in `/health` and `/api/server/sync`, count the blocks Bitcoin Core knows of, not only
   those it has checked. Beside a node that was catching up itself they said 0 behind, or far too few.
 - `difficultyChange` in `/api/v1/difficulty-adjustment` read too high until an epoch's last block, by about 0.15 points in
@@ -238,8 +247,9 @@ The tools an AI assistant uses to read Bitview.
   - Asked while the server's mempool is far behind the chain, it showed no waiting payment and said none was left out. It
     answers 503 `state_updating` now.
   - A page that ended (`end`) within the last six blocks could be kept by caches for long, though a reorganization can
-    still change those blocks. It took more than 100 newer payments in them.
-  - On a page no new block changes, `Bitview-Height` gives the last block it covers, not the tip when a cache first asked.
+    still change those blocks. This needed more than 100 newer payments in those blocks.
+  - On a page that new blocks don't change, `Bitview-Height` gives the last block it covers, not the tip at the time a
+    cache first asked.
 
 ## Unreleased
 
