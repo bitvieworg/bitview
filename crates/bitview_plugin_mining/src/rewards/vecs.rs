@@ -2,20 +2,22 @@ use bitview_primitives::{Count, Dollars, Float, Multiple, PartsPerMillion32, Sat
 use bitview_traversable::{State, Traversable};
 use bitview_vecs::{
     LazyFlowRatio, LazyPerBlock, LazyPercentCumulativeRolling, Price, ValuePerBlockCumulativeRolling,
-    ValuePerBlockFull,
+    ValuePerBlockFull, shapes::Windows,
 };
 use bitview_primitives::Cents;
 use vecdb::{Rw, StorageMode};
 
 /// The average transaction fee, in both units.
 #[derive(Clone, Traversable)]
-pub struct AverageFee {
+pub struct AverageFee<S, U> {
     /// Reported in satoshis.
-    pub sats: LazyFlowRatio<Sats, Count, SatsFract>,
-    /// Reported in US dollars, each block's fees valued at that block's spot price. Only blocks from
-    /// the first exchange price (block 74,641, August 2010) on count: null before it.
-    pub usd: LazyFlowRatio<Cents, Count, Dollars>,
+    pub sats: S,
+    /// Reported in US dollars, each block's fees valued at that block's spot price.
+    pub usd: U,
 }
+
+const AVERAGE_FEE: &str =
+    "Average transaction fee, or fee per transaction: what a transaction paid miners, on average.";
 
 #[derive(Traversable)]
 pub struct Vecs<M: StorageMode = Rw> {
@@ -64,11 +66,21 @@ pub struct Vecs<M: StorageMode = Rw> {
     /// ones, through 2011, paid nothing, so those years' averages are far below what the others paid.
     /// A day, a week or a year has its own fees over its own transactions, never the average of its
     /// blocks' averages. A few high fees pull this average far up: the median, `tx_fee_median`, is
-    /// what a usual payment paid. Null where nothing but coinbases was confirmed.
+    /// what a usual payment paid. Null where nothing but coinbases was confirmed. In dollars, only
+    /// blocks from the first exchange price (block 74,641, August 2010) on count: null before it.
     #[traversable(wrap = "fees", rename = "per_transaction")]
-    #[traversable(lead = "Average transaction fee, or fee per transaction: what a transaction paid miners, on average.")]
+    #[traversable(lead = AVERAGE_FEE)]
     #[traversable(sheet = Fees, group = First)]
-    pub fee_average: AverageFee,
+    pub fee_average: AverageFee<LazyFlowRatio<Sats, Count, SatsFract>, LazyFlowRatio<Cents, Count, Dollars>>,
+    /// All the fees of the trailing window ending at the represented block, divided by its
+    /// transactions, coinbases left out. It isn't a calendar day's or year's: by day,
+    /// `tx_fee_avg_24h` holds the 24 hours up to the day's last block, which start late on the day
+    /// before, where `tx_fee_avg` holds that UTC day's own blocks. Null where the window holds
+    /// nothing but coinbases, and in dollars until all of it has exchange prices.
+    #[traversable(wrap = "fees", rename = "per_transaction")]
+    #[traversable(lead = AVERAGE_FEE)]
+    #[traversable(sheet = Fees, group = First)]
+    pub fee_average_windows: Windows<AverageFee<LazyPerBlock<SatsFract, State>, LazyPerBlock<Dollars, State>>>,
     /// Portion of the available block reward not assigned to coinbase outputs:
     /// scheduled subsidy plus transaction fees minus coinbase output value.
     #[traversable(lead = "Left unclaimed: rewards miners could have taken and didn't, gone for good.")]

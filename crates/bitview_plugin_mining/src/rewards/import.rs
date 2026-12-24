@@ -2,7 +2,7 @@ use bitview_plugin_mappings::Vecs as MappingsVecs;
 use bitview_primitives::{
     CentsFract, Count, Dollars, Float, Height, Multiple, PartsPerMillion32, SatsFract,
 };
-use bitview_traversable::RunningTotal;
+use bitview_traversable::{RunningTotal, State};
 use bitview_vecs::{
     LazyFlow, LazyFlowRatio, LazyIndexedVec, LazyPerBlock, LazyPercentCumulativeRolling,
     LazyWindowStartVec, Price, Resolutions, ValuePerBlockCumulativeRolling, ValuePerBlockFull,
@@ -13,7 +13,8 @@ use bitview_vecs::{
 use bitview_error::Result;
 use bitview_primitives::{Cents, Sats, Version};
 use vecdb::{
-    BinaryTransform, Database, Ident, LazyVec, ReadableCloneableVec, ReverseOperands, VecIndex,
+    BinaryTransform, Database, DeltaSub, Ident, LazyDeltaVec, LazyVec, ReadableCloneableVec,
+    ReverseOperands, VecIndex,
 };
 
 use super::{Vecs, vecs::AverageFee};
@@ -41,6 +42,7 @@ impl Vecs {
         )?;
         let fees = ValuePerBlockFull::import(db, "fees", version, mappings, window_starts)?;
         let fee_average = average_fee(version, &fees, mappings);
+        let fee_average_windows = average_fee_windows(version, &fees, mappings, window_starts);
         let puell_source = LazyIndexedVec::new(
             "puell_multiple_source",
             version,
@@ -109,6 +111,7 @@ impl Vecs {
             stock_to_flow_price,
             fees,
             fee_average,
+            fee_average_windows,
             unclaimed: ValuePerBlockCumulativeRolling::import(
                 db,
                 "unclaimed_rewards",
@@ -125,7 +128,11 @@ impl Vecs {
 /// Transactions but the coinbases before the first exchange price (block 74,641).
 const PAYMENTS_BEFORE_PRICES: u64 = 29_502;
 
-fn average_fee(version: Version, fees: &ValuePerBlockFull, mappings: &MappingsVecs) -> AverageFee {
+fn average_fee(
+    version: Version,
+    fees: &ValuePerBlockFull,
+    mappings: &MappingsVecs,
+) -> AverageFee<LazyFlowRatio<Sats, Count, SatsFract>, LazyFlowRatio<Cents, Count, Dollars>> {
     let txs = mappings.transaction_count_source();
     let flow = |name, payments: fn(Height, Count) -> Count| {
         let payments = LazyVec::new(name, version, txs.read_only_boxed_clone(), payments);
@@ -151,6 +158,44 @@ fn average_fee(version: Version, fees: &ValuePerBlockFull, mappings: &MappingsVe
             }),
         ),
     }
+}
+
+fn average_fee_windows(
+    version: Version,
+    fees: &ValuePerBlockFull,
+    mappings: &MappingsVecs,
+    window_starts: &Windows<&LazyWindowStartVec>,
+) -> Windows<AverageFee<LazyPerBlock<SatsFract, State>, LazyPerBlock<Dollars, State>>> {
+    let txs = mappings.transaction_count_source();
+    let total = LazyVec::new("payments", version, txs.read_only_boxed_clone(), payments);
+    window_starts.zip_with_suffix(&fees.sum, |suffix, start, fees| {
+        let name = format!("tx_fee_avg_{suffix}");
+        let payments = LazyDeltaVec::<Height, Count, Count, DeltaSub>::new(
+            &format!("payments_{suffix}"),
+            version,
+            total.read_only_boxed_clone(),
+            start.read_only_boxed_clone(),
+        );
+        let sats = LazyIndexedVec::new(
+            &format!("{name}_source"),
+            version,
+            &fees.sats.height,
+            &payments,
+            |_, fees: Sats, payments: Count| Quotient::<SatsFract>::apply(fees, payments),
+        );
+        // (A window has dollars once all of it is priced, so all its payments are.)
+        let usd = LazyIndexedVec::new(
+            &format!("{name}_usd_source"),
+            version,
+            &fees.cents.height,
+            &payments,
+            |_, fees: Cents, payments: Count| MeanDollars::apply(fees, payments),
+        );
+        AverageFee {
+            sats: LazyPerBlock::from_height_source::<Ident>(&name, version, &sats, mappings),
+            usd: LazyPerBlock::from_height_source::<Ident>(&format!("{name}_usd"), version, &usd, mappings),
+        }
+    })
 }
 
 /// The transactions through a block but the coinbases, one a block.
