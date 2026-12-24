@@ -69,12 +69,12 @@ struct Argument {
     description: &'static str,
     /// What an absent text argument reads as.
     default: Option<&'static str>,
-    /// The API parameter the tool passes it on as, to those of its reads that take it.
-    parameter: Option<&'static str>,
+    /// The API parameters the tool passes it on as, to those of its reads that take them.
+    parameters: &'static [&'static str],
 }
 
 const fn optional(name: &'static str, shape: Shape, description: &'static str) -> Argument {
-    Argument { name, shape, required: false, description, default: None, parameter: None }
+    Argument { name, shape, required: false, description, default: None, parameters: &[] }
 }
 
 impl Argument {
@@ -86,8 +86,8 @@ impl Argument {
         Self { default: Some(value), ..self }
     }
 
-    const fn passed_as(self, parameter: &'static str) -> Self {
-        Self { parameter: Some(parameter), ..self }
+    const fn passed_as(self, parameters: &'static [&'static str]) -> Self {
+        Self { parameters, ..self }
     }
 }
 
@@ -317,7 +317,7 @@ pub static TOOLS: [Tool; 11] = [
                 Shape::Count(0, None),
                 "With `txs`: the first transaction's index in the block, a multiple of 25.",
             )
-            .passed_as("start_index"),
+            .passed_as(&["start_index"]),
         ], &SKIP],
         example: r#"{"block": 840000, "include": ["txs"]}"#,
         kind: Kind::Block,
@@ -335,8 +335,8 @@ pub static TOOLS: [Tool; 11] = [
             optional("include", Shape::Include(&[&TX]), "With `txid`: what to add."),
             optional("kind", Shape::Text, "Instead of `txid`: a kind of transaction."),
             optional("start", Shape::Integer, "With `kind`: first, from 0 (negative counts from the newest).")
-                .passed_as("start"),
-            optional("end", Shape::Integer, "With `kind`: exclusive end.").passed_as("end"),
+                .passed_as(&["start"]),
+            optional("end", Shape::Integer, "With `kind`: exclusive end.").passed_as(&["end"]),
         ], &SKIP],
         example: r#"{"txid": "f4184fc596403b9d638783cf57adfe4c75c605f6356fbc91338530e9831e9e16"}"#,
         kind: Kind::Transaction,
@@ -346,20 +346,26 @@ pub static TOOLS: [Tool; 11] = [
         title: "Get an address",
         description: "Bitcoin: One address (or a P2PK output's hex public key): its funded and spent totals and \
                       counts, confirmed and in the mempool. `include` adds its `history` (a row per payment, newest \
-                      first: when, the change, the balance after it, dollars by Bitview's own estimate), its whole \
-                      transactions newest first (50, then from `after_txid`), its unspent outputs, its mempool transactions, or whether and why its \
-                      public key is exposed (when it isn't, `unchecked` names where it could still be on show).",
+                      first: when, the change, the balance after it, dollars by Bitview's own estimate), which says what \
+                      each payment did and is small; `txs`, its whole transactions newest first (50, then from \
+                      `after_txid`), long, for their other inputs and outputs only; its unspent outputs (`utxos`); \
+                      its `mempool` transactions; or whether and why its public key is `exposed` (when it isn't, \
+                      `unchecked` names where it could still be on show).",
         arguments: &[&[
             optional("address", Shape::Text, "").required(),
             optional("include", Shape::Include(&[&ADDRESS]), ""),
             optional("after_txid", Shape::Txid, "With `history` or `txs`: continue after this transaction.")
-                .passed_as("after_txid"),
+                .passed_as(&["after_txid"]),
             optional("start", Shape::Point, "With `history`: from this block on, a height or a date `YYYY-MM-DD`.")
-                .passed_as("start"),
-            optional("end", Shape::Point, "With `history`: up to this block or date, not included.").passed_as("end"),
-            optional("limit", Shape::Count(1, Some(ADDRESS_HISTORY_ROWS as i64)), "With `history`: how many rows, beside payments not in a block yet.")
-                .with_default("100")
-                .passed_as("limit"),
+                .passed_as(&["start"]),
+            optional("end", Shape::Point, "With `history`: up to this block or date, not included.").passed_as(&["end"]),
+            optional(
+                "limit",
+                Shape::Count(1, Some(ADDRESS_HISTORY_ROWS as i64)),
+                "How many: rows of `history` (100 unless given, beside payments not in a block yet), or transactions of \
+                 `txs` or `mempool` (50 unless given, and at most).",
+            )
+            .passed_as(&["limit", "max_txs"]),
         ], &SKIP],
         example: r#"{"address": "bc1qxy2kgdygjrsqtzq2n0yrf2493p83kkfjhx0wlh"}"#,
         kind: Kind::Address,
@@ -391,7 +397,7 @@ pub static TOOLS: [Tool; 11] = [
                 "Without `pool`: how far back the ranking and the network's figures look.",
             )
             .with_default("1w")
-            .passed_as("time_period"),
+            .passed_as(&["time_period"]),
             optional("include", Shape::Include(&[&MINING, &POOL]), ""),
         ], &SKIP],
         example: r#"{"include": ["ranking", "hashrate"], "period": "1m"}"#,
@@ -415,19 +421,19 @@ pub static TOOLS: [Tool; 11] = [
                 Shape::Point,
                 "With `urpd`, `utxo_diff` or `balances`: a block height or a date `YYYY-MM-DD` (the day's last block).",
             )
-            .passed_as("point"),
+            .passed_as(&["point"]),
             optional("cohort", Shape::Like("get_urpd", "cohort"), "With `urpd`: the age cohort.")
                 .with_default("all")
-                .passed_as("cohort"),
+                .passed_as(&["cohort"]),
             optional(
                 "agg",
                 Shape::Like("get_urpd", "agg"),
                 "With `urpd`: price buckets, `log100` 100 per decade; `raw` is every price, about 40 answers long.",
             )
             .with_default("log100")
-            .passed_as("agg"),
+            .passed_as(&["agg"]),
             optional("weight", Shape::Like("get_urpd", "weight"), "With `urpd`: how each coin's supply is weighted.")
-                .passed_as("weight"),
+                .passed_as(&["weight"]),
         ], &SKIP],
         example: r#"{"kind": "urpd", "cohort": "lth", "agg": "log100"}"#,
         kind: Kind::Distribution,
@@ -864,8 +870,9 @@ impl Args {
             .arguments()
             .filter_map(|argument| {
                 let value = self.get(argument.name).cloned().or_else(|| argument.default.map(Value::from))?;
-                Some((argument.parameter?.to_owned(), value))
+                Some(argument.parameters.iter().map(move |parameter| ((*parameter).to_owned(), value.clone())))
             })
+            .flatten()
             .collect()
     }
 
@@ -876,10 +883,12 @@ impl Args {
             .tool
             .arguments()
             .filter(|argument| self.get(argument.name).is_some())
-            .find(|argument| match (argument.parameter, argument.shape) {
-                (Some(parameter), _) => !operations.iter().any(|operation| state.takes(operation, parameter)),
-                (None, Shape::Include(_)) => !parts,
-                (None, _) => false,
+            .find(|argument| match (argument.parameters, argument.shape) {
+                ([], Shape::Include(_)) => !parts,
+                ([], _) => false,
+                (parameters, _) => !operations
+                    .iter()
+                    .any(|operation| parameters.iter().any(|parameter| state.takes(operation, parameter))),
             });
         let Some(argument) = unread else {
             return Ok(());
@@ -1621,6 +1630,8 @@ async fn get_address(state: &Call<'_>, args: &Args) -> Result<String, Failure> {
     let address = args.need("address")?;
     let mut arguments = args.parameters();
     arguments.insert("address".to_owned(), address.into());
+    // Without `limit`, the most rows of a history: its route refuses a longer one that names none.
+    arguments.entry("limit").or_insert(ADDRESS_HISTORY_ROWS.into());
     let answer = bundle(state, args, &ADDRESS, &arguments).await?;
     Answer { subject: object([("address", address.into())]), ..answer }
         .render(state)
@@ -1842,8 +1853,7 @@ fn refused(got: Got) -> Failure {
     // Nothing in the call is wrong, so no example would mend it.
     if problem.is_some_and(|problem| problem["error"]["code"] == "too_many_utxos") {
         return Failure::from(format!(
-            "{message}. `get_address` without `utxos` still answers with the address's totals, and with `txs` its \
-             transactions"
+            "{message}. `get_address` still answers with the address's totals, and with `history` a row per payment"
         ));
     }
     Failure { message, fix, example: None }
