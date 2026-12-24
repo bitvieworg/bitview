@@ -8,13 +8,13 @@ use crate::LandingMinutes;
 /// longer.
 #[derive(Debug, Clone, Serialize, Deserialize, JsonSchema)]
 pub struct FeesNow {
-    /// A few dozen rates at most, the dearest first, closest where the line is short. Between two,
+    /// A few dozen rates at most, the dearest first, closest together near the front of the queue. Between two,
     /// take the cheaper one's row: such a rate gets that or better. The last is the least the
     /// server's node takes.
     pub rates: Vec<RateNow>,
 }
 
-/// What a fee rate gets now, behind every payment that pays as much or more.
+/// Where a fee rate stands now, behind every payment that pays as much or more.
 #[derive(Debug, Clone, Serialize, Deserialize, JsonSchema)]
 pub struct RateNow {
     /// sat/vB

@@ -114,13 +114,13 @@ pub(super) fn add_routes(router: ApiRouter<AppState>) -> ApiRouter<AppState> {
             }).await
         },
         |op| op.id("get_utxo_set_flows").tag(tags::UTXO_SET).summary("Where the coins of a block or date went, by type")
-            .description("From each type of output to each other: what a block (`840000`) or a UTC day (`YYYY-MM-DD`) spent of \
-                each type, and where it went, in BTC. Do coins leave Taproot, and for what? What went back to an address it \
+            .description("Which types of output (such as Taproot) the spent coins came from and which they went to, the same type \
+                included, for a block (`840000`) or a UTC day (`YYYY-MM-DD`), in BTC. Do coins leave Taproot, and for what? What went back to an address it \
                 was spent from is apart, in `returned`, and is often most of the money. Change sent to a new address can't be told \
                 from a payment, so it counts in `to`. Fees have a line of their own, and `coinbase` is what miners were paid.\n\n\
                 A payment of several types of input doesn't say which of them paid which output: what each gives is shared \
-                among all it pays, in proportion. A type's `spent` is its `*_transfer_volume`, and all that a type got, \
-                `returned`, `to` and `coinbase` together, its `*_output_value` (`op_return_value` for `op_return`). A closed \
+                among all it pays, in proportion. A type's `spent` is its `*_transfer_volume`. Its `*_output_value` is its \
+                own `returned`, plus every type's `to` for it, plus `coinbase` for it (`op_return_value` for `op_return`). A closed \
                 day always gives the same answer; the last day is its blocks so far.")
             .json_response::<UtxoSetFlows>().not_modified().not_found(),
     ))

@@ -24,14 +24,15 @@ pub struct BlockSent {
     pub vsize: Vec<VSize>,
     /// How many outputs it spends
     pub inputs: Vec<usize>,
-    /// Whether it has an `OP_RETURN` output
+    /// Whether it has an `OP_RETURN` output, one that only holds data
     pub op_return: Vec<bool>,
     /// Who got what it sent
     pub to: Vec<SentTo>,
     /// Sats it sent to others: all its outputs but those to an address it spent from and `OP_RETURN` ones. An upper limit,
     /// as change to a new address counts
     pub sent: Vec<Sats>,
-    /// The address of its first input, as a number of this answer alone: 0 for the first seen in the block, 1 for the next.
+    /// The address of its first input, as a number that means something only inside this answer: 0 for the first seen in the
+    /// block, 1 for the next.
     /// Its other inputs aren't compared, so two entries with different numbers can still have spent from the same address.
     /// An output without an address has a number of its own
     pub sender: Vec<usize>,

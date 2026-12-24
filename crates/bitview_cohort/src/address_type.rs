@@ -28,7 +28,7 @@ pub struct AddressType<T> {
     /// Uses version-0 pay-to-witness-script-hash addresses.
     #[cfg_attr(feature = "storage", traversable(lead = bitview_primitives::leads::P2WSH_ADDRESSES, choice = crate::SPENDABLE_TYPE_NAMES.p2wsh.short))]
     p2wsh: T,
-    /// Uses pay-to-Taproot addresses. The first were paid before Taproot began, at block 709,632.
+    /// Uses pay-to-Taproot addresses. Taproot began at block 709,632; a few such outputs were paid earlier.
     #[cfg_attr(feature = "storage", traversable(lead = bitview_primitives::leads::P2TR_ADDRESSES, choice = crate::SPENDABLE_TYPE_NAMES.p2tr.short))]
     p2tr: T,
 }

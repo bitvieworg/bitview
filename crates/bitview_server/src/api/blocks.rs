@@ -313,7 +313,7 @@ pub(super) fn add_routes(router: ApiRouter<AppState>) -> ApiRouter<AppState> {
         |op| op.id("get_block_sent").tag(tags::BLOCKS).summary("What a block's transactions sent")
             .description("Every transaction of a block but the coinbase in one answer, a list for each fact about them: how much \
                 it sent, who got it (others, only itself, or nobody), its fee, its size, how many outputs it spent, whether it \
-                carries `OP_RETURN` data, and which of them have the same address on their first input. No address is named.\n\n\
+                has an `OP_RETURN` output (one that only holds data), and which of them have the same address on their first input. No address is named.\n\n\
                 What is sent is an upper limit, as in `GET /api/txs/day/{date}`: all that didn't go back to an address the \
                 transaction spent from, `OP_RETURN` outputs left out. Change to a new address counts too, as the chain doesn't \
                 tell it from a payment.")
@@ -326,9 +326,9 @@ pub(super) fn add_routes(router: ApiRouter<AppState>) -> ApiRouter<AppState> {
             ).await
         },
         |op| op.id("get_block_notes").tag(tags::BLOCKS).summary("A block's notes by kind")
-            .description("How many of a block's transactions carry a note, data written in an `OP_RETURN` output, and how many \
-                of each kind: asking for one more of a token of the Runes protocol, other Runes notes, words, other text, and \
-                the rest. Counts only: what a note says isn't given, nor which transaction carries it. The coinbase is left \
+            .description("How many of a block's transactions carry a note, what an `OP_RETURN` output holds (an output that only \
+                carries data), and how many of each kind: minting a token (Runes, a way of putting tokens on Bitcoin), other \
+                Runes notes, words, other text, and the rest. Counts only: what a note says isn't given, nor which transaction carries it. The coinbase is left \
                 out.\n\n\
                 Each kind is told by a rule on the bytes, not by a guess of what they are for: an order to an exchange, or \
                 a note of another token protocol, is among the words, the text or the rest. The formats of single protocols \

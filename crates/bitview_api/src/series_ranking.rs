@@ -66,8 +66,9 @@ pub struct RankedRow {
     #[schemars(example = &"2016-04-26T14:15:22Z")]
     pub time: Option<String>,
     pub value: Number,
-    /// The transaction a row is, or the one whose value it is where a series is a block's highest or lowest of something
-    /// each transaction has (`tx_fee_max` of `tx_fee`): the block's first with it, the coinbase only if no other has it.
+    /// The transaction behind the row: the row itself where rows are transactions, or, for a block's highest or lowest of
+    /// something each transaction has (`tx_fee_max` of `tx_fee`), the block's first with that value, the coinbase only if
+    /// no other has it.
     /// `null` for any other row, and for a fee of 0 in a block that has its coinbase alone.
     pub txid: Option<Txid>,
 }

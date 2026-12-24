@@ -53,9 +53,9 @@ pub fn add_routes(router: ApiRouter<AppState>) -> ApiRouter<AppState> {
                 by `day1`. With `at`, also where one row stands among all: `start=2011-01-01&end=977699&at=977698` says \
                 that the wait for block 977,698 was the 68th longest from 2011 up to that block. Of equal values the \
                 earlier comes first, and they share a rank. By day or longer, a row is what `unit` says. A block with only \
-                its coinbase has 0 as its highest and its lowest fee, though nobody paid one. Rows without a value aren't \
-                ranked, nor, without a `start`, the first ones at 0, before what is counted existed, nor a last period \
-                that isn't over when its value is of all its blocks. A running total, a series whose `accumulation` is \
+                its coinbase has 0 as its highest and its lowest fee, though nobody paid one. Three kinds of row are left out: rows \
+                without a value; without a `start`, the zeros at the beginning, before what is counted existed; and a \
+                last period that isn't over, when its value depends on all its blocks. A running total, a series whose `accumulation` is \
                 `cumulative`, has no ranking: most only grow, so their highest rows are their latest. Up to 1.5 million \
                 rows a call.")
             .json_response::<SeriesRanking>().not_modified().not_found(),

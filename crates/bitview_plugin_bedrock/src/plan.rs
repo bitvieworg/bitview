@@ -32,7 +32,7 @@ pub struct Plan<M: StorageMode = Rw> {
     /// what coins younger than six months cost, is all in, for that day alone; the days after it keep
     /// buying. Null before 28 November 2012, when Bedrock's floors begin. One fixed rule, chosen with hindsight and followed
     /// day by day; not advice.
-    #[traversable(lead = "Smart plan, the step: whether a simple rule for buying bitcoin waits (0), buys the dips (1), puts in all the savings (2) or buys as you save (3).")]
+    #[traversable(lead = "Smart plan, the step of the Stack page's fixed buying rule (chosen with hindsight, not advice): 0 waiting, 1 watching Bedrock's floors (prices where holders' losses would be extreme), 2 all savings spent that day, 3 each new saving spent.")]
     step: M::Stored<DayVec<PlanStep, State>>,
     /// The percent of the money saved so far that the smart plan on the Stack page
     /// (bitview.space/stack) spends at the day's close (UTC). While waiting, 0. On the floors, by the
@@ -41,7 +41,7 @@ pub struct Plan<M: StorageMode = Rw> {
     /// after it, 100: each saving as it comes. Null before 28 November 2012, when Bedrock's floors
     /// begin. One fixed rule, chosen with hindsight and followed
     /// day by day; not advice.
-    #[traversable(lead = "Smart plan, the part to spend: how much of your savings a simple rule for buying bitcoin spends that day, in percent.")]
+    #[traversable(lead = "Smart plan, the part to spend: the percent of the money saved that the Stack page's fixed buying rule (chosen with hindsight, not advice) spends that day.")]
     spend_share: M::Stored<DayVec<Percent, State>>,
     /// The highest price at the end of any day so far (UTC, a day's last block). `price_ath` also
     /// counts the prices within a day, so it is this or more. Null before the first exchange price

@@ -47,7 +47,7 @@ pub struct BottomVecs<M: StorageMode = Rw> {
     /// the cent. It steps down as the visit goes deeper, and moves with the floors after it. Null
     /// before the visit's first day; a day uses nothing later than itself. The year is the one the visit
     /// began in.
-    #[traversable(flatten, lead = "Bear bottom: the price that would rank as low against Bedrock's price floors that day as a bear market's prices ranked at their lowest, each against the floors of its own day. Here, it is the bear market of")]
+    #[traversable(flatten, lead = "Bear bottom: how low a bear market went, restated as a price for each day. It sits as far down among that day's Bedrock floors (prices where holders' losses would be extreme) as that market's lowest price sat among the floors of its time. Here, the bear market of")]
     lines: Bears<M::Stored<DayVec<Dollars, State>>>,
     /// The closed days folded so far, kept between updates.
     folded: M::WriteOnly<Retained<Folded>>,

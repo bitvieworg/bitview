@@ -193,14 +193,14 @@ async fn unknown(uri: Uri, RequestState(state): RequestState) -> Error {
     };
     // (A list of series whose own names are gone too would only be refused at the address offered.)
     Error::not_found(match series::refused_bulk(&state, &address) {
-        None => format!("This address is gone, and its answer may have had another form: ask `{address}`."),
+        None => format!("This URL is gone. Ask `{address}` instead; its answer may be shaped differently."),
         Some(series) => {
-            format!("This address is gone: `/api/series/bulk` answers several series, in another form. Of those asked for:\n{series}")
+            format!("This URL is gone: `/api/series/bulk` answers several series, in another form. Of those asked for:\n{series}")
         }
     })
 }
 
-/// What the 404 of an address no route answers says.
+/// What the 404 of a URL no route answers says.
 fn unknown_endpoint() -> String {
     format!("Unknown API endpoint, see /api. {}", changes_hint(None))
 }
