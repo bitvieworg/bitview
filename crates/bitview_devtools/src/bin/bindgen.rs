@@ -114,7 +114,7 @@ fn run() -> Result<()> {
 
 fn generate(check: bool, scope: OutputScope) -> Result<()> {
     let imported = import()?;
-    let registry = SeriesRegistry::build(&imported.plugins);
+    let registry = SeriesRegistry::build(&imported.plugins, Vec::new());
 
     let (_, openapi) = finish_openapi(ApiRouter::new().add_api_routes(), DEFAULT_MAX_WEIGHT, DEFAULT_MAX_UTXOS);
 

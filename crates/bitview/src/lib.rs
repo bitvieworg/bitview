@@ -11,7 +11,7 @@ use std::{
 };
 
 use bitview_query::AsyncQuery;
-use bitview_server::{Server, ServerConfig};
+use bitview_server::{Server, ServerConfig, former_series};
 use bitview_exit::Exit;
 use bitview_logger::{NOW, init, log_to, now};
 #[cfg(feature = "full-api")]
@@ -189,9 +189,9 @@ where
         exit.register_cleanup(move || graveyard.save());
     }
     #[cfg(feature = "full-api")]
-    let query = AsyncQuery::build(&plugins, Some(mempool.read_only_clone()));
+    let query = AsyncQuery::build(&plugins, Some(mempool.read_only_clone()), former_series());
     #[cfg(not(feature = "full-api"))]
-    let query = AsyncQuery::build(&plugins, None);
+    let query = AsyncQuery::build(&plugins, None, former_series());
 
     #[cfg(feature = "full-api")]
     query.sync(bitview_query::Query::verify_block_positions)?;

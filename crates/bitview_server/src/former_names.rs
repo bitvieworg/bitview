@@ -3,6 +3,8 @@
 //! series alias and a route alias are. Its address is rewritten before the route reads it, so a
 //! former name beside the current one is a parameter given twice, which every route refuses.
 
+use std::{collections::HashMap, sync::Arc};
+
 use axum::{
     extract::Request,
     http::{StatusCode, Uri},
@@ -10,6 +12,7 @@ use axum::{
     response::Response,
 };
 use bitview_primitives::Index;
+use bitview_query::FormerSeries;
 
 use crate::canonical_url::{canonical, linked};
 
@@ -27,6 +30,42 @@ fn former_params(area: &str) -> &'static [(&'static str, &'static str)] {
         ],
         "urpd" => &[("bucket", "agg")],
         _ => &[],
+    }
+}
+
+/// The series ids of the releases since v0.12.2 that are another id now, from the record the Changes page reads: one with
+/// the same unit and calculation answers, the others are refused with today's id and what changed.
+pub fn former_series() -> Vec<FormerSeries> {
+    let is_id = |name: &str| name.bytes().all(|byte| byte.is_ascii_lowercase() || byte.is_ascii_digit() || byte == b'_');
+    let record = bitview_website::former_names();
+    // (A few dozen different ones.)
+    let mut changes = HashMap::<(&str, &str), Arc<str>>::new();
+    (record.lines().skip(1))
+        .filter_map(|line| {
+            let mut columns = line.split('\t');
+            let mut next = || columns.next();
+            let (was, now, todo, multiply, _since, note) = (next()?, next()?, next()?, next()?, next()?, next()?);
+            // (`now` is `-` for one that is gone; the record holds addresses and parameters too.)
+            if was == now || !is_id(was) || !is_id(now) {
+                return None;
+            }
+            let answers = multiply.is_empty() && matches!(todo, "rename" | "nothing");
+            let change = (!answers).then(|| changes.entry((multiply, note)).or_insert_with(|| change_in_words(multiply, note)).clone());
+            Some(FormerSeries { was: was.into(), now: now.into(), change })
+        })
+        .collect()
+}
+
+/// What sets a series apart from its former id, in words: a note begins with the units where they differ, "cents to
+/// dollars; computed another way".
+fn change_in_words(multiply: &str, note: &str) -> Arc<str> {
+    let (units, rest) = note.split_once("; ").map_or((note, None), |(units, rest)| (units, Some(rest)));
+    match units.split_once(" to ") {
+        Some((from, to)) if !multiply.is_empty() => {
+            let rest = rest.map(|rest| format!(", and {rest}")).unwrap_or_default();
+            format!("in {to}, not {from} (the old number times {multiply}){rest}").into()
+        }
+        _ => note.into(),
     }
 }
 

@@ -15,6 +15,7 @@ mod website;
 pub(crate) use error::Error;
 pub use cards::{Card, ROUTE as CARD_ROUTE, Recipe as CardRecipe, card, recipe as card_recipe};
 pub use router::router;
+pub use website::former_names;
 
 /// Our logo, for a page shown before the site is there to serve it.
 pub const LOGO: &str = include_str!("../website/assets/logo/logo.svg");

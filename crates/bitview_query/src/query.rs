@@ -22,7 +22,7 @@ use bitview_primitives::{BlockHash, Height, TxOut, Txid, Vout};
 use vecdb::{ReadOnlyClone, Ro};
 
 use crate::{
-    Error, QueryPluginSet, Result, SeriesRegistry, disk, pin::PublishedBounds,
+    Error, FormerSeries, QueryPluginSet, Result, SeriesRegistry, disk, pin::PublishedBounds,
     plugins::QueryPlugins,
 };
 #[cfg(feature = "full-api")]
@@ -81,13 +81,17 @@ impl Query {
     /// it for the process lifetime. The series API also builds a catalog that
     /// borrows this composition. A daemon should call this once; repeated or
     /// multi-instance construction is outside this API's lifecycle contract.
-    pub(crate) fn build<P>(plugins: &P, _mempool: Option<ReadOnlyMempool>) -> Self
+    pub(crate) fn build<P>(
+        plugins: &P,
+        _mempool: Option<ReadOnlyMempool>,
+        former_series: Vec<FormerSeries>,
+    ) -> Self
     where
         P: ReadOnlyClone,
         P::ReadOnly: QueryPluginSet + 'static,
     {
         let plugin_set = Box::leak(Box::new(plugins.read_only_clone()));
-        let registry = Box::leak(Box::new(SeriesRegistry::build(plugin_set)));
+        let registry = Box::leak(Box::new(SeriesRegistry::build(plugin_set, former_series)));
         let plugins = QueryPlugins::new(plugin_set);
 
         Self(
