@@ -424,6 +424,25 @@
 
       }
 
+      /* What the land shows, in the corner it leaves free. */
+      .says {
+        position: absolute;
+        z-index: 10;
+        top: calc(env(safe-area-inset-top) + 60px);
+        left: calc(env(safe-area-inset-left) + 18px);
+        max-width: 17em;
+        margin: 0;
+        color: var(--foreground);
+        font: 500 clamp(14px, 1.15vw, 18px) / 1.45 var(--sans);
+        letter-spacing: 0;
+        text-transform: none;
+        pointer-events: none;
+
+        span {
+          display: block;
+        }
+      }
+
       .brand {
         position: absolute;
         z-index: 10;
@@ -978,6 +997,8 @@
           --gutter: 16px;
           --row: 44px;
           --menus-row: 48px;
+          /* Two lines over the terrain that say what it shows. */
+          --says: 46px;
           /* The band at the terrain's top the day's split stands in, clear of the land. */
           --band: 24px;
         }
@@ -1309,11 +1330,28 @@
           grid-template-columns: var(--gutter) auto minmax(0, 1fr) auto auto var(--gutter);
           grid-template-areas:
             ". brand title today view ."
+            ". says says says says ."
             "terrain terrain terrain terrain terrain terrain"
             "menus menus menus menus menus menus"
             ". key key key key ."
             ". facts facts facts facts ."
             ". explainer explainer explainer explainer .";
+        }
+
+        .says {
+          position: static;
+          grid-area: says;
+          max-width: none;
+          height: var(--says);
+          font-size: 14px;
+          line-height: 19px;
+        }
+
+        /* (Narrower, the first line breaks in two.) */
+        @media (max-width: 379px) {
+          :root {
+            --says: 65px;
+          }
         }
 
         /* The logo alone: the title beside it names the page, and the link keeps its name. */
@@ -1328,11 +1366,11 @@
         }
 
         .terrain {
-          height: max(300px, 100svh - var(--row) - var(--menus-row));
+          height: max(300px, 100svh - var(--row) - var(--says) - var(--menus-row));
 
           /* 3D's terrain is wider than tall: the width sets its size, and a taller box would only hold air. */
           body:has(#dimension-3d:checked) & {
-            height: clamp(300px, 80vw + var(--band), 100svh - var(--row) - var(--menus-row));
+            height: clamp(300px, 80vw + var(--band), 100svh - var(--row) - var(--says) - var(--menus-row));
           }
         }
       }
@@ -1363,6 +1401,11 @@
             ". key key key key ."
             ". explainer explainer explainer explainer .";
           column-gap: 14px;
+        }
+
+        /* (The row has no place for it: in 3D the line over the title says it.) */
+        .says {
+          display: none;
         }
 
         h1 {
@@ -1649,6 +1692,7 @@
     </fieldset>
     <button id="today" class="today" type="button" hidden>Today</button>
     </div>
+    <p class="says"><span id="says-how">The taller, the more bitcoin last moved at that price.</span> <span id="says-most"></span></p>
     <main id="app" class="app">
       <div class="terrain">
         <canvas
@@ -2189,6 +2233,7 @@
           // Where the day's split stands with no band, over an open phone's 3D land: the slim row's line and the end of
           // its controls, in stage px from the terrain's corner.
           splitRow: { middle: 0, end: 0 },
+          saysKey: "",
           ui: 1,
           visibleCount: 721,
           halfWindow: 360,
@@ -2290,6 +2335,7 @@
           notation: "compact",
           maximumSignificantDigits: 4,
         });
+        const roundSupplyFormatter = new Intl.NumberFormat("en", { notation: "compact", maximumSignificantDigits: 3 });
         const compactSupplyFormatter = new Intl.NumberFormat("en", {
           notation: "compact",
           maximumSignificantDigits: 4,
@@ -3351,6 +3397,29 @@
           if (mode === "value") key.replaceChildren("Little", ramp(paletteStops(scene.land)), "The day’s most");
           else key.replaceChildren("Fell", ramp(paletteStops(scene.water, true)), ramp(paletteStops(scene.land)), "Rose");
           state.projectedUiKey = "";
+        }
+
+        // The sentence over the land: what a height is, and with every coin counted, the day's tallest step.
+        function syncSays() {
+          const profile = state.renderProfiles[state.selectedIndex], date = state.dates[state.selectedIndex];
+          const every = state.metric === "supply" && state.mode === "value" && state.cohort === "all" && state.weight === "none";
+          const key = [state.metric, state.mode, state.weight, every, date, profile?.fetchedAt].join(":");
+          if (key === state.saysKey) return;
+          state.saysKey = key;
+          const weighed = { none: "", wakefulness: "awake ", mobility: "mobile " }[state.weight], change = "Up is what came to each price, down is what left it.";
+          setText(byId("says-how"), {
+            supply: [`The taller, the more ${weighed}bitcoin last moved at that price.`, change],
+            realized_cap: ["The taller, the more dollars the bitcoin there last moved for.", change],
+            unrealized_pnl: ["What the bitcoin at each price would gain or lose if sold.", "Up is where profit grew or loss shrank, down the reverse."],
+          }[state.metric][state.mode === "value" ? 0 : 1]);
+          let words = "";
+          if (every && profile) {
+            const { supplies, prices } = profile, drawn = prices.findIndex((price) => price >= MIN_TERRAIN_PRICE);
+            // (What moved under $1,000 is more, and off the land.)
+            const most = supplies.reduce((best, supply, i) => (i >= drawn && supply > supplies[best] ? i : best), drawn);
+            words = `${date === latestAvailableDate() ? "Today’s tallest" : "That day’s tallest"}: ${roundSupplyFormatter.format(supplies[most])} BTC at ${formatPrice(prices[most])}.`;
+          }
+          setText(byId("says-most"), words);
         }
 
         // A split cohort shows its parts only with amounts.
@@ -7115,6 +7184,7 @@
           syncSummary();
 
           if (!state.dates.length) {
+            syncSays();
             setProjectedUiReady(false);
             state.hoverModel = null;
             return;
@@ -7185,6 +7255,7 @@
           }
           state.hoverModel = createHoverModel(layout, start, end);
 
+          syncSays();
           const selectedProfile = profiles[state.selectedIndex];
           const selected = rows[state.selectedIndex];
           const selectedDateIndex =
