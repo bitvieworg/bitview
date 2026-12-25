@@ -21,7 +21,7 @@ In short, since v2026.12.3:
 
 ### Known faults in this release
 
-Both are put right in a coming release. Until then the relative locks and the series of Bitproof, Blockstack and
+All three are put right in a coming release. Until then the relative locks and the series of Bitproof, Blockstack and
 Eternity Wall say so in their first line.
 
 - `relative_height_locktime_tx_count`, its running total and its sums are about four times too high: they also count
@@ -30,6 +30,9 @@ Eternity Wall say so in their first line.
 - `OP_RETURN` outputs under a wrong protocol. All 370 counted as Bitproof's are something else, and its own are under
   “Unknown”. Most outputs counted as Blockstack or Eternity Wall since April 2025 are swap memos whose first letters
   match. Some readable text counts as a bare hash, Komodo or VeriBlock, whose outputs are told by their length.
+- Series search can answer a question with a typing error in it by the wrong series. “how many bictoins are there” is
+  read as “how many bitcoins are there”, but gets the day's transactions, marked as a full match. Of 37 such questions
+  tried, 6 got a wrong first answer. Spelt right, they get the right one.
 
 ### Breaking Changes
 
