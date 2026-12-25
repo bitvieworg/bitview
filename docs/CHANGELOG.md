@@ -35,8 +35,7 @@ In short, since v2026.12.4:
   TO MEASURE more disk. It takes less memory, it no longer waits for Bitcoin Core to catch up before it answers ("Fixes"
   below), and it says when Core has lost its connections (if you set `rpcwhitelist` in Core, add `getconnectioncount` to
   it, or it can't tell).
-- **If you want to go back:** to v2026.12.4: TO CHECK. To v2026.12.3 or an earlier release, it means a first sync, the
-  whole chain read again: they can't read the files that now hold the newest rows.
+- **If you want to go back:** to v2026.12.4: TO CHECK. To v2026.12.3: TO CHECK.
 - **If you build on the Rust crates or the Rust client:** some signatures change ("Crates" below), and a bulk answer's item
   is a `SeriesDataItem`.
 
@@ -65,8 +64,6 @@ In short, since v2026.12.4:
   `replay::run` and `walk::Sources` take that list (`Sources` with the price series' version), and `Walk::prices` is gone.
   `bitview_plugin_bedrock`: `Dependencies` gains `timestamps`.
 - `bitview_pco`: a file whose lookbacks have more than one starting value, which no version of `pco` writes, is refused.
-- `bitview_plugin`: `ComputePluginSet` gains two required methods, `take_next` and `warm_next`, for a block read before the
-  node has checked it. A composition extending `DefaultPlugins` delegates both.
 - `bitview_plugin_indexer`: `Indexer::has_blocks` is `last_block`, the height of the last one, if any.
   `Stores::addr_tx_indexes_before` is `addr_tx_indexes`, which takes a range of transactions.
 - `bitview_server`: `Server::serve` is gone: `server.prepare(&query, config).await?.open()` does the same, and lets a
@@ -240,10 +237,8 @@ The tools an AI assistant uses to read Bitview.
 
 ### Performance
 
-- **New blocks.** One is read while Bitcoin Core still checks it, no longer after; it is computed and served only once
-  Core has accepted it. The newest rows of every series are now kept side by side, in files named `tails`, so a block
-  writes TO MEASURE disk pages, not TO MEASURE. The addresses it touches are read from disk a few hundred at a time, no
-  longer one by one. On a Mac the old way used over twenty times as much processor for the same reads.
+- **New blocks.** The addresses one touches are read from disk a few hundred at a time, no longer one by one. On a Mac
+  the old way used over twenty times as much processor for the same reads.
 - **Less memory.** The cache of series data takes 128 MiB of memory, not 1 GiB (`--cachebudget` sets it). The site's
   10,600 pages take some 90 MB less: each is made when asked for, in microseconds, and not kept in memory. The list of
   every series (`/api/series`) takes 67 MB less memory: its 45 MB are kept on disk while the server runs. The first
@@ -261,8 +256,6 @@ The tools an AI assistant uses to read Bitview.
   the next page is read from disk while this one is sent. The answers are the same.
 - A browser that comes while the server starts waits up to two seconds for the site itself, where it got a page that asked
   again every two seconds.
-- A clean stop leaves a file, `last_stop`, in the `plugins` folder: the next start reads it, removes it and logs whether
-  it computed the same values.
 
 ### Fixes
 
