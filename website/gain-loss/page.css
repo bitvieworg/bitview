@@ -40,7 +40,7 @@ button svg { fill: none; }
 .below { display: none; padding: 40px var(--side) 0; }
 [data-drawing] .sheet:not(.waits) ~ .below { display: block; }
 .sheet:not(.waits) .again { display: none; }
-/* Kept while the days are read, so that the picture stays where it is. */ .week:empty { height: 112.3px; background: linear-gradient(var(--far) 40px, var(--near) 0); }
+/* Kept while the days are read, so that the picture stays where it is. */ .week:empty { height: calc(104.3px + max(8px, env(safe-area-inset-bottom))); background: linear-gradient(var(--far) 40px, var(--near) 0); }
 
 section { padding: 0 var(--side); }
 section ~ section { position: relative; padding-top: 84px; }
@@ -85,7 +85,7 @@ h1 { height: 3lh; font-size: clamp(22px, 7vw, 30px); line-height: 1.12; }
 .week { margin: 0 calc(-1 * var(--side)); }
 .week .terrace { --back: var(--far); }
 /* Too small for a dashed line. */ .week .outline { stroke: none; fill: color-mix(in oklab, var(--ink) 55%, var(--far)); }
-.week .plot { padding-bottom: 8px; font-size: 13px; }
+/* The days' names are the screen's lowest words: clear of a phone's home line. */ .week .plot { padding-bottom: max(8px, env(safe-area-inset-bottom)); font-size: 13px; }
 .week button.plot > span { padding-inline: 4px; }
 /* On a phone the month beside "Usual" reads as one with it: it takes some of the room the next day's short name leaves. */ @media (width < 440px) { .week [data-first] > span { margin-right: -14px; } }
 
