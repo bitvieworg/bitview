@@ -274,7 +274,12 @@ impl Client {
     pub fn get_block(&self, hash: &BlockHash) -> Result<bitcoin::Block> {
         let hash: &BitcoinBlockHash = hash.into();
         let hex: String = self.0.call_with_retry("getblock", &(hash, 0))?;
-        Ok(encode::deserialize_hex(&hex)?)
+        let block: bitcoin::Block = encode::deserialize_hex(&hex)?;
+        // (Core sends what its file holds, unread.)
+        if block.block_hash() != *hash {
+            return Err(Error::NotFound(format!("Bitcoin Core's copy of block {hash} is damaged")));
+        }
+        Ok(block)
     }
 
     /// Block `hash`'s transactions and what their inputs spend (`getblock` raw, decoded once).
