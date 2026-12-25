@@ -10,12 +10,12 @@ All notable changes to Bitview will be documented in this file.
 
 In short, since v2026.12.3:
 
-- **If you run Bitview:** the first start works out the data of every address and everything in dollars again, once: about
-  @FIRST_START_MINUTES@ minutes on an Apple M6. Have 50 GB of free disk before you upgrade (December 2026; it grows with
-  the chain); with 90 GB it is quickest, with 50 it takes about @LITTLE_ROOM_MINUTES@ minutes. With less it changes nothing,
-  says how much is missing and waits: make room and it goes on by itself, or start v2026.12.3 again, which still runs on the
-  same data. Until it is ready every request gets 503, and `localhost:3110` says how far it is: a script or a load balancer
-  waits for `/health` to answer 200.
+- **If you run Bitview:** the first start works out the data of every address again, and a few other series named below,
+  once: about @FIRST_START_MINUTES@ minutes on an Apple M6. The price stays as it is. Have 50 GB of free disk before you
+  upgrade (December 2026; it grows with the chain); with 90 GB it is quickest, with 50 it takes about @LITTLE_ROOM_MINUTES@
+  minutes. With less it changes nothing, says how much is missing and waits: make room and it goes on by itself, or start
+  v2026.12.3 again, which still runs on the same data. Until it is ready every request gets 503, and `localhost:3110` says
+  how far it is: a script or a load balancer waits for `/health` to answer 200.
 - **Before bitcoin had a price,** at the blocks up to 74,640 (16 August 2010), the price and what is worked out from it are
   now empty (`null`). It read 0 dollars, or a profit nobody had.
 
@@ -515,9 +515,10 @@ Eternity Wall say so in their first line.
 - **If you upgrade:** a finished index is taken as it is, and the changes to the first sync have nothing computed again. A
   first sync that an older version left unfinished starts again from the first block, unless what it had read ends 72 to 10,000 blocks before
   the chain's end: then it goes on from there.
-- **If you go back to v2026.12.3:** a finished index is taken as it is, and the data of every address and everything in
-  dollars is worked out once more. Have 90 GB of free disk first: v2026.12.3 doesn't look, and with too little it fills the
-  disk, Bitcoin Core's too. A first sync stopped while it was still reading the chain starts again from the first block.
+- **If you go back to v2026.12.3:** a finished index is taken as it is, and the data of every address and the other series
+  this release worked out again are worked out once more. Have 90 GB of free disk first: v2026.12.3 doesn't look, and with
+  too little it fills the disk, Bitcoin Core's too. A first sync stopped while it was still reading the chain starts again
+  from the first block.
 
 ### Fixes
 
