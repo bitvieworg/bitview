@@ -24,7 +24,7 @@ const worth = (/** @type {number} */ v) => v >= 1 ? dollars(v) : v < .015 ? "a c
 export function eras(made) { const out = []; for (let k = 0, size = 105e5; made > 1e-6 && k < 5; k++, size /= 2) { out.push(k === 4 ? made : Math.min(size, made)); made -= size; } return out; }
 
 /** Each piece of a day, from the floor up: how much, its share as it is written, and its height, from 0 to 1. A picture of its own has its own pieces.
- * @param {Cut} cut @param {Edges} edges @returns {{ value: number, share: string, high: number, name?: string, part?: { value: number, n: number, share: string } }[]} */
+ * @param {Cut} cut @param {Edges} edges @returns {{ value: number, n?: number, share: string, high: number, name?: string, part?: { value: number, n: number, share: string } }[]} */
 export function parts(cut, edges) {
   const row = edges[cut.table] ?? cut.bands.map(() => 0), whole = row[row.length - 1];
   if (cut.form === "rows") { // (Each row is a piece of all; `part` is what is colored of it.)
@@ -33,7 +33,7 @@ export function parts(cut, edges) {
   }
   if (cut.form === "costs") return cut.parts.map(({ end }, j) => { const from = j ? cut.parts[j - 1].end : 0, low = about(row[Math.round(from * 20)]), high = about(row[Math.round(end * 20)]), share = percent(end - from, 1); return { value: edges.all[0] * (end - from), share, high: end, name: !j ? `Under ${high}` : end === 1 ? `Over ${low}` : low === high ? low : `${low}–${low[0] === "$" ? high.slice(1) : high}` }; });
   const values = cut.form === "halves" ? [...eras(row[0]), whole - row[0]] : cut.parts.map((p, j) => Math.max(0, row[p.end] - (j ? row[cut.parts[j - 1].end] : 0))).map((v) => v < whole * 1e-9 ? 0 : v), n = shares(values, whole); let to = 0;
-  return values.map((value, j) => ({ value, share: percent(value, whole, n[j]), high: whole ? (to += value) / whole : 0, ...(cut.form === "halves" ? { name: (j === values.length - 1 ? cut.parts[cut.parts.length - 1] : cut.parts[j]).name } : {}) }));
+  return values.map((value, j) => ({ value, n: n[j], share: percent(value, whole, n[j]), high: whole ? (to += value) / whole : 0, ...(cut.form === "halves" ? { name: (j === values.length - 1 ? cut.parts[cut.parts.length - 1] : cut.parts[j]).name } : {}) }));
 }
 /** What a cut's headline speaks of: its lowest pieces together, or the one named, and their true share. (On the slab the pieces are rounded to add up to a hundred, so there it can be a percent off.) @param {Cut} cut @param {Edges} edges @param {number} [piece] */
 function finding(cut, edges, piece) {
