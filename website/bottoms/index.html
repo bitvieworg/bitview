@@ -857,7 +857,7 @@
       :root {
         color-scheme: light dark;
         --sans: Archivo, "Archivo Fallback", -apple-system, system-ui, sans-serif;
-        --gutter: max(20px, env(safe-area-inset-left));
+        --side: 20px;
         --column: 940px;
         --paper: light-dark(#f3f2ee, #0f1113);
         --ink: light-dark(#101114, #f1f0ec);
@@ -1003,9 +1003,9 @@
 
       .shell {
         width: 100%;
-        max-width: calc(var(--column) + 2 * var(--gutter));
+        max-width: calc(var(--column) + var(--left) + var(--right));
         margin-inline: auto;
-        padding-inline: var(--gutter) max(20px, env(safe-area-inset-right));
+        padding-inline: var(--left) var(--right);
       }
 
       /* A number that scores: narrow and heavy, as on a results board. */
@@ -1067,7 +1067,7 @@
         /* (The band across its top: the bar's, and beside it the board's heads.) */
         --band: 48px;
         --under: 168px;
-        --side: 0px;
+        --beside: 0px;
         /* What scrolls with the page keeps its place when Safari's bar goes or comes: on the open Duo the top inset changes
            with it. From the home screen it's constant, and the clock needs its room. */
         --clock: 0px;
@@ -1078,19 +1078,19 @@
 
         @media (width >= 900px) {
           --under: 0px;
-          --side: 400px;
+          --beside: 400px;
         }
       }
 
       .bar {
         position: absolute;
-        inset: 0 var(--side) auto 0;
+        inset: 0 var(--beside) auto 0;
         z-index: 2;
         display: flex;
         align-items: center;
         justify-content: space-between;
         height: calc(var(--band) + var(--clock));
-        padding: var(--clock) max(12px, env(safe-area-inset-right)) 0 var(--gutter);
+        padding: var(--clock) max(12px, env(safe-area-inset-right)) 0 var(--left);
         color: var(--ink);
         pointer-events: none;
       }
@@ -1173,8 +1173,8 @@
       .title {
         position: absolute;
         top: calc(var(--band) + 2px + var(--clock));
-        left: var(--gutter);
-        right: calc(var(--side) + var(--gutter));
+        left: var(--left);
+        right: calc(var(--beside) + var(--right));
         z-index: 1;
         color: var(--ink);
         pointer-events: none;
@@ -1318,7 +1318,8 @@
 
       .chart {
         position: absolute;
-        inset: 0 var(--side) var(--under) 0;
+        /* (Its prices stand at its right edge: clear of what the screen has there.) */
+        inset: 0 max(var(--beside), env(safe-area-inset-right)) var(--under) 0;
 
         &:focus-visible {
           outline-offset: -4px;
@@ -1333,7 +1334,7 @@
         display: flex;
         flex-direction: column;
         height: var(--under);
-        padding: 12px max(20px, env(safe-area-inset-right)) 0 var(--gutter);
+        padding: 12px var(--right) 0 var(--left);
         color-scheme: dark;
         background: var(--board);
         color: var(--ink);
@@ -1453,7 +1454,7 @@
 
         @media (width >= 900px) {
           inset: 0 0 0 auto;
-          width: var(--side);
+          width: var(--beside);
           height: auto;
           padding: var(--clock) max(28px, env(safe-area-inset-right)) 0 28px;
 
@@ -1512,7 +1513,7 @@
 
       .failed {
         position: absolute;
-        inset: 40% calc(var(--side) + var(--gutter)) auto var(--gutter);
+        inset: 40% calc(var(--beside) + var(--right)) auto var(--left);
         z-index: 3;
         width: fit-content;
         padding: 8px 12px;
@@ -2204,9 +2205,6 @@
         }
       }
 
-      .bitview-word {
-        --side: var(--gutter);
-      }
 
       footer {
         /* (The word's margin stays inside the dark board.) */

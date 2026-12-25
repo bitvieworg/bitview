@@ -389,7 +389,7 @@
         --loss: #d23a30;
         --miner: #f7931a;
         --mono: Lilex, "Lilex Fallback", ui-monospace, monospace;
-        --gutter: 40px;
+        --side: 40px;
         color-scheme: light;
       }
       @media (prefers-color-scheme: dark) {
@@ -513,7 +513,7 @@
         align-items: center;
         gap: 20px;
         height: 60px;
-        padding: 0 max(var(--gutter), env(safe-area-inset-right)) 0 max(var(--gutter), env(safe-area-inset-left));
+        padding: 0 var(--right) 0 var(--left);
         background: var(--bg);
         border-bottom: 1px solid var(--hair);
         box-shadow: 0 calc(-1 * env(safe-area-inset-top)) var(--bg);
@@ -643,10 +643,7 @@
         display: flow-root;
         max-width: 1440px;
         margin: 0 auto;
-        padding: 0 var(--gutter);
-      }
-      .bitview-word {
-        --side: var(--gutter);
+        padding: 0 var(--right) 0 var(--left);
       }
       /* A confirmed transaction answers before its lists are in: no word under the answer alone, which they would push away. */
       .page:has(> .sketch) ~ .bitview-word {
@@ -1723,7 +1720,7 @@
       }
       @media (width < 720px) {
         :root {
-          --gutter: 18px;
+          --side: 18px;
         }
         .bar {
           grid-template-columns: auto minmax(0, 1fr) auto;
@@ -1778,10 +1775,10 @@
           margin-top: 56px;
         }
         .chain {
-          margin: 12px calc(-1 * var(--gutter)) 0;
+          margin: 12px calc(-1 * var(--right)) 0 calc(-1 * var(--left));
           ol {
             justify-content: flex-start;
-            padding-inline: var(--gutter);
+            padding-inline: var(--left) var(--right);
           }
         }
         .lower {

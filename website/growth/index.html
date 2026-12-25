@@ -354,7 +354,7 @@
         --band: light-dark(rgb(33 96 224 / 0.1), rgb(111 180 255 / 0.13));
         --sans: Inter, "Inter Fallback", system-ui, sans-serif;
         --face: Fraunces, "Fraunces Fallback", ui-serif, serif;
-        --gutter: max(16px, env(safe-area-inset-left));
+        --side: 16px;
       }
       * {
         box-sizing: border-box;
@@ -389,7 +389,7 @@
         position: absolute;
         z-index: 2;
         top: 0;
-        left: var(--gutter);
+        left: var(--left);
         display: flex;
         align-items: center;
         height: 48px;
@@ -416,6 +416,8 @@
       }
       .chart {
         position: relative;
+        /* (Its words stand at its right edge: clear of what the screen has there.) */
+        margin-right: env(safe-area-inset-right);
         touch-action: pan-y;
         /* (A held finger reads the chart: with nothing to select, iOS opens no magnifier over it.) */
         -webkit-user-select: none;
@@ -454,7 +456,7 @@
       .head {
         position: absolute;
         z-index: 1;
-        left: var(--gutter);
+        left: var(--left);
         top: 60px;
         width: max-content;
       }
@@ -473,7 +475,7 @@
       /* (What the floor is, and the key: a phone's width, as the chart's; beside the chart, as wide as the headline,
          wrapping under it: the headline's box takes its own width, never theirs.) */
       :is(.what, .key) {
-        width: calc(100vw - 2 * var(--gutter));
+        width: calc(100vw - var(--left) - var(--right));
         min-width: 100%;
         /* (A phone on its side has its chart beside the headline too.) */
         @media (orientation: landscape) and (max-height: 500px) { width: 0; }
@@ -540,7 +542,7 @@
       .say,
       .cap,
       .more {
-        margin-inline: var(--gutter);
+        margin-inline: var(--left) var(--right);
       }
       .label {
         margin-top: 28px;
@@ -556,6 +558,7 @@
       /* (The label and a two-line sentence take 128px: the figure ends at the foot of the screen.) */
       .figure {
         order: 2;
+        margin-left: env(safe-area-inset-left);
         height: calc(100svh - 128px);
         min-height: 340px;
       }
@@ -574,10 +577,10 @@
       .small {
         height: 240px;
         max-width: 720px;
-        margin: 8px 0 4px;
+        margin: 8px env(safe-area-inset-right) 4px env(safe-area-inset-left);
       }
       .table {
-        margin: 16px var(--gutter);
+        margin: 16px var(--right) 16px var(--left);
         max-width: 36em;
         overflow-x: auto;
       }
@@ -628,11 +631,8 @@
         font-weight: 450;
         line-height: 1.5;
       }
-      .bitview-word {
-        --side: var(--gutter);
-      }
       footer {
-        margin: 40px var(--gutter) 0;
+        margin: 40px var(--right) 0 var(--left);
         max-width: 36em;
         font-size: 13px;
         font-weight: 450;
@@ -641,7 +641,7 @@
       }
       @media (min-width: 900px) {
         :root {
-          --gutter: 40px;
+          --side: 40px;
         }
         .head {
           top: 84px;

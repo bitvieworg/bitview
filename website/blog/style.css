@@ -10,7 +10,7 @@
   color-scheme: light dark;
   --head: Fraunces, "Fraunces Fallback", Georgia, serif;
   --serif: Literata, "Literata Fallback", Georgia, serif;
-  --gutter: max(20px, env(safe-area-inset-left));
+  --side: 20px;
   --thin: 0;
   --paper: light-dark(#ffffff, #0d0e11);
   --ink: light-dark(#111216, #f2f0ec);
@@ -41,7 +41,7 @@ p, li { text-wrap: pretty; }
 figure, ul { margin: 0; padding: 0; }
 ul { list-style: none; }
 img { display: block; max-width: 100%; height: auto; }
-.page { max-width: calc(var(--measure) + 2 * var(--gutter)); margin: 0 auto; padding: 0 var(--gutter); }
+.page { max-width: calc(var(--measure) + var(--left) + var(--right)); margin: 0 auto; padding: 0 var(--right) 0 var(--left); }
 
 /* The brand link home, as on every page, then the blog's name. */
 header { display: flex; align-items: center; padding: 10px 0; font: 600 16px/1 var(--serif); }
@@ -49,7 +49,6 @@ header a { display: inline-flex; align-items: center; gap: 8px; min-height: 44px
 header img { width: 22px; height: 22px; }
 header .blog { padding: 0 6px; color: var(--soft); font-weight: 500; }
 header .blog::before { content: "·"; margin-left: 2px; }
-.bitview-word { --side: var(--gutter); }
 footer { margin-top: 64px; padding: 24px 0 0; border-top: 1px solid var(--rule); font-size: 15px; color: var(--soft); }
 footer p { margin: 0; }
 footer a { position: relative; color: var(--ink); text-underline-offset: 3px; }
@@ -65,9 +64,9 @@ footer .follow button { min-height: 44px; padding: 0 16px; border: 1px solid var
 
 /* A chart's box. */
 .plot { position: relative; height: 230px; }
-.plot.failed { display: grid; place-items: center; padding: 0 var(--gutter); border: 1px dashed var(--rule); font-size: 15px; color: var(--soft); text-align: center; }
-/* Where the column fills the screen (a phone), a chart runs to its right edge, where its value axis sits. */
-@media (width < 670px) { .page .plot { margin-right: calc(env(safe-area-inset-right) - var(--gutter)); } }
+.plot.failed { display: grid; place-items: center; padding: 0 var(--side); border: 1px dashed var(--rule); font-size: 15px; color: var(--soft); text-align: center; }
+/* Where the column fills the screen (a phone), a chart runs to its right edge, where its value axis sits, or to what the screen has there. */
+@media (width < 670px) { .page .plot { margin-right: calc(env(safe-area-inset-right) - var(--right)); } }
 
 /* A number tied to its chart (blog.js sets --c to its line's colour): underlined in it, a fingertip's reach, lit while
    shown, over an index entry's link that reaches across it. A button by role only: its text stays the sentence's, so it

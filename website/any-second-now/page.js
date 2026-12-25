@@ -15,7 +15,7 @@ const posed = ["card", "picture"].some((mark) => mark in document.documentElemen
 const LOOK = 10_000, LOST = 60_000, SAID = 9_000, CHECK = 10; // how often it asks for a new block, and for how long in vain before it says so; how long it speaks of a block that came; minutes of waiting after which it asks whether the server itself is behind
 const at = (/** @type {number} */ ms) => hours(local(ms));
 
-let renew = () => {}; // the parts below, after each reading
+let renew = () => {}; // the parts below, after each reading once the year is in
 let arrived = { minutes: 0, until: 0 }; // the wait that a block just ended, and how long the page speaks of it
 /** @type {AudioContext | undefined} */ let sound;
 let bell = false, due = false, set = 0, payment = "", stopped = ""; // whether it rings when the block comes; whether that has come and only the sound is missing; when it was set, ms; the ID of the payment it waits for, "" for any block; why it went off by itself
@@ -38,12 +38,12 @@ const RARE = 9; // so few in a year aren't an everyday wait any more
 /** The first screen's words: small, big, and what follows. The wait decides which comes first: the joke, or for whoever has waited long, whether something is wrong. That nothing is, is said only while Bitview itself hears of new blocks. @returns {[string, string, string]} */
 function words() {
   const w = Math.floor(clock.waited()), always = /** @type {const} */ (["However long you’ve waited for a Bitcoin block, it’s", TEN]), average = "However long it’s been, the next block takes 10 more minutes on average.";
-  if (Date.now() < arrived.until) return [after(), "is here", `${arrived.minutes >= LONG ? "It wasn’t stuck. " : ""}${arrived.minutes > 45 ? `Waits this long ${often(arrived.minutes)}.` : "The next one is 10 minutes away, on average."}`];
+  if (Date.now() < arrived.until) return [after(), "is here", `${arrived.minutes >= LONG ? "It wasn’t stuck. " : ""}${arrived.minutes > 45 && waits.count() ? `Waits this long ${often(arrived.minutes)}.` : "The next one is 10 minutes away, on average."}`];
   if (gone) return [...always, `on average. ${failed ? `No connection since ${at(answered)}, so a block may have come${bell ? ", and it can’t ring" : ""}.` : "Looking for the latest block."}`];
   if (!known) return [...always, `on average. ${Date.now() - answered > LOOK ? "The last block can’t be read yet. Trying again." : ANY}`];
   if (unsure) return [`Bitview’s last block is ${minutes(w)} old. Is there a newer one?`, "Bitview can’t tell", `${unsure.since ? `It has heard nothing from its Bitcoin node since ${at(unsure.since)}` : "It is still catching up"}${bell ? ", so the bell may come late" : ", so this timer may be wrong"}.`];
   const rings = bell ? `It rings once when ${payment ? "your payment is in a block" : "it comes"}, if this page stays open and the sound on.` : stopped;
-  if (w < LONG) return [...always, `on average. ${rings || ANY}`];
+  if (w < LONG || !waits.count()) return [...always, `on average. ${rings || ANY}`]; // (whether a long one is rare, only the year tells: until it's in, what stands there from the start is true too)
   const n = waits.reached(w), lead = `${minutes(w)} without a Bitcoin block?`;
   if (clock.waited() > waits.record()) return [lead, "Is it stuck?", rings || `Bitcoin hasn’t been without a block for this long since ${year(clock.waited())}.`];
   return [lead, n >= RARE ? "It isn’t stuck" : "That’s rare", rings || (n ? `Waits this long ${often(w)}. ${average}` : `It’s the longest wait since ${dated(waits.lastAs(clock.waited()).at, true)}. ${average}`)];
@@ -62,7 +62,7 @@ function put(/** @type {string} */ id, /** @type {string} */ words) { if (said.g
 function say() {
   clock.doubt(!!unsure); const [lead, big, so] = words(); put("lead", lead); put("big", big); put("so", so);
   put("ring", bell ? "Don’t ring" : Date.now() < arrived.until ? "Ring next time" : "Ring when it comes"); $("ring").hidden = !sounds.audible || (!bell && (!known || gone || !!unsure)); // (no promise that can't be kept)
-  if (known && !gone && said.get("key") !== key()) { put("key", key()); fan(waits.ahead(clock.waited())); }
+  if (waits.count() && !gone && said.get("key") !== key()) { put("key", key()); fan(waits.ahead(clock.waited())); }
   clock.name(known && !gone && !unsure ? `A timer, a ray of light for each minute. The last block came ${minutes(Math.floor(clock.waited()))} ago, and the next takes about 10 more, as always.` : "A timer. About 10 more minutes, as always.");
 }
 
@@ -114,16 +114,26 @@ async function look() {
       const seen = live && came && !first && waits.now() - waits.last() < 3 * SLACK, waited = clock.block(seen ? clock.time() : posed ? clock.time() - POSED * 60_000 : waits.last(), seen ? "seen" : first && !opened ? "opening" : undefined);
       if (seen) come(waited);
       if (came) { stopped = ""; due ||= bell && !payment && waits.last() > set - SLACK; toll(); }
-      if (first) { document.body.classList.add("known"); renew = fill(); requestAnimationFrame(built); }
+      document.body.classList.add("known");
     }
+    if (!waits.count()) recall();
     answered = Date.now(); away = false; renew();
     failed = false; unsure = clock.waited() < CHECK ? undefined : await waits.behind().catch(() => ({}));
     if (bell && payment && !due) await land(payment).catch(console.warn); // (last, as it may wait 3 s: the page hidden meanwhile stays `away`, and a payment that can't be read doesn't make the blocks look lost)
   } catch (error) {
-    console.warn(error); failed = true; lapse(); document.body.classList.toggle("lost", !known);
+    console.warn(error); failed = true; lapse(); if (!known) lost();
   }
-  say(); if (!known) built();
+  say();
 }
+let recalling = false;
+/** Reads the past year, for the parts below, while the timer runs already; after a failure again with the next look. */
+async function recall() {
+  if (recalling) return; recalling = true;
+  try { await waits.year(); } catch (error) { console.warn(error); return lost(); } finally { recalling = false; }
+  document.body.classList.remove("lost"); renew = fill(); say(); requestAnimationFrame(built);
+}
+/** The parts below can't tell anything yet, and say so. */
+function lost() { document.body.classList.add("lost"); built(); }
 const built = () => document.documentElement.removeAttribute("data-drawing");
 /** After a minute without an answer, a sleep included, nothing is known of the last block any more. */
 function lapse() { if (known && !gone && Date.now() - answered > LOST) { gone = true; clock.dark(); } }

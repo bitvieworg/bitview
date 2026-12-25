@@ -19,7 +19,7 @@
   --rule: light-dark(#17141f24, #f1eff626);
   --serif: Literata, "Literata Fallback", Georgia, serif;
   --sans: -apple-system, system-ui, "Segoe UI", Roboto, "Helvetica Neue", sans-serif;
-  --edge: max(1.25rem, env(safe-area-inset-left), env(safe-area-inset-right));
+  --side: 1.25rem;
   --row: 0.8rem;
 }
 
@@ -81,7 +81,7 @@ header {
 }
 
 .left {
-  padding: 0 var(--edge) 1.1rem;
+  padding: 0 var(--right) 1.1rem var(--left);
 }
 
 .bar {
@@ -155,7 +155,7 @@ h1 {
 }
 
 .right {
-  padding: 0 var(--edge);
+  padding: 0 var(--right) 0 var(--left);
 }
 
 .law {
@@ -210,7 +210,7 @@ h1 {
   button {
     display: grid;
     align-content: start;
-    padding: 0.7rem 1rem 0.75rem var(--edge);
+    padding: 0.7rem 1rem 0.75rem var(--left);
     border: 0;
     border-radius: 0;
     background: var(--ground);
@@ -220,7 +220,7 @@ h1 {
     text-align: left;
 
     + button {
-      padding: 0.7rem var(--edge) 0.75rem 1rem;
+      padding: 0.7rem var(--right) 0.75rem 1rem;
       background: var(--law);
     }
   }
@@ -244,7 +244,7 @@ h1 {
 body > svg.bitview-word {
   width: 100%;
   margin: 0;
-  padding: 3rem var(--edge) calc(1rem + env(safe-area-inset-bottom));
+  padding: 3rem var(--right) calc(1rem + env(safe-area-inset-bottom)) var(--left);
   background: var(--ground);
 }
 
@@ -272,7 +272,7 @@ h2 {
 summary {
   position: relative;
   display: block;
-  padding: var(--row) calc(var(--edge) + 1.6rem) var(--row) var(--edge);
+  padding: var(--row) calc(var(--right) + 1.6rem) var(--row) var(--left);
   font: 400 1.0625rem/1.4 var(--serif);
   text-wrap: pretty;
   cursor: pointer;
@@ -285,7 +285,7 @@ summary {
   &::after {
     content: "";
     position: absolute;
-    right: calc(var(--edge) + 0.1rem);
+    right: calc(var(--right) + 0.1rem);
     bottom: 1.45rem;
     width: 0.5rem;
     height: 0.5rem;
@@ -316,7 +316,7 @@ summary {
 }
 
 .exact, .pair > div {
-  padding: var(--row) var(--edge);
+  padding: var(--row) var(--right) var(--row) var(--left);
   background: var(--law);
   color: var(--law-ink);
   font-size: 0.9375rem;
@@ -420,7 +420,7 @@ summary > .n::before, .exact > .n::before {
 
 .changes {
   h2, h3 {
-    padding: 1.5rem var(--edge) 0;
+    padding: 1.5rem var(--right) 0 var(--left);
   }
 
   h3 {
@@ -435,7 +435,7 @@ summary > .n::before, .exact > .n::before {
   }
 
   > p {
-    padding: 0.2rem var(--edge) 0.6rem;
+    padding: 0.2rem var(--right) 0.6rem var(--left);
     color: var(--soft);
     font-size: 0.9375rem;
   }
@@ -523,9 +523,9 @@ ins {
    least blank beside a clause. */
 @media (min-width: 40em) {
   :root {
-    --edge: max(1.25rem, env(safe-area-inset-left), env(safe-area-inset-right), 50vw - 38rem);
+    --side: max(1.25rem, 50vw - 38rem);
     --gap: clamp(1rem, 2.2vw, 2rem);
-    --spine: calc(var(--edge) + 0.48 * (100vw - 2 * var(--edge)));
+    --spine: calc(var(--left) + 0.48 * (100vw - var(--left) - var(--right)));
   }
 
   body {
@@ -600,7 +600,7 @@ ins {
 
   .pair > :first-child {
     padding-right: var(--gap);
-    padding-left: var(--edge);
+    padding-left: var(--left);
   }
 
   /* (The book ends with its last clause: what changed is one sheet across both pages.) */
@@ -608,7 +608,7 @@ ins {
     background: var(--ground);
 
     summary {
-      max-width: calc(58rem + var(--edge));
+      max-width: calc(58rem + var(--left));
     }
   }
 }

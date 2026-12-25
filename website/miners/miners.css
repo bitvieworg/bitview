@@ -13,7 +13,7 @@
   --shared: light-dark(#cf4a0c, #ef6a1d);
   --rest: light-dark(#a39b8f, #5d564d);
   --warn: #f2c94c;
-  --gutter: 16px;
+  --side: 16px;
   --ease-out: cubic-bezier(0.23, 1, 0.32, 1);
   --display: "Bricolage Grotesque", "Bricolage Grotesque Fallback", Inter, "Inter Fallback", sans-serif;
   --display-weight: 800;
@@ -21,8 +21,11 @@
   --mono: "IBM Plex Mono", "IBM Plex Mono Fallback", ui-monospace, Menlo, monospace;
   --ui: Inter, "Inter Fallback", system-ui, sans-serif;
   @media (width >= 700px) {
-    --gutter: 40px;
+    --side: 40px;
   }
+}
+.bitview-word {
+  --side: 16px;
 }
 @font-face {
   font-family: "Bricolage Grotesque";
@@ -61,9 +64,9 @@ a {
 .bar,
 main,
 #page-info {
-  max-width: calc(1240px + 2 * var(--gutter));
+  max-width: calc(1240px + var(--left) + var(--right));
   margin: 0 auto;
-  padding: 0 max(var(--gutter), env(safe-area-inset-right)) 0 max(var(--gutter), env(safe-area-inset-left));
+  padding: 0 var(--right) 0 var(--left);
 }
 /* (Empty until its first numbers come, it still keeps the closing word's margin below it: through an empty box that moves the whole page down.) */
 #app {

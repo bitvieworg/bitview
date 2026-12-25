@@ -139,7 +139,7 @@
         --gain: light-dark(#066b33, #6ef096);
         --loss: light-dark(#b12420, #ff7466);
         --mono: Lilex, "Lilex Fallback", ui-monospace, "SF Mono", Menlo, monospace;
-        --gutter: max(20px, env(safe-area-inset-left));
+        --side: 20px;
       }
 
       /* Increase Contrast: greys toward the ink, mixed in OKLab and written out so the canvases read plain colours. */
@@ -198,8 +198,8 @@
       }
 
       .shell {
-        width: min(100% - 2 * var(--gutter), 1120px);
-        margin-inline: auto;
+        width: min(100% - var(--left) - var(--right), 1120px);
+        margin-inline: max(var(--left), 50% - 560px) auto;
       }
 
       .stage {
@@ -1155,9 +1155,6 @@
         white-space: nowrap;
       }
 
-      .bitview-word {
-        --side: var(--gutter);
-      }
 
       footer {
         margin-top: clamp(64px, 12vh, 120px);
@@ -1238,7 +1235,7 @@
       [data-card] {
         --card: own;
         --card-dated: yes;
-        --gutter: 64px;
+        --side: 64px;
         /* (The live dot off: a card is the day its mark says, not live.) */
         .bar, .foot, .eyebrow > i { display: none; }
         .hero { padding-top: 32px; }

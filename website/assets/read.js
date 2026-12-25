@@ -1,6 +1,9 @@
 // @ts-check
 // How a page reads Bitview's server: a limit on the server's silence, never on the whole answer, a failure in words a visitor reads, a Try again.
 
+/** What the page's head asked for already, by address, each taken once. (A preload link's answer isn't used by Safari 27: it asks again.) @type {Record<string, Promise<Response>>} */
+const asked = /** @type {any} */ (globalThis).asked ?? {};
+
 /**
  * fetch, given up once nothing has arrived for `limit`: the wait starts again at each piece of the body, so a slow link's
  * answer is never cut off and a stalled one still ends. A caller's signal ends either part.
@@ -26,7 +29,9 @@ export async function answered(url, { signal, limit = 30_000, ...init } = {}) {
       clearTimeout(timer);
     }
   };
-  const response = await within(fetch(url, { ...init, signal: joined }));
+  const early = asked[url];
+  delete asked[url];
+  const response = await within(early ?? fetch(url, { ...init, signal: joined }));
   // (The browser's own Response, its readers waiting piece by piece: wrapped in a new one, Chromium would put "Failed to
   // fetch" in place of these words.)
   for (const kind of /** @type {const} */ (["json", "text", "arrayBuffer", "blob"])) response[kind] = async () => {

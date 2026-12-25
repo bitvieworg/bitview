@@ -11,7 +11,7 @@
   /* The ground: a row further back, and the nearest one. */
   --far: light-dark(#f1e9dd, #2f2620);
   --near: light-dark(#e6dac9, #1f1915);
-  --side: max(20px, env(safe-area-inset-left), env(safe-area-inset-right));
+  --side: 20px;
   --bar: 56px;
   font: 400 17px/1.45 Futura, Jost, "Jost Fallback", system-ui, sans-serif;
   background: var(--ground);
@@ -29,7 +29,7 @@ h1, h2 { font-weight: 500; text-wrap: balance; letter-spacing: -0.01em; }
 button:active { opacity: 0.55; }
 button svg { fill: none; }
 .bitview-word { --side: 20px; }
-.bar { height: var(--bar); padding: 0 var(--side); display: flex; align-items: center; }
+.bar { height: var(--bar); padding: 0 var(--right) 0 var(--left); display: flex; align-items: center; }
 .brand { min-height: 44px; display: flex; align-items: center; gap: 8px; color: inherit; text-decoration: none; font: 600 17px system-ui, sans-serif; }
 .brand img { width: 24px; height: 24px; }
 
@@ -37,12 +37,12 @@ button svg { fill: none; }
 [data-drawing] section ~ section { display: none; }
 .waits :is(.pick, .view > *) { visibility: hidden; }
 /* The first screen stands before the days since 2010 are there: what is said of them until then stands where they will. */
-.below { display: none; padding: 40px var(--side) 0; }
+.below { display: none; padding: 40px var(--right) 0 var(--left); }
 [data-drawing] .sheet:not(.waits) ~ .below { display: block; }
 .sheet:not(.waits) .again { display: none; }
 /* Kept while the days are read, so that the picture stays where it is. */ .week:empty { height: calc(104.3px + max(8px, env(safe-area-inset-bottom))); background: linear-gradient(var(--far) 40px, var(--near) 0); }
 
-section { padding: 0 var(--side); }
+section { padding: 0 var(--right) 0 var(--left); }
 section ~ section { position: relative; padding-top: 84px; }
 h2 { font-size: 30px; line-height: 1.12; }
 .said { max-width: 640px; }
@@ -53,8 +53,8 @@ h2 { font-size: 30px; line-height: 1.12; }
 .rest:empty { display: none; }
 
 /* The land. Its ground reaches from edge to edge of the screen, its hills and their names from edge to edge of the words. Each row of it stands on its own line, in front of the row behind; the first has the sky behind it, and under the last the ground runs out. */
-.picture { margin: 24px calc(-1 * var(--side)) 0; }
-.terrace { display: flex; padding: var(--sky, 0) var(--side) 0; background: linear-gradient(var(--back) var(--line), var(--front) 0); --front: color-mix(in oklab, var(--near) calc(var(--at, 1) * 100%), var(--far)); --back: color-mix(in oklab, var(--near) calc(var(--behind) * 100%), var(--far)); }
+.picture { margin: 24px calc(-1 * var(--right)) 0 calc(-1 * var(--left)); }
+.terrace { display: flex; padding: var(--sky, 0) var(--right) 0 var(--left); background: linear-gradient(var(--back) var(--line), var(--front) 0); --front: color-mix(in oklab, var(--near) calc(var(--at, 1) * 100%), var(--far)); --back: color-mix(in oklab, var(--near) calc(var(--behind) * 100%), var(--far)); }
 .terrace:first-child { --back: transparent; }
 /* What is told next stands on it. */ .land::after { content: ""; display: block; height: 120px; margin-bottom: -120px; background: linear-gradient(var(--near), transparent); }
 .plot { flex: 2 1 auto; display: grid; grid-template-columns: minmax(0, 1fr); align-content: start; /* A name wider than its place begins with it. */ justify-items: safe center; padding-bottom: 12px; font-size: 14px; line-height: 1.25; text-align: center; }
@@ -73,7 +73,7 @@ button.plot[aria-current="date"] > span { background: var(--ink); color: var(--g
 h1 { height: 3lh; font-size: clamp(22px, 7vw, 30px); line-height: 1.12; }
 .scene { display: flex; flex-direction: column; min-height: max(420px, 100svh - var(--bar) - 44px); }
 .told { margin: 10px 0 0; }
-.view { flex: 1; position: relative; margin: 0 calc(-1 * var(--side)); padding: 0 var(--side); z-index: 1; pointer-events: none; background: linear-gradient(transparent var(--line, 50%), var(--far) 0); }
+.view { flex: 1; position: relative; margin: 0 calc(-1 * var(--right)) 0 calc(-1 * var(--left)); padding: 0 var(--right) 0 var(--left); z-index: 1; pointer-events: none; background: linear-gradient(transparent var(--line, 50%), var(--far) 0); }
 .view svg { position: absolute; inset: 0; width: 100%; height: 100%; overflow: visible; }
 .view p { position: absolute; translate: -50%; width: max-content; max-width: 100%; text-align: center; padding: 8px 0 9px; font-size: clamp(22px, 7.6vw, 31px); font-weight: 500; line-height: 1; letter-spacing: -0.01em; }
 /* An ordinary day: a line over the day's own color, or around it on the ground. */
@@ -81,8 +81,8 @@ h1 { height: 3lh; font-size: clamp(22px, 7vw, 30px); line-height: 1.12; }
 .loss + .outline { stroke: #fff; }
 .outline.wider { stroke: var(--ink); }
 .view small { display: block; margin-top: 7px; font-size: 15px; font-weight: 400; letter-spacing: 0; color: var(--ink); }
-.view .size { left: 50%; bottom: 0; padding: 6px 12px 0; font-size: 15px; font-weight: 400; line-height: 1.35; letter-spacing: 0; text-wrap: balance; }
-.week { margin: 0 calc(-1 * var(--side)); }
+.view .size { left: calc(50% + (var(--left) - var(--right)) / 2); max-width: calc(100% - env(safe-area-inset-left) - env(safe-area-inset-right)); bottom: 0; padding: 6px 12px 0; font-size: 15px; font-weight: 400; line-height: 1.35; letter-spacing: 0; text-wrap: balance; }
+.week { margin: 0 calc(-1 * var(--right)) 0 calc(-1 * var(--left)); }
 .week .terrace { --back: var(--far); }
 /* Too small for a dashed line. */ .week .outline { stroke: none; fill: color-mix(in oklab, var(--ink) 55%, var(--far)); }
 /* The days' names are the screen's lowest words: clear of a phone's home line. */ .week .plot { padding-bottom: max(8px, env(safe-area-inset-bottom)); font-size: 13px; }
@@ -110,7 +110,7 @@ h1 { height: 3lh; font-size: clamp(22px, 7vw, 30px); line-height: 1.12; }
 :is(.months, .days) :is(button, i) { background: linear-gradient(transparent var(--middle), var(--far) 0); }
 
 b { font-weight: 500; }
-.dots { display: block; width: calc(100% - 2 * var(--side)); max-width: 640px; margin: 0 var(--side); overflow: visible; }
+.dots { display: block; width: calc(100% - var(--left) - var(--right)); max-width: 640px; margin: 0 var(--right) 0 var(--left); overflow: visible; }
 #yours label { display: flex; align-items: center; flex-wrap: wrap; gap: 6px 12px; margin-top: 18px; }
 input[type="date"] { min-height: 44px; padding: 0 14px; font: inherit; color: inherit; background: var(--tile); border: 0; border-radius: 10px; }
 #yours .plot b, #days .plot b { font-size: 20px; }
@@ -134,7 +134,7 @@ input[type="date"] { min-height: 44px; padding: 0 14px; font: inherit; color: in
 .lately span { grid-area: 1 / 1; }
 .records .land { grid-area: 1 / 1 / 4; display: grid; grid-template-rows: subgrid; }
 .most:has([value="dollars"]:checked) :is(.lately, .records) > :last-child, .most:has([value="share"]:checked) :is(.lately, .records) > :first-child { visibility: hidden; }
-.records h3 { position: absolute; top: 14px; left: var(--side); font-size: 18px; font-weight: 500; line-height: 1.2; }
+.records h3 { position: absolute; top: 14px; left: var(--left); font-size: 18px; font-weight: 500; line-height: 1.2; }
 .records .plot > span:only-of-type { padding-inline: 2px; font-size: 13px; line-height: 1.25; }
 /* Five beside each other on a phone, large letters too. */ .records .plot b { font-size: clamp(12px, 3.7vw, 17px); }
 fieldset { margin-top: 18px; padding: 0; border: 0; display: flex; flex-wrap: wrap; gap: 8px; }
@@ -184,7 +184,7 @@ fieldset input { position: absolute; inset: 0; opacity: 0; margin: 0; cursor: po
 }
 /* Wide, or a phone on its side: the words beside the picture. */
 @media (width >= 880px) or ((width >= 560px) and (height < 480px)) {
-  :root { --side: max(32px, (100vw - 1240px) / 2, env(safe-area-inset-left), env(safe-area-inset-right)); --words: min(356px, 40vw); }
+  :root { --side: max(32px, (100vw - 1240px) / 2); --words: min(356px, 40vw); }
   .scene { display: grid; grid-template: auto 1fr auto / var(--words) minmax(0, 1fr); min-height: max(340px, 100svh - var(--bar) - 44px); }
   .told { margin-top: 18px; }
   /* As high as the screen, the logo's line too. */
@@ -199,7 +199,7 @@ fieldset input { position: absolute; inset: 0; opacity: 0; margin: 0; cursor: po
   .told { margin-top: 12px; }
   h1 { height: 3lh; font-size: clamp(21px, 3vw, 28px); }
   .view p { padding: 8px 0 9px; font-size: clamp(24px, 3.4vw, 32px); }
-  .view .size { left: var(--side); translate: none; width: var(--words); padding: 0 0 4px; text-align: left; }
+  .view .size { left: var(--left); translate: none; width: var(--words); padding: 0 0 4px; text-align: left; }
 }
 /* Open: the day beside the logo. */
 @media (880px <= width < 1000px) and (height >= 480px) {
