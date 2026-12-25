@@ -45,7 +45,8 @@ impl BlockStats {
 
     /// Vsize-weighted percentile distribution over the members' feerates, as Core's
     /// `getblockstats` weighs them (mempool.space's `feeRange` counts transactions instead): a
-    /// tiny outlier rate only counts for its own vsize fraction.
+    /// tiny outlier rate only counts for its own vsize fraction. Each counts the space it takes, its weight; the size
+    /// adjusted for signature operations only divides its rate.
     fn compute(
         block: impl ExactSizeIterator<Item = (TxIndex, FeeRate)>,
         txs: &[SnapTx],
@@ -61,7 +62,7 @@ impl BlockStats {
             total_fee += t.fee;
             total_weight += t.weight;
             total_size += t.size;
-            rates.push((rate, t.vsize));
+            rates.push((rate, VSize::from(t.weight)));
         }
 
         rates.sort_unstable_by_key(|(r, _)| *r);

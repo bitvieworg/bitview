@@ -276,6 +276,9 @@ The tools an AI assistant uses to read Bitview.
   once.
 - `tip_height` and `blocks_behind`, in `/health` and `/api/server/sync`, count the blocks Bitcoin Core knows of, not only
   those it has checked. Beside a node that was catching up itself they said 0 behind, or far too few.
+- `medianFee` and `feeRange` of a block to come (`/api/v1/fees/mempool-blocks`), and the fees recommended from them,
+  counted a payment with many signature operations as larger than the space it takes: with one of 369 vB counted as 805,
+  a median read 2.102 sat/vB where 2.085 is right.
 - `difficultyChange` in `/api/v1/difficulty-adjustment` read too high until an epoch's last block, by about 0.15 points in
   its first quarter: with a block exactly every ten minutes it said +0.20%, and says +0.05% now, as Bitcoin's rule gives.
 - `/api/tx/{txid}/progress` gave times too soon after a jam: the few cheap payments a miner puts first counted as the
