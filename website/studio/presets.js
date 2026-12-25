@@ -1194,7 +1194,7 @@ export function studioPresets(client, facts, report = (problem) => console.error
       ...flow(mining.rewards.fees, "Fees paid", "Transaction fees"),
       ...perBlockFan(mining.rewards.fees, "Fees per block", "Fees per block", true, btc),
       ...perBlockFan(mining.rewards.fees, "Fees per block, in dollars", "Fees per block, in dollars", true, usd),
-      ...spread(tx.fees.effectiveFeeRate, "Fee rate", "transactions' effective fee rates", "orange"),
+      ...spread(tx.fees.effectiveFeeRate, "Fee rate", "effective fee rates, by block space", "orange"),
       ...(isLeaf(tx.fees.effectiveFeeRate?.median) && blocks.fullness?.avg?._1m ? [chart("Fee rate and fullness", "Transaction fee rates and block fullness", [
         { formula: tx.fees.effectiveFeeRate.p25.name, label: "25th", color: "orange", width: 1, opacity: 0.5 },
         { formula: tx.fees.effectiveFeeRate.median.name, label: "Median fee rate", color: "orange", width: 2 },
