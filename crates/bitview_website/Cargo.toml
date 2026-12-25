@@ -25,6 +25,9 @@ bitview_website_media_1 = { workspace = true }
 bitview_website_media_2 = { workspace = true }
 bitview_website_media_3 = { workspace = true }
 bitview_website_media_4 = { workspace = true }
+bitview_website_media_5 = { workspace = true }
+bitview_website_media_6 = { workspace = true }
+bitview_website_media_7 = { workspace = true }
 flate2 = { workspace = true }
 
 [dev-dependencies]
@@ -33,4 +36,4 @@ tokio = { workspace = true, features = ["macros", "net", "rt-multi-thread"] }
 
 # build.rs alone uses them, which cargo machete doesn't read.
 [package.metadata.cargo-machete]
-ignored = ["bitview_website_media_1", "bitview_website_media_2", "bitview_website_media_3", "bitview_website_media_4"]
+ignored = ["bitview_website_media_1", "bitview_website_media_2", "bitview_website_media_3", "bitview_website_media_4", "bitview_website_media_5", "bitview_website_media_6", "bitview_website_media_7"]

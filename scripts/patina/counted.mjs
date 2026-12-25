@@ -2,19 +2,9 @@
 //   bun scripts/patina/counted.mjs DAY [YEAR...]     e.g. 2026-12-24 2009 2025   (a day, UTC, that is over: all as it stood when it ended)
 // Of the bitcoin mined in each YEAR (with the fees its blocks earned), how much had moved a week later and how much never has (parts.js, MINED); and how much of what moved in
 // the last 1,000 blocks up to its end only went back to an address it came from (index.html, "How it is counted").
-const SERVER = process.env.SERVER ?? "http://127.0.0.1:3110", WEEK = 7 * 86400, BLOCKS = 1000;
-/** @param {string} path @param {number} [tries] @returns {Promise<any>} */
-async function get(path, tries = 5) {
-  try {
-    const r = await fetch(SERVER + path);
-    if (!r.ok) throw new Error(`${path}: ${r.status}`);
-    return r.headers.get("content-type")?.includes("json") ? await r.json() : (await r.text()).trim();
-  } catch (error) {
-    if (!--tries) throw error;
-    await Bun.sleep(300);
-    return get(path, tries);
-  }
-}
+import { get } from "../own-server.mjs";
+
+const WEEK = 7 * 86400, BLOCKS = 1000;
 /** Does `work` for every height, some at a time. @param {number[]} heights @param {(height: number) => Promise<void>} work */
 const each = async (heights, work) => { const left = heights.values(); await Promise.all(Array.from({ length: 24 }, async () => { for (const height of left) await work(height); })); };
 const range = (/** @type {number} */ from, /** @type {number} */ to) => Array.from({ length: Math.max(0, to - from) }, (_, i) => from + i);

@@ -1,0 +1,386 @@
+<!doctype html>
+<!-- Every figure written in stands as December 24, 2026 ended, and is counted by scripts/lost/counted.mjs; page.js puts today's over the ones in a data-n. -->
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <script src="/assets/launch/launch.js" data-app="Lost"></script>
+    <!-- launch -->
+    <link rel="manifest" href="/manifest.webmanifest" />
+    <meta name="apple-mobile-web-app-title" content="Bitview" />
+    <meta name="apple-mobile-web-app-capable" content="yes" />
+    <!-- /launch -->
+    <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
+    <meta name="routes" content="listed" />
+    <!-- page-info-head -->
+    <title>Lost · Bitview</title>
+    <meta name="description" content="2.2 million bitcoin haven’t moved in 15 years: the last 22 cases on a baggage belt that held 78 in 2011. Are they lost?" />
+    <link rel="canonical" href="https://bitview.space/lost/" />
+    <meta property="og:url" content="https://bitview.space/lost/" />
+    <meta property="og:title" content="Lost · Bitview" />
+    <meta property="og:description" content="2.2 million bitcoin haven’t moved in 15 years: the last 22 cases on a baggage belt that held 78 in 2011. Are they lost?" />
+    <!-- /page-info-head -->
+    <meta name="color-scheme" content="light dark" />
+    <meta name="theme-color" media="(prefers-color-scheme: light)" content="#ded8ca" />
+    <meta name="theme-color" media="(prefers-color-scheme: dark)" content="#07090d" />
+    <meta property="og:type" content="website" />
+    <meta property="og:site_name" content="Bitview" />
+    <meta property="og:image" content="https://bitview.space/assets/cards/lost.jpg" />
+    <meta property="og:image:width" content="1200" />
+    <meta property="og:image:height" content="630" />
+    <meta property="og:image:type" content="image/jpeg" />
+    <meta property="og:image:alt" content="A baggage belt in a dark, dusty hall with 22 cases left on it, eleven of them blue and all alike" />
+    <meta name="twitter:card" content="summary_large_image" />
+    <link rel="icon" type="image/svg+xml" href="/assets/favicon/favicon.svg" />
+    <link rel="stylesheet" href="/lost/page.css" />
+    <!-- modules -->
+    <link rel="modulepreload" fetchpriority="low" href="/assets/read.js" />
+    <link rel="modulepreload" fetchpriority="low" href="/modules/bitview-charts/dates.js" />
+    <link rel="modulepreload" fetchpriority="low" href="/modules/bitview-motion/reduced.js" />
+    <!-- /modules -->
+    <style>
+      /* word rules */
+      svg.bitview-word {
+        display: block;
+        width: min(100% - 2 * var(--word-side, 16px), 100vw - 2 * max(env(safe-area-inset-left), env(safe-area-inset-right)));
+        height: auto;
+        margin: 48px auto calc(16px + env(safe-area-inset-bottom));
+        fill: var(--ink, currentColor);
+      }
+      html[data-drawing] .bitview-word {
+        visibility: hidden;
+      }
+      [data-card] .bitview-word {
+        display: none;
+      }
+      /* /word rules */
+      /* fallback fonts */
+      /* Written by home.mjs from scripts/fallback-fonts.json: local faces given each web face's room while it loads, digits their own. */
+      @font-face {
+        font-family: "Sofia Fallback";
+        src: local("TrebuchetMS"), local("Trebuchet MS");
+        font-weight: 500;
+        size-adjust: 90.37%;
+        ascent-override: 99.59%;
+        descent-override: 33.20%;
+        line-gap-override: 0.00%;
+      }
+      @font-face {
+        font-family: "Sofia Fallback";
+        src: local("TrebuchetMS"), local("Trebuchet MS");
+        font-weight: 500;
+        unicode-range: U+7C;
+        size-adjust: 46.72%;
+        ascent-override: 192.64%;
+        descent-override: 64.21%;
+        line-gap-override: 0.00%;
+      }
+      @font-face {
+        font-family: "Sofia Fallback";
+        src: local("TrebuchetMS"), local("Trebuchet MS");
+        font-weight: 500;
+        unicode-range: U+25;
+        size-adjust: 148.81%;
+        ascent-override: 60.48%;
+        descent-override: 20.16%;
+        line-gap-override: 0.00%;
+      }
+      @font-face {
+        font-family: "Sofia Fallback";
+        src: local("TrebuchetMS"), local("Trebuchet MS");
+        font-weight: 500;
+        unicode-range: U+30-39;
+        size-adjust: 114.98%;
+        ascent-override: 78.27%;
+        descent-override: 26.09%;
+        line-gap-override: 0.00%;
+      }
+      @font-face {
+        font-family: "Sofia Black Fallback";
+        src: local("Verdana-Bold"), local("Verdana Bold");
+        font-weight: 800;
+        size-adjust: 74.24%;
+        ascent-override: 121.23%;
+        descent-override: 40.41%;
+        line-gap-override: 0.00%;
+      }
+      @font-face {
+        font-family: "Sofia Black Fallback";
+        src: local("Verdana-Bold"), local("Verdana Bold");
+        font-weight: 800;
+        unicode-range: U+30-39;
+        size-adjust: 84.82%;
+        ascent-override: 106.11%;
+        descent-override: 35.37%;
+        line-gap-override: 0.00%;
+      }
+      /* /fallback fonts */
+      /* craft rules */
+      /* Written into every page by home.mjs: headings balance their lines and text pretties its last, so no one-word last
+         lines (zero specificity, a page's own text-wrap wins); digits are equal width, so a number that changes never
+         shifts what sits beside it (a face without equal-width digits, like Instrument Serif, can't: its box is fixed). */
+      :where(h1, h2, h3, h4, h5, h6) {
+        text-wrap: balance;
+      }
+      :where(p, li, dd, blockquote, figcaption) {
+        text-wrap: pretty;
+      }
+      html body {
+        font-variant-numeric: tabular-nums;
+      }
+      :where(button, [role="button"], [role="tab"], [role="slider"], [role="switch"], summary, select) {
+        -webkit-user-select: none;
+        user-select: none;
+      }
+      /* While a page builds (data-drawing on its root, until what it reads is drawn), the place put back on a reload or a
+         Back holds by the pixel: what lands above it a moment later would carry it down the page through scroll anchoring,
+         and the built page is laid out as the one the reader left, so the same pixel is the same place. */
+      html[data-drawing] {
+        overflow-anchor: none;
+      }
+      /* /craft rules */
+    </style>
+    <!-- place -->
+    <script>
+      // Written into the page by home.mjs. The page puts the reader's place back itself, kept for each history entry as a
+      // scroll ends and as the page is hidden. While it builds it holds that place (else the section its address names) on
+      // each change of its size, until the reader moves or the page, built, has stood still.
+      {
+        // (Storage refused, as Chromium does when site data is blocked: the place is kept in the entry's own state, and the
+        // browser's own restore stays on beside the hold, for a Back WebKit gives no state at first.)
+        let store;
+        try { store = sessionStorage; history.scrollRestoration = "manual"; } catch {}
+        const root = document.documentElement, building = () => root.hasAttribute("data-drawing"), nav = window.navigation;
+        const newKey = () => String(Math.random()), keyInState = !store || !nav;
+        // The page's sections, in its order, each at base + its name + "/" (home.mjs reads them from the page), and the
+        // names they had once, by the old one ("" for the page itself).
+        const base = "/lost/", names = ["why-15-years","are-they-lost","price","one-payment","four-million","certain","counted"], were = new Map([]), ownHash = false;
+        // A hash the page doesn't own leaves the address while the page is still read, before the browser would scroll to
+        // it on its own: one naming a section, or a name a section had (a link from before sections had addresses), for
+        // the section's address; any other for the address alone, the page then going to the point it named itself.
+        // (Compared as written: a name is lowercase words, which no escape spells.)
+        const hashed = ownHash ? "" : location.hash.slice(1), was = names.includes(hashed) ? hashed : were.get(hashed);
+        let point;
+        if (hashed) {
+          if (was === undefined) point = hashed;
+          history.replaceState(history.state, "", (was === undefined ? location.pathname : base + (was && was + "/")) + location.search);
+        }
+        // The section the address names, if one; and what the page goes to with no place kept: the point, else that section.
+        const addressed = () => names.find((name) => location.pathname === base + name + "/"), named = () => point ?? addressed();
+        const entryKey = () => (!keyInState && nav.currentEntry?.key) || history.state?.placeKey || (history.replaceState({ ...history.state, placeKey: newKey() }, ""), history.state.placeKey);
+        // (The entry last arrived at, not the one current when hidden: WebKit hides a page a Back leaves with the next one current.)
+        let key = entryKey(), heldAt, holding, placed, quiet, width;
+        const kept = () => { const n = store ? store.getItem("place " + key) : history.state?.place; return n == null ? undefined : +n; };
+        const keep = (top) => (store ? store.setItem("place " + key, top) : history.state?.place === top || history.replaceState({ ...history.state, place: top }, ""));
+        const target = () => document.querySelector(":target") ?? (named() && document.getElementById(named()));
+        // What is read, by entry: the part a third of the way down the window, how far into it, and all it lies in, for a part
+        // a turn hides or draws anew. (Marked at each scroll, 0.1 ms at most: Safari ends a script's scroll with no scrollend.)
+        const reads = new Map(), turning = () => holding && typeof heldAt === "object";
+        const mark = () => {
+          const last = reads.get(key), line = innerHeight / 3, path = [];
+          // (Not what a turn holds, nor a place the page is still too short for; a mark that still says here stays, so
+          // that turning back is exact.)
+          if (turning() || (holding && heldAt !== undefined && Math.abs(scrollY - heldAt) >= 1) || (last && Math.abs(topOf(last) - scrollY) < 1)) return;
+          // (The top of the page stays its top.)
+          if (scrollY < 1) return reads.set(key, { path: [{ part: root, into: 0, below: 1 }], width, line });
+          let part = document.elementFromPoint(width / 2, line);
+          part = part?.closest("svg") ?? part;
+          // (Between two parts, the next one down.)
+          for (let next = part; next; next = part.localName !== "svg" && [...part.children].find((child) => { const { bottom, height } = child.getBoundingClientRect(); return height && bottom > line; })) part = next;
+          // (Not a part that sticks, or one in it: its box stays as the page scrolls, and says nothing of the place.)
+          for (let n = part; n; n = n.parentElement) /sticky|fixed/.test(getComputedStyle(n).position) && (part = n.parentElement);
+          for (; part; part = part.parentElement) {
+            const box = part.getBoundingClientRect(), into = Math.min(1, Math.max(0, (line - box.top) / box.height)) || 0;
+            path.push({ part, into, below: (line - box.top - into * box.height) / line });
+          }
+          reads.set(key, { path, width, line });
+        };
+        const topOf = (read) => {
+          // (At the width it was marked at, to the pixel: Safari's bars come and go, and a third with them.)
+          const line = width === read.width ? read.line : innerHeight / 3;
+          const { part, into, below } = read.path.find(({ part }) => part.getClientRects().length), box = part.getBoundingClientRect();
+          return scrollY + box.top + into * box.height + (below - 1) * line;
+        };
+        const heldTop = () => (typeof heldAt === "object" ? topOf(heldAt) : heldAt);
+        const aim = () => { heldAt === undefined ? target()?.scrollIntoView({ behavior: "instant" }) : scrollTo({ top: heldTop(), behavior: "instant" }); placed = scrollY; };
+        const release = () => { holding?.abort(); holding = undefined; clearTimeout(quiet); };
+        // (Let go once built and a second at its place with no change of size, or 30 s short of it: a read that's slow. A
+        // turn that holds the page up for that second can have a scroll of its own still to tell: put right first.)
+        const settle = () => { clearTimeout(quiet); quiet = setTimeout(() => (building() ? settle() : turning() && scrollY !== placed ? put() : release()), typeof heldAt !== "number" || Math.abs(scrollY - heldAt) < 1 ? 1000 : 30_000); };
+        const put = () => (aim(), settle());
+        const hold = (at) => {
+          release();
+          heldAt = at;
+          if (at === undefined && !location.hash && !named()) return;
+          holding = new AbortController();
+          for (const type of ["wheel", "touchstart", "keydown", "pointerdown"]) addEventListener(type, release, { passive: true, signal: holding.signal });
+        };
+        // A new width: what is read is held. (Asked at each event, as any can be the first at it, and of the width laid out:
+        // innerWidth is for a moment another as a phone turns.)
+        const turned = () => {
+          if (root.clientWidth === width) return;
+          width = root.clientWidth;
+          if (reads.has(key)) hold(reads.get(key));
+        };
+        // (A link to the address the page has, or to the section it names already, replaces its entry and keeps its key and
+        // state: the place kept is the replaced one's.)
+        const forget = () => (store ? store.removeItem("place " + key) : history.replaceState({ ...history.state, place: undefined }, ""));
+        if (nav?.activation?.navigationType === "replace") forget();
+        hold(kept());
+        new ResizeObserver(() => { turned(); holding && put(); mark(); }).observe(root);
+        // (Safari's own scrolls as it turns are put right as they come.)
+        addEventListener("scroll", () => { turned(); turning() && Math.abs(heldTop() - scrollY) >= 1 ? aim() : mark(); }, { passive: true });
+        // An entry arrived at, by a step or a link of the page's own (popstate is fired for both): its place, else its section,
+        // else its top (nothing kept: it was never scrolled). Held while the page builds; else put back once, in the frame after
+        // its listeners drew it, as the browser would, so a page's own frame after that still wins (choice.js).
+        addEventListener("popstate", () => {
+          // (The same key: a replace, as above. A step always arrives at another entry, and the point was the first one's.)
+          const left = key;
+          point = undefined;
+          key = entryKey();
+          if (key === left) forget();
+          // (Turned since it was left, and its view still in the page: what was read there says where it is now.)
+          const was = reads.get(key), at = was && was.width !== width && was.path[0].part.isConnected ? was : kept() ?? (location.hash || addressed() ? undefined : 0);
+          building() ? hold(at) : (heldAt = at);
+          requestAnimationFrame(() => (holding ? put() : aim()));
+        });
+        // (Shown again from the back-forward cache: held too, so the scroll end iOS fires then, reading 0 for a moment, keeps nothing.)
+        addEventListener("pageshow", (event) => event.persisted && ((width = root.clientWidth), hold(reads.get(key) ?? kept()), put()));
+        // (Not while it holds: what it holds is the place. Nor hidden while it builds: WebKit hides it after failing its cancelled
+        // reads; nor, storage refused, into the next entry's state, current in WebKit's hide above.)
+        // The address follows the section read, as a scroll ends: the first whose top sits at its scroll-margin-top (within
+        // 1 px), where a link or a scroll to it lands it (a short one leaves the next heading in the top third); else the
+        // last whose heading is in the window's top third or above (at the page's end, anywhere in the window: a short last
+        // section's never reaches the top third); else the page's own, above the first. Its limit: a section the page ends
+        // before it reaches its margin is named by the second rule, so a link to it can show one below. A section not shown
+        // (hidden, so no box) is none. Written only when it changes (Safari limits how often), into the same entry: its key
+        // and state, so its kept place, stay.
+        const follow = () => {
+          const line = scrollY + innerHeight < root.scrollHeight - 1 ? innerHeight / 3 : innerHeight;
+          let at = base;
+          for (const name of names) {
+            const element = document.getElementById(name), top = element?.getClientRects()[0]?.top;
+            if (top > line) break;
+            if (top === undefined) continue;
+            at = base + name + "/";
+            // (Its style read only from the window's top down: a section above it can't sit at a margin of 0 or more, and
+            // reading every one took follow() 1.3 to 1.7 times as long.)
+            if (top >= -1 && Math.abs(top - parseFloat(getComputedStyle(element).scrollMarginTop)) <= 1) break;
+          }
+          if (at !== location.pathname) history.replaceState(history.state, "", at + location.search);
+        };
+        addEventListener("scrollend", () => { turned(); holding || (keep(scrollY), names.length && follow()); });
+        document.addEventListener("visibilitychange", () => document.hidden && !holding && !building() && (store || history.state?.placeKey === key) && keep(scrollY));
+        // A link to one of the page's sections, or to the page, from the page: a step within it, as a hash link's was, with
+        // no load; to the address it has, no step. A link to a point in it that's no section (#id) is the browser's, its
+        // hash then taken off the address, unless the page owns it.
+        addEventListener("click", (event) => {
+          const link = event.target.closest?.("a[href]");
+          if (!names.length || !link || event.defaultPrevented || event.button || event.metaKey || event.ctrlKey || event.shiftKey || event.altKey || ![null, "", "_self"].includes(link.getAttribute("target"))) return;
+          // (Its attributes: an SVG link's href and target are no strings.)
+          const url = new URL(link.getAttribute("href"), location.href), name = names.find((name) => url.pathname === base + name + "/");
+          if (url.origin !== location.origin || url.search !== location.search || url.hash || (url.pathname !== base && !name)) return;
+          event.preventDefault();
+          const section = name && document.getElementById(name);
+          if (url.pathname !== location.pathname) window.entryPlace.start(url.pathname + url.search, section ? Math.round(section.getBoundingClientRect().top + scrollY) : 0);
+          section ? section.scrollIntoView() : scrollTo({ top: 0 });
+        });
+        addEventListener("hashchange", () => ownHash || history.replaceState(history.state, "", location.pathname + location.search));
+        window.entryPlace = {
+          // An entry the page makes (at url, else the address it has) that starts at the place top, pushed, or with replace the
+          // current one, its state kept, and state added.
+          start(url, top, { replace = false, state = {} } = {}) {
+            // (The entry left keeps where the reader is: a scroll stopped by the page's end can end with no scrollend.)
+            if (!replace && !holding) keep(scrollY);
+            release();
+            // (Storage refused, the place goes in the state the one write makes.)
+            history[replace ? "replaceState" : "pushState"]({ ...(replace && history.state), ...state, ...(keyInState && !replace && { placeKey: newKey() }), ...(!store && { place: top }) }, "", url);
+            key = entryKey();
+            store?.setItem("place " + key, top);
+            mark();
+          },
+          // A step Back to a view the page draws again, called from its popstate listener: the page is building again, held at
+          // the entry's place as on a first build until the page takes data-drawing off. The place, 0 for an entry never
+          // scrolled, or undefined for the section its address names.
+          back() {
+            hold(heldAt);
+            if (heldAt !== undefined) root.setAttribute("data-drawing", "");
+            return heldTop();
+          },
+        };
+      }
+    </script>
+    <!-- /place -->
+  </head>
+  <body>
+    <header><a href="/"><img src="/assets/logo/logo.svg" alt="" />Bitview</a></header>
+    <main>
+      <section class="first"><div class="room">
+        <picture><source srcset="/lost/hall/mac/day/today.webp" media="(min-aspect-ratio: 5/4) and (prefers-color-scheme: light)" /><source srcset="/lost/hall/mac/today.webp" media="(min-aspect-ratio: 5/4)" /><source srcset="/lost/hall/day/today.webp" media="(prefers-color-scheme: light)" /><img class="today" src="/lost/hall/today.webp" alt="A baggage belt in a closed, dusty hall. Twenty-two cases are left on it; eleven of them, blue and all alike, stand together." fetchpriority="high" decoding="sync" draggable="false" /></picture>
+        <canvas aria-hidden="true"></canvas>
+        <canvas aria-hidden="true"></canvas>
+        <div class="say">
+          <div class="now"><h1><span data-n="still">2.2</span>&nbsp;million bitcoin haven’t moved in&nbsp;15&nbsp;years</h1><p>Each case is 100,000&nbsp;bitcoin. The blue ones are likely&nbsp;Satoshi’s.</p></div>
+          <div class="then" aria-hidden="true"></div>
+        </div>
+        <div class="hand"><div class="rail"><input type="range" min="0" max="1" step="any" value="1" disabled aria-label="Month" autocomplete="off" /><span class="knob"></span></div><i><b>2011</b>78 cases</i><i><b data-n="year">2026</b><span data-n="cases">22</span> left</i></div>
+      </div></section>
+      <section id="why-15-years">
+        <div>
+          <h2>Why 15 years?</h2>
+          <p>It’s our choice. In December&nbsp;2011 a bitcoin was worth $4, and easily forgotten. Five years later it was worth $892.</p>
+          <p>With 10&nbsp;years there would be <span data-n="ten">36</span>&nbsp;cases, with 16&nbsp;years&nbsp;<span data-n="sixteen">18</span>. Nobody can ask for 20: Bitcoin only began in&nbsp;2009.</p>
+        </div>
+        <figure style="--h: 470"><picture><source srcset="/lost/hall/day/stacks.webp" media="(prefers-color-scheme: light)" /><img src="/lost/hall/stacks.webp" alt="Seven stacks of cases, for ten to sixteen years, each lower than the one before; the lamp is on fifteen" loading="lazy" draggable="false" /></picture><b class="mark" style="--x: 29.4; --y: 409">10</b><b class="mark" style="--x: 86.6; --y: 409">11</b><b class="mark" style="--x: 143.8; --y: 409">12</b><b class="mark" style="--x: 201.0; --y: 409">13</b><b class="mark" style="--x: 258.2; --y: 409">14</b><b class="mark ours" style="--x: 315.4; --y: 409">15</b><b class="mark" style="--x: 372.6; --y: 409">16</b><b class="mark" style="--x: 29.4; --y: 28" data-n="ten">36</b><b class="mark ours" style="--x: 315.4; --y: 163" data-n="cases">22</b><b class="mark" style="--x: 372.6; --y: 203" data-n="sixteen">18</b><b class="mark" style="--x: 201; --y: 434">years without moving</b></figure>
+      </section>
+      <section id="are-they-lost">
+        <div>
+          <h2>Are they lost?</h2>
+          <p>Bitcoin’s records can’t say. They only show when a bitcoin last moved, and an owner who waits looks just like one who lost the keys.</p>
+          <p>Sometimes somebody does come: on July&nbsp;4,&nbsp;2025, eight times 10,000&nbsp;bitcoin moved, after 14&nbsp;years untouched.</p>
+        </div>
+        <figure style="--h: 560"><picture><source srcset="/lost/hall/day/print.webp" media="(prefers-color-scheme: light)" /><img src="/lost/hall/print.webp" alt="A clean mark in the dust of the belt where a case stood, and steps leading to it and away" loading="lazy" draggable="false" /></picture></figure>
+      </section>
+      <section id="price">
+        <div>
+          <h2>$198 then, $6.3&nbsp;million at the top</h2>
+          <p>Three in four of these bitcoin have never moved at all. They were made 50 at a time, and this is what 50 were worth.</p>
+          <p>More than 33,000 of these fifties are still where they were made. At none of these prices did anybody come.</p>
+        </div>
+        <figure style="--h: 560"><picture><source srcset="/lost/hall/day/tags.webp" media="(prefers-color-scheme: light)" /><img src="/lost/hall/tags.webp" alt="An opened case from above with 50 coins in it, and three price tags" loading="lazy" draggable="false" /></picture><b class="tag" style="--x: 105.4; --y: 222.9; rotate: -5deg">December<br />2011<span>$198</span></b><b class="tag" style="--x: 202.9; --y: 222.9; rotate: 3deg">October<br />2025<span>$6.3 million</span></b><b class="tag" style="--x: 298.5; --y: 222.9; rotate: -4deg">Today<br />&nbsp;<span data-n="fifty">$2.5 million</span></b></figure>
+      </section>
+      <section id="one-payment">
+        <div>
+          <h2>One payment fills most of a case</h2>
+          <p>On March&nbsp;1, 2011, somebody sent 79,956&nbsp;bitcoin to one address. Not one of them has moved since.</p>
+        </div>
+        <figure style="--h: 440"><picture><source srcset="/lost/hall/day/bar.webp" media="(prefers-color-scheme: light)" /><img src="/lost/hall/bar.webp" alt="An opened case, four fifths of it filled by one large piece of gold, the rest by tiny coins" loading="lazy" draggable="false" /></picture></figure>
+      </section>
+      <section id="four-million">
+        <div>
+          <h2>Four million?</h2>
+          <p>People often say so many are lost. That would be 40&nbsp;cases. Only <span data-n="cases">22</span> have stood still since 2011, and 11 of those are likely Satoshi’s: a pattern shows that one miner made them all, and the same miner made Bitcoin’s first blocks.</p>
+          <p>More may have been lost since, but nobody can count it: it looks just like somebody’s savings.</p>
+        </div>
+        <figure style="--h: 560"><picture><source srcset="/lost/hall/day/forty.webp" media="(prefers-color-scheme: light)" /><img src="/lost/hall/forty.webp" alt="Forty places taped on the floor: eleven different cases, eleven blue ones all alike, and eighteen empty places" loading="lazy" draggable="false" /></picture></figure>
+      </section>
+      <section id="certain">
+        <div>
+          <h2>2,845 are gone for certain</h2>
+          <p>That’s the small case. As Bitcoin’s rules stand, nobody can ever spend them.</p>
+          <p>2,609 were locked by mistake on October&nbsp;28,&nbsp;2011, in a way that no key can open. The very first 50 can’t be spent either. The other 186 are mostly rewards that miners overwrote or never collected, and bitcoin attached to messages.</p>
+        </div>
+        <figure style="--h: 400"><picture><source srcset="/lost/hall/day/welded.webp" media="(prefers-color-scheme: light)" /><img src="/lost/hall/welded.webp" alt="A small steel case, welded shut, beside a whole one" loading="lazy" draggable="false" /></picture></figure>
+      </section>
+      <section id="counted">
+        <h2>How it is counted</h2>
+        <p>All bitcoin that last moved before December&nbsp;24,&nbsp;2011. The blue cases are the <span data-n="miner">1,067,502</span> that one early miner, likely Satoshi, made and never moved.</p>
+        <p>By December&nbsp;2027, two more cases will have stood still for 15&nbsp;years, unless somebody comes.</p>
+        <p>Counted by Bitview from Bitcoin’s own records<span data-n="when">, December&nbsp;24,&nbsp;2026</span>.</p>
+        <p class="next"><a href="/vintages/">See in which year all other bitcoin last&nbsp;moved</a></p>
+      </section>
+    </main>
+    <!-- word --><svg class="bitview-word" viewBox="0 0 4631 1000" aria-hidden="true"><path d="M0 1000V0H374Q452 0 511 28Q570 55 602 108Q635 161 635 241Q635 304 616 350Q597 395 565 427Q532 458 490 478V484Q535 500 571 526Q608 552 629 597Q651 642 651 714Q651 801 613 866Q576 930 509 965Q442 1000 356 1000ZM260 767H330Q355 767 371 744Q387 721 387 674Q387 653 379 634Q372 616 359 606Q346 596 330 596H260ZM260 390H321Q339 390 352 379Q365 368 371 347Q378 327 378 297Q378 265 362 242Q346 219 321 219H260ZM735 1000V0H1001V1000ZM1285 1000V230H1093V0H1740V230H1551V1000ZM1943 1000 1773 0H2054L2110 510Q2113 536 2116 573Q2119 609 2122 645Q2125 680 2126 708H2140Q2142 680 2145 645Q2147 609 2150 573Q2153 536 2156 510L2212 0H2485L2315 1000ZM2555 1000V0H2821V1000ZM2949 1000V0H3523V230H3215V378H3471V608H3215V770H3531V1000ZM3733 1000 3577 0H3850L3881 456Q3882 468 3884 495Q3885 522 3887 554Q3890 586 3891 613H3904Q3906 593 3908 570Q3910 547 3912 524Q3914 501 3916 483Q3917 465 3917 456L3971 0H4260L4302 456Q4304 471 4306 499Q4308 526 4310 557Q4312 589 4314 613H4327Q4327 596 4328 573Q4330 551 4331 529Q4331 507 4333 488Q4334 469 4336 456L4378 0H4631L4475 1000H4176L4124 544Q4122 523 4120 495Q4118 467 4116 438Q4113 408 4112 387H4099Q4097 411 4094 443Q4092 474 4089 501Q4086 529 4084 544L4032 1000Z"/></svg><!-- /word -->
+    <script type="module" src="/lost/page.js"></script>
+    <noscript><!-- page-info-body --><!-- /page-info-body --></noscript>
+  </body>
+</html>
