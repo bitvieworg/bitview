@@ -4,7 +4,7 @@
 // every chart, as a lead's figure and summary over its chart: the first) is a served value as written (checked by
 // blog.mjs), tied to that chart when it draws its series: its dot and its value there only while it is pointed at or held
 // (a chart at rest shows no dot).
-import { BitviewClientBase } from "/modules/bitview-client/core.js";
+import { BitviewClientBase, indexToDate } from "/modules/bitview-client/core.js";
 import { createChart, Marks } from "/modules/bitview-charts/index.js";
 import { Annotations } from "/modules/bitview-charts/annotations.js";
 import { monthDay } from "/modules/bitview-charts/dates.js";
@@ -18,29 +18,30 @@ const faces = Promise.all((document.querySelector("figure[data-note]") ? [FONT, 
 const client = new BitviewClientBase({ baseUrl: location.origin, memCache: false, browserCache: false });
 const cache = new Map();
 /**
- * A served series by day, once each.
- * @param {string} id @returns {Promise<{ start: number, data: any[] }>}
+ * A served series by day from a day on (a date, or 0 for the chain's start), once each.
+ * @param {string} id @param {string | number} from @returns {Promise<{ start: number, end: number, data: any[] }>}
  */
-const served = (id) => {
-  const path = `/api/series/${id}/day1?start=0`;
+const served = (id, from) => {
+  const path = `/api/series/${id}/day1?start=${from}`;
   return cache.get(path) ?? cache.set(path, client.getJson(path).catch((/** @type {Error} */ error) => Promise.reject(new Error(`${path}: ${error.message}`)))).get(path);
 };
 
 /**
- * Series by day on the timestamp series' timeline, from the first day, NaN where a series has none, each point's day
- * beside it. A series starts on its first point not zero: the days before it held nothing because what it counts didn't
- * exist yet (SegWit before activation), and a line at 0 there would draw a fact that isn't one.
- * @param {string[]} ids
+ * Series by day on one timeline from the calendar's first day, asked for from `from` on, NaN where a series has no
+ * value, each point's day beside it. A series starts on its first point not zero: the days before it held nothing
+ * because what it counts didn't exist yet (SegWit before activation), and a line at 0 there would draw a fact that isn't
+ * one. So a series that opens on zero is asked for whole: only its history says whether that zero is such a day.
+ * @param {string[]} ids @param {string | number} [from]
  */
-async function days(ids) {
-  const [time, ...got] = await Promise.all(["timestamp", ...ids].map(served));
-  const n = time.data.length, cols = /** @type {Record<string, Float64Array>} */ ({});
+async function days(ids, from = 0) {
+  const got = await Promise.all(ids.map((id) => served(id, from).then((s) => (s.data[0] ? s : served(id, 0)))));
+  const n = Math.max(...got.map((s) => s.end)), cols = /** @type {Record<string, Float64Array>} */ ({});
   ids.forEach((id, k) => {
-    const col = (cols[id] = Float64Array.from({ length: n }, (_, i) => got[k].data[i + time.start - got[k].start] ?? NaN));
+    const col = (cols[id] = Float64Array.from({ length: n }, (_, i) => got[k].data[i - got[k].start] ?? NaN));
     for (let i = 0; i < n && !col[i]; i++) col[i] = NaN;
   });
-  const times = Float64Array.from(time.data);
-  return { dates: Array.from(times, (t) => new Date(t * 1000).toISOString().slice(0, 10)), times, cols };
+  const on = Array.from({ length: n }, (_, i) => indexToDate("day1", i));
+  return { dates: on.map((d) => d.toISOString().slice(0, 10)), times: Float64Array.from(on, (d) => d.getTime() / 1000), cols };
 }
 
 /** A page colour as a canvas needs it. @param {string} name @param {Element} [el] */
@@ -116,7 +117,7 @@ async function drawing(work) {
 /** @param {HTMLElement} figure @param {HTMLElement[]} numbers @param {Look} look */
 async function draw(figure, numbers, look) {
   const ids = (figure.dataset.series ?? "").split(" "), box = /** @type {HTMLElement} */ (figure.querySelector(".plot"));
-  const { dates, times, cols } = await days(ids);
+  const { dates, times, cols } = await days(ids, figure.dataset.from);
   const from = Date.parse(figure.dataset.from ?? "") / 1000, first = Math.max(0, times.findIndex((t) => t >= from)), fmtName = figure.dataset.format ?? "", fmt = format(fmtName);
   const end = look.until ? dates.indexOf(look.until) + 1 : times.length, n = end - first;
   if (!end) throw new Error(`${figure.dataset.series}: no day ${look.until} to end on`);
@@ -211,14 +212,16 @@ async function draw(figure, numbers, look) {
 /**
  * Since the post was written, for an element whose data-id and data-format name its series and format, and data-then
  * its value as the post wrote it: its live words (format.js's sinceNow), from its latest value, with its day when
- * that isn't the running day (the timeline's last).
- * @param {HTMLElement} el
+ * that isn't the running day: not the series' last, or over for a full day (a stalled server's; one day's grace, as
+ * a new day has no value before its first block). `from`: its lead chart's first day, so the two ask once.
+ * @param {HTMLElement} el @param {string} [from]
  */
-async function since(el) {
+async function since(el, from) {
   const { id = "", format: fmt = "", then = "" } = el.dataset;
-  const { dates, cols } = await days([id]), v = cols[id], last = v.findLastIndex(Number.isFinite);
+  const { dates, cols } = await days([id], from), v = cols[id], last = v.findLastIndex(Number.isFinite);
   if (last < 0) throw new Error(`${id}: no value to say since written`);
-  return sinceNow(fmt, Number(then), v[last], last === dates.length - 1 ? "" : monthDay(dates[last]));
+  const running = last === dates.length - 1 && Date.now() - Date.parse(dates[last]) < 2 * 864e5;
+  return sinceNow(fmt, Number(then), v[last], running ? "" : monthDay(dates[last]));
 }
 
 /**
@@ -229,7 +232,8 @@ async function since(el) {
  */
 async function live(root) {
   const line = /** @type {HTMLElement | null} */ (root.querySelector(".since")), now = line?.querySelector(".now");
-  await Promise.all([charts(root, {}), line && since(line).then((html) => void (/** @type {Element} */ (now).innerHTML = html))]);
+  const lead = /** @type {HTMLElement | null} */ (root.querySelector("figure.chart"));
+  await Promise.all([charts(root, {}), line && since(line, lead?.dataset.from).then((html) => void (/** @type {Element} */ (now).innerHTML = html))]);
 }
 
 /** A post: its lead, then its body. */

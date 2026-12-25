@@ -57,8 +57,8 @@ export const CHANGES = /** @type {Record<string, (v: number) => string>} */ (Obj
 /**
  * A since line's live words, after the value as written: " · unchanged since" while the latest value reads as written
  * or its change rounds to none (6.36M BTC to 6.37M by 400 BTC isn't "+0 BTC"), else " · now 31.4%, −0.2 pt", the
- * change since written, its dot kept on the line before it. A latest value older than the running day (at a day's
- * turn, or the series stalled) says its day, so an old value never reads as current: " · unchanged as of Dec 13",
+ * change since written, its dot kept on the line before it. A latest value older than the running day (the series or
+ * the server stalled) says its day, so an old value never reads as current: " · unchanged as of Dec 13",
  * " · now 31.4% as of Dec 13, −0.2 pt". As HTML: the value in <b>. blog.js writes them; blog.mjs holds their room.
  * @param {string} fmt the line's format, one of CHANGES @param {number} then @param {number} now
  * @param {string} [day] the day of `now` when it isn't the running day's, "Dec 13"
