@@ -2055,8 +2055,8 @@
       const client = new BitviewClientBase({ baseUrl: location.origin, memCache: false, browserCache: false });
       // Shot as its share card (data-card, set before any script): each place draws its picture for it, bare of words.
       const CARD = document.documentElement.hasAttribute("data-card");
-      const get = async (path) => {
-        const r = await client.get(`/api${path}`);
+      const get = async (path, options) => {
+        const r = await client.get(`/api${path}`, options);
         return r.headers.get("content-type")?.includes("json") ? r.json() : r.text();
       };
       // Reads asked with the tip, counted from each series' end: the first read of a series takes its one, if it holds the range.
@@ -2371,8 +2371,7 @@
       });
       // By hash, so a block replaced at the same height is seen too.
       const readTip = alone(async () => {
-        if (state.tipHash !== undefined && (await get("/blocks/tip/hash")) === state.tipHash && (document.hidden || !state.again)) return;
-        const { again } = state;
+        if (state.tipHash !== undefined && (await get("/blocks/tip/hash", { within: 0 })) === state.tipHash) return;
         const was = { hash: state.tipHash, tip: state.tip };
         const shot = state.tipHash === undefined ? null : snapshot();
         const latest = await get("/v1/blocks");
@@ -2382,9 +2381,7 @@
         if (!state.booted) return;
         memo.clear();
         readProjected().catch(() => {});
-        await render(true);
-        // (A first drawing that failed left the page marked as building.)
-        if (again && !state.again) document.documentElement.removeAttribute("data-drawing");
+        await renderAgain();
         if (latest[0].previousblockhash === was.hash && latest[0].height === was.tip + 1) fly(shot, latest[0]);
       });
       let flight = null;
@@ -3492,10 +3489,13 @@
         const root = rbf?.replacements?.tx.txid;
         if (state.view === v && (inNext !== k.inNext || place !== k.place || (cpfp?.feeShortfall ?? k.bump) !== k.bump || (root && root !== k.txid))) render(true);
       }
-      // An open address is asked for while it can be seen, and drawn again once what waits to confirm there has changed.
-      const recheckAddress = alone(async () => {
+      // While it can be seen, a view that wasn't answered is asked for again, and an open address is drawn again once what
+      // waits to confirm there has changed.
+      const recheckView = alone(async () => {
+        if (document.hidden) return;
+        if (state.again) return renderAgain();
         const v = state.view;
-        if (document.hidden || !v?.waiting) return;
+        if (!v?.waiting) return;
         const { mempool_stats } = await get(`/address/${v.address}`);
         if (state.view === v && JSON.stringify(mempool_stats) !== v.waiting) await render(true);
       });
@@ -3900,7 +3900,7 @@
             ? `<div class="wait"><p>${e.code === "unsupported_type" ? "This address is valid, but Bitcoin has no use for its type yet, so Bitview keeps no history for it." : "No block, transaction or address by that."}</p><a href="${BASE}">Back to the block forming now</a></div>`
             : `<div class="wait"><p>The server didn't answer. This page keeps asking until it does.</p></div>`);
       // A `refresh` draws the open view again, unasked: it isn't faded, and one the server doesn't answer leaves it as it is.
-      // Whatever wasn't answered is asked again at the next look at the tip while the page can be seen (`state.again`).
+      // Whatever wasn't answered is asked again within 10 s while the page can be seen (`state.again`).
       // One that overtakes another starts from what that one was to draw over (`v.over`), the view still on screen.
       async function render(refresh = false) {
         flight?.cancel();
@@ -3936,6 +3936,12 @@
           v.over = null;
           v.painted();
         }
+      }
+      async function renderAgain() {
+        const { again } = state;
+        await render(true);
+        // (A first drawing that failed left the page marked as building.)
+        if (again && !state.again) document.documentElement.removeAttribute("data-drawing");
       }
       let navigations = 0;
       function go(href, replace = false) {
@@ -4086,10 +4092,13 @@
       const follow = () => !document.hidden && showsNext() && readNext().catch(() => {});
       setInterval(follow, 4000);
       document.addEventListener("visibilitychange", follow);
+      // The tip each second, as a CDN answers it for everyone; the view each ten, as its reads are the visitor's own.
+      const lookTip = async () => document.hidden || readTip().catch(() => {});
+      setInterval(lookTip, 1000);
       // The address after the tip: a payment that's in the new block is drawn once.
-      const look = () => readTip().catch(() => {}).then(recheckAddress).catch(() => {});
+      const look = () => lookTip().then(recheckView).catch(() => {});
       setInterval(look, 10000);
-      document.addEventListener("visibilitychange", () => document.hidden || look());
+      document.addEventListener("visibilitychange", look);
       setInterval(() => readProjected().catch(() => {}), 10000);
       setInterval(() => readPrice().catch(() => {}), 30000);
       setInterval(() => readDifficulty().catch(() => {}), 120000);
