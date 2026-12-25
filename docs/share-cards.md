@@ -27,7 +27,7 @@ the day the release is made. This is the stock card, and it stays the fallback w
 
 A card the run can't make keeps its old picture and fails the run by name, never silently: its reason is a line of the list
 `home.mjs` ends with, and its `cards: N of M made in S s` line names every card not made. One card failing doesn't stop the cards
-after it. Every shot of a page (cards, covers, banners) waits 60 s for it to say drawn, and a page that threw, from its load, 5 s
+after it. Every shot of a page waits 60 s for it to say drawn, and a page that threw, from its load, 5 s
 more; it is then named with what it threw and where. A page says drawn by clearing `data-drawing`; one that knows it can't says
 why in it instead.
 
@@ -64,8 +64,3 @@ The rejected option was one renderer host for the whole fleet, with every bitvie
   - Behind Cloudflare, misses are rare: one per stamped URL per tip.
 
 The bake-off's numbers don't make the shared host clearly simpler, so each bitviewd keeps its own.
-
-## Home's tiles from the same card mode
-
-Covers and banners are a separate proposal, reported with its own sheet: each tile frame shot from the page's card mode
-with its words off, in place of hand-set crop rects. Not decided here.

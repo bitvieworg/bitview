@@ -1,7 +1,8 @@
 // @ts-check
 // A year as one land: every day a hill and a pit at its date, run together into one skyline. Its highest hill, its deepest pit, the day shown and the last four weeks stand out.
 import { monthName } from "/modules/bitview-charts/dates.js";
-import { DAY, share, yearOf } from "/gain-loss/data.js";
+import { DAY, yearOf } from "/gain-loss/data.js";
+import { share } from "/gain-loss/marks.js";
 import { peak, reach, rise } from "/gain-loss/marks.js";
 import { PAST, SIDES, dollars, near } from "/gain-loss/words.js";
 /** @typedef {import("/gain-loss/data.js").Day} Day */

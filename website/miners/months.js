@@ -2,7 +2,8 @@
 // The page's own count, month by month: the largest pools of each stacked until they have half, so a column's pieces are how many it
 // took and its foot is the leader. Under it, the months a single pool came nearest to half.
 import { monthDate } from "./data.js";
-import { reach, word } from "./half.js";
+import { word } from "./half.js";
+import { reach } from "./reach.js";
 import { monthYear } from "/modules/bitview-charts/dates.js";
 import { el, logo, pct, poolHref, reading, reads, tint } from "./kit.js";
 

@@ -26,7 +26,7 @@ async function counted(formula, end = "") {
   const [gain, loss] = await Promise.all(FLOWS.map(async (flow) => /** @type {{ value: number }} */ (await client.getJson(`/api/series/compute?formula=${encodeURIComponent(formula(flow))}&index=day1&start=${FIRST}${end}`)).value));
   return { gain, loss };
 }
-/** An ordinary day: of all that are over the middle one, for what was gained and for what was lost, in percent as `share` below. */
+/** An ordinary day: of all that are over the middle one, for what was gained and for what was lost, in percent as `share` (marks.js). */
 export const usual = async () => ({ ...(await counted((flow) => `median(${flow} / market_cap * 100)`, "&end=-1")), worth: 100 });
 /** The last 24 hours with how many days had more, asked in one go: the server sets each day against its own last 24 hours. @returns {Promise<Day>} */
 export async function newest() {
@@ -41,9 +41,6 @@ export async function read(live, start = FIRST) {
   const days = gain.map((g, i) => /** @type {Day} */ ({ time: from + i * DAY, gain: g, loss: loss[i], worth: worth[i], price: price[i] }));
   return [...days.filter((d) => d.time < now.time && d.worth), now];
 }
-
-/** What a day, or days taken together, gained or lost, in percent of what all bitcoin was worth. @param {{ gain: number, loss: number, worth: number }} day @param {Side} side */
-export const share = (day, side) => (day[side] / day.worth) * 100;
 
 /** Days taken together: their dollars added up, against what all bitcoin was worth on average; no days at all are nothing of anything. @param {Day[]} days */
 export const together = (days) => {
