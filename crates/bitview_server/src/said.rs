@@ -109,10 +109,10 @@ fn address_sentences(AddressFacts { stats, height, time, waiting }: &AddressFact
     let used = [
         format!("This address held {} BTC at block {block}.", btc(stats.balance)),
         format!(
-            "It had received {} BTC and sent {} BTC, in {}.",
+            "In {}, {} BTC had come in and {} BTC had gone out, change back to itself counted in both.",
+            counted(stats.tx_count, "transaction"),
             btc(stats.funded_txo_sum),
             btc(stats.spent_txo_sum),
-            counted(stats.tx_count, "transaction")
         ),
     ];
     used.into_iter().chain(waiting).collect()
