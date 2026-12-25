@@ -1,0 +1,123 @@
+<!doctype html>
+<!-- (data-own-place: the page has its whole length from the first paint, so the browser finds the reader’s place again by itself.) -->
+<html lang="en" data-drawing data-no-sections data-own-place>
+<head>
+<meta charset="utf-8">
+<script src="/assets/launch/launch.js" data-app="Tide"></script>
+<!-- launch -->
+<link rel="manifest" href="/manifest.webmanifest" />
+<meta name="apple-mobile-web-app-title" content="Bitview" />
+<meta name="apple-mobile-web-app-capable" content="yes" />
+<!-- /launch -->
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Tide · Bitview</title>
+<meta name="description" content="When does a bitcoin payment go through? Each one waiting is a stone on a beach, and every block is a wave that takes those nearest the water. See what a place in the next one costs.">
+<link rel="canonical" href="https://bitview.space/tide/">
+<meta property="og:url" content="https://bitview.space/tide/">
+<meta property="og:title" content="Tide · Bitview">
+<meta property="og:description" content="When does a bitcoin payment go through? Each one waiting is a stone on a beach, and every block is a wave that takes those nearest the water. See what a place in the next one costs.">
+<meta name="color-scheme" content="light dark">
+<meta name="theme-color" media="(prefers-color-scheme: light)" content="#57afb9">
+<meta name="theme-color" media="(prefers-color-scheme: dark)" content="#133849">
+<meta property="og:type" content="website">
+<meta property="og:site_name" content="Bitview">
+<meta property="og:image" content="https://bitview.space/assets/cards/tide.jpg">
+<meta property="og:image:width" content="1200">
+<meta property="og:image:height" content="630">
+<meta property="og:image:type" content="image/jpeg">
+<meta property="og:image:alt" content="A beach at night seen from above: the sea at the top, and below it hundreds of stones, large and small, waiting for the next wave">
+<meta name="twitter:card" content="summary_large_image">
+<link rel="icon" type="image/svg+xml" href="/assets/favicon/favicon.svg">
+<link rel="preload" href="/tide/gabarito-500.woff2" as="font" type="font/woff2" crossorigin>
+<link rel="preload" href="/tide/swash-light.webp" as="image" media="(prefers-color-scheme: light)">
+<link rel="preload" href="/tide/swash-dark.webp" as="image" media="(prefers-color-scheme: dark)">
+<link rel="stylesheet" href="/tide/shore.css">
+<!-- modules -->
+    <link rel="modulepreload" fetchpriority="low" href="/tide/live.js" />
+    <link rel="modulepreload" fetchpriority="low" href="/assets/fee.js" />
+    <link rel="modulepreload" fetchpriority="low" href="/modules/fee-rate/index.js" />
+    <link rel="modulepreload" fetchpriority="low" href="/modules/bitview-charts/dates.js" />
+    <link rel="modulepreload" fetchpriority="low" href="/tide/ground.js" />
+    <link rel="modulepreload" fetchpriority="low" href="/tide/land.js" />
+    <!-- /modules -->
+<style>
+      /* craft rules */
+      /* Written into every page by home.mjs: headings balance their lines and text pretties its last, so no one-word last
+         lines (zero specificity, a page's own text-wrap wins); digits are equal width, so a number that changes never
+         shifts what sits beside it (a face without equal-width digits, like Instrument Serif, can't: its box is fixed). */
+      :where(h1, h2, h3, h4, h5, h6) {
+        text-wrap: balance;
+      }
+      :where(p, li, dd, blockquote, figcaption) {
+        text-wrap: pretty;
+      }
+      html body {
+        font-variant-numeric: tabular-nums;
+      }
+      :where(button, [role="button"], [role="tab"], [role="slider"], [role="switch"], summary, select) {
+        -webkit-user-select: none;
+        user-select: none;
+      }
+      /* While a page builds (data-drawing on its root, until what it reads is drawn), the place put back on a reload or a
+         Back holds by the pixel: what lands above it a moment later would carry it down the page through scroll anchoring,
+         and the built page is laid out as the one the reader left, so the same pixel is the same place. */
+      html[data-drawing] {
+        overflow-anchor: none;
+      }
+      :root, .bitview-word {
+        --left: max(var(--side, 16px), env(safe-area-inset-left));
+        --right: max(var(--side, 16px), env(safe-area-inset-right));
+      }
+      /* /craft rules */
+      /* fallback fonts */
+      /* Written by home.mjs from scripts/fallback-fonts.json: local faces given each web face's room while it loads, digits their own. */
+      @font-face {
+        font-family: "Gabarito Fallback";
+        src: local("Verdana");
+        font-weight: 500;
+        size-adjust: 87.01%;
+        ascent-override: 108.04%;
+        descent-override: 29.88%;
+        line-gap-override: 0.00%;
+      }
+      @font-face {
+        font-family: "Gabarito Fallback";
+        src: local("Verdana");
+        font-weight: 500;
+        unicode-range: U+30-39;
+        size-adjust: 86.04%;
+        ascent-override: 109.25%;
+        descent-override: 30.22%;
+        line-gap-override: 0.00%;
+      }
+      /* /fallback fonts */
+</style>
+</head>
+<body>
+<main id="beach">
+  <div id="sand"></div>
+  <div id="loose"></div>
+  <div id="stones" role="img" aria-label="The payments waiting for a block, as stones on a beach, seen from above. The next wave takes the wet ones."></div>
+  <div id="film"></div>
+  <div id="marks"><p><span>Stones are bitcoin payments waiting, sized by amount.</span><span>The next wave is a block. It takes most of the stones above these words, in about 10 minutes.</span></p></div>
+  <div id="drops"></div>
+  <div id="wash"></div>
+  <div id="amounts" aria-hidden="true"></div>
+  <div id="sea"></div>
+  <header>
+    <a href="/" aria-label="Bitview"><i></i>Bitview</a>
+    <form id="find" role="search"><button type="button" aria-expanded="false"><svg viewBox="0 0 20 20"><circle cx="8.5" cy="8.5" r="6"/><path d="m13 13 5 5"/></svg>Find my payment</button><input disabled aria-label="The payment’s ID" placeholder="Paste its ID" autocomplete="off" autocapitalize="off" spellcheck="false" enterkeyhint="search"></form>
+  </header>
+  <h1 id="line" aria-live="polite">About <span>16</span> cents gets you into the next block</h1>
+  <button id="you" hidden aria-label="You. Arrow keys move you along the beach, Enter says how often you’d be in."><img src="/tide/you.webp" alt="" draggable="false"><span></span></button>
+  <div id="one" hidden></div>
+</main>
+<div id="after">
+  <section><h2>If yours is late</h2><p>Nothing is lost. A later block takes it, and if none ever does, the money never left you. In a hurry? Look for “speed up” in your wallet: it pays a little more.</p></section>
+  <section><h2>If your wallet asks for more</h2><p>Look for “custom” by the fee and type <span id="rate">1.2</span> sat/vB<span id="whole">, or 2 if it takes only whole numbers</span>. Still more? Every payment you once received and spend now adds about <span id="extra">9 cents</span>.</p></section>
+  <section><h2>What you see here</h2><p>Every payment waiting at our own server, in the order it would put them into blocks. The larger a stone, the more it moves, counting what goes back to its sender as change; the <span class="day">darker</span><span class="night">brighter</span>, the more it pays to go first. Miners choose for themselves, so some stay behind.</p></section>
+  <p class="next">When does the next block come? <a href="/any-second-now/">Any second now</a></p>
+  <img src="/tide/name.webp" alt="Bitview" width="1600" height="330">
+</div>
+<div id="tall"></div>
+<script type="module" src="/tide/shore.js"></script>
