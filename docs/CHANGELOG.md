@@ -13,6 +13,8 @@ All notable changes to Bitview will be documented in this file.
 - The front page is new. Twelve apps pass one after the other, each with its picture or a short film and today's figure in
   a line; a swipe or a tap on the pause button takes over. Below, every app stands in rows by what it answers. A line opens
   a card that says what its app is for, and the picture opens the app itself.
+- Any second now is an eclipse that gains a ray a minute. Below it, the block your own payment is in, or likely to be in,
+  found by its transaction ID, and when block 1,000,000 should come. What sending costs is the same figure as on the front page.
 - Lost, a new page (`/lost/`): the 2.2 million bitcoin that haven't moved in 15 years, as 22 cases left on a baggage belt,
   the 11 that are likely Satoshi's in blue. A line leads back to December 2011, when 78 cases lay there, and shows when each
   one left. Below it: why 15 years, whether they are lost, what they were worth, the largest one, why it isn't four million,

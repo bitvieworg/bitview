@@ -1,5 +1,5 @@
 <!doctype html>
-<!-- (data-drawing until the waits are read or can't be: shots wait on it, and the reader's place is kept till then.) -->
+<!-- (data-drawing until what its parts show is read or can't be: shots wait on it, and the reader's place is kept till then.) -->
 <html lang="en" data-drawing>
   <head>
     <meta charset="utf-8" />
@@ -15,7 +15,7 @@
     <meta property="og:description" content="How long until the next Bitcoin block, and why waiting doesn’t bring it closer." />
     <!-- /page-info-head -->
     <meta name="color-scheme" content="light dark" />
-    <meta name="theme-color" media="(prefers-color-scheme: light)" content="#dfe3e8" />
+    <meta name="theme-color" media="(prefers-color-scheme: light)" content="#f4f3f0" />
     <meta name="theme-color" media="(prefers-color-scheme: dark)" content="#0d0e12" />
     <meta property="og:type" content="website" />
     <meta property="og:site_name" content="Bitview" />
@@ -23,7 +23,7 @@
     <meta property="og:image:width" content="1200" />
     <meta property="og:image:height" content="630" />
     <meta property="og:image:type" content="image/jpeg" />
-    <meta property="og:image:alt" content="A round timer. From its middle, rays of light show when the next block could come: most of them soon, a few much later" />
+    <meta property="og:image:alt" content="An eclipse with nineteen rays, one for each minute since the last block, placed as on a clock, from gold to red" />
     <meta name="twitter:card" content="summary_large_image" />
     <!-- (No launch tag: with it comes the manifest, and a clock added to the Home Screen from here would open the front page.) -->
     <meta name="apple-mobile-web-app-capable" content="yes" />
@@ -38,11 +38,14 @@
     <link rel="modulepreload" fetchpriority="low" href="/any-second-now/waits.js" />
     <link rel="modulepreload" fetchpriority="low" href="/modules/bitview-charts/dates.js" />
     <link rel="modulepreload" fetchpriority="low" href="/any-second-now/draw.js" />
+    <link rel="modulepreload" fetchpriority="low" href="/any-second-now/pay.js" />
     <link rel="modulepreload" fetchpriority="low" href="/any-second-now/sound.js" />
+    <link rel="modulepreload" fetchpriority="low" href="/any-second-now/sun.js" />
     <link rel="modulepreload" fetchpriority="low" href="/any-second-now/more.js" />
     <link rel="modulepreload" fetchpriority="low" href="/assets/read.js" />
     <link rel="modulepreload" fetchpriority="low" href="/any-second-now/years.js" />
-    <link rel="modulepreload" fetchpriority="low" href="/any-second-now/pay.js" />
+    <link rel="modulepreload" fetchpriority="low" href="/assets/fee.js" />
+    <link rel="modulepreload" fetchpriority="low" href="/modules/fee-rate/index.js" />
     <!-- /modules -->
     <style>
       /* word rules */
@@ -131,7 +134,7 @@
       @property --ground { syntax: "<color>"; inherits: true; initial-value: #808080; }
       @property --ink { syntax: "<color>"; inherits: true; initial-value: #808080; }
       @property --soft { syntax: "<color>"; inherits: true; initial-value: #808080; }
-      :root { color-scheme: light dark; -webkit-text-size-adjust: 100%; --side: 22px; --word-side: var(--side); --ground: light-dark(#dfe3e8, #0d0e12); --ink: light-dark(#14161b, #f4f1e8); --soft: light-dark(#4c5460, #a9adb8); --next: #f7931a; }
+      :root { color-scheme: light dark; -webkit-text-size-adjust: 100%; --side: 22px; --word-side: var(--side); --ground: light-dark(#f4f3f0, #0d0e12); --ink: light-dark(#14161b, #f4f1e8); --soft: light-dark(#4c5460, #a9adb8); --next: #f7931a; }
       body { background: var(--ground); color: var(--ink); font: 500 19px/1.36 Jost, "Jost Fallback", system-ui, sans-serif; font-variant-numeric: tabular-nums lining-nums; overflow-x: clip; }
       p { text-wrap: pretty; } #so { text-wrap: balance; min-height: 3lh; max-width: 26em; }
       button { font: inherit; color: inherit; border: 0; background: none; padding: 0; cursor: pointer; -webkit-tap-highlight-color: transparent; }
@@ -149,16 +152,24 @@
       header a { display: inline-flex; gap: 8px; align-items: center; height: 48px; color: inherit; text-decoration: none; }
       header img { width: 20px; }
       .first { position: relative; min-height: 100svh; display: flex; flex-direction: column; }
-      #dial { width: 100%; touch-action: pan-y; height: min(108vw, 56svh); margin-top: -12px; }
+      #dial { width: 100%; touch-action: pan-y; height: min(108vw, 56svh, 100svh - 320px); margin-top: -12px; }
+      /* Its number and words, in the disc: as large as it allows, and never under 12 px. (cqmin: a hundredth of the timer's shorter side.) */
+      #dial { display: grid; grid: 100% / 100%; container-type: size; }
+      #dial > * { grid-area: 1 / 1; }
+      #dial canvas { width: 100%; height: 100%; }
+      #dial p { place-self: center; translate: 0 .94cqmin; pointer-events: none; -webkit-user-select: none; user-select: none; font-size: max(12px, 3.8cqmin); font-weight: 600; line-height: 1.12; }
+      #dial p > * { display: block; width: fit-content; margin-inline: auto; white-space: nowrap; }
+      #dial b { font-size: 16cqmin; font-weight: inherit; font-variant-numeric: proportional-nums; line-height: .858; }
       .words { padding: 0 var(--side) 12px; margin-top: auto; }
       h1 span { display: block; font-size: min(5.4vw, 27px); line-height: 1.24; letter-spacing: -.005em; text-wrap: balance; padding-bottom: .4em; }
       h1 b { font-weight: inherit; }
       h1 { font-size: min(11.6vw, 70px); padding-bottom: .14em; line-height: 1.02; font-weight: 600; letter-spacing: -.02em; }
-      .act { padding-top: 10px; display: flex; flex-wrap: wrap; gap: 10px 12px; font-size: min(1em, 4.5vw); align-items: center; }
-      #back, [hidden] { display: none; }
-      #back.on { display: block; }
-      #back.on + #ring { display: none; }
-      body:not(.known) :is(section:not(.first), footer) { display: none; }
+      .act { min-height: 66px; padding-top: 16px; display: flex; flex-wrap: wrap; gap: 10px 12px; font-size: min(1em, 4.5vw); align-items: center; }
+      [hidden], body:not(.known) #yours { display: none !important; } /* (it comes with the bell, beside it) */
+      /* A figure on its way has its room in the sentence, or the sentence the room of the longest it can come to; a picture that can't come says so in its place. */
+      i { font-style: normal; } i:not(.in) { visibility: hidden; }
+      [data-longest] { display: grid; } [data-longest]::after { content: attr(data-longest); visibility: hidden; } [data-longest] > *, [data-longest]::after { grid-area: 1 / 1; }
+      .picture { position: relative; } :is(.lost:not(.known) .picture:has(#ages, #tracks, #gather, #fan, #day), .picture.lost)::before { content: "Can’t be read right now. Trying again."; position: absolute; inset: 100px 0 auto; text-align: center; }
       /* An open phone upright, a tablet: the clock takes what the words leave. */
       @media (min-width: 560px) {
         :root { --side: 32px; }
@@ -195,16 +206,16 @@
       #key { min-height: 4lh; } #fan { height: 220px; }
       #die { height: 250px; touch-action: manipulation; cursor: pointer; }
       #day { height: min(100vw - 2 * var(--side), 480px); touch-action: manipulation; cursor: pointer; }
-      #tries, #threw, #read { min-height: 2lh; }
-      #ages { height: 440px; } #lamps { height: 262px; } #tracks { height: 372px; } #hill { height: 330px; }
-      #heaps { height: 340px; touch-action: pan-y; cursor: pointer; }
-      #lit { min-height: 3lh; } #heap, #since { min-height: 2lh; }
+      #tries, #threw { min-height: 2lh; }
+      #ages { height: 440px; } #gather { height: 400px; } #tracks { height: 372px; } #hill { height: 330px; }
+      #since { min-height: 2lh; }
       #queue { height: 324px; } #place { min-height: 4lh; } #your-payment .after p + p { margin-top: 12px; } #your-payment .after a { margin-top: 18px; }
       #your-payment label { display: block; margin-top: 14px; } #paid { font-weight: 600; } #sats { display: block; }
+      #txid { appearance: none; display: block; width: 100%; height: 50px; margin-top: 8px; padding: 0 14px; border: 1.5px solid var(--soft); border-radius: 12px; background: none; color: inherit; font: inherit; text-overflow: ellipsis; }
+      #sent { margin-top: 8px; } .queued { margin-top: 26px; }
       #fee { appearance: none; display: block; width: 100%; height: 48px; margin: 0; background: linear-gradient(var(--soft) 0 0) center / 100% 3px no-repeat; touch-action: pan-y; cursor: pointer; }
       #fee::-webkit-slider-thumb { appearance: none; width: 30px; height: 30px; border-radius: 50%; border: 0; background: var(--ink); }
       #fee::-moz-range-thumb { width: 30px; height: 30px; border-radius: 50%; border: 0; background: var(--ink); }
-      #year { width: 100%; margin: 26px 0 12px; height: 300px; touch-action: pan-y; cursor: pointer; }
       /* What comes next starts below the strip under Safari's floating bar, where it would be cut: 91 px of page on the test iPhone, though it says 40 (100lvh - 100svh). */
       section.first + section { padding-top: 108px; }
       footer { padding: 68px var(--side) 40px; max-width: 1120px; margin-inline: auto; }
@@ -215,8 +226,8 @@
 
       /* The clock alone. */
       #out, #note { display: none; }
-      .alone :is(#leave, .words, header a, section:not(.first), footer) { display: none; }
-      .alone { --ground: light-dark(#dfe3e8, #000); overflow: hidden; }
+      .alone :is(#leave, .words, #dial p, header a, section:not(.first), footer) { display: none; }
+      .alone { --ground: light-dark(#f4f3f0, #000); overflow: hidden; }
       .alone.night { --ground: #000; }
       .alone .first { height: 100svh; }
       .alone #dial { position: fixed; inset: 0; width: 100%; height: 100%; margin: 0; transition: opacity .8s; }
@@ -227,9 +238,9 @@
 
       @media (min-width: 900px) {
         :root { --side: 40px; }
-        section:not(.first, #when-it-takes-an-hour) { display: grid; grid-template: "picture text" auto "picture after" 1fr / 1fr 1fr; column-gap: 64px; }
-        section:not(.first, #when-it-takes-an-hour) .text { grid-area: text; padding-top: 20px; } section:not(.first) .picture { grid-area: picture; margin: 0; } section:not(.first) .after { grid-area: after; padding-top: 16px; }
-        h2 { font-size: 44px; } #when-it-takes-an-hour .text { max-width: 560px; }
+        section:not(.first) { display: grid; grid-template: "picture text" auto "picture after" 1fr / 1fr 1fr; column-gap: 64px; }
+        section:not(.first) .text { grid-area: text; padding-top: 20px; } section:not(.first) .picture { grid-area: picture; margin: 0; } section:not(.first) .after { grid-area: after; padding-top: 16px; }
+        h2 { font-size: 44px; }
       }
       @media (min-aspect-ratio: 5/4) { .alone #note { right: auto; width: 170px; text-align: left; } }
 
@@ -241,12 +252,13 @@
         :is(header, .act, #so), section:not(.first), footer { display: none; }
         .first { flex-direction: row-reverse; min-height: 0; height: 630px; }
         #dial { width: 600px; height: 560px; margin-top: 62px; } /* (clear of Bitview's mark, top right) */
+        #dial p { font-size: 32px; } /* (a card is seen small) */
         .words { align-self: start; padding: 72px 0 0 60px; }
         h1 { font-size: 64px; } h1 span { font-size: 34px; }
         h1::before { content: "Any second now"; display: block; margin-bottom: 24px; font-size: 88px; }
       }
     </style>
-    <noscript><style>#dial, .act, #leave { display: none; } .words { margin: 32px 0 0; }</style></noscript>
+    <noscript><style>#dial, .act, section:not(.first), footer { display: none; } .words { margin: 32px 0 0; }</style></noscript>
     <!-- place -->
     <script>
       // Written into the page by home.mjs. The page puts the reader's place back itself, kept for each history entry as a
@@ -261,7 +273,7 @@
         const newKey = () => String(Math.random()), keyInState = !store || !nav;
         // The page's sections, in its order, each at base + its name + "/" (home.mjs reads them from the page), and the
         // names they had once, by the old one ("" for the page itself).
-        const base = "/any-second-now/", names = ["your-payment","was-it-ever-stuck","six-blocks","now-or-in-an-hour","waiting-brings-it-no-closer","one-chance-a-second","why-it-feels-long","when-it-takes-an-hour","no-two-hours-alike","why-ten-minutes","how-its-counted"], were = new Map([]), ownHash = false;
+        const base = "/any-second-now/", names = ["your-payment","was-it-ever-stuck","six-blocks","the-millionth-block","now-or-in-an-hour","waiting-brings-it-no-closer","why-it-feels-long","why-ten-minutes","how-its-counted"], were = new Map([["no-two-hours-alike","now-or-in-an-hour"],["one-chance-a-second","waiting-brings-it-no-closer"],["when-it-takes-an-hour","was-it-ever-stuck"]]), ownHash = false;
         // A hash the page doesn't own leaves the address while the page is still read, before the browser would scroll to
         // it on its own: one naming a section, or a name a section had (a link from before sections had addresses), for
         // the section's address; any other for the address alone, the page then going to the point it named itself.
@@ -383,67 +395,68 @@
 <main>
 <section class="first">
 <header><a href="/"><img src="/assets/logo/logo.svg" alt="" />Bitview</a><button id="out">‹ Back</button></header>
-<canvas id="dial" role="img" aria-label="A timer"></canvas>
+<div id="dial"><canvas role="img" aria-label="A timer"></canvas><p aria-hidden="true"></p></div>
 <p id="note" role="status"></p><p id="heard" role="status"></p>
 <div class="words">
 <h1><span id="lead">However long you’ve waited for a Bitcoin block, it’s</span> <b id="big">10 more minutes</b></h1>
 <p id="so">on average. It could also come any second now.</p>
-<div class="act"><button id="back" class="go">Back to now</button><button id="ring" class="go">Ring when it comes</button><button id="more" class="also">Wait longer</button></div>
+<div class="act"><button id="ring" class="go">Ring when it comes</button><a id="yours" class="also" href="/any-second-now/your-payment/">My payment</a></div>
 </div>
 </section>
-<section id="your-payment" hidden>
-<div class="text"><h2>And your payment?</h2><p id="queued"></p></div>
+<section id="your-payment">
+<div class="text"><h2>And your payment?</h2><label for="txid">Paste its transaction ID</label><input id="txid" type="text" autocomplete="off" autocapitalize="off" autocorrect="off" spellcheck="false" enterkeyhint="go" /><p id="sent">Your wallet shows it, often as “txid”.</p><div class="press"><button id="told" class="go" hidden></button></div>
+<p class="queued" data-longest="Payments arrive in blocks, a few thousand at a time, and the highest fees go first. 88,888 are waiting, ten to a dot. To be in the next block, a usual payment should pay a fee of about 88 cents right now."><span>Payments arrive in blocks, a few thousand at a time, and the highest fees go first. <span id="queued"></span></span></p></div>
 <div class="picture"><canvas id="queue" role="img" aria-label="The payments that wait, block by block, highest fees first. The large dot is yours"></canvas>
-<label for="fee">Slide to the fee you paid: <b id="paid"></b><span id="sats"></span></label><input id="fee" type="range" min="0" max="1000" step="any" /></div>
-<div class="after"><p id="place"></p><p>Too low a fee doesn’t lose the money. The payment waits for room, and many wallets can raise its fee. If it never gets in, the money is still yours.</p><p>Your wallet shows a transaction ID, or txid. The Explorer finds your payment by it.</p><a class="also" href="/explorer/">Find your payment</a></div>
+<label for="fee">Or slide to the fee you paid: <b id="paid"></b><span id="sats">Wallets often call it the network fee.</span></label><input id="fee" type="range" min="0" max="1000" step="any" disabled /></div>
+<div class="after"><p id="place"></p><p>Too low a fee doesn’t lose the money. The payment waits for room, and many wallets can raise its fee. If it never gets in, the money is still yours.</p></div>
 </section>
 <section id="was-it-ever-stuck">
-<div class="text"><h2>Was it ever stuck?</h2><p></p></div>
+<div class="text"><h2>Was it ever stuck?</h2><p>Not since its beginnings. In 2009, when hardly any computers were looking for blocks, whole days went by without one. Since 2011 no wait has lasted longer than <i>145</i> minutes.</p></div>
 <div class="picture"><canvas id="ages" role="img" aria-label="The longest wait of each year since 2009"></canvas></div>
-<p class="after" id="since"></p>
+<p class="after" id="since">The longest wait of each year, in minutes. The line is the wait you’re in.</p>
 </section>
 <section id="six-blocks">
 <div class="text"><h2>If you wait for six</h2><p>Whoever wants to be very sure of a payment waits for six blocks. That’s an hour on average, and luck decides the rest. Here are twelve real ones, each from a moment picked by chance.</p></div>
-<div class="picture"><canvas id="tracks" role="img" aria-label="Twelve waits for six blocks, side by side"></canvas><div class="press"><button id="others" class="go">Twelve others</button></div></div>
-<p class="after" id="span"></p>
+<div class="picture"><canvas id="tracks" role="img" aria-label="Twelve waits for six blocks, side by side"></canvas><div class="press"><button id="others" class="go">Twelve other waits</button></div></div>
+<p class="after" id="span">In the past year, one in ten took less than <i>32</i> minutes, and one in ten more than <i>95</i>.</p>
+</section>
+<section id="the-millionth-block">
+<div class="text"><h2>The millionth block is easier to tell than the next</h2><p data-longest="The next block may be seconds away, or half an hour. Block 1,000,000 is about 18,400 blocks away, and should come between April 28 and May 4, 2027."><span id="should">The next block may be seconds away, or half an hour. Block 1,000,000 is about <i>18,400</i> blocks away, and should come between <i>April 28</i> and <i>May 4, 2027</i>.</span></p></div>
+<div class="picture"><canvas id="gather" role="img" aria-label="How long 1, 6, 144, 2,016 and all the blocks up to block 1,000,000 took before, side by side: the more blocks, the closer to the usual time"></canvas></div>
+<p class="after">Each line is one time in the past. A single block can take three times as long as usual, or come at once. Over many blocks, luck evens out. Nine in ten fell within the times beside each name.</p>
 </section>
 <section id="now-or-in-an-hour">
-<div class="text"><h2>Any second now, or in an hour</h2><p id="key"></p></div>
-<div class="picture"><canvas id="fan" role="img" aria-label="The timer’s rays side by side, over the minutes from now: crowded at first, then fewer and fewer"></canvas><div class="press"><button id="leave" class="also">Leave it on as a clock</button></div></div>
+<div class="text"><h2>Any second now, or in an hour</h2><p id="key">Each line is an earlier wait for a block, from the past year, that got as far as this one, <i>10 minutes</i>, and then went on. They stand side by side, each at the minute it ended.</p></div>
+<div class="picture"><canvas id="fan" role="img" aria-label="A hundred earlier waits side by side, over the minutes from now: crowded at first, then fewer and fewer"></canvas><div class="press"><button id="leave" class="also">Leave it on as a clock</button></div></div>
 </section>
 <section id="waiting-brings-it-no-closer">
 <div class="text"><h2>Waiting doesn’t bring it closer</h2>
 <p id="threw">Nine throws, no six. Is one due? No: each throw has one chance in six.</p></div>
 <div class="picture"><canvas id="die" role="img" aria-label="A die, and the throws before it"></canvas><div class="press"><button id="throw" class="go">Throw it</button></div></div>
-<p class="after" id="same"></p>
-</section>
-<section id="one-chance-a-second">
-<div class="text"><h2>One chance in <span id="odds">600</span></h2><p>Every second, one of these lamps lights up, whichever chance picks. If it’s the orange one, that’s a block. This is all that Bitcoin’s waiting is.</p></div>
-<div class="picture"><canvas id="lamps" role="img" aria-label="Several hundred lamps, one of them orange. Each second another one lights up"></canvas><div class="press"><button id="fast" class="go">Faster</button></div></div>
-<p class="after" id="lit"></p>
+<p class="after" id="same">Blocks are made the same way. Computers everywhere guess number after number until one is right, and a wrong guess brings the right one no closer. In the past year, <i>63</i>&nbsp;of&nbsp;100 waits were over within ten minutes. Of those that had already lasted half an hour, <i>63</i>&nbsp;of&nbsp;100 were over ten minutes later.</p>
 </section>
 <section id="why-it-feels-long">
-<div class="text"><h2>Why the wait feels long</h2><p id="walk"></p></div>
+<div class="text"><h2>Why the wait feels long</h2><p id="walk">The average wait is <i>10</i> minutes. But look at yesterday’s <i>144</i> blocks, where <i>144</i> are usual: the waits longer than that fill most of the ring. So that’s where you usually land. The wait you walk into lasts about <i>20</i> minutes: <i>10</i>&nbsp;already gone, <i>10</i>&nbsp;still to come.</p></div>
 <div class="picture"><canvas id="day" role="img" aria-label="Yesterday as a ring, each wait an arc as long as it lasted"></canvas><div class="press"><button id="in" class="go">A random moment</button><button id="listen" class="also">Hear the day</button></div></div>
-<p class="after" id="tries"></p>
+<p class="after" id="tries">Or press the ring anywhere.<span id="click"> The day’s sound is a click for each block.</span></p>
 </section>
-<section id="when-it-takes-an-hour">
-<div class="text"><h2>When it&nbsp;takes an&nbsp;hour</h2><p id="hours"></p></div>
-<canvas id="year" tabindex="0" role="slider" aria-label="The past year’s waits of an hour and more" aria-valuetext=""></canvas>
-<p class="after" id="read"></p>
-</section>
-<section id="no-two-hours-alike">
-<div class="text"><h2>No two hours alike</h2><p id="alike"></p></div>
-<div class="picture"><canvas id="heaps" tabindex="0" role="slider" aria-label="Every hour of the past year, heaped by how many blocks it brought" aria-valuetext=""></canvas></div>
-<p class="after" id="heap"></p>
-</section>
-<section id="why-ten-minutes" hidden>
-<div class="text"><h2>Why it stays ten minutes</h2><p id="harder"></p></div>
+<section id="why-ten-minutes">
+<div class="text"><h2>Why it stays ten minutes</h2><p id="harder">The computers that look for blocks make <i>64 billion</i> times as many guesses a second as in 2010. A block still takes about ten minutes.</p></div>
 <div class="picture"><canvas id="hill" role="img" aria-label="Above, the guesses a second, rising steeply since 2010. Below, the average wait of each year, always near ten minutes"></canvas></div>
 <p class="after">About every two weeks Bitcoin looks back. If blocks came too fast, it makes the guessing harder; if too slowly, easier.</p>
 </section>
 </main>
-<footer><h2 id="how-its-counted">How it’s counted</h2><div id="counted"></div><a class="also" href="/explorer/">See the latest blocks</a></footer>
+<footer><h2 id="how-its-counted">How it’s counted</h2>
+<p><b>A block</b> <span>is a batch of payments, added to Bitcoin all at once.</span></p>
+<p><b>The past year</b> <span id="year">is the 365 days up to the last block: <i>52,128</i> waits, about <i>10</i> minutes each. The picture under “Any second now, or in an hour” shows 100 of those that got as far as this one.</span></p>
+<p><b>Yesterday</b> <span id="that">is the last whole day by your own clock. It had <i>144</i> blocks; a day has <i>144</i> on average.</span></p>
+<p><b>The times</b> <span>are written on the blocks by those who make them, and can be off by a minute or two.</span></p>
+<p><b>The longest waits</b> <span>of each year leave out two gaps in Bitcoin’s records: the five days before the first block after the very first, and nearly seven hours on August 15, 2010. That day blocks did come, as those who were there tell it, but hours of them were replaced to undo a mistake.</span></p>
+<p><b>A usual payment</b> <span>spends one coin and makes two, the paid one and the change: 141 vbytes, the size a fee is counted by. What the coming blocks hold is worked out from the payments our node knows of; another node may know a few others.</span></p>
+<p><b>Block 1,000,000</b> <span>is dated from every stretch of as many blocks in the past four years: nine in ten of them took a time within those dates.</span></p>
+<p><b>The die</b> <span>is thrown by chance alone. Only the first nine throws were put there, as an example.</span></p>
+<p><b>The numbers</b> <span>come live from Bitview’s own Bitcoin node.</span></p>
+<a class="also" href="/explorer/">See the latest blocks</a></footer>
 <!-- word --><svg class="bitview-word" viewBox="0 0 4631 1000" aria-hidden="true"><path d="M0 1000V0H374Q452 0 511 28Q570 55 602 108Q635 161 635 241Q635 304 616 350Q597 395 565 427Q532 458 490 478V484Q535 500 571 526Q608 552 629 597Q651 642 651 714Q651 801 613 866Q576 930 509 965Q442 1000 356 1000ZM260 767H330Q355 767 371 744Q387 721 387 674Q387 653 379 634Q372 616 359 606Q346 596 330 596H260ZM260 390H321Q339 390 352 379Q365 368 371 347Q378 327 378 297Q378 265 362 242Q346 219 321 219H260ZM735 1000V0H1001V1000ZM1285 1000V230H1093V0H1740V230H1551V1000ZM1943 1000 1773 0H2054L2110 510Q2113 536 2116 573Q2119 609 2122 645Q2125 680 2126 708H2140Q2142 680 2145 645Q2147 609 2150 573Q2153 536 2156 510L2212 0H2485L2315 1000ZM2555 1000V0H2821V1000ZM2949 1000V0H3523V230H3215V378H3471V608H3215V770H3531V1000ZM3733 1000 3577 0H3850L3881 456Q3882 468 3884 495Q3885 522 3887 554Q3890 586 3891 613H3904Q3906 593 3908 570Q3910 547 3912 524Q3914 501 3916 483Q3917 465 3917 456L3971 0H4260L4302 456Q4304 471 4306 499Q4308 526 4310 557Q4312 589 4314 613H4327Q4327 596 4328 573Q4330 551 4331 529Q4331 507 4333 488Q4334 469 4336 456L4378 0H4631L4475 1000H4176L4124 544Q4122 523 4120 495Q4118 467 4116 438Q4113 408 4112 387H4099Q4097 411 4094 443Q4092 474 4089 501Q4086 529 4084 544L4032 1000Z"/></svg><!-- /word -->
 <noscript><!-- page-info-body --><!-- /page-info-body --></noscript>
 <script type="module" src="/any-second-now/page.js"></script>
