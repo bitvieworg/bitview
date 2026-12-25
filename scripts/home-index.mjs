@@ -4,7 +4,7 @@
 /** How wide home.css sets a question on an open Duo, in letters: a longer one would take a second line, and every row is to be as high. */
 export const LINE = 34;
 /** Its own site, not a page here: it has no row and no pictures, only its place in the list. */
-const STATS = { name: "Stats", asks: "Is Bitview up, fast and used?", link: 'href="https://stats.bitview.space/"' };
+const STATS = { name: "Status", asks: "Is Bitview up, fast and used?", link: 'href="https://stats.bitview.space/"' };
 
 /** The letters that begin a column when the list stands in `of` of them, the longest as short as it can be. (Left to the browser, one column was three apps longer than the next.) @param {[string, unknown[]][]} letters @param {number} of */
 function begins(letters, of) {

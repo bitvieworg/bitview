@@ -5,9 +5,9 @@
 /** @typedef {[address: string, name: string]} Link */
 /** @type {[title: string, links: Link[]][]} */
 export const GROUPS = [
-  ["Build with it", [["/studio/presets/", "Ready-made charts"], ["/api/", "API"], ["/brk/", "Research kit"], ["/dev/", "Developers"], ["https://github.com/bitvieworg/bitview", "Code"], ["/mcp", "AI assistants"], ["/self-host/", "Run your own"]]],
+  ["Build with it", [["/studio/presets/", "Ready-made charts"], ["/api/", "API"], ["/brk/", "Research kit"], ["/dev/", "Developers"], ["https://github.com/bitvieworg/bitview", "Code"], ["/mcp", "AI assistants"], ["/self-host/", "Run your own"], ["/changes/", "Changes"], ["/logs/", "Server log"]]],
   ["About", [["/about/", "Who makes it"], ["/sponsors/", "Sponsors"], ["/support/", "Support"], ["https://x.com/_bitview_", "Follow on X"]]],
-  ["This site", [["/privacy/", "Privacy"], ["/terms/", "Terms"], ["/changes/", "Changes"], ["/benchmarks/", "Benchmarks"], ["/logs/", "Server log"], ["https://stats.bitview.space/", "Stats"]]],
+  ["bitview.space", [["https://stats.bitview.space/", "Status"], ["/privacy/", "Privacy"], ["/terms/", "Terms"], ["/benchmarks/", "Benchmarks"]]],
 ];
 
 export const foot = () => `<nav class="ends" aria-label="About Bitview">${GROUPS.map(([title, links]) => `<div><h2>${title}</h2><ul>${links.map(([address, name]) => `<li><a href="${address}">${name}</a></li>`).join("")}</ul></div>`).join("")}</nav>`;
