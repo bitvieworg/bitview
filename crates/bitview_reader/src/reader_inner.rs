@@ -59,8 +59,8 @@ fn empty_slots(blk_slots: usize) -> Arc<BlkSlots> {
     Arc::new((0..blk_slots).map(|_| ArcSwapOption::empty()).collect())
 }
 
-/// Where the last block streamed ends in its blk file: the next blocks are usually appended
-/// right after it.
+/// Where the last block streamed (after a start, the index's last) ends in its blk file: the next
+/// blocks are usually appended right after it.
 #[derive(Debug, Clone, Copy)]
 pub struct AppendPosition {
     pub hash: BlockHash,

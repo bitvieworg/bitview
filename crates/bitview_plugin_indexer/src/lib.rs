@@ -534,6 +534,13 @@ impl Indexer {
                 break;
             }
         }
+        // The first block after a start is looked for where the node appends it, as any later one.
+        if recheck_newest && next == tip.incremented() {
+            let blocks = &self.vecs.blocks;
+            let position = blocks.position.collect_one(tip).expect("indexed height");
+            let size = blocks.size.collect_one(tip).expect("indexed height");
+            self.reader.go_on_after(hash_at(tip), position, *size as usize);
+        }
         debug_assert_eq!(self.lengths.height, Height::from(blockhash.len()));
         let (lengths, prev_hash) = if next == self.lengths.height {
             (self.lengths, next.decremented().map(hash_at))
