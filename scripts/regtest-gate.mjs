@@ -680,8 +680,12 @@ async function ask(round, urls, still) {
   const found = new Set();
   /** Each deterministic answer's status and body, hashed, by URL. @type {Map<string, bigint | number>} */
   const hashes = new Map();
+  // One ranking in flight: the server answers them one at a time, and counts the wait in each one's five seconds.
+  let ranked = Promise.resolve();
   const asked = await pooled(urls, async ([path, url, sure]) => {
-    const res = await get(url);
+    const asking = path.endsWith("/ranking") ? ranked.then(() => get(url)) : get(url);
+    if (path.endsWith("/ranking")) ranked = asking.then(() => {});
+    const res = await asking;
     if (!LIVE.test(path)) hashes.set(url, Bun.hash(`${res.status}\n${res.body}`));
     if (res.status >= 200 && res.status < 300) {
       const must = MUST_FIND[path];
