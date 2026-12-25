@@ -4,7 +4,7 @@
 // every chart, as a lead's figure and summary over its chart: the first) is a served value as written (checked by
 // blog.mjs), tied to that chart when it draws its series: its dot and its value there only while it is pointed at or held
 // (a chart at rest shows no dot).
-import { BitviewClientBase } from "/modules/bitview-client/core.js";
+import { BitviewClientBase, indexToDate } from "/modules/bitview-client/core.js";
 import { createChart, Marks } from "/modules/bitview-charts/index.js";
 import { Annotations } from "/modules/bitview-charts/annotations.js";
 import { monthDay } from "/modules/bitview-charts/dates.js";
@@ -12,32 +12,36 @@ import { LINES, format, minus, parseValueOf, sinceNow, written } from "/blog/for
 
 // (Chart text in the body face, Literata at its text size.)
 const FONT = `500 12px Literata, Georgia, serif`;
+// (Canvas words and a note's room are measured as they're drawn, so their faces come first: the italic only where a chart
+// has a note. One that fails is reported, and Georgia stands in.)
+const faces = Promise.all((document.querySelector("figure[data-note]") ? [FONT, `italic ${FONT}`] : [FONT]).map((face) => document.fonts.load(face).catch(reportError)));
 const client = new BitviewClientBase({ baseUrl: location.origin, memCache: false, browserCache: false });
 const cache = new Map();
 /**
- * A served series by day, once each.
- * @param {string} id @returns {Promise<{ start: number, data: any[] }>}
+ * A served series by day from a day on (a date, or 0 for the chain's start), once each.
+ * @param {string} id @param {string | number} from @returns {Promise<{ start: number, end: number, data: any[] }>}
  */
-const served = (id) => {
-  const path = `/api/series/${id}/day1?start=0`;
+const served = (id, from) => {
+  const path = `/api/series/${id}/day1?start=${from}`;
   return cache.get(path) ?? cache.set(path, client.getJson(path).catch((/** @type {Error} */ error) => Promise.reject(new Error(`${path}: ${error.message}`)))).get(path);
 };
 
 /**
- * Series by day on the timestamp series' timeline, from the first day, NaN where a series has none, each point's day
- * beside it. A series starts on its first point not zero: the days before it held nothing because what it counts didn't
- * exist yet (SegWit before activation), and a line at 0 there would draw a fact that isn't one.
- * @param {string[]} ids
+ * Series by day on one timeline from the calendar's first day, asked for from `from` on, NaN where a series has no
+ * value, each point's day beside it. A series starts on its first point not zero: the days before it held nothing
+ * because what it counts didn't exist yet (SegWit before activation), and a line at 0 there would draw a fact that isn't
+ * one. So a series that opens on zero is asked for whole: only its history says whether that zero is such a day.
+ * @param {string[]} ids @param {string | number} [from]
  */
-async function days(ids) {
-  const [time, ...got] = await Promise.all(["timestamp", ...ids].map(served));
-  const n = time.data.length, cols = /** @type {Record<string, Float64Array>} */ ({});
+async function days(ids, from = 0) {
+  const got = await Promise.all(ids.map((id) => served(id, from).then((s) => (s.data[0] ? s : served(id, 0)))));
+  const n = Math.max(...got.map((s) => s.end)), cols = /** @type {Record<string, Float64Array>} */ ({});
   ids.forEach((id, k) => {
-    const col = (cols[id] = Float64Array.from({ length: n }, (_, i) => got[k].data[i + time.start - got[k].start] ?? NaN));
+    const col = (cols[id] = Float64Array.from({ length: n }, (_, i) => got[k].data[i - got[k].start] ?? NaN));
     for (let i = 0; i < n && !col[i]; i++) col[i] = NaN;
   });
-  const times = Float64Array.from(time.data);
-  return { dates: Array.from(times, (t) => new Date(t * 1000).toISOString().slice(0, 10)), times, cols };
+  const on = Array.from({ length: n }, (_, i) => indexToDate("day1", i));
+  return { dates: on.map((d) => d.toISOString().slice(0, 10)), times: Float64Array.from(on, (d) => d.getTime() / 1000), cols };
 }
 
 /** A page colour as a canvas needs it. @param {string} name @param {Element} [el] */
@@ -70,7 +74,7 @@ addEventListener("resize", () => innerWidth !== wide && ((wide = innerWidth), re
  * @param {Element} root @param {Look} look
  */
 async function charts(root, look) {
-  await document.fonts.load(FONT);
+  await faces;
   const figures = /** @type {HTMLElement[]} */ ([...root.querySelectorAll("figure.chart")]);
   // (A number belongs to the chart before it in the text, when that chart draws its series; a lead's figure, over its
   // chart, to the first.)
@@ -84,13 +88,18 @@ async function charts(root, look) {
       if (!span && current.dataset.series?.split(" ").includes(id)) numbers.get(current)?.push(el);
     }
   }
-  await Promise.all(figures.map((f) => draw(f, numbers.get(f) ?? [], look)));
+  // (A chart that fails says why in its own plot; the others draw.)
+  await Promise.all(figures.map((f) => draw(f, numbers.get(f) ?? [], look).catch((/** @type {Error} */ error) => {
+    const plot = /** @type {HTMLElement} */ (f.querySelector(".plot"));
+    (plot.textContent = `This chart didn't load (${error.message}).`), plot.classList.add("failed");
+    throw error;
+  })));
   return figures;
 }
 
 /**
  * A page's drawing, said on its root (data-drawing, from its markup): cleared once all of it is drawn, else the reason
- * it failed, which each chart left empty says too, and thrown on.
+ * it failed, and thrown on.
  * @param {Promise<unknown>} work
  */
 async function drawing(work) {
@@ -101,7 +110,6 @@ async function drawing(work) {
   } catch (error) {
     const reason = error instanceof Error ? error.message : String(error);
     root.dataset.drawing = `failed: ${reason}`;
-    for (const plot of document.querySelectorAll(".plot:empty")) (plot.textContent = `This chart didn't load (${reason}).`), plot.classList.add("failed");
     throw error;
   }
 }
@@ -109,7 +117,7 @@ async function drawing(work) {
 /** @param {HTMLElement} figure @param {HTMLElement[]} numbers @param {Look} look */
 async function draw(figure, numbers, look) {
   const ids = (figure.dataset.series ?? "").split(" "), box = /** @type {HTMLElement} */ (figure.querySelector(".plot"));
-  const { dates, times, cols } = await days(ids);
+  const { dates, times, cols } = await days(ids, figure.dataset.from);
   const from = Date.parse(figure.dataset.from ?? "") / 1000, first = Math.max(0, times.findIndex((t) => t >= from)), fmtName = figure.dataset.format ?? "", fmt = format(fmtName);
   const end = look.until ? dates.indexOf(look.until) + 1 : times.length, n = end - first;
   if (!end) throw new Error(`${figure.dataset.series}: no day ${look.until} to end on`);
@@ -144,7 +152,8 @@ async function draw(figure, numbers, look) {
   const place = () => marks.forEach((m, k) => m.set(shown < 0 || points[shown].k !== k ? [] : points[shown].at.map((at) => ({ at, position: /** @type {const} */ ("on"), color: color(LINES[k].line, box), size: 1.3, text: points[shown].el.textContent ?? "", priority: 2 }))));
   const show = () => {
     shown = aimed >= 0 ? aimed : held;
-    place(), c?.holdCrosshair(shown >= 0 ? points[shown].at.at(-1) : NaN), figure.classList.toggle("pointed", shown >= 0);
+    // (Marks set ask for no frame, and holding may move no crosshair.)
+    place(), c?.holdCrosshair(shown >= 0 ? points[shown].at.at(-1) : NaN), c?.invalidate();
     points.forEach((p, j) => (p.el.classList.toggle("on", j === shown), (p.el.ariaPressed = String(j === held))));
   };
   /** A click, tap, Enter or Space on a number: holds it, or lets it go when it is the one held. The
@@ -152,6 +161,8 @@ async function draw(figure, numbers, look) {
   const press = (j) => ((aimed = -1), (held = held === j ? -1 : j), show());
   const release = () => ((held = -1), show());
   const redraw = () => {
+    // (Drawn anew for a scheme or a width, on the days it showed.)
+    const view = c?.time.bound;
     c?.destroy(), box.replaceChildren();
     const text = color("--soft", box), ink = color("--ink", box);
     c = createChart(box, {
@@ -169,7 +180,7 @@ async function draw(figure, numbers, look) {
       pane.add(m);
       return m;
     });
-    c.setRange(0, n - 1);
+    c.setRange(view?.from ?? 0, view?.to ?? n - 1);
     show();
     // (Its note ends at its day, its leader marking where the change starts; each line named at its end in its colour,
     // so no colour needs a key.)
@@ -187,7 +198,7 @@ async function draw(figure, numbers, look) {
     el.tabIndex = 0, el.setAttribute("role", "button"), el.setAttribute("aria-label", `${el.textContent}: show on the chart`);
     // (A mouse shows it while over the number, the keyboard while focused; a click or tap holds it till the same number, another or the chart is pressed.)
     el.addEventListener("pointerenter", (e) => e.pointerType === "mouse" && ((aimed = j), show()));
-    el.addEventListener("pointerleave", (e) => e.pointerType === "mouse" && aimed === j && ((aimed = -1), show()));
+    el.addEventListener("pointerleave", (e) => e.pointerType === "mouse" && aimed === j && ((aimed = points.findIndex((q) => q.el.matches(":focus-visible"))), show()));
     el.addEventListener("focus", () => el.matches(":focus-visible") && ((aimed = j), show()));
     el.addEventListener("blur", () => aimed === j && ((aimed = -1), show()));
     el.addEventListener("click", () => press(j));
@@ -201,14 +212,16 @@ async function draw(figure, numbers, look) {
 /**
  * Since the post was written, for an element whose data-id and data-format name its series and format, and data-then
  * its value as the post wrote it: its live words (format.js's sinceNow), from its latest value, with its day when
- * that isn't the running day (the timeline's last).
- * @param {HTMLElement} el
+ * that isn't the running day: not the series' last, or over for a full day (a stalled server's; one day's grace, as
+ * a new day has no value before its first block). `from`: its lead chart's first day, so the two ask once.
+ * @param {HTMLElement} el @param {string} [from]
  */
-async function since(el) {
+async function since(el, from) {
   const { id = "", format: fmt = "", then = "" } = el.dataset;
-  const { dates, cols } = await days([id]), v = cols[id], last = v.findLastIndex(Number.isFinite);
+  const { dates, cols } = await days([id], from), v = cols[id], last = v.findLastIndex(Number.isFinite);
   if (last < 0) throw new Error(`${id}: no value to say since written`);
-  return sinceNow(fmt, Number(then), v[last], last === dates.length - 1 ? "" : monthDay(dates[last]));
+  const running = last === dates.length - 1 && Date.now() - Date.parse(dates[last]) < 2 * 864e5;
+  return sinceNow(fmt, Number(then), v[last], running ? "" : monthDay(dates[last]));
 }
 
 /**
@@ -219,7 +232,8 @@ async function since(el) {
  */
 async function live(root) {
   const line = /** @type {HTMLElement | null} */ (root.querySelector(".since")), now = line?.querySelector(".now");
-  await Promise.all([charts(root, {}), line && since(line).then((html) => void (/** @type {Element} */ (now).innerHTML = html))]);
+  const lead = /** @type {HTMLElement | null} */ (root.querySelector("figure.chart"));
+  await Promise.all([charts(root, {}), line && since(line, lead?.dataset.from).then((html) => void (/** @type {Element} */ (now).innerHTML = html))]);
 }
 
 /** A post: its lead, then its body. */

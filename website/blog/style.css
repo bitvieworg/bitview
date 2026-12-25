@@ -70,9 +70,10 @@ footer .follow button { min-height: 44px; padding: 0 16px; border: 1px solid var
 @media (width < 670px) { .page .plot { margin-right: calc(env(safe-area-inset-right) - var(--gutter)); } }
 
 /* A number tied to its chart (blog.js sets --c to its line's colour): underlined in it, a fingertip's reach, lit while
-   shown, over an index entry's link that reaches across it. */
+   shown, over an index entry's link that reaches across it. A button by role only: its text stays the sentence's, so it
+   is selected and copied with it, over the craft rules (Safari needs the prefix). */
 data { white-space: nowrap; font-variant-numeric: tabular-nums lining-nums; }
-.n { position: relative; z-index: 1; color: var(--ink); text-decoration: underline 2px var(--c, currentColor); text-underline-offset: 4px; cursor: pointer; border-radius: 3px; }
+.n { position: relative; z-index: 1; color: var(--ink); text-decoration: underline 2px var(--c, currentColor); text-underline-offset: 4px; cursor: pointer; border-radius: 3px; -webkit-user-select: text; user-select: text; }
 .n::before { content: ""; position: absolute; inset: calc((1.3em - 1lh) / 2) -4px; }
 /* (A since line's number is the only target in it, so its reach grows to the full 44px, centred on the text.) */
 .since .n::before { inset-block: calc((1.3em - 44px) / 2); }
