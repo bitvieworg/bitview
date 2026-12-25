@@ -1,0 +1,132 @@
+/* Copper, bronze and gold on dark stone, or on pale. Words left and picture right where the screen is wider than high. */
+/* Optima is on every Apple device; elsewhere Libertinus Sans, drawn after the same idea. A browser that has Optima never asks for it. */
+@font-face { font-family: "Libertinus Sans"; src: url("/assets/fonts/LibertinusSans-Bold.patina.woff2") format("woff2"); font-weight: 700; font-display: swap; }
+/* Colours by type, so that the pictures drawn by script read the one that holds now, light or dark. */
+@property --ground { syntax: "<color>"; inherits: true; initial-value: #808080; }
+@property --ink { syntax: "<color>"; inherits: true; initial-value: #808080; }
+:root {
+  color-scheme: light dark;
+  --ground: light-dark(#dfe4de, #0c1110);
+  --ink: light-dark(#16201d, #f1ede2);
+  --gold: light-dark(#a56600, #ffcd4a);
+  --edge: max(20px, env(safe-area-inset-left));
+  --cut: Optima, "Libertinus Sans", "Libertinus Sans Fallback", sans-serif;
+  background: var(--ground);
+  color: var(--ink);
+  font: 17px/1.45 -apple-system, system-ui, sans-serif;
+  -webkit-text-size-adjust: 100%;
+}
+* { box-sizing: border-box; margin: 0; }
+/* No length follows the insets above and below: they come and go with Safari's bar, and nothing may move with it. */
+body { overflow-x: clip; }
+main, footer { font-variant-numeric: normal; } /* no number here changes in its place, and a canvas knows no other digits */
+/* Safari on a phone hasn't painted yet what a hard flick brings, and shows bare ground; a layer for each part is painted ahead. */
+@supports (-webkit-touch-callout: none) { section, footer { will-change: transform; } }
+header { position: absolute; z-index: 2; inset: 0 0 auto; padding: 10px var(--edge); }
+.brand { display: inline-flex; align-items: center; gap: 8px; min-height: 36px; color: var(--ink); font-weight: 600; text-decoration: none; & img { width: 20px; height: 20px; } }
+/* A canvas's font is that of the words drawn on it. */
+canvas { display: block; width: 100%; font-size: 16px; }
+
+h1, h2, .title { font-family: var(--cut); font-weight: 700; text-wrap: balance; }
+:is(h1, h2):empty::before { content: "Reading the latest block…"; }
+/* Stays in one line, unless the letters are too large for one. */
+.tied { display: inline-block; }
+.title, footer h2 { font-size: clamp(34px, 9.4vw, 54px); line-height: 1.04; letter-spacing: -0.012em; }
+.life h1, .part h2 { font-size: clamp(29px, 8.2vw, 54px); line-height: 1.14; letter-spacing: -0.008em; font-variant-numeric: lining-nums; & strong { color: var(--gold); } }
+.lead { margin-top: 14px; max-width: 34em; text-wrap: pretty; }
+
+.life { min-height: 100svh; padding-top: 56px; display: grid; grid-template: minmax(30svh, 1fr) auto / minmax(0, 1fr); touch-action: pan-y pinch-zoom; user-select: none; -webkit-user-select: none; -webkit-touch-callout: none; cursor: grab; &.held { cursor: grabbing; } }
+.picture { position: relative; overflow: clip; & canvas { position: absolute; inset: 0; height: 100%; } }
+.life .said { padding: 18px var(--edge) 12px; }
+.life h1 { min-height: 4lh; }
+.ages { position: relative; margin-inline: calc(-1 * var(--edge)); padding-top: 1lh; font: 600 16px/22px -apple-system, system-ui, sans-serif; & canvas { height: var(--row, 88px); } }
+input[type="range"] { position: absolute; inset: 0; width: 100%; height: 100%; opacity: 0; pointer-events: none; }
+:has(> input:focus-visible) > canvas { outline: 2px solid var(--gold); outline-offset: -2px; border-radius: 16px; }
+/* The age under the coin on the line, above it, where no finger covers it. */
+.age { position: absolute; top: 0; left: 0; white-space: nowrap; &::first-letter { text-transform: uppercase; } }
+/* The two ends of a scale. */
+.names { display: flex; justify-content: space-between; gap: 16px; padding-inline: var(--edge); & :last-child { text-align: end; } }
+
+.title { padding: 64px var(--edge) 0; }
+.since { min-height: 3lh; padding: 14px var(--edge) 0; margin: 0; }
+/* Where in a life the page stands. */
+.stage { padding: 0 var(--edge) 20px; font: 700 22px/1.2 var(--cut); }
+/* Each part is the first screen again: a picture, --tall high, and a sentence under it. */
+.part { --tall: clamp(300px, 60svh, 620px); padding-top: 72px; & h2 { min-height: 2lh; } & .picture { height: var(--tall); } & .said { padding: 18px var(--edge) 0; } & .lead:empty { display: none; } }
+.halves span { position: absolute; right: 20px; font-size: 16px; font-weight: 600; }
+/* Where the words come first. */
+.stage + .said { padding: 0 var(--edge) 18px; }
+#born { --tall: clamp(330px, 88vw, 560px); }
+#first-move { --tall: clamp(253px, 72vw - 23px, 477px); }
+#at-rest { --tall: clamp(400px, 104vw, 620px); }
+#after-15-years { --tall: clamp(327px, 58svh - 23px, 597px); }
+/* What the coins of a picture are stands over it and takes the room it needs; over a field that fades it lies on it. */
+.over { margin-inline: var(--edge) 20px; font-size: 16px; font-weight: 600; }
+#untouched .over { position: absolute; inset: 0 0 auto; }
+#first-move .over { margin-left: 20px; }
+:is(#first-move, #after-15-years) .picture { height: auto; & canvas { position: static; height: var(--tall); } }
+#first-move canvas { font: 700 24px var(--cut); }
+#moving canvas { font: 700 22px var(--cut); }
+.part .lead a { color: inherit; font-weight: 600; text-decoration: 2px underline var(--gold); text-underline-offset: 0.2em; }
+.part.unread .picture { display: none; }
+.name { display: block; margin: 72px calc(12px - var(--edge)) 0; & canvas { height: auto; aspect-ratio: 1000 / 184; } }
+footer { padding: 96px var(--edge) 44px; & h2 { font-size: 22px; } & p { margin-top: 10px; font-size: 15px; max-width: 46em; } }
+button { min-height: 44px; margin-top: 12px; padding: 0 20px; border: 0; border-radius: 22px; background: var(--ink); color: var(--ground); font: 600 17px -apple-system, system-ui, sans-serif; cursor: pointer; &:active { opacity: 0.7; } &:focus-visible { outline: 2px solid var(--gold); outline-offset: 3px; } }
+body.unread :is(section:not(.life), .title, .since, footer) { display: none; }
+/* What a failed read says, under its heading. */
+.unread .said :is(h1, h2) { min-height: 0; }
+.failed { margin: 10px 0 auto; }
+@media (scripting: none) { .life h1, .part, .title, .since, .ages { display: none; } }
+
+@media (min-aspect-ratio: 5/4) and (min-width: 640px) {
+  :root { --edge: max(32px, env(safe-area-inset-left)); }
+  .life { min-height: max(100svh, 330px); padding-top: 0; grid-template: 1fr / minmax(330px, 42%) minmax(0, 1fr); }
+  .picture { grid-column: 2; grid-row: 1; }
+  .life .said { grid-column: 1; grid-row: 1; display: flex; flex-direction: column; justify-content: space-between; padding-right: 14px; padding-top: min(17svh, 150px); padding-bottom: 28px; }
+  .life h1 { font-size: clamp(27px, 3.3vw, 62px); }
+  .ages { margin-right: -14px; }
+  .stage { grid-column: 1; grid-row: 2; }
+  .part { --tall: max(86svh, 330px); display: grid; grid-template: 1fr auto auto 1fr / minmax(330px, 42%) minmax(0, 1fr); padding-top: 40px; & .picture { grid-column: 2; grid-row: 1 / -1; } & .said { grid-column: 1; grid-row: 3; padding: 0 14px 0 var(--edge); } & h2 { min-height: 0; font-size: clamp(27px, 3.3vw, 62px); } }
+  /* On the picture's own edge; the last one lower, or it would seem to belong to the stacks above it. */
+  .over { margin-left: 20px; }
+  #untouched .over { top: 48px; }
+  #first-move { --tall: 32vw; & .picture { align-self: center; } }
+  /* No stack under a phone's camera at the right; the field may go there. */
+  .part:not(#untouched) .picture { margin-right: max(0px, env(safe-area-inset-right) - 20px); }
+  .since { box-sizing: content-box; max-width: calc(42vw - var(--edge) - 14px); padding-right: 0; }
+}
+/* A computer: larger words from the top of their part, beside a picture as high as its coins; two parts take the whole width. */
+@media (min-aspect-ratio: 5/4) and (min-width: 1000px) {
+  :root { --edge: clamp(32px, 3vw, 72px); --words: 42%; --large: min(3.9vw, 7.6svh); --text: clamp(18px, 1.5vw, 30px); }
+  .lead { font-size: var(--text); line-height: 1.4; }
+  .life h1, .part h2 { font-size: max(27px, var(--large)); line-height: 1.1; }
+  .stage { padding-bottom: 16px; font-size: calc(var(--text) * 1.25); }
+  main { display: grid; grid-template-columns: var(--words) minmax(0, 1fr); & > section { grid-column: 1 / -1; } }
+  .title { padding-top: 13svh; align-self: last baseline; font-size: max(40px, 4.9vw); }
+  .since { align-self: last baseline; margin-left: 20px; padding: 0 var(--edge) 0 0; max-width: 32em; }
+  .part { padding-top: 13svh; grid-template: auto 1fr / var(--words) minmax(0, 1fr); & .stage { grid-row: 1; } & .said { grid-row: 2; padding-right: 12px; } }
+  #born { --tall: min(78svh, 40vw); }
+  #first-move { --tall: min(70svh, 32vw); & .picture { align-self: start; } }
+  #moving { --tall: min(74svh, 44vw); }
+  #at-rest { --tall: min(82svh, 50vw); }
+  #after-15-years { --tall: min(76svh, 48vw); }
+  #weekends, #untouched { --tall: 54svh; grid-template: auto auto auto / minmax(0, 3fr) minmax(0, 2fr);
+    & .stage { grid-column: 1 / -1; }
+    & .said { grid-column: 1 / -1; display: grid; grid-template-columns: subgrid; align-items: start; padding-right: var(--edge); }
+    & h2 { grid-row: 1 / span 9; padding-right: 32px; }
+    & .lead { grid-column: 2; margin-top: 0.35em; }
+    & .picture { grid-column: 1 / -1; grid-row: 3; margin-top: 24px; }
+  }
+  footer { display: grid; grid-template-columns: var(--words) minmax(0, 1fr); padding-top: 16svh; & h2 { font-size: max(27px, 3vw); } & .how { columns: 2; column-gap: 36px; margin-left: 20px; } & p { font-size: max(16px, 1.15vw); break-inside: avoid; } & .how p:first-child { margin-top: 0; } & .name { grid-column: 1 / -1; } }
+}
+@media (min-width: 600px) and (max-aspect-ratio: 5/4) { .ages { --row: 118px; } }
+@media (max-height: 420px) and (max-width: 420px) { .names, .age, header { display: none; } .life { padding-top: 0; grid-template-rows: minmax(0, 1fr) auto; height: 100svh; } .life .said { padding-block: 8px 0; } .life h1 { font-size: 20px; } .ages { --row: 64px; padding-top: 0; } }
+
+/* Its share card (scripts/home.mjs sets data-card): the name and the sentence at the left, the field at the right. */
+[data-card] {
+  --card: own; --card-dated: yes;
+  :is(header, .ages, .since, .part, footer) { display: none; }
+  .title { position: absolute; top: 72px; left: 64px; width: 460px; padding: 0; font-size: 148px; }
+  .life .said { justify-content: start; padding: 300px 24px 0 64px; }
+  .life h1 { font-size: 42px; line-height: 1.2; }
+}
