@@ -1,6 +1,6 @@
 <!doctype html>
 <!-- (data-drawing until it's drawn: home.mjs waits on it before shooting the page.) -->
-<html lang="en" data-drawing>
+<html lang="en" data-drawing data-modules-first>
   <head>
     <meta charset="utf-8" />
     <script src="/assets/launch/launch.js" data-app="Pendulum" data-wait></script>
@@ -10,43 +10,43 @@
     <meta name="apple-mobile-web-app-capable" content="yes" />
     <!-- /launch -->
     <!-- modules -->
-    <link rel="modulepreload" fetchpriority="low" href="/modules/bitview-charts/bar-style.js" />
-    <link rel="modulepreload" fetchpriority="low" href="/modules/bitview-charts/index.js" />
-    <link rel="modulepreload" fetchpriority="low" href="/modules/bitview-charts/navigator.js" />
-    <link rel="modulepreload" fetchpriority="low" href="/modules/bitview-charts/timeline.js" />
-    <link rel="modulepreload" fetchpriority="low" href="/modules/bitview-charts/scale.js" />
-    <link rel="modulepreload" fetchpriority="low" href="/modules/bitview-charts/line.js" />
-    <link rel="modulepreload" fetchpriority="low" href="/modules/bitview-charts/shade.js" />
-    <link rel="modulepreload" fetchpriority="low" href="/modules/bitview-charts/dates.js" />
-    <link rel="modulepreload" fetchpriority="low" href="/modules/bitview-motion/reduced.js" />
-    <link rel="modulepreload" fetchpriority="low" href="/modules/bitview-charts/color.js" />
-    <link rel="modulepreload" fetchpriority="low" href="/pendulum/market.js" />
-    <link rel="modulepreload" fetchpriority="low" href="/pendulum/draw.js" />
-    <link rel="modulepreload" fetchpriority="low" href="/modules/bitview-charts/controller.js" />
-    <link rel="modulepreload" fetchpriority="low" href="/modules/bitview-charts/pane.js" />
-    <link rel="modulepreload" fetchpriority="low" href="/modules/bitview-charts/axis.js" />
-    <link rel="modulepreload" fetchpriority="low" href="/modules/bitview-charts/crosshair.js" />
-    <link rel="modulepreload" fetchpriority="low" href="/modules/bitview-charts/width.js" />
-    <link rel="modulepreload" fetchpriority="low" href="/modules/bitview-charts/band.js" />
-    <link rel="modulepreload" fetchpriority="low" href="/modules/bitview-charts/bars.js" />
-    <link rel="modulepreload" fetchpriority="low" href="/modules/bitview-charts/candles.js" />
-    <link rel="modulepreload" fetchpriority="low" href="/modules/bitview-charts/bubbles.js" />
-    <link rel="modulepreload" fetchpriority="low" href="/modules/bitview-charts/grid.js" />
-    <link rel="modulepreload" fetchpriority="low" href="/modules/bitview-charts/rows.js" />
-    <link rel="modulepreload" fetchpriority="low" href="/modules/bitview-charts/profile.js" />
-    <link rel="modulepreload" fetchpriority="low" href="/modules/bitview-charts/stack.js" />
-    <link rel="modulepreload" fetchpriority="low" href="/modules/bitview-charts/custom.js" />
-    <link rel="modulepreload" fetchpriority="low" href="/modules/bitview-charts/marks.js" />
-    <link rel="modulepreload" fetchpriority="low" href="/modules/bitview-charts/levels.js" />
-    <link rel="modulepreload" fetchpriority="low" href="/modules/bitview-charts/legend.js" />
-    <link rel="modulepreload" fetchpriority="low" href="/modules/bitview-charts/picture.js" />
-    <link rel="modulepreload" fetchpriority="low" href="/modules/bitview-charts/format.js" />
-    <link rel="modulepreload" fetchpriority="low" href="/modules/bitview-motion/physics.js" />
-    <link rel="modulepreload" fetchpriority="low" href="/modules/bitview-charts/summary.js" />
-    <link rel="modulepreload" fetchpriority="low" href="/modules/bitview-charts/recorder.js" />
-    <link rel="modulepreload" fetchpriority="low" href="/modules/bitview-motion/clock.js" />
-    <link rel="modulepreload" fetchpriority="low" href="/modules/bitview-charts/tags.js" />
-    <link rel="modulepreload" fetchpriority="low" href="/modules/bitview-charts/layer.js" />
+    <link rel="modulepreload" href="/modules/bitview-charts/bar-style.js" />
+    <link rel="modulepreload" href="/modules/bitview-charts/index.js" />
+    <link rel="modulepreload" href="/modules/bitview-charts/navigator.js" />
+    <link rel="modulepreload" href="/modules/bitview-charts/timeline.js" />
+    <link rel="modulepreload" href="/modules/bitview-charts/scale.js" />
+    <link rel="modulepreload" href="/modules/bitview-charts/line.js" />
+    <link rel="modulepreload" href="/modules/bitview-charts/shade.js" />
+    <link rel="modulepreload" href="/modules/bitview-charts/dates.js" />
+    <link rel="modulepreload" href="/modules/bitview-motion/reduced.js" />
+    <link rel="modulepreload" href="/modules/bitview-charts/color.js" />
+    <link rel="modulepreload" href="/pendulum/market.js" />
+    <link rel="modulepreload" href="/pendulum/draw.js" />
+    <link rel="modulepreload" href="/modules/bitview-charts/controller.js" />
+    <link rel="modulepreload" href="/modules/bitview-charts/pane.js" />
+    <link rel="modulepreload" href="/modules/bitview-charts/axis.js" />
+    <link rel="modulepreload" href="/modules/bitview-charts/crosshair.js" />
+    <link rel="modulepreload" href="/modules/bitview-charts/width.js" />
+    <link rel="modulepreload" href="/modules/bitview-charts/band.js" />
+    <link rel="modulepreload" href="/modules/bitview-charts/bars.js" />
+    <link rel="modulepreload" href="/modules/bitview-charts/candles.js" />
+    <link rel="modulepreload" href="/modules/bitview-charts/bubbles.js" />
+    <link rel="modulepreload" href="/modules/bitview-charts/grid.js" />
+    <link rel="modulepreload" href="/modules/bitview-charts/rows.js" />
+    <link rel="modulepreload" href="/modules/bitview-charts/profile.js" />
+    <link rel="modulepreload" href="/modules/bitview-charts/stack.js" />
+    <link rel="modulepreload" href="/modules/bitview-charts/custom.js" />
+    <link rel="modulepreload" href="/modules/bitview-charts/marks.js" />
+    <link rel="modulepreload" href="/modules/bitview-charts/levels.js" />
+    <link rel="modulepreload" href="/modules/bitview-charts/legend.js" />
+    <link rel="modulepreload" href="/modules/bitview-charts/picture.js" />
+    <link rel="modulepreload" href="/modules/bitview-charts/format.js" />
+    <link rel="modulepreload" href="/modules/bitview-motion/physics.js" />
+    <link rel="modulepreload" href="/modules/bitview-charts/summary.js" />
+    <link rel="modulepreload" href="/modules/bitview-charts/recorder.js" />
+    <link rel="modulepreload" href="/modules/bitview-motion/clock.js" />
+    <link rel="modulepreload" href="/modules/bitview-charts/tags.js" />
+    <link rel="modulepreload" href="/modules/bitview-charts/layer.js" />
     <!-- /modules -->
     <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
     <meta name="routes" content="listed" />
