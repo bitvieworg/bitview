@@ -152,7 +152,7 @@
       /* (A finger that rests on a drawing would have iOS select the words beside it: seen on Satoshi, on the phone alone.) */
       canvas, body:has(canvas:active) { -webkit-user-select: none; user-select: none; -webkit-touch-callout: none; }
       canvas { display: block; }
-      header { position: relative; z-index: 3; display: flex; flex-wrap: wrap; justify-content: space-between; align-items: center; padding: 4px var(--side) 0; font: 600 17px/1 -apple-system, system-ui, sans-serif; }
+      header { position: relative; z-index: 3; display: flex; flex-wrap: wrap; justify-content: space-between; align-items: center; padding: 4px var(--right) 0 var(--left); font: 600 17px/1 -apple-system, system-ui, sans-serif; }
       header button { font: 600 17px/1 Jost, "Jost Fallback", system-ui, sans-serif; }
       #leave { min-height: 44px; padding: 0 14px; }
       /* A part's own press, and the other one beside it. */
@@ -170,10 +170,10 @@
       #dial p { place-self: center; translate: 0 .94cqmin; pointer-events: none; -webkit-user-select: none; user-select: none; font-size: max(12px, 3.8cqmin); font-weight: 600; line-height: 1.12; }
       #dial p > * { display: block; width: fit-content; margin-inline: auto; white-space: nowrap; }
       #dial b { font-size: 16cqmin; font-weight: inherit; font-variant-numeric: proportional-nums; line-height: .858; }
-      .words { padding: 0 var(--side) 12px; margin-top: auto; }
+      .words { padding: 0 var(--right) 12px var(--left); margin-top: auto; }
       h1 span { display: block; font-size: min(5.4vw, 27px); line-height: 1.24; letter-spacing: -.005em; text-wrap: balance; padding-bottom: .4em; }
       h1 b { font-weight: inherit; }
-      h1 { font-size: min(11.6vw, 70px); padding-bottom: .14em; line-height: 1.02; font-weight: 600; letter-spacing: -.02em; }
+      h1 { font-size: min((100vw + 2 * var(--side) - var(--left) - var(--right)) * .116, 70px); /* (its line keeps clear of a strip at a side, too) */ padding-bottom: .14em; line-height: 1.02; font-weight: 600; letter-spacing: -.02em; }
       .act { min-height: 66px; padding-top: 16px; display: flex; flex-wrap: wrap; gap: 10px 12px; font-size: min(1em, 4.5vw); align-items: center; }
       [hidden], body:not(.known) #yours { display: none !important; } /* (it comes with the bell, beside it) */
       /* A figure on its way has its room in the sentence, or the sentence the room of the longest it can come to; a picture that can't come says so in its place. */
@@ -194,28 +194,28 @@
       /* On its side, a computer: the clock as high as the screen, the words beside it. */
       @media (min-aspect-ratio: 5/4) {
         header { position: absolute; inset: 0 0 auto; }
-        .first { flex-direction: row; align-items: center; padding-inline: env(safe-area-inset-left) env(safe-area-inset-right); }
+        .first { flex-direction: row; align-items: center; padding-left: env(safe-area-inset-left); }
         #dial { width: min(100svh, 56vw); height: 100svh; align-self: start; margin: 0; flex: none; }
-        .words { margin: 0; flex: 1; padding: 2.6em var(--side) 0 0; font-size: clamp(19px, 1.45vw, 30px); } #so { min-height: 3lh; }
+        .words { margin: 0; flex: 1; padding: 2.6em var(--right) 0 0; font-size: clamp(19px, 1.45vw, 30px); } #so { min-height: 3lh; }
         .act { padding-top: 10px; } h1 { font-size: min(5.4vw, 122px); } h1 span { font-size: min(2.3vw, 50px); }
       }
       /* (Its words begin where the words of every part below do.) */
       @media (min-aspect-ratio: 5/4) and (min-width: 900px) { #dial { width: calc(50vw + 32px); } }
       /* A small phone on its side. */
       @media (min-aspect-ratio: 5/4) and (max-width: 700px) {
-        #dial { width: 50vw; } .words { font-size: 17px; padding: 2.6em 16px 0 0; }
+        #dial { width: 50vw; } .words { font-size: 17px; padding: 2.6em max(16px, env(safe-area-inset-right)) 0 0; }
         h1 { font-size: 4.9vw; } h1 span { font-size: 15px; }
       }
 
       /* The parts below: words, picture, what it comes to. */
-      section:not(.first) { padding: 68px var(--side) 0; max-width: 1120px; margin-inline: auto; }
+      section:not(.first) { padding: 68px var(--right) 0 var(--left); max-width: 1120px; margin-inline: auto; }
       h2 { font-size: min(9.4vw, 46px); line-height: 1.06; font-weight: 600; letter-spacing: -.02em; text-wrap: balance; margin-bottom: 14px; }
       .picture { margin: 26px 0 20px; }
       .picture > canvas { width: 100%; }
       .press { display: flex; flex-wrap: wrap; gap: 12px; margin-top: 16px; font-size: min(1em, 4.5vw); }
       #key { min-height: 4lh; } #fan { height: 220px; }
       #die { height: 250px; touch-action: manipulation; cursor: pointer; }
-      #day { height: min(100vw - 2 * var(--side), 480px); touch-action: manipulation; cursor: pointer; }
+      #day { height: min(100vw - var(--left) - var(--right), 480px); touch-action: manipulation; cursor: pointer; }
       #tries, #threw { min-height: 2lh; }
       #ages { height: 440px; } #gather { height: 400px; } #tracks { height: 372px; } #hill { height: 330px; }
       #since { min-height: 2lh; }
@@ -228,7 +228,7 @@
       #fee::-moz-range-thumb { width: 30px; height: 30px; border-radius: 50%; border: 0; background: var(--ink); }
       /* What comes next starts below the strip under Safari's floating bar, where it would be cut: 91 px of page on the test iPhone, though it says 40 (100lvh - 100svh). */
       section.first + section { padding-top: 108px; }
-      footer { padding: 68px var(--side) 40px; max-width: 1120px; margin-inline: auto; }
+      footer { padding: 68px var(--right) 40px var(--left); max-width: 1120px; margin-inline: auto; }
       footer p { max-width: 40em; font-size: 17px; } footer p + p { margin-top: 12px; } footer b { font-weight: 600; } footer .also { margin-top: 24px; }
 
       /* Heard, not seen (a screen reader's). */
@@ -243,7 +243,7 @@
       .alone #dial { position: fixed; inset: 0; width: 100%; height: 100%; margin: 0; transition: opacity .8s; }
       .alone.night #dial { opacity: .3; }
       .alone #out { display: block; min-height: 48px; margin: 0 -12px; padding: 0 12px; transition: opacity .4s; }
-      .alone #note { display: block; position: fixed; inset: auto var(--side) 24px; text-align: center; transition: opacity .4s; }
+      .alone #note { display: block; position: fixed; inset: auto var(--right) 24px var(--left); text-align: center; transition: opacity .4s; }
       .hush :is(#out, #note) { opacity: 0; } .hush { cursor: none; }
 
       @media (min-width: 900px) {
