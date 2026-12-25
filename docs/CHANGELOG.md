@@ -17,7 +17,17 @@ address and the log say how far it is and how long it still takes. If you stop i
 
 **Bitcoin Core must still be able to read every block.** An earlier version of Bitview also starts when an old block in Core's
 files is damaged; this one can't count without it. The start then ends, and the log names the block, its file and what to
-do. Once Core can read the block again, the next start goes on from there.
+do. Once Core can read the block again, the next start goes on from there. Until then no version of Bitview runs on this
+data: only a copy of its folder, made before the upgrade, does.
+
+**If your Bitcoin Core is pruned and Bitview is still running,** leave it running and don't upgrade until Core has every
+block again. Bitview reads the chain's first block at each start, and no version since v2026.12.0 starts without it. This
+one then changes nothing: its page and the log say what is missing, and it starts by itself once Core has every block. Core puts blocks it
+downloads again at other places in its files, and Bitview then makes its data again from the first one.
+
+**From v2026.12.3 or earlier, have 50 GB of free disk before you upgrade** (December 2026; it grows with the chain). With
+less it changes nothing, says how much is missing and waits: make room and it goes on by itself, or start the version you
+had again, which still runs on the same data.
 
 **Copy Bitview's folder before you upgrade if you may want to go back:** an earlier version can't use it once this one has
 opened it, and reads the whole chain again with the site shut (27 to 34 minutes on an Apple M6, over an hour on a SATA
@@ -25,9 +35,14 @@ SSD, close to four on a hard drive). With Bitview stopped:
 
 - on a Mac: `cp -Rc ~/.bitview ~/.bitview-before`
 - on Linux: `cp -a --reflink=auto ~/.bitview ~/.bitview-before`
+- with Docker: `docker run --rm -v bitview_bitview-data:/from:ro -v bitview-before:/to debian cp -a /from/. /to/`
 
-That is instant and takes no room at first on APFS, Btrfs and XFS. On ext4 it takes as much room again, and about 15
-minutes on a SATA SSD or 45 on a hard drive. To go back, put the copy in the folder's place.
+If you set `bitviewdir`, copy the folder it names instead: `~/.bitview` then holds only your settings. If you set
+`BITVIEW_DATA_VOLUME`, put the volume it names in place of `bitview_bitview-data`.
+
+The copy is instant and takes no room at first on APFS, Btrfs and XFS. On ext4, and with Docker, it takes as much room
+again, and about 15 minutes on a SATA SSD or 45 on a hard drive. To go back, put the copy in the folder's place, or with
+Docker set `BITVIEW_DATA_VOLUME` to `bitview-before`.
 
 What was wrong, in every version until now:
 
@@ -76,8 +91,10 @@ In short, since v2026.12.4:
 - **If you run Bitview:** there is nothing you must set. The first start after the upgrade takes TO MEASURE minutes and
   TO MEASURE more disk. It takes less memory, it no longer waits for Bitcoin Core to catch up before it answers ("Fixes"
   below), and it says when Core has lost its connections (if you set `rpcwhitelist` in Core, add `getconnectioncount` to
-  it, or it can't tell).
-- **If you want to go back:** to v2026.12.4: it reads the whole chain again, unless you copied the folder first (above). To v2026.12.3: TO CHECK.
+  it, or it can't tell). If you run it with `--cdn`, purge the CDN's cache after the upgrade: the past rows it keeps still have
+  the old `op_return_*` and `relative_height_locktime_tx_count` numbers.
+- **If you want to go back:** v2026.12.4 and every version before it read the whole chain again, with the site shut, unless
+  you copied the folder first (above).
 - **If you build on the Rust crates or the Rust client:** some signatures change ("Crates" below), and a bulk answer's item
   is a `SeriesDataItem`.
 
