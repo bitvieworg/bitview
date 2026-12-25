@@ -145,6 +145,7 @@ All notable changes to Bitview will be documented in this file.
   on another section, and the address then named that one.
 - The blog's charts draw when a font fails to load: every chart stayed empty. A chart that fails says so in its own
   place, and the crosshair and the days in view hold through a click, a theme change and a resize.
+- Text copied from a blog post keeps its numbers: “On Jan 1 hashprice was $37.4.” copied as “hashprice was .”.
 
 ### API
 
