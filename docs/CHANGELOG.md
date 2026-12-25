@@ -16,6 +16,8 @@ In short, since v2026.12.3:
   says how much is missing and waits: make room and it goes on by itself, or start v2026.12.3 again, which still runs on the
   same data. Until it is ready every request gets 503, and `localhost:3110` says how far it is: a script or a load balancer
   waits for `/health` to answer 200.
+- **Before bitcoin had a price,** at the blocks up to 74,640 (16 August 2010), the price and what is worked out from it are
+  now empty (`null`). It read 0 dollars, or a profit nobody had.
 
 ### Known faults in this release
 
@@ -461,7 +463,7 @@ Eternity Wall say so in their first line.
   to a fresh address can't be told apart and counts as sent. The field is left out while an output the transaction
   spends isn't known yet.
 - `tx_fee_avg` and `tx_fee_avg_usd`: the average transaction fee, also called the fee per transaction. All the fees of a
-  block, a day or a year divided by its transactions, coinbases left out: 199,362 sats, or $127.65, on 20 April 2024.
+  block, a day or a year divided by its transactions, coinbases left out: 199,362 sats, or $127.58, on 20 April 2024.
   A few high fees pull it up: `tx_fee_median` is what a usual payment paid. Over the last 24 hours, week, month and year
   too: `tx_fee_avg_24h` moves with each block, where `tx_fee_avg` by day is the UTC day's own. All in dollars as well.
 - `received_unspent_after_1y_share`, for 22 times from an hour to 15 years: of 100 bitcoin received, how many would stay
@@ -566,7 +568,7 @@ Eternity Wall say so in their first line.
 - Bedrock's 10-year cut left out 148,000 coins on the deepest day of the 2018–19 visit, counted by coins, not 168,000:
   the page read the end of that week. Most of the loss on paper sits in coins that moved in the last three years, not
   "lately".
-- Stack names its $124,963 the record close: the all-time high, $125,612, was reached within a day. A first day too early
+- Stack names its $124,672 the record close: the all-time high, $125,651, was reached within a day. A first day too early
   is told the earliest day for a plan, not that prices begin there.
 - A run that ended by an error lost what left the mempool since the last save. It is saved then too.
 - Where a process may open fewer than 2,048 files, Bitview kept more block files open than that left room for. It keeps

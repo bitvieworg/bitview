@@ -16,6 +16,7 @@
 // What may differ: a corrected number, when its series is named under "Series values" in the release's part of
 // docs/CHANGELOG.md, or when it rests on the price, in the rows where the price moved (PRICE_MOVED). A name or an address
 // may go only if asking for it still says what to ask instead. Anything else that goes on purpose needs a row in KNOWN.
+// The price itself may not: every block's and every day's is the last release's, unless NEW_PRICE_RULE says who agreed.
 import { mkdtempSync, readFileSync, rmSync } from "node:fs";
 import { homedir, tmpdir } from "node:os";
 import { isDeepStrictEqual, parseArgs } from "node:util";
@@ -46,9 +47,9 @@ const LAST_DIGITS = new Map([["hashrate", 1e-10]]);
  * Where a row of a series that rests on the price may differ from v2026.12.3: what was a number before the first price,
  * August 2010, is null. The changelog says so of every such series at once, and the server names them. Goes after
  * v2026.12.4: `() => false`, until the price moves again. (By day and by block, only late rows are asked for.)
- * @param {string} index @param {number} row @param {any} was @param {any} is
+ * @param {string} index @param {number} row @param {any} is
  */
-const PRICE_MOVED = (index, row, was, is) => index === "month1" && row <= 19 && is === null;
+const PRICE_MOVED = (index, row, is) => index === "month1" && row <= 19 && is === null;
 
 const { values: flags, positionals: [SERVER] } = parseArgs({
   allowPositionals: true,
@@ -321,7 +322,7 @@ async function promisesKept(heights) {
         }
         const differs = was.flatMap((value, n) => (JSON.stringify(value) === JSON.stringify(is[n]) || Math.abs(is[n] / value - 1) <= (LAST_DIGITS.get(name) ?? NaN) ? [] : [n]));
         if (!differs.length || fine.some((pattern) => pattern.test(name))) continue;
-        const elsewhere = differs.filter((n) => !PRICE_MOVED(index, start + n, was[n], is[n])), n = elsewhere[0] ?? differs[0];
+        const elsewhere = differs.filter((n) => !PRICE_MOVED(index, start + n, is[n])), n = elsewhere[0] ?? differs[0];
         const how = `changed in ${differs.length} of ${was.length} rows, first ${start + n}: was ${JSON.stringify(was[n])}, is ${JSON.stringify(is[n])}. The changelog doesn't name it under "Series values"`;
         if (elsewhere.length) report(`${name} by ${index}`, how);
         else priced.getOrInsert(index, []).push({ name, how });
@@ -333,6 +334,33 @@ async function promisesKept(heights) {
     for (const { name, how } of some) if (!onPrice.has(name)) report(`${name} by ${index}`, how);
   }
   return `${was.union(older).size} promises, and ${new Set(both.map(({ name }) => name)).size} series by month, day and block`;
+}
+
+/**
+ * A new rule for reading the price goes out only with the owner's yes, once they have seen every year before and after: the
+ * release it comes after, `v2026.12.4`, and the day of the yes. It counts for the release after that one alone.
+ */
+const NEW_PRICE_RULE = { after: "", yes: "" };
+/**
+ * Every block's price and every day's candle are the last release's, whatever the changelog names: a wrong one moves
+ * everything in dollars. An upgraded server keeps the prices it had, which says nothing of the code: ask one whose prices
+ * this code worked out, after a first sync or on data written under another rule.
+ */
+async function prices() {
+  if (NEW_PRICE_RULE.after === lastTag && NEW_PRICE_RULE.yes) return `no price, for a new rule: the owner's yes, ${NEW_PRICE_RULE.yes}`;
+  // (A few blocks back, none is replaced any more, and the last release has them too. The days end with the one before yesterday.)
+  const ends = { price: ["height", Math.min(tip, lastTip) - 5], price_ohlc: ["day1", Math.floor(Date.now() / DAY) - 1 - FIRST_DAY] }, rows = 40_000;
+  for (const [name, [index, end]] of Object.entries(ends)) {
+    for (let start = 0; start < end; start += rows) {
+      const [was, is] = (await Promise.all([LAST, SERVER].map((server) => values(server, [name], index, start, Math.min(start + rows, end))))).map((read) => read.get(name) ?? []);
+      if (was.length !== is.length || was.length !== Math.min(rows, end - start)) throw new Error(`${name} by ${index} from ${start} on: ${was.length} rows before, ${is.length} now`);
+      // (Before the first price v2026.12.3 says 0, and null is right. Goes after v2026.12.4.)
+      const right = was.map((value) => ([value].flat().every((price) => price === 0) ? null : value));
+      const differs = right.flatMap((value, n) => (JSON.stringify(value) === JSON.stringify(is[n]) ? [] : [n])), n = differs[0];
+      if (differs.length) report(`${name} by ${index}`, `isn't the last release's in ${differs.length} of ${was.length} rows, first ${start + n}: was ${JSON.stringify(was[n])}, is ${JSON.stringify(is[n])}. A new price rule needs the owner's yes, in NEW_PRICE_RULE`);
+    }
+  }
+  return `the price of ${ends.price[1]} blocks and ${ends.price_ohlc[1]} days`;
 }
 
 // ── Is it right? ──
@@ -579,7 +607,7 @@ async function states() {
 
 // ── The code asked is the code released ──
 
-const { version: before } = await get(`${LAST}/health`), { version: running, indexed_height: tip } = await get(`${SERVER}/health`);
+const { version: before, indexed_height: lastTip } = await get(`${LAST}/health`), { version: running, indexed_height: tip } = await get(`${SERVER}/health`);
 /** (`v2026.12.3+a1b2c3d`; before it, `a1b2c3d`. A debug build says so after it.) @param {string} version */
 const commit = (version) => version.replace("-debug", "").split("+").at(-1) ?? "";
 const lastTag = (await $`git -C ${REPO} describe --tags --abbrev=0 --match ${"v*"} ${commit(before)}`.quiet().text()).trim();
@@ -588,7 +616,7 @@ if (before === running) report(LAST, `runs ${before} too: it isn't on the last r
 
 const heights = Array.from({ length: Math.ceil((tip - 1_000 - FROM) / STEP) }, (_, n) => FROM + n * STEP);
 console.log(`${SERVER} (${running}) against ${LAST} (${before}, ${lastTag}) and Bitcoin Core, blocks ${FROM}, ${FROM + STEP}, ...`);
-const parts = await Promise.allSettled([promisesKept(heights), sums(heights), sampled(heights), replayed(), ends(), states()].map(async (part) => {
+const parts = await Promise.allSettled([promisesKept(heights), prices(), sums(heights), sampled(heights), replayed(), ends(), states()].map(async (part) => {
   const what = await part;
   console.log(`asked: ${what}, ${(performance.now() / 1000).toFixed(0)} s`);
 }));
