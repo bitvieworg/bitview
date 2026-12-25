@@ -16,6 +16,7 @@
     "satoshi": { "url": "/satoshi/", "own": true },
     "any-second-now": { "url": "/any-second-now/", "own": true },
     "patina": { "url": "/patina/", "own": true },
+    "lost": { "url": "/lost/", "own": true },
     "oops": { "url": "/oops/", "own": true },
     "stack": { "url": "/stack/", "own": true },
     "pendulum": { "url": "/pendulum/", "own": true },

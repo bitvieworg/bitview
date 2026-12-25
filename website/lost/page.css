@@ -1,0 +1,93 @@
+/* The first screen is measured in points of the screen its picture was made for: --u is one of them. Two pictures: a phone's, and one that lies wide. The page's <picture> has the same condition. */
+@font-face { font-family: Sofia; src: url(/assets/fonts/SofiaSemi-500.lost.woff2); font-display: swap; }
+@font-face { font-family: "Sofia Black"; src: url(/assets/fonts/SofiaSemi-850.lost.woff2); font-weight: 800; font-display: swap; } /* where web fonts are off (Lockdown Mode) a system face as narrow takes their place, as bold, and keeps the lines */
+:root {
+  color-scheme: light dark; --ground: light-dark(#ded8ca, #07090d); --ink: light-dark(#1d1a15, #f5f3ee); --edge: 20px;
+  --w: 402; --h: 714; /* the picture's screen */
+  --say: 192; --wide: 160; --title: 31; --text: 18; /* the words: from the top, their width, their letters */
+  --month: 26; --month-text: 18; --month-wide: 140; /* a month's, which are fewer */
+  --hand: 458; --hand-wide: 166; --ends: 16;
+  --word-side: 12px;
+}
+@media (min-width: 500px) { :root { --edge: max(24px, 3.4vw); --word-side: var(--edge); } }
+@media (min-width: 500px) and (not (min-aspect-ratio: 5/4)) { /* an open foldable upright, a tablet: the phone's hall, whole, as high as the screen */
+  main .room { --u: min(100cqi / 402, 100svh / 714); width: calc(402 * var(--u)); margin: 0 auto; mask: linear-gradient(90deg, transparent, #000 6%, #000 94%, transparent); }
+}
+@media (min-aspect-ratio: 5/4) { :root { --w: 1470; --h: 777; --say: 208; --wide: 800; --title: 66; --title-in: 0; --text: 25; --month: 8; --month-text: 34; --month-wide: 560; --hand: 430; --hand-wide: 720; --ends: 19; --least: 14px; } }
+* { box-sizing: border-box; margin: 0; }
+html { -webkit-text-size-adjust: 100%; }
+body { background: var(--ground); color: var(--ink); -webkit-tap-highlight-color: transparent; font: 400 1.1875rem/1.36 Sofia, "Sofia Fallback", "Avenir Next Condensed", system-ui, sans-serif; }
+header { position: absolute; z-index: 2; top: 0; height: 46px; padding: 6px max(var(--edge), env(safe-area-inset-left)) 0; font: 600 17px/1 -apple-system, system-ui, sans-serif; }
+header a { display: inline-flex; gap: 8px; align-items: center; height: 100%; color: inherit; text-decoration: none; }
+header img { width: 20px; }
+main { container-type: inline-size; font-variant-numeric: normal; } /* its figures stand alone in large letters, where digits of one width leave holes beside the 1 */
+.room { --u: calc(100cqi / var(--w)); position: relative; height: calc(var(--h) * var(--u)); overflow: clip; line-height: 1.32; }
+.today, canvas { position: absolute; inset: 0; width: 100%; height: 100%; user-select: none; -webkit-user-select: none; }
+.room::after { content: ""; position: absolute; inset: auto 0 0; height: calc(26 * var(--u)); background: linear-gradient(transparent, var(--ground)); pointer-events: none; } /* the floor goes over into the page */
+body:not(.ready) canvas { visibility: hidden; } /* until the pieces are here the plain picture stands alone, with its own words */
+
+/* The words stand on the floor inside the belt, at least 16 points from it on both sides in every month */
+.say { position: absolute; left: 50%; translate: -50%; top: calc(var(--say) * var(--u)); width: calc(var(--wide) * var(--u)); font-size: max(14px, var(--text) * var(--u)); display: grid; text-align: center; }
+.say > * { grid-area: 1 / 1; }
+.ready.past .now, body:not(.ready.past) .then { visibility: hidden; }
+.then { margin-top: calc(var(--month) * var(--u)); }
+h1, strong { display: block; font: 800 calc(var(--title) * var(--u))/1 "Sofia Black", "Sofia Black Fallback", "Avenir Next Condensed", system-ui, sans-serif; letter-spacing: -0.012em; margin-bottom: 0.32em; }
+h1 { margin-inline: calc(var(--title-in, 0) * var(--u)); }
+.then b { display: block; font: 800 max(15px, var(--month-text) * var(--u))/1.1 "Sofia Black", "Sofia Black Fallback", "Avenir Next Condensed", system-ui, sans-serif; margin-bottom: 0.2em; }
+.then strong { font-variant-numeric: tabular-nums; } /* the count runs under the finger and must not wobble */
+.then p { width: calc(var(--month-wide) * var(--u)); margin: 0 auto; }
+.say p, h1 { text-wrap: balance; }
+
+/* The hand: at the foot of the loop, its knob as large as a thumb needs. The slider itself is for keys and VoiceOver; page.js follows the finger */
+.hand { position: absolute; left: 50%; translate: -50%; top: calc(var(--hand) * var(--u)); width: calc(var(--hand-wide) * var(--u)); display: grid; grid-template-columns: 1fr 1fr; font-size: max(var(--least, 12.5px), var(--ends) * var(--u)); line-height: 1.2; user-select: none; -webkit-user-select: none; }
+body:not(.ready) .hand { visibility: hidden; }
+.rail { grid-column: 1 / 3; position: relative; height: clamp(44px, 60 * var(--u), 60px); cursor: pointer; touch-action: pan-y; }
+.rail::before { content: ""; position: absolute; inset: -4px -14px; } /* room for a thumb beside the ends */
+.rail input { position: absolute; inset: 0; width: 100%; height: 100%; margin: 0; opacity: 0; pointer-events: none; }
+.rail::after { content: ""; position: absolute; inset: calc(50% - 1.5px) 0 auto; height: 3px; border-radius: 2px; background: currentColor; }
+.knob { position: absolute; top: 50%; left: calc(var(--at, 1) * (100% - 34px)); width: 34px; height: 34px; margin-top: -17px; border-radius: 50%; background: currentColor; z-index: 1; }
+.rail:has(:focus-visible) .knob { outline: 3px solid currentColor; outline-offset: 3px; }
+.held { user-select: none; -webkit-user-select: none; }
+.hand i { font-style: normal; pointer-events: none; padding-inline: calc(6 * var(--u)); } /* the floor narrows again here */
+.hand i b { display: block; font-weight: 800; font-family: "Sofia Black", "Sofia Black Fallback", "Avenir Next Condensed", system-ui; }
+.hand i + i { text-align: right; }
+@media (min-aspect-ratio: 5/4) { /* the years stand at the ends of the line */
+  .hand { grid-template-columns: auto 1fr auto; column-gap: 22px; align-items: center; }
+  .rail { grid-area: 1 / 2; } .hand i { grid-area: 1 / 1; padding: 0; } .hand i + i { grid-column: 3; }
+}
+
+/* Below: each part its words and its picture from the same hall. On a phone the picture stands after the first of them, as wide as the page; elsewhere beside them, with one split all the way down */
+section + section { display: flex; flex-direction: column; padding: 84px var(--edge) 0; }
+section > div:not(.room) { display: contents; }
+#counted { padding-bottom: 96px; } #counted .next { margin-top: 32px; }
+.next a { display: inline-block; padding-block: 10px; color: inherit; text-underline-offset: 0.2em; }
+h2 { font: 800 2.125rem/1.04 "Sofia Black", "Sofia Black Fallback", "Avenir Next Condensed", system-ui, sans-serif; letter-spacing: -0.012em; margin-bottom: 14px; text-wrap: balance; }
+figure { container-type: inline-size; position: relative; margin: 20px calc(-1 * var(--edge)); aspect-ratio: 402 / var(--h); }
+figure { order: 1; } p + p { order: 2; } #counted p + p { order: 0; margin-top: 12px; }
+figure img { width: 100%; height: 100%; display: block; mask: linear-gradient(transparent, #000 12%, #000 88%, transparent); }
+.tag { --u: calc(100cqi / 402); position: absolute; left: calc(var(--x) * var(--u)); top: calc(var(--y) * var(--u)); width: calc(82 * var(--u)); translate: -50% -50%; text-align: center; color: #1d1a15; font-size: max(14px, 16 * var(--u)); font-weight: 400; line-height: 1.1; }
+.tag span { display: block; margin-top: 0.25em; font: 800 calc(24 * var(--u))/0.95 "Sofia Black", "Sofia Black Fallback", "Avenir Next Condensed", system-ui, sans-serif; }
+.mark { --u: calc(100cqi / 402); position: absolute; left: calc(var(--x) * var(--u)); top: calc(var(--y) * var(--u)); translate: -50% -50%; white-space: nowrap; font: 500 max(14px, calc(17 * var(--u)))/1 Sofia, "Sofia Fallback", "Avenir Next Condensed", system-ui, sans-serif; } /* what the stacks are: their years below, their cases above */
+.ours { font: 800 max(15px, calc(21 * var(--u)))/1 "Sofia Black", "Sofia Black Fallback", "Avenir Next Condensed", system-ui, sans-serif; }
+@media (min-width: 500px) {
+  .room::after { height: calc(40 * var(--u)); }
+  section + section { display: grid; grid-template-columns: 1fr min(55%, max(300px, 62svh)); column-gap: 5%; align-items: center; padding-top: 64px; }
+  section > div:not(.room) { display: block; max-width: 29em; }
+  p + p { margin-top: 12px; }
+  h2 { font-size: clamp(2.125rem, 3.8vw, 6rem); }
+  section + section { font-size: clamp(1.1875rem, 1.6vw, 2.25rem); }
+  figure { margin: 0; } /* all as wide: the tallest just fits the screen */
+  figure img { mask: linear-gradient(transparent, #000 12%, #000 88%, transparent), linear-gradient(90deg, transparent, #000 10%, #000 90%, transparent); mask-composite: intersect; }
+  #counted { align-items: start; } #counted p { grid-column: 2; }
+}
+
+/* Its share card (scripts/home.mjs sets data-card): the dark belt, the page's name and what it says inside it. */
+[data-card] {
+  --card: own; --card-dated: yes;
+  :is(header, .hand, .room canvas, .then, .bitview-word, section + section) { display: none; }
+  .room { height: 630px; }
+  .room::after { content: none; }
+  .now::before { content: "Lost"; display: block; font: 800 112px/1 "Sofia Black", "Sofia Black Fallback", sans-serif; letter-spacing: -0.012em; margin-bottom: 8px; }
+  h1 { font-size: 46px; margin: 0 auto; max-width: 560px; }
+  .now p { display: none; }
+}

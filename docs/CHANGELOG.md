@@ -10,6 +10,10 @@ All notable changes to Bitview will be documented in this file.
 
 ### Website
 
+- Lost, a new page (`/lost/`): the 2.2 million bitcoin that haven't moved in 15 years, as 22 cases left on a baggage belt,
+  the 11 that are likely Satoshi's in blue. A line leads back to December 2011, when 78 cases lay there, and shows when each
+  one left. Below it: why 15 years, whether they are lost, what they were worth, the largest one, why it isn't four million,
+  and the 2,845 that nobody can ever spend.
 - Patina, a new page (`/patina/`): how likely bitcoin is to move on a typical day at every age, from under an hour to over
   15 years, as a field of coins that turn from copper to green the longer they lie, with one of them gold. Below it, a
   coin's life: how bitcoin is born, when it first moves, what a payment does to it, its weekends, how much of it rests,

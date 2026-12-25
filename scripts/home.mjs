@@ -611,7 +611,7 @@ for (const [at, page] of sources)
     if (hash && !target.names.has(hash) && !target.moved.has(`/${hash}/`) && !new RegExp(`\\sid="${hash}"`).test(target.page)) problems.push(`${label(at)}: links ${href}, nothing on ${base}`);
   }
 const folders = pages.map((file) => file.split("/")[0]).filter((name) => !name.startsWith("_"));
-const UNLISTED = ["/ledger/"];
+const UNLISTED = ["/ledger/", "/lost/"];
 for (const href of UNLISTED) if ([...apps, ...dev, ...footer].includes(href)) problems.push(`${href}: on the front page and in UNLISTED (take it out of UNLISTED)`);
 for (const name of folders)
   if (![...apps, ...dev, ...footer, ...UNLISTED].includes(`/${name}/`))
