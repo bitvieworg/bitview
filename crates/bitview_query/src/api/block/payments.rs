@@ -30,7 +30,7 @@ impl Coins {
     }
 
     /// Where those of the transaction at `place` in the block are among the chain's.
-    pub fn rows(&self, place: usize) -> Range<usize> {
+    fn rows(&self, place: usize) -> Range<usize> {
         self.bounds[place]..self.bounds[place + 1]
     }
 
