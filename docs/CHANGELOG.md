@@ -8,6 +8,30 @@ All notable changes to Bitview will be documented in this file.
 
 ## Unreleased
 
+### Website
+
+- Catalog is new: Bitcoin today in seven subjects, from Price to Holders, each with its figure, how it changed ("up 1% in a
+  day") and its whole history as one solid shape in a color of its own. A subject opens on its main numbers, a picture true
+  to scale, a few sentences whose figures lead on, and everything else it holds. A number says in plain words what it is, with
+  today's value, its record and any day under the finger; Share, Open in Studio and Download stand on its first screen, and
+  Studio opens in the same color. Names are plain, with the usual term in brackets, and the search takes either ("NUPL",
+  "payment cost"). An old link to a series (`?series=`) leads to its number, one to a folder (`?folder=`) to where most of
+  what it held stands now.
+- Tide, a new page (`/tide/`): the payments waiting for a block, live, as stones on a beach. The more bitcoin passes
+  through a payment, change included, the larger its stone. A block is a wave, and the wet stones stand to go with the next
+  one. The orange stone is yours: drag it to see what each place costs, or tap it for how often that is enough. Tap any
+  stone, or find a payment by its transaction ID.
+- Explorer: an open page shows a new block about a second after the server has it. It asked every ten seconds, now every
+  second, and only while the page can be seen.
+- An amount with change in it is no longer said to be sent or received. Explorer's address page says what came in and went
+  out, "change back to itself counted in both", and names the payments by which an address only paid itself. Gain and loss
+  says "moved, change included".
+- Oops: what was sent no longer counts what came back to an address it came from, and the list is chosen by it: 211 fees
+  instead of 205. It says "at most", as change can also go to a new address, and "to itself" where all of it came back.
+- Pendulum's chart comes sooner on a slow line: 3.9 seconds instead of 5.3 on a phone at 1.6 Mbit/s.
+
+## [v2026.12.4](https://github.com/bitvieworg/bitview/releases/tag/v2026.12.4) - 2026-12-25
+
 In short, since v2026.12.3:
 
 - **If you run Bitview:** the first start works out the data of every address again, and a few other series named below,
@@ -185,13 +209,6 @@ again. Bitview reads the chain's first block at each start and ends without it, 
 
 ### Website
 
-- Catalog is new: Bitcoin today in seven subjects, from Price to Holders, each with its figure, how it changed ("up 1% in a
-  day") and its whole history as one solid shape in a color of its own. A subject opens on its main numbers, a picture true
-  to scale, a few sentences whose figures lead on, and everything else it holds. A number says in plain words what it is, with
-  today's value, its record and any day under the finger; Share, Open in Studio and Download stand on its first screen, and
-  Studio opens in the same color. Names are plain, with the usual term in brackets, and the search takes either ("NUPL",
-  "payment cost"). An old link to a series (`?series=`) leads to its number, one to a folder (`?folder=`) to where most of
-  what it held stands now.
 - Distribution, a new page (`/distribution/`): all bitcoin since 2009, split 24 ways, one under the other: how long it has sat
   still, whether it is in use, what was paid for it, how much is ahead or at a loss, how much lies in one place, at what kind
   of address, whether its key shows, and who made it. Any day can be opened, and all of it counted in bitcoin, at what it cost
@@ -254,13 +271,9 @@ again. Bitview reads the chain's first block at each start and ends without it, 
   15 years, as a field of coins that turn from copper to green the longer they lie, with one of them gold. Below it, a
   coin's life: how bitcoin is born, when it first moves, what a payment does to it, its weekends, how much of it rests,
   what moved after 15 years, and how much has lain untouched for longer.
-- Tide, a new page (`/tide/`): the payments waiting for a block, live, as stones on a beach. The more bitcoin passes
-  through a payment, change included, the larger its stone. A block is a wave, and the wet stones stand to go with the next
-  one. The orange stone is yours: drag it to see what each place costs, or tap it for how often that is enough. Tap any
-  stone, or find a payment by its transaction ID.
 - Oops, a new page (`/oops/`): the largest fees ever paid in bitcoin, as receipts as long as the fee, with how it happens
-  and the last time it did. Below it, every fee of 1 bitcoin or more that was larger than what was sent, as far as the
-  public record shows, by size or by year, each opening in Explorer.
+  and the last time it did. Below it, all 205 fees of 1 bitcoin or more that were larger than what they sent, by size or
+  by year, each opening in Explorer.
 - Gain and loss, a new page (`/gain-loss/`): what all bitcoin sent in a day had gained and lost since it last moved, as a
   green hill and a red pit, with a usual day's drawn into them. Open any day since 2010, see which years lost more than
   they gained, and what one bitcoin of your own would gain or lose now.

@@ -195,7 +195,7 @@ checksum = "3ded4057c258ba199e2d26386d3af3780957ecaee6c4ef4041c6b4b8b97c0b06"
 
 [[package]]
 name = "bitview"
-version = "2026.12.3"
+version = "2026.12.4"
 dependencies = [
  "bitview_alloc",
  "bitview_error",
@@ -235,14 +235,14 @@ dependencies = [
 
 [[package]]
 name = "bitview_alloc"
-version = "2026.12.3"
+version = "2026.12.4"
 dependencies = [
  "cc",
 ]
 
 [[package]]
 name = "bitview_api"
-version = "2026.12.3"
+version = "2026.12.4"
 dependencies = [
  "bitcoin",
  "bitview_cohort",
@@ -258,7 +258,7 @@ dependencies = [
 
 [[package]]
 name = "bitview_bindgen"
-version = "2026.12.3"
+version = "2026.12.4"
 dependencies = [
  "bitview_catalog",
  "bitview_cohort",
@@ -270,11 +270,11 @@ dependencies = [
 
 [[package]]
 name = "bitview_byteview"
-version = "2026.12.3"
+version = "2026.12.4"
 
 [[package]]
 name = "bitview_catalog"
-version = "2026.12.3"
+version = "2026.12.4"
 dependencies = [
  "bitview_primitives",
  "derive_more",
@@ -286,7 +286,7 @@ dependencies = [
 
 [[package]]
 name = "bitview_cli"
-version = "2026.12.3"
+version = "2026.12.4"
 dependencies = [
  "percent-encoding",
  "rustls",
@@ -295,7 +295,7 @@ dependencies = [
 
 [[package]]
 name = "bitview_client"
-version = "2026.12.3"
+version = "2026.12.4"
 dependencies = [
  "bitview_api",
  "bitview_catalog",
@@ -311,7 +311,7 @@ dependencies = [
 
 [[package]]
 name = "bitview_cohort"
-version = "2026.12.3"
+version = "2026.12.4"
 dependencies = [
  "bitview_primitives",
  "bitview_traversable",
@@ -322,7 +322,7 @@ dependencies = [
 
 [[package]]
 name = "bitview_compute"
-version = "2026.12.3"
+version = "2026.12.4"
 dependencies = [
  "bitview_cohort",
  "bitview_error",
@@ -337,14 +337,14 @@ dependencies = [
 
 [[package]]
 name = "bitview_cpfp"
-version = "2026.12.3"
+version = "2026.12.4"
 dependencies = [
  "bitview_primitives",
 ]
 
 [[package]]
 name = "bitview_default"
-version = "2026.12.3"
+version = "2026.12.4"
 dependencies = [
  "bitview_alloc",
  "bitview_cohort",
@@ -389,7 +389,7 @@ dependencies = [
 
 [[package]]
 name = "bitview_devtools"
-version = "2026.12.3"
+version = "2026.12.4"
 dependencies = [
  "aide",
  "axum",
@@ -413,7 +413,7 @@ dependencies = [
 
 [[package]]
 name = "bitview_distribution"
-version = "2026.12.3"
+version = "2026.12.4"
 dependencies = [
  "bitview_cohort",
  "bitview_compute",
@@ -435,7 +435,7 @@ dependencies = [
 
 [[package]]
 name = "bitview_error"
-version = "2026.12.3"
+version = "2026.12.4"
 dependencies = [
  "bitcoin",
  "bitview_fjall",
@@ -449,7 +449,7 @@ dependencies = [
 
 [[package]]
 name = "bitview_exit"
-version = "2026.12.3"
+version = "2026.12.4"
 dependencies = [
  "libc",
  "log",
@@ -458,7 +458,7 @@ dependencies = [
 
 [[package]]
 name = "bitview_fjall"
-version = "2026.12.3"
+version = "2026.12.4"
 dependencies = [
  "bitview_lsm_tree",
  "crossbeam-channel",
@@ -467,7 +467,7 @@ dependencies = [
 
 [[package]]
 name = "bitview_http"
-version = "2026.12.3"
+version = "2026.12.4"
 dependencies = [
  "axum",
  "http-body",
@@ -475,7 +475,7 @@ dependencies = [
 
 [[package]]
 name = "bitview_logger"
-version = "2026.12.3"
+version = "2026.12.4"
 dependencies = [
  "jiff",
  "parking_lot",
@@ -486,7 +486,7 @@ dependencies = [
 
 [[package]]
 name = "bitview_lsm_tree"
-version = "2026.12.3"
+version = "2026.12.4"
 dependencies = [
  "arc-swap",
  "bitview_byteview",
@@ -505,7 +505,7 @@ dependencies = [
 
 [[package]]
 name = "bitview_mempool"
-version = "2026.12.3"
+version = "2026.12.4"
 dependencies = [
  "arc-swap",
  "bitcoin",
@@ -528,7 +528,7 @@ dependencies = [
 
 [[package]]
 name = "bitview_oracle"
-version = "2026.12.3"
+version = "2026.12.4"
 dependencies = [
  "bitview_primitives",
  "flate2",
@@ -538,14 +538,14 @@ dependencies = [
 
 [[package]]
 name = "bitview_pco"
-version = "2026.12.3"
+version = "2026.12.4"
 dependencies = [
  "dtype_dispatch",
 ]
 
 [[package]]
 name = "bitview_plugin"
-version = "2026.12.3"
+version = "2026.12.4"
 dependencies = [
  "bitview_error",
  "bitview_exit",
@@ -558,7 +558,7 @@ dependencies = [
 
 [[package]]
 name = "bitview_plugin_addresses"
-version = "2026.12.3"
+version = "2026.12.4"
 dependencies = [
  "bitview_cohort",
  "bitview_compute",
@@ -584,7 +584,7 @@ dependencies = [
 
 [[package]]
 name = "bitview_plugin_age"
-version = "2026.12.3"
+version = "2026.12.4"
 dependencies = [
  "bitview_cohort",
  "bitview_compute",
@@ -605,7 +605,7 @@ dependencies = [
 
 [[package]]
 name = "bitview_plugin_bedrock"
-version = "2026.12.3"
+version = "2026.12.4"
 dependencies = [
  "bitview_cohort",
  "bitview_compute",
@@ -630,7 +630,7 @@ dependencies = [
 
 [[package]]
 name = "bitview_plugin_blocks"
-version = "2026.12.3"
+version = "2026.12.4"
 dependencies = [
  "bitcoin",
  "bitview_compute",
@@ -649,7 +649,7 @@ dependencies = [
 
 [[package]]
 name = "bitview_plugin_blocks_v1"
-version = "2026.12.3"
+version = "2026.12.4"
 dependencies = [
  "bitview_compute",
  "bitview_error",
@@ -670,7 +670,7 @@ dependencies = [
 
 [[package]]
 name = "bitview_plugin_coinflow"
-version = "2026.12.3"
+version = "2026.12.4"
 dependencies = [
  "bitview_cohort",
  "bitview_compute",
@@ -692,7 +692,7 @@ dependencies = [
 
 [[package]]
 name = "bitview_plugin_cointime"
-version = "2026.12.3"
+version = "2026.12.4"
 dependencies = [
  "bitview_cohort",
  "bitview_compute",
@@ -715,7 +715,7 @@ dependencies = [
 
 [[package]]
 name = "bitview_plugin_derive"
-version = "2026.12.3"
+version = "2026.12.4"
 dependencies = [
  "proc-macro2",
  "quote",
@@ -724,7 +724,7 @@ dependencies = [
 
 [[package]]
 name = "bitview_plugin_entry"
-version = "2026.12.3"
+version = "2026.12.4"
 dependencies = [
  "bitview_cohort",
  "bitview_compute",
@@ -741,7 +741,7 @@ dependencies = [
 
 [[package]]
 name = "bitview_plugin_exposed"
-version = "2026.12.3"
+version = "2026.12.4"
 dependencies = [
  "bitview_error",
  "bitview_plugin",
@@ -754,7 +754,7 @@ dependencies = [
 
 [[package]]
 name = "bitview_plugin_holders"
-version = "2026.12.3"
+version = "2026.12.4"
 dependencies = [
  "bitview_cohort",
  "bitview_compute",
@@ -775,7 +775,7 @@ dependencies = [
 
 [[package]]
 name = "bitview_plugin_indexer"
-version = "2026.12.3"
+version = "2026.12.4"
 dependencies = [
  "arc-swap",
  "bitcoin",
@@ -802,7 +802,7 @@ dependencies = [
 
 [[package]]
 name = "bitview_plugin_inputs"
-version = "2026.12.3"
+version = "2026.12.4"
 dependencies = [
  "bitview_cohort",
  "bitview_compute",
@@ -821,7 +821,7 @@ dependencies = [
 
 [[package]]
 name = "bitview_plugin_mappings"
-version = "2026.12.3"
+version = "2026.12.4"
 dependencies = [
  "arc-swap",
  "bitview_error",
@@ -839,7 +839,7 @@ dependencies = [
 
 [[package]]
 name = "bitview_plugin_market"
-version = "2026.12.3"
+version = "2026.12.4"
 dependencies = [
  "bitview_compute",
  "bitview_error",
@@ -856,7 +856,7 @@ dependencies = [
 
 [[package]]
 name = "bitview_plugin_mining"
-version = "2026.12.3"
+version = "2026.12.4"
 dependencies = [
  "bitview_compute",
  "bitview_error",
@@ -876,7 +876,7 @@ dependencies = [
 
 [[package]]
 name = "bitview_plugin_op_return"
-version = "2026.12.3"
+version = "2026.12.4"
 dependencies = [
  "bitview_compute",
  "bitview_error",
@@ -895,7 +895,7 @@ dependencies = [
 
 [[package]]
 name = "bitview_plugin_outputs"
-version = "2026.12.3"
+version = "2026.12.4"
 dependencies = [
  "arc-swap",
  "bitview_cohort",
@@ -918,7 +918,7 @@ dependencies = [
 
 [[package]]
 name = "bitview_plugin_patoshi"
-version = "2026.12.3"
+version = "2026.12.4"
 dependencies = [
  "bitcoin",
  "bitview_compute",
@@ -937,7 +937,7 @@ dependencies = [
 
 [[package]]
 name = "bitview_plugin_pools"
-version = "2026.12.3"
+version = "2026.12.4"
 dependencies = [
  "arc-swap",
  "bitview_compute",
@@ -960,7 +960,7 @@ dependencies = [
 
 [[package]]
 name = "bitview_plugin_price"
-version = "2026.12.3"
+version = "2026.12.4"
 dependencies = [
  "arc-swap",
  "bitview_compute",
@@ -983,7 +983,7 @@ dependencies = [
 
 [[package]]
 name = "bitview_plugin_profitability"
-version = "2026.12.3"
+version = "2026.12.4"
 dependencies = [
  "bitview_cohort",
  "bitview_compute",
@@ -999,7 +999,7 @@ dependencies = [
 
 [[package]]
 name = "bitview_plugin_rarity_meter"
-version = "2026.12.3"
+version = "2026.12.4"
 dependencies = [
  "bitview_cohort",
  "bitview_compute",
@@ -1022,7 +1022,7 @@ dependencies = [
 
 [[package]]
 name = "bitview_plugin_silent_payments"
-version = "2026.12.3"
+version = "2026.12.4"
 dependencies = [
  "bitcoin",
  "bitview_compute",
@@ -1042,7 +1042,7 @@ dependencies = [
 
 [[package]]
 name = "bitview_plugin_supply"
-version = "2026.12.3"
+version = "2026.12.4"
 dependencies = [
  "bitcoin",
  "bitview_compute",
@@ -1064,7 +1064,7 @@ dependencies = [
 
 [[package]]
 name = "bitview_plugin_transactions"
-version = "2026.12.3"
+version = "2026.12.4"
 dependencies = [
  "bitview_compute",
  "bitview_cpfp",
@@ -1087,7 +1087,7 @@ dependencies = [
 
 [[package]]
 name = "bitview_plugin_utxo_set"
-version = "2026.12.3"
+version = "2026.12.4"
 dependencies = [
  "bitview_compute",
  "bitview_distribution",
@@ -1106,7 +1106,7 @@ dependencies = [
 
 [[package]]
 name = "bitview_plugin_utxos"
-version = "2026.12.3"
+version = "2026.12.4"
 dependencies = [
  "bitview_cohort",
  "bitview_compute",
@@ -1127,7 +1127,7 @@ dependencies = [
 
 [[package]]
 name = "bitview_primitives"
-version = "2026.12.3"
+version = "2026.12.4"
 dependencies = [
  "bitcoin",
  "bitview_error",
@@ -1147,7 +1147,7 @@ dependencies = [
 
 [[package]]
 name = "bitview_query"
-version = "2026.12.3"
+version = "2026.12.4"
 dependencies = [
  "arc-swap",
  "bitcoin",
@@ -1200,7 +1200,7 @@ dependencies = [
 
 [[package]]
 name = "bitview_reader"
-version = "2026.12.3"
+version = "2026.12.4"
 dependencies = [
  "arc-swap",
  "bitcoin",
@@ -1217,7 +1217,7 @@ dependencies = [
 
 [[package]]
 name = "bitview_rpc"
-version = "2026.12.3"
+version = "2026.12.4"
 dependencies = [
  "base64",
  "bitcoin",
@@ -1231,14 +1231,14 @@ dependencies = [
 
 [[package]]
 name = "bitview_secp256k1_sys"
-version = "2026.12.3"
+version = "2026.12.4"
 dependencies = [
  "cc",
 ]
 
 [[package]]
 name = "bitview_server"
-version = "2026.12.3"
+version = "2026.12.4"
 dependencies = [
  "aide",
  "axum",
@@ -1274,7 +1274,7 @@ dependencies = [
 
 [[package]]
 name = "bitview_store"
-version = "2026.12.3"
+version = "2026.12.4"
 dependencies = [
  "bitview_byteview",
  "bitview_error",
@@ -1286,7 +1286,7 @@ dependencies = [
 
 [[package]]
 name = "bitview_traversable"
-version = "2026.12.3"
+version = "2026.12.4"
 dependencies = [
  "bitview_catalog",
  "bitview_primitives",
@@ -1299,7 +1299,7 @@ dependencies = [
 
 [[package]]
 name = "bitview_traversable_derive"
-version = "2026.12.3"
+version = "2026.12.4"
 dependencies = [
  "proc-macro2",
  "quote",
@@ -1308,7 +1308,7 @@ dependencies = [
 
 [[package]]
 name = "bitview_urpd"
-version = "2026.12.3"
+version = "2026.12.4"
 dependencies = [
  "bitview_api",
  "bitview_cohort",
@@ -1325,7 +1325,7 @@ dependencies = [
 
 [[package]]
 name = "bitview_vecs"
-version = "2026.12.3"
+version = "2026.12.4"
 dependencies = [
  "arc-swap",
  "bitview_compute",
@@ -1343,7 +1343,7 @@ dependencies = [
 
 [[package]]
 name = "bitview_website"
-version = "2026.12.3"
+version = "2026.12.4"
 dependencies = [
  "axum",
  "base64",
@@ -1366,35 +1366,35 @@ dependencies = [
 
 [[package]]
 name = "bitview_website_media_1"
-version = "2026.12.3"
+version = "2026.12.4"
 
 [[package]]
 name = "bitview_website_media_2"
-version = "2026.12.3"
+version = "2026.12.4"
 
 [[package]]
 name = "bitview_website_media_3"
-version = "2026.12.3"
+version = "2026.12.4"
 
 [[package]]
 name = "bitview_website_media_4"
-version = "2026.12.3"
+version = "2026.12.4"
 
 [[package]]
 name = "bitview_website_media_5"
-version = "2026.12.3"
+version = "2026.12.4"
 
 [[package]]
 name = "bitview_website_media_6"
-version = "2026.12.3"
+version = "2026.12.4"
 
 [[package]]
 name = "bitview_website_media_7"
-version = "2026.12.3"
+version = "2026.12.4"
 
 [[package]]
 name = "bitviewd"
-version = "2026.12.3"
+version = "2026.12.4"
 dependencies = [
  "bitview",
  "bitview_alloc",
@@ -1404,7 +1404,7 @@ dependencies = [
 
 [[package]]
 name = "bitviewd_bench"
-version = "2026.12.3"
+version = "2026.12.4"
 dependencies = [
  "bitview",
  "bitview_alloc",
@@ -1422,7 +1422,7 @@ dependencies = [
 
 [[package]]
 name = "blk"
-version = "2026.12.3"
+version = "2026.12.4"
 dependencies = [
  "bitcoin",
  "bitview_error",
@@ -1962,7 +1962,7 @@ dependencies = [
 
 [[package]]
 name = "mmpl"
-version = "2026.12.3"
+version = "2026.12.4"
 dependencies = [
  "bitview_api",
  "bitview_error",
@@ -2056,7 +2056,7 @@ dependencies = [
 
 [[package]]
 name = "quickmatch"
-version = "2026.12.3"
+version = "2026.12.4"
 dependencies = [
  "rustc-hash",
 ]
@@ -2078,7 +2078,7 @@ checksum = "f8dcc9c7d52a811697d2151c701e0d08956f92b0e24136cf4cf27b57a6a0d9bf"
 
 [[package]]
 name = "rangeindex"
-version = "2026.12.3"
+version = "2026.12.4"
 dependencies = [
  "arc-swap",
 ]
@@ -2094,7 +2094,7 @@ dependencies = [
 
 [[package]]
 name = "rawdb"
-version = "2026.12.3"
+version = "2026.12.4"
 dependencies = [
  "bitview_exit",
  "libc",
@@ -2453,7 +2453,7 @@ dependencies = [
 
 [[package]]
 name = "statedb"
-version = "2026.12.3"
+version = "2026.12.4"
 dependencies = [
  "bitview_exit",
  "bitview_pco",
@@ -2719,7 +2719,7 @@ checksum = "ba73ea9cf16a25df0c8caa16c51acb937d5712a8429db78a3ee29d5dcacd3a65"
 
 [[package]]
 name = "vecdb"
-version = "2026.12.3"
+version = "2026.12.4"
 dependencies = [
  "bitview_exit",
  "bitview_pco",
@@ -2741,7 +2741,7 @@ dependencies = [
 
 [[package]]
 name = "vecdb_derive"
-version = "2026.12.3"
+version = "2026.12.4"
 dependencies = [
  "quote",
  "syn 3.0.9",
