@@ -22,8 +22,8 @@ const hits = (/** @type {Box} */ a, /** @type {Box} */ b, pad = 0) => a.x < b.x 
 
 // ── The board ──
 
-/** The board, in hundredths of a capital's height: a pointed plank with the title routed through it, a bolt at each end, and the post it stands on in the land. */
-const BOARD = { text: ($("title").textContent ?? "").toUpperCase(), track: 9, pad: 67, high: 172, tip: 70, line: 136, post: 50 };
+/** The board, in hundredths of a capital's height: a pointed plank with the title routed through it, a bolt at each end, and the post it stands on in the land: `thick`, and `post` of it seen. */
+const BOARD = { text: ($("title").textContent ?? "").toUpperCase(), track: 9, pad: 67, high: 172, tip: 70, line: 136, post: 50, thick: 26 };
 let cut = { fonts: "", font: "", letters: /** @type {{ letter: string, x: number }[]} */ ([]), plank: 1, wide: 1 };
 /** Where each letter stands on it, in the face there is. */
 function routed() {
@@ -35,6 +35,13 @@ function routed() {
   return (cut = { fonts: document.fonts.status, font: pen.font, letters, plank, wide: plank + BOARD.tip });
 }
 const boardHeight = (/** @type {number} */ width) => (width * BOARD.high) / routed().wide;
+/** Its two bolts, from its left end. */
+const bolts = () => [BOARD.pad / 2, routed().plank + 12];
+/** The two posts it is bolted to where the land is seen flat: from a little above it down to `foot`. @returns {Box[]} */
+const postsOf = (/** @type {Box} */ { x, y, w }, /** @type {number} */ foot) => {
+  const size = w / routed().wide, wide = BOARD.thick * size, top = y - 20 * size;
+  return bolts().map((bolt) => ({ x: x + bolt * size - wide / 2, y: top, w: wide, h: foot - top }));
+};
 /** Draws it from its top left corner, `w` long, its length running `along`: upright stays up. */
 function drawBoard(/** @type {{ x: number, y: number, w: number }} */ { x, y, w }, along = { x: 1, y: 0 }, post = false) {
   const { font, letters, plank, wide } = routed(), { high, tip, line } = BOARD, size = w / wide;
@@ -44,7 +51,7 @@ function drawBoard(/** @type {{ x: number, y: number, w: number }} */ { x, y, w 
   pen.beginPath();
   for (const [px, py] of [[0, 0], [plank, 0], [plank + tip, high / 2], [plank, high], [0, high]]) pen.lineTo(px, py);
   pen.closePath();
-  if (post) pen.rect(plank / 2 - 13, high - 1, 26, BOARD.post + 1);
+  if (post) pen.rect((plank - BOARD.thick) / 2, high - 1, BOARD.thick, BOARD.post + 1);
   pen.fill();
   pen.fillStyle = inks.background;
   pen.font = font;
@@ -52,7 +59,7 @@ function drawBoard(/** @type {{ x: number, y: number, w: number }} */ { x, y, w 
   pen.textBaseline = "alphabetic";
   for (const { letter, x: at } of letters) pen.fillText(letter, at, line);
   pen.beginPath();
-  for (const bolt of [BOARD.pad / 2, plank + 12]) {
+  for (const bolt of bolts()) {
     pen.moveTo(bolt + 8, high / 2);
     pen.arc(bolt, high / 2, 8, 0, 7);
   }
@@ -62,11 +69,12 @@ function drawBoard(/** @type {{ x: number, y: number, w: number }} */ { x, y, w 
 
 // ── The room ──
 
-let measured = { key: "", width: 1, height: 1, wide: false, low: false, large: false, board: /** @type {(Box) | null} */ (null), band: 0, margin: 0, head: 0, brandEnd: 0, viewAt: 0 };
+let measured = { key: "", width: 1, height: 1, wide: false, low: false, large: false, board: /** @type {(Box) | null} */ (null), band: 0, margin: 0, head: 0, brandEnd: 0, viewAt: 0, says: 0 };
 /**
  * The screen the land has, measured once a layout: reading it back every frame would lay the page out every frame. `wide`
  * is wider than a phone held upright, `low` a phone on its side, `large` neither phone; the board `stands` in the land when
- * it is seen in depth and there is room, else hangs in the head of the page; `band` is where the land may begin.
+ * it is seen in depth and there is room, else hangs in the head of the page: in depth at the right, over the dear prices, as the old
+ * years rise at its left; flat in the middle, between the logo and the views or right under them; `band` is where the land may begin, `says` where what is asked is said.
  */
 function screen(/** @type {boolean} */ flat) {
   const key = [app.clientWidth, app.clientHeight, onItsSide.matches, flat, document.fonts.status].join();
@@ -74,24 +82,24 @@ function screen(/** @type {boolean} */ flat) {
   const width = app.clientWidth, height = app.clientHeight, low = onItsSide.matches, wide = low || width >= 600, stands = !flat && wide, margin = brand.offsetLeft, head = top.offsetTop + top.offsetHeight, brandEnd = margin + brand.offsetWidth, viewAt = view.offsetLeft;
   let board = null;
   if (!stands) {
-    // (At the right, in the sky over the dear prices: the old years rise at its left.)
-    const w = Math.min(width >= 1000 ? 560 : wide ? 400 : 290, width - margin * 2);
-    board = { x: width - margin - w, y: head + (low ? 2 : wide ? -6 : -2), w, h: boardHeight(w) };
+    const between = flat ? 2 * (Math.min(width / 2 - brandEnd, viewAt - width / 2) - 24) : 0, beside = between > 290, w = Math.min(width >= 1000 ? 560 : wide ? 400 : 290, beside ? between : width - margin * 2), h = boardHeight(w);
+    board = { x: flat ? (width - w) / 2 : width - margin - w, y: beside ? Math.max(12, top.offsetTop + (top.offsetHeight - h) / 2) : head + (flat ? 4 : -2), w, h };
   }
   const band = board && !flat ? board.y + board.h + 8 : head;
   // (What is asked is said beside the board, or under it where the two have no room side by side.)
-  app.style.setProperty("--band", `${board && board.x < 280 ? board.y + board.h + 4 : head}px`);
+  const says = board && board.x < 280 ? Math.max(head, board.y + board.h + 4) : head;
+  app.style.setProperty("--says", `${says}px`);
   for (const label of labels.values()) label.size = undefined;
-  return (measured = { key, width, height, wide, low, large: wide && !low, board, band, margin, head, brandEnd, viewAt });
+  return (measured = { key, width, height, wide, low, large: wide && !low, board, band, margin, head, brandEnd, viewAt, says });
 }
 /** The room the lettering leaves the land. @returns {import("./land.js").Room} */
 export function roomOf(/** @type {Omit<Frame, "layout">} */ frame) {
   const flat = frame.choice.dimension === "2d", { width, height, wide, low, large, band, board, margin } = screen(flat), room = { width, height, fine: width < 1000 ? 11 / 16 : 3 / 4 };
   if (flat) {
     // (From edge to edge, and as tall as leaves the board clear, and a hill's name under one as wide as the screen. A change has the board's whole row: it falls and rises anywhere.)
-    const { x, y, h } = /** @type {Box} */ (board), bottom = large ? 30 : 24, floor = height - bottom, under = y + h + (x > margin ? 10 : 50), crest = crestOf(frame), beside = Math.max(0.01, ...crest.subarray(Math.max(0, Math.floor(((x - 12) / width) * crest.length))));
-    const top = frame.choice.mode === "value" ? floor - clamp((floor - under) / beside, height * 0.4, floor - band - (low ? 8 : 16)) : under;
-    return { ...room, top, right: 0, bottom, left: 0, alignX: 0.5, alignY: 1 };
+    const { x, y, w, h } = /** @type {Box} */ (board), bottom = large ? 30 : 24, floor = height - bottom, under = y + h + (x > margin ? 10 : 50), crest = crestOf(frame), bin = (/** @type {number} */ at) => clamp((at / width) * crest.length, 0, crest.length), tallest = Math.max(0.01, ...crest.subarray(Math.floor(bin(x - 12)), Math.ceil(bin(x + w + 12))));
+    const top = frame.choice.mode === "value" ? floor - clamp((floor - under) / tallest, height * 0.4, floor - band - (low ? 8 : 16)) : under;
+    return { ...room, top, right: 0, bottom, left: 0, alignX: 0.5, alignY: 1, posts: postsOf(/** @type {Box} */ (board), floor) };
   }
   // (The board stands up from the land's far edge: it has its height above it.)
   if (low) return { ...room, top: 8 + width * 0.022, right: 44, bottom: 26, left: 40, alignX: 0.6, alignY: 0.4 };
@@ -104,7 +112,7 @@ export function roomOf(/** @type {Omit<Frame, "layout">} */ frame) {
 // ── All of it ──
 
 export function letter(/** @type {Frame} */ frame, /** @type {Ask | undefined} */ asked, /** @type {(place: Place) => void} */ choose) {
-  const { layout, row, price, choice, reach } = frame, { flat } = layout, space = screen(flat), { width, height, large, band, margin, head, brandEnd, viewAt, board } = space, ratio = Math.min(3, devicePixelRatio || 1);
+  const { layout, row, price, choice, reach } = frame, { flat } = layout, space = screen(flat), { width, height, large, band, margin, head, brandEnd, viewAt, board, says } = space, ratio = Math.min(3, devicePixelRatio || 1);
   if (ink.width !== Math.round(width * ratio) || ink.height !== Math.round(height * ratio)) (ink.width = Math.round(width * ratio)), (ink.height = Math.round(height * ratio));
   pen.setTransform(ratio, 0, 0, ratio, 0, 0);
   pen.clearRect(0, 0, width, height);
@@ -131,13 +139,15 @@ export function letter(/** @type {Frame} */ frame, /** @type {Ask | undefined} *
   if (board) drawBoard(board);
 
   // The price on the day: one line at its place, named at its foot. Its figures stand under the land.
-  const priceFoot = foot(price / STEP), lineTop = Math.max(Math.min(at(price / STEP, heightAt(Math.floor(price / STEP))).y, priceFoot.y) - (large ? 40 : 26), band), lineEnd = priceFoot.y + (flat ? 6 : 10);
+  const priceFoot = foot(price / STEP), lineTop = Math.max(Math.min(at(price / STEP, heightAt(Math.floor(price / STEP))).y, priceFoot.y) - (large ? 40 : 26), flat && board && priceFoot.x > board.x && priceFoot.x < board.x + board.w ? board.y + board.h : band), lineEnd = priceFoot.y + (flat ? 6 : 10);
   line([{ x: priceFoot.x, y: lineTop }, { x: priceFoot.x, y: lineEnd }], 2, inks.price);
   type(small, 700);
   const priceWord = frame.day === now.day ? "Price now" : "Price then", priceWide = pen.measureText(priceWord).width, priceX = clamp(priceFoot.x + (flat ? -priceWide / 2 : 2), pad, width - pad - priceWide);
   const priceBoxes = [{ x: priceFoot.x - 1, y: lineTop, w: 2, h: lineEnd - lineTop }, { x: priceX, y: lineEnd, w: priceWide, h: small + 8 }];
 
-  const seats = seatNames(frame, space, heads, priceBoxes, at, foot, heightAt);
+  // (Seen flat, names keep off the place where what is asked is said, asked or not: none moves or goes when a finger comes down.)
+  const keptOff = flat ? [...heads, { x: 0, y: says, w: margin + (large ? 236 : 190), h: large ? 84 : 68 }] : heads;
+  const seats = seatNames(frame, space, keptOff, priceBoxes, at, foot, heightAt);
   showNames(seats, asked, choose);
   for (const { pole, top: summit } of seats) {
     cased([{ x: summit.x, y: pole.y }, { x: summit.x, y: pole.y + pole.h }], 4, 1.25);
@@ -215,7 +225,7 @@ export function letter(/** @type {Frame} */ frame, /** @type {Ask | undefined} *
       pen.fillStyle = colors;
       pen.fillRect(x, top, 5, corner.y - top);
     }
-    // (Dollars say so themselves. Over the highest mark; under the board, or the views, beside it.)
+    // (Dollars say so themselves. Over the highest mark; under the views beside it.)
     if (choice.data === "supply") mark("BTC", from, last.y - small * 1.6, side) || mark("BTC", flat ? from - 40 : x - 6, last.y, "right");
     for (const { text, y } of ticks.reverse()) {
       if (!mark(text, from, y, side, { cut: flat })) continue;
@@ -294,14 +304,14 @@ function seatNames(/** @type {Frame} */ frame, /** @type {typeof measured} */ { 
   const key = [width, height, frame.day, ...Object.values(layout), document.fonts.status, frame.most, ...[...heads, ...priceBoxes].map(({ x, y }) => `${Math.round(x)} ${Math.round(y)}`), ...hills.map(({ place, w }) => `${place.at} ${w}`), ...own.map(({ name, figure }) => name + figure)].join();
   if (key === seated.key) return seated.seats.map((seat) => ({ ...seat, place: hills.find(({ place }) => place.at === seat.place.at)?.place ?? seat.place }));
   const edge = Math.max(large ? 20 : 10, margin - 6), tops = flat ? [...row.heights.subarray(0, layout.bins)].map((its, bin) => at(bin + 1.5, its)) : [], sky = flat ? skyline(frame) : undefined;
-  const poles = /** @type {Box[]} */ ([]), seats = /** @type {Seat[]} */ ([]);
+  const poles = /** @type {Box[]} */ ([]), seats = /** @type {Seat[]} */ ([]), { posts } = layout;
   /** Seats these clear of what is there already, as far as there is room. */
   const seat = (/** @type {typeof hills} */ some, /** @type {Box[]} */ filled) => some.forEach(({ place: hill, w, h }) => {
     if (seats.length === (width >= 600 ? 2 : 1)) return;
     const top = at(hill.at + 0.5, heightAt(hill.at)), base = flat ? top : foot(hill.at + 0.5), slope = Math.abs(layout.binY / layout.binX);
     /** @type {(Seat & { cost: number }) | undefined} */
     let best;
-    for (const [rank, x] of [clamp(top.x - 16, edge, width - edge - w), top.x - 5, top.x - w + 16, top.x - w / 2, edge].entries()) {
+    for (const [rank, x] of [clamp(top.x - 16, edge, width - edge - w), top.x - 5, top.x - w + 16, top.x - w / 2, edge, ...posts.flatMap((post) => [post.x - w - 3, post.x + post.w + 3])].entries()) {
       if (x < edge || x + w > width - edge || top.x < x + 3 || top.x > x + w - 3) continue;
       const ground = Math.min(height, ...tops.filter((its) => its.x > x - 8 && its.x < x + w + 8).map(({ y }) => y));
       for (let step = 0; step < 90; step++) {
@@ -312,7 +322,7 @@ function seatNames(/** @type {Frame} */ frame, /** @type {typeof measured} */ { 
         if (filled.some((other) => hits(spot, other, 8) || hits(pole, other, 1)) || poles.some((other) => hits(spot, other, 5))) continue;
         let over = 0;
         if (sky) for (let px = x; px < x + w; px += 6) over += Math.max(0, y + h + 4 - (sky[Math.round(px / 4)] ?? height));
-        const cost = over * 0.3 + step + rank * 3;
+        const cost = over * 0.3 + step + rank * 3 + (posts.some((post) => hits(spot, post, 2)) ? 40 : 0);
         if (!best || cost < best.cost) best = { cost, place: hill, spot, pole, top };
       }
     }

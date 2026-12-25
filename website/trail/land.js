@@ -14,8 +14,8 @@ import { STEP, clamp, dayOf } from "./words.js";
 /**
  * Where the land stands on the screen, in CSS px: bin 0 of the last day at `left`, `base`; a bin further `binX`, `binY`; a day
  * later `dayX`, `dayY`; the day's most `tall` high. `floor` is the foot of the screen's land, lower than `base` for a change seen
- * flat, as what left hangs under it. `fine` is what a hairline of the drawing is worth.
- * @typedef {{ flat: boolean, left: number, base: number, floor: number, binX: number, binY: number, dayX: number, dayY: number, tall: number, bins: number, last: number, fine: number }} Layout
+ * flat, as what left hangs under it. `fine` is what a hairline of the drawing is worth, `posts` what the board stands on behind the land.
+ * @typedef {{ flat: boolean, left: number, base: number, floor: number, binX: number, binY: number, dayX: number, dayY: number, tall: number, bins: number, last: number, fine: number, posts: import("./lettering.js").Box[] }} Layout
  */
 /**
  * What is drawn: the day it stands on, its row, all coins' row that day when it is drawn for some, the ages shown together, and
@@ -23,7 +23,7 @@ import { STEP, clamp, dayOf } from "./words.js";
  * at `reach`.
  * @typedef {{ choice: Choice, day: number, price: number, row: Row, all: Row | undefined, together: { age: number, coins: Coins }[] | undefined, past: Row[], from: number, complete: boolean, most: number, bins: number, reach: number, layout: Layout }} Frame
  */
-/** The room the lettering leaves the land. @typedef {{ width: number, height: number, top: number, right: number, bottom: number, left: number, alignX: number, alignY: number, fine: number }} Room */
+/** The room the lettering leaves the land. @typedef {{ width: number, height: number, top: number, right: number, bottom: number, left: number, alignX: number, alignY: number, fine: number, posts?: import("./lettering.js").Box[] }} Room */
 
 /** The first day drawn. */
 export const FIRST = dayOf("2018-01-01");
@@ -144,7 +144,7 @@ export function crestOf(/** @type {Omit<Frame, "layout">} */ { choice, past, row
 const YEARS = 0.37;
 /** The land's own proportions, fitted to the room there is. @returns {Layout} */
 export function layoutOf(/** @type {{ choice: Choice, bins: number }} */ { choice: { dimension, mode }, bins }, /** @type {Room} */ room) {
-  const signed = mode !== "value", width = room.width - room.left - room.right, height = room.height - room.top - room.bottom, common = { bins, last: now.day, fine: room.fine };
+  const signed = mode !== "value", width = room.width - room.left - room.right, height = room.height - room.top - room.bottom, common = { bins, last: now.day, fine: room.fine, posts: room.posts ?? [] };
   if (dimension === "2d") {
     const tall = Math.max(55, height) * (signed ? 0.5 : 1), floor = room.height - room.bottom;
     return { ...common, flat: true, left: room.left, base: floor - (signed ? tall : 0), floor, binX: width / bins, binY: 0, dayX: 0, dayY: 0, tall };
