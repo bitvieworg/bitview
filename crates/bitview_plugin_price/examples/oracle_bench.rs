@@ -31,8 +31,8 @@ fn main() -> Result<()> {
     let dir = PathBuf::from(args.next().expect("a bitview data directory (a copy)"));
     let end: usize = args.next().expect("an end height, exclusive").parse().expect("a height");
 
-    // bitviewd's default vector cache: 1 GiB.
-    Budgeted::init_global(1 << 30)?;
+    // bitviewd's default vector cache: 128 MiB.
+    Budgeted::init_global(128 << 20)?;
     let connect = ConnectArgs::default();
     let client = connect.client()?;
     let reader = Reader::connect(&connect, &client)?;
