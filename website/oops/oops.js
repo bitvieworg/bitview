@@ -1,6 +1,6 @@
 // @ts-check
 /** Fills in the last receipt and the list from the payments: those kept with the page, and any made since. */
-/** @typedef {{ day: Date, fee: number, sent: number, usual: number, price: number, id: string, loop: boolean }} Slip */
+/** @typedef {{ day: Date, fee: number, sent: number | null, usual: number, price: number | null, id: string, loop: boolean }} Slip */
 
 import { failed, json } from "/assets/read.js"
 import { dated } from "/modules/bitview-charts/dates.js"
@@ -13,6 +13,8 @@ const DAY = 864e5
 const dollars = v => v === 0 ? "$0" : v < .01 ? "under 1¢" : v < .995 ? Math.round(v * 100) + "¢" : "$" + Math.round(v).toLocaleString("en-US")
 /** @param {number} v */
 const coins = v => v.toLocaleString("en-US", { maximumFractionDigits: 8 })
+/** In the dollars of its day, or in bitcoin before it had a price. @param {number} v @param {Slip} s */
+const worth = (v, s) => s.price ? dollars(v * s.price) : `${coins(v)} bitcoin`
 /** @param {string} text @param {() => void} press */
 const button = (text, press) => Object.assign(document.createElement("button"), { type: "button", textContent: text, onclick: press })
 
@@ -27,17 +29,20 @@ let upToDate = false
 
 function drawLast() {
   const last = slips.reduce((a, b) => b.day >= a.day ? b : a), place = $("[data-last]"), pictured = last.id.startsWith(place.dataset.last ?? "")
-  const long = dollars(last.fee * last.price).length > 8 ? "fee long" : "fee"
+  const fee = worth(last.fee, last), long = fee.length > 8 ? "fee long" : "fee"
   const paper = document.createElement("div")
   paper.className = pictured ? "slip" : "stub"
-  paper.innerHTML = `<p class="day">${dated(last.day, true)}</p><dl><dt>Sent</dt><dd>${dollars(last.sent * last.price)}</dd><dd class="coins">${coins(last.sent)} bitcoin</dd>
-    <dt class="${long}">Fee</dt><dd class="${long} lost">${dollars(last.fee * last.price)}</dd><dd class="coins">${coins(last.fee)} bitcoin</dd></dl>`
+  // the pictured one paid out one sum, and not to itself: with no change in it, "at most" isn't needed
+  const sent = last.sent === null ? "<dt>Sent</dt><dd>to itself</dd>"
+    : `<dt>${pictured ? "Sent" : "Sent, at&nbsp;most"}</dt><dd>${worth(last.sent, last)}</dd><dd class="coins">${coins(last.sent)} bitcoin</dd>`
+  paper.innerHTML = `<p class="day">${dated(last.day, true)}</p><dl>${sent}
+    <dt class="${long}">Fee</dt><dd class="${long} lost">${fee}</dd><dd class="coins">${coins(last.fee)} bitcoin</dd></dl>`
   // the picture is of one payment, its length and its printed line: a newer one gets a plain paper
   place.className = pictured ? "fig last" : ""
   $("[data-last] picture").hidden = !pictured
   place.querySelector(".slip, .stub")?.remove()
   place.append(paper)
-  $("[data-say=usual]").textContent = dollars(last.usual * last.price)
+  $("[data-say=usual]").textContent = worth(last.usual, last)
   const ago = Math.floor((Date.now() - +last.day) / DAY)
   $("[data-ago]").textContent = `The last time was ${!upToDate ? dated(last.day, true) : ago < 1 ? "today" : ago === 1 ? "yesterday" : `${ago} days ago`}`
 }
@@ -46,9 +51,9 @@ function drawLast() {
 
 /** @type {Record<string, { by: (s: Slip) => number, says: (v: number, s: Slip) => string }>} */
 const orders = {
-  "In dollars": { by: s => s.fee * s.price, says: (v, s) => dollars(v * s.price) },
+  "In dollars": { by: s => s.fee * (s.price ?? 0), says: worth },
   "In bitcoin": { by: s => s.fee, says: v => v && v < .01 ? "under 0.01" : v.toFixed(2) },
-  "By day": { by: s => +s.day, says: (v, s) => dollars(v * s.price) },
+  "By day": { by: s => +s.day, says: worth },
 }
 const [order, years] = document.querySelectorAll(".all nav"), list = $(".all ol"), more = $("[data-more]")
 /** The largest dozen first, the address that paid itself as one row; both open, and stay so. */
@@ -71,7 +76,8 @@ function drawList() {
     const li = document.createElement("li")
     li.classList.toggle("far", i > 0 && rows[rows.indexOf(s) - 1] !== shown[i - 1])
     li.dataset.year = String(s.day.getUTCFullYear())
-    li.innerHTML = `<a href="/explorer/tx/${s.id}" aria-label="${dated(s.day)}, sent ${says(s.sent, s)}, fee ${says(s.fee, s)}"><span>${dated(s.day)}</span><span>${says(s.sent, s)}</span><b>${says(s.fee, s)}</b></a>`
+    const sent = s.sent === null ? "to itself" : says(s.sent, s)
+    li.innerHTML = `<a href="/explorer/tx/${s.id}" aria-label="${dated(s.day)}, sent ${s.sent ? "at most " : ""}${sent}, fee ${says(s.fee, s)}"><span>${dated(s.day)}</span><span>${sent}</span><b>${says(s.fee, s)}</b></a>`
     if (s === one && !loop) li.append(button(`Show all ${all.filter(s => s.loop).length} from this address`, () => { loop = true; drawMore() }))
     return li
   }))
