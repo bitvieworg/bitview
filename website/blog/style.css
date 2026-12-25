@@ -49,7 +49,7 @@ header a { display: inline-flex; align-items: center; gap: 8px; min-height: 44px
 header img { width: 22px; height: 22px; }
 header .blog { padding: 0 6px; color: var(--soft); font-weight: 500; }
 header .blog::before { content: "·"; margin-left: 2px; }
-.bitview-word { --word-side: var(--gutter); }
+.bitview-word { --side: var(--gutter); }
 footer { margin-top: 64px; padding: 24px 0 0; border-top: 1px solid var(--rule); font-size: 15px; color: var(--soft); }
 footer p { margin: 0; }
 footer a { position: relative; color: var(--ink); text-underline-offset: 3px; }

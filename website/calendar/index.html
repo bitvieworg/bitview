@@ -58,9 +58,11 @@
       /* word rules */
       svg.bitview-word {
         display: block;
-        width: min(100% - 2 * var(--word-side, 16px), 100vw - 2 * max(env(safe-area-inset-left), env(safe-area-inset-right)));
+        box-sizing: border-box;
+        width: 100%;
         height: auto;
-        margin: 48px auto calc(16px + env(safe-area-inset-bottom));
+        margin: 48px 0 calc(16px + env(safe-area-inset-bottom));
+        padding: 0 var(--right) 0 var(--left);
         fill: var(--ink, currentColor);
       }
       html[data-drawing] .bitview-word {
@@ -98,6 +100,10 @@
       html[data-drawing] {
         overflow-anchor: none;
       }
+      :root, .bitview-word {
+        --left: max(var(--side, 16px), env(safe-area-inset-left));
+        --right: max(var(--side, 16px), env(safe-area-inset-right));
+      }
       /* /craft rules */
       :root {
         color-scheme: light dark;
@@ -107,8 +113,6 @@
         --bare: light-dark(#e9ebf0, #191b22);
         --up: light-dark(#0b7d43, #3ecb82);
         --down: light-dark(#c4222a, #ff6b66);
-        --left: max(18px, env(safe-area-inset-left));
-        --right: max(18px, env(safe-area-inset-right));
         --side: 18px;
         --bar: 44px;
         --split: clamp(200px, 33vw, 520px); /* wide shapes: where the words end and the pictures begin, on every screen */
@@ -569,8 +573,6 @@
       }
       @media (min-width: 1000px) {
         :root {
-          --left: max(28px, env(safe-area-inset-left));
-          --right: max(28px, env(safe-area-inset-right));
           --side: 28px;
           --bar: 66px;
         }
@@ -1092,9 +1094,6 @@
         display: block;
         margin-bottom: 12px;
         box-shadow: 0 0 0 1px color-mix(in srgb, var(--ink) 14%, transparent);
-      }
-      .bitview-word {
-        --word-side: var(--side);
       }
 
       @media (min-width: 560px) {

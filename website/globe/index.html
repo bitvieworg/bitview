@@ -89,6 +89,10 @@
       html[data-drawing] {
         overflow-anchor: none;
       }
+      :root, .bitview-word {
+        --left: max(var(--side, 16px), env(safe-area-inset-left));
+        --right: max(var(--side, 16px), env(safe-area-inset-right));
+      }
       /* /craft rules */
       /* fallback fonts */
       /* Written by home.mjs from scripts/fallback-fonts.json: local faces given each web face's room while it loads, digits their own. */
@@ -357,8 +361,6 @@
         --halo: light-dark(#052c3c, #020d14);
         --stem: light-dark(#fff6e2c0, #f0e4cda8);
         --post: light-dark(#a08a5c, #f0e4cd);
-        --left: max(16px, env(safe-area-inset-left));
-        --right: max(16px, env(safe-area-inset-right));
         /* With larger text, how far the pictures' own letters are held back (inks.js). */
         --held: 1;
       }
@@ -1477,8 +1479,7 @@
 
       @media (min-width: 900px) {
         :root {
-          --left: max(32px, env(safe-area-inset-left));
-          --right: max(32px, env(safe-area-inset-right));
+          --side: 32px;
         }
       }
 

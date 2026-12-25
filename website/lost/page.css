@@ -7,9 +7,9 @@
   --say: 192; --wide: 160; --title: 31; --text: 18; /* the words: from the top, their width, their letters */
   --month: 26; --month-text: 18; --month-wide: 140; /* a month's, which are fewer */
   --hand: 458; --hand-wide: 166; --ends: 16;
-  --word-side: 12px;
+  --side: 12px;
 }
-@media (min-width: 500px) { :root { --seen: 900; --edge: max(24px, 3.4vw); --word-side: var(--edge); } } /* an open foldable upright, a tablet: the phone's hall with its floor going on to both sides */
+@media (min-width: 500px) { :root { --seen: 900; --edge: max(24px, 3.4vw); --side: var(--edge); } } /* an open foldable upright, a tablet: the phone's hall with its floor going on to both sides */
 @media (min-aspect-ratio: 5/4) { :root { --w: 1426; --h: 777; --seen: 1470; --say: 208; --wide: 800; --title: 66; --title-in: 0; --text: 25; --month: 8; --month-text: 34; --month-wide: 560; --hand: 430; --hand-wide: 720; --ends: 19; --least: 14px; } }
 * { box-sizing: border-box; margin: 0; }
 html { -webkit-text-size-adjust: 100%; }
