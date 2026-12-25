@@ -7,6 +7,7 @@ import { reach } from "/miners/reach.js";
 import { shortest, standing } from "/never/never.js";
 import { share } from "/modules/bitcoin-amount/index.js";
 import { dollars } from "/gain-loss/words.js";
+import { percent as rounded } from "/distribution/shares.js";
 import { usualFee } from "/assets/fee.js";
 import { ceilRate, cheapestRate } from "/modules/fee-rate/index.js";
 import { COUNTRIES, countryOf } from "/assets/pools/places.js";
@@ -144,6 +145,15 @@ export const LINES = {
       return [`${(left / 1e6).toFixed(1)} million`];
     },
     else: "Millions of bitcoin haven’t moved in 15 years",
+  },
+  // (Its page's own headline, rounded as there.)
+  distribution: { number: (part) => [part, "of bitcoin is at addresses that hold over 1,000 each"], short: (part) => `Big addresses hold *${part}* of bitcoin`, like: ["00%"],
+    read: async () => {
+      const sizes = ["over_100k", "10k_to_100k", "1k_to_10k"].map((size) => `balance_${size}_btc_supply`);
+      const [all, ...big] = (await json(`/api/series/bulk?index=day1&start=-1&series=circulating_supply,${sizes}`)).map((/** @type {{ data: number[] }} */ s) => s.data.at(-1));
+      return [rounded(big.reduce((sum, held) => sum + held), all)];
+    },
+    else: "How much bitcoin do big addresses hold?",
   },
   // (Both sides of the last 24 hours, in the words of its page.)
   "gain-loss": { number: (_, lost) => [lost, "lost by the bitcoin sent in the last 24 hours, since each was last sent"],
