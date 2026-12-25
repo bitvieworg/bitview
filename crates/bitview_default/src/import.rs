@@ -328,7 +328,6 @@ impl DefaultPlugins {
             op_return,
             silent_payments,
             open_periods,
-            caught_up: Default::default(),
             urpd_walk: Default::default(),
         })
     }

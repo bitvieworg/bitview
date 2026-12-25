@@ -5,14 +5,14 @@ use std::{
     path::{Path, PathBuf},
     process::id as process_id,
     sync::{
-        Arc, OnceLock,
+        Arc,
         atomic::{AtomicBool, Ordering},
     },
     thread::{self, JoinHandle},
     time::{Duration, Instant},
 };
 
-use bitview::{ComputePluginSet, ImportContext, UpdateContext, bootstrap};
+use bitview::{ImportContext, UpdateContext, bootstrap};
 use bitview_default::{Aside, DefaultPlugins};
 use bitview_error::{Error, Result};
 use bitview_logger::register_hook;
@@ -64,8 +64,6 @@ struct Inner {
     state: Mutex<State>,
     /// The recompute, while it runs: what `close` ends, once.
     recompute: Mutex<Option<Recompute>>,
-    /// When the timed run's bootstrap ended, where a server opens.
-    opened: OnceLock<Duration>,
 }
 
 struct Recompute {
@@ -152,7 +150,6 @@ impl Benchmark {
             stop: Arc::new(AtomicBool::new(false)),
             state: Mutex::new(State::Ready),
             recompute: Mutex::new(None),
-            opened: OnceLock::new(),
         })))
     }
 
@@ -171,16 +168,9 @@ impl Benchmark {
         serial_recompute: bool,
         import: impl Fn(ImportContext<'_>) -> Result<DefaultPlugins>,
     ) -> Result<()> {
+        let sync = || bootstrap(import_context, &import, update_context);
         self.start()?;
         let started_at = Instant::now();
-        // With what a server would leave for after it opens: a run ends when nothing is left to compute.
-        let sync = || -> Result<_> {
-            let mut plugins = bootstrap(import_context, &import, update_context)?;
-            // (The serial recompute's comes later, and finds it set.)
-            let _ = self.0.opened.set(started_at.elapsed());
-            while plugins.catch_up(update_context)? {}
-            Ok(plugins)
-        };
         self.0.trace.start(started_at);
         let result = sync();
         let elapsed = started_at.elapsed();
@@ -341,15 +331,14 @@ impl Benchmark {
             Outcome::Complete if recorded.is_err() => Outcome::Failed,
             outcome => outcome,
         };
-        let mut rows = format!(
-            "phase,start_ms,duration_ms,status\nbootstrap,0,{:.3},{}\n",
-            elapsed.as_secs_f64() * 1_000.0,
-            outcome.as_str()
+        let run = fs::write(
+            self.0.path.join("run.csv"),
+            format!(
+                "phase,start_ms,duration_ms,status\nbootstrap,0,{:.3},{}\n",
+                elapsed.as_secs_f64() * 1_000.0,
+                outcome.as_str()
+            ),
         );
-        if let Some(opened) = self.0.opened.get() {
-            rows += &format!("opened,0,{:.3},complete\n", opened.as_secs_f64() * 1_000.0);
-        }
-        let run = fs::write(self.0.path.join("run.csv"), rows);
         run?;
         recorded
     }

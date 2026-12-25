@@ -70,9 +70,7 @@ fn error_details(error: &QueryError) -> (StatusCode, ErrorCode) {
             StatusCode::SERVICE_UNAVAILABLE,
             ErrorCode::MempoolNotAvailable,
         ),
-        QueryError::StateUpdating(_) | QueryError::Preparing { .. } => {
-            (StatusCode::SERVICE_UNAVAILABLE, ErrorCode::StateUpdating)
-        }
+        QueryError::StateUpdating(_) => (StatusCode::SERVICE_UNAVAILABLE, ErrorCode::StateUpdating),
         QueryError::ReadTimeout => (StatusCode::GATEWAY_TIMEOUT, ErrorCode::Timeout),
         QueryError::Internal(_) | QueryError::Lower(_) => {
             (StatusCode::INTERNAL_SERVER_ERROR, ErrorCode::InternalError)

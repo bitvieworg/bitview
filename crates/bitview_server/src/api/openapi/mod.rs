@@ -149,10 +149,7 @@ const TAGS: [(&str, &str); 13] = [
         oracle's paths, so a wallet switches by changing the host. Per block: the tweaks of its \
         eligible transactions, BIP158 filters of its new Taproot outputs and of its spends of \
         Taproot outputs, its eligible transactions' Taproot outputs and its spent index. \
-        Precomputed: no tweak or filter math per request. When a server has the whole chain or \
-        months of it to prepare (a first sync, an upgrade that changes this data), it opens before \
-        that is done: until then every read here answers 503 with the code `state_updating` and how \
-        far it is.\n\n\
+        Precomputed: no tweak or filter math per request.\n\n\
         Transactions whose Taproot outputs all hold less than 600 sats are left out: such an \
         output costs more to spend than it holds, and wallets skip it already. `dustLimit` is \
         optional and defaults to 0. Cut-through checks each unspent Taproot output against it.\n\n\

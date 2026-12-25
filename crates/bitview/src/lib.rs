@@ -37,13 +37,14 @@ mod paths;
 mod update;
 mod whole_chain;
 
-pub use bitview_plugin::{ComputePluginSet, ImportContext, Progress, UpdateContext};
+pub use bitview_plugin::{ImportContext, Progress, UpdateContext};
 pub use bitview_query::{Error, QueryPluginSet, Result};
 pub use bitview_server::set_build;
 pub use bootstrap::bootstrap;
 pub use config::{Config, DEFAULT_CACHE_BUDGET};
 
-use update::{catch_up, update};
+use bitview_plugin::ComputePluginSet;
+use update::update;
 
 /// How long an idle server waits for a new block before it does its idle work and asks again.
 const TIP_INTERVAL: Duration = Duration::from_secs(1);
@@ -283,8 +284,6 @@ where
     let mut updating_to = None;
     // Whether the node answers as soon as its tip changes.
     let mut tells = true;
-    // Whether the start left work to do between blocks.
-    let mut left = true;
     #[cfg(feature = "full-api")]
     let mut capture = None;
     loop {
@@ -293,9 +292,7 @@ where
         // reorg can replace the tip without changing its height.
         let published_tip = query.sync(|q| q.tip_blockhash());
         let best = if tells {
-            // (Zero would wait for ever.)
-            let wait = if left { Duration::from_millis(1) } else { TIP_INTERVAL };
-            match client.wait_for_tip_change(&published_tip, wait) {
+            match client.wait_for_tip_change(&published_tip, TIP_INTERVAL) {
                 Ok(tip) => tip,
                 Err(error) => {
                     info!(
@@ -396,11 +393,8 @@ where
                 plugins.warm(&pool.load().template_transactions());
                 warmed = Instant::now();
             }
-            left = catch_up(&mut plugins, update_context)?;
-            // No time left when the node held its answer that long.
-            if !left {
-                sleep(TIP_INTERVAL.saturating_sub(asked.elapsed()));
-            }
+            // Nothing left when the node held its answer that long.
+            sleep(TIP_INTERVAL.saturating_sub(asked.elapsed()));
         }
     }
 }

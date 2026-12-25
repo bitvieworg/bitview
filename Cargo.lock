@@ -1037,7 +1037,6 @@ dependencies = [
  "schemars",
  "serde",
  "sha2",
- "tracing",
  "vecdb",
 ]
 

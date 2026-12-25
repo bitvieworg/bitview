@@ -58,7 +58,7 @@ cpu.csv             # cumulative user and system CPU time, and on macOS retired 
 disk.csv            # physical data-directory size, excluding reports, every minute
 disk_breakdown.csv  # final size per component (`plugins/<id>` and top-level entries)
 progress.csv        # heights from production log events, with their source (`indexer`, ...)
-run.csv             # the bootstrap's duration, to when nothing is left to compute, and status (complete, failed or aborted); when a server would open; then the serial recompute's
+run.csv             # the bootstrap's duration and status (complete, failed or aborted), then the serial recompute's
 timings.csv         # every completed production plugin import and compute interval
 serial_compute.csv  # each plugin's retired instructions, cycles and CPU time computing from zero over the run's indexed chain
 ```

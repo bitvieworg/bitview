@@ -27,8 +27,6 @@ impl Vecs {
             )?,
             spent_outputs_filter: BytesVec::import(&db, "spent_outputs_filter", version)?,
             db,
-            left: false,
-            run: None,
         };
         STORAGE.finalize_database(&this.db)?;
         Ok(this)

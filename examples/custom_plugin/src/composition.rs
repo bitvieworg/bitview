@@ -69,10 +69,6 @@ impl ComputePluginSet for Plugins {
         Ok(moved)
     }
 
-    fn catch_up(&mut self, context: UpdateContext<'_>) -> Result<bool> {
-        self.defaults.catch_up(context)
-    }
-
     fn commit(&mut self, complete: bool) -> Result<()> {
         self.defaults.commit(complete)
     }

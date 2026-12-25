@@ -40,8 +40,6 @@ Eternity Wall say so in their first line.
 - `vecdb`: `AnyExportableVec::read_f64` and `BoundedVec::read_f64` answer a `Result`, an error when the column ends early.
   `WritableVec::reset_unsaved` is gone, which nothing in Bitview called any more.
   So is `ComputeVec::compute_subtract`.
-- `bitview_plugin`: `ComputePluginSet` gains a required method, `catch_up`, called between updates for work left until after
-  the site has opened. A composition hands it on to the default one (`self.defaults.catch_up(context)`).
 - `bitview_plugin_utxo_set`: `UrpdConsumer::new` takes the `UpdateContext`, no longer its `Exit`.
 - `bitview_api`: `Urpd` gains two required fields, `in_profit` and `in_loss` (`UrpdSide`). `bitview_plugin_cointime` and
   `bitview_plugin_coinflow`: `Vecs::urpd_weight` returns a `BoundedRatio` (was `f64`). `bitview_query`: with `full-api`, a
@@ -408,11 +406,6 @@ Eternity Wall say so in their first line.
 - `/api/series/{series}/{index}/latest` answers a bare number: its description now says where to read the unit.
 - The clients' short names of the ranges of gain and loss read as ranges: "+500 to 1000%" was "+500-1000%", "over
   +1000%" was "+>1000%", "-10 to -20%" was "-10-20%". No id changes.
-- BlindBit's routes (`/blindbit/mainnet/...`) answer 503 with the code `state_updating` while a server that has just opened
-  still prepares the silent payments of more than 10,000 blocks: on a first sync, and after an upgrade that changes this
-  data. The message says how far it is ("Silent payments are still being prepared: 40% done"). They answer so for blocks
-  already prepared too, since a wallet can't tell an empty block from one not reached yet. Sending a transaction works from
-  the start.
 - A series renamed since v0.12.2 answers under its former id too, where its unit and its calculation are the same: 7,385
   ids answer now, 319 before, such as `utxos_5y_to_6y_old_realized_price`, now `age_5y_to_6y_realized_price`. The answer is
   the renamed series' own, its header `Link: <...>; rel="canonical"` gives today's id, and `/api/series/{series}` lists
@@ -552,8 +545,6 @@ Eternity Wall say so in their first line.
   transactions, addresses and unspent outputs), on a 16 GB Mac mini M6 with nothing beside it, one run each. Blocks are
   taken in groups, with every unspent output in memory. The most memory that part holds is about the same, 5.67 GB where
   it was 5.73.
-- After a first sync the site opens before the silent payments are ready, and prepares them between new blocks. Everything
-  else is there from the moment it opens.
 - A server with nothing to do holds less memory after a start: 905 MB where it held 2,458, on the same Mac. The tables that
   say where each compressed page of a column lies are kept packed.
 - **If you upgrade:** a finished index is taken as it is, and the changes to the first sync have nothing computed again. A
