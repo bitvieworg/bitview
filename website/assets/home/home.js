@@ -100,6 +100,7 @@ addEventListener("click", (e) => {
   const app = link.dataset.opens ?? "";
   always.set(KEY, [app, ...opened().filter((a) => a !== app)].join());
   if (e.metaKey || e.ctrlKey || e.shiftKey) return;
+  if (link.closest(".every")) return void (/** @type {any} */ (globalThis).tapped = null); // (A name has no picture to grow, or to shrink back into.)
   press(link);
   leaving = true;
   // What is named `poster` here goes on as the picture named so on the page that opens; until a page is there, a poster grows over the screen, whatever it opens.

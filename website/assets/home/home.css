@@ -184,7 +184,7 @@ main img.in { opacity: 1; }
 .opens { display: grid; place-items: center; width: var(--touch); height: var(--touch); border-radius: var(--disc); background: var(--ink); color: var(--ground); transition: scale var(--quick) var(--ease); }
 .opens svg { height: calc(var(--touch) * .36); translate: 6%; }
 .held .opens { scale: var(--pressed); }
-:is(footer, .under) .held, .arrow.held { opacity: var(--dimmed); }
+:is(footer, .under, .every) .held, .arrow.held { opacity: var(--dimmed); }
 .show .value { align-self: start; font: var(--say); max-width: var(--two-lines); min-height: 2lh; margin: 0 var(--side) var(--by); }
 .value { display: block; text-wrap: balance; font-variant-numeric: tabular-nums; }
 .value strong { font-weight: var(--strong); }
@@ -253,6 +253,21 @@ main img.in { opacity: 1; }
   .arrow:disabled { visibility: hidden; }
 }
 
+/* Every app from A to Z: a letter in grey, then each name with its question, all in one face. As large as "Any second now" has room on one line in the narrowest column; every row is as high, but where a mouse's wider margins (640 to 715px) or larger text put a name or its question on two lines. Read down its columns; no letter is parted from its apps. */
+.every { --of: 1; --name: 2.125rem; padding: var(--between) var(--side) 0; }
+/* (Which letters begin a column, for each number of them, is reckoned as the page is written.) */
+@media (640px <= width < 1100px) { .every { --of: 2; } [data-begins~="2"] { break-before: column; } }
+@media (1100px <= width < 1400px) { .every { --of: 3; } [data-begins~="3"] { break-before: column; } }
+@media (width >= 1400px) { .every { --of: 4; } [data-begins~="4"] { break-before: column; } }
+.every h2 { padding-bottom: var(--by); font: var(--title); letter-spacing: var(--tight); }
+.letters { columns: var(--of); column-gap: var(--apart); }
+.letters section { display: grid; grid-template-columns: 2.75rem minmax(0, 1fr); align-items: first baseline; break-inside: avoid; padding-bottom: var(--apart); }
+.letters :is(h3, strong) { font: var(--plain) var(--name)/1.15 var(--sans); letter-spacing: var(--tighter); overflow-wrap: anywhere; }
+.letters h3 { color: color-mix(in srgb, var(--ink) 46%, transparent); }
+.letters a { display: block; padding: var(--by) 0 var(--near); }
+.letters :is(strong, span) { display: block; }
+.letters span { margin-top: 3px; font: var(--line-says); }
+
 /* The end: the names of all that isn't an app, quiet and in groups, then the page's own name, the only large thing here. */
 footer { position: relative; background: var(--ground); padding: calc(2 * var(--between)) var(--side) var(--between); }
 /* (Three lists beside each other at every size, on a narrow phone in smaller letters; larger text puts one under the others.) */
@@ -260,7 +275,7 @@ footer { position: relative; background: var(--ground); padding: calc(2 * var(--
 @media (width < 385px) { .ends { --line-says: var(--small); } }
 .ends h2 { font: var(--line-says); font-weight: var(--strong); }
 .ends a { display: flex; align-items: center; min-height: var(--touch); font: var(--line-says); }
-@media (hover: hover) and (pointer: fine) { .ends a { transition: color var(--quick); } .ends a:hover { color: var(--bitcoin); } }
+@media (hover: hover) and (pointer: fine) { :is(.ends, .every) a { transition: color var(--quick); } :is(.ends, .every) a:hover { color: var(--bitcoin); } }
 /* The name in the page's own letters, from side to side: a drawing (sign/sign.py), so it fits by itself. */
 .sign { display: block; width: 100%; margin-top: var(--between); fill: currentColor; stroke: none; }
 /* (Wide, it stands beside the lists, on their last line: across a whole desk it was a third of the screen and shouted them down.) */

@@ -32,6 +32,7 @@ import { told as bottomsTold, weekOf } from "../website/bottoms/study.js";
 import { told as midlinesTold, described } from "../website/midlines/study.js";
 import { feesSince } from "../website/oops/fees.js";
 import { BLOCK_NAMES, FALLBACKS, REMAKE, launchOf, movedOf, pageAddress, pageFaces, sectionsOf, tags, withBlocks, withoutFallbacks } from "./page-blocks.mjs";
+import { LINE, everyApp } from "./home-index.mjs";
 import { ROOM_PAGE, withPapers, withRoom } from "./exposed-room.mjs";
 import { LEGAL, withLegal } from "./legal.mjs";
 
@@ -76,9 +77,9 @@ const plain = (/** @type {string} */ text, /** @type {string} */ where) =>
 const escape = (/** @type {string} */ text) => text.replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/"/g, "&quot;");
 // (Home's modules import as the browser does, from the site's root.)
 Bun.plugin({ name: "site", setup(build) { build.onResolve({ filter: /^\// }, ({ path }) => (path.startsWith(REPO) || !existsSync(join(SITE, path)) ? undefined : { path: join(SITE, path) })); } });
-const { APPS, BIG, SUBJECTS, logo, main, still } = /** @type {typeof import("../website/assets/home/page.js")} */ (await import(join(HOME, "page.js")));
+const homePage = /** @type {typeof import("../website/assets/home/page.js")} */ (await import(join(HOME, "page.js"))), { APPS, BIG, SUBJECTS, logo, main, still } = homePage;
 const { GROUPS, foot } = /** @type {typeof import("../website/assets/home/foot.js")} */ (await import(join(HOME, "foot.js")));
-const { LINES, readAll } = /** @type {typeof import("../website/assets/home/lines.js")} */ (await import(join(HOME, "lines.js")));
+const { LINES, asks, readAll } = /** @type {typeof import("../website/assets/home/lines.js")} */ (await import(join(HOME, "lines.js")));
 const appNames = Object.keys(APPS), apps = appNames.map((app) => `/${app}/`);
 {
   const missing = BIG.filter((app) => !APPS[app]).map((app) => `apps.json: no ${app}, which page.js has in the big place`);
@@ -89,6 +90,7 @@ const appNames = Object.keys(APPS), apps = appNames.map((app) => `/${app}/`);
     if (!LINES[app]) missing.push(`lines.js: no line for ${app}`);
     if (!existsSync(join(HOME, "titles", `${app}.svg`))) missing.push(`titles/${app}.svg: no such file`);
   }
+  for (const app of appNames.filter((app) => LINES[app])) if (!asks(app).endsWith("?") || asks(app).length > LINE) missing.push(`lines.js: ${app}'s question for the list from A to Z ("asks") is "${asks(app)}": it ends in "?" and has ${LINE} letters at most`);
   if (missing.length) throw new Error(`Home can't be written, assets/home/ lacks:\n  - ${missing.join("\n  - ")}`);
   const art = Object.fromEntries(BIG.map((app) => [app, readFileSync(join(HOME, "titles", `${app}.svg`), "utf8").trim()]));
   const parts = /** @type {[RegExp, string][]} */ ([[/<header class="top">[\s\S]*?<\/header>/, `<header class="top">${logo("a")}</header>`], [/<main>[\s\S]*<\/main>/, `<main>${main(art)}</main>`], [/<nav class="ends"[\s\S]*?<\/nav>/, foot()]]);
@@ -97,6 +99,7 @@ const appNames = Object.keys(APPS), apps = appNames.map((app) => `/${app}/`);
     if (!place.test(now)) throw new Error(`No ${place} in ${PAGE}: is it Home?`);
     now = now.replace(place, () => text);
   }
+  now = now.replace("</main>", () => `${everyApp(homePage, asks)}</main>`);
   if (now !== html) {
     if (check) problems.push("index.html isn't what Home's lists say now: run bun scripts/home.mjs");
     else (writeFileSync(PAGE, now), (html = now), console.log(`index.html written: ${appNames.length} apps`));
