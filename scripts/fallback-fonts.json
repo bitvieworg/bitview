@@ -343,6 +343,13 @@
     900.0
    ]
   },
+  "tide/gabarito-500.woff2": {
+   "sha256": "fa3ac84321a12cd569e89f147692b700803186dc0c823034300b2d484d1a861c",
+   "weights": [
+    500,
+    500
+   ]
+  },
   "assets/fonts/NationalPark-Bold.trail.woff2": {
    "sha256": "3efe08c08db5006b7dd5f1fca51a06ed513176c37879fb814b0d491a45ee24f5",
    "weights": [
@@ -2545,6 +2552,28 @@
     }
    ]
   },
+  "tide/gabarito-500.woff2 500 500 100 100 normal": {
+   "vertical": [
+    0.94,
+    0.26,
+    0.0
+   ],
+   "bands": [
+    {
+     "weight": [
+      500,
+      500
+     ],
+     "local": [
+      "Verdana"
+     ],
+     "size": 0.87007,
+     "glyphs": {
+      "U+30-39": 0.86041
+     }
+    }
+   ]
+  },
   "assets/fonts/NationalPark-Bold.trail.woff2 700 700 100 100 normal": {
    "vertical": [
     1.03,
@@ -2622,6 +2651,7 @@
   "assets/fonts/YoungSerif.sponsors.woff2 in assets/fonts/YoungSerif.sponsors.woff2": "U+20-AC, U+AE-FF, U+2013-2014, U+2018-2019, U+201C-201D, U+2026",
   "assets/fonts/InterVariable.core.woff2 in assets/fonts/InterVariable.core.woff2 assets/fonts/InterVariable.first.woff2 assets/fonts/InterVariable.rest.woff2": "U+20-AC, U+AE-148, U+14A-1C3, U+1C5-254, U+256-27B, U+27E-284, U+286-290, U+292-2A4, U+2A6-304, U+306-30A, U+30C, U+30F, U+313, U+315, U+31B, U+323, U+326-328, U+32C, U+337-338, U+342-343, U+346-3D7, U+3DC-3DD, U+3F0-3F6, U+3F9-3FA, U+3FC-479, U+480-49D, U+4A0-4FF, U+1D00, U+1D0D, U+1D1B, U+1D43, U+1D47-1D49, U+1D4D, U+1D4F-1D50, U+1D52, U+1D56-1D58, U+1D5B, U+1D62-1D65, U+1D9C, U+1DA0, U+1DBB, U+1DBF-200B, U+2012-2026, U+2030-2044, U+207F-20AF, U+20B1-214D, U+2153-2195, U+2202-2212, U+221A-221E, U+222B-2260, U+2264-2265, U+25A0-25AA, U+25B2-25CB, U+25CF, U+25E6, U+263C, U+2665, U+266A-266B",
   "assets/fonts/InterVariable.first.woff2 in assets/fonts/InterVariable.core.woff2 assets/fonts/InterVariable.first.woff2 assets/fonts/InterVariable.rest.woff2": "U+20-AC, U+AE-148, U+14A-1C3, U+1C5-254, U+256-27B, U+27E-284, U+286-290, U+292-2A4, U+2A6-304, U+306-30A, U+30C, U+30F, U+313, U+315, U+31B, U+323, U+326-328, U+32C, U+337-338, U+342-343, U+346-3D7, U+3DC-3DD, U+3F0-3F6, U+3F9-3FA, U+3FC-479, U+480-49D, U+4A0-4FF, U+1D00, U+1D0D, U+1D1B, U+1D43, U+1D47-1D49, U+1D4D, U+1D4F-1D50, U+1D52, U+1D56-1D58, U+1D5B, U+1D62-1D65, U+1D9C, U+1DA0, U+1DBB, U+1DBF-200B, U+2012-2026, U+2030-2044, U+207F-20AF, U+20B1-214D, U+2153-2195, U+2202-2212, U+221A-221E, U+222B-2260, U+2264-2265, U+25A0-25AA, U+25B2-25CB, U+25CF, U+25E6, U+263C, U+2665, U+266A-266B",
+  "tide/gabarito-500.woff2 in tide/gabarito-500.woff2": "U+20-A0, U+A2, U+2019, U+2026",
   "assets/fonts/NationalPark-Bold.trail.woff2 in assets/fonts/NationalPark-Bold.trail.woff2": "U+20, U+24-25, U+2C, U+2E, U+30-39, U+41-42, U+44-46, U+48-4F, U+52-55, U+57, U+61-69, U+6B-70, U+72-77, U+79, U+2013, U+2019, U+2026, U+2212"
  }
 }

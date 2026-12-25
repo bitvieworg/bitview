@@ -1,6 +1,6 @@
 // @ts-check
 // The big place runs by itself, app after app, each for its turn (turn.js); a swipe comes at any time and begins the turn of the app it brings.
-import { BIG, still, turned } from "./page.js";
+import { BIG, sky, still, turned } from "./page.js";
 import { RUSH, broad, night, say, turn, unload, wanted } from "./turn.js";
 
 /** @param {HTMLElement} big @param {HTMLElement} under the strip of pills and the button @param {MediaQueryList} reduced */
@@ -20,7 +20,9 @@ export function hero(big, under, reduced) {
     });
     go();
   }
-  const go = () => now?.run(wanted.is && seen && !covered && !focused && !document.hidden);
+  /** Behind a phone's clock the page goes on as the picture begins; under a card, card.js says how. */
+  const behind = () => { document.documentElement.style.backgroundColor = seen ? sky(BIG[front]) : ""; };
+  const go = () => { if (!covered) behind(); now?.run(wanted.is && seen && !covered && !focused && !document.hidden); };
   function bring(/** @type {number} */ i) { if (scenes[i] && !scenes[i].querySelector("picture")) pic(i).insertAdjacentHTML("afterbegin", still(BIG[i])); }
 
   const next = () => show(after(front));
@@ -86,6 +88,7 @@ export function hero(big, under, reduced) {
   say(button, wanted.is);
   draw();
   return {
+    behind,
     /** Something lies over the page, or no longer does. */
     cover(/** @type {boolean} */ is) { covered = is; say(button, wanted.is); go(); },
     /** What an app's sentence says has come: its picture may be another one now. */

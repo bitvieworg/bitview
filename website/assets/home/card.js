@@ -23,7 +23,7 @@ const asked = () => { const app = new URLSearchParams(location.search).get("abou
 /** @param {string | null} app */
 const address = (app) => { const to = new URL(location.href); app ? to.searchParams.set("about", app) : to.searchParams.delete("about"); return to; };
 
-/** @param {{ cover: (is: boolean) => void }} hero what runs under it @param {MediaQueryList} reduced @param {() => void} written a row was written: it needs its arrows and its sentences */
+/** @param {{ behind: () => void, cover: (is: boolean) => void }} hero what runs under it @param {MediaQueryList} reduced @param {() => void} written a row was written: it needs its arrows and its sentences */
 export function cards(hero, reduced, written) {
   const card = document.createElement("dialog"), find = (/** @type {string} */ s) => /** @type {HTMLElement} */ (card.querySelector(s));
   let app = /** @type {App | null} */ (null), from = /** @type {HTMLElement | null} */ (null), now = /** @type {ReturnType<typeof turn> | null} */ (null);
@@ -39,7 +39,7 @@ export function cards(hero, reduced, written) {
     card.dataset.app = to;
     card.style.cssText = document.documentElement.style.cssText = ground; // (what Safari shows behind the clock and its bar is the page's root)
     card.ariaLabel = named(to);
-    card.innerHTML = `<div class="page"><div class="first"><a class="whole" href="/${to}/" data-opens="${to}"><div class="pic">${still(to)}</div><div class="says"><h2 aria-label="${named(to)}"></h2><p class="why">${it.why}</p><p class="number${figure ? "" : " none"}">${figure ? told(figure) : ""}</p><span class="open">Open</span></div></a>${filmed(to) ? PAUSE : ""}</div><p class="kinds">${it.subjects.map((one) => `<a href="#${one}"${SUBJECTS[one].line ? ` data-line="${SUBJECTS[one].line}"` : ""}>${titled(SUBJECTS[one])}</a>`).join("")}</p>${row({ name: "More like this", size: "small", apps: related(to) })}</div><button class="back" aria-label="Back">${CHEVRON}</button>`;
+    card.innerHTML = `<div class="page"><div class="first"><a class="whole" href="/${to}/" data-opens="${to}"><div class="pic">${still(to)}</div><div class="says"><h2 aria-label="${named(to)}"></h2><p class="why">${it.why}</p><p class="number${figure ? "" : " none"}">${figure ? told(figure) : ""}</p><span class="open">Open</span></div></a>${PAUSE}</div><p class="kinds">${it.subjects.map((one) => `<a href="#${one}"${SUBJECTS[one].line ? ` data-line="${SUBJECTS[one].line}"` : ""}>${titled(SUBJECTS[one])}</a>`).join("")}</p>${row({ name: "More like this", size: "small", apps: related(to) })}</div><button class="back" aria-label="Back">${CHEVRON}</button>`;
     name(to).then((svg) => { if (app === to) find("h2").innerHTML = svg.replace("<svg", `<svg style="--shape: ${shape(svg)}"`); }, (error) => { console.warn(error); if (app === to) find("h2").textContent = named(to), find("h2").classList.add("plain"); });
     written();
     begin();
@@ -51,9 +51,11 @@ export function cards(hero, reduced, written) {
   function begin(picture = PICTURE) {
     now?.end();
     now = null;
-    if (!app || !filmed(app)) return;
+    if (!app) return;
+    // (No film, or none until its figure says which: Globe's.)
     const to = app, button = find(".runs"), pic = find(".pic");
-    now = turn(pic, app, { picture, over: () => { pic.querySelector("video")?.classList.remove("in"); now = null; filmed(to) ? say(button, false) : button.remove(); } });
+    if ((button.hidden = !filmed(to))) return;
+    now = turn(pic, app, { picture, over: () => { pic.querySelector("video")?.classList.remove("in"); now = null; say(button, false), (button.hidden = !filmed(to)); } });
     say(button, wanted.is);
     go();
   }
@@ -99,6 +101,7 @@ export function cards(hero, reduced, written) {
   function shut() {
     if (!card.open) return;
     document.documentElement.style.cssText = "";
+    hero.behind();
     now?.end();
     now = null;
     // (Opened by its address, or before the page was loaded anew: it goes back into its poster where that is on the screen.)
