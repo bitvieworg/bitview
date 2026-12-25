@@ -10,7 +10,7 @@ mod split;
 
 pub use dependencies::Dependencies;
 pub use has::HasPrice;
-pub use oracle_feed::{block_payments, block_tally, feed_blocks, warm_oracle};
+pub use oracle_feed::{block_payments, block_tally, feed_blocks_with, warm_oracle};
 
 use std::sync::Arc;
 
@@ -20,7 +20,7 @@ use bitview_plugin::{Plugin, PluginId, PluginStorage};
 use bitview_primitives::Float64;
 use bitview_traversable::{State, Traversable, Whole};
 use bitview_vecs::{LazyPerBlock, PerBlock, Price};
-use bitview_oracle::{Oracle, VERSION as ORACLE_VERSION};
+use bitview_oracle::{Oracle, START_HEIGHT_FAST, VERSION as ORACLE_VERSION};
 use bitview_primitives::{Cents, Height, Sats, Version};
 use vecdb::{Database, PcoVec, Rw, StorageMode};
 
@@ -55,11 +55,12 @@ pub struct Vecs<M: StorageMode = Rw> {
     /// Bitview's block-level Bitcoin (BTC/USD) spot-price estimate. Heights before
     /// 340,000 use baked historical exchange prices; later heights use an on-chain oracle
     /// that estimates price from round-USD transaction-output patterns. Against
-    /// exchanges' price range at each block, half the blocks are within 0.06% and 99% within 2%;
-    /// the worst was 23.2% off, during the crash of March 2020; from 2022 on, no block has been
-    /// 10% off. Against Coin Metrics' daily price since January 2015, half the days are within
-    /// 0.12%, 99% within 2%, and the worst was 15.2% off; from 2021 on, no day has been 5% off.
-    /// This is a model-derived block price, not a contemporaneous exchange ticker. It follows
+    /// exchanges' price range at each block, half the blocks are within 0.14% and the worst
+    /// was 33.8% off, in 2015; from 2022 on, no block has been 10% off. Against Coinbase's
+    /// daily close since August 2015, half the days are within 0.27%, 99% within 3.7%, and
+    /// the worst was 19.6% off; from 2021 on, no day has been 10% off. Part of a day's gap is
+    /// that its close here is the price at its last block, not at midnight. This is a
+    /// model-derived block price, not a contemporaneous exchange ticker. It follows
     /// payments on the chain, so after a sudden jump it can trail the exchanges for 20 minutes or
     /// more. Before the first exchange price (block 74,641, August 2010), this price and USD
     /// amounts valued with it are null.
@@ -75,17 +76,21 @@ pub struct Vecs<M: StorageMode = Rw> {
     #[traversable(hidden)]
     pub oracle_bin: M::Stored<PcoVec<Height, Float64>>,
     /// The oracle after the last computed height (the length it continues at): the next update
-    /// resumes it instead of rebuilding it from the stored bins and the blocks it still weighs.
+    /// resumes it instead of rebuilding it from the stored bin and its warmup blocks.
     oracle: M::WriteOnly<Option<(usize, Oracle)>>,
     /// A copy of `oracle` for readers: the live oracle's cache miss clones it instead of
-    /// replaying those blocks.
+    /// replaying the warmup blocks.
     #[traversable(skip)]
     published_oracle: Arc<ArcSwapOption<(usize, Oracle)>>,
 }
 
 impl<M: StorageMode> Vecs<M> {
-    /// Clones the retained oracle when it sits at `height`: the state `warm_oracle` rebuilds.
+    /// Clones the retained oracle when it sits at `height` in the fast regime (where the
+    /// retained state is bit-identical to `warm_oracle`, with no adaptive shape profile).
     pub fn oracle_at(&self, height: usize) -> Option<Oracle> {
+        if height < START_HEIGHT_FAST {
+            return None;
+        }
         self.published_oracle
             .load()
             .as_ref()

@@ -15,10 +15,13 @@ use std::{
 
 use bitview_plugin::ImportContext;
 use bitview_plugin_indexer::Indexer;
-use bitview_plugin_price::feed_blocks;
+use bitview_plugin_price::feed_blocks_with;
 use bitview_error::{Error, Result};
 use bitview_exit::Exit;
-use bitview_oracle::{Oracle, START_HEIGHT, bin_to_cents, cents_to_bin, pre_oracle_prices_from};
+use bitview_oracle::{
+    Config, Oracle, START_HEIGHT_FAST, START_HEIGHT_SLOW, bin_to_cents, cents_to_bin,
+    pre_oracle_prices_from,
+};
 use bitview_reader::Reader;
 use bitview_rpc::ConnectArgs;
 use vecdb::{AnyVec, Budgeted};
@@ -40,18 +43,28 @@ fn main() -> Result<()> {
     let indexer = Indexer::import(ImportContext::new(&dir, &exit), &reader)?;
     let end = end.min(indexer.vecs().blocks.timestamp.len());
 
-    let seed = pre_oracle_prices_from(START_HEIGHT - 1)
+    let seed = pre_oracle_prices_from(START_HEIGHT_SLOW - 1)
         .next()
         .expect("the seed price");
-    let mut oracle = Oracle::new(cents_to_bin(f64::from(seed)));
+    let mut oracle = Oracle::from_checkpoint(
+        cents_to_bin(f64::from(seed)),
+        Config::for_height(START_HEIGHT_SLOW),
+        |_| Ok::<_, Error>(()),
+    )?;
     let mut out = BufWriter::new(stdout().lock());
     writeln!(out, "height,cents")?;
     let mut write = Ok(());
-    feed_blocks(&mut oracle, &indexer, START_HEIGHT..end, |height, ref_bin| {
-        if write.is_ok() {
-            write = writeln!(out, "{height},{}", u64::from(bin_to_cents(ref_bin)));
+    for segment in Config::segments_for_range(START_HEIGHT_SLOW..end) {
+        let segment_end = segment.end;
+        feed_blocks_with(&mut oracle, &indexer, segment, None, |height, _, ref_bin| {
+            if write.is_ok() {
+                write = writeln!(out, "{height},{}", u64::from(bin_to_cents(ref_bin)));
+            }
+        })?;
+        if segment_end == START_HEIGHT_FAST {
+            oracle.reconfigure(Config::default());
         }
-    })?;
+    }
     write?;
     Ok(out.flush()?)
 }

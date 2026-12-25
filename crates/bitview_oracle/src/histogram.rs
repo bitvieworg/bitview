@@ -6,7 +6,6 @@ use std::{
     ops::{Deref, DerefMut},
 };
 
-use bitview_primitives::Sats;
 #[cfg(feature = "schemars")]
 use schemars::{JsonSchema, Schema, SchemaGenerator};
 use serde::{
@@ -14,10 +13,8 @@ use serde::{
     de::{Error, SeqAccess, Visitor},
 };
 
-use crate::{HistogramRaw, PARTS, scale::sats_to_parts};
-
-/// Fixed-length, log-scale bin histogram generic over the per-bin counter type: a block's payments
-/// in 256ths (`u32`) or their smoothed counts (`f64`). Serializes as a flat JSON array of `N` values.
+/// Fixed-length, log-scale bin histogram generic over the per-bin counter type: raw counts
+/// (`u32`) or the smoothed EMA (`f64`). Serializes as a flat JSON array of `N` values.
 #[derive(Clone, Debug)]
 pub struct Histogram<T, const N: usize>([T; N]);
 
@@ -43,23 +40,10 @@ impl<T, const N: usize> DerefMut for Histogram<T, N> {
     }
 }
 
-impl HistogramRaw {
-    /// Count a payment of `sats`, shared between the two bins it lies between.
+impl<const N: usize> Histogram<u32, N> {
     #[inline]
-    pub fn add(&mut self, sats: Sats) {
-        if let Some((bin, above)) = sats_to_parts(sats) {
-            self.0[bin] += PARTS - above;
-            self.0[bin + 1] += above;
-        }
-    }
-
-    /// Reverse a previous `add` of the same amount.
-    #[inline]
-    pub fn remove(&mut self, sats: Sats) {
-        if let Some((bin, above)) = sats_to_parts(sats) {
-            self.0[bin] -= PARTS - above;
-            self.0[bin + 1] -= above;
-        }
+    pub fn increment(&mut self, bin: usize) {
+        self.0[bin] += 1;
     }
 }
 

@@ -98,7 +98,7 @@ const TAGS: [(&str, &str); 13] = [
         tags::ORACLE,
         "On-chain BTC/USD price derived purely from round-dollar payment patterns in \
         transaction outputs, with no external price feed. Payment activity is binned on a \
-        log scale, and the price is where those of the last 12 blocks fit round dollars best.\n\n\
+        log scale, and a smoothed EMA over recent blocks locates the price.\n\n\
         The live price is at `/api/oracle/price`, confirmed per-height price history at \
         `/api/series/price/height`. How it read each block (what it counted, where it looked, what \
         it found) is at `/api/oracle/blocks/{height}`, and now at `/api/oracle/live`; the payments \

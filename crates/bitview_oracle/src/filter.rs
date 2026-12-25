@@ -1,6 +1,6 @@
 use bitview_primitives::{OutputType, Sats};
 
-use crate::HistogramRaw;
+use crate::{HistogramRaw, sats_to_bin};
 
 /// Dust floor: outputs below this many sats are too small to be payments.
 const MIN_SATS: u64 = 1000;
@@ -80,7 +80,7 @@ impl PaymentFilter {
 
     /// Modern-chain transaction-output fan-out cap. Dense post-630k blocks can
     /// carry more genuine payment outputs, but very large fan-outs can still
-    /// dominate a block and create a false round-dollar ladder.
+    /// dominate one EMA slot and create a false round-dollar ladder.
     const MODERN_TX_OUTPUT_FANOUT_CAP: usize = 250;
 
     /// Height where [`Self::PRE_MODERN_TX_OUTPUT_FANOUT_CAP`] relaxes to
@@ -128,16 +128,9 @@ impl PaymentFilter {
         }
     }
 
-    /// Whether an amount is round in bitcoin: three digits or fewer and then zeros (0.04, 0.125),
-    /// or within 0.1% of a common one. At some prices round bitcoin amounts line up as round dollars
-    /// do (at $2,500, 0.04 BTC is $100 and 0.004 is $10), and held the price there for days.
     #[inline(always)]
-    fn is_round_in_bitcoin(sats: Sats) -> bool {
+    fn is_common_round_value(sats: Sats) -> bool {
         let value = *sats;
-        debug_assert!(value >= MIN_SATS, "dust has no third digit to look at");
-        if value.is_multiple_of(10_u64.pow(value.ilog10()) / 100) {
-            return true;
-        }
         let index = Self::COMMON_ROUND_RANGES.partition_point(|range| range.1 < value);
         index < Self::COMMON_ROUND_RANGES.len() && Self::COMMON_ROUND_RANGES[index].0 <= value
     }
@@ -167,7 +160,7 @@ impl PaymentFilter {
             Some(Skip::Taproot)
         } else if *sats < MIN_SATS {
             Some(Skip::Dust)
-        } else if Self::is_round_in_bitcoin(sats) {
+        } else if Self::is_common_round_value(sats) {
             Some(Skip::RoundBtc)
         } else {
             None
@@ -205,6 +198,21 @@ impl PaymentFilter {
         tally
     }
 
+    /// Apply the transaction-level payment filter and call `emit(bin)` for each
+    /// eligible output inside the histogram, in order.
+    #[inline]
+    pub fn for_each_bin(
+        self,
+        outputs: impl ExactSizeIterator<Item = (Sats, OutputType)> + Clone,
+        mut emit: impl FnMut(u16),
+    ) {
+        self.for_each_payment(outputs, |sats| {
+            if let Some(bin) = sats_to_bin(sats) {
+                emit(bin as u16);
+            }
+        });
+    }
+
     /// Apply the payment filter and call `emit(sats)` for each eligible output, its exact amount,
     /// in order.
     #[inline]
@@ -232,7 +240,7 @@ impl PaymentFilter {
     {
         let mut hist = HistogramRaw::default();
         for outputs in txs {
-            self.for_each_payment(outputs, |sats| hist.add(sats));
+            self.for_each_bin(outputs, |bin| hist.increment(bin as usize));
         }
         hist
     }

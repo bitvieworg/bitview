@@ -16,14 +16,16 @@ pub struct LivePayments {
 impl LivePayments {
     pub fn add(&mut self, record: &TxRecord) {
         let outputs = Self::outputs(&record.tx);
-        PaymentFilter::MODERN.for_each_payment(outputs.clone(), |sats| self.histogram.add(sats));
+        PaymentFilter::MODERN
+            .for_each_bin(outputs.clone(), |bin| self.histogram[bin as usize] += 1);
         PaymentFilter::MODERN.classify(outputs, |skip, n| self.tally.add(skip, n));
     }
 
     /// Reverse a previous `add` for the same record.
     pub fn remove(&mut self, record: &TxRecord) {
         let outputs = Self::outputs(&record.tx);
-        PaymentFilter::MODERN.for_each_payment(outputs.clone(), |sats| self.histogram.remove(sats));
+        PaymentFilter::MODERN
+            .for_each_bin(outputs.clone(), |bin| self.histogram[bin as usize] -= 1);
         PaymentFilter::MODERN.classify(outputs, |skip, n| self.tally.remove(skip, n));
     }
 

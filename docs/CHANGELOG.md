@@ -33,10 +33,6 @@ Eternity Wall say so in their first line.
 
 #### Crates
 
-- `bitview_oracle`: one rule for all heights. `Config`, `Oracle::from_checkpoint`, `reconfigure`, `process_histogram`, `fit`,
-  `STENCIL_OFFSETS`, `START_HEIGHT_SLOW`, `START_HEIGHT_FAST` and `PaymentFilter::for_each_bin` are gone: use `Oracle::new`,
-  `process`, `replay` and `START_HEIGHT`. A histogram counts in 256ths of a payment (`HistogramRaw::add` and `remove`).
-  `bitview_plugin_price`: `feed_blocks` takes the place of `feed_blocks_with`, and `warm_oracle` takes the stored answers.
 - `vecdb`: `AnyExportableVec::read_f64` and `BoundedVec::read_f64` answer a `Result`, an error when the column ends early.
   `WritableVec::reset_unsaved` is gone, which nothing in Bitview called any more.
   So is `ComputeVec::compute_subtract`.
@@ -86,29 +82,6 @@ Eternity Wall say so in their first line.
 
 #### Series values
 
-- **Every figure in dollars since January 2015 moves a little.** Bitview works out bitcoin's price from the payments on the
-  chain, and now reads them by a better rule, from block 340,000 on. A day's closing price moves by 0.16% on a middle day,
-  by more than 1% on 84 days of 4,353, and by 23% at most (2 February 2018: $8,826, not $7,165). Whatever is counted in
-  dollars, or by what coins cost (in profit or in loss, MVRV, bought at a discount), moves with it.
-  - Why: people pay round amounts in dollars, which is how the price shows, but also in bitcoin, and at some prices the two
-    look the same. At $2,512, 0.04 BTC is $100, and Bitview held that price for days in May 2017 while exchanges fell to
-    $2,044. Round bitcoin amounts are now left out, and one amount paid many times no longer outvotes the rest.
-  - Better: 8 days are more than 5% from Coin Metrics' daily price, not 23, and 777 blocks from the exchanges' range, not
-    3,117. A middle day is 0.12% off, not 0.22%.
-  - Still wrong: 7 of the 23 days, on which the price moved in the last hours before midnight.
-  - Worse: 30 November 2017 is 7% off, where it was 1.6%. And in the crash of March 2020 more single blocks are far off than
-    before: 11 blocks of that year are more than 10% off, not 3, ten of them on 12 and 13 March. Over all years it is 88
-    blocks, not 1,232. The worst are four just after midnight on 13 March (621,413 to 621,416), 11 to 23% too high; that
-    day's closing price is 0.8% off.
-  - What moves most, at the end of a day that was wrong:
-    - 2 February 2018: the price is $8,826, not $7,165, the market cap $148.6 billion, not $120.7, and MVRV 1.68, not 1.37.
-    - 27 May 2017: the price is $2,018, not $2,512, the market cap $33.0 billion, not $41.1, and MVRV 2.83, not 3.48.
-    - The same day's realized loss is $81.4 million, not $22.4, and its realized profit $76.8 million, not $118.3.
-    - 24 August 2015: 5,265,795 BTC were in profit, not 7,479,805.
-    - 20 November 2018: the price is $4,363, not $5,026, and that day's net realized loss $660 million, not $499.
-  - The realized price moves by 1.3% at most, on 28 May 2017: $717, not $727.
-  - The entries below leave the new price aside: what they call unchanged, and how far they say something moves, is without
-    it. Only the discount group's new figures include it.
 - Changed definition: before bitcoin's first price (block 74,641, 16 August 2010) a series that rests on the price has no
   value, null, or an empty cell in CSV. It read 0 dollars, or all coins for `supply_in_profit`, which passed for a price
   and a profit nobody had. The bitcoin spent in profit or in loss over 1, 7, 30 or 365 days
@@ -128,8 +101,8 @@ Eternity Wall say so in their first line.
   are unchanged.
 - Changed definition: bitcoin that last moved before the first price is in neither `entry_discount_*` nor
   `entry_premium_*`. It counted as bought at a discount, though it had no price to compare. At block 981,304 the discount
-  group holds 10,921,498 BTC, not 12,582,904 (54.26% of all, not 62.51%), its average cost is $47,757.01, not
-  $41,559.91, its MVRV 0.988, not 1.137, and it is $6.4 billion in loss, not $71.5 billion in profit. Its volume, coin
+  group holds 10,947,215 BTC, not 12,582,904 (54.39% of all, not 62.51%), its average cost is $47,769.63, not
+  $41,559.91, its MVRV 0.989, not 1.137, and it is $5.8 billion in loss, not $71.5 billion in profit. Its volume, coin
   days, outputs spent and realized profit lose those coins too, at every block. Before the first price both groups hold
   0 BTC, 0 outputs and 0 coin days, and their values in dollars are null. The premium group's numbers are unchanged.
   The first start after the upgrade works out both groups again.
@@ -191,10 +164,6 @@ Eternity Wall say so in their first line.
 
 #### API
 
-- `/api/oracle/blocks/{height}` and `/api/oracle/live` keep their fields, and some hold another number, as the price is read
-  by a new rule: `fit` is the scores of the 200 bins of a decade around the last answer (it was 241 around this one), `scores`
-  the 24 of them nearest to it, both in points from the lowest, and `histogram` weighs each block half the one after it. Both
-  answer from block 340,001 on, not 508,001, and `/api/oracle/payments/{start}` from 340,128, not 508,032.
 - A block's average fee rate (`extras.avgFeeRate`) is a whole number of sat/vB, rounded down, as Bitcoin Core's
   `getblockstats` and mempool.space give it: 10 for block 709,632, where it was 10.702. If you need the decimals, divide
   `extras.totalFees` by the virtual size of the block's transactions but its coinbase: their weight / 4.
@@ -410,8 +379,8 @@ Eternity Wall say so in their first line.
   ids answer now, 319 before, such as `utxos_5y_to_6y_old_realized_price`, now `age_5y_to_6y_realized_price`. The answer is
   the renamed series' own, its header `Link: <...>; rel="canonical"` gives today's id, and `/api/series/{series}` lists
   the former ones in `aliases`. The same calculation can still give another number than v0.12.2 did:
-  - Dollar values follow today's block prices. Those from August 2010 to the end of 2011 were corrected since v0.12.2, and
-    every one from January 2015 on is read by a new rule (Series values, above). Where a price
+  - Dollar values follow today's block prices, corrected since v0.12.2 from August 2010 to the end of 2011 and in January
+    2015: 64,039 blocks, whose price differs by 2.6% at the median, and by more than 10% for one in ten. Where a price
     decides which coins count (entry groups, in profit or in loss), bitcoin amounts and counts move with it too.
   - They are rounded to the nearest cent, where v0.12.2 cut them: one can be a cent higher, and a sum up to a cent for
     each block in it, which shows where the value is only a few cents itself, as in the first years.

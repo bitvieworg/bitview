@@ -5,21 +5,15 @@ const MIN_LOG_BTC: i32 = -8;
 const MAX_LOG_BTC: i32 = 4;
 pub const NUM_BINS: usize = BINS_PER_DECADE * (MAX_LOG_BTC - MIN_LOG_BTC) as usize;
 
-/// A payment's weight in a histogram, shared between the two bins its amount lies between: whole
-/// numbers, so that a payment added and removed leaves no trace.
-pub const PARTS: u32 = 256;
-
-/// The bin at or under `log10(sats) * BINS_PER_DECADE` and how many of its [`PARTS`] belong to the
-/// next one, or `None` for zero or beyond the histogram.
+/// `round(log10(sats) * BINS_PER_DECADE)`, or `None` for zero or beyond the histogram.
 #[inline(always)]
-pub fn sats_to_parts(sats: Sats) -> Option<(usize, u32)> {
+pub fn sats_to_bin(sats: Sats) -> Option<usize> {
     if sats.is_zero() {
         return None;
     }
     // At least one sat: the logarithm, so the bin, is nonnegative.
-    let at = (*sats as f64).log10() * BINS_PER_DECADE as f64;
-    let bin = at as usize;
-    (bin + 1 < NUM_BINS).then(|| (bin, ((at - bin as f64) * f64::from(PARTS)).round() as u32))
+    let bin = ((*sats as f64).log10() * BINS_PER_DECADE as f64).round() as usize;
+    (bin < NUM_BINS).then_some(bin)
 }
 
 /// The fractional bin of the price at which `sats` buys one dollar; taken as a payment of a round

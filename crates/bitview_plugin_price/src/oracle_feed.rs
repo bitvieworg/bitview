@@ -1,9 +1,9 @@
 use std::ops::Range;
 
 use bitview_plugin_indexer::Indexer;
-use bitview_primitives::{Float64, Height, Lengths, TxOutIndex};
+use bitview_primitives::{Lengths, TxOutIndex};
 use bitview_error::{Error, Result};
-use bitview_oracle::{HistogramRaw, Oracle, PaymentFilter, REPLAY, START_HEIGHT, Tally};
+use bitview_oracle::{Config, HistogramRaw, Oracle, PaymentFilter, START_HEIGHT_SLOW, Tally};
 use bitview_primitives::{OutputType, Sats};
 use rayon::prelude::*;
 use vecdb::{AnyVec, ReadableVec, StorageMode, VecIndex};
@@ -13,36 +13,37 @@ use vecdb::{AnyVec, ReadableVec, StorageMode, VecIndex};
 /// while keeping NVMe reads deep enough to saturate the SSD.
 const BATCH_HEIGHTS: usize = 250;
 
-/// The oracle as it stood after block `end - 1`, from the answers stored in `bins` and the blocks
-/// it still weighs, never below its first. `cap` keeps the replay inside a publication.
+/// An oracle ready for block `end`: seeded at `seed_bin`, the reference bin before it, and warmed
+/// by replaying its window's blocks ending there, never below the oracle's first block. `cap` keeps
+/// the replay inside a publication.
 pub fn warm_oracle<IM: StorageMode>(
     indexer: &Indexer<IM>,
-    bins: &impl ReadableVec<Height, Float64>,
+    seed_bin: f64,
     end: usize,
     cap: Option<&Lengths>,
 ) -> Result<Oracle> {
-    // (The answer before the first block replayed, then one a block.)
-    let start = end.saturating_sub(REPLAY).max(START_HEIGHT.min(end));
-    let bins = bins.collect_range_at(start - 1, end);
-    if bins.len() != end + 1 - start {
-        return Err(Error::Internal("Oracle answers missing before the blocks it replays"));
-    }
-    let mut oracle = Oracle::new(bins[0].into());
-    read_blocks(indexer, start..end, cap, &Histograms, |height, payments| {
-        oracle.replay(&payments, bins[height + 1 - start].into());
-    })?;
-    Ok(oracle)
+    let config = Config::for_height(end);
+    let start = end
+        .saturating_sub(config.window_size)
+        .max(START_HEIGHT_SLOW.min(end));
+    Oracle::from_checkpoint(seed_bin, config, |oracle| {
+        feed_blocks_with(oracle, indexer, start..end, cap, |_, _, _| {})
+    })
 }
 
-/// Feeds a range of blocks to an oracle, `each` its height and answer.
-pub fn feed_blocks<IM: StorageMode>(
+/// Feed a range of blocks into an Oracle and call `on_block` after each
+/// processed block. This lets callers observe derived state such as EMA
+/// without duplicating the histogram extraction path.
+pub fn feed_blocks_with<IM: StorageMode>(
     oracle: &mut Oracle,
     indexer: &Indexer<IM>,
     range: Range<usize>,
-    mut each: impl FnMut(usize, f64),
+    cap: Option<&Lengths>,
+    mut on_block: impl FnMut(usize, &Oracle, f64),
 ) -> Result<()> {
-    read_blocks(indexer, range, None, &Histograms, |height, payments| {
-        each(height, oracle.process(&payments));
+    read_blocks(indexer, range, cap, &Histograms, |height, hist| {
+        let ref_bin = oracle.process_histogram(&hist);
+        on_block(height, oracle, ref_bin);
     })
 }
 

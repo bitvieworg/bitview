@@ -44,16 +44,11 @@ const LAST_DIGITS = new Map([["hashrate", 1e-10]]);
 
 /**
  * Where a row of a series that rests on the price may differ from v2026.12.3: what was a number before the first price,
- * August 2010, is null, and from block 340,000 on, January 2015, the price is read by a new rule: another value. A value
- * come or gone is reported, to be looked at: right only where a ratio's divisor, such as a window's losses, came to 0 or left it.
- * The changelog says so of every such series at once, and the server names them. Goes after v2026.12.4: `() => false`,
- * until the price moves again. (By day and by block, only late rows are asked for.)
+ * August 2010, is null. The changelog says so of every such series at once, and the server names them. Goes after
+ * v2026.12.4: `() => false`, until the price moves again. (By day and by block, only late rows are asked for.)
  * @param {string} index @param {number} row @param {any} was @param {any} is
  */
-const PRICE_MOVED = (index, row, was, is) => {
-  if (index === "month1" && row < 72) return row <= 19 && is === null;
-  return ["month1", "day1", "height"].includes(index) && (was === null) === (is === null);
-};
+const PRICE_MOVED = (index, row, was, is) => index === "month1" && row <= 19 && is === null;
 
 const { values: flags, positionals: [SERVER] } = parseArgs({
   allowPositionals: true,
@@ -534,20 +529,27 @@ async function ends() {
   return "the first block and today's coins";
 }
 
-/**
- * A day whose fees moved while the price went one way, its blocks, and how much of the usual distance is a jump. (Where the
- * price goes to and fro, what rests on it does too: of the days from 2023 to June 2026, it jumps least on this one.)
- */
-const JUMPY = { date: "2026-01-31", first: 934_404, last: 934_541, jump: 0.5 };
+/** A day whose fees moved, its blocks, and how much of the usual distance is a jump. */
+const JUMPY = { date: "2023-11-23", first: 818_020, last: 818_166, jump: 0.5 };
 /** States that jump that day: they hold coins under an hour old, or stand on a price step between two prices. */
 const STATES = new Set([
+  "active_price_ratio_rarity_p80",
+  "age_over_4m_mobile_cost_basis_by_coin_p90",
+  "age_over_6m_cost_basis_by_coin_p40",
+  "age_over_6m_median_realized_price_ratio_rarity_p40",
   "age_under_1h_capital_in_profit",
   "age_under_1h_market_cap_in_profit",
   "age_under_1h_supply_in_profit",
   "age_under_1h_supply_in_profit_usd",
-  "age_under_4m_median_realized_price_ratio_rarity_p99",
-  "lth_awake_median_capitalized_price_ratio_rarity_p80",
-  "lth_mobile_median_capitalized_price_ratio_rarity_median",
+  "age_under_4m_awake_realized_price_ratio_rarity_p90",
+  "age_under_4m_mobile_cost_basis_by_dollar_p20",
+  "awake_cost_basis_by_coin_p35",
+  "bedrock_awake_capital_floor_p99_5",
+  "cost_basis_by_dollar_p45",
+  "lth_awake_cost_basis_by_dollar_p60",
+  "lth_mobile_median_realized_price_rarity_p40",
+  "lth_mobile_median_realized_price_ratio_rarity_p40",
+  "realized_price_ratio_rarity_p80",
 ]);
 /** How far it moves between neighbours, over how far between any two blocks. @param {number[]} row */
 function jump(row) {

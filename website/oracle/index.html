@@ -1446,7 +1446,7 @@
           <ul class="caption key">
             <li><i class="counted" aria-hidden="true"></i>The payments it counted at that block, by amount in sats, smallest on the left. They come from the block and the 11 before it, and the newest weighs most. For “now”, the mempool stands in as the next block.</li>
             <li><i class="lit" aria-hidden="true"></i>The counts under the fingerprint's teeth.</li>
-            <li><i class="window" aria-hidden="true"></i>At the bottom, how well the fingerprint fits wherever it's held; shaded, the prices around its last answer.</li>
+            <li><i class="window" aria-hidden="true"></i>At the bottom, how well the fingerprint fits wherever it's held; shaded, the only part the oracle looks at.</li>
           </ul>
         </div>
       </section>
@@ -1454,10 +1454,10 @@
       <section class="chapter" aria-labelledby="every-block">
         <header><span class="n">02</span><h2 id="every-block">Again, every block</h2></header>
         <div>
-          <p>Each new block, it weighs every price again, by its payments and those of the 11 before. Then it reads where exactly the best one lies, the newest block weighing most:</p>
+          <p>With each new block it counts again, over that block's payments and those of the 11 before it. The newest weighs most.</p>
           <ol class="weights" id="weights" aria-label="Each of the last 12 blocks' weight, newest first"></ol>
           <div class="weights-axis" aria-hidden="true"><span id="newest">newest block</span><span id="oldest">12th</span></div>
-          <p>And moving costs. The further a price is from the last answers, the better the payments have to fit it, so one odd block rarely throws it, and the echoes at double and half the price don't win.</p>
+          <p>And it looks only near its last answer, never more than about <b>16% higher</b> or <b>13% lower</b>, so never as far as the echoes at double or half the price. One odd block can't throw it far; the line moves a block at a time.</p>
         </div>
       </section>
 
@@ -1471,7 +1471,7 @@
             <li data-rule="op_return"><b>Transactions with data</b><output>–</output><span>Any with an OP_RETURN output: records, not purchases.</span><i aria-hidden="true"></i></li>
             <li data-rule="taproot"><b>Taproot outputs</b><output>–</output><span>Mostly protocol traffic, which drowns the signal.</span><i aria-hidden="true"></i></li>
             <li data-rule="dust"><b>Dust</b><output>–</output><span>Under 1,000 sats: too small to be a payment.</span><i aria-hidden="true"></i></li>
-            <li data-rule="round_btc"><b>Round bitcoin amounts</b><output>–</output><span>0.04 BTC, 125,000 sats: round in bitcoin, so not in dollars.</span><i aria-hidden="true"></i></li>
+            <li data-rule="round_btc"><b>Round bitcoin amounts</b><output>–</output><span>0.01 BTC, 50,000 sats: round in bitcoin, so not in dollars.</span><i aria-hidden="true"></i></li>
           </ul>
           <p class="note">Each output counts under the first rule that skips it, in this order: a whole transaction goes first, then its outputs one by one. The bars are shares of all the outputs.</p>
         </div>
@@ -1510,7 +1510,7 @@
 
       const PER_DECADE = 200;
       const MAJOR = new Set([1, 10, 100, 1000, 10000]);
-      const ALPHA = 1 / 2, WINDOW = 12;
+      const ALPHA = 2 / 7, WINDOW = 12;
 
       const binOf = (/** @type {number} */ amount, /** @type {number} */ price) => Math.log10((amount / price) * 1e8) * PER_DECADE;
       const priceOf = (/** @type {number} */ bin) => 10 ** (10 - bin / PER_DECADE);
@@ -1607,7 +1607,7 @@
         // A settled chunk's answer never changes, so asking again costs a 304; a failed chunk keeps what it had and is tried at the next look.
         if (!points.length) return;
         const DAY = 144, chunks = [];
-        for (let start = Math.max(Math.floor(points[0].h / DAY) * DAY, Math.ceil(340_000 / DAY) * DAY); start <= tip; start += DAY) chunks.push(start);
+        for (let start = Math.max(Math.floor(points[0].h / DAY) * DAY, Math.ceil(508_000 / DAY) * DAY); start <= tip; start += DAY) chunks.push(start);
         const found = await Promise.allSettled(chunks.map((start) => read(`/api/oracle/payments/${start}`)));
         const next = new Map([...payments].filter(([h]) => h >= points[0].h));
         incomplete = false;
@@ -1823,7 +1823,7 @@
       const plate = $("plate"), spectrum = /** @type {SVGSVGElement} */ (/** @type {unknown} */ ($("spectrum")));
       const SPAN = 470;
       let shift = 0;
-      /** The served fit: how each price of a decade stood; `own`, the bins around the block before's answer. */
+      /** The oracle's own scores are normalized only inside its window; the served fit, over its whole reach. */
       let fit = /** @type {Fit} */ ({ first_bin: 0, scores: [] }), own = { c0: 0, c1: 0 }, most = 0;
       const fitEnd = () => fit.first_bin + fit.scores.length - 1;
       /** The fit at `c`, between its bins. */
