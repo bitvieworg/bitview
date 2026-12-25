@@ -24,12 +24,15 @@ export function first(list, is) {
 /** @type {Float64Array} */ let sorted = new Float64Array(); // the waits between them, shortest first
 /** @type {{ year: number, minutes: number, at: number }[]} */ let years = []; // the longest wait of each, and when it ended, ms
 let height = 0; // the highest block seen
+let newest = 0; // when it came, ms
 
 /** Reads the blocks above the highest one seen, at first the year's. (A server that's a block behind the last one asked has none.) @returns {Promise<boolean>} whether there are any */
 export async function look() {
-  const { start, data } = await ask(`series/timestamp_monotonic/height?start=${height ? height + 1 : -ENOUGH}`);
+  const { start, data } = await ask(`series/timestamp/height?start=${height ? height + 1 : -ENOUGH}`);
   if (!data.length || start <= height) return false;
-  times = [...times, ...data]; height = start + data.length - 1;
+  for (const at of data) times.push(Math.max(at, times[times.length - 1] ?? 0));
+  height = start + data.length - 1;
+  newest = Math.min(data[data.length - 1] * 1000, now()); // (its miner's own time: a clock that ran ahead would hold the wait at 0 for minutes, through the blocks after it too)
   const since = times[times.length - 1] - YEAR;
   stamps = times.slice(first(times, (at) => at >= since));
   sorted = Float64Array.from(stamps.slice(1), (at, i) => at - stamps[i]).sort();
@@ -64,7 +67,7 @@ export const record = () => Math.max(...since2011());
 export const lastAs = (minutes) => years.findLast((year) => year.minutes >= minutes) ?? years[0];
 
 /** When the last block came, ms. */
-export const last = () => stamps[stamps.length - 1] * 1000;
+export const last = () => newest;
 /** The year's waits, and after them the longer ones of earlier years: without these nothing would stand ahead of a very long wait. */
 export const all = () => Float64Array.from([...sorted, ...older().map((minutes) => minutes * 60)]);
 /** The longest wait of each year since 2011, where the past year had none so long: minutes, shortest first. */
