@@ -27,7 +27,7 @@
     "midlines": { "url": "/midlines/", "own": true },
     "calendar": { "url": "/calendar/", "own": true },
     "exposed": { "url": "/exposed/", "own": true },
-    "catalog": { "url": "/catalog/?series=hashrate", "own": true },
+    "catalog": { "url": "/catalog/", "own": true },
     "logs": { "url": "/logs/", "own": true },
     "api": { "url": "/api/", "own": true },
     "changes": { "url": "/changes/", "own": true },

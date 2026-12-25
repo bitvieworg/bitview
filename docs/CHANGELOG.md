@@ -185,6 +185,13 @@ again. Bitview reads the chain's first block at each start and ends without it, 
 
 ### Website
 
+- Catalog is new: Bitcoin today in seven subjects, from Price to Holders, each with its figure, how it changed ("up 1% in a
+  day") and its whole history as one solid shape in a color of its own. A subject opens on its main numbers, a picture true
+  to scale, a few sentences whose figures lead on, and everything else it holds. A number says in plain words what it is, with
+  today's value, its record and any day under the finger; Share, Open in Studio and Download stand on its first screen, and
+  Studio opens in the same color. Names are plain, with the usual term in brackets, and the search takes either ("NUPL",
+  "payment cost"). An old link to a series (`?series=`) leads to its number, one to a folder (`?folder=`) to where most of
+  what it held stands now.
 - Distribution, a new page (`/distribution/`): all bitcoin since 2009, split 24 ways, one under the other: how long it has sat
   still, whether it is in use, what was paid for it, how much is ahead or at a loss, how much lies in one place, at what kind
   of address, whether its key shows, and who made it. Any day can be opened, and all of it counted in bitcoin, at what it cost
