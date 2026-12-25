@@ -12,7 +12,7 @@ const q11 = (/** @type {Buffer | string} */ b) => brotliCompressSync(b, { params
 const fileOf = (/** @type {string} */ url) => join(root, normalize(url.split(/[?#]/)[0]));
 const html = readFileSync(join(root, "studio/index.html"), "utf8");
 const styles = [...html.matchAll(/<style[^>]*>([\s\S]*?)<\/style>/g)].map((m) => m[1]).join("\n");
-const tags = [...html.matchAll(/<(?:script|link)\b[^>]*>/g)].map((m) => m[0]), attr = (/** @type {string} */ tag, /** @type {string} */ name) => tag.match(new RegExp(`\\s${name}="([^"]*)"`))?.[1];
+const tags = [...html.replace(/<template\b[\s\S]*?<\/template>/g, "").matchAll(/<(?:script|link)\b[^>]*>/g)].map((m) => m[0]), attr = (/** @type {string} */ tag, /** @type {string} */ name) => tag.match(new RegExp(`\\s${name}="([^"]*)"`))?.[1];
 const have = { html: q11(html.replace(/<style[^>]*>[\s\S]*?<\/style>/g, "")), css: q11(styles), js: 0, font: 0 };
 for (const t of tags) if (attr(t, "rel") === "stylesheet" && attr(t, "href")?.startsWith("/")) have.css += q11(readFileSync(fileOf(/** @type {string} */ (attr(t, "href")))));
 

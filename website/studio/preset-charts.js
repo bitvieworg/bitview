@@ -3,11 +3,12 @@
 /** @import { Preset } from "/studio/presets-edit.js" */
 /** @import { PresetSearch } from "/studio/grid.js" */
 /** @import { Chart, Layer } from "/studio/vocabulary.js" */
-/** @import { Group } from "/studio/app.js" */
+/** @import { Group } from "/studio/home.js" */
 /** @import { Folder } from "/studio/vocabulary.js" */
 import { ICONS } from "/studio/icons.js";
 import { shownStep } from "/studio/words.js";
-import { presets, presetLabels, homeAt, isPreview, carded, chart, emptyYours, library, normalize, previews, home, started, ROUTED, tree, pendingRoute, chartWindow, windowFamilies, atWindow, viewed, save, isDeleted, readOnly, rekey, chartAgain, histories, edits, refresh, toast, GROUP_OF, drafts, readPresetList, writeEntry } from "/studio/app.js";
+import { presets, presetLabels, homeAt, isPreview, carded, chart, emptyYours, library, normalize, previews, home, started, ROUTED, tree, pendingRoute, chartWindow, windowFamilies, atWindow, viewed, save, isDeleted, readOnly, rekey, chartAgain, histories, edits, refresh, toast, drafts, readPresetList, writeEntry } from "/studio/app.js";
+import { GROUP_OF } from "/studio/home.js";
 import { plural } from "/studio/format.js";
 import { hashOf, uid } from "/studio/math.js";
 import { titleOf } from "/studio/looks.js";

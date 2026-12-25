@@ -12,7 +12,8 @@ import {
   STACKED_ONLY, toast, track, tree, undoToast, widest, keepFocus, nodeAt,
 } from "/studio/app.js";
 import { isSeriesName } from "/studio/catalog-walk.js";
-import { $, all$, closest, drawKeys, escapeHtml, keyText, proseHtml, SLOP, viewport, focusKey, restoreFocus, isOpen, cutFade, fadeOut, scrolled } from "/studio/dom.js";
+import { all$, closest, drawKeys, keyText, proseHtml, SLOP, viewport, focusKey, restoreFocus, isOpen, cutFade, fadeOut, scrolled } from "/studio/dom.js";
+import { $, escapeHtml } from "/studio/elements.js";
 import { inSlices, whenIdle } from "/studio/timing.js";
 import { clamp, lowerBound, uid } from "/studio/math.js";
 import {

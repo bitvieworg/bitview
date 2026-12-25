@@ -9,7 +9,7 @@ import { stack as stackColumns, placeIndex, gradientTable as mixedTable } from "
 import { idOf, SIDES, oklchOf, ink, viewName, colorNow } from "/studio/chart.js";
 import { hexToOklch, ofPalette, oklchToHex } from "/studio/color.js";
 import { markBody } from "/studio/icons.js";
-import { escapeHtml } from "/studio/dom.js";
+import { escapeHtml } from "/studio/elements.js";
 /** @import { Vector } from "/studio/formulas.js" */
 /** @import { Layer } from "/studio/vocabulary.js" */
 /** @import { Chart, Pane } from "/studio/vocabulary.js" */

@@ -485,7 +485,7 @@ const siteFile = (name, from, imported) => {
 };
 /** The page's own modulepreload links (outside its modules block): the modules it calls import() for at once. */
 const ownPreloads = (/** @type {string} */ page, /** @type {string} */ file) =>
-  tags(page.replace(/<!-- modules -->[\s\S]*?<!-- \/modules -->/, ""), "link").filter(({ rel }) => rel === "modulepreload").map(({ href }) => {
+  tags(page.replace(/<!-- (modules|soon) -->[\s\S]*?<!-- \/\1 -->|<template\b[\s\S]*?<\/template>/g, ""), "link").filter(({ rel }) => rel === "modulepreload").map(({ href }) => {
     if (!href) throw new Error("has a modulepreload link with no href");
     return siteFile(href, file, false);
   });
@@ -509,29 +509,40 @@ const loaded = (roots) => {
   // (Data a module imports is no module: preloaded as one, the browser refuses it.)
   return [...found].filter((at) => !at.endsWith(".json")).map((at) => `/${relative(SITE, at)}`);
 };
-/** The modules the page's module scripts name: each script tag's own (`src`), and what an inline one imports. */
+/** The modules the page's module scripts name: each script tag's own (`src`; `soon`, one marked data-soon: its first picture
+ * waits on it), and what an inline one imports. */
 const scriptRoots = (/** @type {string} */ page, /** @type {string} */ file) => {
   /** @type {string[]} */
-  const tagged = [], imported = [];
+  const tagged = [], imported = [], soon = [];
   for (const [, inside, body] of page.matchAll(/<script\b([^>]*)>([\s\S]*?)<\/script>/gi)) {
     const { type, src } = attributes(inside);
     if (type !== "module") continue;
-    if (src) tagged.push(siteFile(src, file, false));
+    if (src) (tagged.push(siteFile(src, file, false)), /\sdata-soon\b/.test(inside) && soon.push(siteFile(src, file, false)));
     else for (const { path, kind } of transpiler.scanImports(body)) if (kind === "import-statement") imported.push(siteFile(path, file, true));
   }
-  return { tagged, imported };
+  return { tagged, imported, soon };
 };
 /** The page's modules block: what its module scripts and its own links' modules load, but a script tag's own module (the
  * browser finds the tag itself, and a low preload would hold it at low) and those links'. Null if none. A link of the
  * page's own for a module its scripts load would be a second list of it: an error. */
-const modulesBlock = (/** @type {string} */ page, /** @type {string} */ file) => {
-  const { tagged, imported } = scriptRoots(page, file), own = ownPreloads(page, file), path = (/** @type {string} */ at) => `/${relative(SITE, at)}`;
+const modulesBlock = (/** @type {string} */ page, /** @type {string} */ file, sooner = false) => {
+  const { tagged, imported, soon } = scriptRoots(page, file), own = ownPreloads(page, file), path = (/** @type {string} */ at) => `/${relative(SITE, at)}`;
   const reached = loaded([...tagged, ...imported]), twice = own.map(path).find((href) => reached.includes(href));
   if (twice) throw new Error(`preloads ${twice} itself, which its scripts load: delete that link (its script tag or its modules block asks for it)`);
   const named = new Set([...tagged, ...own].map(path));
-  const listed = [...new Set([...reached, ...loaded(own)])].filter((href) => !named.has(href));
-  const priority = /<html[^>]*\sdata-modules-first[\s>]/.test(page) ? "" : ` fetchpriority="low"`;
-  return listed.length ? [`<!-- modules -->`, ...listed.map((href) => `<link rel="modulepreload"${priority} href="${href}" />`), `<!-- /modules -->`].join("\n    ") : null;
+  // (What a data-soon script loads has a block of its own, at its own priority, which the page puts before all else it asks for.)
+  const first = new Set(loaded(soon)), listed = [...new Set([...reached, ...loaded(own)])].filter((href) => !named.has(href) && first.has(href) === sooner), mark = sooner ? "soon" : "modules";
+  const priority = sooner || /<html[^>]*\sdata-modules-first[\s>]/.test(page) ? "" : ` fetchpriority="low"`;
+  return listed.length ? [`<!-- ${mark} -->`, ...listed.map((href) => `<link rel="modulepreload"${priority} href="${href}" />`), `<!-- /${mark} -->`].join("\n    ") : null;
+};
+
+/** The links in a page's `<template data-modules="a module">`: what an import() of it loads beyond the page's own modules,
+ * which the page's script puts in its head as it's about to call it (one trip for them all). Null if it has none. */
+const laterBlock = (/** @type {string} */ page, /** @type {string} */ file) => {
+  const root = tags(page, "template").find((tag) => tag["data-modules"])?.["data-modules"];
+  if (!root) return null;
+  const { tagged, imported } = scriptRoots(page, file), have = new Set(loaded([...tagged, ...imported]));
+  return [`<!-- later -->`, ...loaded([siteFile(root, file, false)]).filter((href) => !have.has(href)).map((href) => `<link rel="modulepreload" fetchpriority="low" href="${href}" />`), `<!-- /later -->`].join("\n      ");
 };
 
 // ── The blocks home.mjs and blog.mjs write into pages ──
@@ -578,6 +589,8 @@ const BLOCKS = [
       return page.slice(0, end) + `    ${block}\n` + page.slice(end);
     },
   },
+  { name: "soon", marks: ["<!-- soon -->", "<!-- /soon -->"], text: (/** @type {string} */ page, /** @type {string} */ file) => modulesBlock(page, file, true), place: () => null },
+  { name: "later", marks: ["<!-- later -->", "<!-- /later -->"], text: laterBlock, place: () => null },
 ];
 
 /** The names of the blocks, in the order they're written. */

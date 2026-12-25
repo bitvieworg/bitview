@@ -17,36 +17,71 @@
 <html lang="en" data-drawing data-own-place data-own-hash>
   <head>
     <meta charset="utf-8" />
-    <link rel="preload" href="/assets/fonts/InterVariable.first.woff2" as="font" type="font/woff2" crossorigin />
+    <script>
+      // What stands first, told before anything is asked for: Home or a chart, by the rules the app has (see start); and
+      // Home's own first screen (data-first), which stands from this page alone, what it reads asked for here (see home.js).
+      let opensHome = false;
+      try {
+        const there = history.state, prefs = JSON.parse(localStorage.getItem("bitview-studio:prefs") ?? "{}") ?? {};
+        const kept = /"charts":\[\{/.test(localStorage.getItem("bitview-studio:v2") ?? "") || localStorage.getItem("bitview-studio:preview") !== null;
+        const routed = /^\/studio\/presets\/(?:.*\/)?$/.test(location.pathname) ? true : /^\/studio\/presets\//.test(location.pathname) ? false : null;
+        opensHome = !/[#&](?:chart|image|c)=/.test(location.hash) && Boolean(there ? there.home : routed ?? (!kept || (prefs.home ?? true)));
+        const at = there?.at ?? prefs.at;
+        if (opensHome && location.pathname === "/studio/" && !(at && ("folder" in at || "path" in at || at.previews || at.recent))) {
+          const read = (path) => {
+            const reading = fetch(path).then((answer) => (answer.ok ? answer.json() : Promise.reject(new Error(`${path}: ${answer.status}`))));
+            // (It may fail before home.js is there to hear it.)
+            reading.catch(() => {});
+            return reading;
+          };
+          window.homeAsked = { weeks: read("/api/series/price_close/week1"), price: read("/api/oracle/price"), health: read("/health"), fresh: !kept };
+          document.documentElement.toggleAttribute("data-first", true);
+        }
+      } catch {}
+    </script>
     <script src="/assets/launch/launch.js" data-app="Studio" data-wait></script>
     <!-- launch -->
     <link rel="manifest" href="/manifest.webmanifest" />
     <meta name="apple-mobile-web-app-title" content="Bitview" />
     <meta name="apple-mobile-web-app-capable" content="yes" />
     <!-- /launch -->
+    <!-- (Asked for in this order: what Home's first screen is drawn from; the words' font and the app, low so that what the
+             script above asks for comes before them; then what the app imports.) -->
+    <!-- soon -->
+    <link rel="modulepreload" href="/modules/bitview-client/core.js" />
+    <link rel="modulepreload" href="/studio/color.js" />
+    <link rel="modulepreload" href="/studio/elements.js" />
+    <link rel="modulepreload" href="/studio/format.js" />
+    <link rel="modulepreload" href="/studio/icons.js" />
+    <link rel="modulepreload" href="/studio/intervals.js" />
+    <link rel="modulepreload" href="/studio/palette.js" />
+    <link rel="modulepreload" href="/studio/presses.js" />
+    <link rel="modulepreload" href="/studio/workers.js" />
+    <link rel="modulepreload" href="/studio/words.js" />
+    <link rel="modulepreload" href="/studio/math.js" />
+    <!-- /soon -->
+    <link rel="preload" fetchpriority="low" href="/assets/fonts/InterVariable.first.woff2" as="font" type="font/woff2" crossorigin />
+    <!-- Home's first screen, before the app. -->
+    <script type="module" src="/studio/home.js" data-soon></script>
+    <!-- The app, a module of its own: fetched as the page's first bytes arrive, compiled off the page's thread, and
+             kept by the browser for every address (each preset's page is its own document). -->
+    <!-- The presets, read (made in a worker on a first visit) while the app downloads: run before it, which imports it. -->
+    <script type="module" src="/studio/presets-kept.js" data-soon></script>
+    <script type="module" fetchpriority="low" src="/studio/app.js" id="app-module"></script>
     <!-- modules -->
-    <link rel="modulepreload" fetchpriority="low" href="/studio/workers.js" />
     <link rel="modulepreload" fetchpriority="low" href="/studio/later.js" />
-    <link rel="modulepreload" fetchpriority="low" href="/modules/bitview-client/core.js" />
     <link rel="modulepreload" fetchpriority="low" href="/modules/bitview-charts/navigator.js" />
     <link rel="modulepreload" fetchpriority="low" href="/modules/bitview-charts/index.js" />
     <link rel="modulepreload" fetchpriority="low" href="/modules/bitview-charts/bar-style.js" />
     <link rel="modulepreload" fetchpriority="low" href="/modules/bitview-charts/dates.js" />
-    <link rel="modulepreload" fetchpriority="low" href="/studio/palette.js" />
-    <link rel="modulepreload" fetchpriority="low" href="/studio/color.js" />
-    <link rel="modulepreload" fetchpriority="low" href="/studio/words.js" />
     <link rel="modulepreload" fetchpriority="low" href="/studio/initials.js" />
     <link rel="modulepreload" fetchpriority="low" href="/studio/catalog-walk.js" />
     <link rel="modulepreload" fetchpriority="low" href="/studio/dom.js" />
     <link rel="modulepreload" fetchpriority="low" href="/modules/bitview-motion/clock.js" />
     <link rel="modulepreload" fetchpriority="low" href="/modules/bitview-motion/reduced.js" />
     <link rel="modulepreload" fetchpriority="low" href="/studio/timing.js" />
-    <link rel="modulepreload" fetchpriority="low" href="/studio/math.js" />
-    <link rel="modulepreload" fetchpriority="low" href="/studio/format.js" />
-    <link rel="modulepreload" fetchpriority="low" href="/studio/icons.js" />
     <link rel="modulepreload" fetchpriority="low" href="/studio/vocabulary.js" />
     <link rel="modulepreload" fetchpriority="low" href="/studio/tools.js" />
-    <link rel="modulepreload" fetchpriority="low" href="/studio/intervals.js" />
     <link rel="modulepreload" fetchpriority="low" href="/studio/chart.js" />
     <link rel="modulepreload" fetchpriority="low" href="/studio/formulas.js" />
     <link rel="modulepreload" fetchpriority="low" href="/studio/looks.js" />
@@ -109,11 +144,6 @@
     <meta property="og:description" content="Chart any of Bitview's Bitcoin on-chain series, or start from thousands of ready-made charts: overlay, stack, derive with formulas, draw, and share a chart as a link. Free, in the browser." />
     <script type="application/ld+json">{"@context":"https://schema.org","@type":"WebApplication","name":"Bitview Studio","url":"https://bitview.space/studio/","description":"Chart any of Bitview's Bitcoin on-chain series, or start from thousands of ready-made charts: overlay, stack, derive with formulas, draw, and share a chart as a link.","applicationCategory":"FinanceApplication","operatingSystem":"Any (a web browser)","isAccessibleForFree":true,"offers":{"@type":"Offer","price":"0","priceCurrency":"USD"},"image":"https://bitview.space/assets/cards/studio.jpg","publisher":{"@type":"Organization","name":"Bitview","url":"https://bitview.space"}}</script>
     <!-- /page-info-head -->
-    <!-- The app, a module of its own: fetched as the page's first bytes arrive, compiled off the page's thread, and
-             kept by the browser for every address (each preset's page is its own document). -->
-    <!-- The presets, read (made in a worker on a first visit) while the app downloads: run before it, which imports it. -->
-    <script type="module" src="/studio/presets-kept.js"></script>
-    <script type="module" src="/studio/app.js" id="app-module"></script>
     <style>
       /* motion curves */
       :root {
@@ -685,7 +715,7 @@
         display: none;
       }
 
-      html:not([data-ready]) .app {
+      html:not([data-ready], [data-first]) .app {
         visibility: hidden;
       }
 
@@ -698,14 +728,15 @@
         justify-items: center;
         gap: 14px;
         color: var(--muted);
-        animation: booting var(--dur-page) var(--ease-out) 0.8s both;
+        animation: booting var(--dur-page) var(--ease-out) var(--late, 0.8s) both;
 
         p {
           margin: 0;
         }
 
-        /* (The page info, up till the app is in, would cover it: a line over it then, in the room above its heading.) */
-        #page-info:not(:empty) ~ & {
+        /* (The page info, up till the app is in, would cover it: a line over it then, in the room above its heading; over
+           Home's first screen too, once the app is late.) */
+        :is(#page-info:not(:empty) ~ &, html[data-first] &) {
           inset: 0 0 auto;
           z-index: 60;
           grid-auto-flow: column;
@@ -725,6 +756,14 @@
         a {
           text-decoration: none;
           animation: booting var(--dur-page) var(--ease-out) 12s both;
+        }
+      }
+
+      html[data-first] {
+        --late: 12s;
+
+        #page-info {
+          display: none;
         }
       }
 
@@ -1248,6 +1287,12 @@
         display: grid;
         flex-shrink: 0;
         place-items: center;
+
+        /* (Its room, till it's drawn: home.js.) */
+        &:empty {
+          width: 16px;
+          height: 16px;
+        }
       }
 
       .nav-item {
@@ -4466,7 +4511,7 @@
         pointer-events: none;
       }
 
-      html[data-ready] body.boot :is(.sidebar > *, .card, .home) {
+      html:is([data-ready], [data-first]) body.boot :is(.sidebar > *, .card, .home) {
         animation: rise var(--dur-page) var(--ease-out) backwards;
         animation-delay: calc(var(--i, 0) * 40ms);
       }
@@ -4632,10 +4677,11 @@
           border-radius: var(--radius-md);
           padding: 0 8px;
           font-variant-numeric: tabular-nums;
+        }
 
-          &:empty {
-            display: none;
-          }
+        /* (Until its version is known: it would push the others along.) */
+        &:has(.pill:empty) {
+          visibility: hidden;
         }
       }
 
@@ -4674,6 +4720,78 @@
           color: var(--count);
           font-variant-numeric: tabular-nums;
         }
+      }
+
+      /* Marked on what scrolls, not on the page: a copy of it fading out as another page comes in keeps its own look (see
+         goTo). */
+      .home-scroll.at-home {
+        .home-inner {
+          display: flex;
+          flex-direction: column;
+          min-height: 100%;
+        }
+
+        .home-head {
+          margin: 0;
+
+          h1 {
+            position: absolute;
+            width: 1px;
+            height: 1px;
+            overflow: hidden;
+            clip-path: inset(50%);
+            white-space: nowrap;
+          }
+        }
+
+        :is(.home-start, .home-doors) {
+          width: min(640px, 100%);
+          margin-inline: auto;
+        }
+
+        .home-start {
+          position: relative;
+          margin-top: max(96px, calc(38dvh - var(--home-top) - 24px)); /* dvh: a list scrolls here, never the page, so Safari's bar stays as it is */
+          text-align: center;
+        }
+
+        .home-over {
+          position: absolute;
+          inset: auto 0 100%;
+        }
+
+        .home-doors {
+          margin-top: 4px;
+        }
+
+        .home-device {
+          display: none;
+        }
+      }
+
+      .live-off {
+        color: var(--danger);
+      }
+
+      .live-figure {
+        white-space: nowrap;
+
+        :is(.live-off, .live-figure) + & {
+          margin-left: 0.5em;
+        }
+
+        svg {
+          width: 16px;
+          height: 16px;
+          margin-right: 5px;
+          vertical-align: -0.2em;
+        }
+      }
+
+      .doors {
+        display: flex;
+        flex-wrap: wrap;
+        gap: 16px 4px;
       }
 
       .home-grid {
@@ -5263,8 +5381,16 @@
           height: 50%;
         }
 
+        .home-new {
+          display: none;
+        }
+
         .home-help {
           bottom: calc(var(--bar-room) + 8px);
+
+          &:has(.pill:empty) {
+            visibility: visible;
+          }
         }
 
         .home-help :is([data-action="shortcuts"], #home-version) {
@@ -5393,9 +5519,9 @@
               transition: background var(--fade), inset var(--quick);
             }
 
-            > span[data-icon] {
-              display: grid;
-              place-items: center;
+            > span[data-icon]:empty {
+              width: 22px;
+              height: 22px;
             }
 
             svg {
@@ -6093,7 +6219,7 @@
         }
 
         html:not([data-ready]) .booting {
-          animation: booting 1ms 0.8s both !important;
+          animation: booting 1ms var(--late, 0.8s) both !important;
 
           a {
             animation: booting 1ms 12s both !important;
@@ -6275,12 +6401,9 @@
         if (theme !== "system") {
           for (const meta of document.querySelectorAll('meta[name="theme-color"]')) meta.media.includes(theme) ? meta.removeAttribute("media") : meta.remove();
         }
-        const there = history.state;
         if (/[#&]image=/.test(location.hash)) document.body.toggleAttribute("data-picture", true);
-        const kept = /"charts":\[\{/.test(localStorage.getItem("bitview-studio:v2") ?? "") || localStorage.getItem("bitview-studio:preview") !== null;
-        const routed = /^\/studio\/presets\/(?:.*\/)?$/.test(location.pathname) ? true : /^\/studio\/presets\//.test(location.pathname) ? false : null;
-        if (!/[#&](?:chart|image|c)=/.test(location.hash) && (there ? there.home : routed ?? (!kept || (prefs.home ?? true)))) document.body.toggleAttribute("data-home", true);
       } catch {}
+      document.body.toggleAttribute("data-home", opensHome);
     </script>
     <div class="app">
       <aside class="sidebar" id="sidebar" aria-label="Charts">
@@ -6492,22 +6615,19 @@ const picture = await studio.png({ width: 1200, height: 760, scale: 2 });
         </div>
       </main>
 
+      <!-- (Home, and the bar at a phone's foot, as they open: what stands before the app is in. The app sets them for its other places.) -->
       <section id="home" class="home" role="main" style="--i: 2" aria-labelledby="home-title">
         <div id="home-horizon" class="home-horizon" aria-hidden="true" hidden></div>
-        <div id="home-top" class="home-corner home-top" hidden><span class="divider"></span><button id="home-theme" class="cap home-theme" type="button" data-action="theme" aria-haspopup="menu" aria-label="Theme" data-tip="Theme"></button></div>
-        <div class="home-scroll">
+        <div id="home-top" class="home-corner home-top" hidden><span class="home-undo"><button id="home-undo" class="cap" type="button" aria-label="Undo" data-tip="Undo" data-kbd="⌘ Z" data-icon="undo" aria-disabled="true"></button><button id="home-redo" class="cap" type="button" aria-label="Redo" data-tip="Redo" data-kbd="⇧ ⌘ Z" data-icon="redo" aria-disabled="true"></button></span><span class="divider"></span><button id="home-theme" class="cap home-theme" type="button" data-action="theme" aria-haspopup="menu" aria-label="Theme" data-tip="Theme"></button></div>
+        <div class="home-scroll at-home">
           <div class="home-inner">
             <a class="brand home-brand" href="/"><img src="/assets/logo/logo.svg" alt="" />Bitview</a>
             <nav id="gallery-path" class="crumbs gallery-path" aria-label="Where it is" hidden></nav>
             <div class="home-head">
               <h1 id="home-title" tabindex="-1">Charts</h1>
               <button id="home-title-more" class="cap small" type="button" aria-haspopup="menu" data-icon="more" hidden></button>
-              <span class="home-undo">
-                <button id="home-undo" class="cap" type="button" aria-label="Undo" data-tip="Undo" data-kbd="⌘ Z" data-icon="undo" aria-disabled="true"></button>
-                <button id="home-redo" class="cap" type="button" aria-label="Redo" data-tip="Redo" data-kbd="⇧ ⌘ Z" data-icon="redo" aria-disabled="true"></button>
-              </span>
             </div>
-            <div id="home-tools" class="home-tools">
+            <div id="home-tools" class="home-tools" hidden>
             <label class="home-filter">
               <svg width="16" height="16" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="7.25" cy="7.25" r="4.5" /><path d="m10.5 10.5 3.25 3.25" /></svg>
               <input id="home-filter" aria-label="Filter charts" enterkeyhint="search" autocomplete="off" spellcheck="false" />
@@ -6515,7 +6635,7 @@ const picture = await studio.png({ width: 1200, height: 760, scale: 2 });
             </label>
             <button id="home-new-folder" class="cap field-cap" type="button" aria-label="New folder" data-tip="New folder" data-icon="folderAdd"></button>
             </div>
-            <div id="home-start" class="home-start" hidden>
+            <div id="home-start" class="home-start">
               <div class="home-over">
                 <h2 class="home-question">What do you want to chart?</h2>
                 <p id="home-pulse" class="home-pulse">Connecting</p>
@@ -6549,10 +6669,10 @@ const picture = await studio.png({ width: 1200, height: 760, scale: 2 });
       </section>
 
       <nav class="mobile-bar" aria-label="Studio">
-        <button id="mobile-charts" class="tab" type="button" data-action="home-tab"><span data-icon="home"></span><span>Home</span></button>
+        <button id="mobile-charts" class="tab" type="button" data-action="home-tab" aria-current="page"><span data-icon="home"></span><span>Home</span></button>
         <button class="tab" type="button" data-action="palette" data-typing><span data-icon="browse"></span><span>Search</span></button>
-        <button id="mobile-add" class="tab add" type="button" aria-haspopup="menu"><span data-icon="plus"></span><span class="label">Add</span></button>
-        <button id="mobile-layers" class="tab" type="button" data-sheet="panel" aria-expanded="false"><span data-icon="panel"></span><span>Layers</span></button>
+        <button id="mobile-add" class="tab add" type="button"><span data-icon="plus"></span><span class="label">New chart</span></button>
+        <button id="mobile-layers" class="tab" type="button" data-sheet="panel" aria-expanded="false" disabled><span data-icon="panel"></span><span>Layers</span></button>
       </nav>
     </div>
 
@@ -6734,5 +6854,23 @@ const picture = await studio.png({ width: 1200, height: 760, scale: 2 });
     <div id="tip" class="tip" role="tooltip" hidden></div>
     <div id="hints" class="hints" aria-hidden="true"></div>
     <div class="top-strip" aria-hidden="true"></div>
+    <!-- (The rest's modules: see restFiles, elements.js.) -->
+    <template id="rest-files" data-modules="/studio/rest.js">
+      <!-- later -->
+      <link rel="modulepreload" fetchpriority="low" href="/studio/rest.js" />
+      <link rel="modulepreload" fetchpriority="low" href="/studio/client.js" />
+      <link rel="modulepreload" fetchpriority="low" href="/studio/command.js" />
+      <link rel="modulepreload" fetchpriority="low" href="/studio/drawing.js" />
+      <link rel="modulepreload" fetchpriority="low" href="/studio/grid.js" />
+      <link rel="modulepreload" fetchpriority="low" href="/studio/heatmaps.js" />
+      <link rel="modulepreload" fetchpriority="low" href="/studio/inspector.js" />
+      <link rel="modulepreload" fetchpriority="low" href="/studio/menus.js" />
+      <link rel="modulepreload" fetchpriority="low" href="/studio/presets-edit.js" />
+      <link rel="modulepreload" fetchpriority="low" href="/studio/gestures.js" />
+      <link rel="modulepreload" fetchpriority="low" href="/modules/xkcd-colors/index.js" />
+      <link rel="modulepreload" fetchpriority="low" href="/modules/bitview-client/index.js" />
+      <link rel="modulepreload" fetchpriority="low" href="/modules/quickmatch-js/src/index.js" />
+      <!-- /later -->
+    </template>
   </body>
 </html>

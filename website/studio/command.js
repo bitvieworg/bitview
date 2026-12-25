@@ -14,11 +14,12 @@ import {
   previousChart, quick, quickHide, quickShow, quickWorks, recentCharts, redoLast, renderPalette, reshape,
   resolved, revision, say, selected, seriesCount, setSingleKeys, SHARE, sharedTops, SHARES_IMAGES, SHEET_SHARE,
   showGuide, showLook, showPalette, showShortcuts, signalShown, STACKED_ONLY, startTyping, studioVersion, supportedIntervals, tabletHead,
-  takeUp, THEMES, timeAt, toast, togglePanel, toggleSidebar, tokensMedia, tool, toolKept, trendShort, undoLast,
+  takeUp, timeAt, toast, togglePanel, toggleSidebar, tokensMedia, tool, toolKept, trendShort, undoLast,
   updatePaletteKeys, used, chartWindow, nodeAt, placingPath, fullOn,
 } from "/studio/app.js";
 import { aside, isSeriesName } from "/studio/catalog-walk.js";
-import { $, drawKeys, escapeHtml, keycaps, keyText, proseHtml, TOUCH, viewport, isOpen, fadeOut } from "/studio/dom.js";
+import { drawKeys, keycaps, keyText, proseHtml, TOUCH, viewport, isOpen, fadeOut } from "/studio/dom.js";
+import { $, escapeHtml } from "/studio/elements.js";
 import { inSlices } from "/studio/timing.js";
 import {
   ago, format, grouped, humanize, humanizeKey, plural, UNIT_NAMES,
@@ -49,9 +50,10 @@ import {
   shiftSpanError, unfitHere, VALUES,
 } from "/studio/formulas.js";
 import {
-  areaUnder, batch, chartCounts, chartKeys, chartMark, chartPick, childrenOf, clearPicks, drawPreview, fadeDef, folderChoices, folderPath, folderRows, giveUpUnframed, go, lineOver, moveToFolder, newChart, newFolder, outOf, pickChart,
+  batch, chartCounts, chartKeys, chartMark, chartPick, childrenOf, clearPicks, drawPreview, folderChoices, folderPath, folderRows, giveUpUnframed, go, moveToFolder, newChart, newFolder, outOf, pickChart,
   picked, previewKey, previewSvg, seePaletteMarks, setTheme, stepChart, treeOf,
 } from "/studio/grid.js";
+import { areaUnder, fadeDef, lineOver, THEMES } from "/studio/home.js";
 import {
   clearDrawings, drawingRows, duplicateDrawings, finishPath, flipDrawings, flipsOf, HEAT_ABOUT, HEAT_SHORT,
   heatReading, heatRows, PROFILE_ABOUT, PROFILE_SHORT, readingLine, removeDrawings, selectInView,

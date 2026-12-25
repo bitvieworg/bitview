@@ -9,20 +9,22 @@ import {
   acrossUnfit, applyTheme, asThen, cardsSeen, chart, chartById, chartNow, css, deleteChart, deleteFolder, dialogsShown,
   discard, dismissPalette, drawCards, drawGallery, drawPresetMarks, drawYours, emptyYours, engine, FOLDER_ICONS,
   folderAgain, folderMark, folderNow, fromUnfit, galleryAhead, galleryPlace, galleryShown, galleryTilesAhead,
-  galleryTilesSeen, goTo, GROUP_OF, GROUPS, HEAT_PICTURE_AGG, HEAT_PICTURE_GRID, HEAT_PICTURE_ROWS, HEAT_TILE_COLUMNS,
+  galleryTilesSeen, goTo, HEAT_PICTURE_AGG, HEAT_PICTURE_GRID, HEAT_PICTURE_ROWS, HEAT_TILE_COLUMNS,
   heatKnown, heldUpright, home, homeAt, homeScroll, importCharts, inLibrary, isPreview, isYours, keepSidePresets,
   keepsLeaving, keptAsEdited, keysNow, layoutOwed, leaveHome, leftView, leftWith, letterOf, library,
   libraryEdits, libraryStep, light, listedPreviews, listOwed, livePrice, loadPresets, minedHalvings, mostBars, MOTION,
   newDraft, notice, onRail, openChart, openView, paletteMarksSeen, phone, pickPreset, placeGallery, prefs, presetLabels,
   presetMarks, presets, presetsFailed, presetsMatching, pressedTile, previewCharts, previews, previousChart,
   profileColor, railed, railMenuKept, recentCharts, redoing, reduced, relayout, relist, renderCharts, save, savePrefs,
-  savePreviewsSoon, saveView, sectionMark, shelfRows, shelfScrolls, sideLight, sidePresets, started, storage, supportedIntervals, THEMES,
+  savePreviewsSoon, saveView, sectionMark, shelfRows, shelfScrolls, sideLight, sidePresets, started, storage, supportedIntervals,
   thumbs, toast, touched, undoLibrary, viewOn, within, writeSideList, yourTilesSeen, zeroFit, THUMBS, PREVIEWS, SHELF,
   GALLERY_PAGE, MARK_VERSION, THUMB_POINTS,
 } from "/studio/app.js";
 import {
-  $, all$, closest, composing, escapeHtml, holdPage, KEY_STEPS, scrollsY, SLOP, stepIn, TOUCH, typing, focusKey, restoreFocus, isOpen, cutFade, fadeOut, fading,
+  all$, closest, composing, holdPage, KEY_STEPS, scrollsY, SLOP, stepIn, TOUCH, focusKey, restoreFocus, isOpen, cutFade, fadeOut, fading,
 } from "/studio/dom.js";
+import { $, escapeHtml, typing } from "/studio/elements.js";
+import { DOORS, doorsKept, drawDoors, drawHorizon, drawTheme, GROUP_MARK, GROUP_OF, THEMES } from "/studio/home.js";
 import { inSlices, until, whenIdle } from "/studio/timing.js";
 import { clamp, hashOf, lowerBound, uid, onScale, onScaleAll } from "/studio/math.js";
 import { clock, monthDay, monthName, monthYear } from "/modules/bitview-charts/dates.js";
@@ -57,7 +59,8 @@ import { fillOf, labelOf, layerById, lineLook, modeOf, STACK_FILL, stackOf, deri
 import { presetTree, presetRoot, presetName, presetNodeAt, placeNames, homeName, folderById, asPlace, editedPreset, fromPreset, keptPreset, presetById, presetDoc, presetDocs, presetEdited, presetIdOf, presetIndex, presetKey, pristine, showAddress, chartPlace, stepsTo } from "/studio/preset-charts.js";
 import { tickOn } from "/studio/sketch.js";
 import { keepCarriedView } from "/studio/charts-read.js";
-/** @import { Group, Preview, Thumb } from "/studio/app.js" */
+/** @import { Preview, Thumb } from "/studio/app.js" */
+/** @import { Group } from "/studio/home.js" */
 /** @import { Chart, Folder, Layer } from "/studio/vocabulary.js" */
 /** @import { Resolved } from "/studio/chart.js" */
 /** @import { Action } from "/studio/command.js" */
@@ -1106,7 +1109,7 @@ function queueYours() {
   for (const frame of yoursSeen) if (frame.isConnected) yourQueue.add(/** @type {string} */ (/** @type {HTMLElement} */ (frame).dataset.plot));
   void drawYours();
 }
-let horizonDrawn = "", horizonFailed = false, horizonAsking = false;
+let horizonFailed = false, horizonAsking = false;
 function renderHorizon() {
   const box = $("home-horizon");
   if (box.hidden) return;
@@ -1115,33 +1118,16 @@ function renderHorizon() {
   void load("price_close", "week1", horizonFailed).finally(() => (horizonAsking = false)).then(({ data, times }) => {
     horizonFailed = false;
     if (box.hidden) return;
-    const points = data.flatMap((value, i) => (value > 0 ? [[times[i], Math.log10(value)]] : []));
-    if (livePrice > 0) points.push([Date.now() / 1000, Math.log10(livePrice)]);
-    const key = `${points.length}:${livePrice}:${light}`;
-    if (points.length < 2 || key === horizonDrawn) return;
-    horizonDrawn = key;
-    const W = 1000, H = 300, from = points[0][0], to = points[points.length - 1][0], values = points.map(([, value]) => value), lo = Math.min(...values), hi = Math.max(...values);
-    const x = (/** @type {number} */ time) => ((time - from) / (to - from)) * W, y = (/** @type {number} */ value) => H * 0.12 + (1 - (value - lo) / (hi - lo)) * H * 0.88;
-    const line = points.map(([time, value]) => `${x(time).toFixed(1)},${y(value).toFixed(1)}`), color = ink("orange");
-    const halvings = minedHalvings().filter((time) => time > from && time < to).map((time) => ((at) => `<line x1="${x(time).toFixed(1)}" x2="${x(time).toFixed(1)}" y1="${y(at).toFixed(1)}" y2="${H}" class="halving"/>`)((points.find(([when]) => when >= time) ?? points[points.length - 1])[1])).join("");
-    box.innerHTML = `<svg viewBox="0 0 ${W} ${H}" preserveAspectRatio="none"><defs>${fadeDef("horizon-fill", color, ".12")}<linearGradient id="horizon-in" x1="0" x2="1"><stop offset="0" stop-color="#fff" stop-opacity="0"/><stop offset=".35" stop-color="#fff" stop-opacity=".55"/><stop offset="1" stop-color="#fff"/></linearGradient><mask id="horizon-mask"><rect width="${W}" height="${H}" fill="url(#horizon-in)"/></mask></defs><g mask="url(#horizon-mask)">${halvings}${areaUnder("horizon-fill", line, W, H)}${lineOver(line, color, 0.6)}</g></svg>`;
+    drawHorizon({ data, times }, livePrice, minedHalvings(), light);
   }).catch(() => (horizonFailed = true));
 }
-let doorsDrawn = "";
-const GROUP_MARK = /** @type {Record<Group, string>} */ ({ recent: "recent", previews: "eye", library: "keep", presets: "presets" });
 function renderDoors() {
   const box = $("home-doors");
-  box.hidden = !home || !("top" in homeAt);
-  if (box.hidden) return;
-  const counts = /** @type {Record<Group, number | null>} */ ({ recent: recentCharts().length, previews: listedPreviews().length, library: library.charts.length, presets: presets?.length ?? null });
-  const door = (/** @type {Group} */ group) => {
-    const [name, place] = GROUP_OF[group], count = counts[group];
-    return `<button type="button" class="btn ghost" data-place="${escapeHtml(JSON.stringify(place))}" aria-label="${count === null ? name : `${name}, ${plural(count, "chart")}`}">${ICONS[GROUP_MARK[group]]}${name}${count ? `<span class="count">${grouped.format(count)}</span>` : ""}</button>`;
-  };
-  const html = `<nav class="doors" aria-label="Go to">${GROUPS.filter((group) => counts[group] !== 0 || group === "library" || group === "presets").map(door).join("")}</nav><button type="button" class="btn ghost home-new" data-action="new-chart" data-tip="New chart" data-kbd="N">${ICONS.plus}New chart</button>`;
-  if (html === doorsDrawn) return;
-  const focus = focusKey(box);
-  box.innerHTML = doorsDrawn = html;
+  if (!("top" in homeAt)) return void (box.hidden = true);
+  // (The presets as counted last till they're read: their door as the first screen drew it.)
+  const counts = { recent: recentCharts().length, previews: listedPreviews().length, library: library.charts.length, presets: presets?.length ?? doorsKept?.presets ?? null }, focus = focusKey(box);
+  if (!drawDoors(counts)) return;
+  if (presets) storage.set(DOORS, counts);
   restoreFocus(box, focus);
 }
 function renderYours() {
@@ -2098,9 +2084,6 @@ const chartMark = (doc) => {
   return svg;
 };
 
-const fadeDef = (/** @type {string} */ id, /** @type {string} */ color, /** @type {number | string} */ top) => `<linearGradient id="${id}" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="${escapeHtml(color)}" stop-opacity="${top}"/><stop offset="1" stop-color="${escapeHtml(color)}" stop-opacity="0"/></linearGradient>`;
-const areaUnder = (/** @type {string} */ id, /** @type {string[]} */ points, /** @type {number} */ w, /** @type {number} */ h) => `<polygon points="0,${h} ${points.join(" ")} ${w},${h}" fill="url(#${id})"/>`;
-const lineOver = (/** @type {string[]} */ points, /** @type {string} */ stroke, opacity = 1) => `<polyline points="${points.join(" ")}" fill="none" stroke="${escapeHtml(stroke)}"${opacity < 1 ? ` stroke-opacity="${opacity}"` : ""} stroke-width="1.5" stroke-linejoin="round" vector-effect="non-scaling-stroke"/>`;
 /** @type {Pick<Thumb, "lines" | "washes" | "dots">} */
 const NO_MARK = { lines: [], washes: [], dots: [] };
 /** @param {Pick<Thumb, "lines" | "washes" | "dots">} mark */
@@ -2469,9 +2452,7 @@ function setTheme(theme) {
   applyTheme();
 }
 function renderTheme() {
-  const [, name, icon] = THEMES.find(([id]) => id === prefs.theme) ?? THEMES[0];
-  $("home-theme").innerHTML = ICONS[icon];
-  $("home-theme").setAttribute("aria-label", ($("home-theme").dataset.tip = `Theme: ${name}`));
+  drawTheme(prefs.theme);
 }
 function themeMenu(/** @type {HTMLElement} */ anchor) {
   menuOf(anchor, THEMES.map(([id, name]) => ({ key: id, label: name, current: prefs.theme === id, run: () => setTheme(/** @type {"system" | "light" | "dark"} */ (id)) })));
@@ -3019,13 +3000,13 @@ function retryPlots() {
   void drawGallery();
 }
 export {
-  allShelfSteps, areaUnder, arrive, batch, beginOnTime, besideItem, bringIn, bubblesAt, cancelPendingOpen, cardOf,
+  allShelfSteps, arrive, batch, beginOnTime, besideItem, bringIn, bubblesAt, cancelPendingOpen, cardOf,
   cardQueue, CARDS, chartCounts, chartKeys, chartLabel, chartMark, chartMenu, chartPathRows, chartPick, childrenOf,
-  clearPicks, closeDialogs, depthOf, dialogOpeners, dialogScrims, dragSheet, drawPreview, drawThumb, fadeDef,
+  clearPicks, closeDialogs, depthOf, dialogOpeners, dialogScrims, dragSheet, drawPreview, drawThumb,
   duplicateCharts, fillRow, fillSlot, folderActions, folderChoices, folderPath, folderRow, folderRows,
   forgetPaletteMarks, freshThumb, galleryFound, galleryQueue, gallerySeen, galleryWait, giveUpUnframed, go, gridActions,
   groupRows, groupShut, heatSamples, heightsSheet, isIn, itemOf, itemsOf, keepNaming,
-  KEPT_PRESET_MARKS, keptMarkKey, keyMenuAt, keysCame, landingIn, leafRow, leave, leftPlaces, lineOver, markOf, morph,
+  KEPT_PRESET_MARKS, keptMarkKey, keyMenuAt, keysCame, landingIn, leafRow, leave, leftPlaces, markOf, morph,
   morphing, moveToFolder, movingSide, naming, newChart, newFolder, nextCard, nextGallery, NO_MARK, numbered, onceKeys,
   onChart, orphan, outOf, pageIn, pageOut, paint, paletteMarksAsked, panelSize, parentOf,
   pickChart, picked, placeItems, placesFor, placesOf, presetMark, presetMarkKey,

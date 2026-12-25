@@ -2,7 +2,7 @@
 // The chart's drawings as they paint on it, with what it marks itself (halvings, a trend's ends): each series' sketch.
 /** @import { Drawing, Layer } from "/studio/vocabulary.js" */
 /** @import { Resolved, Result } from "/studio/chart.js" */
-import { $ } from "/studio/dom.js";
+import { $ } from "/studio/elements.js";
 import { FINE } from "/studio/intervals.js";
 import { oklchToHex, hexToOklch } from "/studio/color.js";
 import { dated, timed } from "/modules/bitview-charts/dates.js";
