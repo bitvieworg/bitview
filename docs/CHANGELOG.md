@@ -21,7 +21,7 @@ In short, since v2026.12.3:
 
 ### Known faults in this release
 
-Both are put right in a release planned for January. Until then the relative locks and the series of Bitproof, Blockstack and
+Both are put right in a coming release. Until then the relative locks and the series of Bitproof, Blockstack and
 Eternity Wall say so in their first line.
 
 - `relative_height_locktime_tx_count`, its running total and its sums are about four times too high: they also count
