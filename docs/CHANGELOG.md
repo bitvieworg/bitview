@@ -34,6 +34,9 @@ Eternity Wall say so in their first line.
   read as “how many bitcoins are there”, but gets the day's transactions, marked as a full match. Of 37 such questions
   tried, 6 got a wrong first answer. Spelt right, they get the right one.
 
+If your Bitcoin Core is pruned and Bitview is still running, leave it running and don't upgrade until Core has every block
+again. Bitview reads the chain's first block at each start and ends without it, in this release as in every one before.
+
 ### Breaking Changes
 
 #### Crates
