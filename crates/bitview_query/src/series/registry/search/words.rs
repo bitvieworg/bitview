@@ -195,7 +195,7 @@ pub(super) fn stem(word: &str) -> String {
 
 /// The runs of letters and digits in `text`, in small letters: `p2pkh`, `200w` and `1.5` are one each, `%`, `₿` and `$` are
 /// words, and an amount in dollars is only "dollar".
-fn tokens(text: &str) -> Vec<String> {
+pub(super) fn tokens(text: &str) -> Vec<String> {
     let text: Vec<char> = text.to_lowercase().chars().collect();
     let digit = |at: usize| text.get(at).is_some_and(char::is_ascii_digit);
     let letter = |at: usize| text.get(at).is_some_and(char::is_ascii_lowercase);
