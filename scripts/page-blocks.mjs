@@ -468,6 +468,9 @@ const launchApp = (/** @type {string} */ page) => {
 // 1.7 s; low, as soon as before, which costs /exposed/'s first number 0.3 s of the 1.1 s they gain it. HTTP/1.1 has no
 // priority, so there they share the line with it: on a 3G iPhone Studio's first paint went 4.8 -> 9.7 s, its chart no
 // sooner; over HTTP/2 the same phone drew its chart 12.7 -> 8.6 s, first paint unchanged.)
+// (A page whose first picture waits on them says so, data-modules-first on its <html>, and has them asked at their own
+// priority: a low one Chrome sends a few at a time, and none for a while once the page's reads are out. On a slow phone
+// /pendulum/'s chart then came 5.4 -> 3.9 s, first paint unchanged.)
 const transpiler = new Bun.Transpiler({ loader: "js" });
 /** A site file as a page or module names it: from the site's root, or from the folder of `from`, its own file. An
  * import's specifier must start with /, ./ or ../ (a bare name is refused by the browser); a tag's URL may be any
@@ -527,7 +530,8 @@ const modulesBlock = (/** @type {string} */ page, /** @type {string} */ file) =>
   if (twice) throw new Error(`preloads ${twice} itself, which its scripts load: delete that link (its script tag or its modules block asks for it)`);
   const named = new Set([...tagged, ...own].map(path));
   const listed = [...new Set([...reached, ...loaded(own)])].filter((href) => !named.has(href));
-  return listed.length ? [`<!-- modules -->`, ...listed.map((href) => `<link rel="modulepreload" fetchpriority="low" href="${href}" />`), `<!-- /modules -->`].join("\n    ") : null;
+  const priority = /<html[^>]*\sdata-modules-first[\s>]/.test(page) ? "" : ` fetchpriority="low"`;
+  return listed.length ? [`<!-- modules -->`, ...listed.map((href) => `<link rel="modulepreload"${priority} href="${href}" />`), `<!-- /modules -->`].join("\n    ") : null;
 };
 
 // ── The blocks home.mjs and blog.mjs write into pages ──
